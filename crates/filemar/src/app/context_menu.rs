@@ -122,7 +122,7 @@ impl Root {
     fn list_menu(&mut self, at: Point<Pixels>, native: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let (has_selection, read_only) = (list.read(cx).has_selection(), list.read(cx).is_read_only());
-        if has_selection && native && !read_only && filemar_platform::current().capabilities().native_menu {
+        if has_selection && native && !read_only && filemar_platform::ui_thread().native_menu().is_some() {
             self.show_native_menu(window, cx);
             return;
         }
@@ -259,7 +259,7 @@ impl MenuBuilder<'_> {
         }
         self.custom_submenu(5);
         self.network_entry(6);
-        if filemar_platform::current().capabilities().native_menu {
+        if filemar_platform::ui_thread().native_menu().is_some() {
             self.entry(6, Cmd::ShowMoreOptions);
         }
         self.entry(6, Cmd::Properties);

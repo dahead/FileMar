@@ -297,17 +297,13 @@ static TRASH_NAME: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new(
 pub fn set_platform() {
     let platform = filemar_platform::current();
     let _ = TRASH_NAME.set(platform.capabilities().trash_name);
-    let caps = platform.capabilities();
     let mut unavailable = Vec::new();
-    if !caps.run_as_admin {
+    if platform.launcher().elevation().is_none() {
         unavailable.extend([Cmd::RestartAsAdmin, Cmd::ShellAsOtherUser, Cmd::RunAsAdmin]);
     } else if platform.launcher().is_elevated() {
         unavailable.push(Cmd::RestartAsAdmin);
     }
-    if !caps.connect_server {
-        unavailable.push(Cmd::ConnectToServer);
-    }
-    if !caps.native_menu {
+    if filemar_platform::ui_thread().native_menu().is_none() {
         unavailable.push(Cmd::ShowMoreOptions);
     }
     let _ = UNAVAILABLE.set(unavailable);

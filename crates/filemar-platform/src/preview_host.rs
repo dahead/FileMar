@@ -1,5 +1,5 @@
 //! The system's file previews (Windows preview handlers: PDF, Office, mail, … as in Explorer's preview pane) shown
-//! in a native child window over a part of filemar's window ([`crate::WindowChrome::attach_preview_host`]). The app
+//! in a native child window over a part of filemar's window ([`crate::PreviewHost::attach_preview_host`]). The app
 //! reserves the area (quick look), tells the host where it is each frame and draws a spinner or a message below it
 //! while the host loads or after it failed.
 
@@ -29,7 +29,7 @@ pub enum HostState {
 }
 
 /// The native preview of one window. Dropping it removes the preview.
-pub trait PreviewHost {
+pub trait NativePreview {
     /// Shows `path` in `rect` (loading it when it is another file than the last one) and keeps it there.
     fn show(&mut self, path: &LocalPath, rect: PixelRect);
     /// Removes the preview (unloads the handler).

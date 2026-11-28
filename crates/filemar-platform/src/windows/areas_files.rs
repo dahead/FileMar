@@ -160,8 +160,8 @@ impl Network for WindowsPlatform {
         &[Scheme::Smb, Scheme::Dav, Scheme::Davs]
     }
 
-    fn free_drive_letters(&self) -> Vec<char> {
-        network::free_drive_letters()
+    fn free_drive_letters(&self) -> Option<Vec<char>> {
+        Some(network::free_drive_letters())
     }
 
     fn reconnect_network(&self, path: &Path, remote: &str, interactive: bool) -> io::Result<()> {

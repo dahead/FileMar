@@ -64,17 +64,11 @@ impl Platform for WindowsPlatform {
 
     fn capabilities(&self) -> Capabilities {
         Capabilities {
-            run_as_admin: true,
             open_with_dialog: true,
             trash_name: tr_mark!("common.recycle_bin"),
-            native_menu: true,
             shell_links: true,
             system_border: true,
             system_caption: true,
-            mount_volumes: false,
-            connect_server: true,
-            drive_letters: true,
-            preview_handlers: true,
             slash_share_lists: true,
         }
     }
@@ -139,8 +133,34 @@ impl Platform for WindowsPlatform {
         self
     }
 
+    fn volumes(&self) -> Option<&dyn crate::Volumes> {
+        None
+    }
+
+    fn previews(&self) -> Option<&dyn crate::Previews> {
+        Some(self)
+    }
+}
+
+impl crate::Previews for WindowsPlatform {
     fn has_preview_handler(&self, path: &LocalPath) -> bool {
         preview_host::handler_for(path).is_some()
+    }
+}
+
+impl crate::NativeMenu for WindowsPlatform {
+    fn show_native_menu(&self, paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Result<()> {
+        context_menu::show(paths, parent, at)
+    }
+}
+
+impl crate::PreviewHost for WindowsPlatform {
+    fn attach_preview_host(
+        &self,
+        window: NativeWindow,
+        repaint: crate::Repaint,
+    ) -> Option<Box<dyn crate::preview_host::NativePreview>> {
+        preview_host::Host::attach(window, repaint).map(|h| Box::new(h) as Box<dyn crate::preview_host::NativePreview>)
     }
 }
 
@@ -149,16 +169,12 @@ impl crate::WindowChrome for WindowsPlatform {
         dnd::start_file_drag(paths, allowed, ended)
     }
 
-    fn show_native_menu(&self, paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Result<()> {
-        context_menu::show(paths, parent, at)
+    fn native_menu(&self) -> Option<&dyn crate::NativeMenu> {
+        Some(self)
     }
 
-    fn attach_preview_host(
-        &self,
-        window: NativeWindow,
-        repaint: crate::Repaint,
-    ) -> Option<Box<dyn crate::preview_host::PreviewHost>> {
-        preview_host::Host::attach(window, repaint).map(|h| Box::new(h) as Box<dyn crate::preview_host::PreviewHost>)
+    fn preview_host(&self) -> Option<&dyn crate::PreviewHost> {
+        Some(self)
     }
 
     fn set_window_border_color(&self, window: NativeWindow, rgb: Option<[u8; 3]>) {

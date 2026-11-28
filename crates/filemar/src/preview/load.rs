@@ -164,7 +164,7 @@ fn load_file(path: &LocalPath, native: bool) -> Loaded {
         }
     }
     let known_text = TEXT_EXTENSIONS.contains(&ext.as_str()) || ext.is_empty();
-    if native && !known_text && platform.has_preview_handler(path) {
+    if native && !known_text && platform.previews().is_some_and(|p| p.has_preview_handler(path)) {
         return Loaded::Native(path.clone());
     }
     match read_text(path, m::PREVIEW_MAX_TEXT) {

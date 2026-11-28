@@ -217,7 +217,7 @@ pub fn panes(r: &mut Rows, s: &Settings) {
     r.section(t("prefs.panes"));
     r.toggle(Command::get(Cmd::Sidebar).text(), "", s.show_sidebar, |s, v| s.show_sidebar = v);
     r.toggle(Command::get(Cmd::PreviewPane).text(), "", s.show_preview, |s, v| s.show_preview = v);
-    if filemar_platform::current().capabilities().preview_handlers {
+    if filemar_platform::current().previews().is_some() {
         r.toggle(
             t("prefs.use_windows_previews_preview"),
             t("prefs.pdf_office_documents_mail"),

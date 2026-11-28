@@ -99,7 +99,7 @@ impl CustomPage {
 pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Window, cx: &mut Context<SettingsDialog>) {
     let p = r.p;
     r.section(t("common.custom_commands"));
-    let run_as_admin = filemar_platform::current().capabilities().run_as_admin;
+    let run_as_admin = filemar_platform::current().launcher().elevation().is_some();
     let commands = &s.custom_commands;
     let page = &mut d.custom;
     if !r.searching() {

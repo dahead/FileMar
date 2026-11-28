@@ -188,7 +188,7 @@ fn run(
             .into_iter()
             .filter(|l| matches!(l.group, LocationGroup::Network | LocationGroup::Drives))
             .partition(|l| l.group == LocationGroup::Network);
-        let volumes = platform.places().mountable_volumes();
+        let volumes = platform.volumes().map(|v| v.mountable_volumes()).unwrap_or_default();
         let folders = lock(pair_folders).clone();
         let missing_folders: Vec<PathBuf> = folders.into_iter().filter(|f| !f.is_dir()).collect();
         let states = probe_all(&locations, &in_flight);

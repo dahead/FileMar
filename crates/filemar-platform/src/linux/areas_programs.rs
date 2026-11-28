@@ -34,12 +34,8 @@ impl Launcher for LinuxPlatform {
         }
     }
 
-    fn run_as_admin(&self, _path: &LocalPath, _parent: ParentWindow) -> io::Result<()> {
-        Err(unsupported(tr_mark!("common.not_supported_system")))
-    }
-
-    fn run_elevated(&self, _exe: &Path, _args: &str) -> io::Result<bool> {
-        Err(unsupported(tr_mark!("common.not_supported_system")))
+    fn elevation(&self) -> Option<&dyn crate::Elevation> {
+        None
     }
 
     fn run_capture(&self, program: &str, args: &[&str], dir: &LocalPath) -> io::Result<Vec<u8>> {
@@ -60,10 +56,6 @@ impl Launcher for LinuxPlatform {
 
     fn open_terminal(&self, dir: &LocalPath) -> io::Result<()> {
         terminal::open(dir)
-    }
-
-    fn run_as_user(&self, _exe: &LocalPath) -> io::Result<()> {
-        Err(unsupported(tr_mark!("common.not_supported_system")))
     }
 
     fn is_elevated(&self) -> bool {

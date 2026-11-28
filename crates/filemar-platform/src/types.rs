@@ -26,14 +26,10 @@ pub struct ParentWindow(pub isize);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Capabilities {
-    pub run_as_admin: bool,
     /// The system has its own "Open with" dialog (Windows); otherwise the app lists [`AppInfo`]s.
     pub open_with_dialog: bool,
     /// What the user knows the trash as: "Recycle Bin" (Windows), "Trash" (Linux desktops).
     pub trash_name: &'static str,
-    /// The system has its own file context menu ([`crate::WindowChrome::show_native_menu`], Windows "Show more
-    /// options").
-    pub native_menu: bool,
     /// "Create shortcut" writes shell links (`.lnk`, Windows); otherwise symbolic links.
     pub shell_links: bool,
     /// The system draws a thin border around the window whose color can be set (Windows 11,
@@ -43,15 +39,6 @@ pub struct Capabilities {
     /// on the title bar maximize or restore the window (Windows). The app must not do it a second time there;
     /// elsewhere the app asks the compositor.
     pub system_caption: bool,
-    /// Volumes can be mounted and unmounted by the user ([`crate::Places::mount`], Linux UDisks2).
-    pub mount_volumes: bool,
-    /// Servers can be connected by address ([`crate::Network::connect_server`]: Linux GVfs, Windows WNet).
-    pub connect_server: bool,
-    /// "Connect to server" can give the share a drive letter (Windows).
-    pub drive_letters: bool,
-    /// The system's preview handlers can show files in a native window ([`crate::WindowChrome::attach_preview_host`],
-    /// Windows: PDF, Office, mail as in Explorer's preview pane).
-    pub preview_handlers: bool,
     /// `//server` is a server's share list like `\\server` (Windows); elsewhere `//usr` is the folder `/usr`.
     pub slash_share_lists: bool,
 }
@@ -59,7 +46,7 @@ pub struct Capabilities {
 /// A volume that is present but not mounted (Linux, UDisks2): mounting it gives it a folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Volume {
-    /// Device path, e.g. `/dev/sdb1` (what [`crate::Places::mount`] takes).
+    /// Device path, e.g. `/dev/sdb1` (what [`crate::Volumes::mount`] takes).
     pub device: String,
     /// The file system label, else a size like "16 GB volume".
     pub name: String,

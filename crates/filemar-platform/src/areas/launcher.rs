@@ -17,11 +17,8 @@ pub trait Launcher: Send + Sync {
     fn folder_programs(&self) -> Vec<FolderProgram>;
     /// Opens `path` with `app`, or shows the system's "Open with" dialog when `app` is `None`.
     fn open_with(&self, path: &LocalPath, app: Option<&AppInfo>, parent: ParentWindow) -> io::Result<()>;
-    /// Starts `path` with administrator rights ([`crate::Capabilities::run_as_admin`]).
-    fn run_as_admin(&self, path: &LocalPath, parent: ParentWindow) -> io::Result<()>;
-    /// Starts program `exe` with `args` and administrator rights; `Ok(false)` when the user declined
-    /// ([`crate::Capabilities::run_as_admin`]).
-    fn run_elevated(&self, exe: &Path, args: &str) -> io::Result<bool>;
+    /// Starting programs with other rights (Windows: administrator, another user); `None` where the system cannot.
+    fn elevation(&self) -> Option<&dyn Elevation>;
     /// Runs a command-line tool in `dir` without a window and returns its standard output (blocking: workers only).
     /// Fails when the program cannot start or exits with an error.
     fn run_capture(&self, program: &str, args: &[&str], dir: &LocalPath) -> io::Result<Vec<u8>>;
@@ -34,13 +31,22 @@ pub trait Launcher: Send + Sync {
         filemar_core::cloud::rsync::PathStyle::Native
     }
     /// Starts `program` – a path, a program on the `PATH`, or a document / URL to open – with `args` in `dir`,
-    /// without waiting for it; `elevated` asks for administrator rights ([`crate::Capabilities::run_as_admin`]).
+    /// without waiting for it; `elevated` asks for administrator rights (only where [`Launcher::elevation`] is
+    /// `Some`).
     fn launch(&self, program: &str, args: &[String], dir: &LocalPath, elevated: bool) -> io::Result<()>;
     /// Opens the system's terminal in `dir` (Windows Terminal or PowerShell; the desktop's terminal emulator).
     /// Blocking only briefly (spawns): call it from a worker.
     fn open_terminal(&self, dir: &LocalPath) -> io::Result<()>;
-    /// Starts program `exe` as another user – the system asks for the account ([`crate::Capabilities::run_as_admin`]).
-    fn run_as_user(&self, exe: &LocalPath) -> io::Result<()>;
     /// The process runs with administrator rights.
     fn is_elevated(&self) -> bool;
+}
+
+/// Starting programs with other rights ([`Launcher::elevation`]).
+pub trait Elevation: Send + Sync {
+    /// Starts `path` with administrator rights.
+    fn run_as_admin(&self, path: &LocalPath, parent: ParentWindow) -> io::Result<()>;
+    /// Starts program `exe` with `args` and administrator rights; `Ok(false)` when the user declined.
+    fn run_elevated(&self, exe: &Path, args: &str) -> io::Result<bool>;
+    /// Starts program `exe` as another user – the system asks for the account.
+    fn run_as_user(&self, exe: &LocalPath) -> io::Result<()>;
 }

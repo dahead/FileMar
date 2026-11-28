@@ -3,12 +3,12 @@
 //! host's state changes (loading, shown, failed), so the body can draw a spinner or a message below it.
 
 use super::{Content, Preview};
-use filemar_platform::preview_host::{PixelRect, PreviewHost};
+use filemar_platform::preview_host::{NativePreview, PixelRect};
 use gpui::{Bounds, Context, Pixels, Task, Window};
 
 /// The host and the task that repaints the owner on its state changes. Dropping it removes the native window.
 pub struct NativeSlot {
-    host: Box<dyn PreviewHost>,
+    host: Box<dyn NativePreview>,
     _pump: Task<()>,
 }
 
@@ -24,7 +24,7 @@ impl NativeSlot {
         let repaint: filemar_platform::Repaint = std::sync::Arc::new(move || {
             let _ = tx.unbounded_send(());
         });
-        let host = chrome.attach_preview_host(native, repaint)?;
+        let host = chrome.preview_host()?.attach_preview_host(native, repaint)?;
         let pump = cx.spawn(async move |this, cx| {
             while rx.next().await.is_some() {
                 while rx.try_recv().is_ok() {}

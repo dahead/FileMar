@@ -39,7 +39,8 @@ pub struct ConnectServer {
     remember: bool,
     /// Windows: the drive letter chosen (`None`: no letter).
     drive: Option<char>,
-    letters: Vec<char>,
+    /// Drive letters free for the share; `None` where the system has none.
+    letters: Option<Vec<char>>,
     menus: DropdownSlot,
     busy: bool,
     error: Option<String>,
@@ -80,11 +81,8 @@ impl ConnectServer {
             .detach();
             input
         };
-        let example = if filemar_platform::current().capabilities().drive_letters {
-            r"\\server\share"
-        } else {
-            "smb://server/share"
-        };
+        let letters = filemar_platform::current().network().free_drive_letters();
+        let example = if letters.is_some() { r"\\server\share" } else { "smb://server/share" };
         let address_field = field(example, false, window, cx);
         address_field.update(cx, |a, cx| {
             a.set_text(address, cx);
@@ -93,7 +91,6 @@ impl ConnectServer {
         let user_field = field(t("connect.optional"), false, window, cx);
         user_field.update(cx, |u, cx| u.set_text(user, cx));
         let password = field(t("connect.optional"), true, window, cx);
-        let letters = filemar_platform::current().network().free_drive_letters();
         Self {
             address: address_field,
             user: user_field,
@@ -190,7 +187,7 @@ impl ConnectServer {
     /// The drive letter drop-down (Windows).
     fn drive_choice(&self, p: &'static crate::theme::Palette, cx: &mut Context<Self>) -> gpui::AnyElement {
         let mut options: Vec<(Option<char>, SharedString)> = vec![(None, t("connect.no_drive_letter").into())];
-        options.extend(self.letters.iter().map(|&l| (Some(l), format!("{l}:").into())));
+        options.extend(self.letters.iter().flatten().map(|&l| (Some(l), format!("{l}:").into())));
         let label = options.iter().find(|(v, _)| *v == self.drive).map(|(_, l)| l.clone()).unwrap_or_default();
         let (current, weak) = (self.drive, cx.weak_entity());
         dropdown(
@@ -271,7 +268,7 @@ impl Render for ConnectServer {
                 cx.notify();
             }),
         );
-        let drives = filemar_platform::current().capabilities().drive_letters;
+        let drives = self.letters.is_some();
         let mut frame = modal::dialog_frame(m::CONFIRM_WIDTH + 60.0, p)
             .id("connect_server")
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {

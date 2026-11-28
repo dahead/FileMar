@@ -1,4 +1,4 @@
-use crate::{DiskSpace, Location, Volume, unsupported};
+use crate::{DiskSpace, Location, Volume};
 use filemar_core::place::LocalPath;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -7,21 +7,7 @@ use std::path::{Path, PathBuf};
 pub trait Places: Send + Sync {
     /// Ejects the removable or optical drive at `path` ("Safely remove": Linux unmounts it and powers the
     /// drive off or ejects the medium). Blocking: workers only.
-    fn eject(&self, _path: &Path) -> io::Result<()> {
-        Err(unsupported())
-    }
-    /// Unmounts the volume mounted at `path` ([`crate::Capabilities::mount_volumes`]). Blocking: workers only.
-    fn unmount(&self, _path: &Path) -> io::Result<()> {
-        Err(unsupported())
-    }
-    /// Volumes that are present but not mounted ([`crate::Capabilities::mount_volumes`]). Blocking: workers only.
-    fn mountable_volumes(&self) -> Vec<Volume> {
-        Vec::new()
-    }
-    /// Mounts the volume `device` and returns where. Blocking: workers only.
-    fn mount(&self, _device: &str) -> io::Result<PathBuf> {
-        Err(unsupported())
-    }
+    fn eject(&self, path: &Path) -> io::Result<()>;
     /// Calls `changed` (from a background thread) when volumes come or go: a stick plugged in, a volume mounted.
     fn watch_volumes(&self, _changed: Box<dyn Fn() + Send>) {}
     /// The folder of a shell location (`shell:Downloads`, `::{CLSID}`), `None` when it is no file system folder.
@@ -43,4 +29,14 @@ pub trait Places: Send + Sync {
     fn system_pinned_folders(&self) -> Vec<PathBuf>;
     /// Size and free space of the volume holding `path`. May block on network paths.
     fn disk_space(&self, path: &LocalPath) -> Option<DiskSpace>;
+}
+
+/// Mounting and unmounting volumes by the user ([`crate::Platform::volumes`]; Linux UDisks2).
+pub trait Volumes: Send + Sync {
+    /// Unmounts the volume mounted at `path`. Blocking: workers only.
+    fn unmount(&self, path: &Path) -> io::Result<()>;
+    /// Volumes that are present but not mounted. Blocking: workers only.
+    fn mountable_volumes(&self) -> Vec<Volume>;
+    /// Mounts the volume `device` and returns where. Blocking: workers only.
+    fn mount(&self, device: &str) -> io::Result<PathBuf>;
 }

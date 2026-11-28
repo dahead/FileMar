@@ -80,7 +80,7 @@ impl SyncPairDialog {
             input
         };
         let excludes = pair.excludes.join("\n");
-        let example_local = if filemar_platform::current().capabilities().drive_letters {
+        let example_local = if filemar_platform::current().network().free_drive_letters().is_some() {
             r"C:\Users\me\site"
         } else {
             "/home/me/site"

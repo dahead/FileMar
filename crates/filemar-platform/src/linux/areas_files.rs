@@ -97,18 +97,6 @@ impl Places for LinuxPlatform {
         udisks::unmount(path, true)
     }
 
-    fn unmount(&self, path: &Path) -> io::Result<()> {
-        udisks::unmount(path, false)
-    }
-
-    fn mountable_volumes(&self) -> Vec<crate::Volume> {
-        udisks::mountable()
-    }
-
-    fn mount(&self, device: &str) -> io::Result<PathBuf> {
-        udisks::mount(device)
-    }
-
     fn watch_volumes(&self, changed: Box<dyn Fn() + Send>) {
         udisks::watch(changed);
     }
@@ -146,6 +134,20 @@ impl Places for LinuxPlatform {
     }
 }
 
+impl crate::Volumes for LinuxPlatform {
+    fn unmount(&self, path: &Path) -> io::Result<()> {
+        udisks::unmount(path, false)
+    }
+
+    fn mountable_volumes(&self) -> Vec<crate::Volume> {
+        udisks::mountable()
+    }
+
+    fn mount(&self, device: &str) -> io::Result<PathBuf> {
+        udisks::mount(device)
+    }
+}
+
 impl Network for LinuxPlatform {
     fn reconnect_network(&self, _path: &Path, _remote: &str, _interactive: bool) -> io::Result<()> {
         Err(unsupported(tr_mark!("platform.system_reconnects_network")))
@@ -169,6 +171,10 @@ impl Network for LinuxPlatform {
             .filter(|s| !s.is_empty())
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, filemar_core::i18n::t("platform.no_ssh_agent")))?;
         Ok(Box::new(std::os::unix::net::UnixStream::connect(socket)?))
+    }
+
+    fn free_drive_letters(&self) -> Option<Vec<char>> {
+        None
     }
 
     fn server_schemes(&self) -> &'static [filemar_core::cloud::server::Scheme] {

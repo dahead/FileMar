@@ -176,7 +176,11 @@ fn restart_elevated_now(cx: &mut App) {
     }
     let Ok(exe) = std::env::current_exe() else { return };
     let shared = Shared::get(cx);
-    match filemar_platform::current().launcher().run_elevated(&exe, &restart_args().join(" ")) {
+    let started = match filemar_platform::current().launcher().elevation() {
+        Some(elevation) => elevation.run_elevated(&exe, &restart_args().join(" ")),
+        None => Err(filemar_platform::unsupported()),
+    };
+    match started {
         Ok(true) => quit(cx),
         Ok(false) => remove_handoff(&shared.config_dir), // the user declined
         Err(e) => {

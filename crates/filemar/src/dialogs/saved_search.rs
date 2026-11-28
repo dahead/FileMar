@@ -107,7 +107,7 @@ impl SavedSearchDialog {
             NumberEvent::Changed(_) => cx.notify(),
         })
         .detach();
-        let example_folder = if filemar_platform::current().capabilities().drive_letters {
+        let example_folder = if filemar_platform::current().network().free_drive_letters().is_some() {
             r"C:\Users\me\Documents"
         } else {
             "/home/me"

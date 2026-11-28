@@ -8,7 +8,7 @@
 
 use super::registry;
 use super::util::{ensure_com, wide_shell};
-use crate::preview_host::{HostState, PixelRect, PreviewHost};
+use crate::preview_host::{HostState, NativePreview, PixelRect};
 use crate::{NativeWindow, Repaint};
 use filemar_core::place::LocalPath;
 use raw_window_handle::RawWindowHandle;
@@ -163,7 +163,7 @@ impl Host {
     }
 }
 
-impl PreviewHost for Host {
+impl NativePreview for Host {
     fn show(&mut self, path: &LocalPath, rect: PixelRect) {
         match &self.shown {
             Some((shown, r)) if shown.as_path() == path.as_path() => {

@@ -31,7 +31,7 @@ pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Win
     let shared = Shared::get(cx);
     let repaint = shared.network.repaint();
     let found = crate::sync::rsync(&s.cloud.rsync.program, &repaint);
-    let windows = filemar_platform::current().capabilities().drive_letters;
+    let windows = filemar_platform::current().network().free_drive_letters().is_some();
     let label = t("prefs.rsync_program");
     if r.visible(&[label, t("prefs.rsync_program_help"), "rsync"]) {
         let field = program_field(d, s, window, cx);

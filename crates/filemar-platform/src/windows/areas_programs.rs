@@ -30,12 +30,8 @@ impl Launcher for WindowsPlatform {
         shell::open_with_dialog(path, parent)
     }
 
-    fn run_as_admin(&self, path: &LocalPath, parent: ParentWindow) -> io::Result<()> {
-        shell::run_as_admin(path, parent)
-    }
-
-    fn run_elevated(&self, exe: &Path, args: &str) -> io::Result<bool> {
-        shell::run_elevated(exe, args)
+    fn elevation(&self) -> Option<&dyn crate::Elevation> {
+        Some(self)
     }
 
     fn run_capture(&self, program: &str, args: &[&str], dir: &LocalPath) -> io::Result<Vec<u8>> {
@@ -81,12 +77,22 @@ impl Launcher for WindowsPlatform {
         links::open_terminal(dir)
     }
 
-    fn run_as_user(&self, exe: &LocalPath) -> io::Result<()> {
-        shell::run_as_user(exe)
-    }
-
     fn is_elevated(&self) -> bool {
         shell::is_elevated()
+    }
+}
+
+impl crate::Elevation for WindowsPlatform {
+    fn run_as_admin(&self, path: &LocalPath, parent: ParentWindow) -> io::Result<()> {
+        shell::run_as_admin(path, parent)
+    }
+
+    fn run_elevated(&self, exe: &Path, args: &str) -> io::Result<bool> {
+        shell::run_elevated(exe, args)
+    }
+
+    fn run_as_user(&self, exe: &LocalPath) -> io::Result<()> {
+        shell::run_as_user(exe)
     }
 }
 

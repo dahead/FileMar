@@ -17,10 +17,8 @@ pub trait Network: Send + Sync {
     fn ssh_agent(&self) -> io::Result<Box<dyn Duplex>> {
         Err(unsupported())
     }
-    /// Drive letters free for a new connection ([`crate::Capabilities::drive_letters`]).
-    fn free_drive_letters(&self) -> Vec<char> {
-        Vec::new()
-    }
+    /// Drive letters free for a new connection; `None` where the system has no drive letters.
+    fn free_drive_letters(&self) -> Option<Vec<char>>;
     /// Calls `changed` (from a thread of its own) whenever the network changes – an address or a link came or
     /// went – so network locations can be checked again at once. Call once per process.
     fn watch_network(&self, changed: Box<dyn Fn() + Send>);

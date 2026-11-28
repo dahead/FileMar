@@ -35,13 +35,11 @@ mod udisks;
 mod update;
 mod xdg;
 
-use crate::{Capabilities, ParentWindow, Platform};
+use crate::{Capabilities, Platform};
 use filemar_core::dir_reader::DirReader;
 use filemar_core::naming::NameRules;
 use filemar_core::paths::PathCase;
-use filemar_core::place::LocalPath;
 use std::io;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 pub(crate) use dir_reader::LinuxDirReader;
@@ -55,17 +53,11 @@ impl Platform for LinuxPlatform {
 
     fn capabilities(&self) -> Capabilities {
         Capabilities {
-            run_as_admin: false,
             open_with_dialog: false,
             trash_name: tr_mark!("common.trash"),
-            native_menu: false,
             shell_links: false,
             system_border: false,
             system_caption: false,
-            mount_volumes: true,
-            connect_server: true,
-            drive_letters: false,
-            preview_handlers: false,
             slash_share_lists: false,
         }
     }
@@ -130,21 +122,21 @@ impl Platform for LinuxPlatform {
         self
     }
 
-    fn has_preview_handler(&self, _path: &LocalPath) -> bool {
-        false
+    fn volumes(&self) -> Option<&dyn crate::Volumes> {
+        Some(self)
+    }
+
+    fn previews(&self) -> Option<&dyn crate::Previews> {
+        None
     }
 }
 
 impl crate::WindowChrome for LinuxPlatform {
-    fn show_native_menu(&self, _paths: &[PathBuf], _parent: ParentWindow, _at: (i32, i32)) -> io::Result<()> {
-        Err(crate::unsupported())
+    fn native_menu(&self) -> Option<&dyn crate::NativeMenu> {
+        None
     }
 
-    fn attach_preview_host(
-        &self,
-        _window: crate::NativeWindow,
-        _repaint: crate::Repaint,
-    ) -> Option<Box<dyn crate::preview_host::PreviewHost>> {
+    fn preview_host(&self) -> Option<&dyn crate::PreviewHost> {
         None
     }
 }

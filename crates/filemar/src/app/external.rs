@@ -111,8 +111,10 @@ impl Root {
         let Some(path) = self.single_selected_file(cx) else { return };
         let platform = filemar_platform::current();
         on_worker("open-external", cx, move || {
-            let result =
-                require_local(&path).and_then(|local| platform.launcher().run_as_admin(&local, ParentWindow(0)));
+            let result = require_local(&path).and_then(|local| match platform.launcher().elevation() {
+                Some(elevation) => elevation.run_as_admin(&local, ParentWindow(0)),
+                None => Err(filemar_platform::unsupported()),
+            });
             result.err().map(|e| tf!("common.cannot_open", path.display(), e))
         });
     }
@@ -216,7 +218,11 @@ impl Root {
             Some(raw_window_handle::RawWindowHandle::Win32(handle)) => ParentWindow(handle.hwnd.get()),
             _ => ParentWindow::default(),
         };
-        if let Err(e) = filemar_platform::ui_thread().show_native_menu(paths, parent, at) {
+        let shown = match filemar_platform::ui_thread().native_menu() {
+            Some(menu) => menu.show_native_menu(paths, parent, at),
+            None => Err(filemar_platform::unsupported()),
+        };
+        if let Err(e) = shown {
             self.show_message(tf!("app.cannot_show_system_menu", e), true, cx);
         }
     }

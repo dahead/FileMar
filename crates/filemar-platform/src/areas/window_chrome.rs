@@ -1,4 +1,4 @@
-use crate::{NativeWindow, ParentWindow, Repaint, WindowDrag, dnd, preview_host, unsupported};
+use crate::{NativeWindow, ParentWindow, WindowDrag, dnd, unsupported};
 use std::io;
 use std::path::PathBuf;
 
@@ -16,10 +16,8 @@ pub trait WindowChrome {
     ) -> io::Result<()> {
         Err(unsupported())
     }
-    /// Shows the system's own context menu for `paths` (all in one folder) at screen position `at` (physical
-    /// pixels) and runs the chosen entry ([`crate::Capabilities::native_menu`]). Returns at once; the menu runs on its
-    /// own thread.
-    fn show_native_menu(&self, paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Result<()>;
+    /// The system's own file context menu (Windows "Show more options"); `None` where it has none.
+    fn native_menu(&self) -> Option<&dyn NativeMenu>;
     /// Color of the thin border the system draws around `window` (Windows 11; the active tab's folder color);
     /// `None` = the system's default. Nothing where the system draws no such border.
     fn set_window_border_color(&self, _window: NativeWindow, _rgb: Option<[u8; 3]>) {}
@@ -39,8 +37,13 @@ pub trait WindowChrome {
     fn accept_virtual_files(&self, _window: NativeWindow) -> bool {
         false
     }
-    /// A native preview host for `window` (on the UI thread, after the window was created); `repaint` is called
-    /// when its state changes. `None` where the system has no preview handlers.
-    fn attach_preview_host(&self, window: NativeWindow, repaint: Repaint)
-    -> Option<Box<dyn preview_host::PreviewHost>>;
+    /// The system's preview handlers shown in a native window (Windows); `None` where it has none.
+    fn preview_host(&self) -> Option<&dyn crate::PreviewHost>;
+}
+
+/// The system's own file context menu ([`WindowChrome::native_menu`]).
+pub trait NativeMenu {
+    /// Shows the system's context menu for `paths` (all in one folder) at screen position `at` (physical pixels)
+    /// and runs the chosen entry. Returns at once; the menu runs on its own thread.
+    fn show_native_menu(&self, paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Result<()>;
 }

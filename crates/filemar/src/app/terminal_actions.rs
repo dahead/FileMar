@@ -370,7 +370,11 @@ impl Root {
         // A shell program the system has installed.
         let (platform, exe) = (filemar_platform::current(), LocalPath::from_system(shell.program.clone()));
         let _ = std::thread::Builder::new().name("run-as-user".into()).spawn(move || {
-            if let Err(e) = platform.launcher().run_as_user(&exe) {
+            let started = match platform.launcher().elevation() {
+                Some(elevation) => elevation.run_as_user(&exe),
+                None => Err(filemar_platform::unsupported()),
+            };
+            if let Err(e) = started {
                 crate::notice::error(filemar_core::tf!("terminal.cannot_start_another_user", exe.display(), e));
             }
         });

@@ -58,7 +58,6 @@ use filemar_core::dir_reader::DirReader;
 use filemar_core::file_ops::attrs::Attributes;
 use filemar_core::naming::NameRules;
 use filemar_core::paths::PathCase;
-use filemar_core::place::LocalPath;
 use std::io;
 use std::path::Path;
 use std::sync::Arc;
@@ -96,7 +95,7 @@ impl<T: io::Read + io::Write + Send> Duplex for T {}
 pub trait Platform: Send + Sync {
     /// Short name of the platform, e.g. for logs and the about dialog.
     fn name(&self) -> &'static str;
-    /// Which optional functions this platform offers (the UI hides the others).
+    /// Facts about this system the UI follows (names, dialogs, window frame, path forms).
     fn capabilities(&self) -> Capabilities;
     fn path_case(&self) -> PathCase;
     fn name_rules(&self) -> NameRules;
@@ -129,9 +128,10 @@ pub trait Platform: Send + Sync {
     fn system(&self) -> &dyn System;
     /// Installed shells and their pseudo terminals for the embedded terminal.
     fn shells(&self) -> &dyn Shells;
-    /// The system has a preview handler for `path` (Windows: a registered `IPreviewHandler`). Reads the registry:
-    /// call it from a worker.
-    fn has_preview_handler(&self, path: &LocalPath) -> bool;
+    /// Mounting and unmounting volumes (Linux UDisks2); `None` where the user cannot.
+    fn volumes(&self) -> Option<&dyn Volumes>;
+    /// The system's preview handlers (Windows); `None` where it has none.
+    fn previews(&self) -> Option<&dyn Previews>;
 }
 
 /// Command line switch added to the autostart entry, so the app knows it was started at login.
@@ -176,6 +176,6 @@ fn capture(mut command: std::process::Command, args: &[&str], dir: &Path) -> io:
 }
 
 /// `Unsupported` with the text the user reads.
-pub(crate) fn unsupported() -> io::Error {
+pub fn unsupported() -> io::Error {
     io::Error::new(io::ErrorKind::Unsupported, filemar_core::i18n::t("common.not_supported_system"))
 }

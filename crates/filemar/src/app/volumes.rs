@@ -28,8 +28,8 @@ impl Root {
         let platform = filemar_platform::current();
         let job = op.clone();
         let work = move || match &job {
-            VolumeOp::Mount(device) => platform.places().mount(device).map(Some),
-            VolumeOp::Unmount(path) => platform.places().unmount(path).map(|()| None),
+            VolumeOp::Mount(device) => volumes()?.mount(device).map(Some),
+            VolumeOp::Unmount(path) => volumes()?.unmount(path).map(|()| None),
             VolumeOp::Eject(path) => platform.places().eject(path).map(|()| None),
         };
         let tab = self.tabs.active_tab().id;
@@ -126,11 +126,16 @@ impl Root {
             entries.push(volume_entry(tr_mark!("drive.eject"), VolumeOp::Eject(path.to_path_buf()), root));
         }
         // The system's root cannot be unmounted; other volumes can (Linux).
-        if filemar_platform::current().capabilities().mount_volumes && path != Path::new("/") {
+        if filemar_platform::current().volumes().is_some() && path != Path::new("/") {
             entries.push(volume_entry(tr_mark!("drive.unmount"), VolumeOp::Unmount(path.to_path_buf()), root));
         }
         entries
     }
+}
+
+/// The platform's volume functions; `Unsupported` where the user cannot mount volumes.
+fn volumes() -> std::io::Result<&'static dyn filemar_platform::Volumes> {
+    filemar_platform::current().volumes().ok_or_else(filemar_platform::unsupported)
 }
 
 fn volume_entry(label: &'static str, op: VolumeOp, root: &WeakEntity<Root>) -> MenuEntry {
