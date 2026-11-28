@@ -5,7 +5,8 @@ limit fields 12
 limit methods 30
 limit lines 600
 
-# R1: Cargo dependencies between workspace packages (B.1); the app may use every library crate.
+# R1: Cargo dependencies between workspace packages (B.1); the app may use every library crate, the timing tool
+# (M7) the two it measures.
 crate-edge filemar-fs filemar-i18n
 crate-edge filemar-scenes filemar-fs
 crate-edge filemar-core filemar-fs
@@ -23,6 +24,8 @@ crate-edge filemar filemar-term
 crate-edge filemar filemar-i18n
 crate-edge filemar filemar-platform
 crate-edge filemar filemar-remote
+crate-edge filemar-timing filemar-fs
+crate-edge filemar-timing filemar-scenes
 
 # R1: the app's layers (B.4); a module uses only lower layers, the listed same-layer edges and its own children.
 layer filemar 0 allocator trace notice worker persist glyphs theme anim format keys
@@ -182,6 +185,7 @@ static filemar_remote::runtime::RUNTIME the tokio runtime of the SSH connections
 # The app's base modules (since M6): UI-thread-only caches read in paint code that has no GPUI context, and the few
 # that worker threads or the start before GPUI must reach.
 static filemar::allocator::GLOBAL the global allocator (mimalloc), which Rust requires as a static
+static filemar_timing::ALLOCATOR the timing tool's global allocator (mimalloc, as the app's), which Rust requires as a static
 static filemar::allocator::LAST_ACTIVITY the UI thread's last frame, read by its idle release timer (thread-local)
 static filemar::allocator::RELEASE_PENDING whether the UI thread's idle release is waiting (thread-local)
 static filemar::archive::REAL_FOLDERS the real folders named like archives, written by every folder reader thread and read by path parsing on every thread, also by code without a context (paint code, the list and its loader)

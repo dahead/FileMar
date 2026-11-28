@@ -36,6 +36,8 @@ cargo run -p filemar-arch -- check            # architecture rules (crates/filem
 cargo run -p filemar-arch -- baseline         # rewrite the baseline after findings went away (it never raises a count)
 cargo run -p filemar-arch -- baseline --accept "<reason>"   # re-keyed findings only: refuses a rising total, logs the use
 cargo run -p filemar-arch -- report           # sizes, spread impls, cycles, the largest types
+cargo build --release -p filemar-timing && scripts/sandbox.sh -- target/release/filemar-timing run   # list timings
+target/release/filemar-timing compare --before b1.tsv .. --after a1.tsv ..   # paired runs (ABBA); exit 1: > 5 % slower
 # cross checks of the platform crate; CARGO_FEATURE_PURE=1 builds blake3 without its C code, which would need the
 # other system's C compiler
 # Linux code, from Windows (PowerShell):
@@ -117,6 +119,9 @@ Crates under `crates/`:
 - `filemar-arch` (tool, `syn`): the architecture check; `rules.txt` holds the limits, crate edges, the app's layers,
   allowed statics and thread places, exceptions and clean areas; `baseline.txt` the findings that existed when it was
   written (`<kind> <key> <count>`).
+- `filemar-timing` (tool, fs and scenes only): the timing harness of the list's hot paths and the views' table
+  builds over synthetic in-memory listings (10k, 100k, 1M items); before and after a change run alternately, ABBA,
+  and a case's change is the median of the pairs' ratios, since the laptop drifts by more than 5 % over minutes.
 - `filemar-i18n` (no dependencies): the translation runtime every crate uses (`t`, `tf!`, `tn!`, `tr_mark!`,
   `Language`, plural rules); its `build.rs` checks and embeds the catalogs `crates/filemar-i18n/i18n/*.po`. The
   gettext model (`src/gettext/`, also included by `build.rs`) and the extractor (`src/tool/`) belong only to the

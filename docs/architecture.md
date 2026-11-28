@@ -1752,20 +1752,60 @@ Out of scope: GPUI/maynard and everything in `3rdparty/`; behavior, UI and texts
 session, stores, the update manifest); new dependencies; performance work beyond holding the targets; the scripts
 (only the 600-line rule applies to them); the open product decisions of the earlier review.
 
-Timing harness (M7): a workspace tool crate `crates/filemar-timing` (binary, no new dependencies, run as
-`cargo run --release -p filemar-timing`, no GUI). It builds listings in memory (synthetic names, sizes, dates,
-extensions, a share of folders and hidden items) at 10k, 100k and 1M items and times, as the median of repeated runs:
-building a listing and its name index, sorting by each key, filtering per keystroke, rebuilding the shown order
-(hidden items, filter, groups), selection changes (select all, range, invert, keep only the shown), grouping, and the
-views' table builds in filemar-scenes (timeline skyline, metro layout, landscape scene, space rings, calendar day
-counts, library shelves). It runs before and after each M7 substep on the same machine; the numbers go into the M7
-table below; a case more than 5 % slower stops the work and is reported. Before (a0) it covers what the library crates
-already offer; (a0) adds the shown order and selection.
+Timing harness (M7): a workspace tool crate `crates/filemar-timing` (binary, no dependencies beyond fs, scenes,
+mimalloc as the app's allocator and chrono, all in the lock file; no GUI), run as `filemar-timing run` from a release
+build inside `scripts/sandbox.sh`. It builds a listing in memory (synthetic names of words and numbers, 20
+extensions, 8 % folders, 3 % hidden items, sizes from bytes to gigabytes, dates over ten years around a fixed clock;
+the same for every run) at 10k, 100k and 1M items and times each case as the median of repeated runs (at least 7,
+more up to half a second of timed work; inputs are made outside the clock): building the listing, its name index,
+sorting by each key, a filter keystroke and the filter chips (one pass over the sorted order), a watcher batch of
+1,000 changes (a third new, changed, removed items), grouping by type, date and size, the type chip's extensions,
+and the views' table builds in filemar-scenes (timeline skyline, library shelf, space tree, spans and treemap,
+calendar table, metro tree and map of the list's folders unfolded, landscape scan of an in-memory folder tree behind
+the `DirReader` port and the landscape scene). The space icicle is left out: it lays out only the bars in view,
+whatever the list's size. (a0) adds the shown order's rebuild and the selection.
 
-M7 timing (ms, median; filled in during M7):
+Measuring (2026-11-28, on the user's Linux laptop, Ryzen 5 7640HS, boost on, `powersave` governor, the desktop in
+use): the same binary run three times and three times again differed by up to 42 % in a case and was slower in the
+second batch in 36 of 75 values (the machine drifts over minutes), so sides are never run in blocks. Before and after
+run alternately, six rounds in ABBA order (`target/harness-src/timing/ab.sh <before> <after>`, not committed), and a
+case's change is the median of its six pairs' ratios (`filemar-timing compare`). The same binary against itself this
+way: every value within −3.0 % and +4.7 %, none above 5 %. A case above 5 % is measured again alone (`--only`) in six
+more paired rounds; the work stops when it stays above 5 %.
+
+Found by the harness, not part of the migration: the watcher batch of 1,000 changes takes 12.1 ms at 100k items
+(`listing::apply_changes` alone, copy and name index outside the clock), over the target of 5 ms.
+
+M7 timing (ms, median of 12 runs at h0); each later substep adds a line below the table with its paired comparison's
+largest change:
 
 | case | 10k | 100k | 1M | after substep |
 |---|---:|---:|---:|---|
+| listing build | 0.688 | 7.11 | 71.0 | h0 |
+| name index | 0.089 | 1.44 | 28.3 | h0 |
+| sort name | 0.587 | 2.01 | 31.4 | h0 |
+| sort name descending | 0.584 | 2.06 | 31.0 | h0 |
+| sort modified | 0.282 | 1.33 | 16.5 | h0 |
+| sort type | 0.547 | 1.89 | 27.4 | h0 |
+| sort size | 0.299 | 1.54 | 18.4 | h0 |
+| sort created | 0.286 | 1.30 | 16.5 | h0 |
+| filter keystroke | 0.105 | 1.79 | 92.0 | h0 |
+| filter chips | 0.017 | 0.500 | 13.6 | h0 |
+| watcher batch 1,000 | 0.398 | 12.1 | 206 | h0 |
+| group type | 0.206 | 2.76 | 56.6 | h0 |
+| group modified | 0.222 | 2.88 | 67.9 | h0 |
+| group size | 0.214 | 3.33 | 61.9 | h0 |
+| type chip extensions | 0.005 | 0.085 | 1.32 | h0 |
+| timeline skyline | 0.418 | 4.55 | 72.7 | h0 |
+| library shelf | 1.02 | 7.86 | 105 | h0 |
+| space tree | 0.298 | 11.8 | 138 | h0 |
+| space spans | 0.028 | 0.304 | 11.3 | h0 |
+| space treemap | 0.075 | 0.771 | 12.3 | h0 |
+| calendar table | 3.53 | 44.6 | 469 | h0 |
+| metro tree | 0.029 | 0.349 | 10.5 | h0 |
+| metro map | 0.018 | 0.179 | 2.00 | h0 |
+| landscape scan | 0.715 | 0.716 | 0.713 | h0 |
+| landscape scene | 0.460 | 0.713 | 10.1 | h0 |
 
 Comparison harnesses (M2 `Term`, `Engine`; M7 (a0)–(d)): before a risky substep, a throwaway program (in the
 scratch directory, never committed) is built once against the commit before and once against the commit after the
