@@ -165,7 +165,7 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let pinned = Shared::get(cx).settings.shelf_pinned;
-        let preview = self.preview_pane_element();
+        let preview = self.previews.pane_element();
         if preview.is_none() && !pinned {
             return None;
         }

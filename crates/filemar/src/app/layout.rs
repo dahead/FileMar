@@ -70,7 +70,7 @@ impl Render for Root {
                 MouseButton::Navigate(NavigationDirection::Forward),
                 cx.listener(|root, _, window, cx| root.run_command(Cmd::Forward, window, cx)),
             )
-            .capture_key_down(cx.listener(|root, e: &KeyDownEvent, window, cx| {
+            .capture_key_down(cx.listener(|root, e: &KeyDownEvent, _, cx| {
                 // A key with Alt is a shortcut, also when a focused view (the jobs view) takes it: no menu bar.
                 if e.keystroke.modifiers.alt {
                     root.alt_used();
@@ -79,7 +79,7 @@ impl Render for Root {
                     cx.stop_propagation();
                     return;
                 }
-                root.quick_look_key(e, window, cx);
+                root.previews.quick_look_key(e, cx);
             }))
             .relative()
             .size_full()
@@ -132,7 +132,7 @@ impl Render for Root {
             .children(self.shelf_flyout(p, window, cx))
             .children(self.shelf.flights(p, window, cx))
             .children(self.ops_layers(p, window, cx))
-            .child(self.quick_look_element())
+            .child(self.previews.quick_look_element())
             .children(self.palette.as_ref().map(|(palette, _)| super::palette::overlay(palette, window)))
             .children(self.menu.as_ref().map(|(menu, at, _)| menu::overlay(menu, *at)))
             .children(self.dialog_overlay(p, cx))
