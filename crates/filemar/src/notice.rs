@@ -2,7 +2,6 @@
 //! text, and the most recently used window shows it in its status bar. A release build has no console, so a
 //! failure that is only printed is never seen. Which window shows a message is the window layer's choice: it
 //! hands [`start`] the function that shows one.
-#![allow(clippy::print_stderr, reason = "migrated in M5")]
 
 use futures::StreamExt as _;
 use futures::channel::mpsc::{UnboundedSender, unbounded};
@@ -17,9 +16,9 @@ const WINDOW_WAIT: Duration = Duration::from_millis(250);
 const WINDOW_TRIES: u32 = 40;
 
 /// Shows `text` in the status bar of the window last used (`error`: in the error color). From any thread. The
-/// text also goes to the console, for debug builds and logs.
+/// text also goes to the app's log (`trace::log`).
 pub(crate) fn post(text: String, error: bool) {
-    eprintln!("filemar: {text}");
+    crate::trace::log(&format!("filemar: {text}"));
     if let Some(tx) = SENDER.get() {
         let _ = tx.unbounded_send((text, error));
     }

@@ -1,6 +1,9 @@
-//! Diagnostics of start and exit. `FILEMAR_TRACE=<log>` writes a time stamp (ms since the process started) for each
-//! step of startup and exit. Exiting hides the windows at once and runs a watchdog: after 4 s the process ends
-//! anyway; exits slower than a second are logged with their steps to `exit.log` in the local data folder.
+//! Diagnostics: the app's log and the timing of start and exit. [`log`] is the one place the app writes to the
+//! console (a debug build's; a release build on Windows has none), and the platform layer's diagnostics come here
+//! too ([`PlatformLog`]). `FILEMAR_TRACE=<log>` writes a time stamp (ms since the process started) for each step of
+//! startup and exit, and every logged line. Exiting hides the windows at once and runs a watchdog: after 4 s the
+//! process ends anyway; exits slower than a second are logged with their steps to `exit.log` in the local data
+//! folder.
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -34,6 +37,23 @@ pub(crate) fn mark(what: &str) {
     let line = format!("{:>10.1} ms  {what}\n", since_start());
     if let Ok(mut f) = file.lock() {
         let _ = f.write_all(line.as_bytes());
+    }
+}
+
+/// Logs `text`: what went wrong where no user can act on it, or what the user was told as well (a notice). To the
+/// console and, with `FILEMAR_TRACE`, the trace log.
+#[expect(clippy::print_stderr, reason = "the app's one console write")]
+pub(crate) fn log(text: &str) {
+    eprintln!("{text}");
+    mark(text);
+}
+
+/// The platform layer's diagnostics go to [`log`] (installed at the start).
+pub(crate) struct PlatformLog;
+
+impl filemar_platform::DiagnosticSink for PlatformLog {
+    fn write(&self, text: &str) {
+        log(text);
     }
 }
 

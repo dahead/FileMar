@@ -103,7 +103,7 @@ pub(super) fn spawn(name: &str, count: usize, queue: Arc<Queue>, live: Live, tx:
             }
         });
         if let Err(e) = spawned {
-            eprintln!("cannot start icon worker: {e}");
+            crate::trace::log(&format!("cannot start icon worker: {e}"));
         }
     }
 }

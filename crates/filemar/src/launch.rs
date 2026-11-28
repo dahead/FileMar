@@ -1,6 +1,5 @@
 //! The start of the process before GPUI runs: the command line read like Explorer's (`filemar_core::launch`), the
 //! single instance (later instances hand their command line to the first one and quit) and the windows to open.
-#![allow(clippy::print_stderr, reason = "migrated in M5")]
 
 use filemar_core::launch::{self, Target};
 use filemar_core::session::{Session, TabState, WindowSession};
@@ -65,7 +64,7 @@ pub(crate) fn command_line() -> Option<CommandLine> {
     match platform.system().hand_off_command_line(&raw) {
         Ok(()) => None,
         Err(e) => {
-            eprintln!("cannot show {raw:?}: {e}");
+            crate::trace::log(&format!("cannot show {raw:?}: {e}"));
             Some(CommandLine { args, target: Target::None })
         }
     }
@@ -94,7 +93,7 @@ pub(crate) fn single_instance(command_line: &CommandLine, config_dir: &Path) -> 
         Ok(Role::Secondary) => Instance::Handed,
         Ok(Role::Primary(primary)) => Instance::Primary(primary),
         Err(e) => {
-            eprintln!("single instance unavailable ({e}), running on its own");
+            crate::trace::log(&format!("single instance unavailable ({e}), running on its own"));
             Instance::Alone
         }
     }

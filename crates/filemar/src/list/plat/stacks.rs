@@ -91,7 +91,7 @@ impl Plat {
     /// Debug builds: reports what the reachability check finds wrong with the level just built.
     fn check_level(&self, vcx: &ViewRead<'_>) {
         for problem in filemar_scenes::plat::check_reach(&self.level) {
-            eprintln!("platformer level of {}: {problem:?}", vcx.core.folder().display());
+            crate::trace::log(&format!("platformer level of {}: {problem:?}", vcx.core.folder().display()));
         }
     }
 

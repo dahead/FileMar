@@ -88,7 +88,7 @@ impl Peers {
     pub(crate) fn start(config_dir: PathBuf, inbox: Inbox) -> Option<Peers> {
         let dir = config_dir.join("peers");
         let mut server = PeerServer::start(filemar_core::APP_NAME, &dir)
-            .map_err(|e| eprintln!("no tab exchange with other filemar processes: {e}"))
+            .map_err(|e| crate::trace::log(&format!("no tab exchange with other filemar processes: {e}")))
             .ok()?;
         let requests = inbox.clone();
         server.serve(move |message| {

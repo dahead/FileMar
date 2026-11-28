@@ -7,7 +7,6 @@
 //! Environment:
 //!   FILEMAR_CONFIG_DIR=<folder>     config folder (settings, session, machine cache)
 //!   FILEMAR_TRACE=<log file>        time stamps of the start and exit steps (`trace`)
-#![allow(clippy::print_stderr, reason = "migrated in M5")]
 // Release builds are GUI programs without a console window; debug builds keep the console for logs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -66,6 +65,7 @@ fn main() {
     let launched = std::time::Instant::now();
     allocator::configure();
     trace::init(launched);
+    filemar_platform::log_to(trace::PlatformLog);
     let platform = filemar_platform::current();
     platform.system().limit_memory();
     let config_dir = filemar_core::store::config_dir();
@@ -182,7 +182,7 @@ fn ui_font_family(config_dir: &Path) -> Option<String> {
     if machine.ui_font != face {
         machine.ui_font = face;
         if let Err(e) = machine.save(config_dir) {
-            eprintln!("cannot save {}: {e}", filemar_core::machine::MACHINE_FILE);
+            trace::log(&format!("cannot save {}: {e}", filemar_core::machine::MACHINE_FILE));
         }
     }
     family

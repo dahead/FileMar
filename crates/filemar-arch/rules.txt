@@ -36,6 +36,7 @@ same-layer filemar notice trace
 same-layer filemar persist notice
 same-layer filemar persist worker
 same-layer filemar worker notice
+same-layer filemar worker trace
 same-layer filemar anim theme
 same-layer filemar widgets commands
 same-layer filemar shared places
@@ -152,7 +153,7 @@ static filemar_i18n::runtime::CURRENT the current language, read by every thread
 static filemar_i18n::runtime::RULES each language's plural rule and number marks, made once and read by every thread
 static filemar_fs::vfs::copy::NEXT temp names unique across the transfer workers of this process
 static filemar_platform::UI_THREAD the UI thread's id, which `ui_thread()` checks every caller's thread against (debug builds)
-static filemar_platform::common::failure::HANDLER where failures go: registered once by the app, called from the worker and service threads that notice them
+static filemar_platform::common::failure::HANDLER where failures and diagnostics go: registered once by the app, called from the worker and service threads that notice them
 static filemar_platform::common::temp_dir::DIR the process' temporary folder, created by the first thread that needs it and read by all
 static filemar_platform::common::temp_dir::NEXT the numbers of its subfolders, unique across the threads that make them
 static filemar_platform::common::temp_dir::SWEPT the sweep of crashed processes' folders starts once, from whichever thread creates the folder first

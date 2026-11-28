@@ -13,8 +13,8 @@ pub(crate) mod trash;
 pub(crate) mod trash_folder;
 pub(crate) mod virtual_folders;
 
+pub use failure::{DiagnosticSink, log_to, on_failure, unsupported};
 pub(crate) use failure::{diagnostic, report};
-pub use failure::{on_failure, unsupported};
 pub use image_util::decode as decode_image;
 pub(crate) use process::capture;
 pub use thumbnail::{image_thumbnail, is_image_ext};

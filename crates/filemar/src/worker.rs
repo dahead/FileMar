@@ -3,7 +3,6 @@
 //! service threads (savers, watchers, monitors, a shell's I/O) start with [`service`]. Streams of results use the
 //! list's `Async` pump. Blocking calls never go to GPUI's background executor, which GPUI shares with its own work.
 //! Every thread has the default stack size and priority.
-#![allow(clippy::print_stderr, reason = "migrated in M5")]
 
 use futures::channel::oneshot;
 use gpui::{App, Context, Window};
@@ -75,7 +74,7 @@ pub(crate) fn spawn(name: &str, job: impl FnOnce() + Send + 'static) -> bool {
         Ok(_) => true,
         Err(e) => {
             crate::notice::error(filemar_i18n::tf!("common.did_not_work", e));
-            eprintln!("filemar: cannot start the {name} thread");
+            crate::trace::log(&format!("filemar: cannot start the {name} thread"));
             false
         }
     }
