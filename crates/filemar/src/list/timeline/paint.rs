@@ -176,7 +176,7 @@ impl Timeline {
                     }
                     if windows && self.window_at(pos) {
                         let color = lit(window(self.lit(pos), sky));
-                        scenery::paint_window(pt, &f, (a, b), (v0, v1 - gap), color, (c.is_dark(), shown));
+                        scenery::paint_window(pt, &f, (a, b), (v0, v1 - gap), color, (c.halo, shown));
                     }
                 }
             } else {

@@ -161,7 +161,7 @@ pub(super) fn paint_stars(pt: &mut Painter, f: &Frame, c: &SkyColors, offset: f3
     let depth = sky_depth(f);
     let count = ((f.length() * depth * tm::STARS_PER_MPX / 1e6) as u32).min(900);
     let span = f.length() + 200.0;
-    let base = if c.is_dark() { 1.0 } else { 0.3 };
+    let base = c.stars;
     for i in 0..count {
         let along = f.start() - 100.0 + (hash(i, 1) * span - offset * tm::STAR_PARALLAX).rem_euclid(span);
         let v = 4.0 + hash(i, 2) * (depth - 4.0);
@@ -188,7 +188,7 @@ pub(super) fn paint_streaks(pt: &mut Painter, f: &Frame, c: &SkyColors, fx: &Eff
         return;
     }
     let strength = s.strength;
-    let color = if c.is_dark() { c.flash } else { c.axis };
+    let color = c.streak;
     for j in 0..tm::STREAK_COUNT as u32 {
         let v = hash(j, 6) * f.sky;
         let speed = 0.5 + hash(j, 7);
@@ -210,11 +210,7 @@ pub(super) fn paint_flash(pt: &mut Painter, f: &Frame, c: &SkyColors, fx: &Effec
     if e < tm::FLASH {
         let rise = 0.05;
         let a = if e < rise { e / rise } else { (1.0 - (e - rise) / (tm::FLASH - rise)).powi(2) };
-        let peak = match (t.strong, c.is_dark()) {
-            (true, true) => 0.5,
-            (true, false) => 0.4,
-            (false, _) => 0.22,
-        };
+        let peak = if t.strong { c.flash_strong } else { 0.22 };
         pt.rect(f.area, 0.0, faded(c.flash, a * peak));
     }
 }

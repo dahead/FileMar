@@ -138,6 +138,8 @@ pub(crate) const BACKDROP_SIDE: f32 = 0.25;
 
 /// Class rank of a folder (the bottom of a tower); files follow in the order of `FileClass::ALL`, plus one.
 pub(crate) const FOLDER_RANK: u8 = 0;
+/// Class ranks with their own segment color: the folders and the eight file classes.
+const SEGMENT_RANKS: usize = 9;
 /// A folder segment's tab: its height at most and as a share of the segment's height, its width as a share of the
 /// tower's, and the least tower width that shows it.
 pub(crate) const FOLDER_TAB: f32 = 4.0;
@@ -168,7 +170,15 @@ pub(crate) struct SkyColors {
     pub(crate) night: Rgba,
     /// The coarser unit's silhouettes behind the towers.
     pub(crate) backdrop: Rgba,
-    pub(crate) dark: bool,
+    /// Segments by class rank: [`FOLDER_RANK`], then each `FileClass` plus one.
+    pub(crate) segments: [Rgba; SEGMENT_RANKS],
+    /// Lit windows get a faint glow around them (on a night sky).
+    pub(crate) halo: bool,
+    /// How bright the stars are as a whole, the color of a time travel's light streaks, and the peak of the flash
+    /// for a new folder.
+    pub(crate) stars: f32,
+    pub(crate) streak: Rgba,
+    pub(crate) flash_strong: f32,
 }
 
 impl SkyColors {
@@ -184,12 +194,13 @@ impl SkyColors {
             let horizon = mix(p.content, white, 0.5);
             (top, horizon, mix(p.content, p.accent, 0.06), mix(p.text, p.accent, 0.4))
         };
+        let axis = if p.dark { mix(p.accent, white, 0.55) } else { mix(p.accent, p.text, 0.25) };
         SkyColors {
             sky_top,
             sky_horizon,
             ground,
             star,
-            axis: if p.dark { mix(p.accent, white, 0.55) } else { mix(p.accent, p.text, 0.25) },
+            axis,
             flash: if p.dark { white } else { mix(p.accent, white, 0.85) },
             label: p.text_secondary,
             label_major: p.text,
@@ -208,35 +219,17 @@ impl SkyColors {
             },
             night: if p.dark { Rgba { a: 0.35, ..night } } else { Rgba { a: 0.06, ..mix(p.accent, night, 0.5) } },
             backdrop: Rgba { a: if p.dark { 0.055 } else { 0.05 }, ..p.text },
-            dark: p.dark,
+            segments: std::array::from_fn(|rank| segment(rank, p.dark)),
+            halo: p.dark,
+            stars: if p.dark { 1.0 } else { 0.3 },
+            streak: if p.dark { white } else { axis },
+            flash_strong: if p.dark { 0.5 } else { 0.4 },
         }
     }
 
     /// The color of a segment of class rank `rank` ([`FOLDER_RANK`], else a `FileClass` plus one).
     pub(crate) fn segment(&self, rank: u8) -> Rgba {
-        // (hue, saturation): soft tints, like the colors of stars.
-        if rank == FOLDER_RANK {
-            // Explorer's folder yellow, which no file class comes near.
-            let light = if self.dark { 0.62 } else { 0.5 };
-            return Rgba::from(hsla(0.115, 0.78, light, 1.0));
-        }
-        let (hue, sat): (f32, f32) = match rank {
-            1 => (0.57, 0.5),  // code: ice blue
-            2 => (0.14, 0.14), // documents: paper white
-            3 => (0.46, 0.38), // images: pale teal
-            4 => (0.95, 0.38), // audio: pale rose
-            5 => (0.74, 0.36), // video: lavender
-            6 => (0.03, 0.42), // archives: copper
-            7 => (0.64, 0.12), // binaries: steel
-            _ => (0.0, 0.0),   // others: silver
-        };
-        let light = if self.dark { 0.78 } else { 0.42 };
-        let sat = if self.dark { sat } else { (sat + 0.1).min(1.0) };
-        Rgba::from(hsla(hue, sat, light, 1.0))
-    }
-
-    pub(crate) fn is_dark(&self) -> bool {
-        self.dark
+        self.segments[usize::from(rank).min(SEGMENT_RANKS - 1)]
     }
 
     /// Text on a segment of color `under`: dark ink on the light tints, white on the deep ones.
@@ -253,4 +246,27 @@ impl SkyColors {
     pub(crate) fn plaque(&self) -> (Rgba, Rgba) {
         (mix(self.ground, self.label_major, 0.10), mix(self.ground, self.axis, 0.45))
     }
+}
+
+/// The color of a segment of class rank `rank` on a dark ground (`dark`) or a light one.
+fn segment(rank: usize, dark: bool) -> Rgba {
+    // (hue, saturation): soft tints, like the colors of stars.
+    if rank == usize::from(FOLDER_RANK) {
+        // Explorer's folder yellow, which no file class comes near.
+        let light = if dark { 0.62 } else { 0.5 };
+        return Rgba::from(hsla(0.115, 0.78, light, 1.0));
+    }
+    let (hue, sat): (f32, f32) = match rank {
+        1 => (0.57, 0.5),  // code: ice blue
+        2 => (0.14, 0.14), // documents: paper white
+        3 => (0.46, 0.38), // images: pale teal
+        4 => (0.95, 0.38), // audio: pale rose
+        5 => (0.74, 0.36), // video: lavender
+        6 => (0.03, 0.42), // archives: copper
+        7 => (0.64, 0.12), // binaries: steel
+        _ => (0.0, 0.0),   // others: silver
+    };
+    let light = if dark { 0.78 } else { 0.42 };
+    let sat = if dark { sat } else { (sat + 0.1).min(1.0) };
+    Rgba::from(hsla(hue, sat, light, 1.0))
 }

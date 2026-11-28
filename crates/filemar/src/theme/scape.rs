@@ -204,7 +204,10 @@ pub(crate) struct ScapeColors {
     /// Stars, and how bright they are as a whole (0: none, by day).
     pub(crate) star: Rgba,
     pub(crate) stars: f32,
-    pub(crate) dark: bool,
+    /// File blocks by class (`FileClass::ALL`'s order), and the lightness of the FSN view's newest and oldest
+    /// files.
+    pub(crate) files: [Rgba; FileClass::ALL.len()],
+    pub(crate) age_light: (f32, f32),
 }
 
 impl ScapeColors {
@@ -276,7 +279,8 @@ impl ScapeColors {
             shadow: Rgba { a: if p.dark { 0.38 } else { 0.22 }, ..black },
             star: if p.dark { Rgba { r: 0.92, g: 0.94, b: 1.0, a: 1.0 } } else { white },
             stars,
-            dark: p.dark,
+            files: class_colors(p.dark),
+            age_light: if p.dark { (0.62, 0.42) } else { (0.56, 0.4) },
         }
     }
 
@@ -285,14 +289,19 @@ impl ScapeColors {
     pub(crate) fn age(&self, patina: f32) -> Rgba {
         let t = patina.clamp(0.0, 1.0);
         let hue = (AGE_HUE_NEW - t * AGE_HUE_SPAN).rem_euclid(1.0);
-        let (new, old) = if self.dark { (0.62, 0.42) } else { (0.56, 0.4) };
+        let (new, old) = self.age_light;
         gpui::Rgba::from(gpui::hsla(hue, AGE_SATURATION, new + (old - new) * t, 1.0))
     }
 
     /// The color of a file block of `class`.
     pub(crate) fn file(&self, class: FileClass) -> Rgba {
-        class_color(class, self.dark)
+        self.files[class as usize]
     }
+}
+
+/// The colors of every file class (`FileClass::ALL`'s order) on a dark ground (`dark`) or a light one.
+pub(crate) fn class_colors(dark: bool) -> [Rgba; FileClass::ALL.len()] {
+    FileClass::ALL.map(|class| class_color(class, dark))
 }
 
 /// The color of a file of `class` in the landscape and the space views (`dark`: on a dark ground).

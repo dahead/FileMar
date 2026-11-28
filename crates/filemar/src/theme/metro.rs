@@ -115,6 +115,8 @@ pub(crate) fn metrics(horizontal: bool, label_height: f32) -> Metrics {
 /// The line palette: orange, teal and ink first, then further flat hues (ink turns light on a dark ground).
 const LINES: [u32; 8] = [0xFF7A2F, 0x1F9E9A, 0x1F2A48, 0xE2413B, 0x3D7BD9, 0x8E4FC8, 0xE0A800, 0x2E9E5B];
 const INK: u32 = 0x1F2A48;
+/// The line drawn in the ink, which turns light on a dark ground.
+const INK_LINE: usize = 2;
 const INK_LIGHT: u32 = 0xD5DCEB;
 const YOU: u32 = 0xFF7A2F;
 /// The departures board's title band and letters, the rim of a folder without access, the dashes of another file
@@ -147,7 +149,6 @@ pub(crate) struct MetroColors {
     pub(crate) board: Rgba,
     pub(crate) board_text: Rgba,
     pub(crate) divider: Rgba,
-    pub(crate) lines: [Rgba; LINES.len()],
 }
 
 impl MetroColors {
@@ -159,8 +160,6 @@ impl MetroColors {
         } else {
             (paper, rgb(0xFFFFFF), rgb(INK))
         };
-        let mut lines = LINES.map(rgb);
-        lines[2] = ink;
         MetroColors {
             ground,
             grid: mix(ground, ink, 0.13),
@@ -178,13 +177,18 @@ impl MetroColors {
             board: rgb(if p.dark { BOARD_NIGHT } else { BOARD }),
             board_text: rgb(BOARD_TEXT),
             divider: p.divider,
-            lines,
         }
     }
 
     /// The color of line `line` (repeating after the palette's end; the ink without a line).
     pub(crate) fn line(&self, line: u32) -> Rgba {
-        if line == filemar_scenes::metro::NO_LINE { self.ink } else { self.lines[line as usize % LINES.len()] }
+        if line == filemar_scenes::metro::NO_LINE {
+            return self.ink;
+        }
+        match line as usize % LINES.len() {
+            INK_LINE => self.ink,
+            k => super::palettes::c(LINES[k]),
+        }
     }
 
     /// The color of a line in the folder color `color` (the user's choice) or else in its own.

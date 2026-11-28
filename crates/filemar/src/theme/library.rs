@@ -2,7 +2,7 @@
 //! books in the hues of their file class (as in the landscape), a little lighter or darker from book to book so
 //! neighbors stand apart, folders as boxes in Explorer's folder yellow or their folder color, brass name plates.
 
-use super::scape::class_color;
+use super::scape::class_colors;
 use super::{Palette, mix};
 use filemar_scenes::library::Volume;
 use filemar_scenes::scape::FileClass;
@@ -101,7 +101,8 @@ pub(crate) struct LibraryColors {
     pub(crate) focus_ring: Rgba,
     pub(crate) text: Rgba,
     pub(crate) text_dim: Rgba,
-    pub(crate) dark: bool,
+    /// Books by class (`FileClass::ALL`'s order), before their shade.
+    pub(crate) books: [Rgba; FileClass::ALL.len()],
 }
 
 impl LibraryColors {
@@ -125,13 +126,13 @@ impl LibraryColors {
             focus_ring: p.text,
             text: p.text,
             text_dim: p.text_secondary,
-            dark: p.dark,
+            books: class_colors(p.dark),
         }
     }
 
     /// A book of `class`, a little lighter or darker by `shade` (0..1, from its name) than its neighbors.
     pub(crate) fn book(&self, class: FileClass, shade: f32) -> Rgba {
-        let base = class_color(class, self.dark);
+        let base = self.books[class as usize];
         let t = (shade - 0.5) * 0.36;
         if t >= 0.0 {
             mix(base, Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }, t)

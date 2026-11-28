@@ -1145,8 +1145,11 @@ the constant command tables (`COMMANDS`, `ALIASES`, `MISSING`, `INDEX`), the glo
 threads use by design, set once at the start: `trace::TRACE` (written by every thread that logs) and `notice::SENDER`
 (used by every worker that tells the user something). Checked one by one: every write happens on the UI thread
 (`SYSTEM_ACCENT` in the accent worker's `done`, which runs there; `START` and `FAMILY` initialized by paint code),
-so none needed another design. The theme color records' private `dark` (and metro's `lines`) are `pub(crate)` like
-their other fields, so they are plain records; `allocator`, `anim`, `commands`, `command_menu`, `keys`, `notice`,
+so none needed another design. The theme color records had a private `dark` and metro's a private `lines`; both
+carried an invariant (`dark` had to match the palette every other field came from, `lines[2]` had to be `ink`), so
+they were not made public: the records hold what `dark` decided instead, computed in `new` (the file and book colors
+by class, the timeline's segment colors, star strength, streak color, flash peak and window halo, the landscape's age
+lightness), and metro's `line` computes a line's color from the constants. The records are plain now; `allocator`, `anim`, `commands`, `command_menu`, `keys`, `notice`,
 `theme` and `trace` are clean areas, of the base modules only `widgets` is left (`TextInput`, `PopupMenu`, `Pen`).
 (c) The platform's failure static, which also holds the log sink since M5e, is `failure::FAILURE_AND_LOG` (type
 `Outlets`, a doc comment on each field), so its name says both.

@@ -2,7 +2,6 @@
 //! their class as in the landscape, folders Explorer's folder yellow (or their folder color), lighter the deeper they
 //! lie, the smaller files a quiet gray. Text on a bar is dark or light by the bar's lightness.
 
-use super::scape::class_color;
 use super::{Palette, mix};
 use filemar_scenes::scape::FileClass;
 use gpui::{Rgba, hsla};
@@ -75,7 +74,8 @@ pub(crate) struct SpaceColors {
     pub(crate) hover: Rgba,
     pub(crate) focus_ring: Rgba,
     pub(crate) text_dim: Rgba,
-    pub(crate) dark: bool,
+    /// Files by class (`FileClass::ALL`'s order).
+    pub(crate) files: [Rgba; FileClass::ALL.len()],
 }
 
 impl SpaceColors {
@@ -93,13 +93,13 @@ impl SpaceColors {
             hover: if p.dark { Rgba { a: 0.16, ..white } } else { Rgba { a: 0.3, ..white } },
             focus_ring: p.text,
             text_dim: p.text_secondary,
-            dark: p.dark,
+            files: super::scape::class_colors(p.dark),
         }
     }
 
     /// A file of `class`.
     pub(crate) fn file(&self, class: FileClass) -> Rgba {
-        class_color(class, self.dark)
+        self.files[class as usize]
     }
 
     /// A folder `depth` levels below the focus, in its folder color if it has one.
