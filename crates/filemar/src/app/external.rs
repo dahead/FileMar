@@ -15,7 +15,7 @@ use filemar_core::file_ops::OpKind;
 use filemar_core::i18n::t;
 use filemar_core::naming::unique_name;
 use filemar_core::tf;
-use filemar_platform::{AppInfo, LaunchRequest, ParentWindow, RunAs};
+use filemar_platform::{AppInfo, AppsFor, LaunchRequest, ParentWindow, RunAs};
 use gpui::{Context, Window};
 use std::path::{Path, PathBuf};
 
@@ -333,10 +333,13 @@ impl Root {
     }
 }
 
-/// The applications for `path`, the default one first.
+/// The applications for `path` (a local file, else a server's file known by its name), the default one first.
 fn sorted_apps(path: &Path) -> Vec<AppInfo> {
-    let platform = filemar_platform::current();
-    let mut apps = platform.launcher().apps_for(path);
+    let launcher = filemar_platform::current().launcher();
+    let mut apps = match crate::archive::local_path(path) {
+        Some(local) => launcher.apps_for(AppsFor::Local(&local)),
+        None => launcher.apps_for(AppsFor::Named(path.file_name().unwrap_or_default())),
+    };
     apps.sort_by_key(|a| (!a.is_default, a.name.to_lowercase()));
     apps
 }

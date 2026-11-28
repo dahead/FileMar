@@ -2,7 +2,7 @@
 
 pub use filemar_core::cloud::{CloudId, CloudProvider};
 use filemar_core::place::LocalPath;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -25,6 +25,15 @@ impl Image {}
 /// Native handle of the window that owns a dialog (Windows `HWND`); 0 = none.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ParentWindow(pub isize);
+
+/// The file [`crate::Launcher::apps_for`] finds applications for.
+#[derive(Clone, Copy, Debug)]
+pub enum AppsFor<'a> {
+    /// A file on this computer: its type may be sniffed from its content.
+    Local(&'a LocalPath),
+    /// A file on a server, known by its name only.
+    Named(&'a OsStr),
+}
 
 /// A program to start ([`crate::Launcher::launch`], [`crate::Launcher::capture`]).
 #[derive(Clone, Debug)]

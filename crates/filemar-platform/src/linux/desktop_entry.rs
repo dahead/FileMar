@@ -5,7 +5,7 @@ use super::mime::MimeDb;
 use super::xdg;
 use crate::AppInfo;
 use std::collections::HashSet;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
@@ -159,11 +159,23 @@ fn find_in(dir: &Path, id: &str) -> Option<PathBuf> {
     })
 }
 
-/// Applications for `path`: the default first, then the other associations of its type and parent types.
+/// Applications for the local file `path` (its type from its name, else from its content): the default first, then
+/// the other associations of its type and parent types.
 pub fn apps_for(path: &Path) -> Vec<AppInfo> {
     let db = MimeDb::get();
+    apps_for_type(db, db.type_for_path(path))
+}
+
+/// Applications for a file known by its name only, like [`apps_for`] without reading anything of the file.
+pub fn apps_for_name(name: &OsStr) -> Vec<AppInfo> {
+    let db = MimeDb::get();
+    let mime = if name.is_empty() { super::mime::UNKNOWN } else { db.type_for_name(&name.to_string_lossy()) };
+    apps_for_type(db, mime)
+}
+
+fn apps_for_type(db: &MimeDb, mime: &str) -> Vec<AppInfo> {
     // The type and its parent types, breadth first.
-    let mut types = vec![db.type_for_path(path).to_owned()];
+    let mut types = vec![mime.to_owned()];
     let mut next = 0;
     while next < types.len() && types.len() < 16 {
         let parents: Vec<String> = db.parents(&types[next]).into_iter().map(str::to_owned).collect();

@@ -11,7 +11,7 @@ use crate::widgets::cursor::{Move, Rows, page_rows};
 use crate::widgets::{button, modal, primary_button};
 use filemar_core::i18n::t;
 use filemar_core::tf;
-use filemar_platform::{AppInfo, ParentWindow};
+use filemar_platform::{AppInfo, AppsFor, ParentWindow};
 use gpui::{
     App, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
     ParentElement as _, Render, ScrollHandle, StatefulInteractiveElement as _, Styled as _, Window, div,
@@ -40,10 +40,14 @@ impl Focusable for OpenWith {
 
 impl OpenWith {
     pub fn new(path: PathBuf, notify: Option<crate::remote_files::Notify>, cx: &mut Context<Self>) -> Self {
-        let platform = filemar_platform::current();
+        let launcher = filemar_platform::current().launcher();
         let file = path.clone();
         let work = move || {
-            let mut apps = platform.launcher().apps_for(&file);
+            // A server's file is known by its name only.
+            let mut apps = match crate::archive::local_path(&file) {
+                Some(local) => launcher.apps_for(AppsFor::Local(&local)),
+                None => launcher.apps_for(AppsFor::Named(file.file_name().unwrap_or_default())),
+            };
             apps.sort_by_key(|a| (!a.is_default, a.name.to_lowercase()));
             apps
         };

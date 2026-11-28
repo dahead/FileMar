@@ -20,7 +20,7 @@ impl Launcher for WindowsPlatform {
         shell::open(Path::new(url), ParentWindow(0))
     }
 
-    fn apps_for(&self, _path: &Path) -> Vec<AppInfo> {
+    fn apps_for(&self, _file: crate::AppsFor<'_>) -> Vec<AppInfo> {
         Vec::new()
     }
 

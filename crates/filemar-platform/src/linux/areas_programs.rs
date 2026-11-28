@@ -5,7 +5,8 @@ use super::{
     unsupported, update,
 };
 use crate::{
-    AppInfo, LaunchRequest, Launcher, ParentWindow, RunAs, Shells, Started, System, TrayCallback, TrayHandle, TraySpec,
+    AppInfo, AppsFor, LaunchRequest, Launcher, ParentWindow, RunAs, Shells, Started, System, TrayCallback, TrayHandle,
+    TraySpec,
 };
 use filemar_core::machine::FontFace;
 use filemar_core::place::LocalPath;
@@ -21,8 +22,11 @@ impl Launcher for LinuxPlatform {
         shell::open(Path::new(url))
     }
 
-    fn apps_for(&self, path: &Path) -> Vec<AppInfo> {
-        desktop_entry::apps_for(path)
+    fn apps_for(&self, file: AppsFor<'_>) -> Vec<AppInfo> {
+        match file {
+            AppsFor::Local(path) => desktop_entry::apps_for(path),
+            AppsFor::Named(name) => desktop_entry::apps_for_name(name),
+        }
     }
 
     fn folder_programs(&self) -> Vec<crate::FolderProgram> {
