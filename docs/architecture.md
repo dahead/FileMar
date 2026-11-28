@@ -9,7 +9,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | Step | Area | State | Tag | Commits |
 |---|---|---|---|---|
 | Phase 1 | analysis, target, rules, plan (this document) | done 2026-11-28, approved with changes, amended after the review (below) | – | `566a7767`, `d288bdf4`, `c260cd7d` |
-| M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | (M0 commit) |
+| M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
 | M1 | core: cycles and leaf contexts | open | `done-arch-core-graph` | – |
 | M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | open | `done-arch-core` | – |
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | open | `done-arch-crates` | – |
