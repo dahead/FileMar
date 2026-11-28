@@ -1311,6 +1311,49 @@ harness: a real shell in a PTY, 160 × 45 cells, the frame built with the real t
 instead of 2.0 ms: the UI thread now waits for the reader's current feed (at most one 64 KB read) instead of the other
 way round. The M6g comparison harness, run again with the real text system on `dd968dc5` and on the change: 4,837
 frames and every other output identical (83 MB).
+(h) `widgets::TextInput`, design (2026-11-28). `TextInput` (17 fields, 15 of them open to `widgets`; 44 methods in
+two files, 6 of them in `text_area.rs`) is split into the text model, the state painting leaves behind, the
+multi-line state and the entity that joins them; the module cycle (`text_area` ↔ `text_element` ↔ `text_input`) ends
+because `widgets::text_input` becomes a directory of leaf files with a facade `mod.rs` (it re-exports `TextInput`,
+`InputEvent` and `FieldOptions`, all that other modules use).
+- `history.rs` (was `text_history.rs`, unchanged): `History`, `Snapshot`, `Edit`.
+- `Selection` (`selection.rs`, no GPUI): the selected byte range and which end the caret is at; the caret, collapse to
+  an offset, extend to an offset (turning around when it passes the anchor), set a range.
+- `EditBuffer` (`buffer.rs`, no GPUI): the text, its `Selection`, the input method's marked range and the `History`.
+  Reads (text, selection, caret, marked range, `char_floor`, grapheme and word boundaries, UTF-16 conversions) and
+  the changes, each saying what it changed so the entity emits and notifies: set the text (clears the history),
+  select a clamped range, move or extend the caret (ends the history step), `edit` (one undo step) and `replace` (no
+  step, for a composition that was a step since it began), delete towards an offset, undo and redo, and the input
+  method's marked replace.
+- `lines.rs` (leaf, no GPUI): the line arithmetic of a multi-line field (`line_at`, `row_of`, `line_range`).
+- `Area` (`area.rs`): a multi-line field's rows, scroll handle, the goal column of Up / Down and what was last
+  scrolled into view, private; the moves by lines, the offset under the pointer and the bounds of a range for the
+  input method are its methods, taking the `EditBuffer` and `Painted` they read and the window they measure with.
+- `Painted` (`painted.rs`): what the last paint left for the pointer and the input method – the shaped line, the
+  field's bounds, the horizontal scroll and whether the field had the focus – with the index under a point and the
+  bounds of a range of a one-line field.
+- `FieldOptions` (`options.rs`): a plain record (forward keys, masked, owner pastes) that owners set through
+  `TextInput::options_mut` instead of writing the entity's fields.
+- `keys.rs` (no GPUI context): `key_action` says what a key does in a field (`KeyAction`: move or extend the caret,
+  delete, select all, copy, cut, paste, undo or redo, a new line, lines up or down, an event for the owner, or
+  nothing), like the terminal's `input::key_action`; the entity applies it.
+- `TextInput` (`input.rs`): the entity: focus, placeholder, `EditBuffer`, `Painted`, `Option<Area>`, `FieldOptions`,
+  the name being renamed (F2 cycling) and the pointer's selecting flag. Its methods are the owners' API (create,
+  placeholder, multi-line, text, set text, select, set name, next name part, select all, selection, insert pasted,
+  focus, rows, options) and the GPUI handlers (keys, mouse, clipboard), and every buffer change goes through one
+  method that emits `Changed` and notifies when the buffer says the text changed.
+- `element.rs` (`TextElement` and `Render`), `area_element.rs` (`AreaElement`), `ime.rs` (`EntityInputHandler`):
+  trait impls reading through the parts' methods.
+Changes in behavior: none intended.
+Comparison harness: a throwaway program in a worktree (before and after) with GPUI's test context, a real text system
+and a test window: fields of each kind (one line, masked, forwarding keys, owner pastes, multi-line with 1–6 rows,
+F2 name cycling) get random steps – keys with modifiers (every key the field or its area handles, others that bubble),
+typed text and input method compositions through the input handler (with UTF-16 ranges, emoji, combining marks and
+CJK), presses with click counts, drags and releases at points inside and outside, clipboard contents, `set_text`,
+`select`, `set_name`, `next_name_part`, `insert_pasted`, focus changes and frames (prepaint and paint at random
+widths); after each step the text, selection and direction, marked range, horizontal scroll, the area's goal,
+reveal and scroll offset, the history (undo and redo stacks), the events emitted, the clipboard and what the input
+handler answers. Outputs compared byte for byte.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
