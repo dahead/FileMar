@@ -12,7 +12,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
 | M1 | core: cycles and leaf contexts | done 2026-11-28 | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) `343eac60`, (g) `296ac0ea`, `f34406f4`, (h) `bade45e6` |
 | M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | done 2026-11-28 | `done-arch-core` | (a) `14cfddf7`, (b) `487a0c03`, (c) `cc4af68a`, (d) `eb22947a`, `9097dcb9`, `51d27811`, `79164433`, (e) `cbf03bd1`, (f) `c81438cb`; fixes `ec83bf6a`, `9baa50fc`, `c06d0e03` |
-| M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | in progress: (a), (b) done | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, pending |
+| M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | in progress: (a), (b) done | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, `4da90c23` |
 | M4 | platform and remote adapters | open | `done-arch-adapters` | – |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | open | `done-arch-app-base` | – |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | open | `done-arch-services` | – |
