@@ -21,7 +21,7 @@ const CANCEL_POLL: Duration = Duration::from_millis(100);
 fn command(program: &Path, pair: &SyncPair, dry_run: bool, style: PathStyle) -> Command {
     let platform = filemar_platform::current();
     let mut command = Command::new(program);
-    platform.hide_console(&mut command);
+    platform.launcher().hide_console(&mut command);
     if let Some(dir) = program.parent() {
         let path = std::env::var_os("PATH").unwrap_or_default();
         let paths = std::iter::once(dir.to_path_buf()).chain(std::env::split_paths(&path));

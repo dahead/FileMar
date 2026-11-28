@@ -301,7 +301,7 @@ pub fn set_platform() {
     let mut unavailable = Vec::new();
     if !caps.run_as_admin {
         unavailable.extend([Cmd::RestartAsAdmin, Cmd::ShellAsOtherUser, Cmd::RunAsAdmin]);
-    } else if platform.is_elevated() {
+    } else if platform.launcher().is_elevated() {
         unavailable.push(Cmd::RestartAsAdmin);
     }
     if !caps.connect_server {

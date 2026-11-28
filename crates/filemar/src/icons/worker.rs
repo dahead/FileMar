@@ -121,13 +121,13 @@ fn run_guarded(job: Job) -> Output {
 fn run(job: Job) -> Output {
     let platform = filemar_platform::current();
     let image = match job {
-        Job::Type { ext, dir, px } => platform.type_icon(&ext, dir, px),
-        Job::Item { path, px } => platform.item_icon(&path, px),
-        Job::Program { program, px } => platform.program_icon(&program, px),
-        Job::Thumb { path, px } => platform.thumbnail(&path, px),
-        Job::Folder { color, px } => platform.type_icon("", true, px).map(|i| recolor(i, color)),
-        Job::Place { place, path, px } => platform.place_icon(place, &path, px),
-        Job::TypeName { ext, dir } => return Output::Name(platform.type_name(&ext, dir)),
+        Job::Type { ext, dir, px } => platform.icons().type_icon(&ext, dir, px),
+        Job::Item { path, px } => platform.icons().item_icon(&path, px),
+        Job::Program { program, px } => platform.icons().program_icon(&program, px),
+        Job::Thumb { path, px } => platform.icons().thumbnail(&path, px),
+        Job::Folder { color, px } => platform.icons().type_icon("", true, px).map(|i| recolor(i, color)),
+        Job::Place { place, path, px } => platform.icons().place_icon(place, &path, px),
+        Job::TypeName { ext, dir } => return Output::Name(platform.icons().type_name(&ext, dir)),
     };
     Output::Image(image.and_then(render_image))
 }

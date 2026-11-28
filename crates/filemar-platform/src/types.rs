@@ -43,9 +43,9 @@ pub struct Capabilities {
     /// on the title bar maximize or restore the window (Windows). The app must not do it a second time there;
     /// elsewhere the app asks the compositor.
     pub system_caption: bool,
-    /// Volumes can be mounted and unmounted by the user ([`crate::Platform::mount`], Linux UDisks2).
+    /// Volumes can be mounted and unmounted by the user ([`crate::Places::mount`], Linux UDisks2).
     pub mount_volumes: bool,
-    /// Servers can be connected by address ([`crate::Platform::connect_server`]: Linux GVfs, Windows WNet).
+    /// Servers can be connected by address ([`crate::Network::connect_server`]: Linux GVfs, Windows WNet).
     pub connect_server: bool,
     /// "Connect to server" can give the share a drive letter (Windows).
     pub drive_letters: bool,
@@ -59,7 +59,7 @@ pub struct Capabilities {
 /// A volume that is present but not mounted (Linux, UDisks2): mounting it gives it a folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Volume {
-    /// Device path, e.g. `/dev/sdb1` (what [`crate::Platform::mount`] takes).
+    /// Device path, e.g. `/dev/sdb1` (what [`crate::Places::mount`] takes).
     pub device: String,
     /// The file system label, else a size like "16 GB volume".
     pub name: String,
@@ -313,7 +313,7 @@ pub struct TrashEntry {
     pub is_dir: bool,
 }
 
-/// What became of one trash item handed to [`crate::Platform::trash_restore_each`].
+/// What became of one trash item handed to [`crate::TrashBin::trash_restore_each`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TrashRestored {
     /// Back at this path.
@@ -324,7 +324,7 @@ pub enum TrashRestored {
     NotFound,
 }
 
-/// What [`crate::Platform::trash_purge_each`] tells while it deletes trash items for good.
+/// What [`crate::TrashBin::trash_purge_each`] tells while it deletes trash items for good.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TrashPurged {
     /// This many items are to be deleted (told once, before the first item).
@@ -344,7 +344,7 @@ pub struct FileDetails {
     /// Owning group (Unix).
     pub group: Option<String>,
     /// Unix permission bits (`0o7777`) where the file system has them; they can be changed with
-    /// [`crate::Platform::set_permissions`].
+    /// [`crate::Items::set_permissions`].
     pub mode: Option<u32>,
     /// Access control entries (Windows), in the order of the list.
     pub access: Vec<AccessEntry>,

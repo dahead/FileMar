@@ -19,7 +19,7 @@ pub fn read_text(location: &str, limit: u64) -> Result<String, UpdateError> {
     let mut bytes = Vec::new();
     if update::is_web(location) {
         let mut out = Limited::new(&mut bytes, limit);
-        platform.download(location, &mut out, &Control::new())?;
+        platform.system().download(location, &mut out, &Control::new())?;
     } else {
         let file = std::fs::File::open(location)?;
         file.take(limit + 1).read_to_end(&mut bytes)?;

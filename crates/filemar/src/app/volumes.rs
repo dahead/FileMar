@@ -28,9 +28,9 @@ impl Root {
         let platform = filemar_platform::current();
         let job = op.clone();
         let work = move || match &job {
-            VolumeOp::Mount(device) => platform.mount(device).map(Some),
-            VolumeOp::Unmount(path) => platform.unmount(path).map(|()| None),
-            VolumeOp::Eject(path) => platform.eject(path).map(|()| None),
+            VolumeOp::Mount(device) => platform.places().mount(device).map(Some),
+            VolumeOp::Unmount(path) => platform.places().unmount(path).map(|()| None),
+            VolumeOp::Eject(path) => platform.places().eject(path).map(|()| None),
         };
         let tab = self.tabs.active_tab().id;
         crate::worker::run(cx, "volume", work, move |root, result, cx| {

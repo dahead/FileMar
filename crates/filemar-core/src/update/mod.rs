@@ -1,5 +1,5 @@
 //! Self-update: versions, the update manifest of a release and where to find it, and preparing and installing a
-//! downloaded package. Downloading itself is the platform's job (`Platform::download`); file sources (shares) are
+//! downloaded package. Downloading itself is the platform's job (`System::download`); file sources (shares) are
 //! read with `std::fs`.
 //!
 //! Every release publishes one manifest per target (`filemar-update-<os>-<arch>.json`, written by

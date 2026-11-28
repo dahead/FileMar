@@ -68,7 +68,7 @@ impl Root {
             let notify = self.edit_notify(cx);
             on_worker("open-with", cx, move || {
                 let result = crate::remote_files::open_path(&path, notify.as_ref())
-                    .and_then(|local| platform.open_with(&local, None, ParentWindow(0)));
+                    .and_then(|local| platform.launcher().open_with(&local, None, ParentWindow(0)));
                 result.err().map(|e| tf!("common.cannot_open", path.display(), e))
             });
             return;
@@ -111,7 +111,8 @@ impl Root {
         let Some(path) = self.single_selected_file(cx) else { return };
         let platform = filemar_platform::current();
         on_worker("open-external", cx, move || {
-            let result = require_local(&path).and_then(|local| platform.run_as_admin(&local, ParentWindow(0)));
+            let result =
+                require_local(&path).and_then(|local| platform.launcher().run_as_admin(&local, ParentWindow(0)));
             result.err().map(|e| tf!("common.cannot_open", path.display(), e))
         });
     }
@@ -127,7 +128,7 @@ impl Root {
     pub(super) fn open_folder_externally(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
         let platform = filemar_platform::current();
         on_worker("open-external", cx, move || {
-            let result = require_local(&folder).and_then(|local| platform.open(&local, ParentWindow(0)));
+            let result = require_local(&folder).and_then(|local| platform.launcher().open(&local, ParentWindow(0)));
             result.err().map(|e| tf!("common.cannot_open", folder.display(), e))
         });
     }
@@ -146,7 +147,7 @@ impl Root {
     pub(super) fn terminal_at(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
         let platform = filemar_platform::current();
         on_worker("open-terminal", cx, move || {
-            let result = require_local(&dir).and_then(|local| platform.open_terminal(&local));
+            let result = require_local(&dir).and_then(|local| platform.launcher().open_terminal(&local));
             result.err().map(|e| tf!("common.cannot_open_terminal", e))
         });
     }
@@ -173,7 +174,7 @@ impl Root {
                 } else {
                     unique_name(&dir, tf!("common.link_to", name), is_dir, "")
                 };
-                match require_local(&link).and_then(|local| platform.create_link(&target, &local)) {
+                match require_local(&link).and_then(|local| platform.items().create_link(&target, &local)) {
                     Ok(()) => created.push(link),
                     Err(e) => {
                         error = Some(tf!("common.cannot_create_shortcut", name, e));
@@ -258,7 +259,7 @@ impl Root {
         on_worker("custom-command", cx, move || {
             for launch in launches {
                 let result = require_local(Path::new(&launch.working_dir))
-                    .and_then(|dir| platform.launch(&launch.program, &launch.args, &dir, elevated));
+                    .and_then(|dir| platform.launcher().launch(&launch.program, &launch.args, &dir, elevated));
                 if let Err(e) = result {
                     return Some(tf!("app.cannot_run", name, e));
                 }
@@ -319,7 +320,7 @@ impl Root {
 /// The applications for `path`, the default one first.
 fn sorted_apps(path: &Path) -> Vec<AppInfo> {
     let platform = filemar_platform::current();
-    let mut apps = platform.apps_for(path);
+    let mut apps = platform.launcher().apps_for(path);
     apps.sort_by_key(|a| (!a.is_default, a.name.to_lowercase()));
     apps
 }
@@ -344,7 +345,7 @@ fn app_entries(
                 root.update(cx, |_, cx| {
                     on_worker("open-with", cx, move || {
                         let result = crate::remote_files::open_path(&path, notify.as_ref())
-                            .and_then(|local| platform.open_with(&local, Some(&app), ParentWindow(0)));
+                            .and_then(|local| platform.launcher().open_with(&local, Some(&app), ParentWindow(0)));
                         result.err().map(|e| tf!("common.cannot_open", path.display(), e))
                     })
                 });

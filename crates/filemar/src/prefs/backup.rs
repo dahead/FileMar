@@ -228,7 +228,7 @@ pub fn folder_rows(r: &mut Rows, cx: &mut Context<SettingsDialog>) {
             let dir = filemar_core::place::LocalPath::from_system(config_dir.clone());
             // Opening may start another program: keep it off the UI thread.
             crate::worker::spawn("open-config", move || {
-                if let Err(e) = platform.open(&dir, ParentWindow(0)) {
+                if let Err(e) = platform.launcher().open(&dir, ParentWindow(0)) {
                     crate::notice::error(tf!("common.cannot_open", dir.display(), e));
                 }
             });

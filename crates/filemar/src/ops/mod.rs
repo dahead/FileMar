@@ -167,7 +167,7 @@ impl Operations {
                 (std::sync::Arc::new(FixedDecision(resolution)) as std::sync::Arc<_>, None)
             }
         };
-        let (trash, files) = (filemar_platform::current().trash(), filemar_platform::current().files());
+        let (trash, files) = (filemar_platform::current().trash_bin().trash(), filemar_platform::current().files());
         let ctx = OpContext { case: self.case, trash, files, conflicts };
         let text = spec.text(filemar_platform::current().capabilities().trash_name);
         let paths = spec.drive_paths();

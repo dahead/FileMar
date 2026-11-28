@@ -1,5 +1,5 @@
 //! The SSH agent as an async stream for russh's agent client, over the platform's blocking connection
-//! (`Platform::ssh_agent`). The agent protocol is strictly request → answer, so a request is written once it is
+//! (`Network::ssh_agent`). The agent protocol is strictly request → answer, so a request is written once it is
 //! complete and the whole answer is read right after it; nothing reads and writes at the same time (which a
 //! synchronous Windows pipe could not do).
 
@@ -24,7 +24,7 @@ pub(crate) struct AgentPipe {
 impl AgentPipe {
     /// The user's agent; `NotFound` when none runs.
     pub fn open() -> io::Result<AgentPipe> {
-        let stream = filemar_platform::current().ssh_agent()?;
+        let stream = filemar_platform::current().network().ssh_agent()?;
         Ok(AgentPipe { stream, request: Vec::new(), answer: Vec::new(), read: 0 })
     }
 

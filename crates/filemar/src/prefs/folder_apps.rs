@@ -94,7 +94,7 @@ pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Win
         d.folder_apps.looking = true;
         let (platform, tx) = (filemar_platform::current(), d.tx.clone());
         crate::worker::spawn("folder-programs", move || {
-            let _ = tx.unbounded_send(Msg::FolderPrograms(platform.folder_programs()));
+            let _ = tx.unbounded_send(Msg::FolderPrograms(platform.launcher().folder_programs()));
         });
     }
     let apps = &s.folder_apps;

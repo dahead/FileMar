@@ -1,4 +1,4 @@
-//! Pseudo terminals for the embedded shells: what [`crate::Platform::spawn_shell`] returns. The implementations
+//! Pseudo terminals for the embedded shells: what [`crate::Shells::spawn_shell`] returns. The implementations
 //! are `linux/pty.rs` (Unix 98 PTY) and `windows/pty.rs` (ConPTY).
 
 use std::io::{self, Read, Write};

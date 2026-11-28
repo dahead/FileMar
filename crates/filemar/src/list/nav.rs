@@ -344,7 +344,7 @@ impl FileList {
         // Only a folder on this computer lies on a volume the system can measure.
         let local = self.core.place().local_folder().cloned();
         let _ = std::thread::Builder::new().name("disk-space".into()).spawn(move || {
-            let space = local.and_then(|local| platform.disk_space(&local));
+            let space = local.and_then(|local| platform.places().disk_space(&local));
             send(Async::Disk(folder, space));
         });
     }

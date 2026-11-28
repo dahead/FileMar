@@ -106,19 +106,19 @@ pub fn rsync(setting: &str, repaint: &crate::shared::Repaint) -> Option<Rsync> {
 fn find(setting: &str) -> Rsync {
     let platform = filemar_platform::current();
     let program = match setting.trim() {
-        "" => platform.find_program("rsync"),
+        "" => platform.launcher().find_program("rsync"),
         path => Some(PathBuf::from(path)).filter(|p| p.is_file()),
     };
     let version = program.as_ref().and_then(|p| {
         let mut command = std::process::Command::new(p);
-        platform.hide_console(&mut command);
+        platform.launcher().hide_console(&mut command);
         let out = command.arg("--version").stdin(std::process::Stdio::null()).output().ok()?;
         let text = String::from_utf8_lossy(&out.stdout).into_owned();
         text.lines().next().map(|l| l.trim().to_owned())
     });
     // A program that does not answer `--version` like rsync is no rsync.
     let program = program.filter(|_| version.as_deref().is_some_and(|v| v.contains("rsync")));
-    let style = program.as_deref().map_or(PathStyle::Native, |p| platform.rsync_path_style(p));
+    let style = program.as_deref().map_or(PathStyle::Native, |p| platform.launcher().rsync_path_style(p));
     Rsync { setting: setting.to_owned(), program, version, style }
 }
 

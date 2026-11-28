@@ -22,7 +22,7 @@ pub fn on_launch(target: Target, new_window: bool, cx: &mut App) {
             let platform = filemar_platform::current();
             let _ = std::thread::Builder::new().name("open-file".into()).spawn(move || {
                 let opened = crate::archive::require_local(&path)
-                    .and_then(|local| platform.open(&local, filemar_platform::ParentWindow(0)));
+                    .and_then(|local| platform.launcher().open(&local, filemar_platform::ParentWindow(0)));
                 if let Err(e) = opened {
                     crate::notice::error(filemar_core::tf!("common.cannot_open", path.display(), e));
                 }

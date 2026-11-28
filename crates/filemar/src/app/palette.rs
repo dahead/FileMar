@@ -398,7 +398,7 @@ impl super::Root {
                 // Opening may block (file associations); never on the UI thread.
                 std::thread::spawn(move || {
                     let opened = crate::archive::require_local(&path)
-                        .and_then(|local| platform.open(&local, filemar_platform::ParentWindow(0)));
+                        .and_then(|local| platform.launcher().open(&local, filemar_platform::ParentWindow(0)));
                     if let Err(e) = opened {
                         crate::notice::error(filemar_core::tf!("common.cannot_open", path.display(), e));
                     }

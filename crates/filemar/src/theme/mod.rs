@@ -38,7 +38,7 @@ pub fn load_system_accent(cx: &mut gpui::App) {
     crate::worker::run_app(
         cx,
         "accent",
-        move || platform.accent_colors(),
+        move || platform.system().accent_colors(),
         |accent, cx| {
             let Some(accent) = accent.flatten() else { return };
             let rgb = |c: [u8; 3]| palettes::c(u32::from(c[0]) << 16 | u32::from(c[1]) << 8 | u32::from(c[2]));

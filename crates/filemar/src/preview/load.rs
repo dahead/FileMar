@@ -177,7 +177,7 @@ fn load_file(path: &LocalPath, native: bool) -> Loaded {
             let (text, cut) = limit_lines(text);
             Loaded::Text { doc: build(&text, syntax), truncated: truncated || cut, caption: None }
         }
-        Ok(_) => match platform.thumbnail(path, 512) {
+        Ok(_) => match platform.icons().thumbnail(path, 512) {
             // Documents with a system thumbnail (PDF, Office, video).
             Some(image) => image_loaded(image, None),
             None => super::formats::hex(path),

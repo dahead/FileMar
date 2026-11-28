@@ -43,7 +43,7 @@ impl OpenWith {
         let platform = filemar_platform::current();
         let file = path.clone();
         let work = move || {
-            let mut apps = platform.apps_for(&file);
+            let mut apps = platform.launcher().apps_for(&file);
             apps.sort_by_key(|a| (!a.is_default, a.name.to_lowercase()));
             apps
         };
@@ -62,7 +62,7 @@ impl OpenWith {
         let (platform, path, notify) = (filemar_platform::current(), self.path.clone(), self.notify.clone());
         crate::worker::spawn("open-with", move || {
             let opened = crate::remote_files::open_path(&path, notify.as_ref())
-                .and_then(|local| platform.open_with(&local, Some(&app), ParentWindow(0)));
+                .and_then(|local| platform.launcher().open_with(&local, Some(&app), ParentWindow(0)));
             if let Err(e) = opened {
                 crate::notice::error(filemar_core::tf!("openwith.cannot_open", path.display(), app.name, e));
             }

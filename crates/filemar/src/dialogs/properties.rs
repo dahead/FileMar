@@ -356,7 +356,7 @@ fn read_all(paths: Vec<PathBuf>, volumes: bool, control: Control, tx: UnboundedS
         if paths.len() > 1 {
             let mut total = DiskSpace { total: 0, free: 0 };
             let drives = paths.iter().filter_map(|p| crate::archive::local_path(p));
-            for space in drives.filter_map(|p| platform.disk_space(&p)) {
+            for space in drives.filter_map(|p| platform.places().disk_space(&p)) {
                 total.total += space.total;
                 total.free += space.free;
             }
@@ -401,7 +401,7 @@ fn read_page(path: &Path, volume: bool, generation: u64, control: &Control, tx: 
     let Some(meta) = stat(&path) else { return };
     let is_dir = meta.attrs & ATTR_DIRECTORY != 0;
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    if let Some(name) = platform.type_name(if is_dir { "" } else { &ext }, is_dir) {
+    if let Some(name) = platform.icons().type_name(if is_dir { "" } else { &ext }, is_dir) {
         send(PageMsg::TypeName(name));
     }
     if meta.attrs & ATTR_LINK != 0
@@ -412,13 +412,13 @@ fn read_page(path: &Path, volume: bool, generation: u64, control: &Control, tx: 
     if control.is_cancelled() {
         return;
     }
-    send(PageMsg::Details(platform.file_details(&path)));
+    send(PageMsg::Details(platform.items().file_details(&path)));
     if let Ok(Some(value)) = platform.tags().read(&path) {
         send(PageMsg::Tags(value));
     }
     if volume {
         // A drive is not counted file by file: its capacity and free space say how full it is.
-        if let Some(space) = platform.disk_space(&path) {
+        if let Some(space) = platform.places().disk_space(&path) {
             send(PageMsg::Space(space));
         }
         return;
@@ -448,7 +448,7 @@ fn read_remote_page(remote: &filemar_core::remote::RemotePath, send: impl Fn(Pag
     let platform = filemar_platform::current();
     let Ok(meta) = remote_fs(remote).and_then(|fs| fs.stat(&remote.path)) else { return };
     let ext = remote.name().rsplit_once('.').map(|(_, e)| e.to_lowercase()).unwrap_or_default();
-    if let Some(name) = platform.type_name(if meta.is_dir() { "" } else { &ext }, meta.is_dir()) {
+    if let Some(name) = platform.icons().type_name(if meta.is_dir() { "" } else { &ext }, meta.is_dir()) {
         send(PageMsg::TypeName(name));
     }
     let details =

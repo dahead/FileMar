@@ -240,7 +240,7 @@ fn read_zip(
 
 /// Lists the trash: items named as they were, dated when they were deleted (the "Date deleted" column).
 fn read_trash(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
-    let entries = match filemar_platform::current().trash_items() {
+    let entries = match filemar_platform::current().trash_bin().trash_items() {
         Ok(entries) => entries,
         Err(e) => {
             let _ = tx.send(Msg::Done(Err(filemar_core::tf!("list.trash_cannot_read", e))));

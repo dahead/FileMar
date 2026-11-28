@@ -67,7 +67,7 @@ fn main() {
     allocator::configure();
     trace::init(launched);
     let platform = filemar_platform::current();
-    platform.limit_memory();
+    platform.system().limit_memory();
     let config_dir = filemar_core::store::config_dir();
     // Small files read once before the window exists; everything later stays off the UI thread.
     let (settings, settings_report) = Settings::load(&config_dir, platform.path_case());
@@ -125,7 +125,7 @@ fn main() {
         cx.set_global(shared);
         if !separate {
             // "Restart apps after signing in": the windows come back after a Windows restart or update.
-            platform.register_restart();
+            platform.system().register_restart();
         }
         // Update checks start 20 s after the start and wake every window when their state changes.
         cx.global::<shared::Shared>().update.start(Box::new(move || repaint()), leftovers);
@@ -175,7 +175,7 @@ fn ui_font_family(config_dir: &Path) -> Option<String> {
     if let Some(face) = machine.ui_font.as_ref().filter(|f| !f.family.is_empty()) {
         return Some(face.family.clone());
     }
-    let face = platform.ui_font();
+    let face = platform.system().ui_font();
     let family = face.as_ref().map(|f| f.family.clone()).filter(|f| !f.is_empty());
     if machine.ui_font != face {
         machine.ui_font = face;

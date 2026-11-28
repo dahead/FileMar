@@ -144,7 +144,7 @@ fn state(host: &Rc<dyn UpdateHost>, p: &crate::theme::Palette, cx: &mut Context<
                 block = block.child(help_text(t("prefs.copy_filemar_was_installed"), p)).child(div().flex().child(
                     button("download-page", t("prefs.open_download_page"), p).on_click(move |_, _, _| {
                         crate::worker::spawn("open-releases", move || {
-                            if let Err(e) = platform.open_url(RELEASES_PAGE) {
+                            if let Err(e) = platform.launcher().open_url(RELEASES_PAGE) {
                                 crate::notice::error(filemar_core::tf!("common.cannot_open", RELEASES_PAGE, e));
                             }
                         });

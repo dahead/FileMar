@@ -365,7 +365,7 @@ impl Root {
     }
 }
 
-/// The icon of a custom command's program from the icon cache (`Platform::program_icon`); `None` while it is being
+/// The icon of a custom command's program from the icon cache (`Icons::program_icon`); `None` while it is being
 /// made (the window is drawn again) or when there is none.
 fn custom_icon(program: &str, window: &Window, cx: &mut Context<Root>) -> Option<crate::icons::Icon> {
     crate::icons::Icons::ensure(cx);

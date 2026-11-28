@@ -79,7 +79,9 @@ impl Plat {
         let control = self.discarding.clone().unwrap_or_default();
         let (send, platform) = (vcx.core.sender(), filemar_platform::current());
         let _ = std::thread::Builder::new().name("plat-trash".into()).spawn(move || {
-            let room = discard::room(&paths, |p| crate::archive::local_path(p).and_then(|p| platform.trash_room(&p)));
+            let room = discard::room(&paths, |p| {
+                crate::archive::local_path(p).and_then(|p| platform.trash_bin().trash_room(&p))
+            });
             let measured = room.map_or_else(Measured::default, |r| discard::measure(&paths, r, &control));
             if !control.is_cancelled() {
                 send(Async::PlatTrash(Box::new(Checked { paths, room, measured, from_backpack })));

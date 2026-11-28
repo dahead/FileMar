@@ -49,14 +49,14 @@ impl CommandLine {
 /// (Control Panel and other locations filemar cannot show), so this process ends.
 pub fn command_line() -> Option<CommandLine> {
     let platform = filemar_platform::current();
-    let raw = platform.raw_command_line();
+    let raw = platform.system().raw_command_line();
     let argv = || std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned());
     let tokens = match &raw {
         Some(raw) => launch::from_raw(raw),
         None => launch::from_argv(argv()),
     };
     let args = launch::parse(tokens);
-    let shell_folder = |name: &str| platform.shell_folder(name);
+    let shell_folder = |name: &str| platform.places().shell_folder(name);
     let is_file = |path: &Path| path.is_file();
     let style = filemar_core::copy_path::PathStyle::native();
     let rules = filemar_platform::place_rules();
@@ -66,7 +66,7 @@ pub fn command_line() -> Option<CommandLine> {
         return Some(CommandLine { args, target });
     }
     let raw = raw.unwrap_or_else(|| argv().collect::<Vec<_>>().join(" "));
-    match platform.hand_off_command_line(&raw) {
+    match platform.system().hand_off_command_line(&raw) {
         Ok(()) => None,
         Err(e) => {
             eprintln!("cannot show {raw:?}: {e}");

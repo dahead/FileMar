@@ -57,7 +57,11 @@ impl Root {
                 Ok(paths) => paths.into_iter().map(PathBuf::from).collect(),
                 Err(e) => return Some(tf!("common.cannot_extract_archive", e)),
             };
-            platform.set_clipboard_files(&paths, cut).err().map(|e| tf!("clipboard.could_not_use_clipboard", e))
+            platform
+                .clipboard()
+                .set_clipboard_files(&paths, cut)
+                .err()
+                .map(|e| tf!("clipboard.could_not_use_clipboard", e))
         };
         crate::worker::run_in(window, cx, "clipboard", work, |root, error, _, cx| {
             // `None` when it worked.
@@ -87,7 +91,7 @@ impl Root {
         }
         self.fops.clip_reading = true;
         let platform = filemar_platform::current();
-        let work = move || platform.clipboard_files().map_err(|e| e.to_string());
+        let work = move || platform.clipboard().clipboard_files().map_err(|e| e.to_string());
         crate::worker::run_in(window, cx, "clipboard", work, move |root, files, _, cx| {
             let files = files.unwrap_or_else(|| Err(t("clipboard.read_failed").to_owned()));
             root.fops.clip_reading = false;
@@ -143,7 +147,7 @@ impl Root {
             CutMark::set(None, cx);
             let platform = filemar_platform::current();
             let _ = std::thread::Builder::new().name("clipboard".into()).spawn(move || {
-                let _ = platform.set_clipboard_files(&[], false);
+                let _ = platform.clipboard().set_clipboard_files(&[], false);
             });
         }
     }

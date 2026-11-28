@@ -1,0 +1,46 @@
+use crate::{DiskSpace, Location, Volume, unsupported};
+use filemar_core::place::LocalPath;
+use std::io;
+use std::path::{Path, PathBuf};
+
+/// Locations, drives and volumes ([`crate::Platform::places`]).
+pub trait Places: Send + Sync {
+    /// Ejects the removable or optical drive at `path` ("Safely remove": Linux unmounts it and powers the
+    /// drive off or ejects the medium). Blocking: workers only.
+    fn eject(&self, _path: &Path) -> io::Result<()> {
+        Err(unsupported())
+    }
+    /// Unmounts the volume mounted at `path` ([`crate::Capabilities::mount_volumes`]). Blocking: workers only.
+    fn unmount(&self, _path: &Path) -> io::Result<()> {
+        Err(unsupported())
+    }
+    /// Volumes that are present but not mounted ([`crate::Capabilities::mount_volumes`]). Blocking: workers only.
+    fn mountable_volumes(&self) -> Vec<Volume> {
+        Vec::new()
+    }
+    /// Mounts the volume `device` and returns where. Blocking: workers only.
+    fn mount(&self, _device: &str) -> io::Result<PathBuf> {
+        Err(unsupported())
+    }
+    /// Calls `changed` (from a background thread) when volumes come or go: a stick plugged in, a volume mounted.
+    fn watch_volumes(&self, _changed: Box<dyn Fn() + Send>) {}
+    /// The folder of a shell location (`shell:Downloads`, `::{CLSID}`), `None` when it is no file system folder.
+    fn shell_folder(&self, name: &str) -> Option<PathBuf>;
+    /// Sidebar locations: user folders, cloud folders, bookmarks, drives/mounts, network. Fast: never waits for
+    /// a network server (reachability is checked separately).
+    fn locations(&self) -> Vec<Location>;
+    /// Only the drives / mounts and the network locations of [`Places::locations`]: what the network monitor
+    /// reads every round, without reading the user folders, cloud folders and bookmarks again. Fast as well.
+    fn drive_locations(&self) -> Vec<Location>;
+    /// The cloud folders of [`Places::locations`] (sync clients: OneDrive, Nextcloud, Dropbox, the Cloud Files
+    /// API's sync roots, …), read anew: what the network monitor reads when [`Places::cloud_stamp`] changed.
+    fn cloud_locations(&self) -> Vec<Location>;
+    /// A number that changes when the sync clients' configuration changed; cheap (one `stat` per configuration
+    /// file, on Windows the sync root registry key's last-write time).
+    fn cloud_stamp(&self) -> u64;
+    /// Folders pinned in the system's file manager (Explorer's Quick access; GTK bookmarks on Linux), for
+    /// "Import from the system" in Settings → Favorites. Blocking: call it from a worker.
+    fn system_pinned_folders(&self) -> Vec<PathBuf>;
+    /// Size and free space of the volume holding `path`. May block on network paths.
+    fn disk_space(&self, path: &LocalPath) -> Option<DiskSpace>;
+}

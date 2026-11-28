@@ -1,4 +1,4 @@
-//! The tray icon (`Platform::create_tray`): a click brings the windows back, its menu opens a new window or quits.
+//! The tray icon (`System::create_tray`): a click brings the windows back, its menu opens a new window or quits.
 //! Windows minimized to the tray, or the last one closed while filemar keeps running there, wait in
 //! [`Runner::hidden`](super::Runner): GPUI cannot hide a window, so it closes (its shells parked) and opens again.
 
@@ -31,7 +31,7 @@ pub(super) fn create(cx: &mut App) {
     let on_event = Arc::new(move |event| {
         let _ = inbox.unbounded_send(Inbound::Tray(event));
     });
-    match filemar_platform::current().create_tray(spec, on_event) {
+    match filemar_platform::current().system().create_tray(spec, on_event) {
         Ok(tray) => {
             cx.global_mut::<Runner>().tray = Some(tray);
             cx.update_global::<Shared, _>(|s, _| s.tray = true);

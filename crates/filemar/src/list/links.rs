@@ -86,7 +86,7 @@ impl FileList {
                     unique_name(&dir, filemar_core::tf!("common.link_to", name), target.is_dir(), "")
                 };
                 let link = dir.join(free.file_name().unwrap_or_default());
-                if let Err(e) = platform.create_link(&target, &link) {
+                if let Err(e) = platform.items().create_link(&target, &link) {
                     return send(Async::Error(filemar_core::tf!("common.cannot_create_shortcut", name, e)));
                 }
             }
@@ -111,7 +111,7 @@ impl FileList {
         };
         let (platform, send) = (filemar_platform::current(), self.sender());
         let _ = std::thread::Builder::new().name("open-terminal".into()).spawn(move || {
-            let opened = crate::archive::require_local(&dir).and_then(|dir| platform.open_terminal(&dir));
+            let opened = crate::archive::require_local(&dir).and_then(|dir| platform.launcher().open_terminal(&dir));
             if let Err(e) = opened {
                 send(Async::Error(filemar_core::tf!("common.cannot_open_terminal", e)));
             }

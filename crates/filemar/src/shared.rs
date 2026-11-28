@@ -70,15 +70,15 @@ impl Shared {
         let locations = Arc::new(OnceLock::new());
         let cell = locations.clone();
         let _ = std::thread::Builder::new().name("locations".into()).spawn(move || {
-            let _ = cell.set(platform.locations());
+            let _ = cell.set(platform.places().locations());
         });
         let shells = Arc::new(OnceLock::new());
         let cell = shells.clone();
         let _ = std::thread::Builder::new().name("shells".into()).spawn(move || {
-            let _ = cell.set(platform.shells());
+            let _ = cell.set(platform.shells().shells());
         });
         crate::commands::set_platform();
-        let system_language = platform.ui_language();
+        let system_language = platform.system().ui_language();
         apply_global(&settings, &system_language);
         // The first start names Finder's color tags in the UI language; they are saved with the next change.
         settings.tags.get_or_insert_with(filemar_core::tags::defaults);

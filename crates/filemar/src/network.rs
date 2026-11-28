@@ -1,10 +1,10 @@
 //! Network comfort: a background monitor that re-reads the network drives / mounts and checks every one in
 //! parallel with a time limit, so an unreachable server never blocks anything. It runs at start, every 90 seconds,
-//! when the network changes (`Platform::watch_network`), when volumes come or go (`Platform::watch_volumes`) and
+//! when the network changes (`Network::watch_network`), when volumes come or go (`Places::watch_volumes`) and
 //! on request (after mapping, disconnecting, mounting or ejecting); remembered drives whose server answers again
 //! are reconnected. The sidebar and This PC show unreachable entries grayed out with a red mark. Each round also
 //! re-reads the local drives and the volumes that can be mounted, so plugged-in sticks appear in the sidebar, and
-//! the cloud folders when the sync clients' configuration changed (`Platform::cloud_stamp`).
+//! the cloud folders when the sync clients' configuration changed (`Places::cloud_stamp`).
 
 use filemar_platform::{Location, LocationGroup, LocationKind};
 use std::collections::{HashMap, HashSet};
@@ -68,12 +68,12 @@ impl NetworkMonitor {
         let (wake, rx) = channel();
         // A network change (Wi-Fi joined, VPN up, cable plugged) checks again at once, once the addresses settled.
         let changed = wake.clone();
-        platform.watch_network(Box::new(move || {
+        platform.network().watch_network(Box::new(move || {
             std::thread::sleep(SETTLE);
             let _ = changed.send(());
         }));
         let volumes = wake.clone();
-        platform.watch_volumes(Box::new(move || {
+        platform.places().watch_volumes(Box::new(move || {
             let _ = volumes.send(());
         }));
         let (shared, ctxs) = (snapshot.clone(), repaint.clone());
@@ -92,8 +92,8 @@ impl NetworkMonitor {
         let (wake, message, repaint) = (self.wake.clone(), self.message.clone(), self.repaint.clone());
         let _ = std::thread::Builder::new().name("network-connect".into()).spawn(move || {
             let result = match &remote {
-                Some(remote) => platform.reconnect_network(&path, remote, true),
-                None => platform.disconnect_network(&path),
+                Some(remote) => platform.network().reconnect_network(&path, remote, true),
+                None => platform.network().disconnect_network(&path),
             };
             if let Err(e) = result {
                 let name = path.to_string_lossy();
@@ -178,16 +178,17 @@ fn run(
     let in_flight: Arc<Mutex<HashSet<PathBuf>>> = Arc::default();
     let mut cloud_stamp = None;
     loop {
-        let stamp = platform.cloud_stamp();
+        let stamp = platform.places().cloud_stamp();
         let forced = cloud_wanted.swap(false, std::sync::atomic::Ordering::Relaxed);
-        let cloud = (forced || cloud_stamp != Some(stamp)).then(|| platform.cloud_locations());
+        let cloud = (forced || cloud_stamp != Some(stamp)).then(|| platform.places().cloud_locations());
         cloud_stamp = Some(stamp);
         let (locations, drives): (Vec<Location>, Vec<Location>) = platform
+            .places()
             .drive_locations()
             .into_iter()
             .filter(|l| matches!(l.group, LocationGroup::Network | LocationGroup::Drives))
             .partition(|l| l.group == LocationGroup::Network);
-        let volumes = platform.mountable_volumes();
+        let volumes = platform.places().mountable_volumes();
         let folders = lock(pair_folders).clone();
         let missing_folders: Vec<PathBuf> = folders.into_iter().filter(|f| !f.is_dir()).collect();
         let states = probe_all(&locations, &in_flight);
@@ -272,7 +273,7 @@ fn probe_all(locations: &[Location], in_flight: &Arc<Mutex<HashSet<PathBuf>>>) -
             && state.reachable
             && let Some(remote) = &loc.remote
         {
-            state.connected = platform.reconnect_network(&loc.path, remote, false).is_ok();
+            state.connected = platform.network().reconnect_network(&loc.path, remote, false).is_ok();
         }
     }
     states

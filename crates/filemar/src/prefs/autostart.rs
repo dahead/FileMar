@@ -28,8 +28,8 @@ impl OsSwitch {
     pub fn autostart(tx: UnboundedSender<Msg>) -> Self {
         Self::start(
             tx,
-            |_| filemar_platform::current().autostart_enabled(),
-            |exe| filemar_platform::current().set_autostart(exe),
+            |_| filemar_platform::current().system().autostart_enabled(),
+            |exe| filemar_platform::current().system().set_autostart(exe),
             Msg::Autostart,
         )
     }
@@ -38,8 +38,8 @@ impl OsSwitch {
     pub fn default_file_manager(tx: UnboundedSender<Msg>) -> Self {
         Self::start(
             tx,
-            |exe| filemar_platform::current().default_file_manager(exe),
-            |exe| filemar_platform::current().set_default_file_manager(exe),
+            |exe| filemar_platform::current().system().default_file_manager(exe),
+            |exe| filemar_platform::current().system().set_default_file_manager(exe),
             Msg::DefaultFm,
         )
     }

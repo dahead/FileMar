@@ -1,6 +1,6 @@
 //! The recycle bin / trash as a folder: its items, restoring them and deleting them for good, through the `trash`
 //! crate (Windows shell Recycle Bin, freedesktop trash with `.trashinfo` files on Linux). Each item carries the
-//! path of its content inside the trash (from [`crate::Platform::trash_content`]), so it can be opened, previewed
+//! path of its content inside the trash (from [`crate::TrashBin::trash_content`]), so it can be opened, previewed
 //! and copied out like any file.
 
 use crate::{TrashEntry, TrashPurged, TrashRestored};
@@ -34,7 +34,7 @@ pub fn list(content: &dyn Fn(&OsStr) -> std::path::PathBuf) -> io::Result<Vec<Tr
 }
 
 /// Deletes the items `ids` for good one by one (`None`: every item), so the caller can show progress and stop
-/// between items (see [`crate::Platform::trash_purge_each`]).
+/// between items (see [`crate::TrashBin::trash_purge_each`]).
 pub(crate) fn purge_each(ids: Option<&[OsString]>, each: &mut dyn FnMut(TrashPurged) -> bool) -> io::Result<()> {
     let items = matching(ids)?;
     if !each(TrashPurged::Count(items.len())) {
@@ -57,7 +57,7 @@ pub(crate) fn purge_each(ids: Option<&[OsString]>, each: &mut dyn FnMut(TrashPur
 }
 
 /// Puts the items `ids` back one by one, with one listing of the trash for all of them (see
-/// [`crate::Platform::trash_restore_each`]).
+/// [`crate::TrashBin::trash_restore_each`]).
 pub(crate) fn restore_each(ids: &[OsString], each: &mut dyn FnMut(usize, TrashRestored) -> bool) {
     let mut items: HashMap<OsString, trash::TrashItem> = match trash::os_limited::list() {
         Ok(items) => {

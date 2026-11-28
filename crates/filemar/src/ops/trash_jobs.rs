@@ -22,7 +22,7 @@ pub fn restore(ids: &[OsString], control: &Control, progress: &Progress) -> JobR
     if control.checkpoint().is_err() {
         return JobResult::created(outcome);
     }
-    platform.trash_restore_each(ids, &mut |i, what| {
+    platform.trash_bin().trash_restore_each(ids, &mut |i, what| {
         match what {
             TrashRestored::Done(path) => {
                 progress.set_current(&path);
@@ -46,7 +46,7 @@ pub fn purge(ids: Option<&[OsString]>, control: &Control, progress: &Progress) -
     let platform = filemar_platform::current();
     let mut outcome = OpOutcome::default();
     // Until the trash is listed the card shows it is still looking (scanning).
-    let listed = platform.trash_purge_each(ids, &mut |what| {
+    let listed = platform.trash_bin().trash_purge_each(ids, &mut |what| {
         match what {
             TrashPurged::Count(n) => {
                 progress.set_totals(0, n as u64);

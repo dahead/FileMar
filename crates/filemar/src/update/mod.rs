@@ -109,7 +109,7 @@ impl Updater {
     pub fn new(settings: &Settings) -> Self {
         let platform = filemar_platform::current();
         let inner = Arc::new(Inner {
-            installation: platform.installation(),
+            installation: platform.system().installation(),
             state: Mutex::new(State::default()),
             config: Mutex::new(Config::default()),
             trigger: Condvar::new(),

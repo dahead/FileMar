@@ -1,6 +1,6 @@
 //! "Connect to server …" on both systems: an address (`smb://server/share`, `\\server\share`, `davs://host/path`,
 //! `sftp://`, `ftp://`, `ftps://`), optionally a user name and password, "Remember" and on Windows a drive letter.
-//! The address is checked while typing; connecting runs on a worker (SMB and WebDAV: `Platform::connect_server`;
+//! The address is checked while typing; connecting runs on a worker (SMB and WebDAV: `Network::connect_server`;
 //! SFTP and FTP: filemar's own connection, `filemar_remote`); the dialog shows that it is busy and stays open with
 //! the reason when it fails. An SSH server not known yet shows its host key, which the user accepts by connecting
 //! again.
@@ -93,7 +93,7 @@ impl ConnectServer {
         let user_field = field(t("connect.optional"), false, window, cx);
         user_field.update(cx, |u, cx| u.set_text(user, cx));
         let password = field(t("connect.optional"), true, window, cx);
-        let letters = filemar_platform::current().free_drive_letters();
+        let letters = filemar_platform::current().network().free_drive_letters();
         Self {
             address: address_field,
             user: user_field,
@@ -111,7 +111,7 @@ impl ConnectServer {
     /// The parsed address, or why it cannot be connected here (a message).
     fn parsed(&self, cx: &App) -> Result<ServerAddress, String> {
         let address = ServerAddress::parse(self.address.read(cx).text()).map_err(|id| t(id).to_owned())?;
-        let schemes = filemar_platform::current().server_schemes();
+        let schemes = filemar_platform::current().network().server_schemes();
         if address.remote("").is_none() && !schemes.contains(&address.scheme) {
             return Err(filemar_core::tf!("connect.scheme_not_here", address.scheme.name(), supported(schemes)));
         }
@@ -140,7 +140,7 @@ impl ConnectServer {
         };
         // A persistent drive mapping is remembered by Windows itself; everything else in the settings.
         let remember = (self.remember && self.drive.is_none()).then(|| (typed, request.user.clone()));
-        let work = move || platform.connect_server(&request);
+        let work = move || platform.network().connect_server(&request);
         crate::worker::run(cx, "connect-server", work, move |this, result, cx| {
             let Some(result) = result else { return };
             this.busy = false;
@@ -248,7 +248,7 @@ impl Render for ConnectServer {
         };
         let cancel = widgets::button("connect_cancel", t("common.cancel"), p)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(ConnectEvent::Cancel)));
-        let mut schemes = filemar_platform::current().server_schemes().to_vec();
+        let mut schemes = filemar_platform::current().network().server_schemes().to_vec();
         {
             use filemar_core::cloud::server::Scheme;
             schemes.extend([Scheme::Sftp, Scheme::Ftp, Scheme::Ftps]);

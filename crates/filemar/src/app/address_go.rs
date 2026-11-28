@@ -168,7 +168,7 @@ impl Root {
             return;
         }
         let platform = filemar_platform::current();
-        let work = move || match platform.clipboard_files() {
+        let work = move || match platform.clipboard().clipboard_files() {
             Ok(Some(files)) if files.paths.len() == 1 && files.paths[0].is_dir() => {
                 Clip::Folder(files.paths[0].clone())
             }

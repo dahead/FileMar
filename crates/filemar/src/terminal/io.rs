@@ -60,7 +60,7 @@ pub fn start(
     let thread_shared = shared.clone();
     let spawned = std::thread::Builder::new().name("terminal".into()).spawn(move || {
         let shared = thread_shared;
-        let SpawnedPty { reader, writer, control } = match platform.spawn_shell(&shell, &dir, size) {
+        let SpawnedPty { reader, writer, control } = match platform.shells().spawn_shell(&shell, &dir, size) {
             Ok(pty) => pty,
             Err(e) => {
                 fail(&term, &shared, &filemar_core::tf!("terminal.could_not_start", shell.name, e));

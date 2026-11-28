@@ -50,7 +50,14 @@ impl Root {
         let work = move || {
             let (attrs, tags) = (platform.attributes(), platform.tags());
             let stores = undo::Stores { attrs: &*attrs, tags: &*tags };
-            let reverted = undo::undo(&entry, platform.path_case(), &platform.trash(), &platform.files(), stores, None);
+            let reverted = undo::undo(
+                &entry,
+                platform.path_case(),
+                &platform.trash_bin().trash(),
+                &platform.files(),
+                stores,
+                None,
+            );
             (entry, reverted)
         };
         crate::worker::run_in(window, cx, name, work, move |root, result, _, cx| {

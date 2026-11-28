@@ -98,7 +98,7 @@ pub fn import_system(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
     d.favorites.start();
     let (platform, tx) = (filemar_platform::current(), d.tx.clone());
     crate::worker::spawn("favorites-system", move || {
-        let found = platform.system_pinned_folders();
+        let found = platform.places().system_pinned_folders();
         let favorites = found.iter().map(|p| Favorite::new(&p.to_string_lossy(), false)).collect();
         let _ = tx.unbounded_send(Msg::Favorites(Done::Imported(favorites)));
     });

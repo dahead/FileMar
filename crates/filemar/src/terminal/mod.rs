@@ -41,7 +41,7 @@ pub fn home_folder() -> LocalPath {
 /// A new emulator that takes a folder reported by the shell only from this computer (not from a server it went to).
 fn new_term() -> Term {
     let mut term = Term::new(80, 24, DEFAULT_SCROLLBACK);
-    term.set_local_hosts(filemar_platform::current().host_names());
+    term.set_local_hosts(filemar_platform::current().system().host_names());
     term
 }
 
