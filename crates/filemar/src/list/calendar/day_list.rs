@@ -3,12 +3,12 @@
 //! folder it lies in below the shown folder, its date and its size. The rows stand for their files like the list's
 //! own rows: selection, context menu, double click (on the folder line: browse there), drag. The wheel scrolls it.
 
-use super::super::format::{size_human, thousands};
 use super::super::geom::{Rect, V2, v2};
 use super::super::paint::{ItemState, background};
 use super::super::text::{Align, Painter, Size};
 use super::Calendar;
 use super::Spot;
+use crate::format::{size_human, thousands};
 use crate::list::view_cx::ViewRead;
 use crate::theme::calendar::{self as ts, CalendarColors};
 use filemar_i18n::t;

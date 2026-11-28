@@ -15,7 +15,7 @@ use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::library::{self as ts, LibraryColors};
 use crate::theme::mix;
-use crate::widgets::controls::rgb;
+use crate::theme::rgb;
 use filemar_fs::path::LocalPath;
 use filemar_i18n::t;
 use filemar_scenes::library::Volume;
@@ -203,7 +203,7 @@ impl Library {
         let count = match self.shelf_count(vcx, s) {
             Some(n) => {
                 let mut num = String::new();
-                super::super::format::thousands(n as u64, &mut num);
+                crate::format::thousands(n as u64, &mut num);
                 filemar_i18n::tn!("common.items", n, num)
             }
             None => "…".to_owned(),

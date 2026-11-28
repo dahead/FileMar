@@ -6,9 +6,9 @@
 //! subfolders, and "Prune subfolders" folds the selected unfolded stations again (without one selected, all).
 
 use super::super::FileList;
-use super::super::format::{size_human, thousands};
 use super::super::geom::V2;
 use super::Metro;
+use crate::format::{size_human, thousands};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use filemar_fs::listing::ItemIx;
 use filemar_scenes::scape::{NONE, Node, NodeKind};

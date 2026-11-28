@@ -4,11 +4,11 @@
 //! maps it to the screen. Browsing into a folder grows it out of its place until it fills the view, going up shrinks
 //! the old focus back into its place (a glide, left out with reduced motion).
 
-use super::super::format::size_human;
 use super::super::geom::{Rect, V2, v2};
 use super::super::text::{Align, Painter, Size, faded};
 use super::Space;
 use super::{Hit, NONE};
+use crate::format::size_human;
 use crate::list::view_cx::ViewMut;
 use crate::theme::mix;
 use crate::theme::space::{self as ts, SpaceColors};

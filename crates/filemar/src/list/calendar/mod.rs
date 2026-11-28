@@ -228,7 +228,7 @@ impl Calendar {
 
     /// What the status bar says of the calendar: the running scan's totals, else the files below the folder.
     pub(in crate::list) fn status(&self, vcx: &ViewRead<'_>) -> Option<String> {
-        use super::format::{size_human, thousands};
+        use crate::format::{size_human, thousands};
         if vcx.core.mode() != ViewMode::Calendar {
             return None;
         }

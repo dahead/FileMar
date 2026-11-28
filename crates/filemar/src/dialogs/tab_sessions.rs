@@ -156,7 +156,7 @@ impl TabSessions {
             return div().py(px(4.0)).child(text_field(field, p, window, cx).w(px(240.0)));
         }
         let mut date = String::new();
-        crate::list::format::date(session.saved, &mut date);
+        crate::format::date(session.saved, &mut date);
         let n = session.tabs.len();
         let tabs = filemar_i18n::tn!("common.x_tabs", n);
         let entity = cx.entity();

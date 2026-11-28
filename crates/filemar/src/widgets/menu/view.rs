@@ -15,7 +15,7 @@ const WINDOW_MARGIN: f32 = 8.0;
 
 impl Render for PopupMenu {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.try_global::<crate::shared::Shared>().map(|s| s.settings.theme).unwrap_or_default();
+        let theme = crate::theme::chosen(cx);
         let p = crate::theme::palette(theme, window);
         // Check mark and dot columns are reserved for every row once one row uses them, so all labels start flush.
         let checks = self

@@ -1,7 +1,7 @@
 //! The landscape's texts: the labels of the near and the marked blocks, the information panel about the hovered or
 //! focused item, and the controls' hint.
 
-use crate::list::format;
+use crate::format;
 use crate::list::geom::{Rect, V2, v2};
 use crate::list::scape::Scape;
 use crate::list::scape::live::LIVE_BASE;

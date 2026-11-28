@@ -1,5 +1,6 @@
-//! Text formatting for the file list: sizes, dates, attributes and names shortened in the middle. Everything
-//! writes into a caller-provided buffer, so formatting the visible rows does not allocate per frame.
+//! Text formatting for the file list and the rest of the UI: sizes, dates, attributes, names shortened in the middle
+//! and the display names of folders. The formatters write into a caller-provided buffer, so formatting the visible
+//! rows does not allocate per frame.
 
 use filemar_fs::listing::{ATTR_ARCHIVE, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ATTR_SYSTEM, FileItem};
 use filemar_i18n::{language, t};
@@ -143,4 +144,33 @@ pub fn elide_middle(name: &str, max_width: f32, mut width: impl FnMut(char) -> f
     out.push(ELLIPSIS);
     out.push_str(tail);
     Some(out)
+}
+
+/// Display name of a folder: its last component, or the path itself for roots.
+pub fn folder_title(path: &std::path::Path) -> std::borrow::Cow<'_, str> {
+    place_title(path, &filemar_fs::path::PlaceKind::of(path, &filemar_platform::place_rules()))
+}
+
+/// [`folder_title`] of a path whose kind is known: virtual folders by their names.
+pub fn place_title<'a>(path: &'a std::path::Path, kind: &filemar_fs::path::PlaceKind) -> std::borrow::Cow<'a, str> {
+    match kind {
+        filemar_fs::path::PlaceKind::ThisPc => return std::borrow::Cow::Borrowed(filemar_i18n::t("common.this_pc")),
+        filemar_fs::path::PlaceKind::Trash => {
+            return std::borrow::Cow::Borrowed(filemar_i18n::t(filemar_platform::current().capabilities().trash_name));
+        }
+        filemar_fs::path::PlaceKind::Jobs => return std::borrow::Cow::Borrowed(filemar_i18n::t("jobs.title")),
+        filemar_fs::path::PlaceKind::Tag | filemar_fs::path::PlaceKind::Search => {
+            if let Some(name) = kind.name_in(path) {
+                return std::borrow::Cow::Borrowed(name);
+            }
+        }
+        filemar_fs::path::PlaceKind::Compare(id) => {
+            return std::borrow::Cow::Owned(filemar_i18n::tf!("compare.tab_title", id));
+        }
+        _ => {}
+    }
+    match path.file_name() {
+        Some(name) => name.to_string_lossy(),
+        None => path.to_string_lossy(),
+    }
 }

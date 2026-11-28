@@ -372,7 +372,7 @@ impl Root {
         let cmds: Vec<Option<&Command>> =
             cmds.iter().map(|c| c.map(Command::get)).filter(|c| c.is_none_or(Command::shown)).collect();
         if fold {
-            return crate::commands::fold::fold(&cmds, |c| self.command_entry(c.id, window, cx));
+            return crate::widgets::menu_fold::fold(&cmds, |c| self.command_entry(c.id, window, cx));
         }
         let entry = |c: Option<&Command>| c.map_or(MenuEntry::Separator, |c| self.command_entry(c.id, window, cx));
         cmds.into_iter().map(entry).collect()

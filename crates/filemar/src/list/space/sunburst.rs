@@ -5,11 +5,11 @@
 //! degree are summed into a gray rest arc. Names stand horizontally in the middle of the arcs they fit in; the side
 //! list ([`super::sun_list`]) and the tooltip name the rest.
 
-use super::super::format::size_human;
 use super::super::geom::{Rect, V2, v2};
 use super::super::text::{Painter, Size, faded};
 use super::Space;
 use super::{Hit, NONE};
+use crate::format::size_human;
 use crate::list::view_cx::ViewMut;
 use crate::theme::space::{self as ts, SpaceColors};
 use filemar_scenes::space::{self, IcicleFrame as Frame};

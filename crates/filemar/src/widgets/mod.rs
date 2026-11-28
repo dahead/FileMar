@@ -11,6 +11,7 @@ pub mod drag;
 pub mod dropdown;
 pub mod focus;
 pub mod menu;
+pub mod menu_fold;
 pub mod modal;
 pub mod number_field;
 pub mod pen;
@@ -176,7 +177,7 @@ impl Render for Tooltip {
         if self.hidden {
             return div();
         }
-        let theme = cx.try_global::<crate::shared::Shared>().map(|s| s.settings.theme).unwrap_or_default();
+        let theme = crate::theme::chosen(cx);
         let p = crate::theme::palette(theme, window);
         div()
             .px(px(8.0))

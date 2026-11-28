@@ -212,12 +212,12 @@ impl Fps {
                     }
                 } else {
                     let mut size = String::new();
-                    super::super::format::size_human(it.size, &mut size);
+                    crate::format::size_human(it.size, &mut size);
                     detail.push_str("  ·  ");
                     detail.push_str(&size);
                 }
                 let mut date = String::new();
-                super::super::format::date(it.modified, &mut date);
+                crate::format::date(it.modified, &mut date);
                 if !date.is_empty() {
                     detail.push_str("  ·  ");
                     detail.push_str(&date);

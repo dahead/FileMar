@@ -5,6 +5,10 @@
 
 use futures::channel::oneshot;
 use gpui::{App, Context, Window};
+use std::sync::Arc;
+
+/// Repaints every window; callable from any thread (workers call it after publishing new state).
+pub type Repaint = Arc<dyn Fn() + Send + Sync>;
 
 /// Starts `work` on a thread named `name`. A thread that cannot start is told; its receiver then ends at once.
 fn start<T: Send + 'static>(name: &str, work: impl FnOnce() -> T + Send + 'static) -> oneshot::Receiver<T> {
@@ -73,4 +77,21 @@ pub fn spawn(name: &str, job: impl FnOnce() + Send + 'static) -> bool {
             false
         }
     }
+}
+
+/// A [`Repaint`] for workers: wakes a foreground task that refreshes every window (several wake-ups that pile up
+/// are merged into one refresh).
+pub fn repaint_waker(cx: &mut App) -> Repaint {
+    use futures::StreamExt as _;
+    let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
+    cx.spawn(async move |cx| {
+        while rx.next().await.is_some() {
+            while rx.try_recv().is_ok() {}
+            cx.update(|cx| cx.refresh_windows());
+        }
+    })
+    .detach();
+    Arc::new(move || {
+        let _ = tx.unbounded_send(());
+    })
 }

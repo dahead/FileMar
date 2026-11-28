@@ -172,3 +172,19 @@ pub fn key_label(key: Key) -> &'static str {
         other => other.label(),
     }
 }
+
+/// What the window does with `shortcut` before it looks at the keymap, so a command given these keys would never
+/// run: the menu bar (F10), the context menu (Shift+F10), the panes (Tab, Shift+Tab) and, while Zoom in keeps its
+/// default shortcut (`zoom_default`), Ctrl+= as a second Zoom in. `None`: free for commands. The window's
+/// `key_down` checks the same keys in the same order.
+pub fn fixed_use(shortcut: KeyboardShortcut, zoom_default: bool) -> Option<&'static str> {
+    use filemar_i18n::t;
+    let m = shortcut.modifiers;
+    match shortcut.key {
+        Key::F10 if !m.ctrl && !m.alt && !m.shift => Some(t("app.f10_gives_menu_bar")),
+        Key::F10 if !m.ctrl && !m.alt => Some(t("app.shift_f10_opens_context")),
+        Key::Tab if !m.ctrl && !m.alt => Some(t("app.tab_moves_between_panes")),
+        Key::Equals if m.ctrl && !m.alt && !m.shift && zoom_default => Some(t("app.ctrl_zooms")),
+        _ => None,
+    }
+}

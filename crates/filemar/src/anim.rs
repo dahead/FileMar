@@ -2,7 +2,6 @@
 //! so retargeting never jumps. Ease-out (decelerating), duration from `theme::metrics`; a zero duration (reduced
 //! motion) jumps to the target at once. Times are seconds since the process start ([`now`]).
 
-use crate::shared::Shared;
 use crate::theme::metrics;
 use filemar_core::settings::{ReduceMotion, Settings};
 use gpui::{App, EntityId, Window, WindowId};
@@ -75,7 +74,7 @@ pub enum Ask {
 /// duration and only show fewer steps. Like GPUI's own request, the next frame renders the view being painted
 /// again (not every view of the window).
 pub fn request_frame(window: &mut Window, cx: &mut App) -> Ask {
-    if !low_frame_rate(&Shared::get(cx).settings) {
+    if !crate::theme::settings(cx).is_some_and(low_frame_rate) {
         window.request_animation_frame();
         return Ask::AtOnce;
     }

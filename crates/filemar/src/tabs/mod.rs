@@ -107,7 +107,7 @@ impl Tab {
         match self.terms.active_session() {
             Some(session) if self.terms.shell_tab => Cow::Owned(session.read(cx).title()),
             _ if self.shows_full_path(cx) => self.path().to_string_lossy(),
-            _ => place_title(self.path(), self.place.kind()),
+            _ => crate::format::place_title(self.path(), self.place.kind()),
         }
     }
 
@@ -126,7 +126,7 @@ impl Tab {
 
     /// The folder's display name (the title of a folder tab), without the shell's title.
     pub fn folder_title(&self) -> Cow<'_, str> {
-        place_title(self.path(), self.place.kind())
+        crate::format::place_title(self.path(), self.place.kind())
     }
 
     /// Shows the jobs view instead of a folder.
@@ -160,33 +160,6 @@ impl Tab {
 
     pub fn is_loading(&self, cx: &App) -> bool {
         self.list.as_ref().is_some_and(|l| l.read(cx).is_loading())
-    }
-}
-
-/// Display name of a folder: its last component, or the path itself for roots.
-pub fn folder_title(path: &Path) -> Cow<'_, str> {
-    place_title(path, &PlaceKind::of(path, &filemar_platform::place_rules()))
-}
-
-/// [`folder_title`] of a path whose kind is known: virtual folders by their names.
-fn place_title<'a>(path: &'a Path, kind: &PlaceKind) -> Cow<'a, str> {
-    match kind {
-        PlaceKind::ThisPc => return Cow::Borrowed(filemar_i18n::t("common.this_pc")),
-        PlaceKind::Trash => {
-            return Cow::Borrowed(filemar_i18n::t(filemar_platform::current().capabilities().trash_name));
-        }
-        PlaceKind::Jobs => return Cow::Borrowed(filemar_i18n::t("jobs.title")),
-        PlaceKind::Tag | PlaceKind::Search => {
-            if let Some(name) = kind.name_in(path) {
-                return Cow::Borrowed(name);
-            }
-        }
-        PlaceKind::Compare(id) => return Cow::Owned(filemar_i18n::tf!("compare.tab_title", id)),
-        _ => {}
-    }
-    match path.file_name() {
-        Some(name) => name.to_string_lossy(),
-        None => path.to_string_lossy(),
     }
 }
 

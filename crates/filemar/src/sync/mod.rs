@@ -48,7 +48,7 @@ pub fn version() -> u64 {
     VERSION.load(Ordering::Relaxed)
 }
 
-fn changed(repaint: Option<&crate::shared::Repaint>) {
+fn changed(repaint: Option<&crate::worker::Repaint>) {
     VERSION.fetch_add(1, Ordering::Relaxed);
     if let Some(repaint) = repaint {
         repaint();
@@ -80,7 +80,7 @@ pub fn init(cx: &mut App) {
 }
 
 /// The rsync program for the `setting`; `None` while it is being looked for (a worker looks, then repaints).
-pub fn rsync(setting: &str, repaint: &crate::shared::Repaint) -> Option<Rsync> {
+pub fn rsync(setting: &str, repaint: &crate::worker::Repaint) -> Option<Rsync> {
     let mut s = state();
     if let Some(found) = s.rsync.as_ref().filter(|r| r.setting == setting) {
         return Some(found.clone());

@@ -11,11 +11,6 @@ use gpui::{
 };
 use std::rc::Rc;
 
-/// A folder/group color of `filemar_core::folder_colors` as a GPUI color.
-pub fn rgb(c: filemar_core::folder_colors::Rgb) -> Rgba {
-    crate::theme::palettes::c((u32::from(c.0) << 16) | (u32::from(c.1) << 8) | u32::from(c.2))
-}
-
 /// Text color on an accent fill.
 pub fn on_accent(p: &Palette) -> Rgba {
     if p.dark { gpui::black().into() } else { gpui::white().into() }

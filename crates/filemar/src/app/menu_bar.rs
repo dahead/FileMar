@@ -9,10 +9,11 @@
 
 use super::Root;
 use crate::commands::key::Key;
-use crate::commands::{COMMANDS, Cmd, Command, Menu, fold};
+use crate::commands::{COMMANDS, Cmd, Command, Menu};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
+use crate::widgets::menu_fold as fold;
 use gpui::{
     AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, Modifiers,
     ModifiersChangedEvent, MouseButton, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription,

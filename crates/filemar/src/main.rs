@@ -11,9 +11,6 @@
 // Release builds are GUI programs without a console window; debug builds keep the console for logs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-/// Build number: commits up to the built one and its short hash, `524 (d78f699)` (empty without git; `build.rs`).
-pub const BUILD: &str = env!("FILEMAR_BUILD");
-
 mod allocator;
 mod anim;
 mod app;
@@ -23,6 +20,7 @@ mod compared;
 mod dialogs;
 mod drop;
 mod find;
+mod format;
 mod glyphs;
 mod icons;
 mod jobs;
@@ -125,13 +123,14 @@ fn main() {
 
     gpui_platform::application().run(move |cx: &mut App| {
         trace::mark("event loop running");
-        let repaint = shared::repaint_waker(cx);
+        let repaint = worker::repaint_waker(cx);
         cx.set_global(commands::keymap::Keymap::new(&settings.shortcuts));
         let mut shared = shared::Shared::new(settings, session, config_dir, repaint.clone());
         if separate {
             shared.separate();
         }
         cx.set_global(shared);
+        theme::read_settings_with(|cx| cx.try_global::<shared::Shared>().map(|s| &s.settings), cx);
         if !separate {
             // "Restart apps after signing in": the windows come back after a Windows restart or update.
             platform.system().register_restart();
@@ -141,7 +140,7 @@ fn main() {
         theme::load_system_accent(cx);
         theme::set_ui_font(font.clone());
         windows::init(font, cx);
-        notice::start(cx);
+        notice::start(windows::show_notice, cx);
         remote_files::start(cx);
         filemar_platform::on_failure(notice::error);
         if let Some(notice) = shared::StoreNotice::of(shared::Store::Settings, &settings_report) {

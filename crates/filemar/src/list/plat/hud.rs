@@ -68,7 +68,7 @@ impl Plat {
         if let Some(disk) = vcx.disk().filter(|d| d.total > 0) {
             let share = disk.free as f32 / disk.total as f32;
             let mut free = String::new();
-            super::super::format::size_human(disk.free, &mut free);
+            crate::format::size_human(disk.free, &mut free);
             right -= pt.text(v2(right, y), Align::Right, &tf!("plat.free", free), Size::Small, dim) + 6.0;
             let g = Rect::from_min_size(v2(right - tp::GAUGE_W, y - tp::GAUGE_H / 2.0), v2(tp::GAUGE_W, tp::GAUGE_H));
             pt.rect(g, 2.0, tp::OUTLINE);
@@ -79,7 +79,7 @@ impl Plat {
         let bytes: u64 =
             vcx.core.view().iter().map(|&i| vcx.core.listing.item(i)).filter(|it| !it.is_dir()).map(|it| it.size).sum();
         let mut size = String::new();
-        super::super::format::size_human(bytes, &mut size);
+        crate::format::size_human(bytes, &mut size);
         let n = vcx.core.view().len();
         let mut stats = vec![
             tn!("common.items", n, n),
@@ -184,7 +184,7 @@ impl Plat {
         let mut labels: Vec<String> = Vec::with_capacity(TOP_CLASS as usize + 1);
         let mut size = String::new();
         for (k, &limit) in CLASS_LIMITS.iter().enumerate() {
-            super::super::format::size_human(limit, &mut size);
+            crate::format::size_human(limit, &mut size);
             labels.push(tf!("plat.size_below", size));
             if k + 1 == CLASS_LIMITS.len() {
                 labels.push(tf!("plat.size_from", size));

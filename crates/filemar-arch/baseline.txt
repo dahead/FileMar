@@ -1,5 +1,5 @@
 # filemar-arch baseline: <kind> <key> <count>. Written by `cargo run -p filemar-arch -- baseline`.
-cycle filemar 35
+cycle filemar 21
 cycle filemar::anim 2
 cycle filemar::app 26
 cycle filemar::app::shelf 2
@@ -30,34 +30,24 @@ cycle filemar::update 2
 cycle filemar::widgets 3
 cycle filemar::widgets::menu 2
 cycle filemar::windows 3
-edge filemar anim->shared 4
 edge filemar app->runner 15
 edge filemar app->windows 55
-edge filemar commands->widgets 4
-edge filemar compared->list 2
 edge filemar dialogs->app 1
-edge filemar dialogs->list 16
+edge filemar dialogs->list 1
 edge filemar dialogs->prefs 1
 edge filemar drop->app 10
 edge filemar drop->shelf 3
 edge filemar find->app 1
-edge filemar find->list 16
+edge filemar find->list 14
 edge filemar icons->app 2
 edge filemar icons->list 1
 edge filemar list->app 1
 edge filemar list->windows 2
-edge filemar network->shared 4
-edge filemar notice->windows 2
 edge filemar ops->app 1
 edge filemar ops->drop 1
-edge filemar ops->list 8
 edge filemar ops->shared 2
 edge filemar ops->sync 1
 edge filemar places->network 1
-edge filemar prefs->app 1
-edge filemar prefs->list 1
-edge filemar prefs->self 2
-edge filemar prefs->tabs 1
 edge filemar prefs->toolbar 10
 edge filemar prefs->windows 1
 edge filemar remote_files->archive 2
@@ -66,16 +56,12 @@ edge filemar runner->windows 44
 edge filemar shelf->app 3
 edge filemar shelf->toolbar 10
 edge filemar shelf->windows 1
-edge filemar sidebar->tabs 1
-edge filemar sync->shared 5
+edge filemar sync->shared 3
 edge filemar tabs->drop 1
 edge filemar tabs->windows 3
-edge filemar theme->widgets 1
 edge filemar watch->app 1
 edge filemar watch->list 1
 edge filemar watch->windows 1
-edge filemar widgets->commands 80
-edge filemar widgets->shared 5
 edge filemar windows->runner 6
 impl-outside filemar::BatchRename crates/filemar/src/dialogs/rename_view.rs 4
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/day_list.rs 7
@@ -384,7 +370,7 @@ object-with-children filemar::Anim 1
 object-with-children filemar::Calendar 7
 object-with-children filemar::Dialogs 1
 object-with-children filemar::FavoritesPage 3
-object-with-children filemar::FileList 62
+object-with-children filemar::FileList 61
 object-with-children filemar::FindUi 1
 object-with-children filemar::Fps 15
 object-with-children filemar::Icons 4

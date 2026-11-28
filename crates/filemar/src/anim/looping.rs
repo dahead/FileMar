@@ -3,7 +3,6 @@
 //! card ("Reduce motion: Automatic"), standing still with "Reduce motion: On". The phase comes from the shared
 //! animation clock ([`super::now`]), so an indicator keeps its speed at any frame rate and needs no state.
 
-use crate::shared::Shared;
 use filemar_core::settings::{ReduceMotion, Settings};
 use gpui::{AnyElement, App, Bounds, ElementId, GlobalElementId, InspectorElementId, IntoElement, LayoutId, Pixels};
 use gpui::{Element, Window};
@@ -63,7 +62,7 @@ impl<E: IntoElement + 'static> Element for Looping<E> {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, AnyElement) {
-        let t = match phase(super::now(), self.period, &Shared::get(cx).settings) {
+        let t = match crate::theme::settings(cx).and_then(|s| phase(super::now(), self.period, s)) {
             Some(t) => {
                 super::request_frame(window, cx);
                 t

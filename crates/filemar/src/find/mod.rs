@@ -245,7 +245,7 @@ pub fn cross(color: impl Into<Hsla>) -> impl IntoElement {
 
 /// "Searching subfolders … 120 found", "120 found in 0.8 s", "12 of 340 items": the summary right of the chips.
 pub fn summary(list: &FileList, out: &mut String) {
-    use crate::list::format::{decimal, thousands};
+    use crate::format::{decimal, thousands};
     out.clear();
     let shown = list.shown_count();
     match list.search_scope() {

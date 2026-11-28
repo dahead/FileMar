@@ -256,7 +256,7 @@ impl<'a> Painter<'a> {
             None => {
                 let ts = self.window.text_system();
                 let id = ts.resolve_font(&self.font_of(size));
-                let short = super::format::elide_middle(name, max, |c| {
+                let short = crate::format::elide_middle(name, max, |c| {
                     ts.advance(id, font_size, c).map_or(0.0, |s| f32::from(s.width))
                 });
                 let line = short.as_deref().map(|short| self.shape(short, size, color));

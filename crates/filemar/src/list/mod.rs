@@ -26,7 +26,6 @@ mod events;
 pub use events::ListEvent;
 mod filtering;
 mod folder_sizes;
-pub mod format;
 mod geom;
 mod grid;
 mod groups;

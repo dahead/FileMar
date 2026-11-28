@@ -306,7 +306,7 @@ fn saved_search_rows(settings: &Settings) -> Vec<Row> {
 }
 
 fn folder_row(section: Section, path: PathBuf) -> Row {
-    let name = crate::tabs::folder_title(&path).into_owned().into();
+    let name = crate::format::folder_title(&path).into_owned().into();
     plain_row(section, name, path)
 }
 

@@ -2,11 +2,11 @@
 //! 2025  ·  42 items  ·  1.3 GB") on a small plaque where its label stands, as if the label grew. The summary is
 //! made once per hovered range and build of the towers, not per frame.
 
-use super::super::format;
 use super::super::geom::{Rect, v2};
 use super::super::text::{Painter, Size};
 use super::Hit;
 use super::Timeline;
+use crate::format;
 use crate::list::view_cx::ViewMut;
 use crate::theme::timeline::{self as tm, SkyColors};
 use filemar_scenes::timeline::{self, TimeUnit};

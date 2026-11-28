@@ -34,7 +34,7 @@ impl Plat {
                 None => {}
             }
         } else {
-            super::super::format::size_human(it.size, &mut more);
+            crate::format::size_human(it.size, &mut more);
         }
         for part in [more, self.date(it.modified)] {
             if !part.is_empty() {
@@ -47,7 +47,7 @@ impl Plat {
 
     fn date(&self, t: i64) -> String {
         let mut date = String::new();
-        super::super::format::date(t, &mut date);
+        crate::format::date(t, &mut date);
         date
     }
 
@@ -78,7 +78,7 @@ impl Plat {
             let mut detail = self.detail(&vcx.read(), o.item);
             if o.count > 1 {
                 let mut total = String::new();
-                super::super::format::size_human(self.stack_bytes(&vcx.read(), o.item), &mut total);
+                crate::format::size_human(self.stack_bytes(&vcx.read(), o.item), &mut total);
                 detail = tn!("plat.stack_detail", o.count as usize, o.count, total);
             }
             (name, detail, hint, self.to_screen(o.x * T, o.y * T - top - 4.0))

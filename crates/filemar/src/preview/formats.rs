@@ -2,7 +2,7 @@
 //! an aligned table, and a hex dump of the beginning of other binary files.
 
 use super::load::{Loaded, Syntax};
-use crate::list::format;
+use crate::format;
 use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN};
 use std::fmt::Write;
 use std::io::Read;

@@ -5,12 +5,12 @@
 //! for their nodes as much as the arcs do: hovering a row lights its arc, and selection, context menu, double click,
 //! drag and drop work on them. The wheel scrolls the list.
 
-use super::super::format::size_human;
 use super::super::geom::{Rect, V2, v2};
 use super::super::paint::{ItemState, background};
 use super::super::text::{Painter, Size};
 use super::Space;
 use super::{Hit, NONE};
+use crate::format::size_human;
 use crate::list::view_cx::ViewRead;
 use crate::theme::space::{self as ts, SpaceColors};
 use filemar_fs::usage::{NodeKind, UsageTree};

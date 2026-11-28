@@ -187,7 +187,7 @@ impl Slider {
 
 impl Render for Slider {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.try_global::<crate::shared::Shared>().map(|s| s.settings.theme).unwrap_or_default();
+        let theme = crate::theme::chosen(cx);
         let p = crate::theme::palette(theme, window);
         let focused = self.focus.is_focused(window);
         div()

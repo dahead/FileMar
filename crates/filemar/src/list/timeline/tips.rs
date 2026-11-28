@@ -3,9 +3,9 @@
 //! is and how many items the fade hides, "3.8× taller  ·  214 items hidden"); only as tooltips, never as lasting
 //! text in the view.
 
-use super::super::format;
 use super::super::geom::{Rect, v2};
 use super::{Hit, Timeline};
+use crate::format;
 use crate::list::view_cx::ViewRead;
 use crate::theme::timeline as tm;
 use filemar_core::settings::ViewMode;

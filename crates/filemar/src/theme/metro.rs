@@ -190,7 +190,7 @@ impl MetroColors {
     /// The color of a line in the folder color `color` (the user's choice) or else in its own.
     pub fn line_in(&self, line: u32, color: Option<filemar_core::folder_colors::Rgb>) -> Rgba {
         match color {
-            Some(c) => crate::widgets::controls::rgb(c),
+            Some(c) => crate::theme::rgb(c),
             None => self.line(line),
         }
     }

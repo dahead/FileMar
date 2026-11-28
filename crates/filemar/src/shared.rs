@@ -13,9 +13,6 @@ use gpui::{App, BorrowAppContext as _, Global};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
-/// Repaints every window; callable from any thread (workers call it after publishing new state).
-pub type Repaint = Arc<dyn Fn() + Send + Sync>;
-
 pub struct Shared {
     pub settings: Settings,
     settings_saver: Saver<Settings>,
@@ -101,7 +98,7 @@ impl StoreNotice {
 impl Global for Shared {}
 
 impl Shared {
-    pub fn new(mut settings: Settings, session: Session, config_dir: PathBuf, repaint: Repaint) -> Self {
+    pub fn new(mut settings: Settings, session: Session, config_dir: PathBuf, repaint: crate::worker::Repaint) -> Self {
         let platform = filemar_platform::current();
         let locations = Arc::new(OnceLock::new());
         let cell = locations.clone();
@@ -233,23 +230,6 @@ impl Shared {
         let case = filemar_platform::current().path_case();
         self.session.recent_folders.visit(&folder.to_string_lossy(), case);
     }
-}
-
-/// A [`Repaint`] for workers: wakes a foreground task that refreshes every window (several wake-ups that pile up
-/// are merged into one refresh).
-pub fn repaint_waker(cx: &mut App) -> Repaint {
-    use futures::StreamExt as _;
-    let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
-    cx.spawn(async move |cx| {
-        while rx.next().await.is_some() {
-            while rx.try_recv().is_ok() {}
-            cx.update(|cx| cx.refresh_windows());
-        }
-    })
-    .detach();
-    Arc::new(move || {
-        let _ = tx.unbounded_send(());
-    })
 }
 
 /// Shows a card when the tag index, read on its own thread, could not be read in full.

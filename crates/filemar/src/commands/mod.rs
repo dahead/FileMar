@@ -3,7 +3,6 @@
 //!
 //! What a command *does* lives in the app (`app::commands`); this module only describes it.
 
-pub mod fold;
 pub mod key;
 pub mod keymap;
 mod table;

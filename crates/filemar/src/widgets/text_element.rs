@@ -282,7 +282,7 @@ impl Element for TextElement {
 
 impl Render for TextInput {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.try_global::<crate::shared::Shared>().map(|s| s.settings.theme).unwrap_or_default();
+        let theme = crate::theme::chosen(cx);
         let palette = crate::theme::palette(theme, window);
         let field = match &self.area {
             // Several lines: a scroll container with the overlay bar, as tall as the frame around it.

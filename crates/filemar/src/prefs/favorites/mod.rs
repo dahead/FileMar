@@ -65,7 +65,7 @@ fn name(favorite: &Favorite) -> String {
     if favorite.is_file() {
         path.file_name().map_or_else(|| favorite.path().to_owned(), |n| n.to_string_lossy().into_owned())
     } else {
-        crate::tabs::folder_title(path).into_owned()
+        crate::format::folder_title(path).into_owned()
     }
 }
 

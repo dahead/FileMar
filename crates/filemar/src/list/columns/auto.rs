@@ -5,8 +5,9 @@
 //! types, the date format or the language changed, and while type names are still on their way.
 
 use super::super::text::{Painter, Size};
-use super::super::{FileList, details, format};
+use super::super::{FileList, details};
 use super::{header_label, sort_key};
+use crate::format;
 use crate::icons::Icons;
 use crate::theme::metrics as m;
 use filemar_core::settings::Column;

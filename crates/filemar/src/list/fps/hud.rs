@@ -68,7 +68,7 @@ impl Fps {
         if let Some(disk) = vcx.disk().filter(|d| d.total > 0) {
             let share = disk.free as f32 / disk.total as f32;
             let mut free = String::new();
-            super::super::format::size_human(disk.free, &mut free);
+            crate::format::size_human(disk.free, &mut free);
             right -= pt.text(v2(right, y), Align::Right, &tf!("fps.armor_free", free), Size::Small, dim) + 6.0;
             let g = Rect::from_min_size(v2(right - tf::GAUGE_W, y - tf::GAUGE_H / 2.0), v2(tf::GAUGE_W, tf::GAUGE_H));
             pt.rect(g, 2.0, tf::OUTLINE);
@@ -80,7 +80,7 @@ impl Fps {
         let bytes: u64 =
             vcx.core.view().iter().map(|&i| vcx.core.listing.item(i)).filter(|it| !it.is_dir()).map(|it| it.size).sum();
         let mut size = String::new();
-        super::super::format::size_human(bytes, &mut size);
+        crate::format::size_human(bytes, &mut size);
         let n = vcx.core.view().len();
         let depth = chain(vcx.core.folder()).len().saturating_sub(1);
         let stats = [

@@ -92,7 +92,7 @@ impl NumberField {
 
 impl Render for NumberField {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.try_global::<crate::shared::Shared>().map(|s| s.settings.theme).unwrap_or_default();
+        let theme = crate::theme::chosen(cx);
         let p = crate::theme::palette(theme, window);
         let focused = self.input.read(cx).is_focused(window);
         let stepper = |id: &'static str, glyph: &'static str, delta: i64, enabled: bool| {

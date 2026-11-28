@@ -6,9 +6,10 @@
 
 use super::Root;
 use crate::commands::key::Key;
-use crate::commands::{COMMANDS, Cmd, Command, fold};
+use crate::commands::{COMMANDS, Cmd, Command};
 use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
+use crate::widgets::menu_fold as fold;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use gpui::{Context, Entity, Pixels, Point, Window};

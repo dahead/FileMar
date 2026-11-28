@@ -83,22 +83,6 @@ impl Root {
     }
 }
 
-/// What the window does with `shortcut` before it looks at the keymap, so a command given these keys would never
-/// run: the menu bar (F10), the context menu (Shift+F10), the panes (Tab, Shift+Tab) and, while Zoom in keeps its
-/// default shortcut (`zoom_default`), Ctrl+= as a second Zoom in. `None`: free for commands. `key_down` above
-/// checks the same keys in the same order.
-pub fn fixed_use(shortcut: KeyboardShortcut, zoom_default: bool) -> Option<&'static str> {
-    use filemar_i18n::t;
-    let m = shortcut.modifiers;
-    match shortcut.key {
-        Key::F10 if !m.ctrl && !m.alt && !m.shift => Some(t("app.f10_gives_menu_bar")),
-        Key::F10 if !m.ctrl && !m.alt => Some(t("app.shift_f10_opens_context")),
-        Key::Tab if !m.ctrl && !m.alt => Some(t("app.tab_moves_between_panes")),
-        Key::Equals if m.ctrl && !m.alt && !m.shift && zoom_default => Some(t("app.ctrl_zooms")),
-        _ => None,
-    }
-}
-
 /// While a text field has the keyboard: `shortcut` belongs to the field, not to a command. Plain keys (Space,
 /// letters, Delete …) are text; the editing keys stay there with their modifiers – also undo and redo (Ctrl+Z,
 /// Ctrl+Y, Ctrl+Shift+Z), so they never undo or redo a file operation while the user types; and a key that types

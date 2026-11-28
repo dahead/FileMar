@@ -476,7 +476,7 @@ impl Root {
     ) {
         let Some(m) = ask else { return ops::start(OpKind::Trash, paths, None, &self.id, cx) };
         let mut size = String::new();
-        crate::list::format::size_human(m.bytes, &mut size);
+        crate::format::size_human(m.bytes, &mut size);
         let question = if m.complete {
             filemar_i18n::tn!("plat.trash_ask", m.files as usize, m.files, size)
         } else {

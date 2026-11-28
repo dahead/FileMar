@@ -1,9 +1,9 @@
 //! Messages for the user from anywhere in the process: a worker thread or code without a window at hand posts a
 //! text, and the most recently used window shows it in its status bar. A release build has no console, so a
-//! failure that is only printed is never seen.
+//! failure that is only printed is never seen. Which window shows a message is the window layer's choice: it
+//! hands [`start`] the function that shows one.
 #![allow(clippy::print_stderr, reason = "migrated in M5")]
 
-use crate::windows::Windows;
 use futures::StreamExt as _;
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use gpui::App;
@@ -30,8 +30,9 @@ pub fn error(text: String) {
     post(text, true);
 }
 
-/// Starts the foreground task that hands the messages to a window.
-pub fn start(cx: &mut App) {
+/// Starts the foreground task that hands the messages to `show`, which shows one in the window used last and says
+/// whether a window took it (none at the start: the message waits for the first one).
+pub fn start(show: fn(String, bool, &mut App) -> bool, cx: &mut App) {
     let (tx, mut rx) = unbounded();
     if SENDER.set(tx).is_err() {
         return;
@@ -39,19 +40,8 @@ pub fn start(cx: &mut App) {
     cx.spawn(async move |cx| {
         while let Some((text, error)) = rx.next().await {
             for _ in 0..WINDOW_TRIES {
-                let handle = cx.update(|cx| {
-                    let windows = Windows::get(cx);
-                    windows
-                        .focus_order
-                        .last()
-                        .and_then(|id| windows.handle_of(id))
-                        .or(windows.list.last().map(|w| w.handle))
-                });
-                if let Some(handle) = handle {
-                    let text = text.clone();
-                    if handle.update(cx, |root, _, cx| root.show_message(text, error, cx)).is_ok() {
-                        break;
-                    }
+                if cx.update(|cx| show(text.clone(), error, cx)) {
+                    break;
                 }
                 cx.background_executor().timer(WINDOW_WAIT).await;
             }

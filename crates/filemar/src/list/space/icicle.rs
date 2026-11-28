@@ -5,11 +5,11 @@
 //! hovered bar and its folders above it light up; selected bars are filled with the accent. Zooming into a folder
 //! and back out glides.
 
-use super::super::format::size_human;
 use super::super::geom::{Rect, v2};
 use super::super::text::{Painter, Size, faded};
 use super::Space;
 use super::{Hit, NONE};
+use crate::format::size_human;
 use crate::list::view_cx::ViewMut;
 use crate::theme::space::{self as ts, SpaceColors};
 use filemar_scenes::space::{self, IcicleFrame as Frame};

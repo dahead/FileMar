@@ -56,7 +56,7 @@ pub fn capture(editor: &mut Editor, ks: &Keystroke, cx: &mut App) -> bool {
     // Keys the window handles before the keymap would never run the command.
     let zoom_in = Cmd::Zoom(true);
     let zoom_default = keymap::shortcut(zoom_in, cx) == Command::get(zoom_in).default_shortcut;
-    if let Some(why) = crate::app::fixed_use(shortcut, zoom_default && cmd != zoom_in) {
+    if let Some(why) = crate::commands::keymap::fixed_use(shortcut, zoom_default && cmd != zoom_in) {
         editor.refused = Some((cmd, tf!("prefs.filemar_keeps_itself", keymap::label(shortcut), why)));
         return true;
     }

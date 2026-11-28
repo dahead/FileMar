@@ -11,7 +11,7 @@ use super::receive::Async;
 use super::text::Painter;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
-use crate::widgets::controls::rgb;
+use crate::theme::rgb;
 use filemar_core::tags::{self, TagMask};
 use filemar_fs::listing::Listing;
 use filemar_fs::listing::{ItemIx, ItemVec};

@@ -4,12 +4,12 @@
 //! the first scan runs, the view shows its running totals.
 
 use super::super::FileList;
-use super::super::format::thousands;
 use super::super::geom::{V2, v2};
 use super::super::text::{Align, Painter, Size};
 use super::Calendar;
 use super::Spot;
 use super::grid::month_short;
+use crate::format::thousands;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::calendar::{self as ts, CalendarColors};
 use chrono::Datelike;

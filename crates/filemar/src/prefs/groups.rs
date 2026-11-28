@@ -7,7 +7,8 @@
 use super::SettingsDialog;
 use super::rows::Rows;
 use crate::theme::metrics as m;
-use crate::widgets::controls::{rgb, small_button, swatch};
+use crate::theme::rgb;
+use crate::widgets::controls::{small_button, swatch};
 use crate::widgets::dropdown::{choice_entries, dropdown, menu_button};
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, text_field};

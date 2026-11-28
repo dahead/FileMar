@@ -7,11 +7,11 @@
 //! drop goes into.
 
 use super::super::deep::DeepItem;
-use super::super::format::size_human;
 use super::super::geom::{Rect, V2, v2};
 use super::super::{FileList, ListEvent};
 use super::Library;
 use super::Spot;
+use crate::format::size_human;
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::{library as ts, metrics as m};
 use filemar_fs::listing::ItemIx;
@@ -240,7 +240,7 @@ impl Library {
                     |n| n.to_string_lossy().into_owned(),
                 );
                 if let Some(n) = self.shelf_count(vcx, s) {
-                    super::super::format::thousands(n as u64, &mut buf);
+                    crate::format::thousands(n as u64, &mut buf);
                     text.push_str("  ·  ");
                     text.push_str(&filemar_i18n::tn!("common.items", n, buf));
                 }
@@ -252,7 +252,7 @@ impl Library {
             }
             Spot::More(s) => {
                 let n = self.more(vcx, s);
-                super::super::format::thousands(n as u64, &mut buf);
+                crate::format::thousands(n as u64, &mut buf);
                 filemar_i18n::tn!("library.more_items", n, buf)
             }
         }

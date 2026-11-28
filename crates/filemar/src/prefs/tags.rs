@@ -6,7 +6,8 @@
 use super::SettingsDialog;
 use super::rows::{Rows, update_settings};
 use crate::theme::metrics as m;
-use crate::widgets::controls::{help_text, rgb, small_button, swatch};
+use crate::theme::rgb;
+use crate::widgets::controls::{help_text, small_button, swatch};
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, text_field};
 use filemar_core::folder_colors::{PALETTE, Rgb};
 use filemar_core::settings::Settings;

@@ -195,7 +195,7 @@ impl Calendar {
 
     /// The tooltip of the hovered square or row: a day's date, its files and their size; a row's path.
     pub(in crate::list) fn tip_text(&self, vcx: &ViewRead<'_>) -> String {
-        use super::super::format::{size_human, thousands};
+        use crate::format::{size_human, thousands};
         let Some((_, spot)) = self.tip else { return String::new() };
         match spot {
             Spot::Day(day) => {

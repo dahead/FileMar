@@ -7,7 +7,7 @@ use super::card::with_task;
 use super::look;
 use super::task::{Compare, PendingConflict};
 use super::{Operations, Task};
-use crate::list::format;
+use crate::format;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::{Tooltip, checkbox};
 use filemar_fs::listing::ItemMeta;

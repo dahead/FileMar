@@ -25,7 +25,7 @@ crate-edge filemar filemar-platform
 crate-edge filemar filemar-remote
 
 # R1: the app's layers (B.4); a module uses only lower layers, the listed same-layer edges and its own children.
-layer filemar 0 allocator trace notice worker persist glyphs theme anim
+layer filemar 0 allocator trace notice worker persist glyphs theme anim format
 layer filemar 1 commands widgets
 layer filemar 2 shared network places tag_index watch remote_files archive compared icons launch update sync ops
 layer filemar 3 list tabs nav find sidebar preview shelf terminal jobs dialogs prefs toolbar drop
@@ -36,6 +36,7 @@ same-layer filemar notice trace
 same-layer filemar persist notice
 same-layer filemar worker notice
 same-layer filemar anim theme
+same-layer filemar widgets commands
 same-layer filemar shared places
 same-layer filemar shared update
 same-layer filemar shared network

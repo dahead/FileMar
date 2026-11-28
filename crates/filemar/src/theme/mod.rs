@@ -11,12 +11,14 @@ pub mod mono;
 pub mod palettes;
 pub mod plat;
 pub mod scape;
+mod source;
 pub mod space;
 pub mod timeline;
 
 use filemar_core::settings::Theme;
 use gpui::{Rgba, Window, WindowAppearance};
 pub use palettes::Palette;
+pub use source::{chosen, read_settings_with, settings};
 
 /// The palette in effect for `window` (System resolves to Light or Dark with the OS).
 pub fn palette(theme: Theme, window: &Window) -> &'static Palette {
@@ -24,6 +26,11 @@ pub fn palette(theme: Theme, window: &Window) -> &'static Palette {
         WindowAppearance::Dark | WindowAppearance::VibrantDark => palettes::dark(),
         WindowAppearance::Light | WindowAppearance::VibrantLight => palettes::light(),
     })
+}
+
+/// A folder/group color of `filemar_core::folder_colors` as a GPUI color.
+pub fn rgb(c: filemar_core::folder_colors::Rgb) -> Rgba {
+    palettes::c((u32::from(c.0) << 16) | (u32::from(c.1) << 8) | u32::from(c.2))
 }
 
 /// Linear mix of two colors (`t` = 0 → `a`, 1 → `b`), opaque.

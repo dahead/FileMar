@@ -92,12 +92,12 @@ pub fn export_text(result: &CompareResult, checksums: Option<(&str, &[Option<Str
 /// A duplicate group's header: "BLAKE3 1f3a… · 3 files · 12.5 MB".
 pub fn group_title(hash: &[u8; 32], files: usize, size: u64) -> String {
     let mut bytes = String::new();
-    crate::list::format::size_human(size, &mut bytes);
+    crate::format::size_human(size, &mut bytes);
     tf!("compare.group_title", filemar_fs::usage::to_hex(hash), tn!("compare.n_files", files), bytes)
 }
 
 fn number(n: u64) -> String {
     let mut out = String::new();
-    crate::list::format::thousands(n, &mut out);
+    crate::format::thousands(n, &mut out);
     out
 }

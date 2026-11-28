@@ -98,7 +98,7 @@ impl FileList {
     /// timeline's date and unit and the last message.
     pub fn status_text(&self) -> StatusText {
         let mut number = String::new();
-        super::format::thousands(self.core.view().len() as u64, &mut number);
+        crate::format::thousands(self.core.view().len() as u64, &mut number);
         let mut text = filemar_i18n::tn!("common.items", self.core.view().len(), number);
         if self.is_loading() {
             text.push_str(t("list.loading_suffix"));
@@ -106,20 +106,20 @@ impl FileList {
         let count = self.core.sel.count();
         if count > 0 {
             number.clear();
-            super::format::thousands(count as u64, &mut number);
+            crate::format::thousands(count as u64, &mut number);
             text.push_str("  ·  ");
             text.push_str(&tf!("list.selected", number));
             let summary = self.selection_summary();
             if summary.files > 0 {
                 let mut size = String::new();
-                super::format::size_human(summary.bytes, &mut size);
+                crate::format::size_human(summary.bytes, &mut size);
                 text.push_str("  ·  ");
                 text.push_str(&size);
             }
         }
         if let Some(disk) = self.disk {
             let mut free = String::new();
-            super::format::size_human(disk.free, &mut free);
+            crate::format::size_human(disk.free, &mut free);
             text.push_str("  ·  ");
             text.push_str(&tf!("list.free", free));
         }

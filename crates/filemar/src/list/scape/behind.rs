@@ -63,7 +63,7 @@ impl Scape {
             BehindKind::Folder => out[0] = filemar_i18n::t("list.folder").to_owned(),
             BehindKind::File(_) => {
                 let size = self.behind.as_deref().map_or(0, |h| h.size(i));
-                super::super::format::size_human(size, &mut out[0]);
+                crate::format::size_human(size, &mut out[0]);
             }
         }
         if let Some(path) = self.behind_path(i) {

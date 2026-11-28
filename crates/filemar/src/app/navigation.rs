@@ -235,7 +235,7 @@ impl Root {
             .enumerate()
             .map(|(k, path)| {
                 let weak = weak.clone();
-                let label = crate::tabs::folder_title(path).into_owned();
+                let label = crate::format::folder_title(path).into_owned();
                 MenuEntry::item(label, move |window, cx| {
                     let _ =
                         weak.update(cx, |root, cx| root.nav_action(NavAction::HistoryJump(back, k + 1), window, cx));

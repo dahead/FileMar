@@ -6,6 +6,9 @@ use crate::widgets::controls::heading;
 use filemar_i18n::t;
 use gpui::{FontWeight, ParentElement as _, Styled as _, div, px};
 
+/// Build number: commits up to the built one and its short hash, `524 (d78f699)` (empty without git; `build.rs`).
+const BUILD: &str = env!("FILEMAR_BUILD");
+
 pub fn rows(r: &mut Rows, renderer: &str) {
     let p = r.p;
     let name = filemar_core::APP_NAME;
@@ -23,8 +26,8 @@ pub fn rows(r: &mut Rows, renderer: &str) {
     let platform = filemar_platform::current();
     r.section(t("prefs.version"));
     fact(r, t("prefs.version"), version);
-    if !crate::BUILD.is_empty() {
-        fact(r, t("prefs.build"), crate::BUILD);
+    if !BUILD.is_empty() {
+        fact(r, t("prefs.build"), BUILD);
     }
     fact(r, t("prefs.platform"), platform.name());
     fact(r, t("prefs.renderer"), renderer);

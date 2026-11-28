@@ -3,7 +3,7 @@
 //! A folder's children share its base color from the folder color palette, deeper levels are lighter.
 
 use super::disk_usage::MapLayout;
-use crate::list::format;
+use crate::format;
 use crate::theme::{Palette, metrics as m, mix};
 use filemar_core::folder_colors::PALETTE;
 use filemar_fs::usage::{self, NodeKind, UsageTree};
@@ -81,7 +81,7 @@ fn node(
         }
         let base = base.unwrap_or_else(|| {
             let (_, c) = PALETTE[k % PALETTE.len()];
-            crate::widgets::controls::rgb(c)
+            crate::theme::rgb(c)
         });
         let n = &tree.nodes[child as usize];
         let fill = match n.kind {

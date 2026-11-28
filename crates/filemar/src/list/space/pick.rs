@@ -5,10 +5,10 @@
 //! menu opens from the keyboard, the rename field over a bar and the folder a drop goes into.
 
 use super::super::built::ViewStamp;
-use super::super::format::{size_human, thousands};
 use super::super::geom::{Rect, V2, v2};
 use super::NONE;
 use super::Space;
+use crate::format::{size_human, thousands};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::{metrics as m, space as ts};
 use filemar_fs::listing::{ItemIx, ItemVec};
@@ -200,7 +200,7 @@ impl Space {
             let total = tree.nodes[of as usize].size;
             if of != node && total > 0 {
                 let mut percent = String::new();
-                super::super::format::decimal(n.size as f64 * 100.0 / total as f64, 1, &mut percent);
+                crate::format::decimal(n.size as f64 * 100.0 / total as f64, 1, &mut percent);
                 text.push_str("  ·  ");
                 text.push_str(&filemar_i18n::tf!("space.share_of", percent, self.name(of)));
             }

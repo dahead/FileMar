@@ -7,7 +7,7 @@
 use super::look::{self, Icon};
 use super::task::{MAX_ERROR_LINES, Task};
 use super::{Operations, progress};
-use crate::list::format;
+use crate::format;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::Tooltip;
 use crate::widgets::selectable::{self, Selectable};

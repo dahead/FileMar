@@ -103,6 +103,12 @@ impl Windows {
         others
     }
 
+    /// The window focused last, or the one opened last.
+    pub fn last_used(&self) -> Option<WindowHandle<Root>> {
+        let focused = self.focus_order.last().and_then(|id| self.handle_of(id));
+        focused.or(self.list.last().map(|w| w.handle))
+    }
+
     pub fn handle_of(&self, id: &str) -> Option<WindowHandle<Root>> {
         self.list.iter().find(|w| w.id == id).map(|w| w.handle)
     }
@@ -115,6 +121,12 @@ impl Windows {
             (self.positions_known && w.bounds.contains(&p)).then(|| (w.handle, f32::from(p.x - w.bounds.origin.x)))
         })
     }
+}
+
+/// Shows a message of [`crate::notice`] in the window used last; false while there is no window to show it.
+pub fn show_notice(text: String, error: bool, cx: &mut App) -> bool {
+    let Some(handle) = Windows::get(cx).last_used() else { return false };
+    handle.update(cx, |root, _, cx| root.show_message(text, error, cx)).is_ok()
 }
 
 /// Creates the registry (once, before the first window).

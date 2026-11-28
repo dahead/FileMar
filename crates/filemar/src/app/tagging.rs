@@ -7,7 +7,7 @@ use super::Root;
 use crate::commands::{Cmd, Command};
 use crate::prefs::tags::TagHost;
 use crate::shared::Shared;
-use crate::widgets::controls::rgb;
+use crate::theme::rgb;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::{PALETTE, Rgb};
 use filemar_core::tags::{self, TagDef};

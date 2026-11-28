@@ -52,7 +52,7 @@ pub struct NetSnapshot {
 pub struct NetworkMonitor {
     snapshot: Arc<Mutex<Arc<NetSnapshot>>>,
     wake: Sender<()>,
-    repaint: crate::shared::Repaint,
+    repaint: crate::worker::Repaint,
     /// An error of a reconnect / disconnect for the status bar.
     message: Arc<Mutex<Option<String>>>,
     /// The next round reads the cloud folders even when their configuration did not change.
@@ -62,7 +62,7 @@ pub struct NetworkMonitor {
 }
 
 impl NetworkMonitor {
-    pub fn start(repaint: crate::shared::Repaint) -> Self {
+    pub fn start(repaint: crate::worker::Repaint) -> Self {
         let platform = filemar_platform::current();
         let snapshot: Arc<Mutex<Arc<NetSnapshot>>> = Arc::default();
         let (wake, rx) = channel();
@@ -117,7 +117,7 @@ impl NetworkMonitor {
     }
 
     /// Repaints every window (for workers that publish new state).
-    pub fn repaint(&self) -> crate::shared::Repaint {
+    pub fn repaint(&self) -> crate::worker::Repaint {
         self.repaint.clone()
     }
 
@@ -169,7 +169,7 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 fn run(
     snapshot: &Mutex<Arc<NetSnapshot>>,
-    repaint: &crate::shared::Repaint,
+    repaint: &crate::worker::Repaint,
     (cloud_wanted, pair_folders): (&std::sync::atomic::AtomicBool, &Mutex<Vec<PathBuf>>),
     wake: &Receiver<()>,
 ) {

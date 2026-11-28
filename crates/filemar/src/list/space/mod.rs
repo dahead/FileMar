@@ -308,12 +308,12 @@ impl Space {
     /// The folder color of `node`.
     fn color(&self, node: u32) -> Option<gpui::Rgba> {
         let c = self.colors.get(node as usize).copied().flatten()?;
-        Some(crate::widgets::controls::rgb(c))
+        Some(crate::theme::rgb(c))
     }
 
     /// What the status bar says of a space view: the running scan's totals, else the focus's size and files.
     pub(in crate::list) fn status(&self, vcx: &ViewRead<'_>) -> Option<String> {
-        use super::format::{size_human, thousands};
+        use crate::format::{size_human, thousands};
         if !matches!(vcx.core.mode(), ViewMode::Icicle | ViewMode::Treemap | ViewMode::Sunburst) {
             return None;
         }

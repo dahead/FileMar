@@ -81,7 +81,7 @@ impl TagEdit {
         for (i, (name, color)) in PALETTE.iter().enumerate() {
             let (color, selected) = (*color, self.color == *color);
             row = row.child(
-                controls::swatch(("tag_swatch", i), controls::rgb(color), 20.0, selected, p)
+                controls::swatch(("tag_swatch", i), crate::theme::rgb(color), 20.0, selected, p)
                     .tooltip(widgets::Tooltip::text(t(name)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.color = color;

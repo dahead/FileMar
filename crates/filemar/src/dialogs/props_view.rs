@@ -5,7 +5,7 @@
 use super::DialogEvent;
 use super::properties::{Hash, Properties};
 use crate::commands::key::Key;
-use crate::list::format;
+use crate::format;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{self, error_color, good_color};
@@ -405,7 +405,7 @@ fn tag_line(value: &str, cx: &gpui::App) -> Div {
                 .flex()
                 .items_center()
                 .gap(px(5.0))
-                .child(div().size(px(m::TAG_DOT)).rounded_full().bg(crate::widgets::controls::rgb(color)))
+                .child(div().size(px(m::TAG_DOT)).rounded_full().bg(crate::theme::rgb(color)))
                 .child(name.to_owned()),
         );
     }

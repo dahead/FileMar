@@ -141,7 +141,7 @@ impl FileList {
             return None;
         }
         let mut number = String::new();
-        super::format::thousands(n as u64, &mut number);
+        crate::format::thousands(n as u64, &mut number);
         Some(filemar_i18n::tn!("library.selected_below", n, number))
     }
 
