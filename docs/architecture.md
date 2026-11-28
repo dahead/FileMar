@@ -781,11 +781,17 @@ How it works:
 new layers whose findings are fixed in the same commit). It refuses when the total count of any kind would rise, so it
 never lets a finding through, and it appends a row here itself; the commit cell says `pending` until the hash is filled
 in with the next update of this document. The first three uses came before the guard; `343eac60` raised `edge`, which
-the guard now refuses (the four `terminal` → `launch`/`copy_path`/`custom_commands` uses go in M3b).
+the guard now refuses. Those four uses, all planned to go in M3b:
+- `terminal` → `copy_path` (1, `terminal::shell` names `PathStyle`) and `terminal` → `custom_commands` (1,
+  `ShellInfo` splits its arguments with `split_args`): `terminal::shell` is launch configuration, not emulator, and
+  moves into `launch` (as `ShellInfo`), where both are same-band uses.
+- `terminal` → `launch` (2, `terminal::host` decodes the host and path of an OSC 7 folder report with
+  `launch::percent_decode`): the emulator gets its own `%xx` decoder beside its OSC 7 parser. filemar-term depends
+  only on filemar-i18n, and a 15-line pure function is no reason for an edge to fs or core.
 
 | date | reason | totals that changed (count before → after, lines before → after) | commit |
 |---|---|---|---|
-| 2026-11-28 | M1f: core's modules get layers in the rules file (a rules change) | edge 336 → 340 (lines 47 → 50) | `343eac60` |
+| 2026-11-28 | M1f: core's modules get layers in the rules file (a rules change); the four new uses: `terminal` → `copy_path` 1, `terminal` → `custom_commands` 1, `terminal` → `launch` 2 (all go in M3b, above) | edge 336 → 340 (lines 47 → 50) | `343eac60` |
 | 2026-11-28 | M1g: `open-field-use` counted per type instead of per type and file | cycle 327 → 312 (lines 53 → 46); object-with-children 362 → 361 (lines 33 → 32); open-field-use 900 → 900 (lines 354 → 35) | `296ac0ea` |
 | 2026-11-28 | M1g: type findings keyed `crate::Name` (467 lines re-keyed), `open-field-use` within the type's context | cycle 312 → 302 (lines 46 → 43); object-with-children 361 → 355 (lines 32 → 31); open-field-use 900 → 209 (lines 35 → 22) | `f34406f4` |
 
@@ -810,7 +816,7 @@ noted here, not built. The platform crate gets the Windows cross-check whenever 
 | M0 | `filemar-arch` crate on `syn` (facts, model, rules, checks, baseline, report); rules file; baseline; workspace lints with module allows; CLAUDE.md command list gets the check | M (~1.2k lines) | low | – |
 | M1 | core cycles (plus the rename of core's `places` context to `navigation`): (a) `ViewMode`, `Column`, `IconSizes` to `settings::kinds` leaf used by `folder_view`/`zoom`, which take values instead of `Settings`; (b) `Files`, `FileIdentity`, `remove_entry` from `file_ops` to `vfs`; (c) `UndoEntry` built in `undo` from `OpOutcome` (no `file_ops→undo`); (d) `vfs::resolve` up into `file_ops` (`Sides`); (e) `RemotePath` into a `remote::url` leaf below `place`; archive names by extension into `place`; `NEEDS_HOST` into `remote`; (f) core's layers in the rules file (`edge` checked for core; `undo`, `job`, `tags` counted as application model, `folder_colors` as fs until the review of M1 moved it back; the `terminal` → `launch` edges stay for M3b); (g) the parent–child cycles inside core's modules: each `mod.rs` that defines items its children use becomes a facade over a leaf; (h) `places` with `history` and `sidebar` becomes the `navigation` context (`shelf` stays its own context, `stack` is a listing rule) | S–M | low | core `cycle`, `edge` |
 | M2 | core objects: (a) `Term` → `Term`, `Screen`, `Grid`, `Parser`, `Modes`; (b) `Engine` → `Planner`, `Copier`, `Remover`, `ConflictAsk`; (c) `scape::Scene` (6 files), `Room`, `Row`, `ArchiveIndex`, `CursorShape` impls into their files; (d) core open objects (25) → private fields with methods (`Skyline`, `Player`, `Body`, `Camera`, `History`, `CompareResult`, …); (e) objects with children (15) into leaf files, facade `mod.rs`; `launch::Lookup` becomes the `LaunchLookup` port; (f) `pub mod` only for facades, `unreachable_pub` on core | L | medium (Term, Engine: a comparison harness each) | core: all kinds |
-| M3 | crate splits, each mechanical with path renames and a string-literal comparison: (a) i18n runtime into filemar-i18n, the catalogs `git mv`'d to `crates/filemar-i18n/i18n/`, the tool's, scripts' and CLAUDE.md's paths updated, extractor and tool only in the binary target; (b) `terminal::shell` into `launch`, then filemar-term; (c) `cloud::server` addresses into `remote`, then filemar-fs with its ports; (d) filemar-scenes with its preferences records and `RootEntries`; core's `Settings`/`Session` embed the records | L (mechanical) | low–medium (build scripts, the catalogs' embedding) | `crate-edge` |
+| M3 | crate splits, each mechanical with path renames and a string-literal comparison: (a) i18n runtime into filemar-i18n, the catalogs `git mv`'d to `crates/filemar-i18n/i18n/`, the tool's, scripts' and CLAUDE.md's paths updated, extractor and tool only in the binary target; (b) `terminal::shell` into `launch` (ends `terminal` → `copy_path`, `custom_commands`), the emulator's own `%xx` decoder for OSC 7 (ends `terminal` → `launch`), then filemar-term; (c) `cloud::server` addresses into `remote`, then filemar-fs with its ports; (d) filemar-scenes with its preferences records and `RootEntries`; core's `Settings`/`Session` embed the records | L (mechanical) | low–medium (build scripts, the catalogs' embedding) | `crate-edge` |
 | M4 | platform: `common/`, no adapter → facade edge, `pub` minimal, statics with reasons; remote: same, and its edge to platform goes (the SSH agent comes in as remote's `AgentSocket` port, which the app wires to `network().ssh_agent()`) | S–M | low (Windows cross-check) | platform, remote |
 | M5 | (0) first the app's module cycles (R2): the back edges of A.5 at the top level, then inside `app::app`, `app::ops`, `app::tabs` (the `app::list` cycle ends with M7); app base: (a) `pub` → `pub(crate)` crate-wide, `unreachable_pub` on; (b) back edges of L0/L1 (`anim→shared`, `theme→widgets`, `widgets→shared/commands`, `commands→widgets`, `notice→windows`); (c) `Shared` private fields, `settings()`/`change_settings()` (62 write sites, 177 reads); (d) direct thread spawns through `worker` (35 files); (e) `eprintln!` through `trace` | M (wide, mechanical) | low–medium | app L0–L1, `settings-write`, `thread` |
 | M6 | services and feature UIs, one per commit: `ops` (`Operations`, `Task`), `icons`, `tabs` (`Tabs`, `TabBar`, `ClosedTabs`, `TabGroups`), `terminal`, `widgets::TextInput`, `widgets::PopupMenu`, `dialogs` (`Properties`, `SavedSearchDialog`, `BatchRename`), `prefs` (`SettingsDialog` and its pages), `preview`, `shelf`, `sidebar`, `nav`, `jobs`, `sync`, `update`, back edges of L2/L3 (`icons→app`, `drop→app`, `ops→list`, `compared→list`, `tabs→windows`, `watch→app`, …) | L | medium | app L2–L3 |
@@ -888,7 +894,8 @@ Before M3 (three cleanups, each its own commit): (1) nothing created `UndoEntry:
 never saved (the `UndoStack` lives in memory only; neither it nor `UndoEntry` is serialized), so the variant, the
 `Attributes` port with `AttrChange`/`AttrState`, `Platform::attributes` and both platform implementations are gone;
 `undo::undo` takes the `TagStore` directly instead of a `Stores` pair, and Windows' `SETTABLE` moved into `files.rs`,
-its only user.
+its only user. (2) The four `edge` uses `343eac60` accepted are listed in the accept log (part D) with the M3b
+change that ends each.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
