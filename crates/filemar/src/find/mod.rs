@@ -52,14 +52,14 @@ impl FindUi {
     ) -> Self {
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder(placeholder(Scope::Folder));
-            input.forward_keys = true;
+            input.options_mut().forward_keys = true;
             input
         });
         let subscription =
             cx.subscribe_in(&input, window, move |root, _, e: &InputEvent, window, cx| on_search(root, e, window, cx));
         let filter = cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder(t("find.filter_placeholder"));
-            input.forward_keys = true;
+            input.options_mut().forward_keys = true;
             input
         });
         let filter_subscription =

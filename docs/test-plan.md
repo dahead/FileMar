@@ -793,3 +793,14 @@ marked (W).
   - [ ] In a shell: `cat` a large text file (hundreds of MB) and `yes | head -n 20000000` while the window is
     in front – **the text scrolls smoothly, the window stays responsive, the command ends at least as fast as
     before**; a selection, the cursor and an input method's text over fast output – **as before**.
+- Text fields (`widgets::TextInput`, M6h):
+  - [ ] Address bar, search box, rename (F2 again cycles name, extension, all), a dialog field: typing, umlauts by
+    dead keys and an input method, Ctrl+Left / Right, Shift+Home / End, Ctrl+Backspace / Delete, double click (a
+    word), drag to select, Ctrl+A / C / X / V, Shift+Insert, Ctrl+Z / Y / Shift+Z (typing in a row is one step) –
+    **as before**; a long text keeps the caret in view.
+  - [ ] Address bar: paste a path with quotes or a line break (the bar cleans it), Up / Down through the
+    suggestions, Esc, Enter; palette and filter field with Up / Down / Page Up / Page Down; Tab and Shift+Tab
+    through a dialog – **as before**.
+  - [ ] Connect to server: the password shows stars and cannot be copied or cut; number fields with arrow keys;
+    a multi-line field (exclude patterns): Enter adds a line, Ctrl+Enter confirms, Up / Down keep the column, Page
+    Up / Down, Home / End per line, the scroll bar follows the caret – **as before**.

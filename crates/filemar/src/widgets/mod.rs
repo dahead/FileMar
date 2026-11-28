@@ -17,9 +17,6 @@ pub(crate) mod pen;
 pub(crate) mod scroll;
 pub(crate) mod selectable;
 pub(crate) mod slider;
-pub(crate) mod text_area;
-pub(crate) mod text_element;
-pub(crate) mod text_history;
 pub(crate) mod text_input;
 pub(crate) mod wheel_zoom;
 

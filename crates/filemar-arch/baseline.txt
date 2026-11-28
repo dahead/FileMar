@@ -20,7 +20,6 @@ cycle filemar::preview 7
 cycle filemar::runner 6
 cycle filemar::sidebar 4
 cycle filemar::update 2
-cycle filemar::widgets 3
 cycle filemar::widgets::menu 2
 impl-outside filemar::BatchRename crates/filemar/src/dialogs/rename_view.rs 4
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/day_list.rs 7
@@ -228,7 +227,6 @@ impl-outside filemar::Space crates/filemar/src/list/space/scan.rs 6
 impl-outside filemar::Space crates/filemar/src/list/space/sun_list.rs 8
 impl-outside filemar::Space crates/filemar/src/list/space/sunburst.rs 2
 impl-outside filemar::Space crates/filemar/src/list/space/treemap.rs 4
-impl-outside filemar::TextInput crates/filemar/src/widgets/text_area.rs 6
 impl-outside filemar::Timeline crates/filemar/src/list/timeline/axis.rs 2
 impl-outside filemar::Timeline crates/filemar/src/list/timeline/detail.rs 1
 impl-outside filemar::Timeline crates/filemar/src/list/timeline/frame.rs 7
@@ -246,7 +244,6 @@ impl-outside filemar::Timeline crates/filemar/src/list/timeline/tips.rs 6
 impl-outside filemar::Timeline crates/filemar/src/list/timeline/zoom.rs 8
 impl-outside filemar::ViewStates crates/filemar/src/list/view.rs 3
 impl-outside filemar::preview::Preview crates/filemar/src/preview/render.rs 1
-mixed-fields filemar::Area 3
 mixed-fields filemar::BatchRename 10
 mixed-fields filemar::Beams 2
 mixed-fields filemar::Chrome 3
@@ -279,7 +276,6 @@ mixed-fields filemar::ShelfView 2
 mixed-fields filemar::Sidebar 7
 mixed-fields filemar::Stacks 3
 mixed-fields filemar::TabSessions 1
-mixed-fields filemar::TextInput 15
 mixed-fields filemar::Trail 1
 mixed-fields filemar::Tree 2
 mixed-fields filemar::ViewCx 1
@@ -322,7 +318,6 @@ object-with-children filemar::preview::Preview 9
 open-field-use filemar::NavBar 28
 open-field-use filemar::Properties 2
 open-field-use filemar::Sidebar 6
-open-field-use filemar::TextInput 6
 open-field-use filemar::Tree 1
 open-object filemar::BatchRename 10
 open-object filemar::Chrome 3
@@ -345,7 +340,6 @@ open-object filemar::SavedSearchDialog 22
 open-object filemar::ScrollState 4
 open-object filemar::Sidebar 7
 open-object filemar::TabSessions 1
-open-object filemar::TextInput 15
 open-object filemar::Tree 2
 open-object filemar::ViewStates 9
 open-object filemar::list::calendar::scan::ScanState 1
@@ -404,7 +398,6 @@ type-fields filemar::SavedSearchDialog 22
 type-fields filemar::Scape 37
 type-fields filemar::SettingsDialog 33
 type-fields filemar::Space 32
-type-fields filemar::TextInput 17
 type-fields filemar::Timeline 37
 type-fields filemar::dialogs::properties::Page 13
 type-fields filemar::list::plat::render::Scene 18
@@ -422,5 +415,4 @@ type-methods filemar::Plat 134
 type-methods filemar::Root 432
 type-methods filemar::Scape 125
 type-methods filemar::Space 70
-type-methods filemar::TextInput 44
 type-methods filemar::Timeline 88

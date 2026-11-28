@@ -26,8 +26,8 @@ impl Root {
         let path = crate::nav::address_text(self.tabs.strip().active_tab().place(), true).into_owned();
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder(t("nav.type_path_e_g"));
-            input.forward_keys = true;
-            input.owner_pastes = true;
+            input.options_mut().forward_keys = true;
+            input.options_mut().owner_pastes = true;
             input.set_text(path, cx);
             input.select_all(cx);
             input

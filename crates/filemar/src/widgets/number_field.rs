@@ -39,7 +39,7 @@ impl NumberField {
     pub(crate) fn new(value: i64, min: i64, max: i64, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx);
-            input.forward_keys = true;
+            input.options_mut().forward_keys = true;
             input
         });
         input.update(cx, |i, cx| i.set_text(value.to_string(), cx));

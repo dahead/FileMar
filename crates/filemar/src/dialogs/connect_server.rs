@@ -65,7 +65,7 @@ impl ConnectServer {
             let placeholder = placeholder.to_owned();
             let input = cx.new(|cx| {
                 let mut input = TextInput::new(window, cx).with_placeholder(placeholder);
-                input.masked = masked;
+                input.options_mut().masked = masked;
                 input
             });
             cx.subscribe(&input, |this, _, e: &InputEvent, cx| match e {

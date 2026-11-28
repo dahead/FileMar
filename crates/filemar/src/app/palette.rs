@@ -111,7 +111,7 @@ impl CommandPalette {
         };
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder(hint);
-            input.forward_keys = true;
+            input.options_mut().forward_keys = true;
             input
         });
         let sub = cx.subscribe_in(&input, window, Self::input_event);
