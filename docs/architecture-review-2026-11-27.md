@@ -303,6 +303,33 @@ have message ids (19 new ids in `en.po` and `de.po`; "cancelled" uses `common.ca
 socket between filemar processes stay English, they only reach the log. Still open: typed errors instead of
 `Result<_, String>`, one per-path error type.
 
+Design of the rest (2026-11-28):
+- Step 1, one per-path error: `OpError { path, message }` gets `OpError::new` and `Display` ("path: message") and
+  replaces every `(PathBuf, String)` error list: `file_ops::Trash::{trash, restore} -> Vec<OpError>` (and
+  `SystemTrash`, `NoTrash`), `undo::Reverted::errors`, `compare_files::unlink`, `rename::execute_many`,
+  `RenameResult::errors` (the full path instead of the bare name), `archive::compress::Skipped`, and the platform's
+  `TrashRestored::Failed` / `TrashPurged::Failed`. The message stays the translated text (core translates at
+  creation, as A5 decided): `OpOutcome` is cloned and compared, which a boxed cause would not allow.
+- Step 2, typed errors per area, each a small enum whose `Display` uses `t()`/`tf!`, no new dependency:
+  `rename::RenameError` (`rename_one`; the batch's own rename becomes `io::Result`), a private `LinkError` in
+  `compare_files::link` (turned into `OpError` at its edge), `settings::ImportError` (read, TOML, not a settings
+  file), and `update::UpdateError` for the whole updater, core and app (`parse_manifest`, `check_address`,
+  `check_package_address`, `release_asset`, `prepare`, the app's check, fetch and download), with a `Cancelled`
+  variant that its `From<io::Error>` picks for an error carrying `Cancelled` (A4). The check's "no release yet"
+  test on the error text (`e.contains("404")`) becomes a match on `ErrorKind::NotFound`, which both platforms'
+  `download` give for HTTP 404. `Phase::Failed` keeps the shown text (UI state, cloned).
+- Step 3, platform trash: `trash_purge_each -> io::Result<()>`. Deviation: no enum; its only failure is that the
+  trash cannot be listed, an I/O failure like every other in the platform crate, so one variant would add nothing.
+- Step 4, the English texts a user can see in platform and remote get message ids: std's kind texts ("timed out",
+  "entity not found", "unexpected end of file", "invalid input parameter", "unsupported") made by the SSH agent,
+  the SFTP timeouts, FTP's resolve and stat, udisks, a missing `SSH_AUTH_SOCK`, Windows eject and attributes, the
+  Windows network connect and the `Unsupported` defaults of `Platform`.
+- Stays: `filemar-remote` has no `Result<_, String>`; the app's UI channels that carry an already shown text
+  (loader, operation task, library shelf, Properties' mode, autostart, sync dry run, drop, server address form)
+  are UI state, not an area's error; the socket between filemar processes stays English (log only).
+- Risks: only types and texts change; a missed `to_string()` would show a debug text, so every `Display` is
+  written by hand.
+
 ### A6 – The `Platform` trait: 92 methods, mixed concerns, mixed conventions
 
 Finding (`filemar-platform/src/lib.rs:90–408`):
