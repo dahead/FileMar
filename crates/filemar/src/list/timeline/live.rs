@@ -200,7 +200,10 @@ impl Timeline {
     }
 
     /// A segment flying into its folder along an arc into the sky, with a pulse where it lands.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a paint helper gets each value it draws with; a struct for one call site would add nothing"
+    )]
     fn paint_flight(
         &self,
         vcx: &ViewRead<'_>,

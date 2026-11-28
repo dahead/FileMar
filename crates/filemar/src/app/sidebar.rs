@@ -167,7 +167,10 @@ impl Root {
         self.draggable_header(header, section, p, cx).into_any_element()
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a paint helper gets each value it draws with; a struct for one call site would add nothing"
+    )]
     fn side_row(
         &self,
         row: &Row,

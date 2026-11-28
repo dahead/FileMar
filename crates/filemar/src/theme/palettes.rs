@@ -34,8 +34,7 @@ const fn channel(rgb: u32, shift: u32) -> f32 {
     ((rgb >> shift) & 0xFF) as f32 / 255.0
 }
 
-// One argument per palette field keeps the theme table readable as one row per theme.
-#[expect(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments, reason = "one argument per palette field keeps the theme table one row per theme")]
 #[rustfmt::skip]
 const fn p(dark: bool, window: u32, layer: u32, content: u32, popup: u32, text: u32, text2: u32, text3: u32,
            divider: u32, accent: u32, success: u32, caution: u32) -> Palette {

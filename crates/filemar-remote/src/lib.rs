@@ -7,6 +7,13 @@
 //! [`Problem::UnknownHostKey`] the user must accept ([`Login::accept_host_key`]; it is then added to the file), a
 //! changed one is refused. Passwords are kept in memory while filemar runs (to connect again after an idle close)
 //! and never written anywhere.
+#![allow(
+    clippy::multiple_inherent_impl,
+    clippy::partial_pub_fields,
+    clippy::print_stderr,
+    unreachable_pub,
+    reason = "migrated in M4"
+)]
 
 mod agent;
 mod ftp;

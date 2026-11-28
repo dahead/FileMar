@@ -4,6 +4,7 @@
 //!
 //! Group members always stand together. A group outlives its tabs: without tabs it stays (settings, session, "Add tab to group") but has no chip in the tab bar. The tab bar's layout and animation state is in [`bar`], its elements in
 //! [`paint`] (the window wires them up in `app/tab_bar.rs`), group operations in [`groups`], conversion to and from the session in [`session`].
+#![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M6")]
 
 pub mod bar;
 pub mod drag;

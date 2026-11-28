@@ -101,7 +101,7 @@ impl FileList {
     }
 
     /// The cut items among the hits: the cut folder relative to the searched one (`root`) is one of the hit folders.
-    pub(super) fn cut_in_results(&mut self, cut: &super::CutMark) {
+    pub(super) fn cut_in_results(&mut self, cut: &crate::ops::clip::CutMark) {
         let Some(r) = &self.search else { return };
         let case = filemar_platform::current().path_case();
         let (cut_key, folder_key) = (case.path_key(&cut.folder), case.path_key(r.root.path()));

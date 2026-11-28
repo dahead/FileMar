@@ -7,7 +7,7 @@
 //! Environment:
 //!   FILEMAR_CONFIG_DIR=<folder>     config folder (settings, session, machine cache)
 //!   FILEMAR_TRACE=<log file>        time stamps of the start and exit steps (`trace`)
-
+#![allow(clippy::print_stderr, unreachable_pub, reason = "migrated in M5")]
 // Release builds are GUI programs without a console window; debug builds keep the console for logs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 

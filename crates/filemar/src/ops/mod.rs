@@ -8,6 +8,7 @@
 //! ([`Operations::take_undo`]). A card appears once its operation runs longer than 1.5 s, waits in the queue,
 //! waits for a decision or ends with failed items; a finished card without errors goes away by itself after 5 s.
 //! Long jobs on the same drive run one after another ([`queue`]).
+#![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M6")]
 
 pub mod card;
 pub mod clip;

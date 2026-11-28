@@ -1,0 +1,17 @@
+[package]
+name = "filemar-arch"
+description = "filemar's architecture check: the rules of docs/architecture.md part C against a baseline"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+# Both are already in Cargo.lock through the proc-macro crates, so this tool adds no crate to the build.
+# `span-locations` gives the line numbers of findings.
+[dependencies]
+proc-macro2 = { version = "1", features = ["span-locations"] }
+syn = { version = "2", default-features = false, features = ["full", "visit", "parsing", "printing"] }
+
+[lints]
+workspace = true

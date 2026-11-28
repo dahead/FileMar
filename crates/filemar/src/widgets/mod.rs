@@ -3,6 +3,7 @@
 //! ([`number_field`]), toggles/radios/cards ([`controls`]), scroll areas ([`scroll`]), modal dialogs ([`modal`]) and
 //! the keyboard cursor of list widgets ([`cursor`]).
 //! Every size comes from `theme::metrics`, every color from the palette.
+#![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M6")]
 
 pub mod controls;
 pub mod cursor;

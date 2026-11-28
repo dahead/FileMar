@@ -4,6 +4,8 @@
 //! column header, the rubber band and the hover/press/focus states share one geometry ([`layout`]).
 //! Navigation, reloading and the cache of recently shown folders are in [`nav`]; what the commands do with the
 //! list is in [`actions`]; results of background work arrive in [`receive`].
+#![allow(clippy::print_stderr, reason = "migrated in M5")]
+#![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M7")]
 
 mod actions;
 pub mod budget;
@@ -74,14 +76,8 @@ mod view_states;
 // The list's API for the window code (status bar, drag & drop, clipboard, search box).
 pub use compare::{CompareShow, FILTER_MARKS, color as mark_color};
 pub use content::ListingStamp;
-#[allow(unused_imports)]
-pub use details::type_fallback;
-#[allow(unused_imports)]
-pub use drag::CutMark;
 pub use filtering::FindState;
 pub use search::Scope;
-#[allow(unused_imports)]
-pub use show::StatusText;
 
 use crate::shared::Shared;
 use filemar_core::listing::sort::{FolderPlacement, SortOrder};

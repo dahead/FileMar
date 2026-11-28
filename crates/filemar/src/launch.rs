@@ -1,5 +1,6 @@
 //! The start of the process before GPUI runs: the command line read like Explorer's (`filemar_core::launch`), the
 //! single instance (later instances hand their command line to the first one and quit) and the windows to open.
+#![allow(clippy::print_stderr, reason = "migrated in M5")]
 
 use filemar_core::launch::{self, Target};
 use filemar_core::session::{Session, TabState, WindowSession};

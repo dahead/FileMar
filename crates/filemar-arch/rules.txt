@@ -1,0 +1,82 @@
+# filemar's architecture rules, read by `cargo run -p filemar-arch -- check` (docs/architecture.md part C).
+# Line forms: limit, crate-edge, layer, same-layer, static, thread, except, clean (crates/filemar-arch/src/rules.rs).
+
+limit fields 12
+limit methods 30
+limit lines 600
+
+# R1: Cargo dependencies between workspace packages (B.1); the app may use every library crate.
+crate-edge filemar-fs filemar-i18n
+crate-edge filemar-scenes filemar-fs
+crate-edge filemar-scenes filemar-i18n
+crate-edge filemar-term filemar-i18n
+crate-edge filemar-core filemar-fs
+crate-edge filemar-core filemar-scenes
+crate-edge filemar-core filemar-term
+crate-edge filemar-core filemar-i18n
+crate-edge filemar-platform filemar-core
+crate-edge filemar-platform filemar-fs
+crate-edge filemar-platform filemar-i18n
+crate-edge filemar-remote filemar-fs
+crate-edge filemar-remote filemar-i18n
+crate-edge filemar filemar-core
+crate-edge filemar filemar-fs
+crate-edge filemar filemar-scenes
+crate-edge filemar filemar-term
+crate-edge filemar filemar-i18n
+crate-edge filemar filemar-platform
+crate-edge filemar filemar-remote
+
+# R1: the app's layers (B.4); a module uses only lower layers, the listed same-layer edges and its own children.
+layer filemar 0 allocator trace notice worker persist glyphs theme anim
+layer filemar 1 commands widgets
+layer filemar 2 shared network places tag_index watch remote_files archive compared icons launch update sync ops
+layer filemar 3 list tabs nav find sidebar preview shelf terminal jobs dialogs prefs toolbar drop
+layer filemar 4 app
+layer filemar 5 windows runner
+same-layer filemar theme worker
+same-layer filemar notice trace
+same-layer filemar persist notice
+same-layer filemar worker notice
+same-layer filemar anim theme
+same-layer filemar shared places
+same-layer filemar shared update
+same-layer filemar shared network
+same-layer filemar shared tag_index
+same-layer filemar ops compared
+same-layer filemar ops archive
+same-layer filemar sync ops
+same-layer filemar archive remote_files
+same-layer filemar list drop
+same-layer filemar list icons
+same-layer filemar tabs list
+same-layer filemar tabs terminal
+same-layer filemar tabs jobs
+same-layer filemar prefs dialogs
+same-layer filemar shelf drop
+same-layer filemar preview list
+
+# R10: where threads may be started.
+thread crates/filemar/src/worker.rs the one place the app starts threads
+thread crates/filemar-platform/src/linux/ OS adapters run their own service threads
+thread crates/filemar-platform/src/windows/ OS adapters run their own service threads
+thread crates/filemar-remote/src/runtime.rs the tokio runtime of the server connections
+
+# Exceptions (part C): saved records are plain data with public fields, their formats are frozen; they keep their
+# fields and setters, and reading their fields is allowed.
+except type-fields filemar_core::settings::Settings saved record, the TOML format is frozen
+except open-object filemar_core::settings::Settings saved record, the TOML format is frozen
+except open-field-use filemar_core::settings::Settings saved record, fields are its interface
+except type-fields filemar_core::session::TabState saved record
+except open-object filemar_core::session::Session saved record
+except open-field-use filemar_core::session saved records, fields are their interface
+except type-fields filemar_core::fps::settings::FpsKeys saved record (key bindings)
+except open-object filemar_core::fps::settings::FpsKeys saved record (key bindings)
+except open-field-use filemar_core::fps::settings::FpsKeys saved record
+except type-fields filemar_core::plat::settings::PlatKeys saved record (key bindings)
+except open-object filemar_core::plat::settings::PlatKeys saved record (key bindings)
+except open-field-use filemar_core::plat::settings::PlatKeys saved record
+except type-fields filemar::theme::scape::ScapeColors theme color record
+except type-fields filemar::theme::metro::MetroColors theme color record
+except type-fields filemar::theme::timeline::SkyColors theme color record
+except type-fields filemar::theme::library::LibraryColors theme color record

@@ -132,7 +132,10 @@ impl Metro {
     /// A station's circle `shape` in its states: ringed in `ring` (color, width on screen), filled white or (selected)
     /// in the accent color, hollow for a link, gray with a red rim and crossed out without access, with a dashed ring
     /// when cut; at opacity `alpha`.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a paint helper gets each value it draws with; a struct for one call site would add nothing"
+    )]
     fn paint_station(
         &self,
         pt: &mut Painter,

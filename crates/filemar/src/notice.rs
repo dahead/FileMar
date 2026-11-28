@@ -1,6 +1,7 @@
 //! Messages for the user from anywhere in the process: a worker thread or code without a window at hand posts a
 //! text, and the most recently used window shows it in its status bar. A release build has no console, so a
 //! failure that is only printed is never seen.
+#![allow(clippy::print_stderr, reason = "migrated in M5")]
 
 use crate::windows::Windows;
 use futures::StreamExt as _;

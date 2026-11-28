@@ -38,3 +38,6 @@ filemar-i18n = { path = "../filemar-i18n" }
 # Checks the translation catalogs and builds them in.
 [build-dependencies]
 filemar-i18n = { path = "../filemar-i18n" }
+
+[lints]
+workspace = true

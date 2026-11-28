@@ -3,6 +3,7 @@
 //! keyboard shortcuts page, Help → About on the about page, Help → Check for updates on the updates page. A modal
 //! dialog of the window; changes go through the [`Shared`] global, so every window (theme, language, keymap) follows
 //! at once.
+#![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M6")]
 
 mod about;
 mod autostart;

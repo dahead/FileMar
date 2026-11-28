@@ -2,6 +2,7 @@
 //! (or when asked), "Update now" downloads and checks the package on a worker, and the runner swaps the program
 //! and restarts with the session ([`crate::app::Request::InstallUpdate`]). Every window shows the state in its
 //! status bar and on the settings' updates page; workers wake all windows through the runner.
+#![allow(clippy::partial_pub_fields, reason = "migrated in M6")]
 
 mod check;
 mod download;

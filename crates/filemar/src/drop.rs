@@ -13,6 +13,7 @@
 //! The badge next to the pointer ("Move to Documents · 3 items") is the drag's view ([`DragBadge`]); it shows the
 //! target found while painting the previous frame ([`begin_frame`] hands it over, a changed target asks for
 //! one more frame).
+#![allow(clippy::partial_pub_fields, reason = "migrated in M6")]
 
 use filemar_core::file_ops::OpKind;
 use filemar_core::paths::PathCase;

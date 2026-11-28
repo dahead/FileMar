@@ -32,6 +32,9 @@ cargo run -p filemar-i18n -- update           # extract new message ids into fil
 cargo run -p filemar-i18n -- status           # how many ids each language has translated
 cargo run -p filemar-i18n -- check            # fails on an id without English text; warns: unused ids, no German text
 cargo run -p filemar-i18n -- new <code> <name> "<plural forms>"   # new language, copied from English, fuzzy
+cargo run -p filemar-arch -- check            # architecture rules (crates/filemar-arch/rules.txt) against the baseline
+cargo run -p filemar-arch -- baseline         # rewrite the baseline after findings went away (it never raises a count)
+cargo run -p filemar-arch -- report           # sizes, spread impls, cycles, the largest types
 # cross checks of the platform crate; CARGO_FEATURE_PURE=1 builds blake3 without its C code, which would need the
 # other system's C compiler
 # Linux code, from Windows (PowerShell):
@@ -42,7 +45,12 @@ CARGO_FEATURE_PURE=1 cargo clippy --target x86_64-pc-windows-msvc -p filemar-pla
 
 - There are no tests or benchmarks: they, the self-test and the scripts' test steps were removed on purpose.
   Check a change before each commit with `cargo clippy --workspace --all-targets`,
-  `cargo run -p filemar-i18n -- check` and a build.
+  `cargo run -p filemar-i18n -- check`, `cargo run -p filemar-arch -- check` and a build. A finding the arch check
+  reports as lowered goes out of the baseline in the same commit (`-- baseline`).
+- Workspace lints (`[workspace.lints]`, every crate has `[lints] workspace = true`): `unreachable_pub`,
+  `clippy::multiple_inherent_impl`, `partial_pub_fields`, `allow_attributes_without_reason`, `print_stderr`. Every
+  `#[allow]`/`#[expect]` gives a `reason`; modules not migrated yet allow the others with
+  `reason = "migrated in Mx"`, naming the migration step that removes the allow.
 - The first build compiles GPUI (minutes, several GB in `target/`). `filemar` (GPUI's build script needs the
   Windows SDK) and `filemar-remote` (`ring` needs the Windows C toolchain) cannot be checked for Windows from Linux.
   Feature `mimalloc` (default) needs a C compiler; turn it off for cross checks.
@@ -90,6 +98,9 @@ Crates under `crates/`:
   format. `place::Place`: a list's or tab's path with its kind parsed once, one setter per holder
   (`ListCore::set_folder`, `Tab::set_path`). The `Platform` trait takes `place::LocalPath`: `LocalPath::of` for
   outside input (typed, settings, session), `LocalPath::from_system` only where the system hands out the path.
+- `filemar-arch` (tool, `syn`): the architecture check; `rules.txt` holds the limits, crate edges, the app's layers,
+  allowed statics and thread places, exceptions and clean areas; `baseline.txt` the findings that existed when it was
+  written (`<kind> <key> <count>`).
 - `filemar-i18n` (no dependencies): gettext `.po` parsing, plural rules, the message id extractor and the
   `filemar-i18n` tool. Core's `build.rs` uses it to check and embed `crates/filemar-core/i18n/*.po`.
 - `filemar-platform`: the `Platform` trait (`filemar_platform::current()`): the services every area needs

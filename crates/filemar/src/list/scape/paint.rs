@@ -223,7 +223,10 @@ impl Scape {
     }
 
     /// A sinking or gliding block (live entry `k`), fogged like the others; a sinking one fades as it goes.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a paint helper gets each value it draws with; a struct for one call site would add nothing"
+    )]
     fn paint_live_block(
         &self,
         vcx: &ViewRead<'_>,

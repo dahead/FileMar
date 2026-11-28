@@ -1,6 +1,7 @@
 //! State shared by all windows of the process, as a GPUI global: settings, the session (closed windows, recent
 //! folders), the sidebar locations and installed shells (read once in the background). Read it with
 //! `cx.global::<Shared>()`; change settings through [`Shared::save_settings`] and refresh the windows.
+#![allow(clippy::partial_pub_fields, reason = "migrated in M5")]
 
 use crate::persist::{self, Saver};
 use filemar_core::session::Session;

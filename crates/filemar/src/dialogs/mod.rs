@@ -6,6 +6,7 @@
 //! through its text fields and controls and never leaves it (`widgets::focus`, set up by the overlay).
 //! Background work (sizes, hashes, scans) runs on worker threads that send messages to a foreground task
 //! ([`pump`]); no dialog does I/O on the UI thread.
+#![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M6")]
 
 pub mod batch_rename;
 pub mod confirm;

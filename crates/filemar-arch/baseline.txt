@@ -1,0 +1,1180 @@
+# filemar-arch baseline: <kind> <key> <count>. Written by `cargo run -p filemar-arch -- baseline`.
+crate-edge filemar-remote filemar-core 1
+crate-edge filemar-remote filemar-platform 1
+cycle filemar 35
+cycle filemar::anim 2
+cycle filemar::app 26
+cycle filemar::app::shelf 2
+cycle filemar::commands 3
+cycle filemar::dialogs 6
+cycle filemar::dialogs::properties 2
+cycle filemar::jobs 2
+cycle filemar::list 45
+cycle filemar::list::calendar 3
+cycle filemar::list::columns 3
+cycle filemar::list::fps 10
+cycle filemar::list::library 3
+cycle filemar::list::metro 7
+cycle filemar::list::plat 13
+cycle filemar::list::scape 13
+cycle filemar::list::space 6
+cycle filemar::list::timeline 11
+cycle filemar::nav 2
+cycle filemar::ops 7
+cycle filemar::prefs 16
+cycle filemar::preview 7
+cycle filemar::runner 6
+cycle filemar::sidebar 4
+cycle filemar::tabs 4
+cycle filemar::terminal 3
+cycle filemar::theme::palettes 2
+cycle filemar::update 2
+cycle filemar::widgets 3
+cycle filemar::widgets::menu 2
+cycle filemar::windows 3
+cycle filemar_core 12
+cycle filemar_core::archive 6
+cycle filemar_core::compare_files 4
+cycle filemar_core::file_ops 8
+cycle filemar_core::file_ops::engine 3
+cycle filemar_core::launch 2
+cycle filemar_core::listing 2
+cycle filemar_core::metro 2
+cycle filemar_core::place 4
+cycle filemar_core::saved_search 2
+cycle filemar_core::search 3
+cycle filemar_core::settings 2
+cycle filemar_core::terminal 2
+cycle filemar_core::timeline 2
+cycle filemar_core::undo 2
+cycle filemar_core::update 3
+cycle filemar_core::vfs 3
+cycle filemar_platform 10
+cycle filemar_platform::linux 6
+cycle filemar_platform::linux::clipboard 3
+cycle filemar_platform::windows 2
+cycle filemar_platform::windows::dnd 3
+cycle filemar_remote 5
+edge filemar anim->shared 4
+edge filemar app->runner 15
+edge filemar app->windows 55
+edge filemar commands->widgets 4
+edge filemar compared->list 2
+edge filemar dialogs->app 1
+edge filemar dialogs->list 16
+edge filemar dialogs->prefs 1
+edge filemar drop->app 10
+edge filemar drop->shelf 3
+edge filemar find->app 1
+edge filemar find->list 16
+edge filemar icons->app 2
+edge filemar icons->list 1
+edge filemar list->app 1
+edge filemar list->windows 2
+edge filemar network->shared 4
+edge filemar notice->windows 2
+edge filemar ops->app 1
+edge filemar ops->drop 1
+edge filemar ops->list 8
+edge filemar ops->shared 2
+edge filemar ops->sync 1
+edge filemar places->network 1
+edge filemar prefs->app 1
+edge filemar prefs->list 1
+edge filemar prefs->self 2
+edge filemar prefs->tabs 1
+edge filemar prefs->toolbar 10
+edge filemar prefs->windows 1
+edge filemar remote_files->archive 2
+edge filemar remote_files->windows 1
+edge filemar runner->windows 44
+edge filemar shelf->app 3
+edge filemar shelf->toolbar 10
+edge filemar shelf->windows 1
+edge filemar sidebar->tabs 1
+edge filemar sync->shared 5
+edge filemar tabs->drop 1
+edge filemar tabs->windows 3
+edge filemar theme->widgets 1
+edge filemar watch->app 1
+edge filemar watch->list 1
+edge filemar watch->windows 1
+edge filemar widgets->commands 80
+edge filemar widgets->shared 5
+edge filemar windows->runner 6
+impl-outside filemar::app::Root crates/filemar/src/app/address.rs 6
+impl-outside filemar::app::Root crates/filemar/src/app/address_go.rs 9
+impl-outside filemar::app::Root crates/filemar/src/app/archive.rs 5
+impl-outside filemar::app::Root crates/filemar/src/app/chips.rs 6
+impl-outside filemar::app::Root crates/filemar/src/app/chrome.rs 8
+impl-outside filemar::app::Root crates/filemar/src/app/clipboard.rs 7
+impl-outside filemar::app::Root crates/filemar/src/app/command_state.rs 3
+impl-outside filemar::app::Root crates/filemar/src/app/commands.rs 2
+impl-outside filemar::app::Root crates/filemar/src/app/compare.rs 11
+impl-outside filemar::app::Root crates/filemar/src/app/compare_bar.rs 4
+impl-outside filemar::app::Root crates/filemar/src/app/compare_files.rs 5
+impl-outside filemar::app::Root crates/filemar/src/app/compare_result_bar.rs 4
+impl-outside filemar::app::Root crates/filemar/src/app/context_menu.rs 3
+impl-outside filemar::app::Root crates/filemar/src/app/dialog/mod.rs 5
+impl-outside filemar::app::Root crates/filemar/src/app/dialog/open.rs 15
+impl-outside filemar::app::Root crates/filemar/src/app/dnd.rs 1
+impl-outside filemar::app::Root crates/filemar/src/app/external.rs 18
+impl-outside filemar::app::Root crates/filemar/src/app/file_ops.rs 13
+impl-outside filemar::app::Root crates/filemar/src/app/filter_field.rs 5
+impl-outside filemar::app::Root crates/filemar/src/app/find_box.rs 4
+impl-outside filemar::app::Root crates/filemar/src/app/focus.rs 4
+impl-outside filemar::app::Root crates/filemar/src/app/folder_open_with.rs 4
+impl-outside filemar::app::Root crates/filemar/src/app/frame.rs 4
+impl-outside filemar::app::Root crates/filemar/src/app/half_header.rs 1
+impl-outside filemar::app::Root crates/filemar/src/app/items.rs 13
+impl-outside filemar::app::Root crates/filemar/src/app/keyboard.rs 1
+impl-outside filemar::app::Root crates/filemar/src/app/layout.rs 5
+impl-outside filemar::app::Root crates/filemar/src/app/list_glue.rs 7
+impl-outside filemar::app::Root crates/filemar/src/app/menu_bar.rs 7
+impl-outside filemar::app::Root crates/filemar/src/app/menu_extras.rs 4
+impl-outside filemar::app::Root crates/filemar/src/app/nav_bar.rs 4
+impl-outside filemar::app::Root crates/filemar/src/app/navigation.rs 10
+impl-outside filemar::app::Root crates/filemar/src/app/op_cards.rs 4
+impl-outside filemar::app::Root crates/filemar/src/app/ops_commands.rs 2
+impl-outside filemar::app::Root crates/filemar/src/app/ops_view.rs 8
+impl-outside filemar::app::Root crates/filemar/src/app/outside.rs 8
+impl-outside filemar::app::Root crates/filemar/src/app/overlay.rs 2
+impl-outside filemar::app::Root crates/filemar/src/app/palette.rs 4
+impl-outside filemar::app::Root crates/filemar/src/app/parts.rs 7
+impl-outside filemar::app::Root crates/filemar/src/app/preview.rs 4
+impl-outside filemar::app::Root crates/filemar/src/app/remote_connect.rs 1
+impl-outside filemar::app::Root crates/filemar/src/app/remote_edit.rs 1
+impl-outside filemar::app::Root crates/filemar/src/app/saved_searches.rs 12
+impl-outside filemar::app::Root crates/filemar/src/app/settings_notice.rs 1
+impl-outside filemar::app::Root crates/filemar/src/app/shelf/fly.rs 1
+impl-outside filemar::app::Root crates/filemar/src/app/shelf/mod.rs 7
+impl-outside filemar::app::Root crates/filemar/src/app/side_column.rs 1
+impl-outside filemar::app::Root crates/filemar/src/app/side_drag.rs 5
+impl-outside filemar::app::Root crates/filemar/src/app/side_empty.rs 1
+impl-outside filemar::app::Root crates/filemar/src/app/side_rename.rs 13
+impl-outside filemar::app::Root crates/filemar/src/app/side_row_menu.rs 7
+impl-outside filemar::app::Root crates/filemar/src/app/sidebar.rs 7
+impl-outside filemar::app::Root crates/filemar/src/app/sidebar_menu.rs 2
+impl-outside filemar::app::Root crates/filemar/src/app/split.rs 10
+impl-outside filemar::app::Root crates/filemar/src/app/split_drop.rs 3
+impl-outside filemar::app::Root crates/filemar/src/app/sync.rs 7
+impl-outside filemar::app::Root crates/filemar/src/app/tab_actions.rs 5
+impl-outside filemar::app::Root crates/filemar/src/app/tab_bar.rs 9
+impl-outside filemar::app::Root crates/filemar/src/app/tab_drag.rs 6
+impl-outside filemar::app::Root crates/filemar/src/app/tab_drag_out.rs 4
+impl-outside filemar::app::Root crates/filemar/src/app/tab_sessions.rs 3
+impl-outside filemar::app::Root crates/filemar/src/app/tagging.rs 11
+impl-outside filemar::app::Root crates/filemar/src/app/terminal.rs 12
+impl-outside filemar::app::Root crates/filemar/src/app/terminal_actions.rs 19
+impl-outside filemar::app::Root crates/filemar/src/app/title_bar.rs 2
+impl-outside filemar::app::Root crates/filemar/src/app/tool_cycle.rs 2
+impl-outside filemar::app::Root crates/filemar/src/app/toolbar.rs 7
+impl-outside filemar::app::Root crates/filemar/src/app/transfer_to.rs 3
+impl-outside filemar::app::Root crates/filemar/src/app/trash.rs 4
+impl-outside filemar::app::Root crates/filemar/src/app/undo.rs 4
+impl-outside filemar::app::Root crates/filemar/src/app/update_status.rs 1
+impl-outside filemar::app::Root crates/filemar/src/app/volumes.rs 5
+impl-outside filemar::app::Root crates/filemar/src/app/window_ops.rs 11
+impl-outside filemar::app::shelf::ShelfUi crates/filemar/src/app/shelf/fly.rs 3
+impl-outside filemar::dialogs::batch_rename::BatchRename crates/filemar/src/dialogs/rename_view.rs 4
+impl-outside filemar::dialogs::properties::Properties crates/filemar/src/dialogs/properties/mode.rs 3
+impl-outside filemar::dialogs::properties::Properties crates/filemar/src/dialogs/props_view.rs 5
+impl-outside filemar::dialogs::saved_search::SavedSearchDialog crates/filemar/src/dialogs/saved_search_view.rs 3
+impl-outside filemar::list::FileList crates/filemar/src/list/actions.rs 28
+impl-outside filemar::list::FileList crates/filemar/src/list/budget.rs 6
+impl-outside filemar::list::FileList crates/filemar/src/list/canvas.rs 4
+impl-outside filemar::list::FileList crates/filemar/src/list/colors.rs 3
+impl-outside filemar::list::FileList crates/filemar/src/list/columns.rs 5
+impl-outside filemar::list::FileList crates/filemar/src/list/columns/auto.rs 5
+impl-outside filemar::list::FileList crates/filemar/src/list/compare.rs 18
+impl-outside filemar::list::FileList crates/filemar/src/list/compare_select.rs 5
+impl-outside filemar::list::FileList crates/filemar/src/list/compare_view.rs 18
+impl-outside filemar::list::FileList crates/filemar/src/list/content.rs 6
+impl-outside filemar::list::FileList crates/filemar/src/list/deep.rs 5
+impl-outside filemar::list::FileList crates/filemar/src/list/drag.rs 4
+impl-outside filemar::list::FileList crates/filemar/src/list/filtering.rs 19
+impl-outside filemar::list::FileList crates/filemar/src/list/folder_sizes.rs 7
+impl-outside filemar::list::FileList crates/filemar/src/list/fps/list_view.rs 1
+impl-outside filemar::list::FileList crates/filemar/src/list/groups.rs 7
+impl-outside filemar::list::FileList crates/filemar/src/list/keys.rs 7
+impl-outside filemar::list::FileList crates/filemar/src/list/library/list_view.rs 1
+impl-outside filemar::list::FileList crates/filemar/src/list/links.rs 8
+impl-outside filemar::list::FileList crates/filemar/src/list/list_info.rs 1
+impl-outside filemar::list::FileList crates/filemar/src/list/look.rs 22
+impl-outside filemar::list::FileList crates/filemar/src/list/media.rs 4
+impl-outside filemar::list::FileList crates/filemar/src/list/metro/board.rs 9
+impl-outside filemar::list::FileList crates/filemar/src/list/metro/list_view.rs 1
+impl-outside filemar::list::FileList crates/filemar/src/list/nav.rs 11
+impl-outside filemar::list::FileList crates/filemar/src/list/ops_api.rs 5
+impl-outside filemar::list::FileList crates/filemar/src/list/paint.rs 2
+impl-outside filemar::list::FileList crates/filemar/src/list/picks.rs 6
+impl-outside filemar::list::FileList crates/filemar/src/list/plat/list_view.rs 1
+impl-outside filemar::list::FileList crates/filemar/src/list/pointer.rs 8
+impl-outside filemar::list::FileList crates/filemar/src/list/receive.rs 5
+impl-outside filemar::list::FileList crates/filemar/src/list/rename.rs 11
+impl-outside filemar::list::FileList crates/filemar/src/list/saved_view.rs 8
+impl-outside filemar::list::FileList crates/filemar/src/list/scape/list_view.rs 9
+impl-outside filemar::list::FileList crates/filemar/src/list/scroll.rs 1
+impl-outside filemar::list::FileList crates/filemar/src/list/search.rs 15
+impl-outside filemar::list::FileList crates/filemar/src/list/search_live.rs 4
+impl-outside filemar::list::FileList crates/filemar/src/list/show.rs 1
+impl-outside filemar::list::FileList crates/filemar/src/list/stamp.rs 1
+impl-outside filemar::list::FileList crates/filemar/src/list/summary.rs 2
+impl-outside filemar::list::FileList crates/filemar/src/list/tag_view.rs 5
+impl-outside filemar::list::FileList crates/filemar/src/list/tags.rs 19
+impl-outside filemar::list::FileList crates/filemar/src/list/timeline/list_view.rs 2
+impl-outside filemar::list::FileList crates/filemar/src/list/trash.rs 4
+impl-outside filemar::list::FileList crates/filemar/src/list/unreachable.rs 1
+impl-outside filemar::list::FileList crates/filemar/src/list/view.rs 7
+impl-outside filemar::list::FileList crates/filemar/src/list/view_cx.rs 4
+impl-outside filemar::list::calendar::Calendar crates/filemar/src/list/calendar/day_list.rs 7
+impl-outside filemar::list::calendar::Calendar crates/filemar/src/list/calendar/grid.rs 7
+impl-outside filemar::list::calendar::Calendar crates/filemar/src/list/calendar/input.rs 6
+impl-outside filemar::list::calendar::Calendar crates/filemar/src/list/calendar/paint.rs 2
+impl-outside filemar::list::calendar::Calendar crates/filemar/src/list/calendar/pick.rs 17
+impl-outside filemar::list::calendar::Calendar crates/filemar/src/list/calendar/scan.rs 7
+impl-outside filemar::list::core::ListCore crates/filemar/src/list/built.rs 1
+impl-outside filemar::list::core::ListCore crates/filemar/src/list/content.rs 10
+impl-outside filemar::list::fps::Fps crates/filemar/src/list/fps/act.rs 12
+impl-outside filemar::list::fps::Fps crates/filemar/src/list/fps/automap.rs 5
+impl-outside filemar::list::fps::Fps crates/filemar/src/list/fps/hud.rs 6
+impl-outside filemar::list::fps::Fps crates/filemar/src/list/fps/input.rs 7
+impl-outside filemar::list::fps::Fps crates/filemar/src/list/fps/keys.rs 12
+impl-outside filemar::list::fps::Fps crates/filemar/src/list/fps/labels.rs 7
+impl-outside filemar::list::fps::Fps crates/filemar/src/list/fps/live.rs 8
+impl-outside filemar::list::fps::Fps crates/filemar/src/list/fps/paint.rs 7
+impl-outside filemar::list::fps::Fps crates/filemar/src/list/fps/panels.rs 8
+impl-outside filemar::list::fps::Fps crates/filemar/src/list/fps/weapons.rs 9
+impl-outside filemar::list::library::Library crates/filemar/src/list/library/input.rs 10
+impl-outside filemar::list::library::Library crates/filemar/src/list/library/layout.rs 13
+impl-outside filemar::list::library::Library crates/filemar/src/list/library/paint.rs 5
+impl-outside filemar::list::library::Library crates/filemar/src/list/library/pick.rs 21
+impl-outside filemar::list::library::Library crates/filemar/src/list/library/read.rs 5
+impl-outside filemar::list::metro::Metro crates/filemar/src/list/metro/input.rs 4
+impl-outside filemar::list::metro::Metro crates/filemar/src/list/metro/keys.rs 4
+impl-outside filemar::list::metro::Metro crates/filemar/src/list/metro/live.rs 2
+impl-outside filemar::list::metro::Metro crates/filemar/src/list/metro/paint.rs 6
+impl-outside filemar::list::metro::Metro crates/filemar/src/list/metro/pick.rs 22
+impl-outside filemar::list::metro::Metro crates/filemar/src/list/metro/scan.rs 2
+impl-outside filemar::list::metro::Metro crates/filemar/src/list/metro/states.rs 14
+impl-outside filemar::list::metro::Metro crates/filemar/src/list/metro/stations.rs 6
+impl-outside filemar::list::metro::Metro crates/filemar/src/list/metro/travel.rs 7
+impl-outside filemar::list::plat::Plat crates/filemar/src/list/plat/act.rs 10
+impl-outside filemar::list::plat::Plat crates/filemar/src/list/plat/auto.rs 4
+impl-outside filemar::list::plat::Plat crates/filemar/src/list/plat/backpack.rs 5
+impl-outside filemar::list::plat::Plat crates/filemar/src/list/plat/bubble.rs 3
+impl-outside filemar::list::plat::Plat crates/filemar/src/list/plat/houses.rs 1
+impl-outside filemar::list::plat::Plat crates/filemar/src/list/plat/hud.rs 7
+impl-outside filemar::list::plat::Plat crates/filemar/src/list/plat/input.rs 3
+impl-outside filemar::list::plat::Plat crates/filemar/src/list/plat/keys.rs 14
+impl-outside filemar::list::plat::Plat crates/filemar/src/list/plat/kind.rs 4
+impl-outside filemar::list::plat::Plat crates/filemar/src/list/plat/labels.rs 8
+impl-outside filemar::list::plat::Plat crates/filemar/src/list/plat/live.rs 12
+impl-outside filemar::list::plat::Plat crates/filemar/src/list/plat/map.rs 5
+impl-outside filemar::list::plat::Plat crates/filemar/src/list/plat/paint.rs 11
+impl-outside filemar::list::plat::Plat crates/filemar/src/list/plat/panels.rs 8
+impl-outside filemar::list::plat::Plat crates/filemar/src/list/plat/stacks.rs 12
+impl-outside filemar::list::plat::Plat crates/filemar/src/list/plat/thumbs.rs 1
+impl-outside filemar::list::plat::Plat crates/filemar/src/list/plat/trash.rs 4
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/arrive.rs 3
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/beams.rs 9
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/behind.rs 7
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/camera.rs 10
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/cones.rs 1
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/fsn.rs 14
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/input.rs 7
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/live.rs 11
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/looks.rs 3
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/map.rs 8
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/paint.rs 4
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/paint/labels.rs 5
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/picked.rs 7
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/road.rs 8
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/scan.rs 5
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/scene.rs 4
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/shadow.rs 1
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/states.rs 5
+impl-outside filemar::list::scape::Scape crates/filemar/src/list/scape/trail.rs 4
+impl-outside filemar::list::space::Space crates/filemar/src/list/space/icicle.rs 2
+impl-outside filemar::list::space::Space crates/filemar/src/list/space/input.rs 7
+impl-outside filemar::list::space::Space crates/filemar/src/list/space/paint.rs 2
+impl-outside filemar::list::space::Space crates/filemar/src/list/space/pick.rs 22
+impl-outside filemar::list::space::Space crates/filemar/src/list/space/scan.rs 6
+impl-outside filemar::list::space::Space crates/filemar/src/list/space/sun_list.rs 8
+impl-outside filemar::list::space::Space crates/filemar/src/list/space/sunburst.rs 2
+impl-outside filemar::list::space::Space crates/filemar/src/list/space/treemap.rs 4
+impl-outside filemar::list::timeline::Timeline crates/filemar/src/list/timeline/axis.rs 2
+impl-outside filemar::list::timeline::Timeline crates/filemar/src/list/timeline/detail.rs 1
+impl-outside filemar::list::timeline::Timeline crates/filemar/src/list/timeline/frame.rs 7
+impl-outside filemar::list::timeline::Timeline crates/filemar/src/list/timeline/fx.rs 2
+impl-outside filemar::list::timeline::Timeline crates/filemar/src/list/timeline/glide.rs 3
+impl-outside filemar::list::timeline::Timeline crates/filemar/src/list/timeline/input.rs 11
+impl-outside filemar::list::timeline::Timeline crates/filemar/src/list/timeline/live.rs 4
+impl-outside filemar::list::timeline::Timeline crates/filemar/src/list/timeline/paint.rs 4
+impl-outside filemar::list::timeline::Timeline crates/filemar/src/list/timeline/plaque.rs 2
+impl-outside filemar::list::timeline::Timeline crates/filemar/src/list/timeline/scan.rs 4
+impl-outside filemar::list::timeline::Timeline crates/filemar/src/list/timeline/scenery.rs 10
+impl-outside filemar::list::timeline::Timeline crates/filemar/src/list/timeline/spot.rs 5
+impl-outside filemar::list::timeline::Timeline crates/filemar/src/list/timeline/sync.rs 7
+impl-outside filemar::list::timeline::Timeline crates/filemar/src/list/timeline/tips.rs 6
+impl-outside filemar::list::timeline::Timeline crates/filemar/src/list/timeline/zoom.rs 8
+impl-outside filemar::list::view_states::ViewStates crates/filemar/src/list/view.rs 3
+impl-outside filemar::ops::Operations crates/filemar/src/ops/history.rs 2
+impl-outside filemar::ops::Operations crates/filemar/src/ops/queue.rs 10
+impl-outside filemar::ops::Operations crates/filemar/src/ops/visible.rs 13
+impl-outside filemar::prefs::SettingsDialog crates/filemar/src/prefs/rows.rs 1
+impl-outside filemar::prefs::SettingsDialog crates/filemar/src/prefs/view.rs 6
+impl-outside filemar::preview::Preview crates/filemar/src/preview/render.rs 1
+impl-outside filemar::shelf::view::ShelfView crates/filemar/src/shelf/footer.rs 1
+impl-outside filemar::sidebar::Sidebar crates/filemar/src/sidebar/tree.rs 1
+impl-outside filemar::tabs::Tabs crates/filemar/src/tabs/drag.rs 3
+impl-outside filemar::tabs::Tabs crates/filemar/src/tabs/group_place.rs 8
+impl-outside filemar::tabs::Tabs crates/filemar/src/tabs/groups.rs 18
+impl-outside filemar::tabs::Tabs crates/filemar/src/tabs/session.rs 4
+impl-outside filemar::tabs::Tabs crates/filemar/src/tabs/split.rs 12
+impl-outside filemar::terminal::TermSession crates/filemar/src/terminal/input.rs 15
+impl-outside filemar::widgets::menu::PopupMenu crates/filemar/src/widgets/menu/view.rs 1
+impl-outside filemar::widgets::text_input::TextInput crates/filemar/src/widgets/text_area.rs 6
+impl-outside filemar_core::archive::ArchiveIndex crates/filemar-core/src/archive/cache.rs 1
+impl-outside filemar_core::file_ops::engine::Engine crates/filemar-core/src/file_ops/engine/copy.rs 9
+impl-outside filemar_core::file_ops::engine::Engine crates/filemar-core/src/file_ops/engine/item.rs 5
+impl-outside filemar_core::fps::room::Room crates/filemar-core/src/fps/layout.rs 3
+impl-outside filemar_core::scape::scene::Scene crates/filemar-core/src/scape/behind.rs 1
+impl-outside filemar_core::scape::scene::Scene crates/filemar-core/src/scape/found.rs 1
+impl-outside filemar_core::scape::scene::Scene crates/filemar-core/src/scape/fsn.rs 2
+impl-outside filemar_core::scape::scene::Scene crates/filemar-core/src/scape/route.rs 2
+impl-outside filemar_core::scape::scene::Scene crates/filemar-core/src/scape/steps.rs 6
+impl-outside filemar_core::settings::Settings crates/filemar-core/src/folder_view.rs 5
+impl-outside filemar_core::settings::Settings crates/filemar-core/src/settings/store.rs 6
+impl-outside filemar_core::terminal::CursorShape crates/filemar-core/src/terminal/perform.rs 1
+impl-outside filemar_core::terminal::Term crates/filemar-core/src/terminal/csi.rs 9
+impl-outside filemar_core::terminal::Term crates/filemar-core/src/terminal/perform.rs 19
+impl-outside filemar_core::terminal::grid::Row crates/filemar-core/src/terminal/marks.rs 5
+mixed-fields filemar::app::Root 2
+mixed-fields filemar::app::chrome::Chrome 3
+mixed-fields filemar::app::palette::CommandPalette 1
+mixed-fields filemar::dialogs::batch_rename::BatchRename 10
+mixed-fields filemar::dialogs::properties::Page 10
+mixed-fields filemar::dialogs::properties::Properties 10
+mixed-fields filemar::dialogs::tab_sessions::TabSessions 1
+mixed-fields filemar::drop::Drag 4
+mixed-fields filemar::list::calendar::scan::ScanState 1
+mixed-fields filemar::list::columns::HeaderState 3
+mixed-fields filemar::list::compare::Marks 1
+mixed-fields filemar::list::core::ListCore 24
+mixed-fields filemar::list::deep::DeepSelection 1
+mixed-fields filemar::list::drag::CutItems 1
+mixed-fields filemar::list::filtering::FindState 5
+mixed-fields filemar::list::fps::input::Look 1
+mixed-fields filemar::list::look::LookState 5
+mixed-fields filemar::list::metro::board::Board 4
+mixed-fields filemar::list::metro::travel::Ghost 3
+mixed-fields filemar::list::metro::travel::Glide 1
+mixed-fields filemar::list::nav::Snapshot 1
+mixed-fields filemar::list::plat::stacks::Stacks 3
+mixed-fields filemar::list::pointer::PointerState 6
+mixed-fields filemar::list::rename::Rename 2
+mixed-fields filemar::list::scape::beams::Beams 2
+mixed-fields filemar::list::scape::live::Live 2
+mixed-fields filemar::list::scape::road::RoadState 3
+mixed-fields filemar::list::scape::trail::Trail 1
+mixed-fields filemar::list::scroll::ScrollState 4
+mixed-fields filemar::list::search::Results 10
+mixed-fields filemar::list::selection::Selection 3
+mixed-fields filemar::list::tags::ItemTags 1
+mixed-fields filemar::list::text::Painter 2
+mixed-fields filemar::list::timeline::Order 1
+mixed-fields filemar::list::timeline::fx::Effects 2
+mixed-fields filemar::list::timeline::input::InputState 1
+mixed-fields filemar::list::view_cx::ViewCx 1
+mixed-fields filemar::nav::crumbs::Crumbs 1
+mixed-fields filemar::nav::picker::Picker 1
+mixed-fields filemar::ops::Operations 6
+mixed-fields filemar::ops::queue::Waiting 2
+mixed-fields filemar::ops::task::PendingConflict 3
+mixed-fields filemar::ops::task::Task 23
+mixed-fields filemar::prefs::autostart::OsSwitch 2
+mixed-fields filemar::prefs::rows::Rows 5
+mixed-fields filemar::preview::Preview 2
+mixed-fields filemar::preview::image_view::ImageView 3
+mixed-fields filemar::runner::peers::Peers 3
+mixed-fields filemar::shared::Shared 14
+mixed-fields filemar::shelf::motion::Rows 1
+mixed-fields filemar::shelf::view::ShelfView 2
+mixed-fields filemar::sidebar::Sidebar 7
+mixed-fields filemar::sidebar::tree::Tree 2
+mixed-fields filemar::tabs::Tab 12
+mixed-fields filemar::tabs::Tabs 7
+mixed-fields filemar::tabs::bar::BarState 17
+mixed-fields filemar::terminal::TermSession 5
+mixed-fields filemar::terminal::colors::Colors 5
+mixed-fields filemar::terminal::io::IoShared 2
+mixed-fields filemar::terminal::view::ViewState 10
+mixed-fields filemar::theme::library::LibraryColors 15
+mixed-fields filemar::theme::metro::MetroColors 16
+mixed-fields filemar::theme::scape::ScapeColors 35
+mixed-fields filemar::theme::space::SpaceColors 9
+mixed-fields filemar::theme::timeline::SkyColors 15
+mixed-fields filemar::update::State 2
+mixed-fields filemar::widgets::pen::Pen 3
+mixed-fields filemar::widgets::text_area::Area 3
+mixed-fields filemar::widgets::text_input::TextInput 15
+mixed-fields filemar::windows::Windows 4
+mixed-fields filemar_core::archive::compress::Walk 3
+mixed-fields filemar_core::calendar::FileRow 2
+mixed-fields filemar_core::calendar::Table 5
+mixed-fields filemar_core::compare::Comparison 4
+mixed-fields filemar_core::compare_files::collect::Candidates 4
+mixed-fields filemar_core::compare_files::collect::Entry 2
+mixed-fields filemar_core::file_ops::job::Job 2
+mixed-fields filemar_core::listing::FileItem 6
+mixed-fields filemar_core::plat::body::Body 8
+mixed-fields filemar_core::scape::behind::Hinterland 4
+mixed-fields filemar_core::scape::map::MapFrame 1
+mixed-fields filemar_core::scape::scan::Node 11
+mixed-fields filemar_core::scape::scan::Tree 2
+mixed-fields filemar_core::scape::scene::Ctx 3
+mixed-fields filemar_core::terminal::Term 16
+mixed-fields filemar_core::timeline::skyline::Skyline 11
+object-with-children filemar::anim::Anim 1
+object-with-children filemar::app::Root 76
+object-with-children filemar::app::dialog::Dialogs 1
+object-with-children filemar::app::shelf::ShelfUi 1
+object-with-children filemar::dialogs::properties::Properties 1
+object-with-children filemar::find::FindUi 1
+object-with-children filemar::icons::Icons 4
+object-with-children filemar::jobs::JobsView 1
+object-with-children filemar::list::FileList 62
+object-with-children filemar::list::calendar::Calendar 7
+object-with-children filemar::list::fps::Fps 15
+object-with-children filemar::list::library::Library 6
+object-with-children filemar::list::metro::Metro 11
+object-with-children filemar::list::plat::Plat 25
+object-with-children filemar::list::scape::Scape 20
+object-with-children filemar::list::space::Space 9
+object-with-children filemar::list::timeline::Timeline 16
+object-with-children filemar::nav::NavBar 4
+object-with-children filemar::ops::Operations 12
+object-with-children filemar::prefs::SettingsDialog 24
+object-with-children filemar::prefs::favorites::FavoritesPage 3
+object-with-children filemar::preview::Preview 9
+object-with-children filemar::sidebar::Sidebar 3
+object-with-children filemar::tabs::Tab 11
+object-with-children filemar::tabs::Tabs 11
+object-with-children filemar::terminal::TermSession 7
+object-with-children filemar::widgets::menu::PopupMenu 2
+object-with-children filemar_core::calendar::Builder 3
+object-with-children filemar_core::cloud::CloudSettings 3
+object-with-children filemar_core::compare::Comparison 1
+object-with-children filemar_core::compare_files::CompareResult 5
+object-with-children filemar_core::file_ops::OpOutcome 11
+object-with-children filemar_core::file_ops::engine::Engine 4
+object-with-children filemar_core::listing::Listing 6
+object-with-children filemar_core::scape::scan::Tree 1
+object-with-children filemar_core::settings::Settings 2
+object-with-children filemar_core::terminal::Term 7
+object-with-children filemar_core::terminal::grid::Grid 1
+object-with-children filemar_core::terminal::grid::Row 1
+object-with-children filemar_core::undo::UndoStack 1
+open-field-use filemar::app::chrome::Chrome crates/filemar/src/app/side_rename.rs 12
+open-field-use filemar::app::chrome::Chrome crates/filemar/src/app/sidebar.rs 1
+open-field-use filemar::dialogs::properties::Properties crates/filemar/src/dialogs/props_view.rs 2
+open-field-use filemar::dialogs::saved_search::SavedSearchDialog crates/filemar/src/dialogs/saved_search_view.rs 7
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/actions.rs 4
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/built.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/calendar/input.rs 2
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/calendar/paint.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/columns/auto.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/compare.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/content.rs 13
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/deep.rs 5
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/drag.rs 5
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/filtering.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/folder_sizes.rs 3
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/fps/act.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/fps/live.rs 2
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/fps/mod.rs 2
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/keys.rs 2
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/library/input.rs 4
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/library/layout.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/library/paint.rs 4
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/library/pick.rs 3
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/library/read.rs 2
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/links.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/list_info.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/metro/board.rs 3
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/metro/input.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/metro/keys.rs 3
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/metro/stations.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/mod.rs 2
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/nav.rs 3
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/ops_api.rs 2
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/paint.rs 3
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/plat/kind.rs 2
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/plat/live.rs 2
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/plat/mod.rs 4
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/plat/thumbs.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/pointer.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/scape/beams.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/scape/fsn.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/scape/input.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/scape/paint.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/scape/picked.rs 2
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/scape/scan.rs 3
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/scape/scene.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/search.rs 2
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/space/icicle.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/space/input.rs 2
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/space/sun_list.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/space/sunburst.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/space/treemap.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/stamp.rs 4
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/summary.rs 7
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/timeline/input.rs 4
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/timeline/list_view.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/timeline/paint.rs 2
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/timeline/scan.rs 2
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/timeline/sync.rs 1
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/unreachable.rs 2
+open-field-use filemar::list::core::ListCore crates/filemar/src/list/view_cx.rs 1
+open-field-use filemar::list::fps::render::Canvas crates/filemar/src/list/fps/world.rs 3
+open-field-use filemar::list::pointer::PointerState crates/filemar/src/list/calendar/input.rs 2
+open-field-use filemar::list::pointer::PointerState crates/filemar/src/list/canvas.rs 2
+open-field-use filemar::list::pointer::PointerState crates/filemar/src/list/library/input.rs 2
+open-field-use filemar::list::pointer::PointerState crates/filemar/src/list/metro/board.rs 1
+open-field-use filemar::list::pointer::PointerState crates/filemar/src/list/ops_api.rs 1
+open-field-use filemar::list::pointer::PointerState crates/filemar/src/list/paint.rs 1
+open-field-use filemar::list::pointer::PointerState crates/filemar/src/list/scape/input.rs 2
+open-field-use filemar::list::pointer::PointerState crates/filemar/src/list/space/input.rs 2
+open-field-use filemar::list::pointer::PointerState crates/filemar/src/list/timeline/input.rs 2
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/actions.rs 1
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/budget.rs 1
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/canvas.rs 1
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/compare.rs 1
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/compare_select.rs 1
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/filtering.rs 1
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/keys.rs 1
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/look.rs 3
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/metro/board.rs 2
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/metro/keys.rs 1
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/metro/pick.rs 1
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/mod.rs 1
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/nav.rs 3
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/receive.rs 2
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/rename.rs 1
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/scape/scene.rs 1
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/search.rs 1
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/timeline/paint.rs 1
+open-field-use filemar::list::scroll::ScrollState crates/filemar/src/list/timeline/sync.rs 1
+open-field-use filemar::list::timeline::fx::Effects crates/filemar/src/list/timeline/paint.rs 2
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/calendar/input.rs 4
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/canvas.rs 4
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/columns.rs 5
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/columns/auto.rs 2
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/details.rs 2
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/groups.rs 1
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/media.rs 1
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/metro/board.rs 24
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/metro/input.rs 4
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/nav.rs 8
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/picks.rs 4
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/pointer.rs 1
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/receive.rs 5
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/rename.rs 4
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/scape/input.rs 4
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/scape/list_view.rs 7
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/show.rs 2
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/timeline/input.rs 4
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/timeline/list_view.rs 1
+open-field-use filemar::list::view_states::ViewStates crates/filemar/src/list/view.rs 15
+open-field-use filemar::nav::NavBar crates/filemar/src/app/address.rs 13
+open-field-use filemar::nav::NavBar crates/filemar/src/app/address_go.rs 8
+open-field-use filemar::nav::NavBar crates/filemar/src/app/chrome.rs 3
+open-field-use filemar::nav::NavBar crates/filemar/src/app/filter_field.rs 1
+open-field-use filemar::nav::NavBar crates/filemar/src/app/find_box.rs 1
+open-field-use filemar::nav::NavBar crates/filemar/src/app/nav_bar.rs 2
+open-field-use filemar::ops::Operations crates/filemar/src/app/op_cards.rs 2
+open-field-use filemar::ops::Operations crates/filemar/src/app/ops_view.rs 1
+open-field-use filemar::ops::Operations crates/filemar/src/jobs/mod.rs 4
+open-field-use filemar::ops::task::Task crates/filemar/src/jobs/mod.rs 1
+open-field-use filemar::ops::task::Task crates/filemar/src/jobs/row.rs 1
+open-field-use filemar::ops::task::Task crates/filemar/src/ops/card.rs 8
+open-field-use filemar::ops::task::Task crates/filemar/src/ops/history.rs 1
+open-field-use filemar::ops::task::Task crates/filemar/src/ops/mod.rs 3
+open-field-use filemar::ops::task::Task crates/filemar/src/ops/queue.rs 4
+open-field-use filemar::ops::task::Task crates/filemar/src/ops/visible.rs 5
+open-field-use filemar::prefs::rows::Rows crates/filemar/src/prefs/view.rs 1
+open-field-use filemar::runner::peers::Peers crates/filemar/src/runner/mod.rs 1
+open-field-use filemar::runner::peers::Peers crates/filemar/src/runner/peer_answers.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/anim.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/anim/looping.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/address.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/app/chips.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/chrome.rs 4
+open-field-use filemar::shared::Shared crates/filemar/src/app/command_state.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/commands.rs 6
+open-field-use filemar::shared::Shared crates/filemar/src/app/compare.rs 4
+open-field-use filemar::shared::Shared crates/filemar/src/app/compare_bar.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/compare_files.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/compare_result_bar.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/context_menu.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/dialog/open.rs 4
+open-field-use filemar::shared::Shared crates/filemar/src/app/external.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/file_ops.rs 8
+open-field-use filemar::shared::Shared crates/filemar/src/app/filter_field.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/find_box.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/focus.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/folder_open_with.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/app/frame.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/items.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/layout.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/app/list_glue.rs 10
+open-field-use filemar::shared::Shared crates/filemar/src/app/menu_bar.rs 3
+open-field-use filemar::shared::Shared crates/filemar/src/app/menu_extras.rs 4
+open-field-use filemar::shared::Shared crates/filemar/src/app/mod.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/nav_bar.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/app/navigation.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/app/op_cards.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/ops_commands.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/ops_view.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/palette.rs 5
+open-field-use filemar::shared::Shared crates/filemar/src/app/parts.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/preview.rs 4
+open-field-use filemar::shared::Shared crates/filemar/src/app/saved_searches.rs 8
+open-field-use filemar::shared::Shared crates/filemar/src/app/settings_notice.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/app/shelf/fly.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/app/shelf/mod.rs 3
+open-field-use filemar::shared::Shared crates/filemar/src/app/side_column.rs 7
+open-field-use filemar::shared::Shared crates/filemar/src/app/side_drag.rs 4
+open-field-use filemar::shared::Shared crates/filemar/src/app/side_rename.rs 5
+open-field-use filemar::shared::Shared crates/filemar/src/app/side_row_menu.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/sidebar.rs 6
+open-field-use filemar::shared::Shared crates/filemar/src/app/sidebar_menu.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/app/sync.rs 8
+open-field-use filemar::shared::Shared crates/filemar/src/app/tab_actions.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/tab_bar.rs 3
+open-field-use filemar::shared::Shared crates/filemar/src/app/tab_drag.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/tagging.rs 8
+open-field-use filemar::shared::Shared crates/filemar/src/app/terminal_actions.rs 6
+open-field-use filemar::shared::Shared crates/filemar/src/app/toolbar.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/trash.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/undo.rs 3
+open-field-use filemar::shared::Shared crates/filemar/src/app/update_host.rs 8
+open-field-use filemar::shared::Shared crates/filemar/src/app/update_status.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/app/window_ops.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/dialogs/confirm.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/dialogs/connect_server.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/dialogs/disconnect.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/dialogs/disk_usage.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/dialogs/open_with.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/dialogs/pattern_select.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/dialogs/props_view.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/dialogs/rename_view.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/dialogs/saved_search.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/dialogs/saved_search_view.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/dialogs/sync_pair.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/dialogs/tab_sessions.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/dialogs/tag_edit.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/drop.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/find/mod.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/jobs/mod.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/list/calendar/input.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/calendar/mod.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/canvas.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/list/colors.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/list/filtering.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/fps/act.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/fps/automap.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/fps/hud.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/fps/input.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/fps/keys.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/list/fps/labels.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/list/fps/live.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/fps/paint.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/fps/panels.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/list/fps/weapons.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/library/mod.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/library/paint.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/look.rs 5
+open-field-use filemar::shared::Shared crates/filemar/src/list/metro/board.rs 4
+open-field-use filemar::shared::Shared crates/filemar/src/list/metro/list_view.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/metro/mod.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/metro/paint.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/list/metro/states.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/list/mod.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/nav.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/plat/hud.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/plat/keys.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/list/plat/kind.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/plat/labels.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/plat/live.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/plat/mod.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/plat/paint.rs 3
+open-field-use filemar::shared::Shared crates/filemar/src/list/plat/panels.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/list/plat/thumbs.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/saved_view.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/list/scape/arrive.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/scape/camera.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/scape/fsn.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/list/scape/map.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/scape/paint.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/scape/states.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/list/show.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/space/input.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/space/mod.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/space/paint.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/tags.rs 4
+open-field-use filemar::shared::Shared crates/filemar/src/list/timeline/fx.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/timeline/glide.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/timeline/input.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/timeline/live.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/timeline/paint.rs 4
+open-field-use filemar::shared::Shared crates/filemar/src/list/timeline/spot.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/list/timeline/zoom.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/main.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/ops/card.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/ops/visible.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/prefs/backup.rs 4
+open-field-use filemar::shared::Shared crates/filemar/src/prefs/favorites/ops.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/prefs/pages.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/prefs/rows.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/prefs/tags.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/prefs/view.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/preview/pane.rs 6
+open-field-use filemar::shared::Shared crates/filemar/src/preview/quick_look.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/runner/exit.rs 14
+open-field-use filemar::shared::Shared crates/filemar/src/runner/mod.rs 3
+open-field-use filemar::shared::Shared crates/filemar/src/runner/tray.rs 2
+open-field-use filemar::shared::Shared crates/filemar/src/shelf/view.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/sync/mod.rs 3
+open-field-use filemar::shared::Shared crates/filemar/src/tabs/group_name.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/tabs/mod.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/terminal/mod.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/widgets/menu/view.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/widgets/mod.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/widgets/number_field.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/widgets/slider.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/widgets/text_element.rs 1
+open-field-use filemar::shared::Shared crates/filemar/src/windows/open.rs 1
+open-field-use filemar::sidebar::Sidebar crates/filemar/src/app/chrome.rs 2
+open-field-use filemar::sidebar::Sidebar crates/filemar/src/app/sidebar.rs 1
+open-field-use filemar::sidebar::Sidebar crates/filemar/src/app/tab_drag.rs 3
+open-field-use filemar::sidebar::tree::Tree crates/filemar/src/app/chrome.rs 1
+open-field-use filemar::tabs::Tab crates/filemar/src/app/chrome.rs 1
+open-field-use filemar::tabs::Tab crates/filemar/src/app/compare_files.rs 1
+open-field-use filemar::tabs::Tab crates/filemar/src/app/file_ops.rs 1
+open-field-use filemar::tabs::Tab crates/filemar/src/app/filter_field.rs 1
+open-field-use filemar::tabs::Tab crates/filemar/src/app/focus.rs 3
+open-field-use filemar::tabs::Tab crates/filemar/src/app/mod.rs 2
+open-field-use filemar::tabs::Tab crates/filemar/src/app/navigation.rs 1
+open-field-use filemar::tabs::Tab crates/filemar/src/app/outside.rs 4
+open-field-use filemar::tabs::Tab crates/filemar/src/app/shelf/mod.rs 1
+open-field-use filemar::tabs::Tab crates/filemar/src/app/tab_bar.rs 1
+open-field-use filemar::tabs::Tab crates/filemar/src/app/tab_drag.rs 1
+open-field-use filemar::tabs::Tab crates/filemar/src/app/tab_sessions.rs 1
+open-field-use filemar::tabs::Tab crates/filemar/src/app/terminal.rs 10
+open-field-use filemar::tabs::Tab crates/filemar/src/app/terminal_actions.rs 19
+open-field-use filemar::tabs::Tabs crates/filemar/src/app/chrome.rs 1
+open-field-use filemar::tabs::bar::BarState crates/filemar/src/app/chrome.rs 1
+open-field-use filemar::tabs::bar::BarState crates/filemar/src/app/tab_bar.rs 16
+open-field-use filemar::tabs::bar::BarState crates/filemar/src/app/tab_drag.rs 8
+open-field-use filemar::tabs::bar::BarState crates/filemar/src/app/tab_drag_out.rs 1
+open-field-use filemar::tabs::bar::BarState crates/filemar/src/tabs/drag.rs 1
+open-field-use filemar::tabs::drag::Drag crates/filemar/src/app/split_drop.rs 1
+open-field-use filemar::tabs::drag::Drag crates/filemar/src/app/tab_bar.rs 1
+open-field-use filemar::tabs::drag::Drag crates/filemar/src/app/tab_drag.rs 1
+open-field-use filemar::tabs::drag::Drag crates/filemar/src/app/tab_drag_out.rs 1
+open-field-use filemar::tabs::drag::Drag crates/filemar/src/tabs/bar.rs 3
+open-field-use filemar::terminal::tab::TabTerminals crates/filemar/src/app/tab_sessions.rs 1
+open-field-use filemar::terminal::tab::TabTerminals crates/filemar/src/app/terminal.rs 5
+open-field-use filemar::terminal::tab::TabTerminals crates/filemar/src/app/terminal_actions.rs 9
+open-field-use filemar::terminal::tab::TabTerminals crates/filemar/src/terminal/area.rs 2
+open-field-use filemar::widgets::text_input::TextInput crates/filemar/src/app/address.rs 2
+open-field-use filemar::widgets::text_input::TextInput crates/filemar/src/app/palette.rs 1
+open-field-use filemar::widgets::text_input::TextInput crates/filemar/src/dialogs/connect_server.rs 1
+open-field-use filemar::widgets::text_input::TextInput crates/filemar/src/find/mod.rs 2
+open-field-use filemar::widgets::text_input::TextInput crates/filemar/src/widgets/number_field.rs 1
+open-field-use filemar::widgets::text_input::TextInput crates/filemar/src/widgets/text_area.rs 10
+open-field-use filemar::widgets::text_input::TextInput crates/filemar/src/widgets/text_element.rs 14
+open-field-use filemar_core::cloud::CloudSettings crates/filemar/src/prefs/cloud.rs 2
+open-field-use filemar_core::compare::Comparison crates/filemar/src/app/compare_work.rs 1
+open-field-use filemar_core::compare_files::CompareResult crates/filemar/src/compared.rs 5
+open-field-use filemar_core::compare_files::collect::Candidates crates/filemar-core/src/compare_files/mod.rs 5
+open-field-use filemar_core::file_ops::OpOutcome crates/filemar-core/src/undo/mod.rs 1
+open-field-use filemar_core::fps::room::Room crates/filemar-core/src/fps/layout.rs 6
+open-field-use filemar_core::fps::room::Room crates/filemar/src/list/fps/act.rs 6
+open-field-use filemar_core::fps::room::Room crates/filemar/src/list/fps/automap.rs 2
+open-field-use filemar_core::fps::room::Room crates/filemar/src/list/fps/labels.rs 1
+open-field-use filemar_core::fps::room::Room crates/filemar/src/list/fps/live.rs 1
+open-field-use filemar_core::fps::room::Room crates/filemar/src/list/fps/mod.rs 6
+open-field-use filemar_core::fps::room::Room crates/filemar/src/list/fps/paint.rs 1
+open-field-use filemar_core::fps::walk::Player crates/filemar/src/list/fps/act.rs 1
+open-field-use filemar_core::fps::walk::Player crates/filemar/src/list/fps/automap.rs 2
+open-field-use filemar_core::fps::walk::Player crates/filemar/src/list/fps/paint.rs 1
+open-field-use filemar_core::plat::body::Body crates/filemar-core/src/plat/bell.rs 2
+open-field-use filemar_core::plat::body::Body crates/filemar-core/src/plat/reach.rs 5
+open-field-use filemar_core::plat::body::Body crates/filemar/src/list/plat/act.rs 2
+open-field-use filemar_core::plat::body::Body crates/filemar/src/list/plat/auto.rs 5
+open-field-use filemar_core::plat::body::Body crates/filemar/src/list/plat/bubble.rs 1
+open-field-use filemar_core::plat::body::Body crates/filemar/src/list/plat/mod.rs 1
+open-field-use filemar_core::plat::body::Body crates/filemar/src/list/plat/paint.rs 3
+open-field-use filemar_core::scape::scene::Scene crates/filemar-core/src/scape/route.rs 1
+open-field-use filemar_core::terminal::grid::Grid crates/filemar-core/src/terminal/mod.rs 1
+open-field-use filemar_core::terminal::grid::Grid crates/filemar-core/src/terminal/reflow.rs 1
+open-field-use filemar_core::terminal::grid::Row crates/filemar-core/src/terminal/mod.rs 2
+open-field-use filemar_core::terminal::grid::Row crates/filemar-core/src/terminal/perform.rs 2
+open-field-use filemar_core::terminal::grid::Row crates/filemar-core/src/terminal/reflow.rs 4
+open-field-use filemar_core::timeline::skyline::Skyline crates/filemar/src/list/timeline/frame.rs 3
+open-field-use filemar_core::timeline::skyline::Skyline crates/filemar/src/list/timeline/paint.rs 4
+open-field-use filemar_core::timeline::skyline::Skyline crates/filemar/src/list/timeline/scenery.rs 2
+open-field-use filemar_core::timeline::skyline::Skyline crates/filemar/src/list/timeline/sync.rs 1
+open-field-use filemar_core::timeline::skyline::Skyline crates/filemar/src/list/timeline/tips.rs 1
+open-field-use filemar_core::timeline::skyline::Skyline crates/filemar/src/terminal/view.rs 1
+open-object filemar::app::Root 2
+open-object filemar::app::chrome::Chrome 3
+open-object filemar::app::palette::CommandPalette 1
+open-object filemar::dialogs::batch_rename::BatchRename 10
+open-object filemar::dialogs::properties::Properties 10
+open-object filemar::dialogs::saved_search::SavedSearchDialog 22
+open-object filemar::dialogs::tab_sessions::TabSessions 1
+open-object filemar::list::calendar::scan::ScanState 1
+open-object filemar::list::core::ListCore 24
+open-object filemar::list::deep::DeepSelection 1
+open-object filemar::list::fps::render::Canvas 5
+open-object filemar::list::metro::board::Board 4
+open-object filemar::list::plat::render::Canvas 3
+open-object filemar::list::pointer::PointerState 6
+open-object filemar::list::scape::live::Live 2
+open-object filemar::list::scroll::ScrollState 4
+open-object filemar::list::selection::Selection 3
+open-object filemar::list::text::Painter 2
+open-object filemar::list::timeline::fx::Effects 2
+open-object filemar::list::view_states::ViewStates 9
+open-object filemar::nav::NavBar 5
+open-object filemar::nav::complete::Completion 5
+open-object filemar::nav::crumbs::Crumbs 1
+open-object filemar::nav::picker::Picker 1
+open-object filemar::ops::Operations 6
+open-object filemar::ops::queue::Waiting 2
+open-object filemar::ops::task::PendingConflict 3
+open-object filemar::ops::task::Task 23
+open-object filemar::prefs::autostart::OsSwitch 2
+open-object filemar::prefs::rows::Rows 5
+open-object filemar::preview::Preview 2
+open-object filemar::preview::image_view::ImageView 3
+open-object filemar::runner::peers::Peers 3
+open-object filemar::shared::Shared 14
+open-object filemar::shelf::motion::Rows 1
+open-object filemar::sidebar::Sidebar 7
+open-object filemar::sidebar::tree::Tree 2
+open-object filemar::tabs::Tab 12
+open-object filemar::tabs::Tabs 7
+open-object filemar::tabs::bar::BarState 17
+open-object filemar::tabs::drag::Drag 7
+open-object filemar::terminal::TermSession 5
+open-object filemar::terminal::tab::TabTerminals 8
+open-object filemar::widgets::pen::Pen 3
+open-object filemar::widgets::text_input::TextInput 15
+open-object filemar_core::archive::extract::ExtractResult 5
+open-object filemar_core::cloud::CloudSettings 4
+open-object filemar_core::compare::Comparison 4
+open-object filemar_core::compare_files::CompareResult 10
+open-object filemar_core::compare_files::collect::Candidates 4
+open-object filemar_core::file_ops::OpOutcome 6
+open-object filemar_core::fps::room::Room 10
+open-object filemar_core::fps::walk::Player 6
+open-object filemar_core::history::History 2
+open-object filemar_core::history::RecentFolders 1
+open-object filemar_core::plat::body::Body 8
+open-object filemar_core::plat::kind::Remembered 1
+open-object filemar_core::plat::terrain::Terrain 1
+open-object filemar_core::scape::camera::Camera 3
+open-object filemar_core::scape::scan::Tree 2
+open-object filemar_core::scape::scene::Scene 7
+open-object filemar_core::sidebar::SectionLayout 2
+open-object filemar_core::terminal::Term 16
+open-object filemar_core::terminal::grid::Grid 5
+open-object filemar_core::terminal::grid::Row 5
+open-object filemar_core::timeline::skyline::Skyline 11
+open-object filemar_i18n::po::Catalog 3
+pub-mod filemar_core::calendar::days 1
+pub-mod filemar_core::calendar::patch 1
+pub-mod filemar_core::calendar::scan 1
+pub-mod filemar_core::cloud::clients 1
+pub-mod filemar_core::cloud::rsync 1
+pub-mod filemar_core::cloud::server 1
+pub-mod filemar_core::compare::tree 1
+pub-mod filemar_core::file_ops::attrs 1
+pub-mod filemar_core::file_ops::links 1
+pub-mod filemar_core::fps::layout 1
+pub-mod filemar_core::fps::plan 1
+pub-mod filemar_core::fps::ray 1
+pub-mod filemar_core::fps::room 1
+pub-mod filemar_core::fps::settings 1
+pub-mod filemar_core::fps::walk 1
+pub-mod filemar_core::fps::weapon 1
+pub-mod filemar_core::listing::changes 1
+pub-mod filemar_core::listing::filter 1
+pub-mod filemar_core::listing::group 1
+pub-mod filemar_core::listing::sort 1
+pub-mod filemar_core::metro::layout 1
+pub-mod filemar_core::metro::live 1
+pub-mod filemar_core::plat::bell 1
+pub-mod filemar_core::plat::body 1
+pub-mod filemar_core::plat::discard 1
+pub-mod filemar_core::plat::house 1
+pub-mod filemar_core::plat::kind 1
+pub-mod filemar_core::plat::level 1
+pub-mod filemar_core::plat::reach 1
+pub-mod filemar_core::plat::settings 1
+pub-mod filemar_core::plat::sign 1
+pub-mod filemar_core::plat::terrain 1
+pub-mod filemar_core::remote::items 1
+pub-mod filemar_core::remote::ssh_config 1
+pub-mod filemar_core::remote::vfs 1
+pub-mod filemar_core::scape::behind 1
+pub-mod filemar_core::scape::camera 1
+pub-mod filemar_core::scape::class 1
+pub-mod filemar_core::scape::found 1
+pub-mod filemar_core::scape::fsn 1
+pub-mod filemar_core::scape::glide 1
+pub-mod filemar_core::scape::map 1
+pub-mod filemar_core::scape::math 1
+pub-mod filemar_core::scape::project 1
+pub-mod filemar_core::scape::route 1
+pub-mod filemar_core::scape::scan 1
+pub-mod filemar_core::scape::scan::flags 1
+pub-mod filemar_core::scape::scene 1
+pub-mod filemar_core::scape::sky 1
+pub-mod filemar_core::scape::steps 1
+pub-mod filemar_core::scape::view 1
+pub-mod filemar_core::space::icicle 1
+pub-mod filemar_core::space::patch 1
+pub-mod filemar_core::space::treemap 1
+pub-mod filemar_core::tags::index 1
+pub-mod filemar_core::terminal::grid::attrs 1
+pub-mod filemar_core::terminal::input 1
+pub-mod filemar_core::terminal::shell 1
+pub-mod filemar_core::timeline::calendar 1
+pub-mod filemar_core::timeline::skyline 1
+pub-mod filemar_core::update::signature 1
+settings-write crates/filemar/src/app/commands.rs 3
+settings-write crates/filemar/src/app/dialog/open.rs 2
+settings-write crates/filemar/src/app/file_ops.rs 2
+settings-write crates/filemar/src/app/list_glue.rs 6
+settings-write crates/filemar/src/app/menu_extras.rs 1
+settings-write crates/filemar/src/app/mod.rs 1
+settings-write crates/filemar/src/app/navigation.rs 1
+settings-write crates/filemar/src/app/ops_commands.rs 1
+settings-write crates/filemar/src/app/preview.rs 1
+settings-write crates/filemar/src/app/saved_searches.rs 3
+settings-write crates/filemar/src/app/settings_notice.rs 1
+settings-write crates/filemar/src/app/shelf/mod.rs 1
+settings-write crates/filemar/src/app/side_column.rs 1
+settings-write crates/filemar/src/app/side_drag.rs 2
+settings-write crates/filemar/src/app/sync.rs 2
+settings-write crates/filemar/src/app/tab_actions.rs 1
+settings-write crates/filemar/src/app/tab_sessions.rs 6
+settings-write crates/filemar/src/app/tagging.rs 2
+settings-write crates/filemar/src/app/terminal_actions.rs 1
+settings-write crates/filemar/src/app/undo.rs 1
+settings-write crates/filemar/src/app/update_host.rs 1
+settings-write crates/filemar/src/app/window_ops.rs 1
+settings-write crates/filemar/src/list/look.rs 2
+settings-write crates/filemar/src/list/metro/board.rs 1
+settings-write crates/filemar/src/list/plat/kind.rs 1
+settings-write crates/filemar/src/list/tags.rs 1
+settings-write crates/filemar/src/main.rs 1
+settings-write crates/filemar/src/prefs/backup.rs 1
+settings-write crates/filemar/src/prefs/rows.rs 1
+settings-write crates/filemar/src/preview/pane.rs 1
+settings-write crates/filemar/src/runner/exit.rs 1
+settings-write crates/filemar/src/runner/tray.rs 2
+settings-write crates/filemar/src/shelf/mod.rs 4
+settings-write crates/filemar/src/sync/mod.rs 1
+settings-write crates/filemar/src/windows/open.rs 2
+settings-write crates/filemar/src/windows/session.rs 2
+static filemar::allocator::GLOBAL 1
+static filemar::allocator::LAST_ACTIVITY 1
+static filemar::allocator::RELEASE_PENDING 1
+static filemar::anim::PENDING 1
+static filemar::anim::PROBED 1
+static filemar::anim::SOFTWARE 1
+static filemar::anim::START 1
+static filemar::archive::REAL_FOLDERS 1
+static filemar::commands::MISSING 1
+static filemar::commands::TRASH_NAME 1
+static filemar::commands::UNAVAILABLE 1
+static filemar::commands::keymap::INDEX 1
+static filemar::commands::table::ALIASES 1
+static filemar::commands::table::COMMANDS 1
+static filemar::compared::REGISTRY 1
+static filemar::drop::HOVER 1
+static filemar::list::compare_view::RUNS 1
+static filemar::list::fps::art::ART 1
+static filemar::list::plat::art::ART 1
+static filemar::list::plat::sprites::SPRITES 1
+static filemar::list::prefetch::PREFETCHED 1
+static filemar::list::text::ELIDED 1
+static filemar::list::text::SCRATCH 1
+static filemar::notice::SENDER 1
+static filemar::ops::progress::EPOCH 1
+static filemar::ops::progress::MOVING 1
+static filemar::remote_files::ORPHANS 1
+static filemar::remote_files::POLLER 1
+static filemar::remote_files::WATCHED 1
+static filemar::runner::exit::INSTALLING 1
+static filemar::sync::DONE 1
+static filemar::sync::STATE 1
+static filemar::sync::VERSION 1
+static filemar::tabs::NEXT_ID 1
+static filemar::tag_index::WORKERS 1
+static filemar::terminal::NEXT_ID 1
+static filemar::theme::UI_FONT 1
+static filemar::theme::mono::FAMILY 1
+static filemar::theme::palettes::SYSTEM_ACCENT 1
+static filemar::trace::DONE 1
+static filemar::trace::TRACE 1
+static filemar::update::check::IN_FLIGHT 1
+static filemar::widgets::focus::REVEAL 1
+static filemar::widgets::wheel_zoom::REST 1
+static filemar_core::archive::cache::CACHE 1
+static filemar_core::control::NEVER 1
+static filemar_core::datetime::CURRENT 1
+static filemar_core::file_ops::engine::copy::NEXT 1
+static filemar_core::file_ops::scan::LOCAL 1
+static filemar_core::i18n::CURRENT 1
+static filemar_core::i18n::RULES 1
+static filemar_core::ids::COUNTER 1
+static filemar_core::scape::scan::POOL 1
+static filemar_core::store::SEQUENCE 1
+static filemar_platform::UI_THREAD 1
+static filemar_platform::failure::HANDLER 1
+static filemar_platform::linux::areas_files::TRASH 1
+static filemar_platform::linux::dir_reader::DIR_BUFFER 1
+static filemar_platform::linux::dir_reader::POOL 1
+static filemar_platform::linux::icons::THEME 1
+static filemar_platform::linux::mime::DB 1
+static filemar_platform::linux::thumbnailer_sandbox::AVAILABLE 1
+static filemar_platform::linux::thumbnailers::ALL 1
+static filemar_platform::linux::thumbnailers::NEXT 1
+static filemar_platform::temp::DIR 1
+static filemar_platform::temp::NEXT 1
+static filemar_platform::temp::SWEPT 1
+static filemar_platform::thumbnail::GATE 1
+static filemar_platform::windows::areas_files::TRASH 1
+static filemar_platform::windows::context_menu::MENU 1
+static filemar_platform::windows::context_menu::REGISTERED 1
+static filemar_platform::windows::dnd::DRAGGING 1
+static filemar_platform::windows::drive_watch::CHANGED 1
+static filemar_platform::windows::drive_watch::LAST_MASK 1
+static filemar_platform::windows::drive_watch::REGISTERED 1
+static filemar_platform::windows::icons::INIT 1
+static filemar_platform::windows::pipe_security::IDENTITY 1
+static filemar_platform::windows::tray::REGISTERED 1
+static filemar_platform::windows::util::COM 1
+static filemar_remote::pool::HUB 1
+static filemar_remote::runtime::RUNTIME 1
+thread crates/filemar-core/src/archive/write_tar.rs 2
+thread crates/filemar-core/src/file_ops/count.rs 2
+thread crates/filemar-core/src/file_ops/job.rs 1
+thread crates/filemar-core/src/search/content.rs 1
+thread crates/filemar-platform/src/socket_serve.rs 2
+thread crates/filemar-platform/src/temp.rs 1
+thread crates/filemar-remote/src/pool.rs 1
+thread crates/filemar/src/app/clipboard.rs 1
+thread crates/filemar/src/app/palette.rs 1
+thread crates/filemar/src/app/terminal_actions.rs 1
+thread crates/filemar/src/drop.rs 2
+thread crates/filemar/src/icons/worker.rs 1
+thread crates/filemar/src/list/actions.rs 2
+thread crates/filemar/src/list/calendar/scan.rs 3
+thread crates/filemar/src/list/compare_view.rs 1
+thread crates/filemar/src/list/core.rs 1
+thread crates/filemar/src/list/deep.rs 1
+thread crates/filemar/src/list/folder_sizes.rs 1
+thread crates/filemar/src/list/fps/live.rs 1
+thread crates/filemar/src/list/library/read.rs 1
+thread crates/filemar/src/list/links.rs 3
+thread crates/filemar/src/list/loader.rs 1
+thread crates/filemar/src/list/media.rs 1
+thread crates/filemar/src/list/metro/scan.rs 1
+thread crates/filemar/src/list/nav.rs 2
+thread crates/filemar/src/list/plat/live.rs 1
+thread crates/filemar/src/list/plat/trash.rs 1
+thread crates/filemar/src/list/rename.rs 1
+thread crates/filemar/src/list/scape/scan.rs 1
+thread crates/filemar/src/list/search_live.rs 1
+thread crates/filemar/src/list/search_worker.rs 1
+thread crates/filemar/src/list/space/scan.rs 2
+thread crates/filemar/src/list/tags.rs 1
+thread crates/filemar/src/list/timeline/scan.rs 1
+thread crates/filemar/src/nav/picker.rs 1
+thread crates/filemar/src/network.rs 3
+thread crates/filemar/src/ops/queue.rs 1
+thread crates/filemar/src/ops/task.rs 1
+thread crates/filemar/src/persist.rs 1
+thread crates/filemar/src/preview/mod.rs 1
+thread crates/filemar/src/remote_files.rs 1
+thread crates/filemar/src/runner/outside.rs 1
+thread crates/filemar/src/runner/peers.rs 1
+thread crates/filemar/src/shared.rs 2
+thread crates/filemar/src/sync/job.rs 2
+thread crates/filemar/src/sync/mod.rs 1
+thread crates/filemar/src/tag_index.rs 1
+thread crates/filemar/src/terminal/io.rs 3
+thread crates/filemar/src/trace.rs 1
+thread crates/filemar/src/update/check.rs 1
+thread crates/filemar/src/update/mod.rs 3
+thread crates/filemar/src/watch.rs 1
+type-fields filemar::app::Root 21
+type-fields filemar::app::chrome::Chrome 20
+type-fields filemar::app::file_ops::FileOpsState 16
+type-fields filemar::dialogs::batch_rename::BatchRename 14
+type-fields filemar::dialogs::properties::Page 13
+type-fields filemar::dialogs::properties::Properties 14
+type-fields filemar::dialogs::saved_search::SavedSearchDialog 22
+type-fields filemar::icons::Icons 16
+type-fields filemar::list::FileList 49
+type-fields filemar::list::calendar::Calendar 32
+type-fields filemar::list::core::ListCore 27
+type-fields filemar::list::fps::Fps 35
+type-fields filemar::list::library::Library 24
+type-fields filemar::list::list_info::ListInfo 19
+type-fields filemar::list::metro::Metro 32
+type-fields filemar::list::plat::Plat 49
+type-fields filemar::list::plat::render::Scene 18
+type-fields filemar::list::scape::Scape 37
+type-fields filemar::list::space::Space 32
+type-fields filemar::list::timeline::Timeline 37
+type-fields filemar::ops::Operations 13
+type-fields filemar::ops::task::Task 29
+type-fields filemar::prefs::SettingsDialog 33
+type-fields filemar::prefs::rows::Rows 13
+type-fields filemar::shared::Shared 17
+type-fields filemar::sidebar::Row 14
+type-fields filemar::tabs::Tab 13
+type-fields filemar::tabs::bar::BarState 21
+type-fields filemar::terminal::TermSession 13
+type-fields filemar::widgets::text_input::TextInput 17
+type-fields filemar_core::scape::scan::Node 14
+type-fields filemar_core::terminal::Term 20
+type-fields filemar_core::timeline::skyline::Skyline 13
+type-methods filemar::app::Root 432
+type-methods filemar::app::chrome::Chrome 35
+type-methods filemar::list::FileList 339
+type-methods filemar::list::calendar::Calendar 54
+type-methods filemar::list::core::ListCore 42
+type-methods filemar::list::fps::Fps 101
+type-methods filemar::list::library::Library 68
+type-methods filemar::list::list_info::ListInfo 37
+type-methods filemar::list::metro::Metro 89
+type-methods filemar::list::plat::Plat 134
+type-methods filemar::list::scape::Scape 125
+type-methods filemar::list::space::Space 70
+type-methods filemar::list::timeline::Timeline 88
+type-methods filemar::ops::Operations 53
+type-methods filemar::tabs::Tabs 64
+type-methods filemar::terminal::TermSession 33
+type-methods filemar::widgets::text_input::TextInput 44
+type-methods filemar_core::terminal::Term 51

@@ -1,6 +1,7 @@
 //! One-off background work: a named thread runs the work and its result comes back to the UI thread. Streams of
 //! results use the list's `Async` pump instead. Blocking calls never go to GPUI's background executor, which GPUI
 //! shares with its own work.
+#![allow(clippy::print_stderr, reason = "migrated in M5")]
 
 use futures::channel::oneshot;
 use gpui::{App, Context, Window};

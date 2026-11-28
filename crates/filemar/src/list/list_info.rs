@@ -89,7 +89,7 @@ macro_rules! list_info {
 pub(super) use list_info;
 
 impl<'a> ListInfo<'a> {
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "the constructor takes each of the list's read-only facts once")]
     #[inline]
     pub(super) fn new(
         labels: &'a [(String, String)],

@@ -2,6 +2,7 @@
 //! every window's session id, title, groups and screen bounds (menus of the other windows list them, tab drags
 //! find the window under the pointer), opening and closing windows ([`open`]) and saving the session with every
 //! window's tabs and geometry ([`session`]).
+#![allow(clippy::partial_pub_fields, reason = "migrated in M8")]
 
 pub mod open;
 pub mod session;

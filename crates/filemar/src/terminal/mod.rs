@@ -5,6 +5,7 @@
 //!
 //! A session starts its shell only when it is first shown (restored sessions cost nothing until then). Sessions
 //! moving to another window are parked between the windows ([`park`], [`unpark`]) so the shells keep running.
+#![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M6")]
 
 pub mod area;
 mod colors;

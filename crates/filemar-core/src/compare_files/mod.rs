@@ -153,7 +153,7 @@ impl CompareResult {
     }
 
     /// Sorts the distinct files `group` (all of `size`) into duplicate groups and unique files.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "the recursion carries its whole state as arguments")]
     fn split(
         &mut self,
         c: &Candidates<'_>,

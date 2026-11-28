@@ -50,3 +50,6 @@ assets = [
     ["../../assets/linux/filemar.png", "usr/share/icons/hicolor/256x256/apps/", "644"],
     ["../../README.md", "usr/share/doc/filemar/", "644"],
 ]
+
+[lints]
+workspace = true

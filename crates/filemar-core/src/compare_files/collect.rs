@@ -152,7 +152,7 @@ fn outermost(folders: &[PathBuf]) -> Vec<&Path> {
 }
 
 /// Walks `root` into `c`.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "the recursion carries its whole state as arguments")]
 fn walk(
     root: &Path,
     hidden: bool,

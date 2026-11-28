@@ -4,6 +4,7 @@
 //! `pane_system_previews`) leaves other types with a system preview handler (Windows: PDF, Office, mail) to it, shown
 //! in a native window ([`native`]). Files are read by one worker per preview that always takes the newest
 //! request, so moving quickly through a list never queues up reads; everything is decoded and styled there.
+#![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M6")]
 
 mod doc;
 mod formats;

@@ -4,6 +4,7 @@
 //! every finished file operation.
 //!
 //! The view (flyout and pinned panel) is [`view`], the bookkeeping of rows arriving and leaving [`motion`].
+#![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M6")]
 
 mod footer;
 pub mod motion;

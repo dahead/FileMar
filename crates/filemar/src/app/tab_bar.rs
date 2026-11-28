@@ -234,7 +234,10 @@ impl Root {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a paint helper gets each value it draws with; a struct for one call site would add nothing"
+    )]
     fn tab_element(
         &self,
         item: &Item,

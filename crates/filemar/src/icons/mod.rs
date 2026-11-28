@@ -8,6 +8,7 @@
 //! stay when another folder or tab is shown, so switching back shows them at once; only the waiting requests of the
 //! left folder are dropped ([`Icons::new_folder`]). The least recently used ones go beyond [`MAX_THUMBNAIL_BYTES`]
 //! and [`MAX_ITEM_ICON_BYTES`] of pixels (images drawn in the last batch always stay).
+#![allow(clippy::print_stderr, reason = "migrated in M5")]
 
 mod evicted;
 mod item_at;

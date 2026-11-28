@@ -3,6 +3,7 @@
 //! subfolder picker behind every chevron ([`picker`]); a click on its free space (or Ctrl+L) turns it into a text
 //! field that completes folder names ([`complete`]). The drop-down at its right end lists recent folders. The window
 //! draws it (`app/nav_bar.rs`); this module holds its state and logic.
+#![allow(clippy::partial_pub_fields, reason = "migrated in M6")]
 
 pub mod complete;
 pub mod crumbs;

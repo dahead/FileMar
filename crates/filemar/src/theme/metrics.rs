@@ -1,9 +1,6 @@
 //! Every size, radius and duration of the UI in one place (Windows 11 / Fluent proportions, logical points).
 //! Widgets read these constants instead of using numbers of their own.
 
-// Tab and control metrics are used from phase 5/6 on (file list, tabs).
-#![allow(dead_code)]
-
 /// Title bar with the tabs.
 pub const TITLE_BAR_HEIGHT: f32 = 40.0;
 /// Width of one caption button (minimize, maximize, close) – Windows 11 uses 46.
@@ -41,9 +38,6 @@ pub const FONT_MAP_TITLE: f32 = 19.0;
 pub const FONT_HEADING: f32 = 20.0;
 pub const FONT_MONO: f32 = 13.0;
 
-/// Tooltip after hovering this long (seconds); neighbors open at once within the grace time.
-pub const TOOLTIP_DELAY: f32 = 0.5;
-pub const TOOLTIP_GRACE: f32 = 0.5;
 /// A submenu opens (or closes for another entry) once the pointer rests this long (seconds, Windows' default), so a
 /// diagonal move towards a submenu's entries does not close it.
 pub const MENU_HOVER_DELAY: f32 = 0.4;
@@ -94,8 +88,6 @@ pub const ZOOM_ROW_PAD: f32 = 12.0;
 pub const TILE_WIDTH: f32 = 280.0;
 pub const TILE_HEIGHT: f32 = 68.0;
 pub const TILE_ICON: f32 = 48.0;
-/// Medium icons.
-pub const MEDIUM_ICON: f32 = 48.0;
 /// Icon views: cell = icon + this much width, icon + text lines below.
 pub const ICON_CELL_EXTRA_WIDTH: f32 = 44.0;
 pub const ICON_CELL_TEXT_HEIGHT: f32 = 42.0;

@@ -8,8 +8,8 @@ measured at commit `0d0e358e` (2026-11-28).
 
 | Step | Area | State | Tag | Commits |
 |---|---|---|---|---|
-| Phase 1 | analysis, target, rules, plan (this document) | done 2026-11-28, approved with changes, amended after the review (below) | – | `566a7767`, `d288bdf4`, (review amendment) |
-| M0 | architecture check, baseline, lints | open | `done-arch-check` | – |
+| Phase 1 | analysis, target, rules, plan (this document) | done 2026-11-28, approved with changes, amended after the review (below) | – | `566a7767`, `d288bdf4`, `c260cd7d` |
+| M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | (M0 commit) |
 | M1 | core: cycles and leaf contexts | open | `done-arch-core-graph` | – |
 | M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | open | `done-arch-core` | – |
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | open | `done-arch-crates` | – |
@@ -349,6 +349,7 @@ call it (today's core module names, the fs/scenes context in brackets) and who i
 | `RemoteFs`, `RemoteWriter` | fs `server` | `remote::vfs::RemoteVfs` | remote (`sftp`, `ftp`) |
 | `RemoteHub` | fs `server` | `vfs::resolve`, `file_ops` (server sides), `remote::items` | remote (`pool::Hub`) |
 | `RootEntries` | scenes `scape` | `scape::fsn` (scene build reads the shown items on demand) | the app (`list::scape::scene`) |
+| `AgentSocket` | remote `agent` | `sftp_auth` (agent authentication) | the app, over platform's `network().ssh_agent()`; today remote calls `filemar_platform::current()` itself (M4) |
 | `LaunchLookup` | core `launch` | `launch::resolve` (shell folders, "is a file") | the app's `launch.rs` over the platform; today a struct of two closures (`launch::Lookup`) that becomes the trait in M2 |
 
 Not ports: `Vfs`/`VfsWriter` (fs-internal trait with its two implementations `LocalFs`, `RemoteVfs`), `Favorites`
@@ -704,7 +705,10 @@ session + `TermView`; `Icons` → cache + worker pool; `Shared` → see B.5.
 Exceptions (each with a reason; the check reads them from its rules file):
 - `core::settings::Settings` fields (68): persisted record, the TOML format is frozen. Same for `Session`,
   `TabState`, `WindowSession`, `FpsKeys`, `PlatKeys` and the theme color records (`ScapeColors` 36, `MetroColors`,
-  `SkyColors`, `LibraryColors`): records, not objects.
+  `SkyColors`, `LibraryColors`): records, not objects. The saved records keep their setters (R4 `open-object`) and
+  their fields are read anywhere (R9 `open-field-use`).
+- `print_stderr`: the command-line tools report on stderr (`filemar-i18n`'s binary); `filemar-arch` prints to
+  stdout.
 - Generated or table data (`commands::table::COMMANDS`) is not limited by R6.
 - `WindowChrome`, `Platform` and the area traits stay in the platform crate (B.1).
 - `#[path]` only in build scripts (filemar-i18n's `build.rs` includes its own gettext model, B.2).
@@ -742,9 +746,15 @@ How it works:
 - Clean areas: `clean filemar::list::selection` lines in the rules file. A violation inside a clean area fails even if
   the baseline has it, and a baseline line inside a clean area is an error. A migrated area is added here, so it
   stays clean.
-- Starting state: the baseline is generated at M0 from the code as it is then (today that means 248 spread impls in
-  their files, 86 mixed structs, 71 open objects, 50 objects with children, 78 statics, the cycles and back edges of
-  A.5, the size breaches of A.2 and the open-field uses of A.3; the exact line count comes with M0).
+- Starting state (M0, 1,179 baseline lines, total weight 7,288): `impl-outside` 248 lines (1,564 items),
+  `open-field-use` 354 (900), `mixed-fields` 86, `static` 81, `open-object` 67, `pub-mod` 61 (core's nested `pub mod`s),
+  `cycle` 54 levels (344 nodes), `thread` 52 files (71 starts), `edge` 47 (336 uses), `object-with-children` 40,
+  `settings-write` 36 files (62), `type-fields` 33, `type-methods` 18, `crate-edge` 2 (`filemar-remote` → `filemar-core`
+  and → `filemar-platform`; both go in M3/M4). A cycle is counted per level of the module tree with the level's own
+  items as the node `self`, so a parent and a child that use each other are a cycle (A.5 counted the same way); the key
+  is the level, the count the nodes in cycles, so a shrinking cycle lowers it and a new one raises it.
+- What the check reads: every file reached through `mod` declarations from each target's root (`lib.rs`, `main.rs`;
+  `filemar-i18n`'s binary is `filemar_i18n_bin`), not build scripts and not `3rdparty/`. A run takes about 0.6 s.
 
 ### Lints
 
@@ -768,12 +778,20 @@ noted here, not built. The platform crate gets the Windows cross-check whenever 
 | M1 | core cycles (plus the rename of core's `places` context to `navigation`): (a) `ViewMode`, `Column`, `IconSizes` to `settings::kinds` leaf used by `folder_view`/`zoom`, which take values instead of `Settings`; (b) `Files`, `FileIdentity`, `remove_entry` from `file_ops` to `vfs`; (c) `UndoEntry` built in `undo` from `OpOutcome` (no `file_ops→undo`); (d) `vfs::resolve` up into `file_ops` (`Sides`); (e) `RemotePath` into a `remote::url` leaf below `place`; archive names by extension into `place`; `NEEDS_HOST` into `remote`; (f) upward `super::` uses in `file_ops`, `archive`, `listing` replaced by sibling or facade paths | S–M | low | core `cycle`, `edge` |
 | M2 | core objects: (a) `Term` → `Term`, `Screen`, `Grid`, `Parser`, `Modes`; (b) `Engine` → `Planner`, `Copier`, `Remover`, `ConflictAsk`; (c) `scape::Scene` (6 files), `Room`, `Row`, `ArchiveIndex`, `CursorShape` impls into their files; (d) core open objects (25) → private fields with methods (`Skyline`, `Player`, `Body`, `Camera`, `History`, `CompareResult`, …); (e) objects with children (15) into leaf files, facade `mod.rs`; `launch::Lookup` becomes the `LaunchLookup` port; (f) `pub mod` only for facades, `unreachable_pub` on core | L | medium (Term, Engine: a comparison harness each) | core: all kinds |
 | M3 | crate splits, each mechanical with path renames and a string-literal comparison: (a) i18n runtime into filemar-i18n, the catalogs `git mv`'d to `crates/filemar-i18n/i18n/`, the tool's, scripts' and CLAUDE.md's paths updated, extractor and tool only in the binary target; (b) `terminal::shell` into `launch`, then filemar-term; (c) `cloud::server` addresses into `remote`, then filemar-fs with its ports; (d) filemar-scenes with its preferences records and `RootEntries`; core's `Settings`/`Session` embed the records | L (mechanical) | low–medium (build scripts, the catalogs' embedding) | `crate-edge` |
-| M4 | platform: `common/`, no adapter → facade edge, `pub` minimal, statics with reasons; remote: same | S–M | low (Windows cross-check) | platform, remote |
+| M4 | platform: `common/`, no adapter → facade edge, `pub` minimal, statics with reasons; remote: same, and its edge to platform goes (the SSH agent comes in as remote's `AgentSocket` port, which the app wires to `network().ssh_agent()`) | S–M | low (Windows cross-check) | platform, remote |
 | M5 | (0) first the app's module cycles (R2): the back edges of A.5 at the top level, then inside `app::app`, `app::ops`, `app::tabs` (the `app::list` cycle ends with M7); app base: (a) `pub` → `pub(crate)` crate-wide, `unreachable_pub` on; (b) back edges of L0/L1 (`anim→shared`, `theme→widgets`, `widgets→shared/commands`, `commands→widgets`, `notice→windows`); (c) `Shared` private fields, `settings()`/`change_settings()` (62 write sites, 177 reads); (d) direct thread spawns through `worker` (35 files); (e) `eprintln!` through `trace` | M (wide, mechanical) | low–medium | app L0–L1, `settings-write`, `thread` |
 | M6 | services and feature UIs, one per commit: `ops` (`Operations`, `Task`), `icons`, `tabs` (`Tabs`, `TabBar`, `ClosedTabs`, `TabGroups`), `terminal`, `widgets::TextInput`, `widgets::PopupMenu`, `dialogs` (`Properties`, `SavedSearchDialog`, `BatchRename`), `prefs` (`SettingsDialog` and its pages), `preview`, `shelf`, `sidebar`, `nav`, `jobs`, `sync`, `update`, back edges of L2/L3 (`icons→app`, `drop→app`, `ops→list`, `compared→list`, `tabs→windows`, `watch→app`, …) | L | medium | app L2–L3 |
 | M7 | the list: (h0) timing harness `filemar-timing` (below); (a0) the list's GPUI-free model (`Selection`, the shown order's rebuild, grouping input) into fs `listing::shown`, so the harness measures it; (a) `ListCore` → `Content`, `Shown`, `Viewport`, private fields (349 outside uses); (b) `Browsing`; (c) `Grouping`; (d) `Finding`; (e) `Annotations` with `ItemFacts`, `Marks`, `PlaceItems`, `VirtualItems`, `TagMasks`, `Summaries`, `FolderColors` (one commit per part); (f) `RenameEditor`; (g) `Interaction`; (h) `view_parts` (`ScanSlot`, `Glide`, `Picks`, `Hover`, `HitMap`, `DropState`); (i–p) one view per commit: library, calendar, space, metro, timeline, fps, scape, plat; (q) `FileList` facade, the `list` submodule cycle gone | XL | high: the hot paths (paint, sort, filter, watcher) and the indices' stamps; timing harness before and after each substep, a comparison harness for (a0), (a), (b), (c), (d) | `filemar::list` |
 | M8 | the window: (a) `owner` column, `CommandTarget`, `WinCx`, `WindowRequest`, `Root::with_part`; then one part per commit, smallest first: `StatusBar`, `PreviewPart`, `ShelfPart`, `Palette`, `SearchUi`, `CompareSession`, `Terminals`, `ItemActions`, `DialogHost`, `Menus`, `Frame`, `NavPane`, `Navigator`, `Transfers`, `WindowLink`, `Workspace`; (y) the aggregates `Bars`, `SidePanes`, `Actions`; (z) `Root` composition, render, routing only | XL | high: command enablement, focus, menus | `filemar::app`, `windows`, `runner` |
 | M9 | this document final; CLAUDE.md's structure sections replaced by a summary of B and C; one test plan section per area, ordered by risk | S | – | – |
+
+M0 notes: the lints' allows sit in the top-level module files of the app (`migrated in M5`…`M8` by the module's step;
+`print_stderr` everywhere `M5`) and at the crate roots of core (`M2`), platform and remote (`M4`); the Windows
+cross-check of the platform crate is clean. Turning `dead_code` and `unused_imports` allows into reasons removed three
+unused constants of `theme::metrics` and three unused re-exports of `list`; the other 15 allows got reasons. The four
+core thread places (`archive::write_tar`, `file_ops::count`, `file_ops::job`, `search::content`) and platform's
+`socket_serve`, `temp` and remote's `pool` stay in the baseline until their step decides whether they are pools
+(allowed) or go through a worker.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

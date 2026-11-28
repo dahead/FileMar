@@ -1,6 +1,8 @@
 //! Everything at process level: command lines of later instances ([`outside`]), the tray icon and windows waiting in it ([`tray`]), windows of other filemar processes
 //! ([`peers`], [`peer_answers`]) and quitting ([`exit`]). Background threads (single instance, tray, peers) never
 //! touch GPUI state: they send an [`Inbound`] message that a foreground task handles.
+#![allow(clippy::print_stderr, reason = "migrated in M5")]
+#![allow(clippy::partial_pub_fields, reason = "migrated in M8")]
 
 mod exit;
 mod outside;

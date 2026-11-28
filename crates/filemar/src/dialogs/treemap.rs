@@ -50,7 +50,10 @@ pub fn layout(tree: &UsageTree, current: u32, l: &mut MapLayout, p: &Palette) {
     node(tree, current, area, 0, None, p, cells, scratch);
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "a paint helper gets each value it draws with; a struct for one call site would add nothing"
+)]
 fn node(
     tree: &UsageTree,
     index: u32,
@@ -116,7 +119,10 @@ pub fn hit(l: &MapLayout, pointer: Option<Point<Pixels>>) -> Option<(u32, Option
     found
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "a paint helper gets each value it draws with; a struct for one call site would add nothing"
+)]
 pub fn paint(
     l: &MapLayout,
     tree: &UsageTree,

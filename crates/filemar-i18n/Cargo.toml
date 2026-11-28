@@ -13,3 +13,6 @@ publish = false
 [[bin]]
 name = "filemar-i18n"
 path = "src/main.rs"
+
+[lints]
+workspace = true

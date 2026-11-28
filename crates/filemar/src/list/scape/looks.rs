@@ -73,7 +73,10 @@ impl Scape {
 
     /// The tag rings around the foot of `aabb` (a pedestal or a box standing on one), nearest tag inside, left out
     /// where the object is too small on the screen to tell them apart.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a paint helper gets each value it draws with; a struct for one call site would add nothing"
+    )]
     pub(super) fn paint_rings(
         &self,
         vcx: &ViewRead<'_>,
@@ -116,7 +119,10 @@ impl Scape {
 
     /// The ragged row of stubs at the back of pedestal `b` when its folder has more entries than placed: uneven
     /// heights, the same in every frame, left out while the pedestal is small on the screen.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a paint helper gets each value it draws with; a struct for one call site would add nothing"
+    )]
     pub(super) fn paint_ragged(
         &self,
         window: &mut Window,

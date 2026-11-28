@@ -5,6 +5,7 @@
 //! tree of their subfolders (`tree.rs`). Its width is
 //! resizable and saved with the window's session. The rows are built once per change (settings, locations), the
 //! window draws them (`app/sidebar.rs`).
+#![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M6")]
 
 mod cloud;
 mod servers;
