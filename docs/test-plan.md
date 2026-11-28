@@ -731,8 +731,10 @@ marked (W).
 
 ## 31. The app's services and feature UIs (M6 of the architecture migration)
 
-Covers `2f779c64` … the M6 record commit, tag `done-arch-services`; bisect from `done-arch-app-base`. Nothing the
-user sees was meant to change; these are the paths whose wiring did. Linux first, then the Windows VM for the items
+Covers `2f779c64` … the M6 record commit, tag `done-arch-services`; bisect from `done-arch-app-base`. `08b46f32`
+does not build on its own (it took the text field's four files to new paths without the module change; `7feda893`
+moves them back), so `git bisect skip` it. Nothing the user sees was meant to change; these are the paths whose
+wiring did. Linux first, then the Windows VM for the items
 marked (W).
 - Keys and menus (`2f779c64`):
   - [ ] Settings › Shortcuts: give a command a new shortcut (Ctrl+Shift+Minus, Alt+Left), remove one, reset one –

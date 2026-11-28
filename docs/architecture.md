@@ -1311,6 +1311,8 @@ harness: a real shell in a PTY, 160 × 45 cells, the frame built with the real t
 instead of 2.0 ms: the UI thread now waits for the reader's current feed (at most one 64 KB read) instead of the other
 way round. The M6g comparison harness, run again with the real text system on `dd968dc5` and on the change: 4,837
 frames and every other output identical (83 MB).
+The lock change `08b46f32` does not build on its own: it took the text field's four files to new paths without the
+module change; `7feda893` moves them back. A `git bisect` over M6 skips it (`git bisect skip`).
 (h) `widgets::TextInput`, design (2026-11-28). `TextInput` (17 fields, 15 of them open to `widgets`; 44 methods in
 two files, 6 of them in `text_area.rs`) is split into the text model, the state painting leaves behind, the
 multi-line state and the entity that joins them; the module cycle (`text_area` ↔ `text_element` ↔ `text_input`) ends
