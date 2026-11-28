@@ -20,7 +20,6 @@ cycle filemar::preview 7
 cycle filemar::runner 6
 cycle filemar::sidebar 4
 cycle filemar::update 2
-cycle filemar::widgets::menu 2
 impl-outside filemar::BatchRename crates/filemar/src/dialogs/rename_view.rs 4
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/day_list.rs 7
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/grid.rs 7
@@ -118,7 +117,6 @@ impl-outside filemar::Plat crates/filemar/src/list/plat/panels.rs 8
 impl-outside filemar::Plat crates/filemar/src/list/plat/stacks.rs 12
 impl-outside filemar::Plat crates/filemar/src/list/plat/thumbs.rs 1
 impl-outside filemar::Plat crates/filemar/src/list/plat/trash.rs 4
-impl-outside filemar::PopupMenu crates/filemar/src/widgets/menu/view.rs 1
 impl-outside filemar::Properties crates/filemar/src/dialogs/properties/mode.rs 3
 impl-outside filemar::Properties crates/filemar/src/dialogs/props_view.rs 5
 impl-outside filemar::Root crates/filemar/src/app/address.rs 6
@@ -305,7 +303,6 @@ object-with-children filemar::JobsView 1
 object-with-children filemar::Library 6
 object-with-children filemar::Metro 11
 object-with-children filemar::Plat 25
-object-with-children filemar::PopupMenu 2
 object-with-children filemar::Properties 1
 object-with-children filemar::Root 76
 object-with-children filemar::Scape 20

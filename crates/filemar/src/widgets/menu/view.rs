@@ -1,7 +1,8 @@
 //! Drawing of a [`PopupMenu`]: rows with check mark, dot, label and shortcut, separators, the open submenu beside its
 //! entry. A menu never grows taller than the window: beyond that (or its own limit) it scrolls.
 
-use super::{MenuEntry, MenuEvent, PopupMenu};
+use super::entry::MenuEntry;
+use super::popup::{MenuEvent, MenuLook, PopupMenu};
 use crate::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, Context, Entity, FontWeight, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
@@ -18,26 +19,23 @@ impl Render for PopupMenu {
         let theme = crate::theme::chosen(cx);
         let p = crate::theme::palette(theme, window);
         // Check mark and dot columns are reserved for every row once one row uses them, so all labels start flush.
-        let checks = self
+        let look = self.look();
+        let checks = look
             .entries
             .iter()
             .any(|e| matches!(e, MenuEntry::Item { checked: Some(_), .. } | MenuEntry::Submenu { checked: true, .. }));
-        let dots = self.entries.iter().any(|e| matches!(e, MenuEntry::Item { dot: Some(_), .. }));
+        let dots = look.entries.iter().any(|e| matches!(e, MenuEntry::Item { dot: Some(_), .. }));
         let limit = window.viewport_size().height - px(2.0 * WINDOW_MARGIN);
         let mut list = div()
             .id("menu")
-            .track_focus(&self.focus)
+            .track_focus(look.focus)
             .key_context("Menu")
             .on_key_down(cx.listener(Self::key_down))
-            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
-                if this.sub.is_none() {
-                    cx.emit(MenuEvent::Dismissed)
-                }
-            }))
+            .on_mouse_down_out(cx.listener(|this, _, _, cx| this.press_outside(cx)))
             .occlude()
             .flex()
             .flex_col()
-            .min_w(self.min_width)
+            .min_w(look.min_width)
             .p(px(4.0))
             .rounded(px(m::RADIUS_OVERLAY as f32))
             .bg(p.popup)
@@ -46,140 +44,129 @@ impl Render for PopupMenu {
             .shadow_lg()
             .text_color(p.text)
             .text_size(px(m::FONT_BODY))
-            .on_hover(cx.listener(|this, over: &bool, _, _| this.pointer_inside = *over))
-            .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, _| this.release_chooses = false))
-            .max_h(self.max_height.map_or(limit, |h| h.min(limit)))
+            .on_hover(cx.listener(|this, over: &bool, _, _| this.pointer_over(*over)))
+            .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, _| this.press()))
+            .max_h(look.max_height.map_or(limit, |h| h.min(limit)))
             .overflow_y_scroll()
-            .track_scroll(&self.scroll);
-        let entries = Rc::clone(&self.entries);
+            .track_scroll(look.scroll);
+        let entries = Rc::clone(look.entries);
         for (i, entry) in entries.iter().enumerate() {
-            list = list.child(self.entry(i, entry, (checks, dots), p, cx));
+            list = list.child(row_of(&look, i, entry, (checks, dots), p, cx));
         }
         list
     }
 }
 
-impl PopupMenu {
-    fn entry(
-        &self,
-        i: usize,
-        entry: &MenuEntry,
-        (checks, dots): (bool, bool),
-        p: &Palette,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let hovered = self.hovered == Some(i);
-        let row = |label: SharedString,
-                   right: Option<SharedString>,
-                   check: Option<bool>,
-                   enabled: bool,
-                   dot: Option<Rgba>,
-                   (bold, indent, current, partial): (bool, bool, bool, bool)| {
-            div()
-                .id(i)
-                .relative()
-                .flex()
-                .items_center()
-                .h(px(m::MENU_ITEM_HEIGHT))
-                .px(px(8.0))
-                .when(indent, |d| d.pl(px(8.0 + m::MENU_INDENT)))
-                .gap(px(8.0))
-                .rounded(px(m::RADIUS_CONTROL as f32))
-                .when(current, |d| {
-                    d.bg(mix(p.popup, p.text, 0.05)).child(
-                        div().absolute().left_0().top(px(6.0)).bottom(px(6.0)).w(px(3.0)).rounded(px(1.5)).bg(p.accent),
-                    )
-                })
-                .when(hovered && enabled, |d| d.bg(mix(p.popup, p.text, 0.08)))
-                .when(!enabled, |d| d.text_color(p.text_tertiary))
-                .when(checks, |d| {
-                    let mark = match check {
-                        Some(true) => "✓",
-                        _ if partial => "–",
-                        _ => "",
-                    };
-                    d.child(div().flex_none().w(px(14.0)).child(mark))
-                })
-                .when(dots, |d| d.child(div().flex_none().size(px(10.0)).rounded_full().when_some(dot, |d, c| d.bg(c))))
-                .child(
-                    div()
-                        .flex_1()
-                        .whitespace_nowrap()
-                        .when(bold, |d| d.font_weight(FontWeight::BOLD))
-                        .when(current, |d| d.font_weight(FontWeight::SEMIBOLD))
-                        .child(label),
+/// Entry `i` of the menu as a row, with the handlers that hover, choose and open submenus.
+fn row_of(
+    look: &MenuLook<'_>,
+    i: usize,
+    entry: &MenuEntry,
+    (checks, dots): (bool, bool),
+    p: &Palette,
+    cx: &mut Context<PopupMenu>,
+) -> AnyElement {
+    let hovered = look.hovered == Some(i);
+    let row = |label: SharedString,
+               right: Option<SharedString>,
+               check: Option<bool>,
+               enabled: bool,
+               dot: Option<Rgba>,
+               (bold, indent, current, partial): (bool, bool, bool, bool)| {
+        div()
+            .id(i)
+            .relative()
+            .flex()
+            .items_center()
+            .h(px(m::MENU_ITEM_HEIGHT))
+            .px(px(8.0))
+            .when(indent, |d| d.pl(px(8.0 + m::MENU_INDENT)))
+            .gap(px(8.0))
+            .rounded(px(m::RADIUS_CONTROL as f32))
+            .when(current, |d| {
+                d.bg(mix(p.popup, p.text, 0.05)).child(
+                    div().absolute().left_0().top(px(6.0)).bottom(px(6.0)).w(px(3.0)).rounded(px(1.5)).bg(p.accent),
                 )
-                .children(right.map(|r| div().pl(px(24.0)).text_color(p.text_secondary).child(r)))
-        };
-        match entry {
-            MenuEntry::Separator => div().h(px(1.0)).my(px(4.0)).mx(px(4.0)).bg(p.divider).into_any_element(),
-            MenuEntry::Header { label, color } => header(label.clone(), *color, i > 0, p),
-            MenuEntry::Item {
-                label,
-                shortcut,
-                checked,
-                partial,
-                enabled,
-                dot,
-                middle,
-                bold,
-                tooltip,
-                indent,
-                current,
-                ..
-            } => {
-                let (middle, tooltip) = (middle.clone(), tooltip.clone());
-                let flags = (*bold, *indent, *current, *partial);
-                row(label.clone(), shortcut.clone(), *checked, *enabled, *dot, flags)
-                    .on_hover(cx.listener(move |this, over: &bool, window, cx| {
-                        if *over {
-                            this.hover(i, window, cx);
-                        }
-                    }))
-                    .on_click(cx.listener(move |this, _, window, cx| this.choose(i, window, cx)))
-                    // The press that opened the menu held down: its release here chooses (it is no click here).
-                    .on_mouse_up(
-                        MouseButton::Left,
-                        cx.listener(move |this, _, window, cx| {
-                            if std::mem::take(&mut this.release_chooses) {
-                                this.choose(i, window, cx);
-                            }
+            })
+            .when(hovered && enabled, |d| d.bg(mix(p.popup, p.text, 0.08)))
+            .when(!enabled, |d| d.text_color(p.text_tertiary))
+            .when(checks, |d| {
+                let mark = match check {
+                    Some(true) => "✓",
+                    _ if partial => "–",
+                    _ => "",
+                };
+                d.child(div().flex_none().w(px(14.0)).child(mark))
+            })
+            .when(dots, |d| d.child(div().flex_none().size(px(10.0)).rounded_full().when_some(dot, |d, c| d.bg(c))))
+            .child(
+                div()
+                    .flex_1()
+                    .whitespace_nowrap()
+                    .when(bold, |d| d.font_weight(FontWeight::BOLD))
+                    .when(current, |d| d.font_weight(FontWeight::SEMIBOLD))
+                    .child(label),
+            )
+            .children(right.map(|r| div().pl(px(24.0)).text_color(p.text_secondary).child(r)))
+    };
+    match entry {
+        MenuEntry::Separator => div().h(px(1.0)).my(px(4.0)).mx(px(4.0)).bg(p.divider).into_any_element(),
+        MenuEntry::Header { label, color } => header(label.clone(), *color, i > 0, p),
+        MenuEntry::Item {
+            label,
+            shortcut,
+            checked,
+            partial,
+            enabled,
+            dot,
+            middle,
+            bold,
+            tooltip,
+            indent,
+            current,
+            ..
+        } => {
+            let (middle, tooltip) = (middle.clone(), tooltip.clone());
+            let flags = (*bold, *indent, *current, *partial);
+            row(label.clone(), shortcut.clone(), *checked, *enabled, *dot, flags)
+                .on_hover(cx.listener(move |this, over: &bool, window, cx| {
+                    if *over {
+                        this.hover(i, window, cx);
+                    }
+                }))
+                .on_click(cx.listener(move |this, _, window, cx| this.choose(i, window, cx)))
+                // The press that opened the menu held down: its release here chooses (it is no click here).
+                .on_mouse_up(MouseButton::Left, cx.listener(move |this, _, window, cx| this.release(i, window, cx)))
+                .when_some(tooltip, |d, tip| d.tooltip(crate::widgets::Tooltip::text(tip)))
+                .when_some(middle, |d, middle| {
+                    d.on_mouse_up(
+                        MouseButton::Middle,
+                        cx.listener(move |_, _, window, cx| {
+                            cx.emit(MenuEvent::Dismissed);
+                            middle(window, cx);
                         }),
                     )
-                    .when_some(tooltip, |d, tip| d.tooltip(crate::widgets::Tooltip::text(tip)))
-                    .when_some(middle, |d, middle| {
-                        d.on_mouse_up(
-                            MouseButton::Middle,
-                            cx.listener(move |_, _, window, cx| {
-                                cx.emit(MenuEvent::Dismissed);
-                                middle(window, cx);
-                            }),
-                        )
-                    })
-                    .into_any_element()
-            }
-            MenuEntry::Submenu { label, checked, .. } => {
-                let sub = self.sub.as_ref().filter(|(s, _)| *s == i).map(|(_, menu)| menu.clone());
-                row(label.clone(), Some("›".into()), Some(*checked), true, None, (false, false, false, false))
-                    .relative()
-                    .on_hover(cx.listener(move |this, over: &bool, window, cx| {
-                        if *over {
-                            this.hover(i, window, cx);
-                        }
-                    }))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |this, _, window, cx| this.open_sub(i, window, cx)),
-                    )
-                    .children(sub.map(|menu| {
-                        // Anchored left of this menu and pushed past its right edge; without room on the right the
-                        // anchor switches sides and the submenu opens to the left instead of covering this menu.
-                        let width = self.scroll.bounds().size.width;
-                        let sub = anchored().offset(gpui::point(width + px(2.0), px(0.0))).child(menu);
-                        div().absolute().top(px(-4.0)).left(px(-6.0)).child(deferred(sub).with_priority(2))
-                    }))
-                    .into_any_element()
-            }
+                })
+                .into_any_element()
+        }
+        MenuEntry::Submenu { label, checked, .. } => {
+            let sub = look.sub.filter(|(s, _)| *s == i).map(|(_, menu)| menu.clone());
+            row(label.clone(), Some("›".into()), Some(*checked), true, None, (false, false, false, false))
+                .relative()
+                .on_hover(cx.listener(move |this, over: &bool, window, cx| {
+                    if *over {
+                        this.hover(i, window, cx);
+                    }
+                }))
+                .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, window, cx| this.open_sub(i, window, cx)))
+                .children(sub.map(|menu| {
+                    // Anchored left of this menu and pushed past its right edge; without room on the right the
+                    // anchor switches sides and the submenu opens to the left instead of covering this menu.
+                    let width = look.scroll.bounds().size.width;
+                    let sub = anchored().offset(gpui::point(width + px(2.0), px(0.0))).child(menu);
+                    div().absolute().top(px(-4.0)).left(px(-6.0)).child(deferred(sub).with_priority(2))
+                }))
+                .into_any_element()
         }
     }
 }

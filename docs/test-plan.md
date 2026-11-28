@@ -804,3 +804,11 @@ marked (W).
   - [ ] Connect to server: the password shows stars and cannot be copied or cut; number fields with arrow keys;
     a multi-line field (exclude patterns): Enter adds a line, Ctrl+Enter confirms, Up / Down keep the column, Page
     Up / Down, Home / End per line, the scroll bar follows the caret – **as before**.
+- Popup menus (`widgets::PopupMenu`, M6i):
+  - [ ] Context menus of items, the list and tabs, the menu bar, a toolbar button's drop-down: Up / Down wrap,
+    Home / End, Enter / Space choose, Right opens a submenu and Left / Esc close only it, in the menu bar Left /
+    Right go to the neighboring menu and Esc keeps the title highlighted – **as before**.
+  - [ ] With the pointer: a submenu opens after a short rest and stays open on the diagonal way into it; a click
+    outside closes the menu, but with a submenu open only the submenu; the back button's history menu held down
+    chooses on release; middle click in "List all tabs" closes a tab; a long menu (subfolders) scrolls –
+    **as before**.
