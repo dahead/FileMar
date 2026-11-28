@@ -8,16 +8,15 @@ mod cache;
 mod compress;
 mod extract;
 mod extract_job;
-mod format;
 mod meter;
 mod source;
 mod tar;
 mod write_tar;
 
+pub use crate::place::ArchiveFormat;
 pub use compress::{archive_name, compress_job};
 pub use extract::{ExtractResult, extract, extract_here, extract_with};
 pub use extract_job::extract_job;
-pub use format::ArchiveFormat;
 
 use crate::listing::{ATTR_DIRECTORY, ItemMeta, Listing};
 use std::collections::HashSet;

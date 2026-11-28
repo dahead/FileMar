@@ -6,10 +6,9 @@
 
 pub mod items;
 pub mod ssh_config;
-mod url;
 pub mod vfs;
 
-pub use url::{Protocol, RemotePath, Server, is_remote};
+pub use crate::place::{Protocol, RemotePath, Server, is_remote};
 
 use crate::listing::ItemMeta;
 use std::io::{self, Read, Write};
@@ -39,10 +38,13 @@ pub fn is_plain_name(name: &str) -> bool {
     !matches!(name, "" | "." | "..") && !name.contains(['/', '\\', '\0'])
 }
 
+/// Why an address without a server name (`sftp:///x`) cannot be used (message id).
+pub(crate) const NEEDS_HOST: &str = crate::tr_mark!("connect.address_needs_server");
+
 /// The error for a server address without a server name (`sftp:///x`), which does not parse: translated, not the
 /// system's English text for "invalid input".
 pub fn bad_address() -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidInput, crate::i18n::t(crate::cloud::server::NEEDS_HOST))
+    io::Error::new(io::ErrorKind::InvalidInput, crate::i18n::t(NEEDS_HOST))
 }
 
 /// A file being written to a server. Dropping it without [`RemoteWriter::finish`] leaves an incomplete file,

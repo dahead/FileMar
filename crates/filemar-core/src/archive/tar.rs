@@ -3,12 +3,12 @@
 //! archive again, writing the selected entries. Devices and pipes inside a tar are not shown or extracted.
 
 use super::extract::{DiskLinks, ExtractResult, Job, safe_join, write_from};
-use super::format::ArchiveFormat;
 use super::meter::Meter;
 use super::{ArchiveEntry, Link, normalize};
+use crate::place::ArchiveFormat;
 use std::collections::HashMap;
-use std::fs;
-use std::io;
+use std::fs::{self, File};
+use std::io::{self, BufReader, Read};
 use std::path::Path;
 
 /// The files, folders and links of a tar archive, in stream order (`index` = position in the stream). Devices and
@@ -18,7 +18,7 @@ pub(super) fn entries(
     archive: &Path,
     control: &crate::control::Control,
 ) -> io::Result<Vec<ArchiveEntry>> {
-    let mut tar = tar::Archive::new(format.tar_stream(archive)?);
+    let mut tar = tar::Archive::new(tar_stream(format, archive)?);
     let mut out = Vec::new();
     for (i, entry) in tar.entries()?.enumerate() {
         if control.is_cancelled() {
@@ -60,7 +60,7 @@ pub(super) fn extract_jobs(
     result: &mut ExtractResult,
 ) -> io::Result<()> {
     let mut wanted: HashMap<usize, Job> = jobs.into_iter().map(|j| (j.index, j)).collect();
-    let mut tar = tar::Archive::new(format.tar_stream(archive)?);
+    let mut tar = tar::Archive::new(tar_stream(format, archive)?);
     for (i, entry) in tar.entries()?.enumerate() {
         if wanted.is_empty() {
             break;
@@ -128,4 +128,18 @@ pub(super) fn extract_7z(archive: &Path, root: &Path, overwrite: bool, meter: Me
 /// Windows file time (100 ns since 1601) to Unix seconds; 0 stays 0 (no date).
 fn nt_to_unix(t: u64) -> i64 {
     if t == 0 { 0 } else { (t / 10_000_000) as i64 - 11_644_473_600 }
+}
+
+/// The decompressed tar stream of a tar-family archive.
+fn tar_stream(format: ArchiveFormat, archive: &Path) -> io::Result<Box<dyn Read>> {
+    let file = BufReader::with_capacity(256 * 1024, File::open(archive)?);
+    Ok(match format {
+        ArchiveFormat::Tar => Box::new(file),
+        ArchiveFormat::TarGz => Box::new(flate2::read::MultiGzDecoder::new(file)),
+        ArchiveFormat::TarXz => Box::new(lzma_rust2::XzReader::new(file, true)),
+        ArchiveFormat::TarZst => Box::new(ruzstd::decoding::StreamingDecoder::new(file).map_err(io::Error::other)?),
+        ArchiveFormat::Zip | ArchiveFormat::SevenZ => {
+            return Err(io::Error::other(crate::i18n::t("archive.not_tar")));
+        }
+    })
 }

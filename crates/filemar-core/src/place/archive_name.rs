@@ -1,9 +1,6 @@
 //! Archive formats, recognized by the file name: ZIP and the tar family open as read-only folders and can be
-//! extracted; 7z can be extracted (its solid blocks make browsing slow, so it is not opened as a folder).
-
-use std::fs::File;
-use std::io::{self, BufReader, Read};
-use std::path::Path;
+//! extracted; 7z can be extracted (its solid blocks make browsing slow, so it is not opened as a folder). Names only:
+//! a place inside an archive is told by them; reading an archive is `archive`'s job.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ArchiveFormat {
@@ -63,19 +60,5 @@ impl ArchiveFormat {
     /// The name without its archive ending (`photos.tar.gz` -> `photos`): the folder "Extract here" creates.
     pub fn stem(name: &str) -> &str {
         Self::of_name(name).map_or(name, |(_, n)| &name[..name.len() - n])
-    }
-
-    /// The decompressed tar stream of a tar-family archive.
-    pub(super) fn tar_stream(self, archive: &Path) -> io::Result<Box<dyn Read>> {
-        let file = BufReader::with_capacity(256 * 1024, File::open(archive)?);
-        Ok(match self {
-            ArchiveFormat::Tar => Box::new(file),
-            ArchiveFormat::TarGz => Box::new(flate2::read::MultiGzDecoder::new(file)),
-            ArchiveFormat::TarXz => Box::new(lzma_rust2::XzReader::new(file, true)),
-            ArchiveFormat::TarZst => Box::new(ruzstd::decoding::StreamingDecoder::new(file).map_err(io::Error::other)?),
-            ArchiveFormat::Zip | ArchiveFormat::SevenZ => {
-                return Err(io::Error::other(crate::i18n::t("archive.not_tar")));
-            }
-        })
     }
 }

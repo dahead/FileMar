@@ -6,7 +6,6 @@
 //! the rest is filled with zeros – both are reported. Levels 0 (store) to 9; tar.zst knows
 //! only "store" (0) and "fastest" (every other level), because `ruzstd` implements no other encoder level.
 
-use super::format::ArchiveFormat;
 use super::meter::Meter;
 use super::source::Source;
 use super::unix_to_dos;
@@ -15,6 +14,7 @@ use crate::dir_reader::unix_secs;
 use crate::file_ops::scan::totals;
 use crate::file_ops::{OpError, OpOutcome, Phase, Progress};
 use crate::naming::split_name;
+use crate::place::ArchiveFormat;
 use crate::vfs::Files;
 use std::cell::Cell;
 use std::fs::{self, File};

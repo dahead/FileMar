@@ -3,16 +3,19 @@
 //! kind what it may do with the place instead of looking at the text. The text stays exactly as it came (a
 //! server's subfolder joined on Windows keeps its `\`), so [`Place::path`] gives back what was parsed.
 
+mod archive_name;
 mod item;
 mod kind;
 mod local;
+mod remote_url;
 mod text;
 
+pub use archive_name::ArchiveFormat;
 pub use item::ItemPath;
 pub use kind::PlaceKind;
 pub use local::LocalPath;
+pub use remote_url::{Protocol, RemotePath, Server, is_remote};
 
-use crate::remote::RemotePath;
 use std::path::{Path, PathBuf};
 
 /// What reading a place's kind needs to know beyond its text, which core does not find out itself (no I/O, no

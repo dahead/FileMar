@@ -32,7 +32,6 @@ cycle filemar::update 2
 cycle filemar::widgets 3
 cycle filemar::widgets::menu 2
 cycle filemar::windows 3
-cycle filemar_core 5
 cycle filemar_core::archive 6
 cycle filemar_core::compare_files 4
 cycle filemar_core::file_ops 5

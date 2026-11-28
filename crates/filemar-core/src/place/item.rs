@@ -1,8 +1,8 @@
 //! The path of an item a file operation works on (a source, the target folder): on this computer or on a server,
 //! read once where the operation is asked for, so the operation asks the kind instead of the text.
 
+use super::RemotePath;
 use super::{LocalPath, PlaceRules};
-use crate::remote::RemotePath;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 

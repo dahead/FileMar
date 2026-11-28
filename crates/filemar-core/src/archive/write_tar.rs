@@ -3,8 +3,8 @@
 //! a pipe that the encoder reads.
 
 use super::compress::{Item, Walk};
-use super::format::ArchiveFormat;
 use super::source::Source;
+use crate::place::ArchiveFormat;
 use std::cell::Cell;
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};

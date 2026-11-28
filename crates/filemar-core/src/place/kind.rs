@@ -1,8 +1,8 @@
 //! The kinds of places, parsed from a path's text, and what each kind allows.
 
 use super::PlaceRules;
+use super::remote_url::{self, RemotePath};
 use super::text as v;
-use crate::remote::{self, RemotePath};
 use std::path::{Component, Path, PathBuf};
 
 /// What kind of place a path names.
@@ -51,7 +51,7 @@ impl PlaceKind {
             PlaceKind::Search
         } else if let Some(id) = v::compare_job(path) {
             PlaceKind::Compare(id)
-        } else if remote::is_remote(path) {
+        } else if remote_url::is_remote(path) {
             RemotePath::parse(path).map_or(PlaceKind::BadRemote, PlaceKind::Remote)
         } else if v::server_root(path, rules.slash_share_lists()).is_some() {
             PlaceKind::Shares
@@ -146,8 +146,7 @@ impl PlaceKind {
 
 /// The outermost component of `path` named like an archive that is not a known real folder (the path up to it).
 fn archive_of(path: &Path, rules: &dyn PlaceRules) -> Option<PathBuf> {
-    let named =
-        |c: Component| c.as_os_str().to_str().is_some_and(|s| crate::archive::ArchiveFormat::browsable(s).is_some());
+    let named = |c: Component| c.as_os_str().to_str().is_some_and(|s| super::ArchiveFormat::browsable(s).is_some());
     if !path.components().any(named) {
         return None;
     }

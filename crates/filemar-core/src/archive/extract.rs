@@ -7,12 +7,12 @@
 //! the old one's place, and a link there is replaced, not written through. Links of a tar come out as links, files
 //! the archive marks as executable stay so (through the platform's [`Files`]).
 
-use super::format::ArchiveFormat;
 use super::meter::Meter;
 use super::{ArchiveEntry, ArchiveIndex, Link, normalize};
 use crate::control::Control;
 use crate::file_ops::Progress;
 use crate::naming::unique_name;
+use crate::place::ArchiveFormat;
 use crate::vfs::{Files, remove_entry, temp_sibling};
 use filetime::FileTime;
 use std::collections::{HashMap, HashSet};
