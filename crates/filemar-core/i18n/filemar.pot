@@ -4321,9 +4321,6 @@ msgstr ""
 msgid "remote.host_key_changed"
 msgstr ""
 
-msgid "remote.item_not_found"
-msgstr ""
-
 msgid "remote.needs_password"
 msgstr ""
 
@@ -4334,9 +4331,6 @@ msgid "remote.not_now"
 msgstr ""
 
 msgid "remote.server_no_answer"
-msgstr ""
-
-msgid "remote.target_exists"
 msgstr ""
 
 msgid "remote.unknown_host_key"

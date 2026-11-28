@@ -63,6 +63,14 @@ pub struct OpRequest {
     pub target: Option<PathBuf>,
 }
 
+impl OpRequest {
+    /// A source or the target is on a server: the operation runs on the [`engine`], without trash and undo.
+    pub fn involves_server(&self) -> bool {
+        self.target.as_deref().is_some_and(crate::remote::is_remote)
+            || self.sources.iter().any(|s| crate::remote::is_remote(s))
+    }
+}
+
 /// Recycle bin / trash, provided by the platform layer.
 pub trait Trash: Send + Sync {
     /// Moves `paths` to the trash; returns an error for every path that could not be moved.
@@ -127,12 +135,14 @@ impl OpOutcome {
     }
 }
 
-/// Starts `request` as a job; its undo entry comes from [`UndoEntry::from_outcome`](crate::undo::UndoEntry).
+/// Starts `request` as a job; its undo entry comes from [`UndoEntry::from_outcome`](crate::undo::UndoEntry), none
+/// when a server is involved (nothing on a server can be restored).
 pub fn start(request: OpRequest, ctx: OpContext) -> std::io::Result<Job> {
-    let name = format!("{:?}", request.kind);
+    let server = request.involves_server();
+    let name = if server { "Remote".to_owned() } else { format!("{:?}", request.kind) };
     Job::spawn(&name, move |control, progress| {
         let outcome = run(&request, &ctx, control, progress);
-        let undo = crate::undo::UndoEntry::from_outcome(request.kind, &outcome);
+        let undo = if server { None } else { crate::undo::UndoEntry::from_outcome(request.kind, &outcome) };
         JobResult { outcome, undo }
     })
 }
@@ -148,12 +158,21 @@ pub fn into_itself<'a>(sources: &'a [PathBuf], target: &Path, case: PathCase) ->
 pub fn run(request: &OpRequest, ctx: &OpContext, control: &Control, progress: &Progress) -> OpOutcome {
     progress.set_phase(Phase::Scanning);
     let mut outcome = OpOutcome::default();
+    let server = request.involves_server();
     match request.kind {
         OpKind::Copy | OpKind::Move => match &request.target {
+            Some(target) if server => engine::run(request, target, ctx, control, progress, &mut outcome),
             Some(target) => transfer::run(request, target, ctx, control, progress, &mut outcome),
             None => outcome.error(Path::new(""), crate::i18n::t("ops.no_target_folder")),
         },
+        OpKind::Delete if server => engine::delete(&request.sources, ctx, control, progress, &mut outcome),
         OpKind::Delete => remove::delete(&request.sources, &*ctx.files, control, progress, &mut outcome),
+        // Servers have no trash.
+        OpKind::Trash if server => {
+            for source in &request.sources {
+                outcome.error(source, crate::i18n::t("remote.no_trash"));
+            }
+        }
         OpKind::Trash => remove::trash(&request.sources, ctx, control, progress, &mut outcome),
     }
     outcome.cancelled = control.is_cancelled();

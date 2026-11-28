@@ -132,18 +132,7 @@ impl JobSpec {
     pub fn start(self, ctx: OpContext) -> std::io::Result<Job> {
         let platform = filemar_platform::current();
         match self {
-            JobSpec::Transfer { kind, sources, target } => {
-                let request = OpRequest { kind, sources, target };
-                if !filemar_core::remote::transfer::involves_server(&request) {
-                    return file_ops::start(request, ctx);
-                }
-                // A server is involved: its own engine, without undo (nothing on a server can be restored).
-                Job::spawn("Remote", move |c, p| {
-                    let hub = filemar_remote::hub();
-                    let outcome = filemar_core::remote::transfer::run(&request, hub, ctx.conflicts.as_ref(), c, p);
-                    filemar_core::file_ops::JobResult { outcome, undo: None }
-                })
-            }
+            JobSpec::Transfer { kind, sources, target } => file_ops::start(OpRequest { kind, sources, target }, ctx),
             JobSpec::Compress { sources, target, format, level } => {
                 let files = ctx.files;
                 Job::spawn("Compress", move |c, p| {

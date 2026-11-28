@@ -4,7 +4,7 @@
 //! a copy keeps the file's name, so applications see the right type.
 
 use filemar_core::control::Control;
-use filemar_core::file_ops::{OpKind, OpRequest, Progress};
+use filemar_core::file_ops::{self, FixedDecision, OpContext, OpKind, OpRequest, Progress, Resolution};
 use filemar_core::i18n::t;
 use filemar_core::place::LocalPath;
 use filemar_core::remote::{RemoteHub as _, RemotePath};
@@ -45,18 +45,19 @@ pub fn open_copies(paths: &[PathBuf]) -> io::Result<Vec<LocalPath>> {
     Ok(paths.iter().filter_map(|p| p.file_name()).map(|n| folder.join(n)).collect())
 }
 
-/// Downloads `paths` into `folder` (created) with the transfer engine.
+/// Downloads `paths` into `folder` (created) with the transfer engine; a file already there is replaced.
 fn download(paths: &[PathBuf], folder: &Path) -> io::Result<()> {
     std::fs::create_dir_all(folder)?;
+    let platform = filemar_platform::current();
     let request = OpRequest { kind: OpKind::Copy, sources: paths.to_vec(), target: Some(folder.to_path_buf()) };
-    let answer = filemar_core::file_ops::FixedDecision(filemar_core::file_ops::Resolution::Replace);
-    let outcome = filemar_core::remote::transfer::run(
-        &request,
-        filemar_remote::hub(),
-        &answer,
-        &Control::new(),
-        &Progress::default(),
-    );
+    let ctx = OpContext {
+        case: platform.path_case(),
+        trash: platform.trash_bin().trash(),
+        files: platform.files(),
+        conflicts: std::sync::Arc::new(FixedDecision(Resolution::Replace)),
+        hub: Some(filemar_remote::hub()),
+    };
+    let outcome = file_ops::run(&request, &ctx, &Control::new(), &Progress::default());
     match outcome.errors.first() {
         Some(e) => Err(io::Error::other(format!("{}: {}", e.path.display(), e.message))),
         None => Ok(()),

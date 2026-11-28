@@ -4321,9 +4321,6 @@ msgstr "Eine Verknüpfung auf einen Ordner wird nicht zu oder von einem Server k
 msgid "remote.host_key_changed"
 msgstr "Der Hostschlüssel des Servers hat sich seit der letzten Verbindung geändert (Zeile {} von {} passt nicht). Das kann ein Angriff sein: filemar verbindet nicht. Wurde der Server neu eingerichtet, diese Zeile entfernen."
 
-msgid "remote.item_not_found"
-msgstr "Das Element existiert nicht"
-
 msgid "remote.needs_password"
 msgstr "Der Server verlangt ein Passwort"
 
@@ -4335,9 +4332,6 @@ msgstr "Nicht jetzt"
 
 msgid "remote.server_no_answer"
 msgstr "Der Server hat nicht rechtzeitig geantwortet."
-
-msgid "remote.target_exists"
-msgstr "Im Zielordner gibt es bereits ein Element mit diesem Namen"
 
 msgid "remote.unknown_host_key"
 msgstr "Dieser Server ist noch unbekannt: vor dem Verbinden seinen Hostschlüssel prüfen"

@@ -1,12 +1,11 @@
 //! Remote folders (SFTP, FTP, FTPS) as virtual folders: their paths ([`url`]) and what filemar needs from a server
 //! ([`RemoteFs`]). The protocols themselves live in the `filemar-remote` crate, which hands out one shared
-//! connection per server ([`RemoteHub`]); copying, moving and deleting between local and remote folders is
-//! [`transfer`]. Paths on the server are absolute and `/` separated (`RemotePath::path`).
+//! connection per server ([`RemoteHub`]); copying, moving and deleting between local and remote folders runs on
+//! the file operations' engine, which sees a server as a [`vfs::RemoteVfs`]. Paths on the server are absolute and
+//! `/` separated (`RemotePath::path`).
 
-mod endpoint;
 pub mod items;
 pub mod ssh_config;
-pub mod transfer;
 mod url;
 pub mod vfs;
 
