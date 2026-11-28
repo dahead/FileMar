@@ -381,6 +381,42 @@ Status: dead methods removed (2026-11-27), `e0011fa0`: `send_chord`, `send_click
 `memory_usage`, `private_memory`, `named_memory`, `trash_restore` with `windows/input.rs` and both `memory.rs`.
 Still open: the split into traits.
 
+Design of the split (2026-11-28):
+- `Platform` keeps what nearly every area asks (`name`, `capabilities`, `path_case`, `name_rules`) and the
+  services it already hands out (`dir_reader`, `files`, `attributes`, `tags`), and gains one accessor per area,
+  each returning `&dyn Area` (the platform's unit struct implements every area trait, so an accessor is `self`):
+  `trash_bin()` (`trash`, `trash_room`, `trash_content`, `trash_items`, restore and purge), `icons()` (type, item,
+  program and place icons, type names, thumbnails), `launcher()` (open, open with, apps, folder programs, program
+  starts, terminal, find program, console, rsync path style, elevation state), `clipboard()`, `places()`
+  (locations, drives, clouds, pinned folders, shell folders, disk space, volume watch, eject), `network()`
+  (reconnect, disconnect, connect server, schemes, SSH agent, network watch), `items()` (file details,
+  permissions, links, shortcut targets), `system()` (command line, restart registration, autostart, default file
+  manager, tray, font, language, accent, installation, download, memory limit, host names) and `shells()`.
+  Callers write `filemar_platform::current().icons().thumbnail(..)`.
+- UI-thread functions get their own trait `WindowChrome` (file drag, native menu, window border, maximize,
+  window drag, virtual files, preview host), reached only through `filemar_platform::ui_thread()`, which checks in
+  debug builds that it is always called on the same thread (the first caller's, GPUI's UI thread). `Platform` no
+  longer offers them, so worker code reaching them is visible at the call.
+- Optional features as `Option<&dyn Area>` instead of a `Capabilities` flag plus `Unsupported` defaults:
+  `volumes()` (mount, unmount, mountable volumes; Linux), `WindowChrome::native_menu()` and `preview_host()`
+  (Windows), `launcher().elevation()` (run as administrator; Windows), and `network().free_drive_letters()`
+  returning `Option<Vec<char>>` (one method, so no trait). Their flags leave `Capabilities`; what stays there are
+  facts, not features: `trash_name`, `open_with_dialog`, `shell_links`, `system_border`, `system_caption`,
+  `slash_share_lists`.
+- One `LaunchRequest { program: OsString, args: Vec<OsString>, dir: Option<LocalPath>, run_as: RunAs }` with
+  `RunAs::{Normal, Admin, Unelevated}` for `launch`, `run_elevated`, `run_as_user` and the restart:
+  `launcher().launch(&request) -> io::Result<Started>` (`Started::Declined` when the user refused elevation) and
+  `capture(&request) -> io::Result<Vec<u8>>` for `run_capture`. Each platform dispatches to the code it has today,
+  so what starts and how stays the same. `open`, `open_with`, `run_as_admin` of a file (the system's verb on a
+  document), `open_terminal` and `hand_off_command_line` stay their own functions: they do not start a given
+  program.
+- `apps_for` takes `AppsFor::{Local(&LocalPath), Named(&OsStr)}`: a local file may be sniffed, a server file is
+  known by its name only.
+- Steps, one commit each: (1) the area traits with accessors, callers moved; (2) `WindowChrome` and
+  `ui_thread()`; (3) optional features out of `Capabilities`; (4) `LaunchRequest`; (5) `apps_for`.
+- Risks: wide but mechanical; Windows code is only cross-checked (clippy), never run here: its forwarding stays
+  one-to-one. No behavior change intended.
+
 ### A7 – Two transfer engines and three file system abstractions
 
 Finding:
