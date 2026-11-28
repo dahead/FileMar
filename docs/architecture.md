@@ -1,0 +1,649 @@
+# filemar architecture
+
+The target architecture of the whole workspace (filemar, filemar-core, filemar-platform, filemar-remote,
+filemar-i18n), the rules that keep it, the check that enforces them and the migration plan. Every number in part A was
+measured at commit `0d0e358e` (2026-11-28).
+
+## Status
+
+| Step | Area | State | Tag | Commits |
+|---|---|---|---|---|
+| Phase 1 | analysis, target, rules, plan (this document) | done 2026-11-28, waiting for the OK | – | – |
+| M0 | architecture check, baseline, lints | open | `done-arch-check` | – |
+| M1 | core: cycles and leaf contexts | open | `done-arch-core-graph` | – |
+| M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | open | `done-arch-core` | – |
+| M3 | crate splits: i18n runtime, filemar-fs, filemar-scenes, filemar-term, ports into core | open | `done-arch-crates` | – |
+| M4 | platform and remote adapters | open | `done-arch-adapters` | – |
+| M5 | app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | open | `done-arch-app-base` | – |
+| M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | open | `done-arch-services` | – |
+| M7 | the file list: ListCore, FileList, the eight views | open | `done-arch-list` | – |
+| M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
+| M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
+
+Where to pick up: the first open step, at its first open substep (part E lists them). Each finished substep adds its
+commit here and lowers the baseline.
+
+## Principles (normative)
+
+1. Dependency direction: the app depends on core; platform and remote implement ports (traits) that core defines;
+   i18n is at the bottom. No cycles between modules; a module uses only modules below it or its own children. The
+   allowed edges are written down (part C, rule R1).
+2. The module is the unit of encapsulation, the crate the strongest one. A type's fields are private. Its inherent
+   impl lives in the module that defines it: no inherent `impl T` in other files (trait impls are exempt). A type
+   that grows too large gives part of its state to a new type; it is never split into impl blocks.
+3. One responsibility per type: at most 12 fields and 30 inherent methods per type, at most 600 lines per file (aim
+   400). Going over means extracting a type, not a file. Exceptions are listed with a reason.
+4. Composition and delegation: an owner holds its parts and delegates to them. A part never reaches into a sibling or
+   into its owner's fields, and there are no chains like `a.b.c.x` across objects. Work across parts goes through the
+   owner's interface, a request object or an event.
+5. Interfaces: `pub(crate)` by default; `pub` only for a crate's API, exported from its root. No `pub` fields on types
+   with invariants (plain data records may have them). Traits where there are several implementations or a port to
+   the outside (OS, network, file system); enums for closed sets, matched only by their owner or through methods on
+   the enum.
+6. State and threads: the UI thread owns UI state; workers get owned or immutable inputs and send messages back;
+   shared mutable state only through `Control`, channels and GPUI globals. No new statics.
+7. One mechanism per concern: background work, errors, cancellation, commands and keys, settings access, logging,
+   i18n.
+8. Domain and presentation are separate: core holds domain logic and models without UI types; the scene models of the
+   special views are separated from the file-system domain (decided in B.1: by crate).
+9. filemar-core is split into crates along its contexts where that makes APIs explicit or builds faster, each split
+   justified (decided in B.1).
+
+---
+
+## A. Current state (measured)
+
+### A.0 How it was measured
+
+A scratch tool (not in the repository) parsed every `.rs` file of `crates/` with `syn` and wrote facts (types,
+fields, impl blocks, methods with receivers, field accesses, struct literals, `use` and `crate::`/`super::` paths,
+statics); a script aggregated them. Limits: both sides of a `cfg` are counted; macros are not expanded; a type is
+resolved by its name (the nearest definition in an enclosing module, else the only one in the crate; ambiguous names
+are skipped); a field use away from `self` is counted only when exactly one type has a field of that name, so the
+"uses outside" columns are lower bounds.
+
+Terms used below:
+- *Spread*: inherent `impl T` blocks in files other than the one that defines `T`.
+- *Private uses outside*: `self.f` with `f` a private field of `T`, inside an `impl T` in another file. That is legal
+  Rust (the file is a child module of `T`'s module), and it is exactly the missing encapsulation.
+- *Open object*: a struct with a non-private field and at least one inherent `&mut self` method (it keeps state that
+  others can also change behind its back).
+
+### A.1 Per crate
+
+| crate | files | lines | files > 400 | files > 600 | types | types with spread | spread impls | private uses outside | types > 30 methods | structs > 12 fields | statics |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| app (`filemar`) | 439 | 85,403 | 22 | 0 | 547 | 25 | 233 | 3,414 | 17 | 34 | 42 |
+| core | 169 | 25,453 | 2 | 0 | 374 | 8 | 15 | 78 | 1 | 7 | 10 |
+| platform | 113 | 12,965 | 1 | 0 | 109 | 0 | 0 | 0 | 0 | 0 | 24 |
+| remote | 8 | 1,217 | 0 | 0 | 16 | 0 | 0 | 0 | 0 | 0 | 2 |
+| i18n (lib + tool) | 6 | 1,202 | 0 | 0 | 13 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+Further counts:
+- Open objects: app 45, core 25, i18n 1. Structs with both private and non-private fields: app 70, core 16.
+- Objects (private fields, inherent methods) defined in a file that also declares child modules, so every child sees
+  their fields: app 35 (`Root`, `FileList`, all eight view states, `Tabs`, `Tab`, `Operations`, `Icons`,
+  `SettingsDialog`, `Preview`, `PopupMenu`, …), core 15 (`Engine`, `Listing`, `FileItem`, `Place`, `Term`,
+  `UndoStack`, …).
+- Field chains of depth ≥ 2 (`a.b.c`): app 496, core 16, platform 2.
+- `pub` in the app crate (a binary, so `pub` means crate-wide anyway): 1,562 items and 994 methods `pub`, 16 items and
+  4 methods `pub(crate)`.
+- Library crates' `pub` items whose names no dependent crate uses: core 47 of 645 top-level items, platform 17 of 199,
+  remote 2 of 13, i18n 1 of 26. core has 115 `pub mod`s, so its whole tree is its API.
+- Settings access: 62 `update_global::<Shared, _>` write sites, 177 `Shared::get(cx).settings` reads, in 135 files.
+- Background threads: `worker::run/run_in/run_app/spawn` at 47 places, but direct `std::thread::spawn/Builder` in
+  35 app files (13 in `list/`), plus 12 in the platform adapters and the core pools.
+- Logging: 23 `eprintln!` beside the `trace` module.
+
+### A.2 Types by spread and size (top 30)
+
+| crate | module | type | fields | inherent fns | trait fns | files with inherent impl | private uses outside (files) |
+|---|---|---|---:|---:|---:|---:|---:|
+| app | `app` | `Root` | 21 | 432 | 1 | 74 | 310 (55) |
+| app | `list` | `FileList` | 49 | 339 | 2 | 48 | 1,133 (43) |
+| app | `list::plat` | `Plat` | 49 | 134 | 11 | 18 | 304 (17) |
+| app | `list::scape` | `Scape` | 37 | 125 | 10 | 20 | 352 (19) |
+| app | `list::timeline` | `Timeline` | 37 | 88 | 11 | 16 | 331 (14) |
+| app | `list::fps` | `Fps` | 35 | 101 | 11 | 11 | 217 (10) |
+| app | `list::metro` | `Metro` | 32 | 89 | 14 | 10 | 209 (10) |
+| app | `list::space` | `Space` | 32 | 70 | 11 | 9 | 196 (8) |
+| app | `list::calendar` | `Calendar` | 32 | 54 | 8 | 7 | 185 (6) |
+| app | `list::library` | `Library` | 24 | 68 | 9 | 6 | 112 (5) |
+| app | `tabs` | `Tabs` | 8 (7 pub) | 64 | 0 | 6 | 0 |
+| app | `list::core` | `ListCore` | 27 (24 open) | 42 | 0 | 3 | 0 |
+| core | `settings` | `Settings` | 68 (all pub) | 14 | 1 | 3 | 0 |
+| app | `prefs` | `SettingsDialog` | 33 | 16 | 2 | 3 | 31 (2) |
+| core | `terminal` | `Term` | 20 (16 pub) | 51 | 9 | 3 | 0 |
+| app | `ops` | `Operations` | 13 (6 pub) | 53 | 0 | 4 | 12 (2) |
+| core | `scape::scene` | `Scene` | 7 (all pub) | 23 | 0 | 6 | 0 |
+| core | `file_ops::engine` | `Engine` | 11 | 29 | 0 | 3 | 78 (2) |
+| app | `widgets::text_input` | `TextInput` | 17 (15 open) | 44 | 10 | 2 | 0 |
+| app | `app::chrome` | `Chrome` | 20 | 35 | 0 | 1 | 0 |
+| app | `list::list_info` | `ListInfo` | 19 | 37 | 0 | 1 | 0 |
+| app | `terminal` | `TermSession` | 13 | 33 | 10 | 2 | 0 |
+| app | `app::file_ops` | `FileOpsState` | 16 | 30 | 0 | 1 | 0 |
+| app | `ops::task` | `Task` | 29 (23 open) | 21 | 0 | 1 | 0 |
+| app | `icons` | `Icons` | 16 | 23 | 0 | 1 | 0 |
+| app | `dialogs::properties` | `Properties` | 14 | 19 | 3 | 3 | 2 (1) |
+| app | `dialogs::saved_search` | `SavedSearchDialog` | 22 (all pub) | 12 | 2 | 2 | 0 |
+| app | `prefs::rows` | `Rows` | 13 | 20 | 0 | 1 | 0 |
+| app | `tabs::bar` | `BarState` | 21 (17 pub) | 2 | 0 | 1 | 0 |
+| app | `shared` | `Shared` | 17 (14 pub) | 9 | 0 | 1 | 0 |
+
+Spread types in core: `Scene` (5 foreign files), `Settings`, `Term`, `Engine` (2 each), `Room`, `Row`,
+`ArchiveIndex`, `CursorShape` (1 each).
+
+How `Root`'s 432 methods use its 21 fields, by file (the field sets show the natural parts): `tabs` is used in 40
+files, `chrome` in 28, `id` in 18, `fops` in 13, `menu` in 11, `shelf` 7, `find` 5, `previews`, `dialogs`, `menu_bar`,
+`font`, `split`, `palette` 4 each. 9 files with `impl Root` use no field at all (`tagging.rs`, `compare_result_bar.rs`,
+`folder_open_with.rs`, `menu_extras.rs`, …): they are functions of other parts that only need the window's context.
+
+`FileList`'s 49 fields: `core` is used in 44 of its 48 files, `search` 14, `order`/`rename`/`views` 9, `reselect` 8,
+`message`/`loader`/`find`/`error` 6; 30 fields are used in one or two files only (the parts that want out:
+`sized`, `media`, `groups`/`type_groups`/`group_rows`/`grouped`, `cache`/`unloaded`/`shown_at`, `compared`, `tags`,
+`labels`, `trash`, `tagged`, `unreachable`, `cut`, `summaries`, `type_ahead`, `file_drag`/`drop_folder`, …).
+`nav.rs` touches 18 fields, `receive.rs` 16, `budget.rs` 11, `stamp.rs` 12: loading, reloading and the folder cache
+are one responsibility spread over four files.
+
+The eight view states share one shape: a scan slot (`scan`, `tree`, `refreshes`, `stale`), a camera with a glide, a
+pick set (`picked`, `cursor`, `anchor`), hover and tooltip (`hovered`, `tip`), a layout (`area`, `scroll`, `hits`),
+drag and drop (`drop`, `press`), live updates (`live`), plus the view's own model.
+
+### A.3 Non-private fields used across modules
+
+Attributed uses (unique field names only) outside the defining module's subtree: 3,436 on 200 types; another
+~10,000 field uses could not be attributed (the name is a field of several types). Top:
+
+| crate | type | open fields / fields | uses outside | files |
+|---|---|---:|---:|---:|
+| app | `ListCore` | 24 / 27 | 349 | 85 |
+| app | `Shared` | 14 / 17 | 332 | 150 |
+| core | `Settings` | 68 / 68 | 287 | 82 |
+| app | `theme::Palette` (record) | 12 / 12 | 279 | 87 |
+| core | `timeline::Skyline` | 11 / 13 | 96 | 39 |
+| app | `ViewStates` | 9 / 9 | 96 | 21 |
+| app | `KeyboardShortcut` (record) | 2 / 2 | 76 | 35 |
+| core | `scape::Group` (record) | 6 / 6 | 71 | 19 |
+| app | `Chrome` (`nav`, `sidebar`, …) | 3 / 20 | 70 | 14 |
+| app | `sidebar::Row` (record) | 14 / 14 | 69 | 10 |
+| app | `Tab` | 12 / 13 | 52 | 15 |
+| app | `ops::Task` | 23 / 29 | 50 | 7 |
+| app | `ScrollState` | 4 / 8 | 50 | 23 |
+
+Records (palette, shortcut, scene groups, sidebar rows) are fine by principle 5; `ListCore`, `Shared`, `ViewStates`,
+`Chrome`, `Tab`, `Task`, `ScrollState`, `Skyline` keep invariants and are not.
+
+### A.4 Statics (78)
+
+- app 42: `allocator` (the global allocator, a thread_local frame clock), `anim` (`START`, `SOFTWARE`, `PROBED`, a
+  thread_local of delayed frames), `archive::REAL_FOLDERS`, `commands` (`INDEX`, `UNAVAILABLE`, `TRASH_NAME`,
+  `MISSING`, the tables `COMMANDS`, `ALIASES`), `compared::REGISTRY`, `drop` (thread_local), `list/compare_view::RUNS`,
+  `list/fps/art::ART`, `list/plat/art::ART`, `list/plat/sprites::SPRITES`, `list/prefetch::PREFETCHED`,
+  `list/text` (thread_local name cache), `notice::SENDER`, `ops/progress` (`EPOCH`, thread_local), `remote_files`
+  (`ORPHANS`, `WATCHED`, `POLLER`), `runner/exit::INSTALLING`, `sync` (`STATE`, `VERSION`, `DONE`), `tabs::NEXT_ID`,
+  `tag_index::WORKERS`, `terminal::NEXT_ID`, `theme` (`UI_FONT`, `mono::FAMILY`, `palettes::SYSTEM_ACCENT`), `trace`
+  (`TRACE`, `DONE`), `update/check::IN_FLIGHT`, `widgets/focus` and `widgets/wheel_zoom` (thread_locals).
+- core 10: `archive/cache::CACHE`, `control::NEVER`, `datetime::CURRENT`, `file_ops/engine/copy::NEXT`,
+  `file_ops/scan::LOCAL`, `i18n` (`RULES`, `CURRENT`), `ids::COUNTER`, `scape/scan::POOL`, `store::SEQUENCE`.
+- platform 24: `failure::HANDLER`, `lib::UI_THREAD`, `temp` (`DIR`, `SWEPT`, `NEXT`), `thumbnail::GATE`, Linux
+  (`TRASH`, the getdents buffer, `dir_reader::POOL`, `icons::THEME`, `mime::DB`, `thumbnailer_sandbox::AVAILABLE`,
+  `thumbnailers` `ALL`/`NEXT`), Windows (`TRASH`, `context_menu` `MENU`/`REGISTERED`, `dnd::DRAGGING`,
+  `drive_watch` `CHANGED`/`REGISTERED`, `icons::INIT`, `pipe_security::IDENTITY`, `tray::REGISTERED`, `util::COM`).
+- remote 2: `pool::HUB`, `runtime::RUNTIME`.
+
+Most are constants, caches or id counters; the ones holding mutable shared state are `archive::REAL_FOLDERS`,
+`compared::REGISTRY`, `list/prefetch::PREFETCHED`, `remote_files::WATCHED`, `sync::STATE`, `update/check::IN_FLIGHT`,
+`archive/cache::CACHE`, `datetime::CURRENT`, `temp::DIR`, `pool::HUB` (each commented with the thread that needs
+it).
+
+### A.5 Module dependency graphs
+
+Edges are `use` and `crate::`/`super::` paths, grouped by top-level module.
+
+app: 39 top-level modules, 210 edges, **one cycle of 34 modules** (everything but `glyphs`, `allocator`, `trace`,
+`launch`, `update`). The big flows go the right way (`list→theme` 183, `prefs→widgets` 122, `dialogs→widgets` 115,
+`app→commands` 111); the cycle comes from a few back edges:
+- base modules reaching up: `anim→shared` (2), `theme→widgets` (1), `widgets→shared` (5), `widgets→commands` (9)
+  with `commands→widgets` (1), `notice→windows` (1);
+- services reaching into UI: `icons→app` (2), `icons→list` (1), `compared→list` (2), `ops→app` (1), `ops→list` (2),
+  `ops→drop` (1), `remote_files→windows` (1), `watch→app/list/windows` (3), `network→shared` (4) with
+  `shared→network` (2);
+- feature UIs reaching into the window: `list→app` (1), `drop→app` (10), `shelf→app` (3), `find→app` (1),
+  `dialogs→app` (1), `prefs→app/windows/tabs/dialogs/list`, `tabs→windows` (3), `tabs→jobs/terminal`;
+- process modules in a ring: `runner→windows` (13), `windows→runner` (6), `runner→app` (6), `windows→app` (2).
+
+Inside `app::app` (77 submodules): cycles `[app, compare_files, dnd, keyboard, remote_connect, tab_drag_out]`,
+`[dialog, saved_searches, sync]`, `[tool_cycle, toolbar]`. Inside `app::list` (63 submodules): **one cycle of 43**,
+the parent `list` and its children using each other (505 child-to-ancestor uses). Inside `app::ops`: `[ops, history,
+queue, task, visible]`, `[card, conflict]`; inside `app::tabs`: `[bar, drag]`.
+
+core: 52 modules, 179 edges, two cycles.
+- File system cycle of 9: `archive, cloud, compare_files, file_ops, place, remote, rename, undo, vfs`. The edges that
+  close it: `file_ops→undo` (`UndoEntry::from_outcome` called in `file_ops`, `UndoEntry` built in `file_ops/attrs.rs`
+  and `job.rs`), `vfs→file_ops` (the `Files` port, `FileIdentity`, `remove_entry` live in `file_ops` but `LocalFs`
+  needs them), `vfs→remote` (`vfs::resolve` picks `RemoteVfs`), `place→remote` (`RemotePath` is a value that `place`
+  needs, but lives with the server service), `place→archive` (`ArchiveFormat::browsable`, a name rule),
+  `remote→cloud` (the constant `cloud::server::NEEDS_HOST`).
+- Settings cycle of 3: `folder_view, settings, zoom` (`folder_view` and `zoom` use `settings::{ViewMode, Column,
+  IconSizes, Settings}`, which `settings` stores).
+- Upward uses: `file_ops` 40, `archive`, `listing` 13 each, `cloud` 11, `terminal` 10, … (children naming their parent
+  module).
+
+platform: one cycle of 10, the crate root and its adapters: `windows→crate` (95), `linux→crate` (81), `areas→crate`
+(31), and the root choosing an adapter (`crate→linux`, `crate→windows`). The root holds both the facade
+(`current()`) and helpers the adapters share (`capture`, `unsupported`, `types`).
+
+remote: one cycle of 5 (`crate, ftp, pool, sftp, sftp_auth`): the same root-facade-plus-helpers pattern.
+
+Cross-crate: app→core everything; app→platform (`current()`, types); platform→core (ports `DirReader`, `Files`,
+`TagStore`, `Trash`, values); remote→core (`RemoteFs`, `vfs`, `listing`); core→i18n. No upward crate edge. But
+most ports the app uses (`Icons`, `Launcher`, `Clipboard`, `Places`, `Network`, `Items`, `System`, `Shells`,
+`Volumes`, `Previews`, the `Platform` trait itself) are defined in the platform crate, not in core.
+
+### A.6 The 20 worst offenders
+
+| # | crate | type | why |
+|---:|---|---|---|
+| 1 | app | `Root` | 432 methods in 74 files, 310 private uses outside its file; `id` and `tabs` public |
+| 2 | app | `FileList` | 49 fields, 339 methods in 48 files, 1,133 private uses outside its file |
+| 3 | app | `Plat` | 49 fields, 134 methods in 18 files, 304 private uses outside |
+| 4 | app | `Scape` | 37 fields, 125 methods in 20 files, 352 private uses outside |
+| 5 | app | `Timeline` | 37 fields, 88 methods in 16 files, 331 private uses outside |
+| 6 | app | `Fps` | 35 fields, 101 methods in 11 files, 217 private uses outside |
+| 7 | app | `Metro` | 32 fields, 89 methods in 10 files, 209 private uses outside |
+| 8 | app | `Space` | 32 fields, 70 methods in 9 files, 196 private uses outside |
+| 9 | app | `Calendar` | 32 fields, 54 methods in 7 files, 185 private uses outside |
+| 10 | app | `Library` | 24 fields, 68 methods in 6 files, 112 private uses outside |
+| 11 | app | `ListCore` | 24 of 27 fields open, used 349 times in 85 files |
+| 12 | app | `Shared` | 14 of 17 fields public, used 332 times in 150 files; 62 write sites |
+| 13 | core | `Settings` | 68 public fields used in 82 files (a persisted record: the access is the problem) |
+| 14 | app | `Tabs` | 64 methods in 6 files, 7 of 8 fields public |
+| 15 | app | `Operations` | 53 methods in 4 files, 6 public fields |
+| 16 | app | `Chrome` | 20 fields, 35 methods; its `nav` and `sidebar` parts are public and used ~70 times |
+| 17 | core | `Term` | 20 fields (16 public), 51 methods in 3 files |
+| 18 | core | `Engine` | 29 methods in 3 files, 78 private uses outside its file |
+| 19 | app | `SettingsDialog` | 33 fields, 3 files, 31 private uses outside |
+| 20 | app | `TextInput` | 17 fields (15 open), 44 methods |
+
+Structural offenders beside the types: the app's 34-module cycle, `app::list`'s 43-submodule cycle, core's 9-module
+file system cycle.
+
+---
+
+## B. Target
+
+### B.1 Crates
+
+```
+filemar-i18n            gettext model, plural rules, extractor, and the translation runtime (t, tf!, tn!)
+    ↑
+filemar-fs              the file system domain: places, listings, reading, Vfs, transfers, archives, compare,
+    ↑   ↑               rename, undo, search, tags, the server model and its ports
+    │   filemar-scenes  the scene models of the special views (landscape, timeline, metro, first person,
+    │   filemar-term    platformer, space, calendar, library); the terminal emulator
+    ↑   ↑
+filemar-core            the application model: settings, session, stores, places and history, launching, cloud,
+    ↑                   update, and the OS ports (the Platform trait and its area traits)
+    ↑──────────────┐
+filemar-platform   filemar-remote      adapters: platform implements core's and fs's OS ports; remote
+    ↑              ↑                   implements fs's server ports (SFTP, FTP)
+filemar (app)                          the GPUI binary and composition root
+```
+
+Allowed crate edges (Cargo dependencies): i18n → none; fs → i18n; scenes → fs, i18n; term → i18n; core → fs,
+scenes, term, i18n; platform → core, fs, i18n; remote → fs, i18n; app → all. Nothing else.
+
+The splits and why:
+- **filemar-fs** (from core: ~11k lines). Today the file system modules form a 9-module cycle inside core, and every
+  core module can reach every other one. As a crate, its API is its root's re-exports, the app model (settings,
+  session) cannot leak into transfers or listings, and the cycle has to stay broken. Build: settings or session
+  changes no longer recompile fs.
+- **filemar-scenes** (~7k lines: `scape`, `timeline`, `metro`, `fps`, `plat`, `space`, `calendar`, `library`).
+  Principle 8: scene models are presentation models (cameras, rooms, terrain, skylines) over file data. As a crate
+  they can use only fs's public API (they need listings, `Control`, `DirReader`, disk usage, dates and folder
+  colors, 41 uses in total) and fs cannot see them. They compile in parallel with core. Their persisted preferences
+  (`FpsSettings`, `PlatSettings`, `PlatKeys`, `FpsKeys`, `DateKind`, `TimeUnit`, `plat::kind::Remembered`) are part
+  of `Settings`/`Session` and move to core's `settings::views` as plain records (no format change); scenes receive
+  them as parameters.
+- **filemar-term** (~2k lines). Self-contained (its only core uses are `percent_decode`, `split_args`, `copy_path`,
+  `place`, which become parameters or move with it), brings its own dependency (`vtparse`), compiles in parallel.
+- **i18n runtime into filemar-i18n**: fs, scenes, term and core all translate; the runtime (catalog embedding,
+  `t`, `tf!`, `tn!`, `tr_mark!`, plural rules, the current language) has no dependency and belongs with the gettext
+  model. The `.po` catalogs stay where they are (`crates/filemar-core/i18n/`, so the tool, the scripts and the
+  translators see no change); filemar-i18n's `build.rs` embeds them.
+- **OS ports into core** (`core::system`): the `Platform` trait and the area traits (`TrashBin`, `Icons`, `Launcher`,
+  `Clipboard`, `Places`, `Network`, `Items`, `System`, `Shells`, `Volumes`, `Previews`) and their value types move
+  from the platform crate to core; the file system ports (`DirReader`, `Files`, `Attributes`, `TagStore`, `Trash`)
+  are in fs. The platform crate keeps `current()` and the adapters. Exception, with reason: `WindowChrome` (native
+  drag, native menu, window frame, preview host) stays a platform-crate API, because it works on raw window handles
+  on the UI thread and only the app uses it; it is a UI adapter, not a domain port.
+
+Not split, and why:
+- **Archives** stay a context of fs: their code is 1.4k lines; their heavy dependencies (zip, tar, xz, zstd, 7z)
+  compile in parallel either way, and their API (index, browse, extract, compress) is explicit as an fs facade.
+- **Update** stays a context of core: 0.8k lines, used once, its API is two functions and a type.
+- **Settings** cannot leave core: it aggregates every context's preferences.
+
+### B.2 Contexts and facades per crate
+
+Each context is one top-level module with a facade (its `mod.rs` declares private children and re-exports the API;
+it defines no object types itself). Only facades are `pub mod` in a library crate; their children are private.
+
+#### filemar-i18n
+- `po`, `plural`, `extract`, `workspace` (tool side, as today).
+- `runtime` (new): `Catalogs` (embedded languages), `set_language`, `t`, `tf!`, `tn!`, `tr_mark!`. Owns the two
+  statics today in `core::i18n` (`RULES`, `CURRENT`), which stay allowed: translation is read from every worker.
+
+#### filemar-fs (contexts in layer order, lower first)
+
+| context | from core | facade (public API) | objects and what they own |
+|---|---|---|---|
+| `control` | `control` | `Control`, `Cancelled`, `Completion`, `Progress` | `Control`: the cancel/pause flags of one job |
+| `path` | `paths`, `naming`, `place` (values), `remote::url` | `LocalPath`, `ItemPath`, `Place`, `PlaceKind`, `PlaceRules`, `RemotePath`, `PathCase`, `NameRules`, `unique_name`, `free_name`, archive names by extension | values only; `Place` owns a path and its parsed kind |
+| `listing` | `listing`, `dir_reader`, `datetime` | `Listing`, `FileItem`, `ItemIx`, `ItemVec`, `NameIndex`, `sort`, `filter`, `group`, `changes`, `DirReader` (port), `DateFormat` | `Listing`: names arena + items; `NameIndex`; `DateFormat` (the current format, one allowed static) |
+| `vfs` | `vfs` (without `resolve`), the `Files` port and `FileIdentity` from `file_ops` | `Vfs`, `VfsWriter`, `Entry`, `EntryKind`, `LocalFs`, `Files` (port), `Attributes` (port) | `LocalFs` over the platform's `Files` |
+| `server` | `remote` | `RemoteFs` and `RemoteHub` (ports), `Server`, `RemoteVfs`, transfer helpers | `RemoteVfs`: a `Vfs` over a `RemoteFs` |
+| `transfer` | `file_ops`, `job_queue`, `vfs::resolve` | `OpRequest`, `start_transfer`, `OpKind`, `OpOutcome`, `OpError`, `Conflict`, `Trash` (port), `Sides`, `JobQueue` | `Engine` (one transfer; split in M2 into `Planner`, `Copier`, `Remover`, `ConflictAsk`, each owning its part of the state), `JobQueue` (per-drive rules) |
+| `archive` | `archive` | `ArchiveIndex`, `open_index`, `browse`, `extract`, `compress`, `ArchiveFormat` | `ArchiveIndex`; the index cache (allowed static) |
+| `compare` | `compare`, `compare_files` | `CompareMode`, `Comparison`, `CompareResult`, `Keep`, `LinkPair`, `link`, `unlink` | `Comparison` (folder compare), `CompareResult` (duplicates, content) |
+| `rename` | `rename` | `RenamePlan`, `RenameProblem`, `execute` | `RenamePlan` |
+| `search` | `search`, `saved_search` | `Search`, `Scope`, `content_search`, `SavedSearch` | `Search` (one running search) |
+| `tags` | `tags` | `TagStore` (port), `TagIndex`, `Tag` | `TagIndex` |
+| `usage` | `disk_usage`, `folder_sizes`, `hash`, `media` | `DiskUsage`, `FolderSizes`, `hash_file`, `MediaInfo` | `DiskUsage` tree |
+| `undo` | `undo` | `UndoEntry`, `UndoStack`, `UndoEntry::from_outcome`, `revert` | `UndoStack`; top of fs (uses transfer, rename, compare) |
+
+Edges inside fs follow the table's order; the M1 changes that make the cycle go are listed in part E.
+
+#### filemar-scenes
+One context per view, each with the same facade shape: a `Model` built from a listing or a scan, a `Scan` input (the
+owned data a worker produces), and the view's pure logic (layout, physics, ray casting, level generation):
+`scape` (`Scene`, `Camera`, layout, flights), `timeline` (`Skyline`, `TimeUnit`), `metro` (`Map`, layout), `fps`
+(`Room`, `Player`, ray), `plat` (`Level`, `Body`, `Terrain`, houses), `space` (rings), `calendar` (`DayCounts`),
+`library` (`Shelves`). A shared `scan` context holds the one scan helper they use (the parallel tree walk with its
+pool, today `scape::scan::POOL`). No scene type has a public field that carries an invariant: `Scene`, `Skyline`,
+`Room`, `Player`, `Body`, `Camera` get private fields and methods (A.3 shows 96 outside uses of `Skyline`'s
+fields).
+
+#### filemar-term
+`Term` (the emulator, owns `Screen`s and `Modes`), `Screen` (`Grid` + cursor + scroll region), `Grid`/`Row`,
+`Parser` (vtparse glue), `Marks`. `Term` today has 20 fields and 51 methods in 3 files; it splits into these
+objects, each owning its state.
+
+#### filemar-core (application model)
+
+| context | facade | objects |
+|---|---|---|
+| `store` | `Store<T>` (load, save, sequence) | `Store` |
+| `settings` | `Settings` (record), `views` (scene preferences), `kinds` (`ViewMode`, `Column`, `IconSizes`, `Theme`, …), `import`/`export` | `Settings` is a persisted record (exception to the field limit, reason: the TOML format is frozen); access rules in B.5 |
+| `session` | `Session`, `WindowSession`, `TabState` | records |
+| `places` | `Favorites`, `RecentFolders`, `History`, `Shelf`, `Stack`, `Sidebar` layout | `History`, `RecentFolders`, `Favorites` (private fields) |
+| `folders` | `FolderView`, `FolderColors`, `FolderApps`, `Zoom` | `FolderViews` (saved views) |
+| `launch` | `LaunchRequest`, `CustomCommand`, `command_line`, `address`, `copy_path` | values |
+| `cloud` | `RsyncPair`, `RememberedServer`, `CloudSettings` | `RsyncPair` |
+| `update` | `check`, `verify`, `Package` | – |
+| `system` | `Platform` and the area traits, `Capabilities`, the OS value types | ports only |
+
+### B.3 Communication patterns
+
+One pattern per kind of collaboration:
+1. **Delegation**: an owner calls its parts' methods. A part's state is reachable only through its methods.
+2. **Context and requests** (part → owner): a part that needs its owner or a sibling gets a context struct with
+   read access to what it may see and a request queue (`ViewCx` + `ListRequest` today in the list; `WinCx` +
+   `WindowRequest` in the window). The owner runs the requests after the part returns. Parts never get `&mut` of
+   their owner.
+3. **Events** (entity → entity): GPUI events (`cx.emit`), subscribed by the owner (`ListEvent` today).
+4. **Workers** (thread → UI): `worker::run`/`run_in`/`run_app` hand one result to a `done` on the UI thread;
+   streams use an owned channel and a pump (the list's `Async`). Workers get owned or immutable inputs.
+5. **Process-wide state**: GPUI globals with private fields and methods (`Shared`, `Keymap`, `Operations`,
+   `Icons`); the allowed statics (rule R8) only where a worker or pre-GPUI code needs them.
+6. **Commands**: `Cmd` → its owner (a column of the command table) → the owner's `CommandTarget` impl (B.4).
+7. **Ports**: core and fs define traits; platform and remote implement them; the app wires them
+   (`filemar_platform::current()`, `filemar_remote::hub()`).
+
+### B.4 The app
+
+#### Layers (top-level modules)
+
+| layer | modules | may use |
+|---|---|---|
+| L0 base | `allocator`, `trace`, `notice`, `worker`, `persist`, `glyphs`, `theme`, `anim` | std, GPUI, core crates |
+| L1 controls | `commands` (registry, keys, keymap), `widgets` | L0 |
+| L2 services | `shared`, `network`, `places`, `tag_index`, `watch`, `remote_files`, `archive`, `compared`, `icons`, `launch`, `update`, `sync`, `ops` | L0–L1, listed L2 edges |
+| L3 features | `list`, `tabs`, `nav`, `find`, `sidebar`, `preview`, `shelf`, `terminal`, `jobs`, `dialogs`, `prefs`, `toolbar`, `drop` | L0–L2, listed L3 edges |
+| L4 window | `app` | L0–L3 |
+| L5 process | `windows`, `runner`, crate root (`main`) | everything |
+
+Allowed same-layer edges (the rest is forbidden): L0 `theme→worker`, `notice→trace`, `persist→notice`,
+`worker→notice`, `anim→theme`; L2 `shared→{places, update, network, tag_index}`, `ops→{compared, archive}`, `sync→ops`
+(today also `ops→sync`: the rsync job body becomes a job closure that `sync` hands to `ops`), `archive→remote_files`; L3
+`list→{drop, icons}`, `tabs→{list, terminal, jobs}`, `prefs→dialogs`, `shelf→drop`, `preview→list` (read-only
+facade). The back edges of A.5 become calls in the other direction: a service emits an event or takes a callback
+the window registers (e.g. `icons→app` becomes an `Icons` event the window subscribes to; `drop→app` becomes a
+`DropTarget` the window hands to the list); `widgets` gets shortcut texts and the reduce-motion flag as parameters
+instead of reading `commands` and `shared`; `notice→windows` becomes a channel the runner drains.
+
+#### The window: Root's parts
+
+`Root` stays the GPUI entity of a window and keeps only three jobs: **composition** (it owns the parts), **render**
+(it lays out the parts' elements and the cached bar views) and **routing** (commands, keys, list events, worker
+results and requests to the part that owns them). Target: about 15 fields and at most 30 methods in one file.
+
+| part | replaces (today's files) | owns | public interface (examples) | collaborators |
+|---|---|---|---|---|
+| `Workspace` | `split`, `split_drop`, `tab_actions`, `tab_sessions`, `half_header`, `focus`, `list_glue`, `mod.rs` (`ensure_list`, `activate_tab`, `list_subs`, `refocus`) | `Tabs`, the lists' subscriptions, `SplitUi` | `active_list`, `shown_lists`, `open_tab`, `activate`, `run_tab(TabCmd)`, `toggle_split`, `focus_half` | `tabs::Tabs`, `list::FileList` |
+| `Navigator` | `navigation`, `address`, `address_go`, `nav_bar`, `chrome`'s `nav` part | the navigation bar state, typed-path completion, history menus | `go`, `go_up`, `history_jump`, `begin_address_edit`, `paste_and_go` | `Workspace` (through `WinCx`), `nav::NavBar` |
+| `Transfers` | `file_ops`, `clipboard`, `undo`, `op_cards`, `ops_view`, `ops_commands`, `transfer_to`, `archive`, `trash`, `dnd`, `remote_clip` | `FileOpsState` split into `UndoStack`, `OpCards`, `OpsDialog`, `StatusMessage` | `paste`, `delete`, `undo`, `redo`, `extract`, `compress`, `transfer_to` | `ops::Operations` global, active list |
+| `CompareSession` | `compare`, `compare_bar`, `compare_result_bar`, `compare_files`, `compare_work` | `CompareState` | `toggle`, `copy_differences`, `bar`, `result_bar` | `Workspace` (the two halves) |
+| `SearchUi` | `find_box`, `filter_field`, `chips` | `find::FindUi` | `focus_search`, `focus_filter`, `chips_bar` | active list |
+| `NavPane` | `sidebar`, `sidebar_menu`, `side_rename`, `side_drag`, `side_row_menu`, `side_empty`, `side_marks`, `volumes`, `items` (row targets) | `sidebar::Sidebar`, pane focus, scroll, rename, width | `pane`, `key`, `row_target`, `rename_row`, `zoom` | `Navigator`, `Transfers` (via requests) |
+| `Frame` | `title_bar`, `frame`, `tab_bar`, `tab_drag`, `overlay`, `chrome` (window state) | window geometry, caption hover, overlay | `title_bar`, `resize_edges`, `full_screen` | `Workspace` (tabs to draw) |
+| `Menus` | `menu_bar`, `toolbar`, `tool_cycle`, `context_menu`, `menu_extras`, `side_row_menu` builders | the open popup, `MenuBarState`, `ToolMenu` | `open(entries, at)`, `menu_bar_key`, `command_bar` | `commands` registry |
+| `Palette` | `palette` | `PaletteUi` | `toggle`, `close`, `action` | `Workspace`, registry |
+| `DialogHost` | `dialog/mod.rs`, `dialog/open.rs` (only the hosting) | the modal stack | `show`, `close`, `is_modal`, `backdrop_click` | – (the opening functions move to their feature's part) |
+| `Terminals` | `terminal`, `terminal_actions` | shell sessions per tab area | `open_shell`, `toggle_shell`, `run(cmd)` | `Workspace` |
+| `ShelfPart` | `shelf/` | `ShelfUi` | `flyout`, `add_selection`, `transfer` | `Transfers` |
+| `PreviewPart` | `preview` | `Previews` | `sync`, `covers_pane`, `run(cmd)` | active list |
+| `StatusBar` | `layout` (status), `update_status`, `settings_notice` | – | `status_bar` | active list, `Transfers` |
+| `ItemActions` | `external`, `folder_open_with`, `tagging`, `saved_searches`, `sync`, `remote_edit`, `remote_connect` | open-with prefetch, custom commands | `open_with`, `run_as_admin`, `terminal_at`, `toggle_tag`, `edit_saved_search` | active list, `DialogHost` |
+| `WindowLink` | `window_ops`, `outside`, `tab_drag_out`, `chrome` (session publish) | the window's session id, carried tabs | `close`, `detach_tabs`, `merge_into`, `publish_session` | `windows`, `runner` |
+
+How a command reaches its owner: the command table gets an `owner` column (`Owner` enum: one variant per part plus
+`List` for the active list's commands and `View` for the active view's). `Root::run_command` checks the overlay and
+the enabled state, then routes with one `match owner` to the part's `CommandTarget`:
+
+```rust
+pub(crate) trait CommandTarget {
+    /// Runs `cmd`; only called for commands whose owner is this part.
+    fn run(&mut self, cmd: Cmd, wcx: &mut WinCx<'_>);
+    /// Enabled and checked state; `None`: not decided here (the default rules apply).
+    fn state(&self, cmd: Cmd, wcx: &WinRead<'_>) -> Option<CmdState>;
+}
+```
+
+`WinCx` carries `&mut Window`, `&mut Context<Root>`, read access to the `Workspace` (active list, tabs) and a
+`Vec<WindowRequest>` (`Navigate`, `OpenTab`, `ShowDialog`, `FocusList`, `Notify`, …) that `Root` runs afterwards.
+Worker results come back through `Root::deliver(Owner, Msg)`. The 245-row table gets one new value per row; the
+`command_state` chain of eight `*_command_enabled` calls and the 68-arm `run_command` match go away.
+
+Why not GPUI actions with key contexts: the registry already feeds menus, palette, tooltips and user-defined
+shortcuts with one keymap and the typed `Key` (A9); GPUI actions would add a second keymap and a second dispatch
+whose target depends on the focus tree, while filemar's commands target the pane with the keyboard focus or the
+navigation pane's row explicitly. Key contexts would duplicate the existing "plain key never fires while typing"
+rule.
+
+Why parts are plain structs, not entities: a part as an entity would need its own subscriptions and would make every
+cross-part call an event; the cached bar views already give per-bar invalidation. Parts that render on their own
+surface and run their own animations (palette, dialogs, menus) are or stay entities already.
+
+#### The file list
+
+`FileList` stays the GPUI entity of one tab's list (render, the `Async` pump, `ListEvent`s, focus) and becomes a
+composition. Target: about 12 fields, at most 30 methods in one file.
+
+| part | owns (today's fields) | interface (examples) | today's files |
+|---|---|---|---|
+| `ListCore` (exists, fields private) | place, mode, and the parts below | through `ViewCx`/`ListInfo` | `core.rs` |
+| ↳ `Content` | `listing`, `names`, `content_version`, `index_epoch`, `load_generation`, `icon_generation` | `index_stamp`, `accepts`, `resolve`, `set_listing` | `content.rs` |
+| ↳ `Shown` | `view` (shown order), `sort`, `show_hidden`, `view_version` | `order`, `resort`, `view_stamp` | `core.rs`, `built.rs`, `mod.rs` |
+| ↳ `Selection` (exists) + `DeepSelection` | `sel`, `deep` | as today, private fields | `selection.rs`, `deep.rs` |
+| ↳ `Viewport` | `layout`, `origin`, `body`, `scroll`, `drop_row`, `drag_tick`, `inactive`, `keyboard_focus` | `row_at`, `grid_hit`, `scroll_to`, `drag_scroll` | `layout.rs`, `scroll.rs`, `grid.rs` |
+| `Browsing` | `loader`, `reloading`, `stale`, `error`, `message`, `cache`, `unloaded`, `removed`, `reselect`, `rename_after_reselect`, `shown_at`, `disk` | `navigate`, `refresh`, `receive_listing`, `stash`, `unload`, `status` | `nav.rs`, `receive.rs`, `budget.rs`, `loader.rs`, `show.rs` |
+| `Grouping` | `group_by`, `groups`, `type_groups`, `group_rows`, `grouped`, `folders` | `sync`, `rows`, `paint_heads` | `groups.rs` |
+| `Finding` | `find`, `find_timer`, `saved_scope`, `search` (results) | `set_text`, `submit`, `start_search`, `receive_search`, `in_saved_search` | `filtering.rs`, `search.rs`, `search_live.rs`, `saved_view.rs` |
+| `Decorations` | `labels`, `colors`, `locations`, `net`, `cloud`, `tags`, `summaries`, `unreachable` | `colors_outdated`, `tag_masks`, `selection_summary` | `colors.rs`, `tags.rs`, `summary.rs`, `unreachable.rs` |
+| `Extras` | `sized` (folder sizes), `media`, `compare` (marks), `compared`, `cut`, `trash`, `tagged` | `folder_size`, `media_info`, `compare_mark`, `in_trash` | `folder_sizes.rs`, `media.rs`, `compare.rs`, `compare_view.rs`, `drag.rs`, `trash.rs`, `tag_view.rs` |
+| `Interaction` | `type_ahead`, `rename`, `file_drag`, `drop_folder`, pointer state | `key_down`, `mouse_down`, `begin_rename`, `drop_target` | `keys.rs`, `pointer.rs`, `rename.rs`, `ops_api.rs` |
+| `ViewStates` (exists, fields private) | the eight view states | `with_view`, `read_view` | `view_states.rs`, `view.rs`, `view_cx.rs` |
+
+The views: each view state becomes a composition in its own module with leaf files, built from shared parts in
+`list::view_parts`: `ScanSlot<T>` (scan job, model, refresh count, stale flag; today's `ScanJob<T>` plus the four
+fields every view repeats), `Glide` camera, `Picks` (picked, cursor, anchor, repick), `Hover` (hovered, tip),
+`HitMap` (area, scroll, hits), `DropState` (drop, press). What remains per view is its painter, its input mapping
+and the scene model from filemar-scenes. Example `Plat` (49 fields today): `Level` session (`level`, `part`,
+`built`, `folder`, `came_from`, `start_at`, `seed`, `cave`, `house`), `PlayerControl` (`body`, `held`, `pressed`,
+`run`, `last`, `auto`, `pending_use`, `pose`, `typed`), `PlatCamera` (`cam`, `cam_at`, `transition`), `Backpack`
+(`backpack`, `discarding`, `thumbs`, `thumbs_for`, `stacks`, `fanned`), `PlatHud` (`hud`, `toast`, `overlay`,
+`visited`, `rang`), `PlatCanvas` (`canvas`, `image`, `area`, `px`, `draws`, `house_draws`, `theme`, `theme_for`),
+`ScanSlot` (`scan`, `live`, `groups`, `groups_for`).
+
+Views keep calling into the list only through `ViewCx` (read `ListInfo`, write `ListRequest`s), as today.
+
+#### Services and feature UIs
+
+Same treatment, one object per responsibility: `Tabs` (64 methods) → `Tabs` (the ordered collection and the active
+index), `TabGroups`, `ClosedTabs`, `TabBar` (layout and animation, today `BarState` with 17 public fields);
+`Operations` → `Operations` (queue facade) with `TaskList`, `OpHistory`, `Progress`; `ops::Task` (29 fields) →
+`Task` with `TaskProgress`, `TaskConflicts`; `TextInput` (44 methods) → `TextInput` with `EditBuffer`
+(`text_history` exists), `Selection`, `Scroll`; `SettingsDialog` (33 fields) → one object per page (pages exist as
+files already) and a `PageHost`; `Properties`, `SavedSearchDialog`, `BatchRename` → model + view; `TermSession` →
+session + `TermView`; `Icons` → cache + worker pool; `Shared` → see B.5.
+
+### B.5 One mechanism per concern
+
+| concern | the one mechanism | checked by |
+|---|---|---|
+| background work | `worker::run`/`run_in`/`run_app`/`spawn`, streams through an owned channel and pump; long-lived service threads through a new `worker::service(name, f)` | R10 (thread spawns only in `worker.rs`, the platform adapters and the core pools) |
+| errors | `io::Error` with translated text; typed enums per area whose `Display` uses `t()`; one per-path `OpError` | review |
+| cancellation | `Control` and `Cancelled` | review |
+| commands and keys | registry `Cmd` → owner → `CommandTarget`; keys as `commands::key::Key` | R11 (`Key::of`), review |
+| settings | read: `Shared::settings(cx) -> &Settings`; write: `Shared::change_settings(cx, |s| …)`, which saves and bumps the version; `Shared`'s fields private | R11 (`update_global::<Shared` only in `shared.rs`) |
+| logging | `trace` (start/exit/timing) and a `log` function next to it; no `eprintln!` elsewhere | clippy `print_stderr` |
+| i18n | message ids with `t`/`tf!`/`tn!`/`tr_mark!` from filemar-i18n's runtime | the i18n check |
+| platform access | `filemar_platform::current()` (app only), ports passed to core | review |
+
+### B.6 Platform and remote
+
+- platform: `lib.rs` is the facade (`current()`, `ui_thread()`, `place_rules()`, `WindowChrome`); `common/` holds what
+  both adapters share (`capture`, `unsupported`, `temp`, `trash_folder`, `thumbnail` gate, `image_util`,
+  `virtual_folders`, `cloud_clients`, socket helpers); `linux/` and `windows/` each hold one `Native` adapter whose
+  area impls implement core's `system` traits and fs's ports. Edges: facade → adapters, adapters → common, common →
+  core/fs; never adapter → facade. The 24 statics stay (OS registration flags, caches, the COM thread_local), each
+  in the allow list with its reason.
+- remote: `lib.rs` facade (`hub()`, `Env`); `pool` (the `Hub` implementing `RemoteHub`), `sftp`, `ftp` (each
+  implementing `RemoteFs`), `runtime` (the tokio runtime), `common` (shared helpers). The two statics (`HUB`,
+  `RUNTIME`) stay allowed.
+
+---
+
+## C. Rules (checkable)
+
+| id | rule | number | how it is checked |
+|---|---|---|---|
+| R1 | Crate edges only as in B.1; module edges only downward by layer (B.2 orders for fs/core, B.4 layers for the app) or to a listed same-layer edge or to the module's own children | – | arch check: `crate-edge`, `edge` |
+| R2 | No cycle between top-level modules of a crate, nor between the direct children of one module | 0 cycles | arch check: `cycle` |
+| R3 | An inherent `impl T` only in the file that defines `T` | 0 | arch check `impl-outside`; clippy `multiple_inherent_impl` |
+| R4 | An object (struct with an inherent `&mut self` method) has only private fields; a record (all fields non-private) has no `&mut self` methods; no struct mixes private and non-private fields | 0 | arch check `open-object`; clippy `partial_pub_fields` |
+| R5 | An object's private fields are reachable only from its own file: a file that defines an object declares no child modules (facade `mod.rs` files define no objects) | 0 | arch check `object-with-children` |
+| R6 | Size: fields per struct ≤ 12; inherent methods per type ≤ 30; lines per file ≤ 600 (aim 400; > 400 is reported, not failed) | 12 / 30 / 600 | arch check `type-fields`, `type-methods`, `file-lines` |
+| R7 | Visibility: the app crate uses no bare `pub`; library crates declare `pub mod` only for facades (top-level contexts) and `pub` items only where re-exported from a facade | – | rustc `unreachable_pub`; arch check `pub-mod` |
+| R8 | Statics (`static`, `thread_local!`) only from the allow list, each with a reason | today's 78, no new | arch check `static` |
+| R9 | Uses of an object's non-private field outside its module subtree | 0 | arch check `open-field-use` (falls to 0 with R4) |
+| R10 | Threads are started only in `worker.rs`, the platform adapters, the remote runtime and the core pools | – | arch check `thread` |
+| R11 | Settings are written only through `Shared::change_settings` (`update_global::<Shared` only in `shared.rs`) | – | arch check `settings-write` |
+| R12 | Every `#[allow]` says why | – | clippy `allow_attributes_without_reason` |
+| R13 | No `eprintln!` outside `trace` | – | clippy `print_stderr` |
+
+Exceptions (each with a reason; the check reads them from its rules file):
+- `core::settings::Settings` fields (68): persisted record, the TOML format is frozen. Same for `Session`,
+  `TabState`, `WindowSession`, `FpsKeys`, `PlatKeys` and the theme color records (`ScapeColors` 36, `MetroColors`,
+  `SkyColors`, `LibraryColors`): records, not objects.
+- Generated or table data (`commands::table::COMMANDS`) is not limited by R6.
+- `WindowChrome` stays in the platform crate (B.1).
+
+## D. Enforcement
+
+### The architecture check
+
+A new workspace crate `crates/filemar-arch` (binary `filemar-arch`, no dependencies, `publish = false`, not a default
+member), run before each commit next to clippy and the i18n check:
+
+```sh
+cargo run -p filemar-arch -- check        # fails on any violation that is not in the baseline, or above its count
+cargo run -p filemar-arch -- baseline     # rewrites the baseline after violations were removed (never raises a count)
+cargo run -p filemar-arch -- report       # the measurements of part A (types, spread, edges, statics)
+```
+
+How it works:
+- A small Rust lexer (comments, nested block comments, strings, raw strings, byte strings, chars versus lifetimes) and
+  an item-level parser: `mod`, `struct`/`enum`/`union` with field visibilities, `impl` (generics, `for`, the self
+  type's last segment), `fn` in impls with the receiver, `static`, `thread_local!`, `use` trees, `crate::`,
+  `super::`, `self::` and `filemar_*::` paths, field accesses. Both sides of a `cfg` are read. Module paths come from
+  file paths (the repository uses no `#[path]`; the check fails if one appears). Files stay under 400 lines each
+  (lexer, parser, model, rules, checks, baseline, report).
+- Rules file `crates/filemar-arch/rules.txt`: the limits, the crate edges, the layers per crate and allowed
+  same-layer edges, the allowed statics and thread files with reasons, the exceptions with reasons, and the clean
+  areas.
+- Baseline file `crates/filemar-arch/baseline.txt`: one line per violation key with a count
+  (`impl-outside  filemar::app::Root  crates/filemar/src/app/tab_bar.rs  9`). `check` fails on a key that is not in the
+  baseline or whose count went up, and lists file and line. A count that went down is reported, so the baseline is
+  lowered in the same commit.
+- Clean areas: `clean filemar::list::selection` lines in the rules file. A violation inside a clean area fails even if
+  the baseline has it, and a baseline line inside a clean area is an error. A migrated area is added here, so it
+  stays clean.
+- Starting state: the baseline is generated at M0 from the code as it is then (today that means 248 spread impls in
+  their files, 86 mixed structs, 71 open objects, 50 objects with children, 78 statics, the cycles and back edges of
+  A.5, the size breaches of A.2 and the open-field uses of A.3; the exact line count comes with M0).
+
+### Lints
+
+- Workspace `[workspace.lints]` with `lints.workspace = true` in every crate: rust `unreachable_pub = "warn"`; clippy
+  `multiple_inherent_impl`, `partial_pub_fields`, `allow_attributes_without_reason`, `print_stderr` at `warn`.
+- Clippy stays warning-free, so where a lint would fire on unmigrated code, that top-level module gets a module-level
+  `#![allow(clippy::multiple_inherent_impl, reason = "architecture baseline, step M7")]`; the migration step removes
+  it. `unreachable_pub` is applied to the whole app crate at once in M5 (machine-applicable `pub` → `pub(crate)`),
+  and to each library crate in its step.
+
+## E. Migration plan
+
+Order: leaves up. Each step is one or more commits; each commit builds, keeps behavior, passes fmt, clippy, the i18n
+check and the architecture check, and lowers the baseline. Bugs found get their own commit; product decisions are
+noted here, not built. The platform crate gets the Windows cross-check whenever it changes. Performance: hot paths
+(sort, filter, paint, watcher batches) keep their data layout; parts are fields, not boxes; accessors are inlined.
+
+| step | substeps (one commit each unless noted) | size | risk | leaves the baseline |
+|---|---|---|---|---|
+| M0 | `filemar-arch` crate (lexer, parser, rules, checks, baseline, report); rules file; baseline; workspace lints with module allows; CLAUDE.md command list gets the check | M (~1.6k lines) | low | – |
+| M1 | core cycles: (a) `ViewMode`, `Column`, `IconSizes` to `settings::kinds` leaf used by `folder_view`/`zoom`, which take values instead of `Settings`; (b) `Files`, `FileIdentity`, `remove_entry` from `file_ops` to `vfs`; (c) `UndoEntry` built in `undo` from `OpOutcome` (no `file_ops→undo`); (d) `vfs::resolve` up into `file_ops` (`Sides`); (e) `RemotePath` into a `remote::url` leaf below `place`; archive names by extension into `place`; `NEEDS_HOST` into `remote`; (f) upward `super::` uses in `file_ops`, `archive`, `listing` replaced by sibling or facade paths | S–M | low | core `cycle`, `edge` |
+| M2 | core objects: (a) `Term` → `Term`, `Screen`, `Grid`, `Parser`, `Modes`; (b) `Engine` → `Planner`, `Copier`, `Remover`, `ConflictAsk`; (c) `scape::Scene` (6 files), `Room`, `Row`, `ArchiveIndex`, `CursorShape` impls into their files; (d) core open objects (25) → private fields with methods (`Skyline`, `Player`, `Body`, `Camera`, `History`, `CompareResult`, …); (e) objects with children (15) into leaf files, facade `mod.rs`; (f) `pub mod` only for facades, `unreachable_pub` on core | L | medium (Term, Engine) | core: all kinds |
+| M3 | crate splits, each mechanical with path renames and a string-literal comparison: (a) i18n runtime into filemar-i18n; (b) filemar-term; (c) filemar-fs; (d) scene preferences into `settings::views`, then filemar-scenes; (e) OS ports into `core::system` | L (mechanical) | low–medium (build scripts, the catalogs' embedding) | `crate-edge` |
+| M4 | platform: `common/`, no adapter → facade edge, `pub` minimal, statics with reasons; remote: same | S–M | low (Windows cross-check) | platform, remote |
+| M5 | app base: (a) `pub` → `pub(crate)` crate-wide, `unreachable_pub` on; (b) back edges of L0/L1 (`anim→shared`, `theme→widgets`, `widgets→shared/commands`, `commands→widgets`, `notice→windows`); (c) `Shared` private fields, `settings()`/`change_settings()` (62 write sites, 177 reads); (d) direct thread spawns through `worker` (35 files); (e) `eprintln!` through `trace` | M (wide, mechanical) | low–medium | app L0–L1, `settings-write`, `thread` |
+| M6 | services and feature UIs, one per commit: `ops` (`Operations`, `Task`), `icons`, `tabs` (`Tabs`, `TabBar`, `ClosedTabs`, `TabGroups`), `terminal`, `widgets::TextInput`, `widgets::PopupMenu`, `dialogs` (`Properties`, `SavedSearchDialog`, `BatchRename`), `prefs` (`SettingsDialog` and its pages), `preview`, `shelf`, `sidebar`, `nav`, `jobs`, `sync`, `update`, back edges of L2/L3 (`icons→app`, `drop→app`, `ops→list`, `compared→list`, `tabs→windows`, `watch→app`, …) | L | medium | app L2–L3 |
+| M7 | the list: (a) `ListCore` → `Content`, `Shown`, `Viewport`, private fields (349 outside uses); (b) `Browsing`; (c) `Grouping`; (d) `Finding`; (e) `Decorations`; (f) `Extras`; (g) `Interaction`; (h) `view_parts` (`ScanSlot`, `Glide`, `Picks`, `Hover`, `HitMap`, `DropState`); (i–p) one view per commit: library, calendar, space, metro, timeline, fps, scape, plat; (q) `FileList` facade, the `list` submodule cycle gone | XL | high: the hot paths (paint, sort, filter, watcher) and the indices' stamps | `filemar::list` |
+| M8 | the window: (a) `owner` column, `CommandTarget`, `WinCx`, `WindowRequest`, `Root::deliver`; then one part per commit, smallest first: `StatusBar`, `PreviewPart`, `ShelfPart`, `Palette`, `SearchUi`, `CompareSession`, `Terminals`, `ItemActions`, `DialogHost`, `Menus`, `Frame`, `NavPane`, `Navigator`, `Transfers`, `WindowLink`, `Workspace`; (z) `Root` composition, render, routing only | XL | high: command enablement, focus, menus | `filemar::app`, `windows`, `runner` |
+| M9 | this document final; CLAUDE.md's structure sections replaced by a summary of B and C; one test plan section per area, ordered by risk | S | – | – |
+
+Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
+`done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
+`done-arch-window` (M8), `done-arch` (M9).
+
+Out of scope: GPUI/maynard and everything in `3rdparty/`; behavior, UI and texts; persisted formats (settings,
+session, stores, the update manifest); new dependencies; performance work beyond holding the targets; the scripts
+(only the 600-line rule applies to them); the open product decisions of the earlier review.
+
+Risks and how they are contained:
+- Hot paths in M7: before and after each list substep the user measures the targets on the Linux machine (first
+  rows, sort, filter per keystroke, frames, watcher batch); the plan does not change data layout, only ownership.
+- Command routing in M8: one part per commit; each commit's test plan names the commands it moved.
+- Crate splits in M3: the `.po` embedding moves crates; the i18n check and a release build run after it.
+- Wide mechanical renames (M3, M5): the string literals of every changed file are compared before and after.
