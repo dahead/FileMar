@@ -69,9 +69,11 @@ impl<'a> Engine<'a> {
     pub(super) fn top_level(&mut self, src: &Path, target: &Path, i: usize) {
         let Some(meta) = self.source_entry(src) else { return };
         let (Some(_), Some(name)) = (self.cx.pair.src.parent(src), src.file_name()) else {
+            self.done_uncopied(Some(i), Totals::default);
             return self.outcome.error(src, t("ops.cannot_copy_move_root"));
         };
         if self.planner.inside_itself(self.cx.pair, src, &meta, target) {
+            self.done_uncopied(Some(i), Totals::default);
             return self.outcome.error(src, t("ops.cannot_copy_move_folder"));
         }
         if self.planner.same_folder(self.cx.pair, src, target) {
