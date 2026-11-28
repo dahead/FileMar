@@ -458,6 +458,44 @@ Suggestion:
   extras (file identity, `CopyFileEx`, trash, undo) become optional capabilities of the local implementation.
 - At least: one generic free-name function over `OsStr` with an `exists` callback, and the suffix as an i18n id.
 
+Design (2026-11-28; tag `pre-a7` before it):
+- `vfs` module in core: `trait Vfs` (`list` with a visitor and `&Control`, `stat` without following links,
+  `open_read`, `create` (a new file, `VfsWriter` with `finish` / `abort`; dropped without `finish` it removes the
+  partial file), `make_dir`, `rename` (to a missing name; `CrossesDevices` means copy + delete), `replace`,
+  `remove(path, kind)`, `set_modified`, and path arithmetic `join` / `parent` / `same_path` / `is_under`, so
+  server paths keep `/` and local ones `PathCase`). Paths stay `&Path` in filemar's own text form (local byte-exact,
+  a server path as `sftp://user@host:port/…`), the form operations, outcomes, conflicts and undo already carry.
+  `Entry` holds the local `std::fs::Metadata` (what `Files` takes, so no second stat) or a server `ItemMeta`.
+- `LocalFs { files: Arc<dyn Files>, case }`: each method is the std call used today; its fast paths are its
+  `Files` (identity, `copy_file` with tick and cancel, links, folder metadata, unlock), reached through
+  `Vfs::local() -> Option<&LocalFs>`. Deviation from "optional capabilities": a concrete `LocalFs` rather than a
+  `dyn` trait, as there is one local implementation whose capabilities already are a trait object.
+  `RemoteVfs` wraps `RemoteFs` (replacing `remote::Endpoint`) and remembers each folder's listing once per
+  operation, so a server folder is still listed once (count, then walk). A resolver picks each side's `Vfs`.
+- One engine, `file_ops/engine/`: the local engine's rules on a `Pair { src, dst }` of file systems. When both
+  sides are this computer the calls are today's, word for word (same `Files::copy_file` arguments, same folder
+  order), so copy speed stays. Across file systems it streams in 256 KiB chunks. Rename first only on the same file
+  system; identity checks (same file, into itself through links) only locally, otherwise by text. Trash and the
+  undo entry stay local-only.
+- One `free_name(name: &OsStr, is_dir, mark: Option<CopyMark>, exists)`; the copy mark from the new id
+  `ops.copy_name` (en "{} - Copy", de "{} - Kopie"), split at `{}` without allocating; keep-both "(2)" stays
+  unlocalized; `has_copy_mark` also knows the current language's mark.
+- Q14 (the A3 row "item paths of operations"): `ItemPath { Local(LocalPath), Remote(RemotePath) }` in `OpRequest`;
+  `involves_server`, the job card's local paths, into-itself, the conflict card's content compare and the inline
+  rename ask the typed path or the place instead of the text.
+- Steps, each keeping copy, move, delete, rename and undo working: (1) `vfs` unused; (2) free name and the
+  localized mark; (3) engine added unused, `OpContext.hub`; (4) server operations switch, `remote/transfer.rs` and
+  `endpoint.rs` go; (5) local copy switches; (6) local move and undo's `move_as`, old engine files go; (7) delete;
+  (8) leftovers (one path in `run`, counting for the job queue and compress on the engine); (9–10) Q14.
+- Behavior that changes for server places, because they now follow the local engine's rules (A7's purpose; to
+  be confirmed in testing, each can be reverted): a move within one server merges folders and asks about conflicts
+  instead of failing with "target exists"; a server root as a source is refused like a local root; uploading a
+  pipe, socket or device is reported instead of blocking; deleting on a server counts items with a scanning phase;
+  temporary names end in `.tmp` instead of `.part`. A German UI copies in place as "- Kopie".
+- Risks: the largest change of the review. Checked per commit with clippy, the Windows cross check of the platform
+  crate (it compiles core for Windows) and by reading the switched path against the old one; copy speed only on
+  the user's Linux hardware.
+
 ### A8 – Path comparison goes through lossy strings
 
 Finding:
