@@ -887,3 +887,9 @@ marked (W).
     Update now with progress, Cancel (the version stays available), Skip, a source that does not answer (the check
     goes on with the others; a second check does not ask it again until it returns), restart into the new version;
     a package manager's install only points to the new version – **as before**.
+- Process level (`runner`, M6s1):
+  - [ ] Tray icon on and off in the settings, minimize to the tray and click the icon (the windows come back, the one
+    used last has the focus), the tray menu's New window and Exit, start minimized into the tray, close the last
+    window with "run in background", a second filemar process (tabs dragged between them, "Move to window" lists
+    its windows, the last window's tabs given away ends the process once they arrived), Quit when finished with a
+    copy running – **as before**.

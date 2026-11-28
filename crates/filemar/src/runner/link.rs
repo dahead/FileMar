@@ -10,19 +10,19 @@ pub(crate) struct ThisProcess;
 
 impl Process for ThisProcess {
     fn windows_changed(&self, cx: &mut App) {
-        super::windows_changed(cx);
+        super::state::windows_changed(cx);
     }
 
     fn focus_changed(&self, cx: &mut App) {
-        super::refresh_peers(cx);
+        super::state::refresh_peers(cx);
     }
 
     fn peer_windows(&self, cx: &App) -> Vec<PeerWindow> {
-        super::peer_windows(cx).to_vec()
+        super::state::peer_windows(cx).to_vec()
     }
 
     fn save_session(&self, cx: &mut App) {
-        crate::windows::session::collect(super::hidden_sessions(cx), cx);
+        crate::windows::session::collect(super::state::hidden_sessions(cx), cx);
         crate::shared::Shared::save_session(cx);
     }
 

@@ -11,7 +11,6 @@ cycle filemar::list::plat 13
 cycle filemar::list::scape 13
 cycle filemar::list::space 6
 cycle filemar::list::timeline 11
-cycle filemar::runner 6
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/day_list.rs 7
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/grid.rs 7
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/input.rs 6
@@ -240,7 +239,6 @@ mixed-fields filemar::LookState 5
 mixed-fields filemar::Marks 1
 mixed-fields filemar::Order 1
 mixed-fields filemar::Painter 2
-mixed-fields filemar::Peers 3
 mixed-fields filemar::PointerState 6
 mixed-fields filemar::Rename 2
 mixed-fields filemar::Results 10
@@ -279,7 +277,6 @@ open-object filemar::DeepSelection 1
 open-object filemar::Effects 2
 open-object filemar::ListCore 24
 open-object filemar::Painter 2
-open-object filemar::Peers 3
 open-object filemar::PointerState 6
 open-object filemar::Root 2
 open-object filemar::ScrollState 4

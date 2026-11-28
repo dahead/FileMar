@@ -2,7 +2,8 @@
 //! administrator rights or into a downloaded update (both save the whole session first), and what happens at the
 //! exit itself: the session and settings are written, the tray icon goes, the other processes are told.
 
-use super::Runner;
+use super::peers::Peers;
+use super::state::{self, Runner};
 use crate::app::Root;
 use crate::shared::Shared;
 use crate::window_list::Windows;
@@ -56,13 +57,28 @@ pub(super) fn cancel_and_quit(cx: &mut App) {
     .detach();
 }
 
+/// The process ends when its last window is gone (merged into another process' window) and none waits in the tray –
+/// once the other process has the tabs (if they come back, they open here again), and after the file operations:
+/// a copy cut off by the exit would leave a truncated file under its final name.
+pub(super) fn last_window_gone(cx: &mut App) {
+    let waiting = Runner::try_get(cx).is_some_and(|r| r.has_hidden() || r.peers().is_some_and(Peers::is_giving));
+    if !cx.windows().is_empty() || waiting {
+        return;
+    }
+    if crate::ops::Operations::get(cx).tasks().active_count() > 0 {
+        exit_when_done(cx);
+    } else {
+        quit(cx);
+    }
+}
+
 /// Quits as soon as no file operation runs any more. An operation that waits for the user (paused, held, a conflict)
 /// never ends on its own: without any window (the last one went to another process) one opens with its card.
 pub(super) fn exit_when_done(cx: &mut App) {
-    let Some(runner) = cx.try_global::<Runner>().is_some().then(|| cx.global_mut::<Runner>()) else {
+    let Some(runner) = Runner::try_get_mut(cx) else {
         return quit(cx);
     };
-    if std::mem::replace(&mut runner.exit_when_done, true) {
+    if runner.begin_exit_when_done() {
         return;
     }
     cx.spawn(async move |cx| {
@@ -86,7 +102,7 @@ pub(super) fn exit_when_done(cx: &mut App) {
 
 /// No window is left to decide about operations that wait for the user: a window opens with their cards.
 fn ask_in_window(cx: &mut App) {
-    let hidden = Runner::try_get(cx).is_some_and(|r| !r.hidden.is_empty());
+    let hidden = Runner::try_get(cx).is_some_and(Runner::has_hidden);
     if !cx.windows().is_empty() || hidden {
         return;
     }
@@ -103,11 +119,11 @@ pub(super) fn quit(cx: &mut App) {
 /// icon goes, the other filemar processes are told. A watchdog ends a hanging exit (`trace`).
 pub(super) fn exiting(cx: &mut App) {
     let watch = crate::trace::ExitWatch::start();
-    windows::session::collect(super::hidden_sessions(cx), cx);
+    windows::session::collect(state::hidden_sessions(cx), cx);
     Shared::finish(cx);
     watch.step("session and settings saved");
-    let (tray, peers) = match cx.try_global::<Runner>().is_some().then(|| cx.global_mut::<Runner>()) {
-        Some(r) => (r.tray.take(), r.peers.take()),
+    let (tray, peers) = match Runner::try_get_mut(cx) {
+        Some(r) => (r.take_tray(), r.take_peers()),
         None => (None, None),
     };
     drop(tray);
@@ -131,7 +147,7 @@ impl Handoff {
     /// Collects every window's state now. Runs deferred (see [`restart_elevated`]), so no window is in the middle
     /// of an update and every one can be read.
     fn collect(cx: &mut App) -> Handoff {
-        windows::session::collect(super::hidden_sessions(cx), cx);
+        windows::session::collect(state::hidden_sessions(cx), cx);
         let shared = Shared::get(cx);
         if shared.is_separate() {
             let path = filemar_core::session::Session::handoff_path(shared.config_dir(), std::process::id());

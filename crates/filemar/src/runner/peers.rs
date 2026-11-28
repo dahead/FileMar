@@ -4,11 +4,11 @@
 //! of them shows the gap there and lands in it, like between windows of one process (`peer_answers.rs`). Requests
 //! go out on one worker thread, so the UI never waits for another process.
 
-use super::{Inbound, Inbox};
 use crate::window_list::{GroupCmd, PeerWindow, TabBundle};
 use filemar_platform::peers::{self, PeerServer};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
 use std::time::Duration;
 
@@ -50,6 +50,9 @@ pub(crate) enum PeerAnswer {
     Windows(Vec<PeerWindow>),
 }
 
+/// Hands a [`PeerEvent`] to the UI thread; called from the server's and the worker's threads.
+pub(crate) type PeerSink = Arc<dyn Fn(PeerEvent) + Send + Sync>;
+
 /// Results of the worker for the UI thread.
 pub(crate) enum PeerEvent {
     /// A request from another process; the answer goes back through the sender.
@@ -77,25 +80,26 @@ pub(crate) struct Peers {
     _server: PeerServer,
     jobs: Sender<Job>,
     /// The other processes' windows, refreshed when a window gets the focus or a peer announces a change.
-    pub(crate) windows: Vec<PeerWindow>,
+    windows: Vec<PeerWindow>,
     /// The peer that shows the gap for a tab drag of this process.
-    pub(crate) hover: Option<u32>,
+    hover: Option<u32>,
     /// Tabs given to other processes that have not arrived or come back yet: the process does not quit before.
-    pub(crate) giving: usize,
+    giving: usize,
 }
 
 impl Peers {
-    pub(crate) fn start(config_dir: PathBuf, inbox: Inbox) -> Option<Peers> {
+    /// Joins the other filemar processes; `sink` takes what the others ask and what the worker learns.
+    pub(crate) fn start(config_dir: PathBuf, sink: PeerSink) -> Option<Peers> {
         let dir = config_dir.join("peers");
         let mut server = PeerServer::start(filemar_core::APP_NAME, &dir)
             .map_err(|e| crate::trace::log(&format!("no tab exchange with other filemar processes: {e}")))
             .ok()?;
-        let requests = inbox.clone();
+        let requests = sink.clone();
         server.serve(move |message| {
             let answer = match serde_json::from_slice::<PeerRequest>(&message) {
                 Ok(request) => {
                     let (tx, rx) = sync_channel(1);
-                    let _ = requests.unbounded_send(Inbound::Peer(PeerEvent::Request(request, tx)));
+                    requests(PeerEvent::Request(request, tx));
                     rx.recv_timeout(ANSWER_TIMEOUT).unwrap_or_default()
                 }
                 Err(_) => PeerAnswer::Done,
@@ -103,8 +107,41 @@ impl Peers {
             serde_json::to_vec(&answer).unwrap_or_default()
         });
         let (jobs, rx) = channel();
-        crate::worker::service("peer-requests", move || work(dir, rx, inbox)).ok()?;
+        crate::worker::service("peer-requests", move || work(dir, rx, sink)).ok()?;
         Some(Peers { _server: server, jobs, windows: Vec::new(), hover: None, giving: 0 })
+    }
+
+    /// The other processes' windows as last learned.
+    pub(crate) fn windows(&self) -> &[PeerWindow] {
+        &self.windows
+    }
+
+    /// Keeps the other processes' windows `list`; false when they did not change.
+    pub(crate) fn set_windows(&mut self, list: Vec<PeerWindow>) -> bool {
+        if self.windows == list {
+            return false;
+        }
+        self.windows = list;
+        true
+    }
+
+    /// The peer showing the gap for this process' tab drag.
+    pub(crate) fn hover(&self) -> Option<u32> {
+        self.hover
+    }
+
+    pub(crate) fn set_hover(&mut self, pid: Option<u32>) {
+        self.hover = pid;
+    }
+
+    /// Tabs given to other processes are still on their way: the process does not quit yet.
+    pub(crate) fn is_giving(&self) -> bool {
+        self.giving > 0
+    }
+
+    /// Tabs given to another process arrived there or came back.
+    pub(crate) fn gave(&mut self) {
+        self.giving = self.giving.saturating_sub(1);
     }
 
     pub(crate) fn refresh(&self) {
@@ -155,7 +192,7 @@ fn latest_hovers(jobs: Vec<Job>) -> Vec<Job> {
     jobs.into_iter().enumerate().filter(|(i, _)| !outdated(*i)).map(|(_, j)| j).collect()
 }
 
-fn work(dir: PathBuf, rx: Receiver<Job>, inbox: Inbox) {
+fn work(dir: PathBuf, rx: Receiver<Job>, sink: PeerSink) {
     let ask = |pid: u32, request: &PeerRequest| -> Option<PeerAnswer> {
         let message = serde_json::to_vec(request).ok()?;
         match peers::request(filemar_core::APP_NAME, pid, &message) {
@@ -166,9 +203,7 @@ fn work(dir: PathBuf, rx: Receiver<Job>, inbox: Inbox) {
             }
         }
     };
-    let event = |e: PeerEvent| {
-        let _ = inbox.unbounded_send(Inbound::Peer(e));
-    };
+    let event = |e: PeerEvent| sink(e);
     while let Ok(first) = rx.recv() {
         let jobs: Vec<Job> = std::iter::once(first).chain(rx.try_iter()).collect();
         let jobs = latest_hovers(jobs);
