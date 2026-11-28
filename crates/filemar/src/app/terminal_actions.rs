@@ -26,7 +26,7 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         if let Some(s) = session {
-            let focus = s.read(cx).focus.clone();
+            let focus = s.read(cx).focus_handle().clone();
             window.focus(&focus, cx);
         }
     }
@@ -34,11 +34,11 @@ impl Root {
     /// A new shell tab right of the active tab (in its group; behind its split view and the pinned tabs), showing
     /// `session`.
     fn insert_shell_tab(&mut self, session: Entity<TermSession>, window: &mut Window, cx: &mut Context<Self>) {
-        let dir = session.read(cx).folder().into_path_buf();
+        let dir = session.read(cx).shell().folder().into_path_buf();
         let group = self.tabs.strip().active_tab().group().map(str::to_owned);
         let at = self.tabs.open(dir, Some(self.tabs.strip().active() + 1), group, false);
         let terms = self.tabs.strip_mut().tab_mut(at).terms_mut();
-        terms.shell_tab = true;
+        terms.set_shell_tab(true);
         terms.add(session.clone());
         self.activate_tab(at, window, cx);
         self.focus_session(Some(&session), window, cx);
@@ -61,8 +61,8 @@ impl Root {
             self.insert_shell_tab(session, window, cx);
         } else {
             let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
-            if terms.sessions.is_empty() {
-                terms.below = below;
+            if terms.sessions().is_empty() {
+                terms.set_below(below);
             }
             terms.add(session.clone());
             self.focus_session(Some(&session), window, cx);
@@ -74,15 +74,15 @@ impl Root {
     fn toggle_shell(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let focused = self.focused_terminal(window, cx).is_some();
         let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
-        if terms.sessions.is_empty() {
+        if terms.sessions().is_empty() {
             self.open_shell(None, false, window, cx);
             return;
         }
-        if focused && !terms.shell_tab {
-            terms.hidden = true;
+        if focused && !terms.shell_tab() {
+            terms.set_hidden(true);
             self.focus_list(window, cx);
         } else {
-            terms.hidden = false;
+            terms.set_hidden(false);
             let session = terms.active_session().cloned();
             self.focus_session(session.as_ref(), window, cx);
         }
@@ -92,8 +92,8 @@ impl Root {
     /// The command bar's shell button: hides visible shells of a folder tab, otherwise like Ctrl+`.
     pub(super) fn shell_button(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
-        if terms.visible() && !terms.shell_tab {
-            terms.hidden = true;
+        if terms.visible() && !terms.shell_tab() {
+            terms.set_hidden(true);
             self.focus_list(window, cx);
             self.tabs.mark_changed();
         } else {
@@ -103,7 +103,7 @@ impl Root {
     }
 
     pub(super) fn run_shell_command(&mut self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
-        let index = self.tabs.strip().active_tab().terms().active;
+        let index = self.tabs.strip().active_tab().terms().active();
         match cmd {
             Cmd::ToggleShell => self.toggle_shell(window, cx),
             Cmd::NewShell => self.open_shell(None, false, window, cx),
@@ -127,9 +127,9 @@ impl Root {
         let has = terms.active_session().is_some();
         Some(match cmd {
             Cmd::RestartShell | Cmd::CloseShell | Cmd::ClearScrollback => has,
-            Cmd::MoveShellToTab => has && (!terms.shell_tab || terms.sessions.len() > 1),
-            Cmd::MoveShellToFolderTab => has && terms.shell_tab,
-            Cmd::ShellsBelow => !terms.shell_tab,
+            Cmd::MoveShellToTab => has && (!terms.shell_tab() || terms.sessions().len() > 1),
+            Cmd::MoveShellToFolderTab => has && terms.shell_tab(),
+            Cmd::ShellsBelow => !terms.shell_tab(),
             _ => return None,
         })
     }
@@ -140,7 +140,7 @@ impl Root {
         let s = &Shared::get(cx).settings();
         match cmd {
             Cmd::ToggleShell => Some(terms.visible()),
-            Cmd::ShellsBelow => Some(if terms.sessions.is_empty() { s.terminal_below } else { terms.below }),
+            Cmd::ShellsBelow => Some(if terms.sessions().is_empty() { s.terminal_below } else { terms.below() }),
             _ => None,
         }
     }
@@ -149,7 +149,7 @@ impl Root {
         let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
         match action {
             AreaAction::Activate(i) => {
-                terms.active = i.min(terms.sessions.len().saturating_sub(1));
+                terms.activate(i);
                 let session = terms.active_session().cloned();
                 self.focus_session(session.as_ref(), window, cx);
             }
@@ -168,12 +168,12 @@ impl Root {
             }
             AreaAction::New(shell) => self.open_shell(shell.as_deref(), false, window, cx),
             AreaAction::Hide => {
-                terms.hidden = true;
+                terms.set_hidden(true);
                 self.focus_list(window, cx);
             }
             AreaAction::ToggleBelow | AreaAction::Below(_) => {
                 let below = Shared::change_settings(cx, |s| {
-                    let now = if terms.sessions.is_empty() { s.terminal_below } else { terms.below };
+                    let now = if terms.sessions().is_empty() { s.terminal_below } else { terms.below() };
                     s.terminal_below = match action {
                         AreaAction::Below(below) => below,
                         _ => !now,
@@ -181,7 +181,7 @@ impl Root {
                     s.terminal_below
                 });
                 let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
-                terms.below = below;
+                terms.set_below(below);
                 // The shell keeps the keyboard (the click on the strip went to the window).
                 let session = terms.active_session().cloned();
                 self.focus_session(session.as_ref(), window, cx);
@@ -199,7 +199,7 @@ impl Root {
 
     /// Runs `f` on session `index` of the active tab.
     fn with_session(&self, index: usize, cx: &mut Context<Self>, f: fn(&mut TermSession, &mut Context<TermSession>)) {
-        if let Some(s) = self.tabs.strip().active_tab().terms().sessions.get(index).cloned() {
+        if let Some(s) = self.tabs.strip().active_tab().terms().sessions().get(index).cloned() {
             s.update(cx, f);
         }
     }
@@ -235,12 +235,12 @@ impl Root {
     /// Moves session `index` of a shell tab back below the list of a folder tab.
     fn shell_to_folder_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(session) = self.tabs.strip_mut().active_tab_mut().terms_mut().remove(index) else { return };
-        let folder = session.read(cx).folder();
+        let folder = session.read(cx).shell().folder();
         let target = self.folder_tab_for(&folder);
         let target_id = self.tabs.strip().tabs()[target].id();
         let terms = self.tabs.strip_mut().tab_mut(target).terms_mut();
         terms.add(session.clone());
-        terms.hidden = false;
+        terms.set_hidden(false);
         self.close_empty_shell_tabs();
         if let Some(i) = self.tabs.strip().tabs().iter().position(|t| t.id() == target_id) {
             self.activate_tab(i, window, cx);
@@ -255,7 +255,7 @@ impl Root {
         let case = filemar_platform::current().path_case();
         let key = case.path_key(folder);
         let tabs = self.tabs.strip().tabs();
-        let is_folder_tab = |i: usize| !tabs[i].terms().shell_tab;
+        let is_folder_tab = |i: usize| !tabs[i].terms().shell_tab();
         if let Some(i) = (0..tabs.len()).find(|&i| is_folder_tab(i) && case.path_key(tabs[i].path()) == key) {
             return i;
         }
@@ -274,13 +274,13 @@ impl Root {
             .strip()
             .tabs()
             .iter()
-            .filter(|t| t.terms().shell_tab && t.terms().sessions.is_empty())
+            .filter(|t| t.terms().shell_tab() && t.terms().sessions().is_empty())
             .map(|t| t.id())
             .collect();
         for id in empty {
             let Some(i) = self.tabs.strip().tabs().iter().position(|t| t.id() == id) else { continue };
             if !self.tabs.close(i) {
-                self.tabs.strip_mut().tab_mut(i).terms_mut().shell_tab = false;
+                self.tabs.strip_mut().tab_mut(i).terms_mut().set_shell_tab(false);
             }
         }
     }
@@ -298,7 +298,7 @@ impl Root {
             }
         };
         let terms = self.tabs.strip().active_tab().terms();
-        let shell_tab = terms.shell_tab;
+        let shell_tab = terms.shell_tab();
         let session_entries = |index: usize| {
             let mut entries =
                 vec![MenuEntry::item(t("common.restart_shell"), run(|r, i, _, cx| r.restart_shell(i, cx), index))];
@@ -315,7 +315,7 @@ impl Root {
         };
         let entries = match kind {
             MenuKind::View(index) => {
-                let has_selection = terms.sessions.get(index).is_some_and(|s| s.read(cx).view.selection.is_some());
+                let has_selection = terms.sessions().get(index).is_some_and(|s| s.read(cx).view().has_selection());
                 let mut entries = vec![
                     MenuEntry::item(
                         t("common.copy"),
@@ -343,7 +343,7 @@ impl Root {
                 .map(|(below, label)| {
                     // `run` takes plain functions: the place travels as the index (1 = below).
                     let place = run(|r, i, w, cx| r.area_action(AreaAction::Below(i == 1), w, cx), usize::from(below));
-                    MenuEntry::item(label, place).checked(terms.below == below)
+                    MenuEntry::item(label, place).checked(terms.below() == below)
                 })
                 .collect(),
             MenuKind::Shells => {

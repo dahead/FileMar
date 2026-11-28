@@ -19,7 +19,6 @@ cycle filemar::prefs 16
 cycle filemar::preview 7
 cycle filemar::runner 6
 cycle filemar::sidebar 4
-cycle filemar::terminal 3
 cycle filemar::update 2
 cycle filemar::widgets 3
 cycle filemar::widgets::menu 2
@@ -229,7 +228,6 @@ impl-outside filemar::Space crates/filemar/src/list/space/scan.rs 6
 impl-outside filemar::Space crates/filemar/src/list/space/sun_list.rs 8
 impl-outside filemar::Space crates/filemar/src/list/space/sunburst.rs 2
 impl-outside filemar::Space crates/filemar/src/list/space/treemap.rs 4
-impl-outside filemar::TermSession crates/filemar/src/terminal/input.rs 15
 impl-outside filemar::TextInput crates/filemar/src/widgets/text_area.rs 6
 impl-outside filemar::Timeline crates/filemar/src/list/timeline/axis.rs 2
 impl-outside filemar::Timeline crates/filemar/src/list/timeline/detail.rs 1
@@ -252,7 +250,6 @@ mixed-fields filemar::Area 3
 mixed-fields filemar::BatchRename 10
 mixed-fields filemar::Beams 2
 mixed-fields filemar::Chrome 3
-mixed-fields filemar::Colors 5
 mixed-fields filemar::CommandPalette 1
 mixed-fields filemar::Crumbs 1
 mixed-fields filemar::CutItems 1
@@ -261,7 +258,6 @@ mixed-fields filemar::Effects 2
 mixed-fields filemar::FindState 5
 mixed-fields filemar::HeaderState 3
 mixed-fields filemar::ImageView 3
-mixed-fields filemar::IoShared 2
 mixed-fields filemar::ItemTags 1
 mixed-fields filemar::ListCore 24
 mixed-fields filemar::Look 1
@@ -283,12 +279,10 @@ mixed-fields filemar::ShelfView 2
 mixed-fields filemar::Sidebar 7
 mixed-fields filemar::Stacks 3
 mixed-fields filemar::TabSessions 1
-mixed-fields filemar::TermSession 5
 mixed-fields filemar::TextInput 15
 mixed-fields filemar::Trail 1
 mixed-fields filemar::Tree 2
 mixed-fields filemar::ViewCx 1
-mixed-fields filemar::ViewState 10
 mixed-fields filemar::Windows 4
 mixed-fields filemar::dialogs::properties::Page 10
 mixed-fields filemar::drop::Drag 4
@@ -323,13 +317,11 @@ object-with-children filemar::SettingsDialog 24
 object-with-children filemar::ShelfUi 1
 object-with-children filemar::Sidebar 3
 object-with-children filemar::Space 9
-object-with-children filemar::TermSession 7
 object-with-children filemar::Timeline 16
 object-with-children filemar::preview::Preview 9
 open-field-use filemar::NavBar 28
 open-field-use filemar::Properties 2
 open-field-use filemar::Sidebar 6
-open-field-use filemar::TabTerminals 11
 open-field-use filemar::TextInput 6
 open-field-use filemar::Tree 1
 open-object filemar::BatchRename 10
@@ -353,8 +345,6 @@ open-object filemar::SavedSearchDialog 22
 open-object filemar::ScrollState 4
 open-object filemar::Sidebar 7
 open-object filemar::TabSessions 1
-open-object filemar::TabTerminals 8
-open-object filemar::TermSession 5
 open-object filemar::TextInput 15
 open-object filemar::Tree 2
 open-object filemar::ViewStates 9
@@ -387,7 +377,6 @@ static filemar::sync::DONE 1
 static filemar::sync::STATE 1
 static filemar::sync::VERSION 1
 static filemar::tag_index::WORKERS 1
-static filemar::terminal::NEXT_ID 1
 static filemar::update::check::IN_FLIGHT 1
 static filemar_core::store::SEQUENCE 1
 static filemar_fs::archive::cache::CACHE 1
@@ -416,7 +405,6 @@ type-fields filemar::SavedSearchDialog 22
 type-fields filemar::Scape 37
 type-fields filemar::SettingsDialog 33
 type-fields filemar::Space 32
-type-fields filemar::TermSession 13
 type-fields filemar::TextInput 17
 type-fields filemar::Timeline 37
 type-fields filemar::dialogs::properties::Page 13
@@ -435,6 +423,5 @@ type-methods filemar::Plat 134
 type-methods filemar::Root 432
 type-methods filemar::Scape 125
 type-methods filemar::Space 70
-type-methods filemar::TermSession 33
 type-methods filemar::TextInput 44
 type-methods filemar::Timeline 88

@@ -21,23 +21,36 @@ pub(super) enum Ctl {
     Kill,
 }
 
+/// Called by the I/O threads when there is new output (or the shell ended).
+pub(super) type Wake = Arc<dyn Fn() + Send + Sync>;
+
 /// State shared between a session and its threads.
 pub(super) struct IoShared {
     /// Wakes the session on the UI thread (it merges wake-ups and redraws once).
-    wake: super::Wake,
+    wake: Wake,
     /// The shell's output ended (it exited or was killed).
-    pub(crate) exited: AtomicBool,
+    exited: AtomicBool,
     /// The shell could not be started; the terminal shows why.
-    pub(crate) failed: AtomicBool,
+    failed: AtomicBool,
 }
 
 impl IoShared {
-    pub(super) fn new(wake: super::Wake) -> Arc<IoShared> {
+    pub(super) fn new(wake: Wake) -> Arc<IoShared> {
         Arc::new(IoShared { wake, exited: AtomicBool::new(false), failed: AtomicBool::new(false) })
     }
 
-    pub(super) fn repaint(&self) {
+    fn repaint(&self) {
         (self.wake)();
+    }
+
+    /// The shell's output ended (it exited, was killed or could not start).
+    pub(super) fn ended(&self) -> bool {
+        self.exited.load(Ordering::Acquire)
+    }
+
+    /// The shell could not be started.
+    pub(super) fn failed(&self) -> bool {
+        self.failed.load(Ordering::Acquire)
     }
 }
 

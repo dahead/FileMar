@@ -355,7 +355,7 @@ impl Root {
                 tab.history_mut().moved(from, to, case);
             }
             if tab.content().list().is_none()
-                && !tab.terms().shell_tab
+                && !tab.terms().shell_tab()
                 && let Some(new) = rebase(tab.path())
             {
                 tab.set_path(new);

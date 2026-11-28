@@ -9,9 +9,8 @@ use crate::theme::{Palette, metrics as m};
 use crate::widgets::drag;
 use filemar_fs::path::LocalPath;
 use gpui::{
-    AnyElement, Bounds, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
-    MouseDownEvent, ParentElement as _, Pixels, Point, Styled as _, Window, canvas, div, prelude::FluentBuilder as _,
-    px, relative,
+    AnyElement, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
+    ParentElement as _, Pixels, Point, Styled as _, Window, canvas, div, prelude::FluentBuilder as _, px, relative,
 };
 use std::rc::Rc;
 
@@ -20,7 +19,7 @@ impl Root {
     pub(super) fn focused_terminal(&self, window: &Window, cx: &gpui::App) -> Option<Entity<TermSession>> {
         let terms = self.tabs.strip().active_tab().terms();
         let session = terms.active_session().filter(|_| terms.visible())?;
-        session.read(cx).focus.is_focused(window).then(|| session.clone())
+        session.read(cx).focus_handle().is_focused(window).then(|| session.clone())
     }
 
     /// A key that a focused shell keeps (the window's shortcut must not run): everything but the reserved shortcuts.
@@ -65,9 +64,9 @@ impl Root {
             // An exited shell had the keyboard: the active tab's shell (shell tab) or its list takes it.
             if self.focused_terminal(window, cx).is_none() {
                 let terms = self.tabs.strip().active_tab().terms();
-                match terms.active_session().filter(|_| terms.shell_tab).cloned() {
+                match terms.active_session().filter(|_| terms.shell_tab()).cloned() {
                     Some(s) => {
-                        let focus = s.read(cx).focus.clone();
+                        let focus = s.read(cx).focus_handle().clone();
                         window.focus(&focus, cx);
                     }
                     None => self.activate_tab(self.tabs.strip().active(), window, cx),
@@ -87,7 +86,7 @@ impl Root {
                 continue;
             }
             let terms = TabTerminals::restore(tab.saved(), cx);
-            for s in &terms.sessions {
+            for s in terms.sessions() {
                 self.watch_session(s, window, cx);
             }
             *self.tabs.strip_mut().tab_mut(i).terms_mut() = terms;
@@ -120,11 +119,11 @@ impl Root {
             return list;
         }
         let area = area::show(terms, cx, p, focused, hide_tip.into(), on);
-        if terms.shell_tab {
+        if terms.shell_tab() {
             return area;
         }
-        let (below, ratio, dragging) = (terms.below, terms.ratio, terms.drag.is_some());
-        let bounds = terms.bounds.clone();
+        let (below, ratio, dragging) = (terms.below(), terms.ratio(), terms.dragging());
+        let bounds = terms.bounds_cell();
         let min = px(m::TERMINAL_MIN_SIZE);
         let term_part = div()
             .flex_none()
@@ -168,35 +167,20 @@ impl Root {
             .into_any_element()
     }
 
-    fn split_down(&mut self, e: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
-        let along = if terms.below { e.position.y } else { e.position.x };
-        terms.drag = Some((terms.ratio, f32::from(along)));
+    fn split_down(&mut self, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        self.tabs.strip_mut().active_tab_mut().terms_mut().start_drag();
         cx.stop_propagation();
         cx.notify();
     }
 
     fn split_move(&mut self, at: Point<Pixels>, _: &mut Window, cx: &mut Context<Self>) {
-        let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
-        if terms.drag.is_none() {
-            return;
-        }
-        let b: Bounds<Pixels> = terms.bounds.get();
-        let (avail, size) = if terms.below {
-            (f32::from(b.size.height), f32::from(b.bottom() - at.y))
-        } else {
-            (f32::from(b.size.width), f32::from(b.right() - at.x))
-        };
-        let min = m::TERMINAL_MIN_SIZE.min(avail / 2.0);
-        let ratio = (size.clamp(min, (avail - min).max(min)) / avail.max(1.0)).clamp(0.05, 0.95);
-        if (ratio - terms.ratio).abs() > f32::EPSILON {
-            terms.ratio = ratio;
+        if self.tabs.strip_mut().active_tab_mut().terms_mut().drag_to(at) {
             cx.notify();
         }
     }
 
     fn split_end(&mut self, _: &mut Window, cx: &mut Context<Self>) {
-        self.tabs.strip_mut().active_tab_mut().terms_mut().drag = None;
+        self.tabs.strip_mut().active_tab_mut().terms_mut().end_drag();
         self.tabs.mark_changed();
         cx.notify();
     }
@@ -211,11 +195,11 @@ impl Root {
     /// The shell of a shell tab changes folder (navigation bar, sidebar); false for folder tabs.
     pub(crate) fn shell_tab_go(&mut self, path: LocalPath, cx: &mut Context<Self>) -> bool {
         let tab = self.tabs.strip_mut().active_tab_mut();
-        if !tab.terms().shell_tab {
+        if !tab.terms().shell_tab() {
             return false;
         }
         if let Some(s) = tab.terms().active_session().cloned() {
-            s.update(cx, |s, _| s.follow(&path));
+            s.update(cx, |s, _| s.shell_mut().follow(&path));
         }
         tab.set_path(path.into_path_buf());
         self.tabs.mark_changed();

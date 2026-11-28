@@ -51,9 +51,9 @@ pub(crate) fn show(
     on: OnAction,
 ) -> AnyElement {
     // A shell tab with a single shell needs no strip: the tab itself names the shell (new shells: Shell menu).
-    let strip = !(terms.shell_tab && terms.sessions.len() < 2);
+    let strip = !(terms.shell_tab() && terms.sessions().len() < 2);
     let view = terms.active_session().map(|s| {
-        let index = terms.active;
+        let index = terms.active();
         let on = on.clone();
         div().flex_1().min_h_0().child(s.clone()).on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, w, cx| {
             on(AreaAction::Menu(MenuKind::View(index), e.position), w, cx)
@@ -108,10 +108,10 @@ fn strip_bar(
 ) -> Div {
     let h = m::TERMINAL_STRIP_HEIGHT - 8.0;
     let mut pills = div().flex().flex_1().min_w_0().items_center().gap(px(4.0)).overflow_hidden();
-    for (i, s) in terms.sessions.iter().enumerate() {
+    for (i, s) in terms.sessions().iter().enumerate() {
         let session = s.read(cx);
-        let (title, id) = (session.title(), session.id);
-        let active = i == terms.active;
+        let (title, id) = (session.shell().title(), session.id());
+        let active = i == terms.active();
         let group: SharedString = format!("terminal_pill{id}").into();
         let close = {
             let on = on.clone();
@@ -167,14 +167,14 @@ fn strip_bar(
             }),
     );
     let mut right = div().flex().flex_none().items_center().gap(px(2.0));
-    if !terms.shell_tab {
+    if !terms.shell_tab() {
         let tip =
-            if terms.below { t("terminal.beside_list_right_click") } else { t("terminal.below_list_right_click") };
+            if terms.below() { t("terminal.beside_list_right_click") } else { t("terminal.below_list_right_click") };
         let (on_below, on_place, on_hide) = (on.clone(), on.clone(), on.clone());
         right = right
             .child(
                 icon_button("terminal_arrange", p, h)
-                    .child(split_glyph(!terms.below, p))
+                    .child(split_glyph(!terms.below(), p))
                     .tooltip(Tooltip::text(tip))
                     .on_click(move |_, w, cx| on_below(AreaAction::ToggleBelow, w, cx))
                     .on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, w, cx| {

@@ -225,7 +225,7 @@ impl Root {
             }
             return;
         }
-        if tab.content().list().is_some() || tab.terms().shell_tab {
+        if tab.content().list().is_some() || tab.terms().shell_tab() {
             return;
         }
         let path = tab.path().to_path_buf();

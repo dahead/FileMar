@@ -20,7 +20,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M6 after (f) `tabs` (part E, M6 notes (f), as built): next `terminal`, then `widgets::TextInput` and `widgets::PopupMenu` (each with its comparison harness), `dialogs`, `prefs`, `preview`, `shelf_view`, `sidebar`, `nav`, `jobs`, `sync`, `update`; in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
+Where to pick up: M6 after (g) `terminal` (part E, M6 notes (g), as built): next `widgets::TextInput` and `widgets::PopupMenu` (each with its comparison harness), then `dialogs`, `prefs`, `preview`, `shelf_view`, `sidebar`, `nav`, `jobs`, `sync`, `update`; in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
 commit here and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
@@ -1278,6 +1278,17 @@ event sequences (keys with modifiers, presses with click counts, drags, releases
 pixels, copy, paste, input method text, clear, restart, follow) into both; per step the bytes and messages for the
 shell, the view state, the clipboard and the session's reads; also the tab terminals' operations. Outputs compared
 byte for byte.
+As built (`terminal`, M6g): the design above. `TermView`'s methods take the GPUI event and the locked emulator and
+say what happened (`Press`, `Drag`, the bytes for the shell); `input::key_action` says what a key does
+(`KeyAction`); the session's handlers write the bytes and notify. `element.rs` holds `Render` and `TerminalElement`,
+`rows.rs` the rows' cache (`RowCaches`: the rows with what they were shaped for; `RowCache` read through `bgs` and
+`texts`), `parked.rs` the parked sessions. `IoShared`'s flags are private (`ended`, `failed`), and the terminal's
+`Colors` is a plain record (every field computed in `new`, like the theme's color records in (b)). The divider's drag
+stored the ratio and the pointer at its start and never read them: `TabTerminals` keeps a `dragging` flag, and the
+ratio arithmetic is `TabTerminals::drag_to`. Sizes: `TermSession` 6 fields, 22 methods; `TermView` 8 and 24; `Shell`
+7 and 15; `TabTerminals` 8 and 22; no file over 300 lines. Order of effects that changed: an event locks the emulator
+once instead of once per read, so the reader thread can no longer change the grid between two reads of one event;
+the shell is ended when `Shell` drops (as designed). `terminal` is a clean area. Test plan: section 31.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
@@ -1316,6 +1327,7 @@ difference stops the substep. The result (inputs, cases, "identical" or the diff
 |---|---|---:|---|
 | M2a `Term` | 5 recorded streams (`ls` with colors and combining marks, `nvim`, `less`, `top`, `bash` with OSC 0/7 and cursor queries), each at 3 sizes and scrollbacks, fed in random chunks with resizes; 400 generated streams (text, wide and combining characters, emoji sequences, C0, ESC, CSI with random parameters, SGR, all modes, OSC) with resizes | 2,478 dumps of rows, stamps, cursor, modes, title, folder, replies, `text` and `word_at` (119 MB) | identical; a one-character change in backspace made it differ |
 | M2b `Engine` | 30 generated trees (files of 0 B to 300 KB, folders three deep, links to files and folders, dangling links, FIFOs, read-only files) with a target holding part of them again (copies, changed files, hard links); copy and move on one file system and across two (`/dev/shm` ↔ scratch), each with replace, skip and keep both for all, alternating answers, cancel by answer, cancel after the 1st and 3rd file copy; copy and move into the own folder, a folder into itself by path and through a link, delete, trash; undo and redo of every outcome through `undo::undo` | 1,020 operations, 820 conflicts asked, 1,320 undo/redo steps: outcomes, conflicts, trees (content hash, mode, mtime, link targets), progress phase | identical; inverting "for all" made it differ. The progress numbers are not compared: in the current code the count thread races with the transfer, so two runs of the same build differ there |
+| M6g `terminal` | 300 sessions at random sizes (20–119 × 5–44) over generated output (text with wide, combining and emoji characters, SGR colors and attributes, the mouse modes 1000/1002/1003/1006, alternate screen, bracketed paste, cursor keys, cursor shape and visibility, titles, OSC 7 folders, cursor and device queries), 70 % with a resolved shell of each family; 400 random steps each: keys with modifiers, presses with click counts, drags, releases, hovers, wheels in lines and pixels, copy, paste, input method text, more output, clear, restart, follow; 200 tab terminal sequences of 150 steps (add, remove, remove exited, activate, hide, below, shell tab, the divider drag, save, park and restore) | 120,000 session steps (39,623 writes, 666 `cd` commands, 4,821 frames: row texts, widths, backgrounds, selection, cursor) and 30,000 tab terminal steps (83 MB) | identical; a page of one line less, a box drawing range one block shorter and a divider half a pixel off each made it differ. Root's divider and activate code was copied verbatim into the before side, since it lived in `app/` |
 
 Risks and how they are contained:
 - Hot paths in M7: the timing harness runs before and after each list substep; the plan does not change data layout,

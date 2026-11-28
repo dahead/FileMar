@@ -46,14 +46,16 @@ const ANSI_LIGHT: [Rgba; 16] = [
     c(0x2A2C33),
 ];
 
+/// A terminal's colors as computed from the palette in [`Colors::new`] (a plain record).
 pub(super) struct Colors {
-    pub(crate) fg: Rgba,
-    pub(crate) bg: Rgba,
-    pub(crate) cursor: Rgba,
-    pub(crate) selection: Rgba,
-    ansi: &'static [Rgba; 16],
+    pub(super) fg: Rgba,
+    pub(super) bg: Rgba,
+    pub(super) cursor: Rgba,
+    pub(super) selection: Rgba,
+    /// The 16 ANSI colors for the palette's brightness.
+    pub(super) ansi: &'static [Rgba; 16],
     /// Identity of the palette: cached rows are rebuilt when it changes.
-    pub(crate) key: usize,
+    pub(super) key: usize,
 }
 
 fn rgb(r: u8, g: u8, b: u8) -> Rgba {

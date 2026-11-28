@@ -278,7 +278,7 @@ impl Root {
             separator: !active && !hovered && next_plain,
             loading: tab.is_loading(cx),
             icon,
-            shell: tab.terms().shell_tab,
+            shell: tab.terms().shell_tab(),
             glyph: tab.glyph(),
             title: title.into_owned().into(),
         };

@@ -19,7 +19,7 @@ impl Root {
         // A shell changes only into a folder on this computer: a virtual folder, a server's folder or one inside an
         // archive opens in a new tab, the shell stays as it is.
         let local = crate::archive::place(path.clone()).local_folder().cloned();
-        if local.is_none() && self.tabs.strip().active_tab().terms().shell_tab {
+        if local.is_none() && self.tabs.strip().active_tab().terms().shell_tab() {
             let group = self.tabs.strip().active_tab().group().map(str::to_owned);
             self.tabs.open(path, None, group, true);
             cx.notify();

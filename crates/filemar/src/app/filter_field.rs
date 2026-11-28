@@ -22,7 +22,7 @@ impl Root {
     pub(super) fn command_bar_shown(&self, cx: &gpui::App) -> bool {
         let tab = self.tabs.strip().active_tab();
         !self.chrome.tab_only()
-            && !tab.terms().shell_tab
+            && !tab.terms().shell_tab()
             && !tab.is_jobs()
             && Shared::get(cx).settings().show_command_bar
     }

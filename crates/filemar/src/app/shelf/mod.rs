@@ -258,7 +258,7 @@ impl Root {
     /// The folder the shelf's items go to: the active list's, when it takes files.
     pub(crate) fn shelf_target(&self, cx: &gpui::App) -> Option<PathBuf> {
         let tab = self.tabs.strip().active_tab();
-        if tab.is_jobs() || tab.terms().shell_tab {
+        if tab.is_jobs() || tab.terms().shell_tab() {
             return None;
         }
         let list = self.active_list()?;

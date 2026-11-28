@@ -2,7 +2,7 @@
 //! methods (the text being composed is shown at the cursor until it is committed). The terminal has no editable
 //! text of its own, so ranges are always empty and the candidate window opens at the cursor.
 
-use super::TermSession;
+use super::session::TermSession;
 use gpui::{Bounds, Context, EntityInputHandler, Pixels, UTF16Selection, Window, point, size};
 use std::ops::Range;
 
@@ -23,16 +23,16 @@ impl EntityInputHandler for TermSession {
     }
 
     fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
-        self.marked.as_ref().map(|m| 0..m.encode_utf16().count())
+        self.view().marked().map(|m| 0..m.encode_utf16().count())
     }
 
     fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
-        self.marked = None;
+        self.view_mut().set_marked(None);
         cx.notify();
     }
 
     fn replace_text_in_range(&mut self, _: Option<Range<usize>>, text: &str, _: &mut Window, cx: &mut Context<Self>) {
-        self.marked = None;
+        self.view_mut().set_marked(None);
         self.typed(text.as_bytes().to_vec());
         cx.notify();
     }
@@ -45,7 +45,7 @@ impl EntityInputHandler for TermSession {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.marked = (!text.is_empty()).then(|| text.to_owned());
+        self.view_mut().set_marked((!text.is_empty()).then(|| text.to_owned()));
         cx.notify();
     }
 
@@ -56,9 +56,9 @@ impl EntityInputHandler for TermSession {
         _: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
-        let (row, col, _) = self.term().cursor();
-        let cell = self.view.cell;
-        let at = point(self.view.origin.x + cell.width * col as f32, self.view.origin.y + cell.height * row as f32);
+        let (row, col, _) = self.shell().term().cursor();
+        let (origin, cell) = (self.view().origin(), self.view().cell());
+        let at = point(origin.x + cell.width * col as f32, origin.y + cell.height * row as f32);
         Some(Bounds::new(at, size(cell.width, cell.height)))
     }
 

@@ -775,3 +775,18 @@ marked (W).
   - [ ] Drag tabs and a group to another window and out into a new window; drag every tab out (the windows merge);
     restart: tabs, groups, collapsed groups, split views with their width share and pinned tabs come back – **as
     before**.
+- Shells (`terminal`, M6g):
+  - [ ] Ctrl+` opens a shell below the list, the arrangement button puts it beside, Ctrl+Shift+` opens a shell tab;
+    several shells in one tab: switch, close (✕, middle click), restart, clear scrollback, move to a tab of its own
+    and back to a folder tab – **as before**.
+  - [ ] Typing, umlauts by dead keys and an input method (the composed text shows at the cursor), Ctrl+C interrupts
+    and copies while something is selected, Ctrl+Shift+C, Ctrl+V, Shift+Insert, a paste into vim (bracketed) –
+    **as before**.
+  - [ ] Select by dragging (also beyond the view), double click (word), triple click (line); Shift+PageUp/PageDown
+    and the wheel through the history; in htop and vim with the mouse on: clicks, drags and the wheel go to the
+    program; in less the wheel scrolls by lines – **as before**.
+  - [ ] Drag the divider between list and shells (below and beside), hide and show; restart filemar: the shells come
+    back in their folders and arrangement – **as before**.
+  - [ ] Drag a tab with a running shell to another window and out into a new window – **the shell keeps running**;
+    in a shell tab the address bar changes the shell's folder (`cd`) – **as before**. (W) the same with cmd and
+    PowerShell.

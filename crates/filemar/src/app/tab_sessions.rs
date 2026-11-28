@@ -83,7 +83,7 @@ impl Root {
     /// first; `None` when nothing of that kind is open.
     pub(super) fn replace_question(&self) -> Option<String> {
         let pinned = self.tabs.strip().tabs().iter().filter(|t| t.pinned()).count();
-        let shells: usize = self.tabs.strip().tabs().iter().map(|t| t.terms().sessions.len()).sum();
+        let shells: usize = self.tabs.strip().tabs().iter().map(|t| t.terms().sessions().len()).sum();
         match (pinned, shells) {
             (0, 0) => None,
             (p, 0) => Some(filemar_i18n::tf!("sessions.replacing_also_closes_pinned", p)),

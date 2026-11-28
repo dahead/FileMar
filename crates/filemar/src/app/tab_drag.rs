@@ -172,7 +172,7 @@ impl Root {
                         separator: false,
                         loading: false,
                         icon,
-                        shell: tab.terms().shell_tab,
+                        shell: tab.terms().shell_tab(),
                         glyph: tab.glyph(),
                         title: tab.title(cx).into_owned().into(),
                     };
