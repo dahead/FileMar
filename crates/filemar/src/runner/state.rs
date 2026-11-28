@@ -33,6 +33,9 @@ pub(super) struct Runner {
     tray_setting: bool,
     /// The window showing the gap for tabs another process drags over it.
     peer_hover: Option<WindowHandle<crate::app::Root>>,
+    /// An update is being installed: from the start of the installation until the new program confirms that it
+    /// runs, or the installation failed.
+    installing: bool,
 }
 
 impl Global for Runner {}
@@ -47,6 +50,7 @@ impl Runner {
             exit_when_done: false,
             tray_setting,
             peer_hover: None,
+            installing: false,
         }
     }
 
@@ -121,6 +125,14 @@ impl Runner {
 
     pub(super) fn set_tray_setting(&mut self, on: bool) {
         self.tray_setting = on;
+    }
+
+    pub(super) fn installing(&self) -> bool {
+        self.installing
+    }
+
+    pub(super) fn set_installing(&mut self, on: bool) {
+        self.installing = on;
     }
 
     /// `window` shows the gap for another process' tab drag now; the one that showed it before.

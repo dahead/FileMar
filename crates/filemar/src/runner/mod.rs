@@ -12,8 +12,8 @@ mod tray;
 
 use filemar_core::launch::Target;
 use filemar_core::session::WindowSession;
-use filemar_platform::instance::Primary;
 use filemar_platform::TrayEvent;
+use filemar_platform::instance::Primary;
 use futures::StreamExt as _;
 use futures::channel::mpsc::unbounded;
 use gpui::App;

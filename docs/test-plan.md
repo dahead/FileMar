@@ -893,3 +893,6 @@ marked (W).
     window with "run in background", a second filemar process (tabs dragged between them, "Move to window" lists
     its windows, the last window's tabs given away ends the process once they arrived), Quit when finished with a
     copy running – **as before**.
+- Installing an update (`runner`, M6s2):
+  - [ ] Update now, then Restart twice quickly (the second request is ignored); a failed installation (the reason on
+    the updates page) and a new try afterwards – **as before**.

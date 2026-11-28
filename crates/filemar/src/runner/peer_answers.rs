@@ -1,8 +1,8 @@
 //! The UI side of the tab exchange with other filemar processes (`peers.rs`): answering their requests (windows,
 //! hovering tabs, tabs given to this process) and handing tabs of this process to one of their windows.
 
-use super::state::{self, Runner};
 use super::peers::{PeerAnswer, PeerEvent, PeerRequest};
+use super::state::{self, Runner};
 use crate::window_list::PeerWindow;
 use crate::window_list::{TabBundle, Windows};
 use crate::windows;
@@ -131,9 +131,7 @@ pub(crate) fn peer_at(p: (f32, f32), cx: &App) -> Option<u32> {
 /// under it shows the gap (the previous one hides it).
 pub(crate) fn hover_peer(screen: Option<(f32, f32)>, count: usize, cx: &mut App) {
     let target = screen.and_then(|p| peer_at(p, cx));
-    let Some(peers) =
-        Runner::try_get_mut(cx).and_then(Runner::peers_mut)
-    else {
+    let Some(peers) = Runner::try_get_mut(cx).and_then(Runner::peers_mut) else {
         return;
     };
     if let Some(old) = peers.hover().filter(|old| Some(*old) != target) {

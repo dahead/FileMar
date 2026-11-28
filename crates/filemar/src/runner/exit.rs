@@ -10,7 +10,6 @@ use crate::window_list::Windows;
 use crate::windows;
 use gpui::{App, BorrowAppContext as _, WindowHandle};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 /// How often "Quit when finished" looks whether the file operations are done.
@@ -228,12 +227,12 @@ pub(super) fn install_update(cx: &mut App) {
 
 fn install_update_now(cx: &mut App) {
     use filemar_core::update;
-    if INSTALLING.load(Ordering::Relaxed) {
+    if Runner::try_get(cx).is_some_and(Runner::installing) {
         return;
     }
     let Some((exe, new_exe)) = Shared::get(cx).update().ready() else { return };
     // Until the new program runs or the installation failed: a second request is ignored.
-    INSTALLING.store(true, Ordering::Relaxed);
+    set_installing(true, cx);
     let handoff = Handoff::collect(cx);
     let (old, new) = (exe.clone(), new_exe.clone());
     // The session and the program file are written on a worker, never on the UI thread.
@@ -244,7 +243,7 @@ fn install_update_now(cx: &mut App) {
     crate::worker::run_app(cx, "update-install", work, move |result, cx| match result {
         Some(Ok(())) => start_update(exe, new_exe, cx),
         failed => {
-            INSTALLING.store(false, Ordering::Relaxed);
+            set_installing(false, cx);
             remove_handoff(Shared::get(cx).config_dir());
             let text = failed
                 .and_then(Result::err)
@@ -252,6 +251,13 @@ fn install_update_now(cx: &mut App) {
             Shared::get(cx).update().install_failed(text);
         }
     });
+}
+
+/// An update is being installed (`on`) or not any more.
+fn set_installing(on: bool, cx: &mut App) {
+    if let Some(runner) = Runner::try_get_mut(cx) {
+        runner.set_installing(on);
+    }
 }
 
 /// The session is written and the new program is in place: starts it and waits for it to run.
@@ -263,7 +269,7 @@ fn start_update(exe: PathBuf, new_exe: PathBuf, cx: &mut App) {
     match spawned {
         Ok(child) => await_start(child, exe, new_exe, cx),
         Err(e) => {
-            INSTALLING.store(false, Ordering::Relaxed);
+            set_installing(false, cx);
             let _ = update::rollback(&exe, &new_exe);
             remove_handoff(Shared::get(cx).config_dir());
             Shared::get(cx).update().install_failed(filemar_i18n::tf!("app.cannot_start_new_version", e));
@@ -271,9 +277,6 @@ fn start_update(exe: PathBuf, new_exe: PathBuf, cx: &mut App) {
     }
 }
 
-/// An update is being installed: from the start of the installation until the new program confirms that it runs,
-/// or the installation failed.
-static INSTALLING: AtomicBool = AtomicBool::new(false);
 /// How long the new program has to confirm that it runs (it does so first thing, before it waits for this one).
 const START_WAIT: Duration = Duration::from_secs(15);
 
@@ -283,7 +286,7 @@ const START_WAIT: Duration = Duration::from_secs(15);
 /// The waiting (file checks) runs on a worker thread.
 fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, cx: &mut App) {
     use filemar_core::update;
-    INSTALLING.store(true, Ordering::Relaxed);
+    set_installing(true, cx);
     let work = move || -> Option<String> {
         let (marker, old) = (update::started_marker(&exe), update::sibling(&exe, ".old"));
         let until = Instant::now() + START_WAIT;
@@ -313,7 +316,7 @@ fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, c
     crate::worker::run_app(cx, "update-start", work, |failure, cx| match failure.flatten() {
         None => quit(cx),
         Some(reason) => {
-            INSTALLING.store(false, Ordering::Relaxed);
+            set_installing(false, cx);
             remove_handoff(Shared::get(cx).config_dir());
             let message = filemar_i18n::tf!("app.new_version_did_not_start", reason);
             Shared::get(cx).update().install_failed(message);
