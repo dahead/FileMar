@@ -14,7 +14,7 @@ use filemar_core::navigation::move_entry;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use gpui::{
-    App, AppContext as _, BorrowAppContext as _, Context, Div, InteractiveElement as _, SharedString, Stateful,
+    App, AppContext as _, Context, Div, InteractiveElement as _, SharedString, Stateful,
     StatefulInteractiveElement as _, StyleRefinement, Styled as _,
 };
 
@@ -50,7 +50,7 @@ impl Root {
             return None;
         }
         let shared = Shared::get(cx);
-        let settings = &shared.settings;
+        let settings = &shared.settings();
         match row.section {
             Section::Favorites => {
                 let (case, path) = (filemar_platform::current().path_case(), row.path.to_string_lossy());
@@ -96,34 +96,23 @@ impl Root {
         p: &'static Palette,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let position = Shared::get(cx).settings.sidebar_sections.position(section);
+        let position = Shared::get(cx).settings().sidebar_sections.position(section);
         let name = SharedString::from(t(section.title()));
         el.on_drag(HeaderDrag { section, position }, move |_, _, _, cx| cx.new(|_| DragLabel { name: name.clone(), p }))
             .drag_over::<HeaderDrag>(move |style, drag, _, _| landing(style, true, drag.position, position, p))
             .on_drop(cx.listener(move |_, drag: &HeaderDrag, _, cx| {
-                cx.update_global::<Shared, _>(|s, cx| {
-                    if s.settings.sidebar_sections.move_to(drag.section, section) {
-                        s.save_settings(cx);
-                    }
-                });
+                Shared::change_settings_if(cx, |s| s.sidebar_sections.move_to(drag.section, section));
                 cx.refresh_windows();
             }))
     }
 
     /// Moves the entry at `from` of the list behind `section` to `to` (drag and drop, Move up / Move down).
     pub(super) fn move_side_row(&mut self, section: Section, from: usize, to: usize, cx: &mut Context<Self>) {
-        let mut moved = false;
-        cx.update_global::<Shared, _>(|s, cx| {
-            let settings = &mut s.settings;
-            moved = match section {
-                Section::Favorites => move_entry(&mut settings.favorites, from, to),
-                Section::Tags => settings.tags.as_mut().is_some_and(|tags| move_entry(tags, from, to)),
-                Section::SavedSearches => move_entry(&mut settings.saved_searches, from, to),
-                Section::QuickAccess | Section::Cloud | Section::Drives | Section::Network => false,
-            };
-            if moved {
-                s.save_settings(cx);
-            }
+        let moved = Shared::change_settings_if(cx, |settings| match section {
+            Section::Favorites => move_entry(&mut settings.favorites, from, to),
+            Section::Tags => settings.tags.as_mut().is_some_and(|tags| move_entry(tags, from, to)),
+            Section::SavedSearches => move_entry(&mut settings.saved_searches, from, to),
+            Section::QuickAccess | Section::Cloud | Section::Drives | Section::Network => false,
         });
         if moved {
             cx.refresh_windows();

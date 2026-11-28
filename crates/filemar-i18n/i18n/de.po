@@ -139,6 +139,9 @@ msgstr "Die Liste der Elemente mit Tags konnte nicht gelesen werden und beginnt 
 msgid "app.tray_icon_cannot_shown"
 msgstr "Das Symbol im Infobereich kann nicht angezeigt werden: {}"
 
+msgid "app.update_install_stopped"
+msgstr "Das Update wurde nicht installiert: der Vorgang brach unerwartet ab."
+
 msgid "archive.7z_archives_cannot_created"
 msgstr "7z-Archive können nicht erstellt werden"
 

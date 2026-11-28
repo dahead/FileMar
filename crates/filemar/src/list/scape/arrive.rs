@@ -99,7 +99,7 @@ impl Scape {
             },
         };
         let to = self.overview_pose(&vcx.read());
-        let duration = crate::anim::duration(sm::ARRIVAL, &Shared::get(cx).settings);
+        let duration = crate::anim::duration(sm::ARRIVAL, Shared::get(cx).settings());
         self.camera = start;
         self.flight = Some(Flight::new(start, to, crate::anim::now(), duration));
         self.travel = None;

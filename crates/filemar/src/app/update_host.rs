@@ -3,7 +3,7 @@
 use crate::prefs::updates::{UpdateHost, UpdatePhase, UpdateState};
 use crate::shared::Shared;
 use crate::update::Phase;
-use gpui::{App, BorrowAppContext as _};
+use gpui::App;
 use std::rc::Rc;
 
 pub(super) struct SharedUpdates;
@@ -16,7 +16,7 @@ impl SharedUpdates {
 
 impl UpdateHost for SharedUpdates {
     fn state(&self, cx: &App) -> UpdateState {
-        let state = Shared::get(cx).update.state();
+        let state = Shared::get(cx).update().state();
         let phase = match &state.phase {
             Phase::Idle => UpdatePhase::Idle,
             Phase::Checking => UpdatePhase::Checking,
@@ -34,7 +34,7 @@ impl UpdateHost for SharedUpdates {
     }
 
     fn managed(&self, cx: &App) -> bool {
-        Shared::get(cx).update.installation().is_none()
+        Shared::get(cx).update().installation().is_none()
     }
 
     fn busy(&self, cx: &App) -> bool {
@@ -42,24 +42,21 @@ impl UpdateHost for SharedUpdates {
     }
 
     fn check_now(&self, cx: &mut App) {
-        Shared::get(cx).update.check_now();
+        Shared::get(cx).update().check_now();
     }
 
     fn download(&self, cx: &mut App) {
-        Shared::get(cx).update.download();
+        Shared::get(cx).update().download();
     }
 
     fn cancel(&self, cx: &mut App) {
-        Shared::get(cx).update.cancel();
+        Shared::get(cx).update().cancel();
     }
 
     fn skip(&self, cx: &mut App) {
-        cx.update_global::<Shared, _>(|s, cx| {
-            let mut settings = s.settings.clone();
-            s.update.skip(&mut settings);
-            s.settings = settings;
-            s.save_settings(cx);
-        });
+        let mut settings = Shared::get(cx).settings().clone();
+        Shared::get(cx).update().skip(&mut settings);
+        Shared::change_settings(cx, |s| *s = settings);
     }
 
     fn install(&self, cx: &mut App) {

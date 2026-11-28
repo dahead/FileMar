@@ -17,7 +17,7 @@ pub(super) struct Removed {
 /// Removes the favorite at `index` (and forgets that it was hidden, so adding it again shows it).
 fn remove(index: usize, cx: &mut App) -> Option<Removed> {
     let case = filemar_platform::current().path_case();
-    let settings = &Shared::get(cx).settings;
+    let settings = &Shared::get(cx).settings();
     let favorite = settings.favorites.get(index)?.clone();
     let hidden = filemar_core::navigation::is_hidden(&settings.hidden_favorites, favorite.path(), case);
     let path = favorite.path().to_owned();

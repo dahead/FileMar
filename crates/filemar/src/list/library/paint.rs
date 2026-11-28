@@ -58,7 +58,7 @@ impl Library {
         let free = over && self.press.is_none();
         self.hovered = if free { self.spot(pointer) } else { None };
         self.tip = self.hovered.and_then(|s| Some((self.rect(s)?, s)));
-        let thumbs = Shared::get(cx).settings.show_thumbnails && self.local(&vcx.read());
+        let thumbs = Shared::get(cx).settings().show_thumbnails && self.local(&vcx.read());
         let scale = window.scale_factor();
         let this = cx.entity().downgrade();
         Icons::ensure(cx);

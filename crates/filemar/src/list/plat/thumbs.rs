@@ -28,7 +28,7 @@ impl Plat {
         }
         let wanted = draws.iter().any(|d| d.pic == Pic::File(IMAGE) && !self.thumbs.contains_key(&d.item));
         let local = vcx.core.place().local_folder().is_some();
-        if !wanted || !Shared::get(cx).settings.show_thumbnails || !local || vcx.in_search() {
+        if !wanted || !Shared::get(cx).settings().show_thumbnails || !local || vcx.in_search() {
             return false;
         }
         Icons::ensure(cx);

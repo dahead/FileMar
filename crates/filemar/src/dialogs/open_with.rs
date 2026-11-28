@@ -97,7 +97,7 @@ impl OpenWith {
 
 impl Render for OpenWith {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+        let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
         let name = self.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let body = match &self.apps {
             None => div()

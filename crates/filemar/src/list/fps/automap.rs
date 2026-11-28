@@ -94,7 +94,7 @@ impl Fps {
         let p = self.player;
         let (dx, dy) = p.dir();
         let c = at(p.x(), p.y());
-        let half = (Shared::get(pt.cx).settings.fps.fov as f32).to_radians() / 2.0;
+        let half = (Shared::get(pt.cx).settings().fps.fov as f32).to_radians() / 2.0;
         let reach = cell * 6.0;
         let ray = |a: f32| c + v2((p.angle() + a).cos() * reach, (p.angle() + a).sin() * reach);
         let cone = [c, ray(-half), ray(-half / 3.0), ray(half / 3.0), ray(half)];

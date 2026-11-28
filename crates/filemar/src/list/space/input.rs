@@ -125,7 +125,7 @@ impl Space {
         let p = V2::from_point(e.position);
         if vcx.core.mode() == ViewMode::Sunburst {
             // The user's lines per wheel notch, as rows of the side list.
-            let rows = crate::shared::Shared::get(cx).settings.scroll_lines as f32;
+            let rows = crate::shared::Shared::get(cx).settings().scroll_lines as f32;
             let dy = match e.delta {
                 ScrollDelta::Lines(d) => d.y / LINES_PER_NOTCH * rows * ts::LIST_ROW,
                 ScrollDelta::Pixels(d) => f32::from(d.y),

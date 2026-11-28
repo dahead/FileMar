@@ -58,12 +58,12 @@ pub(super) fn rows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>)
 /// The sync clients' accounts found, per provider in the providers' order (rsync pairs are on their own).
 fn found(cx: &Context<SettingsDialog>) -> Vec<(CloudProvider, Vec<Account>)> {
     let shared = Shared::get(cx);
-    let net = shared.network.snapshot();
+    let net = shared.network().snapshot();
     let locations: Vec<&Location> = if net.ready {
         net.cloud.iter().collect()
     } else {
         shared
-            .locations
+            .locations()
             .get()
             .map(|l| l.iter().filter(|l| l.group == LocationGroup::Cloud).collect())
             .unwrap_or_default()

@@ -105,7 +105,7 @@ impl TabSessions {
 
     /// "Replace tabs" of session `i` would close pinned tabs or end shells: the row asks `question` first.
     pub(crate) fn ask_replace(&mut self, i: usize, question: String, cx: &App) {
-        self.confirm_replace = Shared::get(cx).session.tab_sessions.get(i).map(|s| (key(s), question));
+        self.confirm_replace = Shared::get(cx).session().tab_sessions.get(i).map(|s| (key(s), question));
     }
 
     fn save(&mut self, cx: &mut Context<Self>) {
@@ -250,8 +250,8 @@ impl TabSessions {
 
 impl Render for TabSessions {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
-        let sessions = Shared::get(cx).session.tab_sessions.clone();
+        let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
+        let sessions = Shared::get(cx).session().tab_sessions.clone();
         let typed = self.name.read(cx).text().trim().to_lowercase();
         let can_save = !typed.is_empty();
         let save = if can_save {

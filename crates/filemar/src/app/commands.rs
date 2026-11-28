@@ -8,7 +8,7 @@ use crate::shared::Shared;
 use crate::tabs::menu::TabCmd;
 use crate::window_list;
 use filemar_core::navigation::{Favorite, Favorites as _};
-use gpui::{BorrowAppContext as _, Context, Window, point, px};
+use gpui::{Context, Window, point, px};
 
 impl Root {
     pub(crate) fn run_command(&mut self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
@@ -102,12 +102,11 @@ impl Root {
             Cmd::AddToFavorites | Cmd::RemoveFromFavorites => self.favorite_selection(cmd == Cmd::AddToFavorites, cx),
             Cmd::ToggleFavorite => {
                 let path = self.tabs.active_tab().path().to_string_lossy().into_owned();
-                cx.update_global::<Shared, _>(|s, cx| {
+                Shared::change_settings(cx, |s| {
                     let case = filemar_platform::current().path_case();
-                    if !s.settings.favorites.remove_path(&path, case) {
-                        s.settings.favorites.add(Favorite::new(&path, false), case);
+                    if !s.favorites.remove_path(&path, case) {
+                        s.favorites.add(Favorite::new(&path, false), case);
                     }
-                    s.save_settings(cx);
                 });
             }
             // For the active tab, kept while it browses (details views regroup).
@@ -123,9 +122,8 @@ impl Root {
             Cmd::QuickJump => self.toggle_palette(super::palette::PaletteMode::Jump, window, cx),
             Cmd::RecentFiles => self.toggle_palette(super::palette::PaletteMode::Files, window, cx),
             Cmd::ShowJobs => self.show_jobs(window, cx),
-            Cmd::AlwaysShowMenuBar => cx.update_global::<Shared, _>(|s, cx| {
-                s.settings.always_show_menu = !s.settings.always_show_menu;
-                s.save_settings(cx);
+            Cmd::AlwaysShowMenuBar => Shared::change_settings(cx, |s| {
+                s.always_show_menu = !s.always_show_menu;
             }),
             Cmd::Undo
             | Cmd::Redo
@@ -191,7 +189,7 @@ impl Root {
             Cmd::KeyboardShortcuts => self.open_settings(Page::Shortcuts, window, cx),
             Cmd::About => self.open_settings(Page::About, window, cx),
             Cmd::CheckForUpdates => {
-                Shared::get(cx).update.check_now();
+                Shared::get(cx).update().check_now();
                 self.open_settings(Page::Updates, window, cx);
             }
             Cmd::Properties => self.item_properties(window, cx),
@@ -254,9 +252,8 @@ fn m_nav_bottom() -> f32 {
 
 /// Flips a boolean setting and saves it.
 fn toggle(cx: &mut Context<Root>, field: fn(&mut filemar_core::settings::Settings) -> &mut bool) {
-    cx.update_global::<Shared, _>(|s, cx| {
-        let value = field(&mut s.settings);
+    Shared::change_settings(cx, |s| {
+        let value = field(s);
         *value = !*value;
-        s.save_settings(cx);
     });
 }

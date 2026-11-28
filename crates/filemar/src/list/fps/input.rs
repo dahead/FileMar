@@ -57,7 +57,7 @@ impl Fps {
 
     /// Turns and tilts the view by a pointer movement of `(dx, dy)` pixels.
     fn look(&mut self, dx: f32, dy: f32, cx: &mut Context<FileList>) {
-        let s = &Shared::get(cx).settings.fps;
+        let s = &Shared::get(cx).settings().fps;
         let k = tf::MOUSE_TURN * s.mouse_speed.clamp(1, 10) as f32 / 5.0;
         let dy = if s.invert_y { -dy } else { dy };
         self.player.turn(dx * k);

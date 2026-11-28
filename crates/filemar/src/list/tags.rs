@@ -15,7 +15,7 @@ use crate::theme::rgb;
 use filemar_core::tags::{self, TagMask};
 use filemar_fs::listing::Listing;
 use filemar_fs::listing::{ItemIx, ItemVec};
-use gpui::{BorrowAppContext as _, Context, Rgba};
+use gpui::{Context, Rgba};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -205,7 +205,7 @@ impl FileList {
                 self.tags.values.remove(i);
             }
         }
-        let mut list = Shared::get(cx).settings.tags.clone().unwrap_or_default();
+        let mut list = Shared::get(cx).settings().tags.clone().unwrap_or_default();
         let mut missing = false;
         for (_, value) in &read.found {
             missing |= tags::add_missing(&mut list, value);
@@ -218,9 +218,8 @@ impl FileList {
             self.tags.values.insert(i, Tagged { mask, value: value.into() });
         }
         if missing {
-            cx.update_global::<Shared, _>(|s, cx| {
-                s.settings.tags = Some(list);
-                s.save_settings(cx);
+            Shared::change_settings(cx, |s| {
+                s.tags = Some(list);
             });
             cx.refresh_windows();
         }
@@ -243,7 +242,9 @@ impl FileList {
     /// Tells the tag index which items of the shown folder carry tags.
     fn sync_index(&self, tagged: Vec<(String, String)>, cx: &gpui::App) {
         if self.reads_tags() && !self.in_tag_view() && self.error.is_none() {
-            Shared::get(cx).tag_index.send(crate::tag_index::Msg::SyncFolder(self.core.folder().to_path_buf(), tagged));
+            Shared::get(cx)
+                .tag_index()
+                .send(crate::tag_index::Msg::SyncFolder(self.core.folder().to_path_buf(), tagged));
         }
     }
 
@@ -255,11 +256,11 @@ impl FileList {
     /// Follows a changed tag list (names, colors, order): masks and colors again.
     pub(super) fn sync_tag_list(&mut self, cx: &Context<Self>) {
         let shared = Shared::get(cx);
-        if self.tags.settings_version == Some(shared.settings_version) {
+        if self.tags.settings_version == Some(shared.settings_version()) {
             return;
         }
-        self.tags.settings_version = Some(shared.settings_version);
-        let list = shared.settings.tags.as_deref().unwrap_or_default();
+        self.tags.settings_version = Some(shared.settings_version());
+        let list = shared.settings().tags.as_deref().unwrap_or_default();
         let colors: Vec<Rgba> = list.iter().take(tags::MAX_SHOWN).map(|t| rgb(t.color)).collect();
         let names = list.iter().take(tags::MAX_SHOWN).map(|t| &t.name);
         let mut changed = colors != self.tags.colors || !names.clone().eq(self.tags.names.iter());

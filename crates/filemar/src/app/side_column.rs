@@ -6,8 +6,8 @@ use super::Root;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use gpui::{
-    AnyElement, BorrowAppContext as _, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
-    ParentElement as _, Pixels, Point, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _, Pixels,
+    Point, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
 /// Widest the column gets (also never more than the window minus the list's minimum).
@@ -38,14 +38,14 @@ impl SideColumn {
         if let Some(Drag::Width { now, .. }) = self.drag {
             return now;
         }
-        let w = Shared::get(cx).settings.preview_width;
+        let w = Shared::get(cx).settings().preview_width;
         if w > 0.0 { w } else { m::PREVIEW_WIDTH }
     }
 
     fn shelf_height(&self, window: &Window, cx: &gpui::App) -> f32 {
         let h = match self.drag {
             Some(Drag::Height { now, .. }) => now,
-            _ => Shared::get(cx).settings.shelf_height,
+            _ => Shared::get(cx).settings().shelf_height,
         };
         let h = if h > 0.0 { h } else { m::SHELF_PANEL_HEIGHT };
         let max = (f32::from(window.viewport_size().height) - PREVIEW_MIN_HEIGHT - 2.0 * m::TITLE_BAR_HEIGHT)
@@ -140,17 +140,16 @@ impl SideColumn {
 
     fn drag_end(&mut self, cx: &mut Context<Root>) {
         let Some(drag) = self.drag.take() else { return };
-        cx.update_global::<Shared, _>(|s, cx| {
-            match drag {
-                Drag::Width { now, .. } if (s.settings.preview_width - now).abs() > 0.5 => {
-                    s.settings.preview_width = now
-                }
-                Drag::Height { now, .. } if (s.settings.shelf_height - now).abs() > 0.5 => {
-                    s.settings.shelf_height = now
-                }
-                _ => return,
+        Shared::change_settings_if(cx, |s| match drag {
+            Drag::Width { now, .. } if (s.preview_width - now).abs() > 0.5 => {
+                s.preview_width = now;
+                true
             }
-            s.save_settings(cx);
+            Drag::Height { now, .. } if (s.shelf_height - now).abs() > 0.5 => {
+                s.shelf_height = now;
+                true
+            }
+            _ => false,
         });
         cx.notify();
     }
@@ -164,7 +163,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let pinned = Shared::get(cx).settings.shelf_pinned;
+        let pinned = Shared::get(cx).settings().shelf_pinned;
         let preview = self.previews.pane_element();
         if preview.is_none() && !pinned {
             return None;

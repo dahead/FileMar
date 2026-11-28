@@ -6,10 +6,7 @@ use crate::commands::Cmd;
 use crate::commands::key::Key;
 use crate::preview::{PreviewPane, QuickLook, QuickLookEvent};
 use crate::shared::Shared;
-use gpui::{
-    AnyElement, AppContext as _, BorrowAppContext as _, Context, Entity, IntoElement, KeyDownEvent, Subscription,
-    Window,
-};
+use gpui::{AnyElement, AppContext as _, Context, Entity, IntoElement, KeyDownEvent, Subscription, Window};
 use std::path::PathBuf;
 
 pub(super) struct Previews {
@@ -33,7 +30,7 @@ impl Previews {
 
     /// Creates or drops the pane with the setting; whether a preview is shown (the pane or quick look).
     fn sync_pane(&mut self, window: &mut Window, cx: &mut Context<Root>) -> bool {
-        let show_pane = Shared::get(cx).settings.show_preview;
+        let show_pane = Shared::get(cx).settings().show_preview;
         match (&self.pane, show_pane) {
             (None, true) => self.pane = Some(cx.new(PreviewPane::new)),
             (Some(pane), false) => {
@@ -95,7 +92,7 @@ impl Previews {
     pub(super) fn command_checked(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
         match cmd {
             Cmd::QuickLook => Some(self.quick_look_open(cx)),
-            Cmd::PreviewPane => Some(Shared::get(cx).settings.show_preview),
+            Cmd::PreviewPane => Some(Shared::get(cx).settings().show_preview),
             _ => None,
         }
     }
@@ -143,9 +140,8 @@ impl Root {
                 let selected = self.active_list().is_some_and(|l| l.read(cx).has_selection());
                 self.previews.toggle_quick_look(selected, cx);
             }
-            Cmd::PreviewPane => cx.update_global::<Shared, _>(|s, cx| {
-                s.settings.show_preview = !s.settings.show_preview;
-                s.save_settings(cx);
+            Cmd::PreviewPane => Shared::change_settings(cx, |s| {
+                s.show_preview = !s.show_preview;
             }),
             _ => return false,
         }

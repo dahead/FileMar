@@ -111,7 +111,7 @@ impl Fps {
         let now = crate::anim::now();
         self.fired = Some(now);
         self.held = 0;
-        if crate::anim::transitions_off(&Shared::get(cx).settings) {
+        if crate::anim::transitions_off(Shared::get(cx).settings()) {
             return self.then(vcx, then, cx);
         }
         self.glide = None;

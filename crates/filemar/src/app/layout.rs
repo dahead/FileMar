@@ -23,14 +23,14 @@ impl Render for Root {
         self.release_stray_pointer(window, cx);
         crate::drop::begin_frame();
         crate::trace::first_frame();
-        let settings = &Shared::get(cx).settings;
+        let settings = &Shared::get(cx).settings();
         let p = theme::palette(settings.theme, window);
         let (show_sidebar, show_status) = (settings.show_sidebar, settings.show_status_bar);
         let bars = !self.chrome.tab_only();
         // Full screen (F11) shows the tab bar unless the setting turns it off.
         let tab_bar = bars && (settings.fullscreen_show_tabs || !window.is_fullscreen());
         self.sync_compare(cx);
-        if let Some(message) = Shared::get(cx).network.take_message() {
+        if let Some(message) = Shared::get(cx).network().take_message() {
             self.show_message(message, true, cx);
         }
         self.follow_drives(cx);
@@ -153,7 +153,7 @@ impl Root {
     /// Drives or network locations came or went: the tabs showing "This PC" read it again (a letter from `subst` or
     /// a mapped share showed up in the navigation pane only).
     fn follow_drives(&mut self, cx: &mut Context<Self>) {
-        let seen = Shared::get(cx).network.snapshot().drives_changed;
+        let seen = Shared::get(cx).network().snapshot().drives_changed;
         if !self.chrome.drives_changed(seen) {
             return;
         }
@@ -241,7 +241,7 @@ impl Root {
         let left = self.status_section(first, p, cx);
         let right = second.map(|i| self.status_section(i, p, cx));
         let split_x = right.as_ref().map(|_| {
-            let settings = &Shared::get(cx).settings;
+            let settings = &Shared::get(cx).settings();
             let sidebar = if settings.show_sidebar { self.chrome.sidebar_width() } else { 0.0 };
             let row = self.split.row_width();
             let row = if row > 0.0 { row } else { f32::from(window.viewport_size().width) - sidebar };

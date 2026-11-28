@@ -20,7 +20,7 @@ use gpui::{Context, Window};
 impl Fps {
     /// Glides the player to `(x, y)` looking along `angle`, then does `then`.
     fn walk_to(&mut self, (x, y, angle): (f32, f32, f32), duration: f32, then: Then, cx: &mut Context<FileList>) {
-        let d = crate::anim::duration(duration, &Shared::get(cx).settings);
+        let d = crate::anim::duration(duration, Shared::get(cx).settings());
         let p = self.player;
         let glide =
             Glide { from: (p.x(), p.y(), p.angle()), to: (x, y, angle), start: crate::anim::now(), duration: d };

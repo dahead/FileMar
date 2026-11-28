@@ -280,7 +280,7 @@ impl FileList {
         self.with_views(cx, |v, vcx, _| v.library.made_mut().map(|l| l.changes(vcx, &applied.updated)));
         self.rebuild_view();
         self.read_item_tags(applied.added.iter().chain(&applied.updated).copied());
-        if !applied.added.is_empty() && !Shared::get(cx).settings.folder_colors.is_empty() {
+        if !applied.added.is_empty() && !Shared::get(cx).settings().folder_colors.is_empty() {
             self.update_colors(cx);
         }
         // Many deleted items waste memory in the arena: compact with a full read.

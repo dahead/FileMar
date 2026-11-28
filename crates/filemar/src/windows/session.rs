@@ -4,7 +4,7 @@
 use crate::shared::Shared;
 use crate::window_list::Windows;
 use filemar_core::session::WindowSession;
-use gpui::{App, BorrowAppContext as _};
+use gpui::App;
 
 /// Puts every window's state into `Shared::session.windows`: the windows waiting in the tray (`hidden`) first, then
 /// the open ones in focus order (the most recent one last gets the folders of later command lines).
@@ -18,7 +18,7 @@ pub(crate) fn collect(hidden: Vec<WindowSession>, cx: &mut App) {
         })
         .collect();
     let mut sessions = hidden;
-    let saved = &Shared::get(cx).session.windows;
+    let saved = &Shared::get(cx).session().windows;
     for (id, handle) in handles {
         match handle.read(cx) {
             Ok(root) => sessions.push(root.window_session(cx)),
@@ -27,6 +27,6 @@ pub(crate) fn collect(hidden: Vec<WindowSession>, cx: &mut App) {
         }
     }
     if !sessions.is_empty() {
-        cx.update_global::<Shared, _>(|s, _| s.session.windows = sessions);
+        Shared::change_session(cx, |s| s.windows = sessions);
     }
 }

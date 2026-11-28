@@ -14,10 +14,7 @@ use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_platform::ParentWindow;
 use futures::channel::mpsc::UnboundedSender;
-use gpui::{
-    BorrowAppContext as _, Context, ParentElement as _, PathPromptOptions, StatefulInteractiveElement as _,
-    Styled as _, div, px,
-};
+use gpui::{Context, ParentElement as _, PathPromptOptions, StatefulInteractiveElement as _, Styled as _, div, px};
 use std::path::PathBuf;
 
 /// The copy of the settings an import replaces, in the config folder.
@@ -79,7 +76,7 @@ impl Backup {
         };
         r.add(line);
         if let Some(Replace(_, path, dropped)) = &self.question {
-            let copy = Shared::get(cx).config_dir.join(BEFORE_IMPORT);
+            let copy = Shared::get(cx).config_dir().join(BEFORE_IMPORT);
             let mut text = tf!("prefs.replace_all_current_settings", path.display(), copy.display());
             if !dropped.is_empty() {
                 text.push(' ');
@@ -170,7 +167,7 @@ impl Backup {
     fn replace(&mut self, current: Settings, tx: UnboundedSender<Msg>, cx: &mut Context<SettingsDialog>) {
         let Some(Replace(settings, path, _)) = self.question.take() else { return };
         self.running = true;
-        let copy = Shared::get(cx).config_dir.join(BEFORE_IMPORT);
+        let copy = Shared::get(cx).config_dir().join(BEFORE_IMPORT);
         crate::worker::spawn("settings-import", move || {
             // No copy, no import: the current settings would be gone for good.
             let done = match current.export(&copy) {
@@ -192,10 +189,7 @@ impl Backup {
                 None
             }
             Done::Imported(settings, path, copy) => {
-                cx.update_global::<Shared, _>(|s, cx| {
-                    s.settings = *settings;
-                    s.save_settings(cx);
-                });
+                Shared::change_settings(cx, |s| *s = *settings);
                 cx.refresh_windows();
                 Some((tf!("prefs.settings_use_now_previous", path.display(), copy.display()), false))
             }
@@ -218,7 +212,7 @@ fn dialog_failed(e: impl std::fmt::Display) -> Done {
 pub(super) fn folder_rows(r: &mut Rows, cx: &mut Context<SettingsDialog>) {
     let p = r.p;
     let shared = Shared::get(cx);
-    let (platform, config_dir) = (filemar_platform::current(), shared.config_dir.clone());
+    let (platform, config_dir) = (filemar_platform::current(), shared.config_dir().to_path_buf());
     r.section(t("prefs.settings_folder"));
     let folder = config_dir.to_string_lossy().into_owned();
     let label = t("prefs.open_settings_folder");

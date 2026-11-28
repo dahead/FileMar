@@ -47,7 +47,7 @@ impl Root {
         result: std::io::Result<Option<PathBuf>>,
         cx: &mut Context<Self>,
     ) {
-        Shared::get(cx).network.check_now();
+        Shared::get(cx).network().check_now();
         let message = match (&op, result) {
             (VolumeOp::Mount(_), Ok(Some(folder))) => {
                 // The mounted volume is shown in the tab it was mounted from; when another tab is shown by now, it
@@ -119,7 +119,7 @@ impl Root {
     /// "Eject" and "Unmount" for the drive at `path` (navigation pane, This PC), as far as they apply.
     pub(super) fn volume_entries(path: &Path, root: &WeakEntity<Root>, cx: &App) -> Vec<MenuEntry> {
         let shared = Shared::get(cx);
-        let snapshot = shared.network.snapshot();
+        let snapshot = shared.network().snapshot();
         let mut entries = Vec::new();
         let Some(loc) = snapshot.drives.iter().find(|l| l.path == path) else { return entries };
         if matches!(loc.kind, LocationKind::RemovableDrive | LocationKind::OpticalDrive) {

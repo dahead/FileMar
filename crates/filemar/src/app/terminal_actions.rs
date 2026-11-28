@@ -12,7 +12,7 @@ use crate::widgets::menu::MenuEntry;
 use filemar_fs::path::LocalPath;
 use filemar_i18n::t;
 use filemar_platform::{LaunchRequest, RunAs};
-use gpui::{BorrowAppContext as _, Context, Entity, Pixels, Point, Window};
+use gpui::{Context, Entity, Pixels, Point, Window};
 
 /// The terminal's own copy and paste keys (fixed, not commands), shown in its context menu in the UI language.
 const COPY_KEY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::CTRL.plus(Modifiers::SHIFT), Key::C);
@@ -53,7 +53,7 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         let dir = self.shell_folder();
-        let settings = &Shared::get(cx).settings;
+        let settings = &Shared::get(cx).settings();
         let (default, below) = (settings.default_shell.clone(), settings.terminal_below);
         let session = TermSession::create(shell.unwrap_or(&default), dir, cx);
         self.watch_session(&session, window, cx);
@@ -137,7 +137,7 @@ impl Root {
     /// Check marks of the Shell commands (`None` for other commands).
     pub(crate) fn shell_command_checked(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
         let terms = &self.tabs.active_tab().terms;
-        let s = &Shared::get(cx).settings;
+        let s = &Shared::get(cx).settings();
         match cmd {
             Cmd::ToggleShell => Some(terms.visible()),
             Cmd::ShellsBelow => Some(if terms.sessions.is_empty() { s.terminal_below } else { terms.below }),
@@ -172,14 +172,13 @@ impl Root {
                 self.focus_list(window, cx);
             }
             AreaAction::ToggleBelow | AreaAction::Below(_) => {
-                let below = cx.update_global::<Shared, _>(|s, cx| {
-                    let now = if terms.sessions.is_empty() { s.settings.terminal_below } else { terms.below };
-                    s.settings.terminal_below = match action {
+                let below = Shared::change_settings(cx, |s| {
+                    let now = if terms.sessions.is_empty() { s.terminal_below } else { terms.below };
+                    s.terminal_below = match action {
                         AreaAction::Below(below) => below,
                         _ => !now,
                     };
-                    s.save_settings(cx);
-                    s.settings.terminal_below
+                    s.terminal_below
                 });
                 let terms = &mut self.tabs.active_tab_mut().terms;
                 terms.below = below;
@@ -367,7 +366,7 @@ impl Root {
     fn shell_as_other_user(&self, cx: &Context<Self>) {
         let shared = Shared::get(cx);
         let Some(shells) = shared.shell_list() else { return };
-        let Some(shell) = filemar_core::launch::find_shell(&shells, &shared.settings.default_shell) else { return };
+        let Some(shell) = filemar_core::launch::find_shell(&shells, &shared.settings().default_shell) else { return };
         // A shell program the system has installed.
         let (platform, exe) = (filemar_platform::current(), shell.program.clone());
         let request = LaunchRequest {

@@ -187,7 +187,7 @@ impl Plat {
     /// Keeps the level fitting the list (each paint): another folder starts the character anew, a change of the
     /// same folder rebuilds the level around them.
     fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
-        let cleanup = crate::shared::Shared::get(cx).settings.plat.cleanup;
+        let cleanup = crate::shared::Shared::get(cx).settings().plat.cleanup;
         let key = (vcx.core.view_stamp(), vcx.core.content_version, self.part, cleanup);
         if self.built == Some(key) {
             return;

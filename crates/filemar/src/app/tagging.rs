@@ -13,7 +13,7 @@ use filemar_core::folder_colors::{PALETTE, Rgb};
 use filemar_core::tags::{self, TagDef};
 use filemar_core::undo::UndoEntry;
 use filemar_i18n::t;
-use gpui::{App, AppContext as _, BorrowAppContext as _, Context, Entity, WeakEntity};
+use gpui::{App, AppContext as _, Context, Entity, WeakEntity};
 use std::path::PathBuf;
 
 /// What a tagging worker did: (path, tags before) of the changed items, (path, tags now), (path, error).
@@ -21,7 +21,7 @@ type Tagged = (Vec<(PathBuf, Option<String>)>, Vec<(PathBuf, Option<String>)>, V
 
 /// "Tags ▸" for the selection of the active list.
 pub(super) fn tags_menu(root: &Root, entity: &Entity<Root>, cx: &App) -> MenuEntry {
-    let defs = Shared::get(cx).settings.tags.as_deref().unwrap_or_default();
+    let defs = Shared::get(cx).settings().tags.as_deref().unwrap_or_default();
     let (writable, (total, counts)) = root
         .active_list()
         .map(|l| {
@@ -73,7 +73,7 @@ pub(super) fn unused_color(defs: &[TagDef]) -> Rgb {
 impl Root {
     /// Ctrl+Alt+`n`: the tag at list position `n` (1–9).
     pub(super) fn toggle_tag_at(&mut self, n: u8, cx: &mut Context<Self>) {
-        let defs = Shared::get(cx).settings.tags.as_deref().unwrap_or_default();
+        let defs = Shared::get(cx).settings().tags.as_deref().unwrap_or_default();
         if let Some(def) = defs.get(usize::from(n).wrapping_sub(1)) {
             let name = def.name.clone();
             self.toggle_tag(&name, cx);
@@ -83,7 +83,7 @@ impl Root {
     /// Adds the tag `name` to the selected items, or removes it when every one of them carries it.
     pub(super) fn toggle_tag(&mut self, name: &str, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
-        let defs = Shared::get(cx).settings.tags.as_deref().unwrap_or_default();
+        let defs = Shared::get(cx).settings().tags.as_deref().unwrap_or_default();
         let (total, counts) = list.read(cx).selection_tag_counts();
         let carrying = tags::position(defs, name).and_then(|p| counts.get(p).copied()).unwrap_or(0);
         self.set_tag(name, carrying < total, cx);
@@ -144,7 +144,7 @@ impl Root {
     /// A tagging worker is done: index, lists, undo step, errors in the status bar.
     fn tagged(&mut self, (before, now, errors): Tagged, cx: &mut Context<Self>) {
         let paths: Vec<PathBuf> = now.iter().map(|(p, _)| p.clone()).collect();
-        let index = &Shared::get(cx).tag_index;
+        let index = &Shared::get(cx).tag_index();
         for (path, value) in now {
             index.send(crate::tag_index::Msg::Set(path, value));
         }
@@ -197,11 +197,10 @@ impl Root {
 
     /// The tag `name` leaves the tag list and every file the tag index knows to carry it.
     pub(super) fn delete_tag(&mut self, name: &str, cx: &mut Context<Self>) {
-        cx.update_global::<Shared, _>(|s, cx| {
-            if let Some(defs) = s.settings.tags.as_mut() {
+        Shared::change_settings(cx, |s| {
+            if let Some(defs) = s.tags.as_mut() {
                 defs.retain(|d| d.name != name);
             }
-            s.save_settings(cx);
         });
         cx.refresh_windows();
         self.rewrite_tag(name, None, cx);
@@ -234,7 +233,7 @@ impl Root {
         crate::worker::run(cx, "retag", work, |root, result, cx| {
             if let Some((_, now, errors)) = result {
                 let paths: Vec<PathBuf> = now.iter().map(|(p, _)| p.clone()).collect();
-                let index = &Shared::get(cx).tag_index;
+                let index = &Shared::get(cx).tag_index();
                 for (path, value) in now {
                     index.send(crate::tag_index::Msg::Set(path, value));
                 }
@@ -253,13 +252,12 @@ impl Root {
     /// "New tag" / "Edit tag" was answered: the tag list takes the tag (renamed and recolored in place); a new tag
     /// goes to the selection right away.
     pub(super) fn tag_edited(&mut self, old: Option<&str>, name: &str, color: Rgb, cx: &mut Context<Self>) {
-        cx.update_global::<Shared, _>(|s, cx| {
-            let defs = s.settings.tags.get_or_insert_with(Vec::new);
+        Shared::change_settings(cx, |s| {
+            let defs = s.tags.get_or_insert_with(Vec::new);
             match old.and_then(|o| tags::position(defs, o)) {
                 Some(pos) => defs[pos] = TagDef { name: name.to_owned(), color },
                 None => defs.push(TagDef { name: name.to_owned(), color }),
             }
-            s.save_settings(cx);
         });
         cx.refresh_windows();
         match old {
@@ -281,7 +279,7 @@ struct WindowTags(WeakEntity<Root>);
 impl TagHost for WindowTags {
     fn rename(&self, old: &str, new: &str, cx: &mut App) {
         let _ = self.0.update(cx, |root, cx| {
-            let color = Shared::get(cx).settings.tags.iter().flatten().find(|d| d.name == old).map(|d| d.color);
+            let color = Shared::get(cx).settings().tags.iter().flatten().find(|d| d.name == old).map(|d| d.color);
             root.tag_edited(Some(old), new, color.unwrap_or_else(tags::gray), cx);
         });
     }

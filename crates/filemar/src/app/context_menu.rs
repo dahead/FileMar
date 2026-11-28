@@ -93,7 +93,7 @@ impl MenuBuilder<'_> {
     /// "Custom commands ▸": the custom commands meant for the context menu that apply to the selection (or the
     /// folder); left out while there is none.
     fn custom_submenu(&mut self, group: u8) {
-        let commands = &Shared::get(self.cx).settings.custom_commands;
+        let commands = &Shared::get(self.cx).settings().custom_commands;
         let entries: Vec<MenuEntry> = commands
             .iter()
             .enumerate()
@@ -299,19 +299,19 @@ impl MenuBuilder<'_> {
         }
         let path = &path;
         let shared = Shared::get(self.cx);
-        let snapshot = shared.network.snapshot();
+        let snapshot = shared.network().snapshot();
         let Some(loc) = snapshot.locations.iter().find(|l| l.path == *path) else { return };
         let disconnected = loc.kind == filemar_platform::LocationKind::NetworkDrive { connected: false };
         let (path, remote) = (loc.path.clone(), loc.remote.clone());
         let entry = match remote {
             Some(remote) if disconnected => MenuEntry::item(t("common.reconnect"), move |_, cx| {
                 let shared = Shared::get(cx);
-                shared.network.connect(path.clone(), Some(remote.clone()));
+                shared.network().connect(path.clone(), Some(remote.clone()));
             }),
             _ if disconnected => return,
             _ => MenuEntry::item(t("common.disconnect"), move |_, cx| {
                 let shared = Shared::get(cx);
-                shared.network.connect(path.clone(), None);
+                shared.network().connect(path.clone(), None);
             }),
         };
         self.push(group, entry);

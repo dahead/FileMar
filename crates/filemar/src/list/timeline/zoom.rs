@@ -88,7 +88,7 @@ impl Timeline {
         let to = target.clamp(tm::PITCH_MIN, tm::PITCH_MAX);
         let pitch = self.sky.pitch().max(1.0);
         let anchor = (at - self.frame.zero) / pitch;
-        let duration = crate::anim::duration(tm::ZOOM_DURATION, &crate::shared::Shared::get(cx).settings);
+        let duration = crate::anim::duration(tm::ZOOM_DURATION, crate::shared::Shared::get(cx).settings());
         let from = self.zoom.map_or(self.pitch, |z| z.at(crate::anim::now()).0);
         self.zoom = Some(Zoom { from, to, start: crate::anim::now(), duration, anchor, at });
         cx.notify();

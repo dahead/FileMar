@@ -66,7 +66,7 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let list = self.tabs.active_list().cloned()?;
-        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+        let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
         let (text, scope, recursive, running, saved) = {
             let l = list.read(cx);
             (l.find().text.clone(), l.find().scope, l.find().recursive, l.is_search_running(), l.in_saved_search())

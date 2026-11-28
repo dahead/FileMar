@@ -52,7 +52,7 @@ impl Scape {
                 s.cut.extend(tree.children(folder).filter(|&c| cut.names.contains(tree.name(c))));
             }
         }
-        let colors = &shared.settings.folder_colors;
+        let colors = &shared.settings().folder_colors;
         let key = (colors.version(), version);
         if s.colors_key != Some(key) {
             s.colors_key = Some(key);
@@ -64,10 +64,10 @@ impl Scape {
                 s.colors = node_colors(tree, vcx.core.folder(), colors, s.root_color);
             }
         }
-        let key = (shared.settings_version, s.values_version);
+        let key = (shared.settings_version(), s.values_version);
         if s.masks_key != Some(key) {
             s.masks_key = Some(key);
-            let list = shared.settings.tags.as_deref().unwrap_or_default();
+            let list = shared.settings().tags.as_deref().unwrap_or_default();
             let masks = s.tag_values.iter().map(|(n, value)| (*n, tags::mask(list, value)));
             s.masks = masks.filter(|(_, mask)| *mask != 0).collect();
         }

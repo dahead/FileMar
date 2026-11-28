@@ -100,7 +100,7 @@ impl Confirm {
 
 impl Render for Confirm {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+        let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
         let buttons = self.buttons.iter().enumerate().map(|(i, label)| {
             let b = if i == self.default {
                 primary_button(("answer", i), label.clone(), p)

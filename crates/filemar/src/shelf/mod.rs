@@ -25,7 +25,7 @@ pub(crate) struct Status {
 impl Global for Status {}
 
 pub(crate) fn get(cx: &App) -> &Shelf {
-    &Shared::get(cx).session.shelf
+    &Shared::get(cx).session().shelf
 }
 
 pub(crate) fn is_missing(item: &ShelfItem, cx: &App) -> bool {
@@ -40,9 +40,9 @@ pub(crate) fn missing_count(cx: &App) -> usize {
 
 /// Adds `items` (path, is folder); every window shows it at once and the session is saved soon.
 pub(crate) fn add(items: Vec<(PathBuf, bool)>, cx: &mut App) -> Added {
-    let added = cx.update_global::<Shared, _>(|s, _| {
+    let added = Shared::change_session(cx, |s| {
         let case = filemar_platform::current().path_case();
-        s.session.shelf.add(items, case)
+        s.shelf.add(items, case)
     });
     if added.added > 0 {
         changed(cx);
@@ -64,9 +64,9 @@ pub(crate) fn add_unknown(paths: Vec<PathBuf>, cx: &mut App) {
 
 /// Takes `paths` off the shelf.
 pub(crate) fn remove(paths: &[PathBuf], cx: &mut App) {
-    let removed = cx.update_global::<Shared, _>(|s, _| {
+    let removed = Shared::change_session(cx, |s| {
         let case = filemar_platform::current().path_case();
-        s.session.shelf.remove(paths, case)
+        s.shelf.remove(paths, case)
     });
     if removed > 0 {
         changed(cx);
@@ -84,7 +84,7 @@ pub(crate) fn clear(cx: &mut App) {
     if get(cx).is_empty() {
         return;
     }
-    cx.update_global::<Shared, _>(|s, _| s.session.shelf.clear());
+    Shared::change_session(cx, |s| s.shelf.clear());
     changed(cx);
 }
 
@@ -126,16 +126,15 @@ pub(crate) fn transfer(kind: OpKind, target: PathBuf, origin: &str, cx: &mut App
         crate::ops::start(kind, sources, Some(target.clone()), origin, cx);
     }
     let keep = plan.refused;
-    cx.update_global::<Shared, _>(|s, _| {
+    Shared::change_session(cx, |s| {
         let gone: Vec<PathBuf> = s
-            .session
             .shelf
             .items()
             .iter()
             .filter(|i| !keep.iter().any(|k| case.path_key(k) == case.path_key(&i.path)))
             .map(|i| i.path.clone())
             .collect();
-        s.session.shelf.remove(&gone, case);
+        s.shelf.remove(&gone, case);
     });
     changed(cx);
     Started::Ok

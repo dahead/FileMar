@@ -77,7 +77,7 @@ impl GroupName {
 
 impl Render for GroupName {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.try_global::<crate::shared::Shared>().map(|s| s.settings.theme).unwrap_or_default();
+        let theme = cx.try_global::<crate::shared::Shared>().map(|s| s.settings().theme).unwrap_or_default();
         let p = crate::theme::palette(theme, window);
         let label = |text: &'static str| div().mt(px(12.0)).mb(px(4.0)).child(t(text));
         let save = if self.new { t("tabs.create_group") } else { t("common.save") };

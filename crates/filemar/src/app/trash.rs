@@ -57,7 +57,7 @@ impl Root {
     /// Deletes `n` selected trash items (`None`: empties the trash) for good, after asking unless the setting
     /// "Confirm before deleting permanently" is off.
     pub(super) fn confirm_purge(&mut self, n: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
-        if !Shared::get(cx).settings.confirm_delete_permanently {
+        if !Shared::get(cx).settings().confirm_delete_permanently {
             self.purge(n, cx);
             return;
         }

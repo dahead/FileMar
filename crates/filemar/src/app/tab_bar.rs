@@ -53,7 +53,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let settings = &Shared::get(cx).settings;
+        let settings = &Shared::get(cx).settings();
         let dur = anim::duration(m::MOTION_MOVE, settings);
         let strip = Strip { right: area.right - m::NEW_TAB_BUTTON - 4.0, ..area };
         let font = self.font.clone();
@@ -248,7 +248,7 @@ impl Root {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let folder = paint::folder_color(&self.tabs.tabs[i], &Shared::get(cx).settings);
+        let folder = paint::folder_color(&self.tabs.tabs[i], Shared::get(cx).settings());
         let path = self.tabs.tabs[i].path().to_path_buf();
         let icon = match self.tabs.tabs[i].glyph().is_some() {
             true => None,
@@ -283,7 +283,7 @@ impl Root {
             glyph: tab.glyph(),
             title: title.into_owned().into(),
         };
-        let settings = &Shared::get(cx).settings;
+        let settings = &Shared::get(cx).settings();
         let body = paint::tab(tab, &look, item.w, h, p, settings);
         let close = show_close.then(|| {
             paint::close_button(p)

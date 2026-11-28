@@ -6,7 +6,7 @@ use super::chrome::Overlay;
 use crate::shared::Shared;
 use crate::tabs::group_name::{GroupName, GroupNameEvent};
 use crate::tabs::menu::{self, BarAction, TabCmd};
-use gpui::{AppContext as _, BorrowAppContext as _, Context, Window};
+use gpui::{AppContext as _, Context, Window};
 use std::rc::Rc;
 
 impl Root {
@@ -54,9 +54,8 @@ impl Root {
             BarAction::Detach { ids, pointer } => self.detach_tabs(ids, pointer, window, cx),
             BarAction::MergeWindow(pointer) => self.merge_at(pointer, window, cx),
             BarAction::NameGroup { group, new } => self.name_group(group, new, window, cx),
-            BarAction::FolderColor { path, color } => cx.update_global::<Shared, _>(|s, cx| {
-                s.settings.folder_colors.set(&path, color);
-                s.save_settings(cx);
+            BarAction::FolderColor { path, color } => Shared::change_settings(cx, |s| {
+                s.folder_colors.set(&path, color);
             }),
         }
         cx.notify();

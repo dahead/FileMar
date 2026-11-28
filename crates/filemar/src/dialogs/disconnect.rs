@@ -52,7 +52,7 @@ impl Disconnect {
 
     fn entries(cx: &App) -> Vec<Entry> {
         let shared = Shared::get(cx);
-        let net = shared.network.snapshot();
+        let net = shared.network().snapshot();
         let mut entries: Vec<Entry> = net
             .locations
             .iter()
@@ -68,7 +68,7 @@ impl Disconnect {
             detail: t("connect.connected_by_filemar").to_owned(),
             action: DisconnectEvent::Disconnect(filemar_fs::server::RemotePath { server, path: "/".into() }.to_path()),
         }));
-        entries.extend(shared.settings.cloud.servers.iter().map(|s| Entry {
+        entries.extend(shared.settings().cloud.servers.iter().map(|s| Entry {
             name: s.address.clone(),
             detail: if s.user.is_empty() { t("connect.remembered").to_owned() } else { s.user.clone() },
             action: DisconnectEvent::Forget(s.address.clone()),
@@ -79,7 +79,7 @@ impl Disconnect {
 
 impl Render for Disconnect {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+        let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
         let entries = Self::entries(cx);
         let mut list = div().flex().flex_col().mt(px(12.0)).gap(px(m::SETTINGS_SPACE_S));
         if entries.is_empty() {

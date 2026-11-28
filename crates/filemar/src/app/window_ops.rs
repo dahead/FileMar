@@ -6,7 +6,7 @@ use super::Root;
 use crate::shared::Shared;
 use crate::window_list::{self, TabBundle, Windows};
 use filemar_core::session::MAX_CLOSED_WINDOWS;
-use gpui::{BorrowAppContext as _, Context, Pixels, Point, Window, point, px};
+use gpui::{Context, Pixels, Point, Window, point, px};
 
 impl Root {
     /// The window is asked to close (caption button, Alt+F4, the window manager): returns whether it may close now.
@@ -23,12 +23,11 @@ impl Root {
         }
         let mut closed = self.window_session(cx);
         closed.closed_at = Some(chrono::Utc::now().timestamp());
-        cx.update_global::<Shared, _>(|s, _| {
-            let list = &mut s.session.closed_windows;
+        Shared::change_session(cx, |s| {
+            let list = &mut s.closed_windows;
             list.push(closed);
             let excess = list.len().saturating_sub(MAX_CLOSED_WINDOWS);
             list.drain(..excess);
-            s.session_dirty = true;
         });
         window_list::forget(&self.id, cx);
         window_list::schedule_save(cx);

@@ -81,8 +81,11 @@ impl Root {
         let text = edit.input.read(cx).text().to_owned();
         let Some(dir) = edit.completion.update(&text, &folder) else { return };
         let shared = Shared::get(cx);
-        let task =
-            picker::read_in_thread(dir.clone(), shared.settings.show_hidden, filemar_platform::current().dir_reader());
+        let task = picker::read_in_thread(
+            dir.clone(),
+            shared.settings().show_hidden,
+            filemar_platform::current().dir_reader(),
+        );
         cx.spawn(async move |root, cx| {
             let result = task.await;
             let _ = root.update(cx, |root, cx| {
@@ -171,7 +174,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let hidden = Shared::get(cx).settings.show_hidden;
+        let hidden = Shared::get(cx).settings().show_hidden;
         self.chrome.nav.picker.open = Some((index, folder.clone()));
         // What was read last shows at once; the folder is read again all the same, and the menu follows when
         // its subfolders are others by now.

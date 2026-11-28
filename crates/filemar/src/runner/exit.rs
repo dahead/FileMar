@@ -104,7 +104,7 @@ pub(super) fn quit(cx: &mut App) {
 pub(super) fn exiting(cx: &mut App) {
     let watch = crate::trace::ExitWatch::start();
     windows::session::collect(super::hidden_sessions(cx), cx);
-    cx.update_global::<Shared, _>(|s, _| s.finish());
+    Shared::finish(cx);
     watch.step("session and settings saved");
     let (tray, peers) = match cx.try_global::<Runner>().is_some().then(|| cx.global_mut::<Runner>()) {
         Some(r) => (r.tray.take(), r.peers.take()),
@@ -112,25 +112,41 @@ pub(super) fn exiting(cx: &mut App) {
     };
     drop(tray);
     if let Some(peers) = peers {
-        peers.leave(&Shared::get(cx).config_dir);
+        peers.leave(Shared::get(cx).config_dir());
         watch.step("other filemar processes told");
     }
     filemar_platform::temp::remove();
     watch.step("temporary files removed");
 }
 
-/// Writes the session with every window (open and in the tray) right now, for a new process that reads it as
-/// soon as this one has quit. Runs deferred (see [`restart_elevated`]), so no window is in the middle of an update
-/// and every one can be read. A process that does not own the session writes its windows to a file of its own
-/// instead, so the owner's `session.json` stays.
-fn save_session_now(cx: &mut App) -> std::io::Result<()> {
-    windows::session::collect(super::hidden_sessions(cx), cx);
-    let shared = Shared::get(cx);
-    if shared.separate {
-        let path = filemar_core::session::Session::handoff_path(&shared.config_dir, std::process::id());
-        return filemar_core::store::save(&path, &shared.session.windows);
+/// The session with every window (open and in the tray), for a new process that reads it as soon as this one has
+/// quit. A process that does not own the session hands over its windows in a file of its own instead, so the
+/// owner's `session.json` stays.
+enum Handoff {
+    Session(Box<filemar_core::session::Session>, PathBuf),
+    Windows(Vec<filemar_core::session::WindowSession>, PathBuf),
+}
+
+impl Handoff {
+    /// Collects every window's state now. Runs deferred (see [`restart_elevated`]), so no window is in the middle
+    /// of an update and every one can be read.
+    fn collect(cx: &mut App) -> Handoff {
+        windows::session::collect(super::hidden_sessions(cx), cx);
+        let shared = Shared::get(cx);
+        if shared.is_separate() {
+            let path = filemar_core::session::Session::handoff_path(shared.config_dir(), std::process::id());
+            return Handoff::Windows(shared.session().windows.clone(), path);
+        }
+        Handoff::Session(Box::new(shared.session().clone()), shared.config_dir().to_path_buf())
     }
-    shared.session.save(&shared.config_dir)
+
+    /// Writes it (on a worker: never on the UI thread).
+    fn write(&self) -> std::io::Result<()> {
+        match self {
+            Handoff::Session(session, dir) => session.save(dir),
+            Handoff::Windows(windows, path) => filemar_core::store::save(path, windows),
+        }
+    }
 }
 
 /// Removes the windows handed to a restart that did not happen (no file: nothing to do).
@@ -152,10 +168,22 @@ pub(super) fn restart_elevated(cx: &mut App) {
 }
 
 fn restart_elevated_now(cx: &mut App) {
-    if let Err(e) = save_session_now(cx) {
-        crate::notice::error(filemar_i18n::tf!("app.not_restarted_open_tabs", e));
-        return;
-    }
+    let handoff = Handoff::collect(cx);
+    // `None`: the worker could not start (the user was told) or died; nothing happens.
+    crate::worker::run_app(
+        cx,
+        "restart",
+        move || handoff.write(),
+        |result, cx| match result {
+            Some(Ok(())) => launch_elevated(cx),
+            Some(Err(e)) => crate::notice::error(filemar_i18n::tf!("app.not_restarted_open_tabs", e)),
+            None => {}
+        },
+    );
+}
+
+/// The session is written: starts the new process with administrator rights and quits.
+fn launch_elevated(cx: &mut App) {
     let Ok(exe) = std::env::current_exe() else { return };
     let shared = Shared::get(cx);
     // In the program's own folder.
@@ -167,9 +195,9 @@ fn restart_elevated_now(cx: &mut App) {
     };
     match filemar_platform::current().launcher().launch(&request) {
         Ok(filemar_platform::Started::Running) => quit(cx),
-        Ok(filemar_platform::Started::Declined) => remove_handoff(&shared.config_dir),
+        Ok(filemar_platform::Started::Declined) => remove_handoff(shared.config_dir()),
         Err(e) => {
-            remove_handoff(&shared.config_dir);
+            remove_handoff(shared.config_dir());
             crate::notice::error(filemar_i18n::tf!("app.cannot_restart_administrator_rights", e));
         }
     }
@@ -187,30 +215,48 @@ fn install_update_now(cx: &mut App) {
     if INSTALLING.load(Ordering::Relaxed) {
         return;
     }
-    let Some((exe, new_exe)) = Shared::get(cx).update.ready() else { return };
-    if let Err(e) = save_session_now(cx) {
-        Shared::get(cx).update.install_failed(filemar_i18n::tf!("app.cannot_save_open_tabs", e));
-        return;
-    }
-    if let Err(e) = update::swap(&exe, &new_exe) {
-        remove_handoff(&Shared::get(cx).config_dir);
-        Shared::get(cx).update.install_failed(filemar_i18n::tf!("app.cannot_replace_program", e));
-        return;
-    }
+    let Some((exe, new_exe)) = Shared::get(cx).update().ready() else { return };
+    // Until the new program runs or the installation failed: a second request is ignored.
+    INSTALLING.store(true, Ordering::Relaxed);
+    let handoff = Handoff::collect(cx);
+    let (old, new) = (exe.clone(), new_exe.clone());
+    // The session and the program file are written on a worker, never on the UI thread.
+    let work = move || {
+        handoff.write().map_err(|e| filemar_i18n::tf!("app.cannot_save_open_tabs", e))?;
+        update::swap(&old, &new).map_err(|e| filemar_i18n::tf!("app.cannot_replace_program", e))
+    };
+    crate::worker::run_app(cx, "update-install", work, move |result, cx| match result {
+        Some(Ok(())) => start_update(exe, new_exe, cx),
+        failed => {
+            INSTALLING.store(false, Ordering::Relaxed);
+            remove_handoff(Shared::get(cx).config_dir());
+            let text = failed
+                .and_then(Result::err)
+                .unwrap_or_else(|| filemar_i18n::t("app.update_install_stopped").to_owned());
+            Shared::get(cx).update().install_failed(text);
+        }
+    });
+}
+
+/// The session is written and the new program is in place: starts it and waits for it to run.
+fn start_update(exe: PathBuf, new_exe: PathBuf, cx: &mut App) {
+    use filemar_core::update;
     let marker = update::started_marker(&exe);
     let _ = std::fs::remove_file(&marker);
     let spawned = std::process::Command::new(&exe).args(restart_args()).env(update::START_MARKER_ENV, &marker).spawn();
     match spawned {
         Ok(child) => await_start(child, exe, new_exe, cx),
         Err(e) => {
+            INSTALLING.store(false, Ordering::Relaxed);
             let _ = update::rollback(&exe, &new_exe);
-            remove_handoff(&Shared::get(cx).config_dir);
-            Shared::get(cx).update.install_failed(filemar_i18n::tf!("app.cannot_start_new_version", e));
+            remove_handoff(Shared::get(cx).config_dir());
+            Shared::get(cx).update().install_failed(filemar_i18n::tf!("app.cannot_start_new_version", e));
         }
     }
 }
 
-/// An update is being installed (the new program was started and has not confirmed yet).
+/// An update is being installed: from the start of the installation until the new program confirms that it runs,
+/// or the installation failed.
 static INSTALLING: AtomicBool = AtomicBool::new(false);
 /// How long the new program has to confirm that it runs (it does so first thing, before it waits for this one).
 const START_WAIT: Duration = Duration::from_secs(15);
@@ -252,9 +298,9 @@ fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, c
         None => quit(cx),
         Some(reason) => {
             INSTALLING.store(false, Ordering::Relaxed);
-            remove_handoff(&Shared::get(cx).config_dir);
+            remove_handoff(Shared::get(cx).config_dir());
             let message = filemar_i18n::tf!("app.new_version_did_not_start", reason);
-            Shared::get(cx).update.install_failed(message);
+            Shared::get(cx).update().install_failed(message);
             cx.refresh_windows();
         }
     });

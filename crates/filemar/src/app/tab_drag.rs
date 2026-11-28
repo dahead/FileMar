@@ -135,7 +135,7 @@ impl Root {
         let scale = window.scale_factor();
         let bar = &self.tabs.bar;
         let height = bar.strip.bottom - bar.strip.top - m::TAB_TOP_GAP;
-        let settings = &Shared::get(cx).settings;
+        let settings = &Shared::get(cx).settings();
         // A single tab in the bar shows the group it would land in, so joining or leaving a group is visible before
         // the drop; group members and detached tabs keep their own group.
         let target = bar::ghost_target_group(&self.tabs).map(|g| g.map(|g| rgb(g.color)));

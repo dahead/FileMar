@@ -295,7 +295,7 @@ impl Space {
             if focus != self.focus {
                 self.set_focus(focus, now, duration);
             }
-            let colors = &Shared::get(cx).settings.folder_colors;
+            let colors = &Shared::get(cx).settings().folder_colors;
             let key = (self.trees, colors.version());
             if self.colors_key != Some(key) {
                 let below = colors.below(&tree.root);

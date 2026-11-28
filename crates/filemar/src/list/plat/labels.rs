@@ -47,7 +47,7 @@ pub(super) fn plate(pt: &mut Painter, at: V2, lines: &[(&str, Size, Rgba)], fill
 impl Plat {
     /// The plate color and the text colors (bright, dim) of labels.
     pub(super) fn label_colors(&self, cx: &gpui::App) -> (Rgba, Rgba, Rgba) {
-        if Shared::get(cx).settings.plat.high_contrast {
+        if Shared::get(cx).settings().plat.high_contrast {
             (tp::PLATE_SOLID, tp::WHITE, tp::WHITE)
         } else {
             (tp::PLATE, tp::PLATE_TEXT, tp::PLATE_DIM)

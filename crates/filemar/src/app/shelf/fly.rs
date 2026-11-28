@@ -43,12 +43,12 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if crate::anim::transitions_off(&Shared::get(cx).settings) {
+        if crate::anim::transitions_off(Shared::get(cx).settings()) {
             return false;
         }
         let target = if self.chrome.tab_only() {
             None
-        } else if Shared::get(cx).settings.shelf_pinned {
+        } else if Shared::get(cx).settings().shelf_pinned {
             self.shelf.panel.get().map(|b| Point::new(b.center().x, b.top() + px(m::TOOL_BUTTON / 2.0)))
         } else if self.command_bar_shown(cx) {
             self.shelf.button.get().map(|b| b.center())

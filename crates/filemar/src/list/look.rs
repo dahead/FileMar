@@ -9,7 +9,7 @@ use crate::shared::Shared;
 use filemar_core::folder_view::Look;
 use filemar_core::settings::{Column, ViewMode};
 use filemar_fs::listing::{SortKey, SortOrder};
-use gpui::{BorrowAppContext as _, Context};
+use gpui::Context;
 use std::collections::BTreeMap;
 
 /// The parts of the look the list keeps beside its view, sort order and grouping.
@@ -113,9 +113,9 @@ impl FileList {
             view = self.take_look(own);
         }
         let shared = Shared::get(cx);
-        self.look.seen_version = shared.settings_version;
+        self.look.seen_version = shared.settings_version();
         self.look.saved =
-            shared.settings.saved_look(self.core.folder(), filemar_platform::current().path_case()).cloned();
+            shared.settings().saved_look(self.core.folder(), filemar_platform::current().path_case()).cloned();
         match self.look.saved.clone() {
             Some(look) => {
                 let saved = self.take_look(look);
@@ -133,11 +133,11 @@ impl FileList {
     /// shown folder elsewhere is taken; a forgotten one leaves the list as it is.
     pub(super) fn sync_look(&mut self, cx: &mut Context<Self>) {
         let shared = Shared::get(cx);
-        if self.look.fixed || self.look.seen_version == shared.settings_version {
+        if self.look.fixed || self.look.seen_version == shared.settings_version() {
             return;
         }
-        self.look.seen_version = shared.settings_version;
-        let saved = shared.settings.saved_look(self.core.folder(), filemar_platform::current().path_case());
+        self.look.seen_version = shared.settings_version();
+        let saved = shared.settings().saved_look(self.core.folder(), filemar_platform::current().path_case());
         if saved == self.look.saved.as_ref() {
             return;
         }
@@ -197,7 +197,7 @@ impl FileList {
         let mut look = before.clone();
         change(&mut look);
         if look.view != before.view && look.zoom == before.zoom {
-            look.zoom = Shared::get(cx).settings.icon_size(look.view);
+            look.zoom = Shared::get(cx).settings().icon_size(look.view);
         }
         if look == before {
             return;
@@ -227,9 +227,8 @@ impl FileList {
         let (folder, case, look) =
             (self.core.folder().to_path_buf(), filemar_platform::current().path_case(), self.current_look());
         self.look.saved = Some(look.clone());
-        cx.update_global::<Shared, _>(|s, cx| {
-            s.settings.save_look(&folder, case, look);
-            s.save_settings(cx);
+        Shared::change_settings(cx, |s| {
+            s.save_look(&folder, case, look);
         });
         cx.notify();
     }
@@ -241,11 +240,7 @@ impl FileList {
         }
         let (folder, case) = (self.core.folder().to_path_buf(), filemar_platform::current().path_case());
         self.look.saved = None;
-        cx.update_global::<Shared, _>(|s, cx| {
-            if s.settings.forget_look(&folder, case) {
-                s.save_settings(cx);
-            }
-        });
+        Shared::change_settings_if(cx, |s| s.forget_look(&folder, case));
         cx.notify();
     }
 

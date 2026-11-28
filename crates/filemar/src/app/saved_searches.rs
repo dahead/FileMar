@@ -16,7 +16,7 @@ use filemar_fs::listing::{Age, MinSize};
 use filemar_fs::path::Place;
 use filemar_fs::search::{self, Modified, Period, SavedSearch, SizeLimit, SizeUnit};
 use filemar_i18n::t;
-use gpui::{App, AppContext as _, BorrowAppContext as _, Context, WeakEntity, Window};
+use gpui::{App, AppContext as _, Context, WeakEntity, Window};
 use std::rc::Rc;
 
 impl Root {
@@ -67,11 +67,11 @@ impl Root {
     /// The name of the saved search the active tab shows, while it exists.
     fn shown_saved_search_name(&self, cx: &App) -> Option<String> {
         let name = self.tabs.active_tab().place().search_name()?;
-        search::saved_by_name(&Shared::get(cx).settings.saved_searches, name).map(|s| s.name.clone())
+        search::saved_by_name(&Shared::get(cx).settings().saved_searches, name).map(|s| s.name.clone())
     }
 
     pub(super) fn edit_saved_search(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(search) = search::saved_by_name(&Shared::get(cx).settings.saved_searches, name).cloned() else {
+        let Some(search) = search::saved_by_name(&Shared::get(cx).settings().saved_searches, name).cloned() else {
             return;
         };
         self.open_saved_search_dialog(search, true, false, window, cx);
@@ -113,11 +113,10 @@ impl Root {
     pub(super) fn store_saved_search(&mut self, search: SavedSearch, editing: bool, cx: &mut Context<Self>) {
         let path = Place::saved_search(&search.name).into_path();
         let (mut before, mut index) = (None, 0);
-        cx.update_global::<Shared, _>(|s, cx| {
-            let list = &mut s.settings.saved_searches;
+        Shared::change_settings(cx, |s| {
+            let list = &mut s.saved_searches;
             before = search::saved_by_id(list, &search.id).cloned().map(Box::new);
             index = search::upsert_saved(list, search.clone());
-            s.save_settings(cx);
         });
         self.record_undo(UndoEntry::SavedSearch { before, after: Some(Box::new(search)), index }, cx);
         cx.refresh_windows();
@@ -129,12 +128,11 @@ impl Root {
     /// Deletes the saved search `name` (undoable, the status bar says how).
     pub(super) fn delete_saved_search(&mut self, name: &str, cx: &mut Context<Self>) {
         let mut removed = None;
-        cx.update_global::<Shared, _>(|s, cx| {
-            let list = &mut s.settings.saved_searches;
-            if let Some(i) = list.iter().position(|x| x.name == name) {
-                removed = Some((i, list.remove(i)));
-                s.save_settings(cx);
-            }
+        Shared::change_settings_if(cx, |s| {
+            let list = &mut s.saved_searches;
+            let Some(i) = list.iter().position(|x| x.name == name) else { return false };
+            removed = Some((i, list.remove(i)));
+            true
         });
         let Some((index, search)) = removed else { return };
         self.record_undo(UndoEntry::SavedSearch { before: Some(Box::new(search)), after: None, index }, cx);
@@ -152,8 +150,8 @@ impl Root {
         index: usize,
         cx: &mut Context<Self>,
     ) {
-        cx.update_global::<Shared, _>(|s, cx| {
-            let list = &mut s.settings.saved_searches;
+        Shared::change_settings(cx, |s| {
+            let list = &mut s.saved_searches;
             let at = after.and_then(|a| list.iter().position(|x| x.id == a.id));
             if let Some(i) = at {
                 list.remove(i);
@@ -161,7 +159,6 @@ impl Root {
             if let Some(b) = before.filter(|b| search::saved_by_id(list, &b.id).is_none()) {
                 list.insert(at.unwrap_or(index).min(list.len()), b.clone());
             }
-            s.save_settings(cx);
         });
         cx.refresh_windows();
     }
@@ -170,7 +167,7 @@ impl Root {
     /// search text and quick filters, hidden items as shown.
     fn saved_search_draft(&self, cx: &App) -> SavedSearch {
         let home = || std::env::home_dir().map(|h| h.to_string_lossy().into_owned()).unwrap_or_default();
-        let mut draft = SavedSearch { hidden: Shared::get(cx).settings.show_hidden, ..SavedSearch::default() };
+        let mut draft = SavedSearch { hidden: Shared::get(cx).settings().show_hidden, ..SavedSearch::default() };
         let Some(list) = self.active_list() else {
             draft.folder = home();
             return draft;
@@ -220,7 +217,7 @@ impl Root {
 
     /// "Saved searches ▸" at the end of the Go menu: one entry per search (the shown one checked).
     pub(super) fn saved_search_menu(&self, cx: &mut Context<Self>) -> Vec<MenuEntry> {
-        let list = &Shared::get(cx).settings.saved_searches;
+        let list = &Shared::get(cx).settings().saved_searches;
         if list.is_empty() {
             return Vec::new();
         }
@@ -295,7 +292,7 @@ impl SavedSearchHost for WindowSavedSearches {
     fn edit(&self, name: Option<String>, window: &mut Window, cx: &mut App) {
         let _ = self.0.update(cx, |root, cx| {
             let search = match &name {
-                Some(name) => search::saved_by_name(&Shared::get(cx).settings.saved_searches, name).cloned(),
+                Some(name) => search::saved_by_name(&Shared::get(cx).settings().saved_searches, name).cloned(),
                 None => Some(root.saved_search_draft(cx)),
             };
             let Some(search) = search else { return };

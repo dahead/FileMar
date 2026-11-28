@@ -14,7 +14,7 @@ use gpui::Context;
 impl Scape {
     /// Starts a flight of the camera to `to`.
     pub(super) fn fly(&mut self, to: Camera, cx: &gpui::App) {
-        let duration = crate::anim::duration(sm::FLIGHT, &Shared::get(cx).settings);
+        let duration = crate::anim::duration(sm::FLIGHT, Shared::get(cx).settings());
         self.flight = Some(Flight::new(self.camera, to, crate::anim::now(), duration));
         (self.travel, self.moved, self.birds_eye) = (None, true, false);
     }

@@ -88,7 +88,7 @@ impl Root {
         if count < m::OPS_STACK_FROM {
             return Some(column.children(cards).into_any_element());
         }
-        let (now, duration) = (anim::now(), anim::duration(m::MOTION_COLLAPSE, &Shared::get(cx).settings));
+        let (now, duration) = (anim::now(), anim::duration(m::MOTION_COLLAPSE, Shared::get(cx).settings()));
         let (open, moving) = self.fops.stack_fold(now, duration);
         let summary = self.summary_card(count, p, reduced, cx);
         if open <= 0.0 && !moving {

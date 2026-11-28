@@ -33,7 +33,7 @@ impl Root {
     pub(super) fn folder_open_with_menu(&self, folder: &Path, cx: &mut Context<Self>) -> MenuEntry {
         let entity = cx.entity();
         let mut entries: Vec<MenuEntry> = Shared::get(cx)
-            .settings
+            .settings()
             .folder_apps
             .iter()
             .enumerate()
@@ -63,7 +63,7 @@ impl Root {
 
     /// Starts folder program `index` in `folder` (on a worker; errors in the status bar).
     fn open_folder_with(&mut self, index: usize, folder: &Path, cx: &mut Context<Self>) {
-        let Some(app) = Shared::get(cx).settings.folder_apps.get(index).cloned() else { return };
+        let Some(app) = Shared::get(cx).settings().folder_apps.get(index).cloned() else { return };
         let folder_text = folder.to_string_lossy().into_owned();
         let env = |var: &str| std::env::var(var).ok();
         let Some(launch) = app.launch(&folder_text, PathStyle::native(), &env) else { return };

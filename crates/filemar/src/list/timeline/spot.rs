@@ -55,7 +55,7 @@ impl Timeline {
     /// still fades (another frame is needed).
     pub(super) fn spot(&mut self, vcx: &mut ViewMut<'_>, alt: bool, cx: &mut Context<FileList>) -> bool {
         let now = crate::anim::now();
-        let duration = crate::anim::duration(tm::SPOT_FADE, &Shared::get(cx).settings);
+        let duration = crate::anim::duration(tm::SPOT_FADE, Shared::get(cx).settings());
         let placed = self.placed;
         let hovered = match self.hovered.and_then(Hit::segment) {
             Some(pos) if alt => self.order(&vcx.read()).and_then(|o| o.by_pos.get(pos).copied()),

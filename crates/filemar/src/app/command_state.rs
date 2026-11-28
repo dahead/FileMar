@@ -34,7 +34,7 @@ impl Root {
             Cmd::ReopenClosedTab => self.tabs.can_reopen(),
             Cmd::FocusOtherHalf => self.tabs.active_partner().is_some(),
             Cmd::RemoveTabFromGroup | Cmd::RenameTabGroup => tab.group.is_some(),
-            Cmd::ReopenClosedWindow => !Shared::get(cx).session.closed_windows.is_empty(),
+            Cmd::ReopenClosedWindow => !Shared::get(cx).session().closed_windows.is_empty(),
             Cmd::MoveTabToNewWindow | Cmd::CloseOtherTabs => n > 1,
             Cmd::CloseTabsToRight => self.tabs.active + 1 < n,
             Cmd::NextTab | Cmd::PreviousTab => n > 1,
@@ -105,7 +105,7 @@ impl Root {
         {
             return Some(on);
         }
-        let s = &Shared::get(cx).settings;
+        let s = &Shared::get(cx).settings();
         match cmd {
             Cmd::AlwaysShowMenuBar => Some(s.always_show_menu),
             Cmd::FullScreen => Some(window.is_fullscreen()),

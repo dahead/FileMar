@@ -3,7 +3,7 @@
 
 use crate::window_list::{GroupCmd, PeerWindow, Process, TabBundle};
 use filemar_core::session::WindowSession;
-use gpui::{AnyWindowHandle, App, BorrowAppContext as _, Pixels, Point};
+use gpui::{AnyWindowHandle, App, Pixels, Point};
 
 /// This process, installed for the windows at the start.
 pub(crate) struct ThisProcess;
@@ -23,7 +23,7 @@ impl Process for ThisProcess {
 
     fn save_session(&self, cx: &mut App) {
         crate::windows::session::collect(super::hidden_sessions(cx), cx);
-        cx.update_global::<crate::shared::Shared, _>(|s, _| s.save_session());
+        crate::shared::Shared::save_session(cx);
     }
 
     fn open_bundle(&self, bundle: TabBundle, near: Option<&str>, at: Option<Point<Pixels>>, cx: &mut App) {

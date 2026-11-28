@@ -60,7 +60,7 @@ impl TagEdit {
             _ => {}
         })
         .detach();
-        let list = Shared::get(cx).settings.tags.as_deref().unwrap_or_default();
+        let list = Shared::get(cx).settings().tags.as_deref().unwrap_or_default();
         let taken = list.iter().filter(|d| Some(&d.name) != old.as_ref()).map(|d| d.name.clone()).collect();
         Self { old, color, input, taken }
     }
@@ -101,7 +101,7 @@ impl TagEdit {
 
 impl Render for TagEdit {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+        let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
         let (title, action) = match self.old {
             None => (t("tags.new_tag"), t("tags.create_tag")),
             Some(_) => (t("tags.edit_tag"), t("common.save")),

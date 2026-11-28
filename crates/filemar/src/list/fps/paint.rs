@@ -42,7 +42,7 @@ impl Fps {
         let beam = self.beam_strength(now);
         moving |= beam > 0.0;
         self.sync(vcx);
-        let s = &Shared::get(cx).settings;
+        let s = &Shared::get(cx).settings();
         let reduce = crate::anim::transitions_off(s);
         let (fov, bob_on, lines) = (s.fps.fov as f32, s.fps.head_bob && !reduce, s.fps.pixels.lines());
         let lines = (lines as f32).min(area.height() * window.scale_factor()).max(60.0);

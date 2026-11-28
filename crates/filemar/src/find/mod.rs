@@ -167,7 +167,7 @@ impl FindUi {
     /// Opens (`wanted`) or closes the filter with its chips and returns how far it is open (0 … 1, animated).
     pub(crate) fn animate_bar(&mut self, wanted: bool, window: &mut Window, cx: &mut App) -> f32 {
         let now = crate::anim::now();
-        let duration = crate::anim::duration(m::MOTION_MOVE, &Shared::get(cx).settings);
+        let duration = crate::anim::duration(m::MOTION_MOVE, Shared::get(cx).settings());
         self.bar.set(if wanted { 1.0 } else { 0.0 }, now, duration);
         let shown = self.bar.get(now, duration);
         if self.bar.is_moving(now, duration) {

@@ -43,7 +43,7 @@ pub(super) fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &m
     os_switch(r, &d.default_fm, label, help, t("prefs.could_not_change_folder"), |d| &mut d.default_fm, cx);
 
     r.section(t("prefs.language"));
-    let system = Language::from_code(&Shared::get(cx).system_language).native_name();
+    let system = Language::from_code(Shared::get(cx).system_language()).native_name();
     let follow = filemar_i18n::tf!("prefs.use_system_setting", system);
     let code = Language::all().map(Language::code).find(|&c| c == s.language).unwrap_or("");
     let options: Vec<(&str, &str)> =

@@ -37,7 +37,7 @@ impl Render for Part {
         let kind = self.kind;
         let Some(root) = self.root.upgrade() else { return div().into_any_element() };
         root.update(cx, |root, cx| {
-            let p = theme::palette(Shared::get(cx).settings.theme, window);
+            let p = theme::palette(Shared::get(cx).settings().theme, window);
             match kind {
                 Kind::TitleBar => root.title_bar(p, window, cx).into_any_element(),
                 Kind::NavBar => root.nav_bar(p, window, cx).into_any_element(),

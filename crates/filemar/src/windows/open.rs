@@ -7,8 +7,8 @@ use crate::shared::Shared;
 use crate::window_list::{TabBundle, Windows};
 use filemar_core::session::{WindowGeometry, WindowSession};
 use gpui::{
-    App, AppContext as _, BorrowAppContext as _, Bounds, Pixels, Point, TitlebarOptions, WindowBounds,
-    WindowDecorations, WindowHandle, WindowOptions, point, px, size,
+    App, AppContext as _, Bounds, Pixels, Point, TitlebarOptions, WindowBounds, WindowDecorations, WindowHandle,
+    WindowOptions, point, px, size,
 };
 
 /// New windows opened from a window are placed this far below and right of it.
@@ -35,7 +35,6 @@ pub(crate) fn open_window(session: WindowSession, cx: &mut App) -> Option<Window
     let opened = cx.open_window(options, |window, cx| cx.new(|cx| Root::new(session, font, window, cx)));
     match opened {
         Ok(handle) => {
-            cx.update_global::<Shared, _>(|s, _| s.session_dirty = true);
             crate::window_list::schedule_save(cx);
             Some(handle)
         }
@@ -99,7 +98,7 @@ pub(crate) fn near_session(
 
 /// Opens the most recently closed window again.
 pub(crate) fn reopen_closed(cx: &mut App) {
-    let session = cx.update_global::<Shared, _>(|s, _| s.session.closed_windows.pop());
+    let session = Shared::change_session(cx, |s| s.closed_windows.pop());
     if let Some(mut session) = session {
         session.closed_at = None;
         open_window(session, cx);

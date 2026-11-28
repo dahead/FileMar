@@ -89,7 +89,7 @@ impl Timeline {
     /// axis, else on the cursor item's tower or the newest one. Waits while there are no towers yet.
     pub(super) fn travel(&mut self, vcx: &mut ViewMut<'_>, new_folder: bool, landing: Option<f32>, cx: &gpui::App) {
         let fx = &mut self.fx;
-        if crate::anim::transitions_off(&Shared::get(cx).settings) {
+        if crate::anim::transitions_off(Shared::get(cx).settings()) {
             (fx.travel, fx.pending, fx.streaks) = (None, None, None);
             return;
         }

@@ -256,7 +256,7 @@ fn tooltip_box(text: String, at: Point<Pixels>, p: &Palette) -> Div {
 
 impl Render for DiskUsage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+        let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
         let screen = window.viewport_size();
         let width = (f32::from(screen.width) - 80.0).min(1100.0);
         let height = (f32::from(screen.height) - 120.0).min(760.0);

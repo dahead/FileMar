@@ -25,7 +25,7 @@ impl Root {
     }
 
     pub(super) fn reduced_motion(cx: &gpui::App) -> bool {
-        Shared::get(cx).settings.reduce_motion == ReduceMotion::On
+        Shared::get(cx).settings().reduce_motion == ReduceMotion::On
     }
 
     /// The file operations' message in the status bar (left, after the list's text).

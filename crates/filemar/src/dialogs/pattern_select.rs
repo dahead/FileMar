@@ -85,7 +85,7 @@ impl PatternSelect {
 
 impl Render for PatternSelect {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+        let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
         let action = if self.select { t("select.select") } else { t("select.deselect") };
         let label = match self.matches {
             Some(n) if n > 0 => format!("{action} ({n})"),

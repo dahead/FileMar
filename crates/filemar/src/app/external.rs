@@ -260,7 +260,7 @@ impl Root {
 
     /// Runs custom command `index` on the selection; errors show in the status bar.
     pub(crate) fn run_custom_command(&mut self, index: usize, cx: &mut Context<Self>) {
-        let Some(command) = Shared::get(cx).settings.custom_commands.get(index).cloned() else { return };
+        let Some(command) = Shared::get(cx).settings().custom_commands.get(index).cloned() else { return };
         if !self.custom_applies(&command, cx) {
             self.show_message(tf!("app.does_not_apply_selection", command.name), true, cx);
             return;

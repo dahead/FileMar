@@ -37,7 +37,7 @@ impl Timeline {
         let max = if self.frame.vertical { vcx.core.scroll.max().y } else { vcx.core.scroll.max().x };
         let to = to.clamp(0.0, max.max(0.0));
         let from = self.offset(&vcx.read());
-        let settings = &Shared::get(cx).settings;
+        let settings = &Shared::get(cx).settings();
         let duration = crate::anim::duration(tm::GLIDE, settings);
         if (to - from).abs() <= self.frame.length() * tm::GLIDE_FAR || duration <= 0.0 {
             self.glide = None;

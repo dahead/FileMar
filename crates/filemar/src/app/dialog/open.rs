@@ -15,7 +15,7 @@ use crate::prefs::{Page, SettingsDialog, SettingsEvent};
 use crate::shared::Shared;
 use filemar_fs::listing::NamePatterns;
 use filemar_fs::rename::{RenameResult, RenameSource};
-use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, Window};
+use gpui::{AppContext as _, Context, Entity, Window};
 use std::collections::HashSet;
 use std::path::PathBuf;
 
@@ -76,7 +76,7 @@ impl Root {
         if paths.is_empty() {
             return;
         }
-        let algorithm = Shared::get(cx).settings.hash_algorithm;
+        let algorithm = Shared::get(cx).settings().hash_algorithm;
         let dialog = cx.new(|cx| Properties::new(paths, volumes, algorithm, cx));
         self.show_dialog(
             dialog,
@@ -214,7 +214,7 @@ impl Root {
     /// "New tag…" (`old = None`) or "Edit tag…" of the tag `old`: name and color.
     pub(in crate::app) fn open_tag_edit(&mut self, old: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         use crate::dialogs::tag_edit::{TagEdit, TagEditEvent};
-        let defs = Shared::get(cx).settings.tags.clone().unwrap_or_default();
+        let defs = Shared::get(cx).settings().tags.clone().unwrap_or_default();
         let current = old.as_deref().and_then(|o| defs.iter().find(|d| d.name == o));
         let (name, color) = match current {
             Some(d) => (d.name.clone(), d.color),
@@ -257,12 +257,11 @@ impl Root {
                 root.dialogs.server = entity.read(cx).address(cx);
                 if let ConnectEvent::Connected { folder, remember } = e {
                     if let Some((address, user)) = remember {
-                        cx.update_global::<Shared, _>(|s, cx| {
-                            s.settings.cloud.remember_server(address, user);
-                            s.save_settings(cx);
+                        Shared::change_settings(cx, |s| {
+                            s.cloud.remember_server(address, user);
                         });
                     }
-                    Shared::get(cx).network.check_now();
+                    Shared::get(cx).network().check_now();
                     root.go(folder.clone(), cx);
                 }
                 root.close_dialog(window, cx);
@@ -286,11 +285,10 @@ impl Root {
                 DisconnectEvent::Disconnect(path) if crate::remote_files::disconnect(path) => {}
                 DisconnectEvent::Disconnect(path) => {
                     let shared = Shared::get(cx);
-                    shared.network.connect(path.clone(), None);
+                    shared.network().connect(path.clone(), None);
                 }
-                DisconnectEvent::Forget(address) => cx.update_global::<Shared, _>(|s, cx| {
-                    s.settings.cloud.forget_server(address);
-                    s.save_settings(cx);
+                DisconnectEvent::Forget(address) => Shared::change_settings(cx, |s| {
+                    s.cloud.forget_server(address);
                 }),
             },
             window,
@@ -351,7 +349,7 @@ impl Root {
             return;
         }
         let deleted = match action {
-            SessionAction::Delete(i) => Shared::get(cx).session.tab_sessions.get(*i).cloned(),
+            SessionAction::Delete(i) => Shared::get(cx).session().tab_sessions.get(*i).cloned(),
             _ => None,
         };
         if self.tab_session_action(action.clone(), window, cx) {

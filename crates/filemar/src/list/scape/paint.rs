@@ -43,7 +43,7 @@ impl Scape {
         self.sync(vcx, cx);
         let moving = self.tick(window.modifiers().shift);
         let now = crate::anim::now();
-        self.live.on = !crate::anim::transitions_off(&crate::shared::Shared::get(cx).settings);
+        self.live.on = !crate::anim::transitions_off(crate::shared::Shared::get(cx).settings());
         let changing = self.live.moving(now);
         self.layout_map(vcx, area, cx);
         let over = hitbox.is_hovered(window) && !self.in_map(vcx.core.pointer.pos);

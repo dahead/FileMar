@@ -18,7 +18,7 @@ impl Root {
                 let _ = weak.update(cx, |root, cx| root.side_action(action.clone(), window, cx));
             }
         };
-        let layout = &Shared::get(cx).settings.sidebar_sections;
+        let layout = &Shared::get(cx).settings().sidebar_sections;
         let title = t(section.title());
         let shown = |s| self.chrome.sidebar.has_section(s);
         let mut entries = vec![
@@ -62,7 +62,7 @@ impl Root {
     fn sections_submenu(&self, cx: &mut Context<Self>) -> MenuEntry {
         let weak = cx.weak_entity();
         let shared = Shared::get(cx);
-        let layout = &shared.settings.sidebar_sections;
+        let layout = &shared.settings().sidebar_sections;
         let sections: Vec<MenuEntry> = layout
             .ordered()
             .into_iter()

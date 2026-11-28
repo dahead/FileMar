@@ -54,7 +54,7 @@ fn hash_name(name: &std::ffi::OsStr) -> u64 {
 impl Fps {
     /// Watcher changes, before the view changes (the removed files still stand on their spots).
     pub(in crate::list) fn changes(&mut self, vcx: &mut ViewMut<'_>, applied: &Applied, cx: &gpui::App) {
-        if vcx.core.mode() != ViewMode::Fps || crate::anim::transitions_off(&crate::shared::Shared::get(cx).settings) {
+        if vcx.core.mode() != ViewMode::Fps || crate::anim::transitions_off(crate::shared::Shared::get(cx).settings()) {
             return;
         }
         let now = crate::anim::now();

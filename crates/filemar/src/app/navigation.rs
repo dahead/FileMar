@@ -7,7 +7,7 @@ use crate::nav::NavAction;
 use crate::shared::Shared;
 use crate::sidebar::SideAction;
 use crate::widgets::menu::MenuEntry;
-use gpui::{BorrowAppContext as _, Context, Pixels, Point, Window};
+use gpui::{Context, Pixels, Point, Window};
 use std::path::PathBuf;
 
 /// Entries shown in the history and recent folders menus.
@@ -132,9 +132,8 @@ impl Root {
 
     pub(super) fn side_action(&mut self, action: SideAction, window: &mut Window, cx: &mut Context<Self>) {
         let settings = |cx: &mut Context<Self>, f: &dyn Fn(&mut filemar_core::settings::Settings)| {
-            cx.update_global::<Shared, _>(|s, cx| {
-                f(&mut s.settings);
-                s.save_settings(cx);
+            Shared::change_settings(cx, |s| {
+                f(s);
             });
         };
         match action {
@@ -142,7 +141,7 @@ impl Root {
             SideAction::Mount(device) => self.volume_op(super::volumes::VolumeOp::Mount(device), cx),
             // A remembered server that is not connected: "Connect to server" with its address and user.
             SideAction::ConnectRemembered(address) => {
-                let servers = &Shared::get(cx).settings.cloud.servers;
+                let servers = &Shared::get(cx).settings().cloud.servers;
                 let user = servers.iter().find(|s| s.address == address).map(|s| s.user.clone()).unwrap_or_default();
                 if !self.connect_remembered(&address, &user, window, cx) {
                     self.open_connect_server(Some((address, user)), window, cx);
@@ -159,10 +158,10 @@ impl Root {
             SideAction::RemovePair(id) => self.confirm_remove_pair(&id, window, cx),
             SideAction::NewPair => self.open_sync_pair(None, None, window, cx),
             // A location the network monitor knows to be unreachable shows a message instead of waiting for it.
-            SideAction::Go(path) if Shared::get(cx).network.unreachable(&path) => {
+            SideAction::Go(path) if Shared::get(cx).network().unreachable(&path) => {
                 let name = path.to_string_lossy().into_owned();
                 self.show_message(filemar_i18n::tf!("nav.not_reachable_right_now", name), true, cx);
-                Shared::get(cx).network.check_now();
+                Shared::get(cx).network().check_now();
             }
             SideAction::Go(path) => {
                 self.go(path, cx);
@@ -204,15 +203,15 @@ impl Root {
             // On a worker, then the monitor checks again; an error goes to the status bar.
             SideAction::Reconnect(path, remote) => {
                 let shared = Shared::get(cx);
-                shared.network.connect(path, Some(remote));
+                shared.network().connect(path, Some(remote));
             }
             SideAction::Disconnect(path) if crate::remote_files::disconnect(&path) => {}
             SideAction::Disconnect(path) => {
                 let shared = Shared::get(cx);
-                shared.network.connect(path, None);
+                shared.network().connect(path, None);
             }
             SideAction::HideCloud(id) => settings(cx, &|s| s.cloud.set_account_hidden(&id, true)),
-            SideAction::RefreshCloud => Shared::get(cx).network.refresh_cloud(),
+            SideAction::RefreshCloud => Shared::get(cx).network().refresh_cloud(),
         }
         cx.notify();
     }
@@ -258,7 +257,7 @@ impl Root {
         let case = filemar_platform::current().path_case();
         let current = self.tabs.active_tab().path().to_string_lossy().into_owned();
         let recent: Vec<String> =
-            shared.session.recent_folders.menu(&current, MENU_FOLDERS, case).map(str::to_owned).collect();
+            shared.session().recent_folders.menu(&current, MENU_FOLDERS, case).map(str::to_owned).collect();
         let weak = cx.weak_entity();
         let mut entries = vec![MenuEntry::note(filemar_i18n::t("common.recent_folders"))];
         if recent.is_empty() {

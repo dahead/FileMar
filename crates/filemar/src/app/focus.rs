@@ -41,7 +41,7 @@ impl Root {
         match pane {
             Pane::Address => !tab_only,
             Pane::Filter => !tab_only && tab.list.is_some(),
-            Pane::Sidebar => !tab_only && Shared::get(cx).settings.show_sidebar,
+            Pane::Sidebar => !tab_only && Shared::get(cx).settings().show_sidebar,
             Pane::List => tab.list.is_some() || self.tabs.active_partner().is_some(),
             Pane::Second => self.tabs.active_partner().is_some(),
             Pane::Shell => tab.terms.visible() && tab.terms.active_session().is_some(),

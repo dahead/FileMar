@@ -129,8 +129,8 @@ impl SyncPairDialog {
     fn preview(&mut self, cx: &mut Context<Self>) {
         let pair = self.pair(cx);
         let shared = Shared::get(cx);
-        let repaint = shared.network.repaint();
-        let Some(rsync) = crate::sync::rsync(&shared.settings.cloud.rsync.program, &repaint) else { return };
+        let repaint = shared.network().repaint();
+        let Some(rsync) = crate::sync::rsync(&shared.settings().cloud.rsync.program, &repaint) else { return };
         let Some(program) = rsync.program else {
             self.preview = Preview::Done(Err(t("cloud.rsync_missing").to_owned()));
             cx.notify();
@@ -177,7 +177,7 @@ impl SyncPairDialog {
 
 impl Render for SyncPairDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+        let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
         let label = |text: &'static str| div().mt(px(10.0)).mb(px(4.0)).child(t(text));
         let pair = self.pair(cx);
         let problem = pair.problem();

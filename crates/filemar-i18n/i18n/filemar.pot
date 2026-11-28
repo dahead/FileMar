@@ -139,6 +139,9 @@ msgstr ""
 msgid "app.tray_icon_cannot_shown"
 msgstr ""
 
+msgid "app.update_install_stopped"
+msgstr ""
+
 msgid "archive.7z_archives_cannot_created"
 msgstr ""
 

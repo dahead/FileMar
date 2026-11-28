@@ -233,7 +233,7 @@ fn supported(schemes: &[filemar_fs::server::Scheme]) -> String {
 
 impl Render for ConnectServer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+        let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
         let label = |text: &'static str| div().mt(px(12.0)).mb(px(4.0)).child(t(text));
         let parsed = self.parsed(cx);
         let connect = if self.host_key.is_some() { t("connect.accept_and_connect") } else { t("connect.connect") };

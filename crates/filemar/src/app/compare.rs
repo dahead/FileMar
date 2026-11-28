@@ -65,7 +65,7 @@ impl CompareState {
     /// How far the compare bar is open (0 … 1), animated towards open while `comparing`.
     pub(super) fn bar_shown(&mut self, comparing: bool, window: &mut Window, cx: &mut Context<Root>) -> f32 {
         let now = crate::anim::now();
-        let duration = crate::anim::duration(m::MOTION_MOVE, &Shared::get(cx).settings);
+        let duration = crate::anim::duration(m::MOTION_MOVE, Shared::get(cx).settings());
         self.bar.set(if comparing { 1.0 } else { 0.0 }, now, duration);
         let shown = self.bar.get(now, duration);
         if self.bar.is_moving(now, duration) {
@@ -133,7 +133,7 @@ impl Root {
         let (Some(a), Some(b)) = (self.list_of(left), self.list_of(right)) else { return };
         let tab_id = left;
         self.compare.pair = Some((left, right));
-        let options = Shared::get(cx).settings.compare;
+        let options = Shared::get(cx).settings().compare;
         // Other options make a running comparison (maybe a long byte comparison) pointless; changed items wait for
         // it to end.
         if self.compare.running.as_ref().is_some_and(|r| r.key.3 != options) {
@@ -197,7 +197,7 @@ impl Root {
     /// File operations of this window changed `folders`: the subfolder results below the compared folders are
     /// dropped and the lists compared again (a running comparison may already have read the old state).
     pub(super) fn compare_files_changed(&mut self, folders: &[std::path::PathBuf], cx: &mut Context<Self>) {
-        if !Shared::get(cx).settings.compare.subfolders {
+        if !Shared::get(cx).settings().compare.subfolders {
             return;
         }
         let Some((a, b)) = self.compared_lists() else { return };
@@ -260,7 +260,7 @@ impl Root {
             self.compare.echo = None;
             return;
         }
-        if !Shared::get(cx).settings.compare_navigate_together {
+        if !Shared::get(cx).settings().compare_navigate_together {
             return;
         }
         let Some((left, right)) = self.compared_lists() else { return };

@@ -63,7 +63,7 @@ impl Root {
     /// What renaming `row` would change and its current name; `None` for rows that cannot be renamed.
     fn side_rename_target(&self, row: &Row, cx: &gpui::App) -> Option<(Target, String)> {
         if row.saved_search {
-            let search = search::saved_by_name(&Shared::get(cx).settings.saved_searches, &row.name)?;
+            let search = search::saved_by_name(&Shared::get(cx).settings().saved_searches, &row.name)?;
             return Some((Target::Search(search.id.clone()), search.name.clone()));
         }
         if row.tag.is_some() {
@@ -149,12 +149,12 @@ impl Root {
             }
             Target::Tag(old) => {
                 let name = text.trim();
-                let taken = name != old && shared.settings.tags.iter().flatten().any(|d| d.name == name);
+                let taken = name != old && shared.settings().tags.iter().flatten().any(|d| d.name == name);
                 let id = tags::invalid_name(name).or(taken.then_some(filemar_i18n::tr_mark!("tags.name_taken")));
                 id.map(t)
             }
             Target::Search(id) => {
-                let list = &shared.settings.saved_searches;
+                let list = &shared.settings().saved_searches;
                 let taken = search::saved_name_taken(list, text, id);
                 taken.then(|| t("saved_search.name_taken"))
             }
@@ -197,13 +197,13 @@ impl Root {
         }
         match target {
             Target::Search(id) => {
-                let found = search::saved_by_id(&Shared::get(cx).settings.saved_searches, &id).cloned();
+                let found = search::saved_by_id(&Shared::get(cx).settings().saved_searches, &id).cloned();
                 if let Some(search) = found {
                     self.store_saved_search(SavedSearch { name: name.to_owned(), ..search }, true, cx);
                 }
             }
             Target::Tag(old) => {
-                let defs = &Shared::get(cx).settings.tags;
+                let defs = &Shared::get(cx).settings().tags;
                 let color = defs.iter().flatten().find(|d| d.name == old).map_or_else(tags::gray, |d| d.color);
                 self.tag_edited(Some(&old), name, color, cx);
             }

@@ -47,7 +47,7 @@ pub(super) fn chain(folder: &Path) -> Vec<PathBuf> {
 
 /// The key bound to `a`, as shown to the user.
 pub(super) fn key_label(cx: &gpui::App, a: Action) -> String {
-    let k = Shared::get(cx).settings.plat.keys.get(a);
+    let k = Shared::get(cx).settings().plat.keys.get(a);
     match k {
         "/" | "," | "." | ";" | "-" | "=" | "[" | "]" => k.to_owned(),
         _ => {

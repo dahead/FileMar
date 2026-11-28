@@ -81,7 +81,7 @@ impl TagsPage {
             self.problems.remove(old);
             return;
         }
-        let defs = crate::shared::Shared::get(cx).settings.tags.clone().unwrap_or_default();
+        let defs = crate::shared::Shared::get(cx).settings().tags.clone().unwrap_or_default();
         let problem = tags::invalid_name(typed)
             .or_else(|| defs.iter().any(|d| d.name == typed).then_some(filemar_i18n::tr_mark!("tags.name_taken")));
         match problem {

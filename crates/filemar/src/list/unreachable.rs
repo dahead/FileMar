@@ -29,7 +29,7 @@ impl FileList {
             self.unreachable.items.clear();
             return;
         }
-        let snapshot = Shared::get(cx).network.snapshot();
+        let snapshot = Shared::get(cx).network().snapshot();
         let key = (snapshot.version, self.core.load_generation, self.core.index_epoch, self.core.listing.len());
         if self.unreachable.key == key {
             return;

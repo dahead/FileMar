@@ -285,7 +285,7 @@ impl Metro {
     /// refresh read the same anchor's tree again, which keeps the map until the new tree arrives.
     fn sync_anchor(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
         let local = !vcx.in_search() && vcx.core.has_local_items();
-        let hidden = Shared::get(cx).settings.show_hidden;
+        let hidden = Shared::get(cx).settings().show_hidden;
         let keep = match (&self.anchor, &self.tree) {
             (Some(a), _) if !local => *a == vcx.core.folder(),
             (Some(a), None) => vcx.core.folder().starts_with(a),

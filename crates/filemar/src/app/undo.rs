@@ -9,7 +9,7 @@ use filemar_core::undo::{self, UndoEntry};
 use filemar_fs::transfer::OpError;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
-use gpui::{BorrowAppContext as _, Context, Window};
+use gpui::{Context, Window};
 use std::path::{Path, PathBuf};
 
 impl Root {
@@ -61,14 +61,12 @@ impl Root {
         let mut back = Vec::new();
         moved_back(&entry, &errors, &mut back);
         if !back.is_empty() {
-            cx.update_global::<Shared, _>(|shared, cx| {
-                let colored = !shared.settings.folder_colors.is_empty();
+            Shared::change_settings_if(cx, |settings| {
+                let colored = !settings.folder_colors.is_empty();
                 for (from, to) in back.iter().filter(|_| colored) {
-                    shared.settings.folder_colors.move_path(from, to);
+                    settings.folder_colors.move_path(from, to);
                 }
-                if super::file_ops::favorites_follow(shared, &back) || colored {
-                    shared.save_settings(cx);
-                }
+                super::file_ops::favorites_follow(settings, &back) || colored
             });
             self.lists_follow(&back, cx);
         }
@@ -76,7 +74,7 @@ impl Root {
             self.put_back_saved_search(before.as_deref(), after.as_deref(), *index, cx);
         }
         if let UndoEntry::Tags { previous } = &entry {
-            let index = &Shared::get(cx).tag_index;
+            let index = &Shared::get(cx).tag_index();
             for (path, value) in previous.iter().filter(|(p, _)| !errors.iter().any(|e| e.path == *p)) {
                 index.send(crate::tag_index::Msg::Set(path.clone(), value.clone()));
             }

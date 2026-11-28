@@ -53,11 +53,11 @@ impl Plat {
         cx: &mut Context<FileList>,
     ) {
         let area = Rect::from_bounds(bounds);
-        let reduce = crate::anim::transitions_off(&Shared::get(cx).settings);
+        let reduce = crate::anim::transitions_off(Shared::get(cx).settings());
         self.sync(vcx, cx);
         // The image: a whole multiple of its pixels fills the view.
         let scale = window.scale_factor();
-        let lines = Shared::get(cx).settings.plat.pixels.lines() as f32;
+        let lines = Shared::get(cx).settings().plat.pixels.lines() as f32;
         let k = (area.height() * scale / lines).floor().max(1.0);
         let (w, h) = ((area.width() * scale / k).ceil().max(16.0), (area.height() * scale / k).ceil().max(16.0));
         self.canvas.resize(w as usize, h as usize);
@@ -294,7 +294,7 @@ impl Plat {
     pub(super) fn go(&mut self, vcx: &mut ViewMut<'_>, then: Then, cx: &mut Context<FileList>) {
         self.auto = None;
         (self.held, self.pressed) = (0, 0);
-        if crate::anim::transitions_off(&Shared::get(cx).settings) {
+        if crate::anim::transitions_off(Shared::get(cx).settings()) {
             return self.then(vcx, then, cx);
         }
         self.transition = Some((crate::anim::now(), then));

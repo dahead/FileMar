@@ -14,9 +14,9 @@ use filemar_fs::transfer::OpKind;
 use filemar_i18n::t;
 use filemar_i18n::tn;
 use gpui::{
-    AnyElement, App, AppContext as _, BorrowAppContext as _, Bounds, Context, Entity, EntityId,
-    InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _, Pixels, Styled as _,
-    WeakEntity, Window, canvas, deferred, div, prelude::FluentBuilder as _, px,
+    AnyElement, App, AppContext as _, Bounds, Context, Entity, EntityId, InteractiveElement as _, IntoElement,
+    MouseButton, MouseDownEvent, ParentElement as _, Pixels, Styled as _, WeakEntity, Window, canvas, deferred, div,
+    prelude::FluentBuilder as _, px,
 };
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -188,7 +188,7 @@ impl ShelfUi {
     ) -> Option<AnyElement> {
         let show = self.dragging && !pinned(cx);
         let now = crate::anim::now();
-        let duration = crate::anim::duration(m::MOTION_MOVE, &Shared::get(cx).settings);
+        let duration = crate::anim::duration(m::MOTION_MOVE, Shared::get(cx).settings());
         self.zone.set(if show { 1.0 } else { 0.0 }, now, duration);
         let shown = self.zone.get(now, duration);
         if self.zone.is_moving(now, duration) {
@@ -251,7 +251,7 @@ impl ShelfUi {
 
 /// Whether the shelf is pinned as a panel.
 fn pinned(cx: &gpui::App) -> bool {
-    Shared::get(cx).settings.shelf_pinned
+    Shared::get(cx).settings().shelf_pinned
 }
 
 impl Root {
@@ -402,9 +402,8 @@ impl Root {
 }
 
 fn set_pinned(on: bool, cx: &mut gpui::App) {
-    cx.update_global::<Shared, _>(|s, cx| {
-        s.settings.shelf_pinned = on;
-        s.save_settings(cx);
+    Shared::change_settings(cx, |s| {
+        s.shelf_pinned = on;
     });
     if on {
         crate::shelf::check(cx);

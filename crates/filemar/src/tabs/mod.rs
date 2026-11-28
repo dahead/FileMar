@@ -114,7 +114,7 @@ impl Tab {
     /// Whether [`Self::title`] is the folder's full path (virtual folders keep their names).
     pub(crate) fn shows_full_path(&self, cx: &App) -> bool {
         !self.terms.shell_tab
-            && cx.try_global::<crate::shared::Shared>().is_some_and(|s| s.settings.tab_title_full_path)
+            && cx.try_global::<crate::shared::Shared>().is_some_and(|s| s.settings().tab_title_full_path)
             && !self.place.kind().is_virtual()
     }
 

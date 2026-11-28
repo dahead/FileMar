@@ -57,7 +57,7 @@ impl Root {
 
     fn start_compare(&mut self, files: Vec<PathBuf>, folders: Vec<PathBuf>, cx: &mut Context<Self>) {
         // Hidden files below the folders as the lists show them.
-        let hidden = crate::shared::Shared::get(cx).settings.show_hidden;
+        let hidden = crate::shared::Shared::get(cx).settings().show_hidden;
         let spec = JobSpec::Compare { files, folders, hidden, result: Default::default() };
         // A comparison has no conflicts to decide.
         ops::start_job(spec, ConflictPolicy::Fixed(Resolution::Skip), &self.id, cx);

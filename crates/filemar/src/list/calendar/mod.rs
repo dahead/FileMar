@@ -157,7 +157,7 @@ impl Calendar {
     /// refresh; a change the watcher saw is patched in (once the running scan is done and the list is read); the
     /// years stay until the new table arrives. Follows the date setting.
     fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
-        let kind = Shared::get(cx).settings.calendar_date;
+        let kind = Shared::get(cx).settings().calendar_date;
         if kind != self.kind {
             self.kind = kind;
             self.picked.clear();

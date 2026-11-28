@@ -60,7 +60,7 @@ pub(super) fn plate(pt: &mut Painter, at: V2, lines: &[(&str, Size, Rgba)], fill
 impl Fps {
     /// The plate color and the text colors (bright, dim) of labels.
     pub(super) fn label_colors(&self, cx: &gpui::App) -> (Rgba, Rgba, Rgba) {
-        if Shared::get(cx).settings.fps.high_contrast {
+        if Shared::get(cx).settings().fps.high_contrast {
             (tf::PLATE_SOLID, tf::WHITE, tf::WHITE)
         } else {
             (tf::PLATE, tf::PLATE_TEXT, tf::PLATE_DIM)
@@ -167,7 +167,7 @@ impl Fps {
     }
 
     pub(super) fn paint_crosshair(&self, vcx: &ViewRead<'_>, pt: &mut Painter) {
-        let s = &Shared::get(pt.cx).settings.fps;
+        let s = &Shared::get(pt.cx).settings().fps;
         let arm = tf::CROSSHAIR[match s.crosshair {
             CrosshairSize::Small => 0,
             CrosshairSize::Medium => 1,

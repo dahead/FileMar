@@ -189,7 +189,7 @@ impl Chrome {
 
     /// Gives the keyboard to the pane, starting at its first row (F6).
     pub(super) fn focus_sidebar(&mut self, window: &mut Window, cx: &mut Context<Root>) {
-        if !Shared::get(cx).settings.show_sidebar || self.tab_only {
+        if !Shared::get(cx).settings().show_sidebar || self.tab_only {
             return;
         }
         self.sidebar.focus = Some(0);
@@ -212,7 +212,7 @@ impl Chrome {
     /// Reads the subfolders of newly expanded folders on a worker; the rows follow when they are there.
     pub(super) fn read_tree_folders(&mut self, cx: &mut Context<Root>) {
         let shared = Shared::get(cx);
-        let (reader, hidden) = (filemar_platform::current().dir_reader(), shared.settings.show_hidden);
+        let (reader, hidden) = (filemar_platform::current().dir_reader(), shared.settings().show_hidden);
         let (wanted, batch) = self.sidebar.tree.take_wanted(hidden);
         // The expanded folders are watched, so their rows follow what happens in them.
         let expanded = self.sidebar.tree.expanded_version;
@@ -338,12 +338,12 @@ impl Chrome {
     /// Runs every frame: compares the settings version first.
     pub(super) fn renamed_searches(&mut self, cx: &App) -> Vec<(PathBuf, PathBuf)> {
         let shared = Shared::get(cx);
-        if self.searches_seen.0 == shared.settings_version {
+        if self.searches_seen.0 == shared.settings_version() {
             return Vec::new();
         }
         let now: Vec<(String, String)> =
-            shared.settings.saved_searches.iter().map(|s| (s.id.clone(), s.name.clone())).collect();
-        let old = std::mem::replace(&mut self.searches_seen, (shared.settings_version, now)).1;
+            shared.settings().saved_searches.iter().map(|s| (s.id.clone(), s.name.clone())).collect();
+        let old = std::mem::replace(&mut self.searches_seen, (shared.settings_version(), now)).1;
         let seen = &self.searches_seen.1;
         (old.iter())
             .filter_map(|(id, name)| {
@@ -446,7 +446,7 @@ impl Root {
 
     /// Bookkeeping before drawing: the active tab's list, the session, the registry and the window title.
     pub(super) fn sync_chrome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let settings = &Shared::get(cx).settings;
+        let settings = &Shared::get(cx).settings();
         self.tabs.confirm_close = settings.confirm_close_tabs;
         self.tabs.new_tab_position = settings.new_tab_position;
         self.follow_saved_renames(cx);

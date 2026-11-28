@@ -7,7 +7,7 @@ use crate::list::{FileList, FolderViewState, ListEvent};
 use crate::shared::Shared;
 use filemar_core::navigation::{Favorite, Favorites as _};
 use filemar_fs::listing::SortOrder;
-use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, Window};
+use gpui::{AppContext as _, Context, Entity, Window};
 
 impl Root {
     /// List events that are not about navigation (those are in `Root::list_event`).
@@ -42,12 +42,11 @@ impl Root {
                 self.tabs.tabs[index].saved.look = Some(list.read(cx).own_look());
             }
             ListEvent::Opened(files) => {
-                cx.update_global::<Shared, _>(|s, _| {
+                Shared::change_session(cx, |s| {
                     let case = filemar_platform::current().path_case();
                     for file in files {
-                        s.session.recent_files.visit(&file.to_string_lossy(), case);
+                        s.recent_files.visit(&file.to_string_lossy(), case);
                     }
-                    s.session_dirty = true;
                 });
             }
             ListEvent::Undo(entry) => self.record_undo(entry.clone(), cx),
@@ -98,16 +97,14 @@ impl Root {
             Cmd::ShowThumbnails => toggle(cx, |s| &mut s.show_thumbnails),
             Cmd::AlternatingRows => toggle(cx, |s| &mut s.alternating_rows),
             // Every list sorts again before the next frame (`FileList::sync_settings`).
-            Cmd::FolderPlacement(placement) => cx.update_global::<Shared, _>(|s, cx| {
-                s.settings.folder_placement = placement;
-                s.save_settings(cx);
+            Cmd::FolderPlacement(placement) => Shared::change_settings(cx, |s| {
+                s.folder_placement = placement;
             }),
             Cmd::TimelineVertical => toggle(cx, |s| &mut s.timeline_vertical),
             Cmd::MetroVertical => toggle(cx, |s| &mut s.metro_vertical),
             // Every calendar counts by the new date before the next frame (`calendar_sync`).
-            Cmd::CalendarDate(kind) => cx.update_global::<Shared, _>(|s, cx| {
-                s.settings.calendar_date = kind;
-                s.save_settings(cx);
+            Cmd::CalendarDate(kind) => Shared::change_settings(cx, |s| {
+                s.calendar_date = kind;
             }),
             Cmd::FsnMap => toggle(cx, |s| &mut s.fsn_map),
             Cmd::PlatCleanup => toggle(cx, |s| &mut s.plat.cleanup),
@@ -115,9 +112,8 @@ impl Root {
             Cmd::CompareSubfolders => toggle(cx, |s| &mut s.compare.subfolders),
             Cmd::CompareNavigateTogether => toggle(cx, |s| &mut s.compare_navigate_together),
             // Comparing again with the new options happens before the next frame (`sync_compare`).
-            Cmd::CompareMode(mode) => cx.update_global::<Shared, _>(|s, cx| {
-                s.settings.compare.mode = mode;
-                s.save_settings(cx);
+            Cmd::CompareMode(mode) => Shared::change_settings(cx, |s| {
+                s.compare.mode = mode;
             }),
             Cmd::SortBy(_) | Cmd::SortDescending(_) => {
                 let mut sort = self.active_sort(cx);
@@ -145,7 +141,7 @@ impl Root {
     pub(crate) fn active_sort(&self, cx: &gpui::App) -> SortOrder {
         match self.active_list() {
             Some(list) => list.read(cx).sort(),
-            None => Shared::get(cx).settings.sort,
+            None => Shared::get(cx).settings().sort,
         }
     }
 
@@ -153,24 +149,23 @@ impl Root {
     pub(crate) fn active_group_by(&self, cx: &gpui::App) -> filemar_fs::listing::GroupBy {
         match self.active_list() {
             Some(list) => list.read(cx).group_by(),
-            None => Shared::get(cx).settings.group_by,
+            None => Shared::get(cx).settings().group_by,
         }
     }
 
     /// Adds the files and folders an item command acts on to the favorites (`add`) or removes them.
     pub(super) fn favorite_selection(&mut self, add: bool, cx: &mut Context<Self>) {
         let Some(items) = self.picked(cx).map(|p| p.items) else { return };
-        cx.update_global::<Shared, _>(|s, cx| {
+        Shared::change_settings(cx, |s| {
             let case = filemar_platform::current().path_case();
             for (path, dir) in &items {
-                let (list, path) = (&mut s.settings.favorites, path.to_string_lossy());
+                let (list, path) = (&mut s.favorites, path.to_string_lossy());
                 if add {
                     list.add(Favorite::new(&path, !*dir), case);
                 } else {
                     list.remove_path(&path, case);
                 }
             }
-            s.save_settings(cx);
         });
     }
 
@@ -198,7 +193,7 @@ impl Root {
             Cmd::NewFolder | Cmd::NewTextDocument => !ro,
             Cmd::DiskUsage => local,
             Cmd::ToggleTag(n) => {
-                let tags = Shared::get(cx).settings.tags.as_ref().map_or(0, Vec::len);
+                let tags = Shared::get(cx).settings().tags.as_ref().map_or(0, Vec::len);
                 l.has_selection() && l.tags_writable() && usize::from(n) <= tags
             }
             Cmd::ExtractHere | Cmd::ExtractTo => l.can_extract(),
@@ -234,7 +229,7 @@ impl Root {
 
     /// Check mark of a list command (`None`: not a toggle or choice of the list).
     pub(crate) fn list_command_checked(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
-        let s = &Shared::get(cx).settings;
+        let s = &Shared::get(cx).settings();
         match cmd {
             Cmd::HiddenItems => Some(s.show_hidden),
             Cmd::ShowThumbnails => Some(s.show_thumbnails),
@@ -262,10 +257,9 @@ impl Root {
 
 /// Flips a boolean setting and saves it (every list follows the settings).
 fn toggle(cx: &mut Context<Root>, field: impl FnOnce(&mut filemar_core::settings::Settings) -> &mut bool) {
-    cx.update_global::<Shared, _>(|s, cx| {
-        let value = field(&mut s.settings);
+    Shared::change_settings(cx, |s| {
+        let value = field(s);
         *value = !*value;
-        s.save_settings(cx);
     });
 }
 

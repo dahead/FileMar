@@ -494,7 +494,7 @@ impl Render for DragBadge {
         });
         let Some(label) = label else { return div() };
         let text = if n == 1 { label } else { filemar_i18n::tn!("ops.items", n, label, n) };
-        let p = crate::theme::palette(crate::shared::Shared::get(cx).settings.theme, window);
+        let p = crate::theme::palette(crate::shared::Shared::get(cx).settings().theme, window);
         use crate::theme::metrics as m;
         div().pl(self.offset.x + px(16.0)).pt(self.offset.y + px(20.0)).child(
             div()

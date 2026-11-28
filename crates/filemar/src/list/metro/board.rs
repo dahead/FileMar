@@ -103,7 +103,7 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let Some(frame) = self.views.metro.frame.take() else { return };
-        let stripes = Shared::get(cx).settings.alternating_rows;
+        let stripes = Shared::get(cx).settings().alternating_rows;
         let pointer = V2::from_point(window.mouse_position());
         let over = hitbox.is_hovered(window);
         let (scale, this) = (window.scale_factor(), cx.entity().downgrade());
@@ -280,11 +280,12 @@ impl FileList {
         let b = &mut self.views.metro.board;
         b.resize = None;
         let Some(width) = b.live.take().and(b.rect.map(|r| r.width())) else { return };
-        cx.update_global::<Shared, _>(|s, cx| {
-            if (s.settings.metro_board_width - width).abs() > 0.5 {
-                s.settings.metro_board_width = width;
-                s.save_settings(cx);
+        Shared::change_settings_if(cx, |s| {
+            let changed = (s.metro_board_width - width).abs() > 0.5;
+            if changed {
+                s.metro_board_width = width;
             }
+            changed
         });
         cx.notify();
     }
@@ -298,7 +299,7 @@ impl FileList {
         if e.modifiers.control || e.modifiers.platform {
             return true;
         }
-        let notch = self.core.layout.notch(Shared::get(cx).settings.scroll_lines);
+        let notch = self.core.layout.notch(Shared::get(cx).settings().scroll_lines);
         let d = e.delta.pixel_delta(gpui::px(notch / LINES_PER_NOTCH));
         let lines = match e.delta {
             gpui::ScrollDelta::Lines(l) => l.y / LINES_PER_NOTCH,

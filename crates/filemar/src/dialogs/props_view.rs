@@ -35,7 +35,7 @@ pub(super) fn row(label: &str, value: impl IntoElement, p: &Palette) -> Div {
 
 impl Render for Properties {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+        let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
         let title = match &self.page {
             Some(page) => {
                 let path = &self.paths[page.index];
@@ -396,7 +396,7 @@ fn size_text(bytes: u64, out: &mut String) {
 
 /// The tags of a stored value, each with its color dot (gray for a tag not in the list), like the Tags column.
 fn tag_line(value: &str, cx: &gpui::App) -> Div {
-    let defs = crate::shared::Shared::get(cx).settings.tags.as_deref().unwrap_or_default();
+    let defs = crate::shared::Shared::get(cx).settings().tags.as_deref().unwrap_or_default();
     let mut line = div().flex().flex_wrap().items_center().gap(px(10.0));
     for name in filemar_core::tags::names(value) {
         let color = defs.iter().find(|d| d.name == name).map_or_else(filemar_core::tags::gray, |d| d.color);

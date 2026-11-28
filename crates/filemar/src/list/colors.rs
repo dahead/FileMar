@@ -42,13 +42,13 @@ impl FileList {
     /// Whether a folder color or a place changed since the colors were taken.
     pub(super) fn colors_outdated(&self, cx: &Context<Self>) -> bool {
         let shared = Shared::get(cx);
-        shared.settings.folder_colors.version() != self.colors.version
+        shared.settings().folder_colors.version() != self.colors.version
             || shared.places().1 != self.colors.places_version
     }
 
     pub(super) fn update_colors(&mut self, cx: &Context<Self>) {
         let shared = Shared::get(cx);
-        let colors = &shared.settings.folder_colors;
+        let colors = &shared.settings().folder_colors;
         let (places, places_version) = shared.places();
         let stamp = self.core.index_stamp();
         self.colors = FolderColorMap { version: colors.version(), places_version, stamp, ..FolderColorMap::default() };

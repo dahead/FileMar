@@ -166,7 +166,7 @@ impl Root {
         }
         let font = self.font.clone();
         let area = width - 4.0 - ADDRESS_ICON - REFRESH_WIDTH - RECENT_WIDTH - 4.0;
-        let body = if Shared::get(cx).settings.address_bar == AddressBar::Path {
+        let body = if Shared::get(cx).settings().address_bar == AddressBar::Path {
             vec![address_path(place, area, font.as_ref(), p, window)]
         } else {
             self.chrome
@@ -177,7 +177,7 @@ impl Root {
         };
         // The folder's icon in its folder color (inherited from a colored parent).
         let color = {
-            let colors = &Shared::get(cx).settings.folder_colors;
+            let colors = &Shared::get(cx).settings().folder_colors;
             if colors.is_empty() { None } else { colors.inherited(folder) }
         };
         let folder_color = color.map_or_else(glyphs::folder_color, crate::tabs::menu::rgb);

@@ -36,7 +36,7 @@ impl Timeline {
         if let Some(to) = vcx.core.scroll.reset_to.take() {
             vcx.core.scroll.offset = to;
         }
-        let vertical = Shared::get(cx).settings.timeline_vertical;
+        let vertical = Shared::get(cx).settings().timeline_vertical;
         let bar = super::super::scroll::BAR;
         // The labels keep their room; a view too small for it gives up some of it rather than all of the sky.
         let frame = if vertical {
@@ -55,8 +55,8 @@ impl Timeline {
         self.hover(hitbox.is_hovered(window), pointer, cx);
         moving |= self.spot(vcx, window.modifiers().alt, cx);
         let now = crate::anim::now();
-        let glow = crate::anim::duration(tm::GLOW, &Shared::get(cx).settings);
-        let light = self.light(&vcx.read(), now, crate::anim::duration(tm::SPOT_FADE, &Shared::get(cx).settings));
+        let glow = crate::anim::duration(tm::GLOW, Shared::get(cx).settings());
+        let light = self.light(&vcx.read(), now, crate::anim::duration(tm::SPOT_FADE, Shared::get(cx).settings()));
         moving |= self.fx.moving(now, glow);
         moving |= self.live.moving(now);
         let old_tip = vcx.core.pointer.tip.map(|t| t.1);
@@ -65,7 +65,7 @@ impl Timeline {
         let offset = self.offset(&vcx.read());
         let f = self.frame;
         let mut buf = std::mem::take(&mut self.buf);
-        let (scale, thumbnails) = (window.scale_factor(), Shared::get(cx).settings.show_thumbnails);
+        let (scale, thumbnails) = (window.scale_factor(), Shared::get(cx).settings().show_thumbnails);
         let this = cx.entity().downgrade();
         Icons::ensure(cx);
         cx.update_global::<Icons, _>(|icons, cx| {

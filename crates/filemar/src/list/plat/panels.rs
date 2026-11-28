@@ -88,8 +88,8 @@ impl Plat {
             }
             Kind::Travel => {
                 let shared = Shared::get(cx);
-                let favorites = shared.settings.favorites.iter().filter(|x| !x.is_file()).map(|x| x.path());
-                let recent = shared.session.recent_folders.iter();
+                let favorites = shared.settings().favorites.iter().filter(|x| !x.is_file()).map(|x| x.path());
+                let recent = shared.session().recent_folders.iter();
                 for path in favorites.chain(recent) {
                     let p = PathBuf::from(path);
                     let known = f.hits.iter().any(|h| matches!(h, Hit::Place(x) if *x == p));
@@ -107,7 +107,7 @@ impl Plat {
         if m.control || m.platform || m.alt {
             return false;
         }
-        let action = Shared::get(cx).settings.plat.keys.action(&ks.key);
+        let action = Shared::get(cx).settings().plat.keys.action(&ks.key);
         let key = Key::of(ks);
         let close = key == Some(Key::Escape);
         match &mut self.overlay {

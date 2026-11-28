@@ -73,7 +73,7 @@ impl FileList {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let s = &Shared::get(cx).settings;
+        let s = &Shared::get(cx).settings();
         let (icon, thumbnails_on, stripes, sort_key) =
             (self.icon_size(), s.show_thumbnails, s.alternating_rows, self.core.sort.key);
         let area = Rect::from_bounds(bounds);
@@ -263,7 +263,7 @@ fn listen(this: gpui::WeakEntity<FileList>, hitbox: Hitbox, window: &mut Window)
         };
         let _ = this.update(cx, |l, cx| {
             // A notch moves the rows set in the settings; touchpads keep their own pixel distance.
-            let notch = l.core.layout.notch(Shared::get(cx).settings.scroll_lines);
+            let notch = l.core.layout.notch(Shared::get(cx).settings().scroll_lines);
             let d = e.delta.pixel_delta(gpui::px(notch / GPUI_LINES_PER_NOTCH));
             l.wheel(v2(f32::from(d.x), f32::from(d.y)), notches, e.modifiers, cx);
         });

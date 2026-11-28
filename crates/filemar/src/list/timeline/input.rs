@@ -62,7 +62,7 @@ impl Timeline {
         let hit = if over && !dragging { self.hit(pointer) } else { None };
         self.hovered = hit;
         let tower = hit.and_then(Hit::segment).and_then(|pos| self.sky.tower_of(pos));
-        let settings = &Shared::get(cx).settings;
+        let settings = &Shared::get(cx).settings();
         let glow = crate::anim::duration(tm::GLOW, settings);
         self.fx.hover(tower, crate::anim::now(), glow);
     }

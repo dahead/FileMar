@@ -133,8 +133,8 @@ impl Focusable for JobsView {
 
 impl Render for JobsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
-        let reduced = Shared::get(cx).settings.reduce_motion == filemar_core::settings::ReduceMotion::On;
+        let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
+        let reduced = Shared::get(cx).settings().reduce_motion == filemar_core::settings::ReduceMotion::On;
         let focused = self.focus.is_focused(window);
         let ops = Operations::get(cx);
         let (live, done): (Vec<&Task>, Vec<&Task>) = ops.tasks.iter().partition(|t| !t.is_finished());

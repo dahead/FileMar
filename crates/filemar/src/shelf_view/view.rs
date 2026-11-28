@@ -307,7 +307,7 @@ pub(super) const FOOTER_GAP: f32 = 8.0;
 
 impl Render for ShelfView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let settings = &Shared::get(cx).settings;
+        let settings = &Shared::get(cx).settings();
         let p = theme::palette(settings.theme, window);
         let duration = crate::anim::duration(m::MOTION_MOVE, settings);
         let case = filemar_platform::current().path_case();

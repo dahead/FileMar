@@ -57,7 +57,7 @@ mod worker;
 use filemar_core::machine::MachineCache;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
-use gpui::{App, BorrowAppContext as _};
+use gpui::App;
 use std::path::Path;
 
 fn main() {
@@ -132,13 +132,13 @@ fn main() {
             shared.separate();
         }
         cx.set_global(shared);
-        theme::read_settings_with(|cx| cx.try_global::<shared::Shared>().map(|s| &s.settings), cx);
+        theme::read_settings_with(|cx| cx.try_global::<shared::Shared>().map(shared::Shared::settings), cx);
         if !separate {
             // "Restart apps after signing in": the windows come back after a Windows restart or update.
             platform.system().register_restart();
         }
         // Update checks start 20 s after the start and wake every window when their state changes.
-        cx.global::<shared::Shared>().update.start(Box::new(move || repaint()), leftovers);
+        cx.global::<shared::Shared>().update().start(Box::new(move || repaint()), leftovers);
         theme::load_system_accent(cx);
         theme::set_ui_font(font.clone());
         window_list::init(font, cx);
@@ -152,11 +152,11 @@ fn main() {
         filemar_platform::on_failure(notice::error);
         if let Some(notice) = shared::StoreNotice::of(shared::Store::Settings, &settings_report) {
             shared::Shared::show_store_notice(notice, cx);
-            // Values left out are saved away at once (the file as it was stays as `settings.bad`), so the next start
+            // Values left out are saved away right after the start (the file as it was stays as `settings.bad`), so the next start
             // reads a clean file instead of reporting them again. An unreadable file is left for the user to repair:
             // saving would replace it with the defaults.
             if !settings_report.unreadable {
-                cx.update_global::<shared::Shared, _>(|s, cx| s.save_settings(cx));
+                shared::Shared::change_settings(cx, |_| ());
             }
         }
         if let Some(notice) = shared::StoreNotice::of(shared::Store::Session, &session_report) {

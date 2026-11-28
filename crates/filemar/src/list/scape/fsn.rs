@@ -102,7 +102,7 @@ impl Scape {
         };
         let to = scape::fsn_focus(scene, target, &self.camera);
         let base = (sm::TRAVEL_BASE + length(&way) * sm::TRAVEL_PER_UNIT).min(sm::TRAVEL_MAX);
-        let duration = crate::anim::duration(base, &Shared::get(cx).settings);
+        let duration = crate::anim::duration(base, Shared::get(cx).settings());
         if let (Some(folder), Some(sub)) = (self.block_path(&vcx.read(), parent), self.block_path(&vcx.read(), m.block))
         {
             self.note_step(folder, sub);
@@ -206,7 +206,7 @@ impl Scape {
     /// The scene was rebuilt after a prune or unprune: the tree glides from where it stood in `old` into its new
     /// place.
     pub(super) fn glide_from(&mut self, old: &Scene, cx: &gpui::App) {
-        let duration = crate::anim::duration(sm::PRUNE_GLIDE, &Shared::get(cx).settings);
+        let duration = crate::anim::duration(sm::PRUNE_GLIDE, Shared::get(cx).settings());
         let now = crate::anim::now();
         self.glide = Glide::new(old, &self.scene, now, duration);
         if let Some(g) = &self.glide {

@@ -36,7 +36,7 @@ pub(super) struct MenuBarState {
 
 impl MenuBarState {
     fn visible(&self, cx: &App) -> bool {
-        Shared::get(cx).settings.always_show_menu || self.open
+        Shared::get(cx).settings().always_show_menu || self.open
     }
 
     /// Follows the Alt key; true when Alt was just released after being pressed on its own.
@@ -165,7 +165,7 @@ impl Root {
     fn leave_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.menu_bar.keyboard = None;
         self.menu_bar.menu = None;
-        if !Shared::get(cx).settings.always_show_menu {
+        if !Shared::get(cx).settings().always_show_menu {
             self.menu_bar.open = false;
         }
         self.focus_list(window, cx);
@@ -222,7 +222,7 @@ impl Root {
             }
             _ => {
                 root.menu_bar.menu = None;
-                if !Shared::get(cx).settings.always_show_menu {
+                if !Shared::get(cx).settings().always_show_menu {
                     root.menu_bar.open = false;
                 }
                 root.focus_list(window, cx);

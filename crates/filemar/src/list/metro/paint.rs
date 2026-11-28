@@ -43,7 +43,7 @@ impl Metro {
         cx: &mut Context<FileList>,
     ) -> MapFrame {
         self.whole = whole;
-        let horizontal = !Shared::get(cx).settings.metro_vertical;
+        let horizontal = !Shared::get(cx).settings().metro_vertical;
         (vcx.core.body, vcx.core.origin) = (area, area.min);
         let resized = self.area.size() != area.size();
         self.area = area;
@@ -56,7 +56,7 @@ impl Metro {
         let pointer = V2::from_point(window.mouse_position());
         vcx.core.pointer.pos = pointer;
         let now = crate::anim::now();
-        let travel = crate::anim::duration(tm::TRAVEL, &Shared::get(cx).settings);
+        let travel = crate::anim::duration(tm::TRAVEL, Shared::get(cx).settings());
         let over = hitbox.is_hovered(window);
         let mut moving = false;
         let old_tip = self.tip.map(|t| t.1);

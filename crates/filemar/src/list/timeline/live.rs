@@ -101,7 +101,7 @@ impl Timeline {
         if !(vcx.core.mode() == ViewMode::Timeline) || self.sky.is_empty() {
             return;
         }
-        if crate::anim::transitions_off(&Shared::get(cx).settings) {
+        if crate::anim::transitions_off(Shared::get(cx).settings()) {
             return;
         }
         let now = crate::anim::now();

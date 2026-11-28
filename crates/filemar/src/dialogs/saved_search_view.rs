@@ -138,7 +138,7 @@ impl SavedSearchDialog {
 
 impl Render for SavedSearchDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+        let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
         let problem = self.problem(cx);
         let save_text = if self.editing { t("common.save") } else { t("saved_search.save") };
         let save = match problem {

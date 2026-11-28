@@ -107,7 +107,7 @@ impl Root {
 
     /// The compare mode with a chevron; its menu is the options of View → Compare ▸.
     fn compare_mode_chip(&self, p: &'static Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let options = Shared::get(cx).settings.compare;
+        let options = Shared::get(cx).settings().compare;
         let mode = crate::commands::Command::get(Cmd::CompareMode(options.mode)).text();
         super::chips::chip_frame(
             "compare_mode",

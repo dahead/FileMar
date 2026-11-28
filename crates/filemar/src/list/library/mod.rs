@@ -327,7 +327,7 @@ impl Library {
 
     /// Follows the hidden items setting and the folder colors on the read shelves.
     fn sync_shelves(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
-        let colors = &Shared::get(cx).settings.folder_colors;
+        let colors = &Shared::get(cx).settings().folder_colors;
         let (hidden, root) = (vcx.core.show_hidden, vcx.core.folder().to_path_buf());
         for (name, state) in &mut self.shelves {
             let ShelfState::Read(r) = state else { continue };

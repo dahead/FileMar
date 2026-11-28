@@ -318,17 +318,16 @@ impl Root {
         }
         if moved {
             let moved = cx.update_global::<Operations, _>(|ops, _| std::mem::take(&mut ops.moved));
-            cx.update_global::<Shared, _>(|shared, cx| {
-                if !shared.settings.folder_colors.is_empty() {
-                    for (from, to) in &moved {
-                        shared.settings.folder_colors.move_path(from, to);
-                    }
-                    shared.save_settings(cx);
+            Shared::change_settings_if(cx, |settings| {
+                let colored = !settings.folder_colors.is_empty();
+                for (from, to) in moved.iter().filter(|_| colored) {
+                    settings.folder_colors.move_path(from, to);
                 }
-                for (from, to) in moved {
-                    shared.tag_index.send(crate::tag_index::Msg::Move(from, to));
-                }
+                colored
             });
+            for (from, to) in moved {
+                Shared::get(cx).tag_index().send(crate::tag_index::Msg::Move(from, to));
+            }
         }
         // A decision is waiting: folded single cards fold out, so its buttons are in reach.
         if wants && cx.update_global::<Operations, _>(|ops, _| ops.claim_cards(&id)) {
@@ -438,7 +437,7 @@ impl Root {
         let remote = crate::archive::kind_of(&picked.folder).is_remote();
         if !permanent && !remote {
             ops::start(OpKind::Trash, paths, None, &self.id, cx);
-        } else if !Shared::get(cx).settings.confirm_delete_permanently && !remote {
+        } else if !Shared::get(cx).settings().confirm_delete_permanently && !remote {
             ops::start(OpKind::Delete, paths, None, &self.id, cx);
         } else {
             let question = match &paths[..] {
@@ -523,20 +522,16 @@ impl Root {
         let mut renamed = Vec::new();
         renames(&entry, &mut renamed);
         if !renamed.is_empty() {
-            cx.update_global::<Shared, _>(|shared, cx| {
-                if !shared.settings.folder_colors.is_empty() {
-                    for (old, new) in &renamed {
-                        shared.settings.folder_colors.move_path(old, new);
-                    }
-                    shared.save_settings(cx);
+            Shared::change_settings_if(cx, |settings| {
+                let colored = !settings.folder_colors.is_empty();
+                for (old, new) in renamed.iter().filter(|_| colored) {
+                    settings.folder_colors.move_path(old, new);
                 }
-                if favorites_follow(shared, &renamed) {
-                    shared.save_settings(cx);
-                }
-                for (old, new) in &renamed {
-                    shared.tag_index.send(crate::tag_index::Msg::Move(old.clone(), new.clone()));
-                }
+                favorites_follow(settings, &renamed) || colored
             });
+            for (old, new) in &renamed {
+                Shared::get(cx).tag_index().send(crate::tag_index::Msg::Move(old.clone(), new.clone()));
+            }
             self.lists_follow(&renamed, cx);
         }
         // The caller names the operation when the step is one (`ops_changed`).
@@ -550,9 +545,8 @@ impl Root {
 }
 
 /// The favorites at or below the renamed or moved paths (`(from, to)`) follow them; returns whether any changed.
-pub(super) fn favorites_follow(shared: &mut Shared, moved: &[(PathBuf, PathBuf)]) -> bool {
+pub(super) fn favorites_follow(settings: &mut filemar_core::settings::Settings, moved: &[(PathBuf, PathBuf)]) -> bool {
     let case = filemar_platform::current().path_case();
-    let settings = &mut shared.settings;
     let mut changed = false;
     for (from, to) in moved {
         changed |= filemar_core::navigation::follow_move(

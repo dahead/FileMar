@@ -67,7 +67,7 @@ impl Plat {
     /// Watcher changes, before the view changes (the removed files still stand in the level).
     pub(in crate::list) fn changes(&mut self, vcx: &mut ViewMut<'_>, applied: &Applied, cx: &gpui::App) {
         if vcx.core.mode() != ViewMode::Platformer
-            || crate::anim::transitions_off(&crate::shared::Shared::get(cx).settings)
+            || crate::anim::transitions_off(crate::shared::Shared::get(cx).settings())
         {
             return;
         }

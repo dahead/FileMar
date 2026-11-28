@@ -20,7 +20,7 @@ const LABEL_WIDTH: f32 = 100.0;
 
 impl Render for BatchRename {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+        let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
         let frame = modal::dialog_frame(m::RENAME_DIALOG_WIDTH, p)
             .id("batch-rename")
             .track_focus(&self.focus)
@@ -150,7 +150,7 @@ impl BatchRename {
                     "rename-preview",
                     rows,
                     cx.processor(|this, range: Range<usize>, window, cx| {
-                        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+                        let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
                         this.preview_rows(range, p)
                     }),
                 )

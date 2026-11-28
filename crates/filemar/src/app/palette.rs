@@ -265,7 +265,7 @@ impl CommandPalette {
 
 impl Render for CommandPalette {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = theme::palette(Shared::get(cx).settings.theme, window);
+        let p = theme::palette(Shared::get(cx).settings().theme, window);
         let mut list = div().flex().flex_col().mt(px(4.0));
         if self.matches.is_empty() {
             let text = match self.typed_path(cx) {
@@ -362,7 +362,7 @@ impl super::Root {
                 JumpSources { custom, tags, searches, ..Default::default() }
             }
             PaletteMode::Files => {
-                let files = Shared::get(cx).session.recent_files.iter().take(30).map(str::to_owned).collect();
+                let files = Shared::get(cx).session().recent_files.iter().take(30).map(str::to_owned).collect();
                 JumpSources { files, ..Default::default() }
             }
             PaletteMode::Jump => self.jump_sources(cx),
@@ -390,16 +390,20 @@ impl super::Root {
         for tab in &self.tabs.tabs {
             sources.tabs.push((tab.id, tab.short_title(cx).into_owned(), tab.path().to_string_lossy().into_owned()));
         }
-        let s = &shared.settings;
+        let s = &shared.settings();
         // Favorite files are jumped to through Recent files and their folder.
         let folders = s.favorites.iter().filter(|f| !f.is_file());
         sources.folders.extend(folders.map(|f| (f.path().to_owned(), tr_mark!("common.favorite"))));
         let current = self.tabs.active_tab().path().to_string_lossy();
         let case = filemar_platform::current().path_case();
         sources.folders.extend(
-            shared.session.recent_folders.menu(&current, 30, case).map(|f| (f.to_owned(), tr_mark!("palette.recent"))),
+            shared
+                .session()
+                .recent_folders
+                .menu(&current, 30, case)
+                .map(|f| (f.to_owned(), tr_mark!("palette.recent"))),
         );
-        sources.files.extend(shared.session.recent_files.iter().take(30).map(str::to_owned));
+        sources.files.extend(shared.session().recent_files.iter().take(30).map(str::to_owned));
         sources.custom = custom_names(cx);
         sources.tags = tag_names(cx);
         sources.searches = search_names(cx);
@@ -435,7 +439,7 @@ impl super::Root {
 
 /// Custom commands with a program: (index, name).
 fn custom_names(cx: &gpui::App) -> Vec<(usize, String)> {
-    let commands = &Shared::get(cx).settings.custom_commands;
+    let commands = &Shared::get(cx).settings().custom_commands;
     commands
         .iter()
         .enumerate()
@@ -446,12 +450,12 @@ fn custom_names(cx: &gpui::App) -> Vec<(usize, String)> {
 
 /// Names of the tags, in tag list order.
 fn tag_names(cx: &gpui::App) -> Vec<String> {
-    Shared::get(cx).settings.tags.iter().flatten().map(|d| d.name.clone()).collect()
+    Shared::get(cx).settings().tags.iter().flatten().map(|d| d.name.clone()).collect()
 }
 
 /// Names of the saved searches, in their order.
 fn search_names(cx: &gpui::App) -> Vec<String> {
-    Shared::get(cx).settings.saved_searches.iter().map(|s| s.name.clone()).collect()
+    Shared::get(cx).settings().saved_searches.iter().map(|s| s.name.clone()).collect()
 }
 
 /// Shows the palette centered below the title bar.

@@ -8,7 +8,7 @@ use crate::commands::{Cmd, Command, Menu};
 use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
 use filemar_i18n::t;
-use gpui::{BorrowAppContext as _, Context};
+use gpui::Context;
 
 impl Root {
     /// What follows the table's commands in `menu`.
@@ -26,7 +26,7 @@ impl Root {
     pub(super) fn new_shell_submenu(&self, as_tab: bool, cx: &mut Context<Self>) -> Option<MenuEntry> {
         let shared = Shared::get(cx);
         let shells = shared.shell_list().filter(|s| !s.is_empty())?;
-        let default = filemar_core::launch::find_shell(&shells, &shared.settings.default_shell).map(|s| s.id.clone());
+        let default = filemar_core::launch::find_shell(&shells, &shared.settings().default_shell).map(|s| s.id.clone());
         let command = Command::get(if as_tab { Cmd::NewShellTab } else { Cmd::NewShell });
         let entity = cx.entity();
         let entry = |shell: &filemar_core::launch::ShellInfo| {
@@ -50,15 +50,14 @@ impl Root {
     fn default_shell_menu(&self, cx: &mut Context<Self>) -> Vec<MenuEntry> {
         let shared = Shared::get(cx);
         let Some(shells) = shared.shell_list().filter(|s| !s.is_empty()) else { return Vec::new() };
-        let default = filemar_core::launch::find_shell(&shells, &shared.settings.default_shell).map(|s| s.id.clone());
+        let default = filemar_core::launch::find_shell(&shells, &shared.settings().default_shell).map(|s| s.id.clone());
         let entries = shells
             .iter()
             .map(|shell| {
                 let id = shell.id.clone();
                 MenuEntry::item(shell.name.clone(), move |_, cx| {
-                    cx.update_global::<Shared, _>(|s, cx| {
-                        s.settings.default_shell = id.clone();
-                        s.save_settings(cx);
+                    Shared::change_settings(cx, |s| {
+                        s.default_shell = id.clone();
                     });
                 })
                 .checked(default.as_deref() == Some(shell.id.as_str()))
@@ -68,7 +67,7 @@ impl Root {
     }
 
     fn custom_entries(&self, cx: &mut Context<Self>) -> Vec<MenuEntry> {
-        let commands = Shared::get(cx).settings.custom_commands.clone();
+        let commands = Shared::get(cx).settings().custom_commands.clone();
         if commands.iter().all(|c| c.program.trim().is_empty()) {
             return Vec::new();
         }

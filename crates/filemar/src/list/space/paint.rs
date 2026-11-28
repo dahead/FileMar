@@ -31,7 +31,7 @@ impl Space {
         let area = whole.shrink2(v2(ts::MARGIN, ts::MARGIN));
         self.area = area;
         let now = crate::anim::now();
-        let duration = crate::anim::duration(ts::GLIDE, &Shared::get(cx).settings);
+        let duration = crate::anim::duration(ts::GLIDE, Shared::get(cx).settings());
         self.sync(vcx, cx, now, duration);
         self.sync_items(vcx);
         self.follow_cursor(vcx);

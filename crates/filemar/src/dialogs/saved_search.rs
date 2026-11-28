@@ -114,7 +114,7 @@ impl SavedSearchDialog {
         };
         let folder = field(&search.folder, example_folder, window, cx);
         cx.observe(&folder, |this, _, cx| this.check_folder(cx)).detach();
-        let others = Shared::get(cx).settings.saved_searches.iter().filter(|s| s.id != search.id).cloned().collect();
+        let others = Shared::get(cx).settings().saved_searches.iter().filter(|s| s.id != search.id).cloned().collect();
         let mut this = Self {
             id: if search.id.is_empty() { filemar_fs::ids::new_id() } else { search.id.clone() },
             editing,

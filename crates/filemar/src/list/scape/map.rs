@@ -33,7 +33,7 @@ impl Scape {
     /// Places the map for a frame of the view's area `area` (hidden in other views, by the setting, or when the view
     /// is too small for it).
     pub(super) fn layout_map(&mut self, vcx: &mut ViewMut<'_>, area: Rect, cx: &gpui::App) {
-        let on = vcx.core.mode() == ViewMode::Fsn && Shared::get(cx).settings.fsn_map;
+        let on = vcx.core.mode() == ViewMode::Fsn && Shared::get(cx).settings().fsn_map;
         let max = sm::MAP_MAX.min(area.width().min(area.height()) * sm::MAP_SHARE) - 2.0 * sm::MAP_PAD;
         let frame = on.then(|| MapFrame::fit(&self.scene, max, sm::MAP_MIN_SIDE)).flatten();
         self.map.shown = frame.filter(|_| max >= sm::MAP_MIN_SIDE).map(|f| {

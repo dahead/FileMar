@@ -59,7 +59,7 @@ impl Root {
     /// system draws the border (Windows 11) it gets the color instead (the system's own without a folder color).
     pub(super) fn window_border(&mut self, p: &Palette, window: &Window, cx: &Context<Self>) -> Option<AnyElement> {
         let shared = Shared::get(cx);
-        let settings = &shared.settings;
+        let settings = &shared.settings();
         let color = if settings.folder_colors.is_empty() {
             None
         } else {

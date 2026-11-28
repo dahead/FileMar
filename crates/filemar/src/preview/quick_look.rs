@@ -151,8 +151,8 @@ impl QuickLook {
 impl Render for QuickLook {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let shared = Shared::get(cx);
-        let reduced = crate::anim::transitions_off(&shared.settings);
-        let p = theme::palette(shared.settings.theme, window);
+        let reduced = crate::anim::transitions_off(shared.settings());
+        let p = theme::palette(shared.settings().theme, window);
         if self.step(reduced) {
             crate::anim::request_frame(window, cx);
         }

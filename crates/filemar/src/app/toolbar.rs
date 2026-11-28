@@ -303,7 +303,7 @@ impl Root {
 
     /// Custom commands shown as buttons: index, name, program and whether the command applies to the selection.
     fn custom_buttons(&self, cx: &gpui::App) -> Vec<(usize, String, String, bool)> {
-        let commands = &Shared::get(cx).settings.custom_commands;
+        let commands = &Shared::get(cx).settings().custom_commands;
         commands
             .iter()
             .enumerate()

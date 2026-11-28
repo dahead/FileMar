@@ -31,7 +31,7 @@ pub(crate) struct StatusText {
 
 impl Render for FileList {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = theme::palette(Shared::get(cx).settings.theme, window);
+        let p = theme::palette(Shared::get(cx).settings().theme, window);
         self.core.palette = p;
         self.ensure_rename_input(window, cx);
         let root = div()

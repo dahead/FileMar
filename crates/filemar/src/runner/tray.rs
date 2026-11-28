@@ -8,7 +8,7 @@ use crate::window_list::Windows;
 use crate::windows;
 use filemar_core::session::WindowSession;
 use filemar_platform::{TrayEvent, TraySpec};
-use gpui::{App, BorrowAppContext as _};
+use gpui::App;
 use std::sync::Arc;
 
 const TRAY_NEW_WINDOW: u32 = 1;
@@ -34,7 +34,6 @@ pub(super) fn create(cx: &mut App) {
     match filemar_platform::current().system().create_tray(spec, on_event) {
         Ok(tray) => {
             cx.global_mut::<Runner>().tray = Some(tray);
-            cx.update_global::<Shared, _>(|s, _| s.tray = true);
         }
         Err(e) => crate::notice::error(filemar_i18n::tf!("app.tray_icon_cannot_shown", e)),
     }
@@ -42,13 +41,12 @@ pub(super) fn create(cx: &mut App) {
 
 /// Shows or removes the tray icon after the setting changed. Windows waiting in the tray come back first.
 pub(super) fn sync(cx: &mut App) {
-    let wanted = Shared::get(cx).settings.tray_icon();
+    let wanted = Shared::get(cx).settings().tray_icon();
     match (wanted, cx.global::<Runner>().tray.is_some()) {
         (true, false) => create(cx),
         (false, true) => {
             show_hidden(cx);
             cx.global_mut::<Runner>().tray = None;
-            cx.update_global::<Shared, _>(|s, _| s.tray = false);
         }
         _ => {}
     }
@@ -84,7 +82,7 @@ pub(super) fn show_hidden(cx: &mut App) {
 /// on).
 pub(super) fn runs_in_background(cx: &App) -> bool {
     let tray = Runner::try_get(cx).is_some_and(|r| r.tray.is_some());
-    tray && Shared::get(cx).settings.run_in_background
+    tray && Shared::get(cx).settings().run_in_background
 }
 
 /// Window `id` goes into the tray with its state `session` (shells parked); the caller removes the window.

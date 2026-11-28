@@ -235,7 +235,7 @@ impl Root {
         // The look the tab had (restored, duplicated); a new tab starts with the defaults.
         let look = tab.saved.look.clone();
         let list = cx.new(|cx| {
-            let settings = Shared::get(cx).settings.clone();
+            let settings = Shared::get(cx).settings().clone();
             let mut list = FileList::new(&settings, cx);
             if let Some(look) = look {
                 list.set_tab_look(look, cx);
@@ -263,7 +263,7 @@ impl Root {
                 let case = filemar_platform::current().path_case();
                 tab.history.navigated(from, to, case);
                 tab.set_path(to.clone());
-                cx.update_global::<Shared, _>(|shared, _| shared.visited(to));
+                Shared::visited(to, cx);
                 let (from, to) = (from.clone(), to.clone());
                 self.tabs.changed = true;
                 if let Some(right) = self.half_of(tab_id) {

@@ -22,7 +22,7 @@ use gpui::{
 
 impl Render for SettingsDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
+        let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
         // The language may have changed since the field was made.
         self.search.update(cx, |s, _| s.set_placeholder(t("prefs.find_settings")));
         let screen = window.viewport_size();
@@ -141,7 +141,7 @@ impl SettingsDialog {
             rows.anchor = self.anchor.map(t);
         }
         // One copy per render, not one per page (the pages need `cx` while they read the settings).
-        let settings = Shared::get(cx).settings.clone();
+        let settings = Shared::get(cx).settings().clone();
         if rows.searching() {
             for page in Page::ALL.into_iter() {
                 self.page_rows(page, &settings, &mut rows, window, cx);

@@ -43,7 +43,7 @@ impl Plat {
             self.kind(vcx, text, cx);
             return true;
         }
-        let Some(action) = Shared::get(cx).settings.plat.keys.action(&ks.key) else {
+        let Some(action) = Shared::get(cx).settings().plat.keys.action(&ks.key) else {
             let Some(text) = text.filter(|t| t.chars().all(|c| c.is_alphanumeric())) else { return false };
             self.kind(vcx, text, cx);
             return true;
@@ -81,7 +81,7 @@ impl Plat {
     }
 
     pub(in crate::list) fn key_released(&mut self, ks: &Keystroke, cx: &mut Context<FileList>) {
-        if let Some(action) = Shared::get(cx).settings.plat.keys.action(&ks.key)
+        if let Some(action) = Shared::get(cx).settings().plat.keys.action(&ks.key)
             && action.held()
         {
             self.held &= !keys_bit(action);

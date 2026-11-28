@@ -8,7 +8,7 @@ use crate::dialogs::sync_pair::{SyncPairDialog, SyncPairEvent};
 use crate::shared::Shared;
 use filemar_core::cloud::SyncPair;
 use filemar_i18n::t;
-use gpui::{AppContext as _, BorrowAppContext as _, Context, Window};
+use gpui::{AppContext as _, Context, Window};
 use std::path::{Path, PathBuf};
 
 impl Root {
@@ -32,7 +32,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let stored = id.and_then(|id| Shared::get(cx).settings.cloud.pair(id).cloned());
+        let stored = id.and_then(|id| Shared::get(cx).settings().cloud.pair(id).cloned());
         let editing = stored.is_some();
         let pair = stored.unwrap_or_else(|| SyncPair {
             local: local.map(|l| l.to_string_lossy().into_owned()).unwrap_or_default(),
@@ -46,11 +46,10 @@ impl Root {
             |_| Some(SyncPairEvent::Cancel),
             move |root, e: &SyncPairEvent, window, cx| {
                 if let SyncPairEvent::Save(pair) = e {
-                    cx.update_global::<Shared, _>(|s, cx| {
-                        s.settings.cloud.put_pair(pair.clone());
-                        s.save_settings(cx);
+                    Shared::change_settings(cx, |s| {
+                        s.cloud.put_pair(pair.clone());
                     });
-                    Shared::get(cx).network.check_now();
+                    Shared::get(cx).network().check_now();
                 }
                 root.close_dialog(window, cx);
                 if from_settings {
@@ -68,7 +67,7 @@ impl Root {
     }
 
     fn confirm_remove_pair_from(&mut self, id: &str, from_settings: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(pair) = Shared::get(cx).settings.cloud.pair(id).cloned() else { return };
+        let Some(pair) = Shared::get(cx).settings().cloud.pair(id).cloned() else { return };
         let question = filemar_i18n::tf!("cloud.remove_pair_question", pair.title());
         let buttons = vec![t("cloud.remove_pair_button").into(), t("common.cancel").into()];
         let confirm = cx.new(|cx| Confirm::new(question, t("cloud.remove_pair_text"), buttons, cx));
@@ -78,12 +77,8 @@ impl Root {
                 root.open_settings(crate::prefs::Page::Cloud, window, cx);
             }
             if answer == 0 {
-                cx.update_global::<Shared, _>(|s, cx| {
-                    s.settings.cloud.remove_pair(&id);
-                    s.session.sync_runs.remove(&id);
-                    s.session_dirty = true;
-                    s.save_settings(cx);
-                });
+                Shared::change_settings(cx, |s| s.cloud.remove_pair(&id));
+                Shared::change_session(cx, |s| s.sync_runs.remove(&id));
                 cx.refresh_windows();
             }
         };
@@ -92,7 +87,7 @@ impl Root {
 
     /// Runs the pair `id`; an error (rsync missing, the pair incomplete) goes to the status bar.
     pub(super) fn sync_pair_now(&mut self, id: &str, cx: &mut Context<Self>) {
-        let Some(pair) = Shared::get(cx).settings.cloud.pair(id).cloned() else { return };
+        let Some(pair) = Shared::get(cx).settings().cloud.pair(id).cloned() else { return };
         let origin = self.id.clone();
         if let Err(e) = crate::sync::start(&pair, &origin, cx) {
             self.show_message(e, true, cx);
@@ -104,14 +99,14 @@ impl Root {
         let list = self.active_list()?;
         let shared = Shared::get(cx);
         let folder: &Path = list.read(cx).folder();
-        shared.settings.cloud.pair_of(folder, filemar_platform::current().path_case()).map(|p| p.id.clone())
+        shared.settings().cloud.pair_of(folder, filemar_platform::current().path_case()).map(|p| p.id.clone())
     }
 
     /// rsync was found (the sync commands are unavailable until then, and when it is missing).
     pub(super) fn rsync_found(&self, cx: &gpui::App) -> bool {
         let shared = Shared::get(cx);
-        let repaint = shared.network.repaint();
-        crate::sync::rsync(&shared.settings.cloud.rsync.program, &repaint).is_some_and(|r| r.program.is_some())
+        let repaint = shared.network().repaint();
+        crate::sync::rsync(&shared.settings().cloud.rsync.program, &repaint).is_some_and(|r| r.program.is_some())
     }
 }
 

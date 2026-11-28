@@ -12,7 +12,7 @@ use crate::shared::Shared;
 use filemar_platform::LocationKind;
 use filemar_scenes::plat::{self, Content, Family};
 use filemar_scenes::scape::FileClass;
-use gpui::{BorrowAppContext, Context};
+use gpui::Context;
 use std::path::Path;
 
 impl Plat {
@@ -31,14 +31,10 @@ impl Plat {
         let path_key = filemar_platform::current().path_case().path_key(vcx.core.folder());
         let content = self.content(&vcx.read(), cx);
         let shared = Shared::get(cx);
-        let before = shared.session.plat_kinds.get(&path_key);
+        let before = shared.session().plat_kinds.get(&path_key);
         let family = plat::classify(&content, before);
         if before != Some(family) {
-            cx.update_global::<Shared, _>(|s, _| {
-                if s.session.plat_kinds.set(&path_key, family) {
-                    s.session_dirty = true;
-                }
-            });
+            Shared::change_session(cx, |s| s.plat_kinds.set(&path_key, family));
         }
         self.theme = art::theme_for(family, self.seed);
     }
@@ -75,7 +71,7 @@ impl Plat {
     fn is_downloads(&self, folder: &Path, cx: &gpui::App) -> bool {
         let case = filemar_platform::current().path_case();
         let key = case.path_key(folder);
-        let locations = Shared::get(cx).locations.get();
+        let locations = Shared::get(cx).locations().get();
         locations
             .is_some_and(|all| all.iter().any(|l| l.kind == LocationKind::Downloads && case.path_key(&l.path) == key))
     }
@@ -83,7 +79,7 @@ impl Plat {
     /// The theme a folder the view showed before has (its remembered kind, else the default family).
     pub(super) fn theme_of(&self, path: &Path, cx: &gpui::App) -> usize {
         let key = filemar_platform::current().path_case().path_key(path);
-        let family = Shared::get(cx).session.plat_kinds.get(&key).unwrap_or(Family::Outdoor);
+        let family = Shared::get(cx).session().plat_kinds.get(&key).unwrap_or(Family::Outdoor);
         art::theme_for(family, super::hash_of(path) as u32)
     }
 }

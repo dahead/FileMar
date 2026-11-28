@@ -7,7 +7,7 @@ use crate::commands::{Cmd, NO_FOLDER_COLOR};
 use crate::shared::Shared;
 use filemar_core::folder_colors::PALETTE;
 use filemar_fs::transfer::OpKind;
-use gpui::{BorrowAppContext as _, Context, Window};
+use gpui::{Context, Window};
 
 impl Root {
     pub(super) fn run_ops_command(&mut self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
@@ -65,11 +65,10 @@ impl Root {
         let Some(picked) = self.picked(cx) else { return };
         let folders: Vec<_> = picked.items.into_iter().filter(|(_, dir)| *dir).map(|(p, _)| p).collect();
         let color = (index != NO_FOLDER_COLOR).then(|| PALETTE[index as usize % PALETTE.len()].1);
-        cx.update_global::<Shared, _>(|shared, cx| {
+        Shared::change_settings(cx, |shared| {
             for path in &folders {
-                shared.settings.folder_colors.set(path, color);
+                shared.folder_colors.set(path, color);
             }
-            shared.save_settings(cx);
         });
     }
 }

@@ -7,7 +7,7 @@ use crate::dialogs::tab_sessions::{OpenMode, SessionAction};
 use crate::shared::Shared;
 use crate::window_list::{self, TabBundle};
 use filemar_core::session::SavedTabSession;
-use gpui::{BorrowAppContext as _, Context, Window};
+use gpui::{Context, Window};
 
 impl Root {
     /// Carries out `action`; returns true when the dialog should close.
@@ -22,29 +22,27 @@ impl Root {
             SessionAction::Close => return true,
             SessionAction::Save(name) => {
                 let saved = self.saved_tabs(name, cx);
-                cx.update_global::<Shared, _>(|s, _| s.session.save_tab_session(saved));
+                Shared::change_session(cx, |s| s.save_tab_session(saved));
             }
             SessionAction::Update(i) => {
-                let name = Shared::get(cx).session.tab_sessions.get(i).map(|s| s.name.clone());
+                let name = Shared::get(cx).session().tab_sessions.get(i).map(|s| s.name.clone());
                 let Some(name) = name else { return false };
                 let saved = self.saved_tabs(name, cx);
-                cx.update_global::<Shared, _>(|s, _| s.session.tab_sessions[i] = saved);
+                Shared::change_session(cx, |s| s.tab_sessions[i] = saved);
             }
-            SessionAction::Rename(i, name) => cx.update_global::<Shared, _>(|s, _| {
-                if let Some(session) = s.session.tab_sessions.get_mut(i) {
+            SessionAction::Rename(i, name) => Shared::change_session(cx, |s| {
+                if let Some(session) = s.tab_sessions.get_mut(i) {
                     session.name = name;
                 }
             }),
-            SessionAction::Delete(i) => cx.update_global::<Shared, _>(|s, _| {
-                if i < s.session.tab_sessions.len() {
-                    s.session.tab_sessions.remove(i);
+            SessionAction::Delete(i) => Shared::change_session(cx, |s| {
+                if i < s.tab_sessions.len() {
+                    s.tab_sessions.remove(i);
                 }
             }),
-            SessionAction::Restore(session) => {
-                cx.update_global::<Shared, _>(|s, _| s.session.save_tab_session(session))
-            }
+            SessionAction::Restore(session) => Shared::change_session(cx, |s| s.save_tab_session(session)),
             SessionAction::Open(i, mode) => {
-                let saved = Shared::get(cx).session.tab_sessions.get(i).cloned();
+                let saved = Shared::get(cx).session().tab_sessions.get(i).cloned();
                 let Some(saved) = saved else { return false };
                 let (mut tabs, groups, active) = saved.instantiate(&mut filemar_fs::ids::new_id);
                 // A saved session's shells start anew; a stale parked id must never take over another shell.
@@ -77,7 +75,7 @@ impl Root {
                 close = true;
             }
         }
-        cx.update_global::<Shared, _>(|s, _| s.save_session());
+        Shared::save_session(cx);
         close
     }
 

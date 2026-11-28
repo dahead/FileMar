@@ -28,7 +28,7 @@ impl ListView for Metro {
         cx: &mut Context<FileList>,
     ) {
         let whole = Rect::from_bounds(b);
-        let area = self.board.split(whole, Shared::get(cx).settings.metro_board_width);
+        let area = self.board.split(whole, Shared::get(cx).settings().metro_board_width);
         self.frame = Some(self.paint_map(vcx, (whole, area), &h, w, cx));
     }
 

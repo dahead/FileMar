@@ -148,7 +148,7 @@ impl FileList {
                     return;
                 }
                 // The first search of a folder can go to a new tab; this tab keeps showing the folder.
-                let new_tab = crate::shared::Shared::get(cx).settings.search_new_tab;
+                let new_tab = crate::shared::Shared::get(cx).settings().search_new_tab;
                 if new_tab && self.search.is_none() && !text.trim().is_empty() {
                     let recursive = self.find.recursive;
                     self.find.text.clear();

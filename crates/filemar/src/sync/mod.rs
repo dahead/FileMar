@@ -9,7 +9,7 @@ use crate::shared::Shared;
 use filemar_core::cloud::SyncRun;
 use filemar_core::cloud::{PathStyle, SyncPair};
 use futures::StreamExt as _;
-use gpui::{App, BorrowAppContext as _};
+use gpui::App;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -61,16 +61,13 @@ pub(crate) fn init(cx: &mut App) {
         return;
     }
     let shared = Shared::get(cx);
-    let _ = rsync(&shared.settings.cloud.rsync.program, &shared.network.repaint());
+    let _ = rsync(&shared.settings().cloud.rsync.program, &shared.network().repaint());
     let (tx, mut rx) = futures::channel::mpsc::unbounded::<(String, SyncRun)>();
     let _ = DONE.set(tx);
     cx.spawn(async move |cx| {
         while let Some((id, run)) = rx.next().await {
             cx.update(|cx| {
-                cx.update_global::<Shared, _>(|s, _| {
-                    s.session.sync_runs.insert(id, run);
-                    s.session_dirty = true;
-                });
+                Shared::change_session(cx, |s| s.sync_runs.insert(id, run));
                 changed(None);
                 cx.refresh_windows();
             });
@@ -133,8 +130,8 @@ pub(crate) fn start(pair: &SyncPair, origin: &str, cx: &mut App) -> Result<(), S
     if let Some(problem) = pair.problem() {
         return Err(filemar_i18n::t(problem).to_owned());
     }
-    let repaint = shared.network.repaint();
-    let Some(rsync) = rsync(&shared.settings.cloud.rsync.program, &repaint) else {
+    let repaint = shared.network().repaint();
+    let Some(rsync) = rsync(&shared.settings().cloud.rsync.program, &repaint) else {
         return Err(filemar_i18n::t("cloud.rsync_looking").to_owned());
     };
     let Some(program) = rsync.program else { return Err(filemar_i18n::t("cloud.rsync_missing").to_owned()) };

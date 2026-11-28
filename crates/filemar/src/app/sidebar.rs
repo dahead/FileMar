@@ -27,12 +27,12 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let shared = Shared::get(cx);
-        let locations = shared.locations.get().map(Vec::as_slice);
-        let net = shared.network.snapshot();
-        let runs = &shared.session.sync_runs;
+        let locations = shared.locations().get().map(Vec::as_slice);
+        let net = shared.network().snapshot();
+        let runs = &shared.session().sync_runs;
         let sources =
             crate::sidebar::Sources { locations, net: &net, case: filemar_platform::current().path_case(), runs };
-        self.chrome.sidebar.sync(&shared.settings, shared.settings_version, &sources);
+        self.chrome.sidebar.sync(shared.settings(), shared.settings_version(), &sources);
         if locations.is_none() && !self.chrome.sidebar.waiting {
             // The locations are read in the background: look again shortly.
             self.chrome.sidebar.waiting = true;
@@ -49,7 +49,7 @@ impl Root {
         self.chrome.read_tree_folders(cx);
         let current = self.tabs.active_tab().path().to_path_buf();
         let focused = self.chrome.sidebar_focus().is_focused(window);
-        let zoom = Shared::get(cx).settings.sidebar_zoom;
+        let zoom = Shared::get(cx).settings().sidebar_zoom;
         let root = cx.weak_entity();
         let mut list = div()
             .id("sidebar_rows")
@@ -184,7 +184,7 @@ impl Root {
     ) -> AnyElement {
         let icon_size = m::ICON_SMALL * zoom;
         // Like the list and the tabs: a subfolder shows the color of its nearest colored ancestor.
-        let colors = &Shared::get(cx).settings.folder_colors;
+        let colors = &Shared::get(cx).settings().folder_colors;
         let color = if row.file || colors.is_empty() { None } else { colors.inherited(&row.path) };
         // A folder color the user chose paints over a folder-shaped place (the red Downloads stays red).
         // A favorite or an expanded subfolder that is a place (a drive, Downloads) shows that place's icon too.
@@ -346,11 +346,12 @@ impl Root {
     /// One zoom step of the navigation pane (Ctrl+mouse wheel over it, Ctrl+Plus / Ctrl+Minus while it has the
     /// keyboard); saved in the settings.
     pub(super) fn zoom_sidebar(&mut self, larger: bool, cx: &mut Context<Self>) {
-        gpui::BorrowAppContext::update_global::<Shared, _>(cx, |s, cx| {
-            if let Some(zoom) = filemar_core::zoom::pane_step(s.settings.sidebar_zoom, larger) {
-                s.settings.sidebar_zoom = zoom;
-                s.save_settings(cx);
+        Shared::change_settings_if(cx, |s| match filemar_core::zoom::pane_step(s.sidebar_zoom, larger) {
+            Some(zoom) => {
+                s.sidebar_zoom = zoom;
+                true
             }
+            None => false,
         });
         cx.notify();
     }
@@ -365,7 +366,7 @@ impl Root {
             return;
         }
         if let Some(mv) = Move::of_keystroke(&e.keystroke) {
-            let zoom = Shared::get(cx).settings.sidebar_zoom;
+            let zoom = Shared::get(cx).settings().sidebar_zoom;
             self.chrome.move_sidebar_focus(mv, zoom);
             cx.stop_propagation();
             cx.notify();

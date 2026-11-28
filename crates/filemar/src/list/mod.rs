@@ -247,8 +247,8 @@ impl FileList {
             reselect: None,
             rename_after_reselect: false,
             colors: Default::default(),
-            locations: Shared::get(cx).locations.clone(),
-            net: Shared::get(cx).network.handle(),
+            locations: Shared::get(cx).locations().clone(),
+            net: Shared::get(cx).network().handle(),
             cloud: None,
             compare: compare::Marks::default(),
             tags: tags::ItemTags::default(),
@@ -306,7 +306,7 @@ impl FileList {
     /// folder colors.
     fn sync_settings(&mut self, cx: &mut Context<Self>) {
         self.sync_look(cx);
-        let s = &Shared::get(cx).settings;
+        let s = &Shared::get(cx).settings();
         if self.core.show_hidden != s.show_hidden {
             self.core.show_hidden = s.show_hidden;
             self.rebuild_view();

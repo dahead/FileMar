@@ -35,7 +35,7 @@ pub(crate) fn rows(
 ) {
     r.section(t("prefs.rsync"));
     let shared = Shared::get(cx);
-    let repaint = shared.network.repaint();
+    let repaint = shared.network().repaint();
     let found = crate::sync::rsync(&s.cloud.rsync.program, &repaint);
     let windows = filemar_platform::current().network().free_drive_letters().is_some();
     let label = t("prefs.rsync_program");

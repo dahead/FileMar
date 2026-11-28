@@ -10,8 +10,7 @@ use crate::shared::Shared;
 use crate::theme::{self, metrics as m};
 use filemar_i18n::t;
 use gpui::{
-    BorrowAppContext as _, Context, IntoElement, ParentElement as _, Render, Styled as _, Window, div,
-    prelude::FluentBuilder as _, px,
+    Context, IntoElement, ParentElement as _, Render, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 use std::path::PathBuf;
 
@@ -32,7 +31,7 @@ impl HasPreview for PreviewPane {
 impl PreviewPane {
     pub(crate) fn new(cx: &mut Context<Self>) -> Self {
         let shared = Shared::get(cx);
-        let native = shared.settings.pane_system_previews;
+        let native = shared.settings().pane_system_previews;
         PreviewPane { preview: Preview::new(native, cx), native: None, covered: false }
     }
 
@@ -46,7 +45,7 @@ impl PreviewPane {
 
     /// Follows the setting `pane_system_previews`: attaches or drops the host and reloads the item when it changed.
     fn sync_native(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let on = Shared::get(cx).settings.pane_system_previews;
+        let on = Shared::get(cx).settings().pane_system_previews;
         self.preview.set_native(on);
         if !on {
             self.native = None;
@@ -70,11 +69,12 @@ impl PreviewPane {
 
     /// One zoom step of the text (Ctrl+mouse wheel over the pane); saved in the settings.
     fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
-        cx.update_global::<Shared, _>(|s, cx| {
-            if let Some(zoom) = filemar_core::zoom::pane_step(s.settings.preview_zoom, larger) {
-                s.settings.preview_zoom = zoom;
-                s.save_settings(cx);
+        Shared::change_settings_if(cx, |s| match filemar_core::zoom::pane_step(s.preview_zoom, larger) {
+            Some(zoom) => {
+                s.preview_zoom = zoom;
+                true
             }
+            None => false,
         });
         cx.notify();
     }
@@ -83,8 +83,8 @@ impl PreviewPane {
 impl Render for PreviewPane {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_native(window, cx);
-        let p = theme::palette(Shared::get(cx).settings.theme, window);
-        let zoom = Shared::get(cx).settings.preview_zoom;
+        let p = theme::palette(Shared::get(cx).settings().theme, window);
+        let zoom = Shared::get(cx).settings().preview_zoom;
         self.preview.zoom = zoom;
         // Images zoom themselves (Ctrl+wheel over the image); a system preview draws itself.
         let zoomable = !matches!(self.preview.content, Content::Image(_) | Content::Native(_));

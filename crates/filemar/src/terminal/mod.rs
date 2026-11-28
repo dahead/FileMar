@@ -236,7 +236,7 @@ impl TermSession {
 
 impl Render for TermSession {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = crate::theme::palette(crate::shared::Shared::get(cx).settings.theme, window);
+        let p = crate::theme::palette(crate::shared::Shared::get(cx).settings().theme, window);
         let focused = self.focus.is_focused(window);
         let tracker = self.drag_tracker(cx);
         div()

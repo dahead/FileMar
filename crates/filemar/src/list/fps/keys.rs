@@ -32,7 +32,7 @@ impl Fps {
         if m.control || m.platform || m.alt {
             return false;
         }
-        let Some(action) = Shared::get(cx).settings.fps.keys.action(&ks.key) else {
+        let Some(action) = Shared::get(cx).settings().fps.keys.action(&ks.key) else {
             // The number keys pick a weapon unless an action is bound to them.
             let Some(w) = Weapon::of_key(&ks.key) else { return false };
             self.take_weapon(w, cx);
@@ -62,7 +62,7 @@ impl Fps {
     }
 
     pub(in crate::list) fn key_released(&mut self, ks: &Keystroke, cx: &mut Context<FileList>) {
-        if let Some(action) = Shared::get(cx).settings.fps.keys.action(&ks.key)
+        if let Some(action) = Shared::get(cx).settings().fps.keys.action(&ks.key)
             && action.held()
         {
             self.held &= !keys_bit(action);

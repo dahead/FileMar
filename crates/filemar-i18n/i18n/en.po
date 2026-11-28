@@ -139,6 +139,9 @@ msgstr "The list of tagged items could not be read and starts empty; tagged item
 msgid "app.tray_icon_cannot_shown"
 msgstr "The tray icon cannot be shown: {}"
 
+msgid "app.update_install_stopped"
+msgstr "The update was not installed: its work stopped unexpectedly."
+
 msgid "archive.7z_archives_cannot_created"
 msgstr "7z archives cannot be created"
 
