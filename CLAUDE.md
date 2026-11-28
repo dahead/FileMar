@@ -89,8 +89,13 @@ Crates under `crates/`:
   outside input (typed, settings, session), `LocalPath::from_system` only where the system hands out the path.
 - `filemar-i18n` (no dependencies): gettext `.po` parsing, plural rules, the message id extractor and the
   `filemar-i18n` tool. Core's `build.rs` uses it to check and embed `crates/filemar-core/i18n/*.po`.
-- `filemar-platform`: the `Platform` trait (`filemar_platform::current()`). `src/windows/` and `src/linux/` are the
-  **only** places for OS-specific code; shared files next to them stay cfg-free. `local_socket` is the one socket
+- `filemar-platform`: the `Platform` trait (`filemar_platform::current()`): the services every area needs
+  (`path_case`, `dir_reader`, `files`, …) and one accessor per area trait in `src/areas/` (`trash_bin()`,
+  `icons()`, `launcher()`, `clipboard()`, `places()`, `network()`, `items()`, `system()`, `shells()`); optional
+  features are `Option<&dyn …>` (`volumes()`, `previews()`, `launcher().elevation()`), never a flag plus an
+  `Unsupported` default. UI-thread functions (drag, native menu, window chrome, preview host) are `WindowChrome`,
+  reached only through `filemar_platform::ui_thread()`. Programs start through one `LaunchRequest`. `src/windows/`
+  and `src/linux/` are the **only** places for OS-specific code; shared files next to them stay cfg-free. `local_socket` is the one socket
   between filemar processes; `temp::dir()` is the process's private temp folder – never write into the shared temp
   folder directly. Icons, thumbnails, clipboard and locations may block: call them from workers. Windows COM is
   single-threaded per thread (`util::ensure_com`). Linux dependencies are pure Rust.

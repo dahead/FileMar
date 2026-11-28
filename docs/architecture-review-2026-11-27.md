@@ -417,6 +417,30 @@ Design of the split (2026-11-28):
 - Risks: wide but mechanical; Windows code is only cross-checked (clippy), never run here: its forwarding stays
   one-to-one. No behavior change intended.
 
+Status: done (2026-11-28), `b694aa5c` … `1eab8220`, tag `done-a6`; not yet tested by hand (Windows only
+cross-checked).
+- Step 1 `b694aa5c`: nine area traits in `src/areas/`, per OS implemented in `{linux,windows}/areas_files.rs` and
+  `areas_programs.rs`; 92 calls moved. Step 2 `1eebf223`: `WindowChrome` (not `Send`/`Sync`, so its object cannot
+  go into a worker closure) and `ui_thread()`. Deviation: `has_preview_handler` is called by the preview loader on
+  a worker, so it is not a UI-thread function; it became `Platform::previews()` in step 3.
+- Step 3 `d09fb526`: `volumes()`, `previews()`, `WindowChrome::native_menu()` / `preview_host()`,
+  `launcher().elevation()`, `network().free_drive_letters() -> Option<Vec<char>>`; six flags left `Capabilities`
+  (`connect_server` was true everywhere and gated nothing). The preview object trait was renamed `NativePreview`
+  (name clash with the new `PreviewHost`).
+- Step 4 `6b53bdc8`: `LaunchRequest` / `RunAs` / `Started`, `launch` and `capture`; `run_elevated`, `run_as_user`
+  and `run_capture` gone. The restart's elevated command line stays byte-identical on Windows (absolute program,
+  two arguments without spaces, same folder); Windows reports a declined elevation as `Started::Declined`.
+- Step 5 `1eab8220`: `apps_for(AppsFor::{Local, Named})`; Linux looks a name up by its globs only.
+- Numbers (before = `a68036c3`, after = `1eab8220`):
+
+  | Check | before | after |
+  |---|---:|---:|
+  | methods on `Platform` | 87 | 19 (8 services, 11 accessors) |
+  | area traits | 0 (+ `DirReader`, `Files`, `Attributes`, `TagStore`) | 15 (largest: `System` 15, `Launcher` 14) |
+  | `Capabilities` flags | 12 | 6 (facts only) |
+  | program-start entry points | 9 | `launch`, `capture` + 5 that do not start a given program |
+  | `Unsupported` default bodies in the trait | 6 | 0 |
+
 ### A7 – Two transfer engines and three file system abstractions
 
 Finding:
