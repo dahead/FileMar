@@ -15,12 +15,12 @@ measured at commit `0d0e358e` (2026-11-28).
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes; then ports, fs's contexts | done 2026-11-28 | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, `4da90c23`; before (c): `9b56ff11`; (c) `8bfcea43`, `0423de26`; after (c): `f2903c2b`; (d) `5f1303c7`; (e) `9d24f22b`; (f) `84ff97c4` |
 | M4 | platform and remote adapters | done 2026-11-28 | `done-arch-adapters` | (a) `9a9afe12`, (b) `7c7aca05`, (c) `31a62317`, (d) `6ce2e7d8` |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | done 2026-11-28 | `done-arch-app-base` | (0a) `55b9b9a8`, (0b) `b94738e5`, (0c) `afc27aa0`, (0d) `672c28b0`, (0e) `19971134`; (a) `a387a7a0`; (b) in (0a); (c) `1cd85f2d`; (d) `ba197c53`; (e) `11be69c8` |
-| M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | in progress | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770` |
+| M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | in progress | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770`, (f) `7eb44013` |
 | M7 | the file list: timing harness, ListCore, FileList, the eight views | open | `done-arch-list` | – |
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M6 after (e) `icons`, next `tabs` (part E, M6 notes): `Tabs` (64 methods, impls in five files) moves out of `tabs/mod.rs` into a leaf file; the groups and where they stand (`group_place.rs`, given the tab order) become `TabGroups`, the closed tabs `ClosedTabs`, `BarState` the `TabBar` with private fields; an operation stays on `Tabs` only where it changes several parts; `Tab`'s 13 public fields (47 uses outside) get accessors. Then `terminal`, `widgets::TextInput` and `widgets::PopupMenu` (each with its comparison harness), `dialogs`, `prefs`, `preview`, `shelf_view`, `sidebar`, `nav`, `jobs`, `sync`, `update`; in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
+Where to pick up: M6 after (f) `tabs` (part E, M6 notes (f), as built), next `terminal`. Then `terminal`, `widgets::TextInput` and `widgets::PopupMenu` (each with its comparison harness), `dialogs`, `prefs`, `preview`, `shelf_view`, `sidebar`, `nav`, `jobs`, `sync`, `update`; in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
 commit here and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
@@ -844,7 +844,7 @@ the guard now refuses. Those four uses, all planned to go in M3b:
 | 2026-11-28 | M4b: the platform's shared modules moved into common, re-keying the statics of failure, temp and thumbnail and temp's thread place | cycle 277 → 267 (lines 36 → 35) | `7c7aca05` |
 | 2026-11-28 | M5-0c: the shelf's view moved into shelf_view and the session save into the runner's Process implementation | cycle 228 → 215 (lines 31 → 29); edge 182 → 0 (lines 19 → 0); settings-write 61 → 60 (lines 35 → 35) | `afc27aa0` |
 | 2026-11-28 | M5-0e: commands became a facade over cmd, table and keymap; its statics moved with Command into table | cycle 208 → 201 (lines 29 → 26); object-with-children 338 → 337 (lines 26 → 25) | `19971134` |
-| 2026-11-28 | M6f: the tab id counter NEXT_ID moved with Tab from tabs/mod.rs into tabs/tab.rs (same static, new key) | cycle 196 → 192 (lines 25 → 24); impl-outside 1464 → 1419 (lines 230 → 225); mixed-fields 250 → 214 (lines 60 → 57); object-with-children 321 → 299 (lines 23 → 21); open-field-use 136 → 54 (lines 10 → 6); open-object 229 → 186 (lines 41 → 37); type-fields 635 → 601 (lines 26 → 24); type-methods 1755 → 1691 (lines 16 → 15) | pending |
+| 2026-11-28 | M6f: the tab id counter NEXT_ID moved with Tab from tabs/mod.rs into tabs/tab.rs (same static, new key) | cycle 196 → 192 (lines 25 → 24); impl-outside 1464 → 1419 (lines 230 → 225); mixed-fields 250 → 214 (lines 60 → 57); object-with-children 321 → 299 (lines 23 → 21); open-field-use 136 → 54 (lines 10 → 6); open-object 229 → 186 (lines 41 → 37); type-fields 635 → 601 (lines 26 → 24); type-methods 1755 → 1691 (lines 16 → 15) | `7eb44013` |
 
 ### Lints
 
