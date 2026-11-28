@@ -13,9 +13,9 @@ use super::grid::month_short;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::calendar::{self as ts, CalendarColors};
 use chrono::Datelike;
-use filemar_core::calendar::{self, Day};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
+use filemar_scenes::calendar::{self, Day};
 use gpui::{Bounds, Context, Hitbox, Pixels, Window};
 use std::fmt::Write as _;
 

@@ -10,9 +10,9 @@ use super::paint::keys_bit;
 use super::{Overlay, panels};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
-use filemar_core::fps::Action;
-use filemar_core::fps::Weapon;
 use filemar_core::settings::ViewMode;
+use filemar_scenes::fps::Action;
+use filemar_scenes::fps::Weapon;
 use gpui::{Context, KeyDownEvent, Keystroke, Window};
 
 impl Fps {

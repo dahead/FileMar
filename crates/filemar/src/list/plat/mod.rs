@@ -52,11 +52,11 @@ use super::built::{Built, ViewStamp};
 use super::content::{IndexStamp, ItemRef};
 use super::geom::Rect;
 use crate::list::view_cx::{ViewMut, ViewRead};
-use filemar_core::plat::Body;
-use filemar_core::plat::{GROUND, Level, PART_ITEMS, WAY_UP_X};
-use filemar_core::plat::{Sign, Signer};
 use filemar_core::settings::ViewMode;
 use filemar_fs::listing::ItemIx;
+use filemar_scenes::plat::Body;
+use filemar_scenes::plat::{GROUND, Level, PART_ITEMS, WAY_UP_X};
+use filemar_scenes::plat::{Sign, Signer};
 use gpui::RenderImage;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
@@ -257,7 +257,7 @@ impl Plat {
             self.body.set_x(x);
         }
         if let Some(cam) = &mut self.cam {
-            cam.0 += (x - old) * filemar_core::plat::TILE_PX as f32;
+            cam.0 += (x - old) * filemar_scenes::plat::TILE_PX as f32;
         }
     }
 

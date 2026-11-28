@@ -8,7 +8,7 @@ use super::super::text::{Painter, Size, faded};
 use super::Hit;
 use super::Timeline;
 use crate::theme::timeline::{self as tm, SkyColors};
-use filemar_core::timeline;
+use filemar_scenes::timeline;
 
 impl Timeline {
     pub(super) fn paint_axis(&mut self, pt: &mut Painter, c: &SkyColors, buf: &mut String) {

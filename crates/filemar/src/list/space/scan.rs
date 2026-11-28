@@ -44,7 +44,7 @@ impl Space {
                 let it = vcx.core.listing.item(i);
                 (vcx.core.listing.os_name(i).to_owned(), it.size, it.is_dir())
             });
-            let tree = filemar_core::space::flat(root, items);
+            let tree = filemar_scenes::space::flat(root, items);
             return self.swap_tree(vcx, Arc::new(tree), Some((stamp.index, order)));
         }
         sc.set_source(Some(Source::Disk { refreshes: self.refreshes }));
@@ -63,7 +63,7 @@ impl Space {
     pub(super) fn patch(&mut self, vcx: &mut ViewMut<'_>) {
         let tree = self.tree.clone();
         let Some((tree, folder)) =
-            tree.and_then(|t| filemar_core::space::node_of(&t, vcx.core.folder()).map(|f| (t, f)))
+            tree.and_then(|t| filemar_scenes::space::node_of(&t, vcx.core.folder()).map(|f| (t, f)))
         else {
             return self.scan(vcx, true);
         };
@@ -83,7 +83,7 @@ impl Space {
                     || volumes.enters(reader.as_ref(), &path, attrs);
                 enters.then(|| disk_usage::scan(&path, reader.as_ref(), &control, &mut |_| {}).ok()).flatten()
             };
-            filemar_core::space::patch_level(&mut tree, folder, items, &mut scan_new);
+            filemar_scenes::space::patch_level(&mut tree, folder, items, &mut scan_new);
             if !control.is_cancelled() {
                 send(Async::Space(id, SpaceMsg::Done(Arc::new(tree))));
             }
@@ -136,14 +136,14 @@ impl Space {
         let picked: Vec<_> = self.picked.iter().filter_map(|&n| path(n)).collect();
         let cursor = self.cursor.and_then(path);
         let listed = path(self.listed);
-        let find = |p: &std::path::Path| filemar_core::space::node_of(&tree, p);
+        let find = |p: &std::path::Path| filemar_scenes::space::node_of(&tree, p);
         self.picked = picked.iter().filter_map(|p| find(p)).collect();
         self.cursor = cursor.as_deref().and_then(find);
-        self.spans = filemar_core::space::Spans::new(&tree);
-        self.focus = filemar_core::space::node_of(&tree, vcx.core.folder()).unwrap_or(0);
-        let below = |n: &u32| filemar_core::space::is_below(&tree, *n, self.focus);
+        self.spans = filemar_scenes::space::Spans::new(&tree);
+        self.focus = filemar_scenes::space::node_of(&tree, vcx.core.folder()).unwrap_or(0);
+        let below = |n: &u32| filemar_scenes::space::is_below(&tree, *n, self.focus);
         self.listed = listed.as_deref().and_then(find).filter(below).unwrap_or(self.focus);
-        self.window = filemar_core::space::icicle_window_of(&self.spans, self.focus);
+        self.window = filemar_scenes::space::icicle_window_of(&self.spans, self.focus);
         (self.glide.active, self.hovered, self.tip, self.colors_key) = (false, None, None, None);
         self.items.forget();
         self.hits.clear();

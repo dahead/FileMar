@@ -14,7 +14,6 @@ use crate::icons::{ItemAt, LocalItem};
 use crate::theme::metrics as m;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::tags::TagMask;
-use filemar_core::timeline::TimeUnit;
 use filemar_fs::compare::CompareMark;
 use filemar_fs::compare_files::CompareResult;
 use filemar_fs::listing::FileItem;
@@ -23,6 +22,7 @@ use filemar_fs::place::LocalPath;
 use filemar_fs::saved_search::SavedSearch;
 use filemar_i18n::t;
 use filemar_platform::{DiskSpace, TrashEntry};
+use filemar_scenes::timeline::TimeUnit;
 use gpui::Rgba;
 use std::path::PathBuf;
 

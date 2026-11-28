@@ -11,7 +11,7 @@ use super::super::scape::NodeTags;
 use super::Metro;
 use crate::list::view_cx::ViewMut;
 use crate::theme::metro as tm;
-use filemar_core::scape::{Limits, Tree, scan};
+use filemar_scenes::scape::{Limits, Tree, scan};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

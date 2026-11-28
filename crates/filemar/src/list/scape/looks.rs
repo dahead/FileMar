@@ -10,11 +10,11 @@ use super::paint::{fill, outline};
 use crate::list::view_cx::ViewRead;
 use crate::theme::scape::{self as sm, ScapeColors};
 use crate::widgets::controls::rgb;
-use filemar_core::scape::Block;
-use filemar_core::scape::Node;
-use filemar_core::scape::{Aabb, vec3};
-use filemar_core::scape::{Poly, Projector, faces};
 use filemar_core::tags::TagMask;
+use filemar_scenes::scape::Block;
+use filemar_scenes::scape::Node;
+use filemar_scenes::scape::{Aabb, vec3};
+use filemar_scenes::scape::{Poly, Projector, faces};
 use gpui::{BorderStyle, Bounds, Edges, Pixels, Rgba, Window, px};
 
 /// How an object's body is drawn.

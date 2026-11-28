@@ -12,7 +12,7 @@ use super::Space;
 use super::{Hit, NONE};
 use crate::list::view_cx::ViewMut;
 use crate::theme::space::{self as ts, SpaceColors};
-use filemar_core::space::{self, IcicleFrame as Frame};
+use filemar_scenes::space::{self, IcicleFrame as Frame};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 /// An arc around the chart's center: radii from the center (`r0` = 0: a disc or a slice of it) and angles in radians
@@ -141,7 +141,7 @@ impl Space {
             }
             outline(center, shape, &mut ring);
             pt.polygon(&ring, fill);
-            let lit = hovered.is_some_and(|n| h.node != NONE && filemar_core::space::is_below(&tree, n, h.node));
+            let lit = hovered.is_some_and(|n| h.node != NONE && filemar_scenes::space::is_below(&tree, n, h.node));
             if lit {
                 pt.polygon(&ring, colors.hover);
             }

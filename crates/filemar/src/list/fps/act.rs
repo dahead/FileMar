@@ -9,12 +9,12 @@ use super::{Overlay, Target, Then};
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::shared::Shared;
 use crate::theme::fps as tf;
-use filemar_core::fps::Opening;
-use filemar_core::fps::{Glide, Player};
 use filemar_fs::file_ops::OpKind;
 use filemar_fs::listing::ItemIx;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
+use filemar_scenes::fps::Opening;
+use filemar_scenes::fps::{Glide, Player};
 use gpui::{Context, Window};
 
 impl Fps {

@@ -11,12 +11,12 @@ use super::render::Pic;
 use super::{Overlay, Then};
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::theme::plat as tp;
-use filemar_core::plat::Action;
-use filemar_core::plat::Input;
-use filemar_core::plat::{GROUND, WAY_REACH, WAY_UP_X};
 use filemar_fs::listing::ItemIx;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
+use filemar_scenes::plat::Action;
+use filemar_scenes::plat::Input;
+use filemar_scenes::plat::{GROUND, WAY_REACH, WAY_UP_X};
 use gpui::Context;
 
 /// The bit of an action in the held and pressed masks.
@@ -52,7 +52,7 @@ impl Plat {
         }
         let y_before = self.body.y();
         let ev = self.body.step(&self.level, input, dt);
-        if let Some(k) = filemar_core::plat::bell_rung(&self.level, y_before, &self.body) {
+        if let Some(k) = filemar_scenes::plat::bell_rung(&self.level, y_before, &self.body) {
             let item = self.level.objects[k].item;
             self.toggle(vcx, item);
             self.rang = Some((vcx.core.item_ref(item), now));

@@ -10,10 +10,10 @@ use super::Frame;
 use super::Timeline;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::timeline as tm;
-use filemar_core::scape::FileClass;
-use filemar_core::timeline;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::SortKey;
+use filemar_scenes::scape::FileClass;
+use filemar_scenes::timeline;
 use gpui::Context;
 
 impl Timeline {

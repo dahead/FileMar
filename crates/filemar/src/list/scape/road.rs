@@ -10,9 +10,9 @@ use super::super::text::Painter;
 use super::Scape;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::scape::{self as sm, ScapeColors};
-use filemar_core::scape;
-use filemar_core::scape::Owner;
-use filemar_core::scape::Projector;
+use filemar_scenes::scape;
+use filemar_scenes::scape::Owner;
+use filemar_scenes::scape::Projector;
 use gpui::Context;
 
 /// The folder a chosen road starts at.

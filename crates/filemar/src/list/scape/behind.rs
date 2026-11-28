@@ -6,7 +6,7 @@
 use super::super::{FileList, ListEvent};
 use super::Scape;
 use crate::list::view_cx::{ListRequest, ViewMut};
-use filemar_core::scape::BehindKind;
+use filemar_scenes::scape::BehindKind;
 use gpui::Context;
 use std::path::PathBuf;
 

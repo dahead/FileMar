@@ -36,15 +36,15 @@ pub(super) enum Async {
     /// Total size of a folder item.
     FolderSize(super::folder_sizes::FolderSize),
     /// The landscape's subfolder scan (load generation, tree, the FSN view's tags of its nodes).
-    Scape(u64, std::sync::Arc<filemar_core::scape::Tree>, super::scape::NodeTags),
+    Scape(u64, std::sync::Arc<filemar_scenes::scape::Tree>, super::scape::NodeTags),
     /// The landscape's parent folder (load generation, hinterland).
-    ScapeBehind(u64, std::sync::Arc<filemar_core::scape::Hinterland>),
+    ScapeBehind(u64, std::sync::Arc<filemar_scenes::scape::Hinterland>),
     /// The timeline's folder scan (load generation and refresh, tree, the folder items of its top nodes).
-    Timeline((u64, u64), std::sync::Arc<filemar_core::scape::Tree>, Vec<std::ffi::OsString>),
+    Timeline((u64, u64), std::sync::Arc<filemar_scenes::scape::Tree>, Vec<std::ffi::OsString>),
     /// The metro map's folder scan (its run, the top folder it is for, tree, the tags of its folders).
-    Metro(u64, PathBuf, std::sync::Arc<filemar_core::scape::Tree>, super::scape::NodeTags),
+    Metro(u64, PathBuf, std::sync::Arc<filemar_scenes::scape::Tree>, super::scape::NodeTags),
     /// The first-person view's entry counts of the folder's subfolders (load generation, tree, folder names).
-    Fps(u64, std::sync::Arc<filemar_core::scape::Tree>, Vec<std::ffi::OsString>),
+    Fps(u64, std::sync::Arc<filemar_scenes::scape::Tree>, Vec<std::ffi::OsString>),
     /// What the platformer view's worker found out about the folder (load generation, findings).
     Plat(u64, Box<super::plat::PlatFound>),
     /// The platformer view checked files to throw away (whether the trash takes them, how many and how large).

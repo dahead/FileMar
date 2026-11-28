@@ -8,8 +8,8 @@
 use super::art::{self, Art, DoorKind, Tex};
 use super::render::{Aim, Camera, Canvas, DoorLook, Scene};
 use crate::theme::fps as tf;
-use filemar_core::fps::Cell;
-use filemar_core::fps::{March, Side};
+use filemar_scenes::fps::Cell;
+use filemar_scenes::fps::{March, Side};
 
 /// How far a ray goes at most (cells).
 const MAX_DIST: f32 = 64.0;

@@ -43,14 +43,14 @@ use super::content::{IndexStamp, NamedRef};
 use super::geom::{Rect, V2, v2};
 use crate::list::view_cx::ViewRead;
 use crate::theme::scape as sm;
-use filemar_core::scape::Glide;
-use filemar_core::scape::Hinterland;
-use filemar_core::scape::Projector;
-use filemar_core::scape::Tree;
-use filemar_core::scape::{Camera, Flight, Travel};
-use filemar_core::scape::{Owner, Scene};
 use filemar_core::settings::ViewMode;
 use filemar_fs::listing::ItemIx;
+use filemar_scenes::scape::Glide;
+use filemar_scenes::scape::Hinterland;
+use filemar_scenes::scape::Projector;
+use filemar_scenes::scape::Tree;
+use filemar_scenes::scape::{Camera, Flight, Travel};
+use filemar_scenes::scape::{Owner, Scene};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -101,7 +101,7 @@ pub(super) struct Scape {
     /// The camera is in (or flying to) the bird's-eye view.
     birds_eye: bool,
     /// The light of the hour the sky was last lit for (minute since the Unix epoch).
-    daylight: Option<(i64, filemar_core::scape::Daylight)>,
+    daylight: Option<(i64, filemar_scenes::scape::Daylight)>,
     /// The FSN view's pruned folders and a counter of their changes, and the glide into the layout after one.
     pruned: Vec<PathBuf>,
     prune_version: u64,
@@ -134,8 +134,8 @@ impl Scape {
     }
 
     /// The light of the hour now (worked out once a minute).
-    fn daylight(&mut self) -> filemar_core::scape::Daylight {
-        use filemar_core::scape;
+    fn daylight(&mut self) -> filemar_scenes::scape::Daylight {
+        use filemar_scenes::scape;
         let now = unix_now();
         match self.daylight {
             Some((minute, day)) if minute == now / 60 => day,

@@ -24,7 +24,7 @@ pub struct Session {
     /// Files and folders collected on the shelf (one for all windows).
     pub shelf: crate::shelf::Shelf,
     /// The platformer view's theme family of the folders shown last.
-    pub plat_kinds: crate::plat::Remembered,
+    pub plat_kinds: filemar_scenes::plat::Remembered,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

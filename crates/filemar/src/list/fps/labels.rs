@@ -11,10 +11,10 @@ use super::render::Camera;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::fps as tf;
-use filemar_core::fps::Opening;
-use filemar_core::fps::{CrosshairColor, CrosshairSize};
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn, tr_mark};
+use filemar_scenes::fps::Opening;
+use filemar_scenes::fps::{CrosshairColor, CrosshairSize};
 use gpui::Rgba;
 use std::borrow::Cow;
 

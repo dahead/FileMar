@@ -14,9 +14,9 @@ use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::timeline::{self as tm, SkyColors};
 use filemar_core::settings::ViewMode;
-use filemar_core::timeline::Skyline;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
+use filemar_scenes::timeline::Skyline;
 use gpui::Rgba;
 
 /// A deleted segment crumbling: where it stood (its tower's time, its extent away from the axis) and its color.

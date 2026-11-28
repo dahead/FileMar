@@ -9,8 +9,8 @@ use super::super::receive::Async;
 use super::super::scan_job::ScanJob;
 use super::Scape;
 use crate::list::view_cx::{ListRequest, ViewMut};
-use filemar_core::scape::{self, Hinterland, Limits, MAX_ROOT_DIRS, Tree, scan};
 use filemar_core::settings::ViewMode;
+use filemar_scenes::scape::{self, Hinterland, Limits, MAX_ROOT_DIRS, Tree, scan};
 use std::path::Path;
 use std::sync::Arc;
 

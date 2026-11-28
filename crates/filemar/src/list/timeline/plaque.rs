@@ -9,7 +9,7 @@ use super::Hit;
 use super::Timeline;
 use crate::list::view_cx::ViewMut;
 use crate::theme::timeline::{self as tm, SkyColors};
-use filemar_core::timeline::{self, TimeUnit};
+use filemar_scenes::timeline::{self, TimeUnit};
 
 /// The summary last made: the range and the build of the towers it is for, its date and the rest (count, size).
 #[derive(Default)]

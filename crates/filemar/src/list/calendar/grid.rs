@@ -10,7 +10,7 @@ use super::{Block, Spot};
 use crate::list::view_cx::ViewMut;
 use crate::theme::calendar as ts;
 use chrono::NaiveDate;
-use filemar_core::calendar::{self, Day};
+use filemar_scenes::calendar::{self, Day};
 
 /// The short name of month `m0` (0 = January): its first three letters in the UI language.
 pub(super) fn month_short(m0: u32, out: &mut String) {

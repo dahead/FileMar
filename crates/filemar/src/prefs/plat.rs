@@ -4,11 +4,11 @@
 use super::SettingsDialog;
 use super::rows::Rows;
 use crate::commands::{Cmd, Command};
-use filemar_core::fps::KEYS;
-use filemar_core::plat::{Action, PlatPixels};
 use filemar_core::settings::{Settings, ViewMode};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
+use filemar_scenes::fps::KEYS;
+use filemar_scenes::plat::{Action, PlatPixels};
 use gpui::Context;
 
 /// The label of an action's key row.

@@ -14,10 +14,10 @@ use super::{Target, Then};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::fps as tf;
-use filemar_core::fps::Opening;
-use filemar_core::fps::Weapon;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
+use filemar_scenes::fps::Opening;
+use filemar_scenes::fps::Weapon;
 use gpui::Context;
 
 /// A weapon's name and what it does, as message ids.

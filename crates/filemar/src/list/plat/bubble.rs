@@ -10,11 +10,11 @@ use super::labels::plate;
 use super::render::Pic;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::plat as tp;
-use filemar_core::plat::Action;
-use filemar_core::plat::{GROUND, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X};
 use filemar_fs::listing::ItemIx;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
+use filemar_scenes::plat::Action;
+use filemar_scenes::plat::{GROUND, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X};
 
 const T: f32 = TILE_PX as f32;
 /// The Up arrow, which always enters (besides the bound key).
@@ -90,7 +90,7 @@ impl Plat {
                 }
                 _ => tf!("plat.house_hint", UP, k(Action::Tag), k(Action::PickUp)),
             };
-            let top = GROUND - TERRACE - filemar_core::plat::house_height(self.count(&vcx.read(), h.item));
+            let top = GROUND - TERRACE - filemar_scenes::plat::house_height(self.count(&vcx.read(), h.item));
             let name = vcx.display_name(h.item).to_owned();
             (name, self.detail(&vcx.read(), h.item), hint, self.to_screen(h.x * T, top * T - 4.0))
         } else if on_ground && (b.x() - WAY_UP_X).abs() < WAY_REACH {

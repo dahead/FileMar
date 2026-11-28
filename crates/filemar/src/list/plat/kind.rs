@@ -9,9 +9,9 @@ use super::Plat;
 use super::art;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
-use filemar_core::plat::{self, Content, Family};
-use filemar_core::scape::FileClass;
 use filemar_platform::LocationKind;
+use filemar_scenes::plat::{self, Content, Family};
+use filemar_scenes::scape::FileClass;
 use gpui::{BorrowAppContext, Context};
 use std::path::Path;
 

@@ -7,11 +7,11 @@ use super::super::geom::{Rect, v2};
 use super::super::text::{Painter, faded};
 use crate::theme::mix;
 use crate::theme::scape::{self as sm, ScapeColors};
-use filemar_core::scape;
-use filemar_core::scape::Camera;
-use filemar_core::scape::{Link, Scene};
-use filemar_core::scape::{P2, Projector};
-use filemar_core::scape::{Vec3, vec3};
+use filemar_scenes::scape;
+use filemar_scenes::scape::Camera;
+use filemar_scenes::scape::{Link, Scene};
+use filemar_scenes::scape::{P2, Projector};
+use filemar_scenes::scape::{Vec3, vec3};
 use gpui::{Path, Pixels, Rgba, Window, linear_color_stop, linear_gradient, point, px};
 
 /// One path per fog band, nearest first.

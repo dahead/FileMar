@@ -22,10 +22,10 @@ use super::geom::Rect;
 use super::scan_job::Source;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
-use filemar_core::calendar::{self, Day};
-use filemar_core::calendar::{DateKind, Table};
 use filemar_core::settings::ViewMode;
 use filemar_fs::listing::ItemIx;
+use filemar_scenes::calendar::{self, Day};
+use filemar_scenes::calendar::{DateKind, Table};
 use std::path::PathBuf;
 use std::sync::Arc;
 

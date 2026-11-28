@@ -8,10 +8,10 @@ use crate::list::scape::live::LIVE_BASE;
 use crate::list::text::{Painter, Size, faded};
 use crate::list::view_cx::ViewRead;
 use crate::theme::scape::{self as sm, ScapeColors};
-use filemar_core::scape::Projector;
-use filemar_core::scape::{Look, Owner};
 use filemar_core::settings::ViewMode;
 use filemar_i18n::t;
+use filemar_scenes::scape::Projector;
+use filemar_scenes::scape::{Look, Owner};
 use gpui::Rgba;
 
 /// Labels wider than this are shortened in the middle.

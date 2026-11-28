@@ -6,9 +6,9 @@ use super::Scape;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::scape as sm;
-use filemar_core::scape;
-use filemar_core::scape::{Camera, Flight};
 use filemar_core::settings::ViewMode;
+use filemar_scenes::scape;
+use filemar_scenes::scape::{Camera, Flight};
 use gpui::Context;
 
 impl Scape {
@@ -59,7 +59,7 @@ impl Scape {
             self.glide = None;
         }
         let dir = self.input.walk_direction(&self.camera);
-        let walking = dir != filemar_core::scape::Vec3::ZERO;
+        let walking = dir != filemar_scenes::scape::Vec3::ZERO;
         if walking {
             let dt = self.last_step.map_or(0.0, |t| (now - t) as f32).min(0.1);
             let speed = sm::WALK_SPEED * if shift { sm::SPRINT_FACTOR } else { 1.0 };

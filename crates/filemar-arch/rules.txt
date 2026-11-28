@@ -66,12 +66,15 @@ layer filemar_fs 14 remote saved_search
 layer filemar_fs 15 file_ops
 layer filemar_fs 16 archive compare_files job_queue rename
 
-# R1: core's layers, by the crate each module goes to in M3 (0 base, 30 scenes, 40 the application model; the file
-# system is filemar-fs since M3c, the terminal emulator filemar-term since M3b) and, inside each band, by the
-# dependency order of today's code. `self`: the crate root's constants.
+# R1: filemar-scenes' layers (since M3d), by the dependency order of its views (metro, space and library use the
+# landscape's scan tree and file classes).
+layer filemar_scenes 0 calendar fps plat scape timeline
+layer filemar_scenes 1 library metro space
+
+# R1: core's layers (0 base, 40 the application model; the file system is filemar-fs since M3c, the terminal emulator
+# filemar-term since M3b, the scene models filemar-scenes since M3d) and, inside the band, by the dependency order of
+# today's code. `self`: the crate root's constants.
 layer filemar_core 0 self
-layer filemar_core 30 calendar fps plat scape timeline
-layer filemar_core 31 library metro space
 # folder_colors is a saved map in Settings (path → color), not file-system metadata: application model. The space
 # view gets the colors as data (`space::folder_colors` is generic over the color).
 layer filemar_core 40 folder_colors
@@ -96,15 +99,15 @@ except open-field-use filemar_core::settings::record::Settings saved record, fie
 except type-fields filemar_core::session::TabState saved record
 except open-object filemar_core::session::Session saved record
 except open-field-use filemar_core::session saved records, fields are their interface
-except type-fields filemar_core::fps::settings::FpsKeys saved record (key bindings)
-except open-object filemar_core::fps::settings::FpsKeys saved record (key bindings)
-except open-field-use filemar_core::fps::settings::FpsKeys saved record
-except type-fields filemar_core::plat::settings::PlatKeys saved record (key bindings)
-except open-object filemar_core::plat::settings::PlatKeys saved record (key bindings)
-except open-field-use filemar_core::plat::settings::PlatKeys saved record
+except type-fields filemar_scenes::fps::settings::FpsKeys saved record (key bindings)
+except open-object filemar_scenes::fps::settings::FpsKeys saved record (key bindings)
+except open-field-use filemar_scenes::fps::settings::FpsKeys saved record
+except type-fields filemar_scenes::plat::settings::PlatKeys saved record (key bindings)
+except open-object filemar_scenes::plat::settings::PlatKeys saved record (key bindings)
+except open-field-use filemar_scenes::plat::settings::PlatKeys saved record
 except open-object filemar_core::cloud::model::CloudSettings saved record (part of Settings), keeps its setters
 except open-field-use filemar_core::cloud::model::CloudSettings saved record, fields are its interface
-except open-object filemar_core::plat::kind::Remembered saved record (part of the session), keeps its setters
+except open-object filemar_scenes::plat::kind::Remembered saved record (part of the session), keeps its setters
 except open-object filemar_core::navigation::sidebar::SectionLayout saved record (part of Settings), keeps its setters
 except type-fields filemar::theme::scape::ScapeColors theme color record
 except type-fields filemar::theme::metro::MetroColors theme color record

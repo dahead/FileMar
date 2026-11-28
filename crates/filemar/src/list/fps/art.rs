@@ -5,7 +5,7 @@
 //! (alpha 0: see-through).
 
 use super::pixels::{BEAM, GRABBER, HAND, MARKER, SPRITES, TAGGER};
-use filemar_core::scape::FileClass;
+use filemar_scenes::scape::FileClass;
 use std::sync::OnceLock;
 
 /// Texture side (pixels).

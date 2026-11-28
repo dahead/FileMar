@@ -8,8 +8,8 @@ use super::super::fps::art::{mix, noise, scale};
 use super::Plat;
 use super::render::{Canvas, Pic};
 use crate::list::view_cx::ViewRead;
-use filemar_core::plat::{self, HOUSE_W};
-use filemar_core::plat::{GROUND, TERRACE, TILE_PX};
+use filemar_scenes::plat::{self, HOUSE_W};
+use filemar_scenes::plat::{GROUND, TERRACE, TILE_PX};
 
 const T: f32 = TILE_PX as f32;
 /// The house's width inside its slot, the roof's height and overhang, the door's size, a window's size (pixels).

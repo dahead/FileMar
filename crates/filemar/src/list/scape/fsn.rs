@@ -13,13 +13,13 @@ use crate::commands::key::Key;
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::scape as sm;
-use filemar_core::scape;
-use filemar_core::scape::Glide;
-use filemar_core::scape::Step;
-use filemar_core::scape::Travel;
-use filemar_core::scape::length;
-use filemar_core::scape::{Owner, Scene};
 use filemar_core::settings::ViewMode;
+use filemar_scenes::scape;
+use filemar_scenes::scape::Glide;
+use filemar_scenes::scape::Step;
+use filemar_scenes::scape::Travel;
+use filemar_scenes::scape::length;
+use filemar_scenes::scape::{Owner, Scene};
 use gpui::Context;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -200,7 +200,7 @@ impl Scape {
     /// The FSN view's scene of the shown items.
     pub(super) fn build(&self, vcx: &ViewRead<'_>, now: i64) -> Scene {
         let shown = super::Shown { list: vcx };
-        filemar_core::scape::build_fsn(&shown, self.tree.as_deref(), now, &self.pruned_owners(vcx))
+        filemar_scenes::scape::build_fsn(&shown, self.tree.as_deref(), now, &self.pruned_owners(vcx))
     }
 
     /// The scene was rebuilt after a prune or unprune: the tree glides from where it stood in `old` into its new

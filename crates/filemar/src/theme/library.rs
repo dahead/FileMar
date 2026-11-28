@@ -4,8 +4,8 @@
 
 use super::scape::class_color;
 use super::{Palette, mix};
-use filemar_core::library::Volume;
-use filemar_core::scape::FileClass;
+use filemar_scenes::library::Volume;
+use filemar_scenes::scape::FileClass;
 use gpui::{Rgba, hsla};
 
 /// Space around the bookcase, and a shelf's height (books, the room above them and the board below).
@@ -74,7 +74,7 @@ pub fn height(volume: Volume, shade: f32) -> f32 {
 
 /// A volume's width on the shelf: a book's spine by its file's size, a carton wider, e-books and boxes fixed.
 pub fn width(volume: Volume, size: u64) -> f32 {
-    let spine = filemar_core::library::spine(size, SPINE_MIN, SPINE_MAX);
+    let spine = filemar_scenes::library::spine(size, SPINE_MIN, SPINE_MAX);
     match volume {
         Volume::Paperback | Volume::Tall => spine,
         Volume::Carton => (spine * CARTON_WIDEN).max(CARTON_MIN),

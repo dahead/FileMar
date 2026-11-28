@@ -5,7 +5,7 @@ use super::super::FileList;
 use super::Timeline;
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::theme::timeline as tm;
-use filemar_core::timeline::{self, Shape, TimeUnit};
+use filemar_scenes::timeline::{self, Shape, TimeUnit};
 use gpui::Context;
 
 /// A change of the pitch (zoom): from and to, keeping lane coordinate `anchor` (in pitches) at screen position

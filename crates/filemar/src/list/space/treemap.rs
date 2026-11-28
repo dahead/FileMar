@@ -12,9 +12,9 @@ use super::{Hit, NONE};
 use crate::list::view_cx::ViewMut;
 use crate::theme::mix;
 use crate::theme::space::{self as ts, SpaceColors};
-use filemar_core::scape::FileClass;
-use filemar_core::space::{self, is_below};
 use filemar_fs::disk_usage::{NodeKind, UsageTree};
+use filemar_scenes::scape::FileClass;
+use filemar_scenes::space::{self, is_below};
 
 /// The zoom from the old focus to a new one: into a folder below it (it grows out of where it was drawn) or out to
 /// one above it (the old focus shrinks into its place in the new layout).
@@ -147,7 +147,7 @@ impl Space {
             }
             let n = &tree.nodes[h.node as usize];
             let mut fill = match n.kind {
-                NodeKind::File => colors.file(filemar_core::space::class(&tree, h.node).unwrap_or(FileClass::Other)),
+                NodeKind::File => colors.file(filemar_scenes::space::class(&tree, h.node).unwrap_or(FileClass::Other)),
                 NodeKind::Folder => colors.folder(h.level, self.color(h.node)),
                 NodeKind::SmallerFiles => colors.smaller,
             };

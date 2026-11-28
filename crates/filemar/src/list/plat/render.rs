@@ -7,8 +7,8 @@
 
 use super::super::fps::art::{ACCENT_KEY, Tex, mix, noise, scale};
 use super::art::{self, CRITTER_KEY, DOOR_H, DOOR_W, Theme, Tiles};
-use filemar_core::plat::{GROUND, Level, TILE_PX, WAY_UP_X};
 use filemar_fs::listing::ItemIx;
+use filemar_scenes::plat::{GROUND, Level, TILE_PX, WAY_UP_X};
 
 const T: f32 = TILE_PX as f32;
 /// How high a secret alcove rises over the pedestals of its hidden files (tiles).

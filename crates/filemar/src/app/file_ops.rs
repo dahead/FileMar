@@ -470,7 +470,7 @@ impl Root {
     pub(super) fn trash_thrown(
         &mut self,
         paths: Vec<PathBuf>,
-        ask: Option<filemar_core::plat::Measured>,
+        ask: Option<filemar_scenes::plat::Measured>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {

@@ -80,7 +80,7 @@ impl FileList {
     }
 
     /// The unit the timeline's towers stand in, once there are towers (the status bar shows it).
-    pub(in crate::list) fn timeline_unit(&self) -> Option<filemar_core::timeline::TimeUnit> {
+    pub(in crate::list) fn timeline_unit(&self) -> Option<filemar_scenes::timeline::TimeUnit> {
         self.read_views(|v, vcx| v.timeline.unit(vcx))
     }
 }

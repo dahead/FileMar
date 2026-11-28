@@ -12,9 +12,9 @@ use super::{Overlay, Target};
 use crate::list::view_cx::ViewMut;
 use crate::shared::Shared;
 use crate::theme::fps as tf;
-use filemar_core::fps::Action;
-use filemar_core::fps::Opening;
-use filemar_core::fps::Weapon;
+use filemar_scenes::fps::Action;
+use filemar_scenes::fps::Opening;
+use filemar_scenes::fps::Weapon;
 use gpui::{Bounds, Context, Corners, Hitbox, Pixels, RenderImage, Window};
 use std::sync::Arc;
 

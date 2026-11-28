@@ -12,10 +12,10 @@ use super::{Overlay, panels};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::plat as tp;
-use filemar_core::plat::Action;
 use filemar_core::settings::ViewMode;
 use filemar_fs::listing::ItemIx;
 use filemar_i18n::tf;
+use filemar_scenes::plat::Action;
 use gpui::{Context, KeyDownEvent, Keystroke};
 
 impl Plat {

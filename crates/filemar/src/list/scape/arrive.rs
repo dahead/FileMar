@@ -9,9 +9,9 @@ use super::Scape;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::scape as sm;
-use filemar_core::scape::Owner;
-use filemar_core::scape::Vec3;
-use filemar_core::scape::{Camera, Flight};
+use filemar_scenes::scape::Owner;
+use filemar_scenes::scape::Vec3;
+use filemar_scenes::scape::{Camera, Flight};
 use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};
 

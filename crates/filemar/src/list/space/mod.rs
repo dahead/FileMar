@@ -26,9 +26,9 @@ use crate::shared::Shared;
 use crate::theme::space as ts;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::settings::ViewMode;
-use filemar_core::space::{self, Bar, NONE, Spans};
 use filemar_fs::disk_usage::UsageTree;
 use filemar_fs::listing::ItemIx;
+use filemar_scenes::space::{self, Bar, NONE, Spans};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -105,7 +105,7 @@ pub(super) struct Space {
     drop: Option<u32>,
     /// The treemap's layout (in the area's own coordinates) and what it was made for, and its zoom into a folder or
     /// out of it.
-    cells: Vec<filemar_core::space::TreemapCell>,
+    cells: Vec<filemar_scenes::space::TreemapCell>,
     cells_key: Option<(u64, u32, u32, u32)>,
     zoom: Option<treemap::Zoom>,
     /// The sunburst's center, the reused points of one arc, and its side list (the folder it lists, how far it is

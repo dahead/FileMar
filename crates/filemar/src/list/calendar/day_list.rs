@@ -11,9 +11,9 @@ use super::Calendar;
 use super::Spot;
 use crate::list::view_cx::ViewRead;
 use crate::theme::calendar::{self as ts, CalendarColors};
-use filemar_core::calendar;
-use filemar_core::scape::FileClass;
 use filemar_i18n::t;
+use filemar_scenes::calendar;
+use filemar_scenes::scape::FileClass;
 
 impl Calendar {
     /// Splits the view into the years and the day list; returns the years' part.

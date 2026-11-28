@@ -16,10 +16,10 @@ use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::shared::Shared;
 use crate::theme::fps as tf;
 use crate::theme::mix;
-use filemar_core::fps::Action;
 use filemar_fs::listing::ItemIx;
 use filemar_i18n::t;
 use filemar_i18n::tn;
+use filemar_scenes::fps::Action;
 use gpui::{Context, Keystroke, MouseButton, Window};
 use std::path::PathBuf;
 

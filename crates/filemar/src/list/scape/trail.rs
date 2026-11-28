@@ -5,9 +5,9 @@
 use super::Scape;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::scape as sm;
-use filemar_core::scape;
-use filemar_core::scape::Owner;
-use filemar_core::scape::Vec3;
+use filemar_scenes::scape;
+use filemar_scenes::scape::Owner;
+use filemar_scenes::scape::Vec3;
 use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};
 

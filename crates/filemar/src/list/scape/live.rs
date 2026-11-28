@@ -12,12 +12,12 @@ use super::super::geom::v2;
 use super::Scape;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::scape as sm;
-use filemar_core::scape;
-use filemar_core::scape::Tree;
-use filemar_core::scape::{Aabb, Vec3, along, vec3};
-use filemar_core::scape::{Look, Owner};
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
+use filemar_scenes::scape;
+use filemar_scenes::scape::Tree;
+use filemar_scenes::scape::{Aabb, Vec3, along, vec3};
+use filemar_scenes::scape::{Look, Owner};
 use std::ffi::OsString;
 use std::path::{Component, PathBuf};
 

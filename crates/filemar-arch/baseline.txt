@@ -550,7 +550,6 @@ static filemar::trace::TRACE 1
 static filemar::update::check::IN_FLIGHT 1
 static filemar::widgets::focus::REVEAL 1
 static filemar::widgets::wheel_zoom::REST 1
-static filemar_core::scape::scan::POOL 1
 static filemar_core::store::SEQUENCE 1
 static filemar_fs::archive::cache::CACHE 1
 static filemar_fs::control::NEVER 1
@@ -584,6 +583,7 @@ static filemar_platform::windows::tray::REGISTERED 1
 static filemar_platform::windows::util::COM 1
 static filemar_remote::pool::HUB 1
 static filemar_remote::runtime::RUNTIME 1
+static filemar_scenes::scape::scan::POOL 1
 thread crates/filemar-fs/src/archive/write_tar.rs 2
 thread crates/filemar-fs/src/file_ops/count.rs 2
 thread crates/filemar-fs/src/search/content.rs 1

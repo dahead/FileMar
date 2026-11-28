@@ -11,13 +11,13 @@ use super::Scape;
 use super::ground::{self, line_quad};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::scape::{self as sm, ScapeColors};
-use filemar_core::scape::Found;
-use filemar_core::scape::NONE;
-use filemar_core::scape::Owner;
-use filemar_core::scape::Projector;
-use filemar_core::scape::{Vec3, vec3};
 use filemar_core::settings::ViewMode;
 use filemar_fs::listing::TextFilter;
+use filemar_scenes::scape::Found;
+use filemar_scenes::scape::NONE;
+use filemar_scenes::scape::Owner;
+use filemar_scenes::scape::Projector;
+use filemar_scenes::scape::{Vec3, vec3};
 use gpui::{Context, Window};
 use std::collections::HashSet;
 

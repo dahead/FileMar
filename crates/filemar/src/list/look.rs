@@ -19,7 +19,7 @@ pub(super) struct LookState {
     pub columns: Vec<Column>,
     pub widths: BTreeMap<String, f32>,
     /// The timeline's unit (`None`: the fitting one).
-    pub timeline_unit: Option<filemar_core::timeline::TimeUnit>,
+    pub timeline_unit: Option<filemar_scenes::timeline::TimeUnit>,
     /// The saved look of the shown folder as last read, and the settings version it was read at.
     saved: Option<Look>,
     seen_version: u64,

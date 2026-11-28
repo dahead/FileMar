@@ -31,13 +31,13 @@ pub struct Settings {
     /// Width of the metro map's departures board (0 = default).
     pub metro_board_width: f32,
     /// Which date of the files the calendar heatmap counts.
-    pub calendar_date: crate::calendar::DateKind,
+    pub calendar_date: filemar_scenes::calendar::DateKind,
     /// The FSN view shows its overview map.
     pub fsn_map: bool,
     /// The first-person view's preferences.
-    pub fps: crate::fps::FpsSettings,
+    pub fps: filemar_scenes::fps::FpsSettings,
     /// The platformer view's preferences.
-    pub plat: crate::plat::PlatSettings,
+    pub plat: filemar_scenes::plat::PlatSettings,
     /// Algorithm of "Copy hash" and the properties dialog.
     pub hash_algorithm: filemar_fs::hash::HashAlgorithm,
     /// How dates and times are shown.

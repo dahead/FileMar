@@ -12,7 +12,7 @@ use super::Space;
 use super::{Hit, NONE};
 use crate::list::view_cx::ViewMut;
 use crate::theme::space::{self as ts, SpaceColors};
-use filemar_core::space::{self, IcicleFrame as Frame};
+use filemar_scenes::space::{self, IcicleFrame as Frame};
 
 impl Space {
     /// Lays out this frame's bars into the hit list; returns whether a glide still runs.
@@ -57,7 +57,7 @@ impl Space {
             let node = (h.node != NONE).then(|| &tree.nodes[h.node as usize]);
             let (fill, selected) = self.fill(&vcx.read(), &tree, h.node, h.parent, colors);
             pt.rect(h.rect, ts::RADIUS, fill);
-            let lit = hovered.is_some_and(|n| h.node != NONE && filemar_core::space::is_below(&tree, n, h.node));
+            let lit = hovered.is_some_and(|n| h.node != NONE && filemar_scenes::space::is_below(&tree, n, h.node));
             if lit {
                 pt.rect(h.rect, ts::RADIUS, colors.hover);
             }

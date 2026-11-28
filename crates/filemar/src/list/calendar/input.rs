@@ -14,7 +14,7 @@ use super::Spot;
 use crate::commands::key::Key;
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::theme::calendar as ts;
-use filemar_core::calendar::{self, Day};
+use filemar_scenes::calendar::{self, Day};
 use gpui::{
     Context, DispatchPhase, Hitbox, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta,
     ScrollWheelEvent, WeakEntity, Window,

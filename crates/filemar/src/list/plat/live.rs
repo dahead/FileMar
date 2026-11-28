@@ -12,11 +12,11 @@ use super::Plat;
 use super::render::{ObjDraw, Pic};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::plat as tp;
-use filemar_core::plat::TILE_PX;
-use filemar_core::scape::{Limits, Node, NodeKind, Tree, scan};
 use filemar_core::settings::ViewMode;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
+use filemar_scenes::plat::TILE_PX;
+use filemar_scenes::scape::{Limits, Node, NodeKind, Tree, scan};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -140,11 +140,11 @@ impl Plat {
                 return Pic::Critter(DUPLICATE);
             }
         }
-        let class = filemar_core::scape::FileClass::of(vcx.core.listing.ext(item));
+        let class = filemar_scenes::scape::FileClass::of(vcx.core.listing.ext(item));
         Pic::File(super::super::fps::art::class_index(class) as u8)
     }
 
-    fn node(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<&filemar_core::scape::Node> {
+    fn node(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<&filemar_scenes::scape::Node> {
         let node = *self.scan.nodes.get(vcx.core.listing.os_name(item))?;
         self.scan.found.tree.as_deref()?.nodes().get(node as usize)
     }

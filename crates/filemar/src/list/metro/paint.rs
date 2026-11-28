@@ -14,9 +14,9 @@ use crate::list::view_cx::ViewMut;
 use crate::shared::Shared;
 use crate::theme::metro::{self as tm, MetroColors};
 use crate::theme::{metrics as m, mix};
-use filemar_core::metro::{Orientation, layout};
-use filemar_core::scape::Node;
 use filemar_fs::listing::ItemIx;
+use filemar_scenes::metro::{Orientation, layout};
+use filemar_scenes::scape::Node;
 use gpui::{BorrowAppContext as _, Context, Hitbox, Window};
 
 /// Screen room around the view in which stations and lines are still drawn (names reach out).

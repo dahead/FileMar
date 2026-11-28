@@ -29,9 +29,9 @@ use super::geom::{Rect, V2, v2};
 use crate::list::view_cx::ViewMut;
 use crate::shared::Shared;
 use crate::theme::metro as tm;
-use filemar_core::metro::{Map, Orientation};
-use filemar_core::scape::{NONE, Tree};
 use filemar_fs::listing::ItemIx;
+use filemar_scenes::metro::{Map, Orientation};
+use filemar_scenes::scape::{NONE, Tree};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -140,7 +140,7 @@ impl Metro {
 
     /// The radius of station `s` on screen.
     fn station_radius(&self, s: u32) -> f32 {
-        let top = self.map.stations[s as usize].kind == filemar_core::metro::StationKind::Top;
+        let top = self.map.stations[s as usize].kind == filemar_scenes::metro::StationKind::Top;
         (if top { tm::TOP_RADIUS } else { tm::STOP_RADIUS }) * self.camera.zoom
     }
 

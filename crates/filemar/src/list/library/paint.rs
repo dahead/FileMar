@@ -16,10 +16,10 @@ use crate::shared::Shared;
 use crate::theme::library::{self as ts, LibraryColors};
 use crate::theme::mix;
 use crate::widgets::controls::rgb;
-use filemar_core::library::Volume;
-use filemar_core::scape::FileClass;
 use filemar_fs::place::LocalPath;
 use filemar_i18n::t;
+use filemar_scenes::library::Volume;
+use filemar_scenes::scape::FileClass;
 use gpui::{BorrowAppContext as _, Bounds, Context, Hitbox, Pixels, Rgba, Window};
 
 /// What a volume is painted from.

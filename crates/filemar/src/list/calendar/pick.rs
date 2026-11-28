@@ -10,8 +10,8 @@ use super::Calendar;
 use super::Spot;
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::{calendar as ts, metrics as m};
-use filemar_core::calendar;
 use filemar_fs::listing::ItemIx;
+use filemar_scenes::calendar;
 use gpui::Context;
 use std::path::PathBuf;
 

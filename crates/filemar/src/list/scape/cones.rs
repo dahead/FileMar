@@ -7,9 +7,9 @@ use super::Scape;
 use super::live::LIVE_BASE;
 use crate::list::view_cx::ViewMut;
 use crate::theme::scape::{self as sm, ScapeColors};
-use filemar_core::scape::{Aabb, vec3};
-use filemar_core::scape::{P2, Projector};
 use filemar_core::settings::ViewMode;
+use filemar_scenes::scape::{Aabb, vec3};
+use filemar_scenes::scape::{P2, Projector};
 use gpui::{Path, Pixels, Rgba, Window, point, px};
 
 /// Points of a spot's rim, and of a cone's outline (the rim and the apex).

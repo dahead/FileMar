@@ -9,9 +9,9 @@ use super::{Hit, Timeline};
 use crate::list::view_cx::ViewRead;
 use crate::theme::timeline as tm;
 use filemar_core::settings::ViewMode;
-use filemar_core::timeline::{self, TimeUnit};
 use filemar_fs::listing::ItemIx;
 use filemar_i18n::{tf, tn};
+use filemar_scenes::timeline::{self, TimeUnit};
 
 impl Timeline {
     /// The dots of the jump before tower `i` on screen: the room between the two towers, a little to either side

@@ -4,10 +4,10 @@
 use super::SettingsDialog;
 use super::rows::Rows;
 use crate::commands::{Cmd, Command};
-use filemar_core::fps::{Action, CrosshairColor, CrosshairSize, FOVS, KEYS, PixelSize};
 use filemar_core::settings::{Settings, ViewMode};
 use filemar_i18n::t;
 use filemar_i18n::{tf, tr_mark};
+use filemar_scenes::fps::{Action, CrosshairColor, CrosshairSize, FOVS, KEYS, PixelSize};
 use gpui::Context;
 
 /// The label of an action's key row.

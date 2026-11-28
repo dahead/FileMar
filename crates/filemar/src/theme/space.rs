@@ -4,7 +4,7 @@
 
 use super::scape::class_color;
 use super::{Palette, mix};
-use filemar_core::scape::FileClass;
+use filemar_scenes::scape::FileClass;
 use gpui::{Rgba, hsla};
 
 /// Space around the chart.

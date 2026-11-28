@@ -12,9 +12,9 @@ use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::mix;
 use crate::theme::space::{self as ts, SpaceColors};
-use filemar_core::scape::FileClass;
 use filemar_core::settings::ViewMode;
 use filemar_fs::disk_usage::{NodeKind, UsageTree};
+use filemar_scenes::scape::FileClass;
 use gpui::{Bounds, Context, Hitbox, Pixels, Rgba, Window};
 
 impl Space {
@@ -89,7 +89,7 @@ impl Space {
         let depth = depth.saturating_sub(self.depth(self.focus));
         let kind = (node != NONE).then(|| tree.nodes[node as usize].kind);
         let fill = match kind {
-            Some(NodeKind::File) => colors.file(filemar_core::space::class(tree, node).unwrap_or(FileClass::Other)),
+            Some(NodeKind::File) => colors.file(filemar_scenes::space::class(tree, node).unwrap_or(FileClass::Other)),
             Some(NodeKind::Folder) => colors.folder(depth, self.color(node)),
             Some(NodeKind::SmallerFiles) | None => colors.smaller,
         };

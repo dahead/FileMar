@@ -13,7 +13,7 @@ use super::{Overlay, Then};
 use crate::list::view_cx::ViewMut;
 use crate::shared::Shared;
 use crate::theme::plat as tp;
-use filemar_core::plat::TILE_PX;
+use filemar_scenes::plat::TILE_PX;
 use gpui::{Bounds, Context, Corners, Hitbox, Pixels, RenderImage, Window, px, size};
 use std::sync::Arc;
 
@@ -170,7 +170,7 @@ impl Plat {
         let mut tx = b.x() * T + ahead - w / 2.0;
         tx = if width <= w { (width - w) / 2.0 } else { tx.clamp(0.0, width - w) };
         let px = self.px.max(0.01);
-        let resting = filemar_core::plat::GROUND * T + T + tp::STRIP_HEIGHT / px - h;
+        let resting = filemar_scenes::plat::GROUND * T + T + tp::STRIP_HEIGHT / px - h;
         let head_room = b.y() * T - tp::HEAD_ROOM * T - tp::HUD_HEIGHT / px;
         let ty = resting.min(head_room);
         let dt = self.cam_at.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));

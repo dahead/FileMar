@@ -20,11 +20,11 @@ use super::looks::{self, Body, State};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::mix;
 use crate::theme::scape::{self as sm, ScapeColors};
-use filemar_core::scape;
-use filemar_core::scape::vec3;
-use filemar_core::scape::{Look, Owner};
-use filemar_core::scape::{P2, Poly, Projector, Side, faces};
 use filemar_core::settings::ViewMode;
+use filemar_scenes::scape;
+use filemar_scenes::scape::vec3;
+use filemar_scenes::scape::{Look, Owner};
+use filemar_scenes::scape::{P2, Poly, Projector, Side, faces};
 use gpui::{Bounds, Context, Hitbox, Path, Pixels, Rgba, Window, point, px};
 
 const WHITE: Rgba = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };

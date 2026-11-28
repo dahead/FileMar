@@ -101,9 +101,12 @@ Crates under `crates/`:
   only where the system hands out the path.
 - `filemar-core`: the application model over filemar-fs, no UI, no `#[cfg(target_os)]`: settings/session stores,
   navigation (favorites, history, recent folders), tags, folder colors, undo, jobs, cloud/rsync, shells and launching
-  (`launch`), update, and (until they get their own crate) the scene models: the 3D landscape (`scape`), the
-  timeline's skyline (`timeline`), metro, first person, platformer, space, calendar, library. No migration code for
-  any file format.
+  (`launch`), update; `Settings`/`Session` embed the scene preferences of filemar-scenes. No migration code for any
+  file format.
+- `filemar-scenes` (over filemar-fs only): the scene models of the special views, no UI: the 3D landscape (`scape`,
+  with the `RootEntries` port the app implements), the timeline's skyline (`timeline`), metro, first person (`fps`),
+  platformer (`plat`), space, calendar, library, and each view's saved preferences as plain records. Folder colors
+  and tags come in from the app as data.
 - `filemar-arch` (tool, `syn`): the architecture check; `rules.txt` holds the limits, crate edges, the app's layers,
   allowed statics and thread places, exceptions and clean areas; `baseline.txt` the findings that existed when it was
   written (`<kind> <key> <count>`).

@@ -5,7 +5,7 @@
 //! tab's items under a dark title band with warm yellow letters, like a station's board.
 
 use super::{Palette, mix};
-use filemar_core::metro::Metrics;
+use filemar_scenes::metro::Metrics;
 use gpui::Rgba;
 
 /// Line width at zoom 1.
@@ -184,7 +184,7 @@ impl MetroColors {
 
     /// The color of line `line` (repeating after the palette's end; the ink without a line).
     pub fn line(&self, line: u32) -> Rgba {
-        if line == filemar_core::metro::NO_LINE { self.ink } else { self.lines[line as usize % LINES.len()] }
+        if line == filemar_scenes::metro::NO_LINE { self.ink } else { self.lines[line as usize % LINES.len()] }
     }
 
     /// The color of a line in the folder color `color` (the user's choice) or else in its own.

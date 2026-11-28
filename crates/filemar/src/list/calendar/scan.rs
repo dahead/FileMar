@@ -11,11 +11,11 @@ use super::super::scan_job::{ScanJob, Source};
 use super::Calendar;
 use super::RangeKey;
 use crate::list::view_cx::ViewMut;
-use filemar_core::calendar::{self, Table};
 use filemar_fs::control::Control;
 use filemar_fs::disk_usage::ScanProgress;
 use filemar_fs::listing::ATTR_REPARSE;
 use filemar_fs::listing::ItemIx;
+use filemar_scenes::calendar::{self, Table};
 use std::sync::Arc;
 
 /// What a scan sends back.

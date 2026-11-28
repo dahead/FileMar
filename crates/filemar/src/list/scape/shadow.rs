@@ -5,8 +5,8 @@
 
 use super::Scape;
 use crate::theme::scape::{self as sm, ScapeColors};
-use filemar_core::scape::vec3;
-use filemar_core::scape::{P2, Poly, Projector};
+use filemar_scenes::scape::vec3;
+use filemar_scenes::scape::{P2, Poly, Projector};
 use gpui::{Path, Pixels, Window, point, px};
 
 /// The widest a block gets (a tall one, world units): a platform farther than this shows no block in detail.

@@ -2091,6 +2091,7 @@ dependencies = [
  "filemar-i18n",
  "filemar-platform",
  "filemar-remote",
+ "filemar-scenes",
  "filemar-term",
  "futures",
  "gpui",
@@ -2120,13 +2121,12 @@ name = "filemar-core"
 version = "0.1.13"
 dependencies = [
  "base64 0.23.1",
- "chrono",
  "dirs 7.0.0",
  "ed25519-dalek",
  "filemar-fs",
  "filemar-i18n",
+ "filemar-scenes",
  "flate2",
- "rayon",
  "serde",
  "serde_json",
  "sha2 0.11.0",
@@ -2201,6 +2201,16 @@ dependencies = [
  "rustls-native-certs",
  "suppaftp",
  "tokio",
+]
+
+[[package]]
+name = "filemar-scenes"
+version = "0.1.13"
+dependencies = [
+ "chrono",
+ "filemar-fs",
+ "rayon",
+ "serde",
 ]
 
 [[package]]

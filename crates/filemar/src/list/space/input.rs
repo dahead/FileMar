@@ -174,7 +174,7 @@ impl Space {
         }
         self.sync_items(vcx);
         let focus = self.focus;
-        let cur = self.cursor.filter(|&n| filemar_core::space::is_below(&tree, n, focus)).unwrap_or(focus);
+        let cur = self.cursor.filter(|&n| filemar_scenes::space::is_below(&tree, n, focus)).unwrap_or(focus);
         let selectable = |n: &u32| tree.nodes[*n as usize].kind != NodeKind::SmallerFiles;
         let next = match Key::of(ks) {
             Some(Key::ArrowLeft | Key::ArrowRight) if cur != focus => {
@@ -213,7 +213,7 @@ impl Space {
     /// Zooms out along the rows where `node` lies outside the zoomed part.
     fn reveal(&mut self, node: u32) {
         let (a, b) = self.window;
-        let (start, end) = filemar_core::space::icicle_window_of(&self.spans, node);
+        let (start, end) = filemar_scenes::space::icicle_window_of(&self.spans, node);
         if start < a || end > b {
             let w = (b - a).max(end - start);
             let mid = (start + end) / 2.0;

@@ -13,12 +13,12 @@ use super::ground::{self, line_quad};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::scape::{self as sm, ScapeColors};
-use filemar_core::scape;
-use filemar_core::scape::FOV_Y;
-use filemar_core::scape::P2;
-use filemar_core::scape::Vec3;
-use filemar_core::scape::{MapFrame, platform_at};
 use filemar_core::settings::ViewMode;
+use filemar_scenes::scape;
+use filemar_scenes::scape::FOV_Y;
+use filemar_scenes::scape::P2;
+use filemar_scenes::scape::Vec3;
+use filemar_scenes::scape::{MapFrame, platform_at};
 use gpui::{Context, MouseButton, Path, Pixels, point, px};
 
 #[derive(Default)]

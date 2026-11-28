@@ -8,9 +8,9 @@
 use super::Plat;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::plat as tp;
-use filemar_core::plat::Signer;
-use filemar_core::plat::{Entry, FILE_W, Level, PART_ITEMS};
 use filemar_fs::listing::{ItemIx, ItemVec};
+use filemar_scenes::plat::Signer;
+use filemar_scenes::plat::{Entry, FILE_W, Level, PART_ITEMS};
 use std::collections::HashMap;
 
 /// The stacks of related files of the shown part and its duplicates, by list item.
@@ -90,7 +90,7 @@ impl Plat {
 
     /// Debug builds: reports what the reachability check finds wrong with the level just built.
     fn check_level(&self, vcx: &ViewRead<'_>) {
-        for problem in filemar_core::plat::check_reach(&self.level) {
+        for problem in filemar_scenes::plat::check_reach(&self.level) {
             eprintln!("platformer level of {}: {problem:?}", vcx.core.folder().display());
         }
     }

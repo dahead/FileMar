@@ -3,7 +3,6 @@
 //! platform-specific code.
 
 pub mod address;
-pub mod calendar;
 pub mod cloud;
 pub mod command_line;
 pub mod copy_path;
@@ -11,23 +10,16 @@ pub mod custom_commands;
 pub mod folder_apps;
 pub mod folder_colors;
 pub mod folder_view;
-pub mod fps;
 pub mod job;
 mod kinds;
 pub mod launch;
-pub mod library;
 pub mod machine;
-pub mod metro;
 pub mod navigation;
-pub mod plat;
-pub mod scape;
 pub mod session;
 pub mod settings;
 pub mod shelf;
-pub mod space;
 pub mod store;
 pub mod tags;
-pub mod timeline;
 pub mod undo;
 pub mod update;
 pub mod zoom;
