@@ -54,9 +54,14 @@ pub fn copy_data(input: &mut File, output: &mut File, len: u64, tick: &mut Tick)
 
 /// A free name next to `dest` for the copy that replaces it: the new content is complete before the old file goes.
 pub(crate) fn temp_sibling(dest: &Path) -> PathBuf {
+    dest.with_file_name(temp_name())
+}
+
+/// A name for a file that takes another one's place once complete, unused by any other copy of this process.
+pub(crate) fn temp_name() -> String {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
-    dest.with_file_name(format!(".filemar-{:x}-{n:x}.tmp", std::process::id()))
+    format!(".filemar-{:x}-{n:x}.tmp", std::process::id())
 }
 
 /// Removes a file or a link, also a link to a folder (a directory entry on Windows).

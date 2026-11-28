@@ -1,12 +1,12 @@
 //! Counting a copy or move on a thread of its own while the copy runs: the first byte is copied at once, and the
-//! progress shows a percentage once every source is counted ([`Progress::set_counting`]). A source the transfer
+//! progress shows a percentage once every source is counted ([`Progress::set_counting`]). Where listing is slow
+//! (a server), everything is counted first instead. A source the transfer
 //! finishes without copying it (moved by a rename, skipped, refused) is dropped from the count – or, when it was
 //! counted already, booked as done – so the percentage still ends at 100.
 
 use super::Progress;
-use super::scan::{Totals, totals};
+use super::scan::Totals;
 use crate::control::Control;
-use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 #[derive(Clone, Copy)]
@@ -35,9 +35,11 @@ impl Counts {
         self.states.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Counts every source in order and adds its totals to `progress`; ends the counting state when done.
-    fn count(&self, sources: &[&Path], control: &Control, progress: &Progress) {
-        for (i, src) in sources.iter().enumerate() {
+    /// Counts every source in order (`count`: the totals of source `i`, partial once the control is cancelled)
+    /// and adds its totals to `progress`; ends the counting state when done.
+    fn count(&self, count: &Count, control: &Control, progress: &Progress) {
+        let sources = self.states().len();
+        for i in 0..sources {
             if self.stop.is_cancelled() {
                 break;
             }
@@ -50,7 +52,7 @@ impl Counts {
             }
             // Stopped, the count is partial: the transfer's end replaces it ([`Progress::totals_from_done`] below),
             // and after a cancel it no longer matters.
-            let (t, _) = totals(src, &self.stop);
+            let t = count(i, &self.stop);
             let mut states = self.states();
             if matches!(states[i], State::Counting) {
                 states[i] = State::Counted(t);
@@ -74,21 +76,30 @@ impl Counts {
     }
 }
 
-/// Runs `transfer` while a thread of its own counts `sources`; without a thread, counts first.
+/// The totals of source `i` (stopped early once the control is cancelled).
+pub(super) type Count<'a> = dyn Fn(usize, &Control) -> Totals + Sync + 'a;
+
+/// Runs `transfer` while a thread of its own counts the `sources` (`threaded`), or counts first.
 pub(super) fn counted<R>(
-    sources: &[&Path],
+    sources: usize,
+    count: &Count,
+    threaded: bool,
     control: &Control,
     progress: &Progress,
     transfer: impl FnOnce(&Counts) -> R,
 ) -> R {
-    let counts = Counts::new(sources.len(), control);
+    let counts = Counts::new(sources, control);
     progress.set_counting(true);
     std::thread::scope(|scope| {
-        let thread = std::thread::Builder::new()
-            .name("count".into())
-            .spawn_scoped(scope, || counts.count(sources, control, progress));
-        if thread.is_err() {
-            counts.count(sources, control, progress);
+        let thread = match threaded {
+            true => std::thread::Builder::new()
+                .name("count".into())
+                .spawn_scoped(scope, || counts.count(count, control, progress))
+                .is_ok(),
+            false => false,
+        };
+        if !thread {
+            counts.count(count, control, progress);
         }
         let result = transfer(&counts);
         counts.stop.cancel();

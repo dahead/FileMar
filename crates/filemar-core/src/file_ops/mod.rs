@@ -19,6 +19,7 @@ pub mod attrs;
 mod conflict;
 mod copy;
 mod count;
+pub mod engine;
 mod files;
 mod job;
 pub mod links;
@@ -79,6 +80,8 @@ pub struct OpContext {
     pub trash: Arc<dyn Trash>,
     pub files: Arc<dyn Files>,
     pub conflicts: Arc<dyn ConflictHandler>,
+    /// The servers' connections; `None` where a server path cannot be reached (it then fails).
+    pub hub: Option<&'static dyn crate::remote::RemoteHub>,
 }
 
 /// What went wrong with one item: its path and the text the user reads (translated where it is made).

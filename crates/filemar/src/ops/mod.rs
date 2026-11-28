@@ -168,7 +168,7 @@ impl Operations {
             }
         };
         let (trash, files) = (filemar_platform::current().trash_bin().trash(), filemar_platform::current().files());
-        let ctx = OpContext { case: self.case, trash, files, conflicts };
+        let ctx = OpContext { case: self.case, trash, files, conflicts, hub: Some(filemar_remote::hub()) };
         let text = spec.text(filemar_platform::current().capabilities().trash_name);
         let paths = spec.drive_paths();
         let drives = job_queue::drives(paths.iter().map(PathBuf::as_path), mounts, self.case);

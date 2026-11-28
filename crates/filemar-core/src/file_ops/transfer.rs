@@ -24,7 +24,8 @@ pub fn run(
     let sources: Vec<&Path> = request.sources.iter().map(PathBuf::as_path).collect();
     progress.set_totals(0, 0);
     progress.set_phase(Phase::Running);
-    counted(&sources, control, progress, |counts| {
+    let count = |i: usize, stop: &Control| totals(sources[i], stop).0;
+    counted(sources.len(), &count, true, control, progress, |counts| {
         let mut transfer = Transfer::new(request.kind == OpKind::Move, ctx, control, progress, outcome, counts);
         for (i, src) in sources.iter().enumerate() {
             if control.checkpoint().is_err() {
@@ -58,7 +59,8 @@ fn transfer_as(
     let sources: Vec<&Path> = pairs.iter().map(|(s, _)| s.as_path()).collect();
     progress.set_totals(0, 0);
     progress.set_phase(Phase::Running);
-    counted(&sources, control, progress, |counts| {
+    let count = |i: usize, stop: &Control| totals(sources[i], stop).0;
+    counted(sources.len(), &count, true, control, progress, |counts| {
         let mut transfer = Transfer::new(moving, ctx, control, progress, &mut outcome, counts);
         for (i, (src, dest)) in pairs.iter().enumerate() {
             if control.checkpoint().is_err() {

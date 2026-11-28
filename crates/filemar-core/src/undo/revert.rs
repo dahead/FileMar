@@ -185,7 +185,7 @@ fn move_back(
     // Straight to the original name (its current one may be a "keep both" name such as `x (2).txt`, and an
     // unrelated item of that name may meanwhile sit in the original folder).
     let conflicts = Arc::new(FixedDecision(Resolution::Skip));
-    let ctx = OpContext { case, trash: trash.clone(), files: files.clone(), conflicts };
+    let ctx = OpContext { case, trash: trash.clone(), files: files.clone(), conflicts, hub: None };
     let pair = [(current.to_path_buf(), original.to_path_buf())];
     let outcome = file_ops::move_as(&pair, &ctx, &Control::new(), &Progress::default());
     if let Some(e) = outcome.errors.first() {
