@@ -437,6 +437,33 @@ Finding:
 Suggestion: pick one way each and write it into `CLAUDE.md` – e.g. `spawn_worker(name, f) -> Task<T>` for one-off
 work, the pump for streams; GPUI globals for shared state; `filemar_platform::current()`; `Key` for every key match.
 
+Design (2026-11-28), one convention each, written into `CLAUDE.md` when done:
+- Background work: a module `worker.rs` in the app crate. `worker::run(cx, name, work, done)` runs `work` on a new
+  named thread and hands its result to `done(&mut E, T, &mut Context<E>)` on the UI thread while the entity lives;
+  `run_in` the same with the `Window`; `run_app` for code without an entity; `worker::spawn(name, job)` for a
+  thread without a result (the dialogs' message channels; it replaces `dialogs::spawn_worker`). A thread that cannot
+  start is told once (notice + log) and `done` never runs: the 52 silent `let _ =` spawns say nothing today, and
+  the dropped sender only ends the waiting task. All inline `thread + oneshot + cx.spawn` sites (28) and
+  `external::on_worker` (kept as a thin wrapper that shows the error text) go through it; the two
+  `background_executor().spawn` with blocking calls (theme, shelf) too, so blocking work never occupies GPUI's
+  shared executor. Streams keep `FileList`'s `Async` pump; the operations' progress timer stays (it paces the UI,
+  it is not background work).
+- Shared state: GPUI globals. Of the seven `static` locks only `commands/keymap.rs` is used by the UI thread
+  alone; it becomes a `Keymap` global and its functions take `&App`. The others stay, each because a worker
+  thread or code before the app exists must reach it: `compared.rs` (the list loader reads compare results),
+  `archive.rs` (folder readers record real folders named like archives), `remote_files.rs` (the watcher thread),
+  `sync/mod.rs` (the rsync finder thread), `list/prefetch.rs` (started in `main` before GPUI runs),
+  `update/check.rs` (the source probe threads). Each gets a comment saying so.
+- Platform access: `filemar_platform::current()` only. `Shared::platform` (132 reads) and the per-entity fields
+  (`ListCore::platform` and the dialogs', operations', preview's, updater's, icon worker's) go; functions that only
+  passed the field on lose the parameter. Core and the platform crate keep their parameters (core has no platform
+  access of its own; it is handed what it needs).
+- Keys: `Key::of(&Keystroke) -> Option<Key>` and matches on `Key` variants instead of GPUI's key strings (about
+  230 places in 40 files); every name used already has a variant, so `Key::ALL` (what shortcuts can be bound to)
+  does not change.
+- Risks: mechanical and wide; behavior stays (only the thread-start failure is now told). After each rename step
+  the string literals of the changed files are compared, apart from the key names that became variants.
+
 ### A10 – The 600-line rule splits files, not responsibilities
 
 Finding: `Root` is implemented in 73 `impl Root` files (22 fields, about 555 methods), `FileList` in 129 files. All of
