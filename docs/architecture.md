@@ -10,7 +10,7 @@ measured at commit `0d0e358e` (2026-11-28).
 |---|---|---|---|---|
 | Phase 1 | analysis, target, rules, plan (this document) | done 2026-11-28, approved with changes, amended after the review (below) | – | `566a7767`, `d288bdf4`, `c260cd7d` |
 | M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
-| M1 | core: cycles and leaf contexts | done 2026-11-28 | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) `343eac60`, (g) `296ac0ea`, `f34406f4`, (h) this commit |
+| M1 | core: cycles and leaf contexts | done 2026-11-28 | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) `343eac60`, (g) `296ac0ea`, `f34406f4`, (h) `bade45e6` |
 | M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | open | `done-arch-core` | – |
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | open | `done-arch-crates` | – |
 | M4 | platform and remote adapters | open | `done-arch-adapters` | – |
