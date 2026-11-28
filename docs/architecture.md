@@ -1524,6 +1524,27 @@ alike). Two runs of the code before the change gave identical outputs (40 cases,
 300 cases before against after was stopped at the user's request before it finished, so there is no before/after
 result. The harness redraws every frame, so it could not have seen a missing `cx.notify()` anyway.
 
+(l) `preview`, design (2026-11-28). Findings: the module cycle of 7 (`mod.rs` holds `Preview`, `Content`,
+`TextView` and `HasPreview`, and the children use them: `render` adds `Preview::body`, `image_view` reaches the
+owner's preview through `HasPreview` and matches `Content`, `native` writes `native_state`, `pane` writes `zoom` and
+matches `content`), `Preview` with two open fields and nine children, `ImageView` with three open fields. The
+preview keeps its behavior and its owners' API (`PreviewPane`, `QuickLook`); the code moves so that the model is a
+leaf for the views.
+- `render.rs` (leaf over `doc`): `TextView` with private fields (`new`, `caption`, and its drawing, which measures
+  the lines again when the zoom changed), `message` and `spinner`.
+- `image_view.rs` (leaf): `ImageView` with private fields, read through `image`, `size`, `original` and given up
+  through `into_image` (the retired images); `element` takes the owner's accessor
+  `fn(&mut V) -> Option<&mut ImageView>` instead of `HasPreview`, so it knows nothing of the preview.
+- `model.rs` (over `load`, `render`, `image_view`): `Preview` with private fields, `Content`, `HasPreview`; `body`
+  (was in `render.rs`) is its method; `set_zoom`, `set_native_state`, `zoomable` (not an image or a native preview)
+  and `shows_native` replace the writes and matches of the owners and of `native`; `image_mut` is the image view's
+  accessor.
+- `native.rs`, `pane.rs`, `quick_look.rs` over `model`; `mod.rs` a facade re-exporting `PreviewPane`, `QuickLook`,
+  `QuickLookEvent`.
+Changes in behavior: none intended; every handler and the drawing do what they did, in the same order. No comparison
+harness (the plan names none for `preview`; the code only moves): checked by reading each moved function against the
+old one. The module's lint allow goes; `preview` becomes a clean area. Test plan: section 31.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).
