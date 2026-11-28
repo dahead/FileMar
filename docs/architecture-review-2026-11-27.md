@@ -539,6 +539,17 @@ Small items, status (2026-11-28; these were small enough that each commit carrie
   compiler then reports as dead are removed when nothing uses them, listed here. Re-exports (`pub use`) stay where
   another crate uses the path. The app crate is a binary, where `pub` is crate-wide already and rustc reports dead
   items; it is not changed.
+- N1 done `52ed5907` (i18n, 4 items), `aa96d4bf` (remote, 5), `1504faf0` (platform, 134 and two re-exports),
+  `f40f9dff` (core, 176 and 13 re-exports narrowed). Dead items the compiler then found, removed: core
+  `StdDirReader`, `NoTrash`, `NoAttributes`, `PortableFiles`, `NoTags` (test stand-ins without tests),
+  `PlaceKind::items_real`, `file_ops::copy_as`, `file_ops/new_item.rs` (`create_item`, `new_item_job`),
+  `rename/many.rs` (`execute_many`, `rename_many_job`) and their three message ids; platform
+  `Listener::set_nonblocking` (Linux). Windows-only helpers of the shared `image_util.rs` moved into
+  `windows/gdi.rs`; `SystemTrash::new` takes the precise-time function as an `Option` (one constructor). Left
+  `pub` although no other crate names them: types in public signatures (about 45). Limit: an item whose name
+  another crate uses for something else stays `pub`.
+
+Item 4 (small items) done, tag `done-small`; not yet tested by hand.
 
 ## Suggested order
 
