@@ -1,4 +1,4 @@
-use crate::FileDetails;
+use crate::types::FileDetails;
 use filemar_fs::path::LocalPath;
 use std::io;
 use std::path::{Path, PathBuf};

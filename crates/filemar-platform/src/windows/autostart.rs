@@ -2,7 +2,7 @@
 //! "Startup apps", where the user can also disable it). The registry is the only source of truth.
 
 use super::registry;
-use crate::AUTOSTART_SWITCH;
+use crate::areas::AUTOSTART_SWITCH;
 use std::io;
 use std::path::Path;
 

@@ -3,7 +3,7 @@
 
 use super::registry::Key;
 use super::util::{from_wide_string, wide, wide_shell};
-use crate::{CloudId, CloudProvider, Location, LocationGroup, LocationKind};
+use crate::types::{CloudId, CloudProvider, Location, LocationGroup, LocationKind};
 use filemar_fs::path::PathCase;
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};

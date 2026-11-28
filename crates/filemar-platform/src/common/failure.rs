@@ -1,7 +1,8 @@
-//! Failures the platform layer notices after a call has returned (a program it started ends with an error, a
-//! system callback fails): the application registers where they go, so the user gets to see them – a release
-//! build has no console.
+//! Failures: the error for what this system cannot do, and those the platform layer notices after a call has
+//! returned (a program it started ends with an error, a system callback fails): the application registers where
+//! they go, so the user gets to see them – a release build has no console.
 
+use std::io;
 use std::sync::OnceLock;
 
 type Handler = Box<dyn Fn(String) + Send + Sync>;
@@ -19,4 +20,9 @@ pub(crate) fn report(text: String) {
         Some(handler) => handler(text),
         None => eprintln!("filemar: {text}"),
     }
+}
+
+/// `Unsupported` with the text the user reads.
+pub fn unsupported() -> io::Error {
+    io::Error::new(io::ErrorKind::Unsupported, filemar_i18n::t("common.not_supported_system"))
 }

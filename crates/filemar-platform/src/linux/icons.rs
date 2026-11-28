@@ -2,8 +2,8 @@
 
 use super::desktop_entry::DesktopEntry;
 use super::mime::{DIRECTORY, MimeDb};
-use crate::image_util::from_dynamic;
-use crate::{CloudProvider, Image, PlaceIcon};
+use crate::common::image_util::from_dynamic;
+use crate::types::{CloudProvider, Image, PlaceIcon};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 

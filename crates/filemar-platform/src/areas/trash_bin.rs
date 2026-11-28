@@ -1,4 +1,5 @@
-use crate::{TrashEntry, TrashPurged, TrashRestored, trash_folder};
+use crate::common::trash_folder;
+use crate::types::{TrashEntry, TrashPurged, TrashRestored};
 use filemar_fs::path::LocalPath;
 use filemar_fs::transfer::Trash;
 use std::io;

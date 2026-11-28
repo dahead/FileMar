@@ -1,4 +1,4 @@
-use crate::ClipboardFiles;
+use crate::types::ClipboardFiles;
 use std::io;
 use std::path::PathBuf;
 

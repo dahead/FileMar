@@ -7,7 +7,7 @@
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
-use filemar_fs::path::PlaceKind;
+use filemar_fs::path::{PlaceKind, Rules};
 use rayon::prelude::*;
 use rustix::fd::{AsFd, OwnedFd};
 use rustix::fs::{AtFlags, CWD, FileType, Mode, OFlags, RawDir, StatxFlags, openat, statx};
@@ -45,6 +45,9 @@ fn stat_pool() -> Option<&'static rayon::ThreadPool> {
     .as_ref()
 }
 
+/// How this system writes places (`Capabilities::slash_share_lists` is taken from it), for telling This PC.
+pub(crate) const PLACE_RULES: Rules = Rules { slash_share_lists: false };
+
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct LinuxDirReader;
 
@@ -72,8 +75,8 @@ impl DirReader for LinuxDirReader {
         visit: &mut dyn FnMut(&OsStr, ItemMeta),
         label: &mut dyn FnMut(&OsStr, &str),
     ) -> io::Result<()> {
-        if PlaceKind::of(dir, &crate::place_rules()).is_this_pc() {
-            crate::virtual_folders::list_drives(&super::locations::mounts(), visit, label);
+        if PlaceKind::of(dir, &PLACE_RULES).is_this_pc() {
+            crate::common::virtual_folders::list_drives(&super::locations::mounts(), visit, label);
             return Ok(());
         }
         self.read_dir(dir, visit)
@@ -84,8 +87,8 @@ impl DirReader for LinuxDirReader {
     }
 
     fn read_dir_until(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta), control: &Control) -> io::Result<()> {
-        if PlaceKind::of(dir, &crate::place_rules()).is_this_pc() {
-            crate::virtual_folders::list_drives(&super::locations::mounts(), visit, &mut |_, _| {});
+        if PlaceKind::of(dir, &PLACE_RULES).is_this_pc() {
+            crate::common::virtual_folders::list_drives(&super::locations::mounts(), visit, &mut |_, _| {});
             return Ok(());
         }
         let fd: OwnedFd = openat(CWD, dir, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;
@@ -100,7 +103,7 @@ impl DirReader for LinuxDirReader {
     /// getdents64 delivers the type of each entry, so only links (and entries of file systems that do not report
     /// types) cost a `statx`.
     fn read_subfolders(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, bool)) -> io::Result<()> {
-        if PlaceKind::of(dir, &crate::place_rules()).is_this_pc() {
+        if PlaceKind::of(dir, &PLACE_RULES).is_this_pc() {
             return filemar_fs::listing::subfolders_of(self, dir, visit);
         }
         let fd: OwnedFd = openat(CWD, dir, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;

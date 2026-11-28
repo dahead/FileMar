@@ -1,7 +1,7 @@
 //! Programs that can open a folder, offered in the settings for "Open with ▸" on folders: Explorer, the terminals
 //! and editors that are installed (found in the Windows folder or on the `PATH`).
 
-use crate::FolderProgram;
+use crate::types::FolderProgram;
 use std::path::{Path, PathBuf};
 
 /// Name, program file, arguments (`{path}` is the folder; a shell starts in it by itself).

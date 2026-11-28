@@ -42,7 +42,7 @@ pub fn start(paths: &[PathBuf], allowed: DROPEFFECT, dragging: &Arc<AtomicBool>,
     let (flag, ended) = (dragging.clone(), ended.clone());
     let spawned = std::thread::Builder::new().name("drag-source".into()).spawn(move || {
         let effect = run(&paths, allowed, ui_thread).unwrap_or_else(|e| {
-            crate::failure::report(filemar_i18n::tf!("common.files_cannot_dragged_other", e));
+            crate::common::report(filemar_i18n::tf!("common.files_cannot_dragged_other", e));
             DropEffect::None
         });
         flag.store(false, Ordering::Release);

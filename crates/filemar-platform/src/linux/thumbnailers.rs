@@ -138,7 +138,7 @@ pub fn create(root: &Path, path: &Path, size: u32) -> Option<PathBuf> {
 fn run_dir() -> Option<PathBuf> {
     use std::os::unix::fs::DirBuilderExt;
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    let base = crate::temp::dir().ok()?.join("thumbnailer");
+    let base = crate::common::temp_dir::dir(&super::temp_folder::NativeTemp).ok()?.join("thumbnailer");
     create_private_dir(&base).ok()?;
     let dir = base.join(NEXT.fetch_add(1, Ordering::Relaxed).to_string());
     // Not recursive: the folder must be new.

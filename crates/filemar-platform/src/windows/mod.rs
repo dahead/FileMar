@@ -42,8 +42,10 @@ mod tray;
 mod update;
 mod util;
 
+use crate::areas::Platform;
 use crate::dnd::DragEnded;
-use crate::{Capabilities, NativeWindow, ParentWindow, Platform};
+use crate::types::{Capabilities, ParentWindow};
+use crate::window::NativeWindow;
 use filemar_fs::listing::DirReader;
 use filemar_fs::path::LocalPath;
 use filemar_fs::path::NameRules;
@@ -68,7 +70,7 @@ impl Platform for WindowsPlatform {
             shell_links: true,
             system_border: true,
             system_caption: true,
-            slash_share_lists: true,
+            slash_share_lists: dir_reader::PLACE_RULES.slash_share_lists,
         }
     }
 
@@ -92,83 +94,83 @@ impl Platform for WindowsPlatform {
         Arc::new(tags::StreamTags)
     }
 
-    fn trash_bin(&self) -> &dyn crate::TrashBin {
+    fn trash_bin(&self) -> &dyn crate::areas::TrashBin {
         self
     }
 
-    fn icons(&self) -> &dyn crate::Icons {
+    fn icons(&self) -> &dyn crate::areas::Icons {
         self
     }
 
-    fn launcher(&self) -> &dyn crate::Launcher {
+    fn launcher(&self) -> &dyn crate::areas::Launcher {
         self
     }
 
-    fn clipboard(&self) -> &dyn crate::Clipboard {
+    fn clipboard(&self) -> &dyn crate::areas::Clipboard {
         self
     }
 
-    fn places(&self) -> &dyn crate::Places {
+    fn places(&self) -> &dyn crate::areas::Places {
         self
     }
 
-    fn network(&self) -> &dyn crate::Network {
+    fn network(&self) -> &dyn crate::areas::Network {
         self
     }
 
-    fn items(&self) -> &dyn crate::Items {
+    fn items(&self) -> &dyn crate::areas::Items {
         self
     }
 
-    fn system(&self) -> &dyn crate::System {
+    fn system(&self) -> &dyn crate::areas::System {
         self
     }
 
-    fn shells(&self) -> &dyn crate::Shells {
+    fn shells(&self) -> &dyn crate::areas::Shells {
         self
     }
 
-    fn volumes(&self) -> Option<&dyn crate::Volumes> {
+    fn volumes(&self) -> Option<&dyn crate::areas::Volumes> {
         None
     }
 
-    fn previews(&self) -> Option<&dyn crate::Previews> {
+    fn previews(&self) -> Option<&dyn crate::areas::Previews> {
         Some(self)
     }
 }
 
-impl crate::Previews for WindowsPlatform {
+impl crate::areas::Previews for WindowsPlatform {
     fn has_preview_handler(&self, path: &LocalPath) -> bool {
         preview_host::handler_for(path).is_some()
     }
 }
 
-impl crate::NativeMenu for WindowsPlatform {
+impl crate::areas::NativeMenu for WindowsPlatform {
     fn show_native_menu(&self, paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Result<()> {
         context_menu::show(paths, parent, at)
     }
 }
 
-impl crate::PreviewHost for WindowsPlatform {
+impl crate::areas::PreviewHost for WindowsPlatform {
     fn attach_preview_host(
         &self,
         window: NativeWindow,
-        repaint: crate::Repaint,
+        repaint: crate::window::Repaint,
     ) -> Option<Box<dyn crate::preview_host::NativePreview>> {
         preview_host::Host::attach(window, repaint).map(|h| Box::new(h) as Box<dyn crate::preview_host::NativePreview>)
     }
 }
 
-impl crate::WindowChrome for WindowsPlatform {
+impl crate::areas::WindowChrome for WindowsPlatform {
     fn start_file_drag(&self, paths: &[PathBuf], allowed: crate::dnd::DropEffects, ended: DragEnded) -> io::Result<()> {
         dnd::start_file_drag(paths, allowed, ended)
     }
 
-    fn native_menu(&self) -> Option<&dyn crate::NativeMenu> {
+    fn native_menu(&self) -> Option<&dyn crate::areas::NativeMenu> {
         Some(self)
     }
 
-    fn preview_host(&self) -> Option<&dyn crate::PreviewHost> {
+    fn preview_host(&self) -> Option<&dyn crate::areas::PreviewHost> {
         Some(self)
     }
 
@@ -180,7 +182,7 @@ impl crate::WindowChrome for WindowsPlatform {
         border::toggle_maximized(window)
     }
 
-    fn begin_window_drag(&self, window: NativeWindow, drag: crate::WindowDrag) -> bool {
+    fn begin_window_drag(&self, window: NativeWindow, drag: crate::window::WindowDrag) -> bool {
         border::begin_window_drag(window, drag)
     }
 

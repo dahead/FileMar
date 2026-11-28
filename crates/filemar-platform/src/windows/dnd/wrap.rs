@@ -8,7 +8,7 @@
 
 use super::virtual_files::{self, Virtual};
 use super::{data, hdrop_global};
-use crate::NativeWindow;
+use crate::window::NativeWindow;
 use crate::windows::util::WinIo;
 use raw_window_handle::RawWindowHandle;
 use std::cell::RefCell;
@@ -124,7 +124,7 @@ impl IDropTarget_Impl for Wrapper_Impl {
             Err(e) => vec![e.to_string()],
         };
         if !failed.is_empty() {
-            crate::failure::report(filemar_i18n::tf!("platform.dropped_files_cannot_written", failed.join(", ")));
+            crate::common::report(filemar_i18n::tf!("platform.dropped_files_cannot_written", failed.join(", ")));
         }
         // What was written still drops (one item the source cannot deliver does not cancel the others).
         let paths: Vec<_> = drag.files.paths.iter().filter(|p| p.symlink_metadata().is_ok()).cloned().collect();

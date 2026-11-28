@@ -6,7 +6,7 @@
 use super::gdi::take_icon;
 use super::icons::{from_image_lists, icon, init_shell_icons};
 use super::util::{ensure_com, wide_shell};
-use crate::{Image, PlaceIcon};
+use crate::types::{Image, PlaceIcon};
 use std::path::Path;
 use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
 use windows::Win32::UI::Shell::{

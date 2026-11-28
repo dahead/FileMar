@@ -2,7 +2,7 @@
 //! Nothing here contacts a network server, so building the list never hangs.
 
 use super::util::{from_wide_string, wide};
-use crate::{DiskSpace, Location, LocationGroup, LocationKind};
+use crate::types::{DiskSpace, Location, LocationGroup, LocationKind};
 use std::path::Path;
 use windows::Win32::Foundation::{ERROR_CONNECTION_UNAVAIL, ERROR_MORE_DATA, ERROR_SUCCESS, HANDLE};
 use windows::Win32::NetworkManagement::WNet::{

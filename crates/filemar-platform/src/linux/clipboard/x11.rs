@@ -2,7 +2,7 @@
 //! paste requests until another client takes it over. Large transfers (INCR) are not supported – file lists are
 //! far below the request size limit.
 
-use crate::ClipboardFiles;
+use crate::types::ClipboardFiles;
 use std::io;
 use std::time::{Duration, Instant};
 use x11rb::CURRENT_TIME;

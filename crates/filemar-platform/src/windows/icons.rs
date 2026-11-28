@@ -2,7 +2,7 @@
 
 use super::gdi::{take_bitmap, take_icon};
 use super::util::{ensure_com, from_wide_string, wide, wide_shell};
-use crate::Image;
+use crate::types::Image;
 use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_READONLY, ATTR_SYSTEM};
 use std::path::Path;
 use windows::Win32::Foundation::SIZE;
@@ -159,11 +159,11 @@ pub fn thumbnail(path: &Path, size: u32) -> Option<Image> {
     match shell {
         Some(img) if img.width > size || img.height > size => shrink(img, size),
         Some(img) => Some(img),
-        None => crate::thumbnail::image_thumbnail(path, size),
+        None => crate::common::thumbnail::image_thumbnail(path, size),
     }
 }
 
 fn shrink(img: Image, size: u32) -> Option<Image> {
     let buf = image::RgbaImage::from_raw(img.width, img.height, img.rgba)?;
-    Some(crate::image_util::from_dynamic(image::DynamicImage::ImageRgba8(buf), size))
+    Some(crate::common::image_util::from_dynamic(image::DynamicImage::ImageRgba8(buf), size))
 }

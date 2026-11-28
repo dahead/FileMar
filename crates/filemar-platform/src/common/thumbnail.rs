@@ -5,8 +5,8 @@
 //! (thumbnail workers, the preview). All decodes share one budget ([`DECODE_BUDGET`]): a decode waits until its
 //! pixels fit next to the others, and an image that needs more than the whole budget is not decoded.
 
-use crate::Image;
-use crate::image_util::from_dynamic;
+use crate::common::image_util::from_dynamic;
+use crate::types::Image;
 use std::io::BufReader;
 use std::path::Path;
 use std::sync::{Condvar, Mutex};

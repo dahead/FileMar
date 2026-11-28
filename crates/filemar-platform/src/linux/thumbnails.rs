@@ -3,8 +3,8 @@
 //! last fallback (no thumbnailer installed for the type).
 
 use super::xdg;
-use crate::Image;
-use crate::image_util::decode;
+use crate::common::image_util::decode;
+use crate::types::Image;
 use md5::{Digest, Md5};
 use std::path::{Path, PathBuf};
 
@@ -68,6 +68,6 @@ pub fn thumbnail(path: &Path, size: u32) -> Option<Image> {
     {
         return Some(img);
     }
-    crate::thumbnail::image_thumbnail(path, size)
+    crate::common::thumbnail::image_thumbnail(path, size)
         .or_else(|| find_cached(&root, path, size, false).and_then(|data| decode(&data, size)))
 }

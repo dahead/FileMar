@@ -2,7 +2,7 @@
 //! forward it), else KDE's `kdeglobals`. One color comes back; the light / dark shades are derived from it.
 
 use super::xdg;
-use crate::AccentColors;
+use crate::types::AccentColors;
 use zbus::zvariant::{OwnedValue, Value};
 
 pub fn accent_colors() -> Option<AccentColors> {

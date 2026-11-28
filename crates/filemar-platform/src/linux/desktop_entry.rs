@@ -3,7 +3,7 @@
 
 use super::mime::MimeDb;
 use super::xdg;
-use crate::AppInfo;
+use crate::types::AppInfo;
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};

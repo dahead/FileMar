@@ -14,8 +14,7 @@ const TRAY_NEW_WINDOW: u32 = 1;
 const TRAY_EXIT: u32 = 2;
 
 pub(super) fn create(cx: &mut App) {
-    let Some(icon) = filemar_platform::image_util::decode(include_bytes!("../../../../assets/linux/filemar.png"), 64)
-    else {
+    let Some(icon) = filemar_platform::decode_image(include_bytes!("../../../../assets/linux/filemar.png"), 64) else {
         return;
     };
     let spec = TraySpec {

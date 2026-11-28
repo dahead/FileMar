@@ -1,7 +1,7 @@
 //! Wayland clipboard through the data-control protocol (`wl-clipboard-rs`). Fails on compositors without it
 //! (the caller then uses X11 through XWayland).
 
-use crate::ClipboardFiles;
+use crate::types::ClipboardFiles;
 use std::io::{self, Read};
 use std::os::fd::AsFd;
 use std::time::{Duration, Instant};

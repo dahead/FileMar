@@ -3,6 +3,7 @@
 pub use filemar_core::cloud::{CloudId, CloudProvider};
 use filemar_fs::path::LocalPath;
 use std::ffi::{OsStr, OsString};
+use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -404,3 +405,8 @@ pub enum Signature {
     /// Signed, but the signature is not valid (reason).
     Invalid(String),
 }
+
+/// A stream to read from and write to (a local socket or pipe).
+pub trait Duplex: io::Read + io::Write + Send {}
+
+impl<T: io::Read + io::Write + Send> Duplex for T {}

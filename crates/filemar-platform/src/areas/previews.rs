@@ -1,4 +1,5 @@
-use crate::{NativeWindow, Repaint, preview_host};
+use crate::preview_host;
+use crate::window::{NativeWindow, Repaint};
 use filemar_fs::path::LocalPath;
 
 /// The system's preview handlers, as far as worker threads ask about them ([`crate::Platform::previews`]; Windows:

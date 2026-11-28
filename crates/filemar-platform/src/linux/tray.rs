@@ -1,7 +1,8 @@
 //! Tray icon through the StatusNotifierItem D-Bus protocol (`ksni`): KDE, most other desktops, and GNOME with the
 //! AppIndicator extension.
 
-use crate::{Image, TrayCallback, TrayEvent, TrayHandle, TraySpec};
+use crate::types::TrayCallback;
+use crate::types::{Image, TrayEvent, TrayHandle, TraySpec};
 use ksni::blocking::{Handle, TrayMethods};
 use ksni::menu::{MenuItem, StandardItem};
 use std::io;

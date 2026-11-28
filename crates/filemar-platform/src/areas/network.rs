@@ -1,4 +1,5 @@
-use crate::{ConnectRequest, Duplex, unsupported};
+use crate::common::unsupported;
+use crate::types::{ConnectRequest, Duplex};
 use std::io;
 use std::path::{Path, PathBuf};
 

@@ -3,9 +3,8 @@
 use super::{
     WindowsPlatform, autostart, default_fm, explorer_args, folder_programs, fonts, links, pty, shell, tray, update,
 };
-use crate::{
-    AppInfo, LaunchRequest, Launcher, ParentWindow, RunAs, Shells, Started, System, TrayCallback, TrayHandle, TraySpec,
-};
+use crate::areas::{Launcher, Shells, System};
+use crate::types::{AppInfo, LaunchRequest, ParentWindow, RunAs, Started, TrayCallback, TrayHandle, TraySpec};
 use filemar_core::machine::FontFace;
 use filemar_fs::path::LocalPath;
 use std::io;
@@ -20,11 +19,11 @@ impl Launcher for WindowsPlatform {
         shell::open(Path::new(url), ParentWindow(0))
     }
 
-    fn apps_for(&self, _file: crate::AppsFor<'_>) -> Vec<AppInfo> {
+    fn apps_for(&self, _file: crate::types::AppsFor<'_>) -> Vec<AppInfo> {
         Vec::new()
     }
 
-    fn folder_programs(&self) -> Vec<crate::FolderProgram> {
+    fn folder_programs(&self) -> Vec<crate::types::FolderProgram> {
         folder_programs::find()
     }
 
@@ -32,19 +31,19 @@ impl Launcher for WindowsPlatform {
         shell::open_with_dialog(path, parent)
     }
 
-    fn elevation(&self) -> Option<&dyn crate::Elevation> {
+    fn elevation(&self) -> Option<&dyn crate::areas::Elevation> {
         Some(self)
     }
 
     fn capture(&self, request: &LaunchRequest) -> io::Result<Vec<u8>> {
         use std::os::windows::process::CommandExt;
         if request.run_as != RunAs::Normal {
-            return Err(crate::unsupported());
+            return Err(crate::common::unsupported());
         }
         // CREATE_NO_WINDOW: a console tool started from the GUI must not flash a console window.
         let mut command = std::process::Command::new(&request.program);
         command.creation_flags(0x0800_0000);
-        crate::capture(command, &request.args, request.dir.as_deref())
+        crate::common::capture(command, &request.args, request.dir.as_deref())
     }
 
     fn find_program(&self, name: &str) -> Option<PathBuf> {
@@ -57,7 +56,7 @@ impl Launcher for WindowsPlatform {
             }
         }
         extra.extend([r"C:\cwRsync\bin", r"C:\msys64\usr\bin", r"C:\tools\msys64\usr\bin"].map(PathBuf::from));
-        crate::programs::find(name, ".exe", &extra)
+        crate::common::programs::find(name, ".exe", &extra)
     }
 
     fn hide_console(&self, command: &mut std::process::Command) {
@@ -94,7 +93,7 @@ impl Launcher for WindowsPlatform {
     }
 }
 
-impl crate::Elevation for WindowsPlatform {
+impl crate::areas::Elevation for WindowsPlatform {
     fn run_as_admin(&self, path: &LocalPath, parent: ParentWindow) -> io::Result<()> {
         shell::run_as_admin(path, parent)
     }
@@ -103,7 +102,7 @@ impl crate::Elevation for WindowsPlatform {
 impl System for WindowsPlatform {
     fn register_restart(&self) {
         use windows::Win32::System::Recovery::{RESTART_NO_CRASH, RESTART_NO_HANG, RegisterApplicationRestart};
-        let args = windows::core::HSTRING::from(crate::RESTART_SWITCH);
+        let args = windows::core::HSTRING::from(crate::areas::RESTART_SWITCH);
         // SAFETY: a valid NUL-terminated string; only restarts after a system restart or update, not after a
         // crash or hang.
         if let Err(e) = unsafe { RegisterApplicationRestart(&args, RESTART_NO_CRASH | RESTART_NO_HANG) } {
@@ -131,9 +130,9 @@ impl System for WindowsPlatform {
         fonts::ui_font()
     }
 
-    fn installation(&self) -> Option<crate::Installation> {
+    fn installation(&self) -> Option<crate::types::Installation> {
         let exe = std::env::current_exe().ok()?;
-        Some(crate::Installation { exe, kind: filemar_core::update::PackageKind::Zip })
+        Some(crate::types::Installation { exe, kind: filemar_core::update::PackageKind::Zip })
     }
 
     fn download(&self, url: &str, out: &mut dyn io::Write, control: &filemar_fs::control::Control) -> io::Result<()> {
@@ -156,7 +155,7 @@ impl System for WindowsPlatform {
         fonts::ui_language()
     }
 
-    fn accent_colors(&self) -> Option<crate::AccentColors> {
+    fn accent_colors(&self) -> Option<crate::types::AccentColors> {
         fonts::accent_colors()
     }
 

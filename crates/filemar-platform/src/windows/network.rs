@@ -29,8 +29,8 @@ fn device(path: &Path) -> io::Result<Vec<u16>> {
 }
 
 /// Connects the share of `request` (SMB or WebDAV) and returns its folder: the drive root or the UNC path.
-pub fn connect(request: &crate::ConnectRequest) -> io::Result<PathBuf> {
-    let unc = request.address.unc().ok_or_else(crate::unsupported)?;
+pub fn connect(request: &crate::types::ConnectRequest) -> io::Result<PathBuf> {
+    let unc = request.address.unc().ok_or_else(crate::common::unsupported)?;
     let mut remote = wide(&unc);
     let mut local = request.drive.map(|d| wide(format!("{d}:")));
     let resource = NETRESOURCEW {

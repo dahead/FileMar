@@ -8,7 +8,7 @@
 
 use super::pidl::FolderItems;
 use super::util::{Ole, wide_shell};
-use crate::ParentWindow;
+use crate::types::ParentWindow;
 use crate::windows::util::{WinIo, win32_error};
 use std::cell::RefCell;
 use std::io;
@@ -70,7 +70,7 @@ pub fn show(paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Resu
     let paths = paths.to_vec();
     std::thread::Builder::new().name("context-menu".into()).spawn(move || {
         if let Err(e) = run(&paths, parent, at, keys) {
-            crate::failure::report(filemar_i18n::tf!("platform.system_menu_cannot_shown", e));
+            crate::common::report(filemar_i18n::tf!("platform.system_menu_cannot_shown", e));
         }
     })?;
     Ok(())

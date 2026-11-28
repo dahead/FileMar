@@ -30,7 +30,6 @@ cycle filemar::update 2
 cycle filemar::widgets 3
 cycle filemar::widgets::menu 2
 cycle filemar::windows 3
-cycle filemar_platform 10
 cycle filemar_platform::linux 6
 cycle filemar_platform::linux::clipboard 3
 cycle filemar_platform::windows 2
@@ -555,7 +554,11 @@ static filemar_fs::ids::COUNTER 1
 static filemar_fs::listing::datetime::CURRENT 1
 static filemar_fs::transfer::file_ops::scan::LOCAL 1
 static filemar_platform::UI_THREAD 1
-static filemar_platform::failure::HANDLER 1
+static filemar_platform::common::failure::HANDLER 1
+static filemar_platform::common::temp_dir::DIR 1
+static filemar_platform::common::temp_dir::NEXT 1
+static filemar_platform::common::temp_dir::SWEPT 1
+static filemar_platform::common::thumbnail::GATE 1
 static filemar_platform::linux::areas_files::TRASH 1
 static filemar_platform::linux::dir_reader::DIR_BUFFER 1
 static filemar_platform::linux::dir_reader::POOL 1
@@ -564,10 +567,6 @@ static filemar_platform::linux::mime::DB 1
 static filemar_platform::linux::thumbnailer_sandbox::AVAILABLE 1
 static filemar_platform::linux::thumbnailers::ALL 1
 static filemar_platform::linux::thumbnailers::NEXT 1
-static filemar_platform::temp::DIR 1
-static filemar_platform::temp::NEXT 1
-static filemar_platform::temp::SWEPT 1
-static filemar_platform::thumbnail::GATE 1
 static filemar_platform::windows::areas_files::TRASH 1
 static filemar_platform::windows::context_menu::MENU 1
 static filemar_platform::windows::context_menu::REGISTERED 1
@@ -583,8 +582,8 @@ static filemar_scenes::scape::scan::POOL 1
 thread crates/filemar-fs/src/archive/write_tar.rs 2
 thread crates/filemar-fs/src/search/content.rs 1
 thread crates/filemar-fs/src/transfer/file_ops/count.rs 2
+thread crates/filemar-platform/src/common/temp_dir.rs 1
 thread crates/filemar-platform/src/socket_serve.rs 2
-thread crates/filemar-platform/src/temp.rs 1
 thread crates/filemar/src/app/clipboard.rs 1
 thread crates/filemar/src/app/palette.rs 1
 thread crates/filemar/src/app/terminal_actions.rs 1

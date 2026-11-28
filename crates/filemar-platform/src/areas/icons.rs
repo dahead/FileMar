@@ -1,4 +1,4 @@
-use crate::{Image, PlaceIcon};
+use crate::types::{Image, PlaceIcon};
 use filemar_fs::path::LocalPath;
 use std::path::Path;
 

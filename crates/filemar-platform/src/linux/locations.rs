@@ -2,7 +2,7 @@
 //! network shares mounted by GVFS. Nothing here touches a network server.
 
 use super::xdg;
-use crate::{DiskSpace, Location, LocationGroup, LocationKind};
+use crate::types::{DiskSpace, Location, LocationGroup, LocationKind};
 use std::path::{Path, PathBuf};
 
 /// `XDG_<NAME>_DIR="$HOME/Folder"` lines of `user-dirs.dirs`.

@@ -4,11 +4,9 @@ use super::{
     LinuxPlatform, clipboard, connect, details, icons, locations, netwatch, shell_folders, thumbnails, trash_room,
     udisks, unsupported,
 };
-use crate::trash::SystemTrash;
-use crate::{
-    Clipboard, ClipboardFiles, DiskSpace, Icons, Image, Items, LaunchRequest, Launcher, Location, Network, PlaceIcon,
-    Places, Platform, RunAs, TrashBin,
-};
+use crate::areas::{Clipboard, Icons, Items, Launcher, Network, Places, Platform, TrashBin};
+use crate::common::trash::SystemTrash;
+use crate::types::{ClipboardFiles, DiskSpace, Image, LaunchRequest, Location, PlaceIcon, RunAs};
 use filemar_fs::path::LocalPath;
 use filemar_fs::path::PathCase;
 use filemar_fs::transfer::Trash;
@@ -76,7 +74,7 @@ impl Clipboard for LinuxPlatform {
 }
 
 impl Items for LinuxPlatform {
-    fn file_details(&self, path: &LocalPath) -> crate::FileDetails {
+    fn file_details(&self, path: &LocalPath) -> crate::types::FileDetails {
         details::file_details(path)
     }
 
@@ -114,12 +112,12 @@ impl Places for LinuxPlatform {
     }
 
     fn cloud_locations(&self) -> Vec<Location> {
-        let folders = filemar_core::cloud::merge(crate::cloud_clients::folders(), self.path_case());
-        folders.into_iter().map(crate::cloud_clients::location).collect()
+        let folders = filemar_core::cloud::merge(crate::common::cloud_clients::folders(), self.path_case());
+        folders.into_iter().map(crate::common::cloud_clients::location).collect()
     }
 
     fn cloud_stamp(&self) -> u64 {
-        crate::cloud_clients::stamp()
+        crate::common::cloud_clients::stamp()
     }
 
     fn drive_locations(&self) -> Vec<Location> {
@@ -135,12 +133,12 @@ impl Places for LinuxPlatform {
     }
 }
 
-impl crate::Volumes for LinuxPlatform {
+impl crate::areas::Volumes for LinuxPlatform {
     fn unmount(&self, path: &Path) -> io::Result<()> {
         udisks::unmount(path, false)
     }
 
-    fn mountable_volumes(&self) -> Vec<crate::Volume> {
+    fn mountable_volumes(&self) -> Vec<crate::types::Volume> {
         udisks::mountable()
     }
 
@@ -158,7 +156,7 @@ impl Network for LinuxPlatform {
         netwatch::watch(changed);
     }
 
-    fn connect_server(&self, request: &crate::ConnectRequest) -> io::Result<PathBuf> {
+    fn connect_server(&self, request: &crate::types::ConnectRequest) -> io::Result<PathBuf> {
         // A user typed into the address (`sftp://alice@host`) counts when the user field is empty.
         let user = match (&request.user, &request.address.user) {
             (u, Some(from_address)) if u.is_empty() => from_address.clone(),
@@ -167,7 +165,7 @@ impl Network for LinuxPlatform {
         connect::connect(&request.address.uri(), &user, &request.password)
     }
 
-    fn ssh_agent(&self) -> io::Result<Box<dyn crate::Duplex>> {
+    fn ssh_agent(&self) -> io::Result<Box<dyn crate::types::Duplex>> {
         let socket = std::env::var_os("SSH_AUTH_SOCK")
             .filter(|s| !s.is_empty())
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, filemar_i18n::t("platform.no_ssh_agent")))?;

@@ -34,7 +34,8 @@ mod udisks;
 mod update;
 mod xdg;
 
-use crate::{Capabilities, Platform};
+use crate::areas::Platform;
+use crate::types::Capabilities;
 use filemar_fs::listing::DirReader;
 use filemar_fs::path::NameRules;
 use filemar_fs::path::PathCase;
@@ -57,7 +58,7 @@ impl Platform for LinuxPlatform {
             shell_links: false,
             system_border: false,
             system_caption: false,
-            slash_share_lists: false,
+            slash_share_lists: dir_reader::PLACE_RULES.slash_share_lists,
         }
     }
 
@@ -81,57 +82,57 @@ impl Platform for LinuxPlatform {
         Arc::new(tags::XattrTags)
     }
 
-    fn trash_bin(&self) -> &dyn crate::TrashBin {
+    fn trash_bin(&self) -> &dyn crate::areas::TrashBin {
         self
     }
 
-    fn icons(&self) -> &dyn crate::Icons {
+    fn icons(&self) -> &dyn crate::areas::Icons {
         self
     }
 
-    fn launcher(&self) -> &dyn crate::Launcher {
+    fn launcher(&self) -> &dyn crate::areas::Launcher {
         self
     }
 
-    fn clipboard(&self) -> &dyn crate::Clipboard {
+    fn clipboard(&self) -> &dyn crate::areas::Clipboard {
         self
     }
 
-    fn places(&self) -> &dyn crate::Places {
+    fn places(&self) -> &dyn crate::areas::Places {
         self
     }
 
-    fn network(&self) -> &dyn crate::Network {
+    fn network(&self) -> &dyn crate::areas::Network {
         self
     }
 
-    fn items(&self) -> &dyn crate::Items {
+    fn items(&self) -> &dyn crate::areas::Items {
         self
     }
 
-    fn system(&self) -> &dyn crate::System {
+    fn system(&self) -> &dyn crate::areas::System {
         self
     }
 
-    fn shells(&self) -> &dyn crate::Shells {
+    fn shells(&self) -> &dyn crate::areas::Shells {
         self
     }
 
-    fn volumes(&self) -> Option<&dyn crate::Volumes> {
+    fn volumes(&self) -> Option<&dyn crate::areas::Volumes> {
         Some(self)
     }
 
-    fn previews(&self) -> Option<&dyn crate::Previews> {
+    fn previews(&self) -> Option<&dyn crate::areas::Previews> {
         None
     }
 }
 
-impl crate::WindowChrome for LinuxPlatform {
-    fn native_menu(&self) -> Option<&dyn crate::NativeMenu> {
+impl crate::areas::WindowChrome for LinuxPlatform {
+    fn native_menu(&self) -> Option<&dyn crate::areas::NativeMenu> {
         None
     }
 
-    fn preview_host(&self) -> Option<&dyn crate::PreviewHost> {
+    fn preview_host(&self) -> Option<&dyn crate::areas::PreviewHost> {
         None
     }
 }

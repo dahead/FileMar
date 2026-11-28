@@ -28,9 +28,9 @@ pub fn ui_language() -> String {
 
 /// The accent palette of Windows (`AccentPalette`: eight RGBA shades from lightest to darkest). Windows 11 uses
 /// "dark 1" (index 4) on light backgrounds and "light 2" (index 1) on dark ones.
-pub fn accent_colors() -> Option<crate::AccentColors> {
+pub fn accent_colors() -> Option<crate::types::AccentColors> {
     let palette =
         super::registry::user_binary(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent", "AccentPalette")?;
     let shade = |i: usize| palette.get(i * 4..i * 4 + 3).map(|c| [c[0], c[1], c[2]]);
-    Some(crate::AccentColors { light: shade(4)?, dark: shade(1)? })
+    Some(crate::types::AccentColors { light: shade(4)?, dark: shade(1)? })
 }

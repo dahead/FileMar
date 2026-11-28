@@ -3,7 +3,7 @@
 //! path of its content inside the trash (from [`crate::TrashBin::trash_content`]), so it can be opened, previewed
 //! and copied out like any file.
 
-use crate::{TrashEntry, TrashPurged, TrashRestored};
+use crate::types::{TrashEntry, TrashPurged, TrashRestored};
 use filemar_fs::transfer::OpError;
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};

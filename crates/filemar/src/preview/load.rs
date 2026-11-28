@@ -157,9 +157,9 @@ fn load_file(path: &LocalPath, native: bool) -> Loaded {
     if ext == "zip" {
         return super::formats::zip(path);
     }
-    if filemar_platform::thumbnail::is_image_ext(&ext) {
+    if filemar_platform::is_image_ext(&ext) {
         let original = image_dimensions(path);
-        if let Some(image) = filemar_platform::thumbnail::image_thumbnail(path, IMAGE_MAX) {
+        if let Some(image) = filemar_platform::image_thumbnail(path, IMAGE_MAX) {
             return image_loaded(image, original);
         }
     }

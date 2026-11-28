@@ -1,4 +1,7 @@
-use crate::{NativeWindow, ParentWindow, WindowDrag, dnd, unsupported};
+use crate::common::unsupported;
+use crate::dnd;
+use crate::types::ParentWindow;
+use crate::window::{NativeWindow, WindowDrag};
 use std::io;
 use std::path::PathBuf;
 
@@ -38,7 +41,7 @@ pub trait WindowChrome {
         false
     }
     /// The system's preview handlers shown in a native window (Windows); `None` where it has none.
-    fn preview_host(&self) -> Option<&dyn crate::PreviewHost>;
+    fn preview_host(&self) -> Option<&dyn crate::areas::PreviewHost>;
 }
 
 /// The system's own file context menu ([`WindowChrome::native_menu`]).

@@ -6,7 +6,7 @@ use crate::windows::util::{WinIo, win32_error};
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{ATTR_LINK, ATTR_REPARSE, ItemMeta};
-use filemar_fs::path::PlaceKind;
+use filemar_fs::path::{PlaceKind, Rules};
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::ffi::OsStringExt;
@@ -40,6 +40,9 @@ const FILE_NAME_LENGTH: usize = 60;
 /// `EaSize`: holds the reparse tag for reparse points.
 const EA_SIZE: usize = 64;
 const FILE_NAME: usize = 68;
+
+/// How this system writes places (`Capabilities::slash_share_lists` is taken from it), for telling This PC.
+pub(crate) const PLACE_RULES: Rules = Rules { slash_share_lists: true };
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct WindowsDirReader;
@@ -80,8 +83,8 @@ impl DirReader for WindowsDirReader {
         visit: &mut dyn FnMut(&OsStr, ItemMeta),
         label: &mut dyn FnMut(&OsStr, &str),
     ) -> io::Result<()> {
-        if PlaceKind::of(dir, &crate::place_rules()).is_this_pc() {
-            crate::virtual_folders::list_drives(&super::drives::drives(), visit, label);
+        if PlaceKind::of(dir, &PLACE_RULES).is_this_pc() {
+            crate::common::virtual_folders::list_drives(&super::drives::drives(), visit, label);
             return Ok(());
         }
         self.read_dir(dir, visit)
@@ -93,9 +96,9 @@ impl DirReader for WindowsDirReader {
 
     /// Stops between buffers of entries (each one call to the file system, the slow part on a network share).
     fn read_dir_until(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta), control: &Control) -> io::Result<()> {
-        let kind = PlaceKind::of(dir, &crate::place_rules());
+        let kind = PlaceKind::of(dir, &PLACE_RULES);
         if kind.is_this_pc() {
-            crate::virtual_folders::list_drives(&super::drives::drives(), visit, &mut |_, _| {});
+            crate::common::virtual_folders::list_drives(&super::drives::drives(), visit, &mut |_, _| {});
             return Ok(());
         }
         if let Some(server) = kind.name_in(dir).filter(|_| kind == PlaceKind::Shares) {

@@ -67,6 +67,17 @@ layer filemar_fs 15 archive compare rename
 layer filemar_scenes 0 calendar fps plat scape timeline
 layer filemar_scenes 1 library metro space
 
+# R1: filemar-platform's layers (since M4): the ports' value types, what both adapters share (`common`, cfg-free),
+# the app's OS ports (`areas`: `Platform`, the area traits, `WindowChrome`), the two adapters, then the cfg-free
+# services over an adapter's local socket and temporary folder; the crate root is the facade (`current()`), so no
+# adapter uses it.
+layer filemar_platform 0 dnd preview_host pty types window
+layer filemar_platform 1 common
+layer filemar_platform 2 areas
+layer filemar_platform 3 linux windows
+layer filemar_platform 4 socket_serve temp
+layer filemar_platform 5 instance peers
+
 # R1: filemar-remote's layers (since M4): the shared pieces, the two protocols with SSH's login, the SFTP connection,
 # the pool over both; the crate root is the facade.
 layer filemar_remote 0 agent common ftp_list login runtime

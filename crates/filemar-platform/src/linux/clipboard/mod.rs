@@ -6,7 +6,7 @@ mod wayland;
 mod x11;
 
 use super::xdg::{file_uri, uri_to_path};
-use crate::ClipboardFiles;
+use crate::types::ClipboardFiles;
 use std::io;
 use std::path::PathBuf;
 

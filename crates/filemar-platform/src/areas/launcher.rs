@@ -1,4 +1,4 @@
-use crate::{AppInfo, AppsFor, FolderProgram, LaunchRequest, ParentWindow, Started};
+use crate::types::{AppInfo, AppsFor, FolderProgram, LaunchRequest, ParentWindow, Started};
 use filemar_fs::path::LocalPath;
 use std::io;
 use std::path::{Path, PathBuf};

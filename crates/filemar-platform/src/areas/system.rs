@@ -1,7 +1,15 @@
-use crate::{AccentColors, Installation, TrayCallback, TrayHandle, TraySpec};
+use crate::types::TrayCallback;
+use crate::types::{AccentColors, Installation, TrayHandle, TraySpec};
 use filemar_core::machine::FontFace;
 use std::io;
 use std::path::Path;
+
+/// Command line switch added to the autostart entry, so the app knows it was started at login.
+pub const AUTOSTART_SWITCH: &str = "--autostart";
+
+/// Command line switch of a restart (e.g. with administrator rights): wait for the running instance to quit and take
+/// its place instead of handing the arguments to it.
+pub const RESTART_SWITCH: &str = "--wait-instance";
 
 /// filemar's place in the system ([`crate::Platform::system`]).
 pub trait System: Send + Sync {

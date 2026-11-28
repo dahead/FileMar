@@ -4,10 +4,8 @@ use super::{
     LinuxPlatform, accent, autostart, default_fm, desktop_entry, folder_programs, fonts, pty, shell, terminal, tray,
     unsupported, update,
 };
-use crate::{
-    AppInfo, AppsFor, LaunchRequest, Launcher, ParentWindow, RunAs, Shells, Started, System, TrayCallback, TrayHandle,
-    TraySpec,
-};
+use crate::areas::{Launcher, Shells, System};
+use crate::types::{AppInfo, AppsFor, LaunchRequest, ParentWindow, RunAs, Started, TrayCallback, TrayHandle, TraySpec};
 use filemar_core::machine::FontFace;
 use filemar_fs::path::LocalPath;
 use std::io;
@@ -29,7 +27,7 @@ impl Launcher for LinuxPlatform {
         }
     }
 
-    fn folder_programs(&self) -> Vec<crate::FolderProgram> {
+    fn folder_programs(&self) -> Vec<crate::types::FolderProgram> {
         folder_programs::find()
     }
 
@@ -40,20 +38,20 @@ impl Launcher for LinuxPlatform {
         }
     }
 
-    fn elevation(&self) -> Option<&dyn crate::Elevation> {
+    fn elevation(&self) -> Option<&dyn crate::areas::Elevation> {
         None
     }
 
     fn capture(&self, request: &LaunchRequest) -> io::Result<Vec<u8>> {
         if request.run_as != RunAs::Normal {
-            return Err(crate::unsupported());
+            return Err(crate::common::unsupported());
         }
         let command = std::process::Command::new(&request.program);
-        crate::capture(command, &request.args, request.dir.as_deref())
+        crate::common::capture(command, &request.args, request.dir.as_deref())
     }
 
     fn find_program(&self, name: &str) -> Option<PathBuf> {
-        crate::programs::find(name, "", &[])
+        crate::common::programs::find(name, "", &[])
     }
 
     fn launch(&self, request: &LaunchRequest) -> io::Result<Started> {
@@ -93,7 +91,7 @@ impl System for LinuxPlatform {
         fonts::ui_font()
     }
 
-    fn installation(&self) -> Option<crate::Installation> {
+    fn installation(&self) -> Option<crate::types::Installation> {
         update::installation()
     }
 
@@ -118,7 +116,7 @@ impl System for LinuxPlatform {
         fonts::ui_language()
     }
 
-    fn accent_colors(&self) -> Option<crate::AccentColors> {
+    fn accent_colors(&self) -> Option<crate::types::AccentColors> {
         accent::accent_colors()
     }
 

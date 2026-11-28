@@ -1,8 +1,8 @@
 //! Opening files through the shell: default application, "Open with" dialog, run as administrator.
 
 use super::util::{ensure_com, wide, wide_shell};
+use crate::types::{ParentWindow, Started};
 use crate::windows::util::win32_error;
-use crate::{ParentWindow, Started};
 use std::ffi::OsStr;
 use std::io;
 use std::path::Path;

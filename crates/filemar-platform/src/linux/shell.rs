@@ -1,7 +1,7 @@
 //! Opening files: `xdg-open` (follows the desktop's defaults), or a chosen application from a desktop entry.
 
 use super::desktop_entry::command_line;
-use crate::AppInfo;
+use crate::types::AppInfo;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::Path;
@@ -52,7 +52,7 @@ fn open_with_tool(tool: &str, args: &[&OsStr], path: &Path) -> io::Result<()> {
     std::thread::Builder::new().name("reap-child".into()).spawn(move || {
         let Ok(status) = child.wait() else { return };
         if let Some(reason) = open_failure(status.code()).filter(|_| started.elapsed() < OPEN_FAILURE_TIME) {
-            crate::failure::report(filemar_i18n::tf!("common.cannot_open", path.display(), reason));
+            crate::common::report(filemar_i18n::tf!("common.cannot_open", path.display(), reason));
         }
     })?;
     Ok(())

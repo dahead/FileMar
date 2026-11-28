@@ -143,7 +143,7 @@ fn main() {
         windows::init(font, cx);
         notice::start(cx);
         remote_files::start(cx);
-        filemar_platform::failure::on_failure(notice::error);
+        filemar_platform::on_failure(notice::error);
         if let Some(notice) = shared::StoreNotice::of(shared::Store::Settings, &settings_report) {
             shared::Shared::show_store_notice(notice, cx);
             // Values left out are saved away at once (the file as it was stays as `settings.bad`), so the next start

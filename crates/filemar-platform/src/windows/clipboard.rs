@@ -2,7 +2,7 @@
 //! formats Explorer reads and writes.
 
 use super::util::from_wide;
-use crate::ClipboardFiles;
+use crate::types::ClipboardFiles;
 use crate::windows::util::{WinIo, win32_error};
 use std::io;
 use std::os::windows::ffi::OsStrExt;
@@ -168,7 +168,7 @@ fn virtual_files() -> io::Result<Option<ClipboardFiles>> {
         if paths.is_empty() {
             return Err(io::Error::other(list));
         }
-        crate::failure::report(filemar_i18n::tf!("platform.pasted_files_cannot_written", list));
+        crate::common::report(filemar_i18n::tf!("platform.pasted_files_cannot_written", list));
     }
     Ok(Some(ClipboardFiles { paths, cut: false }))
 }

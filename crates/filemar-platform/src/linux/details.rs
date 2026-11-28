@@ -1,7 +1,7 @@
 //! File details for the properties dialog: owner, group and permission bits. User and group names come from
 //! `/etc/passwd` and `/etc/group`; accounts only known to a directory service show their number.
 
-use crate::FileDetails;
+use crate::types::FileDetails;
 use std::io;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::Path;

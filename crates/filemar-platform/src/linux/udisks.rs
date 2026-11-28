@@ -3,7 +3,7 @@
 //! The user's session normally may do all of this without a password (polkit). Mount changes are noticed from
 //! `/proc/self/mountinfo`, which signals a change with `POLLPRI`.
 
-use crate::Volume;
+use crate::types::Volume;
 use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};

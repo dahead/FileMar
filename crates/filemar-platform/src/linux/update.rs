@@ -1,7 +1,7 @@
 //! Updates on Linux: how filemar is installed, downloads through `curl` (or `wget`) – they follow the system's
 //! proxy settings and certificate store, and keep a TLS stack with C code out of filemar.
 
-use crate::Installation;
+use crate::types::Installation;
 use filemar_core::update::PackageKind;
 use filemar_fs::control::Control;
 use std::io::{self, Read, Write};

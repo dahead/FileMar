@@ -1,6 +1,6 @@
 //! Pixel helpers shared by the icon and thumbnail code of both platforms.
 
-use crate::Image;
+use crate::types::Image;
 
 /// Converts a decoded image, scaling it down so the longer side is at most `max` px (never up).
 pub(crate) fn from_dynamic(img: image::DynamicImage, max: u32) -> Image {

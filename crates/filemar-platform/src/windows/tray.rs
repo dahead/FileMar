@@ -3,8 +3,9 @@
 
 use super::gdi::create_icon;
 use super::util::wide;
+use crate::types::TrayCallback;
+use crate::types::{TrayEvent, TrayHandle, TraySpec};
 use crate::windows::util::win32_error;
-use crate::{TrayCallback, TrayEvent, TrayHandle, TraySpec};
 use std::io;
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex, OnceLock};

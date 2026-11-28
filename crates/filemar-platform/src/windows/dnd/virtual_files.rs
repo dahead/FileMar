@@ -42,7 +42,7 @@ pub(crate) struct Virtual {
 pub fn describe(data: &IDataObject) -> Option<Virtual> {
     let items = items(data)?;
     // In filemar's own temporary folder, which is removed when filemar exits.
-    let dir = crate::temp::subfolder("virtual").ok()?;
+    let dir = crate::common::temp_dir::subfolder(&crate::windows::temp_folder::NativeTemp, "virtual").ok()?;
     let mut paths: Vec<PathBuf> = Vec::new();
     for item in &items {
         let top = item.path.components().next().map(|c| dir.join(c.as_os_str()));

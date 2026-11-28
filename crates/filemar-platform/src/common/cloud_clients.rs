@@ -3,7 +3,7 @@
 //! by core `cloud::clients`; [`stamp`] tells the network monitor whether any of them changed since the last read
 //! (one `stat` per file), so the cloud folders are read again only then.
 
-use crate::{Location, LocationGroup, LocationKind};
+use crate::types::{Location, LocationGroup, LocationKind};
 use filemar_core::cloud::{self, CloudFolder, CloudProvider};
 use std::hash::{Hash, Hasher};
 use std::path::PathBuf;

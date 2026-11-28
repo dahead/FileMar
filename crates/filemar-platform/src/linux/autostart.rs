@@ -1,7 +1,7 @@
 //! Start at login: `~/.config/autostart/filemar.desktop` (freedesktop autostart specification).
 
 use super::xdg;
-use crate::AUTOSTART_SWITCH;
+use crate::areas::AUTOSTART_SWITCH;
 use std::io;
 use std::path::{Path, PathBuf};
 

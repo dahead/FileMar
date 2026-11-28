@@ -1,7 +1,7 @@
 //! Listing "This PC" (the virtual folder `::ThisPC`): the drives and mounted volumes as folder items named by their
 //! absolute root path, so the list's `folder.join(name)` is the drive itself.
 
-use crate::{Location, LocationGroup};
+use crate::types::{Location, LocationGroup};
 use filemar_fs::listing::{ATTR_DIRECTORY, ItemMeta};
 use std::ffi::OsStr;
 

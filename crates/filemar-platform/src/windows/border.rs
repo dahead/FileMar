@@ -3,7 +3,7 @@
 //! places the system does not handle itself, and moving / resizing from filemar's own frame (the toolkit's
 //! `start_window_move` / `start_window_resize` do nothing on Windows).
 
-use crate::{NativeWindow, WindowDrag};
+use crate::window::{NativeWindow, WindowDrag};
 use raw_window_handle::RawWindowHandle;
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_BORDER_COLOR, DwmSetWindowAttribute};

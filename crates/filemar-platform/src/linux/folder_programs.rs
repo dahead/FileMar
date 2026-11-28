@@ -3,7 +3,7 @@
 
 use super::desktop_entry::{self, DesktopEntry};
 use super::xdg;
-use crate::FolderProgram;
+use crate::types::FolderProgram;
 use std::collections::HashSet;
 use std::path::Path;
 

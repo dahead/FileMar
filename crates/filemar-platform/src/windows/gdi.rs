@@ -1,6 +1,6 @@
 //! Converting GDI icons and bitmaps into RGBA images, and RGBA images into icons (tray).
 
-use crate::Image;
+use crate::types::Image;
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateBitmap, CreateDIBSection, DIB_RGB_COLORS, DeleteObject, GetDC,
     GetDIBits, GetObjectW, HBITMAP, HGDIOBJ, ReleaseDC,

@@ -4,10 +4,9 @@ use super::{
     WindowsPlatform, clipboard, details, drive_watch, drives, eject, explorer_args, icons, links, locations, netwatch,
     network, pins, place_icons, recycle, sync_roots, trash_room,
 };
-use crate::trash::SystemTrash;
-use crate::{
-    Clipboard, ClipboardFiles, DiskSpace, Icons, Image, Items, Location, Network, PlaceIcon, Places, TrashBin,
-};
+use crate::areas::{Clipboard, Icons, Items, Network, Places, TrashBin};
+use crate::common::trash::SystemTrash;
+use crate::types::{ClipboardFiles, DiskSpace, Image, Location, PlaceIcon};
 use filemar_fs::path::LocalPath;
 use filemar_fs::path::PathCase;
 use filemar_fs::transfer::Trash;
@@ -72,7 +71,7 @@ impl Clipboard for WindowsPlatform {
 }
 
 impl Items for WindowsPlatform {
-    fn file_details(&self, path: &LocalPath) -> crate::FileDetails {
+    fn file_details(&self, path: &LocalPath) -> crate::types::FileDetails {
         details::file_details(path)
     }
 
@@ -121,14 +120,14 @@ impl Places for WindowsPlatform {
         let case = filemar_fs::path::PathCase::Insensitive;
         let mut others = sync_roots::sync_roots();
         others.extend(sync_roots::google_drive());
-        others.extend(crate::cloud_clients::folders());
+        others.extend(crate::common::cloud_clients::folders());
         let known = |f: &filemar_core::cloud::CloudFolder| onedrive.iter().any(|l| case.is_under(&f.path, &l.path));
         let others = filemar_core::cloud::merge(others.into_iter().filter(|f| !known(f)).collect(), case);
-        onedrive.into_iter().chain(others.into_iter().map(crate::cloud_clients::location)).collect()
+        onedrive.into_iter().chain(others.into_iter().map(crate::common::cloud_clients::location)).collect()
     }
 
     fn cloud_stamp(&self) -> u64 {
-        crate::cloud_clients::stamp() ^ sync_roots::stamp().rotate_left(1)
+        crate::common::cloud_clients::stamp() ^ sync_roots::stamp().rotate_left(1)
     }
 
     fn drive_locations(&self) -> Vec<Location> {
@@ -145,11 +144,11 @@ impl Places for WindowsPlatform {
 }
 
 impl Network for WindowsPlatform {
-    fn connect_server(&self, request: &crate::ConnectRequest) -> io::Result<PathBuf> {
+    fn connect_server(&self, request: &crate::types::ConnectRequest) -> io::Result<PathBuf> {
         network::connect(request)
     }
 
-    fn ssh_agent(&self) -> io::Result<Box<dyn crate::Duplex>> {
+    fn ssh_agent(&self) -> io::Result<Box<dyn crate::types::Duplex>> {
         // The agent of Windows' own OpenSSH (service "ssh-agent").
         let pipe = std::fs::OpenOptions::new().read(true).write(true).open(r"\\.\pipe\openssh-ssh-agent")?;
         Ok(Box::new(pipe))

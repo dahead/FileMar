@@ -2,7 +2,7 @@
 //! libraries, and the Authenticode signature (checked offline: no revocation lookups, cached URLs only).
 
 use super::util::{wide, wide_path};
-use crate::{AccessEntry, FileDetails, Signature};
+use crate::types::{AccessEntry, FileDetails, Signature};
 use std::path::Path;
 use windows::Win32::Foundation::{HLOCAL, HWND, LocalFree, TRUST_E_NOSIGNATURE, TRUST_E_PROVIDER_UNKNOWN};
 use windows::Win32::Security::Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT};
