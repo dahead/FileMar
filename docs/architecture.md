@@ -1171,6 +1171,55 @@ differs, and its end sets the wanted card anew, so the result is the same). Test
 (the slots by key with the pixel budgets, eviction and the evicted images the windows still hold) and `Pool` (the icon
 and thumbnail queues with their threads, the live folder generations, the results); the keys' kinds and hashing are the
 leaf `icons::key`; `mod.rs` is a facade. No order of effects changed. `icons` is a clean area.
+(f) `tabs`, design (2026-11-28). The rule: an operation belongs to the smallest owner that holds every part it
+changes; reading another part is passed in, not owned. An owner over 30 methods is split by use case (a use case is a
+type that works through its owner's methods), not by moving a workflow to whichever part holds some of its data. All
+objects are in leaf files with private fields; `mod.rs` is a facade.
+- `Tab` (`tab.rs`): one tab's folder (`Place`), history, terminals, saved rest, its id, and – written only inside
+  `tabs` – its group and pin, which are the strip's order data. What the tab shows once it was shown (the list or the
+  jobs view, a compare result it holds, the item to select) is `TabContent` (`content.rs`), so `Tab` stays under the
+  field limit. The split fields leave `Tab` (below).
+- `Group` (`group.rs`) stays a record (id, name, color, collapsed, the place it last stood at): its invariants (an
+  empty group is never collapsed, the place is the one recorded at the last normalize) are kept by `TabGroups`
+  (`groups.rs`), the object that holds the groups and hands out only shared references. `TabGroups`: find, order of
+  insertion, push a new group in the next free color, rename, recolor, collapse flag, record places, remove, keep.
+- `TabStrip` (`strip.rs`): the order of the tabs, the active tab and the groups (`TabGroups`; group membership is
+  part of the order), the new-tab position setting and its own changed flag. Reading (tabs, active tab, position,
+  group of a tab, a group's span and members, pinned count), access to a tab for its own state (history,
+  terminals, content), and the order operations: activate, open, insert, remove, move, take out, pin, set the
+  group of tabs, normalize (pinned first, members together, split views side by side and in one group, the groups'
+  places recorded). Operations that need to know which tabs form a split view take `&SplitViews` as a read-only
+  argument; they never change it.
+- `Grouping` (`grouping.rs`): the group use cases over `&mut TabStrip` and `&SplitViews` (new group, new empty group,
+  add to a group, remove from a group, open in a group, ungroup, keep only some groups, collapse, reorder, move a group,
+  a group made by a drop), because `TabStrip` with them would have about 45 methods. `GroupPlaces` (`places.rs`), a
+  read-only view over the same two, answers where groups stand (the slot of a group without tabs, a chip's slot, the
+  groups in bar order, what a group moves past, the group list for other windows).
+- `SplitViews` (`split.rs`): which tabs form a split view and the width share of each; by tab id, so moving tabs
+  never breaks it. It answers which half a tab is in, its partner, the active tab's partner. It is a part of its own
+  until the workspace (M8) takes it over. The `split` and `split_ratio` fields of `Tab` move here; after the strip
+  dropped or pinned a tab, `SplitViews::prune` ends the pairs that lost a half.
+- `ClosedTabs` (`closed.rs`): the closed tabs (at most 25) with their place and group; `push`, `reopen` (hands back
+  the latest), `can_reopen`.
+- `TabBar` (`bar.rs`): layout and animation (the slots by key, the computed frame: items, units, chip widths, the
+  ghost), scrolling, pointer state (hovered, frozen width, spring-loaded tab, suppressed click) and the drag state
+  (`Pending`, `Drag` with private fields, incoming tabs from another window). It reads the strip and the split views
+  for its layout. A finished drag in the bar becomes a `DropRequest` (tabs `ids` to slot `to`, or onto tab `t` for a
+  new group, the group a single tab lands in, the split half dragged alone) which `Tabs` runs; the bar itself never
+  changes the order.
+- `Tabs` (`window_tabs.rs`): the coordinator of one window's tabs, holding `TabStrip`, `SplitViews`, `ClosedTabs`,
+  `TabBar`, the tab-level changed flag (terminals, navigation) and the close confirmation setting. Its methods are
+  exactly the operations that change more than one part: open (the strip, the split views' prune), close and close
+  many (strip, split views, closed tabs), reopen (closed tabs, strip), pin (strip, prune), split and pair (strip and
+  split views), separate, the split ratio, running a drop request (strip, split views), taking and inserting a bundle
+  (strip, split views, groups), plus access to the parts and `take_changed` (any part changed).
+- `session.rs`: conversion functions between the saved records (`TabState`, `TabGroup`, `TabBundle`) and the objects:
+  a tab's state (its split ratio from `SplitViews`), states of a run of tabs with the split flags, tabs and split
+  links from states, a bundle from `&Tabs`. No methods that reach into every part.
+- `menu.rs` keeps `TabCmd` and `apply`, the dispatcher that calls the right owner for each command.
+Changes in behavior: none intended. The ratio belongs to a pair instead of its left tab, so a pair whose halves swap
+sides keeps its ratio; a tab outside a split view is saved with the default ratio instead of one left over from an
+earlier pair (the value is not read).
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
