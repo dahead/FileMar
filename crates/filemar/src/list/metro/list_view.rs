@@ -6,6 +6,7 @@ use super::super::geom::{Rect, V2};
 use super::super::view::{DragOver, FrameInfo, KeyUse, ListView, ViewTip};
 use super::super::view_cx::{ViewMut, ViewRead};
 use super::Metro;
+use crate::commands::Cmd;
 use crate::shared::Shared;
 use filemar_core::settings::ViewMode;
 use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Pixels, Point, SharedString, Window};
@@ -98,6 +99,28 @@ impl ListView for Metro {
 
     fn can_zoom(&self, _: &ViewRead<'_>, _: bool) -> Option<bool> {
         Some(true)
+    }
+
+    /// The FSN view's prune and unprune fold and unfold stations here.
+    fn command(&mut self, vcx: &mut ViewMut<'_>, cmd: Cmd, cx: &mut Context<FileList>) -> bool {
+        match cmd {
+            Cmd::FsnPrune => self.fold(vcx, cx),
+            Cmd::FsnUnprune => self.unfold(vcx, cx),
+            Cmd::FsnMatch(forward) => self.go_to_match(vcx, forward, cx),
+            _ => return false,
+        }
+        true
+    }
+
+    fn command_state(&self, vcx: &ViewRead<'_>, cmd: Cmd) -> Option<bool> {
+        Some(match cmd {
+            // A station is unfolded.
+            Cmd::FsnPrune => self.can_fold(),
+            // A station to unfold leaves out subfolders.
+            Cmd::FsnUnprune => self.can_unfold(vcx),
+            Cmd::FsnMatch(_) => self.has_matches(vcx),
+            _ => return None,
+        })
     }
 }
 

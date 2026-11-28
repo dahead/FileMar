@@ -5,6 +5,7 @@ use super::super::geom::V2;
 use super::super::view::{DragOver, FrameInfo, KeyUse, ListView};
 use super::super::view_cx::{ViewMut, ViewRead};
 use super::Fps;
+use crate::commands::Cmd;
 use filemar_core::settings::ViewMode;
 use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Keystroke, Pixels, Point, Window};
 use std::path::PathBuf;
@@ -70,54 +71,37 @@ impl ListView for Fps {
     fn context_anchor(&self, _: &ViewRead<'_>) -> Option<Point<Pixels>> {
         Some(self.menu_anchor())
     }
+
+    fn command(&mut self, vcx: &mut ViewMut<'_>, cmd: Cmd, cx: &mut Context<FileList>) -> bool {
+        match cmd {
+            Cmd::FpsAutomap => self.show_automap(vcx, cx),
+            Cmd::FpsInventory => self.show_inventory(vcx, cx),
+            Cmd::FpsFind => self.show_find(vcx, cx),
+            Cmd::FpsTeleport => self.show_teleporters(vcx, cx),
+            Cmd::FpsPickUp => self.pick_up_selection(vcx, cx),
+            Cmd::FpsDrop(moving) => self.drop_here(vcx, moving, cx),
+            Cmd::FpsEmptyInventory => self.let_go(cx),
+            _ => return false,
+        }
+        true
+    }
+
+    fn command_state(&self, vcx: &ViewRead<'_>, cmd: Cmd) -> Option<bool> {
+        Some(match cmd {
+            Cmd::FpsAutomap | Cmd::FpsFind | Cmd::FpsTeleport | Cmd::FpsInventory => true,
+            // A selection or an aimed item.
+            Cmd::FpsPickUp => self.can_pick_up(vcx),
+            // The inventory is not empty.
+            Cmd::FpsDrop(_) => self.carries(vcx) && !vcx.core.is_read_only(),
+            Cmd::FpsEmptyInventory => self.carries(vcx),
+            _ => return None,
+        })
+    }
 }
 
-/// The view's commands (menu bar, palette, context menu).
 impl FileList {
-    pub fn is_fps(&self) -> bool {
-        self.core.mode() == ViewMode::Fps
-    }
-
-    pub fn fps_show_automap(&mut self, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, vcx, cx| v.fps.show_automap(vcx, cx));
-    }
-
-    pub fn fps_show_inventory(&mut self, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, vcx, cx| v.fps.show_inventory(vcx, cx));
-    }
-
-    pub fn fps_show_find(&mut self, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, vcx, cx| v.fps.show_find(vcx, cx));
-    }
-
-    pub fn fps_show_teleporters(&mut self, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, vcx, cx| v.fps.show_teleporters(vcx, cx));
-    }
-
-    pub fn fps_pick_up_selection(&mut self, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, vcx, cx| v.fps.pick_up_selection(vcx, cx));
-    }
-
-    pub fn fps_drop_here(&mut self, moving: bool, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, vcx, cx| v.fps.drop_here(vcx, moving, cx));
-    }
-
-    pub fn fps_let_go(&mut self, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, _, cx| v.fps.let_go(cx));
-    }
-
     /// Whether this list's first-person view holds the pointer captured.
     pub fn holds_pointer(&self) -> bool {
         self.read_views(|v, vcx| v.fps.holds_pointer(vcx))
-    }
-
-    /// Whether the view carries files (the inventory is not empty).
-    pub fn fps_carries(&self) -> bool {
-        self.read_views(|v, vcx| v.fps.carries(vcx))
-    }
-
-    /// Whether the view has something to pick up (a selection or an aimed item).
-    pub fn fps_can_pick_up(&self) -> bool {
-        self.read_views(|v, vcx| v.fps.can_pick_up(vcx))
     }
 }

@@ -7,6 +7,7 @@ use super::FileList;
 use super::geom::{Rect, V2};
 use super::view_cx::{ViewMut, ViewRead};
 use super::view_states::{Lazy, ViewStates};
+use crate::commands::Cmd;
 use filemar_core::listing::ItemIx;
 use filemar_core::settings::ViewMode;
 use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Keystroke, Modifiers, Pixels, Point, SharedString, Window};
@@ -152,6 +153,16 @@ pub(super) trait ListView {
     fn can_zoom(&self, _vcx: &ViewRead<'_>, _larger: bool) -> Option<bool> {
         None
     }
+
+    /// Runs one of the view's own commands (menu bar, palette, context menu); returns whether `cmd` was one.
+    fn command(&mut self, _vcx: &mut ViewMut<'_>, _cmd: Cmd, _cx: &mut Context<FileList>) -> bool {
+        false
+    }
+
+    /// Whether one of the view's own commands can run now; `None`: `cmd` is not one of them.
+    fn command_state(&self, _vcx: &ViewRead<'_>, _cmd: Cmd) -> Option<bool> {
+        None
+    }
 }
 
 /// One per view; a bit of [`FileList::left`] each.
@@ -267,6 +278,16 @@ impl FileList {
     pub(super) fn read_view<R>(&self, f: impl FnOnce(&dyn ListView, &ViewRead<'_>) -> R) -> R {
         let kind = ViewKind::of(self.core.mode());
         self.read_views(|views, vcx| f(views.view(kind), vcx))
+    }
+
+    /// Runs `cmd` if it is a command of the shown view; returns whether it was.
+    pub fn view_command(&mut self, cmd: Cmd, cx: &mut Context<Self>) -> bool {
+        self.with_view(cx, |v, vcx, cx| v.command(vcx, cmd, cx))
+    }
+
+    /// Whether `cmd`, a command of the shown view, can run now (`None`: not one of its commands).
+    pub fn view_command_state(&self, cmd: Cmd) -> Option<bool> {
+        self.read_view(|v, vcx| v.command_state(vcx, cmd))
     }
 
     /// Paints the shown view's frame.

@@ -185,6 +185,10 @@ impl Root {
         if let Some(on) = self.list_item_rule(cmd, l, cx) {
             return Some(on);
         }
+        // A view's own commands are off while another view is shown.
+        if is_view_command(cmd) {
+            return Some(l.view_command_state(cmd).unwrap_or(false));
+        }
         Some(match cmd {
             Cmd::RenameMultiple => l.selected_count() > 1 && (local || l.in_saved_search()) && l.deep_count() == 0,
             // Files only: folders and server items gray it out.
@@ -221,23 +225,6 @@ impl Root {
             Cmd::TimelineVertical => l.mode() == filemar_core::settings::ViewMode::Timeline,
             Cmd::MetroVertical => l.mode() == filemar_core::settings::ViewMode::Metro,
             Cmd::CalendarDate(_) => l.mode() == filemar_core::settings::ViewMode::Calendar,
-            Cmd::LandscapeBirdsEye => {
-                matches!(l.mode(), filemar_core::settings::ViewMode::Landscape | filemar_core::settings::ViewMode::Fsn)
-            }
-            Cmd::FsnPrune => l.can_prune(),
-            Cmd::FsnUnprune => l.can_unprune(),
-            Cmd::FsnMatch(_) => l.has_fsn_matches(),
-            Cmd::FsnMap => l.mode() == filemar_core::settings::ViewMode::Fsn,
-            Cmd::FpsAutomap | Cmd::FpsFind | Cmd::FpsTeleport | Cmd::FpsInventory => l.is_fps(),
-            Cmd::FpsPickUp => l.fps_can_pick_up(),
-            Cmd::FpsDrop(_) => l.fps_carries() && !ro,
-            Cmd::FpsEmptyInventory => l.fps_carries(),
-            Cmd::PlatMap | Cmd::PlatOverview | Cmd::PlatFind | Cmd::PlatTravel | Cmd::PlatBackpack => l.is_plat(),
-            Cmd::PlatCleanup => l.is_plat(),
-            Cmd::PlatPickUp => l.plat_can_pick_up(),
-            Cmd::PlatDrop(_) => l.plat_carries() && !ro,
-            Cmd::PlatEmptyBackpack => l.plat_carries(),
-            Cmd::PlatThrowAway => l.plat_can_discard(),
             // Saving again only when the list shows another look than the saved one.
             Cmd::SaveFolderView => matches!(l.folder_view_state(), FolderViewState::Unsaved | FolderViewState::Changed),
             Cmd::ForgetFolderView => matches!(l.folder_view_state(), FolderViewState::Saved | FolderViewState::Changed),
@@ -304,30 +291,42 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::CalculateFolderSizes => l.calculate_folder_sizes(),
         Cmd::View(mode) => l.set_mode(mode, cx),
         Cmd::Zoom(larger) => l.zoom(larger, cx),
-        Cmd::LandscapeBirdsEye => l.toggle_birds_eye(cx),
-        Cmd::FsnPrune => l.fsn_prune(cx),
-        Cmd::FsnUnprune => l.fsn_unprune(cx),
-        Cmd::FsnMatch(next) => l.fsn_go_to_match(next, cx),
-        Cmd::FpsAutomap => l.fps_show_automap(cx),
-        Cmd::FpsFind => l.fps_show_find(cx),
-        Cmd::FpsTeleport => l.fps_show_teleporters(cx),
-        Cmd::FpsInventory => l.fps_show_inventory(cx),
-        Cmd::FpsPickUp => l.fps_pick_up_selection(cx),
-        Cmd::FpsDrop(moving) => l.fps_drop_here(moving, cx),
-        Cmd::FpsEmptyInventory => l.fps_let_go(cx),
-        Cmd::PlatMap => l.plat_show_map(cx),
-        Cmd::PlatOverview => l.plat_show_overview(cx),
-        Cmd::PlatFind => l.plat_show_find(cx),
-        Cmd::PlatTravel => l.plat_show_travel(cx),
-        Cmd::PlatBackpack => l.plat_show_backpack(cx),
-        Cmd::PlatPickUp => l.plat_pick_up_selection(cx),
-        Cmd::PlatDrop(moving) => l.plat_drop_here(moving, cx),
-        Cmd::PlatEmptyBackpack => l.plat_let_go(cx),
-        Cmd::PlatThrowAway => l.plat_discard(cx),
+        _ if is_view_command(cmd) => {
+            l.view_command(cmd, cx);
+        }
         Cmd::SaveFolderView => l.save_folder_view(cx),
         Cmd::ForgetFolderView => l.forget_folder_view(cx),
         Cmd::ParentFolder => l.go_up(cx),
         _ => return,
     }
     cx.notify();
+}
+
+/// The commands of one view (some run by the window, as they change a setting): the shown view answers them.
+fn is_view_command(cmd: Cmd) -> bool {
+    matches!(
+        cmd,
+        Cmd::LandscapeBirdsEye
+            | Cmd::FsnPrune
+            | Cmd::FsnUnprune
+            | Cmd::FsnMap
+            | Cmd::FsnMatch(_)
+            | Cmd::FpsAutomap
+            | Cmd::FpsFind
+            | Cmd::FpsTeleport
+            | Cmd::FpsInventory
+            | Cmd::FpsPickUp
+            | Cmd::FpsDrop(_)
+            | Cmd::FpsEmptyInventory
+            | Cmd::PlatMap
+            | Cmd::PlatOverview
+            | Cmd::PlatFind
+            | Cmd::PlatTravel
+            | Cmd::PlatBackpack
+            | Cmd::PlatPickUp
+            | Cmd::PlatDrop(_)
+            | Cmd::PlatEmptyBackpack
+            | Cmd::PlatThrowAway
+            | Cmd::PlatCleanup
+    )
 }

@@ -6,6 +6,7 @@ use super::super::geom::V2;
 use super::super::view::{DragOver, FrameInfo, KeyUse, ListView};
 use super::super::view_cx::{ViewMut, ViewRead};
 use super::Scape;
+use crate::commands::Cmd;
 use filemar_core::settings::ViewMode;
 use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Keystroke, Pixels, Window};
 use std::path::PathBuf;
@@ -65,6 +66,29 @@ impl ListView for Scape {
     fn can_zoom(&self, _: &ViewRead<'_>, _: bool) -> Option<bool> {
         Some(true)
     }
+
+    fn command(&mut self, vcx: &mut ViewMut<'_>, cmd: Cmd, cx: &mut Context<FileList>) -> bool {
+        match cmd {
+            // Flies to the bird's-eye view, or back to the overview when the camera is already there.
+            Cmd::LandscapeBirdsEye => self.toggle_birds_eye(vcx, cx),
+            Cmd::FsnPrune => self.prune(vcx, cx),
+            Cmd::FsnUnprune => self.unprune(vcx, cx),
+            Cmd::FsnMatch(forward) => self.go_to_match(vcx, forward, cx),
+            _ => return false,
+        }
+        true
+    }
+
+    fn command_state(&self, vcx: &ViewRead<'_>, cmd: Cmd) -> Option<bool> {
+        Some(match cmd {
+            Cmd::LandscapeBirdsEye => true,
+            Cmd::FsnMap => vcx.core.mode() == ViewMode::Fsn,
+            Cmd::FsnPrune => self.can_prune(vcx),
+            Cmd::FsnUnprune => self.can_unprune(vcx),
+            Cmd::FsnMatch(_) => self.has_matches(vcx),
+            _ => return None,
+        })
+    }
 }
 
 impl FileList {
@@ -74,11 +98,6 @@ impl FileList {
 
     pub(in crate::list) fn is_fsn(&self) -> bool {
         self.core.mode() == ViewMode::Fsn
-    }
-
-    /// Flies to the bird's-eye view, or back to the overview when the camera is already there.
-    pub fn toggle_birds_eye(&mut self, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, vcx, cx| v.scape.toggle_birds_eye(vcx, cx));
     }
 
     /// Whether the landscape's camera is in (or flying to) the bird's-eye view.
@@ -111,29 +130,5 @@ impl FileList {
 
     pub(in crate::list) fn scape_picked_folders(&self) -> usize {
         self.read_views(|v, _| v.scape.picked_folders())
-    }
-
-    pub(in crate::list) fn scape_can_prune(&self) -> bool {
-        self.read_views(|v, vcx| v.scape.can_prune(vcx))
-    }
-
-    pub(in crate::list) fn scape_can_unprune(&self) -> bool {
-        self.read_views(|v, vcx| v.scape.can_unprune(vcx))
-    }
-
-    pub(in crate::list) fn scape_prune(&mut self, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, vcx, cx| v.scape.prune(vcx, cx));
-    }
-
-    pub(in crate::list) fn scape_unprune(&mut self, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, vcx, cx| v.scape.unprune(vcx, cx));
-    }
-
-    pub(in crate::list) fn scape_has_matches(&self) -> bool {
-        self.read_views(|v, vcx| v.scape.has_matches(vcx))
-    }
-
-    pub(in crate::list) fn scape_go_to_match(&mut self, forward: bool, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, vcx, cx| v.scape.go_to_match(vcx, forward, cx));
     }
 }

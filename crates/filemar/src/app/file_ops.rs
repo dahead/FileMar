@@ -4,6 +4,7 @@
 //! redo: `undo.rs`), and short messages in the status bar.
 
 use super::Root;
+use crate::commands::Cmd;
 use crate::dialogs::confirm::Confirm;
 use crate::ops::{self, Operations};
 use crate::shared::Shared;
@@ -260,7 +261,8 @@ impl Root {
         }
         // The platformer view only ever throws away into the trash, asking first for many files.
         if let Some(list) = self.picked_list().filter(|l| l.read(cx).is_plat()) {
-            return list.update(cx, |l, cx| l.plat_discard(cx));
+            list.update(cx, |l, cx| l.view_command(Cmd::PlatThrowAway, cx));
+            return;
         }
         let Some(picked) = self.picked(cx) else { return };
         let paths: Vec<PathBuf> = picked.items.into_iter().map(|(path, _)| path).collect();

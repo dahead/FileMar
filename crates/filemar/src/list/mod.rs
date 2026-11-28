@@ -5,7 +5,6 @@
 //! Navigation, reloading and the cache of recently shown folders are in [`nav`]; what the commands do with the
 //! list is in [`actions`]; results of background work arrive in [`receive`].
 
-mod across;
 mod actions;
 pub mod budget;
 mod built;

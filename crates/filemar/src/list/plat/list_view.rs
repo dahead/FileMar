@@ -5,6 +5,7 @@ use super::super::geom::V2;
 use super::super::view::{DragOver, FrameInfo, KeyUse, ListView};
 use super::super::view_cx::{ViewMut, ViewRead};
 use super::Plat;
+use crate::commands::Cmd;
 use filemar_core::settings::ViewMode;
 use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Keystroke, Pixels, Point, Window};
 use std::path::PathBuf;
@@ -70,63 +71,41 @@ impl ListView for Plat {
     fn context_anchor(&self, _: &ViewRead<'_>) -> Option<Point<Pixels>> {
         Some(self.menu_anchor())
     }
+
+    fn command(&mut self, vcx: &mut ViewMut<'_>, cmd: Cmd, cx: &mut Context<FileList>) -> bool {
+        match cmd {
+            Cmd::PlatMap => self.show_map(vcx, cx),
+            Cmd::PlatOverview => self.show_overview(vcx, cx),
+            Cmd::PlatFind => self.show_find(vcx, cx),
+            Cmd::PlatTravel => self.show_travel(vcx, cx),
+            Cmd::PlatBackpack => self.show_backpack(vcx, cx),
+            Cmd::PlatPickUp => self.pick_up_selection(vcx, cx),
+            Cmd::PlatDrop(moving) => self.drop_here(vcx, moving, cx),
+            Cmd::PlatEmptyBackpack => self.let_go(cx),
+            // Throws the selected or carried files into the trash.
+            Cmd::PlatThrowAway => self.discard(vcx, cx),
+            _ => return false,
+        }
+        true
+    }
+
+    fn command_state(&self, vcx: &ViewRead<'_>, cmd: Cmd) -> Option<bool> {
+        Some(match cmd {
+            Cmd::PlatMap | Cmd::PlatOverview | Cmd::PlatFind | Cmd::PlatTravel | Cmd::PlatBackpack => true,
+            Cmd::PlatCleanup => true,
+            // A selection or the item the character stands at.
+            Cmd::PlatPickUp => self.can_pick_up(vcx),
+            // The backpack is not empty.
+            Cmd::PlatDrop(_) => self.carries(vcx) && !vcx.core.is_read_only(),
+            Cmd::PlatEmptyBackpack => self.carries(vcx),
+            Cmd::PlatThrowAway => self.can_discard(vcx),
+            _ => return None,
+        })
+    }
 }
 
-/// The view's commands (menu bar, palette, context menu).
 impl FileList {
     pub fn is_plat(&self) -> bool {
         self.core.mode() == ViewMode::Platformer
-    }
-
-    pub fn plat_show_map(&mut self, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, vcx, cx| v.plat.show_map(vcx, cx));
-    }
-
-    pub fn plat_show_overview(&mut self, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, vcx, cx| v.plat.show_overview(vcx, cx));
-    }
-
-    pub fn plat_show_find(&mut self, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, vcx, cx| v.plat.show_find(vcx, cx));
-    }
-
-    pub fn plat_show_travel(&mut self, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, vcx, cx| v.plat.show_travel(vcx, cx));
-    }
-
-    pub fn plat_show_backpack(&mut self, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, vcx, cx| v.plat.show_backpack(vcx, cx));
-    }
-
-    pub fn plat_pick_up_selection(&mut self, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, vcx, cx| v.plat.pick_up_selection(vcx, cx));
-    }
-
-    pub fn plat_drop_here(&mut self, moving: bool, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, vcx, cx| v.plat.drop_here(vcx, moving, cx));
-    }
-
-    pub fn plat_let_go(&mut self, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, _, cx| v.plat.let_go(cx));
-    }
-
-    /// Throws the selected or carried files into the trash.
-    pub fn plat_discard(&mut self, cx: &mut Context<Self>) {
-        self.with_views(cx, |v, vcx, cx| v.plat.discard(vcx, cx));
-    }
-
-    /// Whether the view carries files (the backpack is not empty).
-    pub fn plat_carries(&self) -> bool {
-        self.read_views(|v, vcx| v.plat.carries(vcx))
-    }
-
-    /// Whether the view has something to pick up.
-    pub fn plat_can_pick_up(&self) -> bool {
-        self.read_views(|v, vcx| v.plat.can_pick_up(vcx))
-    }
-
-    /// Whether there is something to throw away.
-    pub fn plat_can_discard(&self) -> bool {
-        self.read_views(|v, vcx| v.plat.can_discard(vcx))
     }
 }
