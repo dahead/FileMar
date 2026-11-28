@@ -11,7 +11,7 @@ use filemar_term::{self as terminal, Mods, MouseButton, MouseEvent, MouseMode, T
 use gpui::{MouseDownEvent, MouseMoveEvent, Pixels, Point, ScrollDelta, ScrollWheelEvent, Size};
 
 /// A cell, word or line: its first and last cell (absolute line, column).
-type Unit = ((u64, usize), (u64, usize));
+pub(super) type Unit = ((u64, usize), (u64, usize));
 
 /// A selected range: the unit under the anchor (cell, word or line) and the unit under the pointer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

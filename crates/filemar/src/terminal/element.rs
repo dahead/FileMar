@@ -5,15 +5,17 @@
 use super::colors::Colors;
 use super::rows::{self, RowCaches};
 use super::session::TermSession;
-use super::view::TermView;
+use super::shell::Shell;
+use super::view::{TermView, Unit};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mono::mono_font};
 use filemar_platform::pty::PtySize;
 use filemar_term::{Cell, CursorShape, Term};
 use gpui::{
     App, Bounds, Context, CursorStyle, Element, ElementId, ElementInputHandler, Entity, Font, GlobalElementId,
-    InteractiveElement as _, IntoElement, LayoutId, MouseButton, ParentElement as _, Pixels, Point, Render, ShapedLine,
-    Size, Style, Styled as _, TextAlign, UnderlineStyle, Window, div, fill, outline, point, px, relative, size,
+    InteractiveElement as _, IntoElement, LayoutId, MouseButton, ParentElement as _, Pixels, Point, Render, Rgba,
+    ShapedLine, Size, Style, Styled as _, TextAlign, UnderlineStyle, Window, div, fill, outline, point, px, relative,
+    size,
 };
 
 impl Render for TermSession {
@@ -138,7 +140,7 @@ impl Element for TerminalElement {
             let origin =
                 point(snap(bounds.origin.x + px(m::TERMINAL_PAD)), snap(bounds.origin.y + px(m::TERMINAL_PAD)));
             view.place(origin, cell);
-            build_frame(view, &mut shell.term(), &font, &colors, focused, window)
+            build_frame(view, shell, &font, &colors, focused, window)
         })
     }
 
@@ -206,10 +208,15 @@ impl Element for TerminalElement {
     }
 }
 
-/// Stamps the visible rows, rebuilds the changed ones and collects selection and cursor.
+/// The cursor as read from the emulator: row, column, cells wide, shape, and the character under a block cursor
+/// with its background (shaped after the lock is released).
+type CursorRead = (usize, usize, f32, CursorShape, Option<(String, Rgba)>);
+
+/// Stamps the visible rows, rebuilds the changed ones and collects selection and cursor. The emulator is locked only
+/// while the frame's data is read and the changed rows are copied; shaping runs after that.
 fn build_frame(
     view: &mut TermView,
-    t: &mut Term,
+    shell: &Shell,
     font: &Font,
     colors: &Colors,
     focused: bool,
@@ -219,14 +226,40 @@ fn build_frame(
     let mut rows = view.take_rows();
     let key = (colors.key, m::TERMINAL_FONT.to_bits(), window.scale_factor().to_bits());
     let selection = view.selection_range();
-    let marked = view.marked().map(str::to_owned);
+    let (selected, cursor) = {
+        let mut t = shell.term();
+        read_frame(view, &mut t, &mut rows, key, selection, focused, colors)
+    };
+    rows.shape_copied(colors, font, cell.width, window);
+    let cursor = cursor.map(|(row, col, width, shape, glyph)| {
+        let glyph = glyph.map(|(text, bg)| rows::shape_run(window, text.into(), font.clone(), bg, None, None));
+        (row, col, width, shape, glyph)
+    });
+    let marked = view.marked().filter(|m| !m.is_empty() && cursor.is_some()).map(|m| {
+        let underline = Some(UnderlineStyle { color: Some(colors.fg.into()), thickness: px(1.0), wavy: false });
+        rows::shape_run(window, m.to_owned().into(), font.clone(), colors.fg, underline, None)
+    });
+    Frame { rows, selected, cursor, marked, origin, cell }
+}
+
+/// The locked part of [`build_frame`]: stamps the visible rows, copies the changed ones and reads the selected
+/// columns per row and the cursor.
+fn read_frame(
+    view: &mut TermView,
+    t: &mut Term,
+    rows: &mut RowCaches,
+    key: (usize, u32, u32),
+    selection: Option<Unit>,
+    focused: bool,
+    colors: &Colors,
+) -> (Vec<Option<(usize, usize)>>, Option<CursorRead>) {
     let (cols, lines) = (t.cols(), t.lines());
     let scroll = view.clamp_scroll(t.history_len());
     t.stamp_rows(scroll);
     rows.prepare(key, lines);
     let mut selected = Vec::with_capacity(lines);
     for i in 0..lines {
-        rows.update(i, t.view_row(scroll, i), colors, font, cell.width, window);
+        rows.copy_changed(i, t.view_row(scroll, i));
         selected.push(selection.and_then(|(a, b)| {
             let line = t.view_line(scroll, i);
             (a.0..=b.0).contains(&line).then(|| {
@@ -236,23 +269,16 @@ fn build_frame(
             })
         }));
     }
-    let mut cursor = None;
-    let mut marked_line = None;
-    if scroll == 0 && t.modes().cursor_visible {
-        let (row, col, shape) = t.cursor();
-        let line = t.view_row(0, row);
-        let here = line.cells()[col];
-        let width = if here.attrs & Cell::WIDE != 0 { 2.0 } else { 1.0 };
-        let glyph = (focused && shape == CursorShape::Block && here.ch != ' ').then(|| {
-            let (_, bg) = colors.resolve(&here);
-            let text: String = std::iter::once(here.ch).chain(line.marks(&here).chars()).collect();
-            rows::shape_run(window, text.into(), font.clone(), bg, None, None)
-        });
-        cursor = Some((row, col, width, shape, glyph));
-        marked_line = marked.filter(|m| !m.is_empty()).map(|m| {
-            let underline = Some(UnderlineStyle { color: Some(colors.fg.into()), thickness: px(1.0), wavy: false });
-            rows::shape_run(window, m.into(), font.clone(), colors.fg, underline, None)
-        });
+    if scroll != 0 || !t.modes().cursor_visible {
+        return (selected, None);
     }
-    Frame { rows, selected, cursor, marked: marked_line, origin, cell }
+    let (row, col, shape) = t.cursor();
+    let line = t.view_row(0, row);
+    let here = line.cells()[col];
+    let width = if here.attrs & Cell::WIDE != 0 { 2.0 } else { 1.0 };
+    let glyph = (focused && shape == CursorShape::Block && here.ch != ' ').then(|| {
+        let (_, bg) = colors.resolve(&here);
+        (std::iter::once(here.ch).chain(line.marks(&here).chars()).collect(), bg)
+    });
+    (selected, Some((row, col, width, shape, glyph)))
 }

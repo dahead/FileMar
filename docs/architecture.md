@@ -1292,6 +1292,25 @@ the shell is ended when `Shell` drops (as designed). `terminal` is a clean area.
 After (g): fs's `ids::COUNTER` is on the rules file's allow list (a process-wide atomic id source with no state
 beyond the next number, needed by worker code such as rename's temporary names and by the tab and terminal ids), so
 its baseline finding is gone.
+Lock scope (after (g)): the UI thread held the emulator's lock while it built a frame, text shaping included (before
+(g) as well), so the shell's reader thread waited for the shaping. A frame now copies only the rows that changed since
+the last frame out of the locked emulator (`RowCaches::copy_changed`; `Row::clone_from` keeps each copy's
+allocation), with the selected columns and the cursor's cell, and shapes after the lock is released
+(`RowCaches::shape_copied`); the input handlers lock only to read. Measured in a release build with a throwaway
+harness: a real shell in a PTY, 160 × 45 cells, the frame built with the real text system at 60 Hz or back to back
+(the worst case); median of 3 runs on the Linux machine; "wait": the reader's total wait for the lock, and its longest:
+
+| case | before (g) `dd968dc5^` | after (g) `dd968dc5` | shorter lock |
+|---|---|---|---|
+| `cat` 200 MB, 60 Hz | 4.17 s, wait 465 ms (max 7.3) | 4.15 s, wait 459 ms (max 6.8) | 3.74 s, wait 2.6 ms (max 0.04) |
+| `yes \| head -n 20000000`, 60 Hz | 6.01 s, wait 78 ms | 5.97 s, wait 73 ms | 6.01 s, wait 21 ms |
+| `cat` 20 MB, frames back to back | 4.96 s, wait 4,450 ms | 4.64 s, wait 4,167 ms | 0.36 s, wait 0.7 ms |
+| `yes \| head -n 2000000`, back to back | 0.66 s, wait 106 ms | 0.66 s, wait 117 ms | 0.60 s, wait 5 ms |
+
+(g) itself did not change the throughput; the `yes` runs are bound by the PTY. A frame of the `cat` run takes 2.5 ms
+instead of 2.0 ms: the UI thread now waits for the reader's current feed (at most one 64 KB read) instead of the other
+way round. The M6g comparison harness, run again with the real text system on `dd968dc5` and on the change: 4,837
+frames and every other output identical (83 MB).
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

@@ -1,5 +1,7 @@
 //! The rows' paint cache of a terminal view: each visible row keeps its shaped text runs and background runs, keyed
-//! by the row's stamp, so rows that did not change since the last frame cost no shaping and no allocation. Text runs
+//! by the row's stamp, so rows that did not change since the last frame cost no shaping and no allocation. A changed
+//! row is first copied out of the emulator (while it is locked) and shaped from the copy after the lock is released,
+//! so the shell's reader thread never waits for text shaping. Text runs
 //! break at style changes and at characters that may come from a fallback font (other widths), which are placed at
 //! their own cell instead.
 
@@ -19,6 +21,10 @@ pub(super) struct RowCache {
     bgs: Vec<(usize, usize, Rgba)>,
     /// Text runs: first column and the shaped text.
     texts: Vec<(usize, ShapedLine)>,
+    /// The row as copied out of the emulator (its allocation is reused for the next copy).
+    copy: Option<Row>,
+    /// `copy` changed and is not shaped yet.
+    pending: bool,
 }
 
 impl RowCache {
@@ -50,20 +56,29 @@ impl RowCaches {
         self.rows.resize_with(lines, RowCache::default);
     }
 
-    /// Row `i` with the stamp `stamp`: rebuilt from `row` unless it was shaped for that stamp.
-    pub(super) fn update(
-        &mut self,
-        i: usize,
-        row: &Row,
-        colors: &Colors,
-        font: &Font,
-        cell_width: Pixels,
-        window: &Window,
-    ) {
+    /// Copies row `i` of the emulator unless it was shaped for its stamp (called while the emulator is locked).
+    pub(super) fn copy_changed(&mut self, i: usize, row: &Row) {
         let cache = &mut self.rows[i];
-        if cache.stamp != row.stamp() {
-            build_row(row, colors, font, cell_width, cache, window);
-            cache.stamp = row.stamp();
+        if cache.stamp == row.stamp() {
+            return;
+        }
+        match &mut cache.copy {
+            Some(copy) => copy.clone_from(row),
+            None => cache.copy = Some(row.clone()),
+        }
+        cache.stamp = row.stamp();
+        cache.pending = true;
+    }
+
+    /// Shapes the rows copied by [`RowCaches::copy_changed`] (after the emulator's lock was released).
+    pub(super) fn shape_copied(&mut self, colors: &Colors, font: &Font, cell_width: Pixels, window: &Window) {
+        for cache in &mut self.rows {
+            if !std::mem::take(&mut cache.pending) {
+                continue;
+            }
+            let Some(row) = cache.copy.take() else { continue };
+            build_row(&row, colors, font, cell_width, cache, window);
+            cache.copy = Some(row);
         }
     }
 

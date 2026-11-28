@@ -9,7 +9,7 @@ use super::marks::Marks;
 /// Unused cells a trimmed row may keep allocated (16 bytes each) before its memory is given back.
 const TRIM_SLACK: usize = 8;
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct Row {
     cells: Vec<Cell>,
     /// The line continues in the next row (automatic wrap): copying joins them without a line break.
@@ -20,6 +20,27 @@ pub struct Row {
     stamp: u64,
     /// The zero-width characters of the row's cells, reached through [`Cell::marks`].
     marks: Marks,
+}
+
+impl Clone for Row {
+    fn clone(&self) -> Row {
+        Row {
+            cells: self.cells.clone(),
+            wrapped: self.wrapped,
+            dirty: self.dirty,
+            stamp: self.stamp,
+            marks: self.marks.clone(),
+        }
+    }
+
+    /// Keeps the cells' allocation: the UI copies each changed row out of the emulator once per frame.
+    fn clone_from(&mut self, source: &Row) {
+        self.cells.clone_from(&source.cells);
+        self.wrapped = source.wrapped;
+        self.dirty = source.dirty;
+        self.stamp = source.stamp;
+        self.marks.clone_from(&source.marks);
+    }
 }
 
 impl Row {

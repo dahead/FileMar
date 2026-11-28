@@ -790,3 +790,6 @@ marked (W).
   - [ ] Drag a tab with a running shell to another window and out into a new window – **the shell keeps running**;
     in a shell tab the address bar changes the shell's folder (`cd`) – **as before**. (W) the same with cmd and
     PowerShell.
+  - [ ] In a shell: `cat` a large text file (hundreds of MB) and `yes | head -n 20000000` while the window is
+    in front – **the text scrolls smoothly, the window stays responsive, the command ends at least as fast as
+    before**; a selection, the cursor and an input method's text over fast output – **as before**.
