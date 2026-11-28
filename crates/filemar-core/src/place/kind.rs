@@ -1,7 +1,7 @@
 //! The kinds of places, parsed from a path's text, and what each kind allows.
 
-use super::PlaceRules;
 use super::remote_url::{self, RemotePath};
+use super::rules::PlaceRules;
 use super::text as v;
 use std::path::{Component, Path, PathBuf};
 

@@ -17,8 +17,6 @@ use std::sync::{Mutex, mpsc};
 
 const MAX_FILE_SIZE: u64 = 50 << 20;
 const BINARY_PROBE: usize = 4096;
-const SNIPPET_CHARS: usize = 200;
-const SNIPPET_LEAD: usize = 60;
 
 const SKIPPED_EXTENSIONS: &[&str] = &[
     "exe",
@@ -197,19 +195,4 @@ fn find_with(path: &Path, needle: &Needle, scanner: &mut Scanner) -> io::Result<
         file.consume(3);
     }
     scanner.find(&mut file, needle)
-}
-
-/// The line, or for lines over 200 characters a 200-character window starting 60 before the match.
-pub fn snippet(line: &str, term_lower: &str) -> String {
-    let count = line.chars().count();
-    if count <= SNIPPET_CHARS {
-        return line.to_owned();
-    }
-    let lowered = line.to_lowercase();
-    let match_char = lowered.find(term_lower).map_or(0, |byte| lowered[..byte].chars().count());
-    let start = match_char.saturating_sub(SNIPPET_LEAD).min(count - SNIPPET_CHARS);
-    let window: String = line.chars().skip(start).take(SNIPPET_CHARS).collect();
-    let prefix = if start > 0 { "…" } else { "" };
-    let suffix = if start + SNIPPET_CHARS < count { "…" } else { "" };
-    format!("{prefix}{window}{suffix}")
 }

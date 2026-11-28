@@ -5,6 +5,9 @@
 
 use std::io::{self, BufRead};
 
+const SNIPPET_CHARS: usize = 200;
+const SNIPPET_LEAD: usize = 60;
+
 /// Bytes of one line searched at once.
 pub(crate) const PIECE: usize = 64 * 1024;
 /// Bytes of UTF-16 turned into UTF-8 at once.
@@ -79,7 +82,7 @@ impl Scanner {
             number += (!continued) as usize;
             if self.contains(needle) {
                 let text = String::from_utf8_lossy(&self.line);
-                let mut snippet = super::content::snippet(text.trim(), &needle.lower);
+                let mut snippet = snippet(text.trim(), &needle.lower);
                 if continued && !snippet.starts_with('…') {
                     snippet.insert(0, '…');
                 }
@@ -198,4 +201,19 @@ impl<R: BufRead> BufRead for Utf16Reader<R> {
     fn consume(&mut self, amount: usize) {
         self.pos = (self.pos + amount).min(self.out.len());
     }
+}
+
+/// The line, or for lines over 200 characters a 200-character window starting 60 before the match.
+pub(crate) fn snippet(line: &str, term_lower: &str) -> String {
+    let count = line.chars().count();
+    if count <= SNIPPET_CHARS {
+        return line.to_owned();
+    }
+    let lowered = line.to_lowercase();
+    let match_char = lowered.find(term_lower).map_or(0, |byte| lowered[..byte].chars().count());
+    let start = match_char.saturating_sub(SNIPPET_LEAD).min(count - SNIPPET_CHARS);
+    let window: String = line.chars().skip(start).take(SNIPPET_CHARS).collect();
+    let prefix = if start > 0 { "…" } else { "" };
+    let suffix = if start + SNIPPET_CHARS < count { "…" } else { "" };
+    format!("{prefix}{window}{suffix}")
 }

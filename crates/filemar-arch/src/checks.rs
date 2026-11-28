@@ -26,7 +26,7 @@ pub(crate) fn run(model: &Model, rules: &Rules) -> Vec<Finding> {
     field_uses(model, &mut out);
     out.retain(|f| {
         let subject = f.key.split(' ').next().unwrap_or("");
-        !rules.exceptions.iter().any(|(kind, s)| kind == f.kind && within(subject, s))
+        !rules.exceptions.iter().any(|(kind, s)| kind == f.kind && (within(subject, s) || within(&f.area, s)))
     });
     let mut merged: BTreeMap<(&'static str, String), Finding> = BTreeMap::new();
     for f in out {
@@ -80,7 +80,7 @@ fn edges_and_cycles(model: &Model, rules: &Rules, out: &mut Vec<Finding>) {
 
 fn types(model: &Model, rules: &Rules, out: &mut Vec<Finding>) {
     for (id, ty) in model.types.iter().enumerate() {
-        let path = model.type_path(id);
+        let (path, key) = (model.type_path(id), model.type_key(id));
         let file = &model.ws.files[ty.file];
         let at = format!("{}:{}", file.path, ty.line);
         let mut by_file: BTreeMap<usize, (usize, usize)> = BTreeMap::new();
@@ -90,33 +90,27 @@ fn types(model: &Model, rules: &Rules, out: &mut Vec<Finding>) {
         }
         for (f, (items, line)) in by_file {
             let other = &model.ws.files[f].path;
-            out.push(finding(
-                "impl-outside",
-                format!("{path} {other}"),
-                items,
-                format!("{other}:{line}"),
-                path.clone(),
-            ));
+            out.push(finding("impl-outside", format!("{key} {other}"), items, format!("{other}:{line}"), path.clone()));
         }
         if ty.methods > rules.max_methods {
-            out.push(finding("type-methods", path.clone(), ty.methods, at.clone(), path.clone()));
+            out.push(finding("type-methods", key.clone(), ty.methods, at.clone(), path.clone()));
         }
         if !ty.is_struct {
             continue;
         }
         let open = ty.fields.iter().filter(|f| !f.private).count();
         if ty.mutates && open > 0 {
-            out.push(finding("open-object", path.clone(), open, at.clone(), path.clone()));
+            out.push(finding("open-object", key.clone(), open, at.clone(), path.clone()));
         }
         if open > 0 && open < ty.fields.len() {
-            out.push(finding("mixed-fields", path.clone(), open, at.clone(), path.clone()));
+            out.push(finding("mixed-fields", key.clone(), open, at.clone(), path.clone()));
         }
         let children = file.facts.mods.iter().filter(|m| m.parent == file.module).count();
         if ty.mutates && open < ty.fields.len() && children > 0 {
-            out.push(finding("object-with-children", path.clone(), children, at.clone(), path.clone()));
+            out.push(finding("object-with-children", key.clone(), children, at.clone(), path.clone()));
         }
         if ty.fields.len() > rules.max_fields {
-            out.push(finding("type-fields", path.clone(), ty.fields.len(), at, path));
+            out.push(finding("type-fields", key.clone(), ty.fields.len(), at, path));
         }
     }
 }
@@ -158,6 +152,15 @@ fn files(model: &Model, rules: &Rules, out: &mut Vec<Finding>) {
     }
 }
 
+/// The module whose subtree may use a type's fields: its own module, or for a type in a leaf file (no child modules,
+/// where R5 puts objects) the context the leaf belongs to.
+fn context(model: &Model, id: usize) -> &[String] {
+    let ty = &model.types[id];
+    let file = &model.ws.files[ty.file];
+    let leaf = !file.facts.mods.iter().any(|m| m.parent == ty.module);
+    if leaf && !ty.module.is_empty() { &ty.module[..ty.module.len() - 1] } else { &ty.module }
+}
+
 /// Uses of an object's non-private field outside the module subtree that defines the object (fields whose name
 /// belongs to one struct only, so the use can be attributed), counted per type, so moving code keeps its key.
 fn field_uses(model: &Model, out: &mut Vec<Finding>) {
@@ -167,10 +170,10 @@ fn field_uses(model: &Model, out: &mut Vec<Finding>) {
             let Some(&id) = unique.get(u.name.as_str()) else { continue };
             let ty = &model.types[id];
             let open = ty.fields.iter().any(|f| f.name.as_deref() == Some(u.name.as_str()) && !f.private);
-            let inside = file.target == ty.target && u.module.starts_with(&ty.module);
+            let inside = file.target == ty.target && u.module.starts_with(context(model, id));
             if ty.mutates && open && !inside {
-                let path = model.type_path(id);
-                out.push(finding("open-field-use", path.clone(), 1, format!("{}:{}", file.path, u.line), path));
+                let (path, key) = (model.type_path(id), model.type_key(id));
+                out.push(finding("open-field-use", key, 1, format!("{}:{}", file.path, u.line), path));
             }
         }
     }

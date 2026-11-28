@@ -10,7 +10,7 @@ measured at commit `0d0e358e` (2026-11-28).
 |---|---|---|---|---|
 | Phase 1 | analysis, target, rules, plan (this document) | done 2026-11-28, approved with changes, amended after the review (below) | – | `566a7767`, `d288bdf4`, `c260cd7d` |
 | M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
-| M1 | core: cycles and leaf contexts | in progress: (a)–(f) done, (g) half | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) `343eac60`, (g) this commit and the next |
+| M1 | core: cycles and leaf contexts | in progress: (a)–(g) done | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) `343eac60`, (g) `296ac0ea` and this commit |
 | M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | open | `done-arch-core` | – |
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | open | `done-arch-crates` | – |
 | M4 | platform and remote adapters | open | `done-arch-adapters` | – |
@@ -701,7 +701,7 @@ session + `TermView`; `Icons` → cache + worker pool; `Shared` → see B.5.
 | R6 | Size: fields per struct ≤ 12; inherent methods per type ≤ 30; lines per file ≤ 600 (aim 400; > 400 is reported, not failed) | 12 / 30 / 600 | arch check `type-fields`, `type-methods`, `file-lines` |
 | R7 | Visibility: the app crate uses no bare `pub`; library crates declare `pub mod` only for facades (top-level contexts) and `pub` items only where re-exported from a facade | – | rustc `unreachable_pub`; arch check `pub-mod` |
 | R8 | Statics (`static`, `thread_local!`) only from the allow list, each with a reason | today's 78, no new | arch check `static` |
-| R9 | Uses of an object's non-private field outside its module subtree | 0 | arch check `open-field-use`, counted per type (falls to 0 with R4) |
+| R9 | Uses of an object's non-private field outside its context (its module's subtree; for a type in a leaf file, the subtree of the leaf's parent) | 0 | arch check `open-field-use`, counted per type (falls to 0 with R4) |
 | R10 | Threads are started only in `worker.rs`, the platform adapters, the remote runtime and the core pools | – | arch check `thread` |
 | R11 | Settings are written only through `Shared::change_settings` (`update_global::<Shared` only in `shared.rs`) | – | arch check `settings-write` |
 | R12 | Every `#[allow]` says why | – | clippy `allow_attributes_without_reason` |
@@ -798,6 +798,17 @@ unused constants of `theme::metrics` and three unused re-exports of `list`; the 
 core thread places (`archive::write_tar`, `file_ops::count`, `file_ops::job`, `search::content`) and platform's
 `socket_serve`, `temp` and remote's `pool` stay in the baseline until their step decides whether they are pools
 (allowed) or go through a worker.
+
+M1 notes: core has no cycle between its top-level modules, and its layers are in the rules file. Facades over leaves
+now: `launch`, `listing` (with `natural`, the name order and the key that must agree with it), `metro`, `place`
+(`parsed`, `rules`), `saved_search`, `search` (`snippet` moved to `scan`), `timeline`, `undo` (`entry`, `stack`),
+`update` (`release`), `vfs` (`entry`; the `Vfs` interface lives with `LocalFs`, which it names). Cycles left inside
+core, each inside an object M2 reshapes: `archive` (`ArchiveIndex` and its cache, `tar` ↔ `extract`, `compress` ↔
+`write_tar`; M2c), `compare_files` (`CompareResult`'s comparison methods use `collect` and `read`; M2d), `file_ops`
+and `file_ops::engine` (`Engine`; M2b), `settings` (`Settings`' impl in `store`; M2c), `terminal` (`grid` ↔ `marks`;
+M2a). The check changed on the way: R5 counts only objects with private fields; type findings are keyed
+`crate::Name` when the name is unique in its crate (so moving a type keeps its line), `open-field-use` per type and
+within the type's context (a leaf's parent); `baseline --accept` takes findings a rules or check change brings.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

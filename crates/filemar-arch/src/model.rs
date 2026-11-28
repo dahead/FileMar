@@ -185,6 +185,16 @@ impl Model {
         module_path(&self.ws.targets[ty.target].name, &ty.module, Some(&ty.name))
     }
 
+    /// The key of a type's findings: `filemar::Root` when no other type of the crate has its name, so moving it to
+    /// another module keeps its baseline line; the full path otherwise.
+    pub(crate) fn type_key(&self, id: usize) -> String {
+        let ty = &self.types[id];
+        match self.by_name.get(&(ty.target, ty.name.clone())).map(Vec::len) {
+            Some(1) => module_path(&self.ws.targets[ty.target].name, &[], Some(&ty.name)),
+            _ => self.type_path(id),
+        }
+    }
+
     /// Named fields that belong to exactly one struct in the workspace: field name → type.
     pub(crate) fn unique_fields(&self) -> HashMap<&str, usize> {
         let mut owners: HashMap<&str, HashSet<usize>> = HashMap::new();

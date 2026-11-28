@@ -1,7 +1,8 @@
 //! A path the system can open: what the functions that hand a path to the OS take, so a virtual place, a server
 //! path or a path inside an archive cannot reach them.
 
-use super::{PlaceKind, PlaceRules};
+use super::kind::PlaceKind;
+use super::rules::PlaceRules;
 use std::ffi::OsStr;
 use std::ops::Deref;
 use std::path::{Component, Path, PathBuf};
