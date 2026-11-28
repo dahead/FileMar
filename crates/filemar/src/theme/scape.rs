@@ -204,7 +204,7 @@ pub(crate) struct ScapeColors {
     /// Stars, and how bright they are as a whole (0: none, by day).
     pub(crate) star: Rgba,
     pub(crate) stars: f32,
-    dark: bool,
+    pub(crate) dark: bool,
 }
 
 impl ScapeColors {

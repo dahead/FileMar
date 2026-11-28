@@ -75,7 +75,7 @@ pub(crate) struct SpaceColors {
     pub(crate) hover: Rgba,
     pub(crate) focus_ring: Rgba,
     pub(crate) text_dim: Rgba,
-    dark: bool,
+    pub(crate) dark: bool,
 }
 
 impl SpaceColors {

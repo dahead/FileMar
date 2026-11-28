@@ -147,7 +147,7 @@ pub(crate) struct MetroColors {
     pub(crate) board: Rgba,
     pub(crate) board_text: Rgba,
     pub(crate) divider: Rgba,
-    lines: [Rgba; LINES.len()],
+    pub(crate) lines: [Rgba; LINES.len()],
 }
 
 impl MetroColors {

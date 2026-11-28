@@ -168,7 +168,7 @@ pub(crate) struct SkyColors {
     pub(crate) night: Rgba,
     /// The coarser unit's silhouettes behind the towers.
     pub(crate) backdrop: Rgba,
-    dark: bool,
+    pub(crate) dark: bool,
 }
 
 impl SkyColors {

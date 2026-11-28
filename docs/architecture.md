@@ -20,7 +20,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M6 after (a) `Key` (part E, M6 notes); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
+Where to pick up: M6 after (b) the base statics (part E, M6 notes); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
 commit here and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
@@ -1137,6 +1137,17 @@ M6 notes:
 translated labels stay in `commands::keymap`. Menu folding (`submenu`, `fold`) is the L2 module `command_menu`, since
 it joins the registry and the menu widget; inside `app` it would have joined `Root`'s cycle. The rules file has no
 same-layer edge in L1 any more.
+(b) The base modules' 21 statics are on the rules file's allow list, each with its thread: the UI-thread-only caches
+read in paint code without a context (`anim::SOFTWARE`, `PROBED`, `START`, `theme::UI_FONT`, `theme::mono::FAMILY`,
+`theme::palettes::SYSTEM_ACCENT`, the command table's `TRASH_NAME` and `UNAVAILABLE`), the UI thread's thread-locals
+(`anim::PENDING`, `allocator::LAST_ACTIVITY`, `RELEASE_PENDING`, `widgets::focus::REVEAL`, `widgets::wheel_zoom::REST`),
+the constant command tables (`COMMANDS`, `ALIASES`, `MISSING`, `INDEX`), the global allocator, and the two that other
+threads use by design, set once at the start: `trace::TRACE` (written by every thread that logs) and `notice::SENDER`
+(used by every worker that tells the user something). Checked one by one: every write happens on the UI thread
+(`SYSTEM_ACCENT` in the accent worker's `done`, which runs there; `START` and `FAMILY` initialized by paint code),
+so none needed another design. The theme color records' private `dark` (and metro's `lines`) are `pub(crate)` like
+their other fields, so they are plain records; `allocator`, `anim`, `commands`, `command_menu`, `keys`, `notice`,
+`theme` and `trace` are clean areas, of the base modules only `widgets` is left (`TextInput`, `PopupMenu`, `Pen`).
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

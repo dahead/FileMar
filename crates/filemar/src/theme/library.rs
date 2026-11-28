@@ -101,7 +101,7 @@ pub(crate) struct LibraryColors {
     pub(crate) focus_ring: Rgba,
     pub(crate) text: Rgba,
     pub(crate) text_dim: Rgba,
-    dark: bool,
+    pub(crate) dark: bool,
 }
 
 impl LibraryColors {

@@ -178,15 +178,46 @@ static filemar_platform::windows::tray::REGISTERED the tray window's class, regi
 static filemar_platform::windows::util::COM COM's single-threaded apartment, entered once on each thread that calls a COM API (thread-local)
 static filemar_remote::pool::HUB the connections of the process, shared by the worker threads of every tab and job
 static filemar_remote::runtime::RUNTIME the tokio runtime of the SSH connections, entered by every worker thread that calls a server
+# The app's base modules (since M6): UI-thread-only caches read in paint code that has no GPUI context, and the few
+# that worker threads or the start before GPUI must reach.
+static filemar::allocator::GLOBAL the global allocator (mimalloc), which Rust requires as a static
+static filemar::allocator::LAST_ACTIVITY the UI thread's last frame, read by its idle release timer (thread-local)
+static filemar::allocator::RELEASE_PENDING whether the UI thread's idle release is waiting (thread-local)
+static filemar::anim::PENDING the UI thread's delayed frames per view, so a frame asks for at most one (thread-local)
+static filemar::anim::PROBED UI-thread-only cache: the first window's adapter is read once, during its render
+static filemar::anim::SOFTWARE UI-thread-only cache: whether rendering is software, read by paint code that has no context
+static filemar::anim::START UI-thread-only cache: the animation clock's origin, read by paint code that has no context
+static filemar::commands::table::ALIASES the constant table of second shortcuts
+static filemar::commands::table::COMMANDS the constant command table
+static filemar::commands::table::INDEX the command table's index, built once from the constant table
+static filemar::commands::table::MISSING the constant answer for an id not in the table
+static filemar::commands::table::TRASH_NAME UI-thread-only cache: the trash's name, set once at the start, read by labels that have no context
+static filemar::commands::table::UNAVAILABLE UI-thread-only cache: the platform's missing commands, set once at the start, read without a context
+static filemar::notice::SENDER the message channel, set once by the UI thread, used by every worker thread that tells the user something
+static filemar::theme::UI_FONT UI-thread-only cache: the UI font, set once at the start, read by paint code that has no context
+static filemar::theme::mono::FAMILY UI-thread-only cache: the monospace font found on the first paint, read by paint code
+static filemar::theme::palettes::SYSTEM_ACCENT UI-thread-only cache: the system accent palettes, set on the UI thread once read, read by paint code that has no context
+static filemar::trace::DONE the first frame is logged once (UI thread)
+static filemar::trace::TRACE the trace log, set once first thing in main, written by every thread that logs
+static filemar::widgets::focus::REVEAL the UI thread's pending scroll-into-view of the focused control, from its paint to its scroll container's (thread-local)
+static filemar::widgets::wheel_zoom::REST the UI thread's wheel movement not yet turned into a zoom step (thread-local)
 
 # Clean areas: migrated, so a finding there fails even if the baseline has it.
 clean filemar_platform
 clean filemar_remote
-# The app's modules without findings (since M5): the base modules format, glyphs, persist, worker, and shared,
-# network, places, watch, launch, shelf and windows.
+# The app's modules without findings: the base modules (since M6 all but widgets) and shared, network, places,
+# watch, launch, shelf, command_menu and windows.
+clean filemar::allocator
+clean filemar::anim
+clean filemar::command_menu
+clean filemar::commands
 clean filemar::format
 clean filemar::glyphs
+clean filemar::keys
+clean filemar::notice
 clean filemar::persist
+clean filemar::theme
+clean filemar::trace
 clean filemar::worker
 clean filemar::shared
 clean filemar::network

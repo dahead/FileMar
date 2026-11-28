@@ -181,8 +181,9 @@ Crates under `crates/`:
   through `worker::service`; streams use the list's `Async` pump. Never block GPUI's background executor.
 - Logging: `trace::log` (the app's one console write, also into the `FILEMAR_TRACE` log); no `eprintln!` elsewhere.
   The platform's diagnostics reach it through the `DiagnosticSink` installed at the start.
-- Shared state lives in GPUI globals (`Shared`, `Keymap`, `Operations`, `Icons`). A process-wide `static` lock only
-  where a worker thread or code before GPUI runs must reach it, with a comment saying which.
+- Shared state lives in GPUI globals (`Shared`, `Keymap`, `Operations`, `Icons`). A process-wide `static` only
+  where a worker thread or code before GPUI runs must reach it, or as a UI-thread-only cache read in paint code that
+  has no context (written on the UI thread only); each is on the arch check's `static` allow list with its reason.
 - The platform only through `filemar_platform::current()`; no fields or parameters carry it in the app crate.
 - Keys are matched as `keys::Key` (`Key::of(keystroke)`), never by GPUI's key strings.
 - Animations go through `anim::request_frame` (only while animating), looping indicators through `anim::looping`;
