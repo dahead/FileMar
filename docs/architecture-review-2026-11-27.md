@@ -645,6 +645,19 @@ Follow-ups (item 7 of the 2026-11-28 run), design:
 - The search-hit icon and thumbnail key: `ItemAt`'s `Hash` hashes the folder's components and then the name, so
   `Below(root, dir, name)` (components of `root`, then of `dir`) and `In(root/dir, name)` give one key without
   building the path; the image is asked for once. The keys are in-memory only (no cache file changes).
+- Status: done (2026-11-28), tag `done-followups`; not yet tested by hand.
+  - Splits: `timeline/` `8b6013bf` (mod 269, frame 194, zoom 109), `scape/mod.rs` `0eeccf6f` (217, scene 181,
+    camera 122), `scape/paint.rs` `771de3d4` (288, `paint/labels.rs` 191); same literals.
+  - `NamedRef` `d6222ce5`: reuses core's `NameIndex` (the one folder sizes use; new `lookup_hash`), names keyed
+    exactly as that index keys them (not case folded, deviating from the design text, which assumed folding). The
+    name lookup runs only within the same load (a refresh keeps the load, a search or another folder does not), so
+    a search never finds a same-named hit elsewhere. All five references use it; the platformer's goal also moves
+    to where the item now stands, and the first-person room is kept across a renumbering refresh with its spots
+    re-mapped (so the player keeps the place). Noted: after F5 the list cursor goes to the first selected item, so
+    a view following the cursor may now fly there.
+  - Icon key `30c5015d`: components of the folder (and of a search hit's subfolder), then the name.
+  - Noted, not a reachable bug: `NameIndex` keeps the first item of a 64-bit hash collision only, and its
+    `lookup_hash` has no linear fallback (its `find` has one).
 
 Small items, status (2026-11-28; these were small enough that each commit carries its own design in its message):
 - N2 done `a4172f2d`: the commented-out startup measurement (`trace.rs`, `main.rs`, `Root::new`, `open_window`,
