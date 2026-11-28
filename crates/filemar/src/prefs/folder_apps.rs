@@ -94,7 +94,7 @@ pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Win
     if d.folder_apps.found.is_none() && !d.folder_apps.looking {
         d.folder_apps.looking = true;
         let (platform, tx) = (Shared::get(cx).platform, d.tx.clone());
-        crate::dialogs::spawn_worker("folder-programs", move || {
+        crate::worker::spawn("folder-programs", move || {
             let _ = tx.unbounded_send(Msg::FolderPrograms(platform.folder_programs()));
         });
     }

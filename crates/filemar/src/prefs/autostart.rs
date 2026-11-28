@@ -56,7 +56,7 @@ impl OsSwitch {
 
     fn run(&self, job: impl FnOnce(&'static dyn Platform, &Path) -> Result<bool, String> + Send + 'static) {
         let (tx, platform, wrap) = (self.tx.clone(), self.platform, self.wrap);
-        crate::dialogs::spawn_worker("os-setting", move || {
+        crate::worker::spawn("os-setting", move || {
             let result = std::env::current_exe().map_err(|e| e.to_string()).and_then(|exe| job(platform, &exe));
             let _ = tx.unbounded_send(wrap(result));
         });

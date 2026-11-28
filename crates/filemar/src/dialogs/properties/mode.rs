@@ -2,7 +2,6 @@
 //! boxes follow at once; the changes reach the item one after another (a slow server answers the first before the
 //! next is sent, only the newest waiting one is kept), and an error puts back the bits the item last had.
 
-use super::super::spawn_worker;
 use super::{Msg, PageMsg, Properties, remote_fs};
 use gpui::Context;
 
@@ -99,7 +98,7 @@ impl Properties {
         let Some(page) = &self.page else { return };
         let (platform, tx, path, generation) =
             (self.platform, self.tx.clone(), self.paths[page.index].clone(), self.generation);
-        spawn_worker("chmod", move || {
+        crate::worker::spawn("chmod", move || {
             let result = match filemar_core::remote::RemotePath::parse(&path) {
                 Some(remote) => remote_fs(&remote).and_then(|fs| fs.set_mode(&remote.path, mode)),
                 None => crate::archive::require_local(&path).and_then(|local| platform.set_permissions(&local, mode)),

@@ -469,20 +469,18 @@ pub fn drop_into(drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App
         crate::ops::start(kind, drag.paths.to_vec(), Some(folder), &origin, cx);
         return;
     };
-    let (tx, rx) = futures::channel::oneshot::channel();
     prepared.keep();
-    let _ = std::thread::Builder::new().name("zip-drop".into()).spawn(move || {
-        let _ = tx.send(prepared.take());
-    });
-    root.update(cx, |_, cx| {
-        cx.spawn(async move |root, cx| {
-            let Ok(result) = rx.await else { return };
-            let _ = root.update(cx, |root, cx| match result {
-                Ok(paths) => crate::ops::start(OpKind::Copy, paths, Some(folder), &origin, cx),
-                Err(e) => root.show_message(filemar_core::tf!("common.cannot_extract_archive", e), true, cx),
-            });
-        })
-        .detach();
+    root.update(cx, move |_, cx| {
+        crate::worker::run(
+            cx,
+            "zip-drop",
+            move || prepared.take(),
+            move |root, result, cx| match result {
+                None => {}
+                Some(Ok(paths)) => crate::ops::start(OpKind::Copy, paths, Some(folder), &origin, cx),
+                Some(Err(e)) => root.show_message(filemar_core::tf!("common.cannot_extract_archive", e), true, cx),
+            },
+        );
     });
 }
 

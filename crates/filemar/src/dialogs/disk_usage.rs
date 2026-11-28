@@ -2,8 +2,8 @@
 //! (`treemap`). Clicking a folder zooms into it, the path above goes back up; "Show in list" opens the zoomed
 //! folder. Esc closes it.
 
+use super::pump;
 use super::treemap::{self, Cell};
-use super::{pump, spawn_worker};
 use crate::list::format;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
@@ -81,7 +81,7 @@ impl DiskUsage {
         });
         let control = Control::new();
         let (worker_control, worker_root) = (control.clone(), root.clone());
-        spawn_worker("disk-usage", move || {
+        crate::worker::spawn("disk-usage", move || {
             let reader = platform.dir_reader();
             let result = disk_usage::scan(&worker_root, reader.as_ref(), &worker_control, &mut |p| {
                 let _ = tx.unbounded_send(Msg::Progress(p));

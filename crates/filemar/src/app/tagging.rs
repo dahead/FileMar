@@ -113,8 +113,7 @@ impl Root {
         }
         let store = Shared::get(cx).platform.tags();
         let name = name.to_owned();
-        let (tx, rx) = futures::channel::oneshot::channel::<Tagged>();
-        crate::dialogs::spawn_worker("tagging", move || {
+        let work = move || -> Tagged {
             let (mut before, mut now, mut errors) = (Vec::new(), Vec::new(), Vec::new());
             for path in paths {
                 let result = store.read(&path).and_then(|old| {
@@ -133,14 +132,13 @@ impl Root {
                     Err(e) => errors.push((path, e.to_string())),
                 }
             }
-            let _ = tx.send((before, now, errors));
-        });
-        cx.spawn(async move |root, cx| {
-            if let Ok(done) = rx.await {
-                let _ = root.update(cx, |root, cx| root.tagged(done, cx));
+            (before, now, errors)
+        };
+        crate::worker::run(cx, "tagging", work, |root, done, cx| {
+            if let Some(done) = done {
+                root.tagged(done, cx);
             }
-        })
-        .detach();
+        });
     }
 
     /// A tagging worker is done: index, lists, undo step, errors in the status bar.
@@ -214,8 +212,7 @@ impl Root {
     fn rewrite_tag(&mut self, old: &str, new: Option<String>, cx: &mut Context<Self>) {
         let store = Shared::get(cx).platform.tags();
         let old = old.to_owned();
-        let (tx, rx) = futures::channel::oneshot::channel::<Tagged>();
-        crate::dialogs::spawn_worker("retag", move || {
+        let work = move || -> Tagged {
             let (mut now, mut errors) = (Vec::new(), Vec::new());
             for (path, _) in crate::tag_index::items_with(&old) {
                 let result = store.read(&path).and_then(|value| {
@@ -232,28 +229,25 @@ impl Root {
                     Err(e) => errors.push((path, e.to_string())),
                 }
             }
-            let _ = tx.send((Vec::new(), now, errors));
-        });
-        cx.spawn(async move |root, cx| {
-            if let Ok((_, now, errors)) = rx.await {
-                let _ = root.update(cx, |root, cx| {
-                    let paths: Vec<PathBuf> = now.iter().map(|(p, _)| p.clone()).collect();
-                    let index = &Shared::get(cx).tag_index;
-                    for (path, value) in now {
-                        index.send(crate::tag_index::Msg::Set(path, value));
-                    }
-                    root.follow_tags(&paths, cx);
-                    if let [(path, e), ..] = &errors[..] {
-                        let text = match errors.len() {
-                            1 => filemar_core::tf!("tags.could_not_tag", path.display(), e),
-                            n => filemar_core::tn!("tags.could_not_tag_items", n, n, e),
-                        };
-                        root.show_message(text, true, cx);
-                    }
-                });
+            (Vec::new(), now, errors)
+        };
+        crate::worker::run(cx, "retag", work, |root, result, cx| {
+            if let Some((_, now, errors)) = result {
+                let paths: Vec<PathBuf> = now.iter().map(|(p, _)| p.clone()).collect();
+                let index = &Shared::get(cx).tag_index;
+                for (path, value) in now {
+                    index.send(crate::tag_index::Msg::Set(path, value));
+                }
+                root.follow_tags(&paths, cx);
+                if let [(path, e), ..] = &errors[..] {
+                    let text = match errors.len() {
+                        1 => filemar_core::tf!("tags.could_not_tag", path.display(), e),
+                        n => filemar_core::tn!("tags.could_not_tag_items", n, n, e),
+                    };
+                    root.show_message(text, true, cx);
+                }
             }
-        })
-        .detach();
+        });
     }
 
     /// "New tag" / "Edit tag" was answered: the tag list takes the tag (renamed and recolored in place); a new tag

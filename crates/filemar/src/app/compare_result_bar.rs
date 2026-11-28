@@ -112,7 +112,7 @@ impl Root {
         cx.spawn_in(window, async move |root, cx| {
             let Ok(Ok(Some(path))) = chosen.await else { return };
             let (tx, rx) = futures::channel::oneshot::channel();
-            crate::dialogs::spawn_worker("compare-export", move || {
+            crate::worker::spawn("compare-export", move || {
                 let _ = tx.send(std::fs::write(&path, text).map(|()| path));
             });
             let Ok(written) = rx.await else { return };

@@ -43,7 +43,7 @@ pub fn export(d: &mut SettingsDialog, paths: Vec<String>, cx: &mut Context<Setti
                 return;
             }
         };
-        crate::dialogs::spawn_worker("favorites-export", move || {
+        crate::worker::spawn("favorites-export", move || {
             let text = format_path_list(paths.iter().map(String::as_str));
             let done = match std::fs::write(&path, text) {
                 Ok(()) => Done::Exported(path, paths.len()),
@@ -76,7 +76,7 @@ pub fn import(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
             let _ = tx.unbounded_send(Msg::Favorites(Done::Canceled));
             return;
         };
-        crate::dialogs::spawn_worker("favorites-import", move || {
+        crate::worker::spawn("favorites-import", move || {
             let done = match std::fs::read_to_string(&path) {
                 Ok(text) => Done::Imported(
                     parse_path_list(&text)
@@ -97,7 +97,7 @@ pub fn import(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
 pub fn import_system(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
     d.favorites.start();
     let (platform, tx) = (crate::shared::Shared::get(cx).platform, d.tx.clone());
-    crate::dialogs::spawn_worker("favorites-system", move || {
+    crate::worker::spawn("favorites-system", move || {
         let found = platform.system_pinned_folders();
         let favorites = found.iter().map(|p| Favorite::new(&p.to_string_lossy(), false)).collect();
         let _ = tx.unbounded_send(Msg::Favorites(Done::Imported(favorites)));

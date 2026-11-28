@@ -21,18 +21,11 @@ use std::path::{Path, PathBuf};
 
 /// Runs `work` on a worker; an error text it returns is shown in the window's status bar.
 pub(super) fn on_worker(name: &str, cx: &mut Context<Root>, work: impl FnOnce() -> Option<String> + Send + 'static) {
-    let (tx, rx) = futures::channel::oneshot::channel();
-    let _ = std::thread::Builder::new().name(name.into()).spawn(move || {
-        if let Some(error) = work() {
-            let _ = tx.send(error);
+    crate::worker::run(cx, name, work, |root, error, cx| {
+        if let Some(error) = error.flatten() {
+            root.show_message(error, true, cx);
         }
     });
-    cx.spawn(async move |root, cx| {
-        if let Ok(error) = rx.await {
-            let _ = root.update(cx, |root, cx| root.show_message(error, true, cx));
-        }
-    })
-    .detach();
 }
 
 fn extension(path: &Path) -> String {
@@ -93,16 +86,16 @@ impl Root {
         if platform.capabilities().open_with_dialog || self.fops.open_with.contains_key(&ext) {
             return;
         }
-        let (tx, rx) = futures::channel::oneshot::channel();
-        let _ = std::thread::Builder::new().name("open-with".into()).spawn(move || {
-            let _ = tx.send(sorted_apps(platform, &path));
-        });
-        cx.spawn(async move |root, cx| {
-            if let Ok(apps) = rx.await {
-                let _ = root.update(cx, |root, _| root.fops.open_with.insert(ext, apps));
-            }
-        })
-        .detach();
+        crate::worker::run(
+            cx,
+            "open-with",
+            move || sorted_apps(platform, &path),
+            |root, apps, _| {
+                if let Some(apps) = apps {
+                    root.fops.open_with.insert(ext, apps);
+                }
+            },
+        );
     }
 
     /// The "Open with" entries for the context menu when the applications are known: a submenu.
@@ -171,8 +164,7 @@ impl Root {
         let dir = list.folder().to_path_buf();
         let platform = Shared::get(cx).platform;
         let lnk = platform.capabilities().shell_links;
-        let (tx, rx) = futures::channel::oneshot::channel();
-        let _ = std::thread::Builder::new().name("create-link".into()).spawn(move || {
+        let work = move || {
             let mut created = Vec::new();
             let mut error = None;
             for (target, is_dir) in targets {
@@ -190,19 +182,16 @@ impl Root {
                     }
                 }
             }
-            let _ = tx.send((created, error));
+            (created, error)
+        };
+        crate::worker::run(cx, "create-link", work, |root, result, cx| {
+            let Some((created, error)) = result else { return };
+            let paths: Vec<&Path> = created.iter().map(PathBuf::as_path).collect();
+            root.reload_selecting(&paths, cx);
+            if let Some(error) = error {
+                root.show_message(error, true, cx);
+            }
         });
-        cx.spawn(async move |root, cx| {
-            let Ok((created, error)) = rx.await else { return };
-            let _ = root.update(cx, |root, cx| {
-                let paths: Vec<&Path> = created.iter().map(PathBuf::as_path).collect();
-                root.reload_selecting(&paths, cx);
-                if let Some(error) = error {
-                    root.show_message(error, true, cx);
-                }
-            });
-        })
-        .detach();
     }
 
     /// The system's context menu for the selection or the pane's row (or the shown folder) at the pointer ("Show
@@ -306,21 +295,15 @@ impl Root {
             if kind == OpKind::Copy {
                 // Extracted first, then copied (like a drop of ZIP items).
                 let items = paths;
-                let (tx, rx) = futures::channel::oneshot::channel();
-                let _ = std::thread::Builder::new().name("zip-copy".into()).spawn(move || {
-                    let _ = tx.send(crate::archive::materialize(&items).map_err(|e| e.to_string()));
+                let work = move || crate::archive::materialize(&items).map_err(|e| e.to_string());
+                crate::worker::run(cx, "zip-copy", work, |root, result, cx| match result {
+                    None => {}
+                    Some(Ok(paths)) => {
+                        let paths = paths.into_iter().map(PathBuf::from).collect();
+                        ops::start(OpKind::Copy, paths, Some(target), &root.id, cx);
+                    }
+                    Some(Err(e)) => root.show_message(tf!("common.cannot_extract_archive", e), true, cx),
                 });
-                cx.spawn(async move |root, cx| {
-                    let Ok(result) = rx.await else { return };
-                    let _ = root.update(cx, |root, cx| match result {
-                        Ok(paths) => {
-                            let paths = paths.into_iter().map(PathBuf::from).collect();
-                            ops::start(OpKind::Copy, paths, Some(target), &root.id, cx);
-                        }
-                        Err(e) => root.show_message(tf!("common.cannot_extract_archive", e), true, cx),
-                    });
-                })
-                .detach();
             } else {
                 let text = match crate::commands::Command::get(crate::commands::Cmd::Copy).shortcut_label() {
                     Some(keys) => tf!("app.archive_items_copy_key", keys),

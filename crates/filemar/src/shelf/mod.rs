@@ -177,28 +177,28 @@ pub fn check(cx: &mut App) {
         return;
     }
     let paths: Vec<PathBuf> = get(cx).items().iter().map(|i| i.path.clone()).collect();
-    let task = cx.background_executor().spawn(async move {
+    let work = move || {
         paths
             .into_iter()
             .filter(|p| !filemar_core::remote::is_remote(p) && std::fs::symlink_metadata(p).is_err())
             .collect::<HashSet<PathBuf>>()
-    });
-    cx.spawn(async move |cx| {
-        let missing = task.await;
-        cx.update(|cx| {
-            let (again, changed) = cx.update_global::<Status, _>(|s, _| {
-                s.running = false;
+    };
+    crate::worker::run_app(cx, "shelf-check", work, |missing, cx| {
+        let (again, changed) = cx.update_global::<Status, _>(|s, _| {
+            s.running = false;
+            // `None` (no thread): the missing items stay as they were.
+            let changed = missing.is_some_and(|missing| {
                 let changed = s.missing != missing;
                 s.missing = missing;
-                (std::mem::take(&mut s.again), changed)
+                changed
             });
-            if changed {
-                cx.refresh_windows();
-            }
-            if again {
-                check(cx);
-            }
+            (std::mem::take(&mut s.again), changed)
         });
-    })
-    .detach();
+        if changed {
+            cx.refresh_windows();
+        }
+        if again {
+            check(cx);
+        }
+    });
 }

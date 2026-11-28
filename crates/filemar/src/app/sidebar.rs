@@ -368,21 +368,15 @@ impl Root {
         if wanted.is_empty() {
             return;
         }
-        let (tx, rx) = futures::channel::oneshot::channel();
-        let _ = std::thread::Builder::new().name("folder-tree".into()).spawn(move || {
-            let read: Vec<_> = wanted.into_iter().map(|w| (w.read(reader.as_ref(), hidden), w.folder)).collect();
-            let _ = tx.send(read);
+        let work =
+            move || -> Vec<_> { wanted.into_iter().map(|w| (w.read(reader.as_ref(), hidden), w.folder)).collect() };
+        crate::worker::run(cx, "folder-tree", work, move |root, read, cx| {
+            let Some(read) = read else { return };
+            for (names, folder) in read {
+                root.chrome.sidebar.tree.apply_read(folder, names, batch);
+            }
+            cx.notify();
         });
-        cx.spawn(async move |root, cx| {
-            let Ok(read) = rx.await else { return };
-            let _ = root.update(cx, |root, cx| {
-                for (names, folder) in read {
-                    root.chrome.sidebar.tree.apply_read(folder, names, batch);
-                }
-                cx.notify();
-            });
-        })
-        .detach();
     }
 
     /// Gives the keyboard to the pane, starting at its first row (F6).

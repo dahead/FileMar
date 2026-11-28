@@ -7,7 +7,6 @@
 //! On success the window shows the share. filemar never stores the password: it goes to the system for this one
 //! call; "Remember" keeps the address and user (Windows with a drive letter: a persistent connection).
 
-use super::spawn_worker;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::dropdown::{DropdownSlot, choice_entries, dropdown};
@@ -140,22 +139,16 @@ impl ConnectServer {
         };
         // A persistent drive mapping is remembered by Windows itself; everything else in the settings.
         let remember = (self.remember && self.drive.is_none()).then(|| (typed, request.user.clone()));
-        let (tx, rx) = futures::channel::oneshot::channel();
-        spawn_worker("connect-server", move || {
-            let _ = tx.send(platform.connect_server(&request));
+        let work = move || platform.connect_server(&request);
+        crate::worker::run(cx, "connect-server", work, move |this, result, cx| {
+            let Some(result) = result else { return };
+            this.busy = false;
+            match result {
+                Ok(folder) => cx.emit(ConnectEvent::Connected { folder, remember: remember.clone() }),
+                Err(e) => this.error = Some(e.to_string()),
+            }
+            cx.notify();
         });
-        cx.spawn(async move |this, cx| {
-            let Ok(result) = rx.await else { return };
-            let _ = this.update(cx, |this, cx| {
-                this.busy = false;
-                match result {
-                    Ok(folder) => cx.emit(ConnectEvent::Connected { folder, remember: remember.clone() }),
-                    Err(e) => this.error = Some(e.to_string()),
-                }
-                cx.notify();
-            });
-        })
-        .detach();
         cx.notify();
     }
 
@@ -169,29 +162,22 @@ impl ConnectServer {
         };
         let typed = self.address.read(cx).text().trim().to_owned();
         let remember = self.remember.then(|| (typed, self.user.read(cx).text().trim().to_owned()));
-        let (tx, rx) = futures::channel::oneshot::channel();
-        spawn_worker("connect-server", move || {
-            let result =
-                filemar_remote::hub().login(&remote.server, &login).and_then(|_| crate::app::start_folder(remote));
-            let _ = tx.send(result);
+        let work =
+            move || filemar_remote::hub().login(&remote.server, &login).and_then(|_| crate::app::start_folder(remote));
+        crate::worker::run(cx, "connect-server", work, move |this, result, cx| {
+            let Some(result) = result else { return };
+            this.busy = false;
+            match result {
+                Ok(folder) => cx.emit(ConnectEvent::Connected { folder, remember: remember.clone() }),
+                Err(e) => match filemar_remote::problem(&e) {
+                    Some(filemar_remote::Problem::UnknownHostKey { algorithm, fingerprint }) => {
+                        this.host_key = Some((algorithm.clone(), fingerprint.clone()));
+                    }
+                    _ => this.error = Some(e.to_string()),
+                },
+            }
+            cx.notify();
         });
-        cx.spawn(async move |this, cx| {
-            let Ok(result) = rx.await else { return };
-            let _ = this.update(cx, |this, cx| {
-                this.busy = false;
-                match result {
-                    Ok(folder) => cx.emit(ConnectEvent::Connected { folder, remember: remember.clone() }),
-                    Err(e) => match filemar_remote::problem(&e) {
-                        Some(filemar_remote::Problem::UnknownHostKey { algorithm, fingerprint }) => {
-                            this.host_key = Some((algorithm.clone(), fingerprint.clone()));
-                        }
-                        _ => this.error = Some(e.to_string()),
-                    },
-                }
-                cx.notify();
-            });
-        })
-        .detach();
         cx.notify();
     }
 

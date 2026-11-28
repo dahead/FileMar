@@ -3,7 +3,6 @@
 //! on the target, exclude patterns (one per line), and "Preview": a dry run on a worker that counts the files to send and to
 //! delete. Save stores the pair; the dialog checks the input while typing and names what is missing.
 
-use super::spawn_worker;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
@@ -137,21 +136,15 @@ impl SyncPairDialog {
         self.runs += 1;
         let run = self.runs;
         self.preview = Preview::Running(run);
-        let (tx, rx) = futures::channel::oneshot::channel();
-        spawn_worker("rsync-preview", move || {
-            let _ = tx.send(crate::sync::job::dry_run(platform, &program, &pair, rsync.style));
+        let work = move || crate::sync::job::dry_run(platform, &program, &pair, rsync.style);
+        crate::worker::run(cx, "rsync-preview", work, move |this, result, cx| {
+            let Some(result) = result else { return };
+            // Only the newest run's result: an older one counted with other options (`--delete` off).
+            if matches!(this.preview, Preview::Running(r) if r == run) {
+                this.preview = Preview::Done(result);
+            }
+            cx.notify();
         });
-        cx.spawn(async move |this, cx| {
-            let Ok(result) = rx.await else { return };
-            let _ = this.update(cx, |this, cx| {
-                // Only the newest run's result: an older one counted with other options (`--delete` off).
-                if matches!(this.preview, Preview::Running(r) if r == run) {
-                    this.preview = Preview::Done(result);
-                }
-                cx.notify();
-            });
-        })
-        .detach();
         cx.notify();
     }
 

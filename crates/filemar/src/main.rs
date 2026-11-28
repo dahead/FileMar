@@ -52,6 +52,7 @@ mod update;
 mod watch;
 mod widgets;
 mod windows;
+mod worker;
 
 use filemar_core::machine::MachineCache;
 use filemar_core::session::Session;

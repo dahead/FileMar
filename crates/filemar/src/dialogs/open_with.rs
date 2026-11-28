@@ -2,7 +2,7 @@
 //! the desktop entries, read on a worker), the default one first and selected; Up/Down choose, Enter or a double
 //! click opens, Esc cancels.
 
-use super::{DialogEvent, spawn_worker};
+use super::DialogEvent;
 use crate::shared::Shared;
 use crate::theme::{metrics as m, mix};
 use crate::widgets::controls::{self, on_accent};
@@ -13,7 +13,7 @@ use filemar_core::tf;
 use filemar_platform::{AppInfo, ParentWindow, Platform};
 use gpui::{
     App, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ParentElement as _, Render, ScrollHandle, StatefulInteractiveElement as _, Styled as _, Task, Window, div,
+    ParentElement as _, Render, ScrollHandle, StatefulInteractiveElement as _, Styled as _, Window, div,
     prelude::FluentBuilder as _, px,
 };
 use std::path::PathBuf;
@@ -28,7 +28,6 @@ pub struct OpenWith {
     /// The list's scroll position: Up / Down keep the selected application in view.
     scroll: ScrollHandle,
     focus: FocusHandle,
-    _task: Task<()>,
 }
 
 impl EventEmitter<DialogEvent> for OpenWith {}
@@ -46,29 +45,26 @@ impl OpenWith {
         notify: Option<crate::remote_files::Notify>,
         cx: &mut Context<Self>,
     ) -> Self {
-        let (tx, rx) = futures::channel::oneshot::channel();
         let file = path.clone();
-        spawn_worker("open-with", move || {
+        let work = move || {
             let mut apps = platform.apps_for(&file);
             apps.sort_by_key(|a| (!a.is_default, a.name.to_lowercase()));
-            let _ = tx.send(apps);
-        });
-        let task = cx.spawn(async move |this, cx| {
-            let Ok(apps) = rx.await else { return };
-            let _ = this.update(cx, |this, cx| {
-                this.apps = Some(apps);
-                cx.notify();
-            });
+            apps
+        };
+        crate::worker::run(cx, "open-with", work, |this, apps, cx| {
+            let Some(apps) = apps else { return };
+            this.apps = Some(apps);
+            cx.notify();
         });
         let scroll = ScrollHandle::new();
-        OpenWith { platform, path, notify, apps: None, selected: 0, scroll, focus: cx.focus_handle(), _task: task }
+        OpenWith { platform, path, notify, apps: None, selected: 0, scroll, focus: cx.focus_handle() }
     }
 
     /// Opens the file with application `index` (on a worker) and closes the dialog.
     fn open(&mut self, index: usize, cx: &mut Context<Self>) {
         let Some(app) = self.apps.as_ref().and_then(|a| a.get(index)).cloned() else { return };
         let (platform, path, notify) = (self.platform, self.path.clone(), self.notify.clone());
-        spawn_worker("open-with", move || {
+        crate::worker::spawn("open-with", move || {
             let opened = crate::remote_files::open_path(&path, notify.as_ref())
                 .and_then(|local| platform.open_with(&local, Some(&app), ParentWindow(0)));
             if let Err(e) = opened {

@@ -92,16 +92,12 @@ impl Root {
     /// Goes to typed (or pasted) paths once a worker found out where they lead (they may be on a slow drive): the
     /// first in this tab, the others in new tabs behind it.
     fn go_typed(&mut self, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
-        let (tx, rx) = futures::channel::oneshot::channel();
-        let _ = std::thread::Builder::new().name("address".into()).spawn(move || {
-            let _ = tx.send(paths.into_iter().map(|p| (p.clone(), typed::probe(p))).collect::<Vec<_>>());
-        });
+        let work = move || paths.into_iter().map(|p| (p.clone(), typed::probe(p))).collect::<Vec<_>>();
         let tab = self.tabs.active_tab().id;
-        cx.spawn_in(window, async move |root, cx| {
-            let Ok(targets) = rx.await else { return };
-            let _ = root.update_in(cx, |root, window, cx| root.typed_arrived(tab, targets, window, cx));
-        })
-        .detach();
+        crate::worker::run_in(window, cx, "address", work, move |root, targets, window, cx| {
+            let Some(targets) = targets else { return };
+            root.typed_arrived(tab, targets, window, cx);
+        });
     }
 
     fn typed_arrived(
@@ -173,22 +169,17 @@ impl Root {
             return;
         }
         let platform = Shared::get(cx).platform;
-        let (tx, rx) = futures::channel::oneshot::channel();
-        let _ = std::thread::Builder::new().name("clipboard".into()).spawn(move || {
-            let clip = match platform.clipboard_files() {
-                Ok(Some(files)) if files.paths.len() == 1 && files.paths[0].is_dir() => {
-                    Clip::Folder(files.paths[0].clone())
-                }
-                Ok(Some(files)) if !files.paths.is_empty() => select_in_folder(&files.paths),
-                _ => Clip::Text,
-            };
-            let _ = tx.send(clip);
+        let work = move || match platform.clipboard_files() {
+            Ok(Some(files)) if files.paths.len() == 1 && files.paths[0].is_dir() => {
+                Clip::Folder(files.paths[0].clone())
+            }
+            Ok(Some(files)) if !files.paths.is_empty() => select_in_folder(&files.paths),
+            _ => Clip::Text,
+        };
+        crate::worker::run_in(window, cx, "clipboard", work, |root, clip, window, cx| {
+            let Some(clip) = clip else { return };
+            root.clip_arrived(clip, window, cx);
         });
-        cx.spawn_in(window, async move |root, cx| {
-            let Ok(clip) = rx.await else { return };
-            let _ = root.update_in(cx, |root, window, cx| root.clip_arrived(clip, window, cx));
-        })
-        .detach();
     }
 
     fn clip_arrived(&mut self, clip: Clip, window: &mut Window, cx: &mut Context<Self>) {

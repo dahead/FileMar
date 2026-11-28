@@ -233,8 +233,7 @@ const START_WAIT: Duration = Duration::from_secs(15);
 fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, cx: &mut App) {
     use filemar_core::update;
     INSTALLING.store(true, Ordering::Relaxed);
-    let (tx, rx) = futures::channel::oneshot::channel::<Option<String>>();
-    crate::dialogs::spawn_worker("update-start", move || {
+    let work = move || -> Option<String> {
         let (marker, old) = (update::started_marker(&exe), update::sibling(&exe, ".old"));
         let until = Instant::now() + START_WAIT;
         let failure = loop {
@@ -258,20 +257,16 @@ fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, c
         }
         // Removed here, never by the new program: its cleanup could take it away before this loop sees it.
         let _ = std::fs::remove_file(&marker);
-        let _ = tx.send(failure);
+        failure
+    };
+    crate::worker::run_app(cx, "update-start", work, |failure, cx| match failure.flatten() {
+        None => quit(cx),
+        Some(reason) => {
+            INSTALLING.store(false, Ordering::Relaxed);
+            remove_handoff(&Shared::get(cx).config_dir);
+            let message = filemar_core::tf!("app.new_version_did_not_start", reason);
+            Shared::get(cx).update.install_failed(message);
+            cx.refresh_windows();
+        }
     });
-    cx.spawn(async move |cx| {
-        let failure = rx.await.unwrap_or(None);
-        cx.update(|cx| match failure {
-            None => quit(cx),
-            Some(reason) => {
-                INSTALLING.store(false, Ordering::Relaxed);
-                remove_handoff(&Shared::get(cx).config_dir);
-                let message = filemar_core::tf!("app.new_version_did_not_start", reason);
-                Shared::get(cx).update.install_failed(message);
-                cx.refresh_windows();
-            }
-        });
-    })
-    .detach();
 }

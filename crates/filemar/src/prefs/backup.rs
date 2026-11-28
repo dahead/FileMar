@@ -119,7 +119,7 @@ impl Backup {
                 Ok(Err(e)) => return send(&tx, dialog_failed(e)),
                 _ => return send(&tx, Done::Canceled),
             };
-            crate::dialogs::spawn_worker("settings-export", move || {
+            crate::worker::spawn("settings-export", move || {
                 let done = match settings.export(&path) {
                     Ok(()) => Done::Exported(path),
                     Err(e) => Done::Failed(e.to_string()),
@@ -149,7 +149,7 @@ impl Backup {
                 _ => None,
             };
             let Some(path) = path else { return send(&tx, Done::Canceled) };
-            crate::dialogs::spawn_worker("settings-import", move || {
+            crate::worker::spawn("settings-import", move || {
                 let done = match Settings::import(&path, case) {
                     Ok((settings, dropped)) => Done::Read(Box::new(settings), path, dropped),
                     Err(e) => Done::Failed(e.to_string()),
@@ -171,7 +171,7 @@ impl Backup {
         let Some(Replace(settings, path, _)) = self.question.take() else { return };
         self.running = true;
         let copy = Shared::get(cx).config_dir.join(BEFORE_IMPORT);
-        crate::dialogs::spawn_worker("settings-import", move || {
+        crate::worker::spawn("settings-import", move || {
             // No copy, no import: the current settings would be gone for good.
             let done = match current.export(&copy) {
                 Ok(()) => Done::Imported(settings, path, copy),
@@ -227,7 +227,7 @@ pub fn folder_rows(r: &mut Rows, cx: &mut Context<SettingsDialog>) {
             // filemar's own settings folder.
             let dir = filemar_core::place::LocalPath::from_system(config_dir.clone());
             // Opening may start another program: keep it off the UI thread.
-            crate::dialogs::spawn_worker("open-config", move || {
+            crate::worker::spawn("open-config", move || {
                 if let Err(e) = platform.open(&dir, ParentWindow(0)) {
                     crate::notice::error(tf!("common.cannot_open", dir.display(), e));
                 }

@@ -137,7 +137,7 @@ impl Root {
         let (control, progress, cache) = (Control::new(), Arc::new(Progress::default()), self.compare.contents.clone());
         let (tx, rx) = futures::channel::oneshot::channel();
         let (worker_control, worker_progress) = (control.clone(), progress.clone());
-        crate::dialogs::spawn_worker("compare", move || {
+        crate::worker::spawn("compare", move || {
             let _ = tx.send(super::compare_work::run(job, &worker_control, &worker_progress, &cache));
         });
         let task = cx.spawn(async move |root, cx| {

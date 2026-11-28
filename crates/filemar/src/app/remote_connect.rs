@@ -20,18 +20,12 @@ impl Root {
     ) -> bool {
         let Some(remote) = ServerAddress::parse(address).ok().and_then(|a| a.remote(user)) else { return false };
         let (address, user) = (address.to_owned(), user.to_owned());
-        let (tx, rx) = futures::channel::oneshot::channel();
-        let _ = std::thread::Builder::new().name("connect-server".into()).spawn(move || {
-            let _ = tx.send(start_folder(remote).map_err(|e| e.to_string()));
+        let work = move || start_folder(remote).map_err(|e| e.to_string());
+        crate::worker::run_in(window, cx, "connect-server", work, |root, result, window, cx| match result {
+            None => {}
+            Some(Ok(folder)) => root.go(folder, cx),
+            Some(Err(_)) => root.open_connect_server(Some((address, user)), window, cx),
         });
-        cx.spawn_in(window, async move |root, cx| {
-            let Ok(result) = rx.await else { return };
-            let _ = root.update_in(cx, |root, window, cx| match result {
-                Ok(folder) => root.go(folder, cx),
-                Err(_) => root.open_connect_server(Some((address, user)), window, cx),
-            });
-        })
-        .detach();
         true
     }
 }

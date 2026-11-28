@@ -67,18 +67,14 @@ impl Root {
         if sources.is_empty() {
             return;
         }
-        let (tx, rx) = futures::channel::oneshot::channel();
-        crate::dialogs::spawn_worker("archive name", move || {
+        let work = move || {
             let target = archive::archive_name(&dir, &sources, ArchiveFormat::Zip);
-            let _ = tx.send((sources, target));
+            (sources, target)
+        };
+        crate::worker::run(cx, "archive name", work, |root, result, cx| {
+            let Some((sources, target)) = result else { return };
+            let spec = JobSpec::Compress { sources, target, format: ArchiveFormat::Zip, level: None };
+            ops::start_job(spec, ConflictPolicy::Ask, &root.id, cx);
         });
-        cx.spawn(async move |root, cx| {
-            let Ok((sources, target)) = rx.await else { return };
-            let _ = root.update(cx, |root, cx| {
-                let spec = JobSpec::Compress { sources, target, format: ArchiveFormat::Zip, level: None };
-                ops::start_job(spec, ConflictPolicy::Ask, &root.id, cx);
-            });
-        })
-        .detach();
     }
 }

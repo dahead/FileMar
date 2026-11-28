@@ -53,26 +53,19 @@ impl Root {
             return;
         }
         let platform = Shared::get(cx).platform;
-        let (tx, rx) = futures::channel::oneshot::channel::<String>();
-        let _ = std::thread::Builder::new().name("clipboard".into()).spawn(move || {
+        let work = move || {
             let paths: Vec<PathBuf> = match crate::archive::materialize(&paths) {
                 Ok(paths) => paths.into_iter().map(PathBuf::from).collect(),
-                Err(e) => {
-                    let _ = tx.send(tf!("common.cannot_extract_archive", e));
-                    return;
-                }
+                Err(e) => return Some(tf!("common.cannot_extract_archive", e)),
             };
-            if let Err(e) = platform.set_clipboard_files(&paths, cut) {
-                let _ = tx.send(tf!("clipboard.could_not_use_clipboard", e));
+            platform.set_clipboard_files(&paths, cut).err().map(|e| tf!("clipboard.could_not_use_clipboard", e))
+        };
+        crate::worker::run_in(window, cx, "clipboard", work, |root, error, _, cx| {
+            // `None` when it worked.
+            if let Some(error) = error.flatten() {
+                root.show_message(error, true, cx);
             }
         });
-        cx.spawn_in(window, async move |root, cx| {
-            // Nothing is sent when it worked (the sender is dropped).
-            if let Ok(error) = rx.await {
-                let _ = root.update(cx, |root, cx| root.show_message(error, true, cx));
-            }
-        })
-        .detach();
     }
 
     /// Ctrl+V: pastes the files on the clipboard into `into` (default: the shown folder).
@@ -95,23 +88,17 @@ impl Root {
         }
         self.fops.clip_reading = true;
         let platform = Shared::get(cx).platform;
-        let (tx, rx) = futures::channel::oneshot::channel();
-        let _ = std::thread::Builder::new().name("clipboard".into()).spawn(move || {
-            let _ = tx.send(platform.clipboard_files().map_err(|e| e.to_string()));
+        let work = move || platform.clipboard_files().map_err(|e| e.to_string());
+        crate::worker::run_in(window, cx, "clipboard", work, move |root, files, _, cx| {
+            let files = files.unwrap_or_else(|| Err(t("clipboard.read_failed").to_owned()));
+            root.fops.clip_reading = false;
+            match files {
+                Ok(Some(files)) if !files.paths.is_empty() => root.paste_files(files, target, cx),
+                Ok(_) if !paste_into && root.paste_content(cx) => {}
+                Ok(_) => root.show_message(t("clipboard.there_no_files_clipboard").to_owned(), true, cx),
+                Err(e) => root.show_message(tf!("clipboard.read_failed_error", e), true, cx),
+            }
         });
-        cx.spawn_in(window, async move |root, cx| {
-            let files = rx.await.unwrap_or_else(|_| Err(t("clipboard.read_failed").to_owned()));
-            let _ = root.update(cx, |root, cx| {
-                root.fops.clip_reading = false;
-                match files {
-                    Ok(Some(files)) if !files.paths.is_empty() => root.paste_files(files, target, cx),
-                    Ok(_) if !paste_into && root.paste_content(cx) => {}
-                    Ok(_) => root.show_message(t("clipboard.there_no_files_clipboard").to_owned(), true, cx),
-                    Err(e) => root.show_message(tf!("clipboard.read_failed_error", e), true, cx),
-                }
-            });
-        })
-        .detach();
     }
 
     /// The selected folder, when exactly one item is selected and it is a folder ("Paste into folder").

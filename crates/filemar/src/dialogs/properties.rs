@@ -7,7 +7,7 @@
 
 mod mode;
 
-use super::{DialogEvent, pump, spawn_worker};
+use super::{DialogEvent, pump};
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::control::Control;
 use filemar_core::folder_sizes::{self, FolderSize};
@@ -141,7 +141,9 @@ impl Properties {
         let (tx, task) = pump(cx, Self::apply);
         let control = Control::new();
         let (worker_tx, worker_paths, worker_control) = (tx.clone(), paths.clone(), control.clone());
-        spawn_worker("properties", move || read_all(platform, worker_paths, volumes, worker_control, worker_tx));
+        crate::worker::spawn("properties", move || {
+            read_all(platform, worker_paths, volumes, worker_control, worker_tx)
+        });
         let single = paths.len() == 1;
         let mut this = Properties {
             platform,
@@ -217,7 +219,7 @@ impl Properties {
             let (platform, tx, path, worker_control) =
                 (self.platform, self.tx.clone(), self.paths[index].clone(), control.clone());
             let (generation, volume) = (self.generation, self.volumes);
-            spawn_worker("properties-item", move || {
+            crate::worker::spawn("properties-item", move || {
                 read_page(platform, &path, volume, generation, &worker_control, &tx)
             });
             Page {
@@ -275,7 +277,7 @@ impl Properties {
         page.hash = Hash::Running(0, control.clone());
         let (tx, path, algorithm, generation, run) =
             (self.tx.clone(), self.paths[page.index].clone(), self.hash_algorithm, self.generation, page.hash_run);
-        spawn_worker("file-hash", move || {
+        crate::worker::spawn("file-hash", move || {
             let mut last = Instant::now();
             let send = |msg| {
                 let _ = tx.unbounded_send(Msg::Page(generation, msg));

@@ -4,7 +4,6 @@
 //! up on a worker); Save stays disabled with the reason beside it until everything fits. The look is in
 //! `saved_search_view.rs`.
 
-use super::spawn_worker;
 use crate::shared::Shared;
 use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::number_field::{NumberEvent, NumberField};
@@ -160,21 +159,15 @@ impl SavedSearchDialog {
         if text.is_empty() || filemar_core::remote::is_remote(std::path::Path::new(&text)) {
             return;
         }
-        let (tx, rx) = futures::channel::oneshot::channel();
         let path = PathBuf::from(&text);
-        spawn_worker("saved-search-folder", move || {
-            let _ = tx.send(std::fs::metadata(&path).is_ok_and(|m| m.is_dir()));
+        let work = move || std::fs::metadata(&path).is_ok_and(|m| m.is_dir());
+        crate::worker::run(cx, "saved-search-folder", work, move |this, exists, cx| {
+            let Some(exists) = exists else { return };
+            if this.checked.0 == text {
+                this.checked.1 = if exists { FolderState::Exists } else { FolderState::Missing };
+                cx.notify();
+            }
         });
-        cx.spawn(async move |this, cx| {
-            let Ok(exists) = rx.await else { return };
-            let _ = this.update(cx, |this, cx| {
-                if this.checked.0 == text {
-                    this.checked.1 = if exists { FolderState::Exists } else { FolderState::Missing };
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
     }
 
     /// A size field's limit: `Ok(None)` when empty, `Err` when it is not a whole number.

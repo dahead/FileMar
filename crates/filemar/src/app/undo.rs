@@ -46,25 +46,20 @@ impl Root {
     fn revert(&mut self, entry: UndoEntry, redo: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.fops.undo_running = true;
         let platform = Shared::get(cx).platform;
-        let (tx, rx) = futures::channel::oneshot::channel();
         let name = if redo { "redo" } else { "undo" };
-        let _ = std::thread::Builder::new().name(name.into()).spawn(move || {
+        let work = move || {
             let (attrs, tags) = (platform.attributes(), platform.tags());
             let stores = undo::Stores { attrs: &*attrs, tags: &*tags };
             let reverted = undo::undo(&entry, platform.path_case(), &platform.trash(), &platform.files(), stores, None);
-            let _ = tx.send((entry, reverted));
+            (entry, reverted)
+        };
+        crate::worker::run_in(window, cx, name, work, move |root, result, _, cx| {
+            root.fops.undo_running = false;
+            if let Some((entry, reverted)) = result {
+                root.reverted(entry, reverted, redo, cx);
+            }
+            cx.notify();
         });
-        cx.spawn_in(window, async move |root, cx| {
-            let result = rx.await;
-            let _ = root.update(cx, |root, cx| {
-                root.fops.undo_running = false;
-                if let Ok((entry, reverted)) = result {
-                    root.reverted(entry, reverted, redo, cx);
-                }
-                cx.notify();
-            });
-        })
-        .detach();
     }
 
     fn reverted(&mut self, entry: UndoEntry, reverted: undo::Reverted, redo: bool, cx: &mut Context<Self>) {

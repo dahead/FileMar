@@ -3,14 +3,13 @@
 //! computed on the UI thread from names in memory (no I/O); the renames run on a worker and come back as one
 //! [`RenameOutcome::Done`] for the undo stack. The drawing is in `rename_view`.
 
-use super::spawn_worker;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
 
 use filemar_core::i18n::t;
 use filemar_core::rename::{self, FolderContext, RenameOptions, RenamePreview, RenameResult, RenameSource};
 use filemar_platform::Platform;
-use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Task, Window};
+use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Window};
 use std::collections::HashSet;
 use std::path::PathBuf;
 
@@ -34,7 +33,6 @@ pub struct BatchRename {
     computed: Option<RenameOptions>,
     pub(super) previews: Vec<RenamePreview>,
     pub(crate) running: bool,
-    _task: Option<Task<()>>,
     pub(super) search: Entity<TextInput>,
     pub(super) replace: Entity<TextInput>,
     pub(super) pattern: Entity<TextInput>,
@@ -131,7 +129,6 @@ impl BatchRename {
             computed: None,
             previews: Vec::new(),
             running: false,
-            _task: None,
             search,
             replace,
             pattern,
@@ -185,20 +182,19 @@ impl BatchRename {
             .filter(|r| r.is_change())
             .map(|r| (r.old.clone().into(), r.new.clone().into()))
             .collect();
-        let (tx, rx) = futures::channel::oneshot::channel();
         let folder = self.folder.clone();
         let case = self.platform.path_case();
-        spawn_worker("batch-rename", move || {
-            let _ = tx.send(rename::execute(&folder, &pairs, case));
-        });
-        self.running = true;
-        self._task = Some(cx.spawn(async move |this, cx| {
-            let Ok(result) = rx.await else { return };
-            let _ = this.update(cx, |this, cx| {
+        crate::worker::run(
+            cx,
+            "batch-rename",
+            move || rename::execute(&folder, &pairs, case),
+            |this, result, cx| {
+                let Some(result) = result else { return };
                 let (folder, options) = (this.folder.clone(), this.options.clone());
                 cx.emit(RenameOutcome::Done { folder, result, options });
-            });
-        }));
+            },
+        );
+        self.running = true;
         cx.notify();
     }
 }

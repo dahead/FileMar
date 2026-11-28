@@ -221,28 +221,19 @@ impl Root {
             return;
         }
         let case_only = platform.path_case().eq(&new, original);
-        let (tx, rx) = futures::channel::oneshot::channel();
         let (at, from, old, to) = (folder.clone(), path.to_path_buf(), original.to_owned(), new.clone());
-        let spawned = std::thread::Builder::new().name("rename".into()).spawn(move || {
-            let _ = tx.send(crate::ops::rename::rename_item(&at, &from, &old, &to, case_only));
-        });
-        if spawned.is_err() {
-            return;
-        }
+        let work = move || crate::ops::rename::rename_item(&at, &from, &old, &to, case_only);
         let old = original.to_owned();
-        cx.spawn(async move |root, cx| {
-            let Ok(result) = rx.await else { return };
-            let _ = root.update(cx, |root, cx| match result {
-                Ok(()) => {
-                    let entry = UndoEntry::Rename { folder: folder.clone(), pairs: vec![(old.into(), new.into())] };
-                    root.record_undo(entry, cx);
-                    root.refresh_folders(&[folder], cx);
-                    cx.refresh_windows();
-                }
-                Err(e) => root.show_message(e.to_string(), true, cx),
-            });
-        })
-        .detach();
+        crate::worker::run(cx, "rename", work, |root, result, cx| match result {
+            None => {}
+            Some(Ok(())) => {
+                let entry = UndoEntry::Rename { folder: folder.clone(), pairs: vec![(old.into(), new.into())] };
+                root.record_undo(entry, cx);
+                root.refresh_folders(&[folder], cx);
+                cx.refresh_windows();
+            }
+            Some(Err(e)) => root.show_message(e.to_string(), true, cx),
+        });
     }
 
     /// Delete for a tag's or saved search's `row`: a saved search goes (undoable), a tag asks first. A folder or

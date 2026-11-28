@@ -26,22 +26,17 @@ pub enum VolumeOp {
 impl Root {
     pub(super) fn volume_op(&mut self, op: VolumeOp, cx: &mut Context<Self>) {
         let platform = Shared::get(cx).platform;
-        let (tx, rx) = futures::channel::oneshot::channel();
         let job = op.clone();
-        let _ = std::thread::Builder::new().name("volume".into()).spawn(move || {
-            let result = match &job {
-                VolumeOp::Mount(device) => platform.mount(device).map(Some),
-                VolumeOp::Unmount(path) => platform.unmount(path).map(|()| None),
-                VolumeOp::Eject(path) => platform.eject(path).map(|()| None),
-            };
-            let _ = tx.send(result);
-        });
+        let work = move || match &job {
+            VolumeOp::Mount(device) => platform.mount(device).map(Some),
+            VolumeOp::Unmount(path) => platform.unmount(path).map(|()| None),
+            VolumeOp::Eject(path) => platform.eject(path).map(|()| None),
+        };
         let tab = self.tabs.active_tab().id;
-        cx.spawn(async move |root, cx| {
-            let Ok(result) = rx.await else { return };
-            let _ = root.update(cx, |root, cx| root.volume_done(op, tab, result, cx));
-        })
-        .detach();
+        crate::worker::run(cx, "volume", work, move |root, result, cx| {
+            let Some(result) = result else { return };
+            root.volume_done(op, tab, result, cx);
+        });
     }
 
     /// `tab`: the tab that was active when the operation started.
