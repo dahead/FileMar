@@ -5,15 +5,12 @@
 use futures::channel::oneshot;
 use gpui::{App, Context, Window};
 
-/// Starts `work` on a thread named `name`. A thread that cannot start is logged; its receiver then ends at once.
+/// Starts `work` on a thread named `name`. A thread that cannot start is told; its receiver then ends at once.
 fn start<T: Send + 'static>(name: &str, work: impl FnOnce() -> T + Send + 'static) -> oneshot::Receiver<T> {
     let (tx, rx) = oneshot::channel();
-    let started = std::thread::Builder::new().name(name.into()).spawn(move || {
+    spawn(name, move || {
         let _ = tx.send(work());
     });
-    if let Err(e) = started {
-        eprintln!("filemar: cannot start the {name} thread: {e}");
-    }
     rx
 }
 
@@ -65,7 +62,7 @@ pub fn run_app<T: Send + 'static>(
 }
 
 /// Runs `job` on a thread named `name` whose results go their own way (a dialog's message channel). A thread that
-/// cannot start is told to the user; returns whether it started.
+/// cannot start is told to the user and logged; returns whether it started.
 pub fn spawn(name: &str, job: impl FnOnce() + Send + 'static) -> bool {
     match std::thread::Builder::new().name(name.into()).spawn(job) {
         Ok(_) => true,
