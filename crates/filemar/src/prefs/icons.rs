@@ -1,7 +1,7 @@
 //! Line icons of the settings pages in the page list, drawn with the pen like the command bar's glyphs, so they
 //! follow the theme's text color.
 
-use super::Page;
+use super::page::Page;
 use crate::theme::metrics as m;
 use crate::toolbar::glyphs::{self, Glyph};
 use crate::widgets::pen::{self, Pen};

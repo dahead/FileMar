@@ -10,7 +10,7 @@ use gpui::{FontWeight, ParentElement as _, Styled as _, div, px};
 const BUILD: &str = env!("FILEMAR_BUILD");
 
 pub(super) fn rows(r: &mut Rows, renderer: &str) {
-    let p = r.p;
+    let p = r.p();
     let name = filemar_core::APP_NAME;
     let version = filemar_core::VERSION;
     if r.visible(&[name, version, t("prefs.fast_lightweight_file_manager")]) {

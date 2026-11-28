@@ -3,7 +3,7 @@
 //! tab commands in their window (in another process through a peer request), so every tab bar shows them at once.
 
 use super::Root;
-use crate::prefs::groups::{GroupCmd, GroupHost, WindowInfo};
+use crate::prefs::{GroupCmd, GroupHost, WindowInfo};
 use crate::tabs::menu::TabCmd;
 use crate::window_list::Windows;
 use gpui::App;

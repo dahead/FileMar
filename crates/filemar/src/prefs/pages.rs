@@ -2,8 +2,8 @@
 //! choices that are also commands (themes, menu bar) come from the command registry, so menus and settings always
 //! use the same words.
 
-use super::SettingsDialog;
-use super::autostart::OsSwitch;
+use super::dialog::SettingsDialog;
+use super::parts::os_switch::OsSwitch;
 use super::rows::{Rows, update_settings};
 use super::theme_card::theme_card;
 use crate::commands::{Cmd, Command};
@@ -18,7 +18,7 @@ use gpui::{
     prelude::FluentBuilder as _, px,
 };
 
-pub(super) const THEMES: [Theme; 11] = [
+pub(crate) const THEMES: [Theme; 11] = [
     Theme::System,
     Theme::Light,
     Theme::Dark,
@@ -32,15 +32,17 @@ pub(super) const THEMES: [Theme; 11] = [
     Theme::Miami,
 ];
 
-pub(super) fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
+pub(crate) fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
     r.section(t("prefs.startup_background"));
     r.toggle(t("prefs.restore_open_windows_tabs"), "", s.restore_tabs, |s, v| s.restore_tabs = v);
     let label = t("prefs.start_filemar_when_sign");
-    os_switch(r, &d.autostart, label, "", t("prefs.could_not_change_autostart"), |d| &mut d.autostart, cx);
+    let state = &d.parts().os.autostart;
+    os_switch(r, state, label, "", t("prefs.could_not_change_autostart"), |d| &mut d.parts_mut().os.autostart, cx);
     background(r, s);
     let label = t("prefs.open_folders_filemar");
     let help = t("prefs.folders_drives_open_filemar");
-    os_switch(r, &d.default_fm, label, help, t("prefs.could_not_change_folder"), |d| &mut d.default_fm, cx);
+    let state = &d.parts().os.default_fm;
+    os_switch(r, state, label, help, t("prefs.could_not_change_folder"), |d| &mut d.parts_mut().os.default_fm, cx);
 
     r.section(t("prefs.language"));
     let system = Language::from_code(Shared::get(cx).system_language()).native_name();
@@ -68,13 +70,13 @@ fn theme_name(theme: Theme) -> &'static str {
     })
 }
 
-pub(super) fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(crate) fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.theme"));
     let names: Vec<&str> = THEMES.iter().map(|&th| theme_name(th)).collect();
     let mut texts = names.clone();
     texts.extend([t("common.theme"), t("prefs.colors")]);
     if r.visible(&texts) {
-        let p = r.p;
+        let p = r.p();
         let mut cards = div().flex().flex_wrap().gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S));
         for (&th, name) in THEMES.iter().zip(&names) {
             cards = cards.child(theme_card(th, name, s.theme == th, p).on_click(move |_, _, cx| {
@@ -106,7 +108,7 @@ pub(super) fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDi
 }
 
 /// Motion and rendering (Expert page).
-pub(super) fn motion(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(crate) fn motion(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("prefs.motion_rendering"));
     let motion = [
         (ReduceMotion::Automatic, t("prefs.automatic_fewer_frames_without")),
@@ -125,7 +127,7 @@ pub(super) fn motion(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog
 }
 
 /// How many folders keep a saved view (Expert page); lowering it forgets the surplus at once.
-pub(super) fn folder_views(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(crate) fn folder_views(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("prefs.views_per_folder"));
     let labels = filemar_core::folder_view::MAX_FOLDER_VIEWS_CHOICES.map(|n| {
         let mut text = String::new();
@@ -159,16 +161,16 @@ fn os_switch(
     if !r.visible(&[label, help, tr_mark!("prefs.autostart")]) {
         return;
     }
-    let on = state.enabled.unwrap_or(false);
-    let known = state.enabled.is_some();
+    let on = state.enabled().unwrap_or(false);
+    let known = state.enabled().is_some();
     let id = SharedString::from(format!("os-{label}"));
-    let control = switch(id, on, known, r.p).when(known, |d| {
+    let control = switch(id, on, known, r.p()).when(known, |d| {
         d.on_click(cx.listener(move |this, _, _, cx| {
             field(this).set(!on);
             cx.notify();
         }))
     });
-    let note = match &state.error {
+    let note = match state.error() {
         Some(e) => error.replacen("{}", e, 1),
         None if known => help.to_owned(),
         None => t("prefs.checking").to_owned(),
@@ -189,7 +191,7 @@ fn background(r: &mut Rows, s: &Settings) {
     );
 }
 
-pub(super) fn windows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(crate) fn windows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.tabs"));
     let positions = [
         (NewTabPosition::NextToCurrent, t("prefs.next_current_tab")),
@@ -216,7 +218,7 @@ pub(super) fn windows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialo
 }
 
 /// One filemar for every start or one per start (Windows page, below the tab groups).
-pub(super) fn instances(r: &mut Rows, s: &Settings) {
+pub(crate) fn instances(r: &mut Rows, s: &Settings) {
     r.section(t("prefs.instances"));
     r.toggle(
         t("prefs.single_instance_further_starts"),

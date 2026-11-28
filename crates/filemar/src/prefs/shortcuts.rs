@@ -2,10 +2,10 @@
 //! one (Esc cancels); a shortcut already in use shows which command has it and can take it over. Changed
 //! shortcuts can be reset one by one or all at once.
 
-use super::SettingsDialog;
+use super::dialog::SettingsDialog;
+use super::parts::shortcuts::assign;
 use super::rows::{Rows, update_settings};
 use crate::commands::{COMMANDS, Cmd, Command, Menu, keymap};
-use crate::keys::{Key, KeyboardShortcut};
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::controls::{label_column, small_button, warn_color};
 use crate::widgets::{Tooltip, button};
@@ -13,90 +13,9 @@ use filemar_core::settings::Settings;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use gpui::{
-    App, Context, FontWeight, InteractiveElement as _, Keystroke, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    Context, FontWeight, InteractiveElement as _, ParentElement as _, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
-
-#[derive(Clone, Copy)]
-struct Conflict {
-    cmd: Cmd,
-    shortcut: KeyboardShortcut,
-    other: Cmd,
-}
-
-#[derive(Default)]
-pub(crate) struct Editor {
-    recording: Option<Cmd>,
-    conflict: Option<Conflict>,
-    /// Why the last recorded keys were refused.
-    refused: Option<(Cmd, String)>,
-}
-
-impl Editor {
-    pub(crate) fn recording(&self) -> bool {
-        self.recording.is_some()
-    }
-}
-
-/// Takes a key press while recording; returns true when it ended the recording.
-pub(crate) fn capture(editor: &mut Editor, ks: &Keystroke, cx: &mut App) -> bool {
-    let Some(cmd) = editor.recording else { return false };
-    if Key::of(ks) == Some(Key::Escape) && !ks.modifiers.modified() {
-        editor.recording = None;
-        return true;
-    }
-    // Keys commands never use (and the platform key) keep the recorder waiting.
-    let Some(shortcut) = KeyboardShortcut::from_keystroke(ks) else { return false };
-    editor.recording = None;
-    let mods = shortcut.modifiers;
-    if !mods.ctrl && !mods.alt && is_typing_key(shortcut.key) {
-        editor.refused = Some((cmd, t("prefs.letters_digits_shift_alone").into()));
-        return true;
-    }
-    // Keys the window handles before the keymap would never run the command.
-    let zoom_in = Cmd::Zoom(true);
-    let zoom_default = keymap::shortcut(zoom_in, cx) == Command::get(zoom_in).default_shortcut;
-    if let Some(why) = crate::commands::keymap::fixed_use(shortcut, zoom_default && cmd != zoom_in) {
-        editor.refused = Some((cmd, tf!("prefs.filemar_keeps_itself", keymap::label(shortcut), why)));
-        return true;
-    }
-    match keymap::rival(cmd, shortcut, cx) {
-        Some(other) => editor.conflict = Some(Conflict { cmd, shortcut, other: other.id }),
-        None => assign(cx, cmd, Some(shortcut)),
-    }
-    true
-}
-
-/// Sets the shortcut of `cmd` (`None` = none); a value equal to the default removes the override. Saving applies
-/// the keymap, so the next recording already checks against the change.
-fn assign(cx: &mut App, cmd: Cmd, shortcut: Option<KeyboardShortcut>) {
-    let id = keymap::id(cmd);
-    update_settings(cx, |s| {
-        if shortcut == Command::get(cmd).default_shortcut {
-            s.shortcuts.remove(&id);
-        } else {
-            s.shortcuts.insert(id, shortcut.map(KeyboardShortcut::notation).unwrap_or_default());
-        }
-    });
-}
-
-/// Puts `cmd` back to its default shortcut. When another command uses that shortcut now, it is a conflict, as when
-/// recording it: the user takes it over or keeps it, never two commands on one shortcut.
-fn reset(editor: &mut Editor, cx: &mut App, cmd: Cmd) {
-    editor.refused = None;
-    editor.conflict = None;
-    let default = Command::get(cmd).default_shortcut;
-    match default.and_then(|shortcut| keymap::rival(cmd, shortcut, cx).map(|other| (shortcut, other.id))) {
-        Some((shortcut, other)) => editor.conflict = Some(Conflict { cmd, shortcut, other }),
-        None => assign(cx, cmd, default),
-    }
-}
-
-/// Keys that type text when pressed without Ctrl/Alt (type-ahead in the list, text fields).
-fn is_typing_key(key: Key) -> bool {
-    let name = key.name();
-    name.len() == 1 && name.chars().all(|c| c.is_ascii_alphanumeric())
-}
 
 pub(crate) fn rows(
     d: &mut SettingsDialog,
@@ -105,7 +24,7 @@ pub(crate) fn rows(
     _window: &mut Window,
     cx: &mut Context<SettingsDialog>,
 ) {
-    let p = r.p;
+    let p = r.p();
     if !r.searching() {
         let intro = tf!(
             "prefs.click_shortcut_change_then",
@@ -118,7 +37,7 @@ pub(crate) fn rows(
             crate::widgets::controls::disabled_button("reset-all", t("prefs.reset_all_shortcuts"), p)
         } else {
             reset.on_click(cx.listener(|this, _, _, cx| {
-                this.shortcuts.conflict = None;
+                this.parts_mut().shortcuts.clear_conflict();
                 update_settings(cx, |s| s.shortcuts.clear());
             }))
         };
@@ -149,9 +68,9 @@ fn row(
     if !r.visible(&[&label, command.label, current_label.as_deref().unwrap_or("")]) {
         return;
     }
-    let editor = &d.shortcuts;
+    let editor = &d.parts().shortcuts;
     let cmd = command.id;
-    let recording = editor.recording == Some(cmd);
+    let recording = editor.records(cmd);
     let key = keymap::id(cmd);
     let mut line = div()
         .flex()
@@ -160,11 +79,8 @@ fn row(
         .child(label_column(label, m::SETTINGS_LABEL_WIDTH + 60.0))
         .child(keycap(&key, current_label.as_deref(), recording, p).on_click(cx.listener(
             move |this, _, window, cx| {
-                let editor = &mut this.shortcuts;
-                editor.recording = if recording { None } else { Some(cmd) };
-                editor.conflict = None;
-                editor.refused = None;
-                window.focus(&this.focus, cx);
+                this.parts_mut().shortcuts.record(if recording { None } else { Some(cmd) });
+                window.focus(this.focus(), cx);
                 cx.notify();
             },
         )));
@@ -184,18 +100,16 @@ fn row(
             small_button(SharedString::from(format!("reset-{key}")), "↺", true, p)
                 .tooltip(Tooltip::text(tip))
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    reset(&mut this.shortcuts, cx, cmd);
+                    this.parts_mut().shortcuts.reset(cmd, cx);
                     cx.notify();
                 })),
         );
     }
     r.add(line);
-    if let Some((refused, why)) = &editor.refused
-        && *refused == cmd
-    {
-        r.add(div().text_size(px(m::FONT_SMALL)).text_color(warn_color(p)).child(why.clone()));
+    if let Some(why) = editor.refused_for(cmd) {
+        r.add(div().text_size(px(m::FONT_SMALL)).text_color(warn_color(p)).child(why.to_owned()));
     }
-    if let Some(conflict) = editor.conflict.filter(|c| c.cmd == cmd) {
+    if let Some(conflict) = editor.conflict_of(cmd) {
         let text = tf!("prefs.already_used", keymap::label(conflict.shortcut), Command::get(conflict.other).text());
         r.add(
             div()
@@ -205,14 +119,12 @@ fn row(
                 .child(div().text_size(px(m::FONT_SMALL)).text_color(warn_color(p)).child(text))
                 .child(small_button("take-over", t("prefs.use_here_instead"), true, p).on_click(cx.listener(
                     move |this, _, _, cx| {
-                        assign(cx, conflict.other, None);
-                        assign(cx, conflict.cmd, Some(conflict.shortcut));
-                        this.shortcuts.conflict = None;
+                        this.parts_mut().shortcuts.take_over(conflict, cx);
                         cx.notify();
                     },
                 )))
                 .child(small_button("keep", t("common.cancel"), true, p).on_click(cx.listener(|this, _, _, cx| {
-                    this.shortcuts.conflict = None;
+                    this.parts_mut().shortcuts.clear_conflict();
                     cx.notify();
                 }))),
         );

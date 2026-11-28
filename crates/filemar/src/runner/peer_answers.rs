@@ -182,8 +182,8 @@ pub(crate) fn peer_of(window: &str, cx: &App) -> Option<u32> {
 /// A change of a group of window `window` (`<pid>/<session id>`) of another process, from the settings' tab groups
 /// page. Window ids in `cmd` are turned into that process' ones (its own windows without the process id, this
 /// process' windows with it).
-pub(crate) fn group_cmd_to_peer(window: &str, cmd: crate::prefs::groups::GroupCmd, cx: &App) {
-    use crate::prefs::groups::GroupCmd;
+pub(crate) fn group_cmd_to_peer(window: &str, cmd: crate::window_list::GroupCmd, cx: &App) {
+    use crate::window_list::GroupCmd;
     let Some(pid) = peer_of(window, cx) else { return };
     let Some(peers) = Runner::try_get(cx).and_then(|r| r.peers.as_ref()) else { return };
     let own = format!("{pid}/");

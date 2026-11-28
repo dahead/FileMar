@@ -1,0 +1,40 @@
+//! The saved search removed last on the Navigation pane page (for "Undo"), with what removing and restoring do to the
+//! saved searches in the settings.
+
+use crate::shared::update_settings;
+use filemar_fs::search::SavedSearch;
+use gpui::App;
+
+/// A search the user removed here, for "Undo".
+pub(crate) struct Removed {
+    search: SavedSearch,
+    index: usize,
+}
+
+impl Removed {
+    /// The removed search's name.
+    pub(crate) fn name(&self) -> &str {
+        &self.search.name
+    }
+}
+
+/// Removes the search at `index`.
+pub(crate) fn remove(index: usize, cx: &mut App) -> Option<Removed> {
+    let mut removed = None;
+    update_settings(cx, |s| {
+        if index < s.saved_searches.len() {
+            removed = Some(Removed { search: s.saved_searches.remove(index), index });
+        }
+    });
+    removed
+}
+
+/// Puts a removed search back where it was (unless one with its id came back meanwhile).
+pub(crate) fn restore(removed: Removed, cx: &mut App) {
+    update_settings(cx, move |s| {
+        let list = &mut s.saved_searches;
+        if !list.iter().any(|x| x.id == removed.search.id) {
+            list.insert(removed.index.min(list.len()), removed.search);
+        }
+    });
+}

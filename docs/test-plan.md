@@ -831,3 +831,24 @@ marked (W).
     size units, date modes and period – **saved and found as before**.
   - [ ] Disk usage (the treemap: hover, click into a folder, back) and Tab sessions (save, rename, delete with
     undo, replace tabs asks first) – **as before**.
+- Settings (`prefs`, M6k):
+  - [ ] Settings (Ctrl+,), every page: switches, drop-downs, theme cards, the two sliders (drag and release: saved
+    on release), the page list with Up / Down / Home / End, the search across all pages, Esc clears the search and
+    then closes; open it from "Manage …" of a navigation pane section – **scrolled to that section** – **as
+    before**.
+  - [ ] Typed fields (custom commands, Open with for folders, own shells, rsync program, date pattern, update
+    sources): the change applies after a short pause; close the window right after typing – **kept** – **as
+    before**.
+  - [ ] Keyboard shortcuts: record, Esc cancels, a letter alone is refused with the reason, a shortcut in use offers
+    "Use here instead" and Cancel, reset one (a conflict when its default is taken), remove one, reset all – **as
+    before**.
+  - [ ] Custom commands: add (its details open), move up and down with the details open (they follow the command),
+    delete and Undo, the check boxes and "Applies to" – **as before**.
+  - [ ] Navigation pane page: favorites shown / hidden, remove and Undo, drag to reorder, import, export, import from
+    the system; tags: rename (an invalid or taken name shows the reason and the old name comes back), color, order,
+    delete asks first; saved searches: Edit, remove and Undo, New – **as before**.
+  - [ ] Windows and tabs page: the groups of this and of another window: rename (the tab bar follows while typing),
+    color, order, move to a window, ungroup, close, new group – **as before**.
+  - [ ] Settings page: export, import (the question names what this version cannot read; replacing keeps a copy),
+    Cancel; after an import the fields show the imported values. General page: "Start filemar when you sign in" and
+    "Open folders with filemar" – **as before**.

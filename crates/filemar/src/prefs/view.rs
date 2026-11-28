@@ -3,10 +3,12 @@
 //! moves through the search box, the page list (one stop, like a list in Windows: Up, Down, Home and End choose the
 //! page) and the page's controls, a recorded shortcut takes every key first.
 
+use super::dialog::{SettingsDialog, SettingsEvent};
+use super::page::Page;
 use super::rows::Rows;
 use super::{
-    Page, SettingsDialog, SettingsEvent, about, custom, dates, favorites, files, folder_apps, icons, pages, sections,
-    shortcuts, updates,
+    about, backup, cloud, cloud_rsync, custom, custom_shells, dates, favorites, files, folder_apps, fps, groups, icons,
+    pages, plat, saved_searches, sections, shortcuts, tags, updates,
 };
 use crate::keys::Key;
 use crate::shared::Shared;
@@ -24,208 +26,211 @@ impl Render for SettingsDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
         // The language may have changed since the field was made.
-        self.search.update(cx, |s, _| s.set_placeholder(t("prefs.find_settings")));
+        self.search().update(cx, |s, _| s.set_placeholder(t("prefs.find_settings")));
         let screen = window.viewport_size();
         let width = m::SETTINGS_WIDTH.min(f32::from(screen.width) - 96.0);
         let height = m::SETTINGS_HEIGHT.min(f32::from(screen.height) - 96.0);
-        let column = self.pages(p, window, cx);
-        let content = scroll::scroll_area("settings-page", &self.scroll, column, m::SETTINGS_SPACE_L, p);
+        let column = page_column(self, p, window, cx);
+        let content = scroll::scroll_area("settings-page", self.scroll(), column, m::SETTINGS_SPACE_L, p);
         modal::dialog_frame(width, p)
             .id("settings")
             .h(px(height))
-            .track_focus(&self.focus)
-            .on_key_down(cx.listener(Self::key_down))
+            .track_focus(self.focus())
+            .on_key_down(cx.listener(key_down))
             .child(
                 div()
                     .flex()
                     .flex_1()
                     .min_h_0()
                     .gap(px(m::SETTINGS_SPACE_M))
-                    .child(self.nav(p, window, cx))
+                    .child(nav(self, p, window, cx))
                     .child(div().w(px(1.0)).h_full().bg(p.divider).mx(px(m::SETTINGS_SPACE_M)))
-                    .child(div().flex().flex_col().flex_1().min_w_0().child(content).child(self.footer(p, cx))),
+                    .child(div().flex().flex_col().flex_1().min_w_0().child(content).child(footer(p, cx))),
             )
     }
 }
 
-impl SettingsDialog {
-    fn key_down(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if self.shortcuts.recording() {
-            cx.stop_propagation();
-            if shortcuts::capture(&mut self.shortcuts, &e.keystroke, cx) {
-                cx.notify();
-            }
+fn key_down(d: &mut SettingsDialog, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<SettingsDialog>) {
+    if d.captures_keys() {
+        cx.stop_propagation();
+        if d.parts_mut().shortcuts.capture(&e.keystroke, cx) {
             cx.notify();
-            return;
         }
-        match Key::of(&e.keystroke) {
-            Some(Key::Escape) => {
-                if self.search.read(cx).text().is_empty() {
-                    cx.emit(SettingsEvent::Close);
-                } else {
-                    self.search.update(cx, |s, cx| s.set_text("", cx));
-                }
-            }
-            _ => return,
-        }
-        cx.stop_propagation();
         cx.notify();
+        return;
     }
-
-    fn nav(&mut self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let searching = !self.search.read(cx).text().trim().is_empty();
-        let mut nav = div()
-            .flex()
-            .flex_col()
-            .flex_none()
-            .w(px(m::SETTINGS_NAV_WIDTH))
-            .gap(px(m::SETTINGS_SPACE_S / 2.0))
-            .child(text_field(&self.search, p, window, cx).mb(px(m::SETTINGS_SPACE_M)));
-        for page in Page::ALL.into_iter() {
-            let selected = !searching && page == self.page;
-            let color = if selected { p.text } else { p.text_secondary };
-            let item = nav_item(("page", page as usize), icons::page_icon(page, color), page.title(), selected, p);
-            // Only the shown page's entry is a Tab stop; a click on another one moves it there.
-            let item = if page == self.page {
-                item.focus_handle(&self.nav_focus).on_key_down(cx.listener(Self::nav_key))
+    match Key::of(&e.keystroke) {
+        Some(Key::Escape) => {
+            if d.search().read(cx).text().is_empty() {
+                cx.emit(SettingsEvent::Close);
             } else {
-                item.passive()
-            };
-            nav = nav.child(item.on_click(cx.listener(move |this, _, window, cx| {
-                window.focus(&this.nav_focus, cx);
-                this.show_page(page, window, cx);
-            })));
-        }
-        nav
-    }
-
-    /// Up, Down, Home and End on the page list show the page above, below, first or last; the list is never
-    /// taller than the window, so Page Up / Page Down go to the first / last page (Explorer).
-    fn nav_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(mv) = cursor::Move::of_keystroke(&e.keystroke) else { return };
-        let pages: Vec<Page> = Page::ALL.into_iter().collect();
-        let at = pages.iter().position(|&page| page == self.page).unwrap_or(0);
-        let Some(to) = cursor::Rows::new(pages.len(), pages.len()).step(Some(at), mv) else { return };
-        cx.stop_propagation();
-        let searching = !self.search.read(cx).text().trim().is_empty();
-        if let Some(&page) = pages.get(to)
-            && (to != at || searching)
-        {
-            self.show_page(page, window, cx);
-            // `show_page` gives the Shortcuts page's recorder the focus; the list keeps it while it is walked.
-            window.focus(&self.nav_focus, cx);
-        }
-    }
-
-    fn footer(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .justify_end()
-            .gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
-            .pt(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
-            .child(help_text(t("prefs.changes_take_effect_immediately"), p))
-            .child(
-                button("close", t("common.close"), p)
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Close))),
-            )
-    }
-
-    /// The shown page, or every page through the search filter.
-    fn pages(&mut self, p: &'static Palette, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let search = self.search.read(cx).text().trim().to_owned();
-        let filter = search.to_lowercase();
-        let mut rows = Rows::new(&filter, p, self.menus.view());
-        if !rows.searching() {
-            rows.anchor = self.anchor.map(t);
-        }
-        // One copy per render, not one per page (the pages need `cx` while they read the settings).
-        let settings = Shared::get(cx).settings().clone();
-        if rows.searching() {
-            for page in Page::ALL.into_iter() {
-                self.page_rows(page, &settings, &mut rows, window, cx);
+                d.search().update(cx, |s, cx| s.set_text("", cx));
             }
-            if rows.shown == 0 {
-                let text = filemar_i18n::tf!("prefs.no_settings_match", search);
-                rows.add(div().pt(px(m::SETTINGS_SPACE_XL)).text_color(p.text_secondary).child(text));
-            }
+        }
+        _ => return,
+    }
+    cx.stop_propagation();
+    cx.notify();
+}
+
+fn nav(d: &mut SettingsDialog, p: &Palette, window: &mut Window, cx: &mut Context<SettingsDialog>) -> Div {
+    let searching = !d.search().read(cx).text().trim().is_empty();
+    let mut nav = div()
+        .flex()
+        .flex_col()
+        .flex_none()
+        .w(px(m::SETTINGS_NAV_WIDTH))
+        .gap(px(m::SETTINGS_SPACE_S / 2.0))
+        .child(text_field(d.search(), p, window, cx).mb(px(m::SETTINGS_SPACE_M)));
+    for page in Page::ALL.into_iter() {
+        let selected = !searching && page == d.page();
+        let color = if selected { p.text } else { p.text_secondary };
+        let item = nav_item(("page", page as usize), icons::page_icon(page, color), page.title(), selected, p);
+        // Only the shown page's entry is a Tab stop; a click on another one moves it there.
+        let item = if page == d.page() {
+            item.focus_handle(d.nav_focus()).on_key_down(cx.listener(nav_key))
         } else {
-            self.page_rows(self.page, &settings, &mut rows, window, cx);
-            // Opened for one section: scrolled there once its heading is laid out.
-            if let Some(ix) = rows.anchor_ix.take() {
-                self.scroll.scroll_to_top_of_item(ix);
-                self.anchor = None;
-            }
-        }
-        let mut column = rows.finish();
-        column.push(div().flex_none().h(px(m::SETTINGS_SPACE_L)).into_any_element());
-        column
+            item.passive()
+        };
+        nav = nav.child(item.on_click(cx.listener(move |this, _, window, cx| {
+            window.focus(this.nav_focus(), cx);
+            this.show_page(page, window, cx);
+        })));
     }
+    nav
+}
 
-    fn page_rows(&mut self, page: Page, s: &Settings, r: &mut Rows, window: &mut Window, cx: &mut Context<Self>) {
-        r.page(page.title());
-        match page {
-            Page::General => pages::general(r, s, self, cx),
-            Page::Appearance => {
-                pages::appearance(r, s, cx);
-                files::panes(r, s);
+/// Up, Down, Home and End on the page list show the page above, below, first or last; the list is never
+/// taller than the window, so Page Up / Page Down go to the first / last page (Explorer).
+fn nav_key(d: &mut SettingsDialog, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<SettingsDialog>) {
+    let Some(mv) = cursor::Move::of_keystroke(&e.keystroke) else { return };
+    let pages: Vec<Page> = Page::ALL.into_iter().collect();
+    let at = pages.iter().position(|&page| page == d.page()).unwrap_or(0);
+    let Some(to) = cursor::Rows::new(pages.len(), pages.len()).step(Some(at), mv) else { return };
+    cx.stop_propagation();
+    let searching = !d.search().read(cx).text().trim().is_empty();
+    if let Some(&page) = pages.get(to)
+        && (to != at || searching)
+    {
+        d.show_page(page, window, cx);
+        // `show_page` gives the Shortcuts page's recorder the focus; the list keeps it while it is walked.
+        window.focus(d.nav_focus(), cx);
+    }
+}
+
+fn footer(p: &Palette, cx: &mut Context<SettingsDialog>) -> Div {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_end()
+        .gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
+        .pt(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
+        .child(help_text(t("prefs.changes_take_effect_immediately"), p))
+        .child(button("close", t("common.close"), p).on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Close))))
+}
+
+/// The shown page, or every page through the search filter.
+fn page_column(
+    d: &mut SettingsDialog,
+    p: &'static Palette,
+    window: &mut Window,
+    cx: &mut Context<SettingsDialog>,
+) -> Vec<AnyElement> {
+    let search = d.search().read(cx).text().trim().to_owned();
+    let filter = search.to_lowercase();
+    let mut rows = Rows::new(&filter, p, d.menus());
+    if !rows.searching() {
+        rows.set_anchor(d.anchor().map(t));
+    }
+    // One copy per render, not one per page (the pages need `cx` while they read the settings).
+    let settings = Shared::get(cx).settings().clone();
+    if rows.searching() {
+        for page in Page::ALL.into_iter() {
+            page_rows(d, page, &settings, &mut rows, window, cx);
+        }
+        if rows.shown() == 0 {
+            let text = filemar_i18n::tf!("prefs.no_settings_match", search);
+            rows.add(div().pt(px(m::SETTINGS_SPACE_XL)).text_color(p.text_secondary).child(text));
+        }
+    } else {
+        page_rows(d, d.page(), &settings, &mut rows, window, cx);
+        // Opened for one section: scrolled there once its heading is laid out.
+        if let Some(ix) = rows.take_anchor_ix() {
+            d.anchor_reached(ix);
+        }
+    }
+    let mut column = rows.finish();
+    column.push(div().flex_none().h(px(m::SETTINGS_SPACE_L)).into_any_element());
+    column
+}
+
+fn page_rows(
+    d: &mut SettingsDialog,
+    page: Page,
+    s: &Settings,
+    r: &mut Rows,
+    window: &mut Window,
+    cx: &mut Context<SettingsDialog>,
+) {
+    r.page(page.title());
+    match page {
+        Page::General => pages::general(r, s, d, cx),
+        Page::Appearance => {
+            pages::appearance(r, s, cx);
+            files::panes(r, s);
+        }
+        Page::Files => {
+            files::files(r, s, cx);
+            folder_apps::rows(d, r, s, window, cx);
+        }
+        Page::View => {
+            files::view(r, s, d, cx);
+            dates::rows(r, s, d, window, cx);
+        }
+        Page::SpecialViews => {
+            fps::view(r, s, cx);
+            plat::view(r, s, cx);
+        }
+        Page::Navigation => {
+            sections::sections(r, s);
+            favorites::favorites(d, r, s, cx);
+            if let Some(host) = d.hosts().tag.clone() {
+                tags::rows(d, r, s, host, window, cx);
             }
-            Page::Files => {
-                files::files(r, s, cx);
-                folder_apps::rows(self, r, s, window, cx);
-            }
-            Page::View => {
-                files::view(r, s, self, cx);
-                dates::rows(r, s, self, window, cx);
-            }
-            Page::SpecialViews => {
-                super::fps::view(r, s, cx);
-                super::plat::view(r, s, cx);
-            }
-            Page::Navigation => {
-                sections::sections(r, s);
-                favorites::favorites(self, r, s, cx);
-                if let Some(host) = self.tag_host.clone() {
-                    let mut page = std::mem::take(&mut self.tags);
-                    page.rows(r, s, host, window, cx);
-                    self.tags = page;
-                }
-                super::saved_searches::rows(self, r, s, cx);
-            }
-            Page::Shell => {
-                files::shell(r, s, cx);
-                super::custom_shells::rows(self, r, s, window, cx);
-            }
-            Page::Cloud => {
-                super::cloud::rows(r, s, cx);
-                super::cloud_rsync::rows(self, r, s, window, cx);
-            }
-            Page::Windows => {
-                pages::windows(r, s, cx);
-                let host = self.group_host.clone();
-                self.groups.rows(r, host, window, cx);
-                pages::instances(r, s);
-            }
-            Page::Shortcuts => {
-                shortcuts::rows(self, r, s, window, cx);
-                super::fps::keys(r, s, cx);
-                super::plat::keys(r, s, cx);
-            }
-            Page::Commands => custom::rows(self, r, s, window, cx),
-            Page::Expert => {
-                pages::motion(r, s, cx);
-                pages::folder_views(r, s, cx);
-            }
-            Page::Updates => updates::rows(r, s, self, window, cx),
-            Page::Settings => {
-                let tx = self.tx.clone();
-                self.backup.rows(r, s, tx, cx);
-                super::backup::folder_rows(r, cx);
-            }
-            Page::About => {
-                about::rows(r, &self.renderer);
-            }
+            saved_searches::rows(d, r, s, cx);
+        }
+        Page::Shell => {
+            files::shell(r, s, cx);
+            custom_shells::rows(d, r, s, window, cx);
+        }
+        Page::Cloud => {
+            cloud::rows(r, s, cx);
+            cloud_rsync::rows(d, r, s, window, cx);
+        }
+        Page::Windows => {
+            pages::windows(r, s, cx);
+            let host = d.hosts().group.clone();
+            groups::rows(d, r, host, window, cx);
+            pages::instances(r, s);
+        }
+        Page::Shortcuts => {
+            shortcuts::rows(d, r, s, window, cx);
+            fps::keys(r, s, cx);
+            plat::keys(r, s, cx);
+        }
+        Page::Commands => custom::rows(d, r, s, window, cx),
+        Page::Expert => {
+            pages::motion(r, s, cx);
+            pages::folder_views(r, s, cx);
+        }
+        Page::Updates => updates::rows(r, s, d, window, cx),
+        Page::Settings => {
+            backup::rows(d, r, s, cx);
+            backup::folder_rows(r, cx);
+        }
+        Page::About => {
+            about::rows(r, &d.parts().renderer);
         }
     }
 }

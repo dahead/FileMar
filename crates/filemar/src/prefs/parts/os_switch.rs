@@ -2,7 +2,7 @@
 //! `~/.config/autostart`) and "Open folders with filemar" (folder associations). Read and changed on a worker; the
 //! check box shows the state once it is known.
 
-use super::Msg;
+use super::super::msg::Msg;
 use futures::channel::mpsc::UnboundedSender;
 use std::io;
 use std::path::Path;
@@ -10,22 +10,22 @@ use std::path::Path;
 type Get = fn(&Path) -> bool;
 type Set = fn(Option<&Path>) -> io::Result<()>;
 
-pub(super) struct OsSwitch {
+pub(crate) struct OsSwitch {
     get: Get,
     set: Set,
     /// Wraps a worker's answer into the settings window's message.
     wrap: fn(Result<bool, String>) -> Msg,
     tx: UnboundedSender<Msg>,
     /// `None` until the OS answered (or while a change is running).
-    pub(crate) enabled: Option<bool>,
-    pub(crate) error: Option<String>,
+    enabled: Option<bool>,
+    error: Option<String>,
     /// The last change failed and the state is being read again.
     failed: bool,
 }
 
 impl OsSwitch {
     /// "Start filemar when you sign in".
-    pub(super) fn autostart(tx: UnboundedSender<Msg>) -> Self {
+    pub(crate) fn autostart(tx: UnboundedSender<Msg>) -> Self {
         Self::start(
             tx,
             |_| filemar_platform::current().system().autostart_enabled(),
@@ -35,7 +35,7 @@ impl OsSwitch {
     }
 
     /// "Open folders with filemar".
-    pub(super) fn default_file_manager(tx: UnboundedSender<Msg>) -> Self {
+    pub(crate) fn default_file_manager(tx: UnboundedSender<Msg>) -> Self {
         Self::start(
             tx,
             |exe| filemar_platform::current().system().default_file_manager(exe),
@@ -50,6 +50,16 @@ impl OsSwitch {
         this
     }
 
+    /// The state, `None` until the OS answered (or while a change is running).
+    pub(crate) fn enabled(&self) -> Option<bool> {
+        self.enabled
+    }
+
+    /// Why the last change or read failed.
+    pub(crate) fn error(&self) -> Option<&str> {
+        self.error.as_deref()
+    }
+
     fn run(&self, job: impl FnOnce(&Path) -> Result<bool, String> + Send + 'static) {
         let (tx, wrap) = (self.tx.clone(), self.wrap);
         crate::worker::spawn("os-setting", move || {
@@ -59,7 +69,7 @@ impl OsSwitch {
     }
 
     /// The worker's answer: the state, or an error (then the state is read again).
-    pub(super) fn answer(&mut self, result: Result<bool, String>) {
+    pub(crate) fn answer(&mut self, result: Result<bool, String>) {
         match result {
             Ok(enabled) => {
                 self.enabled = Some(enabled);
@@ -81,7 +91,7 @@ impl OsSwitch {
     }
 
     /// Turns the setting on or off for the running executable.
-    pub(super) fn set(&mut self, on: bool) {
+    pub(crate) fn set(&mut self, on: bool) {
         self.enabled = None;
         self.error = None;
         self.failed = false;
@@ -90,5 +100,21 @@ impl OsSwitch {
             set(on.then_some(exe)).map_err(|e| e.to_string())?;
             Ok(get(exe))
         });
+    }
+}
+
+/// The two settings kept by the OS.
+pub(crate) struct OsSwitches {
+    pub(crate) autostart: OsSwitch,
+    pub(crate) default_fm: OsSwitch,
+}
+
+impl OsSwitches {
+    /// Both switches, each reading its state on a worker that answers through `tx`.
+    pub(crate) fn new(tx: &UnboundedSender<Msg>) -> Self {
+        OsSwitches {
+            autostart: OsSwitch::autostart(tx.clone()),
+            default_fm: OsSwitch::default_file_manager(tx.clone()),
+        }
     }
 }

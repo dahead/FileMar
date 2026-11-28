@@ -4,56 +4,32 @@
 //! [`Rows`]; page titles and section headings appear only above rows that match, so the result reads like the pages
 //! themselves, just shorter. Rows collect elements; [`Rows::finish`] returns the page column.
 
-use super::SettingsDialog;
+use super::dialog::SettingsDialog;
 
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{group_box, help_text, switch};
 use crate::widgets::dropdown::{OpenMenu, choice_entries, dropdown};
 use filemar_core::settings::Settings;
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, IntoElement, ParentElement as _, SharedString,
+    AnyElement, Context, Div, FontWeight, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 
 pub(crate) use crate::shared::update_settings;
 
-/// A change of the settings waiting to be applied.
-pub(crate) type SettingsChange = Box<dyn FnOnce(&mut Settings)>;
-
-/// How long typing in a settings field pauses before the change is applied.
-const TYPING_PAUSE: std::time::Duration = std::time::Duration::from_millis(300);
-
-/// A change typed into a settings field: applied with [`update_settings`] once typing pauses (or the settings
-/// window closes), not for every keystroke – each application saves and redraws every window.
-pub(crate) fn update_settings_typed(
-    d: &mut SettingsDialog,
-    cx: &mut Context<SettingsDialog>,
-    f: impl FnOnce(&mut Settings) + 'static,
-) {
-    d.typed.push(Box::new(f));
-    d.typed_flush = Some(cx.spawn(async move |this, cx| {
-        cx.background_executor().timer(TYPING_PAUSE).await;
-        let _ = this.update(cx, |d, cx| d.flush_typed(cx));
-    }));
-}
-
-impl SettingsDialog {
-    /// Applies the typed changes that wait for a pause.
-    pub(crate) fn flush_typed(&mut self, cx: &mut App) {
-        self.typed_flush = None;
-        let changes = std::mem::take(&mut self.typed);
-        if !changes.is_empty() {
-            update_settings(cx, |s| changes.into_iter().for_each(|f| f(s)));
-        }
-    }
+/// Where the section to scroll to is: its heading's text, and where it landed in the page column.
+#[derive(Default)]
+struct Anchor {
+    heading: Option<&'static str>,
+    at: Option<usize>,
 }
 
 pub(crate) struct Rows<'a> {
     /// Lowercase search text ("" = not searching).
     filter: &'a str,
-    pub(crate) p: &'static Palette,
+    p: &'static Palette,
     /// Rows shown so far (searching: matches).
-    pub(crate) shown: usize,
+    shown: usize,
     pending_page: Option<&'static str>,
     pending_section: Option<&'static str>,
     /// The current section's heading matches the search: all its rows are shown.
@@ -65,10 +41,8 @@ pub(crate) struct Rows<'a> {
     /// Free elements of the card's row being built by [`Rows::add`] (lists, buttons, notes).
     block: Vec<AnyElement>,
     /// The open drop-down of the settings window.
-    pub(crate) menus: OpenMenu,
-    /// The heading of the section to scroll to (its text), and where it landed in the page column.
-    pub(crate) anchor: Option<&'static str>,
-    pub(crate) anchor_ix: Option<usize>,
+    menus: OpenMenu,
+    anchor: Anchor,
 }
 
 impl<'a> Rows<'a> {
@@ -85,9 +59,33 @@ impl<'a> Rows<'a> {
             card: None,
             block: Vec::new(),
             menus,
-            anchor: None,
-            anchor_ix: None,
+            anchor: Anchor::default(),
         }
+    }
+
+    /// The palette the rows are drawn with.
+    pub(crate) fn p(&self) -> &'static Palette {
+        self.p
+    }
+
+    /// Rows shown so far (searching: matches).
+    pub(crate) fn shown(&self) -> usize {
+        self.shown
+    }
+
+    /// The open drop-down of the settings window.
+    pub(crate) fn menus(&self) -> &OpenMenu {
+        &self.menus
+    }
+
+    /// The heading (its text) of the section to scroll to.
+    pub(crate) fn set_anchor(&mut self, heading: Option<&'static str>) {
+        self.anchor.heading = heading;
+    }
+
+    /// Where the section to scroll to landed in the page column, once.
+    pub(crate) fn take_anchor_ix(&mut self) -> Option<usize> {
+        self.anchor.at.take()
     }
 
     pub(crate) fn searching(&self) -> bool {
@@ -164,8 +162,8 @@ impl<'a> Rows<'a> {
         self.close_card();
         let gap = if self.first_section { m::SETTINGS_SPACE_M } else { m::SETTINGS_SPACE_XL };
         self.first_section = false;
-        if self.anchor == Some(title) {
-            self.anchor_ix = Some(self.column.len());
+        if self.anchor.heading == Some(title) {
+            self.anchor.at = Some(self.column.len());
         }
         self.column.push(
             div()
@@ -327,7 +325,7 @@ impl<'a> Rows<'a> {
             current,
             m::SETTINGS_CHOICE_WIDTH,
             self.p,
-            |d: &mut SettingsDialog| &mut d.menus,
+            SettingsDialog::menus_mut,
             move |_| {
                 let set = set.clone();
                 choice_entries(&options, value, move |v, _, cx| update_settings(cx, |s| set(s, v)))

@@ -2,8 +2,9 @@
 //! extra update sources. The work runs in the self-update (`crate::update`); the page shows it through an
 //! [`UpdateHost`] (`app/update_host.rs`) and starts the next step.
 
-use super::SettingsDialog;
-use super::rows::{Rows, update_settings_typed};
+use super::dialog::{SettingsDialog, SettingsEvent};
+use super::hosts::{UpdateHost, UpdatePhase, UpdateState};
+use super::rows::Rows;
 use crate::theme::metrics as m;
 use crate::widgets::controls::{busy_indicator, error_color, help_text, progress_bar};
 use crate::widgets::{InputEvent, TextInput, button, primary_button, text_field};
@@ -17,52 +18,6 @@ use gpui::{
 };
 use std::rc::Rc;
 
-/// Where the update stands.
-#[derive(Clone, Debug, Default)]
-pub(crate) enum UpdatePhase {
-    #[default]
-    Idle,
-    Checking,
-    UpToDate,
-    Available(Release),
-    Downloading {
-        release: Release,
-        done: u64,
-        total: u64,
-    },
-    Ready {
-        release: Release,
-    },
-    Failed {
-        message: String,
-        release: Option<Release>,
-    },
-}
-
-#[derive(Clone, Debug, Default)]
-pub(crate) struct UpdateState {
-    pub(crate) phase: UpdatePhase,
-    /// "14:05" of the last check.
-    pub(crate) checked_at: Option<String>,
-}
-
-/// What the updates page needs from the self-update. The host refreshes the windows when its state changes
-/// (download progress), so the page follows.
-pub(crate) trait UpdateHost {
-    fn state(&self, cx: &App) -> UpdateState;
-    /// Installed by a package manager: filemar only points to the new version.
-    fn managed(&self, cx: &App) -> bool;
-    /// File operations are running (restarting waits for them).
-    fn busy(&self, cx: &App) -> bool;
-    fn check_now(&self, cx: &mut App);
-    fn download(&self, cx: &mut App);
-    fn cancel(&self, cx: &mut App);
-    /// Skip the available version (stored in the settings).
-    fn skip(&self, cx: &mut App);
-    /// Restart into the downloaded version.
-    fn install(&self, cx: &mut App);
-}
-
 /// The state of the update with the buttons for the next step, the automatic checks, then where else filemar looks
 /// for new versions.
 pub(crate) fn rows(
@@ -72,10 +27,10 @@ pub(crate) fn rows(
     window: &mut Window,
     cx: &mut Context<SettingsDialog>,
 ) {
-    let host = d.update_host.clone();
+    let host = d.hosts().update.clone();
     r.section(t("prefs.updates"));
     if r.visible(&[t("prefs.check_now"), t("prefs.update_now"), t("prefs.version"), t("prefs.skip_version")]) {
-        r.add(state(&host, r.p, cx));
+        r.add(state(&host, r.p(), cx));
         r.end_row();
     }
     r.toggle(
@@ -84,7 +39,7 @@ pub(crate) fn rows(
         s.check_for_updates,
         |s, v| s.check_for_updates = v,
     );
-    let p = r.p;
+    let p = r.p();
     r.section(t("prefs.update_sources"));
     let help = t("prefs.filemar_looks_new_versions");
     if r.visible(&[t("prefs.update_sources"), help]) {
@@ -100,7 +55,7 @@ fn sources_field(
     window: &mut Window,
     cx: &mut Context<SettingsDialog>,
 ) -> Entity<TextInput> {
-    if let Some((field, _)) = &d.update_url {
+    if let Some((field, _)) = &d.parts().fields.update_url {
         return field.clone();
     }
     let field = cx.new(|cx| {
@@ -110,12 +65,12 @@ fn sources_field(
     let sub = cx.subscribe(&field, |d, field, e: &InputEvent, cx| match e {
         InputEvent::Changed => {
             let text = field.read(cx).text().to_owned();
-            update_settings_typed(d, cx, |s| s.update_url = text);
+            d.change_typed(cx, |s| s.update_url = text);
         }
-        InputEvent::Cancel => cx.emit(super::SettingsEvent::Close),
+        InputEvent::Cancel => cx.emit(SettingsEvent::Close),
         _ => {}
     });
-    d.update_url = Some((field.clone(), sub));
+    d.parts_mut().fields.update_url = Some((field.clone(), sub));
     field
 }
 

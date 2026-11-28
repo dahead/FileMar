@@ -5,7 +5,7 @@
 
 use super::Root;
 use crate::commands::{Cmd, Command};
-use crate::prefs::tags::TagHost;
+use crate::prefs::TagHost;
 use crate::shared::Shared;
 use crate::theme::rgb;
 use crate::widgets::menu::MenuEntry;

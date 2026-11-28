@@ -4,7 +4,7 @@
 //! their new place: an accent line above the row under the pointer shows where the entry lands. What a change
 //! does to the list is the caller's [`Apply`].
 
-use super::super::SettingsDialog;
+use super::super::dialog::SettingsDialog;
 use super::super::rows::Rows;
 use crate::theme::metrics as m;
 use crate::widgets::controls::{help_text, small_button};
@@ -63,7 +63,7 @@ struct EntryDrag {
 
 /// Adds the rows of `spec` (the ones matching the search) to the page.
 pub(crate) fn rows(r: &mut Rows, spec: ListSpec, apply: Apply, cx: &mut Context<SettingsDialog>) {
-    let p = r.p;
+    let p = r.p();
     let count = spec.entries.len();
     let id = spec.id;
     for (i, entry) in spec.entries.iter().enumerate() {

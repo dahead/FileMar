@@ -21,7 +21,7 @@ pub(super) fn sections(r: &mut Rows, s: &Settings) {
     if !r.visible(&texts) {
         return;
     }
-    let p = r.p;
+    let p = r.p();
     r.add(help_text(help, p));
     r.end_row();
     for (i, (&section, title)) in sections.iter().zip(titles).enumerate() {

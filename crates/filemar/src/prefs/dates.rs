@@ -2,22 +2,18 @@
 //! example of the result. The pattern field checks its input while typing; an invalid pattern is kept but shows
 //! ISO until it is fixed.
 
-use super::SettingsDialog;
-use super::rows::{Rows, update_settings_typed};
+use super::dialog::{SettingsDialog, SettingsEvent};
+use super::parts::fields::Field;
+use super::rows::Rows;
 use crate::theme::metrics as m;
 use crate::widgets::controls::{error_color, help_text};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::settings::Settings;
 use filemar_fs::listing::{self, DATE_PATTERN_EXAMPLE, DateFormat, DateStyle};
 use filemar_i18n::{language, t};
-use gpui::{
-    AppContext as _, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, Subscription, Window, div, px,
-};
+use gpui::{AppContext as _, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, Window, div, px};
 
-/// The pattern field (created when first shown).
-pub(super) type PatternField = Option<(Entity<TextInput>, Subscription)>;
-
-pub(super) fn rows(
+pub(crate) fn rows(
     r: &mut Rows,
     s: &Settings,
     d: &mut SettingsDialog,
@@ -27,12 +23,12 @@ pub(super) fn rows(
     r.section(t("prefs.dates_times"));
     let styles = DateStyle::ALL.map(|style| (style, t(style.label())));
     r.choice(t("prefs.date_format"), "", s.dates.style, &styles, |s, v| s.dates.style = v, cx);
-    let p = r.p;
+    let p = r.p();
     if s.dates.style == DateStyle::Custom {
         let label = t("prefs.pattern");
         let help = t("prefs.chrono_strftime_codes_y");
         if r.visible(&[label, help]) {
-            let field = pattern_field(&mut d.date_pattern, s, window, cx);
+            let field = pattern_field(&mut d.parts_mut().fields.date_pattern, s, window, cx);
             let mut notes = Vec::new();
             if !s.dates.pattern.is_empty() && !listing::date_pattern_valid(&s.dates.pattern) {
                 let error = t("prefs.pattern_not_valid_iso");
@@ -54,7 +50,7 @@ pub(super) fn rows(
 }
 
 fn pattern_field(
-    slot: &mut PatternField,
+    slot: &mut Option<Field>,
     s: &Settings,
     window: &mut Window,
     cx: &mut Context<SettingsDialog>,
@@ -67,9 +63,9 @@ fn pattern_field(
     let sub = cx.subscribe(&field, |d, field, e: &InputEvent, cx| match e {
         InputEvent::Changed => {
             let text = field.read(cx).text().to_owned();
-            update_settings_typed(d, cx, |s| s.dates.pattern = text);
+            d.change_typed(cx, |s| s.dates.pattern = text);
         }
-        InputEvent::Cancel => cx.emit(super::SettingsEvent::Close),
+        InputEvent::Cancel => cx.emit(SettingsEvent::Close),
         _ => {}
     });
     *slot = Some((field.clone(), sub));

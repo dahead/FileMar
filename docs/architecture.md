@@ -1510,6 +1510,20 @@ texts and the interactive elements with their bounds, the focused element, the h
 for byte; GPUI's copy in the worktree gets a throwaway test-support hook that records painted texts and element
 bounds (both sides alike).
 
+As built (`prefs`, M6k): the design above, with two differences. `GroupCmd` keeps coming from `window_list`, where
+it is defined (the runner names it there, the hosts module re-exports it for the groups page); `Parts::fields` is
+reset as a whole after an import (one `Default` instead of four assignments). Sizes: `SettingsDialog` 12 fields and
+24 methods, `Rows` 12 and 25, `Parts` 12 (a record), the parts at most 9 methods (`Editor`, `Backup`,
+`OsSwitch`); no file over 345 lines. Order of effects: unchanged, except that where a part's method ended with
+`cx.notify()` (`Backup::export`, `Backup::import`) the listener notifies right after the call, and
+`TagsPage::commit` returns whether to redraw instead of notifying. `prefs` has no findings and is a clean area.
+Test plan: section 31.
+Comparison harness: built as designed (a throwaway GPUI hook records painted texts and the bounds of interactive
+elements; GPUI's entity ids are left out of the element ids and the date example's clock is fixed, both sides
+alike). Two runs of the code before the change gave identical outputs (40 cases, 4,604 steps, 18 MB); the run of
+300 cases before against after was stopped at the user's request before it finished, so there is no before/after
+result. The harness redraws every frame, so it could not have seen a missing `cx.notify()` anyway.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).
@@ -1550,6 +1564,7 @@ difference stops the substep. The result (inputs, cases, "identical" or the diff
 | M6g `terminal` | 300 sessions at random sizes (20–119 × 5–44) over generated output (text with wide, combining and emoji characters, SGR colors and attributes, the mouse modes 1000/1002/1003/1006, alternate screen, bracketed paste, cursor keys, cursor shape and visibility, titles, OSC 7 folders, cursor and device queries), 70 % with a resolved shell of each family; 400 random steps each: keys with modifiers, presses with click counts, drags, releases, hovers, wheels in lines and pixels, copy, paste, input method text, more output, clear, restart, follow; 200 tab terminal sequences of 150 steps (add, remove, remove exited, activate, hide, below, shell tab, the divider drag, save, park and restore) | 120,000 session steps (39,623 writes, 666 `cd` commands, 4,821 frames: row texts, widths, backgrounds, selection, cursor) and 30,000 tab terminal steps (83 MB) | identical; a page of one line less, a box drawing range one block shorter and a divider half a pixel off each made it differ. Root's divider and activate code was copied verbatim into the before side, since it lived in `app/` |
 | M6h `TextInput` | 400 fields (one line, masked, forwarding keys, owner pastes, multi-line with 1–6 rows; 60–460 px wide) in a test window with the real text system; 250 random steps each through the window's event dispatch: keys with modifiers, typed text (emoji, combining marks, CJK, line breaks), input method compositions, commits and unmark, presses with 1–3 clicks, drags, releases, clipboard contents, `set_text`, `select`, `set_name`, `next_name_part`, `insert_pasted`, `select_all`, focus and blur, time, width changes, frames | 100,000 steps: text, selection and direction, marked range, horizontal scroll, focus, the area's goal, reveal and scroll offset, the undo history, events, clipboard, the input handler's answers (77 MB) | identical; an area that kept its goal column after the caret moved made it differ |
 | M6i `PopupMenu` | 500 generated menus (items enabled or not, checks, partial, dots, bold, tooltips, indent, current, shortcuts, middle actions, headers with and without color, notes, separators, submenus up to three deep), opened plain, as menu bar menus, to choose on release, with and without a size limit, at random places; 200 random steps each through the window's event dispatch: keys, pointer moves, clicks, presses, releases and middle clicks (70 % on the menu), time short of and past the hover delay, frames, new menus | 100,000 steps: the owner's events, the actions and middle actions that ran, per menu in the open chain the highlight, focus, pointer inside, choose on release, open submenu, pending hover, sizes and scroll offset (20 MB) | identical; a release that chose without ending choose-on-release made it differ |
+| M6k `prefs` | 300 cases (every page and searches, seeded settings, fake hosts), 60–180 random steps each through the window's event dispatch: clicks on the frame's controls, presses, drags and releases, wheel, typed text and keys, time around the typing pause, page changes, sections, outside settings changes, update states, window sizes, answers to the export and import file dialogs | after each step the settings TOML, painted texts, interactive elements with bounds and focus, hosts' calls, events | not run to the end: stopped at the user's request; before against before identical over 40 cases |
 
 Risks and how they are contained:
 - Hot paths in M7: the timing harness runs before and after each list substep; the plan does not change data layout,

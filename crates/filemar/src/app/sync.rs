@@ -112,13 +112,13 @@ impl Root {
 
 /// The window's [`SyncHost`] for Settings → Cloud: the settings close for the pair dialog or the question and
 /// open again afterwards.
-pub(super) fn window_sync(root: gpui::WeakEntity<Root>) -> std::rc::Rc<dyn crate::prefs::cloud_rsync::SyncHost> {
+pub(super) fn window_sync(root: gpui::WeakEntity<Root>) -> std::rc::Rc<dyn crate::prefs::SyncHost> {
     std::rc::Rc::new(WindowSync(root))
 }
 
 struct WindowSync(gpui::WeakEntity<Root>);
 
-impl crate::prefs::cloud_rsync::SyncHost for WindowSync {
+impl crate::prefs::SyncHost for WindowSync {
     fn edit(&self, id: Option<String>, window: &mut Window, cx: &mut gpui::App) {
         let _ = self.0.update(cx, |root, cx| {
             root.close_dialog(window, cx);

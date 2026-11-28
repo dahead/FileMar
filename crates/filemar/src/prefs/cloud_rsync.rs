@@ -2,29 +2,18 @@
 //! install it), its version or "not found" with where to get it, and the sync pairs with Add, Edit and Remove
 //! (the window's pair dialog and question, [`SyncHost`]; the settings open again afterwards).
 
-use super::SettingsDialog;
-use super::rows::{Rows, update_settings_typed};
+use super::dialog::{SettingsDialog, SettingsEvent};
+use super::hosts::SyncHost;
+use super::rows::Rows;
 use crate::shared::Shared;
 use crate::widgets::controls::{error_color, help_text, small_button};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::settings::Settings;
 use filemar_i18n::t;
 use gpui::{
-    App, AppContext as _, Context, Entity, ParentElement as _, StatefulInteractiveElement as _, Styled as _,
-    Subscription, Window, div, px,
+    AppContext as _, Context, Entity, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 use std::rc::Rc;
-
-/// What the window does for the rsync part of the settings.
-pub(crate) trait SyncHost {
-    /// The pair dialog for the pair `id`, or a new pair.
-    fn edit(&self, id: Option<String>, window: &mut Window, cx: &mut App);
-    /// Asks, then removes the pair `id`.
-    fn remove(&self, id: String, window: &mut Window, cx: &mut App);
-}
-
-/// The program field, made when first shown.
-pub(crate) type ProgramField = Option<(Entity<TextInput>, Subscription)>;
 
 pub(crate) fn rows(
     d: &mut SettingsDialog,
@@ -41,7 +30,7 @@ pub(crate) fn rows(
     let label = t("prefs.rsync_program");
     if r.visible(&[label, t("prefs.rsync_program_help"), "rsync"]) {
         let field = program_field(d, s, window, cx);
-        let p = r.p;
+        let p = r.p();
         let status = match &found {
             None => help_text(t("prefs.checking"), p),
             Some(f) => match (&f.program, &f.version) {
@@ -56,14 +45,14 @@ pub(crate) fn rows(
         r.add(status);
         r.end_row();
     }
-    let Some(host) = d.sync_host.clone() else { return };
+    let Some(host) = d.hosts().sync.clone() else { return };
     let titles: Vec<String> = s.cloud.rsync.pairs.iter().map(|p| p.title()).collect();
     let mut texts: Vec<&str> = titles.iter().map(String::as_str).collect();
     texts.extend([t("prefs.rsync_pairs"), t("cloud.add_pair")]);
     if !r.visible(&texts) {
         return;
     }
-    let p = r.p;
+    let p = r.p();
     for (i, pair) in s.cloud.rsync.pairs.iter().enumerate() {
         let (edit_host, remove_host) = (host.clone(), host.clone());
         let (edit_id, remove_id) = (pair.id.clone(), pair.id.clone());
@@ -91,7 +80,7 @@ fn program_field(
     window: &mut Window,
     cx: &mut Context<SettingsDialog>,
 ) -> Entity<TextInput> {
-    if let Some((field, _)) = &d.rsync_program {
+    if let Some((field, _)) = &d.parts().fields.rsync_program {
         return field.clone();
     }
     let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("prefs.rsync_program_placeholder")));
@@ -99,11 +88,11 @@ fn program_field(
     let sub = cx.subscribe(&field, |d, field, e: &InputEvent, cx| match e {
         InputEvent::Changed => {
             let text = field.read(cx).text().trim().to_owned();
-            update_settings_typed(d, cx, |s| s.cloud.rsync.program = text);
+            d.change_typed(cx, |s| s.cloud.rsync.program = text);
         }
-        InputEvent::Cancel => cx.emit(super::SettingsEvent::Close),
+        InputEvent::Cancel => cx.emit(SettingsEvent::Close),
         _ => {}
     });
-    d.rsync_program = Some((field.clone(), sub));
+    d.parts_mut().fields.rsync_program = Some((field.clone(), sub));
     field
 }

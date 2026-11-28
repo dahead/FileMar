@@ -1,7 +1,8 @@
 //! The Files and folders page (items, search box), the View page (view, sliders, sort, columns), the panes of the
 //! Layout page and the Shell page.
 
-use super::SettingsDialog;
+use super::dialog::SettingsDialog;
+use super::parts::fields::Sliders;
 use super::rows::{Rows, update_settings};
 use crate::commands::{Cmd, Command};
 use crate::shared::Shared;
@@ -14,40 +15,31 @@ use filemar_fs::listing::{FolderPlacement, SortKey};
 use filemar_i18n::t;
 use filemar_i18n::{tf, tr_mark};
 use gpui::{
-    AppContext as _, Context, Entity, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription,
-    div, px, relative,
+    AppContext as _, Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px, relative,
 };
 
-/// The two sliders of the page; they save when released (not on every step of a drag).
-pub(super) struct Sliders {
-    large_icons: Entity<Slider>,
-    scroll_lines: Entity<Slider>,
-    _subs: [Subscription; 2],
-}
-
-impl Sliders {
-    fn new(s: &Settings, cx: &mut Context<SettingsDialog>) -> Self {
-        let large_icons = cx.new(|cx| Slider::new(i64::from(s.large_icon_size), 64, 512, 16, " px", cx));
-        let scroll_lines = cx.new(|cx| Slider::new(i64::from(s.scroll_lines), 1, 10, 1, t("prefs.rows_suffix"), cx));
-        let a = cx.subscribe(&large_icons, |_, _, e: &SliderEvent, cx| {
-            if let SliderEvent::Committed(v) = e {
-                let v = *v as u32;
-                update_settings(cx, |s| s.large_icon_size = v);
-            }
-        });
-        let b = cx.subscribe(&scroll_lines, |_, _, e: &SliderEvent, cx| {
-            if let SliderEvent::Committed(v) = e {
-                let v = *v as u32;
-                update_settings(cx, |s| s.scroll_lines = v);
-            }
-        });
-        Sliders { large_icons, scroll_lines, _subs: [a, b] }
-    }
+/// The two sliders of the View page; they save when released (not on every step of a drag).
+fn sliders(s: &Settings, cx: &mut Context<SettingsDialog>) -> Sliders {
+    let large_icons = cx.new(|cx| Slider::new(i64::from(s.large_icon_size), 64, 512, 16, " px", cx));
+    let scroll_lines = cx.new(|cx| Slider::new(i64::from(s.scroll_lines), 1, 10, 1, t("prefs.rows_suffix"), cx));
+    let a = cx.subscribe(&large_icons, |_, _, e: &SliderEvent, cx| {
+        if let SliderEvent::Committed(v) = e {
+            let v = *v as u32;
+            update_settings(cx, |s| s.large_icon_size = v);
+        }
+    });
+    let b = cx.subscribe(&scroll_lines, |_, _, e: &SliderEvent, cx| {
+        if let SliderEvent::Committed(v) = e {
+            let v = *v as u32;
+            update_settings(cx, |s| s.scroll_lines = v);
+        }
+    });
+    Sliders::new(large_icons, scroll_lines, [a, b])
 }
 
 /// The Files and folders page: deleting, the operation cards, the search box. Hidden items and thumbnails are
 /// switched where they show (View menu, command bar, shortcut, palette), not here.
-pub(super) fn files(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(crate) fn files(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("prefs.items"));
     r.toggle(
         t("prefs.confirm_delete_permanently"),
@@ -68,7 +60,7 @@ pub(super) fn files(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>
 }
 
 /// The View page: the default view, icon size and scrolling, sorting, the details view's columns.
-pub(super) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
+pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.view"));
     let views = [
         ViewMode::Details,
@@ -100,20 +92,20 @@ pub(super) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
     if !s.saved_views.is_empty() {
         let label = filemar_i18n::tn!("prefs.forget_views_folders", s.saved_views.len());
         if r.visible(&[&label, t("prefs.default_view")]) {
-            let p = r.p;
+            let p = r.p();
             r.add(div().flex().child(
                 button("forget-views", label, p).on_click(|_, _, cx| update_settings(cx, |s| s.saved_views.clear())),
             ));
             r.end_row();
         }
     }
-    let sliders = d.sliders.get_or_insert_with(|| Sliders::new(s, cx));
-    sliders.large_icons.update(cx, |sl, cx| sl.set_value(i64::from(s.large_icon_size), cx));
-    sliders.scroll_lines.update(cx, |sl, cx| {
+    let sliders = d.parts_mut().fields.sliders.get_or_insert_with(|| sliders(s, cx));
+    let (large, lines) = (sliders.large_icons().clone(), sliders.scroll_lines().clone());
+    large.update(cx, |sl, cx| sl.set_value(i64::from(s.large_icon_size), cx));
+    lines.update(cx, |sl, cx| {
         sl.set_suffixes(t("prefs.row_suffix"), t("prefs.rows_suffix"));
         sl.set_value(i64::from(s.scroll_lines), cx)
     });
-    let (large, lines) = (sliders.large_icons.clone(), sliders.scroll_lines.clone());
     let label = t("prefs.size_large_icons");
     if r.visible(&[label]) {
         r.setting(label, "", large);
@@ -180,7 +172,7 @@ fn columns(r: &mut Rows, s: &Settings) {
     if !r.visible(&texts) {
         return;
     }
-    let p = r.p;
+    let p = r.p();
     let new_grid = || div().flex().flex_wrap().gap_y(px(m::SETTINGS_SPACE_S));
     let mut groups = div().flex().flex_col().gap_y(px(m::SETTINGS_SPACE_S));
     let mut grid = new_grid();
@@ -213,7 +205,7 @@ fn columns(r: &mut Rows, s: &Settings) {
 }
 
 /// The Layout page's panes (the navigation pane's sections follow).
-pub(super) fn panes(r: &mut Rows, s: &Settings) {
+pub(crate) fn panes(r: &mut Rows, s: &Settings) {
     r.section(t("prefs.panes"));
     r.toggle(Command::get(Cmd::Sidebar).text(), "", s.show_sidebar, |s, v| s.show_sidebar = v);
     r.toggle(Command::get(Cmd::PreviewPane).text(), "", s.show_preview, |s, v| s.show_preview = v);
@@ -251,12 +243,12 @@ fn column_label(c: Column) -> &'static str {
     })
 }
 
-pub(super) fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(crate) fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.default_shell"));
     let shells = Shared::get(cx).shell_list().unwrap_or_default();
     if shells.is_empty() {
         if r.visible(&[t("common.default_shell")]) {
-            let p = r.p;
+            let p = r.p();
             r.add(div().text_color(p.text_tertiary).child(t("prefs.looking_installed_shells")));
         }
     } else {

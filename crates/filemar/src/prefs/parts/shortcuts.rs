@@ -1,0 +1,124 @@
+//! The shortcut recorder of the keyboard shortcuts page: which command records its keys, the shortcut another command
+//! already has (taken over or kept), and why the last keys were refused.
+
+use crate::commands::{Cmd, Command, keymap};
+use crate::keys::{Key, KeyboardShortcut};
+use crate::shared::update_settings;
+use filemar_i18n::{t, tf};
+use gpui::{App, Keystroke};
+
+/// A shortcut recorded for `cmd` that `other` has.
+#[derive(Clone, Copy)]
+pub(crate) struct Conflict {
+    pub(crate) cmd: Cmd,
+    pub(crate) shortcut: KeyboardShortcut,
+    pub(crate) other: Cmd,
+}
+
+#[derive(Default)]
+pub(crate) struct Editor {
+    recording: Option<Cmd>,
+    conflict: Option<Conflict>,
+    /// Why the last recorded keys were refused.
+    refused: Option<(Cmd, String)>,
+}
+
+impl Editor {
+    pub(crate) fn recording(&self) -> bool {
+        self.recording.is_some()
+    }
+
+    /// Whether `cmd` records its keys.
+    pub(crate) fn records(&self, cmd: Cmd) -> bool {
+        self.recording == Some(cmd)
+    }
+
+    /// The conflict of `cmd`'s recorded shortcut.
+    pub(crate) fn conflict_of(&self, cmd: Cmd) -> Option<Conflict> {
+        self.conflict.filter(|c| c.cmd == cmd)
+    }
+
+    /// Why the keys last recorded for `cmd` were refused.
+    pub(crate) fn refused_for(&self, cmd: Cmd) -> Option<&str> {
+        self.refused.as_ref().filter(|(c, _)| *c == cmd).map(|(_, why)| why.as_str())
+    }
+
+    /// `cmd` records its keys (`None`: none does); a conflict and a refusal shown go.
+    pub(crate) fn record(&mut self, cmd: Option<Cmd>) {
+        self.recording = cmd;
+        self.conflict = None;
+        self.refused = None;
+    }
+
+    /// The conflict shown is kept as it is (the shortcut stays with the other command).
+    pub(crate) fn clear_conflict(&mut self) {
+        self.conflict = None;
+    }
+
+    /// The conflict's command takes the shortcut over from the other one.
+    pub(crate) fn take_over(&mut self, conflict: Conflict, cx: &mut App) {
+        assign(cx, conflict.other, None);
+        assign(cx, conflict.cmd, Some(conflict.shortcut));
+        self.conflict = None;
+    }
+
+    /// Takes a key press while recording; returns true when it ended the recording.
+    pub(crate) fn capture(&mut self, ks: &Keystroke, cx: &mut App) -> bool {
+        let Some(cmd) = self.recording else { return false };
+        if Key::of(ks) == Some(Key::Escape) && !ks.modifiers.modified() {
+            self.recording = None;
+            return true;
+        }
+        // Keys commands never use (and the platform key) keep the recorder waiting.
+        let Some(shortcut) = KeyboardShortcut::from_keystroke(ks) else { return false };
+        self.recording = None;
+        let mods = shortcut.modifiers;
+        if !mods.ctrl && !mods.alt && is_typing_key(shortcut.key) {
+            self.refused = Some((cmd, t("prefs.letters_digits_shift_alone").into()));
+            return true;
+        }
+        // Keys the window handles before the keymap would never run the command.
+        let zoom_in = Cmd::Zoom(true);
+        let zoom_default = keymap::shortcut(zoom_in, cx) == Command::get(zoom_in).default_shortcut;
+        if let Some(why) = keymap::fixed_use(shortcut, zoom_default && cmd != zoom_in) {
+            self.refused = Some((cmd, tf!("prefs.filemar_keeps_itself", keymap::label(shortcut), why)));
+            return true;
+        }
+        match keymap::rival(cmd, shortcut, cx) {
+            Some(other) => self.conflict = Some(Conflict { cmd, shortcut, other: other.id }),
+            None => assign(cx, cmd, Some(shortcut)),
+        }
+        true
+    }
+
+    /// Puts `cmd` back to its default shortcut. When another command uses that shortcut now, it is a conflict, as
+    /// when recording it: the user takes it over or keeps it, never two commands on one shortcut.
+    pub(crate) fn reset(&mut self, cmd: Cmd, cx: &mut App) {
+        self.refused = None;
+        self.conflict = None;
+        let default = Command::get(cmd).default_shortcut;
+        match default.and_then(|shortcut| keymap::rival(cmd, shortcut, cx).map(|other| (shortcut, other.id))) {
+            Some((shortcut, other)) => self.conflict = Some(Conflict { cmd, shortcut, other }),
+            None => assign(cx, cmd, default),
+        }
+    }
+}
+
+/// Sets the shortcut of `cmd` (`None` = none); a value equal to the default removes the override. Saving applies
+/// the keymap, so the next recording already checks against the change.
+pub(crate) fn assign(cx: &mut App, cmd: Cmd, shortcut: Option<KeyboardShortcut>) {
+    let id = keymap::id(cmd);
+    update_settings(cx, |s| {
+        if shortcut == Command::get(cmd).default_shortcut {
+            s.shortcuts.remove(&id);
+        } else {
+            s.shortcuts.insert(id, shortcut.map(KeyboardShortcut::notation).unwrap_or_default());
+        }
+    });
+}
+
+/// Keys that type text when pressed without Ctrl/Alt (type-ahead in the list, text fields).
+fn is_typing_key(key: Key) -> bool {
+    let name = key.name();
+    name.len() == 1 && name.chars().all(|c| c.is_ascii_alphanumeric())
+}

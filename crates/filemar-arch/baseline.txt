@@ -13,7 +13,6 @@ cycle filemar::list::scape 13
 cycle filemar::list::space 6
 cycle filemar::list::timeline 11
 cycle filemar::nav 2
-cycle filemar::prefs 16
 cycle filemar::preview 7
 cycle filemar::runner 6
 cycle filemar::sidebar 4
@@ -206,8 +205,6 @@ impl-outside filemar::Scape crates/filemar/src/list/scape/scene.rs 4
 impl-outside filemar::Scape crates/filemar/src/list/scape/shadow.rs 1
 impl-outside filemar::Scape crates/filemar/src/list/scape/states.rs 5
 impl-outside filemar::Scape crates/filemar/src/list/scape/trail.rs 4
-impl-outside filemar::SettingsDialog crates/filemar/src/prefs/rows.rs 1
-impl-outside filemar::SettingsDialog crates/filemar/src/prefs/view.rs 6
 impl-outside filemar::ShelfUi crates/filemar/src/app/shelf/fly.rs 3
 impl-outside filemar::ShelfView crates/filemar/src/shelf_view/footer.rs 1
 impl-outside filemar::Sidebar crates/filemar/src/sidebar/tree.rs 1
@@ -252,7 +249,6 @@ mixed-fields filemar::Look 1
 mixed-fields filemar::LookState 5
 mixed-fields filemar::Marks 1
 mixed-fields filemar::Order 1
-mixed-fields filemar::OsSwitch 2
 mixed-fields filemar::Painter 2
 mixed-fields filemar::Peers 3
 mixed-fields filemar::Picker 1
@@ -278,13 +274,11 @@ mixed-fields filemar::list::nav::Snapshot 1
 mixed-fields filemar::list::scape::live::Live 2
 mixed-fields filemar::list::selection::Selection 3
 mixed-fields filemar::list::timeline::input::InputState 1
-mixed-fields filemar::prefs::rows::Rows 5
 mixed-fields filemar::preview::Preview 2
 mixed-fields filemar::shelf_view::motion::Rows 1
 mixed-fields filemar::update::State 2
 object-with-children filemar::Calendar 7
 object-with-children filemar::Dialogs 1
-object-with-children filemar::FavoritesPage 3
 object-with-children filemar::FileList 61
 object-with-children filemar::FindUi 1
 object-with-children filemar::Fps 15
@@ -294,7 +288,6 @@ object-with-children filemar::Metro 11
 object-with-children filemar::Plat 25
 object-with-children filemar::Root 76
 object-with-children filemar::Scape 20
-object-with-children filemar::SettingsDialog 24
 object-with-children filemar::ShelfUi 1
 object-with-children filemar::Sidebar 3
 object-with-children filemar::Space 9
@@ -312,7 +305,6 @@ open-object filemar::Effects 2
 open-object filemar::ImageView 3
 open-object filemar::ListCore 24
 open-object filemar::NavBar 5
-open-object filemar::OsSwitch 2
 open-object filemar::Painter 2
 open-object filemar::Peers 3
 open-object filemar::Picker 1
@@ -328,7 +320,6 @@ open-object filemar::list::metro::board::Board 4
 open-object filemar::list::plat::render::Canvas 3
 open-object filemar::list::scape::live::Live 2
 open-object filemar::list::selection::Selection 3
-open-object filemar::prefs::rows::Rows 5
 open-object filemar::preview::Preview 2
 open-object filemar::shelf_view::motion::Rows 1
 open-object filemar_i18n_bin::Catalog 3
@@ -372,11 +363,9 @@ type-fields filemar::Metro 32
 type-fields filemar::Plat 49
 type-fields filemar::Root 21
 type-fields filemar::Scape 37
-type-fields filemar::SettingsDialog 33
 type-fields filemar::Space 32
 type-fields filemar::Timeline 37
 type-fields filemar::list::plat::render::Scene 18
-type-fields filemar::prefs::rows::Rows 13
 type-fields filemar::sidebar::Row 14
 type-methods filemar::Calendar 54
 type-methods filemar::Chrome 35

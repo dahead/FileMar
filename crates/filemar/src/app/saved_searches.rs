@@ -7,7 +7,7 @@ use super::Root;
 use super::dialog::Kind;
 use crate::commands::{Cmd, Command};
 use crate::dialogs::saved_search::{SavedSearchDialog, SavedSearchEvent};
-use crate::prefs::saved_searches::SavedSearchHost;
+use crate::prefs::SavedSearchHost;
 use crate::shared::Shared;
 use crate::sidebar::Row;
 use crate::widgets::menu::MenuEntry;

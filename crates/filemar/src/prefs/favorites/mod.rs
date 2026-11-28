@@ -3,11 +3,12 @@
 //! removed (with Undo) and moved with the arrows or by dragging; the list is exported to and imported from a text
 //! file with one path per line, and the folders pinned in the system's file manager can be imported.
 
-pub(super) mod entries;
+pub(crate) mod entries;
 mod ops;
-pub(super) mod transfer;
+mod transfer;
 
-use super::SettingsDialog;
+use super::dialog::SettingsDialog;
+use super::parts::favorites::restore;
 use super::rows::Rows;
 use crate::theme::metrics as m;
 use crate::widgets::button;
@@ -20,44 +21,6 @@ use filemar_i18n::tf;
 use gpui::{Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px};
 use std::path::Path;
 use std::rc::Rc;
-use transfer::Done;
-
-#[derive(Default)]
-pub(super) struct FavoritesPage {
-    /// An import or export is running.
-    busy: bool,
-    /// The last result: text, whether it is an error.
-    message: Option<(String, bool)>,
-    /// The last removed entry ("Undo").
-    removed: Option<ops::Removed>,
-}
-
-impl FavoritesPage {
-    fn start(&mut self) {
-        self.busy = true;
-        self.message = None;
-    }
-
-    /// An import or export finished.
-    pub(super) fn done(&mut self, done: Done, cx: &mut Context<SettingsDialog>) {
-        self.busy = false;
-        self.message = match done {
-            Done::Exported(path, n) => Some((tf!("prefs.entries_saved", n, path.display()), false)),
-            Done::Imported(favorites) => {
-                let total = favorites.len();
-                let text = match (total, ops::add(favorites, cx)) {
-                    (0, _) => t("prefs.no_paths_found").to_owned(),
-                    (_, 0) => t("prefs.all_them_list_already").to_owned(),
-                    (total, added) if added == total => tf!("prefs.entries_added", added),
-                    (total, added) => tf!("prefs.entries_added_were_list", added, total - added),
-                };
-                Some((text, false))
-            }
-            Done::Failed(e) => Some((tf!("common.did_not_work", e), true)),
-            Done::Canceled => None,
-        };
-    }
-}
 
 /// The name an entry shows: a folder's title, a file's name.
 fn name(favorite: &Favorite) -> String {
@@ -70,8 +33,8 @@ fn name(favorite: &Favorite) -> String {
 }
 
 /// Settings → Favorites.
-pub(super) fn favorites(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
-    let p = r.p;
+pub(crate) fn favorites(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+    let p = r.p();
     r.section(t("common.favorites"));
     let help = t("prefs.add_folders_files_add");
     if r.visible(&[t("common.favorites"), help]) {
@@ -111,19 +74,19 @@ pub(super) fn favorites(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: 
 
 /// "Removed …  Undo" and the last result, below the entries.
 fn status_rows(d: &mut SettingsDialog, r: &mut Rows, cx: &mut Context<SettingsDialog>) {
-    let p = r.p;
-    if let Some(removed) = &d.favorites.removed {
+    let p = r.p();
+    if let Some(removed) = d.parts().favorites.removed() {
         let undo = link("favorites-undo", t("common.undo"), p).on_click(cx.listener(|this, _, _, cx| {
-            if let Some(removed) = this.favorites.removed.take() {
-                ops::restore(&removed, cx);
+            if let Some(removed) = this.parts_mut().favorites.take_removed() {
+                restore(&removed, cx);
             }
             cx.notify();
         }));
         let text = tf!("prefs.removed", name(&removed.favorite));
         r.add(div().flex().items_center().gap(px(m::SETTINGS_SPACE_M)).child(help_text(text, p)).child(undo));
     }
-    if let Some((text, is_error)) = d.favorites.message.clone() {
-        r.add(help_text(text, p).text_color(if is_error { error_color(p) } else { p.text_secondary }));
+    if let Some((text, is_error)) = d.parts().favorites.message() {
+        r.add(help_text(text.to_owned(), p).text_color(if is_error { error_color(p) } else { p.text_secondary }));
     }
 }
 
@@ -136,11 +99,11 @@ fn transfer_rows(d: &mut SettingsDialog, r: &mut Rows, paths: Vec<String>, cx: &
     if !r.visible(&[t("prefs.import_export"), labels[0], labels[1], labels[2], help, system]) {
         return;
     }
-    let p = r.p;
+    let p = r.p();
     r.add(help_text(help, p));
     r.add(help_text(system, p));
     let mut line = div().flex().items_center().gap(px(m::SETTINGS_SPACE_M));
-    if d.favorites.busy {
+    if d.parts().favorites.busy() {
         for (id, label) in ["favorites-import", "favorites-export", "favorites-system"].into_iter().zip(labels) {
             line = line.child(disabled_button(id, label, p));
         }

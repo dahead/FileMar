@@ -1,6 +1,6 @@
 //! The real [`UpdateHost`] of the settings' updates page: the process-wide self-update in `Shared::update`.
 
-use crate::prefs::updates::{UpdateHost, UpdatePhase, UpdateState};
+use crate::prefs::{UpdateHost, UpdatePhase, UpdateState};
 use crate::shared::Shared;
 use crate::update::Phase;
 use gpui::App;

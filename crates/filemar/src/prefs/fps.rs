@@ -1,7 +1,7 @@
 //! The first-person view's settings: its section of the Special views page (field of view, mouse, head bob,
 //! crosshair, labels, pixel size) and its keys on the Keyboard shortcuts page.
 
-use super::SettingsDialog;
+use super::dialog::SettingsDialog;
 use super::rows::Rows;
 use crate::commands::{Cmd, Command};
 use filemar_core::settings::{Settings, ViewMode};
