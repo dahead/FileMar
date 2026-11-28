@@ -29,7 +29,7 @@ pub(crate) fn glyph(place: PlaceIcon, size: f32, folder: Rgba, line: Rgba) -> An
 
 /// A provider's badge in a 16 × 16 design box scaled by `k`: a cloud with the provider's sign, rsync two arrows.
 fn paint_badge(p: &mut Pen, provider: CloudProvider, k: f32) {
-    p.width = 1.6 * k;
+    p.set_width(1.6 * k);
     let at = |x: f32, y: f32| (x * k, y * k);
     if provider == CloudProvider::Rsync {
         // Two arrows chasing each other (sync).
@@ -58,7 +58,7 @@ fn paint_badge(p: &mut Pen, provider: CloudProvider, k: f32) {
 
 /// Draws in a 16 × 16 design box scaled by `k`.
 fn paint(p: &mut Pen, place: PlaceIcon, k: f32) {
-    p.width = 1.3 * k;
+    p.set_width(1.3 * k);
     let at = |x: f32, y: f32| (x * k, y * k);
     match place {
         PlaceIcon::ThisPc => {

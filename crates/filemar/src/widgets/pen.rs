@@ -5,17 +5,24 @@
 use gpui::{Bounds, Hsla, PathBuilder, Pixels, Point, Window, point, px};
 use std::f32::consts::TAU;
 
+/// Paints into a window around a center; a painting tool with its state private.
 pub(crate) struct Pen<'a> {
     window: &'a mut Window,
     /// Center of the icon box; all coordinates are offsets from it.
-    pub(crate) c: Point<Pixels>,
-    pub(crate) color: Hsla,
-    pub(crate) width: f32,
+    c: Point<Pixels>,
+    color: Hsla,
+    /// Stroke width of the lines that do not name their own.
+    width: f32,
 }
 
 impl<'a> Pen<'a> {
     pub(crate) fn new(window: &'a mut Window, bounds: Bounds<Pixels>, color: impl Into<Hsla>, width: f32) -> Self {
         Pen { window, c: bounds.center(), color: color.into(), width }
+    }
+
+    /// Sets the stroke width of the following lines, outlines and circles.
+    pub(crate) fn set_width(&mut self, width: f32) {
+        self.width = width;
     }
 
     fn at(&self, x: f32, y: f32) -> Point<Pixels> {

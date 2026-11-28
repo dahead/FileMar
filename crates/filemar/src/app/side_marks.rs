@@ -12,7 +12,7 @@ pub(super) fn unreachable() -> impl IntoElement {
     let red = gpui::rgb(0xC42B1C);
     div().absolute().right(px(-2.5)).bottom(px(-2.5)).size(px(9.0)).rounded_full().bg(red).child(
         crate::widgets::pen::icon(9.0, gpui::white(), |p| {
-            p.width = 1.2;
+            p.set_width(1.2);
             p.line((-2.0, -2.0), (2.0, 2.0));
             p.line((-2.0, 2.0), (2.0, -2.0));
         }),
@@ -25,7 +25,7 @@ pub(super) fn pair_mark(row: &Row, p: &Palette) -> Option<AnyElement> {
     let dot = |color| div().absolute().right(px(-2.5)).bottom(px(-2.5)).size(px(9.0)).rounded_full().bg(color);
     if state.busy {
         let mark = crate::widgets::pen::icon(9.0, gpui::white(), |p| {
-            p.width = 1.1;
+            p.set_width(1.1);
             p.polyline(&[(-2.5, 0.5), (-1.5, -2.0), (2.5, -2.0)]);
             p.polyline(&[(2.5, -0.5), (1.5, 2.0), (-2.5, 2.0)]);
         });
@@ -34,7 +34,7 @@ pub(super) fn pair_mark(row: &Row, p: &Palette) -> Option<AnyElement> {
     if state.last.as_ref().is_some_and(|r| !r.ok) {
         let amber = crate::widgets::controls::warn_color(p);
         let mark = crate::widgets::pen::icon(9.0, gpui::black(), |p| {
-            p.width = 1.3;
+            p.set_width(1.3);
             p.line((0.0, -2.5), (0.0, 0.8));
             p.fill_circle(0.0, 2.4, 0.7);
         });

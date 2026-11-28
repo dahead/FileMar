@@ -219,7 +219,7 @@ pub(crate) fn command_scope(cmd: Cmd) -> Option<Scope> {
 /// The magnifier of the scope button (14 × 14).
 pub(crate) fn magnifier(color: impl Into<Hsla>) -> impl IntoElement {
     pen::icon(14.0, color, |p| {
-        p.width = 1.4;
+        p.set_width(1.4);
         p.circle(-1.5, -1.5, 4.5);
         p.line((1.8, 1.8), (5.5, 5.5));
     })
@@ -228,7 +228,7 @@ pub(crate) fn magnifier(color: impl Into<Hsla>) -> impl IntoElement {
 /// The subfolders button: a folder with two subfolders hanging from it (14 × 14).
 pub(crate) fn subfolders(color: impl Into<Hsla>) -> impl IntoElement {
     pen::icon(14.0, color, |p| {
-        p.width = 1.2;
+        p.set_width(1.2);
         p.rect(-2.5, -4.0, 7.0, 4.0);
         p.polyline(&[(-4.5, -2.0), (-4.5, 4.5), (-1.5, 4.5)]);
         p.line((-4.5, 1.0), (-1.5, 1.0));
@@ -240,7 +240,7 @@ pub(crate) fn subfolders(color: impl Into<Hsla>) -> impl IntoElement {
 /// A small "⌄" (10 × 10).
 pub(crate) fn chevron(color: impl Into<Hsla>) -> impl IntoElement {
     pen::icon(10.0, color, |p| {
-        p.width = 1.2;
+        p.set_width(1.2);
         p.polyline(&[(-3.0, -1.5), (0.0, 1.5), (3.0, -1.5)]);
     })
 }

@@ -292,7 +292,6 @@ mixed-fields filemar::prefs::rows::Rows 5
 mixed-fields filemar::preview::Preview 2
 mixed-fields filemar::shelf_view::motion::Rows 1
 mixed-fields filemar::update::State 2
-mixed-fields filemar::widgets::pen::Pen 3
 object-with-children filemar::Calendar 7
 object-with-children filemar::Dialogs 1
 object-with-children filemar::FavoritesPage 3
@@ -348,7 +347,6 @@ open-object filemar::list::selection::Selection 3
 open-object filemar::prefs::rows::Rows 5
 open-object filemar::preview::Preview 2
 open-object filemar::shelf_view::motion::Rows 1
-open-object filemar::widgets::pen::Pen 3
 open-object filemar_i18n_bin::Catalog 3
 static filemar::archive::REAL_FOLDERS 1
 static filemar::compared::REGISTRY 1

@@ -1390,6 +1390,9 @@ As built (`widgets::PopupMenu`, M6i): the design above; `PopupMenu` has 12 field
 lines, `view.rs` 208, `mod.rs` 18. The rows are built by the free function `row_of` over `MenuLook`. Order of effects:
 unchanged (the handlers do what the listeners did, in the same order). `widgets::menu` has no module cycle any more;
 of `widgets` only `Pen` (an open object with three public fields) is left in the baseline. Test plan: section 31.
+After (i): `widgets::Pen` is a painting tool that holds the window it paints into, so it is an object with private
+fields, not a record; the icons that changed the stroke width by writing `width` call `set_width` (center and color
+were only read inside). `widgets` has no findings and is a clean area, like every base module now.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

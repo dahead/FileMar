@@ -215,7 +215,7 @@ fn spinner(p: &Palette) -> gpui::Div {
         m::SPINNER_PERIOD,
         move |d, t| {
             d.child(pen::icon(14.0, color, move |pen| {
-                pen.width = 1.6;
+                pen.set_width(1.6);
                 let start = t * TAU;
                 let points: Vec<(f32, f32)> = (0..=18)
                     .map(|i| start + i as f32 / 18.0 * TAU * 0.75)
