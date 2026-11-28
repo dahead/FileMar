@@ -31,9 +31,9 @@ pub enum Scope {
 impl Scope {
     pub fn label(self) -> &'static str {
         match self {
-            Scope::Folder => filemar_core::i18n::t("common.this_folder"),
-            Scope::Subfolders => filemar_core::i18n::t("common.subfolders"),
-            Scope::Contents => filemar_core::i18n::t("list.file_contents"),
+            Scope::Folder => filemar_i18n::t("common.this_folder"),
+            Scope::Subfolders => filemar_i18n::t("common.subfolders"),
+            Scope::Contents => filemar_i18n::t("list.file_contents"),
         }
     }
 }
@@ -114,7 +114,7 @@ impl FileList {
     pub(super) fn run_search(&mut self, scope: Scope, query: &str) {
         if self.is_remote() {
             // Searching reads every folder and file below: not over a server connection (the filter works there).
-            self.message = Some((filemar_core::i18n::t("list.search_not_on_server").into(), true));
+            self.message = Some((filemar_i18n::t("list.search_not_on_server").into(), true));
             return;
         }
         if self.search.is_none() {

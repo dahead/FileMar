@@ -255,10 +255,10 @@ impl Timeline {
             _ => Column::Modified,
         });
         Some(match self.unit(vcx)? {
-            TimeUnit::Years => filemar_core::tf!("timeline.status_years", date),
-            TimeUnit::Months => filemar_core::tf!("timeline.status_months", date),
-            TimeUnit::Days => filemar_core::tf!("timeline.status_days", date),
-            TimeUnit::Hours => filemar_core::tf!("timeline.status_hours", date),
+            TimeUnit::Years => filemar_i18n::tf!("timeline.status_years", date),
+            TimeUnit::Months => filemar_i18n::tf!("timeline.status_months", date),
+            TimeUnit::Days => filemar_i18n::tf!("timeline.status_days", date),
+            TimeUnit::Hours => filemar_i18n::tf!("timeline.status_hours", date),
         })
     }
 

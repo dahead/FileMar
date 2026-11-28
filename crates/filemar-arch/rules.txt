@@ -56,11 +56,9 @@ same-layer filemar prefs dialogs
 same-layer filemar shelf drop
 same-layer filemar preview list
 
-# R1: core's layers, by the crate each module goes to in M3 (0 base and i18n, 10 fs, 20 term, 30 scenes, 40 the
-# application model) and, inside each band, by the dependency order of today's code. `self`: the macros exported
-# at the root (`tf!`, `tn!`, `tr_mark!`).
+# R1: core's layers, by the crate each module goes to in M3 (0 base, 10 fs, 20 term, 30 scenes, 40 the application
+# model) and, inside each band, by the dependency order of today's code. `self`: the crate root's constants.
 layer filemar_core 0 ids self
-layer filemar_core 1 i18n
 layer filemar_core 10 control datetime naming paths place media stack
 layer filemar_core 11 hash listing
 layer filemar_core 12 dir_reader
@@ -110,4 +108,6 @@ except type-fields filemar::theme::timeline::SkyColors theme color record
 except type-fields filemar::theme::library::LibraryColors theme color record
 
 # R8: allowed statics, each with the thread that needs it.
+static filemar_i18n::runtime::CURRENT the current language, read by every thread that formats a text
+static filemar_i18n::runtime::RULES each language's plural rule and number marks, made once and read by every thread
 static filemar_core::vfs::copy::NEXT temp names unique across the transfer workers of this process

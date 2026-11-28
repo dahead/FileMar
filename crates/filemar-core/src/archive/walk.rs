@@ -95,7 +95,7 @@ impl<'a> Walk<'a> {
                 visit(Item::Link(path, name, meta))?;
             } else {
                 // A pipe, a socket, a device: reading one would never end.
-                self.skip(&path, crate::i18n::t("archive.not_file_folder_not"));
+                self.skip(&path, filemar_i18n::t("archive.not_file_folder_not"));
             }
         }
         Ok(())

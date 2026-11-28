@@ -8,12 +8,12 @@ use super::Plat;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::plat as tp;
-use filemar_core::i18n::t;
 use filemar_core::listing::SIZE_GROUPS;
 use filemar_core::plat::HOUSE_W;
 use filemar_core::plat::Sign;
 use filemar_core::plat::{GROUND, TERRACE, TILE_PX, WAY_UP_X};
-use filemar_core::tf;
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use gpui::Rgba;
 use std::borrow::Cow;
 

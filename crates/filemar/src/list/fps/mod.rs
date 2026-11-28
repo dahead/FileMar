@@ -350,7 +350,7 @@ impl Fps {
         let after = (r.end < vcx.core.view().len()).then(|| name(r.end));
         let first = fps::guide_word(name(r.start), before, crate::theme::fps::GUIDE_MAX);
         let last = fps::guide_word(name(r.end - 1), after, crate::theme::fps::GUIDE_MAX);
-        filemar_core::tf!("fps.wing_range", first, last)
+        filemar_i18n::tf!("fps.wing_range", first, last)
     }
 
     /// Shows a short message above the status bar; one frame after its time takes it away again.

@@ -121,9 +121,9 @@ impl SyncPair {
     /// What is missing before the pair can run (message id), `None` when it is complete.
     pub fn problem(&self) -> Option<&'static str> {
         if self.local.trim().is_empty() {
-            Some(crate::tr_mark!("cloud.pair_needs_local"))
+            Some(filemar_i18n::tr_mark!("cloud.pair_needs_local"))
         } else if self.remote.trim().is_empty() {
-            Some(crate::tr_mark!("cloud.pair_needs_remote"))
+            Some(filemar_i18n::tr_mark!("cloud.pair_needs_remote"))
         } else {
             None
         }

@@ -7,10 +7,10 @@ use super::rows::{Rows, update_settings_typed};
 use crate::theme::metrics as m;
 use crate::widgets::controls::{busy_indicator, error_color, help_text, progress_bar};
 use crate::widgets::{InputEvent, TextInput, button, primary_button, text_field};
-use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
-use filemar_core::tf;
 use filemar_core::update::{RELEASES_PAGE, Release};
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use gpui::{
     AnyElement, App, AppContext as _, Context, Div, Entity, FontWeight, IntoElement as _, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -145,7 +145,7 @@ fn state(host: &Rc<dyn UpdateHost>, p: &crate::theme::Palette, cx: &mut Context<
                     button("download-page", t("prefs.open_download_page"), p).on_click(move |_, _, _| {
                         crate::worker::spawn("open-releases", move || {
                             if let Err(e) = platform.launcher().open_url(RELEASES_PAGE) {
-                                crate::notice::error(filemar_core::tf!("common.cannot_open", RELEASES_PAGE, e));
+                                crate::notice::error(filemar_i18n::tf!("common.cannot_open", RELEASES_PAGE, e));
                             }
                         });
                     }),

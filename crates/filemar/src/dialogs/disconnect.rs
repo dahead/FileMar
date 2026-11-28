@@ -7,7 +7,7 @@ use crate::commands::key::Key;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::{self, controls, modal};
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use filemar_platform::{LocationGroup, LocationKind};
 use gpui::{
     App, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,

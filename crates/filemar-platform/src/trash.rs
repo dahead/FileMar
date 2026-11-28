@@ -74,9 +74,9 @@ impl Trash for SystemTrash {
         for (original, item) in originals.iter().zip(newest) {
             let result = match item {
                 _ if original.symlink_metadata().is_ok() => {
-                    Err(filemar_core::i18n::t("platform.original_location_taken").to_owned())
+                    Err(filemar_i18n::t("platform.original_location_taken").to_owned())
                 }
-                None => Err(filemar_core::i18n::t("platform.not_found_trash").to_owned()),
+                None => Err(filemar_i18n::t("platform.not_found_trash").to_owned()),
                 Some(item) => trash::os_limited::restore_all([item]).map_err(|e| message(&e)),
             };
             if let Err(text) = result {
@@ -127,7 +127,7 @@ pub(crate) fn canonical(original: &Path) -> PathBuf {
 fn message(e: &trash::Error) -> String {
     match e {
         trash::Error::Os { description, .. } => description.clone(),
-        trash::Error::RestoreCollision { path, .. } => filemar_core::tf!("common.x_already_exists", path.display()),
+        trash::Error::RestoreCollision { path, .. } => filemar_i18n::tf!("common.x_already_exists", path.display()),
         other => other.to_string(),
     }
 }

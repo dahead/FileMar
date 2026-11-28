@@ -5,7 +5,7 @@ use super::Root;
 use crate::shared::Shared;
 use crate::sidebar::{Section, SideAction};
 use crate::widgets::menu::MenuEntry;
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::Context;
 
 impl Root {
@@ -27,7 +27,7 @@ impl Root {
             MenuEntry::item(t("common.move_down"), run(SideAction::MoveSection(section, 1)))
                 .enabled(layout.can_move_among(section, 1, &shown)),
             MenuEntry::Separator,
-            MenuEntry::item(filemar_core::tf!("sidebar.hide", title), run(SideAction::HideSection(section, true))),
+            MenuEntry::item(filemar_i18n::tf!("sidebar.hide", title), run(SideAction::HideSection(section, true))),
         ];
         entries.push(MenuEntry::Separator);
         entries.push(self.sections_submenu(cx));

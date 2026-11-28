@@ -23,7 +23,7 @@ pub fn installation() -> Option<Installation> {
 
 pub fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result<()> {
     if !filemar_core::update::is_https(url) {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_core::i18n::t("platform.https_only")));
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("platform.https_only")));
     }
     let agent = format!("filemar/{}", filemar_core::VERSION);
     let curl = Command::new("curl")
@@ -46,7 +46,7 @@ pub fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result
             .spawn()
             .map_err(|e| {
                 if e.kind() == io::ErrorKind::NotFound {
-                    io::Error::new(io::ErrorKind::NotFound, filemar_core::i18n::t("platform.no_curl_wget"))
+                    io::Error::new(io::ErrorKind::NotFound, filemar_i18n::t("platform.no_curl_wget"))
                 } else {
                     e
                 }
@@ -58,7 +58,7 @@ pub fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result
 
 fn copy_output(mut child: Child, out: &mut dyn Write, control: &Control) -> io::Result<()> {
     let mut stdout =
-        child.stdout.take().ok_or_else(|| io::Error::other(filemar_core::i18n::t("platform.download_no_output")))?;
+        child.stdout.take().ok_or_else(|| io::Error::other(filemar_i18n::t("platform.download_no_output")))?;
     // Read stderr on its own thread, so a chatty tool cannot block on a full pipe.
     let mut stderr = child.stderr.take();
     let errors = std::thread::spawn(move || {
@@ -95,7 +95,7 @@ fn copy_output(mut child: Child, out: &mut dyn Write, control: &Control) -> io::
         let text = errors.trim();
         if text.is_empty() {
             let code = status.code().map_or_else(|| status.to_string(), |code| code.to_string());
-            return Err(io::Error::other(filemar_core::tf!("platform.download_program_failed", code)));
+            return Err(io::Error::other(filemar_i18n::tf!("platform.download_program_failed", code)));
         }
         // curl's "--fail" says "The requested URL returned error: 404"; 404 as NotFound: the update check reads it
         // as "no release published yet".

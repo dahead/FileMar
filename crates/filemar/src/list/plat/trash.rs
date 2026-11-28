@@ -11,11 +11,11 @@ use super::Plat;
 use crate::commands::{Cmd, Command};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use filemar_core::control::Control;
-use filemar_core::i18n::t;
 use filemar_core::listing::ItemIx;
 use filemar_core::plat::{self, Measured};
 use filemar_core::settings::ViewMode;
-use filemar_core::{tf, tn};
+use filemar_i18n::t;
+use filemar_i18n::{tf, tn};
 use gpui::Context;
 use std::path::PathBuf;
 

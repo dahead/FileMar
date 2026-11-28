@@ -67,7 +67,7 @@ pub fn connect(address: &str, user: &str, password: &str) -> io::Result<PathBuf>
     }
     // Mounting a mounted address fails with "already mounted": the share is there all the same.
     if !status.success() && !errors.contains("already mounted") {
-        let message = errors.lines().last().unwrap_or(filemar_core::i18n::t("platform.mount_failed")).trim();
+        let message = errors.lines().last().unwrap_or(filemar_i18n::t("platform.mount_failed")).trim();
         return Err(io::Error::other(message.trim_start_matches("gio: ").to_owned()));
     }
     local_path(address)
@@ -97,7 +97,7 @@ fn answer_questions(child: &mut Child, user: &str, password: &str) -> io::Result
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 return Err(io::Error::new(
                     io::ErrorKind::TimedOut,
-                    filemar_core::i18n::t("platform.server_does_not_answer"),
+                    filemar_i18n::t("platform.server_does_not_answer"),
                 ));
             }
         }
@@ -113,7 +113,7 @@ fn answer_questions(child: &mut Child, user: &str, password: &str) -> io::Result
             Some(Question::Password) if asked_password => {
                 return Err(io::Error::new(
                     io::ErrorKind::PermissionDenied,
-                    filemar_core::i18n::t("platform.wrong_user_name_password"),
+                    filemar_i18n::t("platform.wrong_user_name_password"),
                 ));
             }
             Some(Question::Password) => {
@@ -147,5 +147,5 @@ fn local_path(address: &str) -> io::Result<PathBuf> {
         .lines()
         .find_map(|l| l.strip_prefix("local path: "))
         .map(|p| PathBuf::from(p.trim()))
-        .ok_or_else(|| io::Error::other(filemar_core::i18n::t("platform.share_has_no_local")))
+        .ok_or_else(|| io::Error::other(filemar_i18n::t("platform.share_has_no_local")))
 }

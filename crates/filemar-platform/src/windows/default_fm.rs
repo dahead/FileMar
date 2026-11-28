@@ -43,7 +43,7 @@ pub fn set(exe: Option<&Path>) -> io::Result<()> {
                 }
                 registry::set_user_string(&key, "", VERB)?;
                 let verb = format!(r"{key}\{VERB}");
-                registry::set_user_string(&verb, "", filemar_core::i18n::t("platform.open_filemar"))?;
+                registry::set_user_string(&verb, "", filemar_i18n::t("platform.open_filemar"))?;
                 registry::set_user_string(&verb, "Icon", &format!("\"{}\",0", exe.display()))?;
                 registry::set_user_string(&format!(r"{verb}\command"), "", &format!("\"{}\" {arg}", exe.display()))?;
             }

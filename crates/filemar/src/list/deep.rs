@@ -142,7 +142,7 @@ impl FileList {
         }
         let mut number = String::new();
         super::format::thousands(n as u64, &mut number);
-        Some(filemar_core::tn!("library.selected_below", n, number))
+        Some(filemar_i18n::tn!("library.selected_below", n, number))
     }
 
     /// After file operations that changed `changed` folders: the items selected in them are looked for on a

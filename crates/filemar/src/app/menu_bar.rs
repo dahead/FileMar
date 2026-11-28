@@ -249,7 +249,7 @@ impl Root {
             if let Some(submenu) = item.submenu {
                 let end = i + items[i..].iter().take_while(|c| c.submenu == Some(submenu)).count();
                 // The tags are the user's: their submenu is built from the tag list.
-                if submenu == filemar_core::tr_mark!("common.tags") {
+                if submenu == filemar_i18n::tr_mark!("common.tags") {
                     out.push(super::tagging::tags_menu(self, &cx.entity(), cx));
                     i = end;
                     continue;

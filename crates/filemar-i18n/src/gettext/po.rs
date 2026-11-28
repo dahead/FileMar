@@ -7,43 +7,43 @@ use std::fmt::Write;
 
 /// One text of a catalog.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Entry {
-    pub context: Option<String>,
+pub(crate) struct Entry {
+    pub(crate) context: Option<String>,
     /// The message id (the key, e.g. `cmd.copy_path`).
-    pub id: String,
+    pub(crate) id: String,
     /// `Some` makes this a plural entry with one string per plural form (filemar repeats the id here).
-    pub plural: Option<String>,
+    pub(crate) plural: Option<String>,
     /// The translations: one for a plain entry, one per plural form for a plural entry. Empty strings are missing.
-    pub strings: Vec<String>,
+    pub(crate) strings: Vec<String>,
     /// Comments of the translators (`# `), kept as they are.
-    pub notes: Vec<String>,
+    pub(crate) notes: Vec<String>,
     /// Comments from the source (`#.`, "TRANSLATORS:" comments next to the text).
-    pub comments: Vec<String>,
-    pub fuzzy: bool,
+    pub(crate) comments: Vec<String>,
+    pub(crate) fuzzy: bool,
 }
 
 impl Entry {
     /// Whether every string of the entry is translated (and the entry is not fuzzy).
-    pub fn translated(&self) -> bool {
+    pub(crate) fn translated(&self) -> bool {
         !self.fuzzy && !self.strings.is_empty() && self.strings.iter().all(|s| !s.is_empty())
     }
 }
 
 /// A whole catalog: the header fields and the entries in file order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Catalog {
+pub(crate) struct Catalog {
     /// Translator comments above the header.
-    pub notes: Vec<String>,
+    pub(crate) notes: Vec<String>,
     /// Header fields (`Language`, `Plural-Forms`, …) in file order.
-    pub header: Vec<(String, String)>,
-    pub entries: Vec<Entry>,
+    pub(crate) header: Vec<(String, String)>,
+    pub(crate) entries: Vec<Entry>,
 }
 
 /// A syntax error, with its 1-based line.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Error {
-    pub line: usize,
-    pub message: String,
+pub(crate) struct Error {
+    pub(crate) line: usize,
+    pub(crate) message: String,
 }
 
 impl std::fmt::Display for Error {
@@ -54,12 +54,12 @@ impl std::fmt::Display for Error {
 
 impl Catalog {
     /// The value of header field `name` (case-insensitive name).
-    pub fn field(&self, name: &str) -> Option<&str> {
+    pub(crate) fn field(&self, name: &str) -> Option<&str> {
         self.header.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
     }
 
     /// Sets header field `name`, adding it at the end when it is missing.
-    pub fn set_field(&mut self, name: &str, value: &str) {
+    pub(crate) fn set_field(&mut self, name: &str, value: &str) {
         match self.header.iter_mut().find(|(k, _)| k.eq_ignore_ascii_case(name)) {
             Some((_, v)) => *v = value.to_owned(),
             None => self.header.push((name.to_owned(), value.to_owned())),
@@ -67,7 +67,7 @@ impl Catalog {
     }
 
     /// Parses the text of a `.po` / `.pot` file.
-    pub fn parse(text: &str) -> Result<Catalog, Error> {
+    pub(crate) fn parse(text: &str) -> Result<Catalog, Error> {
         let mut parser = Parser::default();
         for (i, line) in text.lines().enumerate() {
             parser.line(line.trim(), i + 1)?;
@@ -77,7 +77,7 @@ impl Catalog {
     }
 
     /// The catalog as `.po` text.
-    pub fn write(&self) -> String {
+    pub(crate) fn write(&self) -> String {
         let mut out = String::with_capacity(64 * self.entries.len() + 256);
         for note in &self.notes {
             push_comment(&mut out, "#", note);

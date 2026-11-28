@@ -11,8 +11,8 @@ use crate::nav::typed::{self, Target};
 use crate::nav::{Note, expand};
 use filemar_core::address::{self, Replaced};
 use filemar_core::copy_path::PathStyle;
-use filemar_core::i18n::t;
-use filemar_core::tf;
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use gpui::{Context, Window};
 use std::path::PathBuf;
 

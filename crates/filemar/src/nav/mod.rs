@@ -88,12 +88,10 @@ impl NavBar {
 /// the trash by its name when only shown (`typed`: the text a click starts editing), other paths as they are.
 pub fn address_text(folder: &Place, typed: bool) -> std::borrow::Cow<'_, str> {
     match folder.kind() {
-        PlaceKind::ThisPc => filemar_core::i18n::t("common.this_pc").into(),
-        PlaceKind::Trash if !typed => {
-            filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name).into()
-        }
-        PlaceKind::Jobs if !typed => filemar_core::i18n::t("jobs.title").into(),
-        PlaceKind::Compare(id) if !typed => filemar_core::tf!("compare.tab_title", id).into(),
+        PlaceKind::ThisPc => filemar_i18n::t("common.this_pc").into(),
+        PlaceKind::Trash if !typed => filemar_i18n::t(filemar_platform::current().capabilities().trash_name).into(),
+        PlaceKind::Jobs if !typed => filemar_i18n::t("jobs.title").into(),
+        PlaceKind::Compare(id) if !typed => filemar_i18n::tf!("compare.tab_title", id).into(),
         _ => folder.path().to_string_lossy(),
     }
 }
@@ -102,7 +100,7 @@ pub fn address_text(folder: &Place, typed: bool) -> std::borrow::Cow<'_, str> {
 /// "This PC" (also translated) is the virtual folder of the drives; virtual folder paths (`::Trash`) stay as typed.
 pub fn expand(text: &str, folder: &Path) -> PathBuf {
     let text = text.trim().trim_matches('"');
-    let this_pc = filemar_core::i18n::t("common.this_pc");
+    let this_pc = filemar_i18n::t("common.this_pc");
     if text.eq_ignore_ascii_case("This PC") || text.to_lowercase() == this_pc.to_lowercase() {
         return Place::this_pc().into_path();
     }

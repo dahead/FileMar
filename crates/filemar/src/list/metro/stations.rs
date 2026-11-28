@@ -14,9 +14,9 @@ use super::paint::CULL;
 use crate::list::view_cx::ViewRead;
 use crate::theme::metrics as m;
 use crate::theme::metro::{self as tm, MetroColors};
-use filemar_core::i18n::t;
 use filemar_core::metro::{Orientation, Side, StationKind};
 use filemar_core::scape::Node;
+use filemar_i18n::t;
 use std::f32::consts::TAU;
 
 /// Opacity of the halo around "YOU".
@@ -113,7 +113,7 @@ impl Metro {
                 end = if before { left } else { left + dots };
             }
             if (top || here) && st.hidden > 0 {
-                let count = filemar_core::tn!("metro.more", st.hidden as usize, st.hidden);
+                let count = filemar_i18n::tn!("metro.more", st.hidden as usize, st.hidden);
                 let counted = pt.shape(&count, Size::Small, c.count);
                 let cw = f32::from(counted.width());
                 let cx = if before { end - tm::COUNT_GAP - cw } else { end + tm::COUNT_GAP };

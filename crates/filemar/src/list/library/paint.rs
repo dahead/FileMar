@@ -16,10 +16,10 @@ use crate::shared::Shared;
 use crate::theme::library::{self as ts, LibraryColors};
 use crate::theme::mix;
 use crate::widgets::controls::rgb;
-use filemar_core::i18n::t;
 use filemar_core::library::Volume;
 use filemar_core::place::LocalPath;
 use filemar_core::scape::FileClass;
+use filemar_i18n::t;
 use gpui::{BorrowAppContext as _, Bounds, Context, Hitbox, Pixels, Rgba, Window};
 
 /// What a volume is painted from.
@@ -204,7 +204,7 @@ impl Library {
             Some(n) => {
                 let mut num = String::new();
                 super::super::format::thousands(n as u64, &mut num);
-                filemar_core::tn!("common.items", n, num)
+                filemar_i18n::tn!("common.items", n, num)
             }
             None => "…".to_owned(),
         };

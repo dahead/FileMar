@@ -161,7 +161,7 @@ impl Root {
             // A location the network monitor knows to be unreachable shows a message instead of waiting for it.
             SideAction::Go(path) if Shared::get(cx).network.unreachable(&path) => {
                 let name = path.to_string_lossy().into_owned();
-                self.show_message(filemar_core::tf!("nav.not_reachable_right_now", name), true, cx);
+                self.show_message(filemar_i18n::tf!("nav.not_reachable_right_now", name), true, cx);
                 Shared::get(cx).network.check_now();
             }
             SideAction::Go(path) => {
@@ -260,9 +260,9 @@ impl Root {
         let recent: Vec<String> =
             shared.session.recent_folders.menu(&current, MENU_FOLDERS, case).map(str::to_owned).collect();
         let weak = cx.weak_entity();
-        let mut entries = vec![MenuEntry::note(filemar_core::i18n::t("common.recent_folders"))];
+        let mut entries = vec![MenuEntry::note(filemar_i18n::t("common.recent_folders"))];
         if recent.is_empty() {
-            entries.push(MenuEntry::note(filemar_core::i18n::t("nav.no_other_folders_visited")));
+            entries.push(MenuEntry::note(filemar_i18n::t("nav.no_other_folders_visited")));
         }
         entries.push(MenuEntry::Separator);
         for path in recent {

@@ -110,12 +110,12 @@ fn rights_name(mask: u32) -> &'static str {
     const WRITE: u32 = 0x0010_0116;
     const GENERIC_ALL: u32 = 0x1000_0000;
     match mask {
-        m if m & FULL == FULL || m & GENERIC_ALL != 0 => tr_mark!("platform.full_control"),
-        m if m & MODIFY == MODIFY => tr_mark!("platform.modify"),
-        m if m & READ_EXECUTE == READ_EXECUTE => tr_mark!("platform.read_execute"),
-        m if m & READ == READ => tr_mark!("common.read"),
-        m if m & WRITE == WRITE => tr_mark!("common.write"),
-        _ => tr_mark!("platform.special"),
+        m if m & FULL == FULL || m & GENERIC_ALL != 0 => filemar_i18n::tr_mark!("platform.full_control"),
+        m if m & MODIFY == MODIFY => filemar_i18n::tr_mark!("platform.modify"),
+        m if m & READ_EXECUTE == READ_EXECUTE => filemar_i18n::tr_mark!("platform.read_execute"),
+        m if m & READ == READ => filemar_i18n::tr_mark!("common.read"),
+        m if m & WRITE == WRITE => filemar_i18n::tr_mark!("common.write"),
+        _ => filemar_i18n::tr_mark!("platform.special"),
     }
 }
 
@@ -166,10 +166,10 @@ fn version(path: &Path) -> Vec<(&'static str, String)> {
     }
     let mut out = Vec::new();
     let strings = [
-        (tr_mark!("platform.file_description"), "FileDescription"),
-        (tr_mark!("platform.product"), "ProductName"),
-        (tr_mark!("platform.company"), "CompanyName"),
-        (tr_mark!("platform.copyright"), "LegalCopyright"),
+        (filemar_i18n::tr_mark!("platform.file_description"), "FileDescription"),
+        (filemar_i18n::tr_mark!("platform.product"), "ProductName"),
+        (filemar_i18n::tr_mark!("platform.company"), "CompanyName"),
+        (filemar_i18n::tr_mark!("platform.copyright"), "LegalCopyright"),
     ];
     let translation = query(&data, "\\VarFileInfo\\Translation")
         .filter(|b| b.len() >= 4)
@@ -179,8 +179,11 @@ fn version(path: &Path) -> Vec<(&'static str, String)> {
         // SAFETY: the root block is a VS_FIXEDFILEINFO (length checked); read unaligned.
         let info = unsafe { std::ptr::read_unaligned(fixed.as_ptr() as *const VS_FIXEDFILEINFO) };
         let v = |ms: u32, ls: u32| format!("{}.{}.{}.{}", ms >> 16, ms & 0xFFFF, ls >> 16, ls & 0xFFFF);
-        out.push((tr_mark!("platform.file_version"), v(info.dwFileVersionMS, info.dwFileVersionLS)));
-        out.push((tr_mark!("platform.product_version"), v(info.dwProductVersionMS, info.dwProductVersionLS)));
+        out.push((filemar_i18n::tr_mark!("platform.file_version"), v(info.dwFileVersionMS, info.dwFileVersionLS)));
+        out.push((
+            filemar_i18n::tr_mark!("platform.product_version"),
+            v(info.dwProductVersionMS, info.dwProductVersionLS),
+        ));
     }
     for (label, key) in strings {
         let block = format!("\\StringFileInfo\\{:04x}{:04x}\\{key}", translation.0, translation.1);

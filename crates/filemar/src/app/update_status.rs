@@ -7,8 +7,8 @@ use crate::shared::Shared;
 use crate::theme::Palette;
 use crate::update::Phase;
 use crate::widgets::Tooltip;
-use filemar_core::i18n::t;
-use filemar_core::tf;
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, StatefulInteractiveElement as _,
     Styled as _, div, px,

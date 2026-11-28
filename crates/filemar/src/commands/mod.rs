@@ -12,7 +12,7 @@ pub use table::{ALIASES, COMMANDS};
 
 use filemar_core::listing::{FolderPlacement, SortKey};
 use filemar_core::settings::ViewMode;
-use filemar_core::tr_mark;
+use filemar_i18n::tr_mark;
 use key::{Key, KeyboardShortcut, Modifiers};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -372,7 +372,7 @@ impl Menu {
 
     /// The menu's name in the UI language.
     pub fn label(self) -> &'static str {
-        filemar_core::i18n::t(match self {
+        filemar_i18n::t(match self {
             Menu::File => tr_mark!("common.file"),
             Menu::Edit => tr_mark!("cmd.edit"),
             Menu::View => tr_mark!("common.view"),
@@ -432,7 +432,7 @@ impl Command {
     /// The label in the UI language (the trash commands use the platform's name of the trash).
     pub fn text(&self) -> &'static str {
         let recycle_bin = TRASH_NAME.get() == Some(&"common.recycle_bin");
-        filemar_core::i18n::t(match self.id {
+        filemar_i18n::t(match self.id {
             Cmd::OpenTrash if recycle_bin => tr_mark!("common.recycle_bin"),
             Cmd::EmptyTrash if recycle_bin => tr_mark!("cmd.empty_recycle_bin"),
             _ => self.label,
@@ -441,7 +441,7 @@ impl Command {
 
     /// The submenu's name in the UI language.
     pub fn submenu_text(&self) -> Option<&'static str> {
-        self.submenu.map(filemar_core::i18n::t)
+        self.submenu.map(filemar_i18n::t)
     }
 
     /// Shown in menus, the palette and the shortcut list: implemented, and possible on this platform.

@@ -9,8 +9,8 @@ use crate::commands::key::Key;
 use crate::commands::{COMMANDS, Cmd, Command, fold};
 use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
-use filemar_core::i18n::t;
-use filemar_core::tr_mark;
+use filemar_i18n::t;
+use filemar_i18n::tr_mark;
 use gpui::{Context, Entity, Pixels, Point, Window};
 
 /// Builds the menu: entries grouped, a separator between groups.

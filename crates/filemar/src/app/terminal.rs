@@ -108,7 +108,7 @@ impl Root {
         let on: area::OnAction = Rc::new(move |action, window, cx| {
             root.update(cx, |root, cx| root.area_action(action, window, cx));
         });
-        let hide_tip = filemar_core::tf!(
+        let hide_tip = filemar_i18n::tf!(
             "terminal.hide_shells",
             crate::commands::keymap::shortcut(crate::commands::Cmd::ToggleShell, cx)
                 .map(crate::commands::keymap::label)

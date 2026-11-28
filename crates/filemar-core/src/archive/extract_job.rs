@@ -73,7 +73,7 @@ fn add(outcome: &mut OpOutcome, archive: &Path, result: ExtractResult) {
         outcome.errors.push(OpError::at(&archive.join(path), message));
     }
     for path in result.skipped {
-        let message = crate::i18n::t("archive.not_extracted_exists_would");
+        let message = filemar_i18n::t("archive.not_extracted_exists_would");
         outcome.errors.push(OpError::at(&archive.join(path), message));
     }
 }

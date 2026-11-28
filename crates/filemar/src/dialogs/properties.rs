@@ -177,7 +177,7 @@ impl Properties {
                     PageMsg::Hash(_, Ok(hex)) => page.hash = Hash::Done(hex),
                     PageMsg::Hash(_, Err(e)) if filemar_core::control::Cancelled::is(&e) => page.hash = Hash::Idle,
                     PageMsg::Hash(_, Err(e)) => {
-                        page.hash = Hash::Failed(filemar_core::tf!("common.cannot_read_file", e))
+                        page.hash = Hash::Failed(filemar_i18n::tf!("common.cannot_read_file", e))
                     }
                     PageMsg::Details(details) => {
                         page.mode_change.read(details.mode);
@@ -308,7 +308,7 @@ impl Properties {
         if let Some((field, _)) = &page.compare {
             return Some(field.clone());
         }
-        let placeholder = filemar_core::i18n::t("props.paste_hash_compare");
+        let placeholder = filemar_i18n::t("props.paste_hash_compare");
         let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(placeholder));
         let sub = cx.subscribe(&field, |_, _, e: &InputEvent, cx| match e {
             InputEvent::Cancel | InputEvent::Submit => cx.emit(DialogEvent::Close),

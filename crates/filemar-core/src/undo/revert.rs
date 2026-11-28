@@ -61,7 +61,7 @@ impl Env<'_> {
             UndoEntry::Trashed { paths } => {
                 let (taken, free): (Vec<&PathBuf>, Vec<&PathBuf>) =
                     paths.iter().partition(|p| p.symlink_metadata().is_ok());
-                let already = crate::i18n::t("common.already_exists");
+                let already = filemar_i18n::t("common.already_exists");
                 self.errors.extend(taken.into_iter().map(|p| OpError::new(p.clone(), already)));
                 let free: Vec<PathBuf> = free.into_iter().cloned().collect();
                 let failed = self.trash.restore(&free);
@@ -154,12 +154,12 @@ fn move_back(
     files: &Arc<dyn Files>,
 ) -> io::Result<()> {
     if original.symlink_metadata().is_ok() {
-        return Err(io::Error::new(io::ErrorKind::AlreadyExists, crate::i18n::t("ops.original_name_taken")));
+        return Err(io::Error::new(io::ErrorKind::AlreadyExists, filemar_i18n::t("ops.original_name_taken")));
     }
     if current.symlink_metadata().is_err() {
-        return Err(io::Error::new(io::ErrorKind::NotFound, crate::i18n::t("common.not_found")));
+        return Err(io::Error::new(io::ErrorKind::NotFound, filemar_i18n::t("common.not_found")));
     }
-    let parent = original.parent().ok_or_else(|| io::Error::other(crate::i18n::t("common.no_parent_folder")))?;
+    let parent = original.parent().ok_or_else(|| io::Error::other(filemar_i18n::t("common.no_parent_folder")))?;
     std::fs::create_dir_all(parent)?;
     match std::fs::rename(current, original) {
         Err(e) if e.kind() == io::ErrorKind::CrossesDevices => {}
@@ -177,7 +177,7 @@ fn move_back(
     }
     // Skipped: the original name was taken meanwhile.
     if !outcome.moved.iter().any(|(src, _)| src == current) {
-        return Err(io::Error::new(io::ErrorKind::AlreadyExists, crate::i18n::t("ops.original_name_taken")));
+        return Err(io::Error::new(io::ErrorKind::AlreadyExists, filemar_i18n::t("ops.original_name_taken")));
     }
     Ok(())
 }

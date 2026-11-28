@@ -2,7 +2,7 @@
 //! (its folder is shown with it selected) or nothing, in which case the address bar stays open and says why, so a
 //! mistyped or mangled path never changes the tab.
 
-use filemar_core::tf;
+use filemar_i18n::tf;
 use std::io::ErrorKind;
 use std::path::PathBuf;
 
@@ -83,7 +83,7 @@ fn describe(path: &str, e: &std::io::Error) -> String {
 pub fn missing_note(messages: &[String]) -> Vec<String> {
     let mut lines: Vec<String> = messages.iter().take(3).cloned().collect();
     if messages.len() > 3 {
-        lines.push(filemar_core::tn!("nav.more_paths_not_found", messages.len() - 3));
+        lines.push(filemar_i18n::tn!("nav.more_paths_not_found", messages.len() - 3));
     }
     lines
 }

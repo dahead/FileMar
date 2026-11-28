@@ -131,13 +131,13 @@ pub fn start(pair: &SyncPair, origin: &str, cx: &mut App) -> Result<(), String> 
     init(cx);
     let shared = Shared::get(cx);
     if let Some(problem) = pair.problem() {
-        return Err(filemar_core::i18n::t(problem).to_owned());
+        return Err(filemar_i18n::t(problem).to_owned());
     }
     let repaint = shared.network.repaint();
     let Some(rsync) = rsync(&shared.settings.cloud.rsync.program, &repaint) else {
-        return Err(filemar_core::i18n::t("cloud.rsync_looking").to_owned());
+        return Err(filemar_i18n::t("cloud.rsync_looking").to_owned());
     };
-    let Some(program) = rsync.program else { return Err(filemar_core::i18n::t("cloud.rsync_missing").to_owned()) };
+    let Some(program) = rsync.program else { return Err(filemar_i18n::t("cloud.rsync_missing").to_owned()) };
     {
         let mut s = state();
         if s.running.contains(&pair.id) {

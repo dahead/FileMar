@@ -5,7 +5,7 @@
 use super::tab::TabTerminals;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::Tooltip;
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{
     AnyElement, App, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _,
     Pixels, Point, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div,

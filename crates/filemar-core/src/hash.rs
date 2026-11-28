@@ -93,7 +93,7 @@ impl Sha256 {
 /// something writes to it, or never end.
 pub(crate) fn open_regular(path: &Path) -> io::Result<std::fs::File> {
     if !std::fs::metadata(path)?.is_file() {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, crate::i18n::t("common.not_regular_file")));
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("common.not_regular_file")));
     }
     std::fs::File::open(path)
 }

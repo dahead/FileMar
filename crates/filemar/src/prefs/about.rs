@@ -3,7 +3,7 @@
 use super::rows::Rows;
 use crate::theme::metrics as m;
 use crate::widgets::controls::heading;
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{FontWeight, ParentElement as _, Styled as _, div, px};
 
 pub fn rows(r: &mut Rows, renderer: &str) {

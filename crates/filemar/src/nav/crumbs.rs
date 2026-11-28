@@ -45,11 +45,9 @@ impl Crumbs {
         let kind = place.kind();
         let alone = match kind {
             PlaceKind::Tag | PlaceKind::Search => kind.name_in(folder).map(str::to_owned),
-            PlaceKind::Trash => {
-                Some(filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name).to_owned())
-            }
-            PlaceKind::Jobs => Some(filemar_core::i18n::t("jobs.title").to_owned()),
-            PlaceKind::Compare(id) => Some(filemar_core::tf!("compare.tab_title", id)),
+            PlaceKind::Trash => Some(filemar_i18n::t(filemar_platform::current().capabilities().trash_name).to_owned()),
+            PlaceKind::Jobs => Some(filemar_i18n::t("jobs.title").to_owned()),
+            PlaceKind::Compare(id) => Some(filemar_i18n::tf!("compare.tab_title", id)),
             _ => None,
         };
         if let Some(label) = alone {
@@ -69,7 +67,7 @@ impl Crumbs {
             return;
         }
         // Like Explorer, every path starts at "This PC" (its chevron lists the drives).
-        let this_pc = filemar_core::i18n::t("common.this_pc").to_owned();
+        let this_pc = filemar_i18n::t("common.this_pc").to_owned();
         let width = measure(&this_pc);
         self.list.push(Crumb { path: Place::this_pc().into_path(), label: this_pc, width, drop: false });
         if kind.is_this_pc() {

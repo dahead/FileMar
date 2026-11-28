@@ -80,7 +80,7 @@ pub(crate) fn restore_each(ids: &[OsString], each: &mut dyn FnMut(usize, TrashRe
             Some(item) => {
                 let original = item.original_path();
                 if original.symlink_metadata().is_ok() {
-                    TrashRestored::Failed(OpError::new(original, filemar_core::i18n::t("common.already_exists")))
+                    TrashRestored::Failed(OpError::new(original, filemar_i18n::t("common.already_exists")))
                 } else {
                     match trash::os_limited::restore_all([item]) {
                         Ok(()) => TrashRestored::Done(original),
@@ -110,7 +110,7 @@ fn message(e: &trash::Error) -> String {
     match e {
         trash::Error::Os { description, .. } => description.clone(),
         trash::Error::RestoreCollision { path, .. } => {
-            filemar_core::tf!("platform.already_exists_move_away", path.display())
+            filemar_i18n::tf!("platform.already_exists_move_away", path.display())
         }
         other => other.to_string(),
     }

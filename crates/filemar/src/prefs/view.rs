@@ -13,8 +13,8 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{help_text, nav_item};
 use crate::widgets::{button, cursor, modal, scroll, text_field};
-use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
+use filemar_i18n::t;
 use gpui::{
     AnyElement, Context, Div, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -147,7 +147,7 @@ impl SettingsDialog {
                 self.page_rows(page, &settings, &mut rows, window, cx);
             }
             if rows.shown == 0 {
-                let text = filemar_core::tf!("prefs.no_settings_match", search);
+                let text = filemar_i18n::tf!("prefs.no_settings_match", search);
                 rows.add(div().pt(px(m::SETTINGS_SPACE_XL)).text_color(p.text_secondary).child(text));
             }
         } else {

@@ -98,8 +98,8 @@ impl NetworkMonitor {
             if let Err(e) = result {
                 let name = path.to_string_lossy();
                 *lock(&message) = Some(match remote {
-                    Some(_) => filemar_core::tf!("network.cannot_connect", name, e),
-                    None => filemar_core::tf!("network.cannot_disconnect", name, e),
+                    Some(_) => filemar_i18n::tf!("network.cannot_connect", name, e),
+                    None => filemar_i18n::tf!("network.cannot_disconnect", name, e),
                 });
                 repaint();
             }

@@ -8,10 +8,10 @@ use crate::list::scape::live::LIVE_BASE;
 use crate::list::text::{Painter, Size, faded};
 use crate::list::view_cx::ViewRead;
 use crate::theme::scape::{self as sm, ScapeColors};
-use filemar_core::i18n::t;
 use filemar_core::scape::Projector;
 use filemar_core::scape::{Look, Owner};
 use filemar_core::settings::ViewMode;
+use filemar_i18n::t;
 use gpui::Rgba;
 
 /// Labels wider than this are shortened in the middle.
@@ -134,13 +134,13 @@ impl Scape {
             let mut text = String::new();
             format::size_human(size, &mut text);
             out[1] = if g.exact {
-                filemar_core::tf!("scape.size_in_all", text)
+                filemar_i18n::tf!("scape.size_in_all", text)
             } else {
-                filemar_core::tf!("scape.size_at_least", text)
+                filemar_i18n::tf!("scape.size_at_least", text)
             };
         }
         match block.owner {
-            Owner::Root => out[0] = filemar_core::tn!("common.items", vcx.core.view().len(), vcx.core.view().len()),
+            Owner::Root => out[0] = filemar_i18n::tn!("common.items", vcx.core.view().len(), vcx.core.view().len()),
             Owner::Row(row) => {
                 let it = vcx.core.listing.item(vcx.core.view()[row as usize]);
                 if it.is_dir() {
@@ -155,7 +155,7 @@ impl Scape {
                 match block.look {
                     Look::File(_) => format::size_human(node.size, &mut out[0]),
                     Look::Platform { read: true } => {
-                        out[0] = filemar_core::tn!("common.items", node.entries as usize, node.entries)
+                        out[0] = filemar_i18n::tn!("common.items", node.entries as usize, node.entries)
                     }
                     Look::Platform { read: false } => out[0] = t("scape.not_read").to_owned(),
                 }
@@ -165,7 +165,7 @@ impl Scape {
             Owner::Behind(i) => self.describe_behind(i, out),
         }
         if more > 0 {
-            out[2] = filemar_core::tn!("scape.more_not_shown", more as usize, more);
+            out[2] = filemar_i18n::tn!("scape.more_not_shown", more as usize, more);
         }
     }
 }

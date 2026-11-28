@@ -9,8 +9,8 @@ use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::{button, modal, primary_button};
 use crate::widgets::{controls, focus};
-use filemar_core::i18n::t;
-use filemar_core::tf;
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use gpui::{
     App, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
     ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,

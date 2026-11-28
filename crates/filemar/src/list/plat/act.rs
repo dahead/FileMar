@@ -11,12 +11,12 @@ use super::render::Pic;
 use super::{Overlay, Then};
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::theme::plat as tp;
-use filemar_core::i18n::t;
 use filemar_core::listing::ItemIx;
 use filemar_core::plat::Action;
 use filemar_core::plat::Input;
 use filemar_core::plat::{GROUND, WAY_REACH, WAY_UP_X};
-use filemar_core::{tf, tn};
+use filemar_i18n::t;
+use filemar_i18n::{tf, tn};
 use gpui::Context;
 
 /// The bit of an action in the held and pressed masks.

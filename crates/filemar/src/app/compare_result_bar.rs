@@ -10,8 +10,8 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::Tooltip;
 use filemar_core::compare_files::Keep;
-use filemar_core::i18n::t;
-use filemar_core::tf;
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use gpui::{
     AnyElement, ClickEvent, ClipboardItem, Context, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, point, prelude::FluentBuilder as _,

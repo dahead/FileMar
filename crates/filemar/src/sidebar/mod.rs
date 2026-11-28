@@ -14,10 +14,10 @@ mod tree;
 pub use cloud::CloudTag;
 pub use tree::Tree;
 
-use filemar_core::i18n::t;
 use filemar_core::paths::PathCase;
 use filemar_core::place::Place;
 use filemar_core::settings::Settings;
+use filemar_i18n::t;
 use filemar_platform::{Location, LocationGroup, LocationKind, PlaceIcon};
 use gpui::SharedString;
 use std::collections::HashSet;

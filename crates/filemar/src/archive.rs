@@ -4,8 +4,8 @@
 
 use filemar_core::archive::{self, ArchiveFormat, split_archive_path};
 use filemar_core::control::Control;
-use filemar_core::i18n::t;
 use filemar_core::place::LocalPath;
+use filemar_i18n::t;
 use std::collections::{BTreeMap, HashSet};
 use std::ffi::OsStr;
 use std::io;

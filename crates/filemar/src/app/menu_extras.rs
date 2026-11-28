@@ -7,7 +7,7 @@ use super::Root;
 use crate::commands::{Cmd, Command, Menu};
 use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{BorrowAppContext as _, Context};
 
 impl Root {

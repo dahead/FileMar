@@ -10,11 +10,11 @@ use super::labels::plate;
 use super::render::Pic;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::plat as tp;
-use filemar_core::i18n::t;
 use filemar_core::listing::ItemIx;
 use filemar_core::plat::Action;
 use filemar_core::plat::{GROUND, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X};
-use filemar_core::{tf, tn};
+use filemar_i18n::t;
+use filemar_i18n::{tf, tn};
 
 const T: f32 = TILE_PX as f32;
 /// The Up arrow, which always enters (besides the bound key).

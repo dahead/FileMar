@@ -3,8 +3,8 @@
 
 use filemar_core::control::Control;
 use filemar_core::file_ops::{OpError, OpOutcome, Phase, Progress};
-use filemar_core::i18n::t;
 use filemar_core::job::JobResult;
+use filemar_i18n::t;
 use filemar_platform::{TrashPurged, TrashRestored};
 use std::ffi::OsString;
 use std::path::PathBuf;

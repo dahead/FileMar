@@ -5,7 +5,7 @@ use super::{FileList, ListEvent};
 use filemar_core::listing::ItemIx;
 use filemar_core::naming::unique_name;
 use filemar_core::rename::RenameSource;
-use filemar_core::tr_mark;
+use filemar_i18n::tr_mark;
 use gpui::Context;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -185,7 +185,7 @@ impl FileList {
     pub fn create_new(&mut self, folder: bool) {
         let (dir, remote, send) = (self.core.folder().to_path_buf(), self.is_remote(), self.sender());
         let _ = std::thread::Builder::new().name("create".into()).spawn(move || {
-            let name = filemar_core::i18n::t(if folder {
+            let name = filemar_i18n::t(if folder {
                 tr_mark!("common.new_folder")
             } else {
                 tr_mark!("list.new_text_document_txt")
@@ -319,7 +319,7 @@ fn created_result(path: PathBuf, result: std::io::Result<()>) -> Async {
         Ok(()) => Async::Created(path),
         Err(e) => {
             let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            Async::Error(filemar_core::tf!("list.cannot_create", name, e))
+            Async::Error(filemar_i18n::tf!("list.cannot_create", name, e))
         }
     }
 }

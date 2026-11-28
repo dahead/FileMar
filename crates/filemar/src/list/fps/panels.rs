@@ -17,9 +17,9 @@ use crate::shared::Shared;
 use crate::theme::fps as tf;
 use crate::theme::mix;
 use filemar_core::fps::Action;
-use filemar_core::i18n::t;
 use filemar_core::listing::ItemIx;
-use filemar_core::tn;
+use filemar_i18n::t;
+use filemar_i18n::tn;
 use gpui::{Context, Keystroke, MouseButton, Window};
 use std::path::PathBuf;
 

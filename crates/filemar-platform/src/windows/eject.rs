@@ -21,10 +21,12 @@ const IOCTL_STORAGE_EJECT_MEDIA: u32 = 0x002D_4808;
 
 /// Ejects the drive whose root is `path` (`E:\`).
 pub fn eject(path: &Path) -> io::Result<()> {
-    let letter =
-        path.to_string_lossy().chars().next().filter(char::is_ascii_alphabetic).ok_or_else(|| {
-            io::Error::new(io::ErrorKind::InvalidInput, filemar_core::i18n::t("platform.not_a_drive"))
-        })?;
+    let letter = path
+        .to_string_lossy()
+        .chars()
+        .next()
+        .filter(char::is_ascii_alphabetic)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("platform.not_a_drive")))?;
     let name = wide(format!(r"\\.\{letter}:"));
     let handle = unsafe {
         CreateFileW(
@@ -48,7 +50,7 @@ pub fn eject(path: &Path) -> io::Result<()> {
         }
         std::thread::sleep(Duration::from_millis(300));
     }
-    locked.map_err(|_| io::Error::other(filemar_core::i18n::t("platform.drive_use_close_files")))?;
+    locked.map_err(|_| io::Error::other(filemar_i18n::t("platform.drive_use_close_files")))?;
     control(&handle, FSCTL_DISMOUNT_VOLUME, None)?;
     // PREVENT_MEDIA_REMOVAL { PreventMediaRemoval: FALSE }.
     let allow = [0u8];

@@ -201,7 +201,7 @@ impl FileList {
                     return;
                 }
                 done.fetch_add(1, Ordering::Relaxed);
-                let value = value.unwrap_or_else(|e| filemar_core::tf!("compare.checksum_failed", e));
+                let value = value.unwrap_or_else(|e| filemar_i18n::tf!("compare.checksum_failed", e));
                 send(Async::Checksum(run, i, value));
             }
         });

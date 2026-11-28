@@ -1,31 +1,14 @@
-//! filemar's translations in gettext form. The source names every text by a short message id (`msgid`, e.g.
-//! `cmd.copy_path`: area, dot, name); every language is a catalog (`<code>.po`) with the language's text as the value
-//! (`msgstr`), US English (`en.po`) included. Plural texts have one value per plural form of the language
-//! (`Plural-Forms` in the catalog's header). `filemar.pot` is the template of all ids, extracted from the source by
-//! [`extract`]; [`workspace`] keeps the template and the catalogs in step with the code.
+//! filemar's translation runtime. The source names every UI text by a short message id (`area.name`, e.g.
+//! `cmd.copy_path`); the texts themselves, US English included, live in the gettext catalogs `i18n/<code>.po` of this
+//! crate, which its build script checks and builds in. [`t`] returns the text of an id in the current language,
+//! [`tf!`] fills the `{}` placeholders of a text, [`tn!`] picks the plural form for a count, [`tr_mark!`] marks an id
+//! in a table that is translated later with `t(id)`.
+//!
+//! The crate's binary (`cargo run -p filemar-i18n -- update | check | status | new`) extracts the ids from the
+//! source and keeps the catalogs in step; its catalog model and extractor are not part of this library.
 
-pub mod extract;
-pub mod plural;
-pub mod po;
-pub mod workspace;
+mod plural;
+mod runtime;
 
 pub use plural::PluralRule;
-pub use po::{Catalog, Entry};
-
-/// Number of `{}` placeholders in a text (`{{` and `}}` are escaped braces, not placeholders).
-pub fn placeholders(text: &str) -> usize {
-    let mut count = 0;
-    let mut rest = text;
-    while let Some(i) = rest.find(['{', '}']) {
-        let tail = &rest[i..];
-        if let Some(after) = tail.strip_prefix("{}") {
-            count += 1;
-            rest = after;
-        } else if let Some(after) = tail.strip_prefix("{{").or_else(|| tail.strip_prefix("}}")) {
-            rest = after;
-        } else {
-            rest = &tail[1..];
-        }
-    }
-    count
-}
+pub use runtime::{Language, fill, language, set_language, t, tn};

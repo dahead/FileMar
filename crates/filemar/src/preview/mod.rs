@@ -225,7 +225,7 @@ impl Preview {
         match &self.content {
             Content::Image(view) => {
                 let (w, h) = view.original.unwrap_or(view.size);
-                Some(filemar_core::tf!("preview.pixels", w, h))
+                Some(filemar_i18n::tf!("preview.pixels", w, h))
             }
             Content::Text(view) => view.caption.clone(),
             _ => None,

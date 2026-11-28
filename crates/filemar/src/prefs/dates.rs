@@ -8,8 +8,8 @@ use crate::theme::metrics as m;
 use crate::widgets::controls::{error_color, help_text};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::datetime::{self, DateFormat, DateStyle, PATTERN_EXAMPLE};
-use filemar_core::i18n::{language, t};
 use filemar_core::settings::Settings;
+use filemar_i18n::{language, t};
 use gpui::{
     AppContext as _, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, Subscription, Window, div, px,
 };

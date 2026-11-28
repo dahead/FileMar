@@ -50,7 +50,7 @@ impl Read for Source<'_> {
             Ok(0) if self.fill => {
                 self.failed.set(Some(io::Error::new(
                     io::ErrorKind::UnexpectedEof,
-                    crate::i18n::t("archive.file_got_shorter"),
+                    filemar_i18n::t("archive.file_got_shorter"),
                 )));
                 Ok(self.zeros(buf))
             }
@@ -66,7 +66,7 @@ impl Read for Source<'_> {
             Err(e) => {
                 let kind = e.kind();
                 self.failed.set(Some(e));
-                Err(io::Error::new(kind, crate::i18n::t("archive.read_error")))
+                Err(io::Error::new(kind, filemar_i18n::t("archive.read_error")))
             }
         }
     }

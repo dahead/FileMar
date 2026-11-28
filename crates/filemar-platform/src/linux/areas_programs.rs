@@ -36,7 +36,7 @@ impl Launcher for LinuxPlatform {
     fn open_with(&self, path: &LocalPath, app: Option<&AppInfo>, _parent: ParentWindow) -> io::Result<()> {
         match app {
             Some(app) => shell::open_with(path, app),
-            None => Err(unsupported(tr_mark!("platform.no_open_with_dialog"))),
+            None => Err(unsupported(filemar_i18n::tr_mark!("platform.no_open_with_dialog"))),
         }
     }
 
@@ -58,7 +58,7 @@ impl Launcher for LinuxPlatform {
 
     fn launch(&self, request: &LaunchRequest) -> io::Result<Started> {
         if request.run_as != RunAs::Normal {
-            return Err(unsupported(tr_mark!("common.not_supported_system")));
+            return Err(unsupported(filemar_i18n::tr_mark!("common.not_supported_system")));
         }
         shell::launch(&request.program, &request.args, request.dir.as_deref()).map(|()| Started::Running)
     }
@@ -111,7 +111,7 @@ impl System for LinuxPlatform {
     }
 
     fn hand_off_command_line(&self, _raw: &str) -> io::Result<()> {
-        Err(unsupported(tr_mark!("platform.no_file_manager_hand_off")))
+        Err(unsupported(filemar_i18n::tr_mark!("platform.no_file_manager_hand_off")))
     }
 
     fn ui_language(&self) -> String {

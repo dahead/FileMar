@@ -7,10 +7,10 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::dropdown::{choice_entries, dropdown};
 use crate::widgets::{self, TextInput, controls, modal};
-use filemar_core::i18n::t;
 use filemar_core::listing::Kind;
 use filemar_core::saved_search::{Period, SizeUnit};
-use filemar_core::tr_mark;
+use filemar_i18n::t;
+use filemar_i18n::tr_mark;
 use gpui::{
     AnyElement, Context, Div, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render,
     SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,

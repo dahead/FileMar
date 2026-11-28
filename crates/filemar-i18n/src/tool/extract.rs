@@ -8,15 +8,15 @@
 
 /// One message id found in the source.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Found {
-    pub id: String,
+pub(crate) struct Found {
+    pub(crate) id: String,
     /// A text with one form per plural form (`tn!`).
-    pub plural: bool,
+    pub(crate) plural: bool,
     /// For `tf!` and `tn!`: how many values fill the text's `{}` placeholders.
-    pub args: Option<usize>,
-    pub comment: Option<String>,
+    pub(crate) args: Option<usize>,
+    pub(crate) comment: Option<String>,
     /// 1-based line of the id.
-    pub line: usize,
+    pub(crate) line: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,7 +29,7 @@ enum Token {
 }
 
 /// The texts of `source`, in source order.
-pub fn extract(source: &str) -> Result<Vec<Found>, String> {
+pub(crate) fn extract(source: &str) -> Result<Vec<Found>, String> {
     let (tokens, comments) = lex(source)?;
     let mut out = Vec::new();
     for i in 0..tokens.len() {

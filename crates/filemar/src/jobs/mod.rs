@@ -11,7 +11,7 @@ use crate::ops::{Operations, Task};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::selectable::Selectable;
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{
     App, AppContext as _, BorrowAppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement as _,
     IntoElement, KeyDownEvent, ParentElement as _, Render, ScrollHandle, StatefulInteractiveElement as _, Styled as _,

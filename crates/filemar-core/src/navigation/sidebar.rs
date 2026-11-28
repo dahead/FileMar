@@ -3,7 +3,7 @@
 //! a stored order (added in a later version) are appended in their default place, stored names this version does
 //! not know are skipped.
 
-use crate::tr_mark;
+use filemar_i18n::tr_mark;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]

@@ -5,13 +5,13 @@ use super::look::Icon;
 use filemar_core::archive::{self, ArchiveFormat};
 use filemar_core::file_ops::links_job;
 use filemar_core::file_ops::{self, OpContext, OpKind, OpRequest};
-use filemar_core::i18n::t;
 use filemar_core::job::{self, Job, JobResult};
 use filemar_core::job_queue::JobKind;
 use filemar_core::paths::PathCase;
 use filemar_core::place::{ItemPath, LocalPath, Place, PlaceRules};
-use filemar_core::tf;
-use filemar_core::tr_mark;
+use filemar_i18n::t;
+use filemar_i18n::tf;
+use filemar_i18n::tr_mark;
 use std::path::{Path, PathBuf};
 
 /// One file operation.

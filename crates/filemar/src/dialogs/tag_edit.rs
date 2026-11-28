@@ -6,7 +6,7 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::folder_colors::{PALETTE, Rgb};
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
     KeyDownEvent, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -67,7 +67,7 @@ impl TagEdit {
     fn problem(&self, cx: &App) -> Option<&'static str> {
         let name = self.name(cx);
         filemar_core::tags::invalid_name(&name)
-            .or_else(|| self.taken.contains(&name).then_some(filemar_core::tr_mark!("tags.name_taken")))
+            .or_else(|| self.taken.contains(&name).then_some(filemar_i18n::tr_mark!("tags.name_taken")))
     }
 
     fn done(&mut self, cx: &mut Context<Self>) {

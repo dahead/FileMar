@@ -236,11 +236,11 @@ impl Calendar {
         if let Some(p) = self.scan.job.progress() {
             size_human(p.bytes, &mut size);
             thousands(p.files, &mut files);
-            return Some(filemar_core::tf!("disk.scanning_files", size, files));
+            return Some(filemar_i18n::tf!("disk.scanning_files", size, files));
         }
         let table = self.table.as_deref()?;
         size_human(table.total_bytes(), &mut size);
         thousands(table.total_files(), &mut files);
-        Some(filemar_core::tf!("disk.size_in_files", size, files))
+        Some(filemar_i18n::tf!("disk.size_in_files", size, files))
     }
 }

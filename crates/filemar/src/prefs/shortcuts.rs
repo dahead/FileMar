@@ -9,9 +9,9 @@ use crate::commands::{COMMANDS, Cmd, Command, Menu, keymap};
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::controls::{label_column, small_button, warn_color};
 use crate::widgets::{Tooltip, button};
-use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
-use filemar_core::tf;
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use gpui::{
     App, Context, FontWeight, InteractiveElement as _, Keystroke, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,

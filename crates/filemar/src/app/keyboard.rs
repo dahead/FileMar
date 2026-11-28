@@ -88,7 +88,7 @@ impl Root {
 /// default shortcut (`zoom_default`), Ctrl+= as a second Zoom in. `None`: free for commands. `key_down` above
 /// checks the same keys in the same order.
 pub fn fixed_use(shortcut: KeyboardShortcut, zoom_default: bool) -> Option<&'static str> {
-    use filemar_core::i18n::t;
+    use filemar_i18n::t;
     let m = shortcut.modifiers;
     match shortcut.key {
         Key::F10 if !m.ctrl && !m.alt && !m.shift => Some(t("app.f10_gives_menu_bar")),

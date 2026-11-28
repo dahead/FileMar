@@ -2087,6 +2087,7 @@ version = "0.1.13"
 dependencies = [
  "chrono",
  "filemar-core",
+ "filemar-i18n",
  "filemar-platform",
  "filemar-remote",
  "futures",
@@ -2154,6 +2155,7 @@ version = "0.1.13"
 dependencies = [
  "dirs 7.0.0",
  "filemar-core",
+ "filemar-i18n",
  "freedesktop-icons",
  "image",
  "ksni",
@@ -2178,6 +2180,7 @@ version = "0.1.13"
 dependencies = [
  "chrono",
  "filemar-core",
+ "filemar-i18n",
  "filemar-platform",
  "russh",
  "russh-sftp",

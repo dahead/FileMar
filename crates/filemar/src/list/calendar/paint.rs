@@ -14,8 +14,8 @@ use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::calendar::{self as ts, CalendarColors};
 use chrono::Datelike;
 use filemar_core::calendar::{self, Day};
-use filemar_core::i18n::t;
-use filemar_core::tr_mark;
+use filemar_i18n::t;
+use filemar_i18n::tr_mark;
 use gpui::{Bounds, Context, Hitbox, Pixels, Window};
 use std::fmt::Write as _;
 
@@ -84,7 +84,7 @@ impl Calendar {
             let files = counts.sum(first, last).0;
             num.clear();
             thousands(files, &mut num);
-            let label = filemar_core::tn!("space.files", files as usize, num);
+            let label = filemar_i18n::tn!("space.files", files as usize, num);
             pt.text(v2(self.left + w + ts::TEXT_PAD, y), Align::Left, &label, Size::Small, colors.text_dim);
             for (row, id) in WEEKDAYS {
                 let square = self.square(b.top, 0, row);

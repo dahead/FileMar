@@ -7,8 +7,8 @@ use crate::commands::key::Key;
 use crate::tabs::group_name::dialog_card;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets;
-use filemar_core::i18n::t;
-use filemar_core::tf;
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use gpui::{
     AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Rgba,
     StatefulInteractiveElement as _, Styled as _, deferred, div, px,

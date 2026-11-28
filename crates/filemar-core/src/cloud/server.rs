@@ -52,9 +52,9 @@ pub struct ServerAddress {
 }
 
 /// Why an address cannot be used (message ids).
-pub(crate) const NEEDS_SCHEME: &str = crate::tr_mark!("connect.address_needs_scheme");
-pub(crate) const UNKNOWN_SCHEME: &str = crate::tr_mark!("connect.unknown_scheme");
-pub(crate) const NEEDS_SHARE: &str = crate::tr_mark!("connect.smb_needs_share");
+pub(crate) const NEEDS_SCHEME: &str = filemar_i18n::tr_mark!("connect.address_needs_scheme");
+pub(crate) const UNKNOWN_SCHEME: &str = filemar_i18n::tr_mark!("connect.unknown_scheme");
+pub(crate) const NEEDS_SHARE: &str = filemar_i18n::tr_mark!("connect.smb_needs_share");
 
 impl ServerAddress {
     /// Parses what the user typed; the error is a message id.
@@ -128,7 +128,7 @@ impl ServerAddress {
     /// `server` or `share on server`, for lists.
     pub fn title(&self) -> String {
         match self.path.split('/').next().filter(|s| !s.is_empty()) {
-            Some(share) => crate::tf!("connect.share_on_server", share, self.host),
+            Some(share) => filemar_i18n::tf!("connect.share_on_server", share, self.host),
             None => self.host.clone(),
         }
     }

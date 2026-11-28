@@ -100,7 +100,7 @@ impl FolderWatch {
             let _ = wake_tx.unbounded_send(());
         });
         let watcher =
-            watcher.map_err(|e| crate::notice::error(filemar_core::tf!("list.changes_folders_do_not", e))).ok();
+            watcher.map_err(|e| crate::notice::error(filemar_i18n::tf!("list.changes_folders_do_not", e))).ok();
         let requests = watcher.and_then(|watcher| {
             let (requests, wanted) = channel();
             let thread = std::thread::Builder::new().name("watch".into()).spawn(move || keep_watching(watcher, wanted));
@@ -282,7 +282,7 @@ fn keep_watching(mut watcher: RecommendedWatcher, requests: Receiver<Wanted>) {
                 // A folder of the navigation pane may be gone; a list shows its own error for that.
                 Err(e) if wanted.of_lists.contains(&new) && new.is_dir() => {
                     if !std::mem::replace(&mut failure_told, true) {
-                        crate::notice::error(filemar_core::tf!("list.changes_do_not_show", new.display(), e));
+                        crate::notice::error(filemar_i18n::tf!("list.changes_do_not_show", new.display(), e));
                     }
                 }
                 Err(_) => {}

@@ -15,7 +15,7 @@ fn parse(path: &Path) -> io::Result<RemotePath> {
 /// is a rename: servers are case-sensitive).
 pub fn rename(hub: &dyn RemoteHub, from: &Path, name: &str) -> io::Result<()> {
     let from = parse(from)?;
-    let root = || io::Error::new(io::ErrorKind::InvalidInput, crate::i18n::t("common.cannot_rename_root"));
+    let root = || io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("common.cannot_rename_root"));
     let to = from.parent().ok_or_else(root)?.join(name);
     let fs = hub.connect(&from.server)?;
     match fs.stat(&to.path) {

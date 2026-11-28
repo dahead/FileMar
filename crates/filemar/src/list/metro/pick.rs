@@ -138,14 +138,14 @@ impl Metro {
         let mut text = if node == 0 { self.top_name().to_owned() } else { tree.name(node).to_owned() };
         let n = tree.nodes()[node as usize];
         let states = [
-            (Node::LINK, filemar_core::tr_mark!("metro.link")),
-            (Node::DENIED, filemar_core::tr_mark!("metro.denied")),
-            (Node::FOREIGN, filemar_core::tr_mark!("metro.foreign")),
+            (Node::LINK, filemar_i18n::tr_mark!("metro.link")),
+            (Node::DENIED, filemar_i18n::tr_mark!("metro.denied")),
+            (Node::FOREIGN, filemar_i18n::tr_mark!("metro.foreign")),
         ];
         for (flag, id) in states {
             if n.flags & flag != 0 {
                 text.push_str("  ·  ");
-                text.push_str(filemar_core::i18n::t(id));
+                text.push_str(filemar_i18n::t(id));
             }
         }
         if !self.scan.read_from_disk() || !matches!(n.kind, NodeKind::Folder { read: true }) {
@@ -159,7 +159,7 @@ impl Metro {
             }
         };
         thousands(u64::from(n.entries), &mut buf);
-        add(&filemar_core::tn!("common.items", n.entries as usize, buf));
+        add(&filemar_i18n::tn!("common.items", n.entries as usize, buf));
         buf.clear();
         size_human(n.size, &mut buf);
         add(&buf);

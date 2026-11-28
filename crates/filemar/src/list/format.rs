@@ -1,8 +1,8 @@
 //! Text formatting for the file list: sizes, dates, attributes and names shortened in the middle. Everything
 //! writes into a caller-provided buffer, so formatting the visible rows does not allocate per frame.
 
-use filemar_core::i18n::{language, t};
 use filemar_core::listing::{ATTR_ARCHIVE, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ATTR_SYSTEM, FileItem};
+use filemar_i18n::{language, t};
 use std::fmt::Write;
 
 /// Thousands separator and decimal mark of the UI language ("1,234.5" / "1.234,5").

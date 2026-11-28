@@ -5,8 +5,8 @@ use super::view::{FOOTER_GAP, FOOTER_LINE, ShelfView, folder_name};
 use crate::commands::{Cmd, Command};
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::{Tooltip, button, primary_button};
-use filemar_core::i18n::t;
-use filemar_core::{tf, tn};
+use filemar_i18n::t;
+use filemar_i18n::{tf, tn};
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, StatefulInteractiveElement as _,
     Styled as _, div, prelude::FluentBuilder as _, px,

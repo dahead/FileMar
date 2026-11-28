@@ -156,7 +156,7 @@ pub fn extract_with(
             false => {
                 place(&dest, overwrite, files, |path| files.make_link(&target, path)).map_err(|e| match e.kind() {
                     io::ErrorKind::Unsupported => {
-                        io::Error::new(e.kind(), crate::i18n::t("archive.links_cannot_created_here"))
+                        io::Error::new(e.kind(), filemar_i18n::t("archive.links_cannot_created_here"))
                     }
                     _ => e,
                 })
@@ -206,7 +206,7 @@ pub fn extract_here(
     progress: &Progress,
     files: &dyn Files,
 ) -> io::Result<(PathBuf, ExtractResult)> {
-    let parent = archive.parent().ok_or_else(|| io::Error::other(crate::i18n::t("common.no_parent_folder")))?;
+    let parent = archive.parent().ok_or_else(|| io::Error::other(filemar_i18n::t("common.no_parent_folder")))?;
     let name = archive.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let stem = match ArchiveFormat::stem(&name) {
         "" => "Archive",

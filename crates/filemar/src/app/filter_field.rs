@@ -11,7 +11,7 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::{InputEvent, Tooltip};
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{
     AnyElement, Context, Entity, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,

@@ -11,10 +11,10 @@ use filemar_core::control::Control;
 use filemar_core::file_ops::{
     Conflict, ConflictRequest, Decision, OpOutcome, Phase, Progress, ProgressSnapshot, Resolution, same_content,
 };
-use filemar_core::i18n::t;
 use filemar_core::job::Job;
 use filemar_core::job_queue::{JobKind, QueueState};
 use filemar_core::undo::UndoEntry;
+use filemar_i18n::t;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};

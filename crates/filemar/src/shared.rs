@@ -203,7 +203,7 @@ fn pair_folders(settings: &Settings) -> Vec<PathBuf> {
 
 /// Settings that live in process-wide state: the UI language and the date format.
 fn apply_global(settings: &Settings, system_language: &str) {
-    use filemar_core::i18n::{self, Language};
+    use filemar_i18n::{self as i18n, Language};
     let language = Language::resolve(&settings.language, system_language);
     i18n::set_language(language);
     filemar_core::datetime::set_format(filemar_core::datetime::DateFormat::new(&settings.dates, language));

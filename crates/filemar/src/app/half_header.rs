@@ -7,7 +7,7 @@ use crate::glyphs::{self, Glyph};
 use crate::list::Scope;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::Tooltip;
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{
     Context, Div, InteractiveElement as _, MouseButton, ParentElement as _, StatefulInteractiveElement as _,
     Styled as _, div, prelude::FluentBuilder as _, px,
@@ -27,8 +27,8 @@ impl Root {
             let searching = find.scope != Scope::Folder || find.recursive;
             let label = match (text.is_empty(), searching) {
                 (true, _) => t("split.quick_filters").to_owned(),
-                (false, false) => filemar_core::tf!("split.filter", text),
-                (false, true) => filemar_core::tf!("split.search", text),
+                (false, false) => filemar_i18n::tf!("split.filter", text),
+                (false, true) => filemar_i18n::tf!("split.search", text),
             };
             Some((label, list.clone()))
         });

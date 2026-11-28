@@ -6,8 +6,8 @@
 
 use crate::control::Control;
 use crate::file_ops::{OpError, Progress, Trash};
-use crate::i18n::t;
 use crate::vfs::Files;
+use filemar_i18n::t;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};

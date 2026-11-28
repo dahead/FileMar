@@ -171,7 +171,7 @@ pub fn restart_elevated(cx: &mut App) {
 
 fn restart_elevated_now(cx: &mut App) {
     if let Err(e) = save_session_now(cx) {
-        crate::notice::error(filemar_core::tf!("app.not_restarted_open_tabs", e));
+        crate::notice::error(filemar_i18n::tf!("app.not_restarted_open_tabs", e));
         return;
     }
     let Ok(exe) = std::env::current_exe() else { return };
@@ -188,7 +188,7 @@ fn restart_elevated_now(cx: &mut App) {
         Ok(filemar_platform::Started::Declined) => remove_handoff(&shared.config_dir),
         Err(e) => {
             remove_handoff(&shared.config_dir);
-            crate::notice::error(filemar_core::tf!("app.cannot_restart_administrator_rights", e));
+            crate::notice::error(filemar_i18n::tf!("app.cannot_restart_administrator_rights", e));
         }
     }
 }
@@ -207,12 +207,12 @@ fn install_update_now(cx: &mut App) {
     }
     let Some((exe, new_exe)) = Shared::get(cx).update.ready() else { return };
     if let Err(e) = save_session_now(cx) {
-        Shared::get(cx).update.install_failed(filemar_core::tf!("app.cannot_save_open_tabs", e));
+        Shared::get(cx).update.install_failed(filemar_i18n::tf!("app.cannot_save_open_tabs", e));
         return;
     }
     if let Err(e) = update::swap(&exe, &new_exe) {
         remove_handoff(&Shared::get(cx).config_dir);
-        Shared::get(cx).update.install_failed(filemar_core::tf!("app.cannot_replace_program", e));
+        Shared::get(cx).update.install_failed(filemar_i18n::tf!("app.cannot_replace_program", e));
         return;
     }
     let marker = update::started_marker(&exe);
@@ -223,7 +223,7 @@ fn install_update_now(cx: &mut App) {
         Err(e) => {
             let _ = update::rollback(&exe, &new_exe);
             remove_handoff(&Shared::get(cx).config_dir);
-            Shared::get(cx).update.install_failed(filemar_core::tf!("app.cannot_start_new_version", e));
+            Shared::get(cx).update.install_failed(filemar_i18n::tf!("app.cannot_start_new_version", e));
         }
     }
 }
@@ -254,7 +254,7 @@ fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, c
                 Ok(None) if Instant::now() >= until => {
                     let _ = child.kill();
                     let _ = child.wait();
-                    break Some(filemar_core::i18n::t("app.new_version_no_answer").to_owned());
+                    break Some(filemar_i18n::t("app.new_version_no_answer").to_owned());
                 }
                 Ok(None) => std::thread::sleep(Duration::from_millis(50)),
             }
@@ -271,7 +271,7 @@ fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, c
         Some(reason) => {
             INSTALLING.store(false, Ordering::Relaxed);
             remove_handoff(&Shared::get(cx).config_dir);
-            let message = filemar_core::tf!("app.new_version_did_not_start", reason);
+            let message = filemar_i18n::tf!("app.new_version_did_not_start", reason);
             Shared::get(cx).update.install_failed(message);
             cx.refresh_windows();
         }

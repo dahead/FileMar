@@ -479,7 +479,7 @@ pub fn drop_into(drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App
             move |root, result, cx| match result {
                 None => {}
                 Some(Ok(paths)) => crate::ops::start(OpKind::Copy, paths, Some(folder), &origin, cx),
-                Some(Err(e)) => root.show_message(filemar_core::tf!("common.cannot_extract_archive", e), true, cx),
+                Some(Err(e)) => root.show_message(filemar_i18n::tf!("common.cannot_extract_archive", e), true, cx),
             },
         );
     });
@@ -498,11 +498,11 @@ impl Render for DragBadge {
         let target = HOVER.with_borrow(|(_, shown)| shown.clone());
         let n = self.drag.as_ref().map_or(0, |d| d.paths.len());
         let label = target.and_then(|t| match t.to_shelf {
-            true => Some(filemar_core::i18n::t("shelf.drop_label").to_owned()),
+            true => Some(filemar_i18n::t("shelf.drop_label").to_owned()),
             false => effect_label(t.effect, &t.folder),
         });
         let Some(label) = label else { return div() };
-        let text = if n == 1 { label } else { filemar_core::tn!("ops.items", n, label, n) };
+        let text = if n == 1 { label } else { filemar_i18n::tn!("ops.items", n, label, n) };
         let p = crate::theme::palette(crate::shared::Shared::get(cx).settings.theme, window);
         use crate::theme::metrics as m;
         div().pl(self.offset.x + px(16.0)).pt(self.offset.y + px(20.0)).child(
@@ -527,9 +527,9 @@ impl Render for DragBadge {
 pub fn effect_label(effect: DropEffect, folder: &Path) -> Option<String> {
     let name = folder.file_name().map_or_else(|| folder.to_string_lossy(), |n| n.to_string_lossy());
     match effect {
-        DropEffect::Copy => Some(filemar_core::tf!("ops.copy_to_x", name)),
-        DropEffect::Move => Some(filemar_core::tf!("ops.move_to_x", name)),
-        DropEffect::Link => Some(filemar_core::tf!("ops.create_link", name)),
+        DropEffect::Copy => Some(filemar_i18n::tf!("ops.copy_to_x", name)),
+        DropEffect::Move => Some(filemar_i18n::tf!("ops.move_to_x", name)),
+        DropEffect::Link => Some(filemar_i18n::tf!("ops.create_link", name)),
         DropEffect::None => None,
     }
 }

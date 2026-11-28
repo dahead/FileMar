@@ -12,7 +12,7 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, Tooltip, pen};
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, Window, div, point, prelude::FluentBuilder as _, px,
@@ -95,7 +95,7 @@ impl Root {
             scope_button.tooltip(Tooltip::text(t("find.filter_results_placeholder")))
         } else {
             scope_button
-                .tooltip(Tooltip::text(filemar_core::tf!("find.search_in_value", scope.label())))
+                .tooltip(Tooltip::text(filemar_i18n::tf!("find.search_in_value", scope.label())))
                 .on_click(
                     cx.listener(move |root, e: &ClickEvent, window, cx| root.open_scope_menu(scope, e, window, cx)),
                 )

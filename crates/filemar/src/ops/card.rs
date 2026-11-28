@@ -11,8 +11,8 @@ use crate::list::format;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::Tooltip;
 use crate::widgets::selectable::{self, Selectable};
-use filemar_core::i18n::t;
-use filemar_core::tf;
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use gpui::{
     AnyElement, App, BorrowAppContext as _, ClipboardItem, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
@@ -171,7 +171,7 @@ pub fn sub_line(task: &Task, p: &Palette, cx: &App) -> gpui::Div {
                 if s.done_bytes > 0 { tf!("ops.in", size(s.done_bytes), took) } else { tf!("ops.done_in", took) };
             return line.child(text);
         }
-        let failed = filemar_core::tn!("ops.items_failed", errors);
+        let failed = filemar_i18n::tn!("ops.items_failed", errors);
         let list = if task.errors_open { t("ops.hide_list") } else { t("ops.show_list") };
         let toggle = look::link(("op-errors", id), list, p)
             .on_click(move |_, _, cx| with_task(id, cx, |t| t.errors_open = !t.errors_open));
@@ -227,7 +227,7 @@ fn compare_line(
         let toggle = look::link(("op-errors", id), list, p)
             .on_click(move |_, _, cx| with_task(id, cx, |t| t.errors_open = !t.errors_open));
         line =
-            line.child("·").child(filemar_core::tn!("ops.items_failed", result.errors.len())).child("·").child(toggle);
+            line.child("·").child(filemar_i18n::tn!("ops.items_failed", result.errors.len())).child("·").child(toggle);
     }
     line
 }
@@ -277,7 +277,7 @@ pub fn summary_line(ops: &Operations) -> String {
     let mut parts = vec![format!("{} %", (ops.fraction() * 100.0).floor() as u32)];
     match ops.tasks.iter().filter(|t| t.conflict.is_some()).count() {
         0 => {}
-        n => parts.push(filemar_core::tn!("ops.wait_decision", n)),
+        n => parts.push(filemar_i18n::tn!("ops.wait_decision", n)),
     }
     // Operations run side by side: the slowest decides.
     if let Some(left) = ops.running().filter_map(time_left).reduce(f64::max) {

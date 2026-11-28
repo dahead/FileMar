@@ -40,7 +40,7 @@ pub struct CopyMark {
 impl CopyMark {
     /// The mark of the current language (a text without `{}` goes after the stem).
     pub fn current() -> CopyMark {
-        let text = crate::i18n::t("ops.copy_name");
+        let text = filemar_i18n::t("ops.copy_name");
         match text.split_once("{}") {
             Some((before, after)) => CopyMark { before, after },
             None => CopyMark { before: "", after: text },
@@ -182,10 +182,10 @@ pub enum NameProblem {
 impl NameProblem {
     /// The problem in the UI language.
     pub fn message(self) -> &'static str {
-        crate::i18n::t(match self {
-            NameProblem::Empty => crate::tr_mark!("rename.empty_name"),
-            NameProblem::InvalidCharacters => crate::tr_mark!("rename.invalid_characters"),
-            NameProblem::Reserved => crate::tr_mark!("rename.reserved_name"),
+        filemar_i18n::t(match self {
+            NameProblem::Empty => filemar_i18n::tr_mark!("rename.empty_name"),
+            NameProblem::InvalidCharacters => filemar_i18n::tr_mark!("rename.invalid_characters"),
+            NameProblem::Reserved => filemar_i18n::tr_mark!("rename.reserved_name"),
         })
     }
 }

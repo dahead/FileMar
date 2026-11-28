@@ -9,6 +9,7 @@ publish = false
 
 [dependencies]
 filemar-core.workspace = true
+filemar-i18n.workspace = true
 dirs = "7.0.0"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp", "ico", "tiff"] }
 trash = "5.3.0"

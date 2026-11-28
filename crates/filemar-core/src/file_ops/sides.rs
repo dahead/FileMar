@@ -34,7 +34,7 @@ impl Sides {
         if let Some((_, fs)) = self.servers.iter().find(|(s, _)| *s == remote.server) {
             return Ok((fs.clone(), normalized));
         }
-        let not_here = || io::Error::new(io::ErrorKind::Unsupported, crate::i18n::t("common.not_on_this_computer"));
+        let not_here = || io::Error::new(io::ErrorKind::Unsupported, filemar_i18n::t("common.not_on_this_computer"));
         let hub = self.hub.ok_or_else(not_here)?;
         let fs = Arc::new(RemoteVfs::new(hub.connect(&remote.server)?, &remote.server, self.memo));
         self.servers.push((remote.server.clone(), fs.clone()));

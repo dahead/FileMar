@@ -57,14 +57,14 @@ impl UndoEntry {
     /// Short description for the Edit menu ("Undo rename", ...).
     pub fn label(&self) -> &'static str {
         match self {
-            UndoEntry::Rename { .. } => crate::i18n::t("ops.undo_rename"),
-            UndoEntry::Move { .. } => crate::i18n::t("ops.undo_move"),
-            UndoEntry::Created { .. } => crate::i18n::t("ops.undo_copy"),
-            UndoEntry::Trashed { .. } => crate::i18n::t("ops.undo_delete"),
-            UndoEntry::Batch(entries) => entries.first().map_or(crate::i18n::t("ops.undo_rename"), UndoEntry::label),
-            UndoEntry::Tags { .. } => crate::i18n::t("ops.undo_tags"),
-            UndoEntry::Linked { .. } | UndoEntry::Unlinked { .. } => crate::i18n::t("ops.undo_hard_links"),
-            UndoEntry::SavedSearch { .. } => crate::i18n::t("ops.undo_saved_search"),
+            UndoEntry::Rename { .. } => filemar_i18n::t("ops.undo_rename"),
+            UndoEntry::Move { .. } => filemar_i18n::t("ops.undo_move"),
+            UndoEntry::Created { .. } => filemar_i18n::t("ops.undo_copy"),
+            UndoEntry::Trashed { .. } => filemar_i18n::t("ops.undo_delete"),
+            UndoEntry::Batch(entries) => entries.first().map_or(filemar_i18n::t("ops.undo_rename"), UndoEntry::label),
+            UndoEntry::Tags { .. } => filemar_i18n::t("ops.undo_tags"),
+            UndoEntry::Linked { .. } | UndoEntry::Unlinked { .. } => filemar_i18n::t("ops.undo_hard_links"),
+            UndoEntry::SavedSearch { .. } => filemar_i18n::t("ops.undo_saved_search"),
         }
     }
 

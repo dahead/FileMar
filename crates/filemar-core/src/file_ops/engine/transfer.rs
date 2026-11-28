@@ -15,9 +15,9 @@ use crate::file_ops::count::Counts;
 use crate::file_ops::op::{OpContext, OpError, OpOutcome};
 use crate::file_ops::progress::Progress;
 use crate::file_ops::totals::{Totals, totals};
-use crate::i18n::t;
 use crate::naming::CopyMark;
 use crate::vfs::{Entry, EntryKind};
+use filemar_i18n::t;
 use std::io;
 use std::path::Path;
 

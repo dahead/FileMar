@@ -7,7 +7,7 @@ use crate::dialogs::confirm::Confirm;
 use crate::dialogs::sync_pair::{SyncPairDialog, SyncPairEvent};
 use crate::shared::Shared;
 use filemar_core::cloud::SyncPair;
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{AppContext as _, BorrowAppContext as _, Context, Window};
 use std::path::{Path, PathBuf};
 
@@ -69,7 +69,7 @@ impl Root {
 
     fn confirm_remove_pair_from(&mut self, id: &str, from_settings: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(pair) = Shared::get(cx).settings.cloud.pair(id).cloned() else { return };
-        let question = filemar_core::tf!("cloud.remove_pair_question", pair.title());
+        let question = filemar_i18n::tf!("cloud.remove_pair_question", pair.title());
         let buttons = vec![t("cloud.remove_pair_button").into(), t("common.cancel").into()];
         let confirm = cx.new(|cx| Confirm::new(question, t("cloud.remove_pair_text"), buttons, cx));
         let id = id.to_owned();

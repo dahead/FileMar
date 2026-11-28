@@ -9,9 +9,9 @@ use crate::theme::metrics as m;
 use crate::widgets::controls::{help_text, rgb, small_button, swatch};
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, text_field};
 use filemar_core::folder_colors::{PALETTE, Rgb};
-use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
 use filemar_core::tags::{self, TagDef};
+use filemar_i18n::t;
 use gpui::{
     App, AppContext as _, Context, Entity, ParentElement as _, StatefulInteractiveElement as _, Styled as _,
     Subscription, Window, div, px,
@@ -82,7 +82,7 @@ impl TagsPage {
         }
         let defs = crate::shared::Shared::get(cx).settings.tags.clone().unwrap_or_default();
         let problem = tags::invalid_name(typed)
-            .or_else(|| defs.iter().any(|d| d.name == typed).then_some(filemar_core::tr_mark!("tags.name_taken")));
+            .or_else(|| defs.iter().any(|d| d.name == typed).then_some(filemar_i18n::tr_mark!("tags.name_taken")));
         match problem {
             Some(problem) => {
                 self.problems.insert(old.to_owned(), problem);

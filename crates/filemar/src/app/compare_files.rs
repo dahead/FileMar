@@ -8,7 +8,7 @@
 use super::Root;
 use crate::ops::{self, JobSpec};
 use filemar_core::file_ops::{ConflictPolicy, Resolution};
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{App, Context, PathPromptOptions, Window};
 use std::path::PathBuf;
 
@@ -70,7 +70,7 @@ impl Root {
         let Some(list) = self.active_list() else { return };
         let (pairs, alone) = list.read(cx).hard_link_pairs();
         if alone > 0 {
-            self.show_message(filemar_core::tn!("compare.n_whole_group_selected", alone), pairs.is_empty(), cx);
+            self.show_message(filemar_i18n::tn!("compare.n_whole_group_selected", alone), pairs.is_empty(), cx);
         }
         if !pairs.is_empty() {
             ops::start_job(JobSpec::HardLinks { pairs }, ConflictPolicy::Fixed(Resolution::Skip), &self.id, cx);

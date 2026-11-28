@@ -6,10 +6,10 @@
 
 use super::{FileList, ListEvent, Scope};
 use crate::shared::Shared;
-use filemar_core::i18n::t;
 use filemar_core::place::Place;
 use filemar_core::saved_search::{self, SavedSearch};
-use filemar_core::tr_mark;
+use filemar_i18n::t;
+use filemar_i18n::tr_mark;
 use gpui::Context;
 use std::path::Path;
 

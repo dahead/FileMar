@@ -15,7 +15,7 @@ impl std::fmt::Display for ImportError {
         match self {
             ImportError::Read(e) => e.fmt(f),
             ImportError::Toml(e) => e.fmt(f),
-            ImportError::NotSettings => f.write_str(crate::i18n::t("prefs.not_settings_file_filemar")),
+            ImportError::NotSettings => f.write_str(filemar_i18n::t("prefs.not_settings_file_filemar")),
         }
     }
 }

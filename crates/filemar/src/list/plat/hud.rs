@@ -12,9 +12,9 @@ use super::labels::plate;
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::shared::Shared;
 use crate::theme::plat as tp;
-use filemar_core::i18n::t;
 use filemar_core::plat::Action;
-use filemar_core::{tf, tn};
+use filemar_i18n::t;
+use filemar_i18n::{tf, tn};
 use std::path::{Path, PathBuf};
 
 /// The clickable parts of the last frame's overlays.

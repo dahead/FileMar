@@ -40,10 +40,10 @@ pub fn folder(path: &Path) -> Loaded {
         }
     });
     if let Err(e) = result {
-        return Loaded::Message(filemar_core::tf!("preview.cannot_read_folder", e));
+        return Loaded::Message(filemar_i18n::tf!("preview.cannot_read_folder", e));
     }
     if entries.is_empty() && files + folders == 0 {
-        return Loaded::Message(filemar_core::i18n::t("common.folder_empty").into());
+        return Loaded::Message(filemar_i18n::t("common.folder_empty").into());
     }
     entries.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| filemar_core::listing::natural_cmp(&a.1, &b.1)));
     let mut out = String::new();
@@ -57,7 +57,7 @@ pub fn folder(path: &Path) -> Loaded {
         }
     }
     format::size_human(bytes, &mut size);
-    let caption = filemar_core::tf!("preview.folders_files", folders, files, size);
+    let caption = filemar_i18n::tf!("preview.folders_files", folders, files, size);
     text(out, Syntax::Listing, files + folders > entries.len() as u64, caption)
 }
 
@@ -65,7 +65,7 @@ pub fn folder(path: &Path) -> Loaded {
 pub fn zip(path: &Path) -> Loaded {
     let index = match filemar_core::archive::ArchiveIndex::open(path, filemar_core::control::Control::never()) {
         Ok(index) => index,
-        Err(e) => return Loaded::Message(filemar_core::tf!("preview.cannot_read_zip_file", e)),
+        Err(e) => return Loaded::Message(filemar_i18n::tf!("preview.cannot_read_zip_file", e)),
     };
     let mut entries: Vec<_> = index.entries.iter().collect();
     entries.sort_by(|a, b| a.path.cmp(&b.path));
@@ -81,7 +81,7 @@ pub fn zip(path: &Path) -> Loaded {
         }
     }
     format::size_human(bytes, &mut size);
-    let caption = filemar_core::tf!("preview.zip_file_files_unpacked", files, size);
+    let caption = filemar_i18n::tf!("preview.zip_file_files_unpacked", files, size);
     text(out, Syntax::Listing, entries.len() > MAX_ENTRIES, caption)
 }
 
@@ -113,7 +113,7 @@ pub fn table(content: &str, separator: char, truncated: bool) -> Loaded {
         out.push('\n');
     }
     let total = content.lines().count();
-    let caption = filemar_core::tf!("preview.rows_columns", total.saturating_sub(1), columns);
+    let caption = filemar_i18n::tf!("preview.rows_columns", total.saturating_sub(1), columns);
     text(out, Syntax::Table, truncated || total > MAX_ROWS || columns > MAX_COLUMNS, caption)
 }
 
@@ -147,7 +147,7 @@ pub fn hex(path: &Path) -> Loaded {
         Ok(len)
     }) {
         Ok(len) => len,
-        Err(e) => return Loaded::Message(filemar_core::tf!("common.cannot_read_file", e)),
+        Err(e) => return Loaded::Message(filemar_i18n::tf!("common.cannot_read_file", e)),
     };
     let mut out = String::with_capacity(bytes.len() * 4 + bytes.len() / 16 * 12);
     for (row, chunk) in bytes.chunks(16).enumerate() {
@@ -169,6 +169,6 @@ pub fn hex(path: &Path) -> Loaded {
     }
     let mut size = String::new();
     format::size_human(len, &mut size);
-    let caption = filemar_core::tf!("preview.binary_file", size);
+    let caption = filemar_i18n::tf!("preview.binary_file", size);
     text(out, Syntax::Hex, len > HEX_BYTES as u64, caption)
 }

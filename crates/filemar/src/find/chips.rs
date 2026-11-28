@@ -1,9 +1,9 @@
 //! The choices and texts of the quick filter chips: kind, size, date modified and file type. An inactive chip shows
 //! its name and opens its choices; an active one shows the choice and has its own remove button.
 
-use filemar_core::i18n::t;
 use filemar_core::listing::{Age, Kind, MinSize, QuickFilter};
-use filemar_core::tr_mark;
+use filemar_i18n::t;
+use filemar_i18n::tr_mark;
 
 pub const KINDS: [(Kind, &str); 3] = [
     (Kind::Any, tr_mark!("find.any")),
@@ -61,11 +61,11 @@ impl Chip {
     /// Text of the active chip.
     pub fn value(self, q: &QuickFilter) -> String {
         match self {
-            Chip::Kind => filemar_core::tf!("find.kind_value", label_of(&KINDS, q.kind)),
+            Chip::Kind => filemar_i18n::tf!("find.kind_value", label_of(&KINDS, q.kind)),
             Chip::Size => label_of(&SIZES, q.min_size).replace(t("find.at_least"), "≥"),
             Chip::Age => age_chip(q.age).to_owned(),
-            Chip::Type => q.extension.as_ref().map(|e| filemar_core::tf!("find.type_value", e)).unwrap_or_default(),
-            Chip::Tag => q.tag.as_ref().map(|n| filemar_core::tf!("find.tag_value", n)).unwrap_or_default(),
+            Chip::Type => q.extension.as_ref().map(|e| filemar_i18n::tf!("find.type_value", e)).unwrap_or_default(),
+            Chip::Tag => q.tag.as_ref().map(|n| filemar_i18n::tf!("find.tag_value", n)).unwrap_or_default(),
         }
     }
 

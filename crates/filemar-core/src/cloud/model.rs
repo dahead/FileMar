@@ -3,7 +3,7 @@
 use super::rsync::SyncPair;
 use super::server;
 use crate::paths::PathCase;
-use crate::tr_mark;
+use filemar_i18n::tr_mark;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::PathBuf;

@@ -140,7 +140,7 @@ pub(super) fn collect<'a>(
         let meta = match std::fs::metadata(path) {
             Ok(meta) if meta.is_file() => crate::dir_reader::meta_from_std(&meta),
             Ok(_) => {
-                fail(result, Some(i as u32), path, crate::i18n::t("common.not_regular_file"));
+                fail(result, Some(i as u32), path, filemar_i18n::t("common.not_regular_file"));
                 c.given_entry.push(None);
                 continue;
             }

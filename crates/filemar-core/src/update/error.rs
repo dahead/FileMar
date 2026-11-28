@@ -3,8 +3,8 @@
 use super::release::Version;
 use super::signature::SignatureError;
 use crate::control::Cancelled;
-use crate::i18n::t;
-use crate::tf;
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use std::fmt;
 use std::io;
 use std::path::PathBuf;

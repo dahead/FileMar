@@ -16,13 +16,13 @@ pub fn run(request: &OpRequest, ctx: &OpContext, control: &Control, progress: &P
     match request.kind {
         OpKind::Copy | OpKind::Move => match &request.target {
             Some(target) => engine::run(request, target, ctx, control, progress, &mut outcome),
-            None => outcome.errors.push(OpError::at(Path::new(""), crate::i18n::t("ops.no_target_folder"))),
+            None => outcome.errors.push(OpError::at(Path::new(""), filemar_i18n::t("ops.no_target_folder"))),
         },
         OpKind::Delete => engine::delete(&request.sources, ctx, control, progress, &mut outcome),
         // Servers have no trash.
         OpKind::Trash if server => {
             for source in &request.sources {
-                outcome.errors.push(OpError::at(&source.to_path_buf(), crate::i18n::t("remote.no_trash")));
+                outcome.errors.push(OpError::at(&source.to_path_buf(), filemar_i18n::t("remote.no_trash")));
             }
         }
         OpKind::Trash => {

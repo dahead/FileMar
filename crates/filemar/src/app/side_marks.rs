@@ -4,7 +4,7 @@
 use crate::sidebar::{CloudTag, Row};
 use crate::theme::Palette;
 use filemar_core::cloud::CloudProvider;
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{AnyElement, IntoElement, ParentElement as _, Styled as _, div, px};
 
 /// The red cross of a network location that did not answer.
@@ -63,9 +63,9 @@ pub fn cloud_tip(tip: &mut String, tag: &CloudTag, dim: bool) {
                         let mut when = String::new();
                         filemar_core::datetime::current().write(run.at, filemar_core::datetime::now(), &mut when);
                         let line = if run.ok {
-                            filemar_core::tf!("cloud.last_sync_ok", when)
+                            filemar_i18n::tf!("cloud.last_sync_ok", when)
                         } else {
-                            filemar_core::tf!("cloud.last_sync_failed", when, run.message)
+                            filemar_i18n::tf!("cloud.last_sync_failed", when, run.message)
                         };
                         tip.push_str(&line);
                     }

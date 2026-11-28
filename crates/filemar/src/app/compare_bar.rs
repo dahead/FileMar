@@ -12,7 +12,7 @@ use crate::theme::{Palette, metrics as m, mix};
 use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::Tooltip;
 use filemar_core::compare::{CompareCounts, CompareMark, CompareMode};
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, Window, div, point, prelude::FluentBuilder as _, px,
@@ -68,7 +68,7 @@ impl Root {
                 .whitespace_nowrap()
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(move |_, _, cx| target.update(cx, |l, cx| l.set_compare_show(hide, cx)))
-                .child(filemar_core::tf!("list.compare_hide_same", c.same)),
+                .child(filemar_i18n::tf!("list.compare_hide_same", c.same)),
         );
         let buttons = [
             ("compare_prev", Glyph::ArrowUp, Cmd::GoToDifference(false)),
@@ -148,7 +148,7 @@ impl Root {
     ) -> impl IntoElement {
         super::chips::chip_frame("compare_progress", true, p)
             .pl(px(10.0))
-            .child(div().whitespace_nowrap().text_color(p.accent).child(filemar_core::tf!(
+            .child(div().whitespace_nowrap().text_color(p.accent).child(filemar_i18n::tf!(
                 "list.compare_contents",
                 done,
                 total
@@ -174,7 +174,7 @@ impl Root {
 
 /// The count of `mark` and its chip text ("3 newer").
 fn mark_label(mark: CompareMark, c: &CompareCounts) -> (usize, String) {
-    use filemar_core::tf;
+    use filemar_i18n::tf;
     match mark {
         CompareMark::OnlyHere => (c.only_here, tf!("list.only_here", c.only_here)),
         CompareMark::Newer => (c.newer, tf!("list.newer", c.newer)),

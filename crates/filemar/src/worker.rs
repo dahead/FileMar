@@ -68,7 +68,7 @@ pub fn spawn(name: &str, job: impl FnOnce() + Send + 'static) -> bool {
     match std::thread::Builder::new().name(name.into()).spawn(job) {
         Ok(_) => true,
         Err(e) => {
-            crate::notice::error(filemar_core::tf!("common.did_not_work", e));
+            crate::notice::error(filemar_i18n::tf!("common.did_not_work", e));
             eprintln!("filemar: cannot start the {name} thread");
             false
         }

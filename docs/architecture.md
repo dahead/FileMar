@@ -12,7 +12,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
 | M1 | core: cycles and leaf contexts | done 2026-11-28 | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) `343eac60`, (g) `296ac0ea`, `f34406f4`, (h) `bade45e6` |
 | M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | done 2026-11-28 | `done-arch-core` | (a) `14cfddf7`, (b) `487a0c03`, (c) `cc4af68a`, (d) `eb22947a`, `9097dcb9`, `51d27811`, `79164433`, (e) `cbf03bd1`, (f) `c81438cb`; fixes `ec83bf6a`, `9baa50fc`, `c06d0e03` |
-| M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | open | `done-arch-crates` | – |
+| M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | in progress: (a) done | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) pending |
 | M4 | platform and remote adapters | open | `done-arch-adapters` | – |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | open | `done-arch-app-base` | – |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | open | `done-arch-services` | – |
@@ -20,7 +20,8 @@ measured at commit `0d0e358e` (2026-11-28).
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: the first open step, at its first open substep (part E lists them). Each finished substep adds its
+Where to pick up: M3b (`terminal::shell` into `launch`, the emulator's own OSC 7 decoder, then filemar-term); in
+general the first open step, at its first open substep (part E lists them). Each finished substep adds its
 commit here and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
@@ -794,6 +795,7 @@ the guard now refuses. Those four uses, all planned to go in M3b:
 | 2026-11-28 | M1f: core's modules get layers in the rules file (a rules change); the four new uses: `terminal` → `copy_path` 1, `terminal` → `custom_commands` 1, `terminal` → `launch` 2 (all go in M3b, above) | edge 336 → 340 (lines 47 → 50) | `343eac60` |
 | 2026-11-28 | M1g: `open-field-use` counted per type instead of per type and file | cycle 327 → 312 (lines 53 → 46); object-with-children 362 → 361 (lines 33 → 32); open-field-use 900 → 900 (lines 354 → 35) | `296ac0ea` |
 | 2026-11-28 | M1g: type findings keyed `crate::Name` (467 lines re-keyed), `open-field-use` within the type's context | cycle 312 → 302 (lines 46 → 43); object-with-children 361 → 355 (lines 32 → 31); open-field-use 900 → 209 (lines 35 → 22) | `f34406f4` |
+| 2026-11-28 | M3a: the gettext catalog model moved from the i18n library into its binary (Catalog re-keyed) | static 80 → 78 (lines 80 → 78) | pending |
 
 ### Lints
 
@@ -898,6 +900,19 @@ its only user. (2) The four `edge` uses `343eac60` accepted are listed in the ac
 change that ends each. (3) `store::load` returns the value with its `Report` (the former `load_reporting`), and so do
 `Session::load` and `MachineCache::load`; the app writes what was left out through `trace::load_report` (session,
 machine cache, tag index, restart handoff), so core has no `eprintln!` and no `print_stderr` allow left.
+
+M3 notes: (a) filemar-i18n's library is the runtime only (`runtime`: `Language`, `t`, `tn`, `fill`, `set_language`,
+`language`, the macros `tf!`, `tn!`, `tr_mark!`; `plural`: `PluralRule`); every crate names it directly
+(`filemar_i18n::t`, `filemar_i18n::tf!`, …), core has no `i18n` module and the platform crate no `tr_mark!` of its
+own. The catalogs are in `crates/filemar-i18n/i18n/`, and the crate's `build.rs` (core has none now) checks and embeds
+them. The gettext model (`src/gettext/`: `po`, `checks`) is declared by the tool binary and included by `build.rs`
+through `#[path]`, with the plural rules; `gettext::problems` takes the `Plural-Forms` parser as a parameter, so the
+gettext model never names the root it is included from (that was a root ↔ child cycle in both targets). The extractor
+and the repository work (`src/tool/`) are binary-only; the extractor reads the runtime's sources but not `src/tool`
+and `src/gettext`. The runtime's two statics are on the allow list. String literals of all crates before and after:
+only the rewritten paths differ, no message id. A release build embeds the catalogs (German texts in the binary). The
+tool now builds with the catalogs' check: a broken catalog stops `cargo run -p filemar-i18n` with the same problem
+list `check` gives.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

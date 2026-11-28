@@ -171,17 +171,17 @@ pub fn folder_title(path: &Path) -> Cow<'_, str> {
 /// [`folder_title`] of a path whose kind is known: virtual folders by their names.
 fn place_title<'a>(path: &'a Path, kind: &PlaceKind) -> Cow<'a, str> {
     match kind {
-        PlaceKind::ThisPc => return Cow::Borrowed(filemar_core::i18n::t("common.this_pc")),
+        PlaceKind::ThisPc => return Cow::Borrowed(filemar_i18n::t("common.this_pc")),
         PlaceKind::Trash => {
-            return Cow::Borrowed(filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name));
+            return Cow::Borrowed(filemar_i18n::t(filemar_platform::current().capabilities().trash_name));
         }
-        PlaceKind::Jobs => return Cow::Borrowed(filemar_core::i18n::t("jobs.title")),
+        PlaceKind::Jobs => return Cow::Borrowed(filemar_i18n::t("jobs.title")),
         PlaceKind::Tag | PlaceKind::Search => {
             if let Some(name) = kind.name_in(path) {
                 return Cow::Borrowed(name);
             }
         }
-        PlaceKind::Compare(id) => return Cow::Owned(filemar_core::tf!("compare.tab_title", id)),
+        PlaceKind::Compare(id) => return Cow::Owned(filemar_i18n::tf!("compare.tab_title", id)),
         _ => {}
     }
     match path.file_name() {

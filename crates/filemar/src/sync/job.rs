@@ -5,8 +5,8 @@
 use filemar_core::cloud::{self, Direction, DryRun, PathStyle, SyncPair, SyncRun};
 use filemar_core::control::Control;
 use filemar_core::file_ops::{OpError, OpOutcome, Phase, Progress};
-use filemar_core::i18n::t;
 use filemar_core::job::JobResult;
+use filemar_i18n::t;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -76,7 +76,7 @@ fn failure(pair: &SyncPair, code: Option<i32>, stderr: &str) -> String {
     let refused = ["Permission denied", "Host key verification failed", "Too many authentication failures"];
     if cloud::is_rsync_remote(&pair.remote) && refused.iter().any(|r| stderr.contains(r)) {
         let host = pair.remote.split(':').next().unwrap_or_default();
-        return filemar_core::tf!("cloud.needs_ssh_key", host);
+        return filemar_i18n::tf!("cloud.needs_ssh_key", host);
     }
     // rsync's own follow-up lines ("connection unexpectedly closed", "rsync error: … (code 255)") only repeat that
     // something failed; the lines before them say what.
@@ -85,7 +85,7 @@ fn failure(pair: &SyncPair, code: Option<i32>, stderr: &str) -> String {
     let telling: Vec<&str> = all.iter().copied().filter(|l| !noise(l)).collect();
     let lines = if telling.is_empty() { all } else { telling };
     match lines.as_slice() {
-        [] => filemar_core::tf!("cloud.rsync_exit_code", code.unwrap_or(-1)),
+        [] => filemar_i18n::tf!("cloud.rsync_exit_code", code.unwrap_or(-1)),
         all => all[all.len().saturating_sub(3)..].join("\n"),
     }
 }

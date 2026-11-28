@@ -11,9 +11,9 @@ use crate::list::format;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::{Tooltip, checkbox};
 use filemar_core::file_ops::Resolution;
-use filemar_core::i18n::t;
 use filemar_core::listing::ItemMeta;
-use filemar_core::tf;
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use gpui::{
     AnyElement, BorrowAppContext as _, InteractiveElement as _, IntoElement, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,

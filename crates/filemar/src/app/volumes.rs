@@ -6,9 +6,9 @@
 use super::Root;
 use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
-use filemar_core::i18n::t;
-use filemar_core::tf;
-use filemar_core::tr_mark;
+use filemar_i18n::t;
+use filemar_i18n::tf;
+use filemar_i18n::tr_mark;
 use filemar_platform::LocationKind;
 use gpui::{App, Context, WeakEntity};
 use std::path::{Path, PathBuf};

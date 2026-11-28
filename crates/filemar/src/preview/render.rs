@@ -5,7 +5,7 @@
 use super::doc::{DocLine, LineStyle, TextDoc, Tok};
 use super::{Content, HasPreview, Preview, TextView};
 use crate::theme::{Palette, metrics as m, mix, mono::mono_font};
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use filemar_platform::preview_host::HostState;
 use gpui::{
     AnyElement, App, Context, Font, InteractiveElement as _, IntoElement, ParentElement as _, Rgba,

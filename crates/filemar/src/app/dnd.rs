@@ -69,7 +69,7 @@ impl Root {
                 .detach();
             }
             Err(e) if e.kind() == std::io::ErrorKind::Unsupported => {}
-            Err(e) => self.show_message(filemar_core::tf!("common.files_cannot_dragged_other", e), true, cx),
+            Err(e) => self.show_message(filemar_i18n::tf!("common.files_cannot_dragged_other", e), true, cx),
         }
     }
 }

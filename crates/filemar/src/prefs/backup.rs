@@ -9,9 +9,9 @@ use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::controls::{disabled_button, error_color, help_text};
 use crate::widgets::{button, primary_button};
-use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
-use filemar_core::tf;
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use filemar_platform::ParentWindow;
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{

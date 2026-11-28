@@ -29,11 +29,11 @@ pub use task::Task;
 pub use visible::expire;
 
 use filemar_core::file_ops::{self, ConflictPolicy, FixedDecision, OpContext, OpKind};
-use filemar_core::i18n::t;
 use filemar_core::job_queue;
 use filemar_core::paths::PathCase;
-use filemar_core::tf;
 use filemar_core::undo::UndoEntry;
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use futures::StreamExt as _;
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use gpui::{App, BorrowAppContext as _, Global};
@@ -368,11 +368,11 @@ impl Operations {
             return t("ops.waiting_decision").to_owned();
         }
         let line = match running {
-            0 if waiting > 0 => return filemar_core::tn!("ops.jobs_waiting", waiting),
+            0 if waiting > 0 => return filemar_i18n::tn!("ops.jobs_waiting", waiting),
             0 => match self.error_count() {
                 0 if self.tasks.is_empty() => t("ops.no_file_operations").to_owned(),
                 0 => t("ops.all_file_operations_done").to_owned(),
-                n => filemar_core::tn!("ops.file_operations_finished_errors", n),
+                n => filemar_i18n::tn!("ops.file_operations_finished_errors", n),
             },
             1 => {
                 let task = self.running().next().map_or("", Task::title);
@@ -382,7 +382,7 @@ impl Operations {
         };
         match waiting {
             0 => line,
-            n => format!("{line} · {}", filemar_core::tn!("ops.n_waiting", n)),
+            n => format!("{line} · {}", filemar_i18n::tn!("ops.n_waiting", n)),
         }
     }
 

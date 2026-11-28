@@ -138,7 +138,7 @@ pub fn parse(text: &str) -> Option<KeyboardShortcut> {
 
 /// The shortcut as the user reads it, in the UI language ("Strg+Umschalt+T" in German).
 pub fn label(s: KeyboardShortcut) -> String {
-    use filemar_core::i18n::t;
+    use filemar_i18n::t;
     let mut out = String::new();
     if s.modifiers.ctrl {
         out.push_str(t("cmd.ctrl"));
@@ -158,7 +158,7 @@ pub fn label(s: KeyboardShortcut) -> String {
 
 /// A key's name for people: symbols for punctuation and arrows, words for the rest.
 pub fn key_label(key: Key) -> &'static str {
-    use filemar_core::i18n::t;
+    use filemar_i18n::t;
     match key {
         Key::Delete => t("cmd.del"),
         Key::Insert => t("cmd.ins"),

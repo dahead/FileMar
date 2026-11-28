@@ -21,7 +21,6 @@ pub mod folder_sizes;
 pub mod folder_view;
 pub mod fps;
 pub mod hash;
-pub mod i18n;
 pub mod ids;
 pub mod job;
 pub mod job_queue;

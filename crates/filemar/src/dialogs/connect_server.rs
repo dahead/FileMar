@@ -13,8 +13,8 @@ use crate::theme::metrics as m;
 use crate::widgets::dropdown::{DropdownSlot, choice_entries, dropdown};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::cloud::ServerAddress;
-use filemar_core::i18n::t;
-use filemar_core::tr_mark;
+use filemar_i18n::t;
+use filemar_i18n::tr_mark;
 use filemar_platform::ConnectRequest;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
@@ -110,7 +110,7 @@ impl ConnectServer {
         let address = ServerAddress::parse(self.address.read(cx).text()).map_err(|id| t(id).to_owned())?;
         let schemes = filemar_platform::current().network().server_schemes();
         if address.remote("").is_none() && !schemes.contains(&address.scheme) {
-            return Err(filemar_core::tf!("connect.scheme_not_here", address.scheme.name(), supported(schemes)));
+            return Err(filemar_i18n::tf!("connect.scheme_not_here", address.scheme.name(), supported(schemes)));
         }
         Ok(address)
     }
@@ -255,12 +255,12 @@ impl Render for ConnectServer {
         let (status, color) = match (&self.error, parsed) {
             (_, _) if self.host_key.is_some() => {
                 let (algorithm, fingerprint) = self.host_key.clone().unwrap_or_default();
-                (filemar_core::tf!("connect.unknown_host_key", algorithm, fingerprint), p.text)
+                (filemar_i18n::tf!("connect.unknown_host_key", algorithm, fingerprint), p.text)
             }
             (Some(e), _) => (e.clone(), controls::error_color(p)),
-            (None, Err(_)) if empty => (filemar_core::tf!("connect.protocols", schemes), p.text_secondary),
+            (None, Err(_)) if empty => (filemar_i18n::tf!("connect.protocols", schemes), p.text_secondary),
             (None, Err(why)) => (why, p.text_secondary),
-            (None, Ok(_)) => (filemar_core::tf!("connect.protocols", schemes), p.text_secondary),
+            (None, Ok(_)) => (filemar_i18n::tf!("connect.protocols", schemes), p.text_secondary),
         };
         let remember = widgets::checkbox("connect_remember", self.remember, t("connect.remember"), p).on_click(
             cx.listener(|this, _, _, cx| {

@@ -11,7 +11,7 @@ use crate::shared::Shared;
 use crate::sidebar::{Row, RowAction, SideAction};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::PALETTE;
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{App, Context, WeakEntity};
 use std::path::Path;
 

@@ -8,11 +8,11 @@ use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::slider::{Slider, SliderEvent};
 use crate::widgets::{Tooltip, button, checkbox};
-use filemar_core::i18n::t;
 use filemar_core::listing::GroupBy;
 use filemar_core::listing::{FolderPlacement, SortKey};
 use filemar_core::settings::{Column, Settings, ViewMode};
-use filemar_core::{tf, tr_mark};
+use filemar_i18n::t;
+use filemar_i18n::{tf, tr_mark};
 use gpui::{
     AppContext as _, Context, Entity, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription,
     div, px, relative,
@@ -98,7 +98,7 @@ pub fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context
         cx,
     );
     if !s.saved_views.is_empty() {
-        let label = filemar_core::tn!("prefs.forget_views_folders", s.saved_views.len());
+        let label = filemar_i18n::tn!("prefs.forget_views_folders", s.saved_views.len());
         if r.visible(&[&label, t("prefs.default_view")]) {
             let p = r.p;
             r.add(div().flex().child(

@@ -7,7 +7,7 @@ rust-version.workspace = true
 repository.workspace = true
 publish = false
 
-# No dependencies: filemar-core uses this crate at build time (checks the catalogs) and at run time (reads them).
+# No dependencies: every crate that shows texts uses the runtime; the build script checks and embeds `i18n/*.po`.
 [dependencies]
 
 [[bin]]

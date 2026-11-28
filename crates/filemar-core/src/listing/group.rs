@@ -5,8 +5,8 @@
 
 use super::sort::FolderPlacement;
 use super::{ItemIx, ItemVec, Listing};
-use crate::tr_mark;
 use chrono::{Datelike, NaiveDate};
+use filemar_i18n::tr_mark;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]

@@ -10,8 +10,8 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::{Tooltip, button, primary_button, text_field};
 use filemar_core::file_ops::OpKind;
-use filemar_core::i18n::t;
 use filemar_core::settings::ReduceMotion;
+use filemar_i18n::t;
 use gpui::{
     AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, px,

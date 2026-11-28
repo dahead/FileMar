@@ -96,7 +96,7 @@ fn give(idle: &Mutex<Vec<Stream>>, stream: Stream) {
 /// A new logged-in connection in binary mode. `has_password`: a refused login is a wrong password, not a missing one.
 fn open(login: &Login, has_password: bool) -> io::Result<Stream> {
     // Every address the name has, in turn (`localhost` is `::1` first, a server may listen on IPv4 alone).
-    let mut last = io::Error::new(io::ErrorKind::NotFound, filemar_core::i18n::t("remote.address_not_resolved"));
+    let mut last = io::Error::new(io::ErrorKind::NotFound, filemar_i18n::t("remote.address_not_resolved"));
     let mut tcp = None;
     for address in (login.host.as_str(), login.port).to_socket_addrs()? {
         match TcpStream::connect_timeout(&address, CONNECT_TIMEOUT) {
@@ -315,5 +315,5 @@ impl<S: Finish> RemoteWriter for Transfer<S> {
 }
 
 fn not_found() -> io::Error {
-    io::Error::new(io::ErrorKind::NotFound, filemar_core::i18n::t("common.not_found"))
+    io::Error::new(io::ErrorKind::NotFound, filemar_i18n::t("common.not_found"))
 }

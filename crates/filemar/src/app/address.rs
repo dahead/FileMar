@@ -10,7 +10,7 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput};
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{
     AnyElement, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point,
     Styled as _, Window, deferred, div, prelude::FluentBuilder as _, px,
@@ -130,7 +130,7 @@ impl Root {
             }
             if !edit.more.is_empty() {
                 list =
-                    list.child(line(filemar_core::tn!("nav.more_paths_new_tabs", edit.more.len()), p.text_secondary));
+                    list.child(line(filemar_i18n::tn!("nav.more_paths_new_tabs", edit.more.len()), p.text_secondary));
                 list = list.children(edit.more.iter().take(5).map(|m| line(m.clone(), p.text_tertiary)));
             }
             for (i, path) in completion.items.iter().enumerate() {

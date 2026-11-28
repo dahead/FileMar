@@ -34,7 +34,7 @@ pub(super) fn remove_copied(
         }
     }
     if let Some(detail) = first_error {
-        outcome.errors.push(OpError::at(src, crate::tf!("ops.copied_but_source_not", detail)));
+        outcome.errors.push(OpError::at(src, filemar_i18n::tf!("ops.copied_but_source_not", detail)));
     }
     if !matches!(fs.stat(src), Ok(Some(_))) {
         outcome.moved.push((src.to_path_buf(), dest.to_path_buf()));

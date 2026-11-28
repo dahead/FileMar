@@ -83,9 +83,9 @@ impl Root {
         let shells: usize = self.tabs.tabs.iter().map(|t| t.terms.sessions.len()).sum();
         match (pinned, shells) {
             (0, 0) => None,
-            (p, 0) => Some(filemar_core::tf!("sessions.replacing_also_closes_pinned", p)),
-            (0, s) => Some(filemar_core::tf!("sessions.replacing_also_ends_running", s)),
-            (p, s) => Some(filemar_core::tf!("sessions.replacing_closes_pinned_ends_shells", p, s)),
+            (p, 0) => Some(filemar_i18n::tf!("sessions.replacing_also_closes_pinned", p)),
+            (0, s) => Some(filemar_i18n::tf!("sessions.replacing_also_ends_running", s)),
+            (p, s) => Some(filemar_i18n::tf!("sessions.replacing_closes_pinned_ends_shells", p, s)),
         }
     }
 

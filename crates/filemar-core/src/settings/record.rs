@@ -346,8 +346,8 @@ impl Settings {
         }
         // The question names them in words; the other fields it lists by their names in the file.
         report.dropped.extend(s.drop_nameless().iter().map(|field| match field.as_str() {
-            "tags" => crate::i18n::t("prefs.tags_without_name").to_owned(),
-            _ => crate::i18n::t("prefs.searches_without_name").to_owned(),
+            "tags" => filemar_i18n::t("prefs.tags_without_name").to_owned(),
+            _ => filemar_i18n::t("prefs.searches_without_name").to_owned(),
         }));
         Ok((s.normalized(case), report.dropped))
     }

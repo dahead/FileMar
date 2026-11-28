@@ -11,14 +11,18 @@
 //! ```
 #![allow(clippy::print_stderr, reason = "a command-line tool reports its errors on stderr")]
 
-use filemar_i18n::workspace::{self, CATALOGS, ENGLISH, GERMAN};
-use filemar_i18n::{Catalog, PluralRule};
+mod gettext;
+mod tool;
+
+use filemar_i18n::PluralRule;
+use gettext::{Catalog, ENGLISH};
 use std::path::Path;
 use std::process::ExitCode;
+use tool::{CATALOGS, GERMAN};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let root = workspace::repo_root();
+    let root = tool::repo_root();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         ["update"] => update(&root),
         ["check"] => check(&root),
@@ -35,8 +39,13 @@ fn main() -> ExitCode {
     }
 }
 
+/// The number of plural forms a `Plural-Forms` header declares (an error when its rule does not parse).
+fn plural_forms(header: &str) -> Result<usize, String> {
+    PluralRule::parse(header).map(|rule| rule.count())
+}
+
 fn update(root: &Path) -> Result<(), String> {
-    for (path, text) in workspace::wanted(root, &workspace::uses(root)?)? {
+    for (path, text) in tool::wanted(root, &tool::uses(root)?)? {
         if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
             std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
             println!("updated {}", path.strip_prefix(root).unwrap_or(&path).display());
@@ -46,25 +55,27 @@ fn update(root: &Path) -> Result<(), String> {
 }
 
 fn check(root: &Path) -> Result<(), String> {
-    let uses = workspace::uses(root)?;
-    let english = workspace::english(root)?;
+    let uses = tool::uses(root)?;
+    let english = tool::english(root)?;
     // Errors: what shows a raw id or a wrong text at run time.
-    let mut failures = workspace::missing_ids(&uses, &english);
-    failures.extend(workspace::call_problems(&uses, &english));
-    for (code, path) in workspace::languages(root) {
-        let catalog = workspace::read(&path)?;
-        failures.extend(workspace::problems(&catalog, &code, &english).into_iter().map(|p| format!("{code}.po: {p}")));
+    let mut failures = tool::missing_ids(&uses, &english);
+    failures.extend(tool::call_problems(&uses, &english));
+    for (code, path) in tool::languages(root) {
+        let catalog = gettext::read(&path)?;
+        failures.extend(
+            gettext::problems(&catalog, &code, &english, plural_forms).into_iter().map(|p| format!("{code}.po: {p}")),
+        );
     }
     // Warnings: leftovers that cost nothing at run time; `update` removes or rewrites them.
-    let mut warnings: Vec<String> = workspace::unused_ids(&uses, &english)
+    let mut warnings: Vec<String> = tool::unused_ids(&uses, &english)
         .into_iter()
         .map(|id| format!("\"{id}\" is in {ENGLISH}.po but no code uses it"))
         .collect();
-    let german = workspace::read(&root.join(CATALOGS).join(format!("{GERMAN}.po")))?;
-    for id in workspace::untranslated(&german, &english) {
+    let german = gettext::read(&root.join(CATALOGS).join(format!("{GERMAN}.po")))?;
+    for id in tool::untranslated(&german, &english) {
         warnings.push(format!("\"{id}\" has no German text in {GERMAN}.po"));
     }
-    for (path, text) in workspace::wanted(root, &uses)? {
+    for (path, text) in tool::wanted(root, &uses)? {
         if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
             warnings.push(format!("{} is out of date", path.strip_prefix(root).unwrap_or(&path).display()));
         }
@@ -82,8 +93,8 @@ fn check(root: &Path) -> Result<(), String> {
 }
 
 fn status(root: &Path) -> Result<(), String> {
-    for (code, path) in workspace::languages(root) {
-        let (done, all) = workspace::progress(&workspace::read(&path)?);
+    for (code, path) in tool::languages(root) {
+        let (done, all) = tool::progress(&gettext::read(&path)?);
         println!("{code}: {done} of {all} texts translated");
     }
     Ok(())
@@ -102,7 +113,7 @@ fn new_language(root: &Path, code: &str, name: &str, plural: &str) -> Result<(),
     catalog.set_field("Content-Type", "text/plain; charset=UTF-8");
     catalog.set_field("Plural-Forms", plural);
     // The English texts to start from, marked fuzzy: translators see the text, filemar shows English until then.
-    catalog.entries = workspace::english(root)?.entries;
+    catalog.entries = tool::english(root)?.entries;
     for e in &mut catalog.entries {
         if e.plural.is_some() {
             let last = e.strings.last().cloned().unwrap_or_default();

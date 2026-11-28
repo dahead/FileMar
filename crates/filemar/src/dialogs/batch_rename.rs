@@ -6,8 +6,8 @@
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
 
-use filemar_core::i18n::t;
 use filemar_core::rename::{self, FolderContext, RenameOptions, RenamePreview, RenameResult, RenameSource};
+use filemar_i18n::t;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Window};
 use std::collections::HashSet;
 use std::path::PathBuf;

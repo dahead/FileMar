@@ -8,9 +8,9 @@ use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::controls::{help_text, label_column, link, radio_group, small_button};
 use crate::widgets::{InputEvent, TextInput, Tooltip, checkbox, primary_button, text_field};
 use filemar_core::custom_commands::{CommandTarget, CustomCommand};
-use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
-use filemar_core::tr_mark;
+use filemar_i18n::t;
+use filemar_i18n::tr_mark;
 use gpui::{
     AppContext as _, Context, Div, Entity, FontWeight, InteractiveElement as _, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, px,
@@ -118,7 +118,7 @@ pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Win
         let mut line = div().flex().items_center().gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S)).child(add);
         if let Some((_, deleted)) = &page.deleted {
             line = line
-                .child(div().text_color(p.text_secondary).child(filemar_core::tf!("common.deleted", deleted.name)))
+                .child(div().text_color(p.text_secondary).child(filemar_i18n::tf!("common.deleted", deleted.name)))
                 .child(link("undo-command", t("common.undo"), p).on_click(cx.listener(|this, _, _, cx| {
                     if let Some((at, command)) = this.custom.deleted.take() {
                         // Typed changes name commands by position: they land before positions shift.

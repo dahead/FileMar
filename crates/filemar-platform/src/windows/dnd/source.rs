@@ -31,10 +31,10 @@ use windows::Win32::UI::Shell::SHDoDragDrop;
 /// Starts the drag on its own thread; `ended` follows.
 pub fn start(paths: &[PathBuf], allowed: DROPEFFECT, dragging: &Arc<AtomicBool>, ended: &DragEnded) -> io::Result<()> {
     if paths.is_empty() {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_core::i18n::t("platform.nothing_to_drag")));
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("platform.nothing_to_drag")));
     }
     if dragging.swap(true, Ordering::AcqRel) {
-        return Err(io::Error::new(io::ErrorKind::ResourceBusy, filemar_core::i18n::t("platform.drag_running")));
+        return Err(io::Error::new(io::ErrorKind::ResourceBusy, filemar_i18n::t("platform.drag_running")));
     }
     // SAFETY: no preconditions.
     let ui_thread = unsafe { GetCurrentThreadId() };
@@ -42,7 +42,7 @@ pub fn start(paths: &[PathBuf], allowed: DROPEFFECT, dragging: &Arc<AtomicBool>,
     let (flag, ended) = (dragging.clone(), ended.clone());
     let spawned = std::thread::Builder::new().name("drag-source".into()).spawn(move || {
         let effect = run(&paths, allowed, ui_thread).unwrap_or_else(|e| {
-            crate::failure::report(filemar_core::tf!("common.files_cannot_dragged_other", e));
+            crate::failure::report(filemar_i18n::tf!("common.files_cannot_dragged_other", e));
             DropEffect::None
         });
         flag.store(false, Ordering::Release);

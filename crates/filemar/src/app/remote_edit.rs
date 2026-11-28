@@ -5,7 +5,7 @@ use super::Root;
 use crate::dialogs::confirm::Confirm;
 use crate::ops;
 use filemar_core::file_ops::{ConflictPolicy, OpKind, Resolution};
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{AppContext as _, Context, Window};
 use std::path::PathBuf;
 
@@ -17,8 +17,8 @@ impl Root {
             return;
         };
         let name = remote.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let title = filemar_core::tf!("remote.upload_changed", name);
-        let text = filemar_core::tf!("remote.upload_changed_text", folder.display());
+        let title = filemar_i18n::tf!("remote.upload_changed", name);
+        let text = filemar_i18n::tf!("remote.upload_changed_text", folder.display());
         let buttons = vec![t("remote.upload").into(), t("remote.not_now").into()];
         let confirm = cx.new(|cx| Confirm::new(title, text, buttons, cx));
         let answer = move |root: &mut Root, chosen, _: &mut Window, cx: &mut Context<Root>| {

@@ -5,9 +5,9 @@
 //! the bar, and the plain text of Copy and "Export as .txt…".
 
 use filemar_core::compare_files::{CompareResult, Pairing};
-use filemar_core::i18n::t;
 use filemar_core::listing::ItemVec;
-use filemar_core::{tf, tn};
+use filemar_i18n::t;
+use filemar_i18n::{tf, tn};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 /// A comparison's result, set once when its job ends.

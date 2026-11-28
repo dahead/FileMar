@@ -64,7 +64,7 @@ impl FileList {
             };
             if std::fs::symlink_metadata(&target).is_err() {
                 let shown = target.to_string_lossy().into_owned();
-                return send(Async::Error(filemar_core::tf!("list.link_target_does_not", shown)));
+                return send(Async::Error(filemar_i18n::tf!("list.link_target_does_not", shown)));
             }
             send(Async::ShowItem(folder.to_path_buf(), name.to_string_lossy().into_owned()));
         });
@@ -81,13 +81,13 @@ impl FileList {
             for target in targets {
                 let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let free: PathBuf = if lnk {
-                    unique_name(&dir, filemar_core::tf!("common.shortcut_lnk", name), false, None)
+                    unique_name(&dir, filemar_i18n::tf!("common.shortcut_lnk", name), false, None)
                 } else {
-                    unique_name(&dir, filemar_core::tf!("common.link_to", name), target.is_dir(), None)
+                    unique_name(&dir, filemar_i18n::tf!("common.link_to", name), target.is_dir(), None)
                 };
                 let link = dir.join(free.file_name().unwrap_or_default());
                 if let Err(e) = platform.items().create_link(&target, &link) {
-                    return send(Async::Error(filemar_core::tf!("common.cannot_create_shortcut", name, e)));
+                    return send(Async::Error(filemar_i18n::tf!("common.cannot_create_shortcut", name, e)));
                 }
             }
         });
@@ -113,7 +113,7 @@ impl FileList {
         let _ = std::thread::Builder::new().name("open-terminal".into()).spawn(move || {
             let opened = crate::archive::require_local(&dir).and_then(|dir| platform.launcher().open_terminal(&dir));
             if let Err(e) = opened {
-                send(Async::Error(filemar_core::tf!("common.cannot_open_terminal", e)));
+                send(Async::Error(filemar_i18n::tf!("common.cannot_open_terminal", e)));
             }
         });
     }

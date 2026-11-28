@@ -12,8 +12,8 @@ use crate::widgets::dropdown::{choice_entries, dropdown, menu_button};
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, text_field};
 use filemar_core::folder_colors::{PALETTE, Rgb};
-use filemar_core::i18n::t;
-use filemar_core::tf;
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use gpui::{
     App, AppContext as _, Context, Entity, ParentElement as _, StatefulInteractiveElement as _, Styled as _,
     Subscription, Window, div, px,
@@ -128,7 +128,7 @@ impl GroupsPage {
             let gid = group.id.clone();
             let tabs_text = match group.tabs {
                 0 => t("prefs.no_tabs").to_owned(),
-                n => filemar_core::tn!("common.x_tabs", n),
+                n => filemar_i18n::tn!("common.x_tabs", n),
             };
             let (first, last) = (k == 0, k + 1 == w.groups.len());
             let up = small_button(gpui::SharedString::from(format!("{gid}-up")), "↑", !first, p)

@@ -168,7 +168,7 @@ fn virtual_files() -> io::Result<Option<ClipboardFiles>> {
         if paths.is_empty() {
             return Err(io::Error::other(list));
         }
-        crate::failure::report(filemar_core::tf!("platform.pasted_files_cannot_written", list));
+        crate::failure::report(filemar_i18n::tf!("platform.pasted_files_cannot_written", list));
     }
     Ok(Some(ClipboardFiles { paths, cut: false }))
 }

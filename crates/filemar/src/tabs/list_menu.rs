@@ -20,11 +20,8 @@ pub fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry> {
                 entries.push(MenuEntry::Separator);
             }
             if let Some(group) = group {
-                let name = if group.name.is_empty() {
-                    filemar_core::i18n::t("common.group").to_owned()
-                } else {
-                    group.name.clone()
-                };
+                let name =
+                    if group.name.is_empty() { filemar_i18n::t("common.group").to_owned() } else { group.name.clone() };
                 entries.push(MenuEntry::Header { label: name.into(), color: Some(rgb(group.color)) });
             }
             open_group = id_of_group;
@@ -42,7 +39,7 @@ pub fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry> {
 
 /// Tooltip of the button: "List all tabs  Ctrl+Shift+A".
 pub fn tooltip(cx: &gpui::App) -> String {
-    let label = filemar_core::i18n::t("common.list_all_tabs");
+    let label = filemar_i18n::t("common.list_all_tabs");
     match crate::commands::Command::get(crate::commands::Cmd::ListAllTabs).shortcut_label(cx) {
         Some(s) => format!("{label}  {s}"),
         None => label.to_owned(),

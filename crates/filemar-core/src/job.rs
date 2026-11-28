@@ -135,7 +135,10 @@ impl Job {
         }
         self.lock().result.take().unwrap_or_else(|| JobResult {
             outcome: OpOutcome {
-                errors: vec![OpError { path: PathBuf::new(), message: crate::i18n::t("ops.operation_crashed").into() }],
+                errors: vec![OpError {
+                    path: PathBuf::new(),
+                    message: filemar_i18n::t("ops.operation_crashed").into(),
+                }],
                 ..Default::default()
             },
             undo: None,

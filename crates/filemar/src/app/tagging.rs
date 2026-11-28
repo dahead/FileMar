@@ -10,9 +10,9 @@ use crate::shared::Shared;
 use crate::widgets::controls::rgb;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::{PALETTE, Rgb};
-use filemar_core::i18n::t;
 use filemar_core::tags::{self, TagDef};
 use filemar_core::undo::UndoEntry;
+use filemar_i18n::t;
 use gpui::{App, AppContext as _, BorrowAppContext as _, Context, Entity, WeakEntity};
 use std::path::PathBuf;
 
@@ -152,9 +152,9 @@ impl Root {
         self.record_undo(UndoEntry::Tags { previous: before }, cx);
         match &errors[..] {
             [] => {}
-            [(path, e)] => self.show_message(filemar_core::tf!("tags.could_not_tag", path.display(), e), true, cx),
+            [(path, e)] => self.show_message(filemar_i18n::tf!("tags.could_not_tag", path.display(), e), true, cx),
             [(_, e), ..] => self.show_message(
-                filemar_core::tn!("tags.could_not_tag_items", errors.len(), errors.len(), e),
+                filemar_i18n::tn!("tags.could_not_tag_items", errors.len(), errors.len(), e),
                 true,
                 cx,
             ),
@@ -178,7 +178,7 @@ impl Root {
 
     /// "Delete tag…": asks first (the files lose the tag; that cannot be undone), then removes it everywhere.
     pub(super) fn ask_delete_tag(&mut self, name: &str, window: &mut gpui::Window, cx: &mut Context<Self>) {
-        let title = filemar_core::tf!("tags.delete_tag_question", name);
+        let title = filemar_i18n::tf!("tags.delete_tag_question", name);
         let buttons = vec![t("tags.delete_tag").into(), t("common.cancel").into()];
         let text = t("tags.delete_tag_explained");
         let confirm = cx.new(|cx| crate::dialogs::confirm::Confirm::new(title, text, buttons, cx).dangerous());
@@ -241,8 +241,8 @@ impl Root {
                 root.follow_tags(&paths, cx);
                 if let [(path, e), ..] = &errors[..] {
                     let text = match errors.len() {
-                        1 => filemar_core::tf!("tags.could_not_tag", path.display(), e),
-                        n => filemar_core::tn!("tags.could_not_tag_items", n, n, e),
+                        1 => filemar_i18n::tf!("tags.could_not_tag", path.display(), e),
+                        n => filemar_i18n::tn!("tags.could_not_tag_items", n, n, e),
                     };
                     root.show_message(text, true, cx);
                 }

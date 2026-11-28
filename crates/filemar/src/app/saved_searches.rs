@@ -11,11 +11,11 @@ use crate::prefs::saved_searches::SavedSearchHost;
 use crate::shared::Shared;
 use crate::sidebar::Row;
 use crate::widgets::menu::MenuEntry;
-use filemar_core::i18n::t;
 use filemar_core::listing::{Age, MinSize};
 use filemar_core::place::Place;
 use filemar_core::saved_search::{self, Modified, Period, SavedSearch, SizeLimit, SizeUnit};
 use filemar_core::undo::UndoEntry;
+use filemar_i18n::t;
 use gpui::{App, AppContext as _, BorrowAppContext as _, Context, WeakEntity, Window};
 use std::rc::Rc;
 
@@ -140,7 +140,7 @@ impl Root {
         self.record_undo(UndoEntry::SavedSearch { before: Some(Box::new(search)), after: None, index }, cx);
         cx.refresh_windows();
         let undo = Command::get(Cmd::Undo).shortcut_label(cx).unwrap_or_else(|| Command::get(Cmd::Undo).text().into());
-        self.show_message(filemar_core::tf!("saved_search.deleted", name, undo), false, cx);
+        self.show_message(filemar_i18n::tf!("saved_search.deleted", name, undo), false, cx);
     }
 
     /// Undo or redo of a saved search step: `after` leaves the list, `before` comes back where it stood.

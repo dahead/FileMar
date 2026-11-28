@@ -180,7 +180,7 @@ impl FileList {
                 self.core.keyboard_focus = true;
                 cx.notify();
             }
-            None => self.show_message(filemar_core::i18n::t("list.no_more_differences").to_owned(), false, cx),
+            None => self.show_message(filemar_i18n::t("list.no_more_differences").to_owned(), false, cx),
         }
     }
 
@@ -213,37 +213,37 @@ impl FileList {
     /// "Compare: 2 only here · 1 newer" for the status bar, or "Compare: same contents".
     pub(super) fn compare_summary(&self, out: &mut String) {
         let progress =
-            self.compare.progress.map(|(done, total)| filemar_core::tf!("list.compare_contents", done, total));
+            self.compare.progress.map(|(done, total)| filemar_i18n::tf!("list.compare_contents", done, total));
         let Some(c) = self.compare_counts() else {
             if let Some(progress) = progress {
-                out.push_str(&filemar_core::tf!("list.compare", progress));
+                out.push_str(&filemar_i18n::tf!("list.compare", progress));
             }
             return;
         };
         let parts = [
-            (c.only_here, filemar_core::tf!("list.only_here", c.only_here)),
-            (c.newer, filemar_core::tf!("list.newer", c.newer)),
-            (c.older, filemar_core::tf!("list.older", c.older)),
-            (c.different, filemar_core::tf!("list.different", c.different)),
+            (c.only_here, filemar_i18n::tf!("list.only_here", c.only_here)),
+            (c.newer, filemar_i18n::tf!("list.newer", c.newer)),
+            (c.older, filemar_i18n::tf!("list.older", c.older)),
+            (c.different, filemar_i18n::tf!("list.different", c.different)),
         ];
         let mut shown: Vec<&str> = parts.iter().filter(|(n, _)| *n > 0).map(|(_, s)| s.as_str()).collect();
         shown.extend(progress.as_deref());
         if shown.is_empty() {
-            out.push_str(filemar_core::i18n::t("list.compare_same_contents"));
+            out.push_str(filemar_i18n::t("list.compare_same_contents"));
         } else {
-            out.push_str(&filemar_core::tf!("list.compare", shown.join(" · ")));
+            out.push_str(&filemar_i18n::tf!("list.compare", shown.join(" · ")));
         }
     }
 }
 
 /// The compare column's text of a mark.
 pub(super) fn mark_text(mark: CompareMark) -> &'static str {
-    filemar_core::i18n::t(match mark {
-        CompareMark::Same => filemar_core::tr_mark!("list.mark_same"),
-        CompareMark::OnlyHere => filemar_core::tr_mark!("list.mark_only_here"),
-        CompareMark::Newer => filemar_core::tr_mark!("list.mark_newer"),
-        CompareMark::Older => filemar_core::tr_mark!("list.mark_older"),
-        CompareMark::Different => filemar_core::tr_mark!("list.mark_different"),
+    filemar_i18n::t(match mark {
+        CompareMark::Same => filemar_i18n::tr_mark!("list.mark_same"),
+        CompareMark::OnlyHere => filemar_i18n::tr_mark!("list.mark_only_here"),
+        CompareMark::Newer => filemar_i18n::tr_mark!("list.mark_newer"),
+        CompareMark::Older => filemar_i18n::tr_mark!("list.mark_older"),
+        CompareMark::Different => filemar_i18n::tr_mark!("list.mark_different"),
     })
 }
 

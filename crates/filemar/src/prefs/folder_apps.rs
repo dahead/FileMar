@@ -8,9 +8,9 @@ use crate::theme::metrics as m;
 use crate::widgets::controls::{help_text, small_button};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::folder_apps::FolderApp;
-use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
-use filemar_core::tr_mark;
+use filemar_i18n::t;
+use filemar_i18n::tr_mark;
 use filemar_platform::FolderProgram;
 use gpui::{
     AppContext as _, Context, Entity, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription,

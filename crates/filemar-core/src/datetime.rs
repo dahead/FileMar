@@ -3,10 +3,10 @@
 //! format is compiled once ([`DateFormat::new`]) and kept process-wide ([`set_format`], like the UI language), so
 //! formatting a row only writes into the caller's buffer.
 
-use crate::i18n::{Language, t};
-use crate::tr_mark;
 use chrono::format::{Fixed, Item, StrftimeItems};
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeDelta, TimeZone, Timelike};
+use filemar_i18n::tr_mark;
+use filemar_i18n::{Language, t};
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
 use std::sync::{Arc, RwLock};

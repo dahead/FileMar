@@ -7,8 +7,8 @@ use crate::list::FileList;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
-use filemar_core::i18n::t;
 use filemar_core::listing::NamePatterns;
+use filemar_i18n::t;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
     KeyDownEvent, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -78,7 +78,7 @@ impl PatternSelect {
         match self.matches {
             None => t("select.separate_several_patterns_stands").into(),
             Some(0) => t("select.no_item_folder_matches").into(),
-            Some(n) => filemar_core::tn!("select.items_match", n),
+            Some(n) => filemar_i18n::tn!("select.items_match", n),
         }
     }
 }

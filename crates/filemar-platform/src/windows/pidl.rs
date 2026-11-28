@@ -38,7 +38,7 @@ impl FolderItems {
     /// Parses `paths` (at least one). Needs COM on the calling thread.
     pub fn new(paths: &[PathBuf]) -> io::Result<Self> {
         if paths.is_empty() {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_core::i18n::t("platform.no_items")));
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("platform.no_items")));
         }
         let mut pidls = Vec::with_capacity(paths.len());
         for path in paths {

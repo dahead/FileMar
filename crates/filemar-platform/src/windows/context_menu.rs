@@ -70,7 +70,7 @@ pub fn show(paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Resu
     let paths = paths.to_vec();
     std::thread::Builder::new().name("context-menu".into()).spawn(move || {
         if let Err(e) = run(&paths, parent, at, keys) {
-            crate::failure::report(filemar_core::tf!("platform.system_menu_cannot_shown", e));
+            crate::failure::report(filemar_i18n::tf!("platform.system_menu_cannot_shown", e));
         }
     })?;
     Ok(())
@@ -97,7 +97,7 @@ struct Owner(HWND);
 impl Owner {
     fn new(at: (i32, i32)) -> io::Result<Self> {
         if !register_class() {
-            return Err(io::Error::other(filemar_core::i18n::t("platform.context_menu_unavailable")));
+            return Err(io::Error::other(filemar_i18n::t("platform.context_menu_unavailable")));
         }
         // A hidden top-level window (not message-only): it must be able to become the foreground window, else the
         // menu does not close when the user clicks elsewhere. A tool window gets no taskbar button.

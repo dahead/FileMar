@@ -1,7 +1,7 @@
 //! Folder colors: a color per folder path, inherited by all subfolders. Tabs show the inherited color.
 
 use crate::paths::PathCase;
-use crate::tr_mark;
+use filemar_i18n::tr_mark;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
 use std::path::Path;

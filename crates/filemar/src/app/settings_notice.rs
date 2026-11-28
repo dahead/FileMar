@@ -6,7 +6,7 @@ use crate::ops::look::{self, Icon};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::Tooltip;
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{
     AnyElement, App, BorrowAppContext as _, IntoElement, ParentElement as _, StatefulInteractiveElement as _,
     Styled as _, div, px,

@@ -5,11 +5,11 @@
 
 use filemar_core::control::Control;
 use filemar_core::dir_reader::DirReader;
-use filemar_core::i18n::t;
 use filemar_core::listing::{self, FolderPlacement, SortOrder};
 use filemar_core::listing::{ATTR_DIRECTORY, Listing};
 use filemar_core::listing::{ItemIx, ItemVec};
 use filemar_core::place::{LocalPath, Place, PlaceKind};
+use filemar_i18n::t;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
@@ -154,7 +154,7 @@ impl Loader {
         });
         if let Err(e) = spawned {
             let (tx, rx2) = channel();
-            let _ = tx.send(Msg::Done(Err(filemar_core::tf!("list.cannot_start_reading_folder", e))));
+            let _ = tx.send(Msg::Done(Err(filemar_i18n::tf!("list.cannot_start_reading_folder", e))));
             return Loader { rx: rx2, control, held_paths: None, held_trash: None, held_compared: None };
         }
         Loader { rx, control, held_paths: None, held_trash: None, held_compared: None }
@@ -233,7 +233,7 @@ fn read_zip(
         // Left while the index was read: the list that wanted it is gone.
         Err(e) if filemar_core::control::Cancelled::is(&e) => {}
         Err(e) => {
-            let _ = tx.send(Msg::Done(Err(filemar_core::tf!("list.archive_cannot_read", e))));
+            let _ = tx.send(Msg::Done(Err(filemar_i18n::tf!("list.archive_cannot_read", e))));
         }
     }
 }
@@ -243,7 +243,7 @@ fn read_trash(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     let entries = match filemar_platform::current().trash_bin().trash_items() {
         Ok(entries) => entries,
         Err(e) => {
-            let _ = tx.send(Msg::Done(Err(filemar_core::tf!("list.trash_cannot_read", e))));
+            let _ = tx.send(Msg::Done(Err(filemar_i18n::tf!("list.trash_cannot_read", e))));
             return;
         }
     };
@@ -384,6 +384,6 @@ fn describe(e: &std::io::Error) -> String {
     match e.kind() {
         std::io::ErrorKind::NotFound => t("list.folder_does_not_exist").into(),
         std::io::ErrorKind::PermissionDenied => t("list.do_not_have_permission").into(),
-        _ => filemar_core::tf!("list.folder_cannot_read", e),
+        _ => filemar_i18n::tf!("list.folder_cannot_read", e),
     }
 }

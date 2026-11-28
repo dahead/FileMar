@@ -73,7 +73,7 @@ pub enum SignatureError {
 
 impl fmt::Display for SignatureError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        use crate::i18n::t;
+        use filemar_i18n::t;
         f.write_str(match self {
             SignatureError::NoKey => t("update.no_signing_key"),
             SignatureError::Malformed => t("update.updates_signature_cannot_read"),

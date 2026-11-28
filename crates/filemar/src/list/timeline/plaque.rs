@@ -48,7 +48,7 @@ impl Timeline {
         buf.clear();
         format::thousands(count as u64, &mut buf);
         let mut rest = String::from("  ·  ");
-        rest.push_str(&filemar_core::tn!("common.items", count, buf));
+        rest.push_str(&filemar_i18n::tn!("common.items", count, buf));
         if bytes > 0 {
             buf.clear();
             format::size_human(bytes, &mut buf);

@@ -1,17 +1,14 @@
-//! Translations. The source names every UI text by a short message id (`area.name`, e.g. `cmd.copy_path`); the
-//! texts themselves, US English included, live in the catalogs. [`t`] returns the text of an id in the current
-//! language, [`tf!`](crate::tf) fills the `{}` placeholders of a text, [`tn!`](crate::tn) picks the plural form for a
-//! count, [`tr_mark!`](crate::tr_mark) marks an id in a table that is translated later with `t(id)`. A text missing
-//! in a language falls back to English, one missing in English too shows its id. The language can change at any time
-//! (the next frame shows it).
+//! The current language and the texts of the built-in catalogs. A text missing in a language falls back to English,
+//! one missing in English too shows its id. The language can change at any time (the next frame shows it); every
+//! worker reads it.
 //!
-//! Every language is a gettext catalog `crates/filemar-core/i18n/<code>.po`, English is `en.po`. The build script
+//! Every language is a gettext catalog `crates/filemar-i18n/i18n/<code>.po`, English is `en.po`. The build script
 //! checks them and builds them in as static tables sorted by id (a lookup is a binary search; nothing is parsed or
 //! allocated at run time); a new file is a new language. The ids come from the source:
-//! `cargo run -p filemar-i18n -- update` puts new ones into the template `filemar.pot` and every catalog, and a test
-//! fails while a catalog is out of step or English or German misses a text.
+//! `cargo run -p filemar-i18n -- update` puts new ones into the template `filemar.pot` and every catalog, and
+//! `-- check` fails while a catalog is out of step or English misses a text.
 
-use filemar_i18n::PluralRule;
+use crate::plural::PluralRule;
 use std::fmt::{Display, Write};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -36,9 +33,18 @@ struct Rules {
 
 static RULES: [OnceLock<Rules>; COUNT] = [const { OnceLock::new() }; COUNT];
 
+/// Marks a message id where it is written down (a table of labels); it is translated where it is shown, with
+/// `t(id)`. The macro is the id itself; it only tells the extractor (`filemar-i18n`) to take it.
+#[macro_export]
+macro_rules! tr_mark {
+    ($id:literal) => {
+        $id
+    };
+}
+
 /// The id whose text gives the language's thousands separator and decimal mark.
 // TRANSLATORS: the number 1234.5 written with your language's thousands separator and decimal mark (German: 1.234,5).
-const NUMBER: &str = crate::tr_mark!("number.marks");
+const NUMBER: &str = tr_mark!("number.marks");
 
 /// A UI language: one of the catalogs (English is the first).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -148,7 +154,7 @@ pub fn t(id: &'static str) -> &'static str {
 }
 
 /// The text of plural id `id` in the current language, in the form for count `n`. All forms have the same
-/// placeholders, so a language may use any form for any count; [`tn!`](crate::tn) fills them.
+/// placeholders, so a language may use any form for any count; `tn!` fills them.
 pub fn tn(id: &'static str, n: u64) -> &'static str {
     language().plural(id, n)
 }
@@ -182,7 +188,7 @@ pub fn fill(template: &str, args: &[&dyn Display]) -> String {
 #[macro_export]
 macro_rules! tf {
     ($id:literal $(, $arg:expr)* $(,)?) => {
-        $crate::i18n::fill($crate::i18n::t($id), &[$(&$arg as &dyn ::std::fmt::Display),*])
+        $crate::fill($crate::t($id), &[$(&$arg as &dyn ::std::fmt::Display),*])
     };
 }
 
@@ -192,18 +198,9 @@ macro_rules! tf {
 macro_rules! tn {
     ($id:literal, $n:expr $(,)?) => {{
         let n = $n;
-        $crate::i18n::fill($crate::i18n::tn($id, n as u64), &[&n as &dyn ::std::fmt::Display])
+        $crate::fill($crate::tn($id, n as u64), &[&n as &dyn ::std::fmt::Display])
     }};
     ($id:literal, $n:expr, $($arg:expr),+ $(,)?) => {
-        $crate::i18n::fill($crate::i18n::tn($id, $n as u64), &[$(&$arg as &dyn ::std::fmt::Display),+])
-    };
-}
-
-/// Marks a message id where it is written down (a table of labels); it is translated where it is shown, with
-/// `t(id)`. The macro is the id itself; it only tells the extractor (`filemar-i18n`) to take it.
-#[macro_export]
-macro_rules! tr_mark {
-    ($id:literal) => {
-        $id
+        $crate::fill($crate::tn($id, $n as u64), &[$(&$arg as &dyn ::std::fmt::Display),+])
     };
 }

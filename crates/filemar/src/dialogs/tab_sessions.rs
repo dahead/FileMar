@@ -10,9 +10,9 @@ use crate::widgets::controls::{self, link, small_button, warn_color};
 use crate::widgets::dropdown::{DropdownSlot, menu_button};
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, modal, primary_button, text_field};
-use filemar_core::i18n::t;
 use filemar_core::session::SavedTabSession;
-use filemar_core::tf;
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use gpui::{
     App, AppContext as _, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render, StatefulInteractiveElement as _,
@@ -158,7 +158,7 @@ impl TabSessions {
         let mut date = String::new();
         crate::list::format::date(session.saved, &mut date);
         let n = session.tabs.len();
-        let tabs = filemar_core::tn!("common.x_tabs", n);
+        let tabs = filemar_i18n::tn!("common.x_tabs", n);
         let entity = cx.entity();
         let name = session.name.clone();
         let more = menu_button(

@@ -10,8 +10,8 @@ use crate::nav::{NavAction, tooltip};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::{Tooltip, menu::MenuEntry};
-use filemar_core::i18n::t;
 use filemar_core::settings::AddressBar;
+use filemar_i18n::t;
 use gpui::{
     AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
     ParentElement as _, Rgba, StatefulInteractiveElement as _, Styled as _, Window, div, point,

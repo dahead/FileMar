@@ -11,14 +11,6 @@
     reason = "migrated in M4"
 )]
 
-/// Marks a UI text this crate hands to filemar, which translates it where it shows it (`t(text)`). The macro is the
-/// text itself; it only tells filemar's text extractor (`filemar-i18n`) to take it into the catalogs.
-macro_rules! tr_mark {
-    ($text:literal) => {
-        $text
-    };
-}
-
 mod areas;
 mod cloud_clients;
 pub mod dnd;
@@ -183,5 +175,5 @@ fn capture(mut command: std::process::Command, args: &[std::ffi::OsString], dir:
 
 /// `Unsupported` with the text the user reads.
 pub fn unsupported() -> io::Error {
-    io::Error::new(io::ErrorKind::Unsupported, filemar_core::i18n::t("common.not_supported_system"))
+    io::Error::new(io::ErrorKind::Unsupported, filemar_i18n::t("common.not_supported_system"))
 }

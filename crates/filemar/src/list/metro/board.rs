@@ -20,8 +20,8 @@ use crate::icons::Icons;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::theme::metro::{self as tm, MetroColors};
-use filemar_core::i18n::t;
 use filemar_core::settings::Column;
+use filemar_i18n::t;
 use gpui::{
     BorrowAppContext as _, Context, CursorStyle, Hitbox, MouseButton, MouseDownEvent, MouseMoveEvent, ScrollWheelEvent,
     Window,

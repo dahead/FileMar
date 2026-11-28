@@ -232,7 +232,7 @@ struct ConPty {
 impl PtyControl for ConPty {
     fn resize(&self, size: PtySize) -> io::Result<()> {
         let console =
-            self.console.0.lock().map_err(|_| io::Error::other(filemar_core::i18n::t("terminal.console_unusable")))?;
+            self.console.0.lock().map_err(|_| io::Error::other(filemar_i18n::t("terminal.console_unusable")))?;
         if let Some(hpc) = *console {
             // SAFETY: `hpc` is open while it is in the option (closing takes it out under the same lock).
             unsafe { ResizePseudoConsole(hpc, coord(size)).io()? };

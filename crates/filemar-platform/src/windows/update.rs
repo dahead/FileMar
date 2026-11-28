@@ -32,7 +32,7 @@ fn os_error(e: windows::core::Error) -> io::Error {
 pub fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result<()> {
     // WinHTTP follows redirects from https to https only (its default policy), so this covers them too.
     if !filemar_core::update::is_https(url) {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_core::i18n::t("platform.https_only")));
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("platform.https_only")));
     }
     let url_wide: Vec<u16> = url.encode_utf16().collect();
     // Null pointers with a non-zero length: WinHttpCrackUrl points into `url_wide`.
@@ -102,7 +102,7 @@ pub fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result
         if !(200..300).contains(&status) {
             // 404 as NotFound: the update check reads it as "no release published yet".
             let kind = if status == 404 { io::ErrorKind::NotFound } else { io::ErrorKind::Other };
-            return Err(io::Error::new(kind, filemar_core::tf!("platform.http_status", status)));
+            return Err(io::Error::new(kind, filemar_i18n::tf!("platform.http_status", status)));
         }
         let mut buf = vec![0u8; 1 << 16];
         loop {

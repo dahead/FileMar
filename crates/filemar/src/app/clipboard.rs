@@ -7,9 +7,9 @@ use super::Root;
 use crate::commands::{Cmd, Command};
 use crate::ops::{self, clip::CutMark};
 use filemar_core::file_ops::OpKind;
-use filemar_core::i18n::t;
-use filemar_core::tf;
-use filemar_core::tr_mark;
+use filemar_i18n::t;
+use filemar_i18n::tf;
+use filemar_i18n::tr_mark;
 use filemar_platform::ClipboardFiles;
 use gpui::{Context, Window};
 use std::path::PathBuf;
@@ -39,7 +39,7 @@ impl Root {
         let names = paths.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).collect();
         let folder = paths[0].parent().map_or(shown, |p| p.to_path_buf());
         CutMark::set(cut.then_some((folder, names)), cx);
-        let what = filemar_core::tn!("common.items", count);
+        let what = filemar_i18n::tn!("common.items", count);
         let message = match (cut, Command::get(Cmd::Paste).shortcut_label(cx)) {
             (true, Some(keys)) => tf!("clipboard.cut_paste", what, keys),
             (false, Some(keys)) => tf!("clipboard.copied_paste", what, keys),

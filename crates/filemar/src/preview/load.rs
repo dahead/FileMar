@@ -124,12 +124,12 @@ pub fn load(path: &Path, is_dir: bool, native: bool) -> Loaded {
     if crate::archive::kind_of(path).is_remote() {
         // A server's file through a local copy (kept while the file stays the same); its folders are not read.
         if is_dir {
-            return Loaded::Message(filemar_core::i18n::t("preview.server_folder").into());
+            return Loaded::Message(filemar_i18n::t("preview.server_folder").into());
         }
         return match crate::remote_files::preview_copy(path, crate::remote_files::PREVIEW_MAX) {
             Ok(Some(copy)) => load_file(&copy, native),
-            Ok(None) => Loaded::Message(filemar_core::i18n::t("preview.server_file_too_large").into()),
-            Err(e) => Loaded::Message(filemar_core::tf!("common.cannot_read_file", e)),
+            Ok(None) => Loaded::Message(filemar_i18n::t("preview.server_file_too_large").into()),
+            Err(e) => Loaded::Message(filemar_i18n::tf!("common.cannot_read_file", e)),
         };
     }
     if is_dir {
@@ -138,7 +138,7 @@ pub fn load(path: &Path, is_dir: bool, native: bool) -> Loaded {
     match crate::archive::local_path(path) {
         Some(path) => load_file(&path, native),
         // Inside an archive: no file the system can read.
-        None => Loaded::Message(filemar_core::i18n::t("preview.archive_item").into()),
+        None => Loaded::Message(filemar_i18n::t("preview.archive_item").into()),
     }
 }
 
@@ -148,9 +148,9 @@ fn load_file(path: &LocalPath, native: bool) -> Loaded {
     // A named pipe or a device would block every reader (thumbnailers too) until something writes.
     match std::fs::metadata(path) {
         Ok(meta) if !meta.is_file() => {
-            return Loaded::Message(filemar_core::i18n::t("common.not_regular_file").into());
+            return Loaded::Message(filemar_i18n::t("common.not_regular_file").into());
         }
-        Err(e) => return Loaded::Message(filemar_core::tf!("common.cannot_read_file", e)),
+        Err(e) => return Loaded::Message(filemar_i18n::tf!("common.cannot_read_file", e)),
         Ok(_) => {}
     }
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
@@ -182,7 +182,7 @@ fn load_file(path: &LocalPath, native: bool) -> Loaded {
             Some(image) => image_loaded(image, None),
             None => super::formats::hex(path),
         },
-        Err(e) => Loaded::Message(filemar_core::tf!("common.cannot_read_file", e)),
+        Err(e) => Loaded::Message(filemar_i18n::tf!("common.cannot_read_file", e)),
     }
 }
 
@@ -206,7 +206,7 @@ fn image_loaded(image: Image, original: Option<(u32, u32)>) -> Loaded {
         px.swap(0, 2);
     }
     let Some(buffer) = image::RgbaImage::from_raw(width, height, rgba) else {
-        return Loaded::Message(filemar_core::i18n::t("preview.no_preview_available").into());
+        return Loaded::Message(filemar_i18n::t("preview.no_preview_available").into());
     };
     let frame = image::Frame::new(buffer);
     let image = Arc::new(RenderImage::new(smallvec::smallvec![frame]));

@@ -12,11 +12,11 @@ use crate::theme::{Palette, metrics as m};
 use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
 use filemar_core::compare::CompareMode;
-use filemar_core::i18n::t;
 use filemar_core::listing::GroupBy;
 use filemar_core::listing::{FolderPlacement, SortKey};
 use filemar_core::settings::ViewMode;
-use filemar_core::tr_mark;
+use filemar_i18n::t;
+use filemar_i18n::tr_mark;
 use gpui::{
     AnyElement, Context, Entity, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _,
     ScrollDelta, ScrollWheelEvent, StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored,

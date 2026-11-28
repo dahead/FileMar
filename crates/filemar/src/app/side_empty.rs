@@ -6,7 +6,7 @@ use crate::commands::{Cmd, Command};
 use crate::glyphs::{self, Glyph};
 use crate::sidebar::Section;
 use crate::theme::{Palette, metrics as m, mix};
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, div, px,

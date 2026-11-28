@@ -8,9 +8,9 @@ use super::render::Pic;
 use crate::commands::{Cmd, Command};
 use crate::list::view_cx::ViewMut;
 use filemar_core::file_ops::OpKind;
-use filemar_core::i18n::t;
 use filemar_core::listing::ItemIx;
-use filemar_core::{tf, tn};
+use filemar_i18n::t;
+use filemar_i18n::{tf, tn};
 use gpui::Context;
 use std::path::PathBuf;
 

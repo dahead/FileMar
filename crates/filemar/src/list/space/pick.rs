@@ -202,7 +202,7 @@ impl Space {
                 let mut percent = String::new();
                 super::super::format::decimal(n.size as f64 * 100.0 / total as f64, 1, &mut percent);
                 text.push_str("  ·  ");
-                text.push_str(&filemar_core::tf!("space.share_of", percent, self.name(of)));
+                text.push_str(&filemar_i18n::tf!("space.share_of", percent, self.name(of)));
             }
         };
         if node != 0 && n.parent != self.focus {
@@ -213,7 +213,7 @@ impl Space {
             buf.clear();
             thousands(n.files, &mut buf);
             text.push_str("  ·  ");
-            text.push_str(&filemar_core::tn!("space.files", n.files as usize, buf));
+            text.push_str(&filemar_i18n::tn!("space.files", n.files as usize, buf));
         }
         text
     }
@@ -231,7 +231,7 @@ impl Space {
         });
         let mut buf = String::new();
         thousands(rest.len() as u64, &mut buf);
-        let mut text = filemar_core::tn!("space.more_items", rest.len(), buf);
+        let mut text = filemar_i18n::tn!("space.more_items", rest.len(), buf);
         buf.clear();
         size_human(size, &mut buf);
         text.push_str("  ·  ");
@@ -240,7 +240,7 @@ impl Space {
             buf.clear();
             thousands(files, &mut buf);
             text.push_str("  ·  ");
-            text.push_str(&filemar_core::tn!("space.files", files as usize, buf));
+            text.push_str(&filemar_i18n::tn!("space.files", files as usize, buf));
         }
         text
     }
@@ -293,7 +293,7 @@ pub(super) fn node_name(tree: &UsageTree, node: u32) -> Cow<'_, str> {
         NodeKind::SmallerFiles => {
             let mut count = String::new();
             thousands(n.files, &mut count);
-            Cow::Owned(filemar_core::tf!("disk.smaller_files", count))
+            Cow::Owned(filemar_i18n::tf!("disk.smaller_files", count))
         }
         _ if node == 0 => tree.root.file_name().unwrap_or(tree.root.as_os_str()).to_string_lossy(),
         _ => Cow::Borrowed(&n.name),

@@ -10,9 +10,9 @@ use crate::commands::{Cmd, Command};
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::controls::switch;
-use filemar_core::i18n::{Language, t};
 use filemar_core::settings::{AddressBar, NewTabPosition, ReduceMotion, Settings, Theme};
-use filemar_core::tr_mark;
+use filemar_i18n::tr_mark;
+use filemar_i18n::{Language, t};
 use gpui::{
     Context, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, div,
     prelude::FluentBuilder as _, px,
@@ -44,7 +44,7 @@ pub fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Cont
 
     r.section(t("prefs.language"));
     let system = Language::from_code(&Shared::get(cx).system_language).native_name();
-    let follow = filemar_core::tf!("prefs.use_system_setting", system);
+    let follow = filemar_i18n::tf!("prefs.use_system_setting", system);
     let code = Language::all().map(Language::code).find(|&c| c == s.language).unwrap_or("");
     let options: Vec<(&str, &str)> =
         std::iter::once(("", follow.as_str())).chain(Language::all().map(|l| (l.code(), l.native_name()))).collect();

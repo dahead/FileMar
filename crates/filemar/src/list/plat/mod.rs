@@ -390,7 +390,7 @@ impl Plat {
     /// The name a folder path shows (a drive's label in "This PC").
     fn folder_name<'a>(&self, path: &'a Path) -> std::borrow::Cow<'a, str> {
         if crate::archive::kind_of(path).is_this_pc() {
-            return std::borrow::Cow::Borrowed(filemar_core::i18n::t("common.this_pc"));
+            return std::borrow::Cow::Borrowed(filemar_i18n::t("common.this_pc"));
         }
         path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy())
     }

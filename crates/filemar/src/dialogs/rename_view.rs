@@ -8,8 +8,8 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{self, chip_group, error_color, label_column, warn_color};
 use crate::widgets::{Tooltip, button, checkbox, modal, primary_button, text_field};
-use filemar_core::i18n::t;
 use filemar_core::rename::{CaseChange, Scope};
+use filemar_i18n::t;
 use gpui::{
     AnyElement, Context, Div, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
     Render, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px, uniform_list,
@@ -47,7 +47,7 @@ impl Render for BatchRename {
         }
         frame
             .child(
-                controls::heading(filemar_core::tf!("rename.title", self.sources.len()), m::FONT_HEADING).mb(px(10.0)),
+                controls::heading(filemar_i18n::tf!("rename.title", self.sources.len()), m::FONT_HEADING).mb(px(10.0)),
             )
             .child(self.fields(p, window, cx))
             .child(self.preview_table(p, cx))
@@ -184,11 +184,11 @@ impl BatchRename {
     fn footer(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let changes = self.changes();
         let problems = self.previews.iter().filter(|r| r.problem.is_some()).count();
-        let mut summary = filemar_core::tf!("rename.will_renamed", changes, self.sources.len());
+        let mut summary = filemar_i18n::tf!("rename.will_renamed", changes, self.sources.len());
         if problems > 0 {
-            summary.push_str(&filemar_core::tf!("rename.problems_skipped", problems));
+            summary.push_str(&filemar_i18n::tf!("rename.problems_skipped", problems));
         }
-        let label = filemar_core::tn!("rename.button", changes);
+        let label = filemar_i18n::tn!("rename.button", changes);
         let rename = if changes > 0 {
             primary_button("rename", label, p).on_click(cx.listener(|this, _, _, cx| this.start(cx))).into_any_element()
         } else {

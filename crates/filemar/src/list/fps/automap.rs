@@ -13,7 +13,7 @@ use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::fps as tf;
 use filemar_core::fps::{Cell, Opening};
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::Rgba;
 
 const WALL: Rgba = Rgba { r: 0.55, g: 0.57, b: 0.6, a: 1.0 };

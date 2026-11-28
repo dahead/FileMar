@@ -8,7 +8,7 @@ use super::native::NativeSlot;
 use super::{Content, HasPreview, Preview};
 use crate::shared::Shared;
 use crate::theme::{self, metrics as m};
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{
     BorrowAppContext as _, Context, IntoElement, ParentElement as _, Render, Styled as _, Window, div,
     prelude::FluentBuilder as _, px,

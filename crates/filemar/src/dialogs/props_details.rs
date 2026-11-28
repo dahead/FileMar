@@ -6,7 +6,7 @@ use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{self, error_color, good_color};
 use crate::widgets::selectable::{self, Selectable};
 use crate::widgets::{Tooltip, checkbox};
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use filemar_platform::{FileDetails, Signature};
 use gpui::{
     App, Div, Entity, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
@@ -39,10 +39,10 @@ pub(super) fn view(
         }
         let signature = match &details.signature {
             Some(Signature::Valid(signer)) if signer.is_empty() => Some((t("props.valid").to_owned(), good_color(p))),
-            Some(Signature::Valid(signer)) => Some((filemar_core::tf!("props.valid_signed", signer), good_color(p))),
+            Some(Signature::Valid(signer)) => Some((filemar_i18n::tf!("props.valid_signed", signer), good_color(p))),
             Some(Signature::Unsigned) => Some((t("props.not_signed").to_owned(), p.text_secondary)),
             Some(Signature::Invalid(reason)) => {
-                Some((filemar_core::tf!("props.not_valid", reason.trim()), error_color(p)))
+                Some((filemar_i18n::tf!("props.not_valid", reason.trim()), error_color(p)))
             }
             None => None,
         };

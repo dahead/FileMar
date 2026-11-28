@@ -4,7 +4,7 @@
 
 use super::look::Icon;
 use super::{Operations, Task};
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -73,7 +73,7 @@ impl JobRecord {
     pub fn ending_text(&self) -> String {
         match self.ending {
             Ending::Done => t("jobs.done").to_owned(),
-            Ending::Failed(n) => filemar_core::tn!("ops.items_failed", n),
+            Ending::Failed(n) => filemar_i18n::tn!("ops.items_failed", n),
             Ending::Cancelled => t("common.cancelled").to_owned(),
         }
     }

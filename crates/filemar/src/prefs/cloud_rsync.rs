@@ -7,8 +7,8 @@ use super::rows::{Rows, update_settings_typed};
 use crate::shared::Shared;
 use crate::widgets::controls::{error_color, help_text, small_button};
 use crate::widgets::{InputEvent, TextInput, text_field};
-use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
+use filemar_i18n::t;
 use gpui::{
     App, AppContext as _, Context, Entity, ParentElement as _, StatefulInteractiveElement as _, Styled as _,
     Subscription, Window, div, px,

@@ -6,8 +6,8 @@ use super::Root;
 use crate::commands::Cmd;
 use crate::dialogs::confirm::Confirm;
 use crate::shared::Shared;
-use filemar_core::i18n::t;
-use filemar_core::{tf, tn};
+use filemar_i18n::t;
+use filemar_i18n::{tf, tn};
 use gpui::{AppContext as _, Context, Window};
 
 impl Root {

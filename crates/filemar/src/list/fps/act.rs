@@ -12,9 +12,9 @@ use crate::theme::fps as tf;
 use filemar_core::file_ops::OpKind;
 use filemar_core::fps::Opening;
 use filemar_core::fps::{Glide, Player};
-use filemar_core::i18n::t;
 use filemar_core::listing::ItemIx;
-use filemar_core::{tf, tn};
+use filemar_i18n::t;
+use filemar_i18n::{tf, tn};
 use gpui::{Context, Window};
 
 impl Fps {

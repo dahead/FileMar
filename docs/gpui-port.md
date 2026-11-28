@@ -17,9 +17,9 @@ the git history before the switch, e.g. `git show 3692785:crates/filemar/src/lis
   `layer`, `content`, `popup`, `text`, `text_secondary`, `text_tertiary`, `divider`, `accent`, `dark`).
   `theme::mix(a, b, t)` blends. Sizes and durations only from `theme::metrics` (`m::LIST_ROW_HEIGHT`, …).
 - **Texts:** the code holds message ids (`area.name`), the texts are in the catalogs (English too):
-  `filemar_core::i18n::t("common.cancel")` / `filemar_core::tf!("common.x_of_y", a, b)`, counts with
-  `filemar_core::tn!("common.items", n)`, labels in tables with `tr_mark!("…")` (translated where shown).
-  New ids: `cargo run -p filemar-i18n -- update`, then their texts in `crates/filemar-core/i18n/en.po` and `de.po`.
+  `filemar_i18n::t("common.cancel")` / `filemar_i18n::tf!("common.x_of_y", a, b)`, counts with
+  `filemar_i18n::tn!("common.items", n)`, labels in tables with `tr_mark!("…")` (translated where shown).
+  New ids: `cargo run -p filemar-i18n -- update`, then their texts in `crates/filemar-i18n/i18n/en.po` and `de.po`.
 - **Commands:** `crate::commands` is the egui registry ported 1:1 (`Cmd`, `Command::get(cmd).text()`,
   `.shortcut_label()`, `keymap`). Shortcuts are handled by `app/keyboard.rs` (keys that bubble up to the window);
   what a command does is `Root::run_command` in `app/commands.rs` – add arms there.

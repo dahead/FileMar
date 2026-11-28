@@ -6,8 +6,8 @@ use super::{FileList, canvas};
 use crate::shared::Shared;
 use crate::theme::{self, metrics as m};
 use crate::widgets::{self, Tooltip};
-use filemar_core::i18n::t;
-use filemar_core::tf;
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -99,7 +99,7 @@ impl FileList {
     pub fn status_text(&self) -> StatusText {
         let mut number = String::new();
         super::format::thousands(self.core.view().len() as u64, &mut number);
-        let mut text = filemar_core::tn!("common.items", self.core.view().len(), number);
+        let mut text = filemar_i18n::tn!("common.items", self.core.view().len(), number);
         if self.is_loading() {
             text.push_str(t("list.loading_suffix"));
         }

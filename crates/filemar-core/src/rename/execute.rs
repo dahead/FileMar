@@ -43,7 +43,9 @@ pub fn execute(folder: &Path, pairs: &[(OsString, OsString)], case: PathCase) ->
             Err(e) => {
                 // Put it back under its old name if that is still free.
                 if let Err(back) = rename(folder, &temp, &old) {
-                    result.errors.push(failed(&old, crate::tf!("rename.left_as", e, temp.to_string_lossy(), back)));
+                    result
+                        .errors
+                        .push(failed(&old, filemar_i18n::tf!("rename.left_as", e, temp.to_string_lossy(), back)));
                 } else {
                     result.errors.push(failed_io(&old, e));
                 }
@@ -63,7 +65,7 @@ fn rename(folder: &Path, from: &OsStr, to: &OsStr) -> io::Result<()> {
         {
             return rename_case(folder, from, to);
         }
-        return Err(io::Error::new(io::ErrorKind::AlreadyExists, crate::i18n::t("common.already_exists")));
+        return Err(io::Error::new(io::ErrorKind::AlreadyExists, filemar_i18n::t("common.already_exists")));
     }
     std::fs::rename(&src, &dst)
 }
@@ -100,8 +102,8 @@ pub enum RenameError {
 impl std::fmt::Display for RenameError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            RenameError::Exists { new } => f.write_str(&crate::tf!("list.cannot_rename_already_exists", new)),
-            RenameError::Failed { old, source } => f.write_str(&crate::tf!("list.cannot_rename", old, source)),
+            RenameError::Exists { new } => f.write_str(&filemar_i18n::tf!("list.cannot_rename_already_exists", new)),
+            RenameError::Failed { old, source } => f.write_str(&filemar_i18n::tf!("list.cannot_rename", old, source)),
         }
     }
 }

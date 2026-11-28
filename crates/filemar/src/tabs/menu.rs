@@ -6,8 +6,8 @@ use super::Tabs;
 use crate::commands::{Cmd, Command};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::{PALETTE, Rgb};
-use filemar_core::i18n::t;
-use filemar_core::tr_mark;
+use filemar_i18n::t;
+use filemar_i18n::tr_mark;
 use gpui::{App, Point, Rgba, Window};
 use std::rc::Rc;
 

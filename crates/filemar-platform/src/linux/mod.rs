@@ -53,7 +53,7 @@ impl Platform for LinuxPlatform {
     fn capabilities(&self) -> Capabilities {
         Capabilities {
             open_with_dialog: false,
-            trash_name: tr_mark!("common.trash"),
+            trash_name: filemar_i18n::tr_mark!("common.trash"),
             shell_links: false,
             system_border: false,
             system_caption: false,
@@ -138,5 +138,5 @@ impl crate::WindowChrome for LinuxPlatform {
 
 /// An "unsupported" error with the translated text of message id `id`.
 fn unsupported(id: &'static str) -> io::Error {
-    io::Error::new(io::ErrorKind::Unsupported, filemar_core::i18n::t(id))
+    io::Error::new(io::ErrorKind::Unsupported, filemar_i18n::t(id))
 }

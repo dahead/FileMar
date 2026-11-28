@@ -15,8 +15,8 @@ use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::pen;
 use crate::widgets::{InputEvent, TextInput};
-use filemar_core::i18n::t;
-use filemar_core::tr_mark;
+use filemar_i18n::t;
+use filemar_i18n::tr_mark;
 use gpui::{App, AppContext as _, Context, Entity, Hsla, IntoElement, Subscription, Window};
 
 /// Window-level state of the search UI.
@@ -259,7 +259,7 @@ pub fn summary(list: &FileList, out: &mut String) {
             }
             let mut number = String::new();
             thousands(shown as u64, &mut number);
-            out.push_str(&filemar_core::tn!("find.results", shown, number));
+            out.push_str(&filemar_i18n::tn!("find.results", shown, number));
             // Where the running search is, so it is plain that it goes on.
             if let Some(location) = list.search_location() {
                 out.push_str(" · ");
@@ -268,20 +268,20 @@ pub fn summary(list: &FileList, out: &mut String) {
             if let Some(elapsed) = list.search_elapsed() {
                 let mut secs = String::new();
                 decimal(elapsed.as_secs_f64(), 1, &mut secs);
-                out.push_str(&filemar_core::tf!("find.in_seconds", secs));
+                out.push_str(&filemar_i18n::tf!("find.in_seconds", secs));
             }
         }
         // The FSN view keeps every item and counts the matches in the whole scanned tree.
         None if let Some(found) = list.fsn_found() => {
             let mut number = String::new();
             thousands(found as u64, &mut number);
-            out.push_str(&filemar_core::tn!("find.results", found, number));
+            out.push_str(&filemar_i18n::tn!("find.results", found, number));
         }
         None if list.find().is_active() => {
             let (mut shown_text, mut total) = (String::new(), String::new());
             thousands(shown as u64, &mut shown_text);
             thousands(list.unfiltered_count() as u64, &mut total);
-            out.push_str(&filemar_core::tf!("find.shown_of_items", shown_text, total));
+            out.push_str(&filemar_i18n::tf!("find.shown_of_items", shown_text, total));
         }
         None => {}
     }

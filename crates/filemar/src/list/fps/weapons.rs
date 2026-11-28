@@ -16,8 +16,8 @@ use crate::shared::Shared;
 use crate::theme::fps as tf;
 use filemar_core::fps::Opening;
 use filemar_core::fps::Weapon;
-use filemar_core::i18n::t;
-use filemar_core::tr_mark;
+use filemar_i18n::t;
+use filemar_i18n::tr_mark;
 use gpui::Context;
 
 /// A weapon's name and what it does, as message ids.
@@ -67,7 +67,7 @@ impl Fps {
         }
         self.weapon = w;
         let (name, help) = texts(w);
-        self.toast(filemar_core::tf!("fps.weapon_taken", t(name), t(help)), cx);
+        self.toast(filemar_i18n::tf!("fps.weapon_taken", t(name), t(help)), cx);
         cx.notify();
     }
 

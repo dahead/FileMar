@@ -23,9 +23,8 @@ fn check(rc: WIN32_ERROR) -> io::Result<()> {
 fn device(path: &Path) -> io::Result<Vec<u16>> {
     let text = path.to_string_lossy();
     let letter = text.chars().next().filter(|c| c.is_ascii_alphabetic() && text[1..].starts_with(':'));
-    let letter = letter.ok_or_else(|| {
-        io::Error::new(io::ErrorKind::InvalidInput, filemar_core::i18n::t("connect.not_drive_letter"))
-    })?;
+    let letter = letter
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("connect.not_drive_letter")))?;
     Ok(wide(format!("{letter}:")))
 }
 

@@ -29,7 +29,7 @@ pub(super) fn trash(
             match failed.iter().find(|e| e.path == *path) {
                 Some(e) => outcome.errors.push(OpError::at(path, e.message.clone())),
                 None if path.symlink_metadata().is_ok() => {
-                    outcome.errors.push(OpError::at(path, crate::i18n::t("ops.still_exists_after_moving")))
+                    outcome.errors.push(OpError::at(path, filemar_i18n::t("ops.still_exists_after_moving")))
                 }
                 None => outcome.trashed.push(path.clone()),
             }

@@ -5,9 +5,9 @@
 
 use filemar_core::control::Control;
 use filemar_core::file_ops::{self, FixedDecision, OpContext, OpKind, OpRequest, Progress, Resolution};
-use filemar_core::i18n::t;
 use filemar_core::place::{ItemPath, LocalPath, PlaceKind};
 use filemar_core::remote::{RemoteHub as _, RemotePath};
+use filemar_i18n::t;
 use std::hash::{Hash, Hasher};
 use std::io;
 use std::path::{Path, PathBuf};

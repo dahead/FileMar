@@ -9,7 +9,7 @@ use crate::commands::{Cmd, with_shortcut};
 use crate::shared::Shared;
 use crate::theme::{self, metrics as m, mix};
 use crate::widgets::Tooltip;
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{
     AnyElement, Context, EventEmitter, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Window, div, hsla, px, size,

@@ -95,15 +95,17 @@ Crates under `crates/`:
   filtering work on index vectors (`listing::sort`, `listing::filter`). `FileItem::name_key` is a precomputed
   natural-sort prefix key that must agree with `natural_cmp`. Also holds the models of compare, archives, search,
   rename, tags, cloud/rsync, remote paths, the job queue rules, undo, the terminal emulator, the 3D landscape
-  (`scape`), the timeline's skyline (`timeline`), settings/session stores and i18n. No migration code for any file
+  (`scape`), the timeline's skyline (`timeline`), settings/session stores. No migration code for any file
   format. `place::Place`: a list's or tab's path with its kind parsed once, one setter per holder
   (`ListCore::set_folder`, `Tab::set_path`). The `Platform` trait takes `place::LocalPath`: `LocalPath::of` for
   outside input (typed, settings, session), `LocalPath::from_system` only where the system hands out the path.
 - `filemar-arch` (tool, `syn`): the architecture check; `rules.txt` holds the limits, crate edges, the app's layers,
   allowed statics and thread places, exceptions and clean areas; `baseline.txt` the findings that existed when it was
   written (`<kind> <key> <count>`).
-- `filemar-i18n` (no dependencies): gettext `.po` parsing, plural rules, the message id extractor and the
-  `filemar-i18n` tool. Core's `build.rs` uses it to check and embed `crates/filemar-core/i18n/*.po`.
+- `filemar-i18n` (no dependencies): the translation runtime every crate uses (`t`, `tf!`, `tn!`, `tr_mark!`,
+  `Language`, plural rules); its `build.rs` checks and embeds the catalogs `crates/filemar-i18n/i18n/*.po`. The
+  gettext model (`src/gettext/`, also included by `build.rs`) and the extractor (`src/tool/`) belong only to the
+  `filemar-i18n` tool binary.
 - `filemar-platform`: the `Platform` trait (`filemar_platform::current()`): the services every area needs
   (`path_case`, `dir_reader`, `files`, …) and one accessor per area trait in `src/areas/` (`trash_bin()`,
   `icons()`, `launcher()`, `clipboard()`, `places()`, `network()`, `items()`, `system()`, `shells()`); optional
@@ -174,10 +176,10 @@ Crates under `crates/`:
 ## UI texts (i18n)
 
 Code holds only message ids – `area.name`, lowercase with dots (`cmd.copy_path`; `common.` for shared texts) –
-never the text; every text, English included, lives in `crates/filemar-core/i18n/<code>.po`. Use
-`t("id")`, `filemar_core::tf!("id", a, b)` (`{}` placeholders, filled in order, exactly as many as in English),
-`filemar_core::tn!("id", n)` for counts (never `if n == 1`), `tr_mark!("id")` for labels in tables (the platform
-crate has its own). After adding ids: `cargo run -p filemar-i18n -- update`, then give each new id its text in
+never the text; every text, English included, lives in `crates/filemar-i18n/i18n/<code>.po`. Use
+`filemar_i18n::t("id")`, `filemar_i18n::tf!("id", a, b)` (`{}` placeholders, filled in order, exactly as many as in
+English), `filemar_i18n::tn!("id", n)` for counts (never `if n == 1`), `filemar_i18n::tr_mark!("id")` for labels in
+tables. After adding ids: `cargo run -p filemar-i18n -- update`, then give each new id its text in
 `en.po` (fallback) and `de.po`; `cargo run -p filemar-i18n -- check` fails while an id has no English text.
 
 ## Hard rules

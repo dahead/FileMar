@@ -9,8 +9,8 @@ use crate::dialogs::confirm::Confirm;
 use crate::ops::{self, Operations};
 use crate::shared::Shared;
 use filemar_core::file_ops::OpKind;
-use filemar_core::i18n::t;
 use filemar_core::undo::{UndoEntry, UndoStack};
+use filemar_i18n::t;
 use filemar_platform::AppInfo;
 use gpui::{App, AppContext as _, BorrowAppContext as _, Context, Entity, FocusHandle, Window};
 use std::collections::HashMap;
@@ -444,15 +444,15 @@ impl Root {
             let question = match &paths[..] {
                 [one] => {
                     let name = one.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    filemar_core::tf!("ops.permanently_delete", name)
+                    filemar_i18n::tf!("ops.permanently_delete", name)
                 }
-                _ => filemar_core::tn!("ops.permanently_delete_items", paths.len()),
+                _ => filemar_i18n::tn!("ops.permanently_delete_items", paths.len()),
             };
             let buttons = vec![t("common.delete").into(), t("common.cancel").into()];
             let text = t(if remote {
-                filemar_core::tr_mark!("remote.delete_no_trash")
+                filemar_i18n::tr_mark!("remote.delete_no_trash")
             } else {
-                filemar_core::tr_mark!("ops.cannot_undone")
+                filemar_i18n::tr_mark!("ops.cannot_undone")
             });
             let confirm = cx.new(|cx| Confirm::new(question, text, buttons, cx).dangerous());
             let paths = std::cell::RefCell::new(paths);
@@ -478,9 +478,9 @@ impl Root {
         let mut size = String::new();
         crate::list::format::size_human(m.bytes, &mut size);
         let question = if m.complete {
-            filemar_core::tn!("plat.trash_ask", m.files as usize, m.files, size)
+            filemar_i18n::tn!("plat.trash_ask", m.files as usize, m.files, size)
         } else {
-            filemar_core::tn!("plat.trash_ask_more", m.files as usize, m.files, size)
+            filemar_i18n::tn!("plat.trash_ask_more", m.files as usize, m.files, size)
         };
         let buttons = vec![t("plat.throw_away").into(), t("common.cancel").into()];
         let confirm = cx.new(|cx| Confirm::new(question, t("plat.trash_ask_text"), buttons, cx));

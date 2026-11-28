@@ -104,7 +104,7 @@ impl Properties {
                 None => crate::archive::require_local(&path)
                     .and_then(|local| platform.items().set_permissions(&local, mode)),
             };
-            let result = result.map(|()| mode).map_err(|e| filemar_core::tf!("props.cannot_change_permissions", e));
+            let result = result.map(|()| mode).map_err(|e| filemar_i18n::tf!("props.cannot_change_permissions", e));
             let _ = tx.unbounded_send(Msg::Page(generation, PageMsg::Mode(result)));
         });
     }

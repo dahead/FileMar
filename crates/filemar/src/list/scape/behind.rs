@@ -59,8 +59,8 @@ impl Scape {
     pub(super) fn describe_behind(&self, i: u32, out: &mut [String; 4]) {
         let Some(kind) = self.behind_kind(i) else { return };
         match kind {
-            BehindKind::Parent => out[0] = filemar_core::i18n::t("scape.parent_folder").to_owned(),
-            BehindKind::Folder => out[0] = filemar_core::i18n::t("list.folder").to_owned(),
+            BehindKind::Parent => out[0] = filemar_i18n::t("scape.parent_folder").to_owned(),
+            BehindKind::Folder => out[0] = filemar_i18n::t("list.folder").to_owned(),
             BehindKind::File(_) => {
                 let size = self.behind.as_deref().map_or(0, |h| h.size(i));
                 super::super::format::size_human(size, &mut out[0]);

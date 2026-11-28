@@ -9,7 +9,7 @@ use filemar_core::compare_files::Keep;
 use filemar_core::listing::GroupBy;
 use filemar_core::listing::{FolderPlacement, SortKey};
 use filemar_core::settings::ViewMode;
-use filemar_core::tr_mark;
+use filemar_i18n::tr_mark;
 
 const fn c(
     id: Cmd,

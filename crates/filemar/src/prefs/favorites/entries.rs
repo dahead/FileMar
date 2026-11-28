@@ -10,7 +10,7 @@ use crate::theme::metrics as m;
 use crate::widgets::controls::{help_text, small_button};
 use crate::widgets::drag::DragLabel;
 use crate::widgets::{Tooltip, checkbox};
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{
     AppContext as _, ClickEvent, Context, CursorStyle, InteractiveElement as _, IntoElement as _, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,

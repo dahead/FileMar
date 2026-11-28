@@ -13,8 +13,8 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::Tooltip;
 use crate::widgets::menu::MenuEntry;
-use filemar_core::i18n::t;
-use filemar_core::tf;
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use gpui::{
     AnyElement, BorrowAppContext as _, ClipboardItem, Context, InteractiveElement as _, IntoElement,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, canvas, div, prelude::FluentBuilder as _,

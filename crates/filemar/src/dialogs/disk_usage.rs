@@ -12,8 +12,8 @@ use crate::widgets::controls::{self, link};
 use crate::widgets::{button, modal, primary_button};
 use filemar_core::control::Control;
 use filemar_core::disk_usage::{self, NodeKind, ScanProgress, UsageTree};
-use filemar_core::i18n::t;
-use filemar_core::tf;
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use gpui::{
     App, Bounds, Context, Div, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
     KeyDownEvent, MouseButton, ParentElement as _, Pixels, Point, Render, StatefulInteractiveElement as _, Styled as _,

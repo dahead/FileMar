@@ -7,8 +7,8 @@ use crate::shared::Shared;
 use crate::theme::{self, metrics as m, mix};
 use crate::widgets::cursor::{Move, Rows};
 use crate::widgets::{InputEvent, TextInput, text_field};
-use filemar_core::i18n::{Language, t};
-use filemar_core::tr_mark;
+use filemar_i18n::tr_mark;
+use filemar_i18n::{Language, t};
 use gpui::{
     AppContext as _, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, px,
@@ -269,7 +269,7 @@ impl Render for CommandPalette {
         let mut list = div().flex().flex_col().mt(px(4.0));
         if self.matches.is_empty() {
             let text = match self.typed_path(cx) {
-                Some(path) => filemar_core::tf!("palette.enter_opens", path.display()),
+                Some(path) => filemar_i18n::tf!("palette.enter_opens", path.display()),
                 None => t("palette.nothing_found").to_owned(),
             };
             list = list.child(div().px(px(8.0)).py(px(6.0)).text_color(p.text_secondary).child(text));
@@ -423,7 +423,7 @@ impl super::Root {
                     let opened = crate::archive::require_local(&path)
                         .and_then(|local| platform.launcher().open(&local, filemar_platform::ParentWindow(0)));
                     if let Err(e) = opened {
-                        crate::notice::error(filemar_core::tf!("common.cannot_open", path.display(), e));
+                        crate::notice::error(filemar_i18n::tf!("common.cannot_open", path.display(), e));
                     }
                 });
             }

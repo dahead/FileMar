@@ -148,7 +148,7 @@ fn handle(index: &mut TagIndex, msg: Msg) {
 /// Writes the index (when allowed) and returns the version that is on disk now.
 fn save(index: &TagIndex, file: &std::path::Path) -> u64 {
     if let Err(e) = store::save(file, index) {
-        crate::notice::error(filemar_core::tf!("tags.index_cannot_saved", e));
+        crate::notice::error(filemar_i18n::tf!("tags.index_cannot_saved", e));
     }
     index.version()
 }

@@ -9,8 +9,8 @@ use crate::shared::Shared;
 use crate::terminal::TermSession;
 use crate::terminal::area::{AreaAction, MenuKind};
 use crate::widgets::menu::MenuEntry;
-use filemar_core::i18n::t;
 use filemar_core::place::LocalPath;
+use filemar_i18n::t;
 use filemar_platform::{LaunchRequest, RunAs};
 use gpui::{BorrowAppContext as _, Context, Entity, Pixels, Point, Window};
 
@@ -378,7 +378,7 @@ impl Root {
         };
         let _ = std::thread::Builder::new().name("run-as-user".into()).spawn(move || {
             if let Err(e) = platform.launcher().launch(&request) {
-                crate::notice::error(filemar_core::tf!("terminal.cannot_start_another_user", exe.display(), e));
+                crate::notice::error(filemar_i18n::tf!("terminal.cannot_start_another_user", exe.display(), e));
             }
         });
     }

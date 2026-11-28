@@ -9,7 +9,7 @@ use crate::glyphs::{self, Glyph};
 use crate::tabs::bar::Strip;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::Tooltip;
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{
     ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _, Rgba,
     StatefulInteractiveElement as _, Styled as _, Window, WindowControlArea, div, prelude::FluentBuilder as _, px,

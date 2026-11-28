@@ -14,9 +14,9 @@ use crate::widgets::selectable;
 use crate::widgets::{Tooltip, button, modal, text_field};
 use filemar_core::folder_sizes::FolderSize;
 use filemar_core::hash::HashAlgorithm;
-use filemar_core::i18n::t;
 use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
-use filemar_core::tr_mark;
+use filemar_i18n::t;
+use filemar_i18n::tr_mark;
 use gpui::{
     AnyElement, ClipboardItem, Context, Div, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
     ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -41,7 +41,7 @@ impl Render for Properties {
                 let path = &self.paths[page.index];
                 path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy()).into_owned()
             }
-            None => filemar_core::tf!("common.x_items", self.paths.len()),
+            None => filemar_i18n::tf!("common.x_items", self.paths.len()),
         };
         let mut body = div().flex().flex_col().gap(px(m::PROPERTIES_GAP));
         body = match &self.page {
@@ -208,9 +208,9 @@ impl Properties {
             let (mut files, mut folders) = (String::new(), String::new());
             format::thousands(total.files, &mut files);
             format::thousands(total.folders, &mut folders);
-            let mut contains = filemar_core::tn!("props.files", total.files, files);
+            let mut contains = filemar_i18n::tn!("props.files", total.files, files);
             contains.push_str(", ");
-            contains.push_str(&filemar_core::tn!("props.folders", total.folders, folders));
+            contains.push_str(&filemar_i18n::tn!("props.folders", total.folders, folders));
             grid = grid.child(row(t("props.contains"), sel("contains", contains), p));
         }
         grid
@@ -223,7 +223,7 @@ impl Properties {
             let at = self.page.as_ref().map_or(0, |p| p.index + 1);
             let position = match at {
                 0 => t("props.summary").to_owned(),
-                n => filemar_core::tf!("common.x_of_y", n, self.paths.len()),
+                n => filemar_i18n::tf!("common.x_of_y", n, self.paths.len()),
             };
             let (first, last) = (at == 0, at == self.paths.len());
             footer = footer.child(
@@ -391,7 +391,7 @@ fn size_text(bytes: u64, out: &mut String) {
     let (mut human, mut exact) = (String::new(), String::new());
     format::size_human(bytes, &mut human);
     format::thousands(bytes, &mut exact);
-    out.push_str(&filemar_core::tf!("props.size_bytes", human, exact));
+    out.push_str(&filemar_i18n::tf!("props.size_bytes", human, exact));
 }
 
 /// The tags of a stored value, each with its color dot (gray for a tag not in the list), like the Tags column.

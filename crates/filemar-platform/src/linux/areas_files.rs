@@ -151,7 +151,7 @@ impl crate::Volumes for LinuxPlatform {
 
 impl Network for LinuxPlatform {
     fn reconnect_network(&self, _path: &Path, _remote: &str, _interactive: bool) -> io::Result<()> {
-        Err(unsupported(tr_mark!("platform.system_reconnects_network")))
+        Err(unsupported(filemar_i18n::tr_mark!("platform.system_reconnects_network")))
     }
 
     fn watch_network(&self, changed: Box<dyn Fn() + Send>) {
@@ -170,7 +170,7 @@ impl Network for LinuxPlatform {
     fn ssh_agent(&self) -> io::Result<Box<dyn crate::Duplex>> {
         let socket = std::env::var_os("SSH_AUTH_SOCK")
             .filter(|s| !s.is_empty())
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, filemar_core::i18n::t("platform.no_ssh_agent")))?;
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, filemar_i18n::t("platform.no_ssh_agent")))?;
         Ok(Box::new(std::os::unix::net::UnixStream::connect(socket)?))
     }
 

@@ -2,8 +2,8 @@
 //! limit of downloads.
 
 use filemar_core::control::Control;
-use filemar_core::i18n::t;
 use filemar_core::update::{self, PublicKey, UpdateError};
+use filemar_i18n::t;
 use std::io::{self, Read, Write};
 
 /// Manifests, release descriptions and update files are small; anything larger is not one.

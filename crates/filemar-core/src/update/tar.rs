@@ -36,7 +36,7 @@ pub(crate) fn extract_one(archive: &mut dyn Read, wanted: &str, out: &mut dyn Wr
         if (kind == b'0' || kind == 0) && name.trim_start_matches("./") == wanted {
             let copied = io::copy(&mut archive.take(size), out)?;
             if copied != size {
-                return Err(io::Error::new(io::ErrorKind::UnexpectedEof, crate::i18n::t("update.package_cut_off")));
+                return Err(io::Error::new(io::ErrorKind::UnexpectedEof, filemar_i18n::t("update.package_cut_off")));
             }
             return Ok(true);
         }
@@ -80,7 +80,7 @@ fn parse_size(field: &[u8]) -> io::Result<u64> {
 }
 
 fn bad_header() -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, crate::i18n::t("update.package_damaged"))
+    io::Error::new(io::ErrorKind::InvalidData, filemar_i18n::t("update.package_damaged"))
 }
 
 fn padding(size: u64) -> u64 {
@@ -92,7 +92,7 @@ fn skip(archive: &mut dyn Read, count: u64) -> io::Result<()> {
     if skipped == count {
         Ok(())
     } else {
-        Err(io::Error::new(io::ErrorKind::UnexpectedEof, crate::i18n::t("update.package_cut_off")))
+        Err(io::Error::new(io::ErrorKind::UnexpectedEof, filemar_i18n::t("update.package_cut_off")))
     }
 }
 
@@ -103,7 +103,7 @@ fn read_block(archive: &mut dyn Read, block: &mut [u8; BLOCK]) -> io::Result<boo
         match archive.read(&mut block[filled..]) {
             Ok(0) if filled == 0 => return Ok(false),
             Ok(0) => {
-                return Err(io::Error::new(io::ErrorKind::UnexpectedEof, crate::i18n::t("update.package_cut_off")));
+                return Err(io::Error::new(io::ErrorKind::UnexpectedEof, filemar_i18n::t("update.package_cut_off")));
             }
             Ok(n) => filled += n,
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}

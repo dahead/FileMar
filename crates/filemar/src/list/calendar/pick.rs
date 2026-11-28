@@ -205,7 +205,7 @@ impl Calendar {
                 filemar_core::datetime::current().write_date(calendar::day_start(day), &mut text);
                 thousands(u64::from(count.files), &mut buf);
                 text.push_str("  ·  ");
-                text.push_str(&filemar_core::tn!("space.files", count.files as usize, buf));
+                text.push_str(&filemar_i18n::tn!("space.files", count.files as usize, buf));
                 if count.files > 0 {
                     size_human(count.bytes, &mut buf);
                     text.push_str("  ·  ");

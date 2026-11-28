@@ -8,8 +8,8 @@ use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::cloud::{Direction, DryRun, SyncPair};
-use filemar_core::i18n::t;
-use filemar_core::tr_mark;
+use filemar_i18n::t;
+use filemar_i18n::tr_mark;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
     KeyDownEvent, ParentElement as _, PathPromptOptions, Render, StatefulInteractiveElement as _, Styled as _, Window,
@@ -169,7 +169,7 @@ impl SyncPairDialog {
         match &self.preview {
             Preview::None => None,
             Preview::Running(_) => Some((t("cloud.preview_running").to_owned(), false)),
-            Preview::Done(Ok(run)) => Some((filemar_core::tf!("cloud.preview_counts", run.send, run.delete), false)),
+            Preview::Done(Ok(run)) => Some((filemar_i18n::tf!("cloud.preview_counts", run.send, run.delete), false)),
             Preview::Done(Err(e)) => Some((e.clone(), true)),
         }
     }

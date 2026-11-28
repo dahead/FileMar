@@ -12,8 +12,8 @@ use crate::sidebar::{Entry, Row, Section, SideAction};
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::Tooltip;
 use crate::widgets::cursor::Move;
-use filemar_core::i18n::t;
 use filemar_core::place::PlaceKind;
+use filemar_i18n::t;
 use gpui::{
     AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,

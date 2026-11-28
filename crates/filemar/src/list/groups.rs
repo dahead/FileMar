@@ -10,10 +10,10 @@ use super::layout::GROUP_HEAD;
 use super::text::{Align, Painter, Size};
 use crate::icons::Icons;
 use crate::theme::{Palette, metrics as m};
-use filemar_core::i18n::t;
 use filemar_core::listing::ItemVec;
 use filemar_core::listing::{self, GroupBy, GroupLabel};
 use filemar_core::settings::ViewMode;
+use filemar_i18n::t;
 use std::fmt::Write as _;
 use std::sync::Arc;
 

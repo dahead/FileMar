@@ -34,7 +34,7 @@ pub fn gray() -> Rgb {
 pub fn defaults() -> Vec<TagDef> {
     [0, 1, 2, 3, 5, 6, 8]
         .into_iter()
-        .map(|i| TagDef { name: crate::i18n::t(PALETTE[i].0).to_owned(), color: PALETTE[i].1 })
+        .map(|i| TagDef { name: filemar_i18n::t(PALETTE[i].0).to_owned(), color: PALETTE[i].1 })
         .collect()
 }
 
@@ -87,11 +87,11 @@ fn join(names: &[&str]) -> Option<String> {
 pub fn invalid_name(name: &str) -> Option<&'static str> {
     let name = name.trim();
     if name.is_empty() {
-        Some(crate::tr_mark!("tags.name_empty"))
+        Some(filemar_i18n::tr_mark!("tags.name_empty"))
     } else if name.contains([',', '\n', '\r']) {
-        Some(crate::tr_mark!("tags.name_comma"))
+        Some(filemar_i18n::tr_mark!("tags.name_comma"))
     } else if name.len() > MAX_NAME {
-        Some(crate::tr_mark!("tags.name_long"))
+        Some(filemar_i18n::tr_mark!("tags.name_long"))
     } else {
         None
     }
@@ -130,5 +130,5 @@ pub trait TagStore: Send + Sync {
 
 /// The error of a file system that cannot hold tags.
 pub fn unsupported() -> io::Error {
-    io::Error::new(io::ErrorKind::Unsupported, crate::i18n::t("tags.not_supported"))
+    io::Error::new(io::ErrorKind::Unsupported, filemar_i18n::t("tags.not_supported"))
 }

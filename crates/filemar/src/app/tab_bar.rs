@@ -134,7 +134,7 @@ impl Root {
             .left(px(new_x))
             .top(px(button_top))
             .tooltip(Tooltip::text(crate::nav::tooltip(
-                filemar_core::i18n::t("common.new_tab"),
+                filemar_i18n::t("common.new_tab"),
                 crate::commands::Cmd::NewTab,
                 cx,
             )))
@@ -374,7 +374,7 @@ impl Root {
         let key = item.key;
         let hovered = !dragging && self.tabs.bar.hovered == Some(key);
         let name = group_label(&group.name);
-        let tip = filemar_core::tn!("tabs.group_tab_count", count, name, count);
+        let tip = filemar_i18n::tn!("tabs.group_tab_count", count, name, count);
         let width =
             item.w + if group.collapsed { 0.0 } else { bar::tabs_width(&self.tabs, &self.tabs.group_tab_ids(&gid)) };
         let grab_x = item.x;

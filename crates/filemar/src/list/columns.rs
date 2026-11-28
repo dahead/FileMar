@@ -13,9 +13,9 @@ use super::text::{Align, Painter, Size};
 use super::{FileList, ListEvent};
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::menu::MenuEntry;
-use filemar_core::i18n::t;
 use filemar_core::listing::SortKey;
 use filemar_core::settings::Column;
+use filemar_i18n::t;
 use gpui::Context;
 
 /// Pointer movement before a pressed header starts moving.

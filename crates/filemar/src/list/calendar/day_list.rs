@@ -12,8 +12,8 @@ use super::Spot;
 use crate::list::view_cx::ViewRead;
 use crate::theme::calendar::{self as ts, CalendarColors};
 use filemar_core::calendar;
-use filemar_core::i18n::t;
 use filemar_core::scape::FileClass;
+use filemar_i18n::t;
 
 impl Calendar {
     /// Splits the view into the years and the day list; returns the years' part.
@@ -153,7 +153,7 @@ impl Calendar {
         let (files, bytes) = table.counts(self.kind).sum(from, to);
         other.clear();
         thousands(files, &mut other);
-        text = filemar_core::tn!("space.files", files as usize, other);
+        text = filemar_i18n::tn!("space.files", files as usize, other);
         size_human(bytes, &mut other);
         text.push_str("  ·  ");
         text.push_str(&other);

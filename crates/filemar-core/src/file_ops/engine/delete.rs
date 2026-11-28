@@ -7,9 +7,9 @@ use crate::control::{Cancelled, Control};
 use crate::file_ops::op::{OpContext, OpError, OpOutcome};
 use crate::file_ops::progress::{Phase, Progress};
 use crate::file_ops::totals::totals;
-use crate::i18n::t;
 use crate::place::ItemPath;
 use crate::vfs::{EntryKind, Vfs};
+use filemar_i18n::t;
 use std::path::{Path, PathBuf};
 
 /// Deletes `sources` with everything below them, counted first (items).

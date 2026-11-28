@@ -9,8 +9,8 @@ use crate::theme::{metrics as m, mix};
 use crate::widgets::controls::{self, on_accent};
 use crate::widgets::cursor::{Move, Rows, page_rows};
 use crate::widgets::{button, modal, primary_button};
-use filemar_core::i18n::t;
-use filemar_core::tf;
+use filemar_i18n::t;
+use filemar_i18n::tf;
 use filemar_platform::{AppInfo, AppsFor, ParentWindow};
 use gpui::{
     App, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
@@ -68,7 +68,7 @@ impl OpenWith {
             let opened = crate::remote_files::open_path(&path, notify.as_ref())
                 .and_then(|local| platform.launcher().open_with(&local, Some(&app), ParentWindow(0)));
             if let Err(e) = opened {
-                crate::notice::error(filemar_core::tf!("openwith.cannot_open", path.display(), app.name, e));
+                crate::notice::error(filemar_i18n::tf!("openwith.cannot_open", path.display(), app.name, e));
             }
         });
         cx.emit(DialogEvent::Close);

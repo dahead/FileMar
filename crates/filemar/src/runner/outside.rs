@@ -24,7 +24,7 @@ pub fn on_launch(target: Target, new_window: bool, cx: &mut App) {
                 let opened = crate::archive::require_local(&path)
                     .and_then(|local| platform.launcher().open(&local, filemar_platform::ParentWindow(0)));
                 if let Err(e) = opened {
-                    crate::notice::error(filemar_core::tf!("common.cannot_open", path.display(), e));
+                    crate::notice::error(filemar_i18n::tf!("common.cannot_open", path.display(), e));
                 }
             });
             return;

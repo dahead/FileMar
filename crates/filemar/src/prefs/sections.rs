@@ -4,9 +4,9 @@ use super::rows::{Rows, update_settings};
 use crate::theme::metrics as m;
 use crate::widgets::Tooltip;
 use crate::widgets::controls::{help_text, small_button, switch};
-use filemar_core::i18n::t;
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::settings::Settings;
+use filemar_i18n::t;
 use gpui::{ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px};
 
 /// The sections of the navigation pane: a check box each (shown) with up / down to reorder them.

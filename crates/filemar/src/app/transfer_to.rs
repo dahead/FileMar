@@ -6,7 +6,7 @@ use super::Root;
 use super::file_ops::OpsDialog;
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::file_ops::OpKind;
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{AppContext as _, Context, Entity, Focusable as _, PathPromptOptions, Window};
 
 impl Root {

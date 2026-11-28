@@ -30,12 +30,12 @@ pub fn is_plain_name(name: &str) -> bool {
 }
 
 /// Why an address without a server name (`sftp:///x`) cannot be used (message id).
-pub(crate) const NEEDS_HOST: &str = crate::tr_mark!("connect.address_needs_server");
+pub(crate) const NEEDS_HOST: &str = filemar_i18n::tr_mark!("connect.address_needs_server");
 
 /// The error for a server address without a server name (`sftp:///x`), which does not parse: translated, not the
 /// system's English text for "invalid input".
 pub fn bad_address() -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidInput, crate::i18n::t(NEEDS_HOST))
+    io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t(NEEDS_HOST))
 }
 
 /// A file being written to a server. Dropping it without [`RemoteWriter::finish`] leaves an incomplete file,

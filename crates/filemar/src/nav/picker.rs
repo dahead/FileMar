@@ -95,5 +95,5 @@ fn remote_subfolders(
 }
 
 fn failed(e: &dyn std::fmt::Display) -> Subfolders {
-    Subfolders::Failed(filemar_core::tf!("nav.cannot_read_folder", e))
+    Subfolders::Failed(filemar_i18n::tf!("nav.cannot_read_folder", e))
 }

@@ -140,7 +140,7 @@ fn tar_stream(format: ArchiveFormat, archive: &Path) -> io::Result<Box<dyn Read>
         ArchiveFormat::TarXz => Box::new(lzma_rust2::XzReader::new(file, true)),
         ArchiveFormat::TarZst => Box::new(ruzstd::decoding::StreamingDecoder::new(file).map_err(io::Error::other)?),
         ArchiveFormat::Zip | ArchiveFormat::SevenZ => {
-            return Err(io::Error::other(crate::i18n::t("archive.not_tar")));
+            return Err(io::Error::other(filemar_i18n::t("archive.not_tar")));
         }
     })
 }

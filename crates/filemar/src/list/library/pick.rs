@@ -242,7 +242,7 @@ impl Library {
                 if let Some(n) = self.shelf_count(vcx, s) {
                     super::super::format::thousands(n as u64, &mut buf);
                     text.push_str("  ·  ");
-                    text.push_str(&filemar_core::tn!("common.items", n, buf));
+                    text.push_str(&filemar_i18n::tn!("common.items", n, buf));
                 }
                 if let Some(error) = self.shelf_error(vcx, s) {
                     text.push_str("  ·  ");
@@ -253,7 +253,7 @@ impl Library {
             Spot::More(s) => {
                 let n = self.more(vcx, s);
                 super::super::format::thousands(n as u64, &mut buf);
-                filemar_core::tn!("library.more_items", n, buf)
+                filemar_i18n::tn!("library.more_items", n, buf)
             }
         }
     }

@@ -6,8 +6,8 @@ use super::rows::{Rows, update_settings};
 use crate::shared::Shared;
 use crate::widgets::controls::{help_text, switch};
 use filemar_core::cloud::{CloudId, CloudProvider};
-use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
+use filemar_i18n::t;
 use filemar_platform::{Location, LocationGroup, LocationKind};
 use gpui::{Context, ParentElement as _, SharedString, StatefulInteractiveElement as _, prelude::FluentBuilder as _};
 

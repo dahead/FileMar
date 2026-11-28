@@ -10,9 +10,9 @@ use crate::sidebar::{Entry, Row, Section};
 use crate::theme::Palette;
 use crate::widgets::drag::DragLabel;
 use crate::widgets::menu::MenuEntry;
-use filemar_core::i18n::t;
 use filemar_core::navigation::move_entry;
-use filemar_core::tr_mark;
+use filemar_i18n::t;
+use filemar_i18n::tr_mark;
 use gpui::{
     App, AppContext as _, BorrowAppContext as _, Context, Div, InteractiveElement as _, SharedString, Stateful,
     StatefulInteractiveElement as _, StyleRefinement, Styled as _,

@@ -52,7 +52,7 @@ impl FileList {
             self.core.scroll.to_item = Some(first);
         }
         // Feedback where the user looks: how many were selected.
-        self.show_message(filemar_core::tn!("compare.n_duplicates_selected", selected.len()), false, cx);
+        self.show_message(filemar_i18n::tn!("compare.n_duplicates_selected", selected.len()), false, cx);
     }
 
     /// "Replace with hard links": each selected file the list shows, with its group's first unselected shown file

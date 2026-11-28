@@ -60,7 +60,7 @@ pub(crate) fn compress(
     files: &dyn Files,
 ) -> io::Result<Skipped> {
     if format == ArchiveFormat::SevenZ {
-        return Err(io::Error::new(io::ErrorKind::Unsupported, crate::i18n::t("archive.7z_archives_cannot_created")));
+        return Err(io::Error::new(io::ErrorKind::Unsupported, filemar_i18n::t("archive.7z_archives_cannot_created")));
     }
     let (bytes, items) =
         sources.iter().map(|s| totals(s, control).0).fold((0, 0), |a, t| (a.0 + t.bytes, a.1 + t.items));

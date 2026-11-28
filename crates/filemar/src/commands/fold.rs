@@ -18,7 +18,7 @@ pub fn submenu(label: &'static str, cmds: &[&Command], mut entry: impl FnMut(&Co
         current_view |= matches!(c.id, Cmd::View(_)) && e.is_checked();
         entries.push(e);
     }
-    MenuEntry::submenu(filemar_core::i18n::t(label), entries).checked(current_view)
+    MenuEntry::submenu(filemar_i18n::t(label), entries).checked(current_view)
 }
 
 /// The entries of `cmds` (`None`: a separator), each made by `entry`; a run of commands of one registry submenu

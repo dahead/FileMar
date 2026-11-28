@@ -12,10 +12,10 @@ use crate::shared::Shared;
 use crate::sidebar::{Row, Section};
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::{self, InputEvent, TextInput};
-use filemar_core::i18n::t;
 use filemar_core::saved_search::{self, SavedSearch};
 use filemar_core::tags;
 use filemar_core::undo::UndoEntry;
+use filemar_i18n::t;
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement, KeyDownEvent,
     MouseButton, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription, Window, deferred, div,
@@ -150,7 +150,7 @@ impl Root {
             Target::Tag(old) => {
                 let name = text.trim();
                 let taken = name != old && shared.settings.tags.iter().flatten().any(|d| d.name == name);
-                let id = tags::invalid_name(name).or(taken.then_some(filemar_core::tr_mark!("tags.name_taken")));
+                let id = tags::invalid_name(name).or(taken.then_some(filemar_i18n::tr_mark!("tags.name_taken")));
                 id.map(t)
             }
             Target::Search(id) => {

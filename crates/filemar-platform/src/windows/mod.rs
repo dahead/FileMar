@@ -64,7 +64,7 @@ impl Platform for WindowsPlatform {
     fn capabilities(&self) -> Capabilities {
         Capabilities {
             open_with_dialog: true,
-            trash_name: tr_mark!("common.recycle_bin"),
+            trash_name: filemar_i18n::tr_mark!("common.recycle_bin"),
             shell_links: true,
             system_border: true,
             system_caption: true,

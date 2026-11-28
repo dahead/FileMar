@@ -13,8 +13,8 @@ use crate::shared::Shared;
 use crate::theme::fps as tf;
 use filemar_core::fps::Opening;
 use filemar_core::fps::{CrosshairColor, CrosshairSize};
-use filemar_core::i18n::t;
-use filemar_core::{tf, tn, tr_mark};
+use filemar_i18n::t;
+use filemar_i18n::{tf, tn, tr_mark};
 use gpui::Rgba;
 use std::borrow::Cow;
 

@@ -33,11 +33,7 @@ sevenz-rust2 = { version = "0.25.0", default-features = false, features = ["bzip
 imagesize = "0.15"
 base64 = "0.23.1"
 ed25519-dalek = { version = "3.0.0", default-features = false }
-filemar-i18n = { path = "../filemar-i18n" }
-
-# Checks the translation catalogs and builds them in.
-[build-dependencies]
-filemar-i18n = { path = "../filemar-i18n" }
+filemar-i18n.workspace = true
 
 [lints]
 workspace = true

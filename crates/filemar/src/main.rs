@@ -160,7 +160,7 @@ fn main() {
 
 /// What to tell the user when `settings.toml` could not be read in full (a card in every window).
 fn settings_problem(report: &filemar_core::store::Report) -> Option<shared::SettingsNotice> {
-    use filemar_core::{i18n::t, tf};
+    use filemar_i18n::{t, tf};
     if report.is_clean() {
         return None;
     }

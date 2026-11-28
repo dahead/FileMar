@@ -10,7 +10,7 @@ use crate::ops::{Operations, Task, progress};
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::Tooltip;
 use crate::widgets::selectable::Selectable;
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use gpui::{
     AnyElement, App, BorrowAppContext as _, ClipboardItem, Div, Entity, InteractiveElement as _, IntoElement,
     MouseButton, ParentElement as _, Stateful, StatefulInteractiveElement as _, Styled as _, div,
@@ -210,9 +210,9 @@ fn record_line(record: &JobRecord) -> String {
     let mut parts = vec![record.ending_text(), when];
     let took = card::duration(record.took.as_secs_f64().max(1.0));
     if record.bytes > 0 {
-        parts.push(filemar_core::tf!("ops.in", size(record.bytes), took));
+        parts.push(filemar_i18n::tf!("ops.in", size(record.bytes), took));
     } else if record.ending == Ending::Done {
-        parts.push(filemar_core::tf!("ops.done_in", took));
+        parts.push(filemar_i18n::tf!("ops.done_in", took));
     }
     parts.join(" · ")
 }

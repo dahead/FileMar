@@ -25,7 +25,7 @@ mod sftp_auth;
 
 pub use pool::{Hub, hub};
 
-use filemar_core::i18n::t;
+use filemar_i18n::t;
 use std::fmt;
 use std::io;
 use std::path::PathBuf;
@@ -48,7 +48,7 @@ impl fmt::Display for Problem {
             Problem::NeedsPassword { wrong: true } => f.write_str(t("remote.wrong_password")),
             Problem::UnknownHostKey { .. } => f.write_str(t("remote.unknown_host_key")),
             Problem::ChangedHostKey { file, line, .. } => {
-                f.write_str(&filemar_core::tf!("remote.host_key_changed", line, file.display()))
+                f.write_str(&filemar_i18n::tf!("remote.host_key_changed", line, file.display()))
             }
         }
     }
@@ -109,5 +109,5 @@ fn other(e: impl fmt::Display) -> io::Error {
 
 /// `TimedOut` with the text the user reads.
 fn timed_out() -> io::Error {
-    io::Error::new(io::ErrorKind::TimedOut, filemar_core::i18n::t("remote.server_no_answer"))
+    io::Error::new(io::ErrorKind::TimedOut, filemar_i18n::t("remote.server_no_answer"))
 }

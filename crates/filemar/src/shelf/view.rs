@@ -12,9 +12,9 @@ use crate::shared::Shared;
 use crate::theme::{self, Palette, metrics as m, mix};
 use crate::toolbar::{self, Glyph};
 use crate::widgets::Tooltip;
-use filemar_core::i18n::t;
 use filemar_core::shelf::ShelfItem;
-use filemar_core::{tf, tn};
+use filemar_i18n::t;
+use filemar_i18n::{tf, tn};
 use gpui::{
     AnyElement, App, ClickEvent, Context, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, WeakEntity,
