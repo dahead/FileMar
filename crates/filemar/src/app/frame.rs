@@ -71,7 +71,7 @@ impl Root {
                 && let Some(native) = native_window(window)
             {
                 self.chrome.border_sent = Some(wanted);
-                filemar_platform::current().set_window_border_color(native, wanted);
+                filemar_platform::ui_thread().set_window_border_color(native, wanted);
             }
             return None;
         }
@@ -147,7 +147,7 @@ fn resize(window: &mut Window, edge: ResizeEdge) {
 /// nothing (Windows), else with `toolkit`.
 fn drag(window: &mut Window, to: WindowDrag, toolkit: impl FnOnce(&mut Window)) {
     let native = native_window(window);
-    if !native.is_some_and(|native| filemar_platform::current().begin_window_drag(native, to)) {
+    if !native.is_some_and(|native| filemar_platform::ui_thread().begin_window_drag(native, to)) {
         toolkit(window);
     }
 }
@@ -165,7 +165,7 @@ pub(super) fn system_caption() -> bool {
 /// status bar; title bar and caption button where `system_caption` is off): GPUI's `zoom_window` toggles on X11
 /// and Wayland but only ever maximizes on Windows, so the platform gets the first say.
 pub(super) fn toggle_maximized(window: &mut Window) {
-    let done = native_window(window).is_some_and(|native| filemar_platform::current().toggle_maximized(native));
+    let done = native_window(window).is_some_and(|native| filemar_platform::ui_thread().toggle_maximized(native));
     if !done {
         window.zoom_window();
     }

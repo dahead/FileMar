@@ -31,13 +31,13 @@ pub struct Capabilities {
     pub open_with_dialog: bool,
     /// What the user knows the trash as: "Recycle Bin" (Windows), "Trash" (Linux desktops).
     pub trash_name: &'static str,
-    /// The system has its own file context menu ([`crate::Platform::show_native_menu`], Windows "Show more
+    /// The system has its own file context menu ([`crate::WindowChrome::show_native_menu`], Windows "Show more
     /// options").
     pub native_menu: bool,
     /// "Create shortcut" writes shell links (`.lnk`, Windows); otherwise symbolic links.
     pub shell_links: bool,
     /// The system draws a thin border around the window whose color can be set (Windows 11,
-    /// [`crate::Platform::set_window_border_color`]); otherwise the app paints its own.
+    /// [`crate::WindowChrome::set_window_border_color`]); otherwise the app paints its own.
     pub system_border: bool,
     /// The system itself acts on the window areas the UI marks: a click on the maximize button and a double click
     /// on the title bar maximize or restore the window (Windows). The app must not do it a second time there;
@@ -49,7 +49,7 @@ pub struct Capabilities {
     pub connect_server: bool,
     /// "Connect to server" can give the share a drive letter (Windows).
     pub drive_letters: bool,
-    /// The system's preview handlers can show files in a native window ([`crate::Platform::attach_preview_host`],
+    /// The system's preview handlers can show files in a native window ([`crate::WindowChrome::attach_preview_host`],
     /// Windows: PDF, Office, mail as in Explorer's preview pane).
     pub preview_handlers: bool,
     /// `//server` is a server's share list like `\\server` (Windows); elsewhere `//usr` is the folder `/usr`.

@@ -130,12 +130,14 @@ impl Platform for LinuxPlatform {
         self
     }
 
-    fn show_native_menu(&self, _paths: &[PathBuf], _parent: ParentWindow, _at: (i32, i32)) -> io::Result<()> {
-        Err(crate::unsupported())
-    }
-
     fn has_preview_handler(&self, _path: &LocalPath) -> bool {
         false
+    }
+}
+
+impl crate::WindowChrome for LinuxPlatform {
+    fn show_native_menu(&self, _paths: &[PathBuf], _parent: ParentWindow, _at: (i32, i32)) -> io::Result<()> {
+        Err(crate::unsupported())
     }
 
     fn attach_preview_host(

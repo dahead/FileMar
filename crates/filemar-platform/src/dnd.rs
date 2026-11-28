@@ -1,8 +1,8 @@
 //! Native drag & drop of files between applications: the types shared by the app and the platform.
 //!
 //! GPUI is the drop target of every window and carries drags inside filemar. The platform only drags files out
-//! where GPUI cannot ([`crate::Platform::start_file_drag`], Windows) and lets GPUI's drop target take virtual files
-//! ([`crate::Platform::accept_virtual_files`]).
+//! where GPUI cannot ([`crate::WindowChrome::start_file_drag`], Windows) and lets GPUI's drop target take virtual files
+//! ([`crate::WindowChrome::accept_virtual_files`]).
 
 use std::sync::Arc;
 

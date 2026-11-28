@@ -139,16 +139,18 @@ impl Platform for WindowsPlatform {
         self
     }
 
+    fn has_preview_handler(&self, path: &LocalPath) -> bool {
+        preview_host::handler_for(path).is_some()
+    }
+}
+
+impl crate::WindowChrome for WindowsPlatform {
     fn start_file_drag(&self, paths: &[PathBuf], allowed: crate::dnd::DropEffects, ended: DragEnded) -> io::Result<()> {
         dnd::start_file_drag(paths, allowed, ended)
     }
 
     fn show_native_menu(&self, paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Result<()> {
         context_menu::show(paths, parent, at)
-    }
-
-    fn has_preview_handler(&self, path: &LocalPath) -> bool {
-        preview_host::handler_for(path).is_some()
     }
 
     fn attach_preview_host(

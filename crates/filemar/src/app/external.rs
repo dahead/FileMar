@@ -212,12 +212,11 @@ impl Root {
         let scale = window.scale_factor();
         let at = window.bounds().origin + window.mouse_position();
         let at = ((f32::from(at.x) * scale).round() as i32, (f32::from(at.y) * scale).round() as i32);
-        let platform = filemar_platform::current();
         let parent = match super::frame::native_window(window).map(|native| native.window) {
             Some(raw_window_handle::RawWindowHandle::Win32(handle)) => ParentWindow(handle.hwnd.get()),
             _ => ParentWindow::default(),
         };
-        if let Err(e) = platform.show_native_menu(paths, parent, at) {
+        if let Err(e) = filemar_platform::ui_thread().show_native_menu(paths, parent, at) {
             self.show_message(tf!("app.cannot_show_system_menu", e), true, cx);
         }
     }

@@ -1,5 +1,5 @@
 //! The system's file previews (Windows preview handlers: PDF, Office, mail, … as in Explorer's preview pane) shown
-//! in a native child window over a part of filemar's window ([`crate::Platform::attach_preview_host`]). The app
+//! in a native child window over a part of filemar's window ([`crate::WindowChrome::attach_preview_host`]). The app
 //! reserves the area (quick look), tells the host where it is each frame and draws a spinner or a message below it
 //! while the host loads or after it failed.
 

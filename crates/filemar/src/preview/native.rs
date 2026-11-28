@@ -17,14 +17,14 @@ impl NativeSlot {
     pub fn attach<V: 'static>(window: &mut Window, cx: &mut Context<V>) -> Option<NativeSlot> {
         use futures::StreamExt as _;
         use raw_window_handle::{HasDisplayHandle as _, HasWindowHandle as _};
-        let platform = filemar_platform::current();
+        let chrome = filemar_platform::ui_thread();
         let (Ok(w), Ok(d)) = (window.window_handle(), window.display_handle()) else { return None };
         let native = filemar_platform::NativeWindow { window: w.as_raw(), display: d.as_raw() };
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
         let repaint: filemar_platform::Repaint = std::sync::Arc::new(move || {
             let _ = tx.unbounded_send(());
         });
-        let host = platform.attach_preview_host(native, repaint)?;
+        let host = chrome.attach_preview_host(native, repaint)?;
         let pump = cx.spawn(async move |this, cx| {
             while rx.next().await.is_some() {
                 while rx.try_recv().is_ok() {}

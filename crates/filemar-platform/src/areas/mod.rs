@@ -7,6 +7,7 @@ mod places;
 mod shells;
 mod system;
 mod trash_bin;
+mod window_chrome;
 
 pub use clipboard::Clipboard;
 pub use icons::Icons;
@@ -17,3 +18,4 @@ pub use places::Places;
 pub use shells::Shells;
 pub use system::System;
 pub use trash_bin::TrashBin;
+pub use window_chrome::WindowChrome;

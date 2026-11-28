@@ -1,6 +1,6 @@
 //! Dragging files out of the window. GPUI hands a drag that leaves the window to the system itself where its
 //! backend can (Wayland, through `external_drag_payload` on the list rows, see [`external_payload`]); elsewhere
-//! (Windows) the window watches the drag and passes it to `Platform::start_file_drag` when the pointer leaves.
+//! (Windows) the window watches the drag and passes it to `WindowChrome::start_file_drag` when the pointer leaves.
 //! X11 cannot drag files out yet. Drops into filemar are GPUI's (`crate::drop`).
 
 use super::Root;
@@ -50,7 +50,7 @@ impl Root {
                 let _ = tx.send(effect);
             }
         });
-        match filemar_platform::current().start_file_drag(&paths, allowed, ended) {
+        match filemar_platform::ui_thread().start_file_drag(&paths, allowed, ended) {
             Ok(()) => {
                 cx.stop_active_drag(window);
                 // A target that moved the files: the lists showing their folder read it again.

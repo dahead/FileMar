@@ -46,6 +46,11 @@ use linux::temp_folder;
 #[cfg(windows)]
 use windows::temp_folder;
 
+#[cfg(target_os = "linux")]
+use linux::LinuxPlatform as Native;
+#[cfg(windows)]
+use windows::WindowsPlatform as Native;
+
 pub use areas::*;
 pub use types::*;
 
@@ -55,7 +60,7 @@ use filemar_core::naming::NameRules;
 use filemar_core::paths::PathCase;
 use filemar_core::place::LocalPath;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 /// Native handles of a window, as `raw-window-handle` provides them.
@@ -124,49 +129,9 @@ pub trait Platform: Send + Sync {
     fn system(&self) -> &dyn System;
     /// Installed shells and their pseudo terminals for the embedded terminal.
     fn shells(&self) -> &dyn Shells;
-
-    // ---- UI thread ------------------------------------------------------------------------------------------
-    /// Drags `paths` out of the app while the primary pointer button is down, without making any window a drop
-    /// target (GPUI is the drop target itself). Returns at once; `ended` follows. `Unsupported` where the
-    /// platform cannot do it.
-    fn start_file_drag(
-        &self,
-        _paths: &[PathBuf],
-        _allowed: dnd::DropEffects,
-        _ended: dnd::DragEnded,
-    ) -> io::Result<()> {
-        Err(unsupported())
-    }
-    /// Shows the system's own context menu for `paths` (all in one folder) at screen position `at` (physical
-    /// pixels) and runs the chosen entry ([`Capabilities::native_menu`]). Returns at once; the menu runs on its
-    /// own thread.
-    fn show_native_menu(&self, paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Result<()>;
-    /// Color of the thin border the system draws around `window` (Windows 11; the active tab's folder color);
-    /// `None` = the system's default. Nothing where the system draws no such border.
-    fn set_window_border_color(&self, _window: NativeWindow, _rgb: Option<[u8; 3]>) {}
-    /// Maximizes `window`, or restores it when it is maximized. Returns `false` where the UI toolkit's own call
-    /// already toggles (X11, Wayland), so the caller uses that.
-    fn toggle_maximized(&self, _window: NativeWindow) -> bool {
-        false
-    }
-    /// Starts moving or resizing `window` with the pressed left button, from a mouse-down handler on the UI
-    /// thread. Returns `false` where the UI toolkit's own call does it (X11, Wayland), so the caller uses that.
-    fn begin_window_drag(&self, _window: NativeWindow, _drag: WindowDrag) -> bool {
-        false
-    }
-    /// Lets a UI toolkit's own drop target take virtual files (Outlook attachments, remote desktop files) as if
-    /// they were files: they are written to a temporary folder on the drop (Windows). Call once per window on its
-    /// UI thread after the toolkit registered its drop target; returns whether it worked.
-    fn accept_virtual_files(&self, _window: NativeWindow) -> bool {
-        false
-    }
     /// The system has a preview handler for `path` (Windows: a registered `IPreviewHandler`). Reads the registry:
     /// call it from a worker.
     fn has_preview_handler(&self, path: &LocalPath) -> bool;
-    /// A native preview host for `window` (on the UI thread, after the window was created); `repaint` is called
-    /// when its state changes. `None` where the system has no preview handlers.
-    fn attach_preview_host(&self, window: NativeWindow, repaint: Repaint)
-    -> Option<Box<dyn preview_host::PreviewHost>>;
 }
 
 /// Command line switch added to the autostart entry, so the app knows it was started at login.
@@ -178,10 +143,19 @@ pub const RESTART_SWITCH: &str = "--wait-instance";
 
 /// The implementation for the platform filemar was built for.
 pub fn current() -> &'static dyn Platform {
-    #[cfg(windows)]
-    return &windows::WindowsPlatform;
-    #[cfg(target_os = "linux")]
-    return &linux::LinuxPlatform;
+    &Native
+}
+
+/// The functions that must run on GPUI's UI thread. Call it only there: debug builds check that every call comes
+/// from the thread of the first one.
+pub fn ui_thread() -> &'static dyn WindowChrome {
+    #[cfg(debug_assertions)]
+    {
+        static UI_THREAD: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
+        let id = *UI_THREAD.get_or_init(|| std::thread::current().id());
+        debug_assert_eq!(id, std::thread::current().id());
+    }
+    &Native
 }
 
 /// How this system writes places, for reading a path's kind (core `place`), without the folders the app learned.

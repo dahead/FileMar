@@ -106,7 +106,7 @@ impl Root {
         // Windows: GPUI's drop target takes file paths only; virtual files (Outlook attachments) come through
         // the platform's wrapper in front of it.
         if let Some(native) = super::frame::native_window(window) {
-            filemar_platform::current().accept_virtual_files(native);
+            filemar_platform::ui_thread().accept_virtual_files(native);
         }
         self.track_geometry(window, cx);
         self.publish(window, cx);
