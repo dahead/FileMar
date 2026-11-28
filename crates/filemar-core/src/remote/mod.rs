@@ -8,6 +8,7 @@ pub mod items;
 pub mod ssh_config;
 pub mod transfer;
 mod url;
+pub mod vfs;
 
 pub use url::{Protocol, RemotePath, Server, is_remote};
 
