@@ -11,7 +11,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | Phase 1 | analysis, target, rules, plan (this document) | done 2026-11-28, approved with changes, amended after the review (below) | – | `566a7767`, `d288bdf4`, `c260cd7d` |
 | M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
 | M1 | core: cycles and leaf contexts | done 2026-11-28 | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) `343eac60`, (g) `296ac0ea`, `f34406f4`, (h) `bade45e6` |
-| M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | in progress | `done-arch-core` | (a) `14cfddf7` |
+| M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | in progress | `done-arch-core` | (a) `14cfddf7`, (b) `487a0c03` |
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | open | `done-arch-crates` | – |
 | M4 | platform and remote adapters | open | `done-arch-adapters` | – |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | open | `done-arch-app-base` | – |
@@ -851,9 +851,12 @@ commit, `ec83bf6a`). (b) `file_ops` and `file_ops::engine` are facades: the requ
 "for all" answer), `Planner` (the target folder's identity cache: into itself, the source's own folder) and `Copier`
 (copying, and the record of what a move copied); `Pair` answers the stateless path questions (in the way, free name,
 same item), `Cx` carries what every part reads. The plan's `Remover` is a function (`remove::remove_copied`): it has no
-state of its own. Found on the way, in the progress display: a move or replace can book a few bytes more than were
-counted (`1282634/1282593`), and a move refused as "into itself" through a link leaves the bar at 0 of the counted
-items; both are noted for a later look, not fixed in M2.
+state of its own. Found on the way, in the progress display, each fixed in its own commit: a link moved by rename or
+skipped in a conflict was booked with its target text's length as bytes, which the count gives a link on this
+computer none of, so the bar passed its total (`9baa50fc`); a top-level source refused as a root or as a folder into
+itself was not settled in the count, so the bar ended at 0 of its items (`c06d0e03`). Left as it is: the count thread
+can read a source after the transfer has moved it away and count it as nothing, so a move's items can end above the
+total; that is the parallel count's design (the first byte is copied at once), not a booking error.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
