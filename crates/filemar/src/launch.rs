@@ -57,12 +57,7 @@ pub fn command_line() -> Option<CommandLine> {
         None => launch::from_argv(argv()),
     };
     let args = launch::parse(tokens);
-    let shell_folder = |name: &str| platform.places().shell_folder(name);
-    let is_file = |path: &Path| path.is_file();
-    let style = filemar_core::copy_path::PathStyle::native();
-    let rules = filemar_platform::place_rules();
-    let lookup = launch::Lookup { style, shell_folder: &shell_folder, is_file: &is_file, rules: &rules };
-    let target = launch::resolve(&args, &lookup);
+    let target = launch::resolve(&args, &SystemLookup(filemar_platform::place_rules()));
     if target != Target::HandOff {
         return Some(CommandLine { args, target });
     }
@@ -183,4 +178,25 @@ pub fn start_windows(
         }
     }
     windows
+}
+
+/// The command line's lookups on this system: shell folders from the platform, files on the disk.
+struct SystemLookup<R>(R);
+
+impl<R: filemar_core::place::PlaceRules> launch::LaunchLookup for SystemLookup<R> {
+    fn style(&self) -> filemar_core::copy_path::PathStyle {
+        filemar_core::copy_path::PathStyle::native()
+    }
+
+    fn shell_folder(&self, name: &str) -> Option<PathBuf> {
+        filemar_platform::current().places().shell_folder(name)
+    }
+
+    fn is_file(&self, path: &Path) -> bool {
+        path.is_file()
+    }
+
+    fn rules(&self) -> &dyn filemar_core::place::PlaceRules {
+        &self.0
+    }
 }

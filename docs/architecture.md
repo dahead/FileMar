@@ -11,7 +11,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | Phase 1 | analysis, target, rules, plan (this document) | done 2026-11-28, approved with changes, amended after the review (below) | – | `566a7767`, `d288bdf4`, `c260cd7d` |
 | M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
 | M1 | core: cycles and leaf contexts | done 2026-11-28 | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) `343eac60`, (g) `296ac0ea`, `f34406f4`, (h) `bade45e6` |
-| M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | in progress | `done-arch-core` | (a) `14cfddf7`, (b) `487a0c03` |
+| M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | in progress | `done-arch-core` | (a) `14cfddf7`, (b) `487a0c03`, (c) `cc4af68a`, (d) `eb22947a`, `9097dcb9`, `51d27811`, `79164433` |
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | open | `done-arch-crates` | – |
 | M4 | platform and remote adapters | open | `done-arch-adapters` | – |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | open | `done-arch-app-base` | – |
@@ -350,7 +350,7 @@ call it (today's core module names, the fs/scenes context in brackets) and who i
 | `RemoteHub` | fs `server` | `vfs::resolve`, `file_ops` (server sides), `remote::items` | remote (`pool::Hub`) |
 | `RootEntries` | scenes `scape` | `scape::fsn` (scene build reads the shown items on demand) | the app (`list::scape::scene`) |
 | `AgentSocket` | remote `agent` | `sftp_auth` (agent authentication) | the app, over platform's `network().ssh_agent()`; today remote calls `filemar_platform::current()` itself (M4) |
-| `LaunchLookup` | core `launch` | `launch::resolve` (shell folders, "is a file") | the app's `launch.rs` over the platform; today a struct of two closures (`launch::Lookup`) that becomes the trait in M2 |
+| `LaunchLookup` | core `launch` | `launch::resolve` (path style, shell folders, "is a file", place rules) | the app's `launch.rs` (`SystemLookup`) over the platform; a trait since M2e |
 
 Not ports: `Vfs`/`VfsWriter` (fs-internal trait with its two implementations `LocalFs`, `RemoteVfs`), `Favorites`
 (an extension trait on `Vec<Favorite>`). core's `update` and `cloud` call no port: they are pure (manifest, signature,
@@ -864,7 +864,15 @@ geometry like the default layout). `Room::build` is `Style::lay_out`. `archive` 
 `entry`, `index`, `write` for extraction's writing, `walk` for compression's source walk, `cache::open_cached` instead
 of `ArchiveIndex::open_cached`), which ended its sibling cycles `extract` ↔ `tar` and `compress` ↔ `write_tar`.
 `Settings` and all its methods are in `settings::record` (the rules' exceptions name that path now), `store` keeps
-`ImportError`.
+`ImportError`. (d) Objects got private fields with getters and, where a builder or a worker writes them, crate-internal
+adders that keep their invariants (`Scene::add_road` computes the link and member ranges, `Room::add_door` marks the
+door cell, `Tree::node_mut` changes values but not the name arena); `Camera` became a pose value (`turned`, `moved`).
+Results read everywhere are records without setters: `OpOutcome` (errors through `OpError::at`), `ExtractResult`,
+`CompareResult`, `FileItem` (its name offsets one crate-visible `NameText`, still 56 bytes, asserted at compile time),
+the scan `Node` (12 fields, names one `NameSpan`, its flags `Node::LINK` …). Saved records with setters are exceptions
+like `Settings`: `CloudSettings`, `Remembered`, `SectionLayout`; `History` and `RecentFolders` got private fields (the
+serde format is the same). (e) Every core object that had child modules was moved into a leaf on the way (M2a–d);
+`launch::Lookup` is the `LaunchLookup` port, which the app implements (`SystemLookup`).
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
