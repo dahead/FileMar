@@ -85,13 +85,25 @@ msgstr ""
 msgid "app.open_with"
 msgstr ""
 
+msgid "app.session_not_restored"
+msgstr ""
+
+msgid "app.session_partial"
+msgstr ""
+
+msgid "app.session_partly_restored"
+msgstr ""
+
+msgid "app.session_unreadable"
+msgstr ""
+
 msgid "app.settings_cannot_saved"
 msgstr ""
 
-msgid "app.settings_file_could_not"
+msgid "app.settings_partial"
 msgstr ""
 
-msgid "app.settings_file_not_kept"
+msgid "app.settings_unreadable"
 msgstr ""
 
 msgid "app.shift_f10_opens_context"
@@ -103,10 +115,25 @@ msgstr ""
 msgid "app.some_default_settings"
 msgstr ""
 
-msgid "app.some_settings_could_not"
+msgid "app.store_file_kept"
+msgstr ""
+
+msgid "app.store_file_not_kept"
 msgstr ""
 
 msgid "app.tab_moves_between_panes"
+msgstr ""
+
+msgid "app.tag_index_partial"
+msgstr ""
+
+msgid "app.tag_index_partly_read"
+msgstr ""
+
+msgid "app.tag_index_reset"
+msgstr ""
+
+msgid "app.tag_index_unreadable"
 msgstr ""
 
 msgid "app.tray_icon_cannot_shown"

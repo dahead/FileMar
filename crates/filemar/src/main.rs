@@ -99,11 +99,13 @@ fn main() {
         (false, _) => Some(filemar_core::update::Leftovers::All),
         (true, pid) => pid.map(filemar_core::update::Leftovers::Of),
     };
+    let mut session_report = filemar_core::store::Report::default();
     let mut session = if separate {
         Session::default()
     } else {
         let (session, report) = Session::load(&config_dir);
         trace::load_report("session", &report);
+        session_report = report;
         session
     };
     // A restarted process that did not own the session brings back its own windows.
@@ -142,37 +144,23 @@ fn main() {
         notice::start(cx);
         remote_files::start(cx);
         filemar_platform::failure::on_failure(notice::error);
-        if let Some(problem) = settings_problem(&settings_report) {
-            cx.update_global::<shared::Shared, _>(|s, cx| {
-                s.settings_notice = Some(problem);
-                // Values left out are saved away at once (the file as it was stays as `settings.bad`), so the
-                // next start reads a clean file instead of reporting them again. An unreadable file is left for the
-                // user to repair: saving would replace it with the defaults.
-                if !settings_report.unreadable {
-                    s.save_settings(cx);
-                }
-            });
+        if let Some(notice) = shared::StoreNotice::of(shared::Store::Settings, &settings_report) {
+            shared::Shared::show_store_notice(notice, cx);
+            // Values left out are saved away at once (the file as it was stays as `settings.bad`), so the next start
+            // reads a clean file instead of reporting them again. An unreadable file is left for the user to repair:
+            // saving would replace it with the defaults.
+            if !settings_report.unreadable {
+                cx.update_global::<shared::Shared, _>(|s, cx| s.save_settings(cx));
+            }
         }
+        if let Some(notice) = shared::StoreNotice::of(shared::Store::Session, &session_report) {
+            shared::Shared::show_store_notice(notice, cx);
+        }
+        shared::watch_tag_index(cx);
         runner::start(runner::Startup { instance, windows, visible, target }, cx);
         list::prefetch::clear();
         cx.activate(true);
     });
-}
-
-/// What to tell the user when `settings.toml` could not be read in full (a card in every window).
-fn settings_problem(report: &filemar_core::store::Report) -> Option<shared::SettingsNotice> {
-    use filemar_i18n::{t, tf};
-    if report.is_clean() {
-        return None;
-    }
-    let copy = report.copy.as_ref().map(|p| p.display().to_string());
-    let text = match (report.unreadable, copy) {
-        (true, Some(copy)) => tf!("app.settings_file_could_not", copy),
-        (true, None) => t("app.settings_file_not_kept").to_owned(),
-        (false, copy) => tf!("app.some_settings_could_not", report.dropped.join(", "), copy.unwrap_or_default()),
-    };
-    let title = if report.unreadable { t("app.default_settings_loaded") } else { t("app.some_default_settings") };
-    Some(shared::SettingsNotice { title: title.to_owned(), text })
 }
 
 /// The UI font's family from the machine cache, or looked up (~10 ms, first start only) and cached.

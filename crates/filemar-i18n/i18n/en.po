@@ -85,14 +85,26 @@ msgstr "The open tabs and windows cannot be saved: {}"
 msgid "app.open_with"
 msgstr "Open with"
 
+msgid "app.session_not_restored"
+msgstr "Last session not restored"
+
+msgid "app.session_partial"
+msgstr "Parts of the last session could not be read and are left out: {}."
+
+msgid "app.session_partly_restored"
+msgstr "Last session partly restored"
+
+msgid "app.session_unreadable"
+msgstr "The session file could not be read; the windows and tabs of the last session are not restored."
+
 msgid "app.settings_cannot_saved"
 msgstr "The settings cannot be saved: {}"
 
-msgid "app.settings_file_could_not"
-msgstr "The settings file could not be read; the defaults are in use. The file is kept as {}."
+msgid "app.settings_partial"
+msgstr "Some settings could not be read and have their defaults: {}."
 
-msgid "app.settings_file_not_kept"
-msgstr "The settings file could not be read; the defaults are in use. No copy of it could be made: it is replaced when the settings are saved next."
+msgid "app.settings_unreadable"
+msgstr "The settings file could not be read; the defaults are in use."
 
 msgid "app.shift_f10_opens_context"
 msgstr "Shift+F10 opens the context menu."
@@ -103,11 +115,26 @@ msgstr "{} (software, no graphics card)"
 msgid "app.some_default_settings"
 msgstr "Some settings reset to their defaults"
 
-msgid "app.some_settings_could_not"
-msgstr "Some settings could not be read and have their defaults: {}. The file is kept as {}."
+msgid "app.store_file_kept"
+msgstr "The file is kept as {}."
+
+msgid "app.store_file_not_kept"
+msgstr "No copy of it could be made: it is replaced when it is saved next."
 
 msgid "app.tab_moves_between_panes"
 msgstr "Tab moves between the panes."
+
+msgid "app.tag_index_partial"
+msgstr "Parts of the list of tagged items could not be read and are left out: {}."
+
+msgid "app.tag_index_partly_read"
+msgstr "List of tagged items partly read"
+
+msgid "app.tag_index_reset"
+msgstr "List of tagged items started anew"
+
+msgid "app.tag_index_unreadable"
+msgstr "The list of tagged items could not be read and starts empty; tagged items are listed again as their folders are opened."
 
 msgid "app.tray_icon_cannot_shown"
 msgstr "The tray icon cannot be shown: {}"

@@ -565,7 +565,7 @@ fields of `Root` go: `tabs`, `split`, `list_subs`, `refocus` to `Workspace`; `me
 | `Terminals` | `SidePanes` | `terminal`, `terminal_actions` | shell sessions per tab area | `open_shell`, `toggle_shell`, `run(cmd)` | `Workspace` |
 | `ShelfPart` | `SidePanes` | `shelf/` | `ShelfUi` | `flyout`, `add_selection`, `transfer` | `Transfers` |
 | `PreviewPart` | `SidePanes` | `preview` | `Previews` | `sync`, `covers_pane`, `run(cmd)` | active list |
-| `StatusBar` | `Bars` | `layout` (status), `update_status`, `settings_notice` | – | `status_bar` | active list, `Transfers` |
+| `StatusBar` | `Bars` | `layout` (status), `update_status`, `store_notice` | – | `status_bar` | active list, `Transfers` |
 | `ItemActions` | `Actions` | `external`, `folder_open_with`, `tagging`, `saved_searches`, `sync`, `remote_edit`, `remote_connect` | open-with prefetch, custom commands | `open_with`, `run_as_admin`, `terminal_at`, `toggle_tag`, `edit_saved_search` | active list, `DialogHost` |
 | `WindowLink` | Root | `window_ops`, `outside`, `tab_drag_out`, `chrome` (session publish) | the window's session id, carried tabs | `close`, `detach_tabs`, `merge_into`, `publish_session` | `windows`, `runner` |
 
@@ -796,6 +796,7 @@ the guard now refuses. Those four uses, all planned to go in M3b:
 | 2026-11-28 | M1g: type findings keyed `crate::Name` (467 lines re-keyed), `open-field-use` within the type's context | cycle 312 → 302 (lines 46 → 43); object-with-children 361 → 355 (lines 32 → 31); open-field-use 900 → 209 (lines 35 → 22) | `f34406f4` |
 | 2026-11-28 | M3a: the gettext catalog model moved from the i18n library into its binary (Catalog re-keyed) | static 80 → 78 (lines 80 → 78) | `c75b8729` |
 | 2026-11-28 | M3c: the file system modules moved from core into filemar-fs; the same statics and thread places under the new crate's paths | crate-edge 2 → 1 (lines 2 → 1) | `0423de26` |
+| 2026-11-28 | app/settings_notice.rs renamed to app/store_notice.rs (the cards of all stored files) | mixed-fields 388 → 387 (lines 70 → 70); open-object 277 → 276 (lines 46 → 46); settings-write 62 → 61 (lines 36 → 35) | pending |
 
 ### Lints
 
@@ -931,8 +932,11 @@ be read, or values that cannot, give the defaults, and the file as it was is cop
 `.bad` (`settings.bad`) before anything is saved. For settings the user already sees a card naming the copy (or
 saying that none could be made and the next save replaces the file), and an unreadable settings file is not saved at
 start. The trace log named neither the copy nor any settings problem; `trace::load_report` now names the copy and is
-called for settings too. Product decision left open: whether the other stores (session, tag index, machine cache)
-also get a notice; today only the trace log reports them.
+called for settings too. Decided after M3c (2026-11-28): the session and the tag index get a card like the settings
+(naming the `.bad` copy, or saying that none could be made); the machine cache (the UI font, looked up again) stays
+in the trace log only. The cards are `shared::StoreNotice`s (one per store, each closed on its own, in
+`app/store_notice.rs`); the tag index is read on its own thread and hands its report to the UI thread through a
+oneshot channel (`shared::watch_tag_index`).
 (c) `Scheme` and `ServerAddress` (with their parse errors) are `remote::address`; `cloud::server` keeps only
 `RememberedServer`, the saved record. With that, `remote` used nothing above it, and the file system modules are the
 crate filemar-fs, unchanged inside (`git mv`, `crate::` paths stay): `control`, `datetime`, `naming`, `paths`,

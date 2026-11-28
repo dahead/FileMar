@@ -230,7 +230,6 @@ impl-outside filemar::Root crates/filemar/src/app/preview.rs 4
 impl-outside filemar::Root crates/filemar/src/app/remote_connect.rs 1
 impl-outside filemar::Root crates/filemar/src/app/remote_edit.rs 1
 impl-outside filemar::Root crates/filemar/src/app/saved_searches.rs 12
-impl-outside filemar::Root crates/filemar/src/app/settings_notice.rs 1
 impl-outside filemar::Root crates/filemar/src/app/shelf/fly.rs 1
 impl-outside filemar::Root crates/filemar/src/app/shelf/mod.rs 7
 impl-outside filemar::Root crates/filemar/src/app/side_column.rs 1
@@ -242,6 +241,7 @@ impl-outside filemar::Root crates/filemar/src/app/sidebar.rs 7
 impl-outside filemar::Root crates/filemar/src/app/sidebar_menu.rs 2
 impl-outside filemar::Root crates/filemar/src/app/split.rs 10
 impl-outside filemar::Root crates/filemar/src/app/split_drop.rs 3
+impl-outside filemar::Root crates/filemar/src/app/store_notice.rs 1
 impl-outside filemar::Root crates/filemar/src/app/sync.rs 7
 impl-outside filemar::Root crates/filemar/src/app/tab_actions.rs 5
 impl-outside filemar::Root crates/filemar/src/app/tab_bar.rs 9
@@ -354,7 +354,7 @@ mixed-fields filemar::RoadState 3
 mixed-fields filemar::Root 2
 mixed-fields filemar::ScapeColors 35
 mixed-fields filemar::ScrollState 4
-mixed-fields filemar::Shared 14
+mixed-fields filemar::Shared 13
 mixed-fields filemar::ShelfView 2
 mixed-fields filemar::Sidebar 7
 mixed-fields filemar::SkyColors 15
@@ -447,7 +447,7 @@ open-object filemar::Properties 10
 open-object filemar::Root 2
 open-object filemar::SavedSearchDialog 22
 open-object filemar::ScrollState 4
-open-object filemar::Shared 14
+open-object filemar::Shared 13
 open-object filemar::Sidebar 7
 open-object filemar::Tab 12
 open-object filemar::TabSessions 1
@@ -481,7 +481,6 @@ settings-write crates/filemar/src/app/navigation.rs 1
 settings-write crates/filemar/src/app/ops_commands.rs 1
 settings-write crates/filemar/src/app/preview.rs 1
 settings-write crates/filemar/src/app/saved_searches.rs 3
-settings-write crates/filemar/src/app/settings_notice.rs 1
 settings-write crates/filemar/src/app/shelf/mod.rs 1
 settings-write crates/filemar/src/app/side_column.rs 1
 settings-write crates/filemar/src/app/side_drag.rs 2

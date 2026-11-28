@@ -85,14 +85,26 @@ msgstr "Die offenen Tabs und Fenster können nicht gespeichert werden: {}"
 msgid "app.open_with"
 msgstr "Öffnen mit"
 
+msgid "app.session_not_restored"
+msgstr "Letzte Sitzung nicht wiederhergestellt"
+
+msgid "app.session_partial"
+msgstr "Teile der letzten Sitzung konnten nicht gelesen werden und fehlen: {}."
+
+msgid "app.session_partly_restored"
+msgstr "Letzte Sitzung teilweise wiederhergestellt"
+
+msgid "app.session_unreadable"
+msgstr "Die Sitzungsdatei konnte nicht gelesen werden; die Fenster und Tabs der letzten Sitzung werden nicht wiederhergestellt."
+
 msgid "app.settings_cannot_saved"
 msgstr "Die Einstellungen können nicht gespeichert werden: {}"
 
-msgid "app.settings_file_could_not"
-msgstr "Die Einstellungsdatei konnte nicht gelesen werden; es gelten die Standardwerte. Die Datei bleibt als {} erhalten."
+msgid "app.settings_partial"
+msgstr "Einige Einstellungen konnten nicht gelesen werden und haben ihre Standardwerte: {}."
 
-msgid "app.settings_file_not_kept"
-msgstr "Die Einstellungsdatei konnte nicht gelesen werden; es gelten die Standardwerte. Es konnte keine Kopie angelegt werden: Sie wird beim nächsten Speichern der Einstellungen ersetzt."
+msgid "app.settings_unreadable"
+msgstr "Die Einstellungsdatei konnte nicht gelesen werden; es gelten die Standardwerte."
 
 msgid "app.shift_f10_opens_context"
 msgstr "Umschalt+F10 öffnet das Kontextmenü."
@@ -103,11 +115,26 @@ msgstr "{} (Software, keine Grafikkarte)"
 msgid "app.some_default_settings"
 msgstr "Einige Einstellungen auf Standardwerte zurückgesetzt"
 
-msgid "app.some_settings_could_not"
-msgstr "Einige Einstellungen konnten nicht gelesen werden und haben ihre Standardwerte: {}. Die Datei bleibt als {} erhalten."
+msgid "app.store_file_kept"
+msgstr "Die Datei bleibt als {} erhalten."
+
+msgid "app.store_file_not_kept"
+msgstr "Es konnte keine Kopie angelegt werden: Sie wird beim nächsten Speichern ersetzt."
 
 msgid "app.tab_moves_between_panes"
 msgstr "Tab wechselt zwischen den Bereichen."
+
+msgid "app.tag_index_partial"
+msgstr "Teile der Liste der Elemente mit Tags konnten nicht gelesen werden und fehlen: {}."
+
+msgid "app.tag_index_partly_read"
+msgstr "Liste der Elemente mit Tags teilweise gelesen"
+
+msgid "app.tag_index_reset"
+msgstr "Liste der Elemente mit Tags neu begonnen"
+
+msgid "app.tag_index_unreadable"
+msgstr "Die Liste der Elemente mit Tags konnte nicht gelesen werden und beginnt leer; Elemente mit Tags werden wieder aufgeführt, sobald ihre Ordner geöffnet werden."
 
 msgid "app.tray_icon_cannot_shown"
 msgstr "Das Symbol im Infobereich kann nicht angezeigt werden: {}"

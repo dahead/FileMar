@@ -7,8 +7,9 @@ use crate::persist::{self, Saver};
 use filemar_core::launch::ShellInfo;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
+use filemar_core::store::Report;
 use filemar_platform::Location;
-use gpui::{App, Global};
+use gpui::{App, BorrowAppContext as _, Global};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
@@ -43,8 +44,9 @@ pub struct Shared {
     pub network: crate::network::NetworkMonitor,
     /// Which items carry tags (on its own thread).
     pub tag_index: crate::tag_index::TagIndexService,
-    /// The settings file could not be read (in full) at the start: a card in every window says so until closed.
-    pub settings_notice: Option<SettingsNotice>,
+    /// Stored files (settings, session, tag index) that could not be read in full at the start: a card per file in
+    /// every window says so until it is closed.
+    store_notices: Vec<StoreNotice>,
     /// Which paths are places with their own icon ([`Shared::places`]).
     places: std::cell::RefCell<PlacesCache>,
 }
@@ -57,10 +59,43 @@ struct PlacesCache {
     version: u64,
 }
 
-/// What the settings card says: that defaults are in use, and why and where the old file is kept.
-pub struct SettingsNotice {
+/// A stored file whose reading at the start can leave a notice card.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Store {
+    Settings,
+    Session,
+    TagIndex,
+}
+
+/// What a store's card says: that defaults are in use, and why and where the old file is kept.
+pub struct StoreNotice {
+    pub store: Store,
     pub title: String,
     pub text: String,
+}
+
+impl StoreNotice {
+    /// The card for `store` after reading it gave `report`; `None` when it was read cleanly.
+    pub fn of(store: Store, report: &Report) -> Option<Self> {
+        use filemar_i18n::{t, tf};
+        if report.is_clean() {
+            return None;
+        }
+        let dropped = report.dropped.join(", ");
+        let (title, what) = match (store, report.unreadable) {
+            (Store::Settings, true) => (t("app.default_settings_loaded"), t("app.settings_unreadable").to_owned()),
+            (Store::Settings, false) => (t("app.some_default_settings"), tf!("app.settings_partial", dropped)),
+            (Store::Session, true) => (t("app.session_not_restored"), t("app.session_unreadable").to_owned()),
+            (Store::Session, false) => (t("app.session_partly_restored"), tf!("app.session_partial", dropped)),
+            (Store::TagIndex, true) => (t("app.tag_index_reset"), t("app.tag_index_unreadable").to_owned()),
+            (Store::TagIndex, false) => (t("app.tag_index_partly_read"), tf!("app.tag_index_partial", dropped)),
+        };
+        let kept = match &report.copy {
+            Some(copy) => tf!("app.store_file_kept", copy.display()),
+            None => t("app.store_file_not_kept").to_owned(),
+        };
+        Some(Self { store, title: title.to_owned(), text: format!("{what} {kept}") })
+    }
 }
 
 impl Global for Shared {}
@@ -105,7 +140,7 @@ impl Shared {
             update,
             network,
             tag_index: crate::tag_index::TagIndexService::start(config_dir, platform.path_case()),
-            settings_notice: None,
+            store_notices: Vec::new(),
             places: Default::default(),
         }
     }
@@ -171,6 +206,26 @@ impl Shared {
         Some(filemar_core::launch::with_custom_shells(detected, &self.settings.custom_shells, style))
     }
 
+    /// The cards of stored files that could not be read in full, oldest first.
+    pub fn store_notices(&self) -> &[StoreNotice] {
+        &self.store_notices
+    }
+
+    /// Shows `notice` in every window (instead of an earlier one of the same store).
+    pub fn show_store_notice(notice: StoreNotice, cx: &mut App) {
+        cx.update_global::<Shared, _>(|s, _| {
+            s.store_notices.retain(|n| n.store != notice.store);
+            s.store_notices.push(notice);
+        });
+        cx.refresh_windows();
+    }
+
+    /// Closes the card of `store` in every window.
+    pub fn close_store_notice(store: Store, cx: &mut App) {
+        cx.update_global::<Shared, _>(|s, _| s.store_notices.retain(|n| n.store != store));
+        cx.refresh_windows();
+    }
+
     /// Records a visited folder for the recent folders list.
     pub fn visited(&mut self, folder: &std::path::Path) {
         let case = filemar_platform::current().path_case();
@@ -193,6 +248,18 @@ pub fn repaint_waker(cx: &mut App) -> Repaint {
     Arc::new(move || {
         let _ = tx.unbounded_send(());
     })
+}
+
+/// Shows a card when the tag index, read on its own thread, could not be read in full.
+pub fn watch_tag_index(cx: &mut App) {
+    let Some(loaded) = cx.update_global::<Shared, _>(|s, _| s.tag_index.take_report()) else { return };
+    cx.spawn(async move |cx| {
+        let Ok(report) = loaded.await else { return };
+        if let Some(notice) = StoreNotice::of(Store::TagIndex, &report) {
+            cx.update(|cx| Shared::show_store_notice(notice, cx));
+        }
+    })
+    .detach();
 }
 
 /// The rsync pairs' local folders (the network monitor tells which are missing).

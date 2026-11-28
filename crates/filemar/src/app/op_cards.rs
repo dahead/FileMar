@@ -32,10 +32,10 @@ impl Root {
     ) -> Option<AnyElement> {
         let reduced = Self::reduced_motion(cx);
         let mut stack = div().flex().flex_col().items_center().gap(px(8.0)).max_w_full();
-        let notice = Self::settings_notice_card(p, cx);
+        let notices = Self::store_notice_cards(p, cx);
         let ops = self.op_cards(p, reduced, window, cx);
-        let shown = notice.is_some() || ops.is_some();
-        stack = stack.children(notice).children(ops);
+        let shown = !notices.is_empty() || ops.is_some();
+        stack = stack.children(notices).children(ops);
         let id = self.id.clone();
         // Clicks on the cards stay there (the list behind them does not react).
         let stack = stack.id("card-stack").occlude().on_hover(move |hovered, _, cx| {

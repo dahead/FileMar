@@ -5,6 +5,7 @@
 use filemar_core::store;
 use filemar_core::tags::{INDEX_FILE, TagIndex};
 use filemar_fs::paths::PathCase;
+use futures::channel::oneshot;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
@@ -68,16 +69,20 @@ pub fn send_from_worker(msg: Msg) {
 pub struct TagIndexService {
     tx: Option<Sender<Msg>>,
     thread: Option<std::thread::JoinHandle<()>>,
+    /// What reading the file left out, once the thread has read it (taken by [`Self::take_report`]).
+    report: Option<oneshot::Receiver<store::Report>>,
 }
 
 impl TagIndexService {
     pub fn start(dir: PathBuf, case: PathCase) -> Self {
         let (tx, rx) = channel::<Msg>();
+        let (report_tx, report) = oneshot::channel();
         let _ = WORKERS.set(tx.clone());
         let spawned = std::thread::Builder::new().name("tag-index".into()).spawn(move || {
             let file = dir.join(INDEX_FILE);
             let (mut index, report): (TagIndex, _) = store::load(&file);
             crate::trace::load_report("tag index", &report);
+            let _ = report_tx.send(report);
             index.set_case(case);
             let mut saved = index.version();
             loop {
@@ -99,9 +104,14 @@ impl TagIndexService {
             }
         });
         match spawned {
-            Ok(thread) => Self { tx: Some(tx), thread: Some(thread) },
-            Err(_) => Self { tx: None, thread: None },
+            Ok(thread) => Self { tx: Some(tx), thread: Some(thread), report: Some(report) },
+            Err(_) => Self { tx: None, thread: None, report: None },
         }
+    }
+
+    /// Resolves with what reading the index file left out, once it is read; `None` after the first call.
+    pub fn take_report(&mut self) -> Option<oneshot::Receiver<store::Report>> {
+        self.report.take()
     }
 
     pub fn send(&self, msg: Msg) {
