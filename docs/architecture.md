@@ -1238,6 +1238,46 @@ never 0), which keeps them unique across the windows of the process, so the stat
 area. Order of effects that changed: renaming or recoloring a group that does not exist marks the tabs changed (one
 more session save, nothing else); the "pointer over the bar" flag, which was written and never read, is gone.
 Test plan: section 31.
+(g) `terminal`, design (2026-11-28). `TermSession` (13 fields, 33 methods in two files) is split into the shell
+process, the view state and the entity that joins them; the module cycle (`io` ↔ `mod` ↔ `view`) ends because each
+part is a leaf file and `mod.rs` a facade.
+- `io` (leaf): the shell's threads as now (`Ctl`, `IoShared`, `lock`, `start`, `fail`) and `Wake`, which moves here so
+  `io` no longer uses its parent.
+- `Shell` (`shell.rs`, no GPUI): the shell id and its resolved `ShellInfo`, the start folder, the emulator, the I/O
+  state, the channel to the threads and the wake. Start once (`ensure_started`), write, resize, follow a folder
+  (`cd`), restart (ends the shell, a new emulator; it starts again when next shown), end on drop; reads: started,
+  exited, title, shell name and id, folder, modes, the locked emulator. `home_folder` and the emulator's
+  construction move here.
+- `TermView` (`view.rs`, no GPUI context): what the view shows of the emulator and how pointer and keys move it:
+  scroll back, selection, the pointer gesture (`Gesture`: select by cell, word or line, drag anchor, the button held
+  for mouse reporting, the last reported cell, the wheel's fraction), the grid's origin, cell size and the size last
+  sent to the shell, the input method's composed text, and the rows' paint cache. Its methods take the emulator and
+  return the bytes for the shell, so they need no session: typed input (follow the output, end the selection), page
+  through the history, press, drag, release, hover, wheel, selected text, clear, the cell under a point.
+- `input` (leaf): GPUI keys and buttons to terminal input: `reserved` (the window's shortcuts) and `key_action` (copy,
+  paste, page, bytes, text that arrives through the input handler, or nothing), modifiers and buttons.
+- `TermSession` (`session.rs`): the entity: id, `Shell`, `TermView`, focus handle, the title and exit state last
+  reported, the output pump. Its methods are the GPUI handlers (keys, mouse, wheel, the drag tracker), copy and
+  paste through the clipboard, restart and clear history (shell and view), and access to the parts (`shell`,
+  `shell_mut`, `view`, `view_mut`, `focus_handle`, `id`). `Render` and `TerminalElement` (prepaint, paint, the frame)
+  are `element.rs`, the rows' shaping `rows.rs`, the input handler `ime.rs` (trait impls).
+- `parked.rs`: the `Parked` global with `park`, `unpark`, `end_parked`.
+- `TabTerminals` (`tab.rs`): private fields; methods for what the window reads and does: the sessions, the active
+  index and activating one, below or beside, hidden, shell tab, the ratio and the divider drag (start, move – the
+  ratio arithmetic from `app/terminal.rs` moves here –, end, dragging, the bounds cell the canvas fills), plus add,
+  remove, remove exited, save, park, restore as now.
+- Session ids come from fs's `ids::next_number` like tab ids (never 0, which a saved `live` uses for "no parked
+  shell"); the static `NEXT_ID` goes. The module's lint allow goes; `terminal` becomes a clean area.
+Changes in behavior: none intended. The shell is ended when the session's `Shell` is dropped instead of first thing
+in the session's drop (the same `Kill` message; nothing observes the order). Root's shell commands
+(`app/terminal.rs`, `app/terminal_actions.rs`) stay for M8's `Terminals` part; they only switch to the methods.
+Comparison harness: a throwaway program in two worktrees (before and after) with GPUI's test context (its
+`test-support` feature only there), a test window and a session whose shell channel the harness reads: the same
+generated emulator content (history, wide characters, the mouse, alternate screen and bracketed paste modes) and
+event sequences (keys with modifiers, presses with click counts, drags, releases, hovers, wheels in lines and
+pixels, copy, paste, input method text, clear, restart, follow) into both; per step the bytes and messages for the
+shell, the view state, the clipboard and the session's reads; also the tab terminals' operations. Outputs compared
+byte for byte.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
