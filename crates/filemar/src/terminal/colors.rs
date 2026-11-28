@@ -3,7 +3,7 @@
 
 use crate::theme::palettes::c;
 use crate::theme::{self, Palette};
-use filemar_core::terminal::{Cell, Color};
+use filemar_term::{Cell, Color};
 use gpui::Rgba;
 
 /// Windows Terminal's "Campbell" scheme, readable on dark backgrounds.

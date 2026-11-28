@@ -2090,6 +2090,7 @@ dependencies = [
  "filemar-i18n",
  "filemar-platform",
  "filemar-remote",
+ "filemar-term",
  "futures",
  "gpui",
  "gpui_platform",
@@ -2139,9 +2140,6 @@ dependencies = [
  "sha2 0.11.0",
  "tar",
  "toml 1.2.0+spec-1.1.0",
- "unicode-normalization",
- "unicode-width",
- "vtparse",
  "zip",
 ]
 
@@ -2187,6 +2185,15 @@ dependencies = [
  "rustls-native-certs",
  "suppaftp",
  "tokio",
+]
+
+[[package]]
+name = "filemar-term"
+version = "0.1.13"
+dependencies = [
+ "unicode-normalization",
+ "unicode-width",
+ "vtparse",
 ]
 
 [[package]]

@@ -1,5 +1,5 @@
 //! Embedded shells. A [`TermSession`] (a GPUI entity) is one shell with its emulator
-//! ([`filemar_core::terminal::Term`]) and the threads that connect them ([`io`]); [`view`] paints it, [`input`]
+//! ([`filemar_term::Term`]) and the threads that connect them ([`io`]); [`view`] paints it, [`input`]
 //! turns keys, mouse and clipboard into input, [`ime`] takes typed and composed text, [`area`] is the terminal area
 //! of a tab (session strip and view), [`tab`] the terminals a tab owns.
 //!
@@ -17,8 +17,8 @@ pub mod view;
 
 use filemar_core::launch::{self, ShellFamily, ShellInfo};
 use filemar_core::place::LocalPath;
-use filemar_core::terminal::{DEFAULT_SCROLLBACK, Modes, Term};
 use filemar_platform::pty::PtySize;
+use filemar_term::{DEFAULT_SCROLLBACK, Modes, Term};
 use gpui::{
     App, AppContext as _, Context, CursorStyle, Entity, EventEmitter, FocusHandle, Global, InteractiveElement as _,
     IntoElement, MouseButton, ParentElement as _, Render, Styled as _, Task, Window, div,

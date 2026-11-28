@@ -48,7 +48,6 @@ pub mod space;
 pub mod stack;
 pub mod store;
 pub mod tags;
-pub mod terminal;
 pub mod timeline;
 pub mod undo;
 pub mod update;

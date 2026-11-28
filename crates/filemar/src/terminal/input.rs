@@ -8,8 +8,8 @@ use super::TermSession;
 use super::view::Selection;
 use crate::commands::key::Key;
 use crate::widgets::drag;
-use filemar_core::terminal::{self, Mods, MouseButton, MouseEvent};
-use filemar_core::terminal::{Modes, MouseMode};
+use filemar_term::{self as terminal, Mods, MouseButton, MouseEvent};
+use filemar_term::{Modes, MouseMode};
 use gpui::{
     AnyElement, ClipboardItem, Context, KeyDownEvent, Keystroke, MouseDownEvent, MouseMoveEvent, Pixels, Point,
     ScrollDelta, ScrollWheelEvent, Window,

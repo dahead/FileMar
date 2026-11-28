@@ -12,7 +12,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
 | M1 | core: cycles and leaf contexts | done 2026-11-28 | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) `343eac60`, (g) `296ac0ea`, `f34406f4`, (h) `bade45e6` |
 | M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | done 2026-11-28 | `done-arch-core` | (a) `14cfddf7`, (b) `487a0c03`, (c) `cc4af68a`, (d) `eb22947a`, `9097dcb9`, `51d27811`, `79164433`, (e) `cbf03bd1`, (f) `c81438cb`; fixes `ec83bf6a`, `9baa50fc`, `c06d0e03` |
-| M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | in progress: (a) done | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729` |
+| M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | in progress: (a), (b) done | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, pending |
 | M4 | platform and remote adapters | open | `done-arch-adapters` | – |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | open | `done-arch-app-base` | – |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | open | `done-arch-services` | – |
@@ -20,8 +20,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M3b (`terminal::shell` into `launch`, the emulator's own OSC 7 decoder, then filemar-term); in
-general the first open step, at its first open substep (part E lists them). Each finished substep adds its
+Where to pick up: M3c (`cloud::server` addresses into `remote`, then filemar-fs with its ports); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
 commit here and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
@@ -913,6 +912,14 @@ and `src/gettext`. The runtime's two statics are on the allow list. String liter
 only the rewritten paths differ, no message id. A release build embeds the catalogs (German texts in the binary). The
 tool now builds with the catalogs' check: a broken catalog stops `cargo run -p filemar-i18n` with the same problem
 list `check` gives.
+(b) `terminal::shell` is `launch::shell` (`ShellInfo`, `ShellFamily`, `CustomShell`, `cd_command`, `find_shell`,
+`with_custom_shells`; the platform's shell area and the app name `launch` now); `launch` got a layer of its own between
+`custom_commands` and `address`, since it now uses `custom_commands`. The emulator decodes the `%xx` of an OSC 7
+report itself (`host::percent_decode`, a copy of `launch`'s, which is private again). With that, core's `terminal`
+used nothing of core, and it is the crate filemar-term (its `mod.rs` the crate root, the children unchanged); it
+takes `vtparse`, `unicode-width` and `unicode-normalization` along, which core no longer needs. Core does not
+depend on filemar-term (session's `TerminalState` is a record of its own); the app does. String literals before and
+after the crate move: identical.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

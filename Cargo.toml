@@ -14,6 +14,7 @@ repository = "https://codeberg.org/dahead/FileMar"
 
 [workspace.dependencies]
 filemar-i18n = { path = "crates/filemar-i18n" }
+filemar-term = { path = "crates/filemar-term" }
 filemar-core = { path = "crates/filemar-core" }
 filemar-platform = { path = "crates/filemar-platform" }
 # GPUI (Zed's UI framework) as maynard, filemar's fork with Zed's history: its crates are copied unchanged into

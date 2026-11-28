@@ -9,8 +9,8 @@ use super::TermSession;
 use super::colors::Colors;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mono::mono_font};
-use filemar_core::terminal::{Cell, CursorShape, Row};
 use filemar_platform::pty::PtySize;
+use filemar_term::{Cell, CursorShape, Row};
 use gpui::{
     App, Bounds, Element, ElementId, ElementInputHandler, Entity, Font, FontStyle, FontWeight, GlobalElementId,
     IntoElement, LayoutId, Pixels, Point, Rgba, ShapedLine, SharedString, Size, StrikethroughStyle, Style, TextAlign,
@@ -57,7 +57,7 @@ pub struct ViewState {
     /// Fractional wheel lines not applied yet.
     pub wheel: f32,
     /// Button held for mouse reporting, and the cell last reported.
-    pub mouse_down: Option<filemar_core::terminal::MouseButton>,
+    pub mouse_down: Option<filemar_term::MouseButton>,
     pub last_cell: (usize, usize),
     /// Unit under the press that started a selection drag.
     pub drag_anchor: Option<((u64, usize), (u64, usize))>,

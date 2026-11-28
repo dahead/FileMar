@@ -4,8 +4,8 @@
 
 use filemar_core::launch::ShellInfo;
 use filemar_core::place::LocalPath;
-use filemar_core::terminal::Term;
 use filemar_platform::pty::{PtyControl, PtySize, SpawnedPty};
+use filemar_term::Term;
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};

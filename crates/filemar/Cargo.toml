@@ -15,6 +15,7 @@ mimalloc = ["dep:mimalloc", "dep:libmimalloc-sys"]
 [dependencies]
 filemar-core.workspace = true
 filemar-i18n.workspace = true
+filemar-term.workspace = true
 filemar-platform.workspace = true
 filemar-remote = { path = "../filemar-remote" }
 gpui.workspace = true

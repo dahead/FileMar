@@ -12,9 +12,6 @@ chrono = { version = "0.4.45", default-features = false, features = ["clock", "s
 dirs = "7.0.0"
 filetime = "0.2.29"
 memchr = "2"
-unicode-width = "0.2.3"
-unicode-normalization = "0.1.24"
-vtparse = "0.6.2"
 rayon = "1.12"
 regex = "1.13.1"
 serde = { version = "1.0.229", features = ["derive"] }

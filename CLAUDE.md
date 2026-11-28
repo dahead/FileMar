@@ -94,7 +94,7 @@ Crates under `crates/`:
   Folders are `listing::Listing` (names in string arenas, flat fixed-size items, no per-item allocation); sorting and
   filtering work on index vectors (`listing::sort`, `listing::filter`). `FileItem::name_key` is a precomputed
   natural-sort prefix key that must agree with `natural_cmp`. Also holds the models of compare, archives, search,
-  rename, tags, cloud/rsync, remote paths, the job queue rules, undo, the terminal emulator, the 3D landscape
+  rename, tags, cloud/rsync, remote paths, the job queue rules, undo, shells (`launch`), the 3D landscape
   (`scape`), the timeline's skyline (`timeline`), settings/session stores. No migration code for any file
   format. `place::Place`: a list's or tab's path with its kind parsed once, one setter per holder
   (`ListCore::set_folder`, `Tab::set_path`). The `Platform` trait takes `place::LocalPath`: `LocalPath::of` for
@@ -106,6 +106,8 @@ Crates under `crates/`:
   `Language`, plural rules); its `build.rs` checks and embeds the catalogs `crates/filemar-i18n/i18n/*.po`. The
   gettext model (`src/gettext/`, also included by `build.rs`) and the extractor (`src/tool/`) belong only to the
   `filemar-i18n` tool binary.
+- `filemar-term` (`vtparse`, Unicode width and composition only): the VT/xterm emulator without UI (`Term`, its
+  `Screen`, `Writer` and `Host`; keys and mouse to bytes).
 - `filemar-platform`: the `Platform` trait (`filemar_platform::current()`): the services every area needs
   (`path_case`, `dir_reader`, `files`, …) and one accessor per area trait in `src/areas/` (`trash_bin()`,
   `icons()`, `launcher()`, `clipboard()`, `places()`, `network()`, `items()`, `system()`, `shells()`); optional
@@ -144,7 +146,7 @@ Crates under `crates/`:
   - `tabs/` tabs, groups and split pairs with the animated tab bar; `windows/` open windows and session saving;
     `runner/` single instance, tray, peers (other filemar processes), exit/restart; `ops/` background file
     operations, conflicts, undo and the per-drive job queue; `jobs/` the jobs tab (`::Jobs`); `terminal/` embedded
-    shells (emulator in core, PTY/ConPTY via `Platform::spawn_shell`); `icons/` icon/thumbnail cache on workers;
+    shells (emulator in filemar-term, PTY/ConPTY via `Platform::spawn_shell`); `icons/` icon/thumbnail cache on workers;
     `widgets/` shared controls (`TextInput`, buttons, `menu::PopupMenu`, `Tooltip`, `focus::Control`); `theme/`
     palettes and `theme::metrics` (all sizes and durations); `anim.rs` the interruptible ease-out animation.
   - `nav/` the navigation bar (address breadcrumbs, folder picker, typed paths); `sidebar/` the navigation pane;

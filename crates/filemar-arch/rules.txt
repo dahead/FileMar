@@ -56,8 +56,9 @@ same-layer filemar prefs dialogs
 same-layer filemar shelf drop
 same-layer filemar preview list
 
-# R1: core's layers, by the crate each module goes to in M3 (0 base, 10 fs, 20 term, 30 scenes, 40 the application
-# model) and, inside each band, by the dependency order of today's code. `self`: the crate root's constants.
+# R1: core's layers, by the crate each module goes to in M3 (0 base, 10 fs, 30 scenes, 40 the application model;
+# the terminal emulator is filemar-term since M3b) and, inside each band, by the dependency order of today's code.
+# `self`: the crate root's constants.
 layer filemar_core 0 ids self
 layer filemar_core 10 control datetime naming paths place media stack
 layer filemar_core 11 hash listing
@@ -66,7 +67,6 @@ layer filemar_core 13 compare disk_usage folder_sizes search vfs
 layer filemar_core 14 remote saved_search
 layer filemar_core 15 file_ops
 layer filemar_core 16 archive compare_files job_queue rename
-layer filemar_core 20 terminal
 layer filemar_core 30 calendar fps plat scape timeline
 layer filemar_core 31 library metro space
 # folder_colors is a saved map in Settings (path → color), not file-system metadata: application model. The space

@@ -1,6 +1,7 @@
 //! A VT/xterm terminal emulator without UI: bytes from a shell go in ([`Term::feed`]), a grid of cells with
 //! colors and attributes, a cursor and scrollback come out. [`input`] turns keys and mouse events into the bytes a
-//! shell expects. What filemar knows about shells (which to start, how to change their folder) is `launch`'s.
+//! shell expects. What filemar knows about shells (which to start, how to change their folder) is core's
+//! `launch`.
 //!
 //! Inside: `term` (the interface) feeds `vtparse`, whose actions an `emulator` sends to the parts: the `screen`
 //! (primary and alternate `grid`s of `row`s of `cell`s, modes, scroll region, tab stops), the `writer` (cursor,
