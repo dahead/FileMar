@@ -164,9 +164,9 @@ impl FileList {
         let folder = self.item_folder(item);
         let from = self.item_path(item);
         let case_only = filemar_platform::current().path_case().eq(&new, &original);
-        let send = self.sender();
+        let (send, on_server) = (self.sender(), self.is_remote());
         let _ = std::thread::Builder::new().name("rename".into()).spawn(move || {
-            let result = crate::ops::rename::rename_item(&folder, &from, &original, &new, case_only);
+            let result = crate::ops::rename::rename_item(&folder, &from, &original, &new, case_only, on_server);
             send(match result {
                 Ok(()) => Async::Renamed { folder, old: original, new },
                 Err(e) => Async::Error(e.to_string()),

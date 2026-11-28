@@ -6,7 +6,7 @@
 use filemar_core::control::Control;
 use filemar_core::file_ops::{self, FixedDecision, OpContext, OpKind, OpRequest, Progress, Resolution};
 use filemar_core::i18n::t;
-use filemar_core::place::{ItemPath, LocalPath};
+use filemar_core::place::{ItemPath, LocalPath, PlaceKind};
 use filemar_core::remote::{RemoteHub as _, RemotePath};
 use std::hash::{Hash, Hasher};
 use std::io;
@@ -124,8 +124,9 @@ fn stamp(path: &Path) -> Option<(u64, std::time::SystemTime)> {
 /// The local path to open for `path`: a fresh copy of a server file, watched for saved changes (`notify`), or
 /// `path` itself on this computer (an error for any other place). Blocking.
 pub fn open_path(path: &Path, notify: Option<&Notify>) -> io::Result<LocalPath> {
-    if !filemar_core::remote::is_remote(path) {
-        return crate::archive::require_local(path);
+    match crate::archive::kind_of(path) {
+        PlaceKind::Remote(_) | PlaceKind::BadRemote => {}
+        _ => return crate::archive::require_local(path),
     }
     // No copy without a name: the server's root is no file.
     let not_file = || io::Error::new(io::ErrorKind::InvalidInput, t("common.not_regular_file"));

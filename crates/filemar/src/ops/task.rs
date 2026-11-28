@@ -359,9 +359,9 @@ fn shown_errors(outcome: &OpOutcome) -> String {
 }
 
 impl PendingConflict {
-    /// Starts comparing the contents of both files on a worker.
+    /// Starts comparing the contents of both files on a worker (on this computer only).
     pub fn start_compare(&mut self, wake: &Wake) {
-        if !matches!(self.compare, Compare::None) {
+        if !self.conflict.local || !matches!(self.compare, Compare::None) {
             return;
         }
         let control = Control::new();

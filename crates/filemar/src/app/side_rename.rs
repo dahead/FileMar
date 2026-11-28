@@ -222,7 +222,8 @@ impl Root {
         }
         let case_only = platform.path_case().eq(&new, original);
         let (at, from, old, to) = (folder.clone(), path.to_path_buf(), original.to_owned(), new.clone());
-        let work = move || crate::ops::rename::rename_item(&at, &from, &old, &to, case_only);
+        // The navigation pane renames only items on this computer.
+        let work = move || crate::ops::rename::rename_item(&at, &from, &old, &to, case_only, false);
         let old = original.to_owned();
         crate::worker::run(cx, "rename", work, |root, result, cx| match result {
             None => {}

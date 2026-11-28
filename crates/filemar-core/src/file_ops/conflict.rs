@@ -14,6 +14,8 @@ pub struct Conflict {
     pub target: PathBuf,
     pub source_meta: ItemMeta,
     pub target_meta: ItemMeta,
+    /// Both sides are on this computer (only there their contents can be compared, [`same_content`]).
+    pub local: bool,
 }
 
 impl Conflict {

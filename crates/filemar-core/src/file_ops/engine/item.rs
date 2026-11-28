@@ -38,6 +38,7 @@ impl Engine<'_> {
             target: dest.to_path_buf(),
             source_meta: meta.item_meta(),
             target_meta: dest_meta.item_meta(),
+            local: self.pair.local().is_some(),
         };
         let Some(resolution) = self.decide(&conflict) else { return };
         match resolution {
