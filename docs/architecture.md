@@ -12,7 +12,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
 | M1 | core: cycles and leaf contexts | done 2026-11-28 | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) `343eac60`, (g) `296ac0ea`, `f34406f4`, (h) `bade45e6` |
 | M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | done 2026-11-28 | `done-arch-core` | (a) `14cfddf7`, (b) `487a0c03`, (c) `cc4af68a`, (d) `eb22947a`, `9097dcb9`, `51d27811`, `79164433`, (e) `cbf03bd1`, (f) `c81438cb`; fixes `ec83bf6a`, `9baa50fc`, `c06d0e03` |
-| M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | in progress: (a), (b), (c) done | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, `4da90c23`; before (c): `9b56ff11`; (c) `8bfcea43`, `0423de26` |
+| M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes; then ports, fs's contexts | in progress: (a)–(d) done | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, `4da90c23`; before (c): `9b56ff11`; (c) `8bfcea43`, `0423de26`; after (c): `f2903c2b`; (d) `5f1303c7` |
 | M4 | platform and remote adapters | open | `done-arch-adapters` | – |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | open | `done-arch-app-base` | – |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | open | `done-arch-services` | – |
@@ -20,7 +20,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M3d (filemar-scenes with its preference records and `RootEntries`; core's `Settings`/`Session` embed the records); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
+Where to pick up: M3e (the ports at their callers, part E), then M3f (fs's contexts) and the `done-arch-crates` tag; in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
 commit here and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
@@ -63,6 +63,14 @@ Corrections of the review (2026-11-28), built into the parts below:
    noted in part E).
 9. core's `places` context (favorites, history, recent folders) is renamed `navigation`, so it is not confused with
    fs's `Place`.
+
+Decisions after M3c (2026-11-28):
+- Unreadable stores: the session and the tag index get a notice card like the settings, naming the `.bad` copy; the
+  machine cache stays in the trace log only (own commit `f2903c2b`, M3 notes in part E).
+- fs's contexts: fs's modules are grouped into the contexts of B.2 (`path`, `listing`, `server`, `transfer`,
+  `compare`, `search`, `usage`, …) as the last substep of M3 (M3f), after M3d and the ports step (M3e), before the
+  `done-arch-crates` tag: one mechanical commit for the move and the import paths in every crate, with the
+  string-literal comparison; the rules file gets fs's context layers.
 
 ## Principles (normative)
 
@@ -796,8 +804,8 @@ the guard now refuses. Those four uses, all planned to go in M3b:
 | 2026-11-28 | M1g: type findings keyed `crate::Name` (467 lines re-keyed), `open-field-use` within the type's context | cycle 312 → 302 (lines 46 → 43); object-with-children 361 → 355 (lines 32 → 31); open-field-use 900 → 209 (lines 35 → 22) | `f34406f4` |
 | 2026-11-28 | M3a: the gettext catalog model moved from the i18n library into its binary (Catalog re-keyed) | static 80 → 78 (lines 80 → 78) | `c75b8729` |
 | 2026-11-28 | M3c: the file system modules moved from core into filemar-fs; the same statics and thread places under the new crate's paths | crate-edge 2 → 1 (lines 2 → 1) | `0423de26` |
-| 2026-11-28 | app/settings_notice.rs renamed to app/store_notice.rs (the cards of all stored files) | mixed-fields 388 → 387 (lines 70 → 70); open-object 277 → 276 (lines 46 → 46); settings-write 62 → 61 (lines 36 → 35) | pending |
-| 2026-11-28 | M3d: the scene models moved from core into filemar-scenes; the same static under the new crate's path | keys only | pending |
+| 2026-11-28 | app/settings_notice.rs renamed to app/store_notice.rs (the cards of all stored files) | mixed-fields 388 → 387 (lines 70 → 70); open-object 277 → 276 (lines 46 → 46); settings-write 62 → 61 (lines 36 → 35) | `f2903c2b` |
+| 2026-11-28 | M3d: the scene models moved from core into filemar-scenes; the same static under the new crate's path | keys only | `5f1303c7` |
 
 ### Lints
 
@@ -820,7 +828,7 @@ noted here, not built. The platform crate gets the Windows cross-check whenever 
 | M0 | `filemar-arch` crate on `syn` (facts, model, rules, checks, baseline, report); rules file; baseline; workspace lints with module allows; CLAUDE.md command list gets the check | M (~1.2k lines) | low | – |
 | M1 | core cycles (plus the rename of core's `places` context to `navigation`): (a) `ViewMode`, `Column`, `IconSizes` to `settings::kinds` leaf used by `folder_view`/`zoom`, which take values instead of `Settings`; (b) `Files`, `FileIdentity`, `remove_entry` from `file_ops` to `vfs`; (c) `UndoEntry` built in `undo` from `OpOutcome` (no `file_ops→undo`); (d) `vfs::resolve` up into `file_ops` (`Sides`); (e) `RemotePath` into a `remote::url` leaf below `place`; archive names by extension into `place`; `NEEDS_HOST` into `remote`; (f) core's layers in the rules file (`edge` checked for core; `undo`, `job`, `tags` counted as application model, `folder_colors` as fs until the review of M1 moved it back; the `terminal` → `launch` edges stay for M3b); (g) the parent–child cycles inside core's modules: each `mod.rs` that defines items its children use becomes a facade over a leaf; (h) `places` with `history` and `sidebar` becomes the `navigation` context (`shelf` stays its own context, `stack` is a listing rule) | S–M | low | core `cycle`, `edge` |
 | M2 | core objects: (a) `Term` → `Term`, `Screen`, `Grid`, `Parser`, `Modes`; (b) `Engine` → `Planner`, `Copier`, `Remover`, `ConflictAsk`; (c) `scape::Scene` (6 files), `Room`, `Row`, `ArchiveIndex`, `CursorShape` impls into their files; (d) core open objects (25) → private fields with methods (`Skyline`, `Player`, `Body`, `Camera`, `History`, `CompareResult`, …); (e) objects with children (15) into leaf files, facade `mod.rs`; `launch::Lookup` becomes the `LaunchLookup` port; (f) `pub mod` only for facades, `unreachable_pub` on core | L | medium (Term, Engine: a comparison harness each) | core: all kinds |
-| M3 | crate splits, each mechanical with path renames and a string-literal comparison: (a) i18n runtime into filemar-i18n, the catalogs `git mv`'d to `crates/filemar-i18n/i18n/`, the tool's, scripts' and CLAUDE.md's paths updated, extractor and tool only in the binary target; (b) `terminal::shell` into `launch` (ends `terminal` → `copy_path`, `custom_commands`), the emulator's own `%xx` decoder for OSC 7 (ends `terminal` → `launch`), then filemar-term; (c) `cloud::server` addresses into `remote`, then filemar-fs with its ports; (d) filemar-scenes with its preferences records and `RootEntries`; core's `Settings`/`Session` embed the records | L (mechanical) | low–medium (build scripts, the catalogs' embedding) | `crate-edge` |
+| M3 | crate splits, each mechanical with path renames and a string-literal comparison: (a) i18n runtime into filemar-i18n, the catalogs `git mv`'d to `crates/filemar-i18n/i18n/`, the tool's, scripts' and CLAUDE.md's paths updated, extractor and tool only in the binary target; (b) `terminal::shell` into `launch` (ends `terminal` → `copy_path`, `custom_commands`), the emulator's own `%xx` decoder for OSC 7 (ends `terminal` → `launch`), then filemar-term; (c) `cloud::server` addresses into `remote`, then filemar-fs with its ports; (d) filemar-scenes with its preferences records and `RootEntries`; core's `Settings`/`Session` embed the records; (e) ports: each port of B.1 checked against the crate and module that define it, what is not with its callers moves there; (f) fs's modules grouped into the contexts of B.2 (one mechanical commit: the move and every crate's import paths, string-literal comparison, fs's context layers in the rules file) | L (mechanical) | low–medium (build scripts, the catalogs' embedding) | `crate-edge` |
 | M4 | platform: `common/`, no adapter → facade edge, `pub` minimal, statics with reasons; remote: same, and its edge to platform goes (the SSH agent comes in as remote's `AgentSocket` port, which the app wires to `network().ssh_agent()`) | S–M | low (Windows cross-check) | platform, remote |
 | M5 | (0) first the app's module cycles (R2): the back edges of A.5 at the top level, then inside `app::app`, `app::ops`, `app::tabs` (the `app::list` cycle ends with M7); app base: (a) `pub` → `pub(crate)` crate-wide, `unreachable_pub` on; (b) back edges of L0/L1 (`anim→shared`, `theme→widgets`, `widgets→shared/commands`, `commands→widgets`, `notice→windows`); (c) `Shared` private fields, `settings()`/`change_settings()` (62 write sites, 177 reads); (d) direct thread spawns through `worker` (35 files); (e) `eprintln!` through `trace` | M (wide, mechanical) | low–medium | app L0–L1, `settings-write`, `thread` |
 | M6 | services and feature UIs, one per commit: `ops` (`Operations`, `Task`), `icons`, `tabs` (`Tabs`, `TabBar`, `ClosedTabs`, `TabGroups`), `terminal`, `widgets::TextInput`, `widgets::PopupMenu`, `dialogs` (`Properties`, `SavedSearchDialog`, `BatchRename`), `prefs` (`SettingsDialog` and its pages), `preview`, `shelf`, `sidebar`, `nav`, `jobs`, `sync`, `update`, back edges of L2/L3 (`icons→app`, `drop→app`, `ops→list`, `compared→list`, `tabs→windows`, `watch→app`, …) | L | medium | app L2–L3 |
@@ -952,8 +960,25 @@ for the update package, `chrono` and `rayon` for the scenes. Six items core's re
 filemar-remote depends on fs instead of core (its `crate-edge` to core is gone); the platform crate on both. The
 rules file has fs's layers (the former core bands 0 and 10–16, unchanged); the statics and thread places were
 re-keyed by `baseline --accept`. String literals of all crates before and after: identical; the catalogs did not
-change. Not done in M3 (it is no crate split): grouping fs's 23 modules into the contexts of B.2 (`path`, `listing`,
-`server`, `transfer`, `compare`, `search`, `usage`), which changes every import path of fs's API.
+change. Grouping fs's 23 modules into the contexts of B.2 (`path`, `listing`, `server`, `transfer`, `compare`,
+`search`, `usage`), which changes every import path of fs's API, was left open here and is M3f (decided after M3c).
+After (c): the notice cards for the session and the tag index (`f2903c2b`): `shared::StoreNotice` (store, title,
+text) replaces `SettingsNotice`, one card per store in every window, each closed on its own (`app/store_notice.rs`,
+renamed from `settings_notice.rs`; the rename re-keyed its `impl-outside` finding). `Shared`'s notices are private and
+changed through `Shared::show_store_notice`/`close_store_notice`, so the card no longer writes `Shared` itself
+(`settings-write` 62 → 61). The texts are one sentence for what happened per store and one shared sentence for the
+copy (`app.store_file_kept`, `app.store_file_not_kept`), so a partly read file without a copy no longer says "kept as"
+with an empty name.
+(d) The eight scene contexts (`calendar`, `fps`, `library`, `metro`, `plat`, `scape`, `space`, `timeline`) are the
+crate filemar-scenes, unchanged inside (`git mv`, `crate::` paths stay), with their saved preference records
+(`FpsSettings`, `FpsKeys`, `PlatSettings`, `PlatKeys`, `Remembered`, `DateKind`, `TimeUnit`) and the `RootEntries` port.
+They used nothing of core, only fs (`control`, `datetime`, `dir_reader`, `disk_usage`, `listing`, `paths`), so no item
+changed its visibility. core depends on filemar-scenes (`Settings`, `Session` and `folder_view` name the records;
+the saved formats are the same); `chrono` and `rayon` moved along, core no longer needs them. The app names
+`filemar_scenes::…` in 107 files; the platform and remote crates do not use the scenes. The rules file has
+filemar-scenes' two layers (the former core bands 30 and 31), the saved records' exceptions under the new paths, and
+`baseline --accept` re-keyed `scape::scan::POOL`. String literals of all crates before and after: identical; the
+catalogs did not change.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
