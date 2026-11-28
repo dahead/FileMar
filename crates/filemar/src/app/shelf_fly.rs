@@ -3,7 +3,7 @@
 //! motion (`filemar-ui` §4): it shows where the items went. With reduced motion, or when the shelf is not on screen,
 //! nothing flies (the status bar says what happened instead).
 
-use super::Root;
+use super::{Root, ShelfUi};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -64,10 +64,12 @@ impl Root {
         window.refresh();
         true
     }
+}
 
+impl ShelfUi {
     /// The scale of the count on the button: a short bump after items landed.
-    pub(super) fn badge_scale(&self, window: &mut Window, cx: &mut Context<Self>) -> f32 {
-        let Some(landed) = self.shelf.landed else { return 1.0 };
+    pub(super) fn badge_scale(&self, window: &mut Window, cx: &mut Context<Root>) -> f32 {
+        let Some(landed) = self.landed else { return 1.0 };
         let t = ((crate::anim::now() - landed) as f32 / m::MOTION_COLLAPSE).clamp(0.0, 1.0);
         if t >= 1.0 {
             return 1.0;
@@ -77,30 +79,29 @@ impl Root {
     }
 
     /// The flying items, over everything; finished flights end here (and make the count bump).
-    pub(super) fn shelf_flights(
+    pub(in crate::app) fn flights(
         &mut self,
         p: &'static Palette,
         window: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut Context<Root>,
     ) -> Vec<AnyElement> {
-        if self.shelf.flights.is_empty() {
+        if self.flights.is_empty() {
             return Vec::new();
         }
         let now = crate::anim::now();
-        let before = self.shelf.flights.len();
-        self.shelf.flights.retain(|f| ((now - f.start) as f32) < m::SHELF_FLIGHT);
-        if self.shelf.flights.len() < before {
-            self.shelf.landed = Some(now);
+        let before = self.flights.len();
+        self.flights.retain(|f| ((now - f.start) as f32) < m::SHELF_FLIGHT);
+        if self.flights.len() < before {
+            self.landed = Some(now);
             // The button sits in the cached command bar: it bumps when it is drawn again.
             cx.notify();
         }
-        if self.shelf.flights.is_empty() {
+        if self.flights.is_empty() {
             window.refresh();
             return Vec::new();
         }
         crate::anim::request_frame(window, cx);
         let placed: Vec<Placed> = self
-            .shelf
             .flights
             .iter()
             .map(|f| {
@@ -118,7 +119,7 @@ impl Root {
     }
 
     /// One flying chip: the first item's icon, with the count when several fly.
-    fn flying(&self, f: &Placed, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn flying(&self, f: &Placed, p: &Palette, window: &mut Window, cx: &mut Context<Root>) -> AnyElement {
         let (at, scale, item, count) = (f.at, f.scale, &f.item, f.count);
         let icon_size = m::TILE_ICON * 0.5 * scale;
         // Asked for at its full size, drawn smaller: a size per frame would fill the icon cache.

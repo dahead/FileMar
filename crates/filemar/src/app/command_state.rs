@@ -100,7 +100,7 @@ impl Root {
         if let Some(on) = self
             .shell_command_checked(cmd, cx)
             .or_else(|| self.preview_command_checked(cmd, cx))
-            .or_else(|| self.shelf_command_checked(cmd, cx))
+            .or_else(|| self.shelf.command_checked(cmd, cx))
             .or_else(|| self.list_command_checked(cmd, cx))
         {
             return Some(on);

@@ -4,11 +4,10 @@
 
 use super::Root;
 use crate::shared::Shared;
-use crate::shelf::view::Mode;
-use crate::theme::{Palette, metrics as m, mix};
+use crate::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, BorrowAppContext as _, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
-    ParentElement as _, Pixels, Point, Styled as _, Window, canvas, div, prelude::FluentBuilder as _, px,
+    ParentElement as _, Pixels, Point, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
 /// Widest the column gets (also never more than the window minus the list's minimum).
@@ -171,12 +170,7 @@ impl Root {
             return None;
         }
         if pinned {
-            self.shelf.view.update(cx, |v, cx| {
-                if v.mode != Mode::Panel {
-                    v.mode = Mode::Panel;
-                    cx.notify();
-                }
-            });
+            self.shelf.show_as_panel(cx);
         }
         let both = preview.is_some() && pinned;
         let dragging = self.side.dragging();
@@ -189,7 +183,7 @@ impl Root {
             column = column.child(self.side.shelf_splitter(p, cx));
         }
         if pinned {
-            column = column.child(self.shelf_panel(both, p, window, cx));
+            column = column.child(self.shelf.panel(both.then(|| self.side.shelf_height(window, cx)), p));
         }
         Some(
             column
@@ -203,27 +197,5 @@ impl Root {
                 })
                 .into_any_element(),
         )
-    }
-
-    fn shelf_panel(
-        &self,
-        below_preview: bool,
-        p: &'static Palette,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let spot = self.shelf.panel.clone();
-        let panel = div()
-            .id("shelf-panel")
-            .relative()
-            .flex()
-            .flex_col()
-            .min_h_0()
-            .bg(p.layer)
-            .when(below_preview, |d| d.flex_none().h(px(self.side.shelf_height(window, cx))))
-            .when(!below_preview, |d| d.flex_1())
-            .child(self.shelf.view.clone())
-            .child(canvas(move |b, _, _| spot.set(Some(b)), |_, _, _, _| {}).absolute().inset_0());
-        crate::drop::shelf_target(panel, mix(p.layer, p.accent, 0.12)).into_any_element()
     }
 }

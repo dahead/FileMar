@@ -16,7 +16,7 @@ impl Root {
         let inside = Bounds::new(Point::default(), window.viewport_size()).contains(&e.event.position);
         let Some(drag) = e.drag(cx).current() else { return };
         // The shelf's drop zone shows for files it could take (not its own, nor items inside a ZIP file).
-        self.shelf_drag_moved(!drag.from_shelf && drag.prepared.is_none() && !drag.paths.is_empty(), cx);
+        self.shelf.drag_moved(!drag.from_shelf && drag.prepared.is_none() && !drag.paths.is_empty(), cx);
         let key = Arc::as_ptr(&drag) as usize;
         if inside || self.fops.drag_out_tried == key {
             return;

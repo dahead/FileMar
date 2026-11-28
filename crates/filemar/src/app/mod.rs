@@ -51,7 +51,6 @@ mod remote_edit;
 mod saved_searches;
 mod settings_notice;
 mod shelf;
-mod shelf_fly;
 mod side_column;
 mod side_drag;
 mod side_empty;

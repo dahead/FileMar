@@ -15,28 +15,33 @@ use filemar_core::i18n::t;
 use filemar_core::tn;
 use gpui::{
     AnyElement, AppContext as _, BorrowAppContext as _, Bounds, Context, Entity, InteractiveElement as _, IntoElement,
-    MouseButton, MouseDownEvent, ParentElement as _, Pixels, Styled as _, Window, canvas, deferred, div, px,
+    MouseButton, MouseDownEvent, ParentElement as _, Pixels, Styled as _, Window, canvas, deferred, div,
+    prelude::FluentBuilder as _, px,
 };
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
+// A child module, so the flights see the shelf's fields.
+#[path = "shelf_fly.rs"]
+mod shelf_fly;
+
 /// Where something is on screen, written while painting and read by the next frame.
 pub(super) type Spot = Rc<Cell<Option<Bounds<Pixels>>>>;
 
 pub(super) struct ShelfUi {
-    pub view: Entity<ShelfView>,
+    view: Entity<ShelfView>,
     /// The flyout is open (never while the shelf is pinned).
-    pub open: bool,
+    open: bool,
     /// The command bar button and the pinned panel: where added items fly to.
-    pub button: Spot,
-    pub panel: Spot,
+    button: Spot,
+    panel: Spot,
     /// Items flying into the shelf (`shelf_fly.rs`), and when the last one landed (the count bumps).
-    pub flights: Vec<super::shelf_fly::Flight>,
-    pub landed: Option<f64>,
+    flights: Vec<shelf_fly::Flight>,
+    landed: Option<f64>,
     /// Files that could go on the shelf are being dragged over the window: the drop zone shows.
-    pub dragging: bool,
-    pub zone: Anim,
+    dragging: bool,
+    zone: Anim,
 }
 
 impl ShelfUi {
@@ -52,6 +57,171 @@ impl ShelfUi {
             dragging: false,
             zone: Anim::default(),
         }
+    }
+
+    /// Check marks of the shelf commands (`None` for other commands).
+    pub(super) fn command_checked(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
+        match cmd {
+            Cmd::ShowShelf => Some(self.open || pinned(cx)),
+            Cmd::PinShelf => Some(pinned(cx)),
+            _ => None,
+        }
+    }
+
+    pub(super) fn set_open(&mut self, open: bool, cx: &mut Context<Root>) {
+        if open && !self.open {
+            crate::shelf::check(cx);
+        }
+        self.open = open;
+        self.view.update(cx, |v, cx| {
+            v.mode = Mode::Flyout;
+            cx.notify();
+        });
+        cx.notify();
+    }
+
+    /// Esc closes the flyout; returns whether it was open.
+    pub(super) fn close_flyout(&mut self, cx: &mut Context<Root>) -> bool {
+        let open = std::mem::replace(&mut self.open, false);
+        if open {
+            cx.notify();
+        }
+        open
+    }
+
+    /// A file drag moved over the window (`takes`: the shelf could take its items): the drop zone follows.
+    pub(super) fn drag_moved(&mut self, takes: bool, cx: &mut Context<Root>) {
+        if self.dragging != takes {
+            self.dragging = takes;
+            cx.notify();
+        }
+    }
+
+    /// Called while rendering: the shelf checks its items after finished operations, a drag that ended hides the
+    /// drop zone, and the flyout closes while the shelf is pinned.
+    pub(super) fn sync(&mut self, cx: &mut Context<Root>) {
+        crate::shelf::follow_operations(cx);
+        if self.dragging && !cx.has_active_drag() {
+            self.dragging = false;
+        }
+        if pinned(cx) {
+            self.open = false;
+        }
+    }
+
+    /// The command bar's shelf button: the count of items on it, the flyout on a click, files dropped on it go
+    /// on the shelf.
+    pub(super) fn button(&self, p: &'static Palette, window: &mut Window, cx: &mut Context<Root>) -> AnyElement {
+        let count = crate::shelf::get(cx).len();
+        let checked = self.open || pinned(cx);
+        let item = Item::icon("shelf", Glyph::Shelf).checked(checked).tooltip(toolbar::tooltip(
+            t("shelf.title"),
+            Some(Cmd::ShowShelf),
+            cx,
+        ));
+        let spot = self.button.clone();
+        let scale = self.badge_scale(window, cx);
+        let badge = (count > 0).then(|| {
+            let on_accent = if p.dark { gpui::black() } else { gpui::white() };
+            let size = m::SHELF_BADGE * scale;
+            div()
+                .absolute()
+                .top(px(1.0 - (size - m::SHELF_BADGE) / 2.0))
+                .right(px(1.0 - (size - m::SHELF_BADGE) / 2.0))
+                .min_w(px(size))
+                .h(px(size))
+                .px(px(4.0 * scale))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .bg(p.accent)
+                .text_color(on_accent)
+                .text_size(px(m::SHELF_BADGE_FONT * scale))
+                .child(if count > 99 { "99+".to_owned() } else { count.to_string() })
+        });
+        let el = toolbar::button(item, p)
+            .relative()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|root, _: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    root.run_command(Cmd::ShowShelf, window, cx);
+                }),
+            )
+            .children(badge)
+            .child(canvas(move |b, _, _| spot.set(Some(b)), |_, _, _, _| {}).absolute().inset_0());
+        crate::drop::shelf_target(el, mix(p.layer, p.accent, 0.3)).into_any_element()
+    }
+
+    /// While files are dragged: a zone at the list's upper right (under the button) that puts them on the shelf.
+    /// Not while the shelf is pinned (its panel takes drops itself).
+    pub(super) fn drop_zone(
+        &mut self,
+        p: &'static Palette,
+        window: &mut Window,
+        cx: &mut Context<Root>,
+    ) -> Option<AnyElement> {
+        let show = self.dragging && !pinned(cx);
+        let now = crate::anim::now();
+        let duration = crate::anim::duration(m::MOTION_MOVE, &Shared::get(cx).settings);
+        self.zone.set(if show { 1.0 } else { 0.0 }, now, duration);
+        let shown = self.zone.get(now, duration);
+        if self.zone.is_moving(now, duration) {
+            crate::anim::request_frame(window, cx);
+        }
+        if shown <= 0.001 {
+            return None;
+        }
+        let zone = div()
+            .id("shelf-zone")
+            .occlude()
+            .absolute()
+            .top(px(8.0 + (shown - 1.0) * m::SHELF_ZONE_HEIGHT))
+            .right(px(8.0))
+            .w(px(m::SHELF_ZONE_WIDTH))
+            .h(px(m::SHELF_ZONE_HEIGHT))
+            .opacity(shown)
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(px(m::ICON_GAP))
+            .rounded(px(m::RADIUS_OVERLAY as f32))
+            .bg(p.popup)
+            .border_2()
+            .border_dashed()
+            .border_color(mix(p.divider, p.accent, 0.6))
+            .shadow_md()
+            .child(toolbar::glyphs::icon(Glyph::Shelf, p.accent, false))
+            .child(t("shelf.drop_label"));
+        Some(crate::drop::shelf_target(zone, mix(p.popup, p.accent, 0.22)).into_any_element())
+    }
+
+    /// The shelf's view shows as the pinned panel.
+    pub(super) fn show_as_panel(&self, cx: &mut Context<Root>) {
+        self.view.update(cx, |v, cx| {
+            if v.mode != Mode::Panel {
+                v.mode = Mode::Panel;
+                cx.notify();
+            }
+        });
+    }
+
+    /// The pinned panel in the right column: `height` high below the preview pane (`None`: filling the column).
+    pub(super) fn panel(&self, height: Option<f32>, p: &'static Palette) -> AnyElement {
+        let spot = self.panel.clone();
+        let panel = div()
+            .id("shelf-panel")
+            .relative()
+            .flex()
+            .flex_col()
+            .min_h_0()
+            .bg(p.layer)
+            .when_some(height, |d, h| d.flex_none().h(px(h)))
+            .when(height.is_none(), |d| d.flex_1())
+            .child(self.view.clone())
+            .child(canvas(move |b, _, _| spot.set(Some(b)), |_, _, _, _| {}).absolute().inset_0());
+        crate::drop::shelf_target(panel, mix(p.layer, p.accent, 0.12)).into_any_element()
     }
 }
 
@@ -104,15 +274,6 @@ impl Root {
         })
     }
 
-    /// Check marks of the shelf commands (`None` for other commands).
-    pub(super) fn shelf_command_checked(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
-        match cmd {
-            Cmd::ShowShelf => Some(self.shelf.open || pinned(cx)),
-            Cmd::PinShelf => Some(pinned(cx)),
-            _ => None,
-        }
-    }
-
     pub(super) fn run_shelf_command(&mut self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
         match cmd {
             Cmd::AddToShelf => self.add_selection_to_shelf(window, cx),
@@ -120,35 +281,14 @@ impl Root {
             Cmd::ShelfMoveHere => self.shelf_transfer(OpKind::Move, window, cx),
             Cmd::ClearShelf => crate::shelf::clear(cx),
             Cmd::ShowShelf if pinned(cx) => set_pinned(false, cx),
-            Cmd::ShowShelf => self.set_shelf_open(!self.shelf.open, cx),
+            Cmd::ShowShelf => self.shelf.set_open(!self.shelf.open, cx),
             Cmd::PinShelf => {
                 set_pinned(!pinned(cx), cx);
-                self.set_shelf_open(false, cx);
+                self.shelf.set_open(false, cx);
             }
             _ => {}
         }
         cx.notify();
-    }
-
-    pub(super) fn set_shelf_open(&mut self, open: bool, cx: &mut Context<Self>) {
-        if open && !self.shelf.open {
-            crate::shelf::check(cx);
-        }
-        self.shelf.open = open;
-        self.shelf.view.update(cx, |v, cx| {
-            v.mode = Mode::Flyout;
-            cx.notify();
-        });
-        cx.notify();
-    }
-
-    /// Esc closes the flyout; returns whether it was open.
-    pub(super) fn close_shelf_flyout(&mut self, cx: &mut Context<Self>) -> bool {
-        let open = std::mem::replace(&mut self.shelf.open, false);
-        if open {
-            cx.notify();
-        }
-        open
     }
 
     /// The active list's selection goes on the shelf; it flies from the cursor item to the shelf.
@@ -185,71 +325,6 @@ impl Root {
             crate::shelf::Started::AlreadyThere => self.show_message(t("shelf.all_here").to_owned(), false, cx),
             crate::shelf::Started::Nothing => self.show_message(t("shelf.nothing").to_owned(), true, cx),
         }
-    }
-
-    /// A file drag moved over the window (`takes`: the shelf could take its items): the drop zone follows.
-    pub(super) fn shelf_drag_moved(&mut self, takes: bool, cx: &mut Context<Self>) {
-        if self.shelf.dragging != takes {
-            self.shelf.dragging = takes;
-            cx.notify();
-        }
-    }
-
-    /// Called while rendering: the shelf checks its items after finished operations, a drag that ended hides the
-    /// drop zone, and the flyout closes while the shelf is pinned.
-    pub(super) fn sync_shelf(&mut self, cx: &mut Context<Self>) {
-        crate::shelf::follow_operations(cx);
-        if self.shelf.dragging && !cx.has_active_drag() {
-            self.shelf.dragging = false;
-        }
-        if pinned(cx) {
-            self.shelf.open = false;
-        }
-    }
-
-    /// The command bar's shelf button: the count of items on it, the flyout on a click, files dropped on it go
-    /// on the shelf.
-    pub(super) fn shelf_button(&self, p: &'static Palette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let count = crate::shelf::get(cx).len();
-        let checked = self.shelf.open || pinned(cx);
-        let item = Item::icon("shelf", Glyph::Shelf).checked(checked).tooltip(toolbar::tooltip(
-            t("shelf.title"),
-            Some(Cmd::ShowShelf),
-            cx,
-        ));
-        let spot = self.shelf.button.clone();
-        let scale = self.badge_scale(window, cx);
-        let badge = (count > 0).then(|| {
-            let on_accent = if p.dark { gpui::black() } else { gpui::white() };
-            let size = m::SHELF_BADGE * scale;
-            div()
-                .absolute()
-                .top(px(1.0 - (size - m::SHELF_BADGE) / 2.0))
-                .right(px(1.0 - (size - m::SHELF_BADGE) / 2.0))
-                .min_w(px(size))
-                .h(px(size))
-                .px(px(4.0 * scale))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded_full()
-                .bg(p.accent)
-                .text_color(on_accent)
-                .text_size(px(m::SHELF_BADGE_FONT * scale))
-                .child(if count > 99 { "99+".to_owned() } else { count.to_string() })
-        });
-        let el = toolbar::button(item, p)
-            .relative()
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|root, _: &MouseDownEvent, window, cx| {
-                    cx.stop_propagation();
-                    root.run_command(Cmd::ShowShelf, window, cx);
-                }),
-            )
-            .children(badge)
-            .child(canvas(move |b, _, _| spot.set(Some(b)), |_, _, _, _| {}).absolute().inset_0());
-        crate::drop::shelf_target(el, mix(p.layer, p.accent, 0.3)).into_any_element()
     }
 
     /// The open flyout under the button (on the right below the bars when the command bar is hidden); hidden while
@@ -294,54 +369,11 @@ impl Root {
                 if spot.get().is_some_and(|b| b.contains(&e.position)) {
                     return;
                 }
-                root.close_shelf_flyout(cx);
+                root.shelf.close_flyout(cx);
             }))
             .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
             .child(self.shelf.view.clone());
         Some(deferred(flyout).with_priority(1).into_any_element())
-    }
-
-    /// While files are dragged: a zone at the list's upper right (under the button) that puts them on the shelf.
-    /// Not while the shelf is pinned (its panel takes drops itself).
-    pub(super) fn shelf_drop_zone(
-        &mut self,
-        p: &'static Palette,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        let show = self.shelf.dragging && !pinned(cx);
-        let now = crate::anim::now();
-        let duration = crate::anim::duration(m::MOTION_MOVE, &Shared::get(cx).settings);
-        self.shelf.zone.set(if show { 1.0 } else { 0.0 }, now, duration);
-        let shown = self.shelf.zone.get(now, duration);
-        if self.shelf.zone.is_moving(now, duration) {
-            crate::anim::request_frame(window, cx);
-        }
-        if shown <= 0.001 {
-            return None;
-        }
-        let zone = div()
-            .id("shelf-zone")
-            .occlude()
-            .absolute()
-            .top(px(8.0 + (shown - 1.0) * m::SHELF_ZONE_HEIGHT))
-            .right(px(8.0))
-            .w(px(m::SHELF_ZONE_WIDTH))
-            .h(px(m::SHELF_ZONE_HEIGHT))
-            .opacity(shown)
-            .flex()
-            .items_center()
-            .justify_center()
-            .gap(px(m::ICON_GAP))
-            .rounded(px(m::RADIUS_OVERLAY as f32))
-            .bg(p.popup)
-            .border_2()
-            .border_dashed()
-            .border_color(mix(p.divider, p.accent, 0.6))
-            .shadow_md()
-            .child(toolbar::glyphs::icon(Glyph::Shelf, p.accent, false))
-            .child(t("shelf.drop_label"));
-        Some(crate::drop::shelf_target(zone, mix(p.popup, p.accent, 0.22)).into_any_element())
     }
 }
 

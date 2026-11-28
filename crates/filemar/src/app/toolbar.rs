@@ -223,7 +223,7 @@ impl Root {
             self.drop_down("shell_menu", shell_menu, DropDown::Menu(Menu::Shell), None, p, cx)
                 .min_w(px(m::TOOL_CHEVRON + 8.0)),
         );
-        right = right.child(toolbar::divider(p)).child(self.shelf_button(p, window, cx));
+        right = right.child(toolbar::divider(p)).child(self.shelf.button(p, window, cx));
         let gear = Item::icon("settings", Glyph::Gear).tooltip(toolbar::tooltip(
             t("toolbar.settings"),
             Some(Cmd::Settings),
