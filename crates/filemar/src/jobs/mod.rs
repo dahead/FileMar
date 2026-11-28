@@ -88,7 +88,7 @@ impl JobsView {
     /// Runs `f` on the selected job (a live one; records of finished jobs ignore it).
     fn on_selected(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut Operations, u64)) -> bool {
         let Some(id) = self.selected else { return false };
-        let live = Operations::get(cx).tasks.iter().any(|t| t.id == id && !t.is_finished());
+        let live = Operations::get(cx).tasks().iter().any(|t| t.id() == id && !t.is_finished());
         if live {
             cx.update_global::<Operations, _>(|ops, _| f(ops, id));
         }
@@ -98,11 +98,11 @@ impl JobsView {
     /// The bar on top: what is going on, and the buttons that act on every job.
     fn bar(&self, p: &Palette, cx: &App) -> impl IntoElement {
         let ops = Operations::get(cx);
-        let summary = div().flex_1().min_w_0().truncate().text_color(p.text_secondary).child(ops.summary());
-        let all_paused = ops.any_pausable() && ops.all_paused();
+        let summary = div().flex_1().min_w_0().truncate().text_color(p.text_secondary).child(ops.tasks().summary());
+        let all_paused = ops.tasks().any_pausable() && ops.tasks().all_paused();
         let pause_label = if all_paused { t("ops.resume_all") } else { t("ops.pause_all") };
-        let finished = ops.tasks.iter().any(Task::is_finished) || !ops.history.is_empty();
-        let active = ops.active_count() > 0;
+        let finished = ops.tasks().iter().any(Task::is_finished) || !ops.history().is_empty();
+        let active = ops.tasks().active_count() > 0;
         div()
             .flex()
             .flex_none()
@@ -116,7 +116,7 @@ impl JobsView {
             .child(row::bar_button(
                 "jobs-pause-all",
                 pause_label,
-                ops.any_pausable(),
+                ops.tasks().any_pausable(),
                 p,
                 Operations::pause_or_resume_all,
             ))
@@ -137,8 +137,8 @@ impl Render for JobsView {
         let reduced = Shared::get(cx).settings().reduce_motion == filemar_core::settings::ReduceMotion::On;
         let focused = self.focus.is_focused(window);
         let ops = Operations::get(cx);
-        let (live, done): (Vec<&Task>, Vec<&Task>) = ops.tasks.iter().partition(|t| !t.is_finished());
-        let mut children = Vec::with_capacity(ops.tasks.len() + ops.history.len() + 2);
+        let (live, done): (Vec<&Task>, Vec<&Task>) = ops.tasks().iter().partition(|t| !t.is_finished());
+        let mut children = Vec::with_capacity(ops.tasks().iter().len() + ops.history().len() + 2);
         self.order.clear();
         let view = cx.entity();
         let ctx = row::RowCtx { p, reduced, focused, selected: self.selected, selection: &self.selection, view };
@@ -146,20 +146,20 @@ impl Render for JobsView {
             children.push(row::section(t("jobs.running_waiting"), p).into_any_element());
         }
         for task in live {
-            self.order.push((task.id, children.len()));
+            self.order.push((task.id(), children.len()));
             children.push(row::task_row(task, &ctx, cx));
         }
-        if !done.is_empty() || !ops.history.is_empty() {
+        if !done.is_empty() || !ops.history().is_empty() {
             children.push(row::section(t("jobs.finished"), p).into_any_element());
         }
         // Newest first, like the records after them.
         let mut done = done;
-        done.sort_by_key(|t| std::cmp::Reverse(t.finished_at));
+        done.sort_by_key(|t| std::cmp::Reverse(t.progress().finished_at()));
         for task in done {
-            self.order.push((task.id, children.len()));
+            self.order.push((task.id(), children.len()));
             children.push(row::task_row(task, &ctx, cx));
         }
-        for record in &ops.history {
+        for record in ops.history().iter() {
             self.order.push((record.id, children.len()));
             children.push(row::record_row(record, &ctx));
         }

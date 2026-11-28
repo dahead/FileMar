@@ -193,6 +193,8 @@ static filemar::commands::table::INDEX the command table's index, built once fro
 static filemar::commands::table::MISSING the constant answer for an id not in the table
 static filemar::commands::table::TRASH_NAME UI-thread-only cache: the trash's name, set once at the start, read by labels that have no context
 static filemar::commands::table::UNAVAILABLE UI-thread-only cache: the platform's missing commands, set once at the start, read without a context
+static filemar::ops::progress::EPOCH UI-thread-only cache: the indeterminate bar's clock origin, read by its paint code that has no context
+static filemar::ops::progress::MOVING the UI thread's "a bar painted this frame still moves", from the bars' paint to the window's frame request (thread-local)
 static filemar::notice::SENDER the message channel, set once by the UI thread, used by every worker thread that tells the user something
 static filemar::theme::UI_FONT UI-thread-only cache: the UI font, set once at the start, read by paint code that has no context
 static filemar::theme::mono::FAMILY UI-thread-only cache: the monospace font found on the first paint, read by paint code
@@ -205,8 +207,8 @@ static filemar::widgets::wheel_zoom::REST the UI thread's wheel movement not yet
 # Clean areas: migrated, so a finding there fails even if the baseline has it.
 clean filemar_platform
 clean filemar_remote
-# The app's modules without findings: the base modules (since M6 all but widgets) and shared, network, places,
-# watch, launch, shelf, command_menu and windows.
+# The app's modules without findings: the base modules (since M6 all but widgets), the services migrated in M6
+# (ops, …) and shared, network, places, watch, launch, shelf, command_menu and windows.
 clean filemar::allocator
 clean filemar::anim
 clean filemar::command_menu
@@ -215,6 +217,7 @@ clean filemar::format
 clean filemar::glyphs
 clean filemar::keys
 clean filemar::notice
+clean filemar::ops
 clean filemar::persist
 clean filemar::theme
 clean filemar::trace

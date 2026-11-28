@@ -19,7 +19,7 @@ const CANCEL_WAIT: Duration = Duration::from_secs(3);
 
 /// Quits – unless file operations run: then window `from` (or the most recent one) asks what to do.
 pub(super) fn try_exit(from: Option<WindowHandle<Root>>, cx: &mut App) {
-    let running = crate::ops::Operations::get(cx).active_count();
+    let running = crate::ops::Operations::get(cx).tasks().active_count();
     if running == 0 {
         quit(cx);
         return;
@@ -45,7 +45,7 @@ pub(super) fn cancel_and_quit(cx: &mut App) {
     let until = std::time::Instant::now() + CANCEL_WAIT;
     cx.spawn(async move |cx| {
         loop {
-            let done = cx.update(|cx| crate::ops::Operations::get(cx).active_count() == 0);
+            let done = cx.update(|cx| crate::ops::Operations::get(cx).tasks().active_count() == 0);
             if done || std::time::Instant::now() >= until {
                 cx.update(quit);
                 return;
@@ -69,7 +69,7 @@ pub(super) fn exit_when_done(cx: &mut App) {
         loop {
             let (done, stalled) = cx.update(|cx| {
                 let ops = crate::ops::Operations::get(cx);
-                (ops.active_count() == 0, ops.stalled())
+                (ops.tasks().active_count() == 0, ops.tasks().stalled())
             });
             if done {
                 cx.update(quit);

@@ -146,7 +146,7 @@ pub(crate) fn follow_operations(cx: &mut App) {
     if get(cx).is_empty() {
         return;
     }
-    let finished = cx.try_global::<crate::ops::Operations>().map_or(0, |o| o.finished);
+    let finished = cx.try_global::<crate::ops::Operations>().map_or(0, |o| o.handover().finished());
     let seen = cx.try_global::<Status>().and_then(|s| s.seen_finished);
     if seen != Some(finished) {
         check(cx);
@@ -159,7 +159,7 @@ pub(crate) fn check(cx: &mut App) {
     if !cx.has_global::<Status>() {
         cx.set_global(Status::default());
     }
-    let finished = cx.try_global::<crate::ops::Operations>().map_or(0, |o| o.finished);
+    let finished = cx.try_global::<crate::ops::Operations>().map_or(0, |o| o.handover().finished());
     let busy = cx.update_global::<Status, _>(|s, _| {
         s.seen_finished = Some(finished);
         if s.running {

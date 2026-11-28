@@ -41,7 +41,7 @@ impl Root {
     /// The user wants to quit (menu, shortcut, last window closed): quits, or asks first while file operations run
     /// ("Quit when finished" or "Cancel and quit").
     pub(crate) fn request_exit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let running = crate::ops::Operations::get(cx).active_count();
+        let running = crate::ops::Operations::get(cx).tasks().active_count();
         let process = crate::window_list::process(cx);
         if running == 0 {
             process.quit(cx);

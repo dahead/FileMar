@@ -4,7 +4,7 @@
 //! the decision: Replace (the default button), Skip, Keep both, and "For all remaining conflicts".
 
 use super::look;
-use super::task::{Compare, PendingConflict};
+use super::task_conflicts::{Compare, PendingConflict};
 use super::{Operations, Task};
 use crate::format;
 use crate::theme::{Palette, metrics as m, mix};
@@ -20,7 +20,7 @@ use gpui::{
 use std::path::Path;
 
 pub(crate) fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElement {
-    let c = &pending.conflict;
+    let c = pending.conflict();
     let name = c.target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let folder = c.target.parent().and_then(Path::file_name).map(|n| n.to_string_lossy().into_owned());
     let sentence = match &folder {
@@ -44,22 +44,22 @@ pub(crate) fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElemen
                 return;
             }
             super::with_task(id, cx, |task: &mut Task| {
-                if task.conflict.as_ref().is_some_and(|c| c.conflict.target == *shown) {
+                if task.conflicts().pending().is_some_and(|c| c.conflict().target == *shown) {
                     task.decide(resolution);
                 }
             })
         }
     };
     let both = t("ops.keep_existing_file_save");
-    let all = checkbox(("conflict-all", id), pending.for_all, t("ops.all_remaining_conflicts"), p).passive().on_click(
-        move |_, _, cx| {
+    let all = checkbox(("conflict-all", id), pending.for_all(), t("ops.all_remaining_conflicts"), p)
+        .passive()
+        .on_click(move |_, _, cx| {
             super::with_task(id, cx, |task| {
-                if let Some(c) = &mut task.conflict {
-                    c.for_all = !c.for_all;
+                if let Some(c) = task.conflicts_mut().pending_mut() {
+                    c.toggle_for_all();
                 }
             })
-        },
-    );
+        });
     let actions = div()
         .flex()
         .flex_wrap()
@@ -139,16 +139,17 @@ fn side(
 /// "Both 38.2 MB · Compare contents", then the result in plain words.
 fn same_size(id: u64, pending: &PendingConflict, p: &Palette) -> impl IntoElement {
     let mut size = String::new();
-    format::size_human(pending.conflict.source_meta.size, &mut size);
+    format::size_human(pending.conflict().source_meta.size, &mut size);
     let row = look::sub(p).child(tf!("ops.both", size)).child("·");
-    match &pending.compare {
+    match pending.compare() {
         Compare::None => row.child(
             look::link(("conflict-compare", id), t("ops.compare_contents"), p)
                 .tooltip(Tooltip::text(t("ops.compare_both_files_byte")))
                 .on_click(move |_, _, cx| {
                     cx.update_global::<Operations, _>(|ops, _| {
                         let wake = ops.wake().clone();
-                        if let Some(c) = ops.task_mut(id).and_then(|t| t.conflict.as_mut()) {
+                        let task = ops.tasks_mut().iter_mut().find(|t| t.id() == id);
+                        if let Some(c) = task.and_then(|t| t.conflicts_mut().pending_mut()) {
                             c.start_compare(&wake);
                         }
                         // The poll task runs while the comparison does.

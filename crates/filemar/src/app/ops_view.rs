@@ -39,11 +39,11 @@ impl Root {
     /// for the right end of the status bar; a click shows the cards again.
     pub(super) fn ops_status(&self, p: &Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
         let ops = Operations::get(cx);
-        let active = ops.active_count();
-        if active == 0 && ops.error_count() == 0 {
+        let active = ops.tasks().active_count();
+        if active == 0 && ops.tasks().error_count() == 0 {
             return None;
         }
-        let color = if ops.any_conflict() || active == 0 { look::warn(p) } else { p.text_secondary };
+        let color = if ops.tasks().any_conflict() || active == 0 { look::warn(p) } else { p.text_secondary };
         let summary = div()
             .id("ops-status")
             .flex()
@@ -53,9 +53,15 @@ impl Root {
             .cursor_pointer()
             .tooltip(Tooltip::text(t("jobs.show_all_tip")))
             .on_click(cx.listener(|root, _, window, cx| root.show_jobs(window, cx)))
-            .child(div().min_w_0().truncate().text_color(color).child(ops.summary()));
+            .child(div().min_w_0().truncate().text_color(color).child(ops.tasks().summary()));
         let summary = if active > 0 {
-            let bar = progress::bar(&ops.total_glide, ops.is_indeterminate(), 4.0, p, Self::reduced_motion(cx));
+            let bar = progress::bar(
+                ops.tasks().total_glide(),
+                ops.tasks().is_indeterminate(),
+                4.0,
+                p,
+                Self::reduced_motion(cx),
+            );
             summary.child(div().flex_none().w(px(m::OPS_STATUS_BAR_WIDTH)).child(bar))
         } else {
             summary

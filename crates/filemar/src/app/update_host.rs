@@ -38,7 +38,7 @@ impl UpdateHost for SharedUpdates {
     }
 
     fn busy(&self, cx: &App) -> bool {
-        crate::ops::Operations::get(cx).active_count() > 0
+        crate::ops::Operations::get(cx).tasks().active_count() > 0
     }
 
     fn check_now(&self, cx: &mut App) {

@@ -2,8 +2,8 @@
 //! [`MAX_HISTORY`]). A task becomes a record when it leaves the operation list (its card expired, was closed or
 //! "Remove finished" ran); its errors stay with it, so the jobs view can still show and copy them.
 
+use super::Task;
 use super::look::Icon;
-use super::{Operations, Task};
 use filemar_i18n::t;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -53,18 +53,19 @@ impl JobRecord {
             0 => Ending::Done,
             n => Ending::Failed(n),
         };
-        let title = if task.is_cancelled() { task.running_title() } else { task.title() };
+        let text = task.text();
+        let title = if task.is_cancelled() { &text.running } else { task.title() };
         JobRecord {
-            id: task.id,
-            icon: task.icon,
+            id: task.id(),
+            icon: text.icon,
             title: title.to_owned(),
-            detail: task.detail.clone(),
+            detail: text.detail.clone(),
             ending,
-            ended: ended_at(task.finished_at.unwrap_or(now), now),
-            took: task.elapsed(),
-            bytes: task.snapshot.done_bytes,
-            errors_text: task.errors_text.clone(),
-            compare: task.compare_result().and(task.compare.clone()),
+            ended: ended_at(task.progress().finished_at().unwrap_or(now), now),
+            took: task.progress().elapsed(),
+            bytes: task.progress().snapshot().done_bytes,
+            errors_text: task.ended().map(|e| e.errors_text.clone()).unwrap_or_default(),
+            compare: task.compare_result().and(text.compare.clone()),
             compare_summary: task.compare_result().map(|r| crate::compared::summary(r).into()),
         }
     }
@@ -86,33 +87,36 @@ fn ended_at(at: Instant, now: Instant) -> i64 {
     wall.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
 }
 
-impl Operations {
-    /// Removes the tasks `gone` picks; finished ones are kept as records for the jobs view.
-    pub(super) fn retire(&mut self, mut gone: impl FnMut(&Task) -> bool) {
-        let now = Instant::now();
-        let history = &mut self.history;
-        self.tasks.retain(|task| {
-            if !gone(task) {
-                return true;
-            }
-            if task.is_finished() {
-                push(history, JobRecord::of(task, now));
-            }
-            false
-        });
+/// The finished operations the jobs view lists, newest first.
+#[derive(Default)]
+pub(crate) struct OpHistory(VecDeque<JobRecord>);
+
+impl OpHistory {
+    /// Adds `record` as the newest; the oldest goes beyond [`MAX_HISTORY`], and only the newest [`KEPT_RESULTS`] keep
+    /// their comparison's result.
+    pub(super) fn push(&mut self, record: JobRecord) {
+        let history = &mut self.0;
+        if history.len() >= MAX_HISTORY {
+            history.pop_back();
+        }
+        history.push_front(record);
+        history.iter_mut().filter(|r| r.compare.is_some()).skip(KEPT_RESULTS).for_each(|r| r.compare = None);
     }
 
-    /// "Remove finished" of the jobs view: finished operations and the records go.
-    pub(crate) fn clear_finished(&mut self) {
-        self.retire(Task::is_finished);
-        self.history.clear();
+    pub(super) fn clear(&mut self) {
+        self.0.clear();
     }
-}
 
-fn push(history: &mut VecDeque<JobRecord>, record: JobRecord) {
-    if history.len() >= MAX_HISTORY {
-        history.pop_back();
+    /// The records, newest first.
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &JobRecord> {
+        self.0.iter()
     }
-    history.push_front(record);
-    history.iter_mut().filter(|r| r.compare.is_some()).skip(KEPT_RESULTS).for_each(|r| r.compare = None);
+
+    pub(crate) fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
 }

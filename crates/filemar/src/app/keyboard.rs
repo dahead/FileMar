@@ -14,7 +14,7 @@ impl Root {
             return;
         }
         // Text selected in an operation's card: Ctrl+C copies it (a click anywhere else drops the selection).
-        if crate::ops::Operations::get(cx).has_cards(&self.id)
+        if crate::ops::Operations::get(cx).tasks().cards(&self.id).next().is_some()
             && crate::widgets::selectable::handle_key(self.fops.selection(), e, cx)
         {
             cx.stop_propagation();

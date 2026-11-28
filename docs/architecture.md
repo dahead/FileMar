@@ -20,7 +20,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M6 after (c) the platform's failure static (part E, M6 notes); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
+Where to pick up: M6 after (d) `ops`, next `icons` (part E, M6 notes); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
 commit here and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
@@ -1150,6 +1150,20 @@ their other fields, so they are plain records; `allocator`, `anim`, `commands`, 
 `theme` and `trace` are clean areas, of the base modules only `widgets` is left (`TextInput`, `PopupMenu`, `Pen`).
 (c) The platform's failure static, which also holds the log sink since M5e, is `failure::FAILURE_AND_LOG` (type
 `Outlets`, a doc comment on each field), so its name says both.
+(d) `ops`: `Operations` (the global: start, queue, poll, card actions; 29 methods, 7 fields, in `operations.rs`)
+routes to `TaskList` (the operations in order with the counts, the overall bar and status line, and which window
+shows which card; the old `visible.rs` logic), `OpHistory` (the jobs view's records) and `Handover` (undo entries,
+refused messages, moved items and changed folders for the windows: `ops.handover()`, `ops.handover_mut()`). `Task`
+(29 fields → 11) owns `TaskProgress` (counters, snapshot, rate, bar, start and end), `TaskConflicts` (requests, the
+pending conflict with its comparison), `TaskCard` (window, wanted since, shown once, error list open) and an `Ended`
+record (outcome and error texts); its texts are the `TaskText` record. `Waiting` and `PendingConflict` have private
+fields. `mod.rs` is a facade (re-exports and the free functions `init`, `start`, `start_transfer`, `start_job`,
+`expire`); the poll task's `Wake` and interval are `ops::poll`, so the children no longer use their parent's items and
+the inner cycle of 5 is gone. The progress bars' two UI-thread statics are on the allow list; `ops` is a clean area.
+Order of effects that changed: the poll task's receiver comes from `Operations::new` instead of an `update_global`
+right after `set_global`, so the start sends one global notification less (before any operation exists); a task's
+"took long, show the card" check runs before its poll instead of after it (only a task that ends in that poll
+differs, and its end sets the wanted card anew, so the result is the same). Test plan: section 31.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

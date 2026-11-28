@@ -15,7 +15,6 @@ cycle filemar::list::scape 13
 cycle filemar::list::space 6
 cycle filemar::list::timeline 11
 cycle filemar::nav 2
-cycle filemar::ops 5
 cycle filemar::prefs 16
 cycle filemar::preview 7
 cycle filemar::runner 6
@@ -105,9 +104,6 @@ impl-outside filemar::Metro crates/filemar/src/list/metro/scan.rs 2
 impl-outside filemar::Metro crates/filemar/src/list/metro/states.rs 14
 impl-outside filemar::Metro crates/filemar/src/list/metro/stations.rs 6
 impl-outside filemar::Metro crates/filemar/src/list/metro/travel.rs 7
-impl-outside filemar::Operations crates/filemar/src/ops/history.rs 2
-impl-outside filemar::Operations crates/filemar/src/ops/queue.rs 10
-impl-outside filemar::Operations crates/filemar/src/ops/visible.rs 13
 impl-outside filemar::Plat crates/filemar/src/list/plat/act.rs 10
 impl-outside filemar::Plat crates/filemar/src/list/plat/auto.rs 4
 impl-outside filemar::Plat crates/filemar/src/list/plat/backpack.rs 5
@@ -278,12 +274,10 @@ mixed-fields filemar::ListCore 24
 mixed-fields filemar::Look 1
 mixed-fields filemar::LookState 5
 mixed-fields filemar::Marks 1
-mixed-fields filemar::Operations 6
 mixed-fields filemar::Order 1
 mixed-fields filemar::OsSwitch 2
 mixed-fields filemar::Painter 2
 mixed-fields filemar::Peers 3
-mixed-fields filemar::PendingConflict 3
 mixed-fields filemar::Picker 1
 mixed-fields filemar::PointerState 6
 mixed-fields filemar::Properties 10
@@ -298,14 +292,12 @@ mixed-fields filemar::Stacks 3
 mixed-fields filemar::Tab 12
 mixed-fields filemar::TabSessions 1
 mixed-fields filemar::Tabs 7
-mixed-fields filemar::Task 23
 mixed-fields filemar::TermSession 5
 mixed-fields filemar::TextInput 15
 mixed-fields filemar::Trail 1
 mixed-fields filemar::Tree 2
 mixed-fields filemar::ViewCx 1
 mixed-fields filemar::ViewState 10
-mixed-fields filemar::Waiting 2
 mixed-fields filemar::Windows 4
 mixed-fields filemar::dialogs::properties::Page 10
 mixed-fields filemar::drop::Drag 4
@@ -332,7 +324,6 @@ object-with-children filemar::Icons 4
 object-with-children filemar::JobsView 1
 object-with-children filemar::Library 6
 object-with-children filemar::Metro 11
-object-with-children filemar::Operations 12
 object-with-children filemar::Plat 25
 object-with-children filemar::PopupMenu 2
 object-with-children filemar::Properties 1
@@ -349,13 +340,11 @@ object-with-children filemar::Timeline 16
 object-with-children filemar::preview::Preview 9
 open-field-use filemar::BarState 26
 open-field-use filemar::NavBar 28
-open-field-use filemar::Operations 7
 open-field-use filemar::Properties 2
 open-field-use filemar::Sidebar 6
 open-field-use filemar::Tab 47
 open-field-use filemar::TabTerminals 15
 open-field-use filemar::Tabs 1
-open-field-use filemar::Task 2
 open-field-use filemar::TextInput 6
 open-field-use filemar::Tree 1
 open-field-use filemar::tabs::drag::Drag 4
@@ -370,11 +359,9 @@ open-object filemar::Effects 2
 open-object filemar::ImageView 3
 open-object filemar::ListCore 24
 open-object filemar::NavBar 5
-open-object filemar::Operations 6
 open-object filemar::OsSwitch 2
 open-object filemar::Painter 2
 open-object filemar::Peers 3
-open-object filemar::PendingConflict 3
 open-object filemar::Picker 1
 open-object filemar::PointerState 6
 open-object filemar::Properties 10
@@ -386,12 +373,10 @@ open-object filemar::Tab 12
 open-object filemar::TabSessions 1
 open-object filemar::TabTerminals 8
 open-object filemar::Tabs 7
-open-object filemar::Task 23
 open-object filemar::TermSession 5
 open-object filemar::TextInput 15
 open-object filemar::Tree 2
 open-object filemar::ViewStates 9
-open-object filemar::Waiting 2
 open-object filemar::list::calendar::scan::ScanState 1
 open-object filemar::list::fps::render::Canvas 5
 open-object filemar::list::metro::board::Board 4
@@ -414,8 +399,6 @@ static filemar::list::plat::sprites::SPRITES 1
 static filemar::list::prefetch::PREFETCHED 1
 static filemar::list::text::ELIDED 1
 static filemar::list::text::SCRATCH 1
-static filemar::ops::progress::EPOCH 1
-static filemar::ops::progress::MOVING 1
 static filemar::remote_files::ORPHANS 1
 static filemar::remote_files::POLLER 1
 static filemar::remote_files::WATCHED 1
@@ -449,7 +432,6 @@ type-fields filemar::Library 24
 type-fields filemar::ListCore 27
 type-fields filemar::ListInfo 19
 type-fields filemar::Metro 32
-type-fields filemar::Operations 13
 type-fields filemar::Plat 49
 type-fields filemar::Properties 14
 type-fields filemar::Root 21
@@ -458,7 +440,6 @@ type-fields filemar::Scape 37
 type-fields filemar::SettingsDialog 33
 type-fields filemar::Space 32
 type-fields filemar::Tab 13
-type-fields filemar::Task 29
 type-fields filemar::TermSession 13
 type-fields filemar::TextInput 17
 type-fields filemar::Timeline 37
@@ -474,7 +455,6 @@ type-methods filemar::Library 68
 type-methods filemar::ListCore 42
 type-methods filemar::ListInfo 37
 type-methods filemar::Metro 89
-type-methods filemar::Operations 53
 type-methods filemar::Plat 134
 type-methods filemar::Root 432
 type-methods filemar::Scape 125

@@ -728,3 +728,30 @@ marked (W).
   - [ ] `FILEMAR_TRACE=/tmp/trace.log`: the trace has the start steps and now also every logged line (a failed
     copy's notice, the platform's diagnostics).
   - [ ] Open a file from Recent files in the command palette – **opens** (its thread has a name now).
+
+## 31. The app's services and feature UIs (M6 of the architecture migration)
+
+Covers `2f779c64` … the M6 record commit, tag `done-arch-services`; bisect from `done-arch-app-base`. Nothing the
+user sees was meant to change; these are the paths whose wiring did. Linux first, then the Windows VM for the items
+marked (W).
+- Keys and menus (`2f779c64`):
+  - [ ] Settings › Shortcuts: give a command a new shortcut (Ctrl+Shift+Minus, Alt+Left), remove one, reset one –
+    **saved in `settings.toml` as before ("ctrl-shift--", "alt-left") and in effect after a restart**.
+  - [ ] Menu bar, item and folder context menus, a toolbar button's drop-down – **submenus and separators as
+    before** (View ▸ with the shown view checked).
+  - [ ] Arrow keys in number fields, sliders, the address bar's completion, menus; Tab in dialogs – **as before**.
+- File operations (`ops`, M6d):
+  - [ ] Copy a large folder: the card appears after 1.5 s with progress, rate and time left; Pause, Resume,
+    Cancel, ✕ (goes on in the background, status bar notice) – **as before**.
+  - [ ] Copy onto existing files: the conflict in the card (Replace, Skip, Keep both, "For all remaining"),
+    Compare contents on two files of the same size, a double click on Replace answers only once – **as before**.
+  - [ ] Two long copies onto the same drive: the second waits ("Waiting for …"), Start now, Hold, move up and down
+    in the jobs view, a small third job starts at once – **as before**.
+  - [ ] A copy with failed items (a read-only target): the card shows the count, Show list, Copy; the jobs view
+    lists it, also after the card is gone; Copy all errors in the summary card's ⋯ – **as before**.
+  - [ ] Undo on a finished card and with Ctrl+Z; a move recolors moved colored folders; lists showing changed
+    folders reload; a finished card goes after 5 s, but not while the pointer is on the cards – **as before**.
+  - [ ] Close the window that started a running copy – **its card shows up in another window when it needs a
+    decision or fails; no undo entry appears anywhere**.
+  - [ ] A copy into its own subfolder and a path from nowhere (a typed `foo://x`) – **refused with the message in
+    the status bar**.

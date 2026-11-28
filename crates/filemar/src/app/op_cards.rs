@@ -67,7 +67,7 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let ops = Operations::get(cx);
-        let count = ops.cards(&self.id).count();
+        let count = ops.tasks().cards(&self.id).count();
         // The jobs view shows every operation itself: no cards above it.
         if count == 0 || self.tabs.active_tab().is_jobs() {
             return None;
@@ -83,7 +83,7 @@ impl Root {
             (op, undo)
         });
         let ctx = CardCtx { p, reduced, selection: self.fops.selection(), undo };
-        let cards: Vec<AnyElement> = ops.cards(&self.id).map(|task| card::card(task, &ctx, cx)).collect();
+        let cards: Vec<AnyElement> = ops.tasks().cards(&self.id).map(|task| card::card(task, &ctx, cx)).collect();
         let column = div().flex().flex_col().items_center().gap(px(8.0)).max_w_full();
         if count < m::OPS_STACK_FROM {
             return Some(column.children(cards).into_any_element());
@@ -158,11 +158,11 @@ impl Root {
                     .flex_1()
                     .min_w_0()
                     .child(div().truncate().child(tf!("ops.file_operations", count)))
-                    .child(look::sub(p).child(card::summary_line(ops))),
+                    .child(look::sub(p).child(card::summary_line(ops.tasks()))),
             );
-        let active = ops.active_count() > 0;
-        let pause = ops.any_pausable().then(|| {
-            let label = if ops.all_paused() { t("ops.resume_all") } else { t("ops.pause_all") };
+        let active = ops.tasks().active_count() > 0;
+        let pause = ops.tasks().any_pausable().then(|| {
+            let label = if ops.tasks().all_paused() { t("ops.resume_all") } else { t("ops.pause_all") };
             look::button("ops-pause-all", label, false, p).on_click(|_, _, cx| {
                 cx.update_global::<Operations, _>(|ops, _| ops.pause_or_resume_all());
             })
@@ -181,7 +181,7 @@ impl Root {
         look::card(p)
             .child(header)
             .when(active, |d| {
-                let bar = progress::bar(&ops.total_glide, ops.is_indeterminate(), 4.0, p, reduced);
+                let bar = progress::bar(ops.tasks().total_glide(), ops.tasks().is_indeterminate(), 4.0, p, reduced);
                 d.child(look::indented().child(bar))
             })
             .into_any_element()
@@ -190,15 +190,18 @@ impl Root {
     /// ⋯ of the summary card: Cancel all, Copy all errors, Remove finished.
     fn open_ops_menu(&mut self, at: gpui::Point<gpui::Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let ops = Operations::get(cx);
-        let (active, errors, finished) =
-            (ops.active_count() > 0, ops.error_count() > 0, ops.tasks.iter().any(|t| t.is_finished()));
+        let (active, errors, finished) = (
+            ops.tasks().active_count() > 0,
+            ops.tasks().error_count() > 0,
+            ops.tasks().iter().any(|t| t.is_finished()),
+        );
         let entries = vec![
             MenuEntry::item(t("ops.cancel_all"), |_, cx| {
                 cx.update_global::<Operations, _>(|ops, _| ops.cancel_all());
             })
             .enabled(active),
             MenuEntry::item(t("ops.copy_all_errors"), |_, cx| {
-                let text = Operations::get(cx).all_errors_text();
+                let text = Operations::get(cx).tasks().all_errors_text();
                 cx.write_to_clipboard(ClipboardItem::new_string(text));
             })
             .enabled(errors),

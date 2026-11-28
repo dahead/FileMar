@@ -166,7 +166,7 @@ fn last_window_gone(cx: &mut App) {
     if !cx.windows().is_empty() || waiting {
         return;
     }
-    if crate::ops::Operations::get(cx).active_count() > 0 {
+    if crate::ops::Operations::get(cx).tasks().active_count() > 0 {
         exit::exit_when_done(cx);
     } else {
         exit::quit(cx);

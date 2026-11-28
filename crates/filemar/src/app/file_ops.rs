@@ -262,7 +262,7 @@ impl Root {
     pub(crate) fn init_file_ops(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         ops::init(cx);
         crate::sync::init(cx);
-        self.fops.seen_finished(Operations::get(cx).finished);
+        self.fops.seen_finished(Operations::get(cx).handover().finished());
         cx.observe_global_in::<Operations>(window, |root, window, cx| root.ops_changed(window, cx)).detach();
         cx.observe_global::<ops::clip::CutMark>(|_, cx| cx.notify()).detach();
     }
@@ -272,18 +272,17 @@ impl Root {
         let id = self.id.clone();
         let ops = Operations::get(cx);
         let (finished, has_undo, wants, moved, refused) = (
-            ops.finished,
-            ops.has_undo_for(&id),
-            ops.wants_cards(&id),
-            !ops.moved.is_empty(),
-            ops.has_refused_for(&id),
+            ops.handover().finished(),
+            ops.handover().has_undo_for(&id),
+            ops.tasks().wants_cards(&id),
+            ops.handover().has_moved(),
+            ops.handover().has_refused_for(&id),
         );
         // The folder watcher brings the changes into the lists (server folders are read again); search results
         // check on a worker which hits are gone (results are not watched); the landscape scans its subfolders again
         // when one of them changed (the watcher sees only the shown folder).
         if let Some(seen) = self.fops.seen_finished(finished) {
-            let changed: Vec<PathBuf> =
-                Operations::get(cx).changed.iter().filter(|(seq, _)| *seq > seen).map(|(_, f)| f.clone()).collect();
+            let changed: Vec<PathBuf> = Operations::get(cx).handover().changed_since(seen);
             for list in self.all_lists() {
                 list.update(cx, |l, cx| {
                     l.recheck_results(&changed);
@@ -308,7 +307,7 @@ impl Root {
             }
         }
         if has_undo {
-            let entries = cx.update_global::<Operations, _>(|ops, _| ops.take_undo(&id));
+            let entries = cx.update_global::<Operations, _>(|ops, _| ops.handover_mut().take_undo(&id));
             for (entry, op) in entries {
                 // The target folder reloads with the results selected.
                 self.select_results(&entry, cx);
@@ -317,7 +316,7 @@ impl Root {
             }
         }
         if moved {
-            let moved = cx.update_global::<Operations, _>(|ops, _| std::mem::take(&mut ops.moved));
+            let moved = cx.update_global::<Operations, _>(|ops, _| ops.handover_mut().take_moved());
             Shared::change_settings_if(cx, |settings| {
                 let colored = !settings.folder_colors.is_empty();
                 for (from, to) in moved.iter().filter(|_| colored) {
@@ -334,7 +333,7 @@ impl Root {
             self.fops.open_stack();
         }
         if refused {
-            for text in cx.update_global::<Operations, _>(|ops, _| ops.take_refused(&id)) {
+            for text in cx.update_global::<Operations, _>(|ops, _| ops.handover_mut().take_refused(&id)) {
                 self.show_message(text, true, cx);
             }
         }

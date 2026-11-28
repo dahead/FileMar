@@ -1,98 +1,47 @@
-//! One operation as the UI sees it: its kind and drives, the job once it runs (until then it waits in the queue,
-//! `queue.rs`), its progress snapshot, transfer rate, a pending conflict with the optional content comparison, the
-//! outcome and undo step once it has finished, and which window shows its card.
+//! One operation as the UI sees it: its texts and drives, the job once it runs (until then it waits in the queue,
+//! `queue.rs`), its progress ([`TaskProgress`]), the conflicts the user decides ([`TaskConflicts`]), how it ended,
+//! and where its card is ([`TaskCard`]).
 
-use super::Wake;
-use super::look::Icon;
-use super::progress::Glide;
-use super::queue::Waiting;
+use super::queue::{SHOW_WAITING_AFTER, Waiting};
 use super::spec::TaskText;
+use super::task_card::TaskCard;
+use super::task_conflicts::TaskConflicts;
+use super::task_progress::TaskProgress;
 use filemar_core::job::Job;
 use filemar_core::undo::UndoEntry;
 use filemar_fs::control::Control;
-use filemar_fs::transfer::{
-    Conflict, ConflictRequest, Decision, OpOutcome, Phase, Progress, ProgressSnapshot, Resolution, same_content,
-};
-use filemar_fs::transfer::{JobKind, QueueState};
-use filemar_i18n::t;
+use filemar_fs::transfer::{ConflictRequest, JobKind, OpOutcome, QueueState, Resolution};
 use std::path::PathBuf;
-use std::sync::Arc;
-use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
+use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
-/// The transfer rate is re-measured after this long (longer = calmer numbers).
-const RATE_WINDOW: Duration = Duration::from_millis(1000);
+/// A running operation shows its card in its window after this long.
+const AUTO_SHOW_AFTER: Duration = Duration::from_millis(1500);
 
 pub(crate) struct Task {
-    pub(crate) id: u64,
-    /// Session id of the window that started the operation (its undo stack gets the result).
-    pub(crate) origin: String,
-    /// "Copying 3 items to “Documents”" while running, "Copied …" afterwards.
-    title_running: String,
-    title_done: String,
-    /// Where the items come from (and go to): the title's tooltip.
-    pub(crate) detail: String,
-    /// The line icon of its card.
-    pub(crate) icon: Icon,
-    pub(crate) kind: JobKind,
+    id: u64,
+    /// Session id of the window that started the operation (its undo stack gets the result; empty once it closed).
+    origin: String,
+    text: TaskText,
     /// The drives it uses (`filemar_fs::transfer::drive_key`).
-    pub(crate) drives: Vec<String>,
+    drives: Vec<String>,
     /// Not started yet: what starts it, and what it waits for.
-    pub(super) waiting: Option<Waiting>,
-    pub(crate) control: Control,
-    progress: Arc<Progress>,
+    waiting: Option<Waiting>,
+    control: Control,
     job: Option<Job>,
-    /// Conflicts the user decides (`None`: the operation's policy answers them).
-    conflicts: Option<Receiver<ConflictRequest>>,
-    pub(crate) conflict: Option<PendingConflict>,
-    pub(crate) outcome: Option<OpOutcome>,
-    /// The finished operation's undo step, until the operations hand it to the window.
-    pub(super) undo: Option<UndoEntry>,
-    /// Errors as "path: message" lines (copied), built once at the end.
+    progress: TaskProgress,
+    conflicts: TaskConflicts,
+    ended: Option<Ended>,
+    card: TaskCard,
+}
+
+/// How a finished operation ended.
+pub(crate) struct Ended {
+    pub(crate) outcome: OpOutcome,
+    /// Errors as "path: message" lines (copied).
     pub(crate) errors_text: String,
-    /// Errors as "name · message" lines (the list in the card, selectable), built once at the end.
+    /// Errors as "name · message" lines (the list in the card, selectable).
     pub(crate) errors_shown: String,
-    pub(crate) snapshot: ProgressSnapshot,
-    pub(crate) started: Instant,
-    pub(crate) finished_at: Option<Instant>,
-    rate: Rate,
-    /// The error list is expanded.
-    pub(crate) errors_open: bool,
-    /// Folders the operation changes (target and the sources' folders): lists showing them reload when it ends.
-    pub(crate) folders: Vec<PathBuf>,
-    /// The progress bar's shown value, gliding to the reported one.
-    pub(crate) glide: Glide,
-    /// The card was shown because the task took long (once per task).
-    pub(super) auto_shown: bool,
-    /// Since when the task wants its card to be shown (long-running, a new conflict, failed items), until a window
-    /// shows it.
-    pub(super) wants_card: Option<Instant>,
-    /// Session id of the window that shows the card (`None`: hidden, the status bar still counts the task).
-    pub(crate) card: Option<String>,
-    /// A comparison's result (set when it ends; "Details…" shows it).
-    pub(crate) compare: Option<crate::compared::SharedResult>,
-}
-
-/// A conflict waiting for the user's decision.
-pub(crate) struct PendingConflict {
-    pub(crate) conflict: Conflict,
-    reply: Sender<Decision>,
-    /// "Apply to all remaining conflicts" check box.
-    pub(crate) for_all: bool,
-    pub(crate) compare: Compare,
-}
-
-/// Content comparison of two files with the same size.
-pub(crate) enum Compare {
-    None,
-    Running(Control, Receiver<Result<bool, String>>),
-    Done(Result<bool, String>),
-}
-
-#[derive(Default)]
-struct Rate {
-    at: Option<(Instant, u64)>,
-    bytes_per_sec: f64,
 }
 
 impl Task {
@@ -104,59 +53,87 @@ impl Task {
         drives: Vec<String>,
         conflicts: Option<Receiver<ConflictRequest>>,
     ) -> Self {
-        let progress = Arc::new(Progress::default());
         if let Some(result) = &text.compare {
             crate::compared::register(id, result);
         }
         Self {
             id,
             origin,
-            title_running: text.running,
-            title_done: text.done,
-            detail: text.detail,
-            icon: text.icon,
-            kind: text.kind,
+            text,
             drives,
             waiting: None,
             control: Control::new(),
-            snapshot: progress.snapshot(),
-            progress,
             job: None,
-            conflicts,
-            conflict: None,
-            outcome: None,
-            undo: None,
-            errors_text: String::new(),
-            errors_shown: String::new(),
-            started: Instant::now(),
-            finished_at: None,
-            rate: Rate::default(),
-            errors_open: false,
-            folders: text.folders,
-            glide: Glide::default(),
-            auto_shown: false,
-            wants_card: None,
-            card: None,
-            compare: text.compare,
+            progress: TaskProgress::new(),
+            conflicts: TaskConflicts::new(conflicts),
+            ended: None,
+            card: TaskCard::default(),
         }
     }
 
-    /// The job runs from now on (it was just created, or its turn in the queue came).
-    pub(super) fn launch(&mut self, job: Job) {
-        self.waiting = None;
-        self.control = job.control().clone();
-        self.progress = job.progress().clone();
-        self.snapshot = job.progress().snapshot();
-        self.job = Some(job);
-        self.started = Instant::now();
-        self.rate = Rate::default();
+    pub(crate) fn id(&self) -> u64 {
+        self.id
     }
 
-    /// Its job could not start: it ends with `message` as its one error.
-    pub(super) fn fail(&mut self, message: String) {
+    /// Session id of the window that started it (empty: that window closed).
+    pub(crate) fn origin(&self) -> &str {
+        &self.origin
+    }
+
+    /// Its window closed: no window takes its undo entry.
+    pub(super) fn clear_origin(&mut self) {
+        self.origin.clear();
+    }
+
+    pub(crate) fn text(&self) -> &TaskText {
+        &self.text
+    }
+
+    pub(crate) fn drives(&self) -> &[String] {
+        &self.drives
+    }
+
+    pub(crate) fn progress(&self) -> &TaskProgress {
+        &self.progress
+    }
+
+    pub(crate) fn conflicts(&self) -> &TaskConflicts {
+        &self.conflicts
+    }
+
+    pub(super) fn conflicts_mut(&mut self) -> &mut TaskConflicts {
+        &mut self.conflicts
+    }
+
+    pub(crate) fn card(&self) -> &TaskCard {
+        &self.card
+    }
+
+    pub(super) fn card_mut(&mut self) -> &mut TaskCard {
+        &mut self.card
+    }
+
+    /// How it ended (`None` while it runs or waits).
+    pub(crate) fn ended(&self) -> Option<&Ended> {
+        self.ended.as_ref()
+    }
+
+    /// The job runs from now on (it was just created, or its turn in the queue came); a job that could not start ends
+    /// the task with the reason as its one error.
+    pub(super) fn launch(&mut self, job: std::io::Result<Job>) {
         self.waiting = None;
-        let error = filemar_fs::transfer::OpError { path: PathBuf::new(), message };
-        self.end(OpOutcome { errors: vec![error], ..OpOutcome::default() }, Instant::now());
+        match job {
+            Ok(job) => {
+                self.control = job.control().clone();
+                self.progress.restart(job.progress());
+                self.job = Some(job);
+            }
+            Err(e) => {
+                let message = filemar_i18n::tf!("ops.cannot_start_operation", e);
+                let error = filemar_fs::transfer::OpError { path: PathBuf::new(), message };
+                self.end(OpOutcome { errors: vec![error], ..OpOutcome::default() }, Instant::now());
+            }
+        }
     }
 
     /// Still in the queue: no worker yet.
@@ -164,70 +141,85 @@ impl Task {
         self.waiting.is_some()
     }
 
+    /// What it waits for in the queue.
+    pub(crate) fn waiting(&self) -> Option<&Waiting> {
+        self.waiting.as_ref()
+    }
+
+    pub(super) fn waiting_mut(&mut self) -> &mut Option<Waiting> {
+        &mut self.waiting
+    }
+
     /// The task as the queue sees it.
     pub(crate) fn queue_state(&self) -> QueueState {
         match &self.waiting {
             _ if self.is_finished() => QueueState::Finished,
-            Some(w) if w.held => QueueState::Held,
+            Some(w) if w.held() => QueueState::Held,
             Some(_) => QueueState::Waiting,
             None if self.control.is_paused() => QueueState::Paused,
             None => QueueState::Running,
         }
     }
 
-    /// The id of the job it waits for (`None`: it does not wait, or it is held).
-    pub(crate) fn waits_for(&self) -> Option<u64> {
-        self.waiting.as_ref().filter(|w| !w.held).and_then(|w| w.behind)
-    }
-
+    /// "Copying 3 items to “Documents”" while running, "Copied …" afterwards.
     pub(crate) fn title(&self) -> &str {
-        if self.is_finished() { &self.title_done } else { &self.title_running }
-    }
-
-    /// The title while it runs (also for a cancelled one: it did not do what the done title says).
-    pub(crate) fn running_title(&self) -> &str {
-        &self.title_running
+        if self.is_finished() { &self.text.done } else { &self.text.running }
     }
 
     pub(crate) fn is_finished(&self) -> bool {
-        self.outcome.is_some()
+        self.ended.is_some()
     }
 
     /// The result of a finished comparison.
     pub(crate) fn compare_result(&self) -> Option<&filemar_fs::compare::CompareResult> {
-        self.compare.as_ref().and_then(|r| r.get()).filter(|_| !self.is_cancelled())
+        self.text.compare.as_ref().and_then(|r| r.get()).filter(|_| !self.is_cancelled())
     }
 
     /// Ended by Cancel.
     pub(crate) fn is_cancelled(&self) -> bool {
-        self.outcome.as_ref().is_some_and(|o| o.cancelled)
-    }
-
-    /// How long it ran (until now while it runs).
-    pub(crate) fn elapsed(&self) -> Duration {
-        self.finished_at.unwrap_or_else(Instant::now).saturating_duration_since(self.started)
+        self.ended.as_ref().is_some_and(|e| e.outcome.cancelled)
     }
 
     /// Paused by the user; a waiting task is held (it neither starts nor blocks others).
     pub(crate) fn is_paused(&self) -> bool {
         match &self.waiting {
-            Some(w) => w.held,
+            Some(w) => w.held(),
             None => self.control.is_paused(),
         }
     }
 
     pub(crate) fn error_count(&self) -> usize {
-        self.outcome.as_ref().map_or(0, |o| o.errors.len())
+        self.ended.as_ref().map_or(0, |e| e.outcome.errors.len())
     }
 
-    /// Bytes per second while copying, once measured.
-    pub(crate) fn rate(&self) -> Option<f64> {
-        (self.rate.bytes_per_sec > 0.0 && self.snapshot.phase == Phase::Running && !self.is_paused())
-            .then_some(self.rate.bytes_per_sec)
+    /// Something for the poll task: it runs, it waits and was cancelled, counts or has its card still to come, or a
+    /// content comparison is pending.
+    pub(super) fn needs_poll(&self) -> bool {
+        let running = !self.is_finished() && !self.is_waiting();
+        let waiting = self
+            .waiting
+            .as_ref()
+            .is_some_and(|w| self.control.is_cancelled() || w.is_counting() || !self.card.auto_shown());
+        running || waiting || self.conflicts.is_comparing()
     }
 
-    /// Takes the progress, a new conflict and the outcome. Returns the outcome when the task has just finished.
-    pub(super) fn poll(&mut self, now: Instant) -> Option<&OpOutcome> {
+    /// A task running or waiting this long wants its card once (the user sees that it takes long or waits).
+    pub(super) fn show_card_if_long(&mut self, now: Instant) {
+        if self.card.auto_shown() {
+            return;
+        }
+        let long = match &self.waiting {
+            Some(w) => now.duration_since(w.since()) >= SHOW_WAITING_AFTER,
+            None => !self.is_finished() && now.duration_since(self.progress.started()) >= AUTO_SHOW_AFTER,
+        };
+        if long {
+            self.card.show_once(now);
+        }
+    }
+
+    /// Takes the progress, a new conflict and the outcome. `Some` when the task has just finished, with its undo step
+    /// for the window that started it.
+    pub(super) fn poll(&mut self, now: Instant) -> Option<Option<UndoEntry>> {
         if self.is_finished() {
             return None;
         }
@@ -240,76 +232,37 @@ impl Task {
             waiting.stop_count();
             self.waiting = None;
             self.end(OpOutcome { cancelled: true, ..OpOutcome::default() }, now);
-            return self.outcome.as_ref();
+            return Some(None);
         }
-        self.snapshot = self.progress.snapshot();
-        // While the totals are still counted the fraction means nothing yet (and the bar never moves back).
-        if !self.snapshot.indeterminate() {
-            self.glide.set(self.snapshot.fraction(), now);
-        }
-        self.measure_rate(now);
-        if let Some(c) = &mut self.conflict {
-            c.poll_compare();
-        } else if let Some(conflicts) = &self.conflicts {
-            match conflicts.try_recv() {
-                Ok(request) => {
-                    self.conflict = Some(PendingConflict {
-                        conflict: request.conflict,
-                        reply: request.reply,
-                        for_all: false,
-                        compare: Compare::None,
-                    });
-                    self.wants_card = Some(now);
-                }
-                Err(TryRecvError::Empty | TryRecvError::Disconnected) => {}
-            }
+        self.progress.poll(now);
+        if self.conflicts.poll() {
+            self.card.want(Some(now));
         }
         if !self.job.as_ref().is_some_and(Job::is_finished) {
             return None;
         }
         let result = self.job.take().map(Job::wait).unwrap_or_default();
-        self.undo = result.undo;
-        self.snapshot = self.progress.snapshot();
+        self.progress.refresh();
         self.end(result.outcome, now);
-        self.outcome.as_ref()
+        Some(result.undo)
     }
 
     /// Takes `outcome` as the end of the task.
     fn end(&mut self, outcome: OpOutcome, now: Instant) {
-        self.errors_text = outcome.errors_text();
-        self.errors_shown = shown_errors(&outcome);
-        self.conflict = None;
-        self.finished_at = Some(now);
+        let (errors_text, errors_shown) = (outcome.errors_text(), shown_errors(&outcome));
+        self.conflicts.clear();
+        self.progress.finish(now);
         // Failed items are shown even when the operation was quick or its card was hidden, and so is the answer of
         // a comparison.
-        let show = !outcome.errors.is_empty() || self.kind == JobKind::Compare;
-        self.wants_card = (!outcome.cancelled && show).then_some(now);
-        self.outcome = Some(outcome);
-    }
-
-    fn measure_rate(&mut self, now: Instant) {
-        let done = self.snapshot.done_bytes;
-        match self.rate.at {
-            Some((at, bytes)) if now.duration_since(at) >= RATE_WINDOW => {
-                let secs = now.duration_since(at).as_secs_f64();
-                let current = done.saturating_sub(bytes) as f64 / secs;
-                // Smooth, but follow real changes within a few seconds.
-                self.rate.bytes_per_sec = if self.rate.bytes_per_sec == 0.0 {
-                    current
-                } else {
-                    0.6 * self.rate.bytes_per_sec + 0.4 * current
-                };
-                self.rate.at = Some((now, done));
-            }
-            Some(_) => {}
-            None => self.rate.at = Some((now, done)),
-        }
+        let show = !outcome.errors.is_empty() || self.text.kind == JobKind::Compare;
+        self.card.want((!outcome.cancelled && show).then_some(now));
+        self.ended = Some(Ended { outcome, errors_text, errors_shown });
     }
 
     /// Pauses or resumes it; a waiting task is held or let go (the queue decides again, `Operations::toggle_pause`).
-    pub(crate) fn toggle_pause(&mut self) {
+    pub(super) fn toggle_pause(&mut self) {
         if let Some(w) = &mut self.waiting {
-            w.held = !w.held;
+            w.toggle_held();
             return;
         }
         if self.is_paused() {
@@ -317,25 +270,19 @@ impl Task {
         } else {
             self.control.pause();
         }
-        // Paused time does not count into the rate.
-        self.rate.at = None;
+        self.progress.restart_rate();
     }
 
     /// Cancels it; a waiting task ends with the next poll.
-    pub(crate) fn cancel(&mut self) {
+    pub(super) fn cancel(&mut self) {
         // Cancelling while a conflict waits: the dropped reply channel cancels the operation.
-        if let Some(c) = self.conflict.take() {
-            c.cancel_compare();
-        }
+        self.conflicts.drop_pending();
         self.control.cancel();
     }
 
     /// Answers the pending conflict.
-    pub(crate) fn decide(&mut self, resolution: Resolution) {
-        if let Some(c) = self.conflict.take() {
-            c.cancel_compare();
-            let _ = c.reply.send(Decision { resolution, for_all: c.for_all });
-        }
+    pub(super) fn decide(&mut self, resolution: Resolution) {
+        self.conflicts.decide(resolution);
     }
 }
 
@@ -357,45 +304,4 @@ fn shown_errors(outcome: &OpOutcome) -> String {
         out.push_str(&e.message);
     }
     out
-}
-
-impl PendingConflict {
-    /// Starts comparing the contents of both files on a worker (on this computer only).
-    pub(crate) fn start_compare(&mut self, wake: &Wake) {
-        if !self.conflict.local || !matches!(self.compare, Compare::None) {
-            return;
-        }
-        let control = Control::new();
-        let (tx, rx) = channel();
-        let (a, b, c, wake) =
-            (self.conflict.source.clone(), self.conflict.target.clone(), control.clone(), wake.clone());
-        let spawned = crate::worker::start("compare", move || {
-            let _ = tx.send(same_content(&a, &b, &c).map_err(|e| e.to_string()));
-            let _ = wake.unbounded_send(());
-        });
-        self.compare = match spawned {
-            Ok(_) => Compare::Running(control, rx),
-            Err(e) => Compare::Done(Err(e.to_string())),
-        };
-    }
-
-    pub(super) fn is_comparing(&self) -> bool {
-        matches!(self.compare, Compare::Running(..))
-    }
-
-    fn poll_compare(&mut self) {
-        if let Compare::Running(_, rx) = &self.compare {
-            match rx.try_recv() {
-                Ok(result) => self.compare = Compare::Done(result),
-                Err(TryRecvError::Disconnected) => self.compare = Compare::Done(Err(t("ops.comparison_failed").into())),
-                Err(TryRecvError::Empty) => {}
-            }
-        }
-    }
-
-    fn cancel_compare(&self) {
-        if let Compare::Running(control, _) = &self.compare {
-            control.cancel();
-        }
-    }
 }
