@@ -12,16 +12,26 @@ pub(crate) const MAX_SUGGESTIONS: usize = 10;
 #[derive(Default)]
 pub(crate) struct Completion {
     /// The folder whose subfolder names are in `names`.
-    pub(crate) dir: PathBuf,
-    pub(crate) names: Option<Arc<Vec<String>>>,
+    dir: PathBuf,
+    names: Option<Arc<Vec<String>>>,
     /// The folder being read.
-    pub(crate) pending: Option<PathBuf>,
+    pending: Option<PathBuf>,
     /// Full paths of the matching subfolders.
-    pub(crate) items: Vec<PathBuf>,
-    pub(crate) selected: Option<usize>,
+    items: Vec<PathBuf>,
+    selected: Option<usize>,
 }
 
 impl Completion {
+    /// Full paths of the matching subfolders.
+    pub(crate) fn items(&self) -> &[PathBuf] {
+        &self.items
+    }
+
+    /// The chosen suggestion's index.
+    pub(crate) fn selected(&self) -> Option<usize> {
+        self.selected
+    }
+
     /// Recomputes the suggestions for `text`; returns the folder to read when its names are not known yet.
     pub(crate) fn update(&mut self, text: &str, folder: &Path) -> Option<PathBuf> {
         self.items.clear();

@@ -1606,7 +1606,9 @@ module's lint allow goes; `nav` becomes a clean area. Test plan: section 31.
 
 As built (`nav`, M6o): the design above; `NavBar` 5 fields and 15 methods. The window's 28 uses are calls in the
 same order (`start_hold` clears the held flag before it keeps the new task, as the inline code did). `nav` has no
-findings and is a clean area. Test plan: section 31.
+findings and is a clean area; `91eaac9d` marked it clean while `Completion` still had five open fields (the check
+failed on it, unseen behind a pipe), fixed by the next commit: private fields read through `items` and `selected`.
+Test plan: section 31.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

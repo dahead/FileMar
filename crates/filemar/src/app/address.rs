@@ -108,7 +108,7 @@ impl Root {
         let completion = &edit.completion;
         let mut field = div().relative().flex_1().min_w_0().px(px(8.0)).child(edit.input.clone());
         let note = edit.note_for(edit.input.read(cx).text());
-        if !completion.items.is_empty() || note.is_some() || !edit.more.is_empty() {
+        if !completion.items().is_empty() || note.is_some() || !edit.more.is_empty() {
             let mut list = div()
                 .id("completion")
                 .occlude()
@@ -136,9 +136,9 @@ impl Root {
                     list.child(line(filemar_i18n::tn!("nav.more_paths_new_tabs", edit.more.len()), p.text_secondary));
                 list = list.children(edit.more.iter().take(5).map(|m| line(m.clone(), p.text_tertiary)));
             }
-            for (i, path) in completion.items.iter().enumerate() {
+            for (i, path) in completion.items().iter().enumerate() {
                 let target = path.clone();
-                let selected = completion.selected == Some(i);
+                let selected = completion.selected() == Some(i);
                 list = list.child(
                     div()
                         .id(("suggestion", i))

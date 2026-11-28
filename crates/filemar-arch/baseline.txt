@@ -279,7 +279,6 @@ object-with-children filemar::Space 9
 object-with-children filemar::Timeline 16
 open-object filemar::Chrome 3
 open-object filemar::CommandPalette 1
-open-object filemar::Completion 5
 open-object filemar::DeepSelection 1
 open-object filemar::Effects 2
 open-object filemar::ListCore 24
