@@ -5,6 +5,7 @@
 //! "Show more options" and Shift+right click open it.
 
 use super::Root;
+use crate::commands::key::Key;
 use crate::commands::{COMMANDS, Cmd, Command, fold};
 use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
@@ -164,7 +165,7 @@ impl Root {
         let k = &e.keystroke;
         let m = k.modifiers;
         let menu_key = k.key == "menu" && !m.shift && !m.control && !m.alt;
-        let shift_f10 = k.key == "f10" && m.shift && !m.control && !m.alt;
+        let shift_f10 = Key::of(k) == Some(Key::F10) && m.shift && !m.control && !m.alt;
         if !(menu_key || shift_f10) || self.fops.dialog.is_some() || super::keyboard::typing(window) {
             return false;
         }

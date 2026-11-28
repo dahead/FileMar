@@ -8,6 +8,7 @@
 
 use super::super::FileList;
 use super::Metro;
+use crate::commands::key::Key;
 use crate::list::view_cx::ViewMut;
 use filemar_core::metro::Orientation;
 use filemar_core::scape::scan::NONE;
@@ -36,7 +37,7 @@ impl Metro {
             return false;
         }
         let command = m.control || m.platform;
-        if ks.key == "tab" && !command {
+        if Key::of(ks) == Some(Key::Tab) && !command {
             let board = !m.shift;
             if self.board.rect.is_none() || self.board.focus == board {
                 return false; // on to the window's next pane
@@ -52,7 +53,7 @@ impl Metro {
         if self.board.has_keys() {
             return false;
         }
-        if ks.key == "escape" && !command && !m.shift {
+        if Key::of(ks) == Some(Key::Escape) && !command && !m.shift {
             if self.drop_picks() {
                 cx.notify();
                 return true;
@@ -60,7 +61,7 @@ impl Metro {
             return false;
         }
         self.sync_items(vcx);
-        if ks.key == "space" && command {
+        if Key::of(ks) == Some(Key::Space) && command {
             if let Some(s) = self.cursor_station() {
                 self.select(vcx, s, true, false);
                 vcx.core.keyboard_focus = true;
@@ -69,13 +70,13 @@ impl Metro {
             return true;
         }
         let top_down = self.orientation() == Orientation::TopDown;
-        let step = match (ks.key.as_str(), top_down) {
-            ("down", true) | ("right", false) => Step::Deeper,
-            ("up", true) | ("left", false) => Step::Up,
-            ("left", true) | ("up", false) => Step::Previous,
-            ("right", true) | ("down", false) => Step::Next,
-            ("pagedown" | "end", _) => Step::Terminus,
-            ("pageup" | "home", _) => Step::Top,
+        let step = match (Key::of(ks), top_down) {
+            (Some(Key::ArrowDown), true) | (Some(Key::ArrowRight), false) => Step::Deeper,
+            (Some(Key::ArrowUp), true) | (Some(Key::ArrowLeft), false) => Step::Up,
+            (Some(Key::ArrowLeft), true) | (Some(Key::ArrowUp), false) => Step::Previous,
+            (Some(Key::ArrowRight), true) | (Some(Key::ArrowDown), false) => Step::Next,
+            (Some(Key::PageDown | Key::End), _) => Step::Terminus,
+            (Some(Key::PageUp | Key::Home), _) => Step::Top,
             _ => return false,
         };
         if let Some(s) = self.step(step) {

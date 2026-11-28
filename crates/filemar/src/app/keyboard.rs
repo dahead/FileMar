@@ -33,14 +33,14 @@ impl Root {
         self.alt_used();
         let ks = &e.keystroke;
         let m = ks.modifiers;
-        let exact = |key: &str| ks.key == key && !m.control && !m.alt && !m.shift && !m.platform;
+        let exact = |key: Key| Key::of(ks) == Some(key) && !m.control && !m.alt && !m.shift && !m.platform;
         // Exactly F10 gives the menu bar the keyboard (Shift+F10 opens the context menu).
-        if exact("f10") {
+        if exact(Key::F10) {
             cx.stop_propagation();
             self.toggle_bar_keyboard(window, cx);
             return;
         }
-        if exact("escape") && self.menu_bar.open && !typing(window) {
+        if exact(Key::Escape) && self.menu_bar.open && !typing(window) {
             self.menu_bar.open = false;
             cx.stop_propagation();
             cx.notify();
@@ -48,7 +48,7 @@ impl Root {
         }
         // Ctrl+= zooms in as well (US layouts have "+" on Shift+=), while Zoom in keeps its default shortcut.
         let zoom_in = crate::commands::Cmd::Zoom(true);
-        if ks.key == "="
+        if Key::of(ks) == Some(Key::Equals)
             && m.control
             && !m.shift
             && !m.alt
@@ -62,7 +62,7 @@ impl Root {
             return;
         }
         // Tab / Shift+Tab move between the panes like F6; not while renaming (the shell keeps its Tab).
-        if ks.key == "tab" && !m.control && !m.alt && !m.platform && !self.renaming(cx) {
+        if Key::of(ks) == Some(Key::Tab) && !m.control && !m.alt && !m.platform && !self.renaming(cx) {
             cx.stop_propagation();
             self.cycle_focus(!m.shift, window, cx);
             return;

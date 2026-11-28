@@ -3,6 +3,7 @@
 
 use super::Root;
 use super::chrome::Overlay;
+use crate::commands::key::Key;
 use crate::tabs::group_name::dialog_card;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets;
@@ -41,9 +42,9 @@ impl Root {
         dialog_card(p)
             .id("confirm_close")
             .track_focus(&self.chrome.overlay_focus)
-            .on_key_down(cx.listener(|root, e: &KeyDownEvent, window, cx| match e.keystroke.key.as_str() {
-                "enter" if !widgets::focus::on_button(window) => root.confirm_close(true, window, cx),
-                "escape" => root.confirm_close(false, window, cx),
+            .on_key_down(cx.listener(|root, e: &KeyDownEvent, window, cx| match Key::of(&e.keystroke) {
+                Some(Key::Enter) if !widgets::focus::on_button(window) => root.confirm_close(true, window, cx),
+                Some(Key::Escape) => root.confirm_close(false, window, cx),
                 _ => {}
             }))
             .child(

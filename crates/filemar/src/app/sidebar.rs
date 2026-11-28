@@ -5,6 +5,7 @@
 //! splitter on its right edge that resizes it.
 
 use super::Root;
+use crate::commands::key::Key;
 use crate::glyphs::{self, Glyph};
 use crate::shared::Shared;
 use crate::sidebar::{Entry, Row, Section, SideAction};
@@ -422,10 +423,10 @@ impl Root {
             return;
         }
         let side = &mut self.chrome.sidebar;
-        match e.keystroke.key.as_str() {
+        match Key::of(&e.keystroke) {
             // Explorer: Right expands the highlighted folder, Left collapses it.
-            "right" | "left" => {
-                let open = e.keystroke.key == "right";
+            Some(Key::ArrowRight | Key::ArrowLeft) => {
+                let open = Key::of(&e.keystroke) == Some(Key::ArrowRight);
                 if let Some(row) = side.focused_row().cloned()
                     && (!open || self.expandable(&row))
                 {
@@ -433,12 +434,12 @@ impl Root {
                 }
             }
             // Enter is Open's key (`side_command_key`); Space opens too.
-            "enter" | "space" => {
+            Some(Key::Enter | Key::Space) => {
                 if let Some(row) = side.focused_row().cloned() {
                     self.run_on_row(crate::commands::Cmd::Open, row, window, cx);
                 }
             }
-            "escape" => {
+            Some(Key::Escape) => {
                 side.focus = None;
                 self.focus_list(window, cx);
             }

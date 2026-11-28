@@ -7,6 +7,7 @@ use super::FileList;
 use super::layout::Nav;
 use super::selection::row_of;
 use super::view::KeyUse;
+use crate::commands::key::Key;
 use crate::theme::metrics as m;
 use gpui::{Context, KeyDownEvent, Modifiers, Window};
 use std::time::{Duration, Instant};
@@ -57,16 +58,16 @@ impl FileList {
         let ks = &event.keystroke;
         let mods = ks.modifiers;
         let command = mods.control || mods.platform;
-        let nav = match ks.key.as_str() {
-            "up" => Nav::Up,
-            "down" => Nav::Down,
-            "left" => Nav::Left,
-            "right" => Nav::Right,
-            "pageup" => Nav::PageUp,
-            "pagedown" => Nav::PageDown,
-            "home" => Nav::Home,
-            "end" => Nav::End,
-            "space" if command && !mods.alt => {
+        let nav = match Key::of(ks) {
+            Some(Key::ArrowUp) => Nav::Up,
+            Some(Key::ArrowDown) => Nav::Down,
+            Some(Key::ArrowLeft) => Nav::Left,
+            Some(Key::ArrowRight) => Nav::Right,
+            Some(Key::PageUp) => Nav::PageUp,
+            Some(Key::PageDown) => Nav::PageDown,
+            Some(Key::Home) => Nav::Home,
+            Some(Key::End) => Nav::End,
+            Some(Key::Space) if command && !mods.alt => {
                 if let Some(item) = self.core.sel.cursor {
                     self.core.sel.toggle(item);
                     self.core.keyboard_focus = true;
@@ -75,11 +76,11 @@ impl FileList {
                 cx.stop_propagation();
                 return;
             }
-            "backspace" if !command && !mods.alt && !mods.shift => {
+            Some(Key::Backspace) if !command && !mods.alt && !mods.shift => {
                 cx.stop_propagation();
                 return self.go_up(cx);
             }
-            "escape" => {
+            Some(Key::Escape) => {
                 // Esc also reaches the window (closing quick look, stopping a search).
                 self.type_ahead.reset();
                 return;

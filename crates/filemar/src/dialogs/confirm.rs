@@ -4,6 +4,7 @@
 //! operation is still running"; build them with [`Confirm::open_files`], [`Confirm::close_tabs`] and
 //! [`Confirm::exit_while_busy`].
 
+use crate::commands::key::Key;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::{button, modal, primary_button};
@@ -111,13 +112,13 @@ impl Render for Confirm {
         modal::dialog_frame(self.width, p)
             .id("confirm")
             .track_focus(&self.focus)
-            .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| match e.keystroke.key.as_str() {
+            .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| match Key::of(&e.keystroke) {
                 // Enter on a focused button clicks that button.
-                "enter" if !focus::on_button(window) => {
+                Some(Key::Enter) if !focus::on_button(window) => {
                     cx.stop_propagation();
                     cx.emit(Chosen(this.default));
                 }
-                "escape" => {
+                Some(Key::Escape) => {
                     cx.stop_propagation();
                     cx.emit(Chosen(this.cancel_index()));
                 }

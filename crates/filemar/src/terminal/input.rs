@@ -6,6 +6,7 @@
 
 use super::TermSession;
 use super::view::Selection;
+use crate::commands::key::Key;
 use crate::widgets::drag;
 use filemar_core::terminal::input::{self as enc, Mods, MouseButton, MouseEvent};
 use filemar_core::terminal::{Modes, MouseMode};
@@ -18,11 +19,13 @@ use gpui::{
 /// and history scrolling), tab switching, the shell toggle and closing the window. Everything else goes to the shell.
 pub fn reserved(ks: &Keystroke) -> bool {
     let m = ks.modifiers;
-    let k = ks.key.as_str();
+    let key = Key::of(ks);
     m.platform
-        || (m.control && m.shift && !matches!(k, "c" | "v" | "pageup" | "pagedown"))
-        || (m.control && matches!(k, "tab" | "`" | "~" | "^" | "°" | "dead_circumflex"))
-        || (m.alt && k == "f4")
+        || (m.control && m.shift && !matches!(key, Some(Key::C | Key::V | Key::PageUp | Key::PageDown)))
+        || (m.control
+            && (matches!(key, Some(Key::Tab | Key::Backtick))
+                || matches!(ks.key.as_str(), "~" | "^" | "°" | "dead_circumflex")))
+        || (m.alt && key == Some(Key::F4))
 }
 
 fn mods(m: gpui::Modifiers) -> Mods {
@@ -30,31 +33,29 @@ fn mods(m: gpui::Modifiers) -> Mods {
 }
 
 /// GPUI key → terminal key. Plain characters come as text instead; AltGr (Ctrl+Alt on Windows) too.
-fn map_key(key: &str, m: gpui::Modifiers) -> Option<enc::Key> {
+fn map_key(ks: &Keystroke, m: gpui::Modifiers) -> Option<enc::Key> {
     use enc::Key as K;
-    Some(match key {
-        "enter" => K::Enter,
-        "tab" => K::Tab,
-        "backspace" => K::Backspace,
-        "escape" => K::Escape,
-        "up" => K::Up,
-        "down" => K::Down,
-        "left" => K::Left,
-        "right" => K::Right,
-        "home" => K::Home,
-        "end" => K::End,
-        "pageup" => K::PageUp,
-        "pagedown" => K::PageDown,
-        "insert" => K::Insert,
-        "delete" => K::Delete,
-        f if f.len() > 1 && f.starts_with('f') && f[1..].parse::<u8>().is_ok_and(|n| (1..=12).contains(&n)) => {
-            K::F(f[1..].parse().ok()?)
-        }
+    Some(match Key::of(ks) {
+        Some(Key::Enter) => K::Enter,
+        Some(Key::Tab) => K::Tab,
+        Some(Key::Backspace) => K::Backspace,
+        Some(Key::Escape) => K::Escape,
+        Some(Key::ArrowUp) => K::Up,
+        Some(Key::ArrowDown) => K::Down,
+        Some(Key::ArrowLeft) => K::Left,
+        Some(Key::ArrowRight) => K::Right,
+        Some(Key::Home) => K::Home,
+        Some(Key::End) => K::End,
+        Some(Key::PageUp) => K::PageUp,
+        Some(Key::PageDown) => K::PageDown,
+        Some(Key::Insert) => K::Insert,
+        Some(Key::Delete) => K::Delete,
+        Some(f) if f.is_function_key() => K::F(f.name()[1..].parse().ok()?),
         // Plain and Alt characters arrive as text; Ctrl+Alt is AltGr on Windows (text as well).
         _ if !m.control || m.alt => return None,
-        "space" => K::Char(' '),
-        k => {
-            let mut chars = k.chars();
+        Some(Key::Space) => K::Char(' '),
+        _ => {
+            let mut chars = ks.key.chars();
             match (chars.next(), chars.next()) {
                 (Some(c), None) => K::Char(c.to_ascii_lowercase()),
                 _ => return None,
@@ -103,22 +104,23 @@ impl TermSession {
         let has_selection = self.view.selection.is_some();
         let modes = self.modes();
         let mut out = Vec::new();
-        match ks.key.as_str() {
-            "c" if m.control && !m.alt && (m.shift || has_selection) => self.copy(cx),
-            "insert" if m.control && !m.shift && has_selection => self.copy(cx),
-            "v" if m.control && !m.alt => self.paste(cx),
-            "insert" if m.shift && !m.control => self.paste(cx),
-            "pageup" | "pagedown" if m.shift && !m.control && !m.alt => {
+        let key = Key::of(ks);
+        match key {
+            Some(Key::C) if m.control && !m.alt && (m.shift || has_selection) => self.copy(cx),
+            Some(Key::Insert) if m.control && !m.shift && has_selection => self.copy(cx),
+            Some(Key::V) if m.control && !m.alt => self.paste(cx),
+            Some(Key::Insert) if m.shift && !m.control => self.paste(cx),
+            Some(Key::PageUp | Key::PageDown) if m.shift && !m.control && !m.alt => {
                 let page = self.term().lines().saturating_sub(1).max(1);
                 let history = self.term().history_len();
-                self.view.scroll = if ks.key == "pageup" {
+                self.view.scroll = if key == Some(Key::PageUp) {
                     (self.view.scroll + page).min(history)
                 } else {
                     self.view.scroll.saturating_sub(page)
                 };
             }
-            key => {
-                if let Some(k) = map_key(key, m) {
+            _ => {
+                if let Some(k) = map_key(ks, m) {
                     enc::encode_key(k, mods(m), &modes, &mut out);
                 } else if m.alt && !m.control {
                     // Alt+character: ESC in front (the platform sends no text for Alt combinations).

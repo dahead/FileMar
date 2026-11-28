@@ -1,6 +1,7 @@
 //! "New tag" and "Edit tag": a tag's name and color in one step. The name is checked while typing (not empty, no
 //! comma, not taken by another tag); the button stays disabled with the reason below the field until it fits.
 
+use crate::commands::key::Key;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
@@ -113,7 +114,7 @@ impl Render for TagEdit {
         modal::dialog_frame(m::CONFIRM_WIDTH, p)
             .id("tag_edit")
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {
-                if e.keystroke.key == "escape" {
+                if Key::of(&e.keystroke) == Some(Key::Escape) {
                     cx.stop_propagation();
                     cx.emit(TagEditEvent::Cancel);
                 }

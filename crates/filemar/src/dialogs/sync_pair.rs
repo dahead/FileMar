@@ -3,6 +3,7 @@
 //! on the target, exclude patterns (one per line), and "Preview": a dry run on a worker that counts the files to send and to
 //! delete. Save stores the pair; the dialog checks the input while typing and names what is missing.
 
+use crate::commands::key::Key;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
@@ -231,7 +232,7 @@ impl Render for SyncPairDialog {
         modal::dialog_frame(m::CONFIRM_WIDTH + 140.0, p)
             .id("sync_pair")
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {
-                if e.keystroke.key == "escape" {
+                if Key::of(&e.keystroke) == Some(Key::Escape) {
                     cx.stop_propagation();
                     cx.emit(SyncPairEvent::Cancel);
                 }

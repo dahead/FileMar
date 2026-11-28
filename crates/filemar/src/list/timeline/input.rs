@@ -10,6 +10,7 @@ use super::super::geom::{V2, v2};
 use super::super::{FileList, ListEvent};
 use super::Hit;
 use super::Timeline;
+use crate::commands::key::Key;
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::shared::Shared;
 use crate::theme::timeline as tm;
@@ -305,15 +306,15 @@ impl Timeline {
         }
         let vertical = self.frame.vertical;
         // Along the axis (towers) or across it (segments): -1 back, +1 on.
-        let (along, across) = match (ks.key.as_str(), vertical) {
-            ("left", false) | ("up", true) => (-1, 0),
-            ("right", false) | ("down", true) => (1, 0),
-            ("down", false) | ("left", true) => (0, -1),
-            ("up", false) | ("right", true) => (0, 1),
-            ("pageup", _) => (-(self.page() as i64), 0),
-            ("pagedown", _) => (self.page() as i64, 0),
-            ("home", _) => (i64::MIN / 2, 0),
-            ("end", _) => (i64::MAX / 2, 0),
+        let (along, across) = match (Key::of(ks), vertical) {
+            (Some(Key::ArrowLeft), false) | (Some(Key::ArrowUp), true) => (-1, 0),
+            (Some(Key::ArrowRight), false) | (Some(Key::ArrowDown), true) => (1, 0),
+            (Some(Key::ArrowDown), false) | (Some(Key::ArrowLeft), true) => (0, -1),
+            (Some(Key::ArrowUp), false) | (Some(Key::ArrowRight), true) => (0, 1),
+            (Some(Key::PageUp), _) => (-(self.page() as i64), 0),
+            (Some(Key::PageDown), _) => (self.page() as i64, 0),
+            (Some(Key::Home), _) => (i64::MIN / 2, 0),
+            (Some(Key::End), _) => (i64::MAX / 2, 0),
             _ => return false,
         };
         let sky = &self.sky;

@@ -11,6 +11,7 @@
 use super::super::geom::V2;
 use super::super::{FileList, ListEvent};
 use super::Scape;
+use crate::commands::key::Key;
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::scape as sm;
 use filemar_core::listing::ItemIx;
@@ -94,18 +95,18 @@ impl Scape {
     ) -> bool {
         let m = ks.modifiers;
         let plain = !(m.control || m.platform || m.alt || m.shift);
-        if ks.key == "home" && plain {
+        if Key::of(ks) == Some(Key::Home) && plain {
             self.overview(vcx, cx);
             return true;
         }
-        if vcx.core.mode() == ViewMode::Fsn && plain && self.arrow_key(vcx, &ks.key, cx) {
+        if vcx.core.mode() == ViewMode::Fsn && plain && self.arrow_key(vcx, Key::of(ks), cx) {
             return true;
         }
-        if ks.key == "escape" && plain && self.roads.chosen.is_some() {
+        if Key::of(ks) == Some(Key::Escape) && plain && self.roads.chosen.is_some() {
             self.choose_road(vcx, None, cx);
             return true;
         }
-        if ks.key == "escape" && plain && !self.picked.is_empty() {
+        if Key::of(ks) == Some(Key::Escape) && plain && !self.picked.is_empty() {
             self.picked.clear();
             cx.notify();
             return true;

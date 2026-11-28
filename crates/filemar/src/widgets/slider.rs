@@ -3,6 +3,7 @@
 //! [`SliderEvent::Changed`] while dragging and [`SliderEvent::Committed`] when the value is final (release, click,
 //! key), so expensive work (saving the settings) waits for the end.
 
+use crate::commands::key::Key;
 use crate::theme::{Palette, metrics as m, mix};
 use gpui::{
     App, Bounds, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
@@ -130,13 +131,13 @@ impl Slider {
     }
 
     fn key_down(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let v = match e.keystroke.key.as_str() {
-            "left" | "down" => self.value - self.step,
-            "right" | "up" => self.value + self.step,
-            "home" => self.min,
-            "end" => self.max,
-            "pageup" => self.value + self.step * 4,
-            "pagedown" => self.value - self.step * 4,
+        let v = match Key::of(&e.keystroke) {
+            Some(Key::ArrowLeft | Key::ArrowDown) => self.value - self.step,
+            Some(Key::ArrowRight | Key::ArrowUp) => self.value + self.step,
+            Some(Key::Home) => self.min,
+            Some(Key::End) => self.max,
+            Some(Key::PageUp) => self.value + self.step * 4,
+            Some(Key::PageDown) => self.value - self.step * 4,
             _ => return,
         };
         cx.stop_propagation();

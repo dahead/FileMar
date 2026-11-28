@@ -2,6 +2,7 @@
 //! Commands only (Ctrl+Shift+P): the ready commands with their menu path and shortcut. Arrow keys move, Enter runs,
 //! Esc or a click outside closes. A typed path that exists as text ("~/x", "C:\x") can be opened directly.
 
+use crate::commands::key::Key;
 use crate::commands::{COMMANDS, Cmd, Command, Menu};
 use crate::shared::Shared;
 use crate::theme::{self, metrics as m, mix};
@@ -215,7 +216,7 @@ impl CommandPalette {
             InputEvent::Cancel => cx.emit(PaletteEvent::Closed),
             // Home and End stay the text field's.
             InputEvent::Key(key) => {
-                if let Some(mv) = Move::of_key(key) {
+                if let Some(mv) = Move::of_key(Key::from_name(key)) {
                     let rows = Rows::new(self.matches.len(), MAX_ROWS - 1);
                     self.selected = rows.step(Some(self.selected), mv).unwrap_or(0);
                 }

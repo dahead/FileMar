@@ -9,6 +9,7 @@ use super::super::FileList;
 use super::Scape;
 use super::arrive::names;
 use super::live::find_node;
+use crate::commands::key::Key;
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::scape as sm;
@@ -64,14 +65,14 @@ impl Scape {
     }
 
     /// An arrow key, Page Up or Page Down without modifiers; returns whether it was taken.
-    pub(super) fn arrow_key(&mut self, vcx: &mut ViewMut<'_>, key: &str, cx: &mut Context<FileList>) -> bool {
+    pub(super) fn arrow_key(&mut self, vcx: &mut ViewMut<'_>, key: Option<Key>, cx: &mut Context<FileList>) -> bool {
         let step = match key {
-            "left" => Step::Left,
-            "right" => Step::Right,
-            "up" => Step::Up,
-            "down" => Step::Down,
-            "pageup" => Step::LevelUp,
-            "pagedown" => Step::LevelDown,
+            Some(Key::ArrowLeft) => Step::Left,
+            Some(Key::ArrowRight) => Step::Right,
+            Some(Key::ArrowUp) => Step::Up,
+            Some(Key::ArrowDown) => Step::Down,
+            Some(Key::PageUp) => Step::LevelUp,
+            Some(Key::PageDown) => Step::LevelDown,
             _ => return false,
         };
         vcx.request(ListRequest::EndTypeAhead);

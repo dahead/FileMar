@@ -11,6 +11,7 @@ use super::super::geom::V2;
 use super::super::{FileList, ListEvent};
 use super::Calendar;
 use super::Spot;
+use crate::commands::key::Key;
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::theme::calendar as ts;
 use filemar_core::calendar::days::{self, Day};
@@ -136,16 +137,16 @@ impl Calendar {
         let counts = table.counts(self.kind);
         let Some((first, last)) = counts.bounds() else { return false };
         let cur = self.cursor.or(self.range.map(|r| r.1)).unwrap_or(last);
-        let next = match ks.key.as_str() {
-            "up" => cur - 1,
-            "down" => cur + 1,
-            "left" => cur - 7,
-            "right" => cur + 7,
-            "pageup" => days::add_months(cur, -1),
-            "pagedown" => days::add_months(cur, 1),
-            "home" => first,
-            "end" => last,
-            "escape" => {
+        let next = match Key::of(ks) {
+            Some(Key::ArrowUp) => cur - 1,
+            Some(Key::ArrowDown) => cur + 1,
+            Some(Key::ArrowLeft) => cur - 7,
+            Some(Key::ArrowRight) => cur + 7,
+            Some(Key::PageUp) => days::add_months(cur, -1),
+            Some(Key::PageDown) => days::add_months(cur, 1),
+            Some(Key::Home) => first,
+            Some(Key::End) => last,
+            Some(Key::Escape) => {
                 if self.drop_picks() {
                     cx.notify();
                 }

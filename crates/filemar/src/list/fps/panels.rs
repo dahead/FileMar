@@ -11,6 +11,7 @@ use super::super::text::{Align, Painter, Size};
 use super::Fps;
 use super::Overlay;
 use super::hud::key_label;
+use crate::commands::key::Key;
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::shared::Shared;
 use crate::theme::fps as tf;
@@ -110,9 +111,9 @@ impl Fps {
         if m.control || m.platform || m.alt {
             return false;
         }
-        let key = ks.key.as_str();
-        let action = Shared::get(cx).settings.fps.keys.action(key);
-        let close = key == "escape";
+        let action = Shared::get(cx).settings.fps.keys.action(&ks.key);
+        let key = Key::of(ks);
+        let close = key == Some(Key::Escape);
         match &mut self.overlay {
             Overlay::None => return false,
             Overlay::Automap => {
@@ -127,21 +128,21 @@ impl Fps {
                     self.overlay = Overlay::None;
                     self.drop(vcx, m.shift, cx);
                 }
-                _ if key == "delete" => self.empty_inventory(cx),
+                _ if key == Some(Key::Delete) => self.empty_inventory(cx),
                 _ => {}
             },
             Overlay::List(f) => {
                 let n = f.hits.len();
                 match key {
-                    "escape" => self.overlay = Overlay::None,
-                    "enter" => {
+                    Some(Key::Escape) => self.overlay = Overlay::None,
+                    Some(Key::Enter) => {
                         self.choose(vcx, None, cx);
                     }
-                    "up" => f.cursor = f.cursor.saturating_sub(1),
-                    "down" => f.cursor = (f.cursor + 1).min(n.saturating_sub(1)),
-                    "pageup" => f.cursor = f.cursor.saturating_sub(tf::LIST_ROWS),
-                    "pagedown" => f.cursor = (f.cursor + tf::LIST_ROWS).min(n.saturating_sub(1)),
-                    "backspace" => {
+                    Some(Key::ArrowUp) => f.cursor = f.cursor.saturating_sub(1),
+                    Some(Key::ArrowDown) => f.cursor = (f.cursor + 1).min(n.saturating_sub(1)),
+                    Some(Key::PageUp) => f.cursor = f.cursor.saturating_sub(tf::LIST_ROWS),
+                    Some(Key::PageDown) => f.cursor = (f.cursor + tf::LIST_ROWS).min(n.saturating_sub(1)),
+                    Some(Key::Backspace) => {
                         f.query.pop();
                         self.refresh_list(vcx, cx);
                     }

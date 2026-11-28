@@ -3,6 +3,7 @@
 //! reason while nothing changes.
 
 use super::batch_rename::{BatchRename, RenameOutcome};
+use crate::commands::key::Key;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{self, chip_group, error_color, label_column, warn_color};
@@ -23,12 +24,12 @@ impl Render for BatchRename {
         let frame = modal::dialog_frame(m::RENAME_DIALOG_WIDTH, p)
             .id("batch-rename")
             .track_focus(&self.focus)
-            .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| match e.keystroke.key.as_str() {
-                "escape" if !this.running => {
+            .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| match Key::of(&e.keystroke) {
+                Some(Key::Escape) if !this.running => {
                     cx.stop_propagation();
                     cx.emit(RenameOutcome::Cancelled);
                 }
-                "enter" if !crate::widgets::focus::on_button(window) => {
+                Some(Key::Enter) if !crate::widgets::focus::on_button(window) => {
                     cx.stop_propagation();
                     this.start(cx);
                 }

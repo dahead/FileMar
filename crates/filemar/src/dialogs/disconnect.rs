@@ -3,6 +3,7 @@
 //! "Disconnect" button each, and the servers "Connect to server" remembers with "Forget". The list follows the monitor and the settings while the dialog is open; nothing is
 //! asked again (a share disconnected by mistake is connected again from Network or "Connect to server").
 
+use crate::commands::key::Key;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::{self, controls, modal};
@@ -117,7 +118,7 @@ impl Render for Disconnect {
             .id("disconnect")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {
-                if matches!(e.keystroke.key.as_str(), "escape" | "enter") {
+                if matches!(Key::of(&e.keystroke), Some(Key::Escape | Key::Enter)) {
                     cx.stop_propagation();
                     cx.emit(DisconnectEvent::Close);
                 }

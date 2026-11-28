@@ -7,6 +7,7 @@
 use super::text_element::{CARET, scroll_for};
 use super::text_history::Edit;
 use super::text_input::{InputEvent, TextInput};
+use crate::commands::key::Key;
 use crate::theme::Palette;
 use gpui::{
     App, Bounds, ContentMask, Element, ElementId, ElementInputHandler, Entity, GlobalElementId, Hsla, KeyDownEvent,
@@ -105,22 +106,22 @@ impl TextInput {
     pub(super) fn area_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut gpui::Context<Self>) -> bool {
         let Some(rows) = self.area.as_ref().map(|a| a.rows as isize) else { return false };
         let m = e.keystroke.modifiers;
-        let key = e.keystroke.key.as_str();
+        let key = Key::of(&e.keystroke);
         if m.alt || m.platform {
             return false;
         }
         match key {
-            "enter" if m.control => cx.emit(InputEvent::Submit),
-            "enter" => self.edit(Edit::Typing, self.selected.clone(), "\n", cx),
-            "home" | "end" if !m.control => {
+            Some(Key::Enter) if m.control => cx.emit(InputEvent::Submit),
+            Some(Key::Enter) => self.edit(Edit::Typing, self.selected.clone(), "\n", cx),
+            Some(Key::Home | Key::End) if !m.control => {
                 let line = line_at(&self.content, self.cursor());
-                let to = if key == "home" { line.start } else { line.end };
+                let to = if key == Some(Key::Home) { line.start } else { line.end };
                 if m.shift { self.select_to(to, cx) } else { self.move_to(to, cx) }
             }
-            "up" if !m.control => self.move_lines(-1, m.shift, window, cx),
-            "down" if !m.control => self.move_lines(1, m.shift, window, cx),
-            "pageup" if !m.control => self.move_lines(-rows, m.shift, window, cx),
-            "pagedown" if !m.control => self.move_lines(rows, m.shift, window, cx),
+            Some(Key::ArrowUp) if !m.control => self.move_lines(-1, m.shift, window, cx),
+            Some(Key::ArrowDown) if !m.control => self.move_lines(1, m.shift, window, cx),
+            Some(Key::PageUp) if !m.control => self.move_lines(-rows, m.shift, window, cx),
+            Some(Key::PageDown) if !m.control => self.move_lines(rows, m.shift, window, cx),
             _ => return false,
         }
         true

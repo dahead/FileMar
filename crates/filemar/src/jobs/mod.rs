@@ -6,6 +6,7 @@
 
 mod row;
 
+use crate::commands::key::Key;
 use crate::ops::{Operations, Task};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
@@ -48,15 +49,18 @@ impl JobsView {
         if m.control || m.shift || m.platform {
             return;
         }
-        let handled = match (ks.key.as_str(), m.alt) {
-            ("up", false) => self.step(-1),
-            ("down", false) => self.step(1),
-            ("home", false) => self.select_at(0),
-            ("end", false) => self.select_at(self.order.len().saturating_sub(1)),
-            ("up" | "down", true) => self.on_selected(cx, |ops, id| ops.move_waiting(id, ks.key == "up")),
-            ("space", false) => self.on_selected(cx, Operations::toggle_pause),
-            ("delete", false) => self.on_selected(cx, Operations::cancel),
-            ("enter", false) => self.on_selected(cx, Operations::start_now),
+        let key = Key::of(ks);
+        let handled = match (key, m.alt) {
+            (Some(Key::ArrowUp), false) => self.step(-1),
+            (Some(Key::ArrowDown), false) => self.step(1),
+            (Some(Key::Home), false) => self.select_at(0),
+            (Some(Key::End), false) => self.select_at(self.order.len().saturating_sub(1)),
+            (Some(Key::ArrowUp | Key::ArrowDown), true) => {
+                self.on_selected(cx, |ops, id| ops.move_waiting(id, key == Some(Key::ArrowUp)))
+            }
+            (Some(Key::Space), false) => self.on_selected(cx, Operations::toggle_pause),
+            (Some(Key::Delete), false) => self.on_selected(cx, Operations::cancel),
+            (Some(Key::Enter), false) => self.on_selected(cx, Operations::start_now),
             _ => false,
         };
         if handled {

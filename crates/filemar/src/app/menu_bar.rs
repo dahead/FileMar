@@ -8,6 +8,7 @@
 //! the bar. A click or a switch to another window while Alt is down means Alt was not pressed alone.
 
 use super::Root;
+use crate::commands::key::Key;
 use crate::commands::{COMMANDS, Cmd, Command, Menu, fold};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
@@ -120,14 +121,14 @@ impl Root {
             self.leave_bar(window, cx);
             return false;
         }
-        match e.keystroke.key.as_str() {
-            "left" | "right" => {
-                self.menu_bar.keyboard = Some(Self::bar_neighbor(menu, e.keystroke.key == "right"));
+        match Key::of(&e.keystroke) {
+            Some(Key::ArrowLeft | Key::ArrowRight) => {
+                self.menu_bar.keyboard = Some(Self::bar_neighbor(menu, Key::of(&e.keystroke) == Some(Key::ArrowRight)));
                 cx.notify();
             }
-            "down" | "up" | "enter" | "space" => self.open_bar_menu(menu, true, window, cx),
-            "escape" | "f10" => self.leave_bar(window, cx),
-            "tab" => {}
+            Some(Key::ArrowDown | Key::ArrowUp | Key::Enter | Key::Space) => self.open_bar_menu(menu, true, window, cx),
+            Some(Key::Escape | Key::F10) => self.leave_bar(window, cx),
+            Some(Key::Tab) => {}
             _ => {
                 self.leave_bar(window, cx);
                 return false;

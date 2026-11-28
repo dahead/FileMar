@@ -2,6 +2,7 @@
 //! name's problem right below its field, the reason Save is disabled beside the buttons.
 
 use super::saved_search::{DateMode, SavedSearchDialog, SavedSearchEvent};
+use crate::commands::key::Key;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::dropdown::{choice_entries, dropdown};
@@ -205,7 +206,7 @@ impl Render for SavedSearchDialog {
         modal::dialog_frame(m::SAVED_SEARCH_WIDTH, p)
             .id("saved_search")
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {
-                if e.keystroke.key == "escape" {
+                if Key::of(&e.keystroke) == Some(Key::Escape) {
                     cx.stop_propagation();
                     cx.emit(SavedSearchEvent::Cancel);
                 }

@@ -2,6 +2,7 @@
 //! selected or deselected. While typing the dialog says how many shown items match; the button names the action and
 //! the count, and stays disabled (with the reason next to the field) while nothing matches.
 
+use crate::commands::key::Key;
 use crate::list::FileList;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
@@ -114,7 +115,7 @@ impl Render for PatternSelect {
         modal::dialog_frame(m::CONFIRM_WIDTH, p)
             .id("pattern_select")
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {
-                if e.keystroke.key == "escape" {
+                if Key::of(&e.keystroke) == Some(Key::Escape) {
                     cx.stop_propagation();
                     cx.emit(PatternEvent::Cancel);
                 }

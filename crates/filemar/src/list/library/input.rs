@@ -11,6 +11,7 @@ use super::super::geom::V2;
 use super::super::{FileList, ListEvent};
 use super::Library;
 use super::{Hit, Spot};
+use crate::commands::key::Key;
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::library as ts;
 use gpui::{
@@ -125,7 +126,7 @@ impl Library {
         if mods.alt {
             return false;
         }
-        if ks.key == "space" && command {
+        if Key::of(ks) == Some(Key::Space) && command {
             if let Some(c) = self.cursor {
                 self.select(vcx, c, true, false);
                 vcx.core.keyboard_focus = true;
@@ -138,15 +139,15 @@ impl Library {
             return false;
         }
         let page = ((self.area.height() / ts::SHELF_H).floor() as i64).max(1);
-        let target = match ks.key.as_str() {
-            "left" => self.step(&vcx.read(), -1),
-            "right" => self.step(&vcx.read(), 1),
-            "up" => self.across(&vcx.read(), -1),
-            "down" => self.across(&vcx.read(), 1),
-            "pageup" => self.across(&vcx.read(), -page),
-            "pagedown" => self.across(&vcx.read(), page),
-            "home" => self.first_piece(&vcx.read(), 0, true),
-            "end" => self.first_piece(&vcx.read(), count - 1, false),
+        let target = match Key::of(ks) {
+            Some(Key::ArrowLeft) => self.step(&vcx.read(), -1),
+            Some(Key::ArrowRight) => self.step(&vcx.read(), 1),
+            Some(Key::ArrowUp) => self.across(&vcx.read(), -1),
+            Some(Key::ArrowDown) => self.across(&vcx.read(), 1),
+            Some(Key::PageUp) => self.across(&vcx.read(), -page),
+            Some(Key::PageDown) => self.across(&vcx.read(), page),
+            Some(Key::Home) => self.first_piece(&vcx.read(), 0, true),
+            Some(Key::End) => self.first_piece(&vcx.read(), count - 1, false),
             _ => return false,
         };
         let Some(target) = target else { return true };

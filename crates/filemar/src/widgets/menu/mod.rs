@@ -15,6 +15,7 @@ mod view;
 pub use entry::{MenuEntry, prune};
 pub use view::overlay;
 
+use crate::commands::key::Key;
 use crate::theme::metrics as m;
 use crate::widgets::cursor::{Move, Rows, page_rows};
 use entry::shallow_copy;
@@ -227,26 +228,26 @@ impl PopupMenu {
             cx.stop_propagation();
             return;
         }
-        match e.keystroke.key.as_str() {
-            "enter" | "space" => {
+        match Key::of(&e.keystroke) {
+            Some(Key::Enter | Key::Space) => {
                 if let Some(i) = self.hovered {
                     self.choose(i, window, cx);
                     self.enter_sub(window, cx);
                 }
             }
-            "right" if submenu.is_some() => {
+            Some(Key::ArrowRight) if submenu.is_some() => {
                 if let Some(i) = submenu {
                     self.open_sub(i, window, cx);
                     self.enter_sub(window, cx);
                 }
             }
-            "right" if self.is_sub || self.neighbors => cx.emit(MenuEvent::Neighbor(true)),
-            "left" | "escape" if self.is_sub => cx.emit(MenuEvent::Back),
-            "left" if self.neighbors => cx.emit(MenuEvent::Neighbor(false)),
-            "escape" if self.neighbors => cx.emit(MenuEvent::Escape),
-            "escape" => cx.emit(MenuEvent::Dismissed),
+            Some(Key::ArrowRight) if self.is_sub || self.neighbors => cx.emit(MenuEvent::Neighbor(true)),
+            Some(Key::ArrowLeft | Key::Escape) if self.is_sub => cx.emit(MenuEvent::Back),
+            Some(Key::ArrowLeft) if self.neighbors => cx.emit(MenuEvent::Neighbor(false)),
+            Some(Key::Escape) if self.neighbors => cx.emit(MenuEvent::Escape),
+            Some(Key::Escape) => cx.emit(MenuEvent::Dismissed),
             // Tab stays in the menu: it must not move the focus behind it.
-            "tab" => {}
+            Some(Key::Tab) => {}
             _ => return,
         }
         cx.stop_propagation();

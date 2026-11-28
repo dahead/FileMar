@@ -6,6 +6,7 @@
 //! leave it. A control or text field that gets the focus by keyboard inside a scroll area is scrolled into view
 //! ([`reveal_listener`]).
 
+use crate::commands::key::Key;
 use crate::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, BorderStyle, Bounds, Div, ElementId, FocusHandle, GlobalElementId, Hsla, InspectorElementId,
@@ -259,13 +260,13 @@ pub fn dialog_keys<E: InteractiveElement>(element: E) -> E {
     element
         .key_context(DIALOG)
         .capture_key_down(|e: &KeyDownEvent, window, _| {
-            if e.keystroke.key == "enter" && has_context(window, TOGGLE) {
+            if Key::of(&e.keystroke) == Some(Key::Enter) && has_context(window, TOGGLE) {
                 window.prevent_default();
             }
         })
         .on_key_down(|e: &KeyDownEvent, window, cx| {
             let m = e.keystroke.modifiers;
-            if e.keystroke.key == "tab" && !m.control && !m.alt && !m.platform {
+            if Key::of(&e.keystroke) == Some(Key::Tab) && !m.control && !m.alt && !m.platform {
                 cx.stop_propagation();
                 cycle(m.shift, window, cx);
             }

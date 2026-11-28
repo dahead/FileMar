@@ -4,6 +4,7 @@
 
 use super::DialogEvent;
 use super::properties::{Hash, Properties};
+use crate::commands::key::Key;
 use crate::list::format;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
@@ -71,11 +72,11 @@ impl Render for Properties {
                     cx.stop_propagation();
                     return;
                 }
-                match e.keystroke.key.as_str() {
-                    "escape" => cx.emit(DialogEvent::Close),
-                    "enter" if !crate::widgets::focus::on_button(window) => cx.emit(DialogEvent::Close),
-                    "pageup" => this.step(-1, cx),
-                    "pagedown" => this.step(1, cx),
+                match Key::of(&e.keystroke) {
+                    Some(Key::Escape) => cx.emit(DialogEvent::Close),
+                    Some(Key::Enter) if !crate::widgets::focus::on_button(window) => cx.emit(DialogEvent::Close),
+                    Some(Key::PageUp) => this.step(-1, cx),
+                    Some(Key::PageDown) => this.step(1, cx),
                     _ => return,
                 }
                 cx.stop_propagation();

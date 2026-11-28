@@ -3,6 +3,7 @@
 
 use super::Root;
 use crate::commands::Cmd;
+use crate::commands::key::Key;
 use crate::preview::{PreviewPane, QuickLook, QuickLookEvent};
 use crate::shared::Shared;
 use gpui::{
@@ -102,7 +103,7 @@ impl Root {
     /// Esc closes quick look before the list sees it (capture phase; the list keeps the keyboard).
     pub(super) fn quick_look_key(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let m = e.keystroke.modifiers;
-        if e.keystroke.key == "escape" && !m.modified() && self.quick_look_open(cx) {
+        if Key::of(&e.keystroke) == Some(Key::Escape) && !m.modified() && self.quick_look_open(cx) {
             self.close_quick_look(cx);
             cx.stop_propagation();
         }

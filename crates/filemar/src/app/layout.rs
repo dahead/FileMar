@@ -5,6 +5,7 @@
 
 use super::Root;
 use crate::commands::Cmd;
+use crate::commands::key::Key;
 use crate::shared::Shared;
 use crate::theme::{self, Palette, metrics as m};
 use crate::widgets::menu;
@@ -74,7 +75,7 @@ impl Render for Root {
                 if e.keystroke.modifiers.alt {
                     root.alt_used();
                 }
-                if e.keystroke.key == "escape" && (root.cancel_drag(cx) || root.close_shelf_flyout(cx)) {
+                if Key::of(&e.keystroke) == Some(Key::Escape) && (root.cancel_drag(cx) || root.close_shelf_flyout(cx)) {
                     cx.stop_propagation();
                     return;
                 }

@@ -3,6 +3,7 @@
 //! delete sessions (deleting can be undone while the dialog is open). The sessions live in `Shared::session`; the
 //! window carries out the [`SessionAction`]s (`app/dialog.rs`).
 
+use crate::commands::key::Key;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{self, link, small_button, warn_color};
@@ -262,7 +263,7 @@ impl Render for TabSessions {
             .id("tab-sessions")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {
-                if e.keystroke.key == "escape" {
+                if Key::of(&e.keystroke) == Some(Key::Escape) {
                     cx.stop_propagation();
                     cx.emit(SessionAction::Close);
                 }

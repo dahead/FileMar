@@ -4,6 +4,7 @@
 
 use super::Root;
 use super::file_ops::OpsDialog;
+use crate::commands::key::Key;
 use crate::ops::{Operations, look, progress};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
@@ -145,11 +146,11 @@ impl Root {
     fn ops_dialog_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let m = e.keystroke.modifiers;
         let plain = !m.control && !m.alt && !m.platform;
-        match e.keystroke.key.as_str() {
+        match Key::of(&e.keystroke) {
             // Enter on a focused button clicks that button.
-            "enter" if !crate::widgets::focus::on_button(window) => self.ops_dialog_accept(window, cx),
-            "escape" => self.close_ops_dialog(window, cx),
-            "tab" if plain => crate::widgets::focus::cycle(m.shift, window, cx),
+            Some(Key::Enter) if !crate::widgets::focus::on_button(window) => self.ops_dialog_accept(window, cx),
+            Some(Key::Escape) => self.close_ops_dialog(window, cx),
+            Some(Key::Tab) if plain => crate::widgets::focus::cycle(m.shift, window, cx),
             _ if plain && super::keyboard::typing(window) => return,
             _ => {}
         }

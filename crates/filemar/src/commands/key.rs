@@ -47,6 +47,11 @@ impl Key {
         Key::ALL.iter().copied().find(|k| k.name() == name)
     }
 
+    /// The key of a GPUI keystroke (`None` for keys commands never use).
+    pub fn of(keystroke: &Keystroke) -> Option<Key> {
+        Key::from_name(&keystroke.key)
+    }
+
     /// F1 … F12: shortcuts that act even while a text field has the focus.
     pub fn is_function_key(self) -> bool {
         matches!(

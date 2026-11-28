@@ -8,6 +8,7 @@ use super::{
     Page, SettingsDialog, SettingsEvent, about, custom, dates, favorites, files, folder_apps, icons, pages, sections,
     shortcuts, updates,
 };
+use crate::commands::key::Key;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{help_text, nav_item};
@@ -57,8 +58,8 @@ impl SettingsDialog {
             cx.notify();
             return;
         }
-        match e.keystroke.key.as_str() {
-            "escape" => {
+        match Key::of(&e.keystroke) {
+            Some(Key::Escape) => {
                 if self.search.read(cx).text().is_empty() {
                     cx.emit(SettingsEvent::Close);
                 } else {

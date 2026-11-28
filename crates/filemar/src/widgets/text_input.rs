@@ -6,6 +6,7 @@
 //! owner. Painting is in [`super::text_element`].
 
 use super::text_history::{Edit, History, Snapshot};
+use crate::commands::key::Key;
 use gpui::{
     App, Bounds, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, KeyDownEvent, Modifiers, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ShapedLine, SharedString, Window,
@@ -286,9 +287,9 @@ impl TextInput {
             return;
         }
         let m = e.keystroke.modifiers;
-        let key = e.keystroke.key.as_str();
+        let key = Key::of(&e.keystroke);
         // Alt+Left / Right are Back / Forward of the window, also from a text field.
-        if m.alt && !m.control && matches!(key, "left" | "right") {
+        if m.alt && !m.control && matches!(key, Some(Key::ArrowLeft | Key::ArrowRight)) {
             return;
         }
         if self.area_key(e, window, cx) {
@@ -299,54 +300,58 @@ impl TextInput {
         let ctrl = ctrl_only(m);
         let c = self.cursor();
         match key {
-            "left" => {
+            Some(Key::ArrowLeft) => {
                 let to = if word { self.word_start(c) } else { self.previous_boundary(c) };
                 let to = if !m.shift && !word && !self.selected.is_empty() { self.selected.start } else { to };
                 if m.shift { self.select_to(to, cx) } else { self.move_to(to, cx) }
             }
-            "right" => {
+            Some(Key::ArrowRight) => {
                 let to = if word { self.word_end(c) } else { self.next_boundary(c) };
                 let to = if !m.shift && !word && !self.selected.is_empty() { self.selected.end } else { to };
                 if m.shift { self.select_to(to, cx) } else { self.move_to(to, cx) }
             }
-            "home" => {
+            Some(Key::Home) => {
                 if m.shift {
                     self.select_to(0, cx)
                 } else {
                     self.move_to(0, cx)
                 }
             }
-            "end" => {
+            Some(Key::End) => {
                 let end = self.content.len();
                 if m.shift { self.select_to(end, cx) } else { self.move_to(end, cx) }
             }
-            "backspace" => {
+            Some(Key::Backspace) => {
                 let to = if word { self.word_start(c) } else { self.previous_boundary(c) };
                 self.delete_to(to, Edit::Deleting, cx)
             }
-            "delete" => self.delete_to(if word { self.word_end(c) } else { self.next_boundary(c) }, Edit::Deleting, cx),
-            "a" if ctrl => self.select_all(cx),
-            "c" | "insert" if ctrl => self.copy(cx),
+            Some(Key::Delete) => {
+                self.delete_to(if word { self.word_end(c) } else { self.next_boundary(c) }, Edit::Deleting, cx)
+            }
+            Some(Key::A) if ctrl => self.select_all(cx),
+            Some(Key::C | Key::Insert) if ctrl => self.copy(cx),
             // A masked field is not copied, so it is not cut either (the text would be lost).
-            "x" if ctrl && !self.masked => {
+            Some(Key::X) if ctrl && !self.masked => {
                 self.copy(cx);
                 self.delete_to(c, Edit::Other, cx);
             }
-            "z" if ctrl => self.undo(m.shift, cx),
-            "y" if ctrl => self.undo(true, cx),
-            "v" if ctrl => self.paste(cx),
-            "insert" if m.shift => self.paste(cx),
-            "enter" => cx.emit(InputEvent::Submit),
-            "escape" => cx.emit(InputEvent::Cancel),
+            Some(Key::Z) if ctrl => self.undo(m.shift, cx),
+            Some(Key::Y) if ctrl => self.undo(true, cx),
+            Some(Key::V) if ctrl => self.paste(cx),
+            Some(Key::Insert) if m.shift => self.paste(cx),
+            Some(Key::Enter) => cx.emit(InputEvent::Submit),
+            Some(Key::Escape) => cx.emit(InputEvent::Cancel),
             // Tab with Ctrl or Alt is not the field's: Ctrl+Tab goes on to the window (next tab).
-            "tab" if m.control || m.alt || m.platform => return,
-            key @ ("up" | "down" | "tab" | "pageup" | "pagedown") if self.forward_keys => {
+            Some(Key::Tab) if m.control || m.alt || m.platform => return,
+            Some(key @ (Key::ArrowUp | Key::ArrowDown | Key::Tab | Key::PageUp | Key::PageDown))
+                if self.forward_keys =>
+            {
                 cx.emit(InputEvent::Key(match key {
-                    "up" => "up",
-                    "down" => "down",
-                    "tab" if m.shift => "shift-tab",
-                    "tab" => "tab",
-                    "pageup" => "pageup",
+                    Key::ArrowUp => "up",
+                    Key::ArrowDown => "down",
+                    Key::Tab if m.shift => "shift-tab",
+                    Key::Tab => "tab",
+                    Key::PageUp => "pageup",
                     _ => "pagedown",
                 }));
             }

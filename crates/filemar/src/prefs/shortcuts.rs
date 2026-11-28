@@ -41,7 +41,7 @@ impl Editor {
 /// Takes a key press while recording; returns true when it ended the recording.
 pub fn capture(editor: &mut Editor, ks: &Keystroke, cx: &mut App) -> bool {
     let Some(cmd) = editor.recording else { return false };
-    if ks.key == "escape" && !ks.modifiers.modified() {
+    if Key::of(ks) == Some(Key::Escape) && !ks.modifiers.modified() {
         editor.recording = None;
         return true;
     }

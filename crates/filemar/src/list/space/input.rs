@@ -10,6 +10,7 @@ use super::super::geom::V2;
 use super::super::{FileList, ListEvent};
 use super::NONE;
 use super::Space;
+use crate::commands::key::Key;
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::theme::space as ts;
 use filemar_core::disk_usage::NodeKind;
@@ -175,26 +176,26 @@ impl Space {
         let focus = self.focus;
         let cur = self.cursor.filter(|&n| filemar_core::space::is_below(&tree, n, focus)).unwrap_or(focus);
         let selectable = |n: &u32| tree.nodes[*n as usize].kind != NodeKind::SmallerFiles;
-        let next = match ks.key.as_str() {
-            "left" | "right" if cur != focus => {
+        let next = match Key::of(ks) {
+            Some(Key::ArrowLeft | Key::ArrowRight) if cur != focus => {
                 let siblings = &tree.nodes[tree.nodes[cur as usize].parent as usize].children;
                 let at = siblings.iter().position(|&c| c == cur).unwrap_or(0);
-                let mut it: Box<dyn Iterator<Item = &u32>> = if ks.key == "right" {
+                let mut it: Box<dyn Iterator<Item = &u32>> = if Key::of(ks) == Some(Key::ArrowRight) {
                     Box::new(siblings[at + 1..].iter())
                 } else {
                     Box::new(siblings[..at].iter().rev())
                 };
                 it.find(|n| selectable(n)).copied()
             }
-            "up" if cur != focus => Some(tree.nodes[cur as usize].parent),
-            "down" => tree.nodes[cur as usize].children.iter().copied().find(|n| selectable(n)),
-            "escape" => {
+            Some(Key::ArrowUp) if cur != focus => Some(tree.nodes[cur as usize].parent),
+            Some(Key::ArrowDown) => tree.nodes[cur as usize].children.iter().copied().find(|n| selectable(n)),
+            Some(Key::Escape) => {
                 if self.drop_picks() {
                     cx.notify();
                 }
                 return false;
             }
-            "left" | "right" | "up" => None,
+            Some(Key::ArrowLeft | Key::ArrowRight | Key::ArrowUp) => None,
             _ => return false,
         };
         if let Some(n) = next {

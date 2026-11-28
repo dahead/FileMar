@@ -3,6 +3,7 @@
 //! click opens, Esc cancels.
 
 use super::DialogEvent;
+use crate::commands::key::Key;
 use crate::shared::Shared;
 use crate::theme::{metrics as m, mix};
 use crate::widgets::controls::{self, on_accent};
@@ -79,9 +80,9 @@ impl OpenWith {
             cx.notify();
             return;
         }
-        match e.keystroke.key.as_str() {
-            "enter" if !crate::widgets::focus::on_button(window) => self.open(self.selected, cx),
-            "escape" => cx.emit(DialogEvent::Close),
+        match Key::of(&e.keystroke) {
+            Some(Key::Enter) if !crate::widgets::focus::on_button(window) => self.open(self.selected, cx),
+            Some(Key::Escape) => cx.emit(DialogEvent::Close),
             _ => return,
         }
         self.scroll.scroll_to_item(self.selected);

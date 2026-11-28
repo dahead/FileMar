@@ -4,6 +4,7 @@
 
 use super::pump;
 use super::treemap::{self, Cell};
+use crate::commands::key::Key;
 use crate::list::format;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
@@ -263,7 +264,7 @@ impl Render for DiskUsage {
             .id("disk-usage")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {
-                if e.keystroke.key == "escape" {
+                if Key::of(&e.keystroke) == Some(Key::Escape) {
                     cx.stop_propagation();
                     cx.emit(UsageAction::Close);
                 }

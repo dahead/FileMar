@@ -3,6 +3,7 @@
 //! its labels has a selection at a time. The owner passes its key presses to [`handle_key`] (Ctrl+C / Ctrl+Insert
 //! copy, Ctrl+A selects all of the label), so the keyboard focus stays where it is.
 
+use crate::commands::key::Key;
 use crate::theme::Palette;
 use gpui::{
     App, ClipboardItem, Context, CursorStyle, Entity, HighlightStyle, InteractiveElement as _, KeyDownEvent,
@@ -113,15 +114,15 @@ pub fn handle_key(selection: &Entity<Selectable>, e: &KeyDownEvent, cx: &mut App
     if !m.control || m.alt || m.shift {
         return false;
     }
-    match e.keystroke.key.as_str() {
-        "c" | "insert" => match selection.read(cx).selected_text() {
+    match Key::of(&e.keystroke) {
+        Some(Key::C | Key::Insert) => match selection.read(cx).selected_text() {
             Some(text) => {
                 cx.write_to_clipboard(ClipboardItem::new_string(text));
                 true
             }
             None => false,
         },
-        "a" => selection.update(cx, |s, cx| match s.active.clone() {
+        Some(Key::A) => selection.update(cx, |s, cx| match s.active.clone() {
             Some((id, text, _)) => {
                 s.select(&id, &text, 0..text.len(), cx);
                 true

@@ -2,6 +2,7 @@
 //! page list): Up / Down move one row, Page Up / Page Down one page, Home / End to the first / last row, the same
 //! way everywhere. A widget turns its key into a [`Move`] and asks [`target`] for the new row.
 
+use crate::commands::key::Key;
 use gpui::{Keystroke, Pixels};
 
 /// One cursor move.
@@ -16,15 +17,15 @@ pub enum Move {
 }
 
 impl Move {
-    /// The move of a key name (`"up"`, `"pagedown"`, …); `None` for every other key.
-    pub fn of_key(key: &str) -> Option<Move> {
+    /// The move of a key (Up, Page Down, …); `None` for every other key.
+    pub fn of_key(key: Option<Key>) -> Option<Move> {
         Some(match key {
-            "up" => Move::Prev,
-            "down" => Move::Next,
-            "pageup" => Move::PagePrev,
-            "pagedown" => Move::PageNext,
-            "home" => Move::First,
-            "end" => Move::Last,
+            Some(Key::ArrowUp) => Move::Prev,
+            Some(Key::ArrowDown) => Move::Next,
+            Some(Key::PageUp) => Move::PagePrev,
+            Some(Key::PageDown) => Move::PageNext,
+            Some(Key::Home) => Move::First,
+            Some(Key::End) => Move::Last,
             _ => return None,
         })
     }
@@ -34,7 +35,7 @@ impl Move {
         if keystroke.modifiers.modified() {
             return None;
         }
-        Move::of_key(&keystroke.key)
+        Move::of_key(Key::of(keystroke))
     }
 
     fn forward(self) -> bool {
