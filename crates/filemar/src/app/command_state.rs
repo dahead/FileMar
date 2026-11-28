@@ -43,8 +43,8 @@ impl Root {
             Cmd::SyncNow => {
                 self.rsync_found(cx) && self.shown_sync_pair(cx).is_some_and(|id| !crate::sync::is_running(&id))
             }
-            Cmd::Undo => self.can_undo(),
-            Cmd::Redo => self.can_redo(),
+            Cmd::Undo => self.fops.can_undo(),
+            Cmd::Redo => self.fops.can_redo(),
             // Item and folder commands while no list is shown (a list answers them in `list_command_enabled`).
             Cmd::Rename
             | Cmd::Delete

@@ -93,7 +93,7 @@ impl Root {
         let Some(path) = self.single_selected_file(cx) else { return };
         let platform = filemar_platform::current();
         let ext = extension(&path);
-        if platform.capabilities().open_with_dialog || self.fops.open_with.contains_key(&ext) {
+        if platform.capabilities().open_with_dialog || self.fops.open_with(&ext).is_some() {
             return;
         }
         crate::worker::run(
@@ -102,7 +102,7 @@ impl Root {
             move || sorted_apps(&path),
             |root, apps, _| {
                 if let Some(apps) = apps {
-                    root.fops.open_with.insert(ext, apps);
+                    root.fops.store_open_with(ext, apps);
                 }
             },
         );
@@ -111,7 +111,7 @@ impl Root {
     /// The "Open with" entries for the context menu when the applications are known: a submenu.
     pub(super) fn open_with_submenu(&self, cx: &mut Context<Self>) -> Option<MenuEntry> {
         let path = self.single_selected_file(cx)?;
-        let apps = self.fops.open_with.get(&extension(&path))?;
+        let apps = self.fops.open_with(&extension(&path))?;
         let entries = app_entries(&path, apps, self.edit_notify(cx), cx.entity());
         Some(MenuEntry::submenu(t("app.open_with"), entries))
     }

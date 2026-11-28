@@ -12,7 +12,7 @@ use gpui::{BorrowAppContext as _, Context, Window};
 impl Root {
     pub(super) fn run_ops_command(&mut self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
         // `run_command` let it through `command_enabled` already.
-        if self.fops.dialog.is_some() {
+        if self.fops.dialog().is_some() {
             return;
         }
         match cmd {

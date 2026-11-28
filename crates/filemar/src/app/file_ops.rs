@@ -12,7 +12,7 @@ use filemar_core::file_ops::OpKind;
 use filemar_core::i18n::t;
 use filemar_core::undo::{UndoEntry, UndoStack};
 use filemar_platform::AppInfo;
-use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, FocusHandle, Window};
+use gpui::{App, AppContext as _, BorrowAppContext as _, Context, Entity, FocusHandle, Window};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -39,31 +39,31 @@ pub enum OpsDialog {
 
 pub struct FileOpsState {
     /// With three or more cards: the single cards are folded out above the summary card.
-    pub stack_open: bool,
+    stack_open: bool,
     /// The fold-out as it animates (0 = folded in), and the height of the single cards, measured while painting.
-    pub stack_anim: crate::anim::Anim,
-    pub stack_height: std::rc::Rc<std::cell::Cell<f32>>,
+    stack_anim: crate::anim::Anim,
+    stack_height: std::rc::Rc<std::cell::Cell<f32>>,
     /// The operation whose undo step is the newest on [`FileOpsState::undo`] (its done card offers Undo).
-    pub undo_top: Option<u64>,
+    undo_top: Option<u64>,
     /// `Operations::finished` last seen (lists showing changed folders reload).
     finished_seen: u64,
-    pub dialog: Option<OpsDialog>,
-    pub dialog_focus: FocusHandle,
-    pub undo: UndoStack,
-    pub(super) undo_running: bool,
+    dialog: Option<OpsDialog>,
+    dialog_focus: FocusHandle,
+    undo: UndoStack,
+    undo_running: bool,
     /// The folder "Copy to" / "Move to" used last in this window.
-    pub(super) last_target: Option<PathBuf>,
+    last_target: Option<PathBuf>,
     /// A paste is reading the clipboard (a second Ctrl+V meanwhile does nothing).
-    pub(super) clip_reading: bool,
+    clip_reading: bool,
     /// Status bar message (text, error) and its number (a newer one replaces it).
-    pub message: Option<(String, bool)>,
+    message: Option<(String, bool)>,
     message_seq: u64,
     /// Applications for "Open with" by file extension (read on a worker).
-    pub(super) open_with: HashMap<String, Vec<AppInfo>>,
+    open_with: HashMap<String, Vec<AppInfo>>,
     /// The file drag (its address) that was already handed to the system or refused there.
-    pub(super) drag_out_tried: usize,
+    drag_out_tried: usize,
     /// Selected error text in an operation's card (Ctrl+C copies it; any click elsewhere drops it).
-    pub selection: Entity<crate::widgets::selectable::Selectable>,
+    selection: Entity<crate::widgets::selectable::Selectable>,
 }
 
 impl FileOpsState {
@@ -87,6 +87,174 @@ impl FileOpsState {
             selection: cx.new(crate::widgets::selectable::Selectable::new),
         }
     }
+
+    pub(super) fn can_undo(&self) -> bool {
+        !self.undo_running && !self.undo.is_empty()
+    }
+
+    pub(super) fn can_redo(&self) -> bool {
+        !self.undo_running && self.undo.can_redo()
+    }
+
+    /// Takes the newest step to undo (`redo`: the newest undone step to do again); `None` when there is none or one
+    /// is being reverted.
+    pub(super) fn take_step(&mut self, redo: bool) -> Option<UndoEntry> {
+        let entry = if redo {
+            if !self.can_redo() {
+                return None;
+            }
+            self.undo.pop_redo()?
+        } else {
+            if !self.can_undo() {
+                return None;
+            }
+            self.undo.pop()?
+        };
+        self.undo_top = None;
+        Some(entry)
+    }
+
+    /// A step is being reverted (or done again) on a worker.
+    pub(super) fn set_undo_running(&mut self, running: bool) {
+        self.undo_running = running;
+    }
+
+    /// The step that redoes a reverted one (`redone`: undoes it again after a redo).
+    pub(super) fn push_inverse(&mut self, inverse: UndoEntry, redone: bool) {
+        if redone {
+            self.undo.push_redone(inverse);
+        } else {
+            self.undo.push_redo(inverse);
+        }
+    }
+
+    pub(super) fn undo_top(&self) -> Option<u64> {
+        self.undo_top
+    }
+
+    pub(super) fn stack_open(&self) -> bool {
+        self.stack_open
+    }
+
+    pub(super) fn toggle_stack(&mut self) {
+        self.stack_open = !self.stack_open;
+    }
+
+    /// The fold-out of the single cards at `now`: its share (0 = folded in) and whether it moves.
+    pub(super) fn stack_fold(&mut self, now: f64, duration: f32) -> (f32, bool) {
+        let anim = &mut self.stack_anim;
+        anim.set(if self.stack_open { 1.0 } else { 0.0 }, now, duration);
+        (anim.get(now, duration), anim.is_moving(now, duration))
+    }
+
+    /// The single cards' height, measured while painting.
+    pub(super) fn stack_height(&self) -> std::rc::Rc<std::cell::Cell<f32>> {
+        self.stack_height.clone()
+    }
+
+    pub(super) fn selection(&self) -> &Entity<crate::widgets::selectable::Selectable> {
+        &self.selection
+    }
+
+    pub(super) fn dialog(&self) -> Option<&OpsDialog> {
+        self.dialog.as_ref()
+    }
+
+    pub(super) fn dialog_focus(&self) -> &FocusHandle {
+        &self.dialog_focus
+    }
+
+    /// The open dialog's field gets the keyboard.
+    fn focus_dialog(&self, window: &mut Window, cx: &mut App) {
+        match &self.dialog {
+            Some(OpsDialog::ExtractTo(_, input, _) | OpsDialog::TransferTo(_, input, _)) => {
+                crate::widgets::TextInput::focus(input, window, cx)
+            }
+            None => {}
+        }
+    }
+
+    pub(super) fn last_target(&self) -> Option<&PathBuf> {
+        self.last_target.as_ref()
+    }
+
+    pub(super) fn set_last_target(&mut self, target: PathBuf) {
+        self.last_target = Some(target);
+    }
+
+    pub(super) fn clip_reading(&self) -> bool {
+        self.clip_reading
+    }
+
+    pub(super) fn set_clip_reading(&mut self, reading: bool) {
+        self.clip_reading = reading;
+    }
+
+    /// The status bar message: text and whether it is an error.
+    pub(super) fn message(&self) -> Option<&(String, bool)> {
+        self.message.as_ref()
+    }
+
+    /// The applications for files with extension `ext` (the context menu's Open with submenu), once read.
+    pub(super) fn open_with(&self, ext: &str) -> Option<&Vec<AppInfo>> {
+        self.open_with.get(ext)
+    }
+
+    pub(super) fn store_open_with(&mut self, ext: String, apps: Vec<AppInfo>) {
+        self.open_with.insert(ext, apps);
+    }
+
+    /// Whether the file drag `key` was handed to the system or refused there already.
+    pub(super) fn drag_out_tried(&self, key: usize) -> bool {
+        self.drag_out_tried == key
+    }
+
+    pub(super) fn set_drag_out_tried(&mut self, key: usize) {
+        self.drag_out_tried = key;
+    }
+
+    /// Notes `Operations::finished` as seen; returns the value seen before when it changed.
+    fn seen_finished(&mut self, finished: u64) -> Option<u64> {
+        (finished != self.finished_seen).then(|| std::mem::replace(&mut self.finished_seen, finished))
+    }
+
+    /// Folds the single cards out (a decision is waiting).
+    fn open_stack(&mut self) {
+        self.stack_open = true;
+    }
+
+    /// A new undo step; the caller names its operation when the step is one.
+    fn push_undo(&mut self, entry: UndoEntry) {
+        self.undo.push(entry);
+        self.undo_top = None;
+    }
+
+    /// Operation `op` made the newest undo step (its done card offers Undo).
+    fn name_undo_top(&mut self, op: u64) {
+        self.undo_top = Some(op);
+    }
+
+    fn set_dialog(&mut self, dialog: Option<OpsDialog>) {
+        self.dialog = dialog;
+    }
+
+    /// Shows `text` in the status bar for a few seconds (`error`: in the error color).
+    fn show_message(&mut self, text: String, error: bool, cx: &mut Context<Root>) {
+        self.message_seq += 1;
+        let seq = self.message_seq;
+        self.message = Some((text, error));
+        cx.spawn(async move |root, cx| {
+            cx.background_executor().timer(MESSAGE_TIME).await;
+            let _ = root.update(cx, |root, cx| {
+                if root.fops.message_seq == seq {
+                    root.fops.message = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+        cx.notify();
+    }
 }
 
 impl Root {
@@ -94,7 +262,7 @@ impl Root {
     pub fn init_file_ops(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         ops::init(cx);
         crate::sync::init(cx);
-        self.fops.finished_seen = Operations::get(cx).finished;
+        self.fops.seen_finished(Operations::get(cx).finished);
         cx.observe_global_in::<Operations>(window, |root, window, cx| root.ops_changed(window, cx)).detach();
         cx.observe_global::<ops::clip::CutMark>(|_, cx| cx.notify()).detach();
     }
@@ -113,8 +281,7 @@ impl Root {
         // The folder watcher brings the changes into the lists (server folders are read again); search results
         // check on a worker which hits are gone (results are not watched); the landscape scans its subfolders again
         // when one of them changed (the watcher sees only the shown folder).
-        if finished != self.fops.finished_seen {
-            let seen = std::mem::replace(&mut self.fops.finished_seen, finished);
+        if let Some(seen) = self.fops.seen_finished(finished) {
             let changed: Vec<PathBuf> =
                 Operations::get(cx).changed.iter().filter(|(seq, _)| *seq > seen).map(|(_, f)| f.clone()).collect();
             for list in self.all_lists() {
@@ -146,7 +313,7 @@ impl Root {
                 // The target folder reloads with the results selected.
                 self.select_results(&entry, cx);
                 self.record_undo(entry, cx);
-                self.fops.undo_top = Some(op);
+                self.fops.name_undo_top(op);
             }
         }
         if moved {
@@ -165,7 +332,7 @@ impl Root {
         }
         // A decision is waiting: folded single cards fold out, so its buttons are in reach.
         if wants && cx.update_global::<Operations, _>(|ops, _| ops.claim_cards(&id)) {
-            self.fops.stack_open = true;
+            self.fops.open_stack();
         }
         if refused {
             for text in cx.update_global::<Operations, _>(|ops, _| ops.take_refused(&id)) {
@@ -329,24 +496,15 @@ impl Root {
 
     /// Shows a modal dialog of the file operations with the keyboard focus.
     pub(super) fn open_ops_dialog(&mut self, dialog: OpsDialog, window: &mut Window, cx: &mut Context<Self>) {
-        self.fops.dialog = Some(dialog);
-        self.focus_ops_dialog(window, cx);
+        self.fops.set_dialog(Some(dialog));
+        self.fops.focus_dialog(window, cx);
         // Opened from a menu: the menu gives the focus back to the list when it closes, after this.
-        cx.defer_in(window, |root, window, cx| root.focus_ops_dialog(window, cx));
+        cx.defer_in(window, |root, window, cx| root.fops.focus_dialog(window, cx));
         cx.notify();
     }
 
-    fn focus_ops_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        match &self.fops.dialog {
-            Some(OpsDialog::ExtractTo(_, input, _) | OpsDialog::TransferTo(_, input, _)) => {
-                crate::widgets::TextInput::focus(input, window, cx)
-            }
-            None => {}
-        }
-    }
-
     pub(super) fn close_ops_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.fops.dialog = None;
+        self.fops.set_dialog(None);
         self.focus_list(window, cx);
         cx.notify();
     }
@@ -382,27 +540,13 @@ impl Root {
             });
             self.lists_follow(&renamed, cx);
         }
-        self.fops.undo.push(entry);
         // The caller names the operation when the step is one (`ops_changed`).
-        self.fops.undo_top = None;
+        self.fops.push_undo(entry);
     }
 
     /// Shows a message in the status bar for a few seconds (`error`: in the error color).
     pub fn show_message(&mut self, text: String, error: bool, cx: &mut Context<Self>) {
-        self.fops.message_seq += 1;
-        let seq = self.fops.message_seq;
-        self.fops.message = Some((text, error));
-        cx.spawn(async move |root, cx| {
-            cx.background_executor().timer(MESSAGE_TIME).await;
-            let _ = root.update(cx, |root, cx| {
-                if root.fops.message_seq == seq {
-                    root.fops.message = None;
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
-        cx.notify();
+        self.fops.show_message(text, error, cx);
     }
 }
 

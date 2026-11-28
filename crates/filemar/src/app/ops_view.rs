@@ -30,7 +30,7 @@ impl Root {
 
     /// The file operations' message in the status bar (left, after the list's text).
     pub(super) fn ops_message(&self, p: &Palette) -> Option<AnyElement> {
-        let (text, error) = self.fops.message.as_ref()?;
+        let (text, error) = self.fops.message()?;
         let color = if *error { look::warn(p) } else { p.text_secondary };
         Some(div().min_w_0().truncate().text_color(color).child(text.clone()).into_any_element())
     }
@@ -70,7 +70,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        self.fops.dialog.as_ref().map(|dialog| self.ops_dialog(dialog, p, window, cx))
+        self.fops.dialog().map(|dialog| self.ops_dialog(dialog, p, window, cx))
     }
 
     fn ops_dialog(&self, dialog: &OpsDialog, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -127,7 +127,7 @@ impl Root {
             .child(div().flex().justify_end().gap(px(8.0)).child(primary).child(cancel));
         div()
             .id("ops-dialog-backdrop")
-            .track_focus(&self.fops.dialog_focus)
+            .track_focus(self.fops.dialog_focus())
             .key_context(crate::widgets::focus::DIALOG)
             .on_key_down(cx.listener(Self::ops_dialog_key))
             .absolute()
@@ -158,7 +158,7 @@ impl Root {
     }
 
     pub(super) fn ops_dialog_accept(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        match &self.fops.dialog {
+        match self.fops.dialog() {
             Some(OpsDialog::ExtractTo(archives, input, _)) => {
                 let target = input.read(cx).text().trim().to_owned();
                 if target.is_empty() {

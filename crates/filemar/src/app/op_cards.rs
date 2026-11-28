@@ -72,7 +72,7 @@ impl Root {
         if count == 0 || self.tabs.active_tab().is_jobs() {
             return None;
         }
-        let undo = self.fops.undo_top.map(|op| {
+        let undo = self.fops.undo_top().map(|op| {
             let root = cx.entity();
             let undo: card::Undo = Rc::new(move |window, cx| {
                 root.update(cx, |root, cx| {
@@ -82,21 +82,19 @@ impl Root {
             });
             (op, undo)
         });
-        let ctx = CardCtx { p, reduced, selection: &self.fops.selection, undo };
+        let ctx = CardCtx { p, reduced, selection: self.fops.selection(), undo };
         let cards: Vec<AnyElement> = ops.cards(&self.id).map(|task| card::card(task, &ctx, cx)).collect();
         let column = div().flex().flex_col().items_center().gap(px(8.0)).max_w_full();
         if count < m::OPS_STACK_FROM {
             return Some(column.children(cards).into_any_element());
         }
         let (now, duration) = (anim::now(), anim::duration(m::MOTION_COLLAPSE, &Shared::get(cx).settings));
-        let anim = &mut self.fops.stack_anim;
-        anim.set(if self.fops.stack_open { 1.0 } else { 0.0 }, now, duration);
-        let (open, moving) = (anim.get(now, duration), anim.is_moving(now, duration));
+        let (open, moving) = self.fops.stack_fold(now, duration);
         let summary = self.summary_card(count, p, reduced, cx);
         if open <= 0.0 && !moving {
             return Some(column.child(summary).into_any_element());
         }
-        let measured = self.fops.stack_height.clone();
+        let measured = self.fops.stack_height();
         let natural = measured.get();
         let max = f32::from(window.viewport_size().height) * m::OPS_STACK_MAX_SHARE;
         let measure = canvas(move |bounds, _, _| measured.set(f32::from(bounds.size.height)), |_, _, _, _| {})
@@ -136,7 +134,7 @@ impl Root {
     /// The card standing for all operations of this window.
     fn summary_card(&self, count: usize, p: &'static Palette, reduced: bool, cx: &mut Context<Self>) -> AnyElement {
         let ops = Operations::get(cx);
-        let open = self.fops.stack_open;
+        let open = self.fops.stack_open();
         let (icon, tip) =
             if open { (Icon::FoldIn, t("ops.hide_operations")) } else { (Icon::FoldOut, t("ops.show_operations")) };
         let fold = div()
@@ -149,7 +147,7 @@ impl Root {
             .cursor_pointer()
             .tooltip(Tooltip::text(tip))
             .on_click(cx.listener(|root, _, _, cx| {
-                root.fops.stack_open = !root.fops.stack_open;
+                root.fops.toggle_stack();
                 cx.notify();
             }))
             .child(look::icon_cell(icon, p.text_secondary))

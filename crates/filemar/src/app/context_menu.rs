@@ -166,7 +166,7 @@ impl Root {
         let m = k.modifiers;
         let menu_key = k.key == "menu" && !m.shift && !m.control && !m.alt;
         let shift_f10 = Key::of(k) == Some(Key::F10) && m.shift && !m.control && !m.alt;
-        if !(menu_key || shift_f10) || self.fops.dialog.is_some() || super::keyboard::typing(window) {
+        if !(menu_key || shift_f10) || self.fops.dialog().is_some() || super::keyboard::typing(window) {
             return false;
         }
         use crate::theme::metrics as mt;

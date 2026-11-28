@@ -73,7 +73,7 @@ impl Root {
 
     /// Ctrl+V: pastes the files on the clipboard into `into` (default: the shown folder).
     pub(super) fn paste(&mut self, into: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
-        if self.fops.clip_reading {
+        if self.fops.clip_reading() {
             return;
         }
         let Some(list) = self.active_list() else { return };
@@ -89,12 +89,12 @@ impl Root {
             self.paste_files(ClipboardFiles { paths, cut }, target, cx);
             return;
         }
-        self.fops.clip_reading = true;
+        self.fops.set_clip_reading(true);
         let platform = filemar_platform::current();
         let work = move || platform.clipboard().clipboard_files().map_err(|e| e.to_string());
         crate::worker::run_in(window, cx, "clipboard", work, move |root, files, _, cx| {
             let files = files.unwrap_or_else(|| Err(t("clipboard.read_failed").to_owned()));
-            root.fops.clip_reading = false;
+            root.fops.set_clip_reading(false);
             match files {
                 Ok(Some(files)) if !files.paths.is_empty() => root.paste_files(files, target, cx),
                 Ok(_) if !paste_into && root.paste_content(cx) => {}

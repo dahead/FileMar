@@ -115,7 +115,7 @@ pub struct Root {
     /// The active tab swapped its list for the jobs view or back: the new one takes the focus once it exists.
     refocus: bool,
     /// File operations of this window: panel, dialogs, undo stack, status message.
-    pub(crate) fops: file_ops::FileOpsState,
+    fops: file_ops::FileOpsState,
     /// Preview pane and quick look (`preview.rs`).
     previews: preview::Previews,
     /// The open modal dialog (`dialog.rs`).

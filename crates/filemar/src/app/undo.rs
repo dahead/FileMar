@@ -13,38 +13,22 @@ use gpui::{BorrowAppContext as _, Context, Window};
 use std::path::{Path, PathBuf};
 
 impl Root {
-    pub fn can_undo(&self) -> bool {
-        !self.fops.undo_running && !self.fops.undo.is_empty()
-    }
-
-    pub fn can_redo(&self) -> bool {
-        !self.fops.undo_running && self.fops.undo.can_redo()
-    }
-
     /// Reverts the newest step on a worker; false when there is none or one is being reverted.
     pub(super) fn undo(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if !self.can_undo() {
-            return false;
-        }
-        let Some(entry) = self.fops.undo.pop() else { return false };
-        self.fops.undo_top = None;
+        let Some(entry) = self.fops.take_step(false) else { return false };
         self.revert(entry, false, window, cx);
         true
     }
 
     /// Does the newest undone step again on a worker; false when there is none or one is being reverted.
     pub(super) fn redo(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if !self.can_redo() {
-            return false;
-        }
-        let Some(entry) = self.fops.undo.pop_redo() else { return false };
-        self.fops.undo_top = None;
+        let Some(entry) = self.fops.take_step(true) else { return false };
         self.revert(entry, true, window, cx);
         true
     }
 
     fn revert(&mut self, entry: UndoEntry, redo: bool, window: &mut Window, cx: &mut Context<Self>) {
-        self.fops.undo_running = true;
+        self.fops.set_undo_running(true);
         let platform = filemar_platform::current();
         let name = if redo { "redo" } else { "undo" };
         let work = move || {
@@ -61,7 +45,7 @@ impl Root {
             (entry, reverted)
         };
         crate::worker::run_in(window, cx, name, work, move |root, result, _, cx| {
-            root.fops.undo_running = false;
+            root.fops.set_undo_running(false);
             if let Some((entry, reverted)) = result {
                 root.reverted(entry, reverted, redo, cx);
             }
@@ -72,11 +56,7 @@ impl Root {
     fn reverted(&mut self, entry: UndoEntry, reverted: undo::Reverted, redo: bool, cx: &mut Context<Self>) {
         let errors = reverted.errors;
         if let Some(inverse) = reverted.redo {
-            if redo {
-                self.fops.undo.push_redone(inverse);
-            } else {
-                self.fops.undo.push_redo(inverse);
-            }
+            self.fops.push_inverse(inverse, redo);
         }
         // Folder colors and favorites go back with the renamed or moved folders that were reverted.
         let mut back = Vec::new();

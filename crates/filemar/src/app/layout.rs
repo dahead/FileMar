@@ -55,7 +55,7 @@ impl Render for Root {
             })
             // Any click drops a text selection in an operation's card (a click on its text selects anew after).
             .capture_any_mouse_down(cx.listener(|root, _, _, cx| {
-                root.fops.selection.update(cx, |s, cx| s.clear(cx));
+                root.fops.selection().update(cx, |s, cx| s.clear(cx));
                 // Alt+click is not "Alt alone"; a click leaves the menu bar's keyboard mode.
                 root.menu_bar.alt_used();
                 root.menu_bar.leave_keyboard();

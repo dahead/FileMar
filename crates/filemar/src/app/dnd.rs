@@ -18,12 +18,12 @@ impl Root {
         // The shelf's drop zone shows for files it could take (not its own, nor items inside a ZIP file).
         self.shelf.drag_moved(!drag.from_shelf && drag.prepared.is_none() && !drag.paths.is_empty(), cx);
         let key = Arc::as_ptr(&drag) as usize;
-        if inside || self.fops.drag_out_tried == key {
+        if inside || self.fops.drag_out_tried(key) {
             return;
         }
         // Items on a server stay inside filemar: other programs could not read their paths.
         if drag.paths.iter().any(|p| filemar_core::remote::is_remote(p)) {
-            self.fops.drag_out_tried = key;
+            self.fops.set_drag_out_tried(key);
             return;
         }
         // ZIP items leave as their extracted copies, once these are ready (copy only).
@@ -36,13 +36,13 @@ impl Root {
                 (paths.clone(), DropEffects { copy: true, move_: false, link: false })
             }
             Some(Some(Err(_))) => {
-                self.fops.drag_out_tried = key;
+                self.fops.set_drag_out_tried(key);
                 return;
             }
             // Not extracted yet: the next pointer move tries again.
             Some(None) => return,
         };
-        self.fops.drag_out_tried = key;
+        self.fops.set_drag_out_tried(key);
         let (tx, rx) = futures::channel::oneshot::channel();
         let tx = Mutex::new(Some(tx));
         let ended = Arc::new(move |effect: DropEffect| {
