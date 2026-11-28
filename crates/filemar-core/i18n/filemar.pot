@@ -3996,6 +3996,9 @@ msgstr ""
 msgid "prefs.search_subfolders_too"
 msgstr ""
 
+msgid "prefs.searches_without_name"
+msgstr ""
+
 msgid "prefs.settings"
 msgstr ""
 
@@ -4072,6 +4075,9 @@ msgid "prefs.tab_groups"
 msgstr ""
 
 msgid "prefs.tabs_stay_open"
+msgstr ""
+
+msgid "prefs.tags_without_name"
 msgstr ""
 
 msgid "prefs.this_window"
