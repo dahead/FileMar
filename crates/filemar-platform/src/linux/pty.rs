@@ -2,7 +2,7 @@
 //! terminal, filemar keeps the master side. Shells are found in `/etc/shells`, the user's `$SHELL` first.
 
 use crate::pty::{PtyControl, PtySize, SpawnedPty};
-use filemar_core::terminal::{ShellFamily, ShellInfo};
+use filemar_core::launch::{ShellFamily, ShellInfo};
 use rustix::fd::{AsFd, BorrowedFd, OwnedFd};
 use rustix::process::{Pid, Signal};
 use rustix::pty::OpenptFlags;

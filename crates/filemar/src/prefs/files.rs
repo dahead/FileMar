@@ -260,7 +260,7 @@ pub fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
             r.add(div().text_color(p.text_tertiary).child(t("prefs.looking_installed_shells")));
         }
     } else {
-        let current = filemar_core::terminal::find_shell(&shells, &s.default_shell);
+        let current = filemar_core::launch::find_shell(&shells, &s.default_shell);
         let index = current.and_then(|c| shells.iter().position(|x| x.id == c.id)).unwrap_or(0);
         let options: Vec<(usize, &str)> = shells.iter().enumerate().map(|(i, sh)| (i, sh.name.as_str())).collect();
         let help = match Command::get(Cmd::ToggleShell).shortcut_label(cx) {

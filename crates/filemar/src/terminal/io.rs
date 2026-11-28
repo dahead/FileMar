@@ -2,8 +2,8 @@
 //! writes the input (a program that does not read can block it for good, so it has a thread of its own), and a
 //! reader that feeds the shell's output into the emulator (parsing stays off the UI thread) and wakes the session.
 
+use filemar_core::launch::ShellInfo;
 use filemar_core::place::LocalPath;
-use filemar_core::terminal::ShellInfo;
 use filemar_core::terminal::Term;
 use filemar_platform::pty::{PtyControl, PtySize, SpawnedPty};
 use std::io::{Read, Write};

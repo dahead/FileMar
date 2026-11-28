@@ -170,13 +170,13 @@ impl System for WindowsPlatform {
 }
 
 impl Shells for WindowsPlatform {
-    fn shells(&self) -> Vec<filemar_core::terminal::ShellInfo> {
+    fn shells(&self) -> Vec<filemar_core::launch::ShellInfo> {
         pty::shells()
     }
 
     fn spawn_shell(
         &self,
-        shell: &filemar_core::terminal::ShellInfo,
+        shell: &filemar_core::launch::ShellInfo,
         dir: &LocalPath,
         size: crate::pty::PtySize,
     ) -> io::Result<crate::pty::SpawnedPty> {

@@ -26,10 +26,10 @@ impl Root {
     pub(super) fn new_shell_submenu(&self, as_tab: bool, cx: &mut Context<Self>) -> Option<MenuEntry> {
         let shared = Shared::get(cx);
         let shells = shared.shell_list().filter(|s| !s.is_empty())?;
-        let default = filemar_core::terminal::find_shell(&shells, &shared.settings.default_shell).map(|s| s.id.clone());
+        let default = filemar_core::launch::find_shell(&shells, &shared.settings.default_shell).map(|s| s.id.clone());
         let command = Command::get(if as_tab { Cmd::NewShellTab } else { Cmd::NewShell });
         let entity = cx.entity();
-        let entry = |shell: &filemar_core::terminal::ShellInfo| {
+        let entry = |shell: &filemar_core::launch::ShellInfo| {
             let (entity, id) = (entity.clone(), shell.id.clone());
             MenuEntry::item(shell.name.clone(), move |window, cx| {
                 entity.update(cx, |root, cx| root.open_shell(Some(&id), as_tab, window, cx));
@@ -50,7 +50,7 @@ impl Root {
     fn default_shell_menu(&self, cx: &mut Context<Self>) -> Vec<MenuEntry> {
         let shared = Shared::get(cx);
         let Some(shells) = shared.shell_list().filter(|s| !s.is_empty()) else { return Vec::new() };
-        let default = filemar_core::terminal::find_shell(&shells, &shared.settings.default_shell).map(|s| s.id.clone());
+        let default = filemar_core::launch::find_shell(&shells, &shared.settings.default_shell).map(|s| s.id.clone());
         let entries = shells
             .iter()
             .map(|shell| {

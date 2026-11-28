@@ -73,9 +73,10 @@ layer filemar_core 31 library metro space
 # view gets the colors as data (`space::folder_colors` is generic over the color).
 layer filemar_core 40 folder_colors
 layer filemar_core 41 cloud command_line copy_path kinds navigation shelf store tags update
-layer filemar_core 42 custom_commands folder_view launch machine undo zoom
-layer filemar_core 43 address folder_apps job session
-layer filemar_core 44 settings
+layer filemar_core 42 custom_commands folder_view machine undo zoom
+layer filemar_core 43 launch
+layer filemar_core 44 address folder_apps job session
+layer filemar_core 45 settings
 
 # R10: where threads may be started.
 thread crates/filemar/src/worker.rs the one place the app starts threads

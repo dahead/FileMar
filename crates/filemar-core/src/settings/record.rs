@@ -134,7 +134,7 @@ pub struct Settings {
     pub default_shell: String,
     pub terminal_below: bool,
     /// The user's own shells, offered after the detected ones.
-    pub custom_shells: Vec<crate::terminal::CustomShell>,
+    pub custom_shells: Vec<crate::launch::CustomShell>,
 
     /// The user's own commands (Tools → Custom commands).
     pub custom_commands: Vec<crate::custom_commands::CustomCommand>,

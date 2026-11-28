@@ -7,7 +7,7 @@
 use super::util::wide;
 use crate::pty::{PtyControl, PtySize, SpawnedPty};
 use crate::windows::util::WinIo;
-use filemar_core::terminal::{ShellFamily, ShellInfo};
+use filemar_core::launch::{ShellFamily, ShellInfo};
 use std::fs::File;
 use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle};

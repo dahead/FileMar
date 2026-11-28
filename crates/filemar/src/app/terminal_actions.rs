@@ -367,7 +367,7 @@ impl Root {
     fn shell_as_other_user(&self, cx: &Context<Self>) {
         let shared = Shared::get(cx);
         let Some(shells) = shared.shell_list() else { return };
-        let Some(shell) = filemar_core::terminal::find_shell(&shells, &shared.settings.default_shell) else { return };
+        let Some(shell) = filemar_core::launch::find_shell(&shells, &shared.settings.default_shell) else { return };
         // A shell program the system has installed.
         let (platform, exe) = (filemar_platform::current(), shell.program.clone());
         let request = LaunchRequest {
