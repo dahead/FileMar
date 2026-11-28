@@ -11,7 +11,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | Phase 1 | analysis, target, rules, plan (this document) | done 2026-11-28, approved with changes, amended after the review (below) | – | `566a7767`, `d288bdf4`, `c260cd7d` |
 | M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
 | M1 | core: cycles and leaf contexts | done 2026-11-28 | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) `343eac60`, (g) `296ac0ea`, `f34406f4`, (h) `bade45e6` |
-| M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | in progress | `done-arch-core` | (a) `14cfddf7`, (b) `487a0c03`, (c) `cc4af68a`, (d) `eb22947a`, `9097dcb9`, `51d27811`, `79164433` |
+| M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | done 2026-11-28 | `done-arch-core` | (a) `14cfddf7`, (b) `487a0c03`, (c) `cc4af68a`, (d) `eb22947a`, `9097dcb9`, `51d27811`, `79164433`, (e) `cbf03bd1`, (f) `c81438cb`; fixes `ec83bf6a`, `9baa50fc`, `c06d0e03` |
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | open | `done-arch-crates` | – |
 | M4 | platform and remote adapters | open | `done-arch-adapters` | – |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | open | `done-arch-app-base` | – |
@@ -872,7 +872,18 @@ Results read everywhere are records without setters: `OpOutcome` (errors through
 the scan `Node` (12 fields, names one `NameSpan`, its flags `Node::LINK` …). Saved records with setters are exceptions
 like `Settings`: `CloudSettings`, `Remembered`, `SectionLayout`; `History` and `RecentFolders` got private fields (the
 serde format is the same). (e) Every core object that had child modules was moved into a leaf on the way (M2a–d);
-`launch::Lookup` is the `LaunchLookup` port, which the app implements (`SystemLookup`).
+`launch::Lookup` is the `LaunchLookup` port, which the app implements (`SystemLookup`). (f) Every nested `pub mod`
+of core is private; each context's facade re-exports what other code uses, and other code names `context::Item`.
+Names that would be unclear at the context level are re-exported under a longer one (`calendar::day_start`,
+`scape::read_hinterland`, `scape::build_fsn`, `plat::BELL_SIZE`, `plat::check_reach`, `listing::apply_changes`,
+`terminal::find_shell`, `update::verify_signature`, `timeline::floor_to_unit`, `space::IcicleFrame`, …). `cloud`,
+`remote`, `space` and `tags` became facades over a leaf (`model`, `port`, `tree`, `tag`), since their children used
+items of `mod.rs`. Core's lints are on (`unreachable_pub`, `multiple_inherent_impl`, `partial_pub_fields`,
+`print_stderr`): the dead code they found is gone (`fps::ray::cast`, `listing::group::group`); clippy counts
+`pub(crate)` beside `pub` as mixed, so 13 records got only `pub` fields (`NameText` and `NameSpan` are public types
+with private fields); `store::load` keeps its two `eprintln!` with an allow (core has no log; the app's `trace` is
+above it). Left in core for M3/M4: the `terminal` → `launch`/`copy_path`/`custom_commands` edges (M3b), the remote
+crate's edge to core (M4), the statics and thread places.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
