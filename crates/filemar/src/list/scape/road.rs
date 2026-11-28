@@ -4,7 +4,7 @@
 //! rebuilds through the folder the road starts at (blocks are numbered anew in every scene).
 
 use super::super::FileList;
-use super::super::content::ItemRef;
+use super::super::content::NamedRef;
 use super::super::geom::{V2, v2};
 use super::super::text::Painter;
 use super::Scape;
@@ -20,7 +20,7 @@ use gpui::Context;
 enum RoadStart {
     Root,
     /// A listing item.
-    Item(ItemRef),
+    Item(NamedRef),
     /// A scan node of this scan version.
     Node {
         node: u32,
@@ -69,23 +69,23 @@ impl Scape {
         let parent = self.scene.roads[road as usize].parent;
         Some(match self.scene.blocks[parent as usize].owner {
             Owner::Root => RoadStart::Root,
-            Owner::Row(row) => RoadStart::Item(vcx.core.item_ref(*vcx.core.view().get(row as usize)?)),
+            Owner::Row(row) => RoadStart::Item(vcx.core.named_ref(*vcx.core.view().get(row as usize)?)),
             Owner::Node(node) => RoadStart::Node { node, tree: self.tree_version },
             Owner::Behind(_) => RoadStart::Parent,
         })
     }
 
-    /// Finds the chosen road again in a rebuilt scene (lets it go when its folder is gone) and forgets the
-    /// hovered one.
+    /// Finds the chosen road again in a rebuilt scene (lets it go when its folder is gone; a refresh that renumbers
+    /// the items finds the folder again by its name) and forgets the hovered one.
     pub(super) fn roads_rebuilt(&mut self, vcx: &mut ViewMut<'_>) {
-        let owner = match self.roads.start {
+        let owner = match &mut self.roads.start {
             Some(RoadStart::Root) => Some(Owner::Root),
             Some(RoadStart::Item(r)) => vcx
                 .core
-                .resolve(r)
+                .resolve_named(r)
                 .and_then(|item| super::super::selection::row_of(vcx.core.view(), item))
                 .map(|row| Owner::Row(row as u32)),
-            Some(RoadStart::Node { node, tree }) if tree == self.tree_version => Some(Owner::Node(node)),
+            Some(RoadStart::Node { node, tree }) if *tree == self.tree_version => Some(Owner::Node(*node)),
             Some(RoadStart::Parent) => Some(Owner::Behind(0)),
             _ => None,
         };

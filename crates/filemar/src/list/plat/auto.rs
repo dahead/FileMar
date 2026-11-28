@@ -2,9 +2,9 @@
 //! in its way (a step or a pedestal, never more than a tile) and walks off lower floors, so no jumping skill is
 //! needed. Any movement key takes over again; a goal not reached in a few seconds is given up.
 
-use super::super::content::ItemRef;
+use super::super::content::NamedRef;
 use super::Plat;
-use crate::list::view_cx::ViewMut;
+use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::plat as tp;
 use filemar_core::listing::ItemIx;
 use filemar_core::plat::body::{HALF_W, Input};
@@ -15,7 +15,7 @@ use filemar_core::plat::terrain::EPS;
 pub(super) struct Goal {
     pub x: f32,
     /// The item there (it becomes the cursor), and whether to open or enter it on arrival.
-    pub item: Option<ItemRef>,
+    pub item: Option<NamedRef>,
     pub then_use: bool,
     pub started: f64,
 }
@@ -23,15 +23,20 @@ pub(super) struct Goal {
 impl Plat {
     /// Runs to the file (or stack) or house of list item `item` (`then_use`: opens or enters it there).
     pub(super) fn run_to_item(&mut self, vcx: &mut ViewMut<'_>, item: ItemIx, then_use: bool) {
-        let Some(l) = self.level_items(&vcx.read()) else { return };
-        let file = l.objects.iter().find(|o| o.item == item).map(|o| o.x);
-        let Some(x) = file.or_else(|| l.houses.iter().find(|h| h.item == item).map(|h| h.x)) else { return };
+        let Some(x) = self.item_x(&vcx.read(), item) else { return };
         vcx.core.sel.cursor = Some(item);
-        self.run_to(x, Some(vcx.core.item_ref(item)), then_use);
+        self.run_to(x, Some(vcx.core.named_ref(item)), then_use);
+    }
+
+    /// Where the file (or stack) or house of list item `item` stands in the level (tiles).
+    fn item_x(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<f32> {
+        let l = self.level_items(vcx)?;
+        let file = l.objects.iter().find(|o| o.item == item).map(|o| o.x);
+        file.or_else(|| l.houses.iter().find(|h| h.item == item).map(|h| h.x))
     }
 
     /// Runs to `x` (tiles).
-    pub(super) fn run_to(&mut self, x: f32, item: Option<ItemRef>, then_use: bool) {
+    pub(super) fn run_to(&mut self, x: f32, item: Option<NamedRef>, then_use: bool) {
         self.auto = Some(Goal { x, item, then_use, started: crate::anim::now() });
         self.moved_once = true;
         self.last = None;
@@ -39,12 +44,20 @@ impl Plat {
 
     /// The input of the auto-walk this step (`None`: none is running, or it just ended).
     pub(super) fn auto_input(&mut self, vcx: &mut ViewMut<'_>, now: f64) -> Option<Input> {
-        let g = self.auto?;
-        // The target file was removed or renumbered (a refresh): the walk stops.
-        let target = g.item.map(|r| vcx.core.resolve(r));
+        let mut g = self.auto?;
+        // The target file was removed: the walk stops. A refresh that renumbers the items finds it again by its name,
+        // and the walk goes on to where it stands in the level built since.
+        let before = g.item;
+        let target = g.item.as_mut().map(|r| vcx.core.resolve_named(r));
         if target == Some(None) {
             self.auto = None;
             return None;
+        }
+        if g.item != before {
+            if let Some(x) = target.flatten().and_then(|item| self.item_x(&vcx.read(), item)) {
+                g.x = x;
+            }
+            self.auto = Some(g);
         }
         let b = self.body;
         let dx = g.x - b.x;

@@ -199,8 +199,9 @@ impl Timeline {
     /// Scrolls the cursor item's tower into view when the cursor moved (keys, a selection made elsewhere), gliding
     /// where it is far. Returns whether a glide started (another frame is needed).
     fn follow(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) -> bool {
-        match self.followed.map(|r| vcx.core.resolve(r)) {
-            // Renumbered by a refresh (the cursor is the same file again) or removed: not a move of the cursor.
+        // A refresh that renumbers the items finds the followed file again by its name.
+        match self.followed.as_mut().map(|r| vcx.core.resolve_named(r)) {
+            // Removed: not a move of the cursor.
             Some(None) => {
                 self.follows_cursor(vcx.core);
                 return false;

@@ -3,7 +3,7 @@
 
 use super::FileList;
 use super::core::ListCore;
-use filemar_core::listing::{ItemIx, Listing};
+use filemar_core::listing::{ItemIx, Listing, changes};
 use std::sync::Arc;
 
 impl FileList {
@@ -68,6 +68,37 @@ impl ListCore {
         (self.accepts(r.stamp) && live).then_some(r.ix)
     }
 
+    /// The hash of item `ix`'s name that the listing's name index is keyed by.
+    pub(super) fn name_key(&self, ix: ItemIx) -> u64 {
+        changes::name_hash(self.listing.os_name(ix))
+    }
+
+    /// `ix` as it is now and its name, to keep past this call and find again after a refresh renumbers the items.
+    pub(super) fn named_ref(&self, ix: ItemIx) -> NamedRef {
+        self.index_stamp().named(ix, self.name_key(ix))
+    }
+
+    /// Items of `stamp` can be found again by name: the folder was read again at most (a refresh, which may have
+    /// renumbered them), not another folder or search loaded.
+    pub(super) fn same_load(&self, stamp: IndexStamp) -> bool {
+        stamp.load == self.load_generation
+    }
+
+    /// The item `r` stands for: its index while that still resolves ([`Self::resolve`]), else, after a refresh, the
+    /// live item of its name in the listing now (looked up in the name index, like a folder size after a reload),
+    /// to which `r` is re-stamped; `None` once no item has that name.
+    pub(super) fn resolve_named(&mut self, r: &mut NamedRef) -> Option<ItemIx> {
+        if let Some(ix) = self.resolve(r.item) {
+            return Some(ix);
+        }
+        if !self.same_load(r.item.stamp) {
+            return None;
+        }
+        let ix = self.names.lookup_hash(&self.listing, r.name)?;
+        r.item = self.item_ref(ix);
+        Some(ix)
+    }
+
     /// The icon cache's generation for the requests of the shown items: a new one once other items are shown.
     pub(super) fn icon_generation(&mut self, icons: &mut crate::icons::Icons) -> u64 {
         if self.icon_generation.load != self.load_generation {
@@ -117,6 +148,11 @@ impl IndexStamp {
     pub fn at(self, ix: ItemIx) -> ItemRef {
         ItemRef { ix, stamp: self }
     }
+
+    /// Item `ix` of the listing this stamp describes, whose name hashes to `name` ([`ListCore::name_key`]).
+    pub(super) fn named(self, ix: ItemIx, name: u64) -> NamedRef {
+        NamedRef { item: self.at(ix), name }
+    }
 }
 
 /// An item index kept past the current call (a frame, an animation), with what it meant then: read only through
@@ -125,6 +161,14 @@ impl IndexStamp {
 pub struct ItemRef {
     ix: ItemIx,
     stamp: IndexStamp,
+}
+
+/// An [`ItemRef`] that the user sees (a chosen road, a walk's goal, a followed cursor), with the hash of its item's
+/// name: read only through [`ListCore::resolve_named`], so a refresh that renumbers the items finds it again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct NamedRef {
+    item: ItemRef,
+    name: u64,
 }
 
 /// What a listing handed to a worker was: results indexed like it are still valid while `index` is the same; they

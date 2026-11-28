@@ -37,7 +37,7 @@ use frame::{Frame, Hit, Stand};
 use zoom::Zoom;
 
 use super::built::{Built, ViewStamp};
-use super::content::ItemRef;
+use super::content::NamedRef;
 use super::core::ListCore;
 use super::geom::{Rect, V2, v2};
 use crate::list::view_cx::{ViewMut, ViewRead};
@@ -126,7 +126,7 @@ pub(super) struct Timeline {
     /// The lit windows.
     recent: scenery::Recent,
     /// The cursor item the view last scrolled to.
-    followed: Option<ItemRef>,
+    followed: Option<NamedRef>,
     scan: scan::ScanState,
     /// The folders' entry counts and each folder's node in them, by name (a reload numbers the items anew).
     folders: Option<Arc<Tree>>,
@@ -213,7 +213,7 @@ impl Timeline {
 
     /// The view counts the cursor item as followed (it scrolls there, or the user put it there).
     fn follows_cursor(&mut self, core: &ListCore) {
-        self.followed = core.sel.cursor.map(|c| core.item_ref(c));
+        self.followed = core.sel.cursor.map(|c| core.named_ref(c));
     }
 
     /// The position of `item` in the skyline's order, while it is the one of the items shown now.

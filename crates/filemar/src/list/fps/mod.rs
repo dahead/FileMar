@@ -31,7 +31,7 @@ mod world;
 
 use super::FileList;
 use super::built::ViewStamp;
-use super::content::ItemRef;
+use super::content::{IndexStamp, ItemRef};
 use super::geom::Rect;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use art::DoorKind;
@@ -83,6 +83,9 @@ pub(super) struct Fps {
     plan: Plan,
     wing: u16,
     room: Room,
+    /// The hash of each spot's file name ([`super::core::ListCore::name_key`]), by spot: a refresh that renumbers
+    /// the items finds the files again.
+    spot_names: Vec<u64>,
     /// What the room was built for: the shown items, their content version, the wing.
     built: Option<(ViewStamp, u64, u16)>,
     /// The folder the room shows: another one puts the player at its spawn point.
@@ -150,8 +153,10 @@ impl Fps {
             return;
         }
         let new_folder = self.folder != vcx.core.folder();
-        // Spots go to the same item indices again: only while they still mean the same files.
-        let same_wing = self.built.is_some_and(|b| b.2 == self.wing && vcx.core.accepts(b.0.index)) && !new_folder;
+        // Spots go to the same files again: by their item indices while those still mean the same files, by their
+        // names after a refresh that renumbered the items.
+        let same_wing = self.built.is_some_and(|b| b.2 == self.wing && vcx.core.same_load(b.0.index)) && !new_folder;
+        let renumbered = self.built.map(|b| b.0.index).filter(|&s| same_wing && !vcx.core.accepts(s));
         self.plan = plan::plan(vcx.core.view().len());
         if new_folder {
             self.folder = vcx.core.folder().to_path_buf();
@@ -167,7 +172,10 @@ impl Fps {
         if let Some((wing, _)) = arrival {
             self.wing = wing;
         }
-        let keep = same_wing.then(|| std::mem::take(&mut self.room));
+        let mut keep = same_wing.then(|| std::mem::take(&mut self.room));
+        if let (Some(room), Some(stamp)) = (keep.as_mut(), renumbered) {
+            self.renumber_spots(vcx, room, stamp);
+        }
         self.build_room(vcx, keep.as_ref());
         self.built = Some((key.0, key.1, self.wing));
         let r = &self.room;
@@ -224,6 +232,8 @@ impl Fps {
         };
         let style = Style::new(self.seed(&vcx.read()), files.len());
         self.room = Room::build(out, &doors, &files, style, keep);
+        self.spot_names.clear();
+        self.spot_names.extend(self.room.spots.iter().map(|s| vcx.core.name_key(s.item)));
         self.light = self.light(&vcx.read(), &w);
         let mut counts = [0usize; 8];
         for &(_, zone) in &files {
@@ -232,6 +242,19 @@ impl Fps {
         let top = FileClass::ALL.into_iter().max_by_key(|&c| counts[art::class_index(c)]);
         let this_pc = vcx.core.place().kind().is_this_pc();
         self.theme = if this_pc { art::TECH } else { art::theme_of(top.filter(|_| !files.is_empty())) };
+    }
+
+    /// Gives the spots of `room` (built for the items of `stamp`) the files' indices after a refresh renumbered
+    /// them, found by name; the spot of a file that is gone is dropped.
+    fn renumber_spots(&self, vcx: &mut ViewMut<'_>, room: &mut Room, stamp: IndexStamp) {
+        let mut names = self.spot_names.iter();
+        room.spots.retain_mut(|s| {
+            let found = names.next().and_then(|&name| vcx.core.resolve_named(&mut stamp.named(s.item, name)));
+            if let Some(item) = found {
+                s.item = item;
+            }
+            found.is_some()
+        });
     }
 
     /// A number that stays the same for the shown folder and wing, so its room keeps its style.

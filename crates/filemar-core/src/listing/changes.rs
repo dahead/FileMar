@@ -51,6 +51,16 @@ impl NameIndex {
         self.find(l, name)
     }
 
+    /// The live item whose name hashes to `hash` ([`name_hash`]; builds the index on first use). A name that
+    /// shares its hash with another one may not be found.
+    pub fn lookup_hash(&mut self, l: &Listing, hash: u64) -> Option<ItemIx> {
+        if self.built_for != l.len() {
+            self.build(l);
+        }
+        let i = self.map.get(&hash).copied()?;
+        (l.contains(i) && !l[i].is_removed() && name_hash(l.os_name(i)) == hash).then_some(i)
+    }
+
     fn find(&self, l: &Listing, name: &OsStr) -> Option<ItemIx> {
         let hit = self.map.get(&name_hash(name)).copied();
         match hit {
@@ -115,7 +125,7 @@ pub fn apply(
 }
 
 /// FxHash-style hash of a file name: fast, and good enough with the collision fallback.
-fn name_hash(name: &OsStr) -> u64 {
+pub fn name_hash(name: &OsStr) -> u64 {
     let mut h: u64 = 0;
     let bytes = name.as_encoded_bytes();
     let (chunks, rest) = bytes.as_chunks::<8>();

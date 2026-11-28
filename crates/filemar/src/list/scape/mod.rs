@@ -39,7 +39,7 @@ pub(super) use scan::NodeTags;
 use scene::Shown;
 
 use super::built::Built;
-use super::content::{IndexStamp, ItemRef};
+use super::content::{IndexStamp, NamedRef};
 use super::geom::{Rect, V2, v2};
 use crate::list::view_cx::ViewRead;
 use crate::theme::scape as sm;
@@ -74,7 +74,7 @@ pub(super) struct Scape {
     tree_version: u64,
     scan: scan::ScanState,
     /// The cursor item the camera last followed.
-    followed: Option<ItemRef>,
+    followed: Option<NamedRef>,
     /// Painting buffers, kept across frames.
     visible: Vec<(u32, f32)>,
     labels: Vec<(u32, f32)>,
