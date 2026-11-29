@@ -924,3 +924,22 @@ Windows VM for the items marked (W).
   - [ ] Each special view (timeline, metro with its board, space, calendar, library, landscape, FSN, first person,
     platformer): enter, select, open, leave – **as before** (W).
   - [ ] The other half of a split view: its selection gray; the focus ring after keyboard use only – **as before**.
+- `Browsing` (M7b): the read, its status, the cache of shown folders and the memory budget:
+  - [ ] Into a subfolder, Back, Forward, Up (the folder you came from selected) – **shown at once with its scroll
+    position and selection, read again in the background without flicker** (W).
+  - [ ] F5 with items selected – **the selection stays**; Ctrl+Shift+N – **the new folder selected and in rename**;
+    rename a file – **the new name selected**.
+  - [ ] Files made and deleted in the shown folder from a terminal – **merged in, selection and scroll stay**; while a
+    very large folder is still being read – **read once more when the read is done** (W).
+  - [ ] In a folder of more than 2,048 files delete more than half from a terminal – **the folder is read again once,
+    the rest stays selected**.
+  - [ ] A folder that cannot be read (no permission) – **the error in the list**; into a subfolder elsewhere and Back –
+    **read again, not shown from the cache**.
+  - [ ] The status bar: free space of the drive; a file with no program to open it – **the message in the error
+    color**; the search box with subfolders on a server folder – **"not on a server" message**.
+  - [ ] Several tabs with very large folders (more than 32 MB of listings together, e.g. three of 200,000 files):
+    switch between them – **a background tab reads its folder again when shown, with its scroll position and
+    selection back**.
+  - [ ] A saved search's tab, the saved search deleted in the settings, F5 – **the note that it is gone**.
+  - [ ] Open file location from search results; a shortcut or link to a folder – **the folder shown with the item
+    selected** (W).

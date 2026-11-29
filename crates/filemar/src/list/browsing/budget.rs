@@ -6,8 +6,7 @@
 //! [`count_shown_with`]). Ordinary folders are tiny next to the budget; it only bites when several very large
 //! folders are open.
 
-use super::FileList;
-use super::geom::V2;
+use crate::list::FileList;
 use gpui::{App, EntityId, Global, WeakEntity};
 use std::time::Instant;
 
@@ -30,12 +29,6 @@ pub(crate) fn count_shown_with(shown: fn(&App) -> Vec<EntityId>, cx: &mut App) {
 
 impl Global for ListBudget {}
 
-/// A background tab's listing that was dropped: what it showed comes back with the next read.
-pub(super) struct Unloaded {
-    scroll: V2,
-    selected: Vec<String>,
-}
-
 /// Something a list keeps that is not on screen.
 enum Kept {
     /// The cached folder stashed at this time.
@@ -53,13 +46,13 @@ struct Retained {
 }
 
 /// Adds a new list to the budget.
-pub(super) fn register(list: WeakEntity<FileList>, cx: &mut App) {
+pub(in crate::list) fn register(list: WeakEntity<FileList>, cx: &mut App) {
     cx.default_global::<ListBudget>().lists.push(list);
 }
 
 /// A list read a folder: checks the budget once the current update is over (several loads ending in one frame
 /// check once).
-pub(super) fn check(cx: &mut App) {
+pub(in crate::list) fn check(cx: &mut App) {
     let budget = cx.default_global::<ListBudget>();
     if std::mem::replace(&mut budget.scheduled, true) {
         return;
@@ -92,7 +85,7 @@ fn enforce(cx: &mut App) {
         }
         let Some(list) = r.list.upgrade() else { continue };
         let freed = list.update(cx, |l, _| match r.kept {
-            Kept::Cached(at) => l.drop_cached(at),
+            Kept::Cached(at) => l.browsing.drop_cached(at),
             Kept::Current => l.unload(),
         });
         total = total.saturating_sub(if freed { r.bytes } else { 0 });
@@ -102,28 +95,24 @@ fn enforce(cx: &mut App) {
 impl FileList {
     /// What this list keeps off screen, for [`enforce`]: its cached folders, and its listing when not `shown`.
     fn retained(&self, me: &WeakEntity<FileList>, shown: bool, out: &mut Vec<Retained>) {
-        for s in &self.cache {
-            let bytes = s.heap_bytes();
-            out.push(Retained { list: me.clone(), kept: Kept::Cached(s.stashed), at: s.stashed, bytes });
+        for (stashed, bytes) in self.browsing.cached() {
+            out.push(Retained { list: me.clone(), kept: Kept::Cached(stashed), at: stashed, bytes });
         }
-        if !shown && self.unloaded.is_none() && !self.core.listing().is_empty() {
+        if !shown && !self.browsing.is_unloaded() && !self.core.listing().is_empty() {
             let bytes = self.core.listing().heap_bytes() + self.core.shown().capacity() * size_of::<u32>();
-            out.push(Retained { list: me.clone(), kept: Kept::Current, at: self.shown_at, bytes });
+            out.push(Retained { list: me.clone(), kept: Kept::Current, at: self.browsing.shown_at(), bytes });
         }
-    }
-
-    /// Drops the cached folder stashed at `at`; whether it was still there.
-    fn drop_cached(&mut self, at: Instant) -> bool {
-        let before = self.cache.len();
-        self.cache.retain(|s| s.stashed != at);
-        self.cache.len() != before
     }
 
     /// Drops the listing of this list (not on screen), keeping folder, selection and scroll position for the read
     /// when it is shown again ([`Self::reload_unloaded`]). A list still reading, showing search results or renaming
     /// keeps its items; returns whether the listing was dropped.
     fn unload(&mut self) -> bool {
-        if self.loader.is_some() || self.search.is_some() || self.rename.is_some() || self.core.listing().is_empty() {
+        if self.browsing.is_reading()
+            || self.search.is_some()
+            || self.rename.is_some()
+            || self.core.listing().is_empty()
+        {
             return false;
         }
         let selected = self
@@ -132,42 +121,24 @@ impl FileList {
             .in_order(self.core.shown().view())
             .map(|i| self.core.listing().name(i).to_owned())
             .collect();
-        self.unloaded = Some(Unloaded { scroll: self.core.viewport().scroll().offset, selected });
+        // Marks the list stale too: it reads its folder when shown.
+        self.browsing.unload(self.core.viewport().scroll().offset, selected);
         self.cancel_folder_sizes();
         self.take_listing();
         *self.core.shown_mut().order_mut() = Vec::new();
         *self.core.shown_mut().view_mut() = Vec::new();
         self.core.sel_mut().reset(0);
         self.compare = Default::default();
-        self.reset_names();
-        self.stale = true;
+        self.core.content_mut().reset_names();
         true
-    }
-
-    /// Whether the listing was dropped for the budget and is read again when the list is shown.
-    pub(crate) fn is_unloaded(&self) -> bool {
-        self.unloaded.is_some()
     }
 
     /// Shown again after [`Self::unload`]: reads the folder (streamed, like a first visit) and restores the
     /// selection and scroll position once it is read. Returns whether the list was unloaded.
-    pub(super) fn reload_unloaded(&mut self) -> bool {
-        let Some(u) = self.unloaded.take() else { return false };
-        self.stale = false;
-        if self.reselect.is_none() {
-            self.reselect = Some(u.selected);
-        }
+    pub(in crate::list) fn reload_unloaded(&mut self) -> bool {
+        let Some(scroll) = self.browsing.take_unloaded() else { return false };
         self.start_loading(false);
-        self.core.viewport_mut().scroll_mut().after_load = Some(u.scroll);
+        self.core.viewport_mut().scroll_mut().after_load = Some(scroll);
         true
-    }
-
-    /// Navigating away from an unloaded list: there is nothing to cache. Returns whether the list was unloaded.
-    pub(super) fn forget_unloaded(&mut self) -> bool {
-        let unloaded = self.unloaded.take().is_some();
-        if unloaded {
-            self.stale = false;
-        }
-        unloaded
     }
 }

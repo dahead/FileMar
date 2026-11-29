@@ -263,8 +263,8 @@ impl FileList {
             match request {
                 ListRequest::Navigate { path, reselect } => {
                     self.navigate(path, cx);
-                    if reselect.is_some() {
-                        self.reselect = reselect;
+                    if let Some(names) = reselect {
+                        self.browsing.reselect(names);
                     }
                 }
                 ListRequest::GoUp => self.go_up(cx),

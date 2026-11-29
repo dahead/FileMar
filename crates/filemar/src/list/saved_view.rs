@@ -43,15 +43,14 @@ impl FileList {
             Some(saved) if !filemar_fs::server::is_remote(Path::new(&saved.folder)) => self.run_saved(saved),
             other => {
                 self.search = None;
-                self.loader = None;
+                let note =
+                    if other.is_some() { tr_mark!("list.search_not_on_server") } else { tr_mark!("saved_search.gone") };
+                self.browsing.fail(t(note).to_owned());
                 self.take_listing();
-                self.reset_names();
+                self.core.content_mut().reset_names();
                 self.core.shown_mut().order_mut().clear();
                 self.core.shown_mut().view_mut().clear();
                 self.core.sel_mut().reset(0);
-                let note =
-                    if other.is_some() { tr_mark!("list.search_not_on_server") } else { tr_mark!("saved_search.gone") };
-                self.error = Some(t(note).to_owned());
             }
         }
         cx.notify();

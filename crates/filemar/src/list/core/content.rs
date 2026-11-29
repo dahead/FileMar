@@ -12,6 +12,9 @@ pub(in crate::list) struct Content {
     listing: Arc<Listing>,
     /// Name → item index for applying watcher changes; reset whenever the listing is replaced.
     names: NameIndex,
+    /// Items the watcher's changes removed since the name index was reset: they stay in the listing's arena until
+    /// the next full read.
+    removed: usize,
     /// Bumped whenever the items change (in place or replaced).
     version: u64,
     /// Bumped whenever item indices stop meaning the same items (a listing with other names replaced it). Within
@@ -30,6 +33,7 @@ impl Default for Content {
         Self {
             listing: Arc::default(),
             names: NameIndex::default(),
+            removed: 0,
             version: 0,
             index_epoch: 0,
             load_generation: 0,
@@ -73,7 +77,15 @@ impl Content {
         changes: &[Change],
     ) -> Applied {
         self.version += 1;
-        listing::apply_changes(Arc::make_mut(&mut self.listing), order, sort, folders, &mut self.names, changes)
+        let applied =
+            listing::apply_changes(Arc::make_mut(&mut self.listing), order, sort, folders, &mut self.names, changes);
+        self.removed += applied.removed.len();
+        applied
+    }
+
+    /// So many removed items waste the arena's memory that a full read should compact it.
+    pub(in crate::list) fn wastes_arena(&self) -> bool {
+        self.removed > 1024 && self.removed > self.listing.len() / 2
     }
 
     /// The live item named `name`, through the name index.
@@ -81,9 +93,10 @@ impl Content {
         self.names.lookup(&self.listing, name)
     }
 
-    /// The name index goes with the items it was built for.
+    /// The name index goes with the items it was built for (and so does the count of removed items).
     pub(in crate::list) fn reset_names(&mut self) {
         self.names = NameIndex::default();
+        self.removed = 0;
     }
 
     /// Bumped whenever the items change.

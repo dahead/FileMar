@@ -22,7 +22,7 @@ impl FileList {
         let Some(i) = self.core.sel().in_order(self.core.shown().view()).next() else { return };
         let (folder, name) = (self.item_folder(i), self.core.listing().name(i).to_owned());
         self.navigate(folder, cx);
-        self.reselect = Some(vec![name]);
+        self.browsing.reselect(vec![name]);
     }
 
     /// The folder was opened from outside in this tab: shows it unfiltered (reading it again) and selects `select`
@@ -36,7 +36,7 @@ impl FileList {
             self.refresh(cx);
         }
         if let Some(name) = select {
-            self.reselect = Some(vec![name]);
+            self.browsing.reselect(vec![name]);
         }
     }
 

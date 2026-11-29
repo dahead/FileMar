@@ -114,7 +114,7 @@ impl FileList {
     pub(super) fn run_search(&mut self, scope: Scope, query: &str) {
         if self.is_remote() {
             // Searching reads every folder and file below: not over a server connection (the filter works there).
-            self.message = Some((filemar_i18n::t("list.search_not_on_server").into(), true));
+            self.browsing.set_message(filemar_i18n::t("list.search_not_on_server").into(), true);
             return;
         }
         if self.search.is_none() {
@@ -155,14 +155,13 @@ impl FileList {
         job: Job,
         options: SearchOptions,
     ) {
-        self.loader = None;
+        // The read stops; the error and the message go.
+        self.browsing.clear();
         self.take_listing();
-        self.reset_names();
+        self.core.content_mut().reset_names();
         self.core.shown_mut().order_mut().clear();
         self.core.shown_mut().view_mut().clear();
         self.core.sel_mut().reset(0);
-        self.error = None;
-        self.message = None;
         self.rename = None;
         // Keyed by the indices of the folder's items, not of the hits.
         self.colors = Default::default();

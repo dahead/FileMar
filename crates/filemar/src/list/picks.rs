@@ -83,6 +83,6 @@ impl FileList {
         let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else { return };
         let name = name.to_string_lossy().into_owned();
         self.navigate(folder.to_path_buf(), cx);
-        self.reselect = Some(vec![name]);
+        self.browsing.reselect(vec![name]);
     }
 }

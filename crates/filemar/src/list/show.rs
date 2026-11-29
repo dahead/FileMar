@@ -119,7 +119,7 @@ impl FileList {
                 text.push_str(&size);
             }
         }
-        if let Some(disk) = self.disk {
+        if let Some(disk) = self.browsing.disk() {
             let mut free = String::new();
             crate::format::size_human(disk.free, &mut free);
             text.push_str("  ·  ");
@@ -129,7 +129,7 @@ impl FileList {
         self.compare_summary(&mut compare);
         StatusText {
             main: text,
-            message: self.message.clone(),
+            message: self.browsing.message().clone(),
             compare: (!compare.is_empty()).then_some(compare),
             below: self.deep_status(),
             view: self

@@ -1,7 +1,7 @@
 # filemar-arch baseline: <kind> <key> <count>. Written by `cargo run -p filemar-arch -- baseline`.
 cycle filemar::app 21
 cycle filemar::app::shelf 2
-cycle filemar::list 44
+cycle filemar::list 43
 cycle filemar::list::calendar 3
 cycle filemar::list::columns 3
 cycle filemar::list::fps 10
@@ -18,7 +18,9 @@ impl-outside filemar::Calendar crates/filemar/src/list/calendar/paint.rs 2
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/pick.rs 17
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/scan.rs 7
 impl-outside filemar::FileList crates/filemar/src/list/actions.rs 28
-impl-outside filemar::FileList crates/filemar/src/list/budget.rs 6
+impl-outside filemar::FileList crates/filemar/src/list/browsing/budget.rs 3
+impl-outside filemar::FileList crates/filemar/src/list/browsing/nav.rs 10
+impl-outside filemar::FileList crates/filemar/src/list/browsing/read.rs 1
 impl-outside filemar::FileList crates/filemar/src/list/canvas.rs 4
 impl-outside filemar::FileList crates/filemar/src/list/colors.rs 3
 impl-outside filemar::FileList crates/filemar/src/list/columns.rs 5
@@ -41,13 +43,12 @@ impl-outside filemar::FileList crates/filemar/src/list/look.rs 22
 impl-outside filemar::FileList crates/filemar/src/list/media.rs 4
 impl-outside filemar::FileList crates/filemar/src/list/metro/board.rs 9
 impl-outside filemar::FileList crates/filemar/src/list/metro/list_view.rs 1
-impl-outside filemar::FileList crates/filemar/src/list/nav.rs 11
 impl-outside filemar::FileList crates/filemar/src/list/ops_api.rs 5
 impl-outside filemar::FileList crates/filemar/src/list/paint.rs 2
 impl-outside filemar::FileList crates/filemar/src/list/picks.rs 6
 impl-outside filemar::FileList crates/filemar/src/list/plat/list_view.rs 1
 impl-outside filemar::FileList crates/filemar/src/list/pointer.rs 8
-impl-outside filemar::FileList crates/filemar/src/list/receive.rs 5
+impl-outside filemar::FileList crates/filemar/src/list/receive.rs 4
 impl-outside filemar::FileList crates/filemar/src/list/rename.rs 11
 impl-outside filemar::FileList crates/filemar/src/list/saved_view.rs 8
 impl-outside filemar::FileList crates/filemar/src/list/scape/list_view.rs 9
@@ -250,12 +251,11 @@ mixed-fields filemar::list::calendar::scan::ScanState 1
 mixed-fields filemar::list::metro::board::Board 4
 mixed-fields filemar::list::metro::travel::Ghost 3
 mixed-fields filemar::list::metro::travel::Glide 1
-mixed-fields filemar::list::nav::Snapshot 1
 mixed-fields filemar::list::scape::live::Live 2
 mixed-fields filemar::list::timeline::input::InputState 1
 object-with-children filemar::Calendar 7
 object-with-children filemar::Dialogs 1
-object-with-children filemar::FileList 60
+object-with-children filemar::FileList 59
 object-with-children filemar::FindUi 1
 object-with-children filemar::Fps 15
 object-with-children filemar::Library 6
@@ -298,11 +298,11 @@ thread crates/filemar-fs/src/search/content.rs 1
 thread crates/filemar-fs/src/transfer/file_ops/count.rs 2
 type-fields filemar::Calendar 32
 type-fields filemar::Chrome 20
-type-fields filemar::FileList 48
+type-fields filemar::FileList 38
 type-fields filemar::FileOpsState 16
 type-fields filemar::Fps 35
 type-fields filemar::Library 24
-type-fields filemar::ListInfo 19
+type-fields filemar::ListInfo 16
 type-fields filemar::Metro 32
 type-fields filemar::Plat 49
 type-fields filemar::Root 21
@@ -312,7 +312,7 @@ type-fields filemar::Timeline 37
 type-fields filemar::list::plat::render::Scene 18
 type-methods filemar::Calendar 54
 type-methods filemar::Chrome 35
-type-methods filemar::FileList 339
+type-methods filemar::FileList 335
 type-methods filemar::Fps 101
 type-methods filemar::Library 68
 type-methods filemar::ListInfo 37

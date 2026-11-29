@@ -2,12 +2,13 @@
 //! and the views (details, list, tiles, icons, and the drawn ones from the 3D landscape to the icicle), all
 //! virtualized – only visible items are painted. The list paints itself on one canvas ([`canvas`]), so every view, the sticky
 //! column header, the rubber band and the hover/press/focus states share one geometry ([`layout`]).
-//! Navigation, reloading and the cache of recently shown folders are in [`nav`]; what the commands do with the
+//! Navigation, reading and the cache of recently shown folders are in [`browsing`]; what the commands do with the
 //! list is in [`actions`]; results of background work arrive in [`receive`].
 #![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M7")]
 
 mod actions;
-pub(crate) mod budget;
+mod browsing;
+pub(crate) use browsing::budget;
 mod built;
 mod calendar;
 mod canvas;
@@ -39,7 +40,6 @@ pub(crate) use look::FolderViewState;
 mod fps;
 mod media;
 mod metro;
-mod nav;
 mod ops_api;
 mod paint;
 mod picks;
@@ -81,20 +81,15 @@ use filemar_core::settings::ViewMode;
 use filemar_fs::listing::{FolderPlacement, SortOrder};
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_fs::path::LocalPath;
-use filemar_platform::{DiskSpace, Location};
+use filemar_platform::Location;
 use futures::StreamExt as _;
 use gpui::{Context, FocusHandle, Task};
-use loader::{Loader, Wake};
-use nav::Snapshot;
+use loader::Wake;
 use receive::Async;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, OnceLock};
-
-/// Up to this many items the order is re-sorted with every streamed batch; larger folders show the batches in
-/// arrival order and sort once at the end (a few ms instead of one sort per batch).
-const SORT_EACH_BATCH: usize = 4096;
 
 pub(crate) struct FileList {
     /// What the views read and change (`core.rs`).
@@ -121,19 +116,11 @@ pub(crate) struct FileList {
     folders: FolderPlacement,
     /// Zoom and columns of the shown folder's look (`look.rs`).
     look: look::LookState,
-    loader: Option<Loader>,
-    /// The running load replaces the shown items only when complete (refresh, cached folder): no flicker.
-    reloading: bool,
-    /// The folder changed while the list could not merge it: reload when it is shown.
-    stale: bool,
-    error: Option<String>,
-    /// Message for the status bar (e.g. a file that could not be opened) and whether it is an error.
-    message: Option<(String, bool)>,
+    /// The read of the folder, its status, the cache of recently shown folders (`browsing/`).
+    browsing: browsing::Browsing,
     sized: folder_sizes::SizedDirs,
     /// Dimensions and durations read for the painted rows.
     media: media::MediaView,
-    /// After a reload: select these names again (refresh keeps the selection, rename selects the new name).
-    reselect: Option<Vec<String>>,
     /// Start renaming the reselected item (a new folder or file).
     rename_after_reselect: bool,
     colors: colors::FolderColorMap,
@@ -147,15 +134,6 @@ pub(crate) struct FileList {
     tags: tags::ItemTags,
     /// Totals of the selection and the compare marks, counted once per change.
     summaries: summary::Summaries,
-    disk: Option<DiskSpace>,
-    /// Items deleted since the listing was read (they stay in the arena until the next full read).
-    removed: usize,
-    /// Recently shown folders of this list, newest last (back/forward and up show them at once).
-    cache: VecDeque<Snapshot>,
-    /// The listing was dropped for the memory budget (`budget.rs`); read again when shown.
-    unloaded: Option<budget::Unloaded>,
-    /// Last paint: when the list was last on screen (the memory budget drops the oldest first).
-    shown_at: std::time::Instant,
     /// Folder a drop would go to (found while the drag moves over the list).
     drop_folder: Option<PathBuf>,
     /// The GPUI drag of this list's selection (`crate::drop`).
@@ -232,14 +210,9 @@ impl FileList {
             type_groups: Default::default(),
             group_rows: Arc::from(Vec::new()),
             grouped: false,
-            loader: None,
-            reloading: false,
-            stale: false,
-            error: None,
-            message: None,
+            browsing: browsing::Browsing::new(),
             sized: Default::default(),
             media: Default::default(),
-            reselect: None,
             rename_after_reselect: false,
             colors: Default::default(),
             locations: Shared::get(cx).locations().clone(),
@@ -248,11 +221,6 @@ impl FileList {
             compare: compare::Marks::default(),
             tags: tags::ItemTags::default(),
             summaries: Default::default(),
-            disk: None,
-            removed: 0,
-            cache: VecDeque::new(),
-            unloaded: None,
-            shown_at: std::time::Instant::now(),
             drop_folder: None,
             file_drag: crate::drop::FileDrag::new(),
             cut: Default::default(),
@@ -373,12 +341,12 @@ impl FileList {
     /// Selects these names once the running reload is done (new items from extract or compress).
     pub(crate) fn reselect_names(&mut self, names: Vec<String>) {
         if !names.is_empty() {
-            self.reselect = Some(names);
+            self.browsing.reselect(names);
         }
     }
 
     fn apply_reselect(&mut self, cx: &mut Context<Self>) {
-        let Some(names) = self.reselect.take() else { return };
+        let Some(names) = self.browsing.take_reselect() else { return };
         let rename = std::mem::take(&mut self.rename_after_reselect);
         if names.is_empty() {
             return;

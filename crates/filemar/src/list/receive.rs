@@ -1,11 +1,10 @@
-//! Results of the list's background work: streamed folder batches from the [`Loader`], search hits, and the small
-//! jobs (opening files, renaming, disk space, watcher changes, folder sizes). Every worker sends its result and
-//! calls the list's wake function; the list's foreground task then calls [`FileList::receive`].
+//! Results of the list's background work: streamed folder batches from the folder's read (taken in
+//! `browsing/read.rs`), search hits, and the small jobs (opening files, renaming, disk space, watcher changes, folder
+//! sizes). Every worker sends its result and calls the list's wake function; the list's foreground task then calls
+//! [`FileList::receive`].
 
-use super::loader::{Loader, Msg};
-use super::{FileList, ListEvent, SORT_EACH_BATCH};
+use super::{FileList, ListEvent};
 use filemar_core::undo::UndoEntry;
-use filemar_fs::listing;
 use filemar_fs::listing::Change;
 use filemar_fs::listing::ItemIx;
 use filemar_platform::DiskSpace;
@@ -92,18 +91,18 @@ impl FileList {
 
     fn receive_async(&mut self, msg: Async, cx: &mut Context<Self>) {
         match msg {
-            Async::Error(e) => self.message = Some((e, true)),
+            Async::Error(e) => self.browsing.set_message(e, true),
             Async::OpenFolder(folder, true) => cx.emit(ListEvent::OpenInNewTab(folder)),
             Async::OpenFolder(folder, false) => self.navigate(folder, cx),
             Async::ShowItem(folder, name) => {
                 self.navigate(folder, cx);
-                self.reselect = Some(vec![name]);
+                self.browsing.reselect(vec![name]);
             }
             Async::Renamed { folder, old, new } => {
                 // The list may show another folder by now: reselect only in the folder of the rename.
                 if !self.rename_in_results(&folder, &old, &new) && folder == self.core.folder() {
                     self.refresh(cx);
-                    self.reselect = Some(vec![new.clone()]);
+                    self.browsing.reselect(vec![new.clone()]);
                 }
                 // Nothing on a server can be undone (the undo steps work on this computer's files).
                 if !filemar_fs::server::is_remote(&folder) {
@@ -116,14 +115,14 @@ impl FileList {
                 if path.parent() == Some(self.core.folder()) {
                     self.refresh(cx);
                     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    self.reselect = Some(vec![name]);
+                    self.browsing.reselect(vec![name]);
                     self.rename_after_reselect = true;
                 }
                 if !filemar_fs::server::is_remote(&path) {
                     cx.emit(ListEvent::Undo(UndoEntry::Created { paths: vec![path] }));
                 }
             }
-            Async::Disk(folder, space) if folder == self.core.folder() => self.disk = space,
+            Async::Disk(folder, space) if folder == self.core.folder() => self.browsing.set_disk(space),
             Async::Disk(..) => {}
             Async::Changes(folder, changes) if folder == self.core.folder() => {
                 self.apply_changes(&changes, cx);
@@ -158,111 +157,5 @@ impl FileList {
             Async::Tags(read) => self.receive_tags(read, cx),
             Async::Checksum(run, i, value) => self.set_checksum(run, i, value),
         }
-    }
-
-    /// Takes streamed batches of the folder read; returns whether anything changed.
-    fn receive_listing(&mut self, cx: &mut Context<Self>) -> bool {
-        let mut changed = false;
-        let mut done = None;
-        while let Some(msg) = self.loader.as_ref().and_then(Loader::poll) {
-            match msg {
-                Msg::Batch(batch) => {
-                    let start = self.core.listing().len();
-                    self.listing_mut().append(batch);
-                    self.reset_names();
-                    let p = self.core.parts();
-                    p.shown.order_mut().extend(p.content.listing().ixs().skip(start));
-                    p.sel.resize(p.content.listing().len());
-                    changed = true;
-                }
-                Msg::Complete { listing, order, sort, folders } => {
-                    let old = self.set_listing(std::sync::Arc::new(listing));
-                    if let Some(paths) = self.loader.as_mut().and_then(Loader::take_paths) {
-                        self.tagged = paths;
-                    }
-                    if let Some(entries) = self.loader.as_mut().and_then(Loader::take_trash) {
-                        self.trash = entries;
-                    }
-                    if let Some((result, shown)) = self.loader.as_mut().and_then(Loader::take_compared) {
-                        self.set_compared(result, shown);
-                    }
-                    // The worker sorted without the calculated folder sizes.
-                    let sizes = self.carry_folder_sizes(&old);
-                    self.follow_rename();
-                    self.reset_names();
-                    *self.core.shown_mut().order_mut() = order;
-                    let len = self.core.listing().len();
-                    self.core.sel_mut().reset(len);
-                    let sort_now = self.core.shown().sort();
-                    let resort = sort != sort_now || folders != self.folders;
-                    if resort || (sizes && self.core.shown().sort().key == listing::SortKey::Size) {
-                        let p = self.core.parts();
-                        listing::sort_indices(p.content.listing(), p.shown.order_mut(), sort_now, self.folders);
-                    }
-                    self.rebuild_view();
-                    changed = true;
-                }
-                Msg::Labels(labels) => self.labels = labels,
-                // Like the paths below: the old entries stay with the old items until the new listing comes.
-                Msg::Trash(entries) => match self.loader.as_mut().filter(|_| self.reloading) {
-                    Some(loader) => loader.hold_trash(entries),
-                    None => self.trash = entries,
-                },
-                // A re-read keeps the old items on screen until its listing comes: the paths wait for it.
-                Msg::Tagged(paths) => match self.loader.as_mut().filter(|_| self.reloading) {
-                    Some(loader) => loader.hold_paths(paths),
-                    None => self.tagged = paths,
-                },
-                // Its indices are the re-read's items: they wait for its listing like the paths.
-                Msg::Compared(result, shown) => match self.loader.as_mut().filter(|_| self.reloading) {
-                    Some(loader) => loader.hold_compared(result, shown),
-                    None => self.set_compared(result, shown),
-                },
-                Msg::NeedsLogin => cx.emit(ListEvent::NeedsLogin(self.core.folder().to_path_buf())),
-                Msg::Done(result) => {
-                    done = Some(result);
-                    break;
-                }
-            }
-        }
-        if let Some(result) = done {
-            self.loader = None;
-            super::budget::check(cx);
-            self.error = result.err();
-            if crate::archive::looks_archived(self.core.folder()) {
-                // The read found out whether `backup.zip` is an archive or a real folder (watched then); the tab
-                // parses its path again when told.
-                if self.core.reparse_folder() {
-                    cx.emit(ListEvent::Shown(self.core.folder().to_path_buf()));
-                }
-                if self.search.is_none() {
-                    self.watch_folder(cx);
-                }
-            }
-            if !std::mem::take(&mut self.reloading) || self.error.is_some() {
-                self.resort();
-            }
-            self.update_colors(cx);
-            if self.error.is_none() {
-                self.read_all_tags(cx);
-            }
-            if let Some(to) = self.core.viewport_mut().scroll_mut().after_load.take() {
-                self.core.viewport_mut().scroll_mut().reset_to = Some(to);
-            }
-            self.apply_reselect(cx);
-            if std::mem::take(&mut self.stale) {
-                // Changes arrived during the read: read once more (keeps the items on screen).
-                self.refresh(cx);
-            }
-            return true;
-        }
-        if changed {
-            if self.core.listing().len() <= SORT_EACH_BATCH {
-                self.resort();
-            } else {
-                self.rebuild_view();
-            }
-        }
-        changed
     }
 }

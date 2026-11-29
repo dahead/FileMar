@@ -2,6 +2,7 @@
 //! filter, messages. [`ListInfo`] borrows these parts of [`FileList`] for one view call; its fields are private, so a
 //! view reads them only through the named methods, never as whole structs.
 
+use super::browsing::Browsing;
 use super::core::BuiltStamp;
 use super::core::IndexStamp;
 use super::core::ListCore;
@@ -40,13 +41,10 @@ pub(super) struct ListInfo<'a> {
     compared: &'a compare_view::Compared,
     sized: &'a folder_sizes::SizedDirs,
     find: &'a FindState,
-    error: Option<&'a str>,
-    message: &'a Option<(String, bool)>,
-    disk: Option<DiskSpace>,
+    /// The read, its error and message, the free space.
+    browsing: &'a Browsing,
     type_ahead: &'a keys::TypeAhead,
     look: &'a look::LookState,
-    /// A load runs, or the listing was dropped for the memory budget.
-    reading: bool,
     /// What an item index means now.
     index: IndexStamp,
 }
@@ -76,12 +74,9 @@ macro_rules! list_info {
             &$list.compared,
             &$list.sized,
             &$list.find,
-            $list.error.as_deref(),
-            &$list.message,
-            $list.disk,
+            &$list.browsing,
             &$list.type_ahead,
             &$list.look,
-            $list.loader.is_some() || $list.unloaded.is_some(),
             $list.core.content().index_stamp(),
         )
     };
@@ -104,12 +99,9 @@ impl<'a> ListInfo<'a> {
         compared: &'a compare_view::Compared,
         sized: &'a folder_sizes::SizedDirs,
         find: &'a FindState,
-        error: Option<&'a str>,
-        message: &'a Option<(String, bool)>,
-        disk: Option<DiskSpace>,
+        browsing: &'a Browsing,
         type_ahead: &'a keys::TypeAhead,
         look: &'a look::LookState,
-        reading: bool,
         index: IndexStamp,
     ) -> Self {
         ListInfo {
@@ -125,12 +117,9 @@ impl<'a> ListInfo<'a> {
             compared,
             sized,
             find,
-            error,
-            message,
-            disk,
+            browsing,
             type_ahead,
             look,
-            reading,
             index,
         }
     }
@@ -351,7 +340,11 @@ impl<'a> ListInfo<'a> {
     /// The items are being read, or will be when the list is shown (dropped for the memory budget); a running saved
     /// search counts too.
     pub(super) fn is_loading(&self, core: &ListCore) -> bool {
-        self.reading || (*core.place().kind() == filemar_fs::path::PlaceKind::Search && self.is_search_running())
+        let b = self.browsing;
+        // A load runs, or the listing was dropped for the memory budget.
+        b.is_reading()
+            || b.is_unloaded()
+            || (*core.place().kind() == filemar_fs::path::PlaceKind::Search && self.is_search_running())
     }
 
     /// What a view built once from the items (treemap, calendar or metro map of server folders and search hits)
@@ -367,12 +360,12 @@ impl<'a> ListInfo<'a> {
 
     /// The folder could not be read.
     pub(super) fn has_error(&self) -> bool {
-        self.error.is_some()
+        self.browsing.error().is_some()
     }
 
     /// The status bar's message, if it is an error (the first-person and platformer views show it in their HUD).
     pub(super) fn error_message(&self) -> Option<&'a str> {
-        match self.message {
+        match self.browsing.message() {
             Some((msg, true)) => Some(msg.as_str()),
             _ => None,
         }
@@ -380,7 +373,7 @@ impl<'a> ListInfo<'a> {
 
     /// Space on the shown folder's drive, if known.
     pub(super) fn disk(&self) -> Option<DiskSpace> {
-        self.disk
+        self.browsing.disk()
     }
 
     /// What type-ahead collected while it is being typed.
@@ -408,7 +401,8 @@ impl<'a> ListInfo<'a> {
         if !core.shown().view().is_empty() || (self.is_loading(core) && !self.is_search_running()) {
             return;
         }
-        let text = match self.error {
+        let error = self.browsing.error();
+        let text = match error {
             Some(e) => e,
             None if self.is_search_running() => t("list.searching"),
             None if self.shown_saved_search().is_some() && !self.is_filtered() => t("saved_search.no_results"),
@@ -418,7 +412,7 @@ impl<'a> ListInfo<'a> {
             None => t("common.folder_empty"),
         };
         let p = core.palette();
-        let color = if self.error.is_some() { super::paint::ERROR } else { p.text_tertiary };
+        let color = if error.is_some() { super::paint::ERROR } else { p.text_tertiary };
         let pos = v2(clip.center().x, clip.top() + 48.0 + painter.line_height(Size::Body) / 2.0);
         painter.text(pos, Align::Center, text, Size::Body, color);
     }

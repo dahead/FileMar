@@ -181,7 +181,7 @@ impl FileList {
 
     /// Shows a message in the status bar (`error`: in the error color).
     pub(crate) fn show_message(&mut self, text: String, error: bool, cx: &mut Context<Self>) {
-        self.message = Some((text, error));
+        self.browsing.set_message(text, error);
         cx.notify();
     }
 
@@ -237,8 +237,8 @@ impl FileList {
             _ => self.core.folder().to_string_lossy().into_owned(),
         };
         self.navigate(parent, cx);
-        self.reselect = Some(vec![child]);
-        if self.loader.is_none() {
+        self.browsing.reselect(vec![child]);
+        if !self.browsing.is_reading() {
             self.apply_reselect(cx);
         }
     }

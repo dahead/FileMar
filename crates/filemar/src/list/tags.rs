@@ -239,7 +239,7 @@ impl FileList {
 
     /// Tells the tag index which items of the shown folder carry tags.
     fn sync_index(&self, tagged: Vec<(String, String)>, cx: &gpui::App) {
-        if self.reads_tags() && !self.in_tag_view() && self.error.is_none() {
+        if self.reads_tags() && !self.in_tag_view() && self.browsing.error().is_none() {
             Shared::get(cx)
                 .tag_index()
                 .send(crate::tag_index::Msg::SyncFolder(self.core.folder().to_path_buf(), tagged));

@@ -56,7 +56,7 @@ pub(super) fn element(list: Entity<FileList>) -> impl IntoElement {
 
 impl FileList {
     fn paint(&mut self, bounds: Bounds<Pixels>, hitbox: Hitbox, window: &mut Window, cx: &mut Context<Self>) {
-        self.shown_at = std::time::Instant::now();
+        self.browsing.mark_shown();
         self.reload_if_stale(cx);
         self.sync_cut(cx);
         self.sync_unreachable(cx);
