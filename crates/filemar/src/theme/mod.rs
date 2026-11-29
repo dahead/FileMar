@@ -1,6 +1,5 @@
 //! Theme system: palettes ([`palettes`]) and sizes/durations ([`metrics`]). "System" follows the window's
 //! appearance (light or dark); the named themes pin their palette.
-#![allow(clippy::partial_pub_fields, reason = "migrated in M5")]
 
 pub(crate) mod calendar;
 pub(crate) mod fps;

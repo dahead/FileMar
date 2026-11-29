@@ -2,7 +2,6 @@
 //! items off, copying or moving it into a folder as one operation, and which of its items no longer exist. That
 //! check reads the disk on a worker, never on the UI thread; it runs at the start, when the shelf opens and after
 //! every finished file operation.
-#![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M6")]
 
 use crate::shared::Shared;
 use filemar_core::shelf::{Added, Shelf, ShelfItem};

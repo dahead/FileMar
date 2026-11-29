@@ -2214,16 +2214,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "filemar-timing"
-version = "0.1.13"
-dependencies = [
- "chrono",
- "filemar-fs",
- "filemar-scenes",
- "mimalloc",
-]
-
-[[package]]
 name = "filetime"
 version = "0.2.29"
 source = "registry+https://github.com/rust-lang/crates.io-index"

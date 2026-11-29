@@ -4,7 +4,6 @@
 //! column header, the rubber band and the hover/press/focus states share one geometry ([`layout`]).
 //! Navigation, reading and the cache of recently shown folders are in [`browsing`]; what the commands do with the
 //! list is in [`actions`]; results of background work arrive in [`receive`].
-#![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M7")]
 
 mod actions;
 mod annotations;

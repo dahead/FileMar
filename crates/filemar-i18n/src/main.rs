@@ -9,7 +9,6 @@
 //! cargo run -p filemar-i18n -- status        # translated texts per language
 //! cargo run -p filemar-i18n -- new fr Français "nplurals=2; plural=(n > 1);"   # a new language
 //! ```
-#![allow(clippy::print_stderr, reason = "a command-line tool reports its errors on stderr")]
 
 mod gettext;
 mod tool;

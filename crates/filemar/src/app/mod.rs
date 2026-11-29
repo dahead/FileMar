@@ -2,7 +2,6 @@
 //! active tab's file list and the status bar. Shortcuts go through the command registry ([`keyboard`]); what a
 //! command does is in [`commands`]. State shared by all windows lives in the [`Shared`](crate::shared::Shared)
 //! global.
-#![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M8")]
 
 mod address;
 mod address_go;

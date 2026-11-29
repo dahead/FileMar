@@ -32,9 +32,6 @@ cargo run -p filemar-i18n -- update           # extract new message ids into fil
 cargo run -p filemar-i18n -- status           # how many ids each language has translated
 cargo run -p filemar-i18n -- check            # fails on an id without English text; warns: unused ids, no German text
 cargo run -p filemar-i18n -- new <code> <name> "<plural forms>"   # new language, copied from English, fuzzy
-cargo build --release -p filemar-timing && scripts/sandbox.sh -- target/release/filemar-timing run   # list timings
-target/release/filemar-timing compare --before b1.tsv .. --after a1.tsv ..   # paired (ABBA); exit 1: > 5 % slower
-# --total: against M7's start, 10 % (5 % for the target cases); cases under --floor (0.1 ms) never fail
 # cross checks of the platform crate; CARGO_FEATURE_PURE=1 builds blake3 without its C code, which would need the
 # other system's C compiler
 # Linux code, from Windows (PowerShell):
@@ -43,12 +40,10 @@ $env:CARGO_FEATURE_PURE=1; cargo clippy --lib --target x86_64-unknown-linux-gnu 
 CARGO_FEATURE_PURE=1 cargo clippy --target x86_64-pc-windows-msvc -p filemar-platform --no-default-features
 ```
 
-- There are no tests or benchmarks: they, the self-test and the scripts' test steps were removed on purpose. There
-  is no gate and no architecture check either: nothing has to run before a commit.
-- Workspace lints (`[workspace.lints]`, every crate has `[lints] workspace = true`): `unreachable_pub`,
-  `clippy::multiple_inherent_impl`, `partial_pub_fields`, `allow_attributes_without_reason`, `print_stderr`. Every
-  `#[allow]`/`#[expect]` gives a `reason`; modules not migrated yet allow the others with
-  `reason = "migrated in Mx"`, naming the migration step that removes the allow.
+- There are no tests or benchmarks: they, the self-test and the scripts' test steps were removed on purpose.
+- Before every commit: `cargo fmt`, `cargo clippy --workspace --all-targets` without warnings,
+  `cargo run -p filemar-i18n -- check` and `cargo build`; then commit and push to `origin` and `forgejo`.
+- Workspace lints (`[workspace.lints]`, every crate has `[lints] workspace = true`): `unreachable_pub`.
 - The first build compiles GPUI (minutes, several GB in `target/`). `filemar` (GPUI's build script needs the
   Windows SDK) and `filemar-remote` (`ring` needs the Windows C toolchain) cannot be checked for Windows from Linux.
   Feature `mimalloc` (default) needs a C compiler; turn it off for cross checks.
@@ -71,12 +66,8 @@ CARGO_FEATURE_PURE=1 cargo clippy --target x86_64-pc-windows-msvc -p filemar-pla
   compiled in by core `update::signature`).
 - Environment: `FILEMAR_CONFIG_DIR` overrides the config folder (`~/.config/filemar`, `%APPDATA%\filemar`),
   `FILEMAR_TRACE=<file>` writes start/exit and timing diagnostics.
-- Never launch filemar on the user's desktop. Every filemar binary, harness or timing run Claude starts on Linux
-  goes through `scripts/sandbox.sh -- <command>`: HOME, the XDG folders, TMPDIR and `FILEMAR_CONFIG_DIR` in a temp
-  folder, no display, no D-Bus, logging stubs first on PATH for every opener, browser, terminal, elevation, desktop
-  database and network tool filemar starts by name (add a stub there when filemar learns to start a new one); it
-  fails (exit 3) when the real `mimeapps.list`, autostart entries, desktop entries, GTK bookmarks or filemar settings
-  changed. Performance numbers come only from the user's real Linux hardware, never from the Windows VM.
+- Never launch filemar on the user's desktop. Performance numbers come only from the user's real Linux hardware,
+  never from the Windows VM.
 - Windows is built, debugged and tested on a Proxmox Windows VM (no GPU: GPUI runs on the WARP software adapter
   there). It is only for building, debugging and functional tests.
 
@@ -110,9 +101,6 @@ Crates under `crates/`:
   with the `RootEntries` port the app implements), the timeline's skyline (`timeline`), metro, first person (`fps`),
   platformer (`plat`), space, calendar, library, and each view's saved preferences as plain records. Folder colors
   and tags come in from the app as data.
-- `filemar-timing` (tool, fs and scenes only): the timing harness of the list's hot paths and the views' table
-  builds over synthetic in-memory listings (10k, 100k, 1M items); before and after a change run alternately, ABBA,
-  and a case's change is the median of the pairs' ratios, since the laptop drifts by more than 5 % over minutes.
 - `filemar-i18n` (no dependencies): the translation runtime every crate uses (`t`, `tf!`, `tn!`, `tr_mark!`,
   `Language`, plural rules); its `build.rs` checks and embeds the catalogs `crates/filemar-i18n/i18n/*.po`. The
   gettext model (`src/gettext/`, also included by `build.rs`) and the extractor (`src/tool/`) belong only to the

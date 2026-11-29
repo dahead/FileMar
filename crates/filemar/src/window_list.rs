@@ -3,7 +3,6 @@
 //! asks of the process around it ([`Process`]: opening windows, the other filemar processes, quitting), which the
 //! process level implements and installs before the first window opens. Saving the session is scheduled here and
 //! done by the process (it adds the windows waiting in the tray).
-#![allow(clippy::partial_pub_fields, reason = "migrated in M8")]
 
 use filemar_core::folder_colors::Rgb;
 use filemar_core::session::{TabGroup, TabState, WindowSession};

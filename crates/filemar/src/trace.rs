@@ -42,7 +42,6 @@ pub(crate) fn mark(what: &str) {
 
 /// Logs `text`: what went wrong where no user can act on it, or what the user was told as well (a notice). To the
 /// console and, with `FILEMAR_TRACE`, the trace log.
-#[expect(clippy::print_stderr, reason = "the app's one console write")]
 pub(crate) fn log(text: &str) {
     eprintln!("{text}");
     mark(text);

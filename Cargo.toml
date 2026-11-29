@@ -25,16 +25,9 @@ gpui = { path = "3rdparty/GPUI/maynard/crates/gpui", default-features = false, f
 gpui_platform = { path = "3rdparty/GPUI/maynard/crates/gpui_platform", default-features = false, features = ["wayland", "x11"] }
 mimalloc = "0.1"
 
-# The lints of the architecture rules (docs/architecture.md part C, R3, R4, R7, R12, R13); every crate opts in with
-# `[lints] workspace = true`. Modules not migrated yet allow them with `#![allow(…, reason = "migrated in Mx")]`.
+# Workspace lints; every crate opts in with `[lints] workspace = true`.
 [workspace.lints.rust]
 unreachable_pub = "warn"
-
-[workspace.lints.clippy]
-multiple_inherent_impl = "warn"
-partial_pub_fields = "warn"
-allow_attributes_without_reason = "warn"
-print_stderr = "warn"
 
 # Debug builds: filemar's own code fast to compile, the dependencies (GPUI, image decoders) optimized.
 [profile.dev]

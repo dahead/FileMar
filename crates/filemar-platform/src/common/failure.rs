@@ -53,10 +53,6 @@ pub fn unsupported() -> io::Error {
 /// Writes a diagnostic: what the platform layer could not set up and the user cannot act on, such as a watcher that
 /// did not start. It goes to the application's log once one is installed, before that to the console (a debug
 /// build's; a release build on Windows has none).
-#[expect(
-    clippy::print_stderr,
-    reason = "the platform crate's one console write, for diagnostics before the application installs its log"
-)]
 pub(crate) fn diagnostic(text: fmt::Arguments<'_>) {
     match FAILURE_AND_LOG.log.get() {
         Some(sink) => sink.write(&text.to_string()),
