@@ -971,3 +971,13 @@ Windows VM for the items marked (W).
   - [ ] A split view while the other half searches – **its header shows the search text**; Ctrl+F, Ctrl+Shift+F,
     Ctrl+Shift+I – **the box focused with that scope**; Down arrow in the box – **the list takes the keyboard on the
     first item**.
+- `ItemFacts` (M7e1, `d29fd247`): calculated folder sizes and the media columns:
+  - [ ] Details, View → Calculate folder sizes – **the folders' totals appear one after the other in the Size
+    column, which widens for them**; sorted by size while they come – **the folders move to their places**; F5 –
+    **the totals stay**; a file added in the folder meanwhile – **the totals stay**.
+  - [ ] Several tabs with very large folders (more than 32 MB of listings together) while one calculates folder sizes
+    in the background – **its read comes back when shown, no error**.
+  - [ ] Details with the Dimensions and Duration columns (header context menu) in a folder of photos, videos and
+    music – **the values appear for the visible rows**; scroll – **the next rows get theirs**; F5 – **read again,
+    no stale values** (W).
+  - [ ] The landscape (3D) after Calculate folder sizes – **the folders' blocks take their totals**.

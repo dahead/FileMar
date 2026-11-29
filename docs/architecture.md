@@ -16,11 +16,11 @@ measured at commit `0d0e358e` (2026-11-28).
 | M4 | platform and remote adapters | done 2026-11-28 | `done-arch-adapters` | (a) `9a9afe12`, (b) `7c7aca05`, (c) `31a62317`, (d) `6ce2e7d8` |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | done 2026-11-28 | `done-arch-app-base` | (0a) `55b9b9a8`, (0b) `b94738e5`, (0c) `afc27aa0`, (0d) `672c28b0`, (0e) `19971134`; (a) `a387a7a0`; (b) in (0a); (c) `1cd85f2d`; (d) `ba197c53`; (e) `11be69c8` |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | done 2026-11-28 | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770`, (f) `7eb44013`, `7637c4ad`, (g) `dd968dc5`, `af2fc474`, `08b46f32`, `7feda893`, (h) `36038f52`, (i) `976c0e6b`, `6cdc86ff`, (j) `7f21d6b2`, (k) `8f9f8fc6`, `7c94f57c`, (l) `c4285ed0`, `e8591329`, (m) `f3a2c720`, `c63d5bd0`, (n) `db9dd0b2`, `123b3c89`, (o) `9767eded`, `91eaac9d`, `957b12da`, (p) `609d70dc`, `b7306483`, (q) `a3044045`, `f74a1ba4`, (r) `62f6acf0`, `9ff603b2`, (s) `e592eef8`, (s1) `1a5237ce`, (s2) `b334b246`, `9cd2d029`, (s3) `bbe0ab91`, (s4, s6) `8ae19108`, (s5) `486ac1c2` |
-| M7 | the file list: timing harness, ListCore, FileList, the eight views | open | `done-arch-list` | notify mode proven (no commit of its own), (h0) `15a50908`, (a0) `55d27e60` (its timing accepted; the list's comparison identical), the pending press's fix `d36919f5`, (a) `70cf1066`, (b) `f78db882` (accepted: its total's watcher batch 100k did not come from (b), part E), (c) `359e037f`, (d) `c51390c1` |
+| M7 | the file list: timing harness, ListCore, FileList, the eight views | open | `done-arch-list` | notify mode proven (no commit of its own), (h0) `15a50908`, (a0) `55d27e60` (its timing accepted; the list's comparison identical), the pending press's fix `d36919f5`, (a) `70cf1066`, (b) `f78db882` (accepted: its total's watcher batch 100k did not come from (b), part E), (c) `359e037f`, (d) `c51390c1`, (e1) `d29fd247` |
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M7 (e) `Annotations`, its first part `ItemFacts`, designed, to be built. The list's comparison harness has its virtual clock
+Where to pick up: M7 (e2) `Marks`, the second part of `Annotations` (design first, like (e1)). The list's comparison harness has its virtual clock
 since (a); first person and platformer join the comparisons from their substeps on. Every M7 substep: the timing harness before and after,
 paired (ABBA, six rounds), and against the start of M7 (h0's libraries with the same tool source: stop above 10 % in
 any case, above 5 % in a target case, the watcher batch only reported); a comparison harness in the notify mode for the list and each view. Each finished substep adds its commit here and
@@ -916,7 +916,7 @@ the guard now refuses. Those four uses, all planned to go in M3b:
 | 2026-11-29 | M7b: nav.rs and budget.rs moved into list/browsing and receive_listing into browsing/read.rs, re-keying FileList's impls there | cycle 136 → 135 (lines 12 → 12); impl-outside 1361 → 1357 (lines 211 → 212); mixed-fields 78 → 77 (lines 31 → 30); object-with-children 248 → 247 (lines 13 → 13); type-fields 420 → 407 (lines 14 → 14); type-methods 1572 → 1568 (lines 12 → 12) | `f78db882` |
 | 2026-11-29 | M7c: groups.rs moved into list/grouping, re-keying FileList's impl there | impl-outside 1357 → 1352 (lines 212 → 212); type-fields 407 → 402 (lines 14 → 14); type-methods 1568 → 1563 (lines 12 → 12) | `359e037f` |
 | 2026-11-29 | M7d: the search box's files moved into list/finding, re-keying FileList's impls there | cycle 135 → 133 (lines 12 → 12); impl-outside 1352 → 1349 (lines 212 → 212); mixed-fields 77 → 62 (lines 30 → 28); object-with-children 247 → 243 (lines 13 → 13); type-fields 402 → 398 (lines 14 → 14); type-methods 1563 → 1560 (lines 12 → 12) | `c51390c1` |
-| 2026-11-29 | M7e1: folder_sizes.rs and media.rs moved into list/annotations, re-keying FileList's impls there | cycle 133 → 132 (lines 12 → 12); impl-outside 1349 → 1342 (lines 212 → 212); object-with-children 243 → 242 (lines 13 → 13); type-fields 398 → 397 (lines 14 → 14); type-methods 1560 → 1553 (lines 12 → 12) | pending |
+| 2026-11-29 | M7e1: folder_sizes.rs and media.rs moved into list/annotations, re-keying FileList's impls there | cycle 133 → 132 (lines 12 → 12); impl-outside 1349 → 1342 (lines 212 → 212); object-with-children 243 → 242 (lines 13 → 13); type-fields 398 → 397 (lines 14 → 14); type-methods 1560 → 1553 (lines 12 → 12) | `d29fd247` |
 
 ### Lints
 
@@ -1983,6 +1983,15 @@ throwaway source, used on both sides: "Calculate folder sizes" and showing or hi
 column, and its `.png` files get a PNG header with random dimensions, so the facts are painted. The timing harness
 paired and against h0 (the watcher batch only reported). Test plan: section 32.
 
+As built (M7e1, `d29fd247`): the design above, but for one point: `media_info` did not join `ListInfo` (its method
+count would have risen over the baseline); the details view's cells read the media facts from the part
+(`annotations.facts().media(index stamp, item)`). `Annotations` has 1 field and 4 methods, `ItemFacts` 2 fields and 11
+methods (the folder sizes and the media facts each a private record in `facts.rs`); the auto width's largest size reads
+the part once instead of building a `ListInfo` per item. Order of effects: unchanged (a folder's size is recorded after
+its listing entry is set instead of before; nothing reads the record in between). Findings gone: `FileList` 30 → 29
+fields, 327 → 320 methods, 55 → 54 in its `object-with-children` count; its impls in the two files 11 → 4, re-keyed
+under `annotations/` (`baseline --accept`, logged in part D); the `list` cycle 41 → 40.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).
@@ -2120,6 +2129,12 @@ rounds: no case over 5 % (space spans 10k +5.4 % under the floor), the largest a
 select invert 1M +6.5 % within 10 %; watcher batch 100k −2.8 %); filter keystroke alone, six more rounds: 100k −6.7 %.
 No case over its limit.
 
+(e1) `a1b34c00` → `d29fd247` (only the app changed: the two timing binaries are byte for byte the same), paired, six
+rounds: sort name 100k +9.2 %, filter keystroke 100k +15.6 %, watcher batch 100k +10.4 %, select all 1M +7.1 %, select
+invert 1M +10.1 %; these alone, six more rounds: all within −1.5 and +2.1 %. Against h0: landscape scene 100k +18.7 %,
+watcher batch 100k +23.2 % (reported only, decisions after M7b; filter chips 10k +17.4 % under the floor); the
+landscape scene alone, six more rounds: +0.5 %. No case over its limit.
+
 Comparison harnesses (M2 `Term`, `Engine`; M7 (a0)–(d)): before a risky substep, a throwaway program (in the
 scratch directory, never committed) is built once against the commit before and once against the commit after the
 change (a path dependency on a worktree of each), runs the same inputs and writes its outputs to a file; the two files
@@ -2144,6 +2159,7 @@ difference stops the substep. The result (inputs, cases, "identical" or the diff
 | M7b `Browsing` (notify mode) | the M7a0 list harness with the virtual clock, `70cf1066` (the code of `d40c4206`) against `f78db882`, the after side twice and against variant `noreceive` | 43,610 steps per run | identical before and after, identical twice; the variant differed in all 300 cases (first in case 1) |
 | M7c `Grouping` (notify mode) | the M7a0 list harness with the virtual clock, `f78db882` (the code of `788559c0`) against `359e037f`, the after side twice and against variant `noreceive` | 43,610 steps per run | identical before and after, identical twice; the variant differed in all 300 cases (first in case 1) |
 | M7d `Finding` (notify mode) | the M7a0 list harness with the virtual clock (its clock now also in `finding/`, where the search box's delay moved), `359e037f` against `c51390c1`, the after side twice and against variant `noreceive` | 43,610 steps per run | identical before and after, identical twice; the variant differed in all 300 cases (first in case 1) |
+| M7e1 `ItemFacts` (notify mode) | the M7a0 list harness with the virtual clock and, on both sides, two more steps ("Calculate folder sizes"; showing or hiding the Dimensions or Duration column) and a PNG header with random dimensions in its `.png` files; `a1b34c00` (the code of `c51390c1`) against `d29fd247`, the after side twice and against variants `noreceive` and `nosizes` (a folder's size set in the listing but not recorded as known) | 43,920 steps per run (462 folder size and 422 column steps) | identical before and after, identical twice; `noreceive` differed in all 300 cases, `nosizes` in 44 (first in case 6) |
 | M7a `ListCore` (notify mode) | the M7a0 list harness with the virtual clock, `69e803ce` against `70cf1066`, the after side twice and against variant `noreceive` | 43,610 steps per run | identical before and after, identical twice; the variant differed in all 300 cases. The first run without the virtual clock differed in one step of case 80 (an FSN frame one step later), from the clock (above), not from (a) |
 
 Limits of the list's comparison harness (decided 2026-11-29): the waiting for each one-off worker in
