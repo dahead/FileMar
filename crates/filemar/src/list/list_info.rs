@@ -9,7 +9,7 @@ use super::core::IndexStamp;
 use super::core::ListCore;
 use super::finding::Finding;
 use super::text::{Align, Painter, Size};
-use super::{FileList, Scope, colors, compare, compare_view, drag, keys, look, tags, unreachable};
+use super::{FileList, Scope, colors, keys, look, tags, unreachable};
 use super::{geom::Rect, geom::v2};
 use crate::icons::{ItemAt, LocalItem};
 use crate::theme::metrics as m;
@@ -34,12 +34,9 @@ pub(super) struct ListInfo<'a> {
     tagged: &'a ItemVec<LocalPath>,
     /// The search box and the search results.
     finding: &'a Finding,
-    cut: &'a drag::CutItems,
     unreachable: &'a unreachable::Unreachable,
-    compare: &'a compare::Marks,
     colors: &'a colors::FolderColorMap,
     tags: &'a tags::ItemTags,
-    compared: &'a compare_view::Compared,
     /// Folder sizes and media facts.
     annotations: &'a Annotations,
     /// The read, its error and message, the free space.
@@ -67,12 +64,9 @@ macro_rules! list_info {
             &$list.trash,
             &$list.tagged,
             &$list.finding,
-            &$list.cut,
             &$list.unreachable,
-            &$list.compare,
             &$list.colors,
             &$list.tags,
-            &$list.compared,
             &$list.annotations,
             &$list.browsing,
             &$list.type_ahead,
@@ -91,12 +85,9 @@ impl<'a> ListInfo<'a> {
         trash: &'a ItemVec<TrashEntry>,
         tagged: &'a ItemVec<LocalPath>,
         finding: &'a Finding,
-        cut: &'a drag::CutItems,
         unreachable: &'a unreachable::Unreachable,
-        compare: &'a compare::Marks,
         colors: &'a colors::FolderColorMap,
         tags: &'a tags::ItemTags,
-        compared: &'a compare_view::Compared,
         annotations: &'a Annotations,
         browsing: &'a Browsing,
         type_ahead: &'a keys::TypeAhead,
@@ -108,12 +99,9 @@ impl<'a> ListInfo<'a> {
             trash,
             tagged,
             finding,
-            cut,
             unreachable,
-            compare,
             colors,
             tags,
-            compared,
             annotations,
             browsing,
             type_ahead,
@@ -228,11 +216,11 @@ impl<'a> ListInfo<'a> {
     /// The compare marks, while their item indices still mean the shown items (a change in place keeps them until
     /// new marks arrive, so nothing flickers; another folder or a re-read with other names drops them).
     pub(super) fn compare_marks(&self, core: &ListCore) -> Option<&'a ItemVec<CompareMark>> {
-        self.compare.valid(core)
+        self.annotations.compare().valid(core.content().index_stamp())
     }
 
     pub(super) fn is_cut(&self, item: ItemIx) -> bool {
-        !self.cut.items.is_empty() && self.cut.items.contains(&item)
+        self.annotations.cut().is_cut(item)
     }
 
     /// Opacity of an item: hidden, cut, unreachable (network drives in This PC) and (while comparing) unchanged
@@ -266,7 +254,7 @@ impl<'a> ListInfo<'a> {
         if !core.place().kind().compare_job().is_some() {
             return None;
         }
-        self.compared.shown_result()
+        self.annotations.compared().result()
     }
 
     /// The item of file `f` of the shown compare result (a duplicate group's file).

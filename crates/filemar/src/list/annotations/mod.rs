@@ -1,13 +1,26 @@
 //! What the list knows about its items beside the listing, each part owning the stamp its data was made for and
-//! answering itself whether it is outdated: the facts read per item on workers ([`ItemFacts`]: calculated folder
-//! sizes, media dimensions and durations). [`Annotations`] holds the parts and routes the changes that concern them (a
-//! read replaced the items, the memory budget dropped them); the list's operations that need other parts as well
-//! (the shown folders, the painted rows, the item paths, a new sort) are in `folder_sizes.rs` and `media.rs`.
+//! answering itself whether it is outdated: the facts read per item on workers (`ItemFacts`: calculated folder
+//! sizes, media dimensions and durations), the clipboard's cut items (`CutMarks`), the marks of "Compare the two
+//! lists" (`CompareMarks`) and the result a compare view shows with its checksums (`ComparedView`). [`Annotations`]
+//! holds the parts and routes the changes that concern several of them (a read replaced the items, the memory budget
+//! dropped them); the list's operations that need other parts as well (the shown items, the painted rows, the item
+//! paths, a new sort, the selection) are in `folder_sizes.rs`, `media.rs`, `cut.rs`, `compare.rs` and
+//! `compare_view.rs`.
 
+mod compare;
+mod compare_marks;
+mod compare_view;
+mod compared;
+mod cut;
 mod facts;
 mod folder_sizes;
 mod media;
 mod state;
 
+pub(crate) use compare::color as mark_color;
+pub(in crate::list) use compare::{badge, bar, mark_text};
+pub(crate) use compare_marks::{CompareShow, FILTER_MARKS};
+pub(in crate::list) use compare_view::preset;
+pub(in crate::list) use compared::ComparedView;
 pub(in crate::list) use folder_sizes::FolderSize;
 pub(in crate::list) use state::Annotations;

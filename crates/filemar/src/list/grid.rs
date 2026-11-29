@@ -21,7 +21,12 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
         }
         let st: ItemState = list.item_state(item, row);
         let under = paint::background(painter, rect, st, p);
-        super::compare::bar(painter, rect, list.compare_mark(item), p);
+        super::annotations::bar(
+            painter,
+            rect,
+            list.annotations.compare().mark(list.core.content().index_stamp(), item),
+            p,
+        );
         let it = *list.core.listing().item(item);
         let fade = list.fade(item, &it);
         let text = faded(p.text, fade);

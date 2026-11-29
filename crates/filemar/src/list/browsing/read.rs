@@ -38,7 +38,7 @@ impl FileList {
                         self.trash = entries;
                     }
                     if let Some((result, shown)) = self.browsing.loader_mut().and_then(Loader::take_compared) {
-                        self.set_compared(result, shown);
+                        self.annotations.compared_mut().set(result, shown);
                     }
                     // The worker sorted without the calculated folder sizes.
                     let sizes = self.annotations.replaced(&old, self.core.content_mut());
@@ -70,7 +70,7 @@ impl FileList {
                 // Its indices are the re-read's items: they wait for its listing like the paths.
                 Msg::Compared(result, shown) => match held(&mut self.browsing) {
                     Some(loader) => loader.hold_compared(result, shown),
-                    None => self.set_compared(result, shown),
+                    None => self.annotations.compared_mut().set(result, shown),
                 },
                 Msg::NeedsLogin => cx.emit(ListEvent::NeedsLogin(self.core.folder().to_path_buf())),
                 Msg::Done(result) => {

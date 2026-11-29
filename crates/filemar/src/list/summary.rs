@@ -63,15 +63,15 @@ impl FileList {
 
     /// Totals of the compare marks over the shown items (`None` while not comparing).
     pub(super) fn compare_counts(&self) -> Option<CompareCounts> {
-        let marks = self.marks()?;
-        if let Some(c) = self.compare_filtered_counts() {
+        let marks = self.annotations.compare().valid(self.core.content().index_stamp())?;
+        if let Some(c) = self.annotations.compare().filtered() {
             return Some(c);
         }
         let key = (
             self.core.content().index_stamp().load,
             self.core.content().index_stamp().epoch,
             self.core.shown().version(),
-            self.compare.version,
+            self.annotations.compare().version(),
         );
         if let Some((k, c)) = self.summaries.compare.get()
             && k == key

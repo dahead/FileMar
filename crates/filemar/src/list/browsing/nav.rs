@@ -51,7 +51,7 @@ impl FileList {
         // entered with the next folder's look must not read it.
         *self.core.sel_mut() = Default::default();
         // Not stashed (still loading, an error): the result and the paths go now.
-        drop(self.take_compared());
+        drop(self.annotations.compared_mut().take());
         self.tagged = ItemVec::new();
         // A read of the folder shown so far (a first load the stash skipped, or a reload) belongs to that folder:
         // dropping it cancels it, so none of its batches reach the next folder's items.
@@ -67,7 +67,7 @@ impl FileList {
             *self.core.shown_mut().order_mut() = snapshot.order;
             *self.core.sel_mut() = snapshot.sel;
             self.browsing.set_disk(snapshot.disk);
-            self.compared = snapshot.compared;
+            *self.annotations.compared_mut() = snapshot.compared;
             self.tagged = snapshot.tagged;
             self.core.viewport_mut().scroll_mut().reset_to = Some(snapshot.scroll);
             if snapshot.sort != self.core.shown().sort() || snapshot.folders != self.core.shown().folders() {
@@ -112,7 +112,7 @@ impl FileList {
             return;
         }
         let listing = self.take_listing();
-        let compared = self.take_compared();
+        let compared = self.annotations.compared_mut().take();
         let snapshot = Snapshot {
             folder: self.core.take_folder(),
             listing,

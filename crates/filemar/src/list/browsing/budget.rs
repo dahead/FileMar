@@ -128,7 +128,6 @@ impl FileList {
         *self.core.shown_mut().order_mut() = Vec::new();
         *self.core.shown_mut().view_mut() = Vec::new();
         self.core.sel_mut().reset(0);
-        self.compare = Default::default();
         self.core.content_mut().reset_names();
         true
     }

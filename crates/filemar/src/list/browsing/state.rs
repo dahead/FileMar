@@ -3,7 +3,7 @@
 //! (Back, Forward and Up show them at once), a listing dropped for the memory budget, and the names to select once a
 //! read is done.
 
-use crate::list::compare_view::Compared;
+use crate::list::annotations::ComparedView;
 use crate::list::geom::V2;
 use crate::list::loader::{Loader, Msg};
 use filemar_fs::listing::{FolderPlacement, ItemIx, ItemVec, Listing, Selection, SortOrder};
@@ -28,7 +28,7 @@ pub(super) struct Snapshot {
     pub(super) scroll: V2,
     pub(super) disk: Option<DiskSpace>,
     /// A compare view's result and checksums (the loader finds the same result again on the re-read).
-    pub(super) compared: Compared,
+    pub(super) compared: ComparedView,
     /// A tag or compare view's real paths by item index, kept with the listing they belong to.
     pub(super) tagged: ItemVec<LocalPath>,
     /// When it was stashed (the memory budget drops the oldest first, `budget.rs`).

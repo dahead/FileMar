@@ -17,7 +17,7 @@ impl FileList {
             self.core.shown().view().len(),
             self.core.sel().version(),
             self.core.deep().version,
-            self.compare.version,
+            self.annotations.compare().version(),
         )
             .hash(&mut h);
         let b = &self.browsing;

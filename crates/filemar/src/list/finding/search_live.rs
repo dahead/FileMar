@@ -92,15 +92,4 @@ impl FileList {
         p.shown.order_mut().retain(|&i| !listing.item(i).is_removed());
         self.rebuild_view();
     }
-
-    /// The cut items among the hits: the cut folder relative to the searched one (`root`) is one of the hit folders.
-    pub(in crate::list) fn cut_in_results(&mut self, cut: &crate::ops::clip::CutMark) {
-        let Some(r) = self.finding.results() else { return };
-        let Some(dir) = r.cut_dir(cut) else { return };
-        for i in self.core.listing().ixs() {
-            if r.in_dir(i, dir) && cut.names.contains(self.core.listing().name(i)) {
-                self.cut.items.insert(i);
-            }
-        }
-    }
 }

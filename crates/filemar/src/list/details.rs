@@ -40,7 +40,12 @@ pub(super) fn paint(
         }
         let under = paint::background(painter, rect.shrink2(v2(0.0, 1.0)), st, p);
         let under = if striped && under == p.content { stripe } else { under };
-        super::compare::bar(painter, rect, list.compare_mark(item), p);
+        super::annotations::bar(
+            painter,
+            rect,
+            list.annotations.compare().mark(list.core.content().index_stamp(), item),
+            p,
+        );
         let it = *list.core.listing().item(item);
         let fade = list.fade(item, &it);
         for &(c, x, w) in &cols {
@@ -177,7 +182,11 @@ fn cell_text(
             return true;
         }
         Column::Compare => {
-            let text = list.compare_mark(item).map(super::compare::mark_text);
+            let text = list
+                .annotations
+                .compare()
+                .mark(list.core.content().index_stamp(), item)
+                .map(super::annotations::mark_text);
             list.buf.clear();
             list.buf.extend(text);
         }

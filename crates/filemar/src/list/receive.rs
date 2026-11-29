@@ -158,7 +158,7 @@ impl FileList {
             Async::Library(id, msg) => self.with_views(cx, |v, vcx, _| v.library.receive(vcx, id, msg)),
             Async::DeepGone(gone) => self.set_deep_gone(&gone),
             Async::Tags(read) => self.receive_tags(read, cx),
-            Async::Checksum(run, i, value) => self.set_checksum(run, i, value),
+            Async::Checksum(run, i, value) => self.annotations.compared_mut().set_checksum(run, i, value),
         }
     }
 }

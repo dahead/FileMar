@@ -104,7 +104,7 @@ impl FileList {
             if self.look.aside.is_none() {
                 self.look.aside = Some(self.current_look());
             }
-            let view = self.take_look(super::compare_view::preset());
+            let view = self.take_look(super::annotations::preset());
             self.switch_mode(view, true, cx);
             self.look.saved = None;
             return;

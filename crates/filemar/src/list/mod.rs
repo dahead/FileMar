@@ -15,9 +15,7 @@ mod calendar;
 mod canvas;
 mod colors;
 mod columns;
-mod compare;
 mod compare_select;
-mod compare_view;
 mod content;
 mod core;
 mod deep;
@@ -66,7 +64,7 @@ mod view_cx;
 mod view_states;
 
 // The list's API for the window code (status bar, drag & drop, clipboard, search box).
-pub(crate) use compare::{CompareShow, FILTER_MARKS, color as mark_color};
+pub(crate) use annotations::{CompareShow, FILTER_MARKS, mark_color};
 pub(crate) use core::ListingStamp;
 pub(crate) use finding::Scope;
 
@@ -96,8 +94,6 @@ pub(crate) struct FileList {
     trash: ItemVec<filemar_platform::TrashEntry>,
     /// In a tag view or a compare view: each item's real path, by item index (from its last read).
     tagged: ItemVec<LocalPath>,
-    /// The result a compare view shows (`compare_view.rs`).
-    compared: compare_view::Compared,
     /// "Group by" (the folder's look) and the groups of the shown items (`grouping/`).
     grouping: grouping::Grouping,
     /// Zoom and columns of the shown folder's look (`look.rs`).
@@ -113,8 +109,6 @@ pub(crate) struct FileList {
     net: crate::network::NetHandle,
     /// Whether the folder shows the Status column, and the cloud folders' version that was decided with.
     cloud: Option<(bool, u64)>,
-    /// Marks of "Compare the two lists" (`compare.rs`).
-    compare: compare::Marks,
     /// Tags of the shown items (`tags.rs`).
     tags: tags::ItemTags,
     /// Totals of the selection and the compare marks, counted once per change.
@@ -123,7 +117,6 @@ pub(crate) struct FileList {
     drop_folder: Option<PathBuf>,
     /// The GPUI drag of this list's selection (`crate::drop`).
     file_drag: crate::drop::FileDrag,
-    cut: drag::CutItems,
     unreachable: unreachable::Unreachable,
     type_ahead: keys::TypeAhead,
     rename: Option<rename::Rename>,
@@ -183,7 +176,6 @@ impl FileList {
             labels: Vec::new(),
             trash: ItemVec::new(),
             tagged: ItemVec::new(),
-            compared: Default::default(),
             grouping: grouping::Grouping::new(defaults.group_by),
             look: look::LookState::new(defaults),
             browsing: browsing::Browsing::new(),
@@ -193,12 +185,10 @@ impl FileList {
             locations: Shared::get(cx).locations().clone(),
             net: Shared::get(cx).network().handle(),
             cloud: None,
-            compare: compare::Marks::default(),
             tags: tags::ItemTags::default(),
             summaries: Default::default(),
             drop_folder: None,
             file_drag: crate::drop::FileDrag::new(),
-            cut: Default::default(),
             unreachable: Default::default(),
             type_ahead: Default::default(),
             rename: None,
@@ -276,7 +266,10 @@ impl FileList {
     pub(super) fn resort(&mut self) {
         let ranks = match self.core.shown().sort().key {
             filemar_fs::listing::SortKey::Tags => self.tag_ranks(),
-            _ => self.compare_ranks(),
+            filemar_fs::listing::SortKey::Compare => {
+                self.annotations.compare().ranks(self.core.content().index_stamp())
+            }
+            _ => ItemVec::new(),
         };
         let (sort, folders) = (self.core.shown().sort(), self.core.shown().folders());
         let p = self.core.parts();
@@ -302,7 +295,8 @@ impl FileList {
             &mut view,
         );
         *self.core.shown_mut().view_mut() = view;
-        self.apply_compare_filter();
+        let now = self.core.content().index_stamp();
+        self.annotations.compare_mut().filter(now, self.core.shown_mut());
         self.apply_tag_filter();
         self.apply_groups();
         let p = self.core.parts();
