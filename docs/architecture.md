@@ -1858,6 +1858,34 @@ dropped at the same points. Findings gone: `FileList` 48 → 38 fields, 339 → 
 (44 → 43); `FileList`'s impls 22 → 18 in the browsing files and `receive.rs`, re-keyed under the new paths
 (`baseline --accept`, logged in part D).
 
+M7 (c) `Grouping`, design (2026-11-29). Findings: "Group by" is six fields of `FileList` (`group_by`, `groups`,
+`type_groups`, `group_rows`, `grouped`, `folders`) and seven of its methods in `groups.rs` (`wants_groups`,
+`sync_groups`, `apply_groups`, `type_groups_stale`, `sync_type_groups`, `group_rows`, `paint_group_heads`); outside
+it `group_by` is read in `look.rs` (the look, written there too), `tags.rs` and `stamp.rs`, `group_rows` in
+`details.rs` (the stripes start again in each group), `folders` in eight places, of which only one groups: the rest
+sort (`resort`, a read's end, the folder cache's snapshot, the watcher's batch, the search's merge). Built as:
+- A folder `list/grouping/` (`mod.rs` a facade), like `list/browsing/`, so the `list` cycle keeps its count:
+  `state.rs` the object `Grouping` with private fields (`by`, `heads`, `rows`, `types` the type ranks with their
+  stamp, `grouped`) and its methods: `by`/`set_by`; `outdated(mode)` (the view changed to or from details);
+  `start(mode)` clears the heads and says whether to group (details and a `by`); `group(listing, view, folders,
+  today, masks, stamp)` groups the shown order, taking the type ranks only when made for this index stamp, and keeps
+  the heads and their first rows; `rows` (for the layout), `group_start(row)` (the first row of a row's group, for the
+  stripes); `types_stale(stamp, extensions, names_received)` and `sync_types(listing, stamp, icons)` (the extensions'
+  ranks by type name, answering whether to group again); `paint_heads(painter, frame, width, palette, label)`, the
+  head's text from a closure. `groups.rs` moves into the folder (git mv) and keeps `FileList`'s coordinating
+  `apply_groups` (the tag masks or the duplicate marks, which other parts own, then `Grouping::group` over the shown
+  order) and `group_label` (a head's text: a tag's name, a duplicate group's title, an extension's type name).
+- `folders` (the folder placement setting) goes to `Shown` beside `sort` and `show_hidden` instead (a deviation from
+  B.4's table): it is a sort parameter, and grouping takes it as an argument.
+- `sync_groups`, `type_groups_stale` and `sync_type_groups` go: `paint` and `paint_classic` ask `Grouping` and call
+  `rebuild_view` when it answers yes (today inside `Icons`' `update_global`, now right after it; `rebuild_view` does
+  not reach a global).
+Changes in behavior: none intended; no data layout changes (the same vectors one level deeper). Order of effects:
+unchanged; the shown order's version is bumped by `view_mut` only while grouping, as today. Expected findings:
+`FileList` 38 → 33 fields and 335 → 330 methods, its impls in `groups.rs` re-keyed under `grouping/groups.rs` (7 →
+2, `baseline --accept`). The list's comparison harness (notify mode, `noreceive` variant) before and after, the
+timing harness paired and against h0 (the watcher batch only reported). Test plan: section 32.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).
