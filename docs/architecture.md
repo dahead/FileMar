@@ -16,15 +16,14 @@ measured at commit `0d0e358e` (2026-11-28).
 | M4 | platform and remote adapters | done 2026-11-28 | `done-arch-adapters` | (a) `9a9afe12`, (b) `7c7aca05`, (c) `31a62317`, (d) `6ce2e7d8` |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | done 2026-11-28 | `done-arch-app-base` | (0a) `55b9b9a8`, (0b) `b94738e5`, (0c) `afc27aa0`, (0d) `672c28b0`, (0e) `19971134`; (a) `a387a7a0`; (b) in (0a); (c) `1cd85f2d`; (d) `ba197c53`; (e) `11be69c8` |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | done 2026-11-28 | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770`, (f) `7eb44013`, `7637c4ad`, (g) `dd968dc5`, `af2fc474`, `08b46f32`, `7feda893`, (h) `36038f52`, (i) `976c0e6b`, `6cdc86ff`, (j) `7f21d6b2`, (k) `8f9f8fc6`, `7c94f57c`, (l) `c4285ed0`, `e8591329`, (m) `f3a2c720`, `c63d5bd0`, (n) `db9dd0b2`, `123b3c89`, (o) `9767eded`, `91eaac9d`, `957b12da`, (p) `609d70dc`, `b7306483`, (q) `a3044045`, `f74a1ba4`, (r) `62f6acf0`, `9ff603b2`, (s) `e592eef8`, (s1) `1a5237ce`, (s2) `b334b246`, `9cd2d029`, (s3) `bbe0ab91`, (s4, s6) `8ae19108`, (s5) `486ac1c2` |
-| M7 | the file list: timing harness, ListCore, FileList, the eight views | open | `done-arch-list` | notify mode proven (no commit of its own), (h0) `15a50908`, (a0) `55d27e60` (its timing accepted; the list's comparison identical), the pending press's fix `d36919f5`, (a) `70cf1066`, (b) `f78db882` (its total against h0 stopped the work: watcher batch 100k, part E) |
+| M7 | the file list: timing harness, ListCore, FileList, the eight views | open | `done-arch-list` | notify mode proven (no commit of its own), (h0) `15a50908`, (a0) `55d27e60` (its timing accepted; the list's comparison identical), the pending press's fix `d36919f5`, (a) `70cf1066`, (b) `f78db882` (accepted: its total's watcher batch 100k did not come from (b), part E) |
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: the user's decision on the watcher batch in the total against h0 (part E, after (b)'s timing), then
-M7 (c) `Grouping` (design first, like (a) and (b)). The list's comparison harness has its virtual clock
+Where to pick up: M7 (c) `Grouping` (design first, like (a) and (b)). The list's comparison harness has its virtual clock
 since (a); first person and platformer join the comparisons from their substeps on. Every M7 substep: the timing harness before and after,
 paired (ABBA, six rounds), and against the start of M7 (h0's libraries with the same tool source: stop above 10 % in
-any case, above 5 % in a target case); a comparison harness in the notify mode for the list and each view. Each finished substep adds its commit here and
+any case, above 5 % in a target case, the watcher batch only reported); a comparison harness in the notify mode for the list and each view. Each finished substep adds its commit here and
 lowers the baseline.
 
 Decisions of the approval (2026-11-28):
@@ -146,6 +145,13 @@ Decisions after M7a0 (2026-11-29):
   part of the migration: its own item after M7.
 - "Open folders with filemar" (xdg-mime reports Thunar although `mimeapps.list` lists filemar first) is checked and
   recorded as a bug with the findings; its fix is its own commit after the user's OK.
+
+Decisions after M7b (2026-11-29):
+- (b) is accepted: the watcher batch 100k in its total against h0 (+23.5 %) cannot come from (b) (byte-identical
+  timing binaries; it was +22.1 % at (a0) already).
+- For the rest of M7 the watcher batch is out of the stop rule against h0: its number is still measured and recorded
+  with each substep's total, but it does not stop the work; it is its own item after M7. The stop rule of the paired
+  comparison against the substep before (5 %) still covers it.
 
 ## Principles (normative)
 
@@ -1971,7 +1977,8 @@ filter keystroke 100k +17.4 %, watcher batch 100k +9.1 %, sort modified 1M +7.4 
 floor); these three alone, six more rounds: filter keystroke 100k +1.3 %, sort modified 1M +2.3 %, but watcher batch
 100k +23.5 % (12.1 → 15.3 ms), over the 5 % of a target case. The same pair of binaries passed (a)'s total, and this
 case was +22.1 % alone at (a0) already (put down to code layout in fs then), so (b) did not cause it, but the rule
-stops the work here: reported for the user's decision.
+stopped the work here for the user's decision: (b) accepted, the watcher batch out of the total's stop rule for the
+rest of M7 (decisions after M7b).
 
 Comparison harnesses (M2 `Term`, `Engine`; M7 (a0)–(d)): before a risky substep, a throwaway program (in the
 scratch directory, never committed) is built once against the commit before and once against the commit after the
