@@ -1783,6 +1783,21 @@ once per cloud folders' version by `FileList::is_cloud` in `colors.rs`, forgotte
 Changes in behavior: none intended; no data layout changes. Order of effects: unchanged. Expected: `FileList` 26 → 21
 fields, two methods fewer; `ListInfo` 12 → 10 fields. Test plan: section 32.
 
+M7 (e4) `VirtualItems`, design (2026-11-29). Findings: the items' facts of the virtual places are two fields of
+`FileList`, read with the items: `trash` (the trash's entries: id, original place, real path; set by the read's
+`Msg::Trash` or, during a re-read, held by the loader until the new listing comes) and `tagged` (the real paths of a
+tag view's or a compare view's items; set like the entries, taken into the folder cache on leaving, dropped when a
+folder that was not stashed is left, brought back from the cache). `ListInfo` reads both (`trash_entry`,
+`tagged_path`, with the place's kind); `tag_view.rs` counts the paths. Built as:
+- `annotations/virtual_items.rs`: `VirtualItems` with private fields (`trash`, `paths`): `new`, `set_trash`,
+  `set_paths`, `take_paths`, `path_count`, `trash_entry(core, i)`, `tagged_path(core, i)` (the checks on the place's
+  kind move with them).
+- `Annotations` gets `virtual_items`/`virtual_items_mut`. `ListInfo` reads both through `&Annotations`: two fields
+  fewer. `trash.rs` and `tag_view.rs` keep `FileList`'s methods (the place's kind, the selection's ids and paths, the
+  tag chip).
+Changes in behavior: none intended; no data layout changes. Order of effects: unchanged. Expected: `FileList` 21 → 19
+fields; `ListInfo` 10 → 8 fields. Test plan: section 32.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).
