@@ -26,7 +26,7 @@ impl Timeline {
         let (u, bar) = (tower.u, self.bar());
         let view = self.frame.length() - 2.0 * tm::LANE_PAD;
         // Where the view goes: a glide under way counts with its end.
-        let offset = self.glide.map_or_else(|| self.offset(&vcx.read()), |g| g.to);
+        let offset = self.motion.glide.map_or_else(|| self.offset(&vcx.read()), |g| g.to);
         let to = if u < offset {
             u
         } else if u + bar > offset + view {
@@ -44,32 +44,32 @@ impl Timeline {
         let settings = &Shared::get(cx).settings();
         let duration = crate::anim::duration(tm::GLIDE, settings);
         if (to - from).abs() <= self.frame.length() * tm::GLIDE_FAR || duration <= 0.0 {
-            self.glide = None;
+            self.motion.glide = None;
             self.set_offset(vcx, to);
             return false;
         }
         let now = crate::anim::now();
-        self.glide = Some(Glide { from, to, start: now, duration });
+        self.motion.glide = Some(Glide { from, to, start: now, duration });
         if !crate::anim::transitions_off(settings) {
-            self.fx.rush(to - from, tm::GLIDE_STREAKS, now);
+            self.scenery.fx.rush(to - from, tm::GLIDE_STREAKS, now);
         }
         true
     }
 
     /// Moves a glide on (before the frame is placed). Returns whether it goes on (another frame is needed).
     pub(super) fn glide_step(&mut self, vcx: &mut ViewMut<'_>) -> bool {
-        let Some(g) = self.glide else { return false };
+        let Some(g) = self.motion.glide else { return false };
         let t = (((crate::anim::now() - g.start) as f32) / g.duration).clamp(0.0, 1.0);
         let k = 1.0 - (1.0 - t).powi(3);
         self.set_offset(vcx, g.from + (g.to - g.from) * k);
         if t >= 1.0 {
-            self.glide = None;
+            self.motion.glide = None;
         }
         t < 1.0
     }
 
     /// Stops a glide where it is (the user scrolls or zooms, another folder or unit comes in).
     pub(super) fn stop_glide(&mut self) {
-        self.glide = None;
+        self.motion.glide = None;
     }
 }

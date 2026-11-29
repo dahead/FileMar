@@ -40,6 +40,7 @@ use super::built::{Built, ViewStamp};
 use super::core::ListCore;
 use super::core::NamedRef;
 use super::geom::{Rect, V2, v2};
+use super::view_parts::Hover;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::timeline as tm;
 use filemar_core::settings::ViewMode;
@@ -71,19 +72,15 @@ impl Order {
     }
 }
 
-pub(super) struct Timeline {
-    /// Scratch buffer for the axis labels.
-    buf: String,
-    sky: Skyline,
+/// The items in the skyline's order with what they were built for, and the scratch they are built from.
+#[derive(Default)]
+struct Towers {
     /// The items in the skyline's order, for the towers (counted by `placed`) and the shown items they were built
     /// for.
     order: Built<(u64, ViewStamp), Order>,
     items_built: Option<ItemsKey>,
     /// The unit the towers were built for.
     built_unit: Option<TimeUnit>,
-    /// Counts the folder scans that arrived; the weights are set for one of them.
-    scans: u64,
-    weighed: Option<u64>,
     /// Counts the builds of the towers (a press on a segment is void once they were built anew).
     placed: u64,
     /// Scratch: the time and the class rank of each row, and the items' time span.
@@ -92,6 +89,10 @@ pub(super) struct Timeline {
     span: (i64, i64),
     /// Scratch: the items' times ascending.
     sorted: Vec<i64>,
+}
+
+/// The time unit and the pitch along the axis, and what decides them.
+struct Scale {
     unit: TimeUnit,
     fitting: Vec<TimeUnit>,
     /// What each fitting unit makes of the items, coarsest first.
@@ -109,45 +110,11 @@ pub(super) struct Timeline {
     pending_pitch: Option<f32>,
     /// The unit changes because the user asked for it (by zooming), not because another fits the items better.
     unit_requested: bool,
-    zoom: Option<Zoom>,
-    glide: Option<glide::Glide>,
-    frame: Frame,
-    hovered: Option<Hit>,
-    /// Axis labels of the last paint.
-    labels: Vec<(Rect, i64, i64)>,
-    /// The summary of the hovered tower or label.
-    plaque: plaque::PlaqueCache,
-    /// The watcher's changes on screen.
-    live: live::Live,
-    /// The items lit by Alt+hover or type-ahead.
-    spot: spot::Spot,
-    input: input::InputState,
-    fx: fx::Effects,
-    /// The lit windows.
-    recent: scenery::Recent,
-    /// The cursor item the view last scrolled to.
-    followed: Option<NamedRef>,
-    scan: scan::ScanState,
-    /// The folders' entry counts and each folder's node in them, by name (a reload numbers the items anew).
-    folders: Option<Arc<Tree>>,
-    folder_nodes: HashMap<OsString, u32>,
 }
 
-impl Default for Timeline {
+impl Default for Scale {
     fn default() -> Self {
-        Timeline {
-            buf: String::new(),
-            sky: Skyline::default(),
-            order: Built::default(),
-            items_built: None,
-            built_unit: None,
-            scans: 0,
-            weighed: None,
-            placed: 0,
-            times: Vec::new(),
-            classes: Vec::new(),
-            span: (0, 0),
-            sorted: Vec::new(),
+        Scale {
             unit: TimeUnit::Months,
             fitting: Vec::new(),
             shapes: Vec::new(),
@@ -158,23 +125,60 @@ impl Default for Timeline {
             fitted: true,
             pending_pitch: None,
             unit_requested: false,
-            zoom: None,
-            glide: None,
-            frame: Frame::default(),
-            hovered: None,
-            labels: Vec::new(),
-            plaque: Default::default(),
-            live: Default::default(),
-            spot: Default::default(),
-            input: Default::default(),
-            fx: Default::default(),
-            recent: Default::default(),
-            followed: None,
-            scan: Default::default(),
-            folders: None,
-            folder_nodes: HashMap::new(),
         }
     }
+}
+
+/// How the view moves: a zoom and a glide in progress, and the cursor item the view last scrolled to.
+#[derive(Default)]
+struct Motion {
+    zoom: Option<Zoom>,
+    glide: Option<glide::Glide>,
+    followed: Option<NamedRef>,
+}
+
+/// The axis labels of the last paint, and their scratch buffer.
+#[derive(Default)]
+struct AxisLabels {
+    labels: Vec<(Rect, i64, i64)>,
+    buf: String,
+}
+
+/// The skyline's scenery: the watcher's changes on screen, the effects and the lit windows.
+#[derive(Default)]
+struct Scenery {
+    live: live::Live,
+    fx: fx::Effects,
+    recent: scenery::Recent,
+}
+
+/// The folders' weights: their scan, the scans that arrived (the weights are set for one of them), and the folders'
+/// entry counts with each folder's node in them, by name (a reload numbers the items anew).
+#[derive(Default)]
+struct Weights {
+    scan: scan::ScanState,
+    scans: u64,
+    weighed: Option<u64>,
+    folders: Option<Arc<Tree>>,
+    folder_nodes: HashMap<OsString, u32>,
+}
+
+#[derive(Default)]
+pub(super) struct Timeline {
+    sky: Skyline,
+    towers: Towers,
+    scale: Scale,
+    motion: Motion,
+    frame: Frame,
+    axis: AxisLabels,
+    hover: Hover<Hit>,
+    /// The summary of the hovered tower or label.
+    plaque: plaque::PlaqueCache,
+    scenery: Scenery,
+    /// The items lit by Alt+hover or type-ahead.
+    spot: spot::Spot,
+    input: input::InputState,
+    weights: Weights,
 }
 
 impl Timeline {
@@ -194,7 +198,7 @@ impl Timeline {
     /// The items in the skyline's order, while the towers were built for the items shown now; `None` between a
     /// change of the list and the next paint.
     pub(super) fn order(&self, vcx: &ViewRead<'_>) -> Option<&Order> {
-        self.order.get((self.placed, vcx.core.view_stamp()))
+        self.towers.order.get((self.towers.placed, vcx.core.view_stamp()))
     }
 
     /// Whether the towers were built for the items shown now (input before the next paint may find them stale).
@@ -213,7 +217,7 @@ impl Timeline {
 
     /// The view counts the cursor item as followed (it scrolls there, or the user put it there).
     fn follows_cursor(&mut self, core: &ListCore) {
-        self.followed = core.sel().cursor().map(|c| core.content().named_ref(c));
+        self.motion.followed = core.sel().cursor().map(|c| core.content().named_ref(c));
     }
 
     /// The position of `item` in the skyline's order, while it is the one of the items shown now.
@@ -240,7 +244,7 @@ impl Timeline {
 
     /// The unit the timeline's towers stand in, once there are towers.
     pub(in crate::list) fn unit(&self, vcx: &ViewRead<'_>) -> Option<TimeUnit> {
-        self.built_unit.filter(|_| vcx.core.mode() == ViewMode::Timeline && !self.sky.is_empty())
+        self.towers.built_unit.filter(|_| vcx.core.mode() == ViewMode::Timeline && !self.sky.is_empty())
     }
 
     /// What the status bar says of the timeline: the date it shows and the unit of its towers ("Timeline: Date
@@ -264,6 +268,6 @@ impl Timeline {
 
     /// The view was switched to the timeline: it comes in with its time travel.
     pub(super) fn entered(&mut self) {
-        self.scaled_for = None;
+        self.scale.scaled_for = None;
     }
 }

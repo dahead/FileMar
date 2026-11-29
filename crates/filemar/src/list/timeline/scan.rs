@@ -23,22 +23,22 @@ pub(in crate::list) struct ScanState {
 impl Timeline {
     /// Starts the scan of the shown folder's subfolders when it is due.
     pub(super) fn scan(&mut self, vcx: &mut ViewMut<'_>) {
-        let key = (vcx.core.content().load_generation(), self.scan.refreshes);
-        if self.scan.job.fits(key) {
+        let key = (vcx.core.content().load_generation(), self.weights.scan.refreshes);
+        if self.weights.scan.job.fits(key) {
             return;
         }
-        self.scan.job.restart();
+        self.weights.scan.job.restart();
         // The counts of another load name other items: they go at once, not when the new folder is read. After a
         // refresh they stay (found by name) until the new ones come.
-        let same_load = self.scan.job.source().is_some_and(|k| k.0 == key.0);
-        if !same_load && self.folders.take().is_some() {
-            self.folder_nodes.clear();
-            self.scans += 1;
+        let same_load = self.weights.scan.job.source().is_some_and(|k| k.0 == key.0);
+        if !same_load && self.weights.folders.take().is_some() {
+            self.weights.folder_nodes.clear();
+            self.weights.scans += 1;
         }
         if vcx.is_loading() {
             return;
         }
-        self.scan.job.set_source(Some(key));
+        self.weights.scan.job.set_source(Some(key));
         if vcx.in_search() || !vcx.core.place().kind().items_local() {
             return;
         }
@@ -55,7 +55,7 @@ impl Timeline {
             return;
         }
         let tops: Vec<OsString> = items.iter().map(|&i| vcx.core.listing().os_name(i).to_owned()).collect();
-        let (_, control) = self.scan.job.start();
+        let (_, control) = self.weights.scan.job.start();
         let limits = Limits {
             levels: 1,
             files_per_dir: 0,
@@ -75,7 +75,7 @@ impl Timeline {
 
     /// The list was refreshed: the subfolders are counted again once it is read.
     pub(in crate::list) fn refreshed(&mut self) {
-        self.scan.refreshes += 1;
+        self.weights.scan.refreshes += 1;
     }
 
     /// A scan arrived from the worker; one for an older load or refresh is dropped. `names` are the folders' names in
@@ -87,19 +87,19 @@ impl Timeline {
         tree: Arc<Tree>,
         names: Vec<OsString>,
     ) {
-        if !self.scan.job.fits(key) || key.0 != vcx.core.content().load_generation() {
+        if !self.weights.scan.job.fits(key) || key.0 != vcx.core.content().load_generation() {
             return;
         }
-        self.scan.job.finish();
-        self.folder_nodes = names.into_iter().enumerate().map(|(node, name)| (name, node as u32)).collect();
-        self.folders = Some(tree);
-        self.scans += 1;
+        self.weights.scan.job.finish();
+        self.weights.folder_nodes = names.into_iter().enumerate().map(|(node, name)| (name, node as u32)).collect();
+        self.weights.folders = Some(tree);
+        self.weights.scans += 1;
     }
 
     /// The count of entries of folder `item`, once its scan read it.
     pub(super) fn folder_count(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<u32> {
-        let node = *self.folder_nodes.get(vcx.core.listing().os_name(item))?;
-        let n = &self.folders.as_deref()?.nodes()[node as usize];
+        let node = *self.weights.folder_nodes.get(vcx.core.listing().os_name(item))?;
+        let n = &self.weights.folders.as_deref()?.nodes()[node as usize];
         (n.kind == NodeKind::Folder { read: true }).then_some(n.entries)
     }
 }

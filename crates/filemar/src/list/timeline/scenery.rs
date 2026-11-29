@@ -47,12 +47,12 @@ impl Timeline {
 
     /// Whether the segment at position `pos` is a lit window.
     pub(super) fn window_at(&self, pos: usize) -> bool {
-        self.recent.by_pos.get(pos).copied().unwrap_or(false)
+        self.scenery.recent.by_pos.get(pos).copied().unwrap_or(false)
     }
 
     /// Whether tower `i` holds a lit window.
     pub(super) fn tower_lit(&self, i: usize) -> bool {
-        self.recent.towers.get(i).copied().unwrap_or(false)
+        self.scenery.recent.towers.get(i).copied().unwrap_or(false)
     }
 }
 
@@ -62,12 +62,12 @@ impl Timeline {
     pub(super) fn recent(&mut self, vcx: &mut ViewMut<'_>) {
         // Unix seconds without the time zone's work: only the distance to the files' times counts.
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-        let key = (self.placed, now.div_euclid(60));
-        if self.recent.key == Some(key) {
+        let key = (self.towers.placed, now.div_euclid(60));
+        if self.scenery.recent.key == Some(key) {
             return;
         }
         let since = now - tm::RECENT;
-        let mut r = std::mem::take(&mut self.recent);
+        let mut r = std::mem::take(&mut self.scenery.recent);
         r.key = Some(key);
         r.by_pos.clear();
         let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
@@ -77,7 +77,7 @@ impl Timeline {
         }));
         r.towers.clear();
         r.towers.extend(self.sky.towers().iter().map(|t| r.by_pos[t.positions()].contains(&true)));
-        self.recent = r;
+        self.scenery.recent = r;
     }
 
     /// The sky by age over the plain sky, below the stars: deep night laid over the oldest side, fading out towards
@@ -129,7 +129,7 @@ impl Timeline {
         for g in &sky.groups()[sky.groups_of(sky.visible(u0 - w, u1))] {
             let r = g.tower_range();
             let (a, b) = (sky.towers()[r.start].u - side, sky.towers()[r.end - 1].u + w + side);
-            let grow = self.fx.grow(f.zero + (a + b) / 2.0, &f, now);
+            let grow = self.scenery.fx.grow(f.zero + (a + b) / 2.0, &f, now);
             let h = g.units / sky.group_max() * f.sky * tm::BACKDROP_SHARE * grow;
             if h >= 1.0 {
                 pt.rect(f.rect(a, b, 0.0, h), 2.0, c.backdrop);

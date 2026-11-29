@@ -58,15 +58,15 @@ impl Timeline {
         let now = crate::anim::now();
         let glow = crate::anim::duration(tm::GLOW, Shared::get(cx).settings());
         let light = self.light(&vcx.read(), now, crate::anim::duration(tm::SPOT_FADE, Shared::get(cx).settings()));
-        moving |= self.fx.moving(now, glow);
-        moving |= self.live.moving(now);
+        moving |= self.scenery.fx.moving(now, glow);
+        moving |= self.scenery.live.moving(now);
         let old_tip = vcx.core.pointer().tip.map(|t| t.1);
         vcx.core.pointer_mut().tip =
             self.tip(&vcx.read()).map(|(rect, item)| (rect, vcx.core.content().item_ref(item)));
         let colors = SkyColors::new(vcx.core.palette());
         let offset = self.offset(&vcx.read());
         let f = self.frame;
-        let mut buf = std::mem::take(&mut self.buf);
+        let mut buf = std::mem::take(&mut self.axis.buf);
         let (scale, thumbnails) = (window.scale_factor(), Shared::get(cx).settings().show_thumbnails);
         let this = cx.entity().downgrade();
         Icons::ensure(cx);
@@ -80,7 +80,7 @@ impl Timeline {
                 self.paint_age(pt, &colors);
                 self.paint_stars(pt, &colors, offset);
                 self.paint_backdrop(pt, &colors, now);
-                fx::paint_streaks(pt, &f, &colors, &self.fx, now);
+                fx::paint_streaks(pt, &f, &colors, &self.scenery.fx, now);
                 self.paint_ground_rest(pt, &colors);
                 fx::paint_horizon(pt, &f, &colors);
                 self.paint_towers(&vcx.read(), pt, &mut ic, &colors, (now, glow), light);
@@ -88,7 +88,7 @@ impl Timeline {
                 self.paint_axis(pt, &colors, &mut buf);
                 self.paint_plaque(vcx, pt, &colors);
                 self.paint_range(pt, &colors);
-                fx::paint_flash(pt, &f, &colors, &self.fx, now);
+                fx::paint_flash(pt, &f, &colors, &self.scenery.fx, now);
                 vcx.empty_message(pt, area);
                 let palette = vcx.core.palette();
                 vcx.core.viewport_mut().scroll_mut().paint(pt, area, pointer, palette);
@@ -97,7 +97,7 @@ impl Timeline {
                 ic.icons.wait(this.entity_id());
             }
         });
-        self.buf = buf;
+        self.axis.buf = buf;
         if vcx.core.pointer().tip.map(|t| t.1) != old_tip {
             cx.notify(); // the tooltip target moved (render places it)
         }
@@ -128,13 +128,14 @@ impl Timeline {
         let window = |lit: bool, sky: Rgba| light.tint(c.window, lit, c, sky);
         for i in self.sky.visible(u0 - w, u1) {
             let tower = self.sky.towers()[i];
-            let grow = self.fx.grow(f.zero + tower.u + w / 2.0, &f, now);
+            let grow = self.scenery.fx.grow(f.zero + tower.u + w / 2.0, &f, now);
             let st = self.stand(i, grow);
             let (h, cut, s) = (st.h, st.cut, st.scale);
             if h < 0.5 {
                 continue;
             }
-            let glow = if self.fx.glow_tower == Some(i) { self.fx.glow.get(now, glow_duration) } else { 0.0 };
+            let glow =
+                if self.scenery.fx.glow_tower == Some(i) { self.scenery.fx.glow.get(now, glow_duration) } else { 0.0 };
             let lit = |col: Rgba| if glow > 0.0 { mix(col, c.flash, 0.28 * glow) } else { col };
             if glow > 0.0 {
                 pt.rect(f.rect(tower.u - 3.0, tower.u + w + 3.0, 0.0, h + 3.0), 3.0, faded(c.selected, 0.13 * glow));
@@ -252,7 +253,7 @@ impl Timeline {
                 pt.rect(f.rect(a, b, (h - 1.0).max(0.0), h), 0.0, faded(c.flash, 0.35 + 0.4 * glow));
             }
             if glow > 0.0
-                && let Some(Hit::Segment(pos)) = self.hovered
+                && let Some(Hit::Segment(pos)) = self.hover.hovered()
                 && tower.positions().contains(&pos)
             {
                 // The hovered segment (its tooltip's), lit and outlined; a thin one at least two pixels.

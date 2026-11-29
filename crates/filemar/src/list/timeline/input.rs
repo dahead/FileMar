@@ -60,11 +60,11 @@ impl Timeline {
     pub(super) fn hover(&mut self, over: bool, pointer: V2, cx: &gpui::App) {
         let dragging = self.input.press.is_some_and(|p| p.moved >= tm::DRAG_THRESHOLD);
         let hit = if over && !dragging { self.hit(pointer) } else { None };
-        self.hovered = hit;
+        self.hover.set_hovered(hit);
         let tower = hit.and_then(Hit::segment).and_then(|pos| self.sky.tower_of(pos));
         let settings = &Shared::get(cx).settings();
         let glow = crate::anim::duration(tm::GLOW, settings);
-        self.fx.hover(tower, crate::anim::now(), glow);
+        self.scenery.fx.hover(tower, crate::anim::now(), glow);
     }
 
     /// Scrolls along while a range is dragged to an edge; returns whether it did (another frame is needed).
@@ -132,7 +132,7 @@ impl Timeline {
             command,
             pending_single: None,
             view: vcx.core.shown().version(),
-            placed: self.placed,
+            placed: self.towers.placed,
             on_bar,
         };
         let order = self.order(&vcx.read());
@@ -214,7 +214,7 @@ impl Timeline {
             self.end_press(vcx);
         }
         let hit = if over { self.hit(p) } else { None };
-        if hit != self.hovered {
+        if hit != self.hover.hovered() {
             cx.notify();
         }
     }
@@ -232,7 +232,7 @@ impl Timeline {
         let Some(press) = self.input.press.filter(|pr| pr.button == button) else { return };
         let ranged = self.input.range.is_some();
         self.end_press(vcx);
-        if press.on_bar || ranged || press.view != vcx.core.shown().version() || press.placed != self.placed {
+        if press.on_bar || ranged || press.view != vcx.core.shown().version() || press.placed != self.towers.placed {
             // Also when the towers were built anew while the button was held: what was pressed is not there.
             return cx.notify();
         }

@@ -36,7 +36,7 @@ fn slots(shape: &Shape) -> f32 {
 
 impl Timeline {
     pub(super) fn slots(&self, unit: TimeUnit) -> Option<f32> {
-        self.shapes.iter().find(|s| s.0 == unit).map(|s| slots(&s.1))
+        self.scale.shapes.iter().find(|s| s.0 == unit).map(|s| slots(&s.1))
     }
 
     /// Room for the towers along the axis.
@@ -59,38 +59,38 @@ impl Timeline {
     /// pitch.
     pub(super) fn pick_automatic(&self) -> TimeUnit {
         let room = self.room();
-        timeline::automatic(&self.shapes, self.sorted.len(), |s| room / slots(s) >= tm::PITCH_COMFORT)
+        timeline::automatic(&self.scale.shapes, self.towers.sorted.len(), |s| room / slots(s) >= tm::PITCH_COMFORT)
     }
 
     /// The wheel and the zoom commands: the pitch grows (`factor` > 1) or shrinks around screen position `at`
     /// along the axis; past its ends the next finer or coarser unit takes over.
     pub(super) fn zoom_at(&mut self, vcx: &mut ViewMut<'_>, factor: f32, at: f32, cx: &mut Context<FileList>) {
-        let target = self.zoom.map_or(self.pitch, |z| z.to) * factor;
+        let target = self.motion.zoom.map_or(self.scale.pitch, |z| z.to) * factor;
         let next = if target > tm::PITCH_MAX {
-            self.unit.finer()
+            self.scale.unit.finer()
         } else if target < tm::PITCH_MIN {
-            self.unit.coarser()
+            self.scale.unit.coarser()
         } else {
             None
         };
-        if let Some(unit) = next.filter(|u| self.fitting.contains(u)) {
+        if let Some(unit) = next.filter(|u| self.scale.fitting.contains(u)) {
             // The new unit starts with the skyline as long as the zoom would have made it.
-            let pitch = match (self.slots(self.unit), self.slots(unit)) {
+            let pitch = match (self.slots(self.scale.unit), self.slots(unit)) {
                 (Some(old), Some(new)) => target * old / new,
                 _ => tm::PITCH,
             };
-            self.pending_anchor = self.time_at(at).map(|t| (t, at));
-            self.pending_pitch = Some(pitch.clamp(tm::PITCH_MIN, tm::PITCH_MAX));
+            self.scale.pending_anchor = self.time_at(at).map(|t| (t, at));
+            self.scale.pending_pitch = Some(pitch.clamp(tm::PITCH_MIN, tm::PITCH_MAX));
             return self.set_unit_at(vcx, unit, cx);
         }
-        self.fitted = false;
+        self.scale.fitted = false;
         self.stop_glide();
         let to = target.clamp(tm::PITCH_MIN, tm::PITCH_MAX);
         let pitch = self.sky.pitch().max(1.0);
         let anchor = (at - self.frame.zero) / pitch;
         let duration = crate::anim::duration(tm::ZOOM_DURATION, crate::shared::Shared::get(cx).settings());
-        let from = self.zoom.map_or(self.pitch, |z| z.at(crate::anim::now()).0);
-        self.zoom = Some(Zoom { from, to, start: crate::anim::now(), duration, anchor, at });
+        let from = self.motion.zoom.map_or(self.scale.pitch, |z| z.at(crate::anim::now()).0);
+        self.motion.zoom = Some(Zoom { from, to, start: crate::anim::now(), duration, anchor, at });
         cx.notify();
     }
 
@@ -102,7 +102,7 @@ impl Timeline {
     }
 
     pub(super) fn set_unit_at(&mut self, vcx: &mut ViewMut<'_>, unit: TimeUnit, cx: &mut Context<FileList>) {
-        self.unit_requested = unit != self.unit;
+        self.scale.unit_requested = unit != self.scale.unit;
         vcx.request(ListRequest::SetTimelineUnit(unit));
         cx.notify();
     }

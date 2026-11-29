@@ -12,20 +12,20 @@ use filemar_scenes::timeline;
 
 impl Timeline {
     pub(super) fn paint_axis(&mut self, pt: &mut Painter, c: &SkyColors, buf: &mut String) {
-        let mut labels = std::mem::take(&mut self.labels);
+        let mut labels = std::mem::take(&mut self.axis.labels);
         labels.clear();
         let f = self.frame;
         if self.sky.is_empty() {
-            self.labels = labels;
+            self.axis.labels = labels;
             return;
         }
         let format = filemar_fs::listing::date_format();
         let (body, small) = (pt.line_height(Size::Body), pt.line_height(Size::Small));
         let (u0, u1) = f.lane_range();
         let w = self.bar();
-        let unit = self.unit;
+        let unit = self.scale.unit;
         let visible = self.sky.visible(u0 - w, u1 + w);
-        let hovered = |from: i64| matches!(self.hovered, Some(Hit::Label(a, _)) if a == from);
+        let hovered = |from: i64| matches!(self.hover.hovered(), Some(Hit::Label(a, _)) if a == from);
         // The unit's labels, each centered on its tower where it does not touch the one before.
         let mut last_end = f32::MIN;
         for i in visible.clone() {
@@ -101,7 +101,7 @@ impl Timeline {
                 labels.push((hot, g, timeline::next_unit(g, coarse)));
             }
         }
-        self.labels = labels;
+        self.axis.labels = labels;
     }
 
     /// The range being dragged along the axis.

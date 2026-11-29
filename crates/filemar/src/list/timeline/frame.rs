@@ -163,7 +163,7 @@ impl Timeline {
         if !self.frame.area.contains(p) {
             return None;
         }
-        if let Some(&(_, from, to)) = self.labels.iter().find(|(r, ..)| r.contains(p)) {
+        if let Some(&(_, from, to)) = self.axis.labels.iter().find(|(r, ..)| r.contains(p)) {
             return Some(Hit::Label(from, to));
         }
         let (u, v) = self.frame.uv(p);

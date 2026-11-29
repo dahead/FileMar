@@ -22,11 +22,11 @@ pub(super) struct PlaqueCache {
 impl Timeline {
     /// Makes the summary of the items in `from..to` (a tower's unit, or the coarser unit's for a group label).
     fn summary(&mut self, vcx: &mut ViewMut<'_>, from: i64, to: i64) {
-        let key = (from, to, self.placed);
+        let key = (from, to, self.towers.placed);
         if self.plaque.key == Some(key) {
             return;
         }
-        let unit = self.unit;
+        let unit = self.scale.unit;
         let shown = if timeline::next_unit(from, unit) == to { unit } else { unit.coarser().unwrap_or(unit) };
         let range = self.sky.between(from, to);
         let count = range.len();
@@ -66,7 +66,7 @@ impl Timeline {
         let f = self.frame;
         let small = pt.line_height(Size::Small);
         // The range, and where the plaque stands: the hovered label's place, or the tower's label row.
-        let (from, to, hot) = match self.hovered {
+        let (from, to, hot) = match self.hover.hovered() {
             Some(Hit::Segment(pos) | Hit::Cut { pos, .. }) => {
                 let Some(i) = self.sky.tower_of(pos) else { return };
                 let tower = self.sky.towers()[i];
@@ -78,11 +78,11 @@ impl Timeline {
                     let y = f.axis + tm::LABEL_OFFSET;
                     Rect::from_min_max(v2(along - 0.5, y), v2(along + 0.5, y + small))
                 };
-                (tower.start, timeline::next_unit(tower.start, self.unit), (hot, false))
+                (tower.start, timeline::next_unit(tower.start, self.scale.unit), (hot, false))
             }
             Some(Hit::Label(from, to)) => {
-                let Some(&(hot, ..)) = self.labels.iter().find(|l| l.1 == from && l.2 == to) else { return };
-                (from, to, (hot, timeline::next_unit(from, self.unit) != to))
+                let Some(&(hot, ..)) = self.axis.labels.iter().find(|l| l.1 == from && l.2 == to) else { return };
+                (from, to, (hot, timeline::next_unit(from, self.scale.unit) != to))
             }
             Some(Hit::Gap(_)) | None => return,
         };

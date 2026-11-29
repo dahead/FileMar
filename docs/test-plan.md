@@ -1067,3 +1067,9 @@ Windows VM for the items marked (W).
     **picked, Copy path works**; drag files onto a station – **highlighted, dropped there**; F5 or a new subfolder
     from another program – **the map glides to the new tree, picks and the focus kept**; drag the board's divider –
     **resizes** (W).
+- Timeline view (M7m): towers, scale, zoom, scenery:
+  - [ ] Timeline on a folder – **the time travel in, the unit fitting the items**; Ctrl+wheel – **zooms, the unit
+    changes at the right moments, the skyline keeps its place under the pointer**; switch the date (modified/created)
+    – **the towers rebuild**; hover a tower and an axis label – **glow and the plaque**; Alt+hover – **the items lit**;
+    type-ahead – **lit and scrolled to**; drag along the axis – **a range selected**; create and delete files from
+    another program – **the changes appear on the skyline**; with folders – **their weights after the scan** (W).

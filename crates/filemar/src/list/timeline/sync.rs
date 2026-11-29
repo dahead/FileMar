@@ -55,7 +55,7 @@ impl Timeline {
     /// and the height scale). Returns whether something keeps moving (another frame is needed).
     pub(super) fn sync(&mut self, vcx: &mut ViewMut<'_>, mut frame: Frame, cx: &mut Context<FileList>) -> bool {
         // The orientation decides which offset is the one along the axis; a turned view keeps its place.
-        let turned = self.frame.vertical != frame.vertical && self.scaled_for.is_some();
+        let turned = self.frame.vertical != frame.vertical && self.scale.scaled_for.is_some();
         let offset = self.offset(&vcx.read());
         self.frame = Frame { zero: self.frame.zero, unit: self.frame.unit, ..frame };
         if turned {
@@ -65,33 +65,34 @@ impl Timeline {
         self.scan(vcx);
         let shown = self.unit(&vcx.read());
         let key = (vcx.core.view_stamp(), vcx.core.content().version(), self.source(&vcx.read()));
-        if self.items_built != Some(key) {
-            self.items_built = Some(key);
-            let mut times = std::mem::take(&mut self.times);
-            let mut classes = std::mem::take(&mut self.classes);
+        if self.towers.items_built != Some(key) {
+            self.towers.items_built = Some(key);
+            let mut times = std::mem::take(&mut self.towers.times);
+            let mut classes = std::mem::take(&mut self.towers.classes);
             times.clear();
             times.extend(vcx.core.shown().view().iter().map(|&i| self.time(&vcx.read(), i)));
             classes.clear();
             classes.extend(vcx.core.shown().view().iter().map(|&i| self.class(&vcx.read(), i)));
-            self.sorted.clear();
-            self.sorted.extend_from_slice(&times);
-            self.sorted.sort_unstable();
-            self.span = (self.sorted.first().copied().unwrap_or(0), self.sorted.last().copied().unwrap_or(0));
-            self.fitting = timeline::fitting(self.span.0, self.span.1);
-            let shapes = self.fitting.iter().map(|&u| (u, timeline::shape(&self.sorted, u)));
-            self.shapes = shapes.collect();
-            self.automatic = self.pick_automatic();
-            (self.times, self.classes) = (times, classes);
-            self.built_unit = None;
+            self.towers.sorted.clear();
+            self.towers.sorted.extend_from_slice(&times);
+            self.towers.sorted.sort_unstable();
+            self.towers.span =
+                (self.towers.sorted.first().copied().unwrap_or(0), self.towers.sorted.last().copied().unwrap_or(0));
+            self.scale.fitting = timeline::fitting(self.towers.span.0, self.towers.span.1);
+            let shapes = self.scale.fitting.iter().map(|&u| (u, timeline::shape(&self.towers.sorted, u)));
+            self.scale.shapes = shapes.collect();
+            self.scale.automatic = self.pick_automatic();
+            (self.towers.times, self.towers.classes) = (times, classes);
+            self.towers.built_unit = None;
         }
         // The folder's own unit where it fits the items (no calendar math per frame).
-        let unit = vcx.timeline_unit().filter(|u| self.fitting.contains(u)).unwrap_or(self.automatic);
-        self.unit = unit;
-        if self.built_unit != Some(unit) {
-            self.built_unit = Some(unit);
-            self.sky.build(&self.times, &self.classes, unit);
-            self.placed += 1;
-            if let Some(order) = self.order.rebuild((self.placed, vcx.core.view_stamp())) {
+        let unit = vcx.timeline_unit().filter(|u| self.scale.fitting.contains(u)).unwrap_or(self.scale.automatic);
+        self.scale.unit = unit;
+        if self.towers.built_unit != Some(unit) {
+            self.towers.built_unit = Some(unit);
+            self.sky.build(&self.towers.times, &self.towers.classes, unit);
+            self.towers.placed += 1;
+            if let Some(order) = self.towers.order.rebuild((self.towers.placed, vcx.core.view_stamp())) {
                 order.by_pos.clear();
                 order.by_pos.extend(self.sky.order().iter().map(|&row| vcx.core.shown().view()[row as usize]));
                 order.item_pos.clear();
@@ -100,11 +101,11 @@ impl Timeline {
                     order.item_pos[item] = pos as u32;
                 }
             }
-            self.weighed = None;
-            self.hovered = None;
+            self.weights.weighed = None;
+            self.hover.set_hovered(None);
         }
-        if self.weighed != Some(self.scans) {
-            self.weighed = Some(self.scans);
+        if self.weights.weighed != Some(self.weights.scans) {
+            self.weights.weighed = Some(self.weights.scans);
             let mut sky = std::mem::take(&mut self.sky);
             sky.weigh(|row| self.weight(&vcx.read(), row));
             self.sky = sky;
@@ -112,14 +113,14 @@ impl Timeline {
         self.recent(vcx);
         let travel = self.setup(vcx, unit).or_else(|| self.pending_travel()).or(turned.then_some(false));
         let moving = self.step(vcx) | self.glide_step(vcx);
-        if self.fitted && self.zoom.is_none() {
+        if self.scale.fitted && self.motion.zoom.is_none() {
             // Spread over the view, also when it grows or shrinks or more items stream in.
-            self.pitch = self.fit_pitch(unit);
+            self.scale.pitch = self.fit_pitch(unit);
         }
-        self.sky.place(self.pitch, self.pitch * tm::JUMP_SHARE);
+        self.sky.place(self.scale.pitch, self.scale.pitch * tm::JUMP_SHARE);
         frame.unit = (frame.sky / self.sky.reference().max(1.0)).min(tm::UNIT_MAX);
-        let landing = self.pending_anchor.map(|(_, at)| at);
-        if let Some((t, at)) = self.pending_anchor.take()
+        let landing = self.scale.pending_anchor.map(|(_, at)| at);
+        if let Some((t, at)) = self.scale.pending_anchor.take()
             && let Some(i) = self.sky.tower_near_time(t)
         {
             // The new unit lands with the anchor's tower where the anchor was.
@@ -148,31 +149,31 @@ impl Timeline {
     /// Sets the view up for a new folder (or the view coming in) or a new unit. Returns the time travel to start:
     /// `Some(true)` for a new folder (with the full flash), `Some(false)` for a new unit.
     fn setup(&mut self, vcx: &mut ViewMut<'_>, unit: timeline::TimeUnit) -> Option<bool> {
-        match &self.scaled_for {
+        match &self.scale.scaled_for {
             Some((folder, u)) if *folder == vcx.core.folder() && *u == unit => None,
             Some((folder, _)) if *folder == vcx.core.folder() && vcx.is_loading() => {
                 // The unit that fits changes while the items stream in: nothing to travel to.
-                self.scaled_for = Some((vcx.core.folder().to_path_buf(), unit));
+                self.scale.scaled_for = Some((vcx.core.folder().to_path_buf(), unit));
                 None
             }
             Some((folder, _)) if *folder == vcx.core.folder() => {
-                self.scaled_for = Some((vcx.core.folder().to_path_buf(), unit));
-                (self.zoom, self.glide) = (None, None);
+                self.scale.scaled_for = Some((vcx.core.folder().to_path_buf(), unit));
+                (self.motion.zoom, self.motion.glide) = (None, None);
                 // Reached by zooming: the skyline keeps its length; else it is spread over the view.
-                match self.pending_pitch.take() {
-                    Some(pitch) => (self.pitch, self.fitted) = (pitch, false),
-                    None => self.fitted = true,
+                match self.scale.pending_pitch.take() {
+                    Some(pitch) => (self.scale.pitch, self.scale.fitted) = (pitch, false),
+                    None => self.scale.fitted = true,
                 }
                 // Only a unit the user asked for travels; one that fits better after a change in the folder
                 // comes in quietly.
-                std::mem::take(&mut self.unit_requested).then_some(false)
+                std::mem::take(&mut self.scale.unit_requested).then_some(false)
             }
             _ => {
-                self.scaled_for = Some((vcx.core.folder().to_path_buf(), unit));
-                (self.zoom, self.glide) = (None, None);
-                (self.fitted, self.pending_pitch, self.unit_requested) = (true, None, false);
-                self.pending_anchor = None;
-                self.followed = None;
+                self.scale.scaled_for = Some((vcx.core.folder().to_path_buf(), unit));
+                (self.motion.zoom, self.motion.glide) = (None, None);
+                (self.scale.fitted, self.scale.pending_pitch, self.scale.unit_requested) = (true, None, false);
+                self.scale.pending_anchor = None;
+                self.motion.followed = None;
                 // A new folder opens at its newest items unless an item is to be shown.
                 if vcx.core.sel().cursor().is_none() {
                     self.set_offset(vcx, f32::MAX);
@@ -184,11 +185,11 @@ impl Timeline {
 
     /// Moves a running zoom on: the pitch, and the offset that keeps its anchor in place.
     fn step(&mut self, vcx: &mut ViewMut<'_>) -> bool {
-        let Some(z) = self.zoom else { return false };
+        let Some(z) = self.motion.zoom else { return false };
         let (pitch, done) = z.at(crate::anim::now());
-        self.pitch = pitch;
+        self.scale.pitch = pitch;
         if done {
-            self.zoom = None;
+            self.motion.zoom = None;
         }
         let start = self.frame.start();
         let lead = self.lead();
@@ -200,7 +201,7 @@ impl Timeline {
     /// where it is far. Returns whether a glide started (another frame is needed).
     fn follow(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) -> bool {
         // A refresh that renumbers the items finds the followed file again by its name.
-        match self.followed.as_mut().map(|r| vcx.core.content_mut().resolve_named(r)) {
+        match self.motion.followed.as_mut().map(|r| vcx.core.content_mut().resolve_named(r)) {
             // Removed: not a move of the cursor.
             Some(None) => {
                 self.follows_cursor(vcx.core);

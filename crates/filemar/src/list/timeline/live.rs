@@ -94,7 +94,7 @@ impl Timeline {
         let hint = row
             .and_then(|r| vcx.core.shown().view().get(r))
             .map(|&item| (vcx.core.content().item_ref(item), crate::anim::now()));
-        self.live.drop_hint = hint;
+        self.scenery.live.drop_hint = hint;
     }
 
     /// The watcher changed the shown folder: called after `applied` reached the listing and before the view and
@@ -118,6 +118,7 @@ impl Timeline {
         let renamed = |k: &(i64, u64, bool), other: &[(ItemIx, (i64, u64, bool))]| other.iter().any(|o| o.1 == *k);
         let is_folder = |i: ItemIx| vcx.core.listing().item(i).is_dir();
         let hint = self
+            .scenery
             .live
             .drop_hint
             .filter(|h| now - h.1 < tm::LIVE_DROP_HINT)
@@ -159,7 +160,7 @@ impl Timeline {
         }
         let grows =
             came.iter().filter(|(_, k)| !renamed(k, &gone)).map(|(item, _)| (vcx.core.content().item_ref(*item), now));
-        let live = &mut self.live;
+        let live = &mut self.scenery.live;
         live.falls.extend(falls);
         live.flights.extend(flights);
         live.grows.extend(grows);
@@ -168,7 +169,7 @@ impl Timeline {
 
     /// The changes on screen, over the towers.
     pub(super) fn paint_live(&self, vcx: &ViewRead<'_>, pt: &mut Painter, c: &SkyColors, now: f64) {
-        let live = &self.live;
+        let live = &self.scenery.live;
         let f = self.frame;
         let w = self.bar();
         for &(r, start) in &live.grows {

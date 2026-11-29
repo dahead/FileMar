@@ -1905,6 +1905,18 @@ count, the labels' widths, "YOU", the unfolded folders with their count; `key`, 
 keeps `placed` and `shown_here`; the board keeps the whole view's rectangle and the map's frame it is painted with.
 `Metro`: 33 → 12 fields. Changes in behavior: none.
 
+M7 (m) the timeline view (2026-11-29). Findings: `Timeline` has 37 fields in 17 files; most are read and written
+across several of its files (the scale in `sync.rs` and `zoom.rs`, the towers in `sync.rs`, `input.rs`, `spot.rs`),
+so they are grouped into parts by what changes them, each a plain struct with private fields in the view's
+`mod.rs` (seen only inside `timeline`): `Towers` (the items' order, what it was built for, the build count and the
+scratch they are built from), `Scale` (unit, fitting units, shapes, automatic unit, what the view was set up for,
+the pending anchor and pitch, pitch, fitted, unit requested), `Motion` (zoom, glide, the followed cursor item),
+`AxisLabels` (labels, their buffer), `Scenery` (the watcher's changes, the effects, the lit windows) and `Weights`
+(the folders' scan, its count, the weighed scan, the folders' tree and nodes). `hovered` becomes the shared
+`Hover<Hit>`. The manual `Default` goes (`Scale` keeps the defaults). `Timeline`: 37 → 12 fields. Methods stay
+where they are; a part gets methods of its own when one of its files' logic moves onto it. Changes in behavior:
+none.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).

@@ -32,7 +32,7 @@ impl Timeline {
 impl Timeline {
     /// The hovered segment for its tooltip (a thin one gets a slightly larger target).
     pub(super) fn tip(&self, vcx: &ViewRead<'_>) -> Option<(Rect, ItemIx)> {
-        let Some(Hit::Segment(pos)) = self.hovered else { return None };
+        let Some(Hit::Segment(pos)) = self.hover.hovered() else { return None };
         let &item = self.order(vcx)?.by_pos.get(pos)?;
         if self.input.range.is_some() {
             return None;
@@ -73,19 +73,19 @@ impl Timeline {
         if !(vcx.core.mode() == ViewMode::Timeline) || self.input.range.is_some() {
             return None;
         }
-        let (kind, i, rect) = match self.hovered? {
+        let (kind, i, rect) = match self.hover.hovered()? {
             Hit::Gap(i) => (1u64, i, self.gap_rect(i)?),
             Hit::Cut { tower, .. } => (2, tower, self.fade_rect(tower)?),
             Hit::Segment(_) | Hit::Label(..) => return None,
         };
-        Some((rect, kind << 56 | (self.placed & 0xFF_FFFF) << 32 | i as u64))
+        Some((rect, kind << 56 | (self.towers.placed & 0xFF_FFFF) << 32 | i as u64))
     }
 
     /// The text of the mark's tooltip: the empty span a jump skips, or how much taller a cut tower is and how many
     /// items its fade hides.
     pub(in crate::list) fn mark_tip_text(&self) -> String {
         let mut buf = String::new();
-        match self.hovered {
+        match self.hover.hovered() {
             Some(Hit::Gap(i)) => {
                 let (Some(prev), Some(t)) =
                     (i.checked_sub(1).and_then(|p| self.sky.towers().get(p)), self.sky.towers().get(i))
@@ -93,13 +93,13 @@ impl Timeline {
                     return String::new();
                 };
                 let n = timeline::count_units(
-                    timeline::next_unit(prev.start, self.unit),
+                    timeline::next_unit(prev.start, self.scale.unit),
                     t.start - 1,
-                    self.unit,
+                    self.scale.unit,
                     usize::MAX,
                 );
                 format::thousands(n as u64, &mut buf);
-                match self.unit {
+                match self.scale.unit {
                     TimeUnit::Years => tn!("timeline.empty_years", n, buf),
                     TimeUnit::Months => tn!("timeline.empty_months", n, buf),
                     TimeUnit::Days => tn!("timeline.empty_days", n, buf),

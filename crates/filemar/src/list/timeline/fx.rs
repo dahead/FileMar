@@ -88,7 +88,7 @@ impl Timeline {
     /// Starts the time travel (`new_folder`: with the full flash), landing at screen position `landing` along the
     /// axis, else on the cursor item's tower or the newest one. Waits while there are no towers yet.
     pub(super) fn travel(&mut self, vcx: &mut ViewMut<'_>, new_folder: bool, landing: Option<f32>, cx: &gpui::App) {
-        let fx = &mut self.fx;
+        let fx = &mut self.scenery.fx;
         if crate::anim::transitions_off(Shared::get(cx).settings()) {
             (fx.travel, fx.pending, fx.streaks) = (None, None, None);
             return;
@@ -111,14 +111,14 @@ impl Timeline {
             .unwrap_or((f.start() + f.end()) / 2.0)
             .clamp(f.start(), f.end());
         let now = crate::anim::now();
-        let fx = &mut self.fx;
+        let fx = &mut self.scenery.fx;
         fx.travel = Some(Travel { start: now, at, strong: new_folder });
         fx.rush(1.0, if new_folder { 1.0 } else { 0.6 }, now);
     }
 
     /// A travel that waited for the first towers.
     pub(super) fn pending_travel(&self) -> Option<bool> {
-        self.fx.pending
+        self.scenery.fx.pending
     }
 }
 
