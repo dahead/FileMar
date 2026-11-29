@@ -1000,3 +1000,10 @@ Windows VM for the items marked (W).
     network check; the server back – **normal again**.
   - [ ] Details in a OneDrive folder – **the Status column shown**; to a folder outside – **no Status column**; back –
     **shown again** (W).
+- `VirtualItems` (M7e4, `76e2835b`): the trash's entries, the real paths of tag and compare views:
+  - [ ] The trash in Details – **original place and Date deleted shown**; Restore and Delete on selected items – **the
+    right items**; F5 – **the columns still filled** (W).
+  - [ ] A tag view from the navigation pane – **the Folder column shows each item's folder**; open, copy and untag an
+    item; to another folder and Back – **the folders still shown**.
+  - [ ] Compare files → Details… – **each item's folder shown**; Open containing folder on an item – **its real
+    folder**.
