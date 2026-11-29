@@ -46,11 +46,11 @@ impl Scape {
     /// Starts the scan of the shown folder's subfolders when it is due.
     pub(super) fn scan(&mut self, vcx: &mut ViewMut<'_>) {
         let (generation, fsn) = (vcx.core.content().load_generation(), vcx.core.mode() == ViewMode::Fsn);
-        if vcx.is_loading() || self.scan.job.fits(ScanFor { load: generation, fsn }) {
+        if vcx.is_loading() || self.survey.scan.job.fits(ScanFor { load: generation, fsn }) {
             return;
         }
-        self.scan.job.restart();
-        self.scan.job.set_source(Some(ScanFor { load: generation, fsn }));
+        self.survey.scan.job.restart();
+        self.survey.scan.job.set_source(Some(ScanFor { load: generation, fsn }));
         if vcx.in_search() || !vcx.core.place().kind().items_local() {
             return;
         }
@@ -66,11 +66,11 @@ impl Scape {
             .map(|&i| vcx.core.listing().os_name(i).to_owned())
             .collect();
         // A rescan after an operation keeps the hinterland.
-        let parent = !std::mem::take(&mut self.scan.keep_behind) && vcx.core.folder().parent().is_some() && !fsn;
+        let parent = !std::mem::take(&mut self.survey.scan.keep_behind) && vcx.core.folder().parent().is_some() && !fsn;
         if tops.is_empty() && !parent {
             return;
         }
-        let (_, control) = self.scan.job.start();
+        let (_, control) = self.survey.scan.job.start();
         let limits = Limits {
             show_hidden: vcx.core.shown().show_hidden(),
             ..if fsn { scape::LIMITS } else { Limits::default() }
@@ -96,8 +96,8 @@ impl Scape {
         if generation != vcx.core.content().load_generation() {
             return;
         }
-        self.behind = Some(behind);
-        self.tree_version += 1;
+        self.survey.behind = Some(behind);
+        self.survey.tree_version += 1;
     }
 
     /// A scan arrived from the worker with the tags of its nodes; one for an older load is dropped.
@@ -112,10 +112,10 @@ impl Scape {
             return;
         }
         self.set_node_tags(tags);
-        self.scan.job.finish();
+        self.survey.scan.job.finish();
         self.live_tree(vcx, &tree);
-        self.tree = Some(tree);
-        self.tree_version += 1;
+        self.survey.tree = Some(tree);
+        self.survey.tree_version += 1;
         self.picked.clear();
         // The filter keeps the subfolders with matches below them, which only the scan knows.
         if vcx.is_filtered() {
@@ -125,17 +125,17 @@ impl Scape {
 
     /// Scans the subfolders again at the next frame (an operation changed a folder below the shown one).
     pub(super) fn rescan(&mut self) {
-        self.scan.job.set_source(None);
-        self.scan.keep_behind = true;
+        self.survey.scan.job.set_source(None);
+        self.survey.scan.keep_behind = true;
     }
 
     /// The list shows another folder: the old scan stops and its contents go.
     pub(super) fn forget_scan(&mut self) {
-        self.scan.job.restart();
-        self.scan.job.set_source(None);
-        self.scan.keep_behind = false;
-        if self.tree.take().is_some() | self.behind.take().is_some() {
-            self.tree_version += 1;
+        self.survey.scan.job.restart();
+        self.survey.scan.job.set_source(None);
+        self.survey.scan.keep_behind = false;
+        if self.survey.tree.take().is_some() | self.survey.behind.take().is_some() {
+            self.survey.tree_version += 1;
         }
         self.picked.clear();
     }

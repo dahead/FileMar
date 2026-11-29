@@ -41,7 +41,7 @@ impl Scape {
     /// filter's summary, so the bars are asked to follow).
     pub(super) fn update_beams(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
         let found = self.found(&vcx.read());
-        let mut beams = std::mem::take(&mut self.beams);
+        let mut beams = std::mem::take(&mut self.fx.beams);
         let key = Some(self.scene_key(&vcx.read()));
         let query = vcx.beam_query();
         let same = match query {
@@ -62,7 +62,7 @@ impl Scape {
                 }
             }
         }
-        self.beams = beams;
+        self.fx.beams = beams;
         if self.found(&vcx.read()) != found {
             cx.notify();
         }
@@ -70,7 +70,7 @@ impl Scape {
 
     /// The number of the FSN view's matches of the filter's text (`None`: not filtering in the FSN view).
     pub(in crate::list) fn found(&self, vcx: &ViewRead<'_>) -> Option<usize> {
-        let b = &self.beams;
+        let b = &self.fx.beams;
         (vcx.core.mode() == ViewMode::Fsn && !b.prefix && !b.query.is_empty()).then_some(b.blocks.len())
     }
 
@@ -79,8 +79,8 @@ impl Scape {
         let matches = |lower: &str| {
             if prefix { lower.starts_with(text) } else { filter.as_ref().is_some_and(|f| f.matches(lower)) }
         };
-        let tree = self.tree.as_deref();
-        for (b, block) in self.scene.blocks().iter().enumerate() {
+        let tree = self.survey.tree.as_deref();
+        for (b, block) in self.stage.scene.blocks().iter().enumerate() {
             let hit = match block.owner {
                 Owner::Root => false,
                 Owner::Row(row) => {
@@ -102,7 +102,7 @@ impl Scape {
 
     /// The FSN view's ways to the matches: what stays bright and the lines of the lit wires.
     fn find_ways(&self, beams: &mut Beams) {
-        let scene = &self.scene;
+        let scene = &self.stage.scene;
         beams.found.find(scene, &beams.blocks);
         for &m in beams.found.wires() {
             let way = scene.way(&scene.members()[m as usize]);
@@ -112,19 +112,20 @@ impl Scape {
 
     /// Whether block `b` fades in the FSN view's search: it neither matches nor leads to a match.
     pub(super) fn search_faded(&self, b: u32) -> bool {
-        self.beams.found.faded(b)
+        self.fx.beams.found.faded(b)
     }
 
     /// Whether the FSN view's search has a match to go to.
     pub(in crate::list) fn has_matches(&self, vcx: &ViewRead<'_>) -> bool {
-        vcx.core.mode() == ViewMode::Fsn && !self.beams.blocks.is_empty()
+        vcx.core.mode() == ViewMode::Fsn && !self.fx.beams.blocks.is_empty()
     }
 
     /// Next (`forward`) or previous match after the current object in the scene's order (the tree, depth first),
     /// wrapping around: it is selected and flies to the middle of the view.
     pub(in crate::list) fn go_to_match(&mut self, vcx: &mut ViewMut<'_>, forward: bool, cx: &mut Context<FileList>) {
-        let hits = &self.beams.blocks;
-        if vcx.core.mode() != ViewMode::Fsn || hits.is_empty() || self.built != Some(self.scene_key(&vcx.read())) {
+        let hits = &self.fx.beams.blocks;
+        if vcx.core.mode() != ViewMode::Fsn || hits.is_empty() || self.stage.built != Some(self.scene_key(&vcx.read()))
+        {
             return;
         }
         let current = self.current(&vcx.read());
@@ -145,8 +146,8 @@ impl Scape {
     pub(super) fn paint_beams(&self, window: &mut Window, pr: &Projector, c: &ScapeColors) {
         let (mut glow, mut core, mut upper) = (None, None, None);
         let eye = pr.eye();
-        for &b in self.beams.blocks.iter().take(sm::MAX_BEAMS) {
-            let aabb = &self.scene.blocks()[b as usize].aabb;
+        for &b in self.fx.beams.blocks.iter().take(sm::MAX_BEAMS) {
+            let aabb = &self.stage.scene.blocks()[b as usize].aabb;
             let (x, z, y) = ((aabb.min.x + aabb.max.x) * 0.5, (aabb.min.z + aabb.max.z) * 0.5, aabb.max.y);
             let (base, mid, top) =
                 (vec3(x, y, z), vec3(x, y + sm::BEAM_HEIGHT * 0.25, z), vec3(x, y + sm::BEAM_HEIGHT, z));
@@ -170,7 +171,7 @@ impl Scape {
         // The FSN view keeps every item while it filters.
         let text = vcx.filter_text().filter(|_| !vcx.has_quick_filter());
         let applies = self.is_landscape(vcx) && vcx.core.mode() != ViewMode::Fsn && text.is_some();
-        let Some(tree) = self.tree.as_deref().filter(|_| applies) else { return kept };
+        let Some(tree) = self.survey.tree.as_deref().filter(|_| applies) else { return kept };
         let Some(filter) = TextFilter::new(text.unwrap_or_default()) else { return kept };
         let mut hit = vec![false; tree.tops() as usize];
         let mut lower = String::new();

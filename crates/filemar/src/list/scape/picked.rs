@@ -19,13 +19,13 @@ impl Scape {
 
     /// The picked scanned items: path and whether it is a folder.
     pub(in crate::list) fn picked_paths(&self, vcx: &ViewRead<'_>) -> Vec<(PathBuf, bool)> {
-        let Some(tree) = self.tree.as_deref() else { return Vec::new() };
+        let Some(tree) = self.survey.tree.as_deref() else { return Vec::new() };
         self.picked.iter().map(|&n| (tree.path(vcx.core.folder(), n), tree.nodes()[n as usize].is_folder())).collect()
     }
 
     /// Number of picked scanned folders.
     pub(in crate::list) fn picked_folders(&self) -> usize {
-        let Some(tree) = self.tree.as_deref() else { return 0 };
+        let Some(tree) = self.survey.tree.as_deref() else { return 0 };
         self.picked.iter().filter(|&&n| tree.nodes()[n as usize].is_folder()).count()
     }
 
@@ -47,12 +47,12 @@ impl Scape {
 
     /// The platform a drag hovers over.
     pub(in crate::list) fn drop_block(&self) -> Option<u32> {
-        self.drop_block
+        self.drops.drop()
     }
 
     /// The drag left: no platform rises; returns whether one did.
     pub(in crate::list) fn forget_drop(&mut self) -> bool {
-        self.drop_block.take().is_some()
+        self.drops.take_drop()
     }
 
     /// The folder a drop at the window point `p` goes to in the landscape: the platform under the pointer, or the
@@ -64,11 +64,11 @@ impl Scape {
         p: V2,
         dragged: &[PathBuf],
     ) -> Option<PathBuf> {
-        self.drop_block = None;
+        self.drops.set_drop(None);
         // A scene older than the view would name another item.
-        let current = self.area.contains(p) && self.built == Some(self.scene_key(&vcx.read()));
+        let current = self.paint.area.contains(p) && self.stage.built == Some(self.scene_key(&vcx.read()));
         let Some(b) = self.pick(p).filter(|_| current) else { return Some(vcx.core.folder().to_path_buf()) };
-        let scene = &self.scene;
+        let scene = &self.stage.scene;
         let platform =
             if scene.blocks()[b as usize].is_platform() { b } else { scene.group_of(b).map_or(0, |g| g.first) };
         let path = match scene.blocks()[platform as usize].owner {
@@ -78,14 +78,14 @@ impl Scape {
                 vcx.core.viewport_mut().set_drop_row(Some(row as usize));
                 vcx.item_path(item)
             }
-            Owner::Node(n) => self.tree.as_deref()?.path(vcx.core.folder(), n),
+            Owner::Node(n) => self.survey.tree.as_deref()?.path(vcx.core.folder(), n),
             Owner::Behind(i) => self.behind_drop(i)?,
         };
         if dragged.iter().any(|d| path.starts_with(d)) {
             vcx.core.viewport_mut().set_drop_row(None);
             return None;
         }
-        self.drop_block = Some(platform);
+        self.drops.set_drop(Some(platform));
         self.note_drop(vcx, Some(platform));
         Some(path)
     }

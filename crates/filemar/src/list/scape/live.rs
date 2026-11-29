@@ -111,7 +111,8 @@ impl Scape {
     /// The watcher changed the shown folder: called after `applied` reached the listing and before the view is
     /// built anew, so the scene still shows what was there.
     pub(in crate::list) fn changes(&mut self, vcx: &mut ViewMut<'_>, applied: &Applied) {
-        if !self.is_landscape(&vcx.read()) || !self.live.on || self.built != Some(self.scene_key(&vcx.read())) {
+        if !self.is_landscape(&vcx.read()) || !self.fx.live.on || self.stage.built != Some(self.scene_key(&vcx.read()))
+        {
             return;
         }
         let now = crate::anim::now();
@@ -130,7 +131,7 @@ impl Scape {
             (Some(one), None) => Some(DropHint::Item(vcx.core.content().item_ref(one))),
             _ => None,
         };
-        let hint = self.live.drop_hint.filter(|h| now - h.1 < sm::LIVE_DROP_HINT).map(|h| h.0);
+        let hint = self.fx.live.drop_hint.filter(|h| now - h.1 < sm::LIVE_DROP_HINT).map(|h| h.0);
         let target = hint.or(single).and_then(|t| self.hint_block(&vcx.read(), t)).filter(|&t| self.in_view(t));
         let mut sinks = Vec::new();
         let mut glides = Vec::new();
@@ -139,7 +140,7 @@ impl Scape {
                 continue;
             }
             let Some(b) = self.block_of_item(&vcx.read(), *item) else { continue };
-            let block = self.scene.blocks()[b as usize];
+            let block = self.stage.scene.blocks()[b as usize];
             let moving = |path| Moving { start: now, aabb: block.aabb, look: block.look, patina: block.patina, path };
             match target.filter(|_| !block.is_platform() && self.in_view(b)).and_then(|t| self.glide_path(b, t)) {
                 Some(path) => glides.push(moving(path)),
@@ -147,7 +148,7 @@ impl Scape {
             }
         }
         let grown = came.iter().filter(|(_, k)| !renamed(k, &gone)).map(|(item, _)| vcx.core.content().item_ref(*item));
-        let live = &mut self.live;
+        let live = &mut self.fx.live;
         live.sinks.extend(sinks);
         live.glides.extend(glides);
         live.grown.extend(grown.map(|r| (Grown::Item(r), now)));
@@ -161,7 +162,7 @@ impl Scape {
         folders: &[PathBuf],
         cx: &mut gpui::Context<FileList>,
     ) {
-        if !self.is_landscape(&vcx.read()) || self.tree.is_none() {
+        if !self.is_landscape(&vcx.read()) || self.survey.tree.is_none() {
             return;
         }
         let below: Vec<PathBuf> =
@@ -169,22 +170,22 @@ impl Scape {
         if below.is_empty() {
             return;
         }
-        if self.live.on {
-            self.live.changed.extend(below);
+        if self.fx.live.on {
+            self.fx.live.changed.extend(below);
         }
         self.rescan();
         cx.notify();
     }
 
-    /// A new scan arrived (`self.views.scape.tree` is still the old one): what came into the changed folders grows,
+    /// A new scan arrived (the survey's tree is still the old one): what came into the changed folders grows,
     /// what left them sinks.
     pub(super) fn live_tree(&mut self, vcx: &mut ViewMut<'_>, new: &Tree) {
-        let changed = std::mem::take(&mut self.live.changed);
-        let Some(old) = self.tree.clone() else { return };
-        if changed.is_empty() || self.built != Some(self.scene_key(&vcx.read())) {
+        let changed = std::mem::take(&mut self.fx.live.changed);
+        let Some(old) = self.survey.tree.clone() else { return };
+        if changed.is_empty() || self.stage.built != Some(self.scene_key(&vcx.read())) {
             return;
         }
-        let (now, version) = (crate::anim::now(), self.tree_version + 1);
+        let (now, version) = (crate::anim::now(), self.survey.tree_version + 1);
         for folder in &changed {
             let Ok(rel) = folder.strip_prefix(vcx.core.folder()) else { continue };
             let down: Vec<OsString> = rel
@@ -194,7 +195,7 @@ impl Scape {
             let (Some(was), Some(is)) = (find_node(&old, &down), find_node(new, &down)) else { continue };
             for c in new.children(is) {
                 if !old.children(was).any(|o| old.os_name(o) == new.os_name(c)) {
-                    self.live.grown.push((Grown::Node(c, version), now));
+                    self.fx.live.grown.push((Grown::Node(c, version), now));
                 }
             }
             for o in old.children(was) {
@@ -202,35 +203,35 @@ impl Scape {
                     continue;
                 }
                 if let Some(b) = self.block_of_node(o) {
-                    let block = self.scene.blocks()[b as usize];
+                    let block = self.stage.scene.blocks()[b as usize];
                     let (aabb, look, patina) = (block.aabb, block.look, block.patina);
-                    self.live.sinks.push(Moving { start: now, aabb, look, patina, path: Vec::new() });
+                    self.fx.live.sinks.push(Moving { start: now, aabb, look, patina, path: Vec::new() });
                 }
             }
         }
-        self.live.trim();
+        self.fx.live.trim();
     }
 
     /// Finds the growing items and nodes in the rebuilt scene.
     pub(super) fn live_rebuilt(&mut self, vcx: &ViewRead<'_>) {
-        let mut grows = std::mem::take(&mut self.live.grows);
+        let mut grows = std::mem::take(&mut self.fx.live.grows);
         grows.clear();
-        for &(g, start) in &self.live.grown {
+        for &(g, start) in &self.fx.live.grown {
             let b = match g {
                 Grown::Item(r) => vcx.core.content().resolve(r).and_then(|item| self.block_of_item(vcx, item)),
-                Grown::Node(n, version) if version == self.tree_version => self.block_of_node(n),
+                Grown::Node(n, version) if version == self.survey.tree_version => self.block_of_node(n),
                 Grown::Node(..) => None,
             };
             grows.extend(b.map(|b| (b, start)));
         }
         grows.sort_unstable_by_key(|g| g.0);
         grows.dedup_by_key(|g| g.0);
-        self.live.grows = grows;
+        self.fx.live.grows = grows;
     }
 
     /// The platform a drop hint names in the current scene.
     fn hint_block(&self, vcx: &ViewRead<'_>, hint: DropHint) -> Option<u32> {
-        let scene = &self.scene;
+        let scene = &self.stage.scene;
         match hint {
             DropHint::Item(r) => vcx
                 .core
@@ -238,7 +239,7 @@ impl Scape {
                 .resolve(r)
                 .and_then(|item| self.block_of_item(vcx, item))
                 .filter(|&b| scene.blocks()[b as usize].is_platform()),
-            DropHint::Node(n, version) if version == self.tree_version => self.block_of_node(n),
+            DropHint::Node(n, version) if version == self.survey.tree_version => self.block_of_node(n),
             DropHint::Node(..) => None,
             DropHint::Behind(i) => {
                 scene.block_of(Owner::Behind(i)).filter(|&b| scene.blocks()[b as usize].is_platform())
@@ -248,14 +249,14 @@ impl Scape {
 
     /// Whether the middle of block `b` is on the screen.
     fn in_view(&self, b: u32) -> bool {
-        let center = self.scene.blocks()[b as usize].aabb.center();
-        self.projector().point(center).is_some_and(|p| self.area.contains(v2(p[0], p[1])))
+        let center = self.stage.scene.blocks()[b as usize].aabb.center();
+        self.projector().point(center).is_some_and(|p| self.paint.area.contains(v2(p[0], p[1])))
     }
 
     /// The way a block glides from block `from` on the shown folder's platform into the platform `to`: up off its
     /// platform, along the roads (out of the front towards the hinterland), onto the middle of `to`.
     fn glide_path(&self, from: u32, to: u32) -> Option<Vec<Vec3>> {
-        let scene = &self.scene;
+        let scene = &self.stage.scene;
         let lift = |p: Vec3| vec3(p.x, p.y + sm::GLIDE_LIFT, p.z);
         let road = match scene.blocks()[to as usize].owner {
             Owner::Behind(i) => {
@@ -283,7 +284,7 @@ impl Scape {
 
     /// Adds the live blocks to the frame's painting order (files part from `files`, back to front).
     pub(super) fn live_entries(&self, visible: &mut Vec<(u32, f32)>, files: usize, eye: Vec3, now: f64) {
-        let live = &self.live;
+        let live = &self.fx.live;
         let moving = live.sinks.iter().chain(&live.glides).enumerate();
         for (k, m) in moving {
             let dist = self.live_aabb(m, now, k >= live.sinks.len()).center().distance(eye);
@@ -311,7 +312,7 @@ impl Scape {
 
     /// Live painting entry `k`: its box now, look, patina and how far it has faded (0…1).
     pub(super) fn live_block(&self, k: u32, now: f64) -> Option<(Aabb, Look, f32, f32)> {
-        let live = &self.live;
+        let live = &self.fx.live;
         let k = k as usize;
         let (m, glides) = match live.sinks.get(k) {
             Some(m) => (m, false),
@@ -324,14 +325,14 @@ impl Scape {
     /// Notes where a drag over the landscape would drop (the platform `b`).
     pub(super) fn note_drop(&mut self, vcx: &mut ViewMut<'_>, b: Option<u32>) {
         let Some(b) = b else { return };
-        let hint = match self.scene.blocks()[b as usize].owner {
+        let hint = match self.stage.scene.blocks()[b as usize].owner {
             Owner::Row(row) => {
                 vcx.core.shown().view().get(row as usize).map(|&i| DropHint::Item(vcx.core.content().item_ref(i)))
             }
-            Owner::Node(n) => Some(DropHint::Node(n, self.tree_version)),
+            Owner::Node(n) => Some(DropHint::Node(n, self.survey.tree_version)),
             Owner::Behind(i) => Some(DropHint::Behind(i)),
             Owner::Root => None,
         };
-        self.live.drop_hint = hint.map(|h| (h, crate::anim::now()));
+        self.fx.live.drop_hint = hint.map(|h| (h, crate::anim::now()));
     }
 }

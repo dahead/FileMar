@@ -29,9 +29,9 @@ impl Scape {
             return;
         }
         let current = self.current(&vcx.read());
-        let mut cones = std::mem::take(&mut self.cones);
+        let mut cones = std::mem::take(&mut self.paint.cones);
         cones.clear();
-        let scene = &self.scene;
+        let scene = &self.stage.scene;
         cones.extend(visible.iter().copied().filter(|&(b, _)| {
             b < LIVE_BASE && (b == current || self.is_selected(&vcx.read(), scene.blocks()[b as usize].owner))
         }));
@@ -45,7 +45,7 @@ impl Scape {
             let (cone, spot) = if b == current { (c.cone_strong, c.spot_strong) } else { (c.cone, c.spot) };
             paint_cone(window, pr, &block.aabb, block.is_platform(), (cone, spot));
         }
-        self.cones = cones;
+        self.paint.cones = cones;
     }
 }
 

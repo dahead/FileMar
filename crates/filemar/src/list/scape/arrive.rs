@@ -48,51 +48,51 @@ impl Scape {
     /// The list is about to show `to`: remembers how the camera stands to the platform of `to` (or, going up, to
     /// the shown folder's own platform) while the scene still shows the folder being left.
     pub(in crate::list) fn leaving(&mut self, vcx: &mut ViewMut<'_>, to: &Path) {
-        self.arrival = None;
-        let current = self.built == Some(self.scene_key(&vcx.read())) && self.placed_for == vcx.core.folder();
+        self.rig.arrival = None;
+        let current = self.stage.built == Some(self.scene_key(&vcx.read())) && self.placed.folder == vcx.core.folder();
         // Search results come from many folders: their platforms are no subfolders of the shown one.
         if !self.is_landscape(&vcx.read()) || !current || vcx.in_search() || vcx.core.folder().as_os_str().is_empty() {
             return;
         }
         self.note_trail(vcx, to);
-        let camera = self.camera;
+        let camera = self.rig.camera;
         let sibling = self
             .block_of_path(&vcx.read(), to)
-            .filter(|&b| matches!(self.scene.blocks()[b as usize].owner, Owner::Behind(_)));
+            .filter(|&b| matches!(self.stage.scene.blocks()[b as usize].owner, Owner::Behind(_)));
         let arrival = if let Some(b) = sibling.filter(|_| to.parent() == vcx.core.folder().parent()) {
-            let front = self.scene.blocks()[b as usize].front();
+            let front = self.stage.scene.blocks()[b as usize].front();
             Some(Arrival::Into(shifted(camera, -front)))
         } else if let Ok(rel) = to.strip_prefix(vcx.core.folder()) {
             self.platform_of(&vcx.read(), &names(rel)).map(|(b, _)| {
-                let front = self.scene.blocks()[b as usize].front();
+                let front = self.stage.scene.blocks()[b as usize].front();
                 Arrival::Into(shifted(camera, -front))
             })
         } else if let Ok(rel) = vcx.core.folder().strip_prefix(to) {
             let down = names(rel);
-            let root = self.scene.blocks().first().filter(|_| !down.is_empty());
+            let root = self.stage.scene.blocks().first().filter(|_| !down.is_empty());
             root.map(|root| Arrival::Out { camera: shifted(camera, -root.front()), down })
         } else {
             None
         };
-        self.arrival = arrival.map(|arrival| Pending { to: to.to_path_buf(), arrival });
+        self.rig.arrival = arrival.map(|arrival| Pending { to: to.to_path_buf(), arrival });
     }
 
     /// Starts the flight remembered when the folder changed, once the new scene has the platform it starts from
     /// (going up, the folder may still be read: the flight waits for it).
     pub(super) fn arrive(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
         // One left for another folder (the tab showed it in another view) is of no use.
-        let Some(pending) = self.arrival.take().filter(|p| p.to == vcx.core.folder()) else { return };
-        let scene = &self.scene;
+        let Some(pending) = self.rig.arrival.take().filter(|p| p.to == vcx.core.folder()) else { return };
+        let scene = &self.stage.scene;
         let start = match &pending.arrival {
             Arrival::Into(camera) => match scene.blocks().first() {
                 Some(root) => shifted(*camera, root.front()),
                 None => return,
             },
             Arrival::Out { camera, down } => match self.platform_of(&vcx.read(), down) {
-                Some((b, _)) => shifted(*camera, self.scene.blocks()[b as usize].front()),
+                Some((b, _)) => shifted(*camera, self.stage.scene.blocks()[b as usize].front()),
                 None => {
                     if vcx.is_loading() {
-                        self.arrival = Some(pending);
+                        self.rig.arrival = Some(pending);
                     }
                     return;
                 }
@@ -100,18 +100,18 @@ impl Scape {
         };
         let to = self.overview_pose(&vcx.read());
         let duration = crate::anim::duration(sm::ARRIVAL, Shared::get(cx).settings());
-        self.camera = start;
-        self.flight = Some(Flight::new(start, to, crate::anim::now(), duration));
-        self.travel = None;
+        self.rig.camera = start;
+        self.rig.flight = Some(Flight::new(start, to, crate::anim::now(), duration));
+        self.rig.travel = None;
         // Not moved by the user: the flight keeps heading for the overview while the items stream in.
-        self.moved = false;
+        self.placed.moved = false;
     }
 
     /// The platform in the current scene of the folder `down` names below the shown one, or of the deepest folder
     /// on the way there that the scene has, with the number of names it got through.
     pub(super) fn platform_of(&self, vcx: &ViewRead<'_>, down: &[OsString]) -> Option<(u32, usize)> {
         let (first, rest) = down.split_first()?;
-        let scene = &self.scene;
+        let scene = &self.stage.scene;
         let row_named = |row: u32| {
             vcx.core
                 .shown()
@@ -123,7 +123,7 @@ impl Scape {
             scene.blocks().iter().position(|b| b.is_platform() && matches!(b.owner, Owner::Row(r) if row_named(r)))?
                 as u32;
         let mut depth = 1;
-        let Some(tree) = self.tree.as_deref() else { return Some((found, depth)) };
+        let Some(tree) = self.survey.tree.as_deref() else { return Some((found, depth)) };
         let mut node = (0..tree.tops()).find(|&n| tree.os_name(n) == first.as_os_str());
         for name in rest {
             let child = node.and_then(|n| {

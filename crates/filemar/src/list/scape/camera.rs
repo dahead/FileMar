@@ -15,23 +15,23 @@ impl Scape {
     /// Starts a flight of the camera to `to`.
     pub(super) fn fly(&mut self, to: Camera, cx: &gpui::App) {
         let duration = crate::anim::duration(sm::FLIGHT, Shared::get(cx).settings());
-        self.flight = Some(Flight::new(self.camera, to, crate::anim::now(), duration));
-        (self.travel, self.moved, self.birds_eye) = (None, true, false);
+        self.rig.flight = Some(Flight::new(self.rig.camera, to, crate::anim::now(), duration));
+        (self.rig.travel, self.placed.moved, self.rig.birds_eye) = (None, true, false);
     }
 
     /// The user moved the camera.
     pub(super) fn user_moved(&mut self) {
-        (self.flight, self.travel, self.moved, self.birds_eye) = (None, None, true, false);
+        (self.rig.flight, self.rig.travel, self.placed.moved, self.rig.birds_eye) = (None, None, true, false);
     }
 
     /// Whether block `b` is well inside the view and not far away.
     pub(super) fn shows(&self, b: u32) -> bool {
-        let block = &self.scene.blocks()[b as usize];
+        let block = &self.stage.scene.blocks()[b as usize];
         let center = block.aabb.center();
-        if center.distance(self.camera.pos) > 60.0 {
+        if center.distance(self.rig.camera.pos) > 60.0 {
             return false;
         }
-        let a = self.area;
+        let a = self.paint.area;
         let inner = Rect::from_center_size(a.center(), v2(a.width() * 0.8, a.height() * 0.8));
         self.projector().point(center).is_some_and(|p| inner.contains(v2(p[0], p[1])))
     }
@@ -39,47 +39,47 @@ impl Scape {
     /// Moves the camera along flights and walking; returns whether it keeps moving (another frame is needed).
     pub(super) fn tick(&mut self, shift: bool) -> bool {
         let now = crate::anim::now();
-        if let Some(f) = self.flight {
+        if let Some(f) = self.rig.flight {
             let (camera, done) = f.at(now);
-            self.camera = camera;
+            self.rig.camera = camera;
             if done {
-                self.flight = None;
+                self.rig.flight = None;
             }
         }
-        if let Some(t) = &self.travel {
+        if let Some(t) = &self.rig.travel {
             let (camera, done) = t.at(now);
-            self.camera = camera;
+            self.rig.camera = camera;
             if done {
-                self.travel = None;
+                self.rig.travel = None;
             }
         }
-        if let Some(g) = &self.glide
-            && !g.apply(&mut self.scene, now)
+        if let Some(g) = &self.rig.glide
+            && !g.apply(&mut self.stage.scene, now)
         {
-            self.glide = None;
+            self.rig.glide = None;
         }
-        let dir = self.input.walk_direction(&self.camera);
+        let dir = self.rig.keys.walk_direction(self.drops.press(), &self.rig.camera);
         let walking = dir != filemar_scenes::scape::Vec3::ZERO;
         if walking {
-            let dt = self.last_step.map_or(0.0, |t| (now - t) as f32).min(0.1);
+            let dt = self.rig.last_step.map_or(0.0, |t| (now - t) as f32).min(0.1);
             let speed = sm::WALK_SPEED * if shift { sm::SPRINT_FACTOR } else { 1.0 };
             self.user_moved();
-            self.camera = self.camera.moved(dir * (speed * dt));
-            self.last_step = Some(now);
+            self.rig.camera = self.rig.camera.moved(dir * (speed * dt));
+            self.rig.last_step = Some(now);
         } else {
-            self.last_step = None;
+            self.rig.last_step = None;
         }
-        self.flight.is_some() || self.travel.is_some() || self.glide.is_some() || walking
+        self.rig.flight.is_some() || self.rig.travel.is_some() || self.rig.glide.is_some() || walking
     }
 
     /// The overview of the shown folder: the landscape's, or the FSN view's fitted to the view's width.
     pub(super) fn overview_pose(&self, vcx: &ViewRead<'_>) -> Camera {
         if vcx.core.mode() != ViewMode::Fsn {
-            return scape::overview(&self.scene);
+            return scape::overview(&self.stage.scene);
         }
-        let a = self.area;
+        let a = self.paint.area;
         let aspect = if a.height() > 0.0 { a.width() / a.height() } else { 1.6 };
-        scape::fsn_overview(&self.scene, aspect)
+        scape::fsn_overview(&self.stage.scene, aspect)
     }
 
     /// Zoom in the landscape: the camera moves forward (`true`) or back one step.
@@ -89,7 +89,7 @@ impl Scape {
 
     pub(in crate::list) fn dolly(&mut self, notches: f32, cx: &mut Context<FileList>) {
         self.user_moved();
-        self.camera = self.camera.moved(self.camera.forward() * (notches * sm::WHEEL_STEP));
+        self.rig.camera = self.rig.camera.moved(self.rig.camera.forward() * (notches * sm::WHEEL_STEP));
         cx.notify();
     }
 
@@ -106,17 +106,17 @@ impl Scape {
         if !self.is_landscape(&vcx.read()) {
             return;
         }
-        if self.birds_eye {
+        if self.rig.birds_eye {
             return self.overview(vcx, cx);
         }
-        let to = scape::birds_eye(&self.scene);
+        let to = scape::birds_eye(&self.stage.scene);
         self.fly(to, cx);
-        self.birds_eye = true;
+        self.rig.birds_eye = true;
         cx.notify();
     }
 
     /// Whether the landscape's camera is in (or flying to) the bird's-eye view.
     pub(in crate::list) fn in_birds_eye(&self, vcx: &ViewRead<'_>) -> bool {
-        self.is_landscape(vcx) && self.birds_eye
+        self.is_landscape(vcx) && self.rig.birds_eye
     }
 }

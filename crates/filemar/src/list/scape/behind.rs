@@ -13,16 +13,16 @@ use std::path::PathBuf;
 impl Scape {
     /// The path of hinterland entry `i`.
     pub(super) fn behind_path(&self, i: u32) -> Option<PathBuf> {
-        self.behind.as_deref().map(|h| h.path(i))
+        self.survey.behind.as_deref().map(|h| h.path(i))
     }
 
     /// The name shown for hinterland entry `i`.
     pub(super) fn behind_name(&self, i: u32) -> &str {
-        self.behind.as_deref().map_or("", |h| h.name(i))
+        self.survey.behind.as_deref().map_or("", |h| h.name(i))
     }
 
     fn behind_kind(&self, i: u32) -> Option<BehindKind> {
-        self.behind.as_deref().map(|h| h.kind(i))
+        self.survey.behind.as_deref().map(|h| h.kind(i))
     }
 
     /// A double click on hinterland entry `i`: up to the parent, into a sibling, or the parent's file opened.
@@ -62,7 +62,7 @@ impl Scape {
             BehindKind::Parent => out[0] = filemar_i18n::t("scape.parent_folder").to_owned(),
             BehindKind::Folder => out[0] = filemar_i18n::t("list.folder").to_owned(),
             BehindKind::File(_) => {
-                let size = self.behind.as_deref().map_or(0, |h| h.size(i));
+                let size = self.survey.behind.as_deref().map_or(0, |h| h.size(i));
                 crate::format::size_human(size, &mut out[0]);
             }
         }

@@ -37,11 +37,11 @@ impl Scape {
             if b >= LIVE_BASE {
                 continue;
             }
-            let block = &self.scene.blocks()[b as usize];
+            let block = &self.stage.scene.blocks()[b as usize];
             if block.is_platform() && self.on_road(b) {
                 continue;
             }
-            let marked = self.hovered == Some(b)
+            let marked = self.hover.is_hovered(b)
                 || matches!(block.owner, Owner::Root | Owner::Behind(0))
                 || self.road_parent(b)
                 || self.is_selected(vcx, block.owner);
@@ -58,9 +58,9 @@ impl Scape {
         }
         labels.sort_unstable_by(|a, b| b.1.total_cmp(&a.1));
         for &(b, dist) in labels.iter() {
-            let block = &self.scene.blocks()[b as usize];
+            let block = &self.stage.scene.blocks()[b as usize];
             let Some(anchor) = pr.point(block.label_anchor()) else { continue };
-            let marked = self.hovered == Some(b) || self.is_selected(vcx, block.owner);
+            let marked = self.hover.is_hovered(b) || self.is_selected(vcx, block.owner);
             let text = if marked { c.accent } else { c.label_text };
             let alpha =
                 if block.is_platform() { (1.0 - dist / sm::PLATFORM_LABEL_DISTANCE).clamp(0.4, 1.0) } else { 1.0 };
@@ -90,10 +90,10 @@ impl Scape {
 
     /// The panel about the hovered item (else the focused one); returns its right edge.
     fn paint_item_panel(&self, vcx: &ViewRead<'_>, pt: &mut Painter, area: Rect, c: &ScapeColors) -> Option<f32> {
-        let b = self.hovered.or_else(|| vcx.core.sel().cursor().and_then(|i| self.block_of_item(vcx, i)))?;
+        let b = self.hover.hovered().or_else(|| vcx.core.sel().cursor().and_then(|i| self.block_of_item(vcx, i)))?;
         let mut lines: [String; 4] = Default::default();
         self.describe(vcx, b, &mut lines);
-        let (title, _) = pt.name_line(self.name(vcx, self.scene.blocks()[b as usize].owner), c.label_text, 420.0);
+        let (title, _) = pt.name_line(self.name(vcx, self.stage.scene.blocks()[b as usize].owner), c.label_text, 420.0);
         let rows = lines.each_ref().map(|l| (!l.is_empty()).then(|| pt.shape(l, Size::Small, c.label_text)));
         let shown = rows.iter().flatten();
         let width = shown.clone().map(|l| f32::from(l.width())).fold(f32::from(title.width()), f32::max);
@@ -125,8 +125,8 @@ impl Scape {
     /// What the information panel says about block `b`: kind and size, a folder's total size, what is not shown,
     /// where it is.
     fn describe(&self, vcx: &ViewRead<'_>, b: u32, out: &mut [String; 4]) {
-        let block = &self.scene.blocks()[b as usize];
-        let platform = self.scene.group_of(b).filter(|g| g.first == b);
+        let block = &self.stage.scene.blocks()[b as usize];
+        let platform = self.stage.scene.group_of(b).filter(|g| g.first == b);
         let more = platform.map_or(0, |g| g.more);
         if let Some(g) = platform
             && let Some(size) = g.size
@@ -152,7 +152,7 @@ impl Scape {
                 }
             }
             Owner::Node(n) => {
-                let Some(tree) = &self.tree else { return };
+                let Some(tree) = &self.survey.tree else { return };
                 let node = &tree.nodes()[n as usize];
                 match block.look {
                     Look::File(_) => format::size_human(node.size, &mut out[0]),

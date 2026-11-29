@@ -23,12 +23,11 @@ are no tests.
 | M4 | platform and remote adapters | done 2026-11-28 | `done-arch-adapters` | (a) `9a9afe12`, (b) `7c7aca05`, (c) `31a62317`, (d) `6ce2e7d8` |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | done 2026-11-28 | `done-arch-app-base` | (0a) `55b9b9a8`, (0b) `b94738e5`, (0c) `afc27aa0`, (0d) `672c28b0`, (0e) `19971134`; (a) `a387a7a0`; (b) in (0a); (c) `1cd85f2d`; (d) `ba197c53`; (e) `11be69c8` |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | done 2026-11-28 | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770`, (f) `7eb44013`, `7637c4ad`, (g) `dd968dc5`, `af2fc474`, `08b46f32`, `7feda893`, (h) `36038f52`, (i) `976c0e6b`, `6cdc86ff`, (j) `7f21d6b2`, (k) `8f9f8fc6`, `7c94f57c`, (l) `c4285ed0`, `e8591329`, (m) `f3a2c720`, `c63d5bd0`, (n) `db9dd0b2`, `123b3c89`, (o) `9767eded`, `91eaac9d`, `957b12da`, (p) `609d70dc`, `b7306483`, (q) `a3044045`, `f74a1ba4`, (r) `62f6acf0`, `9ff603b2`, (s) `e592eef8`, (s1) `1a5237ce`, (s2) `b334b246`, `9cd2d029`, (s3) `bbe0ab91`, (s4, s6) `8ae19108`, (s5) `486ac1c2` |
-| M7 | the file list: ListCore, FileList, the eight views | open | `done-arch-list` | (h0) `15a50908`, (a0) `55d27e60`, the pending press's fix `d36919f5`, (a) `70cf1066`, (b) `f78db882`, (c) `359e037f`, (d) `c51390c1`, (e1) `d29fd247`, (e2) `7b43c87d`, (e3) `ed03adb3`, (e4) `76e2835b`, (e5) `31b35f8a`, (e6) `b2284fd1`, (e7) `5510f44a`, (f, g) `4dc3362f`, (h) `e75ec16c`, (i) `6c5441ad`, (j) `91c20fc1`, (k) `23c3d45f`, the space scan thread's name `83606c17`, (l) `7b249daa`, (m) `1fe00f33`, (n) `9ff29ec1` |
+| M7 | the file list: ListCore, FileList, the eight views | open | `done-arch-list` | (h0) `15a50908`, (a0) `55d27e60`, the pending press's fix `d36919f5`, (a) `70cf1066`, (b) `f78db882`, (c) `359e037f`, (d) `c51390c1`, (e1) `d29fd247`, (e2) `7b43c87d`, (e3) `ed03adb3`, (e4) `76e2835b`, (e5) `31b35f8a`, (e6) `b2284fd1`, (e7) `5510f44a`, (f, g) `4dc3362f`, (h) `e75ec16c`, (i) `6c5441ad`, (j) `91c20fc1`, (k) `23c3d45f`, the space scan thread's name `83606c17`, (l) `7b249daa`, (m) `1fe00f33`, (n) `9ff29ec1`, (o) in the commit after `9ff29ec1`'s record |
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M7 (o), the landscape view (`Scape`: 37 fields in 21
-files), then (p) plat (49 fields in 26 files; B.4 gives its cut: `Level`, `PlayerControl`, `PlatCamera`, `Backpack`,
+Where to pick up: M7 (p) plat (49 fields in 26 files; B.4 gives its cut: `Level`, `PlayerControl`, `PlatCamera`, `Backpack`,
 `PlatHud`, `PlatCanvas`, `ScanSlot`). Each adopts the shared view parts where its fields match them (`ScanSlot`,
 `Hover`, `Picks`, `HitMap`, `DropState`; a part gets a method when the first view needs it) and groups the rest by
 what changes them, as (j–m) did: a part with its own methods in its own file where its logic sits in one file, else
@@ -1924,6 +1923,18 @@ view's `mod.rs`: `Level` (plan, wing, room, the spots' name hashes, what the roo
 `FpsCanvas` (canvas, image, area, sprites, doors, theme, light), `Pack` (inventory, from read-only), `FpsHud`
 (overlay, visited, toast, the HUD's hits, captured once) and `Watch` (the watcher's changes, the counts). `Fps`:
 35 → 8 fields (`back_to` stays). Changes in behavior: none.
+
+M7 (o) the landscape view (2026-11-29). Findings: `Scape` (landscape and FSN view) has 37 fields in 21 files. The scan
+does not fit `ScanSlot`: it is keyed by the load generation, not the folder, and its version counts the hinterland's
+arrival and the scan's end too. It adopts `Hover<u32>` (the block under the pointer) and `DropState<u32,
+input::Press>` (the platform a drag is over, the button held down; `input::InputState` goes, its walking keys join
+the camera's part and `KeysHeld::walk_direction` takes the press). The rest is grouped by what changes it, as the
+timeline's and the first-person view's: plain structs with private fields in the view's `mod.rs`: `Stage` (scene,
+what it was built for, the blocks of items and nodes, the root's columns), `Rig` (camera, flight, ride, glide,
+pending arrival, bird's-eye, last step, walking keys), `Placed` (the folder placed for, FSN, moved, followed cursor),
+`Survey` (tree, its version, the scan, the hinterland), `ScapeCanvas` (area, the painting buffers, the daylight),
+`Effects` (roads, beams, trail, the watcher's changes) and `FsnState` (pruned folders, their version, the overview
+map, the scanned subfolders' states). `Scape`: 37 → 10 fields (`picked` stays). Changes in behavior: none.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

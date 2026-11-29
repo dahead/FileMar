@@ -1080,3 +1080,13 @@ Windows VM for the items marked (W).
     weapons**; pick files into the inventory and drop them in another folder – **moved (copied from an archive)**;
     M – **the automap with the folders walked through**; Esc – **back to the view it came from**; a file created
     from another program – **appears in the room** (W).
+- Landscape and FSN views (M7o): scene, camera, scan, drops:
+  - [ ] Landscape: open a folder with subfolders – **the overview, the subfolders behind after the scan**; hold the
+    right button and walk (WASD, Q/E, Shift) – **moves, stops on release**; drag on empty ground – **turns**; wheel –
+    **forward and back**; Home – **the overview**; hover a block – **lit with its label**; click a road – **chosen,
+    Esc lets it go**; pick an item in a subfolder (Ctrl adds) and drag it out – **dragged**; drag files over a
+    platform – **it rises, the drop goes into that folder**; open a subfolder – **the flight into it**; create and
+    delete files from another program – **they grow and sink**; type in the search box – **beams on the matches**.
+  - [ ] FSN view: click a box – **flies to it**; a wire – **rides along it**; arrow keys – **step through the tree**;
+    prune a folder – **the tree glides into its new layout**; the overview map – **a click there flies**; cut files,
+    folder colors and tags below the folder – **shown by shape and material** (W).

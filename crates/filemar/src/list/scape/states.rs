@@ -39,14 +39,14 @@ pub(super) struct States {
 impl Scape {
     /// Brings the cut nodes, the folder colors and the tag masks up to date (only what changed).
     pub(super) fn sync_states(&mut self, vcx: &mut ViewMut<'_>, cx: &Context<FileList>) {
-        let (shared, version) = (Shared::get(cx), self.tree_version);
-        let s = &mut self.states;
+        let (shared, version) = (Shared::get(cx), self.survey.tree_version);
+        let s = &mut self.fsn.states;
         let cut = cx.try_global::<CutMark>();
         let key = (cut.map_or(0, |c| c.version), version);
         if s.cut_key != Some(key) {
             s.cut_key = Some(key);
             s.cut.clear();
-            if let (Some(cut), Some(tree)) = (cut, self.tree.as_deref())
+            if let (Some(cut), Some(tree)) = (cut, self.survey.tree.as_deref())
                 && let Some(folder) = tree.find(vcx.core.folder(), &cut.folder)
             {
                 s.cut.extend(tree.children(folder).filter(|&c| cut.names.contains(tree.name(c))));
@@ -59,7 +59,7 @@ impl Scape {
             s.root_color = colors.inherited(vcx.core.folder());
             s.colors.clear();
             if !colors.is_empty()
-                && let Some(tree) = self.tree.as_deref()
+                && let Some(tree) = self.survey.tree.as_deref()
             {
                 s.colors = node_colors(tree, vcx.core.folder(), colors, s.root_color);
             }
@@ -75,7 +75,7 @@ impl Scape {
 
     /// The tags of a new scan's nodes arrived with it.
     pub(super) fn set_node_tags(&mut self, tags: NodeTags) {
-        let s = &mut self.states;
+        let s = &mut self.fsn.states;
         if !(tags.is_empty() && s.tag_values.is_empty()) {
             s.tag_values = tags;
             s.values_version += 1;
@@ -86,7 +86,7 @@ impl Scape {
     pub(super) fn cut(&self, vcx: &ViewRead<'_>, owner: Owner) -> bool {
         match owner {
             Owner::Row(row) => vcx.is_cut(vcx.core.shown().view()[row as usize]),
-            Owner::Node(n) => !self.states.cut.is_empty() && self.states.cut.contains(&n),
+            Owner::Node(n) => !self.fsn.states.cut.is_empty() && self.fsn.states.cut.contains(&n),
             Owner::Root | Owner::Behind(_) => false,
         }
     }
@@ -95,8 +95,8 @@ impl Scape {
     pub(super) fn tags(&self, vcx: &ViewRead<'_>, owner: Owner) -> TagMask {
         match owner {
             Owner::Row(row) => vcx.tag_mask(vcx.core.shown().view()[row as usize]),
-            Owner::Node(_) if self.states.masks.is_empty() => 0,
-            Owner::Node(n) => self.states.masks.get(&n).copied().unwrap_or(0),
+            Owner::Node(_) if self.fsn.states.masks.is_empty() => 0,
+            Owner::Node(n) => self.fsn.states.masks.get(&n).copied().unwrap_or(0),
             Owner::Root | Owner::Behind(_) => 0,
         }
     }
@@ -104,9 +104,9 @@ impl Scape {
     /// The color the user gave the folder `owner` stands for (or its nearest colored ancestor).
     pub(super) fn folder_color(&self, vcx: &ViewRead<'_>, owner: Owner) -> Option<Rgb> {
         match owner {
-            Owner::Root => self.states.root_color,
+            Owner::Root => self.fsn.states.root_color,
             Owner::Row(row) => vcx.folder_color(vcx.core.shown().view()[row as usize]),
-            Owner::Node(n) => self.states.colors.get(n as usize).copied().flatten(),
+            Owner::Node(n) => self.fsn.states.colors.get(n as usize).copied().flatten(),
             Owner::Behind(_) => None,
         }
     }

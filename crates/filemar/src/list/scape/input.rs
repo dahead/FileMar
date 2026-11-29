@@ -52,7 +52,7 @@ impl KeysHeld {
 
 /// A button held down on the landscape.
 #[derive(Clone, Copy)]
-struct Press {
+pub(super) struct Press {
     button: MouseButton,
     last: V2,
     /// Pointer travel since the press (pixels).
@@ -67,19 +67,13 @@ struct Press {
     scene: super::SceneKey,
 }
 
-#[derive(Default)]
-pub(super) struct InputState {
-    keys: KeysHeld,
-    press: Option<Press>,
-}
-
-impl InputState {
-    /// The walking direction (not normalized) from the keys held, only while the right button is down.
-    pub(in crate::list) fn walk_direction(&self, camera: &Camera) -> Vec3 {
-        if !self.press.is_some_and(|p| p.button == MouseButton::Right) || self.keys == KeysHeld::default() {
+impl KeysHeld {
+    /// The walking direction (not normalized) from the keys held, only while the right button is down (`press`).
+    pub(in crate::list) fn walk_direction(self, press: Option<&Press>, camera: &Camera) -> Vec3 {
+        if !press.is_some_and(|p| p.button == MouseButton::Right) || self == KeysHeld::default() {
             return Vec3::ZERO;
         }
-        let k = self.keys;
+        let k = self;
         camera.flat_forward() * k.axis(0, 1) + camera.right() * k.axis(3, 2) + vec3(0.0, k.axis(5, 4), 0.0)
     }
 }
@@ -102,7 +96,7 @@ impl Scape {
         if vcx.core.mode() == ViewMode::Fsn && plain && self.arrow_key(vcx, Key::of(ks), cx) {
             return true;
         }
-        if Key::of(ks) == Some(Key::Escape) && plain && self.roads.chosen.is_some() {
+        if Key::of(ks) == Some(Key::Escape) && plain && self.fx.roads.chosen.is_some() {
             self.choose_road(vcx, None, cx);
             return true;
         }
@@ -111,10 +105,10 @@ impl Scape {
             cx.notify();
             return true;
         }
-        let walking = self.input.press.is_some_and(|p| p.button == MouseButton::Right);
+        let walking = self.drops.press().is_some_and(|p| p.button == MouseButton::Right);
         match KeysHeld::bit(&ks.key) {
             Some(bit) if walking && !(m.control || m.platform || m.alt) => {
-                self.input.keys.0 |= bit;
+                self.rig.keys.0 |= bit;
                 cx.notify();
                 true
             }
@@ -124,7 +118,7 @@ impl Scape {
 
     pub(in crate::list) fn key_released(&mut self, ks: &Keystroke) {
         if let Some(bit) = KeysHeld::bit(&ks.key) {
-            self.input.keys.0 &= !bit;
+            self.rig.keys.0 &= !bit;
         }
     }
 
@@ -140,13 +134,13 @@ impl Scape {
         let command = mods.control || mods.platform;
         // The scene is rebuilt on paint: a row of a scene older than the view would name another item (or none).
         let scene = self.scene_key(&vcx.read());
-        let current = self.built == Some(scene);
-        let owner = self.pick(p).filter(|_| current).map(|b| self.scene.blocks()[b as usize].owner);
+        let current = self.stage.built == Some(scene);
+        let owner = self.pick(p).filter(|_| current).map(|b| self.stage.scene.blocks()[b as usize].owner);
         let (shift, pending_single) = (mods.shift, None);
         let mut press = Press { button: e.button, last: p, moved: 0.0, owner, command, shift, pending_single, scene };
         match e.button {
             MouseButton::Left if e.click_count == 2 && !mods.shift && !command && !mods.alt => {
-                self.input.press = None;
+                self.drops.set_press(None);
                 match owner {
                     Some(Owner::Row(row)) => {
                         let item = vcx.core.shown().view()[row as usize];
@@ -201,7 +195,7 @@ impl Scape {
             }
             _ => {}
         }
-        self.input.press = Some(press);
+        self.drops.set_press(Some(press));
         cx.notify();
     }
 
@@ -218,7 +212,7 @@ impl Scape {
             return;
         }
         let over = over && !self.in_map(p);
-        if let Some(press) = self.input.press.as_mut() {
+        if let Some(press) = self.drops.press_mut() {
             if pressed == Some(press.button) {
                 let d = p - press.last;
                 press.last = p;
@@ -227,20 +221,21 @@ impl Scape {
                 let dragging_items = press.button == MouseButton::Left && matches!(press.owner, Some(Owner::Row(_)));
                 if press.moved >= sm::DRAG_THRESHOLD && !dragging_items {
                     self.user_moved();
-                    self.camera = self.camera.turned(d.x * sm::LOOK_PER_PIXEL, -d.y * sm::LOOK_PER_PIXEL);
+                    self.rig.camera = self.rig.camera.turned(d.x * sm::LOOK_PER_PIXEL, -d.y * sm::LOOK_PER_PIXEL);
                     cx.notify();
                 }
                 return;
             }
             // The release happened elsewhere.
-            self.input.press = None;
-            self.input.keys = KeysHeld::default();
+            self.drops.set_press(None);
+            self.rig.keys = KeysHeld::default();
         }
         let hovered = if over { self.pick(p) } else { None };
         let (road, way) = self.hover_lines(&vcx.read(), p, over && hovered.is_none());
-        let roads = &self.roads;
-        if (hovered, road, way) != (self.hovered, roads.hovered, roads.way) {
-            (self.hovered, self.roads.hovered, self.roads.way) = (hovered, road, way);
+        let roads = &self.fx.roads;
+        if (hovered, road, way) != (self.hover.hovered(), roads.hovered, roads.way) {
+            self.hover.set_hovered(hovered);
+            (self.fx.roads.hovered, self.fx.roads.way) = (road, way);
             cx.notify();
         }
     }
@@ -258,15 +253,15 @@ impl Scape {
     fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, button: MouseButton, p: V2, cx: &mut Context<FileList>) {
         vcx.core.pointer_mut().drag_armed = false;
         if self.map_up(vcx, button, p, cx) {
-            self.input.press = None;
+            self.drops.set_press(None);
             return;
         }
-        let Some(press) = self.input.press.filter(|pr| pr.button == button) else { return };
-        self.input.press = None;
+        let Some(press) = self.drops.press().copied().filter(|pr| pr.button == button) else { return };
+        self.drops.set_press(None);
         if press.scene != self.scene_key(&vcx.read()) {
             // The items changed while the button was held: what was pressed is not where it was, so the release
             // selects nothing and opens no menu.
-            self.input.keys = KeysHeld::default();
+            self.rig.keys = KeysHeld::default();
             return cx.notify();
         }
         let click = press.moved < sm::DRAG_THRESHOLD;
@@ -287,7 +282,7 @@ impl Scape {
                         vcx.core.sel_mut().clear();
                         self.picked.clear();
                     }
-                    if road.is_some() || self.roads.chosen.is_some() {
+                    if road.is_some() || self.fx.roads.chosen.is_some() {
                         self.choose_road(vcx, road, cx);
                     }
                 }
@@ -298,7 +293,7 @@ impl Scape {
                 _ => {}
             },
             MouseButton::Right => {
-                self.input.keys = KeysHeld::default();
+                self.rig.keys = KeysHeld::default();
                 if click {
                     match press.owner {
                         Some(Owner::Node(node)) => {
@@ -346,7 +341,7 @@ impl Scape {
         if let Some(item) = pending_single.and_then(|r| vcx.core.content().resolve(r)) {
             vcx.core.sel_mut().select_only(item);
         }
-        match owner.and_then(|o| self.scene.block_of(o)) {
+        match owner.and_then(|o| self.stage.scene.block_of(o)) {
             Some(b) => self.go_to(vcx, b, cx),
             None => match self.pick_way(p) {
                 Some((road, member)) => self.travel(vcx, road, member, cx),

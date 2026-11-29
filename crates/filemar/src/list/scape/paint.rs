@@ -39,45 +39,46 @@ impl Scape {
         cx: &mut Context<FileList>,
     ) {
         let area = Rect::from_bounds(bounds);
-        self.area = area;
+        self.paint.area = area;
         vcx.core.viewport_mut().set_body(area);
         vcx.core.viewport_mut().set_origin(area.min);
         self.sync(vcx, cx);
         let moving = self.tick(window.modifiers().shift);
         let now = crate::anim::now();
-        self.live.on = !crate::anim::transitions_off(crate::shared::Shared::get(cx).settings());
-        let changing = self.live.moving(now);
+        self.fx.live.on = !crate::anim::transitions_off(crate::shared::Shared::get(cx).settings());
+        let changing = self.fx.live.moving(now);
         self.layout_map(vcx, area, cx);
         let over = hitbox.is_hovered(window) && !self.in_map(vcx.core.pointer().pos);
         if !over {
-            (self.hovered, self.roads.hovered, self.roads.way) = (None, None, None);
+            self.hover.set_hovered(None);
+            (self.fx.roads.hovered, self.fx.roads.way) = (None, None);
         } else if moving {
             // The landscape moves under a resting pointer.
-            self.hovered = self.pick(vcx.core.pointer().pos);
-            let (road, way) = self.hover_lines(&vcx.read(), vcx.core.pointer().pos, self.hovered.is_none());
-            (self.roads.hovered, self.roads.way) = (road, way);
+            self.hover.set_hovered(self.pick(vcx.core.pointer().pos));
+            let (road, way) = self.hover_lines(&vcx.read(), vcx.core.pointer().pos, self.hover.hovered().is_none());
+            (self.fx.roads.hovered, self.fx.roads.way) = (road, way);
         }
         let colors = ScapeColors::new(vcx.core.palette(), self.daylight());
         let pr = self.projector();
         let budget = if crate::anim::software_rendering() { sm::BLOCK_BUDGET_SOFTWARE } else { sm::BLOCK_BUDGET };
-        let mut visible = std::mem::take(&mut self.visible);
-        let mut labels = std::mem::take(&mut self.labels);
-        scape::visible_blocks(&self.scene, &pr, sm::DRAW_DISTANCE, budget, &mut visible);
-        let camera = self.camera;
+        let mut visible = std::mem::take(&mut self.paint.visible);
+        let mut labels = std::mem::take(&mut self.paint.labels);
+        scape::visible_blocks(&self.stage.scene, &pr, sm::DRAW_DISTANCE, budget, &mut visible);
+        let camera = self.rig.camera;
         let mut painter = Painter::new(window, cx);
         painter.clipped(area, |pt| {
             ground::sky_and_ground(pt, &pr, &camera, area, &colors);
             // Geometry in layers: inside one, GPUI keeps the painting order without working out overlaps one by one
             // (most of a primitive's cost), but paints all its rectangles before its paths. So the ground's lines and
             // the platforms come first, then the files: small (far) ones as rectangles under the near ones' paths.
-            let platforms = visible.partition_point(|v| self.scene.blocks()[v.0 as usize].is_platform());
+            let platforms = visible.partition_point(|v| self.stage.scene.blocks()[v.0 as usize].is_platform());
             if changing {
                 self.live_entries(&mut visible, platforms, camera.pos, now);
             }
             pt.window.paint_layer(area.bounds(), |window| {
                 ground::grid(window, &pr, &camera, &colors);
-                let (roads, scene) = (&self.roads, &self.scene);
-                let (trail, found) = (&self.trail.lines, &self.beams.wires);
+                let (roads, scene) = (&self.fx.roads, &self.stage.scene);
+                let (trail, found) = (&self.fx.trail.lines, &self.fx.beams.wires);
                 let way = roads.way.map_or(&[][..], |(r, m)| scene.way(&scene.road_members(r)[m]));
                 ground::links(window, &pr, scene, (roads.hovered, roads.chosen), (trail, found, way), &colors);
                 self.paint_blocks(&vcx.read(), window, &pr, &visible[..platforms], &colors);
@@ -94,7 +95,7 @@ impl Scape {
             self.paint_map(&vcx.read(), pt, &colors);
             self.paint_info(&vcx.read(), pt, area, &colors);
         });
-        (self.visible, self.labels) = (visible, labels);
+        (self.paint.visible, self.paint.labels) = (visible, labels);
         if moving || changing {
             crate::anim::request_frame(window, cx);
         }
@@ -119,7 +120,7 @@ impl Scape {
                 self.paint_live_block(vcx, window, pr, b - LIVE_BASE, dist, c, now, &mut poly);
                 continue;
             }
-            let block = &self.scene.blocks()[b as usize];
+            let block = &self.stage.scene.blocks()[b as usize];
             let state = if fsn { self.state(vcx, block, c) } else { State::PLAIN };
             let (selected, focused, faded_out) = match block.owner {
                 Owner::Row(row) => {
@@ -144,11 +145,11 @@ impl Scape {
             }
             // The platform a drag hovers over rises towards the pointer; a new block grows out of its platform.
             let mut aabb = block.aabb;
-            let grown = self.live.grown(b, now);
+            let grown = self.fx.live.grown(b, now);
             if grown < 1.0 {
                 aabb.max.y = aabb.min.y + (aabb.max.y - aabb.min.y) * grown.max(0.02);
             }
-            if self.drop_block == Some(b) {
+            if self.drops.is_drop(b) {
                 aabb.max.y += sm::DROP_RISE;
                 tint(c.accent, 0.5, &mut base);
             }
@@ -156,7 +157,7 @@ impl Scape {
             if selected {
                 if fsn { tint(WHITE, sm::CONE_LIT, &mut base) } else { tint(c.accent, 0.6, &mut base) }
             }
-            if self.hovered == Some(b) {
+            if self.hover.is_hovered(b) {
                 tint(WHITE, 0.2, &mut base);
             }
             // The FSN view shows hidden and cut items by their bodies instead.
@@ -168,7 +169,7 @@ impl Scape {
             }
             // A small block is two rectangles (its body and its top) instead of three sides: at a few pixels the
             // shapes look the same, and rectangles cost GPUI a fraction of a path.
-            let marked = selected || focused || self.hovered == Some(b);
+            let marked = selected || focused || self.hover.is_hovered(b);
             if !marked
                 && !block.is_platform()
                 && pr.pixels(aabb.radius() * 2.0, dist) < sm::DETAIL_PIXELS
