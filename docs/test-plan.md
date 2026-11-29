@@ -952,3 +952,22 @@ Windows VM for the items marked (W).
   - [ ] Settings: folders before files / mixed with them, while grouped and while not – **sorted again at once, the
     groups follow**; Back to a cached folder after the change – **sorted the new way**.
   - [ ] A compare view with duplicates – **grouped by duplicate group, each header the group's title**.
+- `Finding` (M7d, `c51390c1`): the search box, its delay, the results and a saved search's view:
+  - [ ] This folder: type in the search box – **filtered per keystroke** (also `*.jpg`); the chips (size, date, kind,
+    type, tag) narrow it further; Esc – **text and chips cleared, all items back**; into another folder – **the text
+    goes, the scope stays**.
+  - [ ] Subfolders on (Ctrl+Shift+F): type – **the search starts after a short pause**, Enter starts it at once; the
+    text beside the hit count names the folder being searched; Stop – **the hits found so far stay**; F5 – **searched
+    again**; the text deleted – **the folder back at once from the cache** (W).
+  - [ ] File contents (Ctrl+Shift+I), with and without the subfolders button – **the Match and Folder columns
+    filled**; the same query again with Enter after it finished – **not searched again**.
+  - [ ] Settings "Search results in a new tab": a first search – **the results in a new tab with the box's text and
+    scope, this tab keeps the folder, its box empty**.
+  - [ ] Among the hits: F2 rename – **changed in place and selected**; delete a hit – **it leaves the list**; Ctrl+X –
+    **the cut hits faded**; Open file location – **the folder with the item selected** (W).
+  - [ ] A saved search's tab: **the box only filters its results** (scope "This folder"); leave the tab's view –
+    **the box's scope from before is back**; rename the saved search in the settings – **the tab follows the name**;
+    change its criteria – **searched again**.
+  - [ ] A split view while the other half searches – **its header shows the search text**; Ctrl+F, Ctrl+Shift+F,
+    Ctrl+Shift+I – **the box focused with that scope**; Down arrow in the box – **the list takes the keyboard on the
+    first item**.
