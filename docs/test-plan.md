@@ -1073,3 +1073,10 @@ Windows VM for the items marked (W).
     – **the towers rebuild**; hover a tower and an axis label – **glow and the plaque**; Alt+hover – **the items lit**;
     type-ahead – **lit and scrolled to**; drag along the axis – **a range selected**; create and delete files from
     another program – **the changes appear on the skyline**; with folders – **their weights after the scan** (W).
+- First-person view (M7n): room, player, weapons, overlays:
+  - [ ] First-person view: walk (WASD, Shift runs), turn with the mouse – **smooth, the mouse captured once, the hint
+    gone after**; walk through a door – **the next folder, back through it – in front of that door**; F5 – **the
+    room keeps the player's place**; fire at a file – **the beam and the file's action**; wheel – **switches
+    weapons**; pick files into the inventory and drop them in another folder – **moved (copied from an archive)**;
+    M – **the automap with the folders walked through**; Esc – **back to the view it came from**; a file created
+    from another program – **appears in the room** (W).

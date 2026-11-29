@@ -25,7 +25,7 @@ impl Fps {
         cx: &mut Context<FileList>,
     ) -> bool {
         let ks = &e.keystroke;
-        if !matches!(self.overlay, Overlay::None) {
+        if !matches!(self.screen.overlay, Overlay::None) {
             return self.panel_key(vcx, ks, window, cx);
         }
         let m = ks.modifiers;
@@ -39,7 +39,7 @@ impl Fps {
             return true;
         };
         if action.held() {
-            self.held |= keys_bit(action);
+            self.steer.held |= keys_bit(action);
             cx.notify();
             return true;
         }
@@ -65,17 +65,17 @@ impl Fps {
         if let Some(action) = Shared::get(cx).settings().fps.keys.action(&ks.key)
             && action.held()
         {
-            self.held &= !keys_bit(action);
+            self.steer.held &= !keys_bit(action);
         }
     }
 
     /// Opens a panel over the world (the pointer goes free); the same panel again closes it.
     pub(super) fn open(&mut self, vcx: &mut ViewMut<'_>, overlay: Overlay, cx: &mut Context<FileList>) {
-        let same = std::mem::discriminant(&overlay) == std::mem::discriminant(&self.overlay)
+        let same = std::mem::discriminant(&overlay) == std::mem::discriminant(&self.screen.overlay)
             && !matches!(overlay, Overlay::List(_));
         // The next frame frees the pointer (a panel is used with it).
-        self.held = 0;
-        self.overlay = if same { Overlay::None } else { overlay };
+        self.steer.held = 0;
+        self.screen.overlay = if same { Overlay::None } else { overlay };
         self.refresh_list(vcx, cx);
         cx.notify();
     }
@@ -112,7 +112,7 @@ impl Fps {
 
     /// Whether the view carries files (the inventory is not empty).
     pub(in crate::list) fn carries(&self, vcx: &ViewRead<'_>) -> bool {
-        vcx.core.mode() == ViewMode::Fps && !self.inventory.is_empty()
+        vcx.core.mode() == ViewMode::Fps && !self.pack.inventory.is_empty()
     }
 
     /// Whether the view has something to pick up (a selection or an aimed item).

@@ -33,9 +33,9 @@ fn texts(w: Weapon) -> (&'static str, &'static str) {
 impl Fps {
     /// Fires the held weapon; `second` its second task.
     pub(super) fn fire_weapon(&mut self, vcx: &mut ViewMut<'_>, second: bool, cx: &mut Context<FileList>) {
-        match self.weapon {
+        match self.arms.weapon {
             Weapon::Hand => {
-                self.fired = Some(crate::anim::now());
+                self.arms.fired = Some(crate::anim::now());
                 if second {
                     self.hand_new_tab(vcx, cx);
                 } else {
@@ -45,7 +45,7 @@ impl Fps {
             Weapon::Selector => self.fire(vcx, second, cx),
             Weapon::Beam => self.beam(vcx, second, cx),
             Weapon::Grabber => {
-                self.fired = Some(crate::anim::now());
+                self.arms.fired = Some(crate::anim::now());
                 self.pick_up(vcx, second, cx);
             }
         }
@@ -62,10 +62,10 @@ impl Fps {
 
     /// Takes weapon `w` (a message says what it does).
     pub(super) fn take_weapon(&mut self, w: Weapon, cx: &mut Context<FileList>) {
-        if self.weapon == w {
+        if self.arms.weapon == w {
             return;
         }
-        self.weapon = w;
+        self.arms.weapon = w;
         let (name, help) = texts(w);
         self.toast(filemar_i18n::tf!("fps.weapon_taken", t(name), t(help)), cx);
         cx.notify();
@@ -73,14 +73,14 @@ impl Fps {
 
     /// The mouse wheel over the world: a notch switches to the next or the previous weapon.
     pub(super) fn wheel(&mut self, lines: f32, cx: &mut Context<FileList>) {
-        self.wheel += lines;
-        if self.wheel.abs() < 1.0 {
+        self.arms.wheel += lines;
+        if self.arms.wheel.abs() < 1.0 {
             return;
         }
         // Wheel up goes back in the order, wheel down forward, like the games.
-        let steps = if self.wheel > 0.0 { -1 } else { 1 };
-        self.wheel = 0.0;
-        self.take_weapon(self.weapon.cycled(steps), cx);
+        let steps = if self.arms.wheel > 0.0 { -1 } else { 1 };
+        self.arms.wheel = 0.0;
+        self.take_weapon(self.arms.weapon.cycled(steps), cx);
     }
 
     /// The beam gun: into the aimed folder or wing, in front of the aimed file, or (`second`) out to the parent.
@@ -109,27 +109,27 @@ impl Fps {
     /// Fires the beam; `then` happens when it arrives (at once with reduced motion).
     fn start_beam(&mut self, vcx: &mut ViewMut<'_>, then: Then, cx: &mut Context<FileList>) {
         let now = crate::anim::now();
-        self.fired = Some(now);
-        self.held = 0;
+        self.arms.fired = Some(now);
+        self.steer.held = 0;
         if crate::anim::transitions_off(Shared::get(cx).settings()) {
             return self.then(vcx, then, cx);
         }
-        self.glide = None;
-        self.beam = Some((now, then));
+        self.steer.glide = None;
+        self.arms.beam = Some((now, then));
         cx.notify();
     }
 
     /// The beam's strength this frame (1 just fired, 0 none); an arrived one was taken by `arrive`.
     pub(super) fn beam_strength(&self, now: f64) -> f32 {
-        let Some((start, _)) = &self.beam else { return 0.0 };
+        let Some((start, _)) = &self.arms.beam else { return 0.0 };
         1.0 - ((now - start) as f32 / tf::BEAM).clamp(0.0, 1.0)
     }
 
     /// What going through door `d` of the room leads to (`None`: a way back with nothing behind it).
     pub(super) fn door_then(&self, vcx: &ViewRead<'_>, d: usize) -> Option<Then> {
-        Some(match self.room.doors().get(d)?.opening {
+        Some(match self.level.room.doors().get(d)?.opening {
             Opening::Exit => Then::Parent,
-            Opening::Back => Then::Wing(self.plan.wings[self.wing as usize].parent?),
+            Opening::Back => Then::Wing(self.level.plan.wings[self.level.wing as usize].parent?),
             Opening::Wing(w) => Then::Wing(w),
             Opening::Folder(i) => Then::Enter(vcx.item_path(i)),
         })
@@ -139,9 +139,9 @@ impl Fps {
     pub(super) fn paint_arms(&self, vcx: &ViewRead<'_>, pt: &mut Painter, bar_top: f32) {
         let (fill, color, dim) = self.label_colors(pt.cx);
         let y = bar_top - tf::SLOT_GAP - tf::SLOT / 2.0;
-        let mut right = self.area.right() - tf::HUD_PAD;
+        let mut right = self.paint.area.right() - tf::HUD_PAD;
         for w in Weapon::ALL.into_iter().rev() {
-            let held = w == self.weapon;
+            let held = w == self.arms.weapon;
             let label = format!("{}  {}", w.index() + 1, t(texts(w).0));
             let text = if held { color } else { dim };
             let width = f32::from(pt.shape(&label, Size::Small, text).width()) + 2.0 * tf::PLATE_PAD;

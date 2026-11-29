@@ -27,8 +27,8 @@ are no tests.
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M7 (n), the first-person view (`Fps`: 35 fields in 16 files), then (o) scape (37 fields in 21
-files) and (p) plat (49 fields in 26 files; B.4 gives its cut: `Level`, `PlayerControl`, `PlatCamera`, `Backpack`,
+Where to pick up: M7 (o), the landscape view (`Scape`: 37 fields in 21
+files), then (p) plat (49 fields in 26 files; B.4 gives its cut: `Level`, `PlayerControl`, `PlatCamera`, `Backpack`,
 `PlatHud`, `PlatCanvas`, `ScanSlot`). Each adopts the shared view parts where its fields match them (`ScanSlot`,
 `Hover`, `Picks`, `HitMap`, `DropState`; a part gets a method when the first view needs it) and groups the rest by
 what changes them, as (j–m) did: a part with its own methods in its own file where its logic sits in one file, else
@@ -1914,6 +1914,16 @@ the pending anchor and pitch, pitch, fitted, unit requested), `Motion` (zoom, gl
 `Hover<Hit>`. The manual `Default` goes (`Scale` keeps the defaults). `Timeline`: 37 → 12 fields. Methods stay
 where they are; a part gets methods of its own when one of its files' logic moves onto it. Changes in behavior:
 none.
+
+M7 (n) the first-person view (2026-11-29). Findings: `Fps` has 35 fields in 16 files, none of them matching the
+shared view parts (it has no scan, hover, picks or hit map of the drawn views' kind). Its fields are read and written
+across its files (the room in `act.rs`, `labels.rs`, `paint.rs`, `live.rs`; the player in `input.rs`, `keys.rs`,
+`act.rs`), so they are grouped by what changes them, as the timeline's: plain structs with private fields in the
+view's `mod.rs`: `Level` (plan, wing, room, the spots' name hashes, what the room was built for, folder, came from),
+`Steering` (player, glide, held actions, run, last move, mouse look), `Arms` (weapon, wheel, beam, aim, fired),
+`FpsCanvas` (canvas, image, area, sprites, doors, theme, light), `Pack` (inventory, from read-only), `FpsHud`
+(overlay, visited, toast, the HUD's hits, captured once) and `Watch` (the watcher's changes, the counts). `Fps`:
+35 → 8 fields (`back_to` stays). Changes in behavior: none.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

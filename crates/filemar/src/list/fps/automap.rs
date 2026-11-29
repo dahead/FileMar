@@ -51,19 +51,19 @@ fn door_color(kind: DoorKind) -> Rgba {
 impl Fps {
     /// The room plan's square of cell `(x, y)` (the plan fills `area` as large as fits).
     fn map_geometry(&self) -> (Rect, f32) {
-        let a = self.area.shrink2(v2(tf::MAP_MARGIN, tf::MAP_MARGIN));
+        let a = self.paint.area.shrink2(v2(tf::MAP_MARGIN, tf::MAP_MARGIN));
         let plan =
             Rect::from_min_max(a.min, v2((a.right() - tf::MAP_TREE_W - tf::MAP_MARGIN).max(a.left()), a.bottom()));
-        let r = &self.room;
+        let r = &self.level.room;
         let cell = (plan.width() / r.w().max(1) as f32).min(plan.height() / r.h().max(1) as f32).max(1.0);
         let size = v2(cell * r.w() as f32, cell * r.h() as f32);
         (Rect::from_center_size(plan.center(), size), cell)
     }
 
     pub(super) fn paint_automap(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter) {
-        pt.rect(self.area, 0.0, Rgba { a: 0.85, ..tf::PLATE_SOLID });
+        pt.rect(self.paint.area, 0.0, Rgba { a: 0.85, ..tf::PLATE_SOLID });
         let (plan, cell) = self.map_geometry();
-        let r = &self.room;
+        let r = &self.level.room;
         let at = |x: f32, y: f32| v2(plan.left() + x * cell, plan.top() + y * cell);
         let mut rows = Vec::new();
         for y in 0..r.h() {
@@ -91,7 +91,7 @@ impl Fps {
             pt.circle_filled(c, dot, zone_color(s.zone));
         }
         self.paint_map_names(&vcx.read(), pt, plan, cell);
-        let p = self.player;
+        let p = self.steer.player;
         let (dx, dy) = p.dir();
         let c = at(p.x(), p.y());
         let half = (Shared::get(pt.cx).settings().fps.fov as f32).to_radians() / 2.0;
@@ -106,7 +106,7 @@ impl Fps {
             c + v2(-dx * k * 0.6 + dy * k * 0.5, -dy * k * 0.6 - dx * k * 0.5),
         ];
         pt.polygon(&arrow, vcx.core.palette().accent);
-        self.hud.rows = rows;
+        self.screen.hud.rows = rows;
         self.paint_visited(vcx, pt);
     }
 
@@ -116,7 +116,7 @@ impl Fps {
             return;
         }
         let (_, text, _) = self.label_colors(pt.cx);
-        let r = &self.room;
+        let r = &self.level.room;
         let at = |x: f32, y: f32| v2(plan.left() + x * cell, plan.top() + y * cell);
         for (k, d) in r.doors().iter().enumerate() {
             let name = match d.opening {
@@ -145,11 +145,11 @@ impl Fps {
 
     /// The visited folders as an indented tree on the right.
     fn paint_visited(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter) {
-        let a = self.area.shrink2(v2(tf::MAP_MARGIN, tf::MAP_MARGIN));
+        let a = self.paint.area.shrink2(v2(tf::MAP_MARGIN, tf::MAP_MARGIN));
         let col = Rect::from_min_max(v2(a.right() - tf::MAP_TREE_W, a.top()), a.max);
         let (_, text, dim) = self.label_colors(pt.cx);
         pt.text(v2(col.left(), col.top() + tf::MAP_ROW / 2.0), Align::Left, t("fps.visited"), Size::Map, text);
-        let mut visited = self.visited.clone();
+        let mut visited = self.screen.visited.clone();
         visited.sort();
         let depth = |p: &std::path::Path| p.components().count();
         let base = visited.iter().map(|p| depth(p)).min().unwrap_or(0);
@@ -172,20 +172,20 @@ impl Fps {
             places.push((row, p.clone()));
             y += tf::MAP_ROW;
         }
-        self.hud.places = places;
+        self.screen.hud.places = places;
     }
 
     /// A click on the automap: a door walks through it, a visited folder travels there, elsewhere closes the map.
     pub(super) fn automap_click(&mut self, vcx: &mut ViewMut<'_>, p: V2, cx: &mut gpui::Context<FileList>) {
-        self.overlay = Overlay::None;
-        if let Some((_, path)) = self.hud.places.iter().find(|(r, _)| r.contains(p)).cloned() {
+        self.screen.overlay = Overlay::None;
+        if let Some((_, path)) = self.screen.hud.places.iter().find(|(r, _)| r.contains(p)).cloned() {
             if path != vcx.core.folder() {
                 vcx.request(ListRequest::Navigate { path, reselect: None });
             }
             return cx.notify();
         }
-        if let Some(&(_, d)) = self.hud.rows.iter().find(|(r, _)| r.contains(p)) {
-            self.aim = Some(Target::Door(d as u16));
+        if let Some(&(_, d)) = self.screen.hud.rows.iter().find(|(r, _)| r.contains(p)) {
+            self.arms.aim = Some(Target::Door(d as u16));
             self.use_aimed(vcx, cx);
         }
         cx.notify();

@@ -21,11 +21,11 @@ impl Fps {
     /// Glides the player to `(x, y)` looking along `angle`, then does `then`.
     fn walk_to(&mut self, (x, y, angle): (f32, f32, f32), duration: f32, then: Then, cx: &mut Context<FileList>) {
         let d = crate::anim::duration(duration, Shared::get(cx).settings());
-        let p = self.player;
+        let p = self.steer.player;
         let glide =
             Glide { from: (p.x(), p.y(), p.angle()), to: (x, y, angle), start: crate::anim::now(), duration: d };
-        self.glide = Some((glide, then));
-        self.held = 0;
+        self.steer.glide = Some((glide, then));
+        self.steer.held = 0;
         cx.notify();
     }
 
@@ -34,7 +34,7 @@ impl Fps {
         match then {
             Then::Enter(path) => vcx.request(ListRequest::Navigate { path, reselect: None }),
             Then::Parent => {
-                self.came_from = Some(vcx.core.folder().to_path_buf());
+                self.level.came_from = Some(vcx.core.folder().to_path_buf());
                 vcx.request(ListRequest::GoUp);
             }
             Then::Teleport(r) => {
@@ -45,15 +45,15 @@ impl Fps {
             Then::Wing(w) => {
                 // The plan may have changed during the glide or beam: follow the list first, then check the wing.
                 self.sync(vcx);
-                if w as usize >= self.plan.wings.len() {
+                if w as usize >= self.level.plan.wings.len() {
                     return cx.notify();
                 }
-                let from = self.wing;
-                self.wing = w;
+                let from = self.level.wing;
+                self.level.wing = w;
                 self.build_room(vcx, None);
-                self.built = Some((vcx.core.view_stamp(), vcx.core.content().version(), w));
-                let r = &self.room;
-                self.player = match r.door_of(Opening::Wing(from)).map(|d| r.doors()[d]) {
+                self.level.built = Some((vcx.core.view_stamp(), vcx.core.content().version(), w));
+                let r = &self.level.room;
+                self.steer.player = match r.door_of(Opening::Wing(from)).map(|d| r.doors()[d]) {
                     Some(d) => {
                         let (x, y) = d.front(0.7);
                         Player::at(r, x, y, d.facing() + std::f32::consts::PI)
@@ -70,7 +70,7 @@ impl Fps {
         let Some(target) = self.aimed(&vcx.read()) else { return };
         match target {
             Target::Door(d) => {
-                let door = self.room.doors()[d as usize];
+                let door = self.level.room.doors()[d as usize];
                 if door.opening == Opening::Exit {
                     return self.parent(vcx, cx);
                 }
@@ -100,7 +100,7 @@ impl Fps {
             self.toast(t("fps.top_level").to_owned(), cx);
             return cx.notify();
         }
-        let exit = self.room.way_out().filter(|_| self.wing == 0).copied();
+        let exit = self.level.room.way_out().filter(|_| self.level.wing == 0).copied();
         match exit {
             Some(d) => {
                 let (x, y) = d.front(0.05);
@@ -112,18 +112,21 @@ impl Fps {
 
     /// The selector: toggles the aimed item in the selection; `area` toggles every file around it at once.
     pub(super) fn fire(&mut self, vcx: &mut ViewMut<'_>, area: bool, cx: &mut Context<FileList>) {
-        self.fired = Some(crate::anim::now());
+        self.arms.fired = Some(crate::anim::now());
         let target = self.aimed(&vcx.read());
         let item = target.and_then(|t| self.target_item(t));
         if area {
             let center = match target {
-                Some(Target::File(i)) => self.room.spot_of(i).map(|s| (self.room.spots()[s].x, self.room.spots()[s].y)),
-                Some(Target::Door(d)) => Some(self.room.doors()[d as usize].front(0.5)),
+                Some(Target::File(i)) => {
+                    self.level.room.spot_of(i).map(|s| (self.level.room.spots()[s].x, self.level.room.spots()[s].y))
+                }
+                Some(Target::Door(d)) => Some(self.level.room.doors()[d as usize].front(0.5)),
                 None => None,
             };
             if let Some((cx0, cy0)) = center {
                 let r2 = tf::AREA_RADIUS * tf::AREA_RADIUS;
                 let near: Vec<ItemIx> = self
+                    .level
                     .room
                     .spots()
                     .iter()
@@ -159,7 +162,7 @@ impl Fps {
                 self.take(vcx, vcx.core.sel().in_order(vcx.core.shown().view()).collect(), cx)
             }
             Some(item) => self.take(vcx, vec![item], cx),
-            None if !self.inventory.is_empty() => self.drop(vcx, moving, cx),
+            None if !self.pack.inventory.is_empty() => self.drop(vcx, moving, cx),
             None => self.toast(t("fps.nothing_to_pick_up").to_owned(), cx),
         }
         cx.notify();
@@ -178,30 +181,30 @@ impl Fps {
         let mut taken = 0;
         for item in items {
             let path = vcx.item_path(item);
-            if !self.inventory.contains(&path) {
-                self.inventory.push(path);
+            if !self.pack.inventory.contains(&path) {
+                self.pack.inventory.push(path);
                 taken += 1;
             }
         }
         if !vcx.core.place().kind().items_removable() {
-            self.from_read_only = true;
+            self.pack.from_read_only = true;
         }
         self.toast(tn!("fps.picked_up", taken, taken), cx);
     }
 
     /// Drops the inventory into the shown folder: copies it, or moves it.
     pub(super) fn drop(&mut self, vcx: &mut ViewMut<'_>, moving: bool, cx: &mut Context<FileList>) {
-        if self.inventory.is_empty() {
+        if self.pack.inventory.is_empty() {
             return;
         }
         if !vcx.core.place().kind().takes_items() {
             self.toast(t("fps.cannot_drop_here").to_owned(), cx);
             return cx.notify();
         }
-        let paths = std::mem::take(&mut self.inventory);
+        let paths = std::mem::take(&mut self.pack.inventory);
         let n = paths.len();
         let kind = if moving { OpKind::Move } else { OpKind::Copy };
-        let read_only = std::mem::take(&mut self.from_read_only);
+        let read_only = std::mem::take(&mut self.pack.from_read_only);
         cx.emit(ListEvent::Transfer { kind, paths, read_only, target: vcx.core.folder().to_path_buf() });
         self.toast(if moving { tn!("fps.dropped_move", n, n) } else { tn!("fps.dropped_copy", n, n) }, cx);
         cx.notify();
@@ -209,8 +212,8 @@ impl Fps {
 
     /// Empties the inventory (nothing happens to the files).
     pub(super) fn empty_inventory(&mut self, cx: &mut Context<FileList>) {
-        self.inventory.clear();
-        self.from_read_only = false;
+        self.pack.inventory.clear();
+        self.pack.from_read_only = false;
         self.toast(t("fps.inventory_emptied").to_owned(), cx);
         cx.notify();
     }
@@ -223,14 +226,14 @@ impl Fps {
             Some(item) => vcx.core.sel_mut().select_only(item),
             None => vcx.core.sel_mut().clear(),
         }
-        cx.emit(ListEvent::ContextMenu(self.area.center().to_point()));
+        cx.emit(ListEvent::ContextMenu(self.paint.area.center().to_point()));
         cx.notify();
     }
 
     /// Back to the view the tab had before, at the same folder and selection.
     pub(super) fn leave(&mut self, vcx: &mut ViewMut<'_>, window: &mut Window) {
         self.unlock(window);
-        self.overlay = Overlay::None;
+        self.screen.overlay = Overlay::None;
         let mode = self.back_to();
         vcx.request(ListRequest::SetMode(mode));
     }

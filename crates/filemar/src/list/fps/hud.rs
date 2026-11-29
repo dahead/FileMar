@@ -58,7 +58,7 @@ pub(super) fn key_label(cx: &gpui::App, a: Action) -> String {
 
 impl Fps {
     pub(super) fn paint_hud(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter) {
-        let a = self.area;
+        let a = self.paint.area;
         let bar = Rect::from_min_max(v2(a.left(), a.bottom() - tf::HUD_HEIGHT), a.max);
         pt.rect(bar, 0.0, tf::HUD_BG);
         let y = bar.center().y;
@@ -95,7 +95,7 @@ impl Fps {
             tn!("common.items", n, n),
             size,
             tf!("fps.tagged", vcx.core.sel().count()),
-            tf!("fps.carried", self.inventory.len()),
+            tf!("fps.carried", self.pack.inventory.len()),
         ];
         for s in stats.iter().rev() {
             right -= pt.text(v2(right, y), Align::Right, s, Size::Small, text) + tf::HUD_GAP;
@@ -104,7 +104,7 @@ impl Fps {
         self.paint_note(&vcx.read(), pt);
         self.paint_carried(pt, bar);
         self.paint_arms(&vcx.read(), pt, bar.top());
-        if let Some((msg, at)) = &self.toast
+        if let Some((msg, at)) = &self.screen.toast
             && crate::anim::now() - at < tf::TOAST
         {
             let (fill, color, _) = self.label_colors(pt.cx);
@@ -129,7 +129,7 @@ impl Fps {
         {
             first += 1;
         }
-        self.hud.crumbs.clear();
+        self.screen.hud.crumbs.clear();
         let mut x = bar.left() + tf::HUD_PAD;
         if first > 0 {
             x += pt.text(v2(x, y), Align::Left, "…", Size::Body, tf::PLATE_DIM);
@@ -140,12 +140,12 @@ impl Fps {
             }
             let w = pt.text(v2(x, y), Align::Left, name, Size::Body, tf::PLATE_TEXT);
             let hit = Rect::from_min_max(v2(x, bar.top()), v2(x + w, bar.bottom()));
-            self.hud.crumbs.push((hit, chain[k].clone()));
+            self.screen.hud.crumbs.push((hit, chain[k].clone()));
             x += w;
         }
-        if self.plan.wings.len() > 1 && self.wing > 0 {
+        if self.level.plan.wings.len() > 1 && self.level.wing > 0 {
             x += pt.text(v2(x, y), Align::Left, sep, Size::Body, tf::PLATE_DIM);
-            pt.text(v2(x, y), Align::Left, &self.wing_range(&vcx.read(), self.wing), Size::Body, tf::WING_SIGN);
+            pt.text(v2(x, y), Align::Left, &self.wing_range(&vcx.read(), self.level.wing), Size::Body, tf::WING_SIGN);
         }
     }
 
@@ -162,13 +162,13 @@ impl Fps {
             return;
         };
         let (fill, color, _) = self.label_colors(pt.cx);
-        let at = v2(self.area.center().x, self.area.center().y - 3.0 * tf::LIST_ROW);
+        let at = v2(self.paint.area.center().x, self.paint.area.center().y - 3.0 * tf::LIST_ROW);
         plate(pt, at, &[(note.as_str(), Size::Body, color)], fill, true, tf::LIST_W);
     }
 
     /// The carried files as chips above the status bar.
     fn paint_carried(&self, pt: &mut Painter, bar: Rect) {
-        if self.inventory.is_empty() {
+        if self.pack.inventory.is_empty() {
             return;
         }
         let (fill, color, dim) = self.label_colors(pt.cx);
@@ -180,7 +180,7 @@ impl Fps {
         pt.text(v2(x, y), Align::Left, label, Size::Small, dim);
         x += w + 8.0 + tf::SLOT_GAP;
         const SHOWN: usize = 6;
-        for path in self.inventory.iter().take(SHOWN) {
+        for path in self.pack.inventory.iter().take(SHOWN) {
             let name = path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
             let (line, _) = pt.name_line_in(&name, Size::Small, color, tf::LABEL_MAX / 1.5);
             let w = f32::from(line.width());
@@ -189,15 +189,15 @@ impl Fps {
             pt.line(&line, x + tf::PLATE_PAD, y, Size::Small);
             x = chip.right() + tf::SLOT_GAP;
         }
-        if self.inventory.len() > SHOWN {
-            let more = format!("+{}", self.inventory.len() - SHOWN);
+        if self.pack.inventory.len() > SHOWN {
+            let more = format!("+{}", self.pack.inventory.len() - SHOWN);
             pt.text(v2(x, y), Align::Left, &more, Size::Small, dim);
         }
     }
 
     /// The controls, until the mouse was captured once.
     pub(super) fn paint_hint(&self, pt: &mut Painter) {
-        if self.captured_once || !matches!(self.overlay, super::Overlay::None) {
+        if self.screen.captured_once || !matches!(self.screen.overlay, super::Overlay::None) {
             return;
         }
         let k = |a| key_label(pt.cx, a);
@@ -215,13 +215,13 @@ impl Fps {
             .enumerate()
             .map(|(i, l)| (l.as_str(), if i == 0 { Size::Body } else { Size::Small }, if i == 0 { color } else { dim }))
             .collect();
-        let at = v2(self.area.center().x, self.area.center().y + 60.0);
+        let at = v2(self.paint.area.center().x, self.paint.area.center().y + 60.0);
         plate(pt, at, &refs, fill, false, tf::LIST_W);
     }
 
     /// A click on the status bar's breadcrumbs; returns whether it hit one.
     pub(super) fn hud_click(&mut self, vcx: &mut ViewMut<'_>, p: V2) -> bool {
-        let Some((_, path)) = self.hud.crumbs.iter().find(|(r, _)| r.contains(p)).cloned() else {
+        let Some((_, path)) = self.screen.hud.crumbs.iter().find(|(r, _)| r.contains(p)).cloned() else {
             return false;
         };
         if path != vcx.core.folder() {

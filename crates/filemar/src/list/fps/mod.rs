@@ -76,68 +76,105 @@ enum Overlay {
     List(panels::Finder),
 }
 
+/// The room and what it was built for: the folder's plan, the wing shown, the room, the hash of each spot's file
+/// name ([`super::core::Content::name_key`], so a refresh that renumbers the items finds the files again), the shown
+/// items, content version and wing it was built for, the folder it shows (another one puts the player at its spawn
+/// point) and the folder just walked out of (the player arrives in front of its door once it is in the room).
 #[derive(Default)]
-pub(super) struct Fps {
-    /// The view Esc goes back to.
-    back_to: Option<ViewMode>,
+struct Level {
     plan: Plan,
     wing: u16,
     room: Room,
-    /// The hash of each spot's file name ([`super::core::Content::name_key`]), by spot: a refresh that renumbers
-    /// the items finds the files again.
     spot_names: Vec<u64>,
-    /// What the room was built for: the shown items, their content version, the wing.
     built: Option<(ViewStamp, u64, u16)>,
-    /// The folder the room shows: another one puts the player at its spawn point.
     folder: PathBuf,
-    /// The folder just walked out of: the player arrives in front of its door once it is in the room.
     came_from: Option<PathBuf>,
+}
+
+/// The player and how it moves: a glide on its way and what follows it, the bits of the held walking and turning
+/// actions, whether Shift runs, when the last frame moved the player (`None`: standing still), the mouse look.
+#[derive(Default)]
+struct Steering {
     player: Player,
     glide: Option<(Glide, Then)>,
-    /// The held weapon, the wheel's turn not yet used for a switch, and the beam on its way (when it was fired).
+    held: u32,
+    run: bool,
+    last: Option<f64>,
+    look: input::Look,
+}
+
+/// The held weapon, the wheel's turn not yet used for a switch, the beam on its way (when it was fired), what the
+/// crosshair is on, and when the weapon last fired.
+#[derive(Default)]
+struct Arms {
     weapon: Weapon,
     wheel: f32,
     beam: Option<(f64, Then)>,
-    /// Bits of the held walking and turning actions, and whether Shift runs.
-    held: u32,
-    run: bool,
-    /// When the last frame moved the player (`None`: standing still).
-    last: Option<f64>,
-    look: input::Look,
+    aim: Option<Target>,
+    fired: Option<f64>,
+}
+
+/// What a frame is drawn with: the canvas, the world image of the last frame (dropped from the atlas when the next
+/// one replaces it), the view's area, the sprites and doors drawn, the theme, and how far the room's light reaches
+/// (cells).
+#[derive(Default)]
+struct FpsCanvas {
     canvas: render::Canvas,
-    /// The world image of the last frame (dropped from the atlas when the next one replaces it).
     image: Option<Arc<RenderImage>>,
     area: Rect,
     sprites: Vec<render::SpriteDraw>,
     doors: Vec<render::DoorLook>,
     theme: usize,
-    /// How far the room's light reaches (cells).
     light: f32,
-    aim: Option<Target>,
-    overlay: Overlay,
-    /// The carried files (references, not copies).
+}
+
+/// The carried files (references, not copies), and whether some come from a folder they cannot be moved out of (an
+/// archive): those are only copied.
+#[derive(Default)]
+struct Pack {
     inventory: Vec<PathBuf>,
-    /// Some carried files come from a folder they cannot be moved out of (an archive): they are only copied.
     from_read_only: bool,
-    /// Folders walked through, for the automap.
+}
+
+/// What lies over the world: the overlay, the folders walked through (for the automap), the toast, the HUD's hit
+/// areas, and whether the mouse was captured once (the controls hint is gone).
+#[derive(Default)]
+struct FpsHud {
+    overlay: Overlay,
     visited: Vec<PathBuf>,
     toast: Option<(String, f64)>,
-    fired: Option<f64>,
+    hud: hud::Hits,
+    captured_once: bool,
+}
+
+/// The watcher's changes in the room and the folder's counts.
+#[derive(Default)]
+struct Watch {
     live: live::Live,
     counts: live::Counts,
-    hud: hud::Hits,
-    /// The mouse was captured once: the controls hint is gone.
-    captured_once: bool,
+}
+
+#[derive(Default)]
+pub(super) struct Fps {
+    /// The view Esc goes back to.
+    back_to: Option<ViewMode>,
+    level: Level,
+    steer: Steering,
+    arms: Arms,
+    paint: FpsCanvas,
+    pack: Pack,
+    screen: FpsHud,
+    watch: Watch,
 }
 
 impl Fps {
     /// The view was switched to the first-person view from `from`.
     pub(super) fn entered(&mut self, from: ViewMode) {
         self.back_to = Some(from);
-        self.built = None;
-        self.folder = PathBuf::new();
-        self.overlay = Overlay::None;
-        self.held = 0;
+        self.level.built = None;
+        self.level.folder = PathBuf::new();
+        self.screen.overlay = Overlay::None;
+        self.steer.held = 0;
     }
 
     /// The view Esc returns to.
@@ -149,63 +186,66 @@ impl Fps {
     /// folder rebuilds the room around them.
     fn sync(&mut self, vcx: &mut ViewMut<'_>) {
         let key = (vcx.core.view_stamp(), vcx.core.content().version());
-        if self.built.is_some_and(|b| (b.0, b.1) == key && b.2 == self.wing) {
+        if self.level.built.is_some_and(|b| (b.0, b.1) == key && b.2 == self.level.wing) {
             return;
         }
-        let new_folder = self.folder != vcx.core.folder();
+        let new_folder = self.level.folder != vcx.core.folder();
         // Spots go to the same files again: by their item indices while those still mean the same files, by their
         // names after a refresh that renumbered the items.
         let same_wing =
-            self.built.is_some_and(|b| b.2 == self.wing && vcx.core.content().same_load(b.0.index)) && !new_folder;
-        let renumbered = self.built.map(|b| b.0.index).filter(|&s| same_wing && !vcx.core.content().accepts(s));
-        self.plan = fps::plan(vcx.core.shown().view().len());
+            self.level.built.is_some_and(|b| b.2 == self.level.wing && vcx.core.content().same_load(b.0.index))
+                && !new_folder;
+        let renumbered = self.level.built.map(|b| b.0.index).filter(|&s| same_wing && !vcx.core.content().accepts(s));
+        self.level.plan = fps::plan(vcx.core.shown().view().len());
         if new_folder {
-            self.folder = vcx.core.folder().to_path_buf();
+            self.level.folder = vcx.core.folder().to_path_buf();
             self.visit(vcx);
-            self.wing = 0;
-            self.live = Default::default();
-            self.glide = None;
-            self.beam = None;
-        } else if self.wing as usize >= self.plan.wings.len() {
-            self.wing = 0;
+            self.level.wing = 0;
+            self.watch.live = Default::default();
+            self.steer.glide = None;
+            self.arms.beam = None;
+        } else if self.level.wing as usize >= self.level.plan.wings.len() {
+            self.level.wing = 0;
         }
         let arrival = self.arrival(vcx);
         if let Some((wing, _)) = arrival {
-            self.wing = wing;
+            self.level.wing = wing;
         }
-        let mut keep = same_wing.then(|| std::mem::take(&mut self.room));
+        let mut keep = same_wing.then(|| std::mem::take(&mut self.level.room));
         if let (Some(room), Some(stamp)) = (keep.as_mut(), renumbered) {
             self.renumber_spots(vcx, room, stamp);
         }
         self.build_room(vcx, keep.as_ref());
-        self.built = Some((key.0, key.1, self.wing));
-        let r = &self.room;
+        self.level.built = Some((key.0, key.1, self.level.wing));
+        let r = &self.level.room;
         match arrival {
             Some((_, door)) => {
                 let d = r.doors()[door];
                 let (x, y) = d.front(0.7);
-                self.player = Player::at(r, x, y, d.facing() + std::f32::consts::PI);
+                self.steer.player = Player::at(r, x, y, d.facing() + std::f32::consts::PI);
             }
-            None if new_folder || !same_wing => self.player = Player::at(r, r.spawn().0, r.spawn().1, r.spawn().2),
+            None if new_folder || !same_wing => {
+                self.steer.player = Player::at(r, r.spawn().0, r.spawn().1, r.spawn().2)
+            }
             None => {
-                self.player.keep_inside(r);
-                self.player.settle(r, 0.0);
+                self.steer.player.keep_inside(r);
+                self.steer.player.settle(r, 0.0);
             }
         }
     }
 
     /// The wing and door the player arrives at after walking out of a subfolder, once that folder is listed.
     fn arrival(&mut self, vcx: &mut ViewMut<'_>) -> Option<(u16, usize)> {
-        self.came_from.as_ref()?;
+        self.level.came_from.as_ref()?;
         if vcx.is_loading() {
             return None;
         }
-        let from = self.came_from.take()?;
+        let from = self.level.came_from.take()?;
         let name = from.file_name()?;
         let pos = vcx.core.shown().view().iter().position(|&i| vcx.core.listing().os_name(i) == name)?;
         let item = vcx.core.shown().view()[pos];
-        let wing = self.plan.leaf_of(pos);
-        let w = &self.plan.wings[wing as usize];
+        let wing = self.level.plan.leaf_of(pos);
+        let w = &self.level.plan.wings[wing as usize];
         let doors = self.door_openings(&vcx.read(), w);
         let door = doors.iter().position(|&o| o == Opening::Folder(item))? + 1;
         Some((wing, door))
@@ -221,8 +261,8 @@ impl Fps {
     }
 
     fn build_room(&mut self, vcx: &mut ViewMut<'_>, keep: Option<&Room>) {
-        let w = self.plan.wings[self.wing as usize].clone();
-        let out = if self.wing == 0 { Opening::Exit } else { Opening::Back };
+        let w = self.level.plan.wings[self.level.wing as usize].clone();
+        let out = if self.level.wing == 0 { Opening::Exit } else { Opening::Back };
         let doors = self.door_openings(&vcx.read(), &w);
         let files: Vec<(ItemIx, u8)> = if w.children.is_empty() {
             let range = vcx.core.shown().view()[w.range.clone()].iter().copied();
@@ -232,23 +272,23 @@ impl Fps {
             Vec::new()
         };
         let style = Style::new(self.seed(&vcx.read()), files.len());
-        self.room = style.lay_out(out, &doors, &files, keep);
-        self.spot_names.clear();
-        self.spot_names.extend(self.room.spots().iter().map(|s| vcx.core.content().name_key(s.item)));
-        self.light = self.light(&vcx.read(), &w);
+        self.level.room = style.lay_out(out, &doors, &files, keep);
+        self.level.spot_names.clear();
+        self.level.spot_names.extend(self.level.room.spots().iter().map(|s| vcx.core.content().name_key(s.item)));
+        self.paint.light = self.light(&vcx.read(), &w);
         let mut counts = [0usize; 8];
         for &(_, zone) in &files {
             counts[zone as usize] += 1;
         }
         let top = FileClass::ALL.into_iter().max_by_key(|&c| counts[art::class_index(c)]);
         let this_pc = vcx.core.place().kind().is_this_pc();
-        self.theme = if this_pc { art::TECH } else { art::theme_of(top.filter(|_| !files.is_empty())) };
+        self.paint.theme = if this_pc { art::TECH } else { art::theme_of(top.filter(|_| !files.is_empty())) };
     }
 
     /// Gives the spots of `room` (built for the items of `stamp`) the files' indices after a refresh renumbered
     /// them, found by name; the spot of a file that is gone is dropped.
     fn renumber_spots(&self, vcx: &mut ViewMut<'_>, room: &mut Room, stamp: IndexStamp) {
-        let mut names = self.spot_names.iter();
+        let mut names = self.level.spot_names.iter();
         room.keep_spots(|s| {
             let found =
                 names.next().and_then(|&name| vcx.core.content_mut().resolve_named(&mut stamp.named(s.item, name)));
@@ -264,7 +304,7 @@ impl Fps {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         vcx.core.folder().hash(&mut h);
-        self.wing.hash(&mut h);
+        self.level.wing.hash(&mut h);
         h.finish()
     }
 
@@ -285,7 +325,7 @@ impl Fps {
     }
 
     fn visit(&mut self, vcx: &mut ViewMut<'_>) {
-        let v = &mut self.visited;
+        let v = &mut self.screen.visited;
         if !v.iter().any(|p| p == vcx.core.folder()) {
             v.push(vcx.core.folder().to_path_buf());
             if v.len() > crate::theme::fps::VISITED_MAX {
@@ -300,7 +340,7 @@ impl Fps {
 
     /// The kind of door `d` of the room.
     fn door_kind(&self, vcx: &ViewRead<'_>, d: usize) -> DoorKind {
-        match self.room.doors()[d].opening {
+        match self.level.room.doors()[d].opening {
             Opening::Exit => DoorKind::Exit,
             Opening::Back => DoorKind::Back,
             Opening::Wing(_) => DoorKind::Wing,
@@ -321,8 +361,8 @@ impl Fps {
     /// What the crosshair was on in the last paint, while the room was built for the items shown now; `None`
     /// between a change of the list and the next paint.
     fn aimed(&self, vcx: &ViewRead<'_>) -> Option<Target> {
-        let current = self.built.is_some_and(|b| b.0 == vcx.core.view_stamp() && b.2 == self.wing);
-        self.aim.filter(|_| current)
+        let current = self.level.built.is_some_and(|b| b.0 == vcx.core.view_stamp() && b.2 == self.level.wing);
+        self.arms.aim.filter(|_| current)
     }
 
     /// The list item the crosshair is on (a file, or the folder behind a door), see [`Self::aimed`].
@@ -334,7 +374,7 @@ impl Fps {
     fn target_item(&self, t: Target) -> Option<ItemIx> {
         match t {
             Target::File(i) => Some(i),
-            Target::Door(d) => match self.room.doors().get(d as usize)?.opening {
+            Target::Door(d) => match self.level.room.doors().get(d as usize)?.opening {
                 Opening::Folder(i) => Some(i),
                 _ => None,
             },
@@ -344,7 +384,7 @@ impl Fps {
     /// "first – last": the names a wing holds, each cut to as few letters as tell it apart from the neighboring
     /// wings (like a dictionary's guide words).
     fn wing_range(&self, vcx: &ViewRead<'_>, wing: u16) -> String {
-        let r = self.plan.wings[wing as usize].range.clone();
+        let r = self.level.plan.wings[wing as usize].range.clone();
         if r.is_empty() {
             return String::new();
         }
@@ -358,7 +398,7 @@ impl Fps {
 
     /// Shows a short message above the status bar; one frame after its time takes it away again.
     fn toast(&mut self, text: String, cx: &mut gpui::Context<FileList>) {
-        self.toast = Some((text, crate::anim::now()));
+        self.screen.toast = Some((text, crate::anim::now()));
         let wait = std::time::Duration::from_secs_f64(crate::theme::fps::TOAST);
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(wait).await;
@@ -371,33 +411,33 @@ impl Fps {
     fn teleport_to(&mut self, vcx: &mut ViewMut<'_>, item: ItemIx) {
         let Some(pos) = vcx.core.shown().view().iter().position(|&i| i == item) else { return };
         self.sync(vcx);
-        let wing = self.plan.leaf_of(pos);
-        if wing != self.wing {
-            self.wing = wing;
+        let wing = self.level.plan.leaf_of(pos);
+        if wing != self.level.wing {
+            self.level.wing = wing;
             self.build_room(vcx, None);
-            self.built = Some((vcx.core.view_stamp(), vcx.core.content().version(), wing));
+            self.level.built = Some((vcx.core.view_stamp(), vcx.core.content().version(), wing));
         }
-        self.glide = None;
-        let r = &self.room;
+        self.steer.glide = None;
+        let r = &self.level.room;
         if let Some(s) = r.spot_of(item).map(|s| r.spots()[s]) {
             let (x, y, angle) = r.view_of(&s);
-            self.player = Player::at(r, x, y, angle);
+            self.steer.player = Player::at(r, x, y, angle);
         } else if let Some(d) = r.door_of(Opening::Folder(item)).map(|d| r.doors()[d]) {
             let (x, y) = d.front(1.3);
-            self.player = Player::at(r, x, y, d.facing());
+            self.steer.player = Player::at(r, x, y, d.facing());
         }
         vcx.core.sel_mut().set_cursor(Some(item));
     }
 
     /// Where the rename field shows: under the aimed item's panel.
     pub(in crate::list) fn rename_rect(&self, height: f32) -> Rect {
-        let a = self.area;
+        let a = self.paint.area;
         let w = crate::theme::fps::PANEL_W.min(a.width() - 32.0);
         Rect::from_min_size(super::geom::v2(a.center().x - w / 2.0, a.top() + 110.0), super::geom::v2(w, height))
     }
 
     /// Where a context menu opened with the keyboard appears: at the crosshair.
     pub(in crate::list) fn menu_anchor(&self) -> gpui::Point<gpui::Pixels> {
-        self.area.center().to_point()
+        self.paint.area.center().to_point()
     }
 }

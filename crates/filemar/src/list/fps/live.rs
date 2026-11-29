@@ -59,26 +59,26 @@ impl Fps {
         }
         let now = crate::anim::now();
         // The spots of a room built for other item indices stand for other files.
-        let room_fits = self.built.is_some_and(|b| vcx.core.content().accepts(b.0.index));
+        let room_fits = self.level.built.is_some_and(|b| vcx.core.content().accepts(b.0.index));
         for &i in applied.removed.iter().filter(|_| room_fits) {
-            let Some(s) = self.room.spot_of(i).map(|s| self.room.spots()[s]) else { continue };
+            let Some(s) = self.level.room.spot_of(i).map(|s| self.level.room.spots()[s]) else { continue };
             let art = super::art::class_index(self.class(&vcx.read(), i)) as u8;
-            let scale = self.sprites.iter().find(|d| d.item == Some(i)).map_or(tf::SPRITE_MIN, |d| d.scale);
-            let z = self.room.ground(s.x, s.y);
-            self.live.ghosts.push(Ghost { x: s.x, y: s.y, z, art, scale, start: now });
+            let scale = self.paint.sprites.iter().find(|d| d.item == Some(i)).map_or(tf::SPRITE_MIN, |d| d.scale);
+            let z = self.level.room.ground(s.x, s.y);
+            self.watch.live.ghosts.push(Ghost { x: s.x, y: s.y, z, art, scale, start: now });
         }
         for &i in &applied.added {
-            self.live.spawned.push((hash_name(vcx.core.listing().os_name(i)), now));
+            self.watch.live.spawned.push((hash_name(vcx.core.listing().os_name(i)), now));
         }
     }
 
     /// How far a new file has grown (1: fully).
     pub(super) fn spawn_scale(&self, vcx: &ViewRead<'_>, item: ItemIx, now: f64) -> f32 {
-        if self.live.spawned.is_empty() {
+        if self.watch.live.spawned.is_empty() {
             return 1.0;
         }
         let h = hash_name(vcx.core.listing().os_name(item));
-        match self.live.spawned.iter().rev().find(|s| s.0 == h) {
+        match self.watch.live.spawned.iter().rev().find(|s| s.0 == h) {
             Some(&(_, t)) => {
                 let k = ((now - t) as f32 / tf::SPAWN).clamp(0.0, 1.0);
                 1.0 - (1.0 - k) * (1.0 - k)
@@ -89,7 +89,7 @@ impl Fps {
 
     /// Adds the fading removed files to `sprites`; returns whether any still fades or grows.
     pub(super) fn ghosts(&mut self, now: f64, sprites: &mut Vec<SpriteDraw>) -> bool {
-        let live = &mut self.live;
+        let live = &mut self.watch.live;
         live.ghosts.retain(|g| ((now - g.start) as f32) < tf::FADE);
         live.spawned.retain(|s| ((now - s.1) as f32) < tf::SPAWN);
         for g in &live.ghosts {
@@ -111,7 +111,7 @@ impl Fps {
 
     /// The entry count of folder `item`, once read.
     pub(super) fn count(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<u32> {
-        let c = &self.counts;
+        let c = &self.watch.counts;
         let node = *c.nodes.get(vcx.core.listing().os_name(item))?;
         let n = &c.tree.as_deref()?.nodes()[node as usize];
         (n.kind == NodeKind::Folder { read: true }).then_some(n.entries)
@@ -119,7 +119,7 @@ impl Fps {
 
     /// Whether the counts of the shown folder are still being read.
     pub(super) fn counting(&self) -> bool {
-        self.counts.job.running()
+        self.watch.counts.job.running()
     }
 
     /// The opening's height of folder `item`'s door: taller for more entries.
@@ -136,13 +136,13 @@ impl Fps {
     /// Starts reading the subfolders' entry counts when the shown folder is read.
     pub(super) fn scan(&mut self, vcx: &mut ViewMut<'_>) {
         let generation = vcx.core.content().load_generation();
-        if self.counts.job.fits(generation) || vcx.is_loading() {
+        if self.watch.counts.job.fits(generation) || vcx.is_loading() {
             return;
         }
-        let mut job = std::mem::take(&mut self.counts.job);
+        let mut job = std::mem::take(&mut self.watch.counts.job);
         job.restart();
         job.set_source(Some(generation));
-        self.counts = Counts { job, ..Default::default() };
+        self.watch.counts = Counts { job, ..Default::default() };
         if vcx.in_search() || !vcx.core.place().kind().items_local() {
             return;
         }
@@ -158,7 +158,7 @@ impl Fps {
         if tops.is_empty() {
             return;
         }
-        let (_, control) = self.counts.job.start();
+        let (_, control) = self.watch.counts.job.start();
         let limits = Limits {
             levels: 1,
             files_per_dir: 0,
@@ -187,7 +187,7 @@ impl Fps {
         if generation != vcx.core.content().load_generation() {
             return;
         }
-        let c = &mut self.counts;
+        let c = &mut self.watch.counts;
         c.job.finish();
         c.nodes = names.into_iter().enumerate().map(|(node, name)| (name, node as u32)).collect();
         c.tree = Some(tree);
