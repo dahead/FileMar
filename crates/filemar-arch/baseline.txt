@@ -34,7 +34,7 @@ impl-outside filemar::FileList crates/filemar/src/list/drag.rs 4
 impl-outside filemar::FileList crates/filemar/src/list/filtering.rs 19
 impl-outside filemar::FileList crates/filemar/src/list/folder_sizes.rs 7
 impl-outside filemar::FileList crates/filemar/src/list/fps/list_view.rs 1
-impl-outside filemar::FileList crates/filemar/src/list/groups.rs 7
+impl-outside filemar::FileList crates/filemar/src/list/grouping/groups.rs 2
 impl-outside filemar::FileList crates/filemar/src/list/keys.rs 7
 impl-outside filemar::FileList crates/filemar/src/list/library/list_view.rs 1
 impl-outside filemar::FileList crates/filemar/src/list/links.rs 8
@@ -298,7 +298,7 @@ thread crates/filemar-fs/src/search/content.rs 1
 thread crates/filemar-fs/src/transfer/file_ops/count.rs 2
 type-fields filemar::Calendar 32
 type-fields filemar::Chrome 20
-type-fields filemar::FileList 38
+type-fields filemar::FileList 33
 type-fields filemar::FileOpsState 16
 type-fields filemar::Fps 35
 type-fields filemar::Library 24
@@ -312,7 +312,7 @@ type-fields filemar::Timeline 37
 type-fields filemar::list::plat::render::Scene 18
 type-methods filemar::Calendar 54
 type-methods filemar::Chrome 35
-type-methods filemar::FileList 335
+type-methods filemar::FileList 330
 type-methods filemar::Fps 101
 type-methods filemar::Library 68
 type-methods filemar::ListInfo 37

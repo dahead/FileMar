@@ -47,11 +47,11 @@ impl FileList {
                     *self.core.shown_mut().order_mut() = order;
                     let len = self.core.listing().len();
                     self.core.sel_mut().reset(len);
-                    let sort_now = self.core.shown().sort();
-                    let resort = sort != sort_now || folders != self.folders;
+                    let (sort_now, folders_now) = (self.core.shown().sort(), self.core.shown().folders());
+                    let resort = sort != sort_now || folders != folders_now;
                     if resort || (sizes && self.core.shown().sort().key == listing::SortKey::Size) {
                         let p = self.core.parts();
-                        listing::sort_indices(p.content.listing(), p.shown.order_mut(), sort_now, self.folders);
+                        listing::sort_indices(p.content.listing(), p.shown.order_mut(), sort_now, folders_now);
                     }
                     self.rebuild_view();
                     changed = true;

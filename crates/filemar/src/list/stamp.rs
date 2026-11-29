@@ -23,7 +23,7 @@ impl FileList {
         let b = &self.browsing;
         (self.is_loading(), b.is_reloading(), b.is_stale(), self.rename.is_some(), self.core.shown().show_hidden())
             .hash(&mut h);
-        (self.core.mode(), self.look.zoom, self.core.shown().sort(), self.group_by, b.error(), b.message())
+        (self.core.mode(), self.look.zoom, self.core.shown().sort(), self.grouping.by(), b.error(), b.message())
             .hash(&mut h);
         self.folder_view_state().hash(&mut h);
         b.disk().map(|d| (d.total, d.free)).hash(&mut h);

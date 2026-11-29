@@ -14,7 +14,7 @@ use crate::list::pointer::PointerState;
 use crate::list::receive::Async;
 use crate::theme::Palette;
 use filemar_core::settings::ViewMode;
-use filemar_fs::listing::{Listing, Selection, SortOrder};
+use filemar_fs::listing::{FolderPlacement, Listing, Selection, SortOrder};
 use filemar_fs::path::Place;
 use filemar_platform::ParentWindow;
 use gpui::FocusHandle;
@@ -53,6 +53,7 @@ impl ListCore {
         mode: ViewMode,
         sort: SortOrder,
         show_hidden: bool,
+        folders: FolderPlacement,
         async_tx: Sender<Async>,
         wake: Wake,
         focus: FocusHandle,
@@ -61,7 +62,7 @@ impl ListCore {
             folder: Place::default(),
             mode,
             content: Content::default(),
-            shown: Shown::new(sort, show_hidden),
+            shown: Shown::new(sort, show_hidden, folders),
             sel: Selection::default(),
             deep: DeepSelection::default(),
             viewport: Viewport::default(),

@@ -249,7 +249,7 @@ impl FileList {
     /// The list sorts or groups by tags.
     fn uses_tag_order(&self) -> bool {
         self.core.shown().sort().key == filemar_fs::listing::SortKey::Tags
-            || self.group_by == filemar_fs::listing::GroupBy::Tags
+            || self.grouping.by() == filemar_fs::listing::GroupBy::Tags
     }
 
     /// Follows a changed tag list (names, colors, order): masks and colors again.

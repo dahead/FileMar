@@ -70,7 +70,7 @@ impl FileList {
             self.compared = snapshot.compared;
             self.tagged = snapshot.tagged;
             self.core.viewport_mut().scroll_mut().reset_to = Some(snapshot.scroll);
-            if snapshot.sort != self.core.shown().sort() || snapshot.folders != self.folders {
+            if snapshot.sort != self.core.shown().sort() || snapshot.folders != self.core.shown().folders() {
                 self.resort();
             } else {
                 self.rebuild_view();
@@ -118,7 +118,7 @@ impl FileList {
             listing,
             order: std::mem::take(self.core.shown_mut().order_mut()),
             sort: self.core.shown().sort(),
-            folders: self.folders,
+            folders: self.core.shown().folders(),
             sel: std::mem::take(self.core.sel_mut()),
             scroll: self.core.viewport().scroll().offset,
             disk: self.browsing.disk(),
@@ -202,8 +202,8 @@ impl FileList {
             return;
         }
         let p = self.core.parts();
-        let sort = p.shown.sort();
-        let applied = p.content.apply_changes(p.shown.order_mut(), sort, self.folders, changes);
+        let (sort, folders) = (p.shown.sort(), p.shown.folders());
+        let applied = p.content.apply_changes(p.shown.order_mut(), sort, folders, changes);
         let len = self.core.listing().len();
         self.core.sel_mut().resize(len);
         for &i in applied.added.iter().filter(|&&i| self.core.listing().item(i).is_dir()) {
@@ -282,7 +282,7 @@ impl FileList {
                 self.core.place().clone(),
                 reader,
                 self.core.link().wake(),
-                keep.then_some((self.core.shown().sort(), self.folders)),
+                keep.then_some((self.core.shown().sort(), self.core.shown().folders())),
             )
         });
         self.browsing.start(loader, keep);

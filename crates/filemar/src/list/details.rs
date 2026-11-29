@@ -33,10 +33,7 @@ pub(super) fn paint(
         let rect = frame.screen_rect(frame.layout.item_rect(row));
         let st: ItemState = list.item_state(item, row);
         // Counted from the row's group, so every group starts with a plain row.
-        let start = match list.group_rows.partition_point(|&first| first as usize <= row) {
-            0 => 0,
-            g => list.group_rows[g - 1] as usize,
-        };
+        let start = list.grouping.group_start(row);
         let striped = stripes && (row - start) % 2 == 1;
         if striped {
             painter.rect(rect, 0.0, stripe);

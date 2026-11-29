@@ -60,7 +60,10 @@ impl FileList {
         self.reload_if_stale(cx);
         self.sync_cut(cx);
         self.sync_unreachable(cx);
-        self.sync_groups();
+        // The view changed to or from details: group or ungroup it.
+        if self.grouping.outdated(self.core.mode()) {
+            self.rebuild_view();
+        }
         self.leave_views(window, cx);
         self.paint_view(bounds, hitbox, window, cx);
     }
@@ -97,10 +100,16 @@ impl FileList {
                 }
                 columns::arrange(&mut self.views.classic.header, &self.look.columns, &self.look.widths, shown, avail);
                 Icons::ensure(cx);
-                if self.type_groups_stale(cx.global::<Icons>()) {
-                    cx.update_global::<Icons, _>(|icons, _| self.sync_type_groups(icons));
+                let (stamp, exts) = (self.core.content().index_stamp(), self.core.listing().extensions().len());
+                if self.grouping.types_stale(stamp, exts, cx.global::<Icons>().names_received()) {
+                    let listing = self.core.listing();
+                    let again =
+                        cx.update_global::<Icons, _>(|icons, _| self.grouping.sync_types(listing, stamp, icons));
+                    if again {
+                        self.rebuild_view();
+                    }
                 }
-                Layout::details(self.views.classic.header.total_width(), icon, self.group_rows())
+                Layout::details(self.views.classic.header.total_width(), icon, self.grouping.rows())
             }
             ViewMode::List => Layout::list(area.size(), icon),
             ViewMode::Tiles => Layout::tiles(area.size(), icon),
@@ -170,8 +179,12 @@ impl FileList {
                 pt.clipped(frame.clip, |pt| match self.core.mode() {
                     ViewMode::Details => {
                         details::paint(self, pt, &frame, &mut ic, icon, stripes);
-                        let palette = ic.palette;
-                        self.paint_group_heads(pt, &frame, ic.icons, palette);
+                        let (palette, width) = (ic.palette, self.views.classic.header.total_width());
+                        let icons = &mut *ic.icons;
+                        let list = &*self;
+                        list.grouping.paint_heads(pt, &frame, width, palette, |label, text| {
+                            list.group_label(label, icons, text)
+                        });
                     }
                     _ => grid::paint(self, pt, &frame, &mut ic, icon),
                 });

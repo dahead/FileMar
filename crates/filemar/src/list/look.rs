@@ -54,7 +54,7 @@ impl FileList {
             view: self.core.mode(),
             zoom: self.look.zoom,
             sort: self.core.shown().sort(),
-            group_by: self.group_by,
+            group_by: self.grouping.by(),
             columns: self.look.columns.clone(),
             widths: self.look.widths.clone(),
             timeline_unit: self.look.timeline_unit,
@@ -71,7 +71,7 @@ impl FileList {
         look.view == self.core.mode()
             && look.zoom == self.look.zoom
             && look.sort == self.core.shown().sort()
-            && look.group_by == self.group_by
+            && look.group_by == self.grouping.by()
             && look.columns == self.look.columns
             && look.widths == self.look.widths
             && look.timeline_unit == self.look.timeline_unit
@@ -81,7 +81,7 @@ impl FileList {
     /// builds the view.
     fn take_look(&mut self, look: Look) -> ViewMode {
         self.core.shown_mut().set_sort(look.sort);
-        self.group_by = look.group_by;
+        self.grouping.set_by(look.group_by);
         (self.look.zoom, self.look.columns, self.look.widths) = (look.zoom, look.columns, look.widths);
         self.look.timeline_unit = look.timeline_unit;
         look.view
@@ -172,8 +172,8 @@ impl FileList {
                 self.core.viewport_mut().scroll_mut().to_item = Some(item);
             }
         }
-        if look.group_by != before.group_by && look.group_by != self.group_by {
-            self.group_by = look.group_by;
+        if look.group_by != before.group_by && look.group_by != self.grouping.by() {
+            self.grouping.set_by(look.group_by);
             self.rebuild_view();
         }
         if look.sort != before.sort {
@@ -306,7 +306,7 @@ impl FileList {
 
     /// "Group by" of the shown folder.
     pub(crate) fn group_by(&self) -> filemar_fs::listing::GroupBy {
-        self.group_by
+        self.grouping.by()
     }
 
     /// Groups the details view by `by`.

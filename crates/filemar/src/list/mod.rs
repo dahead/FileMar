@@ -28,7 +28,7 @@ mod filtering;
 mod folder_sizes;
 mod geom;
 mod grid;
-mod groups;
+mod grouping;
 mod keys;
 mod layout;
 mod library;
@@ -78,7 +78,7 @@ pub(crate) use search::Scope;
 
 use crate::shared::Shared;
 use filemar_core::settings::ViewMode;
-use filemar_fs::listing::{FolderPlacement, SortOrder};
+use filemar_fs::listing::SortOrder;
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_fs::path::LocalPath;
 use filemar_platform::Location;
@@ -104,16 +104,8 @@ pub(crate) struct FileList {
     tagged: ItemVec<LocalPath>,
     /// The result a compare view shows (`compare_view.rs`).
     compared: compare_view::Compared,
-    /// "Group by" (the folder's look) and the groups of the view with their first rows.
-    group_by: filemar_fs::listing::GroupBy,
-    groups: Vec<filemar_fs::listing::GroupHead>,
-    /// Grouped by type: the group of each extension id and what it was made from (see `groups::type_groups_stale`).
-    type_groups: groups::TypeGroups,
-    group_rows: Arc<[u32]>,
-    /// The view was grouped when it was built (follows view changes).
-    grouped: bool,
-    /// Folders before or after the files (the setting, the same for every list).
-    folders: FolderPlacement,
+    /// "Group by" (the folder's look) and the groups of the shown items (`grouping/`).
+    grouping: grouping::Grouping,
     /// Zoom and columns of the shown folder's look (`look.rs`).
     look: look::LookState,
     /// The read of the folder, its status, the cache of recently shown folders (`browsing/`).
@@ -194,6 +186,7 @@ impl FileList {
                 defaults.view,
                 defaults.sort,
                 settings.show_hidden,
+                settings.folder_placement,
                 async_tx,
                 wake,
                 cx.focus_handle(),
@@ -203,13 +196,8 @@ impl FileList {
             trash: ItemVec::new(),
             tagged: ItemVec::new(),
             compared: Default::default(),
-            folders: settings.folder_placement,
-            group_by: defaults.group_by,
+            grouping: grouping::Grouping::new(defaults.group_by),
             look: look::LookState::new(defaults),
-            groups: Vec::new(),
-            type_groups: Default::default(),
-            group_rows: Arc::from(Vec::new()),
-            grouped: false,
             browsing: browsing::Browsing::new(),
             sized: Default::default(),
             media: Default::default(),
@@ -274,8 +262,8 @@ impl FileList {
             self.core.shown_mut().set_show_hidden(s.show_hidden);
             self.rebuild_view();
         }
-        if self.folders != s.folder_placement {
-            self.folders = s.folder_placement;
+        if self.core.shown().folders() != s.folder_placement {
+            self.core.shown_mut().set_folders(s.folder_placement);
             self.resort();
         }
         // A folder was colored (here, in the navigation pane, a tab or another window): its subfolders shown here
@@ -306,7 +294,7 @@ impl FileList {
             filemar_fs::listing::SortKey::Tags => self.tag_ranks(),
             _ => self.compare_ranks(),
         };
-        let (sort, folders) = (self.core.shown().sort(), self.folders);
+        let (sort, folders) = (self.core.shown().sort(), self.core.shown().folders());
         let p = self.core.parts();
         filemar_fs::listing::sort_indices_ranked(p.content.listing(), p.shown.order_mut(), sort, folders, &ranks);
         self.rebuild_view();
