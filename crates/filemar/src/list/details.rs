@@ -131,7 +131,7 @@ fn cell_text(
         Column::Accessed => format::date(list.core.listing().accessed(item), buf),
         Column::Changed => format::date(list.core.listing().changed(item), buf),
         Column::Size => {
-            if it.is_dir() && !list.folder_size_known(item) {
+            if it.is_dir() && !list.info().folder_size_known(item) {
                 list.buf.clear();
             } else {
                 format::size_kb(it.size, &mut list.buf);
@@ -159,7 +159,8 @@ fn cell_text(
             list.buf = text;
         }
         Column::Dimensions => {
-            let dimensions = list.media_info(item).and_then(|m| m.dimensions);
+            let dimensions =
+                list.annotations.facts().media(list.core.content().index_stamp(), item).and_then(|m| m.dimensions);
             list.buf.clear();
             if let Some((w, h)) = dimensions {
                 use std::fmt::Write as _;
@@ -167,7 +168,8 @@ fn cell_text(
             }
         }
         Column::Duration => {
-            let duration = list.media_info(item).and_then(|m| m.duration);
+            let duration =
+                list.annotations.facts().media(list.core.content().index_stamp(), item).and_then(|m| m.duration);
             list.buf.clear();
             if let Some(seconds) = duration {
                 filemar_fs::usage::format_duration(seconds, &mut list.buf);

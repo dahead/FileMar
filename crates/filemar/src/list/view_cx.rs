@@ -158,7 +158,7 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
 
     /// Whether the size of folder `item` was calculated.
     pub(super) fn folder_size_known(&self, item: ItemIx) -> bool {
-        self.info.folder_size_known(&self.core, item)
+        self.info.folder_size_known(item)
     }
 
     /// Number of folders whose size is known.

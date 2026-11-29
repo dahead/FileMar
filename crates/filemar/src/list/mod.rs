@@ -7,6 +7,7 @@
 #![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M7")]
 
 mod actions;
+mod annotations;
 mod browsing;
 pub(crate) use browsing::budget;
 mod built;
@@ -25,7 +26,6 @@ mod drag;
 mod events;
 pub(crate) use events::ListEvent;
 mod finding;
-mod folder_sizes;
 mod geom;
 mod grid;
 mod grouping;
@@ -38,7 +38,6 @@ mod loader;
 mod look;
 pub(crate) use look::FolderViewState;
 mod fps;
-mod media;
 mod metro;
 mod ops_api;
 mod paint;
@@ -105,9 +104,8 @@ pub(crate) struct FileList {
     look: look::LookState,
     /// The read of the folder, its status, the cache of recently shown folders (`browsing/`).
     browsing: browsing::Browsing,
-    sized: folder_sizes::SizedDirs,
-    /// Dimensions and durations read for the painted rows.
-    media: media::MediaView,
+    /// What the list knows about its items beside the listing: folder sizes, media facts (`annotations/`).
+    annotations: annotations::Annotations,
     /// Start renaming the reselected item (a new folder or file).
     rename_after_reselect: bool,
     colors: colors::FolderColorMap,
@@ -189,8 +187,7 @@ impl FileList {
             grouping: grouping::Grouping::new(defaults.group_by),
             look: look::LookState::new(defaults),
             browsing: browsing::Browsing::new(),
-            sized: Default::default(),
-            media: Default::default(),
+            annotations: Default::default(),
             rename_after_reselect: false,
             colors: Default::default(),
             locations: Shared::get(cx).locations().clone(),

@@ -65,7 +65,7 @@ impl FileList {
             self.core.content().load_generation(),
             self.core.listing().len(),
             self.core.listing().extensions().len(),
-            self.sized_count(),
+            self.annotations.facts().sized_count(),
         )
             .hash(&mut h);
         let trash = self.in_trash();
@@ -134,12 +134,13 @@ impl FileList {
 
     /// The largest size the Size column shows: files, and folders whose size was calculated.
     fn largest_size(&self) -> u64 {
+        let (facts, load) = (self.annotations.facts(), self.core.content().load_generation());
         self.core
             .listing()
             .ixs()
             .filter_map(|i| {
                 let it = self.core.listing().item(i);
-                (!it.is_dir() || self.folder_size_known(i)).then_some(it.size)
+                (!it.is_dir() || facts.size_known(load, i)).then_some(it.size)
             })
             .max()
             .unwrap_or(0)

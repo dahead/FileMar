@@ -2,13 +2,14 @@
 //! filter, messages. [`ListInfo`] borrows these parts of [`FileList`] for one view call; its fields are private, so a
 //! view reads them only through the named methods, never as whole structs.
 
+use super::annotations::Annotations;
 use super::browsing::Browsing;
 use super::core::BuiltStamp;
 use super::core::IndexStamp;
 use super::core::ListCore;
 use super::finding::Finding;
 use super::text::{Align, Painter, Size};
-use super::{FileList, Scope, colors, compare, compare_view, drag, folder_sizes, keys, look, tags, unreachable};
+use super::{FileList, Scope, colors, compare, compare_view, drag, keys, look, tags, unreachable};
 use super::{geom::Rect, geom::v2};
 use crate::icons::{ItemAt, LocalItem};
 use crate::theme::metrics as m;
@@ -39,7 +40,8 @@ pub(super) struct ListInfo<'a> {
     colors: &'a colors::FolderColorMap,
     tags: &'a tags::ItemTags,
     compared: &'a compare_view::Compared,
-    sized: &'a folder_sizes::SizedDirs,
+    /// Folder sizes and media facts.
+    annotations: &'a Annotations,
     /// The read, its error and message, the free space.
     browsing: &'a Browsing,
     type_ahead: &'a keys::TypeAhead,
@@ -71,7 +73,7 @@ macro_rules! list_info {
             &$list.colors,
             &$list.tags,
             &$list.compared,
-            &$list.sized,
+            &$list.annotations,
             &$list.browsing,
             &$list.type_ahead,
             &$list.look,
@@ -95,7 +97,7 @@ impl<'a> ListInfo<'a> {
         colors: &'a colors::FolderColorMap,
         tags: &'a tags::ItemTags,
         compared: &'a compare_view::Compared,
-        sized: &'a folder_sizes::SizedDirs,
+        annotations: &'a Annotations,
         browsing: &'a Browsing,
         type_ahead: &'a keys::TypeAhead,
         look: &'a look::LookState,
@@ -112,7 +114,7 @@ impl<'a> ListInfo<'a> {
             colors,
             tags,
             compared,
-            sized,
+            annotations,
             browsing,
             type_ahead,
             look,
@@ -295,13 +297,13 @@ impl<'a> ListInfo<'a> {
     }
 
     /// Whether the size of folder `item` was calculated (its size is then the total of its contents).
-    pub(super) fn folder_size_known(&self, core: &ListCore, item: ItemIx) -> bool {
-        self.sized.known(core.content().load_generation(), item)
+    pub(super) fn folder_size_known(&self, item: ItemIx) -> bool {
+        self.annotations.facts().size_known(self.index.load, item)
     }
 
     /// Number of folders whose size is known.
     pub(super) fn sized_count(&self) -> usize {
-        self.sized.count()
+        self.annotations.facts().sized_count()
     }
 
     /// The search box filters the shown items (its text in the folder scope, or a quick filter).

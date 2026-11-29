@@ -33,7 +33,7 @@ pub(super) enum Async {
     /// Media facts of items (what the indices mean, (item, facts)).
     Media(super::core::IndexStamp, Vec<(ItemIx, filemar_fs::usage::MediaInfo)>),
     /// Total size of a folder item.
-    FolderSize(super::folder_sizes::FolderSize),
+    FolderSize(super::annotations::FolderSize),
     /// The landscape's subfolder scan (load generation, tree, the FSN view's tags of its nodes).
     Scape(u64, std::sync::Arc<filemar_scenes::scape::Tree>, super::scape::NodeTags),
     /// The landscape's parent folder (load generation, hinterland).
@@ -130,7 +130,10 @@ impl FileList {
             Async::Changes(..) => {}
             Async::ResultsGone(stamp, gone) => self.remove_results(stamp, &gone),
             Async::FolderSize(size) => self.set_folder_size(size),
-            Async::Media(key, read) => self.set_media(key, read),
+            Async::Media(key, read) => {
+                let now = self.core.content().index_stamp();
+                self.annotations.facts_mut().set_media(key, now, self.core.listing(), read);
+            }
             Async::Scape(generation, tree, tags) => {
                 self.with_views(cx, |v, vcx, _| v.scape.set_tree(vcx, generation, tree, tags));
             }

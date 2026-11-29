@@ -8,5 +8,5 @@ mod shown;
 mod viewport;
 
 pub(crate) use content::ListingStamp;
-pub(in crate::list) use content::{BuiltStamp, IndexStamp, ItemRef, NamedRef};
+pub(in crate::list) use content::{BuiltStamp, Content, IndexStamp, ItemRef, NamedRef};
 pub(in crate::list) use list_core::ListCore;
