@@ -981,3 +981,16 @@ Windows VM for the items marked (W).
     music – **the values appear for the visible rows**; scroll – **the next rows get theirs**; F5 – **read again,
     no stale values** (W).
   - [ ] The landscape (3D) after Calculate folder sizes – **the folders' blocks take their totals**.
+- `CutMarks`, `CompareMarks`, `ComparedView` (M7e2, `7b43c87d`): cut items, the compare marks, the compare view:
+  - [ ] Ctrl+X on some items – **faded**; in the other half of a split view showing the same folder – **faded
+    there too**; paste elsewhere or Esc on the clipboard – **no longer faded**; cut among search hits – **the hits
+    faded** (W).
+  - [ ] View → Compare the two lists: **bars and badges at the differing items, same items faded, totals in the
+    status bar**; the compare chips (only here, newer, older, different, hide same) – **only those shown, the chips
+    count what they hide**; sort by the compare column; Next / previous difference; Select differences; the compare
+    off – **every item back**.
+  - [ ] Compare by contents: **the progress in the status bar**, then the totals; a large folder unloaded in a
+    background tab while comparing – **no stale marks when shown again**.
+  - [ ] Compare files → Details…: the compare view with Hash column, grouped by duplicate group; Compute checksums –
+    **the Checksum column fills, progress shown**; Copy / Export as .txt – **with the checksums**; to another folder
+    and Back – **the checksums still there**; delete a duplicate – **it leaves the view** (W).

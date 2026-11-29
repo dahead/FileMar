@@ -16,15 +16,13 @@ measured at commit `0d0e358e` (2026-11-28).
 | M4 | platform and remote adapters | done 2026-11-28 | `done-arch-adapters` | (a) `9a9afe12`, (b) `7c7aca05`, (c) `31a62317`, (d) `6ce2e7d8` |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | done 2026-11-28 | `done-arch-app-base` | (0a) `55b9b9a8`, (0b) `b94738e5`, (0c) `afc27aa0`, (0d) `672c28b0`, (0e) `19971134`; (a) `a387a7a0`; (b) in (0a); (c) `1cd85f2d`; (d) `ba197c53`; (e) `11be69c8` |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | done 2026-11-28 | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770`, (f) `7eb44013`, `7637c4ad`, (g) `dd968dc5`, `af2fc474`, `08b46f32`, `7feda893`, (h) `36038f52`, (i) `976c0e6b`, `6cdc86ff`, (j) `7f21d6b2`, (k) `8f9f8fc6`, `7c94f57c`, (l) `c4285ed0`, `e8591329`, (m) `f3a2c720`, `c63d5bd0`, (n) `db9dd0b2`, `123b3c89`, (o) `9767eded`, `91eaac9d`, `957b12da`, (p) `609d70dc`, `b7306483`, (q) `a3044045`, `f74a1ba4`, (r) `62f6acf0`, `9ff603b2`, (s) `e592eef8`, (s1) `1a5237ce`, (s2) `b334b246`, `9cd2d029`, (s3) `bbe0ab91`, (s4, s6) `8ae19108`, (s5) `486ac1c2` |
-| M7 | the file list: timing harness, ListCore, FileList, the eight views | open | `done-arch-list` | notify mode proven (no commit of its own), (h0) `15a50908`, (a0) `55d27e60` (its timing accepted; the list's comparison identical), the pending press's fix `d36919f5`, (a) `70cf1066`, (b) `f78db882` (accepted: its total's watcher batch 100k did not come from (b), part E), (c) `359e037f`, (d) `c51390c1`, (e1) `d29fd247` |
+| M7 | the file list: timing harness, ListCore, FileList, the eight views | open | `done-arch-list` | notify mode proven (no commit of its own), (h0) `15a50908`, (a0) `55d27e60` (its timing accepted; the list's comparison identical), the pending press's fix `d36919f5`, (a) `70cf1066`, (b) `f78db882` (accepted: its total's watcher batch 100k did not come from (b), part E), (c) `359e037f`, (d) `c51390c1`, (e1) `d29fd247`, (e2) `7b43c87d` |
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M7 (e2) `Marks`, the second part of `Annotations`, designed, to be built. The list's comparison harness has its virtual clock
-since (a); first person and platformer join the comparisons from their substeps on. Every M7 substep: the timing harness before and after,
-paired (ABBA, six rounds), and against the start of M7 (h0's libraries with the same tool source: stop above 10 % in
-any case, above 5 % in a target case, the watcher batch only reported); a comparison harness in the notify mode for the list and each view. Each finished substep adds its commit here and
-lowers the baseline.
+Where to pick up: M7 (e3), the next part of `Annotations` (`PlaceItems`), to be designed. Since (e2) there are no
+tests, no gate and no architecture check (decisions during M7e2): every substep is designed into this document, built
+and committed. Each finished substep adds its commit here.
 
 Decisions of the approval (2026-11-28):
 - Crate splits: filemar-fs, filemar-scenes, filemar-term, and the translation runtime into filemar-i18n.
@@ -152,6 +150,20 @@ Decisions after M7b (2026-11-29):
 - For the rest of M7 the watcher batch is out of the stop rule against h0: its number is still measured and recorded
   with each substep's total, but it does not stop the work; it is its own item after M7. The stop rule of the paired
   comparison against the substep before (5 %) still covers it.
+
+Decisions during M7e2 (2026-11-29):
+- When the paired comparison's two timing binaries are byte for byte the same (a substep that changes only the app),
+  its cases above 5 % are noise of the same program: they are recorded, not measured again alone. That timing says
+  nothing about the substep itself; the app's own hot paths (painting the rows, rebuilding the shown order) are not
+  measured by the timing harness.
+- From (e2) on no tests are run any more: no comparison harness, no timing harness, no sensitivity variants (the
+  user, 2026-11-29: the testing took most of the time). Each substep is designed, built and committed through the
+  gate (`scripts/gate.sh`: clippy, rustfmt, the i18n and architecture checks, a build); the test plan's items stay
+  for the user's manual tests.
+- After (e2) the gate (`scripts/gate.sh`) and the architecture check (`crates/filemar-arch` with its rules and
+  baseline) were deleted (the user, 2026-11-29): nothing runs before a commit any more. The rules of part C stay the
+  target of the migration, but no tool enforces or counts them; what this document says about the check, the
+  baseline and the gate below records how the steps up to (e2) were done.
 
 ## Principles (normative)
 

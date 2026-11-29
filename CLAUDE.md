@@ -32,10 +32,6 @@ cargo run -p filemar-i18n -- update           # extract new message ids into fil
 cargo run -p filemar-i18n -- status           # how many ids each language has translated
 cargo run -p filemar-i18n -- check            # fails on an id without English text; warns: unused ids, no German text
 cargo run -p filemar-i18n -- new <code> <name> "<plural forms>"   # new language, copied from English, fuzzy
-cargo run -p filemar-arch -- check            # architecture rules (crates/filemar-arch/rules.txt) against the baseline
-cargo run -p filemar-arch -- baseline         # rewrite the baseline after findings went away (it never raises a count)
-cargo run -p filemar-arch -- baseline --accept "<reason>"   # re-keyed findings only: refuses a rising total, logs the use
-cargo run -p filemar-arch -- report           # sizes, spread impls, cycles, the largest types
 cargo build --release -p filemar-timing && scripts/sandbox.sh -- target/release/filemar-timing run   # list timings
 target/release/filemar-timing compare --before b1.tsv .. --after a1.tsv ..   # paired (ABBA); exit 1: > 5 % slower
 # --total: against M7's start, 10 % (5 % for the target cases); cases under --floor (0.1 ms) never fail
@@ -47,11 +43,8 @@ $env:CARGO_FEATURE_PURE=1; cargo clippy --lib --target x86_64-unknown-linux-gnu 
 CARGO_FEATURE_PURE=1 cargo clippy --target x86_64-pc-windows-msvc -p filemar-platform --no-default-features
 ```
 
-- There are no tests or benchmarks: they, the self-test and the scripts' test steps were removed on purpose.
-  The gate before every commit is `scripts/gate.sh` (Linux): clippy on the workspace with `-D warnings`, the rustfmt
-  check of every crate, `filemar-i18n -- check`, `filemar-arch -- check` and a build, stopping at the first failure;
-  `scripts/gate.sh "<message>"` then commits what is staged and pushes to `origin` and `forgejo`, only when all
-  passed. A finding the arch check reports as lowered goes out of the baseline in the same commit (`-- baseline`).
+- There are no tests or benchmarks: they, the self-test and the scripts' test steps were removed on purpose. There
+  is no gate and no architecture check either: nothing has to run before a commit.
 - Workspace lints (`[workspace.lints]`, every crate has `[lints] workspace = true`): `unreachable_pub`,
   `clippy::multiple_inherent_impl`, `partial_pub_fields`, `allow_attributes_without_reason`, `print_stderr`. Every
   `#[allow]`/`#[expect]` gives a `reason`; modules not migrated yet allow the others with
@@ -117,9 +110,6 @@ Crates under `crates/`:
   with the `RootEntries` port the app implements), the timeline's skyline (`timeline`), metro, first person (`fps`),
   platformer (`plat`), space, calendar, library, and each view's saved preferences as plain records. Folder colors
   and tags come in from the app as data.
-- `filemar-arch` (tool, `syn`): the architecture check; `rules.txt` holds the limits, crate edges, the app's layers,
-  allowed statics and thread places, exceptions and clean areas; `baseline.txt` the findings that existed when it was
-  written (`<kind> <key> <count>`).
 - `filemar-timing` (tool, fs and scenes only): the timing harness of the list's hot paths and the views' table
   builds over synthetic in-memory listings (10k, 100k, 1M items); before and after a change run alternately, ABBA,
   and a case's change is the median of the pairs' ratios, since the laptop drifts by more than 5 % over minutes.
@@ -194,7 +184,7 @@ Crates under `crates/`:
   The platform's diagnostics reach it through the `DiagnosticSink` installed at the start.
 - Shared state lives in GPUI globals (`Shared`, `Keymap`, `Operations`, `Icons`). A process-wide `static` only
   where a worker thread or code before GPUI runs must reach it, or as a UI-thread-only cache read in paint code that
-  has no context (written on the UI thread only); each is on the arch check's `static` allow list with its reason.
+  has no context (written on the UI thread only); each with a comment giving its reason.
 - The platform only through `filemar_platform::current()`; no fields or parameters carry it in the app crate.
 - Keys are matched as `keys::Key` (`Key::of(keystroke)`), never by GPUI's key strings.
 - Animations go through `anim::request_frame` (only while animating), looping indicators through `anim::looping`;

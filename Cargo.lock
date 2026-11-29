@@ -2109,14 +2109,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "filemar-arch"
-version = "0.1.13"
-dependencies = [
- "proc-macro2",
- "syn 2.0.119",
-]
-
-[[package]]
 name = "filemar-core"
 version = "0.1.13"
 dependencies = [
