@@ -994,3 +994,9 @@ Windows VM for the items marked (W).
   - [ ] Compare files → Details…: the compare view with Hash column, grouped by duplicate group; Compute checksums –
     **the Checksum column fills, progress shown**; Copy / Export as .txt – **with the checksums**; to another folder
     and Back – **the checksums still there**; delete a duplicate – **it leaves the view** (W).
+- `PlaceItems` (M7e3, `ed03adb3`): the drives' labels, unreachable network drives, the cloud Status column:
+  - [ ] This PC – **the drives shown with their labels** ("Data (/dev/sda1)"); sort by name – **sorted as before**.
+  - [ ] A mounted network drive whose server goes away – **grayed out with a red cross in This PC** after the next
+    network check; the server back – **normal again**.
+  - [ ] Details in a OneDrive folder – **the Status column shown**; to a folder outside – **no Status column**; back –
+    **shown again** (W).

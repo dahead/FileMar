@@ -23,11 +23,11 @@ are no tests.
 | M4 | platform and remote adapters | done 2026-11-28 | `done-arch-adapters` | (a) `9a9afe12`, (b) `7c7aca05`, (c) `31a62317`, (d) `6ce2e7d8` |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | done 2026-11-28 | `done-arch-app-base` | (0a) `55b9b9a8`, (0b) `b94738e5`, (0c) `afc27aa0`, (0d) `672c28b0`, (0e) `19971134`; (a) `a387a7a0`; (b) in (0a); (c) `1cd85f2d`; (d) `ba197c53`; (e) `11be69c8` |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | done 2026-11-28 | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770`, (f) `7eb44013`, `7637c4ad`, (g) `dd968dc5`, `af2fc474`, `08b46f32`, `7feda893`, (h) `36038f52`, (i) `976c0e6b`, `6cdc86ff`, (j) `7f21d6b2`, (k) `8f9f8fc6`, `7c94f57c`, (l) `c4285ed0`, `e8591329`, (m) `f3a2c720`, `c63d5bd0`, (n) `db9dd0b2`, `123b3c89`, (o) `9767eded`, `91eaac9d`, `957b12da`, (p) `609d70dc`, `b7306483`, (q) `a3044045`, `f74a1ba4`, (r) `62f6acf0`, `9ff603b2`, (s) `e592eef8`, (s1) `1a5237ce`, (s2) `b334b246`, `9cd2d029`, (s3) `bbe0ab91`, (s4, s6) `8ae19108`, (s5) `486ac1c2` |
-| M7 | the file list: ListCore, FileList, the eight views | open | `done-arch-list` | (h0) `15a50908`, (a0) `55d27e60`, the pending press's fix `d36919f5`, (a) `70cf1066`, (b) `f78db882`, (c) `359e037f`, (d) `c51390c1`, (e1) `d29fd247`, (e2) `7b43c87d` |
+| M7 | the file list: ListCore, FileList, the eight views | open | `done-arch-list` | (h0) `15a50908`, (a0) `55d27e60`, the pending press's fix `d36919f5`, (a) `70cf1066`, (b) `f78db882`, (c) `359e037f`, (d) `c51390c1`, (e1) `d29fd247`, (e2) `7b43c87d`, (e3) `ed03adb3` |
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M7 (e3), the next part of `Annotations` (`PlaceItems`), to be designed. Each substep is designed
+Where to pick up: M7 (e4), the next part of `Annotations` (`VirtualItems`), to be designed. Each substep is designed
 into this document, built and committed; each finished substep adds its commit here.
 
 Decisions of the approval (2026-11-28):
