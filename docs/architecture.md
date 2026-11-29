@@ -20,7 +20,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M7 (e) `Annotations`, its first part `ItemFacts` (design first, like (a) to (d)). The list's comparison harness has its virtual clock
+Where to pick up: M7 (e) `Annotations`, its first part `ItemFacts`, designed, to be built. The list's comparison harness has its virtual clock
 since (a); first person and platformer join the comparisons from their substeps on. Every M7 substep: the timing harness before and after,
 paired (ABBA, six rounds), and against the start of M7 (h0's libraries with the same tool source: stop above 10 % in
 any case, above 5 % in a target case, the watcher batch only reported); a comparison harness in the notify mode for the list and each view. Each finished substep adds its commit here and
@@ -1947,6 +1947,40 @@ values in the same order (`FindState::stamp`, `Results::stamp`). Order of effect
 `FileList` 33 → 30 fields, 330 → 327 methods, 59 → 55 in its `object-with-children` count; the mixed fields of
 `FindState` (5) and `Results` (10); `ListInfo` 16 → 15 fields; `FileList`'s impls in the four files 46 → 43,
 re-keyed under `finding/` (`baseline --accept`, logged in part D); the `list` cycle 43 → 41.
+
+M7 (e1) `ItemFacts`, design (2026-11-29). Findings: the facts read per item beside the listing are two fields of
+`FileList` (`sized`, the calculated folder sizes with their running calculation; `media`, the dimensions and durations
+read for the painted rows with their worker) and eleven of its methods in `folder_sizes.rs` (7) and `media.rs` (4).
+Outside the two files the folder sizes are read through `ListInfo` (`folder_size_known`, `sized_count`: the details
+view's Size column, its auto width, the landscape's scene), carried over at a read's end (`browsing/read.rs`) and
+stopped at an unload (`browsing/budget.rs`); the media facts are read by the details view's cells. Built as:
+- A folder `list/annotations/` (`mod.rs` a facade), like `list/finding/`. `state.rs` holds the aggregate
+  `Annotations`, at first with one part, and the routes of the changes that concern its parts: `facts`/`facts_mut`;
+  `replaced(old, content)` (a read replaced the items: the calculated folder sizes go over to the same names, answering
+  whether there were any); `unload` (the memory budget dropped the items: the calculation stops). Each later part of
+  (e) joins it as a field and joins the routes that concern it (the compare marks the unload, for example).
+- `facts.rs`: `ItemFacts` with private fields (`sizes`: the load the sizes belong to, the folders whose size is known,
+  the running calculation's `Control`; `media`: the index stamp the facts were read for, the facts, the items asked
+  for, the worker's channel) and its methods: for the folder sizes `size_known(load, item)`, `sized_count`,
+  `start_sizes(control)` (a running calculation stops), `stop_sizes`, `sized(load, item)` (a folder's size arrived; a
+  set of another load starts over), `carry(old, content)`; for the media facts `media(now, item)` (only while `now` is
+  the stamp they were read for), `ask_media(now)` (another stamp drops the facts and the asked items), `wants_media(item)`
+  (not asked for yet: now it is), `send_media(job, sender)` (starts the worker again when it ended, as today),
+  `set_media(key, now, listing, read)`. The free function `carry_sizes` and the worker's job type move there too.
+- `folder_sizes.rs` and `media.rs` move into the folder (git mv) and keep `FileList`'s coordinating methods:
+  `shows_folders`, `calculate_folder_sizes`, `set_folder_size` (a reload's folder found by name, sorted again by size)
+  and `request_media` (the painted rows, the details view's columns, the items' paths). `cancel_folder_sizes`,
+  `carry_folder_sizes`, `sized_count`, `folder_size_known`, `media_info`, `start_media_worker` and `set_media` go: their
+  callers use the parts, and `receive` hands the media facts to `ItemFacts::set_media`.
+- `ListInfo` takes `&Annotations` instead of the folder sizes (as many fields as before); `folder_size_known(item)`
+  takes the load from its index stamp instead of taking the core, and `media_info(item)` joins it.
+Changes in behavior: none intended; no data layout changes. Order of effects: unchanged; the listing's version is
+still bumped only when sizes are carried over. Expected findings: `FileList` 30 → 29 fields and 327 → 320 methods;
+its impls in the two files 11 → 4, re-keyed under `annotations/` (`baseline --accept`); the `list` cycle counts the
+folder as one module. The list's comparison harness (notify mode, `noreceive` variant) gets two steps in its
+throwaway source, used on both sides: "Calculate folder sizes" and showing or hiding the Dimensions or Duration
+column, and its `.png` files get a PNG header with random dimensions, so the facts are painted. The timing harness
+paired and against h0 (the watcher batch only reported). Test plan: section 32.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
