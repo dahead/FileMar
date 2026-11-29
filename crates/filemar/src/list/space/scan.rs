@@ -52,7 +52,7 @@ impl Space {
         sc.set_source(Some(Source::Disk { refreshes }));
         let (id, control) = sc.start();
         let (send, reader) = (vcx.core.link().sender(), filemar_platform::current().dir_reader());
-        let _ = crate::worker::start("self-scan", move || {
+        let _ = crate::worker::start("space-scan", move || {
             let mut progress = |p| send(Async::Space(id, SpaceMsg::Progress(p)));
             if let Ok(tree) = usage::scan_usage(&root, reader.as_ref(), &control, &mut progress) {
                 send(Async::Space(id, SpaceMsg::Done(Arc::new(tree))));
