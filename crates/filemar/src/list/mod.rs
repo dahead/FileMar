@@ -57,7 +57,6 @@ mod tags;
 mod text;
 mod timeline;
 mod trash;
-mod unreachable;
 mod view;
 mod view_cx;
 mod view_states;
@@ -72,23 +71,20 @@ use filemar_core::settings::ViewMode;
 use filemar_fs::listing::SortOrder;
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_fs::path::LocalPath;
-use filemar_platform::Location;
 use futures::StreamExt as _;
 use gpui::{Context, FocusHandle, Task};
 use loader::Wake;
 use receive::Async;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
-use std::sync::{Arc, OnceLock};
 
 pub(crate) struct FileList {
     /// What the views read and change (`core.rs`).
     core: core::ListCore,
     /// The views left since the last paint, one bit each (`view.rs`).
     left: u16,
-    /// Display names by item name in This PC ("Data (/dev/sda1)" for `/mnt/data`), from its last read.
-    labels: Vec<(String, String)>,
     /// In the trash: each item's id, original place and real path, by item index (from its last read).
     trash: ItemVec<filemar_platform::TrashEntry>,
     /// In a tag view or a compare view: each item's real path, by item index (from its last read).
@@ -99,15 +95,12 @@ pub(crate) struct FileList {
     look: look::LookState,
     /// The read of the folder, its status, the cache of recently shown folders (`browsing/`).
     browsing: browsing::Browsing,
-    /// What the list knows about its items beside the listing: folder sizes, media facts (`annotations/`).
+    /// What the list knows about its items beside the listing: folder sizes, media facts, the cut and compare
+    /// marks, the compare view, the place's labels, unreachable drives and cloud state (`annotations/`).
     annotations: annotations::Annotations,
     /// Start renaming the reselected item (a new folder or file).
     rename_after_reselect: bool,
     colors: colors::FolderColorMap,
-    locations: Arc<OnceLock<Vec<Location>>>,
-    net: crate::network::NetHandle,
-    /// Whether the folder shows the Status column, and the cloud folders' version that was decided with.
-    cloud: Option<(bool, u64)>,
     /// Tags of the shown items (`tags.rs`).
     tags: tags::ItemTags,
     /// Totals of the selection and the compare marks, counted once per change.
@@ -116,7 +109,6 @@ pub(crate) struct FileList {
     drop_folder: Option<PathBuf>,
     /// The GPUI drag of this list's selection (`crate::drop`).
     file_drag: crate::drop::FileDrag,
-    unreachable: unreachable::Unreachable,
     type_ahead: keys::TypeAhead,
     rename: Option<rename::Rename>,
     /// The drawn views' states, made on first use.
@@ -172,23 +164,21 @@ impl FileList {
                 cx.focus_handle(),
             ),
             left: 0,
-            labels: Vec::new(),
             trash: ItemVec::new(),
             tagged: ItemVec::new(),
             grouping: grouping::Grouping::new(defaults.group_by),
             look: look::LookState::new(defaults),
             browsing: browsing::Browsing::new(),
-            annotations: Default::default(),
+            annotations: annotations::Annotations::new(
+                Shared::get(cx).locations().clone(),
+                Shared::get(cx).network().handle(),
+            ),
             rename_after_reselect: false,
             colors: Default::default(),
-            locations: Shared::get(cx).locations().clone(),
-            net: Shared::get(cx).network().handle(),
-            cloud: None,
             tags: tags::ItemTags::default(),
             summaries: Default::default(),
             drop_folder: None,
             file_drag: crate::drop::FileDrag::new(),
-            unreachable: Default::default(),
             type_ahead: Default::default(),
             rename: None,
             views: Default::default(),

@@ -59,7 +59,8 @@ impl FileList {
         self.browsing.mark_shown();
         self.reload_if_stale(cx);
         self.sync_cut(cx);
-        self.sync_unreachable(cx);
+        let network = Shared::get(cx).network().snapshot();
+        self.annotations.places_mut().sync_unreachable(&self.core, &network);
         // The view changed to or from details: group or ungroup it.
         if self.grouping.outdated(self.core.mode()) {
             self.rebuild_view();
@@ -83,7 +84,7 @@ impl FileList {
         let layout = match self.core.mode() {
             ViewMode::Details => {
                 let shown = columns::Shown {
-                    cloud: self.is_cloud(),
+                    cloud: self.annotations.places_mut().is_cloud(self.core.folder()),
                     search: self.search_scope(),
                     trash: self.in_trash(),
                     tagged: self.in_tag_view() || self.in_compare_view(),

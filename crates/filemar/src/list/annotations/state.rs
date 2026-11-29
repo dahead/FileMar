@@ -4,11 +4,14 @@ use super::compare_marks::CompareMarks;
 use super::compared::ComparedView;
 use super::cut::CutMarks;
 use super::facts::ItemFacts;
+use super::places::PlaceItems;
 use crate::list::core::Content;
+use crate::network::NetHandle;
 use filemar_fs::listing::Listing;
+use filemar_platform::Location;
+use std::sync::{Arc, OnceLock};
 
 /// The annotation parts of one list; no state of its own.
-#[derive(Default)]
 pub(in crate::list) struct Annotations {
     /// Calculated folder sizes and media facts.
     facts: ItemFacts,
@@ -18,9 +21,21 @@ pub(in crate::list) struct Annotations {
     compare: CompareMarks,
     /// The result a compare view shows and its checksums.
     compared: ComparedView,
+    /// The place's labels, the unreachable drives and the cloud state.
+    places: PlaceItems,
 }
 
 impl Annotations {
+    pub(in crate::list) fn new(locations: Arc<OnceLock<Vec<Location>>>, net: NetHandle) -> Self {
+        Annotations {
+            facts: ItemFacts::default(),
+            cut: CutMarks::default(),
+            compare: CompareMarks::default(),
+            compared: ComparedView::default(),
+            places: PlaceItems::new(locations, net),
+        }
+    }
+
     pub(in crate::list) fn facts(&self) -> &ItemFacts {
         &self.facts
     }
@@ -51,6 +66,14 @@ impl Annotations {
 
     pub(in crate::list) fn compared_mut(&mut self) -> &mut ComparedView {
         &mut self.compared
+    }
+
+    pub(in crate::list) fn places(&self) -> &PlaceItems {
+        &self.places
+    }
+
+    pub(in crate::list) fn places_mut(&mut self) -> &mut PlaceItems {
+        &mut self.places
     }
 
     /// A read replaced the items `old` by the content's: the calculated folder sizes go over to the same names.

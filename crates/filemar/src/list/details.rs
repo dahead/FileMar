@@ -26,7 +26,7 @@ pub(super) fn paint(
     let p = ic.palette;
     let stripe = paint::stripe(p);
     let cols = std::mem::take(&mut list.views.classic.header.cols);
-    let cloud = list.is_cloud();
+    let cloud = list.annotations.places_mut().is_cloud(list.core.folder());
     let rows = frame.layout.visible(frame.viewport, list.core.shown().view().len());
     for row in rows.clone() {
         let item = list.core.shown().view()[row];

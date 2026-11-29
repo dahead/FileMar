@@ -1,5 +1,4 @@
-//! The folder colors and place icons of the shown folder's subfolders, and whether the folder lies in a cloud folder
-//! with sync attributes (the Status column).
+//! The folder colors and place icons of the shown folder's subfolders.
 
 use super::FileList;
 use super::core::IndexStamp;
@@ -86,24 +85,5 @@ impl FileList {
                 self.colors.items.insert(i, *color);
             }
         }
-    }
-
-    /// Whether the folder lies in a cloud folder with sync attributes (Cloud Files API): the status column is shown
-    /// there (not in a Nextcloud folder on Linux, whose files carry no sync state).
-    pub(super) fn is_cloud(&mut self) -> bool {
-        // The monitor's cloud folders once it has looked (sync clients set up later included), else the ones read
-        // at start.
-        let net = self.net.snapshot();
-        let version = if net.ready { net.cloud_version } else { 0 };
-        if let Some((cloud, v)) = self.cloud
-            && v == version
-        {
-            return cloud;
-        }
-        let Some(locations) = (if net.ready { Some(&net.cloud) } else { self.locations.get() }) else { return false };
-        let case = filemar_platform::current().path_case();
-        let cloud = locations.iter().any(|l| l.sync_state && case.is_under(self.core.folder(), &l.path));
-        self.cloud = Some((cloud, version));
-        cloud
     }
 }

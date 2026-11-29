@@ -142,7 +142,7 @@ pub(super) fn icon(
                 painter.rect(target, 0.0, faded(under, 1.0 - opacity));
             }
             if list.is_unreachable(item) {
-                super::unreachable::mark(painter, target);
+                super::annotations::unreachable_mark(painter, target);
             }
             if it.is_link() {
                 link_mark(painter, target, c.palette);
@@ -159,7 +159,7 @@ pub(super) fn icon(
             fallback(painter, rect, size, it.is_dir(), folder, c.palette.text_tertiary, opacity);
             let target = Rect::from_center_size(rect.center(), v2(size, size));
             if list.is_unreachable(item) {
-                super::unreachable::mark(painter, target);
+                super::annotations::unreachable_mark(painter, target);
             }
             if it.is_link() {
                 link_mark(painter, target, c.palette);

@@ -56,7 +56,7 @@ impl FileList {
                     self.rebuild_view();
                     changed = true;
                 }
-                Msg::Labels(labels) => self.labels = labels,
+                Msg::Labels(labels) => self.annotations.places_mut().set_labels(labels),
                 // Like the paths below: the old entries stay with the old items until the new listing comes.
                 Msg::Trash(entries) => match held(&mut self.browsing) {
                     Some(loader) => loader.hold_trash(entries),

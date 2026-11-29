@@ -9,7 +9,7 @@ use super::core::IndexStamp;
 use super::core::ListCore;
 use super::finding::Finding;
 use super::text::{Align, Painter, Size};
-use super::{FileList, Scope, colors, keys, look, tags, unreachable};
+use super::{FileList, Scope, colors, keys, look, tags};
 use super::{geom::Rect, geom::v2};
 use crate::icons::{ItemAt, LocalItem};
 use crate::theme::metrics as m;
@@ -29,15 +29,13 @@ use std::path::PathBuf;
 
 #[derive(Clone, Copy)]
 pub(super) struct ListInfo<'a> {
-    labels: &'a [(String, String)],
     trash: &'a ItemVec<TrashEntry>,
     tagged: &'a ItemVec<LocalPath>,
     /// The search box and the search results.
     finding: &'a Finding,
-    unreachable: &'a unreachable::Unreachable,
     colors: &'a colors::FolderColorMap,
     tags: &'a tags::ItemTags,
-    /// Folder sizes and media facts.
+    /// Folder sizes, media facts, the marks, the compare view and the place's facts.
     annotations: &'a Annotations,
     /// The read, its error and message, the free space.
     browsing: &'a Browsing,
@@ -60,11 +58,9 @@ impl FileList {
 macro_rules! list_info {
     ($list:expr) => {
         $crate::list::list_info::ListInfo::new(
-            &$list.labels,
             &$list.trash,
             &$list.tagged,
             &$list.finding,
-            &$list.unreachable,
             &$list.colors,
             &$list.tags,
             &$list.annotations,
@@ -81,11 +77,9 @@ impl<'a> ListInfo<'a> {
     #[allow(clippy::too_many_arguments, reason = "the constructor takes each of the list's read-only facts once")]
     #[inline]
     pub(super) fn new(
-        labels: &'a [(String, String)],
         trash: &'a ItemVec<TrashEntry>,
         tagged: &'a ItemVec<LocalPath>,
         finding: &'a Finding,
-        unreachable: &'a unreachable::Unreachable,
         colors: &'a colors::FolderColorMap,
         tags: &'a tags::ItemTags,
         annotations: &'a Annotations,
@@ -94,20 +88,7 @@ impl<'a> ListInfo<'a> {
         look: &'a look::LookState,
         index: IndexStamp,
     ) -> Self {
-        ListInfo {
-            labels,
-            trash,
-            tagged,
-            finding,
-            unreachable,
-            colors,
-            tags,
-            annotations,
-            browsing,
-            type_ahead,
-            look,
-            index,
-        }
+        ListInfo { trash, tagged, finding, colors, tags, annotations, browsing, type_ahead, look, index }
     }
 
     #[inline]
@@ -120,11 +101,7 @@ impl<'a> ListInfo<'a> {
     where
         'a: 'b,
     {
-        let name = core.listing().name(item);
-        if self.labels.is_empty() || !core.place().kind().is_this_pc() {
-            return name;
-        }
-        self.labels.iter().find(|(n, _)| n == name).map_or(name, |(_, label)| label)
+        self.annotations.places().display_name(core, item)
     }
 
     /// The trash entry of item `i` (only while the trash is shown).
@@ -210,7 +187,7 @@ impl<'a> ListInfo<'a> {
 
     /// A network drive of This PC that does not answer.
     pub(super) fn is_unreachable(&self, item: ItemIx) -> bool {
-        self.unreachable.contains(item)
+        self.annotations.places().is_unreachable(item)
     }
 
     /// The compare marks, while their item indices still mean the shown items (a change in place keeps them until
@@ -228,7 +205,7 @@ impl<'a> ListInfo<'a> {
     pub(super) fn fade(&self, core: &ListCore, item: ItemIx, it: &FileItem) -> f32 {
         let mark = self.compare_marks(core).and_then(|marks| marks.get(item).copied());
         let same = mark == Some(CompareMark::Same);
-        if same || it.is_hidden() || self.is_cut(item) || self.unreachable.contains(item) {
+        if same || it.is_hidden() || self.is_cut(item) || self.annotations.places().is_unreachable(item) {
             m::HIDDEN_OPACITY
         } else {
             1.0

@@ -57,7 +57,7 @@ impl FileList {
         // dropping it cancels it, so none of its batches reach the next folder's items.
         self.browsing.leave();
         let case = filemar_platform::current().path_case();
-        self.cloud = None;
+        self.annotations.places_mut().leave();
         self.rename = None;
         if let Some(snapshot) = self.browsing.take_cached(&folder, case) {
             self.core.set_folder(snapshot.folder);

@@ -1,7 +1,9 @@
 //! What the list knows about its items beside the listing, each part owning the stamp its data was made for and
 //! answering itself whether it is outdated: the facts read per item on workers (`ItemFacts`: calculated folder
 //! sizes, media dimensions and durations), the clipboard's cut items (`CutMarks`), the marks of "Compare the two
-//! lists" (`CompareMarks`) and the result a compare view shows with its checksums (`ComparedView`). [`Annotations`]
+//! lists" (`CompareMarks`), the result a compare view shows with its checksums (`ComparedView`), and what the place
+//! and the network say about the items (`PlaceItems`: the drives' labels in This PC, unreachable network drives,
+//! whether the folder lies in a cloud folder with sync attributes). [`Annotations`]
 //! holds the parts and routes the changes that concern several of them (a read replaced the items, the memory budget
 //! dropped them); the list's operations that need other parts as well (the shown items, the painted rows, the item
 //! paths, a new sort, the selection) are in `folder_sizes.rs`, `media.rs`, `cut.rs`, `compare.rs` and
@@ -15,7 +17,9 @@ mod cut;
 mod facts;
 mod folder_sizes;
 mod media;
+mod places;
 mod state;
+mod unreachable;
 
 pub(crate) use compare::color as mark_color;
 pub(in crate::list) use compare::{badge, bar, mark_text};
@@ -24,3 +28,4 @@ pub(in crate::list) use compare_view::preset;
 pub(in crate::list) use compared::ComparedView;
 pub(in crate::list) use folder_sizes::FolderSize;
 pub(in crate::list) use state::Annotations;
+pub(in crate::list) use unreachable::mark as unreachable_mark;

@@ -1,12 +1,11 @@
 //! Network drives and mounts in This PC that do not answer: grayed out with a red cross on the icon, like the
 //! navigation pane shows them (the network monitor checks them, `crate::network`).
 
-use super::FileList;
-use super::geom::{Rect, V2, v2};
-use super::text::Painter;
-use crate::shared::Shared;
+use crate::list::core::ListCore;
+use crate::list::geom::{Rect, V2, v2};
+use crate::list::text::Painter;
+use crate::network::NetSnapshot;
 use filemar_fs::listing::ItemIx;
-use gpui::Context;
 
 /// The unreachable items of This PC, by item index.
 #[derive(Default)]
@@ -20,42 +19,39 @@ impl Unreachable {
     pub(super) fn contains(&self, item: ItemIx) -> bool {
         !self.items.is_empty() && self.items.contains(&item)
     }
-}
 
-impl FileList {
     /// Follows the network monitor's last check (only in This PC; work only when the check or the items changed).
-    pub(super) fn sync_unreachable(&mut self, cx: &Context<Self>) {
-        if !self.core.place().kind().is_this_pc() {
-            self.unreachable.items.clear();
+    pub(super) fn sync(&mut self, core: &ListCore, snapshot: &NetSnapshot) {
+        if !core.place().kind().is_this_pc() {
+            self.items.clear();
             return;
         }
-        let snapshot = Shared::get(cx).network().snapshot();
         let key = (
             snapshot.version,
-            self.core.content().index_stamp().load,
-            self.core.content().index_stamp().epoch,
-            self.core.listing().len(),
+            core.content().index_stamp().load,
+            core.content().index_stamp().epoch,
+            core.listing().len(),
         );
-        if self.unreachable.key == key {
+        if self.key == key {
             return;
         }
-        self.unreachable.key = key;
-        self.unreachable.items.clear();
+        self.key = key;
+        self.items.clear();
         if snapshot.states.values().all(|s| s.reachable) {
             return;
         }
-        for i in self.core.listing().ixs() {
+        for i in core.listing().ixs() {
             // A drive's item is named by its whole root path, so the join is that path.
-            let path = self.core.folder().join(self.core.listing().os_name(i));
+            let path = core.folder().join(core.listing().os_name(i));
             if snapshot.states.get(&path).is_some_and(|s| !s.reachable) {
-                self.unreachable.items.push(i);
+                self.items.push(i);
             }
         }
     }
 }
 
 /// A small red cross at the lower right corner of the icon in `icon`.
-pub(super) fn mark(painter: &mut Painter, icon: Rect) {
+pub(in crate::list) fn mark(painter: &mut Painter, icon: Rect) {
     let r = (icon.width() * 0.28).clamp(4.0, 10.0);
     let c = V2 { x: icon.max.x - r * 0.8, y: icon.max.y - r * 0.8 };
     painter.circle_filled(c, r, gpui::rgb(0xC42B1C));
