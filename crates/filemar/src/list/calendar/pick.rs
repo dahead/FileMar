@@ -19,36 +19,11 @@ impl Calendar {
     /// Finds the list item of every listed file in the shown folder again after new files or a change of the list.
     pub(super) fn sync_items(&mut self, vcx: &mut ViewMut<'_>) {
         let table = self.list_table().cloned();
-        let Some(items) = self.items.rebuild((self.files_version, vcx.core.view_stamp())) else { return };
-        items.clear();
-        items.resize(self.files.len(), None);
-        let Some(table) = table else { return };
-        if self.flat.key().is_some_and(|k| k.0 == self.tables) {
-            // Taken from the list's items: an older list's items stand for nothing now, removed search hits neither.
-            let stamp = vcx.core.content().index_stamp();
-            let Some(flat) = self.flat.get((self.tables, stamp)) else { return };
-            for (item, &f) in items.iter_mut().zip(&self.files) {
-                *item = flat.get(f as usize).and_then(|&i| vcx.core.content().resolve(stamp.at(i)));
-            }
-            return;
-        }
-        for (k, &f) in self.files.iter().enumerate() {
-            if table.files()[f as usize].folder() != 0 {
-                continue;
-            }
-            let item = vcx.core.content_mut().lookup(table.os_name(f));
-            // A hidden item the list does not show is picked instead.
-            if let Some(i) = item.filter(|&i| vcx.core.shown().show_hidden() || !vcx.core.listing().item(i).is_hidden())
-            {
-                items[k] = Some(i);
-            }
-        }
+        self.days.sync_items(vcx, table, self.slot.arrivals());
     }
 
-    /// The list item of every row (`None`: a file below a subfolder), while they were found for the list as it is
-    /// now; `None` between a change of the list and the next paint.
     fn row_items(&self, vcx: &ViewRead<'_>) -> Option<&[Option<ItemIx>]> {
-        self.items.get((self.files_version, vcx.core.view_stamp())).map(Vec::as_slice)
+        self.days.row_items(vcx)
     }
 
     /// The list item row `k` stands for.
@@ -61,8 +36,8 @@ impl Calendar {
         match self.row_item(vcx, k) {
             Some(item) => vcx.core.sel().is_selected(item),
             None => {
-                let file = self.files.get(k).copied();
-                !vcx.core.has_selection() && file.is_some_and(|f| self.picked.contains(&f))
+                let file = self.days.files().get(k).copied();
+                !vcx.core.has_selection() && file.is_some_and(|f| self.picked.contains(f))
             }
         }
     }
@@ -73,10 +48,7 @@ impl Calendar {
         if self.row_items(&vcx.read()).is_none() {
             return;
         }
-        let anchor = self.row_anchor.filter(|_| range).unwrap_or(k);
-        if !range {
-            self.row_anchor = Some(k);
-        }
+        let anchor = self.picked.anchor_for(k, range);
         if !toggle {
             self.clear_selection(vcx);
         }
@@ -100,13 +72,9 @@ impl Calendar {
                 }
             }
             None => {
-                let Some(&file) = self.files.get(r) else { return };
+                let Some(&file) = self.days.files().get(r) else { return };
                 vcx.core.sel_mut().clear();
-                let picked = &mut self.picked;
-                picked.retain(|&f| f != file);
-                if on {
-                    picked.push(file);
-                }
+                self.picked.set(file, on);
             }
         }
     }
@@ -125,7 +93,7 @@ impl Calendar {
     /// The picked files: path and whether it is a folder (never).
     pub(in crate::list) fn picked_paths(&self) -> Vec<(PathBuf, bool)> {
         let Some(table) = self.list_table() else { return Vec::new() };
-        self.picked.iter().map(|&f| (table.path(f), false)).collect()
+        self.picked.files().iter().map(|&f| (table.path(f), false)).collect()
     }
 
     /// Esc: the picked files go; returns whether there were some.
@@ -138,7 +106,7 @@ impl Calendar {
     /// The folder of row `k`'s file.
     fn row_folder(&self, k: usize) -> Option<PathBuf> {
         let table = self.list_table()?;
-        let &f = self.files.get(k)?;
+        let &f = self.days.files().get(k)?;
         Some(table.folder_path(table.files()[f as usize].folder()))
     }
 
@@ -165,8 +133,10 @@ impl Calendar {
     /// Where the context menu opens from the keyboard: below the first selected row in view, else below the
     /// keyboard's day.
     pub(in crate::list) fn menu_anchor(&self, vcx: &ViewRead<'_>) -> Option<gpui::Point<gpui::Pixels>> {
-        let row = (0..self.files.len()).find(|&k| self.row_selected(vcx, k)).map(|k| self.row_rect(k));
-        let rect = row.filter(|r| self.list_area.contains(r.center())).or_else(|| self.day_rect(self.cursor?))?;
+        let row = (0..self.days.files().len()).find(|&k| self.row_selected(vcx, k)).map(|k| self.rows.row_rect(k));
+        let list = self.rows.area();
+        let rect =
+            row.filter(|r| list.contains(r.center())).or_else(|| self.years.day_rect(self.day_picks.cursor()?))?;
         let at = v2(rect.left() + ts::TEXT_PAD, rect.bottom());
         self.area.contains(at).then(|| at.to_point())
     }
@@ -174,8 +144,8 @@ impl Calendar {
     /// Where the rename field of list item `item` goes: over its row's name, at least [`ts::RENAME_MIN`] wide.
     pub(in crate::list) fn rename_rect(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<Rect> {
         let k = self.row_items(vcx)?.iter().position(|&i| i == Some(item))?;
-        let row = self.row_rect(k);
-        let list = self.list_area;
+        let row = self.rows.row_rect(k);
+        let list = self.rows.area();
         if !list.contains(row.center()) {
             return None;
         }
@@ -188,8 +158,8 @@ impl Calendar {
     /// The rectangle a tooltip of `spot` goes over: a day's square, a row.
     pub(super) fn spot_rect(&self, spot: Spot) -> Option<Rect> {
         match spot {
-            Spot::Day(d) => self.day_rect(d),
-            Spot::Row(k) | Spot::Folder(k) => Some(self.row_rect(k).intersect(self.list_area)),
+            Spot::Day(d) => self.years.day_rect(d),
+            Spot::Row(k) | Spot::Folder(k) => Some(self.rows.row_rect(k).intersect(self.rows.area())),
             Spot::Week(..) | Spot::Month(_) => None,
         }
     }
@@ -197,10 +167,10 @@ impl Calendar {
     /// The tooltip of the hovered square or row: a day's date, its files and their size; a row's path.
     pub(in crate::list) fn tip_text(&self, vcx: &ViewRead<'_>) -> String {
         use crate::format::{size_human, thousands};
-        let Some((_, spot)) = self.tip else { return String::new() };
+        let Some((_, spot)) = self.hover.tip() else { return String::new() };
         match spot {
             Spot::Day(day) => {
-                let Some(table) = self.table.as_deref() else { return String::new() };
+                let Some(table) = self.slot.model() else { return String::new() };
                 let count = table.counts(self.kind).get(day);
                 let (mut text, mut buf) = (String::new(), String::new());
                 filemar_fs::listing::date_format().write_date(calendar::day_start(day), &mut text);
@@ -220,7 +190,7 @@ impl Calendar {
                     return vcx.item_path(item).to_string_lossy().into_owned();
                 }
                 let table = self.list_table();
-                let path = table.zip(self.files.get(k)).map(|(t, &f)| t.path(f));
+                let path = table.zip(self.days.files().get(k)).map(|(t, &f)| t.path(f));
                 path.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()
             }
             Spot::Week(..) | Spot::Month(_) => String::new(),

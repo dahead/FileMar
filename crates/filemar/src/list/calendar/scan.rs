@@ -16,6 +16,7 @@ use filemar_fs::listing::ATTR_REPARSE;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::usage::ScanProgress;
 use filemar_scenes::calendar::{self, Table};
+use std::path::Path;
 use std::sync::Arc;
 
 /// What a scan sends back.
@@ -31,7 +32,7 @@ pub(in crate::list) enum CalendarMsg {
 /// The scan of the table and the reading of the selected days' files for a table that could not keep them.
 #[derive(Default)]
 pub(super) struct ScanState {
-    pub(crate) job: ScanJob<Source>,
+    pub(super) job: ScanJob<Source>,
     /// The running or last scan of the selected days' files.
     range: Option<(RangeKey, Control)>,
 }
@@ -72,13 +73,14 @@ impl Calendar {
     /// Starts reading the files below the root.
     pub(super) fn scan(&mut self, vcx: &mut ViewMut<'_>, local: bool) {
         let (loading, stamp) = (vcx.is_loading(), vcx.built_stamp());
-        self.scan.job.restart();
-        self.scan.cancel_range();
+        self.slot.job_mut().job.restart();
+        self.slot.job_mut().cancel_range();
         if local || loading {
             self.forget_flat();
         }
-        let sc = &mut self.scan;
-        let Some(root) = self.root.clone() else { return };
+        let Some(root) = self.slot.root().map(Path::to_path_buf) else { return };
+        let refreshes = self.slot.refreshes();
+        let sc = self.slot.job_mut();
         if !local {
             if loading {
                 sc.job.set_source(None);
@@ -95,10 +97,10 @@ impl Calendar {
             let table = Table::flat(root, items);
             self.swap_table(vcx, Arc::new(table));
             // A flat table keeps every file in the order given: its rows are these items, even with equal names.
-            self.flat.set((self.tables, stamp.index), files);
+            self.days.set_flat((self.slot.arrivals(), stamp.index), files);
             return;
         }
-        sc.job.set_source(Some(Source::Disk { refreshes: self.refreshes }));
+        sc.job.set_source(Some(Source::Disk { refreshes }));
         let (id, control) = sc.job.start();
         let (send, reader) = (vcx.core.link().sender(), filemar_platform::current().dir_reader());
         let _ = crate::worker::start("calendar-scan", move || {
@@ -113,10 +115,10 @@ impl Calendar {
     /// (the watcher saw a change there), walking only subfolders that are new; a table that did not keep every file
     /// is walked again.
     pub(super) fn patch(&mut self, vcx: &mut ViewMut<'_>) {
-        let Some(table) = self.table.clone().filter(|t| t.complete() && t.root() == vcx.core.folder()) else {
+        let Some(table) = self.slot.model().cloned().filter(|t| t.complete() && t.root() == vcx.core.folder()) else {
             return self.scan(vcx, true);
         };
-        let (id, control) = self.scan.job.start_patch();
+        let (id, control) = self.slot.job_mut().job.start_patch();
         let (send, listing, reader) =
             (vcx.core.link().sender(), vcx.core.content().shared(), filemar_platform::current().dir_reader());
         let _ = crate::worker::start("calendar-patch", move || {
@@ -146,8 +148,8 @@ impl Calendar {
 
     /// Starts reading the files of the selected days (`key`) for a table that could not keep them.
     pub(super) fn scan_range(&mut self, vcx: &mut ViewMut<'_>, key: RangeKey) {
-        let Some(root) = self.root.clone() else { return };
-        let sc = &mut self.scan;
+        let Some(root) = self.slot.root().map(Path::to_path_buf) else { return };
+        let sc = self.slot.job_mut();
         sc.cancel_range();
         let control = Control::new();
         sc.range = Some((key, control.clone()));
@@ -163,34 +165,34 @@ impl Calendar {
     /// The view went: its walk of the disk stops (a stopped patch or reading of the selected days is made again
     /// when it comes back).
     pub(in crate::list) fn stop_walk(&mut self) {
-        if self.scan.range_running() {
-            self.files_key = None;
+        if self.slot.job().range_running() {
+            self.days.forget_key();
         }
-        if self.scan.stop() {
-            self.stale = true;
+        if self.slot.job_mut().stop() {
+            self.slot.set_stale(true);
         }
     }
 
     /// A message of scan `id` arrived; one of an older scan is dropped.
     pub(in crate::list) fn receive(&mut self, vcx: &mut ViewMut<'_>, id: u64, msg: CalendarMsg) {
-        if id != self.scan.job.run() {
+        let sc = self.slot.job_mut();
+        if id != sc.job.run() {
             return;
         }
         match msg {
-            CalendarMsg::Progress(p) => self.scan.job.set_progress(p),
+            CalendarMsg::Progress(p) => sc.job.set_progress(p),
             CalendarMsg::Done(table) => {
-                self.scan.job.finish();
+                sc.job.finish();
                 self.swap_table(vcx, table);
             }
             CalendarMsg::Unpatched => {
-                self.scan.job.finish_patch();
+                sc.job.finish_patch();
                 self.scan(vcx, true);
             }
             CalendarMsg::Range(key, table) => {
-                if self.scan.range_for(key) {
-                    self.scan.range = None;
-                    self.range_table = Some((key, table));
-                    self.files_key = None;
+                if sc.range_for(key) {
+                    sc.range = None;
+                    self.days.set_own_table(key, table);
                 }
             }
         }
@@ -200,29 +202,23 @@ impl Calendar {
     /// read again, so a click, key or drop on them until the next table would act on other items. The selected days
     /// stay.
     fn forget_flat(&mut self) {
-        if self.table.is_none() || self.flat.key().is_none_or(|k| k.0 != self.tables) {
+        if self.slot.model().is_none() || !self.days.forget_flat(self.slot.arrivals()) {
             return;
         }
-        self.flat.forget();
-        self.items.forget();
-        (self.table, self.files_key, self.hovered, self.tip) = (None, None, None, None);
-        self.row_anchor = None;
-        self.picked.clear();
-        self.repick.clear();
-        self.files.clear();
-        self.files_version += 1;
+        self.slot.drop_model();
+        self.hover.clear();
+        self.picked.reset();
     }
 
     /// Shows `table`: the selected days stay, their files and the picked ones among them are found again in it.
     fn swap_table(&mut self, vcx: &mut ViewMut<'_>, table: Arc<Table>) {
         if let Some(old) = self.list_table().cloned() {
-            let picked = std::mem::take(&mut self.picked);
-            self.repick.extend(picked.iter().map(|&f| old.path(f)));
+            self.picked.keep_paths(&old);
         }
-        self.scan.cancel_range();
-        (self.range_table, self.hovered, self.tip) = (None, None, None);
-        self.tables += 1;
-        self.table = Some(table);
+        self.slot.job_mut().cancel_range();
+        self.days.drop_own_table();
+        self.hover.clear();
+        self.slot.put_model(table);
         // The day list's rows are indices into the shown table: find them in the new one now, not at the next
         // paint, so a click or key in between does not read the new table with the old indices.
         self.sync_files(vcx);

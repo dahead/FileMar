@@ -1041,3 +1041,12 @@ Windows VM for the items marked (W).
     until then**; change the sort order – **the shelves follow**; Show hidden items – **hidden books appear and go**;
     color a subfolder inside a shelf – **its box colored**; create a file in a subfolder from another program –
     **its shelf shows it**; to another folder and back – **starts at the top**.
+- Calendar view (M7j): the scan, the selected days and their files:
+  - [ ] Calendar on a large folder – **the running totals while it scans, then the years**; F5 – **scans again, the
+    years stay until then**; switch Modified/Created/Accessed – **the squares change at once, no rescan**; click a
+    day, Shift+click another, a week's head, a month's label – **those days outlined, their files listed**; arrow
+    keys, Page Up/Down, Home/End – **the keyboard's day moves and scrolls into view**; in the day list click,
+    Ctrl+click, Shift+click rows of the shown folder and of subfolders – **the right rows selected**, a picked
+    subfolder row's Copy path works; double click a folder line – **browses there**; create a file in the shown
+    folder from another program – **the day's count follows**; to another folder – **scrolled to the top, no day
+    selected**; a server folder or search results in the calendar – **the items' days shown** (W).

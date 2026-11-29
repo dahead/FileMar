@@ -1868,6 +1868,21 @@ which shelves the boards in view show. `Library`: 18 → 11 fields (`shelves`, `
 `rows_key`, `map`, `boards`, `hover`, `picks`, `reveal`, `drops`). Changes in behavior: none (the folder's reset now
 runs after the sort check instead of before it; neither reads what the other writes).
 
+M7 (j) the calendar view (2026-11-29). Findings: `Calendar` has 33 fields in 9 files. The scan slot (`root`,
+`table`, `scan`, `tables`, `refreshes`, `stale`) is what space and metro repeat too, so it becomes the shared part
+`view_parts::ScanSlot<M, J>` (generic over the model, held as `Arc<M>`, and the job: calendar's `scan::ScanState`
+wraps a `ScanJob<Source>` with the reading of the selected days): `root`, `is_root`, `set_root` (another folder: the
+model goes, nothing is stale), `model`, `put_model` (counts the arrival), `drop_model`, `arrivals`, `refreshed`,
+`refreshes`, `changes(changed)`, `is_stale`, `set_stale`, `job`, `job_mut`. The calendar adopts `Hover<Spot>` and
+`Picks<Day>` (keyboard's day, anchor), and four private parts with private fields: `days.rs` `Days` (the selected
+days, their files with key and version, the rows' list items, the flat table's items, the days' own table;
+`list_table`, `begin(key)`, `same_days`, `forget_flat`, `sync_items`, `row_items`), `picked.rs` `PickedFiles`
+(picked deeper files, the row anchor, the paths to pick again; `anchor_for`, `set`, `keep_paths`, `repick`),
+`grid.rs` `Years` (the years' layout, hit test and scroll; `layout(chart, years, ..)`, `day_rect`, `square`, `spot`,
+`reveal(years, day)`) and `day_list.rs` `DayRows` (the list's area and scroll; `place`, `row_rect`, `wheel`).
+`Calendar`: 33 → 10 fields (`slot`, `kind`, `days`, `day_picks`, `picked`, `hover`, `area`, `years`, `rows`,
+`press`). Changes in behavior: none.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).

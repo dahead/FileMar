@@ -77,14 +77,14 @@ impl Calendar {
     /// Selects the days `from..=to` (`extend`: together with the days from the last clicked one) and puts the
     /// keyboard's day on the first.
     fn pick_days(&mut self, vcx: &mut ViewMut<'_>, from: Day, to: Day, extend: bool) {
-        match self.anchor.filter(|_| extend) {
+        match self.day_picks.anchor().copied().filter(|_| extend) {
             Some(anchor) => self.set_range(vcx, anchor.min(from), anchor.max(to)),
             None => {
-                self.anchor = Some(from);
+                self.day_picks.set_anchor(Some(from));
                 self.set_range(vcx, from, to);
             }
         }
-        self.cursor = Some(from);
+        self.day_picks.set_cursor(Some(from));
     }
 
     fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, cx: &mut Context<FileList>) {
@@ -94,7 +94,7 @@ impl Calendar {
             self.press = None;
         }
         let hovered = if over { self.spot(p) } else { None };
-        if hovered != self.hovered || hovered.is_some() {
+        if hovered != self.hover.hovered() || hovered.is_some() {
             // Something new lights up, or the tooltip waits for the pointer to rest.
             cx.notify();
         }
@@ -116,8 +116,8 @@ impl Calendar {
             ScrollDelta::Lines(d) => (d.y / LINES_PER_NOTCH * rows * ts::LIST_ROW, d.y * ts::WHEEL_STEP),
             ScrollDelta::Pixels(d) => (f32::from(d.y), f32::from(d.y)),
         };
-        if !self.list_wheel(p, list_dy) {
-            self.scroll -= years_dy;
+        if !self.rows.wheel(p, list_dy) {
+            self.years.scroll_by(-years_dy);
         }
         cx.notify();
     }
@@ -129,14 +129,14 @@ impl Calendar {
         ks: &Keystroke,
         cx: &mut Context<FileList>,
     ) -> bool {
-        let Some(table) = self.table.clone() else { return false };
+        let Some(table) = self.slot.model().cloned() else { return false };
         let mods = ks.modifiers;
         if mods.alt || mods.control || mods.platform {
             return false;
         }
         let counts = table.counts(self.kind);
         let Some((first, last)) = counts.bounds() else { return false };
-        let cur = self.cursor.or(self.range.map(|r| r.1)).unwrap_or(last);
+        let cur = self.day_picks.cursor().or(self.days.range().map(|r| r.1)).unwrap_or(last);
         let next = match Key::of(ks) {
             Some(Key::ArrowUp) => cur - 1,
             Some(Key::ArrowDown) => cur + 1,
@@ -156,15 +156,15 @@ impl Calendar {
         };
         let years = counts.years();
         let next = shown_day(years, cur, next);
-        match self.anchor.filter(|_| mods.shift) {
+        match self.day_picks.anchor().copied().filter(|_| mods.shift) {
             Some(anchor) => self.set_range(vcx, anchor, next),
             None => {
-                self.anchor = Some(next);
+                self.day_picks.set_anchor(Some(next));
                 self.set_range(vcx, next, next);
             }
         }
-        self.cursor = Some(next);
-        self.reveal(next);
+        self.day_picks.set_cursor(Some(next));
+        self.years.reveal(years, next);
         vcx.core.viewport_mut().set_keyboard_focus(true);
         cx.notify();
         true

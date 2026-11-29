@@ -43,14 +43,16 @@ impl Calendar {
         vcx.core.pointer_mut().pos = pointer;
         let over = hitbox.is_hovered(window);
         let old_tip = self.tip_spot(&vcx.read()).map(|t| t.1);
-        let chart = self.list_place();
+        let chart = self.rows.place(self.area, self.days.files().len());
         let mut pt = Painter::new(window, cx);
-        self.layout(vcx, chart, &mut pt);
+        let years = self.slot.model().map(|t| t.counts(self.kind).years());
+        self.years.layout(chart, years, &mut pt, vcx.core.palette().text_secondary);
         let free = over && self.press.is_none();
-        self.hovered = if free { self.spot(pointer) } else { None };
-        self.tip = self.hovered.and_then(|s| Some((self.spot_rect(s)?, s)));
+        let hovered = if free { self.spot(pointer) } else { None };
+        let tip = hovered.and_then(|s| Some((self.spot_rect(s)?, s)));
+        self.hover.set(hovered, tip);
         pt.rect(whole, 0.0, colors.ground);
-        let empty = self.table.as_deref().map(|t| t.counts(self.kind).is_empty());
+        let empty = self.slot.model().map(|t| t.counts(self.kind).is_empty());
         match empty {
             None => {
                 let text = self.status(&vcx.read()).unwrap_or_default();
@@ -69,51 +71,52 @@ impl Calendar {
     }
 
     fn paint_calendar_years(&self, vcx: &ViewRead<'_>, pt: &mut Painter, colors: &CalendarColors) {
-        let Some(table) = self.table.as_deref() else { return };
+        let Some(table) = self.slot.model() else { return };
         let counts = table.counts(self.kind);
         let now = filemar_fs::listing::unix_secs(std::time::SystemTime::now());
         let today = calendar::day_of_time(now).unwrap_or(Day::MAX);
-        let hovered = self.hovered.and_then(Self::spot_days);
+        let hovered = self.hover.hovered().and_then(Self::spot_days);
+        let (years, left, chart) = (&self.years, self.years.left(), self.years.chart());
         let inside = |range: Option<(Day, Day)>, day: Day| range.is_some_and(|(a, z)| (a..=z).contains(&day));
         let (mut buf, mut num) = (String::new(), String::new());
-        for b in &self.blocks {
+        for b in years.blocks() {
             let (first, last) = calendar::year_span(b.year);
             let y = b.top + ts::YEAR_HEAD * 0.45;
             buf.clear();
             let _ = write!(buf, "{}", b.year);
-            let w = pt.text(v2(self.left, y), Align::Left, &buf, Size::Map, colors.text);
+            let w = pt.text(v2(left, y), Align::Left, &buf, Size::Map, colors.text);
             let files = counts.sum(first, last).0;
             num.clear();
             thousands(files, &mut num);
             let label = filemar_i18n::tn!("space.files", files as usize, num);
-            pt.text(v2(self.left + w + ts::TEXT_PAD, y), Align::Left, &label, Size::Small, colors.text_dim);
+            pt.text(v2(left + w + ts::TEXT_PAD, y), Align::Left, &label, Size::Small, colors.text_dim);
             for (row, id) in WEEKDAYS {
-                let square = self.square(b.top, 0, row);
-                pt.text(v2(self.chart.left(), square.center().y), Align::Left, t(id), Size::Small, colors.text_dim);
+                let square = years.square(b.top, 0, row);
+                pt.text(v2(chart.left(), square.center().y), Align::Left, t(id), Size::Small, colors.text_dim);
             }
-            for (r, first) in self.months.iter().filter(|(_, f)| calendar::day_year(*f) == b.year) {
+            for (r, first) in years.months().iter().filter(|(_, f)| calendar::day_year(*f) == b.year) {
                 let m0 = calendar::day_date(*first).map_or(0, |d| d.month0());
                 month_short(m0, &mut buf);
-                let on = self.hovered == Some(Spot::Month(*first));
+                let on = self.hover.is_hovered(Spot::Month(*first));
                 let color = if on { colors.text } else { colors.text_dim };
                 pt.text(v2(r.left(), r.center().y), Align::Left, &buf, Size::Small, color);
             }
             for col in 0..calendar::weeks_of_year(b.year) {
                 for row in 0..7 {
                     let Some(day) = calendar::day_at(b.year, col, row) else { continue };
-                    let r = self.square(b.top, col, row);
-                    if r.bottom() < self.chart.top() || r.top() > self.chart.bottom() {
+                    let r = years.square(b.top, col, row);
+                    if r.bottom() < chart.top() || r.top() > chart.bottom() {
                         continue;
                     }
                     let n = counts.get(day).files;
                     let fill = if n == 0 && day > today { colors.future } else { colors.level(counts.level(n)) };
                     pt.rect(r, ts::RADIUS, fill);
-                    if inside(self.range, day) {
+                    if inside(self.days.range(), day) {
                         pt.stroke(r, ts::RADIUS, ts::OUTLINE, colors.selected);
                     } else if inside(hovered, day) {
                         pt.stroke(r, ts::RADIUS, 1.0, colors.hover);
                     }
-                    if vcx.core.viewport().keyboard_focus() && self.cursor == Some(day) {
+                    if vcx.core.viewport().keyboard_focus() && self.day_picks.is_cursor(day) {
                         let ring = r.shrink2(v2(-ts::OUTLINE, -ts::OUTLINE));
                         pt.stroke(ring, ts::RADIUS + ts::OUTLINE, ts::OUTLINE, colors.cursor);
                     }
