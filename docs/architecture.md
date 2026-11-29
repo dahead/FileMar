@@ -1765,6 +1765,24 @@ of the marks, moved before the items are dropped (checked: `take_listing`, the s
 name index do not read them). Expected: `FileList` 29 → 26 fields and 320 → about 309 methods; `ListInfo` 15 → 12
 fields. Test plan: section 32.
 
+M7 (e3) `PlaceItems`, design (2026-11-29). Findings: what the place and the network say about the items are five
+fields of `FileList`: `labels` (the drives' display names in This PC, set by the read's `Msg::Labels`, read by
+`ListInfo::display_name`), `unreachable` (the network drives of This PC that do not answer, rebuilt in every paint by
+`FileList::sync_unreachable` in `unreachable.rs` when the network snapshot's version, the index stamp or the item count
+changed), and `locations`, `net` and `cloud` (whether the folder lies in a cloud folder with sync attributes, decided
+once per cloud folders' version by `FileList::is_cloud` in `colors.rs`, forgotten on navigating). Built as:
+- `annotations/places.rs`: `PlaceItems` with private fields (`labels`, `unreachable`, `locations`, `net`, `cloud`):
+  `new(locations, net)`, `set_labels`, `display_name(core, item)`, `sync_unreachable(core, snapshot)`,
+  `is_unreachable(item)`, `is_cloud(folder)`, `leave` (forgets the cloud decision).
+- `unreachable.rs` moves into the folder: `Unreachable` gets `sync(core, snapshot)` (today's `sync_unreachable`
+  without the `FileList`), `mark` (the red cross) is re-exported as `annotations::unreachable_mark`. The paint reads
+  the network snapshot from `Shared` and hands it to the part.
+- `is_cloud` leaves `colors.rs`; the details view and the column layout ask the part with the shown folder.
+- `Annotations` gets `places`/`places_mut` and a constructor taking the locations and the network handle (no longer
+  `Default`). `ListInfo` reads the labels and the unreachable items through `&Annotations`: two fields fewer.
+Changes in behavior: none intended; no data layout changes. Order of effects: unchanged. Expected: `FileList` 26 → 21
+fields, two methods fewer; `ListInfo` 12 → 10 fields. Test plan: section 32.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).
