@@ -45,8 +45,8 @@ impl Metro {
     fn mouse_down(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, cx: &mut Context<FileList>) {
         self.board.focus = false;
         let p = V2::from_point(e.position);
-        vcx.core.pointer.pos = p;
-        vcx.core.keyboard_focus = false;
+        vcx.core.pointer_mut().pos = p;
+        vcx.core.viewport_mut().set_keyboard_focus(false);
         vcx.request(ListRequest::EndTypeAhead);
         self.sync_items(vcx);
         let mods = e.modifiers;
@@ -95,7 +95,7 @@ impl Metro {
 
     fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
-        vcx.core.pointer.pos = p;
+        vcx.core.pointer_mut().pos = p;
         let Some(press) = self.input.press.as_mut() else {
             let hovered = if over { self.station_at(p) } else { None };
             if hovered != self.hovered {

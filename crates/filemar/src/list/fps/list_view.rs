@@ -65,7 +65,10 @@ impl ListView for Fps {
 
     /// The whole room takes drops into its folder.
     fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, _: &[PathBuf], _: &mut Context<FileList>) -> DragOver {
-        DragOver { target: vcx.core.body.contains(p).then(|| vcx.core.folder().to_path_buf()), changed: false }
+        DragOver {
+            target: vcx.core.viewport().body().contains(p).then(|| vcx.core.folder().to_path_buf()),
+            changed: false,
+        }
     }
 
     fn context_anchor(&self, _: &ViewRead<'_>) -> Option<Point<Pixels>> {
@@ -92,7 +95,7 @@ impl ListView for Fps {
             // A selection or an aimed item.
             Cmd::FpsPickUp => self.can_pick_up(vcx),
             // The inventory is not empty.
-            Cmd::FpsDrop(_) => self.carries(vcx) && !vcx.core.is_read_only(),
+            Cmd::FpsDrop(_) => self.carries(vcx) && vcx.core.place().kind().takes_items(),
             Cmd::FpsEmptyInventory => self.carries(vcx),
             _ => return None,
         })

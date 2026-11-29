@@ -4,7 +4,7 @@
 //! rebuilds through the folder the road starts at (blocks are numbered anew in every scene).
 
 use super::super::FileList;
-use super::super::content::NamedRef;
+use super::super::core::NamedRef;
 use super::super::geom::{V2, v2};
 use super::super::text::Painter;
 use super::Scape;
@@ -69,7 +69,9 @@ impl Scape {
         let parent = self.scene.roads()[road as usize].parent;
         Some(match self.scene.blocks()[parent as usize].owner {
             Owner::Root => RoadStart::Root,
-            Owner::Row(row) => RoadStart::Item(vcx.core.named_ref(*vcx.core.view().get(row as usize)?)),
+            Owner::Row(row) => {
+                RoadStart::Item(vcx.core.content().named_ref(*vcx.core.shown().view().get(row as usize)?))
+            }
             Owner::Node(node) => RoadStart::Node { node, tree: self.tree_version },
             Owner::Behind(_) => RoadStart::Parent,
         })
@@ -82,8 +84,9 @@ impl Scape {
             Some(RoadStart::Root) => Some(Owner::Root),
             Some(RoadStart::Item(r)) => vcx
                 .core
+                .content_mut()
                 .resolve_named(r)
-                .and_then(|item| filemar_fs::listing::row_of(vcx.core.view(), item))
+                .and_then(|item| filemar_fs::listing::row_of(vcx.core.shown().view(), item))
                 .map(|row| Owner::Row(row as u32)),
             Some(RoadStart::Node { node, tree }) if *tree == self.tree_version => Some(Owner::Node(*node)),
             Some(RoadStart::Parent) => Some(Owner::Behind(0)),

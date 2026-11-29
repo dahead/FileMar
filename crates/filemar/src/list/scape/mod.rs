@@ -39,7 +39,7 @@ pub(super) use scan::NodeTags;
 use scene::Shown;
 
 use super::built::Built;
-use super::content::{IndexStamp, NamedRef};
+use super::core::{IndexStamp, NamedRef};
 use super::geom::{Rect, V2, v2};
 use crate::list::view_cx::ViewRead;
 use crate::theme::scape as sm;
@@ -172,7 +172,7 @@ impl Scape {
         }
         let b = self.pick(p)?;
         match self.scene.blocks()[b as usize].owner {
-            Owner::Row(row) => Some(row as usize).filter(|&r| r < vcx.core.view().len()),
+            Owner::Row(row) => Some(row as usize).filter(|&r| r < vcx.core.shown().view().len()),
             _ => None,
         }
     }
@@ -195,7 +195,7 @@ impl Scape {
                 .file_name()
                 .and_then(|n| n.to_str())
                 .unwrap_or_else(|| vcx.core.folder().to_str().unwrap_or("")),
-            Owner::Row(row) => vcx.display_name(vcx.core.view()[row as usize]),
+            Owner::Row(row) => vcx.display_name(vcx.core.shown().view()[row as usize]),
             Owner::Node(n) => self.tree.as_ref().map_or("", |t| t.name(n)),
             Owner::Behind(i) => self.behind_name(i),
         }

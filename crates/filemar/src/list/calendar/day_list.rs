@@ -104,13 +104,13 @@ impl Calendar {
                     hovered: matches!(self.hovered, Some(Spot::Row(h) | Spot::Folder(h)) if h == k),
                     ..ItemState::default()
                 };
-                background(pt, row.shrink2(v2(2.0, 1.0)), st, vcx.core.palette);
+                background(pt, row.shrink2(v2(2.0, 1.0)), st, vcx.core.palette());
                 let f = &table.files()[file as usize];
                 let (top, bottom) = (row.top() + ts::LIST_ROW * 0.32, row.top() + ts::LIST_ROW * 0.7);
                 let left = row.left() + ts::TEXT_PAD;
                 let swatch = Rect::from_center_size(v2(left + ts::SWATCH / 2.0, top), v2(ts::SWATCH, ts::SWATCH));
                 let class = FileClass::of_name(table.name(file));
-                pt.rect(swatch, 2.0, crate::theme::scape::class_color(class, vcx.core.palette.dark));
+                pt.rect(swatch, 2.0, crate::theme::scape::class_color(class, vcx.core.palette().dark));
                 let (left, right) = (swatch.right() + ts::TEXT_PAD, row.right() - ts::TEXT_PAD);
                 format.write(f.date(self.kind), now, &mut buf);
                 let date_w = pt.text(v2(right, top), Align::Right, &buf, Size::Small, colors.text_dim);
@@ -126,7 +126,7 @@ impl Calendar {
                 let on = link && self.hovered == Some(Spot::Folder(k));
                 let room = right - left - size_w - ts::TEXT_PAD;
                 if room >= ts::TEXT_MIN {
-                    let color = if on { vcx.core.palette.accent } else { colors.text_dim };
+                    let color = if on { vcx.core.palette().accent } else { colors.text_dim };
                     let (line, _) = pt.name_line_in(name, Size::Small, color, room);
                     pt.line(&line, left, bottom, Size::Small);
                 }

@@ -8,7 +8,7 @@
 //! the presses on it (`super::map`). Other keys are the
 //! list's.
 
-use super::super::content::ItemRef;
+use super::super::core::ItemRef;
 use super::super::geom::V2;
 use super::super::{FileList, ListEvent};
 use super::Scape;
@@ -130,8 +130,8 @@ impl Scape {
 
     fn mouse_down(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
-        vcx.core.pointer.pos = p;
-        vcx.core.keyboard_focus = false;
+        vcx.core.pointer_mut().pos = p;
+        vcx.core.viewport_mut().set_keyboard_focus(false);
         vcx.request(ListRequest::EndTypeAhead);
         if self.map_down(e.button, p) {
             return cx.notify();
@@ -149,7 +149,8 @@ impl Scape {
                 self.input.press = None;
                 match owner {
                     Some(Owner::Row(row)) => {
-                        vcx.core.sel.select_only(vcx.core.view()[row as usize]);
+                        let item = vcx.core.shown().view()[row as usize];
+                        vcx.core.sel_mut().select_only(item);
                         vcx.request(ListRequest::OpenSelected);
                     }
                     Some(Owner::Node(node)) => {
@@ -166,19 +167,20 @@ impl Scape {
                     self.pick_node(vcx, node, command || mods.shift);
                 } else if let Some(Owner::Row(row)) = owner {
                     self.picked.clear();
-                    let item = vcx.core.view()[row as usize];
-                    vcx.core.pointer.drag_armed = true;
+                    let item = vcx.core.shown().view()[row as usize];
+                    vcx.core.pointer_mut().drag_armed = true;
                     if mods.shift {
-                        let (view, sel) = vcx.core.view_and_sel();
+                        let p = vcx.core.parts();
+                        let (view, sel) = (p.shown.view(), p.sel);
                         sel.select_range(view, row as usize, command);
                     } else if command {
-                        vcx.core.sel.toggle(item);
-                    } else if vcx.core.sel.is_selected(item) {
-                        press.pending_single = Some(vcx.core.item_ref(item));
-                        vcx.core.sel.set_cursor(Some(item));
-                        vcx.core.sel.set_anchor(Some(item));
+                        vcx.core.sel_mut().toggle(item);
+                    } else if vcx.core.sel().is_selected(item) {
+                        press.pending_single = Some(vcx.core.content().item_ref(item));
+                        vcx.core.sel_mut().set_cursor(Some(item));
+                        vcx.core.sel_mut().set_anchor(Some(item));
                     } else {
-                        vcx.core.sel.select_only(item);
+                        vcx.core.sel_mut().select_only(item);
                     }
                     // The camera does not chase an item the user just clicked.
                     self.follows_cursor(vcx.core);
@@ -187,8 +189,8 @@ impl Scape {
             MouseButton::Middle => {
                 match owner {
                     Some(Owner::Row(row)) => {
-                        let item = vcx.core.view()[row as usize];
-                        if vcx.core.listing[item].is_dir() {
+                        let item = vcx.core.shown().view()[row as usize];
+                        if vcx.core.listing()[item].is_dir() {
                             cx.emit(ListEvent::OpenInNewTab(vcx.item_path(item)));
                         }
                     }
@@ -211,7 +213,7 @@ impl Scape {
         over: bool,
         cx: &mut Context<FileList>,
     ) {
-        vcx.core.pointer.pos = p;
+        vcx.core.pointer_mut().pos = p;
         if self.map_move(p, pressed, cx) {
             return;
         }
@@ -254,7 +256,7 @@ impl Scape {
     }
 
     fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, button: MouseButton, p: V2, cx: &mut Context<FileList>) {
-        vcx.core.pointer.drag_armed = false;
+        vcx.core.pointer_mut().drag_armed = false;
         if self.map_up(vcx, button, p, cx) {
             self.input.press = None;
             return;
@@ -275,14 +277,14 @@ impl Scape {
             }
             MouseButton::Left if click => match press.owner {
                 Some(Owner::Row(_)) => {
-                    if let Some(item) = press.pending_single.and_then(|r| vcx.core.resolve(r)) {
-                        vcx.core.sel.select_only(item);
+                    if let Some(item) = press.pending_single.and_then(|r| vcx.core.content().resolve(r)) {
+                        vcx.core.sel_mut().select_only(item);
                     }
                 }
                 None if !press.command => {
                     let road = if vcx.core.mode() == ViewMode::Fsn { None } else { self.pick_road(p) };
                     if road.is_none() {
-                        vcx.core.sel.clear();
+                        vcx.core.sel_mut().clear();
                         self.picked.clear();
                     }
                     if road.is_some() || self.roads.chosen.is_some() {
@@ -290,7 +292,7 @@ impl Scape {
                     }
                 }
                 Some(Owner::Root | Owner::Behind(_)) if !press.command => {
-                    vcx.core.sel.clear();
+                    vcx.core.sel_mut().clear();
                     self.picked.clear();
                 }
                 _ => {}
@@ -306,16 +308,16 @@ impl Scape {
                         }
                         Some(Owner::Row(row)) => {
                             self.picked.clear();
-                            let item = vcx.core.view()[row as usize];
-                            if vcx.core.sel.is_selected(item) {
-                                vcx.core.sel.set_cursor(Some(item));
+                            let item = vcx.core.shown().view()[row as usize];
+                            if vcx.core.sel().is_selected(item) {
+                                vcx.core.sel_mut().set_cursor(Some(item));
                             } else {
-                                vcx.core.sel.select_only(item);
+                                vcx.core.sel_mut().select_only(item);
                             }
                             self.follows_cursor(vcx.core);
                         }
                         _ if !press.command => {
-                            vcx.core.sel.clear();
+                            vcx.core.sel_mut().clear();
                             self.picked.clear();
                         }
                         _ => {}
@@ -341,15 +343,15 @@ impl Scape {
         p: V2,
         cx: &mut Context<FileList>,
     ) {
-        if let Some(item) = pending_single.and_then(|r| vcx.core.resolve(r)) {
-            vcx.core.sel.select_only(item);
+        if let Some(item) = pending_single.and_then(|r| vcx.core.content().resolve(r)) {
+            vcx.core.sel_mut().select_only(item);
         }
         match owner.and_then(|o| self.scene.block_of(o)) {
             Some(b) => self.go_to(vcx, b, cx),
             None => match self.pick_way(p) {
                 Some((road, member)) => self.travel(vcx, road, member, cx),
                 None => {
-                    vcx.core.sel.clear();
+                    vcx.core.sel_mut().clear();
                     self.picked.clear();
                 }
             },

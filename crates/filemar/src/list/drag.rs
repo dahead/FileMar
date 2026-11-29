@@ -25,7 +25,12 @@ impl FileList {
     pub(super) fn sync_cut(&mut self, cx: &Context<Self>) {
         let cut = cx.try_global::<CutMark>();
         let version = cut.map_or(0, |c| c.version);
-        let key = (version, self.core.load_generation, self.core.index_epoch, self.core.listing.len());
+        let key = (
+            version,
+            self.core.content().index_stamp().load,
+            self.core.content().index_stamp().epoch,
+            self.core.listing().len(),
+        );
         if self.cut.key == key {
             return;
         }
@@ -43,8 +48,8 @@ impl FileList {
         if case.path_key(&cut.folder) != case.path_key(self.core.folder()) {
             return;
         }
-        for i in self.core.listing.ixs() {
-            if cut.names.contains(self.core.listing.name(i)) {
+        for i in self.core.listing().ixs() {
+            if cut.names.contains(self.core.listing().name(i)) {
                 self.cut.items.insert(i);
             }
         }
@@ -67,12 +72,12 @@ impl FileList {
         cx: &mut Context<Self>,
     ) -> Option<PathBuf> {
         let p = V2::from_point(pos);
-        let row = self.core.drop_row.take();
+        let row = self.core.viewport_mut().take_drop_row();
         let over = match self.is_read_only() {
             true => DragOver { target: None, changed: self.with_view(cx, |v, vcx, cx| v.drag_left(vcx, cx)) },
             false => self.with_view(cx, |v, vcx, cx| v.drag_over(vcx, p, dragged, cx)),
         };
-        if over.changed || self.core.drop_row != row {
+        if over.changed || self.core.viewport().drop_row() != row {
             cx.notify();
         }
         over.target
@@ -80,7 +85,7 @@ impl FileList {
 
     /// The drag left the list or ended: no drop highlight.
     pub(crate) fn drag_left(&mut self, cx: &mut Context<Self>) {
-        if self.core.drop_row.take().is_some() | self.with_view(cx, |v, vcx, cx| v.drag_left(vcx, cx)) {
+        if self.core.viewport_mut().take_drop_row().is_some() | self.with_view(cx, |v, vcx, cx| v.drag_left(vcx, cx)) {
             cx.notify();
         }
     }

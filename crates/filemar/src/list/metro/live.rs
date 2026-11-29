@@ -27,9 +27,9 @@ impl Metro {
             return;
         };
         let Some(node) = Self::node_of(&tree, anchor, vcx.core.folder()) else { return };
-        let listing = &vcx.core.listing;
+        let listing = vcx.core.listing();
         let folder = |&&i: &&ItemIx| listing[i].is_dir();
-        let shown = |&&i: &&ItemIx| vcx.core.show_hidden || !listing[i].is_hidden();
+        let shown = |&&i: &&ItemIx| vcx.core.shown().show_hidden() || !listing[i].is_hidden();
         let removed: Vec<&OsStr> = applied.removed.iter().filter(folder).map(|&i| listing.os_name(i)).collect();
         let added: Vec<&OsStr> =
             applied.added.iter().filter(folder).filter(shown).map(|&i| listing.os_name(i)).collect();

@@ -63,8 +63,8 @@ impl Timeline {
         };
         let key = match (hovered, vcx.type_ahead()) {
             (Some(item), _) => {
-                let folder = vcx.core.listing.item(item).is_dir();
-                let ext = if folder { String::new() } else { vcx.core.listing.ext(item).to_lowercase() };
+                let folder = vcx.core.listing().item(item).is_dir();
+                let ext = if folder { String::new() } else { vcx.core.listing().ext(item).to_lowercase() };
                 Some(SpotKey::Kind { folder, ext, placed })
             }
             (None, Some(text)) => Some(SpotKey::Typed { text: text.to_owned(), placed }),
@@ -104,12 +104,14 @@ impl Timeline {
         let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
         let items = by_pos.iter().copied();
         match key {
-            SpotKey::Kind { folder: true, .. } => lit.extend(items.map(|i| vcx.core.listing.item(i).is_dir())),
-            SpotKey::Kind { ext, .. } => lit.extend(
-                items.map(|i| !vcx.core.listing.item(i).is_dir() && vcx.core.listing.ext(i).eq_ignore_ascii_case(ext)),
-            ),
+            SpotKey::Kind { folder: true, .. } => lit.extend(items.map(|i| vcx.core.listing().item(i).is_dir())),
+            SpotKey::Kind { ext, .. } => {
+                lit.extend(items.map(|i| {
+                    !vcx.core.listing().item(i).is_dir() && vcx.core.listing().ext(i).eq_ignore_ascii_case(ext)
+                }))
+            }
             SpotKey::Typed { text, .. } => {
-                lit.extend(items.map(|i| vcx.core.listing.lower(i).starts_with(text.as_str())))
+                lit.extend(items.map(|i| vcx.core.listing().lower(i).starts_with(text.as_str())))
             }
         }
         self.spot.lit = lit;

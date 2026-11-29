@@ -76,15 +76,22 @@ impl Plat {
             pt.rect(fill, 2.0, if share < 0.1 { tp::GAUGE_LOW } else { tp::GAUGE_OK });
             right = g.left() - tp::HUD_GAP;
         }
-        let bytes: u64 =
-            vcx.core.view().iter().map(|&i| vcx.core.listing.item(i)).filter(|it| !it.is_dir()).map(|it| it.size).sum();
+        let bytes: u64 = vcx
+            .core
+            .shown()
+            .view()
+            .iter()
+            .map(|&i| vcx.core.listing().item(i))
+            .filter(|it| !it.is_dir())
+            .map(|it| it.size)
+            .sum();
         let mut size = String::new();
         crate::format::size_human(bytes, &mut size);
-        let n = vcx.core.view().len();
+        let n = vcx.core.shown().view().len();
         let mut stats = vec![
             tn!("common.items", n, n),
             size,
-            tf!("plat.tagged", vcx.core.sel.count()),
+            tf!("plat.tagged", vcx.core.sel().count()),
             tf!("plat.carried", self.backpack.len()),
         ];
         if self.parts(&vcx.read()) > 1 {
@@ -144,7 +151,7 @@ impl Plat {
         let strip = Rect::from_min_max(v2(a.left(), a.bottom() - tp::STRIP_HEIGHT), a.max);
         pt.rect(strip, 0.0, tp::BAR_BG);
         self.hud.strip = strip;
-        let n = vcx.core.view().len().max(1) as f32;
+        let n = vcx.core.shown().view().len().max(1) as f32;
         let inner = strip.shrink2(v2(tp::HUD_PAD, 0.0));
         let x_of = |pos: f32| inner.left() + inner.width() * (pos / n).clamp(0.0, 1.0);
         let y = strip.center().y;
@@ -171,8 +178,12 @@ impl Plat {
         );
         let x = x_of(here);
         let marker = [v2(x, strip.top() + 2.0), v2(x - 5.0, strip.top() - 5.0), v2(x + 5.0, strip.top() - 5.0)];
-        pt.polygon(&marker, vcx.core.palette.accent);
-        pt.rect(Rect::from_min_size(v2(x - 1.0, strip.top()), v2(2.0, tp::STRIP_HEIGHT)), 0.0, vcx.core.palette.accent);
+        pt.polygon(&marker, vcx.core.palette().accent);
+        pt.rect(
+            Rect::from_min_size(v2(x - 1.0, strip.top()), v2(2.0, tp::STRIP_HEIGHT)),
+            0.0,
+            vcx.core.palette().accent,
+        );
     }
 
     /// The legend of the size classes at the bottom left, over the strip: a bar as high as each class's pedestal
@@ -253,7 +264,8 @@ impl Plat {
         if strip.contains(p) {
             let inner = strip.shrink2(v2(tp::HUD_PAD, 0.0));
             let k = ((p.x - inner.left()) / inner.width().max(1.0)).clamp(0.0, 1.0);
-            let pos = ((k * vcx.core.view().len() as f32) as usize).min(vcx.core.view().len().saturating_sub(1));
+            let pos = ((k * vcx.core.shown().view().len() as f32) as usize)
+                .min(vcx.core.shown().view().len().saturating_sub(1));
             self.warp_to_pos(vcx, pos, cx);
             self.moved_once = true;
             cx.notify();

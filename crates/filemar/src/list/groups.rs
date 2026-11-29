@@ -4,7 +4,7 @@
 
 use super::FileList;
 use super::canvas::Frame;
-use super::content::IndexStamp;
+use super::core::IndexStamp;
 use super::geom::{Rect, v2};
 use super::layout::GROUP_HEAD;
 use super::text::{Align, Painter, Size};
@@ -42,11 +42,14 @@ impl FileList {
             };
             let (by, folders) = (self.group_by, self.folders);
             // Groups by type of another folder do not fit: each extension stays a group until the next paint.
-            let types: &[u32] =
-                if self.type_groups.stamp.0 == self.core.index_stamp() { &self.type_groups.ranks } else { &[] };
-            let mut view = std::mem::take(self.core.view_mut());
-            self.groups = listing::group_tagged(&self.core.listing, &mut view, by, folders, today, &masks, types);
-            *self.core.view_mut() = view;
+            let types: &[u32] = if self.type_groups.stamp.0 == self.core.content().index_stamp() {
+                &self.type_groups.ranks
+            } else {
+                &[]
+            };
+            let mut view = std::mem::take(self.core.shown_mut().view_mut());
+            self.groups = listing::group_tagged(self.core.listing(), &mut view, by, folders, today, &masks, types);
+            *self.core.shown_mut().view_mut() = view;
         }
         self.group_rows = self.groups.iter().map(|g| g.first_row).collect::<Vec<_>>().into();
     }
@@ -57,14 +60,14 @@ impl FileList {
         self.grouped
             && self.group_by == GroupBy::Type
             && self.type_groups.stamp
-                != (self.core.index_stamp(), self.core.listing.extensions().len(), icons.names_received())
+                != (self.core.content().index_stamp(), self.core.listing().extensions().len(), icons.names_received())
     }
 
     /// Groups the extensions by their type name (the details view's Type column: the system's name, else
     /// [`super::details::type_fallback`]) and groups the view again when that changed the groups. Names still being
     /// looked up arrive later and change the stamp, so the view is grouped again then.
     pub(super) fn sync_type_groups(&mut self, icons: &mut Icons) {
-        let exts = self.core.listing.extensions();
+        let exts = self.core.listing().extensions();
         let mut names: Vec<(String, u16)> = (0..exts.len() as u16)
             .map(|id| {
                 let ext = exts.name(id);
@@ -87,8 +90,8 @@ impl FileList {
         }
         // The view of a newly shown or read folder was grouped without them (see `apply_groups`): its extension ids
         // are numbered in reading order.
-        let new_folder = self.type_groups.stamp.0 != self.core.index_stamp();
-        self.type_groups.stamp = (self.core.index_stamp(), exts.len(), icons.names_received());
+        let new_folder = self.type_groups.stamp.0 != self.core.content().index_stamp();
+        self.type_groups.stamp = (self.core.content().index_stamp(), exts.len(), icons.names_received());
         if new_folder || ranks != self.type_groups.ranks {
             self.type_groups.ranks = ranks;
             self.rebuild_view();
@@ -119,7 +122,7 @@ impl FileList {
                 GroupLabel::Tag(pos) => text.push_str(self.tag_name(pos.into())),
                 GroupLabel::Duplicate(g) => self.duplicate_group_title(g, &mut text),
                 GroupLabel::Extension(id) => {
-                    let ext = self.core.listing.extensions().name(id);
+                    let ext = self.core.listing().extensions().name(id);
                     match icons.type_name(ext, false) {
                         Some(name) => text.push_str(name),
                         None => super::details::type_fallback(ext, false, &mut text),

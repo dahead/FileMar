@@ -23,7 +23,7 @@ pub(in crate::list) struct ScanState {
 impl Timeline {
     /// Starts the scan of the shown folder's subfolders when it is due.
     pub(super) fn scan(&mut self, vcx: &mut ViewMut<'_>) {
-        let key = (vcx.core.load_generation, self.scan.refreshes);
+        let key = (vcx.core.content().load_generation(), self.scan.refreshes);
         if self.scan.job.fits(key) {
             return;
         }
@@ -39,32 +39,33 @@ impl Timeline {
             return;
         }
         self.scan.job.set_source(Some(key));
-        if vcx.in_search() || !vcx.core.has_local_items() {
+        if vcx.in_search() || !vcx.core.place().kind().items_local() {
             return;
         }
         let items: Vec<ItemIx> = vcx
             .core
+            .shown()
             .view()
             .iter()
             .copied()
-            .filter(|&i| vcx.core.listing.item(i).is_dir())
+            .filter(|&i| vcx.core.listing().item(i).is_dir())
             .take(tm::SCAN_FOLDERS)
             .collect();
         if items.is_empty() {
             return;
         }
-        let tops: Vec<OsString> = items.iter().map(|&i| vcx.core.listing.os_name(i).to_owned()).collect();
+        let tops: Vec<OsString> = items.iter().map(|&i| vcx.core.listing().os_name(i).to_owned()).collect();
         let (_, control) = self.scan.job.start();
         let limits = Limits {
             levels: 1,
             files_per_dir: 0,
             dirs_per_dir: 0,
             max_nodes: items.len() as u32 + 1,
-            show_hidden: vcx.core.show_hidden,
+            show_hidden: vcx.core.shown().show_hidden(),
             mounted_tops: true,
         };
         let (send, reader, root) =
-            (vcx.core.sender(), filemar_platform::current().dir_reader(), vcx.core.folder().to_path_buf());
+            (vcx.core.link().sender(), filemar_platform::current().dir_reader(), vcx.core.folder().to_path_buf());
         let _ = crate::worker::start("timeline-scan", move || {
             if let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control) {
                 send(Async::Timeline(key, Arc::new(tree), tops));
@@ -86,7 +87,7 @@ impl Timeline {
         tree: Arc<Tree>,
         names: Vec<OsString>,
     ) {
-        if !self.scan.job.fits(key) || key.0 != vcx.core.load_generation {
+        if !self.scan.job.fits(key) || key.0 != vcx.core.content().load_generation() {
             return;
         }
         self.scan.job.finish();
@@ -97,7 +98,7 @@ impl Timeline {
 
     /// The count of entries of folder `item`, once its scan read it.
     pub(super) fn folder_count(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<u32> {
-        let node = *self.folder_nodes.get(vcx.core.listing.os_name(item))?;
+        let node = *self.folder_nodes.get(vcx.core.listing().os_name(item))?;
         let n = &self.folders.as_deref()?.nodes()[node as usize];
         (n.kind == NodeKind::Folder { read: true }).then_some(n.entries)
     }

@@ -40,7 +40,7 @@ impl Library {
         let in_view: Vec<OsString> = wanted
             .iter()
             .filter_map(|&s| self.shelved(&vcx.read())?.dirs.get(s as usize - 1))
-            .map(|&i| vcx.core.listing.os_name(i).to_owned())
+            .map(|&i| vcx.core.listing().os_name(i).to_owned())
             .collect();
         for name in &in_view {
             match self.shelves.get_mut(name) {
@@ -82,8 +82,12 @@ impl Library {
     fn start_reading(&mut self, vcx: &mut ViewMut<'_>, name: OsString) {
         let control = Control::new();
         let path: PathBuf = vcx.core.folder().join(&name);
-        let (id, send, reader, sort) =
-            (self.generation, vcx.core.sender(), filemar_platform::current().dir_reader(), vcx.core.sort);
+        let (id, send, reader, sort) = (
+            self.generation,
+            vcx.core.link().sender(),
+            filemar_platform::current().dir_reader(),
+            vcx.core.shown().sort(),
+        );
         let frame = self.frame;
         // A stale shelf keeps its books while it is read again: it is only marked as no longer stale.
         match self.shelves.get_mut(&name) {
@@ -117,7 +121,7 @@ impl Library {
         let state = match result {
             Ok(shelf) => {
                 self.drop_gone(vcx, &name, &shelf);
-                let hidden = vcx.core.show_hidden;
+                let hidden = vcx.core.shown().show_hidden();
                 let listing = &shelf.listing;
                 let shown = shelf.order.iter().copied().filter(|&i| hidden || !listing.item(i).is_hidden()).collect();
                 let colors = Vec::new();
@@ -128,7 +132,7 @@ impl Library {
                     colors,
                     colors_version: u64::MAX,
                     // Read with a sort order changed meanwhile: shown, and read again in the new one.
-                    stale: sort != vcx.core.sort,
+                    stale: sort != vcx.core.shown().sort(),
                     seen,
                     again: None,
                 })
@@ -141,11 +145,11 @@ impl Library {
     /// Books selected on the shelf of subfolder `name` that `shelf` no longer holds leave the selection.
     fn drop_gone(&mut self, vcx: &mut ViewMut<'_>, name: &OsString, shelf: &Shelf) {
         let folder = vcx.core.folder().join(name);
-        let Some(selected) = vcx.core.deep.of(&folder) else { return };
+        let Some(selected) = vcx.core.deep().of(&folder) else { return };
         let listing = &shelf.listing;
         let gone: Vec<PathBuf> =
             selected.keys().filter(|n| listing.find(n).is_none()).map(|n| folder.join(n)).collect();
-        vcx.core.deep.remove_paths(&gone);
+        vcx.core.deep_mut().remove_paths(&gone);
     }
 
     /// Drops the read shelves seen longest ago past [`ts::KEPT`].

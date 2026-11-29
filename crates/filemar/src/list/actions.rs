@@ -20,7 +20,7 @@ impl FileList {
     }
 
     pub(crate) fn selected_count(&self) -> usize {
-        self.core.sel.count() + self.core.deep.count()
+        self.core.sel().count() + self.core.deep().count()
     }
 
     /// Number of selected archives that can be extracted.
@@ -36,18 +36,18 @@ impl FileList {
 
     /// Items inside a ZIP file (and virtual folders) cannot be changed.
     pub(crate) fn is_read_only(&self) -> bool {
-        self.core.is_read_only()
+        !self.core.place().kind().takes_items()
     }
 
     /// The folder is on a server: writable, but its items are not on this computer (no tags, media facts, folder
     /// sizes, links or thumbnails; opened through a temporary copy).
     pub(crate) fn is_remote(&self) -> bool {
-        self.core.is_remote()
+        self.core.place().kind().is_remote()
     }
 
     /// The items are files on this computer that can be read and changed in place.
     pub(crate) fn has_local_items(&self) -> bool {
-        self.core.has_local_items()
+        self.core.place().kind().items_local()
     }
 
     /// Number of selected folders (folder colors apply to folders only).
@@ -70,20 +70,20 @@ impl FileList {
         if self.has_picked() {
             return self.open_picked(confirmed, cx);
         }
-        if !self.core.deep.is_empty() {
+        if !self.core.deep().is_empty() {
             return self.open_with_deep(confirmed, cx);
         }
-        let items: Vec<ItemIx> = self.core.sel.in_order(self.core.view()).collect();
+        let items: Vec<ItemIx> = self.core.sel().in_order(self.core.shown().view()).collect();
         if let [item] = items[..]
-            && (self.core.listing.item(item).is_dir()
-                || (crate::archive::is_archive_name(self.core.listing.name(item)) && !self.is_remote()))
+            && (self.core.listing().item(item).is_dir()
+                || (crate::archive::is_archive_name(self.core.listing().name(item)) && !self.is_remote()))
         {
             let path = self.item_path(item);
             self.navigate(path, cx);
             return;
         }
         let files: Vec<_> =
-            items.iter().filter(|&&i| !self.core.listing.item(i).is_dir()).map(|&i| self.item_path(i)).collect();
+            items.iter().filter(|&&i| !self.core.listing().item(i).is_dir()).map(|&i| self.item_path(i)).collect();
         if files.is_empty() {
             return;
         }
@@ -132,17 +132,17 @@ impl FileList {
     pub(crate) fn current_item(&self) -> Option<(PathBuf, bool)> {
         let item = self
             .core
-            .sel
+            .sel()
             .cursor()
-            .filter(|&c| self.core.sel.is_selected(c))
-            .or_else(|| self.core.sel.in_order(self.core.view()).next())?;
-        Some((self.item_path(item), self.core.listing.item(item).is_dir()))
+            .filter(|&c| self.core.sel().is_selected(c))
+            .or_else(|| self.core.sel().in_order(self.core.shown().view()).next())?;
+        Some((self.item_path(item), self.core.listing().item(item).is_dir()))
     }
 
     /// What batch rename needs: the folder, the selected items in view order and the name keys of the folder's
     /// items. `None` when the selection spans several folders (search results).
     pub(crate) fn rename_sources(&self) -> Option<(PathBuf, Vec<RenameSource>, HashSet<String>)> {
-        let items: Vec<ItemIx> = self.core.sel.in_order(self.core.view()).collect();
+        let items: Vec<ItemIx> = self.core.sel().in_order(self.core.shown().view()).collect();
         let folder = self.item_folder(*items.first()?);
         if self.search.is_some() && items.iter().any(|&i| self.item_folder(i) != folder) {
             return None;
@@ -150,27 +150,32 @@ impl FileList {
         let sources = items
             .iter()
             .map(|&i| {
-                let it = self.core.listing.item(i);
-                RenameSource { name: self.core.listing.name(i).to_owned(), is_dir: it.is_dir(), modified: it.modified }
+                let it = self.core.listing().item(i);
+                RenameSource {
+                    name: self.core.listing().name(i).to_owned(),
+                    is_dir: it.is_dir(),
+                    modified: it.modified,
+                }
             })
             .collect();
         let case = filemar_platform::current().path_case();
         let existing = self
             .core
-            .listing
+            .listing()
             .ixs()
             .filter(|&i| {
-                !self.core.listing.item(i).is_removed() && (self.search.is_none() || self.item_folder(i) == folder)
+                !self.core.listing().item(i).is_removed() && (self.search.is_none() || self.item_folder(i) == folder)
             })
-            .map(|i| case.key(self.core.listing.name(i)).into_owned())
+            .map(|i| case.key(self.core.listing().name(i)).into_owned())
             .collect();
         Some((folder, sources, existing))
     }
 
     /// Full paths of the selected items, in view order.
     pub(crate) fn selected_paths(&self) -> Vec<PathBuf> {
-        let mut paths: Vec<PathBuf> = self.core.sel.in_order(self.core.view()).map(|i| self.item_path(i)).collect();
-        paths.extend(self.core.deep.items().into_iter().map(|(p, _)| p));
+        let mut paths: Vec<PathBuf> =
+            self.core.sel().in_order(self.core.shown().view()).map(|i| self.item_path(i)).collect();
+        paths.extend(self.core.deep().items().into_iter().map(|(p, _)| p));
         paths
     }
 
@@ -239,26 +244,28 @@ impl FileList {
     }
 
     pub(crate) fn select_all(&mut self, cx: &mut Context<Self>) {
-        let (view, sel) = self.core.view_and_sel();
+        let p = self.core.parts();
+        let (view, sel) = (p.shown.view(), p.sel);
         sel.select_all(view);
         cx.notify();
     }
 
     pub(crate) fn select_none(&mut self, cx: &mut Context<Self>) {
-        self.core.sel.clear();
+        self.core.sel_mut().clear();
         self.deep_clear();
         cx.notify();
     }
 
     pub(crate) fn invert_selection(&mut self, cx: &mut Context<Self>) {
-        let (view, sel) = self.core.view_and_sel();
+        let p = self.core.parts();
+        let (view, sel) = (p.shown.view(), p.sel);
         sel.invert(view);
         cx.notify();
     }
 
     /// How many shown items match `patterns`.
     pub(crate) fn count_pattern(&self, patterns: &filemar_fs::listing::NamePatterns) -> usize {
-        self.core.view().iter().filter(|&&i| patterns.matches(self.core.listing.lower(i))).count()
+        self.core.shown().view().iter().filter(|&&i| patterns.matches(self.core.listing().lower(i))).count()
     }
 
     /// Selects (or with `select = false` deselects) the shown items whose names match `patterns`. The cursor moves to the first match, so it is in view.
@@ -269,8 +276,9 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let mut first = None;
-        let listing = self.core.listing.clone();
-        let (view, sel) = self.core.view_and_sel();
+        let listing = self.core.content().shared();
+        let p = self.core.parts();
+        let (view, sel) = (p.shown.view(), p.sel);
         for &item in view {
             if patterns.matches(listing.lower(item)) {
                 sel.set(item, select);
@@ -278,9 +286,9 @@ impl FileList {
             }
         }
         if let (Some(item), true) = (first, select) {
-            self.core.sel.set_cursor(Some(item));
-            self.core.sel.set_anchor(Some(item));
-            self.core.scroll.to_item = Some(item);
+            self.core.sel_mut().set_cursor(Some(item));
+            self.core.sel_mut().set_anchor(Some(item));
+            self.core.viewport_mut().scroll_mut().to_item = Some(item);
         }
         cx.notify();
     }
@@ -289,11 +297,11 @@ impl FileList {
     pub(crate) fn selected_paths_as(&self, format: filemar_core::copy_path::PathFormat) -> String {
         let mut paths: Vec<String> = self
             .core
-            .sel
-            .in_order(self.core.view())
+            .sel()
+            .in_order(self.core.shown().view())
             .map(|i| self.item_path(i).to_string_lossy().into_owned())
             .collect();
-        paths.extend(self.core.deep.items().into_iter().map(|(p, _)| p.to_string_lossy().into_owned()));
+        paths.extend(self.core.deep().items().into_iter().map(|(p, _)| p.to_string_lossy().into_owned()));
         if paths.is_empty() {
             paths.extend(self.picked_items().into_iter().map(|(p, _)| p.to_string_lossy().into_owned()));
         }

@@ -174,7 +174,7 @@ impl Fps {
             CrosshairSize::Large => 2,
         }];
         let color = match s.crosshair_color {
-            CrosshairColor::Accent => vcx.core.palette.accent,
+            CrosshairColor::Accent => vcx.core.palette().accent,
             CrosshairColor::White => tf::WHITE,
             CrosshairColor::Green => tf::GREEN,
             CrosshairColor::Yellow => tf::YELLOW,
@@ -202,9 +202,9 @@ impl Fps {
         let at = v2(self.area.center().x, self.area.top() + tf::PANEL_TOP);
         let (title, detail, path) = match (target, self.target_item(target)) {
             (_, Some(item)) => {
-                let it = vcx.core.listing.item(item);
+                let it = vcx.core.listing().item(item);
                 let mut detail = String::new();
-                super::super::details::type_fallback(vcx.core.listing.ext(item), it.is_dir(), &mut detail);
+                super::super::details::type_fallback(vcx.core.listing().ext(item), it.is_dir(), &mut detail);
                 if it.is_dir() {
                     if let Some(n) = self.count(vcx, item) {
                         detail.push_str("  ·  ");

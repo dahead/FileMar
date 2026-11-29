@@ -171,7 +171,7 @@ pub(super) struct Shelved {
 impl Library {
     /// Whether subfolders get shelves of their own (a folder on this computer, not search results).
     pub(super) fn local(&self, vcx: &ViewRead<'_>) -> bool {
-        !vcx.in_search() && vcx.core.has_local_items()
+        !vcx.in_search() && vcx.core.place().kind().items_local()
     }
 
     /// The tooltip to show: the hovered piece on screen and a key of what it shows. None once the list changed
@@ -196,8 +196,8 @@ impl Library {
     /// The watcher saw subfolders of the shown folder change: their shelves are read again once in view.
     pub(in crate::list) fn changes(&mut self, vcx: &mut ViewMut<'_>, updated: &[ItemIx]) {
         for &i in updated {
-            if vcx.core.listing.contains(i) && vcx.core.listing[i].is_dir() {
-                let name = vcx.core.listing.os_name(i).to_owned();
+            if vcx.core.listing().contains(i) && vcx.core.listing()[i].is_dir() {
+                let name = vcx.core.listing().os_name(i).to_owned();
                 self.mark_stale(&name);
             }
         }
@@ -275,8 +275,8 @@ impl Library {
             }
             self.shelves.retain(|_, s| matches!(s, ShelfState::Read(_)));
         }
-        if self.sorted != Some(vcx.core.sort) {
-            self.sorted = Some(vcx.core.sort);
+        if self.sorted != Some(vcx.core.shown().sort()) {
+            self.sorted = Some(vcx.core.shown().sort());
             for state in self.shelves.values_mut() {
                 if let ShelfState::Read(r) = state {
                     r.stale = true;
@@ -309,8 +309,8 @@ impl Library {
         sh.files.clear();
         sh.dirs.clear();
         sh.volumes.clear();
-        for &i in vcx.core.view() {
-            let it = vcx.core.listing.item(i);
+        for &i in vcx.core.shown().view() {
+            let it = vcx.core.listing().item(i);
             if it.is_dir() && local {
                 sh.dirs.push(i);
             } else {
@@ -318,7 +318,7 @@ impl Library {
             }
         }
         // Stable: e-books first, the boxes last, each part in the list's order.
-        let listing = &vcx.core.listing;
+        let listing = vcx.core.listing();
         let volume = |i: ItemIx| Volume::of(listing.name(i), listing.item(i).is_dir());
         sh.files.sort_by_key(|&i| volume(i).rank());
         sh.volumes.extend(sh.files.iter().map(|&i| volume(i)));
@@ -328,7 +328,7 @@ impl Library {
     /// Follows the hidden items setting and the folder colors on the read shelves.
     fn sync_shelves(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
         let colors = &Shared::get(cx).settings().folder_colors;
-        let (hidden, root) = (vcx.core.show_hidden, vcx.core.folder().to_path_buf());
+        let (hidden, root) = (vcx.core.shown().show_hidden(), vcx.core.folder().to_path_buf());
         for (name, state) in &mut self.shelves {
             let ShelfState::Read(r) = state else { continue };
             if r.hidden != hidden {
@@ -353,7 +353,7 @@ impl Library {
     /// The shelf of subfolder shelf `s` (1..), read.
     fn shelf(&self, vcx: &ViewRead<'_>, s: u32) -> Option<&ReadShelf> {
         let &item = self.shelved(vcx)?.dirs.get((s as usize).checked_sub(1)?)?;
-        self.shelves.get(vcx.core.listing.os_name(item))?.read()
+        self.shelves.get(vcx.core.listing().os_name(item))?.read()
     }
 
     /// The folder shelf `s` stands for (0: the shown folder).

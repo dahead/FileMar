@@ -3,7 +3,7 @@
 //! right after the view returns. [`FileList::with_views`] makes every such call.
 
 use super::FileList;
-use super::content::BuiltStamp;
+use super::core::BuiltStamp;
 use super::core::ListCore;
 use super::geom::{Rect, V2};
 use super::list_info::{ListInfo, list_info};
@@ -72,18 +72,18 @@ impl<'a> ViewMut<'a> {
         dragged: &[PathBuf],
         row_at: impl FnOnce(&ViewRead<'_>, V2) -> Option<usize>,
     ) -> Option<PathBuf> {
-        if !self.core.body.contains(p) {
+        if !self.core.viewport().body().contains(p) {
             return None;
         }
-        self.core.drag_scroll(p);
+        self.core.viewport_mut().drag_scroll(p);
         if let Some(row) = row_at(&self.read(), p) {
-            let item = self.core.view()[row];
-            if self.core.listing.item(item).is_dir() {
+            let item = self.core.shown().view()[row];
+            if self.core.listing().item(item).is_dir() {
                 let path = self.item_path(item);
                 if dragged.contains(&path) {
                     return None;
                 }
-                self.core.drop_row = Some(row);
+                self.core.viewport_mut().set_drop_row(Some(row));
                 return Some(path);
             }
         }

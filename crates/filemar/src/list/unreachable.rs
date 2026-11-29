@@ -30,7 +30,12 @@ impl FileList {
             return;
         }
         let snapshot = Shared::get(cx).network().snapshot();
-        let key = (snapshot.version, self.core.load_generation, self.core.index_epoch, self.core.listing.len());
+        let key = (
+            snapshot.version,
+            self.core.content().index_stamp().load,
+            self.core.content().index_stamp().epoch,
+            self.core.listing().len(),
+        );
         if self.unreachable.key == key {
             return;
         }
@@ -39,9 +44,9 @@ impl FileList {
         if snapshot.states.values().all(|s| s.reachable) {
             return;
         }
-        for i in self.core.listing.ixs() {
+        for i in self.core.listing().ixs() {
             // A drive's item is named by its whole root path, so the join is that path.
-            let path = self.core.folder().join(self.core.listing.os_name(i));
+            let path = self.core.folder().join(self.core.listing().os_name(i));
             if snapshot.states.get(&path).is_some_and(|s| !s.reachable) {
                 self.unreachable.items.push(i);
             }

@@ -2,7 +2,7 @@
 //! in its way (a step or a pedestal, never more than a tile) and walks off lower floors, so no jumping skill is
 //! needed. Any movement key takes over again; a goal not reached in a few seconds is given up.
 
-use super::super::content::NamedRef;
+use super::super::core::NamedRef;
 use super::Plat;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::plat as tp;
@@ -24,8 +24,8 @@ impl Plat {
     /// Runs to the file (or stack) or house of list item `item` (`then_use`: opens or enters it there).
     pub(super) fn run_to_item(&mut self, vcx: &mut ViewMut<'_>, item: ItemIx, then_use: bool) {
         let Some(x) = self.item_x(&vcx.read(), item) else { return };
-        vcx.core.sel.set_cursor(Some(item));
-        self.run_to(x, Some(vcx.core.named_ref(item)), then_use);
+        vcx.core.sel_mut().set_cursor(Some(item));
+        self.run_to(x, Some(vcx.core.content().named_ref(item)), then_use);
     }
 
     /// Where the file (or stack) or house of list item `item` stands in the level (tiles).
@@ -48,7 +48,7 @@ impl Plat {
         // The target file was removed: the walk stops. A refresh that renumbers the items finds it again by its name,
         // and the walk goes on to where it stands in the level built since.
         let before = g.item;
-        let target = g.item.as_mut().map(|r| vcx.core.resolve_named(r));
+        let target = g.item.as_mut().map(|r| vcx.core.content_mut().resolve_named(r));
         if target == Some(None) {
             self.auto = None;
             return None;
@@ -69,7 +69,7 @@ impl Plat {
             self.auto = None;
             self.body.halt();
             if let Some(item) = target.flatten() {
-                vcx.core.sel.set_cursor(Some(item));
+                vcx.core.sel_mut().set_cursor(Some(item));
                 if g.then_use {
                     self.pending_use = Some(item);
                 }

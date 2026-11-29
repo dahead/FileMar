@@ -9,7 +9,7 @@ use filemar_fs::listing::ItemIx;
 impl FileList {
     /// The list shows the items carrying a tag.
     pub(crate) fn in_tag_view(&self) -> bool {
-        self.core.in_tag_view()
+        *self.core.place().kind() == filemar_fs::path::PlaceKind::Tag
     }
 
     /// The real path of item `i` of a tag view or a compare view.
@@ -29,12 +29,12 @@ impl FileList {
             Some(pos) if pos < filemar_core::tags::MAX_SHOWN => 1u64 << pos,
             _ => 0,
         };
-        let (tags, stamp) = (&self.tags, self.core.index_stamp());
-        self.core.view_mut().retain(|&i| bit != 0 && tags.mask_of(i, stamp) & bit != 0);
+        let (tags, stamp) = (&self.tags, self.core.content().index_stamp());
+        self.core.shown_mut().view_mut().retain(|&i| bit != 0 && tags.mask_of(i, stamp) & bit != 0);
     }
 
     /// The real paths of every item of a tag view (its tags are read from them).
     pub(super) fn all_tagged_items(&self) -> Vec<ItemIx> {
-        self.core.listing.ixs().take(self.tagged.len()).collect()
+        self.core.listing().ixs().take(self.tagged.len()).collect()
     }
 }

@@ -72,12 +72,12 @@ impl Fps {
         window: &mut Window,
         cx: &mut Context<FileList>,
     ) {
-        window.focus(&vcx.core.focus, cx);
+        window.focus(vcx.core.focus(), cx);
         if self.look.locked && !window.is_pointer_locked() {
             self.look.locked = false;
         }
         let p = V2::from_point(e.position);
-        vcx.core.pointer.pos = p;
+        vcx.core.pointer_mut().pos = p;
         if !matches!(self.overlay, Overlay::None) {
             self.panel_click(vcx, p, e.button, e.click_count, cx);
             return;
@@ -101,7 +101,7 @@ impl Fps {
             MouseButton::Right => self.context_menu(vcx, window, cx),
             MouseButton::Middle => {
                 if let Some(item) = self.aimed_item(&vcx.read())
-                    && vcx.core.listing.item(item).is_dir()
+                    && vcx.core.listing().item(item).is_dir()
                 {
                     cx.emit(ListEvent::OpenInNewTab(vcx.item_path(item)));
                 }
@@ -112,7 +112,7 @@ impl Fps {
 
     fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
-        vcx.core.pointer.pos = p;
+        vcx.core.pointer_mut().pos = p;
         if let Some((last, moved)) = self.look.drag {
             if e.pressed_button != Some(MouseButton::Left) {
                 self.look.drag = None;

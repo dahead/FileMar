@@ -72,7 +72,7 @@ mod view_states;
 
 // The list's API for the window code (status bar, drag & drop, clipboard, search box).
 pub(crate) use compare::{CompareShow, FILTER_MARKS, color as mark_color};
-pub(crate) use content::ListingStamp;
+pub(crate) use core::ListingStamp;
 pub(crate) use filtering::FindState;
 pub(crate) use search::Scope;
 
@@ -101,8 +101,6 @@ pub(crate) struct FileList {
     core: core::ListCore,
     /// The views left since the last paint, one bit each (`view.rs`).
     left: u16,
-    /// All items, sorted.
-    order: Vec<ItemIx>,
     /// Display names by item name in This PC ("Data (/dev/sda1)" for `/mnt/data`), from its last read.
     labels: Vec<(String, String)>,
     /// In the trash: each item's id, original place and real path, by item index (from its last read).
@@ -205,8 +203,8 @@ impl FileList {
         budget::register(cx.entity().downgrade(), cx);
         let id = cx.entity_id();
         cx.on_release(move |list: &mut FileList, cx| {
-            if list.core.icon_generation.id != 0 && cx.has_global::<crate::icons::Icons>() {
-                cx.global_mut::<crate::icons::Icons>().release(list.core.icon_generation.id);
+            if list.core.content().icon_id() != 0 && cx.has_global::<crate::icons::Icons>() {
+                cx.global_mut::<crate::icons::Icons>().release(list.core.content().icon_id());
             }
             crate::watch::FolderWatch::forget(id, cx);
         })
@@ -223,7 +221,6 @@ impl FileList {
                 cx.focus_handle(),
             ),
             left: 0,
-            order: Vec::new(),
             labels: Vec::new(),
             trash: ItemVec::new(),
             tagged: ItemVec::new(),
@@ -274,7 +271,7 @@ impl FileList {
     }
 
     pub(crate) fn focus_handle(&self) -> &FocusHandle {
-        &self.core.focus
+        self.core.focus()
     }
 
     pub(crate) fn folder(&self) -> &Path {
@@ -305,8 +302,8 @@ impl FileList {
     fn sync_settings(&mut self, cx: &mut Context<Self>) {
         self.sync_look(cx);
         let s = &Shared::get(cx).settings();
-        if self.core.show_hidden != s.show_hidden {
-            self.core.show_hidden = s.show_hidden;
+        if self.core.shown().show_hidden() != s.show_hidden {
+            self.core.shown_mut().set_show_hidden(s.show_hidden);
             self.rebuild_view();
         }
         if self.folders != s.folder_placement {
@@ -324,42 +321,52 @@ impl FileList {
 
     /// The list's sort order.
     pub(crate) fn sort(&self) -> SortOrder {
-        self.core.sort
+        self.core.shown().sort()
     }
 
     /// Sorts the list by `sort` for this list only ([`Self::sort_by_user`] remembers it for the folder).
     pub(crate) fn set_sort(&mut self, sort: SortOrder, cx: &mut Context<Self>) {
-        if self.core.sort != sort {
-            self.core.sort = sort;
+        if self.core.shown().sort() != sort {
+            self.core.shown_mut().set_sort(sort);
             self.resort();
             cx.notify();
         }
     }
 
     pub(super) fn resort(&mut self) {
-        let ranks = match self.core.sort.key {
+        let ranks = match self.core.shown().sort().key {
             filemar_fs::listing::SortKey::Tags => self.tag_ranks(),
             _ => self.compare_ranks(),
         };
-        let (sort, folders) = (self.core.sort, self.folders);
-        filemar_fs::listing::sort_indices_ranked(&self.core.listing, &mut self.order, sort, folders, &ranks);
+        let (sort, folders) = (self.core.shown().sort(), self.folders);
+        let p = self.core.parts();
+        filemar_fs::listing::sort_indices_ranked(p.content.listing(), p.shown.order_mut(), sort, folders, &ranks);
         self.rebuild_view();
     }
 
     pub(super) fn rebuild_view(&mut self) {
-        let mut view = std::mem::take(self.core.view_mut());
+        let mut view = std::mem::take(self.core.shown_mut().view_mut());
         view.clear();
         let filter = self.compiled_filter();
         // The landscape keeps subfolders with matches below them (their search beams).
         let deep = if filter.is_some() { self.scape_deep_matches() } else { HashSet::new() };
-        let (listing, show_hidden) = (&self.core.listing, self.core.show_hidden || self.saved_shows_hidden());
+        let (listing, show_hidden) =
+            (self.core.listing(), self.core.shown().show_hidden() || self.saved_shows_hidden());
         let kept = |i: ItemIx| !deep.is_empty() && listing[i].is_dir() && deep.contains(listing.name(i));
-        filemar_fs::listing::shown_order(listing, &self.order, show_hidden, filter.as_ref(), kept, &mut view);
-        *self.core.view_mut() = view;
+        filemar_fs::listing::shown_order(
+            listing,
+            self.core.shown().order(),
+            show_hidden,
+            filter.as_ref(),
+            kept,
+            &mut view,
+        );
+        *self.core.shown_mut().view_mut() = view;
         self.apply_compare_filter();
         self.apply_tag_filter();
         self.apply_groups();
-        let (view, sel) = self.core.view_and_sel();
+        let p = self.core.parts();
+        let (view, sel) = (p.shown.view(), p.sel);
         sel.keep_only(view);
     }
 
@@ -376,18 +383,20 @@ impl FileList {
         if names.is_empty() {
             return;
         }
-        self.core.sel.clear();
-        let by_name: HashMap<&str, ItemIx> = self.core.view().iter().map(|&i| (self.core.listing.name(i), i)).collect();
+        let p = self.core.parts();
+        p.sel.clear();
+        let listing = p.content.listing();
+        let by_name: HashMap<&str, ItemIx> = p.shown.view().iter().map(|&i| (listing.name(i), i)).collect();
         let mut first = None;
         for name in &names {
             if let Some(&item) = by_name.get(name.as_str()) {
-                self.core.sel.set(item, true);
+                p.sel.set(item, true);
                 first.get_or_insert(item);
             }
         }
-        self.core.sel.set_cursor(first);
-        self.core.sel.set_anchor(first);
-        self.core.scroll.to_item = first;
+        self.core.sel_mut().set_cursor(first);
+        self.core.sel_mut().set_anchor(first);
+        self.core.viewport_mut().scroll_mut().to_item = first;
         if rename && first.is_some() {
             self.begin_rename(cx);
         }

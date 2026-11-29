@@ -2,7 +2,7 @@
 //! with their cancel handles, the run id that drops results of older runs, and the running totals. Dropping it (a
 //! closed tab) cancels what still runs.
 
-use super::content::BuiltStamp;
+use super::core::BuiltStamp;
 use filemar_fs::control::Control;
 use filemar_fs::usage::ScanProgress;
 

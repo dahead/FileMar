@@ -32,9 +32,10 @@ impl Timeline {
         cx: &mut Context<FileList>,
     ) {
         let area = Rect::from_bounds(bounds);
-        (vcx.core.body, vcx.core.origin) = (area, area.min);
-        if let Some(to) = vcx.core.scroll.reset_to.take() {
-            vcx.core.scroll.offset = to;
+        vcx.core.viewport_mut().set_body(area);
+        vcx.core.viewport_mut().set_origin(area.min);
+        if let Some(to) = vcx.core.viewport_mut().scroll_mut().reset_to.take() {
+            vcx.core.viewport_mut().scroll_mut().offset = to;
         }
         let vertical = Shared::get(cx).settings().timeline_vertical;
         let bar = super::super::scroll::BAR;
@@ -50,7 +51,7 @@ impl Timeline {
         };
         let mut moving = self.sync(vcx, frame, cx);
         let pointer = V2::from_point(window.mouse_position());
-        vcx.core.pointer.pos = pointer;
+        vcx.core.pointer_mut().pos = pointer;
         moving |= self.drag_scroll(vcx);
         self.hover(hitbox.is_hovered(window), pointer, cx);
         moving |= self.spot(vcx, window.modifiers().alt, cx);
@@ -59,9 +60,10 @@ impl Timeline {
         let light = self.light(&vcx.read(), now, crate::anim::duration(tm::SPOT_FADE, Shared::get(cx).settings()));
         moving |= self.fx.moving(now, glow);
         moving |= self.live.moving(now);
-        let old_tip = vcx.core.pointer.tip.map(|t| t.1);
-        vcx.core.pointer.tip = self.tip(&vcx.read()).map(|(rect, item)| (rect, vcx.core.item_ref(item)));
-        let colors = SkyColors::new(vcx.core.palette);
+        let old_tip = vcx.core.pointer().tip.map(|t| t.1);
+        vcx.core.pointer_mut().tip =
+            self.tip(&vcx.read()).map(|(rect, item)| (rect, vcx.core.content().item_ref(item)));
+        let colors = SkyColors::new(vcx.core.palette());
         let offset = self.offset(&vcx.read());
         let f = self.frame;
         let mut buf = std::mem::take(&mut self.buf);
@@ -69,9 +71,9 @@ impl Timeline {
         let this = cx.entity().downgrade();
         Icons::ensure(cx);
         cx.update_global::<Icons, _>(|icons, cx| {
-            vcx.core.icon_generation(icons);
+            vcx.core.content_mut().icon_generation(icons);
             icons.drop_evicted(window, cx);
-            let mut ic = IconCtx { icons, scale, thumbnails, palette: vcx.core.palette };
+            let mut ic = IconCtx { icons, scale, thumbnails, palette: vcx.core.palette() };
             let mut pt = Painter::new(window, cx);
             pt.clipped(area, |pt| {
                 fx::paint_sky(pt, &f, &colors);
@@ -88,14 +90,15 @@ impl Timeline {
                 self.paint_range(pt, &colors);
                 fx::paint_flash(pt, &f, &colors, &self.fx, now);
                 vcx.empty_message(pt, area);
-                vcx.core.scroll.paint(pt, area, pointer, vcx.core.palette);
+                let palette = vcx.core.palette();
+                vcx.core.viewport_mut().scroll_mut().paint(pt, area, pointer, palette);
             });
             if ic.icons.take_missed() {
                 ic.icons.wait(this.entity_id());
             }
         });
         self.buf = buf;
-        if vcx.core.pointer.tip.map(|t| t.1) != old_tip {
+        if vcx.core.pointer().tip.map(|t| t.1) != old_tip {
             cx.notify(); // the tooltip target moved (render places it)
         }
         if moving {
@@ -120,7 +123,7 @@ impl Timeline {
         let detailed = f.unit >= tm::SEGMENT_MIN;
         let content = detailed && self.detailed();
         let any_selected = vcx.core.has_selection();
-        let selected = if vcx.core.inactive { mix(c.selected, c.label, 0.5) } else { c.selected };
+        let selected = if vcx.core.viewport().inactive() { mix(c.selected, c.label, 0.5) } else { c.selected };
         let spot = light.0 > 0.0;
         let window = |lit: bool, sky: Rgba| light.tint(c.window, lit, c, sky);
         for i in self.sky.visible(u0 - w, u1) {
@@ -152,7 +155,7 @@ impl Timeline {
                     let class = self.sky.classes()[pos];
                     let folder = class == tm::FOLDER_RANK;
                     let color = match () {
-                        _ if vcx.core.sel.is_selected(item) => selected,
+                        _ if vcx.core.sel().is_selected(item) => selected,
                         _ if folder => self.folder_color(vcx, item, c),
                         _ => c.segment(class),
                     };
@@ -215,7 +218,7 @@ impl Timeline {
                 }
                 if any_selected {
                     for pos in tower.positions() {
-                        if vcx.core.sel.is_selected(order.by_pos[pos]) {
+                        if vcx.core.sel().is_selected(order.by_pos[pos]) {
                             let v0 = self.sky.base()[pos] * s;
                             let v1 = (v0 + (self.sky.weight()[pos] * s).max(1.5)).min(h);
                             if v0 < h {
@@ -239,7 +242,7 @@ impl Timeline {
                 }
                 if any_selected
                     && (self.first_hidden(i, st)..tower.positions().end)
-                        .any(|pos| vcx.core.sel.is_selected(order.by_pos[pos]))
+                        .any(|pos| vcx.core.sel().is_selected(order.by_pos[pos]))
                 {
                     let (m0, m1) = st.mark();
                     pt.rect(f.rect(a, b, m0, m1), 1.0, selected);
@@ -284,13 +287,13 @@ impl Timeline {
             let r = f.rect(tower.u, tower.u + self.bar(), v0, v1.max(v0 + 2.0));
             pt.stroke(Rect::from_min_max(r.min - v2(2.0, 2.0), r.max + v2(2.0, 2.0)), 2.0, 1.5, color);
         };
-        if vcx.core.keyboard_focus
-            && let Some(pos) = vcx.core.sel.cursor().and_then(|c| self.pos_of(vcx, c))
+        if vcx.core.viewport().keyboard_focus()
+            && let Some(pos) = vcx.core.sel().cursor().and_then(|c| self.pos_of(vcx, c))
             && tower.positions().contains(&pos)
         {
             ring(pt, pos, c.accent);
         }
-        if let Some(row) = vcx.core.drop_row
+        if let Some(row) = vcx.core.viewport().drop_row()
             && let Some(&pos) = self.sky.position().get(row)
             && tower.positions().contains(&(pos as usize))
         {

@@ -33,8 +33,8 @@ pub(super) struct Press {
 impl Library {
     fn mouse_down(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
-        vcx.core.pointer.pos = p;
-        vcx.core.keyboard_focus = false;
+        vcx.core.pointer_mut().pos = p;
+        vcx.core.viewport_mut().set_keyboard_focus(false);
         vcx.request(ListRequest::EndTypeAhead);
         let mods = e.modifiers;
         let command = mods.control || mods.platform;
@@ -51,7 +51,7 @@ impl Library {
                 } else {
                     self.select(vcx, s, command, mods.shift);
                 }
-                vcx.core.pointer.drag_armed = self.selected(&vcx.read(), s);
+                vcx.core.pointer_mut().drag_armed = self.selected(&vcx.read(), s);
                 let single = keep.then(|| self.path(&vcx.read(), s)).flatten().map(|(path, _)| (s, p, path));
                 self.press = Some(Press { clears: false, single });
             }
@@ -78,7 +78,7 @@ impl Library {
 
     fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
-        vcx.core.pointer.pos = p;
+        vcx.core.pointer_mut().pos = p;
         if self.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
             self.press = None;
         }
@@ -90,7 +90,7 @@ impl Library {
     }
 
     fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, p: V2, cx: &mut Context<FileList>) {
-        vcx.core.pointer.drag_armed = false;
+        vcx.core.pointer_mut().drag_armed = false;
         let Some(press) = self.press.take() else { return };
         if press.clears {
             self.clear_selection(vcx);
@@ -129,7 +129,7 @@ impl Library {
         if Key::of(ks) == Some(Key::Space) && command {
             if let Some(c) = self.cursor {
                 self.select(vcx, c, true, false);
-                vcx.core.keyboard_focus = true;
+                vcx.core.viewport_mut().set_keyboard_focus(true);
                 cx.notify();
             }
             return true;
@@ -159,7 +159,7 @@ impl Library {
             self.cursor = Some(target);
         }
         self.reveal = true;
-        vcx.core.keyboard_focus = true;
+        vcx.core.viewport_mut().set_keyboard_focus(true);
         cx.notify();
         true
     }
@@ -241,7 +241,7 @@ impl Library {
         if let Some(spot) = found {
             self.select(vcx, spot, false, false);
             self.reveal = true;
-            vcx.core.keyboard_focus = true;
+            vcx.core.viewport_mut().set_keyboard_focus(true);
             cx.notify();
         }
     }

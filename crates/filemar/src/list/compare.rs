@@ -3,8 +3,8 @@
 //! "Select differences".
 
 use super::FileList;
-use super::content::ListingStamp;
 use super::core::ListCore;
+use super::core::ListingStamp;
 use super::geom::{Rect, V2, v2};
 use super::text::Painter;
 use crate::theme::{Palette, metrics as m};
@@ -58,7 +58,7 @@ impl Marks {
     /// The marks, if they were made for the items `core` shows (same indices).
     pub(super) fn valid(&self, core: &ListCore) -> Option<&ItemVec<CompareMark>> {
         let (made, marks) = self.marks.as_ref()?;
-        core.accepts(made.index).then_some(marks)
+        core.content().accepts(made.index).then_some(marks)
     }
 }
 
@@ -76,7 +76,7 @@ impl FileList {
         }
         self.compare.marks = marks;
         self.compare.version += 1;
-        if self.core.sort.key == filemar_fs::listing::SortKey::Compare {
+        if self.core.shown().sort().key == filemar_fs::listing::SortKey::Compare {
             self.resort();
         } else if filtering {
             self.rebuild_view();
@@ -86,7 +86,7 @@ impl FileList {
 
     /// Sort ranks of the marks by item index while sorted by them (else empty: sorting by them is by name).
     pub(super) fn compare_ranks(&self) -> ItemVec<u64> {
-        if self.core.sort.key != filemar_fs::listing::SortKey::Compare {
+        if self.core.shown().sort().key != filemar_fs::listing::SortKey::Compare {
             return ItemVec::new();
         }
         self.marks().map(|marks| marks.iter().map(|m| u64::from(m.rank())).collect()).unwrap_or_default()
@@ -113,11 +113,12 @@ impl FileList {
         if !show.is_active() {
             return;
         }
-        let Some((_, marks)) = self.compare.marks.as_ref().filter(|(made, _)| self.core.accepts(made.index)) else {
+        let Some((_, marks)) = self.compare.marks.as_ref().filter(|(made, _)| self.core.content().accepts(made.index))
+        else {
             return;
         };
-        self.compare.filtered = Some(compare::counts(marks, self.core.view()));
-        self.core.view_mut().retain(|&i| show.keeps(marks.get(i).copied()));
+        self.compare.filtered = Some(compare::counts(marks, self.core.shown().view()));
+        self.core.shown_mut().view_mut().retain(|&i| show.keeps(marks.get(i).copied()));
     }
 
     /// The totals before the compare chips hid items (they show the counts of what they hide too).
@@ -169,19 +170,19 @@ impl FileList {
     /// (from the start or end without one), and scrolls it into view; says so in the status bar when there is none.
     pub(crate) fn go_to_difference(&mut self, forward: bool, cx: &mut gpui::Context<Self>) {
         let Some(marks) = self.marks() else { return };
-        let differs = |r: &usize| marks.get(self.core.view()[*r]).is_some_and(|&k| k != CompareMark::Same);
-        let at = self.core.sel.cursor().and_then(|item| filemar_fs::listing::row_of(self.core.view(), item));
+        let differs = |r: &usize| marks.get(self.core.shown().view()[*r]).is_some_and(|&k| k != CompareMark::Same);
+        let at = self.core.sel().cursor().and_then(|item| filemar_fs::listing::row_of(self.core.shown().view(), item));
         let found = if forward {
-            (at.map_or(0, |r| r + 1)..self.core.view().len()).find(differs)
+            (at.map_or(0, |r| r + 1)..self.core.shown().view().len()).find(differs)
         } else {
-            (0..at.unwrap_or(self.core.view().len())).rev().find(differs)
+            (0..at.unwrap_or(self.core.shown().view().len())).rev().find(differs)
         };
         match found {
             Some(row) => {
-                let item = self.core.view()[row];
-                self.core.sel.select_only(item);
-                self.core.scroll.to_item = Some(item);
-                self.core.keyboard_focus = true;
+                let item = self.core.shown().view()[row];
+                self.core.sel_mut().select_only(item);
+                self.core.viewport_mut().scroll_mut().to_item = Some(item);
+                self.core.viewport_mut().set_keyboard_focus(true);
                 cx.notify();
             }
             None => self.show_message(filemar_i18n::t("list.no_more_differences").to_owned(), false, cx),
@@ -190,7 +191,7 @@ impl FileList {
 
     /// This folder's subfolder called `name` (the case as the platform's paths compare), for navigating together.
     pub(crate) fn subfolder_named(&self, name: &str, case: filemar_fs::path::PathCase) -> Option<std::path::PathBuf> {
-        let l = &self.core.listing;
+        let l = self.core.listing();
         let i = l.ixs().find(|&i| l[i].is_dir() && !l[i].is_removed() && case.eq(l.name(i), name))?;
         Some(self.core.folder().join(l.os_name(i)))
     }
@@ -199,17 +200,17 @@ impl FileList {
     pub(crate) fn difference_paths(&self) -> Vec<std::path::PathBuf> {
         let Some(marks) = self.marks() else { return Vec::new() };
         let differs = |i: &ItemIx| marks.get(*i).is_some_and(|k| k.differs());
-        self.core.view().iter().copied().filter(differs).map(|i| self.item_path(i)).collect()
+        self.core.shown().view().iter().copied().filter(differs).map(|i| self.item_path(i)).collect()
     }
 
     /// Selects the items that are only here, newer or different (the ones to copy to the other list).
     pub(crate) fn select_differences(&mut self, cx: &mut gpui::Context<Self>) {
         let Some(marks) = self.marks() else { return };
         let items: Vec<ItemIx> =
-            self.core.view().iter().copied().filter(|&i| marks.get(i).is_some_and(|k| k.differs())).collect();
-        self.core.sel.clear();
+            self.core.shown().view().iter().copied().filter(|&i| marks.get(i).is_some_and(|k| k.differs())).collect();
+        self.core.sel_mut().clear();
         for item in items {
-            self.core.sel.set(item, true);
+            self.core.sel_mut().set(item, true);
         }
         cx.notify();
     }

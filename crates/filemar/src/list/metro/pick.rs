@@ -34,9 +34,9 @@ impl Metro {
             .filter(|&c| self.map.stations[c as usize].node != NONE)
             .map(|c| (tree.os_name(self.map.stations[c as usize].node), c))
             .collect();
-        for &i in vcx.core.view() {
-            if vcx.core.listing.item(i).is_dir()
-                && let Some(&c) = names.get(vcx.core.listing.os_name(i))
+        for &i in vcx.core.shown().view() {
+            if vcx.core.listing().item(i).is_dir()
+                && let Some(&c) = names.get(vcx.core.listing().os_name(i))
             {
                 items[c as usize] = Some(i);
             }
@@ -57,7 +57,7 @@ impl Metro {
     /// Whether station `s` is selected (its list item, or picked).
     pub(super) fn selected(&self, vcx: &ViewRead<'_>, s: u32) -> bool {
         match self.item(vcx, s) {
-            Some(item) => vcx.core.sel.is_selected(item),
+            Some(item) => vcx.core.sel().is_selected(item),
             None => !vcx.core.has_selection() && self.picked.contains(&self.map.stations[s as usize].node),
         }
     }
@@ -71,18 +71,18 @@ impl Metro {
         self.cursor = Some(node);
         if let Some(item) = item {
             self.picked.clear();
-            vcx.core.scroll.to_item = Some(item);
+            vcx.core.viewport_mut().scroll_mut().to_item = Some(item);
             if toggle {
-                vcx.core.sel.toggle(item);
+                vcx.core.sel_mut().toggle(item);
             } else if add {
-                vcx.core.sel.set(item, true);
-                vcx.core.sel.set_cursor(Some(item));
+                vcx.core.sel_mut().set(item, true);
+                vcx.core.sel_mut().set_cursor(Some(item));
             } else {
-                vcx.core.sel.select_only(item);
+                vcx.core.sel_mut().select_only(item);
             }
             return;
         }
-        vcx.core.sel.clear();
+        vcx.core.sel_mut().clear();
         let picked = &mut self.picked;
         match (toggle, add, picked.iter().position(|&n| n == node)) {
             (true, _, Some(pos)) => {
@@ -99,7 +99,7 @@ impl Metro {
 
     /// Lets the list's selection and the picked stations go.
     pub(super) fn clear_selection(&mut self, vcx: &mut ViewMut<'_>) {
-        vcx.core.sel.clear();
+        vcx.core.sel_mut().clear();
         self.picked.clear();
     }
 

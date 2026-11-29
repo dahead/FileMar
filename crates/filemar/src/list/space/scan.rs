@@ -6,7 +6,7 @@
 //! folder that is not scanned (a server folder, search results, a virtual folder) gets a flat tree of the list's
 //! items once it is read, node `k` standing for the `k`-th of them by size.
 
-use super::super::content::IndexStamp;
+use super::super::core::IndexStamp;
 use super::super::receive::Async;
 use super::super::scan_job::Source;
 use super::Space;
@@ -38,18 +38,18 @@ impl Space {
                 return;
             }
             sc.set_source(Some(Source::List { generation: stamp }));
-            let mut order = vcx.core.view().to_vec();
-            order.sort_by_key(|&i| std::cmp::Reverse(vcx.core.listing.item(i).size));
+            let mut order = vcx.core.shown().view().to_vec();
+            order.sort_by_key(|&i| std::cmp::Reverse(vcx.core.listing().item(i).size));
             let items = order.iter().map(|&i| {
-                let it = vcx.core.listing.item(i);
-                (vcx.core.listing.os_name(i).to_owned(), it.size, it.is_dir())
+                let it = vcx.core.listing().item(i);
+                (vcx.core.listing().os_name(i).to_owned(), it.size, it.is_dir())
             });
             let tree = filemar_scenes::space::flat(root, items);
             return self.swap_tree(vcx, Arc::new(tree), Some((stamp.index, order)));
         }
         sc.set_source(Some(Source::Disk { refreshes: self.refreshes }));
         let (id, control) = sc.start();
-        let (send, reader) = (vcx.core.sender(), filemar_platform::current().dir_reader());
+        let (send, reader) = (vcx.core.link().sender(), filemar_platform::current().dir_reader());
         let _ = crate::worker::start("self-scan", move || {
             let mut progress = |p| send(Async::Space(id, SpaceMsg::Progress(p)));
             if let Ok(tree) = usage::scan_usage(&root, reader.as_ref(), &control, &mut progress) {
@@ -69,7 +69,7 @@ impl Space {
         };
         let (id, control) = self.scan.start_patch();
         let (send, listing, reader) =
-            (vcx.core.sender(), vcx.core.listing.clone(), filemar_platform::current().dir_reader());
+            (vcx.core.link().sender(), vcx.core.content().shared(), filemar_platform::current().dir_reader());
         let _ = crate::worker::start("space-patch", move || {
             let mut tree = UsageTree::clone(&tree);
             let (dir, volumes) = (tree.path(folder), reader.volumes(&tree.root));

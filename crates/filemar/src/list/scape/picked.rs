@@ -31,7 +31,7 @@ impl Scape {
 
     /// Picks the scanned item `node` alone, or (`toggle`) adds or removes it; the list's selection goes.
     pub(super) fn pick_node(&mut self, vcx: &mut ViewMut<'_>, node: u32, toggle: bool) {
-        vcx.core.sel.clear();
+        vcx.core.sel_mut().clear();
         let picked = &mut self.picked;
         match (toggle, picked.iter().position(|&n| n == node)) {
             (true, Some(pos)) => {
@@ -74,15 +74,15 @@ impl Scape {
         let path = match scene.blocks()[platform as usize].owner {
             Owner::Root => return Some(vcx.core.folder().to_path_buf()),
             Owner::Row(row) => {
-                let item = *vcx.core.view().get(row as usize)?;
-                vcx.core.drop_row = Some(row as usize);
+                let item = *vcx.core.shown().view().get(row as usize)?;
+                vcx.core.viewport_mut().set_drop_row(Some(row as usize));
                 vcx.item_path(item)
             }
             Owner::Node(n) => self.tree.as_deref()?.path(vcx.core.folder(), n),
             Owner::Behind(i) => self.behind_drop(i)?,
         };
         if dragged.iter().any(|d| path.starts_with(d)) {
-            vcx.core.drop_row = None;
+            vcx.core.viewport_mut().set_drop_row(None);
             return None;
         }
         self.drop_block = Some(platform);

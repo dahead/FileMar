@@ -284,7 +284,7 @@ impl Metro {
     /// new top; the tree of a folder that is not scanned follows the list. Showing or hiding hidden items and a
     /// refresh read the same anchor's tree again, which keeps the map until the new tree arrives.
     fn sync_anchor(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
-        let local = !vcx.in_search() && vcx.core.has_local_items();
+        let local = !vcx.in_search() && vcx.core.place().kind().items_local();
         let hidden = Shared::get(cx).settings().show_hidden;
         let keep = match (&self.anchor, &self.tree) {
             (Some(a), _) if !local => *a == vcx.core.folder(),

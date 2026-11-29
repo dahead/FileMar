@@ -54,7 +54,7 @@ impl Fps {
     /// The aimed folder in a new tab.
     fn hand_new_tab(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
         if let Some(item) = self.aimed_item(&vcx.read())
-            && vcx.core.listing.item(item).is_dir()
+            && vcx.core.listing().item(item).is_dir()
         {
             cx.emit(ListEvent::OpenInNewTab(vcx.item_path(item)));
         }
@@ -93,7 +93,7 @@ impl Fps {
             return self.start_beam(vcx, Then::Parent, cx);
         }
         let then = match self.aimed(&vcx.read()) {
-            Some(Target::File(item)) => Some(Then::Teleport(vcx.core.item_ref(item))),
+            Some(Target::File(item)) => Some(Then::Teleport(vcx.core.content().item_ref(item))),
             Some(Target::Door(d)) => self.door_then(&vcx.read(), d as usize),
             None => None,
         };
@@ -146,7 +146,7 @@ impl Fps {
             let text = if held { color } else { dim };
             let width = f32::from(pt.shape(&label, Size::Small, text).width()) + 2.0 * tf::PLATE_PAD;
             let r = Rect::from_min_size(v2(right - width, y - tf::SLOT / 2.0), v2(width, tf::SLOT));
-            let bg = if held { crate::theme::mix(vcx.core.palette.accent, tf::PLATE_SOLID, 0.45) } else { fill };
+            let bg = if held { crate::theme::mix(vcx.core.palette().accent, tf::PLATE_SOLID, 0.45) } else { fill };
             pt.rect(r, tf::PLATE_RADIUS, bg);
             pt.text(v2(r.left() + tf::PLATE_PAD, y), Align::Left, &label, Size::Small, text);
             right = r.left() - tf::SLOT_GAP;

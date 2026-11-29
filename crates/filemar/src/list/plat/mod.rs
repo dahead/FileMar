@@ -49,7 +49,7 @@ pub(in crate::list) use trash::Checked as PlatTrashChecked;
 
 use super::FileList;
 use super::built::{Built, ViewStamp};
-use super::content::{IndexStamp, ItemRef};
+use super::core::{IndexStamp, ItemRef};
 use super::geom::Rect;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use filemar_core::settings::ViewMode;
@@ -171,7 +171,7 @@ impl Plat {
         self.folder = PathBuf::new();
         self.overlay = Overlay::None;
         (self.held, self.pressed) = (0, 0);
-        self.start_at = vcx.core.sel.cursor().map(|c| vcx.core.item_ref(c));
+        self.start_at = vcx.core.sel().cursor().map(|c| vcx.core.content().item_ref(c));
     }
 
     /// The view Esc returns to.
@@ -181,14 +181,14 @@ impl Plat {
 
     /// How many parts the folder's level has.
     fn parts(&self, vcx: &ViewRead<'_>) -> usize {
-        vcx.core.view().len().div_ceil(PART_ITEMS).max(1)
+        vcx.core.shown().view().len().div_ceil(PART_ITEMS).max(1)
     }
 
     /// Keeps the level fitting the list (each paint): another folder starts the character anew, a change of the
     /// same folder rebuilds the level around them.
     fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
         let cleanup = crate::shared::Shared::get(cx).settings().plat.cleanup;
-        let key = (vcx.core.view_stamp(), vcx.core.content_version, self.part, cleanup);
+        let key = (vcx.core.view_stamp(), vcx.core.content().version(), self.part, cleanup);
         if self.built == Some(key) {
             return;
         }
@@ -268,29 +268,29 @@ impl Plat {
             return None;
         }
         if let Some(r) = self.start_at.take() {
-            let item = vcx.core.resolve(r)?;
-            return vcx.core.view().iter().position(|&i| i == item);
+            let item = vcx.core.content().resolve(r)?;
+            return vcx.core.shown().view().iter().position(|&i| i == item);
         }
         let from = self.came_from.take()?;
         let name = from.file_name()?;
-        vcx.core.view().iter().position(|&i| vcx.core.listing.os_name(i) == name)
+        vcx.core.shown().view().iter().position(|&i| vcx.core.listing().os_name(i) == name)
     }
 
     /// The sort groups of the whole folder, for the progress strip (worked out again only when the view changed).
     fn groups(&mut self, vcx: &mut ViewMut<'_>) {
-        let key = (vcx.core.load_generation, vcx.core.view_version, vcx.core.content_version);
+        let key = (vcx.core.content().load_generation(), vcx.core.shown().version(), vcx.core.content().version());
         if self.groups_for == Some(key) {
             return;
         }
         self.groups_for = Some(key);
         self.groups.clear();
-        let signer = Signer::new(vcx.core.sort.key);
+        let signer = Signer::new(vcx.core.shown().sort().key);
         let mut last = None;
-        for (pos, &i) in vcx.core.view().iter().enumerate() {
-            if vcx.core.listing.item(i).is_dir() {
+        for (pos, &i) in vcx.core.shown().view().iter().enumerate() {
+            if vcx.core.listing().item(i).is_dir() {
                 continue;
             }
-            let s = signer.sign(&vcx.core.listing, i);
+            let s = signer.sign(vcx.core.listing(), i);
             if s != Sign::None && last != Some(s) {
                 self.groups.push((pos, s));
             }
@@ -320,13 +320,13 @@ impl Plat {
 
     /// Puts the character at list item `item` (switching to its part) and makes it the cursor.
     fn warp_to(&mut self, vcx: &mut ViewMut<'_>, item: ItemIx, cx: &gpui::App) {
-        let Some(pos) = vcx.core.view().iter().position(|&i| i == item) else { return };
+        let Some(pos) = vcx.core.shown().view().iter().position(|&i| i == item) else { return };
         self.warp_to_pos(vcx, pos, cx);
     }
 
     /// Puts the character at the item at list position `pos`.
     fn warp_to_pos(&mut self, vcx: &mut ViewMut<'_>, pos: usize, cx: &gpui::App) {
-        let Some(&item) = vcx.core.view().get(pos) else { return };
+        let Some(&item) = vcx.core.shown().view().get(pos) else { return };
         if pos / PART_ITEMS != self.part {
             self.part = pos / PART_ITEMS;
             self.built = None;
@@ -337,14 +337,14 @@ impl Plat {
             self.body.place_on(&self.level, x);
             self.cam = None;
         }
-        vcx.core.sel.set_cursor(Some(item));
+        vcx.core.sel_mut().set_cursor(Some(item));
     }
 
     /// The x where the character stands at the item at list position `pos` of the shown part: its file's (or its
     /// stack's) middle, or its house's.
     fn spot(&self, vcx: &ViewRead<'_>, pos: usize) -> Option<f32> {
         let l = self.level_items(vcx)?;
-        let item = *vcx.core.view().get(pos)?;
+        let item = *vcx.core.shown().view().get(pos)?;
         let front = self.stacks_now(vcx).and_then(|s| s.stack_of.get(&item)).copied().unwrap_or(item);
         let file = l.objects.iter().find(|o| o.pos == pos || o.item == front).map(|o| o.x);
         file.or_else(|| l.houses.iter().find(|h| h.pos == pos).map(|h| h.x))

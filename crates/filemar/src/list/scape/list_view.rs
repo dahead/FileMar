@@ -45,10 +45,10 @@ impl ListView for Scape {
     /// The platforms in the 3D scene take drops; the layout is only a stand-in grid.
     fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[PathBuf], _: &mut Context<FileList>) -> DragOver {
         let before = self.drop_block();
-        if !vcx.core.body.contains(p) {
+        if !vcx.core.viewport().body().contains(p) {
             return DragOver { target: None, changed: false };
         }
-        vcx.core.drag_scroll(p);
+        vcx.core.viewport_mut().drag_scroll(p);
         let target = self.drop_target(vcx, p, dragged);
         DragOver { target, changed: self.drop_block() != before }
     }

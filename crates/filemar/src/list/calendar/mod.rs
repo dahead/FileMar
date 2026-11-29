@@ -17,7 +17,7 @@ mod pick;
 mod scan;
 
 use super::built::{Built, ViewStamp};
-use super::content::IndexStamp;
+use super::core::IndexStamp;
 use super::geom::Rect;
 use super::scan_job::Source;
 use crate::list::view_cx::{ViewMut, ViewRead};
@@ -163,7 +163,7 @@ impl Calendar {
             self.picked.clear();
             self.repick.clear();
         }
-        let local = !vcx.in_search() && vcx.core.has_local_items();
+        let local = !vcx.in_search() && vcx.core.place().kind().items_local();
         if self.root.as_deref() != Some(vcx.core.folder()) {
             self.root = Some(vcx.core.folder().to_path_buf());
             self.table = None;

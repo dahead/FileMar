@@ -6,7 +6,7 @@
 //! along the axis. The arrows along the axis go to the neighboring tower at the same height, the arrows across it
 //! up and down a tower; Home / End and Page Up / Page Down go by towers. Other keys are the list's.
 
-use super::super::content::ItemRef;
+use super::super::core::ItemRef;
 use super::super::geom::{V2, v2};
 use super::super::{FileList, ListEvent};
 use super::Hit;
@@ -76,7 +76,7 @@ impl Timeline {
         let now = crate::anim::now();
         let dt = self.input.edge_tick.map_or(0.0, |t| (now - t) as f32).min(0.1);
         let f = self.frame;
-        let along = f.along(vcx.core.pointer.pos);
+        let along = f.along(vcx.core.pointer().pos);
         let dir = if along < f.start() + EDGE {
             -1.0
         } else if along > f.end() - EDGE {
@@ -87,8 +87,8 @@ impl Timeline {
         };
         self.input.edge_tick = Some(now);
         let d = -dir * EDGE_SPEED * dt;
-        vcx.core.scroll.by(if f.vertical { v2(0.0, d) } else { v2(d, 0.0) });
-        self.update_range(vcx, vcx.core.pointer.pos);
+        vcx.core.viewport_mut().scroll_mut().by(if f.vertical { v2(0.0, d) } else { v2(d, 0.0) });
+        self.update_range(vcx, vcx.core.pointer().pos);
         true
     }
 
@@ -106,18 +106,18 @@ impl Timeline {
         let Some(order) = self.order(&vcx.read()) else { return };
         let towers = self.sky.visible(a, b);
         let items = towers.flat_map(|i| order.by_pos[self.sky.towers()[i].positions()].iter().copied());
-        vcx.core.sel.apply_band(items, toggle);
+        vcx.core.sel_mut().apply_band(items, toggle);
     }
 
     fn mouse_down(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
-        vcx.core.pointer.pos = p;
-        vcx.core.keyboard_focus = false;
+        vcx.core.pointer_mut().pos = p;
+        vcx.core.viewport_mut().set_keyboard_focus(false);
         vcx.request(ListRequest::EndTypeAhead);
         let mods = e.modifiers;
         let command = mods.control || mods.platform;
         let current = self.current(&vcx.read());
-        let on_bar = e.button == MouseButton::Left && vcx.core.scroll.press(p);
+        let on_bar = e.button == MouseButton::Left && vcx.core.viewport_mut().scroll_mut().press(p);
         if on_bar {
             self.stop_glide();
         }
@@ -131,7 +131,7 @@ impl Timeline {
             hit,
             command,
             pending_single: None,
-            view: vcx.core.view_version,
+            view: vcx.core.shown().version(),
             placed: self.placed,
             on_bar,
         };
@@ -142,36 +142,36 @@ impl Timeline {
             MouseButton::Left if e.click_count == 2 && !mods.shift && !command && !mods.alt => {
                 if let Some((_, item)) = segment {
                     self.input.press = None;
-                    vcx.core.sel.select_only(item);
+                    vcx.core.sel_mut().select_only(item);
                     vcx.request(ListRequest::OpenSelected);
                     return cx.notify();
                 }
             }
             MouseButton::Left => match segment {
                 Some((pos, item)) => {
-                    vcx.core.pointer.drag_armed = true;
+                    vcx.core.pointer_mut().drag_armed = true;
                     if mods.shift
                         && let Some(order) = order
                     {
-                        vcx.core.sel.select_range(&order.by_pos, pos, command);
+                        vcx.core.sel_mut().select_range(&order.by_pos, pos, command);
                     } else if command {
-                        vcx.core.sel.toggle(item);
-                    } else if vcx.core.sel.is_selected(item) {
-                        press.pending_single = Some(vcx.core.item_ref(item));
-                        vcx.core.sel.set_cursor(Some(item));
-                        vcx.core.sel.set_anchor(Some(item));
+                        vcx.core.sel_mut().toggle(item);
+                    } else if vcx.core.sel().is_selected(item) {
+                        press.pending_single = Some(vcx.core.content().item_ref(item));
+                        vcx.core.sel_mut().set_cursor(Some(item));
+                        vcx.core.sel_mut().set_anchor(Some(item));
                     } else {
-                        vcx.core.sel.select_only(item);
+                        vcx.core.sel_mut().select_only(item);
                     }
                     // The view does not chase an item the user just clicked.
                     self.follows_cursor(vcx.core);
                 }
-                None if hit.is_none() => vcx.core.sel.begin_band(command),
+                None if hit.is_none() => vcx.core.sel_mut().begin_band(command),
                 None => {}
             },
             MouseButton::Middle => {
                 if let Some((_, item)) = segment
-                    && vcx.core.listing.item(item).is_dir()
+                    && vcx.core.listing().item(item).is_dir()
                 {
                     cx.emit(ListEvent::OpenInNewTab(vcx.item_path(item)));
                 }
@@ -185,7 +185,7 @@ impl Timeline {
 
     fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, cx: &mut Context<FileList>) {
         let (p, pressed) = (V2::from_point(e.position), e.pressed_button);
-        vcx.core.pointer.pos = p;
+        vcx.core.pointer_mut().pos = p;
         self.alt(vcx, e.modifiers.alt, cx);
         if let Some(press) = self.input.press.as_mut() {
             if pressed == Some(press.button) {
@@ -194,7 +194,7 @@ impl Timeline {
                 press.moved += d.x.abs() + d.y.abs();
                 let press = *press;
                 if press.on_bar {
-                    if vcx.core.scroll.drag_to(p) {
+                    if vcx.core.viewport_mut().scroll_mut().drag_to(p) {
                         cx.notify();
                     }
                     return;
@@ -222,17 +222,17 @@ impl Timeline {
     fn end_press(&mut self, vcx: &mut ViewMut<'_>) {
         self.input.press = None;
         if self.input.range.take().is_some() {
-            vcx.core.sel.end_band();
+            vcx.core.sel_mut().end_band();
         }
-        vcx.core.scroll.release();
+        vcx.core.viewport_mut().scroll_mut().release();
     }
 
     fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, button: MouseButton, p: V2, cx: &mut Context<FileList>) {
-        vcx.core.pointer.drag_armed = false;
+        vcx.core.pointer_mut().drag_armed = false;
         let Some(press) = self.input.press.filter(|pr| pr.button == button) else { return };
         let ranged = self.input.range.is_some();
         self.end_press(vcx);
-        if press.on_bar || ranged || press.view != vcx.core.view_version || press.placed != self.placed {
+        if press.on_bar || ranged || press.view != vcx.core.shown().version() || press.placed != self.placed {
             // Also when the towers were built anew while the button was held: what was pressed is not there.
             return cx.notify();
         }
@@ -245,13 +245,13 @@ impl Timeline {
                         let Some(item) = self.order(&vcx.read()).and_then(|o| o.by_pos.get(pos).copied()) else {
                             return cx.notify();
                         };
-                        if vcx.core.sel.is_selected(item) {
-                            vcx.core.sel.set_cursor(Some(item));
+                        if vcx.core.sel().is_selected(item) {
+                            vcx.core.sel_mut().set_cursor(Some(item));
                         } else {
-                            vcx.core.sel.select_only(item);
+                            vcx.core.sel_mut().select_only(item);
                         }
                     }
-                    _ if !press.command => vcx.core.sel.clear(),
+                    _ if !press.command => vcx.core.sel_mut().clear(),
                     _ => {}
                 }
                 self.follows_cursor(vcx.core);
@@ -266,23 +266,23 @@ impl Timeline {
     fn click(&mut self, vcx: &mut ViewMut<'_>, press: Press, cx: &gpui::App) {
         match press.hit {
             Some(Hit::Segment(_) | Hit::Cut { .. }) => {
-                if let Some(item) = press.pending_single.and_then(|r| vcx.core.resolve(r)) {
-                    vcx.core.sel.select_only(item);
+                if let Some(item) = press.pending_single.and_then(|r| vcx.core.content().resolve(r)) {
+                    vcx.core.sel_mut().select_only(item);
                 }
             }
             Some(Hit::Label(from, to)) => {
                 if !press.command {
-                    vcx.core.sel.clear();
+                    vcx.core.sel_mut().clear();
                 }
                 let Some(order) = self.order(&vcx.read()) else { return };
                 let range = self.sky.between(from, to);
                 for pos in range.clone() {
-                    vcx.core.sel.set(order.by_pos[pos], true);
+                    vcx.core.sel_mut().set(order.by_pos[pos], true);
                 }
                 if !range.is_empty() {
                     let (first, last) = (order.by_pos[range.start], order.by_pos[range.end - 1]);
-                    vcx.core.sel.set_anchor(Some(first));
-                    vcx.core.sel.set_cursor(Some(last));
+                    vcx.core.sel_mut().set_anchor(Some(first));
+                    vcx.core.sel_mut().set_cursor(Some(last));
                     self.follows_cursor(vcx.core);
                     // A range starting out of view (the coarser label kept at the edge) comes into view.
                     if let Some(i) = self.sky.tower_of(range.start) {
@@ -290,7 +290,7 @@ impl Timeline {
                     }
                 }
             }
-            None | Some(Hit::Gap(_)) if !press.command => vcx.core.sel.clear(),
+            None | Some(Hit::Gap(_)) if !press.command => vcx.core.sel_mut().clear(),
             None | Some(Hit::Gap(_)) => {}
         }
     }
@@ -323,7 +323,7 @@ impl Timeline {
         let n = sky.towers().len();
         let Some(order) = self.order(&vcx.read()).filter(|_| n > 0) else { return true };
         vcx.request(ListRequest::EndTypeAhead);
-        let current = vcx.core.sel.cursor().and_then(|c| order.pos_of(c));
+        let current = vcx.core.sel().cursor().and_then(|c| order.pos_of(c));
         let target = match current.and_then(|pos| Some((pos, sky.tower_of(pos)?))) {
             None => {
                 if along < 0 {
@@ -346,13 +346,13 @@ impl Timeline {
         let item = order.by_pos[target];
         let command = m.control || m.platform;
         if m.shift {
-            vcx.core.sel.select_range(&order.by_pos, target, command);
+            vcx.core.sel_mut().select_range(&order.by_pos, target, command);
         } else if command {
-            vcx.core.sel.set_cursor(Some(item));
+            vcx.core.sel_mut().set_cursor(Some(item));
         } else {
-            vcx.core.sel.select_only(item);
+            vcx.core.sel_mut().select_only(item);
         }
-        vcx.core.keyboard_focus = true;
+        vcx.core.viewport_mut().set_keyboard_focus(true);
         cx.notify();
         true
     }
@@ -391,7 +391,7 @@ impl Timeline {
         let along = if dx.abs() > dy.abs() { dx } else { dy };
         self.stop_glide();
         let delta = if f.vertical { v2(0.0, along) } else { v2(along, 0.0) };
-        if vcx.core.scroll.by(delta) {
+        if vcx.core.viewport_mut().scroll_mut().by(delta) {
             cx.notify();
         }
     }

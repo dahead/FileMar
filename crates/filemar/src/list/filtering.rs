@@ -184,30 +184,30 @@ impl FileList {
 
     /// The most frequent file types of the shown items, for the "Type" chip.
     pub(crate) fn top_extensions(&self) -> Vec<(String, usize)> {
-        listing::top_extensions(&self.core.listing, 12)
+        listing::top_extensions(self.core.listing(), 12)
     }
 
     /// Shown items (after hiding and filtering).
     pub(crate) fn shown_count(&self) -> usize {
-        self.core.view().len()
+        self.core.shown().view().len()
     }
 
     /// Down arrow in the search box: the list takes over with the first item focused.
     pub(crate) fn focus_items(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
-        if self.core.sel.cursor().is_none()
-            && let Some(&first) = self.core.view().first()
+        if self.core.sel().cursor().is_none()
+            && let Some(&first) = self.core.shown().view().first()
         {
-            self.core.sel.select_only(first);
-            self.core.scroll.to_item = Some(first);
+            self.core.sel_mut().select_only(first);
+            self.core.viewport_mut().scroll_mut().to_item = Some(first);
         }
-        self.core.keyboard_focus = true;
-        window.focus(&self.core.focus, cx);
+        self.core.viewport_mut().set_keyboard_focus(true);
+        window.focus(self.core.focus(), cx);
         cx.notify();
     }
 
     /// Items before filtering (for "12 of 340 items").
     pub(crate) fn unfiltered_count(&self) -> usize {
-        self.order.len()
+        self.core.shown().order().len()
     }
 
     pub(super) fn is_filtered(&self) -> bool {
@@ -222,7 +222,7 @@ impl FileList {
         }
         // The FSN view keeps every item in its place and fades what does not match instead.
         let text = if self.find.scope == Scope::Folder && !self.is_fsn() { self.find.text.as_str() } else { "" };
-        let filter = Filter::new(&self.core.listing, text, &self.find.quick);
+        let filter = Filter::new(self.core.listing(), text, &self.find.quick);
         (!filter.is_pass_all()).then_some(filter)
     }
 

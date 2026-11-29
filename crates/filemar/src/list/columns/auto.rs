@@ -61,7 +61,12 @@ impl FileList {
 
     fn auto_widths_key(&self) -> u64 {
         let mut h = std::hash::DefaultHasher::new();
-        (self.core.load_generation, self.core.listing.len(), self.core.listing.extensions().len(), self.sized_count())
+        (
+            self.core.content().load_generation(),
+            self.core.listing().len(),
+            self.core.listing().extensions().len(),
+            self.sized_count(),
+        )
             .hash(&mut h);
         let trash = self.in_trash();
         trash.hash(&mut h);
@@ -79,7 +84,7 @@ impl FileList {
     pub(in crate::list) fn measure_auto_widths(&mut self, painter: &mut Painter, icons: &mut Icons) {
         let key = self.auto_widths_key();
         let trash = self.in_trash();
-        let color = self.core.palette.text;
+        let color = self.core.palette().text;
         let mut text = String::new();
         let mut measure = |s: &str| f32::from(painter.shape(s, Size::Body, color).width());
         let mut pending = false;
@@ -130,10 +135,10 @@ impl FileList {
     /// The largest size the Size column shows: files, and folders whose size was calculated.
     fn largest_size(&self) -> u64 {
         self.core
-            .listing
+            .listing()
             .ixs()
             .filter_map(|i| {
-                let it = self.core.listing.item(i);
+                let it = self.core.listing().item(i);
                 (!it.is_dir() || self.folder_size_known(i)).then_some(it.size)
             })
             .max()
@@ -143,7 +148,7 @@ impl FileList {
     /// The widest type name of the folder's file types and folders; the flag says some names are still missing
     /// (they are asked for, like when the rows show them).
     fn widest_type(&self, icons: &mut Icons, measure: &mut impl FnMut(&str) -> f32, text: &mut String) -> (f32, bool) {
-        let exts = self.core.listing.extensions();
+        let exts = self.core.listing().extensions();
         let mut missing = false;
         let mut widest: f32 = 0.0;
         let mut name = |ext: &str, dir: bool, widest: &mut f32| {

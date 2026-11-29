@@ -5,7 +5,7 @@
 //! added to it (gray).
 
 use super::FileList;
-use super::content::IndexStamp;
+use super::core::IndexStamp;
 use super::geom::v2;
 use super::receive::Async;
 use super::text::Painter;
@@ -89,7 +89,7 @@ impl FileList {
     /// The folder was read completely: reads the tags of all its items.
     pub(super) fn read_all_tags(&mut self, cx: &Context<Self>) {
         self.reset_tags_if_stale();
-        if !self.reads_tags() || self.core.listing.is_empty() {
+        if !self.reads_tags() || self.core.listing().is_empty() {
             self.sync_index(Vec::new(), cx);
             return;
         }
@@ -100,11 +100,11 @@ impl FileList {
         }
         let id = self.tags.current.fetch_add(1, Ordering::Relaxed) + 1;
         let job = Job::All {
-            key: self.core.index_stamp(),
+            key: self.core.content().index_stamp(),
             id,
-            listing: self.core.listing.clone(),
+            listing: self.core.content().shared(),
             folder: self.core.folder().to_path_buf(),
-            order: self.order.clone(),
+            order: self.core.shown().order().to_vec(),
         };
         self.send_tag_job(job);
     }
@@ -116,7 +116,7 @@ impl FileList {
         }
         let items: Vec<(ItemIx, PathBuf)> = items.into_iter().map(|i| (i, self.item_path(i))).collect();
         if !items.is_empty() {
-            self.send_tag_job(Job::Items { key: self.core.index_stamp(), items });
+            self.send_tag_job(Job::Items { key: self.core.content().index_stamp(), items });
         }
     }
 
@@ -184,8 +184,8 @@ impl FileList {
     }
 
     fn reset_tags_if_stale(&mut self) {
-        if !self.core.accepts(self.tags.key) {
-            self.tags.key = self.core.index_stamp();
+        if !self.core.content().accepts(self.tags.key) {
+            self.tags.key = self.core.content().index_stamp();
             self.tags.values.clear();
             self.tags.version += 1;
         }
@@ -193,7 +193,7 @@ impl FileList {
 
     /// Takes a batch of read tags.
     pub(super) fn receive_tags(&mut self, read: TagRead, cx: &mut Context<Self>) {
-        if !self.core.accepts(read.key) {
+        if !self.core.content().accepts(read.key) {
             return;
         }
         self.reset_tags_if_stale();
@@ -209,7 +209,7 @@ impl FileList {
             missing |= tags::add_missing(&mut list, value);
         }
         for (i, value) in read.found {
-            if !self.core.listing.contains(i) {
+            if !self.core.listing().contains(i) {
                 continue;
             }
             let mask = tags::mask(&list, &value);
@@ -227,7 +227,7 @@ impl FileList {
         let done = read.done.is_some_and(|id| id == self.tags.current.load(Ordering::Relaxed));
         if done {
             let tagged =
-                self.tags.values.iter().map(|(&i, t)| (self.core.listing.name(i).to_owned(), t.value.to_string()));
+                self.tags.values.iter().map(|(&i, t)| (self.core.listing().name(i).to_owned(), t.value.to_string()));
             self.sync_index(tagged.collect(), cx);
         }
         if changed && (done || read.done.is_none()) && self.uses_tag_order() {
@@ -248,7 +248,8 @@ impl FileList {
 
     /// The list sorts or groups by tags.
     fn uses_tag_order(&self) -> bool {
-        self.core.sort.key == filemar_fs::listing::SortKey::Tags || self.group_by == filemar_fs::listing::GroupBy::Tags
+        self.core.shown().sort().key == filemar_fs::listing::SortKey::Tags
+            || self.group_by == filemar_fs::listing::GroupBy::Tags
     }
 
     /// Follows a changed tag list (names, colors, order): masks and colors again.
@@ -286,7 +287,7 @@ impl FileList {
     pub(crate) fn selection_tag_counts(&self) -> (usize, Vec<usize>) {
         let mut counts = vec![0; self.tags.colors.len()];
         let mut total = 0;
-        for i in self.core.sel.in_order(self.core.view()) {
+        for i in self.core.sel().in_order(self.core.shown().view()) {
             total += 1;
             let mut rest = self.tag_mask(i);
             while rest != 0 {
@@ -311,7 +312,7 @@ impl FileList {
         for path in paths {
             let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else { continue };
             if case.path_key(parent) == folder
-                && let Some(i) = self.core.names.lookup(&self.core.listing, name)
+                && let Some(i) = self.core.content_mut().lookup(name)
             {
                 items.push(i);
             }
@@ -350,10 +351,10 @@ impl FileList {
 
     /// Per item index: the tag masks (grouping by tags); empty when no item has tags.
     pub(super) fn tag_masks(&self) -> ItemVec<u64> {
-        if self.tags.values.is_empty() || !self.core.accepts(self.tags.key) {
+        if self.tags.values.is_empty() || !self.core.content().accepts(self.tags.key) {
             return ItemVec::new();
         }
-        let mut masks = ItemVec::filled(self.core.listing.len(), 0);
+        let mut masks = ItemVec::filled(self.core.listing().len(), 0);
         for (&i, t) in &self.tags.values {
             if let Some(m) = masks.get_mut(i) {
                 *m = t.mask;

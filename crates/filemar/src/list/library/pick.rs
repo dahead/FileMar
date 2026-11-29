@@ -42,7 +42,7 @@ impl Library {
     /// The path of what `spot` stands for and whether it is a folder (the end piece: its shelf's folder).
     pub(super) fn path(&self, vcx: &ViewRead<'_>, spot: Spot) -> Option<(PathBuf, bool)> {
         if let Some(item) = self.item(vcx, spot) {
-            return Some((vcx.item_path(item), vcx.core.listing.item(item).is_dir()));
+            return Some((vcx.item_path(item), vcx.core.listing().item(item).is_dir()));
         }
         match spot {
             Spot::Plate(s) | Spot::More(s) => Some((self.shelf_path(vcx, s)?, true)),
@@ -57,7 +57,7 @@ impl Library {
     /// The lowercase name of what `spot` stands for (type-ahead).
     pub(super) fn lower<'a>(&'a self, vcx: &'a ViewRead<'_>, spot: Spot) -> Option<&'a str> {
         if let Some(item) = self.item(vcx, spot) {
-            return Some(vcx.core.listing.lower(item));
+            return Some(vcx.core.listing().lower(item));
         }
         let Spot::Book(s, k) = spot else { return None };
         let read = self.shelf(vcx, s).filter(|_| s > 0)?;
@@ -67,20 +67,20 @@ impl Library {
     /// Whether `spot` is selected.
     pub(super) fn selected(&self, vcx: &ViewRead<'_>, spot: Spot) -> bool {
         if let Some(item) = self.item(vcx, spot) {
-            return vcx.core.sel.is_selected(item);
+            return vcx.core.sel().is_selected(item);
         }
         let Some((folder, i)) = self.deep_of(vcx, spot) else { return false };
         let read = self.shelf(vcx, spot.shelf());
-        read.is_some_and(|r| vcx.core.deep.contains(&folder, r.shelf.listing.os_name(i)))
+        read.is_some_and(|r| vcx.core.deep().contains(&folder, r.shelf.listing.os_name(i)))
     }
 
     /// Selects (`on`) or deselects `spot`.
     fn set(&mut self, vcx: &mut ViewMut<'_>, spot: Spot, on: bool) {
         if let Some(item) = self.item(&vcx.read(), spot) {
-            vcx.core.sel.set(item, on);
+            vcx.core.sel_mut().set(item, on);
             if on {
-                vcx.core.sel.set_cursor(Some(item));
-                self.seen_cursor = vcx.core.sel.cursor();
+                vcx.core.sel_mut().set_cursor(Some(item));
+                self.seen_cursor = vcx.core.sel().cursor();
             }
             return;
         }
@@ -88,7 +88,7 @@ impl Library {
         let Some(shelf) = self.shelf(&vcx.read(), spot.shelf()).map(|r| r.shelf.clone()) else { return };
         let it = shelf.listing.item(i);
         let item = DeepItem { dir: it.is_dir(), size: it.size };
-        vcx.core.deep.set(&folder, shelf.listing.os_name(i), item, on);
+        vcx.core.deep_mut().set(&folder, shelf.listing.os_name(i), item, on);
     }
 
     /// Selects `spot` and puts the keyboard on it: alone, or (`toggle`, Ctrl) added or removed, or (`extend`,
@@ -134,17 +134,17 @@ impl Library {
 
     /// Lets the list's selection and the books selected below the folder go.
     pub(super) fn clear_selection(&mut self, vcx: &mut ViewMut<'_>) {
-        vcx.core.sel.clear();
-        vcx.core.deep.clear();
+        vcx.core.sel_mut().clear();
+        vcx.core.deep_mut().clear();
     }
 
     /// The keyboard follows the list's cursor where it moved without the view (type-ahead, select all).
     pub(super) fn follow_cursor(&mut self, vcx: &mut ViewMut<'_>) {
-        if vcx.core.sel.cursor() == self.seen_cursor {
+        if vcx.core.sel().cursor() == self.seen_cursor {
             return;
         }
-        self.seen_cursor = vcx.core.sel.cursor();
-        let Some(item) = vcx.core.sel.cursor() else { return };
+        self.seen_cursor = vcx.core.sel().cursor();
+        let Some(item) = vcx.core.sel().cursor() else { return };
         let Some(sh) = self.shelved(&vcx.read()) else { return };
         let spot = match sh.files.iter().position(|&i| i == item) {
             Some(k) => Some(Spot::Book(0, k as u32)),
@@ -211,7 +211,7 @@ impl Library {
                 let mut text = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let (size, modified) = match self.item(vcx, spot) {
                     Some(item) => {
-                        let it = vcx.core.listing.item(item);
+                        let it = vcx.core.listing().item(item);
                         (it.size, it.modified)
                     }
                     None => self.deep_of(vcx, spot).zip(self.shelf(vcx, spot.shelf())).map_or((0, 0), |(d, r)| {
@@ -261,7 +261,7 @@ impl Library {
     /// Why subfolder shelf `s` could not be read.
     fn shelf_error(&self, vcx: &ViewRead<'_>, s: u32) -> Option<&str> {
         let &item = self.shelved(vcx)?.dirs.get((s as usize).checked_sub(1)?)?;
-        match self.shelves.get(vcx.core.listing.os_name(item))? {
+        match self.shelves.get(vcx.core.listing().os_name(item))? {
             super::ShelfState::Failed { error, .. } => Some(error),
             _ => None,
         }

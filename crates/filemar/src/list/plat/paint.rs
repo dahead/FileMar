@@ -31,12 +31,14 @@ impl Plat {
         cx: &mut Context<FileList>,
     ) -> bool {
         let area = Rect::from_bounds(bounds);
-        (vcx.core.body, vcx.core.origin, self.area) = (area, area.min, area);
+        vcx.core.viewport_mut().set_body(area);
+        vcx.core.viewport_mut().set_origin(area.min);
+        self.area = area;
         self.sync(vcx, cx);
         self.pick_theme(vcx, cx);
         self.groups(vcx);
         self.scan(vcx);
-        if !vcx.core.focus.is_focused(window) {
+        if !vcx.core.focus().is_focused(window) {
             (self.held, self.pressed) = (0, 0);
         }
         self.run = window.modifiers().shift;
@@ -108,7 +110,7 @@ impl Plat {
             carrying: !self.backpack.is_empty(),
             way_on,
             iris,
-            accent: rgb(vcx.core.palette.accent),
+            accent: rgb(vcx.core.palette().accent),
             time: now as f32,
         };
         render::render(&mut self.canvas, &scene);
@@ -226,7 +228,7 @@ impl Plat {
             if x + 3.0 * T < cam_x || x - 3.0 * T > cam_x + w {
                 continue;
             }
-            let it = vcx.core.listing.item(o.item);
+            let it = vcx.core.listing().item(o.item);
             let mut look = 0;
             if self.all_selected(&vcx.read(), o.item) {
                 look |= TAGGED;
@@ -250,7 +252,7 @@ impl Plat {
             let (drop, alpha) = if reduce { (0.0, 1.0) } else { self.drop_in(&vcx.read(), o.item, now) };
             animating |= alpha < 1.0;
             let ring = match self.rang {
-                Some((r, t)) if vcx.core.resolve(r) == Some(o.item) && !reduce => (now - t) as f32,
+                Some((r, t)) if vcx.core.content().resolve(r) == Some(o.item) && !reduce => (now - t) as f32,
                 _ => -1.0,
             };
             draws.push(ObjDraw {

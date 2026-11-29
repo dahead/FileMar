@@ -37,8 +37,8 @@ use frame::{Frame, Hit, Stand};
 use zoom::Zoom;
 
 use super::built::{Built, ViewStamp};
-use super::content::NamedRef;
 use super::core::ListCore;
+use super::core::NamedRef;
 use super::geom::{Rect, V2, v2};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::timeline as tm;
@@ -180,14 +180,14 @@ impl Default for Timeline {
 impl Timeline {
     /// The scroll offset along the axis, and setting it.
     fn offset(&self, vcx: &ViewRead<'_>) -> f32 {
-        if self.frame.vertical { vcx.core.scroll.offset.y } else { vcx.core.scroll.offset.x }
+        if self.frame.vertical { vcx.core.viewport().scroll().offset.y } else { vcx.core.viewport().scroll().offset.x }
     }
 
     fn set_offset(&mut self, vcx: &mut ViewMut<'_>, offset: f32) {
         if self.frame.vertical {
-            vcx.core.scroll.offset.y = offset;
+            vcx.core.viewport_mut().scroll_mut().offset.y = offset;
         } else {
-            vcx.core.scroll.offset.x = offset;
+            vcx.core.viewport_mut().scroll_mut().offset.x = offset;
         }
     }
 
@@ -213,7 +213,7 @@ impl Timeline {
 
     /// The view counts the cursor item as followed (it scrolls there, or the user put it there).
     fn follows_cursor(&mut self, core: &ListCore) {
-        self.followed = core.sel.cursor().map(|c| core.named_ref(c));
+        self.followed = core.sel().cursor().map(|c| core.content().named_ref(c));
     }
 
     /// The position of `item` in the skyline's order, while it is the one of the items shown now.
@@ -232,7 +232,7 @@ impl Timeline {
 
     /// The date the timeline shows: the sorted date column's, else the modified date.
     fn source(&self, vcx: &ViewRead<'_>) -> SortKey {
-        match vcx.core.sort.key {
+        match vcx.core.shown().sort().key {
             k @ (SortKey::Created | SortKey::Accessed | SortKey::Changed) => k,
             _ => SortKey::Modified,
         }

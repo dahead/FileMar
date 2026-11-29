@@ -97,9 +97,9 @@ impl Plat {
         self.typed.0.push_str(&text.to_lowercase());
         self.typed.1 = now;
         let typed = self.typed.0.clone();
-        let lower = |i: ItemIx| vcx.core.listing.lower(i);
-        let hit = vcx.core.view().iter().copied().find(|&i| lower(i).starts_with(&typed));
-        let hit = hit.or_else(|| vcx.core.view().iter().copied().find(|&i| lower(i).contains(&typed)));
+        let lower = |i: ItemIx| vcx.core.listing().lower(i);
+        let hit = vcx.core.shown().view().iter().copied().find(|&i| lower(i).starts_with(&typed));
+        let hit = hit.or_else(|| vcx.core.shown().view().iter().copied().find(|&i| lower(i).contains(&typed)));
         match hit {
             Some(item) => {
                 self.warp_to(vcx, item, cx);
@@ -161,6 +161,6 @@ impl Plat {
 
     /// Whether the view has something to pick up (a selection or the item the character stands at).
     pub(in crate::list) fn can_pick_up(&self, vcx: &ViewRead<'_>) -> bool {
-        vcx.core.mode() == ViewMode::Platformer && (vcx.core.sel.count() > 0 || self.focus_item(vcx).is_some())
+        vcx.core.mode() == ViewMode::Platformer && (vcx.core.sel().count() > 0 || self.focus_item(vcx).is_some())
     }
 }

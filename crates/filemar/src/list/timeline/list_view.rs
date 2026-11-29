@@ -49,7 +49,7 @@ impl ListView for Timeline {
 
     fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[PathBuf], _: &mut Context<FileList>) -> DragOver {
         let target = vcx.grid_drop_target(p, dragged, |vcx, p| self.row_under(vcx, p));
-        let row = vcx.core.drop_row;
+        let row = vcx.core.viewport().drop_row();
         self.note_drop(vcx, row);
         DragOver { target, changed: false }
     }

@@ -12,7 +12,7 @@ impl FileList {
     /// The selected items can be deleted, cut and moved: they lie in a writable folder, or in a compare view (whose
     /// items are files with real paths).
     pub(crate) fn items_removable(&self) -> bool {
-        self.core.items_removable()
+        self.core.place().kind().items_removable()
     }
 
     /// The shown compare view has a duplicate group.
@@ -36,20 +36,20 @@ impl FileList {
                 .iter()
                 .map(|&i| Candidate {
                     path: &result.files[i.as_usize()].path,
-                    modified: self.core.listing.item(i).modified,
+                    modified: self.core.listing().item(i).modified,
                 })
                 .collect();
             if let Some(keep) = kept(rule, &candidates) {
                 selected.extend(members.iter().enumerate().filter(|&(k, _)| k != keep).map(|(_, &i)| i));
             }
         }
-        self.core.sel.clear();
+        self.core.sel_mut().clear();
         for &item in &selected {
-            self.core.sel.set(item, true);
+            self.core.sel_mut().set(item, true);
         }
         if let Some(first) = selected.iter().copied().min_by_key(|&i| rank[i]) {
-            self.core.sel.set_cursor(Some(first));
-            self.core.scroll.to_item = Some(first);
+            self.core.sel_mut().set_cursor(Some(first));
+            self.core.viewport_mut().scroll_mut().to_item = Some(first);
         }
         // Feedback where the user looks: how many were selected.
         self.show_message(filemar_i18n::tn!("compare.n_duplicates_selected", selected.len()), false, cx);
@@ -68,7 +68,7 @@ impl FileList {
             let mut members: Vec<ItemIx> = files.filter(|&i| rank.get(i).is_some_and(|&r| r != u32::MAX)).collect();
             members.sort_unstable_by_key(|&i| rank[i]);
             let (chosen, rest): (Vec<ItemIx>, Vec<ItemIx>) =
-                members.iter().partition(|&&i| self.core.sel.is_selected(i));
+                members.iter().partition(|&&i| self.core.sel().is_selected(i));
             let Some(&keep) = rest.first() else {
                 alone += chosen.len();
                 continue;
@@ -89,8 +89,8 @@ impl FileList {
 
     /// The list's position of each item; items the filter hides have none (`u32::MAX`) and take no part.
     fn ranks(&self) -> ItemVec<u32> {
-        let mut rank = ItemVec::filled(self.core.listing.len(), u32::MAX);
-        for (position, &item) in self.core.view().iter().enumerate() {
+        let mut rank = ItemVec::filled(self.core.listing().len(), u32::MAX);
+        for (position, &item) in self.core.shown().view().iter().enumerate() {
             if let Some(slot) = rank.get_mut(item) {
                 *slot = position as u32;
             }

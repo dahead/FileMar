@@ -19,8 +19,8 @@ impl FileList {
         if self.has_picked() {
             return self.open_picked_location(cx);
         }
-        let Some(i) = self.core.sel.in_order(self.core.view()).next() else { return };
-        let (folder, name) = (self.item_folder(i), self.core.listing.name(i).to_owned());
+        let Some(i) = self.core.sel().in_order(self.core.shown().view()).next() else { return };
+        let (folder, name) = (self.item_folder(i), self.core.listing().name(i).to_owned());
         self.navigate(folder, cx);
         self.reselect = Some(vec![name]);
     }
@@ -42,14 +42,14 @@ impl FileList {
 
     /// Exactly one item is selected and it is a symbolic link or junction.
     pub(crate) fn selected_link(&self) -> bool {
-        let mut selected = self.core.sel.in_order(self.core.view());
-        matches!((selected.next(), selected.next()), (Some(i), None) if self.core.listing.item(i).is_link())
+        let mut selected = self.core.sel().in_order(self.core.shown().view());
+        matches!((selected.next(), selected.next()), (Some(i), None) if self.core.listing().item(i).is_link())
     }
 
     /// Shows the selected link's target in its folder, selected (resolved on a worker; a relative target is
     /// relative to the link's folder).
     pub(crate) fn open_link_target(&self) {
-        let Some(i) = self.core.sel.in_order(self.core.view()).next() else { return };
+        let Some(i) = self.core.sel().in_order(self.core.shown().view()).next() else { return };
         let (link, send) = (self.item_path(i), self.sender());
         let _ = crate::worker::start("link-target", move || {
             let target = match std::fs::read_link(&link) {
@@ -96,8 +96,8 @@ impl FileList {
         if self.has_picked() {
             return self.picked_items().into_iter().filter(|(_, folder)| *folder).map(|(path, _)| path).collect();
         }
-        let own = self.core.sel.in_order(self.core.view()).filter(|&i| self.core.listing.item(i).is_dir());
-        let deep = self.core.deep.items().into_iter().filter(|(_, dir)| *dir).map(|(p, _)| p);
+        let own = self.core.sel().in_order(self.core.shown().view()).filter(|&i| self.core.listing().item(i).is_dir());
+        let deep = self.core.deep().items().into_iter().filter(|(_, dir)| *dir).map(|(p, _)| p);
         own.map(|i| self.item_path(i)).chain(deep).collect()
     }
 

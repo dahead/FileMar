@@ -21,7 +21,7 @@ impl Plat {
     /// Looks up the thumbnails of the paintings in `draws` that have none yet; returns whether some wait to be
     /// shrunk in a later frame.
     pub(super) fn thumbnails(&mut self, vcx: &mut ViewMut<'_>, draws: &[ObjDraw], cx: &mut Context<FileList>) -> bool {
-        let stamp = vcx.core.index_stamp();
+        let stamp = vcx.core.content().index_stamp();
         if self.thumbs_for != Some(stamp) {
             self.thumbs.clear();
             self.thumbs_for = Some(stamp);
@@ -35,7 +35,7 @@ impl Plat {
         let this = cx.entity().downgrade();
         let mut more = false;
         cx.update_global::<Icons, _>(|icons, _| {
-            vcx.core.icon_generation(icons);
+            vcx.core.content_mut().icon_generation(icons);
             let Some(folder) = vcx.core.place().local_folder() else { return };
             let mut budget = tp::THUMBS_PER_FRAME;
             for d in draws.iter().filter(|d| d.pic == Pic::File(IMAGE)) {
@@ -47,11 +47,11 @@ impl Plat {
                     break;
                 }
                 let i = d.item;
-                let it = &vcx.core.listing[i];
-                let name = vcx.core.listing.os_name(i);
+                let it = &vcx.core.listing()[i];
+                let name = vcx.core.listing().os_name(i);
                 let stamp = (it.modified, it.size);
                 let item = LocalItem::In(folder, name);
-                if let Some(icon) = icons.thumbnail(item, stamp, tp::THUMB_PX, vcx.core.icon_generation.id) {
+                if let Some(icon) = icons.thumbnail(item, stamp, tp::THUMB_PX, vcx.core.content().icon_id()) {
                     self.thumbs.insert(d.item, shrink(&icon));
                     budget -= 1;
                 }

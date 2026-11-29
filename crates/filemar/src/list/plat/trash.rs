@@ -36,19 +36,19 @@ impl Plat {
             let from_archive = self.from_read_only;
             return self.throw_away(vcx, paths, true, from_archive, cx);
         }
-        let mut items: Vec<ItemIx> = vcx.core.sel.in_order(vcx.core.view()).collect();
+        let mut items: Vec<ItemIx> = vcx.core.sel().in_order(vcx.core.shown().view()).collect();
         if items.is_empty() {
             items = self.focus_item(&vcx.read()).map(|i| self.members(&vcx.read(), i)).unwrap_or_default();
         }
         let paths = items.iter().map(|&i| vcx.item_path(i)).collect();
-        let from_archive = !vcx.core.items_removable();
+        let from_archive = !vcx.core.place().kind().items_removable();
         self.throw_away(vcx, paths, false, from_archive, cx);
     }
 
     /// Whether the view has something to throw away.
     pub(in crate::list) fn can_discard(&self, vcx: &ViewRead<'_>) -> bool {
         vcx.core.mode() == ViewMode::Platformer
-            && (!self.backpack.is_empty() || vcx.core.sel.count() > 0 || self.focus_item(vcx).is_some())
+            && (!self.backpack.is_empty() || vcx.core.sel().count() > 0 || self.focus_item(vcx).is_some())
     }
 
     /// Throws `paths` away once a worker checked them (`from_archive`: some lie in a folder nothing can be removed
@@ -77,7 +77,7 @@ impl Plat {
             old.cancel();
         }
         let control = self.discarding.clone().unwrap_or_default();
-        let (send, platform) = (vcx.core.sender(), filemar_platform::current());
+        let (send, platform) = (vcx.core.link().sender(), filemar_platform::current());
         let _ = crate::worker::start("plat-trash", move || {
             let room = plat::discard_room(&paths, |p| {
                 crate::archive::local_path(p).and_then(|p| platform.trash_bin().trash_room(&p))

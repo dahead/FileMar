@@ -4,7 +4,7 @@
 //! to a folder above (loop portals), and the next folder beside this one for the way on. Search results, server
 //! folders, archives and virtual folders are not looked into.
 
-use super::super::content::IndexStamp;
+use super::super::core::IndexStamp;
 use super::super::core::ListCore;
 use super::super::receive::Async;
 use super::super::scan_job::ScanJob;
@@ -79,10 +79,10 @@ impl Plat {
             let pic = self.pic(&vcx.read(), i);
             let draw =
                 ObjDraw { item: i, pic, x: o.x * t, y: o.y * t, look: 0, alpha: 1.0, seed: i.as_u32(), ring: -1.0 };
-            self.live.ghosts.push(Ghost { draw, start: now, stamp: vcx.core.index_stamp() });
+            self.live.ghosts.push(Ghost { draw, start: now, stamp: vcx.core.content().index_stamp() });
         }
         for &i in &applied.added {
-            self.live.spawned.push((super::hash_of(vcx.core.listing.os_name(i)), now));
+            self.live.spawned.push((super::hash_of(vcx.core.listing().os_name(i)), now));
         }
     }
 
@@ -91,7 +91,7 @@ impl Plat {
         if self.live.spawned.is_empty() {
             return (0.0, 1.0);
         }
-        let h = super::hash_of(vcx.core.listing.os_name(item));
+        let h = super::hash_of(vcx.core.listing().os_name(item));
         match self.live.spawned.iter().rev().find(|s| s.0 == h) {
             Some(&(_, t)) => {
                 let k = ((now - t) as f32 / tp::DROP_IN).clamp(0.0, 1.0);
@@ -106,7 +106,7 @@ impl Plat {
         let live = &mut self.live;
         // A ghost of other items (a refresh came) would name whichever item now has its index. Ghosts are of removed
         // items, so the stamp alone decides (`resolve` would let every one go).
-        let fits = |g: &Ghost| core.accepts(g.stamp) && core.listing.contains(g.draw.item);
+        let fits = |g: &Ghost| core.content().accepts(g.stamp) && core.listing().contains(g.draw.item);
         live.ghosts.retain(|g| ((now - g.start) as f32) < tp::FADE && fits(g));
         live.spawned.retain(|s| ((now - s.1) as f32) < tp::DROP_IN);
         for g in &live.ghosts {
@@ -118,8 +118,8 @@ impl Plat {
 
     /// What item `item` shows in the level.
     pub(super) fn pic(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Pic {
-        let it = vcx.core.listing.item(item);
-        let name = vcx.core.listing.os_name(item);
+        let it = vcx.core.listing().item(item);
+        let name = vcx.core.listing().os_name(item);
         let s = &self.scan;
         if it.is_dir() {
             return match (it.is_link(), s.loops.contains(name)) {
@@ -140,12 +140,12 @@ impl Plat {
                 return Pic::Critter(DUPLICATE);
             }
         }
-        let class = filemar_scenes::scape::FileClass::of(vcx.core.listing.ext(item));
+        let class = filemar_scenes::scape::FileClass::of(vcx.core.listing().ext(item));
         Pic::File(super::super::fps::art::class_index(class) as u8)
     }
 
     fn node(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<&filemar_scenes::scape::Node> {
-        let node = *self.scan.nodes.get(vcx.core.listing.os_name(item))?;
+        let node = *self.scan.nodes.get(vcx.core.listing().os_name(item))?;
         self.scan.found.tree.as_deref()?.nodes().get(node as usize)
     }
 
@@ -161,7 +161,7 @@ impl Plat {
 
     /// The newest change in folder `item`: of everything the worker read in it, else of the folder itself.
     pub(super) fn newest(&self, vcx: &ViewRead<'_>, item: ItemIx) -> i64 {
-        let own = vcx.core.listing.item(item).modified;
+        let own = vcx.core.listing().item(item).modified;
         self.node(vcx, item).map_or(own, |n| n.modified.max(own))
     }
 
@@ -177,7 +177,7 @@ impl Plat {
 
     /// Starts the worker when the shown folder is read.
     pub(super) fn scan(&mut self, vcx: &mut ViewMut<'_>) {
-        let generation = vcx.core.load_generation;
+        let generation = vcx.core.content().load_generation();
         if self.scan.job.fits(generation) || vcx.is_loading() {
             return;
         }
@@ -185,13 +185,13 @@ impl Plat {
         job.restart();
         job.set_source(Some(generation));
         self.scan = Scan { job, ..Default::default() };
-        if vcx.in_search() || !vcx.core.has_local_items() {
+        if vcx.in_search() || !vcx.core.place().kind().items_local() {
             return;
         }
         let (mut tops, mut links) = (Vec::new(), Vec::new());
-        for &i in vcx.core.view() {
-            let it = vcx.core.listing.item(i);
-            let name = vcx.core.listing.os_name(i).to_owned();
+        for &i in vcx.core.shown().view() {
+            let it = vcx.core.listing().item(i);
+            let name = vcx.core.listing().os_name(i).to_owned();
             if it.is_link() {
                 links.push(name);
             } else if it.is_dir() && tops.len() < tp::SCAN_FOLDERS {
@@ -204,14 +204,14 @@ impl Plat {
             files_per_dir: 0,
             dirs_per_dir: 0,
             max_nodes: tops.len() as u32 + 1,
-            show_hidden: vcx.core.show_hidden,
+            show_hidden: vcx.core.shown().show_hidden(),
             mounted_tops: true,
         };
         let (send, reader, root, hidden) = (
-            vcx.core.sender(),
+            vcx.core.link().sender(),
             filemar_platform::current().dir_reader(),
             vcx.core.folder().to_path_buf(),
-            vcx.core.show_hidden,
+            vcx.core.shown().show_hidden(),
         );
         let _ = crate::worker::start("plat-scan", move || {
             let mut found = Found::default();
@@ -240,7 +240,7 @@ impl Plat {
 
     /// The worker's findings arrived (dropped when they are for another load).
     pub(in crate::list) fn set_found(&mut self, vcx: &mut ViewMut<'_>, generation: u64, found: Found) {
-        if generation != vcx.core.load_generation {
+        if generation != vcx.core.content().load_generation() {
             return;
         }
         let s = &mut self.scan;

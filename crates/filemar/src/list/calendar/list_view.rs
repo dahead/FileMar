@@ -42,7 +42,10 @@ impl ListView for Calendar {
 
     /// The whole calendar takes drops into its folder.
     fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, _: &[PathBuf], _: &mut Context<FileList>) -> DragOver {
-        DragOver { target: vcx.core.body.contains(p).then(|| vcx.core.folder().to_path_buf()), changed: false }
+        DragOver {
+            target: vcx.core.viewport().body().contains(p).then(|| vcx.core.folder().to_path_buf()),
+            changed: false,
+        }
     }
 
     fn context_anchor(&self, vcx: &ViewRead<'_>) -> Option<Point<Pixels>> {
@@ -50,7 +53,7 @@ impl ListView for Calendar {
     }
 
     fn origin(&self, vcx: &ViewRead<'_>) -> (f32, f32) {
-        (vcx.core.body.left(), vcx.core.body.top())
+        (vcx.core.viewport().body().left(), vcx.core.viewport().body().top())
     }
 
     fn tip(&self, vcx: &ViewRead<'_>) -> Option<ViewTip> {

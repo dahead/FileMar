@@ -3,7 +3,7 @@
 //! read. The worker lives as long as the list and takes batches in order.
 
 use super::FileList;
-use super::content::IndexStamp;
+use super::core::IndexStamp;
 use super::receive::Async;
 use filemar_core::settings::Column;
 use filemar_fs::listing::ItemIx;
@@ -28,7 +28,7 @@ pub(super) struct MediaView {
 impl FileList {
     /// What the header of `item` said, once it is read.
     pub(super) fn media_info(&self, item: ItemIx) -> Option<&MediaInfo> {
-        self.core.accepts(self.media.key).then(|| self.media.info.get(&item)).flatten()
+        self.core.content().accepts(self.media.key).then(|| self.media.info.get(&item)).flatten()
     }
 
     /// Asks the worker for the media facts of the painted `rows` that have none yet (details view, while a
@@ -39,16 +39,16 @@ impl FileList {
         if !wanted || !self.has_local_items() {
             return;
         }
-        let key = self.core.index_stamp();
+        let key = self.core.content().index_stamp();
         if self.media.key != key {
             self.media.key = key;
             self.media.info.clear();
             self.media.requested.clear();
         }
         let mut batch = Vec::new();
-        for &item in &self.core.view()[rows] {
-            let it = self.core.listing.item(item);
-            let ext = self.core.listing.ext(item);
+        for &item in &self.core.shown().view()[rows] {
+            let it = self.core.listing().item(item);
+            let ext = self.core.listing().ext(item);
             if it.is_dir() || it.is_cloud_only() || !usage::has_media_info(ext) || !self.media.requested.insert(item) {
                 continue;
             }
@@ -86,8 +86,8 @@ impl FileList {
 
     /// Media facts arrived from the worker.
     pub(super) fn set_media(&mut self, key: IndexStamp, read: Vec<(ItemIx, MediaInfo)>) {
-        if key == self.media.key && self.core.accepts(key) {
-            let listing = &self.core.listing;
+        if key == self.media.key && self.core.content().accepts(key) {
+            let listing = self.core.listing();
             self.media.info.extend(read.into_iter().filter(|(i, _)| listing.contains(*i)));
         }
     }

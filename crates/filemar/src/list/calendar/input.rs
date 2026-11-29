@@ -32,8 +32,8 @@ pub(super) struct Press {
 impl Calendar {
     fn mouse_down(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
-        vcx.core.pointer.pos = p;
-        vcx.core.keyboard_focus = false;
+        vcx.core.pointer_mut().pos = p;
+        vcx.core.viewport_mut().set_keyboard_focus(false);
         vcx.request(ListRequest::EndTypeAhead);
         self.sync_items(vcx);
         let mods = e.modifiers;
@@ -49,7 +49,7 @@ impl Calendar {
             (MouseButton::Left, _) if e.click_count == 2 => {}
             (MouseButton::Left, Some(Spot::Row(k) | Spot::Folder(k))) => {
                 self.select_row(vcx, k, command, mods.shift);
-                vcx.core.pointer.drag_armed = self.row_selected(&vcx.read(), k);
+                vcx.core.pointer_mut().drag_armed = self.row_selected(&vcx.read(), k);
                 self.press = Some(Press { clears: false });
             }
             (MouseButton::Left, Some(s)) => {
@@ -89,7 +89,7 @@ impl Calendar {
 
     fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
-        vcx.core.pointer.pos = p;
+        vcx.core.pointer_mut().pos = p;
         if self.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
             self.press = None;
         }
@@ -101,7 +101,7 @@ impl Calendar {
     }
 
     fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
-        vcx.core.pointer.drag_armed = false;
+        vcx.core.pointer_mut().drag_armed = false;
         if self.press.take().is_some_and(|p| p.clears) {
             self.clear_selection(vcx);
             cx.notify();
@@ -165,7 +165,7 @@ impl Calendar {
         }
         self.cursor = Some(next);
         self.reveal(next);
-        vcx.core.keyboard_focus = true;
+        vcx.core.viewport_mut().set_keyboard_focus(true);
         cx.notify();
         true
     }

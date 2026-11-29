@@ -59,7 +59,7 @@ impl Fps {
         }
         let now = crate::anim::now();
         // The spots of a room built for other item indices stand for other files.
-        let room_fits = self.built.is_some_and(|b| vcx.core.accepts(b.0.index));
+        let room_fits = self.built.is_some_and(|b| vcx.core.content().accepts(b.0.index));
         for &i in applied.removed.iter().filter(|_| room_fits) {
             let Some(s) = self.room.spot_of(i).map(|s| self.room.spots()[s]) else { continue };
             let art = super::art::class_index(self.class(&vcx.read(), i)) as u8;
@@ -68,7 +68,7 @@ impl Fps {
             self.live.ghosts.push(Ghost { x: s.x, y: s.y, z, art, scale, start: now });
         }
         for &i in &applied.added {
-            self.live.spawned.push((hash_name(vcx.core.listing.os_name(i)), now));
+            self.live.spawned.push((hash_name(vcx.core.listing().os_name(i)), now));
         }
     }
 
@@ -77,7 +77,7 @@ impl Fps {
         if self.live.spawned.is_empty() {
             return 1.0;
         }
-        let h = hash_name(vcx.core.listing.os_name(item));
+        let h = hash_name(vcx.core.listing().os_name(item));
         match self.live.spawned.iter().rev().find(|s| s.0 == h) {
             Some(&(_, t)) => {
                 let k = ((now - t) as f32 / tf::SPAWN).clamp(0.0, 1.0);
@@ -112,7 +112,7 @@ impl Fps {
     /// The entry count of folder `item`, once read.
     pub(super) fn count(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<u32> {
         let c = &self.counts;
-        let node = *c.nodes.get(vcx.core.listing.os_name(item))?;
+        let node = *c.nodes.get(vcx.core.listing().os_name(item))?;
         let n = &c.tree.as_deref()?.nodes()[node as usize];
         (n.kind == NodeKind::Folder { read: true }).then_some(n.entries)
     }
@@ -135,7 +135,7 @@ impl Fps {
 
     /// Starts reading the subfolders' entry counts when the shown folder is read.
     pub(super) fn scan(&mut self, vcx: &mut ViewMut<'_>) {
-        let generation = vcx.core.load_generation;
+        let generation = vcx.core.content().load_generation();
         if self.counts.job.fits(generation) || vcx.is_loading() {
             return;
         }
@@ -143,16 +143,17 @@ impl Fps {
         job.restart();
         job.set_source(Some(generation));
         self.counts = Counts { job, ..Default::default() };
-        if vcx.in_search() || !vcx.core.has_local_items() {
+        if vcx.in_search() || !vcx.core.place().kind().items_local() {
             return;
         }
         let tops: Vec<OsString> = vcx
             .core
+            .shown()
             .view()
             .iter()
-            .filter(|&&i| vcx.core.listing.item(i).is_dir())
+            .filter(|&&i| vcx.core.listing().item(i).is_dir())
             .take(tf::SCAN_FOLDERS)
-            .map(|&i| vcx.core.listing.os_name(i).to_owned())
+            .map(|&i| vcx.core.listing().os_name(i).to_owned())
             .collect();
         if tops.is_empty() {
             return;
@@ -163,11 +164,11 @@ impl Fps {
             files_per_dir: 0,
             dirs_per_dir: 0,
             max_nodes: tops.len() as u32 + 1,
-            show_hidden: vcx.core.show_hidden,
+            show_hidden: vcx.core.shown().show_hidden(),
             mounted_tops: true,
         };
         let (send, reader, root) =
-            (vcx.core.sender(), filemar_platform::current().dir_reader(), vcx.core.folder().to_path_buf());
+            (vcx.core.link().sender(), filemar_platform::current().dir_reader(), vcx.core.folder().to_path_buf());
         let _ = crate::worker::start("fps-count", move || {
             if let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control) {
                 send(Async::Fps(generation, Arc::new(tree), tops));
@@ -183,7 +184,7 @@ impl Fps {
         tree: Arc<Tree>,
         names: Vec<OsString>,
     ) {
-        if generation != vcx.core.load_generation {
+        if generation != vcx.core.content().load_generation() {
             return;
         }
         let c = &mut self.counts;

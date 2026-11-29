@@ -4,7 +4,7 @@
 //! Page Up/Down, Enter and a click choose, Esc closes; typing filters.
 
 use super::super::FileList;
-use super::super::content::IndexStamp;
+use super::super::core::IndexStamp;
 use super::super::core::ListCore;
 use super::super::geom::{Rect, V2, v2};
 use super::super::text::{Align, Painter, Size};
@@ -51,13 +51,13 @@ impl Finder {
 
     /// Lets the item hits go once item indices mean other items (a refresh, another folder).
     fn drop_stale(&mut self, core: &ListCore) {
-        if !core.accepts(self.stamp) {
-            self.stamp = core.index_stamp();
+        if !core.content().accepts(self.stamp) {
+            self.stamp = core.content().index_stamp();
             self.hits.retain(|h| matches!(h, Hit::Place(_)));
             (self.cursor, self.top) = (0, 0);
         }
         // In range while the stamp fits; skipped rather than painted should that ever break.
-        self.hits.retain(|h| !matches!(h, Hit::Item(i) if !core.listing.contains(*i)));
+        self.hits.retain(|h| !matches!(h, Hit::Item(i) if !core.listing().contains(*i)));
     }
 }
 
@@ -72,14 +72,14 @@ impl Fps {
         let Overlay::List(f) = &mut self.overlay else { return };
         let q = f.query.to_lowercase();
         f.hits.clear();
-        (f.cursor, f.top, f.stamp) = (0, 0, vcx.core.index_stamp());
+        (f.cursor, f.top, f.stamp) = (0, 0, vcx.core.content().index_stamp());
         match f.kind {
             Kind::Find => {
-                for &i in vcx.core.view() {
+                for &i in vcx.core.shown().view() {
                     if f.hits.len() >= tf::FIND_MAX {
                         break;
                     }
-                    if q.is_empty() || vcx.core.listing.lower(i).contains(&q) {
+                    if q.is_empty() || vcx.core.listing().lower(i).contains(&q) {
                         f.hits.push(Hit::Item(i));
                     }
                 }
@@ -179,7 +179,7 @@ impl Fps {
         match hit {
             Hit::Item(i) => {
                 // A hit removed meanwhile takes the player nowhere.
-                if let Some(i) = vcx.core.resolve(f.stamp.at(*i)) {
+                if let Some(i) = vcx.core.content().resolve(f.stamp.at(*i)) {
                     self.teleport_to(vcx, i);
                 }
             }
@@ -261,7 +261,7 @@ impl Fps {
         pt.text(v2(r.left() + 12.0, y), Align::Left, &query, Size::Body, if f.query.is_empty() { dim } else { text });
         y += tf::LIST_ROW;
         let mut rows = Vec::new();
-        let hover = mix(vcx.core.palette.accent, tf::PLATE_SOLID, 0.45);
+        let hover = mix(vcx.core.palette().accent, tf::PLATE_SOLID, 0.45);
         for (k, hit) in f.hits.iter().enumerate().skip(f.top).take(tf::LIST_ROWS) {
             let row =
                 Rect::from_min_size(v2(r.left() + 6.0, y - tf::LIST_ROW / 2.0), v2(r.width() - 12.0, tf::LIST_ROW));
@@ -316,7 +316,7 @@ impl Fps {
             let bw = (r.width() - 24.0 - 2.0 * 8.0) / 3.0;
             for (k, (label, id)) in buttons.iter().enumerate() {
                 let b = Rect::from_min_size(v2(r.left() + 12.0 + k as f32 * (bw + 8.0), by - 12.0), v2(bw, 24.0));
-                pt.rect(b, tf::PLATE_RADIUS, mix(vcx.core.palette.accent, tf::PLATE_SOLID, 0.35));
+                pt.rect(b, tf::PLATE_RADIUS, mix(vcx.core.palette().accent, tf::PLATE_SOLID, 0.35));
                 pt.text(b.center(), Align::Center, label, Size::Small, tf::WHITE);
                 rows.push((b, *id));
             }

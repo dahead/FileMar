@@ -53,13 +53,13 @@ impl Timeline {
             text.push_str(&buf);
         }
         buf.clear();
-        if vcx.core.listing.item(i).is_dir() {
+        if vcx.core.listing().item(i).is_dir() {
             if let Some(n) = self.folder_count(vcx, item) {
                 format::thousands(u64::from(n), &mut buf);
                 buf = tn!("common.items", n as usize, buf);
             }
         } else {
-            format::size_human(vcx.core.listing.item(i).size, &mut buf);
+            format::size_human(vcx.core.listing().item(i).size, &mut buf);
         }
         if !buf.is_empty() {
             text.push_str("  ·  ");

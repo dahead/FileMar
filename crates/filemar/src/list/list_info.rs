@@ -2,8 +2,8 @@
 //! filter, messages. [`ListInfo`] borrows these parts of [`FileList`] for one view call; its fields are private, so a
 //! view reads them only through the named methods, never as whole structs.
 
-use super::content::BuiltStamp;
-use super::content::IndexStamp;
+use super::core::BuiltStamp;
+use super::core::IndexStamp;
 use super::core::ListCore;
 use super::text::{Align, Painter, Size};
 use super::{
@@ -82,7 +82,7 @@ macro_rules! list_info {
             &$list.type_ahead,
             &$list.look,
             $list.loader.is_some() || $list.unloaded.is_some(),
-            $list.core.index_stamp(),
+            $list.core.content().index_stamp(),
         )
     };
 }
@@ -145,7 +145,7 @@ impl<'a> ListInfo<'a> {
     where
         'a: 'b,
     {
-        let name = core.listing.name(item);
+        let name = core.listing().name(item);
         if self.labels.is_empty() || !core.place().kind().is_this_pc() {
             return name;
         }
@@ -154,12 +154,13 @@ impl<'a> ListInfo<'a> {
 
     /// The trash entry of item `i` (only while the trash is shown).
     pub(super) fn trash_entry(&self, core: &ListCore, i: ItemIx) -> Option<&'a TrashEntry> {
-        if self.trash.is_empty() || !core.in_trash() { None } else { self.trash.get(i) }
+        if self.trash.is_empty() || !core.place().kind().is_trash() { None } else { self.trash.get(i) }
     }
 
     /// The real path of item `i` of a tag view or a compare view.
     pub(super) fn tagged_path(&self, core: &ListCore, i: ItemIx) -> Option<&'a LocalPath> {
-        let many_folders = core.in_tag_view() || core.in_compare_view();
+        let many_folders =
+            *core.place().kind() == filemar_fs::path::PlaceKind::Tag || core.place().kind().compare_job().is_some();
         if self.tagged.is_empty() || !many_folders { None } else { self.tagged.get(i) }
     }
 
@@ -200,7 +201,7 @@ impl<'a> ListInfo<'a> {
         if let Some(path) = self.tagged_path(core, i) {
             return ItemAt::of(path);
         }
-        let name = core.listing.os_name(i);
+        let name = core.listing().os_name(i);
         match self.search {
             Some(r) => ItemAt::Below(r.root.path(), &r.dirs[r.item_dir[i] as usize], name),
             None => ItemAt::In(core.folder(), name),
@@ -220,7 +221,7 @@ impl<'a> ListInfo<'a> {
         if let Some(path) = self.tagged_path(core, i) {
             return Some(LocalItem::At(path));
         }
-        let name = core.listing.os_name(i);
+        let name = core.listing().os_name(i);
         match self.search {
             Some(r) => Some(LocalItem::Below(r.root.local_folder()?, &r.dirs[r.item_dir[i] as usize], name)),
             None => Some(LocalItem::In(core.place().local_folder()?, name)),
@@ -275,7 +276,7 @@ impl<'a> ListInfo<'a> {
 
     /// The shown comparison's result as it stands now.
     pub(super) fn compare_result(&self, core: &ListCore) -> Option<&'a CompareResult> {
-        if !core.in_compare_view() {
+        if !core.place().kind().compare_job().is_some() {
             return None;
         }
         self.compared.shown_result()
@@ -289,7 +290,7 @@ impl<'a> ListInfo<'a> {
             self.compare_result(core).is_none_or(|r| {
                 let path = &r.files[f as usize].path;
                 // Items still loading are not there yet.
-                !core.listing.contains(i) || core.listing.os_name(i) == path.file_name().unwrap_or(path.as_os_str())
+                !core.listing().contains(i) || core.listing().os_name(i) == path.file_name().unwrap_or(path.as_os_str())
             }),
             "file {f} of the compare result is not item {f}"
         );
@@ -310,7 +311,7 @@ impl<'a> ListInfo<'a> {
 
     /// Whether the size of folder `item` was calculated (its size is then the total of its contents).
     pub(super) fn folder_size_known(&self, core: &ListCore, item: ItemIx) -> bool {
-        self.sized.known(core.load_generation, item)
+        self.sized.known(core.content().load_generation(), item)
     }
 
     /// Number of folders whose size is known.
@@ -350,7 +351,7 @@ impl<'a> ListInfo<'a> {
     /// The items are being read, or will be when the list is shown (dropped for the memory budget); a running saved
     /// search counts too.
     pub(super) fn is_loading(&self, core: &ListCore) -> bool {
-        self.reading || (core.in_saved_search() && self.is_search_running())
+        self.reading || (*core.place().kind() == filemar_fs::path::PlaceKind::Search && self.is_search_running())
     }
 
     /// What a view built once from the items (treemap, calendar or metro map of server folders and search hits)
@@ -358,10 +359,10 @@ impl<'a> ListInfo<'a> {
     /// the hits but is built only O(log n) times; `u32::MAX` once the search is done.
     pub(super) fn built_stamp(&self, core: &ListCore) -> BuiltStamp {
         let hits = match self.is_search_running() {
-            true => usize::BITS - core.listing.len().leading_zeros(),
+            true => usize::BITS - core.listing().len().leading_zeros(),
             false => u32::MAX,
         };
-        BuiltStamp { index: core.index_stamp(), hits }
+        BuiltStamp { index: core.content().index_stamp(), hits }
     }
 
     /// The folder could not be read.
@@ -404,7 +405,7 @@ impl<'a> ListInfo<'a> {
     /// Paints why the list shows nothing (empty folder, no search results, an error) at the top of `clip`.
     pub(super) fn empty_message(&self, core: &ListCore, painter: &mut Painter, clip: Rect) {
         // A running saved search counts as loading (the tab's spinner) but says "Searching" here.
-        if !core.view().is_empty() || (self.is_loading(core) && !self.is_search_running()) {
+        if !core.shown().view().is_empty() || (self.is_loading(core) && !self.is_search_running()) {
             return;
         }
         let text = match self.error {
@@ -413,10 +414,10 @@ impl<'a> ListInfo<'a> {
             None if self.shown_saved_search().is_some() && !self.is_filtered() => t("saved_search.no_results"),
             None if self.search.is_some() => t("list.no_results_try_shorter"),
             None if self.is_filtered() => t("list.no_items_match_filter"),
-            None if core.in_compare_view() => t("compare.no_duplicates_left"),
+            None if core.place().kind().compare_job().is_some() => t("compare.no_duplicates_left"),
             None => t("common.folder_empty"),
         };
-        let p = core.palette;
+        let p = core.palette();
         let color = if self.error.is_some() { super::paint::ERROR } else { p.text_tertiary };
         let pos = v2(clip.center().x, clip.top() + 48.0 + painter.line_height(Size::Body) / 2.0);
         painter.text(pos, Align::Center, text, Size::Body, color);

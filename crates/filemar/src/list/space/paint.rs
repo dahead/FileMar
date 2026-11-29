@@ -27,7 +27,8 @@ impl Space {
         cx: &mut Context<FileList>,
     ) {
         let whole = Rect::from_bounds(bounds);
-        (vcx.core.body, vcx.core.origin) = (whole, whole.min);
+        vcx.core.viewport_mut().set_body(whole);
+        vcx.core.viewport_mut().set_origin(whole.min);
         let area = whole.shrink2(v2(ts::MARGIN, ts::MARGIN));
         self.area = area;
         let now = crate::anim::now();
@@ -35,9 +36,9 @@ impl Space {
         self.sync(vcx, cx, now, duration);
         self.sync_items(vcx);
         self.follow_cursor(vcx);
-        let colors = SpaceColors::new(vcx.core.palette);
+        let colors = SpaceColors::new(vcx.core.palette());
         let pointer = V2::from_point(window.mouse_position());
-        vcx.core.pointer.pos = pointer;
+        vcx.core.pointer_mut().pos = pointer;
         let over = hitbox.is_hovered(window);
         let old_tip = self.tip_spot(&vcx.read()).map(|t| t.1);
         let moving = match vcx.core.mode() {

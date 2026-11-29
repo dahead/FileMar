@@ -16,7 +16,7 @@ use std::path::Path;
 impl FileList {
     /// The list shows a saved search's view.
     pub(crate) fn in_saved_search(&self) -> bool {
-        self.core.in_saved_search()
+        *self.core.place().kind() == filemar_fs::path::PlaceKind::Search
     }
 
     /// The saved search whose results the list shows, as it was when they were searched.
@@ -31,7 +31,7 @@ impl FileList {
 
     /// The items can be renamed, deleted and cut: a writable folder, or a saved search's results (real files).
     pub(crate) fn items_editable(&self) -> bool {
-        self.core.items_editable()
+        self.core.place().kind().items_renamable()
     }
 
     /// Searches the saved search the list's path names (again); a saved search that is gone leaves a note.
@@ -46,9 +46,9 @@ impl FileList {
                 self.loader = None;
                 self.take_listing();
                 self.reset_names();
-                self.order.clear();
-                self.core.view_mut().clear();
-                self.core.sel.reset(0);
+                self.core.shown_mut().order_mut().clear();
+                self.core.shown_mut().view_mut().clear();
+                self.core.sel_mut().reset(0);
                 let note =
                     if other.is_some() { tr_mark!("list.search_not_on_server") } else { tr_mark!("saved_search.gone") };
                 self.error = Some(t(note).to_owned());

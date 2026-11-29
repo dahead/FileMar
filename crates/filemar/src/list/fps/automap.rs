@@ -85,8 +85,8 @@ impl Fps {
         let dot = (cell * 0.22).max(2.0);
         for s in r.spots() {
             let c = at(s.x, s.y);
-            if vcx.core.sel.is_selected(s.item) {
-                pt.circle_filled(c, dot * 1.7, vcx.core.palette.accent);
+            if vcx.core.sel().is_selected(s.item) {
+                pt.circle_filled(c, dot * 1.7, vcx.core.palette().accent);
             }
             pt.circle_filled(c, dot, zone_color(s.zone));
         }
@@ -98,14 +98,14 @@ impl Fps {
         let reach = cell * 6.0;
         let ray = |a: f32| c + v2((p.angle() + a).cos() * reach, (p.angle() + a).sin() * reach);
         let cone = [c, ray(-half), ray(-half / 3.0), ray(half / 3.0), ray(half)];
-        pt.polygon(&cone, Rgba { a: 0.18, ..vcx.core.palette.accent });
+        pt.polygon(&cone, Rgba { a: 0.18, ..vcx.core.palette().accent });
         let k = (cell * 0.6).max(6.0);
         let arrow = [
             c + v2(dx * k, dy * k),
             c + v2(-dx * k * 0.6 - dy * k * 0.5, -dy * k * 0.6 + dx * k * 0.5),
             c + v2(-dx * k * 0.6 + dy * k * 0.5, -dy * k * 0.6 - dx * k * 0.5),
         ];
-        pt.polygon(&arrow, vcx.core.palette.accent);
+        pt.polygon(&arrow, vcx.core.palette().accent);
         self.hud.rows = rows;
         self.paint_visited(vcx, pt);
     }
@@ -163,7 +163,7 @@ impl Fps {
             let row = Rect::from_min_size(v2(col.left(), y - tf::MAP_ROW / 2.0), v2(col.width(), tf::MAP_ROW));
             let current = *p == vcx.core.folder();
             if current {
-                pt.rect(row, tf::PLATE_RADIUS, crate::theme::mix(vcx.core.palette.accent, tf::PLATE_SOLID, 0.45));
+                pt.rect(row, tf::PLATE_RADIUS, crate::theme::mix(vcx.core.palette().accent, tf::PLATE_SOLID, 0.45));
             }
             let name = self.folder_name(p);
             let (line, _) =

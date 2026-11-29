@@ -36,14 +36,14 @@ impl FileList {
         }
         let item = self
             .core
-            .sel
+            .sel()
             .cursor()
-            .filter(|&c| self.core.sel.is_selected(c))
-            .or_else(|| self.core.sel.in_order(self.core.view()).next());
+            .filter(|&c| self.core.sel().is_selected(c))
+            .or_else(|| self.core.sel().in_order(self.core.shown().view()).next());
         let Some(item) = item else { return };
-        let name = self.core.listing.name(item).to_owned();
+        let name = self.core.listing().name(item).to_owned();
         self.rename = Some(Rename { item, original: name, input: None, problem: None, focused: false });
-        self.core.scroll.to_item = Some(item);
+        self.core.viewport_mut().scroll_mut().to_item = Some(item);
         cx.notify();
     }
 
@@ -58,7 +58,7 @@ impl FileList {
     /// A reload replaced the shown listing (other item numbers): the rename in progress follows its item by name; a
     /// renamed item that is gone ends the rename.
     pub(super) fn follow_rename(&mut self) {
-        let listing = &self.core.listing;
+        let listing = self.core.listing();
         let find = |name: &str| listing.ixs().find(|&i| listing.name(i) == name && !listing[i].is_removed());
         if let Some(r) = &mut self.rename {
             match find(&r.original) {
@@ -70,7 +70,7 @@ impl FileList {
 
     /// Ends a rename whose item is no longer shown (filtered out, deleted).
     pub(super) fn drop_lost_rename(&mut self) {
-        if self.rename.as_ref().is_some_and(|r| row_of(self.core.view(), r.item).is_none()) {
+        if self.rename.as_ref().is_some_and(|r| row_of(self.core.shown().view(), r.item).is_none()) {
             self.rename = None;
         }
     }
@@ -81,7 +81,7 @@ impl FileList {
         if r.input.is_some() {
             return;
         }
-        let (name, is_dir) = (r.original.clone(), self.core.listing.item(r.item).is_dir());
+        let (name, is_dir) = (r.original.clone(), self.core.listing().item(r.item).is_dir());
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx);
             input.set_name(name, is_dir, cx);
@@ -128,7 +128,7 @@ impl FileList {
     /// A press in a drawn view: the list takes the focus and a running rename ends, committed. Returns false for a
     /// press at `at` on the rename field itself, which the view then leaves alone.
     pub(super) fn press_ends_rename(&mut self, at: Option<V2>, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        window.focus(&self.core.focus, cx);
+        window.focus(self.core.focus(), cx);
         if self.rename.is_some() {
             if at.is_some_and(|p| self.rename_rect().is_some_and(|r| r.contains(p))) {
                 return false;
@@ -149,7 +149,7 @@ impl FileList {
         if commit && let Some(text) = text {
             self.commit_rename(r.item, r.original, &text);
         }
-        window.focus(&self.core.focus, cx);
+        window.focus(self.core.focus(), cx);
         cx.notify();
     }
 
@@ -176,7 +176,7 @@ impl FileList {
     /// shown (the rename ends then).
     pub(super) fn rename_rect(&self) -> Option<Rect> {
         let r = self.rename.as_ref()?;
-        let row = row_of(self.core.view(), r.item)?;
+        let row = row_of(self.core.shown().view(), r.item)?;
         match self.core.mode() {
             ViewMode::Landscape | ViewMode::Fsn => {
                 return self.read_views(|v, vcx| v.scape.rename_rect(vcx, r.item, m::LIST_ROW_HEIGHT - 4.0));
@@ -194,7 +194,7 @@ impl FileList {
             ViewMode::Library => return self.read_views(|v, vcx| v.library.rename_rect(vcx, r.item)),
             _ => {}
         }
-        let item = self.core.layout.item_rect(row).translate(self.core.origin);
+        let item = self.core.viewport().layout().item_rect(row).translate(self.core.viewport().origin());
         let icon = self.icon_size();
         let text_left = m::CELL_PAD + icon + m::ICON_GAP - 4.0;
         let h = m::LIST_ROW_HEIGHT - 4.0;

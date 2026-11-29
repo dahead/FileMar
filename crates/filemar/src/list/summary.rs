@@ -33,21 +33,26 @@ pub(super) struct Summaries {
 impl FileList {
     /// Files, folders, archives and the size of the files in the selection.
     pub(crate) fn selection_summary(&self) -> SelectionSummary {
-        let key = (self.core.load_generation, self.core.view_version, self.core.sel.version(), self.core.deep.version);
+        let key = (
+            self.core.content().load_generation(),
+            self.core.shown().version(),
+            self.core.sel().version(),
+            self.core.deep().version,
+        );
         if let Some((k, s)) = self.summaries.selection.get()
             && k == key
         {
             return s;
         }
-        let mut s = self.core.deep.summary();
-        for i in self.core.sel.in_order(self.core.view()) {
-            let it = self.core.listing.item(i);
+        let mut s = self.core.deep().summary();
+        for i in self.core.sel().in_order(self.core.shown().view()) {
+            let it = self.core.listing().item(i);
             if it.is_dir() {
                 s.folders += 1;
             } else {
                 s.files += 1;
                 s.bytes += it.size;
-                if crate::archive::is_extractable(self.core.listing.name(i)) {
+                if crate::archive::is_extractable(self.core.listing().name(i)) {
                     s.archives += 1;
                 }
             }
@@ -62,13 +67,18 @@ impl FileList {
         if let Some(c) = self.compare_filtered_counts() {
             return Some(c);
         }
-        let key = (self.core.load_generation, self.core.index_epoch, self.core.view_version, self.compare.version);
+        let key = (
+            self.core.content().index_stamp().load,
+            self.core.content().index_stamp().epoch,
+            self.core.shown().version(),
+            self.compare.version,
+        );
         if let Some((k, c)) = self.summaries.compare.get()
             && k == key
         {
             return Some(c);
         }
-        let c = compare::counts(marks, self.core.view());
+        let c = compare::counts(marks, self.core.shown().view());
         self.summaries.compare.set(Some((key, c)));
         Some(c)
     }

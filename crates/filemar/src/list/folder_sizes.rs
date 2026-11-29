@@ -4,7 +4,7 @@
 //! folder keeps the sizes (by name), and results that arrive after a reload or an unload find their folder by name.
 
 use super::FileList;
-use super::content::ListingStamp;
+use super::core::ListingStamp;
 use super::receive::Async;
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
@@ -37,17 +37,18 @@ impl SizedDirs {
 impl FileList {
     /// Whether the view shows a folder (Calculate folder sizes has something to do).
     pub(crate) fn shows_folders(&self) -> bool {
-        self.core.view().iter().any(|&i| self.core.listing.item(i).is_dir())
+        self.core.shown().view().iter().any(|&i| self.core.listing().item(i).is_dir())
     }
 
     /// Starts computing the sizes of the shown folders.
     pub(crate) fn calculate_folder_sizes(&mut self) {
         let dirs: Vec<(ItemIx, OsString, PathBuf)> = self
             .core
+            .shown()
             .view()
             .iter()
-            .filter(|&&i| self.core.listing.item(i).is_dir())
-            .map(|&i| (i, self.core.listing.os_name(i).to_owned(), self.item_path(i)))
+            .filter(|&&i| self.core.listing().item(i).is_dir())
+            .map(|&i| (i, self.core.listing().os_name(i).to_owned(), self.item_path(i)))
             .collect();
         if dirs.is_empty() || !self.has_local_items() {
             return;
@@ -58,8 +59,8 @@ impl FileList {
         let control = Control::new();
         self.sized.job = Some(control.clone());
         let (tx, wake, stamp, reader) = (
-            self.core.async_tx.clone(),
-            self.core.wake.clone(),
+            self.core.link().tx(),
+            self.core.link().wake(),
             self.listing_stamp(),
             filemar_platform::current().dir_reader(),
         );
@@ -78,23 +79,23 @@ impl FileList {
     /// items; after a reload (renumbered) the folder is looked up by name, after an unload (no items) it is dropped.
     pub(super) fn set_folder_size(&mut self, size: FolderSize) {
         let generation = size.stamp.index.load;
-        if generation != self.core.load_generation {
+        if generation != self.core.content().load_generation() {
             self.cancel_folder_sizes();
             return;
         }
-        let item = if self.core.accepts(size.stamp.index) {
-            Some(size.item).filter(|&i| self.core.listing.contains(i))
+        let item = if self.core.content().accepts(size.stamp.index) {
+            Some(size.item).filter(|&i| self.core.listing().contains(i))
         } else {
-            self.core.names.lookup(&self.core.listing, &size.name)
+            self.core.content_mut().lookup(&size.name)
         };
-        let Some(item) = item.filter(|&i| self.core.listing[i].is_dir()) else { return };
+        let Some(item) = item.filter(|&i| self.core.listing()[i].is_dir()) else { return };
         if self.sized.generation != generation {
             self.sized = SizedDirs { generation, items: HashSet::new(), job: self.sized.job.take() };
         }
-        let meta = ItemMeta { size: size.bytes, ..self.core.listing.meta(item) };
+        let meta = ItemMeta { size: size.bytes, ..self.core.listing().meta(item) };
         self.listing_mut().set_meta(item, meta);
         self.sized.items.insert(item);
-        if self.core.sort.key == filemar_fs::listing::SortKey::Size {
+        if self.core.shown().sort().key == filemar_fs::listing::SortKey::Size {
             self.resort();
         }
     }
@@ -119,7 +120,7 @@ impl FileList {
     /// A reload replaced `old` by the shown listing: the calculated sizes go over to the same names. Returns whether
     /// there were any.
     pub(super) fn carry_folder_sizes(&mut self, old: &Listing) -> bool {
-        if self.sized.generation != self.core.load_generation || self.sized.items.is_empty() {
+        if self.sized.generation != self.core.content().load_generation() || self.sized.items.is_empty() {
             return false;
         }
         let sized = std::mem::take(&mut self.sized.items);

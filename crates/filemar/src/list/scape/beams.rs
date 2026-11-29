@@ -84,7 +84,7 @@ impl Scape {
             let hit = match block.owner {
                 Owner::Root => false,
                 Owner::Row(row) => {
-                    vcx.core.view().get(row as usize).is_some_and(|&i| matches(vcx.core.listing.lower(i)))
+                    vcx.core.shown().view().get(row as usize).is_some_and(|&i| matches(vcx.core.listing().lower(i)))
                 }
                 Owner::Node(n) => tree.is_some_and(|t| matches(t.lower(n))),
                 Owner::Behind(0) => false,
@@ -135,7 +135,7 @@ impl Scape {
             before.checked_sub(1).and_then(|i| hits.get(i)).or(hits.last())
         };
         if let Some(&b) = target {
-            vcx.core.keyboard_focus = true;
+            vcx.core.viewport_mut().set_keyboard_focus(true);
             self.go_to(vcx, b, cx);
         }
     }

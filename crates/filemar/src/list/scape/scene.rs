@@ -21,21 +21,21 @@ pub(super) struct Shown<'a, 'b> {
 
 impl RootEntries for Shown<'_, '_> {
     fn count(&self) -> usize {
-        self.list.core.view().len()
+        self.list.core.shown().view().len()
     }
 
     fn is_folder(&self, row: usize) -> bool {
-        self.list.core.listing.item(self.list.core.view()[row]).is_dir()
+        self.list.core.listing().item(self.list.core.shown().view()[row]).is_dir()
     }
 
     fn entry(&self, row: usize) -> RootEntry<'_> {
-        let i = self.list.core.view()[row];
-        let it = self.list.core.listing.item(i);
+        let i = self.list.core.shown().view()[row];
+        let it = self.list.core.listing().item(i);
         // A folder's size is its total only once it was calculated.
         let size = if !it.is_dir() || self.list.folder_size_known(i) { it.size } else { 0 };
         let hidden = if it.is_hidden() { Node::HIDDEN } else { 0 };
         let flags = hidden | if it.is_link() { Node::LINK } else { 0 };
-        let name = self.list.core.listing.name(i);
+        let name = self.list.core.listing().name(i);
         RootEntry { name, size, modified: it.modified, folder: it.is_dir(), flags }
     }
 }
@@ -75,7 +75,7 @@ impl Scape {
 
     /// The camera counts the cursor item as followed (it flies there, or the user put it there).
     pub(super) fn follows_cursor(&mut self, core: &ListCore) {
-        self.followed = core.sel.cursor().map(|c| core.named_ref(c));
+        self.followed = core.sel().cursor().map(|c| core.content().named_ref(c));
     }
 
     /// Brings the scene and the camera up to date before a frame: rebuilds the scene when the shown items or the
@@ -112,7 +112,7 @@ impl Scape {
                 scene
             };
             let old = std::mem::replace(&mut self.scene, scene);
-            self.index_blocks(key, vcx.core.view());
+            self.index_blocks(key, vcx.core.shown().view());
             if pruning {
                 self.glide_from(&old, cx);
             }
@@ -142,17 +142,17 @@ impl Scape {
             self.sync_states(vcx, cx);
         }
         // A refresh that renumbers the items finds the followed file again by its name.
-        let moved = match self.followed.as_mut().map(|r| vcx.core.resolve_named(r)) {
+        let moved = match self.followed.as_mut().map(|r| vcx.core.content_mut().resolve_named(r)) {
             // Removed: not a move of the cursor.
             Some(None) => {
                 self.follows_cursor(vcx.core);
                 false
             }
-            followed => followed.flatten() != vcx.core.sel.cursor(),
+            followed => followed.flatten() != vcx.core.sel().cursor(),
         };
         if moved {
             self.follows_cursor(vcx.core);
-            if let Some(b) = vcx.core.sel.cursor().and_then(|item| self.block_of_item(&vcx.read(), item))
+            if let Some(b) = vcx.core.sel().cursor().and_then(|item| self.block_of_item(&vcx.read(), item))
                 && !self.shows(b)
             {
                 let to = if vcx.core.mode() == ViewMode::Fsn {
@@ -163,15 +163,15 @@ impl Scape {
                 self.fly(to, cx);
             }
         }
-        vcx.core.layout = Layout::Grid { cell: v2(1.0, 1.0), cols: self.root_cols.max(1) };
-        vcx.core.scroll.to_item = None;
+        vcx.core.viewport_mut().set_layout(Layout::Grid { cell: v2(1.0, 1.0), cols: self.root_cols.max(1) });
+        vcx.core.viewport_mut().scroll_mut().to_item = None;
     }
 
     /// What the scene is built from.
     pub(super) fn scene_key(&self, vcx: &ViewRead<'_>) -> SceneKey {
         (
-            vcx.core.view_version,
-            vcx.core.index_stamp(),
+            vcx.core.shown().version(),
+            vcx.core.content().index_stamp(),
             self.tree_version,
             vcx.sized_count(),
             vcx.core.mode() == ViewMode::Fsn,

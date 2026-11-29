@@ -2,7 +2,7 @@
 //! with sync attributes (the Status column).
 
 use super::FileList;
-use super::content::IndexStamp;
+use super::core::IndexStamp;
 use super::core::ListCore;
 use crate::shared::Shared;
 use filemar_core::folder_colors::Rgb;
@@ -28,12 +28,12 @@ pub(super) struct FolderColorMap {
 impl FolderColorMap {
     /// The place `item` is (drive, user folder), which picks its icon.
     pub(super) fn place_of(&self, core: &ListCore, item: ItemIx) -> Option<filemar_platform::PlaceIcon> {
-        core.accepts(self.stamp).then(|| self.places.get(&item).copied()).flatten()
+        core.content().accepts(self.stamp).then(|| self.places.get(&item).copied()).flatten()
     }
 
     /// The color of `item`: its own, else the one the shown folder passes on.
     pub(super) fn color_of(&self, core: &ListCore, item: ItemIx) -> Option<Rgb> {
-        let own = core.accepts(self.stamp).then(|| self.items.get(&item).copied()).flatten();
+        let own = core.content().accepts(self.stamp).then(|| self.items.get(&item).copied()).flatten();
         own.or(self.inherited)
     }
 }
@@ -50,7 +50,7 @@ impl FileList {
         let shared = Shared::get(cx);
         let colors = &shared.settings().folder_colors;
         let (places, places_version) = shared.places();
-        let stamp = self.core.index_stamp();
+        let stamp = self.core.content().index_stamp();
         self.colors = FolderColorMap { version: colors.version(), places_version, stamp, ..FolderColorMap::default() };
         // Colors and place icons are those of the shown folder's subfolders: search hits come from anywhere below.
         if self.search.is_some() {
@@ -59,9 +59,9 @@ impl FileList {
         let here = places.children(self.core.folder());
         if !here.is_empty() {
             let case = filemar_platform::current().path_case();
-            for i in self.core.listing.ixs() {
-                let name = self.core.listing.os_name(i);
-                if self.core.listing.item(i).is_dir()
+            for i in self.core.listing().ixs() {
+                let name = self.core.listing().os_name(i);
+                if self.core.listing().item(i).is_dir()
                     && let Some((_, place)) = here.iter().find(|(n, _)| case.os_eq(n, name))
                 {
                     self.colors.places.insert(i, *place);
@@ -77,11 +77,11 @@ impl FileList {
             return;
         }
         let case = colors.case();
-        for i in self.core.listing.ixs() {
-            if !self.core.listing.item(i).is_dir() {
+        for i in self.core.listing().ixs() {
+            if !self.core.listing().item(i).is_dir() {
                 continue;
             }
-            let key = case.key(self.core.listing.name(i));
+            let key = case.key(self.core.listing().name(i));
             if let Some((_, color)) = children.iter().find(|(name, _)| *name == key) {
                 self.colors.items.insert(i, *color);
             }

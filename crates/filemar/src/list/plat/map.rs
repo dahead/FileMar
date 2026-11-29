@@ -77,7 +77,8 @@ impl Plat {
         for p in &self.visited {
             add(p, &mut places);
         }
-        let dirs = vcx.core.view().iter().filter(|&&i| vcx.core.listing.item(i).is_dir()).take(tp::MAP_CHILDREN);
+        let dirs =
+            vcx.core.shown().view().iter().filter(|&&i| vcx.core.listing().item(i).is_dir()).take(tp::MAP_CHILDREN);
         for &i in dirs {
             add(&vcx.item_path(i), &mut places);
         }
@@ -131,7 +132,7 @@ impl Plat {
                 pt.polyline(&[from, v2(from.x, (from.y + to.y) / 2.0), v2(to.x, (from.y + to.y) / 2.0), to], 3.0, PATH);
             }
         }
-        let accent = vcx.core.palette.accent;
+        let accent = vcx.core.palette().accent;
         let mut hits = Vec::new();
         for p in &places {
             let c = at(p);
@@ -189,7 +190,7 @@ impl Plat {
         let (left, right) = (r.left() + 12.0, r.right() - 12.0);
         let (mut x, mut y) = (left, r.top() + tp::LIST_ROW * 1.8);
         let line = cell + 10.0;
-        let accent = vcx.core.palette.accent;
+        let accent = vcx.core.palette().accent;
         let mut rows = Vec::new();
         let posts = self.level.posts.clone();
         let mut posts = posts.iter().peekable();
@@ -214,7 +215,7 @@ impl Plat {
                 break;
             }
             let c = v2(x + cell / 2.0, y);
-            if vcx.core.sel.is_selected(item) || focus == Some(item) {
+            if vcx.core.sel().is_selected(item) || focus == Some(item) {
                 pt.circle_stroke(c, cell * 0.62, 2.0, accent);
             }
             let alpha = if hidden { 0.5 } else { 1.0 };

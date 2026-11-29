@@ -174,7 +174,7 @@ impl Space {
             if selected || self.drop == Some(h.node) {
                 pt.stroke(h.rect, 0.0, ts::OUTLINE, colors.selected);
             }
-            if vcx.core.keyboard_focus && self.cursor == Some(h.node) {
+            if vcx.core.viewport().keyboard_focus() && self.cursor == Some(h.node) {
                 pt.stroke(h.rect.shrink2(v2(1.0, 1.0)), 0.0, 1.0, colors.focus_ring);
             }
             let ink = colors.text_on(if h.opened { mix(fill, black, 0.12) } else { fill });

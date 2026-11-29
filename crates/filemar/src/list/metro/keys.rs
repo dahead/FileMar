@@ -43,9 +43,9 @@ impl Metro {
                 return false; // on to the window's next pane
             }
             self.board.focus = board;
-            vcx.core.keyboard_focus = true;
-            if let Some(item) = vcx.core.sel.cursor().filter(|_| board) {
-                vcx.core.scroll.to_item = Some(item);
+            vcx.core.viewport_mut().set_keyboard_focus(true);
+            if let Some(item) = vcx.core.sel().cursor().filter(|_| board) {
+                vcx.core.viewport_mut().scroll_mut().to_item = Some(item);
             }
             cx.notify();
             return true;
@@ -64,7 +64,7 @@ impl Metro {
         if Key::of(ks) == Some(Key::Space) && command {
             if let Some(s) = self.cursor_station() {
                 self.select(vcx, s, true, false);
-                vcx.core.keyboard_focus = true;
+                vcx.core.viewport_mut().set_keyboard_focus(true);
                 cx.notify();
             }
             return true;
@@ -122,7 +122,7 @@ impl Metro {
         } else {
             self.select(vcx, s, false, m.shift);
         }
-        vcx.core.keyboard_focus = true;
+        vcx.core.viewport_mut().set_keyboard_focus(true);
         self.reveal(s);
         cx.notify();
     }

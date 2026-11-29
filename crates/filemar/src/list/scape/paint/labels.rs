@@ -90,7 +90,7 @@ impl Scape {
 
     /// The panel about the hovered item (else the focused one); returns its right edge.
     fn paint_item_panel(&self, vcx: &ViewRead<'_>, pt: &mut Painter, area: Rect, c: &ScapeColors) -> Option<f32> {
-        let b = self.hovered.or_else(|| vcx.core.sel.cursor().and_then(|i| self.block_of_item(vcx, i)))?;
+        let b = self.hovered.or_else(|| vcx.core.sel().cursor().and_then(|i| self.block_of_item(vcx, i)))?;
         let mut lines: [String; 4] = Default::default();
         self.describe(vcx, b, &mut lines);
         let (title, _) = pt.name_line(self.name(vcx, self.scene.blocks()[b as usize].owner), c.label_text, 420.0);
@@ -116,7 +116,7 @@ impl Scape {
     /// Whether the item `owner` stands for is selected (or, found in the subfolders, picked).
     pub(in crate::list::scape) fn is_selected(&self, vcx: &ViewRead<'_>, owner: Owner) -> bool {
         match owner {
-            Owner::Row(r) => vcx.core.sel.is_selected(vcx.core.view()[r as usize]),
+            Owner::Row(r) => vcx.core.sel().is_selected(vcx.core.shown().view()[r as usize]),
             Owner::Node(n) => self.picked.contains(&n),
             Owner::Root | Owner::Behind(_) => false,
         }
@@ -140,9 +140,11 @@ impl Scape {
             };
         }
         match block.owner {
-            Owner::Root => out[0] = filemar_i18n::tn!("common.items", vcx.core.view().len(), vcx.core.view().len()),
+            Owner::Root => {
+                out[0] = filemar_i18n::tn!("common.items", vcx.core.shown().view().len(), vcx.core.shown().view().len())
+            }
             Owner::Row(row) => {
-                let it = vcx.core.listing.item(vcx.core.view()[row as usize]);
+                let it = vcx.core.listing().item(vcx.core.shown().view()[row as usize]);
                 if it.is_dir() {
                     out[0] = t("list.folder").to_owned();
                 } else {

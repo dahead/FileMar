@@ -30,19 +30,19 @@ pub(super) struct ItemState {
 impl FileList {
     pub(super) fn item_state(&self, item: ItemIx, row: usize) -> ItemState {
         ItemState {
-            selected: self.core.sel.is_selected(item),
-            hovered: self.core.pointer.hovered == Some(row) && self.core.pointer.band.is_none(),
-            pressed: self.core.pointer.pressed == Some(row),
-            focused: self.core.keyboard_focus && self.core.sel.cursor() == Some(item),
-            drop_target: self.core.drop_row == Some(row),
-            inactive: self.core.inactive,
+            selected: self.core.sel().is_selected(item),
+            hovered: self.core.pointer().hovered == Some(row) && self.core.pointer().band.is_none(),
+            pressed: self.core.pointer().pressed == Some(row),
+            focused: self.core.viewport().keyboard_focus() && self.core.sel().cursor() == Some(item),
+            drop_target: self.core.viewport().drop_row() == Some(row),
+            inactive: self.core.viewport().inactive(),
         }
     }
 
     /// Marks the list as the unfocused half of the shown split view (its selection turns gray) or not.
     pub(crate) fn set_inactive(&mut self, inactive: bool, cx: &mut gpui::Context<Self>) {
-        if self.core.inactive != inactive {
-            self.core.inactive = inactive;
+        if self.core.viewport().inactive() != inactive {
+            self.core.viewport_mut().set_inactive(inactive);
             cx.notify();
         }
     }
@@ -97,10 +97,10 @@ pub(super) fn icon(
     under: Rgba,
 ) {
     let i = item;
-    let it = &list.core.listing[i];
+    let it = &list.core.listing()[i];
     let px = (size * c.scale).round() as u32;
-    let ext = list.core.listing.ext(i);
-    let generation = list.core.icon_generation.id;
+    let ext = list.core.listing().ext(i);
+    let generation = list.core.content().icon_id();
     let mut found: Option<Icon> = None;
     // Where the item lies on the disk: search results in subfolders, the items of the trash and of tag and compare
     // views elsewhere. Its path is built only when its icon or thumbnail is asked for.

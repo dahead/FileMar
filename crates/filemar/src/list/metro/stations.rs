@@ -43,7 +43,7 @@ impl Metro {
         let max = if horizontal { tm::LABEL_MAX_HORIZONTAL } else { tm::LABEL_MAX };
         let tree = self.tree.as_deref();
         let travelling = self.travelling();
-        let focus = self.cursor_station().filter(|_| vcx.core.keyboard_focus && !self.board.focus);
+        let focus = self.cursor_station().filter(|_| vcx.core.viewport().keyboard_focus() && !self.board.focus);
         for (g, _, share) in self.ghosts() {
             let p = self.at(g.d, g.b);
             let r = tm::STOP_RADIUS * z * share;

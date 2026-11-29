@@ -65,7 +65,7 @@ impl Plat {
             Sign::Year(y) => Cow::Owned(y.to_string()),
             Sign::NoDate => Cow::Borrowed(t("plat.sign_no_date")),
             Sign::Ext(0) => Cow::Borrowed(t("plat.sign_no_extension")),
-            Sign::Ext(id) => Cow::Owned(format!(".{}", vcx.core.listing.extensions().name(id).to_uppercase())),
+            Sign::Ext(id) => Cow::Owned(format!(".{}", vcx.core.listing().extensions().name(id).to_uppercase())),
             Sign::Size(g) => Cow::Borrowed(t(SIZE_GROUPS[(g as usize).min(SIZE_GROUPS.len() - 1)].1)),
         }
     }
@@ -156,7 +156,7 @@ impl Plat {
         let w = f32::from(line.width()) + tp::PLATE_PAD * 2.0;
         let h = pt.line_height(Size::Small);
         let b = Rect::from_min_size(v2(r.right() - w * 0.5, r.top() - h * 0.6), v2(w, h));
-        pt.rect(b, h / 2.0, vcx.core.palette.accent);
+        pt.rect(b, h / 2.0, vcx.core.palette().accent);
         pt.line(&line, b.left() + tp::PLATE_PAD, b.center().y, Size::Small);
     }
 
@@ -166,7 +166,7 @@ impl Plat {
             t("plat.loading").to_owned()
         } else if let Some(msg) = vcx.error_message() {
             tf!("plat.locked_level", msg)
-        } else if vcx.core.view().is_empty() {
+        } else if vcx.core.shown().view().is_empty() {
             t("plat.empty_level").to_owned()
         } else {
             return;

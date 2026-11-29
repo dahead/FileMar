@@ -20,11 +20,11 @@ impl Timeline {
     /// The time the timeline shows for `item`: the sorted date column's, else the modified time (also where the
     /// file system records no creation time).
     pub(super) fn time(&self, vcx: &ViewRead<'_>, item: ItemIx) -> i64 {
-        let it = vcx.core.listing.item(item);
+        let it = vcx.core.listing().item(item);
         let t = match self.source(vcx) {
             SortKey::Created => it.created,
-            SortKey::Accessed => vcx.core.listing.accessed(item),
-            SortKey::Changed => vcx.core.listing.changed(item),
+            SortKey::Accessed => vcx.core.listing().accessed(item),
+            SortKey::Changed => vcx.core.listing().changed(item),
             _ => it.modified,
         };
         if t > 0 { t } else { it.modified }
@@ -32,18 +32,18 @@ impl Timeline {
 
     /// The class rank of `item`: folders at the bottom, then the file classes.
     fn class(&self, vcx: &ViewRead<'_>, item: ItemIx) -> u8 {
-        if vcx.core.listing.item(item).is_dir() {
+        if vcx.core.listing().item(item).is_dir() {
             return tm::FOLDER_RANK;
         }
-        let class = FileClass::of(vcx.core.listing.ext(item));
+        let class = FileClass::of(vcx.core.listing().ext(item));
         FileClass::ALL.iter().position(|&c| c == class).map_or(FileClass::ALL.len() as u8, |i| i as u8 + 1)
     }
 
     /// The weight of the item in row `row` (units of height), growing with the logarithm of a file's size or a
     /// folder's entry count, so a gigabyte stands clearly above a kilobyte without hiding the small ones.
     fn weight(&self, vcx: &ViewRead<'_>, row: u32) -> f32 {
-        let item = vcx.core.view()[row as usize];
-        let it = vcx.core.listing.item(item);
+        let item = vcx.core.shown().view()[row as usize];
+        let it = vcx.core.listing().item(item);
         if !it.is_dir() {
             return 1.0 + (1.0 + it.size as f64 / tm::SIZE_STEP).log2() as f32;
         }
@@ -59,20 +59,20 @@ impl Timeline {
         let offset = self.offset(&vcx.read());
         self.frame = Frame { zero: self.frame.zero, unit: self.frame.unit, ..frame };
         if turned {
-            vcx.core.scroll.offset = v2(0.0, 0.0);
+            vcx.core.viewport_mut().scroll_mut().offset = v2(0.0, 0.0);
             self.set_offset(vcx, offset);
         }
         self.scan(vcx);
         let shown = self.unit(&vcx.read());
-        let key = (vcx.core.view_stamp(), vcx.core.content_version, self.source(&vcx.read()));
+        let key = (vcx.core.view_stamp(), vcx.core.content().version(), self.source(&vcx.read()));
         if self.items_built != Some(key) {
             self.items_built = Some(key);
             let mut times = std::mem::take(&mut self.times);
             let mut classes = std::mem::take(&mut self.classes);
             times.clear();
-            times.extend(vcx.core.view().iter().map(|&i| self.time(&vcx.read(), i)));
+            times.extend(vcx.core.shown().view().iter().map(|&i| self.time(&vcx.read(), i)));
             classes.clear();
-            classes.extend(vcx.core.view().iter().map(|&i| self.class(&vcx.read(), i)));
+            classes.extend(vcx.core.shown().view().iter().map(|&i| self.class(&vcx.read(), i)));
             self.sorted.clear();
             self.sorted.extend_from_slice(&times);
             self.sorted.sort_unstable();
@@ -93,9 +93,9 @@ impl Timeline {
             self.placed += 1;
             if let Some(order) = self.order.rebuild((self.placed, vcx.core.view_stamp())) {
                 order.by_pos.clear();
-                order.by_pos.extend(self.sky.order().iter().map(|&row| vcx.core.view()[row as usize]));
+                order.by_pos.extend(self.sky.order().iter().map(|&row| vcx.core.shown().view()[row as usize]));
                 order.item_pos.clear();
-                order.item_pos.resize(vcx.core.listing.len(), u32::MAX);
+                order.item_pos.resize(vcx.core.listing().len(), u32::MAX);
                 for (pos, &item) in order.by_pos.iter().enumerate() {
                     order.item_pos[item] = pos as u32;
                 }
@@ -130,15 +130,15 @@ impl Timeline {
         let content = self.sky.length() + 2.0 * tm::LANE_PAD;
         let area = frame.area;
         let size = if frame.vertical { v2(area.width(), content) } else { v2(content, area.height()) };
-        vcx.core.scroll.update(size, area.size());
+        vcx.core.viewport_mut().scroll_mut().update(size, area.size());
         let lead = self.lead();
         self.frame = Frame { zero: frame.start() + lead - self.offset(&vcx.read()), ..frame };
         let moving = self.follow(vcx, cx) | moving;
         if let Some(new_folder) = travel {
             self.travel(vcx, new_folder, landing, cx);
         }
-        vcx.core.layout = Layout::Grid { cell: v2(1.0, 1.0), cols: 1 };
-        vcx.core.scroll.to_item = None;
+        vcx.core.viewport_mut().set_layout(Layout::Grid { cell: v2(1.0, 1.0), cols: 1 });
+        vcx.core.viewport_mut().scroll_mut().to_item = None;
         if self.unit(&vcx.read()) != shown {
             cx.notify(); // the status bar names the unit
         }
@@ -174,7 +174,7 @@ impl Timeline {
                 self.pending_anchor = None;
                 self.followed = None;
                 // A new folder opens at its newest items unless an item is to be shown.
-                if vcx.core.sel.cursor().is_none() {
+                if vcx.core.sel().cursor().is_none() {
                     self.set_offset(vcx, f32::MAX);
                 }
                 Some(true)
@@ -200,16 +200,16 @@ impl Timeline {
     /// where it is far. Returns whether a glide started (another frame is needed).
     fn follow(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) -> bool {
         // A refresh that renumbers the items finds the followed file again by its name.
-        match self.followed.as_mut().map(|r| vcx.core.resolve_named(r)) {
+        match self.followed.as_mut().map(|r| vcx.core.content_mut().resolve_named(r)) {
             // Removed: not a move of the cursor.
             Some(None) => {
                 self.follows_cursor(vcx.core);
                 return false;
             }
-            followed if followed.flatten() == vcx.core.sel.cursor() => return false,
+            followed if followed.flatten() == vcx.core.sel().cursor() => return false,
             _ => self.follows_cursor(vcx.core),
         }
-        let Some(pos) = vcx.core.sel.cursor().and_then(|item| self.pos_of(&vcx.read(), item)) else { return false };
+        let Some(pos) = vcx.core.sel().cursor().and_then(|item| self.pos_of(&vcx.read(), item)) else { return false };
         let Some(i) = self.sky.tower_of(pos) else { return false };
         let glide = self.show_tower(vcx, i, cx);
         // A jump shows in this frame already.

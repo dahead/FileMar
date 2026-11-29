@@ -115,12 +115,12 @@ impl Space {
         size: &mut String,
     ) {
         let Some(tree) = self.tree.as_deref() else { return };
-        let p = vcx.core.palette;
+        let p = vcx.core.palette();
         let selectable = self.selectable(h.node);
         let st = ItemState {
             selected: selectable && self.selected(vcx, h.node),
             hovered: self.hovered == Some(h.node),
-            focused: vcx.core.keyboard_focus && self.cursor == Some(h.node),
+            focused: vcx.core.viewport().keyboard_focus() && self.cursor == Some(h.node),
             drop_target: self.drop == Some(h.node),
             ..ItemState::default()
         };

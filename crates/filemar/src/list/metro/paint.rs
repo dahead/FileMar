@@ -6,7 +6,7 @@
 //! or a station unfolds or folds, and then glides into its new layout.
 
 use super::super::FileList;
-use super::super::content::ItemRef;
+use super::super::core::ItemRef;
 use super::super::geom::{Rect, V2, v2};
 use super::super::text::{Painter, Size, faded};
 use super::Metro;
@@ -44,27 +44,28 @@ impl Metro {
     ) -> MapFrame {
         self.whole = whole;
         let horizontal = !Shared::get(cx).settings().metro_vertical;
-        (vcx.core.body, vcx.core.origin) = (area, area.min);
+        vcx.core.viewport_mut().set_body(area);
+        vcx.core.viewport_mut().set_origin(area.min);
         let resized = self.area.size() != area.size();
         self.area = area;
         self.sync_anchor(vcx, cx);
         let orientation = if horizontal { Orientation::LeftRight } else { Orientation::TopDown };
-        let mut colors = MetroColors::new(vcx.core.palette);
-        if vcx.core.inactive {
+        let mut colors = MetroColors::new(vcx.core.palette());
+        if vcx.core.viewport().inactive() {
             colors.selected = mix(colors.selected, colors.label, 0.5);
         }
         let pointer = V2::from_point(window.mouse_position());
-        vcx.core.pointer.pos = pointer;
+        vcx.core.pointer_mut().pos = pointer;
         let now = crate::anim::now();
         let travel = crate::anim::duration(tm::TRAVEL, Shared::get(cx).settings());
         let over = hitbox.is_hovered(window);
         let mut moving = false;
         let old_tip = self.tip.map(|t| t.1);
         // The station's tooltip, or (on the board) that of a shortened name.
-        let old_list_tip = vcx.core.pointer.tip.take().map(|t| t.1);
+        let old_list_tip = vcx.core.pointer_mut().tip.take().map(|t| t.1);
         Icons::ensure(cx);
         cx.update_global::<Icons, _>(|icons, cx| {
-            vcx.core.icon_generation(icons);
+            vcx.core.content_mut().icon_generation(icons);
             icons.drop_evicted(window, cx);
             let mut pt = Painter::new(window, cx);
             self.build(vcx, &mut pt, orientation, now, travel);

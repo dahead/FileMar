@@ -39,23 +39,25 @@ impl Scape {
         cx: &mut Context<FileList>,
     ) {
         let area = Rect::from_bounds(bounds);
-        (self.area, vcx.core.body, vcx.core.origin) = (area, area, area.min);
+        self.area = area;
+        vcx.core.viewport_mut().set_body(area);
+        vcx.core.viewport_mut().set_origin(area.min);
         self.sync(vcx, cx);
         let moving = self.tick(window.modifiers().shift);
         let now = crate::anim::now();
         self.live.on = !crate::anim::transitions_off(crate::shared::Shared::get(cx).settings());
         let changing = self.live.moving(now);
         self.layout_map(vcx, area, cx);
-        let over = hitbox.is_hovered(window) && !self.in_map(vcx.core.pointer.pos);
+        let over = hitbox.is_hovered(window) && !self.in_map(vcx.core.pointer().pos);
         if !over {
             (self.hovered, self.roads.hovered, self.roads.way) = (None, None, None);
         } else if moving {
             // The landscape moves under a resting pointer.
-            self.hovered = self.pick(vcx.core.pointer.pos);
-            let (road, way) = self.hover_lines(&vcx.read(), vcx.core.pointer.pos, self.hovered.is_none());
+            self.hovered = self.pick(vcx.core.pointer().pos);
+            let (road, way) = self.hover_lines(&vcx.read(), vcx.core.pointer().pos, self.hovered.is_none());
             (self.roads.hovered, self.roads.way) = (road, way);
         }
-        let colors = ScapeColors::new(vcx.core.palette, self.daylight());
+        let colors = ScapeColors::new(vcx.core.palette(), self.daylight());
         let pr = self.projector();
         let budget = if crate::anim::software_rendering() { sm::BLOCK_BUDGET_SOFTWARE } else { sm::BLOCK_BUDGET };
         let mut visible = std::mem::take(&mut self.visible);
@@ -109,7 +111,7 @@ impl Scape {
     ) {
         let eye = pr.eye();
         let mut poly = Poly::default();
-        let focus = if vcx.core.keyboard_focus { vcx.core.sel.cursor() } else { None };
+        let focus = if vcx.core.viewport().keyboard_focus() { vcx.core.sel().cursor() } else { None };
         let now = crate::anim::now();
         let fsn = vcx.core.mode() == ViewMode::Fsn;
         for &(b, dist) in visible {
@@ -121,9 +123,9 @@ impl Scape {
             let state = if fsn { self.state(vcx, block, c) } else { State::PLAIN };
             let (selected, focused, faded_out) = match block.owner {
                 Owner::Row(row) => {
-                    let item = vcx.core.view()[row as usize];
-                    let it = vcx.core.listing.item(item);
-                    (vcx.core.sel.is_selected(item), focus == Some(item), vcx.fade(item, it) < 1.0)
+                    let item = vcx.core.shown().view()[row as usize];
+                    let it = vcx.core.listing().item(item);
+                    (vcx.core.sel().is_selected(item), focus == Some(item), vcx.fade(item, it) < 1.0)
                 }
                 Owner::Node(n) => (self.picked.contains(&n), false, false),
                 Owner::Root | Owner::Behind(_) => (false, false, false),

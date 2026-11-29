@@ -67,7 +67,7 @@ impl Space {
             if self.drop == Some(h.node) && h.node != NONE {
                 pt.stroke(h.rect, ts::RADIUS, ts::OUTLINE, colors.selected);
             }
-            if vcx.core.keyboard_focus && self.cursor == Some(h.node) {
+            if vcx.core.viewport().keyboard_focus() && self.cursor == Some(h.node) {
                 pt.stroke(h.rect, ts::RADIUS, 1.0, colors.focus_ring);
             }
             let Some(n) = node else { continue };

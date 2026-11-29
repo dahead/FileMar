@@ -106,9 +106,8 @@ impl FileList {
             let bytes = s.heap_bytes();
             out.push(Retained { list: me.clone(), kept: Kept::Cached(s.stashed), at: s.stashed, bytes });
         }
-        if !shown && self.unloaded.is_none() && !self.core.listing.is_empty() {
-            let bytes =
-                self.core.listing.heap_bytes() + (self.order.capacity() + self.core.view_capacity()) * size_of::<u32>();
+        if !shown && self.unloaded.is_none() && !self.core.listing().is_empty() {
+            let bytes = self.core.listing().heap_bytes() + self.core.shown().capacity() * size_of::<u32>();
             out.push(Retained { list: me.clone(), kept: Kept::Current, at: self.shown_at, bytes });
         }
     }
@@ -124,16 +123,21 @@ impl FileList {
     /// when it is shown again ([`Self::reload_unloaded`]). A list still reading, showing search results or renaming
     /// keeps its items; returns whether the listing was dropped.
     fn unload(&mut self) -> bool {
-        if self.loader.is_some() || self.search.is_some() || self.rename.is_some() || self.core.listing.is_empty() {
+        if self.loader.is_some() || self.search.is_some() || self.rename.is_some() || self.core.listing().is_empty() {
             return false;
         }
-        let selected = self.core.sel.in_order(self.core.view()).map(|i| self.core.listing.name(i).to_owned()).collect();
-        self.unloaded = Some(Unloaded { scroll: self.core.scroll.offset, selected });
+        let selected = self
+            .core
+            .sel()
+            .in_order(self.core.shown().view())
+            .map(|i| self.core.listing().name(i).to_owned())
+            .collect();
+        self.unloaded = Some(Unloaded { scroll: self.core.viewport().scroll().offset, selected });
         self.cancel_folder_sizes();
         self.take_listing();
-        self.order = Vec::new();
-        *self.core.view_mut() = Vec::new();
-        self.core.sel.reset(0);
+        *self.core.shown_mut().order_mut() = Vec::new();
+        *self.core.shown_mut().view_mut() = Vec::new();
+        self.core.sel_mut().reset(0);
         self.compare = Default::default();
         self.reset_names();
         self.stale = true;
@@ -154,7 +158,7 @@ impl FileList {
             self.reselect = Some(u.selected);
         }
         self.start_loading(false);
-        self.core.scroll.after_load = Some(u.scroll);
+        self.core.viewport_mut().scroll_mut().after_load = Some(u.scroll);
         true
     }
 

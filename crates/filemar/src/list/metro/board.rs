@@ -86,10 +86,10 @@ impl Board {
 
     /// The row of the board under window point `p`.
     pub(super) fn row_at(&self, core: &ListCore, p: V2) -> Option<usize> {
-        if !self.holds(p) || core.scroll.on_bar(p) {
+        if !self.holds(p) || core.viewport().scroll().on_bar(p) {
             return None;
         }
-        core.layout.hit(p - core.origin, core.view().len())
+        core.viewport().layout().hit(p - core.viewport().origin(), core.shown().view().len())
     }
 }
 
@@ -109,14 +109,14 @@ impl FileList {
         let (scale, this) = (window.scale_factor(), cx.entity().downgrade());
         cx.update_global::<Icons, _>(|icons, cx| {
             let mut pt = Painter::new(window, cx);
-            let mut ic = IconCtx { icons, scale, thumbnails: false, palette: self.core.palette };
+            let mut ic = IconCtx { icons, scale, thumbnails: false, palette: self.core.palette() };
             self.paint_metro_board(&mut pt, &mut ic, &frame.colors, pointer, over, stripes);
             if ic.icons.take_missed() {
                 ic.icons.wait(this.entity_id());
             }
         });
         let tip = self.views.metro.tip_node();
-        if tip != frame.old_tip || self.core.pointer.tip.map(|t| t.1) != frame.old_list_tip {
+        if tip != frame.old_tip || self.core.pointer().tip.map(|t| t.1) != frame.old_list_tip {
             cx.notify(); // the tooltip target moved (render places it)
         }
         if self.views.metro.board.on_divider(pointer) {
@@ -139,10 +139,10 @@ impl FileList {
         stripes: bool,
     ) {
         let Some(board) = self.views.metro.board.rect else {
-            self.core.scroll.to_item = None;
+            self.core.viewport_mut().scroll_mut().to_item = None;
             return;
         };
-        let p = self.core.palette;
+        let p = self.core.palette();
         let icon = m::ICON_SMALL;
         let row_h = (icon + m::ZOOM_ROW_PAD).max(m::LIST_ROW_HEIGHT);
         let width = (board.width() - 2.0 * m::LIST_MARGIN - scroll::BAR).max(0.0);
@@ -151,37 +151,40 @@ impl FileList {
         self.views.classic.header.cols.extend([(Column::Name, 0.0, width - size), (Column::Size, width - size, size)]);
         self.views.classic.header.bar = Rect::default();
         let layout = Layout::Details { row_h, top: tm::BOARD_TITLE, width, groups: Default::default() };
-        let n = self.core.view().len();
-        self.core.scroll.update(layout.content_size(n, board.size()), board.size());
-        if let Some(item) = self.core.scroll.to_item.take()
-            && let Some(row) = row_of(self.core.view(), item)
+        let n = self.core.shown().view().len();
+        self.core.viewport_mut().scroll_mut().update(layout.content_size(n, board.size()), board.size());
+        if let Some(item) = self.core.viewport_mut().scroll_mut().to_item.take()
+            && let Some(row) = row_of(self.core.shown().view(), item)
         {
-            self.core.scroll.show(layout.item_rect(row), tm::BOARD_TITLE);
+            self.core.viewport_mut().scroll_mut().show(layout.item_rect(row), tm::BOARD_TITLE);
         }
-        self.core.origin = board.min - self.core.scroll.offset;
-        self.core.layout = layout.clone();
+        let origin = board.min - self.core.viewport().scroll().offset;
+        self.core.viewport_mut().set_origin(origin);
+        self.core.viewport_mut().set_layout(layout.clone());
         self.drop_lost_rename();
         let body = Rect::from_min_max(v2(board.left(), board.top() + tm::BOARD_TITLE), board.max);
-        (self.core.body, self.views.metro.board.body) = (body, body);
-        if self.core.pointer.band.is_none() {
+        self.core.viewport_mut().set_body(body);
+        self.views.metro.board.body = body;
+        if self.core.pointer().band.is_none() {
             let on = over
                 && body.contains(pointer)
-                && !self.core.scroll.on_bar(pointer)
+                && !self.core.viewport().scroll().on_bar(pointer)
                 && !self.views.metro.board.on_divider(pointer);
-            self.core.pointer.hovered = if on { layout.hit(pointer - self.core.origin, n) } else { None };
+            self.core.pointer_mut().hovered =
+                if on { layout.hit(pointer - self.core.viewport().origin(), n) } else { None };
         }
-        let viewport = Rect::from_min_size(self.core.scroll.offset, board.size());
-        let frame = Frame { layout, origin: self.core.origin, viewport, clip: body };
+        let viewport = Rect::from_min_size(self.core.viewport().scroll().offset, board.size());
+        let frame = Frame { layout, origin: self.core.viewport().origin(), viewport, clip: body };
         pt.rect(board, 0.0, p.content);
         // The focus ring shows where the keyboard is: on the board or on the map.
-        let keyboard = self.core.keyboard_focus;
-        self.core.keyboard_focus = keyboard && self.views.metro.board.focus;
+        let keyboard = self.core.viewport().keyboard_focus();
+        self.core.viewport_mut().set_keyboard_focus(keyboard && self.views.metro.board.focus);
         pt.clipped(body, |pt| details::paint(self, pt, &frame, ic, icon, stripes));
-        self.core.keyboard_focus = keyboard;
+        self.core.viewport_mut().set_keyboard_focus(keyboard);
         self.paint_band(pt, &frame);
         self.paint_metro_board_title(pt, c, board);
         self.empty_message(pt, body);
-        self.core.scroll.paint(pt, body, pointer, p);
+        self.core.viewport_mut().scroll_mut().paint(pt, body, pointer, p);
         pt.rect(Rect::from_min_size(board.min, v2(1.0, board.height())), 0.0, c.divider);
     }
 
@@ -256,7 +259,7 @@ impl FileList {
             cx.notify(); // the divider's cursor
             return true;
         }
-        if self.core.pointer.hovered.take().is_some() {
+        if self.core.pointer_mut().hovered.take().is_some() {
             cx.notify();
         }
         false
@@ -299,7 +302,7 @@ impl FileList {
         if e.modifiers.control || e.modifiers.platform {
             return true;
         }
-        let notch = self.core.layout.notch(Shared::get(cx).settings().scroll_lines);
+        let notch = self.core.viewport().layout().notch(Shared::get(cx).settings().scroll_lines);
         let d = e.delta.pixel_delta(gpui::px(notch / LINES_PER_NOTCH));
         let lines = match e.delta {
             gpui::ScrollDelta::Lines(l) => l.y / LINES_PER_NOTCH,
@@ -312,7 +315,7 @@ impl FileList {
     /// Where the rename field of row `row` goes: over its name on the board (`None` without the board).
     pub(in crate::list) fn metro_rename_rect(&self, row: usize) -> Option<Rect> {
         self.views.metro.board.rect?;
-        let item = self.core.layout.item_rect(row).translate(self.core.origin);
+        let item = self.core.viewport().layout().item_rect(row).translate(self.core.viewport().origin());
         let (x, w) = self.views.classic.header.cols.iter().find(|c| c.0 == Column::Name).map(|c| (c.1, c.2))?;
         let left = item.left() + x + m::CELL_PAD + m::ICON_SMALL + m::ICON_GAP - 4.0;
         let (h, cy) = (m::LIST_ROW_HEIGHT - 4.0, item.center().y);

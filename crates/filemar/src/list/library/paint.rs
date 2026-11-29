@@ -43,16 +43,17 @@ impl Library {
         cx: &mut Context<FileList>,
     ) {
         let whole = Rect::from_bounds(bounds);
-        (vcx.core.body, vcx.core.origin) = (whole, whole.min);
+        vcx.core.viewport_mut().set_body(whole);
+        vcx.core.viewport_mut().set_origin(whole.min);
         self.area = whole;
         self.sync(vcx, cx);
         self.rows(vcx);
         self.clamp_scroll();
         self.layout(vcx);
         self.read_in_view(vcx);
-        let colors = LibraryColors::new(vcx.core.palette);
+        let colors = LibraryColors::new(vcx.core.palette());
         let pointer = V2::from_point(window.mouse_position());
-        vcx.core.pointer.pos = pointer;
+        vcx.core.pointer_mut().pos = pointer;
         let over = hitbox.is_hovered(window);
         let old_tip = self.tip_spot(&vcx.read()).map(|t| t.1);
         let free = over && self.press.is_none();
@@ -63,7 +64,7 @@ impl Library {
         let this = cx.entity().downgrade();
         Icons::ensure(cx);
         cx.update_global::<Icons, _>(|icons, cx| {
-            vcx.core.icon_generation(icons);
+            vcx.core.content_mut().icon_generation(icons);
             let mut pt = Painter::new(window, cx);
             pt.clipped(whole, |pt| {
                 self.paint_library_case(&vcx.read(), pt, &colors);
@@ -109,7 +110,7 @@ impl Library {
             }
             let x = left + ts::PLATE_W;
             let dir = self.shelved(vcx).and_then(|sh| sh.dirs.get(board.shelf as usize - 1));
-            let name = dir.map(|&i| vcx.core.listing.os_name(i));
+            let name = dir.map(|&i| vcx.core.listing().os_name(i));
             match name.and_then(|n| self.shelves.get(n)) {
                 Some(ShelfState::Read(_)) => {}
                 Some(ShelfState::Failed { .. }) => {
@@ -151,14 +152,14 @@ impl Library {
                 }
                 Spot::Book(..) => {
                     let Some(piece) = self.piece(vcx, hit) else { continue };
-                    paint_volume(pt, colors, r, &piece, icons.as_deref_mut(), scale, vcx.core.icon_generation.id);
+                    paint_volume(pt, colors, r, &piece, icons.as_deref_mut(), scale, vcx.core.content().icon_id());
                 }
             }
             let selected = match (hit.spot, self.item(vcx, hit.spot)) {
-                (_, Some(item)) => vcx.core.sel.is_selected(item),
-                (Spot::Book(s, k), None) if !vcx.core.deep.is_empty() => {
+                (_, Some(item)) => vcx.core.sel().is_selected(item),
+                (Spot::Book(s, k), None) if !vcx.core.deep().is_empty() => {
                     if deep.is_none_or(|(shelf, _)| shelf != s) {
-                        deep = Some((s, self.shelf_path(vcx, s).and_then(|p| vcx.core.deep.of(&p))));
+                        deep = Some((s, self.shelf_path(vcx, s).and_then(|p| vcx.core.deep().of(&p))));
                     }
                     let names = deep.and_then(|(_, names)| names);
                     let read = self.shelf(vcx, s);
@@ -176,7 +177,7 @@ impl Library {
             if selected {
                 pt.stroke(r, ts::RADIUS, ts::OUTLINE, colors.selected);
             }
-            if vcx.core.keyboard_focus && self.cursor == Some(hit.spot) {
+            if vcx.core.viewport().keyboard_focus() && self.cursor == Some(hit.spot) {
                 let ring = r.shrink2(v2(-ts::OUTLINE, -ts::OUTLINE));
                 pt.stroke(ring, ts::RADIUS + ts::OUTLINE, 1.0, colors.focus_ring);
             }
@@ -218,13 +219,13 @@ impl Library {
             let sh = self.shelved(vcx)?;
             let item = *sh.files.get(k as usize)?;
             let i = item;
-            let it = vcx.core.listing.item(i);
+            let it = vcx.core.listing().item(i);
             let volume = sh.volumes[k as usize];
             let color = it.is_dir().then(|| vcx.folder_color(item).map(rgb)).flatten();
             let thumb = (volume == Volume::Ebook && !vcx.in_search())
                 .then(|| self.local_shelf(vcx, 0))
                 .flatten()
-                .map(|folder| (folder, vcx.core.listing.os_name(i), (it.modified, it.size)));
+                .map(|folder| (folder, vcx.core.listing().os_name(i), (it.modified, it.size)));
             let name = vcx.display_name(i);
             return Some(Piece { name, volume, color, fade: vcx.fade(item, it), thumb });
         }

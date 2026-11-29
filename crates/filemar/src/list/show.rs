@@ -32,12 +32,12 @@ pub(crate) struct StatusText {
 impl Render for FileList {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = theme::palette(Shared::get(cx).settings().theme, window);
-        self.core.palette = p;
+        self.core.set_palette(p);
         self.ensure_rename_input(window, cx);
         let root = div()
             .id("file_list")
             .key_context("FileList")
-            .track_focus(&self.core.focus)
+            .track_focus(self.core.focus())
             .on_key_down(cx.listener(Self::key_down))
             .on_key_up(cx.listener(Self::key_up))
             .on_modifiers_changed(cx.listener(Self::modifiers_changed))
@@ -53,7 +53,7 @@ impl Render for FileList {
         if let Some(tip) = tip {
             root = root.child(overlay(tip.rect, origin).id(tip.id).tooltip(Tooltip::text(tip.text)));
         } else if let Some((rect, item)) =
-            self.core.pointer.tip.and_then(|(rect, r)| Some((rect, self.core.resolve(r)?)))
+            self.core.pointer().tip.and_then(|(rect, r)| Some((rect, self.core.content().resolve(r)?)))
         {
             let name = self.read_view(|v, vcx| v.item_tip(vcx, item));
             root = root.child(overlay(rect, origin).id(("name_tip", item.as_usize())).tooltip(Tooltip::text(name)));
@@ -100,12 +100,12 @@ impl FileList {
     /// timeline's date and unit and the last message.
     pub(crate) fn status_text(&self) -> StatusText {
         let mut number = String::new();
-        crate::format::thousands(self.core.view().len() as u64, &mut number);
-        let mut text = filemar_i18n::tn!("common.items", self.core.view().len(), number);
+        crate::format::thousands(self.core.shown().view().len() as u64, &mut number);
+        let mut text = filemar_i18n::tn!("common.items", self.core.shown().view().len(), number);
         if self.is_loading() {
             text.push_str(t("list.loading_suffix"));
         }
-        let count = self.core.sel.count();
+        let count = self.core.sel().count();
         if count > 0 {
             number.clear();
             crate::format::thousands(count as u64, &mut number);

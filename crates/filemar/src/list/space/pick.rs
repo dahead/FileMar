@@ -28,9 +28,9 @@ impl Space {
         if self.flat.key().is_some() {
             // A flat tree knows its items: same names from different folders of search results stay apart. Those
             // of an older list stand for nothing now.
-            let Some(flat) = self.flat.get(vcx.core.index_stamp()) else { return };
-            let mut shown = ItemVec::filled(vcx.core.listing.len(), false);
-            for &i in vcx.core.view() {
+            let Some(flat) = self.flat.get(vcx.core.content().index_stamp()) else { return };
+            let mut shown = ItemVec::filled(vcx.core.listing().len(), false);
+            for &i in vcx.core.shown().view() {
                 shown[i] = true;
             }
             for (k, &i) in flat.iter().enumerate() {
@@ -46,8 +46,8 @@ impl Space {
             .filter(|&&c| tree.nodes[c as usize].kind != NodeKind::SmallerFiles)
             .map(|&c| (filemar_scenes::space::os_name(tree, c), c))
             .collect();
-        for &i in vcx.core.view() {
-            if let Some(&c) = names.get(vcx.core.listing.os_name(i)) {
+        for &i in vcx.core.shown().view() {
+            if let Some(&c) = names.get(vcx.core.listing().os_name(i)) {
                 items[c as usize] = Some(i);
             }
         }
@@ -77,9 +77,9 @@ impl Space {
 
     /// The keyboard focus follows the list's cursor where it moved without the view (type-ahead, select all).
     pub(super) fn follow_cursor(&mut self, vcx: &mut ViewMut<'_>) {
-        if vcx.core.sel.cursor() != self.seen_cursor {
-            self.seen_cursor = vcx.core.sel.cursor();
-            if let Some(node) = vcx.core.sel.cursor().and_then(|i| self.node_of_item(&vcx.read(), i)) {
+        if vcx.core.sel().cursor() != self.seen_cursor {
+            self.seen_cursor = vcx.core.sel().cursor();
+            if let Some(node) = vcx.core.sel().cursor().and_then(|i| self.node_of_item(&vcx.read(), i)) {
                 self.cursor = Some(node);
             }
         }
@@ -101,7 +101,7 @@ impl Space {
     /// Whether `node` is selected (its list item, or picked).
     pub(super) fn selected(&self, vcx: &ViewRead<'_>, node: u32) -> bool {
         match self.item(vcx, node) {
-            Some(item) => vcx.core.sel.is_selected(item),
+            Some(item) => vcx.core.sel().is_selected(item),
             None => !vcx.core.has_selection() && self.picked.contains(&node),
         }
     }
@@ -115,17 +115,17 @@ impl Space {
         if let Some(item) = item {
             self.picked.clear();
             if toggle {
-                vcx.core.sel.toggle(item);
+                vcx.core.sel_mut().toggle(item);
             } else if add {
-                vcx.core.sel.set(item, true);
-                vcx.core.sel.set_cursor(Some(item));
+                vcx.core.sel_mut().set(item, true);
+                vcx.core.sel_mut().set_cursor(Some(item));
             } else {
-                vcx.core.sel.select_only(item);
+                vcx.core.sel_mut().select_only(item);
             }
-            self.seen_cursor = vcx.core.sel.cursor();
+            self.seen_cursor = vcx.core.sel().cursor();
             return;
         }
-        vcx.core.sel.clear();
+        vcx.core.sel_mut().clear();
         let picked = &mut self.picked;
         match (toggle, add, picked.iter().position(|&n| n == node)) {
             (true, _, Some(pos)) => {
@@ -142,7 +142,7 @@ impl Space {
 
     /// Lets the list's selection and the picked nodes go.
     pub(super) fn clear_selection(&mut self, vcx: &mut ViewMut<'_>) {
-        vcx.core.sel.clear();
+        vcx.core.sel_mut().clear();
         self.picked.clear();
     }
 

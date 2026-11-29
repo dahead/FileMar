@@ -104,7 +104,7 @@ pub(super) trait ListView {
 
     /// The row under window point `p`.
     fn row_at(&self, vcx: &ViewRead<'_>, p: V2) -> Option<usize> {
-        vcx.core.grid_row_at(p)
+        vcx.core.viewport().grid_row_at(p, vcx.core.shown().view().len())
     }
 
     /// A file drag is over window point `p` of a list that takes drops: the view marks its drop target.
@@ -115,7 +115,11 @@ pub(super) trait ListView {
         dragged: &[PathBuf],
         _cx: &mut Context<FileList>,
     ) -> DragOver {
-        DragOver { target: vcx.grid_drop_target(p, dragged, |vcx, p| vcx.core.grid_hit(p)), changed: false }
+        DragOver {
+            target: vcx
+                .grid_drop_target(p, dragged, |vcx, p| vcx.core.viewport().grid_hit(p, vcx.core.shown().view().len())),
+            changed: false,
+        }
     }
 
     /// The drag left or ended (or the list refuses drops): the view's drop highlight goes; returns whether it had one.
@@ -130,7 +134,7 @@ pub(super) trait ListView {
 
     /// Window position of the view's top left corner in the last paint.
     fn origin(&self, vcx: &ViewRead<'_>) -> (f32, f32) {
-        vcx.core.grid_origin()
+        vcx.core.viewport().grid_origin(vcx.core.mode())
     }
 
     /// The view's own tooltip, if one is to show.

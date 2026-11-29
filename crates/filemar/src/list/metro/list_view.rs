@@ -66,7 +66,8 @@ impl ListView for Metro {
         let before = self.drop_station();
         self.forget_drop();
         let target = match self.board.holds(p) {
-            true => vcx.grid_drop_target(p, dragged, |vcx, p| vcx.core.grid_hit(p)),
+            true => vcx
+                .grid_drop_target(p, dragged, |vcx, p| vcx.core.viewport().grid_hit(p, vcx.core.shown().view().len())),
             false => self.drop_target(vcx, p, dragged),
         };
         DragOver { target, changed: self.drop_station() != before }

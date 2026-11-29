@@ -85,8 +85,9 @@ impl Calendar {
                 return;
             }
             sc.job.set_source(Some(Source::List { generation: stamp }));
-            let listing = &vcx.core.listing;
-            let files: Vec<ItemIx> = vcx.core.view().iter().copied().filter(|&i| !listing.item(i).is_dir()).collect();
+            let listing = vcx.core.listing();
+            let files: Vec<ItemIx> =
+                vcx.core.shown().view().iter().copied().filter(|&i| !listing.item(i).is_dir()).collect();
             let items = files.iter().map(|&i| {
                 let it = &listing[i];
                 (listing.os_name(i), it.size, calendar::dates_of(it.modified, it.created, listing.accessed(i)))
@@ -99,7 +100,7 @@ impl Calendar {
         }
         sc.job.set_source(Some(Source::Disk { refreshes: self.refreshes }));
         let (id, control) = sc.job.start();
-        let (send, reader) = (vcx.core.sender(), filemar_platform::current().dir_reader());
+        let (send, reader) = (vcx.core.link().sender(), filemar_platform::current().dir_reader());
         let _ = crate::worker::start("calendar-scan", move || {
             let mut progress = |p| send(Async::Calendar(id, CalendarMsg::Progress(p)));
             if let Ok(table) = calendar::scan(&root, reader.as_ref(), &control, &mut progress) {
@@ -117,7 +118,7 @@ impl Calendar {
         };
         let (id, control) = self.scan.job.start_patch();
         let (send, listing, reader) =
-            (vcx.core.sender(), vcx.core.listing.clone(), filemar_platform::current().dir_reader());
+            (vcx.core.link().sender(), vcx.core.content().shared(), filemar_platform::current().dir_reader());
         let _ = crate::worker::start("calendar-patch", move || {
             let volumes = reader.volumes(table.root());
             let items = listing.ixs().filter(|&i| !listing[i].is_removed()).map(|i| {
@@ -150,7 +151,7 @@ impl Calendar {
         sc.cancel_range();
         let control = Control::new();
         sc.range = Some((key, control.clone()));
-        let (id, send, reader) = (sc.job.run(), vcx.core.sender(), filemar_platform::current().dir_reader());
+        let (id, send, reader) = (sc.job.run(), vcx.core.link().sender(), filemar_platform::current().dir_reader());
         let _ = crate::worker::start("calendar-days", move || {
             let (_, kind, days) = key;
             if let Ok(table) = calendar::scan_range(&root, reader.as_ref(), &control, kind, days) {

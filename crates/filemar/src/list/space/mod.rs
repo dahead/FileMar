@@ -18,7 +18,7 @@ mod treemap;
 
 use super::FileList;
 use super::built::{Built, ViewStamp};
-use super::content::IndexStamp;
+use super::core::IndexStamp;
 use super::geom::Rect;
 use super::scan_job::{ScanJob, Source};
 use crate::list::view_cx::{ViewMut, ViewRead};
@@ -257,9 +257,9 @@ impl Space {
             return Some(tree.path(node));
         }
         // Taken from the list's items: an older list's items stand for nothing now.
-        let flat = self.flat.get(vcx.core.index_stamp())?;
+        let flat = self.flat.get(vcx.core.content().index_stamp())?;
         match flat.get(node as usize - 1) {
-            Some(&item) if vcx.core.listing.contains(item) => Some(vcx.item_path(item)),
+            Some(&item) if vcx.core.listing().contains(item) => Some(vcx.item_path(item)),
             _ => Some(tree.path(node)),
         }
     }
@@ -269,7 +269,7 @@ impl Space {
     /// patches the tab's folder's level (once the running scan is done and the list is read); the chart stays until
     /// the new tree arrives.
     fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App, now: f64, duration: f32) {
-        let local = !vcx.in_search() && vcx.core.has_local_items();
+        let local = !vcx.in_search() && vcx.core.place().kind().items_local();
         let keep = match (&self.root, &self.tree) {
             (Some(r), _) if !local => *r == vcx.core.folder(),
             (Some(r), None) => vcx.core.folder().starts_with(r),

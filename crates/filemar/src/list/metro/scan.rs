@@ -4,7 +4,7 @@
 //! starts. A folder that is not scanned (server folder, search results, virtual folder) gets a tree of its subfolders
 //! from the list once it is read.
 
-use super::super::content::BuiltStamp;
+use super::super::core::BuiltStamp;
 use super::super::receive::Async;
 use super::super::scan_job::ScanJob;
 use super::super::scape::NodeTags;
@@ -60,8 +60,8 @@ impl Metro {
                 return;
             }
             let name = anchor.file_name().unwrap_or(anchor.as_os_str());
-            let dirs = vcx.core.view().iter().copied().filter(|&i| vcx.core.listing[i].is_dir());
-            let names: Vec<&OsStr> = dirs.map(|i| vcx.core.listing.os_name(i)).collect();
+            let dirs = vcx.core.shown().view().iter().copied().filter(|&i| vcx.core.listing()[i].is_dir());
+            let names: Vec<&OsStr> = dirs.map(|i| vcx.core.listing().os_name(i)).collect();
             let generation = vcx.built_stamp();
             self.scan.set_source(Some(Source::List { generation }));
             let tree = Arc::new(Tree::flat(name, names));
@@ -83,7 +83,7 @@ impl Metro {
             (Some(parent), Some(name)) => (parent.to_path_buf(), name.to_owned()),
             _ => (anchor.clone(), Default::default()),
         };
-        let (send, reader) = (vcx.core.sender(), filemar_platform::current().dir_reader());
+        let (send, reader) = (vcx.core.link().sender(), filemar_platform::current().dir_reader());
         let _ = crate::worker::start("metro-scan", move || {
             if let Ok(tree) = scan(&root, &[top], reader.as_ref(), limits, &control) {
                 let tags = node_tags(&tree, &anchor);

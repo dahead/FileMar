@@ -24,7 +24,7 @@ impl Library {
     /// changed).
     pub(super) fn rows(&mut self, vcx: &mut ViewMut<'_>) {
         let room = (self.area.width() - ts::PLATE_W - 2.0 * ts::MARGIN).max(ts::BOX_W);
-        let key = (self.shelved.key(), vcx.core.content_version, room.to_bits());
+        let key = (self.shelved.key(), vcx.core.content().version(), room.to_bits());
         if self.rows_key == Some(key) {
             return;
         }
@@ -32,7 +32,7 @@ impl Library {
         let vcx = vcx.read();
         let shelved = self.shelved.get((vcx.core.view_stamp(), self.local(&vcx)));
         let (files, volumes) = shelved.map_or((&[][..], &[][..]), |sh| (&sh.files[..], &sh.volumes[..]));
-        let listing = &vcx.core.listing;
+        let listing = vcx.core.listing();
         let widths = files.iter().zip(volumes).map(|(&i, &v)| ts::width(v, listing.item(i).size));
         rows(widths, room, ts::GAP, &mut self.rows);
     }
@@ -134,8 +134,8 @@ impl Library {
                     out,
                     k as u32,
                     v,
-                    ts::width(v, vcx.core.listing.item(item).size),
-                    shade_of(vcx.core.listing.name(item)),
+                    ts::width(v, vcx.core.listing().item(item).size),
+                    shade_of(vcx.core.listing().name(item)),
                 );
             }
             return;

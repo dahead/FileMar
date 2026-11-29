@@ -53,11 +53,11 @@ impl Plat {
         window: &mut Window,
         cx: &mut Context<FileList>,
     ) {
-        window.focus(&vcx.core.focus, cx);
+        window.focus(vcx.core.focus(), cx);
         // A reload since the last frame: the level is rebuilt before a hit is mapped to an item.
         self.sync(vcx, cx);
         let p = V2::from_point(e.position);
-        vcx.core.pointer.pos = p;
+        vcx.core.pointer_mut().pos = p;
         if !matches!(self.overlay, Overlay::None) {
             return self.panel_click(vcx, p, e.button, cx);
         }
@@ -91,7 +91,7 @@ impl Plat {
             MouseButton::Right => self.context_menu(vcx, hit, p, cx),
             MouseButton::Middle => {
                 if let Some(item) = hit
-                    && vcx.core.listing.item(item).is_dir()
+                    && vcx.core.listing().item(item).is_dir()
                 {
                     cx.emit(ListEvent::OpenInNewTab(vcx.item_path(item)));
                 }

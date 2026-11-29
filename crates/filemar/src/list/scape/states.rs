@@ -85,7 +85,7 @@ impl Scape {
     /// Whether the item `owner` stands for is cut.
     pub(super) fn cut(&self, vcx: &ViewRead<'_>, owner: Owner) -> bool {
         match owner {
-            Owner::Row(row) => vcx.is_cut(vcx.core.view()[row as usize]),
+            Owner::Row(row) => vcx.is_cut(vcx.core.shown().view()[row as usize]),
             Owner::Node(n) => !self.states.cut.is_empty() && self.states.cut.contains(&n),
             Owner::Root | Owner::Behind(_) => false,
         }
@@ -94,7 +94,7 @@ impl Scape {
     /// The tags of the item `owner` stands for, as bits by tag list position.
     pub(super) fn tags(&self, vcx: &ViewRead<'_>, owner: Owner) -> TagMask {
         match owner {
-            Owner::Row(row) => vcx.tag_mask(vcx.core.view()[row as usize]),
+            Owner::Row(row) => vcx.tag_mask(vcx.core.shown().view()[row as usize]),
             Owner::Node(_) if self.states.masks.is_empty() => 0,
             Owner::Node(n) => self.states.masks.get(&n).copied().unwrap_or(0),
             Owner::Root | Owner::Behind(_) => 0,
@@ -105,7 +105,7 @@ impl Scape {
     pub(super) fn folder_color(&self, vcx: &ViewRead<'_>, owner: Owner) -> Option<Rgb> {
         match owner {
             Owner::Root => self.states.root_color,
-            Owner::Row(row) => vcx.folder_color(vcx.core.view()[row as usize]),
+            Owner::Row(row) => vcx.folder_color(vcx.core.shown().view()[row as usize]),
             Owner::Node(n) => self.states.colors.get(n as usize).copied().flatten(),
             Owner::Behind(_) => None,
         }

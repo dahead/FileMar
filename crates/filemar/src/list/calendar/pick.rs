@@ -25,10 +25,10 @@ impl Calendar {
         let Some(table) = table else { return };
         if self.flat.key().is_some_and(|k| k.0 == self.tables) {
             // Taken from the list's items: an older list's items stand for nothing now, removed search hits neither.
-            let stamp = vcx.core.index_stamp();
+            let stamp = vcx.core.content().index_stamp();
             let Some(flat) = self.flat.get((self.tables, stamp)) else { return };
             for (item, &f) in items.iter_mut().zip(&self.files) {
-                *item = flat.get(f as usize).and_then(|&i| vcx.core.resolve(stamp.at(i)));
+                *item = flat.get(f as usize).and_then(|&i| vcx.core.content().resolve(stamp.at(i)));
             }
             return;
         }
@@ -36,9 +36,10 @@ impl Calendar {
             if table.files()[f as usize].folder() != 0 {
                 continue;
             }
-            let item = vcx.core.names.lookup(&vcx.core.listing, table.os_name(f));
+            let item = vcx.core.content_mut().lookup(table.os_name(f));
             // A hidden item the list does not show is picked instead.
-            if let Some(i) = item.filter(|&i| vcx.core.show_hidden || !vcx.core.listing.item(i).is_hidden()) {
+            if let Some(i) = item.filter(|&i| vcx.core.shown().show_hidden() || !vcx.core.listing().item(i).is_hidden())
+            {
                 items[k] = Some(i);
             }
         }
@@ -58,7 +59,7 @@ impl Calendar {
     /// Whether row `k` is selected (its list item, or its picked file).
     pub(super) fn row_selected(&self, vcx: &ViewRead<'_>, k: usize) -> bool {
         match self.row_item(vcx, k) {
-            Some(item) => vcx.core.sel.is_selected(item),
+            Some(item) => vcx.core.sel().is_selected(item),
             None => {
                 let file = self.files.get(k).copied();
                 !vcx.core.has_selection() && file.is_some_and(|f| self.picked.contains(&f))
@@ -93,14 +94,14 @@ impl Calendar {
         match item {
             Some(item) => {
                 self.picked.clear();
-                vcx.core.sel.set(item, on);
+                vcx.core.sel_mut().set(item, on);
                 if on {
-                    vcx.core.sel.set_cursor(Some(item));
+                    vcx.core.sel_mut().set_cursor(Some(item));
                 }
             }
             None => {
                 let Some(&file) = self.files.get(r) else { return };
-                vcx.core.sel.clear();
+                vcx.core.sel_mut().clear();
                 let picked = &mut self.picked;
                 picked.retain(|&f| f != file);
                 if on {
@@ -112,7 +113,7 @@ impl Calendar {
 
     /// Lets the list's selection and the picked files go.
     pub(super) fn clear_selection(&mut self, vcx: &mut ViewMut<'_>) {
-        vcx.core.sel.clear();
+        vcx.core.sel_mut().clear();
         self.picked.clear();
     }
 

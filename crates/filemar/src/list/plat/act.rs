@@ -55,7 +55,7 @@ impl Plat {
         if let Some(k) = filemar_scenes::plat::bell_rung(&self.level, y_before, &self.body) {
             let item = self.level.objects[k].item;
             self.toggle(vcx, item);
-            self.rang = Some((vcx.core.item_ref(item), now));
+            self.rang = Some((vcx.core.content().item_ref(item), now));
         }
         if let Some(item) = self.pending_use.take() {
             self.use_aimed(vcx, item, cx);
@@ -73,7 +73,7 @@ impl Plat {
         if (at, house) != (self.at, self.house) {
             (self.at, self.house) = (at, house);
             if let Some(item) = self.focus_item(&vcx.read()) {
-                vcx.core.sel.set_cursor(Some(item));
+                vcx.core.sel_mut().set_cursor(Some(item));
             }
         }
         let keys = keys_bit(Action::Left) | keys_bit(Action::Right) | keys_bit(Action::Jump);
@@ -177,11 +177,12 @@ impl Plat {
             }
             Pic::Door | Pic::Portal => self.go(vcx, Then::Enter(path), cx),
             Pic::File(_) | Pic::Critter(_) => {
-                let archive = crate::archive::is_archive_name(vcx.core.listing.name(item)) && !vcx.core.is_remote();
+                let archive = crate::archive::is_archive_name(vcx.core.listing().name(item))
+                    && !vcx.core.place().kind().is_remote();
                 if archive {
                     return self.go(vcx, Then::Enter(path), cx);
                 }
-                if vcx.core.has_local_items() {
+                if vcx.core.place().kind().items_local() {
                     cx.emit(ListEvent::Opened(vec![path.clone()]));
                 }
                 vcx.core.open_files(vec![path]);
@@ -220,12 +221,12 @@ impl Plat {
         cx: &mut Context<FileList>,
     ) {
         match item {
-            Some(item) if vcx.core.sel.is_selected(item) => vcx.core.sel.set_cursor(Some(item)),
+            Some(item) if vcx.core.sel().is_selected(item) => vcx.core.sel_mut().set_cursor(Some(item)),
             Some(item) => {
-                vcx.core.sel.clear();
+                vcx.core.sel_mut().clear();
                 self.toggle(vcx, item);
             }
-            None => vcx.core.sel.clear(),
+            None => vcx.core.sel_mut().clear(),
         }
         cx.emit(ListEvent::ContextMenu(at.to_point()));
         cx.notify();

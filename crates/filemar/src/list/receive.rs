@@ -30,9 +30,9 @@ pub(super) enum Async {
     /// Watcher changes of the folder, with the entries' metadata read on a worker.
     Changes(PathBuf, Vec<Change>),
     /// Search hits (of this load generation) that no longer exist.
-    ResultsGone(super::content::IndexStamp, Vec<ItemIx>),
+    ResultsGone(super::core::IndexStamp, Vec<ItemIx>),
     /// Media facts of items (what the indices mean, (item, facts)).
-    Media(super::content::IndexStamp, Vec<(ItemIx, filemar_fs::usage::MediaInfo)>),
+    Media(super::core::IndexStamp, Vec<(ItemIx, filemar_fs::usage::MediaInfo)>),
     /// Total size of a folder item.
     FolderSize(super::folder_sizes::FolderSize),
     /// The landscape's subfolder scan (load generation, tree, the FSN view's tags of its nodes).
@@ -68,12 +68,12 @@ pub(super) enum Async {
 impl FileList {
     /// Tells the window (through the list) about saved changes of opened server files.
     pub(crate) fn remote_edit_notify(&self) -> crate::remote_files::Notify {
-        self.core.remote_edit_notify()
+        self.core.link().remote_edit_notify()
     }
 
     /// Sends a result to the list from a worker thread.
     pub(super) fn sender(&self) -> impl Fn(Async) + Send + 'static {
-        self.core.sender()
+        self.core.link().sender()
     }
 
     /// Takes everything the workers delivered.
@@ -167,11 +167,12 @@ impl FileList {
         while let Some(msg) = self.loader.as_ref().and_then(Loader::poll) {
             match msg {
                 Msg::Batch(batch) => {
-                    let start = self.core.listing.len();
+                    let start = self.core.listing().len();
                     self.listing_mut().append(batch);
                     self.reset_names();
-                    self.order.extend(self.core.listing.ixs().skip(start));
-                    self.core.sel.resize(self.core.listing.len());
+                    let p = self.core.parts();
+                    p.shown.order_mut().extend(p.content.listing().ixs().skip(start));
+                    p.sel.resize(p.content.listing().len());
                     changed = true;
                 }
                 Msg::Complete { listing, order, sort, folders } => {
@@ -189,11 +190,14 @@ impl FileList {
                     let sizes = self.carry_folder_sizes(&old);
                     self.follow_rename();
                     self.reset_names();
-                    self.order = order;
-                    self.core.sel.reset(self.core.listing.len());
-                    let resort = sort != self.core.sort || folders != self.folders;
-                    if resort || (sizes && self.core.sort.key == listing::SortKey::Size) {
-                        listing::sort_indices(&self.core.listing, &mut self.order, self.core.sort, self.folders);
+                    *self.core.shown_mut().order_mut() = order;
+                    let len = self.core.listing().len();
+                    self.core.sel_mut().reset(len);
+                    let sort_now = self.core.shown().sort();
+                    let resort = sort != sort_now || folders != self.folders;
+                    if resort || (sizes && self.core.shown().sort().key == listing::SortKey::Size) {
+                        let p = self.core.parts();
+                        listing::sort_indices(p.content.listing(), p.shown.order_mut(), sort_now, self.folders);
                     }
                     self.rebuild_view();
                     changed = true;
@@ -242,8 +246,8 @@ impl FileList {
             if self.error.is_none() {
                 self.read_all_tags(cx);
             }
-            if let Some(to) = self.core.scroll.after_load.take() {
-                self.core.scroll.reset_to = Some(to);
+            if let Some(to) = self.core.viewport_mut().scroll_mut().after_load.take() {
+                self.core.viewport_mut().scroll_mut().reset_to = Some(to);
             }
             self.apply_reselect(cx);
             if std::mem::take(&mut self.stale) {
@@ -253,7 +257,7 @@ impl FileList {
             return true;
         }
         if changed {
-            if self.core.listing.len() <= SORT_EACH_BATCH {
+            if self.core.listing().len() <= SORT_EACH_BATCH {
                 self.resort();
             } else {
                 self.rebuild_view();

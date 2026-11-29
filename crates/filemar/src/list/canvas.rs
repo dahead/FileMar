@@ -75,7 +75,7 @@ impl FileList {
     ) {
         let s = &Shared::get(cx).settings();
         let (icon, thumbnails_on, stripes, sort_key) =
-            (self.icon_size(), s.show_thumbnails, s.alternating_rows, self.core.sort.key);
+            (self.icon_size(), s.show_thumbnails, s.alternating_rows, self.core.shown().sort().key);
         let area = Rect::from_bounds(bounds);
         let layout = match self.core.mode() {
             ViewMode::Details => {
@@ -118,50 +118,54 @@ impl FileList {
             | ViewMode::Calendar
             | ViewMode::Library => Layout::grid(icon_cell(icon), area.size()),
         };
-        self.core.layout = layout.clone();
+        self.core.viewport_mut().set_layout(layout.clone());
         let details_view = self.core.mode() == ViewMode::Details;
         let top = if details_view { m::LIST_HEADER_HEIGHT } else { 0.0 };
-        let before = self.core.scroll.offset;
-        self.core.scroll.update(layout.content_size(self.core.view().len(), area.size()), area.size());
-        if let Some(item) = self.core.scroll.to_item.take()
-            && let Some(row) = filemar_fs::listing::row_of(self.core.view(), item)
+        let before = self.core.viewport().scroll().offset;
+        let rows = self.core.shown().view().len();
+        self.core.viewport_mut().scroll_mut().update(layout.content_size(rows, area.size()), area.size());
+        if let Some(item) = self.core.viewport_mut().scroll_mut().to_item.take()
+            && let Some(row) = filemar_fs::listing::row_of(self.core.shown().view(), item)
         {
-            self.core.scroll.show(layout.item_rect(row), top);
+            self.core.viewport_mut().scroll_mut().show(layout.item_rect(row), top);
         }
-        if self.core.scroll.offset != before && self.rename.is_some() {
+        if self.core.viewport().scroll().offset != before && self.rename.is_some() {
             cx.notify(); // the rename field follows
         }
-        self.core.origin = area.min - self.core.scroll.offset;
+        let origin = area.min - self.core.viewport().scroll().offset;
+        self.core.viewport_mut().set_origin(origin);
         self.drop_lost_rename();
-        self.core.body = Rect::from_min_max(v2(area.left(), area.top() + top), area.max);
+        self.core.viewport_mut().set_body(Rect::from_min_max(v2(area.left(), area.top() + top), area.max));
         let over = hitbox.is_hovered(window);
         let pointer = V2::from_point(window.mouse_position());
-        self.core.pointer.pos = pointer;
-        if self.core.pointer.band.is_none() && !self.views.classic.header.is_busy() {
-            self.core.pointer.hovered =
-                if over { self.core.layout.hit(pointer - self.core.origin, self.core.view().len()) } else { None };
-            if self.core.scroll.on_bar(pointer) || !self.core.body.contains(pointer) {
-                self.core.pointer.hovered = None;
+        self.core.pointer_mut().pos = pointer;
+        if self.core.pointer().band.is_none() && !self.views.classic.header.is_busy() {
+            let vp = self.core.viewport();
+            let hovered =
+                if over { vp.layout().hit(pointer - vp.origin(), self.core.shown().view().len()) } else { None };
+            self.core.pointer_mut().hovered = hovered;
+            if self.core.viewport().scroll().on_bar(pointer) || !self.core.viewport().body().contains(pointer) {
+                self.core.pointer_mut().hovered = None;
             }
         }
         let frame = Frame {
             layout,
-            origin: self.core.origin,
-            viewport: Rect::from_min_size(self.core.scroll.offset, area.size()),
-            clip: self.core.body,
+            origin: self.core.viewport().origin(),
+            viewport: Rect::from_min_size(self.core.viewport().scroll().offset, area.size()),
+            clip: self.core.viewport().body(),
         };
-        let old_tip = self.core.pointer.tip.map(|t| t.1);
-        self.core.pointer.tip = None;
+        let old_tip = self.core.pointer().tip.map(|t| t.1);
+        self.core.pointer_mut().tip = None;
         let scale = window.scale_factor();
         let this = cx.entity().downgrade();
         Icons::ensure(cx);
         cx.update_global::<Icons, _>(|icons, cx| {
-            self.core.icon_generation(icons);
+            self.core.content_mut().icon_generation(icons);
             icons.drop_evicted(window, cx);
             let mut painter = Painter::new(window, cx);
             let thumbnails = thumbnails_on
                 && (!matches!(self.core.mode(), ViewMode::Details | ViewMode::List) || icon >= details::THUMBNAIL_MIN);
-            let mut ic = IconCtx { icons, scale, thumbnails, palette: self.core.palette };
+            let mut ic = IconCtx { icons, scale, thumbnails, palette: self.core.palette() };
             painter.clipped(area, |pt| {
                 pt.clipped(frame.clip, |pt| match self.core.mode() {
                     ViewMode::Details => {
@@ -174,16 +178,17 @@ impl FileList {
                 self.paint_band(pt, &frame);
                 if details_view {
                     let bar = Rect::from_min_max(area.min, v2(area.right(), area.top() + m::LIST_HEADER_HEIGHT));
-                    columns::paint(self, pt, bar, self.core.origin.x + m::LIST_MARGIN, pointer, sort_key);
+                    columns::paint(self, pt, bar, self.core.viewport().origin().x + m::LIST_MARGIN, pointer, sort_key);
                 }
                 self.empty_message(pt, frame.clip);
-                self.core.scroll.paint(pt, self.core.body, pointer, self.core.palette);
+                let (body, palette) = (self.core.viewport().body(), self.core.palette());
+                self.core.viewport_mut().scroll_mut().paint(pt, body, pointer, palette);
             });
             if ic.icons.take_missed() {
                 ic.icons.wait(this.entity_id());
             }
         });
-        if self.core.pointer.tip.map(|t| t.1) != old_tip {
+        if self.core.pointer().tip.map(|t| t.1) != old_tip {
             cx.notify(); // the tooltip target moved (render places it)
         }
         if self.views.classic.header.on_grip(pointer) {
@@ -196,12 +201,12 @@ impl FileList {
     }
 
     pub(super) fn paint_band(&self, painter: &mut Painter, frame: &Frame) {
-        let Some(band) = &self.core.pointer.band else { return };
+        let Some(band) = &self.core.pointer().band else { return };
         let rect = frame.screen_rect(band.rect());
         if rect.width() < 1.0 && rect.height() < 1.0 {
             return;
         }
-        let p = self.core.palette;
+        let p = self.core.palette();
         painter.clipped(frame.clip, |pt| {
             pt.rect(rect, 0.0, super::text::faded(p.accent, 0.15));
             pt.stroke(rect, 0.0, 1.0, p.accent);
@@ -263,7 +268,7 @@ fn listen(this: gpui::WeakEntity<FileList>, hitbox: Hitbox, window: &mut Window)
         };
         let _ = this.update(cx, |l, cx| {
             // A notch moves the rows set in the settings; touchpads keep their own pixel distance.
-            let notch = l.core.layout.notch(Shared::get(cx).settings().scroll_lines);
+            let notch = l.core.viewport().layout().notch(Shared::get(cx).settings().scroll_lines);
             let d = e.delta.pixel_delta(gpui::px(notch / GPUI_LINES_PER_NOTCH));
             l.wheel(v2(f32::from(d.x), f32::from(d.y)), notches, e.modifiers, cx);
         });

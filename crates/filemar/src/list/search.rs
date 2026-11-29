@@ -125,7 +125,8 @@ impl FileList {
         }
         // Names below the folder are always searched recursively (this folder alone is filtered instead).
         let recursive = scope != Scope::Contents || self.find.recursive;
-        let options = SearchOptions { include_hidden: self.core.show_hidden, recursive, ..Default::default() };
+        let options =
+            SearchOptions { include_hidden: self.core.shown().show_hidden(), recursive, ..Default::default() };
         let job = match scope {
             Scope::Contents => Job::Contents(query.to_owned()),
             _ => Job::Names(query.to_owned()),
@@ -157,16 +158,16 @@ impl FileList {
         self.loader = None;
         self.take_listing();
         self.reset_names();
-        self.order.clear();
-        self.core.view_mut().clear();
-        self.core.sel.reset(0);
+        self.core.shown_mut().order_mut().clear();
+        self.core.shown_mut().view_mut().clear();
+        self.core.sel_mut().reset(0);
         self.error = None;
         self.message = None;
         self.rename = None;
         // Keyed by the indices of the folder's items, not of the hits.
         self.colors = Default::default();
-        self.core.load_generation += 1;
-        self.core.scroll.reset_to = Some(super::geom::V2::ZERO);
+        self.core.content_mut().new_load();
+        self.core.viewport_mut().scroll_mut().reset_to = Some(super::geom::V2::ZERO);
         let control = Control::new();
         let (tx, rx) = channel();
         search_worker::spawn(self, root.path().to_path_buf(), job, options, control.clone(), tx);
@@ -211,18 +212,17 @@ impl FileList {
         let Some(r) = &mut self.search else { return false };
         let Some(rx) = &r.rx else { return false };
         let mut changed = false;
-        let first_new = self.core.listing.len();
+        let first_new = self.core.listing().len();
         loop {
             match rx.try_recv() {
                 Ok(Msg::Hits(batch)) => {
                     let batch = *batch;
-                    // `listing_mut` would borrow all of `self` while `r` is held: the same, field by field.
-                    self.core.content_version += 1;
-                    std::sync::Arc::make_mut(&mut self.core.listing).append(batch.listing);
+                    self.core.content_mut().listing_mut().append(batch.listing);
                     r.dirs.extend(batch.new_dirs);
                     r.item_dir.append(batch.item_dir);
                     r.matches.append(batch.matches);
-                    self.core.sel.resize(self.core.listing.len());
+                    let len = self.core.listing().len();
+                    self.core.sel_mut().resize(len);
                     changed = true;
                 }
                 Ok(Msg::Folder(folder)) => {
@@ -239,13 +239,14 @@ impl FileList {
                 Err(TryRecvError::Empty) => break,
             }
         }
-        if first_new < self.core.listing.len() {
+        if first_new < self.core.listing().len() {
             // The new hits are sorted on their own and merged in: sorting all hits again for every batch made a
             // long search quadratic on the UI thread.
-            let mut new: Vec<ItemIx> = self.core.listing.ixs().skip(first_new).collect();
-            let (sort, folders) = (self.core.sort, self.folders);
-            filemar_fs::listing::sort_indices(&self.core.listing, &mut new, sort, folders);
-            filemar_fs::listing::merge_sorted(&self.core.listing, &mut self.order, &new, sort, folders);
+            let mut new: Vec<ItemIx> = self.core.listing().ixs().skip(first_new).collect();
+            let (sort, folders) = (self.core.shown().sort(), self.folders);
+            filemar_fs::listing::sort_indices(self.core.listing(), &mut new, sort, folders);
+            let p = self.core.parts();
+            filemar_fs::listing::merge_sorted(p.content.listing(), p.shown.order_mut(), &new, sort, folders);
             self.rebuild_view();
         }
         changed

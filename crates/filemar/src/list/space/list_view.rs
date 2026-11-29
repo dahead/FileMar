@@ -44,7 +44,7 @@ impl ListView for Space {
     fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[PathBuf], _: &mut Context<FileList>) -> DragOver {
         let before = self.drop_node();
         self.forget_drop();
-        let target = if vcx.core.body.contains(p) { self.drop_target(vcx, p, dragged) } else { None };
+        let target = if vcx.core.viewport().body().contains(p) { self.drop_target(vcx, p, dragged) } else { None };
         DragOver { target, changed: self.drop_node() != before }
     }
 
@@ -57,7 +57,7 @@ impl ListView for Space {
     }
 
     fn origin(&self, vcx: &ViewRead<'_>) -> (f32, f32) {
-        (vcx.core.body.left(), vcx.core.body.top())
+        (vcx.core.viewport().body().left(), vcx.core.viewport().body().top())
     }
 
     fn tip(&self, vcx: &ViewRead<'_>) -> Option<ViewTip> {

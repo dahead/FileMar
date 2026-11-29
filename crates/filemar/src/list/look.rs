@@ -53,7 +53,7 @@ impl FileList {
         Look {
             view: self.core.mode(),
             zoom: self.look.zoom,
-            sort: self.core.sort,
+            sort: self.core.shown().sort(),
             group_by: self.group_by,
             columns: self.look.columns.clone(),
             widths: self.look.widths.clone(),
@@ -70,7 +70,7 @@ impl FileList {
     fn shows(&self, look: &Look) -> bool {
         look.view == self.core.mode()
             && look.zoom == self.look.zoom
-            && look.sort == self.core.sort
+            && look.sort == self.core.shown().sort()
             && look.group_by == self.group_by
             && look.columns == self.look.columns
             && look.widths == self.look.widths
@@ -80,7 +80,8 @@ impl FileList {
     /// Takes `look` as it is but its view, which it returns for the caller to switch to; the caller sorts and
     /// builds the view.
     fn take_look(&mut self, look: Look) -> ViewMode {
-        (self.core.sort, self.group_by) = (look.sort, look.group_by);
+        self.core.shown_mut().set_sort(look.sort);
+        self.group_by = look.group_by;
         (self.look.zoom, self.look.columns, self.look.widths) = (look.zoom, look.columns, look.widths);
         self.look.timeline_unit = look.timeline_unit;
         look.view
@@ -161,14 +162,14 @@ impl FileList {
             if fsn != self.is_fsn() && self.is_filtered() {
                 self.rebuild_view();
             }
-            if let Some(item) = self.core.sel.cursor() {
-                self.core.scroll.to_item = Some(item);
+            if let Some(item) = self.core.sel().cursor() {
+                self.core.viewport_mut().scroll_mut().to_item = Some(item);
             }
         }
         if look.zoom != before.zoom {
             self.look.zoom = look.zoom;
-            if let Some(item) = self.core.sel.cursor() {
-                self.core.scroll.to_item = Some(item);
+            if let Some(item) = self.core.sel().cursor() {
+                self.core.viewport_mut().scroll_mut().to_item = Some(item);
             }
         }
         if look.group_by != before.group_by && look.group_by != self.group_by {
@@ -250,8 +251,8 @@ impl FileList {
             return;
         }
         self.edit_look(cx, |l| l.view = mode);
-        if let Some(item) = self.core.sel.cursor() {
-            self.core.scroll.to_item = Some(item);
+        if let Some(item) = self.core.sel().cursor() {
+            self.core.viewport_mut().scroll_mut().to_item = Some(item);
         }
         // The books selected below the folder stay in the classic views and the library only.
         let classic = matches!(

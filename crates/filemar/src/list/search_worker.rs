@@ -128,7 +128,7 @@ pub(super) fn spawn(
     tx: Sender<Msg>,
 ) {
     let reader = filemar_platform::current().dir_reader();
-    let wake = list.core.wake.clone();
+    let wake = list.core.link().wake();
     let _ = crate::worker::start("search", move || {
         let collector = Arc::new(Mutex::new(Collector {
             root: root.clone(),

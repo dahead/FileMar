@@ -79,7 +79,7 @@ impl Compared {
 impl FileList {
     /// The list shows the result of a comparison.
     pub(crate) fn in_compare_view(&self) -> bool {
-        self.core.in_compare_view()
+        self.core.place().kind().compare_job().is_some()
     }
 
     /// "Compare files" can run: the items lie on this computer (also in a tag view or a compare result, whose
@@ -95,9 +95,9 @@ impl FileList {
             return (Vec::new(), self.plain_folder().map(PathBuf::from).into_iter().collect());
         }
         let (mut files, mut folders) = (Vec::new(), Vec::new());
-        for i in self.core.sel.in_order(self.core.view()) {
+        for i in self.core.sel().in_order(self.core.shown().view()) {
             let path = self.item_path(i);
-            if self.core.listing.item(i).is_dir() { folders.push(path) } else { files.push(path) }
+            if self.core.listing().item(i).is_dir() { folders.push(path) } else { files.push(path) }
         }
         (files, folders)
     }

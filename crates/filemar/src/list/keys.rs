@@ -68,9 +68,9 @@ impl FileList {
             Some(Key::Home) => Nav::Home,
             Some(Key::End) => Nav::End,
             Some(Key::Space) if command && !mods.alt => {
-                if let Some(item) = self.core.sel.cursor() {
-                    self.core.sel.toggle(item);
-                    self.core.keyboard_focus = true;
+                if let Some(item) = self.core.sel().cursor() {
+                    self.core.sel_mut().toggle(item);
+                    self.core.viewport_mut().set_keyboard_focus(true);
                     cx.notify();
                 }
                 cx.stop_propagation();
@@ -118,15 +118,15 @@ impl FileList {
     }
 
     fn navigate_key(&mut self, nav: Nav, mods: Modifiers, cx: &mut Context<Self>) {
-        let n = self.core.view().len();
+        let n = self.core.shown().view().len();
         if n == 0 {
             return;
         }
         self.type_ahead.reset();
-        let page = self.core.layout.page(self.core.scroll.viewport());
-        let target = match self.core.sel.cursor().and_then(|c| row_of(self.core.view(), c)) {
+        let page = self.core.viewport().layout().page(self.core.viewport().scroll().viewport());
+        let target = match self.core.sel().cursor().and_then(|c| row_of(self.core.shown().view(), c)) {
             None => 0,
-            Some(row) => match self.core.layout.step(row, nav, page, n) {
+            Some(row) => match self.core.viewport().layout().step(row, nav, page, n) {
                 Some(t) => t,
                 None => return,
             },
@@ -135,18 +135,19 @@ impl FileList {
     }
 
     fn move_to(&mut self, row: usize, mods: Modifiers, cx: &mut Context<Self>) {
-        let item = self.core.view()[row];
+        let item = self.core.shown().view()[row];
         let command = mods.control || mods.platform;
         if mods.shift {
-            let (view, sel) = self.core.view_and_sel();
+            let p = self.core.parts();
+            let (view, sel) = (p.shown.view(), p.sel);
             sel.select_range(view, row, command);
         } else if command {
-            self.core.sel.set_cursor(Some(item));
+            self.core.sel_mut().set_cursor(Some(item));
         } else {
-            self.core.sel.select_only(item);
+            self.core.sel_mut().select_only(item);
         }
-        self.core.scroll.to_item = Some(item);
-        self.core.keyboard_focus = true;
+        self.core.viewport_mut().scroll_mut().to_item = Some(item);
+        self.core.viewport_mut().set_keyboard_focus(true);
         cx.notify();
     }
 
@@ -173,16 +174,16 @@ impl FileList {
             self.type_ahead_typed(cx);
             return true;
         }
-        let n = self.core.view().len();
+        let n = self.core.shown().view().len();
         if n == 0 {
             return true;
         }
         self.type_ahead_typed(cx);
-        let start =
-            self.core.sel.cursor().and_then(|c| row_of(self.core.view(), c)).unwrap_or(0) + skip_current as usize;
+        let start = self.core.sel().cursor().and_then(|c| row_of(self.core.shown().view(), c)).unwrap_or(0)
+            + skip_current as usize;
         let found = (0..n)
             .map(|k| (start + k) % n)
-            .find(|&row| self.core.listing.lower(self.core.view()[row]).starts_with(&prefix));
+            .find(|&row| self.core.listing().lower(self.core.shown().view()[row]).starts_with(&prefix));
         if let Some(row) = found {
             self.move_to(row, Modifiers::none(), cx);
         }

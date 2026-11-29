@@ -31,7 +31,7 @@ mod world;
 
 use super::FileList;
 use super::built::ViewStamp;
-use super::content::{IndexStamp, ItemRef};
+use super::core::{IndexStamp, ItemRef};
 use super::geom::Rect;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use art::DoorKind;
@@ -83,7 +83,7 @@ pub(super) struct Fps {
     plan: Plan,
     wing: u16,
     room: Room,
-    /// The hash of each spot's file name ([`super::core::ListCore::name_key`]), by spot: a refresh that renumbers
+    /// The hash of each spot's file name ([`super::core::Content::name_key`]), by spot: a refresh that renumbers
     /// the items finds the files again.
     spot_names: Vec<u64>,
     /// What the room was built for: the shown items, their content version, the wing.
@@ -148,16 +148,17 @@ impl Fps {
     /// Keeps the room fitting the list (each paint): another folder spawns the player anew, a change of the same
     /// folder rebuilds the room around them.
     fn sync(&mut self, vcx: &mut ViewMut<'_>) {
-        let key = (vcx.core.view_stamp(), vcx.core.content_version);
+        let key = (vcx.core.view_stamp(), vcx.core.content().version());
         if self.built.is_some_and(|b| (b.0, b.1) == key && b.2 == self.wing) {
             return;
         }
         let new_folder = self.folder != vcx.core.folder();
         // Spots go to the same files again: by their item indices while those still mean the same files, by their
         // names after a refresh that renumbered the items.
-        let same_wing = self.built.is_some_and(|b| b.2 == self.wing && vcx.core.same_load(b.0.index)) && !new_folder;
-        let renumbered = self.built.map(|b| b.0.index).filter(|&s| same_wing && !vcx.core.accepts(s));
-        self.plan = fps::plan(vcx.core.view().len());
+        let same_wing =
+            self.built.is_some_and(|b| b.2 == self.wing && vcx.core.content().same_load(b.0.index)) && !new_folder;
+        let renumbered = self.built.map(|b| b.0.index).filter(|&s| same_wing && !vcx.core.content().accepts(s));
+        self.plan = fps::plan(vcx.core.shown().view().len());
         if new_folder {
             self.folder = vcx.core.folder().to_path_buf();
             self.visit(vcx);
@@ -201,8 +202,8 @@ impl Fps {
         }
         let from = self.came_from.take()?;
         let name = from.file_name()?;
-        let pos = vcx.core.view().iter().position(|&i| vcx.core.listing.os_name(i) == name)?;
-        let item = vcx.core.view()[pos];
+        let pos = vcx.core.shown().view().iter().position(|&i| vcx.core.listing().os_name(i) == name)?;
+        let item = vcx.core.shown().view()[pos];
         let wing = self.plan.leaf_of(pos);
         let w = &self.plan.wings[wing as usize];
         let doors = self.door_openings(&vcx.read(), w);
@@ -215,7 +216,7 @@ impl Fps {
         if !w.children.is_empty() {
             return w.children.iter().map(|&c| Opening::Wing(c)).collect();
         }
-        let dirs = vcx.core.view()[w.range.clone()].iter().filter(|&&i| vcx.core.listing.item(i).is_dir());
+        let dirs = vcx.core.shown().view()[w.range.clone()].iter().filter(|&&i| vcx.core.listing().item(i).is_dir());
         dirs.map(|&i| Opening::Folder(i)).collect()
     }
 
@@ -224,8 +225,8 @@ impl Fps {
         let out = if self.wing == 0 { Opening::Exit } else { Opening::Back };
         let doors = self.door_openings(&vcx.read(), &w);
         let files: Vec<(ItemIx, u8)> = if w.children.is_empty() {
-            let range = vcx.core.view()[w.range.clone()].iter().copied();
-            let files = range.filter(|&i| !vcx.core.listing.item(i).is_dir());
+            let range = vcx.core.shown().view()[w.range.clone()].iter().copied();
+            let files = range.filter(|&i| !vcx.core.listing().item(i).is_dir());
             files.map(|i| (i, art::class_index(self.class(&vcx.read(), i)) as u8)).collect()
         } else {
             Vec::new()
@@ -233,7 +234,7 @@ impl Fps {
         let style = Style::new(self.seed(&vcx.read()), files.len());
         self.room = style.lay_out(out, &doors, &files, keep);
         self.spot_names.clear();
-        self.spot_names.extend(self.room.spots().iter().map(|s| vcx.core.name_key(s.item)));
+        self.spot_names.extend(self.room.spots().iter().map(|s| vcx.core.content().name_key(s.item)));
         self.light = self.light(&vcx.read(), &w);
         let mut counts = [0usize; 8];
         for &(_, zone) in &files {
@@ -249,7 +250,8 @@ impl Fps {
     fn renumber_spots(&self, vcx: &mut ViewMut<'_>, room: &mut Room, stamp: IndexStamp) {
         let mut names = self.spot_names.iter();
         room.keep_spots(|s| {
-            let found = names.next().and_then(|&name| vcx.core.resolve_named(&mut stamp.named(s.item, name)));
+            let found =
+                names.next().and_then(|&name| vcx.core.content_mut().resolve_named(&mut stamp.named(s.item, name)));
             if let Some(item) = found {
                 s.item = item;
             }
@@ -269,7 +271,8 @@ impl Fps {
     /// How far the light reaches in a wing: further when something in it changed lately, less when all of it is
     /// old, so busy folders are bright and forgotten ones dim.
     fn light(&self, vcx: &ViewRead<'_>, w: &fps::Wing) -> f32 {
-        let newest = vcx.core.view()[w.range.clone()].iter().map(|&i| vcx.core.listing.item(i).modified).max();
+        let newest =
+            vcx.core.shown().view()[w.range.clone()].iter().map(|&i| vcx.core.listing().item(i).modified).max();
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         let ages = crate::theme::fps::LIGHT_AGE;
         let factor = match newest.map(|m| now - m) {
@@ -292,7 +295,7 @@ impl Fps {
     }
 
     fn class(&self, vcx: &ViewRead<'_>, item: ItemIx) -> FileClass {
-        FileClass::of(vcx.core.listing.ext(item))
+        FileClass::of(vcx.core.listing().ext(item))
     }
 
     /// The kind of door `d` of the room.
@@ -303,7 +306,7 @@ impl Fps {
             Opening::Wing(_) => DoorKind::Wing,
             Opening::Folder(_) if vcx.core.place().kind().is_this_pc() => DoorKind::Elevator,
             Opening::Folder(i) => {
-                let it = vcx.core.listing.item(i);
+                let it = vcx.core.listing().item(i);
                 if it.is_link() {
                     DoorKind::Portal
                 } else if it.is_hidden() {
@@ -345,9 +348,9 @@ impl Fps {
         if r.is_empty() {
             return String::new();
         }
-        let name = |pos: usize| vcx.display_name(vcx.core.view()[pos]);
+        let name = |pos: usize| vcx.display_name(vcx.core.shown().view()[pos]);
         let before = (r.start > 0).then(|| name(r.start - 1));
-        let after = (r.end < vcx.core.view().len()).then(|| name(r.end));
+        let after = (r.end < vcx.core.shown().view().len()).then(|| name(r.end));
         let first = fps::guide_word(name(r.start), before, crate::theme::fps::GUIDE_MAX);
         let last = fps::guide_word(name(r.end - 1), after, crate::theme::fps::GUIDE_MAX);
         filemar_i18n::tf!("fps.wing_range", first, last)
@@ -366,13 +369,13 @@ impl Fps {
 
     /// Puts the player in front of the item at view position `pos` (switching to its wing).
     fn teleport_to(&mut self, vcx: &mut ViewMut<'_>, item: ItemIx) {
-        let Some(pos) = vcx.core.view().iter().position(|&i| i == item) else { return };
+        let Some(pos) = vcx.core.shown().view().iter().position(|&i| i == item) else { return };
         self.sync(vcx);
         let wing = self.plan.leaf_of(pos);
         if wing != self.wing {
             self.wing = wing;
             self.build_room(vcx, None);
-            self.built = Some((vcx.core.view_stamp(), vcx.core.content_version, wing));
+            self.built = Some((vcx.core.view_stamp(), vcx.core.content().version(), wing));
         }
         self.glide = None;
         let r = &self.room;
@@ -383,7 +386,7 @@ impl Fps {
             let (x, y) = d.front(1.3);
             self.player = Player::at(r, x, y, d.facing());
         }
-        vcx.core.sel.set_cursor(Some(item));
+        vcx.core.sel_mut().set_cursor(Some(item));
     }
 
     /// Where the rename field shows: under the aimed item's panel.

@@ -18,7 +18,7 @@ use std::path::Path;
 impl Plat {
     /// Picks the theme for the shown folder when its content changed since the last pick.
     pub(super) fn pick_theme(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
-        let key = (vcx.core.load_generation, vcx.core.content_version);
+        let key = (vcx.core.content().load_generation(), vcx.core.content().version());
         if self.theme_for == Some(key) {
             return;
         }
@@ -42,7 +42,7 @@ impl Plat {
     /// What the shown folder holds, as far as its kind goes (hidden items too: the kind does not change with them
     /// shown or not).
     fn content(&self, vcx: &ViewRead<'_>, cx: &gpui::App) -> Content {
-        let l = &vcx.core.listing;
+        let l = vcx.core.listing();
         let mut by_ext = vec![0u32; l.extensions().len().max(1)];
         let mut content = Content::default();
         for i in l.ixs() {

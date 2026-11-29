@@ -43,7 +43,7 @@ impl Calendar {
             for m0 in 0..12 {
                 let Some(first) = NaiveDate::from_ymd_opt(year, m0 + 1, 1).map(calendar::day_of_date) else { continue };
                 month_short(m0, &mut name);
-                let w = f32::from(pt.shape(&name, Size::Small, vcx.core.palette.text_secondary).width());
+                let w = f32::from(pt.shape(&name, Size::Small, vcx.core.palette().text_secondary).width());
                 let x = self.left + calendar::day_cell(first).1 as f32 * self.pitch;
                 self.months.push((Rect::from_min_size(v2(x, top + ts::YEAR_HEAD), v2(w, ts::MONTH_HEAD)), first));
             }

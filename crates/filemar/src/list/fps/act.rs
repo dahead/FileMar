@@ -38,7 +38,7 @@ impl Fps {
                 vcx.request(ListRequest::GoUp);
             }
             Then::Teleport(r) => {
-                if let Some(item) = vcx.core.resolve(r) {
+                if let Some(item) = vcx.core.content().resolve(r) {
                     self.teleport_to(vcx, item);
                 }
             }
@@ -51,7 +51,7 @@ impl Fps {
                 let from = self.wing;
                 self.wing = w;
                 self.build_room(vcx, None);
-                self.built = Some((vcx.core.view_stamp(), vcx.core.content_version, w));
+                self.built = Some((vcx.core.view_stamp(), vcx.core.content().version(), w));
                 let r = &self.room;
                 self.player = match r.door_of(Opening::Wing(from)).map(|d| r.doors()[d]) {
                     Some(d) => {
@@ -80,11 +80,12 @@ impl Fps {
             }
             Target::File(item) => {
                 let path = vcx.item_path(item);
-                let archive = crate::archive::is_archive_name(vcx.core.listing.name(item)) && !vcx.core.is_remote();
+                let archive = crate::archive::is_archive_name(vcx.core.listing().name(item))
+                    && !vcx.core.place().kind().is_remote();
                 if archive {
                     return vcx.request(ListRequest::Navigate { path, reselect: None });
                 }
-                if vcx.core.has_local_items() {
+                if vcx.core.place().kind().items_local() {
                     cx.emit(ListEvent::Opened(vec![path.clone()]));
                 }
                 vcx.core.open_files(vec![path]);
@@ -129,9 +130,9 @@ impl Fps {
                     .filter(|s| (s.x - cx0).powi(2) + (s.y - cy0).powi(2) <= r2)
                     .map(|s| s.item)
                     .collect();
-                let on = !near.iter().all(|&i| vcx.core.sel.is_selected(i));
+                let on = !near.iter().all(|&i| vcx.core.sel().is_selected(i));
                 for &i in &near {
-                    vcx.core.sel.set(i, on);
+                    vcx.core.sel_mut().set(i, on);
                 }
                 self.toast(
                     if on {
@@ -143,10 +144,10 @@ impl Fps {
                 );
             }
         } else if let Some(item) = item {
-            vcx.core.sel.toggle(item);
+            vcx.core.sel_mut().toggle(item);
         }
         if let Some(item) = item {
-            vcx.core.sel.set_cursor(Some(item));
+            vcx.core.sel_mut().set_cursor(Some(item));
         }
         cx.notify();
     }
@@ -154,8 +155,8 @@ impl Fps {
     /// Picks the aimed item up (all tagged items when it is tagged); aiming at nothing drops the inventory here.
     pub(super) fn pick_up(&mut self, vcx: &mut ViewMut<'_>, moving: bool, cx: &mut Context<FileList>) {
         match self.aimed_item(&vcx.read()) {
-            Some(item) if vcx.core.sel.is_selected(item) => {
-                self.take(vcx, vcx.core.sel.in_order(vcx.core.view()).collect(), cx)
+            Some(item) if vcx.core.sel().is_selected(item) => {
+                self.take(vcx, vcx.core.sel().in_order(vcx.core.shown().view()).collect(), cx)
             }
             Some(item) => self.take(vcx, vec![item], cx),
             None if !self.inventory.is_empty() => self.drop(vcx, moving, cx),
@@ -166,7 +167,7 @@ impl Fps {
 
     /// Picks up the selection (the command, also from the context menu).
     pub(super) fn take_selection(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
-        let items: Vec<ItemIx> = vcx.core.sel.in_order(vcx.core.view()).collect();
+        let items: Vec<ItemIx> = vcx.core.sel().in_order(vcx.core.shown().view()).collect();
         match self.aimed_item(&vcx.read()) {
             Some(item) if items.is_empty() => self.take(vcx, vec![item], cx),
             _ => self.take(vcx, items, cx),
@@ -182,7 +183,7 @@ impl Fps {
                 taken += 1;
             }
         }
-        if !vcx.core.items_removable() {
+        if !vcx.core.place().kind().items_removable() {
             self.from_read_only = true;
         }
         self.toast(tn!("fps.picked_up", taken, taken), cx);
@@ -218,9 +219,9 @@ impl Fps {
     pub(super) fn context_menu(&mut self, vcx: &mut ViewMut<'_>, window: &mut Window, cx: &mut Context<FileList>) {
         self.unlock(window);
         match self.aimed_item(&vcx.read()) {
-            Some(item) if vcx.core.sel.is_selected(item) => vcx.core.sel.set_cursor(Some(item)),
-            Some(item) => vcx.core.sel.select_only(item),
-            None => vcx.core.sel.clear(),
+            Some(item) if vcx.core.sel().is_selected(item) => vcx.core.sel_mut().set_cursor(Some(item)),
+            Some(item) => vcx.core.sel_mut().select_only(item),
+            None => vcx.core.sel_mut().clear(),
         }
         cx.emit(ListEvent::ContextMenu(self.area.center().to_point()));
         cx.notify();

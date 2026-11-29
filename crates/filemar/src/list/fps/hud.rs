@@ -77,17 +77,24 @@ impl Fps {
             right = g.left() - 6.0;
             right -= pt.text(v2(right, y), Align::Right, t("fps.armor"), Size::Small, text) + tf::HUD_GAP;
         }
-        let bytes: u64 =
-            vcx.core.view().iter().map(|&i| vcx.core.listing.item(i)).filter(|it| !it.is_dir()).map(|it| it.size).sum();
+        let bytes: u64 = vcx
+            .core
+            .shown()
+            .view()
+            .iter()
+            .map(|&i| vcx.core.listing().item(i))
+            .filter(|it| !it.is_dir())
+            .map(|it| it.size)
+            .sum();
         let mut size = String::new();
         crate::format::size_human(bytes, &mut size);
-        let n = vcx.core.view().len();
+        let n = vcx.core.shown().view().len();
         let depth = chain(vcx.core.folder()).len().saturating_sub(1);
         let stats = [
             tf!("fps.level", -(depth as i64)),
             tn!("common.items", n, n),
             size,
-            tf!("fps.tagged", vcx.core.sel.count()),
+            tf!("fps.tagged", vcx.core.sel().count()),
             tf!("fps.carried", self.inventory.len()),
         ];
         for s in stats.iter().rev() {
@@ -149,7 +156,7 @@ impl Fps {
             t("fps.loading").to_owned()
         } else if let Some(msg) = vcx.error_message() {
             tf!("fps.locked", msg)
-        } else if vcx.core.view().is_empty() {
+        } else if vcx.core.shown().view().is_empty() {
             t("fps.empty_room").to_owned()
         } else {
             return;

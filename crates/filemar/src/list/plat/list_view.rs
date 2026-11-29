@@ -65,7 +65,10 @@ impl ListView for Plat {
 
     /// The whole level takes drops into its folder.
     fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, _: &[PathBuf], _: &mut Context<FileList>) -> DragOver {
-        DragOver { target: vcx.core.body.contains(p).then(|| vcx.core.folder().to_path_buf()), changed: false }
+        DragOver {
+            target: vcx.core.viewport().body().contains(p).then(|| vcx.core.folder().to_path_buf()),
+            changed: false,
+        }
     }
 
     fn context_anchor(&self, _: &ViewRead<'_>) -> Option<Point<Pixels>> {
@@ -96,7 +99,7 @@ impl ListView for Plat {
             // A selection or the item the character stands at.
             Cmd::PlatPickUp => self.can_pick_up(vcx),
             // The backpack is not empty.
-            Cmd::PlatDrop(_) => self.carries(vcx) && !vcx.core.is_read_only(),
+            Cmd::PlatDrop(_) => self.carries(vcx) && vcx.core.place().kind().takes_items(),
             Cmd::PlatEmptyBackpack => self.carries(vcx),
             Cmd::PlatThrowAway => self.can_discard(vcx),
             _ => return None,

@@ -126,17 +126,17 @@ impl DeepSelection {
 impl FileList {
     /// Number of the items selected below the shown folder.
     pub(crate) fn deep_count(&self) -> usize {
-        self.core.deep.count()
+        self.core.deep().count()
     }
 
     /// Lets the items selected below the shown folder go.
     pub(super) fn deep_clear(&mut self) {
-        self.core.deep.clear();
+        self.core.deep_mut().clear();
     }
 
     /// What the status bar adds while items below the shown folder are selected: "and 5 selected in subfolders".
     pub(super) fn deep_status(&self) -> Option<String> {
-        let n = self.core.deep.count();
+        let n = self.core.deep().count();
         if n == 0 {
             return None;
         }
@@ -151,7 +151,7 @@ impl FileList {
         let case = filemar_platform::current().path_case();
         let paths: Vec<PathBuf> = self
             .core
-            .deep
+            .deep()
             .items()
             .into_iter()
             .map(|(p, _)| p)
@@ -171,6 +171,6 @@ impl FileList {
 
     /// Items selected below the shown folder are gone.
     pub(super) fn set_deep_gone(&mut self, gone: &[PathBuf]) {
-        self.core.deep.remove_paths(gone);
+        self.core.deep_mut().remove_paths(gone);
     }
 }

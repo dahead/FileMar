@@ -29,10 +29,12 @@ impl Fps {
         cx: &mut Context<FileList>,
     ) {
         let area = Rect::from_bounds(bounds);
-        (vcx.core.body, vcx.core.origin, self.area) = (area, area.min, area);
+        vcx.core.viewport_mut().set_body(area);
+        vcx.core.viewport_mut().set_origin(area.min);
+        self.area = area;
         self.sync(vcx);
         self.scan(vcx);
-        let focused = vcx.core.focus.is_focused(window);
+        let focused = vcx.core.focus().is_focused(window);
         if !focused {
             self.held = 0;
         }
@@ -63,7 +65,7 @@ impl Fps {
             }
             _ => 0.0,
         };
-        let accent = rgb(vcx.core.palette.accent);
+        let accent = rgb(vcx.core.palette().accent);
         let mut sprites = std::mem::take(&mut self.sprites);
         let scene = render::Scene {
             room: &self.room,
@@ -204,7 +206,7 @@ impl Fps {
             doors.push(DoorLook {
                 kind: self.door_kind(&vcx.read(), d),
                 height,
-                tagged: item.is_some_and(|i| vcx.core.sel.is_selected(i)),
+                tagged: item.is_some_and(|i| vcx.core.sel().is_selected(i)),
                 aimed: aimed == Some(Target::Door(d as u16)),
             });
         }
@@ -215,9 +217,9 @@ impl Fps {
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         let mut animating = false;
         for s in self.room.spots() {
-            let it = vcx.core.listing.item(s.item);
+            let it = vcx.core.listing().item(s.item);
             let mut look = 0;
-            if vcx.core.sel.is_selected(s.item) {
+            if vcx.core.sel().is_selected(s.item) {
                 look |= render::TAGGED;
             }
             if aimed == Some(Target::File(s.item)) {

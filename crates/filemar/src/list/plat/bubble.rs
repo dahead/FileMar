@@ -23,9 +23,9 @@ const UP: &str = "↑";
 impl Plat {
     /// Type, size or entry count, and date of item `item`, joined by dots.
     fn detail(&self, vcx: &ViewRead<'_>, item: ItemIx) -> String {
-        let it = vcx.core.listing.item(item);
+        let it = vcx.core.listing().item(item);
         let mut detail = String::new();
-        super::super::details::type_fallback(vcx.core.listing.ext(item), it.is_dir(), &mut detail);
+        super::super::details::type_fallback(vcx.core.listing().ext(item), it.is_dir(), &mut detail);
         let mut more = String::new();
         if it.is_dir() {
             match self.count(vcx, item) {
@@ -63,7 +63,7 @@ impl Plat {
         // The house behind a file: its key and whole name on a line of its own.
         let mut behind = String::new();
         let (title, detail, hint, top) = if let Some(o) = self.at.and_then(|k| self.level.objects.get(k)) {
-            let archive = crate::archive::is_archive_name(vcx.core.listing.name(o.item));
+            let archive = crate::archive::is_archive_name(vcx.core.listing().name(o.item));
             let hint = match self.pic(&vcx.read(), o.item) {
                 _ if o.count > 1 => tf!("plat.stack_hint", k(Action::Interact), k(Action::Tag), k(Action::PickUp)),
                 Pic::Critter(_) => tf!("plat.critter_hint", k(Action::Tag)),

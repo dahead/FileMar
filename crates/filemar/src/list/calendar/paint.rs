@@ -33,13 +33,14 @@ impl Calendar {
         cx: &mut Context<FileList>,
     ) {
         let whole = super::super::geom::Rect::from_bounds(bounds);
-        (vcx.core.body, vcx.core.origin) = (whole, whole.min);
+        vcx.core.viewport_mut().set_body(whole);
+        vcx.core.viewport_mut().set_origin(whole.min);
         self.area = whole.shrink2(v2(ts::MARGIN, ts::MARGIN));
         self.sync(vcx, cx);
         self.sync_items(vcx);
-        let colors = CalendarColors::new(vcx.core.palette);
+        let colors = CalendarColors::new(vcx.core.palette());
         let pointer = V2::from_point(window.mouse_position());
-        vcx.core.pointer.pos = pointer;
+        vcx.core.pointer_mut().pos = pointer;
         let over = hitbox.is_hovered(window);
         let old_tip = self.tip_spot(&vcx.read()).map(|t| t.1);
         let chart = self.list_place();
@@ -112,7 +113,7 @@ impl Calendar {
                     } else if inside(hovered, day) {
                         pt.stroke(r, ts::RADIUS, 1.0, colors.hover);
                     }
-                    if vcx.core.keyboard_focus && self.cursor == Some(day) {
+                    if vcx.core.viewport().keyboard_focus() && self.cursor == Some(day) {
                         let ring = r.shrink2(v2(-ts::OUTLINE, -ts::OUTLINE));
                         pt.stroke(ring, ts::RADIUS + ts::OUTLINE, ts::OUTLINE, colors.cursor);
                     }

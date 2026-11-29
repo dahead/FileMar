@@ -149,7 +149,7 @@ impl Space {
             ring.push(first);
             if selected || (h.node != NONE && self.drop == Some(h.node)) {
                 pt.polyline(&ring, ts::OUTLINE, colors.selected);
-            } else if vcx.core.keyboard_focus && self.cursor == Some(h.node) {
+            } else if vcx.core.viewport().keyboard_focus() && self.cursor == Some(h.node) {
                 pt.polyline(&ring, 1.0, colors.focus_ring);
             }
             if h.node == NONE {
