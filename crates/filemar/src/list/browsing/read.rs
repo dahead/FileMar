@@ -32,10 +32,10 @@ impl FileList {
                 Msg::Complete { listing, order, sort, folders } => {
                     let old = self.set_listing(std::sync::Arc::new(listing));
                     if let Some(paths) = self.browsing.loader_mut().and_then(Loader::take_paths) {
-                        self.tagged = paths;
+                        self.annotations.virtual_items_mut().set_paths(paths);
                     }
                     if let Some(entries) = self.browsing.loader_mut().and_then(Loader::take_trash) {
-                        self.trash = entries;
+                        self.annotations.virtual_items_mut().set_trash(entries);
                     }
                     if let Some((result, shown)) = self.browsing.loader_mut().and_then(Loader::take_compared) {
                         self.annotations.compared_mut().set(result, shown);
@@ -60,12 +60,12 @@ impl FileList {
                 // Like the paths below: the old entries stay with the old items until the new listing comes.
                 Msg::Trash(entries) => match held(&mut self.browsing) {
                     Some(loader) => loader.hold_trash(entries),
-                    None => self.trash = entries,
+                    None => self.annotations.virtual_items_mut().set_trash(entries),
                 },
                 // A re-read keeps the old items on screen until its listing comes: the paths wait for it.
                 Msg::Tagged(paths) => match held(&mut self.browsing) {
                     Some(loader) => loader.hold_paths(paths),
-                    None => self.tagged = paths,
+                    None => self.annotations.virtual_items_mut().set_paths(paths),
                 },
                 // Its indices are the re-read's items: they wait for its listing like the paths.
                 Msg::Compared(result, shown) => match held(&mut self.browsing) {

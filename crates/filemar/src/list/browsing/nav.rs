@@ -11,7 +11,6 @@ use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;
 use crate::watch::{Changed, FolderWatch, Listener};
 use filemar_fs::listing::Change;
-use filemar_fs::listing::ItemVec;
 use gpui::Context;
 use std::path::PathBuf;
 
@@ -52,7 +51,7 @@ impl FileList {
         *self.core.sel_mut() = Default::default();
         // Not stashed (still loading, an error): the result and the paths go now.
         drop(self.annotations.compared_mut().take());
-        self.tagged = ItemVec::new();
+        drop(self.annotations.virtual_items_mut().take_paths());
         // A read of the folder shown so far (a first load the stash skipped, or a reload) belongs to that folder:
         // dropping it cancels it, so none of its batches reach the next folder's items.
         self.browsing.leave();
@@ -68,7 +67,7 @@ impl FileList {
             *self.core.sel_mut() = snapshot.sel;
             self.browsing.set_disk(snapshot.disk);
             *self.annotations.compared_mut() = snapshot.compared;
-            self.tagged = snapshot.tagged;
+            self.annotations.virtual_items_mut().set_paths(snapshot.tagged);
             self.core.viewport_mut().scroll_mut().reset_to = Some(snapshot.scroll);
             if snapshot.sort != self.core.shown().sort() || snapshot.folders != self.core.shown().folders() {
                 self.resort();
@@ -123,7 +122,7 @@ impl FileList {
             scroll: self.core.viewport().scroll().offset,
             disk: self.browsing.disk(),
             compared,
-            tagged: std::mem::take(&mut self.tagged),
+            tagged: self.annotations.virtual_items_mut().take_paths(),
             stashed: std::time::Instant::now(),
         };
         self.browsing.keep(snapshot);

@@ -29,13 +29,11 @@ use std::path::PathBuf;
 
 #[derive(Clone, Copy)]
 pub(super) struct ListInfo<'a> {
-    trash: &'a ItemVec<TrashEntry>,
-    tagged: &'a ItemVec<LocalPath>,
     /// The search box and the search results.
     finding: &'a Finding,
     colors: &'a colors::FolderColorMap,
     tags: &'a tags::ItemTags,
-    /// Folder sizes, media facts, the marks, the compare view and the place's facts.
+    /// Folder sizes, media facts, the marks, the compare view, the place's facts and the virtual places' items.
     annotations: &'a Annotations,
     /// The read, its error and message, the free space.
     browsing: &'a Browsing,
@@ -58,8 +56,6 @@ impl FileList {
 macro_rules! list_info {
     ($list:expr) => {
         $crate::list::list_info::ListInfo::new(
-            &$list.trash,
-            &$list.tagged,
             &$list.finding,
             &$list.colors,
             &$list.tags,
@@ -77,8 +73,6 @@ impl<'a> ListInfo<'a> {
     #[allow(clippy::too_many_arguments, reason = "the constructor takes each of the list's read-only facts once")]
     #[inline]
     pub(super) fn new(
-        trash: &'a ItemVec<TrashEntry>,
-        tagged: &'a ItemVec<LocalPath>,
         finding: &'a Finding,
         colors: &'a colors::FolderColorMap,
         tags: &'a tags::ItemTags,
@@ -88,7 +82,7 @@ impl<'a> ListInfo<'a> {
         look: &'a look::LookState,
         index: IndexStamp,
     ) -> Self {
-        ListInfo { trash, tagged, finding, colors, tags, annotations, browsing, type_ahead, look, index }
+        ListInfo { finding, colors, tags, annotations, browsing, type_ahead, look, index }
     }
 
     #[inline]
@@ -106,14 +100,12 @@ impl<'a> ListInfo<'a> {
 
     /// The trash entry of item `i` (only while the trash is shown).
     pub(super) fn trash_entry(&self, core: &ListCore, i: ItemIx) -> Option<&'a TrashEntry> {
-        if self.trash.is_empty() || !core.place().kind().is_trash() { None } else { self.trash.get(i) }
+        self.annotations.virtual_items().trash_entry(core, i)
     }
 
     /// The real path of item `i` of a tag view or a compare view.
     pub(super) fn tagged_path(&self, core: &ListCore, i: ItemIx) -> Option<&'a LocalPath> {
-        let many_folders =
-            *core.place().kind() == filemar_fs::path::PlaceKind::Tag || core.place().kind().compare_job().is_some();
-        if self.tagged.is_empty() || !many_folders { None } else { self.tagged.get(i) }
+        self.annotations.virtual_items().tagged_path(core, i)
     }
 
     /// Full path of item `i`: search hits lie in subfolders.

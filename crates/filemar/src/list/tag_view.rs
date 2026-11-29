@@ -35,6 +35,6 @@ impl FileList {
 
     /// The real paths of every item of a tag view (its tags are read from them).
     pub(super) fn all_tagged_items(&self) -> Vec<ItemIx> {
-        self.core.listing().ixs().take(self.tagged.len()).collect()
+        self.core.listing().ixs().take(self.annotations.virtual_items().path_count()).collect()
     }
 }

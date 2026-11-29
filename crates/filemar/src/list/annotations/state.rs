@@ -5,6 +5,7 @@ use super::compared::ComparedView;
 use super::cut::CutMarks;
 use super::facts::ItemFacts;
 use super::places::PlaceItems;
+use super::virtual_items::VirtualItems;
 use crate::list::core::Content;
 use crate::network::NetHandle;
 use filemar_fs::listing::Listing;
@@ -23,6 +24,8 @@ pub(in crate::list) struct Annotations {
     compared: ComparedView,
     /// The place's labels, the unreachable drives and the cloud state.
     places: PlaceItems,
+    /// The trash's entries and the real paths of the views over many folders.
+    virtual_items: VirtualItems,
 }
 
 impl Annotations {
@@ -33,6 +36,7 @@ impl Annotations {
             compare: CompareMarks::default(),
             compared: ComparedView::default(),
             places: PlaceItems::new(locations, net),
+            virtual_items: VirtualItems::new(),
         }
     }
 
@@ -74,6 +78,14 @@ impl Annotations {
 
     pub(in crate::list) fn places_mut(&mut self) -> &mut PlaceItems {
         &mut self.places
+    }
+
+    pub(in crate::list) fn virtual_items(&self) -> &VirtualItems {
+        &self.virtual_items
+    }
+
+    pub(in crate::list) fn virtual_items_mut(&mut self) -> &mut VirtualItems {
+        &mut self.virtual_items
     }
 
     /// A read replaced the items `old` by the content's: the calculated folder sizes go over to the same names.

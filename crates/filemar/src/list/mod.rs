@@ -70,7 +70,6 @@ use crate::shared::Shared;
 use filemar_core::settings::ViewMode;
 use filemar_fs::listing::SortOrder;
 use filemar_fs::listing::{ItemIx, ItemVec};
-use filemar_fs::path::LocalPath;
 use futures::StreamExt as _;
 use gpui::{Context, FocusHandle, Task};
 use loader::Wake;
@@ -85,10 +84,6 @@ pub(crate) struct FileList {
     core: core::ListCore,
     /// The views left since the last paint, one bit each (`view.rs`).
     left: u16,
-    /// In the trash: each item's id, original place and real path, by item index (from its last read).
-    trash: ItemVec<filemar_platform::TrashEntry>,
-    /// In a tag view or a compare view: each item's real path, by item index (from its last read).
-    tagged: ItemVec<LocalPath>,
     /// "Group by" (the folder's look) and the groups of the shown items (`grouping/`).
     grouping: grouping::Grouping,
     /// Zoom and columns of the shown folder's look (`look.rs`).
@@ -96,7 +91,8 @@ pub(crate) struct FileList {
     /// The read of the folder, its status, the cache of recently shown folders (`browsing/`).
     browsing: browsing::Browsing,
     /// What the list knows about its items beside the listing: folder sizes, media facts, the cut and compare
-    /// marks, the compare view, the place's labels, unreachable drives and cloud state (`annotations/`).
+    /// marks, the compare view, the place's labels, unreachable drives and cloud state, the trash entries and the
+    /// real paths of the views over many folders (`annotations/`).
     annotations: annotations::Annotations,
     /// Start renaming the reselected item (a new folder or file).
     rename_after_reselect: bool,
@@ -164,8 +160,6 @@ impl FileList {
                 cx.focus_handle(),
             ),
             left: 0,
-            trash: ItemVec::new(),
-            tagged: ItemVec::new(),
             grouping: grouping::Grouping::new(defaults.group_by),
             look: look::LookState::new(defaults),
             browsing: browsing::Browsing::new(),

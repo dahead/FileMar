@@ -3,7 +3,9 @@
 //! sizes, media dimensions and durations), the clipboard's cut items (`CutMarks`), the marks of "Compare the two
 //! lists" (`CompareMarks`), the result a compare view shows with its checksums (`ComparedView`), and what the place
 //! and the network say about the items (`PlaceItems`: the drives' labels in This PC, unreachable network drives,
-//! whether the folder lies in a cloud folder with sync attributes). [`Annotations`]
+//! whether the folder lies in a cloud folder with sync attributes), and the items' facts of the virtual places read with
+//! them (`VirtualItems`: the trash's entries, the real paths of a tag view's or a compare view's items).
+//! [`Annotations`]
 //! holds the parts and routes the changes that concern several of them (a read replaced the items, the memory budget
 //! dropped them); the list's operations that need other parts as well (the shown items, the painted rows, the item
 //! paths, a new sort, the selection) are in `folder_sizes.rs`, `media.rs`, `cut.rs`, `compare.rs` and
@@ -20,6 +22,7 @@ mod media;
 mod places;
 mod state;
 mod unreachable;
+mod virtual_items;
 
 pub(crate) use compare::color as mark_color;
 pub(in crate::list) use compare::{badge, bar, mark_text};
