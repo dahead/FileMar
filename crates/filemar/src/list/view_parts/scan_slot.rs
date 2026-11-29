@@ -36,6 +36,11 @@ impl<M, J> ScanSlot<M, J> {
         (self.root, self.model, self.stale) = (Some(folder), None, false);
     }
 
+    /// The folder is taken anew at the next sync (the model stays until then).
+    pub(in crate::list) fn forget_root(&mut self) {
+        self.root = None;
+    }
+
     pub(in crate::list) fn model(&self) -> Option<&Arc<M>> {
         self.model.as_ref()
     }

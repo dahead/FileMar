@@ -59,7 +59,7 @@ impl Metro {
     /// changed).
     pub(super) fn sync_states(&mut self, vcx: &ViewMut<'_>, cx: &gpui::App) {
         let (shared, mt) = (Shared::get(cx), &mut *self);
-        let (Some(anchor), Some(tree), trees) = (mt.anchor.as_deref(), mt.tree.as_deref(), mt.trees) else { return };
+        let (Some(anchor), Some(tree), trees) = (mt.slot.root(), mt.slot.get(), mt.slot.arrivals()) else { return };
         let s = &mut mt.states;
         let cut = cx.try_global::<CutMark>();
         let key = (cut.map_or(0, |c| c.version), trees);
@@ -102,7 +102,7 @@ impl Metro {
 
     /// Finds the search's matches again when its text, the tree or the layout changed.
     fn sync_search(&mut self, vcx: &ViewMut<'_>) {
-        let key = Some((self.trees, self.layouts));
+        let key = Some((self.slot.arrivals(), self.plan.layouts()));
         let query = vcx.beam_query();
         let sr = &self.search;
         let same = match query {
@@ -118,7 +118,7 @@ impl Metro {
         sr.text.clear();
         sr.marks.clear();
         sr.stations.clear();
-        if let (Some((text, prefix)), Some(tree)) = (query, self.tree.as_deref()) {
+        if let (Some((text, prefix)), Some(tree)) = (query, self.slot.get()) {
             sr.text.push_str(&text);
             let filter = if prefix { None } else { TextFilter::new(&text) };
             let matches = |lower: &str| {
@@ -146,7 +146,7 @@ impl Metro {
 
     /// The matching stations in the map's order: depth first from the top, children in their order.
     fn rank_matches(&self, sr: &mut Search) {
-        let stations = &self.map.stations;
+        let stations = &self.plan.map().stations;
         sr.rank.clear();
         sr.rank.resize(stations.len(), 0);
         let mut stack = vec![0u32];
@@ -194,7 +194,7 @@ impl Metro {
 
     /// Whether node `node` carries the scan's flag `flag`.
     pub(super) fn flag(&self, node: u32, flag: u8) -> bool {
-        let tree = self.tree.as_deref();
+        let tree = self.slot.get();
         tree.and_then(|t| t.nodes().get(node as usize)).is_some_and(|n| n.flags & flag != 0)
     }
 
@@ -222,10 +222,10 @@ impl Metro {
     /// order, wrapping around: it is selected and scrolled into view.
     pub(in crate::list) fn go_to_match(&mut self, vcx: &mut ViewMut<'_>, forward: bool, cx: &mut Context<FileList>) {
         let sr = &self.search;
-        if sr.stations.is_empty() || sr.rank.len() != self.map.stations.len() {
+        if sr.stations.is_empty() || sr.rank.len() != self.plan.map().stations.len() {
             return;
         }
-        let current = self.cursor_station().or(self.here).unwrap_or(0);
+        let current = self.cursor_station().or(self.plan.here()).unwrap_or(0);
         let at = sr.rank[current as usize];
         // The matching stations are in the map's order already.
         let target = if forward {

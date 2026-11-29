@@ -23,7 +23,7 @@ impl Metro {
         if vcx.core.mode() != ViewMode::Metro {
             return;
         }
-        let (Some(anchor), Some(tree)) = (self.anchor.as_deref(), self.tree.clone()) else {
+        let (Some(anchor), Some(tree)) = (self.slot.root(), self.slot.model().cloned()) else {
             return;
         };
         let Some(node) = Self::node_of(&tree, anchor, vcx.core.folder()) else { return };
@@ -44,29 +44,21 @@ impl Metro {
     /// Replacing a tree of the same anchor finds its folders again: the stations, the unfolded, picked and focused
     /// folders and "YOU" of the last layout then name the new tree's nodes (gone ones none).
     pub(super) fn swap_tree(&mut self, tree: Arc<Tree>, tags: Option<NodeTags>) {
-        self.trees += 1;
-        let Some(old) = self.tree.replace(tree.clone()) else {
-            self.carried = false;
+        let old = self.slot.model().cloned();
+        self.slot.put_model(tree.clone());
+        let Some(old) = old else {
+            self.travel.set_carried(false);
             self.set_node_tags(tags.unwrap_or_default());
             return;
         };
         let map = remap(&old, &tree);
         let node = |n: u32| map.get(n as usize).copied().unwrap_or(NONE);
-        for st in &mut self.map.stations {
-            st.node = node(st.node);
-        }
-        let keep = |list: &mut Vec<u32>| {
-            list.iter_mut().for_each(|n| *n = node(*n));
-            list.retain(|&n| n != NONE);
-        };
-        keep(&mut self.unfolded);
-        keep(&mut self.picked);
-        self.cursor = self.cursor.map(node).filter(|&n| n != NONE);
-        self.tip = self.tip.map(|(r, n)| (r, node(n))).filter(|t| t.1 != NONE);
-        if let Some(built) = &mut self.built {
-            built.2 = built.2.map(node).filter(|&n| n != NONE);
-        }
-        self.carried = true;
+        self.plan.remap(node);
+        self.stations.remap_picked(node);
+        self.picks.set_cursor(self.picks.cursor().map(node).filter(|&n| n != NONE));
+        let tip = self.hover.tip().map(|(r, n)| (r, node(n))).filter(|t| t.1 != NONE);
+        self.hover.set(self.hover.hovered(), tip);
+        self.travel.set_carried(true);
         let tags = tags.unwrap_or_else(|| {
             let old = self.node_tags();
             let mut tags: NodeTags =

@@ -33,6 +33,14 @@ impl<S: Copy + PartialEq, P> DropState<S, P> {
         self.press.is_some()
     }
 
+    pub(in crate::list) fn press(&self) -> Option<&P> {
+        self.press.as_ref()
+    }
+
+    pub(in crate::list) fn press_mut(&mut self) -> Option<&mut P> {
+        self.press.as_mut()
+    }
+
     pub(in crate::list) fn set_press(&mut self, press: Option<P>) {
         self.press = press;
     }

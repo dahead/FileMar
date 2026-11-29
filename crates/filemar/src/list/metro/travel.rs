@@ -123,32 +123,67 @@ impl Glide {
     }
 }
 
+/// The change from the last layout to this one and its eased progress in this frame (1: done), and whether the tree
+/// changed under the map (the same anchor read again or changed by the watcher): the next layout then glides from
+/// the old one instead of fitting a new map.
+pub(super) struct Travel {
+    glide: Option<Glide>,
+    t: f32,
+    carried: bool,
+}
+
+impl Default for Travel {
+    fn default() -> Self {
+        Self { glide: None, t: 0.0, carried: false }
+    }
+}
+
+impl Travel {
+    pub(super) fn set_glide(&mut self, glide: Option<Glide>) {
+        self.glide = glide;
+    }
+
+    /// Whether the tree changed under the map since the last layout; it is forgotten.
+    pub(super) fn take_carried(&mut self) -> bool {
+        std::mem::take(&mut self.carried)
+    }
+
+    pub(super) fn set_carried(&mut self, carried: bool) {
+        self.carried = carried;
+    }
+
+    /// Another anchor: no glide, nothing carried.
+    pub(super) fn reset(&mut self) {
+        (self.glide, self.carried) = (None, false);
+    }
+}
+
 impl Metro {
     /// Brings the change's progress to `now`; returns whether it still moves.
     pub(super) fn glide_to(&mut self, now: f64) -> bool {
-        let Some(g) = &self.glide else {
-            self.t = 1.0;
+        let Some(g) = &self.travel.glide else {
+            self.travel.t = 1.0;
             return false;
         };
-        self.t = g.progress(now);
-        if self.t >= 1.0 {
-            self.glide = None;
+        self.travel.t = g.progress(now);
+        if self.travel.t >= 1.0 {
+            self.travel.glide = None;
         }
-        self.glide.is_some()
+        self.travel.glide.is_some()
     }
 
     /// Whether "YOU" is on its way to its station.
     pub(super) fn travelling(&self) -> bool {
-        self.glide.as_ref().is_some_and(|g| g.way.len() >= 2) && self.t < 1.0
+        self.travel.glide.as_ref().is_some_and(|g| g.way.len() >= 2) && self.travel.t < 1.0
     }
 
     /// Layout point of station `s` in this frame.
     pub(super) fn spot(&self, s: u32) -> (f32, f32) {
-        let st = &self.map.stations[s as usize];
-        match &self.glide {
-            Some(g) if self.t < 1.0 => {
+        let st = self.plan.map().stations[s as usize];
+        match &self.travel.glide {
+            Some(g) if self.travel.t < 1.0 => {
                 let (d, b) = g.from[s as usize];
-                (d + (st.d - d) * self.t, b + (st.b - b) * self.t)
+                (d + (st.d - d) * self.travel.t, b + (st.b - b) * self.travel.t)
             }
             _ => (st.d, st.b),
         }
@@ -156,8 +191,8 @@ impl Metro {
 
     /// The size of station `s` in this frame as a share of its full size (a new one grows).
     pub(super) fn growth(&self, s: u32) -> f32 {
-        match &self.glide {
-            Some(g) if self.t < 1.0 && g.grows.get(s as usize).copied().unwrap_or(false) => self.t,
+        match &self.travel.glide {
+            Some(g) if self.travel.t < 1.0 && g.grows.get(s as usize).copied().unwrap_or(false) => self.travel.t,
             _ => 1.0,
         }
     }
@@ -165,11 +200,11 @@ impl Metro {
     /// The shrinking stations of this frame, with the screen point their line comes from and their share of their
     /// full size.
     pub(super) fn ghosts(&self) -> impl Iterator<Item = (&Ghost, V2, f32)> + '_ {
-        let ghosts = match &self.glide {
-            Some(g) if self.t < 1.0 => g.ghosts.as_slice(),
+        let ghosts = match &self.travel.glide {
+            Some(g) if self.travel.t < 1.0 => g.ghosts.as_slice(),
             _ => &[],
         };
-        ghosts.iter().map(|g| (g, self.waypoint(&g.from), 1.0 - self.t))
+        ghosts.iter().map(|g| (g, self.waypoint(&g.from), 1.0 - self.travel.t))
     }
 
     fn waypoint(&self, w: &Waypoint) -> V2 {
@@ -181,12 +216,14 @@ impl Metro {
 
     /// Where "YOU" stands on screen in this frame: on its way, else at its station.
     pub(super) fn you_screen(&self) -> Option<V2> {
-        let here = self.here?;
-        let Some(g) = self.glide.as_ref().filter(|_| self.travelling()) else { return Some(self.station_screen(here)) };
+        let here = self.plan.here()?;
+        let Some(g) = self.travel.glide.as_ref().filter(|_| self.travelling()) else {
+            return Some(self.station_screen(here));
+        };
         let point = |w: &Waypoint| self.waypoint(w);
         let length = |a: V2, b: V2| ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt();
         let total: f32 = g.way.windows(2).map(|w| length(point(&w[0]), point(&w[1]))).sum();
-        let mut left = total * self.t;
+        let mut left = total * self.travel.t;
         for w in g.way.windows(2) {
             let (a, b) = (point(&w[0]), point(&w[1]));
             let l = length(a, b);

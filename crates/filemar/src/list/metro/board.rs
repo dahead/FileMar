@@ -15,6 +15,7 @@ use super::super::layout::Layout;
 use super::super::paint::IconCtx;
 use super::super::text::{Painter, Size, faded};
 use super::super::{FileList, scroll};
+use super::paint::MapFrame;
 use crate::icons::Icons;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
@@ -46,9 +47,26 @@ pub(super) struct Board {
     pub(crate) pressed: bool,
     /// The keyboard is on the board (Tab), not on the map.
     pub(crate) focus: bool,
+    /// The whole view (map and board) in window coordinates.
+    whole: Rect,
+    /// What the map painted leaves for the board, which the list paints after it.
+    frame: Option<MapFrame>,
 }
 
 impl Board {
+    pub(super) fn whole(&self) -> Rect {
+        self.whole
+    }
+
+    pub(super) fn set_whole(&mut self, whole: Rect) {
+        self.whole = whole;
+    }
+
+    /// The map was painted: the board is painted after it with what it left.
+    pub(super) fn set_frame(&mut self, frame: MapFrame) {
+        self.frame = Some(frame);
+    }
+
     /// The pointer belongs to the board (a press on it or on its divider is held).
     pub(super) fn busy(&self) -> bool {
         self.pressed || self.resize.is_some()
@@ -102,7 +120,7 @@ impl FileList {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(frame) = self.views.metro.frame.take() else { return };
+        let Some(frame) = self.views.metro.board.frame.take() else { return };
         let stripes = Shared::get(cx).settings().alternating_rows;
         let pointer = V2::from_point(window.mouse_position());
         let over = hitbox.is_hovered(window);
@@ -223,8 +241,8 @@ impl FileList {
             return false;
         }
         let mt = &mut *self.views.metro;
-        mt.picked.clear();
-        mt.hovered = None;
+        mt.stations.clear_picked();
+        mt.hover.set_hovered(None);
         mt.board.focus = true;
         mt.board.pressed = e.button == MouseButton::Left;
         self.mouse_down(e.button, p, e.modifiers, e.click_count, window, cx);
@@ -252,7 +270,7 @@ impl FileList {
             return true;
         }
         if over && (b.rect.is_some_and(|r| r.contains(p)) || on_divider) {
-            if self.views.metro.hovered.take().is_some() {
+            if self.views.metro.hover.take_hovered().is_some() {
                 cx.notify();
             }
             self.mouse_move(p, false, e.modifiers, cx);

@@ -37,11 +37,11 @@ impl Metro {
         counts: &mut Vec<(Rect, u32)>,
     ) {
         let z = self.camera.zoom;
-        let view = self.area.shrink2(v2(-CULL, -CULL));
+        let view = self.counts.area().shrink2(v2(-CULL, -CULL));
         let names = z >= tm::LABEL_ZOOM_MIN;
         let horizontal = self.orientation() == Orientation::LeftRight;
         let max = if horizontal { tm::LABEL_MAX_HORIZONTAL } else { tm::LABEL_MAX };
-        let tree = self.tree.as_deref();
+        let tree = self.slot.get();
         let travelling = self.travelling();
         let focus = self.cursor_station().filter(|_| vcx.core.viewport().keyboard_focus() && !self.board.focus);
         for (g, _, share) in self.ghosts() {
@@ -52,7 +52,7 @@ impl Metro {
                 pt.outlined(shape, r, faded(c.station, share), tm::STOP_RING * z * share, faded(c.line(g.line), share));
             }
         }
-        for (s, st) in self.map.stations.iter().enumerate() {
+        for (s, st) in self.plan.map().stations.iter().enumerate() {
             let s = s as u32;
             let p = self.station_screen(s);
             if !view.contains(p) {
@@ -60,15 +60,15 @@ impl Metro {
             }
             let top = st.kind == StationKind::Top;
             // While "YOU" travels, its station waits as a plain one.
-            let here = self.here == Some(s) && !travelling;
+            let here = self.plan.here() == Some(s) && !travelling;
             let grown = self.growth(s);
             let r = self.station_radius(s) * grown;
             let alpha = (if top { 1.0 } else { self.alpha(st.node) }) * grown;
             let shape = Rect::from_center_size(p, v2(2.0 * r, 2.0 * r));
             let ring = if top { c.ink } else { c.line_in(st.line, self.color(st.node)) };
-            if self.drop == Some(s) {
+            if self.drops.is_drop(s) {
                 pt.circle_filled(p, r * tm::HOVER_HALO, faded(c.selected, DROP_ALPHA));
-            } else if self.hovered == Some(s) && !here {
+            } else if self.hover.is_hovered(s) && !here {
                 pt.circle_filled(p, r * tm::HOVER_HALO, faded(ring, tm::HOVER_ALPHA));
             }
             let selected = self.selected(vcx, s);
@@ -123,7 +123,7 @@ impl Metro {
             }
         }
         if travelling && let Some(p) = self.you_screen() {
-            let r = self.here.map_or(0.0, |s| self.station_radius(s));
+            let r = self.plan.here().map_or(0.0, |s| self.station_radius(s));
             self.paint_you(pt, c, p, r, false);
         }
         self.paint_tag(pt, c);
@@ -179,7 +179,7 @@ impl Metro {
 
     /// The top station's name: the anchor's folder name, a drive's root as its path.
     pub(super) fn top_name(&self) -> &str {
-        let Some(anchor) = self.anchor.as_deref() else { return "" };
+        let Some(anchor) = self.slot.root() else { return "" };
         anchor.file_name().unwrap_or(anchor.as_os_str()).to_str().unwrap_or("")
     }
 
@@ -191,7 +191,7 @@ impl Metro {
 
     /// The "YOU" tag above the tab's station, pointing down at it.
     fn paint_tag(&self, pt: &mut Painter, c: &MetroColors) {
-        let (Some(s), Some(p)) = (self.here, self.you_screen()) else { return };
+        let (Some(s), Some(p)) = (self.plan.here(), self.you_screen()) else { return };
         let r = self.station_radius(s);
         let line = pt.shape(t("metro.you"), Size::Map, c.you_text);
         let size = v2(f32::from(line.width()) + 2.0 * tm::YOU_PAD, pt.line_height(Size::Map) + tm::YOU_PAD);

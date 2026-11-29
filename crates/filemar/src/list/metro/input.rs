@@ -21,24 +21,12 @@ const PIXELS_PER_NOTCH: f32 = 50.0;
 
 /// The left button held down on the map.
 #[derive(Clone, Copy)]
-struct Press {
+pub(super) struct Press {
     last: V2,
     /// Pointer travel since the press (pixels).
     moved: f32,
     /// Pressed on the free ground without Ctrl: a click there lets the selection go.
     clears: bool,
-}
-
-#[derive(Default)]
-pub(super) struct InputState {
-    press: Option<Press>,
-}
-
-impl InputState {
-    /// Where the left button went down, while it is held.
-    pub(super) fn pressed(&self) -> Option<V2> {
-        self.press.map(|p| p.last)
-    }
 }
 
 impl Metro {
@@ -58,7 +46,7 @@ impl Metro {
             return cx.notify();
         }
         let station = self.station_at(p);
-        let path = station.and_then(|s| self.path(self.map.stations[s as usize].node));
+        let path = station.and_then(|s| self.path(self.plan.map().stations[s as usize].node));
         match (e.button, station) {
             (MouseButton::Left, _) if e.click_count == 2 => {
                 if let Some(path) = path.filter(|_| !command && !mods.shift) {
@@ -70,7 +58,7 @@ impl Metro {
                     self.select(vcx, s, command, mods.shift);
                 }
                 let clears = station.is_none() && !command;
-                self.input.press = Some(Press { last: p, moved: 0.0, clears });
+                self.drops.set_press(Some(Press { last: p, moved: 0.0, clears }));
             }
             (MouseButton::Middle, _) => {
                 if let Some(path) = path {
@@ -81,7 +69,7 @@ impl Metro {
                 if !self.selected(&vcx.read(), s) {
                     self.select(vcx, s, false, false);
                 }
-                self.cursor = Some(self.map.stations[s as usize].node);
+                self.picks.set_cursor(Some(self.plan.map().stations[s as usize].node));
                 cx.emit(ListEvent::ContextMenu(p.to_point()));
             }
             (MouseButton::Right, None) => {
@@ -96,10 +84,10 @@ impl Metro {
     fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
         vcx.core.pointer_mut().pos = p;
-        let Some(press) = self.input.press.as_mut() else {
+        let Some(press) = self.drops.press_mut() else {
             let hovered = if over { self.station_at(p) } else { None };
-            if hovered != self.hovered {
-                self.hovered = hovered;
+            if hovered != self.hover.hovered() {
+                self.hover.set_hovered(hovered);
                 cx.notify();
             } else if hovered.is_some() {
                 // The tooltip waits for the pointer to rest.
@@ -108,7 +96,7 @@ impl Metro {
             return;
         };
         if e.pressed_button != Some(MouseButton::Left) {
-            self.input.press = None;
+            self.drops.set_press(None);
             return;
         }
         let d = p - press.last;
@@ -124,7 +112,7 @@ impl Metro {
 
     /// The left button went up at `p`: a click on the free ground lets the selection go.
     fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
-        let Some(press) = self.input.press.take() else { return };
+        let Some(press) = self.drops.take_press() else { return };
         if press.clears && press.moved < tm::DRAG_THRESHOLD {
             self.clear_selection(vcx);
             cx.notify();

@@ -87,11 +87,11 @@ impl Metro {
 
     /// The station a key moves the focus to (without a focused station on the map: "YOU", else the top).
     fn step(&self, step: Step) -> Option<u32> {
-        let map = &self.map;
+        let map = self.plan.map();
         if map.stations.is_empty() {
             return None;
         }
-        let Some(cur) = self.cursor_station() else { return Some(self.here.unwrap_or(0)) };
+        let Some(cur) = self.cursor_station() else { return Some(self.plan.here().unwrap_or(0)) };
         let st = map.stations[cur as usize];
         let siblings = map.stations.get(st.parent as usize).map_or(0..0, |p| p.children());
         let found = match step {
@@ -114,11 +114,11 @@ impl Metro {
 
     /// Moves the focus to station `s` from the keyboard: it alone is selected, Shift adds it, Ctrl only focuses it.
     pub(super) fn key_go(&mut self, vcx: &mut ViewMut<'_>, s: u32, m: Modifiers, cx: &mut Context<FileList>) {
-        if self.map.stations[s as usize].node == NONE {
+        if self.plan.map().stations[s as usize].node == NONE {
             return; // its folder is gone, the next paint builds the map without it
         }
         if m.control || m.platform {
-            self.cursor = Some(self.map.stations[s as usize].node);
+            self.picks.set_cursor(Some(self.plan.map().stations[s as usize].node));
         } else {
             self.select(vcx, s, false, m.shift);
         }
@@ -136,9 +136,9 @@ impl Metro {
         skip_current: bool,
         cx: &mut Context<FileList>,
     ) {
-        let Some(tree) = self.tree.clone() else { return };
+        let Some(tree) = self.slot.model().cloned() else { return };
         self.sync_items(vcx);
-        let map = &self.map;
+        let map = self.plan.map();
         let n = map.stations.len() as u32;
         if n == 0 {
             return;

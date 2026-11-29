@@ -17,7 +17,7 @@ impl ListView for Metro {
         self.entered();
     }
 
-    /// Paints the map beside the board's place and leaves what the board needs in [`Metro::frame`].
+    /// Paints the map beside the board's place and leaves what the board needs in the board.
     fn paint(
         &mut self,
         vcx: &mut ViewMut<'_>,
@@ -29,7 +29,8 @@ impl ListView for Metro {
     ) {
         let whole = Rect::from_bounds(b);
         let area = self.board.split(whole, Shared::get(cx).settings().metro_board_width);
-        self.frame = Some(self.paint_map(vcx, (whole, area), &h, w, cx));
+        let frame = self.paint_map(vcx, (whole, area), &h, w, cx);
+        self.board.set_frame(frame);
     }
 
     fn key_down(
@@ -83,12 +84,12 @@ impl ListView for Metro {
 
     /// The top left corner of the map and the board together.
     fn origin(&self, _: &ViewRead<'_>) -> (f32, f32) {
-        (self.whole.left(), self.whole.top())
+        (self.board.whole().left(), self.board.whole().top())
     }
 
     /// The station under the pointer: its circle on screen and its node.
     fn tip(&self, _: &ViewRead<'_>) -> Option<ViewTip> {
-        let (rect, node) = self.tip?;
+        let (rect, node) = self.hover.tip()?;
         Some(ViewTip { rect, id: ("metro_tip", node as usize), text: SharedString::from(self.tip_text(node)) })
     }
 

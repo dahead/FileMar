@@ -1059,3 +1059,11 @@ Windows VM for the items marked (W).
     follows**; pick deeper nodes with Ctrl+click – **Copy path works on them**; drag files onto a folder bar –
     **highlighted, dropped there**; color a folder – **its bar colored**; search results in a space view – **a flat
     chart of the hits** (W).
+- Metro view (M7l): the map, its glides, the board:
+  - [ ] Metro on a folder – **the map fitted to the view, "YOU" at the tab's folder**; into a subfolder – **the map
+    glides, "YOU" moves**; click a "+n" – **the station unfolds**, Prune subfolders – **folds again**; turn the map
+    (vertical setting) – **fitted anew**; hover a station – **tooltip**; hover a board row – **its station lights**;
+    arrow keys – **the focus moves along the lines**; Tab – **onto the board**; Ctrl+click stations deeper down –
+    **picked, Copy path works**; drag files onto a station – **highlighted, dropped there**; F5 or a new subfolder
+    from another program – **the map glides to the new tree, picks and the focus kept**; drag the board's divider –
+    **resizes** (W).

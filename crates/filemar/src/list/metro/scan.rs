@@ -52,24 +52,24 @@ impl ScanState {
 impl Metro {
     /// Starts reading the tree below the anchor.
     pub(super) fn scan(&mut self, vcx: &mut ViewMut<'_>, local: bool, hidden: bool) {
-        self.scan.restart();
-        let Some(anchor) = self.anchor.clone() else { return };
+        self.slot.job_mut().restart();
+        let Some(anchor) = self.slot.root().map(Path::to_path_buf) else { return };
         if !local {
             if vcx.is_loading() {
-                self.scan.set_source(None);
+                self.slot.job_mut().set_source(None);
                 return;
             }
             let name = anchor.file_name().unwrap_or(anchor.as_os_str());
             let dirs = vcx.core.shown().view().iter().copied().filter(|&i| vcx.core.listing()[i].is_dir());
             let names: Vec<&OsStr> = dirs.map(|i| vcx.core.listing().os_name(i)).collect();
             let generation = vcx.built_stamp();
-            self.scan.set_source(Some(Source::List { generation }));
+            self.slot.job_mut().set_source(Some(Source::List { generation }));
             let tree = Arc::new(Tree::flat(name, names));
-            return self.receive_tree(self.scan.run(), anchor.clone(), tree, Vec::new());
+            return self.receive_tree(self.slot.job().run(), anchor.clone(), tree, Vec::new());
         }
-        let refreshes = self.refreshes;
-        self.scan.set_source(Some(Source::Disk { hidden, refreshes }));
-        let (run, control) = self.scan.start();
+        let refreshes = self.slot.refreshes();
+        self.slot.job_mut().set_source(Some(Source::Disk { hidden, refreshes }));
+        let (run, control) = self.slot.job_mut().start();
         let limits = Limits {
             levels: tm::SCAN_LEVELS,
             files_per_dir: 0,
@@ -95,10 +95,10 @@ impl Metro {
     /// A tree of scan `run` arrived with the tags of its folders; one of an older scan or for another anchor is
     /// dropped. It replaces the anchor's tree read before, if any, under the same map.
     pub(in crate::list) fn receive_tree(&mut self, run: u64, anchor: PathBuf, tree: Arc<Tree>, tags: NodeTags) {
-        if run != self.scan.run() || self.anchor.as_ref() != Some(&anchor) {
+        if run != self.slot.job().run() || self.slot.root() != Some(anchor.as_path()) {
             return;
         }
-        self.scan.finish();
+        self.slot.job_mut().finish();
         self.swap_tree(tree, Some(tags));
     }
 }

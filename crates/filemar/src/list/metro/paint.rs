@@ -42,12 +42,12 @@ impl Metro {
         window: &mut Window,
         cx: &mut Context<FileList>,
     ) -> MapFrame {
-        self.whole = whole;
+        self.board.set_whole(whole);
         let horizontal = !Shared::get(cx).settings().metro_vertical;
         vcx.core.viewport_mut().set_body(area);
         vcx.core.viewport_mut().set_origin(area.min);
-        let resized = self.area.size() != area.size();
-        self.area = area;
+        let resized = self.counts.area().size() != area.size();
+        self.counts.set_area(area);
         self.sync_anchor(vcx, cx);
         let orientation = if horizontal { Orientation::LeftRight } else { Orientation::TopDown };
         let mut colors = MetroColors::new(vcx.core.palette());
@@ -60,7 +60,7 @@ impl Metro {
         let travel = crate::anim::duration(tm::TRAVEL, Shared::get(cx).settings());
         let over = hitbox.is_hovered(window);
         let mut moving = false;
-        let old_tip = self.tip.map(|t| t.1);
+        let old_tip = self.hover.tip().map(|t| t.1);
         // The station's tooltip, or (on the board) that of a shortened name.
         let old_list_tip = vcx.core.pointer_mut().tip.take().map(|t| t.1);
         Icons::ensure(cx);
@@ -72,23 +72,24 @@ impl Metro {
             moving = self.glide_to(now);
             self.sync_items(vcx);
             self.sync_states(vcx, pt.cx);
-            if !self.map.stations.is_empty() {
-                if !self.placed {
+            if !self.plan.map().stations.is_empty() {
+                if !self.camera.placed {
                     self.fit();
-                    self.placed = true;
+                    self.camera.placed = true;
                 } else if resized {
                     self.clamp_pan();
                 }
                 self.show_here();
             }
-            let free = over && self.input.pressed().is_none() && !self.board.busy();
-            self.hovered = if free && area.contains(pointer) { self.station_at(pointer) } else { None };
-            self.tip = self.hovered.filter(|_| !moving).map(|s| {
+            let free = over && self.drops.press().is_none() && !self.board.busy();
+            let hovered = if free && area.contains(pointer) { self.station_at(pointer) } else { None };
+            let tip = hovered.filter(|_| !moving).map(|s| {
                 let r = self.station_radius(s);
                 let shape = Rect::from_center_size(self.station_screen(s), v2(2.0 * r, 2.0 * r));
-                (shape, self.map.stations[s as usize].node)
+                (shape, self.plan.map().stations[s as usize].node)
             });
-            let mut counts = std::mem::take(&mut self.counts);
+            self.hover.set(hovered, tip);
+            let mut counts = self.counts.take_hits();
             counts.clear();
             pt.clipped(area, |pt| {
                 pt.rect(area, 0.0, colors.ground);
@@ -99,14 +100,14 @@ impl Metro {
                     vcx.empty_message(pt, area);
                 }
             });
-            self.counts = counts;
+            self.counts.put_hits(counts);
         });
         MapFrame { colors, moving, old_tip, old_list_tip }
     }
 
     /// The station whose tooltip shows.
     pub(in crate::list) fn tip_node(&self) -> Option<u32> {
-        self.tip.map(|t| t.1)
+        self.hover.tip().map(|t| t.1)
     }
 
     /// Lays the map out when a new tree arrived, the orientation changed, "YOU" moved or a station unfolded or
@@ -114,44 +115,43 @@ impl Metro {
     /// the map) keep the camera and glide (over `travel` seconds from `now`). "YOU" moving lets the picked stations
     /// and the focus go.
     fn build(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, orientation: Orientation, now: f64, travel: f32) {
-        let (Some(anchor), Some(tree)) = (self.anchor.as_deref(), self.tree.clone()) else { return };
+        let (Some(anchor), Some(tree)) = (self.slot.root(), self.slot.model().cloned()) else { return };
         let node = Self::node_of(&tree, anchor, vcx.core.folder());
-        let key = (self.trees, orientation, node, self.folds);
-        if self.built == Some(key) {
+        let key = self.plan.key(self.slot.arrivals(), orientation, node);
+        let built = self.plan.built();
+        if built == Some(key) {
             return;
         }
-        let carried = std::mem::take(&mut self.carried);
-        let fresh = self.built.is_none_or(|b| b.1 != key.1 || (b.0 != key.0 && !carried));
-        let was_here = self.built.and_then(|b| b.2);
+        let carried = self.travel.take_carried();
+        let fresh = built.is_none_or(|b| b.1 != key.1 || (b.0 != key.0 && !carried));
+        let was_here = built.and_then(|b| b.2);
         let horizontal = orientation == Orientation::LeftRight;
-        if self.built.is_none_or(|b| (b.0, b.1) != (key.0, key.1)) {
+        if built.is_none_or(|b| (b.0, b.1) != (key.0, key.1)) {
             let max = if horizontal { tm::LABEL_MAX_HORIZONTAL } else { tm::LABEL_MAX };
-            self.labels.clear();
-            self.labels.extend(
+            let labels = self.plan.labels_mut();
+            labels.clear();
+            labels.extend(
                 (0..tree.nodes().len() as u32)
                     .map(|n| tree.name(n).chars().map(|c| pt.glyph_width(c, Size::Map)).sum::<f32>().min(max)),
             );
         }
         let m = tm::metrics(horizontal, pt.line_height(Size::Map));
-        let map = layout(&tree, &self.labels, node, &self.unfolded, orientation, &m);
-        let old = std::mem::replace(&mut self.map, map);
-        self.glide = if fresh {
+        let map = layout(&tree, self.plan.labels(), node, self.plan.unfolded(), orientation, &m);
+        let old = self.plan.set_map(key, map);
+        self.travel.set_glide(if fresh {
             None
         } else {
-            super::travel::Glide::between(&old, &self.map, &tree, (was_here, node), now, travel)
-        };
+            super::travel::Glide::between(&old, self.plan.map(), &tree, (was_here, node), now, travel)
+        });
         if !fresh && was_here != node {
-            self.picked.clear();
-            self.cursor = None;
+            self.stations.clear_picked();
+            self.picks.set_cursor(None);
         }
-        self.built = Some(key);
-        self.layouts += 1;
-        self.here = node.and_then(|n| self.map.station_of(n));
         if fresh || was_here != node {
-            self.shown_here = None;
+            self.camera.shown_here = None;
         }
         if fresh {
-            self.placed = false;
+            self.camera.placed = false;
         }
     }
 
@@ -162,12 +162,13 @@ impl Metro {
         }
         let step = tm::GRID * z;
         let start = |pan: f32, min: f32| min + (-(pan * z)).rem_euclid(step);
-        let (x0, y0) = (start(self.camera.pan.x, self.area.left()), start(self.camera.pan.y, self.area.top()));
+        let (x0, y0) =
+            (start(self.camera.pan.x, self.counts.area().left()), start(self.camera.pan.y, self.counts.area().top()));
         let dot = v2(tm::GRID_DOT, tm::GRID_DOT);
         let mut y = y0;
-        while y < self.area.bottom() {
+        while y < self.counts.area().bottom() {
             let mut x = x0;
-            while x < self.area.right() {
+            while x < self.counts.area().right() {
                 pt.rect(Rect::from_center_size(v2(x, y), dot), tm::GRID_DOT / 2.0, c.grid);
                 x += step;
             }
@@ -185,8 +186,8 @@ impl Metro {
     fn paint_lines(&self, pt: &mut Painter, c: &MetroColors) {
         let z = self.camera.zoom;
         let width = (tm::LINE * z).max(1.5);
-        let view = self.area.shrink2(v2(-CULL, -CULL));
-        for (s, st) in self.map.stations.iter().enumerate().skip(1) {
+        let view = self.counts.area().shrink2(v2(-CULL, -CULL));
+        for (s, st) in self.plan.map().stations.iter().enumerate().skip(1) {
             let (a, b) = (self.station_screen(st.parent), self.station_screen(s as u32));
             if !view.intersects(Rect::from_two_pos(a, b)) {
                 continue;

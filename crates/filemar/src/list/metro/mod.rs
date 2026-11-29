@@ -18,97 +18,64 @@ mod list_view;
 mod live;
 mod paint;
 mod pick;
+mod plan;
 mod scan;
 mod states;
 mod stations;
 mod travel;
 
 use super::FileList;
-use super::built::{Built, ViewStamp};
 use super::geom::{Rect, V2, v2};
+use super::view_parts::{DropState, HitMap, Hover, Picks, ScanSlot};
 use crate::list::view_cx::ViewMut;
 use crate::shared::Shared;
 use crate::theme::metro as tm;
-use filemar_fs::listing::ItemIx;
-use filemar_scenes::metro::{Map, Orientation};
+use filemar_scenes::metro::Orientation;
 use filemar_scenes::scape::{NONE, Tree};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 /// Where the map lies on screen: world coordinates (the layout's depth and breadth turned per orientation) shown
 /// from `pan` (the world point at the area's top left corner) at `zoom`.
+/// Also whether the camera is set for the map built last (a new map is fitted to the view), and the station "YOU"
+/// was last scrolled into view for.
 #[derive(Clone, Copy)]
 struct Camera {
     pan: V2,
     zoom: f32,
+    placed: bool,
+    shown_here: Option<u32>,
 }
 
 impl Default for Camera {
     fn default() -> Self {
-        Camera { pan: v2(0.0, 0.0), zoom: 1.0 }
+        Camera { pan: v2(0.0, 0.0), zoom: 1.0, placed: false, shown_here: None }
     }
 }
 
 #[derive(Default)]
 pub(super) struct Metro {
-    /// The map's top folder, and the tree read below it (`None` while it is read).
-    anchor: Option<PathBuf>,
-    tree: Option<Arc<Tree>>,
-    scan: scan::ScanState,
-    /// Counts the trees that arrived; the map is laid out for one of them, an orientation and the node of "YOU".
-    trees: u64,
-    built: Option<(u64, Orientation, Option<u32>, u64)>,
-    map: Map,
-    /// Counts the layouts made (the list items of the stations are found again for a new one).
-    layouts: u64,
-    /// The width of every node's label as drawn.
-    labels: Vec<f32>,
-    /// The station of the tab's folder ("YOU").
-    here: Option<u32>,
+    /// The map's top folder (the anchor) and the tree read below it (`None` while it is read), counted by arrival.
+    slot: ScanSlot<Tree, scan::ScanState>,
+    plan: plan::Plan,
     camera: Camera,
-    /// The camera is set for the map built last (a new map is fitted to the view).
-    placed: bool,
-    /// The station "YOU" was last scrolled into view for.
-    shown_here: Option<u32>,
-    area: Rect,
-    input: input::InputState,
-    /// The folders (tree nodes) that show all their subfolders, and a count of their changes.
-    unfolded: Vec<u32>,
-    folds: u64,
-    /// The picked stations' folders (tree nodes), and the keyboard focus's.
-    picked: Vec<u32>,
-    cursor: Option<u32>,
-    /// The station under the pointer.
-    hovered: Option<u32>,
-    /// The list item of every station (`None`: not one of the list's items), for the layout (counted) and the list's
-    /// items.
-    items: Built<(u64, ViewStamp), Vec<Option<ItemIx>>>,
-    /// The "+n" counts on screen (the last frame's), with their stations.
-    counts: Vec<(Rect, u32)>,
-    /// The change from the last layout to this one, and its eased progress in this frame (1: done).
-    glide: Option<travel::Glide>,
-    t: f32,
-    /// The tree changed under the map (the same anchor read again or changed by the watcher): the next layout glides
-    /// from the old one instead of fitting a new map.
-    carried: bool,
-    /// Counts the refreshes (a refresh reads the tree again).
-    refreshes: u64,
-    /// The whole view (map and board) in window coordinates.
-    whole: Rect,
+    travel: travel::Travel,
+    stations: pick::StationItems,
+    /// The keyboard focus's folder (a tree node).
+    picks: Picks<u32>,
+    /// The station under the pointer, and the one whose tooltip shows with its circle on screen.
+    hover: Hover<u32>,
+    /// The map's area and the "+n" counts on screen (the last frame's), with their stations.
+    counts: HitMap<(Rect, u32)>,
+    /// The station a drag is over (a drop goes into its folder), and the left button held on the map.
+    drops: DropState<u32, input::Press>,
     board: board::Board,
     states: states::States,
     search: states::Search,
-    /// The station a drag is over (a drop goes into its folder).
-    drop: Option<u32>,
-    /// The station under the pointer whose tooltip shows: its circle on screen and its node.
-    tip: Option<(Rect, u32)>,
-    /// What the map painted leaves for the board, which the list paints after it.
-    frame: Option<paint::MapFrame>,
 }
 
 impl Metro {
     fn orientation(&self) -> Orientation {
-        self.built.map_or(Orientation::LeftRight, |b| b.1)
+        self.plan.orientation()
     }
 
     /// World point of layout point `(d, b)`.
@@ -120,11 +87,11 @@ impl Metro {
     }
 
     fn screen(&self, w: V2) -> V2 {
-        self.area.min + (w - self.camera.pan) * self.camera.zoom
+        self.counts.area().min + (w - self.camera.pan) * self.camera.zoom
     }
 
     fn to_world(&self, p: V2) -> V2 {
-        self.camera.pan + (p - self.area.min) * (1.0 / self.camera.zoom)
+        self.camera.pan + (p - self.counts.area().min) * (1.0 / self.camera.zoom)
     }
 
     /// Screen point of layout point `(d, b)`.
@@ -140,13 +107,13 @@ impl Metro {
 
     /// The radius of station `s` on screen.
     fn station_radius(&self, s: u32) -> f32 {
-        let top = self.map.stations[s as usize].kind == filemar_scenes::metro::StationKind::Top;
+        let top = self.plan.map().stations[s as usize].kind == filemar_scenes::metro::StationKind::Top;
         (if top { tm::TOP_RADIUS } else { tm::STOP_RADIUS }) * self.camera.zoom
     }
 
     /// The map's extent in world coordinates (names and the "YOU" halo included).
     fn bounds(&self) -> Rect {
-        let m = &self.map;
+        let m = self.plan.map();
         let horizontal = self.orientation() == Orientation::LeftRight;
         // Before the top: its name (left to right: beside it, else above it and the "YOU" tag); after the deepest
         // level: the names standing below their stations (left to right) or the halo of "YOU".
@@ -162,10 +129,10 @@ impl Metro {
     /// right: at the left), across centered where the map fits, else on the top station.
     fn fit(&mut self) {
         let b = self.bounds();
-        let room = self.area.size() - v2(2.0 * tm::MARGIN, 2.0 * tm::MARGIN);
+        let room = self.counts.area().size() - v2(2.0 * tm::MARGIN, 2.0 * tm::MARGIN);
         let zoom = (room.x / b.width().max(1.0)).min(room.y / b.height().max(1.0)).clamp(tm::ZOOM_FIT_MIN, 1.0);
         self.camera.zoom = zoom;
-        let view = self.area.size() * (1.0 / zoom);
+        let view = self.counts.area().size() * (1.0 / zoom);
         let margin = tm::MARGIN / zoom;
         let center = |lo: f32, hi: f32, view: f32| if hi - lo <= view { (lo + hi - view) / 2.0 } else { -view / 2.0 };
         self.camera.pan = match self.orientation() {
@@ -177,7 +144,7 @@ impl Metro {
     /// Keeps some of the map in view.
     fn clamp_pan(&mut self) {
         let b = self.bounds();
-        let view = self.area.size() * (1.0 / self.camera.zoom);
+        let view = self.counts.area().size() * (1.0 / self.camera.zoom);
         let keep = tm::MARGIN * 2.0 / self.camera.zoom;
         let pan = &mut self.camera.pan;
         pan.x = pan.x.clamp(b.left() - view.x + keep, (b.right() - keep).max(b.left() - view.x + keep));
@@ -188,24 +155,24 @@ impl Metro {
     fn zoom_at(&mut self, factor: f32, at: V2) {
         let before = self.to_world(at);
         self.camera.zoom = (self.camera.zoom * factor).clamp(tm::ZOOM_MIN, tm::ZOOM_MAX);
-        self.camera.pan = before - (at - self.area.min) * (1.0 / self.camera.zoom);
+        self.camera.pan = before - (at - self.counts.area().min) * (1.0 / self.camera.zoom);
         self.clamp_pan();
     }
 
     /// Scrolls "YOU" into view (once per station it moves to).
     fn show_here(&mut self) {
-        let Some(s) = self.here.filter(|&s| self.shown_here != Some(s)) else { return };
-        self.shown_here = Some(s);
+        let Some(s) = self.plan.here().filter(|&s| self.camera.shown_here != Some(s)) else { return };
+        self.camera.shown_here = Some(s);
         self.reveal(s);
     }
 
     /// Scrolls station `s` (at its new place) to the middle of the view when it is not in view.
     fn reveal(&mut self, s: u32) {
-        let st = self.map.stations[s as usize];
+        let st = self.plan.map().stations[s as usize];
         let p = self.at(st.d, st.b);
-        if !self.area.shrink2(v2(tm::MARGIN, tm::MARGIN)).contains(p) {
+        if !self.counts.area().shrink2(v2(tm::MARGIN, tm::MARGIN)).contains(p) {
             let w = self.world(st.d, st.b);
-            self.camera.pan = w - self.area.size() * (0.5 / self.camera.zoom);
+            self.camera.pan = w - self.counts.area().size() * (0.5 / self.camera.zoom);
             self.clamp_pan();
         }
     }
@@ -213,56 +180,58 @@ impl Metro {
     /// The station under screen point `p`.
     fn station_at(&self, p: V2) -> Option<u32> {
         // A station whose folder is gone stays drawn until the next paint builds the map again: no target.
-        (0..self.map.stations.len() as u32).filter(|&s| self.map.stations[s as usize].node != NONE).find(|&s| {
-            let r = self.station_radius(s) + tm::HIT_SLACK;
-            let d = self.station_screen(s) - p;
-            d.x * d.x + d.y * d.y <= r * r
-        })
+        (0..self.plan.map().stations.len() as u32).filter(|&s| self.plan.map().stations[s as usize].node != NONE).find(
+            |&s| {
+                let r = self.station_radius(s) + tm::HIT_SLACK;
+                let d = self.station_screen(s) - p;
+                d.x * d.x + d.y * d.y <= r * r
+            },
+        )
     }
 
     /// The station whose "+n" count is under screen point `p`.
     fn count_at(&self, p: V2) -> Option<u32> {
         let slack = v2(-tm::COUNT_SLACK, -tm::COUNT_SLACK);
-        let here = |s: u32| self.map.stations.get(s as usize).is_some_and(|st| st.node != NONE);
-        self.counts.iter().find(|(r, s)| here(*s) && r.shrink2(slack).contains(p)).map(|&(_, s)| s)
+        let here = |s: u32| self.plan.map().stations.get(s as usize).is_some_and(|st| st.node != NONE);
+        self.counts.hits().iter().find(|(r, s)| here(*s) && r.shrink2(slack).contains(p)).map(|&(_, s)| s)
     }
 
     /// The station of the keyboard focus, if on the map.
     fn cursor_station(&self) -> Option<u32> {
-        self.cursor.and_then(|n| self.map.station_of(n))
+        self.picks.cursor().and_then(|n| self.plan.map().station_of(n))
     }
 }
 
 impl Metro {
     /// The view was switched to the metro map: the tab's folder becomes its top.
     pub(super) fn entered(&mut self) {
-        self.anchor = None;
+        self.slot.forget_root();
         self.board.focus = false;
     }
 
     /// The list was refreshed: the map's tree is read again.
     pub(in crate::list) fn refreshed(&mut self) {
-        self.refreshes += 1;
+        self.slot.refreshed();
     }
 
     /// One zoom step around the middle of the view (Ctrl+Plus, Ctrl+Minus).
     pub(super) fn zoom_step(&mut self, larger: bool, cx: &mut gpui::Context<FileList>) {
         let factor = if larger { tm::ZOOM_STEP } else { 1.0 / tm::ZOOM_STEP };
-        let center = self.area.center();
+        let center = self.counts.area().center();
         self.zoom_at(factor, center);
         cx.notify();
     }
 
     /// The path of tree node `node` below the anchor.
     fn path(&self, node: u32) -> Option<PathBuf> {
-        let (anchor, tree) = (self.anchor.as_ref()?, self.tree.as_deref()?);
+        let (anchor, tree) = (self.slot.root()?, self.slot.get()?);
         let mut chain = Vec::new();
         let mut n = node;
         while n != 0 && n != NONE {
             chain.push(n);
             n = tree.nodes()[n as usize].parent;
         }
-        let mut path = anchor.clone();
+        let mut path = anchor.to_path_buf();
         for &n in chain.iter().rev() {
             path.push(tree.os_name(n));
         }
@@ -286,20 +255,20 @@ impl Metro {
     fn sync_anchor(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
         let local = !vcx.in_search() && vcx.core.place().kind().items_local();
         let hidden = Shared::get(cx).settings().show_hidden;
-        let keep = match (&self.anchor, &self.tree) {
-            (Some(a), _) if !local => *a == vcx.core.folder(),
+        let keep = match (self.slot.root(), self.slot.model()) {
+            (Some(a), _) if !local => a == vcx.core.folder(),
             (Some(a), None) => vcx.core.folder().starts_with(a),
             (Some(a), Some(tree)) => Self::node_of(tree, a, vcx.core.folder()).is_some(),
             (None, _) => false,
         };
-        let fits = self.scan.fits_list(local, hidden, vcx.built_stamp(), self.refreshes);
+        let fits = self.slot.job().fits_list(local, hidden, vcx.built_stamp(), self.slot.refreshes());
         if !keep {
-            self.anchor = Some(vcx.core.folder().to_path_buf());
-            self.tree = None;
-            self.here = None;
-            self.unfolded.clear();
-            self.picked.clear();
-            (self.cursor, self.hovered, self.glide, self.carried) = (None, None, None, false);
+            self.slot.set_root(vcx.core.folder().to_path_buf());
+            self.plan.reset();
+            self.stations.clear_picked();
+            self.picks.set_cursor(None);
+            self.hover.set(None, self.hover.tip());
+            self.travel.reset();
             self.scan(vcx, local, hidden);
         } else if !fits {
             self.scan(vcx, local, hidden);

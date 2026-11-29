@@ -31,6 +31,16 @@ impl<S: Copy + PartialEq, T: Copy> Hover<S, T> {
         (self.hovered, self.tip) = (hovered, tip);
     }
 
+    /// What lies under the pointer now; the tooltip stays until the next paint.
+    pub(in crate::list) fn set_hovered(&mut self, hovered: Option<S>) {
+        self.hovered = hovered;
+    }
+
+    /// Nothing lies under the pointer any more; returns what did.
+    pub(in crate::list) fn take_hovered(&mut self) -> Option<S> {
+        self.hovered.take()
+    }
+
     pub(in crate::list) fn clear(&mut self) {
         (self.hovered, self.tip) = (None, None);
     }

@@ -1894,6 +1894,17 @@ items, the picked nodes; `is_flat`, `flat`, `forget`, `new_tree`), `colors.rs` `
 `sun_list.rs` `SideList` (listed folder, scroll, area; `show`, `set_listed`). `Space`: 32 → 12 fields. Changes in
 behavior: none.
 
+M7 (l) the metro view (2026-11-29). Findings: `Metro` has 33 fields in 13 files. It adopts `ScanSlot<Tree,
+scan::ScanState>` (anchor, tree, scan, trees, refreshes; `ScanSlot` gets `forget_root` for a view switched to),
+`Picks<u32>`, `Hover<u32>` (gets `set_hovered` and `take_hovered`: the board's rows light the map's station between
+paints), `HitMap<(Rect, u32)>` (the map's area and the "+n" counts) and `DropState<u32, Press>` (gets `press` and
+`press_mut`; `input::InputState` goes). Private parts: `plan.rs` `Plan` (the layout's key, the map, the layout
+count, the labels' widths, "YOU", the unfolded folders with their count; `key`, `set_map`, `remap`, `unfold`,
+`fold`, `reset`), `travel.rs` `Travel` (glide, its progress, carried; `set_glide`, `take_carried`, `reset`) and
+`pick.rs` `StationItems` (picked stations, the stations' list items; `clear_picked`, `remap_picked`). The camera
+keeps `placed` and `shown_here`; the board keeps the whole view's rectangle and the map's frame it is painted with.
+`Metro`: 33 → 12 fields. Changes in behavior: none.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).
