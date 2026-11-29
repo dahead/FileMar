@@ -924,7 +924,7 @@ Windows VM for the items marked (W).
   - [ ] Each special view (timeline, metro with its board, space, calendar, library, landscape, FSN, first person,
     platformer): enter, select, open, leave – **as before** (W).
   - [ ] The other half of a split view: its selection gray; the focus ring after keyboard use only – **as before**.
-- `Browsing` (M7b): the read, its status, the cache of shown folders and the memory budget:
+- `Browsing` (M7b, `f78db882`): the read, its status, the cache of shown folders and the memory budget:
   - [ ] Into a subfolder, Back, Forward, Up (the folder you came from selected) – **shown at once with its scroll
     position and selection, read again in the background without flicker** (W).
   - [ ] F5 with items selected – **the selection stays**; Ctrl+Shift+N – **the new folder selected and in rename**;
