@@ -903,3 +903,24 @@ marked (W).
 - Opened copies of server files (`remote_files`, M6s5):
   - [ ] Open a file on an SFTP server, change and save it (the window offers to upload it), the same with its tab
     closed before saving (the window used last asks), Open with on a server file – **as before**.
+
+## 32. The file list (M7 of the architecture migration)
+
+Covers `d36919f5` … the M7 record commit, tag `done-arch-list`; bisect from `done-arch-services`. Nothing the user
+sees was meant to change but the pending press's crash; these are the paths whose wiring did. Linux first, then the
+Windows VM for the items marked (W).
+- The pending press (`d36919f5`):
+  - [ ] Type a name into the search box (subfolders on), press the mouse on a selected item before the results
+    come and release it after – **no crash; nothing selected among the hits**.
+  - [ ] Press on one of several selected items, F5 while holding (or the folder changes on disk), release without
+    moving – **only that item stays selected**.
+  - [ ] The same in the landscape and the timeline – **no crash**.
+  - [ ] Rest on a shortened name (its tooltip), start a search – **no tooltip with another item's name**.
+- `ListCore`'s parts (M7a, `70cf1066`):
+  - [ ] Details, list, tiles, icons: click, Ctrl/Shift-click, rubber band with autoscroll, arrow keys, Page Up/Down,
+    type-ahead, F2, drag onto a folder (the drop row, edge scrolling) – **as before**.
+  - [ ] Sort by each column, hidden items on and off, the filter and its chips, grouping, a folder changing on
+    disk while shown, Back to a cached folder (scroll position and selection kept) – **as before**.
+  - [ ] Each special view (timeline, metro with its board, space, calendar, library, landscape, FSN, first person,
+    platformer): enter, select, open, leave – **as before** (W).
+  - [ ] The other half of a split view: its selection gray; the focus ring after keyboard use only – **as before**.
