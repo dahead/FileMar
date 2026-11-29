@@ -5,6 +5,7 @@ use super::compared::ComparedView;
 use super::cut::CutMarks;
 use super::facts::ItemFacts;
 use super::places::PlaceItems;
+use super::tag_masks::TagMasks;
 use super::virtual_items::VirtualItems;
 use crate::list::core::Content;
 use crate::network::NetHandle;
@@ -26,6 +27,8 @@ pub(in crate::list) struct Annotations {
     places: PlaceItems,
     /// The trash's entries and the real paths of the views over many folders.
     virtual_items: VirtualItems,
+    /// The items' tags.
+    tags: TagMasks,
 }
 
 impl Annotations {
@@ -37,6 +40,7 @@ impl Annotations {
             compared: ComparedView::default(),
             places: PlaceItems::new(locations, net),
             virtual_items: VirtualItems::new(),
+            tags: TagMasks::default(),
         }
     }
 
@@ -86,6 +90,14 @@ impl Annotations {
 
     pub(in crate::list) fn virtual_items_mut(&mut self) -> &mut VirtualItems {
         &mut self.virtual_items
+    }
+
+    pub(in crate::list) fn tags(&self) -> &TagMasks {
+        &self.tags
+    }
+
+    pub(in crate::list) fn tags_mut(&mut self) -> &mut TagMasks {
+        &mut self.tags
     }
 
     /// A read replaced the items `old` by the content's: the calculated folder sizes go over to the same names.

@@ -9,7 +9,7 @@ use super::core::IndexStamp;
 use super::core::ListCore;
 use super::finding::Finding;
 use super::text::{Align, Painter, Size};
-use super::{FileList, Scope, colors, keys, look, tags};
+use super::{FileList, Scope, colors, keys, look};
 use super::{geom::Rect, geom::v2};
 use crate::icons::{ItemAt, LocalItem};
 use crate::theme::metrics as m;
@@ -32,7 +32,6 @@ pub(super) struct ListInfo<'a> {
     /// The search box and the search results.
     finding: &'a Finding,
     colors: &'a colors::FolderColorMap,
-    tags: &'a tags::ItemTags,
     /// Folder sizes, media facts, the marks, the compare view, the place's facts and the virtual places' items.
     annotations: &'a Annotations,
     /// The read, its error and message, the free space.
@@ -58,7 +57,6 @@ macro_rules! list_info {
         $crate::list::list_info::ListInfo::new(
             &$list.finding,
             &$list.colors,
-            &$list.tags,
             &$list.annotations,
             &$list.browsing,
             &$list.type_ahead,
@@ -75,14 +73,13 @@ impl<'a> ListInfo<'a> {
     pub(super) fn new(
         finding: &'a Finding,
         colors: &'a colors::FolderColorMap,
-        tags: &'a tags::ItemTags,
         annotations: &'a Annotations,
         browsing: &'a Browsing,
         type_ahead: &'a keys::TypeAhead,
         look: &'a look::LookState,
         index: IndexStamp,
     ) -> Self {
-        ListInfo { finding, colors, tags, annotations, browsing, type_ahead, look, index }
+        ListInfo { finding, colors, annotations, browsing, type_ahead, look, index }
     }
 
     #[inline]
@@ -210,12 +207,12 @@ impl<'a> ListInfo<'a> {
 
     /// The tags of `item` as bits by tag list position (0: none or not read yet).
     pub(super) fn tag_mask(&self, item: ItemIx) -> TagMask {
-        self.tags.mask_of(item, self.index)
+        self.annotations.tags().mask_of(item, self.index)
     }
 
     /// Colors of the tag list positions.
     pub(super) fn tag_colors(&self) -> &'a [Rgba] {
-        self.tags.colors()
+        self.annotations.tags().colors()
     }
 
     /// The shown comparison's result as it stands now.

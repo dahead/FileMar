@@ -57,7 +57,7 @@ pub(super) enum Async {
     /// Items selected below the shown folder that are gone.
     DeepGone(Vec<std::path::PathBuf>),
     /// Tags read for items.
-    Tags(super::tags::TagRead),
+    Tags(super::annotations::TagRead),
     /// The local copy (first) of an opened server file (second) was saved with changes.
     RemoteEdited(PathBuf, PathBuf),
     /// A checksum of file `.1` from the compare view's checksum computation `.0`.

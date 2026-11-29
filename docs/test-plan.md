@@ -1007,3 +1007,9 @@ Windows VM for the items marked (W).
     item; to another folder and Back – **the folders still shown**.
   - [ ] Compare files → Details… – **each item's folder shown**; Open containing folder on an item – **its real
     folder**.
+- `TagMasks` (M7e5): the items' tags:
+  - [ ] Tag some files (Ctrl+Alt+1) – **the dots appear**; Details with the Tags column – **the names shown**; sort and
+    group by tags; the tag chip – **only tagged items stay**; rename or recolor a tag in the navigation pane – **dots
+    and names follow**.
+  - [ ] A file tagged by another program with a tag not in the list – **the tag appears gray in the list**; a tag view
+    from the navigation pane – **its items' dots shown** (W).

@@ -25,11 +25,11 @@ impl FileList {
     /// The tag chip: only items carrying its tag stay in the view (items whose tags are not read yet neither).
     pub(super) fn apply_tag_filter(&mut self) {
         let Some(tag) = self.finding.find().quick().tag.as_deref() else { return };
-        let bit = match self.tag_position(tag) {
+        let bit = match self.annotations.tags().position(tag) {
             Some(pos) if pos < filemar_core::tags::MAX_SHOWN => 1u64 << pos,
             _ => 0,
         };
-        let (tags, stamp) = (&self.tags, self.core.content().index_stamp());
+        let (tags, stamp) = (self.annotations.tags(), self.core.content().index_stamp());
         self.core.shown_mut().view_mut().retain(|&i| bit != 0 && tags.mask_of(i, stamp) & bit != 0);
     }
 

@@ -6,8 +6,8 @@
 //! station, a hidden one and one the search leaves out fade (the latter without its name), tags are dots after the
 //! name. A new station grows, a gone one shrinks away.
 
+use super::super::annotations;
 use super::super::geom::{Rect, V2, v2};
-use super::super::tags;
 use super::super::text::{Painter, Size, faded};
 use super::Metro;
 use super::paint::CULL;
@@ -107,9 +107,9 @@ impl Metro {
             // After the name (before it, for names standing left of their station): the tags, then the count.
             let mut end = if before { x } else { x + w };
             if mask != 0 {
-                let dots = tags::dots_width(mask);
+                let dots = annotations::dots_width(mask);
                 let left = if before { end - m::TAG_GAP - dots } else { end + m::TAG_GAP };
-                tags::paint_dots(pt, left, y, mask, vcx.tag_colors(), c.ground);
+                annotations::paint_dots(pt, left, y, mask, vcx.tag_colors(), c.ground);
                 end = if before { left } else { left + dots };
             }
             if (top || here) && st.hidden > 0 {

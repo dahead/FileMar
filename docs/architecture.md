@@ -1798,6 +1798,15 @@ folder that was not stashed is left, brought back from the cache). `ListInfo` re
 Changes in behavior: none intended; no data layout changes. Order of effects: unchanged. Expected: `FileList` 21 → 19
 fields; `ListInfo` 10 → 8 fields. Test plan: section 32.
 
+M7 (e5) `TagMasks` (2026-11-29). `FileList::tags` (`ItemTags`: the tagged items' masks and values for one index
+stamp, the tag list's colors and names for one settings version, the worker and the newest full read's id) becomes the
+part `annotations/tag_masks.rs` `TagMasks` with private fields: `mask_of`, `colors`, `position`, `name`,
+`names_into`, `reset_if_stale(content)`, `full_read`, `send(job, sender)` (the worker and its job types move with
+it), `take(read, content, list)` (a batch; answers changed, missing tags added, done, fresh), `tagged`, `sync_list`,
+`masks(content)`. `tags.rs` moves into the folder and keeps `FileList`'s coordinating methods (the settings' tag list,
+the tag index, resort and rebuild); `tag_position`/`tag_name` go (callers ask the part). `ListInfo` reads the masks
+through `&Annotations`: one field fewer. The write-only counter `version` goes. Changes in behavior: none.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).

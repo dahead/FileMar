@@ -4,7 +4,7 @@ use super::canvas::Frame;
 use super::geom::{Rect, v2};
 use super::paint::{self, IconCtx, ItemState};
 use super::text::{Align, Painter, Size, faded};
-use super::{FileList, tags};
+use super::{FileList, annotations};
 use crate::format;
 use crate::icons::Icons;
 use crate::theme::metrics as m;
@@ -65,7 +65,7 @@ pub(super) fn paint(
                     let x0 = icon.right() + m::ICON_GAP;
                     let max = cell.right() - m::CELL_PAD - x0;
                     let mask = list.tag_mask(item);
-                    let dots = if mask == 0 { 0.0 } else { tags::dots_width(mask) + m::TAG_GAP };
+                    let dots = if mask == 0 { 0.0 } else { annotations::dots_width(mask) + m::TAG_GAP };
                     let name = list.display_name(item);
                     let (line, short) = painter.name_line(name, faded(p.text, fade), (max - dots).max(0.0));
                     if short && st.hovered {
@@ -77,7 +77,7 @@ pub(super) fn paint(
                     if mask != 0 {
                         let left = x0 + f32::from(line.width()) + m::TAG_GAP;
                         let colors = list.tag_colors();
-                        painter.clipped(clip, |pt| tags::paint_dots(pt, left, cy, mask, colors, under));
+                        painter.clipped(clip, |pt| annotations::paint_dots(pt, left, cy, mask, colors, under));
                     }
                 }
                 Column::Tags => {
@@ -85,7 +85,7 @@ pub(super) fn paint(
                     if mask != 0 {
                         let left = cell.left() + m::CELL_PAD;
                         let colors = list.tag_colors();
-                        let w = painter.clipped(clip, |pt| tags::paint_dots(pt, left, cy, mask, colors, under));
+                        let w = painter.clipped(clip, |pt| annotations::paint_dots(pt, left, cy, mask, colors, under));
                         list.tag_names_into_buf(mask);
                         let text = std::mem::take(&mut list.buf);
                         let color = faded(p.text_secondary, fade);

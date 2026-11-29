@@ -27,7 +27,7 @@ impl FileList {
     pub(in crate::list) fn group_label(&self, label: GroupLabel, icons: &mut Icons, text: &mut String) {
         match label {
             GroupLabel::Text(label) => text.push_str(t(label)),
-            GroupLabel::Tag(pos) => text.push_str(self.tag_name(pos.into())),
+            GroupLabel::Tag(pos) => text.push_str(self.annotations.tags().name(pos.into())),
             GroupLabel::Duplicate(g) => self.duplicate_group_title(g, text),
             GroupLabel::Extension(id) => {
                 let ext = self.core.listing().extensions().name(id);
