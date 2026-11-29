@@ -1802,6 +1802,44 @@ field assignment on a copied read remained. Order of effects: unchanged. Finding
 methods, open, mixed, the impls in `built.rs` and `content.rs`), one module of the `list` cycle, one field of
 `FileList`.
 
+M7 (b) `Browsing`, design (2026-11-29). Findings: `FileList` has 48 fields and 339 methods; the browsing state is 11
+of its fields (`loader`, `reloading`, `stale`, `error`, `message`, `cache`, `unloaded`, `removed`, `reselect`,
+`shown_at`, `disk`) with about 110 uses in 17 files, most of them in `nav.rs`, `receive.rs` and `budget.rs`. The
+operations that use them (`show_folder`, `stash`, `refresh`, `folder_changed`, `apply_changes`, `start_loading`, the
+end of a read, `unload`) change the content, the shown order, the selection, the views, the search and the
+annotations as well, so they are `FileList`'s coordinating methods until (q) gives the parts their context; what
+(b) makes private is the state and its rules. Built as:
+- A folder `list/browsing/` (`mod.rs` a facade), like `list/core/`: `browsing.rs` the object `Browsing` with ten
+  private fields (the eleven above but `removed`) and at most 30 methods: reads (`is_reading`, `is_reloading`,
+  `is_stale`, `is_unloaded`, `error`, `message`, `disk`, `shown_at`, `cached` for the budget); the read (`start` takes
+  a loader and whether the items stay on screen, clearing the error and message; `poll`; `loader_mut` for the held
+  paths, trash entries and compare result; `finish` with the read's result, answering whether the order is sorted
+  again; `clear` when search hits replace the items; `fail` when a saved search is gone; `leave` on navigation: no
+  read, no reselection, not stale, not unloaded); `set_message`, `set_disk`; `mark_stale`, `take_stale`; the cache of
+  recently shown folders (`keep` with its limit of eight, `take_cached` by path, `drop_cached` for the budget); the
+  budget's unloading (`unload` with the scroll position and the selected names, which also marks the list stale;
+  `take_unloaded` gives the scroll position back and selects the names again unless another reselection waits);
+  `reselect`, `take_reselect`; `mark_shown` (the last paint). The records `Snapshot` and `Unloaded` move there,
+  private to the folder.
+- `nav.rs` and `budget.rs` move into the folder (git mv), `receive_listing` from `receive.rs` into a new
+  `browsing/read.rs`; `receive.rs` keeps the dispatch of every worker's result. `loader.rs` stays where it is:
+  `prefetch` starts loaders too, and inside the folder it would pull `prefetch` into the `list` cycle (`nav` takes
+  its reads). `budget` is re-exported, so `main.rs` keeps its path.
+- `removed` goes to `Content` instead (a deviation from B.4's table): it counts the items the watcher's batches
+  marked removed in the listing's arena, which `Content::apply_changes` applies, and goes back to zero with the name
+  index (`reset_names`); `Content::wastes_arena` says when a full read should compact the arena. `FileList::reset_names`,
+  `is_unloaded`, `forget_unloaded` and `drop_cached` go (their callers use the parts).
+- `ListInfo` takes `&Browsing` instead of the error, the message, the free space and the reading flag (three fields
+  and three constructor arguments fewer); `chrome_stamp`, the status text and the other readers use the accessors.
+Changes in behavior: none intended; no data layout changes. Order of effects: each group of field writes of one
+operation becomes one call (`start`, `finish`, `clear`, `fail`, `leave`, `unload`, `take_unloaded`), which moves some
+writes across code that does not read those fields (each checked: `take_listing`, `reset_names`, the shown order,
+the selection, the compare result, the folder sizes' cancel, the archive check and the folder watch at a read's end).
+A loader is still dropped, which cancels its read, at the same point. Expected findings: `FileList` 48 → 38 fields
+and four methods fewer, `ListInfo` three fields fewer, one module fewer in the `list` cycle; the impls in `nav.rs` and
+`budget.rs` re-keyed under the new paths (`baseline --accept`). The list's comparison harness (notify mode) runs
+before and after with the `noreceive` variant, the timing harness paired and against h0. Test plan: section 32.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).
