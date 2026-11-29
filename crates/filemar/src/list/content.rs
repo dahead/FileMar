@@ -23,8 +23,12 @@ impl FileList {
         std::mem::replace(&mut self.core.listing, listing)
     }
 
-    /// Takes the items out (into the folder cache), leaving an empty listing.
+    /// Takes the items out (into the folder cache), leaving an empty listing. What names an item by its bare number
+    /// goes with them: the rename in progress and the item to scroll to in the next paint (a search, a read from
+    /// scratch or a saved search that is gone would leave them naming other items or none).
     pub(super) fn take_listing(&mut self) -> Arc<Listing> {
+        self.rename = None;
+        self.core.scroll.to_item = None;
         self.set_listing(Arc::default())
     }
 

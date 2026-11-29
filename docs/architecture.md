@@ -1814,6 +1814,20 @@ Found during M7, not part of the migration (each its own item after M7):
   `default_fm` writes when none is installed, and autostart's) quotes only a path with reserved characters, as the
   desktop entry specification asks. Fix: `install.sh` quotes only then too (a path with a space stays quoted, which
   xdg-mime cannot read either; noted, not fixable on filemar's side), and the next install rewrites the entry.
+- Bug, fixed before (a) in its own commit (2026-11-29, found by the list's comparison harness on both sides of
+  (a0)): a press held on a selected item while a search replaced the items (the search box's delay running out)
+  kept that item's bare number, and the release selected it in the hits: past their end it panicked in
+  `Selection::set`. The A2 audit counted the pending press as safe, since `pointer.items_replaced` followed it by name
+  after a reload (`follow_items`) and dropped it on navigation (`show_folder`); but a search's `begin_results` and the
+  other emptyings of the items (a read from scratch, an unloaded tab, a saved search that is gone) called neither, and
+  nothing tied the number to the listing it was taken from. Fix: the pending press keeps a `NamedRef` (an `ItemRef`
+  with its name's hash) and is resolved on release, so a reload still finds it by name and other items let it go;
+  the landscape's and the timeline's presses keep an `ItemRef` (their releases were already dropped by a changed
+  scene or shown order). Checked against a search replacing the items, the other states kept between pointer or key
+  events: the name tooltip kept a bare number that render read before the next paint (now an `ItemRef`); the rename
+  in progress and the item to scroll to in the next paint went only with some emptyings (now with every
+  `take_listing`); the hovered, pressed and drop rows are only compared while painting; the rubber band's start state
+  is cleared by `Selection::reset`; type-ahead keeps text; a drag takes the selection when it starts.
 
 M7 timing (ms, median of 12 runs at h0); each later substep adds a line below the table with its paired comparison's
 largest change:

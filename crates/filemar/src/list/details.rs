@@ -68,7 +68,8 @@ pub(super) fn paint(
                     let (line, short) = painter.name_line(name, faded(p.text, fade), (max - dots).max(0.0));
                     if short && st.hovered {
                         let size = v2(f32::from(line.width()), rect.height());
-                        list.core.pointer.tip = Some((Rect::from_min_size(v2(x0, rect.top()), size), item));
+                        let tip = Rect::from_min_size(v2(x0, rect.top()), size);
+                        list.core.pointer.tip = Some((tip, list.core.item_ref(item)));
                     }
                     painter.clipped(clip, |pt| pt.line(&line, x0, cy, Size::Body));
                     if mask != 0 {

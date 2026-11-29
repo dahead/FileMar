@@ -187,7 +187,7 @@ impl FileList {
                     }
                     // The worker sorted without the calculated folder sizes.
                     let sizes = self.carry_folder_sizes(&old);
-                    self.follow_items(&old);
+                    self.follow_rename();
                     self.reset_names();
                     self.order = order;
                     self.core.sel.reset(self.core.listing.len());

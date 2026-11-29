@@ -6,6 +6,7 @@
 //! along the axis. The arrows along the axis go to the neighboring tower at the same height, the arrows across it
 //! up and down a tower; Home / End and Page Up / Page Down go by towers. Other keys are the list's.
 
+use super::super::content::ItemRef;
 use super::super::geom::{V2, v2};
 use super::super::{FileList, ListEvent};
 use super::Hit;
@@ -14,7 +15,6 @@ use crate::keys::Key;
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::shared::Shared;
 use crate::theme::timeline as tm;
-use filemar_fs::listing::ItemIx;
 use gpui::{
     Context, DispatchPhase, Hitbox, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta,
     ScrollWheelEvent, WeakEntity, Window,
@@ -39,7 +39,7 @@ struct Press {
     /// Ctrl (or Cmd) was held.
     command: bool,
     /// Pressed on an already selected item without modifiers: on release without dragging only it stays selected.
-    pending_single: Option<ItemIx>,
+    pending_single: Option<ItemRef>,
     /// The view and the build of the towers the press was made on.
     view: u64,
     placed: u64,
@@ -157,7 +157,7 @@ impl Timeline {
                     } else if command {
                         vcx.core.sel.toggle(item);
                     } else if vcx.core.sel.is_selected(item) {
-                        press.pending_single = Some(item);
+                        press.pending_single = Some(vcx.core.item_ref(item));
                         vcx.core.sel.set_cursor(Some(item));
                         vcx.core.sel.set_anchor(Some(item));
                     } else {
@@ -266,7 +266,7 @@ impl Timeline {
     fn click(&mut self, vcx: &mut ViewMut<'_>, press: Press, cx: &gpui::App) {
         match press.hit {
             Some(Hit::Segment(_) | Hit::Cut { .. }) => {
-                if let Some(item) = press.pending_single {
+                if let Some(item) = press.pending_single.and_then(|r| vcx.core.resolve(r)) {
                     vcx.core.sel.select_only(item);
                 }
             }

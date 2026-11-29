@@ -95,9 +95,6 @@ impl FileList {
         self.cloud = None;
         self.stale = false;
         self.rename = None;
-        // The name tooltip and a pending press name items of the folder shown so far: a cached folder's items
-        // would be taken for them (an item number past its end panicked in the next render).
-        self.core.pointer.items_replaced(|_| None);
         let cached = self.cache.iter().rposition(|s| case.same_path(&s.folder, &folder));
         if let Some(snapshot) = cached.and_then(|i| self.cache.remove(i)) {
             self.core.set_folder(snapshot.folder);
@@ -316,7 +313,8 @@ impl FileList {
         self.error = None;
         self.message = None;
         if !keep {
-            // A reload keeps a rename and a press or rubber band in progress (`follow_items` when it is done).
+            // A reload keeps a rename (`follow_rename` when it is done), a press (found again by name) and a rubber
+            // band in progress.
             self.rename = None;
             self.core.pointer = Default::default();
             self.colors = FolderColorMap::default();

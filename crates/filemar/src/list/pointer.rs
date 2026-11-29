@@ -3,6 +3,7 @@
 //! space (Ctrl adds to the selection) scrolling automatically when the pointer leaves the list, dragging the
 //! selection (past a small threshold) and Ctrl+wheel zoom. The canvas forwards GPUI's mouse events here.
 
+use super::content::{ItemRef, NamedRef};
 use super::geom::{Rect, V2};
 use super::{FileList, ListEvent};
 use crate::theme::metrics as m;
@@ -26,25 +27,18 @@ pub(super) struct PointerState {
     /// Where the primary button went down on an item (drag threshold).
     press_pos: Option<V2>,
     /// Press on an already selected item without modifiers: on release without dragging, only this item stays
-    /// selected (a drag moves the whole selection).
-    pending_single: Option<ItemIx>,
+    /// selected (a drag moves the whole selection). Kept with its stamp and name: a reload of the folder finds it
+    /// again by name, other items shown in between (a search, another folder) let it go.
+    pending_single: Option<NamedRef>,
     pub(crate) band: Option<Band>,
     rows: Vec<ItemIx>,
     /// Time of the last autoscroll step of the band.
     band_tick: Option<Instant>,
-    /// The hovered item's name is shortened: its rectangle (window coordinates) and the item, for the tooltip.
-    pub(crate) tip: Option<(Rect, ItemIx)>,
+    /// The hovered item's name is shortened: its rectangle (window coordinates) and the item, for the tooltip
+    /// (read in render, before the next paint sets it again: resolved, so other items shown by then show none).
+    pub(crate) tip: Option<(Rect, ItemRef)>,
     /// Ctrl+wheel movement not yet turned into a zoom step (touchpads send small deltas).
     zoom_rest: f32,
-}
-
-impl PointerState {
-    /// A reload replaced the items: a pending press follows its item (`find` maps an old item number to the new
-    /// one), the name tooltip goes (it is found again while painting).
-    pub(super) fn items_replaced(&mut self, find: impl Fn(ItemIx) -> Option<ItemIx>) {
-        self.pending_single = self.pending_single.and_then(find);
-        self.tip = None;
-    }
 }
 
 pub(super) struct Band {
@@ -121,7 +115,7 @@ impl FileList {
                         } else if command {
                             self.core.sel.toggle(item);
                         } else if self.core.sel.is_selected(item) {
-                            self.core.pointer.pending_single = Some(item);
+                            self.core.pointer.pending_single = Some(self.core.named_ref(item));
                             self.core.sel.set_cursor(Some(item));
                             self.core.sel.set_anchor(Some(item));
                         } else {
@@ -209,7 +203,9 @@ impl FileList {
             cx.notify();
             return;
         }
-        if let Some(item) = self.core.pointer.pending_single.take() {
+        if let Some(mut pending) = self.core.pointer.pending_single.take()
+            && let Some(item) = self.core.resolve_named(&mut pending)
+        {
             self.core.sel.select_only(item);
         }
         self.core.pointer.pressed = None;

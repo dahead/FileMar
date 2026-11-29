@@ -40,7 +40,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                 let max = (rect.right() - m::CELL_PAD - x0 - dots).max(0.0);
                 let (line, short) = painter.name_line(name, text, max);
                 if short && st.hovered {
-                    list.core.pointer.tip = Some((rect, item));
+                    list.core.pointer.tip = Some((rect, list.core.item_ref(item)));
                 }
                 painter.line(&line, x0, cy, Size::Body);
                 if mask != 0 {
@@ -61,7 +61,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                 let name = list.display_name(item);
                 let (line, short) = painter.name_line(name, text, max);
                 if short && st.hovered {
-                    list.core.pointer.tip = Some((rect, item));
+                    list.core.pointer.tip = Some((rect, list.core.item_ref(item)));
                 }
                 let lh = painter.line_height(Size::Body);
                 let small = painter.line_height(Size::Small);
@@ -120,7 +120,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                 let name = list.display_name(item);
                 let elided = two_lines(painter, name, text, rect.width() - 8.0, rect.center().x, icon.bottom() + 4.0);
                 if elided && st.hovered {
-                    list.core.pointer.tip = Some((rect, item));
+                    list.core.pointer.tip = Some((rect, list.core.item_ref(item)));
                 }
             }
         }

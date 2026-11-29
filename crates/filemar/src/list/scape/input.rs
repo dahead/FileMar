@@ -8,6 +8,7 @@
 //! the presses on it (`super::map`). Other keys are the
 //! list's.
 
+use super::super::content::ItemRef;
 use super::super::geom::V2;
 use super::super::{FileList, ListEvent};
 use super::Scape;
@@ -15,7 +16,6 @@ use crate::keys::Key;
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::scape as sm;
 use filemar_core::settings::ViewMode;
-use filemar_fs::listing::ItemIx;
 use filemar_scenes::scape::Camera;
 use filemar_scenes::scape::Owner;
 use filemar_scenes::scape::{Vec3, vec3};
@@ -62,7 +62,7 @@ struct Press {
     command: bool,
     shift: bool,
     /// Pressed on an already selected item without modifiers: on release without dragging only it stays selected.
-    pending_single: Option<ItemIx>,
+    pending_single: Option<ItemRef>,
     /// The scene the press was made on: its rows are positions in that view, of no use once it changed.
     scene: super::SceneKey,
 }
@@ -174,7 +174,7 @@ impl Scape {
                     } else if command {
                         vcx.core.sel.toggle(item);
                     } else if vcx.core.sel.is_selected(item) {
-                        press.pending_single = Some(item);
+                        press.pending_single = Some(vcx.core.item_ref(item));
                         vcx.core.sel.set_cursor(Some(item));
                         vcx.core.sel.set_anchor(Some(item));
                     } else {
@@ -275,7 +275,7 @@ impl Scape {
             }
             MouseButton::Left if click => match press.owner {
                 Some(Owner::Row(_)) => {
-                    if let Some(item) = press.pending_single {
+                    if let Some(item) = press.pending_single.and_then(|r| vcx.core.resolve(r)) {
                         vcx.core.sel.select_only(item);
                     }
                 }
@@ -337,11 +337,11 @@ impl Scape {
         &mut self,
         vcx: &mut ViewMut<'_>,
         owner: Option<Owner>,
-        pending_single: Option<ItemIx>,
+        pending_single: Option<ItemRef>,
         p: V2,
         cx: &mut Context<FileList>,
     ) {
-        if let Some(item) = pending_single {
+        if let Some(item) = pending_single.and_then(|r| vcx.core.resolve(r)) {
             vcx.core.sel.select_only(item);
         }
         match owner.and_then(|o| self.scene.block_of(o)) {

@@ -6,6 +6,7 @@
 //! or a station unfolds or folds, and then glides into its new layout.
 
 use super::super::FileList;
+use super::super::content::ItemRef;
 use super::super::geom::{Rect, V2, v2};
 use super::super::text::{Painter, Size, faded};
 use super::Metro;
@@ -14,7 +15,6 @@ use crate::list::view_cx::ViewMut;
 use crate::shared::Shared;
 use crate::theme::metro::{self as tm, MetroColors};
 use crate::theme::{metrics as m, mix};
-use filemar_fs::listing::ItemIx;
 use filemar_scenes::metro::{Orientation, layout};
 use filemar_scenes::scape::Node;
 use gpui::{BorrowAppContext as _, Context, Hitbox, Window};
@@ -29,7 +29,7 @@ pub(in crate::list) struct MapFrame {
     pub(crate) moving: bool,
     /// The station whose tooltip shows, and the list's tooltip (a shortened name on the board), before this frame.
     pub(crate) old_tip: Option<u32>,
-    pub(crate) old_list_tip: Option<ItemIx>,
+    pub(crate) old_list_tip: Option<ItemRef>,
 }
 
 impl Metro {

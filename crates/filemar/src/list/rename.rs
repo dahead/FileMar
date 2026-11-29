@@ -9,7 +9,6 @@ use crate::theme::metrics as m;
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::settings::{Column, ViewMode};
 use filemar_fs::listing::ItemIx;
-use filemar_fs::listing::Listing;
 use filemar_fs::listing::row_of;
 use gpui::{AppContext as _, Context, Entity, Focusable as _, Subscription, Window};
 
@@ -56,9 +55,9 @@ impl FileList {
         }
     }
 
-    /// A reload replaced `old` by the shown listing (other item numbers): the rename in progress and a pending press
-    /// follow their items by name; a renamed item that is gone ends the rename.
-    pub(super) fn follow_items(&mut self, old: &Listing) {
+    /// A reload replaced the shown listing (other item numbers): the rename in progress follows its item by name; a
+    /// renamed item that is gone ends the rename.
+    pub(super) fn follow_rename(&mut self) {
         let listing = &self.core.listing;
         let find = |name: &str| listing.ixs().find(|&i| listing.name(i) == name && !listing[i].is_removed());
         if let Some(r) = &mut self.rename {
@@ -67,7 +66,6 @@ impl FileList {
                 None => self.rename = None,
             }
         }
-        self.core.pointer.items_replaced(|item| find(old.name(item)));
     }
 
     /// Ends a rename whose item is no longer shown (filtered out, deleted).

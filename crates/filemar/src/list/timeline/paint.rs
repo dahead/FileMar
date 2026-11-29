@@ -60,7 +60,7 @@ impl Timeline {
         moving |= self.fx.moving(now, glow);
         moving |= self.live.moving(now);
         let old_tip = vcx.core.pointer.tip.map(|t| t.1);
-        vcx.core.pointer.tip = self.tip(&vcx.read());
+        vcx.core.pointer.tip = self.tip(&vcx.read()).map(|(rect, item)| (rect, vcx.core.item_ref(item)));
         let colors = SkyColors::new(vcx.core.palette);
         let offset = self.offset(&vcx.read());
         let f = self.frame;
