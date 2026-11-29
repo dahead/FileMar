@@ -36,7 +36,7 @@ impl Library {
             return None;
         }
         let read = self.shelf(vcx, s)?;
-        Some((self.shelf_path(vcx, s)?, *read.shown.get(k as usize)?))
+        Some((self.shelf_path(vcx, s)?, *read.shown().get(k as usize)?))
     }
 
     /// The path of what `spot` stands for and whether it is a folder (the end piece: its shelf's folder).
@@ -48,7 +48,7 @@ impl Library {
             Spot::Plate(s) | Spot::More(s) => Some((self.shelf_path(vcx, s)?, true)),
             Spot::Book(s, _) => {
                 let (folder, i) = self.deep_of(vcx, spot)?;
-                let listing = &self.shelf(vcx, s)?.shelf.listing;
+                let listing = &self.shelf(vcx, s)?.shelf().listing;
                 Some((folder.join(listing.os_name(i)), listing.item(i).is_dir()))
             }
         }
@@ -61,7 +61,7 @@ impl Library {
         }
         let Spot::Book(s, k) = spot else { return None };
         let read = self.shelf(vcx, s).filter(|_| s > 0)?;
-        Some(read.shelf.listing.lower(*read.shown.get(k as usize)?))
+        Some(read.shelf().listing.lower(*read.shown().get(k as usize)?))
     }
 
     /// Whether `spot` is selected.
@@ -71,7 +71,7 @@ impl Library {
         }
         let Some((folder, i)) = self.deep_of(vcx, spot) else { return false };
         let read = self.shelf(vcx, spot.shelf());
-        read.is_some_and(|r| vcx.core.deep().contains(&folder, r.shelf.listing.os_name(i)))
+        read.is_some_and(|r| vcx.core.deep().contains(&folder, r.shelf().listing.os_name(i)))
     }
 
     /// Selects (`on`) or deselects `spot`.
@@ -85,7 +85,7 @@ impl Library {
             return;
         }
         let Some((folder, i)) = self.deep_of(&vcx.read(), spot) else { return };
-        let Some(shelf) = self.shelf(&vcx.read(), spot.shelf()).map(|r| r.shelf.clone()) else { return };
+        let Some(shelf) = self.shelf(&vcx.read(), spot.shelf()).map(|r| r.shelf().clone()) else { return };
         let it = shelf.listing.item(i);
         let item = DeepItem { dir: it.is_dir(), size: it.size };
         vcx.core.deep_mut().set(&folder, shelf.listing.os_name(i), item, on);
@@ -215,7 +215,7 @@ impl Library {
                         (it.size, it.modified)
                     }
                     None => self.deep_of(vcx, spot).zip(self.shelf(vcx, spot.shelf())).map_or((0, 0), |(d, r)| {
-                        let it = r.shelf.listing.item(d.1);
+                        let it = r.shelf().listing.item(d.1);
                         (it.size, it.modified)
                     }),
                 };
@@ -272,7 +272,7 @@ impl Library {
         if s == 0 {
             return self.shelved(vcx).map(|sh| sh.files.len());
         }
-        self.shelf(vcx, s).map(|r| r.shown.len())
+        self.shelf(vcx, s).map(|r| r.shown().len())
     }
 
     /// How many volumes of shelf `s` its end piece stands for.

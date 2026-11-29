@@ -164,7 +164,7 @@ impl Library {
                     }
                     let names = deep.and_then(|(_, names)| names);
                     let read = self.shelf(vcx, s);
-                    let name = read.and_then(|r| Some(r.shelf.listing.os_name(*r.shown.get(k as usize)?)));
+                    let name = read.and_then(|r| Some(r.shelf().listing.os_name(*r.shown().get(k as usize)?)));
                     names.zip(name).is_some_and(|(names, name)| names.contains_key(name))
                 }
                 _ => false,
@@ -231,11 +231,11 @@ impl Library {
             return Some(Piece { name, volume, color, fade: vcx.fade(item, it), thumb });
         }
         let read = self.shelf(vcx, s)?;
-        let &i = read.shown.get(k as usize)?;
-        let listing = &read.shelf.listing;
+        let &i = read.shown().get(k as usize)?;
+        let listing = &read.shelf().listing;
         let it = listing.item(i);
-        let volume = read.shelf.volumes[i];
-        let color = read.colors.get(k as usize).copied().flatten().map(rgb);
+        let volume = read.shelf().volumes[i];
+        let color = read.colors().get(k as usize).copied().flatten().map(rgb);
         let fade = if it.is_hidden() { crate::theme::metrics::HIDDEN_OPACITY } else { 1.0 };
         let thumb = (volume == Volume::Ebook)
             .then(|| self.local_shelf(vcx, s))

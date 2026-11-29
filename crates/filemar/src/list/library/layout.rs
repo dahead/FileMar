@@ -142,14 +142,14 @@ impl Library {
             return;
         }
         let Some(read) = self.shelf(vcx, board.shelf) else { return };
-        let listing = &read.shelf.listing;
-        let width = |i: ItemIx| ts::width(read.shelf.volumes[i], listing.item(i).size);
+        let listing = &read.shelf().listing;
+        let width = |i: ItemIx| ts::width(read.shelf().volumes[i], listing.item(i).size);
         let n = self.placed(vcx, board.shelf);
-        for (k, &i) in read.shown[..n].iter().enumerate() {
+        for (k, &i) in read.shown()[..n].iter().enumerate() {
             let shade = shade_of(listing.name(i));
-            place(out, k as u32, read.shelf.volumes[i], width(i), shade);
+            place(out, k as u32, read.shelf().volumes[i], width(i), shade);
         }
-        if n < read.shown.len() {
+        if n < read.shown().len() {
             let h = tallest * ts::height(Volume::Paperback, 1.0);
             let rect = Rect::from_min_size(v2(x, base - h), v2(ts::MORE_W, h));
             out.push(Hit { rect, spot: Spot::More(board.shelf) });
@@ -164,9 +164,9 @@ impl Library {
         }
         let Some(read) = self.shelf(vcx, s) else { return 0 };
         let room = self.map.area().right() - ts::MARGIN - (self.map.area().left() + ts::MARGIN + ts::PLATE_W);
-        let listing = &read.shelf.listing;
-        let width = |i: ItemIx| ts::width(read.shelf.volumes[i], listing.item(i).size);
-        fill(read.shown.iter().map(|&i| width(i)), room, ts::GAP, ts::MORE_W)
+        let listing = &read.shelf().listing;
+        let width = |i: ItemIx| ts::width(read.shelf().volumes[i], listing.item(i).size);
+        fill(read.shown().iter().map(|&i| width(i)), room, ts::GAP, ts::MORE_W)
     }
 
     /// The piece at the window point `p` in the last frame.

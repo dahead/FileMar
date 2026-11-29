@@ -1035,3 +1035,9 @@ Windows VM for the items marked (W).
     **stops at the top and the end**; arrow keys and Page Down – **the cursor moves, its board scrolls into view**;
     click, Ctrl+click, Shift+click books on two shelves – **the right books selected**; drag files onto a shelf's
     plate and onto a box – **highlighted, dropped there**; to another folder – **scrolled to the top, no cursor**.
+- Library view (M7i): the subfolders' shelves:
+  - [ ] Library view on a folder with many subfolders: scroll down – **each shelf fills when it comes into view**;
+    scroll fast past many – **no shelf stays empty once scrolled back**; F5 – **the shelves read again, books stay
+    until then**; change the sort order – **the shelves follow**; Show hidden items – **hidden books appear and go**;
+    color a subfolder inside a shelf – **its box colored**; create a file in a subfolder from another program –
+    **its shelf shows it**; to another folder and back – **starts at the top**.
