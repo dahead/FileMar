@@ -1104,3 +1104,5 @@ Windows VM for the items marked (W).
     under the name**; open a large folder, search, rename, create a folder – **results arrive as before (the pump)**;
     switch from the landscape to details and back before it painted – **the landscape is not left (its camera
     stays)**; switch to the timeline and on to details – **the timeline's leave runs once** (W).
+- The two statics (M7r): no code change but a comment; nothing new to test beyond section 31's compare view and
+  server-copy items.

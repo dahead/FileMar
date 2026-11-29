@@ -23,13 +23,13 @@ are no tests.
 | M4 | platform and remote adapters | done 2026-11-28 | `done-arch-adapters` | (a) `9a9afe12`, (b) `7c7aca05`, (c) `31a62317`, (d) `6ce2e7d8` |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | done 2026-11-28 | `done-arch-app-base` | (0a) `55b9b9a8`, (0b) `b94738e5`, (0c) `afc27aa0`, (0d) `672c28b0`, (0e) `19971134`; (a) `a387a7a0`; (b) in (0a); (c) `1cd85f2d`; (d) `ba197c53`; (e) `11be69c8` |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | done 2026-11-28 | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770`, (f) `7eb44013`, `7637c4ad`, (g) `dd968dc5`, `af2fc474`, `08b46f32`, `7feda893`, (h) `36038f52`, (i) `976c0e6b`, `6cdc86ff`, (j) `7f21d6b2`, (k) `8f9f8fc6`, `7c94f57c`, (l) `c4285ed0`, `e8591329`, (m) `f3a2c720`, `c63d5bd0`, (n) `db9dd0b2`, `123b3c89`, (o) `9767eded`, `91eaac9d`, `957b12da`, (p) `609d70dc`, `b7306483`, (q) `a3044045`, `f74a1ba4`, (r) `62f6acf0`, `9ff603b2`, (s) `e592eef8`, (s1) `1a5237ce`, (s2) `b334b246`, `9cd2d029`, (s3) `bbe0ab91`, (s4, s6) `8ae19108`, (s5) `486ac1c2` |
-| M7 | the file list: ListCore, FileList, the eight views | open | `done-arch-list` | (h0) `15a50908`, (a0) `55d27e60`, the pending press's fix `d36919f5`, (a) `70cf1066`, (b) `f78db882`, (c) `359e037f`, (d) `c51390c1`, (e1) `d29fd247`, (e2) `7b43c87d`, (e3) `ed03adb3`, (e4) `76e2835b`, (e5) `31b35f8a`, (e6) `b2284fd1`, (e7) `5510f44a`, (f, g) `4dc3362f`, (h) `e75ec16c`, (i) `6c5441ad`, (j) `91c20fc1`, (k) `23c3d45f`, the space scan thread's name `83606c17`, (l) `7b249daa`, (m) `1fe00f33`, (n) `9ff29ec1`, (o) `f9f63535`, (p) `1cfdab07`, (q) in the next commit's record |
+| M7 | the file list: ListCore, FileList, the eight views | done 2026-11-29 (one point open for the user: (q)'s methods) | `done-arch-list` | (h0) `15a50908`, (a0) `55d27e60`, the pending press's fix `d36919f5`, (a) `70cf1066`, (b) `f78db882`, (c) `359e037f`, (d) `c51390c1`, (e1) `d29fd247`, (e2) `7b43c87d`, (e3) `ed03adb3`, (e4) `76e2835b`, (e5) `31b35f8a`, (e6) `b2284fd1`, (e7) `5510f44a`, (f, g) `4dc3362f`, (h) `e75ec16c`, (i) `6c5441ad`, (j) `91c20fc1`, (k) `23c3d45f`, the space scan thread's name `83606c17`, (l) `7b249daa`, (m) `1fe00f33`, (n) `9ff29ec1`, (o) `f9f63535`, (p) `1cfdab07`, (q) `545e90b0`, (r) the commit tagged `done-arch-list` |
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M7 (r) the two statics
-(`compared::REGISTRY`, `remote_files`' `COPIES`). Each substep is designed into this document, built and committed;
-each finished substep adds its commit here.
+Where to pick up: M8 (a), the window's routing: the command table's `owner` column, `CommandTarget`, `WinCx`,
+`WindowRequest` and `Root::with_part`; then one part per commit (B.4's table; part E's M8 row gives the order). Each
+substep is designed into this document, built and committed; each finished substep adds its commit here.
 
 Decisions of the approval (2026-11-28):
 - Crate splits: filemar-fs, filemar-scenes, filemar-term, and the translation runtime into filemar-i18n.
@@ -1962,6 +1962,14 @@ rows), each touching several parts with the `Context<FileList>`; moving them mea
 request queue like M8's `with_part` for `Root`, a redesign larger than any substep of M7. Either they stay as named
 exceptions (the list is the coordinator; its methods are split by responsibility into files), or a step after M8
 moves them with the `WinCx` pattern M8 builds.
+
+M7 (r) the statics `compared::REGISTRY` and `remote_files`' `COPIES` (2026-11-29). Findings: both are read on
+threads, not only from code without a context: the registry by the list loader's worker (`read_compared` finds the
+compare job's result by id), and by the tab records restored from a session (`tabs::records`, no context); the copies
+by the "open" worker (`open_path` registers each server copy it opens) and by their checking thread. A GPUI global
+cannot be read there, and handing an `Arc` from a global into each worker needs a context at the start, which
+`ListCore::open_files` (called by the views) and `FileList::start_loading` do not have. Both stay statics, each with
+its reason in a comment (the registry's now names the tab records too). Changes in behavior: none.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
