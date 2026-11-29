@@ -67,7 +67,7 @@ impl Root {
 
     /// The five chips in a row.
     pub(super) fn chips_row(&self, list: &Entity<FileList>, p: &'static Palette, cx: &mut Context<Self>) -> Div {
-        let quick = list.read(cx).find().quick.clone();
+        let quick = list.read(cx).find().quick().clone();
         let mut row = div().flex().items_center().gap(px(6.0));
         for chip in CHIPS {
             row = row.child(self.chip(chip, &quick, list, p, cx));
@@ -190,7 +190,7 @@ impl Root {
                         .on_click(move |_, _, cx| {
                             cx.stop_propagation();
                             remove_list.update(cx, |l, cx| {
-                                let mut q = l.find().quick.clone();
+                                let mut q = l.find().quick().clone();
                                 chip.remove(&mut q);
                                 l.set_quick(q, cx);
                             });
@@ -213,12 +213,12 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let q = list.read(cx).find().quick.clone();
+        let q = list.read(cx).find().quick().clone();
         let choice = |label: String, checked: bool, apply: Box<dyn Fn(&mut QuickFilter)>| {
             let list = list.clone();
             MenuEntry::item(label, move |_, cx| {
                 list.update(cx, |l, cx| {
-                    let mut q = l.find().quick.clone();
+                    let mut q = l.find().quick().clone();
                     apply(&mut q);
                     l.set_quick(q, cx);
                 });

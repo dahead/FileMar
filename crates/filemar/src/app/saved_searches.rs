@@ -184,11 +184,11 @@ impl Root {
         let real = l.place().kind().items_local();
         draft.folder = if real { folder.to_string_lossy().into_owned() } else { home() };
         let find = l.find();
-        let text = find.text.trim().to_owned();
+        let text = find.text().trim().to_owned();
         match l.search_scope() {
             Some(crate::list::Scope::Contents) => {
                 draft.content = text;
-                draft.subfolders = find.recursive;
+                draft.subfolders = find.recursive();
             }
             Some(_) => draft.name_pattern = text,
             // A filter of this folder alone.
@@ -198,7 +198,7 @@ impl Root {
             }
             None => {}
         }
-        let quick = &find.quick;
+        let quick = find.quick();
         draft.kind = quick.kind;
         draft.extensions = quick.extension.clone().unwrap_or_default();
         let size = |value, unit| Some(SizeLimit { value, unit });

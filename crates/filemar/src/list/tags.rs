@@ -83,7 +83,7 @@ pub(super) struct ItemTags {
 impl FileList {
     /// Tags are read in real folders and tag views (not in search results, archives, This PC or the trash).
     fn reads_tags(&self) -> bool {
-        (self.search.is_none() && self.has_local_items()) || self.in_tag_view()
+        (!self.finding.in_search() && self.has_local_items()) || self.in_tag_view()
     }
 
     /// The folder was read completely: reads the tags of all its items.
@@ -232,7 +232,7 @@ impl FileList {
         }
         if changed && (done || read.done.is_none()) && self.uses_tag_order() {
             self.resort();
-        } else if changed && self.find.quick.tag.is_some() {
+        } else if changed && self.finding.find().quick().tag.is_some() {
             self.rebuild_view();
         }
     }

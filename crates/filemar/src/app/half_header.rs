@@ -23,8 +23,8 @@ impl Root {
             if !find.is_active() {
                 return None;
             }
-            let text = find.text.trim();
-            let searching = find.scope != Scope::Folder || find.recursive;
+            let text = find.text().trim();
+            let searching = find.scope() != Scope::Folder || find.recursive();
             let label = match (text.is_empty(), searching) {
                 (true, _) => t("split.quick_filters").to_owned(),
                 (false, false) => filemar_i18n::tf!("split.filter", text),

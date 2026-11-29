@@ -144,7 +144,7 @@ impl FileList {
     pub(crate) fn rename_sources(&self) -> Option<(PathBuf, Vec<RenameSource>, HashSet<String>)> {
         let items: Vec<ItemIx> = self.core.sel().in_order(self.core.shown().view()).collect();
         let folder = self.item_folder(*items.first()?);
-        if self.search.is_some() && items.iter().any(|&i| self.item_folder(i) != folder) {
+        if self.finding.in_search() && items.iter().any(|&i| self.item_folder(i) != folder) {
             return None;
         }
         let sources = items
@@ -164,7 +164,8 @@ impl FileList {
             .listing()
             .ixs()
             .filter(|&i| {
-                !self.core.listing().item(i).is_removed() && (self.search.is_none() || self.item_folder(i) == folder)
+                !self.core.listing().item(i).is_removed()
+                    && (!self.finding.in_search() || self.item_folder(i) == folder)
             })
             .map(|i| case.key(self.core.listing().name(i)).into_owned())
             .collect();

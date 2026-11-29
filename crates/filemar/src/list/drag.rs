@@ -40,7 +40,7 @@ impl FileList {
         if cut.names.is_empty() {
             return;
         }
-        if self.search.is_some() {
+        if self.finding.in_search() {
             self.cut_in_results(cut);
             return;
         }

@@ -4,7 +4,7 @@
 //! opened, renamed, deleted, cut, copied and tagged like the hits of any search. A renamed or edited saved search
 //! updates the views showing it.
 
-use super::{FileList, ListEvent, Scope};
+use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;
 use filemar_fs::path::Place;
 use filemar_fs::search::{self, SavedSearch};
@@ -25,7 +25,7 @@ impl FileList {
     }
 
     /// The shown results include hidden items (the saved search asks for them).
-    pub(super) fn saved_shows_hidden(&self) -> bool {
+    pub(in crate::list) fn saved_shows_hidden(&self) -> bool {
         self.shown_saved_search().is_some_and(|s| s.hidden)
     }
 
@@ -35,14 +35,14 @@ impl FileList {
     }
 
     /// Searches the saved search the list's path names (again); a saved search that is gone leaves a note.
-    pub(super) fn open_saved_search(&mut self, cx: &mut Context<Self>) {
+    pub(in crate::list) fn open_saved_search(&mut self, cx: &mut Context<Self>) {
         let Some(name) = self.core.place().search_name() else { return };
         let found = search::saved_by_name(&Shared::get(cx).settings().saved_searches, name).cloned();
-        self.only_filter_find();
+        self.finding.only_filter();
         match found {
             Some(saved) if !filemar_fs::server::is_remote(Path::new(&saved.folder)) => self.run_saved(saved),
             other => {
-                self.search = None;
+                drop(self.finding.take_results());
                 let note =
                     if other.is_some() { tr_mark!("list.search_not_on_server") } else { tr_mark!("saved_search.gone") };
                 self.browsing.fail(t(note).to_owned());
@@ -56,27 +56,9 @@ impl FileList {
         cx.notify();
     }
 
-    /// The search box only filters in a saved search's view: its scope is put aside until the view is left.
-    fn only_filter_find(&mut self) {
-        if self.saved_scope.is_none() {
-            self.saved_scope = Some((self.find.scope, self.find.recursive));
-        }
-        self.find.scope = Scope::Folder;
-        self.find.recursive = false;
-        self.find_timer = None;
-    }
-
-    /// Leaving a saved search's view: the search box's scope from before comes back.
-    pub(super) fn restore_find_scope(&mut self) {
-        if let Some((scope, recursive)) = self.saved_scope.take() {
-            self.find.scope = scope;
-            self.find.recursive = recursive;
-        }
-    }
-
     /// The saved search shown was renamed or edited (here, in another window or by undo): the view follows its new
     /// name, and new criteria search again.
-    pub(super) fn sync_saved_search(&mut self, cx: &mut Context<Self>) {
+    pub(in crate::list) fn sync_saved_search(&mut self, cx: &mut Context<Self>) {
         let Some(shown) = self.shown_saved_search() else { return };
         let list = &Shared::get(cx).settings().saved_searches;
         // A deleted search's results stay until the view is shown again.
@@ -89,8 +71,8 @@ impl FileList {
         }
         if changed {
             self.run_saved(now);
-        } else if let Some(r) = &mut self.search {
-            r.saved = Some(Box::new(now));
+        } else if let Some(r) = self.finding.results_mut() {
+            r.set_saved(now);
         }
         cx.notify();
     }

@@ -30,12 +30,12 @@ impl FileList {
     pub(crate) fn show_folder(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
         // While the landscape still shows the folder being left: where its camera flies from.
         self.with_views(cx, |v, vcx, _| v.scape.made_mut().map(|s| s.leaving(vcx, &folder)));
-        if self.search.take().is_some() {
+        if self.finding.take_results().is_some() {
             // Search results are not cached (the folder's own items already are).
             self.core.set_folder(PathBuf::new());
         }
-        self.restore_find_scope();
-        self.reset_find();
+        self.finding.restore_scope();
+        self.finding.reset();
         // Browsing elsewhere lets the books selected below the folder go.
         if !filemar_platform::current().path_case().same_path(self.core.folder(), &folder) {
             self.deep_clear();
@@ -142,8 +142,8 @@ impl FileList {
             cx.notify();
             return;
         }
-        if let Some(r) = &self.search {
-            let (scope, query) = (r.scope, r.query.clone());
+        if let Some(r) = self.finding.results() {
+            let (scope, query) = (r.scope(), r.query().to_owned());
             self.run_search(scope, &query);
             cx.notify();
             return;
@@ -169,7 +169,7 @@ impl FileList {
     /// ([`Self::apply_changes`]). A folder still loading, or a whole-folder change, reloads instead – a list that is
     /// not shown reloads when it is shown again.
     pub(crate) fn folder_changed(&mut self, changed: Changed, cx: &mut Context<Self>) {
-        if self.search.is_some() || self.browsing.is_unloaded() {
+        if self.finding.in_search() || self.browsing.is_unloaded() {
             return; // the results stay as found; an unloaded list reads the folder when shown
         }
         let names = match changed {
@@ -191,7 +191,7 @@ impl FileList {
 
     /// Merges watcher changes into the shown items: no re-read, no full sort; selection and scroll stay.
     pub(in crate::list) fn apply_changes(&mut self, changes: &[Change], cx: &mut Context<Self>) {
-        if self.search.is_some() {
+        if self.finding.in_search() {
             // Read before a search started: the shown items are search hits now, which need a folder per item and
             // are kept up to date by the search itself.
             return;

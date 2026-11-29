@@ -6,11 +6,10 @@ use super::browsing::Browsing;
 use super::core::BuiltStamp;
 use super::core::IndexStamp;
 use super::core::ListCore;
+use super::finding::Finding;
 use super::text::{Align, Painter, Size};
-use super::{
-    FileList, Scope, colors, compare, compare_view, drag, folder_sizes, keys, look, search, tags, unreachable,
-};
-use super::{FindState, geom::Rect, geom::v2};
+use super::{FileList, Scope, colors, compare, compare_view, drag, folder_sizes, keys, look, tags, unreachable};
+use super::{geom::Rect, geom::v2};
 use crate::icons::{ItemAt, LocalItem};
 use crate::theme::metrics as m;
 use filemar_core::folder_colors::Rgb;
@@ -32,7 +31,8 @@ pub(super) struct ListInfo<'a> {
     labels: &'a [(String, String)],
     trash: &'a ItemVec<TrashEntry>,
     tagged: &'a ItemVec<LocalPath>,
-    search: Option<&'a search::Results>,
+    /// The search box and the search results.
+    finding: &'a Finding,
     cut: &'a drag::CutItems,
     unreachable: &'a unreachable::Unreachable,
     compare: &'a compare::Marks,
@@ -40,7 +40,6 @@ pub(super) struct ListInfo<'a> {
     tags: &'a tags::ItemTags,
     compared: &'a compare_view::Compared,
     sized: &'a folder_sizes::SizedDirs,
-    find: &'a FindState,
     /// The read, its error and message, the free space.
     browsing: &'a Browsing,
     type_ahead: &'a keys::TypeAhead,
@@ -65,7 +64,7 @@ macro_rules! list_info {
             &$list.labels,
             &$list.trash,
             &$list.tagged,
-            $list.search.as_ref(),
+            &$list.finding,
             &$list.cut,
             &$list.unreachable,
             &$list.compare,
@@ -73,7 +72,6 @@ macro_rules! list_info {
             &$list.tags,
             &$list.compared,
             &$list.sized,
-            &$list.find,
             &$list.browsing,
             &$list.type_ahead,
             &$list.look,
@@ -90,7 +88,7 @@ impl<'a> ListInfo<'a> {
         labels: &'a [(String, String)],
         trash: &'a ItemVec<TrashEntry>,
         tagged: &'a ItemVec<LocalPath>,
-        search: Option<&'a search::Results>,
+        finding: &'a Finding,
         cut: &'a drag::CutItems,
         unreachable: &'a unreachable::Unreachable,
         compare: &'a compare::Marks,
@@ -98,7 +96,6 @@ impl<'a> ListInfo<'a> {
         tags: &'a tags::ItemTags,
         compared: &'a compare_view::Compared,
         sized: &'a folder_sizes::SizedDirs,
-        find: &'a FindState,
         browsing: &'a Browsing,
         type_ahead: &'a keys::TypeAhead,
         look: &'a look::LookState,
@@ -108,7 +105,7 @@ impl<'a> ListInfo<'a> {
             labels,
             trash,
             tagged,
-            search,
+            finding,
             cut,
             unreachable,
             compare,
@@ -116,7 +113,6 @@ impl<'a> ListInfo<'a> {
             tags,
             compared,
             sized,
-            find,
             browsing,
             type_ahead,
             look,
@@ -172,8 +168,8 @@ impl<'a> ListInfo<'a> {
         if let Some(parent) = self.tagged_path(core, i).and_then(|p| p.as_path().parent()) {
             return parent.to_path_buf();
         }
-        match self.search {
-            Some(r) => r.root.path().join(&r.dirs[r.item_dir[i] as usize]),
+        match self.finding.results() {
+            Some(r) => r.root().path().join(r.folder_of(i)),
             None => core.folder().to_path_buf(),
         }
     }
@@ -191,8 +187,8 @@ impl<'a> ListInfo<'a> {
             return ItemAt::of(path);
         }
         let name = core.listing().os_name(i);
-        match self.search {
-            Some(r) => ItemAt::Below(r.root.path(), &r.dirs[r.item_dir[i] as usize], name),
+        match self.finding.results() {
+            Some(r) => ItemAt::Below(r.root().path(), r.folder_of(i), name),
             None => ItemAt::In(core.folder(), name),
         }
     }
@@ -211,8 +207,8 @@ impl<'a> ListInfo<'a> {
             return Some(LocalItem::At(path));
         }
         let name = core.listing().os_name(i);
-        match self.search {
-            Some(r) => Some(LocalItem::Below(r.root.local_folder()?, &r.dirs[r.item_dir[i] as usize], name)),
+        match self.finding.results() {
+            Some(r) => Some(LocalItem::Below(r.root().local_folder()?, r.folder_of(i), name)),
             None => Some(LocalItem::In(core.place().local_folder()?, name)),
         }
     }
@@ -310,31 +306,33 @@ impl<'a> ListInfo<'a> {
 
     /// The search box filters the shown items (its text in the folder scope, or a quick filter).
     pub(super) fn is_filtered(&self) -> bool {
-        (self.find.scope == Scope::Folder && !self.find.text.trim().is_empty()) || !self.find.quick.is_empty()
+        let find = self.finding.find();
+        (find.scope() == Scope::Folder && !find.text().trim().is_empty()) || !find.quick().is_empty()
     }
 
     /// The search box's text while it filters the folder (it may be blank).
     pub(super) fn filter_text(&self) -> Option<&'a str> {
-        (self.find.scope == Scope::Folder).then_some(self.find.text.as_str())
+        let find = self.finding.find();
+        (find.scope() == Scope::Folder).then_some(find.text())
     }
 
     /// A quick filter chip is on.
     pub(super) fn has_quick_filter(&self) -> bool {
-        !self.find.quick.is_empty()
+        !self.finding.find().quick().is_empty()
     }
 
     /// Search results are shown instead of the folder's items.
     pub(super) fn in_search(&self) -> bool {
-        self.search.is_some()
+        self.finding.in_search()
     }
 
     pub(super) fn is_search_running(&self) -> bool {
-        self.search.is_some_and(search::Results::is_running)
+        self.finding.results().is_some_and(super::finding::Results::is_running)
     }
 
     /// The saved search whose results the list shows, as it was when they were searched.
     pub(super) fn shown_saved_search(&self) -> Option<&'a SavedSearch> {
-        self.search?.saved.as_deref()
+        self.finding.results()?.saved()
     }
 
     /// The items are being read, or will be when the list is shown (dropped for the memory budget); a running saved
@@ -406,7 +404,7 @@ impl<'a> ListInfo<'a> {
             Some(e) => e,
             None if self.is_search_running() => t("list.searching"),
             None if self.shown_saved_search().is_some() && !self.is_filtered() => t("saved_search.no_results"),
-            None if self.search.is_some() => t("list.no_results_try_shorter"),
+            None if self.finding.in_search() => t("list.no_results_try_shorter"),
             None if self.is_filtered() => t("list.no_items_match_filter"),
             None if core.place().kind().compare_job().is_some() => t("compare.no_duplicates_left"),
             None => t("common.folder_empty"),

@@ -88,7 +88,7 @@ impl FileList {
                 if self.core.reparse_folder() {
                     cx.emit(ListEvent::Shown(self.core.folder().to_path_buf()));
                 }
-                if self.search.is_none() {
+                if !self.finding.in_search() {
                     self.watch_folder(cx);
                 }
             }

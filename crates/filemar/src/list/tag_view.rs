@@ -24,7 +24,7 @@ impl FileList {
 
     /// The tag chip: only items carrying its tag stay in the view (items whose tags are not read yet neither).
     pub(super) fn apply_tag_filter(&mut self) {
-        let Some(tag) = self.find.quick.tag.as_deref() else { return };
+        let Some(tag) = self.finding.find().quick().tag.as_deref() else { return };
         let bit = match self.tag_position(tag) {
             Some(pos) if pos < filemar_core::tags::MAX_SHOWN => 1u64 << pos,
             _ => 0,

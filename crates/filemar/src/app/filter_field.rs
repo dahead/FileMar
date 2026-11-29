@@ -49,7 +49,7 @@ impl Root {
             InputEvent::Changed => {
                 let text = self.find.filter_text(cx);
                 list.update(cx, |l, cx| {
-                    if l.find().scope != Scope::Folder {
+                    if l.find().scope() != Scope::Folder {
                         l.set_find_scope(Scope::Folder, cx);
                     }
                     l.set_find_text(&text, cx);
@@ -121,7 +121,7 @@ impl Root {
         // The field shows the list's filter; a search's text belongs to the search box.
         let text = {
             let find = list.read(cx).find();
-            if find.scope == Scope::Folder { find.text.clone() } else { String::new() }
+            if find.scope() == Scope::Folder { find.text().to_owned() } else { String::new() }
         };
         let input = self.find.filter_input(&text, cx);
         let focused = input.read(cx).is_focused(window);

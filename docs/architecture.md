@@ -915,6 +915,7 @@ the guard now refuses. Those four uses, all planned to go in M3b:
 | 2026-11-28 | M6f: the tab id counter NEXT_ID moved with Tab from tabs/mod.rs into tabs/tab.rs (same static, new key) | cycle 196 → 192 (lines 25 → 24); impl-outside 1464 → 1419 (lines 230 → 225); mixed-fields 250 → 214 (lines 60 → 57); object-with-children 321 → 299 (lines 23 → 21); open-field-use 136 → 54 (lines 10 → 6); open-object 229 → 186 (lines 41 → 37); type-fields 635 → 601 (lines 26 → 24); type-methods 1755 → 1691 (lines 16 → 15) | `7eb44013` |
 | 2026-11-29 | M7b: nav.rs and budget.rs moved into list/browsing and receive_listing into browsing/read.rs, re-keying FileList's impls there | cycle 136 → 135 (lines 12 → 12); impl-outside 1361 → 1357 (lines 211 → 212); mixed-fields 78 → 77 (lines 31 → 30); object-with-children 248 → 247 (lines 13 → 13); type-fields 420 → 407 (lines 14 → 14); type-methods 1572 → 1568 (lines 12 → 12) | `f78db882` |
 | 2026-11-29 | M7c: groups.rs moved into list/grouping, re-keying FileList's impl there | impl-outside 1357 → 1352 (lines 212 → 212); type-fields 407 → 402 (lines 14 → 14); type-methods 1568 → 1563 (lines 12 → 12) | `359e037f` |
+| 2026-11-29 | M7d: the search box's files moved into list/finding, re-keying FileList's impls there | cycle 135 → 133 (lines 12 → 12); impl-outside 1352 → 1349 (lines 212 → 212); mixed-fields 77 → 62 (lines 30 → 28); object-with-children 247 → 243 (lines 13 → 13); type-fields 402 → 398 (lines 14 → 14); type-methods 1563 → 1560 (lines 12 → 12) | pending |
 
 ### Lints
 

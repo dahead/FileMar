@@ -109,7 +109,7 @@ impl FileList {
     /// keeps its items; returns whether the listing was dropped.
     fn unload(&mut self) -> bool {
         if self.browsing.is_reading()
-            || self.search.is_some()
+            || self.finding.in_search()
             || self.rename.is_some()
             || self.core.listing().is_empty()
         {

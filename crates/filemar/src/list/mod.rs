@@ -24,7 +24,7 @@ mod details;
 mod drag;
 mod events;
 pub(crate) use events::ListEvent;
-mod filtering;
+mod finding;
 mod folder_sizes;
 mod geom;
 mod grid;
@@ -49,13 +49,9 @@ mod pointer;
 pub(crate) mod prefetch;
 mod receive;
 mod rename;
-mod saved_view;
 mod scan_job;
 mod scape;
 mod scroll;
-pub(crate) mod search;
-mod search_live;
-mod search_worker;
 mod show;
 mod space;
 mod stamp;
@@ -73,8 +69,7 @@ mod view_states;
 // The list's API for the window code (status bar, drag & drop, clipboard, search box).
 pub(crate) use compare::{CompareShow, FILTER_MARKS, color as mark_color};
 pub(crate) use core::ListingStamp;
-pub(crate) use filtering::FindState;
-pub(crate) use search::Scope;
+pub(crate) use finding::Scope;
 
 use crate::shared::Shared;
 use filemar_core::settings::ViewMode;
@@ -137,13 +132,8 @@ pub(crate) struct FileList {
     /// The drawn views' states, made on first use.
     views: view_states::ViewStates,
     async_rx: Receiver<Async>,
-    find: FindState,
-    find_timer: Option<Task<()>>,
-    /// Search results shown instead of the folder's items.
-    search: Option<search::Results>,
-    /// The search box's scope and subfolders button from before a saved search's view, which only filters (they
-    /// come back when the tab leaves the view).
-    saved_scope: Option<(Scope, bool)>,
+    /// The search box, its delay and the search results (`finding/`).
+    finding: finding::Finding,
     _pump: Task<()>,
     /// Scratch buffer for formatting cells.
     buf: String,
@@ -217,10 +207,7 @@ impl FileList {
             rename: None,
             views: Default::default(),
             async_rx,
-            find: FindState::new(settings),
-            find_timer: None,
-            search: None,
-            saved_scope: None,
+            finding: finding::Finding::new(settings),
             _pump: pump,
             buf: String::new(),
         }

@@ -3,17 +3,17 @@
 //! the hits are checked on a worker and the ones that are gone (deleted, moved away) leave the list. Cut items are
 //! faded like in a folder.
 
-use super::FileList;
-use super::core::IndexStamp;
-use super::receive::Async;
+use crate::list::FileList;
+use crate::list::core::IndexStamp;
+use crate::list::receive::Async;
 use filemar_fs::listing::ItemIx;
 use std::path::{Path, PathBuf};
 
 impl FileList {
     /// A hit of the results was renamed from `old` to `new` in `folder`: it changes in place and stays selected.
     /// Returns false when the list shows no results (the caller reloads the folder instead).
-    pub(super) fn rename_in_results(&mut self, folder: &Path, old: &str, new: &str) -> bool {
-        if self.search.is_none() {
+    pub(in crate::list) fn rename_in_results(&mut self, folder: &Path, old: &str, new: &str) -> bool {
+        if !self.finding.in_search() {
             return false;
         }
         let found = self.core.listing().ixs().find(|&i| {
@@ -26,12 +26,8 @@ impl FileList {
         let listing = self.listing_mut();
         listing.mark_removed(i);
         let new_i = listing.push_str(new, meta);
-        if let Some(r) = &mut self.search {
-            let dir = r.item_dir[i];
-            r.item_dir.push(dir);
-            if let Some(line) = r.matches.get(i).cloned() {
-                r.matches.push(line);
-            }
+        if let Some(r) = self.finding.results_mut() {
+            r.copy_hit(i);
         }
         self.core.shown_mut().order_mut().retain(|&x| x != i);
         self.core.shown_mut().order_mut().push(new_i);
@@ -49,26 +45,17 @@ impl FileList {
     /// exist; the others leave the results. Only those hits' paths are made (per hit folder, not per hit, it is
     /// decided whether an operation touched it).
     pub(crate) fn recheck_results(&mut self, changed: &[PathBuf]) {
-        let Some(r) = &self.search else { return };
+        let Some(r) = self.finding.results() else { return };
         if r.is_running() || changed.is_empty() {
             return;
         }
-        let case = filemar_platform::current().path_case();
-        let touched: Vec<bool> = r
-            .dirs
-            .iter()
-            .map(|d| {
-                // The searched folder is `root`, not the shown folder (a saved search's tab shows `::Search:<name>`).
-                let folder = if d.is_empty() { r.root.path().to_path_buf() } else { r.root.path().join(d) };
-                changed.iter().any(|c| case.is_under(&folder, c))
-            })
-            .collect();
+        let touched = r.touched(changed);
         let hits: Vec<(ItemIx, PathBuf)> = self
             .core
             .shown()
             .order()
             .iter()
-            .filter(|&&i| touched.get(r.item_dir[i] as usize).copied().unwrap_or(false))
+            .filter(|&&i| r.in_touched(&touched, i))
             .map(|&i| (i, self.item_path(i)))
             .collect();
         if hits.is_empty() {
@@ -85,8 +72,8 @@ impl FileList {
     }
 
     /// Hits found gone by [`Self::recheck_results`] (ignored when the list shows something else by now).
-    pub(super) fn remove_results(&mut self, stamp: IndexStamp, gone: &[ItemIx]) {
-        if !self.core.content().accepts(stamp) || self.search.is_none() {
+    pub(in crate::list) fn remove_results(&mut self, stamp: IndexStamp, gone: &[ItemIx]) {
+        if !self.core.content().accepts(stamp) || !self.finding.in_search() {
             return;
         }
         for &i in gone {
@@ -107,15 +94,11 @@ impl FileList {
     }
 
     /// The cut items among the hits: the cut folder relative to the searched one (`root`) is one of the hit folders.
-    pub(super) fn cut_in_results(&mut self, cut: &crate::ops::clip::CutMark) {
-        let Some(r) = &self.search else { return };
-        let case = filemar_platform::current().path_case();
-        let (cut_key, folder_key) = (case.path_key(&cut.folder), case.path_key(r.root.path()));
-        let Ok(rel) = Path::new(&cut_key).strip_prefix(&folder_key) else { return };
-        let rel = rel.to_string_lossy();
-        let Some(dir) = r.dirs.iter().position(|d| case.path_key(Path::new(d)) == rel) else { return };
+    pub(in crate::list) fn cut_in_results(&mut self, cut: &crate::ops::clip::CutMark) {
+        let Some(r) = self.finding.results() else { return };
+        let Some(dir) = r.cut_dir(cut) else { return };
         for i in self.core.listing().ixs() {
-            if r.item_dir[i] as usize == dir && cut.names.contains(self.core.listing().name(i)) {
+            if r.in_dir(i, dir) && cut.names.contains(self.core.listing().name(i)) {
                 self.cut.items.insert(i);
             }
         }

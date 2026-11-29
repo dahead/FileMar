@@ -1,7 +1,7 @@
 //! What the list tells its tab or window ([`ListEvent`]), emitted through GPUI's events.
 
 use super::FileList;
-use super::search::Scope;
+use super::Scope;
 use filemar_core::undo::UndoEntry;
 use gpui::{EventEmitter, Pixels, Point};
 use std::path::PathBuf;

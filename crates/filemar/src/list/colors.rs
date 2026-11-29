@@ -53,7 +53,7 @@ impl FileList {
         let stamp = self.core.content().index_stamp();
         self.colors = FolderColorMap { version: colors.version(), places_version, stamp, ..FolderColorMap::default() };
         // Colors and place icons are those of the shown folder's subfolders: search hits come from anywhere below.
-        if self.search.is_some() {
+        if self.finding.in_search() {
             return;
         }
         let here = places.children(self.core.folder());

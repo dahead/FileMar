@@ -69,7 +69,13 @@ impl Root {
         let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
         let (text, scope, recursive, running, saved) = {
             let l = list.read(cx);
-            (l.find().text.clone(), l.find().scope, l.find().recursive, l.is_search_running(), l.in_saved_search())
+            (
+                l.find().text().to_owned(),
+                l.find().scope(),
+                l.find().recursive(),
+                l.is_search_running(),
+                l.in_saved_search(),
+            )
         };
         let input = self.find.search_box_input(&text, scope, saved, cx);
         let focused = input.read(cx).is_focused(window);

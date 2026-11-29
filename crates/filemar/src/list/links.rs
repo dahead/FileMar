@@ -28,10 +28,10 @@ impl FileList {
     /// The folder was opened from outside in this tab: shows it unfiltered (reading it again) and selects `select`
     /// once it is read.
     pub(crate) fn show_from_outside(&mut self, folder: PathBuf, select: Option<String>, cx: &mut Context<Self>) {
-        if self.search.is_some() || folder != self.core.folder() {
+        if self.finding.in_search() || folder != self.core.folder() {
             self.navigate(folder, cx);
         } else {
-            self.reset_find();
+            self.finding.reset();
             self.rebuild_view();
             self.refresh(cx);
         }

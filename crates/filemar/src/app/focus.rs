@@ -70,7 +70,7 @@ impl Root {
             Pane::Address => self.begin_address_edit(window, cx),
             Pane::Filter => {
                 if let Some(list) = self.tabs.strip().active_tab().content().list() {
-                    let scope = list.read(cx).find().scope;
+                    let scope = list.read(cx).find().scope();
                     self.focus_search(scope, window, cx);
                 }
             }

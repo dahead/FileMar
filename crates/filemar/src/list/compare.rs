@@ -148,7 +148,7 @@ impl FileList {
     /// The shown folder when its files can be read directly (not in an archive, a virtual folder or search
     /// results): what the folder watcher and the byte comparison work on.
     pub(crate) fn plain_folder(&self) -> Option<&filemar_fs::path::LocalPath> {
-        self.core.place().local_folder().filter(|_| self.search.is_none())
+        self.core.place().local_folder().filter(|_| !self.finding.in_search())
     }
 
     /// The marks, while their item indices still mean the shown items (a change in place keeps them until new

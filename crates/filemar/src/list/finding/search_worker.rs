@@ -1,7 +1,7 @@
 //! The search threads: they walk below the searched folder, collect the hits in batches with their folders
 //! interned, and report the folder they are in, so the window shows that the search is still running and where.
 
-use super::FileList;
+use crate::list::FileList;
 use filemar_fs::control::Control;
 use filemar_fs::listing::TextFilter;
 use filemar_fs::listing::{ItemVec, Listing};
@@ -55,7 +55,7 @@ struct Collector {
     last_send: Instant,
     last_folder: Option<Instant>,
     tx: Sender<Msg>,
-    wake: super::loader::Wake,
+    wake: crate::list::loader::Wake,
 }
 
 impl Collector {

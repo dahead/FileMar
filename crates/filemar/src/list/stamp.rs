@@ -28,9 +28,9 @@ impl FileList {
         self.folder_view_state().hash(&mut h);
         b.disk().map(|d| (d.total, d.free)).hash(&mut h);
         self.timeline_unit().hash(&mut h);
-        (&self.find.text, self.find.scope, &self.find.quick, self.find.focus_request).hash(&mut h);
+        self.finding.find().stamp().hash(&mut h);
         self.fsn_found().hash(&mut h);
-        self.search.as_ref().map(|s| (s.is_running(), s.elapsed, s.dirs.len(), &s.current)).hash(&mut h);
+        self.finding.results().map(super::finding::Results::stamp).hash(&mut h);
         h.finish()
     }
 }
