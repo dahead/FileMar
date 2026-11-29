@@ -45,7 +45,7 @@ impl Library {
         let whole = Rect::from_bounds(bounds);
         vcx.core.viewport_mut().set_body(whole);
         vcx.core.viewport_mut().set_origin(whole.min);
-        self.area = whole;
+        self.map.set_area(whole);
         self.sync(vcx, cx);
         self.rows(vcx);
         self.clamp_scroll();
@@ -56,9 +56,10 @@ impl Library {
         vcx.core.pointer_mut().pos = pointer;
         let over = hitbox.is_hovered(window);
         let old_tip = self.tip_spot(&vcx.read()).map(|t| t.1);
-        let free = over && self.press.is_none();
-        self.hovered = if free { self.spot(pointer) } else { None };
-        self.tip = self.hovered.and_then(|s| Some((self.rect(s)?, s)));
+        let free = over && !self.drops.pressing();
+        let hovered = if free { self.spot(pointer) } else { None };
+        let tip = hovered.and_then(|s| Some((self.rect(s)?, s)));
+        self.hover.set(hovered, tip);
         let thumbs = Shared::get(cx).settings().show_thumbnails && self.local(&vcx.read());
         let scale = window.scale_factor();
         let this = cx.entity().downgrade();
@@ -84,13 +85,13 @@ impl Library {
     /// The back wall, the boards in view and what stands on a shelf that is not read: the outlines of books while it
     /// is read, why it could not be.
     fn paint_library_case(&self, vcx: &ViewRead<'_>, pt: &mut Painter, colors: &LibraryColors) {
-        pt.rect(self.area, 0.0, colors.wall);
-        let (left, right) = (self.area.left() + ts::MARGIN, self.area.right() - ts::MARGIN);
+        pt.rect(self.map.area(), 0.0, colors.wall);
+        let (left, right) = (self.map.area().left() + ts::MARGIN, self.map.area().right() - ts::MARGIN);
         let tallest = ts::SHELF_H - ts::BOARD - ts::HEADROOM;
         for &(b, top) in &self.boards {
             let board = self.board(b);
             let base = top + ts::SHELF_H - ts::BOARD;
-            if self.drop == Some(Spot::Plate(board.shelf)) {
+            if self.drops.is_drop(Spot::Plate(board.shelf)) {
                 pt.rect(
                     Rect::from_min_max(v2(left, top + ts::HEADROOM / 2.0), v2(right, base)),
                     ts::RADIUS,
@@ -141,7 +142,7 @@ impl Library {
     ) {
         // The books selected on the shelf painted now (looked up once per shelf, not per book).
         let mut deep: Option<(u32, Option<&std::collections::HashMap<std::ffi::OsString, _>>)> = None;
-        for hit in &self.hits {
+        for hit in self.map.hits() {
             let r = hit.rect;
             match hit.spot {
                 Spot::Plate(s) => self.paint_library_plate(vcx, pt, colors, r, s),
@@ -168,16 +169,16 @@ impl Library {
                 }
                 _ => false,
             };
-            if self.drop == Some(hit.spot) && matches!(hit.spot, Spot::Book(..)) {
+            if self.drops.is_drop(hit.spot) && matches!(hit.spot, Spot::Book(..)) {
                 pt.rect(r, ts::RADIUS, colors.drop);
             }
-            if self.hovered == Some(hit.spot) {
+            if self.hover.is_hovered(hit.spot) {
                 pt.rect(r, ts::RADIUS, colors.hover);
             }
             if selected {
                 pt.stroke(r, ts::RADIUS, ts::OUTLINE, colors.selected);
             }
-            if vcx.core.viewport().keyboard_focus() && self.cursor == Some(hit.spot) {
+            if vcx.core.viewport().keyboard_focus() && self.picks.is_cursor(hit.spot) {
                 let ring = r.shrink2(v2(-ts::OUTLINE, -ts::OUTLINE));
                 pt.stroke(ring, ts::RADIUS + ts::OUTLINE, 1.0, colors.focus_ring);
             }

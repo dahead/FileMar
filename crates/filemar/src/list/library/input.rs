@@ -47,16 +47,16 @@ impl Library {
                 // A selected piece keeps the selection for a drag; a click without one selects it alone.
                 let keep = self.selected(&vcx.read(), s) && !command && !mods.shift;
                 if keep {
-                    self.cursor = Some(s);
+                    self.picks.set_cursor(Some(s));
                 } else {
                     self.select(vcx, s, command, mods.shift);
                 }
                 vcx.core.pointer_mut().drag_armed = self.selected(&vcx.read(), s);
                 let single = keep.then(|| self.path(&vcx.read(), s)).flatten().map(|(path, _)| (s, p, path));
-                self.press = Some(Press { clears: false, single });
+                self.drops.set_press(Some(Press { clears: false, single }));
             }
             (MouseButton::Left, None) => {
-                self.press = Some(Press { clears: !command && !mods.shift, single: None });
+                self.drops.set_press(Some(Press { clears: !command && !mods.shift, single: None }));
             }
             (MouseButton::Middle, Some(s)) => self.open_in_new_tab(vcx, s, cx),
             (MouseButton::Right, Some(s)) if s != Spot::Plate(0) && !matches!(s, Spot::More(_)) => {
@@ -79,11 +79,11 @@ impl Library {
     fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
         vcx.core.pointer_mut().pos = p;
-        if self.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
-            self.press = None;
+        if self.drops.pressing() && e.pressed_button != Some(MouseButton::Left) {
+            self.drops.set_press(None);
         }
         let hovered = if over { self.spot(p) } else { None };
-        if hovered != self.hovered || hovered.is_some() {
+        if hovered != self.hover.hovered() || hovered.is_some() {
             // Something new lights up, or the tooltip waits for the pointer to rest.
             cx.notify();
         }
@@ -91,7 +91,7 @@ impl Library {
 
     fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, p: V2, cx: &mut Context<FileList>) {
         vcx.core.pointer_mut().drag_armed = false;
-        let Some(press) = self.press.take() else { return };
+        let Some(press) = self.drops.take_press() else { return };
         if press.clears {
             self.clear_selection(vcx);
             cx.notify();
@@ -110,7 +110,7 @@ impl Library {
             ScrollDelta::Lines(d) => d.y * ts::WHEEL_STEP,
             ScrollDelta::Pixels(d) => f32::from(d.y),
         };
-        self.scroll -= dy;
+        self.map.scroll_by(-(dy));
         cx.notify();
     }
 
@@ -127,7 +127,7 @@ impl Library {
             return false;
         }
         if Key::of(ks) == Some(Key::Space) && command {
-            if let Some(c) = self.cursor {
+            if let Some(c) = self.picks.cursor() {
                 self.select(vcx, c, true, false);
                 vcx.core.viewport_mut().set_keyboard_focus(true);
                 cx.notify();
@@ -138,7 +138,7 @@ impl Library {
         if count == 0 {
             return false;
         }
-        let page = ((self.area.height() / ts::SHELF_H).floor() as i64).max(1);
+        let page = ((self.map.area().height() / ts::SHELF_H).floor() as i64).max(1);
         let target = match Key::of(ks) {
             Some(Key::ArrowLeft) => self.step(&vcx.read(), -1),
             Some(Key::ArrowRight) => self.step(&vcx.read(), 1),
@@ -152,11 +152,11 @@ impl Library {
         };
         let Some(target) = target else { return true };
         if command && !mods.shift {
-            self.cursor = Some(target);
+            self.picks.set_cursor(Some(target));
         } else if target != Spot::Plate(0) && !matches!(target, Spot::More(_)) {
             self.select(vcx, target, false, mods.shift);
         } else {
-            self.cursor = Some(target);
+            self.picks.set_cursor(Some(target));
         }
         self.reveal = true;
         vcx.core.viewport_mut().set_keyboard_focus(true);
@@ -166,7 +166,7 @@ impl Library {
 
     /// The pieces of the keyboard's board, and where the keyboard is among them.
     fn cursor_board(&self, vcx: &ViewRead<'_>) -> (u32, Vec<Hit>, Option<usize>) {
-        let cursor = self.cursor.unwrap_or(Spot::Plate(0));
+        let cursor = self.picks.cursor().unwrap_or(Spot::Plate(0));
         let b = self.board_of(cursor).min(self.board_count().saturating_sub(1));
         let mut pieces = Vec::new();
         self.pieces(vcx, b, &mut pieces);
@@ -232,8 +232,11 @@ impl Library {
         if spots.is_empty() {
             return;
         }
-        let start =
-            self.cursor.and_then(|c| spots.iter().position(|&s| s == c)).map_or(0, |i| i + skip_current as usize);
+        let start = self
+            .picks
+            .cursor()
+            .and_then(|c| spots.iter().position(|&s| s == c))
+            .map_or(0, |i| i + skip_current as usize);
         let n = spots.len();
         let found = (0..n)
             .map(|k| spots[(start + k) % n])

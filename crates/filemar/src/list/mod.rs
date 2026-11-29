@@ -58,6 +58,7 @@ mod timeline;
 mod trash;
 mod view;
 mod view_cx;
+mod view_parts;
 mod view_states;
 
 // The list's API for the window code (status bar, drag & drop, clipboard, search box).

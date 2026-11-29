@@ -23,7 +23,7 @@ impl Library {
     /// Breaks the first shelf's volumes into rows for the width of the area (only when the items or the width
     /// changed).
     pub(super) fn rows(&mut self, vcx: &mut ViewMut<'_>) {
-        let room = (self.area.width() - ts::PLATE_W - 2.0 * ts::MARGIN).max(ts::BOX_W);
+        let room = (self.map.area().width() - ts::PLATE_W - 2.0 * ts::MARGIN).max(ts::BOX_W);
         let key = (self.shelved.key(), vcx.core.content().version(), room.to_bits());
         if self.rows_key == Some(key) {
             return;
@@ -59,7 +59,7 @@ impl Library {
 
     /// Top edge of board `b` in window coordinates.
     pub(super) fn board_top(&self, b: u32) -> f32 {
-        self.area.top() + ts::MARGIN - self.scroll + b as f32 * ts::SHELF_H
+        self.map.area().top() + ts::MARGIN - self.map.scroll() + b as f32 * ts::SHELF_H
     }
 
     /// The whole bookcase's height.
@@ -70,28 +70,28 @@ impl Library {
     /// Keeps the scroll offset inside the bookcase; with `reveal`, scrolls the keyboard's board into view.
     pub(super) fn clamp_scroll(&mut self) {
         if std::mem::take(&mut self.reveal)
-            && let Some(spot) = self.cursor
+            && let Some(spot) = self.picks.cursor()
         {
             let top = self.board_top(self.board_of(spot));
-            let area = self.area;
+            let area = self.map.area();
             if top < area.top() {
-                self.scroll -= area.top() - top;
+                self.map.scroll_by(-(area.top() - top));
             } else if top + ts::SHELF_H > area.bottom() {
-                self.scroll += top + ts::SHELF_H - area.bottom();
+                self.map.scroll_by(top + ts::SHELF_H - area.bottom());
             }
         }
-        let max = (self.height() - self.area.height()).max(0.0);
-        self.scroll = self.scroll.clamp(0.0, max);
+        let max = (self.height() - self.map.area().height()).max(0.0);
+        self.map.clamp_scroll(max);
     }
 
     /// The boards in view (board, top edge) and every piece on them, for this frame.
     pub(super) fn layout(&mut self, vcx: &mut ViewMut<'_>) {
-        let (mut boards, mut hits) = (std::mem::take(&mut self.boards), std::mem::take(&mut self.hits));
+        let (mut boards, mut hits) = (std::mem::take(&mut self.boards), self.map.take_hits());
         boards.clear();
         hits.clear();
-        let area = self.area;
+        let area = self.map.area();
         let count = self.board_count();
-        let first = ((self.scroll - ts::MARGIN) / ts::SHELF_H).floor().max(0.0) as u32;
+        let first = ((self.map.scroll() - ts::MARGIN) / ts::SHELF_H).floor().max(0.0) as u32;
         for b in first..count {
             let top = self.board_top(b);
             if top > area.bottom() {
@@ -100,7 +100,8 @@ impl Library {
             boards.push((b, top));
             self.pieces(&vcx.read(), b, &mut hits);
         }
-        (self.boards, self.hits) = (boards, hits);
+        self.boards = boards;
+        self.map.put_hits(hits);
     }
 
     /// The pieces of board `b` (its plate, volumes and end piece), added to `out` in their order.
@@ -109,7 +110,7 @@ impl Library {
         let top = self.board_top(b);
         let base = top + ts::SHELF_H - ts::BOARD;
         let tallest = ts::SHELF_H - ts::BOARD - ts::HEADROOM;
-        let left = self.area.left() + ts::MARGIN;
+        let left = self.map.area().left() + ts::MARGIN;
         if board.row == 0 {
             let plate_top = base - tallest / 2.0 - ts::PLATE_H / 2.0;
             let rect = Rect::from_min_size(v2(left, plate_top), v2(ts::PLATE_W - ts::PLATE_PAD, ts::PLATE_H));
@@ -162,7 +163,7 @@ impl Library {
             return self.shelved(vcx).map_or(0, |sh| sh.files.len());
         }
         let Some(read) = self.shelf(vcx, s) else { return 0 };
-        let room = self.area.right() - ts::MARGIN - (self.area.left() + ts::MARGIN + ts::PLATE_W);
+        let room = self.map.area().right() - ts::MARGIN - (self.map.area().left() + ts::MARGIN + ts::PLATE_W);
         let listing = &read.shelf.listing;
         let width = |i: ItemIx| ts::width(read.shelf.volumes[i], listing.item(i).size);
         fill(read.shown.iter().map(|&i| width(i)), room, ts::GAP, ts::MORE_W)
@@ -170,20 +171,20 @@ impl Library {
 
     /// The piece at the window point `p` in the last frame.
     pub(super) fn spot(&self, p: super::super::geom::V2) -> Option<Spot> {
-        if !self.area.contains(p) {
+        if !self.map.contains(p) {
             return None;
         }
-        self.hits.iter().rev().find(|h| h.rect.contains(p)).map(|h| h.spot)
+        self.map.hits().iter().rev().find(|h| h.rect.contains(p)).map(|h| h.spot)
     }
 
     /// The rectangle of `spot` in the last frame.
     pub(super) fn rect(&self, spot: Spot) -> Option<Rect> {
-        self.hits.iter().find(|h| h.spot == spot).map(|h| h.rect)
+        self.map.hits().iter().find(|h| h.spot == spot).map(|h| h.rect)
     }
 
     /// The board under the window point `p` in the last frame.
     pub(super) fn board_at(&self, p: super::super::geom::V2) -> Option<u32> {
-        let inside = self.area.contains(p);
+        let inside = self.map.contains(p);
         self.boards.iter().find(|&&(_, top)| inside && p.y >= top && p.y < top + ts::SHELF_H).map(|&(b, _)| b)
     }
 }

@@ -1835,6 +1835,22 @@ become the part `list/interaction.rs` `Interaction`; `TypeAhead` moves there and
 collecting rules of `FileList::type_ahead`, which keeps the search in the view). The pointer state stays in the core
 (M7a). `ListInfo` reads the type-ahead through the part. Changes in behavior: none. `FileList` 18 → 13 fields.
 
+M7 (h) the shared view parts (2026-11-29). Findings: the eight view states repeat four groups of fields, each with
+its own spot type: the pointer's piece and the tooltip (`hovered`, `tip`: library, calendar, space, metro, timeline),
+the area, scroll and last frame's pieces (`area`, `scroll`, `hits`: library, calendar, space), the keyboard's place
+and the picking (`cursor`, `anchor`, `seen_cursor`, `picked`: library, calendar, space, metro), and the drag target
+with the pending press (`drop`, `press`: library, space, calendar, metro). `list/view_parts/` holds them as parts with
+private fields, generic over the spot (and the tooltip's or anchor's payload where it differs): `Hover<S, T = S>`
+(`hovered`, `is_hovered`, `tip`, `set`, `clear`), `HitMap<H>` (`area`, `set_area`, `contains`, `scroll`,
+`set_scroll`, `scroll_by`, `clamp_scroll`, `hits`, `take_hits`/`put_hits` to refill without allocating),
+`Picks<C, A = C>` (`cursor`, `is_cursor`, `set_cursor`, `anchor`, `set_anchor`, `follow(list cursor)` → moved?,
+`mark_seen`, `clear`) and `DropState<S, P>` (`drop`, `is_drop`, `set_drop`, `take_drop`, `pressing`, `set_press`,
+`take_press`). A part gets a method when the first view needs it, so nothing stands unused; the scan slot and the
+glide come with the first view that adopts them (space), since each view's scan and glide type differ today
+(`ScanJob<Source>` against `scan::ScanState`, three glide types). The library adopts the four parts in this substep
+(`map`, `hover`, `picks`, `drops`: 25 → 17 fields); the other views adopt them in their own substep. Changes in
+behavior: none.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).

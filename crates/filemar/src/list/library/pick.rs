@@ -80,7 +80,7 @@ impl Library {
             vcx.core.sel_mut().set(item, on);
             if on {
                 vcx.core.sel_mut().set_cursor(Some(item));
-                self.seen_cursor = vcx.core.sel().cursor();
+                self.picks.mark_seen(vcx.core.sel().cursor());
             }
             return;
         }
@@ -98,7 +98,7 @@ impl Library {
         if self.shelved(&vcx.read()).is_none() {
             return;
         }
-        self.cursor = Some(spot);
+        self.picks.set_cursor(Some(spot));
         let anchor = self.anchor(&vcx.read()).filter(|_| extend);
         if let (Some(Spot::Book(s0, k0)), Spot::Book(s1, k1)) = (anchor, spot) {
             if !toggle {
@@ -114,7 +114,7 @@ impl Library {
             }
             return;
         }
-        self.anchor = self.path(&vcx.read(), spot).map(|(path, _)| (spot, path));
+        self.picks.set_anchor(self.path(&vcx.read(), spot).map(|(path, _)| (spot, path)));
         if toggle {
             let on = !self.selected(&vcx.read(), spot);
             return self.set(vcx, spot, on);
@@ -128,7 +128,7 @@ impl Library {
 
     /// The volume a Shift click extends from, while it still shows what was clicked.
     fn anchor(&self, vcx: &ViewRead<'_>) -> Option<Spot> {
-        let (spot, path) = self.anchor.as_ref()?;
+        let (spot, path) = self.picks.anchor()?;
         self.path(vcx, *spot).is_some_and(|(now, _)| now == *path).then_some(*spot)
     }
 
@@ -140,10 +140,9 @@ impl Library {
 
     /// The keyboard follows the list's cursor where it moved without the view (type-ahead, select all).
     pub(super) fn follow_cursor(&mut self, vcx: &mut ViewMut<'_>) {
-        if vcx.core.sel().cursor() == self.seen_cursor {
+        if !self.picks.follow(vcx.core.sel().cursor()) {
             return;
         }
-        self.seen_cursor = vcx.core.sel().cursor();
         let Some(item) = vcx.core.sel().cursor() else { return };
         let Some(sh) = self.shelved(&vcx.read()) else { return };
         let spot = match sh.files.iter().position(|&i| i == item) {
@@ -151,7 +150,7 @@ impl Library {
             None => sh.dirs.iter().position(|&i| i == item).map(|s| Spot::Plate(s as u32 + 1)),
         };
         if spot.is_some() {
-            self.cursor = spot;
+            self.picks.set_cursor(spot);
             self.reveal = true;
         }
     }
@@ -180,17 +179,18 @@ impl Library {
     /// Where the context menu opens from the keyboard: below the keyboard's piece, else a selected one in view.
     pub(in crate::list) fn menu_anchor(&self, vcx: &ViewRead<'_>) -> Option<gpui::Point<gpui::Pixels>> {
         let rect = self
-            .cursor
+            .picks
+            .cursor()
             .and_then(|c| self.rect(c))
-            .or_else(|| self.hits.iter().find(|h| self.selected(vcx, h.spot)).map(|h| h.rect))?;
+            .or_else(|| self.map.hits().iter().find(|h| self.selected(vcx, h.spot)).map(|h| h.rect))?;
         let at = v2(rect.left() + 2.0, rect.bottom());
-        self.area.contains(at).then(|| at.to_point())
+        self.map.contains(at).then(|| at.to_point())
     }
 
     /// Where the rename field of list item `item` goes: over its plate or below its volume.
     pub(in crate::list) fn rename_rect(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<Rect> {
-        let hit = self.hits.iter().find(|h| self.item(vcx, h.spot) == Some(item))?;
-        let (r, area) = (hit.rect, self.area);
+        let hit = self.map.hits().iter().find(|h| self.item(vcx, h.spot) == Some(item))?;
+        let (r, area) = (hit.rect, self.map.area());
         let h = m::LIST_ROW_HEIGHT - 4.0;
         let top = match hit.spot {
             Spot::Plate(_) => r.top() + ts::TEXT_PAD / 2.0,
@@ -203,7 +203,7 @@ impl Library {
     /// The tooltip of `spot`: a volume's name, size and date; a plate's folder and how much its shelf holds; the end
     /// piece's count.
     pub(in crate::list) fn tip_text(&self, vcx: &ViewRead<'_>) -> String {
-        let Some((_, spot)) = self.tip else { return String::new() };
+        let Some((_, spot)) = self.hover.tip() else { return String::new() };
         let mut buf = String::new();
         match spot {
             Spot::Book(..) => {
@@ -277,7 +277,7 @@ impl Library {
 
     /// How many volumes of shelf `s` its end piece stands for.
     pub(super) fn more(&self, vcx: &ViewRead<'_>, s: u32) -> usize {
-        let placed = self.hits.iter().filter(|h| matches!(h.spot, Spot::Book(t, _) if t == s)).count();
+        let placed = self.map.hits().iter().filter(|h| matches!(h.spot, Spot::Book(t, _) if t == s)).count();
         self.shelf_count(vcx, s).unwrap_or(0).saturating_sub(placed)
     }
 
@@ -297,20 +297,20 @@ impl Library {
         };
         let path = self.path(&vcx.read(), target).map_or_else(|| vcx.core.folder().to_path_buf(), |(p, _)| p);
         if dragged.iter().any(|d| path.starts_with(d)) {
-            self.drop = None;
+            self.drops.set_drop(None);
             return None;
         }
-        self.drop = Some(target);
+        self.drops.set_drop(Some(target));
         Some(path)
     }
 
     /// The drag left: no shelf lights up; returns whether one did.
     pub(in crate::list) fn forget_drop(&mut self) -> bool {
-        self.drop.take().is_some()
+        self.drops.take_drop()
     }
 
     /// What a drag is over, as a key (the drop highlight changed when it changes).
     pub(in crate::list) fn drop_spot(&self) -> Option<u64> {
-        self.drop.map(Spot::key)
+        self.drops.drop().map(Spot::key)
     }
 }

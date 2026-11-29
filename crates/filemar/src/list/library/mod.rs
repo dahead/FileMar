@@ -19,6 +19,7 @@ mod read;
 use super::FileList;
 use super::built::{Built, ViewStamp};
 use super::geom::Rect;
+use super::view_parts::{DropState, HitMap, Hover, Picks};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use filemar_core::folder_colors::Rgb;
@@ -136,24 +137,18 @@ pub(super) struct Library {
     /// width it was made for.
     rows: Vec<u32>,
     rows_key: Option<(Option<ShelvedKey>, u64, u32)>,
-    /// The view's area and how far the bookcase is scrolled down.
-    area: Rect,
-    scroll: f32,
-    /// What the last frame drew, and the boards in view (board, top edge).
-    hits: Vec<Hit>,
+    /// The view's area, how far the bookcase is scrolled down and what the last frame drew; the boards in view
+    /// (board, top edge).
+    map: HitMap<Hit>,
     boards: Vec<(u32, f32)>,
-    hovered: Option<Spot>,
-    tip: Option<(Rect, Spot)>,
+    hover: Hover<Spot>,
     /// The keyboard's volume, the volume a Shift click extends from (with its path: the shelves may change before
     /// the next click), and the list's cursor item it last followed.
-    cursor: Option<Spot>,
-    anchor: Option<(Spot, PathBuf)>,
-    seen_cursor: Option<ItemIx>,
+    picks: Picks<Spot, (Spot, PathBuf)>,
     /// Scroll the cursor's board into view in the next frame.
     reveal: bool,
-    /// What a drag is over: a shelf (its plate) or a box.
-    drop: Option<Spot>,
-    press: Option<input::Press>,
+    /// What a drag is over (a shelf by its plate, or a box), and the press waiting for its release.
+    drops: DropState<Spot, input::Press>,
 }
 
 /// What [`Shelved`] is taken from: the shown items, and whether subfolders get shelves.
@@ -178,7 +173,7 @@ impl Library {
     /// after the last paint: the piece's indices belong to the old items.
     pub(in crate::list) fn tip_spot(&self, vcx: &ViewRead<'_>) -> Option<(Rect, u64)> {
         let current = self.shelved(vcx).is_some();
-        let (rect, spot) = self.tip.filter(|_| vcx.core.mode() == ViewMode::Library && current)?;
+        let (rect, spot) = self.hover.tip().filter(|_| vcx.core.mode() == ViewMode::Library && current)?;
         Some((rect, spot.key()))
     }
 
@@ -261,9 +256,10 @@ impl Library {
             self.cancel_all();
             self.root = Some(vcx.core.folder().to_path_buf());
             self.shelves.clear();
-            (self.scroll, self.cursor, self.anchor, self.hovered, self.tip, self.drop) =
-                (0.0, None, None, None, None, None);
-            self.seen_cursor = None;
+            self.map.set_scroll(0.0);
+            self.picks.clear();
+            self.hover.clear();
+            self.drops.set_drop(None);
             self.seen_refreshes = self.refreshes;
         } else if self.seen_refreshes != self.refreshes {
             self.seen_refreshes = self.refreshes;

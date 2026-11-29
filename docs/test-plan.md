@@ -1030,3 +1030,8 @@ Windows VM for the items marked (W).
     – **a new input**.
   - [ ] Drag items onto a folder in the list – **the folder highlighted, dropped into it**; onto free space – **into
     the shown folder**; files from another program – **copied in** (W).
+- Shared view parts (M7h): the library view's pointer, keyboard and drag state:
+  - [ ] Library view: hover a book – **highlighted, tooltip after a moment**; scroll the bookcase with the wheel –
+    **stops at the top and the end**; arrow keys and Page Down – **the cursor moves, its board scrolls into view**;
+    click, Ctrl+click, Shift+click books on two shelves – **the right books selected**; drag files onto a shelf's
+    plate and onto a box – **highlighted, dropped there**; to another folder – **scrolled to the top, no cursor**.
