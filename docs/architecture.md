@@ -20,7 +20,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M7 (d) `Finding` (design first, like (a) to (c)). The list's comparison harness has its virtual clock
+Where to pick up: M7 (d) `Finding`, designed, to be built. The list's comparison harness has its virtual clock
 since (a); first person and platformer join the comparisons from their substeps on. Every M7 substep: the timing harness before and after,
 paired (ABBA, six rounds), and against the start of M7 (h0's libraries with the same tool source: stop above 10 % in
 any case, above 5 % in a target case, the watcher batch only reported); a comparison harness in the notify mode for the list and each view. Each finished substep adds its commit here and
@@ -1893,6 +1893,49 @@ headers' texts from `FileList::group_label` through a closure. Order of effects:
 grouping runs right after `Icons`' `update_global` instead of inside it (nothing in `rebuild_view` reaches a global).
 Findings gone: `FileList` 38 → 33 fields, 335 → 330 methods; its impls in the grouping file 7 → 2, re-keyed under
 `grouping/groups.rs` (`baseline --accept`, logged in part D); the `list` cycle keeps its count (43).
+
+M7 (d) `Finding`, design (2026-11-29). Findings: the search box and its results are four fields of `FileList`
+(`find`, `find_timer`, `search`, `saved_scope`) and 46 of its methods in `filtering.rs` (19), `search.rs` (15),
+`search_live.rs` (4) and `saved_view.rs` (8). `FindState` has five open fields (only its delay's start is private),
+read by the app's search box, filter field, chips, split header and focus code (`l.find().text`, `.scope`,
+`.recursive`, `.quick`); `search::Results` has ten open fields, read in `list_info.rs` (where a hit lies),
+`stamp.rs`, `search_live.rs`, `nav.rs` and `filtering.rs`. Outside the four files `search` is only asked whether
+results are shown (`nav.rs`, `read.rs`, `budget.rs`, `tags.rs`, `compare.rs`, `drag.rs`, `actions.rs`, `colors.rs`,
+`links.rs`), and `find.quick` is read in `tags.rs` and `tag_view.rs`. Built as:
+- A folder `list/finding/` (`mod.rs` a facade), like `list/grouping/`. `state.rs` holds the object `Finding` with
+  private fields (`find` the box, `timer`, `results`, `saved_scope`) and its methods. The box: `find` (read),
+  `request_focus`/`take_focus`, `set_scope` (the subfolders flag follows the scope, the waiting stops), `set_text`
+  (answers whether it changed), `set_query` (scope, subfolders and text of a search started in another tab),
+  `set_recursive`, `set_quick` (answers whether it changed), `clear` (Esc: text, chips, waiting), `reset`
+  (navigation: text, chips and the delay's start; the timer is left running as today), `take_find`/`put_find`
+  (leaving a search keeps the box over `show_folder`), `filter_text(fsn)` (the text the compiled filter takes). The
+  delay: `delay` (by scope), `wait(timer)` (the delay starts now, the timer is kept), `due` (the delay has passed:
+  the waiting ends and it answers yes), `stop_waiting`. A saved search's view: `only_filter` (the scope put aside,
+  the box only filters), `restore_scope`. The results: `results`, `results_mut`, `in_search`, `set_results`,
+  `take_results`, `same_search(scope, text)` (finished results of that query, which `apply_find` does not search
+  again).
+- `FindState` stays the box's record, with private fields and the reads `text`, `scope`, `recursive`, `quick`,
+  `is_active` and `stamp` (what `chrome_stamp` hashes); the app reads through them (`l.find().scope()`).
+- `results.rs`: `Scope` and `Results` from `search.rs`, with private fields and the rules on them: `new`; the reads
+  `scope`, `query`, `root`, `saved`, `is_running`, `elapsed`, `location` (the text beside the hit count),
+  `folder_of(i)` (the hit's folder relative to the root), `match_of(i)` and `stamp`; `set_saved`, `stop`;
+  `receive(append)` takes the worker's messages and hands each batch's listing to a closure that appends it to the
+  content and resizes the selection, per batch as today; `copy_hit(from)` gives a renamed hit's new index its folder
+  and line; `touched(changed)` says per hit folder whether a file operation touched it, `in_touched` reads it per
+  hit; `dir_named(rel)` and `in_dir` find the cut folder among the hits' folders.
+- `filtering.rs`, `search.rs`, `search_live.rs`, `saved_view.rs` and `search_worker.rs` move into the folder (git mv)
+  and keep `FileList`'s coordinating methods, which also change the content, the shown order, the selection, the
+  browsing state, the views and the folder watch. `reset_find`, `only_filter_find` and `restore_find_scope` go (their
+  callers use `Finding`). The module `search` becomes private: outside the list only `Scope` is used, through the
+  list's re-export.
+- `ListInfo` takes `&Finding` instead of the results and the box (one field and one constructor argument fewer).
+Changes in behavior: none intended; no data layout changes. Order of effects: unchanged; a search's timer is stored
+after its delay's start as before, and the selection is still resized after each batch of hits. Expected findings:
+`FileList` 33 → 30 fields and 330 → 327 methods; the mixed fields of `FindState` (5) and `Results` (10) go; `ListInfo`
+16 → 15 fields; `FileList`'s impls in the four files 46 → 43, re-keyed under `finding/` (`baseline --accept`); the
+`list` cycle counts the folder as one module (43 → about 39). The list's comparison harness (notify mode, `noreceive`
+variant) before and after, the timing harness paired and against h0 (the watcher batch only reported). Test plan:
+section 32.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
