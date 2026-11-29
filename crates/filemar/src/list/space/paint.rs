@@ -30,7 +30,7 @@ impl Space {
         vcx.core.viewport_mut().set_body(whole);
         vcx.core.viewport_mut().set_origin(whole.min);
         let area = whole.shrink2(v2(ts::MARGIN, ts::MARGIN));
-        self.area = area;
+        self.map.set_area(area);
         let now = crate::anim::now();
         let duration = crate::anim::duration(ts::GLIDE, Shared::get(cx).settings());
         self.sync(vcx, cx, now, duration);
@@ -46,14 +46,14 @@ impl Space {
             ViewMode::Sunburst => self.sunburst_layout(now, duration),
             _ => self.icicle_layout(now, duration),
         };
-        let free = over && self.press.is_none() && area.contains(pointer);
+        let free = over && !self.drops.pressing() && area.contains(pointer);
         let hit = if free { self.hit(pointer) } else { None };
-        self.hovered = hit.map(|h| h.node).filter(|&n| n != NONE);
+        let hovered = hit.map(|h| h.node).filter(|&n| n != NONE);
         // The tooltip goes over the bar, tile, arc or row under the pointer (a tail's names its children).
-        self.tip = hit.filter(|_| !moving).map(|h| (h.rect.intersect(area), h.node, h.parent, h.tail));
+        self.hover.set(hovered, hit.filter(|_| !moving).map(|h| (h.rect.intersect(area), (h.node, h.parent, h.tail))));
         let mut pt = Painter::new(window, cx);
         pt.rect(whole, 0.0, colors.ground);
-        if self.tree.is_none() {
+        if self.slot.model().is_none() {
             let text = self.status(&vcx.read()).unwrap_or_default();
             pt.text(area.center(), Align::Center, &text, Size::Body, colors.text_dim);
         } else {
@@ -87,7 +87,7 @@ impl Space {
         colors: &SpaceColors,
     ) -> (Rgba, bool) {
         let depth = self.depth(if node == NONE { parent } else { node });
-        let depth = depth.saturating_sub(self.depth(self.focus));
+        let depth = depth.saturating_sub(self.depth(self.framing.focus()));
         let kind = (node != NONE).then(|| tree.nodes[node as usize].kind);
         let fill = match kind {
             Some(NodeKind::File) => colors.file(filemar_scenes::space::class(tree, node).unwrap_or(FileClass::Other)),

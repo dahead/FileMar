@@ -15,54 +15,78 @@ use crate::list::view_cx::ViewRead;
 use crate::theme::space::{self as ts, SpaceColors};
 use filemar_fs::usage::{NodeKind, UsageTree};
 
+/// The folder the side list shows, how far it is scrolled, and where it is.
+#[derive(Default)]
+pub(super) struct SideList {
+    listed: u32,
+    scroll: f32,
+    area: Rect,
+}
+
+impl SideList {
+    pub(super) fn listed(&self) -> u32 {
+        self.listed
+    }
+
+    /// The list shows `folder`, keeping its scroll (a new tree of the same root).
+    pub(super) fn set_listed(&mut self, folder: u32) {
+        self.listed = folder;
+    }
+
+    /// The list shows `folder` from its top.
+    pub(super) fn show(&mut self, folder: u32) {
+        (self.listed, self.scroll) = (folder, 0.0);
+    }
+}
+
 impl Space {
     /// Splits the view into the chart and the side list; returns the chart's area.
     pub(super) fn sun_list_place(&mut self) -> Rect {
-        let area = self.area;
+        let area = self.map.area();
         let width = (area.width() * ts::LIST_SHARE).clamp(ts::LIST_MIN, ts::LIST_MAX);
         if area.width() - width - ts::LIST_GAP < ts::CHART_MIN {
-            self.list_area = Rect::default();
+            self.side.area = Rect::default();
             return area;
         }
         let list = Rect::from_min_max(v2(area.right() - width, area.top()), area.max);
-        self.list_area = list;
+        self.side.area = list;
         Rect::from_min_max(area.min, v2(list.left() - ts::LIST_GAP, area.bottom()))
     }
 
     /// The folder the list shows: the one last clicked while it lies below the focus, else the focus.
     fn sun_listed(&self, tree: &UsageTree) -> u32 {
-        let (n, focus) = (self.listed, self.focus);
+        let (n, focus) = (self.side.listed, self.framing.focus());
         let folder = tree.nodes.get(n as usize).is_some_and(|f| f.kind == NodeKind::Folder);
         if folder && filemar_scenes::space::is_below(tree, n, focus) { n } else { focus }
     }
 
     /// The scrolling part of the list, below its head row and the divider.
     fn sun_list_body(&self) -> Rect {
-        let list = self.list_area;
+        let list = self.side.area;
         Rect::from_min_max(v2(list.left(), list.top() + ts::LIST_ROW + 1.0), list.max)
     }
 
     /// Adds the list's rows in view to the hit list: the head row (level 0), then the children (level 1), cut to
     /// the scrolling part.
     pub(super) fn sun_list_layout(&mut self) {
-        let list = self.list_area;
-        let Some(tree) = self.tree.clone().filter(|_| list.width() > 0.0) else { return };
+        let list = self.side.area;
+        let Some(tree) = self.slot.model().cloned().filter(|_| list.width() > 0.0) else { return };
         let folder = self.sun_listed(&tree);
         let body = self.sun_list_body();
         let children = &tree.nodes[folder as usize].children;
         let content = children.len() as f32 * ts::LIST_ROW;
-        self.list_scroll = self.list_scroll.clamp(0.0, (content - body.height()).max(0.0));
+        self.side.scroll = self.side.scroll.clamp(0.0, (content - body.height()).max(0.0));
         let head = Rect::from_min_size(list.min, v2(list.width(), ts::LIST_ROW));
         let parent = tree.nodes[folder as usize].parent;
-        self.hits.push(Hit { rect: head, node: folder, parent, level: 0, opened: false, tail: 0, arc: None });
-        let first = (self.list_scroll / ts::LIST_ROW).floor() as usize;
+        self.map.push(Hit { rect: head, node: folder, parent, level: 0, opened: false, tail: 0, arc: None });
+        let first = (self.side.scroll / ts::LIST_ROW).floor() as usize;
         for (k, &c) in children.iter().enumerate().skip(first) {
-            let top = body.top() + k as f32 * ts::LIST_ROW - self.list_scroll;
+            let top = body.top() + k as f32 * ts::LIST_ROW - self.side.scroll;
             if top >= body.bottom() {
                 break;
             }
             let rect = Rect::from_min_size(v2(body.left(), top), v2(body.width(), ts::LIST_ROW)).intersect(body);
-            self.hits.push(Hit { rect, node: c, parent: folder, level: 1, opened: false, tail: 0, arc: None });
+            self.map.push(Hit { rect, node: c, parent: folder, level: 1, opened: false, tail: 0, arc: None });
         }
     }
 
@@ -74,7 +98,7 @@ impl Space {
         tree: &UsageTree,
         hits: &[Hit],
     ) {
-        let list = self.list_area;
+        let list = self.side.area;
         if list.width() <= 0.0 {
             return;
         }
@@ -114,14 +138,14 @@ impl Space {
         h: Hit,
         size: &mut String,
     ) {
-        let Some(tree) = self.tree.as_deref() else { return };
+        let Some(tree) = self.slot.get() else { return };
         let p = vcx.core.palette();
         let selectable = self.selectable(h.node);
         let st = ItemState {
             selected: selectable && self.selected(vcx, h.node),
-            hovered: self.hovered == Some(h.node),
-            focused: vcx.core.viewport().keyboard_focus() && self.cursor == Some(h.node),
-            drop_target: self.drop == Some(h.node),
+            hovered: self.hover.is_hovered(h.node),
+            focused: vcx.core.viewport().keyboard_focus() && self.picks.is_cursor(h.node),
+            drop_target: self.drops.is_drop(h.node),
             ..ItemState::default()
         };
         background(pt, row.shrink2(v2(2.0, 1.0)), st, p);
@@ -154,17 +178,17 @@ impl Space {
     /// A click or a key moved to `node` in the chart (`NONE`: the rest arc of `parent`): the list shows that folder
     /// (a file's or the rest's own folder) and scrolls to the node's row.
     pub(super) fn sun_list_follow(&mut self, node: u32, parent: u32) {
-        let Some(tree) = self.tree.clone() else { return };
+        let Some(tree) = self.slot.model().cloned() else { return };
         let folder = if node != NONE && self.is_folder(node) { node } else { parent };
         if (folder as usize) >= tree.nodes.len() {
             return;
         }
-        if folder != self.listed {
-            (self.listed, self.list_scroll) = (folder, 0.0);
+        if folder != self.side.listed {
+            (self.side.listed, self.side.scroll) = (folder, 0.0);
         }
         let Some(k) = tree.nodes[folder as usize].children.iter().position(|&c| c == node) else { return };
         let (top, height) = (k as f32 * ts::LIST_ROW, self.sun_list_body().height());
-        let scroll = &mut self.list_scroll;
+        let scroll = &mut self.side.scroll;
         if top < *scroll {
             *scroll = top;
         } else if top + ts::LIST_ROW > *scroll + height {
@@ -174,9 +198,9 @@ impl Space {
 
     /// The wheel moved by `dy` pixels over `p`: over the list it scrolls; returns whether it did.
     pub(super) fn sun_list_wheel(&mut self, p: V2, dy: f32) -> bool {
-        let over = self.list_area.contains(p);
+        let over = self.side.area.contains(p);
         if over {
-            self.list_scroll -= dy;
+            self.side.scroll -= dy;
         }
         over
     }

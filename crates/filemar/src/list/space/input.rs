@@ -54,9 +54,9 @@ impl Space {
             (MouseButton::Left, Some(n)) => {
                 self.select(vcx, n, command, mods.shift);
                 vcx.core.pointer_mut().drag_armed = self.selected(&vcx.read(), n);
-                self.press = Some(Press { clears: false });
+                self.drops.set_press(Some(Press { clears: false }));
             }
-            (MouseButton::Left, None) => self.press = Some(Press { clears: !command }),
+            (MouseButton::Left, None) => self.drops.set_press(Some(Press { clears: !command })),
             (MouseButton::Middle, Some(n)) => {
                 let path = match self.item(&vcx.read(), n) {
                     Some(item) => Some(vcx.item_path(item)),
@@ -70,7 +70,7 @@ impl Space {
                 if !self.selected(&vcx.read(), n) {
                     self.select(vcx, n, false, false);
                 }
-                self.cursor = Some(n);
+                self.picks.set_cursor(Some(n));
                 cx.emit(ListEvent::ContextMenu(p.to_point()));
             }
             (MouseButton::Right, None) => {
@@ -85,7 +85,7 @@ impl Space {
     /// A double click on `node`: the top row goes up, a folder is browsed to, a file opened (one of the list's
     /// items as the list opens it, a deeper one as a picked item).
     fn open(&mut self, vcx: &mut ViewMut<'_>, node: u32) {
-        if node == self.focus {
+        if node == self.framing.focus() {
             return vcx.request(ListRequest::GoUp);
         }
         let Some(items) = self.items_now(&vcx.read()) else { return };
@@ -102,12 +102,12 @@ impl Space {
     fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
         vcx.core.pointer_mut().pos = p;
-        if self.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
-            self.press = None;
+        if self.drops.pressing() && e.pressed_button != Some(MouseButton::Left) {
+            self.drops.set_press(None);
         }
         let hit = if over { self.hit(p) } else { None };
         let hovered = hit.map(|h| h.node).filter(|&n| n != NONE);
-        if hovered != self.hovered || hit.is_some() || self.tip.is_some() {
+        if hovered != self.hover.hovered() || hit.is_some() || self.hover.tip().is_some() {
             // A new bar lights up, or the tooltip (also a tail's) waits for the pointer to rest.
             cx.notify();
         }
@@ -115,7 +115,7 @@ impl Space {
 
     fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
         vcx.core.pointer_mut().drag_armed = false;
-        if self.press.take().is_some_and(|p| p.clears) {
+        if self.drops.take_press().is_some_and(|p| p.clears) {
             self.clear_selection(vcx);
             cx.notify();
         }
@@ -167,14 +167,14 @@ impl Space {
         ks: &Keystroke,
         cx: &mut Context<FileList>,
     ) -> bool {
-        let Some(tree) = self.tree.clone() else { return false };
+        let Some(tree) = self.slot.model().cloned() else { return false };
         let mods = ks.modifiers;
         if mods.alt || mods.control || mods.platform {
             return false;
         }
         self.sync_items(vcx);
-        let focus = self.focus;
-        let cur = self.cursor.filter(|&n| filemar_scenes::space::is_below(&tree, n, focus)).unwrap_or(focus);
+        let focus = self.framing.focus();
+        let cur = self.picks.cursor().filter(|&n| filemar_scenes::space::is_below(&tree, n, focus)).unwrap_or(focus);
         let selectable = |n: &u32| tree.nodes[*n as usize].kind != NodeKind::SmallerFiles;
         let next = match Key::of(ks) {
             Some(Key::ArrowLeft | Key::ArrowRight) if cur != focus => {
@@ -212,12 +212,12 @@ impl Space {
 
     /// Zooms out along the rows where `node` lies outside the zoomed part.
     fn reveal(&mut self, node: u32) {
-        let (a, b) = self.window;
+        let (a, b) = self.framing.window();
         let (start, end) = filemar_scenes::space::icicle_window_of(&self.spans, node);
         if start < a || end > b {
             let w = (b - a).max(end - start);
             let mid = (start + end) / 2.0;
-            self.clamp_window(mid - w / 2.0, mid + w / 2.0);
+            self.framing.clamp_window(&self.spans, mid - w / 2.0, mid + w / 2.0);
         }
     }
 }

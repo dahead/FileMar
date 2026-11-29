@@ -84,24 +84,37 @@ fn outline(center: V2, s: Sector, out: &mut Vec<V2>) {
     }
 }
 
+/// The sunburst's center and the reused points of one arc.
+#[derive(Default)]
+pub(super) struct Rings {
+    center: V2,
+    ring: Vec<V2>,
+}
+
+impl Rings {
+    pub(super) fn center(&self) -> V2 {
+        self.center
+    }
+}
+
 impl Space {
     /// Lays out this frame's arcs and the side list's rows into the hit list; returns whether a glide still runs.
     pub(super) fn sunburst_layout(&mut self, now: f64, duration: f32) -> bool {
         let chart = self.sun_list_place();
-        self.hits.clear();
-        let Some(tree) = self.tree.clone() else { return false };
+        self.map.clear_hits();
+        let Some(tree) = self.slot.model().cloned() else { return false };
         // The sunburst does not zoom along its rings: it always shows the focus whole.
-        self.window = space::icicle_window_of(&self.spans, self.focus);
+        self.framing.fit_window(&self.spans);
         let (window, top, gliding) = self.current(now, duration);
         let base = self.base(gliding);
         let base_depth = f32::from(self.depth(base));
         let r_max = chart.width().min(chart.height()) / 2.0;
         let ring = r_max / f32::from(ts::RINGS + 1);
-        self.center = chart.center();
+        self.rings.center = chart.center();
         let levels = (top - base_depth).ceil() as u16 + ts::RINGS + 1;
         let frame = Frame { base, levels, window, width: TAU, min: ts::ARC_MIN };
-        space::icicle_layout(&tree, &self.spans, frame, &mut self.bars);
-        for b in &self.bars {
+        space::icicle_layout(&tree, &self.spans, frame, self.framing.bars_mut());
+        for b in self.framing.bars() {
             // Rings counted from the center disc (0), sliding while the chart glides.
             let q = base_depth + f32::from(b.level) - top;
             let (r0, r1) = ((q * ring).max(0.0), ((q + 1.0) * ring).min(r_max));
@@ -110,8 +123,8 @@ impl Space {
                 continue;
             }
             let arc = Sector { r0, r1, a0, a1 };
-            let rect = arc.bounds(self.center);
-            self.hits.push(Hit {
+            let rect = arc.bounds(self.rings.center);
+            self.map.push(Hit {
                 rect,
                 node: b.node,
                 parent: b.parent,
@@ -126,10 +139,10 @@ impl Space {
     }
 
     pub(super) fn paint_sunburst(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, colors: &SpaceColors) {
-        let Some(tree) = self.tree.clone() else { return };
-        let hits = std::mem::take(&mut self.hits);
-        let mut ring = std::mem::take(&mut self.ring);
-        let (center, hovered) = (self.center, self.hovered);
+        let Some(tree) = self.slot.model().cloned() else { return };
+        let hits = self.map.take_hits();
+        let mut ring = std::mem::take(&mut self.rings.ring);
+        let (center, hovered) = (self.rings.center, self.hover.hovered());
         let mut size = String::new();
         for h in &hits {
             let Some(arc) = h.arc else { continue };
@@ -147,9 +160,9 @@ impl Space {
             }
             let first = ring[0];
             ring.push(first);
-            if selected || (h.node != NONE && self.drop == Some(h.node)) {
+            if selected || (h.node != NONE && self.drops.is_drop(h.node)) {
                 pt.polyline(&ring, ts::OUTLINE, colors.selected);
-            } else if vcx.core.viewport().keyboard_focus() && self.cursor == Some(h.node) {
+            } else if vcx.core.viewport().keyboard_focus() && self.picks.is_cursor(h.node) {
                 pt.polyline(&ring, 1.0, colors.focus_ring);
             }
             if h.node == NONE {
@@ -166,7 +179,8 @@ impl Space {
             }
         }
         self.paint_sun_list(&vcx.read(), pt, colors, &tree, &hits);
-        (self.hits, self.ring) = (hits, ring);
+        self.map.put_hits(hits);
+        self.rings.ring = ring;
     }
 }
 

@@ -57,4 +57,14 @@ impl<H> HitMap<H> {
     pub(in crate::list) fn put_hits(&mut self, hits: Vec<H>) {
         self.hits = hits;
     }
+
+    /// Adds a piece drawn in this frame.
+    pub(in crate::list) fn push(&mut self, hit: H) {
+        self.hits.push(hit);
+    }
+
+    /// Forgets the last frame's pieces (keeping their room).
+    pub(in crate::list) fn clear_hits(&mut self) {
+        self.hits.clear();
+    }
 }

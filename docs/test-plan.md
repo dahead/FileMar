@@ -1050,3 +1050,12 @@ Windows VM for the items marked (W).
     subfolder row's Copy path works; double click a folder line – **browses there**; create a file in the shown
     folder from another program – **the day's count follows**; to another folder – **scrolled to the top, no day
     selected**; a server folder or search results in the calendar – **the items' days shown** (W).
+- Space views (M7k): icicle, treemap, sunburst:
+  - [ ] Icicle on a large folder – **the running totals, then the bars**; double click a folder bar – **glides into
+    it, the tab follows**; Back – **glides out**; Ctrl+wheel and Ctrl+Plus/Minus – **zooms along the rows**, drag –
+    **pans**; treemap: into a folder and out – **the zoom animation**; sunburst: click a folder arc – **the side list
+    shows it**, F5 – **the side list keeps its folder and scroll**; hover – **tooltip** (a "smaller files" tail –
+    **names its children**); arrow keys – **the keyboard focus moves**; type-ahead in the list – **the focus
+    follows**; pick deeper nodes with Ctrl+click – **Copy path works on them**; drag files onto a folder bar –
+    **highlighted, dropped there**; color a folder – **its bar colored**; search results in a space view – **a flat
+    chart of the hits** (W).

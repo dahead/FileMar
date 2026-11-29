@@ -40,6 +40,11 @@ impl<M, J> ScanSlot<M, J> {
         self.model.as_ref()
     }
 
+    /// The model itself.
+    pub(in crate::list) fn get(&self) -> Option<&M> {
+        self.model.as_deref()
+    }
+
     /// A new model arrived; it is counted.
     pub(in crate::list) fn put_model(&mut self, model: Arc<M>) {
         self.arrivals += 1;

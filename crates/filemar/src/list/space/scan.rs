@@ -14,6 +14,7 @@ use crate::list::view_cx::ViewMut;
 use filemar_fs::listing::ATTR_REPARSE;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::usage::{self, ScanProgress, UsageTree};
+use std::path::Path;
 use std::sync::Arc;
 
 /// What a scan sends back.
@@ -26,12 +27,13 @@ impl Space {
     /// Starts reading the tree below the root.
     pub(super) fn scan(&mut self, vcx: &mut ViewMut<'_>, local: bool) {
         let (loading, stamp) = (vcx.is_loading(), vcx.built_stamp());
-        self.scan.restart();
+        self.slot.job_mut().restart();
         if local || loading {
             self.forget_flat();
         }
-        let sc = &mut self.scan;
-        let Some(root) = self.root.clone() else { return };
+        let Some(root) = self.slot.root().map(Path::to_path_buf) else { return };
+        let refreshes = self.slot.refreshes();
+        let sc = self.slot.job_mut();
         if !local {
             if loading {
                 sc.set_source(None);
@@ -47,7 +49,7 @@ impl Space {
             let tree = filemar_scenes::space::flat(root, items);
             return self.swap_tree(vcx, Arc::new(tree), Some((stamp.index, order)));
         }
-        sc.set_source(Some(Source::Disk { refreshes: self.refreshes }));
+        sc.set_source(Some(Source::Disk { refreshes }));
         let (id, control) = sc.start();
         let (send, reader) = (vcx.core.link().sender(), filemar_platform::current().dir_reader());
         let _ = crate::worker::start("self-scan", move || {
@@ -61,13 +63,13 @@ impl Space {
     /// Brings the tab's folder's level of the tree up to date with the list's items on a worker (the watcher saw a
     /// change there), scanning only subfolders that are new; without a tree or that folder in it, scans again.
     pub(super) fn patch(&mut self, vcx: &mut ViewMut<'_>) {
-        let tree = self.tree.clone();
+        let tree = self.slot.model().cloned();
         let Some((tree, folder)) =
             tree.and_then(|t| filemar_scenes::space::node_of(&t, vcx.core.folder()).map(|f| (t, f)))
         else {
             return self.scan(vcx, true);
         };
-        let (id, control) = self.scan.start_patch();
+        let (id, control) = self.slot.job_mut().start_patch();
         let (send, listing, reader) =
             (vcx.core.link().sender(), vcx.core.content().shared(), filemar_platform::current().dir_reader());
         let _ = crate::worker::start("space-patch", move || {
@@ -92,20 +94,20 @@ impl Space {
 
     /// The view went: its walk of the disk stops (a stopped patch is made again when it comes back).
     pub(in crate::list) fn stop_walk(&mut self) {
-        if self.scan.stop() {
-            self.stale = true;
+        if self.slot.job_mut().stop() {
+            self.slot.set_stale(true);
         }
     }
 
     /// A message of scan `id` arrived; one of an older scan is dropped.
     pub(in crate::list) fn receive(&mut self, vcx: &mut ViewMut<'_>, id: u64, msg: SpaceMsg) {
-        if id != self.scan.run() {
+        if id != self.slot.job().run() {
             return;
         }
         match msg {
-            SpaceMsg::Progress(p) => self.scan.set_progress(p),
+            SpaceMsg::Progress(p) => self.slot.job_mut().set_progress(p),
             SpaceMsg::Done(tree) => {
-                self.scan.finish();
+                self.slot.job_mut().finish();
                 self.swap_tree(vcx, tree, None);
             }
         }
@@ -114,15 +116,16 @@ impl Space {
     /// Lets a flat tree go: its nodes stand for the items of a list that is gone or being read again, so a click,
     /// key or drop on them until the next tree would act on other items.
     fn forget_flat(&mut self) {
-        if self.flat.key().is_none() {
+        if !self.nodes.is_flat() {
             return;
         }
-        self.flat.forget();
-        self.items.forget();
-        (self.tree, self.cursor, self.hovered, self.tip) = (None, None, None, None);
-        (self.focus, self.listed, self.list_scroll, self.glide.active) = (0, 0, 0.0, false);
-        self.picked.clear();
-        self.hits.clear();
+        self.nodes.forget();
+        self.slot.drop_model();
+        self.picks.set_cursor(None);
+        self.hover.clear();
+        self.framing.reset();
+        self.side.show(0);
+        self.map.clear_hits();
     }
 
     /// Shows `tree` (`flat`: the list item of each node below the root of a flat tree and the items they were taken
@@ -130,28 +133,25 @@ impl Space {
     /// nodes, the keyboard focus and the folder of the sunburst's side list are found again in it by their paths (a
     /// new scan of the same root), the focus is the tab's folder, shown whole.
     fn swap_tree(&mut self, vcx: &mut ViewMut<'_>, tree: Arc<UsageTree>, flat: Option<(IndexStamp, Vec<ItemIx>)>) {
-        let old = self.tree.take();
+        let old = self.slot.model().cloned();
+        self.slot.drop_model();
         let path =
             |n: u32| old.as_deref().filter(|t| n != super::NONE && (n as usize) < t.nodes.len()).map(|t| t.path(n));
-        let picked: Vec<_> = self.picked.iter().filter_map(|&n| path(n)).collect();
-        let cursor = self.cursor.and_then(path);
-        let listed = path(self.listed);
+        let picked: Vec<_> = self.nodes.picked().iter().filter_map(|&n| path(n)).collect();
+        let cursor = self.picks.cursor().and_then(path);
+        let listed = path(self.side.listed());
         let find = |p: &std::path::Path| filemar_scenes::space::node_of(&tree, p);
-        self.picked = picked.iter().filter_map(|p| find(p)).collect();
-        self.cursor = cursor.as_deref().and_then(find);
+        self.nodes.set_picked(picked.iter().filter_map(|p| find(p)).collect());
+        self.picks.set_cursor(cursor.as_deref().and_then(find));
         self.spans = filemar_scenes::space::Spans::new(&tree);
-        self.focus = filemar_scenes::space::node_of(&tree, vcx.core.folder()).unwrap_or(0);
-        let below = |n: &u32| filemar_scenes::space::is_below(&tree, *n, self.focus);
-        self.listed = listed.as_deref().and_then(find).filter(below).unwrap_or(self.focus);
-        self.window = filemar_scenes::space::icicle_window_of(&self.spans, self.focus);
-        (self.glide.active, self.hovered, self.tip, self.colors_key) = (false, None, None, None);
-        self.items.forget();
-        self.hits.clear();
-        match flat {
-            Some((stamp, flat)) => self.flat.set(stamp, flat),
-            None => self.flat.forget(),
-        }
-        self.trees += 1;
-        self.tree = Some(tree);
+        let focus = filemar_scenes::space::node_of(&tree, vcx.core.folder()).unwrap_or(0);
+        let below = |n: &u32| filemar_scenes::space::is_below(&tree, *n, focus);
+        self.side.set_listed(listed.as_deref().and_then(find).filter(below).unwrap_or(focus));
+        self.framing.jump(focus, &self.spans);
+        self.hover.clear();
+        self.colors.forget();
+        self.nodes.new_tree(flat);
+        self.map.clear_hits();
+        self.slot.put_model(tree);
     }
 }

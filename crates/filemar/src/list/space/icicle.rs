@@ -17,24 +17,24 @@ use filemar_scenes::space::{self, IcicleFrame as Frame};
 impl Space {
     /// Lays out this frame's bars into the hit list; returns whether a glide still runs.
     pub(super) fn icicle_layout(&mut self, now: f64, duration: f32) -> bool {
-        self.hits.clear();
-        let Some(tree) = self.tree.clone() else { return false };
-        let area = self.area;
+        self.map.clear_hits();
+        let Some(tree) = self.slot.model().cloned() else { return false };
+        let area = self.map.area();
         let (window, top, gliding) = self.current(now, duration);
         let base = self.base(gliding);
         let base_depth = f32::from(self.depth(base));
         let rows = ((area.height() / ts::ROW).floor() as u16).max(ts::LEVELS_MIN);
         let levels = (top - base_depth).ceil() as u16 + rows + 1;
         let frame = Frame { base, levels, window, width: area.width(), min: ts::BAR_MIN };
-        space::icicle_layout(&tree, &self.spans, frame, &mut self.bars);
-        for b in &self.bars {
+        space::icicle_layout(&tree, &self.spans, frame, self.framing.bars_mut());
+        for b in self.framing.bars() {
             let y = area.top() + (base_depth + f32::from(b.level) - top) * ts::ROW;
             if y + ts::ROW <= area.top() || y >= area.bottom() {
                 continue;
             }
             let (x0, x1) = (area.left() + b.x0, area.left() + b.x1 - ts::GAP);
             let rect = Rect::from_min_max(v2(x0, y), v2(x1.max(x0 + 1.0), y + ts::ROW - ts::GAP));
-            self.hits.push(Hit {
+            self.map.push(Hit {
                 rect,
                 node: b.node,
                 parent: b.parent,
@@ -48,10 +48,10 @@ impl Space {
     }
 
     pub(super) fn paint_icicle_bars(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, colors: &SpaceColors) {
-        let Some(tree) = self.tree.clone() else { return };
-        let area = self.area;
-        let hits = std::mem::take(&mut self.hits);
-        let hovered = self.hovered;
+        let Some(tree) = self.slot.model().cloned() else { return };
+        let area = self.map.area();
+        let hits = self.map.take_hits();
+        let hovered = self.hover.hovered();
         let mut size = String::new();
         for h in &hits {
             let node = (h.node != NONE).then(|| &tree.nodes[h.node as usize]);
@@ -64,10 +64,10 @@ impl Space {
             if selected {
                 pt.stroke(h.rect, ts::RADIUS, ts::OUTLINE, colors.selected);
             }
-            if self.drop == Some(h.node) && h.node != NONE {
+            if self.drops.is_drop(h.node) && h.node != NONE {
                 pt.stroke(h.rect, ts::RADIUS, ts::OUTLINE, colors.selected);
             }
-            if vcx.core.viewport().keyboard_focus() && self.cursor == Some(h.node) {
+            if vcx.core.viewport().keyboard_focus() && self.picks.is_cursor(h.node) {
                 pt.stroke(h.rect, ts::RADIUS, 1.0, colors.focus_ring);
             }
             let Some(n) = node else { continue };
@@ -92,6 +92,6 @@ impl Space {
                 pt.line(&size_line, right - size_w, cy, Size::Small);
             }
         }
-        self.hits = hits;
+        self.map.put_hits(hits);
     }
 }

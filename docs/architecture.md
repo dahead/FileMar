@@ -1883,6 +1883,17 @@ days, their files with key and version, the rows' list items, the flat table's i
 `Calendar`: 33 → 10 fields (`slot`, `kind`, `days`, `day_picks`, `picked`, `hover`, `area`, `years`, `rows`,
 `press`). Changes in behavior: none.
 
+M7 (k) the space views (2026-11-29). Findings: `Space` (icicle, treemap, sunburst) has 32 fields in 10 files. It
+adopts `ScanSlot<UsageTree, ScanJob<Source>>` (6 fields), `Hover<u32, (u32, u32, u32)>` (the tooltip's node, parent
+and tail start), `Picks<u32>` (keyboard focus and the followed cursor item), `HitMap<Hit>` (area and hits; the part
+gets `push` and `clear_hits`, `ScanSlot` gets `get`) and `DropState<u32, Press>`. Private parts with private fields:
+`framing.rs` `Framing` (focus, `Glide`, window, the icicle's bars; `current`, `base`, `glide_to`, `jump`,
+`fit_window`, `reset`, `clamp_window`, `zoom_at`), `pick.rs` `NodeItems` (the flat tree's items, the nodes' list
+items, the picked nodes; `is_flat`, `flat`, `forget`, `new_tree`), `colors.rs` `NodeColors` (`sync`, `forget`,
+`get`), `treemap.rs` `Tiles` (cells, key, zoom; `begin_zoom`), `sunburst.rs` `Rings` (center, the arc's points) and
+`sun_list.rs` `SideList` (listed folder, scroll, area; `show`, `set_listed`). `Space`: 32 → 12 fields. Changes in
+behavior: none.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).
