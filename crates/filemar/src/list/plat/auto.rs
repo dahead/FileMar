@@ -37,48 +37,48 @@ impl Plat {
 
     /// Runs to `x` (tiles).
     pub(super) fn run_to(&mut self, x: f32, item: Option<NamedRef>, then_use: bool) {
-        self.auto = Some(Goal { x, item, then_use, started: crate::anim::now() });
-        self.moved_once = true;
-        self.last = None;
+        self.player.auto = Some(Goal { x, item, then_use, started: crate::anim::now() });
+        self.screen.moved_once = true;
+        self.player.last = None;
     }
 
     /// The input of the auto-walk this step (`None`: none is running, or it just ended).
     pub(super) fn auto_input(&mut self, vcx: &mut ViewMut<'_>, now: f64) -> Option<Input> {
-        let mut g = self.auto?;
+        let mut g = self.player.auto?;
         // The target file was removed: the walk stops. A refresh that renumbers the items finds it again by its name,
         // and the walk goes on to where it stands in the level built since.
         let before = g.item;
         let target = g.item.as_mut().map(|r| vcx.core.content_mut().resolve_named(r));
         if target == Some(None) {
-            self.auto = None;
+            self.player.auto = None;
             return None;
         }
         if g.item != before {
             if let Some(x) = target.flatten().and_then(|item| self.item_x(&vcx.read(), item)) {
                 g.x = x;
             }
-            self.auto = Some(g);
+            self.player.auto = Some(g);
         }
-        let b = self.body;
+        let b = self.player.body;
         let dx = g.x - b.x();
         if (now - g.started) as f32 > tp::AUTO_MAX {
-            self.auto = None;
+            self.player.auto = None;
             return None;
         }
         if dx.abs() < tp::AUTO_NEAR && b.grounded() {
-            self.auto = None;
-            self.body.halt();
+            self.player.auto = None;
+            self.player.body.halt();
             if let Some(item) = target.flatten() {
                 vcx.core.sel_mut().set_cursor(Some(item));
                 if g.then_use {
-                    self.pending_use = Some(item);
+                    self.player.pending_use = Some(item);
                 }
             }
             return None;
         }
         let dir = if dx.abs() > tp::AUTO_NEAR { dx.signum() } else { 0.0 };
         let ahead = b.x() + dir * (HALF_W + tp::AUTO_JUMP);
-        let blocked = dir != 0.0 && self.level.top(ahead, ahead) < b.y() - EPS;
+        let blocked = dir != 0.0 && self.course.level.top(ahead, ahead) < b.y() - EPS;
         let jump = blocked && b.grounded();
         Some(Input { dir, run: dx.abs() > 3.0, jump_held: jump || (!b.grounded() && b.vy() < 0.0), jump_pressed: jump })
     }

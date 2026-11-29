@@ -22,11 +22,11 @@ impl Plat {
     /// shrunk in a later frame.
     pub(super) fn thumbnails(&mut self, vcx: &mut ViewMut<'_>, draws: &[ObjDraw], cx: &mut Context<FileList>) -> bool {
         let stamp = vcx.core.content().index_stamp();
-        if self.thumbs_for != Some(stamp) {
-            self.thumbs.clear();
-            self.thumbs_for = Some(stamp);
+        if self.exhibits.thumbs_for != Some(stamp) {
+            self.exhibits.thumbs.clear();
+            self.exhibits.thumbs_for = Some(stamp);
         }
-        let wanted = draws.iter().any(|d| d.pic == Pic::File(IMAGE) && !self.thumbs.contains_key(&d.item));
+        let wanted = draws.iter().any(|d| d.pic == Pic::File(IMAGE) && !self.exhibits.thumbs.contains_key(&d.item));
         let local = vcx.core.place().local_folder().is_some();
         if !wanted || !Shared::get(cx).settings().show_thumbnails || !local || vcx.in_search() {
             return false;
@@ -39,7 +39,7 @@ impl Plat {
             let Some(folder) = vcx.core.place().local_folder() else { return };
             let mut budget = tp::THUMBS_PER_FRAME;
             for d in draws.iter().filter(|d| d.pic == Pic::File(IMAGE)) {
-                if self.thumbs.contains_key(&d.item) {
+                if self.exhibits.thumbs.contains_key(&d.item) {
                     continue;
                 }
                 if budget == 0 {
@@ -52,7 +52,7 @@ impl Plat {
                 let stamp = (it.modified, it.size);
                 let item = LocalItem::In(folder, name);
                 if let Some(icon) = icons.thumbnail(item, stamp, tp::THUMB_PX, vcx.core.content().icon_id()) {
-                    self.thumbs.insert(d.item, shrink(&icon));
+                    self.exhibits.thumbs.insert(d.item, shrink(&icon));
                     budget -= 1;
                 }
             }

@@ -33,15 +33,15 @@ impl Plat {
         let area = Rect::from_bounds(bounds);
         vcx.core.viewport_mut().set_body(area);
         vcx.core.viewport_mut().set_origin(area.min);
-        self.area = area;
+        self.paint.area = area;
         self.sync(vcx, cx);
         self.pick_theme(vcx, cx);
         self.groups(vcx);
         self.scan(vcx);
         if !vcx.core.focus().is_focused(window) {
-            (self.held, self.pressed) = (0, 0);
+            (self.player.held, self.player.pressed) = (0, 0);
         }
-        self.run = window.modifiers().shift;
+        self.player.run = window.modifiers().shift;
         self.step(vcx, now, cx)
     }
 
@@ -62,15 +62,15 @@ impl Plat {
         let lines = Shared::get(cx).settings().plat.pixels.lines() as f32;
         let k = (area.height() * scale / lines).floor().max(1.0);
         let (w, h) = ((area.width() * scale / k).ceil().max(16.0), (area.height() * scale / k).ceil().max(16.0));
-        self.canvas.resize(w as usize, h as usize);
-        self.px = k / scale;
+        self.paint.canvas.resize(w as usize, h as usize);
+        self.paint.px = k / scale;
         moving |= self.camera(now, reduce);
         moving |= self.build_draws(vcx, now, reduce);
         let (iris, closing) = self.iris(vcx, now, reduce);
         moving |= closing;
-        let pose = self.pose.filter(|p| now - p.0 < tp::POSE as f64);
+        let pose = self.player.pose.filter(|p| now - p.0 < tp::POSE as f64);
         moving |= pose.is_some();
-        let b = self.body;
+        let b = self.player.body;
         let frame = match pose {
             Some((_, true)) => art::BLINKING,
             Some(_) => INTERACTING,
@@ -78,28 +78,31 @@ impl Plat {
             None if b.vx().abs() > 0.5 => RUNNING + ((b.walked() * 1.4) as usize % 4),
             None => STANDING,
         };
-        let theme = art::THEMES[self.theme];
+        let theme = art::THEMES[self.paint.theme];
         let a = art::art();
-        let (theme, tiles) =
-            if self.cave { (theme.cave(), &a.caves[self.theme]) } else { (theme, &a.tiles[self.theme]) };
-        let way_on = if self.part + 1 < self.parts(&vcx.read()) || self.next_folder().is_some() {
+        let (theme, tiles) = if self.course.cave {
+            (theme.cave(), &a.caves[self.paint.theme])
+        } else {
+            (theme, &a.tiles[self.paint.theme])
+        };
+        let way_on = if self.course.part + 1 < self.parts(&vcx.read()) || self.next_folder().is_some() {
             WayOn::Open
         } else {
             WayOn::None
         };
-        let draws = std::mem::take(&mut self.draws);
+        let draws = std::mem::take(&mut self.paint.draws);
         moving |= self.thumbnails(vcx, &draws, cx);
-        let thumbs = std::mem::take(&mut self.thumbs);
-        let mut houses = std::mem::take(&mut self.house_draws);
-        self.house_draws(&vcx.read(), self.cam.map_or(0.0, |c| c.0), w, &mut houses);
+        let thumbs = std::mem::take(&mut self.exhibits.thumbs);
+        let mut houses = std::mem::take(&mut self.paint.house_draws);
+        self.house_draws(&vcx.read(), self.camera.cam.map_or(0.0, |c| c.0), w, &mut houses);
         let fanned = self.fanned_range();
         let scene = Scene {
-            level: &self.level,
+            level: &self.course.level,
             theme,
             tiles,
-            cam: self.cam.unwrap_or_default(),
+            cam: self.camera.cam.unwrap_or_default(),
             parallax: if reduce { 0.0 } else { 1.0 },
-            seed: self.seed,
+            seed: self.course.seed,
             objects: &draws,
             houses: &houses,
             fanned,
@@ -107,19 +110,19 @@ impl Plat {
             player: (b.x() * T, b.y() * T),
             frame,
             facing: b.facing(),
-            carrying: !self.backpack.is_empty(),
+            carrying: !self.pack.carried.is_empty(),
             way_on,
             iris,
             accent: rgb(vcx.core.palette().accent),
             time: now as f32,
         };
-        render::render(&mut self.canvas, &scene);
-        (self.draws, self.house_draws, self.thumbs) = (draws, houses, thumbs);
+        render::render(&mut self.paint.canvas, &scene);
+        (self.paint.draws, self.paint.house_draws, self.exhibits.thumbs) = (draws, houses, thumbs);
         let image = self.upload();
-        if let Some(old) = self.image.replace(image.clone()) {
+        if let Some(old) = self.paint.image.replace(image.clone()) {
             let _ = window.drop_image(old);
         }
-        let shown = Bounds { origin: bounds.origin, size: size(px(w * self.px), px(h * self.px)) };
+        let shown = Bounds { origin: bounds.origin, size: size(px(w * self.paint.px), px(h * self.paint.px)) };
         window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
             let _ = window.paint_image_pixelated(shown, Corners::default(), image, 0);
         });
@@ -129,7 +132,7 @@ impl Plat {
             self.paint_bubble(vcx, pt);
             self.paint_hud(vcx, pt);
             self.paint_hint(pt);
-            match &self.overlay {
+            match &self.screen.overlay {
                 Overlay::Map => self.paint_map(vcx, pt),
                 Overlay::Overview => self.paint_overview(vcx, pt),
                 Overlay::Backpack => self.paint_backpack(vcx, pt),
@@ -145,7 +148,7 @@ impl Plat {
 
     /// The level image as a GPUI image.
     fn upload(&self) -> Arc<RenderImage> {
-        let c = &self.canvas;
+        let c = &self.paint.canvas;
         let buffer = image::RgbaImage::from_raw(c.w as u32, c.h as u32, c.bgra())
             .unwrap_or_else(|| image::RgbaImage::new(c.w as u32, c.h as u32));
         Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(buffer)]))
@@ -153,10 +156,10 @@ impl Plat {
 
     /// The view is not shown: the last image leaves the atlas.
     pub(in crate::list) fn release(&mut self, window: &mut Window) {
-        if let Some(old) = self.image.take() {
+        if let Some(old) = self.paint.image.take() {
             let _ = window.drop_image(old);
         }
-        (self.held, self.pressed) = (0, 0);
+        (self.player.held, self.player.pressed) = (0, 0);
     }
 
     /// Moves the camera towards the character (a look ahead where it walks); returns whether it still moves.
@@ -164,19 +167,19 @@ impl Plat {
     /// bell and the houses fit above it (the vertical budget of core `plat::terrain`); only where the view is too
     /// low for that does it follow the character up.
     fn camera(&mut self, now: f64, reduce: bool) -> bool {
-        let c = &self.canvas;
+        let c = &self.paint.canvas;
         let (w, h) = (c.w as f32, c.h as f32);
-        let b = self.body;
-        let width = self.level.width * T;
+        let b = self.player.body;
+        let width = self.course.level.width * T;
         let ahead = if b.vx().abs() > 0.5 { b.facing() * tp::LOOK_AHEAD * T } else { 0.0 };
         let mut tx = b.x() * T + ahead - w / 2.0;
         tx = if width <= w { (width - w) / 2.0 } else { tx.clamp(0.0, width - w) };
-        let px = self.px.max(0.01);
+        let px = self.paint.px.max(0.01);
         let resting = filemar_scenes::plat::GROUND * T + T + tp::STRIP_HEIGHT / px - h;
         let head_room = b.y() * T - tp::HEAD_ROOM * T - tp::HUD_HEIGHT / px;
         let ty = resting.min(head_room);
-        let dt = self.cam_at.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
-        let (cx, cy) = match self.cam {
+        let dt = self.camera.cam_at.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
+        let (cx, cy) = match self.camera.cam {
             Some((cx, cy)) if !reduce => {
                 let kx = 1.0 - (-tp::FOLLOW_X * dt).exp();
                 let ky = 1.0 - (-tp::FOLLOW_Y * dt).exp();
@@ -185,30 +188,30 @@ impl Plat {
             _ => (tx, ty),
         };
         let settled = (cx - tx).abs() < 0.5 && (cy - ty).abs() < 0.5;
-        self.cam = Some(if settled { (tx, ty) } else { (cx, cy) });
-        self.cam_at = (!settled).then_some(now);
+        self.camera.cam = Some(if settled { (tx, ty) } else { (cx, cy) });
+        self.camera.cam_at = (!settled).then_some(now);
         !settled
     }
 
     /// The door transition: the circle's opening (`None`: no transition) and whether it still moves.
     fn iris(&mut self, vcx: &mut ViewMut<'_>, now: f64, reduce: bool) -> (Option<f32>, bool) {
         if reduce {
-            self.opened = None;
-            return (None, self.transition.is_some());
+            self.camera.opened = None;
+            return (None, self.camera.transition.is_some());
         }
-        if let Some((t0, _)) = &self.transition {
+        if let Some((t0, _)) = &self.camera.transition {
             let k = ((now - t0) as f32 / tp::IRIS).clamp(0.0, 1.0);
             return (Some(1.0 - k), true);
         }
-        if let Some(t0) = self.opened {
+        if let Some(t0) = self.camera.opened {
             // A slow folder keeps a small circle around the character until it is read (no frames meanwhile).
             if vcx.is_loading() {
-                self.opened = Some(now);
+                self.camera.opened = Some(now);
                 return (Some(tp::IRIS_WAITING), false);
             }
             let k = tp::IRIS_WAITING + ((now - t0) as f32 / tp::IRIS).clamp(0.0, 1.0) * (1.0 - tp::IRIS_WAITING);
             if k >= 1.0 {
-                self.opened = None;
+                self.camera.opened = None;
             }
             return (Some(k), true);
         }
@@ -217,13 +220,13 @@ impl Plat {
 
     /// The objects in view as drawn this frame; returns whether one of them is still animating.
     fn build_draws(&mut self, vcx: &mut ViewMut<'_>, now: f64, reduce: bool) -> bool {
-        let mut draws = std::mem::take(&mut self.draws);
+        let mut draws = std::mem::take(&mut self.paint.draws);
         draws.clear();
-        let (cam_x, w) = (self.cam.map_or(0.0, |c| c.0), self.canvas.w as f32);
+        let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.0), self.paint.canvas.w as f32);
         let today =
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         let mut animating = false;
-        for (k, o) in self.level.objects.iter().enumerate() {
+        for (k, o) in self.course.level.objects.iter().enumerate() {
             let (x, y) = (o.x * T, o.y * T);
             if x + 3.0 * T < cam_x || x - 3.0 * T > cam_x + w {
                 continue;
@@ -236,7 +239,7 @@ impl Plat {
             if o.count > 1 {
                 look |= STACK;
             }
-            if self.at == Some(k) {
+            if self.course.at == Some(k) {
                 look |= AT;
             }
             if o.hidden {
@@ -251,7 +254,7 @@ impl Plat {
             let pic = self.pic(&vcx.read(), o.item);
             let (drop, alpha) = if reduce { (0.0, 1.0) } else { self.drop_in(&vcx.read(), o.item, now) };
             animating |= alpha < 1.0;
-            let ring = match self.rang {
+            let ring = match self.screen.rang {
                 Some((r, t)) if vcx.core.content().resolve(r) == Some(o.item) && !reduce => (now - t) as f32,
                 _ => -1.0,
             };
@@ -267,39 +270,39 @@ impl Plat {
             });
         }
         animating |= self.ghosts(now, vcx.core, &mut draws);
-        self.draws = draws;
+        self.paint.draws = draws;
         animating
     }
 
     /// The character's feet in window coordinates.
     pub(super) fn player_screen(&self) -> V2 {
-        let b = self.body;
+        let b = self.player.body;
         self.to_screen(b.x() * T, b.y() * T)
     }
 
     /// Window position of level pixel `(x, y)`.
     pub(super) fn to_screen(&self, x: f32, y: f32) -> V2 {
-        let (cx, cy) = self.cam.unwrap_or_default();
-        let a = self.area;
-        v2(a.left() + (x - cx.round()) * self.px, a.top() + (y - cy.round()) * self.px)
+        let (cx, cy) = self.camera.cam.unwrap_or_default();
+        let a = self.paint.area;
+        v2(a.left() + (x - cx.round()) * self.paint.px, a.top() + (y - cy.round()) * self.paint.px)
     }
 
     /// Level pixel under window position `p`.
     pub(super) fn level_point(&self, p: V2) -> V2 {
-        let (cx, cy) = self.cam.unwrap_or_default();
-        let a = self.area;
-        let k = self.px.max(0.01);
+        let (cx, cy) = self.camera.cam.unwrap_or_default();
+        let a = self.paint.area;
+        let k = self.paint.px.max(0.01);
         v2((p.x - a.left()) / k + cx.round(), (p.y - a.top()) / k + cy.round())
     }
 
     /// Starts the door transition towards `then` (at once with reduced motion).
     pub(super) fn go(&mut self, vcx: &mut ViewMut<'_>, then: Then, cx: &mut Context<FileList>) {
-        self.auto = None;
-        (self.held, self.pressed) = (0, 0);
+        self.player.auto = None;
+        (self.player.held, self.player.pressed) = (0, 0);
         if crate::anim::transitions_off(Shared::get(cx).settings()) {
             return self.then(vcx, then, cx);
         }
-        self.transition = Some((crate::anim::now(), then));
+        self.camera.transition = Some((crate::anim::now(), then));
         cx.notify();
     }
 }

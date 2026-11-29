@@ -31,9 +31,9 @@ pub(in crate::list) struct Checked {
 impl Plat {
     /// The throw-away key and command: the backpack's files, else the selection, else the item stood at.
     pub(in crate::list) fn discard(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
-        if !self.backpack.is_empty() {
-            let paths = self.backpack.clone();
-            let from_archive = self.from_read_only;
+        if !self.pack.carried.is_empty() {
+            let paths = self.pack.carried.clone();
+            let from_archive = self.pack.from_read_only;
             return self.throw_away(vcx, paths, true, from_archive, cx);
         }
         let mut items: Vec<ItemIx> = vcx.core.sel().in_order(vcx.core.shown().view()).collect();
@@ -48,7 +48,7 @@ impl Plat {
     /// Whether the view has something to throw away.
     pub(in crate::list) fn can_discard(&self, vcx: &ViewRead<'_>) -> bool {
         vcx.core.mode() == ViewMode::Platformer
-            && (!self.backpack.is_empty() || vcx.core.sel().count() > 0 || self.focus_item(vcx).is_some())
+            && (!self.pack.carried.is_empty() || vcx.core.sel().count() > 0 || self.focus_item(vcx).is_some())
     }
 
     /// Throws `paths` away once a worker checked them (`from_archive`: some lie in a folder nothing can be removed
@@ -73,10 +73,10 @@ impl Plat {
             self.toast(t("plat.no_trash_here").to_owned(), cx);
             return cx.notify();
         }
-        if let Some(old) = self.discarding.replace(Control::new()) {
+        if let Some(old) = self.pack.discarding.replace(Control::new()) {
             old.cancel();
         }
-        let control = self.discarding.clone().unwrap_or_default();
+        let control = self.pack.discarding.clone().unwrap_or_default();
         let (send, platform) = (vcx.core.link().sender(), filemar_platform::current());
         let _ = crate::worker::start("plat-trash", move || {
             let room = plat::discard_room(&paths, |p| {
@@ -91,7 +91,7 @@ impl Plat {
 
     /// The worker's answer: the files go to the trash (after a question for many), or a message says why not.
     pub(in crate::list) fn trash_checked(&mut self, c: Checked, cx: &mut Context<FileList>) {
-        self.discarding = None;
+        self.pack.discarding = None;
         let fits = c.room.is_some_and(|room| c.measured.bytes <= room);
         if !fits {
             let text = if c.room.is_none() { t("plat.no_trash_here") } else { t("plat.too_large_for_trash") };
@@ -99,9 +99,9 @@ impl Plat {
             return cx.notify();
         }
         if c.from_backpack {
-            self.backpack.retain(|p| !c.paths.contains(p));
-            if self.backpack.is_empty() {
-                self.from_read_only = false;
+            self.pack.carried.retain(|p| !c.paths.contains(p));
+            if self.pack.carried.is_empty() {
+                self.pack.from_read_only = false;
             }
         }
         let n = c.paths.len();
@@ -115,7 +115,7 @@ impl Plat {
             };
             self.toast(text, cx);
         }
-        self.pose = Some((crate::anim::now(), false));
+        self.player.pose = Some((crate::anim::now(), false));
         cx.notify();
     }
 }

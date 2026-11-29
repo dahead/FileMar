@@ -23,7 +23,7 @@ impl Plat {
                 self.take(vcx, vcx.core.sel().in_order(vcx.core.shown().view()).collect(), cx)
             }
             Some(item) => self.take(vcx, self.members(&vcx.read(), item), cx),
-            None if !self.backpack.is_empty() => self.drop(vcx, moving, cx),
+            None if !self.pack.carried.is_empty() => self.drop(vcx, moving, cx),
             None => self.toast(t("plat.nothing_to_pick_up").to_owned(), cx),
         }
         cx.notify();
@@ -42,22 +42,22 @@ impl Plat {
         let mut taken = 0;
         for item in items {
             let path = vcx.item_path(item);
-            if !self.backpack.contains(&path) {
-                self.backpack.push(path);
+            if !self.pack.carried.contains(&path) {
+                self.pack.carried.push(path);
                 taken += 1;
             }
         }
         if !vcx.core.place().kind().items_removable() {
-            self.from_read_only = true;
+            self.pack.from_read_only = true;
         }
-        self.pose = Some((crate::anim::now(), false));
+        self.player.pose = Some((crate::anim::now(), false));
         self.toast(tn!("plat.picked_up", taken, taken), cx);
     }
 
     /// Empties the backpack into the house in front (its subfolder), else into the shown folder: copies its files,
     /// or moves them. The toast names the shortcut that undoes it.
     pub(super) fn drop(&mut self, vcx: &mut ViewMut<'_>, moving: bool, cx: &mut Context<FileList>) {
-        if self.backpack.is_empty() {
+        if self.pack.carried.is_empty() {
             self.toast(t("plat.backpack_empty").to_owned(), cx);
             return cx.notify();
         }
@@ -75,10 +75,10 @@ impl Plat {
             Some(item) => (vcx.item_path(item), Some(vcx.display_name(item).to_owned())),
             None => (vcx.core.folder().to_path_buf(), None),
         };
-        let paths = std::mem::take(&mut self.backpack);
+        let paths = std::mem::take(&mut self.pack.carried);
         let n = paths.len();
         let kind = if moving { OpKind::Move } else { OpKind::Copy };
-        let read_only = std::mem::take(&mut self.from_read_only);
+        let read_only = std::mem::take(&mut self.pack.from_read_only);
         cx.emit(ListEvent::Transfer { kind, paths, read_only, target });
         let done = match (into, moving) {
             (Some(name), false) => tn!("plat.dropped_into_copy", n, n, name),
@@ -90,15 +90,15 @@ impl Plat {
             Some(keys) => format!("{done}  ·  {}", tf!("plat.undo_with", keys)),
             None => done,
         };
-        self.pose = Some((crate::anim::now(), false));
+        self.player.pose = Some((crate::anim::now(), false));
         self.toast(text, cx);
         cx.notify();
     }
 
     /// Empties the backpack (nothing happens to the files).
     pub(super) fn empty_backpack(&mut self, cx: &mut Context<FileList>) {
-        self.backpack.clear();
-        self.from_read_only = false;
+        self.pack.carried.clear();
+        self.pack.from_read_only = false;
         self.toast(t("plat.backpack_emptied").to_owned(), cx);
         cx.notify();
     }

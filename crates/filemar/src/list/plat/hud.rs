@@ -59,7 +59,7 @@ pub(super) fn key_label(cx: &gpui::App, a: Action) -> String {
 
 impl Plat {
     pub(super) fn paint_hud(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter) {
-        let a = self.area;
+        let a = self.paint.area;
         let bar = Rect::from_min_max(a.min, v2(a.right(), a.top() + tp::HUD_HEIGHT));
         pt.rect(bar, 0.0, tp::BAR_BG);
         let y = bar.center().y;
@@ -92,10 +92,10 @@ impl Plat {
             tn!("common.items", n, n),
             size,
             tf!("plat.tagged", vcx.core.sel().count()),
-            tf!("plat.carried", self.backpack.len()),
+            tf!("plat.carried", self.pack.carried.len()),
         ];
         if self.parts(&vcx.read()) > 1 {
-            stats.insert(0, tf!("plat.part_of", self.part + 1, self.parts(&vcx.read())));
+            stats.insert(0, tf!("plat.part_of", self.course.part + 1, self.parts(&vcx.read())));
         }
         for s in stats.iter().rev() {
             right -= pt.text(v2(right, y), Align::Right, s, Size::Small, text) + tp::HUD_GAP;
@@ -103,7 +103,7 @@ impl Plat {
         self.paint_crumbs(vcx, pt, bar, right);
         self.paint_strip(vcx, pt);
         self.paint_legend(pt);
-        if let Some((msg, at)) = &self.toast
+        if let Some((msg, at)) = &self.screen.toast
             && crate::anim::now() - at < tp::TOAST
         {
             let (fill, color, _) = self.label_colors(pt.cx);
@@ -128,7 +128,7 @@ impl Plat {
         {
             first += 1;
         }
-        self.hud.crumbs.clear();
+        self.screen.hits.crumbs.clear();
         let mut x = bar.left() + tp::HUD_PAD;
         if first > 0 {
             x += pt.text(v2(x, y), Align::Left, "…", Size::Body, tp::PLATE_DIM);
@@ -139,7 +139,7 @@ impl Plat {
             }
             let w = pt.text(v2(x, y), Align::Left, name, Size::Body, tp::PLATE_TEXT);
             let hit = Rect::from_min_max(v2(x, bar.top()), v2(x + w, bar.bottom()));
-            self.hud.crumbs.push((hit, chain[k].clone()));
+            self.screen.hits.crumbs.push((hit, chain[k].clone()));
             x += w;
         }
     }
@@ -147,10 +147,10 @@ impl Plat {
     /// The progress strip: the sort groups of the whole folder by their position, the parts' borders, and a marker
     /// where the character is.
     fn paint_strip(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter) {
-        let a = self.area;
+        let a = self.paint.area;
         let strip = Rect::from_min_max(v2(a.left(), a.bottom() - tp::STRIP_HEIGHT), a.max);
         pt.rect(strip, 0.0, tp::BAR_BG);
-        self.hud.strip = strip;
+        self.screen.hits.strip = strip;
         let n = vcx.core.shown().view().len().max(1) as f32;
         let inner = strip.shrink2(v2(tp::HUD_PAD, 0.0));
         let x_of = |pos: f32| inner.left() + inner.width() * (pos / n).clamp(0.0, 1.0);
@@ -160,8 +160,8 @@ impl Plat {
             pt.rect(Rect::from_min_size(v2(x, strip.top() + 4.0), v2(1.0, tp::STRIP_HEIGHT - 8.0)), 0.0, tp::OUTLINE);
         }
         let mut free_from = f32::MIN;
-        for k in 0..self.groups.len() {
-            let (pos, sign) = self.groups[k];
+        for k in 0..self.watch.groups.len() {
+            let (pos, sign) = self.watch.groups[k];
             let x = x_of(pos as f32);
             pt.rect(Rect::from_min_size(v2(x, strip.bottom() - 5.0), v2(1.0, 4.0)), 0.0, tp::PLATE_DIM);
             if x < free_from {
@@ -171,11 +171,12 @@ impl Plat {
             let w = pt.text(v2(x + 2.0, y - 1.0), Align::Left, &label, Size::Small, tp::PLATE_DIM);
             free_from = x + w + tp::STRIP_GAP + 2.0;
         }
-        let at = self.at.and_then(|k| self.level.objects.get(k)).map(|o| o.pos);
-        let here = at.or_else(|| self.house.and_then(|k| self.level.houses.get(k)).map(|h| h.pos)).map_or_else(
-            || (self.part * filemar_scenes::plat::PART_ITEMS) as f32 + self.progress_in_part(),
-            |pos| pos as f32,
-        );
+        let at = self.course.at.and_then(|k| self.course.level.objects.get(k)).map(|o| o.pos);
+        let here =
+            at.or_else(|| self.course.house.and_then(|k| self.course.level.houses.get(k)).map(|h| h.pos)).map_or_else(
+                || (self.course.part * filemar_scenes::plat::PART_ITEMS) as f32 + self.progress_in_part(),
+                |pos| pos as f32,
+            );
         let x = x_of(here);
         let marker = [v2(x, strip.top() + 2.0), v2(x - 5.0, strip.top() - 5.0), v2(x + 5.0, strip.top() - 5.0)];
         pt.polygon(&marker, vcx.core.palette().accent);
@@ -190,7 +191,7 @@ impl Plat {
     /// with the sizes it stands for.
     fn paint_legend(&self, pt: &mut Painter) {
         use filemar_scenes::plat::{CLASS_LIMITS, TOP_CLASS};
-        let a = self.area;
+        let a = self.paint.area;
         let (fill, text, dim) = self.label_colors(pt.cx);
         let mut labels: Vec<String> = Vec::with_capacity(TOP_CLASS as usize + 1);
         let mut size = String::new();
@@ -225,14 +226,14 @@ impl Plat {
 
     /// How many items into the shown part the character is, by the files and houses left of it.
     fn progress_in_part(&self) -> f32 {
-        let l = &self.level;
-        let x = self.body.x();
+        let l = &self.course.level;
+        let x = self.player.body.x();
         (l.objects.partition_point(|o| o.x < x) + l.houses.partition_point(|h| h.x < x)) as f32
     }
 
     /// The controls, until the character moved once.
     pub(super) fn paint_hint(&self, pt: &mut Painter) {
-        if self.moved_once || !matches!(self.overlay, super::Overlay::None) {
+        if self.screen.moved_once || !matches!(self.screen.overlay, super::Overlay::None) {
             return;
         }
         let k = |a| key_label(pt.cx, a);
@@ -248,30 +249,30 @@ impl Plat {
             .enumerate()
             .map(|(i, l)| (l.as_str(), if i == 0 { Size::Body } else { Size::Small }, if i == 0 { color } else { dim }))
             .collect();
-        let a = self.area;
+        let a = self.paint.area;
         plate(pt, v2(a.center().x, a.top() + tp::HUD_HEIGHT + 16.0), &refs, fill, false, tp::LIST_W);
     }
 
     /// A click on the bars: a breadcrumb goes there, the strip warps to that position; returns whether it hit.
     pub(super) fn hud_click(&mut self, vcx: &mut ViewMut<'_>, p: V2, cx: &mut gpui::Context<FileList>) -> bool {
-        if let Some((_, path)) = self.hud.crumbs.iter().find(|(r, _)| r.contains(p)).cloned() {
+        if let Some((_, path)) = self.screen.hits.crumbs.iter().find(|(r, _)| r.contains(p)).cloned() {
             if path != vcx.core.folder() {
                 vcx.request(ListRequest::Navigate { path, reselect: None });
             }
             return true;
         }
-        let strip = self.hud.strip;
+        let strip = self.screen.hits.strip;
         if strip.contains(p) {
             let inner = strip.shrink2(v2(tp::HUD_PAD, 0.0));
             let k = ((p.x - inner.left()) / inner.width().max(1.0)).clamp(0.0, 1.0);
             let pos = ((k * vcx.core.shown().view().len() as f32) as usize)
                 .min(vcx.core.shown().view().len().saturating_sub(1));
             self.warp_to_pos(vcx, pos, cx);
-            self.moved_once = true;
+            self.screen.moved_once = true;
             cx.notify();
             return true;
         }
-        let a = self.area;
+        let a = self.paint.area;
         p.y < a.top() + tp::HUD_HEIGHT
     }
 }

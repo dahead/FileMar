@@ -71,7 +71,7 @@ const LET_GO: usize = usize::MAX;
 impl Plat {
     /// Fills the open list for its query.
     pub(super) fn refresh_list(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
-        let Overlay::List(f) = &mut self.overlay else { return };
+        let Overlay::List(f) = &mut self.screen.overlay else { return };
         let q = f.query.to_lowercase();
         f.hits.clear();
         (f.cursor, f.top, f.stamp) = (0, 0, vcx.core.content().index_stamp());
@@ -110,26 +110,26 @@ impl Plat {
         let action = Shared::get(cx).settings().plat.keys.action(&ks.key);
         let key = Key::of(ks);
         let close = key == Some(Key::Escape);
-        match &mut self.overlay {
+        match &mut self.screen.overlay {
             Overlay::None => return false,
             Overlay::Map | Overlay::Overview => {
                 let own = matches!(
-                    (&self.overlay, action),
+                    (&self.screen.overlay, action),
                     (Overlay::Map, Some(Action::Map)) | (Overlay::Overview, Some(Action::Overview))
                 );
                 if close || own {
-                    self.overlay = Overlay::None;
+                    self.screen.overlay = Overlay::None;
                 }
             }
             Overlay::Backpack => match action {
-                _ if close => self.overlay = Overlay::None,
-                Some(Action::Backpack) => self.overlay = Overlay::None,
+                _ if close => self.screen.overlay = Overlay::None,
+                Some(Action::Backpack) => self.screen.overlay = Overlay::None,
                 Some(Action::PickUp | Action::Drop) => {
-                    self.overlay = Overlay::None;
+                    self.screen.overlay = Overlay::None;
                     self.drop(vcx, m.shift, cx);
                 }
                 Some(Action::Discard) => {
-                    self.overlay = Overlay::None;
+                    self.screen.overlay = Overlay::None;
                     self.discard(vcx, cx);
                 }
                 _ if key == Some(Key::Delete) => self.empty_backpack(cx),
@@ -138,7 +138,7 @@ impl Plat {
             Overlay::List(f) => {
                 let n = f.hits.len();
                 match key {
-                    Some(Key::Escape) => self.overlay = Overlay::None,
+                    Some(Key::Escape) => self.screen.overlay = Overlay::None,
                     Some(Key::Enter) => {
                         self.choose(vcx, None, cx);
                     }
@@ -158,7 +158,7 @@ impl Plat {
                         self.refresh_list(vcx, cx);
                     }
                 }
-                if let Overlay::List(f) = &mut self.overlay {
+                if let Overlay::List(f) = &mut self.screen.overlay {
                     if f.cursor < f.top {
                         f.top = f.cursor;
                     } else if f.cursor >= f.top + tp::LIST_ROWS {
@@ -173,10 +173,10 @@ impl Plat {
 
     /// Chooses the list's row `row` (`None`: the cursor's).
     fn choose(&mut self, vcx: &mut ViewMut<'_>, row: Option<usize>, cx: &mut Context<FileList>) {
-        let Overlay::List(mut f) = std::mem::take(&mut self.overlay) else { return };
+        let Overlay::List(mut f) = std::mem::take(&mut self.screen.overlay) else { return };
         f.drop_stale(vcx.core);
         let Some(hit) = f.hits.get(row.unwrap_or(f.cursor)) else {
-            self.overlay = Overlay::List(f);
+            self.screen.overlay = Overlay::List(f);
             return;
         };
         match hit {
@@ -191,7 +191,7 @@ impl Plat {
             }
             Hit::Place(_) => {}
         }
-        self.moved_once = true;
+        self.screen.moved_once = true;
         cx.notify();
     }
 
@@ -203,20 +203,20 @@ impl Plat {
         button: MouseButton,
         cx: &mut Context<FileList>,
     ) {
-        match self.overlay {
+        match self.screen.overlay {
             Overlay::Map => return self.map_click(vcx, p, cx),
             Overlay::Overview => return self.overview_click(vcx, p, cx),
             _ => {}
         }
-        let hit = self.hud.rows.iter().find(|(r, _)| r.contains(p)).map(|&(_, i)| i);
-        match (hit, &self.overlay) {
-            (None, _) if self.hud.panel.contains(p) => {}
-            (None, _) => self.overlay = Overlay::None,
+        let hit = self.screen.hits.rows.iter().find(|(r, _)| r.contains(p)).map(|&(_, i)| i);
+        match (hit, &self.screen.overlay) {
+            (None, _) if self.screen.hits.panel.contains(p) => {}
+            (None, _) => self.screen.overlay = Overlay::None,
             (Some(DROP_COPY), _) => self.drop(vcx, false, cx),
             (Some(DROP_MOVE), _) => self.drop(vcx, true, cx),
             (Some(LET_GO), _) => self.empty_backpack(cx),
             (Some(THROW_AWAY), _) => {
-                self.overlay = Overlay::None;
+                self.screen.overlay = Overlay::None;
                 self.discard(vcx, cx);
             }
             (Some(row), Overlay::List(_)) if button == MouseButton::Left => self.choose(vcx, Some(row), cx),
@@ -227,7 +227,7 @@ impl Plat {
 
     /// The wheel over an open list scrolls it.
     pub(super) fn panel_scroll(&mut self, lines: f32, cx: &mut Context<FileList>) {
-        if let Overlay::List(f) = &mut self.overlay {
+        if let Overlay::List(f) = &mut self.screen.overlay {
             let max = f.hits.len().saturating_sub(tp::LIST_ROWS);
             let step = (-lines).round() as isize;
             f.top = (f.top as isize + step).clamp(0, max as isize) as usize;
@@ -237,29 +237,29 @@ impl Plat {
 
     /// The panel's frame in the middle of the view, `rows` rows high below a title.
     pub(super) fn panel_frame(&mut self, pt: &mut Painter, rows: usize, title: &str, width: f32) -> Rect {
-        let a = self.area;
+        let a = self.paint.area;
         pt.rect(a, 0.0, tp::SHADE);
         let h = ((rows as f32 + 2.0) * tp::LIST_ROW + 2.0 * tp::PLATE_PAD).min(a.height() - 16.0);
         let w = width.min(a.width() - 32.0);
         let r = Rect::from_center_size(a.center(), v2(w, h));
         let (fill, text, _) = self.label_colors(pt.cx);
         pt.rect(r, tp::PLATE_RADIUS * 2.0, gpui::Rgba { a: fill.a.max(0.94), ..fill });
-        self.hud.panel = r;
+        self.screen.hits.panel = r;
         pt.text(v2(r.left() + 12.0, r.top() + tp::LIST_ROW * 0.6), Align::Left, title, Size::Map, text);
         r
     }
 
     pub(super) fn paint_list(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter) {
-        if let Overlay::List(f) = &mut self.overlay {
+        if let Overlay::List(f) = &mut self.screen.overlay {
             f.drop_stale(vcx.core);
         }
-        let title = match &self.overlay {
+        let title = match &self.screen.overlay {
             Overlay::List(f) if f.kind == Kind::Find => t("plat.warp_to"),
             Overlay::List(_) => t("plat.fast_travel"),
             _ => return,
         };
         let r = self.panel_frame(pt, tp::LIST_ROWS + 1, title, tp::LIST_W);
-        let Overlay::List(f) = &self.overlay else { return };
+        let Overlay::List(f) = &self.screen.overlay else { return };
         let (_, text, dim) = self.label_colors(pt.cx);
         let mut y = r.top() + tp::LIST_ROW * 1.6;
         let query = if f.query.is_empty() { t("plat.type_to_filter").to_owned() } else { format!("{}▏", f.query) };
@@ -289,11 +289,11 @@ impl Plat {
         if f.hits.is_empty() {
             pt.text(v2(r.center().x, y), Align::Center, t("plat.no_matches"), Size::Body, dim);
         }
-        self.hud.rows = rows;
+        self.screen.hits.rows = rows;
     }
 
     pub(super) fn paint_backpack(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter) {
-        let n = self.backpack.len();
+        let n = self.pack.carried.len();
         let shown = n.clamp(1, tp::LIST_ROWS - 2);
         let r = self.panel_frame(pt, shown + 2, &tn!("plat.backpack_title", n, n), tp::LIST_W);
         let (_, text, dim) = self.label_colors(pt.cx);
@@ -301,7 +301,7 @@ impl Plat {
         if n == 0 {
             pt.text(v2(r.center().x, y), Align::Center, t("plat.backpack_empty"), Size::Body, dim);
         }
-        for path in self.backpack.iter().take(shown) {
+        for path in self.pack.carried.iter().take(shown) {
             let (line, _) = pt.name_line_in(&path.to_string_lossy(), Size::Body, text, r.width() - 24.0);
             pt.line(&line, r.left() + 12.0, y, Size::Body);
             y += tp::LIST_ROW;
@@ -327,6 +327,6 @@ impl Plat {
                 rows.push((b, *id));
             }
         }
-        self.hud.rows = rows;
+        self.screen.hits.rows = rows;
     }
 }

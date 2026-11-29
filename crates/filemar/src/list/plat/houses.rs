@@ -49,7 +49,7 @@ impl Plat {
     pub(super) fn house_draws(&self, vcx: &ViewRead<'_>, cam_x: f32, width: f32, out: &mut Vec<HouseDraw>) {
         out.clear();
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-        for (k, h) in self.level.houses.iter().enumerate() {
+        for (k, h) in self.course.level.houses.iter().enumerate() {
             let x = h.x0 * T + (HOUSE_W * T - WIDE as f32) / 2.0;
             if x + WIDE as f32 + 4.0 < cam_x || x - 4.0 > cam_x + width {
                 continue;
@@ -65,7 +65,7 @@ impl Plat {
                 h: plat::house_height(self.count(vcx, h.item)) * T - ROOF as f32,
                 pic: self.pic(vcx, h.item),
                 lit: plat::house_lit(newest, now),
-                focused: self.house == Some(k) && self.at.is_none(),
+                focused: self.course.house == Some(k) && self.course.at.is_none(),
                 alpha: if h.hidden { 0.6 } else { 1.0 },
                 wall,
             });

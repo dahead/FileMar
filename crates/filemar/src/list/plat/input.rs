@@ -38,7 +38,7 @@ impl Plat {
     fn object_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<usize> {
         let q = self.level_point(p);
         let slack = 3.0;
-        self.level.objects.iter().position(|o| {
+        self.course.level.objects.iter().position(|o| {
             let (x, y) = (o.x * T, o.y * T);
             let h = super::render::pic_height(self.pic(vcx, o.item));
             let half = h / 2.0;
@@ -58,10 +58,10 @@ impl Plat {
         self.sync(vcx, cx);
         let p = V2::from_point(e.position);
         vcx.core.pointer_mut().pos = p;
-        if !matches!(self.overlay, Overlay::None) {
+        if !matches!(self.screen.overlay, Overlay::None) {
             return self.panel_click(vcx, p, e.button, cx);
         }
-        if self.transition.is_some() {
+        if self.camera.transition.is_some() {
             return;
         }
         if e.button == MouseButton::Left && self.hud_click(vcx, p, cx) {
@@ -70,7 +70,7 @@ impl Plat {
         let hit = self.item_under(&vcx.read(), p);
         match e.button {
             MouseButton::Left => {
-                self.moved_once = true;
+                self.screen.moved_once = true;
                 match hit {
                     Some(item) if e.modifiers.control || e.modifiers.platform => self.toggle(vcx, item),
                     Some(item) if e.click_count >= 2 => {
@@ -83,7 +83,7 @@ impl Plat {
                     Some(item) => self.run_to_item(vcx, item, false),
                     None => {
                         let q = self.level_point(p);
-                        let x = (q.x / T).clamp(1.0, self.level.width - 1.0);
+                        let x = (q.x / T).clamp(1.0, self.course.level.width - 1.0);
                         self.run_to(x, None, false);
                     }
                 }

@@ -19,15 +19,15 @@ impl Plat {
     /// Picks the theme for the shown folder when its content changed since the last pick.
     pub(super) fn pick_theme(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
         let key = (vcx.core.content().load_generation(), vcx.core.content().version());
-        if self.theme_for == Some(key) {
+        if self.paint.theme_for == Some(key) {
             return;
         }
         if vcx.is_loading() {
             // Until the folder is read, the kind it had the last time.
-            self.theme = self.theme_of(vcx.core.folder(), cx);
+            self.paint.theme = self.theme_of(vcx.core.folder(), cx);
             return;
         }
-        self.theme_for = Some(key);
+        self.paint.theme_for = Some(key);
         let path_key = filemar_platform::current().path_case().path_key(vcx.core.folder());
         let content = self.content(&vcx.read(), cx);
         let shared = Shared::get(cx);
@@ -36,7 +36,7 @@ impl Plat {
         if before != Some(family) {
             Shared::change_session(cx, |s| s.plat_kinds.set(&path_key, family));
         }
-        self.theme = art::theme_for(family, self.seed);
+        self.paint.theme = art::theme_for(family, self.course.seed);
     }
 
     /// What the shown folder holds, as far as its kind goes (hidden items too: the kind does not change with them

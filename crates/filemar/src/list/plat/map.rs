@@ -74,7 +74,7 @@ impl Plat {
             }
         };
         add(vcx.core.folder(), &mut places);
-        for p in &self.visited {
+        for p in &self.screen.visited {
             add(p, &mut places);
         }
         let dirs =
@@ -104,7 +104,7 @@ impl Plat {
     }
 
     pub(super) fn paint_map(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter) {
-        let a = self.area;
+        let a = self.paint.area;
         pt.rect(a, 0.0, Rgba { a: 0.92, ..tp::PLATE_SOLID });
         let places = self.places(&vcx.read());
         let (_, text, dim) = self.label_colors(pt.cx);
@@ -137,7 +137,7 @@ impl Plat {
         for p in &places {
             let c = at(p);
             let current = p.path == vcx.core.folder();
-            let visited = self.visited.contains(&p.path);
+            let visited = self.screen.visited.contains(&p.path);
             if visited {
                 let fill = super::art::THEMES[self.theme_of(&p.path, pt.cx)].top;
                 pt.circle_filled(c, tp::MAP_NODE, gpui::rgb(fill & 0xFF_FFFF));
@@ -157,13 +157,13 @@ impl Plat {
             let r = Rect::from_center_size(c, v2(slot.clamp(2.0 * tp::MAP_NODE, 48.0), row.min(32.0)));
             hits.push((r, p.path.clone()));
         }
-        self.hud.places = hits;
+        self.screen.hits.places = hits;
     }
 
     /// A click on the world map: a folder travels there; anywhere else closes the map.
     pub(super) fn map_click(&mut self, vcx: &mut ViewMut<'_>, p: V2, cx: &mut gpui::Context<FileList>) {
-        self.overlay = Overlay::None;
-        if let Some((_, path)) = self.hud.places.iter().find(|(r, _)| r.contains(p)).cloned()
+        self.screen.overlay = Overlay::None;
+        if let Some((_, path)) = self.screen.hits.places.iter().find(|(r, _)| r.contains(p)).cloned()
             && path != vcx.core.folder()
         {
             vcx.request(ListRequest::Navigate { path, reselect: None });
@@ -172,14 +172,14 @@ impl Plat {
     }
 
     pub(super) fn paint_overview(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter) {
-        let a = self.area;
-        let l = &self.level;
+        let a = self.paint.area;
+        let l = &self.course.level;
         let mut marks: Vec<(usize, ItemIx, bool)> = l.objects.iter().map(|o| (o.pos, o.item, o.hidden)).collect();
         marks.extend(l.houses.iter().map(|h| (h.pos, h.item, h.hidden)));
         marks.sort_unstable_by_key(|m| m.0);
         let n = marks.len();
         let title = if self.parts(&vcx.read()) > 1 {
-            tf!("plat.overview_part", self.part + 1, self.parts(&vcx.read()), tn!("common.items", n, n))
+            tf!("plat.overview_part", self.course.part + 1, self.parts(&vcx.read()), tn!("common.items", n, n))
         } else {
             tf!("plat.overview", tn!("common.items", n, n))
         };
@@ -192,7 +192,7 @@ impl Plat {
         let line = cell + 10.0;
         let accent = vcx.core.palette().accent;
         let mut rows = Vec::new();
-        let posts = self.level.posts.clone();
+        let posts = self.course.level.posts.clone();
         let mut posts = posts.iter().peekable();
         let focus = self.focus_item(&vcx.read());
         for &(pos, item, hidden) in &marks {
@@ -232,21 +232,26 @@ impl Plat {
             rows.push((Rect::from_center_size(c, v2(cell, cell)), item.as_usize()));
             x += cell + tp::OVERVIEW_GAP;
         }
-        self.hud.rows = rows;
+        self.screen.hits.rows = rows;
     }
 
     /// A click on the overview: an item warps the character there; anywhere else closes it.
     pub(super) fn overview_click(&mut self, vcx: &mut ViewMut<'_>, p: V2, cx: &mut gpui::Context<FileList>) {
         // The rows hold the items of the last paint's level: none while the list changed since.
         let current = self.level_items(&vcx.read()).is_some();
-        let hit =
-            self.hud.rows.iter().find(|(r, _)| current && r.contains(p)).map(|&(_, item)| ItemIx::from_usize(item));
+        let hit = self
+            .screen
+            .hits
+            .rows
+            .iter()
+            .find(|(r, _)| current && r.contains(p))
+            .map(|&(_, item)| ItemIx::from_usize(item));
         if let Some(item) = hit {
             self.warp_to(vcx, item, cx);
-            self.moved_once = true;
+            self.screen.moved_once = true;
         }
-        if hit.is_some() || !self.hud.panel.contains(p) {
-            self.overlay = Overlay::None;
+        if hit.is_some() || !self.screen.hits.panel.contains(p) {
+            self.screen.overlay = Overlay::None;
         }
         cx.notify();
     }

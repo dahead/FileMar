@@ -78,7 +78,7 @@ impl Plat {
 
     /// What the way on at the right end leads to (`None`: nowhere).
     pub(super) fn way_on_text(&self, vcx: &ViewRead<'_>) -> Option<String> {
-        let (part, parts) = (self.part, self.parts(vcx));
+        let (part, parts) = (self.course.part, self.parts(vcx));
         if part + 1 < parts {
             return Some(tf!("plat.part_of", part + 2, parts));
         }
@@ -87,37 +87,37 @@ impl Plat {
 
     pub(super) fn paint_labels(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter) {
         let (fill, text, dim) = self.label_colors(pt.cx);
-        let a = self.area;
-        let (cam_x, w) = (self.cam.map_or(0.0, |c| c.0), self.canvas.w as f32);
+        let a = self.paint.area;
+        let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.0), self.paint.canvas.w as f32);
         let visible = |x: f32| x + 4.0 * T >= cam_x && x - 4.0 * T <= cam_x + w;
-        let slot = 3.0 * T * self.px - 6.0;
+        let slot = 3.0 * T * self.paint.px - 6.0;
         let ground = GROUND * T;
         // The ways at both ends.
-        let up = if self.part > 0 {
-            tf!("plat.part_of", self.part, self.parts(&vcx.read()))
+        let up = if self.course.part > 0 {
+            tf!("plat.part_of", self.course.part, self.parts(&vcx.read()))
         } else {
             let name = self.parent_name(&vcx.read());
             if name.is_empty() { t("plat.top_level_short").to_owned() } else { name }
         };
         let at = self.to_screen(WAY_UP_X * T, ground - super::art::DOOR_H as f32 - 3.0);
-        let arrow = if self.part > 0 { "←" } else { "↑" };
+        let arrow = if self.course.part > 0 { "←" } else { "↑" };
         plate(pt, at, &[(&format!("{arrow} {up}"), Size::Body, tp::WAY_UP)], fill, true, tp::LABEL_MAX);
         if let Some(on) = self.way_on_text(&vcx.read()) {
-            let x = self.level.way_on_x() * T;
+            let x = self.course.level.way_on_x() * T;
             let at = self.to_screen(x, ground - super::art::DOOR_H as f32 - 3.0);
             plate(pt, at, &[(&format!("{on} →"), Size::Body, tp::WAY_ON)], fill, true, tp::LABEL_MAX);
         }
-        for p in &self.level.posts {
+        for p in &self.course.level.posts {
             if !visible(p.x * T) {
                 continue;
             }
             let label = self.sign_text(&vcx.read(), p.sign);
-            let c = self.to_screen(p.x * T, self.level.floor_at(p.x) * T - 28.0);
-            let (line, _) = pt.name_line_in(&label, Size::Map, tp::SIGN_TEXT, 28.0 * self.px - 4.0);
+            let c = self.to_screen(p.x * T, self.course.level.floor_at(p.x) * T - 28.0);
+            let (line, _) = pt.name_line_in(&label, Size::Map, tp::SIGN_TEXT, 28.0 * self.paint.px - 4.0);
             pt.line(&line, c.x - f32::from(line.width()) / 2.0, c.y, Size::Map);
         }
-        for (k, o) in self.level.objects.iter().enumerate() {
-            if !visible(o.x * T) || self.at == Some(k) {
+        for (k, o) in self.course.level.objects.iter().enumerate() {
+            if !visible(o.x * T) || self.course.at == Some(k) {
                 continue;
             }
             let top = super::render::pic_height(self.pic(&vcx.read(), o.item));
@@ -136,10 +136,10 @@ impl Plat {
     /// info bubble instead.
     fn paint_house_labels(&self, vcx: &ViewRead<'_>, pt: &mut Painter) {
         let (fill, text, dim) = self.label_colors(pt.cx);
-        let (cam_x, w) = (self.cam.map_or(0.0, |c| c.0), self.canvas.w as f32);
-        let room = HOUSE_W * T * self.px - 2.0;
-        for (k, h) in self.level.houses.iter().enumerate() {
-            if h.x1 * T < cam_x || h.x0 * T > cam_x + w || self.house == Some(k) {
+        let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.0), self.paint.canvas.w as f32);
+        let room = HOUSE_W * T * self.paint.px - 2.0;
+        for (k, h) in self.course.level.houses.iter().enumerate() {
+            if h.x1 * T < cam_x || h.x0 * T > cam_x + w || self.course.house == Some(k) {
                 continue;
             }
             let top = GROUND - TERRACE - filemar_scenes::plat::house_height(self.count(vcx, h.item));

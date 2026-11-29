@@ -29,12 +29,12 @@ pub(super) struct Stacks {
 impl Plat {
     /// Lays out the shown part (`cleanup`: duplicates of a comparison are looked for).
     pub(super) fn build(&mut self, vcx: &mut ViewMut<'_>, cleanup: bool) {
-        let start = (self.part * PART_ITEMS).min(vcx.core.shown().view().len());
+        let start = (self.course.part * PART_ITEMS).min(vcx.core.shown().view().len());
         let end = (start + PART_ITEMS).min(vcx.core.shown().view().len());
         self.find_stacks(vcx, start, end);
         let stamp = vcx.core.view_stamp();
-        let st = self.stacks.build(stamp);
-        let fanned = self.fanned.and_then(|r| vcx.core.content().resolve(r));
+        let st = self.exhibits.stacks.build(stamp);
+        let fanned = self.exhibits.fanned.and_then(|r| vcx.core.content().resolve(r));
         let signer = Signer::new(vcx.core.shown().sort().key);
         let mut entries: Vec<Entry> = Vec::with_capacity(end - start);
         for (pos, &i) in vcx.core.shown().view()[start..end].iter().enumerate().map(|(k, i)| (start + k, i)) {
@@ -75,13 +75,13 @@ impl Plat {
         let file_before =
             vcx.core.shown().view()[..start].iter().rev().find(|&&i| !vcx.core.listing().item(i).is_dir());
         let before = file_before.map(|&i| signer.sign(vcx.core.listing(), i));
-        self.level = Level::build(&entries, before);
+        self.course.level = Level::build(&entries, before);
         if cfg!(debug_assertions) {
             self.check_level(&vcx.read());
         }
-        (self.at, self.house) = (None, None);
+        (self.course.at, self.course.house) = (None, None);
         let marks = if cleanup { vcx.duplicate_marks() } else { ItemVec::new() };
-        let st = self.stacks.build(stamp);
+        let st = self.exhibits.stacks.build(stamp);
         st.dupes.clear();
         if marks.len() == vcx.core.listing().len() {
             let dupes = vcx.core.shown().view()[start..end].iter().copied().filter(|&i| marks[i] != 0);
@@ -91,14 +91,14 @@ impl Plat {
 
     /// Debug builds: reports what the reachability check finds wrong with the level just built.
     fn check_level(&self, vcx: &ViewRead<'_>) {
-        for problem in filemar_scenes::plat::check_reach(&self.level) {
+        for problem in filemar_scenes::plat::check_reach(&self.course.level) {
             crate::trace::log(&format!("platformer level of {}: {problem:?}", vcx.core.folder().display()));
         }
     }
 
     /// Finds the stacks among the files of list positions `start..end` (the newest file in front).
     fn find_stacks(&mut self, vcx: &mut ViewMut<'_>, start: usize, end: usize) {
-        let st = self.stacks.build(vcx.core.view_stamp());
+        let st = self.exhibits.stacks.build(vcx.core.view_stamp());
         st.stacks.clear();
         st.stack_of.clear();
         st.stack_first.clear();
@@ -125,8 +125,9 @@ impl Plat {
             st.stack_first.insert(front, first);
             st.stacks.insert(front, members);
         }
-        if self.fanned.and_then(|r| vcx.core.content().resolve(r)).is_none_or(|f| !st.stacks.contains_key(&f)) {
-            self.fanned = None;
+        if self.exhibits.fanned.and_then(|r| vcx.core.content().resolve(r)).is_none_or(|f| !st.stacks.contains_key(&f))
+        {
+            self.exhibits.fanned = None;
         }
     }
 
@@ -147,7 +148,7 @@ impl Plat {
 
     /// The front file of the stack fanned out.
     fn fanned_now(&self, vcx: &ViewRead<'_>) -> Option<ItemIx> {
-        self.fanned.and_then(|r| vcx.core.content().resolve(r))
+        self.exhibits.fanned.and_then(|r| vcx.core.content().resolve(r))
     }
 
     /// Whether `item` is the front file of a stack that is not fanned out.
@@ -157,25 +158,25 @@ impl Plat {
 
     /// Fans the stack of front file `front` out (the one fanned before gathers again).
     pub(super) fn fan_out(&mut self, vcx: &mut ViewMut<'_>, front: ItemIx, cx: &gpui::App) {
-        self.fanned = Some(vcx.core.content().item_ref(front));
-        self.built = None;
+        self.exhibits.fanned = Some(vcx.core.content().item_ref(front));
+        self.course.built = None;
         self.sync(vcx, cx);
     }
 
     /// Gathers the fanned stack again once the character is a slot away from its files.
     pub(super) fn gather(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
         let Some((x0, x1)) = self.fanned_range() else { return };
-        let x = self.body.x();
+        let x = self.player.body.x();
         if x < x0 - FILE_W * tp::GATHER_SLOTS || x > x1 + FILE_W * tp::GATHER_SLOTS {
-            self.fanned = None;
-            self.built = None;
+            self.exhibits.fanned = None;
+            self.course.built = None;
             self.sync(vcx, cx);
         }
     }
 
     /// The slots of the fanned-out stack's files (tiles).
     pub(super) fn fanned_range(&self) -> Option<(f32, f32)> {
-        let objects = &self.level.objects;
+        let objects = &self.course.level.objects;
         let first = objects.iter().find(|o| o.fanned)?;
         let last = objects.iter().rfind(|o| o.fanned)?;
         Some((first.x0, last.x1))

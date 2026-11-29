@@ -79,20 +79,20 @@ impl Plat {
             let pic = self.pic(&vcx.read(), i);
             let draw =
                 ObjDraw { item: i, pic, x: o.x * t, y: o.y * t, look: 0, alpha: 1.0, seed: i.as_u32(), ring: -1.0 };
-            self.live.ghosts.push(Ghost { draw, start: now, stamp: vcx.core.content().index_stamp() });
+            self.watch.live.ghosts.push(Ghost { draw, start: now, stamp: vcx.core.content().index_stamp() });
         }
         for &i in &applied.added {
-            self.live.spawned.push((super::hash_of(vcx.core.listing().os_name(i)), now));
+            self.watch.live.spawned.push((super::hash_of(vcx.core.listing().os_name(i)), now));
         }
     }
 
     /// How far above its place a new file still is (tiles) and how solid it is.
     pub(super) fn drop_in(&self, vcx: &ViewRead<'_>, item: ItemIx, now: f64) -> (f32, f32) {
-        if self.live.spawned.is_empty() {
+        if self.watch.live.spawned.is_empty() {
             return (0.0, 1.0);
         }
         let h = super::hash_of(vcx.core.listing().os_name(item));
-        match self.live.spawned.iter().rev().find(|s| s.0 == h) {
+        match self.watch.live.spawned.iter().rev().find(|s| s.0 == h) {
             Some(&(_, t)) => {
                 let k = ((now - t) as f32 / tp::DROP_IN).clamp(0.0, 1.0);
                 ((1.0 - k) * (1.0 - k) * 5.0, (k * 2.0).min(1.0))
@@ -103,7 +103,7 @@ impl Plat {
 
     /// Adds the fading removed files to `draws`; returns whether any still fades or drops in.
     pub(super) fn ghosts(&mut self, now: f64, core: &ListCore, draws: &mut Vec<ObjDraw>) -> bool {
-        let live = &mut self.live;
+        let live = &mut self.watch.live;
         // A ghost of other items (a refresh came) would name whichever item now has its index. Ghosts are of removed
         // items, so the stamp alone decides (`resolve` would let every one go).
         let fits = |g: &Ghost| core.content().accepts(g.stamp) && core.listing().contains(g.draw.item);
@@ -120,7 +120,7 @@ impl Plat {
     pub(super) fn pic(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Pic {
         let it = vcx.core.listing().item(item);
         let name = vcx.core.listing().os_name(item);
-        let s = &self.scan;
+        let s = &self.watch.scan;
         if it.is_dir() {
             return match (it.is_link(), s.loops.contains(name)) {
                 (true, true) => Pic::Loop,
@@ -129,7 +129,7 @@ impl Plat {
                 _ => Pic::Door,
             };
         }
-        if self.built.is_some_and(|b| b.3) {
+        if self.course.built.is_some_and(|b| b.3) {
             if it.is_link() && s.broken.contains(name) {
                 return Pic::Critter(BROKEN_LINK);
             }
@@ -145,8 +145,8 @@ impl Plat {
     }
 
     fn node(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<&filemar_scenes::scape::Node> {
-        let node = *self.scan.nodes.get(vcx.core.listing().os_name(item))?;
-        self.scan.found.tree.as_deref()?.nodes().get(node as usize)
+        let node = *self.watch.scan.nodes.get(vcx.core.listing().os_name(item))?;
+        self.watch.scan.found.tree.as_deref()?.nodes().get(node as usize)
     }
 
     /// Whether folder `item` denied reading it.
@@ -167,24 +167,24 @@ impl Plat {
 
     /// Whether the worker is still looking into the shown folder.
     pub(super) fn counting(&self) -> bool {
-        self.scan.job.running()
+        self.watch.scan.job.running()
     }
 
     /// The next folder beside the shown one (by name), once found.
     pub(super) fn next_folder(&self) -> Option<PathBuf> {
-        self.scan.found.next.clone()
+        self.watch.scan.found.next.clone()
     }
 
     /// Starts the worker when the shown folder is read.
     pub(super) fn scan(&mut self, vcx: &mut ViewMut<'_>) {
         let generation = vcx.core.content().load_generation();
-        if self.scan.job.fits(generation) || vcx.is_loading() {
+        if self.watch.scan.job.fits(generation) || vcx.is_loading() {
             return;
         }
-        let mut job = std::mem::take(&mut self.scan.job);
+        let mut job = std::mem::take(&mut self.watch.scan.job);
         job.restart();
         job.set_source(Some(generation));
-        self.scan = Scan { job, ..Default::default() };
+        self.watch.scan = Scan { job, ..Default::default() };
         if vcx.in_search() || !vcx.core.place().kind().items_local() {
             return;
         }
@@ -198,7 +198,7 @@ impl Plat {
                 tops.push(name);
             }
         }
-        let (_, control) = self.scan.job.start();
+        let (_, control) = self.watch.scan.job.start();
         let limits = Limits {
             levels: 1,
             files_per_dir: 0,
@@ -243,7 +243,7 @@ impl Plat {
         if generation != vcx.core.content().load_generation() {
             return;
         }
-        let s = &mut self.scan;
+        let s = &mut self.watch.scan;
         s.job.finish();
         s.nodes = found.names.iter().enumerate().map(|(node, name)| (name.clone(), node as u32)).collect();
         s.broken = found.broken.iter().cloned().collect();

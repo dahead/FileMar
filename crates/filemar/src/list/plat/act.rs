@@ -27,59 +27,63 @@ pub(super) fn keys_bit(a: Action) -> u32 {
 impl Plat {
     /// Moves the character for the time since the last frame; returns whether the next frame moves on.
     pub(super) fn step(&mut self, vcx: &mut ViewMut<'_>, now: f64, cx: &mut Context<FileList>) -> bool {
-        if let Some((t0, _)) = &self.transition {
+        if let Some((t0, _)) = &self.camera.transition {
             if ((now - t0) as f32) >= tp::IRIS
-                && let Some((_, then)) = self.transition.take()
+                && let Some((_, then)) = self.camera.transition.take()
             {
-                self.opened = Some(now);
+                self.camera.opened = Some(now);
                 self.then(vcx, then, cx);
             }
-            self.last = Some(now);
+            self.player.last = Some(now);
             return true;
         }
-        let dt = self.last.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
-        let (held, pressed) = (self.held, self.pressed);
+        let dt = self.player.last.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
+        let (held, pressed) = (self.player.held, self.player.pressed);
         let on = |mask: u32, a: Action| mask & keys_bit(a) != 0;
         let dir = f32::from(u8::from(on(held, Action::Right))) - f32::from(u8::from(on(held, Action::Left)));
-        let mut input =
-            Input { dir, run: self.run, jump_held: on(held, Action::Jump), jump_pressed: on(pressed, Action::Jump) };
-        self.pressed = 0;
+        let mut input = Input {
+            dir,
+            run: self.player.run,
+            jump_held: on(held, Action::Jump),
+            jump_pressed: on(pressed, Action::Jump),
+        };
+        self.player.pressed = 0;
         if input.dir != 0.0 || input.jump_pressed {
-            self.auto = None;
-            self.moved_once = true;
+            self.player.auto = None;
+            self.screen.moved_once = true;
         } else if let Some(auto) = self.auto_input(vcx, now) {
             input = auto;
         }
-        let y_before = self.body.y();
-        let ev = self.body.step(&self.level, input, dt);
-        if let Some(k) = filemar_scenes::plat::bell_rung(&self.level, y_before, &self.body) {
-            let item = self.level.objects[k].item;
+        let y_before = self.player.body.y();
+        let ev = self.player.body.step(&self.course.level, input, dt);
+        if let Some(k) = filemar_scenes::plat::bell_rung(&self.course.level, y_before, &self.player.body) {
+            let item = self.course.level.objects[k].item;
             self.toggle(vcx, item);
-            self.rang = Some((vcx.core.content().item_ref(item), now));
+            self.screen.rang = Some((vcx.core.content().item_ref(item), now));
         }
-        if let Some(item) = self.pending_use.take() {
+        if let Some(item) = self.player.pending_use.take() {
             self.use_aimed(vcx, item, cx);
         }
-        let part = self.part;
+        let part = self.course.part;
         if ev.edge > 0 && part + 1 < self.parts(&vcx.read()) {
             self.show_part(vcx, part + 1, false, cx);
         } else if ev.edge < 0 && part > 0 {
             self.show_part(vcx, part - 1, true, cx);
         }
         self.gather(vcx, cx);
-        let b = self.body;
-        let at = if b.grounded() { self.level.object_at(b.x(), b.y()) } else { self.at };
-        let house = self.level.house_at(b.x());
-        if (at, house) != (self.at, self.house) {
-            (self.at, self.house) = (at, house);
+        let b = self.player.body;
+        let at = if b.grounded() { self.course.level.object_at(b.x(), b.y()) } else { self.course.at };
+        let house = self.course.level.house_at(b.x());
+        if (at, house) != (self.course.at, self.course.house) {
+            (self.course.at, self.course.house) = (at, house);
             if let Some(item) = self.focus_item(&vcx.read()) {
                 vcx.core.sel_mut().set_cursor(Some(item));
             }
         }
         let keys = keys_bit(Action::Left) | keys_bit(Action::Right) | keys_bit(Action::Jump);
-        let ringing = self.rang.is_some_and(|(_, t)| ((now - t) as f32) < tp::RING);
-        let moving = !b.resting() || self.auto.is_some() || held & keys != 0 || ringing;
-        self.last = moving.then_some(now);
+        let ringing = self.screen.rang.is_some_and(|(_, t)| ((now - t) as f32) < tp::RING);
+        let moving = !b.resting() || self.player.auto.is_some() || held & keys != 0 || ringing;
+        self.player.last = moving.then_some(now);
         moving
     }
 
@@ -88,7 +92,7 @@ impl Plat {
         match then {
             Then::Enter(path) => vcx.request(ListRequest::Navigate { path, reselect: None }),
             Then::Parent => {
-                self.came_from = Some(vcx.core.folder().to_path_buf());
+                self.course.came_from = Some(vcx.core.folder().to_path_buf());
                 vcx.request(ListRequest::GoUp);
             }
         }
@@ -97,10 +101,10 @@ impl Plat {
 
     /// E: takes a way at either end, else opens the file stood at; in front of a house only, says that ↑ enters.
     pub(super) fn interact(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
-        if self.transition.is_some() {
+        if self.camera.transition.is_some() {
             return;
         }
-        self.pose = Some((crate::anim::now(), false));
+        self.player.pose = Some((crate::anim::now(), false));
         if self.take_way(vcx, cx) {
             return cx.notify();
         }
@@ -117,10 +121,10 @@ impl Plat {
 
     /// ↑: takes a way at either end, else enters the house in front.
     pub(super) fn enter(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
-        if self.transition.is_some() {
+        if self.camera.transition.is_some() {
             return;
         }
-        self.pose = Some((crate::anim::now(), false));
+        self.player.pose = Some((crate::anim::now(), false));
         if self.take_way(vcx, cx) {
             return cx.notify();
         }
@@ -133,11 +137,11 @@ impl Plat {
 
     /// Takes the way up or on when the character stands on the ground at one; returns whether it did.
     fn take_way(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) -> bool {
-        let b = self.body;
+        let b = self.player.body;
         if !b.grounded() || b.y() < GROUND - 0.01 {
             return false;
         }
-        let part = self.part;
+        let part = self.course.part;
         if (b.x() - WAY_UP_X).abs() < WAY_REACH {
             if part > 0 {
                 self.show_part(vcx, part - 1, true, cx);
@@ -146,7 +150,7 @@ impl Plat {
             }
             return true;
         }
-        if (b.x() - self.level.way_on_x()).abs() < WAY_REACH {
+        if (b.x() - self.course.level.way_on_x()).abs() < WAY_REACH {
             if part + 1 < self.parts(&vcx.read()) {
                 self.show_part(vcx, part + 1, false, cx);
             } else if let Some(next) = self.next_folder() {
@@ -205,7 +209,7 @@ impl Plat {
         match self.focus_item(&vcx.read()) {
             Some(item) => {
                 self.toggle(vcx, item);
-                self.pose = Some((crate::anim::now(), true));
+                self.player.pose = Some((crate::anim::now(), true));
             }
             None => self.toast(t("plat.nothing_to_tag").to_owned(), cx),
         }
@@ -234,7 +238,7 @@ impl Plat {
 
     /// Back to the view the tab had before, at the same folder and selection.
     pub(super) fn leave(&mut self, vcx: &mut ViewMut<'_>) {
-        self.overlay = Overlay::None;
+        self.screen.overlay = Overlay::None;
         let mode = self.back_to();
         vcx.request(ListRequest::SetMode(mode));
     }

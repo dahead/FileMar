@@ -29,7 +29,7 @@ impl Plat {
         let ks = &e.keystroke;
         // A reload since the last frame: the level is rebuilt before a key acts on an item.
         self.sync(vcx, cx);
-        if !matches!(self.overlay, Overlay::None) {
+        if !matches!(self.screen.overlay, Overlay::None) {
             return self.panel_key(vcx, ks, cx);
         }
         let m = ks.modifiers;
@@ -38,7 +38,7 @@ impl Plat {
         }
         let text = ks.key_char.as_deref().filter(|t| !t.is_empty() && !t.chars().any(char::is_control));
         let now = crate::anim::now();
-        let typing = !self.typed.0.is_empty() && now - self.typed.1 < tp::TYPE_AHEAD;
+        let typing = !self.player.typed.0.is_empty() && now - self.player.typed.1 < tp::TYPE_AHEAD;
         if typing && let Some(text) = text {
             self.kind(vcx, text, cx);
             return true;
@@ -49,16 +49,16 @@ impl Plat {
             return true;
         };
         if action.held() {
-            self.held |= keys_bit(action);
+            self.player.held |= keys_bit(action);
             if !e.is_held {
-                self.pressed |= keys_bit(action);
+                self.player.pressed |= keys_bit(action);
             }
-            self.moved_once = true;
-            self.last = None;
+            self.screen.moved_once = true;
+            self.player.last = None;
             cx.notify();
             return true;
         }
-        if e.is_held || self.transition.is_some() {
+        if e.is_held || self.camera.transition.is_some() {
             return true;
         }
         match action {
@@ -84,19 +84,19 @@ impl Plat {
         if let Some(action) = Shared::get(cx).settings().plat.keys.action(&ks.key)
             && action.held()
         {
-            self.held &= !keys_bit(action);
+            self.player.held &= !keys_bit(action);
         }
     }
 
     /// Type-ahead: adds `text` to the typed name and warps to the first item starting with it (else containing it).
     fn kind(&mut self, vcx: &mut ViewMut<'_>, text: &str, cx: &mut Context<FileList>) {
         let now = crate::anim::now();
-        if now - self.typed.1 >= tp::TYPE_AHEAD {
-            self.typed.0.clear();
+        if now - self.player.typed.1 >= tp::TYPE_AHEAD {
+            self.player.typed.0.clear();
         }
-        self.typed.0.push_str(&text.to_lowercase());
-        self.typed.1 = now;
-        let typed = self.typed.0.clone();
+        self.player.typed.0.push_str(&text.to_lowercase());
+        self.player.typed.1 = now;
+        let typed = self.player.typed.0.clone();
         let lower = |i: ItemIx| vcx.core.listing().lower(i);
         let hit = vcx.core.shown().view().iter().copied().find(|&i| lower(i).starts_with(&typed));
         let hit = hit.or_else(|| vcx.core.shown().view().iter().copied().find(|&i| lower(i).contains(&typed)));
@@ -112,10 +112,10 @@ impl Plat {
 
     /// Opens a panel over the level; the same panel again closes it.
     pub(super) fn open(&mut self, vcx: &mut ViewMut<'_>, overlay: Overlay, cx: &mut Context<FileList>) {
-        let same = std::mem::discriminant(&overlay) == std::mem::discriminant(&self.overlay)
+        let same = std::mem::discriminant(&overlay) == std::mem::discriminant(&self.screen.overlay)
             && !matches!(overlay, Overlay::List(_));
-        (self.held, self.pressed) = (0, 0);
-        self.overlay = if same { Overlay::None } else { overlay };
+        (self.player.held, self.player.pressed) = (0, 0);
+        self.screen.overlay = if same { Overlay::None } else { overlay };
         self.refresh_list(vcx, cx);
         cx.notify();
     }
@@ -156,7 +156,7 @@ impl Plat {
 
     /// Whether the view carries files (the backpack is not empty).
     pub(in crate::list) fn carries(&self, vcx: &ViewRead<'_>) -> bool {
-        vcx.core.mode() == ViewMode::Platformer && !self.backpack.is_empty()
+        vcx.core.mode() == ViewMode::Platformer && !self.pack.carried.is_empty()
     }
 
     /// Whether the view has something to pick up (a selection or the item the character stands at).

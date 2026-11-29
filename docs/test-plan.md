@@ -1090,3 +1090,11 @@ Windows VM for the items marked (W).
   - [ ] FSN view: click a box – **flies to it**; a wire – **rides along it**; arrow keys – **step through the tree**;
     prune a folder – **the tree glides into its new layout**; the overview map – **a click there flies**; cut files,
     folder colors and tags below the folder – **shown by shape and material** (W).
+- Platformer view (M7p): level, character, camera, backpack, HUD:
+  - [ ] Platformer: run and jump (Shift runs) – **the camera follows and settles**; walk to a door and enter –
+    **the closing and opening circle, the next folder**; go up – **arrives at the folder's door**; click an item far
+    away – **the character walks there and opens it**; type a name – **jumps to it**; pick files into the backpack
+    and drop them in another folder – **moved (copied from an archive)**; throw files away – **the question, then
+    the trash**; ring a bell – **rings once**; the map and the overview – **the folders walked through**; pictures
+    – **paintings**; duplicates – **a stack that fans out**; F5 and files created from another program – **the
+    level keeps the place, the new files appear** (W).
