@@ -12,7 +12,6 @@ pub(crate) use browsing::budget;
 mod built;
 mod calendar;
 mod canvas;
-mod colors;
 mod columns;
 mod compare_select;
 mod content;
@@ -94,7 +93,6 @@ pub(crate) struct FileList {
     annotations: annotations::Annotations,
     /// Start renaming the reselected item (a new folder or file).
     rename_after_reselect: bool,
-    colors: colors::FolderColorMap,
     /// Folder a drop would go to (found while the drag moves over the list).
     drop_folder: Option<PathBuf>,
     /// The GPUI drag of this list's selection (`crate::drop`).
@@ -162,7 +160,6 @@ impl FileList {
                 Shared::get(cx).network().handle(),
             ),
             rename_after_reselect: false,
-            colors: Default::default(),
             drop_folder: None,
             file_drag: crate::drop::FileDrag::new(),
             type_ahead: Default::default(),
@@ -217,9 +214,7 @@ impl FileList {
         }
         // A folder was colored (here, in the navigation pane, a tab or another window): its subfolders shown here
         // take the color at once.
-        if self.colors_outdated(cx) {
-            self.update_colors(cx);
-        }
+        self.sync_colors(cx);
         self.sync_tag_list(cx);
         self.sync_saved_search(cx);
     }

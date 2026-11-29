@@ -3,7 +3,6 @@
 //! folder in the background, replacing the items only when the new listing is complete.
 
 use super::state::Snapshot;
-use crate::list::colors::FolderColorMap;
 use crate::list::geom::V2;
 use crate::list::loader::Loader;
 use crate::list::receive::Async;
@@ -264,7 +263,7 @@ impl FileList {
             // band in progress.
             self.rename = None;
             *self.core.pointer_mut() = Default::default();
-            self.colors = FolderColorMap::default();
+            self.annotations.colors_mut().clear();
         }
         let ahead = match keep {
             true => None,

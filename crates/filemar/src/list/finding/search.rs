@@ -101,7 +101,7 @@ impl FileList {
         self.core.sel_mut().reset(0);
         self.rename = None;
         // Keyed by the indices of the folder's items, not of the hits.
-        self.colors = Default::default();
+        self.annotations.colors_mut().clear();
         self.core.content_mut().new_load();
         self.core.viewport_mut().scroll_mut().reset_to = Some(crate::list::geom::V2::ZERO);
         let control = Control::new();

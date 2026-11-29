@@ -4,6 +4,7 @@ use super::compare_marks::CompareMarks;
 use super::compared::ComparedView;
 use super::cut::CutMarks;
 use super::facts::ItemFacts;
+use super::folder_colors::FolderColors;
 use super::places::PlaceItems;
 use super::summaries::Summaries;
 use super::tag_masks::TagMasks;
@@ -32,6 +33,8 @@ pub(in crate::list) struct Annotations {
     tags: TagMasks,
     /// The last totals of the selection and the compare marks.
     summaries: Summaries,
+    /// The folder colors and place icons of the subfolders.
+    colors: FolderColors,
 }
 
 impl Annotations {
@@ -45,6 +48,7 @@ impl Annotations {
             virtual_items: VirtualItems::new(),
             tags: TagMasks::default(),
             summaries: Summaries::default(),
+            colors: FolderColors::default(),
         }
     }
 
@@ -106,6 +110,14 @@ impl Annotations {
 
     pub(in crate::list) fn summaries(&self) -> &Summaries {
         &self.summaries
+    }
+
+    pub(in crate::list) fn colors(&self) -> &FolderColors {
+        &self.colors
+    }
+
+    pub(in crate::list) fn colors_mut(&mut self) -> &mut FolderColors {
+        &mut self.colors
     }
 
     /// A read replaced the items `old` by the content's: the calculated folder sizes go over to the same names.

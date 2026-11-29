@@ -1017,3 +1017,7 @@ Windows VM for the items marked (W).
   - [ ] Select files and folders – **the status bar counts them with the files' size**; Ctrl+A in a large folder –
     **counted at once**; select an archive – **Extract enabled**; while comparing the two lists – **the totals follow
     the chips**.
+- `FolderColors` (M7e7): folder colors and place icons:
+  - [ ] Color a folder (context menu) – **its icon colored at once**, in another window showing the same folder too;
+    a colored folder's subfolders – **inherit the color**; the home folder – **Documents, Downloads … with their
+    place icons**; This PC – **drive icons**; a search – **no colors on the hits** (W).

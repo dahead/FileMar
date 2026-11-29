@@ -23,7 +23,7 @@ are no tests.
 | M4 | platform and remote adapters | done 2026-11-28 | `done-arch-adapters` | (a) `9a9afe12`, (b) `7c7aca05`, (c) `31a62317`, (d) `6ce2e7d8` |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | done 2026-11-28 | `done-arch-app-base` | (0a) `55b9b9a8`, (0b) `b94738e5`, (0c) `afc27aa0`, (0d) `672c28b0`, (0e) `19971134`; (a) `a387a7a0`; (b) in (0a); (c) `1cd85f2d`; (d) `ba197c53`; (e) `11be69c8` |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | done 2026-11-28 | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770`, (f) `7eb44013`, `7637c4ad`, (g) `dd968dc5`, `af2fc474`, `08b46f32`, `7feda893`, (h) `36038f52`, (i) `976c0e6b`, `6cdc86ff`, (j) `7f21d6b2`, (k) `8f9f8fc6`, `7c94f57c`, (l) `c4285ed0`, `e8591329`, (m) `f3a2c720`, `c63d5bd0`, (n) `db9dd0b2`, `123b3c89`, (o) `9767eded`, `91eaac9d`, `957b12da`, (p) `609d70dc`, `b7306483`, (q) `a3044045`, `f74a1ba4`, (r) `62f6acf0`, `9ff603b2`, (s) `e592eef8`, (s1) `1a5237ce`, (s2) `b334b246`, `9cd2d029`, (s3) `bbe0ab91`, (s4, s6) `8ae19108`, (s5) `486ac1c2` |
-| M7 | the file list: ListCore, FileList, the eight views | open | `done-arch-list` | (h0) `15a50908`, (a0) `55d27e60`, the pending press's fix `d36919f5`, (a) `70cf1066`, (b) `f78db882`, (c) `359e037f`, (d) `c51390c1`, (e1) `d29fd247`, (e2) `7b43c87d`, (e3) `ed03adb3`, (e4) `76e2835b`, (e5) `31b35f8a` |
+| M7 | the file list: ListCore, FileList, the eight views | open | `done-arch-list` | (h0) `15a50908`, (a0) `55d27e60`, the pending press's fix `d36919f5`, (a) `70cf1066`, (b) `f78db882`, (c) `359e037f`, (d) `c51390c1`, (e1) `d29fd247`, (e2) `7b43c87d`, (e3) `ed03adb3`, (e4) `76e2835b`, (e5) `31b35f8a`, (e6) `b2284fd1` |
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
@@ -1812,6 +1812,14 @@ versions they were counted for) becomes the part `annotations/summaries.rs` `Sum
 methods, `selection(key, count)` and `compare(key, count)` (the kept total while the key matches, else `count`'s, kept).
 `summary.rs` moves into the folder with `SelectionSummary` (re-exported) and `FileList`'s `selection_summary` and
 `compare_counts`, which build the keys and count. Changes in behavior: none.
+
+M7 (e7) `FolderColors` (2026-11-29; B.4's table lists it, the last part of `Annotations`). `FileList::colors`
+(`FolderColorMap`: the subfolders' colors and place icons with the colors' and places' versions and the index stamp)
+becomes the part `annotations/folder_colors.rs` `FolderColors` with private fields: `place_of`, `color_of`,
+`outdated(colors_version, places_version)`, `clear`, `take(core, in_search, colors, places)` (today's
+`update_colors` without the `FileList`). `annotations/colors.rs` keeps `FileList::update_colors` (reads `Shared`) and
+`sync_colors` (replaces `colors_outdated`). `ListInfo` reads the part through `&Annotations`: one field fewer, and its
+constructor no longer needs the `too_many_arguments` allow. Changes in behavior: none.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

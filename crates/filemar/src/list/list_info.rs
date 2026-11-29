@@ -9,7 +9,7 @@ use super::core::IndexStamp;
 use super::core::ListCore;
 use super::finding::Finding;
 use super::text::{Align, Painter, Size};
-use super::{FileList, Scope, colors, keys, look};
+use super::{FileList, Scope, keys, look};
 use super::{geom::Rect, geom::v2};
 use crate::icons::{ItemAt, LocalItem};
 use crate::theme::metrics as m;
@@ -31,7 +31,6 @@ use std::path::PathBuf;
 pub(super) struct ListInfo<'a> {
     /// The search box and the search results.
     finding: &'a Finding,
-    colors: &'a colors::FolderColorMap,
     /// Folder sizes, media facts, the marks, the compare view, the place's facts and the virtual places' items.
     annotations: &'a Annotations,
     /// The read, its error and message, the free space.
@@ -56,7 +55,6 @@ macro_rules! list_info {
     ($list:expr) => {
         $crate::list::list_info::ListInfo::new(
             &$list.finding,
-            &$list.colors,
             &$list.annotations,
             &$list.browsing,
             &$list.type_ahead,
@@ -68,18 +66,16 @@ macro_rules! list_info {
 pub(super) use list_info;
 
 impl<'a> ListInfo<'a> {
-    #[allow(clippy::too_many_arguments, reason = "the constructor takes each of the list's read-only facts once")]
     #[inline]
     pub(super) fn new(
         finding: &'a Finding,
-        colors: &'a colors::FolderColorMap,
         annotations: &'a Annotations,
         browsing: &'a Browsing,
         type_ahead: &'a keys::TypeAhead,
         look: &'a look::LookState,
         index: IndexStamp,
     ) -> Self {
-        ListInfo { finding, colors, annotations, browsing, type_ahead, look, index }
+        ListInfo { finding, annotations, browsing, type_ahead, look, index }
     }
 
     #[inline]
@@ -171,7 +167,7 @@ impl<'a> ListInfo<'a> {
 
     /// The place an item is (drive in This PC, Documents in the home folder), which picks its icon.
     pub(super) fn place(&self, core: &ListCore, item: ItemIx) -> Option<filemar_platform::PlaceIcon> {
-        self.colors.place_of(core, item)
+        self.annotations.colors().place_of(core, item)
     }
 
     /// A network drive of This PC that does not answer.
@@ -202,7 +198,7 @@ impl<'a> ListInfo<'a> {
     }
 
     pub(super) fn folder_color(&self, core: &ListCore, item: ItemIx) -> Option<Rgb> {
-        self.colors.color_of(core, item)
+        self.annotations.colors().color_of(core, item)
     }
 
     /// The tags of `item` as bits by tag list position (0: none or not read yet).
