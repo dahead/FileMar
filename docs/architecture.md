@@ -16,12 +16,12 @@ measured at commit `0d0e358e` (2026-11-28).
 | M4 | platform and remote adapters | done 2026-11-28 | `done-arch-adapters` | (a) `9a9afe12`, (b) `7c7aca05`, (c) `31a62317`, (d) `6ce2e7d8` |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | done 2026-11-28 | `done-arch-app-base` | (0a) `55b9b9a8`, (0b) `b94738e5`, (0c) `afc27aa0`, (0d) `672c28b0`, (0e) `19971134`; (a) `a387a7a0`; (b) in (0a); (c) `1cd85f2d`; (d) `ba197c53`; (e) `11be69c8` |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | done 2026-11-28 | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770`, (f) `7eb44013`, `7637c4ad`, (g) `dd968dc5`, `af2fc474`, `08b46f32`, `7feda893`, (h) `36038f52`, (i) `976c0e6b`, `6cdc86ff`, (j) `7f21d6b2`, (k) `8f9f8fc6`, `7c94f57c`, (l) `c4285ed0`, `e8591329`, (m) `f3a2c720`, `c63d5bd0`, (n) `db9dd0b2`, `123b3c89`, (o) `9767eded`, `91eaac9d`, `957b12da`, (p) `609d70dc`, `b7306483`, (q) `a3044045`, `f74a1ba4`, (r) `62f6acf0`, `9ff603b2`, (s) `e592eef8`, (s1) `1a5237ce`, (s2) `b334b246`, `9cd2d029`, (s3) `bbe0ab91`, (s4, s6) `8ae19108`, (s5) `486ac1c2` |
-| M7 | the file list: timing harness, ListCore, FileList, the eight views | open | `done-arch-list` | notify mode proven (no commit of its own), (h0) `15a50908`, (a0) `55d27e60` (stopped at its timing, below) |
+| M7 | the file list: timing harness, ListCore, FileList, the eight views | open | `done-arch-list` | notify mode proven (no commit of its own), (h0) `15a50908`, (a0) `55d27e60` (its timing accepted; the list's comparison identical), the pending press's fix `d36919f5` |
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M7 after (a0) (`55d27e60`, accepted by the user): the list's comparison harness in the notify mode
-for (a0) (the model comparison is done: identical), then (a). Every M7 substep: the timing harness before and after,
+Where to pick up: M7 (a), designed below (M7 (a), design); before it the pending press's fix (`d36919f5`). Before
+the first-person and platformer substeps the list's comparison harness gets a virtual clock (below). Every M7 substep: the timing harness before and after,
 paired (ABBA, six rounds), and against the start of M7 (h0's libraries with the same tool source: stop above 10 % in
 any case, above 5 % in a target case); a comparison harness in the notify mode for the list and each view. Each finished substep adds its commit here and
 lowers the baseline.
@@ -1762,6 +1762,35 @@ static `COPIES`, set by `start`, since the list's open (`ListCore::open_files`, 
 copies without a context. Order of effects: unchanged. `runner`, `drop`, `remote_files`, `archive`, `compared` and
 `tag_index` have no findings and are clean areas. Test plan: section 31.
 
+M7 (a) `ListCore`, design (2026-11-29). Findings: `ListCore` has 27 fields (24 open) and 42 methods (10 of them in
+`content.rs`, one in `built.rs`); about 900 uses of its open fields in `list` (`listing` 251, `sel` 220, `pointer`
+104, `scroll` 67, `palette` 40, `keyboard_focus` 35, `sort` 31, …), 39 of them writes. Built as:
+- `content.rs`: `Content` with private fields (`listing`, `names`, `content_version`, `index_epoch`,
+  `load_generation`, `icon_generation`): reads `listing`, `shared` (the `Arc` for a worker), `names`, `version`,
+  `load_generation`; changes only through `listing_mut` (bumps the version), `set_listing`/`take_listing` (bump the
+  epoch for other names), `apply_changes` (the watcher's batch over the listing and its name index together),
+  `reset_names`, `new_load`; the stamps as today (`index_stamp`, `accepts`, `item_ref`, `resolve`, `named_ref`,
+  `resolve_named`, `same_load`, `name_key`, `listing_stamp`, `icon_generation`).
+- `shown.rs` (new): `Shown` with private fields (`view`, and from `FileList` `order`, the items sorted; `sort`,
+  `show_hidden`, `view_version`): `view`, `view_mut` (bumps the version), `order`, `order_mut`, `sort`/`set_sort`,
+  `show_hidden`/`set_show_hidden`, `version`.
+- `viewport.rs` (new, the grid part of `core.rs`): `Viewport` with private fields (`layout`, `origin`, `body`,
+  `scroll`, `drop_row`, `drag_tick`, `inactive`, `keyboard_focus`): reads and setters, and `to_content`,
+  `grid_row_at`, `grid_hit`, `grid_origin`, `row_anchor`, `drag_scroll`. `FileList`'s cell-formatting scratch `buf`
+  stays a field of `FileList`, not of `Viewport`: the painters write it while an item borrowed from the listing is
+  alive, which a field inside `ListCore` would forbid.
+- `core.rs`: `ListCore` with private fields (place, mode, `content`, `shown`, `sel`, `deep`, `viewport`, `pointer`
+  until (g), the workers' link, focus, palette; 12 at most) and at most 30 methods: the place and mode as today, one
+  read and one change accessor per part, `parts` (every part at once as a borrowed record with open fields, for the
+  calls that read one part while changing another, today's `view_and_sel`), `view_stamp`, `cursor_anchor`,
+  `has_selection`, `open_files`. The workers' channel (`async_tx`, `wake`) becomes `WorkerLink` (`sender`,
+  `remote_edit_notify`). The place predicates (`is_remote`, `in_trash`, …) leave `ListCore`: callers ask
+  `place().kind()`; `FileList`'s own predicates stay.
+Changes in behavior: none intended; no data layout changes (the same vectors, now one level deeper), accessors are
+inlined. Order of effects: unchanged. `built.rs` and `content.rs` no longer extend `ListCore`. The list's comparison
+harness (notify mode) runs before and after, the timing harness paired and against h0. Test plan: section 32 (new,
+the list).
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).
@@ -1887,6 +1916,15 @@ difference stops the substep. The result (inputs, cases, "identical" or the diff
 | M6k `prefs` | 300 cases (every page and searches, seeded settings, fake hosts), 60–180 random steps each through the window's event dispatch: clicks on the frame's controls, presses, drags and releases, wheel, typed text and keys, time around the typing pause, page changes, sections, outside settings changes, update states, window sizes, answers to the export and import file dialogs | after each step the settings TOML, painted texts, interactive elements with bounds and focus, hosts' calls, events; 35,558 steps, 170 MB per mode | accepted as successful by the user (2026-11-28); not run to a clean end. Observed: before (`8f9f8fc6`) against after (`7c94f57c`) over all 300 cases in both modes (redraw every step, and the notify mode) differed only in the About page's build number and commit (masked since) and in one case per mode where a worker's answer (the export's, an OS switch's state) showed one step later on one side, the same frames otherwise, from the harness's short wait for workers (3 × 3 ms with 12 processes running); the rerun with 3 × 25 ms and the sensitivity variants (a moved command's open details, a conflict not dropped, a dropped `cx.notify()`) was stopped at the user's request before its runs |
 | M7a0 list model | 2,000 random listings (empty, up to 400 items, a fifth up to 20,000; names, extensions, folders, hidden items), 400 steps each: hidden toggles, filters (text, kind, size, extension chips), the landscape's kept folders, watcher batches of up to 40 changes, sorts by five keys, and every selection operation (only, toggle, range with and without add, all, invert, clear, reset, set, cursor and anchor, rubber band begin, apply with and without toggle, end), each rebuild followed by keeping only the shown items; the code before (`173e45fc`, copied verbatim) and `listing::shown` after in lockstep | 800,000 steps, 120,561 rebuilds: shown order, count, cursor, anchor, version, every item's flag, selected in order, the cursor's row | identical; a cursor kept on the first row after a rebuild that left none made it differ in case 1 |
 | M7 notify mode (prefs) | the M6k prefs harness, after (`7c94f57c`) against variants of it, 300 cases each, run in `scripts/sandbox.sh` (both sides under one binary path, since a custom command's default program shows the running binary's path) | 35,558 steps per run and mode | the notify mode catches a missing `cx.notify()`: variant `noanswer` (the settings dialog's message handler no longer notifies after a worker's answer: an OS switch's state, the folder programs, an export or import done) differed in 216 of 300 cases (first in case 1: the folder programs page kept "Looking for programs …"), with a redraw every step it was identical. The first variant tried (a custom command's row toggling its details without `cx.notify()`) stayed identical in both modes: a click on an element with hover or pressed styles makes GPUI refresh the window anyway, so a sensitivity variant must drop a notify nothing else covers. The notify mode run twice: identical |
+| M7a0 list (notify mode) | 300 cases (empty folders, up to 440 items, a tenth 1,000–2,500; names with umlauts, CJK, numbers, hidden items, folders with files, sizes up to 3 GB, times over three years around a fixed clock) in a test window of random size with the list alone, 80–220 random steps each through the window's event dispatch and the list's methods: keys (arrows, pages, Home, End with Shift and Ctrl, type-ahead, Ctrl+Space, Esc, Backspace), clicks (left, double, right, middle, with modifiers), presses, moves, releases, wheel, the filter and search text, quick filter chips, sorts, hidden items, every view but first person and platformer, grouping, selection commands and patterns, files changed on disk handed to the list as the watcher would, refresh, resizes, time, zoom, navigation into and out of subfolders, the inactive half; `173e45fc` against `55d27e60`, the after side twice and against variant `noreceive` (the list no longer notifies after taking its workers' results) | 43,610 steps per run: after each step the status text (without the free space), the selection, the shown count, the place, the view, the events and the frame's painted texts and interactive elements when it changed; 40 MB per run | identical before and after, identical twice; the variant differed in all 300 cases (first in case 1). Determinism needed: the folder's own time pinned after each change on disk, first person and platformer left out (their physics run on the real clock), the library's books below the folder printed sorted (hash order), the type names asked for once before the first case (the details view measures its type column again on a real-time retry while any is missing), and each one-off worker waited for where it starts plus a counter of running workers (both only in the throwaway patch). The harness found the pending press's crash on both sides (patched alike for the run, fixed in `d36919f5`) |
+
+Limits of the list's comparison harness (decided 2026-11-29): the waiting for each one-off worker in
+`worker::start` and the counter of running workers stay in the throwaway patch, never in the repository. With the
+workers serialized that way, the comparison cannot catch bugs that need workers to overlap (two answers racing, a
+batch arriving between two others, a result landing while another worker still runs). First person and platformer
+are left out only until their substeps: before them the harness patch gets a virtual clock (`anim::now` and the
+views' `Instant` reads replaced by the harness's time, advanced by its steps), so both views run deterministically and
+are part of their own comparisons.
 
 Risks and how they are contained:
 - Hot paths in M7: the timing harness runs before and after each list substep; the plan does not change data layout,
