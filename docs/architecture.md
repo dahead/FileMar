@@ -20,7 +20,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M7 (e2) `Marks`, the second part of `Annotations` (design first, like (e1)). The list's comparison harness has its virtual clock
+Where to pick up: M7 (e2) `Marks`, the second part of `Annotations`, designed, to be built. The list's comparison harness has its virtual clock
 since (a); first person and platformer join the comparisons from their substeps on. Every M7 substep: the timing harness before and after,
 paired (ABBA, six rounds), and against the start of M7 (h0's libraries with the same tool source: stop above 10 % in
 any case, above 5 % in a target case, the watcher batch only reported); a comparison harness in the notify mode for the list and each view. Each finished substep adds its commit here and
@@ -1991,6 +1991,53 @@ the part once instead of building a `ListInfo` per item. Order of effects: uncha
 its listing entry is set instead of before; nothing reads the record in between). Findings gone: `FileList` 30 → 29
 fields, 327 → 320 methods, 55 → 54 in its `object-with-children` count; its impls in the two files 11 → 4, re-keyed
 under `annotations/` (`baseline --accept`, logged in part D); the `list` cycle 41 → 40.
+
+M7 (e2) `Marks`, design (2026-11-29). Findings: the marks on the items are three fields of `FileList`, each invalidated
+by something else: `cut` (the clipboard's cut items in the shown folder, rebuilt when the cut set, the index stamp or
+the item count changes; filled in `drag.rs` and, among search hits, in `finding/search_live.rs`), `compare` (the
+compare marks of "Compare the two lists" with the listing they were made from, the byte comparison's progress, the
+compare chips and the totals before they hid items; set by a compare run, dropped at an unload) and `compared` (the
+result a compare view shows and its checksums with their running computation; set by the compare view's read, taken
+into the folder cache on leaving). `FileList` has 18 methods in `compare.rs` and 18 in `compare_view.rs`; `ListInfo`
+reads all three (`is_cut`, `fade`, `compare_marks`, `compare_result`, `duplicate_marks`); `stamp.rs` and `summary.rs`
+read the marks' version. Built as (a deviation from B.4's table: three parts instead of one `Marks`, since each has
+its own invalidation, and one object holding three would only nest them a level deeper):
+- `annotations/cut.rs`: `CutMarks` with private fields (`key`: cut version, load, epoch, item count; `items`):
+  `is_cut(item)`, `start(key)` (another key empties the set and answers yes: fill it again), `insert(item)`; and
+  `FileList`'s `sync_cut` (from `drag.rs`) and `cut_in_results` (from `search_live.rs`), which read the clipboard's
+  global, the folder and the search hits.
+- `annotations/compare_marks.rs`: `CompareMarks` (today's `compare::Marks`) with private fields and the rules on them:
+  `valid(now)` (the marks while `now` is the index stamp they were made for), `mark(now, item)`, `set(marks)` (answers
+  whether the chips were filtering; `None` also clears the chips), `show`, `set_show` (answers whether it changed),
+  `progress`, `set_progress` (likewise), `filter(now, shown)` (drops what the chips hide from the shown order,
+  counting the marks before, and reaches `view_mut` only while the chips filter, as today), `filtered`, `ranks(now)`
+  (the sort ranks by item), `version`, `clear` (the unload). `CompareShow` and `FILTER_MARKS` move with it.
+- `annotations/compared.rs`: `ComparedView` (today's `compare_view::Compared` and its `Running`) with private fields:
+  `result` (the shown result as it stands now), `set(result, shown)` (another result stops the checksums and drops
+  them), `checksum_of(item)`, `algorithm`, `progress`, `checksums_by_file` (the values for the text export), `start`
+  (a new computation's number, control and counter, its earlier one stopped), `set_checksum(run, i, value)`, `stop`,
+  `take` (leaving the folder), `has_files`. The checksum runs' counter `RUNS` stays a static (re-keyed): a counter in
+  the part would start again when the part goes into the folder cache, so an old run's value in flight could be taken
+  for a new one's.
+- `compare.rs` and `compare_view.rs` move into the folder (git mv) and keep `FileList`'s coordinating methods (they
+  sort, rebuild the shown order, select, notify, start the checksums' worker, read the place). `compare_ranks`,
+  `apply_compare_filter`, `compare_filtered_counts`, `marks`, `compare_mark`, `set_compared`, `checksum_of`,
+  `set_checksum`, `take_compared` and `stop_checksums` go: `rebuild_view` and the sort ask `CompareMarks`, the painters
+  `mark(now, item)`, the read and the navigation `ComparedView`, `receive` hands a checksum to the part. The app's few
+  reads (`compare_show`, `compare_progress`, `checksum_progress`, `is_comparing`) stay `FileList`'s.
+- `Annotations` gets the three parts with a read and a change accessor each; `unload` also clears the compare marks
+  (today a separate write after the items are dropped; nothing in between reads them). `ListInfo` reads the three
+  through `&Annotations`: three fields fewer.
+Changes in behavior: none intended; no data layout changes. Order of effects: unchanged but for the unload's clearing
+of the marks, moved before the items are dropped (checked: `take_listing`, the shown order, the selection and the
+name index do not read them). Expected findings: `FileList` 29 → 26 fields and 320 → about 309 methods; `ListInfo` 15
+→ 12 fields; its impls in `compare.rs`, `compare_view.rs`, `drag.rs` and `search_live.rs` re-keyed under
+`annotations/` (`baseline --accept`), the static `RUNS` re-keyed. The list's comparison harness (notify mode) gets, in
+its throwaway source on both sides, steps that set random compare marks for the shown listing (as the window's
+comparison sets them) and clear them, the chips, the byte comparison's progress, go to the next difference, select
+differences, and cut items through the clipboard's global (the compare view stays out: its result needs a job); with
+the `noreceive` variant and one that drops the compare chips' filter. The timing harness paired and against h0 (the
+watcher batch only reported). Test plan: section 32.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
