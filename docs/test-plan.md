@@ -943,3 +943,12 @@ Windows VM for the items marked (W).
   - [ ] A saved search's tab, the saved search deleted in the settings, F5 – **the note that it is gone**.
   - [ ] Open file location from search results; a shortcut or link to a folder – **the folder shown with the item
     selected** (W).
+- `Grouping` (M7c, `359e037f`): "Group by" and the folders' placement:
+  - [ ] Details, Group by each choice (type, the four dates, size, tags): headers with name and count, a line to the
+    right, the stripes start again in each group, click, Shift-click and the rubber band across headers – **as
+    before** (W).
+  - [ ] Grouped by type in a folder with extensions the system names late – **the headers take the type names when
+    they come**; switch to icons and back to details – **ungrouped, then grouped again**.
+  - [ ] Settings: folders before files / mixed with them, while grouped and while not – **sorted again at once, the
+    groups follow**; Back to a cached folder after the change – **sorted the new way**.
+  - [ ] A compare view with duplicates – **grouped by duplicate group, each header the group's title**.
