@@ -139,12 +139,12 @@ impl FileList {
         {
             self.core.viewport_mut().scroll_mut().show(layout.item_rect(row), top);
         }
-        if self.core.viewport().scroll().offset != before && self.rename.is_some() {
+        if self.core.viewport().scroll().offset != before && self.rename.is_open() {
             cx.notify(); // the rename field follows
         }
         let origin = area.min - self.core.viewport().scroll().offset;
         self.core.viewport_mut().set_origin(origin);
-        self.drop_lost_rename();
+        self.rename.drop_if_lost(self.core.shown().view());
         self.core.viewport_mut().set_body(Rect::from_min_max(v2(area.left(), area.top() + top), area.max));
         let over = hitbox.is_hovered(window);
         let pointer = V2::from_point(window.mouse_position());

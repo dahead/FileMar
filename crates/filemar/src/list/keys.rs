@@ -12,24 +12,6 @@ use filemar_fs::listing::row_of;
 use gpui::{Context, KeyDownEvent, Modifiers, Window};
 use std::time::{Duration, Instant};
 
-#[derive(Default)]
-pub(super) struct TypeAhead {
-    text: String,
-    last: Option<Instant>,
-}
-
-impl TypeAhead {
-    pub(super) fn reset(&mut self) {
-        self.text.clear();
-    }
-
-    /// The text collected so far, while it is still being typed.
-    pub(super) fn active(&self) -> Option<&str> {
-        let fresh = self.last.is_some_and(|last| last.elapsed().as_secs_f64() <= m::TYPE_AHEAD_RESET);
-        (fresh && !self.text.is_empty()).then_some(self.text.as_str())
-    }
-}
-
 impl FileList {
     /// Type-ahead took a key in the landscape, the timeline or the metro map: its beams, its light or the map's
     /// faded stations go out with it, so a frame is asked for when it expires.
@@ -47,7 +29,7 @@ impl FileList {
     }
 
     pub(super) fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.rename.is_some() {
+        if self.rename.is_open() {
             return;
         }
         match self.with_view(cx, |v, vcx, cx| v.key_down(vcx, event, window, cx)) {
@@ -82,7 +64,7 @@ impl FileList {
             }
             Some(Key::Escape) => {
                 // Esc also reaches the window (closing quick look, stopping a search).
-                self.type_ahead.reset();
+                self.interaction.type_ahead_mut().reset();
                 return;
             }
             _ => {
@@ -122,7 +104,7 @@ impl FileList {
         if n == 0 {
             return;
         }
-        self.type_ahead.reset();
+        self.interaction.type_ahead_mut().reset();
         let page = self.core.viewport().layout().page(self.core.viewport().scroll().viewport());
         let target = match self.core.sel().cursor().and_then(|c| row_of(self.core.shown().view(), c)) {
             None => 0,
@@ -153,23 +135,9 @@ impl FileList {
 
     /// Returns whether the text was taken (Space alone is left to quick look).
     fn type_ahead(&mut self, text: &str, cx: &mut Context<Self>) -> bool {
-        let now = Instant::now();
-        let ta = &mut self.type_ahead;
-        if ta.last.is_none_or(|last| now.duration_since(last).as_secs_f64() > m::TYPE_AHEAD_RESET) {
-            ta.text.clear();
-        }
-        ta.last = Some(now);
-        if ta.text.is_empty() && text.trim().is_empty() {
+        let Some((prefix, skip_current)) = self.interaction.type_ahead_mut().push(text, Instant::now()) else {
             return false; // Space alone is quick look, not a search.
-        }
-        let lower = text.to_lowercase();
-        // A new search starts after the focused item (like Explorer); a growing prefix may stay on it.
-        let fresh = ta.text.is_empty();
-        // "a", "a", "a": cycles through the items starting with "a".
-        let mut chars = ta.text.chars();
-        let repeating = lower.chars().count() == 1 && chars.clone().count() >= 1 && chars.all(|c| lower.starts_with(c));
-        ta.text.push_str(&lower);
-        let (prefix, skip_current) = if repeating { (lower, true) } else { (ta.text.clone(), fresh) };
+        };
         if self.with_view(cx, |v, vcx, cx| v.type_ahead(vcx, &prefix, skip_current, cx)) {
             self.type_ahead_typed(cx);
             return true;

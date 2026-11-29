@@ -25,6 +25,7 @@ mod finding;
 mod geom;
 mod grid;
 mod grouping;
+mod interaction;
 mod keys;
 mod layout;
 mod library;
@@ -44,6 +45,7 @@ mod pointer;
 pub(crate) mod prefetch;
 mod receive;
 mod rename;
+mod rename_editor;
 mod scan_job;
 mod scape;
 mod scroll;
@@ -72,7 +74,7 @@ use gpui::{Context, FocusHandle, Task};
 use loader::Wake;
 use receive::Async;
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 
@@ -91,14 +93,10 @@ pub(crate) struct FileList {
     /// marks, the compare view, the place's labels, unreachable drives and cloud state, the trash entries and the
     /// real paths of the views over many folders (`annotations/`).
     annotations: annotations::Annotations,
-    /// Start renaming the reselected item (a new folder or file).
-    rename_after_reselect: bool,
-    /// Folder a drop would go to (found while the drag moves over the list).
-    drop_folder: Option<PathBuf>,
-    /// The GPUI drag of this list's selection (`crate::drop`).
-    file_drag: crate::drop::FileDrag,
-    type_ahead: keys::TypeAhead,
-    rename: Option<rename::Rename>,
+    /// The type-ahead text, the drag of the selection and the folder a drop would go to (`interaction.rs`).
+    interaction: interaction::Interaction,
+    /// The inline rename (`rename_editor.rs`; the list's side in `rename.rs`).
+    rename: rename_editor::RenameEditor,
     /// The drawn views' states, made on first use.
     views: view_states::ViewStates,
     async_rx: Receiver<Async>,
@@ -159,11 +157,8 @@ impl FileList {
                 Shared::get(cx).locations().clone(),
                 Shared::get(cx).network().handle(),
             ),
-            rename_after_reselect: false,
-            drop_folder: None,
-            file_drag: crate::drop::FileDrag::new(),
-            type_ahead: Default::default(),
-            rename: None,
+            interaction: interaction::Interaction::new(),
+            rename: rename_editor::RenameEditor::default(),
             views: Default::default(),
             async_rx,
             finding: finding::Finding::new(settings),
@@ -283,7 +278,7 @@ impl FileList {
 
     fn apply_reselect(&mut self, cx: &mut Context<Self>) {
         let Some(names) = self.browsing.take_reselect() else { return };
-        let rename = std::mem::take(&mut self.rename_after_reselect);
+        let rename = self.rename.take_after_reselect();
         if names.is_empty() {
             return;
         }

@@ -1021,3 +1021,12 @@ Windows VM for the items marked (W).
   - [ ] Color a folder (context menu) – **its icon colored at once**, in another window showing the same folder too;
     a colored folder's subfolders – **inherit the color**; the home folder – **Documents, Downloads … with their
     place icons**; This PC – **drive icons**; a search – **no colors on the hits** (W).
+- `RenameEditor`, `Interaction` (M7f/g): inline rename, type-ahead, drag and drop:
+  - [ ] F2 – **the field over the name, the name without extension selected**; F2 again – **the next part selected**;
+    type an invalid name (`a/b`) – **the reason shown, Enter keeps editing**; Esc – **cancelled**; click elsewhere –
+    **renamed**; New folder (Ctrl+Shift+N) – **the rename starts on it**; F5 while renaming – **the field stays on
+    its item**; F2 in the landscape, the metro map and the calendar – **the field at the item** (W).
+  - [ ] Type the start of a name – **jumps there**; "a", "a", "a" – **cycles**; Space alone – **quick look**; a pause
+    – **a new input**.
+  - [ ] Drag items onto a folder in the list – **the folder highlighted, dropped into it**; onto free space – **into
+    the shown folder**; files from another program – **copied in** (W).

@@ -99,7 +99,7 @@ impl FileList {
         self.core.shown_mut().order_mut().clear();
         self.core.shown_mut().view_mut().clear();
         self.core.sel_mut().reset(0);
-        self.rename = None;
+        self.rename.end();
         // Keyed by the indices of the folder's items, not of the hits.
         self.annotations.colors_mut().clear();
         self.core.content_mut().new_load();

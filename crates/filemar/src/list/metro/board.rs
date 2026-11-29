@@ -161,7 +161,7 @@ impl FileList {
         let origin = board.min - self.core.viewport().scroll().offset;
         self.core.viewport_mut().set_origin(origin);
         self.core.viewport_mut().set_layout(layout.clone());
-        self.drop_lost_rename();
+        self.rename.drop_if_lost(self.core.shown().view());
         let body = Rect::from_min_max(v2(board.left(), board.top() + tm::BOARD_TITLE), board.max);
         self.core.viewport_mut().set_body(body);
         self.views.metro.board.body = body;

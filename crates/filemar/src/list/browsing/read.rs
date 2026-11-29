@@ -42,7 +42,7 @@ impl FileList {
                     }
                     // The worker sorted without the calculated folder sizes.
                     let sizes = self.annotations.replaced(&old, self.core.content_mut());
-                    self.follow_rename();
+                    self.rename.follow(self.core.listing());
                     self.core.content_mut().reset_names();
                     *self.core.shown_mut().order_mut() = order;
                     let len = self.core.listing().len();

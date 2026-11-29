@@ -110,7 +110,7 @@ impl FileList {
     fn unload(&mut self) -> bool {
         if self.browsing.is_reading()
             || self.finding.in_search()
-            || self.rename.is_some()
+            || self.rename.is_open()
             || self.core.listing().is_empty()
         {
             return false;

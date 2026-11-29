@@ -116,7 +116,7 @@ impl FileList {
                     self.refresh(cx);
                     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                     self.browsing.reselect(vec![name]);
-                    self.rename_after_reselect = true;
+                    self.rename.begin_after_reselect();
                 }
                 if !filemar_fs::server::is_remote(&path) {
                     cx.emit(ListEvent::Undo(UndoEntry::Created { paths: vec![path] }));

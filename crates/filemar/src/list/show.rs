@@ -59,12 +59,11 @@ impl Render for FileList {
             root = root.child(overlay(rect, origin).id(("name_tip", item.as_usize())).tooltip(Tooltip::text(name)));
         }
         if let Some(rect) = self.rename_rect()
-            && let Some(r) = &self.rename
-            && let Some((input, _)) = &r.input
+            && let Some(input) = self.rename.input()
         {
             let field: AnyElement = widgets::text_field(input, p, window, cx).size_full().into_any_element();
             root = root.child(overlay(rect, origin).child(field));
-            if let Some(problem) = r.problem {
+            if let Some(problem) = self.rename.problem() {
                 let tip = div()
                     .absolute()
                     .left(px(rect.left() - origin.0))

@@ -56,7 +56,7 @@ impl FileList {
         self.browsing.leave();
         let case = filemar_platform::current().path_case();
         self.annotations.places_mut().leave();
-        self.rename = None;
+        self.rename.end();
         if let Some(snapshot) = self.browsing.take_cached(&folder, case) {
             self.core.set_folder(snapshot.folder);
             self.load_look(cx);
@@ -259,9 +259,9 @@ impl FileList {
             self.core.shown_mut().view_mut().clear();
             self.core.sel_mut().reset(0);
             self.core.content_mut().new_load();
-            // A reload keeps a rename (`follow_rename` when it is done), a press (found again by name) and a rubber
+            // A reload keeps a rename (followed by name when it is done), a press (found again by name) and a rubber
             // band in progress.
-            self.rename = None;
+            self.rename.end();
             *self.core.pointer_mut() = Default::default();
             self.annotations.colors_mut().clear();
         }

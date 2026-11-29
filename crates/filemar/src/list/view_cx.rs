@@ -273,7 +273,7 @@ impl FileList {
                 ListRequest::SetMode(mode) => self.set_mode(mode, cx),
                 ListRequest::SetTimelineUnit(unit) => self.edit_look(cx, |l| l.timeline_unit = Some(unit)),
                 ListRequest::RebuildView => self.rebuild_view(),
-                ListRequest::EndTypeAhead => self.type_ahead.reset(),
+                ListRequest::EndTypeAhead => self.interaction.type_ahead_mut().reset(),
             }
         }
     }

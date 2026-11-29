@@ -9,7 +9,7 @@ use super::core::IndexStamp;
 use super::core::ListCore;
 use super::finding::Finding;
 use super::text::{Align, Painter, Size};
-use super::{FileList, Scope, keys, look};
+use super::{FileList, Scope, interaction, look};
 use super::{geom::Rect, geom::v2};
 use crate::icons::{ItemAt, LocalItem};
 use crate::theme::metrics as m;
@@ -35,7 +35,7 @@ pub(super) struct ListInfo<'a> {
     annotations: &'a Annotations,
     /// The read, its error and message, the free space.
     browsing: &'a Browsing,
-    type_ahead: &'a keys::TypeAhead,
+    type_ahead: &'a interaction::TypeAhead,
     look: &'a look::LookState,
     /// What an item index means now.
     index: IndexStamp,
@@ -57,7 +57,7 @@ macro_rules! list_info {
             &$list.finding,
             &$list.annotations,
             &$list.browsing,
-            &$list.type_ahead,
+            $list.interaction.type_ahead(),
             &$list.look,
             $list.core.content().index_stamp(),
         )
@@ -71,7 +71,7 @@ impl<'a> ListInfo<'a> {
         finding: &'a Finding,
         annotations: &'a Annotations,
         browsing: &'a Browsing,
-        type_ahead: &'a keys::TypeAhead,
+        type_ahead: &'a interaction::TypeAhead,
         look: &'a look::LookState,
         index: IndexStamp,
     ) -> Self {

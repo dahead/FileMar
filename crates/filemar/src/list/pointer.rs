@@ -70,7 +70,7 @@ impl FileList {
     ) {
         window.focus(self.core.focus(), cx);
         self.core.pointer_mut().pos = p;
-        if self.rename.is_some() {
+        if self.rename.is_open() {
             if self.rename_rect().is_some_and(|r| r.contains(p)) {
                 return; // the field handles its own clicks
             }
@@ -88,7 +88,7 @@ impl FileList {
                     return;
                 }
                 self.core.viewport_mut().set_keyboard_focus(false);
-                self.type_ahead.reset();
+                self.interaction.type_ahead_mut().reset();
                 // A plain click lets the books selected below the folder (in the library) go.
                 if !command && !mods.shift {
                     self.deep_clear();

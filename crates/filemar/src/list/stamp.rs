@@ -21,7 +21,7 @@ impl FileList {
         )
             .hash(&mut h);
         let b = &self.browsing;
-        (self.is_loading(), b.is_reloading(), b.is_stale(), self.rename.is_some(), self.core.shown().show_hidden())
+        (self.is_loading(), b.is_reloading(), b.is_stale(), self.rename.is_open(), self.core.shown().show_hidden())
             .hash(&mut h);
         (self.core.mode(), self.look.zoom, self.core.shown().sort(), self.grouping.by(), b.error(), b.message())
             .hash(&mut h);

@@ -41,7 +41,7 @@ impl FileList {
     /// The list element as drag source (a press on an item drags the selection) and drop target (a folder item
     /// under the pointer, else the shown folder; see [`FileList::drop_target`]).
     pub(super) fn drag_and_drop(&self, el: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
-        el.on_drag(self.file_drag.clone(), crate::drop::start_drag(cx.entity()))
+        el.on_drag(self.interaction.file_drag().clone(), crate::drop::start_drag(cx.entity()))
             .external_drag_payload::<FileDrag>(crate::drop::external_payload)
             .on_drag_move::<FileDrag>(cx.listener(|list, e: &DragMoveEvent<FileDrag>, window, cx| {
                 if let Some(d) = e.drag(cx).current() {
@@ -53,14 +53,14 @@ impl FileList {
                 list.track_drop(&d, e.event.position, window, cx);
             }))
             .on_drop::<FileDrag>(cx.listener(|list, drag: &FileDrag, window, cx| {
-                let folder = list.drop_folder.take();
+                let folder = list.interaction.take_drop_folder();
                 list.drag_left(cx);
                 if let (Some(d), Some(folder)) = (drag.current(), folder) {
                     crate::drop::drop_into(&d, folder, window, cx);
                 }
             }))
             .on_drop::<ExternalPaths>(cx.listener(|list, paths: &ExternalPaths, window, cx| {
-                let folder = list.drop_folder.take();
+                let folder = list.interaction.take_drop_folder();
                 list.drag_left(cx);
                 if let Some(folder) = folder {
                     let d = Drag::external(paths, cx);
@@ -74,7 +74,7 @@ impl FileList {
         if let Some(folder) = &folder {
             crate::drop::hover_folder(d, folder, window, cx);
         }
-        self.drop_folder = folder;
+        self.interaction.set_drop_folder(folder);
     }
 }
 
