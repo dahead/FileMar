@@ -1098,3 +1098,9 @@ Windows VM for the items marked (W).
     the trash**; ring a bell – **rings once**; the map and the overview – **the folders walked through**; pictures
     – **paintings**; duplicates – **a stack that fans out**; F5 and files created from another program – **the
     level keeps the place, the new files appear** (W).
+- `FileList`'s last fields (M7q): the workers' pump, the cell buffer, the views left:
+  - [ ] Details view with the Size, Type, Tags, Dimensions, Duration, Folder (search results), Compare, Hash and
+    Checksum columns – **every cell's text as before, right-aligned sizes and durations**; tiles view – **type and size
+    under the name**; open a large folder, search, rename, create a folder – **results arrive as before (the pump)**;
+    switch from the landscape to details and back before it painted – **the landscape is not left (its camera
+    stays)**; switch to the timeline and on to details – **the timeline's leave runs once** (W).

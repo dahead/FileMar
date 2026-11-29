@@ -29,6 +29,8 @@ pub(in crate::list) struct Viewport {
     inactive: bool,
     /// The keyboard was used last: show the focus ring on the cursor item.
     keyboard_focus: bool,
+    /// Scratch buffer for formatting cells, kept across frames.
+    scratch: String,
 }
 
 impl Default for Viewport {
@@ -42,6 +44,7 @@ impl Default for Viewport {
             drag_tick: None,
             inactive: false,
             keyboard_focus: false,
+            scratch: String::new(),
         }
     }
 }
@@ -156,5 +159,14 @@ impl Viewport {
             self.scroll.by(delta);
             self.origin = self.origin - (self.scroll.offset - before);
         }
+    }
+
+    /// The cell-formatting buffer, taken while a cell is formatted and painted (the list is borrowed meanwhile).
+    pub(in crate::list) fn take_scratch(&mut self) -> String {
+        std::mem::take(&mut self.scratch)
+    }
+
+    pub(in crate::list) fn put_scratch(&mut self, scratch: String) {
+        self.scratch = scratch;
     }
 }

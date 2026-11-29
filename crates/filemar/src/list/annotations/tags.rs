@@ -146,8 +146,8 @@ impl FileList {
     }
 
     /// Writes the names of the tags in `mask`, in tag list order, into `buf` ("Red, Work").
-    pub(in crate::list) fn tag_names_into_buf(&mut self, mask: TagMask) {
-        self.annotations.tags().names_into(&mut self.buf, mask);
+    pub(in crate::list) fn tag_names_into(&self, mask: TagMask, buf: &mut String) {
+        self.annotations.tags().names_into(buf, mask);
     }
 
     /// Colors of the tag list positions.

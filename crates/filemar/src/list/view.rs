@@ -218,6 +218,16 @@ impl ViewKind {
 }
 
 impl ViewStates {
+    /// The view `old` was left for `new`: `old` is left at the next paint, `new` (entered again before it) is not.
+    fn mark_left(&mut self, old: ViewKind, new: ViewKind) {
+        self.left = (self.left | old.bit()) & !new.bit();
+    }
+
+    /// The views left since the last paint, one bit each; forgotten here.
+    fn take_left(&mut self) -> u16 {
+        std::mem::take(&mut self.left)
+    }
+
     /// The state of view `kind`, made if it was not.
     fn view_mut(&mut self, kind: ViewKind) -> &mut dyn ListView {
         match kind {
@@ -324,7 +334,7 @@ impl FileList {
             return;
         }
         // A view entered again before the next paint was not left.
-        self.left = (self.left | old.bit()) & !new.bit();
+        self.views.mark_left(old, new);
         if enter {
             self.with_views(cx, |views, vcx, _| views.view_mut(new).enter(vcx, from));
         }
@@ -332,7 +342,7 @@ impl FileList {
 
     /// Calls `leave` of the views left since the last paint (one whose state was never made has nothing to leave).
     pub(super) fn leave_views(&mut self, window: &mut Window, cx: &mut Context<FileList>) {
-        let left = std::mem::take(&mut self.left);
+        let left = self.views.take_left();
         for kind in ViewKind::ALL.into_iter().filter(|k| left & k.bit() != 0) {
             self.with_views(cx, |views, vcx, _| views.view_made(kind).map(|v| v.leave(vcx, window)));
         }

@@ -78,7 +78,7 @@ impl FileList {
     /// Takes everything the workers delivered.
     pub(super) fn receive(&mut self, cx: &mut Context<Self>) {
         let mut changed = false;
-        while let Ok(msg) = self.async_rx.try_recv() {
+        while let Some(msg) = self.pump.next() {
             changed = true;
             self.receive_async(msg, cx);
         }

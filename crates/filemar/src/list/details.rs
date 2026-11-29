@@ -86,12 +86,12 @@ pub(super) fn paint(
                         let left = cell.left() + m::CELL_PAD;
                         let colors = list.tag_colors();
                         let w = painter.clipped(clip, |pt| annotations::paint_dots(pt, left, cy, mask, colors, under));
-                        list.tag_names_into_buf(mask);
-                        let text = std::mem::take(&mut list.buf);
+                        let mut text = list.core.viewport_mut().take_scratch();
+                        list.tag_names_into(mask, &mut text);
                         let color = faded(p.text_secondary, fade);
                         let pos = v2(left + w + m::TAG_GAP, cy);
                         painter.clipped(clip, |pt| pt.text(pos, Align::Left, &text, Size::Body, color));
-                        list.buf = text;
+                        list.core.viewport_mut().put_scratch(text);
                     }
                 }
                 Column::Status => {
@@ -100,8 +100,10 @@ pub(super) fn paint(
                     }
                 }
                 _ => {
-                    let right = cell_text(list, ic.icons, c, item, &it);
-                    if list.buf.is_empty() {
+                    let mut text = list.core.viewport_mut().take_scratch();
+                    let right = cell_text(list, ic.icons, c, item, &it, &mut text);
+                    if text.is_empty() {
+                        list.core.viewport_mut().put_scratch(text);
                         continue;
                     }
                     let color = faded(p.text_secondary, fade);
@@ -110,9 +112,8 @@ pub(super) fn paint(
                     } else {
                         (v2(cell.left() + m::CELL_PAD, cy), Align::Left)
                     };
-                    let text = std::mem::take(&mut list.buf);
                     painter.clipped(clip, |pt| pt.text(pos, align, &text, Size::Body, color));
-                    list.buf = text;
+                    list.core.viewport_mut().put_scratch(text);
                 }
             }
         }
@@ -121,15 +122,15 @@ pub(super) fn paint(
     list.request_media(rows);
 }
 
-/// Formats the text of column `c` into `list.buf`; returns true for right-aligned columns.
+/// Formats the text of column `c` into `buf`; returns true for right-aligned columns.
 fn cell_text(
     list: &mut FileList,
     icons: &mut Icons,
     c: Column,
     item: ItemIx,
     it: &filemar_fs::listing::FileItem,
+    buf: &mut String,
 ) -> bool {
-    let buf = &mut list.buf;
     match c {
         Column::Modified => format::date(it.modified, buf),
         Column::Created => format::date(it.created, buf),
@@ -137,9 +138,9 @@ fn cell_text(
         Column::Changed => format::date(list.core.listing().changed(item), buf),
         Column::Size => {
             if it.is_dir() && !list.info().folder_size_known(item) {
-                list.buf.clear();
+                buf.clear();
             } else {
-                format::size_kb(it.size, &mut list.buf);
+                format::size_kb(it.size, buf);
             }
             return true;
         }
@@ -153,31 +154,27 @@ fn cell_text(
         }
         Column::Attributes => format::attributes(it, buf),
         Column::Folder => {
-            let mut text = std::mem::take(&mut list.buf);
-            list.result_folder(item, &mut text);
-            list.buf = text;
+            list.result_folder(item, buf);
         }
         Column::Match => {
-            let mut text = std::mem::take(&mut list.buf);
-            text.clear();
-            text.push_str(list.result_match(item));
-            list.buf = text;
+            buf.clear();
+            buf.push_str(list.result_match(item));
         }
         Column::Dimensions => {
             let dimensions =
                 list.annotations.facts().media(list.core.content().index_stamp(), item).and_then(|m| m.dimensions);
-            list.buf.clear();
+            buf.clear();
             if let Some((w, h)) = dimensions {
                 use std::fmt::Write as _;
-                let _ = write!(list.buf, "{w} × {h}");
+                let _ = write!(buf, "{w} × {h}");
             }
         }
         Column::Duration => {
             let duration =
                 list.annotations.facts().media(list.core.content().index_stamp(), item).and_then(|m| m.duration);
-            list.buf.clear();
+            buf.clear();
             if let Some(seconds) = duration {
-                filemar_fs::usage::format_duration(seconds, &mut list.buf);
+                filemar_fs::usage::format_duration(seconds, buf);
             }
             return true;
         }
@@ -187,18 +184,14 @@ fn cell_text(
                 .compare()
                 .mark(list.core.content().index_stamp(), item)
                 .map(super::annotations::mark_text);
-            list.buf.clear();
-            list.buf.extend(text);
+            buf.clear();
+            buf.extend(text);
         }
         Column::Hash => {
-            let mut text = std::mem::take(&mut list.buf);
-            list.compared_hash(item, &mut text);
-            list.buf = text;
+            list.compared_hash(item, buf);
         }
         Column::Checksum => {
-            let mut text = std::mem::take(&mut list.buf);
-            list.compared_checksum(item, &mut text);
-            list.buf = text;
+            list.compared_checksum(item, buf);
         }
         Column::Name | Column::Status | Column::Tags => buf.clear(),
     }

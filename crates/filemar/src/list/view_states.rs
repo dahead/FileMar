@@ -91,4 +91,7 @@ pub(super) struct ViewStates {
     pub(crate) calendar: Lazy<super::calendar::Calendar>,
     /// The library's shelves, read lazily, and its layout.
     pub(crate) library: Lazy<super::library::Library>,
+    /// The views left since the last paint, one bit each (kept by `view.rs`, where `ViewStates`' methods are, as they
+    /// need the view kinds; only those methods touch it).
+    pub(super) left: u16,
 }

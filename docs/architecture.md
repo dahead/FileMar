@@ -23,12 +23,11 @@ are no tests.
 | M4 | platform and remote adapters | done 2026-11-28 | `done-arch-adapters` | (a) `9a9afe12`, (b) `7c7aca05`, (c) `31a62317`, (d) `6ce2e7d8` |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | done 2026-11-28 | `done-arch-app-base` | (0a) `55b9b9a8`, (0b) `b94738e5`, (0c) `afc27aa0`, (0d) `672c28b0`, (0e) `19971134`; (a) `a387a7a0`; (b) in (0a); (c) `1cd85f2d`; (d) `ba197c53`; (e) `11be69c8` |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | done 2026-11-28 | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770`, (f) `7eb44013`, `7637c4ad`, (g) `dd968dc5`, `af2fc474`, `08b46f32`, `7feda893`, (h) `36038f52`, (i) `976c0e6b`, `6cdc86ff`, (j) `7f21d6b2`, (k) `8f9f8fc6`, `7c94f57c`, (l) `c4285ed0`, `e8591329`, (m) `f3a2c720`, `c63d5bd0`, (n) `db9dd0b2`, `123b3c89`, (o) `9767eded`, `91eaac9d`, `957b12da`, (p) `609d70dc`, `b7306483`, (q) `a3044045`, `f74a1ba4`, (r) `62f6acf0`, `9ff603b2`, (s) `e592eef8`, (s1) `1a5237ce`, (s2) `b334b246`, `9cd2d029`, (s3) `bbe0ab91`, (s4, s6) `8ae19108`, (s5) `486ac1c2` |
-| M7 | the file list: ListCore, FileList, the eight views | open | `done-arch-list` | (h0) `15a50908`, (a0) `55d27e60`, the pending press's fix `d36919f5`, (a) `70cf1066`, (b) `f78db882`, (c) `359e037f`, (d) `c51390c1`, (e1) `d29fd247`, (e2) `7b43c87d`, (e3) `ed03adb3`, (e4) `76e2835b`, (e5) `31b35f8a`, (e6) `b2284fd1`, (e7) `5510f44a`, (f, g) `4dc3362f`, (h) `e75ec16c`, (i) `6c5441ad`, (j) `91c20fc1`, (k) `23c3d45f`, the space scan thread's name `83606c17`, (l) `7b249daa`, (m) `1fe00f33`, (n) `9ff29ec1`, (o) `f9f63535`, (p) in the next commit's record |
+| M7 | the file list: ListCore, FileList, the eight views | open | `done-arch-list` | (h0) `15a50908`, (a0) `55d27e60`, the pending press's fix `d36919f5`, (a) `70cf1066`, (b) `f78db882`, (c) `359e037f`, (d) `c51390c1`, (e1) `d29fd247`, (e2) `7b43c87d`, (e3) `ed03adb3`, (e4) `76e2835b`, (e5) `31b35f8a`, (e6) `b2284fd1`, (e7) `5510f44a`, (f, g) `4dc3362f`, (h) `e75ec16c`, (i) `6c5441ad`, (j) `91c20fc1`, (k) `23c3d45f`, the space scan thread's name `83606c17`, (l) `7b249daa`, (m) `1fe00f33`, (n) `9ff29ec1`, (o) `f9f63535`, (p) `1cfdab07`, (q) in the next commit's record |
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M7 (q) `FileList` as a facade (left: `left` into
-`ViewStates`, `buf` into the viewport, `async_rx`/`_pump` into a `Pump`; 13 fields now), (r) the two statics
+Where to pick up: M7 (r) the two statics
 (`compared::REGISTRY`, `remote_files`' `COPIES`). Each substep is designed into this document, built and committed;
 each finished substep adds its commit here.
 
@@ -1944,6 +1943,25 @@ they are for, stacks, the fanned stack), `PlatHud` (HUD hits, toast, overlay, vi
 controls hint), `PlatCanvas` (canvas, image, area, pixel size, the objects and houses drawn, theme and what it was
 picked for) and `FolderWatch` (the watcher's changes, the scan, the sort groups and what they are for). `Plat`:
 49 → 9 fields (`back_to` stays). Changes in behavior: none.
+
+M7 (q) `FileList` as a facade (2026-11-29). Findings: `FileList` has 13 fields and 243 methods in 49 files. The three
+fields left over from B.4's table go into their parts: `left` (the views left since the last paint) into
+`ViewStates` with `mark_left` and `take_left` (in `view.rs`, where `ViewStates`' methods are, since they need the view
+kinds; the field is `pub(super)` like the other view states' fields), the cell-formatting buffer `buf` into
+`Viewport` (`take_scratch`, `put_scratch`: the painters take it for one cell or tile and give it back, so
+`cell_text` and `tag_names_into` write into a `&mut String` instead of a field of the list), and `async_rx` with the
+pump task into `pump.rs` `Pump` (`start` makes the channel, the wake function and the foreground task; `next` takes
+one result). `FileList`: 13 → 10 fields (`core`, `grouping`, `look`, `browsing`, `annotations`, `interaction`,
+`rename`, `views`, `finding`, `pump`). Changes in behavior: none (the channel is made before the observers are
+registered instead of after; nothing sends before the list exists).
+
+Open, for the user's decision (not built): B.4's facade also asks for at most 30 methods in one file and no `impl
+FileList` in other files (principles 2 and 3), which also ends the `list` submodule cycle. The 243 methods are the
+list's coordinating operations (navigation, reads, search, rename, drag and drop, commands, painting the classic
+rows), each touching several parts with the `Context<FileList>`; moving them means giving the parts a context and a
+request queue like M8's `with_part` for `Root`, a redesign larger than any substep of M7. Either they stay as named
+exceptions (the list is the coordinator; its methods are split by responsibility into files), or a step after M8
+moves them with the `WinCx` pattern M8 builds.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

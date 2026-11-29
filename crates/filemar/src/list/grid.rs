@@ -77,24 +77,22 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                     annotations::paint_dots(painter, left, y, mask, list.tag_colors(), under);
                 }
                 y += lh / 2.0 + small / 2.0 + 2.0;
-                list.buf.clear();
+                let mut buf = list.core.viewport_mut().take_scratch();
+                buf.clear();
                 let ext = list.core.listing().ext(item);
                 match ic.icons.type_name(ext, it.is_dir()) {
-                    Some(t) => list.buf.push_str(t),
-                    None => details::type_fallback(ext, it.is_dir(), &mut list.buf),
+                    Some(t) => buf.push_str(t),
+                    None => details::type_fallback(ext, it.is_dir(), &mut buf),
                 }
                 let secondary = faded(p.text_secondary, fade);
                 let clip = rect.intersect(frame.clip);
-                let buf = std::mem::take(&mut list.buf);
                 painter.clipped(clip, |pt| pt.text(v2(x0, y), Align::Left, &buf, Size::Small, secondary));
-                list.buf = buf;
                 if !it.is_dir() {
-                    format::size_human(it.size, &mut list.buf);
-                    let buf = std::mem::take(&mut list.buf);
+                    format::size_human(it.size, &mut buf);
                     let y = y + small + 2.0;
                     painter.clipped(clip, |pt| pt.text(v2(x0, y), Align::Left, &buf, Size::Small, secondary));
-                    list.buf = buf;
                 }
+                list.core.viewport_mut().put_scratch(buf);
             }
             ViewMode::MediumIcons
             | ViewMode::LargeIcons

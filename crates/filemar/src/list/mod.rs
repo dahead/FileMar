@@ -43,6 +43,7 @@ mod plat;
 pub(crate) use paint::ERROR;
 mod pointer;
 pub(crate) mod prefetch;
+mod pump;
 mod receive;
 mod rename;
 mod rename_editor;
@@ -70,20 +71,13 @@ use crate::shared::Shared;
 use filemar_core::settings::ViewMode;
 use filemar_fs::listing::SortOrder;
 use filemar_fs::listing::{ItemIx, ItemVec};
-use futures::StreamExt as _;
-use gpui::{Context, FocusHandle, Task};
-use loader::Wake;
-use receive::Async;
+use gpui::{Context, FocusHandle};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::Arc;
-use std::sync::mpsc::{Receiver, channel};
 
 pub(crate) struct FileList {
     /// What the views read and change (`core.rs`).
     core: core::ListCore,
-    /// The views left since the last paint, one bit each (`view.rs`).
-    left: u16,
     /// "Group by" (the folder's look) and the groups of the shown items (`grouping/`).
     grouping: grouping::Grouping,
     /// Zoom and columns of the shown folder's look (`look.rs`).
@@ -100,29 +94,15 @@ pub(crate) struct FileList {
     rename: rename_editor::RenameEditor,
     /// The drawn views' states, made on first use.
     views: view_states::ViewStates,
-    async_rx: Receiver<Async>,
     /// The search box, its delay and the search results (`finding/`).
     finding: finding::Finding,
-    _pump: Task<()>,
-    /// Scratch buffer for formatting cells.
-    buf: String,
+    /// The workers' results and the task that takes them (`pump.rs`).
+    pump: pump::Pump,
 }
 
 impl FileList {
     pub(crate) fn new(settings: &filemar_core::settings::Settings, cx: &mut Context<Self>) -> Self {
-        let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
-        let wake: Wake = Arc::new(move || {
-            let _ = tx.unbounded_send(());
-        });
-        // One foreground task takes the results of all workers whenever one signals; wake-ups that piled up merge.
-        let pump = cx.spawn(async move |this, cx| {
-            while rx.next().await.is_some() {
-                while rx.try_recv().is_ok() {}
-                if this.update(cx, |list, cx| list.receive(cx)).is_err() {
-                    break;
-                }
-            }
-        });
+        let (pump, async_tx, wake) = pump::Pump::start(cx);
         // Settings changed elsewhere (menu, other windows): sort order, hidden items, columns, zoom.
         cx.observe_global::<Shared>(|list, cx| {
             list.sync_settings(cx);
@@ -138,7 +118,6 @@ impl FileList {
             crate::watch::FolderWatch::forget(id, cx);
         })
         .detach();
-        let (async_tx, async_rx) = channel();
         let defaults = settings.default_look();
         FileList {
             core: core::ListCore::new(
@@ -150,7 +129,6 @@ impl FileList {
                 wake,
                 cx.focus_handle(),
             ),
-            left: 0,
             grouping: grouping::Grouping::new(defaults.group_by),
             look: look::LookState::new(defaults),
             browsing: browsing::Browsing::new(),
@@ -161,10 +139,8 @@ impl FileList {
             interaction: interaction::Interaction::new(),
             rename: rename_editor::RenameEditor::default(),
             views: Default::default(),
-            async_rx,
             finding: finding::Finding::new(settings),
-            _pump: pump,
-            buf: String::new(),
+            pump,
         }
     }
 
