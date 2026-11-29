@@ -5,12 +5,13 @@
 //! and the network say about the items (`PlaceItems`: the drives' labels in This PC, unreachable network drives,
 //! whether the folder lies in a cloud folder with sync attributes), and the items' facts of the virtual places read with
 //! them (`VirtualItems`: the trash's entries, the real paths of a tag view's or a compare view's items), the items'
-//! tags as masks by tag list position (`TagMasks`).
+//! tags as masks by tag list position (`TagMasks`), the last totals of the selection and the compare marks
+//! (`Summaries`).
 //! [`Annotations`]
 //! holds the parts and routes the changes that concern several of them (a read replaced the items, the memory budget
 //! dropped them); the list's operations that need other parts as well (the shown items, the painted rows, the item
 //! paths, a new sort, the selection) are in `folder_sizes.rs`, `media.rs`, `cut.rs`, `compare.rs`,
-//! `compare_view.rs` and `tags.rs`.
+//! `compare_view.rs`, `tags.rs` and `summary.rs`.
 
 mod compare;
 mod compare_marks;
@@ -22,6 +23,8 @@ mod folder_sizes;
 mod media;
 mod places;
 mod state;
+mod summaries;
+mod summary;
 mod tag_masks;
 mod tags;
 mod unreachable;
@@ -34,6 +37,7 @@ pub(in crate::list) use compare_view::preset;
 pub(in crate::list) use compared::ComparedView;
 pub(in crate::list) use folder_sizes::FolderSize;
 pub(in crate::list) use state::Annotations;
+pub(crate) use summary::SelectionSummary;
 pub(in crate::list) use tag_masks::TagRead;
 pub(in crate::list) use tags::{dots_width, paint_dots};
 pub(in crate::list) use unreachable::mark as unreachable_mark;

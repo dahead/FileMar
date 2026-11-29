@@ -5,6 +5,7 @@ use super::compared::ComparedView;
 use super::cut::CutMarks;
 use super::facts::ItemFacts;
 use super::places::PlaceItems;
+use super::summaries::Summaries;
 use super::tag_masks::TagMasks;
 use super::virtual_items::VirtualItems;
 use crate::list::core::Content;
@@ -29,6 +30,8 @@ pub(in crate::list) struct Annotations {
     virtual_items: VirtualItems,
     /// The items' tags.
     tags: TagMasks,
+    /// The last totals of the selection and the compare marks.
+    summaries: Summaries,
 }
 
 impl Annotations {
@@ -41,6 +44,7 @@ impl Annotations {
             places: PlaceItems::new(locations, net),
             virtual_items: VirtualItems::new(),
             tags: TagMasks::default(),
+            summaries: Summaries::default(),
         }
     }
 
@@ -98,6 +102,10 @@ impl Annotations {
 
     pub(in crate::list) fn tags_mut(&mut self) -> &mut TagMasks {
         &mut self.tags
+    }
+
+    pub(in crate::list) fn summaries(&self) -> &Summaries {
+        &self.summaries
     }
 
     /// A read replaced the items `old` by the content's: the calculated folder sizes go over to the same names.

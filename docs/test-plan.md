@@ -1013,3 +1013,7 @@ Windows VM for the items marked (W).
     and names follow**.
   - [ ] A file tagged by another program with a tag not in the list – **the tag appears gray in the list**; a tag view
     from the navigation pane – **its items' dots shown** (W).
+- `Summaries` (M7e6): the totals of the selection and the compare marks:
+  - [ ] Select files and folders – **the status bar counts them with the files' size**; Ctrl+A in a large folder –
+    **counted at once**; select an archive – **Extract enabled**; while comparing the two lists – **the totals follow
+    the chips**.

@@ -97,8 +97,8 @@ impl DeepSelection {
     }
 
     /// Files, folders, archives and the size of the files.
-    pub(super) fn summary(&self) -> super::summary::SelectionSummary {
-        let mut s = super::summary::SelectionSummary::default();
+    pub(super) fn summary(&self) -> super::annotations::SelectionSummary {
+        let mut s = super::annotations::SelectionSummary::default();
         for (name, item) in self.folders.iter().flat_map(|(_, items)| items.iter()) {
             if item.dir {
                 s.folders += 1;

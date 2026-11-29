@@ -51,7 +51,6 @@ mod scroll;
 mod show;
 mod space;
 mod stamp;
-mod summary;
 mod tag_view;
 mod text;
 mod timeline;
@@ -96,8 +95,6 @@ pub(crate) struct FileList {
     /// Start renaming the reselected item (a new folder or file).
     rename_after_reselect: bool,
     colors: colors::FolderColorMap,
-    /// Totals of the selection and the compare marks, counted once per change.
-    summaries: summary::Summaries,
     /// Folder a drop would go to (found while the drag moves over the list).
     drop_folder: Option<PathBuf>,
     /// The GPUI drag of this list's selection (`crate::drop`).
@@ -166,7 +163,6 @@ impl FileList {
             ),
             rename_after_reselect: false,
             colors: Default::default(),
-            summaries: Default::default(),
             drop_folder: None,
             file_drag: crate::drop::FileDrag::new(),
             type_ahead: Default::default(),
