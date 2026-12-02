@@ -2,6 +2,7 @@
 //! next render, which has the window) with the reason the text is no valid name, and a rename asked to start once
 //! the reselected items are shown (a new folder or file).
 
+use crate::list::Lifecycle;
 use crate::widgets::TextInput;
 use filemar_fs::listing::{ItemIx, Listing, row_of};
 use gpui::{Entity, Subscription};
@@ -39,6 +40,13 @@ impl RenameEditor {
     /// Ends the rename without renaming.
     pub(super) fn end(&mut self) {
         self.edit = None;
+    }
+
+    /// The renamed item is not shown any more.
+    pub(super) fn on_lifecycle(&mut self, ev: Lifecycle) {
+        match ev {
+            Lifecycle::FolderLeft => self.end(),
+        }
     }
 
     /// Ends the rename: its item and its name when it began.
@@ -116,5 +124,20 @@ impl RenameEditor {
     /// Whether a rename was asked for the reselected item; the request goes.
     pub(super) fn take_after_reselect(&mut self) -> bool {
         std::mem::take(&mut self.after_reselect)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RenameEditor;
+    use crate::list::Lifecycle;
+    use filemar_fs::listing::ItemIx;
+
+    #[test]
+    fn leaving_the_folder_ends_the_rename() {
+        let mut r = RenameEditor::default();
+        r.begin(ItemIx::new(3), "a.txt".into());
+        r.on_lifecycle(Lifecycle::FolderLeft);
+        assert!(!r.is_open());
     }
 }

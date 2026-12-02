@@ -3,6 +3,7 @@
 //! is shown.
 
 use super::{Results, Scope};
+use crate::list::Lifecycle;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::QuickFilter;
 use filemar_view::view_cx::KeptFolders;
@@ -164,6 +165,18 @@ impl Finding {
         self.stop_waiting();
     }
 
+    /// Another folder is shown: search results are not cached (dropping them stops their search), a saved search's
+    /// scope comes back, the filter goes.
+    pub(in crate::list) fn on_lifecycle(&mut self, ev: Lifecycle) {
+        match ev {
+            Lifecycle::FolderLeft => {
+                drop(self.results.take());
+                self.restore_scope();
+                self.reset();
+            }
+        }
+    }
+
     /// Navigation to another folder resets the filter (the scope stays).
     pub(in crate::list) fn reset(&mut self) {
         self.find.text.clear();
@@ -224,7 +237,7 @@ impl Finding {
     }
 
     /// Leaving a saved search's view: the box's scope from before comes back.
-    pub(in crate::list) fn restore_scope(&mut self) {
+    fn restore_scope(&mut self) {
         if let Some((scope, recursive)) = self.saved_scope.take() {
             self.find.scope = scope;
             self.find.recursive = recursive;
@@ -256,5 +269,25 @@ impl Finding {
     /// The shown results are the finished search for `query` in `scope` (searching it again would change nothing).
     pub(in crate::list) fn same_search(&self, scope: Scope, query: &str) -> bool {
         self.results.as_ref().is_some_and(|r| r.scope() == scope && r.query() == query && !r.is_running())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Finding, Scope};
+    use crate::list::Lifecycle;
+
+    #[test]
+    fn leaving_the_folder_restores_the_scope_and_clears_the_filter() {
+        let mut f = Finding::new(&filemar_core::settings::Settings::default());
+        f.find.scope = Scope::Contents;
+        f.find.recursive = true;
+        f.only_filter();
+        f.find.text = "abc".into();
+        f.on_lifecycle(Lifecycle::FolderLeft);
+        assert_eq!(f.find.scope, Scope::Contents);
+        assert!(f.find.recursive);
+        assert!(f.find.text.is_empty());
+        assert!(!f.in_search());
     }
 }

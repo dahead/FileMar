@@ -9,6 +9,7 @@ use super::places::PlaceItems;
 use super::summaries::Summaries;
 use super::tag_masks::TagMasks;
 use super::virtual_items::VirtualItems;
+use crate::list::Lifecycle;
 use crate::network::NetHandle;
 use filemar_fs::listing::Listing;
 use filemar_platform::Location;
@@ -113,6 +114,18 @@ impl Annotations {
     /// Returns whether there were any.
     pub(in crate::list) fn replaced(&mut self, old: &Listing, content: &mut Content) -> bool {
         self.facts.carry(old, content)
+    }
+
+    /// Resets the parts `ev` makes outdated.
+    pub(in crate::list) fn on_lifecycle(&mut self, ev: Lifecycle) {
+        match ev {
+            Lifecycle::FolderLeft => {
+                // Not stashed (still loading, an error): the result and the paths go now.
+                drop(self.compared.take());
+                drop(self.virtual_items.take_paths());
+                self.places.leave();
+            }
+        }
     }
 
     /// The memory budget dropped the items: work on them stops, the compare marks go.

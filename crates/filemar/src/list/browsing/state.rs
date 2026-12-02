@@ -3,6 +3,7 @@
 //! (Back, Forward and Up show them at once), a listing dropped for the memory budget, and the names to select once a
 //! read is done.
 
+use crate::list::Lifecycle;
 use crate::list::annotations::ComparedView;
 use crate::list::loader::{Loader, Msg};
 use filemar_fs::listing::{FolderPlacement, ItemIx, ItemVec, Listing, Selection, SortOrder};
@@ -172,9 +173,15 @@ impl Browsing {
         self.error = Some(error);
     }
 
+    pub(in crate::list) fn on_lifecycle(&mut self, ev: Lifecycle) {
+        match ev {
+            Lifecycle::FolderLeft => self.leave(),
+        }
+    }
+
     /// Another folder is shown: the read of this one stops (none of its batches reach the next folder's items), and
     /// nothing is reselected, stale or unloaded.
-    pub(in crate::list) fn leave(&mut self) {
+    fn leave(&mut self) {
         self.loader = None;
         self.reloading = false;
         self.reselect = None;

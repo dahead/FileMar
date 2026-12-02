@@ -6,7 +6,7 @@ use super::state::Snapshot;
 use crate::list::loader::Loader;
 use crate::list::receive::Async;
 use crate::list::view_states::ViewStates;
-use crate::list::{FileList, ListEvent};
+use crate::list::{FileList, Lifecycle, ListEvent};
 use crate::shared::Shared;
 use crate::watch::{Changed, FolderWatch, Listener};
 use filemar_fs::listing::Change;
@@ -32,17 +32,15 @@ impl FileList {
         filemar_ui_base::trace::begin("show folder");
         // While the landscape still shows the folder being left: where its camera flies from.
         self.broadcast(views, ListChange::Leaving(&folder), cx);
-        if self.finding.take_results().is_some() {
-            // Search results are not cached (the folder's own items already are).
+        if self.finding.in_search() {
+            // Search results are not cached (the folder's own items already are): no stash below.
             self.core.set_folder(Place::default());
         }
-        self.finding.restore_scope();
-        self.finding.reset();
         // Browsing elsewhere lets the books selected below the folder go.
         if !filemar_platform::current().path_case().same_path(self.core.folder(), &folder) {
             self.deep_clear();
         }
-        // An unloaded list stops being so with the rest of the browsing state below (`leave`).
+        // An unloaded list stops being so with the rest of the browsing state below (`Lifecycle::FolderLeft`).
         let unloaded = self.browsing.is_unloaded();
         self.core.viewport_mut().scroll_mut().after_load = None;
         // An unloaded list has no listing to keep: stashed empty, Back would show a blank list instead of reading.
@@ -52,15 +50,11 @@ impl FileList {
         // A selection that was not stashed (still loading, an error) names items of the folder being left: a view
         // entered with the next folder's look must not read it.
         *self.core.sel_mut() = Default::default();
-        // Not stashed (still loading, an error): the result and the paths go now.
-        drop(self.annotations.compared_mut().take());
-        drop(self.annotations.virtual_items_mut().take_paths());
-        // A read of the folder shown so far (a first load the stash skipped, or a reload) belongs to that folder:
-        // dropping it cancels it, so none of its batches reach the next folder's items.
-        self.browsing.leave();
+        // After the stash, which keeps the compare result and the tag paths of a complete listing. A read of the folder
+        // shown so far (a first load the stash skipped, or a reload) belongs to that folder: it stops here, so none of
+        // its batches reach the next folder's items.
+        self.lifecycle(Lifecycle::FolderLeft);
         let case = filemar_platform::current().path_case();
-        self.annotations.places_mut().leave();
-        self.rename.end();
         if let Some(snapshot) = self.browsing.take_cached(&folder, case) {
             self.core.set_folder(crate::archive::place(snapshot.folder));
             self.load_look(views, cx);
