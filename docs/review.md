@@ -37,6 +37,14 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - `Shared::new` startet Threads und konfiguriert den Remote-Hub: ein Konstruktor mit schweren Seiteneffekten.
 - Vorschlag: in einzelne Globals oder Services aufteilen (`SettingsStore`, `SessionStore`, `Discovery`, …) und ihnen nur geben, was sie brauchen.
 
+**Stand:** erledigt.
+
+- `Shared` gibt es nicht mehr. An seiner Stelle stehen `SettingsStore`, `SessionStore`, `Discovery` und `StoreNotices` in `app_state`, dazu `Updater`, `NetworkMonitor` und `TagIndexService` als eigene Globals. Jede Funktion nennt den Store, den sie liest.
+- Der Start steht an einer Stelle und in sichtbarer Reihenfolge (`app_state::startup::install`, am Ende `finish`). Threads starten nur Funktionen, die `start` heißen.
+- Was aus einer Einstellungsänderung folgt (Sprache, Shortcuts, Ordner der Sync-Paare, Update-Prüfung), registriert der Start als Follower. Der Store kennt die Folgen nicht mehr. Ein Test prüft Reihenfolge und Version.
+- `ViewHost` ändert Settings nur noch über `change_views` (`ViewSections`).
+- Bewusst offen: `ViewHost::change_session` bleibt. Ein eigener View-Abschnitt in der Session würde das Format von `session.json` ändern und eine Migration brauchen.
+
 ### 3. God Object `FileList`
 
 `crates/filemar/src/list/mod.rs:66`

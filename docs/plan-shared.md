@@ -1,6 +1,6 @@
 # Plan: `Shared` aufteilen
 
-Plan für Review-Punkt 2 (God Object `Shared`). Status: **noch nicht freigegeben**.
+Plan für Review-Punkt 2 (God Object `Shared`). Status: **umgesetzt** (2a–2g; bei 2g nur der Settings-Teil, `change_session` bleibt ohne Migration).
 
 ## Ausgangslage
 

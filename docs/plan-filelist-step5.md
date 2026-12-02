@@ -241,12 +241,12 @@ pub(crate) fn folder_view_state(&self) -> FolderViewState {
 }
 
 pub(super) fn sync_look(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) {
-    let shared = Shared::get(cx);
-    if self.look.fixed || self.look.seen_version == shared.settings_version() {
+    let settings = SettingsStore::read(cx);
+    if self.look.fixed || self.look.seen_version == SettingsStore::version(cx) {
         return;
     }
-    self.look.seen_version = shared.settings_version();
-    let saved = shared.settings().saved_look(self.core.folder(), path_case());
+    self.look.seen_version = SettingsStore::version(cx);
+    let saved = settings.saved_look(self.core.folder(), path_case());
     if saved == self.look.saved.as_ref() {
         return;
     }
@@ -303,7 +303,7 @@ impl FileList {
 und `==` vergleicht ihn. `folder_view_state` läuft einmal pro Frame der Toolbar. Wenn sich der `Clone` im Profil
 zeigt, bekommt `LookState` stattdessen `shows(&self, current: LookRef<'_>)` mit Referenzen.
 
-`SettingsStore` setzt Plan „`Shared` aufteilen“ (2e) voraus. Ohne den bleibt es bei `Shared::get(cx)`.
+`SettingsStore` gibt es seit Plan „`Shared` aufteilen“ (2e).
 
 Tests (`look::tests`): `folder_state` für fixed/unsaved/saved/changed; `follow` bei gleicher Version (nichts), bei
 neuer Version mit gleichem gespeicherten Look (nichts), mit anderem Look (`Some(Some(_))`), mit vergessenem Look
