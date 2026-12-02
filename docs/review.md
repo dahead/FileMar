@@ -97,12 +97,14 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - Fenster-, Gruppen- und Tab-IDs sind `String`, ebenso Laufwerks-Schlüssel und `TabState.path`.
 - `Place`, `PlaceKind` und `LocalPath` sind gut gemacht, greifen aber nur dort, wo sie auch verwendet werden.
 
-**Stand:** teilweise erledigt.
+**Stand:** teilweise erledigt, der Kern ist offen.
 
 - Fenster- und Gruppen-IDs sind jetzt `WindowId` und `GroupId` in `filemar-core::session`. Ein Fenster eines anderen Prozesses ist ein `WindowRef`. `session.json` und das Format zwischen den Prozessen sind unverändert. Tab-IDs waren schon `u64`.
 - Sidebar-Zeilen, die ein Laufwerk einhängen oder einen Server verbinden, haben keinen erfundenen Pfad mehr (`::Mount:`, `::Server:`).
 - Laufwerks-Schlüssel der Job-Queue sind `DriveKey`.
-- Bewusst offen: Virtuelle Orte und Server-URLs bleiben Text in `PathBuf`, `TabState.path` bleibt `String`. Nur das Place-Modul liest und schreibt diese Textform, und alles andere fragt `PlaceKind`. Für einen durchgehenden `Place`-Typ müsste der ganze Navigationspfad umgebaut werden (Tabs, Verlauf, Befehle), und beim Laden der Session bräuchte es die `PlaceRules`. Der Nutzen steht dazu in keinem Verhältnis.
+- Offen: Virtuelle Orte und Server-URLs reisen noch als Text in `PathBuf` (`::ThisPC`, `::Tag:Red`, `::Compare:12`, `\\server`), `TabState.path` ist `String`. Das ist nicht hinnehmbar: Ein Schreibfehler in so einem Text kompiliert und lässt die Anwendung erst zur Laufzeit falsch laufen.
+- Grundsatz für ganz filemar: Programminterne Bedeutung (Orte, IDs, Schlüssel, Arten, Zustände) wird nie als String getragen, sondern als Typ bzw. Enum, damit der Compiler sie prüft. Strings sind für übersetzte Texte und für Daten des Nutzers (Datei- und Ordnernamen, Eingaben) da.
+- Ziel: ein durchgehender Typ für Orte (echter Pfad, virtueller Ort, Server) über Navigation, Tabs, Verlauf, Befehle und Session. Text entsteht nur beim Speichern und wird beim Laden sofort wieder in den Typ gelesen. Ob die gespeicherte Form in `session.json` dabei gleich bleibt, wird vor dem Umbau entschieden (keine Migration ohne Absprache).
 
 ### 8. Ersetzen auf Servern ist nicht atomar
 
