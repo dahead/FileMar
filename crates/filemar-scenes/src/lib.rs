@@ -2,5 +2,3 @@
 //! metro, first person (`fps`), platformer (`plat`), space, calendar and library. Presentation models over file data
 //! from `filemar-fs`: no UI, no application model (folder colors and tags come in as data), no platform code. Each
 //! view's saved preferences are plain records here, kept in the view's own section of the settings.
-
-pub mod scape;

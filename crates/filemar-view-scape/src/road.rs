@@ -5,10 +5,10 @@
 
 use super::paint::Frame;
 use super::{Scape, Sight};
+use crate::model;
+use crate::model::Projector;
+use crate::model::{Owner, Scene};
 use crate::theme::{self as sm, ScapeColors};
-use filemar_scenes::scape;
-use filemar_scenes::scape::Projector;
-use filemar_scenes::scape::{Owner, Scene};
 use filemar_ui_base::geom::{V2, v2};
 use filemar_ui_base::text::Painter;
 use filemar_view::core::NamedRef;
@@ -43,12 +43,12 @@ pub(super) struct RoadState {
 
 /// The road of `scene` with a line under the window point `p`, seen through `pr`.
 pub(super) fn pick_road(scene: &Scene, pr: &Projector, p: V2) -> Option<u32> {
-    scape::pick_road(scene, pr, [p.x, p.y], sm::ROAD_PICK_PIXELS, sm::DRAW_DISTANCE)
+    model::pick_road(scene, pr, [p.x, p.y], sm::ROAD_PICK_PIXELS, sm::DRAW_DISTANCE)
 }
 
 /// The FSN view's wire of `scene` under the window point `p`, seen through `pr`: road and member.
 pub(super) fn pick_way(scene: &Scene, pr: &Projector, p: V2) -> Option<(u32, usize)> {
-    scape::pick_way(scene, pr, [p.x, p.y], sm::ROAD_PICK_PIXELS, sm::DRAW_DISTANCE)
+    model::pick_way(scene, pr, [p.x, p.y], sm::ROAD_PICK_PIXELS, sm::DRAW_DISTANCE)
 }
 
 impl RoadState {
@@ -108,7 +108,7 @@ impl Scape {
         let sight = Sight { stage: &self.stage, survey: &self.survey };
         self.fx.roads.choose(&vcx.read(), sight, road);
         if let Some(r) = road {
-            let to = scape::road_view(&self.stage.scene, r);
+            let to = model::road_view(&self.stage.scene, r);
             self.rig.fly(to, vcx.host().settings(cx));
         }
         vcx.notify();

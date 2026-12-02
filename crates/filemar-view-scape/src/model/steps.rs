@@ -9,7 +9,7 @@ use super::scene::{Group, Scene};
 
 /// An arrow key's step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Step {
+pub(crate) enum Step {
     Left,
     Right,
     /// Into the depth.
@@ -24,7 +24,7 @@ pub enum Step {
 
 impl Step {
     /// The block one step away from block `from` of `scene` (`None`: nothing lies that way).
-    pub fn take(self, scene: &Scene, from: u32) -> Option<u32> {
+    pub(crate) fn take(self, scene: &Scene, from: u32) -> Option<u32> {
         let step = self;
         let g = *scene.group_of(from)?;
         let platform = g.first;

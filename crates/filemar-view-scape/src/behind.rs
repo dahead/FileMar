@@ -1,11 +1,11 @@
-//! The hinterland in the landscape (core `scape::behind`): behind the overview stand the parent folder's platform
-//! with its files and the shown folder's siblings, faint in the fog. A double click on the parent goes up, on a
-//! sibling opens it, on one of the parent's files opens the file; a middle click opens a sibling in a new tab;
-//! drops onto them go into their folders. They are not part of the list's selection. The survey read them with the
-//! scan, so it answers for them, and names every block's item.
+//! The hinterland in the landscape (`model::behind`): behind the overview stand the parent folder's platform with its
+//! files and the shown folder's siblings, faint in the fog. A double click on the parent goes up, on a sibling opens
+//! it, on one of the parent's files opens the file; a middle click opens a sibling in a new tab; drops onto them go
+//! into their folders. They are not part of the list's selection. The survey read them with the scan, so it answers for
+//! them, and names every block's item.
 
 use super::Survey;
-use filemar_scenes::scape::{BehindKind, Owner};
+use crate::model::{BehindKind, Owner};
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut, ViewRead};
 use std::path::PathBuf;

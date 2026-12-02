@@ -7,11 +7,11 @@
 
 use super::ground::{self, line_quad};
 use super::paint::Frame;
+use crate::model::FOV_Y;
+use crate::model::P2;
+use crate::model::{MapFrame, platform_at};
+use crate::model::{Scene, Vec3};
 use crate::theme::{self as sm, ScapeColors};
-use filemar_scenes::scape::FOV_Y;
-use filemar_scenes::scape::P2;
-use filemar_scenes::scape::{MapFrame, platform_at};
-use filemar_scenes::scape::{Scene, Vec3};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
 use filemar_view::view_cx::ViewRead;

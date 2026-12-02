@@ -20,7 +20,7 @@ use std::collections::HashSet;
 /// The scan of the FSN view: the whole tree below the shown folder, nearest levels first, up to a node budget (the
 /// original turned slow beyond about 1,500 folders; 8,000 nodes are about 2,000 folders and keep a large tree's
 /// neighbors closer than more would); what lies beyond is not read, nor are links and other file systems.
-pub const LIMITS: Limits = Limits {
+pub(crate) const LIMITS: Limits = Limits {
     levels: u8::MAX,
     files_per_dir: 100,
     dirs_per_dir: 100,
@@ -63,7 +63,12 @@ struct Measure {
 
 /// The FSN view of the shown items `entries` with the scan `tree`, aged as of `now` (seconds since the Unix
 /// epoch), without the subfolders of the folders in `pruned`.
-pub fn build<E: RootEntries + ?Sized>(entries: &E, tree: Option<&Tree>, now: i64, pruned: &HashSet<Owner>) -> Scene {
+pub(crate) fn build<E: RootEntries + ?Sized>(
+    entries: &E,
+    tree: Option<&Tree>,
+    now: i64,
+    pruned: &HashSet<Owner>,
+) -> Scene {
     let ctx = Ctx::new(entries, tree, now);
     let root = Dir { owner: Owner::Root, node: None };
     let m = measure(&ctx, root, pruned);

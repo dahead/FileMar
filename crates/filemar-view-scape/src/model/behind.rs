@@ -28,7 +28,7 @@ const BEHIND_GAP: f32 = 8.0;
 const MIN_BEHIND: f32 = 10.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BehindKind {
+pub(crate) enum BehindKind {
     Parent,
     Folder,
     File(FileClass),
@@ -46,7 +46,7 @@ pub(super) struct BehindEntry {
 /// The parent folder: entry 0 is the parent itself, then the siblings before the shown folder (nearest last), the
 /// siblings after it (nearest first) and the parent's files (largest first).
 #[derive(Clone, Debug, Default)]
-pub struct Hinterland {
+pub(crate) struct Hinterland {
     parent: PathBuf,
     entries: Vec<BehindEntry>,
     before: usize,
@@ -59,24 +59,24 @@ pub struct Hinterland {
 
 impl Hinterland {
     /// The parent folder.
-    pub fn parent(&self) -> &Path {
+    pub(crate) fn parent(&self) -> &Path {
         &self.parent
     }
 
     /// Bytes of entry `i`.
-    pub fn size(&self, i: u32) -> u64 {
+    pub(crate) fn size(&self, i: u32) -> u64 {
         self.entries[i as usize].size
     }
 
-    pub fn name(&self, i: u32) -> &str {
+    pub(crate) fn name(&self, i: u32) -> &str {
         &self.entries[i as usize].name
     }
 
-    pub fn kind(&self, i: u32) -> BehindKind {
+    pub(crate) fn kind(&self, i: u32) -> BehindKind {
         self.entries[i as usize].kind
     }
 
-    pub fn path(&self, i: u32) -> PathBuf {
+    pub(crate) fn path(&self, i: u32) -> PathBuf {
         match i {
             0 => self.parent.clone(),
             _ => self.parent.join(&self.entries[i as usize].os_name),
@@ -84,14 +84,14 @@ impl Hinterland {
     }
 
     /// The sibling folder named `name`.
-    pub fn sibling(&self, name: &std::ffi::OsStr) -> Option<u32> {
+    pub(crate) fn sibling(&self, name: &std::ffi::OsStr) -> Option<u32> {
         let siblings = 1..1 + self.before + self.after;
         siblings.map(|i| i as u32).find(|&i| self.entries[i as usize].os_name == name)
     }
 
     /// Places this hinterland in `scene` (aged as of `now`): the parent's platform centered behind the overview
     /// pose, the siblings in the shown folder's row beyond both sides of everything placed so far.
-    pub fn place(&self, scene: &mut Scene, now: i64) {
+    pub(crate) fn place(&self, scene: &mut Scene, now: i64) {
         let Some(root) = scene.blocks().first().copied() else { return };
         let (x0, x1) = scene
             .blocks()
@@ -175,7 +175,7 @@ impl Hinterland {
 }
 
 /// Reads the parent of `folder` (`None`: it has none, or it cannot be read).
-pub fn read(
+pub(crate) fn read(
     folder: &Path,
     reader: &dyn DirReader,
     show_hidden: bool,

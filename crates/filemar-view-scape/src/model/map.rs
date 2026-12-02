@@ -8,7 +8,7 @@ use super::scene::Scene;
 /// How the ground maps onto the panel: pixels per world unit and the panel's size (pixels), the scene centered in
 /// it.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct MapFrame {
+pub(crate) struct MapFrame {
     /// The ground point at the panel's top left corner.
     origin: [f32; 2],
     scale: f32,
@@ -18,7 +18,7 @@ pub struct MapFrame {
 impl MapFrame {
     /// The frame showing all of `scene`'s folders with the longer side `max` pixels long and the shorter at least
     /// `min_side` (`None`: an empty scene).
-    pub fn fit(scene: &Scene, max: f32, min_side: f32) -> Option<MapFrame> {
+    pub(crate) fn fit(scene: &Scene, max: f32, min_side: f32) -> Option<MapFrame> {
         let mut groups = scene.groups().iter();
         let first = groups.next()?.bounds;
         let b = groups.fold(first, |acc, g| acc.union(&g.bounds));
@@ -30,30 +30,30 @@ impl MapFrame {
         Some(MapFrame { origin, scale, size })
     }
 
-    /// Pixels per world unit.
     /// Width and height of the map.
-    pub fn size(&self) -> [f32; 2] {
+    pub(crate) fn size(&self) -> [f32; 2] {
         self.size
     }
 
-    pub fn scale(&self) -> f32 {
+    /// Pixels per world unit.
+    pub(crate) fn scale(&self) -> f32 {
         self.scale
     }
 
     /// Where ground point `p` lies on the panel (pixels from its top left corner).
-    pub fn to_map(&self, p: Vec3) -> [f32; 2] {
+    pub(crate) fn to_map(self, p: Vec3) -> [f32; 2] {
         [(p.x - self.origin[0]) * self.scale, (p.z - self.origin[1]) * self.scale]
     }
 
     /// The ground point under panel point `m`.
-    pub fn to_ground(&self, m: [f32; 2]) -> Vec3 {
+    pub(crate) fn to_ground(self, m: [f32; 2]) -> Vec3 {
         vec3(self.origin[0] + m[0] / self.scale, 0.0, self.origin[1] + m[1] / self.scale)
     }
 }
 
 /// The platform whose footprint holds ground point `p` or lies within `slack` world units of it, the nearest one
 /// (the smallest footprint among several holding it).
-pub fn platform_at(scene: &Scene, p: Vec3, slack: f32) -> Option<u32> {
+pub(crate) fn platform_at(scene: &Scene, p: Vec3, slack: f32) -> Option<u32> {
     let mut best = (f32::INFINITY, f32::INFINITY, None);
     for g in scene.groups() {
         let a = &scene.blocks()[g.first as usize].aabb;

@@ -27,11 +27,11 @@ pub(super) const LINK_Y: f32 = 0.05;
 /// Files of the shown folder placed at most (a 64 × 64 field); the rest is counted as not shown.
 pub(crate) const MAX_ROOT_FILES: usize = 4096;
 /// Subfolder platforms of the shown folder at most.
-pub const MAX_ROOT_DIRS: usize = 256;
+pub(crate) const MAX_ROOT_DIRS: usize = 256;
 
 /// Whom a block stands for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Owner {
+pub(crate) enum Owner {
     /// The shown folder's own platform.
     Root,
     /// The item in this row of the shown items (a file block or a subfolder platform).
@@ -43,7 +43,7 @@ pub enum Owner {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Look {
+pub(crate) enum Look {
     /// `read`: its contents are shown (false: not read, an empty platform).
     Platform {
         read: bool,
@@ -52,7 +52,7 @@ pub enum Look {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Block {
+pub(crate) struct Block {
     pub aabb: Aabb,
     pub owner: Owner,
     pub look: Look,
@@ -63,17 +63,17 @@ pub struct Block {
 }
 
 impl Block {
-    pub fn is_platform(&self) -> bool {
+    pub(crate) fn is_platform(&self) -> bool {
         matches!(self.look, Look::Platform { .. })
     }
 
     /// The middle of its front edge on the ground (a platform's place when the camera moves between folders).
-    pub fn front(&self) -> Vec3 {
+    pub(crate) fn front(&self) -> Vec3 {
         vec3((self.aabb.min.x + self.aabb.max.x) * 0.5, 0.0, self.aabb.max.z)
     }
 
     /// Where its label stands: in front of a platform, on top of a file.
-    pub fn label_anchor(&self) -> Vec3 {
+    pub(crate) fn label_anchor(&self) -> Vec3 {
         let (lo, hi) = (self.aabb.min, self.aabb.max);
         let cx = (lo.x + hi.x) * 0.5;
         if self.is_platform() { vec3(cx, hi.y, hi.z + 0.4) } else { vec3(cx, hi.y + 0.15, (lo.z + hi.z) * 0.5) }
@@ -82,7 +82,7 @@ impl Block {
 
 /// One platform (its first block) with the blocks on it.
 #[derive(Clone, Copy, Debug)]
-pub struct Group {
+pub(crate) struct Group {
     pub bounds: Aabb,
     pub first: u32,
     pub end: u32,
@@ -96,7 +96,7 @@ pub struct Group {
 
 /// An item of the shown folder, in the order of the shown items.
 #[derive(Clone, Copy, Debug)]
-pub struct RootEntry<'a> {
+pub(crate) struct RootEntry<'a> {
     pub name: &'a str,
     /// Bytes of a file; of a folder, its calculated total (0: not calculated).
     pub size: u64,
@@ -109,7 +109,7 @@ pub struct RootEntry<'a> {
 
 /// The shown items, read on demand: building a scene looks at every item's kind but reads names and sizes only
 /// of the items it places (a 100k folder places at most 4,096 files and 256 folders).
-pub trait RootEntries {
+pub(crate) trait RootEntries {
     /// Number of shown items.
     fn count(&self) -> usize;
     fn is_folder(&self, row: usize) -> bool;
@@ -130,7 +130,7 @@ impl RootEntries for [RootEntry<'_>] {
 
 /// A straight line on the ground, part of road `road`; `dashed` leads to a link or another file system.
 #[derive(Clone, Copy, Debug)]
-pub struct Link {
+pub(crate) struct Link {
     pub a: Vec3,
     pub b: Vec3,
     pub road: u32,
@@ -141,7 +141,7 @@ pub struct Link {
 /// per row of subfolders, a stub from the lane to each of them and, with several rows, a spine left of the rows
 /// joining their lanes. Its links and members are consecutive in [`Scene::links`] and [`Scene::members`].
 #[derive(Clone, Copy, Debug)]
-pub struct Road {
+pub(crate) struct Road {
     /// The folder's platform block.
     pub parent: u32,
     pub links: (u32, u32),
@@ -151,14 +151,14 @@ pub struct Road {
 /// A subfolder along a road: its platform block, where its name stands on the road (on its stub) and its way from
 /// the folder's platform (points on the ground in [`Scene::ways`], the last at the front of its platform).
 #[derive(Clone, Copy, Debug)]
-pub struct Member {
+pub(crate) struct Member {
     pub block: u32,
     pub sign: Vec3,
     pub way: (u32, u32),
 }
 
 #[derive(Default, Debug)]
-pub struct Scene {
+pub(crate) struct Scene {
     blocks: Vec<Block>,
     groups: Vec<Group>,
     links: Vec<Link>,
@@ -172,7 +172,7 @@ pub struct Scene {
 
 /// A short wire cut off at the back of a pruned folder's platform `platform`, from `a` to `b` on the ground.
 #[derive(Clone, Copy, Debug)]
-pub struct Stub {
+pub(crate) struct Stub {
     pub platform: u32,
     pub a: Vec3,
     pub b: Vec3,
@@ -180,12 +180,12 @@ pub struct Stub {
 
 impl Scene {
     /// The block standing for `owner`.
-    pub fn block_of(&self, owner: Owner) -> Option<u32> {
+    pub(crate) fn block_of(&self, owner: Owner) -> Option<u32> {
         self.blocks.iter().position(|b| b.owner == owner).map(|i| i as u32)
     }
 
     /// The nearest block hit by the ray from `origin` along `dir` (normalized).
-    pub fn pick(&self, origin: Vec3, dir: Vec3) -> Option<u32> {
+    pub(crate) fn pick(&self, origin: Vec3, dir: Vec3) -> Option<u32> {
         let mut best = (f32::INFINITY, None);
         for g in &self.groups {
             if !g.bounds.hit(origin, dir).is_some_and(|t| t < best.0) {
@@ -203,7 +203,7 @@ impl Scene {
     }
 
     /// The road from the folder whose platform is block `parent`.
-    pub fn road_of(&self, parent: u32) -> Option<u32> {
+    pub(crate) fn road_of(&self, parent: u32) -> Option<u32> {
         self.roads.iter().position(|r| r.parent == parent).map(|i| i as u32)
     }
 
@@ -213,7 +213,7 @@ impl Scene {
     }
 
     /// The subfolders along `road`, by block (ascending).
-    pub fn road_members(&self, road: u32) -> &[Member] {
+    pub(crate) fn road_members(&self, road: u32) -> &[Member] {
         let (a, b) = self.roads[road as usize].members;
         &self.members[a as usize..b as usize]
     }
@@ -230,7 +230,7 @@ impl Scene {
     }
 
     /// The way of road member `m` from its folder's platform to the front of its own (points on the ground).
-    pub fn way(&self, m: &Member) -> &[Vec3] {
+    pub(crate) fn way(&self, m: &Member) -> &[Vec3] {
         &self.ways[m.way.0 as usize..m.way.1 as usize]
     }
 
@@ -241,28 +241,28 @@ impl Scene {
         (start, self.ways.len() as u32)
     }
 
-    pub fn blocks(&self) -> &[Block] {
+    pub(crate) fn blocks(&self) -> &[Block] {
         &self.blocks
     }
 
-    pub fn groups(&self) -> &[Group] {
+    pub(crate) fn groups(&self) -> &[Group] {
         &self.groups
     }
 
-    pub fn links(&self) -> &[Link] {
+    pub(crate) fn links(&self) -> &[Link] {
         &self.links
     }
 
-    pub fn roads(&self) -> &[Road] {
+    pub(crate) fn roads(&self) -> &[Road] {
         &self.roads
     }
 
-    pub fn members(&self) -> &[Member] {
+    pub(crate) fn members(&self) -> &[Member] {
         &self.members
     }
 
     /// The cut wire stubs at the back of pruned folders (FSN view).
-    pub fn stubs(&self) -> &[Stub] {
+    pub(crate) fn stubs(&self) -> &[Stub] {
         &self.stubs
     }
 
@@ -301,7 +301,7 @@ impl Scene {
     }
 
     /// The group whose platform is block `block`'s platform.
-    pub fn group_of(&self, block: u32) -> Option<&Group> {
+    pub(crate) fn group_of(&self, block: u32) -> Option<&Group> {
         let i = self.groups.partition_point(|g| g.end <= block);
         self.groups.get(i).filter(|g| g.first <= block)
     }

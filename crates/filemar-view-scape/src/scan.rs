@@ -1,14 +1,14 @@
 //! The landscape's subfolder scan on a worker (`filemar_fs::tree::scan`): started once the shown folder is read (again
 //! after a refresh, and after an operation changed a folder below it), cancelled when the list moves on; the result
-//! replaces the scene's subfolder contents. The same worker first reads the parent folder for the hinterland (core
-//! `scape::behind`). The FSN view scans the whole tree up to its budget (core `scape::fsn::LIMITS`) and has no
-//! hinterland; it does not enter linked subfolders and takes the tags the tag index knows below the folder along.
-//! Search results, archives and virtual folders are not scanned. The scan is the [`Survey`]'s.
+//! replaces the scene's subfolder contents. The same worker first reads the parent folder for the hinterland
+//! (`model::behind`). The FSN view scans the whole tree up to its budget (`model::fsn::LIMITS`) and has no hinterland;
+//! it does not enter linked subfolders and takes the tags the tag index knows below the folder along. Search results,
+//! archives and virtual folders are not scanned. The scan is the [`Survey`]'s.
 
 use super::beams::TreeKeep;
 use super::{LANDSCAPE, Scape, Sight, Survey};
+use crate::model::{self, Hinterland, MAX_ROOT_DIRS};
 use filemar_fs::tree::{Limits, Tree, scan};
-use filemar_scenes::scape::{self, Hinterland, MAX_ROOT_DIRS};
 use filemar_view::node_tags::{NodeTags, node_tags};
 use filemar_view::scan_job::ScanJob;
 use filemar_view::view_cx::{KeptFolders, ListRequest, ViewMut};
@@ -69,7 +69,7 @@ impl Survey {
         let (_, control) = self.scan.job.start();
         let limits = Limits {
             show_hidden: vcx.core.shown().show_hidden(),
-            ..if fsn { scape::LIMITS } else { Limits::default() }
+            ..if fsn { model::LIMITS } else { Limits::default() }
         };
         let (send, reader, root, host) = (
             vcx.core.view_sender(super::ID),
@@ -78,7 +78,7 @@ impl Survey {
             vcx.host(),
         );
         let _ = filemar_ui_base::worker::start("scape-scan", move || {
-            if parent && let Ok(Some(h)) = scape::read_hinterland(&root, reader.as_ref(), limits.show_hidden, &control)
+            if parent && let Ok(Some(h)) = model::read_hinterland(&root, reader.as_ref(), limits.show_hidden, &control)
             {
                 send.send(generation, ScapeMsg::Behind(Arc::new(h)));
             }

@@ -3,12 +3,12 @@
 //! lit trail over them, the road under the pointer lit and the chosen road in front of the others. Every line is a
 //! quad of two triangles (no stroke tessellation), clipped to the viewport by the projector.
 
+use crate::model;
+use crate::model::Camera;
+use crate::model::{Link, Scene};
+use crate::model::{P2, Projector};
+use crate::model::{Vec3, vec3};
 use crate::theme::{self as sm, ScapeColors};
-use filemar_scenes::scape;
-use filemar_scenes::scape::Camera;
-use filemar_scenes::scape::{Link, Scene};
-use filemar_scenes::scape::{P2, Projector};
-use filemar_scenes::scape::{Vec3, vec3};
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Painter, faded};
 use filemar_ui_base::theme::mix;
@@ -55,7 +55,7 @@ fn stars(pt: &mut Painter, pr: &Projector, camera: &Camera, sky: Rect, c: &Scape
         return;
     }
     for i in 0..sm::STARS {
-        let (dir, size, bright) = scape::star(i);
+        let (dir, size, bright) = model::star(i);
         let Some(p) = pr.point(camera.pos + dir * 1000.0) else { continue };
         let at = v2(p[0], p[1]);
         if !sky.contains(at) {

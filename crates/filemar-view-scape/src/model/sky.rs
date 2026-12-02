@@ -6,7 +6,7 @@ use chrono::{Local, TimeZone, Timelike};
 
 /// The light of an hour: `night` 0 (day) to 1 (deep night), `twilight` 0 to 1 at the middle of dawn and dusk.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Daylight {
+pub(crate) struct Daylight {
     pub night: f32,
     pub twilight: f32,
 }
@@ -17,7 +17,7 @@ const DUSK: f32 = 20.0;
 const TWILIGHT_HALF: f32 = 1.5;
 
 /// The light at local `hour` (0…24).
-pub fn daylight(hour: f32) -> Daylight {
+pub(crate) fn daylight(hour: f32) -> Daylight {
     let ramp = |from: f32, to: f32| ((hour - from) / (to - from)).clamp(0.0, 1.0);
     let smooth = |t: f32| t * t * (3.0 - 2.0 * t);
     // Night fades out over dawn and in over dusk.
@@ -28,12 +28,12 @@ pub fn daylight(hour: f32) -> Daylight {
 }
 
 /// The local hour (0…24) of `now` (seconds since the Unix epoch); noon when the time zone cannot place it.
-pub fn local_hour(now: i64) -> f32 {
+pub(crate) fn local_hour(now: i64) -> f32 {
     Local.timestamp_opt(now, 0).single().map_or(12.0, |t| t.hour() as f32 + t.minute() as f32 / 60.0)
 }
 
 /// A star: its direction from the eye (normalized, above the horizon), size and brightness (both 0…1).
-pub fn star(i: u32) -> (Vec3, f32, f32) {
+pub(crate) fn star(i: u32) -> (Vec3, f32, f32) {
     let yaw = hash(i, 1) * std::f32::consts::TAU;
     // More stars near the horizon than overhead, as a sphere has.
     let elevation = (0.03 + hash(i, 2) * 0.97).asin() * 0.95;

@@ -7,7 +7,7 @@ use super::math::{Aabb, Vec3};
 use super::scene::{Link, Owner, Scene, Stub};
 use std::collections::HashMap;
 
-pub struct Glide {
+pub(crate) struct Glide {
     start: f64,
     duration: f32,
     /// The new layout: blocks, group bounds, links and stubs as built.
@@ -24,7 +24,7 @@ pub struct Glide {
 impl Glide {
     /// The glide from `old` into `new` starting at `start` and lasting `duration` seconds (`None`: nothing to
     /// glide, or no time for it).
-    pub fn new(old: &Scene, new: &Scene, start: f64, duration: f32) -> Option<Glide> {
+    pub(crate) fn new(old: &Scene, new: &Scene, start: f64, duration: f32) -> Option<Glide> {
         if duration <= 0.0 {
             return None;
         }
@@ -69,7 +69,7 @@ impl Glide {
 
     /// Writes the positions at time `now` into `scene` (the one the glide was made for); returns whether it still
     /// moves (once over, the scene has its exact layout again).
-    pub fn apply(&self, scene: &mut Scene, now: f64) -> bool {
+    pub(crate) fn apply(&self, scene: &mut Scene, now: f64) -> bool {
         if scene.blocks().len() != self.blocks.len() || scene.groups().len() != self.bounds.len() {
             return false;
         }

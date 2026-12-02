@@ -12,10 +12,10 @@ use super::fsn::step_of;
 use super::map::MapUp;
 use super::road::{pick_road, pick_way};
 use super::{FSN, Scape};
+use crate::model;
+use crate::model::{Camera, Owner, Projector, Scene};
+use crate::model::{Vec3, vec3};
 use crate::theme as sm;
-use filemar_scenes::scape;
-use filemar_scenes::scape::{Camera, Owner, Projector, Scene};
-use filemar_scenes::scape::{Vec3, vec3};
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::keys::Key;
 use filemar_view::core::ItemRef;
@@ -236,7 +236,7 @@ impl ViewMouse for Scape {
         if let Some(spot) = self.fsn.map.drag(p, pressed) {
             // A drag on the map: the camera looks at the spot under the pointer.
             if let Some(spot) = spot {
-                let to = scape::fsn_look_at(spot, &self.rig.camera);
+                let to = model::fsn_look_at(spot, &self.rig.camera);
                 self.rig.user_moved();
                 self.rig.camera = to;
                 vcx.notify();
@@ -284,7 +284,7 @@ impl ViewMouse for Scape {
                 match taken {
                     MapUp::Platform(b) => self.go_to(vcx, b, cx),
                     MapUp::Look(spot) => {
-                        self.rig.fly(scape::fsn_look_at(spot, &self.rig.camera), vcx.host().settings(cx));
+                        self.rig.fly(model::fsn_look_at(spot, &self.rig.camera), vcx.host().settings(cx));
                         vcx.notify();
                     }
                     MapUp::Not | MapUp::Taken => {}

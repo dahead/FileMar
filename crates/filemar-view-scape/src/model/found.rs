@@ -8,7 +8,7 @@ use filemar_fs::tree::NONE;
 
 /// What a search found in a scene.
 #[derive(Default, Debug)]
-pub struct Found {
+pub(crate) struct Found {
     /// Per block: it stays bright (a match, its platform, a platform on the way to one).
     bright: Vec<bool>,
     /// The road members (indices into [`Scene::members`]) whose wires lead towards a match.
@@ -17,23 +17,23 @@ pub struct Found {
 
 impl Found {
     /// Forgets what was found: nothing fades.
-    pub fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         self.bright.clear();
         self.wires.clear();
     }
 
     /// Block `b` fades: something was searched, and it neither matches nor leads to a match.
-    pub fn faded(&self, b: u32) -> bool {
+    pub(crate) fn faded(&self, b: u32) -> bool {
         self.bright.get(b as usize).is_some_and(|&bright| !bright)
     }
 
     /// The road members (indices into [`Scene::members`]) whose wires lead towards a match.
-    pub fn wires(&self) -> &[u32] {
+    pub(crate) fn wires(&self) -> &[u32] {
         &self.wires
     }
 
     /// Fills this for the matching blocks `hits` of `scene`; with no hits everything fades.
-    pub fn find(&mut self, scene: &Scene, hits: &[u32]) {
+    pub(crate) fn find(&mut self, scene: &Scene, hits: &[u32]) {
         self.bright.clear();
         self.bright.resize(scene.blocks().len(), false);
         self.wires.clear();

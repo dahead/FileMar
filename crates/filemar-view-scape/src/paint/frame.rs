@@ -4,12 +4,12 @@
 
 use crate::input::Press;
 use crate::looks::{Body, State};
+use crate::model::{Block, Look, Owner};
 use crate::picked::Picked;
 use crate::theme::{self as sm, ScapeColors};
 use crate::{Effects, FsnState, Rig, ScapeCanvas, SceneKey, Stage, Survey};
 use filemar_core::tags::TagMask;
 use filemar_fs::tree::Node;
-use filemar_scenes::scape::{Block, Look, Owner};
 use filemar_ui_base::theme::rgb;
 use filemar_view::view_cx::ViewRead;
 use filemar_view::view_parts::{DropState, Hover};

@@ -6,10 +6,10 @@
 
 use super::ground::{self, line_quad};
 use super::paint::{Frame, fill, outline};
+use crate::model::{Aabb, vec3};
+use crate::model::{Poly, Projector, faces};
 use crate::theme::{self as sm, ScapeColors};
 use filemar_core::tags::TagMask;
-use filemar_scenes::scape::{Aabb, vec3};
-use filemar_scenes::scape::{Poly, Projector, faces};
 use filemar_view::view_cx::ViewRead;
 use gpui::{BorderStyle, Bounds, Edges, Pixels, Rgba, Window, px};
 

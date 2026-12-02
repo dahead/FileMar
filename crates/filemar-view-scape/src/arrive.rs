@@ -8,10 +8,10 @@
 use super::camera::overview_pose;
 use super::sight::names;
 use super::{FSN, Scape, Sight, is_landscape};
+use crate::model::Camera;
+use crate::model::Owner;
+use crate::model::Vec3;
 use crate::theme as sm;
-use filemar_scenes::scape::Camera;
-use filemar_scenes::scape::Owner;
-use filemar_scenes::scape::Vec3;
 use filemar_view::view_cx::ViewMut;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};

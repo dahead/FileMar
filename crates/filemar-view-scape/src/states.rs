@@ -6,10 +6,10 @@
 
 use super::NodeTags;
 
+use crate::model::Owner;
 use filemar_core::folder_colors::{FolderColors, Rgb};
 use filemar_core::tags::{self, TagMask};
 use filemar_fs::tree::{NONE, Tree};
-use filemar_scenes::scape::Owner;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::App;
 use std::collections::{HashMap, HashSet};

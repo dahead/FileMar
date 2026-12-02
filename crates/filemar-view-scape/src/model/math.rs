@@ -3,58 +3,57 @@
 use std::ops::{Add, Mul, Neg, Sub};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Vec3 {
+pub(crate) struct Vec3 {
     pub x: f32,
     pub y: f32,
     pub z: f32,
 }
 
-pub const fn vec3(x: f32, y: f32, z: f32) -> Vec3 {
+pub(crate) const fn vec3(x: f32, y: f32, z: f32) -> Vec3 {
     Vec3 { x, y, z }
 }
 
 impl Vec3 {
-    pub const ZERO: Vec3 = vec3(0.0, 0.0, 0.0);
-    pub const Y: Vec3 = vec3(0.0, 1.0, 0.0);
+    pub(crate) const ZERO: Vec3 = vec3(0.0, 0.0, 0.0);
 
-    pub fn dot(self, o: Vec3) -> f32 {
+    pub(crate) fn dot(self, o: Vec3) -> f32 {
         self.x * o.x + self.y * o.y + self.z * o.z
     }
 
-    pub fn cross(self, o: Vec3) -> Vec3 {
+    pub(crate) fn cross(self, o: Vec3) -> Vec3 {
         vec3(self.y * o.z - self.z * o.y, self.z * o.x - self.x * o.z, self.x * o.y - self.y * o.x)
     }
 
-    pub fn length(self) -> f32 {
+    pub(crate) fn length(self) -> f32 {
         self.dot(self).sqrt()
     }
 
-    pub fn distance(self, o: Vec3) -> f32 {
+    pub(crate) fn distance(self, o: Vec3) -> f32 {
         (self - o).length()
     }
 
-    pub fn normalize(self) -> Vec3 {
+    pub(crate) fn normalize(self) -> Vec3 {
         let len = self.length();
         if len > 0.0 { self * (1.0 / len) } else { self }
     }
 
-    pub fn lerp(self, o: Vec3, t: f32) -> Vec3 {
+    pub(crate) fn lerp(self, o: Vec3, t: f32) -> Vec3 {
         self + (o - self) * t
     }
 
     /// Distance to the segment `a`–`b`.
-    pub fn distance_to_segment(self, a: Vec3, b: Vec3) -> f32 {
+    pub(crate) fn distance_to_segment(self, a: Vec3, b: Vec3) -> f32 {
         let ab = b - a;
         let len2 = ab.dot(ab);
         let t = if len2 > 0.0 { ((self - a).dot(ab) / len2).clamp(0.0, 1.0) } else { 0.0 };
         self.distance(a + ab * t)
     }
 
-    pub fn min(self, o: Vec3) -> Vec3 {
+    pub(crate) fn min(self, o: Vec3) -> Vec3 {
         vec3(self.x.min(o.x), self.y.min(o.y), self.z.min(o.z))
     }
 
-    pub fn max(self, o: Vec3) -> Vec3 {
+    pub(crate) fn max(self, o: Vec3) -> Vec3 {
         vec3(self.x.max(o.x), self.y.max(o.y), self.z.max(o.z))
     }
 }
@@ -88,7 +87,7 @@ impl Neg for Vec3 {
 }
 
 /// The point a fraction `k` (0…1) along the polyline `path`, by length.
-pub fn along(path: &[Vec3], k: f32) -> Vec3 {
+pub(crate) fn along(path: &[Vec3], k: f32) -> Vec3 {
     let total: f32 = path.windows(2).map(|w| w[0].distance(w[1])).sum();
     let mut left = total * k;
     for w in path.windows(2) {
@@ -102,24 +101,24 @@ pub fn along(path: &[Vec3], k: f32) -> Vec3 {
 }
 
 /// The length of the polyline `path`.
-pub fn length(path: &[Vec3]) -> f32 {
+pub(crate) fn length(path: &[Vec3]) -> f32 {
     path.windows(2).map(|w| w[0].distance(w[1])).sum()
 }
 
 /// An axis-aligned box.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Aabb {
+pub(crate) struct Aabb {
     pub min: Vec3,
     pub max: Vec3,
 }
 
 impl Aabb {
-    pub fn center(&self) -> Vec3 {
+    pub(crate) fn center(&self) -> Vec3 {
         (self.min + self.max) * 0.5
     }
 
     /// Radius of the sphere around the box.
-    pub fn radius(&self) -> f32 {
+    pub(crate) fn radius(&self) -> f32 {
         (self.max - self.min).length() * 0.5
     }
 
@@ -128,12 +127,12 @@ impl Aabb {
     }
 
     /// The box grown to hold `p`.
-    pub fn with(&self, p: Vec3) -> Aabb {
+    pub(crate) fn with(&self, p: Vec3) -> Aabb {
         Aabb { min: self.min.min(p), max: self.max.max(p) }
     }
 
     /// Slab test: the distance along the ray (`dir` normalized) to the box, if it is hit in front of `origin`.
-    pub fn hit(&self, origin: Vec3, dir: Vec3) -> Option<f32> {
+    pub(crate) fn hit(&self, origin: Vec3, dir: Vec3) -> Option<f32> {
         let mut near = 0.0f32;
         let mut far = f32::INFINITY;
         for (o, d, lo, hi) in [

@@ -3,13 +3,13 @@
 
 use super::camera::overview_pose;
 use super::{FSN, NO_BLOCK, Placed, Scape, SceneKey, Sight, Stage, picked::Picked, unix_now};
+use crate::model;
+use crate::model::Projector;
+use crate::model::Vec3;
+use crate::model::{Owner, RootEntries, RootEntry};
 use crate::theme as sm;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::tree::Node;
-use filemar_scenes::scape;
-use filemar_scenes::scape::Projector;
-use filemar_scenes::scape::Vec3;
-use filemar_scenes::scape::{Owner, RootEntries, RootEntry};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_view::core::ListCore;
 use filemar_view::layout::Layout;
@@ -140,7 +140,7 @@ impl Stage {
     }
 
     /// Puts the scene built for `key` in place (`view`: the shown items it was built from) and returns the old one.
-    pub(super) fn replace(&mut self, key: SceneKey, scene: scape::Scene, view: &[ItemIx]) -> scape::Scene {
+    pub(super) fn replace(&mut self, key: SceneKey, scene: model::Scene, view: &[ItemIx]) -> model::Scene {
         self.built = Some(key);
         let old = std::mem::replace(&mut self.scene, scene);
         self.index_blocks(key, view);
@@ -203,8 +203,7 @@ impl Scape {
             let scene = if fsn {
                 self.fsn.build(&vcx.read(), self.survey.tree.as_deref(), now)
             } else {
-                let mut scene =
-                    filemar_scenes::scape::build(&Shown { list: &vcx.read() }, self.survey.tree.as_deref(), now);
+                let mut scene = crate::model::build(&Shown { list: &vcx.read() }, self.survey.tree.as_deref(), now);
                 if let Some(h) = self.survey.behind.as_deref() {
                     h.place(&mut scene, now);
                 }
@@ -241,9 +240,9 @@ impl Scape {
                 && !self.stage.shows(b, &pr, self.rig.camera.pos, self.paint.area)
             {
                 let to = if fsn {
-                    scape::fsn_focus(&self.stage.scene, b, &self.rig.camera)
+                    model::fsn_focus(&self.stage.scene, b, &self.rig.camera)
                 } else {
-                    scape::focus_view(&self.stage.scene, b)
+                    model::focus_view(&self.stage.scene, b)
                 };
                 self.rig.fly(to, vcx.host().settings(cx));
             }

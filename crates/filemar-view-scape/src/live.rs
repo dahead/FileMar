@@ -8,14 +8,14 @@
 
 use super::sight::{Sight, names};
 use super::{SceneKey, Stage, is_landscape};
+use crate::model;
+use crate::model::{Aabb, Vec3, along, vec3};
+use crate::model::{Look, Owner};
+use crate::model::{Projector, Scene};
 use crate::theme as sm;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::tree::Tree;
-use filemar_scenes::scape;
-use filemar_scenes::scape::{Aabb, Vec3, along, vec3};
-use filemar_scenes::scape::{Look, Owner};
-use filemar_scenes::scape::{Projector, Scene};
 use filemar_ui_base::geom::Rect;
 use filemar_view::core::ItemRef;
 use filemar_view::view_cx::ViewRead;
@@ -278,16 +278,16 @@ fn glide_path(scene: &Scene, from: u32, to: u32) -> Option<Vec<Vec3>> {
     let road = match scene.blocks()[to as usize].owner {
         Owner::Behind(i) => {
             // Out of the shown folder's front along the hinterland's road: back to its lane, then on.
-            let (_, root_leg) = scape::leg(scene, 0)?;
+            let (_, root_leg) = model::leg(scene, 0)?;
             let mut way: Vec<Vec3> = root_leg.iter().rev().copied().collect();
             if i != 0 {
-                let (_, leg) = scape::leg(scene, to)?;
+                let (_, leg) = model::leg(scene, to)?;
                 way.truncate(2);
                 way.extend_from_slice(&leg[leg.len().saturating_sub(2)..]);
             }
             way
         }
-        _ => scape::route(scene, to)?,
+        _ => model::route(scene, to)?,
     };
     let block = scene.blocks()[from as usize].aabb;
     let target = scene.blocks()[to as usize].aabb;

@@ -4,9 +4,9 @@
 //! per platform, painted right after the platform so nearer platforms still cover it.
 
 use super::paint::Frame;
+use crate::model::vec3;
+use crate::model::{P2, Poly, Projector};
 use crate::theme::{self as sm, ScapeColors};
-use filemar_scenes::scape::vec3;
-use filemar_scenes::scape::{P2, Poly, Projector};
 use gpui::{Path, Pixels, Window, point, px};
 
 /// The widest a block gets (a tall one, world units): a platform farther than this shows no block in detail.

@@ -3,20 +3,20 @@
 
 use super::Rig;
 use super::input::Press;
+use crate::model;
+use crate::model::{Camera, Flight, Glide, Scene, Travel};
 use crate::theme as sm;
 use filemar_core::settings::Settings;
-use filemar_scenes::scape;
-use filemar_scenes::scape::{Camera, Flight, Glide, Scene, Travel};
 use filemar_ui_base::geom::Rect;
 
 /// The overview of the shown folder's scene: the landscape's, or the FSN view's (`fsn`) fitted to the width of the
 /// view's `area`.
 pub(super) fn overview_pose(scene: &Scene, area: Rect, fsn: bool) -> Camera {
     if !fsn {
-        return scape::overview(scene);
+        return model::overview(scene);
     }
     let aspect = if area.height() > 0.0 { area.width() / area.height() } else { 1.6 };
-    scape::fsn_overview(scene, aspect)
+    model::fsn_overview(scene, aspect)
 }
 
 impl Rig {
@@ -105,7 +105,7 @@ impl Rig {
             self.glide = None;
         }
         let dir = self.keys.walk_direction(press, &self.camera);
-        let walking = dir != filemar_scenes::scape::Vec3::ZERO;
+        let walking = dir != crate::model::Vec3::ZERO;
         if walking {
             let dt = self.last_step.map_or(0.0, |t| (now - t) as f32).min(0.1);
             let speed = sm::WALK_SPEED * if shift { sm::SPRINT_FACTOR } else { 1.0 };
@@ -130,7 +130,7 @@ impl Rig {
         if self.birds_eye {
             return self.fly(overview, settings);
         }
-        self.fly(scape::birds_eye(scene), settings);
+        self.fly(model::birds_eye(scene), settings);
         self.birds_eye = true;
     }
 

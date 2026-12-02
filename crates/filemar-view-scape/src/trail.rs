@@ -4,9 +4,9 @@
 //! scene finds the roads between them again.
 
 use super::Sight;
+use crate::model;
+use crate::model::Vec3;
 use crate::theme as sm;
-use filemar_scenes::scape;
-use filemar_scenes::scape::Vec3;
 use filemar_view::view_cx::ViewRead;
 use std::path::{Path, PathBuf};
 
@@ -66,7 +66,7 @@ impl Trail {
                 continue;
             };
             let scene = &sight.stage.scene;
-            let Some((road, points)) = scape::leg(scene, child) else { continue };
+            let Some((road, points)) = model::leg(scene, child) else { continue };
             if scene.roads()[road as usize].parent == parent {
                 self.lines.extend(points.windows(2).map(|w| (w[0], w[1])));
             }

@@ -3,10 +3,10 @@
 
 use super::Frame;
 use crate::live::LIVE_BASE;
+use crate::model::Projector;
+use crate::model::{Look, Owner};
 use crate::theme::{self as sm, ScapeColors};
 use filemar_i18n::t;
-use filemar_scenes::scape::Projector;
-use filemar_scenes::scape::{Look, Owner};
 use filemar_ui_base::format;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size, faded};

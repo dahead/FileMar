@@ -17,11 +17,11 @@ use super::input::hover_lines;
 use super::live::LIVE_BASE;
 use super::looks::{self, Body, State};
 use super::{FSN, PREFS, Scape};
+use crate::model;
+use crate::model::Owner;
+use crate::model::vec3;
+use crate::model::{P2, Poly, Projector, Side, faces};
 use crate::theme::{self as sm, ScapeColors};
-use filemar_scenes::scape;
-use filemar_scenes::scape::Owner;
-use filemar_scenes::scape::vec3;
-use filemar_scenes::scape::{P2, Poly, Projector, Side, faces};
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::Painter;
 use filemar_ui_base::theme::mix;
@@ -72,7 +72,7 @@ impl Scape {
         let mut visible = std::mem::take(&mut self.paint.visible);
         let mut labels = std::mem::take(&mut self.paint.labels);
         let mut cones = std::mem::take(&mut self.paint.cones);
-        scape::visible_blocks(&self.stage.scene, &pr, sm::DRAW_DISTANCE, budget, &mut visible);
+        model::visible_blocks(&self.stage.scene, &pr, sm::DRAW_DISTANCE, budget, &mut visible);
         let camera = self.rig.camera;
         let key = self.key(&vcx.read());
         let f = Frame {

@@ -3,7 +3,7 @@
 
 use super::live::DropHint;
 use super::{SceneKey, Stage, Survey};
-use filemar_scenes::scape::Owner;
+use crate::model::Owner;
 use filemar_view::view_cx::ViewRead;
 use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};

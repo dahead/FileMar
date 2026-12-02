@@ -20,20 +20,20 @@ mod scene;
 mod sky;
 mod steps;
 mod view;
-pub use behind::{BehindKind, Hinterland, read as read_hinterland};
-pub use camera::{Camera, FOV_Y, Flight, Travel};
-pub use found::Found;
-pub use fsn::{LIMITS, build as build_fsn};
-pub use glide::Glide;
-pub use layout::build;
-pub use map::{MapFrame, platform_at};
-pub use math::{Aabb, Vec3, along, length, vec3};
-pub use project::{P2, Poly, Projector, Side, faces};
-pub use route::{leg, route};
-pub use scene::{Block, Link, Look, MAX_ROOT_DIRS, Owner, RootEntries, RootEntry, Scene};
-pub use sky::{Daylight, daylight, local_hour, star};
-pub use steps::Step;
-pub use view::{
+pub(crate) use behind::{BehindKind, Hinterland, read as read_hinterland};
+pub(crate) use camera::{Camera, FOV_Y, Flight, Travel};
+pub(crate) use found::Found;
+pub(crate) use fsn::{LIMITS, build as build_fsn};
+pub(crate) use glide::Glide;
+pub(crate) use layout::build;
+pub(crate) use map::{MapFrame, platform_at};
+pub(crate) use math::{Aabb, Vec3, along, length, vec3};
+pub(crate) use project::{P2, Poly, Projector, Side, faces};
+pub(crate) use route::{leg, route};
+pub(crate) use scene::{Block, Link, Look, MAX_ROOT_DIRS, Owner, RootEntries, RootEntry, Scene};
+pub(crate) use sky::{Daylight, daylight, local_hour, star};
+pub(crate) use steps::Step;
+pub(crate) use view::{
     birds_eye, focus as focus_view, fsn_focus, fsn_look_at, fsn_overview, overview, pick_road, pick_way,
     road as road_view, visible as visible_blocks,
 };

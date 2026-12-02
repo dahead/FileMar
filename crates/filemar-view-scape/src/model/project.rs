@@ -8,25 +8,25 @@ use super::camera::{Camera, FOV_Y, NEAR};
 use super::math::{Aabb, Vec3};
 
 /// A screen point (pixels).
-pub type P2 = [f32; 2];
+pub(crate) type P2 = [f32; 2];
 
 /// A convex screen polygon: a quad clipped against one plane (at most five corners) or a box's outline (at most
 /// six).
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Poly {
+pub(crate) struct Poly {
     pub pts: [P2; 8],
     pub len: usize,
 }
 
 impl Poly {
-    pub fn points(&self) -> &[P2] {
+    pub(crate) fn points(&self) -> &[P2] {
         &self.pts[..self.len]
     }
 }
 
 /// The visible side of a box (its outward direction); the painter shades each side differently.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Side {
+pub(crate) enum Side {
     Top,
     /// +Z (towards the default camera).
     Front,
@@ -36,7 +36,7 @@ pub enum Side {
     Left,
 }
 
-pub struct Projector {
+pub(crate) struct Projector {
     eye: Vec3,
     right: Vec3,
     up: Vec3,
@@ -58,7 +58,7 @@ const SEGMENT_MARGIN: f32 = 8.0;
 
 impl Projector {
     /// The projection of `camera` onto a viewport at `origin` (pixels) of `size`.
-    pub fn new(camera: &Camera, origin: P2, size: P2) -> Projector {
+    pub(crate) fn new(camera: &Camera, origin: P2, size: P2) -> Projector {
         let h = size[1].max(1.0);
         let tan_y = (FOV_Y * 0.5).tan();
         let tan_x = tan_y * size[0] / h;
@@ -77,7 +77,7 @@ impl Projector {
         }
     }
 
-    pub fn eye(&self) -> Vec3 {
+    pub(crate) fn eye(&self) -> Vec3 {
         self.eye
     }
 
@@ -93,13 +93,13 @@ impl Projector {
     }
 
     /// `p` on the screen, if it lies in front of the near plane.
-    pub fn point(&self, p: Vec3) -> Option<P2> {
+    pub(crate) fn point(&self, p: Vec3) -> Option<P2> {
         let v = self.view(p);
         (v.z > NEAR).then(|| self.screen(v))
     }
 
     /// The quad `world` clipped to the near plane and projected; `false` when nothing is in front.
-    pub fn polygon(&self, world: &[Vec3; 4], out: &mut Poly) -> bool {
+    pub(crate) fn polygon(&self, world: &[Vec3; 4], out: &mut Poly) -> bool {
         let v = world.map(|p| self.view(p));
         out.len = 0;
         for i in 0..4 {
@@ -119,7 +119,7 @@ impl Projector {
     }
 
     /// The segment `a`–`b` clipped to the near plane, projected and clipped to the viewport.
-    pub fn segment(&self, a: Vec3, b: Vec3) -> Option<(P2, P2)> {
+    pub(crate) fn segment(&self, a: Vec3, b: Vec3) -> Option<(P2, P2)> {
         let (mut va, mut vb) = (self.view(a), self.view(b));
         match (va.z > NEAR, vb.z > NEAR) {
             (false, false) => return None,
@@ -131,19 +131,19 @@ impl Projector {
     }
 
     /// Whether the sphere around `b` may be in the view (a cheap test, it may say yes for a box just outside).
-    pub fn may_see(&self, b: &Aabb) -> bool {
+    pub(crate) fn may_see(&self, b: &Aabb) -> bool {
         let (c, r) = (self.view(b.center()), b.radius());
         c.z + r > NEAR && c.x.abs() <= c.z * self.tan_x + r * 1.5 && c.y.abs() <= c.z * self.tan_y + r * 1.5
     }
 
     /// Screen size (pixels) of a length `size` seen at distance `dist`.
-    pub fn pixels(&self, size: f32, dist: f32) -> f32 {
+    pub(crate) fn pixels(&self, size: f32, dist: f32) -> f32 {
         size * self.focal / dist.max(NEAR)
     }
 
     /// The outline of box `b` on the screen (the convex hull of its corners); `false` when a corner lies behind
     /// the near plane (paint its sides then).
-    pub fn outline(&self, b: &Aabb, out: &mut Poly) -> bool {
+    pub(crate) fn outline(&self, b: &Aabb, out: &mut Poly) -> bool {
         let (lo, hi) = (b.min, b.max);
         for (i, p) in out.pts.iter_mut().enumerate() {
             let c = Vec3 {
@@ -162,7 +162,7 @@ impl Projector {
     }
 
     /// The world direction (normalized) through the screen point `p`.
-    pub fn ray(&self, p: P2) -> Vec3 {
+    pub(crate) fn ray(&self, p: P2) -> Vec3 {
         let x = (p[0] - self.cx) / self.focal;
         let y = (self.cy - p[1]) / self.focal;
         (self.fwd + self.right * x + self.up * y).normalize()
@@ -218,7 +218,7 @@ fn convex_hull(pts: &mut [P2; 8]) -> usize {
 }
 
 /// Calls `face` with each side of `b` that faces `eye`, as a quad of world corners (at most three sides).
-pub fn faces(b: &Aabb, eye: Vec3, mut face: impl FnMut([Vec3; 4], Side)) {
+pub(crate) fn faces(b: &Aabb, eye: Vec3, mut face: impl FnMut([Vec3; 4], Side)) {
     let (lo, hi) = (b.min, b.max);
     let c = |x: f32, y: f32, z: f32| Vec3 { x, y, z };
     if eye.y > hi.y {

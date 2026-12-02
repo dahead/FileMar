@@ -1,18 +1,18 @@
-//! The 3D landscape view of the list (`LANDSCAPE`, geometry in core `scape`): the shown items stand on one
+//! The 3D landscape view of the list (`LANDSCAPE`, geometry in the UI-free [`model`]): the shown items stand on one
 //! platform, subfolders behind it. The scene is rebuilt only when the shown items or the subfolder scan change
-//! ([`scene`]); a frame projects the visible blocks ([`paint`], drawn through a [`paint::Frame`] that reads the
-//! parts). Root items are the list's own items, so selection, commands, context menu and drags work as in every
-//! view; items found in the subfolders can be picked and dropped on ([`picked`]); the camera follows the selection
-//! ([`camera`], [`input`] for the mouse and the walking keys) and flies between folders ([`arrive`]) and looks down
-//! from high above (the bird's-eye view); search beams mark matches ([`beams`]). Behind the overview stand the
-//! parent folder and the siblings ([`behind`]), the roads flown along stay lit ([`trail`]), the watcher's changes
-//! grow, sink and glide ([`live`]), near blocks cast contact shadows ([`shadow`]) and the sky follows the clock. The
-//! FSN view (`FSN`) is the same machinery with core `scape::fsn`'s layout, the whole tree scanned, the boxes colored
-//! by age and no hinterland; its clicks fly, its wires carry rides, its arrow keys step through the tree and it
-//! prunes ([`fsn`]), light cones mark its selection ([`cones`]), its overview map shows the whole tree from above
-//! ([`map`]), its search fades what does not lead to a match and lights the wires to them ([`beams`]), and its
-//! objects show cut, hidden, link, no access, another file system, more entries than placed, folder colors and tags
-//! by shape and material ([`looks`], with the scanned subfolders' cut items, colors and tags in [`states`]).
+//! ([`scene`]); a frame projects the visible blocks ([`paint`], drawn through a [`paint::Frame`] that reads the parts).
+//! Root items are the list's own items, so selection, commands, context menu and drags work as in every view; items
+//! found in the subfolders can be picked and dropped on ([`picked`]); the camera follows the selection ([`camera`],
+//! [`input`] for the mouse and the walking keys) and flies between folders ([`arrive`]) and looks down from high above
+//! (the bird's-eye view); search beams mark matches ([`beams`]). Behind the overview stand the parent folder and the
+//! siblings ([`behind`]), the roads flown along stay lit ([`trail`]), the watcher's changes grow, sink and glide
+//! ([`live`]), near blocks cast contact shadows ([`shadow`]) and the sky follows the clock. The FSN view (`FSN`) is the
+//! same machinery with `model::fsn`'s layout, the whole tree scanned, the boxes colored by age and no hinterland; its
+//! clicks fly, its wires carry rides, its arrow keys step through the tree and it prunes ([`fsn`]), light cones mark
+//! its selection ([`cones`]), its overview map shows the whole tree from above ([`map`]), its search fades what does
+//! not lead to a match and lights the wires to them ([`beams`]), and its objects show cut, hidden, link, no access,
+//! another file system, more entries than placed, folder colors and tags by shape and material ([`looks`], with the
+//! scanned subfolders' cut items, colors and tags in [`states`]).
 //!
 //! [`Scape`] only composes its parts and routes between them: the scene and its indexes ([`Stage`]), the camera's
 //! motion ([`Rig`]), the scan ([`Survey`]), the picks, the effects on the scene and the FSN view's own state; what
@@ -30,6 +30,7 @@ mod list_view;
 mod live;
 mod looks;
 mod map;
+mod model;
 mod paint;
 mod picked;
 mod road;
@@ -47,14 +48,14 @@ use filemar_view::view_link::ViewId;
 use scene::Shown;
 use sight::Sight;
 
+use crate::model::Glide;
+use crate::model::Hinterland;
+use crate::model::Projector;
+use crate::model::Scene;
+use crate::model::{Camera, Flight, Travel};
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::tree::Tree;
-use filemar_scenes::scape::Glide;
-use filemar_scenes::scape::Hinterland;
-use filemar_scenes::scape::Projector;
-use filemar_scenes::scape::Scene;
-use filemar_scenes::scape::{Camera, Flight, Travel};
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_view::built::Built;
 use filemar_view::core::{IndexStamp, NamedRef};
@@ -171,7 +172,7 @@ struct ScapeCanvas {
     visible: Vec<(u32, f32)>,
     labels: Vec<(u32, f32)>,
     cones: Vec<(u32, f32)>,
-    daylight: Option<(i64, filemar_scenes::scape::Daylight)>,
+    daylight: Option<(i64, crate::model::Daylight)>,
 }
 
 /// What lies on the scene: the chosen road and the one under the pointer, the search beams, the roads flown along,
@@ -249,13 +250,12 @@ impl ScapeCanvas {
     }
 
     /// The light of the hour now (worked out once a minute).
-    fn daylight(&mut self) -> filemar_scenes::scape::Daylight {
-        use filemar_scenes::scape;
+    fn daylight(&mut self) -> crate::model::Daylight {
         let now = unix_now();
         match self.daylight {
             Some((minute, day)) if minute == now / 60 => day,
             _ => {
-                let day = scape::daylight(scape::local_hour(now));
+                let day = model::daylight(model::local_hour(now));
                 self.daylight = Some((now / 60, day));
                 day
             }

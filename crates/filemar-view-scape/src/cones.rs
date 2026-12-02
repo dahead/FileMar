@@ -5,9 +5,9 @@
 
 use super::live::LIVE_BASE;
 use super::paint::Frame;
+use crate::model::{Aabb, vec3};
+use crate::model::{P2, Projector};
 use crate::theme::{self as sm, ScapeColors};
-use filemar_scenes::scape::{Aabb, vec3};
-use filemar_scenes::scape::{P2, Projector};
 use filemar_view::view_cx::ViewRead;
 use gpui::{Path, Pixels, Rgba, Window, point, px};
 

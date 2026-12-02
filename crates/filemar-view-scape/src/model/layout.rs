@@ -57,7 +57,7 @@ pub(super) struct Ctx<'a, E: ?Sized> {
 
 /// The landscape of the shown items `entries`, with the subfolder scan `tree` where it is ready, aged as of
 /// `now` (seconds since the Unix epoch).
-pub fn build<E: RootEntries + ?Sized>(entries: &E, tree: Option<&Tree>, now: i64) -> Scene {
+pub(crate) fn build<E: RootEntries + ?Sized>(entries: &E, tree: Option<&Tree>, now: i64) -> Scene {
     let ctx = Ctx::new(entries, tree, now);
     let root = Dir { owner: Owner::Root, node: None };
     let m = ctx.measure(root);

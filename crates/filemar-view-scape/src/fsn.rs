@@ -1,9 +1,9 @@
-//! The FSN view's own ways of moving (`FSN`, after SGI's File System Navigator): a click selects an object
-//! and flies it to the middle of the view without turning the view (the original's "select and zoom in"); a click
-//! on a wire rides along it to the subfolder at its end (from that subfolder: back to its folder) and lights it on
-//! the trail; the arrow keys step through the tree (core `Scene::step`). Prune hides the subfolders of the selected
-//! folders behind a cut wire stub and Unprune shows them again (else all pruned ones), the rest of the tree gliding
-//! into its new place; the pruned folders are kept as paths for as long as the tab lives ([`FsnState`]).
+//! The FSN view's own ways of moving (`FSN`, after SGI's File System Navigator): a click selects an object and flies it
+//! to the middle of the view without turning the view (the original's "select and zoom in"); a click on a wire rides
+//! along it to the subfolder at its end (from that subfolder: back to its folder) and lights it on the trail; the arrow
+//! keys step through the tree (`model::Scene::step`). Prune hides the subfolders of the selected folders behind a cut
+//! wire stub and Unprune shows them again (else all pruned ones), the rest of the tree gliding into its new place; the
+//! pruned folders are kept as paths for as long as the tab lives ([`FsnState`]).
 
 use super::beams::Beams;
 use super::live::find_node;
@@ -11,13 +11,13 @@ use super::picked::Picked;
 use super::road::pick_way;
 use super::sight::names;
 use super::{FsnState, Scape, Sight, Stage, is_landscape};
+use crate::model;
+use crate::model::Step;
+use crate::model::Travel;
+use crate::model::length;
+use crate::model::{Owner, Scene};
 use crate::theme as sm;
 use filemar_fs::tree::Tree;
-use filemar_scenes::scape;
-use filemar_scenes::scape::Step;
-use filemar_scenes::scape::Travel;
-use filemar_scenes::scape::length;
-use filemar_scenes::scape::{Owner, Scene};
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::keys::Key;
 use filemar_view::core::ItemRef;
@@ -119,7 +119,7 @@ impl FsnState {
     /// The FSN view's scene of the shown items and the scan `tree`.
     pub(super) fn build(&self, vcx: &ViewRead<'_>, tree: Option<&Tree>, now: i64) -> Scene {
         let shown = super::Shown { list: vcx };
-        filemar_scenes::scape::build_fsn(&shown, tree, now, &self.pruned_owners(vcx, tree))
+        crate::model::build_fsn(&shown, tree, now, &self.pruned_owners(vcx, tree))
     }
 }
 
@@ -130,7 +130,7 @@ impl Scape {
         self.picked.select_block(vcx, &self.stage.scene, b);
         // The camera does not chase what it already flies to.
         self.placed.follows_cursor(vcx.core);
-        let to = scape::fsn_focus(&self.stage.scene, b, &self.rig.camera);
+        let to = model::fsn_focus(&self.stage.scene, b, &self.rig.camera);
         self.rig.fly(to, vcx.host().settings(cx));
         vcx.notify();
     }
@@ -170,7 +170,7 @@ impl Scape {
         } else {
             m.block
         };
-        let to = scape::fsn_focus(scene, target, &self.rig.camera);
+        let to = model::fsn_focus(scene, target, &self.rig.camera);
         let base = (sm::TRAVEL_BASE + length(&way) * sm::TRAVEL_PER_UNIT).min(sm::TRAVEL_MAX);
         let duration = filemar_ui_base::anim::duration(base, vcx.host().settings(cx));
         let sight = Sight { stage: &self.stage, survey: &self.survey };
