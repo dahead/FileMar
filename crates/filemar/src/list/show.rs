@@ -1,4 +1,4 @@
-//! What the list shows beside its canvas: the overlays the pane draws on top (`pane.rs`: the inline rename field,
+//! What the list shows beside its canvas: the overlays the pane draws on top (the inline rename field,
 //! the tooltips of shortened names) and the status bar text of the list ([`FileList::status_text`]).
 
 use super::FileList;
@@ -33,7 +33,7 @@ pub(super) enum Tip {
     Name { rect: Rect, item: usize, text: SharedString },
 }
 
-/// What the pane draws over the list's canvas (`pane.rs`), in window coordinates.
+/// What the pane draws over the list's canvas, in window coordinates.
 pub(super) struct Overlays {
     /// Where the list's element starts.
     pub(super) origin: (f32, f32),

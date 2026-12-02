@@ -6,8 +6,8 @@
 //! Calls go one way, pane → list: the list holds no handle of its pane and calls no view itself. Every call that may
 //! reach a view leases the pane first and the list inside it (`self.list.update(cx, |l, cx| l.x(views, ..))`), so
 //! the two `&mut` are fields of two entities and no path leases the pane twice. The pane is the door for everything
-//! that may reach the views (`door.rs`), takes the workers' results and follows the settings (`make.rs`) and is the
-//! list element's drag source and drop target (`drop.rs`).
+//! that may reach the views, takes the workers' results and follows the settings and is the list element's drag source
+//! and drop target.
 
 mod door;
 pub(crate) use door::ShownList;
@@ -36,7 +36,7 @@ pub(crate) struct ListPane {
     views: ViewStates,
     /// What the views' workers delivered (`filemar_view::view_link`), each addressed to its view.
     view_msgs: Receiver<ViewEnvelope>,
-    /// Wakes the pane to take what the list's and the views' workers delivered (`make.rs`); ends with the pane.
+    /// Wakes the pane to take what the list's and the views' workers delivered; ends with the pane.
     _pump: Task<()>,
 }
 
@@ -137,7 +137,7 @@ fn overlay(rect: Rect, origin: (f32, f32)) -> gpui::Div {
         .h(px(rect.height()))
 }
 
-/// The window-level mouse listeners of the shown view's frame, routed to the list's view mouse (`view_mouse.rs`).
+/// The window-level mouse listeners of the shown view's frame, routed to the list's view mouse.
 fn listen(this: WeakEntity<ListPane>, hitbox: Hitbox, window: &mut Window) {
     let (pane, hb) = (this.clone(), hitbox.clone());
     window.on_mouse_event(move |e: &MouseDownEvent, phase, window, cx| {

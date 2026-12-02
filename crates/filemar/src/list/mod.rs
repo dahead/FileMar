@@ -64,29 +64,29 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 pub(crate) struct FileList {
-    /// What the views read and change (`core.rs`).
+    /// What the views read and change.
     core: filemar_view::core::ListCore,
-    /// "Group by" (the folder's look) and the groups of the shown items (`grouping/`).
+    /// "Group by" (the folder's look) and the groups of the shown items.
     grouping: grouping::Grouping,
-    /// Zoom and columns of the shown folder's look (`look.rs`).
+    /// Zoom and columns of the shown folder's look.
     look: look::LookState,
-    /// The read of the folder, its status, the cache of recently shown folders (`browsing/`).
+    /// The read of the folder, its status, the cache of recently shown folders.
     browsing: browsing::Browsing,
     /// What the list knows about its items beside the listing: folder sizes, media facts, the cut and compare
     /// marks, the compare view, the place's labels, unreachable drives and cloud state, the trash entries and the
-    /// real paths of the views over many folders (`annotations/`).
+    /// real paths of the views over many folders.
     annotations: annotations::Annotations,
-    /// The type-ahead text, the drag of the selection and the folder a drop would go to (`interaction.rs`).
+    /// The type-ahead text, the drag of the selection and the folder a drop would go to.
     interaction: interaction::Interaction,
-    /// The inline rename (`rename_editor.rs`; the list's side in `rename.rs`, the field drawn by the pane).
+    /// The inline rename (the field drawn by the pane).
     rename: rename_editor::RenameEditor,
     /// What the views need of the app (the views' port).
     host: &'static dyn filemar_view::view_host::ViewHost,
-    /// The search box, its delay and the search results (`finding/`).
+    /// The search box, its delay and the search results.
     finding: finding::Finding,
-    /// The channel of the list's workers (`worker_link.rs`).
+    /// The channel of the list's workers.
     link: worker_link::WorkerLink,
-    /// The workers' results; the pane's task takes them (`pump.rs`).
+    /// The workers' results; the pane's task takes them.
     pump: pump::Pump,
 }
 

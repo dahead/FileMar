@@ -1,6 +1,6 @@
 //! What a piece stands for and what is selected. A volume of the first shelf and a subfolder's plate are the
 //! list's own items, selected as in every view. A volume of a subfolder's shelf (a book or a box) is selected below
-//! the folder (`list/deep.rs`), together with the list's own: every command, the clipboard and a drag take both.
+//! the folder, together with the list's own: every command, the clipboard and a drag take both.
 //! A click selects one piece (Ctrl toggles, Shift the volumes from the last clicked one on, across the shelves
 //! between as they stand on their boards). Also
 //! opening a piece, the tooltips, where the context menu opens from the keyboard, the rename field and the folder a

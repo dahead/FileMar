@@ -1,6 +1,6 @@
 //! The window's side of the file operations, the `Transfers` part: following the process-wide [`Operations`] global
 //! (undo entries handed back, cards claimed, lists reloaded, folder colors following moved folders, refused
-//! operations reported), recording undo steps (undo and redo: `undo.rs`), lists reading changed folders again, and
+//! operations reported), recording undo steps (undo and redo), lists reading changed folders again, and
 //! short messages in the status bar.
 
 use super::Root;
@@ -25,8 +25,8 @@ use std::time::Duration;
 /// A status bar message stays this long.
 const MESSAGE_TIME: Duration = Duration::from_secs(8);
 
-/// The file operations of one window, an aggregate of the parts below: the undo stack ([`UndoSteps`], `undo.rs`),
-/// the operations' cards ([`OpCards`], `op_cards.rs`), the modal dialog ([`OpsDialogs`], `transfer_to.rs`) and the
+/// The file operations of one window, an aggregate of the parts below: the undo stack ([`UndoSteps`]),
+/// the operations' cards ([`OpCards`]), the modal dialog ([`OpsDialogs`]) and the
 /// status bar message; the operations seen finished, a paste reading the clipboard, the file drag handed to the
 /// system.
 pub(super) struct Transfers {

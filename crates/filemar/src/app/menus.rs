@@ -1,9 +1,9 @@
-//! The window's menus as one part: the open popup menu (context menus, the navigation bar's drop-downs, the tab
-//! menus), the menu bar's state (`menu_bar.rs`) and the command bar's drop-downs (`toolbar.rs`). The part opens and
-//! closes the popup, follows the menu bar's keyboard (`menu_bar.rs`), draws the command bar with its drop-downs
-//! (`toolbar.rs`) and owns the command Always show menu bar. A menu's entries are built by functions over the
-//! window's [`CommandStates`](super::command_state::CommandStates) (their enabled and checked states come from every
-//! part): the part asks the window for them with a request, and the window hands them to the part.
+//! The window's menus as one part: the open popup menu (context menus, the navigation bar's drop-downs, the tab menus),
+//! the menu bar's state and the command bar's drop-downs. The part opens and closes the popup, follows the menu bar's
+//! keyboard, draws the command bar with its drop-downs and owns the command Always show menu bar. A menu's entries are
+//! built by functions over the window's [`CommandStates`](super::command_state::CommandStates) (their enabled and
+//! checked states come from every part): the part asks the window for them with a request, and the window hands them to
+//! the part.
 
 use super::menu_bar::MenuBarState;
 use super::menus;

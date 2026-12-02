@@ -1,5 +1,5 @@
 //! The context menu of a navigation pane section header: move the section, hide it, show hidden sections, and for
-//! Favorites "Manage …" (its settings page); a row's menu is `side_row_menu.rs`.
+//! Favorites "Manage …" (its settings page); a row's menu is in the `side_row_menu` module.
 
 use super::Root;
 use super::dialog;

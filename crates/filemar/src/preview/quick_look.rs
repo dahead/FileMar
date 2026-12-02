@@ -1,6 +1,6 @@
 //! Quick look (Space): a large preview over the list. The list keeps the keyboard, so the arrow keys move on through
-//! the items and the preview follows; Space or Esc closes it, Enter opens the item (the window routes those keys,
-//! `app/preview.rs`). Opening and closing fade and grow quickly unless Reduce motion is on. Types with a system
+//! the items and the preview follows; Space or Esc closes it, Enter opens the item (the window routes those
+//! keys). Opening and closing fade and grow quickly unless Reduce motion is on. Types with a system
 //! preview handler (Windows: PDF, Office, mail) are shown by it in a native window over the preview area.
 
 use super::model::{HasPreview, Preview};

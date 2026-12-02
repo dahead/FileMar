@@ -1,9 +1,8 @@
-//! The navigation pane of the window (state and rows in `crate::sidebar`): section headers that collapse with a
-//! click, one row per location (the shown folder highlighted, click opens, middle click opens in a new tab, right
-//! click for the menu), keyboard navigation while it has the focus (F6, arrows, Enter, Esc, F2 renames, Del deletes:
-//! `side_rename.rs`), headers and the rows of the user's lists dragged to a new place (`side_drag.rs`), and the
-//! splitter on its right edge that resizes it. The navigation pane part draws it; every handler calls the part
-//! through the window's `with_part`.
+//! The navigation pane of the window (state and rows in `crate::sidebar`): section headers that collapse with a click,
+//! one row per location (the shown folder highlighted, click opens, middle click opens in a new tab, right click for
+//! the menu), keyboard navigation while it has the focus (F6, arrows, Enter, Esc, F2 renames, Del deletes), headers and
+//! the rows of the user's lists dragged to a new place, and the splitter on its right edge that resizes it. The
+//! navigation pane part draws it; every handler calls the part through the window's `with_part`.
 
 use super::Root;
 use super::nav_pane;
@@ -25,7 +24,7 @@ use gpui::{
 };
 
 impl NavPane {
-    /// The pane as the window's cached view draws it (`parts.rs`): the rows of every shown section, the keyboard
+    /// The pane as the window's cached view draws it: the rows of every shown section, the keyboard
     /// highlight scrolled into view, the splitter.
     pub(super) fn render(&mut self, p: &'static Palette, wcx: &mut WinCx<'_, '_>) -> AnyElement {
         let shared = Shared::get(wcx.cx);

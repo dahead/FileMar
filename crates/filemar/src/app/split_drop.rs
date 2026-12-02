@@ -1,6 +1,6 @@
 //! Dragging a tab onto the left or right edge of the list area pairs it with the tab that was shown before the drag
 //! (like Firefox): while the dragged tab is over an edge, a preview marks the half it will fill; on release the two
-//! become a split view with the dragged tab focused. Part of the tab moves (`window_ops.rs`), over the tabs and
+//! become a split view with the dragged tab focused. Part of the tab moves, over the tabs and
 //! the splitter.
 
 use super::part::WinCx;

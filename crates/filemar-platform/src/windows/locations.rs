@@ -1,5 +1,5 @@
 //! Sidebar locations: known user folders and OneDrive / synced SharePoint and Teams libraries (read from the
-//! OneDrive configuration in the registry). Drives are in `drives.rs`.
+//! OneDrive configuration in the registry). Drives are in the `drives` module.
 
 use super::registry::Key;
 use super::util::{from_wide_string, wide, wide_shell};

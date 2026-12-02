@@ -1,5 +1,5 @@
 //! Shells in the window: drawing the tab's area with the file list and its terminals (beside or below, resizable)
-//! or a shell tab; the shells themselves are the workspace's (`terminal_actions.rs`).
+//! or a shell tab; the shells themselves are the workspace's.
 
 use super::Root;
 use super::part::{WinCx, WindowRequest};

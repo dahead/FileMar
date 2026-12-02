@@ -1,7 +1,7 @@
 //! The search UI as one part of the window: the navigation bar's search box, the command bar's filter field and the
 //! quick filter chips (`crate::find::FindUi`, which the part wraps). Both fields edit the active tab's list. The part
 //! owns the commands Filter, Search subfolders and Search contents, and the two fields' events; the fields and chips
-//! are drawn by the part for the bars that show them (`find_box.rs`, `filter_field.rs`, `chips.rs`).
+//! are drawn by the part for the bars that show them.
 
 use super::Root;
 use super::navigator;

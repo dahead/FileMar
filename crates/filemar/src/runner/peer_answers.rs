@@ -1,4 +1,4 @@
-//! The UI side of the tab exchange with other filemar processes (`peers.rs`): answering their requests (windows,
+//! The UI side of the tab exchange with other filemar processes: answering their requests (windows,
 //! hovering tabs, tabs given to this process) and handing tabs of this process to one of their windows.
 
 use super::peers::{PeerAnswer, PeerEvent, PeerRequest};

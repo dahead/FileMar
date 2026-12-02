@@ -1,5 +1,5 @@
 //! Sizes, speeds, durations and colors of the first-person view (this crate). The world's own textures and sprites
-//! are its art (`art.rs`); what is here is how fast it moves and how the crisp overlays on top look.
+//! are its art (the `art` module); what is here is how fast it moves and how the crisp overlays on top look.
 
 use gpui::Rgba;
 

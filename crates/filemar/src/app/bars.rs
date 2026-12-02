@@ -1,5 +1,5 @@
 //! The window's bars as one group: the frame (title bar, tab bar, full screen), the menus, the status bar, the
-//! command palette, and the bars' cached views (made at the first render, `parts.rs`). The window routes each bar's
+//! command palette, and the bars' cached views (made at the first render). The window routes each bar's
 //! commands to its part; the group answers what concerns all of them.
 
 use super::Root;
@@ -11,15 +11,15 @@ use super::status_bar::StatusBar;
 use gpui::{AnyElement, Context};
 
 pub(super) struct Bars {
-    /// The window's frame: geometry, full screen, title, the tab bar's small dialogs, the UI font (`frame.rs`).
+    /// The window's frame: geometry, full screen, title, the tab bar's small dialogs, the UI font.
     frame: Frame,
-    /// The popup menu, the menu bar's state and the command bar's drop-downs (`menus.rs`).
+    /// The popup menu, the menu bar's state and the command bar's drop-downs.
     menus: Menus,
-    /// The status bar (`status_bar.rs`).
+    /// The status bar.
     status: StatusBar,
-    /// The open command palette / quick jump (`palette.rs`).
+    /// The open command palette / quick jump.
     palette: PalettePart,
-    /// The bars as cached views, made at the first render (`parts.rs`).
+    /// The bars as cached views, made at the first render.
     views: Option<Parts>,
 }
 

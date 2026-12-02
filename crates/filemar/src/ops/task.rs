@@ -1,5 +1,5 @@
-//! One operation as the UI sees it: its texts and drives, the job once it runs (until then it waits in the queue,
-//! `queue.rs`), its progress ([`TaskProgress`]), the conflicts the user decides ([`TaskConflicts`]), how it ended,
+//! One operation as the UI sees it: its texts and drives, the job once it runs (until then it waits in the queue),
+//! its progress ([`TaskProgress`]), the conflicts the user decides ([`TaskConflicts`]), how it ended,
 //! and where its card is ([`TaskCard`]).
 
 use super::queue::{SHOW_WAITING_AFTER, Waiting};

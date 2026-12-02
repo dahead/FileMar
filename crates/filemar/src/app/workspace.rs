@@ -1,9 +1,8 @@
 //! The window's workspace: its tabs (with their lists, jobs views and shells) and the parts that work on them: the
-//! tabs' views and subscriptions (`tab_views.rs`), the shells (`terminal_actions.rs`, lent out as `Shells`), tabs
-//! leaving and arriving with the tab drag's end (`window_ops.rs`, lent out as `TabMoves`) and the split view's
-//! splitter (`split.rs`). It owns the tab commands, Split view, Focus other half, Show jobs and the Shell commands, and
-//! going somewhere in the active tab (`going.rs`); what a tab command asks of the window (close it, move tabs to other
-//! windows, name a group) goes back as a request.
+//! tabs' views and subscriptions, the shells (lent out as `Shells`), tabs leaving and arriving with the tab drag's end
+//! (lent out as `TabMoves`) and the split view's splitter. It owns the tab commands, Split view, Focus other half, Show
+//! jobs and the Shell commands, and going somewhere in the active tab; what a tab command asks of the window (close it,
+//! move tabs to other windows, name a group) goes back as a request.
 
 use super::Root;
 use super::compare;
@@ -24,9 +23,9 @@ use std::path::PathBuf;
 
 pub(super) struct Workspace {
     pub(super) tabs: Tabs,
-    /// The split view's splitter and the drop zones at the content's edges (`split.rs`).
+    /// The split view's splitter and the drop zones at the content's edges.
     pub(super) split: SplitUi,
-    /// The tabs' lists and jobs views with the subscriptions to the lists (`tab_views.rs`).
+    /// The tabs' lists and jobs views with the subscriptions to the lists.
     views: TabViews,
 }
 
@@ -41,12 +40,12 @@ impl Workspace {
         self.views.ensure(&mut self.tabs, wcx);
     }
 
-    /// The tabs' shells (`terminal_actions.rs`).
+    /// The tabs' shells.
     pub(super) fn shells(&mut self) -> Shells<'_> {
         Shells::new(&mut self.tabs, &mut self.views)
     }
 
-    /// Tabs leaving and arriving, the tab drag's end (`window_ops.rs`).
+    /// Tabs leaving and arriving, the tab drag's end.
     pub(super) fn moves(&mut self) -> TabMoves<'_> {
         TabMoves::new(&mut self.tabs, &mut self.views, &mut self.split)
     }

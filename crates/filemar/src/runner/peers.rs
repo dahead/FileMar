@@ -1,7 +1,7 @@
 //! Tabs between filemar processes (single instance off, or a second filemar with its own config): every process
 //! is a peer ([`filemar_platform::peers`]) that answers [`PeerRequest`]s about its windows. The other processes'
 //! windows show up in "Move to window" menus (refreshed when a window gets the focus), and a tab dragged over one
-//! of them shows the gap there and lands in it, like between windows of one process (`peer_answers.rs`). Requests
+//! of them shows the gap there and lands in it, like between windows of one process. Requests
 //! go out on one worker thread, so the UI never waits for another process.
 
 use crate::window_list::{GroupCmd, PeerWindow, TabBundle};

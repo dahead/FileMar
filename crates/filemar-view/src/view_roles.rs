@@ -1,6 +1,6 @@
 //! The view interface by role (interface segregation): each role trait has defaults for a view that does not care;
 //! [`ListView`] is their supertrait with a blanket impl, so a view implements the roles (an empty impl for one it
-//! does not use) and is a `ListView`. Its mouse is [`ViewMouse`] (`view_mouse.rs`).
+//! does not use) and is a `ListView`. Its mouse is [`ViewMouse`].
 
 use super::item_targets::{ItemOp, OpUse, TargetSource, Targets};
 use super::view_cmd::ViewCmd;

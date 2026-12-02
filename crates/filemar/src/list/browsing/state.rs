@@ -31,7 +31,7 @@ pub(super) struct Snapshot {
     pub(super) compared: ComparedView,
     /// A tag or compare view's real paths by item index, kept with the listing they belong to.
     pub(super) tagged: ItemVec<LocalPath>,
-    /// When it was stashed (the memory budget drops the oldest first, `budget.rs`).
+    /// When it was stashed (the memory budget drops the oldest first).
     pub(super) stashed: Instant,
 }
 
@@ -62,7 +62,7 @@ pub(in crate::list) struct Browsing {
     message: Option<(String, bool)>,
     /// Recently shown folders of this list, newest last.
     cache: VecDeque<Snapshot>,
-    /// The listing was dropped for the memory budget (`budget.rs`); read again when shown.
+    /// The listing was dropped for the memory budget; read again when shown.
     unloaded: Option<Unloaded>,
     /// After a read: select these names again (refresh keeps the selection, rename selects the new name).
     reselect: Option<Vec<String>>,

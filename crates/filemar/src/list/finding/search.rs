@@ -1,7 +1,7 @@
 //! Search results in the list: searching the shown folder's subfolders by name (Ctrl+Shift+F) or by content
-//! (Ctrl+Shift+I) replaces the items with the hits ([`Results`]), streamed from a worker (`search_worker.rs`).
-//! Leaving the search shows the folder again (from the list's cache, at once). A saved search's view
-//! (`saved_view.rs`) shows the same kind of results, searched below the saved search's folder.
+//! (Ctrl+Shift+I) replaces the items with the hits ([`Results`]), streamed from a worker. Leaving the search shows the
+//! folder again (from the list's cache, at once). A saved search's view shows the same kind of results, searched below
+//! the saved search's folder.
 
 use super::search_worker::{self, Job};
 use super::{Results, Scope};

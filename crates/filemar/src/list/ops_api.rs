@@ -1,6 +1,6 @@
 //! What the file operations need from the list beyond its own API: the selection with folder flags, a reload that
 //! selects an item, and the list's side of the drag source and drop target (`crate::drop`; the element's listeners
-//! are the pane's, `pane/drop.rs`).
+//! are the pane's).
 
 use super::FileList;
 use crate::drop::{Drag, FileDrag};

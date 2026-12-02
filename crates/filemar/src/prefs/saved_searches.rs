@@ -1,7 +1,7 @@
 //! The saved searches on the Navigation pane page ("Manage …" in the header menu of the navigation pane's section
 //! opens it): each with its name and folder, Edit (the search's dialog), up / down and dragging, remove with Undo,
 //! and "New saved search …". The dialog belongs to the window: the settings close for it and open again here
-//! afterwards, through a [`SavedSearchHost`] the window provides (`app/saved_searches.rs`).
+//! afterwards, through a [`SavedSearchHost`] the window provides.
 
 use super::dialog::SettingsDialog;
 use super::favorites::entries::{self, Entry, ListSpec, Op};

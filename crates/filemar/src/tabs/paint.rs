@@ -1,6 +1,6 @@
 //! Elements of the tab bar: tabs (Firefox style: the active tab is a lighter rounded fill floating in the bar), group
 //! chips with the continuous group line, and the bar's round buttons. Positions come from the layout
-//! ([`super::bar_layout`]); the window adds the interaction (`app/tab_bar.rs`).
+//! ([`super::bar_layout`]); the window adds the interaction.
 
 use super::Tab;
 use super::group::Group;

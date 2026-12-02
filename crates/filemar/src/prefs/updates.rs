@@ -1,6 +1,6 @@
 //! The updates page: the state of the update (check, download with progress, restart), the automatic checks and the
 //! extra update sources. The work runs in the self-update (`crate::update`); the page shows it through an
-//! [`UpdateHost`] (`app/update_host.rs`) and starts the next step.
+//! [`UpdateHost`] and starts the next step.
 
 use super::dialog::{SettingsDialog, SettingsEvent};
 use super::hosts::{UpdateHost, UpdatePhase, UpdateState};

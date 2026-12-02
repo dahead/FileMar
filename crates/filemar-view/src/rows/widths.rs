@@ -1,6 +1,6 @@
 //! Widths of the details view's columns, like Explorer with a master column: the name takes whatever width the
 //! others leave, so the columns always fill the list. The others have the width the user gave them (saved per
-//! column) or, by default, their auto width (the smallest that keeps their text readable, `auto.rs`). Dragging a
+//! column) or, by default, their auto width (the smallest that keeps their text readable). Dragging a
 //! border moves width between its two neighbors.
 
 use super::header::Header;

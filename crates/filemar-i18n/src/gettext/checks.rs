@@ -35,7 +35,7 @@ pub(crate) fn first_texts(c: &Catalog) -> BTreeMap<&str, &str> {
         .collect()
 }
 
-/// The `<code>.po` files of `dir`, sorted by code.
+/// The catalog files of `dir` with their language codes, sorted by code.
 pub(crate) fn catalogs_in(dir: &Path) -> Vec<(String, PathBuf)> {
     let mut out: Vec<(String, PathBuf)> = fs::read_dir(dir)
         .into_iter()

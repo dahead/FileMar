@@ -1,6 +1,6 @@
 //! Tabs leaving and arriving: dragged onto another window or out into a new one, every tab merging into another
 //! window, tabs given to another window or process, dropped onto this one, and a folder opened from outside; the tab
-//! drag's moves and end (`tab_drag.rs`, `tab_drag_out.rs`, `split_drop.rs`). A part of the workspace, lent out by
+//! drag's moves and end. A part of the workspace, lent out by
 //! `Workspace::moves` over the tabs, their views and the splitter (it changes the tabs and parks or adopts their
 //! shells); the frame's hover target and closing the window go back as requests. The process level reaches it
 //! through the `Root` entries at the end.

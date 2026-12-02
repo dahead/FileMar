@@ -1,5 +1,5 @@
-//! The parts that own commands: the command table's owner column names one for every entry (`table.rs`, no
-//! default). The window routes a command with one `match` on its owner.
+//! The parts that own commands: the command table's owner column names one for every entry (no default). The
+//! window routes a command with one `match` on its owner.
 
 use super::Cmd;
 

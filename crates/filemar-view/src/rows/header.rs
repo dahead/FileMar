@@ -1,6 +1,6 @@
-//! The column header of the rows: the shown columns with their offsets and widths (laid out by `widths.rs` from the
-//! folder's look), the sticky header bar with its labels, sort chevron and the column being moved, and what the
-//! pointer is doing with it (`header_input.rs`).
+//! The column header of the rows: the shown columns with their offsets and widths (laid out by the `widths` module
+//! from the folder's look), the sticky header bar with its labels, sort chevron and the column being moved, and what
+//! the pointer is doing with it.
 
 use super::auto;
 use crate::core::ListCore;

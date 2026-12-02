@@ -1,5 +1,5 @@
 //! What the search box does with its text ([`Scope`]), and the search results a list shows instead of the folder's
-//! items ([`Results`]): the hits stream in from a worker (`search_worker.rs`); every hit keeps its folder (the
+//! items ([`Results`]): the hits stream in from a worker; every hit keeps its folder (the
 //! "Folder" column) and, for the full-text search, its first matching line (the "Match" column).
 
 use super::search_worker::Msg;

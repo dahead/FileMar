@@ -1,6 +1,6 @@
 //! The quick filter chips: kind, size, date modified and file type, and the summary right of them that says what the
 //! list shows ("12 of 340 items", "Searching … 120 results") with Stop while a search runs. They stand in the
-//! command bar right of its filter field (`filter_field.rs`); while the command bar is hidden they slide in as a bar
+//! command bar right of its filter field; while the command bar is hidden they slide in as a bar
 //! of their own below the navigation bar. Both open while the search box or the filter field has the keyboard, or a
 //! filter, quick filter or search is active.
 

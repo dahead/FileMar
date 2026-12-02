@@ -1,7 +1,7 @@
-//! filemar's catalogs in the repository: the message ids of all crates under `crates/` go into the template
-//! `crates/filemar-i18n/i18n/filemar.pot`; every `<code>.po` next to it holds one language with exactly the
-//! template's ids. English (`en.po`) is a catalog like the others and the reference of every check: its texts
-//! decide the placeholders, and a text missing in a language falls back to it.
+//! filemar's catalogs in the repository: the message ids of all the workspace's crates go into the template; every
+//! catalog next to it holds one language with exactly the template's ids. English is a catalog like the others and
+//! the reference of every check: its texts decide the placeholders, and a text missing in a language falls back to
+//! it.
 
 use super::extract::{Found, extract};
 use crate::gettext::{Catalog, ENGLISH, Entry, catalogs_in, first_texts, placeholders, read};
@@ -18,10 +18,10 @@ pub(crate) const TEMPLATE: &str = "filemar.pot";
 pub(crate) const GERMAN: &str = "de";
 
 /// Folders whose texts are not filemar's (the extractor and the catalog model of the tool, build output), relative
-/// to the repository root; the translation runtime in `crates/filemar-i18n/src` is read like every crate.
+/// to the repository root; the translation runtime of this crate is read like every crate.
 const SKIPPED: &[&str] = &["crates/filemar-i18n/src/tool", "crates/filemar-i18n/src/gettext"];
 
-/// Every Rust file under `crates/` but build scripts, sorted.
+/// Every Rust file of the workspace's crates but build scripts, sorted.
 pub(crate) fn source_files(root: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     collect(root, &root.join("crates"), &mut out);
@@ -190,7 +190,7 @@ pub(crate) fn merge(template: &Catalog, old: &Catalog) -> Catalog {
     out
 }
 
-/// The catalogs (`<code>.po`) with their language codes, sorted by code.
+/// The catalogs with their language codes, sorted by code.
 pub(crate) fn languages(root: &Path) -> Vec<(String, PathBuf)> {
     catalogs_in(&root.join(CATALOGS))
 }

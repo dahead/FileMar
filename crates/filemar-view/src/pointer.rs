@@ -27,7 +27,7 @@ pub struct PointerState {
     /// again by name, other items shown in between (a search, another folder) let it go.
     pub pending_single: Option<NamedRef>,
     pub band: Option<Band>,
-    /// The items the band covers (a buffer kept between its moves; `rows/band.rs`).
+    /// The items the band covers (a buffer kept between its moves).
     pub rows: Vec<ItemIx>,
     /// Time of the last autoscroll step of the band.
     pub band_tick: Option<Instant>,

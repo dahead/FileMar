@@ -1,10 +1,9 @@
 //! The window part for the navigation pane: its rows ([`Sidebar`]), keyboard focus and highlight, scrolling, the row
 //! renamed in place, the row an item command acts on while it runs from the pane, and the pane's width. It owns
-//! Navigation pane (shown or hidden) and the pane's zoom. It draws the pane (`sidebar.rs`, as the window's cached
-//! view), builds its menus (`sidebar_menu.rs`, `side_row_menu.rs`, `side_drag.rs`' Move up / Move down), takes its
-//! own keys, renames and deletes rows (`side_rename.rs`) and starts the volume operations (`volumes.rs`). A menu
-//! entry, click or key that runs a command on a row asks the window with `WindowRequest::RunOnRow`, which routes the
-//! command to its owner; the pane's actions are `NavPane::act` (`navigation.rs`).
+//! Navigation pane (shown or hidden) and the pane's zoom. It draws the pane (as the window's cached view), builds its
+//! menus (with Move up / Move down), takes its own keys, renames and deletes rows and starts the volume operations. A
+//! menu entry, click or key that runs a command on a row asks the window with `WindowRequest::RunOnRow`, which routes
+//! the command to its owner; the pane's actions are `NavPane::act`.
 
 use super::Root;
 use super::nav_pane;

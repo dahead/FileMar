@@ -1,5 +1,5 @@
 //! The list's side of "Group by": grouping the freshly built shown order with what other parts own (the tag masks,
-//! the compare view's duplicate marks). The heads' texts are the rows component's (`rows/facts.rs`).
+//! the compare view's duplicate marks). The heads' texts are the rows component's.
 
 use crate::list::FileList;
 use filemar_fs::listing::{GroupBy, ItemVec};

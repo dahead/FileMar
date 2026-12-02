@@ -1,5 +1,5 @@
-//! Results of the list's background work: streamed folder batches from the folder's read (taken in
-//! `browsing/read.rs`), search hits, and the small jobs (opening files, renaming, disk space, watcher changes, folder
+//! Results of the list's background work: streamed folder batches from the folder's read, search
+//! hits, and the small jobs (opening files, renaming, disk space, watcher changes, folder
 //! sizes). Every worker sends its result and calls the list's wake function; the list's foreground task then calls
 //! [`FileList::receive`].
 

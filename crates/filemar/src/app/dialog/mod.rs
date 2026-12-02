@@ -1,10 +1,9 @@
-//! Hosting the window's modal dialog: at most one dialog at
-//! a time, drawn over a dimmed backdrop (`widgets::modal::overlay`). While it is open the window ignores shortcuts
-//! (`keyboard.rs`) and the dialog has the keyboard focus; closing it gives the focus back to the file list.
-//! The `open_*` entry points are in `open.rs`. [`DialogHost`] is the window's part for the modal stack: it holds the
-//! open dialog and closes it (`close`, the backdrop's click). A part shows a dialog by asking for it
-//! ([`Ask`] in a `WindowRequest::Dialog`): its answers, and the cancel answer it gets when another dialog replaces it,
-//! go through [`Root::with_part`] to that part.
+//! Hosting the window's modal dialog: at most one dialog at a time, drawn over a dimmed backdrop
+//! (`widgets::modal::overlay`). While it is open the window ignores shortcuts and the dialog has the keyboard focus;
+//! closing it gives the focus back to the file list. The `open_*` entry points are in the `open` module. [`DialogHost`]
+//! is the window's part for the modal stack: it holds the open dialog and closes it (`close`, the backdrop's click). A
+//! part shows a dialog by asking for it ([`Ask`] in a `WindowRequest::Dialog`): its answers, and the cancel answer it
+//! gets when another dialog replaces it, go through [`Root::with_part`] to that part.
 
 use super::Root;
 use super::part::{PartAt, WinCx, WindowRequest};

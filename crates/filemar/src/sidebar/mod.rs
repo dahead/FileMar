@@ -2,9 +2,9 @@
 //! drives, network), grouped under headers that collapse with a
 //! click; the user orders the sections and hides the unwanted ones (settings, header menu). The shown folder is
 //! highlighted; click opens, middle click opens in a new tab, the context menu has the rest; folders expand into a
-//! tree of their subfolders (`tree.rs`). Its width is
+//! tree of their subfolders. Its width is
 //! resizable and saved with the window's session. The rows are built once per change (settings, locations), the
-//! window draws them (`app/sidebar.rs`).
+//! window draws them.
 
 mod cloud;
 mod pane;

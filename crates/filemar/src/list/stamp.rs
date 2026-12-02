@@ -1,5 +1,5 @@
 //! What the window's bars show of a list, folded into one number ([`FileList::chrome_stamp`]). The window builds its
-//! bars again (cached views, `app/parts.rs`) only when it changes – not for a hovered row, a scroll step, a new
+//! bars again (cached views) only when it changes – not for a hovered row, a scroll step, a new
 //! thumbnail or an animation frame of the list, which repaint the list alone.
 
 use super::FileList;

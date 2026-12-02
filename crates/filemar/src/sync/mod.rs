@@ -1,5 +1,5 @@
 //! rsync sync pairs at run time: which rsync program is used (found once in the background, again when the setting
-//! changes), which pairs are running, and their runs as operations-panel jobs (`job.rs`). A finished run is handed
+//! changes), which pairs are running, and their runs as operations-panel jobs. A finished run is handed
 //! to a foreground task that keeps it as the pair's last run in the session. filemar asks for no password: ssh runs
 //! with `BatchMode=yes`, so a server without the user's SSH key fails with a message saying so.
 

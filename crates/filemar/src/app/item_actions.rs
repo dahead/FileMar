@@ -236,7 +236,7 @@ impl CommandTarget for ItemActions {
     }
 
     /// The sync pairs and saved searches, and the rules over the active list's selection (the item rules of
-    /// `items.rs` follow in the window for the rest).
+    /// the `items` module follow in the window for the rest).
     fn enabled(&self, cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
         if let Some(on) = super::sync::sync_enabled(cmd, read, cx)
             .or_else(|| super::saved_searches::saved_search_enabled(cmd, read, cx))

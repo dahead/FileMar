@@ -222,7 +222,7 @@ fn paint_title(folder: &std::path::Path, pt: &mut Painter, c: &MetroColors, boar
     pt.line(&line, left, dot.y, Size::Map);
 }
 
-/// The board's mouse, asked before the map's (`input.rs`): what lands on the board goes to the list's own rows.
+/// The board's mouse, asked before the map's: what lands on the board goes to the list's own rows.
 impl Board {
     /// A button went down: on the divider (Left) the board takes it, on the board the list's rows do (the map then
     /// lets its picks and hover go); `None`: the map's.

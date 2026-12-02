@@ -7,7 +7,7 @@ rust-version.workspace = true
 repository.workspace = true
 publish = false
 
-# No dependencies: every crate that shows texts uses the runtime; the build script checks and embeds `i18n/*.po`.
+# No dependencies: every crate that shows texts uses the runtime; the build script checks and embeds the catalogs.
 [dependencies]
 
 [[bin]]

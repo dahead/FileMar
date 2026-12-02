@@ -1,5 +1,5 @@
 //! The file operations' entry at the right end of the status bar: summary and overall progress; a click shows the
-//! jobs view. The cards are `op_cards.rs`, the dialogs `transfer_to.rs`, the message `file_ops.rs`.
+//! jobs view. The cards, the dialogs and the message are the transfers part's.
 
 use super::Root;
 use super::workspace;

@@ -1,6 +1,6 @@
 //! The window's side of the file list: the lists' events, routed to the tab (`Workspace::list_event`) and the parts
 //! that handle them (column menu, new tabs, recent files, …), each through `with_part` or a request. The commands
-//! that act on the active tab's list are `active_list.rs`' `ActiveList`.
+//! that act on the active tab's list are `ActiveList`'s.
 
 use super::Root;
 use super::active_list;

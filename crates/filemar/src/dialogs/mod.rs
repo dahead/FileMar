@@ -1,7 +1,7 @@
 //! Modal dialogs of a window: properties, batch rename, disk usage, open with, tab sessions, group name and the
 //! confirmation questions, select by pattern, connect to server, disconnect and saved searches. Each dialog is an
 //! entity the window shows over a dimmed backdrop
-//! (`widgets::modal::overlay`, hosted by `app/dialog.rs`); it handles Esc (cancel) and Enter (default button,
+//! (`widgets::modal::overlay`, hosted by the window's dialog part); it handles Esc (cancel) and Enter (default button,
 //! unless a push button has the focus: Enter clicks that one) itself and reports its answer as an event. Tab moves
 //! through its text fields and controls and never leaves it (`widgets::focus`, set up by the overlay).
 //! Background work (sizes, hashes, scans) runs on worker threads that send messages to a foreground task

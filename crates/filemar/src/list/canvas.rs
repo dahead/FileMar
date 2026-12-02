@@ -1,8 +1,8 @@
 //! One paint of the file list on a GPUI canvas: the shown view's frame. The classic views are laid out here
-//! (columns, geometry, scrolling, hover) and drawn by the rows component (`rows/`): the visible items, the rubber
-//! band, the sticky column header (details), the scroll bar and the empty-folder message (the mouse reaches
-//! [`filemar_view::pointer`] through `view_mouse.rs`). Only visible items are touched, so a 100k folder paints like a small
-//! one.
+//! (columns, geometry, scrolling, hover) and drawn by the rows component: the visible items, the rubber band,
+//! the sticky column header (details), the scroll bar and the empty-folder message (the mouse reaches
+//! [`filemar_view::pointer`] through the list's view mouse). Only visible items are touched, so a 100k folder paints
+//! like a small one.
 
 use super::FileList;
 use super::annotations::SyncInputs;
@@ -23,7 +23,7 @@ use filemar_view::view_cx::ViewMut;
 use gpui::{BorrowAppContext as _, Bounds, Context, CursorStyle, Hitbox, Pixels, Window};
 
 impl FileList {
-    /// Paints the list's frame (called by the pane's canvas, `pane.rs`).
+    /// Paints the list's frame (called by the pane's canvas).
     pub(super) fn paint(
         &mut self,
         views: &mut ViewStates,

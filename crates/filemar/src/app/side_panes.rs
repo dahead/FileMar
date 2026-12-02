@@ -1,6 +1,6 @@
 //! The window's side panes as one group: the navigation pane on the left, and the preview pane and the shelf, which
 //! share the right column (its width and splitter). The window routes each pane's commands to its part; drawing the
-//! right column (`side_column.rs`) decides which of the two takes its height.
+//! right column decides which of the two takes its height.
 
 use super::Root;
 use super::nav_pane::NavPane;
@@ -12,13 +12,13 @@ use filemar_core::session::WindowSession;
 use gpui::{Context, Window};
 
 pub(super) struct SidePanes {
-    /// The navigation pane (`nav_pane.rs`).
+    /// The navigation pane.
     pane: NavPane,
-    /// Preview pane and quick look (`preview.rs`).
+    /// Preview pane and quick look.
     preview: PreviewPart,
-    /// The shelf's button, flyout, drop zone and flights (`shelf/`).
+    /// The shelf's button, flyout, drop zone and flights.
     shelf: ShelfPart,
-    /// The right column's width and splitter drags (`side_column.rs`).
+    /// The right column's width and splitter drags.
     column: SideColumn,
 }
 

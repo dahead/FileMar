@@ -1,6 +1,5 @@
 //! The channel through which the list's workers (listing, icons, sizes, search, opening files) hand their results to
-//! the list, and the wake-up of the task that takes them. The views' own workers have their own channel
-//! (`view_link.rs`).
+//! the list, and the wake-up of the task that takes them. The views' own workers have their own channel.
 
 use super::loader::Wake;
 use super::receive::Async;

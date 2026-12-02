@@ -6,7 +6,8 @@ use filemar_i18n::t;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{FontWeight, ParentElement as _, Styled as _, div, px};
 
-/// Build number: commits up to the built one and its short hash, `524 (d78f699)` (empty without git; `build.rs`).
+/// Build number: commits up to the built one and its short hash, `524 (d78f699)` (empty without git; set by the build
+/// script).
 const BUILD: &str = env!("FILEMAR_BUILD");
 
 pub(super) fn rows(r: &mut Rows, renderer: &str) {

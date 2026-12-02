@@ -1,4 +1,4 @@
-//! What the settings window needs from the window and the process (implemented in `app/`): the tab groups of all
+//! What the settings window needs from the window and the process (implemented by the window): the tab groups of all
 //! windows, the self-update's state, renaming and deleting tags in the files, the saved search dialog and the rsync
 //! pair dialogs.
 

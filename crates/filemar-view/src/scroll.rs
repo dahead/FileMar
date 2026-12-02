@@ -17,7 +17,7 @@ pub struct ScrollState {
     pub offset: V2,
     /// Set the offset in the next paint (new folder: top; cached folder: where it was).
     pub reset_to: Option<V2>,
-    /// Set the offset once the folder is read (a background tab read again, `budget.rs`).
+    /// Set the offset once the folder is read (a background tab read again).
     pub after_load: Option<V2>,
     /// Bring the item into view in the next paint.
     pub to_item: Option<ItemIx>,

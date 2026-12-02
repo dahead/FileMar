@@ -22,7 +22,7 @@ pub struct ListCore {
     /// The shown place: read through [`Self::folder`] / [`Self::place`], set only through [`Self::set_folder`], so
     /// the path and its kind stay in step.
     folder: Place,
-    /// Changed only by `FileList::switch_mode` (the app's `list/view.rs`), through [`Self::replace_mode`].
+    /// Changed only by the app's `FileList::switch_mode`, through [`Self::replace_mode`].
     mode: ModeId,
     content: Content,
     shown: Shown,

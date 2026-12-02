@@ -1,5 +1,5 @@
 //! Sizes, durations and overlay colors of the platformer view (this crate). The world's own pixel colors are its
-//! art (`art.rs`); what is here is how the camera moves and how the crisp text on top looks.
+//! art (the `art` module); what is here is how the camera moves and how the crisp text on top looks.
 
 use gpui::Rgba;
 

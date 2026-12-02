@@ -10,14 +10,13 @@ use super::search_ui::SearchUi;
 use gpui::{Context, Window};
 
 pub(super) struct Actions {
-    /// Handing items to other programs (`item_actions.rs`).
+    /// Handing items to other programs.
     items: ItemActions,
-    /// Comparing the two lists (`compare.rs`).
+    /// Comparing the two lists.
     compare: CompareSession,
-    /// The search box, the command bar's filter and the quick filter chips (`search_ui.rs`, `find_box.rs`,
-    /// `filter_field.rs`, `chips.rs`).
+    /// The search box, the command bar's filter and the quick filter chips.
     search: SearchUi,
-    /// The commands and item dialogs of the active list (`active_list.rs`).
+    /// The commands and item dialogs of the active list.
     list: ActiveList,
 }
 

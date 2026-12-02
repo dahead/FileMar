@@ -28,5 +28,5 @@ pub mod zoom;
 /// Application name, used for the window title, config folder and binary.
 pub const APP_NAME: &str = "filemar";
 
-/// Version of the workspace (`[workspace.package] version` in the top-level `Cargo.toml`).
+/// Version of the workspace (`[workspace.package] version` of the workspace manifest).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

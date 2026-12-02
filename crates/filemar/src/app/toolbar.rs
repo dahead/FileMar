@@ -1,6 +1,6 @@
 //! The command bar below the address row. Left: New ▾, cut, copy, paste, rename, delete, Sort ▾, Group by ▾, View ▾
 //! and the custom commands marked "Show as a button". Then the filter, which opens in place into a field with the
-//! quick filter chips (`filter_field.rs`). Right: the folder view's save button, favorite and hidden-items toggles,
+//! quick filter chips. Right: the folder view's save button, favorite and hidden-items toggles,
 //! the shell button with its menu, and the settings. Every button runs a registry command, so enabled and checked
 //! states are the same as in the menus.
 
@@ -28,7 +28,7 @@ use gpui::{
 };
 use std::sync::LazyLock;
 
-/// What a button steps through (`tool_cycle.rs`).
+/// What a button steps through.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Cycle {
     Sort,
@@ -288,7 +288,7 @@ impl Menus {
     }
 
     /// A button with a drop-down menu shown right under it; with `cycle` the mouse wheel and Ctrl+click step through
-    /// the menu's choices instead (`tool_cycle.rs`).
+    /// the menu's choices instead.
     fn drop_down(
         &self,
         id: &'static str,

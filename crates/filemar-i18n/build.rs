@@ -1,8 +1,7 @@
-//! Builds the translation catalogs (`i18n/<code>.po`) into the runtime: checks each one against English (syntax,
-//! header, plural forms, placeholders) and writes them for `src/runtime.rs` to `$OUT_DIR/languages.rs` as static
-//! tables sorted by message id, so a text is a binary search away and nothing is parsed or allocated at run time.
-//! English (`en.po`) comes first; a new file there is a new language. A build script cannot use its own crate, so it
-//! includes the catalog model and the plural rules by path.
+//! Builds the translation catalogs into the runtime: checks each one against English (syntax, header, plural forms,
+//! placeholders) and writes them for the runtime as static tables sorted by message id, so a text is a binary search
+//! away and nothing is parsed or allocated at run time. English comes first; a new catalog is a new language. A build
+//! script cannot use its own crate, so it includes the catalog model and the plural rules by path.
 
 #[allow(dead_code, unused_imports, reason = "the build script uses only the catalog model's reading and checks")]
 #[path = "src/gettext/mod.rs"]

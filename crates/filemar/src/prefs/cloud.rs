@@ -1,5 +1,5 @@
-//! Settings → Cloud: which sync clients' folders the navigation pane shows – a switch per provider and one per
-//! account below it – or which clients filemar knows when none was found. The rsync part is `cloud_rsync.rs`.
+//! Settings → Cloud: which sync clients' folders the navigation pane shows – a switch per provider and one per account
+//! below it – or which clients filemar knows when none was found. The rsync part is in the `cloud_rsync` module.
 
 use super::dialog::SettingsDialog;
 use super::rows::{Rows, update_settings};

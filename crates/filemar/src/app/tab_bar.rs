@@ -1,6 +1,6 @@
 //! The tab bar in the title bar: the layout of [`crate::tabs::bar`] turned into elements with their interaction –
 //! activate on press, middle click and the close button close (the tabs keep their width while the pointer stays
-//! over the bar), a press that moves becomes a drag (`tab_drag.rs`), right click opens the tab or group menu, a
+//! over the bar), a press that moves becomes a drag, right click opens the tab or group menu, a
 //! click on a chip collapses or expands its group, the wheel scrolls tabs that do not fit; "+" and "List all tabs"
 //! at the right end. Functions over the workspace (the bar's state is its tabs'), called through
 //! `with_part(workspace::at, …)`; every listener goes back the same way.

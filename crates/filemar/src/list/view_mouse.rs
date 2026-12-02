@@ -1,6 +1,6 @@
-//! The views' mouse on the app's side: the pane's window-level listeners (`pane.rs`, registered after the shown view
-//! painted) end here and are routed to the shown view's [`ViewMouse`] methods; what a view hands on goes to the
-//! list's own rows (`pointer.rs`).
+//! The views' mouse on the app's side: the pane's window-level listeners (registered after the shown view painted)
+//! end here and are routed to the shown view's [`ViewMouse`] methods; what a view hands on goes to the
+//! list's own rows.
 
 use super::FileList;
 use crate::list::view_states::ViewStates;

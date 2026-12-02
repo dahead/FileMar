@@ -1,10 +1,10 @@
 //! The views behind one interface: [`ListView`] is implemented by each view's state in [`ViewStates`] (the classic
 //! views share one), found by the shown mode's position in the registry (`filemar_view::registry`). The states are
-//! the pane's (`pane/`), which hands them to every call of the list that may reach a view: the list holds no view.
+//! the pane's, which hands them to every call of the list that may reach a view: the list holds no view.
 //! Every call goes through [`FileList::with_view`] or [`FileList::read_view`], which hand the view the list's core
 //! and run what it asked the list to do afterwards. [`FileList::switch_mode`] is the only place the mode changes;
 //! the view that was left gets its `leave` at the next paint, which has the window. The mouse reaches the shown view
-//! through one set of listeners (the pane's, `pane/mod.rs`, routed in `view_mouse.rs`).
+//! through one set of listeners (the pane's, routed through the list's view mouse).
 
 use super::FileList;
 use super::view_states::ViewStates;
@@ -143,7 +143,7 @@ impl FileList {
 
 /// The classic views' trait methods are the defaults, on the list's own grid.
 impl ViewPaint for super::view_states::ClassicState {
-    /// Never called: the list paints its own rows (`canvas.rs`, with the rows component).
+    /// Never called: the list paints its own rows (on its canvas, with the rows component).
     fn paint(&mut self, _: &mut ViewMut<'_>, _: Bounds<Pixels>, _: FrameInfo, _: Hitbox, _: &mut Window, _: &mut App) {}
 }
 

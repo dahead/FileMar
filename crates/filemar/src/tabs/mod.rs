@@ -6,7 +6,7 @@
 //! cases in [`Grouping`], where groups stand in [`GroupPlaces`]), the split views ([`SplitViews`]), the closed tabs
 //! and the tab bar ([`TabBar`]: layout, animation, drag). A group outlives its tabs: without tabs it stays
 //! (settings, session, "Add tab to group") but has no chip in the tab bar. The bar's elements are in [`paint`] (the
-//! window wires them up in `app/tab_bar.rs`), conversion to and from the session in [`session`].
+//! window wires them up), conversion to and from the session in [`session`].
 
 pub(crate) mod bar;
 pub(crate) mod bar_layout;

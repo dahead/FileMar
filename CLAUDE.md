@@ -24,9 +24,13 @@ Useful env vars at run time: `FILEMAR_CONFIG_DIR=<dir>` (separate config/session
 touching the real session), `FILEMAR_TRACE=<file>` (start/exit timing). `FILEMAR_BUILD` overrides the build
 number stamped by `crates/filemar/build.rs` (otherwise taken from git).
 
-Profiles: `release` (thin LTO) for own builds, `dist` (fat LTO, one codegen unit, slow) for public releases. The
-version lives in `[workspace.package]` of the root `Cargo.toml`. Update manifests must be signed with the key in
-`assets/update-key.pub` (`ssh-keygen -Y sign -n filemar-update`), otherwise filemar refuses the update.
+Build, install and release go through the `Makefile` (Linux; `make help` lists targets and variables):
+`make build` (profile `release`, thin LTO, into `publish/`), `make dist` (profile `dist`, fat LTO; bumps the version in
+`[workspace.package]` first, `BUMP=patch|minor|none`), `make install` / `make uninstall`, `make package` (tarball,
+AppImage, `DEB=1`, update manifest into `dist/`), `make publish` (signs the manifests with the release key and
+uploads to Codeberg, or `SHARE=<dir>`), `make release`, `make sync-maynard`, `make clean`, `make check`. Do not run
+version-bumping or publishing targets unless asked. Update manifests must be signed with a key from
+`assets/update-key.pub`, otherwise filemar refuses the update.
 
 ## Architecture
 
@@ -57,15 +61,15 @@ Cargo workspace, all crates in `crates/` (`members = ["crates/*"]`); `3rdparty/`
   `dialogs/`, `ops/`, `update/`, …).
 
 GPUI is Zed's UI framework, vendored as the fork "maynard" in `3rdparty/GPUI/maynard/`. **Never edit that copy by
-hand**: changes are made and committed in the separate maynard repo (`../maynard`), then copied over unchanged. The first build
-compiles GPUI (minutes, several GB in `target/`).
+hand**: changes are made and committed in the separate maynard repo (`../maynard`), then copied over with
+`make sync-maynard`. The first build compiles GPUI (minutes, several GB in `target/`).
 
 ## Conventions
 
 - Workspace lint `unreachable_pub = "warn"`; every crate opts in with `[lints] workspace = true`. Shared deps go in
   `[workspace.dependencies]`.
-- Each module starts with a `//!` doc comment explaining its role; crate descriptions in `Cargo.toml` state what the
-  crate does and does not contain (e.g. "no UI, no platform code") – keep those boundaries.
-- Release panics use `unwind` on purpose: decoder panics are caught on their worker (`icons/worker.rs`).
-- Line endings are LF everywhere (`.gitattributes`), including `.ps1`.
+- Each module starts with a `//!` doc comment explaining its role (comments name modules and types, never file
+  paths); crate descriptions in `Cargo.toml` state what the crate does and does not contain (e.g. "no UI, no platform code") – keep those boundaries.
+- Release panics use `unwind` on purpose: decoder panics are caught on the icon worker.
+- Line endings are LF everywhere (`.gitattributes`).
 - `CLAUDE.local.md` and `review.zip` are git-ignored private files.

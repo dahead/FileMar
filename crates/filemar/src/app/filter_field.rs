@@ -1,5 +1,5 @@
 //! The filter of the command bar: a button that turns in place into a text field filtering the shown folder (per
-//! keystroke, substring or wildcards), with the quick filter chips (`chips.rs`) and the summary to its right in the
+//! keystroke, substring or wildcards), with the quick filter chips and the summary to its right in the
 //! same row. It opens with a click on the button or Ctrl+F, and stays open while the field or the search box has the
 //! keyboard, a filter, quick filter or search is active, the pointer is over it or a chip's menu is open. Esc clears
 //! the text, then gives the list the keyboard; Enter and Down give it to the list at once.

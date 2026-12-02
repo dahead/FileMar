@@ -1,6 +1,6 @@
 //! The window's bookkeeping: connecting it to the registry, and after every change the window's entry in the
-//! registry (other windows list it), its title and a session save. The frame's own state is `frame.rs`' `Frame`, the
-//! entry and the session are `window_link.rs`' `WindowLink`.
+//! registry (other windows list it), its title and a session save. The frame's own state is `Frame`, the entry and
+//! the session are `WindowLink`.
 
 use super::Root;
 use super::window_link;

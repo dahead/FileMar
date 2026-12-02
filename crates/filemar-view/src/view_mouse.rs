@@ -31,9 +31,9 @@ pub enum RowsMove {
 }
 
 /// The mouse of a view (`ListView`'s supertrait), each method called for the shown view only. Every view implements
-/// it in its own module (`input.rs`); the defaults take nothing.
+/// it in its own `input` module; the defaults take nothing.
 pub trait ViewMouse {
-    /// Where a press over the view goes (`view_mouse.rs`); before [`Self::mouse_down`]. Default: the view, after an
+    /// Where a press over the view goes; before [`Self::mouse_down`]. Default: the view, after an
     /// open rename ended.
     fn press_to(&mut self, _vcx: &mut ViewMut<'_>, _e: &MouseDownEvent, _cx: &mut App) -> PressTo {
         PressTo::View

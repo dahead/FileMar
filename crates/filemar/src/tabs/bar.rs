@@ -3,7 +3,7 @@
 //! a click suppressed after a drag) and the drag of tabs and groups. After closing a tab with the pointer, the tabs
 //! keep their width until the pointer leaves the bar, so the next close button lands under the pointer (`filemar-ui`
 //! §3). The bar reads the strip and the split views; it never changes the order: a finished drag is handed on as a
-//! request (`drag::DropRequest`). Its elements are built from the layout in `app/tab_bar.rs`.
+//! request (`drag::DropRequest`). Its elements are built from the layout by the window.
 
 use super::bar_layout::{self, BarFrame, pair_key};
 use super::drag::{self, DRAG_THRESHOLD, Drag, DragEnd, DragFinish, Pending};

@@ -1,6 +1,6 @@
 //! The app's side of the views' port ([`ViewHost`]): the settings, the session and the locations from [`Shared`],
-//! shortcut labels from the keymap, the cut items from the clipboard's mark, the tag index, the place rules of
-//! `archive.rs` and the icon cache, which is the views' [`ItemIcons`].
+//! shortcut labels from the keymap, the cut items from the clipboard's mark, the tag index, the archive place
+//! rules and the icon cache, which is the views' [`ItemIcons`].
 
 use crate::commands::Cmd;
 use crate::icons::{Icon, Icons, ItemAt, LocalItem};

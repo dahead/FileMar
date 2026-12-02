@@ -103,22 +103,22 @@ use filemar_core::session::WindowSession;
 use gpui::{BorrowAppContext as _, Context, FocusHandle, Focusable as _, Window};
 
 pub(crate) struct Root {
-    /// The window's session id and its subscriptions to the window (`window_link.rs`).
+    /// The window's session id and its subscriptions to the window.
     link: window_link::WindowLink,
-    /// The tabs with their lists and shells, the splitter, the lists' subscriptions (`workspace.rs`).
+    /// The tabs with their lists and shells, the splitter, the lists' subscriptions.
     workspace: workspace::Workspace,
-    /// The frame, the menus, the status bar, the palette and the bars' cached views (`bars.rs`).
+    /// The frame, the menus, the status bar, the palette and the bars' cached views.
     bars: bars::Bars,
     focus: FocusHandle,
-    /// File operations of this window: cards, dialogs, undo stack, status message (`file_ops.rs`, `ops_commands.rs`).
+    /// File operations of this window: cards, dialogs, undo stack, status message.
     transfers: file_ops::Transfers,
-    /// The navigation pane, the preview pane, the shelf and the right column (`side_panes.rs`).
+    /// The navigation pane, the preview pane, the shelf and the right column.
     panes: side_panes::SidePanes,
-    /// The open modal dialog (`dialog.rs`).
+    /// The open modal dialog.
     dialogs: dialog::DialogHost,
-    /// Handing items to other programs, comparing, searching and filtering (`actions.rs`).
+    /// Handing items to other programs, comparing, searching and filtering.
     actions: actions::Actions,
-    /// The navigation bar (`navigator.rs`).
+    /// The navigation bar.
     navigator: navigator::Navigator,
 }
 

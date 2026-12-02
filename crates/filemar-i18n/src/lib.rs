@@ -1,6 +1,6 @@
 //! filemar's translation runtime. The source names every UI text by a short message id (`area.name`, e.g.
-//! `cmd.copy_path`); the texts themselves, US English included, live in the gettext catalogs `i18n/<code>.po` of this
-//! crate, which its build script checks and builds in. [`t`] returns the text of an id in the current language,
+//! `cmd.copy_path`); the texts themselves, US English included, live in the gettext catalogs of this crate, which
+//! its build script checks and builds in. [`t`] returns the text of an id in the current language,
 //! [`tf!`] fills the `{}` placeholders of a text, [`tn!`] picks the plural form for a count, [`tr_mark!`] marks an id
 //! in a table that is translated later with `t(id)`.
 //!

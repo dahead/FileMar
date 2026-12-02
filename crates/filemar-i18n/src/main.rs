@@ -1,7 +1,7 @@
 //! `filemar-i18n`: keeps filemar's translation catalogs in step with the source.
 //!
 //! ```text
-//! cargo run -p filemar-i18n -- update        # extract the message ids: rewrite filemar.pot and every <code>.po
+//! cargo run -p filemar-i18n -- update        # extract the message ids: rewrite the template and every catalog
 //! cargo run -p filemar-i18n -- check         # exit code 1 when the code uses an id without English text, a
 //!                                            # catalog is broken or a call fills another number of placeholders
 //!                                            # than English has; warns about ids no code uses, ids without a

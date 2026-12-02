@@ -1,6 +1,7 @@
 //! What the file operation commands do (clipboard, paste, delete, undo and redo, archives, copying or moving into the
 //! other half or a typed folder, folder colors): the transfers part ([`Transfers`]) runs them and answers Undo's and
-//! Redo's state; the trash commands are `trash.rs`. Nothing runs while a dialog of the file operations is open.
+//! Redo's state; the trash commands are in the `trash` module. Nothing runs while a dialog of the file operations is
+//! open.
 
 use super::Root;
 use super::file_ops;
@@ -140,7 +141,7 @@ impl CommandTarget for Transfers {
     }
 
     /// Undo and redo, the trash's rules, and the rules over the active list's selection (the item rules of
-    /// `items.rs` follow in the window for the rest).
+    /// the `items` module follow in the window for the rest).
     fn enabled(&self, cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
         match cmd {
             Cmd::Undo => return Some(self.undo.can_undo()),

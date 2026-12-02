@@ -1,5 +1,5 @@
 //! The list's element as GPUI drag source and drop target: the listeners are the pane's, as finding the drop's folder
-//! asks the shown view; the list keeps what it knows of the drag (`ops_api.rs`).
+//! asks the shown view; the list keeps what it knows of the drag.
 
 use super::ListPane;
 use crate::drop::{Drag, DragSource, FileDrag};

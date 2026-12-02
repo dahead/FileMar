@@ -1,8 +1,8 @@
 //! Signatures of update files. The update manifest of a release names the SHA-256 of every package, so one
 //! signature over the file covers the packages too. The publisher signs with
 //! `ssh-keygen -Y sign -n filemar-update` (an Ed25519 SSH key made for releases only); the result is the detached
-//! file `<name>.sig` next to the signed one. filemar knows the public key (`assets/update-key.pub`, compiled in)
-//! and refuses an update whose signature does not match.
+//! file `<name>.sig` next to the signed one. filemar knows the public key (compiled in) and
+//! refuses an update whose signature does not match.
 //!
 //! The format is OpenSSH's `PROTOCOL.sshsig`: a base64 block holding the public key, the namespace, the hash
 //! algorithm and an Ed25519 signature over `"SSHSIG" ‖ namespace ‖ reserved ‖ hash algorithm ‖ hash(file)`.

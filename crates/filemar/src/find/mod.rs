@@ -2,8 +2,7 @@
 //! the quick filter chips beside it: the window-level state and what the parts share. The box has three scopes:
 //! filter this folder (per keystroke), search subfolders by name and search file contents (both start shortly after
 //! typing stops, or at once with Enter); the filter field always filters this folder. Esc clears them. The elements
-//! are drawn by the window (`app/find_box.rs`, `app/filter_field.rs`, `app/chips.rs`); the list side (filtering,
-//! searching) is `list/filtering.rs` and `list/search.rs`.
+//! are drawn by the window; the list side (filtering, searching) is the list's.
 
 pub(crate) mod chips;
 

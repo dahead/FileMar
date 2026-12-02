@@ -1,6 +1,6 @@
 //! The views' ports to the app (dependency inversion): what a view needs of the app – the settings and the session,
 //! shortcut labels, the cut items, the tag index, where paths lie, the icon cache – it asks a [`ViewHost`], which the
-//! app implements once (`app/view_host.rs`) and hands to every list. The views name no app module; the app adapts.
+//! app implements once and hands to every list. The views name no app module; the app adapts.
 
 use super::view_cmd::ViewCmd;
 use filemar_core::folder_colors::Rgb;

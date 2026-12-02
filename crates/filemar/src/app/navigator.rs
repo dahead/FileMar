@@ -1,7 +1,7 @@
 //! The window part for the navigation bar: the breadcrumbs' and the address field's state ([`NavBar`]), holding
 //! back or forward for their history menus, and the commands Back, Forward, Parent folder, Enter address, Paste and
-//! go and Recent folders, the bar's actions and the history menus, typing an address with its completion and notes
-//! (`address.rs`), going to typed or pasted paths (`address_go.rs`) and the breadcrumbs' subfolder picker. Going
+//! go and Recent folders, the bar's actions and the history menus, typing an address with its completion and notes,
+//! going to typed or pasted paths and the breadcrumbs' subfolder picker. Going
 //! itself is the workspace's (it changes the tabs): the navigator asks for it with requests.
 
 use super::Root;

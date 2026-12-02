@@ -1,4 +1,4 @@
-//! The global allocator and its memory settings (`PLAN.md` phase 17, 100 MB per instance).
+//! The global allocator and its memory settings (100 MB per instance).
 //!
 //! - Feature `mimalloc` (default): mimalloc, told to give freed memory back to the OS after 10 ms (its default is
 //!   1 s, so a closed 100k tab stayed resident until the allocator happened to purge). The GPU driver and the C

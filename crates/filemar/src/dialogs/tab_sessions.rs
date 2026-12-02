@@ -1,7 +1,7 @@
 //! Tabs → Tab sessions: save the window's tabs under a name (groups, views, history and shells included) and open
 //! a saved session in a new window, add it to this window or replace this window's tabs with it; update, rename and
 //! delete sessions (deleting can be undone while the dialog is open). The sessions live in `Shared::session`; the
-//! window carries out the [`SessionAction`]s (`app/dialog.rs`).
+//! window carries out the [`SessionAction`]s.
 
 use crate::shared::Shared;
 use crate::widgets::controls::{self, link, small_button, warn_color};
