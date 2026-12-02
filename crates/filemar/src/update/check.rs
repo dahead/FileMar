@@ -49,9 +49,13 @@ impl Source {
     }
 }
 
-pub(super) fn run(user_sources: &str, kind: PackageKind, in_flight: &InFlight) -> Result<Option<Release>, UpdateError> {
+pub(super) fn run(
+    user_sources: &[String],
+    kind: PackageKind,
+    in_flight: &InFlight,
+) -> Result<Option<Release>, UpdateError> {
     let mut sources = vec![Source::Codeberg];
-    sources.extend(update::split_sources(user_sources).into_iter().map(Source::User));
+    sources.extend(user_sources.iter().cloned().map(Source::User));
     let current = Version::current();
     let keys = update::release_keys();
     let (tx, rx) = mpsc::channel();

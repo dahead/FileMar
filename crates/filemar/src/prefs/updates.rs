@@ -61,11 +61,11 @@ fn sources_field(
     let field = cx.new(|cx| {
         TextInput::new(window, cx).with_placeholder("\\\\server\\share\\filemar; https://example.org/filemar/")
     });
-    field.update(cx, |f, cx| f.set_text(s.updates.update_url.clone(), cx));
+    field.update(cx, |f, cx| f.set_text(s.updates.sources.text(), cx));
     let sub = cx.subscribe(&field, |d, field, e: &InputEvent, cx| match e {
         InputEvent::Changed => {
             let text = field.read(cx).text().to_owned();
-            d.change_typed(cx, |s| s.updates.update_url = text);
+            d.change_typed(cx, |s| s.updates.sources = text.into());
         }
         InputEvent::Cancel => cx.emit(SettingsEvent::Close),
         _ => {}

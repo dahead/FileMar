@@ -57,7 +57,7 @@ impl Updater {
     pub(crate) fn configure(&self, settings: &Settings) {
         let mut config = self.inner.config();
         config.enabled = settings.updates.check_for_updates;
-        config.sources.clone_from(&settings.updates.update_url);
+        config.sources = settings.updates.sources.to_vec();
         config.skipped.clone_from(&settings.updates.skipped_update);
         self.inner.trigger();
     }

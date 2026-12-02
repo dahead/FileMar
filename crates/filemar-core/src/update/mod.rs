@@ -165,17 +165,6 @@ pub fn resolve(location: &str, url: &str) -> String {
     dir.join(url).to_string_lossy().into_owned()
 }
 
-/// User update sources from the setting (separated by `;` or line breaks), without duplicates.
-pub fn split_sources(setting: &str) -> Vec<String> {
-    let mut sources: Vec<String> = Vec::new();
-    for source in setting.split([';', '\n', '\r']).map(str::trim).filter(|s| !s.is_empty()) {
-        if !sources.iter().any(|s| s.eq_ignore_ascii_case(source)) {
-            sources.push(source.to_owned());
-        }
-    }
-    sources
-}
-
 /// Download address of the asset `name` in a Forgejo/Gitea release (JSON of `releases/latest`).
 pub fn release_asset(json: &str, name: &str) -> Result<Option<String>, UpdateError> {
     #[derive(Deserialize)]

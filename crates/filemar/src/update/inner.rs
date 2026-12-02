@@ -18,7 +18,8 @@ pub(crate) type InFlight = Arc<Mutex<Vec<String>>>;
 #[derive(Default)]
 pub(crate) struct Config {
     pub(crate) enabled: bool,
-    pub(crate) sources: String,
+    /// The user's update sources.
+    pub(crate) sources: Vec<String>,
     pub(crate) skipped: String,
     /// "Check now" was asked for.
     pub(crate) manual: bool,

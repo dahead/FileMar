@@ -334,12 +334,54 @@ pub struct ToolPrefs {
 #[serde(default)]
 pub struct UpdatePrefs {
     pub check_for_updates: bool,
-    pub update_url: String,
+    /// The user's update sources (shares or web folders holding a manifest), checked besides Codeberg.
+    #[serde(rename = "update_url")]
+    pub sources: UpdateSources,
     pub skipped_update: String,
 }
 
 impl Default for UpdatePrefs {
     fn default() -> Self {
-        Self { check_for_updates: true, update_url: String::new(), skipped_update: String::new() }
+        Self { check_for_updates: true, sources: UpdateSources::default(), skipped_update: String::new() }
+    }
+}
+
+/// The user's update sources in order, without empty entries and duplicates (letter case ignored); one text in the
+/// file, the sources separated by `; `.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
+pub struct UpdateSources(Vec<String>);
+
+impl UpdateSources {
+    /// The sources as one text, separated by `; ` (as the file and the settings dialog show them).
+    pub fn text(&self) -> String {
+        self.0.join("; ")
+    }
+}
+
+impl std::ops::Deref for UpdateSources {
+    type Target = [String];
+
+    fn deref(&self) -> &[String] {
+        &self.0
+    }
+}
+
+/// Splits a text at `;` and line breaks.
+impl From<String> for UpdateSources {
+    fn from(text: String) -> Self {
+        let mut sources: Vec<String> = Vec::new();
+        for source in text.split([';', '\n', '\r']).map(str::trim).filter(|s| !s.is_empty()) {
+            if !sources.iter().any(|s| s.eq_ignore_ascii_case(source)) {
+                sources.push(source.to_owned());
+            }
+        }
+        UpdateSources(sources)
+    }
+}
+
+impl From<UpdateSources> for String {
+    fn from(sources: UpdateSources) -> Self {
+        sources.text()
     }
 }
