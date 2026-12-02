@@ -138,6 +138,7 @@ pub(super) fn create(root: &Path, path: &Path, size: u32) -> Option<PathBuf> {
 /// get folders of their own, so one thumbnailer never sees or changes another's output).
 fn run_dir() -> Option<PathBuf> {
     use std::os::unix::fs::DirBuilderExt;
+    // Counted here only; process-wide so no two thumbnailer runs share a folder.
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let base = crate::common::temp_dir::dir(&super::temp_folder::NativeTemp).ok()?.join("thumbnailer");
     create_private_dir(&base).ok()?;

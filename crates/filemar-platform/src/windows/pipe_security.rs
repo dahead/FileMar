@@ -25,6 +25,7 @@ struct Identity {
 }
 
 fn identity() -> io::Result<&'static Identity> {
+    // Read on first use; the user's identity does not change while filemar runs.
     static IDENTITY: OnceLock<Result<Identity, String>> = OnceLock::new();
     IDENTITY
         .get_or_init(|| read_identity().map_err(|e| e.to_string()))

@@ -76,7 +76,6 @@ impl FileList {
         if self.core.mode() != ModeId::DETAILS {
             return Effects::NONE;
         }
-        Icons::ensure(cx);
         let (stamp, exts) = (self.core.content().index_stamp(), self.core.listing().extensions().len());
         if !self.grouping.types_stale(stamp, exts, cx.global::<Icons>().names_received()) {
             return Effects::NONE;
@@ -112,7 +111,6 @@ impl FileList {
                 };
                 let avail = area.width() - 2.0 * m::LIST_MARGIN - filemar_view::scroll::BAR;
                 if self.with_rows(views, |r| r.auto_widths_stale()) {
-                    Icons::ensure(cx);
                     cx.update_global::<Icons, _>(|icons, cx| {
                         let mut painter = Painter::new(window, cx);
                         self.with_rows(views, |r| r.measure_auto_widths(&mut painter, icons));
@@ -165,7 +163,6 @@ impl FileList {
         let scale = window.scale_factor();
         let this = cx.entity().downgrade();
         let style = RowsStyle { icon, stripes, cloud };
-        Icons::ensure(cx);
         let shown_rows = cx.update_global::<Icons, _>(|icons, cx| {
             self.core.content_mut().icon_generation(icons);
             icons.drop_evicted(window, cx);

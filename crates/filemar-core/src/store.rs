@@ -119,6 +119,7 @@ pub fn save<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     use std::io::Write as _;
     use std::sync::atomic::{AtomicU32, Ordering};
+    // Counted here only; process-wide so two writers never share a temporary name.
     static SEQUENCE: AtomicU32 = AtomicU32::new(0);
 
     if let Some(dir) = path.parent() {

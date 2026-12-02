@@ -174,7 +174,6 @@ fn arc(from: Point<Pixels>, to: Point<Pixels>, t: f32) -> Point<Pixels> {
 
 /// The item's type icon from the icon cache at `size` points; `None` while it is made.
 fn type_icon(item: &(PathBuf, bool), size: f32, window: &Window, cx: &mut Context<Root>) -> Option<crate::icons::Icon> {
-    crate::icons::Icons::ensure(cx);
     let px_size = (size * window.scale_factor()).round() as u32;
     let (path, dir) = item;
     let ext = if *dir {

@@ -85,6 +85,7 @@ impl Control {
 
     /// A control that is never cancelled, for callers that cannot cancel (shared, nothing allocated per call).
     pub fn never() -> &'static Control {
+        // Made on first use; shared because it is never cancelled.
         static NEVER: OnceLock<Control> = OnceLock::new();
         NEVER.get_or_init(|| Control { inner: Arc::new(Inner { fixed: true, ..Inner::default() }) })
     }

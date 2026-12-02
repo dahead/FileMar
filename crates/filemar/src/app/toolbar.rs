@@ -432,7 +432,6 @@ pub(super) fn drop_down_entries(menu: DropDown, states: &CommandStates<'_>, cx: 
 /// The icon of a custom command's program from the icon cache (`Icons::program_icon`); `None` while it is being
 /// made (the window is drawn again) or when there is none.
 fn custom_icon(program: &str, window: &Window, cx: &mut Context<Root>) -> Option<crate::icons::Icon> {
-    crate::icons::Icons::ensure(cx);
     let px = (m::ICON_SMALL * window.scale_factor()).round() as u32;
     let weak = cx.weak_entity();
     gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {

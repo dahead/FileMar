@@ -50,6 +50,7 @@ enum MenuMessages {
 }
 
 thread_local! {
+    // Set while a menu is open on the UI thread; thread-local because its window procedure runs there.
     static MENU: RefCell<Option<MenuMessages>> = const { RefCell::new(None) };
 }
 
@@ -77,6 +78,7 @@ pub(super) fn show(paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> i
 }
 
 fn register_class() -> bool {
+    // Set by the first registration; a window class is registered once per process.
     static REGISTERED: OnceLock<bool> = OnceLock::new();
     *REGISTERED.get_or_init(|| {
         let class = WNDCLASSW {

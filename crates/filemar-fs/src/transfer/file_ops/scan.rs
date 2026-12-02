@@ -34,6 +34,7 @@ pub(crate) fn add_totals(
 fn local() -> &'static LocalFs {
     struct Portable;
     impl Files for Portable {}
+    // Made on first use; shared because it holds no state of a caller.
     static LOCAL: OnceLock<LocalFs> = OnceLock::new();
     LOCAL.get_or_init(|| LocalFs::new(Arc::new(Portable), PathCase::default()))
 }

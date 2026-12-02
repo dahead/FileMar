@@ -54,6 +54,7 @@ pub(crate) struct Art {
 }
 
 pub(crate) fn art() -> &'static Art {
+    // Made on first use; process-wide because the art is the same for every tab.
     static ART: OnceLock<Art> = OnceLock::new();
     ART.get_or_init(build)
 }

@@ -34,11 +34,8 @@ pub(crate) struct Icons {
 impl Global for Icons {}
 
 impl Icons {
-    /// The process's cache, started on first use (worker threads and the task that takes their results).
-    pub(crate) fn ensure(cx: &mut App) {
-        if cx.has_global::<Icons>() {
-            return;
-        }
+    /// Makes the process's cache (worker threads and the task that takes their results); called once by the start.
+    pub(crate) fn start(cx: &mut App) {
         let (wake_tx, mut wake_rx) = futures::channel::mpsc::unbounded::<()>();
         let wake: worker::Wake = Arc::new(move || {
             let _ = wake_tx.unbounded_send(());

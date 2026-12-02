@@ -18,6 +18,7 @@ struct Trace {
     file: Option<Mutex<std::fs::File>>,
 }
 
+// Set once by `init` (first thing in `main`); process-wide because every thread writes to the trace.
 static TRACE: OnceLock<Trace> = OnceLock::new();
 
 /// Call once, first thing in `main`, with the process start.
@@ -187,6 +188,7 @@ pub fn end_n(what: &'static str, count: Option<usize>) {
 
 /// Called at the start of every window render: records the first render (later calls do nothing).
 pub fn first_frame() {
+    // Set by the first render; process-wide because only the process' first frame is traced.
     static DONE: AtomicBool = AtomicBool::new(false);
     if DONE.swap(true, Ordering::Relaxed) {
         return;

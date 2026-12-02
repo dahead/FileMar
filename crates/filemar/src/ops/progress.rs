@@ -80,6 +80,7 @@ pub(crate) fn bar_in(glide: &Glide, indeterminate: bool, height: f32, fill: Rgba
         if reduced {
             return track;
         }
+        // Set by the first call; process-wide so every progress bar animates in step.
         static EPOCH: OnceLock<Instant> = OnceLock::new();
         let t = (now.saturating_duration_since(*EPOCH.get_or_init(Instant::now)).as_secs_f32() / SWEEP_SECS).fract();
         MOVING.set(true);

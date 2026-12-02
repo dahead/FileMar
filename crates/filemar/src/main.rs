@@ -125,25 +125,12 @@ fn main() {
     gpui_platform::application().run(move |cx: &mut App| {
         filemar_ui_base::trace::mark("event loop running");
         let repaint = filemar_ui_base::worker::repaint_waker(cx);
-        let start = app_state::startup::Start { settings, session, config_dir, separate, repaint: repaint.clone() };
+        let start = app_state::startup::Start { settings, session, config_dir, separate, repaint, font, leftovers };
         app_state::startup::install(start, cx);
         if !separate {
             // "Restart apps after signing in": the windows come back after a Windows restart or update.
             platform.system().register_restart();
         }
-        // Update checks start 20 s after the start and wake every window when their state changes.
-        update::Updater::get(cx).start(Box::new(move || repaint()), leftovers);
-        filemar_ui_base::theme::load_system_accent(cx);
-        filemar_ui_base::theme::set_ui_font(font.clone());
-        window_list::init(font, cx);
-        window_list::set_process(&runner::link::ThisProcess, cx);
-        filemar_ui_base::notice::start(windows::show_notice, cx);
-        remote_files::start(windows::ask_upload, cx);
-        ops::card::on_details(app::compare_files::show_compare_result, cx);
-        watch::on_every_change(windows::folder_changed, cx);
-        drop::set_host(&app::dnd::WindowDrops, cx);
-        list::budget::count_shown_with(windows::shown_lists, cx);
-        filemar_platform::on_failure(filemar_ui_base::notice::error);
         if let Some(notice) = StoreNotice::of(Store::Settings, &settings_report) {
             StoreNotices::show(notice, cx);
             // Values left out are saved away right after the start (the file as it was stays as `settings.bad`), so the next start

@@ -15,6 +15,7 @@ use std::time::Instant;
 
 /// Seconds since the first call (the animation clock of every window).
 pub fn now() -> f64 {
+    // Set by the first call; process-wide so every window shares one animation clock.
     static START: OnceLock<Instant> = OnceLock::new();
     START.get_or_init(Instant::now).elapsed().as_secs_f64()
 }
@@ -26,6 +27,7 @@ pub fn duration(base: f32, settings: &Settings) -> f32 {
 
 /// Whether the windows render on a software adapter (WARP, llvmpipe): read once from the first window's GPU.
 static SOFTWARE: AtomicBool = AtomicBool::new(false);
+// Set with `SOFTWARE` by the first window's probe; process-wide because the GPU is the same for every window.
 static PROBED: AtomicBool = AtomicBool::new(false);
 
 thread_local! {

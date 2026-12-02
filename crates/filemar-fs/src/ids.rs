@@ -4,6 +4,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+// Counted here only; process-wide so every id of the process is unique.
 static COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// A 32-character lowercase hex id, unique within and across runs (time, process id, counter).

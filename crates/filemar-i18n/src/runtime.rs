@@ -137,6 +137,7 @@ fn number_marks(number: &str) -> (&str, char) {
     (rest.strip_prefix('1').and_then(|s| s.strip_suffix("23")).unwrap_or(","), decimal)
 }
 
+// Set only by `set_language` (the app's locale at start and on settings changes); process-wide like gettext.
 static CURRENT: AtomicU8 = AtomicU8::new(0);
 
 /// Switches the language of all texts.

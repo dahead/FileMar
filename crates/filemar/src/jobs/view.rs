@@ -25,7 +25,6 @@ pub(crate) struct JobsView {
 
 impl JobsView {
     pub(crate) fn new(cx: &mut Context<Self>) -> Self {
-        crate::ops::init(cx);
         // Progress, new and finished jobs: the operation list changes, the view follows.
         cx.observe_global::<Operations>(|_, cx| cx.notify()).detach();
         JobsView {

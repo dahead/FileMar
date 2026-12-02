@@ -17,6 +17,7 @@ const OUTLINE: u32 = 0xFF1B1E24;
 /// The sprites by the file classes' art index (`filemar_view::art::class_index`): document, code, image, audio, video,
 /// archive, binary, other.
 pub(super) fn sprites() -> &'static [Tex; 8] {
+    // Made on first use; process-wide because the sprites are the same for every tab.
     static SPRITES: OnceLock<[Tex; 8]> = OnceLock::new();
     SPRITES.get_or_init(|| {
         [

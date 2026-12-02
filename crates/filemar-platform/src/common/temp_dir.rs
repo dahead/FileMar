@@ -27,6 +27,7 @@ pub(crate) fn dir(sys: &'static dyn TempRules) -> io::Result<PathBuf> {
     if let Some(dir) = slot.as_ref() {
         return Ok(dir.clone());
     }
+    // Run once per process: what crashed processes left is swept at the first use of the folder.
     static SWEPT: std::sync::Once = std::sync::Once::new();
     let dir = create_in(sys, &std::env::temp_dir(), std::process::id())?;
     *slot = Some(dir.clone());
@@ -44,6 +45,7 @@ pub(crate) fn dir(sys: &'static dyn TempRules) -> io::Result<PathBuf> {
 /// The path of a new folder `<prefix>-<n>` in this process' temporary folder; the caller creates it.
 pub(crate) fn subfolder(sys: &'static dyn TempRules, prefix: &str) -> io::Result<PathBuf> {
     use std::sync::atomic::{AtomicU32, Ordering};
+    // Counted here only; process-wide so no two subfolders share a name.
     static NEXT: AtomicU32 = AtomicU32::new(0);
     Ok(dir(sys)?.join(format!("{prefix}-{}", NEXT.fetch_add(1, Ordering::Relaxed))))
 }

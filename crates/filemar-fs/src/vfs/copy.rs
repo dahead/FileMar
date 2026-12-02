@@ -58,6 +58,7 @@ pub fn copy_data(input: &mut File, output: &mut File, len: u64, tick: &mut Tick)
 
 /// A name for a file that takes another one's place once complete, unused by any other copy of this process.
 pub(crate) fn temp_name() -> String {
+    // Counted here only; process-wide so no two copies share a temporary name.
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
     format!(".filemar-{:x}-{n:x}.tmp", std::process::id())

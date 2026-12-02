@@ -37,6 +37,7 @@ thread_local! {
 
 /// The threads that run `statx` for the chunks.
 fn stat_pool() -> Option<&'static rayon::ThreadPool> {
+    // Made on first use; one pool for every reader of the process.
     static POOL: OnceLock<Option<rayon::ThreadPool>> = OnceLock::new();
     POOL.get_or_init(|| {
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(MAX_STAT_THREADS));

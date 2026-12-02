@@ -58,6 +58,7 @@ pub fn current() -> &'static dyn Platform {
 pub fn ui_thread() -> &'static dyn WindowChrome {
     #[cfg(debug_assertions)]
     {
+        // Set by the first call (the UI thread); process-wide to catch calls from other threads in debug builds.
         static UI_THREAD: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
         let id = *UI_THREAD.get_or_init(|| std::thread::current().id());
         debug_assert_eq!(id, std::thread::current().id());

@@ -65,7 +65,6 @@ impl Transfers {
 
     /// Connects the window to the operations and the cut mark (once, when the window opens).
     pub(super) fn connect(&mut self, wcx: &mut WinCx<'_, '_>) {
-        ops::init(wcx.cx);
         crate::sync::init(wcx.cx);
         self.finished_seen = Operations::get(wcx.cx).handover().finished();
         wcx.cx

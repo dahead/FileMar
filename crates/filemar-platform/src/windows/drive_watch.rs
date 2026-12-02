@@ -21,6 +21,7 @@ const DBT_DEVICEREMOVECOMPLETE: usize = 0x8004;
 const DBT_DEVTYP_VOLUME: u32 = 2;
 
 thread_local! {
+    // Set by the watch on its message thread; thread-local because only that thread's window procedure reads it.
     static CHANGED: RefCell<Option<Box<dyn Fn() + Send>>> = const { RefCell::new(None) };
     static LAST_MASK: Cell<u32> = const { Cell::new(0) };
 }
@@ -60,6 +61,7 @@ pub(super) fn watch(changed: Box<dyn Fn() + Send>) {
 }
 
 fn register_class() -> bool {
+    // Set by the first registration; a window class is registered once per process.
     static REGISTERED: OnceLock<bool> = OnceLock::new();
     *REGISTERED.get_or_init(|| {
         let class = WNDCLASSW {

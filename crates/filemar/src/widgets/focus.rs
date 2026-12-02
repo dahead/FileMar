@@ -199,6 +199,7 @@ struct Reveal {
 }
 
 thread_local! {
+    // Set and taken on the UI thread by the focus moves; thread-local because only that thread draws.
     static REVEAL: Cell<Option<Reveal>> = const { Cell::new(None) };
 }
 

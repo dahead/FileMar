@@ -55,6 +55,7 @@ pub(super) fn type_name(ext: &str, is_dir: bool) -> Option<String> {
 /// The shell builds its icon cache and system image lists on first use; concurrent first calls from several
 /// threads then return no icon. One thread initializes them while the others wait.
 pub(super) fn init_shell_icons() {
+    // Run once per process: the shell's icon cache is built once.
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(|| {
         ensure_com();

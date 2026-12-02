@@ -9,6 +9,7 @@ use gpui::App;
 use std::sync::OnceLock;
 use std::time::Duration;
 
+// Set once by `start` (the app's start); process-wide so any thread can tell the user.
 static SENDER: OnceLock<UnboundedSender<(String, bool)>> = OnceLock::new();
 
 /// How long a message waits for the first window (a message of the start).

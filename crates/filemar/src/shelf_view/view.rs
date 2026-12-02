@@ -258,7 +258,6 @@ impl ShelfView {
 
     /// The item's type icon from the icon cache; `None` while it is made (the window is drawn again then).
     fn icon(&self, item: &ShelfItem, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        crate::icons::Icons::ensure(cx);
         let px_size = (m::ICON_SMALL * window.scale_factor()).round() as u32;
         let ext = if item.dir {
             String::new()

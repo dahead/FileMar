@@ -70,7 +70,6 @@ impl ViewHost for AppViewHost {
     }
 
     fn icons(&self, cx: &mut App, f: &mut dyn FnMut(&mut (dyn ItemIcons + 'static), &mut App)) {
-        Icons::ensure(cx);
         cx.update_global::<Icons, _>(|icons, cx| f(icons, cx));
     }
 }

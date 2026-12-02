@@ -13,6 +13,7 @@ const BWRAP: &str = "bwrap";
 
 /// Whether the sandbox works on this system (tried once: a container or a kernel setting may forbid it).
 pub(super) fn available() -> bool {
+    // Set by the first try; process-wide because the system does not change while filemar runs.
     static AVAILABLE: OnceLock<bool> = OnceLock::new();
     *AVAILABLE.get_or_init(|| {
         let root = Path::new("/");

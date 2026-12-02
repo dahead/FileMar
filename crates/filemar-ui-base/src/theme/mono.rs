@@ -19,6 +19,7 @@ const CANDIDATES: &[&str] = &[
     "monospace",
 ];
 
+/// Set by the first draw of monospace text (the font list is read then, not at the start); the same for every window.
 static FAMILY: OnceLock<SharedString> = OnceLock::new();
 
 /// The monospace font for `window`'s text system.

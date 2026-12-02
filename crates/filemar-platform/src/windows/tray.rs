@@ -79,6 +79,7 @@ pub(super) fn create(spec: TraySpec, on_event: TrayCallback) -> io::Result<Box<d
 }
 
 fn register_class() -> bool {
+    // Set by the first registration; a window class is registered once per process.
     static REGISTERED: OnceLock<bool> = OnceLock::new();
     *REGISTERED.get_or_init(|| {
         let class = WNDCLASSW {

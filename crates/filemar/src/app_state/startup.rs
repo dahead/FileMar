@@ -1,5 +1,9 @@
 //! The start and the exit of the process's shared state: the stores and services every window uses are made and
 //! connected here in one visible order, and finished here at the exit. No constructor starts anything on its own.
+//! [`install`] is the one place that sets process-wide state: the UI language and date format, the remote hub, the
+//! UI font, the notice channel, the platform's failure outlet, the theme's settings source and the app's GPUI
+//! globals. What is not set here is made on demand where it is used (`default_global`, or an `ensure` of its
+//! module), or read with `try_global`; nothing reads a global with `global` before this ran.
 
 use super::discovery::Discovery;
 use super::notices::StoreNotices;
@@ -25,11 +29,15 @@ pub(crate) struct Start {
     pub(crate) separate: bool,
     /// Wakes the UI thread from the services' threads.
     pub(crate) repaint: Repaint,
+    /// The UI font's family (`None`: GPUI's default).
+    pub(crate) font: Option<String>,
+    /// Leftovers of an update this process may remove.
+    pub(crate) leftovers: Option<filemar_core::update::Leftovers>,
 }
 
 /// Makes the shared state and starts the services.
 pub(crate) fn install(start: Start, cx: &mut App) {
-    let Start { mut settings, session, config_dir, separate, repaint } = start;
+    let Start { mut settings, session, config_dir, separate, repaint, font, leftovers } = start;
     let platform = filemar_platform::current();
     cx.set_global(keymap::Keymap::new(&settings.shortcuts));
     cx.set_global(super::lanes::WorkerLanes::new());
@@ -41,7 +49,7 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     cx.set_global(discovery);
     cx.set_global(Updater::new(&settings));
     connect_remote(repaint.clone());
-    let network = NetworkMonitor::start(repaint);
+    let network = NetworkMonitor::start(repaint.clone());
     network.set_pair_folders(pair_folders(&settings));
     cx.set_global(network);
     cx.set_global(SettingsStore::new(settings, config_dir.clone()));
@@ -54,6 +62,22 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     SettingsStore::follow(cx, |s, cx| NetworkMonitor::get(cx).set_pair_folders(pair_folders(s)));
     SettingsStore::follow(cx, |s, cx| Updater::get(cx).configure(s));
     filemar_ui_base::theme::read_settings_with(SettingsStore::try_read, cx);
+    filemar_ui_base::theme::load_system_accent(cx);
+    filemar_ui_base::theme::set_ui_font(font.clone());
+    crate::window_list::init(font, cx);
+    crate::window_list::set_process(&crate::runner::link::ThisProcess, cx);
+    crate::ops::install(cx);
+    crate::icons::Icons::start(cx);
+    // Where the services' news goes: the windows' notices and dialogs.
+    filemar_ui_base::notice::start(crate::windows::show_notice, cx);
+    filemar_platform::on_failure(filemar_ui_base::notice::error);
+    crate::remote_files::start(crate::windows::ask_upload, cx);
+    crate::ops::card::on_details(crate::app::compare_files::show_compare_result, cx);
+    crate::watch::on_every_change(crate::windows::folder_changed, cx);
+    crate::drop::set_host(&crate::app::dnd::WindowDrops, cx);
+    crate::list::budget::count_shown_with(crate::windows::shown_lists, cx);
+    // Update checks start 20 s after the start and wake every window when their state changes.
+    Updater::get(cx).start(Box::new(move || repaint()), leftovers);
 }
 
 /// Writes what is pending and stops the saver threads and the tag index (at exit).

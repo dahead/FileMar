@@ -5,6 +5,7 @@ use std::future::Future;
 use std::sync::LazyLock;
 use tokio::runtime::Runtime;
 
+// Made on first use; process-wide so all connections share one async runtime.
 static RUNTIME: LazyLock<Runtime> = LazyLock::new(|| {
     tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)

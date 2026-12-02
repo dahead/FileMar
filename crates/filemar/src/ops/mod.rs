@@ -53,11 +53,8 @@ fn with_task(id: u64, cx: &mut App, f: impl FnOnce(&mut Task)) {
     });
 }
 
-/// Makes sure the global and its poll task exist (called by every window when it opens).
-pub(crate) fn init(cx: &mut App) {
-    if cx.has_global::<Operations>() {
-        return;
-    }
+/// Makes the global and its poll task; called once by the start.
+pub(crate) fn install(cx: &mut App) {
     let (ops, mut rx) = Operations::new(filemar_platform::current().path_case());
     cx.set_global(ops);
     cx.spawn(async move |cx| {
@@ -114,7 +111,6 @@ pub(crate) fn start_transfer(
     match JobSpec::transfer(kind, sources, target) {
         Some(spec) => start_job(spec, conflict, origin, cx),
         None => {
-            init(cx);
             let text = t("common.not_on_this_computer").to_owned();
             cx.update_global::<Operations, _>(|ops, _| ops.refuse(origin, text));
         }
@@ -123,7 +119,6 @@ pub(crate) fn start_transfer(
 
 /// Starts `spec` on the undo stack of window `origin`; `conflict` answers its conflicts.
 pub(crate) fn start_job(spec: JobSpec, conflict: ConflictPolicy, origin: &WindowId, cx: &mut App) {
-    init(cx);
     let mounts = crate::app_state::discovery::current_volumes(cx);
     cx.update_global::<Operations, _>(|ops, _| ops.start(spec, conflict, origin, &mounts));
 }

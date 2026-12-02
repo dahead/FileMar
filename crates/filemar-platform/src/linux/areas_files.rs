@@ -28,6 +28,7 @@ impl TrashBin for LinuxPlatform {
     }
 
     fn trash(&self) -> Arc<dyn Trash> {
+        // Made on first use; one trash per system, shared by every caller.
         static TRASH: OnceLock<Arc<SystemTrash>> = OnceLock::new();
         TRASH.get_or_init(|| Arc::new(SystemTrash::new(PathCase::Sensitive, None))).clone()
     }

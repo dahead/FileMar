@@ -326,6 +326,7 @@ impl Folder {
 /// The threads that read the scan's folders: a pool of their own, so a hanging network mount blocks them and not
 /// rayon's shared pool that sorts and filters (`None`: it could not be made, folders are read one by one).
 fn read_pool() -> Option<&'static ThreadPool> {
+    // Made on first use; one pool for every scan of the process.
     static POOL: OnceLock<Option<ThreadPool>> = OnceLock::new();
     POOL.get_or_init(|| {
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(MAX_READ_THREADS));

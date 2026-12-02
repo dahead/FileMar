@@ -428,7 +428,6 @@ pub(super) fn cached_folder_icon(
     window: &Window,
     cx: &mut Context<Root>,
 ) -> Option<crate::icons::Icon> {
-    crate::icons::Icons::ensure(cx);
     let px = (size * window.scale_factor()).round() as u32;
     let weak = cx.weak_entity();
     gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
@@ -452,7 +451,6 @@ pub(super) fn cached_place_icon(
     window: &Window,
     cx: &mut Context<Root>,
 ) -> Option<crate::icons::Icon> {
-    crate::icons::Icons::ensure(cx);
     let px = (size * window.scale_factor()).round() as u32;
     let weak = cx.weak_entity();
     gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
@@ -501,7 +499,6 @@ fn cached_file_icon(
     window: &Window,
     cx: &mut Context<Root>,
 ) -> Option<crate::icons::Icon> {
-    crate::icons::Icons::ensure(cx);
     let px = (size * window.scale_factor()).round() as u32;
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     let weak = cx.weak_entity();
