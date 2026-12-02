@@ -34,7 +34,8 @@ impl Annotations {
     /// Brings every part up to date with `inputs`; each rebuilds only when its key changed.
     pub(in crate::list) fn sync(&mut self, inputs: &SyncInputs<'_>) -> Effects {
         self.cut.sync(inputs);
-        self.places_mut().sync_unreachable(inputs.core, inputs.network);
+        self.places.sync_unreachable(inputs.core, inputs.network);
+        self.places.sync_cloud(inputs.core.folder());
         let colors = &inputs.settings.folder_colors;
         if self.colors().outdated(colors.version(), inputs.places.1) {
             self.colors_mut().take(inputs.core, inputs.results.is_some(), colors, inputs.places);

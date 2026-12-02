@@ -4,10 +4,10 @@
 //! [`filemar_view::pointer`] through the list's view mouse). Only visible items are touched, so a 100k folder paints
 //! like a small one.
 
-use super::FileList;
 use super::annotations::SyncInputs;
 use super::annotations::media::shows_media;
 use super::list_info::list_info;
+use super::{Effects, FileList};
 use crate::icons::Icons;
 use crate::list::view_states::ViewStates;
 use crate::ops::clip::CutMark;
@@ -33,6 +33,18 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let _span = filemar_ui_base::trace::span("list paint");
+        self.prepare(cx);
+        self.leave_views(views, window, cx);
+        self.paint_view(views, bounds, hitbox, window, cx);
+        filemar_ui_base::trace::end("tab switch");
+        if !self.core.shown().view().is_empty() {
+            filemar_ui_base::trace::end_n("show folder", Some(self.core.shown().view().len()));
+        }
+    }
+
+    /// Brings the parts up to date for the next frame: the only place a paint changes their state (the viewport, the
+    /// pointer and the views' states in the core are the paint's own).
+    fn prepare(&mut self, cx: &mut Context<Self>) {
         self.browsing.mark_shown();
         self.reload_if_stale(cx);
         let shared = Shared::get(cx);
@@ -51,16 +63,25 @@ impl FileList {
         // A folder was colored or the tag list changed (here, in the navigation pane, another window): followed here.
         let fx = self.annotations.sync(&inputs)
             // The view changed to or from details: group or ungroup it.
-            | self.grouping.follow_mode(self.core.mode());
+            | self.grouping.follow_mode(self.core.mode())
+            | self.sync_group_types(cx);
         self.reshape(fx);
-        self.leave_views(views, window, cx);
         // A rename whose item is no longer shown ends.
         self.rename.drop_if_lost(self.core.shown().view());
-        self.paint_view(views, bounds, hitbox, window, cx);
-        filemar_ui_base::trace::end("tab switch");
-        if !self.core.shown().view().is_empty() {
-            filemar_ui_base::trace::end_n("show folder", Some(self.core.shown().view().len()));
+    }
+
+    /// Groups by type once the icon names came (details only).
+    fn sync_group_types(&mut self, cx: &mut Context<Self>) -> Effects {
+        if self.core.mode() != ModeId::DETAILS {
+            return Effects::NONE;
         }
+        Icons::ensure(cx);
+        let (stamp, exts) = (self.core.content().index_stamp(), self.core.listing().extensions().len());
+        if !self.grouping.types_stale(stamp, exts, cx.global::<Icons>().names_received()) {
+            return Effects::NONE;
+        }
+        let listing = self.core.listing();
+        cx.update_global::<Icons, _>(|icons, _| self.grouping.sync_types(listing, stamp, icons))
     }
 
     /// Paints the classic views: details, list, tiles and icons, with the rows component.
@@ -78,7 +99,7 @@ impl FileList {
         let mut cloud = false;
         let layout = match self.core.mode() {
             ModeId::DETAILS => {
-                cloud = self.annotations.places_mut().is_cloud(self.core.folder());
+                cloud = self.annotations.places().is_cloud();
                 let shown = rows::Shown {
                     cloud,
                     search: self.search_scope().is_some(),
@@ -98,13 +119,6 @@ impl FileList {
                 }
                 let classic = filemar_core::folder_view::CLASSIC.get(&self.look.views);
                 rows::arrange(&mut views.classic.header, &classic.columns, &classic.widths, shown, avail);
-                Icons::ensure(cx);
-                let (stamp, exts) = (self.core.content().index_stamp(), self.core.listing().extensions().len());
-                if self.grouping.types_stale(stamp, exts, cx.global::<Icons>().names_received()) {
-                    let listing = self.core.listing();
-                    let fx = cx.update_global::<Icons, _>(|icons, _| self.grouping.sync_types(listing, stamp, icons));
-                    self.reshape(fx);
-                }
                 Layout::details(views.classic.header.total_width(), icon, self.grouping.rows())
             }
             ModeId::LIST => Layout::list(area.size(), icon),

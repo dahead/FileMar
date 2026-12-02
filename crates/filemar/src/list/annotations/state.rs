@@ -32,7 +32,7 @@ pub(in crate::list) struct Annotations {
     /// The result a compare view shows and its checksums.
     compared: ComparedView,
     /// The place's labels, the unreachable drives and the cloud state.
-    places: PlaceItems,
+    pub(super) places: PlaceItems,
     /// The trash's entries and the real paths of the views over many folders.
     virtual_items: VirtualItems,
     /// The items' tags.
@@ -129,10 +129,6 @@ impl Annotations {
 
     pub(in crate::list) fn places(&self) -> &PlaceItems {
         &self.places
-    }
-
-    pub(in crate::list) fn places_mut(&mut self) -> &mut PlaceItems {
-        &mut self.places
     }
 
     pub(in crate::list) fn virtual_items(&self) -> &VirtualItems {

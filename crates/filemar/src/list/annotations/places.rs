@@ -54,23 +54,26 @@ impl PlaceItems {
         self.unreachable.contains(item)
     }
 
-    /// Whether `folder` lies in a cloud folder with sync attributes (Cloud Files API): the status column is shown
-    /// there (not in a Nextcloud folder on Linux, whose files carry no sync state).
-    pub(in crate::list) fn is_cloud(&mut self, folder: &Path) -> bool {
+    /// Decides again whether `folder` lies in a cloud folder with sync attributes, when the network monitor's cloud
+    /// folders changed since (work only then).
+    pub(in crate::list) fn sync_cloud(&mut self, folder: &Path) {
         // The monitor's cloud folders once it has looked (sync clients set up later included), else the ones read
         // at start.
         let net = self.net.snapshot();
         let version = if net.ready { net.cloud_version } else { 0 };
-        if let Some((cloud, v)) = self.cloud
-            && v == version
-        {
-            return cloud;
+        if self.cloud.is_some_and(|(_, v)| v == version) {
+            return;
         }
-        let Some(locations) = (if net.ready { Some(&net.cloud) } else { self.locations.get() }) else { return false };
+        let Some(locations) = (if net.ready { Some(&net.cloud) } else { self.locations.get() }) else { return };
         let case = filemar_platform::current().path_case();
         let cloud = locations.iter().any(|l| l.sync_state && case.is_under(folder, &l.path));
         self.cloud = Some((cloud, version));
-        cloud
+    }
+
+    /// Whether the folder lies in a cloud folder with sync attributes (Cloud Files API): the status column is shown
+    /// there (not in a Nextcloud folder on Linux, whose files carry no sync state).
+    pub(in crate::list) fn is_cloud(&self) -> bool {
+        self.cloud.is_some_and(|(cloud, _)| cloud)
     }
 
     /// The list goes to another folder: whether it is in a cloud folder is decided again.
