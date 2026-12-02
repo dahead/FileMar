@@ -2,8 +2,8 @@
 //! from `pan` (the world point at the area's top left corner) at `zoom`. The camera knows neither the map nor the
 //! view: each move gets the map's area on screen and the map's extent in world coordinates ([`super::geo`]).
 
+use crate::model::Orientation;
 use crate::theme as tm;
-use filemar_scenes::metro::Orientation;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::{ScrollDelta, ScrollWheelEvent};
 

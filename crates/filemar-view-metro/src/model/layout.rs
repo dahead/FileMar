@@ -16,10 +16,10 @@ use filemar_fs::tree::{NONE, Tree};
 use std::ops::Range;
 
 /// No line color: the top station, and the "+n" station of the top.
-pub const NO_LINE: u32 = u32::MAX;
+pub(crate) const NO_LINE: u32 = u32::MAX;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StationKind {
+pub(crate) enum StationKind {
     /// The map's top folder.
     Top,
     /// A folder on a line.
@@ -28,13 +28,13 @@ pub enum StationKind {
 
 /// The side of a station its label stands on: before it (left, in left to right above) or after it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Side {
+pub(crate) enum Side {
     Before,
     After,
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Station {
+pub(crate) struct Station {
     /// The folder's node in the tree.
     pub node: u32,
     /// The parent station (`NONE`: the top).
@@ -55,12 +55,12 @@ pub struct Station {
 }
 
 impl Station {
-    pub fn children(&self) -> Range<u32> {
+    pub(crate) fn children(&self) -> Range<u32> {
         self.first..self.first + self.count
     }
 
     /// The radius of the station's circle.
-    pub fn radius(&self, m: &Metrics) -> f32 {
+    pub(crate) fn radius(&self, m: &Metrics) -> f32 {
         match self.kind {
             StationKind::Top => m.top_radius,
             StationKind::Stop => m.stop_radius,
@@ -71,19 +71,19 @@ impl Station {
 /// The laid out map: stations in breadth-first order (children after their parent, consecutive), the depth of
 /// every level and the breadth of everything (labels included, except the top's).
 #[derive(Clone, Debug, Default)]
-pub struct Map {
+pub(crate) struct Map {
     pub stations: Vec<Station>,
     pub levels: Vec<f32>,
     pub breadth: (f32, f32),
 }
 
 impl Map {
-    pub fn depth(&self) -> f32 {
+    pub(crate) fn depth(&self) -> f32 {
         self.levels.last().copied().unwrap_or(0.0)
     }
 
     /// The station of tree node `node`, if shown.
-    pub fn station_of(&self, node: u32) -> Option<u32> {
+    pub(crate) fn station_of(&self, node: u32) -> Option<u32> {
         self.stations.iter().position(|s| s.node == node).map(|s| s as u32)
     }
 }
@@ -91,7 +91,7 @@ impl Map {
 /// Lays out the route map of the tree's folders below node 0, with "YOU" at node `here` (if read) and the folders
 /// `unfolded` showing all their subfolders. `labels` are the label widths per node (already as short as they will
 /// be drawn).
-pub fn layout(
+pub(crate) fn layout(
     tree: &Tree,
     labels: &[f32],
     here: Option<u32>,

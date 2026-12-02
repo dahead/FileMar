@@ -8,11 +8,11 @@
 //! order (down each line before the next one).
 
 use super::node_of;
+use crate::model::Map;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::tags::{self, TagMask};
 use filemar_fs::listing::TextFilter;
 use filemar_fs::tree::{NONE, Node, Tree};
-use filemar_scenes::metro::Map;
 use filemar_view::node_tags::NodeTags;
 use filemar_view::view_cx::ViewMut;
 use std::collections::{HashMap, HashSet};

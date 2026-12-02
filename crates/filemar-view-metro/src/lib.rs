@@ -1,17 +1,17 @@
-//! The metro map view of the list (`MODE`, layout in core `metro`): the folder tree as a transit network
+//! The metro map view of the list (`MODE`, its layout in the UI-free [`model`]): the folder tree as a transit network
 //! map. The tab's folder becomes the map's top station (the anchor) when the view comes in; browsing to a folder below
 //! it (as deep as it was read) keeps the top, the map then shows the way there with the "YOU" tag, browsing anywhere
 //! else (also to the anchor's parent) makes that folder the new top. The anchor's subtree is read on a worker
-//! ([`scan`]); server folders, search results and virtual folders show only their subfolders from the list.
-//! [`paint`] draws a frame, [`input`] handles the mouse
-//! (a click selects a station or unfolds a "+n", the wheel scrolls, Shift+wheel sideways, Ctrl+wheel zooms around
-//! the pointer, dragging pans, a double click on a station goes there, a middle click opens it in a new tab),
-//! [`keys`] the keyboard, [`pick`] what a station stands for (a list item or a picked scanned folder), its tooltip
-//! and folding, [`travel`] the stations gliding and "YOU" travelling when the map changes its layout, [`board`] the
-//! departures board with the tab's items beside the map, [`states`] the stations' states (cut, folder colors, tags)
-//! and the search, [`live`] the watcher's changes and new scans of the same map [`Metro`] only composes these parts
-//! and routes the view's calls to them: [`plan`] (the layout), [`camera`] (where it lies on screen), [`geo`] (the
-//! frame's geometry over both), [`travel`], the stations' items and picks, [`board`], [`states`] and the scan slot.
+//! ([`scan`]); server folders, search results and virtual folders show only their subfolders from the list. [`paint`]
+//! draws a frame, [`input`] handles the mouse (a click selects a station or unfolds a "+n", the wheel scrolls,
+//! Shift+wheel sideways, Ctrl+wheel zooms around the pointer, dragging pans, a double click on a station goes there, a
+//! middle click opens it in a new tab), [`keys`] the keyboard, [`pick`] what a station stands for (a list item or a
+//! picked scanned folder), its tooltip and folding, [`travel`] the stations gliding and "YOU" travelling when the map
+//! changes its layout, [`board`] the departures board with the tab's items beside the map, [`states`] the stations'
+//! states (cut, folder colors, tags) and the search, [`live`] the watcher's changes and new scans of the same map
+//! [`Metro`] only composes these parts and routes the view's calls to them: [`plan`] (the layout), [`camera`] (where it
+//! lies on screen), [`geo`] (the frame's geometry over both), [`travel`], the stations' items and picks, [`board`],
+//! [`states`] and the scan slot.
 
 mod board;
 mod camera;
@@ -20,6 +20,7 @@ mod input;
 mod keys;
 mod list_view;
 mod live;
+mod model;
 mod paint;
 mod pick;
 mod plan;

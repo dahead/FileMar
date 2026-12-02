@@ -4,7 +4,7 @@
 //! folder filled orange with a soft halo under an orange "YOU" tag. The departures board beside the map lists the
 //! tab's items under a dark title band with warm yellow letters, like a station's board.
 
-use filemar_scenes::metro::Metrics;
+use crate::model::Metrics;
 use filemar_ui_base::theme::{Palette, mix};
 use gpui::Rgba;
 
@@ -182,7 +182,7 @@ impl MetroColors {
 
     /// The color of line `line` (repeating after the palette's end; the ink without a line).
     pub(crate) fn line(&self, line: u32) -> Rgba {
-        if line == filemar_scenes::metro::NO_LINE {
+        if line == crate::model::NO_LINE {
             return self.ink;
         }
         match line as usize % LINES.len() {

@@ -5,9 +5,9 @@
 use super::camera::Camera;
 use super::plan::Plan;
 use super::travel::Travel;
+use crate::model::{Orientation, StationKind};
 use crate::theme as tm;
 use filemar_fs::tree::NONE;
-use filemar_scenes::metro::{Orientation, StationKind};
 use filemar_ui_base::geom::{Rect, V2, v2};
 
 #[derive(Clone, Copy)]

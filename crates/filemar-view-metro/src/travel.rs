@@ -6,8 +6,8 @@
 //! Nothing moves while idle.
 
 use super::geo::Geo;
+use crate::model::Map;
 use filemar_fs::tree::{NONE, Tree};
-use filemar_scenes::metro::Map;
 use filemar_ui_base::geom::V2;
 
 /// A point of the way "YOU" travels: a station of the new map, or the place (layout coordinates) of a folder the

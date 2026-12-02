@@ -3,7 +3,7 @@
 /// How the map lies on screen: depth to the right (the default: siblings stack like rows), or downwards (like a
 /// metro map hanging from its top station).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Orientation {
+pub(crate) enum Orientation {
     #[default]
     LeftRight,
     TopDown,
@@ -11,7 +11,7 @@ pub enum Orientation {
 
 /// Sizes the layout works with (pixels at zoom 1).
 #[derive(Clone, Copy, Debug)]
-pub struct Metrics {
+pub(crate) struct Metrics {
     /// Distance between the top and the first level, and between two deeper levels.
     pub top_gap: f32,
     pub level_gap: f32,
