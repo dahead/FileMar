@@ -61,7 +61,6 @@ fn main() {
     // Before anything else (single thread): a program started after an update tells the old one that it runs.
     filemar_core::update::confirm_start();
     let launched = std::time::Instant::now();
-    app::views::install();
     allocator::configure();
     filemar_ui_base::trace::init(launched);
     filemar_platform::log_to(filemar_ui_base::trace::PlatformLog);
@@ -70,7 +69,7 @@ fn main() {
     let config_dir = filemar_core::store::config_dir();
     // Small files read once before the window exists; everything later stays off the UI thread.
     let (mut settings, settings_report) = Settings::load(&config_dir, platform.path_case());
-    settings.list.map_modes(|mode| filemar_view::registry::registry().known(mode));
+    settings.list.map_modes(|mode| crate::app::views::registry().known(mode));
     filemar_ui_base::trace::load_report("settings", &settings_report);
     for field in &settings_report.unusable {
         filemar_ui_base::trace::mark(&format!("settings: entries without a name left out of {field}"));

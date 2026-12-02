@@ -8,8 +8,8 @@
 
 use super::FileList;
 use super::view_states::ViewStates;
+use crate::app::views::registry;
 use filemar_core::settings::ModeId;
-use filemar_view::registry::registry;
 use filemar_view::view_cmd::ViewCmd;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewEnvelope;

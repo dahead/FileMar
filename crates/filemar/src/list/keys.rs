@@ -17,7 +17,7 @@ impl FileList {
     /// Type-ahead took a key in a view that marks what it collects (the landscape's beams, the timeline's light, the
     /// metro map's faded stations): the marks go out with it, so a frame is asked for when it expires.
     pub(in crate::list) fn type_ahead_typed(&self, cx: &mut Context<Self>) {
-        if !filemar_view::registry::registry().marks_type_ahead(self.core.mode()) {
+        if !crate::app::views::registry().marks_type_ahead(self.core.mode()) {
             return;
         }
         cx.notify();

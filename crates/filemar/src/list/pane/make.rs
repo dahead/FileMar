@@ -48,7 +48,7 @@ impl ListPane {
                 });
             })
             .detach();
-            let views = ViewStates::new(filemar_view::registry::registry());
+            let views = ViewStates::new(crate::app::views::registry());
             let mut pane = ListPane { list, views, view_msgs, _pump: pump };
             setup(&mut pane, cx);
             pane

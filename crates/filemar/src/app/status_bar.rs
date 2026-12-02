@@ -5,6 +5,7 @@
 
 use super::dialog;
 use super::part::{CommandTarget, WinCx, WinRead};
+use crate::app::views::registry;
 use crate::commands::{Cmd, Command};
 use crate::list::ListPane;
 use crate::prefs::Page;
@@ -14,7 +15,6 @@ use crate::widgets::Tooltip;
 use filemar_core::settings::ModeId;
 use filemar_i18n::{t, tf};
 use filemar_ui_base::theme::{Palette, metrics as m};
-use filemar_view::registry::registry;
 use gpui::{
     AnyElement, App, Div, Entity, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Stateful,
     StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,

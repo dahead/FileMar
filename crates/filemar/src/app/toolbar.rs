@@ -72,7 +72,7 @@ pub(super) const GROUP_MENU: &[Option<Cmd>] = &[
 /// The View button: exactly the start of the menu bar's View menu (the views' modes from the registry, then
 /// [`VIEW_MENU_REST`]), whose further entries only the menu has.
 pub(super) static VIEW_MENU: LazyLock<Vec<Option<Cmd>>> = LazyLock::new(|| {
-    let modes = filemar_view::registry::registry().modes().map(|m| Some(Cmd::View(m.mode)));
+    let modes = crate::app::views::registry().modes().map(|m| Some(Cmd::View(m.mode)));
     modes.chain(VIEW_MENU_REST.iter().copied()).collect()
 });
 /// The View button after the views' modes.

@@ -57,7 +57,7 @@ fn table(cx: &App) -> &Table {
 /// is stored under the key its spec gives (`FsnPrune`, `PlatDrop(true)`).
 pub(crate) fn id(cmd: Cmd) -> String {
     match cmd {
-        Cmd::ForView(vc) => match filemar_view::registry::registry().command(vc) {
+        Cmd::ForView(vc) => match crate::app::views::registry().command(vc) {
             Some(spec) => spec.key.to_owned(),
             None => format!("{cmd:?}"),
         },

@@ -5,13 +5,14 @@
 //! keeps the list's look aside and takes it back when it leaves the preset.
 
 use super::{FileList, ListEvent};
+use crate::app::views::registry;
 use crate::app_state::settings_store::SettingsStore;
 use crate::list::view_states::ViewStates;
 use filemar_core::folder_view::{CLASSIC, ClassicLook, Look};
 use filemar_core::settings::{Column, ModeId};
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::listing::{SortKey, SortOrder};
-use filemar_view::registry::{DeepUse, registry};
+use filemar_view::registry::DeepUse;
 use gpui::Context;
 use std::sync::Arc;
 

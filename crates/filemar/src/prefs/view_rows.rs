@@ -3,8 +3,8 @@
 
 use super::dialog::SettingsDialog;
 use super::rows::Rows;
+use crate::app::views::registry;
 use filemar_core::settings::Settings;
-use filemar_view::registry::registry;
 use filemar_view::settings_rows::{SetChoice, SetToggle, SettingsRows};
 use gpui::Context;
 

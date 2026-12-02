@@ -118,7 +118,7 @@ impl FileList {
         let defaults = settings.list.default_look();
         FileList {
             core: filemar_view::core::ListCore::new(
-                filemar_view::registry::registry().known(defaults.view),
+                crate::app::views::registry().known(defaults.view),
                 defaults.sort,
                 settings.list.show_hidden,
                 settings.list.folder_placement,

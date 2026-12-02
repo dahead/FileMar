@@ -73,7 +73,7 @@ impl MenuBuilder<'_> {
     /// The views' commands for context menu place `slot`, in registry order; those of one submenu as that submenu.
     fn view_entries(&mut self, group: u8, slot: ContextSlot) {
         let mut submenus: Vec<&'static str> = Vec::new();
-        for spec in filemar_view::registry::registry().commands().filter(|c| c.context.contains(&slot)) {
+        for spec in crate::app::views::registry().commands().filter(|c| c.context.contains(&slot)) {
             match spec.submenu {
                 Some(name) if !submenus.contains(&name) => {
                     submenus.push(name);

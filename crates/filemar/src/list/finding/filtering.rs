@@ -192,7 +192,7 @@ impl FileList {
 
     /// Whether the shown view keeps every item and marks the filter's matches itself (the FSN view's beams).
     pub(in crate::list) fn filter_marked(&self) -> bool {
-        filemar_view::registry::registry().filter_marks(self.core.mode())
+        crate::app::views::registry().filter_marks(self.core.mode())
     }
 
     /// The compiled filter for [`FileList::rebuild_view`]; `None` passes everything. The FSN view leaves the

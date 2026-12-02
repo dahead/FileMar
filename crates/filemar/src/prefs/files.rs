@@ -78,7 +78,7 @@ pub(crate) fn files(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>
 pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.view"));
     let views: Vec<_> =
-        filemar_view::registry::registry().modes().map(|m| (m.mode, Command::get(Cmd::View(m.mode)).text())).collect();
+        crate::app::views::registry().modes().map(|m| (m.mode, Command::get(Cmd::View(m.mode)).text())).collect();
     r.choice(
         t("prefs.default_view"),
         t("prefs.default_view_help"),

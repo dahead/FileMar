@@ -223,7 +223,7 @@ impl Command {
             (Menu::File, 1..=3) => self.id != Cmd::RestartAsAdmin,
             (Menu::Edit, 1..=5) => self.id != Cmd::ClearShelf,
             _ => match self.id {
-                Cmd::ForView(vc) => filemar_view::registry::registry().command(vc).is_some_and(|c| c.on_items),
+                Cmd::ForView(vc) => crate::app::views::registry().command(vc).is_some_and(|c| c.on_items),
                 _ => false,
             },
         }
@@ -233,10 +233,10 @@ impl Command {
 /// The commands in menu order: the table before the views' modes, the modes of the registered views
 /// (`filemar_view::registry`), the table after them.
 pub(crate) static COMMANDS: LazyLock<Vec<Command>> = LazyLock::new(|| {
-    let modes = filemar_view::registry::registry()
+    let modes = crate::app::views::registry()
         .modes()
         .map(|m| part(command(Cmd::View(m.mode), View, 0, m.submenu, m.label, None, true), m.part).by(Owner::List));
-    let commands = filemar_view::registry::registry().commands().map(view_command);
+    let commands = crate::app::views::registry().commands().map(view_command);
     let after_commands = AFTER_VIEW_COMMANDS.iter().copied();
     BEFORE_VIEWS
         .iter()
@@ -490,7 +490,7 @@ const fn k(modifiers: Modifiers, key: Key) -> KeyboardShortcut {
 pub(crate) static ALIASES: LazyLock<Vec<(Cmd, KeyboardShortcut)>> = LazyLock::new(|| {
     // The views' first: F3 goes to the FSN view's next match while it has one, else to the filter (as in the
     // browsers' find bar).
-    let views = filemar_view::registry::registry()
+    let views = crate::app::views::registry()
         .commands()
         .flat_map(|c| c.aliases.iter().map(move |&alias| (Cmd::ForView(c.cmd), alias)));
     views.chain(WINDOW_ALIASES.iter().copied()).collect()

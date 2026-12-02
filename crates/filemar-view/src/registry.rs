@@ -11,7 +11,6 @@ use filemar_core::settings::ModeId;
 use std::any::TypeId;
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::OnceLock;
 
 /// One mode of a view as the View menu shows it.
 pub struct ModeSpec {
@@ -133,20 +132,6 @@ impl ViewRegistry {
     }
 }
 
-/// The registry of the process, installed once at the start ([`install`]): a process-wide static because the command
-/// table and the settings read the modes without a context, as `filemar_platform::current()` is read.
-static REGISTRY: OnceLock<&'static ViewRegistry> = OnceLock::new();
-
-/// Installs the views of the process; called once, before any window opens.
-pub fn install(registry: &'static ViewRegistry) {
-    let _ = REGISTRY.set(registry);
-}
-
-/// The views of the process. Panics before [`install`]: the start installs them before anything reads them.
-pub fn registry() -> &'static ViewRegistry {
-    REGISTRY.get().expect("the views are installed at the start")
-}
-
 /// A new state of view type `T` ([`ViewSpec::make`]).
 pub fn make_of<T: ListView + Default + 'static>() -> Box<dyn ListView> {
     Box::<T>::default()
@@ -162,19 +147,21 @@ pub fn empty_of<T: ListView + Default + 'static>() -> &'static dyn ListView {
 /// The views' states of one list, by registry position: made on first use, so a tab that never showed a view holds
 /// none of its state, and a view that was left keeps its state (switching back needs no new scan).
 pub struct ViewSlots {
+    /// The views the slots are for, by position.
+    registry: &'static ViewRegistry,
     slots: Vec<Option<Box<dyn ListView>>>,
     /// The views left since the last paint, one bit per registry position.
     left: u64,
 }
 
 impl ViewSlots {
-    pub fn new(registry: &ViewRegistry) -> Self {
-        Self { slots: registry.specs().iter().map(|_| None).collect(), left: 0 }
+    pub fn new(registry: &'static ViewRegistry) -> Self {
+        Self { registry, slots: registry.specs().iter().map(|_| None).collect(), left: 0 }
     }
 
     /// The state of view `ix`, made if it was not.
     pub fn view_mut(&mut self, ix: usize) -> &mut dyn ListView {
-        &mut **self.slots[ix].get_or_insert_with(|| (registry().specs()[ix].make)())
+        &mut **self.slots[ix].get_or_insert_with(|| (self.registry.specs()[ix].make)())
     }
 
     /// The state of view `ix` if it was made.
@@ -186,7 +173,7 @@ impl ViewSlots {
     pub fn view(&self, ix: usize) -> &dyn ListView {
         match self.slots[ix].as_deref() {
             Some(view) => view,
-            None => (registry().specs()[ix].empty)(),
+            None => (self.registry.specs()[ix].empty)(),
         }
     }
 

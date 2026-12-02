@@ -50,7 +50,7 @@ pub(super) struct ViewStates {
 }
 
 impl ViewStates {
-    pub(super) fn new(registry: &ViewRegistry) -> Self {
+    pub(super) fn new(registry: &'static ViewRegistry) -> Self {
         let classic_ix = registry.index_of_id(CLASSIC.id).expect("the classic views are registered");
         Self { classic: ClassicState::default(), classic_ix, slots: ViewSlots::new(registry) }
     }
