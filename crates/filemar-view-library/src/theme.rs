@@ -2,8 +2,8 @@
 //! books in the hues of their file class (as in the landscape), a little lighter or darker from book to book so
 //! neighbors stand apart, folders as boxes in Explorer's folder yellow or their folder color, brass name plates.
 
+use crate::model::Volume;
 use filemar_fs::tree::FileClass;
-use filemar_scenes::library::Volume;
 use filemar_ui_base::theme::{Palette, mix};
 use filemar_view::class_color::class_colors;
 use gpui::{Rgba, hsla};
@@ -74,7 +74,7 @@ pub(crate) fn height(volume: Volume, shade: f32) -> f32 {
 
 /// A volume's width on the shelf: a book's spine by its file's size, a carton wider, e-books and boxes fixed.
 pub(crate) fn width(volume: Volume, size: u64) -> f32 {
-    let spine = filemar_scenes::library::spine(size, SPINE_MIN, SPINE_MAX);
+    let spine = crate::model::spine(size, SPINE_MIN, SPINE_MAX);
     match volume {
         Volume::Paperback | Volume::Tall => spine,
         Volume::Carton => (spine * CARTON_WIDEN).max(CARTON_MIN),

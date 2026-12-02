@@ -5,7 +5,6 @@
 
 pub mod calendar;
 pub mod fps;
-pub mod library;
 pub mod metro;
 pub mod plat;
 pub mod scape;

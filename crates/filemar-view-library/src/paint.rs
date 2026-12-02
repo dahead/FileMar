@@ -7,11 +7,11 @@
 use super::Library;
 use super::layout::shade_of;
 use super::{Hit, ShelfState, Spot};
+use crate::model::Volume;
 use crate::theme::{self as ts, LibraryColors};
 use filemar_fs::path::LocalPath;
 use filemar_fs::tree::FileClass;
 use filemar_i18n::t;
-use filemar_scenes::library::Volume;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::mix;

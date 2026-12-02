@@ -1,4 +1,4 @@
-//! The library view (`MODE`, core `library`): the folder as a bookcase that scrolls down. Its own
+//! The library view (`MODE`, its UI-free [`model`]): the folder as a bookcase that scrolls down. Its own
 //! files are the books of the first shelf (as many boards as they need), each subfolder is a shelf of its own with
 //! a brass plate naming it and at most one shelf width of books, then a "+N more" end piece; folders inside a
 //! subfolder stand as closed boxes at its end. A book's spine is as thick as the logarithm of its size, its height
@@ -12,16 +12,17 @@
 mod input;
 mod layout;
 mod list_view;
+mod model;
 mod paint;
 mod pick;
 mod read;
 mod shelves;
 mod theme;
 
+use crate::model::Volume;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::LocalPath;
-use filemar_scenes::library::Volume;
 use filemar_ui_base::geom::Rect;
 use filemar_view::built::{Built, ViewStamp};
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};

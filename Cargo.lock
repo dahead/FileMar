@@ -2286,7 +2286,6 @@ dependencies = [
  "filemar-fs",
  "filemar-i18n",
  "filemar-platform",
- "filemar-scenes",
  "filemar-ui-base",
  "filemar-view",
  "gpui",

@@ -1,14 +1,14 @@
 //! Where everything stands. The bookcase is a column of boards of one height: first the boards of the folder's own
-//! items (their volumes broken into rows of the shelf's width, [`core rows`](filemar_scenes::library::rows)), then
+//! items (their volumes broken into rows of the shelf's width, [`rows`](crate::model::rows)), then
 //! one board per subfolder. A board's name plate stands left of its volumes (only on a shelf's first board); a
 //! subfolder's board holds as many volumes as one width takes and an end piece for the rest
-//! ([`fill`](filemar_scenes::library::fill)). Only the boards in view are laid out, each frame.
+//! ([`fill`](crate::model::fill)). Only the boards in view are laid out, each frame.
 
 use super::Library;
 use super::{Hit, Spot};
+use crate::model::{Volume, fill, rows};
 use crate::theme as ts;
 use filemar_fs::listing::ItemIx;
-use filemar_scenes::library::{Volume, fill, rows};
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 

@@ -6,11 +6,11 @@
 //! [`ts::KEPT`] read shelves, the ones seen longest ago are dropped. Books selected on a shelf that are gone when it
 //! is read again leave the selection.
 
+use crate::model::{Shelf, read_shelf};
 use crate::theme as ts;
 use filemar_core::folder_colors::{FolderColors, Rgb};
 use filemar_fs::control::Control;
 use filemar_fs::listing::{ItemIx, SortOrder};
-use filemar_scenes::library::{Shelf, read_shelf};
 use filemar_view::view_cx::ViewMut;
 use std::collections::HashMap;
 use std::ffi::OsString;
