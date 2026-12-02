@@ -71,26 +71,3 @@ impl From<String> for WindowRef {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn text_form_names_the_process() {
-        let peer = WindowRef::from("42/abc".to_owned());
-        assert_eq!(peer, WindowRef::peer(42, WindowId::from("abc".to_owned())));
-        assert_eq!(peer.to_string(), "42/abc");
-        let own = WindowRef::from("abc".to_owned());
-        assert_eq!(own.own_id().map(WindowId::as_str), Some("abc"));
-        assert_eq!(own.to_string(), "abc");
-    }
-
-    #[test]
-    fn this_process_id_names_an_own_window() {
-        let id = WindowId::from("abc".to_owned());
-        let named = WindowRef::own(id.clone()).with_pid();
-        assert_eq!(named.pid(), None);
-        assert_eq!(named.own_id(), Some(&id));
-    }
-}

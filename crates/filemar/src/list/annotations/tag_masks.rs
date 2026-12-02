@@ -88,13 +88,6 @@ impl TagMasks {
         if self.values.is_empty() || self.key != stamp { 0 } else { self.values.get(&item).map_or(0, |t| t.mask) }
     }
 
-    /// Masks of `items` read for `key`.
-    #[cfg(test)]
-    pub(in crate::list) fn for_test(key: IndexStamp, items: &[(ItemIx, TagMask)]) -> Self {
-        let values = items.iter().map(|&(i, mask)| (i, Tagged { mask, value: "".into() })).collect();
-        TagMasks { key, values, ..TagMasks::default() }
-    }
-
     /// Colors of the tag list positions.
     pub(in crate::list) fn colors(&self) -> &[Rgba] {
         &self.colors

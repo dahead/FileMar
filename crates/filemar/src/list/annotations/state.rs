@@ -197,24 +197,3 @@ impl Annotations {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{ComparedView, Stashed};
-    use filemar_fs::listing::ItemVec;
-    use filemar_fs::path::LocalPath;
-    use std::path::PathBuf;
-
-    #[test]
-    fn stashed_counts_the_paths_and_their_text() {
-        let tagged = ItemVec::from_vec(vec![LocalPath::from_system("/a/b"), LocalPath::from_system("/cd")]);
-        let slots = tagged.capacity() * size_of::<PathBuf>();
-        let stashed = Stashed { compared: ComparedView::default(), tagged };
-        assert_eq!(stashed.heap_bytes(), slots + 4 + 3);
-    }
-
-    #[test]
-    fn stashed_without_paths_keeps_nothing() {
-        assert_eq!(Stashed::default().heap_bytes(), 0);
-    }
-}

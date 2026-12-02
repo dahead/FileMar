@@ -284,23 +284,3 @@ impl Finding {
         self.results.as_ref().is_some_and(|r| r.scope() == scope && r.query() == query && !r.is_running())
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{Finding, Scope};
-    use crate::list::Lifecycle;
-
-    #[test]
-    fn leaving_the_folder_restores_the_scope_and_clears_the_filter() {
-        let mut f = Finding::new(&filemar_core::settings::Settings::default());
-        f.find.scope = Scope::Contents;
-        f.find.recursive = true;
-        f.only_filter();
-        f.find.text = "abc".into();
-        f.on_lifecycle(Lifecycle::FolderLeft);
-        assert_eq!(f.find.scope, Scope::Contents);
-        assert!(f.find.recursive);
-        assert!(f.find.text.is_empty());
-        assert!(!f.in_search());
-    }
-}

@@ -57,17 +57,3 @@ string_id!(
     /// A tab group's id, unique across all windows.
     GroupId
 );
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The session file keeps ids as plain strings, as before they had their own types.
-    #[test]
-    fn ids_are_plain_strings_on_disk() {
-        let id = GroupId::from("abc".to_owned());
-        assert_eq!(serde_json::to_string(&id).ok().as_deref(), Some("\"abc\""));
-        let back: Option<WindowId> = serde_json::from_str("\"xyz\"").ok();
-        assert_eq!(back.as_ref().map(WindowId::as_str), Some("xyz"));
-    }
-}

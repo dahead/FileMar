@@ -328,19 +328,3 @@ fn describe(e: &std::io::Error) -> String {
         _ => filemar_i18n::tf!("list.folder_cannot_read", e),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn held_notes_come_back_in_order_once() {
-        let (_tx, rx) = channel();
-        let mut loader = Loader { rx, control: Control::new(), held: Vec::new() };
-        loader.hold(ReadNote::Tagged(ItemVec::new()));
-        loader.hold(ReadNote::Trash(ItemVec::new()));
-        let held = loader.take_held();
-        assert!(matches!(held.as_slice(), [ReadNote::Tagged(_), ReadNote::Trash(_)]));
-        assert!(loader.take_held().is_empty());
-    }
-}

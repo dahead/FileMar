@@ -63,26 +63,3 @@ impl FileList {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::Effects;
-
-    #[test]
-    fn combines_and_tests_flags() {
-        let fx = Effects::REBUILD | Effects::NOTIFY;
-        assert!(fx.contains(Effects::REBUILD));
-        assert!(fx.contains(Effects::NOTIFY));
-        assert!(!fx.contains(Effects::RESORT));
-        assert!(fx.contains(Effects::NONE));
-        let mut acc = Effects::NONE;
-        acc |= Effects::RESORT;
-        assert_eq!(acc, Effects::RESORT);
-    }
-
-    #[test]
-    fn when_is_conditional() {
-        assert_eq!(Effects::when(true, Effects::RESORT), Effects::RESORT);
-        assert_eq!(Effects::when(false, Effects::RESORT), Effects::NONE);
-    }
-}

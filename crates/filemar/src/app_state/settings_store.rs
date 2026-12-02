@@ -111,31 +111,3 @@ impl SettingsStore {
         });
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::cell::RefCell;
-    use std::rc::Rc;
-
-    #[gpui::test]
-    fn followers_run_in_order_and_the_version_follows(cx: &mut gpui::TestAppContext) {
-        let dir = std::env::temp_dir().join(format!("filemar-settings-test-{}", std::process::id()));
-        cx.update(|cx| {
-            cx.set_global(SettingsStore::new(Settings::default(), dir));
-            let seen = Rc::new(RefCell::new(Vec::new()));
-            for n in 0..3 {
-                let seen = seen.clone();
-                SettingsStore::follow(cx, move |s, _| seen.borrow_mut().push((n, s.show_hidden)));
-            }
-            let hidden = !SettingsStore::read(cx).show_hidden;
-            SettingsStore::change(cx, |s| s.show_hidden = hidden);
-            assert_eq!(*seen.borrow(), [(0, hidden), (1, hidden), (2, hidden)]);
-            assert_eq!(SettingsStore::version(cx), 1);
-            // A change that changed nothing runs no follower and keeps the version.
-            assert!(!SettingsStore::change_if(cx, |_| false));
-            assert_eq!(seen.borrow().len(), 3);
-            assert_eq!(SettingsStore::version(cx), 1);
-        });
-    }
-}

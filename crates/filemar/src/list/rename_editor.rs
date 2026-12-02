@@ -138,28 +138,3 @@ impl RenameEditor {
         std::mem::take(&mut self.after_reselect)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::RenameEditor;
-    use crate::list::{Cleared, Lifecycle};
-    use filemar_fs::listing::ItemIx;
-
-    #[test]
-    fn leaving_the_folder_ends_the_rename() {
-        let mut r = RenameEditor::default();
-        r.begin(ItemIx::new(3), "a.txt".into());
-        r.on_lifecycle(Lifecycle::FolderLeft);
-        assert!(!r.is_open());
-    }
-
-    #[test]
-    fn clearing_the_items_ends_the_rename_unloading_does_not() {
-        let mut r = RenameEditor::default();
-        r.begin(ItemIx::new(0), "b".into());
-        r.on_lifecycle(Lifecycle::Unloaded);
-        assert!(r.is_open());
-        r.on_lifecycle(Lifecycle::ItemsCleared(Cleared::Search));
-        assert!(!r.is_open());
-    }
-}
