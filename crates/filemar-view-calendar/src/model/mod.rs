@@ -11,10 +11,10 @@ mod patch;
 mod scan;
 mod table;
 
-pub use days::{
+pub(crate) use days::{
     Day, add_months, cell as day_cell, date as day_date, day_at, month_span, of_date as day_of_date,
     of_time as day_of_time, start as day_start, weeks as weeks_of_year, year as day_year, year_span,
 };
-pub use patch::patch_root;
-pub use scan::{scan, scan_range};
-pub use table::{DateKind, FileRow, Table, dates_of};
+pub(crate) use patch::patch_root;
+pub(crate) use scan::{scan, scan_range};
+pub(crate) use table::{DateKind, Table, dates_of};

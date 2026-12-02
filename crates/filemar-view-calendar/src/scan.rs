@@ -1,18 +1,17 @@
-//! The calendar's scans on workers (core `calendar::scan`): every file below the root counted by its days, with
-//! running totals about five times a second for the status bar. Started when the root changes or the list is
-//! refreshed, cancelled when another starts. A change the watcher saw in the shown folder is patched in on a worker
-//! from the list's items (core `calendar::patch`, walking only new subfolders); deeper changes wait for a refresh.
-//! A table that could not keep every file is walked again instead, and reads the files of the selected days with a
-//! scan of their own. A folder that is not scanned (a server folder,
-//! search results, a virtual folder) gets a table of the list's items once it is read.
+//! The calendar's scans on workers (`model::scan`): every file below the root counted by its days, with running totals
+//! about five times a second for the status bar. Started when the root changes or the list is refreshed, cancelled when
+//! another starts. A change the watcher saw in the shown folder is patched in on a worker from the list's items
+//! (`model::patch`, walking only new subfolders); deeper changes wait for a refresh. A table that could not keep every
+//! file is walked again instead, and reads the files of the selected days with a scan of their own. A folder that is
+//! not scanned (a server folder, search results, a virtual folder) gets a table of the list's items once it is read.
 
 use super::Calendar;
 use super::RangeKey;
+use crate::model::{self, Table};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ATTR_REPARSE;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::usage::ScanProgress;
-use filemar_scenes::calendar::{self, Table};
 use filemar_view::scan_job::{ScanJob, Source};
 use filemar_view::view_cx::ViewMut;
 use std::path::Path;
@@ -91,7 +90,7 @@ impl Calendar {
                 vcx.core.shown().view().iter().copied().filter(|&i| !listing.item(i).is_dir()).collect();
             let items = files.iter().map(|&i| {
                 let it = &listing[i];
-                (listing.os_name(i), it.size, calendar::dates_of(it.modified, it.created, listing.accessed(i)))
+                (listing.os_name(i), it.size, model::dates_of(it.modified, it.created, listing.accessed(i)))
             });
             let table = Table::flat(root, items);
             self.swap_table(vcx, Arc::new(table));
@@ -104,7 +103,7 @@ impl Calendar {
         let (send, reader) = (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
         let _ = filemar_ui_base::worker::start("calendar-scan", move || {
             let mut progress = |p| send.send(id, CalendarMsg::Progress(p));
-            if let Ok(table) = calendar::scan(&root, reader.as_ref(), &control, &mut progress) {
+            if let Ok(table) = model::scan(&root, reader.as_ref(), &control, &mut progress) {
                 send.send(id, CalendarMsg::Done(Arc::new(table)));
             }
         });
@@ -124,16 +123,16 @@ impl Calendar {
             let volumes = reader.volumes(table.root());
             let items = listing.ixs().filter(|&i| !listing[i].is_removed()).map(|i| {
                 let it = listing.item(i);
-                let dates = calendar::dates_of(it.modified, it.created, listing.accessed(i));
+                let dates = model::dates_of(it.modified, it.created, listing.accessed(i));
                 (listing.os_name(i), it.size, it.attrs, dates)
             });
             let mut scan_new = |name: &std::ffi::OsStr, attrs: u32| {
                 let path = table.root().join(name);
                 let enters = (attrs & ATTR_REPARSE == 0 && volumes.mount_points.is_empty())
                     || volumes.enters(reader.as_ref(), &path, attrs);
-                enters.then(|| calendar::scan(&path, reader.as_ref(), &control, &mut |_| {}).ok()).flatten()
+                enters.then(|| model::scan(&path, reader.as_ref(), &control, &mut |_| {}).ok()).flatten()
             };
-            let patched = calendar::patch_root(&table, items, &mut scan_new);
+            let patched = model::patch_root(&table, items, &mut scan_new);
             if control.is_cancelled() {
                 return;
             }
@@ -156,7 +155,7 @@ impl Calendar {
             (sc.job.run(), vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
         let _ = filemar_ui_base::worker::start("calendar-days", move || {
             let (_, kind, days) = key;
-            if let Ok(table) = calendar::scan_range(&root, reader.as_ref(), &control, kind, days) {
+            if let Ok(table) = model::scan_range(&root, reader.as_ref(), &control, kind, days) {
                 send.send(id, CalendarMsg::Range(key, Arc::new(table)));
             }
         });

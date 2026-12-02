@@ -6,11 +6,11 @@
 use super::Calendar;
 use super::Spot;
 use super::grid::month_short;
+use crate::model::{self, Day};
 use crate::theme::{self as ts, CalendarColors};
 use chrono::Datelike;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
-use filemar_scenes::calendar::{self, Day};
 use filemar_ui_base::format::thousands;
 use filemar_ui_base::geom::{V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
@@ -73,13 +73,13 @@ impl Calendar {
         let Some(table) = self.slot.model() else { return };
         let counts = table.counts(self.kind);
         let now = filemar_fs::listing::unix_secs(std::time::SystemTime::now());
-        let today = calendar::day_of_time(now).unwrap_or(Day::MAX);
+        let today = model::day_of_time(now).unwrap_or(Day::MAX);
         let hovered = self.hover.hovered().and_then(Self::spot_days);
         let (years, left, chart) = (&self.years, self.years.left(), self.years.chart());
         let inside = |range: Option<(Day, Day)>, day: Day| range.is_some_and(|(a, z)| (a..=z).contains(&day));
         let (mut buf, mut num) = (String::new(), String::new());
         for b in years.blocks() {
-            let (first, last) = calendar::year_span(b.year);
+            let (first, last) = model::year_span(b.year);
             let y = b.top + ts::YEAR_HEAD * 0.45;
             buf.clear();
             let _ = write!(buf, "{}", b.year);
@@ -93,16 +93,16 @@ impl Calendar {
                 let square = years.square(b.top, 0, row);
                 pt.text(v2(chart.left(), square.center().y), Align::Left, t(id), Size::Small, colors.text_dim);
             }
-            for (r, first) in years.months().iter().filter(|(_, f)| calendar::day_year(*f) == b.year) {
-                let m0 = calendar::day_date(*first).map_or(0, |d| d.month0());
+            for (r, first) in years.months().iter().filter(|(_, f)| model::day_year(*f) == b.year) {
+                let m0 = model::day_date(*first).map_or(0, |d| d.month0());
                 month_short(m0, &mut buf);
                 let on = self.hover.is_hovered(Spot::Month(*first));
                 let color = if on { colors.text } else { colors.text_dim };
                 pt.text(v2(r.left(), r.center().y), Align::Left, &buf, Size::Small, color);
             }
-            for col in 0..calendar::weeks_of_year(b.year) {
+            for col in 0..model::weeks_of_year(b.year) {
                 for row in 0..7 {
-                    let Some(day) = calendar::day_at(b.year, col, row) else { continue };
+                    let Some(day) = model::day_at(b.year, col, row) else { continue };
                     let r = years.square(b.top, col, row);
                     if r.bottom() < chart.top() || r.top() > chart.bottom() {
                         continue;

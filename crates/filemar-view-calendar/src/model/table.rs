@@ -9,7 +9,7 @@ use std::path::{MAIN_SEPARATOR, PathBuf};
 
 /// Which date of the files the calendar counts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum DateKind {
+pub(crate) enum DateKind {
     #[default]
     Modified,
     Created,
@@ -17,7 +17,7 @@ pub enum DateKind {
 }
 
 impl DateKind {
-    pub const ALL: [DateKind; 3] = [DateKind::Modified, DateKind::Created, DateKind::Accessed];
+    pub(crate) const ALL: [DateKind; 3] = [DateKind::Modified, DateKind::Created, DateKind::Accessed];
 
     pub(super) fn index(self) -> usize {
         self as usize
@@ -26,7 +26,7 @@ impl DateKind {
 
 /// The three dates of a file by [`DateKind`]; a date the file system does not record (0) is the date modified.
 /// Negative times are real dates before 1970.
-pub fn dates_of(modified: i64, created: i64, accessed: i64) -> [i64; 3] {
+pub(crate) fn dates_of(modified: i64, created: i64, accessed: i64) -> [i64; 3] {
     let or_modified = |t: i64| if t != 0 { t } else { modified };
     [modified, or_modified(created), or_modified(accessed)]
 }
@@ -38,7 +38,7 @@ pub(crate) fn dates_of_meta(meta: &ItemMeta) -> [i64; 3] {
 
 /// A file of the table.
 #[derive(Clone, Copy, Debug)]
-pub struct FileRow {
+pub(crate) struct FileRow {
     /// The folder it lies in (0: the root).
     folder: u32,
     name: u32,
@@ -49,11 +49,11 @@ pub struct FileRow {
 
 impl FileRow {
     /// The folder it lies in (0: the root).
-    pub fn folder(&self) -> u32 {
+    pub(crate) fn folder(&self) -> u32 {
         self.folder
     }
 
-    pub fn size(&self) -> u64 {
+    pub(crate) fn size(&self) -> u64 {
         self.size
     }
 
@@ -62,7 +62,7 @@ impl FileRow {
         self.dates
     }
 
-    pub fn date(&self, kind: DateKind) -> i64 {
+    pub(crate) fn date(&self, kind: DateKind) -> i64 {
         self.dates[kind.index()]
     }
 }
@@ -76,7 +76,7 @@ struct Folder {
 
 /// The files below a folder and their counts per day.
 #[derive(Clone, Debug, Default)]
-pub struct Table {
+pub(crate) struct Table {
     root: PathBuf,
     /// Folder 0 is the root.
     folders: Vec<Folder>,
@@ -94,11 +94,11 @@ pub struct Table {
 }
 
 impl Table {
-    pub fn root(&self) -> &std::path::Path {
+    pub(crate) fn root(&self) -> &std::path::Path {
         &self.root
     }
 
-    pub fn files(&self) -> &[FileRow] {
+    pub(crate) fn files(&self) -> &[FileRow] {
         &self.files
     }
 
@@ -113,22 +113,22 @@ impl Table {
     }
 
     /// Every file counted.
-    pub fn total_files(&self) -> u64 {
+    pub(crate) fn total_files(&self) -> u64 {
         self.total_files
     }
 
     /// The bytes of every file counted.
-    pub fn total_bytes(&self) -> u64 {
+    pub(crate) fn total_bytes(&self) -> u64 {
         self.total_bytes
     }
 
     /// Every counted file is kept in [`Table::files`].
-    pub fn complete(&self) -> bool {
+    pub(crate) fn complete(&self) -> bool {
         self.complete
     }
 
     /// A table of the items of one folder, all in the root (a server folder, search results): name, size, dates.
-    pub fn flat<'a>(root: PathBuf, items: impl Iterator<Item = (&'a OsStr, u64, [i64; 3])>) -> Table {
+    pub(crate) fn flat<'a>(root: PathBuf, items: impl Iterator<Item = (&'a OsStr, u64, [i64; 3])>) -> Table {
         let mut b = Builder::new(root, usize::MAX);
         for (name, size, dates) in items {
             b.file(0, name, size, dates);
@@ -137,16 +137,16 @@ impl Table {
     }
 
     /// The counts per day of `kind`.
-    pub fn counts(&self, kind: DateKind) -> &DayCounts {
+    pub(crate) fn counts(&self, kind: DateKind) -> &DayCounts {
         &self.counts[kind.index()]
     }
 
-    pub fn name(&self, file: u32) -> &str {
+    pub(crate) fn name(&self, file: u32) -> &str {
         let f = &self.files[file as usize];
         &self.names[f.name as usize..(f.name + f.name_len) as usize]
     }
 
-    pub fn os_name(&self, file: u32) -> &OsStr {
+    pub(crate) fn os_name(&self, file: u32) -> &OsStr {
         self.raw_files.get(&file).map_or_else(|| OsStr::new(self.name(file)), |raw| raw)
     }
 
@@ -161,7 +161,7 @@ impl Table {
     }
 
     /// The path of `folder`.
-    pub fn folder_path(&self, folder: u32) -> PathBuf {
+    pub(crate) fn folder_path(&self, folder: u32) -> PathBuf {
         let mut parts = Vec::new();
         let mut i = folder;
         while i != 0 {
@@ -174,14 +174,14 @@ impl Table {
     }
 
     /// The path of `file`.
-    pub fn path(&self, file: u32) -> PathBuf {
+    pub(crate) fn path(&self, file: u32) -> PathBuf {
         let mut path = self.folder_path(self.files[file as usize].folder);
         path.push(self.os_name(file));
         path
     }
 
     /// Writes `folder`'s path below the root into `out` ("photos/2026"; empty for the root).
-    pub fn folder_below_root(&self, folder: u32, out: &mut String) {
+    pub(crate) fn folder_below_root(&self, folder: u32, out: &mut String) {
         out.clear();
         let mut parts = Vec::new();
         let mut i = folder;
@@ -198,7 +198,7 @@ impl Table {
     }
 
     /// The files whose date of `kind` lies in `from..to` (Unix seconds), newest first.
-    pub fn files_in(&self, kind: DateKind, from: i64, to: i64, out: &mut Vec<u32>) {
+    pub(crate) fn files_in(&self, kind: DateKind, from: i64, to: i64, out: &mut Vec<u32>) {
         out.clear();
         let k = kind.index();
         let within = |(_, f): &(usize, &FileRow)| (from..to).contains(&f.dates[k]);

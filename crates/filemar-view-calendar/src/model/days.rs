@@ -6,26 +6,26 @@ use chrono::{Datelike, Local, NaiveDate, TimeZone};
 use std::collections::HashMap;
 
 /// A local calendar day: days since 1 January of year 1 (chrono's `num_days_from_ce`, which makes that day 1).
-pub type Day = i32;
+pub(crate) type Day = i32;
 
 /// The date of `day`.
-pub fn date(day: Day) -> Option<NaiveDate> {
+pub(crate) fn date(day: Day) -> Option<NaiveDate> {
     NaiveDate::from_num_days_from_ce_opt(day)
 }
 
 /// The day of `date`.
-pub fn of_date(date: NaiveDate) -> Day {
+pub(crate) fn of_date(date: NaiveDate) -> Day {
     date.num_days_from_ce()
 }
 
 /// The local day holding `t` (Unix seconds).
-pub fn of_time(t: i64) -> Option<Day> {
+pub(crate) fn of_time(t: i64) -> Option<Day> {
     Local.timestamp_opt(t, 0).earliest().map(|at| of_date(at.date_naive()))
 }
 
 /// The start of local `day` (Unix seconds): local midnight, or the first valid time after it where the clocks jump
 /// at midnight; UTC midnight for a date the time zone cannot place.
-pub fn start(day: Day) -> i64 {
+pub(crate) fn start(day: Day) -> i64 {
     let Some(d) = date(day) else { return 0 };
     filemar_fs::listing::local_day_start(d)
         .unwrap_or_else(|| d.and_hms_opt(0, 0, 0).map_or(0, |t| t.and_utc().timestamp()))
@@ -37,19 +37,19 @@ pub(crate) fn weekday(day: Day) -> u32 {
 }
 
 /// The year of `day`.
-pub fn year(day: Day) -> i32 {
+pub(crate) fn year(day: Day) -> i32 {
     date(day).map_or(0, |d| d.year())
 }
 
 /// The first and the last day of `year`.
-pub fn year_span(year: i32) -> (Day, Day) {
+pub(crate) fn year_span(year: i32) -> (Day, Day) {
     let first = NaiveDate::from_ymd_opt(year, 1, 1).map_or(0, of_date);
     let last = NaiveDate::from_ymd_opt(year, 12, 31).map_or(first, of_date);
     (first, last)
 }
 
 /// The first and the last day of the month holding `day`.
-pub fn month_span(day: Day) -> (Day, Day) {
+pub(crate) fn month_span(day: Day) -> (Day, Day) {
     let Some(d) = date(day) else { return (day, day) };
     let first = d.with_day(1).map_or(day, of_date);
     let (y, m) = if d.month() == 12 { (d.year() + 1, 1) } else { (d.year(), d.month() + 1) };
@@ -58,7 +58,7 @@ pub fn month_span(day: Day) -> (Day, Day) {
 }
 
 /// The day one month before or after `day` (the same day of the month where it exists, else the month's last day).
-pub fn add_months(day: Day, months: i32) -> Day {
+pub(crate) fn add_months(day: Day, months: i32) -> Day {
     let Some(d) = date(day) else { return day };
     let m0 = d.year() * 12 + d.month0() as i32 + months;
     let (y, m) = (m0.div_euclid(12), m0.rem_euclid(12) as u32 + 1);
@@ -74,18 +74,18 @@ fn grid_start(year: i32) -> Day {
 }
 
 /// The year, column (week) and row (weekday, Monday 0) of `day` in its year's grid.
-pub fn cell(day: Day) -> (i32, u32, u32) {
+pub(crate) fn cell(day: Day) -> (i32, u32, u32) {
     let y = year(day);
     (y, ((day - grid_start(y)) / 7) as u32, weekday(day))
 }
 
 /// The number of columns (weeks) of `year`'s grid: 53 or 54.
-pub fn weeks(year: i32) -> u32 {
+pub(crate) fn weeks(year: i32) -> u32 {
     cell(year_span(year).1).1 + 1
 }
 
 /// The day in `year`'s grid at `column` and `row`, if it lies in that year.
-pub fn day_at(year: i32, column: u32, row: u32) -> Option<Day> {
+pub(crate) fn day_at(year: i32, column: u32, row: u32) -> Option<Day> {
     let day = grid_start(year) + (column * 7 + row) as i32;
     let (first, last) = year_span(year);
     (first..=last).contains(&day).then_some(day)
@@ -130,7 +130,7 @@ impl DayCache {
 
 /// Files changed on one day and their bytes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct DayCount {
+pub(crate) struct DayCount {
     pub day: Day,
     pub files: u32,
     pub bytes: u64,
@@ -138,7 +138,7 @@ pub struct DayCount {
 
 /// The days with files, in order, the years they lie in (newest first) and the thresholds of the color steps.
 #[derive(Clone, Debug, Default)]
-pub struct DayCounts {
+pub(crate) struct DayCounts {
     days: Vec<DayCount>,
     years: Vec<i32>,
     /// A day with more files than `steps[k]` is at least step `k + 2`; any day with files is step 1.
@@ -147,7 +147,7 @@ pub struct DayCounts {
 
 impl DayCounts {
     /// The counts of `map` (day → files, bytes).
-    pub fn new(map: HashMap<Day, (u32, u64)>) -> DayCounts {
+    pub(crate) fn new(map: HashMap<Day, (u32, u64)>) -> DayCounts {
         let mut days: Vec<DayCount> =
             map.into_iter().map(|(day, (files, bytes))| DayCount { day, files, bytes }).collect();
         days.sort_unstable_by_key(|d| d.day);
@@ -167,7 +167,7 @@ impl DayCounts {
     }
 
     /// The counts of `day` (zero where nothing changed).
-    pub fn get(&self, day: Day) -> DayCount {
+    pub(crate) fn get(&self, day: Day) -> DayCount {
         match self.days.binary_search_by_key(&day, |d| d.day) {
             Ok(i) => self.days[i],
             Err(_) => DayCount { day, ..DayCount::default() },
@@ -175,7 +175,7 @@ impl DayCounts {
     }
 
     /// The color step of a day with `files` files: 0 for none, 1 to 5 by the fifths of all days with files.
-    pub fn level(&self, files: u32) -> u8 {
+    pub(crate) fn level(&self, files: u32) -> u8 {
         if files == 0 {
             return 0;
         }
@@ -183,23 +183,23 @@ impl DayCounts {
     }
 
     /// The years holding days with files, newest first.
-    pub fn years(&self) -> &[i32] {
+    pub(crate) fn years(&self) -> &[i32] {
         &self.years
     }
 
     /// The first and the last day with files.
-    pub fn bounds(&self) -> Option<(Day, Day)> {
+    pub(crate) fn bounds(&self) -> Option<(Day, Day)> {
         Some((self.days.first()?.day, self.days.last()?.day))
     }
 
     /// The files and bytes of the days `from..=to`.
-    pub fn sum(&self, from: Day, to: Day) -> (u64, u64) {
+    pub(crate) fn sum(&self, from: Day, to: Day) -> (u64, u64) {
         let start = self.days.partition_point(|d| d.day < from);
         let days = self.days[start..].iter().take_while(|d| d.day <= to);
         days.fold((0, 0), |(f, b), d| (f + u64::from(d.files), b + d.bytes))
     }
 
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.days.is_empty()
     }
 }

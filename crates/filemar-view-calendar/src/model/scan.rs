@@ -25,7 +25,7 @@ enum Mode {
 }
 
 /// Reads every file below `root`; `progress` gets running totals about five times a second.
-pub fn scan(
+pub(crate) fn scan(
     root: &Path,
     reader: &dyn DirReader,
     control: &Control,
@@ -36,7 +36,7 @@ pub fn scan(
 
 /// Reads only the files below `root` whose date of `kind` lies on the days `from..=to` (for a table that could not
 /// keep every file).
-pub fn scan_range(
+pub(crate) fn scan_range(
     root: &Path,
     reader: &dyn DirReader,
     control: &Control,

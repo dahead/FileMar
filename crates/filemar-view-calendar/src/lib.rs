@@ -1,27 +1,28 @@
-//! The calendar heatmap view (`MODE`, core `calendar`): one square per day in a GitHub-style grid
-//! per year (weeks as columns, Monday first, months labeled above), the newest year on top, each square as strong in
-//! the accent color as the number of files below the folder changed that day. The date counted (modified, created,
-//! accessed) is a setting with three radio commands; switching recounts nothing, the scan counted all three.
-//! Clicking a day (Shift: a range, a column head: its week, a month's label: the month) lists its files in the day
-//! list beside the years, where they are selected, opened, dragged and given the context menu like the list's
-//! items. [`scan`] reads the table on a worker, [`grid`] lays out and hit-tests the years, [`day_list`] the list,
-//! [`days`] holds the selected days and their files, [`paint`] paints a frame, [`input`] handles mouse and keyboard,
-//! [`pick`] maps rows to the list's items, [`picked`] keeps the picked deeper files, [`theme`] holds its sizes and colors.
+//! The calendar heatmap view (`MODE`, its UI-free [`model`]): one square per day in a GitHub-style grid per year (weeks
+//! as columns, Monday first, months labeled above), the newest year on top, each square as strong in the accent color
+//! as the number of files below the folder changed that day. The date counted (modified, created, accessed) is a
+//! setting with three radio commands; switching recounts nothing, the scan counted all three. Clicking a day (Shift: a
+//! range, a column head: its week, a month's label: the month) lists its files in the day list beside the years, where
+//! they are selected, opened, dragged and given the context menu like the list's items. [`scan`] reads the table on a
+//! worker, [`grid`] lays out and hit-tests the years, [`day_list`] the list, [`days`] holds the selected days and their
+//! files, [`paint`] paints a frame, [`input`] handles mouse and keyboard, [`pick`] maps rows to the list's items,
+//! [`picked`] keeps the picked deeper files, [`theme`] holds its sizes and colors.
 
 mod day_list;
 mod days;
 mod grid;
 mod input;
 mod list_view;
+mod model;
 mod paint;
 mod pick;
 mod picked;
 mod scan;
 mod theme;
 
+use crate::model::Day;
+use crate::model::{DateKind, Table};
 use filemar_core::settings::ModeId;
-use filemar_scenes::calendar::{self, Day};
-use filemar_scenes::calendar::{DateKind, Table};
 use filemar_ui_base::geom::Rect;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::Source;
@@ -178,7 +179,7 @@ impl Calendar {
         let files = self.days.begin(key);
         match source {
             Some(t) => {
-                t.files_in(self.kind, calendar::day_start(range.0), calendar::day_start(range.1 + 1), files);
+                t.files_in(self.kind, model::day_start(range.0), model::day_start(range.1 + 1), files);
                 self.picked.repick(&t, self.days.files());
             }
             None if !self.slot.job().range_for(key) => self.scan_range(vcx, key),

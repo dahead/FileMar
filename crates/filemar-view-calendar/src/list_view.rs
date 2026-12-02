@@ -1,7 +1,7 @@
 //! The calendar behind [`ListView`].
 
 use super::Calendar;
-use filemar_scenes::calendar::DateKind;
+use crate::model::DateKind;
 use filemar_ui_base::geom::V2;
 use filemar_view::view_cmd::{ContextSlot, ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};

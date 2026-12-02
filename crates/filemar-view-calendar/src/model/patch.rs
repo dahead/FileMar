@@ -17,7 +17,7 @@ const GONE: u32 = u32::MAX;
 /// The table of `old` with the root's items replaced by `items` (`(name, bytes, attributes, dates)` each);
 /// `scan_new` walks a subfolder that is not in the table yet (name, attributes), `None` where it is not entered.
 /// `None` where `old` or a new subfolder's table did not keep every file: the caller walks it all again.
-pub fn patch_root<'a>(
+pub(crate) fn patch_root<'a>(
     old: &Table,
     items: impl Iterator<Item = (&'a OsStr, u64, u32, [i64; 3])>,
     scan_new: &mut dyn FnMut(&OsStr, u32) -> Option<Table>,

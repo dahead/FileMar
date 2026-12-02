@@ -2,7 +2,7 @@
 //! Shift click extends from, and the paths of the picked files while a new table's files are found (they are picked
 //! again there).
 
-use filemar_scenes::calendar::Table;
+use crate::model::Table;
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::path::PathBuf;

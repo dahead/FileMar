@@ -3,8 +3,8 @@
 //! of them, and the selected days' files read on their own for a table that could not keep every file.
 
 use super::RangeKey;
+use crate::model::{Day, Table};
 use filemar_fs::listing::ItemIx;
-use filemar_scenes::calendar::{Day, Table};
 use filemar_view::built::{Built, ViewStamp};
 use filemar_view::core::IndexStamp;
 use filemar_view::view_cx::{ViewMut, ViewRead};
