@@ -102,7 +102,7 @@ impl FileList {
             ScrollDelta::Pixels(p) => f32::from(p.y) / PIXELS_PER_NOTCH,
         };
         // A notch moves the rows set in the settings; touchpads keep their own pixel distance.
-        let notch = self.core.viewport().layout().notch(SettingsStore::read(cx).list.scroll_lines);
+        let notch = self.core.viewport().layout().notch(SettingsStore::read(cx).list.scroll_lines.get());
         let d = e.delta.pixel_delta(gpui::px(notch / GPUI_LINES_PER_NOTCH));
         self.wheel(views, v2(f32::from(d.x), f32::from(d.y)), notches, e.modifiers, cx);
     }

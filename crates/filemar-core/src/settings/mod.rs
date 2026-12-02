@@ -2,10 +2,12 @@
 //! recent folders) lives in the session instead, see [`crate::session`].
 
 mod groups;
+mod ranges;
 mod record;
 mod store;
 
 pub use crate::kinds::*;
 pub use groups::*;
+pub use ranges::*;
 pub use record::Settings;
 pub use store::ImportError;

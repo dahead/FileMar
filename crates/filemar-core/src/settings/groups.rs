@@ -1,6 +1,7 @@
 //! The sections of the settings record, one struct per area of the app. The record flattens them, so the settings
 //! file keeps one flat list of keys; a section only groups the fields in code.
 
+use super::ranges::*;
 use crate::folder_colors::FolderColors;
 use crate::folder_view::{CLASSIC, Look, SavedView};
 use crate::kinds::*;
@@ -53,14 +54,14 @@ pub struct ListPrefs {
     pub group_by: filemar_fs::listing::GroupBy,
     /// The details view shades every other row.
     pub alternating_rows: bool,
-    /// Visible columns of the details view, in display order (Name is always among them).
-    pub columns: Vec<Column>,
+    /// Visible columns of the details view, in display order.
+    pub columns: Columns,
     pub column_widths: BTreeMap<String, f32>,
     /// Icon sizes (zoom) of the other views; large icons use `large_icon_size`.
     pub icon_sizes: IconSizes,
-    pub large_icon_size: u32,
-    /// Rows scrolled per mouse wheel notch (1–10).
-    pub scroll_lines: u32,
+    pub large_icon_size: LargeIconSize,
+    /// Rows scrolled per mouse wheel notch.
+    pub scroll_lines: ScrollLines,
     pub show_hidden: bool,
     pub show_thumbnails: bool,
     /// The looks the user saved for folders (path key -> entry, `crate::folder_view`); every other folder shows the
@@ -83,11 +84,11 @@ impl Default for ListPrefs {
             folder_placement: Default::default(),
             group_by: Default::default(),
             alternating_rows: false,
-            columns: Column::DEFAULT.to_vec(),
+            columns: Columns::default(),
             column_widths: BTreeMap::new(),
             icon_sizes: IconSizes::default(),
-            large_icon_size: 96,
-            scroll_lines: 3,
+            large_icon_size: LargeIconSize::default(),
+            scroll_lines: ScrollLines::new(3),
             show_hidden: false,
             show_thumbnails: false,
             saved_views: BTreeMap::new(),
@@ -104,7 +105,7 @@ impl ListPrefs {
         let mut look = Look { view: self.default_view, sort: self.sort, group_by: self.group_by, ..Look::default() };
         CLASSIC.change(&mut look.views, |c| {
             c.zoom = self.icon_size(self.default_view);
-            c.columns.clone_from(&self.columns);
+            c.columns = self.columns.to_vec();
             c.widths.clone_from(&self.column_widths);
         });
         look
@@ -162,28 +163,11 @@ impl ListPrefs {
         }
     }
 
-    /// Icon size of `view` in points (its zoom).
+    /// Icon size of `view` in points (its zoom; 0 for a view without icon sizes).
     pub fn icon_size(&self, view: ModeId) -> u32 {
         match view {
-            ModeId::DETAILS => self.icon_sizes.details,
-            ModeId::LIST => self.icon_sizes.list,
-            ModeId::TILES => self.icon_sizes.tiles,
-            ModeId::MEDIUM_ICONS => self.icon_sizes.medium,
-            ModeId::LARGE_ICONS => self.large_icon_size,
-            _ => 0,
-        }
-    }
-
-    /// Sets the icon size of `view`, limited to its zoom range.
-    pub(crate) fn set_icon_size(&mut self, view: ModeId, size: u32) {
-        let size = crate::zoom::clamp(view, size);
-        match view {
-            ModeId::DETAILS => self.icon_sizes.details = size,
-            ModeId::LIST => self.icon_sizes.list = size,
-            ModeId::TILES => self.icon_sizes.tiles = size,
-            ModeId::MEDIUM_ICONS => self.icon_sizes.medium = size,
-            ModeId::LARGE_ICONS => self.large_icon_size = size,
-            _ => {}
+            ModeId::LARGE_ICONS => self.large_icon_size.get(),
+            _ => self.icon_sizes.get(view),
         }
     }
 }
@@ -224,8 +208,8 @@ pub struct Layout {
     /// (0 = default).
     pub show_preview: bool,
     pub preview_width: f32,
-    /// Zoom factor of the preview pane's text (Ctrl+mouse wheel over it; `zoom::PANE_ZOOMS`).
-    pub preview_zoom: f32,
+    /// Zoom factor of the preview pane's text (Ctrl+mouse wheel over it).
+    pub preview_zoom: PaneZoom,
     /// The preview pane lets the system's preview handlers show the types they handle (Windows: PDF, Office, mail);
     /// off by default because they start a program per file. Quick look always uses them.
     pub pane_system_previews: bool,
@@ -235,8 +219,8 @@ pub struct Layout {
     pub shelf_height: f32,
     pub show_sidebar: bool,
     /// Zoom factor of the navigation pane (Ctrl+mouse wheel over it, Ctrl+Plus / Ctrl+Minus while it has the
-    /// keyboard; `zoom::PANE_ZOOMS`).
-    pub sidebar_zoom: f32,
+    /// keyboard).
+    pub sidebar_zoom: PaneZoom,
     pub show_status_bar: bool,
     pub show_command_bar: bool,
 }
@@ -246,12 +230,12 @@ impl Default for Layout {
         Self {
             show_preview: false,
             preview_width: 0.0,
-            preview_zoom: 1.0,
+            preview_zoom: PaneZoom::default(),
             pane_system_previews: false,
             shelf_pinned: false,
             shelf_height: 0.0,
             show_sidebar: true,
-            sidebar_zoom: 1.0,
+            sidebar_zoom: PaneZoom::default(),
             show_status_bar: true,
             show_command_bar: true,
         }

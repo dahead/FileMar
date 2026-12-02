@@ -69,9 +69,9 @@ impl PreviewPane {
 
     /// One zoom step of the text (Ctrl+mouse wheel over the pane); saved in the settings.
     fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
-        SettingsStore::change_if(cx, |s| match filemar_core::zoom::pane_step(s.layout.preview_zoom, larger) {
+        SettingsStore::change_if(cx, |s| match filemar_core::zoom::pane_step(s.layout.preview_zoom.get(), larger) {
             Some(zoom) => {
-                s.layout.preview_zoom = zoom;
+                s.layout.preview_zoom = zoom.into();
                 true
             }
             None => false,
@@ -84,7 +84,7 @@ impl Render for PreviewPane {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_native(window, cx);
         let p = theme::palette(SettingsStore::read(cx).appearance.theme, window);
-        let zoom = SettingsStore::read(cx).layout.preview_zoom;
+        let zoom = SettingsStore::read(cx).layout.preview_zoom.get();
         self.preview.set_zoom(zoom);
         // Images zoom themselves (Ctrl+wheel over the image); a system preview draws itself.
         let zoomable = self.preview.zoomable();

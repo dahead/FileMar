@@ -3,7 +3,6 @@
 
 use super::groups::*;
 use super::store::ImportError;
-use crate::kinds::*;
 use crate::view_sections::ViewSections;
 use filemar_fs::path::PathCase;
 use serde::{Deserialize, Serialize};
@@ -95,28 +94,11 @@ impl Settings {
         fields
     }
 
+    /// The clean-up that depends on more than one value: folder colors follow the file system's case rules, and the
+    /// saved looks keep to their maximum count. The range of a single value is kept by its type.
     fn normalized(mut self, case: PathCase) -> Settings {
-        let list = &mut self.list;
-        list.folder_colors.set_case(case);
-        list.large_icon_size = crate::zoom::clamp(ModeId::LARGE_ICONS, list.large_icon_size);
-        list.scroll_lines = list.scroll_lines.clamp(1, 10);
-        list.trim_folder_views();
-        self.layout.sidebar_zoom = crate::zoom::pane_clamp(self.layout.sidebar_zoom);
-        self.layout.preview_zoom = crate::zoom::pane_clamp(self.layout.preview_zoom);
-        for view in [ModeId::DETAILS, ModeId::LIST, ModeId::TILES, ModeId::MEDIUM_ICONS] {
-            list.set_icon_size(view, list.icon_size(view));
-        }
-        // Keeps the first of each column, wherever the duplicates are (the list is a handful long).
-        let mut seen: Vec<Column> = Vec::with_capacity(list.columns.len());
-        list.columns.retain(|c| {
-            !seen.contains(c) && {
-                seen.push(*c);
-                true
-            }
-        });
-        if !list.columns.contains(&Column::Name) {
-            list.columns.insert(0, Column::Name);
-        }
+        self.list.folder_colors.set_case(case);
+        self.list.trim_folder_views();
         self
     }
 

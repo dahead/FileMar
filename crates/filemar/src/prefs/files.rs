@@ -21,18 +21,19 @@ use gpui::{
 
 /// The two sliders of the View page; they save when released (not on every step of a drag).
 fn sliders(s: &Settings, cx: &mut Context<SettingsDialog>) -> Sliders {
-    let large_icons = cx.new(|cx| Slider::new(i64::from(s.list.large_icon_size), 64, 512, 16, " px", cx));
-    let scroll_lines = cx.new(|cx| Slider::new(i64::from(s.list.scroll_lines), 1, 10, 1, t("prefs.rows_suffix"), cx));
+    let large_icons = cx.new(|cx| Slider::new(i64::from(s.list.large_icon_size.get()), 64, 512, 16, " px", cx));
+    let scroll_lines =
+        cx.new(|cx| Slider::new(i64::from(s.list.scroll_lines.get()), 1, 10, 1, t("prefs.rows_suffix"), cx));
     let a = cx.subscribe(&large_icons, |_, _, e: &SliderEvent, cx| {
         if let SliderEvent::Committed(v) = e {
             let v = *v as u32;
-            SettingsStore::update(cx, |s| s.list.large_icon_size = v);
+            SettingsStore::update(cx, |s| s.list.large_icon_size = v.into());
         }
     });
     let b = cx.subscribe(&scroll_lines, |_, _, e: &SliderEvent, cx| {
         if let SliderEvent::Committed(v) = e {
             let v = *v as u32;
-            SettingsStore::update(cx, |s| s.list.scroll_lines = v);
+            SettingsStore::update(cx, |s| s.list.scroll_lines = v.into());
         }
     });
     Sliders::new(large_icons, scroll_lines, [a, b])
@@ -101,10 +102,10 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
     }
     let sliders = d.parts_mut().fields.sliders.get_or_insert_with(|| sliders(s, cx));
     let (large, lines) = (sliders.large_icons().clone(), sliders.scroll_lines().clone());
-    large.update(cx, |sl, cx| sl.set_value(i64::from(s.list.large_icon_size), cx));
+    large.update(cx, |sl, cx| sl.set_value(i64::from(s.list.large_icon_size.get()), cx));
     lines.update(cx, |sl, cx| {
         sl.set_suffixes(t("prefs.row_suffix"), t("prefs.rows_suffix"));
-        sl.set_value(i64::from(s.list.scroll_lines), cx)
+        sl.set_value(i64::from(s.list.scroll_lines.get()), cx)
     });
     let label = t("prefs.size_large_icons");
     if r.visible(&[label]) {
@@ -194,15 +195,7 @@ fn columns(r: &mut Rows, s: &Settings) {
         let check = if column == Column::Name {
             check.passive().opacity(0.5).tooltip(Tooltip::text(t("prefs.name_always_shown")))
         } else {
-            check.on_click(move |_, _, cx| {
-                SettingsStore::update(cx, |s| {
-                    if on {
-                        s.list.columns.retain(|&c| c != column);
-                    } else if !s.list.columns.contains(&column) {
-                        s.list.columns.push(column);
-                    }
-                })
-            })
+            check.on_click(move |_, _, cx| SettingsStore::update(cx, |s| s.list.columns.set_shown(column, !on)))
         };
         grid = grid.child(div().w(relative(1.0 / 3.0)).child(check));
     }

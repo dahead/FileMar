@@ -55,7 +55,7 @@ impl NavPane {
         self.read_tree_folders(wcx.window, wcx.cx);
         let current = wcx.read.tabs().strip().active_tab().path().to_path_buf();
         let focused = self.sidebar_focus().is_focused(wcx.window);
-        let zoom = SettingsStore::read(wcx.cx).layout.sidebar_zoom;
+        let zoom = SettingsStore::read(wcx.cx).layout.sidebar_zoom.get();
         let root = wcx.cx.weak_entity();
         let mut list = div()
             .id("sidebar_rows")
@@ -163,7 +163,7 @@ impl NavPane {
             return false;
         }
         if let Some(mv) = Move::of_keystroke(&e.keystroke) {
-            let zoom = SettingsStore::read(wcx.cx).layout.sidebar_zoom;
+            let zoom = SettingsStore::read(wcx.cx).layout.sidebar_zoom.get();
             self.move_sidebar_focus(mv, zoom);
             wcx.request(WindowRequest::Notify);
             return true;

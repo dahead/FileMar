@@ -49,9 +49,9 @@ impl NavPane {
     /// One zoom step of the pane (Ctrl+mouse wheel over it, Ctrl+Plus / Ctrl+Minus while it has the keyboard); saved
     /// in the settings.
     pub(super) fn zoom(larger: bool, cx: &mut Context<Root>) {
-        SettingsStore::change_if(cx, |s| match filemar_core::zoom::pane_step(s.layout.sidebar_zoom, larger) {
+        SettingsStore::change_if(cx, |s| match filemar_core::zoom::pane_step(s.layout.sidebar_zoom.get(), larger) {
             Some(zoom) => {
-                s.layout.sidebar_zoom = zoom;
+                s.layout.sidebar_zoom = zoom.into();
                 true
             }
             None => false,
