@@ -38,4 +38,4 @@ pub(in crate::list) use folder_sizes::FolderSize;
 pub(in crate::list) use state::{Annotations, Stashed};
 pub(crate) use summary::SelectionSummary;
 pub(in crate::list) use sync::SyncInputs;
-pub(in crate::list) use tag_masks::TagRead;
+pub(in crate::list) use tag_masks::{TagMasks, TagRead};

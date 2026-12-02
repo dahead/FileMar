@@ -43,6 +43,7 @@ mod pump;
 mod receive;
 mod rename;
 mod rename_editor;
+mod shaping;
 mod show;
 mod stamp;
 mod tag_view;
@@ -209,29 +210,23 @@ impl FileList {
 
     pub(super) fn rebuild_view(&mut self) {
         let mut view = std::mem::take(self.core.shown_mut().view_mut());
-        view.clear();
         let filter = self.compiled_filter();
-        // A view may keep subfolders with matches below them (the landscape's search beams).
-        let deep = if filter.is_some() { self.finding.kept_while_filtering(self.core.mode()) } else { HashSet::new() };
-        let (listing, show_hidden) =
-            (self.core.listing(), self.core.shown().show_hidden() || self.saved_shows_hidden());
-        let kept = |i: ItemIx| !deep.is_empty() && listing[i].is_dir() && deep.contains(listing.name(i));
-        filemar_fs::listing::shown_order(
-            listing,
-            self.core.shown().order(),
-            show_hidden,
-            filter.as_ref(),
-            kept,
-            &mut view,
-        );
-        *self.core.shown_mut().view_mut() = view;
         let now = self.core.content().index_stamp();
-        self.annotations.compare_mut().filter(now, self.core.shown_mut());
-        self.apply_tag_filter();
+        let inputs = shaping::ShapeInputs {
+            show_hidden: self.core.shown().show_hidden() || self.saved_shows_hidden(),
+            // A view may keep subfolders with matches below them (the landscape's search beams).
+            deep: if filter.is_some() { self.finding.kept_while_filtering(self.core.mode()) } else { HashSet::new() },
+            filter,
+            compare: self.annotations.compare().stage(now),
+            tag: self.annotations.tag_stage(self.finding.find().quick().tag.as_deref(), now),
+        };
+        let counts = shaping::shape(self.core.listing(), self.core.shown().order(), &inputs, &mut view);
+        *self.core.shown_mut().view_mut() = view;
+        self.annotations.compare_mut().set_filtered(counts);
+        // Groups after the chips: `Grouping` writes its rows for exactly the items that stay.
         self.apply_groups();
         let p = self.core.parts();
-        let (view, sel) = (p.shown.view(), p.sel);
-        sel.keep_only(view);
+        p.sel.keep_only(p.shown.view());
     }
 
     /// Selects these names once the running reload is done (new items from extract or compress).

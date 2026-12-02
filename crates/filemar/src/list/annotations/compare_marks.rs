@@ -3,9 +3,10 @@
 //! items the compare chips show.
 
 use crate::list::Effects;
-use filemar_fs::compare::{self, CompareCounts, CompareMark};
+use crate::list::shaping::CompareStage;
+use filemar_fs::compare::{CompareCounts, CompareMark};
 use filemar_fs::listing::{ItemVec, SortKey};
-use filemar_view::core::{IndexStamp, ListingStamp, Shown};
+use filemar_view::core::{IndexStamp, ListingStamp};
 
 /// The compare marks of a list and the listing they were computed from.
 #[derive(Default)]
@@ -39,7 +40,7 @@ impl CompareShow {
     }
 
     /// Items without a mark (added after the comparison) stay shown until the next one.
-    fn keeps(self, mark: Option<CompareMark>) -> bool {
+    pub(in crate::list) fn keeps(self, mark: Option<CompareMark>) -> bool {
         let chosen = self.only.contains(&true);
         match mark {
             None => true,
@@ -100,17 +101,15 @@ impl CompareMarks {
         Effects::NOTIFY
     }
 
-    /// Part of building the shown items: drops what the chips hide from `shown`'s order, counting the marks before.
-    /// The shown order is changed only while the chips filter.
-    pub(in crate::list) fn filter(&mut self, now: IndexStamp, shown: &mut Shown) {
-        self.filtered = None;
-        let show = self.show;
-        if !show.is_active() {
-            return;
-        }
-        let Some((_, marks)) = self.marks.as_ref().filter(|(made, _)| made.index == now) else { return };
-        self.filtered = Some(compare::counts(marks, shown.view()));
-        shown.view_mut().retain(|&i| show.keeps(marks.get(i).copied()));
+    /// The chips' stage of building the shown items, while they hide something and the marks are valid for `now`.
+    pub(in crate::list) fn stage(&self, now: IndexStamp) -> Option<CompareStage<'_>> {
+        let marks = self.valid(now).filter(|_| self.show.is_active())?;
+        Some(CompareStage { show: self.show, marks })
+    }
+
+    /// The totals the shown items were counted to before the chips hid items (`None` while they hide nothing).
+    pub(in crate::list) fn set_filtered(&mut self, counts: Option<CompareCounts>) {
+        self.filtered = counts;
     }
 
     /// The totals before the chips hid items (they show the counts of what they hide too).

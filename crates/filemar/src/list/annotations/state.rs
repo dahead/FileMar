@@ -9,12 +9,13 @@ use super::places::PlaceItems;
 use super::summaries::Summaries;
 use super::tag_masks::TagMasks;
 use super::virtual_items::VirtualItems;
+use crate::list::shaping::TagStage;
 use crate::list::{Cleared, Lifecycle};
 use crate::network::NetHandle;
 use filemar_fs::listing::{ItemVec, Listing};
 use filemar_fs::path::LocalPath;
 use filemar_platform::Location;
-use filemar_view::core::Content;
+use filemar_view::core::{Content, IndexStamp};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
@@ -119,6 +120,15 @@ impl Annotations {
 
     pub(in crate::list) fn tags(&self) -> &TagMasks {
         &self.tags
+    }
+
+    /// The tag chip's stage of building the shown items, for the chip `tag` and items `stamp` names.
+    pub(in crate::list) fn tag_stage(&self, tag: Option<&str>, stamp: IndexStamp) -> Option<TagStage<'_>> {
+        let bit = match self.tags.position(tag?) {
+            Some(pos) if pos < filemar_core::tags::MAX_SHOWN => 1u64 << pos,
+            _ => 0,
+        };
+        Some(TagStage { bit, masks: &self.tags, stamp })
     }
 
     pub(in crate::list) fn colors(&self) -> &FolderColors {
