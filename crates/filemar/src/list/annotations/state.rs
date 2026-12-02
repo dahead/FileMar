@@ -5,6 +5,7 @@ use super::compared::ComparedView;
 use super::cut::CutMarks;
 use super::facts::ItemFacts;
 use super::folder_colors::FolderColors;
+use super::notes::{AnnotationMsg, ReadNote};
 use super::places::PlaceItems;
 use super::summaries::Summaries;
 use super::tag_masks::TagMasks;
@@ -102,6 +103,30 @@ impl Annotations {
         &mut self.compared
     }
 
+    /// Takes what the read said about its items, once they are the ones shown.
+    pub(in crate::list) fn take_note(&mut self, note: ReadNote) {
+        match note {
+            ReadNote::Trash(entries) => self.virtual_items.set_trash(entries),
+            ReadNote::Tagged(paths) => self.virtual_items.set_paths(paths),
+            ReadNote::Compared(result, shown) => self.compared.set(result, shown),
+        }
+    }
+
+    /// Display names of the items of a virtual folder by item name (drive labels in This PC).
+    pub(in crate::list) fn set_labels(&mut self, labels: Vec<(String, String)>) {
+        self.places.set_labels(labels);
+    }
+
+    /// Takes a worker's result for the items of `content`.
+    pub(in crate::list) fn receive(&mut self, msg: AnnotationMsg, content: &Content) {
+        match msg {
+            AnnotationMsg::Media(key, read) => {
+                self.facts.set_media(key, content.index_stamp(), content.listing(), read);
+            }
+            AnnotationMsg::Checksum(run, i, value) => self.compared.set_checksum(run, i, value),
+        }
+    }
+
     pub(in crate::list) fn places(&self) -> &PlaceItems {
         &self.places
     }
@@ -112,10 +137,6 @@ impl Annotations {
 
     pub(in crate::list) fn virtual_items(&self) -> &VirtualItems {
         &self.virtual_items
-    }
-
-    pub(in crate::list) fn virtual_items_mut(&mut self) -> &mut VirtualItems {
-        &mut self.virtual_items
     }
 
     pub(in crate::list) fn tags(&self) -> &TagMasks {

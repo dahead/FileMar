@@ -32,14 +32,8 @@ impl FileList {
                 Msg::Complete { listing, order, sort, folders } => {
                     let _span = filemar_ui_base::trace::span_n("listing replaced", listing.len());
                     let old = self.set_listing(std::sync::Arc::new(listing));
-                    if let Some(paths) = self.browsing.loader_mut().and_then(Loader::take_paths) {
-                        self.annotations.virtual_items_mut().set_paths(paths);
-                    }
-                    if let Some(entries) = self.browsing.loader_mut().and_then(Loader::take_trash) {
-                        self.annotations.virtual_items_mut().set_trash(entries);
-                    }
-                    if let Some((result, shown)) = self.browsing.loader_mut().and_then(Loader::take_compared) {
-                        self.annotations.compared_mut().set(result, shown);
+                    for note in self.browsing.loader_mut().map(Loader::take_held).unwrap_or_default() {
+                        self.annotations.take_note(note);
                     }
                     // The worker sorted without the calculated folder sizes.
                     let sizes = self.annotations.replaced(&old, self.core.content_mut());
@@ -57,21 +51,12 @@ impl FileList {
                     self.rebuild_view();
                     changed = true;
                 }
-                Msg::Labels(labels) => self.annotations.places_mut().set_labels(labels),
-                // Like the paths below: the old entries stay with the old items until the new listing comes.
-                Msg::Trash(entries) => match held(&mut self.browsing) {
-                    Some(loader) => loader.hold_trash(entries),
-                    None => self.annotations.virtual_items_mut().set_trash(entries),
-                },
-                // A re-read keeps the old items on screen until its listing comes: the paths wait for it.
-                Msg::Tagged(paths) => match held(&mut self.browsing) {
-                    Some(loader) => loader.hold_paths(paths),
-                    None => self.annotations.virtual_items_mut().set_paths(paths),
-                },
-                // Its indices are the re-read's items: they wait for its listing like the paths.
-                Msg::Compared(result, shown) => match held(&mut self.browsing) {
-                    Some(loader) => loader.hold_compared(result, shown),
-                    None => self.annotations.compared_mut().set(result, shown),
+                Msg::Labels(labels) => self.annotations.set_labels(labels),
+                // A re-read keeps the old items on screen until its listing comes: what belongs to the new items
+                // waits for it.
+                Msg::Note(note) => match held(&mut self.browsing) {
+                    Some(loader) => loader.hold(note),
+                    None => self.annotations.take_note(note),
                 },
                 Msg::NeedsLogin => cx.emit(ListEvent::NeedsLogin(self.core.folder().to_path_buf())),
                 Msg::Done(result) => {
@@ -122,7 +107,7 @@ impl FileList {
     }
 }
 
-/// The running re-read, which holds what comes before its listing (paths, trash entries, a compare result) until the
+/// The running re-read, which holds what comes before its listing (its [`ReadNote`]s) until the
 /// listing replaces the items on screen; `None` for a first read, whose items are the ones shown.
 fn held(browsing: &mut Browsing) -> Option<&mut Loader> {
     let reloading = browsing.is_reloading();

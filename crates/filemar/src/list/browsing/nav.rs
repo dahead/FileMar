@@ -277,7 +277,7 @@ impl FileList {
         let local = self.core.place().local_folder().cloned();
         let _ = filemar_ui_base::worker::start("disk-space", move || {
             let space = local.and_then(|local| platform.places().disk_space(&local));
-            send(Async::Disk(folder, space));
+            send(Async::Browsing(super::BrowsingMsg::Disk(folder, space)));
         });
     }
 }

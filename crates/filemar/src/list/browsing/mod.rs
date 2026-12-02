@@ -8,4 +8,4 @@ mod nav;
 mod read;
 mod state;
 
-pub(in crate::list) use state::Browsing;
+pub(in crate::list) use state::{Browsing, BrowsingMsg};

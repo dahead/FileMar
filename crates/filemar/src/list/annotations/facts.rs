@@ -136,7 +136,7 @@ fn start_media_worker(send: impl Fn(Async) + Send + 'static) -> Option<Sender<Me
     filemar_ui_base::worker::service("media-info", move || {
         for (key, items) in rx {
             let read = items.into_iter().map(|(item, path, ext)| (item, usage::read_media(&path, &ext))).collect();
-            send(Async::Media(key, read));
+            send(Async::Annotations(super::AnnotationMsg::Media(key, read)));
         }
     })
     .ok()?;

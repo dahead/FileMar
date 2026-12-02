@@ -3,6 +3,7 @@
 //! folder) collects everything and sorts it on the worker, so the UI thread only swaps the result in.
 //! Dropping the [`Loader`] cancels the read: the folder reader stops at its next chunk of entries.
 
+use crate::list::annotations::ReadNote;
 use filemar_fs::control::Control;
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{self, FolderPlacement, SortOrder};
@@ -32,13 +33,8 @@ pub(crate) enum Msg {
     },
     /// Display names of the items of a virtual folder by item name (drive labels in This PC).
     Labels(Vec<(String, String)>),
-    /// The items of the trash, by item index (sent before their listing).
-    Trash(ItemVec<filemar_platform::TrashEntry>),
-    /// The real paths of a tag view's or compare view's items, by item index (sent before their listing).
-    Tagged(ItemVec<LocalPath>),
-    /// The result a compare view shows and the result as it stands now, whose files are the items (sent before
-    /// its listing).
-    Compared(crate::compared::SharedResult, Arc<crate::compared::Shown>),
+    /// What the read tells the annotations about its items (sent before their listing).
+    Note(ReadNote),
     /// The folder is on a server that needs the user (a password, a host key to accept); `Done` follows.
     NeedsLogin,
     /// The read finished; `Err` holds a message for the user.
@@ -48,12 +44,9 @@ pub(crate) enum Msg {
 pub(crate) struct Loader {
     rx: Receiver<Msg>,
     control: Control,
-    /// A re-read's [`Msg::Tagged`] paths, held until its listing replaces the items on screen.
-    held_paths: Option<ItemVec<LocalPath>>,
-    /// A re-read's [`Msg::Trash`] entries, held like [`Self::held_paths`].
-    held_trash: Option<ItemVec<filemar_platform::TrashEntry>>,
-    /// A re-read's [`Msg::Compared`] result, held like [`Self::held_paths`]: its indices are the new listing's.
-    held_compared: Option<(crate::compared::SharedResult, Arc<crate::compared::Shown>)>,
+    /// A re-read's [`Msg::Note`]s in arrival order, held until its listing replaces the items on screen (their
+    /// indices are the new listing's).
+    held: Vec<ReadNote>,
 }
 
 impl Loader {
@@ -144,36 +137,19 @@ impl Loader {
         if let Err(e) = spawned {
             let (tx, rx2) = channel();
             let _ = tx.send(Msg::Done(Err(filemar_i18n::tf!("list.cannot_start_reading_folder", e))));
-            return Loader { rx: rx2, control, held_paths: None, held_trash: None, held_compared: None };
+            return Loader { rx: rx2, control, held: Vec::new() };
         }
-        Loader { rx, control, held_paths: None, held_trash: None, held_compared: None }
+        Loader { rx, control, held: Vec::new() }
     }
 
-    /// Holds a re-read's paths until its listing arrives ([`Self::take_paths`]).
-    pub(crate) fn hold_paths(&mut self, paths: ItemVec<LocalPath>) {
-        self.held_paths = Some(paths);
+    /// Holds a re-read's note until its listing arrives ([`Self::take_held`]).
+    pub(crate) fn hold(&mut self, note: ReadNote) {
+        self.held.push(note);
     }
 
-    pub(crate) fn take_paths(&mut self) -> Option<ItemVec<LocalPath>> {
-        self.held_paths.take()
-    }
-
-    /// Holds a re-read's trash entries until its listing arrives ([`Self::take_trash`]).
-    pub(crate) fn hold_trash(&mut self, entries: ItemVec<filemar_platform::TrashEntry>) {
-        self.held_trash = Some(entries);
-    }
-
-    pub(crate) fn take_trash(&mut self) -> Option<ItemVec<filemar_platform::TrashEntry>> {
-        self.held_trash.take()
-    }
-
-    /// Holds a re-read's compare result until its listing arrives ([`Self::take_compared`]).
-    pub(crate) fn hold_compared(&mut self, result: crate::compared::SharedResult, shown: Arc<crate::compared::Shown>) {
-        self.held_compared = Some((result, shown));
-    }
-
-    pub(crate) fn take_compared(&mut self) -> Option<(crate::compared::SharedResult, Arc<crate::compared::Shown>)> {
-        self.held_compared.take()
+    /// The held notes in the order they came; none are held afterwards.
+    pub(crate) fn take_held(&mut self) -> Vec<ReadNote> {
+        std::mem::take(&mut self.held)
     }
 
     /// The next message, `None` if nothing is waiting.
@@ -233,7 +209,7 @@ fn read_trash(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
         listing.push_os(&e.name, meta);
     }
     // Pushed in the entries' order: entry `k` is item `k`.
-    let _ = tx.send(Msg::Trash(ItemVec::from_vec(entries)));
+    let _ = tx.send(Msg::Note(ReadNote::Trash(ItemVec::from_vec(entries))));
     send_listing(listing, sorted, tx);
     let _ = tx.send(Msg::Done(Ok(())));
 }
@@ -264,7 +240,7 @@ fn read_tagged(tag: &str, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
         // The tag index names files on this computer (the tags are stored with them).
         paths.push(LocalPath::from_system(path));
     }
-    let _ = tx.send(Msg::Tagged(paths));
+    let _ = tx.send(Msg::Note(ReadNote::Tagged(paths)));
     send_listing(listing, sorted, tx);
     let _ = tx.send(Msg::Done(Ok(())));
 }
@@ -305,10 +281,11 @@ fn read_compared(id: u64, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
         // A compare job compares files on this computer.
         paths.push(LocalPath::from_system(file.path.clone()));
     }
-    let _ = tx.send(Msg::Tagged(paths));
+    let _ = tx.send(Msg::Note(ReadNote::Tagged(paths)));
     // One item per file of `now`, in its order: file `k` is item `k`.
     let origin = ItemVec::from_vec(origin);
-    let _ = tx.send(Msg::Compared(result.clone(), Arc::new(crate::compared::Shown { result: now, origin })));
+    let shown = Arc::new(crate::compared::Shown { result: now, origin });
+    let _ = tx.send(Msg::Note(ReadNote::Compared(result.clone(), shown)));
     send_listing(listing, sorted, tx);
     let _ = tx.send(Msg::Done(Ok(())));
 }
@@ -349,5 +326,21 @@ fn describe(e: &std::io::Error) -> String {
         std::io::ErrorKind::NotFound => t("list.folder_does_not_exist").into(),
         std::io::ErrorKind::PermissionDenied => t("list.do_not_have_permission").into(),
         _ => filemar_i18n::tf!("list.folder_cannot_read", e),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn held_notes_come_back_in_order_once() {
+        let (_tx, rx) = channel();
+        let mut loader = Loader { rx, control: Control::new(), held: Vec::new() };
+        loader.hold(ReadNote::Tagged(ItemVec::new()));
+        loader.hold(ReadNote::Trash(ItemVec::new()));
+        let held = loader.take_held();
+        assert!(matches!(held.as_slice(), [ReadNote::Tagged(_), ReadNote::Trash(_)]));
+        assert!(loader.take_held().is_empty());
     }
 }

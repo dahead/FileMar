@@ -15,6 +15,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
+/// Results of the workers for [`Browsing`] alone.
+pub(in crate::list) enum BrowsingMsg {
+    /// A message for the status bar, in the error color.
+    Error(String),
+    /// Free space of the drive of a folder.
+    Disk(PathBuf, Option<DiskSpace>),
+}
+
 /// Folders kept per list.
 const CACHED_FOLDERS: usize = 8;
 
@@ -197,6 +205,15 @@ impl Browsing {
     /// Shows a message in the status bar (`error`: in the error color).
     pub(in crate::list) fn set_message(&mut self, text: String, error: bool) {
         self.message = Some((text, error));
+    }
+
+    /// Takes a worker's result while `shown` is the list's folder.
+    pub(in crate::list) fn receive(&mut self, msg: BrowsingMsg, shown: &Path) {
+        match msg {
+            BrowsingMsg::Error(e) => self.set_message(e, true),
+            BrowsingMsg::Disk(folder, space) if folder == shown => self.disk = space,
+            BrowsingMsg::Disk(..) => {}
+        }
     }
 
     pub(in crate::list) fn set_disk(&mut self, disk: Option<DiskSpace>) {

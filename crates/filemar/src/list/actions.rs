@@ -132,7 +132,7 @@ impl FileList {
             };
             let files = match copies {
                 Ok(files) => files,
-                Err(e) => return send(Async::Error(filemar_i18n::tf!("common.cannot_extract_archive", e))),
+                Err(e) => return send(Async::error(filemar_i18n::tf!("common.cannot_extract_archive", e))),
             };
             let single = files.len() == 1;
             for path in files {
@@ -143,7 +143,7 @@ impl FileList {
                 }
                 if let Err(e) = platform.launcher().open(&path, ParentWindow::default()) {
                     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    send(Async::Error(filemar_i18n::tf!("common.cannot_open", name, e)));
+                    send(Async::error(filemar_i18n::tf!("common.cannot_open", name, e)));
                 }
             }
         });
@@ -343,7 +343,7 @@ fn created_result(path: PathBuf, result: std::io::Result<()>) -> Async {
         Ok(()) => Async::Created(path),
         Err(e) => {
             let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            Async::Error(filemar_i18n::tf!("list.cannot_create", name, e))
+            Async::error(filemar_i18n::tf!("list.cannot_create", name, e))
         }
     }
 }

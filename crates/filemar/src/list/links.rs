@@ -62,7 +62,7 @@ impl FileList {
         let _ = filemar_ui_base::worker::start("link-target", move || {
             let target = match std::fs::read_link(&link) {
                 Ok(target) => filemar_fs::path::normalize(&link.parent().map_or(target.clone(), |d| d.join(&target))),
-                Err(e) => return send(Async::Error(e.to_string())),
+                Err(e) => return send(Async::error(e.to_string())),
             };
             let (Some(folder), Some(name)) = (target.parent(), target.file_name()) else {
                 // A link to a root: show the root itself.
@@ -70,7 +70,7 @@ impl FileList {
             };
             if std::fs::symlink_metadata(&target).is_err() {
                 let shown = target.to_string_lossy().into_owned();
-                return send(Async::Error(filemar_i18n::tf!("list.link_target_does_not", shown)));
+                return send(Async::error(filemar_i18n::tf!("list.link_target_does_not", shown)));
             }
             send(Async::ShowItem(folder.to_path_buf(), name.to_string_lossy().into_owned()));
         });
@@ -93,7 +93,7 @@ impl FileList {
                 };
                 let link = dir.join(free.file_name().unwrap_or_default());
                 if let Err(e) = platform.items().create_link(&target, &link) {
-                    return send(Async::Error(filemar_i18n::tf!("common.cannot_create_shortcut", name, e)));
+                    return send(Async::error(filemar_i18n::tf!("common.cannot_create_shortcut", name, e)));
                 }
             }
         });
@@ -119,7 +119,7 @@ impl FileList {
         let _ = filemar_ui_base::worker::start("open-terminal", move || {
             let opened = crate::archive::require_local(&dir).and_then(|dir| platform.launcher().open_terminal(&dir));
             if let Err(e) = opened {
-                send(Async::Error(filemar_i18n::tf!("common.cannot_open_terminal", e)));
+                send(Async::error(filemar_i18n::tf!("common.cannot_open_terminal", e)));
             }
         });
     }
