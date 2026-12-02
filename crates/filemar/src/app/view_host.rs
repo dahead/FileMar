@@ -11,6 +11,7 @@ use crate::ops::clip::CutMark;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
+use filemar_core::view_sections::ViewSections;
 use filemar_fs::path::{LocalPath, PlaceKind};
 use filemar_platform::{Location, PlaceIcon};
 use filemar_view::view_cmd::ViewCmd;
@@ -32,8 +33,8 @@ impl ViewHost for AppViewHost {
         SettingsStore::version(cx)
     }
 
-    fn change_settings_if(&self, cx: &mut App, f: &mut dyn FnMut(&mut Settings) -> bool) -> bool {
-        SettingsStore::change_if(cx, f)
+    fn change_views(&self, cx: &mut App, f: &mut dyn FnMut(&mut ViewSections) -> bool) -> bool {
+        SettingsStore::change_if(cx, |s| f(&mut s.views))
     }
 
     fn session<'a>(&self, cx: &'a App) -> &'a Session {

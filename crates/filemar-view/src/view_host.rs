@@ -6,6 +6,7 @@ use super::view_cmd::ViewCmd;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
+use filemar_core::view_sections::ViewSections;
 use filemar_fs::path::{LocalPath, PlaceKind};
 use filemar_platform::{Location, PlaceIcon};
 use gpui::{App, EntityId, Window};
@@ -22,8 +23,9 @@ pub trait ViewHost: Sync {
     /// Changes with every settings change: a view compares it to follow the settings.
     fn settings_version(&self, cx: &App) -> u64;
 
-    /// Changes the settings when `f` returns `true` (they are saved and every window follows them).
-    fn change_settings_if(&self, cx: &mut App, f: &mut dyn FnMut(&mut Settings) -> bool) -> bool;
+    /// Changes the views' sections of the settings (each view its own, through its `ViewSection`) when `f` returns
+    /// `true`; they are saved and every window follows them.
+    fn change_views(&self, cx: &mut App, f: &mut dyn FnMut(&mut ViewSections) -> bool) -> bool;
 
     fn session<'a>(&self, cx: &'a App) -> &'a Session;
 

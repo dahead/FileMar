@@ -46,7 +46,7 @@ impl ViewCommands for Calendar {
     /// The date the calendar counts by (a setting every calendar follows at its next paint).
     fn command(&mut self, vcx: &mut ViewMut<'_>, cmd: ViewCmd, cx: &mut App) -> bool {
         let Some(kind) = date_kind(cmd) else { return false };
-        vcx.host().change_settings_if(cx, &mut |s| super::PREFS.change(&mut s.views, |p| p.date = kind));
+        vcx.host().change_views(cx, &mut |views| super::PREFS.change(views, |p| p.date = kind));
         true
     }
 

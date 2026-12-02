@@ -295,9 +295,9 @@ impl Board {
     fn resized(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
         self.resize = None;
         let Some(width) = self.live.take().and(self.rect.map(|r| r.width())) else { return };
-        vcx.host().change_settings_if(cx, &mut |s| {
-            let changed = (crate::PREFS.get(&s.views).board_width - width).abs() > 0.5;
-            changed && crate::PREFS.change(&mut s.views, |p| p.board_width = width)
+        vcx.host().change_views(cx, &mut |views| {
+            let changed = (crate::PREFS.get(views).board_width - width).abs() > 0.5;
+            changed && crate::PREFS.change(views, |p| p.board_width = width)
         });
         vcx.notify();
     }
