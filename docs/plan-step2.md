@@ -1,6 +1,6 @@
 # Plan Step 2: Lifecycle
 
-Zweiter Schritt beim Zerlegen von `FileList` (Review-Punkt 3). Status: **noch nicht freigegeben**.
+Zweiter Schritt beim Zerlegen von `FileList` (Review-Punkt 3). Status: **umgesetzt** (Commits 2a und 2b), manuelle Prüfung offen.
 
 ## Ziel
 

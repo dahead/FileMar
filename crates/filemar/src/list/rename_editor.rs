@@ -45,7 +45,9 @@ impl RenameEditor {
     /// The renamed item is not shown any more.
     pub(super) fn on_lifecycle(&mut self, ev: Lifecycle) {
         match ev {
-            Lifecycle::FolderLeft => self.end(),
+            Lifecycle::FolderLeft | Lifecycle::ItemsCleared(_) => self.end(),
+            // The memory budget skips a list with a rename open.
+            Lifecycle::Unloaded => {}
         }
     }
 
@@ -130,7 +132,7 @@ impl RenameEditor {
 #[cfg(test)]
 mod tests {
     use super::RenameEditor;
-    use crate::list::Lifecycle;
+    use crate::list::{Cleared, Lifecycle};
     use filemar_fs::listing::ItemIx;
 
     #[test]
@@ -138,6 +140,16 @@ mod tests {
         let mut r = RenameEditor::default();
         r.begin(ItemIx::new(3), "a.txt".into());
         r.on_lifecycle(Lifecycle::FolderLeft);
+        assert!(!r.is_open());
+    }
+
+    #[test]
+    fn clearing_the_items_ends_the_rename_unloading_does_not() {
+        let mut r = RenameEditor::default();
+        r.begin(ItemIx::new(0), "b".into());
+        r.on_lifecycle(Lifecycle::Unloaded);
+        assert!(r.is_open());
+        r.on_lifecycle(Lifecycle::ItemsCleared(Cleared::Search));
         assert!(!r.is_open());
     }
 }

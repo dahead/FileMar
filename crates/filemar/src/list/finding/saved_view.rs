@@ -4,7 +4,7 @@
 //! opened, renamed, deleted, cut, copied and tagged like the hits of any search. A renamed or edited saved search
 //! updates the views showing it.
 
-use crate::list::{FileList, ListEvent};
+use crate::list::{Cleared, FileList, ListEvent};
 use crate::shared::Shared;
 use filemar_fs::path::Place;
 use filemar_fs::search::{self, SavedSearch};
@@ -46,11 +46,7 @@ impl FileList {
                 let note =
                     if other.is_some() { tr_mark!("list.search_not_on_server") } else { tr_mark!("saved_search.gone") };
                 self.browsing.fail(t(note).to_owned());
-                self.take_listing();
-                self.core.content_mut().reset_names();
-                self.core.shown_mut().order_mut().clear();
-                self.core.shown_mut().view_mut().clear();
-                self.core.sel_mut().reset(0);
+                self.clear_items(Cleared::Gone);
             }
         }
         cx.notify();

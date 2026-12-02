@@ -174,6 +174,7 @@ impl Finding {
                 self.restore_scope();
                 self.reset();
             }
+            Lifecycle::ItemsCleared(_) | Lifecycle::Unloaded => {}
         }
     }
 

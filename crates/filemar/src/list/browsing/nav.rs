@@ -6,7 +6,7 @@ use super::state::Snapshot;
 use crate::list::loader::Loader;
 use crate::list::receive::Async;
 use crate::list::view_states::ViewStates;
-use crate::list::{FileList, Lifecycle, ListEvent};
+use crate::list::{Cleared, FileList, Lifecycle, ListEvent};
 use crate::shared::Shared;
 use crate::watch::{Changed, FolderWatch, Listener};
 use filemar_fs::listing::Change;
@@ -246,17 +246,11 @@ impl FileList {
             return false;
         }
         if !keep {
-            self.take_listing();
-            self.core.content_mut().reset_names();
-            self.core.shown_mut().order_mut().clear();
-            self.core.shown_mut().view_mut().clear();
-            self.core.sel_mut().reset(0);
-            self.core.content_mut().new_load();
             // A reload keeps a rename (followed by name when it is done), a press (found again by name) and a rubber
-            // band in progress.
-            self.rename.end();
+            // band in progress; a read from scratch does not.
+            self.clear_items(Cleared::Read);
+            self.core.content_mut().new_load();
             *self.core.pointer_mut() = Default::default();
-            self.annotations.colors_mut().clear();
         }
         let ahead = match keep {
             true => None,

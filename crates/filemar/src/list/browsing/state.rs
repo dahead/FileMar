@@ -3,9 +3,9 @@
 //! (Back, Forward and Up show them at once), a listing dropped for the memory budget, and the names to select once a
 //! read is done.
 
-use crate::list::Lifecycle;
 use crate::list::annotations::ComparedView;
 use crate::list::loader::{Loader, Msg};
+use crate::list::{Cleared, Lifecycle};
 use filemar_fs::listing::{FolderPlacement, ItemIx, ItemVec, Listing, Selection, SortOrder};
 use filemar_fs::path::{LocalPath, PathCase};
 use filemar_platform::DiskSpace;
@@ -161,7 +161,7 @@ impl Browsing {
     }
 
     /// Search hits replace the items: the read stops, the error and the message go.
-    pub(in crate::list) fn clear(&mut self) {
+    fn clear(&mut self) {
         self.loader = None;
         self.error = None;
         self.message = None;
@@ -176,6 +176,8 @@ impl Browsing {
     pub(in crate::list) fn on_lifecycle(&mut self, ev: Lifecycle) {
         match ev {
             Lifecycle::FolderLeft => self.leave(),
+            Lifecycle::ItemsCleared(Cleared::Search) => self.clear(),
+            Lifecycle::ItemsCleared(Cleared::Read | Cleared::Gone) | Lifecycle::Unloaded => {}
         }
     }
 

@@ -5,8 +5,8 @@
 
 use super::search_worker::{self, Job};
 use super::{Results, Scope};
-use crate::list::FileList;
 use crate::list::view_states::ViewStates;
+use crate::list::{Cleared, FileList};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
@@ -99,16 +99,8 @@ impl FileList {
         job: Job,
         options: SearchOptions,
     ) {
-        // The read stops; the error and the message go.
-        self.browsing.clear();
-        self.take_listing();
-        self.core.content_mut().reset_names();
-        self.core.shown_mut().order_mut().clear();
-        self.core.shown_mut().view_mut().clear();
-        self.core.sel_mut().reset(0);
-        self.rename.end();
-        // Keyed by the indices of the folder's items, not of the hits.
-        self.annotations.colors_mut().clear();
+        // The read stops; the error, the message and the folder colors go.
+        self.clear_items(Cleared::Search);
         self.core.content_mut().new_load();
         self.core.viewport_mut().scroll_mut().reset_to = Some(filemar_ui_base::geom::V2::ZERO);
         let control = Control::new();

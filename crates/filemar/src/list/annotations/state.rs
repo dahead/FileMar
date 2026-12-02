@@ -9,7 +9,7 @@ use super::places::PlaceItems;
 use super::summaries::Summaries;
 use super::tag_masks::TagMasks;
 use super::virtual_items::VirtualItems;
-use crate::list::Lifecycle;
+use crate::list::{Cleared, Lifecycle};
 use crate::network::NetHandle;
 use filemar_fs::listing::Listing;
 use filemar_platform::Location;
@@ -125,12 +125,14 @@ impl Annotations {
                 drop(self.virtual_items.take_paths());
                 self.places.leave();
             }
+            // Keyed by the indices of the old items.
+            Lifecycle::ItemsCleared(Cleared::Read | Cleared::Search) => self.colors.clear(),
+            Lifecycle::ItemsCleared(Cleared::Gone) => {}
+            // Work on the items stops, the compare marks go.
+            Lifecycle::Unloaded => {
+                self.facts.stop_sizes();
+                self.compare = CompareMarks::default();
+            }
         }
-    }
-
-    /// The memory budget dropped the items: work on them stops, the compare marks go.
-    pub(in crate::list) fn unload(&mut self) {
-        self.facts.stop_sizes();
-        self.compare = CompareMarks::default();
     }
 }

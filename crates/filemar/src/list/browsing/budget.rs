@@ -6,7 +6,7 @@
 //! [`count_shown_with`]). Ordinary folders are tiny next to the budget; it only bites when several very large
 //! folders are open.
 
-use crate::list::FileList;
+use crate::list::{FileList, Lifecycle};
 use gpui::{App, EntityId, Global, WeakEntity};
 use std::time::Instant;
 
@@ -123,7 +123,7 @@ impl FileList {
             .collect();
         // Marks the list stale too: it reads its folder when shown.
         self.browsing.unload(self.core.viewport().scroll().offset, selected);
-        self.annotations.unload();
+        self.lifecycle(Lifecycle::Unloaded);
         self.take_listing();
         *self.core.shown_mut().order_mut() = Vec::new();
         *self.core.shown_mut().view_mut() = Vec::new();

@@ -26,7 +26,7 @@ mod interaction;
 pub(crate) mod item_targets;
 mod keys;
 mod lifecycle;
-pub(in crate::list) use lifecycle::Lifecycle;
+pub(in crate::list) use lifecycle::{Cleared, Lifecycle};
 mod links;
 mod list_info;
 mod loader;
