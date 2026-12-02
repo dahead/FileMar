@@ -46,6 +46,7 @@ mod update;
 mod watch;
 mod widgets;
 mod window_list;
+mod window_ref;
 mod windows;
 
 use filemar_core::machine::MachineCache;

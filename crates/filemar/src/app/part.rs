@@ -24,6 +24,7 @@ use crate::tabs::Tabs;
 use crate::tabs::menu::BarAction;
 use crate::window_list::TabBundle;
 use filemar_core::session::WindowGeometry;
+use filemar_core::session::WindowId;
 use filemar_view::item_targets::Targets;
 use gpui::{App, Context, Entity, Window};
 use std::path::PathBuf;
@@ -46,7 +47,7 @@ pub(super) struct WinFacts {
 pub(super) struct WinRead<'a> {
     /// `None` only in the workspace's own calls: it reads its own tabs.
     tabs: Option<&'a Tabs>,
-    id: &'a str,
+    id: &'a WindowId,
     pane: Option<&'a Row>,
     facts: WinFacts,
 }
@@ -67,7 +68,7 @@ pub(super) use part_at;
 
 impl<'a> WinRead<'a> {
     /// A read with the borrowed fields given one by one (for the parts that hold one of them).
-    pub(super) fn new(tabs: Option<&'a Tabs>, id: &'a str, pane: Option<&'a Row>, facts: WinFacts) -> Self {
+    pub(super) fn new(tabs: Option<&'a Tabs>, id: &'a WindowId, pane: Option<&'a Row>, facts: WinFacts) -> Self {
         Self { tabs, id, pane, facts }
     }
 
@@ -121,7 +122,7 @@ impl<'a> WinRead<'a> {
     }
 
     /// The window's session id.
-    pub(super) fn id(&self) -> &'a str {
+    pub(super) fn id(&self) -> &'a WindowId {
         self.id
     }
 

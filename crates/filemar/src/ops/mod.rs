@@ -28,6 +28,7 @@ mod task_list;
 mod task_progress;
 mod trash_jobs;
 
+use filemar_core::session::WindowId;
 pub(crate) use operations::Operations;
 use poll::POLL_INTERVAL;
 pub(crate) use spec::{JobBody, JobSpec};
@@ -92,7 +93,7 @@ pub(crate) fn expire(cx: &mut App) {
 }
 
 /// Starts an operation for the window with session id `origin`; the user decides its conflicts.
-pub(crate) fn start(kind: OpKind, sources: Vec<PathBuf>, target: Option<PathBuf>, origin: &str, cx: &mut App) {
+pub(crate) fn start(kind: OpKind, sources: Vec<PathBuf>, target: Option<PathBuf>, origin: &WindowId, cx: &mut App) {
     start_transfer(kind, sources, target, ConflictPolicy::Ask, origin, cx);
 }
 
@@ -103,7 +104,7 @@ pub(crate) fn start_transfer(
     sources: Vec<PathBuf>,
     target: Option<PathBuf>,
     conflict: ConflictPolicy,
-    origin: &str,
+    origin: &WindowId,
     cx: &mut App,
 ) {
     if sources.is_empty() {
@@ -120,7 +121,7 @@ pub(crate) fn start_transfer(
 }
 
 /// Starts `spec` on the undo stack of window `origin`; `conflict` answers its conflicts.
-pub(crate) fn start_job(spec: JobSpec, conflict: ConflictPolicy, origin: &str, cx: &mut App) {
+pub(crate) fn start_job(spec: JobSpec, conflict: ConflictPolicy, origin: &WindowId, cx: &mut App) {
     init(cx);
     let mounts = crate::shared::current_volumes(cx);
     cx.update_global::<Operations, _>(|ops, _| ops.start(spec, conflict, origin, &mounts));

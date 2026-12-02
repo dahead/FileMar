@@ -17,6 +17,7 @@ use crate::list::{FileList, ListEvent, ListPane};
 use crate::shared::Shared;
 use crate::tabs::Tabs;
 use crate::tabs::menu::{self, TabCmd};
+use filemar_core::session::GroupId;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, Context, Entity, Window};
 use std::path::PathBuf;
@@ -129,7 +130,7 @@ impl Workspace {
         let index = match strip.tabs().iter().position(|t| t.path() == path && !t.terms().shell_tab()) {
             Some(index) => index,
             None => {
-                let group = strip.active_tab().group().map(str::to_owned);
+                let group = strip.active_tab().group().cloned();
                 self.tabs.open(path, None, group, true)
             }
         };
@@ -151,14 +152,20 @@ impl Workspace {
     }
 
     /// Closes the tabs `ids` (of group `group`) without asking (the answer to "Close 5 tabs?").
-    pub(super) fn close_now(&mut self, ids: &[u64], group: Option<&str>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn close_now(&mut self, ids: &[u64], group: Option<&GroupId>, wcx: &mut WinCx<'_, '_>) {
         let mut out = Vec::new();
         menu::close_now(&mut self.tabs, ids, group, &mut out);
         wcx.request(WindowRequest::BarActions(out));
     }
 
     /// The answer to "Close 5 tabs?" (`close`: Close): the tabs close, then the active tab is shown again.
-    pub(super) fn close_answered(&mut self, ids: &[u64], group: Option<&str>, close: bool, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn close_answered(
+        &mut self,
+        ids: &[u64],
+        group: Option<&GroupId>,
+        close: bool,
+        wcx: &mut WinCx<'_, '_>,
+    ) {
         if close {
             self.close_now(ids, group, wcx);
         }
@@ -265,7 +272,7 @@ impl Workspace {
             Cmd::CloseTabsToRight => TabCmd::CloseRight(active_id),
             Cmd::AddTabToNewGroup => TabCmd::AddToNewGroup(active_id),
             Cmd::RemoveTabFromGroup => TabCmd::RemoveFromGroup(active_id),
-            Cmd::RenameTabGroup => TabCmd::StartRename(self.tabs.strip().active_tab().group().map(str::to_owned)?),
+            Cmd::RenameTabGroup => TabCmd::StartRename(self.tabs.strip().active_tab().group().cloned()?),
             _ => return None,
         })
     }

@@ -9,6 +9,7 @@ use super::workspace::Workspace;
 use crate::dialogs::tab_sessions::{OpenMode, SessionAction, TabSessions};
 use crate::shared::Shared;
 use crate::window_list::{self, TabBundle};
+use filemar_core::session::GroupId;
 use filemar_core::session::SavedTabSession;
 use gpui::{AppContext as _, WeakEntity};
 
@@ -81,7 +82,7 @@ impl Workspace {
             SessionAction::Open(i, mode) => {
                 let saved = Shared::get(wcx.cx).session().tab_sessions.get(i).cloned();
                 let Some(saved) = saved else { return false };
-                let (mut tabs, groups, active) = saved.instantiate(&mut filemar_fs::ids::new_id);
+                let (mut tabs, groups, active) = saved.instantiate();
                 // A saved session's shells start anew; a stale parked id must never take over another shell.
                 for tab in &mut tabs {
                     tab.terminals.iter_mut().for_each(|t| t.live = 0);
@@ -101,7 +102,7 @@ impl Workspace {
                         let old: Vec<u64> = self.tabs.strip().tabs().iter().map(|t| t.id()).collect();
                         let end = self.tabs.strip().tabs().len();
                         // The window's groups go with its tabs (groups without tabs too).
-                        let keep: Vec<String> = bundle.groups.iter().map(|g| g.id.clone()).collect();
+                        let keep: Vec<GroupId> = bundle.groups.iter().map(|g| g.id.clone()).collect();
                         let ids = self.tabs.insert_bundle(bundle, end);
                         self.shells().restore_terminals(Some(&ids), wcx);
                         self.tabs.close_many(&old);

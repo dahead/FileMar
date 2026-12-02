@@ -3,11 +3,12 @@
 //! `TabGroups`, which hands out only shared references.
 
 use filemar_core::folder_colors::Rgb;
+use filemar_core::session::GroupId;
 use filemar_core::session::TabGroup;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Group {
-    pub(crate) id: String,
+    pub(crate) id: GroupId,
     pub(crate) name: String,
     pub(crate) color: Rgb,
     pub(crate) collapsed: bool,
@@ -18,7 +19,7 @@ pub(crate) struct Group {
 }
 
 impl Group {
-    pub(crate) fn new(id: String, name: String, color: Rgb) -> Self {
+    pub(crate) fn new(id: GroupId, name: String, color: Rgb) -> Self {
         Self { id, name, color, collapsed: false, after: None, at: usize::MAX }
     }
 }

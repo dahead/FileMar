@@ -11,7 +11,9 @@ use crate::widgets::controls::{small_button, swatch};
 use crate::widgets::dropdown::{choice_entries, dropdown, menu_button};
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, text_field};
+use crate::window_ref::WindowRef;
 use filemar_core::folder_colors::PALETTE;
+use filemar_core::session::GroupId;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::theme::metrics as m;
@@ -141,7 +143,7 @@ pub(crate) fn rows(
             ),
         );
     }
-    let known: Vec<&String> = windows.iter().flat_map(|w| w.groups.iter().map(|g| &g.id)).collect();
+    let known: Vec<&GroupId> = windows.iter().flat_map(|w| w.groups.iter().map(|g| &g.id)).collect();
     d.parts_mut().groups.keep_only(&known);
 }
 
@@ -154,7 +156,7 @@ fn window_picker(r: &mut Rows, windows: &[WindowInfo], shown: usize, cx: &mut Co
     if !r.visible(&texts) {
         return;
     }
-    let ids: Vec<String> = windows.iter().map(|w| w.id.clone()).collect();
+    let ids: Vec<WindowRef> = windows.iter().map(|w| w.id.clone()).collect();
     let options: Vec<(usize, gpui::SharedString)> = labels.into_iter().map(Into::into).enumerate().collect();
     let current = options[shown].1.clone();
     let this = cx.entity().downgrade();
@@ -184,7 +186,7 @@ fn window_picker(r: &mut Rows, windows: &[WindowInfo], shown: usize, cx: &mut Co
 fn name_field(
     d: &mut SettingsDialog,
     group: &GroupInfo,
-    window_id: &str,
+    window_id: &WindowRef,
     host: Rc<dyn GroupHost>,
     window: &mut Window,
     cx: &mut Context<SettingsDialog>,
@@ -194,7 +196,7 @@ fn name_field(
     }
     let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("common.name")));
     field.update(cx, |f, cx| f.set_text(group.name.clone(), cx));
-    let (gid, wid) = (group.id.clone(), window_id.to_owned());
+    let (gid, wid) = (group.id.clone(), window_id.clone());
     let sub = cx.subscribe(&field, move |_, field, e: &InputEvent, cx| match e {
         InputEvent::Changed => {
             let name = field.read(cx).text().to_owned();
@@ -219,7 +221,7 @@ fn move_menu(
 ) -> gpui::AnyElement {
     let gid = group.id.clone();
     let (wid, can_new) = (w.id.clone(), group.tabs < w.tabs);
-    let others: Vec<(String, String, String)> = windows
+    let others: Vec<(WindowRef, String, String)> = windows
         .iter()
         .enumerate()
         .filter(|(_, o)| o.id != w.id)

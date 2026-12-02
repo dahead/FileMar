@@ -10,6 +10,7 @@ use super::compare::CompareSession;
 use super::part::{WinCx, WindowRequest};
 use super::workspace;
 use crate::ops::{self, JobSpec};
+use filemar_core::session::WindowId;
 use filemar_fs::transfer::{ConflictPolicy, Resolution};
 use filemar_i18n::t;
 use gpui::{App, PathPromptOptions, Window};
@@ -80,7 +81,7 @@ fn other_half_file(tabs: &crate::tabs::Tabs, cx: &App) -> Option<PathBuf> {
 }
 
 /// Starts the comparison job for window `id`.
-fn start_compare(files: Vec<PathBuf>, folders: Vec<PathBuf>, id: &str, cx: &mut App) {
+fn start_compare(files: Vec<PathBuf>, folders: Vec<PathBuf>, id: &WindowId, cx: &mut App) {
     // Hidden files below the folders as the lists show them.
     let hidden = crate::shared::Shared::get(cx).settings().show_hidden;
     let spec = JobSpec::Compare { files, folders, hidden, result: Default::default() };

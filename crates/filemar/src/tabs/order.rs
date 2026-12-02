@@ -3,6 +3,7 @@
 //! read the order without owning it, call them on the slice they are given.
 
 use super::tab::Tab;
+use filemar_core::session::GroupId;
 use std::ops::Range;
 
 /// Index of tab `id`.
@@ -16,7 +17,7 @@ pub(super) fn pinned_count(tabs: &[Tab]) -> usize {
 }
 
 /// Index range of the members of group `id` (empty if it has none; members stand together).
-pub(super) fn group_span(tabs: &[Tab], id: &str) -> Range<usize> {
+pub(super) fn group_span(tabs: &[Tab], id: &GroupId) -> Range<usize> {
     let Some(start) = tabs.iter().position(|t| t.group() == Some(id)) else { return 0..0 };
     let len = tabs[start..].iter().take_while(|t| t.group() == Some(id)).count();
     start..start + len

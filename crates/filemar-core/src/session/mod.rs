@@ -6,6 +6,9 @@ use crate::navigation::{History, RecentFolders};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+mod ids;
+pub use ids::{GroupId, WindowId};
+
 /// At most this many recently closed windows are kept.
 pub const MAX_CLOSED_WINDOWS: usize = 10;
 
@@ -30,7 +33,7 @@ pub struct Session {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct WindowSession {
-    pub id: String,
+    pub id: WindowId,
     pub tabs: Vec<TabState>,
     pub groups: Vec<TabGroup>,
     pub active_tab: usize,
@@ -61,7 +64,7 @@ impl Default for WindowGeometry {
 #[serde(default)]
 pub struct TabState {
     pub path: String,
-    pub group_id: Option<String>,
+    pub group_id: Option<GroupId>,
     /// Pinned tabs stand first, show only their icon and are never in a group.
     pub pinned: bool,
     pub recursive: bool,
@@ -126,7 +129,7 @@ pub struct TerminalState {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TabGroup {
-    pub id: String,
+    pub id: GroupId,
     pub name: String,
     pub color: Rgb,
     #[serde(default)]
@@ -185,12 +188,12 @@ impl Session {
 impl SavedTabSession {
     /// Copy for opening: every group gets a fresh id (loading twice never merges groups), tabs without a
     /// path are dropped and the active tab is clamped.
-    pub fn instantiate(&self, new_id: &mut dyn FnMut() -> String) -> (Vec<TabState>, Vec<TabGroup>, usize) {
+    pub fn instantiate(&self) -> (Vec<TabState>, Vec<TabGroup>, usize) {
         let mut groups = self.groups.clone();
-        let ids: Vec<(String, String)> = groups
+        let ids: Vec<(GroupId, GroupId)> = groups
             .iter_mut()
             .map(|g| {
-                let fresh = new_id();
+                let fresh = GroupId::new();
                 (std::mem::replace(&mut g.id, fresh.clone()), fresh)
             })
             .collect();

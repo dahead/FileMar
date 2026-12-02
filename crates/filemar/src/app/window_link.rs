@@ -11,13 +11,13 @@ use super::workspace;
 use crate::commands::Cmd;
 use crate::shared::Shared;
 use crate::window_list::{self, TabBundle, WindowInfo, Windows};
-use filemar_core::session::{MAX_CLOSED_WINDOWS, WindowSession};
+use filemar_core::session::{MAX_CLOSED_WINDOWS, WindowId, WindowSession};
 use gpui::{App, AppContext as _, Context, Subscription, Window};
 use std::path::{Path, PathBuf};
 
 pub(super) struct WindowLink {
     /// The window's session id.
-    id: String,
+    id: WindowId,
     /// Drops the popups when the window closes (`Root::window_closed`).
     closed: Option<Subscription>,
     /// The window's moves and resizes, its activation (`Root::init_chrome`).
@@ -26,12 +26,12 @@ pub(super) struct WindowLink {
 
 impl WindowLink {
     /// The link of a window with session id `id` (a new id when it is empty).
-    pub(super) fn new(id: String) -> Self {
-        let id = if id.is_empty() { filemar_fs::ids::new_id() } else { id };
+    pub(super) fn new(id: WindowId) -> Self {
+        let id = if id.is_empty() { WindowId::new() } else { id };
         WindowLink { id, closed: None, observers: Vec::new() }
     }
 
-    pub(super) fn id(&self) -> &str {
+    pub(super) fn id(&self) -> &WindowId {
         &self.id
     }
 
@@ -194,6 +194,7 @@ impl Root {
 
 /// The window link part, for [`Root::with_part`]; it reads its own id instead of [`WinRead::id`].
 pub(super) fn at(root: &mut Root) -> (&mut WindowLink, WinRead<'_>) {
+    static NO_ID: WindowId = WindowId::empty();
     let facts = root.facts();
-    (&mut root.link, WinRead::new(Some(&root.workspace.tabs), "", root.panes.pane().pane_target(), facts))
+    (&mut root.link, WinRead::new(Some(&root.workspace.tabs), &NO_ID, root.panes.pane().pane_target(), facts))
 }

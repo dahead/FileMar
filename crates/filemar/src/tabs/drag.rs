@@ -7,6 +7,7 @@
 use super::geometry::{Strip, Unit};
 use super::split::SplitViews;
 use super::strip::TabStrip;
+use filemar_core::session::GroupId;
 use filemar_ui_base::theme::metrics as m;
 use gpui::Point;
 
@@ -17,7 +18,7 @@ pub(crate) const DRAG_THRESHOLD: f32 = 5.0;
 #[derive(Clone, Debug)]
 pub(crate) struct Pending {
     pub(crate) ids: Vec<u64>,
-    pub(crate) group: Option<String>,
+    pub(crate) group: Option<GroupId>,
     pub(crate) origin: Point<f32>,
     /// Pointer position relative to the pressed item's left/top edge.
     pub(crate) grab: Point<f32>,
@@ -32,7 +33,7 @@ pub(crate) struct Drag {
     /// Dragged tabs, in order (one tab, or all members of a group).
     ids: Vec<u64>,
     /// The group, when it is dragged by its chip.
-    group: Option<String>,
+    group: Option<GroupId>,
     /// Pointer position relative to the ghost's left edge.
     grab: Point<f32>,
     pointer: Point<f32>,
@@ -53,8 +54,8 @@ impl Drag {
         &self.ids
     }
 
-    pub(crate) fn group(&self) -> Option<&str> {
-        self.group.as_deref()
+    pub(crate) fn group(&self) -> Option<&GroupId> {
+        self.group.as_ref()
     }
 
     pub(crate) fn grab(&self) -> Point<f32> {
@@ -120,7 +121,7 @@ pub(crate) enum DragEnd {
     /// Dropped in the bar (already applied).
     InBar,
     /// Dropped onto a tab without a group: both are in this new group (already applied; it gets its name next).
-    NewGroup(String),
+    NewGroup(GroupId),
     /// Released outside the bar: the tabs move to the window under the pointer, or into a new window.
     Detach { ids: Vec<u64>, pointer: Point<f32> },
     /// Every tab was dragged out: the window joins the one under the pointer.
@@ -147,7 +148,7 @@ pub(crate) struct DropRequest {
     /// A group dragged by its chip: it keeps its members, and the shown tab stays.
     pub(crate) whole_group: bool,
     /// The group the first tab lands in ([`target_group`]; ignored for a whole group).
-    pub(crate) group: Option<String>,
+    pub(crate) group: Option<GroupId>,
     /// A half dragged alone: its other half and whether it was the left one. It leaves its split view, unless it is
     /// dropped back where it was.
     pub(crate) half: Option<(u64, bool)>,
@@ -170,8 +171,7 @@ pub(crate) fn drop_request(
     let k = insertion(units, probe);
     let remaining = tabs.tabs().len().saturating_sub(ids.len());
     let to = units.get(k).map_or(remaining, |u| u.first_tab);
-    let group =
-        if whole_group { None } else { target_group(tabs, first, ids.len(), units, k, probe).map(str::to_owned) };
+    let group = if whole_group { None } else { target_group(tabs, first, ids.len(), units, k, probe).cloned() };
     let half = match ids.as_slice() {
         [id] if !whole_group => tabs.position_of(*id).and_then(|i| {
             let other = pairs.partner(tabs.tabs(), i)?;
@@ -194,13 +194,13 @@ pub(crate) fn target_group<'a>(
     units: &[Unit],
     k: usize,
     probe: f32,
-) -> Option<&'a str> {
+) -> Option<&'a GroupId> {
     let own = tabs.position_of(id).and_then(|i| tabs.tabs()[i].group());
     let alone = own.is_some_and(|g| tabs.group_span(g).len() == count);
     let left = k.checked_sub(1).and_then(|i| units.get(i));
     let right = units.get(k);
     let groups = tabs.groups().all();
-    let id_of = |g: Option<usize>| g.and_then(|g| groups.get(g)).map(|g| g.id.as_str());
+    let id_of = |g: Option<usize>| g.and_then(|g| groups.get(g)).map(|g| &g.id);
     let collapsed = |g: Option<usize>| g.and_then(|g| groups.get(g)).is_some_and(|g| g.collapsed);
     if let Some(over) = units.iter().find(|u| !u.chip && u.group.is_some() && (u.x0..u.x1).contains(&probe)) {
         return id_of(over.group);

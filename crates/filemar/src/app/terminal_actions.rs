@@ -149,7 +149,7 @@ impl<'a> Shells<'a> {
     /// `session`.
     fn insert_shell_tab(&mut self, session: Entity<TermSession>, wcx: &mut WinCx<'_, '_>) {
         let dir = session.read(wcx.cx).shell().folder().into_path_buf();
-        let group = self.tabs.strip().active_tab().group().map(str::to_owned);
+        let group = self.tabs.strip().active_tab().group().cloned();
         let at = self.tabs.open(dir, Some(self.tabs.strip().active() + 1), group, false);
         let terms = self.tabs.strip_mut().tab_mut(at).terms_mut();
         terms.set_shell_tab(true);

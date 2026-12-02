@@ -509,7 +509,7 @@ fn group_lines(tabs: &Tabs, items: &[Item]) -> Vec<(f32, f32, gpui::Rgba)> {
             i += 1;
             continue;
         };
-        let gid = tabs.strip().groups().all()[g].id.as_str();
+        let gid = &tabs.strip().groups().all()[g].id;
         let x0 = items[i].x;
         let mut x1 = items[i].x + items[i].w - m::GROUP_CHIP_MARGIN;
         i += 1;

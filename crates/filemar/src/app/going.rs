@@ -15,7 +15,7 @@ impl Workspace {
         // archive opens in a new tab, the shell stays as it is.
         let local = crate::archive::place(path.clone()).local_folder().cloned();
         if local.is_none() && self.tabs.strip().active_tab().terms().shell_tab() {
-            let group = self.tabs.strip().active_tab().group().map(str::to_owned);
+            let group = self.tabs.strip().active_tab().group().cloned();
             self.tabs.open(path, None, group, true);
             wcx.request(WindowRequest::Notify);
             return;
@@ -104,7 +104,7 @@ impl Workspace {
     /// Opens `path` in a new tab where the setting `new_tab_position` says (right of the active one: in its group),
     /// in the background.
     pub(super) fn open_in_new_tab(&mut self, path: PathBuf, wcx: &mut WinCx<'_, '_>) {
-        let group = self.tabs.strip().active_tab().group().map(str::to_owned);
+        let group = self.tabs.strip().active_tab().group().cloned();
         self.tabs.open(path, None, group, false);
         wcx.request(WindowRequest::Notify);
     }
@@ -147,7 +147,7 @@ impl Workspace {
         query: &str,
         wcx: &mut WinCx<'_, '_>,
     ) {
-        let group = self.tabs.strip().active_tab().group().map(str::to_owned);
+        let group = self.tabs.strip().active_tab().group().cloned();
         let index = self.tabs.open(folder, None, group, true);
         self.activate(index, wcx);
         if let Some(pane) = self.active_pane() {

@@ -11,7 +11,7 @@ use std::path::PathBuf;
 pub(super) fn tab_state(tab: &Tab, splits: &SplitViews) -> TabState {
     TabState {
         path: tab.path().to_string_lossy().into_owned(),
-        group_id: tab.group().map(str::to_owned),
+        group_id: tab.group().cloned(),
         pinned: tab.pinned(),
         history: tab.history().clone(),
         split: false,

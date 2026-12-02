@@ -6,14 +6,15 @@
 use super::Tabs;
 use super::menu::{Send, TabCmd, rgb};
 use crate::widgets::menu::MenuEntry;
+use filemar_core::session::GroupId;
 
 /// The menu's entries: a header per group, one entry per tab.
 pub(crate) fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry> {
     let mut entries = Vec::with_capacity(tabs.strip().tabs().len() + tabs.strip().groups().all().len());
-    let mut open_group: Option<&str> = None;
+    let mut open_group: Option<&GroupId> = None;
     for (i, tab) in tabs.strip().tabs().iter().enumerate() {
         let group = tabs.strip().group_of(i);
-        let id_of_group = group.map(|g| g.id.as_str());
+        let id_of_group = group.map(|g| &g.id);
         if id_of_group != open_group {
             // An ungrouped tab after a group is set apart, so it does not read as the group's last member.
             if open_group.is_some() && group.is_none() {

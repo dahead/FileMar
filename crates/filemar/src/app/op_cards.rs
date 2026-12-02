@@ -14,6 +14,7 @@ use crate::shared::Shared;
 use crate::widgets::Tooltip;
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::selectable::Selectable;
+use filemar_core::session::WindowId;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::anim;
@@ -171,7 +172,7 @@ impl OpCards {
         count: usize,
         p: &'static Palette,
         reduced: bool,
-        id: &str,
+        id: &WindowId,
         cx: &mut Context<Root>,
     ) -> AnyElement {
         let ops = Operations::get(cx);
@@ -216,7 +217,7 @@ impl OpCards {
                 root.with_part(file_ops::at, window, cx, |_, wcx| open_ops_menu(at, wcx))
             }),
         );
-        let id = id.to_owned();
+        let id = id.clone();
         let hide = look::icon_button("ops-hide-all", Icon::Close, p)
             .tooltip(Tooltip::text(t("ops.hide_operations_go")))
             .on_click(move |_, _, cx| {

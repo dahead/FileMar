@@ -8,6 +8,7 @@ use super::file_ops::Transfers;
 use super::part::WinCx;
 use crate::list::{ListPane, ShownList};
 use crate::ops::{self, clip::CutMark};
+use filemar_core::session::WindowId;
 use filemar_fs::transfer::OpKind;
 use filemar_i18n::t;
 use filemar_i18n::tf;
@@ -120,7 +121,7 @@ pub(super) fn single_folder_of(list: &ShownList<'_>) -> Option<PathBuf> {
 
 /// Symbolic links to `sources` in `target` (a drop with Alt or Ctrl+Shift), as a job of the operations panel; the
 /// new links can be undone like a copy.
-pub(super) fn make_links(sources: Vec<PathBuf>, target: PathBuf, origin: &str, cx: &mut App) {
+pub(super) fn make_links(sources: Vec<PathBuf>, target: PathBuf, origin: &WindowId, cx: &mut App) {
     let spec = ops::JobSpec::Links { sources, target, names: Vec::new() };
     ops::start_job(spec, filemar_fs::transfer::ConflictPolicy::Ask, origin, cx);
 }

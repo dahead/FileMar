@@ -4,6 +4,7 @@
 use crate::window_list::{TabBundle, Windows};
 use crate::windows;
 use filemar_core::launch::{self, Target};
+use filemar_core::session::WindowId;
 use gpui::{App, WindowHandle};
 use std::path::PathBuf;
 
@@ -32,18 +33,18 @@ pub(super) fn on_launch(target: Target, new_window: bool, cx: &mut App) {
         }
         Target::None | Target::HandOff => {
             super::tray::show_hidden(cx);
-            windows::open_bundle(home_bundle(), recent(cx).as_deref(), None, cx);
+            windows::open_bundle(home_bundle(), recent(cx).as_ref(), None, cx);
             return;
         }
     };
     super::tray::show_hidden(cx);
     let recent_id = recent(cx);
-    let existing = recent_id.as_deref().filter(|_| !new_window).and_then(|id| Windows::get(cx).handle_of(id));
+    let existing = recent_id.as_ref().filter(|_| !new_window).and_then(|id| Windows::get(cx).handle_of(id));
     let existing = existing.and_then(windows::root);
     let handle: Option<WindowHandle<crate::app::Root>> = existing.or_else(|| {
         let bundle = TabBundle::single(&folder);
         let windows = Windows::get(cx);
-        let near = recent_id.as_deref().and_then(|id| windows.list.iter().find(|w| w.id == id));
+        let near = recent_id.as_ref().and_then(|id| windows.list.iter().find(|w| &w.id == id));
         let session = windows::open::near_session(bundle, near.map(|w| w.bounds), None, windows.positions_known);
         windows::open_window(session, cx)
     });
@@ -58,7 +59,7 @@ pub(super) fn on_launch(target: Target, new_window: bool, cx: &mut App) {
 }
 
 /// The most recently focused window's session id.
-fn recent(cx: &App) -> Option<String> {
+fn recent(cx: &App) -> Option<WindowId> {
     Windows::get(cx).focus_order.last().cloned()
 }
 

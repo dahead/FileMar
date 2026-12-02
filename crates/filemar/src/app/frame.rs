@@ -14,6 +14,7 @@ use crate::shared::Shared;
 use crate::tabs::group_name::GroupName;
 use crate::widgets::Tooltip;
 use crate::window_list;
+use filemar_core::session::GroupId;
 use filemar_core::session::{WindowGeometry, WindowSession};
 use filemar_platform::WindowDrag;
 use filemar_ui_base::theme::{Palette, metrics as m};
@@ -27,7 +28,7 @@ use gpui::{
 pub(super) enum Overlay {
     GroupName(Entity<GroupName>, #[expect(dead_code, reason = "held to keep the subscription alive")] Subscription),
     /// "Close 5 tabs?" (and the group closed with them)
-    ConfirmClose(Vec<u64>, Option<String>),
+    ConfirmClose(Vec<u64>, Option<GroupId>),
 }
 
 /// The window's frame as one part: geometry, full screen, the title, the caption buttons, the tab bar's small

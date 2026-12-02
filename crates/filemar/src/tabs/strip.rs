@@ -9,6 +9,7 @@ use super::order;
 use super::places::GroupPlaces;
 use super::split::SplitViews;
 use super::tab::Tab;
+use filemar_core::session::GroupId;
 use filemar_core::settings::NewTabPosition;
 use std::path::PathBuf;
 
@@ -86,12 +87,12 @@ impl TabStrip {
     }
 
     /// Index range of the members of group `id` (empty if it has none).
-    pub(crate) fn group_span(&self, id: &str) -> std::ops::Range<usize> {
+    pub(crate) fn group_span(&self, id: &GroupId) -> std::ops::Range<usize> {
         order::group_span(&self.tabs, id)
     }
 
     /// Ids of the member tabs of group `id`.
-    pub(crate) fn group_tab_ids(&self, id: &str) -> Vec<u64> {
+    pub(crate) fn group_tab_ids(&self, id: &GroupId) -> Vec<u64> {
         self.tabs[self.group_span(id)].iter().map(Tab::id).collect()
     }
 
@@ -119,7 +120,7 @@ impl TabStrip {
         &mut self,
         path: PathBuf,
         at: Option<usize>,
-        mut group: Option<String>,
+        mut group: Option<GroupId>,
         activate: bool,
         pairs: &SplitViews,
     ) -> usize {
@@ -186,7 +187,7 @@ impl TabStrip {
         if let Some(group) = group {
             self.groups.add(group);
         }
-        let kept = tab.group().filter(|g| self.groups.get(g).is_some()).map(str::to_owned);
+        let kept = tab.group().filter(|g| self.groups.get(g).is_some()).cloned();
         tab.set_group(kept);
         let at = index.min(self.tabs.len());
         self.tabs.insert(at, tab);
@@ -276,18 +277,18 @@ impl TabStrip {
         }
         let mut i = 0;
         while i < self.tabs.len() {
-            let Some(gid) = self.tabs[i].group().map(str::to_owned) else {
+            let Some(gid) = self.tabs[i].group().cloned() else {
                 i += 1;
                 continue;
             };
             let mut end = i + 1;
-            while end < self.tabs.len() && self.tabs[end].group() == Some(gid.as_str()) {
+            while end < self.tabs.len() && self.tabs[end].group() == Some(&gid) {
                 end += 1;
             }
             // Pull later members of the same group to the end of this run.
             let mut j = end;
             while j < self.tabs.len() {
-                if self.tabs[j].group() == Some(gid.as_str()) {
+                if self.tabs[j].group() == Some(&gid) {
                     let tab = self.tabs.remove(j);
                     self.tabs.insert(end, tab);
                     end += 1;
@@ -330,7 +331,7 @@ impl TabStrip {
                 let tab = self.tabs.remove(j);
                 self.tabs.insert(i + 1, tab);
             }
-            let group = self.tabs[i].group().map(str::to_owned);
+            let group = self.tabs[i].group().cloned();
             self.tabs[i + 1].set_group(group);
             i += 2;
         }

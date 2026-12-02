@@ -4,6 +4,7 @@
 //! every finished file operation.
 
 use crate::shared::Shared;
+use filemar_core::session::WindowId;
 use filemar_core::shelf::{Added, Shelf, ShelfItem};
 use filemar_fs::transfer::OpKind;
 use gpui::{App, BorrowAppContext as _, Global};
@@ -109,7 +110,7 @@ pub(crate) enum Started {
 
 /// Copies or moves the shelf into `target` as one operation for the window `origin` (a second one for items on a
 /// server, which have their own engine). The shelf empties, except for folders the target lies in.
-pub(crate) fn transfer(kind: OpKind, target: PathBuf, origin: &str, cx: &mut App) -> Started {
+pub(crate) fn transfer(kind: OpKind, target: PathBuf, origin: &WindowId, cx: &mut App) -> Started {
     let case = filemar_platform::current().path_case();
     let plan = get(cx).plan(&target, case, |i| !is_missing(i, cx));
     if plan.sources.is_empty() {

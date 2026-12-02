@@ -15,6 +15,7 @@ use super::split::SplitViews;
 use super::strip::TabStrip;
 use super::tab::Tab;
 use crate::window_list::TabBundle;
+use filemar_core::session::GroupId;
 use filemar_core::session::{SPLIT_RATIO, TabGroup};
 use std::path::PathBuf;
 
@@ -121,7 +122,7 @@ impl Tabs {
     }
 
     /// Opens a tab for `path` (`TabStrip::open`); returns its index.
-    pub(crate) fn open(&mut self, path: PathBuf, at: Option<usize>, group: Option<String>, activate: bool) -> usize {
+    pub(crate) fn open(&mut self, path: PathBuf, at: Option<usize>, group: Option<GroupId>, activate: bool) -> usize {
         self.strip.open(path, at, group, activate, &self.splits)
     }
 
@@ -171,7 +172,7 @@ impl Tabs {
         }
         self.strip.set_pinned(index, false, &self.splits);
         let left = self.strip.position_of(id)?;
-        let group = self.strip.tabs()[left].group().map(str::to_owned);
+        let group = self.strip.tabs()[left].group().cloned();
         let new = self.strip.open(path, Some(left + 1), group, false, &self.splits);
         let new_id = self.strip.tabs()[new].id();
         self.splits.link(id, new_id, SPLIT_RATIO);
@@ -199,7 +200,7 @@ impl Tabs {
         let (at_a, at_b) = (self.strip.position_of(a_id)?, self.strip.position_of(b_id)?);
         let at = if at_b < at_a { at_a - 1 } else { at_a };
         self.strip.move_tabs(&[b_id], if b_left { at } else { at + 1 });
-        let group = self.strip.tabs()[self.strip.position_of(a_id)?].group().map(str::to_owned);
+        let group = self.strip.tabs()[self.strip.position_of(a_id)?].group().cloned();
         let b = self.strip.position_of(b_id)?;
         self.strip.tab_mut(b).set_group(group);
         if b_left {
@@ -240,7 +241,7 @@ impl Tabs {
     /// Moves the dropped tabs to their slot; a single tab or a split view joins or leaves groups by where it lands.
     /// A half dragged alone leaves its split view, unless it is dropped back where it was. Dropped onto a tab they
     /// form a new group with it (returned).
-    fn drop_tabs(&mut self, request: DropRequest) -> Option<String> {
+    fn drop_tabs(&mut self, request: DropRequest) -> Option<GroupId> {
         let DropRequest { ids, to, onto, whole_group, group, half } = request;
         let &first = ids.first()?;
         let active_id = self.strip.active_tab().id();

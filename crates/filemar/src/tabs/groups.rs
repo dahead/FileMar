@@ -4,6 +4,7 @@
 
 use super::group::Group;
 use filemar_core::folder_colors::{Rgb, next_group_color};
+use filemar_core::session::GroupId;
 
 #[derive(Default)]
 pub(crate) struct TabGroups {
@@ -20,19 +21,19 @@ impl TabGroups {
         &self.groups
     }
 
-    pub(crate) fn get(&self, id: &str) -> Option<&Group> {
-        self.groups.iter().find(|g| g.id == id)
+    pub(crate) fn get(&self, id: &GroupId) -> Option<&Group> {
+        self.groups.iter().find(|g| &g.id == id)
     }
 
-    pub(crate) fn index(&self, id: &str) -> Option<usize> {
-        self.groups.iter().position(|g| g.id == id)
+    pub(crate) fn index(&self, id: &GroupId) -> Option<usize> {
+        self.groups.iter().position(|g| &g.id == id)
     }
 
     /// A new unnamed group in the next free color (no tabs yet, not placed yet); returns its id.
-    pub(super) fn push_new(&mut self, tabs: usize) -> String {
+    pub(super) fn push_new(&mut self, tabs: usize) -> GroupId {
         let used: Vec<Rgb> = self.groups.iter().map(|g| g.color).collect();
         let color = next_group_color(&used, tabs);
-        let id = filemar_fs::ids::new_id();
+        let id = GroupId::new();
         self.groups.push(Group::new(id.clone(), String::new(), color));
         id
     }
@@ -52,21 +53,21 @@ impl TabGroups {
     }
 
     /// Renames group `id` (trimmed); returns whether it exists.
-    pub(crate) fn rename(&mut self, id: &str, name: &str) -> bool {
+    pub(crate) fn rename(&mut self, id: &GroupId, name: &str) -> bool {
         self.edit(id, |g| g.name = name.trim().to_owned())
     }
 
     /// Gives group `id` the color `color`; returns whether it exists.
-    pub(crate) fn recolor(&mut self, id: &str, color: Rgb) -> bool {
+    pub(crate) fn recolor(&mut self, id: &GroupId, color: Rgb) -> bool {
         self.edit(id, |g| g.color = color)
     }
 
-    pub(super) fn set_collapsed(&mut self, id: &str, collapsed: bool) -> bool {
+    pub(super) fn set_collapsed(&mut self, id: &GroupId, collapsed: bool) -> bool {
         self.edit(id, |g| g.collapsed = collapsed)
     }
 
     /// Puts group `id` before tab `at`, behind tab `after` (`None`: first after the pinned tabs).
-    pub(super) fn set_place(&mut self, id: &str, at: usize, after: Option<u64>) {
+    pub(super) fn set_place(&mut self, id: &GroupId, at: usize, after: Option<u64>) {
         self.edit(id, |g| (g.at, g.after) = (at, after));
     }
 
@@ -85,8 +86,8 @@ impl TabGroups {
         self.groups.swap(a, b);
     }
 
-    fn edit(&mut self, id: &str, change: impl FnOnce(&mut Group)) -> bool {
-        let Some(group) = self.groups.iter_mut().find(|g| g.id == id) else { return false };
+    fn edit(&mut self, id: &GroupId, change: impl FnOnce(&mut Group)) -> bool {
+        let Some(group) = self.groups.iter_mut().find(|g| &g.id == id) else { return false };
         change(group);
         true
     }

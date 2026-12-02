@@ -5,6 +5,7 @@
 use super::content::TabContent;
 use crate::terminal::tab::TabTerminals;
 use filemar_core::navigation::History;
+use filemar_core::session::GroupId;
 use filemar_core::session::TabState;
 use filemar_fs::path::{Place, PlaceKind};
 use gpui::App;
@@ -16,7 +17,7 @@ pub(crate) struct Tab {
     /// The shown place, set only through [`Self::set_path`], so the path and its kind stay in step.
     place: Place,
     history: History,
-    group: Option<String>,
+    group: Option<GroupId>,
     /// Pinned: first in the bar, icon only, never in a group.
     pinned: bool,
     content: TabContent,
@@ -36,7 +37,7 @@ impl Tab {
     pub(super) fn restored(
         path: PathBuf,
         history: History,
-        group: Option<String>,
+        group: Option<GroupId>,
         pinned: bool,
         saved: TabState,
     ) -> Self {
@@ -81,11 +82,11 @@ impl Tab {
     }
 
     /// The id of the tab's group.
-    pub(crate) fn group(&self) -> Option<&str> {
-        self.group.as_deref()
+    pub(crate) fn group(&self) -> Option<&GroupId> {
+        self.group.as_ref()
     }
 
-    pub(super) fn set_group(&mut self, group: Option<String>) {
+    pub(super) fn set_group(&mut self, group: Option<GroupId>) {
         self.group = group;
     }
 

@@ -82,7 +82,7 @@ pub(super) fn runs_in_background(cx: &App) -> bool {
 }
 
 /// Window `id` goes into the tray with its state `session` (shells parked); the caller removes the window.
-pub(super) fn hide_window(session: WindowSession, id: &str, cx: &mut App) {
+pub(super) fn hide_window(session: WindowSession, id: &filemar_core::session::WindowId, cx: &mut App) {
     crate::window_list::forget(id, cx);
     if let Some(runner) = Runner::try_get_mut(cx) {
         runner.hide(session);

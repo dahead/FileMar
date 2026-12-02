@@ -7,24 +7,26 @@ use super::workspace;
 use crate::prefs::{GroupCmd, GroupHost, WindowInfo};
 use crate::tabs::menu::TabCmd;
 use crate::window_list::Windows;
+use crate::window_ref::WindowRef;
+use filemar_core::session::WindowId;
 use gpui::App;
 use std::rc::Rc;
 
 pub(crate) struct WindowGroups {
     /// Session id of the window the settings are open in.
-    own: String,
+    own: WindowId,
 }
 
 impl WindowGroups {
-    pub(crate) fn shared(own: &str) -> Rc<dyn GroupHost> {
-        Rc::new(WindowGroups { own: own.to_owned() })
+    pub(crate) fn shared(own: &WindowId) -> Rc<dyn GroupHost> {
+        Rc::new(WindowGroups { own: own.clone() })
     }
 }
 
 impl GroupHost for WindowGroups {
     fn windows(&self, cx: &App) -> Vec<WindowInfo> {
         let own = Windows::get(cx).list.iter().map(|w| WindowInfo {
-            id: w.id.clone(),
+            id: WindowRef::own(w.id.clone()),
             title: w.title.clone(),
             tabs: w.tabs,
             groups: w.groups.clone(),
@@ -40,9 +42,9 @@ impl GroupHost for WindowGroups {
         own.chain(peers).collect()
     }
 
-    fn apply(&self, window: &str, cmd: GroupCmd, cx: &mut App) {
-        if Windows::get(cx).handle_of(window).is_some() {
-            apply_local(window, cmd, cx);
+    fn apply(&self, window: &WindowRef, cmd: GroupCmd, cx: &mut App) {
+        if let Some(own) = window.own_id().filter(|id| Windows::get(cx).handle_of(id).is_some()) {
+            apply_local(own, cmd, cx);
         } else {
             crate::window_list::process(cx).group_cmd_to_peer(window, cmd, cx);
         }
@@ -50,7 +52,7 @@ impl GroupHost for WindowGroups {
 }
 
 /// Runs `cmd` in this process' window `window` (the window tells the other processes when its groups changed).
-pub(crate) fn apply_local(window: &str, cmd: GroupCmd, cx: &mut App) {
+pub(crate) fn apply_local(window: &WindowId, cmd: GroupCmd, cx: &mut App) {
     let Some(handle) = Windows::get(cx).handle_of(window).and_then(|h| h.downcast::<Root>()) else { return };
     // The settings run inside a window's update: the command runs right after it.
     cx.defer(move |cx| {

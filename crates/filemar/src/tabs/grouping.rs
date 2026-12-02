@@ -7,6 +7,7 @@
 use super::places::GroupPlaces;
 use super::split::SplitViews;
 use super::strip::TabStrip;
+use filemar_core::session::GroupId;
 use std::path::PathBuf;
 
 /// A strip borrowed for a group use case, with the split views it reads.
@@ -25,7 +26,7 @@ impl<'a> Grouping<'a> {
     }
 
     /// Moves group `id` before the previous group (`up`) or after the next one; tabs without a group stay.
-    pub(crate) fn reorder_group(&mut self, id: &str, up: bool) {
+    pub(crate) fn reorder_group(&mut self, id: &GroupId, up: bool) {
         let order = self.places().group_order();
         let Some(k) = order.iter().position(|g| g == id) else { return };
         let Some(other) = (if up { k.checked_sub(1).map(|p| &order[p]) } else { order.get(k + 1) }) else { return };
@@ -45,13 +46,13 @@ impl<'a> Grouping<'a> {
     }
 
     /// Ends every group but `ids` (a window's tabs were replaced); their tabs leave them.
-    pub(crate) fn keep_groups(&mut self, ids: &[String]) {
+    pub(crate) fn keep_groups(&mut self, ids: &[GroupId]) {
         self.strip.groups_mut().retain(|g| ids.contains(&g.id));
         self.strip.normalize(self.pairs);
     }
 
     /// A new group without tabs at the end of the bar; returns its id.
-    pub(crate) fn new_empty_group(&mut self) -> String {
+    pub(crate) fn new_empty_group(&mut self) -> GroupId {
         let id = self.push_group();
         let end = self.strip.tabs().len();
         self.set_empty_slot(&id, end);
@@ -60,13 +61,13 @@ impl<'a> Grouping<'a> {
     }
 
     /// A new unnamed group in the next free color (no tabs yet, not placed yet).
-    fn push_group(&mut self) -> String {
+    fn push_group(&mut self) -> GroupId {
         let tabs = self.strip.tabs().len();
         self.strip.groups_mut().push_new(tabs)
     }
 
     /// Puts tab `index` into a new group (with the other half of its split view); returns the group id.
-    pub(crate) fn add_to_new_group(&mut self, index: usize) -> Option<String> {
+    pub(crate) fn add_to_new_group(&mut self, index: usize) -> Option<GroupId> {
         if index >= self.strip.tabs().len() {
             return None;
         }
@@ -83,7 +84,7 @@ impl<'a> Grouping<'a> {
     /// it); next to a group with tabs it joins at the group's nearer end, since members stand together. A tab
     /// leaving another group first steps right behind that group, a pinned tab right behind the pinned tabs. A split
     /// view joins as a whole.
-    pub(crate) fn add_to_group(&mut self, index: usize, id: &str) {
+    pub(crate) fn add_to_group(&mut self, index: usize, id: &GroupId) {
         let Some(tab) = self.strip.tabs().get(index) else { return };
         if self.strip.groups().get(id).is_none() || tab.group() == Some(id) {
             return;
@@ -106,7 +107,7 @@ impl<'a> Grouping<'a> {
 
     /// Opens `paths` as new tabs in the background at the end of group `id`, or (`None`) in a new group right
     /// behind the active tab (behind its group, if it has one). Returns the group's id.
-    pub(crate) fn open_in_group(&mut self, paths: &[PathBuf], id: Option<&str>) -> Option<String> {
+    pub(crate) fn open_in_group(&mut self, paths: &[PathBuf], id: Option<&GroupId>) -> Option<GroupId> {
         if paths.is_empty() {
             return None;
         }
@@ -129,13 +130,13 @@ impl<'a> Grouping<'a> {
     }
 
     /// Opens a new tab for `path` at the end of group `id` and shows it; returns its index.
-    pub(crate) fn new_tab_in_group(&mut self, id: &str, path: PathBuf) -> usize {
+    pub(crate) fn new_tab_in_group(&mut self, id: &GroupId, path: PathBuf) -> usize {
         let at = self.group_end(id);
-        self.strip.open(path, Some(at), Some(id.to_owned()), true, self.pairs)
+        self.strip.open(path, Some(at), Some(id.clone()), true, self.pairs)
     }
 
     /// Where a new tab of group `id` opens: behind its last tab, or where a group without tabs stands.
-    fn group_end(&self, id: &str) -> usize {
+    fn group_end(&self, id: &GroupId) -> usize {
         let span = self.strip.group_span(id);
         match self.strip.groups().get(id) {
             Some(group) if span.is_empty() => self.places().empty_slot(group),
@@ -145,7 +146,7 @@ impl<'a> Grouping<'a> {
 
     /// Takes tab `index` (with the other half of its split view) out of its group and puts it right behind the group.
     pub(crate) fn remove_from_group(&mut self, index: usize) {
-        let Some(gid) = self.strip.tabs().get(index).and_then(|t| t.group()).map(str::to_owned) else { return };
+        let Some(gid) = self.strip.tabs().get(index).and_then(|t| t.group()).cloned() else { return };
         let ids = self.places().unit_ids(index);
         let span = self.strip.group_span(&gid);
         for &tab_id in &ids {
@@ -158,19 +159,19 @@ impl<'a> Grouping<'a> {
     }
 
     /// Dissolves group `id`; its tabs stay.
-    pub(crate) fn ungroup(&mut self, id: &str) {
+    pub(crate) fn ungroup(&mut self, id: &GroupId) {
         for tab in self.strip.tabs_mut() {
             if tab.group() == Some(id) {
                 tab.set_group(None);
             }
         }
-        self.strip.groups_mut().retain(|g| g.id != id);
+        self.strip.groups_mut().retain(|g| &g.id != id);
         self.strip.normalize(self.pairs);
     }
 
     /// Collapses or expands group `id`: its tabs disappear into the chip. Collapsing the group of the active tab shows
     /// the nearest tab outside it, if there is one.
-    pub(crate) fn toggle_collapsed(&mut self, id: &str) {
+    pub(crate) fn toggle_collapsed(&mut self, id: &GroupId) {
         let span = self.strip.group_span(id);
         let Some(collapsed) = self.strip.groups().get(id).filter(|_| !span.is_empty()).map(|g| !g.collapsed) else {
             return;
@@ -190,7 +191,7 @@ impl<'a> Grouping<'a> {
     }
 
     /// Moves group `id` past the neighboring unit on the right (`right`) or left: a tab, a split view or a whole group.
-    pub(crate) fn move_group(&mut self, id: &str, right: bool) {
+    pub(crate) fn move_group(&mut self, id: &GroupId, right: bool) {
         let span = self.strip.group_span(id);
         if span.is_empty() {
             self.move_empty_group(id, right);
@@ -214,7 +215,7 @@ impl<'a> Grouping<'a> {
 
     /// Tabs `ids` dropped onto tab `target` (without a group) land right behind it and form a new group with it
     /// (returned).
-    pub(crate) fn group_onto(&mut self, ids: &[u64], target: u64) -> Option<String> {
+    pub(crate) fn group_onto(&mut self, ids: &[u64], target: u64) -> Option<GroupId> {
         let mut rest = self.strip.tabs().iter().filter(|t| !ids.contains(&t.id()));
         let behind = rest.position(|t| t.id() == target)? + 1;
         self.strip.move_tabs(ids, behind);
@@ -226,28 +227,28 @@ impl<'a> Grouping<'a> {
     }
 
     /// Makes the tabs `ids` members of group `id` (`unpin`: pinned ones are unpinned in place first).
-    fn join(&mut self, ids: &[u64], id: &str, unpin: bool) {
+    fn join(&mut self, ids: &[u64], id: &GroupId, unpin: bool) {
         for &tab_id in ids {
             if let Some(i) = self.strip.position_of(tab_id) {
                 let tab = self.strip.tab_mut(i);
                 if unpin {
                     tab.set_pinned(false);
                 }
-                tab.set_group(Some(id.to_owned()));
+                tab.set_group(Some(id.clone()));
             }
         }
         self.strip.mark_changed();
     }
 
     /// Puts group `id` without tabs before tab `at`.
-    fn set_empty_slot(&mut self, id: &str, at: usize) {
+    fn set_empty_slot(&mut self, id: &GroupId, at: usize) {
         let (at, after) = self.places().slot(at);
         self.strip.groups_mut().set_place(id, at, after);
     }
 
     /// Moves group `id` without tabs one place to the right (`right`) or left: past a tab, a split view or a whole
     /// group.
-    fn move_empty_group(&mut self, id: &str, right: bool) {
+    fn move_empty_group(&mut self, id: &GroupId, right: bool) {
         let Some(at) = self.places().chip_slot(id) else { return };
         let to = if right {
             if at >= self.strip.tabs().len() {
@@ -264,7 +265,7 @@ impl<'a> Grouping<'a> {
     }
 
     /// Puts group `id` without tabs right before (`before`) or right after group `other` in the bar.
-    fn put_empty_group(&mut self, id: &str, other: &str, before: bool) {
+    fn put_empty_group(&mut self, id: &GroupId, other: &GroupId, before: bool) {
         let Some(slot) = self.places().chip_slot(other) else { return };
         let other_empty = self.strip.group_span(other).is_empty();
         let at = if before || other_empty { slot } else { self.strip.group_span(other).end };

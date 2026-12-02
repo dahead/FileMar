@@ -9,6 +9,7 @@ use super::groups::TabGroups;
 use super::order;
 use super::split::SplitViews;
 use super::tab::Tab;
+use filemar_core::session::GroupId;
 use std::ops::Range;
 
 /// A read-only view of an order of tabs (left to right), its groups and its split views.
@@ -43,7 +44,7 @@ impl<'a> GroupPlaces<'a> {
     }
 
     /// Index of the tab group `id` stands before: its first tab, or the slot of a group without tabs.
-    pub(crate) fn chip_slot(&self, id: &str) -> Option<usize> {
+    pub(crate) fn chip_slot(&self, id: &GroupId) -> Option<usize> {
         let group = self.groups.get(id)?;
         let span = order::group_span(self.tabs, id);
         Some(if span.is_empty() { self.empty_slot(group) } else { span.start })
@@ -51,7 +52,7 @@ impl<'a> GroupPlaces<'a> {
 
     /// Groups in tab bar order: by where they stand; a group without tabs comes before a group that starts at the
     /// same tab, groups without tabs at the same place keep their order.
-    pub(crate) fn group_order(&self) -> Vec<String> {
+    pub(crate) fn group_order(&self) -> Vec<GroupId> {
         let groups = self.groups.all();
         let mut order: Vec<(usize, bool, usize)> = (groups.iter().enumerate())
             .map(|(k, g)| {

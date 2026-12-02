@@ -5,6 +5,8 @@
 //! go out on one worker thread, so the UI never waits for another process.
 
 use crate::window_list::{GroupCmd, PeerWindow, TabBundle};
+use crate::window_ref::WindowRef;
+use filemar_core::session::WindowId;
 use filemar_platform::peers::{self, PeerServer};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -30,17 +32,16 @@ pub(crate) enum PeerRequest {
     /// window if there is none.
     Give {
         bundle: TabBundle,
-        window: Option<String>,
+        window: Option<WindowRef>,
         at: Option<(f32, f32)>,
         #[serde(default)]
         x: Option<f32>,
     },
     /// Tabs `ids` of this process' window `window` were dropped on window `to` of process `from` at its x `x` (a
     /// drag the system carried, Wayland): they go there.
-    Take { window: String, ids: Vec<u64>, from: u32, to: String, x: f32 },
-    /// A change of a group of this process' window `window`, from the settings of another process; window ids in
-    /// `cmd` are already this process' ones.
-    Group { window: String, cmd: GroupCmd },
+    Take { window: WindowId, ids: Vec<u64>, from: u32, to: WindowId, x: f32 },
+    /// A change of a group of this process' window `window`, from the settings of another process.
+    Group { window: WindowId, cmd: GroupCmd },
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -216,7 +217,7 @@ fn work(dir: PathBuf, rx: Receiver<Job>, sink: PeerSink) {
                             // Two processes may show windows of the same saved session: the process id keeps ids apart.
                             all.extend(windows.into_iter().map(|w| PeerWindow {
                                 pid,
-                                id: format!("{pid}/{}", w.id),
+                                id: WindowRef::peer(pid, w.id.id().clone()),
                                 ..w
                             }));
                         }

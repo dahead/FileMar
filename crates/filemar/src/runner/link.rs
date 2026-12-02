@@ -2,7 +2,8 @@
 //! the process level (opening windows, the other processes, the tray, quitting).
 
 use crate::window_list::{GroupCmd, PeerWindow, Process, TabBundle};
-use filemar_core::session::WindowSession;
+use crate::window_ref::WindowRef;
+use filemar_core::session::{WindowId, WindowSession};
 use gpui::{AnyWindowHandle, App, Pixels, Point};
 
 /// This process, installed for the windows at the start.
@@ -26,7 +27,7 @@ impl Process for ThisProcess {
         crate::shared::Shared::save_session(cx);
     }
 
-    fn open_bundle(&self, bundle: TabBundle, near: Option<&str>, at: Option<Point<Pixels>>, cx: &mut App) {
+    fn open_bundle(&self, bundle: TabBundle, near: Option<&WindowId>, at: Option<Point<Pixels>>, cx: &mut App) {
         crate::windows::open_bundle(bundle, near, at, cx);
     }
 
@@ -52,19 +53,19 @@ impl Process for ThisProcess {
         super::peer_answers::drop_on_peer(p, bundle, cx)
     }
 
-    fn give_to_peer(&self, window: &str, bundle: TabBundle, x: Option<f32>, cx: &mut App) -> Option<TabBundle> {
+    fn give_to_peer(&self, window: &WindowRef, bundle: TabBundle, x: Option<f32>, cx: &mut App) -> Option<TabBundle> {
         super::peer_answers::give_to_peer(window, bundle, x, cx)
     }
 
-    fn peer_of(&self, window: &str, cx: &App) -> Option<u32> {
+    fn peer_of(&self, window: &WindowRef, cx: &App) -> Option<u32> {
         super::peer_answers::peer_of(window, cx)
     }
 
-    fn group_cmd_to_peer(&self, window: &str, cmd: GroupCmd, cx: &App) {
+    fn group_cmd_to_peer(&self, window: &WindowRef, cmd: GroupCmd, cx: &App) {
         super::peer_answers::group_cmd_to_peer(window, cmd, cx);
     }
 
-    fn take_from_peer(&self, pid: u32, window: String, ids: Vec<u64>, to: String, x: f32, cx: &App) {
+    fn take_from_peer(&self, pid: u32, window: WindowId, ids: Vec<u64>, to: WindowId, x: f32, cx: &App) {
         super::peer_answers::take_from_peer(pid, window, ids, to, x, cx);
     }
 
@@ -72,7 +73,7 @@ impl Process for ThisProcess {
         super::tray::runs_in_background(cx)
     }
 
-    fn hide_window(&self, session: WindowSession, id: &str, cx: &mut App) {
+    fn hide_window(&self, session: WindowSession, id: &WindowId, cx: &mut App) {
         super::tray::hide_window(session, id, cx);
     }
 

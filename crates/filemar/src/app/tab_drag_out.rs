@@ -13,6 +13,8 @@ use super::workspace;
 use crate::tabs::Tabs;
 use crate::tabs::drag::DragEnd;
 use crate::window_list::Windows;
+use crate::window_ref::WindowRef;
+use filemar_core::session::WindowId;
 use gpui::{
     App, AppContext as _, Context, DispatchPhase, DragMoveEvent, ExternalDragPayload, ExternalPaths, FileDragPaths,
     FileDropEvent, IntoElement, Render, StatefulInteractiveElement, Styled as _, WeakEntity, Window, canvas,
@@ -44,7 +46,7 @@ impl Render for NoGhost {
 pub(super) struct Carried {
     pub(crate) pid: u32,
     /// Session id of their window.
-    pub(crate) window: String,
+    pub(crate) window: WindowId,
     pub(crate) ids: Vec<u64>,
 }
 
@@ -59,7 +61,7 @@ impl Carried {
         let rest = path.file_name()?.to_str()?.strip_prefix(MARKER)?;
         let mut parts = rest.splitn(3, '.');
         let pid = parts.next()?.parse().ok()?;
-        let window = parts.next().filter(|w| !w.is_empty())?.to_owned();
+        let window = WindowId::from(parts.next().filter(|w| !w.is_empty())?.to_owned());
         let ids: Option<Vec<u64>> = parts.next()?.split('-').map(|id| id.parse().ok()).collect();
         Some(Carried { pid, window, ids: ids.filter(|ids| !ids.is_empty())? })
     }
@@ -135,7 +137,7 @@ impl TabMoves<'_> {
     fn take_carried(&mut self, carried: Carried, x: f32, wcx: &mut WinCx<'_, '_>) {
         self.tab_hover(None, wcx);
         let Carried { pid, window: from, ids } = carried;
-        let to = wcx.read.id().to_owned();
+        let to = wcx.read.id().clone();
         if pid != std::process::id() {
             crate::window_list::process(wcx.cx).take_from_peer(pid, from, ids, to, x, wcx.cx);
             return;
@@ -146,7 +148,8 @@ impl TabMoves<'_> {
             return;
         };
         wcx.cx.defer(move |cx| {
-            let _ = handle.update(cx, |root, window, cx| root.give_tabs_to(ids, &to, Some(x), window, cx));
+            let _ =
+                handle.update(cx, |root, window, cx| root.give_tabs_to(ids, &WindowRef::own(to), Some(x), window, cx));
         });
     }
 

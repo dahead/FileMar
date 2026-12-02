@@ -8,6 +8,7 @@ use super::Task;
 use super::handover::Handover;
 use super::history::{JobRecord, OpHistory};
 use super::progress::Glide;
+use filemar_core::session::WindowId;
 use filemar_fs::transfer::{self, JobKind};
 use filemar_i18n::{t, tf, tn};
 use std::time::{Duration, Instant};
@@ -215,27 +216,29 @@ impl TaskList {
     }
 
     /// The operations whose cards `window` shows, oldest first.
-    pub(crate) fn cards<'a>(&'a self, window: &'a str) -> impl Iterator<Item = &'a Task> {
+    pub(crate) fn cards<'a>(&'a self, window: &'a WindowId) -> impl Iterator<Item = &'a Task> {
         self.tasks.iter().filter(move |t| t.card().is_in(window))
     }
 
     /// Whether `window` would get cards from `Operations::claim_cards` (read-only check first, so observers only
     /// change the global when there is something to claim).
-    pub(crate) fn wants_cards(&self, window: &str) -> bool {
+    pub(crate) fn wants_cards(&self, window: &WindowId) -> bool {
         let now = Instant::now();
         self.tasks.iter().any(|t| {
-            t.card().wanted().is_some_and(|since| t.origin() == window || now.duration_since(since) >= CLAIM_GRACE)
+            t.card()
+                .wanted()
+                .is_some_and(|since| t.origin() == Some(window) || now.duration_since(since) >= CLAIM_GRACE)
         })
     }
 
     /// `window` shows the cards of its operations that take long, wait for a decision or failed (and of other
     /// windows' operations nobody took). True when one of them waits for a decision.
-    pub(super) fn claim_cards(&mut self, window: &str) -> bool {
+    pub(super) fn claim_cards(&mut self, window: &WindowId) -> bool {
         let now = Instant::now();
         let mut decision = false;
         for task in &mut self.tasks {
             if let Some(since) = task.card().wanted()
-                && (task.origin() == window || now.duration_since(since) >= CLAIM_GRACE)
+                && (task.origin() == Some(window) || now.duration_since(since) >= CLAIM_GRACE)
             {
                 task.card_mut().show_in(window);
                 decision |= task.conflicts().pending().is_some();
@@ -264,7 +267,7 @@ impl TaskList {
     /// The finished operations without errors that ended [`DONE_SHOWN`] ago and whose card may go: always when no
     /// window shows it, else only with `auto_hide` (the setting) and not while the pointer is on that window's cards
     /// (`hover`). A comparison's card stays until it is closed: it holds the answer.
-    pub(super) fn expired(&self, auto_hide: bool, now: Instant, hover: Option<&str>) -> Vec<u64> {
+    pub(super) fn expired(&self, auto_hide: bool, now: Instant, hover: Option<&WindowId>) -> Vec<u64> {
         let expired = |t: &Task| {
             let done = t.progress().finished_at().is_some_and(|at| now.saturating_duration_since(at) >= DONE_SHOWN);
             let kept = t.text().kind == JobKind::Compare && !t.is_cancelled();
@@ -275,7 +278,7 @@ impl TaskList {
     }
 
     /// Every card of `window` goes, the operations go on. Returns how many of them still run.
-    pub(super) fn hide_cards_of(&mut self, window: &str) -> usize {
+    pub(super) fn hide_cards_of(&mut self, window: &WindowId) -> usize {
         let mut running = 0;
         for task in &mut self.tasks {
             if task.card().is_in(window) {
@@ -287,12 +290,12 @@ impl TaskList {
     }
 
     /// `window` closed: its cards go, and the operations it started belong to no window.
-    pub(super) fn window_closed(&mut self, window: &str) {
+    pub(super) fn window_closed(&mut self, window: &WindowId) {
         for task in &mut self.tasks {
             if task.card().is_in(window) {
                 task.card_mut().hide();
             }
-            if task.origin() == window {
+            if task.origin() == Some(window) {
                 task.clear_origin();
             }
         }

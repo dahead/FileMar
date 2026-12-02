@@ -8,6 +8,7 @@ pub(crate) mod job;
 use crate::shared::Shared;
 use filemar_core::cloud::SyncRun;
 use filemar_core::cloud::{PathStyle, SyncPair};
+use filemar_core::session::WindowId;
 use futures::StreamExt as _;
 use futures::channel::mpsc::UnboundedSender;
 use gpui::App;
@@ -162,7 +163,7 @@ pub(crate) fn is_running(pair: &str, cx: &App) -> bool {
 }
 
 /// Starts a run of `pair` in the operations panel (nothing when it already runs or rsync is missing).
-pub(crate) fn start(pair: &SyncPair, origin: &str, cx: &mut App) -> Result<(), String> {
+pub(crate) fn start(pair: &SyncPair, origin: &WindowId, cx: &mut App) -> Result<(), String> {
     init(cx);
     let shared = Shared::get(cx);
     if let Some(problem) = pair.problem() {

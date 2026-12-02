@@ -8,6 +8,7 @@ use super::poll::Wake;
 use super::queue::Waiting;
 use super::task_list::TaskList;
 use super::{JobSpec, Task};
+use filemar_core::session::WindowId;
 use filemar_fs::path::PathCase;
 use filemar_fs::transfer::{self, ConflictPolicy, FixedDecision, OpContext, QueueEntry, Verdict};
 use filemar_i18n::tf;
@@ -24,7 +25,7 @@ pub(crate) struct Operations {
     handover: Handover,
     next_id: u64,
     /// The window whose cards are under the pointer: its finished cards stay until the pointer leaves.
-    hover: Option<String>,
+    hover: Option<WindowId>,
     wake: Wake,
 }
 
@@ -86,7 +87,7 @@ impl Operations {
     }
 
     /// `mounts`: mount points of the drives, longest first (the job's drives are found among them).
-    pub(super) fn start(&mut self, spec: JobSpec, conflict: ConflictPolicy, origin: &str, mounts: &[PathBuf]) {
+    pub(super) fn start(&mut self, spec: JobSpec, conflict: ConflictPolicy, origin: &WindowId, mounts: &[PathBuf]) {
         if spec.is_empty() {
             return;
         }
@@ -126,7 +127,7 @@ impl Operations {
     }
 
     /// Tells window `origin` in its status bar that an operation did not start.
-    pub(super) fn refuse(&mut self, origin: &str, text: String) {
+    pub(super) fn refuse(&mut self, origin: &WindowId, text: String) {
         self.handover.refuse(origin, text);
         let _ = self.wake.unbounded_send(());
     }
@@ -241,7 +242,7 @@ impl Operations {
 
     /// `window` shows the cards of its operations that take long, wait for a decision or failed (and of other
     /// windows' operations nobody took). True when one of them waits for a decision.
-    pub(crate) fn claim_cards(&mut self, window: &str) -> bool {
+    pub(crate) fn claim_cards(&mut self, window: &WindowId) -> bool {
         self.tasks.claim_cards(window)
     }
 
@@ -254,7 +255,7 @@ impl Operations {
     }
 
     /// ✕ on the summary card: every card of `window` goes, the operations go on. Returns how many of them still run.
-    pub(crate) fn hide_all(&mut self, window: &str) -> usize {
+    pub(crate) fn hide_all(&mut self, window: &WindowId) -> usize {
         let finished_here = |t: &Task| t.card().is_in(window) && t.is_finished() && t.error_count() == 0;
         self.tasks.retire(finished_here, &mut self.history);
         self.tasks.hide_cards_of(window)
@@ -268,31 +269,31 @@ impl Operations {
     /// `window` closed: its cards go (finished operations expire and reach the history, running ones go on without
     /// a card), its undo entries and refused messages go with its undo stack, and the operations it started that still
     /// run belong to no window, so their undo entries are not kept for a window that never takes them.
-    pub(crate) fn window_closed(&mut self, window: &str) {
+    pub(crate) fn window_closed(&mut self, window: &WindowId) {
         self.tasks.window_closed(window);
         self.handover.window_closed(window);
-        if self.hover.as_deref() == Some(window) {
+        if self.hover.as_ref() == Some(window) {
             self.hover = None;
         }
     }
 
     /// The pointer entered (`true`) or left the cards of `window`.
-    pub(crate) fn set_hover(&mut self, window: &str, hovered: bool) {
+    pub(crate) fn set_hover(&mut self, window: &WindowId, hovered: bool) {
         if hovered {
-            self.hover = Some(window.to_owned());
-        } else if self.hover.as_deref() == Some(window) {
+            self.hover = Some(window.clone());
+        } else if self.hover.as_ref() == Some(window) {
             self.hover = None;
         }
     }
 
     /// Whether [`Operations::expire`] would remove anything.
     pub(crate) fn expiring(&self, auto_hide: bool, now: Instant) -> bool {
-        !self.tasks.expired(auto_hide, now, self.hover.as_deref()).is_empty()
+        !self.tasks.expired(auto_hide, now, self.hover.as_ref()).is_empty()
     }
 
     /// Removes the finished operations without errors whose card time is up (`TaskList::expired`).
     pub(crate) fn expire(&mut self, auto_hide: bool, now: Instant) {
-        let gone = self.tasks.expired(auto_hide, now, self.hover.as_deref());
+        let gone = self.tasks.expired(auto_hide, now, self.hover.as_ref());
         self.tasks.retire(|t| gone.contains(&t.id()), &mut self.history);
     }
 }

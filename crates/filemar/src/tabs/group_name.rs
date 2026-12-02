@@ -4,6 +4,7 @@
 use super::menu::rgb;
 use crate::widgets::{self, InputEvent, TextInput};
 use filemar_core::folder_colors::{PALETTE, Rgb};
+use filemar_core::session::GroupId;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::theme::{Palette, metrics as m};
@@ -14,11 +15,11 @@ use gpui::{
 
 pub(crate) enum GroupNameEvent {
     Cancel,
-    Done { group: String, name: String, color: Rgb },
+    Done { group: GroupId, name: String, color: Rgb },
 }
 
 pub(crate) struct GroupName {
-    group: String,
+    group: GroupId,
     color: Rgb,
     /// The group was just created (the title says so; cancelling keeps it unnamed).
     new: bool,
@@ -29,7 +30,7 @@ impl EventEmitter<GroupNameEvent> for GroupName {}
 
 impl GroupName {
     pub(crate) fn new(
-        group: String,
+        group: GroupId,
         name: String,
         color: Rgb,
         new: bool,

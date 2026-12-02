@@ -5,7 +5,9 @@
 use super::Tabs;
 use crate::commands::Cmd;
 use crate::widgets::menu::MenuEntry;
+use crate::window_ref::WindowRef;
 use filemar_core::folder_colors::{PALETTE, Rgb};
+use filemar_core::session::GroupId;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use gpui::{App, Point, Rgba, Window};
@@ -30,26 +32,26 @@ pub(crate) enum TabCmd {
     ReopenClosed,
     MoveToNewWindow(TabId),
     /// Move tab `0` to the window with session id `1`.
-    MoveToWindow(TabId, String),
+    MoveToWindow(TabId, WindowRef),
     AddToNewGroup(TabId),
-    AddToGroup(TabId, String),
+    AddToGroup(TabId, GroupId),
     RemoveFromGroup(TabId),
-    ToggleGroup(String),
-    StartRename(String),
-    Rename(String, String),
-    Recolor(String, Rgb),
-    NewTabInGroup(String),
-    Ungroup(String),
-    CloseGroup(String),
-    MoveGroupToNewWindow(String),
+    ToggleGroup(GroupId),
+    StartRename(GroupId),
+    Rename(GroupId, String),
+    Recolor(GroupId, Rgb),
+    NewTabInGroup(GroupId),
+    Ungroup(GroupId),
+    CloseGroup(GroupId),
+    MoveGroupToNewWindow(GroupId),
     /// Move group `0` to the window with session id `1`.
-    MoveGroupToWindow(String, String),
-    /// Move group `String` before the previous group (`true`) or after the next one (settings page).
-    ReorderGroup(String, bool),
+    MoveGroupToWindow(GroupId, WindowRef),
+    /// Move group `GroupId` before the previous group (`true`) or after the next one (settings page).
+    ReorderGroup(GroupId, bool),
     /// A new group without tabs at the end of the bar.
     NewGroup,
-    /// Move group `String` past its right (`true`) or left neighbor.
-    MoveGroup(String, bool),
+    /// Move group `GroupId` past its right (`true`) or left neighbor.
+    MoveGroup(GroupId, bool),
     /// Split tab `TabId`: a new half in its folder opens right of it.
     Split(TabId),
     /// Pair tab `0` with tab `1` (it moves right of tab `0`).
@@ -60,7 +62,7 @@ pub(crate) enum TabCmd {
     FolderColor(TabId, Option<Rgb>),
     /// Open these folders as new tabs in the background in group `Some(id)`, or in a new group whose name is asked
     /// for (folder context menus).
-    OpenInGroup(Vec<std::path::PathBuf>, Option<String>),
+    OpenInGroup(Vec<std::path::PathBuf>, Option<GroupId>),
 }
 
 /// What the tab bar asks of its window.
@@ -75,13 +77,13 @@ pub(crate) enum BarAction {
     /// Tabs moving to a new window; groups all of whose tabs move go along with their name and color.
     MoveToNewWindow { ids: Vec<u64> },
     /// Tabs (a group) moving to the window with this session id.
-    MoveToWindow { ids: Vec<u64>, window: String },
+    MoveToWindow { ids: Vec<u64>, window: WindowRef },
     /// Closing these tabs (and the group closed with them) needs the user's confirmation first.
-    ConfirmClose(Vec<u64>, Option<String>),
+    ConfirmClose(Vec<u64>, Option<GroupId>),
     /// Tabs dragged out of the bar and released at `pointer` (window coordinates).
     Detach { ids: Vec<u64>, pointer: Point<f32> },
     /// Ask for a group's name and color (`new`: it was just created).
-    NameGroup { group: String, new: bool },
+    NameGroup { group: GroupId, new: bool },
     /// Folder color of a tab's folder (the tab shows it).
     FolderColor { path: std::path::PathBuf, color: Option<Rgb> },
     /// Every tab was dragged out: the window joins the one under the pointer.
@@ -120,8 +122,7 @@ pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         TabCmd::Duplicate(id) => {
             let Some(i) = at(tabs, id) else { return };
             let tab = &tabs.strip().tabs()[i];
-            let (path, history, group) =
-                (tab.path().to_path_buf(), tab.history().clone(), tab.group().map(str::to_owned));
+            let (path, history, group) = (tab.path().to_path_buf(), tab.history().clone(), tab.group().cloned());
             let look = tab.saved().look.clone();
             let new = tabs.open(path, Some(i + 1), group, true);
             *tabs.strip_mut().tab_mut(new).history_mut() = history;
@@ -140,7 +141,7 @@ pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         TabCmd::NewTab => {
             // Where the setting says; next to the current tab it joins the current tab's group.
             let active = tabs.strip().active_tab();
-            let (path, group) = (active.path().to_path_buf(), active.group().map(str::to_owned));
+            let (path, group) = (active.path().to_path_buf(), active.group().cloned());
             tabs.open(path, None, group, true);
             out.push(BarAction::FocusAddress);
         }
@@ -228,7 +229,7 @@ pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         }
         TabCmd::OpenInGroup(paths, group) => {
             let new = group.is_none();
-            if let Some(group) = tabs.grouping().open_in_group(&paths, group.as_deref())
+            if let Some(group) = tabs.grouping().open_in_group(&paths, group.as_ref())
                 && new
             {
                 out.push(BarAction::NameGroup { group, new: true });
@@ -243,17 +244,17 @@ pub(crate) const CONFIRM_CLOSE_FROM: usize = 3;
 /// Closes the tabs `ids` – or asks first when they are many and the user wants to be asked.
 /// Closes the tabs `ids` and ends `group` with them – or asks first when they are many and the user wants to be
 /// asked.
-fn close_or_ask(tabs: &mut Tabs, ids: Vec<u64>, group: Option<String>, out: &mut Vec<BarAction>) {
+fn close_or_ask(tabs: &mut Tabs, ids: Vec<u64>, group: Option<GroupId>, out: &mut Vec<BarAction>) {
     if tabs.confirm_close() && ids.len() >= CONFIRM_CLOSE_FROM {
         out.push(BarAction::ConfirmClose(ids, group));
     } else {
-        close_now(tabs, &ids, group.as_deref(), out);
+        close_now(tabs, &ids, group.as_ref(), out);
     }
 }
 
 /// Closes the tabs `ids` and ends `group` (its tabs that stayed open – a file with unsaved changes – leave it);
 /// closing every tab closes the window.
-pub(crate) fn close_now(tabs: &mut Tabs, ids: &[u64], group: Option<&str>, out: &mut Vec<BarAction>) {
+pub(crate) fn close_now(tabs: &mut Tabs, ids: &[u64], group: Option<&GroupId>, out: &mut Vec<BarAction>) {
     if !ids.is_empty() && ids.len() >= tabs.strip().tabs().len() {
         out.push(BarAction::CloseWindow);
     } else {
@@ -300,7 +301,7 @@ pub(crate) fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send
     split_entries(&mut entries, tabs, i, send, cx);
     entries.push(MenuEntry::Separator);
     entries.push(item(send, tr_mark!("common.add_tab_new_group"), None, true, TabCmd::AddToNewGroup(id), cx));
-    let own = tabs.strip().tabs()[i].group().map(str::to_owned);
+    let own = tabs.strip().tabs()[i].group().cloned();
     let others_groups: Vec<MenuEntry> = (tabs.strip().groups().all().iter())
         .filter(|g| Some(&g.id) != own.as_ref())
         .map(|g| {
@@ -367,7 +368,7 @@ fn split_entries(entries: &mut Vec<MenuEntry>, tabs: &Tabs, i: usize, send: &Sen
 }
 
 /// The other windows as items of a "Move … to window" menu, after a separator.
-fn other_windows(entries: &mut Vec<MenuEntry>, others: &OtherWindows, send: &Send, cmd: impl Fn(String) -> TabCmd) {
+fn other_windows(entries: &mut Vec<MenuEntry>, others: &OtherWindows, send: &Send, cmd: impl Fn(WindowRef) -> TabCmd) {
     if !others.is_empty() {
         entries.push(MenuEntry::Separator);
     }
@@ -380,7 +381,7 @@ fn other_windows(entries: &mut Vec<MenuEntry>, others: &OtherWindows, send: &Sen
 }
 
 /// Context menu of the chip of group `id`.
-pub(crate) fn group_menu(tabs: &Tabs, id: &str, others: &OtherWindows, send: &Send, cx: &App) -> Vec<MenuEntry> {
+pub(crate) fn group_menu(tabs: &Tabs, id: &GroupId, others: &OtherWindows, send: &Send, cx: &App) -> Vec<MenuEntry> {
     let Some(group) = tabs.strip().groups().get(id) else { return Vec::new() };
     let members = tabs.strip().group_span(id).len();
     let gid = || id.to_owned();

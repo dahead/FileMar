@@ -14,6 +14,7 @@ use super::workspace;
 use crate::shared::Shared;
 use crate::tabs::group_name::{GroupName, GroupNameEvent};
 use crate::tabs::menu::BarAction;
+use filemar_core::session::GroupId;
 use gpui::{AppContext as _, Context, Window};
 
 impl Root {
@@ -45,7 +46,7 @@ impl Root {
                         wcx.window.focus(f.overlay_focus(), wcx.cx);
                     });
                 } else {
-                    self.with_part(workspace::at, window, cx, |w, wcx| w.close_now(&ids, group.as_deref(), wcx));
+                    self.with_part(workspace::at, window, cx, |w, wcx| w.close_now(&ids, group.as_ref(), wcx));
                 }
             }
             BarAction::Detach { ids, pointer } => {
@@ -69,12 +70,12 @@ impl Frame {
     /// The answer to "Close 5 tabs?" (`close`: Close).
     pub(super) fn confirm_close(&mut self, close: bool, wcx: &mut WinCx<'_, '_>) {
         let Some(Overlay::ConfirmClose(ids, group)) = self.take_overlay() else { return };
-        wcx.later(workspace::at, move |w, wcx| w.close_answered(&ids, group.as_deref(), close, wcx));
+        wcx.later(workspace::at, move |w, wcx| w.close_answered(&ids, group.as_ref(), close, wcx));
     }
 
     /// Asks for the name and color of group `group` (`new`: it was just made); the answer renames it in the
     /// workspace.
-    fn name_group(&mut self, group: String, new: bool, wcx: &mut WinCx<'_, '_>) {
+    fn name_group(&mut self, group: GroupId, new: bool, wcx: &mut WinCx<'_, '_>) {
         let Some(g) = wcx.read.tabs().strip().groups().get(&group) else { return };
         let (name, color) = (g.name.clone(), g.color);
         let window = &mut *wcx.window;

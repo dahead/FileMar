@@ -2,12 +2,13 @@
 //! conflict, failed items) until a window takes it, whether it was shown once for taking long, and whether its error
 //! list is open.
 
+use filemar_core::session::WindowId;
 use std::time::Instant;
 
 #[derive(Default)]
 pub(crate) struct TaskCard {
     /// Session id of the window that shows the card (`None`: hidden, the status bar still counts the task).
-    window: Option<String>,
+    window: Option<WindowId>,
     /// Since when the task wants its card to be shown, until a window shows it.
     wanted: Option<Instant>,
     /// The card was shown because the task took long (once per task).
@@ -17,12 +18,12 @@ pub(crate) struct TaskCard {
 
 impl TaskCard {
     /// The window showing the card.
-    pub(crate) fn window(&self) -> Option<&str> {
-        self.window.as_deref()
+    pub(crate) fn window(&self) -> Option<&WindowId> {
+        self.window.as_ref()
     }
 
-    pub(crate) fn is_in(&self, window: &str) -> bool {
-        self.window.as_deref() == Some(window)
+    pub(crate) fn is_in(&self, window: &WindowId) -> bool {
+        self.window.as_ref() == Some(window)
     }
 
     /// Since when the task wants its card shown.
@@ -47,7 +48,7 @@ impl TaskCard {
     }
 
     /// `window` shows the card from now on.
-    pub(super) fn show_in(&mut self, window: &str) {
+    pub(super) fn show_in(&mut self, window: &WindowId) {
         self.wanted = None;
         self.window = Some(window.to_owned());
     }

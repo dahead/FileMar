@@ -8,6 +8,7 @@ use super::group::Group;
 use super::motion::Motion;
 use super::split::SplitViews;
 use super::strip::TabStrip;
+use filemar_core::session::GroupId;
 use filemar_ui_base::theme::metrics as m;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -37,7 +38,7 @@ pub(crate) struct BarFrame {
     pub(crate) onto: Option<u64>,
 }
 
-pub(crate) fn chip_key(group_id: &str) -> u64 {
+pub(crate) fn chip_key(group_id: &GroupId) -> u64 {
     let mut h = DefaultHasher::new();
     group_id.hash(&mut h);
     h.finish() | 1 << 63
@@ -115,7 +116,7 @@ pub(super) fn place(
     let group_drag = drag.is_some_and(|d| d.group().is_some());
     let mut x = area.left;
     let mut rest = 0usize;
-    let mut prev_group: Option<&str> = None;
+    let mut prev_group: Option<&GroupId> = None;
     for (i, tab) in tabs.iter().enumerate() {
         if dragged(tab.id()) {
             continue;

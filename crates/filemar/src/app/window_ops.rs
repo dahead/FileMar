@@ -13,6 +13,7 @@ use super::terminal_actions::Shells;
 use super::workspace;
 use crate::tabs::Tabs;
 use crate::window_list::{self, TabBundle, Windows};
+use crate::window_ref::WindowRef;
 use gpui::{Context, Pixels, Point, Window, point, px};
 use std::path::PathBuf;
 
@@ -80,7 +81,7 @@ impl<'a> TabMoves<'a> {
     pub(super) fn detached_hover(&mut self, wcx: &mut WinCx<'_, '_>) {
         let hover = self.tabs.bar().detached_drag();
         let target = hover.and_then(|(p, n)| {
-            let (handle, x) = Windows::get(wcx.cx).window_at(to_screen(wcx.window, p), wcx.read.id())?;
+            let (handle, x) = Windows::get(wcx.cx).window_at(to_screen(wcx.window, p), Some(wcx.read.id()))?;
             Some((handle.downcast::<Root>()?, x, n))
         });
         let known = positions_known(wcx.cx);
@@ -95,7 +96,7 @@ impl<'a> TabMoves<'a> {
         wcx.request(WindowRequest::ForgetHoverTarget);
         let screen = to_screen(wcx.window, pointer);
         let known = positions_known(wcx.cx);
-        let target = Windows::get(wcx.cx).window_at(screen, wcx.read.id());
+        let target = Windows::get(wcx.cx).window_at(screen, Some(wcx.read.id()));
         let bundle = self.take_moving(&ids, wcx);
         match target {
             Some((handle, x)) => window_list::process(wcx.cx).give_tabs(handle, bundle, Some(x), wcx.cx),
@@ -119,7 +120,7 @@ impl<'a> TabMoves<'a> {
     pub(super) fn merge_at(&mut self, pointer: Point<f32>, wcx: &mut WinCx<'_, '_>) {
         wcx.request(WindowRequest::ForgetHoverTarget);
         let screen = to_screen(wcx.window, pointer);
-        let target = Windows::get(wcx.cx).window_at(screen, wcx.read.id());
+        let target = Windows::get(wcx.cx).window_at(screen, Some(wcx.read.id()));
         if let Some((handle, x)) = target.and_then(|(h, x)| Some((h.downcast::<Root>()?, x))) {
             self.merge_into(handle, Some(x), wcx);
         } else if positions_known(wcx.cx) && window_list::process(wcx.cx).peer_at(screen_xy(screen), wcx.cx).is_some() {
@@ -141,10 +142,9 @@ impl<'a> TabMoves<'a> {
         wcx.request(WindowRequest::RemoveWindow);
     }
 
-    /// Moves the tabs `ids` to the window with session id `target` – a window of this process or of another
-    /// filemar process (`<pid>/<session id>`) – at its x `x` (`None`: at the end), or to a new window if it is
-    /// gone. Tabs that closed meanwhile are left out.
-    pub(super) fn give_tabs_to(&mut self, ids: Vec<u64>, target: &str, x: Option<f32>, wcx: &mut WinCx<'_, '_>) {
+    /// Moves the tabs `ids` to window `target` – a window of this process or of another filemar process – at its x
+    /// `x` (`None`: at the end), or to a new window if it is gone. Tabs that closed meanwhile are left out.
+    pub(super) fn give_tabs_to(&mut self, ids: Vec<u64>, target: &WindowRef, x: Option<f32>, wcx: &mut WinCx<'_, '_>) {
         let ids: Vec<u64> = ids.into_iter().filter(|&id| self.tabs.strip().position_of(id).is_some()).collect();
         if ids.is_empty() {
             return;
@@ -153,7 +153,8 @@ impl<'a> TabMoves<'a> {
         if self.tabs.bar_mut().take_drag().is_some() {
             wcx.request(WindowRequest::ClearHoverTarget);
         }
-        let handle = Windows::get(wcx.cx).handle_of(target).and_then(|h| h.downcast::<Root>());
+        let handle =
+            target.own_id().and_then(|id| Windows::get(wcx.cx).handle_of(id)).and_then(|h| h.downcast::<Root>());
         let all = ids.len() >= self.tabs.strip().tabs().len();
         match handle {
             Some(handle) if all => self.merge_into(handle, x, wcx),
@@ -221,7 +222,7 @@ impl Root {
     pub(crate) fn give_tabs_to(
         &mut self,
         ids: Vec<u64>,
-        target: &str,
+        target: &WindowRef,
         x: Option<f32>,
         window: &mut Window,
         cx: &mut Context<Self>,

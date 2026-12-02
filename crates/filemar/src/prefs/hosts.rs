@@ -2,6 +2,7 @@
 //! windows, the self-update's state, renaming and deleting tags in the files, the saved search dialog and the rsync
 //! pair dialogs.
 
+use crate::window_ref::WindowRef;
 use filemar_core::update::Release;
 use gpui::{App, Window};
 use std::rc::Rc;
@@ -11,7 +12,7 @@ pub(crate) use crate::window_list::{GroupCmd, GroupInfo};
 /// One window of this or another filemar process.
 #[derive(Clone, Debug)]
 pub(crate) struct WindowInfo {
-    pub(crate) id: String,
+    pub(crate) id: WindowRef,
     /// Title of the window (its active tab).
     pub(crate) title: String,
     pub(crate) tabs: usize,
@@ -25,7 +26,7 @@ pub(crate) struct WindowInfo {
 /// out a command in window `window` (an id from `windows`).
 pub(crate) trait GroupHost {
     fn windows(&self, cx: &App) -> Vec<WindowInfo>;
-    fn apply(&self, window: &str, cmd: GroupCmd, cx: &mut App);
+    fn apply(&self, window: &WindowRef, cmd: GroupCmd, cx: &mut App);
 }
 
 /// Where the update stands.

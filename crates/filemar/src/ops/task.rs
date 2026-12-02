@@ -8,6 +8,7 @@ use super::task_card::TaskCard;
 use super::task_conflicts::TaskConflicts;
 use super::task_progress::TaskProgress;
 use filemar_core::job::Job;
+use filemar_core::session::WindowId;
 use filemar_core::undo::UndoEntry;
 use filemar_fs::control::Control;
 use filemar_fs::transfer::{ConflictRequest, JobKind, OpOutcome, QueueState, Resolution};
@@ -21,7 +22,7 @@ const AUTO_SHOW_AFTER: Duration = Duration::from_millis(1500);
 pub(crate) struct Task {
     id: u64,
     /// Session id of the window that started the operation (its undo stack gets the result; empty once it closed).
-    origin: String,
+    origin: Option<WindowId>,
     text: TaskText,
     /// The drives it uses (`filemar_fs::transfer::drive_key`).
     drives: Vec<String>,
@@ -48,7 +49,7 @@ impl Task {
     /// A task without its job yet: [`Task::launch`] gives it one, or it waits in the queue first.
     pub(super) fn new(
         id: u64,
-        origin: String,
+        origin: WindowId,
         text: TaskText,
         drives: Vec<String>,
         conflicts: Option<Receiver<ConflictRequest>>,
@@ -58,7 +59,7 @@ impl Task {
         }
         Self {
             id,
-            origin,
+            origin: Some(origin),
             text,
             drives,
             waiting: None,
@@ -75,14 +76,14 @@ impl Task {
         self.id
     }
 
-    /// Session id of the window that started it (empty: that window closed).
-    pub(crate) fn origin(&self) -> &str {
-        &self.origin
+    /// The window that started it (`None`: that window closed).
+    pub(crate) fn origin(&self) -> Option<&WindowId> {
+        self.origin.as_ref()
     }
 
     /// Its window closed: no window takes its undo entry.
     pub(super) fn clear_origin(&mut self) {
-        self.origin.clear();
+        self.origin = None;
     }
 
     pub(crate) fn text(&self) -> &TaskText {

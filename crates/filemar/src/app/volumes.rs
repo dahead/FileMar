@@ -65,7 +65,7 @@ fn volume_done(op: VolumeOp, tab: u64, result: std::io::Result<Option<PathBuf>>,
             let others: Vec<_> = crate::window_list::Windows::get(wcx.cx)
                 .list
                 .iter()
-                .filter(|w| w.id != own)
+                .filter(|w| &w.id != own)
                 .filter_map(|w| w.handle.downcast::<Root>())
                 .collect();
             for handle in others {
