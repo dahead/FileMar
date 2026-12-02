@@ -2,6 +2,7 @@
 //! extensions' type groups; painting the group headers (Explorer: name and count, a line to the right).
 
 use crate::icons::Icons;
+use crate::list::Effects;
 use chrono::NaiveDate;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::{self, FolderPlacement, GroupBy, GroupHead, ItemIx, ItemVec, Listing};
@@ -50,8 +51,8 @@ impl Grouping {
     }
 
     /// The view changed to or from details since the shown order was built: it has to be built again.
-    pub(in crate::list) fn outdated(&self, mode: ModeId) -> bool {
-        self.grouped != self.wants(mode)
+    pub(in crate::list) fn follow_mode(&self, mode: ModeId) -> Effects {
+        Effects::when(self.grouped != self.wants(mode), Effects::REBUILD)
     }
 
     /// Before grouping a freshly built shown order: drops the old groups and answers whether to group it (then
@@ -99,9 +100,9 @@ impl Grouping {
     }
 
     /// Groups the extensions of `listing` by their type name (the details view's Type column: the system's name,
-    /// else [`filemar_view::rows::type_fallback`]); answers whether the shown order has to be grouped again. Names
+    /// else [`filemar_view::rows::type_fallback`]); asks to build the shown order again when its groups changed. Names
     /// still being looked up arrive later and change the stamp, so it is grouped again then.
-    pub(in crate::list) fn sync_types(&mut self, listing: &Listing, stamp: IndexStamp, icons: &mut Icons) -> bool {
+    pub(in crate::list) fn sync_types(&mut self, listing: &Listing, stamp: IndexStamp, icons: &mut Icons) -> Effects {
         let exts = listing.extensions();
         let mut names: Vec<(String, u16)> = (0..exts.len() as u16)
             .map(|id| {
@@ -129,8 +130,8 @@ impl Grouping {
         self.types.stamp = (stamp, exts.len(), icons.names_received());
         if new_folder || ranks != self.types.ranks {
             self.types.ranks = ranks;
-            return true;
+            return Effects::REBUILD;
         }
-        false
+        Effects::NONE
     }
 }

@@ -3,7 +3,7 @@
 //! "Select differences".
 
 use super::compare_marks::CompareShow;
-use crate::list::FileList;
+use crate::list::{Effects, FileList};
 use filemar_fs::compare::{CompareCounts, CompareMark};
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_view::core::ListingStamp;
@@ -16,13 +16,8 @@ impl FileList {
         marks: Option<(ListingStamp, ItemVec<CompareMark>)>,
         cx: &mut gpui::Context<Self>,
     ) {
-        let filtering = self.annotations.compare_mut().set(marks);
-        if self.core.shown().sort().key == filemar_fs::listing::SortKey::Compare {
-            self.resort();
-        } else if filtering {
-            self.rebuild_view();
-        }
-        cx.notify();
+        let fx = self.annotations.compare_mut().set(marks, self.core.shown().sort().key);
+        self.apply(fx | Effects::NOTIFY, cx);
     }
 
     pub(crate) fn compare_show(&self) -> CompareShow {
@@ -31,10 +26,8 @@ impl FileList {
 
     /// Shows only the items `show` keeps (the compare chips).
     pub(crate) fn set_compare_show(&mut self, show: CompareShow, cx: &mut gpui::Context<Self>) {
-        if self.annotations.compare_mut().set_show(show) {
-            self.rebuild_view();
-            cx.notify();
-        }
+        let fx = self.annotations.compare_mut().set_show(show);
+        self.apply(fx, cx);
     }
 
     /// Totals of the marks over the shown items, for the compare chips.
@@ -49,9 +42,8 @@ impl FileList {
 
     /// Shows how far the byte comparison is (`None` when it is not running).
     pub(crate) fn set_compare_progress(&mut self, progress: Option<(usize, usize)>, cx: &mut gpui::Context<Self>) {
-        if self.annotations.compare_mut().set_progress(progress) {
-            cx.notify();
-        }
+        let fx = self.annotations.compare_mut().set_progress(progress);
+        self.apply(fx, cx);
     }
 
     /// The shown folder when its files can be read directly (not in an archive, a virtual folder or search

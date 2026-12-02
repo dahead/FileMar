@@ -16,6 +16,8 @@ mod compare_select;
 mod content;
 mod deep;
 mod drag;
+mod effects;
+pub(in crate::list) use effects::Effects;
 mod events;
 pub(crate) use events::ListEvent;
 mod finding;
@@ -162,14 +164,16 @@ impl FileList {
     pub(in crate::list) fn sync_settings(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) {
         self.sync_look(views, cx);
         let s = &Shared::get(cx).settings();
+        let mut fx = Effects::NONE;
         if self.core.shown().show_hidden() != s.show_hidden {
             self.core.shown_mut().set_show_hidden(s.show_hidden);
-            self.rebuild_view();
+            fx |= Effects::REBUILD;
         }
         if self.core.shown().folders() != s.folder_placement {
             self.core.shown_mut().set_folders(s.folder_placement);
-            self.resort();
+            fx |= Effects::RESORT;
         }
+        self.reshape(fx);
         self.sync_saved_search(cx);
     }
 
@@ -182,8 +186,7 @@ impl FileList {
     pub(crate) fn set_sort(&mut self, sort: SortOrder, cx: &mut Context<Self>) {
         if self.core.shown().sort() != sort {
             self.core.shown_mut().set_sort(sort);
-            self.resort();
-            cx.notify();
+            self.apply(Effects::RESORT | Effects::NOTIFY, cx);
         }
     }
 

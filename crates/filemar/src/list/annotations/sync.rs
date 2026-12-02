@@ -3,6 +3,7 @@
 //! when it changed, so a frame where nothing changed costs one key compare per part.
 
 use super::state::Annotations;
+use crate::list::Effects;
 use crate::list::finding::Results;
 use crate::network::NetSnapshot;
 use crate::ops::clip::CutMark;
@@ -25,17 +26,13 @@ pub(in crate::list) struct SyncInputs<'a> {
     pub(in crate::list) settings_version: u64,
     /// The shared places and their version.
     pub(in crate::list) places: (&'a Places, u64),
-}
-
-/// What a sync changed that the list follows itself.
-pub(in crate::list) struct Synced {
-    /// The tag list's names, colors or order changed the masks (a sort or grouping by tags follows).
-    pub(in crate::list) tags_changed: bool,
+    /// The list sorts or groups by tags: a changed tag list sorts it again.
+    pub(in crate::list) tag_order: bool,
 }
 
 impl Annotations {
     /// Brings every part up to date with `inputs`; each rebuilds only when its key changed.
-    pub(in crate::list) fn sync(&mut self, inputs: &SyncInputs<'_>) -> Synced {
+    pub(in crate::list) fn sync(&mut self, inputs: &SyncInputs<'_>) -> Effects {
         self.cut.sync(inputs);
         self.places_mut().sync_unreachable(inputs.core, inputs.network);
         let colors = &inputs.settings.folder_colors;
@@ -44,6 +41,7 @@ impl Annotations {
         }
         let list = inputs.settings.tags.as_deref().unwrap_or_default();
         let changed = self.tags.sync_list(inputs.settings_version, list, |t| rgb(t.color));
-        Synced { tags_changed: changed == Some(true) }
+        // The tag list's names, colors or order changed the masks: a sort or grouping by tags follows.
+        Effects::when(changed == Some(true) && inputs.tag_order, Effects::RESORT)
     }
 }

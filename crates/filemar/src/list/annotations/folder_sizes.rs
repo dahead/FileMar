@@ -3,8 +3,8 @@
 //! size follows. Results for another folder (the list moved on) are dropped and stop the worker. A reload of the
 //! folder keeps the sizes (by name), and results that arrive after a reload or an unload find their folder by name.
 
-use crate::list::FileList;
 use crate::list::receive::Async;
+use crate::list::{Effects, FileList};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::ItemMeta;
@@ -64,9 +64,10 @@ impl FileList {
         let meta = ItemMeta { size: size.bytes, ..self.core.listing().meta(item) };
         self.listing_mut().set_meta(item, meta);
         self.annotations.facts_mut().sized(generation, item);
-        if self.core.shown().sort().key == filemar_fs::listing::SortKey::Size {
-            self.resort();
-        }
+        self.reshape(Effects::when(
+            self.core.shown().sort().key == filemar_fs::listing::SortKey::Size,
+            Effects::RESORT,
+        ));
     }
 }
 

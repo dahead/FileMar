@@ -46,15 +46,13 @@ impl FileList {
             settings: shared.settings(),
             settings_version: shared.settings_version(),
             places: (&places.0, places.1),
+            tag_order: self.uses_tag_order(),
         };
         // A folder was colored or the tag list changed (here, in the navigation pane, another window): followed here.
-        if self.annotations.sync(&inputs).tags_changed && self.uses_tag_order() {
-            self.resort();
-        }
-        // The view changed to or from details: group or ungroup it.
-        if self.grouping.outdated(self.core.mode()) {
-            self.rebuild_view();
-        }
+        let fx = self.annotations.sync(&inputs)
+            // The view changed to or from details: group or ungroup it.
+            | self.grouping.follow_mode(self.core.mode());
+        self.reshape(fx);
         self.leave_views(views, window, cx);
         // A rename whose item is no longer shown ends.
         self.rename.drop_if_lost(self.core.shown().view());
@@ -104,11 +102,8 @@ impl FileList {
                 let (stamp, exts) = (self.core.content().index_stamp(), self.core.listing().extensions().len());
                 if self.grouping.types_stale(stamp, exts, cx.global::<Icons>().names_received()) {
                     let listing = self.core.listing();
-                    let again =
-                        cx.update_global::<Icons, _>(|icons, _| self.grouping.sync_types(listing, stamp, icons));
-                    if again {
-                        self.rebuild_view();
-                    }
+                    let fx = cx.update_global::<Icons, _>(|icons, _| self.grouping.sync_types(listing, stamp, icons));
+                    self.reshape(fx);
                 }
                 Layout::details(views.classic.header.total_width(), icon, self.grouping.rows())
             }

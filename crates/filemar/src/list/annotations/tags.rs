@@ -4,7 +4,7 @@
 //! for an item's tags.
 
 use super::tag_masks::{TagJob, TagRead};
-use crate::list::FileList;
+use crate::list::{Effects, FileList};
 use crate::shared::Shared;
 use filemar_core::tags::TagMask;
 use filemar_fs::listing::{ItemIx, ItemVec};
@@ -67,11 +67,14 @@ impl FileList {
             let tagged = self.annotations.tags().tagged(self.core.listing());
             self.sync_index(tagged, cx);
         }
-        if taken.changed && taken.fresh && self.uses_tag_order() {
-            self.resort();
-        } else if taken.changed && self.finding.find().quick().tag.is_some() {
-            self.rebuild_view();
-        }
+        let fx = if !taken.changed {
+            Effects::NONE
+        } else if taken.fresh && self.uses_tag_order() {
+            Effects::RESORT
+        } else {
+            Effects::when(self.finding.find().quick().tag.is_some(), Effects::REBUILD)
+        };
+        self.reshape(fx);
     }
 
     /// Tells the tag index which items of the shown folder carry tags.
