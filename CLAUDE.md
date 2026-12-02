@@ -79,10 +79,5 @@ hand**: changes are made and committed in the separate maynard repo (`../maynard
 
 - Commit as soon as a phase is finished (a step or part of a plan in `docs/`, once it builds and clippy and fmt are
   clean): one commit per phase, never several finished phases left uncommitted in the working tree.
-- Workspace lint `unreachable_pub = "warn"`; every crate opts in with `[lints] workspace = true`. Shared deps go in
-  `[workspace.dependencies]`.
 - Each module starts with a `//!` doc comment explaining its role (comments name modules and types, never file
   paths); crate descriptions in `Cargo.toml` state what the crate does and does not contain (e.g. "no UI, no platform code") – keep those boundaries.
-- Release panics use `unwind` on purpose: decoder panics are caught on the icon worker.
-- Line endings are LF everywhere (`.gitattributes`).
-- `CLAUDE.local.md` and `review.zip` are git-ignored private files.
