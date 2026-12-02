@@ -93,6 +93,20 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - Invarianten werden nur beim Laden durch `normalized()` hergestellt.
 - `session::TabState` mischt persistierte Daten mit Laufzeitzustand (`#[serde(skip)] compare_here`, `TerminalState::live`).
 
+**Stand:** erledigt. Die Dateiformate sind gleich geblieben, es gibt keine Migration.
+
+- `Settings` besteht aus Gruppen (`appearance`, `list`, `search`, `layout`, `navigation`, `windows`, `terminal`,
+  `tools`, `updates`), jede mit eigenem `Default`. Mit `#[serde(flatten)]` bleibt `settings.toml` flach.
+  `renderer` ist entfallen.
+- Die Wertebereiche liegen in Typen (`ScrollLines`, `PaneZoom`, `Columns`, `IconSizes`, `LargeIconSize`). Sie
+  gelten beim Lesen und bei jeder Änderung. `normalized()` macht nur noch, was mehr als einen Wert braucht: die
+  Groß-/Kleinschreibung der Ordnerfarben und die Höchstzahl gespeicherter Ordneransichten.
+- Die Update-Quellen sind im Speicher eine Liste (`UpdateSources`), in der Datei weiter Text mit `; `. Doppelte
+  und leere Einträge verschwinden schon beim Speichern.
+- `TabState` enthält nur noch, was gespeichert wird. `compare_here` und die geparkten Shells stehen in `TabHere`.
+  Das reist in `TabBundle` mit, beim Öffnen eines neuen Fensters (`open_window`) und für Fenster, die im Tray warten.
+- Bewusst offen: Die Schlüssel von `shortcuts` (Punkt 4) und getrennte Store-Versionen je Gruppe.
+
 ### 6. Verkapselung nur dem Namen nach
 
 - `ListCore` (`filemar-view/src/core/list_core.rs:81-132`) hat für jedes Feld einen Getter und ein `_mut`. Das sind faktisch öffentliche Felder, und Invarianten zwischen Auswahl, Anzeige und Inhalt sind nicht geschützt.
