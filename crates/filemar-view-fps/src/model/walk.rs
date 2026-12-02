@@ -18,7 +18,7 @@ const HEADROOM: f32 = 0.7;
 const SETTLE: f32 = 14.0;
 
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Player {
+pub(crate) struct Player {
     x: f32,
     y: f32,
     /// The height of the feet.
@@ -32,42 +32,42 @@ pub struct Player {
 }
 
 impl Player {
-    pub fn x(&self) -> f32 {
+    pub(crate) fn x(&self) -> f32 {
         self.x
     }
 
-    pub fn y(&self) -> f32 {
+    pub(crate) fn y(&self) -> f32 {
         self.y
     }
 
-    pub fn z(&self) -> f32 {
+    pub(crate) fn z(&self) -> f32 {
         self.z
     }
 
-    pub fn angle(&self) -> f32 {
+    pub(crate) fn angle(&self) -> f32 {
         self.angle
     }
 
-    pub fn pitch(&self) -> f32 {
+    pub(crate) fn pitch(&self) -> f32 {
         self.pitch
     }
 
-    pub fn walked(&self) -> f32 {
+    pub(crate) fn walked(&self) -> f32 {
         self.walked
     }
 
     /// A player standing on the floor of `room` at `(x, y)`.
-    pub fn at(room: &Room, x: f32, y: f32, angle: f32) -> Self {
+    pub(crate) fn at(room: &Room, x: f32, y: f32, angle: f32) -> Self {
         Player { x, y, z: room.ground(x, y), angle, ..Default::default() }
     }
 
     /// The height of the eye.
-    pub fn eye(&self) -> f32 {
+    pub(crate) fn eye(&self) -> f32 {
         self.z + EYE
     }
 
     /// Lets the feet follow the floor for `dt` seconds (all at once when `dt` is 0).
-    pub fn settle(&mut self, room: &Room, dt: f32) {
+    pub(crate) fn settle(&mut self, room: &Room, dt: f32) {
         let ground = room.ground(self.x, self.y);
         let k = if dt <= 0.0 { 1.0 } else { 1.0 - (-SETTLE * dt).exp() };
         self.z += (ground - self.z) * k;
@@ -76,26 +76,26 @@ impl Player {
         }
     }
 
-    pub fn dir(&self) -> (f32, f32) {
+    pub(crate) fn dir(&self) -> (f32, f32) {
         (self.angle.cos(), self.angle.sin())
     }
 
     /// Moves to `x`, `y` facing `angle` (a glide), counting the distance as walked (for the head bob).
-    pub fn glide_to(&mut self, x: f32, y: f32, angle: f32) {
+    pub(crate) fn glide_to(&mut self, x: f32, y: f32, angle: f32) {
         self.walked += ((x - self.x).powi(2) + (y - self.y).powi(2)).sqrt();
         (self.x, self.y, self.angle) = (x, y, angle);
     }
 
-    pub fn turn(&mut self, by: f32) {
+    pub(crate) fn turn(&mut self, by: f32) {
         self.angle = (self.angle + by).rem_euclid(TAU);
     }
 
-    pub fn look(&mut self, by: f32) {
+    pub(crate) fn look(&mut self, by: f32) {
         self.pitch = (self.pitch + by).clamp(-PITCH_MAX, PITCH_MAX);
     }
 
     /// Moves `forward` and `right` cells (relative to the heading), sliding along walls.
-    pub fn walk(&mut self, room: &Room, forward: f32, right: f32) {
+    pub(crate) fn walk(&mut self, room: &Room, forward: f32, right: f32) {
         let (dx, dy) = self.dir();
         let (mx, my) = (dx * forward - dy * right, dy * forward + dx * right);
         let (x0, y0) = (self.x, self.y);
@@ -111,7 +111,7 @@ impl Player {
     }
 
     /// Keeps the player on the floor of `room` (a room that changed size around them).
-    pub fn keep_inside(&mut self, room: &Room) {
+    pub(crate) fn keep_inside(&mut self, room: &Room) {
         self.x = self.x.clamp(1.0 + RADIUS, room.w() as f32 - 1.0 - RADIUS);
         self.y = self.y.clamp(1.0 + RADIUS, room.h() as f32 - 1.0 - RADIUS);
     }
@@ -138,7 +138,7 @@ pub(crate) fn turn_between(a: f32, b: f32) -> f32 {
 
 /// A walk the view makes by itself: from a pose to a pose over `duration` seconds, eased out.
 #[derive(Clone, Copy, Debug)]
-pub struct Glide {
+pub(crate) struct Glide {
     pub from: (f32, f32, f32),
     pub to: (f32, f32, f32),
     pub start: f64,
@@ -147,7 +147,7 @@ pub struct Glide {
 
 impl Glide {
     /// The pose at time `now` and whether the glide is done.
-    pub fn at(&self, now: f64) -> ((f32, f32, f32), bool) {
+    pub(crate) fn at(&self, now: f64) -> ((f32, f32, f32), bool) {
         let t = if self.duration <= 0.0 { 1.0 } else { (((now - self.start) as f32) / self.duration).clamp(0.0, 1.0) };
         let e = 1.0 - (1.0 - t) * (1.0 - t);
         let (a, b) = (self.from, self.to);

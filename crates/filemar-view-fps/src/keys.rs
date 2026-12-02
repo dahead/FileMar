@@ -6,8 +6,8 @@
 
 use super::steer::keys_bit;
 use super::{Fps, Overlay};
-use filemar_scenes::fps::Action;
-use filemar_scenes::fps::Weapon;
+use crate::model::Action;
+use crate::model::Weapon;
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_parts::{Finder, Source};
 use filemar_view::view_roles::{KeyUse, ViewKeys};

@@ -5,9 +5,9 @@
 use super::Then;
 use super::input::Look;
 use super::level::Placement;
+use crate::model::{Action, Glide, Opening, Player, Room};
 use crate::theme as tf;
 use filemar_fs::listing::ItemIx;
-use filemar_scenes::fps::{Action, Glide, Opening, Player, Room};
 use filemar_view::view_cx::ViewMut;
 use gpui::{App, Keystroke};
 

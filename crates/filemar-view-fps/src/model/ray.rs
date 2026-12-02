@@ -4,7 +4,7 @@
 
 /// Which kind of grid line a ray crossed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Side {
+pub(crate) enum Side {
     /// A line of constant `x` (a wall facing east or west).
     X,
     /// A line of constant `y` (a wall facing north or south).
@@ -13,7 +13,7 @@ pub enum Side {
 
 /// A boundary the ray crossed: into cell `(x, y)` at distance `dist`.
 #[derive(Clone, Copy, Debug)]
-pub struct Crossing {
+pub(crate) struct Crossing {
     /// Distance along the view direction (not along the ray, so walls do not bulge).
     pub dist: f32,
     pub x: i32,
@@ -24,7 +24,7 @@ pub struct Crossing {
 }
 
 /// The crossings of a ray from `(px, py)` along `(dx, dy)` (relative to a view direction of length 1).
-pub struct March {
+pub(crate) struct March {
     x: i32,
     y: i32,
     step_x: i32,
@@ -40,7 +40,7 @@ pub struct March {
 }
 
 impl March {
-    pub fn new(px: f32, py: f32, dx: f32, dy: f32) -> Self {
+    pub(crate) fn new(px: f32, py: f32, dx: f32, dy: f32) -> Self {
         let (x, y) = (px.floor() as i32, py.floor() as i32);
         let delta_x = if dx == 0.0 { f32::INFINITY } else { (1.0 / dx).abs() };
         let delta_y = if dy == 0.0 { f32::INFINITY } else { (1.0 / dy).abs() };

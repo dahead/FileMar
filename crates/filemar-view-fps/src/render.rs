@@ -5,10 +5,10 @@
 //! buffers have their size.
 
 use super::art::{self, ACCENT_KEY, Art, DoorKind, Tex};
+use crate::model::Player;
+use crate::model::Room;
 use crate::theme as tf;
 use filemar_fs::listing::ItemIx;
-use filemar_scenes::fps::Player;
-use filemar_scenes::fps::Room;
 
 /// The image, the depth of every column's wall and the depth of every pixel.
 #[derive(Default)]

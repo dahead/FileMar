@@ -30,7 +30,7 @@ const SIGN_Z: f32 = 0.85;
 
 /// How a room looks besides what it holds, so rooms differ: the same folder always gets the same style.
 #[derive(Clone, Copy, Debug)]
-pub struct Style {
+pub(crate) struct Style {
     /// The ceiling over the landing, the stairs and the hall (a hall with more files is taller).
     pub ceiling: f32,
     /// The rise of each terrace.
@@ -43,7 +43,7 @@ pub struct Style {
 
 impl Style {
     /// The style of a room with `files` files whose folder gives `seed` (a hash of its path).
-    pub fn new(seed: u64, files: usize) -> Style {
+    pub(crate) fn new(seed: u64, files: usize) -> Style {
         let pick = |shift: u32, n: u64| ((seed >> shift) % n) as usize;
         Style {
             ceiling: (1.2 + 0.3 * ((files as f32) + 1.0).log10()).min(2.0),
@@ -56,7 +56,7 @@ impl Style {
     /// Lays out a room in this style with the way out `out`, the other doors `doors` and the files `files` (item and zone, in the
     /// view's order) `keep` places the files of an earlier room of the same size on their old
     /// spots where they are still in their zone (live changes), the others on the zone's free spots.
-    pub fn lay_out(self, out: Opening, doors: &[Opening], files: &[(ItemIx, u8)], keep: Option<&Room>) -> Room {
+    pub(crate) fn lay_out(self, out: Opening, doors: &[Opening], files: &[(ItemIx, u8)], keep: Option<&Room>) -> Room {
         let style = self;
         let order = zone_order(files);
         let n = files.len() as i32;

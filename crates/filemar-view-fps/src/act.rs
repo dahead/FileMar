@@ -6,12 +6,12 @@
 use super::hud::FpsHud;
 use super::level::Level;
 use super::{Fps, Overlay, Target, Then};
+use crate::model::Opening;
 use crate::theme as tf;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::ItemIx;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
-use filemar_scenes::fps::Opening;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut};
 use gpui::App;

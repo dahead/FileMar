@@ -1,21 +1,21 @@
-//! The first-person view of the list (`MODE`, rooms in core `fps`): the tab's folder is a room the player
+//! The first-person view of the list (`MODE`, rooms in the UI-free [`model`]): the tab's folder is a room the player
 //! walks through in the style of the early 2.5D shooters. The player comes in on a landing, steps down into a hall
 //! where the files stand on terraces left and right of an aisle, sorted into zones by kind with a sign each, and
 //! further down into a gallery of doors to the subfolders (with their name and entry count, a larger folder has a
-//! taller door), so every folder lies deeper than its parent; the exit to the parent is right behind the spawn
-//! point. Files are sprites of their class, as tall as the logarithm of their size, glowing when changed today and
-//! worn when untouched for years; a folder larger than one room is split into wings. The items are the list's own,
-//! so the folder and the selection are the same as in every other view, and the window's commands work on them.
+//! taller door), so every folder lies deeper than its parent; the exit to the parent is right behind the spawn point.
+//! Files are sprites of their class, as tall as the logarithm of their size, glowing when changed today and worn when
+//! untouched for years; a folder larger than one room is split into wings. The items are the list's own, so the folder
+//! and the selection are the same as in every other view, and the window's commands work on them.
 //!
-//! `Fps` only composes its parts and routes the calls between them: the [`level`] (the room built for the folder),
-//! the player's [`steer`]ing, the held weapons ([`weapons`]), the frame's canvas ([`paint`]), the carried files
-//! ([`pack`]), what lies over the world ([`hud`]) and the watcher's changes and counts ([`live`]).
+//! `Fps` only composes its parts and routes the calls between them: the [`level`] (the room built for the folder), the
+//! player's [`steer`]ing, the held weapons ([`weapons`]), the frame's canvas ([`paint`]), the carried files ([`pack`]),
+//! what lies over the world ([`hud`]) and the watcher's changes and counts ([`live`]).
 //!
 //! [`paint`] draws a frame ([`render`] and [`world`] the world into a small image with [`art`] and [`pixels`],
-//! [`labels`] the crisp names and the aimed item's panel on top, [`hud`] the status bar, the inventory and
-//! messages), [`input`] and [`keys`] turn mouse and keys into [`act`]ions (use, tag, pick up, walk out) and
-//! [`weapons`] (what the left button does), [`panels`] are the find, teleport and inventory lists, [`automap`] the
-//! map, [`live`] the watcher's changes and the doors' entry counts.
+//! [`labels`] the crisp names and the aimed item's panel on top, [`hud`] the status bar, the inventory and messages),
+//! [`input`] and [`keys`] turn mouse and keys into [`act`]ions (use, tag, pick up, walk out) and [`weapons`] (what the
+//! left button does), [`panels`] are the find, teleport and inventory lists, [`automap`] the map, [`live`] the
+//! watcher's changes and the doors' entry counts.
 
 mod act;
 pub(crate) mod art;
@@ -27,6 +27,7 @@ mod labels;
 mod level;
 mod list_view;
 mod live;
+mod model;
 mod pack;
 mod paint;
 mod panels;
@@ -40,7 +41,6 @@ mod world;
 
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::ItemIx;
-use filemar_scenes::fps;
 use filemar_view::core::ItemRef;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::view_cx::ViewMut;
@@ -50,7 +50,7 @@ use std::path::PathBuf;
 /// The view's id, the address of its worker messages.
 pub(crate) const ID: ViewId = ViewId("fps");
 /// Its preferences: its section of the settings (its settings rows change it too).
-const PREFS: filemar_core::view_sections::Section<fps::FpsSettings> = filemar_core::view_sections::Section::new(ID.0);
+const PREFS: filemar_core::view_sections::Section<model::FpsSettings> = filemar_core::view_sections::Section::new(ID.0);
 
 /// The view's mode.
 pub(crate) const MODE: ModeId = ModeId::new("Fps");

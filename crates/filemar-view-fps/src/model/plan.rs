@@ -11,7 +11,7 @@ pub(crate) const FAN: usize = 16;
 
 /// A wing: the items it holds (positions in the view's order), the wing it hangs from and its own wings.
 #[derive(Clone, Debug)]
-pub struct Wing {
+pub(crate) struct Wing {
     pub parent: Option<u16>,
     pub range: Range<usize>,
     pub children: Vec<u16>,
@@ -19,13 +19,13 @@ pub struct Wing {
 
 /// A folder's rooms: wing 0 is the hall the player enters.
 #[derive(Clone, Debug, Default)]
-pub struct Plan {
+pub(crate) struct Plan {
     pub wings: Vec<Wing>,
 }
 
 impl Plan {
     /// The room (wing without wings of its own) that holds view position `pos`.
-    pub fn leaf_of(&self, pos: usize) -> u16 {
+    pub(crate) fn leaf_of(&self, pos: usize) -> u16 {
         let mut w = 0u16;
         loop {
             let wing = &self.wings[w as usize];
@@ -38,7 +38,7 @@ impl Plan {
 }
 
 /// Splits `n` items into wings.
-pub fn plan(n: usize) -> Plan {
+pub(crate) fn plan(n: usize) -> Plan {
     let mut plan = Plan { wings: Vec::new() };
     split(&mut plan, 0..n, None);
     plan
@@ -71,7 +71,7 @@ pub(crate) const GUIDE_MIN: usize = 6;
 
 /// The shortest start of `name` that tells it apart from `other` (one character more than they share, but at least
 /// [`GUIDE_MIN`] characters), at most `max` characters; like the guide words at the top of a dictionary page.
-pub fn guide_word(name: &str, other: Option<&str>, max: usize) -> String {
+pub(crate) fn guide_word(name: &str, other: Option<&str>, max: usize) -> String {
     let shared =
         other.map_or(0, |o| name.chars().zip(o.chars()).take_while(|(a, b)| a.eq_ignore_ascii_case(b)).count());
     let keep = (shared + 1).max(GUIDE_MIN).min(max.max(1));

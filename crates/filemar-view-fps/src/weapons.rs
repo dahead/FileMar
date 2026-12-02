@@ -8,11 +8,11 @@
 use super::hud::FpsHud;
 use super::labels::label_colors;
 use super::{Fps, Target, Then};
+use crate::model::Weapon;
 use crate::theme as tf;
 use filemar_fs::listing::ItemIx;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
-use filemar_scenes::fps::Weapon;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
 use filemar_view::view_cx::ViewEvent;

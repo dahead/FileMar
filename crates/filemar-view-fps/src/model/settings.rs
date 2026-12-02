@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct FpsSettings {
+pub(crate) struct FpsSettings {
     /// Horizontal field of view in degrees.
     pub fov: u16,
     /// Mouse look speed, 1 (slow) to 10 (fast).
@@ -39,10 +39,10 @@ impl Default for FpsSettings {
 }
 
 /// The fields of view the settings offer.
-pub const FOVS: [u16; 4] = [60, 75, 90, 105];
+pub(crate) const FOVS: [u16; 4] = [60, 75, 90, 105];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum CrosshairSize {
+pub(crate) enum CrosshairSize {
     Small,
     #[default]
     Medium,
@@ -50,7 +50,7 @@ pub enum CrosshairSize {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum CrosshairColor {
+pub(crate) enum CrosshairColor {
     /// The system's accent color.
     #[default]
     Accent,
@@ -61,7 +61,7 @@ pub enum CrosshairColor {
 
 /// How large the world's pixels are: the height of the image the world is drawn into.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum PixelSize {
+pub(crate) enum PixelSize {
     /// 200 lines, like the games of the time.
     #[default]
     Coarse,
@@ -70,7 +70,7 @@ pub enum PixelSize {
 }
 
 impl PixelSize {
-    pub fn lines(self) -> u32 {
+    pub(crate) fn lines(self) -> u32 {
         match self {
             PixelSize::Coarse => 200,
             PixelSize::Fine => 400,
@@ -80,7 +80,7 @@ impl PixelSize {
 
 /// What a key does in the view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Action {
+pub(crate) enum Action {
     Forward,
     Back,
     StrafeLeft,
@@ -106,7 +106,7 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 15] = [
+    pub(crate) const ALL: [Action; 15] = [
         Action::Forward,
         Action::Back,
         Action::StrafeLeft,
@@ -125,7 +125,7 @@ impl Action {
     ];
 
     /// Whether the action lasts while its key is held (walking, turning) instead of happening once.
-    pub fn held(self) -> bool {
+    pub(crate) fn held(self) -> bool {
         matches!(
             self,
             Action::Forward
@@ -140,7 +140,7 @@ impl Action {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct FpsKeys {
+pub(crate) struct FpsKeys {
     pub forward: String,
     pub back: String,
     pub strafe_left: String,
@@ -183,7 +183,7 @@ impl Default for FpsKeys {
 }
 
 impl FpsKeys {
-    pub fn get(&self, a: Action) -> &str {
+    pub(crate) fn get(&self, a: Action) -> &str {
         match a {
             Action::Forward => &self.forward,
             Action::Back => &self.back,
@@ -203,7 +203,7 @@ impl FpsKeys {
         }
     }
 
-    pub fn set(&mut self, a: Action, key: &str) {
+    pub(crate) fn set(&mut self, a: Action, key: &str) {
         let slot = match a {
             Action::Forward => &mut self.forward,
             Action::Back => &mut self.back,
@@ -225,7 +225,7 @@ impl FpsKeys {
     }
 
     /// The action bound to `key`; the arrow keys walk and turn in any case.
-    pub fn action(&self, key: &str) -> Option<Action> {
+    pub(crate) fn action(&self, key: &str) -> Option<Action> {
         match key {
             "up" => return Some(Action::Forward),
             "down" => return Some(Action::Back),

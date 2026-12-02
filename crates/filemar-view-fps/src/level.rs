@@ -4,9 +4,9 @@
 
 use super::art::{self, DoorKind};
 use super::{Target, Then};
+use crate::model::{self, Opening, Plan, Room, Style};
 use filemar_fs::listing::ItemIx;
 use filemar_fs::tree::FileClass;
-use filemar_scenes::fps::{self, Opening, Plan, Room, Style};
 use filemar_view::built::ViewStamp;
 use filemar_view::core::IndexStamp;
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -66,7 +66,7 @@ impl Level {
         let same_wing =
             self.built.is_some_and(|b| b.2 == self.wing && vcx.core.content().same_load(b.0.index)) && !new_folder;
         let renumbered = self.built.map(|b| b.0.index).filter(|&s| same_wing && !vcx.core.content().accepts(s));
-        self.plan = fps::plan(vcx.core.shown().view().len());
+        self.plan = model::plan(vcx.core.shown().view().len());
         if new_folder {
             self.folder = vcx.core.folder().to_path_buf();
             self.wing = 0;
@@ -243,14 +243,14 @@ impl Level {
         let name = |pos: usize| vcx.display_name(vcx.core.shown().view()[pos]);
         let before = (r.start > 0).then(|| name(r.start - 1));
         let after = (r.end < vcx.core.shown().view().len()).then(|| name(r.end));
-        let first = fps::guide_word(name(r.start), before, crate::theme::GUIDE_MAX);
-        let last = fps::guide_word(name(r.end - 1), after, crate::theme::GUIDE_MAX);
+        let first = model::guide_word(name(r.start), before, crate::theme::GUIDE_MAX);
+        let last = model::guide_word(name(r.end - 1), after, crate::theme::GUIDE_MAX);
         filemar_i18n::tf!("fps.wing_range", first, last)
     }
 }
 
 /// The doors of a wing besides its way out: its own wings, or its folders.
-fn door_openings(vcx: &ViewRead<'_>, w: &fps::Wing) -> Vec<Opening> {
+fn door_openings(vcx: &ViewRead<'_>, w: &model::Wing) -> Vec<Opening> {
     if !w.children.is_empty() {
         return w.children.iter().map(|&c| Opening::Wing(c)).collect();
     }
@@ -260,7 +260,7 @@ fn door_openings(vcx: &ViewRead<'_>, w: &fps::Wing) -> Vec<Opening> {
 
 /// How far the light reaches in a wing: further when something in it changed lately, less when all of it is old, so
 /// busy folders are bright and forgotten ones dim.
-fn light(vcx: &ViewRead<'_>, w: &fps::Wing) -> f32 {
+fn light(vcx: &ViewRead<'_>, w: &model::Wing) -> f32 {
     let newest = vcx.core.shown().view()[w.range.clone()].iter().map(|&i| vcx.core.listing().item(i).modified).max();
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
     let ages = crate::theme::LIGHT_AGE;
