@@ -63,7 +63,15 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - Nachrichten des Loaders (`ReadNote`) und der Worker (`BrowsingMsg`, `AnnotationMsg`) gehen an den Teil, dem sie gehören.
 - `canvas.rs` ändert Zustand nur noch in `prepare()`. Beim Malen werden die Teile nur gelesen.
 - `browsing/budget.rs` fragt `items_pinned()`, und die Teile antworten mit `pins_items()`. `stamp.rs` hasht die `stamp()` der Teile, statt 20 Felder aufzuzählen.
-- Bewusst offen: Es sind weiterhin 182 Methoden in 31 Dateien (gleich gezählt wie vorher 181). Wo `FileList` wirklich koordiniert, greift es weiter auf mehrere Teile zu: Navigation (`show_folder`), Lesen des Ordners (`receive_listing`) und Worker-Ergebnisse, die das Listing ändern.
+- Logik eines Teils ist Methode des Teils: `LookState::folder_state`/`follow` (gespeicherte Ordneransicht),
+  `CompareMarks::next_difference`/`differences` (Unterschiede finden), `Selection::select_exactly`,
+  `SelectionSummary::can_extract`. Die Durchreicher `is_read_only`, `is_remote`, `has_local_items`,
+  `selected_archives`, `selected_folders` und `can_extract` sind weg; die Aufrufer fragen `place_kind()` und
+  `selection_summary()`.
+- Bewusst offen: Es bleiben 176 Methoden in 31 Dateien (gleich gezählt wie vorher 181). Übrig sind Koordination und
+  die API für den Fenstercode; weiter zu zerlegen würde nur Weiterleitungen erzeugen (Middle Man). Wo `FileList`
+  wirklich koordiniert, greift es weiter auf mehrere Teile zu: Navigation (`show_folder`), Lesen des Ordners
+  (`receive_listing`) und Worker-Ergebnisse, die das Listing ändern.
 
 ### 4. Debug-Ausgabe als persistenter Schlüssel
 
