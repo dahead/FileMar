@@ -29,9 +29,6 @@ pub trait ViewHost: Sync {
 
     fn session<'a>(&self, cx: &'a App) -> &'a Session;
 
-    /// Changes the session (saved with it).
-    fn change_session(&self, cx: &mut App, f: &mut dyn FnMut(&mut Session));
-
     /// The sidebar's locations (empty while they are still being read).
     fn locations<'a>(&self, cx: &'a App) -> &'a [Location];
 

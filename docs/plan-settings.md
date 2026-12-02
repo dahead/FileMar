@@ -160,7 +160,6 @@ Von Hand mit `FILEMAR_CONFIG_DIR=<tmp>`:
 ## Nicht im Plan
 
 - Die Schlüssel von `shortcuts` (Review-Punkt 4, braucht eine Migration).
-- Ein View-Abschnitt in der Session (`ViewHost::change_session`): würde `session.json` ändern.
 - `TabState.path` als `String` (bewusst offen laut Review-Punkt 8).
 - Getrennte Store-Versionen je Gruppe, damit Fenster nur bei „ihrer“ Änderung neu zeichnen.
 

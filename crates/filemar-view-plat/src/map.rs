@@ -1,9 +1,9 @@
 //! The world map and the overview. The world map shows the folder tree as levels on paths: the folders above the
 //! shown one, the ones walked through and the shown one's subfolders, deeper ones lower down (the underground
-//! darker), walked-through levels filled in their theme's color, the shown one ringed in the accent color; a click
-//! travels there. The overview shows the whole part at a glance: every item as a mark in its kind's color and shape
-//! (colorblind-safe colors, and the shape tells the kind too), houses as tall blocks, tagged ones ringed, the signposts'
-//! groups in between, the character's place marked; a click warps there.
+//! darker), walked-through levels filled in the default theme's color of their path, the shown one ringed in the
+//! accent color; a click travels there. The overview shows the whole part at a glance: every item as a mark in its
+//! kind's color and shape (colorblind-safe colors, and the shape tells the kind too), houses as tall blocks, tagged
+//! ones ringed, the signposts' groups in between, the character's place marked; a click warps there.
 
 use super::act::Act;
 use super::hud::{PlatHud, chain};
@@ -140,7 +140,7 @@ impl PlatHud {
             let current = p.path == vcx.core.folder();
             let visited = self.visited.contains(&p.path);
             if visited {
-                let fill = super::art::THEMES[super::kind::theme_of(vcx.host().session(pt.cx), &p.path)].top;
+                let fill = super::art::THEMES[super::kind::theme_of(&p.path)].top;
                 pt.circle_filled(c, tp::MAP_NODE, gpui::rgb(fill & 0xFF_FFFF));
             } else {
                 pt.circle_filled(c, tp::MAP_NODE, tp::PLATE_SOLID);

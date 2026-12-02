@@ -1,12 +1,10 @@
 //! Picking the shown folder's theme: its kind (core `plat::kind`: a repository, the Downloads folder, mostly images,
 //! mostly audio, or anything else) gives the family, a hash of its path the variant within it. The kind is worked
-//! out again whenever the folder's content changes, from one pass over its items counted by extension, with the
-//! kind it had before (remembered in the session) for the hysteresis, so a few added files never flip the theme
-//! and the folder looks the same the next time.
+//! out again whenever the folder's content changes, from one pass over its items counted by extension; nothing is
+//! remembered.
 
 use super::art;
 use super::paint::PlatCanvas;
-use filemar_core::session::Session;
 use filemar_platform::{Location, LocationKind};
 use filemar_scenes::plat::{self, Content, Family};
 use filemar_scenes::scape::FileClass;
@@ -22,21 +20,12 @@ impl PlatCanvas {
             return;
         }
         if vcx.is_loading() {
-            // Until the folder is read, the kind it had the last time.
-            self.theme = theme_of(vcx.host().session(cx), vcx.core.folder());
+            // Until the folder is read, the default family.
+            self.theme = theme_of(vcx.core.folder());
             return;
         }
         self.theme_for = Some(key);
-        let path_key = filemar_platform::current().path_case().path_key(vcx.core.folder());
-        let content = content(&vcx.read(), cx);
-        let host = vcx.host();
-        let before = host.session(cx).plat_kinds.get(&path_key);
-        let family = plat::classify(&content, before);
-        if before != Some(family) {
-            host.change_session(cx, &mut |s| {
-                s.plat_kinds.set(&path_key, family);
-            });
-        }
+        let family = plat::classify(&content(&vcx.read(), cx));
         self.theme = art::theme_for(family, seed);
     }
 }
@@ -76,9 +65,7 @@ fn is_downloads(locations: &[Location], folder: &Path) -> bool {
     locations.iter().any(|l| l.kind == LocationKind::Downloads && case.path_key(&l.path) == key)
 }
 
-/// The theme a folder the view showed before has (its remembered kind, else the default family).
-pub(super) fn theme_of(session: &Session, path: &Path) -> usize {
-    let key = filemar_platform::current().path_case().path_key(path);
-    let family = session.plat_kinds.get(&key).unwrap_or(Family::Outdoor);
-    art::theme_for(family, super::hash_of(path) as u32)
+/// The theme of a folder whose content is not read: the default family, its variant by the path.
+pub(super) fn theme_of(path: &Path) -> usize {
+    art::theme_for(Family::Outdoor, super::hash_of(path) as u32)
 }

@@ -2127,7 +2127,6 @@ dependencies = [
  "ed25519-dalek",
  "filemar-fs",
  "filemar-i18n",
- "filemar-scenes",
  "flate2",
  "serde",
  "serde_json",

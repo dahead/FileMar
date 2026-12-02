@@ -1,6 +1,6 @@
 # Plan: `Shared` aufteilen
 
-Plan für Review-Punkt 2 (God Object `Shared`). Status: **umgesetzt** (2a–2g; bei 2g nur der Settings-Teil, `change_session` bleibt ohne Migration).
+Plan für Review-Punkt 2 (God Object `Shared`). Status: **umgesetzt** (2a–2g).
 
 ## Ausgangslage
 
@@ -418,9 +418,10 @@ fn change_view_session(&self, cx: &mut App, f: &mut dyn FnMut(&mut ViewSections)
 ```
 
 - Einstellungen: Beide Aufrufer (Kalender, Metro) ändern schon nur `s.views` – reine Umstellung.
-- Session: Der einzige Aufrufer ist der Platformer (`plat_kinds`). Dafür bräuchte `Session` einen eigenen
-  `ViewSections`-Abschnitt, und `plat_kinds` müsste dorthin wandern. **Das ändert das Format von `session.json` und
-  braucht eine Migration – nur nach Rückfrage.** Ohne Migration bleibt `change_session` vorerst stehen.
+- Session: Der einzige Aufrufer war der Platformer, der sich die Theme-Familie jedes Ordners in
+  `Session::plat_kinds` merkte (für eine Hysterese). Umgesetzt ohne Migration: `plat_kinds` und `plat::Remembered` sind
+  entfernt, die Familie wird immer aus dem Inhalt ermittelt, `change_session` fällt aus dem Port. Ein altes
+  `plat_kinds` in `session.json` wird ignoriert.
 - Lesen (`settings()`, `session()`) bleibt: Views lesen viele allgemeine Felder (`show_thumbnails`, Animationen,
   Ordnerfarben, Scrollzeilen).
 
@@ -436,7 +437,7 @@ Ein Commit pro Teilschritt, jeder baut und läuft für sich:
 4. `2d` SessionStore
 5. `2e` SettingsStore mit Followern (der große, mechanische)
 6. `2f` startup::install/finish, `shared.rs` gelöscht
-7. `2g` nur nach Entscheidung zur Session-Migration
+7. `2g` `ViewHost` ändert nur noch die View-Abschnitte; `plat_kinds` entfernt
 
 Nach jedem Schritt: `cargo build`, `cargo clippy --workspace`, `cargo test --workspace`, `cargo run -p filemar-i18n
 -- check`. Von Hand mit `FILEMAR_CONFIG_DIR=<tmp>`: Start, Einstellung ändern (Sprache, Shortcut), Session nach

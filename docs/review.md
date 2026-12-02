@@ -43,7 +43,7 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - Der Start steht an einer Stelle und in sichtbarer Reihenfolge (`app_state::startup::install`, am Ende `finish`). Threads starten nur Funktionen, die `start` heißen.
 - Was aus einer Einstellungsänderung folgt (Sprache, Shortcuts, Ordner der Sync-Paare, Update-Prüfung), registriert der Start als Follower. Der Store kennt die Folgen nicht mehr.
 - `ViewHost` ändert Settings nur noch über `change_views` (`ViewSections`).
-- Bewusst offen: `ViewHost::change_session` bleibt. Ein eigener View-Abschnitt in der Session würde das Format von `session.json` ändern und eine Migration brauchen.
+- `ViewHost::change_session` ist entfernt: Sein einziger Nutzer, der Platformer, merkt sich die Theme-Familie der Ordner nicht mehr (`Session::plat_kinds` entfällt), sondern ermittelt sie immer aus dem Inhalt.
 
 ### 3. God Object `FileList`
 

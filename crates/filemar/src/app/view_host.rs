@@ -41,10 +41,6 @@ impl ViewHost for AppViewHost {
         SessionStore::read(cx)
     }
 
-    fn change_session(&self, cx: &mut App, f: &mut dyn FnMut(&mut Session)) {
-        SessionStore::change(cx, f);
-    }
-
     fn locations<'a>(&self, cx: &'a App) -> &'a [Location] {
         Discovery::get(cx).locations().get().map_or(&[], Vec::as_slice)
     }
