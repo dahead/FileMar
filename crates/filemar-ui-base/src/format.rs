@@ -1,10 +1,33 @@
 //! Text formatting for the file list and the rest of the UI: sizes, dates, attributes, names shortened in the middle
 //! and the display names of folders. The formatters write into a caller-provided buffer, so formatting the visible
-//! rows does not allocate per frame.
+//! rows does not allocate per frame. The locale in effect – UI language and date format – is set here, by
+//! [`apply_locale`].
 
-use filemar_fs::listing::{ATTR_ARCHIVE, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ATTR_SYSTEM, FileItem};
-use filemar_i18n::{language, t};
+use filemar_core::settings::Settings;
+use filemar_fs::listing::{ATTR_ARCHIVE, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ATTR_SYSTEM, DateFormat, FileItem};
+use filemar_i18n::{Language, language, t};
 use std::fmt::Write;
+use std::sync::{Arc, RwLock};
+
+/// The date format in effect, set only by [`apply_locale`]. Process-wide like the UI language: worker threads and
+/// views without a context format dates too.
+static DATE_FORMAT: RwLock<Option<Arc<DateFormat>>> = RwLock::new(None);
+
+/// Sets the UI language and the date format from `settings` (`system_language` stands in for "same as the
+/// system"); at the start and after every change of the settings.
+pub fn apply_locale(settings: &Settings, system_language: &str) {
+    let language = Language::resolve(&settings.appearance.language, system_language);
+    filemar_i18n::set_language(language);
+    let format = Arc::new(DateFormat::new(&settings.appearance.dates, language));
+    if let Ok(mut current) = DATE_FORMAT.write() {
+        *current = Some(format);
+    }
+}
+
+/// The date format in effect (ISO until [`apply_locale`] runs).
+pub fn date_format() -> Arc<DateFormat> {
+    DATE_FORMAT.read().ok().and_then(|c| c.clone()).unwrap_or_default()
+}
 
 /// Thousands separator and decimal mark of the UI language ("1,234.5" / "1.234,5").
 fn separators() -> (&'static str, char) {
@@ -63,13 +86,13 @@ pub fn size_human(bytes: u64, out: &mut String) {
     out.push_str(UNITS[unit]);
 }
 
-/// Local date and time in the format chosen in the settings (fs's `listing::DateFormat`); empty for unknown times.
+/// Local date and time in the format chosen in the settings ([`date_format`]); empty for unknown times.
 pub fn date(unix_secs: i64, out: &mut String) {
     if unix_secs == 0 {
         out.clear();
         return;
     }
-    filemar_fs::listing::date_format().write(unix_secs, filemar_fs::listing::unix_now(), out);
+    date_format().write(unix_secs, filemar_fs::listing::unix_now(), out);
 }
 
 /// Attribute letters like Explorer's column: R(ead-only) H(idden) S(ystem) A(rchive) L(ink).

@@ -116,7 +116,7 @@ impl Calendar {
         }
         let Some(table) = self.list_table().cloned() else { return };
         let now = filemar_fs::listing::unix_secs(std::time::SystemTime::now());
-        let format = filemar_fs::listing::date_format();
+        let format = vcx.date_format();
         let (mut buf, mut folder) = (String::new(), String::new());
         let root_name = table.root().file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
         pt.clipped(body, |pt| {
@@ -164,7 +164,7 @@ impl Calendar {
     fn paint_calendar_head(&self, pt: &mut Painter, colors: &CalendarColors) {
         let (Some((from, to)), Some(table)) = (self.days.range(), self.slot.model()) else { return };
         let list = self.rows.area();
-        let format = filemar_fs::listing::date_format();
+        let format = filemar_ui_base::format::date_format();
         let (mut text, mut other) = (String::new(), String::new());
         format.write_date(model::day_start(from), &mut text);
         if to != from {

@@ -210,7 +210,7 @@ pub(super) fn tip_text(slot: &Slot, node: u32) -> String {
     size_human(n.size, &mut buf);
     add(&buf);
     buf.clear();
-    filemar_fs::listing::date_format().write(n.modified, filemar_fs::listing::unix_now(), &mut buf);
+    filemar_ui_base::format::date_format().write(n.modified, filemar_fs::listing::unix_now(), &mut buf);
     add(&buf);
     text
 }

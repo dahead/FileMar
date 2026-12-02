@@ -46,7 +46,7 @@ impl Timeline {
         let i = item;
         let mut text = vcx.display_name(i).to_owned();
         let mut buf = String::new();
-        filemar_fs::listing::date_format().write(self.time(vcx, i), filemar_fs::listing::unix_now(), &mut buf);
+        vcx.date_format().write(self.time(vcx, i), filemar_fs::listing::unix_now(), &mut buf);
         if !buf.is_empty() {
             text.push_str("  ·  ");
             text.push_str(&buf);

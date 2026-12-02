@@ -15,7 +15,7 @@ use gpui::Rgba;
 /// The short name of month `m0` (0 = January): its first three letters in the UI language.
 pub(super) fn month_short(m0: u32, out: &mut String) {
     out.clear();
-    let format = filemar_fs::listing::date_format();
+    let format = filemar_ui_base::format::date_format();
     out.extend(format.month_name(m0 as usize).chars().take(3));
 }
 

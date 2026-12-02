@@ -173,7 +173,7 @@ impl Calendar {
                 let Some(table) = self.slot.model() else { return String::new() };
                 let count = table.counts(self.kind).get(day);
                 let (mut text, mut buf) = (String::new(), String::new());
-                filemar_fs::listing::date_format().write_date(model::day_start(day), &mut text);
+                vcx.date_format().write_date(model::day_start(day), &mut text);
                 thousands(u64::from(count.files), &mut buf);
                 text.push_str("  ·  ");
                 text.push_str(&filemar_i18n::tn!("space.files", count.files as usize, buf));

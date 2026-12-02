@@ -191,6 +191,11 @@ impl<'a, C: Deref<Target = ListCore>> ViewCx<'a, C> {
         self.facts
     }
 
+    /// The date format in effect (set with the UI language at the start and on every change of the settings).
+    pub fn date_format(&self) -> std::sync::Arc<filemar_fs::listing::DateFormat> {
+        filemar_ui_base::format::date_format()
+    }
+
     /// What the view may ask of the app ([`ViewHost`]); `'static`, so it is kept apart from the borrow of the context
     /// (and can go to the view's worker threads).
     pub fn host(&self) -> &'static dyn ViewHost {

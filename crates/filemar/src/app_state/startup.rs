@@ -34,7 +34,7 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     cx.set_global(keymap::Keymap::new(&settings.shortcuts));
     let discovery = Discovery::start(platform, config_dir.clone());
     crate::commands::set_platform();
-    apply_language(&settings, discovery.system_language());
+    filemar_ui_base::format::apply_locale(&settings, discovery.system_language());
     // The first start names Finder's color tags in the UI language; they are saved with the next change.
     settings.list.tags.get_or_insert_with(filemar_core::tags::defaults);
     cx.set_global(discovery);
@@ -48,7 +48,7 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     cx.set_global(TagIndexService::start(config_dir, platform.path_case()));
     cx.set_global(StoreNotices::default());
     // What follows from a settings change, in this order.
-    SettingsStore::follow(cx, |s, cx| apply_language(s, Discovery::get(cx).system_language()));
+    SettingsStore::follow(cx, |s, cx| filemar_ui_base::format::apply_locale(s, Discovery::get(cx).system_language()));
     SettingsStore::follow(cx, |s, cx| keymap::apply(&s.shortcuts, cx));
     SettingsStore::follow(cx, |s, cx| NetworkMonitor::get(cx).set_pair_folders(pair_folders(s)));
     SettingsStore::follow(cx, |s, cx| Updater::get(cx).configure(s));
@@ -60,14 +60,6 @@ pub(crate) fn finish(cx: &mut App) {
     SettingsStore::finish(cx);
     SessionStore::finish(cx);
     cx.update_global::<TagIndexService, _>(|t, _| t.finish());
-}
-
-/// Settings that live in process-wide state: the UI language and the date format.
-fn apply_language(settings: &Settings, system_language: &str) {
-    use filemar_i18n::{self as i18n, Language};
-    let language = Language::resolve(&settings.appearance.language, system_language);
-    i18n::set_language(language);
-    filemar_fs::listing::set_date_format(filemar_fs::listing::DateFormat::new(&settings.appearance.dates, language));
 }
 
 /// SFTP logins ask the user's SSH agent; servers coming and going redraw the windows (the navigation pane's Network

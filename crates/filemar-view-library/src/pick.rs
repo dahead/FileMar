@@ -228,7 +228,7 @@ impl Library {
                 if modified != 0 {
                     buf.clear();
                     let now = filemar_fs::listing::unix_secs(std::time::SystemTime::now());
-                    filemar_fs::listing::date_format().write(modified, now, &mut buf);
+                    vcx.date_format().write(modified, now, &mut buf);
                     text.push_str("  ·  ");
                     text.push_str(&buf);
                 }

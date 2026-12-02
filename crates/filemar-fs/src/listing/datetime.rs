@@ -1,7 +1,7 @@
 //! How dates and times are shown (list columns, Properties, tooltips, batch rename): a preset (ISO, the UI
 //! language's short or long format, relative) or a custom chrono/strftime pattern, seconds on or off. The chosen
-//! format is compiled once ([`DateFormat::new`]) and kept process-wide ([`set_format`], like the UI language), so
-//! formatting a row only writes into the caller's buffer.
+//! format is compiled once ([`DateFormat::new`]), so formatting a row only writes into the caller's buffer. The
+//! format in effect is kept by the presentation layer (ui-base's `format`), next to the UI language.
 
 use chrono::format::{Fixed, Item, StrftimeItems};
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeDelta, TimeZone, Timelike};
@@ -9,7 +9,6 @@ use filemar_i18n::tr_mark;
 use filemar_i18n::{Language, t};
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
-use std::sync::{Arc, RwLock};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DateStyle {
@@ -238,20 +237,6 @@ impl DateFormat {
 
 fn local(unix: i64) -> Option<DateTime<Local>> {
     if unix == 0 { None } else { Local.timestamp_opt(unix, 0).single() }
-}
-
-static CURRENT: RwLock<Option<Arc<DateFormat>>> = RwLock::new(None);
-
-/// Makes `format` the process-wide date format (settings loaded or changed, language changed).
-pub fn set_format(format: DateFormat) {
-    if let Ok(mut current) = CURRENT.write() {
-        *current = Some(Arc::new(format));
-    }
-}
-
-/// The process-wide date format (ISO until [`set_format`] runs).
-pub fn current() -> Arc<DateFormat> {
-    CURRENT.read().ok().and_then(|c| c.clone()).unwrap_or_default()
 }
 
 /// Start of `day` in `tz` (Unix seconds): local midnight, or where the clocks jump forward at 00:00 (Chile,

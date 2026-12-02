@@ -20,7 +20,7 @@ pub(super) struct RenamePlan {
 /// `{date}` / `{today}`: the date part of the date format chosen in the settings.
 fn date(unix: i64) -> String {
     let mut out = String::new();
-    filemar_fs::listing::date_format().write_date(unix, &mut out);
+    filemar_ui_base::format::date_format().write_date(unix, &mut out);
     out
 }
 
