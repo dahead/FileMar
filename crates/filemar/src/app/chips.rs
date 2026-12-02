@@ -8,10 +8,10 @@ use super::Root;
 use super::part::{MenuRequest, WinCx, WindowRequest};
 use super::search_ui;
 use super::search_ui::SearchUi;
+use crate::app_state::settings_store::SettingsStore;
 use crate::find::chips::{AGES, CHIPS, Chip, KINDS, SIZES};
 use crate::find::{self};
 use crate::list::{FileList, ListPane};
-use crate::shared::Shared;
 use crate::widgets::Tooltip;
 use crate::widgets::menu::MenuEntry;
 use filemar_fs::listing::QuickFilter;
@@ -240,7 +240,7 @@ fn chip_menu(chip: Chip, list: &Entity<FileList>, e: &ClickEvent, wcx: &mut WinC
         }
         Chip::Tag => {
             let mut entries = vec![choice(t("find.any_tag").to_owned(), q.tag.is_none(), Box::new(|q| q.tag = None))];
-            for def in Shared::get(cx).settings().tags.iter().flatten() {
+            for def in SettingsStore::read(cx).tags.iter().flatten() {
                 let (name, checked) = (def.name.clone(), q.tag.as_deref() == Some(def.name.as_str()));
                 let entry = choice(def.name.clone(), checked, Box::new(move |q| q.tag = Some(name.clone())));
                 entries.push(entry.dot(crate::tabs::menu::rgb(def.color)));

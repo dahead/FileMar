@@ -8,8 +8,8 @@ use super::palette;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use super::workspace;
 use crate::app_state::session_store::SessionStore;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{COMMANDS, Cmd, Command, Menu};
-use crate::shared::Shared;
 use crate::widgets::cursor::{Move, Rows};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_i18n::tr_mark;
@@ -272,7 +272,7 @@ impl CommandPalette {
 
 impl Render for CommandPalette {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = theme::palette(Shared::get(cx).settings().theme, window);
+        let p = theme::palette(SettingsStore::read(cx).theme, window);
         let mut list = div().flex().flex_col().mt(px(4.0));
         if self.matches.is_empty() {
             let text = match self.typed_path(cx) {
@@ -448,13 +448,12 @@ impl CommandTarget for PalettePart {
 /// What quick jump offers besides the commands: the open tabs, favorite and recent folders, recent files, custom
 /// commands, tags and saved searches.
 fn jump_sources(read: WinRead<'_>, cx: &gpui::App) -> JumpSources {
-    let shared = Shared::get(cx);
     let mut sources = JumpSources::default();
     let tabs = read.tabs();
     for tab in tabs.strip().tabs() {
         sources.tabs.push((tab.id(), tab.short_title(cx).into_owned(), tab.path().to_string_lossy().into_owned()));
     }
-    let s = &shared.settings();
+    let s = SettingsStore::read(cx);
     // Favorite files are jumped to through Recent files and their folder.
     let folders = s.favorites.iter().filter(|f| !f.is_file());
     sources.folders.extend(folders.map(|f| (f.path().to_owned(), tr_mark!("common.favorite"))));
@@ -475,7 +474,7 @@ fn jump_sources(read: WinRead<'_>, cx: &gpui::App) -> JumpSources {
 
 /// Custom commands with a program: (index, name).
 fn custom_names(cx: &gpui::App) -> Vec<(usize, String)> {
-    let commands = &Shared::get(cx).settings().custom_commands;
+    let commands = &SettingsStore::read(cx).custom_commands;
     commands
         .iter()
         .enumerate()
@@ -486,12 +485,12 @@ fn custom_names(cx: &gpui::App) -> Vec<(usize, String)> {
 
 /// Names of the tags, in tag list order.
 fn tag_names(cx: &gpui::App) -> Vec<String> {
-    Shared::get(cx).settings().tags.iter().flatten().map(|d| d.name.clone()).collect()
+    SettingsStore::read(cx).tags.iter().flatten().map(|d| d.name.clone()).collect()
 }
 
 /// Names of the saved searches, in their order.
 fn search_names(cx: &gpui::App) -> Vec<String> {
-    Shared::get(cx).settings().saved_searches.iter().map(|s| s.name.clone()).collect()
+    SettingsStore::read(cx).saved_searches.iter().map(|s| s.name.clone()).collect()
 }
 
 /// Shows the palette centered below the title bar.

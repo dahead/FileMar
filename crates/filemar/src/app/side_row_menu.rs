@@ -14,8 +14,8 @@ use super::part::{WinRead, WindowRequest};
 use super::side_drag::move_row_entries;
 use super::volumes;
 use super::workspace;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command, NO_FOLDER_COLOR};
-use crate::shared::Shared;
 use crate::sidebar::{Row, RowAction, SideAction};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::PALETTE;
@@ -258,7 +258,7 @@ fn tag_menu(row: &Row, moves: Vec<MenuEntry>, cx: &mut Context<Root>) -> Vec<Men
 /// A remembered server that is not connected: connect it, forget it.
 fn server_menu(address: &str, cx: &mut Context<Root>) -> Vec<MenuEntry> {
     let mut m = Entries::new(cx.weak_entity(), None);
-    let servers = &Shared::get(cx).settings().cloud.servers;
+    let servers = &SettingsStore::read(cx).cloud.servers;
     let user = servers.iter().find(|s| s.address == address).map(|s| s.user.clone()).unwrap_or_default();
     m.action(0, t("common.reconnect"), SideAction::ConnectServer(address.to_owned(), user));
     m.action(1, t("connect.forget"), SideAction::ForgetServer(address.to_owned()));

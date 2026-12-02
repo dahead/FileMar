@@ -10,10 +10,10 @@ use super::nav_pane::NavPane;
 use super::part::{MenuRequest, WinCx, WindowRequest};
 use crate::app_state::discovery::Discovery;
 use crate::app_state::session_store::SessionStore;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::glyphs::{self, Glyph};
 use crate::network::NetworkMonitor;
-use crate::shared::Shared;
 use crate::sidebar::{Entry, Row, Section, SideAction};
 use crate::widgets::Tooltip;
 use crate::widgets::cursor::Move;
@@ -30,7 +30,7 @@ impl NavPane {
     /// The pane as the window's cached view draws it: the rows of every shown section, the keyboard
     /// highlight scrolled into view, the splitter.
     pub(super) fn render(&mut self, p: &'static Palette, wcx: &mut WinCx<'_, '_>) -> AnyElement {
-        let shared = Shared::get(wcx.cx);
+        let settings = SettingsStore::read(wcx.cx);
         let locations = Discovery::get(wcx.cx).locations().get().map(Vec::as_slice);
         let net = NetworkMonitor::get(wcx.cx).snapshot();
         let runs = &SessionStore::read(wcx.cx).sync_runs;
@@ -38,7 +38,7 @@ impl NavPane {
         let case = filemar_platform::current().path_case();
         let sync_version = crate::sync::version(wcx.cx);
         let sources = crate::sidebar::Sources { locations, net: &net, case, runs, running: &running, sync_version };
-        self.sidebar.sync(shared.settings(), shared.settings_version(), &sources);
+        self.sidebar.sync(settings, SettingsStore::version(wcx.cx), &sources);
         // The locations are read in the background: look again shortly.
         if locations.is_none() && self.sidebar.begin_waiting() {
             wcx.cx
@@ -55,7 +55,7 @@ impl NavPane {
         self.read_tree_folders(wcx.window, wcx.cx);
         let current = wcx.read.tabs().strip().active_tab().path().to_path_buf();
         let focused = self.sidebar_focus().is_focused(wcx.window);
-        let zoom = Shared::get(wcx.cx).settings().sidebar_zoom;
+        let zoom = SettingsStore::read(wcx.cx).sidebar_zoom;
         let root = wcx.cx.weak_entity();
         let mut list = div()
             .id("sidebar_rows")
@@ -163,7 +163,7 @@ impl NavPane {
             return false;
         }
         if let Some(mv) = Move::of_keystroke(&e.keystroke) {
-            let zoom = Shared::get(wcx.cx).settings().sidebar_zoom;
+            let zoom = SettingsStore::read(wcx.cx).sidebar_zoom;
             self.move_sidebar_focus(mv, zoom);
             wcx.request(WindowRequest::Notify);
             return true;
@@ -268,7 +268,7 @@ fn side_row(
     let (window, cx) = (&*wcx.window, &mut *wcx.cx);
     let icon_size = m::ICON_SMALL * zoom;
     // Like the list and the tabs: a subfolder shows the color of its nearest colored ancestor.
-    let colors = &Shared::get(cx).settings().folder_colors;
+    let colors = &SettingsStore::read(cx).folder_colors;
     let color = if row.file || colors.is_empty() { None } else { colors.inherited(&row.path) };
     // A folder color the user chose paints over a folder-shaped place (the red Downloads stays red).
     // A favorite or an expanded subfolder that is a place (a drive, Downloads) shows that place's icon too.

@@ -2,8 +2,9 @@
 //! below it – or which clients filemar knows when none was found. The rsync part is in the `cloud_rsync` module.
 
 use super::dialog::SettingsDialog;
-use super::rows::{Rows, update_settings};
+use super::rows::Rows;
 use crate::app_state::discovery::Discovery;
+use crate::app_state::settings_store::SettingsStore;
 use crate::network::NetworkMonitor;
 use crate::widgets::controls::{help_text, switch};
 use filemar_core::cloud::{CloudId, CloudProvider};
@@ -41,7 +42,7 @@ pub(super) fn rows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>)
         let provider_shown = !s.cloud.hidden_providers.contains(&provider);
         let id = SharedString::from(format!("cloud-provider-{}", provider.key()));
         let control = switch(id, provider_shown, true, r.p()).on_click(move |_, _, cx| {
-            update_settings(cx, |s| s.cloud.set_provider_hidden(provider, provider_shown));
+            SettingsStore::update(cx, |s| s.cloud.set_provider_hidden(provider, provider_shown));
         });
         r.setting(title, t("prefs.cloud_show_in_pane"), control);
         for account in accounts {
@@ -49,7 +50,7 @@ pub(super) fn rows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>)
             let id = SharedString::from(format!("cloud-account-{}", account.id.as_str()));
             let key = account.id.clone();
             let control = switch(id, shown && provider_shown, provider_shown, r.p()).when(provider_shown, |d| {
-                d.on_click(move |_, _, cx| update_settings(cx, |s| s.cloud.set_account_hidden(&key, shown)))
+                d.on_click(move |_, _, cx| SettingsStore::update(cx, |s| s.cloud.set_account_hidden(&key, shown)))
             });
             r.setting(&format!("    {}", account.label), &account.folders.join("\n"), control);
         }

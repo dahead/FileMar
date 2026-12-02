@@ -10,11 +10,11 @@ use super::item_actions;
 use super::item_actions::ItemActions;
 use super::part::{WinCx, WinRead, WindowRequest};
 use crate::app_state::session_store::SessionStore;
+use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::confirm::Confirm;
 use crate::dialogs::sync_pair::{SyncPairDialog, SyncPairEvent};
 use crate::network::NetworkMonitor;
 use crate::prefs::Page;
-use crate::shared::Shared;
 use filemar_core::cloud::SyncPair;
 use filemar_i18n::t;
 use gpui::{App, AppContext as _, Window};
@@ -38,7 +38,7 @@ pub(super) fn new_pair(wcx: &mut WinCx<'_, '_>) {
 /// The pair dialog: a new pair (with `local` filled in) or the stored pair `id`; `from_settings`: Settings →
 /// Cloud opens again when the dialog closes.
 pub(super) fn edit_pair(id: Option<&str>, local: Option<PathBuf>, from_settings: bool, wcx: &mut WinCx<'_, '_>) {
-    let stored = id.and_then(|id| Shared::get(wcx.cx).settings().cloud.pair(id).cloned());
+    let stored = id.and_then(|id| SettingsStore::read(wcx.cx).cloud.pair(id).cloned());
     let editing = stored.is_some();
     let pair = stored.unwrap_or_else(|| SyncPair {
         local: local.map(|l| l.to_string_lossy().into_owned()).unwrap_or_default(),
@@ -48,7 +48,7 @@ pub(super) fn edit_pair(id: Option<&str>, local: Option<PathBuf>, from_settings:
     let dialog = wcx.cx.new(|cx| SyncPairDialog::new(pair, editing, window, cx));
     let answer = move |_: &mut ItemActions, e: &SyncPairEvent, wcx: &mut WinCx<'_, '_>| {
         if let SyncPairEvent::Save(pair) = e {
-            Shared::change_settings(wcx.cx, |s| {
+            SettingsStore::change(wcx.cx, |s| {
                 s.cloud.put_pair(pair.clone());
             });
             NetworkMonitor::get(wcx.cx).check_now();
@@ -65,7 +65,7 @@ pub(super) fn edit_pair(id: Option<&str>, local: Option<PathBuf>, from_settings:
 /// "Remove sync pair …": asks, then forgets the pair (its folders stay as they are); `from_settings`: Settings →
 /// Cloud opens again afterwards.
 pub(super) fn remove_pair(id: &str, from_settings: bool, wcx: &mut WinCx<'_, '_>) {
-    let Some(pair) = Shared::get(wcx.cx).settings().cloud.pair(id).cloned() else { return };
+    let Some(pair) = SettingsStore::read(wcx.cx).cloud.pair(id).cloned() else { return };
     let question = filemar_i18n::tf!("cloud.remove_pair_question", pair.title());
     let buttons = vec![t("cloud.remove_pair_button").into(), t("common.cancel").into()];
     let confirm = wcx.cx.new(|cx| Confirm::new(question, t("cloud.remove_pair_text"), buttons, cx));
@@ -75,7 +75,7 @@ pub(super) fn remove_pair(id: &str, from_settings: bool, wcx: &mut WinCx<'_, '_>
             wcx.later(dialog::at, move |d, wcx| d.open_settings(Page::Cloud, None, wcx));
         }
         if answer == 0 {
-            Shared::change_settings(wcx.cx, |s| s.cloud.remove_pair(&id));
+            SettingsStore::change(wcx.cx, |s| s.cloud.remove_pair(&id));
             SessionStore::change(wcx.cx, |s| s.sync_runs.remove(&id));
             wcx.cx.refresh_windows();
         }
@@ -85,7 +85,7 @@ pub(super) fn remove_pair(id: &str, from_settings: bool, wcx: &mut WinCx<'_, '_>
 
 /// Runs the pair `id`; an error (rsync missing, the pair incomplete) goes to the status bar.
 pub(super) fn sync_now(id: &str, wcx: &mut WinCx<'_, '_>) {
-    let Some(pair) = Shared::get(wcx.cx).settings().cloud.pair(id).cloned() else { return };
+    let Some(pair) = SettingsStore::read(wcx.cx).cloud.pair(id).cloned() else { return };
     if let Err(e) = crate::sync::start(&pair, wcx.read.id(), wcx.cx) {
         wcx.request(WindowRequest::Message(e, true));
     }
@@ -114,16 +114,16 @@ pub(super) fn sync_enabled(cmd: crate::commands::Cmd, read: WinRead<'_>, cx: &Ap
 /// The pair whose local folder holds the shown folder.
 pub(super) fn shown_pair(read: WinRead<'_>, cx: &App) -> Option<String> {
     let list = read.active_list()?;
-    let shared = Shared::get(cx);
+    let settings = SettingsStore::read(cx);
     let folder: &Path = list.read(cx).folder();
-    shared.settings().cloud.pair_of(folder, filemar_platform::current().path_case()).map(|p| p.id.clone())
+    settings.cloud.pair_of(folder, filemar_platform::current().path_case()).map(|p| p.id.clone())
 }
 
 /// rsync was found (the sync commands are unavailable until then, and when it is missing).
 pub(super) fn rsync_found(cx: &App) -> bool {
-    let shared = Shared::get(cx);
+    let settings = SettingsStore::read(cx);
     let repaint = NetworkMonitor::get(cx).repaint();
-    crate::sync::rsync(&shared.settings().cloud.rsync.program, &repaint, cx).is_some_and(|r| r.program.is_some())
+    crate::sync::rsync(&settings.cloud.rsync.program, &repaint, cx).is_some_and(|r| r.program.is_some())
 }
 
 /// The window's [`SyncHost`](crate::prefs::SyncHost) for Settings → Cloud: the settings close for the pair dialog

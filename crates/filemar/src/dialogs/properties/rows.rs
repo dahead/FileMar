@@ -1,6 +1,7 @@
 //! The rows of the properties dialog's grids: a label column with the value beside it, and the value rows the
 //! summary and the item pages share (drive space, times, sizes, tags).
 
+use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::{controls, selectable};
 use filemar_fs::listing::ItemMeta;
 use filemar_i18n::{t, tr_mark};
@@ -82,7 +83,7 @@ pub(super) fn size_text(bytes: u64, out: &mut String) {
 
 /// The tags of a stored value, each with its color dot (gray for a tag not in the list), like the Tags column.
 pub(super) fn tag_line(value: &str, cx: &gpui::App) -> Div {
-    let defs = crate::shared::Shared::get(cx).settings().tags.as_deref().unwrap_or_default();
+    let defs = SettingsStore::read(cx).tags.as_deref().unwrap_or_default();
     let mut line = div().flex().flex_wrap().items_center().gap(px(10.0));
     for name in filemar_core::tags::names(value) {
         let color = defs.iter().find(|d| d.name == name).map_or_else(filemar_core::tags::gray, |d| d.color);

@@ -8,8 +8,8 @@
 use super::Root;
 use super::nav_pane;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
-use crate::shared::Shared;
 use crate::sidebar::{Row, Sidebar};
 use crate::widgets::cursor::{Move, page_rows};
 use filemar_core::session::WindowSession;
@@ -49,7 +49,7 @@ impl NavPane {
     /// One zoom step of the pane (Ctrl+mouse wheel over it, Ctrl+Plus / Ctrl+Minus while it has the keyboard); saved
     /// in the settings.
     pub(super) fn zoom(larger: bool, cx: &mut Context<Root>) {
-        Shared::change_settings_if(cx, |s| match filemar_core::zoom::pane_step(s.sidebar_zoom, larger) {
+        SettingsStore::change_if(cx, |s| match filemar_core::zoom::pane_step(s.sidebar_zoom, larger) {
             Some(zoom) => {
                 s.sidebar_zoom = zoom;
                 true
@@ -100,7 +100,7 @@ impl NavPane {
 
     /// Gives the keyboard to the pane, starting at its first row (F6).
     pub(super) fn focus_sidebar(&mut self, tab_only: bool, window: &mut Window, cx: &mut Context<Root>) {
-        if !Shared::get(cx).settings().show_sidebar || tab_only {
+        if !SettingsStore::read(cx).show_sidebar || tab_only {
             return;
         }
         self.sidebar.set_focus(Some(0));
@@ -122,8 +122,8 @@ impl NavPane {
 
     /// Reads the subfolders of newly expanded folders on a worker; the rows follow when they are there.
     pub(super) fn read_tree_folders(&mut self, window: &Window, cx: &mut Context<Root>) {
-        let shared = Shared::get(cx);
-        let (reader, hidden) = (filemar_platform::current().dir_reader(), shared.settings().show_hidden);
+        let settings = SettingsStore::read(cx);
+        let (reader, hidden) = (filemar_platform::current().dir_reader(), settings.show_hidden);
         let (wanted, batch) = self.sidebar.tree_mut().take_wanted(hidden);
         // The expanded folders are watched, so their rows follow what happens in them.
         if let Some(folders) = self.sidebar.folders_to_watch() {

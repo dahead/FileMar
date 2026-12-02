@@ -13,9 +13,9 @@ use super::terminal_actions::Shells;
 use super::window_ops::TabMoves;
 use super::workspace;
 use crate::app_state::session_store::SessionStore;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::list::{FileList, ListEvent, ListPane};
-use crate::shared::Shared;
 use crate::tabs::Tabs;
 use crate::tabs::menu::{self, TabCmd};
 use filemar_core::session::GroupId;
@@ -73,7 +73,7 @@ impl Workspace {
     /// Bookkeeping before drawing: the tab settings, renamed saved searches, the shown tabs' views, closed tabs'
     /// subscriptions.
     pub(super) fn before_frame(&mut self, wcx: &mut WinCx<'_, '_>) {
-        let settings = &Shared::get(wcx.cx).settings();
+        let settings = SettingsStore::read(wcx.cx);
         self.tabs.set_confirm_close(settings.confirm_close_tabs);
         self.tabs.strip_mut().set_new_tab_position(settings.new_tab_position);
         self.views.before_frame(&mut self.tabs, wcx);

@@ -3,10 +3,10 @@
 //! the views' workers send into the pane's channel, whose messages go straight to the pane's views (decision 11).
 
 use super::ListPane;
+use crate::app_state::settings_store::SettingsStore;
 use crate::list::FileList;
 use crate::list::loader::Wake;
 use crate::list::view_states::ViewStates;
-use crate::shared::Shared;
 use filemar_view::view_host::ViewHost;
 use filemar_view::view_link::ViewLink;
 use futures::StreamExt as _;
@@ -38,10 +38,10 @@ impl ListPane {
             // The views' workers send to the pane, which hands each message to the view it is addressed to.
             let (view_send, view_msgs) = channel();
             let views_link = ViewLink::new(view_send, wake.clone());
-            let settings = Shared::get(cx).settings().clone();
+            let settings = SettingsStore::read(cx).clone();
             let list = cx.new(|cx| FileList::new(&settings, host, wake, views_link, cx));
             // Settings changed elsewhere (menu, other windows): sort order, hidden items, columns, zoom, the look.
-            cx.observe_global::<Shared>(|pane, cx| {
+            cx.observe_global::<SettingsStore>(|pane, cx| {
                 pane.with_list(cx, |l, views, cx| {
                     l.sync_settings(views, cx);
                     cx.notify();

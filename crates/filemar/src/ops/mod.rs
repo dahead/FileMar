@@ -28,6 +28,7 @@ mod task_list;
 mod task_progress;
 mod trash_jobs;
 
+use crate::app_state::settings_store::SettingsStore;
 use filemar_core::session::WindowId;
 pub(crate) use operations::Operations;
 use poll::POLL_INTERVAL;
@@ -86,7 +87,7 @@ pub(crate) fn init(cx: &mut App) {
 
 /// Removes the finished cards without errors whose time is up (`Operations::expire`).
 pub(crate) fn expire(cx: &mut App) {
-    let auto_hide = crate::shared::Shared::get(cx).settings().ops_panel_auto_close;
+    let auto_hide = SettingsStore::read(cx).ops_panel_auto_close;
     if Operations::get(cx).expiring(auto_hide, Instant::now()) {
         cx.update_global::<Operations, _>(|ops, _| ops.expire(auto_hide, Instant::now()));
     }

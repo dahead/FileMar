@@ -50,6 +50,7 @@ mod window_list;
 mod window_ref;
 mod windows;
 
+use crate::app_state::settings_store::SettingsStore;
 use app_state::notices::{Store, StoreNotice, StoreNotices};
 use filemar_core::machine::MachineCache;
 use filemar_core::session::Session;
@@ -151,7 +152,7 @@ fn main() {
             // reads a clean file instead of reporting them again. An unreadable file is left for the user to repair:
             // saving would replace it with the defaults.
             if !settings_report.unreadable {
-                shared::Shared::change_settings(cx, |_| ());
+                SettingsStore::change(cx, |_| ());
             }
         }
         if let Some(notice) = StoreNotice::of(Store::Session, &session_report) {

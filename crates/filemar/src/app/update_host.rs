@@ -1,7 +1,7 @@
 //! The real [`UpdateHost`] of the settings' updates page: the process-wide self-update ([`Updater`]).
 
+use crate::app_state::settings_store::SettingsStore;
 use crate::prefs::{UpdateHost, UpdatePhase, UpdateState};
-use crate::shared::Shared;
 use crate::update::Phase;
 use crate::update::Updater;
 use gpui::App;
@@ -55,9 +55,9 @@ impl UpdateHost for SharedUpdates {
     }
 
     fn skip(&self, cx: &mut App) {
-        let mut settings = Shared::get(cx).settings().clone();
+        let mut settings = SettingsStore::read(cx).clone();
         Updater::get(cx).skip(&mut settings);
-        Shared::change_settings(cx, |s| *s = settings);
+        SettingsStore::change(cx, |s| *s = settings);
     }
 
     fn install(&self, cx: &mut App) {

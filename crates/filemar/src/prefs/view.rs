@@ -10,7 +10,7 @@ use super::{
     about, backup, cloud, cloud_rsync, custom, custom_shells, dates, favorites, files, folder_apps, groups, icons,
     pages, saved_searches, sections, shortcuts, tags, updates, view_rows,
 };
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{help_text, nav_item};
 use crate::widgets::{button, cursor, modal, scroll, text_field};
 use filemar_core::settings::Settings;
@@ -24,7 +24,7 @@ use gpui::{
 
 impl Render for SettingsDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(Shared::get(cx).settings().theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
         // The language may have changed since the field was made.
         self.search().update(cx, |s, _| s.set_placeholder(t("prefs.find_settings")));
         let screen = window.viewport_size();
@@ -144,7 +144,7 @@ fn page_column(
         rows.set_anchor(d.anchor().map(t));
     }
     // One copy per render, not one per page (the pages need `cx` while they read the settings).
-    let settings = Shared::get(cx).settings().clone();
+    let settings = SettingsStore::read(cx).clone();
     if rows.searching() {
         for page in Page::ALL.into_iter() {
             page_rows(d, page, &settings, &mut rows, window, cx);

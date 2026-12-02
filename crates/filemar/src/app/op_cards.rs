@@ -7,10 +7,10 @@
 use super::Root;
 use super::file_ops;
 use super::part::{MenuRequest, WinCx, WindowRequest};
+use crate::app_state::settings_store::SettingsStore;
 use crate::ops::card::{self, CardCtx};
 use crate::ops::look::{self, Icon};
 use crate::ops::{Operations, progress};
-use crate::shared::Shared;
 use crate::widgets::Tooltip;
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::selectable::Selectable;
@@ -121,7 +121,7 @@ impl OpCards {
         if count < m::OPS_STACK_FROM {
             return Some(column.children(cards).into_any_element());
         }
-        let (now, duration) = (anim::now(), anim::duration(m::MOTION_COLLAPSE, Shared::get(cx).settings()));
+        let (now, duration) = (anim::now(), anim::duration(m::MOTION_COLLAPSE, SettingsStore::read(cx)));
         let anim = &mut self.anim;
         anim.set(if self.open { 1.0 } else { 0.0 }, now, duration);
         let (open, moving) = (anim.get(now, duration), anim.is_moving(now, duration));

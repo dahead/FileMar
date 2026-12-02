@@ -4,7 +4,8 @@
 
 use super::dialog::SettingsDialog;
 use super::parts::shortcuts::assign;
-use super::rows::{Rows, update_settings};
+use super::rows::Rows;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{COMMANDS, Cmd, Command, Menu, keymap};
 use crate::widgets::controls::{label_column, small_button, warn_color};
 use crate::widgets::{Tooltip, button};
@@ -38,7 +39,7 @@ pub(crate) fn rows(
         } else {
             reset.on_click(cx.listener(|this, _, _, cx| {
                 this.parts_mut().shortcuts.clear_conflict();
-                update_settings(cx, |s| s.shortcuts.clear());
+                SettingsStore::update(cx, |s| s.shortcuts.clear());
             }))
         };
         r.add(div().flex().pt(px(m::SETTINGS_SPACE_S)).child(reset));

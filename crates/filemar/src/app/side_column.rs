@@ -4,7 +4,7 @@
 
 use super::Root;
 use super::side_panes::column_at;
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _, Pixels,
@@ -39,14 +39,14 @@ impl SideColumn {
         if let Some(Drag::Width { now, .. }) = self.drag {
             return now;
         }
-        let w = Shared::get(cx).settings().preview_width;
+        let w = SettingsStore::read(cx).preview_width;
         if w > 0.0 { w } else { m::PREVIEW_WIDTH }
     }
 
     fn shelf_height(&self, window: &Window, cx: &gpui::App) -> f32 {
         let h = match self.drag {
             Some(Drag::Height { now, .. }) => now,
-            _ => Shared::get(cx).settings().shelf_height,
+            _ => SettingsStore::read(cx).shelf_height,
         };
         let h = if h > 0.0 { h } else { m::SHELF_PANEL_HEIGHT };
         let max = (f32::from(window.viewport_size().height) - PREVIEW_MIN_HEIGHT - 2.0 * m::TITLE_BAR_HEIGHT)
@@ -145,7 +145,7 @@ impl SideColumn {
 
     fn drag_end(&mut self, cx: &mut Context<Root>) {
         let Some(drag) = self.drag.take() else { return };
-        Shared::change_settings_if(cx, |s| match drag {
+        SettingsStore::change_if(cx, |s| match drag {
             Drag::Width { now, .. } if (s.preview_width - now).abs() > 0.5 => {
                 s.preview_width = now;
                 true
@@ -168,7 +168,7 @@ impl super::side_panes::SidePanes {
         window: &mut Window,
         cx: &mut Context<Root>,
     ) -> Option<AnyElement> {
-        let pinned = Shared::get(cx).settings().shelf_pinned;
+        let pinned = SettingsStore::read(cx).shelf_pinned;
         let preview = self.preview().pane_element();
         if preview.is_none() && !pinned {
             return None;

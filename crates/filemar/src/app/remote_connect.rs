@@ -7,9 +7,9 @@ use super::item_actions;
 use super::item_actions::ItemActions;
 use super::part::{WinCx, WindowRequest};
 use super::workspace;
+use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::connect_server::{ConnectEvent, ConnectServer};
 use crate::network::NetworkMonitor;
-use crate::shared::Shared;
 use filemar_fs::server::ServerAddress;
 use gpui::AppContext as _;
 
@@ -41,7 +41,7 @@ impl ItemActions {
             items.set_last_server(entity.read(wcx.cx).address(wcx.cx));
             if let ConnectEvent::Connected { folder, remember } = e {
                 if let Some((address, user)) = remember {
-                    Shared::change_settings(wcx.cx, |s| {
+                    SettingsStore::change(wcx.cx, |s| {
                         s.cloud.remember_server(address, user);
                     });
                 }
@@ -63,7 +63,7 @@ impl ItemActions {
             DisconnectEvent::Close => wcx.request(WindowRequest::CloseDialog),
             DisconnectEvent::Disconnect(path) if crate::remote_files::disconnect(path) => {}
             DisconnectEvent::Disconnect(path) => NetworkMonitor::get(wcx.cx).connect(path.clone(), None),
-            DisconnectEvent::Forget(address) => Shared::change_settings(wcx.cx, |s| {
+            DisconnectEvent::Forget(address) => SettingsStore::change(wcx.cx, |s| {
                 s.cloud.forget_server(address);
             }),
         };

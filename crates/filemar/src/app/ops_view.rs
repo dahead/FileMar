@@ -4,8 +4,8 @@
 use super::Root;
 use super::workspace;
 use super::workspace::Workspace;
+use crate::app_state::settings_store::SettingsStore;
 use crate::ops::{Operations, look, progress};
-use crate::shared::Shared;
 use crate::widgets::Tooltip;
 use filemar_core::settings::ReduceMotion;
 use filemar_i18n::t;
@@ -17,7 +17,7 @@ use gpui::{
 
 /// Whether "Reduce motion" is on (progress bars stand still).
 pub(super) fn reduced_motion(cx: &App) -> bool {
-    Shared::get(cx).settings().reduce_motion == ReduceMotion::On
+    SettingsStore::read(cx).reduce_motion == ReduceMotion::On
 }
 
 /// While operations run (or finished with errors): their summary (`2 operations · 28 %`) and overall progress

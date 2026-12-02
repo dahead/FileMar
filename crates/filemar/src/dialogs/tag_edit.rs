@@ -1,7 +1,7 @@
 //! "New tag" and "Edit tag": a tag's name and color in one step. The name is checked while typing (not empty, no
 //! comma, not taken by another tag); the button stays disabled with the reason below the field until it fits.
 
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::folder_colors::{PALETTE, Rgb};
 use filemar_i18n::t;
@@ -60,7 +60,7 @@ impl TagEdit {
             _ => {}
         })
         .detach();
-        let list = Shared::get(cx).settings().tags.as_deref().unwrap_or_default();
+        let list = SettingsStore::read(cx).tags.as_deref().unwrap_or_default();
         let taken = list.iter().filter(|d| Some(&d.name) != old.as_ref()).map(|d| d.name.clone()).collect();
         Self { old, color, input, taken }
     }
@@ -101,7 +101,7 @@ impl TagEdit {
 
 impl Render for TagEdit {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(Shared::get(cx).settings().theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
         let (title, action) = match self.old {
             None => (t("tags.new_tag"), t("tags.create_tag")),
             Some(_) => (t("tags.edit_tag"), t("common.save")),

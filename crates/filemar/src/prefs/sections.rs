@@ -1,6 +1,7 @@
 //! The navigation pane's sections on the Navigation pane page: shown or hidden (a switch each) and their order.
 
-use super::rows::{Rows, update_settings};
+use super::rows::Rows;
+use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::Tooltip;
 use crate::widgets::controls::{help_text, small_button, switch};
 use filemar_core::navigation::SidebarSection as Section;
@@ -29,19 +30,21 @@ pub(super) fn sections(r: &mut Rows, s: &Settings) {
         let (can_up, can_down) = (layout.can_move(section, -1), layout.can_move(section, 1));
         let up = small_button(("section-up", i), "↑", shown && can_up, p).tooltip(Tooltip::text(t("common.move_up")));
         let up = if shown && can_up {
-            up.on_click(move |_, _, cx| update_settings(cx, |s| _ = s.sidebar_sections.move_section(section, -1)))
+            up.on_click(move |_, _, cx| SettingsStore::update(cx, |s| _ = s.sidebar_sections.move_section(section, -1)))
         } else {
             up
         };
         let down =
             small_button(("section-down", i), "↓", shown && can_down, p).tooltip(Tooltip::text(t("common.move_down")));
         let down = if shown && can_down {
-            down.on_click(move |_, _, cx| update_settings(cx, |s| _ = s.sidebar_sections.move_section(section, 1)))
+            down.on_click(move |_, _, cx| {
+                SettingsStore::update(cx, |s| _ = s.sidebar_sections.move_section(section, 1))
+            })
         } else {
             down
         };
         let toggle = switch(("section", i), shown, true, p)
-            .on_click(move |_, _, cx| update_settings(cx, |s| s.sidebar_sections.set_hidden(section, shown)));
+            .on_click(move |_, _, cx| SettingsStore::update(cx, |s| s.sidebar_sections.set_hidden(section, shown)));
         let controls = div()
             .flex()
             .items_center()

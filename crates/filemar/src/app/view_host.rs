@@ -1,13 +1,13 @@
-//! The app's side of the views' port ([`ViewHost`]): the settings, the session and the locations from [`Shared`],
+//! The app's side of the views' port ([`ViewHost`]): the settings, the session and the locations from their stores,
 //! shortcut labels from the keymap, the cut items from the clipboard's mark, the tag index, the archive place
 //! rules and the icon cache, which is the views' [`ItemIcons`].
 
 use crate::app_state::discovery::Discovery;
 use crate::app_state::session_store::SessionStore;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::icons::{Icon, Icons, ItemAt, LocalItem};
 use crate::ops::clip::CutMark;
-use crate::shared::Shared;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
@@ -25,15 +25,15 @@ pub(crate) struct AppViewHost;
 
 impl ViewHost for AppViewHost {
     fn settings<'a>(&self, cx: &'a App) -> &'a Settings {
-        Shared::get(cx).settings()
+        SettingsStore::read(cx)
     }
 
     fn settings_version(&self, cx: &App) -> u64 {
-        Shared::get(cx).settings_version()
+        SettingsStore::version(cx)
     }
 
     fn change_settings_if(&self, cx: &mut App, f: &mut dyn FnMut(&mut Settings) -> bool) -> bool {
-        Shared::change_settings_if(cx, f)
+        SettingsStore::change_if(cx, f)
     }
 
     fn session<'a>(&self, cx: &'a App) -> &'a Session {

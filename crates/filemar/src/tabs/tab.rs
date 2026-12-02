@@ -3,6 +3,7 @@
 //! inside `tabs`. Which split view a tab is in is not the tab's: `SplitViews` knows it by tab id.
 
 use super::content::TabContent;
+use crate::app_state::settings_store::SettingsStore;
 use crate::terminal::tab::TabTerminals;
 use filemar_core::navigation::History;
 use filemar_core::session::GroupId;
@@ -135,7 +136,7 @@ impl Tab {
     /// Whether [`Self::title`] is the folder's full path (virtual folders keep their names).
     pub(crate) fn shows_full_path(&self, cx: &App) -> bool {
         !self.terms.shell_tab()
-            && cx.try_global::<crate::shared::Shared>().is_some_and(|s| s.settings().tab_title_full_path)
+            && SettingsStore::try_read(cx).is_some_and(|s| s.tab_title_full_path)
             && !self.place.kind().is_virtual()
     }
 

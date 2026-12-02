@@ -5,9 +5,9 @@
 //! a command does the same wherever it is started from, and its rules ([`item_rule`]) are asked for both.
 
 use super::part::WinRead;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::list::{ListPane, ShownList};
-use crate::shared::Shared;
 use crate::sidebar::Row;
 use filemar_core::navigation::Favorites as _;
 use filemar_view::item_targets::{TargetSource, Targets};
@@ -103,8 +103,8 @@ impl Source<'_> {
 
     /// How many items there are and how many of them are favorites.
     fn favorites(&self, cx: &App) -> (usize, usize) {
-        let shared = Shared::get(cx);
-        let (s, case) = (&shared.settings(), filemar_platform::current().path_case());
+        let settings = SettingsStore::read(cx);
+        let (s, case) = (&settings, filemar_platform::current().path_case());
         let favorite = |path: &Path| s.favorites.contains_path(&path.to_string_lossy(), case);
         match self {
             Source::List(l) => {

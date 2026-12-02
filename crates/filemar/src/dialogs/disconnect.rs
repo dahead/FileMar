@@ -3,8 +3,8 @@
 //! "Disconnect" button each, and the servers "Connect to server" remembers with "Forget". The list follows the monitor and the settings while the dialog is open; nothing is
 //! asked again (a share disconnected by mistake is connected again from Network or "Connect to server").
 
+use crate::app_state::settings_store::SettingsStore;
 use crate::network::NetworkMonitor;
-use crate::shared::Shared;
 use crate::widgets::{self, controls, modal};
 use filemar_i18n::t;
 use filemar_platform::{LocationGroup, LocationKind};
@@ -47,12 +47,12 @@ struct Entry {
 impl Disconnect {
     pub(crate) fn new(cx: &mut Context<Self>) -> Self {
         // The list follows the network monitor and the settings.
-        cx.observe_global::<Shared>(|_, cx| cx.notify()).detach();
+        cx.observe_global::<SettingsStore>(|_, cx| cx.notify()).detach();
         Self { focus: cx.focus_handle() }
     }
 
     fn entries(cx: &App) -> Vec<Entry> {
-        let shared = Shared::get(cx);
+        let settings = SettingsStore::read(cx);
         let net = NetworkMonitor::get(cx).snapshot();
         let mut entries: Vec<Entry> = net
             .locations
@@ -69,7 +69,7 @@ impl Disconnect {
             detail: t("connect.connected_by_filemar").to_owned(),
             action: DisconnectEvent::Disconnect(filemar_fs::server::RemotePath { server, path: "/".into() }.to_path()),
         }));
-        entries.extend(shared.settings().cloud.servers.iter().map(|s| Entry {
+        entries.extend(settings.cloud.servers.iter().map(|s| Entry {
             name: s.address.clone(),
             detail: if s.user.is_empty() { t("connect.remembered").to_owned() } else { s.user.clone() },
             action: DisconnectEvent::Forget(s.address.clone()),
@@ -80,7 +80,7 @@ impl Disconnect {
 
 impl Render for Disconnect {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(Shared::get(cx).settings().theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
         let entries = Self::entries(cx);
         let mut list = div().flex().flex_col().mt(px(12.0)).gap(px(m::SETTINGS_SPACE_S));
         if entries.is_empty() {

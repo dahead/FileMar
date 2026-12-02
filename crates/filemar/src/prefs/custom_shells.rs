@@ -3,7 +3,8 @@
 //! shell with Remove, and a button that adds an empty row.
 
 use super::dialog::{SettingsDialog, SettingsEvent};
-use super::rows::{Rows, update_settings};
+use super::rows::Rows;
+use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{help_text, small_button};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::launch::CustomShell;
@@ -76,7 +77,7 @@ pub(crate) fn rows(
         let remove = small_button(("custom-shell-remove", i), t("prefs.remove"), true, p).on_click(cx.listener(
             move |this, _, _, cx| {
                 this.flush_typed(cx);
-                update_settings(cx, |s| {
+                SettingsStore::update(cx, |s| {
                     if i < s.custom_shells.len() {
                         s.custom_shells.remove(i);
                     }
@@ -98,7 +99,7 @@ pub(crate) fn rows(
     let add = small_button("custom-shell-add", format!("+ {}", t("prefs.add_shell")), true, p).on_click(cx.listener(
         |this, _, _, cx| {
             this.flush_typed(cx);
-            update_settings(cx, |s| s.custom_shells.push(CustomShell::default()));
+            SettingsStore::update(cx, |s| s.custom_shells.push(CustomShell::default()));
             this.parts_mut().custom_shells.forget_fields();
         },
     ));

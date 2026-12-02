@@ -13,6 +13,7 @@
 //! The badge next to the pointer ("Move to Documents · 3 items") is the drag's view ([`DragBadge`]); it shows the
 //! target found while painting the previous frame ([`begin_frame`] hands it over, a changed target asks for
 //! one more frame); both live in the GPUI global `DropHover`.
+use crate::app_state::settings_store::SettingsStore;
 use filemar_fs::path::PathCase;
 use filemar_fs::transfer::OpKind;
 use filemar_platform::dnd::{DragKeys, DropEffect};
@@ -511,7 +512,7 @@ impl Render for DragBadge {
         });
         let Some(label) = label else { return div() };
         let text = if n == 1 { label } else { filemar_i18n::tn!("ops.items", n, label, n) };
-        let p = filemar_ui_base::theme::palette(crate::shared::Shared::get(cx).settings().theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
         use filemar_ui_base::theme::metrics as m;
         div().pl(self.offset.x + px(16.0)).pt(self.offset.y + px(20.0)).child(
             div()

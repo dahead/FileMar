@@ -1,7 +1,7 @@
 //! The jobs view as an entity: the selected job, the shown order for the keyboard, the drawing.
 
+use crate::app_state::settings_store::SettingsStore;
 use crate::ops::{Operations, Task};
-use crate::shared::Shared;
 use crate::widgets::selectable::Selectable;
 use filemar_i18n::t;
 use filemar_ui_base::keys::Key;
@@ -140,8 +140,8 @@ impl Focusable for JobsView {
 
 impl Render for JobsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(Shared::get(cx).settings().theme, window);
-        let reduced = Shared::get(cx).settings().reduce_motion == filemar_core::settings::ReduceMotion::On;
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
+        let reduced = SettingsStore::read(cx).reduce_motion == filemar_core::settings::ReduceMotion::On;
         let focused = self.focus.is_focused(window);
         let ops = Operations::get(cx);
         let (live, done): (Vec<&Task>, Vec<&Task>) = ops.tasks().iter().partition(|t| !t.is_finished());

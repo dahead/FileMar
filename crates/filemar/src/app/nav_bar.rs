@@ -6,11 +6,11 @@ use super::Root;
 use super::navigator;
 use super::navigator::Navigator;
 use super::part::{MenuRequest, WinCx, WindowRequest};
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::glyphs::{self, Glyph};
 use crate::nav::crumbs::{CRUMB_PAD, OVERFLOW_WIDTH};
 use crate::nav::{NavAction, tooltip};
-use crate::shared::Shared;
 use crate::widgets::{Tooltip, menu::MenuEntry};
 use filemar_core::settings::AddressBar;
 use filemar_i18n::t;
@@ -183,7 +183,7 @@ impl Navigator {
             return frame.child(self.address_edit(p, cx)).into_any_element();
         }
         let area = width - 4.0 - ADDRESS_ICON - REFRESH_WIDTH - RECENT_WIDTH - 4.0;
-        let body = if Shared::get(cx).settings().address_bar == AddressBar::Path {
+        let body = if SettingsStore::read(cx).address_bar == AddressBar::Path {
             vec![address_path(place, area, font.as_ref(), p, window)]
         } else {
             self.bar
@@ -193,7 +193,7 @@ impl Navigator {
         };
         // The folder's icon in its folder color (inherited from a colored parent).
         let color = {
-            let colors = &Shared::get(cx).settings().folder_colors;
+            let colors = &SettingsStore::read(cx).folder_colors;
             if colors.is_empty() { None } else { colors.inherited(folder) }
         };
         let folder_color = color.map_or_else(glyphs::folder_color, crate::tabs::menu::rgb);

@@ -4,7 +4,7 @@
 //! window carries out the [`SessionAction`]s.
 
 use crate::app_state::session_store::SessionStore;
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{self, link, small_button, warn_color};
 use crate::widgets::dropdown::{DropdownSlot, menu_button};
 use crate::widgets::menu::MenuEntry;
@@ -251,7 +251,7 @@ impl TabSessions {
 
 impl Render for TabSessions {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(Shared::get(cx).settings().theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
         let sessions = SessionStore::read(cx).tab_sessions.clone();
         let typed = self.name.read(cx).text().trim().to_lowercase();
         let can_save = !typed.is_empty();

@@ -7,9 +7,9 @@ use super::file_ops;
 use super::file_ops::Transfers;
 use super::nav_pane;
 use super::part::{WinCx, WindowRequest};
+use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::confirm::Confirm;
 use crate::ops;
-use crate::shared::Shared;
 use filemar_fs::transfer::OpKind;
 use filemar_i18n::t;
 use filemar_view::item_targets::ItemOp;
@@ -39,7 +39,7 @@ pub(super) fn delete(permanent: bool, wcx: &mut WinCx<'_, '_>) {
     let remote = crate::archive::kind_of(&targets.folder).is_remote();
     if !permanent && !remote {
         ops::start(OpKind::Trash, paths, None, wcx.read.id(), wcx.cx);
-    } else if !Shared::get(wcx.cx).settings().confirm_delete_permanently && !remote {
+    } else if !SettingsStore::read(wcx.cx).confirm_delete_permanently && !remote {
         ops::start(OpKind::Delete, paths, None, wcx.read.id(), wcx.cx);
     } else {
         let question = match &paths[..] {

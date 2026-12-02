@@ -9,6 +9,7 @@ use super::Root;
 use super::compare::CompareSession;
 use super::part::{WinCx, WindowRequest};
 use super::workspace;
+use crate::app_state::settings_store::SettingsStore;
 use crate::ops::{self, JobSpec};
 use filemar_core::session::WindowId;
 use filemar_fs::transfer::{ConflictPolicy, Resolution};
@@ -83,7 +84,7 @@ fn other_half_file(tabs: &crate::tabs::Tabs, cx: &App) -> Option<PathBuf> {
 /// Starts the comparison job for window `id`.
 fn start_compare(files: Vec<PathBuf>, folders: Vec<PathBuf>, id: &WindowId, cx: &mut App) {
     // Hidden files below the folders as the lists show them.
-    let hidden = crate::shared::Shared::get(cx).settings().show_hidden;
+    let hidden = SettingsStore::read(cx).show_hidden;
     let spec = JobSpec::Compare { files, folders, hidden, result: Default::default() };
     // A comparison has no conflicts to decide.
     ops::start_job(spec, ConflictPolicy::Fixed(Resolution::Skip), id, cx);

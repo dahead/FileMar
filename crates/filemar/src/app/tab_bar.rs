@@ -9,8 +9,8 @@ use super::Root;
 use super::part::{MenuRequest, WinCx, WindowRequest};
 use super::workspace;
 use super::workspace::Workspace;
+use crate::app_state::settings_store::SettingsStore;
 use crate::glyphs::{self, Glyph};
-use crate::shared::Shared;
 use crate::tabs::Tabs;
 use crate::tabs::drag::Pending;
 use crate::tabs::geometry::{Item, Kind, Strip};
@@ -61,7 +61,7 @@ pub(super) fn render(
 ) -> AnyElement {
     let popup_open = wcx.read.popup_open();
     let (window, cx) = (&mut *wcx.window, &mut *wcx.cx);
-    let settings = &Shared::get(cx).settings();
+    let settings = SettingsStore::read(cx);
     let dur = anim::duration(m::MOTION_MOVE, settings);
     let strip = Strip { right: area.right - m::NEW_TAB_BUTTON - 4.0, ..area };
     let (bar, tabs, splits) = w.tabs.bar_with();
@@ -274,7 +274,7 @@ fn tab_element(
     cx: &mut Context<Root>,
 ) -> AnyElement {
     let (height, p) = (look.height, look.p);
-    let folder = paint::folder_color(&tabs.strip().tabs()[i], Shared::get(cx).settings());
+    let folder = paint::folder_color(&tabs.strip().tabs()[i], SettingsStore::read(cx));
     let path = tabs.strip().tabs()[i].path().to_path_buf();
     let icon = match tabs.strip().tabs()[i].glyph().is_some() {
         true => None,
@@ -308,7 +308,7 @@ fn tab_element(
         glyph: tab.glyph(),
         title: title.into_owned().into(),
     };
-    let settings = &Shared::get(cx).settings();
+    let settings = SettingsStore::read(cx);
     let body = paint::tab(tab, &tab_look, item.w, h, p, settings);
     let close = show_close.then(|| {
         paint::close_button(p)

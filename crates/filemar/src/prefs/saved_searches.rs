@@ -7,7 +7,8 @@ use super::dialog::SettingsDialog;
 use super::favorites::entries::{self, Entry, ListSpec, Op};
 use super::page::SAVED_SEARCHES_SECTION;
 use super::parts::saved::{remove, restore};
-use super::rows::{Rows, update_settings};
+use super::rows::Rows;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::widgets::button;
 use crate::widgets::controls::{help_text, link};
@@ -39,7 +40,7 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut 
         let host = d.hosts().saved_search.clone();
         let apply: entries::Apply = Rc::new(move |op, d, window, cx| {
             match op {
-                Op::Move(from, to) => update_settings(cx, |s| {
+                Op::Move(from, to) => SettingsStore::update(cx, |s| {
                     let list = &mut s.saved_searches;
                     if from < list.len() && to < list.len() {
                         let search = list.remove(from);

@@ -11,7 +11,7 @@ use super::search_ui;
 use super::search_ui::SearchUi;
 use super::terminal_actions::Shells;
 use super::workspace;
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use crate::tabs::Tabs;
 use gpui::{Context, Window};
 
@@ -107,7 +107,7 @@ fn pane_available(tabs: &Tabs, tab_only: bool, pane: Pane, cx: &gpui::App) -> bo
     match pane {
         Pane::Address => !tab_only,
         Pane::Filter => !tab_only && tab.content().list().is_some(),
-        Pane::Sidebar => !tab_only && Shared::get(cx).settings().show_sidebar,
+        Pane::Sidebar => !tab_only && SettingsStore::read(cx).show_sidebar,
         Pane::List => tab.content().list().is_some() || tabs.other_half().is_some(),
         Pane::Second => tabs.other_half().is_some(),
         Pane::Shell => tab.terms().visible() && tab.terms().active_session().is_some(),

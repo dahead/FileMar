@@ -8,7 +8,7 @@ use super::session::TermSession;
 use super::shell::Shell;
 use super::view::{TermView, Unit};
 use crate::app_state::discovery::Discovery;
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use filemar_platform::pty::PtySize;
 use filemar_term::{Cell, CursorShape, Term};
 use filemar_ui_base::theme::{Palette, metrics as m, mono::mono_font};
@@ -21,7 +21,7 @@ use gpui::{
 
 impl Render for TermSession {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(Shared::get(cx).settings().theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
         let focus = self.focus_handle().clone();
         let focused = focus.is_focused(window);
         let tracker = self.drag_tracker(cx);
@@ -124,12 +124,12 @@ impl Element for TerminalElement {
     ) -> Frame {
         let (font, cell) = metrics(window);
         let (cols, rows) = grid_size(bounds, cell);
-        let shared = Shared::get(cx);
+        let settings = SettingsStore::read(cx);
         // Only a session that has not started yet needs the shells.
         let shells = if self.session.read(cx).shell().started() {
             None
         } else {
-            Discovery::get(cx).shell_list(&shared.settings().custom_shells)
+            Discovery::get(cx).shell_list(&settings.custom_shells)
         };
         let colors = Colors::new(self.palette);
         let focused = self.focused;

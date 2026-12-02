@@ -11,6 +11,7 @@ mod state;
 mod tray;
 
 use crate::app_state::discovery::Discovery;
+use crate::app_state::settings_store::SettingsStore;
 use filemar_core::launch::Target;
 use filemar_core::session::WindowSession;
 use filemar_platform::TrayEvent;
@@ -43,7 +44,7 @@ pub(crate) fn start(startup: Startup, cx: &mut App) {
         }
     })
     .detach();
-    let tray_setting = crate::shared::Shared::get(cx).settings().tray_icon();
+    let tray_setting = SettingsStore::read(cx).tray_icon();
     cx.set_global(Runner::new(inbox.clone(), tray_setting));
     // GPUI would quit with the last window, also when it only goes into the tray: filemar decides itself.
     cx.set_quit_mode(gpui::QuitMode::Explicit);
@@ -95,8 +96,8 @@ pub(crate) fn start(startup: Startup, cx: &mut App) {
         tray::show_hidden(cx);
     }
     // The tray icon follows its setting.
-    cx.observe_global::<crate::shared::Shared>(|cx| {
-        let wanted = crate::shared::Shared::get(cx).settings().tray_icon();
+    cx.observe_global::<SettingsStore>(|cx| {
+        let wanted = SettingsStore::read(cx).tray_icon();
         if cx.global::<Runner>().tray_setting() != wanted {
             cx.global_mut::<Runner>().set_tray_setting(wanted);
             tray::sync(cx);

@@ -5,9 +5,9 @@
 use super::Root;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use super::preview;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::preview::{PreviewPane, QuickLook, QuickLookEvent};
-use crate::shared::Shared;
 use filemar_ui_base::keys::Key;
 use gpui::{AnyElement, App, AppContext as _, Context, Entity, IntoElement, KeyDownEvent, Subscription, Window};
 use std::path::PathBuf;
@@ -54,7 +54,7 @@ impl PreviewPart {
 
     /// Creates or drops the pane with the setting; whether a preview is shown (the pane or quick look).
     fn sync_pane(&mut self, window: &mut Window, cx: &mut Context<Root>) -> bool {
-        let show_pane = Shared::get(cx).settings().show_preview;
+        let show_pane = SettingsStore::read(cx).show_preview;
         match (&self.pane, show_pane) {
             (None, true) => self.pane = Some(cx.new(PreviewPane::new)),
             (Some(pane), false) => {

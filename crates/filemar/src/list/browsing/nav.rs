@@ -3,11 +3,11 @@
 //! folder in the background, replacing the items only when the new listing is complete.
 
 use super::state::{CoreStash, Snapshot};
+use crate::app_state::settings_store::SettingsStore;
 use crate::list::loader::Loader;
 use crate::list::receive::Async;
 use crate::list::view_states::ViewStates;
 use crate::list::{Cleared, FileList, Lifecycle, ListEvent};
-use crate::shared::Shared;
 use crate::watch::{Changed, FolderWatch, Listener};
 use filemar_fs::listing::Change;
 use filemar_fs::path::Place;
@@ -214,7 +214,7 @@ impl FileList {
         self.broadcast(views, ListChange::Applied(&applied), cx);
         self.rebuild_view();
         self.read_item_tags(applied.added.iter().chain(&applied.updated).copied());
-        if !applied.added.is_empty() && !Shared::get(cx).settings().folder_colors.is_empty() {
+        if !applied.added.is_empty() && !SettingsStore::read(cx).folder_colors.is_empty() {
             self.update_colors(cx);
         }
         // Many deleted items waste memory in the arena: compact with a full read.

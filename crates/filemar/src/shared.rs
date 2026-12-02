@@ -1,126 +1,20 @@
-//! The settings shared by all windows of the process, as a GPUI global. Read them with [`Shared::get`]; change them
-//! with [`Shared::change_settings`] (written a moment later on the saver thread, once for a burst of changes).
+//! What the start does to the process with the settings before the stores exist: the UI language and date format,
+//! the default tags, the platform for the commands and the remote hub's SSH agent and redraws.
 
-use crate::persist::{self, Saver};
 use filemar_core::settings::Settings;
-use gpui::{App, BorrowAppContext as _, Global};
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
-/// Settings changes within this time are written together (a Ctrl+wheel zoom, clicking through themes).
-const SETTINGS_SAVE_DELAY: Duration = Duration::from_millis(500);
-
-pub(crate) struct Shared {
-    settings: Settings,
-    settings_saver: Saver<Settings>,
-    /// A settings save is scheduled ([`SETTINGS_SAVE_DELAY`]).
-    settings_save_pending: bool,
-    /// Bumped with every settings change, so every window can follow it.
-    settings_version: u64,
-}
-
-impl Global for Shared {}
-
-impl Shared {
-    pub(crate) fn new(
-        mut settings: Settings,
-        config_dir: PathBuf,
-        system_language: &str,
-        repaint: filemar_ui_base::worker::Repaint,
-    ) -> Self {
-        crate::commands::set_platform();
-        apply_global(&settings, system_language);
-        // The first start names Finder's color tags in the UI language; they are saved with the next change.
-        settings.tags.get_or_insert_with(filemar_core::tags::defaults);
-        // SFTP logins ask the user's SSH agent; servers coming and going redraw the windows (the navigation pane's
-        // Network section).
-        filemar_remote::hub().use_agent(Arc::new(SystemAgent));
-        filemar_remote::hub().on_change(move || repaint());
-        Self {
-            settings,
-            settings_saver: persist::settings_saver(config_dir),
-            settings_save_pending: false,
-            settings_version: 0,
-        }
-    }
-
-    pub(crate) fn get(cx: &App) -> &Shared {
-        cx.global::<Shared>()
-    }
-
-    pub(crate) fn settings(&self) -> &Settings {
-        &self.settings
-    }
-
-    /// Changes with every settings change ([`Self::change_settings`]): views compare it to follow the settings.
-    pub(crate) fn settings_version(&self) -> u64 {
-        self.settings_version
-    }
-
-    /// Changes the settings with `f` and applies what follows from them in the process (language and dates,
-    /// shortcuts, the sync pairs' folders, update checks). Every window follows with its next frame (the settings'
-    /// version changes; call `cx.refresh_windows()` where nothing else redraws them). The settings are written a
-    /// moment later on the saver thread: the changes until then are written once ([`SETTINGS_SAVE_DELAY`]).
-    pub(crate) fn change_settings<R>(cx: &mut App, f: impl FnOnce(&mut Settings) -> R) -> R {
-        let result = cx.update_global::<Shared, _>(|s, _| f(&mut s.settings));
-        Self::settings_changed(cx);
-        result
-    }
-
-    /// [`Self::change_settings`] for a change that may turn out to change nothing: `f` says whether it did.
-    pub(crate) fn change_settings_if(cx: &mut App, f: impl FnOnce(&mut Settings) -> bool) -> bool {
-        let changed = cx.update_global::<Shared, _>(|s, _| f(&mut s.settings));
-        if changed {
-            Self::settings_changed(cx);
-        }
-        changed
-    }
-
-    /// Applies changed settings and schedules their save (once for all changes until it runs).
-    fn settings_changed(cx: &mut App) {
-        let schedule = cx.update_global::<Shared, _>(|s, cx| {
-            s.apply_settings(cx);
-            !std::mem::replace(&mut s.settings_save_pending, true)
-        });
-        if schedule {
-            cx.spawn(async move |cx| {
-                cx.background_executor().timer(SETTINGS_SAVE_DELAY).await;
-                cx.update(|cx| cx.update_global::<Shared, _>(|s, _| s.send_settings()));
-            })
-            .detach();
-        }
-    }
-
-    /// What follows from changed settings in the process; the version tells every window.
-    fn apply_settings(&mut self, cx: &mut App) {
-        apply_global(&self.settings, crate::app_state::discovery::Discovery::get(cx).system_language());
-        crate::commands::keymap::apply(&self.settings.shortcuts, cx);
-        crate::network::NetworkMonitor::get(cx).set_pair_folders(pair_folders(&self.settings));
-        crate::update::Updater::get(cx).configure(&self.settings);
-        self.settings_version += 1;
-    }
-
-    /// Hands the settings to the saver thread (the scheduled save, or what is pending at the exit).
-    fn send_settings(&mut self) {
-        if std::mem::take(&mut self.settings_save_pending) {
-            self.settings_saver.send(self.settings.clone());
-        }
-    }
-
-    /// Writes the pending settings and stops the saver thread (at exit).
-    pub(crate) fn finish(cx: &mut App) {
-        cx.update_global::<Shared, _>(|s, _| {
-            s.send_settings();
-            s.settings_saver.finish();
-        });
-    }
-}
-
-/// Changes the settings ([`Shared::change_settings`]) and redraws every window.
-pub(crate) fn update_settings(cx: &mut App, f: impl FnOnce(&mut Settings)) {
-    Shared::change_settings(cx, f);
-    cx.refresh_windows();
+/// Applies `settings` to the process-wide state and connects the remote hub (once, at the start).
+pub(crate) fn prepare(settings: &mut Settings, system_language: &str, repaint: filemar_ui_base::worker::Repaint) {
+    crate::commands::set_platform();
+    apply_global(settings, system_language);
+    // The first start names Finder's color tags in the UI language; they are saved with the next change.
+    settings.tags.get_or_insert_with(filemar_core::tags::defaults);
+    // SFTP logins ask the user's SSH agent; servers coming and going redraw the windows (the navigation pane's
+    // Network section).
+    filemar_remote::hub().use_agent(Arc::new(SystemAgent));
+    filemar_remote::hub().on_change(move || repaint());
 }
 
 /// remote's way to the SSH agent: the platform's connection (Linux `SSH_AUTH_SOCK`, Windows the OpenSSH agent's
@@ -140,7 +34,7 @@ pub(crate) fn pair_folders(settings: &Settings) -> Vec<PathBuf> {
 }
 
 /// Settings that live in process-wide state: the UI language and the date format.
-fn apply_global(settings: &Settings, system_language: &str) {
+pub(crate) fn apply_global(settings: &Settings, system_language: &str) {
     use filemar_i18n::{self as i18n, Language};
     let language = Language::resolve(&settings.language, system_language);
     i18n::set_language(language);

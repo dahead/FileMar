@@ -3,7 +3,8 @@
 //! can be undone. A short description and the placeholders follow below the list.
 
 use super::dialog::{SettingsDialog, SettingsEvent};
-use super::rows::{Rows, update_settings};
+use super::rows::Rows;
+use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{help_text, label_column, link, radio_group, small_button};
 use crate::widgets::{InputEvent, TextInput, Tooltip, checkbox, primary_button, text_field};
 use filemar_core::custom_commands::{CommandTarget, CustomCommand};
@@ -88,7 +89,7 @@ pub(crate) fn rows(
         let add = primary_button("add-command", format!("+  {}", t("prefs.add_command")), p).on_click(cx.listener(
             |this, _, _, cx| {
                 let mut at = 0;
-                update_settings(cx, |s| {
+                SettingsStore::update(cx, |s| {
                     s.custom_commands
                         .push(CustomCommand { name: t("prefs.new_command").to_owned(), ..Default::default() });
                     at = s.custom_commands.len() - 1;
@@ -104,7 +105,9 @@ pub(crate) fn rows(
                     if let Some((at, command)) = this.parts_mut().custom.take_deleted() {
                         // Typed changes name commands by position: they land before positions shift.
                         this.flush_typed(cx);
-                        update_settings(cx, |s| s.custom_commands.insert(at.min(s.custom_commands.len()), command));
+                        SettingsStore::update(cx, |s| {
+                            s.custom_commands.insert(at.min(s.custom_commands.len()), command)
+                        });
                     }
                 })));
         }
@@ -168,7 +171,7 @@ fn row(
         cx.listener(move |this: &mut SettingsDialog, _: &gpui::ClickEvent, _, cx| {
             cx.stop_propagation();
             this.flush_typed(cx);
-            update_settings(cx, |s| s.custom_commands.swap(a, b));
+            SettingsStore::update(cx, |s| s.custom_commands.swap(a, b));
             this.parts_mut().custom.swapped(a, b);
         })
     };
@@ -181,7 +184,7 @@ fn row(
             cx.stop_propagation();
             this.flush_typed(cx);
             let mut removed = None;
-            update_settings(cx, |s| {
+            SettingsStore::update(cx, |s| {
                 if i < s.custom_commands.len() {
                     removed = Some(s.custom_commands.remove(i));
                 }
@@ -254,7 +257,7 @@ fn details(
     ];
     let set = move |f: fn(&mut CustomCommand, bool), on: bool| {
         move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut gpui::App| {
-            update_settings(cx, |s| {
+            SettingsStore::update(cx, |s| {
                 if let Some(c) = s.custom_commands.get_mut(i) {
                     f(c, on)
                 }
@@ -264,7 +267,7 @@ fn details(
     out = out
         .child(div().flex().items_center().child(label_column(t("prefs.applies_to"), m::SETTINGS_LABEL_WIDTH)).child(
             radio_group("target", c.target, &targets, p, move |v, _, cx| {
-                update_settings(cx, |s| {
+                SettingsStore::update(cx, |s| {
                     if let Some(c) = s.custom_commands.get_mut(i) {
                         c.target = v;
                     }

@@ -1,6 +1,6 @@
 //! Where the base layers (animation, widgets, palettes) read the settings they follow – the theme and "Reduce
-//! motion" – from: the app's settings live in `Shared`, a service above them, which installs its reader here once
-//! it exists ([`read_settings_with`]). Before that, nothing is read (the default theme, no low frame rate).
+//! motion" – from: the app's settings live in its settings store, a service above them, which installs its reader
+//! here once it exists ([`read_settings_with`]). Before that, nothing is read (the default theme, no low frame rate).
 
 use filemar_core::settings::{Settings, Theme};
 use gpui::{App, Global};

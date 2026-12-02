@@ -6,8 +6,8 @@
 pub(crate) mod job;
 
 use crate::app_state::session_store::SessionStore;
+use crate::app_state::settings_store::SettingsStore;
 use crate::network::NetworkMonitor;
-use crate::shared::Shared;
 use filemar_core::cloud::SyncRun;
 use filemar_core::cloud::{PathStyle, SyncPair};
 use filemar_core::session::WindowId;
@@ -106,8 +106,8 @@ pub(crate) fn init(cx: &mut App) {
         return;
     }
     syncs(cx);
-    let shared = Shared::get(cx);
-    let _ = rsync(&shared.settings().cloud.rsync.program, &NetworkMonitor::get(cx).repaint(), cx);
+    let settings = SettingsStore::read(cx);
+    let _ = rsync(&settings.cloud.rsync.program, &NetworkMonitor::get(cx).repaint(), cx);
 }
 
 /// The rsync program for the `setting`; `None` while it is being looked for (a worker looks, then repaints) and
@@ -167,12 +167,11 @@ pub(crate) fn is_running(pair: &str, cx: &App) -> bool {
 /// Starts a run of `pair` in the operations panel (nothing when it already runs or rsync is missing).
 pub(crate) fn start(pair: &SyncPair, origin: &WindowId, cx: &mut App) -> Result<(), String> {
     init(cx);
-    let shared = Shared::get(cx);
     if let Some(problem) = pair.problem() {
         return Err(filemar_i18n::t(problem).to_owned());
     }
     let repaint = NetworkMonitor::get(cx).repaint();
-    let Some(rsync) = rsync(&shared.settings().cloud.rsync.program, &repaint, cx) else {
+    let Some(rsync) = rsync(&SettingsStore::read(cx).cloud.rsync.program, &repaint, cx) else {
         return Err(filemar_i18n::t("cloud.rsync_looking").to_owned());
     };
     let Some(program) = rsync.program else { return Err(filemar_i18n::t("cloud.rsync_missing").to_owned()) };

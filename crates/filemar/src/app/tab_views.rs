@@ -4,8 +4,8 @@
 //! hands it.
 
 use super::part::{WinCx, WindowRequest};
+use crate::app_state::settings_store::SettingsStore;
 use crate::list::{ListEvent, ListPane};
-use crate::shared::Shared;
 use crate::tabs::Tabs;
 use filemar_fs::path::Place;
 use gpui::{App, AppContext as _, Subscription};
@@ -124,13 +124,13 @@ impl TabViews {
 
     /// The saved searches renamed since the last call as (old, new) paths. Compares the settings version first.
     fn renamed_searches(&mut self, cx: &App) -> Vec<(PathBuf, PathBuf)> {
-        let shared = Shared::get(cx);
-        if self.searches_seen.0 == shared.settings_version() {
+        let settings = SettingsStore::read(cx);
+        if self.searches_seen.0 == SettingsStore::version(cx) {
             return Vec::new();
         }
         let now: Vec<(String, String)> =
-            shared.settings().saved_searches.iter().map(|s| (s.id.clone(), s.name.clone())).collect();
-        let old = std::mem::replace(&mut self.searches_seen, (shared.settings_version(), now)).1;
+            settings.saved_searches.iter().map(|s| (s.id.clone(), s.name.clone())).collect();
+        let old = std::mem::replace(&mut self.searches_seen, (SettingsStore::version(cx), now)).1;
         let seen = &self.searches_seen.1;
         (old.iter())
             .filter_map(|(id, name)| {

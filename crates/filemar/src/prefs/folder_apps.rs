@@ -4,7 +4,8 @@
 
 use super::dialog::{SettingsDialog, SettingsEvent};
 use super::msg::Msg;
-use super::rows::{Rows, update_settings};
+use super::rows::Rows;
+use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{help_text, small_button};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::folder_apps::FolderApp;
@@ -84,7 +85,7 @@ pub(crate) fn rows(
         let remove = small_button(("folder-app-remove", i), t("prefs.remove"), true, p).on_click(cx.listener(
             move |this, _, _, cx| {
                 this.flush_typed(cx);
-                update_settings(cx, |s| {
+                SettingsStore::update(cx, |s| {
                     if i < s.folder_apps.len() {
                         s.folder_apps.remove(i);
                     }
@@ -119,7 +120,7 @@ pub(crate) fn rows(
             cx.listener(move |this, _, _, cx| {
                 this.flush_typed(cx);
                 let app = app.clone();
-                update_settings(cx, |s| s.folder_apps.push(app));
+                SettingsStore::update(cx, |s| s.folder_apps.push(app));
                 this.parts_mut().folder_apps.forget_fields();
             }),
         ));
@@ -130,7 +131,7 @@ pub(crate) fn rows(
     add = add.child(small_button("folder-app-other", format!("+ {}", t("prefs.other_program")), true, p).on_click(
         cx.listener(|this, _, _, cx| {
             this.flush_typed(cx);
-            update_settings(cx, |s| s.folder_apps.push(FolderApp::default()));
+            SettingsStore::update(cx, |s| s.folder_apps.push(FolderApp::default()));
             this.parts_mut().folder_apps.forget_fields();
         }),
     ));

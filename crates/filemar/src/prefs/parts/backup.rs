@@ -5,7 +5,7 @@
 
 use super::super::msg::{BackupDone as Done, Msg};
 use crate::app_state::discovery::Discovery;
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use filemar_core::settings::Settings;
 use filemar_i18n::{t, tf};
 use futures::channel::mpsc::UnboundedSender;
@@ -136,7 +136,7 @@ impl Backup {
                 None
             }
             Done::Imported(settings, path, copy) => {
-                Shared::change_settings(cx, |s| *s = *settings);
+                SettingsStore::change(cx, |s| *s = *settings);
                 cx.refresh_windows();
                 Some((tf!("prefs.settings_use_now_previous", path.display(), copy.display()), false))
             }

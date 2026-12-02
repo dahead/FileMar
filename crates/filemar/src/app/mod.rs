@@ -1,7 +1,6 @@
 //! The UI of one window: title bar with the tabs, navigation bar, the
 //! active tab's file list and the status bar. Shortcuts go through the command registry ([`keyboard`]); what a
-//! command does is in [`commands`]. State shared by all windows lives in the [`Shared`](crate::shared::Shared)
-//! global.
+//! command does is in [`commands`]. State shared by all windows lives in the globals of [`crate::app_state`].
 
 mod actions;
 mod active_list;
@@ -99,7 +98,7 @@ mod workspace;
 pub(crate) use remote_edit::ask_upload;
 
 use crate::app_state::session_store::SessionStore;
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use filemar_core::session::WindowSession;
 use gpui::{BorrowAppContext as _, Context, FocusHandle, Focusable as _, Window};
 
@@ -155,7 +154,7 @@ impl Root {
         root.focus_list(window, cx);
         // Settings changes (theme, language, keymap) and session changes (shelf, tab sessions, sync runs) re-render
         // every window.
-        cx.observe_global::<Shared>(|_, cx| cx.notify()).detach();
+        cx.observe_global::<SettingsStore>(|_, cx| cx.notify()).detach();
         cx.observe_global::<SessionStore>(|_, cx| cx.notify()).detach();
         let (own, weak) = (window.window_handle().window_id(), cx.weak_entity());
         root.link.set_closed(Some(cx.on_window_closed(move |cx, id| {

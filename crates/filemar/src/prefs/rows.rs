@@ -5,6 +5,7 @@
 //! themselves, just shorter. Rows collect elements; [`Rows::finish`] returns the page column.
 
 use super::dialog::SettingsDialog;
+use crate::app_state::settings_store::SettingsStore;
 
 use crate::widgets::controls::{group_box, help_text, switch};
 use crate::widgets::dropdown::{OpenMenu, choice_entries, dropdown};
@@ -14,8 +15,6 @@ use gpui::{
     AnyElement, Context, Div, FontWeight, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
-
-pub(crate) use crate::shared::update_settings;
 
 /// Where the section to scroll to is: its heading's text, and where it landed in the page column.
 #[derive(Default)]
@@ -296,7 +295,7 @@ impl<'a> Rows<'a> {
         }
         let id = SharedString::from(format!("toggle-{label}"));
         let control = switch(id, value, enabled, self.p)
-            .when(enabled, |d| d.on_click(move |_, _, cx| update_settings(cx, |s| set(s, !value))));
+            .when(enabled, |d| d.on_click(move |_, _, cx| SettingsStore::update(cx, |s| set(s, !value))));
         self.setting(label, help, control);
     }
 
@@ -328,7 +327,7 @@ impl<'a> Rows<'a> {
             SettingsDialog::menus_mut,
             move |_| {
                 let set = set.clone();
-                choice_entries(&options, value, move |v, _, cx| update_settings(cx, |s| set(s, v)))
+                choice_entries(&options, value, move |v, _, cx| SettingsStore::update(cx, |s| set(s, v)))
             },
             cx,
         );

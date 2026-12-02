@@ -10,9 +10,9 @@ use super::file_ops;
 use super::item_actions;
 use super::item_actions::ItemActions;
 use super::part::{WinCx, WinRead, WindowRequest};
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::prefs::TagHost;
-use crate::shared::Shared;
 use crate::tag_index::TagIndexService;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::{PALETTE, Rgb};
@@ -28,7 +28,7 @@ type Tagged = (Vec<(PathBuf, Option<String>)>, Vec<(PathBuf, Option<String>)>, V
 
 /// "Tags ▸" for the selection of the active list.
 pub(super) fn tags_menu(read: WinRead<'_>, entity: &Entity<Root>, cx: &App) -> MenuEntry {
-    let defs = Shared::get(cx).settings().tags.as_deref().unwrap_or_default();
+    let defs = SettingsStore::read(cx).tags.as_deref().unwrap_or_default();
     let (writable, (total, counts)) = read
         .active_list()
         .map(|l| {
@@ -79,7 +79,7 @@ pub(super) fn unused_color(defs: &[TagDef]) -> Rgb {
 
 /// Ctrl+Alt+`n`: the tag at list position `n` (1–9).
 pub(super) fn toggle_tag_at(n: u8, wcx: &mut WinCx<'_, '_>) {
-    let defs = Shared::get(wcx.cx).settings().tags.as_deref().unwrap_or_default();
+    let defs = SettingsStore::read(wcx.cx).tags.as_deref().unwrap_or_default();
     if let Some(def) = defs.get(usize::from(n).wrapping_sub(1)) {
         let name = def.name.clone();
         toggle_tag(&name, wcx);
@@ -89,7 +89,7 @@ pub(super) fn toggle_tag_at(n: u8, wcx: &mut WinCx<'_, '_>) {
 /// Adds the tag `name` to the selected items, or removes it when every one of them carries it.
 pub(super) fn toggle_tag(name: &str, wcx: &mut WinCx<'_, '_>) {
     let Some(list) = wcx.read.active_list() else { return };
-    let defs = Shared::get(wcx.cx).settings().tags.as_deref().unwrap_or_default();
+    let defs = SettingsStore::read(wcx.cx).tags.as_deref().unwrap_or_default();
     let (total, counts) = list.read(wcx.cx).selection_tag_counts();
     let carrying = tags::position(defs, name).and_then(|p| counts.get(p).copied()).unwrap_or(0);
     set_tag(name, carrying < total, wcx);
@@ -197,7 +197,7 @@ pub(super) fn ask_delete_tag(name: &str, wcx: &mut WinCx<'_, '_>) {
 
 /// The tag `name` leaves the tag list and every file the tag index knows to carry it.
 fn delete_tag(name: &str, wcx: &mut WinCx<'_, '_>) {
-    Shared::change_settings(wcx.cx, |s| {
+    SettingsStore::change(wcx.cx, |s| {
         if let Some(defs) = s.tags.as_mut() {
             defs.retain(|d| d.name != name);
         }
@@ -257,7 +257,7 @@ fn retagged(now: Vec<(PathBuf, Option<String>)>, errors: Vec<(PathBuf, String)>,
 /// "New tag…" (`old = None`) or "Edit tag…" of the tag `old`: name and color.
 pub(super) fn edit_tag(old: Option<String>, wcx: &mut WinCx<'_, '_>) {
     use crate::dialogs::tag_edit::{TagEdit, TagEditEvent};
-    let defs = Shared::get(wcx.cx).settings().tags.clone().unwrap_or_default();
+    let defs = SettingsStore::read(wcx.cx).tags.clone().unwrap_or_default();
     let current = old.as_deref().and_then(|o| defs.iter().find(|d| d.name == o));
     let (name, color) = match current {
         Some(d) => (d.name.clone(), d.color),
@@ -278,7 +278,7 @@ pub(super) fn edit_tag(old: Option<String>, wcx: &mut WinCx<'_, '_>) {
 /// "New tag" / "Edit tag" was answered: the tag list takes the tag (renamed and recolored in place); a new tag
 /// goes to the selection right away.
 pub(super) fn tag_edited(old: Option<&str>, name: &str, color: Rgb, wcx: &mut WinCx<'_, '_>) {
-    Shared::change_settings(wcx.cx, |s| {
+    SettingsStore::change(wcx.cx, |s| {
         let defs = s.tags.get_or_insert_with(Vec::new);
         match old.and_then(|o| tags::position(defs, o)) {
             Some(pos) => defs[pos] = TagDef { name: name.to_owned(), color },
@@ -304,7 +304,7 @@ struct WindowTags(WeakEntity<Root>);
 impl TagHost for WindowTags {
     fn rename(&self, old: &str, new: &str, window: &mut Window, cx: &mut App) {
         let _ = self.0.update(cx, |root, cx| {
-            let color = Shared::get(cx).settings().tags.iter().flatten().find(|d| d.name == old).map(|d| d.color);
+            let color = SettingsStore::read(cx).tags.iter().flatten().find(|d| d.name == old).map(|d| d.color);
             let color = color.unwrap_or_else(tags::gray);
             root.with_part(item_actions::at, window, cx, |_, wcx| tag_edited(Some(old), new, color, wcx));
         });

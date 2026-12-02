@@ -6,6 +6,7 @@ use super::items::Items;
 use super::msg::{Msg, PageMsg};
 use super::page::Page;
 use super::read::{read_all, read_page, remote_fs};
+use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::base::{DialogEvent, pump};
 use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::selectable::Selectable;
@@ -190,7 +191,7 @@ impl Properties {
             return;
         }
         self.hash_algorithm = algorithm;
-        crate::shared::update_settings(cx, |s| s.hash_algorithm = algorithm);
+        SettingsStore::update(cx, |s| s.hash_algorithm = algorithm);
         let Some(page) = &mut self.page else { return };
         if !matches!(page.hash(), Hash::Idle) {
             page.clear_compare();

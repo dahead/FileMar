@@ -8,8 +8,8 @@ use super::command_state::CommandStates;
 use super::item_actions;
 use super::workspace;
 use crate::app_state::discovery::Discovery;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command, Menu};
-use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
 use filemar_i18n::t;
 use gpui::{App, Context, Entity};
@@ -27,9 +27,9 @@ pub(super) fn extras(menu: Menu, states: &CommandStates<'_>, cx: &mut Context<Ro
 /// "New shell ▸" (`as_tab`: "New shell tab ▸"): the default shell first, with the command's shortcut, then the
 /// other detected shells. `None` while the shells are not known yet.
 pub(super) fn new_shell_submenu(as_tab: bool, entity: &Entity<Root>, cx: &App) -> Option<MenuEntry> {
-    let shared = Shared::get(cx);
-    let shells = Discovery::get(cx).shell_list(&shared.settings().custom_shells).filter(|s| !s.is_empty())?;
-    let default = filemar_core::launch::find_shell(&shells, &shared.settings().default_shell).map(|s| s.id.clone());
+    let settings = SettingsStore::read(cx);
+    let shells = Discovery::get(cx).shell_list(&settings.custom_shells).filter(|s| !s.is_empty())?;
+    let default = filemar_core::launch::find_shell(&shells, &settings.default_shell).map(|s| s.id.clone());
     let command = Command::get(if as_tab { Cmd::NewShellTab } else { Cmd::NewShell });
     let entry = |shell: &filemar_core::launch::ShellInfo| {
         let (entity, id) = (entity.clone(), shell.id.clone());
@@ -52,17 +52,17 @@ pub(super) fn new_shell_submenu(as_tab: bool, entity: &Entity<Root>, cx: &App) -
 
 /// "Default shell ▸": the shell "New shell" starts.
 fn default_shell_menu(cx: &App) -> Vec<MenuEntry> {
-    let shared = Shared::get(cx);
-    let Some(shells) = Discovery::get(cx).shell_list(&shared.settings().custom_shells).filter(|s| !s.is_empty()) else {
+    let settings = SettingsStore::read(cx);
+    let Some(shells) = Discovery::get(cx).shell_list(&settings.custom_shells).filter(|s| !s.is_empty()) else {
         return Vec::new();
     };
-    let default = filemar_core::launch::find_shell(&shells, &shared.settings().default_shell).map(|s| s.id.clone());
+    let default = filemar_core::launch::find_shell(&shells, &settings.default_shell).map(|s| s.id.clone());
     let entries = shells
         .iter()
         .map(|shell| {
             let id = shell.id.clone();
             MenuEntry::item(shell.name.clone(), move |_, cx| {
-                Shared::change_settings(cx, |s| {
+                SettingsStore::change(cx, |s| {
                     s.default_shell = id.clone();
                 });
             })
@@ -74,7 +74,7 @@ fn default_shell_menu(cx: &App) -> Vec<MenuEntry> {
 
 /// The custom commands at the end of the Tools menu (disabled where they do not apply to the selection).
 fn custom_entries(states: &CommandStates<'_>, cx: &App) -> Vec<MenuEntry> {
-    let commands = Shared::get(cx).settings().custom_commands.clone();
+    let commands = SettingsStore::read(cx).custom_commands.clone();
     if commands.iter().all(|c| c.program.trim().is_empty()) {
         return Vec::new();
     }

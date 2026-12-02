@@ -5,7 +5,8 @@
 
 use super::dialog::{SettingsDialog, SettingsEvent};
 use super::hosts::TagHost;
-use super::rows::{Rows, update_settings};
+use super::rows::Rows;
+use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{help_text, small_button, swatch};
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, text_field};
 use filemar_core::folder_colors::{PALETTE, Rgb};
@@ -160,7 +161,7 @@ fn confirm_delete(
 }
 
 fn recolor(tag: &str, color: Rgb, cx: &mut App) {
-    update_settings(cx, |s| {
+    SettingsStore::update(cx, |s| {
         if let Some(d) = s.tags.as_mut().and_then(|defs| defs.iter_mut().find(|d| d.name == tag)) {
             d.color = color;
         }
@@ -168,7 +169,7 @@ fn recolor(tag: &str, color: Rgb, cx: &mut App) {
 }
 
 fn reorder(from: usize, to: usize, cx: &mut App) {
-    update_settings(cx, |s| {
+    SettingsStore::update(cx, |s| {
         if let Some(defs) = s.tags.as_mut()
             && from < defs.len()
             && to < defs.len()
@@ -180,7 +181,7 @@ fn reorder(from: usize, to: usize, cx: &mut App) {
 
 /// A new tag at the end of the list ("New tag", "New tag 2", …) in a color no tag has yet; renamed in place.
 fn add_tag(cx: &mut App) {
-    update_settings(cx, |s| {
+    SettingsStore::update(cx, |s| {
         let defs = s.tags.get_or_insert_with(Vec::new);
         let base = t("tags.new_tag");
         let name = std::iter::once(base.to_owned())

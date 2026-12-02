@@ -4,8 +4,8 @@
 //! for an item's tags.
 
 use super::tag_masks::{TagJob, TagRead};
+use crate::app_state::settings_store::SettingsStore;
 use crate::list::{Effects, FileList};
-use crate::shared::Shared;
 use crate::tag_index::TagIndexService;
 use filemar_core::tags::TagMask;
 use filemar_fs::listing::{ItemIx, ItemVec};
@@ -56,10 +56,10 @@ impl FileList {
         if !self.core.content().accepts(read.key()) {
             return;
         }
-        let mut list = Shared::get(cx).settings().tags.clone().unwrap_or_default();
+        let mut list = SettingsStore::read(cx).tags.clone().unwrap_or_default();
         let taken = self.annotations.tags.take(read, self.core.content(), &mut list);
         if taken.missing {
-            Shared::change_settings(cx, |s| {
+            SettingsStore::change(cx, |s| {
                 s.tags = Some(list);
             });
             cx.refresh_windows();

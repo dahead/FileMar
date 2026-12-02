@@ -5,8 +5,8 @@
 
 use super::model::{HasPreview, Preview};
 use super::native::NativeSlot;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, with_shortcut};
-use crate::shared::Shared;
 use crate::widgets::Tooltip;
 use filemar_i18n::t;
 use filemar_ui_base::theme::{self, metrics as m, mix};
@@ -150,9 +150,9 @@ impl QuickLook {
 
 impl Render for QuickLook {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let shared = Shared::get(cx);
-        let reduced = filemar_ui_base::anim::transitions_off(shared.settings());
-        let p = theme::palette(shared.settings().theme, window);
+        let settings = SettingsStore::read(cx);
+        let reduced = filemar_ui_base::anim::transitions_off(settings);
+        let p = theme::palette(settings.theme, window);
         if self.step(reduced) {
             filemar_ui_base::anim::request_frame(window, cx);
         }

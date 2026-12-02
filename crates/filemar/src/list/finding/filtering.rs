@@ -4,6 +4,7 @@
 //! text starts a search after a short pause in typing.
 
 use super::{FindState, Scope};
+use crate::app_state::settings_store::SettingsStore;
 use crate::list::FileList;
 use crate::list::view_states::ViewStates;
 use filemar_fs::listing::{self, Filter, QuickFilter};
@@ -127,7 +128,7 @@ impl FileList {
                     return;
                 }
                 // The first search of a folder can go to a new tab; this tab keeps showing the folder.
-                let new_tab = crate::shared::Shared::get(cx).settings().search_new_tab;
+                let new_tab = SettingsStore::read(cx).search_new_tab;
                 if new_tab && !self.finding.in_search() && !text.trim().is_empty() {
                     let recursive = self.finding.find().recursive();
                     self.finding.set_text("");

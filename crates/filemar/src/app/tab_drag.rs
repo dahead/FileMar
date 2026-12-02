@@ -7,7 +7,7 @@ use super::Root;
 use super::part::{WinCx, WindowRequest};
 use super::window_ops::TabMoves;
 use super::workspace;
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use crate::tabs::Tabs;
 use crate::tabs::drag::DragEnd;
 use crate::tabs::geometry::Kind;
@@ -122,7 +122,7 @@ pub(super) fn ghost(tabs: &Tabs, p: &'static Palette, window: &Window, cx: &App)
     let scale = window.scale_factor();
     let frame = bar.frame();
     let height = frame.strip.bottom - frame.strip.top - m::TAB_TOP_GAP;
-    let settings = &Shared::get(cx).settings();
+    let settings = SettingsStore::read(cx);
     // A single tab in the bar shows the group it would land in, so joining or leaving a group is visible before
     // the drop; group members and detached tabs keep their own group.
     let target = bar.ghost_target_group(tabs.strip()).map(|g| g.map(|g| rgb(g.color)));

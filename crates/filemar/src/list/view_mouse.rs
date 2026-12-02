@@ -3,8 +3,8 @@
 //! list's own rows.
 
 use super::FileList;
+use crate::app_state::settings_store::SettingsStore;
 use crate::list::view_states::ViewStates;
-use crate::shared::Shared;
 use filemar_ui_base::geom::{V2, v2};
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_mouse::{PressTo, RowsMove, ViewMouse};
@@ -102,7 +102,7 @@ impl FileList {
             ScrollDelta::Pixels(p) => f32::from(p.y) / PIXELS_PER_NOTCH,
         };
         // A notch moves the rows set in the settings; touchpads keep their own pixel distance.
-        let notch = self.core.viewport().layout().notch(Shared::get(cx).settings().scroll_lines);
+        let notch = self.core.viewport().layout().notch(SettingsStore::read(cx).scroll_lines);
         let d = e.delta.pixel_delta(gpui::px(notch / GPUI_LINES_PER_NOTCH));
         self.wheel(views, v2(f32::from(d.x), f32::from(d.y)), notches, e.modifiers, cx);
     }

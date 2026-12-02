@@ -3,7 +3,7 @@
 //! click opens, Esc cancels.
 
 use super::base::DialogEvent;
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{self, on_accent};
 use crate::widgets::cursor::{Move, Rows, page_rows};
 use crate::widgets::{button, modal, primary_button};
@@ -97,7 +97,7 @@ impl OpenWith {
 
 impl Render for OpenWith {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(Shared::get(cx).settings().theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
         let name = self.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let body = match &self.apps {
             None => div()

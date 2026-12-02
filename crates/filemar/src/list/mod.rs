@@ -60,9 +60,9 @@ pub(crate) use filemar_view::core::ListingStamp;
 pub(crate) use finding::Scope;
 
 use crate::app_state::discovery::Discovery;
+use crate::app_state::settings_store::SettingsStore;
 use crate::list::view_states::ViewStates;
 use crate::network::NetworkMonitor;
-use crate::shared::Shared;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::SortOrder;
 use filemar_fs::listing::{ItemIx, ItemVec};
@@ -168,7 +168,7 @@ impl FileList {
     /// the saved search shown; folder colors and the tag list follow at the next paint (`Annotations::sync`).
     pub(in crate::list) fn sync_settings(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) {
         self.sync_look(views, cx);
-        let s = &Shared::get(cx).settings();
+        let s = SettingsStore::read(cx);
         let mut fx = Effects::NONE;
         if self.core.shown().show_hidden() != s.show_hidden {
             self.core.shown_mut().set_show_hidden(s.show_hidden);

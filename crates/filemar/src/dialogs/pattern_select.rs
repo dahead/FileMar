@@ -2,8 +2,8 @@
 //! selected or deselected. While typing the dialog says how many shown items match; the button names the action and
 //! the count, and stays disabled (with the reason next to the field) while nothing matches.
 
+use crate::app_state::settings_store::SettingsStore;
 use crate::list::FileList;
-use crate::shared::Shared;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_fs::listing::NamePatterns;
 use filemar_i18n::t;
@@ -85,7 +85,7 @@ impl PatternSelect {
 
 impl Render for PatternSelect {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(Shared::get(cx).settings().theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
         let action = if self.select { t("select.select") } else { t("select.deselect") };
         let label = match self.matches {
             Some(n) if n > 0 => format!("{action} ({n})"),

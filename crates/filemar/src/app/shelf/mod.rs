@@ -6,8 +6,8 @@
 use super::Root;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use crate::app::shelf;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
-use crate::shared::Shared;
 use crate::shelf_view::{Mode, ShelfView, ShelfWindow};
 use crate::toolbar::{self, Glyph, Item};
 use filemar_fs::transfer::OpKind;
@@ -183,7 +183,7 @@ impl ShelfPart {
     ) -> Option<AnyElement> {
         let show = self.dragging && !pinned(cx);
         let now = filemar_ui_base::anim::now();
-        let duration = filemar_ui_base::anim::duration(m::MOTION_MOVE, Shared::get(cx).settings());
+        let duration = filemar_ui_base::anim::duration(m::MOTION_MOVE, SettingsStore::read(cx));
         self.zone.set(if show { 1.0 } else { 0.0 }, now, duration);
         let shown = self.zone.get(now, duration);
         if self.zone.is_moving(now, duration) {
@@ -246,7 +246,7 @@ impl ShelfPart {
 
 /// Whether the shelf is pinned as a panel.
 fn pinned(cx: &gpui::App) -> bool {
-    Shared::get(cx).settings().shelf_pinned
+    SettingsStore::read(cx).shelf_pinned
 }
 
 impl ShelfPart {
@@ -404,7 +404,7 @@ impl ShelfPart {
     }
 }
 fn set_pinned(on: bool, cx: &mut gpui::App) {
-    Shared::change_settings(cx, |s| {
+    SettingsStore::change(cx, |s| {
         s.shelf_pinned = on;
     });
     if on {

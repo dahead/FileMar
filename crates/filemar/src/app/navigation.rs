@@ -7,8 +7,8 @@ use super::item_actions::{self, ItemActions};
 use super::nav_pane::NavPane;
 use super::part::{WinCx, WindowRequest};
 use super::workspace;
+use crate::app_state::settings_store::SettingsStore;
 use crate::network::NetworkMonitor;
-use crate::shared::Shared;
 use crate::sidebar::SideAction;
 
 impl NavPane {
@@ -16,7 +16,7 @@ impl NavPane {
     /// actions.
     pub(super) fn act(&mut self, action: SideAction, wcx: &mut WinCx<'_, '_>) {
         let settings = |cx: &mut gpui::App, f: &dyn Fn(&mut filemar_core::settings::Settings)| {
-            Shared::change_settings(cx, |s| {
+            SettingsStore::change(cx, |s| {
                 f(s);
             });
         };
@@ -74,7 +74,7 @@ impl NavPane {
             SideAction::Mount(device) => super::volumes::volume_op(super::volumes::VolumeOp::Mount(device), wcx),
             // A remembered server that is not connected: "Connect to server" with its address and user.
             SideAction::ConnectRemembered(address) => {
-                let servers = &Shared::get(wcx.cx).settings().cloud.servers;
+                let servers = &SettingsStore::read(wcx.cx).cloud.servers;
                 let user = servers.iter().find(|s| s.address == address).map(|s| s.user.clone()).unwrap_or_default();
                 items(wcx, move |i, wcx| i.connect_remembered(address, user, wcx));
             }

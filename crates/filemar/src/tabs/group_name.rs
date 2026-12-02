@@ -2,6 +2,7 @@
 //! focused, Enter confirms) and the group color in one step.
 
 use super::menu::rgb;
+use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::{self, InputEvent, TextInput};
 use filemar_core::folder_colors::{PALETTE, Rgb};
 use filemar_core::session::GroupId;
@@ -78,7 +79,7 @@ impl GroupName {
 
 impl Render for GroupName {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.try_global::<crate::shared::Shared>().map(|s| s.settings().theme).unwrap_or_default();
+        let theme = SettingsStore::try_read(cx).map(|s| s.theme).unwrap_or_default();
         let p = filemar_ui_base::theme::palette(theme, window);
         let label = |text: &'static str| div().mt(px(12.0)).mb(px(4.0)).child(t(text));
         let save = if self.new { t("tabs.create_group") } else { t("common.save") };

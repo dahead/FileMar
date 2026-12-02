@@ -11,9 +11,9 @@ use super::part::{WinCx, WindowRequest};
 use super::transfer_to::OpsDialogs;
 use super::undo::UndoSteps;
 use super::workspace;
+use crate::app_state::settings_store::SettingsStore;
 use crate::list::FileList;
 use crate::ops::{self, Operations};
-use crate::shared::Shared;
 use crate::tag_index::TagIndexService;
 use filemar_core::undo::UndoEntry;
 use filemar_ui_base::theme::Palette;
@@ -157,7 +157,7 @@ impl Transfers {
         }
         if moved {
             let moved = wcx.cx.update_global::<Operations, _>(|ops, _| ops.handover_mut().take_moved());
-            Shared::change_settings_if(wcx.cx, |settings| {
+            SettingsStore::change_if(wcx.cx, |settings| {
                 let colored = !settings.folder_colors.is_empty();
                 for (from, to) in moved.iter().filter(|_| colored) {
                     settings.folder_colors.move_path(from, to);
@@ -212,7 +212,7 @@ impl Transfers {
         let mut renamed = Vec::new();
         renames(&entry, &mut renamed);
         if !renamed.is_empty() {
-            Shared::change_settings_if(wcx.cx, |settings| {
+            SettingsStore::change_if(wcx.cx, |settings| {
                 let colored = !settings.folder_colors.is_empty();
                 for (old, new) in renamed.iter().filter(|_| colored) {
                     settings.folder_colors.move_path(old, new);

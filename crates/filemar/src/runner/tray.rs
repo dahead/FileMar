@@ -3,7 +3,7 @@
 //! the runner's state: GPUI cannot hide a window, so it closes (its shells parked) and opens again.
 
 use super::state::{Inbound, Runner};
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use crate::window_list::Windows;
 use crate::windows;
 use filemar_core::session::WindowSession;
@@ -43,7 +43,7 @@ pub(super) fn create(cx: &mut App) {
 
 /// Shows or removes the tray icon after the setting changed. Windows waiting in the tray come back first.
 pub(super) fn sync(cx: &mut App) {
-    let wanted = Shared::get(cx).settings().tray_icon();
+    let wanted = SettingsStore::read(cx).tray_icon();
     match (wanted, cx.global::<Runner>().has_tray()) {
         (true, false) => create(cx),
         (false, true) => {
@@ -78,7 +78,7 @@ pub(super) fn show_hidden(cx: &mut App) {
 /// on).
 pub(super) fn runs_in_background(cx: &App) -> bool {
     let tray = Runner::try_get(cx).is_some_and(Runner::has_tray);
-    tray && Shared::get(cx).settings().run_in_background
+    tray && SettingsStore::read(cx).run_in_background
 }
 
 /// Window `id` goes into the tray with its state `session` (shells parked); the caller removes the window.

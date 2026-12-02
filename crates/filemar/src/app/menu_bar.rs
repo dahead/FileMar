@@ -12,9 +12,9 @@ use super::command_state::CommandStates;
 use super::menus;
 use super::menus::Menus;
 use super::part::{MenuRequest, WinCx, WindowRequest};
+use crate::app_state::settings_store::SettingsStore;
 use crate::command_menu as fold;
 use crate::commands::{COMMANDS, Cmd, Command, Menu};
-use crate::shared::Shared;
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
 use filemar_ui_base::keys::Key;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
@@ -40,7 +40,7 @@ pub(super) struct MenuBarState {
 
 impl MenuBarState {
     fn visible(&self, cx: &App) -> bool {
-        Shared::get(cx).settings().always_show_menu || self.open
+        SettingsStore::read(cx).always_show_menu || self.open
     }
 
     /// Follows the Alt key; true when Alt was just released after being pressed on its own.
@@ -160,7 +160,7 @@ impl Menus {
 
     /// The bar gives the keyboard back to the file list (and hides unless it is always shown).
     fn leave_bar(&mut self, wcx: &mut WinCx<'_, '_>) {
-        let always = Shared::get(wcx.cx).settings().always_show_menu;
+        let always = SettingsStore::read(wcx.cx).always_show_menu;
         let bar = self.bar_mut();
         bar.keyboard = None;
         bar.menu = None;
@@ -237,7 +237,7 @@ impl Menus {
                 wcx.request(WindowRequest::Notify);
             }
             _ => {
-                let always = Shared::get(wcx.cx).settings().always_show_menu;
+                let always = SettingsStore::read(wcx.cx).always_show_menu;
                 let bar = self.bar_mut();
                 bar.menu = None;
                 if !always {

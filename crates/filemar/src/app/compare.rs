@@ -10,9 +10,9 @@ use super::compare_work::{ContentCache, Job, Progress};
 use super::file_ops;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use super::workspace::{self, Workspace};
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::list::{FileList, ListPane, ListingStamp};
-use crate::shared::Shared;
 use filemar_fs::compare::{CompareOptions, Comparison};
 use filemar_fs::control::Control;
 use filemar_fs::transfer::OpKind;
@@ -72,7 +72,7 @@ impl CompareSession {
     /// How far the compare bar is open (0 … 1), animated towards open while `comparing`.
     pub(super) fn bar_shown(&mut self, comparing: bool, window: &mut Window, cx: &mut Context<Root>) -> f32 {
         let now = filemar_ui_base::anim::now();
-        let duration = filemar_ui_base::anim::duration(m::MOTION_MOVE, Shared::get(cx).settings());
+        let duration = filemar_ui_base::anim::duration(m::MOTION_MOVE, SettingsStore::read(cx));
         self.bar.set(if comparing { 1.0 } else { 0.0 }, now, duration);
         let shown = self.bar.get(now, duration);
         if self.bar.is_moving(now, duration) {
@@ -131,7 +131,7 @@ impl CompareSession {
         let (Some(a), Some(b)) = (list_of(read, left), list_of(read, right)) else { return };
         let tab_id = left;
         self.pair = Some((left, right));
-        let options = Shared::get(cx).settings().compare;
+        let options = SettingsStore::read(cx).compare;
         // Other options make a running comparison (maybe a long byte comparison) pointless; changed items wait for
         // it to end.
         if self.running.as_ref().is_some_and(|r| r.key.3 != options) {
@@ -199,7 +199,7 @@ impl CompareSession {
     /// File operations of this window changed `folders`: the subfolder results below the compared folders are
     /// dropped and the lists compared again (a running comparison may already have read the old state).
     pub(super) fn files_changed(&mut self, folders: &[std::path::PathBuf], read: WinRead<'_>, cx: &mut Context<Root>) {
-        if !Shared::get(cx).settings().compare.subfolders {
+        if !SettingsStore::read(cx).compare.subfolders {
             return;
         }
         let Some((a, b)) = self.compared_lists(read) else { return };
@@ -245,7 +245,7 @@ impl CompareSession {
             self.echo = None;
             return;
         }
-        if !Shared::get(cx).settings().compare_navigate_together {
+        if !SettingsStore::read(cx).compare_navigate_together {
             return;
         }
         let (Some((left, right)), Some((left_id, right_id))) = (self.compared_lists(read), shown_pair(read)) else {

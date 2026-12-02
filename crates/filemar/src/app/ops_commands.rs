@@ -7,9 +7,9 @@ use super::Root;
 use super::file_ops;
 use super::file_ops::Transfers;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, NO_FOLDER_COLOR};
 use crate::ops::{self, JobSpec, clip::CutMark};
-use crate::shared::Shared;
 use filemar_core::folder_colors::PALETTE;
 use filemar_fs::archive::{self, ArchiveFormat};
 use filemar_fs::transfer::{ConflictPolicy, OpKind};
@@ -110,7 +110,7 @@ fn set_folder_color(read: WinRead<'_>, index: u8, cx: &mut App) {
     let Some(targets) = read.targets(cx) else { return };
     let folders = targets.folder_paths();
     let color = (index != NO_FOLDER_COLOR).then(|| PALETTE[index as usize % PALETTE.len()].1);
-    Shared::change_settings(cx, |shared| {
+    SettingsStore::change(cx, |shared| {
         for path in &folders {
             shared.folder_colors.set(path, color);
         }

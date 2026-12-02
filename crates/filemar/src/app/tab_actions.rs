@@ -11,7 +11,7 @@ use super::part::{WinCx, WindowRequest};
 use super::window_link;
 use super::window_link::WindowLink;
 use super::workspace;
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use crate::tabs::group_name::{GroupName, GroupNameEvent};
 use crate::tabs::menu::BarAction;
 use filemar_core::session::GroupId;
@@ -58,7 +58,7 @@ impl Root {
             BarAction::NameGroup { group, new } => {
                 self.with_part(frame::at, window, cx, |f, wcx| f.name_group(group, new, wcx))
             }
-            BarAction::FolderColor { path, color } => Shared::change_settings(cx, |s| {
+            BarAction::FolderColor { path, color } => SettingsStore::change(cx, |s| {
                 s.folder_colors.set(&path, color);
             }),
         }

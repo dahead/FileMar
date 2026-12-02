@@ -4,7 +4,7 @@
 use super::Root;
 use super::dialog;
 use super::nav_pane;
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use crate::sidebar::{Section, SideAction, Sidebar};
 use crate::widgets::menu::MenuEntry;
 use filemar_i18n::t;
@@ -20,7 +20,7 @@ pub(super) fn section_menu(sidebar: &Sidebar, section: Section, cx: &mut Context
                 .update(cx, |root, cx| root.with_part(nav_pane::at, window, cx, |p, wcx| p.act(action.clone(), wcx)));
         }
     };
-    let layout = &Shared::get(cx).settings().sidebar_sections;
+    let layout = &SettingsStore::read(cx).sidebar_sections;
     let title = t(section.title());
     let shown = |s| sidebar.has_section(s);
     let mut entries = vec![
@@ -65,8 +65,8 @@ pub(super) fn section_menu(sidebar: &Sidebar, section: Section, cx: &mut Context
 /// Sections ▸: every section with a check mark – the way back for hidden ones.
 fn sections_submenu(cx: &mut Context<Root>) -> MenuEntry {
     let weak = cx.weak_entity();
-    let shared = Shared::get(cx);
-    let layout = &shared.settings().sidebar_sections;
+    let settings = SettingsStore::read(cx);
+    let layout = &settings.sidebar_sections;
     let sections: Vec<MenuEntry> = layout
         .ordered()
         .into_iter()

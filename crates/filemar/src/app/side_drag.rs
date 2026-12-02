@@ -5,7 +5,7 @@
 //! do the same without a mouse (favorites left out of the pane are skipped).
 
 use super::Root;
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use crate::sidebar::{Entry, Row, Section, Sidebar};
 use crate::widgets::drag::DragLabel;
 use crate::widgets::menu::MenuEntry;
@@ -48,8 +48,7 @@ pub(super) fn reorder_index(row: &Row, cx: &App) -> Option<usize> {
     if row.sub {
         return None;
     }
-    let shared = Shared::get(cx);
-    let settings = &shared.settings();
+    let settings = SettingsStore::read(cx);
     match row.section {
         Section::Favorites => {
             let (case, path) = (filemar_platform::current().path_case(), row.path.to_string_lossy());
@@ -91,19 +90,19 @@ pub(super) fn draggable_header(
     p: &'static Palette,
     cx: &mut Context<Root>,
 ) -> Stateful<Div> {
-    let position = Shared::get(cx).settings().sidebar_sections.position(section);
+    let position = SettingsStore::read(cx).sidebar_sections.position(section);
     let name = SharedString::from(t(section.title()));
     el.on_drag(HeaderDrag { section, position }, move |_, _, _, cx| cx.new(|_| DragLabel { name: name.clone(), p }))
         .drag_over::<HeaderDrag>(move |style, drag, _, _| landing(style, true, drag.position, position, p))
         .on_drop(cx.listener(move |_, drag: &HeaderDrag, _, cx| {
-            Shared::change_settings_if(cx, |s| s.sidebar_sections.move_to(drag.section, section));
+            SettingsStore::change_if(cx, |s| s.sidebar_sections.move_to(drag.section, section));
             cx.refresh_windows();
         }))
 }
 
 /// Moves the entry at `from` of the list behind `section` to `to` (drag and drop, Move up / Move down).
 fn move_side_row(section: Section, from: usize, to: usize, cx: &mut App) {
-    let moved = Shared::change_settings_if(cx, |settings| match section {
+    let moved = SettingsStore::change_if(cx, |settings| match section {
         Section::Favorites => move_entry(&mut settings.favorites, from, to),
         Section::Tags => settings.tags.as_mut().is_some_and(|tags| move_entry(tags, from, to)),
         Section::SavedSearches => move_entry(&mut settings.saved_searches, from, to),

@@ -8,10 +8,10 @@ use super::dialog;
 use super::part::{MenuRequest, WinCx, WindowRequest};
 use super::search_ui;
 use super::search_ui::SearchUi;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::find;
 use crate::list::Scope;
-use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{Tooltip, pen};
 use filemar_i18n::t;
@@ -28,7 +28,7 @@ impl SearchUi {
         let list = wcx.read.active_list()?;
         let pane = wcx.read.active_pane()?;
         let (window, cx) = (&mut *wcx.window, &mut *wcx.cx);
-        let p = filemar_ui_base::theme::palette(Shared::get(cx).settings().theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
         let (text, scope, recursive, running, saved) = {
             let l = list.read(cx);
             (

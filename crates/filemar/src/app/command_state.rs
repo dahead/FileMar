@@ -4,8 +4,8 @@
 
 use super::Root;
 use super::part::WinRead;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
-use crate::shared::Shared;
 use crate::tabs::Tabs;
 use crate::widgets::menu::MenuEntry;
 use gpui::{App, Context, Entity, Window};
@@ -85,7 +85,7 @@ impl Root {
     /// the part that owns `cmd` answers.
     pub(crate) fn command_checked(&self, cmd: Cmd, window: &Window, cx: &App) -> Option<bool> {
         if let crate::commands::Kind::Toggle(toggle) = Command::get(cmd).kind {
-            return Some((toggle.get)(Shared::get(cx).settings()));
+            return Some((toggle.get)(SettingsStore::read(cx)));
         }
         let (part, read) = super::commands::target(self, crate::commands::owner(cmd));
         part.checked(cmd, read, cx).or_else(|| match cmd {

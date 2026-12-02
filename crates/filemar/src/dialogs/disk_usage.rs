@@ -4,7 +4,7 @@
 
 use super::base::pump;
 use super::treemap::{self, MapLayout};
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{self, link};
 use crate::widgets::{button, modal, primary_button};
 use filemar_fs::control::Control;
@@ -247,7 +247,7 @@ fn tooltip_box(text: String, at: Point<Pixels>, p: &Palette) -> Div {
 
 impl Render for DiskUsage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(Shared::get(cx).settings().theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
         let screen = window.viewport_size();
         let width = (f32::from(screen.width) - 80.0).min(1100.0);
         let height = (f32::from(screen.height) - 120.0).min(760.0);

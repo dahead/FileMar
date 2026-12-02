@@ -6,9 +6,9 @@
 
 pub(crate) mod chips;
 
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::list::{FileList, Scope, ShownList};
-use crate::shared::Shared;
 use crate::widgets::pen;
 use crate::widgets::{InputEvent, TextInput};
 use filemar_i18n::t;
@@ -166,7 +166,7 @@ impl FindUi {
     /// Opens (`wanted`) or closes the filter with its chips and returns how far it is open (0 … 1, animated).
     pub(crate) fn animate_bar(&mut self, wanted: bool, window: &mut Window, cx: &mut App) -> f32 {
         let now = filemar_ui_base::anim::now();
-        let duration = filemar_ui_base::anim::duration(m::MOTION_MOVE, Shared::get(cx).settings());
+        let duration = filemar_ui_base::anim::duration(m::MOTION_MOVE, SettingsStore::read(cx));
         self.bar.set(if wanted { 1.0 } else { 0.0 }, now, duration);
         let shown = self.bar.get(now, duration);
         if self.bar.is_moving(now, duration) {

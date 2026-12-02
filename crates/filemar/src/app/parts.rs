@@ -16,8 +16,8 @@ use super::search_ui;
 use super::search_ui::SearchUi;
 use super::status_bar;
 use super::workspace;
+use crate::app_state::settings_store::SettingsStore;
 use crate::list::ListPane;
-use crate::shared::Shared;
 use filemar_ui_base::theme::{self, metrics as m};
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, StyleRefinement,
@@ -44,7 +44,7 @@ impl Render for Part {
         let kind = self.kind;
         let Some(root) = self.root.upgrade() else { return div().into_any_element() };
         root.update(cx, |root, cx| {
-            let p = theme::palette(Shared::get(cx).settings().theme, window);
+            let p = theme::palette(SettingsStore::read(cx).theme, window);
             match kind {
                 Kind::TitleBar => {
                     // The workspace's tab bar inside the frame's title bar.
@@ -71,7 +71,7 @@ impl Render for Part {
                 Kind::StatusBar => {
                     // The status part's bar with what other parts show in it, the window's move handle and grip.
                     let sidebar =
-                        if Shared::get(cx).settings().show_sidebar { root.panes.pane().sidebar_width() } else { 0.0 };
+                        if SettingsStore::read(cx).show_sidebar { root.panes.pane().sidebar_width() } else { 0.0 };
                     let (message, ops) = (root.transfers.message_element(p), super::ops_view::ops_status(p, cx));
                     let row = root.workspace.split.row_width();
                     let inputs = super::status_bar::StatusInputs { sidebar, row, message, ops };

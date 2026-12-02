@@ -3,10 +3,10 @@
 
 use super::dialog::SettingsDialog;
 use super::parts::fields::Sliders;
-use super::rows::{Rows, update_settings};
+use super::rows::Rows;
 use crate::app_state::discovery::Discovery;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
-use crate::shared::Shared;
 use crate::widgets::slider::{Slider, SliderEvent};
 use crate::widgets::{Tooltip, button, checkbox};
 use filemar_core::settings::{Column, Settings};
@@ -26,13 +26,13 @@ fn sliders(s: &Settings, cx: &mut Context<SettingsDialog>) -> Sliders {
     let a = cx.subscribe(&large_icons, |_, _, e: &SliderEvent, cx| {
         if let SliderEvent::Committed(v) = e {
             let v = *v as u32;
-            update_settings(cx, |s| s.large_icon_size = v);
+            SettingsStore::update(cx, |s| s.large_icon_size = v);
         }
     });
     let b = cx.subscribe(&scroll_lines, |_, _, e: &SliderEvent, cx| {
         if let SliderEvent::Committed(v) = e {
             let v = *v as u32;
-            update_settings(cx, |s| s.scroll_lines = v);
+            SettingsStore::update(cx, |s| s.scroll_lines = v);
         }
     });
     Sliders::new(large_icons, scroll_lines, [a, b])
@@ -77,9 +77,12 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
         let label = filemar_i18n::tn!("prefs.forget_views_folders", s.saved_views.len());
         if r.visible(&[&label, t("prefs.default_view")]) {
             let p = r.p();
-            r.add(div().flex().child(
-                button("forget-views", label, p).on_click(|_, _, cx| update_settings(cx, |s| s.saved_views.clear())),
-            ));
+            r.add(
+                div().flex().child(
+                    button("forget-views", label, p)
+                        .on_click(|_, _, cx| SettingsStore::update(cx, |s| s.saved_views.clear())),
+                ),
+            );
             r.end_row();
         }
     }
@@ -172,7 +175,7 @@ fn columns(r: &mut Rows, s: &Settings) {
             check.passive().opacity(0.5).tooltip(Tooltip::text(t("prefs.name_always_shown")))
         } else {
             check.on_click(move |_, _, cx| {
-                update_settings(cx, |s| {
+                SettingsStore::update(cx, |s| {
                     if on {
                         s.columns.retain(|&c| c != column);
                     } else if !s.columns.contains(&column) {
@@ -229,7 +232,7 @@ fn column_label(c: Column) -> &'static str {
 
 pub(crate) fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.default_shell"));
-    let shells = Discovery::get(cx).shell_list(&Shared::get(cx).settings().custom_shells).unwrap_or_default();
+    let shells = Discovery::get(cx).shell_list(&SettingsStore::read(cx).custom_shells).unwrap_or_default();
     if shells.is_empty() {
         if r.visible(&[t("common.default_shell")]) {
             let p = r.p();

@@ -8,9 +8,9 @@ use super::nav_pane;
 use super::navigator;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use super::title_bar::Caption;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::glyphs::{self, Glyph};
-use crate::shared::Shared;
 use crate::tabs::group_name::GroupName;
 use crate::widgets::Tooltip;
 use crate::window_list;
@@ -276,7 +276,7 @@ impl Frame {
     /// The border around the window in the active tab's folder color (the divider color without one). Where the
     /// system draws the border (Windows 11) it gets the color instead (the system's own without a folder color).
     pub(super) fn border(&mut self, p: &Palette, wcx: &mut WinCx<'_, '_>) -> Option<AnyElement> {
-        let settings = &Shared::get(wcx.cx).settings();
+        let settings = SettingsStore::read(wcx.cx);
         let color = if settings.folder_colors.is_empty() {
             None
         } else {

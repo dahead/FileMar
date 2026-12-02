@@ -9,13 +9,13 @@ use super::dialog::{Ask, Kind};
 use super::file_ops;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use super::workspace;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::dialogs::batch_rename::{BatchRename, RenameOutcome};
 use crate::dialogs::disk_usage::{DiskUsage, UsageAction};
 use crate::dialogs::pattern_select::{PatternEvent, PatternSelect};
 use crate::dialogs::{DialogEvent, Properties};
 use crate::list::{FileList, FolderViewState, ListPane};
-use crate::shared::Shared;
 use filemar_core::copy_path::{PathFormat, PathStyle, format_paths};
 use filemar_core::navigation::{Favorite, Favorites as _};
 use filemar_core::settings::ModeId;
@@ -42,7 +42,7 @@ impl ActiveList {
         if paths.is_empty() {
             return;
         }
-        let algorithm = Shared::get(wcx.cx).settings().hash_algorithm;
+        let algorithm = SettingsStore::read(wcx.cx).hash_algorithm;
         let dialog = wcx.cx.new(|cx| Properties::new(paths, volumes, algorithm, cx));
         let close =
             |_: &mut ActiveList, _: &DialogEvent, wcx: &mut WinCx<'_, '_>| wcx.request(WindowRequest::CloseDialog);
@@ -146,7 +146,7 @@ impl ActiveList {
     /// Adds the files and folders an item command acts on to the favorites (`add`) or removes them.
     fn favorite_selection(add: bool, wcx: &mut WinCx<'_, '_>) {
         let Some(targets) = wcx.read.targets(wcx.cx) else { return };
-        Shared::change_settings(wcx.cx, |s| {
+        SettingsStore::change(wcx.cx, |s| {
             let case = filemar_platform::current().path_case();
             for target in &targets.items {
                 let (list, path) = (&mut s.favorites, target.path.to_string_lossy());
@@ -196,7 +196,7 @@ impl CommandTarget for ActiveList {
             Cmd::AddToFavorites | Cmd::RemoveFromFavorites => Self::favorite_selection(cmd == Cmd::AddToFavorites, wcx),
             Cmd::ToggleFavorite => {
                 let path = wcx.read.tabs().strip().active_tab().path().to_string_lossy().into_owned();
-                Shared::change_settings(wcx.cx, |s| {
+                SettingsStore::change(wcx.cx, |s| {
                     let case = filemar_platform::current().path_case();
                     if !s.favorites.remove_path(&path, case) {
                         s.favorites.add(Favorite::new(&path, false), case);
@@ -236,7 +236,7 @@ impl CommandTarget for ActiveList {
     }
 
     fn checked(&self, cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
-        let s = &Shared::get(cx).settings();
+        let s = SettingsStore::read(cx);
         let list = read.active_list();
         match cmd {
             Cmd::FolderPlacement(placement) => Some(s.folder_placement == placement),
@@ -268,11 +268,11 @@ fn run_list_command(cmd: Cmd, pane: Option<Entity<ListPane>>, cx: &mut App) {
             }
         }
         // Every list sorts again before the next frame (`FileList::sync_settings`).
-        Cmd::FolderPlacement(placement) => Shared::change_settings(cx, |s| {
+        Cmd::FolderPlacement(placement) => SettingsStore::change(cx, |s| {
             s.folder_placement = placement;
         }),
         // Comparing again with the new options happens before the next frame (`sync_compare`).
-        Cmd::CompareMode(mode) => Shared::change_settings(cx, |s| {
+        Cmd::CompareMode(mode) => SettingsStore::change(cx, |s| {
             s.compare.mode = mode;
         }),
         Cmd::SortBy(_) | Cmd::SortDescending(_) => {
@@ -301,7 +301,7 @@ fn run_list_command(cmd: Cmd, pane: Option<Entity<ListPane>>, cx: &mut App) {
 pub(super) fn sort_of(list: Option<&Entity<FileList>>, cx: &App) -> SortOrder {
     match list {
         Some(list) => list.read(cx).sort(),
-        None => Shared::get(cx).settings().sort,
+        None => SettingsStore::read(cx).sort,
     }
 }
 
@@ -309,7 +309,7 @@ pub(super) fn sort_of(list: Option<&Entity<FileList>>, cx: &App) -> SortOrder {
 pub(super) fn group_by_of(list: Option<&Entity<FileList>>, cx: &App) -> GroupBy {
     match list {
         Some(list) => list.read(cx).group_by(),
-        None => Shared::get(cx).settings().group_by,
+        None => SettingsStore::read(cx).group_by,
     }
 }
 

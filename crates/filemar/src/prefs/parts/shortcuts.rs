@@ -1,8 +1,9 @@
 //! The shortcut recorder of the keyboard shortcuts page: which command records its keys, the shortcut another command
 //! already has (taken over or kept), and why the last keys were refused.
 
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command, keymap};
-use crate::shared::update_settings;
+
 use filemar_i18n::{t, tf};
 use filemar_ui_base::keys::{Key, KeyboardShortcut};
 use gpui::{App, Keystroke};
@@ -108,7 +109,7 @@ impl Editor {
 /// the keymap, so the next recording already checks against the change.
 pub(crate) fn assign(cx: &mut App, cmd: Cmd, shortcut: Option<KeyboardShortcut>) {
     let id = keymap::id(cmd);
-    update_settings(cx, |s| {
+    SettingsStore::update(cx, |s| {
         if shortcut == Command::get(cmd).default_shortcut {
             s.shortcuts.remove(&id);
         } else {

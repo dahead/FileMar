@@ -6,9 +6,9 @@ use super::part::{MenuRequest, WinCx, WindowRequest};
 use super::tab_views::TabViews;
 use super::workspace;
 use crate::app_state::discovery::Discovery;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::commands::keymap;
-use crate::shared::Shared;
 use crate::tabs::Tabs;
 use crate::terminal::area::{AreaAction, MenuKind};
 use crate::terminal::tab::TabTerminals;
@@ -162,7 +162,7 @@ impl<'a> Shells<'a> {
     /// Opens a shell (`shell`: id, `None`: the default one) in the active tab's terminals, or in a new shell tab.
     pub(super) fn open_shell(&mut self, shell: Option<&str>, as_tab: bool, wcx: &mut WinCx<'_, '_>) {
         let dir = self.shell_folder();
-        let settings = &Shared::get(wcx.cx).settings();
+        let settings = SettingsStore::read(wcx.cx);
         let (default, below) = (settings.default_shell.clone(), settings.terminal_below);
         let session = TermSession::create(shell.unwrap_or(&default), dir, wcx.cx);
         watch_session(&session, wcx);
@@ -246,7 +246,7 @@ impl<'a> Shells<'a> {
     /// Check marks of the Shell commands (`None` for other commands).
     pub(super) fn command_checked(tabs: &Tabs, cmd: Cmd, cx: &App) -> Option<bool> {
         let terms = tabs.strip().active_tab().terms();
-        let s = &Shared::get(cx).settings();
+        let s = SettingsStore::read(cx);
         match cmd {
             Cmd::ToggleShell => Some(terms.visible()),
             Cmd::ShellsBelow => Some(if terms.sessions().is_empty() { s.terminal_below } else { terms.below() }),
@@ -281,7 +281,7 @@ impl<'a> Shells<'a> {
                 wcx.request(WindowRequest::FocusList);
             }
             AreaAction::ToggleBelow | AreaAction::Below(_) => {
-                let below = Shared::change_settings(wcx.cx, |s| {
+                let below = SettingsStore::change(wcx.cx, |s| {
                     let now = if terms.sessions().is_empty() { s.terminal_below } else { terms.below() };
                     s.terminal_below = match action {
                         AreaAction::Below(below) => below,
@@ -440,9 +440,8 @@ impl<'a> Shells<'a> {
                 })
                 .collect(),
             MenuKind::Shells => {
-                let shells = Discovery::get(wcx.cx)
-                    .shell_list(&Shared::get(wcx.cx).settings().custom_shells)
-                    .unwrap_or_default();
+                let shells =
+                    Discovery::get(wcx.cx).shell_list(&SettingsStore::read(wcx.cx).custom_shells).unwrap_or_default();
                 let entity = wcx.cx.entity();
                 shells
                     .into_iter()
@@ -468,9 +467,9 @@ impl<'a> Shells<'a> {
 
 /// The default shell as another user (Windows asks for the account; it opens in a console of its own).
 fn shell_as_other_user(cx: &App) {
-    let shared = Shared::get(cx);
-    let Some(shells) = Discovery::get(cx).shell_list(&shared.settings().custom_shells) else { return };
-    let Some(shell) = filemar_core::launch::find_shell(&shells, &shared.settings().default_shell) else { return };
+    let settings = SettingsStore::read(cx);
+    let Some(shells) = Discovery::get(cx).shell_list(&settings.custom_shells) else { return };
+    let Some(shell) = filemar_core::launch::find_shell(&shells, &settings.default_shell) else { return };
     // A shell program the system has installed.
     let (platform, exe) = (filemar_platform::current(), shell.program.clone());
     let request = LaunchRequest {

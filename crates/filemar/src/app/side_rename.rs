@@ -9,7 +9,7 @@ use super::file_ops;
 use super::nav_pane;
 use super::nav_pane::NavPane;
 use super::part::{WinCx, WindowRequest};
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use crate::sidebar::{Row, Section};
 use crate::widgets::{self, InputEvent, TextInput};
 use filemar_core::tags;
@@ -62,7 +62,7 @@ pub(super) fn side_item_movable(row: &Row) -> bool {
 /// What renaming `row` would change and its current name; `None` for rows that cannot be renamed.
 fn rename_target(row: &Row, cx: &App) -> Option<(Target, String)> {
     if row.saved_search {
-        let search = search::saved_by_name(&Shared::get(cx).settings().saved_searches, &row.name)?;
+        let search = search::saved_by_name(&SettingsStore::read(cx).saved_searches, &row.name)?;
         return Some((Target::Search(search.id.clone()), search.name.clone()));
     }
     if row.tag.is_some() {
@@ -158,7 +158,7 @@ impl NavPane {
     fn check_rename(&mut self, wcx: &mut WinCx<'_, '_>) {
         let Some(r) = &self.side_rename else { return };
         let text = r.input.read(wcx.cx).text();
-        let shared = Shared::get(wcx.cx);
+        let settings = SettingsStore::read(wcx.cx);
         let problem = match &r.target {
             Target::Item(_) => {
                 let rules = filemar_platform::current().name_rules();
@@ -166,12 +166,12 @@ impl NavPane {
             }
             Target::Tag(old) => {
                 let name = text.trim();
-                let taken = name != old && shared.settings().tags.iter().flatten().any(|d| d.name == name);
+                let taken = name != old && settings.tags.iter().flatten().any(|d| d.name == name);
                 let id = tags::invalid_name(name).or(taken.then_some(filemar_i18n::tr_mark!("tags.name_taken")));
                 id.map(t)
             }
             Target::Search(id) => {
-                let list = &shared.settings().saved_searches;
+                let list = &settings.saved_searches;
                 let taken = search::saved_name_taken(list, text, id);
                 taken.then(|| t("saved_search.name_taken"))
             }
@@ -275,13 +275,13 @@ fn apply_rename(target: Target, original: &str, text: &str, wcx: &mut WinCx<'_, 
     }
     match target {
         Target::Search(id) => {
-            let found = search::saved_by_id(&Shared::get(wcx.cx).settings().saved_searches, &id).cloned();
+            let found = search::saved_by_id(&SettingsStore::read(wcx.cx).saved_searches, &id).cloned();
             if let Some(search) = found {
                 super::saved_searches::store_search(SavedSearch { name: name.to_owned(), ..search }, true, wcx);
             }
         }
         Target::Tag(old) => {
-            let defs = &Shared::get(wcx.cx).settings().tags;
+            let defs = &SettingsStore::read(wcx.cx).tags;
             let color = defs.iter().flatten().find(|d| d.name == old).map_or_else(tags::gray, |d| d.color);
             super::tagging::tag_edited(Some(&old), name, color, wcx);
         }

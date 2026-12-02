@@ -5,7 +5,7 @@
 
 use super::{Root, ShelfPart};
 use crate::app::part::WinCx;
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, Context, IntoElement, ParentElement as _, Pixels, Point, Styled as _, Window, div, img,
@@ -43,7 +43,7 @@ impl ShelfPart {
         count: usize,
         wcx: &mut WinCx<'_, '_>,
     ) -> bool {
-        let settings = Shared::get(wcx.cx).settings();
+        let settings = SettingsStore::read(wcx.cx);
         if filemar_ui_base::anim::transitions_off(settings) {
             return false;
         }

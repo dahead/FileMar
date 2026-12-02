@@ -5,9 +5,9 @@
 use super::dialog::Ask;
 use super::file_ops;
 use super::part::{WinCx, WinRead, WindowRequest};
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::dialogs::confirm::Confirm;
-use crate::shared::Shared;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use gpui::{App, AppContext as _};
@@ -60,7 +60,7 @@ pub(super) fn enabled(cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
 /// Deletes `n` selected trash items (`None`: empties the trash) for good, after asking unless the setting
 /// "Confirm before deleting permanently" is off.
 pub(super) fn confirm_purge(n: Option<usize>, wcx: &mut WinCx<'_, '_>) {
-    if !Shared::get(wcx.cx).settings().confirm_delete_permanently {
+    if !SettingsStore::read(wcx.cx).confirm_delete_permanently {
         purge(n, wcx.read, wcx.cx);
         return;
     }

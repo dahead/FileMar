@@ -8,9 +8,9 @@ use super::Root;
 use super::compare;
 use super::compare::CompareSession;
 use super::part::{MenuRequest, WinCx, WindowRequest};
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::list::{CompareShow, FILTER_MARKS};
-use crate::shared::Shared;
 use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::Tooltip;
 use filemar_fs::compare::{CompareCounts, CompareMark, CompareMode};
@@ -115,7 +115,7 @@ impl CompareSession {
 
 /// The compare mode with a chevron; its menu is the options of View → Compare ▸.
 fn mode_chip(p: &'static Palette, cx: &mut Context<Root>) -> impl IntoElement {
-    let options = Shared::get(cx).settings().compare;
+    let options = SettingsStore::read(cx).compare;
     let mode = crate::commands::Command::get(Cmd::CompareMode(options.mode)).text();
     super::chips::chip_frame(
         "compare_mode",

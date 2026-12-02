@@ -5,8 +5,8 @@
 //! keeps the list's look aside and takes it back when it leaves the preset.
 
 use super::{FileList, ListEvent};
+use crate::app_state::settings_store::SettingsStore;
 use crate::list::view_states::ViewStates;
-use crate::shared::Shared;
 use filemar_core::folder_view::{CLASSIC, ClassicLook, Look};
 use filemar_core::settings::{Column, ModeId};
 use filemar_core::view_sections::ViewSections;
@@ -112,10 +112,9 @@ impl FileList {
         if let Some(own) = self.look.aside.take() {
             view = self.take_look(own);
         }
-        let shared = Shared::get(cx);
-        self.look.seen_version = shared.settings_version();
-        self.look.saved =
-            shared.settings().saved_look(self.core.folder(), filemar_platform::current().path_case()).cloned();
+        let settings = SettingsStore::read(cx);
+        self.look.seen_version = SettingsStore::version(cx);
+        self.look.saved = settings.saved_look(self.core.folder(), filemar_platform::current().path_case()).cloned();
         match self.look.saved.clone() {
             Some(look) => {
                 let saved = self.take_look(look);
@@ -136,12 +135,12 @@ impl FileList {
     /// Follows the settings after a change (here, in another list, in the settings window): a look saved for the
     /// shown folder elsewhere is taken; a forgotten one leaves the list as it is.
     pub(super) fn sync_look(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) {
-        let shared = Shared::get(cx);
-        if self.look.fixed || self.look.seen_version == shared.settings_version() {
+        let settings = SettingsStore::read(cx);
+        if self.look.fixed || self.look.seen_version == SettingsStore::version(cx) {
             return;
         }
-        self.look.seen_version = shared.settings_version();
-        let saved = shared.settings().saved_look(self.core.folder(), filemar_platform::current().path_case());
+        self.look.seen_version = SettingsStore::version(cx);
+        let saved = settings.saved_look(self.core.folder(), filemar_platform::current().path_case());
         if saved == self.look.saved.as_ref() {
             return;
         }
@@ -201,7 +200,7 @@ impl FileList {
         let mut look = before.clone();
         change(&mut look);
         if look.view != before.view && CLASSIC.get(&look.views).zoom == CLASSIC.get(&before.views).zoom {
-            let zoom = Shared::get(cx).settings().icon_size(look.view);
+            let zoom = SettingsStore::read(cx).icon_size(look.view);
             CLASSIC.change(&mut look.views, |c| c.zoom = zoom);
         }
         if look == before {
@@ -242,7 +241,7 @@ impl FileList {
         let (folder, case, look) =
             (self.core.folder().to_path_buf(), filemar_platform::current().path_case(), self.current_look());
         self.look.saved = Some(look.clone());
-        Shared::change_settings(cx, |s| {
+        SettingsStore::change(cx, |s| {
             s.save_look(&folder, case, look);
         });
         cx.notify();
@@ -255,7 +254,7 @@ impl FileList {
         }
         let (folder, case) = (self.core.folder().to_path_buf(), filemar_platform::current().path_case());
         self.look.saved = None;
-        Shared::change_settings_if(cx, |s| s.forget_look(&folder, case));
+        SettingsStore::change_if(cx, |s| s.forget_look(&folder, case));
         cx.notify();
     }
 

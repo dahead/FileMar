@@ -11,8 +11,8 @@ use super::menus;
 use super::menus::Menus;
 use super::part::{MenuRequest, WinCx, WinRead, WindowRequest};
 use super::workspace;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command, Menu};
-use crate::shared::Shared;
 use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
 use filemar_fs::compare::CompareMode;
@@ -391,7 +391,7 @@ fn folder_view_button(read: WinRead<'_>, p: &Palette, cx: &mut Context<Root>) ->
 
 /// Custom commands shown as buttons: index, name, program and whether the command applies to the selection.
 fn custom_buttons(read: WinRead<'_>, cx: &gpui::App) -> Vec<(usize, String, String, bool)> {
-    let commands = &Shared::get(cx).settings().custom_commands;
+    let commands = &SettingsStore::read(cx).custom_commands;
     commands
         .iter()
         .enumerate()

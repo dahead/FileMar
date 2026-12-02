@@ -1,8 +1,8 @@
 //! The settings window (Tools → Settings, Ctrl+,): pages on the left, a search box across all pages, changes take
 //! effect at once (no OK/Cancel – every setting shows its state and can be switched back). F1 opens it on the
 //! keyboard shortcuts page, Help → About on the about page, Help → Check for updates on the updates page. A modal
-//! dialog of the window; changes go through the `Shared` global, so every window (theme, language, keymap) follows
-//! at once.
+//! dialog of the window; changes go through the `SettingsStore` global, so every window (theme, language, keymap)
+//! follows at once.
 
 mod about;
 mod backup;

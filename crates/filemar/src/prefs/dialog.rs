@@ -7,7 +7,8 @@ use super::page::Page;
 use super::parts::Parts;
 use super::parts::os_switch::OsSwitches;
 use super::typed::{TYPING_PAUSE, TypedEdits};
-use crate::shared::{Shared, update_settings};
+use crate::app_state::settings_store::SettingsStore;
+
 use crate::widgets::dropdown::{DropdownSlot, OpenMenu};
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::settings::Settings;
@@ -77,7 +78,7 @@ impl SettingsDialog {
             _ => {}
         });
         // Settings changed elsewhere (menus, another window, an import) show at once.
-        let observe = cx.observe_global::<Shared>(|_, cx| cx.notify());
+        let observe = cx.observe_global::<SettingsStore>(|_, cx| cx.notify());
         // What was typed last is not lost when the window closes before the pause.
         let release = cx.on_release(|d, cx| d.flush_typed(cx));
         let parts = Parts {
@@ -183,7 +184,7 @@ impl SettingsDialog {
         self.parts.shortcuts.recording()
     }
 
-    /// A change typed into a settings field: applied with [`update_settings`] once typing pauses (or the settings
+    /// A change typed into a settings field: applied with [`SettingsStore::update`] once typing pauses (or the settings
     /// window closes), not for every keystroke – each application saves and redraws every window.
     pub(crate) fn change_typed(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Settings) + 'static) {
         let flush = cx.spawn(async move |this, cx| {
@@ -197,7 +198,7 @@ impl SettingsDialog {
     pub(crate) fn flush_typed(&mut self, cx: &mut App) {
         let changes = self.typed.take();
         if !changes.is_empty() {
-            update_settings(cx, |s| changes.into_iter().for_each(|f| f(s)));
+            SettingsStore::update(cx, |s| changes.into_iter().for_each(|f| f(s)));
         }
     }
 

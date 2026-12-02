@@ -20,8 +20,8 @@ use super::shelf;
 use super::status_bar;
 use super::window_link;
 use super::workspace;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command, Kind, Owner};
-use crate::shared::Shared;
 use gpui::{Context, Window};
 
 /// The part that owns commands of `owner`, for reading its state, with what it may read of the window.
@@ -96,7 +96,7 @@ impl Root {
         if run_rule(self, cmd, window, cx) {
         } else if let Kind::Toggle(toggle) = Command::get(cmd).kind {
             // Every window and list follows the settings.
-            Shared::change_settings(cx, toggle.flip);
+            SettingsStore::change(cx, toggle.flip);
         } else {
             let owner = crate::commands::owner(cmd);
             self.with_part(target_mut(owner), window, cx, |part, wcx| part.run(cmd, wcx));

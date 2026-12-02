@@ -4,9 +4,10 @@
 
 use super::dialog::SettingsDialog;
 use super::parts::os_switch::OsSwitch;
-use super::rows::{Rows, update_settings};
+use super::rows::Rows;
 use super::theme_card::theme_card;
 use crate::app_state::discovery::Discovery;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::widgets::controls::switch;
 use filemar_core::settings::{AddressBar, NewTabPosition, ReduceMotion, Settings, Theme};
@@ -80,7 +81,7 @@ pub(crate) fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDi
         let mut cards = div().flex().flex_wrap().gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S));
         for (&th, name) in THEMES.iter().zip(&names) {
             cards = cards.child(theme_card(th, name, s.theme == th, p).on_click(move |_, _, cx| {
-                update_settings(cx, |s| s.theme = th);
+                SettingsStore::update(cx, |s| s.theme = th);
             }));
         }
         r.add(cards);

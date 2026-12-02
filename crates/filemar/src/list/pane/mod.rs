@@ -17,7 +17,7 @@ mod make;
 use super::FileList;
 use super::show::{Overlays, Tip};
 use super::view_states::ViewStates;
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::{self, Tooltip};
 use filemar_ui_base::geom::Rect;
 use filemar_ui_base::theme::{self, metrics as m};
@@ -74,7 +74,7 @@ impl ListPane {
 
 impl Render for ListPane {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = theme::palette(Shared::get(cx).settings().theme, window);
+        let p = theme::palette(SettingsStore::read(cx).theme, window);
         let Overlays { origin, focus, tip, rename } =
             self.with_list(cx, |l, views, cx| l.overlays(views, p, window, cx));
         let root = div()

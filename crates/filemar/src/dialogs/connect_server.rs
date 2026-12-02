@@ -7,7 +7,7 @@
 //! On success the window shows the share. filemar never stores the password: it goes to the system for this one
 //! call; "Remember" keeps the address and user (Windows with a drive letter: a persistent connection).
 
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::dropdown::{DropdownSlot, choice_entries, dropdown};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_fs::server::ServerAddress;
@@ -233,7 +233,7 @@ fn supported(schemes: &[filemar_fs::server::Scheme]) -> String {
 
 impl Render for ConnectServer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(Shared::get(cx).settings().theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
         let label = |text: &'static str| div().mt(px(12.0)).mb(px(4.0)).child(t(text));
         let parsed = self.parsed(cx);
         let connect = if self.host_key.is_some() { t("connect.accept_and_connect") } else { t("connect.connect") };

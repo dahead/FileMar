@@ -4,7 +4,7 @@
 //! operation is still running"; build them with [`Confirm::open_files`], [`Confirm::close_tabs`] and
 //! [`Confirm::exit_while_busy`].
 
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::{button, modal, primary_button};
 use crate::widgets::{controls, focus};
 use filemar_i18n::t;
@@ -100,7 +100,7 @@ impl Confirm {
 
 impl Render for Confirm {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(Shared::get(cx).settings().theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
         let buttons = self.buttons.iter().enumerate().map(|(i, label)| {
             let b = if i == self.default {
                 primary_button(("answer", i), label.clone(), p)

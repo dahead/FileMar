@@ -7,7 +7,7 @@ use super::file_ops;
 use super::file_ops::Transfers;
 use super::part::{WinCx, WindowRequest};
 use super::workspace;
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use crate::tag_index::TagIndexService;
 use filemar_core::undo::{self, UndoEntry, UndoStack};
 use filemar_fs::transfer::OpError;
@@ -123,7 +123,7 @@ impl Transfers {
         let mut back = Vec::new();
         moved_back(&entry, &errors, &mut back);
         if !back.is_empty() {
-            Shared::change_settings_if(wcx.cx, |settings| {
+            SettingsStore::change_if(wcx.cx, |settings| {
                 let colored = !settings.folder_colors.is_empty();
                 for (from, to) in back.iter().filter(|_| colored) {
                     settings.folder_colors.move_path(from, to);

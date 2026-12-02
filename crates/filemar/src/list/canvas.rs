@@ -9,11 +9,11 @@ use super::annotations::media::shows_media;
 use super::list_info::list_info;
 use super::{Effects, FileList};
 use crate::app_state::discovery::Discovery;
+use crate::app_state::settings_store::SettingsStore;
 use crate::icons::Icons;
 use crate::list::view_states::ViewStates;
 use crate::network::NetworkMonitor;
 use crate::ops::clip::CutMark;
-use crate::shared::Shared;
 use filemar_core::settings::ModeId;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
@@ -49,7 +49,6 @@ impl FileList {
     fn prepare(&mut self, cx: &mut Context<Self>) {
         self.browsing.mark_shown();
         self.reload_if_stale(cx);
-        let shared = Shared::get(cx);
         let network = NetworkMonitor::get(cx).snapshot();
         let places = Discovery::get(cx).places_for(&network);
         let inputs = SyncInputs {
@@ -57,8 +56,8 @@ impl FileList {
             cut: cx.try_global::<CutMark>(),
             results: self.finding.results(),
             network: &network,
-            settings: shared.settings(),
-            settings_version: shared.settings_version(),
+            settings: SettingsStore::read(cx),
+            settings_version: SettingsStore::version(cx),
             places: (&places.0, places.1),
             tag_order: self.uses_tag_order(),
         };
@@ -95,7 +94,7 @@ impl FileList {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let s = &Shared::get(cx).settings();
+        let s = SettingsStore::read(cx);
         let (icon, thumbnails_on, stripes) = (self.icon_size(), s.show_thumbnails, s.alternating_rows);
         let area = Rect::from_bounds(bounds);
         let mut cloud = false;

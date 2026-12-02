@@ -2,6 +2,7 @@
 //! waits for its confirmation.
 
 use super::super::hosts::TagHost;
+use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::TextInput;
 use filemar_core::tags;
 use gpui::{App, Entity, Subscription};
@@ -64,7 +65,7 @@ impl TagsPage {
             self.problems.remove(old);
             return false;
         }
-        let defs = crate::shared::Shared::get(cx).settings().tags.clone().unwrap_or_default();
+        let defs = SettingsStore::read(cx).tags.clone().unwrap_or_default();
         let problem = tags::invalid_name(typed)
             .or_else(|| defs.iter().any(|d| d.name == typed).then_some(filemar_i18n::tr_mark!("tags.name_taken")));
         match problem {

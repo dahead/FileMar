@@ -9,10 +9,10 @@ use super::command_state::CommandStates;
 use super::item_actions::{self, ItemActions};
 use super::part::WinRead;
 use super::workspace;
+use crate::app_state::settings_store::SettingsStore;
 use crate::command_menu as fold;
 use crate::commands::{COMMANDS, Cmd, Command};
 use crate::network::NetworkMonitor;
-use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
@@ -109,7 +109,7 @@ impl MenuBuilder<'_> {
     /// "Custom commands ▸": the custom commands meant for the context menu that apply to the selection (or the
     /// folder); left out while there is none.
     fn custom_submenu(&mut self, group: u8) {
-        let commands = &Shared::get(self.cx).settings().custom_commands;
+        let commands = &SettingsStore::read(self.cx).custom_commands;
         let entries: Vec<MenuEntry> = commands
             .iter()
             .enumerate()

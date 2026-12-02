@@ -16,9 +16,9 @@ use super::tool_cycle;
 use super::toolbar::Cycle;
 use super::window_link::WindowLink;
 use super::workspace::Workspace;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::list::{FileList, ListPane};
-use crate::shared::Shared;
 use crate::sidebar::Row;
 use crate::tabs::Tabs;
 use crate::tabs::menu::BarAction;
@@ -135,10 +135,7 @@ impl<'a> WinRead<'a> {
     pub(super) fn command_bar_shown(&self, cx: &App) -> bool {
         let Some(tabs) = self.tabs else { return false };
         let tab = tabs.strip().active_tab();
-        !self.facts.tab_only
-            && !tab.terms().shell_tab()
-            && !tab.is_jobs()
-            && Shared::get(cx).settings().show_command_bar
+        !self.facts.tab_only && !tab.terms().shell_tab() && !tab.is_jobs() && SettingsStore::read(cx).show_command_bar
     }
 
     /// The window's tabs; not for the workspace, which reads its own (a call from there is a bug).

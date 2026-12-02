@@ -6,7 +6,7 @@
 
 use super::model::{HasPreview, Preview};
 use super::native::NativeSlot;
-use crate::shared::Shared;
+use crate::app_state::settings_store::SettingsStore;
 use filemar_i18n::t;
 use filemar_ui_base::theme::{self, metrics as m};
 use gpui::{
@@ -30,8 +30,8 @@ impl HasPreview for PreviewPane {
 
 impl PreviewPane {
     pub(crate) fn new(cx: &mut Context<Self>) -> Self {
-        let shared = Shared::get(cx);
-        let native = shared.settings().pane_system_previews;
+        let settings = SettingsStore::read(cx);
+        let native = settings.pane_system_previews;
         PreviewPane { preview: Preview::new(native, cx), native: None, covered: false }
     }
 
@@ -45,7 +45,7 @@ impl PreviewPane {
 
     /// Follows the setting `pane_system_previews`: attaches or drops the host and reloads the item when it changed.
     fn sync_native(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let on = Shared::get(cx).settings().pane_system_previews;
+        let on = SettingsStore::read(cx).pane_system_previews;
         self.preview.set_native(on);
         if !on {
             self.native = None;
@@ -69,7 +69,7 @@ impl PreviewPane {
 
     /// One zoom step of the text (Ctrl+mouse wheel over the pane); saved in the settings.
     fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
-        Shared::change_settings_if(cx, |s| match filemar_core::zoom::pane_step(s.preview_zoom, larger) {
+        SettingsStore::change_if(cx, |s| match filemar_core::zoom::pane_step(s.preview_zoom, larger) {
             Some(zoom) => {
                 s.preview_zoom = zoom;
                 true
@@ -83,8 +83,8 @@ impl PreviewPane {
 impl Render for PreviewPane {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_native(window, cx);
-        let p = theme::palette(Shared::get(cx).settings().theme, window);
-        let zoom = Shared::get(cx).settings().preview_zoom;
+        let p = theme::palette(SettingsStore::read(cx).theme, window);
+        let zoom = SettingsStore::read(cx).preview_zoom;
         self.preview.set_zoom(zoom);
         // Images zoom themselves (Ctrl+wheel over the image); a system preview draws itself.
         let zoomable = self.preview.zoomable();

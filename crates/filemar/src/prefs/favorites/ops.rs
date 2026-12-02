@@ -1,7 +1,8 @@
 //! What the changes on the Favorites page do to the list in the settings.
 
 use super::super::parts::favorites::remove;
-use super::super::rows::update_settings;
+use crate::app_state::settings_store::SettingsStore;
+
 use super::entries::{Apply, Op};
 use filemar_core::navigation::{Favorites as _, set_hidden};
 use std::rc::Rc;
@@ -14,10 +15,10 @@ pub(super) fn apply(paths: Rc<[String]>) -> Apply {
             Op::Show(i, show) => {
                 if let Some(path) = paths.get(i) {
                     let path = path.clone();
-                    update_settings(cx, move |s| set_hidden(&mut s.hidden_favorites, &path, !show, case));
+                    SettingsStore::update(cx, move |s| set_hidden(&mut s.hidden_favorites, &path, !show, case));
                 }
             }
-            Op::Move(from, to) => update_settings(cx, |s| _ = s.favorites.move_to(from, to)),
+            Op::Move(from, to) => SettingsStore::update(cx, |s| _ = s.favorites.move_to(from, to)),
             Op::Edit(_) => {}
             Op::Remove(i) => {
                 let removed = remove(i, cx);
