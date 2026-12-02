@@ -443,9 +443,6 @@ Nach jedem Schritt: `cargo build`, `cargo clippy --workspace`, `cargo test --wor
 -- check`. Von Hand mit `FILEMAR_CONFIG_DIR=<tmp>`: Start, Einstellung ändern (Sprache, Shortcut), Session nach
 Neustart, Store-Karte (kaputte `settings.json`), `--new-window` mit Single Instance aus (separate).
 
-Tests: `SettingsStore` bekommt einen Test, dass Follower in Reihenfolge laufen und die Version steigt
-(`gpui::TestAppContext`, falls im Fork verfügbar; sonst entfällt er).
-
 ## Danach
 
 - `Shared::get` gibt es nicht mehr; ein `grep` nach `Shared` ist leer.
