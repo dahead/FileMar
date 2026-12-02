@@ -51,12 +51,15 @@ impl Space {
         sc.set_source(Some(Source::Disk { refreshes }));
         let (id, control) = sc.start();
         let (send, reader) = (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
-        let _ = filemar_ui_base::worker::start("space-scan", move || {
+        let started = filemar_ui_base::worker::spawn("space-scan", move || {
             let mut progress = |p| send.send(id, SpaceMsg::Progress(p));
             if let Ok(tree) = usage::scan_usage(&root, reader.as_ref(), &control, &mut progress) {
                 send.send(id, SpaceMsg::Done(Arc::new(tree)));
             }
         });
+        if !started {
+            self.slot.job_mut().finish();
+        }
     }
 
     /// Brings the tab's folder's level of the tree up to date with the list's items on a worker (the watcher saw a
@@ -70,7 +73,7 @@ impl Space {
         let (id, control) = self.slot.job_mut().start_patch();
         let (send, listing, reader) =
             (vcx.core.view_sender(super::ID), vcx.core.content().shared(), filemar_platform::current().dir_reader());
-        let _ = filemar_ui_base::worker::start("space-patch", move || {
+        let started = filemar_ui_base::worker::spawn("space-patch", move || {
             let mut tree = UsageTree::clone(&tree);
             let (dir, volumes) = (tree.path(folder), reader.volumes(&tree.root));
             let items = listing.ixs().filter(|&i| !listing[i].is_removed()).map(|i| {
@@ -88,6 +91,9 @@ impl Space {
                 send.send(id, SpaceMsg::Done(Arc::new(tree)));
             }
         });
+        if !started {
+            self.slot.job_mut().finish_patch();
+        }
     }
 
     /// The view went: its walk of the disk stops (a stopped patch is made again when it comes back).

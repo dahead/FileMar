@@ -256,7 +256,7 @@ impl FolderWatch {
             vcx.core.folder().to_path_buf(),
             vcx.core.shown().show_hidden(),
         );
-        let _ = filemar_ui_base::worker::start("plat-scan", move || {
+        let started = filemar_ui_base::worker::spawn("plat-scan", move || {
             let mut found = Found::default();
             if !tops.is_empty() {
                 let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control) else { return };
@@ -279,6 +279,9 @@ impl FolderWatch {
                 send.send(generation, super::PlatMsg::Found(Box::new(found)));
             }
         });
+        if !started {
+            self.scan.job.finish();
+        }
     }
 
     /// The worker's findings arrived (dropped when they are for another load).

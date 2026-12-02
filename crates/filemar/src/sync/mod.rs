@@ -121,7 +121,7 @@ pub(crate) fn rsync(setting: &str, repaint: &filemar_ui_base::worker::Repaint, c
     if s.looking.as_deref() != Some(setting) {
         s.looking = Some(setting.to_owned());
         let (setting, repaint, state) = (setting.to_owned(), repaint.clone(), shared.clone());
-        let _ = filemar_ui_base::worker::start("rsync-find", move || {
+        filemar_ui_base::worker::detach("rsync-find", move || {
             let found = find(&setting);
             let mut s = state.lock();
             if s.looking.as_deref() == Some(setting.as_str()) {

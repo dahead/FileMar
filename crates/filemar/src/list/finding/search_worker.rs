@@ -129,7 +129,8 @@ pub(super) fn spawn(
 ) {
     let reader = filemar_platform::current().dir_reader();
     let wake = list.link.wake();
-    let _ = filemar_ui_base::worker::start("search", move || {
+    let (failed, wake_failed) = (tx.clone(), wake.clone());
+    let started = filemar_ui_base::worker::spawn("search", move || {
         let collector = Arc::new(Mutex::new(Collector {
             root: root.clone(),
             dirs: HashMap::new(),
@@ -186,4 +187,8 @@ pub(super) fn spawn(
         let _ = tx.send(Msg::Done);
         wake();
     });
+    // Without its thread the search ends at once instead of running for ever.
+    if !started && failed.send(Msg::Done).is_ok() {
+        wake_failed();
+    }
 }

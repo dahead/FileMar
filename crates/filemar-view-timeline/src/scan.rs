@@ -75,11 +75,14 @@ impl Timeline {
             filemar_platform::current().dir_reader(),
             vcx.core.folder().to_path_buf(),
         );
-        let _ = filemar_ui_base::worker::start("timeline-scan", move || {
+        let started = filemar_ui_base::worker::spawn("timeline-scan", move || {
             if let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control) {
                 send.send(key.0, Scanned { refresh: key.1, tree: Arc::new(tree), names: tops });
             }
         });
+        if !started {
+            self.weights.scan.job.finish();
+        }
     }
 
     /// A scan arrived from the worker; one for an older load or refresh is dropped. `names` are the folders' names in

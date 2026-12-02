@@ -98,7 +98,7 @@ impl FileList {
         let (platform, send) = (filemar_platform::current(), self.link.sender());
         // Files on a server open as local copies; saving one offers to upload it again.
         let notify = self.place_kind().is_remote().then(|| self.link.remote_edit_notify());
-        let _ = filemar_ui_base::worker::start("open", move || {
+        filemar_ui_base::worker::spawn("open", move || {
             let copies = match &notify {
                 Some(notify) => files.iter().map(|f| crate::remote_files::open_path(f, Some(notify))).collect(),
                 None => crate::remote_files::materialize(&files),
@@ -182,7 +182,7 @@ impl FileList {
     /// worker; the new item is then selected and renamed.
     pub(crate) fn create_new(&mut self, folder: bool) {
         let (dir, remote, send) = (self.core.folder().to_path_buf(), self.place_kind().is_remote(), self.sender());
-        let _ = filemar_ui_base::worker::start("create", move || {
+        filemar_ui_base::worker::spawn("create", move || {
             let name = filemar_i18n::t(if folder {
                 tr_mark!("common.new_folder")
             } else {
@@ -202,7 +202,7 @@ impl FileList {
     /// renamed like a new text document (pasted images and text).
     pub(crate) fn create_file_with(&mut self, name: &'static str, bytes: Vec<u8>) {
         let (dir, remote, send) = (self.core.folder().to_path_buf(), self.place_kind().is_remote(), self.sender());
-        let _ = filemar_ui_base::worker::start("create", move || {
+        filemar_ui_base::worker::spawn("create", move || {
             use std::io::Write as _;
             if remote {
                 let created = filemar_fs::server::create(filemar_remote::hub(), &dir, name, false, &bytes);

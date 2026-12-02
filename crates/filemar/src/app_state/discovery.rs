@@ -39,12 +39,12 @@ impl Discovery {
     pub(crate) fn start(platform: &'static dyn Platform, config_dir: PathBuf) -> Self {
         let locations = Arc::new(OnceLock::new());
         let cell = locations.clone();
-        let _ = filemar_ui_base::worker::start("locations", move || {
+        filemar_ui_base::worker::detach("locations", move || {
             let _ = cell.set(platform.places().locations());
         });
         let shells = Arc::new(OnceLock::new());
         let cell = shells.clone();
-        let _ = filemar_ui_base::worker::start("shells", move || {
+        filemar_ui_base::worker::detach("shells", move || {
             let _ = cell.set(platform.shells().shells());
         });
         let system_language = platform.system().ui_language();

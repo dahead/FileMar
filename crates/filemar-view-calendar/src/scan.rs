@@ -101,12 +101,15 @@ impl Calendar {
         sc.job.set_source(Some(Source::Disk { refreshes }));
         let (id, control) = sc.job.start();
         let (send, reader) = (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
-        let _ = filemar_ui_base::worker::start("calendar-scan", move || {
+        let started = filemar_ui_base::worker::spawn("calendar-scan", move || {
             let mut progress = |p| send.send(id, CalendarMsg::Progress(p));
             if let Ok(table) = model::scan(&root, reader.as_ref(), &control, &mut progress) {
                 send.send(id, CalendarMsg::Done(Arc::new(table)));
             }
         });
+        if !started {
+            self.slot.job_mut().job.finish();
+        }
     }
 
     /// Brings the shown folder's files and subfolders in the table up to date with the list's items on a worker
@@ -119,7 +122,7 @@ impl Calendar {
         let (id, control) = self.slot.job_mut().job.start_patch();
         let (send, listing, reader) =
             (vcx.core.view_sender(super::ID), vcx.core.content().shared(), filemar_platform::current().dir_reader());
-        let _ = filemar_ui_base::worker::start("calendar-patch", move || {
+        let started = filemar_ui_base::worker::spawn("calendar-patch", move || {
             let volumes = reader.volumes(table.root());
             let items = listing.ixs().filter(|&i| !listing[i].is_removed()).map(|i| {
                 let it = listing.item(i);
@@ -142,6 +145,9 @@ impl Calendar {
             };
             send.send(id, msg);
         });
+        if !started {
+            self.slot.job_mut().job.finish_patch();
+        }
     }
 
     /// Starts reading the files of the selected days (`key`) for a table that could not keep them.
@@ -153,12 +159,18 @@ impl Calendar {
         sc.range = Some((key, control.clone()));
         let (id, send, reader) =
             (sc.job.run(), vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
-        let _ = filemar_ui_base::worker::start("calendar-days", move || {
+        let empty = root.clone();
+        let started = filemar_ui_base::worker::spawn("calendar-days", move || {
             let (_, kind, days) = key;
             if let Ok(table) = model::scan_range(&root, reader.as_ref(), &control, kind, days) {
                 send.send(id, CalendarMsg::Range(key, Arc::new(table)));
             }
         });
+        // Without the reading the selected days show no files instead of reading for ever.
+        if !started {
+            self.slot.job_mut().range = None;
+            self.days.set_own_table(key, Arc::new(Table::flat(empty, std::iter::empty())));
+        }
     }
 
     /// The view went: its walk of the disk stops (a stopped patch or reading of the selected days is made again

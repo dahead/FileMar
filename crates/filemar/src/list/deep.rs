@@ -62,7 +62,7 @@ impl FileList {
             return;
         }
         let send = self.sender();
-        let _ = filemar_ui_base::worker::start("deep-recheck", move || {
+        filemar_ui_base::worker::detach("deep-recheck", move || {
             let gone: Vec<PathBuf> = paths.into_iter().filter(|p| std::fs::symlink_metadata(p).is_err()).collect();
             if !gone.is_empty() {
                 send(Async::DeepGone(gone));

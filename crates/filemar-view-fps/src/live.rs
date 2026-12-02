@@ -193,11 +193,14 @@ impl Counts {
             filemar_platform::current().dir_reader(),
             vcx.core.folder().to_path_buf(),
         );
-        let _ = filemar_ui_base::worker::start("fps-count", move || {
+        let started = filemar_ui_base::worker::spawn("fps-count", move || {
             if let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control) {
                 send.send(generation, Counted { tree: Arc::new(tree), names: tops });
             }
         });
+        if !started {
+            self.job.finish();
+        }
     }
 
     /// Counts arrived from the worker (dropped when they are for another load).

@@ -22,7 +22,7 @@ pub(super) fn on_launch(target: Target, new_window: bool, cx: &mut App) {
         Target::Folder { folder, select } => (folder, select),
         Target::File(path) => {
             let platform = filemar_platform::current();
-            let _ = filemar_ui_base::worker::start("open-file", move || {
+            filemar_ui_base::worker::spawn("open-file", move || {
                 let opened = crate::archive::require_local(&path)
                     .and_then(|local| platform.launcher().open(&local, filemar_platform::ParentWindow(0)));
                 if let Err(e) = opened {

@@ -39,7 +39,7 @@ impl Updater {
             return;
         }
         if let (Some(inst), Some(leftovers)) = (self.inner.installation().cloned(), leftovers) {
-            let _ = filemar_ui_base::worker::start("update-cleanup", move || {
+            filemar_ui_base::worker::detach("update-cleanup", move || {
                 // Right after an update the old program may still be locked for a moment (Windows).
                 for _ in 0..20 {
                     if update::cleanup(&inst.exe, leftovers) {
@@ -50,7 +50,9 @@ impl Updater {
             });
         }
         let inner = self.inner.clone();
-        let _ = filemar_ui_base::worker::service("update-check", move || check_loop(&inner));
+        if let Err(e) = filemar_ui_base::worker::service("update-check", move || check_loop(&inner)) {
+            filemar_ui_base::trace::log(&format!("filemar: cannot start the update-check thread: {e}"));
+        }
     }
 
     /// Follows changed settings (automatic checks, sources, skipped version).
@@ -93,9 +95,13 @@ impl Updater {
         let (id, control) = state.start_download(release.clone(), total);
         drop(state);
         let inner = self.inner.clone();
-        let _ = filemar_ui_base::worker::start("update-download", move || {
+        let started = filemar_ui_base::worker::spawn("update-download", move || {
             download::run(&inner, id, release, inst, control)
         });
+        // Without its thread the download does not hang: the update stays available.
+        if !started {
+            self.state().cancel_download();
+        }
         self.inner.wake();
     }
 

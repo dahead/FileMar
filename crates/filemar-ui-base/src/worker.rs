@@ -3,6 +3,10 @@
 //! service threads (savers, watchers, monitors, a shell's I/O) start with [`service`]. Streams of results use the
 //! list's `Async` pump. Blocking calls never go to GPUI's background executor, which GPUI shares with its own work.
 //! Every thread has the default stack size and priority.
+//!
+//! Every start has a consequence when the thread cannot start: a user's action goes through [`spawn`] (the user is
+//! told), background work the user would not miss through [`detach`] (logged). [`start`] and [`service`] are only
+//! for callers that need the `JoinHandle` or handle the error themselves; their result is never thrown away.
 
 use futures::channel::oneshot;
 use gpui::{App, Context, Window};
@@ -75,6 +79,19 @@ pub fn spawn(name: &str, job: impl FnOnce() + Send + 'static) -> bool {
         Err(e) => {
             crate::notice::error(filemar_i18n::tf!("common.did_not_work", e));
             crate::trace::log(&format!("filemar: cannot start the {name} thread"));
+            false
+        }
+    }
+}
+
+/// Runs `job` on a thread named `name` for background work whose failure a message would only disturb (a value
+/// that stays missing or stale, a cleanup that is skipped): a thread that cannot start is only logged; returns
+/// whether it started.
+pub fn detach(name: &str, job: impl FnOnce() + Send + 'static) -> bool {
+    match start(name, job) {
+        Ok(_) => true,
+        Err(e) => {
+            crate::trace::log(&format!("filemar: cannot start the {name} thread: {e}"));
             false
         }
     }

@@ -2196,6 +2196,9 @@ msgstr ""
 msgid "jobs.title"
 msgstr ""
 
+msgid "library.cannot_start_reading"
+msgstr ""
+
 msgid "library.more_items"
 msgid_plural "library.more_items"
 msgstr[0] ""
@@ -4334,6 +4337,9 @@ msgid "remote.agent_answer_too_long"
 msgstr ""
 
 msgid "remote.delete_no_trash"
+msgstr ""
+
+msgid "remote.edits_not_watched"
 msgstr ""
 
 msgid "remote.folder_link_skipped"

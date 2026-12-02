@@ -168,7 +168,7 @@ impl FileList {
         };
         let (reader, folder, send) =
             (filemar_platform::current().dir_reader(), self.core.folder().to_path_buf(), self.sender());
-        let _ = filemar_ui_base::worker::start("watch-stat", move || {
+        filemar_ui_base::worker::detach("watch-stat", move || {
             let mut changes = Vec::with_capacity(names.len());
             reader.stat_names(&folder, &names, &mut |name, meta| changes.push(Change { name: name.to_owned(), meta }));
             send(Async::Changes(folder, changes));
@@ -275,7 +275,7 @@ impl FileList {
         let (platform, folder, send) = (filemar_platform::current(), self.core.folder().to_path_buf(), self.sender());
         // Only a folder on this computer lies on a volume the system can measure.
         let local = self.core.place().local_folder().cloned();
-        let _ = filemar_ui_base::worker::start("disk-space", move || {
+        filemar_ui_base::worker::detach("disk-space", move || {
             let space = local.and_then(|local| platform.places().disk_space(&local));
             send(Async::Browsing(super::BrowsingMsg::Disk(folder, space)));
         });

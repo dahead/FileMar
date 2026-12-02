@@ -2196,6 +2196,9 @@ msgstr "Show all file operations in a tab"
 msgid "jobs.title"
 msgstr "File operations"
 
+msgid "library.cannot_start_reading"
+msgstr "Cannot start reading this folder"
+
 msgid "library.more_items"
 msgid_plural "library.more_items"
 msgstr[0] "{} more item"
@@ -4335,6 +4338,9 @@ msgstr "The SSH agent's answer is too long"
 
 msgid "remote.delete_no_trash"
 msgstr "Servers have no trash: the items are deleted for good. This cannot be undone."
+
+msgid "remote.edits_not_watched"
+msgstr "Changes to files opened from a server are not uploaded: {}"
 
 msgid "remote.folder_link_skipped"
 msgstr "A link to a folder is not copied to or from a server"

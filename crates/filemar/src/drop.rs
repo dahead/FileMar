@@ -132,7 +132,7 @@ impl Drop for Extraction {
         self.control.cancel();
         if self.copies.result.get().is_some() {
             let copies = self.copies.clone();
-            let _ = filemar_ui_base::worker::start("zip-drag-clean", move || copies.remove_temp());
+            filemar_ui_base::worker::detach("zip-drag-clean", move || copies.remove_temp());
         }
     }
 }

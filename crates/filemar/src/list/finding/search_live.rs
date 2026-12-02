@@ -62,7 +62,7 @@ impl FileList {
             return;
         }
         let (send, stamp) = (self.sender(), self.core.content().index_stamp());
-        let _ = filemar_ui_base::worker::start("search-recheck", move || {
+        filemar_ui_base::worker::spawn("search-recheck", move || {
             let gone: Vec<ItemIx> =
                 hits.into_iter().filter(|(_, p)| p.symlink_metadata().is_err()).map(|(i, _)| i).collect();
             if !gone.is_empty() {

@@ -192,7 +192,7 @@ impl ExitWatch {
         mark("exit");
         let watch = Self { started: Instant::now(), steps: Default::default(), done: Default::default() };
         let (done, steps, started) = (watch.done.clone(), watch.steps.clone(), watch.started);
-        let _ = std::thread::Builder::new().name("exit-watchdog".into()).spawn(move || {
+        let watchdog = std::thread::Builder::new().name("exit-watchdog".into()).spawn(move || {
             std::thread::sleep(WATCHDOG);
             if !done.load(Ordering::Acquire) {
                 let steps = steps.lock().map(|s| s.clone()).unwrap_or_default();
@@ -200,6 +200,9 @@ impl ExitWatch {
                 std::process::exit(0);
             }
         });
+        if let Err(e) = watchdog {
+            log(&format!("filemar: cannot start the exit-watchdog thread: {e}"));
+        }
         watch
     }
 

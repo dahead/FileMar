@@ -95,12 +95,15 @@ pub(super) fn start(
         _ => (anchor.clone(), Default::default()),
     };
     let (send, reader, host) = (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader(), vcx.host());
-    let _ = filemar_ui_base::worker::start("metro-scan", move || {
+    let started = filemar_ui_base::worker::spawn("metro-scan", move || {
         if let Ok(tree) = scan(&root, &[top], reader.as_ref(), limits, &control) {
             let tags = node_tags(host, &tree, &anchor);
             send.send(run, Scanned { anchor, tree: Arc::new(tree), tags });
         }
     });
+    if !started {
+        slot.job_mut().finish();
+    }
     None
 }
 

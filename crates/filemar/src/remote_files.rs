@@ -175,7 +175,11 @@ fn watch(local: PathBuf, remote: PathBuf, notify: Notify) {
         notify,
     });
     copies.poller.call_once(|| {
-        let _ = filemar_ui_base::worker::service("remote-edits", move || poll(copies));
+        // Without the thread saved changes to the copies would be lost unnoticed: the user is told.
+        if let Err(e) = filemar_ui_base::worker::service("remote-edits", move || poll(copies)) {
+            filemar_ui_base::trace::log(&format!("filemar: cannot start the remote-edits thread: {e}"));
+            filemar_ui_base::notice::error(filemar_i18n::tf!("remote.edits_not_watched", e));
+        }
     });
 }
 

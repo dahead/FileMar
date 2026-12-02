@@ -2196,6 +2196,9 @@ msgstr "Alle Dateivorgänge in einem Tab zeigen"
 msgid "jobs.title"
 msgstr "Dateivorgänge"
 
+msgid "library.cannot_start_reading"
+msgstr "Das Lesen dieses Ordners lässt sich nicht starten"
+
 msgid "library.more_items"
 msgid_plural "library.more_items"
 msgstr[0] "{} weiteres Element"
@@ -4335,6 +4338,9 @@ msgstr "Die Antwort des SSH-Agenten ist zu lang"
 
 msgid "remote.delete_no_trash"
 msgstr "Server haben keinen Papierkorb: Die Elemente werden endgültig gelöscht. Das lässt sich nicht rückgängig machen."
+
+msgid "remote.edits_not_watched"
+msgstr "Änderungen an Dateien vom Server werden nicht hochgeladen: {}"
 
 msgid "remote.folder_link_skipped"
 msgstr "Eine Verknüpfung auf einen Ordner wird nicht zu oder von einem Server kopiert"

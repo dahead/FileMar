@@ -265,7 +265,8 @@ impl Shelves {
             }
         }
         self.running += 1;
-        let _ = filemar_ui_base::worker::start("library-shelf", move || {
+        let (failed, unread) = (send.clone(), name.clone());
+        let started = filemar_ui_base::worker::spawn("library-shelf", move || {
             let result = read_shelf(&path, reader.as_ref(), &control, sort);
             if control.is_cancelled() {
                 return;
@@ -273,6 +274,11 @@ impl Shelves {
             let result = result.map(Arc::new).map_err(|e| e.to_string());
             send.send(id, LibraryMsg::Shelf(name, sort, result));
         });
+        // The shelf shows why it stays empty instead of reading for ever.
+        if !started {
+            let why = filemar_i18n::t("library.cannot_start_reading").to_owned();
+            failed.send(id, LibraryMsg::Shelf(unread, sort, Err(why)));
+        }
     }
 
     /// A message of reading `id` arrived; one of an older reading is dropped.

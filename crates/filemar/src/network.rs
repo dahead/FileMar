@@ -88,8 +88,11 @@ impl NetworkMonitor {
         let cloud_wanted: Arc<std::sync::atomic::AtomicBool> = Arc::default();
         let pair_folders: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
         let (wanted, folders) = (cloud_wanted.clone(), pair_folders.clone());
-        let _ =
+        let monitor =
             filemar_ui_base::worker::service("network-monitor", move || run(&shared, &ctxs, (&wanted, &folders), &rx));
+        if let Err(e) = monitor {
+            filemar_ui_base::trace::log(&format!("filemar: cannot start the network-monitor thread: {e}"));
+        }
         Self { snapshot, wake, repaint, message: Arc::default(), cloud_wanted, pair_folders }
     }
 
@@ -97,7 +100,7 @@ impl NetworkMonitor {
     pub(crate) fn connect(&self, path: PathBuf, remote: Option<String>) {
         let platform = filemar_platform::current();
         let (wake, message, repaint) = (self.wake.clone(), self.message.clone(), self.repaint.clone());
-        let _ = filemar_ui_base::worker::start("network-connect", move || {
+        filemar_ui_base::worker::spawn("network-connect", move || {
             let result = match &remote {
                 Some(remote) => platform.network().reconnect_network(&path, remote, true),
                 None => platform.network().disconnect_network(&path),

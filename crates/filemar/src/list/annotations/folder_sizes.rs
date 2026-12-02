@@ -36,7 +36,7 @@ impl FileList {
         self.annotations.facts_mut().start_sizes(control.clone());
         let (tx, wake, stamp, reader) =
             (self.link.tx(), self.link.wake(), self.listing_stamp(), filemar_platform::current().dir_reader());
-        let _ = filemar_ui_base::worker::start("folder-sizes", move || {
+        filemar_ui_base::worker::detach("folder-sizes", move || {
             for (item, name, path) in dirs {
                 let Ok(size) = usage::folder_sizes(&path, reader.as_ref(), &control, &mut |_| {}) else { return };
                 if tx.send(Async::FolderSize(FolderSize { stamp, item, name, bytes: size.bytes })).is_err() {

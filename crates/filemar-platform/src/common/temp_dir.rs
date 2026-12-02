@@ -32,7 +32,11 @@ pub(crate) fn dir(sys: &'static dyn TempRules) -> io::Result<PathBuf> {
     *slot = Some(dir.clone());
     SWEPT.call_once(|| {
         // What processes that crashed left behind; it can be large, so not on the caller's time.
-        let _ = std::thread::Builder::new().name("temp-sweep".into()).spawn(move || sweep(sys, &std::env::temp_dir()));
+        let swept =
+            std::thread::Builder::new().name("temp-sweep".into()).spawn(move || sweep(sys, &std::env::temp_dir()));
+        if let Err(e) = swept {
+            super::diagnostic(format_args!("filemar: cannot start the temp-sweep thread: {e}"));
+        }
     });
     Ok(dir)
 }

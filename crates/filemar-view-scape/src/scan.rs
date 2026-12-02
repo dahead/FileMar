@@ -77,7 +77,7 @@ impl Survey {
             vcx.core.folder().to_path_buf(),
             vcx.host(),
         );
-        let _ = filemar_ui_base::worker::start("scape-scan", move || {
+        let started = filemar_ui_base::worker::spawn("scape-scan", move || {
             if parent && let Ok(Some(h)) = model::read_hinterland(&root, reader.as_ref(), limits.show_hidden, &control)
             {
                 send.send(generation, ScapeMsg::Behind(Arc::new(h)));
@@ -89,6 +89,9 @@ impl Survey {
                 send.send(generation, ScapeMsg::Tree(Arc::new(tree), tags));
             }
         });
+        if !started {
+            self.scan.job.finish();
+        }
     }
 
     /// The parent folder arrived from the worker; one for an older load is dropped.

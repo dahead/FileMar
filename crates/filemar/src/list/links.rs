@@ -59,7 +59,7 @@ impl FileList {
     pub(crate) fn open_link_target(&self) {
         let Some(i) = self.core.sel().in_order(self.core.shown().view()).next() else { return };
         let (link, send) = (self.item_path(i), self.sender());
-        let _ = filemar_ui_base::worker::start("link-target", move || {
+        filemar_ui_base::worker::detach("link-target", move || {
             let target = match std::fs::read_link(&link) {
                 Ok(target) => filemar_fs::path::normalize(&link.parent().map_or(target.clone(), |d| d.join(&target))),
                 Err(e) => return send(Async::error(e.to_string())),
@@ -83,7 +83,7 @@ impl FileList {
         let Some(dir) = self.core.place().local_folder().filter(|_| !targets.is_empty()).cloned() else { return };
         let (platform, send) = (filemar_platform::current(), self.sender());
         let lnk = platform.capabilities().shell_links;
-        let _ = filemar_ui_base::worker::start("create-link", move || {
+        filemar_ui_base::worker::spawn("create-link", move || {
             for target in targets {
                 let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let free: PathBuf = if lnk {
@@ -116,7 +116,7 @@ impl FileList {
             _ => self.core.folder().to_path_buf(),
         };
         let (platform, send) = (filemar_platform::current(), self.sender());
-        let _ = filemar_ui_base::worker::start("open-terminal", move || {
+        filemar_ui_base::worker::spawn("open-terminal", move || {
             let opened = crate::archive::require_local(&dir).and_then(|dir| platform.launcher().open_terminal(&dir));
             if let Err(e) = opened {
                 send(Async::error(filemar_i18n::tf!("common.cannot_open_terminal", e)));

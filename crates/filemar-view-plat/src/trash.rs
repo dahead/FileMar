@@ -72,7 +72,7 @@ impl Backpack {
         }
         let control = self.discarding.clone().unwrap_or_default();
         let (send, platform, host) = (vcx.core.view_sender(super::ID), filemar_platform::current(), vcx.host());
-        let _ = filemar_ui_base::worker::start("plat-trash", move || {
+        let started = filemar_ui_base::worker::spawn("plat-trash", move || {
             let room = transfer::discard_room(&paths, |p| {
                 host.local_path(p).and_then(|p| platform.trash_bin().trash_room(&p))
             });
@@ -82,6 +82,9 @@ impl Backpack {
                 send.send(0, super::PlatMsg::Trash(checked));
             }
         });
+        if !started {
+            self.discarding = None;
+        }
         None
     }
 

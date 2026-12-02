@@ -127,9 +127,12 @@ impl Hub {
                 state.passwords.insert(server.clone(), password);
             }
             state.conns.insert(server.clone(), Entry { conn, used: Instant::now() });
+            // A reaper that did not start is tried again at the next connect.
             if !state.reaper {
-                state.reaper = true;
-                let _ = std::thread::Builder::new().name("remote-idle".into()).spawn(|| reap(hub()));
+                match std::thread::Builder::new().name("remote-idle".into()).spawn(|| reap(hub())) {
+                    Ok(_) => state.reaper = true,
+                    Err(e) => eprintln!("filemar: cannot start the remote-idle thread: {e}"),
+                }
             }
         }
         self.changed();

@@ -100,7 +100,7 @@ fn paste_files(files: ClipboardFiles, target: PathBuf, wcx: &mut WinCx<'_, '_>) 
         // Cut items can be pasted once (Explorer empties the clipboard after moving them).
         CutMark::set(None, wcx.cx);
         let platform = filemar_platform::current();
-        let _ = filemar_ui_base::worker::start("clipboard", move || {
+        filemar_ui_base::worker::spawn("clipboard", move || {
             let _ = platform.clipboard().set_clipboard_files(&[], false);
         });
     }

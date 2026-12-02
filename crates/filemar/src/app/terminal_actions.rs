@@ -483,7 +483,7 @@ fn shell_as_other_user(cx: &App) {
         dir: exe.parent().map(LocalPath::from_system),
         run_as: RunAs::Unelevated,
     };
-    let _ = filemar_ui_base::worker::start("run-as-user", move || {
+    filemar_ui_base::worker::spawn("run-as-user", move || {
         if let Err(e) = platform.launcher().launch(&request) {
             filemar_ui_base::notice::error(filemar_i18n::tf!("terminal.cannot_start_another_user", exe.display(), e));
         }
