@@ -2,7 +2,7 @@
 //! items, order, selection and scroll position; coming back (back, forward, up) shows them at once and re-reads the
 //! folder in the background, replacing the items only when the new listing is complete.
 
-use super::state::Snapshot;
+use super::state::{CoreStash, Snapshot};
 use crate::list::loader::Loader;
 use crate::list::receive::Async;
 use crate::list::view_states::ViewStates;
@@ -55,18 +55,17 @@ impl FileList {
         // its batches reach the next folder's items.
         self.lifecycle(Lifecycle::FolderLeft);
         let case = filemar_platform::current().path_case();
-        if let Some(snapshot) = self.browsing.take_cached(&folder, case) {
-            self.core.set_folder(crate::archive::place(snapshot.folder));
+        if let Some(Snapshot { core, annotations, .. }) = self.browsing.take_cached(&folder, case) {
+            self.core.set_folder(crate::archive::place(core.folder));
             self.load_look(views, cx);
-            self.set_listing(snapshot.listing);
+            self.set_listing(core.listing);
             self.core.content_mut().reset_names();
-            *self.core.shown_mut().order_mut() = snapshot.order;
-            *self.core.sel_mut() = snapshot.sel;
-            self.browsing.set_disk(snapshot.disk);
-            *self.annotations.compared_mut() = snapshot.compared;
-            self.annotations.virtual_items_mut().set_paths(snapshot.tagged);
-            self.core.viewport_mut().scroll_mut().reset_to = Some(snapshot.scroll);
-            if snapshot.sort != self.core.shown().sort() || snapshot.folders != self.core.shown().folders() {
+            *self.core.shown_mut().order_mut() = core.order;
+            *self.core.sel_mut() = core.sel;
+            // Before the view is built: it groups by tag and needs the real paths.
+            self.annotations.restore(annotations);
+            self.core.viewport_mut().scroll_mut().reset_to = Some(core.scroll);
+            if core.sort != self.core.shown().sort() || core.folders != self.core.shown().folders() {
                 self.resort();
             } else {
                 self.rebuild_view();
@@ -107,22 +106,16 @@ impl FileList {
         if self.core.folder().as_os_str().is_empty() || b.is_reading() || b.error().is_some() {
             return;
         }
-        let listing = self.take_listing();
-        let compared = self.annotations.compared_mut().take();
-        let snapshot = Snapshot {
+        let core = CoreStash {
+            listing: self.take_listing(),
             folder: self.core.take_folder(),
-            listing,
             order: std::mem::take(self.core.shown_mut().order_mut()),
             sort: self.core.shown().sort(),
             folders: self.core.shown().folders(),
             sel: std::mem::take(self.core.sel_mut()),
             scroll: self.core.viewport().scroll().offset,
-            disk: self.browsing.disk(),
-            compared,
-            tagged: self.annotations.virtual_items_mut().take_paths(),
-            stashed: std::time::Instant::now(),
         };
-        self.browsing.keep(snapshot);
+        self.browsing.keep(core, self.annotations.stash());
         self.core.shown_mut().view_mut().clear();
         self.core.content_mut().reset_names();
     }

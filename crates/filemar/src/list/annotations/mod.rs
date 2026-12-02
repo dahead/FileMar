@@ -33,10 +33,9 @@ mod virtual_items;
 
 pub(crate) use compare_marks::{CompareShow, FILTER_MARKS};
 pub(in crate::list) use compare_view::preset;
-pub(in crate::list) use compared::ComparedView;
 pub(crate) use filemar_view::marks::mark_color;
 pub(in crate::list) use folder_sizes::FolderSize;
-pub(in crate::list) use state::Annotations;
+pub(in crate::list) use state::{Annotations, Stashed};
 pub(crate) use summary::SelectionSummary;
 pub(in crate::list) use sync::SyncInputs;
 pub(in crate::list) use tag_masks::TagRead;

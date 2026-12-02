@@ -3,11 +3,11 @@
 //! (Back, Forward and Up show them at once), a listing dropped for the memory budget, and the names to select once a
 //! read is done.
 
-use crate::list::annotations::ComparedView;
+use crate::list::annotations::Stashed;
 use crate::list::loader::{Loader, Msg};
 use crate::list::{Cleared, Lifecycle};
-use filemar_fs::listing::{FolderPlacement, ItemIx, ItemVec, Listing, Selection, SortOrder};
-use filemar_fs::path::{LocalPath, PathCase};
+use filemar_fs::listing::{FolderPlacement, ItemIx, Listing, Selection, SortOrder};
+use filemar_fs::path::PathCase;
 use filemar_platform::DiskSpace;
 use filemar_ui_base::geom::V2;
 use std::collections::VecDeque;
@@ -18,8 +18,8 @@ use std::time::Instant;
 /// Folders kept per list.
 const CACHED_FOLDERS: usize = 8;
 
-/// A folder that was shown before.
-pub(super) struct Snapshot {
+/// What the list itself puts into the cache and sets again: the folder, its items and how they were shown.
+pub(super) struct CoreStash {
     pub(super) folder: PathBuf,
     pub(super) listing: Arc<Listing>,
     pub(super) order: Vec<ItemIx>,
@@ -27,21 +27,24 @@ pub(super) struct Snapshot {
     pub(super) folders: FolderPlacement,
     pub(super) sel: Selection,
     pub(super) scroll: V2,
-    pub(super) disk: Option<DiskSpace>,
-    /// A compare view's result and checksums (the loader finds the same result again on the re-read).
-    pub(super) compared: ComparedView,
-    /// A tag or compare view's real paths by item index, kept with the listing they belong to.
-    pub(super) tagged: ItemVec<LocalPath>,
+}
+
+/// A folder that was shown before.
+pub(super) struct Snapshot {
+    pub(super) core: CoreStash,
+    /// The annotations' part (compare result, real paths).
+    pub(super) annotations: Stashed,
+    /// Browsing's own part, filled by `keep`: the drive's free space.
+    disk: Option<DiskSpace>,
     /// When it was stashed (the memory budget drops the oldest first).
-    pub(super) stashed: Instant,
+    stashed: Instant,
 }
 
 impl Snapshot {
     /// Heap bytes it keeps.
     fn heap_bytes(&self) -> usize {
-        let paths = self.tagged.capacity() * size_of::<PathBuf>();
-        let paths = paths + self.tagged.iter().map(|p| p.as_os_str().len()).sum::<usize>();
-        self.listing.heap_bytes() + self.order.capacity() * size_of::<u32>() + paths
+        let core = self.core.listing.heap_bytes() + self.core.order.capacity() * size_of::<u32>();
+        core + self.annotations.heap_bytes()
     }
 }
 
@@ -210,18 +213,21 @@ impl Browsing {
         std::mem::take(&mut self.stale)
     }
 
-    /// Keeps a folder that was shown (the oldest goes beyond the limit).
-    pub(super) fn keep(&mut self, snapshot: Snapshot) {
+    /// Keeps a folder that was shown (the oldest goes beyond the limit), with the drive's free space as known now.
+    pub(super) fn keep(&mut self, core: CoreStash, annotations: Stashed) {
         if self.cache.len() == CACHED_FOLDERS {
             self.cache.pop_front();
         }
+        let snapshot = Snapshot { core, annotations, disk: self.disk, stashed: Instant::now() };
         self.cache.push_back(snapshot);
     }
 
-    /// Takes `folder` out of the cache, the newest if it is there twice.
+    /// Takes `folder` out of the cache, the newest if it is there twice; its free space is shown again.
     pub(super) fn take_cached(&mut self, folder: &Path, case: PathCase) -> Option<Snapshot> {
-        let at = self.cache.iter().rposition(|s| case.same_path(&s.folder, folder))?;
-        self.cache.remove(at)
+        let at = self.cache.iter().rposition(|s| case.same_path(&s.core.folder, folder))?;
+        let snapshot = self.cache.remove(at)?;
+        self.disk = snapshot.disk;
+        Some(snapshot)
     }
 
     /// Drops the cached folder stashed at `at`; whether it was still there.
@@ -261,5 +267,54 @@ impl Browsing {
     /// The list is painted now.
     pub(in crate::list) fn mark_shown(&mut self) {
         self.shown_at = Instant::now();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Browsing, CACHED_FOLDERS, CoreStash};
+    use crate::list::annotations::Stashed;
+    use filemar_fs::path::PathCase;
+    use filemar_platform::DiskSpace;
+    use filemar_ui_base::geom::V2;
+    use std::path::{Path, PathBuf};
+    use std::sync::Arc;
+
+    fn core(folder: &str) -> CoreStash {
+        CoreStash {
+            folder: PathBuf::from(folder),
+            listing: Arc::default(),
+            order: Vec::new(),
+            sort: Default::default(),
+            folders: Default::default(),
+            sel: Default::default(),
+            scroll: V2::ZERO,
+        }
+    }
+
+    #[test]
+    fn a_cached_folder_brings_its_free_space_back() {
+        let mut b = Browsing::new();
+        let space = DiskSpace { total: 100, free: 40 };
+        b.set_disk(Some(space));
+        b.keep(core("/one"), Stashed::default());
+        b.set_disk(None);
+        assert!(b.take_cached(Path::new("/two"), PathCase::Sensitive).is_none());
+        assert_eq!(b.disk(), None);
+        let s = b.take_cached(Path::new("/one"), PathCase::Sensitive).expect("cached");
+        assert_eq!(s.core.folder, Path::new("/one"));
+        assert_eq!(b.disk(), Some(space));
+        assert!(b.take_cached(Path::new("/one"), PathCase::Sensitive).is_none());
+    }
+
+    #[test]
+    fn the_oldest_folder_drops_out_beyond_the_limit() {
+        let mut b = Browsing::new();
+        for i in 0..=CACHED_FOLDERS {
+            b.keep(core(&format!("/f{i}")), Stashed::default());
+        }
+        assert_eq!(b.cached().count(), CACHED_FOLDERS);
+        assert!(b.take_cached(Path::new("/f0"), PathCase::Sensitive).is_none());
+        assert!(b.take_cached(Path::new("/f1"), PathCase::Sensitive).is_some());
     }
 }

@@ -11,9 +11,11 @@ use super::tag_masks::TagMasks;
 use super::virtual_items::VirtualItems;
 use crate::list::{Cleared, Lifecycle};
 use crate::network::NetHandle;
-use filemar_fs::listing::Listing;
+use filemar_fs::listing::{ItemVec, Listing};
+use filemar_fs::path::LocalPath;
 use filemar_platform::Location;
 use filemar_view::core::Content;
+use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 /// The annotation parts of one list; no state of its own. The parts only the annotation modules reach are their
@@ -37,6 +39,23 @@ pub(in crate::list) struct Annotations {
     pub(super) summaries: Summaries,
     /// The folder colors and place icons of the subfolders.
     colors: FolderColors,
+}
+
+/// What a folder in the cache keeps of the annotations; the rest is made again from the items.
+#[derive(Default)]
+pub(in crate::list) struct Stashed {
+    /// A compare view's result and checksums (the loader finds the same result again on the re-read).
+    compared: ComparedView,
+    /// A tag or compare view's real paths by item index, kept with the listing they belong to.
+    tagged: ItemVec<LocalPath>,
+}
+
+impl Stashed {
+    /// Heap bytes it keeps (for the memory budget).
+    pub(in crate::list) fn heap_bytes(&self) -> usize {
+        let paths = self.tagged.capacity() * size_of::<PathBuf>();
+        paths + self.tagged.iter().map(|p| p.as_os_str().len()).sum::<usize>()
+    }
 }
 
 impl Annotations {
@@ -116,13 +135,23 @@ impl Annotations {
         self.facts.carry(old, content)
     }
 
+    /// The folder goes into the cache: what is worth keeping goes with it.
+    pub(in crate::list) fn stash(&mut self) -> Stashed {
+        Stashed { compared: self.compared.take(), tagged: self.virtual_items.take_paths() }
+    }
+
+    /// A cached folder is shown again.
+    pub(in crate::list) fn restore(&mut self, stashed: Stashed) {
+        self.compared = stashed.compared;
+        self.virtual_items.set_paths(stashed.tagged);
+    }
+
     /// Resets the parts `ev` makes outdated.
     pub(in crate::list) fn on_lifecycle(&mut self, ev: Lifecycle) {
         match ev {
             Lifecycle::FolderLeft => {
-                // Not stashed (still loading, an error): the result and the paths go now.
-                drop(self.compared.take());
-                drop(self.virtual_items.take_paths());
+                // Not stashed (still loading, an error): what the cache would have kept goes now.
+                drop(self.stash());
                 self.places.leave();
             }
             // Keyed by the indices of the old items.
@@ -134,5 +163,26 @@ impl Annotations {
                 self.compare = CompareMarks::default();
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ComparedView, Stashed};
+    use filemar_fs::listing::ItemVec;
+    use filemar_fs::path::LocalPath;
+    use std::path::PathBuf;
+
+    #[test]
+    fn stashed_counts_the_paths_and_their_text() {
+        let tagged = ItemVec::from_vec(vec![LocalPath::from_system("/a/b"), LocalPath::from_system("/cd")]);
+        let slots = tagged.capacity() * size_of::<PathBuf>();
+        let stashed = Stashed { compared: ComparedView::default(), tagged };
+        assert_eq!(stashed.heap_bytes(), slots + 4 + 3);
+    }
+
+    #[test]
+    fn stashed_without_paths_keeps_nothing() {
+        assert_eq!(Stashed::default().heap_bytes(), 0);
     }
 }
