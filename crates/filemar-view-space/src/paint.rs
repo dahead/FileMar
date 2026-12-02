@@ -6,8 +6,8 @@
 use super::NONE;
 use super::Space;
 use crate::theme::{self as ts, SpaceColors};
+use filemar_fs::tree::FileClass;
 use filemar_fs::usage::{NodeKind, UsageTree};
-use filemar_scenes::scape::FileClass;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
 use filemar_ui_base::theme::mix;

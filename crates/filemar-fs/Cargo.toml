@@ -1,6 +1,6 @@
 [package]
 name = "filemar-fs"
-description = "filemar's file system domain: places, listings, the virtual file system, file operations, archives, compare, rename, search; no UI, no platform code"
+description = "filemar's file system domain: places, listings, the virtual file system, file operations, archives, compare, rename, search, folder trees; no UI, no platform code"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

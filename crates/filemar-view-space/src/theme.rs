@@ -2,7 +2,7 @@
 //! their class as in the landscape, folders Explorer's folder yellow (or their folder color), lighter the deeper they
 //! lie, the smaller files a quiet gray. Text on a bar is dark or light by the bar's lightness.
 
-use filemar_scenes::scape::FileClass;
+use filemar_fs::tree::FileClass;
 use filemar_ui_base::theme::{Palette, mix};
 use gpui::{Rgba, hsla};
 

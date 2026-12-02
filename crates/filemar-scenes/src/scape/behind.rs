@@ -3,7 +3,6 @@
 //! linked by one road like any folder to its subfolders. Turning around shows where one came from. The parent is
 //! read once on a worker ([`read`]); the siblings are not read (their platforms are the thin unread ones).
 
-use super::class::FileClass;
 use super::math::{Aabb, vec3};
 use super::scene::{
     BLOCK, Block, CELL, Group, LINK_Y, Look, MARGIN, MIN_PLATFORM, Member, Owner, SIBLING_GAP, Scene, file_height,
@@ -14,6 +13,7 @@ use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::natural_cmp;
 use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN};
+use filemar_fs::tree::FileClass;
 use std::cmp::Ordering;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};

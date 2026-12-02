@@ -1,9 +1,12 @@
 //! Copying, moving, deleting and trashing on one engine for this computer and servers ([`OpRequest`], [`run`]),
-//! with conflicts, progress and the per-drive job queue's rules ([`plan_queue`]).
+//! with conflicts, progress and the per-drive job queue's rules ([`plan_queue`]); measuring files before they are
+//! thrown into the trash ([`measure_discard`]).
 
+mod discard;
 mod file_ops;
 mod job_queue;
 
+pub use discard::{Measured, measure as measure_discard, room as discard_room};
 pub(crate) use file_ops::scan::totals;
 pub use file_ops::{
     Conflict, ConflictHandler, ConflictPolicy, ConflictRequest, Decision, FixedDecision, OpContext, OpError, OpKind,

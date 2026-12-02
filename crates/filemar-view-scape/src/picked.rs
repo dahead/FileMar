@@ -6,7 +6,8 @@
 //! drops too.
 
 use super::Sight;
-use filemar_scenes::scape::{Owner, Scene, Tree};
+use filemar_fs::tree::Tree;
+use filemar_scenes::scape::{Owner, Scene};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use std::path::PathBuf;
 

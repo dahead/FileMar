@@ -5,8 +5,8 @@
 //! its subfolders form a road, which the user can pick to see the subfolders' names along it. Every block has a
 //! patina from its age (a folder: its newest change), so one look shows where work happened lately.
 
-use super::class::FileClass;
 use super::math::{Aabb, Vec3, vec3};
+use filemar_fs::tree::FileClass;
 
 /// A typical platform's thickness (the camera poses look a little above it).
 pub(crate) const PLATFORM_HEIGHT: f32 = 0.4;

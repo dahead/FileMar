@@ -4,11 +4,11 @@
 //! e-book, a box for a folder) follows its kind ([`Volume::of`]). [`fill`] finds how many volumes one shelf holds,
 //! [`rows`] breaks a long row of volumes into shelves.
 
-use crate::scape::FileClass;
 use filemar_fs::control::Control;
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{FolderPlacement, SortOrder, sort_indices};
 use filemar_fs::listing::{ItemIx, ItemVec, Listing};
+use filemar_fs::tree::FileClass;
 use std::io;
 use std::path::Path;
 

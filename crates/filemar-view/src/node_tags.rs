@@ -1,7 +1,7 @@
 //! The tags of a scan's nodes, read from the tag index on the scan's worker (the FSN view's and metro's tag marks).
 
 use crate::view_host::ViewHost;
-use filemar_scenes::scape::Tree;
+use filemar_fs::tree::Tree;
 use std::path::Path;
 
 /// Stored tag values of scan nodes (node, value).

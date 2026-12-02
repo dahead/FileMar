@@ -5,8 +5,8 @@
 use super::art::{self, DoorKind};
 use super::{Target, Then};
 use filemar_fs::listing::ItemIx;
+use filemar_fs::tree::FileClass;
 use filemar_scenes::fps::{self, Opening, Plan, Room, Style};
-use filemar_scenes::scape::FileClass;
 use filemar_view::built::ViewStamp;
 use filemar_view::core::IndexStamp;
 use filemar_view::view_cx::{ViewMut, ViewRead};

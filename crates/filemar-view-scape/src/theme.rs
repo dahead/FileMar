@@ -1,8 +1,8 @@
 //! Colors and sizes of the 3D landscape view (this crate): the ground, sky and platforms come from the
 //! palette, so every theme gets its own landscape; file classes keep their hues and take the palette's brightness.
 
+use filemar_fs::tree::FileClass;
 use filemar_scenes::scape::Daylight;
-use filemar_scenes::scape::FileClass;
 use filemar_scenes::scape::Side;
 use filemar_ui_base::theme::Palette;
 use filemar_ui_base::theme::mix;

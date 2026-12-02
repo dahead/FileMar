@@ -15,7 +15,6 @@ mimalloc = ["dep:mimalloc", "dep:libmimalloc-sys"]
 [dependencies]
 filemar-core.workspace = true
 filemar-fs.workspace = true
-filemar-scenes.workspace = true
 filemar-i18n.workspace = true
 filemar-term.workspace = true
 filemar-platform.workspace = true

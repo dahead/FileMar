@@ -2091,7 +2091,6 @@ dependencies = [
  "filemar-i18n",
  "filemar-platform",
  "filemar-remote",
- "filemar-scenes",
  "filemar-term",
  "filemar-ui-base",
  "filemar-view",
@@ -2243,7 +2242,6 @@ dependencies = [
  "filemar-fs",
  "filemar-i18n",
  "filemar-platform",
- "filemar-scenes",
  "filemar-ui-base",
  "gpui",
 ]

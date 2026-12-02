@@ -6,7 +6,7 @@
 use super::Timeline;
 use crate::theme::{self as tm, SkyColors};
 use filemar_fs::listing::ItemIx;
-use filemar_scenes::scape::FileClass;
+use filemar_fs::tree::FileClass;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Painter, Size};
 use filemar_view::paint::{self, IconCtx};

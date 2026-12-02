@@ -5,7 +5,7 @@
 //! (alpha 0: see-through).
 
 use super::pixels::{BEAM, GRABBER, HAND, MARKER, SPRITES, TAGGER};
-use filemar_scenes::scape::FileClass;
+use filemar_fs::tree::FileClass;
 pub(crate) use filemar_view::art::{ACCENT_KEY, Tex, class_index, mix, noise, scale, shade};
 use std::sync::OnceLock;
 

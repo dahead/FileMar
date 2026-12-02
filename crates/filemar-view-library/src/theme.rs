@@ -2,8 +2,8 @@
 //! books in the hues of their file class (as in the landscape), a little lighter or darker from book to book so
 //! neighbors stand apart, folders as boxes in Explorer's folder yellow or their folder color, brass name plates.
 
+use filemar_fs::tree::FileClass;
 use filemar_scenes::library::Volume;
-use filemar_scenes::scape::FileClass;
 use filemar_ui_base::theme::{Palette, mix};
 use filemar_view::class_color::class_colors;
 use gpui::{Rgba, hsla};

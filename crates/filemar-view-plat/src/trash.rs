@@ -1,16 +1,16 @@
 //! Throwing files away in the platformer view, from anywhere in the level: the backpack's files (else the selection,
-//! else what the character stands at) go to the system trash as an undoable job, never deleted for good; the
-//! window's Delete command does the same here. A worker first asks the platform whether the trash takes them and
-//! counts them (core `plat::discard`); many files or much data are asked about first, and where the trash cannot
-//! take them (a server, an archive, a drive without a trash, more than the trash holds) nothing happens and a
-//! message points to the classic view.
+//! else what the character stands at) go to the system trash as an undoable job, never deleted for good; the window's
+//! Delete command does the same here. A worker first asks the platform whether the trash takes them and counts them
+//! (`filemar_fs::transfer::measure_discard`); many files or much data are asked about first, and where the trash cannot
+//! take them (a server, an archive, a drive without a trash, more than the trash holds) nothing happens and a message
+//! points to the classic view.
 
 use super::backpack::{Backpack, with_undo};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::transfer::{self, Measured};
 use filemar_i18n::t;
 use filemar_i18n::tn;
-use filemar_scenes::plat::{self, Measured};
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::App;
@@ -73,9 +73,10 @@ impl Backpack {
         let control = self.discarding.clone().unwrap_or_default();
         let (send, platform, host) = (vcx.core.view_sender(super::ID), filemar_platform::current(), vcx.host());
         let _ = filemar_ui_base::worker::start("plat-trash", move || {
-            let room =
-                plat::discard_room(&paths, |p| host.local_path(p).and_then(|p| platform.trash_bin().trash_room(&p)));
-            let measured = room.map_or_else(Measured::default, |r| plat::measure_discard(&paths, r, &control));
+            let room = transfer::discard_room(&paths, |p| {
+                host.local_path(p).and_then(|p| platform.trash_bin().trash_room(&p))
+            });
+            let measured = room.map_or_else(Measured::default, |r| transfer::measure_discard(&paths, r, &control));
             if !control.is_cancelled() {
                 let checked = Box::new(Checked { paths, room, measured, from_backpack });
                 send.send(0, super::PlatMsg::Trash(checked));

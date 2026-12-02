@@ -9,12 +9,12 @@
 
 use super::layout::{Ctx, Dir};
 use super::math::{Aabb, vec3};
-use super::scan::Tree;
-use super::scan::{Limits, Node, NodeKind};
 use super::scene::{
     BLOCK, Block, CELL, Group, LINK_Y, Look, MARGIN, MIN_PLATFORM, Member, Owner, RootEntries, Scene, Stub,
     file_height, patina,
 };
+use filemar_fs::tree::Tree;
+use filemar_fs::tree::{Limits, Node, NodeKind};
 use std::collections::HashSet;
 
 /// The scan of the FSN view: the whole tree below the shown folder, nearest levels first, up to a node budget (the

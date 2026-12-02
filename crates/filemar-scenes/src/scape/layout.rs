@@ -2,13 +2,13 @@
 //! behind it, theirs behind them, measured first (every subtree's width) and then placed, all of it written into a
 //! [`Scene`].
 
-use super::class::FileClass;
 use super::math::{Aabb, vec3};
-use super::scan::{NodeKind, Tree};
 use super::scene::{
     BLOCK, Block, CELL, Group, LEVEL_GAP, LINK_Y, Look, MARGIN, MAX_ROOT_DIRS, MAX_ROOT_FILES, MIN_PLATFORM, Member,
     Owner, RootEntries, SIBLING_GAP, Scene, file_height, patina, platform_height,
 };
+use filemar_fs::tree::FileClass;
+use filemar_fs::tree::{NodeKind, Tree};
 use std::collections::HashMap;
 
 /// Space between a folder's rows of subfolders and the spine left of them that joins the rows' lanes.

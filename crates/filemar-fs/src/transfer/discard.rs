@@ -1,9 +1,9 @@
-//! Throwing files away in the platformer view: they only ever go to the system trash (undoable), never are deleted
+//! Throwing files away (the platformer view does): they only ever go to the system trash (undoable), never are deleted
 //! for good. Before that, a worker measures them, a folder counting as all the files in it: more than
 //! [`ASK_FILES`] files or [`ASK_BYTES`] bytes are asked about first, and where the trash cannot take them (no trash
 //! on that drive, or more than it holds) nothing happens and the view says to use the classic view instead.
 
-use filemar_fs::control::Control;
+use crate::control::Control;
 use std::path::{Path, PathBuf};
 
 /// Above this many files or bytes, throwing away asks first.

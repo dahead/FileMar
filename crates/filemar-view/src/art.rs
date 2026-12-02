@@ -1,7 +1,7 @@
 //! The pixel art shared by the drawn worlds (the first-person view and the platformer): textures as `0xAARRGGBB`
 //! pixels ([`Tex`], alpha 0: see-through), the color math the procedures draw with, and the file classes' art index.
 
-use filemar_scenes::scape::FileClass;
+use filemar_fs::tree::FileClass;
 
 /// The color the tagger's stripe and the marker get from the theme's accent (replaced when drawing).
 pub const ACCENT_KEY: u32 = 0xFF00FF01;

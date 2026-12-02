@@ -8,7 +8,7 @@ use super::render::SpriteDraw;
 use crate::theme as tf;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
-use filemar_scenes::scape::{Limits, NodeKind, Tree, scan};
+use filemar_fs::tree::{Limits, NodeKind, Tree, scan};
 use filemar_view::scan_job::ScanJob;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use std::collections::HashMap;

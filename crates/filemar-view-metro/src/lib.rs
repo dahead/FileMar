@@ -30,7 +30,7 @@ mod theme;
 mod travel;
 
 use filemar_core::settings::ModeId;
-use filemar_scenes::scape::{NONE, Tree};
+use filemar_fs::tree::{NONE, Tree};
 use filemar_ui_base::geom::Rect;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::view_cx::ViewMut;

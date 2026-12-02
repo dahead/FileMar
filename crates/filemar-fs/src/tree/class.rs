@@ -1,4 +1,4 @@
-//! File classes of the landscape view: a block's color says roughly what a file is, from its extension.
+//! File classes: roughly what a file is, from its extension (the views color files by it).
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FileClass {

@@ -7,8 +7,8 @@
 use super::Space;
 use super::{Hit, NONE};
 use crate::theme::{self as ts, SpaceColors};
+use filemar_fs::tree::FileClass;
 use filemar_fs::usage::{NodeKind, UsageTree};
-use filemar_scenes::scape::FileClass;
 use filemar_scenes::space::{self, is_below};
 use filemar_ui_base::format::size_human;
 use filemar_ui_base::geom::{Rect, V2, v2};

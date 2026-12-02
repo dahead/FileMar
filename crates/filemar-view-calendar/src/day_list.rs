@@ -6,9 +6,9 @@
 use super::Calendar;
 use super::Spot;
 use crate::theme::{self as ts, CalendarColors};
+use filemar_fs::tree::FileClass;
 use filemar_i18n::t;
 use filemar_scenes::calendar;
-use filemar_scenes::scape::FileClass;
 use filemar_ui_base::format::{size_human, thousands};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};

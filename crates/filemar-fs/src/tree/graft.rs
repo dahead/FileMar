@@ -1,10 +1,10 @@
-//! The metro map's tree changing under a map that stays: the watcher's changes of one folder grafted onto the tree
+//! A tree changing under a view that stays (the metro map's): the watcher's changes of one folder grafted onto the tree
 //! read before ([`with_changes`]: a removed subfolder goes with everything below it, a new one comes as a folder not
 //! read yet, in the scan's order by name), and the nodes of an old tree found again in a new one by their names
-//! ([`remap`]), so the map keeps what it unfolded, picked and focused and glides from the old layout to the new one.
+//! ([`remap`]), so a view keeps what it unfolded, picked and focused and glides from the old layout to the new one.
 
-use crate::scape::{NONE, NodeKind, Tree};
-use filemar_fs::listing::natural_cmp;
+use super::scan::{NONE, NodeKind, Tree};
+use crate::listing::natural_cmp;
 use std::borrow::Cow;
 use std::collections::VecDeque;
 use std::ffi::OsStr;

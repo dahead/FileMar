@@ -3,8 +3,8 @@
 //! fades, and the wires along those ways light up. One pass over the scene's road members and one walk up per
 //! match, each platform walked through once, so a keystroke costs about one pass over the scene.
 
-use super::scan::NONE;
 use super::scene::Scene;
+use filemar_fs::tree::NONE;
 
 /// What a search found in a scene.
 #[derive(Default, Debug)]

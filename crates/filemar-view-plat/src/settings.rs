@@ -4,8 +4,8 @@
 use super::PREFS;
 use filemar_core::view_sections::ViewSections;
 use filemar_i18n::{t, tr_mark};
-use filemar_scenes::fps::KEYS;
 use filemar_scenes::plat::{Action, PlatPixels};
+use filemar_ui_base::keys::BINDABLE;
 use filemar_view::settings_rows::{SettingsRows, SettingsSpec, choice_of};
 
 /// The view's rows on the settings pages.
@@ -64,9 +64,9 @@ fn keys(r: &mut dyn SettingsRows, views: &ViewSections) {
     let p = PREFS.get(views);
     r.section(t("plat.keys"));
     r.help(t("plat.keys_help"));
-    let keys: Vec<(&'static str, &str)> = KEYS.iter().map(|&k| (k, k)).collect();
+    let keys: Vec<(&'static str, &str)> = BINDABLE.iter().map(|&k| (k, k)).collect();
     for a in Action::ALL {
-        let current = KEYS.iter().copied().find(|k| *k == p.keys.get(a)).unwrap_or("");
+        let current = BINDABLE.iter().copied().find(|k| *k == p.keys.get(a)).unwrap_or("");
         choice_of(r, action_label(a), "", current, &keys, move |s, v| _ = PREFS.change(s, |p| p.keys.set(a, v)));
     }
 }

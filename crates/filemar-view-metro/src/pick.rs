@@ -8,7 +8,7 @@
 use super::plan::Plan;
 use super::{Metro, Slot, node_path};
 use filemar_fs::listing::ItemIx;
-use filemar_scenes::scape::{NONE, Node, NodeKind, Tree};
+use filemar_fs::tree::{NONE, Node, NodeKind, Tree};
 use filemar_ui_base::format::{size_human, thousands};
 use filemar_ui_base::geom::V2;
 use filemar_view::built::{Built, ViewStamp};

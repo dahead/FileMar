@@ -9,9 +9,9 @@
 use super::paint::{CULL, Scene};
 use super::top_name;
 use crate::theme::{self as tm, MetroColors};
+use filemar_fs::tree::Node;
 use filemar_i18n::t;
 use filemar_scenes::metro::{Orientation, Side, StationKind};
-use filemar_scenes::scape::Node;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;

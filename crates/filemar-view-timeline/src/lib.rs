@@ -43,7 +43,7 @@ use crate::theme as tm;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::SortKey;
 use filemar_fs::listing::{ItemIx, ItemVec};
-use filemar_scenes::scape::Tree;
+use filemar_fs::tree::Tree;
 use filemar_scenes::timeline::Skyline;
 use filemar_scenes::timeline::{Shape, TimeUnit};
 use filemar_ui_base::geom::{Rect, V2, v2};

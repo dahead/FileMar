@@ -12,7 +12,6 @@ filemar-core.workspace = true
 filemar-fs.workspace = true
 filemar-i18n.workspace = true
 filemar-platform.workspace = true
-filemar-scenes.workspace = true
 filemar-ui-base.workspace = true
 gpui.workspace = true
 

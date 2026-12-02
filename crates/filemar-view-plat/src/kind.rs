@@ -5,9 +5,9 @@
 
 use super::art;
 use super::paint::PlatCanvas;
+use filemar_fs::tree::FileClass;
 use filemar_platform::{Location, LocationKind};
 use filemar_scenes::plat::{self, Content, Family};
-use filemar_scenes::scape::FileClass;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::App;
 use std::path::Path;

@@ -17,6 +17,6 @@ pub use layout::Style;
 pub use plan::{Plan, Wing, guide_word, plan};
 pub use ray::{March, Side};
 pub use room::{Cell, Opening, Room};
-pub use settings::{Action, CrosshairColor, CrosshairSize, FOVS, FpsSettings, KEYS, PixelSize};
+pub use settings::{Action, CrosshairColor, CrosshairSize, FOVS, FpsSettings, PixelSize};
 pub use walk::{Glide, Player};
 pub use weapon::Weapon;

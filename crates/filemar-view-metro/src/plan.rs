@@ -3,8 +3,8 @@
 //! for a new one), the width of every node's label as drawn, the station of the tab's folder ("YOU"), and the
 //! folders (tree nodes) that show all their subfolders with a count of their changes.
 
+use filemar_fs::tree::NONE;
 use filemar_scenes::metro::{Map, Orientation};
-use filemar_scenes::scape::NONE;
 
 /// What a layout was made for: the tree's arrival, the orientation, the node of "YOU" and the count of folds.
 pub(super) type PlanKey = (u64, Orientation, Option<u32>, u64);

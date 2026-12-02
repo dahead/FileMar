@@ -49,11 +49,11 @@ use sight::Sight;
 
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::tree::Tree;
 use filemar_scenes::scape::Glide;
 use filemar_scenes::scape::Hinterland;
 use filemar_scenes::scape::Projector;
 use filemar_scenes::scape::Scene;
-use filemar_scenes::scape::Tree;
 use filemar_scenes::scape::{Camera, Flight, Travel};
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_view::built::Built;

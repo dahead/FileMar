@@ -1,15 +1,14 @@
-//! Changes under a map that stays: the watcher's changes of the tab's folder are grafted onto the map's tree (core
-//! `metro::live`: a new subfolder comes as a folder not read yet, a deleted one goes with everything below it), and a
-//! new scan of the same anchor (a refresh, hidden items shown or hidden) replaces the tree read before. Either way the
-//! old tree's folders are found again in the new one by their names, so what was unfolded, picked and focused stays,
-//! and the next layout glides from the old one: a new station grows out of its line, a gone one shrinks away. Deeper
-//! changes are picked up by the next scan.
+//! Changes under a map that stays: the watcher's changes of the tab's folder are grafted onto the map's tree
+//! (`filemar_fs::tree::with_changes`: a new subfolder comes as a folder not read yet, a deleted one goes with
+//! everything below it), and a new scan of the same anchor (a refresh, hidden items shown or hidden) replaces the tree
+//! read before. Either way the old tree's folders are found again in the new one by their names, so what was unfolded,
+//! picked and focused stays, and the next layout glides from the old one: a new station grows out of its line, a gone
+//! one shrinks away. Deeper changes are picked up by the next scan.
 
 use super::{Metro, Slot, node_of};
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
-use filemar_scenes::metro::{remap, with_changes};
-use filemar_scenes::scape::{NONE, Tree};
+use filemar_fs::tree::{NONE, Tree, remap, with_changes};
 use filemar_view::node_tags::NodeTags;
 use filemar_view::view_cx::ViewMut;
 use std::ffi::OsStr;

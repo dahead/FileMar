@@ -12,7 +12,7 @@
 //! sides in their order. Since subtrees keep their order on every level, no two lines cross.
 
 use super::metrics::{Metrics, Orientation};
-use crate::scape::{NONE, Tree};
+use filemar_fs::tree::{NONE, Tree};
 use std::ops::Range;
 
 /// No line color: the top station, and the "+n" station of the top.

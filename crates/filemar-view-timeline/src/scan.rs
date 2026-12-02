@@ -1,11 +1,11 @@
-//! The timeline's folder scan on a worker (core `scape::scan`, one level deep): each shown subfolder's count of
-//! entries, which makes its segment taller. Started once the shown folder is read (again after a refresh),
-//! cancelled when the list moves on. Search results, server folders, archives and virtual folders are not scanned.
+//! The timeline's folder scan on a worker (`filemar_fs::tree::scan`, one level deep): each shown subfolder's count of
+//! entries, which makes its segment taller. Started once the shown folder is read (again after a refresh), cancelled
+//! when the list moves on. Search results, server folders, archives and virtual folders are not scanned.
 
 use super::Timeline;
 use crate::theme as tm;
 use filemar_fs::listing::ItemIx;
-use filemar_scenes::scape::{Limits, NodeKind, Tree, scan};
+use filemar_fs::tree::{Limits, NodeKind, Tree, scan};
 use filemar_view::scan_job::ScanJob;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use std::ffi::OsString;

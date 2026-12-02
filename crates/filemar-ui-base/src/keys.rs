@@ -1,6 +1,7 @@
 //! Keys and keyboard shortcuts as values: the keys the app reacts to, their modifiers, and shortcuts in GPUI's
 //! keystroke notation ("ctrl-shift-t", the form the settings file stores them in). Key names are GPUI's
 //! (`Keystroke::key`). A value type below the widgets and the command registry, so both match keys the same way.
+//! [`BINDABLE`] lists the keys a view's settings offer for its actions.
 
 use gpui::Keystroke;
 
@@ -156,3 +157,62 @@ impl KeyboardShortcut {
         Key::from_name(rest).map(|k| KeyboardShortcut::new(modifiers, k))
     }
 }
+
+/// GPUI's names of the keys a view's settings offer for binding an action to (first person, platformer).
+pub const BINDABLE: &[&str] = &[
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "h",
+    "i",
+    "j",
+    "k",
+    "l",
+    "m",
+    "n",
+    "o",
+    "p",
+    "q",
+    "r",
+    "s",
+    "t",
+    "u",
+    "v",
+    "w",
+    "x",
+    "y",
+    "z",
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "tab",
+    "space",
+    "backspace",
+    "escape",
+    "enter",
+    "/",
+    ".",
+    ",",
+    ";",
+    "-",
+    "=",
+    "[",
+    "]",
+    "home",
+    "end",
+    "pageup",
+    "pagedown",
+    "insert",
+    "delete",
+];

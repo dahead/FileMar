@@ -1,12 +1,12 @@
-//! The metro map's folder scan on a worker (core `scape::scan`): the anchor's subfolders a few levels deep, breadth
-//! first, links and other file systems not entered, no files kept, with the tags the tag index knows below the anchor.
-//! Started when the anchor changes, hidden items are shown or hidden or the list is refreshed, cancelled when another
-//! starts. A folder that is not scanned (server folder, search results, virtual folder) gets a tree of its subfolders
-//! from the list once it is read.
+//! The metro map's folder scan on a worker (`filemar_fs::tree::scan`): the anchor's subfolders a few levels deep,
+//! breadth first, links and other file systems not entered, no files kept, with the tags the tag index knows below the
+//! anchor. Started when the anchor changes, hidden items are shown or hidden or the list is refreshed, cancelled when
+//! another starts. A folder that is not scanned (server folder, search results, virtual folder) gets a tree of its
+//! subfolders from the list once it is read.
 
 use super::{Metro, Slot, node_of};
 use crate::theme as tm;
-use filemar_scenes::scape::{Limits, Tree, scan};
+use filemar_fs::tree::{Limits, Tree, scan};
 use filemar_view::core::BuiltStamp;
 use filemar_view::node_tags::NodeTags;
 use filemar_view::scan_job::ScanJob;

@@ -8,7 +8,7 @@ use super::Timeline;
 use crate::theme as tm;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::SortKey;
-use filemar_scenes::scape::FileClass;
+use filemar_fs::tree::FileClass;
 use filemar_scenes::timeline;
 use filemar_ui_base::geom::v2;
 use filemar_view::layout::Layout;

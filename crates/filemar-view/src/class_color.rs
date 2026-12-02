@@ -1,7 +1,7 @@
-//! The colors of the file classes (`filemar_scenes::scape::FileClass`), shared by the views that color files by
+//! The colors of the file classes (`filemar_fs::tree::FileClass`), shared by the views that color files by
 //! class (landscape, space, library, calendar), so none of them reaches into another's theme.
 
-use filemar_scenes::scape::FileClass;
+use filemar_fs::tree::FileClass;
 use gpui::Rgba;
 
 /// The colors of every file class (`FileClass::ALL`'s order) on a dark ground (`dark`) or a light one.
