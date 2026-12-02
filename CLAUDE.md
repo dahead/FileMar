@@ -51,9 +51,9 @@ Cargo workspace, all crates in `crates/` (`members = ["crates/*"]`); `3rdparty/`
   never literal strings: `t(id)`, `tf!` (placeholders), `tn!` (plurals), `tr_mark!` (ids in tables translated later).
   The texts, English included, live in `crates/filemar-i18n/i18n/*.po`; the build script validates and embeds them.
   A new id needs an entry in `en.po` (and `de.po`) – run the `update`/`check` commands above.
-- `filemar-fs` – file system domain (listings, VFS, file ops, archives, compare, rename, search). No UI, no platform code.
+- `filemar-fs` – file system domain (listings, VFS, file ops, archives, compare, rename, search, folder trees). No
+  UI, no platform code.
 - `filemar-term` – terminal emulator (VT bytes → cell grid). No UI.
-- `filemar-scenes` – scene models of the special views. No UI.
 - `filemar-core` – application model (settings, session, navigation, tags, undo, jobs, launch, update). No UI, no
   platform code.
 - `filemar-remote` – SFTP/FTP/FTPS (russh, suppaftp, tokio) behind `filemar_fs::server::RemoteFs`; used via
@@ -67,7 +67,8 @@ Cargo workspace, all crates in `crates/` (`members = ["crates/*"]`); `3rdparty/`
   and the view `registry` (each view provides a `ViewSpec`; the app lists the specs once, see
   `crates/filemar/src/list/view_states.rs`).
 - `filemar-view-*` – one crate per special view (calendar, fps, library, metro, plat, scape, space, timeline), each
-  depending only on the layers above, not on the app or on each other.
+  depending only on the layers above, not on the app or on each other. Each keeps its UI-free model (layout, rules,
+  physics, scans, settings records) in its own `model` module.
 - `filemar` – the GPUI application binary that wires everything together (`app/`, `list/`, `tabs/`, `sidebar/`,
   `dialogs/`, `ops/`, `update/`, …).
 

@@ -175,7 +175,7 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 
 ## Kleiner
 
-- **Schichtverletzung:** Das generische View-Framework importiert view-spezifische Typen (`scenes::plat::Measured`, `scenes::scape::FileClass` und `Tree`).
+- **Schichtverletzung:** Das generische View-Framework importiert view-spezifische Typen (`scenes::plat::Measured`, `scenes::scape::FileClass` und `Tree`). **Stand:** behoben. `filemar-scenes` ist aufgelöst: Ordnerbaum und Dateiklassen liegen in `filemar_fs::tree`, das Messen vor dem Papierkorb in `filemar_fs::transfer`, jedes übrige Modell im `model` seiner View-Crate.
 - **Seiteneffekte in `Drop`:** `Upload::drop` löscht übers Netz, der Windows-`Stream` leert die Pipe in `Drop`, und `ExitWatch` beendet den Prozess nach 4 s mit `exit(0)`, was einen erzwungenen Abbruch verschleiert.
 - **Verschwiegene Lesefehler:** `LocalFs::list` verwirft fehlerhafte Einträge über `filter_map(Result::ok)`. Bei Kopie, Suche und Ordnergröße fehlen unlesbare Einträge ohne Meldung. Beim Verschieben ist das sicher, weil nur Kopiertes gelöscht wird.
 - **Uneinheitliches Poisoning:** meist `unwrap_or_else(into_inner)`, aber `.lock().unwrap()` in `linux/mime.rs` und `windows/tray.rs`.

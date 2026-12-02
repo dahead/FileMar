@@ -2203,16 +2203,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "filemar-scenes"
-version = "0.1.13"
-dependencies = [
- "chrono",
- "filemar-fs",
- "rayon",
- "serde",
-]
-
-[[package]]
 name = "filemar-term"
 version = "0.1.13"
 dependencies = [
