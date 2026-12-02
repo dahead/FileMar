@@ -2,7 +2,7 @@
 //! the lists read and what filemar writes, answers which items carry a tag, and is written back a few seconds
 //! after the last change and at exit. The UI thread only sends messages and never waits for the file.
 
-use crate::shared::{Shared, Store, StoreNotice};
+use crate::app_state::notices::{Store, StoreNotice, StoreNotices};
 use filemar_core::store;
 use filemar_core::tags::{INDEX_FILE, TagIndex};
 use filemar_fs::path::PathCase;
@@ -146,7 +146,7 @@ pub(crate) fn watch(cx: &mut App) {
     cx.spawn(async move |cx| {
         let Ok(report) = loaded.await else { return };
         if let Some(notice) = StoreNotice::of(Store::TagIndex, &report) {
-            cx.update(|cx| Shared::show_store_notice(notice, cx));
+            cx.update(|cx| StoreNotices::show(notice, cx));
         }
     })
     .detach();

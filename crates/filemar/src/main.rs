@@ -50,6 +50,7 @@ mod window_list;
 mod window_ref;
 mod windows;
 
+use app_state::notices::{Store, StoreNotice, StoreNotices};
 use filemar_core::machine::MachineCache;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
@@ -144,8 +145,8 @@ fn main() {
         drop::set_host(&app::dnd::WindowDrops, cx);
         list::budget::count_shown_with(windows::shown_lists, cx);
         filemar_platform::on_failure(filemar_ui_base::notice::error);
-        if let Some(notice) = shared::StoreNotice::of(shared::Store::Settings, &settings_report) {
-            shared::Shared::show_store_notice(notice, cx);
+        if let Some(notice) = StoreNotice::of(Store::Settings, &settings_report) {
+            StoreNotices::show(notice, cx);
             // Values left out are saved away right after the start (the file as it was stays as `settings.bad`), so the next start
             // reads a clean file instead of reporting them again. An unreadable file is left for the user to repair:
             // saving would replace it with the defaults.
@@ -153,8 +154,8 @@ fn main() {
                 shared::Shared::change_settings(cx, |_| ());
             }
         }
-        if let Some(notice) = shared::StoreNotice::of(shared::Store::Session, &session_report) {
-            shared::Shared::show_store_notice(notice, cx);
+        if let Some(notice) = StoreNotice::of(Store::Session, &session_report) {
+            StoreNotices::show(notice, cx);
         }
         tag_index::watch(cx);
         runner::start(runner::Startup { instance, windows, visible, target }, cx);

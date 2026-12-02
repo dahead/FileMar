@@ -7,7 +7,6 @@ use crate::persist::{self, Saver};
 use filemar_core::launch::ShellInfo;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
-use filemar_core::store::Report;
 use filemar_platform::Location;
 use gpui::{App, BorrowAppContext as _, Global};
 use std::path::{Path, PathBuf};
@@ -29,9 +28,6 @@ pub(crate) struct Shared {
     session_saver: Saver<Session>,
     /// What the process found at the start.
     found: Found,
-    /// Stored files (settings, session, tag index) that could not be read in full at the start: a card per file in
-    /// every window says so until it is closed.
-    store_notices: Vec<StoreNotice>,
     /// Which paths are places with their own icon ([`Shared::places`]).
     places: std::cell::RefCell<PlacesCache>,
 }
@@ -56,45 +52,6 @@ struct PlacesCache {
     built: Option<(bool, u64)>,
     places: Arc<crate::places::Places>,
     version: u64,
-}
-
-/// A stored file whose reading at the start can leave a notice card.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Store {
-    Settings,
-    Session,
-    TagIndex,
-}
-
-/// What a store's card says: that defaults are in use, and why and where the old file is kept.
-pub(crate) struct StoreNotice {
-    pub(crate) store: Store,
-    pub(crate) title: String,
-    pub(crate) text: String,
-}
-
-impl StoreNotice {
-    /// The card for `store` after reading it gave `report`; `None` when it was read cleanly.
-    pub(crate) fn of(store: Store, report: &Report) -> Option<Self> {
-        use filemar_i18n::{t, tf};
-        if report.is_clean() {
-            return None;
-        }
-        let dropped = report.dropped.join(", ");
-        let (title, what) = match (store, report.unreadable) {
-            (Store::Settings, true) => (t("app.default_settings_loaded"), t("app.settings_unreadable").to_owned()),
-            (Store::Settings, false) => (t("app.some_default_settings"), tf!("app.settings_partial", dropped)),
-            (Store::Session, true) => (t("app.session_not_restored"), t("app.session_unreadable").to_owned()),
-            (Store::Session, false) => (t("app.session_partly_restored"), tf!("app.session_partial", dropped)),
-            (Store::TagIndex, true) => (t("app.tag_index_reset"), t("app.tag_index_unreadable").to_owned()),
-            (Store::TagIndex, false) => (t("app.tag_index_partly_read"), tf!("app.tag_index_partial", dropped)),
-        };
-        let kept = match &report.copy {
-            Some(copy) => tf!("app.store_file_kept", copy.display()),
-            None => t("app.store_file_not_kept").to_owned(),
-        };
-        Some(Self { store, title: title.to_owned(), text: format!("{what} {kept}") })
-    }
 }
 
 impl Global for Shared {}
@@ -134,7 +91,6 @@ impl Shared {
             session,
             session_saver: persist::session_saver(config_dir.clone()),
             found: Found { locations, shells, separate: false, system_language, config_dir },
-            store_notices: Vec::new(),
             places: Default::default(),
         }
     }
@@ -278,26 +234,6 @@ impl Shared {
         let detected = self.found.shells.get()?;
         let style = filemar_core::copy_path::PathStyle::native();
         Some(filemar_core::launch::with_custom_shells(detected, &self.settings.custom_shells, style))
-    }
-
-    /// The cards of stored files that could not be read in full, oldest first.
-    pub(crate) fn store_notices(&self) -> &[StoreNotice] {
-        &self.store_notices
-    }
-
-    /// Shows `notice` in every window (instead of an earlier one of the same store).
-    pub(crate) fn show_store_notice(notice: StoreNotice, cx: &mut App) {
-        cx.update_global::<Shared, _>(|s, _| {
-            s.store_notices.retain(|n| n.store != notice.store);
-            s.store_notices.push(notice);
-        });
-        cx.refresh_windows();
-    }
-
-    /// Closes the card of `store` in every window.
-    pub(crate) fn close_store_notice(store: Store, cx: &mut App) {
-        cx.update_global::<Shared, _>(|s, _| s.store_notices.retain(|n| n.store != store));
-        cx.refresh_windows();
     }
 
     /// Records a visited folder for the recent folders list.

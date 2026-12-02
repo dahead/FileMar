@@ -1,6 +1,7 @@
 //! The start and the exit of the process's shared state: the stores and services every window uses are made and
 //! connected here in one visible order, and finished here at the exit.
 
+use super::notices::StoreNotices;
 use crate::network::NetworkMonitor;
 use crate::shared::{self, Shared};
 use crate::tag_index::TagIndexService;
@@ -36,6 +37,7 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     network.set_pair_folders(shared::pair_folders(shared.settings()));
     cx.set_global(network);
     cx.set_global(TagIndexService::start(config_dir, platform.path_case()));
+    cx.set_global(StoreNotices::default());
     cx.set_global(shared);
     filemar_ui_base::theme::read_settings_with(|cx| cx.try_global::<Shared>().map(Shared::settings), cx);
 }

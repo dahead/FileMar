@@ -1,4 +1,5 @@
 //! The state every window of the process shares, as GPUI globals with one responsibility each, and the [`startup`]
 //! that makes and connects them in one visible order.
 
+pub(crate) mod notices;
 pub(crate) mod startup;
