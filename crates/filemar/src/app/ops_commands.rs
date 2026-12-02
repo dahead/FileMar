@@ -73,7 +73,7 @@ fn extract_here(read: WinRead<'_>, cx: &mut Context<Root>) {
 fn compress_selected(read: WinRead<'_>, cx: &mut Context<Root>) {
     let Some(pane) = read.active_pane() else { return };
     let list = pane.read(cx).shown(cx);
-    if list.is_read_only() {
+    if !list.place_kind().takes_items() {
         return;
     }
     let sources = list.targets().paths();
@@ -156,9 +156,9 @@ impl CommandTarget for Transfers {
         Some(match cmd {
             Cmd::CopyToOtherHalf => l.has_selection() && read.other_half_folder().is_some(),
             Cmd::MoveToOtherHalf => l.has_selection() && l.items_removable() && read.other_half_folder().is_some(),
-            Cmd::ExtractHere | Cmd::ExtractTo => l.can_extract(),
+            Cmd::ExtractHere | Cmd::ExtractTo => l.selection_summary().can_extract(l.place_kind()),
             // On a server: no tools that need the files on this computer.
-            Cmd::CompressToZip => l.has_selection() && l.has_local_items(),
+            Cmd::CompressToZip => l.has_selection() && l.place_kind().items_local(),
             _ => return None,
         })
     }

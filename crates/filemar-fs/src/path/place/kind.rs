@@ -72,7 +72,8 @@ impl PlaceKind {
         }
     }
 
-    /// On a server (also a server address that does not parse).
+    /// On a server (also a server address that does not parse): writable, but its items are not on this computer
+    /// (no tags, media facts, folder sizes, links or thumbnails; opened through a temporary copy).
     pub fn is_remote(&self) -> bool {
         matches!(self, PlaceKind::Remote(_) | PlaceKind::BadRemote)
     }

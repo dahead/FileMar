@@ -318,9 +318,10 @@ pub(super) fn group_by_of(list: Option<&Entity<FileList>>, cx: &App) -> GroupBy 
 fn list_command_enabled(cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
     let pane = read.active_pane()?;
     let l = pane.read(cx).shown(cx);
-    let ro = l.is_read_only();
+    let place = l.place_kind();
+    let ro = !place.takes_items();
     // On a server: no tools that need the files on this computer.
-    let local = l.has_local_items();
+    let local = place.items_local();
     // A view's own commands are off while another view is shown.
     if let Some(vc) = cmd.view_cmd() {
         return Some(l.view_command_state(vc).unwrap_or(false));

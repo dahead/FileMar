@@ -259,7 +259,7 @@ impl ShelfPart {
         let pane = read.active_pane()?;
         let list = pane.read(cx).shown(cx);
         let folder = list.folder();
-        (!list.is_read_only() && crate::shelf::accepts(folder)).then(|| folder.to_path_buf())
+        (list.place_kind().takes_items() && crate::shelf::accepts(folder)).then(|| folder.to_path_buf())
     }
 
     /// Shows `folder` in the active tab, with the item `select` selected.

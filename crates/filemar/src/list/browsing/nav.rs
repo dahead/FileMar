@@ -269,7 +269,7 @@ impl FileList {
 
     /// Free space of the folder's volume for the status bar (may block on network paths: worker thread).
     fn fetch_disk_space(&self) {
-        if self.is_remote() {
+        if self.place_kind().is_remote() {
             return; // servers do not tell (SFTP's statvfs is an OpenSSH extension; not worth a round trip)
         }
         let (platform, folder, send) = (filemar_platform::current(), self.core.folder().to_path_buf(), self.sender());

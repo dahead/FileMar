@@ -45,7 +45,8 @@ impl FileList {
     /// "Compare files" can run: the items lie on this computer (also in a tag view or a compare result, whose
     /// items have real paths) and something is selected, or nothing is and the list shows a folder of this computer.
     pub(crate) fn can_compare_files(&self) -> bool {
-        let real = self.has_local_items() || self.in_tag_view() || self.in_compare_view() || self.in_saved_search();
+        let real =
+            self.place_kind().items_local() || self.in_tag_view() || self.in_compare_view() || self.in_saved_search();
         real && (self.has_selection() || self.plain_folder().is_some())
     }
 

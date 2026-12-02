@@ -29,7 +29,7 @@ impl FileList {
             .filter(|&&i| self.core.listing().item(i).is_dir())
             .map(|&i| (i, self.core.listing().os_name(i).to_owned(), self.item_path(i)))
             .collect();
-        if dirs.is_empty() || !self.has_local_items() {
+        if dirs.is_empty() || !self.place_kind().items_local() {
             return;
         }
         let control = Control::new();

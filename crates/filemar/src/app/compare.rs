@@ -232,7 +232,7 @@ impl CompareSession {
         let Some(target) = to.read(wcx.cx).plain_folder().map(|f| f.to_path_buf()) else { return };
         let (paths, read_only) = {
             let from = from.read(wcx.cx);
-            (from.difference_paths(), from.is_read_only())
+            (from.difference_paths(), !from.place_kind().takes_items())
         };
         wcx.later(file_ops::at, move |t, wcx| t.transfer_paths_to(OpKind::Copy, paths, read_only, target, wcx));
     }
@@ -326,7 +326,7 @@ impl CommandTarget for CompareSession {
         let (from, to) = if to_right { (left, right) } else { (right, left) };
         let differs = from.read(cx).compare_totals().is_some_and(|c| c.only_here + c.newer + c.different > 0);
         let to = to.read(cx);
-        Some(differs && to.plain_folder().is_some() && !to.is_read_only())
+        Some(differs && to.plain_folder().is_some() && to.place_kind().takes_items())
     }
 
     fn checked(&self, cmd: Cmd, read: WinRead<'_>, _: &App) -> Option<bool> {

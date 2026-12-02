@@ -23,9 +23,9 @@ impl FileList {
     ) -> Option<PathBuf> {
         let p = V2::from_point(pos);
         let row = self.core.viewport_mut().take_drop_row();
-        let over = match self.is_read_only() {
-            true => DragOver { target: None, changed: self.with_view(views, cx, |v, vcx, cx| v.drag_left(vcx, cx)) },
-            false => self.with_view(views, cx, |v, vcx, cx| v.drag_over(vcx, p, dragged, cx)),
+        let over = match self.place_kind().takes_items() {
+            true => self.with_view(views, cx, |v, vcx, cx| v.drag_over(vcx, p, dragged, cx)),
+            false => DragOver { target: None, changed: self.with_view(views, cx, |v, vcx, cx| v.drag_left(vcx, cx)) },
         };
         if over.changed || self.core.viewport().drop_row() != row {
             cx.notify();

@@ -56,7 +56,7 @@ impl FileList {
 
     /// Starts a search for a non-empty query (hidden items as shown in the list).
     pub(in crate::list) fn run_search(&mut self, scope: Scope, query: &str) {
-        if self.is_remote() {
+        if self.place_kind().is_remote() {
             // Searching reads every folder and file below: not over a server connection (the filter works there).
             self.browsing.set_message(filemar_i18n::t("list.search_not_on_server").into(), true);
             return;

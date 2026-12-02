@@ -24,7 +24,7 @@ impl Transfers {
             return;
         }
         let Some(list) = wcx.read.active_list() else { return };
-        if into.is_none() && list.read(wcx.cx).is_read_only() {
+        if into.is_none() && !list.read(wcx.cx).place_kind().takes_items() {
             return;
         }
         let paste_into = into.is_some();

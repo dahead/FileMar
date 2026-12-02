@@ -4,7 +4,7 @@ use super::receive::Async;
 use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::path::unique_name;
+use filemar_fs::path::{PlaceKind, unique_name};
 use filemar_fs::rename::RenameSource;
 use filemar_i18n::tr_mark;
 use filemar_platform::ParentWindow;
@@ -25,36 +25,9 @@ impl FileList {
         self.core.sel().count() + self.core.deep().count()
     }
 
-    /// Number of selected archives that can be extracted.
-    pub(crate) fn selected_archives(&self) -> usize {
-        self.selection_summary().archives
-    }
-
-    /// Extract here / to can run: archives are selected, on this computer and not inside another archive (an
-    /// archive in an archive is not unpacked from there; it ended in an error card).
-    pub(crate) fn can_extract(&self) -> bool {
-        self.selected_archives() > 0 && !self.is_remote() && !self.core.place().kind().in_archive()
-    }
-
-    /// Items inside a ZIP file (and virtual folders) cannot be changed.
-    pub(crate) fn is_read_only(&self) -> bool {
-        !self.core.place().kind().takes_items()
-    }
-
-    /// The folder is on a server: writable, but its items are not on this computer (no tags, media facts, folder
-    /// sizes, links or thumbnails; opened through a temporary copy).
-    pub(crate) fn is_remote(&self) -> bool {
-        self.core.place().kind().is_remote()
-    }
-
-    /// The items are files on this computer that can be read and changed in place.
-    pub(crate) fn has_local_items(&self) -> bool {
-        self.core.place().kind().items_local()
-    }
-
-    /// Number of selected folders (folder colors apply to folders only).
-    pub(crate) fn selected_folders(&self) -> usize {
-        self.selection_summary().folders
+    /// What kind of place the list shows (on this computer, in an archive, on a server, virtual).
+    pub(crate) fn place_kind(&self) -> &PlaceKind {
+        self.core.place().kind()
     }
 
     /// Enter / double-click: a single folder (or ZIP file) is opened in the list, files with their default
@@ -79,7 +52,7 @@ impl FileList {
         let items: Vec<ItemIx> = self.core.sel().in_order(self.core.shown().view()).collect();
         if let [item] = items[..]
             && (self.core.listing().item(item).is_dir()
-                || (crate::archive::is_archive_name(self.core.listing().name(item)) && !self.is_remote()))
+                || (crate::archive::is_archive_name(self.core.listing().name(item)) && !self.place_kind().is_remote()))
         {
             let path = self.item_path(item);
             self.navigate(views, path, cx);
@@ -94,7 +67,7 @@ impl FileList {
             cx.emit(ListEvent::ConfirmOpen(files.len()));
             return;
         }
-        if self.has_local_items() {
+        if self.place_kind().items_local() {
             // Files inside a ZIP file or on a server have no lasting local path: they are not remembered.
             cx.emit(ListEvent::Opened(files.clone()));
         }
@@ -124,7 +97,7 @@ impl FileList {
     pub(crate) fn open_files(&self, files: Vec<PathBuf>) {
         let (platform, send) = (filemar_platform::current(), self.link.sender());
         // Files on a server open as local copies; saving one offers to upload it again.
-        let notify = self.core.place().kind().is_remote().then(|| self.link.remote_edit_notify());
+        let notify = self.place_kind().is_remote().then(|| self.link.remote_edit_notify());
         let _ = filemar_ui_base::worker::start("open", move || {
             let copies = match &notify {
                 Some(notify) => files.iter().map(|f| crate::remote_files::open_path(f, Some(notify))).collect(),
@@ -208,7 +181,7 @@ impl FileList {
     /// Creates "New folder" (or "New text document.txt" with `folder = false`) with the first free name on a
     /// worker; the new item is then selected and renamed.
     pub(crate) fn create_new(&mut self, folder: bool) {
-        let (dir, remote, send) = (self.core.folder().to_path_buf(), self.is_remote(), self.sender());
+        let (dir, remote, send) = (self.core.folder().to_path_buf(), self.place_kind().is_remote(), self.sender());
         let _ = filemar_ui_base::worker::start("create", move || {
             let name = filemar_i18n::t(if folder {
                 tr_mark!("common.new_folder")
@@ -228,7 +201,7 @@ impl FileList {
     /// Writes `bytes` as a new file named like `name` (first free variant) on a worker; it is then selected and
     /// renamed like a new text document (pasted images and text).
     pub(crate) fn create_file_with(&mut self, name: &'static str, bytes: Vec<u8>) {
-        let (dir, remote, send) = (self.core.folder().to_path_buf(), self.is_remote(), self.sender());
+        let (dir, remote, send) = (self.core.folder().to_path_buf(), self.place_kind().is_remote(), self.sender());
         let _ = filemar_ui_base::worker::start("create", move || {
             use std::io::Write as _;
             if remote {

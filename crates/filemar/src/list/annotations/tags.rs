@@ -15,7 +15,7 @@ use std::path::PathBuf;
 impl FileList {
     /// Tags are read in real folders and tag views (not in search results, archives, This PC or the trash).
     fn reads_tags(&self) -> bool {
-        (!self.finding.in_search() && self.has_local_items()) || self.in_tag_view()
+        (!self.finding.in_search() && self.place_kind().items_local()) || self.in_tag_view()
     }
 
     /// The folder was read completely: reads the tags of all its items.

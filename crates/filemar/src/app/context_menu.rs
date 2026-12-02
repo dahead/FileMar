@@ -149,7 +149,7 @@ pub(super) fn list_menu(
 ) -> Option<ListMenu> {
     let read = states.read();
     let list = read.active_list()?;
-    let (has_selection, read_only) = (list.read(cx).has_selection(), list.read(cx).is_read_only());
+    let (has_selection, read_only) = (list.read(cx).has_selection(), !list.read(cx).place_kind().takes_items());
     if has_selection && native && !read_only && filemar_platform::ui_thread().native_menu().is_some() {
         return Some(ListMenu::Native);
     }

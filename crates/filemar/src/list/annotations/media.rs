@@ -11,7 +11,7 @@ impl FileList {
     /// Asks the worker for the media facts of the painted `rows` that have none yet, while the details view shows
     /// a column of them ([`shows_media`]).
     pub(in crate::list) fn request_media(&mut self, rows: Range<usize>) {
-        if !self.has_local_items() {
+        if !self.place_kind().items_local() {
             return;
         }
         let key = self.core.content().index_stamp();

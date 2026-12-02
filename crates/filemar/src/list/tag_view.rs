@@ -14,7 +14,7 @@ impl FileList {
 
     /// The selected items' tags can be changed: in a real folder, and in a tag view (its items' paths are real).
     pub(crate) fn tags_writable(&self) -> bool {
-        self.has_local_items() || self.in_tag_view() || self.in_saved_search()
+        self.place_kind().items_local() || self.in_tag_view() || self.in_saved_search()
     }
 
     /// The real paths of every item of a tag view (its tags are read from them).

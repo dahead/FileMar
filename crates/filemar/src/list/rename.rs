@@ -131,7 +131,7 @@ impl FileList {
         let folder = self.item_folder(item);
         let from = self.item_path(item);
         let case_only = filemar_platform::current().path_case().eq(&new, &original);
-        let (send, on_server) = (self.sender(), self.is_remote());
+        let (send, on_server) = (self.sender(), self.place_kind().is_remote());
         let _ = filemar_ui_base::worker::start("rename", move || {
             let result = crate::ops::rename::rename_item(&folder, &from, &original, &new, case_only, on_server);
             send(match result {

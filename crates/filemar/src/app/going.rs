@@ -53,7 +53,7 @@ impl Workspace {
     pub(super) fn open_files(&mut self, paths: Vec<PathBuf>, wcx: &mut WinCx<'_, '_>) {
         if let Some(list) = self.active_list() {
             list.update(wcx.cx, |l, cx| {
-                if !l.is_read_only() {
+                if l.place_kind().takes_items() {
                     cx.emit(crate::list::ListEvent::Opened(paths.clone()));
                 }
                 l.open_files(paths);

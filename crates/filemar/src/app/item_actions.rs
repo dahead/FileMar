@@ -146,7 +146,7 @@ impl ItemActions {
         let Some(pane) = read.active_pane() else { return };
         let list = pane.read(cx).shown(cx);
         let targets = list.targets().into_pairs();
-        if targets.is_empty() || list.is_read_only() {
+        if targets.is_empty() || !list.place_kind().takes_items() {
             return;
         }
         let dir = list.folder().to_path_buf();
@@ -246,15 +246,16 @@ impl CommandTarget for ItemActions {
         let list = read.active_list()?;
         let l = list.read(cx);
         // On a server: no tools that need the files on this computer.
-        let (ro, local) = (l.is_read_only(), l.has_local_items());
+        let place = l.place_kind();
+        let (ro, local) = (!place.takes_items(), place.items_local());
         Some(match cmd {
             Cmd::ToggleTag(n) => {
                 let tags = SettingsStore::read(cx).list.tags.as_ref().map_or(0, Vec::len);
                 l.has_selection() && l.tags_writable() && usize::from(n) <= tags
             }
-            Cmd::RunAsAdmin => l.selected_count() == 1 && l.selected_folders() == 0 && local,
+            Cmd::RunAsAdmin => l.selected_count() == 1 && l.selection_summary().folders == 0 && local,
             // A file, or a folder: the selected one or the shown one.
-            Cmd::OpenWith if !local && !ro => l.selected_count() == 1 && l.selected_folders() == 0,
+            Cmd::OpenWith if !local && !ro => l.selected_count() == 1 && l.selection_summary().folders == 0,
             Cmd::OpenWith => l.selected_count() <= 1 && !ro,
             Cmd::CreateShortcut => l.has_selection() && local,
             _ => return None,
@@ -293,7 +294,7 @@ fn extension(path: &Path) -> String {
 fn single_selected_file(read: WinRead<'_>, cx: &App) -> Option<PathBuf> {
     let pane = read.active_pane()?;
     let list = pane.read(cx).shown(cx);
-    if list.is_read_only() {
+    if !list.place_kind().takes_items() {
         return None;
     }
     match &list.targets().into_pairs()[..] {
@@ -306,7 +307,7 @@ fn single_selected_file(read: WinRead<'_>, cx: &App) -> Option<PathBuf> {
 pub(super) fn edit_notify(read: WinRead<'_>, cx: &App) -> Option<crate::remote_files::Notify> {
     let pane = read.active_pane()?;
     let list = pane.read(cx).shown(cx);
-    list.is_remote().then(|| list.remote_edit_notify())
+    list.place_kind().is_remote().then(|| list.remote_edit_notify())
 }
 
 /// The selected folder when exactly one item is selected and it is a folder; the shown folder while nothing is
@@ -314,7 +315,7 @@ pub(super) fn edit_notify(read: WinRead<'_>, cx: &App) -> Option<crate::remote_f
 pub(super) fn open_with_folder(read: WinRead<'_>, cx: &App) -> Option<PathBuf> {
     let pane = read.active_pane()?;
     let list = pane.read(cx).shown(cx);
-    if !list.has_local_items() {
+    if !list.place_kind().items_local() {
         return None;
     }
     match &list.targets().into_pairs()[..] {
@@ -388,7 +389,7 @@ fn native_menu_for(paths: &[PathBuf], window: &mut Window) -> Option<String> {
 pub(super) fn custom_applies(read: WinRead<'_>, command: &CustomCommand, cx: &App) -> bool {
     let Some(list) = read.active_list() else { return false };
     let list = list.read(cx);
-    if !list.has_local_items() {
+    if !list.place_kind().items_local() {
         return false;
     }
     let items: Vec<(&str, bool)> = list.selected_names().collect();
