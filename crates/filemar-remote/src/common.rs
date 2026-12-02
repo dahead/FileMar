@@ -6,13 +6,13 @@ use std::path::{Path, PathBuf};
 
 /// Where the user's SSH files are.
 #[derive(Clone, Debug)]
-pub(crate) struct Env {
+pub struct Env {
     home: PathBuf,
 }
 
 impl Env {
     /// The user's home folder.
-    pub(crate) fn system() -> Env {
+    pub fn system() -> Env {
         Env { home: std::env::home_dir().unwrap_or_default() }
     }
 

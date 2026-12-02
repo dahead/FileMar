@@ -15,7 +15,7 @@ pub trait AgentStream: Read + Write + Send {}
 impl<T: Read + Write + Send> AgentStream for T {}
 
 /// Where the user's SSH agent is reached. remote does not know the system; the app hands an implementation to
-/// [`crate::Hub::use_agent`].
+/// [`crate::install`] ([`crate::HubConfig::agent`]).
 pub trait AgentSocket: Send + Sync {
     /// A new connection to the user's agent; `NotFound` when none runs. The agent answers each request before the
     /// next one is sent. Blocking.

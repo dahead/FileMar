@@ -62,11 +62,15 @@ pub(crate) fn finish(cx: &mut App) {
     cx.update_global::<TagIndexService, _>(|t, _| t.finish());
 }
 
-/// SFTP logins ask the user's SSH agent; servers coming and going redraw the windows (the navigation pane's Network
-/// section).
+/// Builds the remote hub: SFTP logins ask the user's SSH agent, servers coming and going redraw the windows (the
+/// navigation pane's Network section), and its diagnostics go to the log.
 fn connect_remote(repaint: Repaint) {
-    filemar_remote::hub().use_agent(Arc::new(SystemAgent));
-    filemar_remote::hub().on_change(move || repaint());
+    filemar_remote::install(filemar_remote::HubConfig {
+        env: filemar_remote::Env::system(),
+        agent: Some(Arc::new(SystemAgent)),
+        on_change: Some(Box::new(move || repaint())),
+        log: Box::new(filemar_ui_base::trace::log),
+    });
 }
 
 /// remote's way to the SSH agent: the platform's connection (Linux `SSH_AUTH_SOCK`, Windows the OpenSSH agent's

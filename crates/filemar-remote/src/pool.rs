@@ -1,6 +1,7 @@
 //! The connections: one per server, handed out to every tab and job ([`RemoteHub`]), connected again when lost and
 //! closed when nobody used them for [`IDLE`]. A connect without the user ([`RemoteHub::connect`]) uses the keys and
-//! a password given earlier in this session; [`Hub::login`] is the connect of the "Connect to server" dialog.
+//! a password given earlier in this session; [`Hub::login`] is the connect of the "Connect to server" dialog. The
+//! app builds the hub once at its start ([`install`]), with its SSH agent, its change listener and its log.
 
 use crate::agent::AgentSocket;
 use crate::common::Env;
@@ -9,18 +10,55 @@ use crate::{ftp, sftp};
 use filemar_fs::server::{Protocol, RemoteFs, RemoteHub, Server};
 use std::collections::HashMap;
 use std::io;
-use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 /// A connection nobody used for this long is closed (connected again on the next use).
 const IDLE: Duration = Duration::from_secs(5 * 60);
 const REAP_EVERY: Duration = Duration::from_secs(30);
 
-static HUB: LazyLock<Hub> = LazyLock::new(|| Hub::new(Env::system()));
+/// The connections of this process: process-wide because every tab, job and transfer shares one connection per
+/// server. Built by [`install`] at the start.
+static HUB: OnceLock<Hub> = OnceLock::new();
 
-/// The connections of this process.
+/// What the hub is built with ([`install`]).
+pub struct HubConfig {
+    /// Where the SSH files are.
+    pub env: Env,
+    /// Where the user's SSH agent is; `None`: logins go without the agent.
+    pub agent: Option<Arc<dyn AgentSocket>>,
+    /// Called (from any thread) whenever a connection comes or goes.
+    pub on_change: Option<Box<dyn Fn() + Send + Sync>>,
+    /// Where the hub's diagnostics go (the app's log).
+    pub log: Box<dyn Fn(&str) + Send + Sync>,
+}
+
+impl HubConfig {
+    /// A hub without agent and listener that logs to the console.
+    fn bare() -> HubConfig {
+        HubConfig { env: Env::system(), agent: None, on_change: None, log: Box::new(|text| eprintln!("{text}")) }
+    }
+}
+
+/// Builds the hub of the process and starts its reaper; called once at the start, before any connect (a later
+/// call changes nothing).
+pub fn install(config: HubConfig) {
+    let mut fresh = false;
+    let hub = HUB.get_or_init(|| {
+        fresh = true;
+        Hub::new(config)
+    });
+    debug_assert!(fresh, "the remote hub is installed once, before it is used");
+    hub.start_reaper(&mut hub.state());
+}
+
+/// The connections of this process. Before [`install`] (a mistake: debug builds stop) it is a hub without agent
+/// and listener.
 pub fn hub() -> &'static Hub {
-    &HUB
+    HUB.get_or_init(|| {
+        debug_assert!(false, "the remote hub is used before it is installed");
+        Hub::new(HubConfig::bare())
+    })
 }
 
 #[derive(Clone)]
@@ -67,33 +105,33 @@ struct State {
     reaper: bool,
 }
 
-type Listener = Box<dyn Fn() + Send + Sync>;
-
 pub struct Hub {
     env: Env,
-    /// Where the user's SSH agent is; until the app hands it over, logins go without the agent.
-    agent: OnceLock<Arc<dyn AgentSocket>>,
+    /// Where the user's SSH agent is; `None`: logins go without the agent.
+    agent: Option<Arc<dyn AgentSocket>>,
     state: Mutex<State>,
-    listeners: Mutex<Vec<Listener>>,
+    on_change: Option<Box<dyn Fn() + Send + Sync>>,
+    log: Box<dyn Fn(&str) + Send + Sync>,
     /// Counts the changes of the connected servers.
     version: std::sync::atomic::AtomicU64,
 }
 
 impl Hub {
-    fn new(env: Env) -> Hub {
-        Hub {
-            env,
-            agent: OnceLock::new(),
-            state: Mutex::default(),
-            listeners: Mutex::default(),
-            version: Default::default(),
-        }
+    fn new(config: HubConfig) -> Hub {
+        let HubConfig { env, agent, on_change, log } = config;
+        Hub { env, agent, state: Mutex::default(), on_change, log, version: Default::default() }
     }
 
-    /// Logins ask the SSH agent behind `agent` for keys (the app calls it once at start, before any connect; later
-    /// calls are ignored).
-    pub fn use_agent(&self, agent: Arc<dyn AgentSocket>) {
-        let _ = self.agent.set(agent);
+    /// Starts the thread that closes idle connections, unless it runs; one that cannot start is logged and tried
+    /// again at the next connect.
+    fn start_reaper(&self, state: &mut State) {
+        if state.reaper {
+            return;
+        }
+        match std::thread::Builder::new().name("remote-idle".into()).spawn(|| reap(hub())) {
+            Ok(_) => state.reaper = true,
+            Err(e) => (self.log)(&format!("filemar: cannot start the remote-idle thread: {e}")),
+        }
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -114,7 +152,7 @@ impl Hub {
             Protocol::Sftp => Conn::Sftp(Arc::new(sftp::connect(
                 server,
                 &self.env,
-                self.agent.get().map(|a| &**a),
+                self.agent.as_deref(),
                 password.as_deref(),
                 login.accept_host_key.as_deref(),
             )?)),
@@ -127,13 +165,7 @@ impl Hub {
                 state.passwords.insert(server.clone(), password);
             }
             state.conns.insert(server.clone(), Entry { conn, used: Instant::now() });
-            // A reaper that did not start is tried again at the next connect.
-            if !state.reaper {
-                match std::thread::Builder::new().name("remote-idle".into()).spawn(|| reap(hub())) {
-                    Ok(_) => state.reaper = true,
-                    Err(e) => eprintln!("filemar: cannot start the remote-idle thread: {e}"),
-                }
-            }
+            self.start_reaper(&mut state);
         }
         self.changed();
         Ok(fs)
@@ -163,11 +195,6 @@ impl Hub {
         servers
     }
 
-    /// Calls `listener` (from any thread) whenever a connection comes or goes.
-    pub fn on_change(&self, listener: impl Fn() + Send + Sync + 'static) {
-        self.listeners.lock().unwrap_or_else(|e| e.into_inner()).push(Box::new(listener));
-    }
-
     /// Grows whenever a connection comes or goes.
     pub fn version(&self) -> u64 {
         self.version.load(std::sync::atomic::Ordering::Relaxed)
@@ -181,8 +208,8 @@ impl Hub {
 
     fn changed(&self) {
         self.version.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        for listener in self.listeners.lock().unwrap_or_else(|e| e.into_inner()).iter() {
-            listener();
+        if let Some(on_change) = &self.on_change {
+            on_change();
         }
     }
 }
