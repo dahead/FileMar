@@ -48,6 +48,15 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - Das führt zu Shotgun Surgery.
 - `Annotations` ist das Gegenbeispiel, wie es besser geht: Die Teile haben eigene Stamps und eigenes Verhalten.
 
+**Stand:** erledigt, soweit es sinnvoll ist.
+
+- Zustand und Regeln liegen bei den Teilen: Effects, Lifecycle-Ereignisse und der Ordner-Cache gehen an die Teile, und jeder Teil setzt sich selbst zurück und legt seinen Anteil im Cache ab.
+- Die sichtbaren Items baut die reine Funktion `list::shaping::shape()`. Die Teile liefern ihre Stufe, `rebuild_view` fährt die Stufen nicht mehr selbst.
+- Nachrichten des Loaders (`ReadNote`) und der Worker (`BrowsingMsg`, `AnnotationMsg`) gehen an den Teil, dem sie gehören.
+- `canvas.rs` ändert Zustand nur noch in `prepare()`. Beim Malen werden die Teile nur gelesen.
+- `browsing/budget.rs` fragt `items_pinned()`, und die Teile antworten mit `pins_items()`. `stamp.rs` hasht die `stamp()` der Teile, statt 20 Felder aufzuzählen.
+- Bewusst offen: Es sind weiterhin 182 Methoden in 31 Dateien (gleich gezählt wie vorher 181). Wo `FileList` wirklich koordiniert, greift es weiter auf mehrere Teile zu: Navigation (`show_folder`), Lesen des Ordners (`receive_listing`) und Worker-Ergebnisse, die das Listing ändern.
+
 ### 4. Debug-Ausgabe als persistenter Schlüssel
 
 `crates/filemar/src/commands/keymap.rs:58-65`
