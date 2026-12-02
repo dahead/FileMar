@@ -80,10 +80,6 @@ pub struct TabState {
     pub split: bool,
     /// Share of the split view's width the left half takes (saved with the left half).
     pub split_ratio: f32,
-    /// A compare view made in this process (its result may still be in memory). Never saved nor sent to another
-    /// process: there job ids start again and name other results, so a compare view read back is dropped.
-    #[serde(skip)]
-    pub compare_here: bool,
     /// How the tab looks while it browses (`None`: the defaults); a folder with a saved look shows that instead.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub look: Option<crate::folder_view::Look>,
@@ -108,7 +104,6 @@ impl Default for TabState {
             terminals_hidden: false,
             split: false,
             split_ratio: SPLIT_RATIO,
-            compare_here: false,
             look: None,
         }
     }
@@ -120,9 +115,6 @@ pub struct TerminalState {
     /// Shell id as detected by the platform layer.
     pub shell: String,
     pub directory: String,
-    /// A running shell parked while its tab moves to another window (0: none). Never saved.
-    #[serde(skip)]
-    pub live: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

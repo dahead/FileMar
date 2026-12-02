@@ -306,7 +306,8 @@ impl Tabs {
                 tab.group_id = None;
             }
         }
-        TabBundle { results: records::compare_results(&tabs), tabs, groups, active: 0 }
+        let here = taken.iter().map(records::tab_here).collect();
+        TabBundle { results: records::compare_results(&tabs), tabs, groups, active: 0, here }
     }
 
     /// Inserts the tabs of `bundle` at `at` and shows the bundle's active one (a loaded tab session shows the tab
@@ -320,7 +321,7 @@ impl Tabs {
             group.at = group.at.min(bundle.tabs.len()) + at;
             self.strip.groups_mut().add(group);
         }
-        let (tabs, splits, active) = records::tabs_from_states(bundle.tabs, bundle.active);
+        let (tabs, splits, active) = records::tabs_from_states(bundle.tabs, &bundle.here, bundle.active);
         let shown = tabs.get(active).map(Tab::id);
         let ids = tabs.iter().map(Tab::id).collect();
         self.splits.extend(splits);

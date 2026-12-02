@@ -58,7 +58,7 @@ pub(crate) fn start(startup: Startup, cx: &mut App) {
     let mut first_window = None;
     if startup.visible {
         for window in startup.windows {
-            let opened = crate::windows::open_window(window, cx);
+            let opened = crate::windows::open_window(window, Vec::new(), cx);
             first_window = first_window.or(opened);
         }
     } else {

@@ -123,8 +123,10 @@ pub(crate) struct Root {
 }
 
 impl Root {
+    /// A window with the tabs of `session` and what only this process has of them (`here`, see `TabBundle`).
     pub(crate) fn new(
         session: WindowSession,
+        here: Vec<crate::window_list::TabHere>,
         font: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -135,6 +137,7 @@ impl Root {
             tabs: session.tabs,
             groups: session.groups,
             active: session.active_tab,
+            here,
             ..Default::default()
         };
         let mut root = Root {

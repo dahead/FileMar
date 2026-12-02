@@ -19,14 +19,29 @@ pub(crate) struct TabBundle {
     /// The results of its compare views, held on the way (never sent to another process: they stay there).
     #[serde(skip)]
     pub(crate) results: Vec<crate::compared::SharedResult>,
+    /// What only this process has, one entry per tab of `tabs` (empty after a move to another process, and for
+    /// tabs read from a file).
+    #[serde(skip)]
+    pub(crate) here: Vec<TabHere>,
 }
 
 impl TabBundle {
     /// One tab showing `path`.
     pub(crate) fn single(path: &std::path::Path) -> TabBundle {
         let tab = TabState { path: path.to_string_lossy().into_owned(), ..Default::default() };
-        TabBundle { tabs: vec![tab], groups: Vec::new(), active: 0, results: Vec::new() }
+        TabBundle { tabs: vec![tab], ..Default::default() }
     }
+}
+
+/// What a moving tab has only in this process: never saved nor sent to another process, where job ids start again
+/// and a parked shell does not exist. A tab without an entry has none of it.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct TabHere {
+    /// The tab is a compare view made in this process (its result may still be in memory); one without this is
+    /// dropped when it arrives.
+    pub(crate) compare_here: bool,
+    /// Its running shells, parked by the window it leaves, one id per terminal of its saved state (0: none).
+    pub(crate) parked: Vec<u64>,
 }
 
 /// A group as other windows and processes see it (group menus, the settings page).
@@ -204,8 +219,8 @@ pub(crate) trait Process {
     fn take_from_peer(&self, pid: u32, window: WindowId, ids: Vec<u64>, to: WindowId, x: f32, cx: &App);
     /// Closed windows wait in the tray instead of ending the process.
     fn runs_in_background(&self, cx: &App) -> bool;
-    /// Window `id` goes into the tray with its state `session`.
-    fn hide_window(&self, session: WindowSession, id: &WindowId, cx: &mut App);
+    /// Window `id` goes into the tray with its state `session` and what only this process has of its tabs (`here`).
+    fn hide_window(&self, session: WindowSession, here: Vec<TabHere>, id: &WindowId, cx: &mut App);
     /// Quits as soon as no file operation runs any more.
     fn exit_when_done(&self, cx: &mut App);
     /// Cancels every file operation and quits once they have stopped.

@@ -2,7 +2,7 @@
 //! the process level (opening windows, the other processes, the tray, quitting).
 
 use crate::app_state::session_store::SessionStore;
-use crate::window_list::{GroupCmd, PeerWindow, Process, TabBundle};
+use crate::window_list::{GroupCmd, PeerWindow, Process, TabBundle, TabHere};
 use crate::window_ref::WindowRef;
 use filemar_core::session::{WindowId, WindowSession};
 use gpui::{AnyWindowHandle, App, Pixels, Point};
@@ -74,8 +74,8 @@ impl Process for ThisProcess {
         super::tray::runs_in_background(cx)
     }
 
-    fn hide_window(&self, session: WindowSession, id: &WindowId, cx: &mut App) {
-        super::tray::hide_window(session, id, cx);
+    fn hide_window(&self, session: WindowSession, here: Vec<TabHere>, id: &WindowId, cx: &mut App) {
+        super::tray::hide_window(session, here, id, cx);
     }
 
     fn exit_when_done(&self, cx: &mut App) {

@@ -4,7 +4,7 @@
 
 use crate::app::Root;
 use crate::app_state::session_store::SessionStore;
-use crate::window_list::{TabBundle, Windows};
+use crate::window_list::{TabBundle, TabHere, Windows};
 use filemar_core::session::WindowId;
 use filemar_core::session::{WindowGeometry, WindowSession};
 use gpui::{
@@ -17,8 +17,9 @@ const CASCADE: f32 = 32.0;
 const MIN_WIDTH: f32 = 480.0;
 const MIN_HEIGHT: f32 = 320.0;
 
-/// Opens a window with the tabs of `session`.
-pub(crate) fn open_window(session: WindowSession, cx: &mut App) -> Option<WindowHandle<Root>> {
+/// Opens a window with the tabs of `session` and what only this process has of them (`here`: the moving tabs'
+/// compare views and parked shells, one entry per tab; empty for a window read from a file).
+pub(crate) fn open_window(session: WindowSession, here: Vec<TabHere>, cx: &mut App) -> Option<WindowHandle<Root>> {
     let font = Windows::get(cx).font.clone();
     let options = WindowOptions {
         window_bounds: Some(window_bounds(&session.geometry, cx)),
@@ -33,7 +34,7 @@ pub(crate) fn open_window(session: WindowSession, cx: &mut App) -> Option<Window
         window_min_size: Some(size(px(MIN_WIDTH), px(MIN_HEIGHT))),
         ..Default::default()
     };
-    let opened = cx.open_window(options, |window, cx| cx.new(|cx| Root::new(session, font, window, cx)));
+    let opened = cx.open_window(options, |window, cx| cx.new(|cx| Root::new(session, here, font, window, cx)));
     match opened {
         Ok(handle) => {
             crate::window_list::schedule_save(cx);
@@ -63,7 +64,8 @@ pub(crate) fn open_bundle(mut bundle: TabBundle, near: Option<&WindowId>, at: Op
     let near = near.and_then(|id| windows.list.iter().find(|w| &w.id == id).map(|w| w.bounds));
     // The compare views' results stay held until the new window's tabs have taken them.
     let results = std::mem::take(&mut bundle.results);
-    open_window(near_session(bundle, near, at, windows.positions_known), cx);
+    let here = std::mem::take(&mut bundle.here);
+    open_window(near_session(bundle, near, at, windows.positions_known), here, cx);
     drop(results);
 }
 
@@ -102,7 +104,7 @@ pub(crate) fn reopen_closed(cx: &mut App) {
     let session = SessionStore::change(cx, |s| s.closed_windows.pop());
     if let Some(mut session) = session {
         session.closed_at = None;
-        open_window(session, cx);
+        open_window(session, Vec::new(), cx);
     }
 }
 

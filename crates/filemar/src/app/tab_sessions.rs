@@ -82,12 +82,9 @@ impl Workspace {
             SessionAction::Open(i, mode) => {
                 let saved = SessionStore::read(wcx.cx).tab_sessions.get(i).cloned();
                 let Some(saved) = saved else { return false };
-                let (mut tabs, groups, active) = saved.instantiate();
-                // A saved session's shells start anew; a stale parked id must never take over another shell.
-                for tab in &mut tabs {
-                    tab.terminals.iter_mut().for_each(|t| t.live = 0);
-                }
-                let bundle = TabBundle { tabs, groups, active, results: Vec::new() };
+                let (tabs, groups, active) = saved.instantiate();
+                // A saved session's shells start anew: it has no parked ones.
+                let bundle = TabBundle { tabs, groups, active, ..Default::default() };
                 match mode {
                     OpenMode::NewWindow => {
                         let id = wcx.read.id().to_owned();

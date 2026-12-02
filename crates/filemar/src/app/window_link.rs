@@ -139,9 +139,10 @@ impl WindowLink {
 
     /// The window goes into the tray with `bundle`, its tabs with their shells parked: it closes with its state kept
     /// and opens again from there.
-    pub(super) fn hide_to_tray(&mut self, bundle: TabBundle, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn hide_to_tray(&mut self, mut bundle: TabBundle, wcx: &mut WinCx<'_, '_>) {
+        let here = std::mem::take(&mut bundle.here);
         let session = self.session_of(bundle, wcx.read);
-        window_list::process(wcx.cx).hide_window(session, &self.id, wcx.cx);
+        window_list::process(wcx.cx).hide_window(session, here, &self.id, wcx.cx);
         wcx.request(WindowRequest::RemoveWindow);
     }
 }

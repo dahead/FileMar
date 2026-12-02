@@ -46,7 +46,7 @@ pub(super) fn on_launch(target: Target, new_window: bool, cx: &mut App) {
         let windows = Windows::get(cx);
         let near = recent_id.as_ref().and_then(|id| windows.list.iter().find(|w| &w.id == id));
         let session = windows::open::near_session(bundle, near.map(|w| w.bounds), None, windows.positions_known);
-        windows::open_window(session, cx)
+        windows::open_window(session, Vec::new(), cx)
     });
     let Some(handle) = handle else { return };
     cx.defer(move |cx| {

@@ -191,16 +191,17 @@ impl<'a> TabMoves<'a> {
         self.activate(self.tabs.strip().active(), wcx);
     }
 
-    /// Parks the running shells of the tabs `ids` (all with `None`) in the tabs' saved state, so the bundle made of
-    /// them carries the shells to the window receiving it (a tab without shells gets its saved terminals cleared).
+    /// Parks the running shells of the tabs `ids` (all with `None`) with the tabs, so the bundle made of them
+    /// carries the shells to the window receiving it (a tab without shells gets its saved terminals cleared).
     fn park_shells(&mut self, ids: Option<&[u64]>, wcx: &mut WinCx<'_, '_>) {
         for tab in self.tabs.strip_mut().tabs_mut() {
             if ids.is_some_and(|ids| !ids.contains(&tab.id())) {
                 continue;
             }
             let mut saved = std::mem::take(tab.saved_mut());
-            tab.terms_mut().park(&mut saved, wcx.cx);
+            let parked = tab.terms_mut().park(&mut saved, wcx.cx);
             *tab.saved_mut() = saved;
+            tab.set_parked(parked);
         }
     }
 

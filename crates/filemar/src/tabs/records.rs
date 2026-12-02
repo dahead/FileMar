@@ -1,8 +1,10 @@
 //! Conversion between live tabs and their saved records (`TabState`): a tab's state with its split ratio, the states
-//! of a run of tabs with their split flags, and tabs with their split views from states.
+//! of a run of tabs with their split flags, and tabs with their split views from states and what only this process
+//! has of them (`TabHere`).
 
 use super::split::SplitViews;
 use super::tab::Tab;
+use crate::window_list::TabHere;
 use filemar_core::session::{SPLIT_RATIO, TabState};
 use std::path::PathBuf;
 
@@ -16,9 +18,13 @@ pub(super) fn tab_state(tab: &Tab, splits: &SplitViews) -> TabState {
         history: tab.history().clone(),
         split: false,
         split_ratio: splits.ratio_of(tab.id()).unwrap_or(SPLIT_RATIO),
-        compare_here: tab.place().kind().compare_job().is_some(),
         ..tab.saved().clone()
     }
+}
+
+/// What only this process has of `tab`, which goes along when it moves to another window.
+pub(super) fn tab_here(tab: &Tab) -> TabHere {
+    TabHere { compare_here: tab.place().kind().compare_job().is_some(), parked: tab.parked().to_vec() }
 }
 
 /// The saved states of `tabs` in order; a split view is saved as its left half marked `split` (only when its
@@ -31,10 +37,15 @@ pub(super) fn tab_states(tabs: &[Tab], splits: &SplitViews) -> Vec<TabState> {
     states
 }
 
-/// Tabs from saved states, the split views they form and the index of the active one (`active` among `states`).
-/// Tabs with an empty folder are left out: a split view loses its pairing with such a half, and when the active tab
-/// is one of them, the next tab kept (else the one before) is active.
-pub(super) fn tabs_from_states(states: Vec<TabState>, active: usize) -> (Vec<Tab>, SplitViews, usize) {
+/// Tabs from saved states with what only this process has of them (`here`, by index; a missing entry counts as
+/// empty), the split views they form and the index of the active one (`active` among `states`). Tabs with an empty
+/// folder are left out: a split view loses its pairing with such a half, and when the active tab is one of them, the
+/// next tab kept (else the one before) is active.
+pub(super) fn tabs_from_states(
+    states: Vec<TabState>,
+    here: &[TabHere],
+    active: usize,
+) -> (Vec<Tab>, SplitViews, usize) {
     let mut tabs: Vec<Tab> = states.into_iter().map(tab_from_state).collect();
     let mut links = Vec::new();
     for i in 1..tabs.len() {
@@ -47,10 +58,11 @@ pub(super) fn tabs_from_states(states: Vec<TabState>, active: usize) -> (Vec<Tab
     }
     // A compare view is kept only on a move within this process while its result lives (in memory with its job, or
     // held by the moving bundle); one read from disk or from another process is dropped.
-    for tab in &mut tabs {
-        if let Some(id) = tab.place().kind().compare_job().filter(|_| tab.saved().compare_here) {
+    for (tab, here) in tabs.iter_mut().zip(here) {
+        if let Some(id) = tab.place().kind().compare_job().filter(|_| here.compare_here) {
             tab.content_mut().set_compared(crate::compared::get(id));
         }
+        tab.set_parked(here.parked.clone());
     }
     let gone_result = |t: &Tab| t.place().kind().compare_job().is_some() && t.content().compared().is_none();
     let empty = |t: &Tab| t.path().to_string_lossy().trim().is_empty() || gone_result(t);

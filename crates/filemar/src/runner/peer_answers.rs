@@ -148,7 +148,7 @@ pub(crate) fn drop_on_peer(p: Option<(f32, f32)>, bundle: TabBundle, cx: &mut Ap
     if cx.global::<Runner>().peers().is_none() {
         return Some(bundle);
     }
-    crate::terminal::end_parked(&bundle.tabs, cx);
+    crate::terminal::end_parked(&bundle.here, cx);
     let Some(peers) = cx.global_mut::<Runner>().peers_mut() else { return Some(bundle) };
     peers.set_hover(None);
     peers.give(pid, PeerRequest::Give { bundle, window: None, at: Some(p), x: None });
@@ -162,7 +162,7 @@ pub(crate) fn give_to_peer(window: &WindowRef, bundle: TabBundle, x: Option<f32>
     if cx.global::<Runner>().peers().is_none() {
         return Some(bundle);
     }
-    crate::terminal::end_parked(&bundle.tabs, cx);
+    crate::terminal::end_parked(&bundle.here, cx);
     let Some(peers) = cx.global_mut::<Runner>().peers_mut() else { return Some(bundle) };
     peers.give(pid, PeerRequest::Give { bundle, window: Some(window.clone()), at: None, x });
     None

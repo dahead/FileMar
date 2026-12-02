@@ -113,7 +113,9 @@ impl<'a> Shells<'a> {
             if tab.saved().terminals.is_empty() || ids.is_some_and(|ids| !ids.contains(&tab.id())) {
                 continue;
             }
-            let terms = TabTerminals::restore(tab.saved(), wcx.cx);
+            let tab = self.tabs.strip_mut().tab_mut(i);
+            let parked = tab.take_parked();
+            let terms = TabTerminals::restore(tab.saved(), &parked, wcx.cx);
             for s in terms.sessions() {
                 watch_session(s, wcx);
             }

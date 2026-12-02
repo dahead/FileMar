@@ -27,6 +27,9 @@ pub(crate) struct Tab {
     /// The rest of the saved state this port does not model yet (sort, terminals): kept as it was, so a session
     /// survives a round trip unchanged.
     saved: TabState,
+    /// Its running shells while it moves between windows, one id per saved terminal (0: none): parked by the window
+    /// it leaves, taken over by the window that receives it.
+    parked: Vec<u64>,
 }
 
 impl Tab {
@@ -52,6 +55,7 @@ impl Tab {
             content: TabContent::default(),
             terms: TabTerminals::default(),
             saved,
+            parked: Vec::new(),
         }
     }
 
@@ -121,6 +125,19 @@ impl Tab {
 
     pub(crate) fn saved_mut(&mut self) -> &mut TabState {
         &mut self.saved
+    }
+
+    pub(crate) fn parked(&self) -> &[u64] {
+        &self.parked
+    }
+
+    pub(crate) fn set_parked(&mut self, parked: Vec<u64>) {
+        self.parked = parked;
+    }
+
+    /// The parked shells, which the tab gives up.
+    pub(crate) fn take_parked(&mut self) -> Vec<u64> {
+        std::mem::take(&mut self.parked)
     }
 
     /// The tab's title: the folder name, or the whole path for a root (`/`, `C:\`) and with the setting "Show the
