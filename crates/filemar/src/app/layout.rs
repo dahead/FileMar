@@ -16,6 +16,7 @@ use super::search_ui;
 use super::shelf;
 use super::workspace;
 use crate::commands::Cmd;
+use crate::network::NetworkMonitor;
 use crate::shared::Shared;
 use crate::tabs::Tabs;
 use filemar_ui_base::keys::Key;
@@ -40,7 +41,7 @@ impl Render for Root {
         // Full screen (F11) shows the tab bar unless the setting turns it off.
         let tab_bar = bars && (settings.fullscreen_show_tabs || !window.is_fullscreen());
         self.with_part(compare::at, window, cx, |c, wcx| c.sync(wcx.read, wcx.cx));
-        if let Some(message) = Shared::get(cx).network().take_message() {
+        if let Some(message) = NetworkMonitor::get(cx).take_message() {
             self.show_message(message, true, cx);
         }
         self.with_part(nav_pane::at, window, cx, |p, wcx| follow_drives(p, wcx.read.tabs(), wcx.cx));
@@ -188,7 +189,7 @@ impl Render for Root {
 /// Drives or network locations came or went: the tabs showing "This PC" read it again (a letter from `subst` or
 /// a mapped share showed up in the navigation pane only).
 fn follow_drives(pane: &mut NavPane, tabs: &Tabs, cx: &mut Context<Root>) {
-    let seen = Shared::get(cx).network().snapshot().drives_changed;
+    let seen = NetworkMonitor::get(cx).snapshot().drives_changed;
     if !pane.drives_changed(seen) {
         return;
     }

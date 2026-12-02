@@ -1,8 +1,9 @@
-//! The real [`UpdateHost`] of the settings' updates page: the process-wide self-update in `Shared::update`.
+//! The real [`UpdateHost`] of the settings' updates page: the process-wide self-update ([`Updater`]).
 
 use crate::prefs::{UpdateHost, UpdatePhase, UpdateState};
 use crate::shared::Shared;
 use crate::update::Phase;
+use crate::update::Updater;
 use gpui::App;
 use std::rc::Rc;
 
@@ -16,7 +17,7 @@ impl SharedUpdates {
 
 impl UpdateHost for SharedUpdates {
     fn state(&self, cx: &App) -> UpdateState {
-        let state = Shared::get(cx).update().state();
+        let state = Updater::get(cx).state();
         let phase = match state.phase() {
             Phase::Idle => UpdatePhase::Idle,
             Phase::Checking => UpdatePhase::Checking,
@@ -34,7 +35,7 @@ impl UpdateHost for SharedUpdates {
     }
 
     fn managed(&self, cx: &App) -> bool {
-        Shared::get(cx).update().installation().is_none()
+        Updater::get(cx).installation().is_none()
     }
 
     fn busy(&self, cx: &App) -> bool {
@@ -42,20 +43,20 @@ impl UpdateHost for SharedUpdates {
     }
 
     fn check_now(&self, cx: &mut App) {
-        Shared::get(cx).update().check_now();
+        Updater::get(cx).check_now();
     }
 
     fn download(&self, cx: &mut App) {
-        Shared::get(cx).update().download();
+        Updater::get(cx).download();
     }
 
     fn cancel(&self, cx: &mut App) {
-        Shared::get(cx).update().cancel();
+        Updater::get(cx).cancel();
     }
 
     fn skip(&self, cx: &mut App) {
         let mut settings = Shared::get(cx).settings().clone();
-        Shared::get(cx).update().skip(&mut settings);
+        Updater::get(cx).skip(&mut settings);
         Shared::change_settings(cx, |s| *s = settings);
     }
 

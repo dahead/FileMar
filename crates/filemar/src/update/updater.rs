@@ -1,4 +1,4 @@
-//! The updater the process keeps (in `Shared`): its checking thread, "Check now", the download and the install's
+//! The updater the process keeps (a GPUI global): its checking thread, "Check now", the download and the install's
 //! answers.
 
 use super::inner::{Inner, Waker};
@@ -7,6 +7,7 @@ use super::{check, download};
 use filemar_core::settings::Settings;
 use filemar_core::update;
 use filemar_platform::Installation;
+use gpui::{App, Global};
 use std::path::PathBuf;
 use std::sync::{Arc, MutexGuard};
 use std::time::{Duration, Instant};
@@ -15,7 +16,14 @@ pub(crate) struct Updater {
     inner: Arc<Inner>,
 }
 
+impl Global for Updater {}
+
 impl Updater {
+    /// The process's updater (set at the start).
+    pub(crate) fn get(cx: &App) -> &Self {
+        cx.global::<Self>()
+    }
+
     pub(crate) fn new(settings: &Settings) -> Self {
         let platform = filemar_platform::current();
         let inner = Arc::new(Inner::new(platform.system().installation()));

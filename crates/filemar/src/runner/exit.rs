@@ -6,6 +6,7 @@ use super::peers::Peers;
 use super::state::{self, Runner};
 use crate::app::Root;
 use crate::shared::Shared;
+use crate::update::Updater;
 use crate::window_list::Windows;
 use crate::windows;
 use gpui::{App, BorrowAppContext as _, WindowHandle};
@@ -119,7 +120,7 @@ pub(super) fn quit(cx: &mut App) {
 pub(super) fn exiting(cx: &mut App) {
     let watch = filemar_ui_base::trace::ExitWatch::start();
     windows::session::collect(state::hidden_sessions(cx), cx);
-    Shared::finish(cx);
+    crate::app_state::startup::finish(cx);
     watch.step("session and settings saved");
     let (tray, peers) = match Runner::try_get_mut(cx) {
         Some(r) => (r.take_tray(), r.take_peers()),
@@ -230,7 +231,7 @@ fn install_update_now(cx: &mut App) {
     if Runner::try_get(cx).is_some_and(Runner::installing) {
         return;
     }
-    let Some((exe, new_exe)) = Shared::get(cx).update().ready() else { return };
+    let Some((exe, new_exe)) = Updater::get(cx).ready() else { return };
     // Until the new program runs or the installation failed: a second request is ignored.
     set_installing(true, cx);
     let handoff = Handoff::collect(cx);
@@ -248,7 +249,7 @@ fn install_update_now(cx: &mut App) {
             let text = failed
                 .and_then(Result::err)
                 .unwrap_or_else(|| filemar_i18n::t("app.update_install_stopped").to_owned());
-            Shared::get(cx).update().install_failed(text);
+            Updater::get(cx).install_failed(text);
         }
     });
 }
@@ -272,7 +273,7 @@ fn start_update(exe: PathBuf, new_exe: PathBuf, cx: &mut App) {
             set_installing(false, cx);
             let _ = update::rollback(&exe, &new_exe);
             remove_handoff(Shared::get(cx).config_dir());
-            Shared::get(cx).update().install_failed(filemar_i18n::tf!("app.cannot_start_new_version", e));
+            Updater::get(cx).install_failed(filemar_i18n::tf!("app.cannot_start_new_version", e));
         }
     }
 }
@@ -319,7 +320,7 @@ fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, c
             set_installing(false, cx);
             remove_handoff(Shared::get(cx).config_dir());
             let message = filemar_i18n::tf!("app.new_version_did_not_start", reason);
-            Shared::get(cx).update().install_failed(message);
+            Updater::get(cx).install_failed(message);
             cx.refresh_windows();
         }
     });

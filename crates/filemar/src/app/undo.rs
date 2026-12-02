@@ -8,6 +8,7 @@ use super::file_ops::Transfers;
 use super::part::{WinCx, WindowRequest};
 use super::workspace;
 use crate::shared::Shared;
+use crate::tag_index::TagIndexService;
 use filemar_core::undo::{self, UndoEntry, UndoStack};
 use filemar_fs::transfer::OpError;
 use filemar_i18n::t;
@@ -135,7 +136,7 @@ impl Transfers {
             super::saved_searches::put_back(before.as_deref(), after.as_deref(), *index, wcx.cx);
         }
         if let UndoEntry::Tags { previous } = &entry {
-            let index = &Shared::get(wcx.cx).tag_index();
+            let index = &TagIndexService::get(wcx.cx);
             for (path, value) in previous.iter().filter(|(p, _)| !errors.iter().any(|e| e.path == *p)) {
                 index.send(crate::tag_index::Msg::Set(path.clone(), value.clone()));
             }

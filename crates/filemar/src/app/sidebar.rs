@@ -10,6 +10,7 @@ use super::nav_pane::NavPane;
 use super::part::{MenuRequest, WinCx, WindowRequest};
 use crate::commands::Cmd;
 use crate::glyphs::{self, Glyph};
+use crate::network::NetworkMonitor;
 use crate::shared::Shared;
 use crate::sidebar::{Entry, Row, Section, SideAction};
 use crate::widgets::Tooltip;
@@ -29,7 +30,7 @@ impl NavPane {
     pub(super) fn render(&mut self, p: &'static Palette, wcx: &mut WinCx<'_, '_>) -> AnyElement {
         let shared = Shared::get(wcx.cx);
         let locations = shared.locations().get().map(Vec::as_slice);
-        let net = shared.network().snapshot();
+        let net = NetworkMonitor::get(wcx.cx).snapshot();
         let runs = &shared.session().sync_runs;
         let running = crate::sync::running(wcx.cx);
         let case = filemar_platform::current().path_case();
@@ -270,7 +271,9 @@ fn side_row(
     // A folder color the user chose paints over a folder-shaped place (the red Downloads stays red).
     // A favorite or an expanded subfolder that is a place (a drive, Downloads) shows that place's icon too.
     let by_path = !row.file && (row.sub || row.section == crate::sidebar::Section::Favorites);
-    let place = row.place.or_else(|| by_path.then(|| Shared::get(cx).places().0.of(&row.path)).flatten());
+    let place = row.place.or_else(|| {
+        by_path.then(|| Shared::get(cx).places_for(&NetworkMonitor::get(cx).snapshot()).0.of(&row.path)).flatten()
+    });
     let place = place.filter(|place| !(place.is_folder() && color.is_some()));
     let cached = if row.file {
         cached_file_icon(&row.path, icon_size, window, cx)
@@ -482,7 +485,11 @@ pub(super) fn path_place(
     color: Option<filemar_core::folder_colors::Rgb>,
     cx: &gpui::App,
 ) -> Option<filemar_platform::PlaceIcon> {
-    Shared::get(cx).places().0.of(path).filter(|p| !(p.is_folder() && color.is_some()))
+    Shared::get(cx)
+        .places_for(&NetworkMonitor::get(cx).snapshot())
+        .0
+        .of(path)
+        .filter(|p| !(p.is_folder() && color.is_some()))
 }
 
 /// The icon of a favorite file (its type's icon) from the icon cache; `None` while it is being made.

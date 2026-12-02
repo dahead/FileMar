@@ -11,6 +11,7 @@ use super::part::WinRead;
 use super::workspace;
 use crate::command_menu as fold;
 use crate::commands::{COMMANDS, Cmd, Command};
+use crate::network::NetworkMonitor;
 use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
 use filemar_i18n::t;
@@ -308,20 +309,17 @@ impl MenuBuilder<'_> {
             self.push(group, entry);
         }
         let path = &path;
-        let shared = Shared::get(self.cx);
-        let snapshot = shared.network().snapshot();
+        let snapshot = NetworkMonitor::get(self.cx).snapshot();
         let Some(loc) = snapshot.locations.iter().find(|l| l.path == *path) else { return };
         let disconnected = loc.kind == filemar_platform::LocationKind::NetworkDrive { connected: false };
         let (path, remote) = (loc.path.clone(), loc.remote.clone());
         let entry = match remote {
             Some(remote) if disconnected => MenuEntry::item(t("common.reconnect"), move |_, cx| {
-                let shared = Shared::get(cx);
-                shared.network().connect(path.clone(), Some(remote.clone()));
+                NetworkMonitor::get(cx).connect(path.clone(), Some(remote.clone()));
             }),
             _ if disconnected => return,
             _ => MenuEntry::item(t("common.disconnect"), move |_, cx| {
-                let shared = Shared::get(cx);
-                shared.network().connect(path.clone(), None);
+                NetworkMonitor::get(cx).connect(path.clone(), None);
             }),
         };
         self.push(group, entry);

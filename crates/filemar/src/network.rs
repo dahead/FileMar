@@ -7,6 +7,7 @@
 //! the cloud folders when the sync clients' configuration changed (`Places::cloud_stamp`).
 
 use filemar_platform::{Location, LocationGroup, LocationKind};
+use gpui::{App, Global};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -61,7 +62,14 @@ pub(crate) struct NetworkMonitor {
     pair_folders: Arc<Mutex<Vec<PathBuf>>>,
 }
 
+impl Global for NetworkMonitor {}
+
 impl NetworkMonitor {
+    /// The process's monitor (set at the start).
+    pub(crate) fn get(cx: &App) -> &Self {
+        cx.global::<Self>()
+    }
+
     pub(crate) fn start(repaint: filemar_ui_base::worker::Repaint) -> Self {
         let platform = filemar_platform::current();
         let snapshot: Arc<Mutex<Arc<NetSnapshot>>> = Arc::default();

@@ -8,8 +8,8 @@ use super::part::{CommandTarget, WinCx, WinRead};
 use crate::commands::{Cmd, Command};
 use crate::list::ListPane;
 use crate::prefs::Page;
-use crate::shared::Shared;
 use crate::update::Phase;
+use crate::update::Updater;
 use crate::widgets::Tooltip;
 use filemar_core::settings::ModeId;
 use filemar_i18n::{t, tf};
@@ -164,7 +164,7 @@ impl StatusBar {
     /// The update's entry: shown only while an update is available, downloading or ready; a click opens the updates
     /// page of the settings.
     fn update_entry(p: &Palette, wcx: &mut WinCx<'_, '_>) -> Option<AnyElement> {
-        let text = match Shared::get(wcx.cx).update().state().phase() {
+        let text = match Updater::get(wcx.cx).state().phase() {
             Phase::Available(release) => tf!("update.update_available", release.version),
             Phase::Downloading { done, total, .. } if *total > 0 => {
                 tf!("update.downloading_percent", (*done * 100 / *total).min(100))

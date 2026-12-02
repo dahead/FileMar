@@ -8,7 +8,7 @@ use super::Root;
 use super::nav_pane;
 use super::part::{WinCx, WindowRequest};
 use super::workspace;
-use crate::shared::Shared;
+use crate::network::NetworkMonitor;
 use crate::widgets::menu::MenuEntry;
 use filemar_i18n::t;
 use filemar_i18n::tf;
@@ -45,7 +45,7 @@ pub(super) fn volume_op(op: VolumeOp, wcx: &mut WinCx<'_, '_>) {
 
 /// `tab`: the tab that was active when the operation started.
 fn volume_done(op: VolumeOp, tab: u64, result: std::io::Result<Option<PathBuf>>, wcx: &mut WinCx<'_, '_>) {
-    Shared::get(wcx.cx).network().check_now();
+    NetworkMonitor::get(wcx.cx).check_now();
     let message = match (&op, result) {
         (VolumeOp::Mount(_), Ok(Some(folder))) => {
             // The mounted volume is shown in the tab it was mounted from; when another tab is shown by now, it
@@ -95,8 +95,7 @@ pub(super) fn mount_entries(device: &str, root: &WeakEntity<Root>) -> Vec<MenuEn
 
 /// "Eject" and "Unmount" for the drive at `path` (navigation pane, This PC), as far as they apply.
 pub(super) fn volume_entries(path: &Path, root: &WeakEntity<Root>, cx: &App) -> Vec<MenuEntry> {
-    let shared = Shared::get(cx);
-    let snapshot = shared.network().snapshot();
+    let snapshot = NetworkMonitor::get(cx).snapshot();
     let mut entries = Vec::new();
     let Some(loc) = snapshot.drives.iter().find(|l| l.path == path) else { return entries };
     if matches!(loc.kind, LocationKind::RemovableDrive | LocationKind::OpticalDrive) {

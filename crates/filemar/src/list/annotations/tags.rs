@@ -6,6 +6,7 @@
 use super::tag_masks::{TagJob, TagRead};
 use crate::list::{Effects, FileList};
 use crate::shared::Shared;
+use crate::tag_index::TagIndexService;
 use filemar_core::tags::TagMask;
 use filemar_fs::listing::{ItemIx, ItemVec};
 use gpui::Context;
@@ -80,9 +81,7 @@ impl FileList {
     /// Tells the tag index which items of the shown folder carry tags.
     fn sync_index(&self, tagged: Vec<(String, String)>, cx: &gpui::App) {
         if self.reads_tags() && !self.in_tag_view() && self.browsing.error().is_none() {
-            Shared::get(cx)
-                .tag_index()
-                .send(crate::tag_index::Msg::SyncFolder(self.core.folder().to_path_buf(), tagged));
+            TagIndexService::get(cx).send(crate::tag_index::Msg::SyncFolder(self.core.folder().to_path_buf(), tagged));
         }
     }
 

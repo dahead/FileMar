@@ -60,6 +60,7 @@ pub(crate) use filemar_view::core::ListingStamp;
 pub(crate) use finding::Scope;
 
 use crate::list::view_states::ViewStates;
+use crate::network::NetworkMonitor;
 use crate::shared::Shared;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::SortOrder;
@@ -129,7 +130,7 @@ impl FileList {
             browsing: browsing::Browsing::new(),
             annotations: annotations::Annotations::new(
                 Shared::get(cx).locations().clone(),
-                Shared::get(cx).network().handle(),
+                NetworkMonitor::get(cx).handle(),
             ),
             interaction: interaction::Interaction::new(),
             rename: rename_editor::RenameEditor::default(),

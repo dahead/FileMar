@@ -8,6 +8,7 @@ use super::item_actions::ItemActions;
 use super::part::{WinCx, WindowRequest};
 use super::workspace;
 use crate::dialogs::connect_server::{ConnectEvent, ConnectServer};
+use crate::network::NetworkMonitor;
 use crate::shared::Shared;
 use filemar_fs::server::ServerAddress;
 use gpui::AppContext as _;
@@ -44,7 +45,7 @@ impl ItemActions {
                         s.cloud.remember_server(address, user);
                     });
                 }
-                Shared::get(wcx.cx).network().check_now();
+                NetworkMonitor::get(wcx.cx).check_now();
                 let folder = folder.clone();
                 wcx.later(workspace::at, move |w, wcx| w.go(folder, wcx));
             }
@@ -61,7 +62,7 @@ impl ItemActions {
         let answer = |_: &mut ItemActions, e: &DisconnectEvent, wcx: &mut WinCx<'_, '_>| match e {
             DisconnectEvent::Close => wcx.request(WindowRequest::CloseDialog),
             DisconnectEvent::Disconnect(path) if crate::remote_files::disconnect(path) => {}
-            DisconnectEvent::Disconnect(path) => Shared::get(wcx.cx).network().connect(path.clone(), None),
+            DisconnectEvent::Disconnect(path) => NetworkMonitor::get(wcx.cx).connect(path.clone(), None),
             DisconnectEvent::Forget(address) => Shared::change_settings(wcx.cx, |s| {
                 s.cloud.forget_server(address);
             }),

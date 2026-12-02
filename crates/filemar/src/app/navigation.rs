@@ -7,6 +7,7 @@ use super::item_actions::{self, ItemActions};
 use super::nav_pane::NavPane;
 use super::part::{WinCx, WindowRequest};
 use super::workspace;
+use crate::network::NetworkMonitor;
 use crate::shared::Shared;
 use crate::sidebar::SideAction;
 
@@ -22,10 +23,10 @@ impl NavPane {
         match action {
             SideAction::ForgetServer(address) => settings(wcx.cx, &|s| s.cloud.forget_server(&address)),
             // A location the network monitor knows to be unreachable shows a message instead of waiting for it.
-            SideAction::Go(path) if Shared::get(wcx.cx).network().unreachable(&path) => {
+            SideAction::Go(path) if NetworkMonitor::get(wcx.cx).unreachable(&path) => {
                 let name = path.to_string_lossy().into_owned();
                 wcx.request(WindowRequest::Message(filemar_i18n::tf!("nav.not_reachable_right_now", name), true));
-                Shared::get(wcx.cx).network().check_now();
+                NetworkMonitor::get(wcx.cx).check_now();
             }
             SideAction::Go(path) => {
                 wcx.later(workspace::at, move |w, wcx| w.go(path, wcx));
@@ -64,11 +65,11 @@ impl NavPane {
                 }
             }
             // On a worker, then the monitor checks again; an error goes to the status bar.
-            SideAction::Reconnect(path, remote) => Shared::get(wcx.cx).network().connect(path, Some(remote)),
+            SideAction::Reconnect(path, remote) => NetworkMonitor::get(wcx.cx).connect(path, Some(remote)),
             SideAction::Disconnect(path) if crate::remote_files::disconnect(&path) => {}
-            SideAction::Disconnect(path) => Shared::get(wcx.cx).network().connect(path, None),
+            SideAction::Disconnect(path) => NetworkMonitor::get(wcx.cx).connect(path, None),
             SideAction::HideCloud(id) => settings(wcx.cx, &|s| s.cloud.set_account_hidden(&id, true)),
-            SideAction::RefreshCloud => Shared::get(wcx.cx).network().refresh_cloud(),
+            SideAction::RefreshCloud => NetworkMonitor::get(wcx.cx).refresh_cloud(),
             // A volume that is not mounted is mounted, then shown.
             SideAction::Mount(device) => super::volumes::volume_op(super::volumes::VolumeOp::Mount(device), wcx),
             // A remembered server that is not connected: "Connect to server" with its address and user.

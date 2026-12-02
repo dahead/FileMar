@@ -5,9 +5,9 @@ use super::{Ask, DialogHost, Kind};
 use crate::app::dialog;
 use crate::app::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use crate::commands::Cmd;
+use crate::update::Updater;
 
 use crate::prefs::{Page, SettingsDialog, SettingsEvent};
-use crate::shared::Shared;
 use gpui::{App, AppContext as _, Window};
 
 impl DialogHost {
@@ -52,7 +52,7 @@ impl CommandTarget for DialogHost {
             Cmd::About => (Page::About, None),
             Cmd::EditTags => (Page::Navigation, Some(crate::prefs::TAGS_SECTION)),
             Cmd::CheckForUpdates => {
-                Shared::get(wcx.cx).update().check_now();
+                Updater::get(wcx.cx).check_now();
                 (Page::Updates, None)
             }
             _ => return,

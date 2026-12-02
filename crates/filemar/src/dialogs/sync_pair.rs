@@ -3,6 +3,7 @@
 //! on the target, exclude patterns (one per line), and "Preview": a dry run on a worker that counts the files to send and to
 //! delete. Save stores the pair; the dialog checks the input while typing and names what is missing.
 
+use crate::network::NetworkMonitor;
 use crate::shared::Shared;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::cloud::{Direction, DryRun, SyncPair};
@@ -129,7 +130,7 @@ impl SyncPairDialog {
     fn preview(&mut self, cx: &mut Context<Self>) {
         let pair = self.pair(cx);
         let shared = Shared::get(cx);
-        let repaint = shared.network().repaint();
+        let repaint = NetworkMonitor::get(cx).repaint();
         let Some(rsync) = crate::sync::rsync(&shared.settings().cloud.rsync.program, &repaint, cx) else { return };
         let Some(program) = rsync.program else {
             self.preview = Preview::Done(Err(t("cloud.rsync_missing").to_owned()));

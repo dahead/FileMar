@@ -5,7 +5,7 @@
 use super::dialog::{SettingsDialog, SettingsEvent};
 use super::hosts::SyncHost;
 use super::rows::Rows;
-use crate::shared::Shared;
+use crate::network::NetworkMonitor;
 use crate::widgets::controls::{error_color, help_text, small_button};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::settings::Settings;
@@ -23,8 +23,7 @@ pub(crate) fn rows(
     cx: &mut Context<SettingsDialog>,
 ) {
     r.section(t("prefs.rsync"));
-    let shared = Shared::get(cx);
-    let repaint = shared.network().repaint();
+    let repaint = NetworkMonitor::get(cx).repaint();
     let found = crate::sync::rsync(&s.cloud.rsync.program, &repaint, cx);
     let windows = filemar_platform::current().network().free_drive_letters().is_some();
     let label = t("prefs.rsync_program");

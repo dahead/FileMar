@@ -12,6 +12,7 @@
 
 mod allocator;
 mod app;
+mod app_state;
 mod archive;
 mod command_menu;
 mod commands;
@@ -124,22 +125,14 @@ fn main() {
     gpui_platform::application().run(move |cx: &mut App| {
         filemar_ui_base::trace::mark("event loop running");
         let repaint = filemar_ui_base::worker::repaint_waker(cx);
-        cx.set_global(commands::keymap::Keymap::new(&settings.shortcuts));
-        let mut shared = shared::Shared::new(settings, session, config_dir, repaint.clone());
-        if separate {
-            shared.separate();
-        }
-        cx.set_global(shared);
-        filemar_ui_base::theme::read_settings_with(
-            |cx| cx.try_global::<shared::Shared>().map(shared::Shared::settings),
-            cx,
-        );
+        let start = app_state::startup::Start { settings, session, config_dir, separate, repaint: repaint.clone() };
+        app_state::startup::install(start, cx);
         if !separate {
             // "Restart apps after signing in": the windows come back after a Windows restart or update.
             platform.system().register_restart();
         }
         // Update checks start 20 s after the start and wake every window when their state changes.
-        cx.global::<shared::Shared>().update().start(Box::new(move || repaint()), leftovers);
+        update::Updater::get(cx).start(Box::new(move || repaint()), leftovers);
         filemar_ui_base::theme::load_system_accent(cx);
         filemar_ui_base::theme::set_ui_font(font.clone());
         window_list::init(font, cx);
@@ -163,7 +156,7 @@ fn main() {
         if let Some(notice) = shared::StoreNotice::of(shared::Store::Session, &session_report) {
             shared::Shared::show_store_notice(notice, cx);
         }
-        shared::watch_tag_index(cx);
+        tag_index::watch(cx);
         runner::start(runner::Startup { instance, windows, visible, target }, cx);
         list::prefetch::clear();
         cx.activate(true);

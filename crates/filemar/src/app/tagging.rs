@@ -13,6 +13,7 @@ use super::part::{WinCx, WinRead, WindowRequest};
 use crate::commands::{Cmd, Command};
 use crate::prefs::TagHost;
 use crate::shared::Shared;
+use crate::tag_index::TagIndexService;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::{PALETTE, Rgb};
 use filemar_core::tags::{self, TagDef};
@@ -145,7 +146,7 @@ pub(super) fn tag_paths(paths: Vec<PathBuf>, name: &str, on: bool, wcx: &mut Win
 /// A tagging worker is done: index, lists, undo step, errors in the status bar.
 fn tagged((before, now, errors): Tagged, wcx: &mut WinCx<'_, '_>) {
     let paths: Vec<PathBuf> = now.iter().map(|(p, _)| p.clone()).collect();
-    let index = &Shared::get(wcx.cx).tag_index();
+    let index = &TagIndexService::get(wcx.cx);
     for (path, value) in now {
         index.send(crate::tag_index::Msg::Set(path, value));
     }
@@ -239,7 +240,7 @@ fn rewrite_tag(old: &str, new: Option<String>, wcx: &mut WinCx<'_, '_>) {
 /// A worker renaming or removing a tag in the files is done: index, lists, errors in the status bar.
 fn retagged(now: Vec<(PathBuf, Option<String>)>, errors: Vec<(PathBuf, String)>, wcx: &mut WinCx<'_, '_>) {
     let paths: Vec<PathBuf> = now.iter().map(|(p, _)| p.clone()).collect();
-    let index = &Shared::get(wcx.cx).tag_index();
+    let index = &TagIndexService::get(wcx.cx);
     for (path, value) in now {
         index.send(crate::tag_index::Msg::Set(path, value));
     }

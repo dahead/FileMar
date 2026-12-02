@@ -2,10 +2,12 @@
 //! the lists read and what filemar writes, answers which items carry a tag, and is written back a few seconds
 //! after the last change and at exit. The UI thread only sends messages and never waits for the file.
 
+use crate::shared::{Shared, Store, StoreNotice};
 use filemar_core::store;
 use filemar_core::tags::{INDEX_FILE, TagIndex};
 use filemar_fs::path::PathCase;
 use futures::channel::oneshot;
+use gpui::{App, BorrowAppContext as _, Global};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
@@ -73,7 +75,14 @@ pub(crate) struct TagIndexService {
     report: Option<oneshot::Receiver<store::Report>>,
 }
 
+impl Global for TagIndexService {}
+
 impl TagIndexService {
+    /// The process's tag index (set at the start).
+    pub(crate) fn get(cx: &App) -> &Self {
+        cx.global::<Self>()
+    }
+
     pub(crate) fn start(dir: PathBuf, case: PathCase) -> Self {
         let (tx, rx) = channel::<Msg>();
         let (report_tx, report) = oneshot::channel();
@@ -129,6 +138,18 @@ impl TagIndexService {
             let _ = thread.join();
         }
     }
+}
+
+/// Shows a card when the tag index, read on its own thread, could not be read in full.
+pub(crate) fn watch(cx: &mut App) {
+    let Some(loaded) = cx.update_global::<TagIndexService, _>(|t, _| t.take_report()) else { return };
+    cx.spawn(async move |cx| {
+        let Ok(report) = loaded.await else { return };
+        if let Some(notice) = StoreNotice::of(Store::TagIndex, &report) {
+            cx.update(|cx| Shared::show_store_notice(notice, cx));
+        }
+    })
+    .detach();
 }
 
 fn handle(index: &mut TagIndex, msg: Msg) {

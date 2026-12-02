@@ -10,6 +10,7 @@ use super::list_info::list_info;
 use super::{Effects, FileList};
 use crate::icons::Icons;
 use crate::list::view_states::ViewStates;
+use crate::network::NetworkMonitor;
 use crate::ops::clip::CutMark;
 use crate::shared::Shared;
 use filemar_core::settings::ModeId;
@@ -48,7 +49,7 @@ impl FileList {
         self.browsing.mark_shown();
         self.reload_if_stale(cx);
         let shared = Shared::get(cx);
-        let network = shared.network().snapshot();
+        let network = NetworkMonitor::get(cx).snapshot();
         let places = shared.places_for(&network);
         let inputs = SyncInputs {
             core: &self.core,

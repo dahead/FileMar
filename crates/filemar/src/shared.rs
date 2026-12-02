@@ -27,7 +27,7 @@ pub(crate) struct Shared {
     /// Closed windows, recent folders and tab sessions; `windows` is filled when the session is saved.
     session: Session,
     session_saver: Saver<Session>,
-    /// What the process found at the start and the services every window uses.
+    /// What the process found at the start.
     found: Found,
     /// Stored files (settings, session, tag index) that could not be read in full at the start: a card per file in
     /// every window says so until it is closed.
@@ -36,7 +36,7 @@ pub(crate) struct Shared {
     places: std::cell::RefCell<PlacesCache>,
 }
 
-/// What the process found at the start (read once, some in the background) and the services every window uses.
+/// What the process found at the start (read once, some in the background).
 struct Found {
     /// Sidebar locations (user folders, cloud, drives), read once in the background.
     locations: Arc<OnceLock<Vec<Location>>>,
@@ -48,12 +48,6 @@ struct Found {
     system_language: String,
     /// Folder of the settings and session files.
     config_dir: PathBuf,
-    /// Update checks and downloads (all windows show their state).
-    update: crate::update::Updater,
-    /// Network drives and mounts: reachability, reconnecting.
-    network: crate::network::NetworkMonitor,
-    /// Which items carry tags (on its own thread).
-    tag_index: crate::tag_index::TagIndexService,
 }
 
 /// [`crate::places::Places`] and what they were built from: whether the locations were read, the network snapshot.
@@ -128,14 +122,10 @@ impl Shared {
         apply_global(&settings, &system_language);
         // The first start names Finder's color tags in the UI language; they are saved with the next change.
         settings.tags.get_or_insert_with(filemar_core::tags::defaults);
-        let update = crate::update::Updater::new(&settings);
         // SFTP logins ask the user's SSH agent; servers coming and going redraw the windows (the navigation pane's
         // Network section).
         filemar_remote::hub().use_agent(Arc::new(SystemAgent));
-        let redraw = repaint.clone();
-        filemar_remote::hub().on_change(move || redraw());
-        let network = crate::network::NetworkMonitor::start(repaint);
-        network.set_pair_folders(pair_folders(&settings));
+        filemar_remote::hub().on_change(move || repaint());
         Self {
             settings,
             settings_saver: persist::settings_saver(config_dir.clone()),
@@ -143,16 +133,7 @@ impl Shared {
             settings_version: 0,
             session,
             session_saver: persist::session_saver(config_dir.clone()),
-            found: Found {
-                locations,
-                shells,
-                separate: false,
-                system_language,
-                config_dir: config_dir.clone(),
-                update,
-                network,
-                tag_index: crate::tag_index::TagIndexService::start(config_dir, platform.path_case()),
-            },
+            found: Found { locations, shells, separate: false, system_language, config_dir },
             store_notices: Vec::new(),
             places: Default::default(),
         }
@@ -195,18 +176,6 @@ impl Shared {
         &self.found.config_dir
     }
 
-    pub(crate) fn update(&self) -> &crate::update::Updater {
-        &self.found.update
-    }
-
-    pub(crate) fn network(&self) -> &crate::network::NetworkMonitor {
-        &self.found.network
-    }
-
-    pub(crate) fn tag_index(&self) -> &crate::tag_index::TagIndexService {
-        &self.found.tag_index
-    }
-
     /// Changes the settings with `f` and applies what follows from them in the process (language and dates,
     /// shortcuts, the sync pairs' folders, update checks). Every window follows with its next frame (the settings'
     /// version changes; call `cx.refresh_windows()` where nothing else redraws them). The settings are written a
@@ -247,18 +216,9 @@ impl Shared {
         cx.update_global::<Shared, _>(|s, _| f(&mut s.session))
     }
 
-    /// Takes the report of reading the tag index (once).
-    fn take_tag_index_report(cx: &mut App) -> Option<futures::channel::oneshot::Receiver<Report>> {
-        cx.update_global::<Shared, _>(|s, _| s.found.tag_index.take_report())
-    }
-
-    /// Which paths are places with their own icon, and a version that changes only when they do (views compare it
-    /// to mark their items again). Built again when the locations were read or the network monitor looked again.
-    pub(crate) fn places(&self) -> (Arc<crate::places::Places>, u64) {
-        self.places_for(&self.found.network.snapshot())
-    }
-
-    /// The same for the network monitor's check `net` the caller already holds (the list's paint reads it once).
+    /// Which paths are places with their own icon for the network monitor's check `net`, and a version that changes
+    /// only when they do (views compare it to mark their items again). Built again when the locations were read or
+    /// the network monitor looked again.
     pub(crate) fn places_for(&self, net: &crate::network::NetSnapshot) -> (Arc<crate::places::Places>, u64) {
         let locations = self.found.locations.get();
         let key = (locations.is_some(), net.version);
@@ -279,8 +239,8 @@ impl Shared {
     fn apply_settings(&mut self, cx: &mut App) {
         apply_global(&self.settings, &self.found.system_language);
         crate::commands::keymap::apply(&self.settings.shortcuts, cx);
-        self.found.network.set_pair_folders(pair_folders(&self.settings));
-        self.found.update.configure(&self.settings);
+        crate::network::NetworkMonitor::get(cx).set_pair_folders(pair_folders(&self.settings));
+        crate::update::Updater::get(cx).configure(&self.settings);
         self.settings_version += 1;
     }
 
@@ -309,7 +269,6 @@ impl Shared {
             s.session_saver.send(s.session.clone());
             s.session_saver.finish();
             s.settings_saver.finish();
-            s.found.tag_index.finish();
         });
     }
 
@@ -354,19 +313,6 @@ pub(crate) fn update_settings(cx: &mut App, f: impl FnOnce(&mut Settings)) {
     cx.refresh_windows();
 }
 
-/// Shows a card when the tag index, read on its own thread, could not be read in full.
-pub(crate) fn watch_tag_index(cx: &mut App) {
-    let Some(loaded) = Shared::take_tag_index_report(cx) else { return };
-    cx.spawn(async move |cx| {
-        let Ok(report) = loaded.await else { return };
-        if let Some(notice) = StoreNotice::of(Store::TagIndex, &report) {
-            cx.update(|cx| Shared::show_store_notice(notice, cx));
-        }
-    })
-    .detach();
-}
-
-/// The rsync pairs' local folders (the network monitor tells which are missing).
 /// remote's way to the SSH agent: the platform's connection (Linux `SSH_AUTH_SOCK`, Windows the OpenSSH agent's
 /// pipe).
 struct SystemAgent;
@@ -377,7 +323,8 @@ impl filemar_remote::AgentSocket for SystemAgent {
     }
 }
 
-fn pair_folders(settings: &Settings) -> Vec<PathBuf> {
+/// The rsync pairs' local folders (the network monitor tells which are missing).
+pub(crate) fn pair_folders(settings: &Settings) -> Vec<PathBuf> {
     let pairs = &settings.cloud.rsync.pairs;
     pairs.iter().filter(|p| !p.local.is_empty()).map(|p| PathBuf::from(&p.local)).collect()
 }
@@ -395,7 +342,7 @@ fn apply_global(settings: &Settings, system_language: &str) {
 /// follows mounts; the locations read at the start only add what it does not list.
 pub(crate) fn current_volumes(cx: &App) -> Arc<Vec<PathBuf>> {
     let shared = Shared::get(cx);
-    let net = shared.found.network.snapshot();
+    let net = crate::network::NetworkMonitor::get(cx).snapshot();
     let mut found = volumes(&net.drives);
     found.extend(volumes(&net.locations));
     if !net.ready {

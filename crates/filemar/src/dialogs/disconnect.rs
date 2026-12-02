@@ -3,6 +3,7 @@
 //! "Disconnect" button each, and the servers "Connect to server" remembers with "Forget". The list follows the monitor and the settings while the dialog is open; nothing is
 //! asked again (a share disconnected by mistake is connected again from Network or "Connect to server").
 
+use crate::network::NetworkMonitor;
 use crate::shared::Shared;
 use crate::widgets::{self, controls, modal};
 use filemar_i18n::t;
@@ -52,7 +53,7 @@ impl Disconnect {
 
     fn entries(cx: &App) -> Vec<Entry> {
         let shared = Shared::get(cx);
-        let net = shared.network().snapshot();
+        let net = NetworkMonitor::get(cx).snapshot();
         let mut entries: Vec<Entry> = net
             .locations
             .iter()

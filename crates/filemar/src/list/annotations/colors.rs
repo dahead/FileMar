@@ -2,6 +2,7 @@
 //! into the part `FolderColors`.
 
 use crate::list::FileList;
+use crate::network::NetworkMonitor;
 use crate::shared::Shared;
 use gpui::Context;
 
@@ -9,7 +10,7 @@ impl FileList {
     /// Takes the folder colors and places again.
     pub(in crate::list) fn update_colors(&mut self, cx: &Context<Self>) {
         let shared = Shared::get(cx);
-        let (places, version) = shared.places();
+        let (places, version) = shared.places_for(&NetworkMonitor::get(cx).snapshot());
         let in_search = self.finding.in_search();
         let colors = &shared.settings().folder_colors;
         self.annotations.colors_mut().take(&self.core, in_search, colors, (&places, version));

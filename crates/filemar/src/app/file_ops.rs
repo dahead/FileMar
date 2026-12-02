@@ -14,6 +14,7 @@ use super::workspace;
 use crate::list::FileList;
 use crate::ops::{self, Operations};
 use crate::shared::Shared;
+use crate::tag_index::TagIndexService;
 use filemar_core::undo::UndoEntry;
 use filemar_ui_base::theme::Palette;
 use gpui::{
@@ -164,7 +165,7 @@ impl Transfers {
                 colored
             });
             for (from, to) in moved {
-                Shared::get(wcx.cx).tag_index().send(crate::tag_index::Msg::Move(from, to));
+                TagIndexService::get(wcx.cx).send(crate::tag_index::Msg::Move(from, to));
             }
         }
         // A decision is waiting: folded single cards fold out, so its buttons are in reach.
@@ -219,7 +220,7 @@ impl Transfers {
                 favorites_follow(settings, &renamed) || colored
             });
             for (old, new) in &renamed {
-                Shared::get(wcx.cx).tag_index().send(crate::tag_index::Msg::Move(old.clone(), new.clone()));
+                TagIndexService::get(wcx.cx).send(crate::tag_index::Msg::Move(old.clone(), new.clone()));
             }
             wcx.later(workspace::at, move |w, wcx| w.lists_follow(&renamed, wcx));
         }

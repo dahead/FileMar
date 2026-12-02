@@ -11,6 +11,7 @@ use super::item_actions::ItemActions;
 use super::part::{WinCx, WinRead, WindowRequest};
 use crate::dialogs::confirm::Confirm;
 use crate::dialogs::sync_pair::{SyncPairDialog, SyncPairEvent};
+use crate::network::NetworkMonitor;
 use crate::prefs::Page;
 use crate::shared::Shared;
 use filemar_core::cloud::SyncPair;
@@ -49,7 +50,7 @@ pub(super) fn edit_pair(id: Option<&str>, local: Option<PathBuf>, from_settings:
             Shared::change_settings(wcx.cx, |s| {
                 s.cloud.put_pair(pair.clone());
             });
-            Shared::get(wcx.cx).network().check_now();
+            NetworkMonitor::get(wcx.cx).check_now();
         }
         wcx.request(WindowRequest::CloseDialog);
         if from_settings {
@@ -120,7 +121,7 @@ pub(super) fn shown_pair(read: WinRead<'_>, cx: &App) -> Option<String> {
 /// rsync was found (the sync commands are unavailable until then, and when it is missing).
 pub(super) fn rsync_found(cx: &App) -> bool {
     let shared = Shared::get(cx);
-    let repaint = shared.network().repaint();
+    let repaint = NetworkMonitor::get(cx).repaint();
     crate::sync::rsync(&shared.settings().cloud.rsync.program, &repaint, cx).is_some_and(|r| r.program.is_some())
 }
 
