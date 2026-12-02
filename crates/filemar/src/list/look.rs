@@ -35,6 +35,32 @@ impl LookState {
     pub(super) fn new(look: Look) -> LookState {
         LookState { views: look.views, ..Default::default() }
     }
+
+    /// Whether the shown folder has a saved look and whether it is `current`, the look the list shows.
+    pub(super) fn folder_state(&self, current: &Look) -> FolderViewState {
+        match &self.saved {
+            _ if self.fixed => FolderViewState::Unavailable,
+            None => FolderViewState::Unsaved,
+            Some(look) if look == current => FolderViewState::Saved,
+            Some(_) => FolderViewState::Changed,
+        }
+    }
+
+    /// Follows the settings at `version`, in which the shown folder has the saved look `saved`; `current` is the
+    /// look the list shows. `None` when nothing changed (a preset of its own, the version already seen, the same
+    /// saved look); `Some(Some(look))` when the saved look changed and the list has to show it, `Some(None)` when
+    /// only the saved look changed (forgotten, or the one shown anyway).
+    pub(super) fn follow(&mut self, version: u64, saved: Option<&Look>, current: &Look) -> Option<Option<Look>> {
+        if self.fixed || self.seen_version == version {
+            return None;
+        }
+        self.seen_version = version;
+        if saved == self.saved.as_ref() {
+            return None;
+        }
+        self.saved = saved.cloned();
+        Some(saved.filter(|&look| look != current).cloned())
+    }
 }
 
 /// Whether the shown folder has a saved look, and whether the list still shows it.
@@ -67,14 +93,6 @@ impl FileList {
     /// The list's own look (a preset of its own aside), as its tab keeps it.
     pub(crate) fn own_look(&self) -> Look {
         self.look.aside.clone().filter(|_| self.look.fixed).unwrap_or_else(|| self.current_look())
-    }
-
-    /// Whether `look` is the one shown now (without copying the current one).
-    fn shows(&self, look: &Look) -> bool {
-        look.view == self.core.mode()
-            && look.sort == self.core.shown().sort()
-            && look.group_by == self.grouping.by()
-            && look.views == self.look.views
     }
 
     /// Takes `look` as it is but its view, which it returns for the caller to switch to; the caller sorts and
@@ -136,18 +154,11 @@ impl FileList {
     /// Follows the settings after a change (here, in another list, in the settings window): a look saved for the
     /// shown folder elsewhere is taken; a forgotten one leaves the list as it is.
     pub(super) fn sync_look(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) {
-        let settings = SettingsStore::read(cx);
-        if self.look.fixed || self.look.seen_version == SettingsStore::version(cx) {
-            return;
-        }
-        self.look.seen_version = SettingsStore::version(cx);
+        let (settings, version) = (SettingsStore::read(cx), SettingsStore::version(cx));
         let saved = settings.list.saved_look(self.core.folder(), filemar_platform::current().path_case());
-        if saved == self.look.saved.as_ref() {
-            return;
-        }
-        self.look.saved = saved.cloned();
-        if let Some(look) = self.look.saved.clone().filter(|l| !self.shows(l)) {
-            let before = self.current_look();
+        let before = self.current_look();
+        let Some(changed) = self.look.follow(version, saved, &before) else { return };
+        if let Some(look) = changed {
             // Not entered: a view switched by a change elsewhere keeps its scan, room or level (entering the metro
             // map would scan it again, the first-person view would build its room anew).
             self.apply_look_changes(views, &before, look, false, cx);
@@ -226,12 +237,7 @@ impl FileList {
 
     /// Whether the shown folder has a saved look and whether the list shows it.
     pub(crate) fn folder_view_state(&self) -> FolderViewState {
-        match &self.look.saved {
-            _ if self.look.fixed => FolderViewState::Unavailable,
-            None => FolderViewState::Unsaved,
-            Some(look) if self.shows(look) => FolderViewState::Saved,
-            Some(_) => FolderViewState::Changed,
-        }
+        self.look.folder_state(&self.current_look())
     }
 
     /// Saves the list's look for the shown folder: from now on the folder opens with it.
