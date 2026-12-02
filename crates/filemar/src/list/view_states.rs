@@ -1,0 +1,87 @@
+//! The states of a list's views: the classic views' state, always there, and the other views' states by registry
+//! position (`filemar_view::registry::ViewSlots`), made on first use.
+
+use filemar_core::settings::ModeId;
+use filemar_i18n::tr_mark;
+use filemar_view::registry::{ModeSpec, ViewRegistry, ViewSlots, ViewSpec, empty_of, make_of};
+use filemar_view::view_link::ViewId;
+use filemar_view::view_roles::ListView;
+
+/// The state of the details, list, tiles and icon views: always there, as they are the usual views.
+#[derive(Default)]
+pub(super) struct ClassicState {
+    /// The details view's column header.
+    pub(crate) header: filemar_view::rows::Header,
+}
+
+/// The classic views; the list paints them itself and keeps their state ([`ViewStates::classic`]) until they are a
+/// view of their own.
+pub(crate) const CLASSIC: ViewSpec = ViewSpec {
+    id: ViewId("classic"),
+    modes: &[
+        classic(ModeId::DETAILS, tr_mark!("cmd.details")),
+        classic(ModeId::LIST, tr_mark!("cmd.list")),
+        classic(ModeId::TILES, tr_mark!("cmd.tiles")),
+        classic(ModeId::MEDIUM_ICONS, tr_mark!("cmd.medium_icons")),
+        classic(ModeId::LARGE_ICONS, tr_mark!("cmd.large_icons")),
+    ],
+    commands: &[],
+    make: make_of::<ClassicState>,
+    empty: empty_of::<ClassicState>,
+    folder_look: false,
+    stays_on_browse: false,
+    marks_type_ahead: false,
+    filter_marks: &[],
+    deep: filemar_view::registry::DeepUse::Keeps,
+    settings: None,
+};
+
+const fn classic(mode: ModeId, label: &'static str) -> ModeSpec {
+    ModeSpec { mode, label, submenu: None, part: 0 }
+}
+
+pub(super) struct ViewStates {
+    /// The classic views' state.
+    pub(crate) classic: ClassicState,
+    /// The registry position of the classic views (their slot stays empty).
+    classic_ix: usize,
+    /// The other views' states.
+    slots: ViewSlots,
+}
+
+impl ViewStates {
+    pub(super) fn new(registry: &ViewRegistry) -> Self {
+        let classic_ix = registry.index_of_id(CLASSIC.id).expect("the classic views are registered");
+        Self { classic: ClassicState::default(), classic_ix, slots: ViewSlots::new(registry) }
+    }
+
+    /// Whether `ix` is the classic views' position.
+    pub(super) fn is_classic(&self, ix: usize) -> bool {
+        ix == self.classic_ix
+    }
+
+    /// The state of view `ix`, made if it was not.
+    pub(super) fn view_mut(&mut self, ix: usize) -> &mut dyn ListView {
+        if self.is_classic(ix) { &mut self.classic } else { self.slots.view_mut(ix) }
+    }
+
+    /// The state of view `ix` if it was made (the classic views' always is).
+    pub(super) fn view_made(&mut self, ix: usize) -> Option<&mut dyn ListView> {
+        if self.is_classic(ix) { Some(&mut self.classic) } else { self.slots.view_made(ix) }
+    }
+
+    /// The state of view `ix` for reading (one not made reads as empty).
+    pub(super) fn view(&self, ix: usize) -> &dyn ListView {
+        if self.is_classic(ix) { &self.classic } else { self.slots.view(ix) }
+    }
+
+    /// View `old` was left for `new`: `old` is left at the next paint, `new` (entered again before it) is not.
+    pub(super) fn mark_left(&mut self, old: usize, new: usize) {
+        self.slots.mark_left(old, new);
+    }
+
+    /// The views left since the last paint; forgotten here.
+    pub(super) fn take_left(&mut self) -> impl Iterator<Item = usize> + use<> {
+        self.slots.take_left()
+    }
+}

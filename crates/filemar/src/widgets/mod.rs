@@ -1,0 +1,198 @@
+//! Shared controls in the Fluent 2 / Windows 11 look (`filemar-ui` skill): text field, buttons, check box,
+//! tooltips and popup menus ([`menu`]); drop-downs ([`dropdown`]), sliders ([`slider`]), number fields
+//! ([`number_field`]), toggles/radios/cards ([`controls`]), scroll areas ([`scroll`]), modal dialogs ([`modal`]) and
+//! the keyboard cursor of list widgets ([`cursor`]).
+//! Every size comes from `theme::metrics`, every color from the palette.
+
+pub(crate) mod controls;
+pub(crate) mod cursor;
+pub(crate) mod drag;
+pub(crate) mod dropdown;
+pub(crate) mod focus;
+pub(crate) mod menu;
+pub(crate) mod modal;
+pub(crate) mod number_field;
+pub(crate) mod pen;
+pub(crate) mod scroll;
+pub(crate) mod selectable;
+pub(crate) mod slider;
+pub(crate) mod text_input;
+pub(crate) mod wheel_zoom;
+
+pub(crate) use focus::{Control, Kind};
+pub(crate) use text_input::{InputEvent, TextInput};
+
+use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use gpui::{
+    AnyView, App, AppContext as _, Context, Div, ElementId, Entity, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+};
+
+/// The frame of a text field: outlined box, accent line at the bottom while it has the focus.
+pub(crate) fn text_field(input: &Entity<TextInput>, p: &Palette, window: &Window, cx: &App) -> Div {
+    let focused = input.read(cx).is_focused(window);
+    div()
+        .flex()
+        .items_center()
+        .h(px(m::CONTROL_HEIGHT))
+        .px(px(10.0))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .bg(p.content)
+        .border_1()
+        .border_color(mix(p.divider, p.text, 0.15))
+        .when(focused, |d| d.border_b_2().border_color(p.accent))
+        .child(input.clone())
+}
+
+/// The frame of a multi-line text field ([`TextInput::multiline`]): [`text_field`] as tall as its rows.
+pub(crate) fn text_area_field(input: &Entity<TextInput>, p: &Palette, window: &Window, cx: &App) -> Div {
+    let rows = input.read(cx).rows() as f32;
+    text_field(input, p, window, cx)
+        .items_start()
+        .h(window.line_height() * rows + px(2.0 * m::TEXT_AREA_PADDING))
+        .py(px(m::TEXT_AREA_PADDING))
+        .pr(px(2.0))
+}
+
+/// A standard push button (secondary); a Tab stop that Enter and Space click.
+pub(crate) fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
+    let (fill, hover, pressed) = (mix(p.layer, p.text, 0.04), mix(p.layer, p.text, 0.08), mix(p.layer, p.text, 0.02));
+    let id = id.into();
+    let inner = button_base(id.clone(), label, p).bg(fill).hover(move |s| s.bg(hover)).active(move |s| s.bg(pressed));
+    focus::control(id, inner, Kind::Button, p)
+}
+
+/// The dialog's default button (accent fill).
+pub(crate) fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
+    let on_accent = if p.dark { gpui::black() } else { gpui::white() };
+    let (hover, pressed) = (mix(p.accent, p.text, 0.1), mix(p.accent, p.content, 0.2));
+    let id = id.into();
+    let inner = button_base(id.clone(), label, p)
+        .bg(p.accent)
+        .border_color(p.accent)
+        .text_color(on_accent)
+        .font_weight(FontWeight::MEDIUM)
+        .hover(move |s| s.bg(hover))
+        .active(move |s| s.bg(pressed));
+    focus::control(id, inner, Kind::Button, p)
+}
+
+/// Shape and frame shared by the push buttons (GPUI allows one hover and one active style per element).
+fn button_base(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .h(px(m::CONTROL_HEIGHT))
+        .min_w(px(96.0))
+        .px(px(12.0))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .border_1()
+        .border_color(mix(p.divider, p.text, 0.12))
+        .child(label.into())
+}
+
+/// A check box with its label; the caller adds `on_click`. A Tab stop that Space toggles.
+pub(crate) fn checkbox(
+    id: impl Into<ElementId>,
+    checked: bool,
+    label: impl Into<SharedString>,
+    p: &Palette,
+) -> Control {
+    let on_accent = if p.dark { gpui::black() } else { gpui::white() };
+    let boxed = div()
+        .flex()
+        .items_center()
+        .justify_center()
+        .size(px(18.0))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .border_1()
+        .border_color(if checked { p.accent } else { mix(p.divider, p.text, 0.35) })
+        .when(checked, |d| d.bg(p.accent).text_color(on_accent).child("✓"));
+    let id = id.into();
+    let inner = div()
+        .id(id.clone())
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .min_h(px(m::CONTROL_HEIGHT))
+        .child(boxed)
+        .child(label.into());
+    focus::control(id, inner, Kind::Toggle, p)
+}
+
+/// A tooltip: short text (name and shortcut), shown by GPUI after hovering.
+pub(crate) struct Tooltip {
+    text: SharedString,
+    /// Draws nothing (a label whose text fits needs no tooltip).
+    hidden: bool,
+}
+
+impl Tooltip {
+    /// For `.tooltip(widgets::Tooltip::text("New tab  Ctrl+T"))`.
+    pub(crate) fn text(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+        let text = text.into();
+        move |_, cx| cx.new(|_| Tooltip { text: text.clone(), hidden: false }).into()
+    }
+
+    /// The full text of a label cut off with "…": shown only when `text` at `size` px is wider than `width`
+    /// (measured when the tooltip is about to appear, so drawing the label costs nothing).
+    pub(crate) fn if_truncated(
+        text: impl Into<SharedString>,
+        width: f32,
+        size: f32,
+    ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+        let text = text.into();
+        move |window, cx| {
+            let hidden = text_width(window, &text, size) <= width;
+            cx.new(|_| Tooltip { text: text.clone(), hidden }).into()
+        }
+    }
+}
+
+/// Width of `text` at `size` px in the UI font.
+pub(crate) fn text_width(window: &Window, text: &str, size: f32) -> f32 {
+    if text.is_empty() {
+        return 0.0;
+    }
+    let mut font = window.text_style().font();
+    if let Some(family) = filemar_ui_base::theme::ui_font() {
+        font.family = family;
+    }
+    let run = gpui::TextRun {
+        len: text.len(),
+        font,
+        color: gpui::black(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    f32::from(window.text_system().shape_line(text.to_owned().into(), px(size), &[run], None).width)
+}
+
+impl Render for Tooltip {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.hidden {
+            return div();
+        }
+        let theme = filemar_ui_base::theme::chosen(cx);
+        let p = filemar_ui_base::theme::palette(theme, window);
+        div()
+            .px(px(8.0))
+            .py(px(4.0))
+            .rounded(px(m::RADIUS_CONTROL as f32))
+            .bg(p.popup)
+            .border_1()
+            .border_color(mix(p.divider, p.text, 0.2))
+            .text_color(p.text)
+            .text_size(px(m::FONT_SMALL))
+            .when_some(filemar_ui_base::theme::ui_font(), |d, font| d.font_family(font))
+            .shadow_md()
+            .child(self.text.clone())
+    }
+}
+
+/// `when` for every element, so call sites read like GPUI's own `prelude::FluentBuilder`.
+pub(crate) use gpui::prelude::FluentBuilder;

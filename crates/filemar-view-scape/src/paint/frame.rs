@@ -1,0 +1,100 @@
+//! One frame's view of the parts: [`Frame`] borrows what painting reads (the scene, the scan, the camera, the effects,
+//! the FSN view's state, the hover, the drop and the picks), so the painting code reads the parts without the view's
+//! state, and answers the questions every painter asks about a block.
+
+use crate::input::Press;
+use crate::looks::{Body, State};
+use crate::picked::Picked;
+use crate::theme::{self as sm, ScapeColors};
+use crate::{Effects, FsnState, Rig, ScapeCanvas, SceneKey, Stage, Survey};
+use filemar_core::tags::TagMask;
+use filemar_scenes::scape::{Block, Look, Node, Owner};
+use filemar_ui_base::theme::rgb;
+use filemar_view::view_cx::ViewRead;
+use filemar_view::view_parts::{DropState, Hover};
+use gpui::Rgba;
+
+/// What a frame paints from, read.
+pub(crate) struct Frame<'a> {
+    pub(crate) stage: &'a Stage,
+    pub(crate) survey: &'a Survey,
+    pub(crate) rig: &'a Rig,
+    pub(crate) paint: &'a ScapeCanvas,
+    pub(crate) fx: &'a Effects,
+    pub(crate) fsn: &'a FsnState,
+    pub(crate) hover: &'a Hover<u32>,
+    pub(crate) drops: &'a DropState<u32, Press>,
+    pub(crate) picked: &'a Picked,
+    /// What the scene of the list as it is now is built from.
+    pub(crate) key: SceneKey,
+}
+
+impl Frame<'_> {
+    /// The block that carries the strong light cone (see `Stage::current`).
+    pub(crate) fn current(&self, vcx: &ViewRead<'_>) -> u32 {
+        self.stage.current(vcx, self.key, self.picked)
+    }
+
+    /// Whether the item `owner` stands for is selected (or picked).
+    pub(crate) fn is_selected(&self, vcx: &ViewRead<'_>, owner: Owner) -> bool {
+        self.picked.is_selected(vcx, owner)
+    }
+
+    /// The name shown for `owner`.
+    pub(crate) fn name<'a>(&'a self, vcx: &'a ViewRead<'_>, owner: Owner) -> &'a str {
+        self.survey.name(vcx, owner)
+    }
+
+    /// Whether block `b` fades in the FSN view's search.
+    pub(crate) fn search_faded(&self, b: u32) -> bool {
+        self.fx.beams.faded(b)
+    }
+
+    /// Whether block `b` is the platform of a subfolder along the chosen road.
+    pub(crate) fn on_road(&self, b: u32) -> bool {
+        self.fx.roads.on_road(&self.stage.scene, b)
+    }
+
+    /// Whether block `b` is the platform of the folder the chosen road starts at.
+    pub(crate) fn road_parent(&self, b: u32) -> bool {
+        self.fx.roads.starts_at(&self.stage.scene, b)
+    }
+
+    /// The state of `block` in the FSN view.
+    pub(crate) fn state(&self, vcx: &ViewRead<'_>, block: &Block, c: &ScapeColors) -> State {
+        let f = block.flags;
+        let states = &self.fsn.states;
+        let body = if states.cut(vcx, block.owner) {
+            Body::Wire
+        } else if f & Node::LINK != 0 {
+            Body::Shell
+        } else if f & Node::HIDDEN != 0 {
+            Body::Glass
+        } else {
+            Body::Solid
+        };
+        let denied = f & Node::DENIED != 0;
+        let material = if denied {
+            Some(c.denied)
+        } else if f & Node::FOREIGN != 0 {
+            Some(c.foreign)
+        } else {
+            None
+        };
+        let sides = if block.is_platform() { states.folder_color(vcx, block.owner).map(rgb) } else { None };
+        let tags: TagMask = states.tags(vcx, block.owner);
+        State { body, material, sides, tags, denied }
+    }
+
+    /// The color of a block of `look` aged `patina`: in the FSN view a file's color is its age, as in the original;
+    /// everything else takes on its patina.
+    pub(crate) fn color(&self, vcx: &ViewRead<'_>, look: Look, patina: f32, c: &ScapeColors) -> Rgba {
+        let base = match look {
+            Look::File(_) if vcx.core.mode() == crate::FSN => return c.age(patina),
+            Look::Platform { read: true } => c.platform,
+            Look::Platform { read: false } => c.platform_unread,
+            Look::File(class) => c.file(class),
+        };
+        sm::patina(base, patina, c.dust)
+    }
+}

@@ -1,0 +1,52 @@
+//! The window's bookkeeping: connecting it to the registry, and after every change the window's entry in the
+//! registry (other windows list it), its title and a session save. The frame's own state is `frame.rs`' `Frame`, the
+//! entry and the session are `window_link.rs`' `WindowLink`.
+
+use super::Root;
+use super::window_link;
+use super::window_link::WindowLink;
+use super::workspace;
+use super::workspace::Workspace;
+use crate::window_list;
+use gpui::{Context, Window};
+
+impl Root {
+    /// Connects the window to the registry: closing, moving and resizing, activation.
+    pub(super) fn init_chrome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let weak = cx.weak_entity();
+        window.on_window_should_close(cx, move |window, cx| {
+            weak.update(cx, |root, cx| root.with_part(window_link::at, window, cx, WindowLink::close_requested))
+                .unwrap_or(true)
+        });
+        let bounds = cx.observe_window_bounds(window, |root, window, cx| {
+            root.with_part(super::frame::at, window, cx, |f, wcx| f.track_geometry(wcx.window, wcx.cx));
+            root.with_part(window_link::at, window, cx, |l, wcx| l.publish(wcx));
+            window_list::schedule_save(cx);
+        });
+        let activation = cx.observe_window_activation(window, |root, window, cx| {
+            root.with_part(super::menus::at, window, cx, |m, wcx| m.bar_mut().alt_reset(wcx.window));
+            if window.is_window_active() {
+                window_list::activated(root.link.id(), cx);
+            }
+        });
+        self.link.set_observers(vec![bounds, activation]);
+        // Windows: GPUI's drop target takes file paths only; virtual files (Outlook attachments) come through
+        // the platform's wrapper in front of it.
+        if let Some(native) = super::frame::native_window(window) {
+            filemar_platform::ui_thread().accept_virtual_files(native);
+        }
+        self.with_part(super::frame::at, window, cx, |f, wcx| f.track_geometry(wcx.window, wcx.cx));
+        self.with_part(window_link::at, window, cx, |l, wcx| l.publish(wcx));
+    }
+
+    /// Bookkeeping before drawing: the active tab's list, the session, the registry and the window title.
+    pub(super) fn sync_chrome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.with_part(workspace::at, window, cx, Workspace::before_frame);
+        let name = self.workspace.tabs.strip().active_tab().title(cx).into_owned();
+        let title_changed = self.with_part(super::frame::at, window, cx, |f, wcx| f.sync_frame(&name, wcx.window));
+        if self.workspace.tabs.take_changed() || title_changed {
+            self.with_part(window_link::at, window, cx, |l, wcx| l.publish(wcx));
+            window_list::schedule_save(cx);
+        }
+    }
+}

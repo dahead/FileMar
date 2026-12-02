@@ -1,0 +1,168 @@
+//! What the file operation commands do (clipboard, paste, delete, undo and redo, archives, copying or moving into the
+//! other half or a typed folder, folder colors): the transfers part ([`Transfers`]) runs them and answers Undo's and
+//! Redo's state; the trash commands are `trash.rs`. Nothing runs while a dialog of the file operations is open.
+
+use super::Root;
+use super::file_ops;
+use super::file_ops::Transfers;
+use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
+use crate::commands::{Cmd, NO_FOLDER_COLOR};
+use crate::ops::{self, JobSpec, clip::CutMark};
+use crate::shared::Shared;
+use filemar_core::folder_colors::PALETTE;
+use filemar_fs::archive::{self, ArchiveFormat};
+use filemar_fs::transfer::{ConflictPolicy, OpKind};
+use filemar_i18n::tf;
+use gpui::{App, Context};
+use std::path::PathBuf;
+
+impl Transfers {
+    /// Ctrl+C / Ctrl+X: the selected items (or the pane's row) go to the clipboard (Ctrl+X: marked for moving;
+    /// Cut's rule keeps it from items inside a ZIP file, which can only be copied).
+    fn copy_to_clipboard(&mut self, cut: bool, wcx: &mut WinCx<'_, '_>) {
+        let Some(targets) = wcx.read.targets(wcx.cx) else { return };
+        let paths = targets.paths();
+        if paths.is_empty() {
+            return;
+        }
+        let count = paths.len();
+        let names = paths.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).collect();
+        let folder = paths[0].parent().map_or(targets.folder, |p| p.to_path_buf());
+        CutMark::set(cut.then_some((folder, names)), wcx.cx);
+        let what = filemar_i18n::tn!("common.items", count);
+        let message = match (cut, crate::commands::keymap::shortcut_label(Cmd::Paste, wcx.cx)) {
+            (true, Some(keys)) => tf!("clipboard.cut_paste", what, keys),
+            (false, Some(keys)) => tf!("clipboard.copied_paste", what, keys),
+            (true, None) => tf!("clipboard.cut", what),
+            (false, None) => tf!("clipboard.copied", what),
+        };
+        self.show_message(message, false, wcx.cx);
+        if paths.iter().any(|p| filemar_fs::server::is_remote(p)) {
+            super::remote_clip::put(paths, cut, wcx.cx);
+            return;
+        }
+        let platform = filemar_platform::current();
+        let work = move || {
+            let paths: Vec<PathBuf> = match crate::remote_files::materialize(&paths) {
+                Ok(paths) => paths.into_iter().map(PathBuf::from).collect(),
+                Err(e) => return Some(tf!("common.cannot_extract_archive", e)),
+            };
+            platform
+                .clipboard()
+                .set_clipboard_files(&paths, cut)
+                .err()
+                .map(|e| tf!("clipboard.could_not_use_clipboard", e))
+        };
+        filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "clipboard", work, |root, error, _, cx| {
+            // `None` when it worked.
+            if let Some(error) = error.flatten() {
+                root.show_message(error, true, cx);
+            }
+        });
+    }
+}
+
+fn extract_here(read: WinRead<'_>, cx: &mut Context<Root>) {
+    let archives = super::archive::selected_zip_paths(read.active_pane(), cx);
+    let spec = JobSpec::Extract { archives, target: None };
+    ops::start_job(spec, ConflictPolicy::Ask, read.id(), cx);
+}
+
+/// Compresses the selection into a ZIP file next to it (its free name is found on a worker).
+fn compress_selected(read: WinRead<'_>, cx: &mut Context<Root>) {
+    let Some(pane) = read.active_pane() else { return };
+    let list = pane.read(cx).shown(cx);
+    if list.is_read_only() {
+        return;
+    }
+    let sources = list.targets().paths();
+    let dir = list.folder().to_path_buf();
+    if sources.is_empty() {
+        return;
+    }
+    let work = move || {
+        let target = archive::archive_name(&dir, &sources, ArchiveFormat::Zip);
+        (sources, target)
+    };
+    filemar_ui_base::worker::run(cx, "archive name", work, |root, result, cx| {
+        let Some((sources, target)) = result else { return };
+        let spec = JobSpec::Compress { sources, target, format: ArchiveFormat::Zip, level: None };
+        ops::start_job(spec, ConflictPolicy::Ask, root.link.id(), cx);
+    });
+}
+
+/// Copies or moves the selection into the other half's folder. Items inside a ZIP file can only be copied.
+fn transfer_to_other_half(kind: OpKind, wcx: &mut WinCx<'_, '_>) {
+    let tabs = wcx.read.tabs();
+    let Some(target) = tabs.other_half().and_then(|other| tabs.strip().tabs()[other].drop_folder()) else {
+        return;
+    };
+    let Some(pane) = wcx.read.active_pane() else { return };
+    let list = pane.read(wcx.cx).shown(wcx.cx);
+    // A compare view's items are real files: moved like any others.
+    let (paths, read_only) = (list.targets().paths(), !list.items_removable());
+    wcx.later(file_ops::at, move |t, wcx| t.transfer_paths_to(kind, paths, read_only, target, wcx));
+}
+
+/// Sets (or with [`NO_FOLDER_COLOR`] removes) the color of the folders an item command acts on.
+fn set_folder_color(read: WinRead<'_>, index: u8, cx: &mut App) {
+    let Some(targets) = read.targets(cx) else { return };
+    let folders = targets.folder_paths();
+    let color = (index != NO_FOLDER_COLOR).then(|| PALETTE[index as usize % PALETTE.len()].1);
+    Shared::change_settings(cx, |shared| {
+        for path in &folders {
+            shared.folder_colors.set(path, color);
+        }
+    });
+}
+
+impl CommandTarget for Transfers {
+    fn run(&mut self, cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
+        if super::trash::run(cmd, wcx) {
+            return wcx.request(WindowRequest::Notify);
+        }
+        match cmd {
+            Cmd::Cut | Cmd::Copy => self.copy_to_clipboard(cmd == Cmd::Cut, wcx),
+            Cmd::ExtractHere => extract_here(wcx.read, wcx.cx),
+            Cmd::CompressToZip => compress_selected(wcx.read, wcx.cx),
+            Cmd::CopyToOtherHalf => transfer_to_other_half(OpKind::Copy, wcx),
+            Cmd::MoveToOtherHalf => transfer_to_other_half(OpKind::Move, wcx),
+            Cmd::FolderColor(index) => set_folder_color(wcx.read, index, wcx.cx),
+            Cmd::Undo | Cmd::Redo => self.undo_or_redo(cmd == Cmd::Redo, wcx),
+            Cmd::Delete | Cmd::DeletePermanently => super::delete::delete(cmd == Cmd::DeletePermanently, wcx),
+            Cmd::Paste | Cmd::PasteIntoFolder => self.paste_command(cmd == Cmd::PasteIntoFolder, wcx),
+            Cmd::ExtractTo => self.dialogs.open_extract_to(wcx),
+            Cmd::CopyTo => self.dialogs.open_transfer_to(OpKind::Copy, wcx),
+            Cmd::MoveTo => self.dialogs.open_transfer_to(OpKind::Move, wcx),
+            _ => return,
+        }
+        wcx.request(WindowRequest::Notify);
+    }
+
+    /// Undo and redo, the trash's rules, and the rules over the active list's selection (the item rules of
+    /// `items.rs` follow in the window for the rest).
+    fn enabled(&self, cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
+        match cmd {
+            Cmd::Undo => return Some(self.undo.can_undo()),
+            Cmd::Redo => return Some(self.undo.can_redo()),
+            _ => {}
+        }
+        if let Some(on) = super::trash::enabled(cmd, read, cx) {
+            return Some(on);
+        }
+        let list = read.active_list()?;
+        let l = list.read(cx);
+        Some(match cmd {
+            Cmd::CopyToOtherHalf => l.has_selection() && read.other_half_folder().is_some(),
+            Cmd::MoveToOtherHalf => l.has_selection() && l.items_removable() && read.other_half_folder().is_some(),
+            Cmd::ExtractHere | Cmd::ExtractTo => l.can_extract(),
+            // On a server: no tools that need the files on this computer.
+            Cmd::CompressToZip => l.has_selection() && l.has_local_items(),
+            _ => return None,
+        })
+    }
+
+    fn checked(&self, _: Cmd, _: WinRead<'_>, _: &App) -> Option<bool> {
+        None
+    }
+}

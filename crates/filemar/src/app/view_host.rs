@@ -1,0 +1,119 @@
+//! The app's side of the views' port ([`ViewHost`]): the settings, the session and the locations from [`Shared`],
+//! shortcut labels from the keymap, the cut items from the clipboard's mark, the tag index, the place rules of
+//! `archive.rs` and the icon cache, which is the views' [`ItemIcons`].
+
+use crate::commands::Cmd;
+use crate::icons::{Icon, Icons, ItemAt, LocalItem};
+use crate::ops::clip::CutMark;
+use crate::shared::Shared;
+use filemar_core::folder_colors::Rgb;
+use filemar_core::session::Session;
+use filemar_core::settings::Settings;
+use filemar_fs::path::{LocalPath, PlaceKind};
+use filemar_platform::{Location, PlaceIcon};
+use filemar_view::view_cmd::ViewCmd;
+use filemar_view::view_host::{CutMarks, ItemIcons, ViewHost};
+use gpui::{App, BorrowAppContext as _, EntityId, Window};
+use std::path::{Path, PathBuf};
+
+/// The one host every list hands its views.
+pub(crate) static HOST: AppViewHost = AppViewHost;
+
+pub(crate) struct AppViewHost;
+
+impl ViewHost for AppViewHost {
+    fn settings<'a>(&self, cx: &'a App) -> &'a Settings {
+        Shared::get(cx).settings()
+    }
+
+    fn settings_version(&self, cx: &App) -> u64 {
+        Shared::get(cx).settings_version()
+    }
+
+    fn change_settings_if(&self, cx: &mut App, f: &mut dyn FnMut(&mut Settings) -> bool) -> bool {
+        Shared::change_settings_if(cx, f)
+    }
+
+    fn session<'a>(&self, cx: &'a App) -> &'a Session {
+        Shared::get(cx).session()
+    }
+
+    fn change_session(&self, cx: &mut App, f: &mut dyn FnMut(&mut Session)) {
+        Shared::change_session(cx, f);
+    }
+
+    fn locations<'a>(&self, cx: &'a App) -> &'a [Location] {
+        Shared::get(cx).locations().get().map_or(&[], Vec::as_slice)
+    }
+
+    fn shortcut_label(&self, cmd: ViewCmd, cx: &App) -> Option<String> {
+        crate::commands::keymap::shortcut_label(Cmd::of_view(cmd), cx)
+    }
+
+    fn cut_marks<'a>(&self, cx: &'a App) -> Option<CutMarks<'a>> {
+        CutMark::get(cx).map(|c| CutMarks { folder: &c.folder, names: &c.names, version: c.version })
+    }
+
+    fn tags_under(&self, folder: PathBuf) -> Vec<(PathBuf, String)> {
+        crate::tag_index::items_under(folder)
+    }
+
+    fn is_archive_name(&self, name: &str) -> bool {
+        crate::archive::is_archive_name(name)
+    }
+
+    fn place_kind(&self, path: &Path) -> PlaceKind {
+        crate::archive::kind_of(path)
+    }
+
+    fn local_path(&self, path: &Path) -> Option<LocalPath> {
+        crate::archive::local_path(path)
+    }
+
+    fn icons(&self, cx: &mut App, f: &mut dyn FnMut(&mut (dyn ItemIcons + 'static), &mut App)) {
+        Icons::ensure(cx);
+        cx.update_global::<Icons, _>(|icons, cx| f(icons, cx));
+    }
+}
+
+impl ItemIcons for Icons {
+    fn new_folder(&mut self, old: u64) -> u64 {
+        Icons::new_folder(self, old)
+    }
+
+    fn take_missed(&mut self) -> bool {
+        Icons::take_missed(self)
+    }
+
+    fn wait(&mut self, list: EntityId) {
+        Icons::wait(self, list);
+    }
+
+    fn drop_evicted(&mut self, window: &mut Window, cx: &App) {
+        Icons::drop_evicted(self, window, cx);
+    }
+
+    fn type_icon(&mut self, ext: &str, dir: bool, px: u32) -> Option<Icon> {
+        Icons::type_icon(self, ext, dir, px)
+    }
+
+    fn item_icon(&mut self, item: LocalItem, px: u32, generation: u64) -> Option<Icon> {
+        Icons::item_icon(self, item, px, generation)
+    }
+
+    fn thumbnail(&mut self, item: LocalItem, stamp: (i64, u64), px: u32, generation: u64) -> Option<Icon> {
+        Icons::thumbnail(self, item, stamp, px, generation)
+    }
+
+    fn folder_icon(&mut self, color: Rgb, px: u32) -> Option<Icon> {
+        Icons::folder_icon(self, color, px)
+    }
+
+    fn place_icon(&mut self, place: PlaceIcon, at: ItemAt, px: u32) -> Option<Icon> {
+        Icons::place_icon(self, place, at, px)
+    }
+
+    fn type_name(&mut self, ext: &str, dir: bool) -> Option<&str> {
+        Icons::type_name(self, ext, dir)
+    }
+}

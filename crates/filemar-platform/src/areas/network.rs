@@ -1,0 +1,26 @@
+use crate::common::unsupported;
+use crate::types::{ConnectRequest, Duplex};
+use std::io;
+use std::path::{Path, PathBuf};
+
+/// Network drives and server connections ([`crate::Platform::network`]).
+pub trait Network: Send + Sync {
+    /// Connects a remembered network drive again (`interactive`: the system may ask for credentials).
+    fn reconnect_network(&self, path: &Path, remote: &str, interactive: bool) -> io::Result<()>;
+    /// Disconnects a network drive or unmounts a network mount (blocking: workers only).
+    fn disconnect_network(&self, path: &Path) -> io::Result<()>;
+    /// Connects the server share of `request` and returns the folder it appears in. Blocking: workers only.
+    fn connect_server(&self, request: &ConnectRequest) -> io::Result<PathBuf>;
+    /// The protocols [`Network::connect_server`] connects here (SMB and WebDAV everywhere).
+    fn server_schemes(&self) -> &'static [filemar_fs::server::Scheme];
+    /// A connection to the user's SSH agent (Linux `SSH_AUTH_SOCK`, Windows the OpenSSH agent's pipe);
+    /// `NotFound` when none runs. The agent answers each request before the next one is sent. Blocking.
+    fn ssh_agent(&self) -> io::Result<Box<dyn Duplex>> {
+        Err(unsupported())
+    }
+    /// Drive letters free for a new connection; `None` where the system has no drive letters.
+    fn free_drive_letters(&self) -> Option<Vec<char>>;
+    /// Calls `changed` (from a thread of its own) whenever the network changes – an address or a link came or
+    /// went – so network locations can be checked again at once. Call once per process.
+    fn watch_network(&self, changed: Box<dyn Fn() + Send>);
+}

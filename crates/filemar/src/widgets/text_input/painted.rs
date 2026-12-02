@@ -1,0 +1,92 @@
+//! What the last paint of a field left behind for the pointer and the input method: the shaped line of a one-line
+//! field, the field's bounds, how far the text is moved sideways to keep the caret in view, and whether the field had
+//! the focus.
+
+use super::buffer::EditBuffer;
+use gpui::{Bounds, Pixels, Point, ShapedLine, Window, point};
+use std::ops::Range;
+
+/// Width of the caret.
+pub(super) const CARET: f32 = 1.5;
+
+/// How far a line of `line` width is moved to the left in a field of `field` width, so the caret at `caret` (from
+/// the line's start) is inside the field: the smallest move away from `scroll`, the move before. A line that fits
+/// is not moved, and no room is left empty after the line's end (but for the caret).
+pub(super) fn scroll_for(scroll: f32, caret: f32, line: f32, field: f32) -> f32 {
+    let scroll = scroll.min(caret).max(caret + CARET - field);
+    scroll.min(line + CARET - field).max(0.0)
+}
+
+#[derive(Default)]
+pub(super) struct Painted {
+    /// The shaped line of a one-line field.
+    line: Option<ShapedLine>,
+    bounds: Option<Bounds<Pixels>>,
+    /// How far the line is moved to the left so the caret stays inside the field.
+    scroll_x: Pixels,
+    /// Had the focus in the last frame (a field reached by Tab scrolls into view once).
+    was_focused: bool,
+}
+
+impl Painted {
+    pub(super) fn bounds(&self) -> Option<Bounds<Pixels>> {
+        self.bounds
+    }
+
+    pub(super) fn scroll_x(&self) -> Pixels {
+        self.scroll_x
+    }
+
+    pub(super) fn was_focused(&self) -> bool {
+        self.was_focused
+    }
+
+    /// The horizontal scroll and the focus prepaint found; a field that got the focus by keyboard scrolls `target`
+    /// into view.
+    pub(super) fn update(&mut self, scroll: Pixels, focused: bool, target: Bounds<Pixels>, window: &Window) {
+        self.scroll_x = scroll;
+        crate::widgets::focus::reveal_on_focus(focused, &mut self.was_focused, target, window);
+    }
+
+    /// A one-line field was painted: its line and bounds.
+    pub(super) fn record(&mut self, line: ShapedLine, bounds: Bounds<Pixels>) {
+        self.line = Some(line);
+        self.bounds = Some(bounds);
+    }
+
+    /// A multi-line field was painted at `bounds`.
+    pub(super) fn set_bounds(&mut self, bounds: Bounds<Pixels>) {
+        self.bounds = Some(bounds);
+    }
+
+    /// The text offset under the pointer in a one-line field.
+    pub(super) fn index_at(&self, buffer: &EditBuffer, position: Point<Pixels>) -> usize {
+        let (Some(bounds), Some(line)) = (self.bounds.as_ref(), self.line.as_ref()) else { return 0 };
+        let text = buffer.text();
+        if text.is_empty() || position.y < bounds.top() {
+            return 0;
+        }
+        if position.y > bounds.bottom() {
+            return text.len();
+        }
+        // A masked field shows one star per byte: a position between the stars of one character is moved to its start.
+        buffer.char_floor(line.closest_index_for_x(position.x - bounds.left() + self.scroll_x))
+    }
+
+    /// Where the bytes `range` of a one-line field are drawn in a field at `bounds` (for the input method).
+    pub(super) fn bounds_for(&self, range: Range<usize>, bounds: Bounds<Pixels>) -> Option<Bounds<Pixels>> {
+        let layout = self.line.as_ref()?;
+        let left = bounds.left() - self.scroll_x;
+        Some(Bounds::from_corners(
+            point(left + layout.x_for_index(range.start), bounds.top()),
+            point(left + layout.x_for_index(range.end), bounds.bottom()),
+        ))
+    }
+
+    /// The text offset of the character at window point `p` of a one-line field, if `p` is on it.
+    pub(super) fn character_at(&self, buffer: &EditBuffer, p: Point<Pixels>) -> Option<usize> {
+        let local = self.bounds?.localize(&p)?;
+        let index = self.line.as_ref()?.index_for_x(local.x + self.scroll_x)?;
+        Some(buffer.char_floor(index))
+    }
+}

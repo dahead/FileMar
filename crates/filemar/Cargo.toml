@@ -1,0 +1,69 @@
+[package]
+name = "filemar"
+description = "filemar – a fast file manager for Windows and Linux"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[features]
+# mimalloc as the global allocator; needs a C compiler. Off for cross checks without one.
+default = ["mimalloc"]
+mimalloc = ["dep:mimalloc", "dep:libmimalloc-sys"]
+
+[dependencies]
+filemar-core.workspace = true
+filemar-fs.workspace = true
+filemar-scenes.workspace = true
+filemar-i18n.workspace = true
+filemar-term.workspace = true
+filemar-platform.workspace = true
+filemar-ui-base.workspace = true
+filemar-view.workspace = true
+filemar-view-plat.workspace = true
+filemar-view-fps.workspace = true
+filemar-view-scape.workspace = true
+filemar-view-metro.workspace = true
+filemar-view-timeline.workspace = true
+filemar-view-space.workspace = true
+filemar-view-library.workspace = true
+filemar-view-calendar.workspace = true
+filemar-remote = { path = "../filemar-remote" }
+gpui.workspace = true
+gpui_platform.workspace = true
+mimalloc = { workspace = true, optional = true }
+# mimalloc's options and statistics (`allocator.rs`); the version mimalloc itself uses.
+libmimalloc-sys = { version = "0.1.49", features = ["extended"], optional = true }
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+futures = "0.3"
+unicode-segmentation = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Preview images and icons go to GPUI as `image` frames (same version as GPUI uses); folder watcher.
+image = { version = "0.25.10", default-features = false }
+smallvec = "1"
+raw-window-handle = "0.6"
+notify = "8.2.0"
+
+# Icon, version info and manifest of filemar.exe (`build.rs`).
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+# .deb package (scripts/deploy.sh --deb, needs `cargo install cargo-deb`). Installed under /usr: the package
+# manager updates it, filemar's own updater stays off.
+[package.metadata.deb]
+maintainer = "dahead <dahead@mailbox.org>"
+copyright = "dahead"
+section = "utils"
+priority = "optional"
+extended-description = "filemar is a fast, lightweight file manager with tabs, tab groups, dual pane, embedded terminals and a command palette."
+assets = [
+    ["target/release/filemar", "usr/bin/", "755"],
+    ["../../assets/linux/filemar.desktop", "usr/share/applications/", "644"],
+    ["../../assets/linux/filemar.png", "usr/share/icons/hicolor/256x256/apps/", "644"],
+    ["../../README.md", "usr/share/doc/filemar/", "644"],
+]
+
+[lints]
+workspace = true

@@ -1,0 +1,315 @@
+//! One frame of the timeline: the sky by age with its stars, the coarser unit's silhouettes, the towers in view with
+//! their segments (each item in its class's tint, a folder shaped like one in its folder color, the selected ones in
+//! the accent, the hovered one lit and outlined, a tower cut at the reference height fading out at its top with a
+//! mark above it where the fade hides a selected item, near the largest pitch the segments' content, the lit windows
+//! of recent files), the watcher's changes, the ground with its weekend and night strips, the axis, its labels and
+//! the hovered range's plaque, the range being dragged, the transitions and the scroll bar. Only what is in view is
+//! touched: the towers come from binary searches, a tower whose segments are too thin to tell apart is drawn as its
+//! runs of one class.
+
+use super::Timeline;
+use super::spot::Light;
+use super::{Frame, Hit, Stand, fx, scenery};
+use crate::theme::{self as tm, SkyColors};
+use filemar_fs::listing::ItemIx;
+use filemar_ui_base::geom::{Rect, V2, v2};
+use filemar_ui_base::text::{Painter, faded};
+use filemar_ui_base::theme::mix;
+use filemar_view::paint::IconCtx;
+use filemar_view::view_cx::{ViewMut, ViewRead};
+use filemar_view::view_host::with_icons;
+use gpui::App;
+use gpui::{Bounds, Hitbox, Pixels, Rgba, Window};
+
+impl Timeline {
+    pub(crate) fn paint_frame(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        bounds: Bounds<Pixels>,
+        hitbox: Hitbox,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let area = Rect::from_bounds(bounds);
+        vcx.core.viewport_mut().set_body(area);
+        vcx.core.viewport_mut().set_origin(area.min);
+        if let Some(to) = vcx.core.viewport_mut().scroll_mut().reset_to.take() {
+            vcx.core.viewport_mut().scroll_mut().offset = to;
+        }
+        let vertical = super::PREFS.get(&vcx.host().settings(cx).views).vertical;
+        let bar = filemar_view::scroll::BAR;
+        // The labels keep their room; a view too small for it gives up some of it rather than all of the sky.
+        let frame = if vertical {
+            let axis = area.left() + tm::LABEL_ROOM_VERTICAL.min(area.width() * 0.5);
+            let sky = (area.right() - bar - tm::MARGIN - axis).max(1.0);
+            Frame { area, vertical, axis, zero: 0.0, sky, unit: 1.0 }
+        } else {
+            let axis = area.bottom() - (tm::LABEL_ROOM + bar).min(area.height() * 0.5);
+            let sky = (axis - area.top() - tm::TOP_PAD).max(1.0);
+            Frame { area, vertical, axis, zero: 0.0, sky, unit: 1.0 }
+        };
+        let mut moving = self.sync(vcx, frame, cx);
+        let pointer = V2::from_point(window.mouse_position());
+        vcx.core.pointer_mut().pos = pointer;
+        moving |= self.drag_scroll(vcx);
+        self.hover(hitbox.is_hovered(window), pointer, vcx.host().settings(cx));
+        moving |= self.spot(vcx, window.modifiers().alt, cx);
+        let now = filemar_ui_base::anim::now();
+        let glow = filemar_ui_base::anim::duration(tm::GLOW, vcx.host().settings(cx));
+        let light =
+            self.light(&vcx.read(), now, filemar_ui_base::anim::duration(tm::SPOT_FADE, vcx.host().settings(cx)));
+        moving |= self.scenery.fx.moving(now, glow);
+        moving |= self.scenery.live.moving(now);
+        let old_tip = vcx.core.pointer().tip.map(|t| t.1);
+        vcx.core.pointer_mut().tip =
+            self.tip(&vcx.read()).map(|(rect, item)| (rect, vcx.core.content().item_ref(item)));
+        let colors = SkyColors::new(vcx.core.palette());
+        let offset = self.offset(&vcx.read());
+        let f = self.frame;
+        let mut buf = std::mem::take(&mut self.axis.buf);
+        let (scale, thumbnails) = (window.scale_factor(), vcx.host().settings(cx).show_thumbnails);
+        let list = vcx.core.list_id();
+        with_icons(vcx.host(), cx, |icons, cx| {
+            vcx.core.content_mut().icon_generation(icons);
+            icons.drop_evicted(window, cx);
+            let mut ic = IconCtx { icons, scale, thumbnails, palette: vcx.core.palette() };
+            let mut pt = Painter::new(window, cx);
+            pt.clipped(area, |pt| {
+                fx::paint_sky(pt, &f, &colors);
+                self.paint_age(pt, &colors);
+                self.paint_stars(pt, &colors, offset);
+                self.paint_backdrop(pt, &colors, now);
+                fx::paint_streaks(pt, &f, &colors, &self.scenery.fx, now);
+                self.paint_ground_rest(pt, &colors);
+                fx::paint_horizon(pt, &f, &colors);
+                self.paint_towers(&vcx.read(), pt, &mut ic, &colors, (now, glow), light);
+                self.paint_live(&vcx.read(), pt, &colors, now);
+                self.paint_axis(pt, &colors, &mut buf);
+                self.paint_plaque(vcx, pt, &colors);
+                self.paint_range(pt, &colors);
+                fx::paint_flash(pt, &f, &colors, &self.scenery.fx, now);
+                vcx.empty_message(pt, area);
+                let palette = vcx.core.palette();
+                vcx.core.viewport_mut().scroll_mut().paint(pt, area, pointer, palette);
+            });
+            if ic.icons.take_missed() {
+                ic.icons.wait(list);
+            }
+        });
+        self.axis.buf = buf;
+        if vcx.core.pointer().tip.map(|t| t.1) != old_tip {
+            vcx.notify(); // the tooltip target moved (render places it)
+        }
+        if moving {
+            filemar_ui_base::anim::request_frame(window, cx);
+        }
+    }
+
+    fn paint_towers(
+        &self,
+        vcx: &ViewRead<'_>,
+        pt: &mut Painter,
+        ic: &mut IconCtx,
+        c: &SkyColors,
+        (now, glow_duration): (f64, f32),
+        light: Light,
+    ) {
+        let f = self.frame;
+        let (u0, u1) = f.lane_range();
+        let Some(order) = self.order(vcx) else { return };
+        let w = self.bar();
+        let detailed = f.unit >= tm::SEGMENT_MIN;
+        let content = detailed && self.detailed();
+        let any_selected = vcx.core.has_selection();
+        let selected = if vcx.core.viewport().inactive() { mix(c.selected, c.label, 0.5) } else { c.selected };
+        let spot = light.0 > 0.0;
+        let window = |lit: bool, sky: Rgba| light.tint(c.window, lit, c, sky);
+        for i in self.sky.visible(u0 - w, u1) {
+            let tower = self.sky.towers()[i];
+            let grow = self.scenery.fx.grow(f.zero + tower.u + w / 2.0, &f, now);
+            let st = self.stand(i, grow);
+            let (h, cut, s) = (st.h, st.cut, st.scale);
+            if h < 0.5 {
+                continue;
+            }
+            let glow =
+                if self.scenery.fx.glow_tower == Some(i) { self.scenery.fx.glow.get(now, glow_duration) } else { 0.0 };
+            let lit = |col: Rgba| if glow > 0.0 { mix(col, c.flash, 0.28 * glow) } else { col };
+            if glow > 0.0 {
+                pt.rect(f.rect(tower.u - 3.0, tower.u + w + 3.0, 0.0, h + 3.0), 3.0, faded(c.selected, 0.13 * glow));
+            }
+            let (a, b) = (tower.u, tower.u + w);
+            // What the spotlight dims fades towards the sky behind the tower.
+            let sky = self.sky_color(c, a + w / 2.0, h / 2.0);
+            let windows = self.tower_lit(i);
+            if detailed {
+                for pos in tower.positions() {
+                    let v0 = self.sky.base()[pos] * s;
+                    if v0 >= h {
+                        break;
+                    }
+                    let v1 = ((self.sky.base()[pos] + self.sky.weight()[pos]) * s).min(h);
+                    let gap = if v1 - v0 >= tm::SEGMENT_MIN && v1 < h { 1.0 } else { 0.0 };
+                    let item = order.by_pos[pos];
+                    let class = self.sky.classes()[pos];
+                    let folder = class == tm::FOLDER_RANK;
+                    let color = match () {
+                        _ if vcx.core.sel().is_selected(item) => selected,
+                        _ if folder => self.folder_color(vcx, item, c),
+                        _ => c.segment(class),
+                    };
+                    let color = light.tint(color, self.lit(pos), c, sky);
+                    if folder {
+                        paint_folder(pt, &f, (a, b), (v0, v1 - gap), lit(color));
+                    } else {
+                        pt.rect(f.rect(a, b, v0, v1 - gap), 0.0, lit(color));
+                    }
+                    let shown = content && grow >= 1.0 && v1 <= st.hidden_from();
+                    if shown {
+                        super::detail::paint_segment_detail(
+                            vcx,
+                            pt,
+                            ic,
+                            c,
+                            f.rect(a, b, v0, v1 - gap),
+                            (item, class),
+                            lit(color),
+                        );
+                    }
+                    if windows && self.window_at(pos) {
+                        let color = lit(window(self.lit(pos), sky));
+                        scenery::paint_window(pt, &f, (a, b), (v0, v1 - gap), color, (c.halo, shown));
+                    }
+                }
+            } else {
+                for run in &self.sky.runs()[tower.run_range()] {
+                    let v0 = run.base * s;
+                    if v0 >= h {
+                        break;
+                    }
+                    let v1 = ((run.base + run.units) * s).min(h);
+                    pt.rect(f.rect(a, b, v0, v1), 0.0, lit(light.tint(c.segment(run.class), false, c, sky)));
+                }
+                if windows {
+                    // Too thin to tell apart: the lit windows over their runs, at least a line each.
+                    for pos in tower.positions().filter(|&pos| self.window_at(pos)) {
+                        let v0 = self.sky.base()[pos] * s;
+                        let v1 = (v0 + (self.sky.weight()[pos] * s).max(1.5)).min(h);
+                        if v0 < h {
+                            let color = lit(window(self.lit(pos), sky));
+                            scenery::paint_window(pt, &f, (a, b), (v0, v1), color, (false, false));
+                        }
+                    }
+                }
+                if spot {
+                    // Too thin to tell apart: the lit ones over their dimmed runs, at least a line each.
+                    for pos in tower.positions().filter(|&pos| self.lit(pos)) {
+                        let v0 = self.sky.base()[pos] * s;
+                        let v1 = (v0 + (self.sky.weight()[pos] * s).max(1.5)).min(h);
+                        if v0 < h {
+                            pt.rect(
+                                f.rect(a, b, v0, v1),
+                                0.0,
+                                lit(light.tint(c.segment(self.sky.classes()[pos]), true, c, sky)),
+                            );
+                        }
+                    }
+                }
+                if any_selected {
+                    for pos in tower.positions() {
+                        if vcx.core.sel().is_selected(order.by_pos[pos]) {
+                            let v0 = self.sky.base()[pos] * s;
+                            let v1 = (v0 + (self.sky.weight()[pos] * s).max(1.5)).min(h);
+                            if v0 < h {
+                                pt.rect(f.rect(a, b, v0, v1), 0.0, lit(selected));
+                            }
+                        }
+                    }
+                }
+            }
+            if cut {
+                // Taller than the view fits: the tower fades into the sky, as if it went on.
+                let fade = tm::CUT_FADE.min(h / 2.0);
+                let sky = self.sky_color(c, a + w / 2.0, h);
+                let angle = if f.vertical { 270.0 } else { 180.0 };
+                pt.gradient(f.rect(a, b, h - fade, h), angle, sky, faded(sky, 0.0));
+                // A lit item the fade hides shows as a mark above the tower, a selected one too.
+                let hidden = self.first_hidden(i, st)..tower.positions().end;
+                if spot && hidden.clone().any(|pos| self.lit(pos)) {
+                    let (m0, m1) = st.mark();
+                    pt.rect(f.rect(a, b, m0, m1), 1.0, faded(c.flash, light.0));
+                }
+                if any_selected
+                    && (self.first_hidden(i, st)..tower.positions().end)
+                        .any(|pos| vcx.core.sel().is_selected(order.by_pos[pos]))
+                {
+                    let (m0, m1) = st.mark();
+                    pt.rect(f.rect(a, b, m0, m1), 1.0, selected);
+                }
+            } else {
+                // A glint on top, like light catching a roof.
+                pt.rect(f.rect(a, b, (h - 1.0).max(0.0), h), 0.0, faded(c.flash, 0.35 + 0.4 * glow));
+            }
+            if glow > 0.0
+                && let Some(Hit::Segment(pos)) = self.hover.hovered()
+                && tower.positions().contains(&pos)
+            {
+                // The hovered segment (its tooltip's), lit and outlined; a thin one at least two pixels.
+                let (v0, v1) = self.span(pos, st);
+                let r = f.rect(a, b, v0, v1.max(v0 + 2.0));
+                pt.rect(r, 0.0, faded(c.flash, tm::HOVER_LIGHT * glow));
+                let line = v2(tm::HOVER_LINE, tm::HOVER_LINE);
+                pt.stroke(Rect::from_min_max(r.min - line, r.max + line), 1.0, tm::HOVER_LINE, faded(c.axis, glow));
+            }
+            self.paint_marks(vcx, pt, &f, i, st, c);
+        }
+    }
+
+    /// A folder's tint: the color the user gave it, else the folder yellow.
+    pub(super) fn folder_color(&self, vcx: &ViewRead<'_>, item: ItemIx, c: &SkyColors) -> Rgba {
+        match vcx.folder_color(item) {
+            Some(rgb) => mix(
+                Rgba { r: rgb.0 as f32 / 255.0, g: rgb.1 as f32 / 255.0, b: rgb.2 as f32 / 255.0, a: 1.0 },
+                c.label_major,
+                0.12,
+            ),
+            None => c.segment(tm::FOLDER_RANK),
+        }
+    }
+
+    /// The keyboard's item and a folder a drag would drop into: a ring around their segment, or around the tower's
+    /// mark where the fade of a cut tower hides it.
+    fn paint_marks(&self, vcx: &ViewRead<'_>, pt: &mut Painter, f: &Frame, i: usize, st: Stand, c: &SkyColors) {
+        let tower = self.sky.towers()[i];
+        let ring = |pt: &mut Painter, pos: usize, color: Rgba| {
+            let (v0, v1) = self.span(pos, st);
+            let r = f.rect(tower.u, tower.u + self.bar(), v0, v1.max(v0 + 2.0));
+            pt.stroke(Rect::from_min_max(r.min - v2(2.0, 2.0), r.max + v2(2.0, 2.0)), 2.0, 1.5, color);
+        };
+        if vcx.core.viewport().keyboard_focus()
+            && let Some(pos) = vcx.core.sel().cursor().and_then(|c| self.pos_of(vcx, c))
+            && tower.positions().contains(&pos)
+        {
+            ring(pt, pos, c.accent);
+        }
+        if let Some(row) = vcx.core.viewport().drop_row()
+            && let Some(&pos) = self.sky.position().get(row)
+            && tower.positions().contains(&(pos as usize))
+        {
+            ring(pt, pos as usize, c.selected);
+        }
+    }
+}
+
+/// A folder segment from `v0` to `v1` up the tower spanning `a..b` along the axis, shaped like a folder seen from the
+/// side: its body, and its tab over the first part of its top with a notch beside it, so folders stand apart from
+/// the files' plain blocks. A segment too small for the shape is a plain block.
+fn paint_folder(pt: &mut Painter, f: &Frame, (a, b): (f32, f32), (v0, v1): (f32, f32), color: Rgba) {
+    let tab = ((v1 - v0) * tm::FOLDER_TAB_SHARE).min(tm::FOLDER_TAB);
+    if tab < 1.0 || b - a < tm::FOLDER_MIN_WIDTH {
+        pt.rect(f.rect(a, b, v0, v1), 0.0, color);
+        return;
+    }
+    pt.rect(f.rect(a, b, v0, v1 - tab), 0.0, color);
+    pt.rect(f.rect(a, a + (b - a) * tm::FOLDER_TAB_WIDTH, v1 - tab - 0.5, v1), 1.0, color);
+}

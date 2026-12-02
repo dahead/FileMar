@@ -1,0 +1,38 @@
+//! filemar's view framework: what every view of a tab's list builds on, with no knowledge of the app.
+//!
+//! - The list as the views read and change it ([`core`]: the items, the shown order, the selection, the viewport,
+//!   the pointer), its geometry ([`layout`], [`scroll`]) and the items selected below the shown folder ([`deep`]).
+//! - The view interface by role ([`view_roles`], [`view_mouse`]), one call's context with its requests and effects
+//!   ([`view_cx`]), and the ports the app implements ([`view_host`]: settings, icons, tags; [`list_facts`]: what the
+//!   list knows beside the core).
+//! - What views share: the rows component ([`rows`]), item painting ([`paint`], [`marks`], [`icon`]), view parts
+//!   ([`view_parts`]), scans ([`scan_job`], [`node_tags`]), tables built from the items ([`built`]), what a command
+//!   acts on ([`item_targets`]), the file classes' colors ([`class_color`]), the views' own commands ([`view_cmd`]), settings rows ([`settings_rows`]) and worker messages ([`view_link`]) and the
+//!   drawn worlds' pixel art ([`art`]).
+//! - The registered views ([`registry`]): each view's spec, and a list's states of them.
+
+pub mod art;
+pub mod built;
+pub mod class_color;
+pub mod core;
+pub mod deep;
+pub mod icon;
+pub mod item_targets;
+pub mod layout;
+pub mod list_facts;
+pub mod marks;
+pub mod node_tags;
+pub mod paint;
+pub mod pointer;
+pub mod registry;
+pub mod rows;
+pub mod scan_job;
+pub mod scroll;
+pub mod settings_rows;
+pub mod view_cmd;
+pub mod view_cx;
+pub mod view_host;
+pub mod view_link;
+pub mod view_mouse;
+pub mod view_parts;
+pub mod view_roles;

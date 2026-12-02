@@ -1,0 +1,202 @@
+//! The window's layout: title bar with the tabs, menu bar, navigation bar, command bar, the
+//! content row (navigation pane, the active tab's list with its shells, preview pane) and the status bar; popup
+//! menus, the palette, dialogs, quick look, file operations, the dragged tab and the frame's resize handles on
+//! top. Full screen with the current tab only (Shift+F11) shows the content row alone.
+
+use super::Root;
+use super::compare;
+use super::file_ops;
+use super::frame;
+use super::menus;
+use super::nav_pane;
+use super::nav_pane::NavPane;
+use super::parts::Kind;
+use super::preview;
+use super::search_ui;
+use super::shelf;
+use super::workspace;
+use crate::commands::Cmd;
+use crate::shared::Shared;
+use crate::tabs::Tabs;
+use filemar_ui_base::keys::Key;
+use filemar_ui_base::theme::{self, metrics as m};
+use gpui::{
+    Context, DragMoveEvent, ExternalPaths, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
+    NavigationDirection, ParentElement as _, Render, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+};
+
+impl Render for Root {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::allocator::activity(cx);
+        filemar_ui_base::anim::probe_renderer(window);
+        self.sync_chrome(window, cx);
+        self.workspace.release_stray_pointer(window, cx);
+        crate::drop::begin_frame(cx);
+        filemar_ui_base::trace::first_frame();
+        let settings = &Shared::get(cx).settings();
+        let p = theme::palette(settings.theme, window);
+        let (show_sidebar, show_status) = (settings.show_sidebar, settings.show_status_bar);
+        let bars = !self.bars.frame().tab_only();
+        // Full screen (F11) shows the tab bar unless the setting turns it off.
+        let tab_bar = bars && (settings.fullscreen_show_tabs || !window.is_fullscreen());
+        self.with_part(compare::at, window, cx, |c, wcx| c.sync(wcx.read, wcx.cx));
+        if let Some(message) = Shared::get(cx).network().take_message() {
+            self.show_message(message, true, cx);
+        }
+        self.with_part(nav_pane::at, window, cx, |p, wcx| follow_drives(p, wcx.read.tabs(), wcx.cx));
+        self.with_part(shelf::at, window, cx, |s, wcx| s.sync(wcx.cx));
+        // Something of filemar's may lie over the preview pane, where the system's native preview would stay on top
+        // (besides quick look): a dialog or question, a popup menu, a menu of the menu bar, the command palette.
+        let others_cover = self.is_modal() || self.bars.cover_content();
+        self.with_part(preview::at, window, cx, |p, wcx| p.sync(others_cover, wcx));
+        let content = self.with_part(workspace::at, window, cx, |w, wcx| w.split.render(&w.tabs, p, wcx));
+        let mut root = div()
+            .id("root")
+            .track_focus(&self.focus)
+            .key_context("Window")
+            .on_key_down(cx.listener(Self::key_down))
+            .on_modifiers_changed(cx.listener(|root, e: &gpui::ModifiersChangedEvent, window, cx| {
+                // Alt alone does nothing while a dialog or an overlay is open (they are modal).
+                let modal = root.is_modal();
+                root.with_part(menus::at, window, cx, |m, wcx| m.modifiers_changed(e.modifiers, modal, wcx));
+            }))
+            .on_drag_move(cx.listener(super::dnd::file_drag_moved))
+            // Tabs another window's drag carries (Wayland): the gap where they land, and the drop anywhere here.
+            .on_drag_move(cx.listener(|root, e: &DragMoveEvent<ExternalPaths>, window, cx| {
+                // Files from another program could go on the shelf.
+                let takes = !super::tab_drag_out::carries_tabs(e.drag(cx));
+                root.with_part(shelf::at, window, cx, |s, wcx| s.drag_moved(takes, wcx.cx));
+                if super::tab_drag_out::carries_tabs(e.drag(cx)) {
+                    root.with_part(workspace::at, window, cx, |w, wcx| w.moves().carried_moved(e, wcx));
+                }
+            }))
+            .on_drop(|paths: &ExternalPaths, window, cx| {
+                super::tab_drag_out::drop_carried_tabs(paths, window, cx);
+            })
+            // Any click drops a text selection in an operation's card (a click on its text selects anew after).
+            .capture_any_mouse_down(cx.listener(|root, _, window, cx| {
+                root.transfers.cards.selection().update(cx, |s, cx| s.clear(cx));
+                // Alt+click is not "Alt alone"; a click leaves the menu bar's keyboard mode.
+                root.with_part(menus::at, window, cx, |m, _| {
+                    m.bar_mut().alt_used();
+                    m.bar_mut().leave_keyboard();
+                });
+            }))
+            // Mouse back / forward buttons; a press over a half of a split view focuses it first (its capture
+            // handler), so Back / Forward act on that half.
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|root, _, window, cx| root.run_command(Cmd::Back, window, cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Forward),
+                cx.listener(|root, _, window, cx| root.run_command(Cmd::Forward, window, cx)),
+            )
+            .capture_key_down(cx.listener(|root, e: &KeyDownEvent, window, cx| {
+                // A key with Alt is a shortcut, also when a focused view (the jobs view) takes it: no menu bar.
+                if e.keystroke.modifiers.alt {
+                    root.with_part(menus::at, window, cx, |m, _| m.bar_mut().alt_used());
+                }
+                if Key::of(&e.keystroke) == Some(Key::Escape)
+                    && (root.with_part(workspace::at, window, cx, |w, wcx| w.moves().cancel_drag(wcx))
+                        || root.with_part(shelf::at, window, cx, |s, wcx| s.close_flyout(wcx.cx)))
+                {
+                    cx.stop_propagation();
+                    return;
+                }
+                root.with_part(preview::at, window, cx, |p, wcx| p.key(e, wcx));
+            }))
+            .relative()
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(p.window)
+            .text_color(p.text)
+            .text_size(px(m::FONT_BODY))
+            .when_some(self.bars.frame().font(), |d, font| d.font_family(font));
+        if bars {
+            if tab_bar {
+                root = root.child(self.bars.view(Kind::TitleBar, self.panes.pane().sidebar_width(), cx));
+            }
+            root = root.children(super::menu_bar::slot(self, p, window, cx)).child(self.bars.view(
+                Kind::NavBar,
+                self.panes.pane().sidebar_width(),
+                cx,
+            ));
+            // A shell tab has no files to act on: no command bar. Without it the quick filter chips get a bar of
+            // their own.
+            if self.win_read().command_bar_shown(cx) {
+                root = root.child(self.bars.view(Kind::CommandBar, self.panes.pane().sidebar_width(), cx));
+            } else {
+                root = root.children(self.with_part(search_ui::at, window, cx, |s, wcx| s.chips_bar(p, wcx)));
+            }
+            let enabled = {
+                let states = super::command_state::CommandStates::of(self, window, cx);
+                super::compare_bar::BUTTONS.map(|(_, _, cmd)| states.enabled(cmd, cx))
+            };
+            root = root.children(self.with_part(compare::at, window, cx, |c, wcx| c.bar(enabled, p, wcx)));
+            root = root.children(self.with_part(compare::at, window, cx, |c, wcx| c.result_bar(p, wcx)));
+        }
+        let mut row = div().flex().flex_row().flex_1().min_h_0();
+        if bars && show_sidebar {
+            row = row.child(self.bars.view(Kind::Sidebar, self.panes.pane().sidebar_width(), cx));
+        }
+        let main = div()
+            .id("main_list")
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .bg(p.content)
+            .child(content)
+            .children(self.workspace.split.edge_preview(p))
+            .children(self.with_part(shelf::at, window, cx, |s, wcx| s.drop_zone(p, wcx.window, wcx.cx)))
+            .child(self.workspace.split.area_probe())
+            .children(self.with_part(file_ops::at, window, cx, |t, wcx| t.cards.render(p, t.undo.top(), wcx)));
+        row = row.child(main);
+        if bars {
+            row = row.children(self.panes.side_column(p, window, cx));
+        }
+        root = root.child(row);
+        if bars && show_status {
+            root = root.child(self.bars.view(Kind::StatusBar, self.panes.pane().sidebar_width(), cx));
+        }
+        let root = root
+            .children(self.panes.shelf().flyout(self.win_read().command_bar_shown(cx), p, window, cx))
+            .children(self.with_part(shelf::at, window, cx, |s, wcx| s.flights(p, wcx.window, wcx.cx)))
+            .children(self.with_part(file_ops::at, window, cx, |t, wcx| t.dialogs.render(p, wcx)))
+            .child(self.panes.preview().quick_look_element())
+            .children(self.bars.palette().overlay(window))
+            .children(self.bars.menus().popup_overlay())
+            .children(self.dialogs.overlay(p, cx))
+            .children(super::tab_drag::ghost(&self.workspace.tabs, p, window, cx))
+            .children(super::overlay::render(self.bars.frame(), p, cx))
+            .children(self.with_part(frame::at, window, cx, |f, wcx| f.border(p, wcx)))
+            .children(super::frame::resize_edges(window))
+            .children(super::tab_drag::pointer_tracker(
+                self.workspace.tabs.bar().follows_pointer() || self.panes.pane().sidebar.resizing(),
+                cx,
+            ))
+            .children(super::tab_drag_out::carried_tracker(&self.workspace.tabs, cx));
+        if crate::ops::progress::take_frame_request() {
+            filemar_ui_base::anim::request_frame(window, cx);
+        }
+        root
+    }
+}
+
+/// Drives or network locations came or went: the tabs showing "This PC" read it again (a letter from `subst` or
+/// a mapped share showed up in the navigation pane only).
+fn follow_drives(pane: &mut NavPane, tabs: &Tabs, cx: &mut Context<Root>) {
+    let seen = Shared::get(cx).network().snapshot().drives_changed;
+    if !pane.drives_changed(seen) {
+        return;
+    }
+    for list in tabs.strip().tabs().iter().filter_map(|tab| tab.content().list().cloned()) {
+        list.update(cx, |l, cx| {
+            if l.place().kind().is_this_pc() {
+                l.refresh(cx);
+            }
+        });
+    }
+}

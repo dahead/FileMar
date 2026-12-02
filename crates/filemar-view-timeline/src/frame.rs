@@ -1,0 +1,194 @@
+//! Where the timeline's parts lie on screen: the frame of the axis, how a tower stands, the segments' and towers'
+//! places, and what lies under the pointer.
+
+use super::Timeline;
+use crate::theme as tm;
+use filemar_ui_base::geom::{Rect, V2, v2};
+
+/// What lies under the pointer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Hit {
+    /// A segment: its position in the skyline's order.
+    Segment(usize),
+    /// A label of the axis: the time range it names.
+    Label(i64, i64),
+    /// The dots of the jump over empty units before tower `.0`.
+    Gap(usize),
+    /// The fade of a cut tower (or the mark above it), and its highest segment still seen (what a press takes).
+    Cut { tower: usize, pos: usize },
+}
+
+impl Hit {
+    /// The segment a press on it takes.
+    pub(super) fn segment(self) -> Option<usize> {
+        match self {
+            Hit::Segment(pos) | Hit::Cut { pos, .. } => Some(pos),
+            Hit::Label(..) | Hit::Gap(_) => None,
+        }
+    }
+}
+
+/// Where the skyline lies in the view: `u` runs along the axis (lane positions, 0 at the first tower), `v` away
+/// from it (positive: up into the sky, or right in the vertical view; negative: the ground with the labels).
+#[derive(Clone, Copy, Default)]
+pub(super) struct Frame {
+    pub(super) area: Rect,
+    pub(super) vertical: bool,
+    /// Screen coordinate across the axis where the axis lies.
+    pub(super) axis: f32,
+    /// Screen coordinate along the axis of lane position 0.
+    pub(super) zero: f32,
+    /// Room for the towers (pixels away from the axis).
+    pub(super) sky: f32,
+    /// Pixels per unit of height.
+    pub(super) unit: f32,
+}
+
+impl Frame {
+    pub(super) fn point(&self, u: f32, v: f32) -> V2 {
+        if self.vertical { v2(self.axis + v, self.zero + u) } else { v2(self.zero + u, self.axis - v) }
+    }
+
+    pub(super) fn rect(&self, u0: f32, u1: f32, v0: f32, v1: f32) -> Rect {
+        Rect::from_two_pos(self.point(u0, v0), self.point(u1, v1))
+    }
+
+    pub(super) fn uv(&self, p: V2) -> (f32, f32) {
+        if self.vertical { (p.y - self.zero, p.x - self.axis) } else { (p.x - self.zero, self.axis - p.y) }
+    }
+
+    /// Screen coordinate along the axis of a point, and the view's extent along it.
+    pub(super) fn along(&self, p: V2) -> f32 {
+        if self.vertical { p.y } else { p.x }
+    }
+
+    pub(super) fn start(&self) -> f32 {
+        if self.vertical { self.area.top() } else { self.area.left() }
+    }
+
+    pub(super) fn end(&self) -> f32 {
+        if self.vertical { self.area.bottom() } else { self.area.right() }
+    }
+
+    pub(super) fn length(&self) -> f32 {
+        self.end() - self.start()
+    }
+
+    /// The lane positions in view.
+    pub(super) fn lane_range(&self) -> (f32, f32) {
+        (self.start() - self.zero, self.end() - self.zero)
+    }
+}
+
+/// How a tower stands on screen: its height, whether it is cut at the reference height, and pixels per unit of its
+/// segments.
+#[derive(Clone, Copy)]
+pub(super) struct Stand {
+    pub(super) h: f32,
+    pub(super) cut: bool,
+    pub(super) scale: f32,
+}
+
+impl Stand {
+    /// How far the fade of a cut tower reaches down from its top.
+    pub(super) fn fade(&self) -> f32 {
+        tm::CUT_FADE.min(self.h / 2.0)
+    }
+
+    /// A segment starting this high is hidden by the fade of a cut tower (none in a tower that is not cut).
+    pub(super) fn hidden_from(&self) -> f32 {
+        if self.cut { self.h - self.fade() / 2.0 } else { f32::INFINITY }
+    }
+
+    /// The mark above a cut tower that stands for its hidden segments (selected ones, the keyboard's item).
+    pub(super) fn mark(&self) -> (f32, f32) {
+        let v0 = self.h + tm::HIDDEN_GAP;
+        (v0, v0 + tm::HIDDEN_MARK)
+    }
+}
+
+impl Timeline {
+    /// A tower's width.
+    pub(super) fn bar(&self) -> f32 {
+        (self.sky.pitch() * tm::BAR_SHARE).max(tm::BAR_MIN)
+    }
+
+    /// How tower `i` stands on screen, grown by `grow`.
+    pub(super) fn stand(&self, i: usize, grow: f32) -> Stand {
+        let units = self.sky.towers()[i].units;
+        let cut = units > self.sky.reference();
+        let h = (units.min(self.sky.reference()) * self.frame.unit).max(tm::TOWER_MIN).min(self.frame.sky) * grow;
+        // A tower raised to the least height spreads its segments over it.
+        let scale = if units * self.frame.unit < tm::TOWER_MIN { h / units.max(1e-3) } else { self.frame.unit * grow };
+        Stand { h, cut, scale }
+    }
+
+    /// Where the segment at position `pos` of a tower standing as `st` lies across the axis (at least a pixel); one
+    /// the fade of a cut tower hides is the tower's mark above it.
+    pub(super) fn span(&self, pos: usize, st: Stand) -> (f32, f32) {
+        let v0 = self.sky.base()[pos] * st.scale;
+        if v0 >= st.hidden_from() {
+            return st.mark();
+        }
+        let v1 = ((self.sky.base()[pos] + self.sky.weight()[pos]) * st.scale).min(st.h);
+        (v0, v1.max(v0 + 1.0))
+    }
+
+    /// The first position of tower `i` the fade hides (the end of the tower's positions where it hides none).
+    pub(super) fn first_hidden(&self, i: usize, st: Stand) -> usize {
+        let r = self.sky.towers()[i].positions();
+        r.start + self.sky.base()[r.clone()].partition_point(|&b| b * st.scale < st.hidden_from())
+    }
+
+    /// The segment at position `pos` on screen (at full height); a hidden one is its tower's mark.
+    pub(super) fn segment_rect(&self, pos: usize) -> Option<Rect> {
+        let i = self.sky.tower_of(pos)?;
+        let (v0, v1) = self.span(pos, self.stand(i, 1.0));
+        let u = self.sky.towers()[i].u;
+        Some(self.frame.rect(u, u + self.bar(), v0, v1))
+    }
+
+    /// The time of the tower at screen position `along`, else of the nearest one.
+    pub(super) fn time_at(&self, along: f32) -> Option<i64> {
+        let u = along - self.frame.zero;
+        let i = self.sky.tower_at(u).or_else(|| {
+            let i = self.sky.towers().partition_point(|t| t.u <= u);
+            Some(i.min(self.sky.towers().len().checked_sub(1)?))
+        })?;
+        Some(self.sky.towers()[i].start)
+    }
+
+    /// What lies under window point `p` in the last paint.
+    pub(super) fn hit(&self, p: V2) -> Option<Hit> {
+        if !self.frame.area.contains(p) {
+            return None;
+        }
+        if let Some(&(_, from, to)) = self.axis.labels.iter().find(|(r, ..)| r.contains(p)) {
+            return Some(Hit::Label(from, to));
+        }
+        let (u, v) = self.frame.uv(p);
+        // The bar with a little room around a thin one.
+        let slack = ((tm::BAR_MIN * 3.0 - self.bar()) / 2.0).max(0.0);
+        let next = self.sky.towers().partition_point(|t| t.u <= u);
+        if v.abs() <= tm::GAP_HOT
+            && next > 0
+            && self.sky.towers().get(next).is_some_and(|t| t.after_jump)
+            && u > self.sky.towers()[next - 1].u + self.bar() + slack
+        {
+            return Some(Hit::Gap(next));
+        }
+        let i = self.sky.tower_at(u)?;
+        let du = u - self.sky.towers()[i].u;
+        let st = self.stand(i, 1.0);
+        let top = if st.cut { st.mark().1 } else { st.h } + 1.0;
+        if du > self.bar() + slack || v < 0.0 || v > top {
+            return None;
+        }
+        let cut = st.cut && v >= st.h - st.fade();
+        // In the fade of a cut tower: its highest segment still seen, not one the fade hides.
+        let v = v.min(st.hidden_from() - 0.5);
+        let units = (v / st.scale).min(self.sky.towers()[i].units);
+        let pos = self.sky.segment_at(i, units)?;
+        Some(if cut { Hit::Cut { tower: i, pos } } else { Hit::Segment(pos) })
+    }
+}

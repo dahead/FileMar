@@ -1,0 +1,131 @@
+//! The filter of the command bar: a button that turns in place into a text field filtering the shown folder (per
+//! keystroke, substring or wildcards), with the quick filter chips (`chips.rs`) and the summary to its right in the
+//! same row. It opens with a click on the button or Ctrl+F, and stays open while the field or the search box has the
+//! keyboard, a filter, quick filter or search is active, the pointer is over it or a chip's menu is open. Esc clears
+//! the text, then gives the list the keyboard; Enter and Down give it to the list at once.
+
+use super::Root;
+use super::part::WinCx;
+use super::search_ui;
+use super::search_ui::SearchUi;
+use crate::commands::Cmd;
+use crate::list::Scope;
+use crate::toolbar::{self, Glyph, Item};
+use crate::widgets::Tooltip;
+use filemar_i18n::t;
+use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use gpui::{
+    AnyElement, Context, Entity, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
+};
+
+impl SearchUi {
+    /// The filter part of the command bar: it takes the free width between the left buttons and the toggles and
+    /// stands at its right end, the button when closed, field, chips and summary when open (sliding open).
+    pub(super) fn filter_section(&mut self, p: &'static Palette, wcx: &mut WinCx<'_, '_>) -> AnyElement {
+        let (list, shown) = self.filter_open(wcx);
+        let (window, cx) = (&mut *wcx.window, &mut *wcx.cx);
+        let section = div().flex().flex_1().h_full().items_center().justify_end().overflow_hidden();
+        let open = list.filter(|_| shown > 0.0 || self.bar_opening());
+        let Some(list) = open else {
+            let item = Item::icon("filter", Glyph::Filter)
+                .enabled(wcx.read.active_list().is_some())
+                .tooltip(toolbar::tooltip(t("toolbar.filter_folder"), Some(Cmd::Filter), cx));
+            let button = toolbar::button(item, p).on_click(
+                cx.listener(|root, _, window, cx| root.with_part(search_ui::at, window, cx, SearchUi::focus_filter)),
+            );
+            return section.min_w(px(m::TOOL_BUTTON)).child(button).into_any_element();
+        };
+        let field_width = m::TOOL_BUTTON + (m::FILTER_FIELD_WIDTH - m::TOOL_BUTTON) * shown;
+        let pane = wcx.read.active_pane();
+        let field = self.filter_field(&list, pane.clone(), field_width, p, window, cx);
+        // The chips keep their width (an active chip's remove button stays in reach); the summary gives way first.
+        let chips = super::chips::chips_row(&list, p, cx)
+            .flex_shrink_0()
+            .max_w(px(m::FILTER_CHIPS_MAX_WIDTH * shown))
+            .overflow_hidden()
+            .ml(px(8.0));
+        let row = div().flex().min_w_0().items_center();
+        let rest = match &pane {
+            Some(pane) => super::chips::add_summary(row, &list, pane, p, false, cx),
+            None => row,
+        };
+        section
+            .id("filter_section")
+            .min_w(px(field_width))
+            .on_hover(cx.listener(|root, hovered: &bool, window, cx| {
+                root.with_part(search_ui::at, window, cx, |s, wcx| s.bar_hovered(*hovered, wcx))
+            }))
+            .child(field)
+            .child(chips)
+            .child(rest)
+            .into_any_element()
+    }
+
+    /// The field `width` wide: the filter glyph, the text and the clear button.
+    fn filter_field(
+        &mut self,
+        list: &Entity<crate::list::FileList>,
+        pane: Option<Entity<crate::list::ListPane>>,
+        width: f32,
+        p: &'static Palette,
+        window: &Window,
+        cx: &mut Context<Root>,
+    ) -> gpui::Stateful<gpui::Div> {
+        // The field shows the list's filter; a search's text belongs to the search box.
+        let text = {
+            let find = list.read(cx).find();
+            if find.scope() == Scope::Folder { find.text().to_owned() } else { String::new() }
+        };
+        let input = self.filter_input(&text, cx);
+        let focused = input.read(cx).is_focused(window);
+        let (hover, pressed) = (mix(p.content, p.text, 0.07), mix(p.content, p.text, 0.12));
+        let clear = (!text.is_empty()).then(|| {
+            div()
+                .id("filter_clear")
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(px(24.0))
+                .mr(px(2.0))
+                .rounded(px(m::RADIUS_CONTROL as f32))
+                .hover(move |s| s.bg(hover))
+                .active(move |s| s.bg(pressed))
+                .tooltip(Tooltip::text(format!("{}  Esc", t("find.clear"))))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    if let Some(pane) = &pane {
+                        pane.update(cx, |p, cx| p.set_find_text("", cx));
+                    }
+                }))
+                .child(crate::find::cross(p.text_secondary))
+        });
+        let glyph = if text.is_empty() { p.text_secondary } else { p.accent };
+        div()
+            .id("filter_field")
+            .flex()
+            .flex_none()
+            .items_center()
+            .w(px(width))
+            .h(px(m::CONTROL_HEIGHT))
+            .overflow_hidden()
+            .rounded(px(m::RADIUS_CONTROL as f32))
+            .bg(p.content)
+            .border_1()
+            .border_color(if focused { p.accent } else { p.divider })
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(|root, _, window, cx| {
+                root.with_part(search_ui::at, window, cx, |s, wcx| s.focus_filter_field(wcx.window, wcx.cx))
+            }))
+            .child(div().flex_none().pl(px(6.0)).child(toolbar::glyphs::icon(Glyph::Filter, glyph, false)))
+            .child(div().flex_1().min_w_0().px(px(4.0)).child(input))
+            .children(clear)
+    }
+}
+
+/// The shortcut shown for the search box's scope "This folder": Ctrl+F belongs to the command bar's filter while
+/// that is shown.
+pub(super) fn folder_scope_shortcut(command_bar: bool, cx: &gpui::App) -> Option<String> {
+    if command_bar { None } else { crate::commands::keymap::shortcut_label(Cmd::Filter, cx) }
+}

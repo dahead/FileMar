@@ -1,0 +1,174 @@
+//! The pane's rows: what a row shows and does, the headers and the actions of the pane's rows and menus.
+
+use filemar_core::cloud::{CloudId, CloudProvider};
+use filemar_core::navigation::SidebarSection as Section;
+use filemar_fs::path::PathCase;
+use filemar_platform::{Location, PlaceIcon};
+use gpui::SharedString;
+use std::path::PathBuf;
+
+#[derive(Clone, Debug)]
+pub(crate) enum SideAction {
+    Go(PathBuf),
+    GoNewTab(PathBuf),
+    /// A favorite file: open it, show it in its folder.
+    OpenFile(PathBuf),
+    ShowInFolder(PathBuf),
+    /// Move a section up (-1) or down (1) among the shown ones.
+    MoveSection(Section, isize),
+    /// Show (false) or hide (true) a section.
+    HideSection(Section, bool),
+    /// Open the settings page that manages the section's list (Favorites).
+    Manage(Section),
+    /// Connect a remembered network drive (path, share).
+    Reconnect(PathBuf, String),
+    /// Disconnect a network drive or unmount a network mount.
+    Disconnect(PathBuf),
+    /// Leave a cloud account or entry out of the navigation pane.
+    HideCloud(filemar_core::cloud::CloudId),
+    /// Read the sync clients' folders again.
+    RefreshCloud,
+    /// Mount the volume of a row that is not mounted (its device), then show it.
+    Mount(String),
+    /// Connect a remembered server's row (its address): at once with a known login, else through "Connect to
+    /// server".
+    ConnectRemembered(String),
+    /// Open "Connect to server" for a remembered server (address, user).
+    ConnectServer(String, String),
+    /// Forget a remembered server (its address).
+    ForgetServer(String),
+    /// rsync pairs (by id): run, edit, remove (asks first); a new one.
+    SyncPair(String),
+    EditPair(String),
+    RemovePair(String),
+    NewPair,
+}
+
+/// Whether a row's place can be reached.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct RowState {
+    /// Grayed out (disconnected network drive, unreachable location).
+    pub(crate) dim: bool,
+    /// A network location that did not answer (red mark).
+    pub(crate) unreachable: bool,
+    /// Network locations: whether connected, and the share (`\\\\server\\share`).
+    pub(crate) network: Option<(bool, Option<String>)>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Row {
+    pub(crate) section: Section,
+    pub(crate) name: SharedString,
+    pub(crate) path: PathBuf,
+    pub(crate) indent: u8,
+    /// Whether the place can be reached.
+    pub(crate) state: RowState,
+    /// A favorite file (opens with its application; no drop target).
+    pub(crate) file: bool,
+    /// A subfolder shown by expanding a row (the folder tree), not an entry of the section itself.
+    pub(crate) sub: bool,
+    /// A tag (the Tags section): its color; the row shows the items carrying it.
+    pub(crate) tag: Option<filemar_core::folder_colors::Rgb>,
+    /// A saved search (its section): the row shows its results.
+    pub(crate) saved_search: bool,
+    /// The kind of place, which picks the icon (`None`: a plain folder or a file).
+    pub(crate) place: Option<PlaceIcon>,
+    /// A cloud folder or rsync pair: provider, account.
+    pub(crate) cloud: Option<Box<CloudTag>>,
+    /// What a click does instead of showing a place (a volume to mount, a server to connect); the row's path is
+    /// then only its key in the pane.
+    pub(crate) action: Option<RowAction>,
+}
+
+/// Start of the path of a row that mounts a volume (`::Mount:/dev/sdb1`): only the row's key in the pane, never shown
+/// or navigated to.
+pub(crate) const MOUNT_KEY: &str = "::Mount:";
+
+/// Start of the path of a row that connects a remembered server (`::Server:smb://nas/data`), like [`MOUNT_KEY`].
+pub(crate) const SERVER_KEY: &str = "::Server:";
+
+/// A row that stands for an action instead of a place.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum RowAction {
+    /// A volume that is not mounted (its device): mount it.
+    Mount(String),
+    /// A remembered server that is not connected (its address): connect it.
+    Connect(String),
+}
+
+impl Row {
+    /// No folder of the file system: a virtual folder (This PC, the trash, a tag, a saved search) or an action.
+    pub(crate) fn is_virtual(&self) -> bool {
+        self.action.is_some() || crate::archive::kind_of(&self.path).is_virtual()
+    }
+
+    /// What a click (or Open) on the row does: its action, open its file, or show its folder.
+    pub(crate) fn open_action(&self) -> SideAction {
+        match &self.action {
+            Some(RowAction::Mount(device)) => SideAction::Mount(device.clone()),
+            Some(RowAction::Connect(address)) => SideAction::ConnectRemembered(address.clone()),
+            None if self.file => SideAction::OpenFile(self.path.clone()),
+            None => SideAction::Go(self.path.clone()),
+        }
+    }
+}
+
+/// A header or a row of the pane.
+#[derive(Clone, Debug)]
+pub(crate) enum Entry {
+    Header(Section),
+    Row(Row),
+    /// The line of a list the user fills (favorites, tags, saved searches) while it is empty.
+    Empty(Section),
+}
+
+/// What the pane's rows are built from besides the settings.
+#[derive(Clone, Copy)]
+pub(crate) struct Sources<'a> {
+    /// The locations read at start (`None` while they are read).
+    pub(crate) locations: Option<&'a [Location]>,
+    pub(crate) net: &'a std::sync::Arc<crate::network::NetSnapshot>,
+    pub(crate) case: PathCase,
+    /// The rsync pairs' last runs (session).
+    pub(crate) runs: &'a std::collections::BTreeMap<String, filemar_core::cloud::SyncRun>,
+    /// The rsync pairs running now, and the version of their state (`sync::version`).
+    pub(crate) running: &'a [String],
+    pub(crate) sync_version: u64,
+}
+
+pub(crate) fn plain_row(section: Section, name: SharedString, path: PathBuf) -> Row {
+    Row {
+        section,
+        name,
+        path,
+        indent: 0,
+        state: RowState::default(),
+        file: false,
+        sub: false,
+        tag: None,
+        saved_search: false,
+        place: None,
+        cloud: None,
+        action: None,
+    }
+}
+
+/// What a cloud row stands for (hiding, its tooltip, the rsync pair's actions).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct CloudTag {
+    pub(crate) provider: CloudProvider,
+    pub(crate) id: CloudId,
+    /// The account (`alice@cloud.example.com`) or, for an rsync pair, the remote side.
+    pub(crate) account: Option<String>,
+    /// An rsync pair: whether it runs, and its last run.
+    pub(crate) pair: Option<PairState>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PairState {
+    pub(crate) id: String,
+    pub(crate) busy: bool,
+    pub(crate) last: Option<filemar_core::cloud::SyncRun>,
+    /// Both sides, as the tooltip shows them (`/home/me/site → me@web:/srv/site`).
+    pub(crate) sides: String,
+}

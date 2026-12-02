@@ -1,0 +1,133 @@
+//! Executing renames in one folder, including swaps (A -> B, B -> A) and case-only changes: every target
+//! that is also a source name first goes to a temporary name, then to its target.
+
+use crate::path::PathCase;
+use crate::transfer::OpError;
+use std::ffi::{OsStr, OsString};
+use std::io;
+use std::path::Path;
+
+/// Names are OS names: a name that is not valid Unicode (Linux) is renamed byte for byte, never by a lossy copy.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RenameResult {
+    /// Renames that happened (old, new): the undo entry.
+    pub done: Vec<(OsString, OsString)>,
+    /// One per failed rename, by the item's old path.
+    pub errors: Vec<OpError>,
+}
+
+/// Renames `pairs` (old name, new name) inside `folder`. Never overwrites an existing file.
+pub fn execute(folder: &Path, pairs: &[(OsString, OsString)], case: PathCase) -> RenameResult {
+    let mut result = RenameResult::default();
+    let is_source = |name: &OsStr| pairs.iter().any(|(old, _)| case.os_eq(old, name));
+    let failed = |old: &OsStr, message: String| OpError::new(folder.join(old), message);
+    let failed_io = |old: &OsStr, e: io::Error| failed(old, e.to_string());
+    let mut parked: Vec<(OsString, OsString, OsString)> = Vec::new(); // (old, temp, new)
+    for (old, new) in pairs.iter().filter(|(old, new)| old != new) {
+        if is_source(new) {
+            let temp = OsString::from(format!("~filemar-rename-{}", crate::ids::new_id()));
+            match rename(folder, old, &temp) {
+                Ok(()) => parked.push((old.clone(), temp, new.clone())),
+                Err(e) => result.errors.push(failed_io(old, e)),
+            }
+        } else {
+            match rename(folder, old, new) {
+                Ok(()) => result.done.push((old.clone(), new.clone())),
+                Err(e) => result.errors.push(failed_io(old, e)),
+            }
+        }
+    }
+    for (old, temp, new) in parked {
+        match rename(folder, &temp, &new) {
+            Ok(()) => result.done.push((old, new)),
+            Err(e) => {
+                // Put it back under its old name if that is still free.
+                if let Err(back) = rename(folder, &temp, &old) {
+                    result
+                        .errors
+                        .push(failed(&old, filemar_i18n::tf!("rename.left_as", e, temp.to_string_lossy(), back)));
+                } else {
+                    result.errors.push(failed_io(&old, e));
+                }
+            }
+        }
+    }
+    result
+}
+
+fn rename(folder: &Path, from: &OsStr, to: &OsStr) -> io::Result<()> {
+    let (src, dst) = (folder.join(from), folder.join(to));
+    // std::fs::rename replaces existing files on Linux; refuse instead.
+    if dst.symlink_metadata().is_ok() {
+        // Only Unicode names differ by letter case alone.
+        if let (Some(from), Some(to)) = (from.to_str(), to.to_str())
+            && is_case_alias(folder, from, to)
+        {
+            return rename_case(folder, from, to);
+        }
+        return Err(io::Error::new(io::ErrorKind::AlreadyExists, filemar_i18n::t("common.already_exists")));
+    }
+    std::fs::rename(&src, &dst)
+}
+
+/// `new` differs from `old` only in letter case and the folder finds `old` under it: a file system that ignores
+/// case (FAT, exFAT, NTFS mounted on Linux) under a case-sensitive system. No item is named exactly `new`. Reads
+/// the folder: only for a name that already seems taken.
+pub(crate) fn is_case_alias(folder: &Path, old: &str, new: &str) -> bool {
+    old != new
+        && PathCase::Insensitive.eq(old, new)
+        && std::fs::read_dir(folder)
+            .is_ok_and(|mut entries| !entries.any(|e| e.is_ok_and(|e| e.file_name() == std::ffi::OsStr::new(new))))
+}
+
+/// Renames `old` to `new`, another spelling of it, through a temporary name: a file system that ignores case may
+/// take a direct rename for "nothing to do". After a failed second step the item gets its old name back.
+pub(crate) fn rename_case(folder: &Path, old: &str, new: &str) -> io::Result<()> {
+    let temp = folder.join(format!("~filemar-rename-{}", crate::ids::new_id()));
+    std::fs::rename(folder.join(old), &temp)?;
+    std::fs::rename(&temp, folder.join(new)).inspect_err(|_| {
+        let _ = std::fs::rename(&temp, folder.join(old));
+    })
+}
+
+/// Why an inline rename failed.
+#[derive(Debug)]
+pub enum RenameError {
+    /// An item named `new` already exists in the folder.
+    Exists { new: String },
+    /// Renaming the item `old` failed.
+    Failed { old: String, source: io::Error },
+}
+
+impl std::fmt::Display for RenameError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RenameError::Exists { new } => f.write_str(&filemar_i18n::tf!("list.cannot_rename_already_exists", new)),
+            RenameError::Failed { old, source } => f.write_str(&filemar_i18n::tf!("list.cannot_rename", old, source)),
+        }
+    }
+}
+
+impl std::error::Error for RenameError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            RenameError::Exists { .. } => None,
+            RenameError::Failed { source, .. } => Some(source),
+        }
+    }
+}
+
+/// Renames the item `old` in `folder` to `new` (an inline rename: list, navigation pane). `case_only`: `new` is
+/// `old` in other letter case on a file system that ignores case.
+pub fn rename_one(folder: &Path, old: &str, new: &str, case_only: bool) -> Result<(), RenameError> {
+    let (from, to) = (folder.join(old), folder.join(new));
+    let failed = |source| RenameError::Failed { old: old.to_owned(), source };
+    if !case_only && to.symlink_metadata().is_ok() {
+        if !is_case_alias(folder, old, new) {
+            return Err(RenameError::Exists { new: new.to_owned() });
+        }
+        // A file system that ignores case, mounted on Linux: the "existing" item is this one.
+        return rename_case(folder, old, new).map_err(failed);
+    }
+    std::fs::rename(&from, &to).map_err(failed)
+}

@@ -1,0 +1,16 @@
+use crate::pty;
+use filemar_fs::path::LocalPath;
+use std::io;
+
+/// The embedded terminal's shells ([`crate::Platform::shells`]).
+pub trait Shells: Send + Sync {
+    /// Installed shells, the default one first. Looks at the disk: call it from a worker.
+    fn shells(&self) -> Vec<filemar_core::launch::ShellInfo>;
+    /// Starts `shell` in a pseudo terminal of `size` with the working folder `dir`. Call it from a worker.
+    fn spawn_shell(
+        &self,
+        shell: &filemar_core::launch::ShellInfo,
+        dir: &LocalPath,
+        size: pty::PtySize,
+    ) -> io::Result<pty::SpawnedPty>;
+}

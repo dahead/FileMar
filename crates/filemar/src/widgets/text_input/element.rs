@@ -1,0 +1,203 @@
+//! Painting of a one-line [`TextInput`] (the shaped line, selection, caret and input method marking) and the
+//! field's element tree. Colors come from the theme palette.
+
+use super::area_element::AreaElement;
+use super::input::TextInput;
+use super::painted::{CARET, scroll_for};
+use filemar_ui_base::theme::Palette;
+use gpui::{
+    App, Bounds, ContentMask, Context, CursorStyle, Element, ElementId, ElementInputHandler, Entity, GlobalElementId,
+    InteractiveElement as _, IntoElement, LayoutId, MouseButton, PaintQuad, ParentElement as _, Pixels, Render,
+    ShapedLine, StatefulInteractiveElement as _, Style, Styled as _, TextRun, UnderlineStyle, Window, div, fill, point,
+    px, relative, size,
+};
+
+/// The field's line; drawn inside whatever frame the owner puts around it.
+pub(crate) struct TextElement {
+    input: Entity<TextInput>,
+    palette: &'static Palette,
+}
+
+pub(crate) struct Prepainted {
+    /// Where the line starts: the field's left edge, moved by the scroll offset.
+    origin: gpui::Point<Pixels>,
+    line: Option<ShapedLine>,
+    cursor: Option<PaintQuad>,
+    selection: Option<PaintQuad>,
+}
+
+impl IntoElement for TextElement {
+    type Element = Self;
+
+    fn into_element(self) -> Self {
+        self
+    }
+}
+
+impl Element for TextElement {
+    type RequestLayoutState = ();
+    type PrepaintState = Prepainted;
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        let mut style = Style::default();
+        style.size.width = relative(1.).into();
+        style.size.height = window.line_height().into();
+        (window.request_layout(style, [], cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Prepainted {
+        let input = self.input.read(cx).parts();
+        let content = input.buffer.text();
+        let style = window.text_style();
+        let p = self.palette;
+        let (text, color) = if content.is_empty() {
+            (input.placeholder.clone(), p.text_tertiary.into())
+        } else if input.options.masked {
+            // One star per byte keeps every cursor position of the text a position of the stars.
+            ("*".repeat(content.len()).into(), style.color)
+        } else {
+            (content.to_owned().into(), style.color)
+        };
+        let run = TextRun {
+            len: text.len(),
+            font: style.font(),
+            color,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        let runs = match input.buffer.marked().filter(|_| !content.is_empty()) {
+            Some(m) => [
+                TextRun { len: m.start, ..run.clone() },
+                TextRun {
+                    len: m.end - m.start,
+                    underline: Some(UnderlineStyle { color: Some(run.color), thickness: px(1.0), wavy: false }),
+                    ..run.clone()
+                },
+                TextRun { len: text.len() - m.end, ..run },
+            ]
+            .into_iter()
+            .filter(|r| r.len > 0)
+            .collect(),
+            None => vec![run],
+        };
+        let font_size = style.font_size.to_pixels(window.rem_size());
+        let line = window.text_system().shape_line(text, font_size, &runs, None);
+        let empty = content.is_empty();
+        let caret_x = if empty { px(0.) } else { line.x_for_index(input.buffer.caret()) };
+        // A long text is moved so the caret stays in view; a field without the focus shows its start.
+        let scroll = if empty || !input.focus.is_focused(window) {
+            px(0.)
+        } else {
+            let field = f32::from(bounds.size.width);
+            px(scroll_for(f32::from(input.painted.scroll_x()), f32::from(caret_x), f32::from(line.width), field))
+        };
+        let left = bounds.left() - scroll;
+        let selected = input.buffer.selected();
+        let (selection, cursor) = if empty || selected.is_empty() {
+            let caret = Bounds::new(point(left + caret_x, bounds.top()), size(px(CARET), bounds.size.height));
+            (None, Some(fill(caret, p.text)))
+        } else {
+            let a = line.x_for_index(selected.start);
+            let b = line.x_for_index(selected.end);
+            let mut tint = p.accent;
+            tint.a = 0.35;
+            let rect = Bounds::from_corners(point(left + a, bounds.top()), point(left + b, bounds.bottom()));
+            (Some(fill(rect, tint)), None)
+        };
+        let focused = input.focus.is_focused(window);
+        if input.painted.scroll_x() != scroll || input.painted.was_focused() != focused {
+            self.input.update(cx, |input, _| input.parts_mut().1.update(scroll, focused, bounds, window));
+        }
+        Prepainted { origin: point(left, bounds.top()), line: Some(line), cursor, selection }
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        pre: &mut Prepainted,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let focus = self.input.read(cx).parts().focus.clone();
+        window.handle_input(&focus, ElementInputHandler::new(bounds, self.input.clone()), cx);
+        let Some(line) = pre.line.take() else { return };
+        // The moved line is cut off at the field's edges.
+        window.with_content_mask(Some(ContentMask { bounds }), |window| {
+            if let Some(selection) = pre.selection.take() {
+                window.paint_quad(selection);
+            }
+            let _ = line.paint(pre.origin, window.line_height(), gpui::TextAlign::Left, None, window, cx);
+            if focus.is_focused(window)
+                && let Some(cursor) = pre.cursor.take()
+            {
+                window.paint_quad(cursor);
+            }
+        });
+        self.input.update(cx, |input, _| input.parts_mut().1.record(line, bounds));
+    }
+}
+
+impl Render for TextInput {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = filemar_ui_base::theme::chosen(cx);
+        let palette = filemar_ui_base::theme::palette(theme, window);
+        let parts = self.parts();
+        let field = match parts.area {
+            // Several lines: a scroll container with the overlay bar, as tall as the frame around it.
+            Some(area) => div().h_full().child(
+                div()
+                    .relative()
+                    .size_full()
+                    .child(
+                        div()
+                            .id(ElementId::View(cx.entity_id()))
+                            .size_full()
+                            .overflow_y_scroll()
+                            .track_scroll(area.scroll())
+                            .child(AreaElement { input: cx.entity(), palette }),
+                    )
+                    .children(crate::widgets::scroll::scrollbar(area.scroll(), palette)),
+            ),
+            None => div().items_center().child(TextElement { input: cx.entity(), palette }),
+        };
+        field
+            .flex()
+            .flex_1()
+            .min_w_0()
+            .overflow_hidden()
+            .key_context("TextInput")
+            .track_focus(parts.focus)
+            .cursor(CursorStyle::IBeam)
+            .on_key_down(cx.listener(Self::key_down))
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
+            .on_mouse_up(MouseButton::Left, cx.listener(Self::mouse_up))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::mouse_up))
+            .on_mouse_move(cx.listener(Self::mouse_move))
+    }
+}

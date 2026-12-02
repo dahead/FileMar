@@ -1,0 +1,5143 @@
+# Every message id of filemar, taken from the source by `cargo run -p filemar-i18n -- update`.
+# A new language starts as a copy: `cargo run -p filemar-i18n -- new <code> <name> <plural forms>`.
+msgid ""
+msgstr ""
+"Project-Id-Version: filemar\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "app.archive_items_copy"
+msgstr ""
+
+msgid "app.archive_items_copy_key"
+msgstr ""
+
+msgid "app.cannot_replace_program"
+msgstr ""
+
+msgid "app.cannot_restart_administrator_rights"
+msgstr ""
+
+msgid "app.cannot_run"
+msgstr ""
+
+msgid "app.cannot_save_open_tabs"
+msgstr ""
+
+msgid "app.cannot_show_system_menu"
+msgstr ""
+
+msgid "app.cannot_start_new_version"
+msgstr ""
+
+msgid "app.choose_programs"
+msgstr ""
+
+msgid "app.close_tabs"
+msgstr ""
+
+msgid "app.close_tabs_confirm"
+msgstr ""
+
+msgid "app.closed_tabs_reopen_hint"
+msgstr ""
+
+msgid "app.closed_tabs_reopen_hint_key"
+msgstr ""
+
+msgid "app.ctrl_zooms"
+msgstr ""
+
+msgid "app.default_settings_loaded"
+msgstr ""
+
+msgid "app.does_not_apply_selection"
+msgstr ""
+
+msgid "app.f10_gives_menu_bar"
+msgstr ""
+
+msgid "app.items_renamed"
+msgid_plural "app.items_renamed"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "app.items_several_folders_cannot"
+msgstr ""
+
+msgid "app.new_version_did_not_start"
+msgstr ""
+
+msgid "app.new_version_no_answer"
+msgstr ""
+
+msgid "app.not_renamed"
+msgid_plural "app.not_renamed"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "app.not_restarted_open_tabs"
+msgstr ""
+
+msgid "app.open_tabs_windows_cannot"
+msgstr ""
+
+msgid "app.open_with"
+msgstr ""
+
+msgid "app.session_not_restored"
+msgstr ""
+
+msgid "app.session_partial"
+msgstr ""
+
+msgid "app.session_partly_restored"
+msgstr ""
+
+msgid "app.session_unreadable"
+msgstr ""
+
+msgid "app.settings_cannot_saved"
+msgstr ""
+
+msgid "app.settings_partial"
+msgstr ""
+
+msgid "app.settings_unreadable"
+msgstr ""
+
+msgid "app.shift_f10_opens_context"
+msgstr ""
+
+msgid "app.software_no_graphics_card"
+msgstr ""
+
+msgid "app.some_default_settings"
+msgstr ""
+
+msgid "app.store_file_kept"
+msgstr ""
+
+msgid "app.store_file_not_kept"
+msgstr ""
+
+msgid "app.tab_moves_between_panes"
+msgstr ""
+
+msgid "app.tag_index_partial"
+msgstr ""
+
+msgid "app.tag_index_partly_read"
+msgstr ""
+
+msgid "app.tag_index_reset"
+msgstr ""
+
+msgid "app.tag_index_unreadable"
+msgstr ""
+
+msgid "app.tray_icon_cannot_shown"
+msgstr ""
+
+msgid "app.update_install_stopped"
+msgstr ""
+
+msgid "archive.7z_archives_cannot_created"
+msgstr ""
+
+msgid "archive.file_got_shorter"
+msgstr ""
+
+msgid "archive.links_cannot_created_here"
+msgstr ""
+
+msgid "archive.nested_too_deeply"
+msgstr ""
+
+msgid "archive.not_extracted_exists_would"
+msgstr ""
+
+msgid "archive.not_file_folder_not"
+msgstr ""
+
+msgid "archive.not_found_archive"
+msgstr ""
+
+msgid "archive.not_tar"
+msgstr ""
+
+msgid "archive.read_error"
+msgstr ""
+
+msgid "archive.stored_incomplete_rest_filled"
+msgstr ""
+
+msgid "archive.writer_crashed"
+msgstr ""
+
+msgid "calendar.friday"
+msgstr ""
+
+msgid "calendar.monday"
+msgstr ""
+
+msgid "calendar.no_dates"
+msgstr ""
+
+msgid "calendar.no_files"
+msgstr ""
+
+msgid "calendar.pick_day"
+msgstr ""
+
+msgid "calendar.reading"
+msgstr ""
+
+msgid "calendar.wednesday"
+msgstr ""
+
+msgid "clipboard.copied"
+msgstr ""
+
+msgid "clipboard.copied_paste"
+msgstr ""
+
+msgid "clipboard.could_not_take_over"
+msgstr ""
+
+msgid "clipboard.could_not_use_clipboard"
+msgstr ""
+
+msgid "clipboard.cut"
+msgstr ""
+
+msgid "clipboard.cut_paste"
+msgstr ""
+
+msgid "clipboard.pasted_image_bmp"
+msgstr ""
+
+msgid "clipboard.pasted_image_gif"
+msgstr ""
+
+msgid "clipboard.pasted_image_ico"
+msgstr ""
+
+msgid "clipboard.pasted_image_jpg"
+msgstr ""
+
+msgid "clipboard.pasted_image_png"
+msgstr ""
+
+msgid "clipboard.pasted_image_pnm"
+msgstr ""
+
+msgid "clipboard.pasted_image_svg"
+msgstr ""
+
+msgid "clipboard.pasted_image_tiff"
+msgstr ""
+
+msgid "clipboard.pasted_image_webp"
+msgstr ""
+
+msgid "clipboard.pasted_text_txt"
+msgstr ""
+
+msgid "clipboard.read_failed"
+msgstr ""
+
+msgid "clipboard.read_failed_error"
+msgstr ""
+
+msgid "clipboard.there_no_files_clipboard"
+msgstr ""
+
+msgid "cloud.add_pair"
+msgstr ""
+
+msgid "cloud.browse"
+msgstr ""
+
+msgid "cloud.delete_on_target"
+msgstr ""
+
+msgid "cloud.delete_warning"
+msgstr ""
+
+msgid "cloud.direction"
+msgstr ""
+
+msgid "cloud.download"
+msgstr ""
+
+msgid "cloud.edit"
+msgstr ""
+
+msgid "cloud.edit_pair"
+msgstr ""
+
+msgid "cloud.edit_pair_title"
+msgstr ""
+
+msgid "cloud.excludes"
+msgstr ""
+
+msgid "cloud.hide_in_pane"
+msgstr ""
+
+msgid "cloud.last_sync_failed"
+msgstr ""
+
+msgid "cloud.last_sync_ok"
+msgstr ""
+
+msgid "cloud.local_folder"
+msgstr ""
+
+msgid "cloud.local_folder_missing"
+msgstr ""
+
+msgid "cloud.needs_ssh_key"
+msgstr ""
+
+msgid "cloud.never_synced"
+msgstr ""
+
+msgid "cloud.new_pair_title"
+msgstr ""
+
+msgid "cloud.pair_name"
+msgstr ""
+
+msgid "cloud.pair_name_placeholder"
+msgstr ""
+
+msgid "cloud.pair_needs_local"
+msgstr ""
+
+msgid "cloud.pair_needs_remote"
+msgstr ""
+
+msgid "cloud.preview"
+msgstr ""
+
+msgid "cloud.preview_counts"
+msgstr ""
+
+msgid "cloud.preview_running"
+msgstr ""
+
+msgid "cloud.provider_box"
+msgstr ""
+
+msgid "cloud.provider_dropbox"
+msgstr ""
+
+msgid "cloud.provider_google_drive"
+msgstr ""
+
+msgid "cloud.provider_icloud"
+msgstr ""
+
+msgid "cloud.provider_nextcloud"
+msgstr ""
+
+msgid "cloud.provider_onedrive"
+msgstr ""
+
+msgid "cloud.provider_other"
+msgstr ""
+
+msgid "cloud.provider_owncloud"
+msgstr ""
+
+msgid "cloud.provider_rsync"
+msgstr ""
+
+msgid "cloud.refresh"
+msgstr ""
+
+msgid "cloud.remote_folder"
+msgstr ""
+
+msgid "cloud.remove"
+msgstr ""
+
+msgid "cloud.remove_pair"
+msgstr ""
+
+msgid "cloud.remove_pair_button"
+msgstr ""
+
+msgid "cloud.remove_pair_question"
+msgstr ""
+
+msgid "cloud.remove_pair_text"
+msgstr ""
+
+msgid "cloud.rsync_exit_code"
+msgstr ""
+
+msgid "cloud.rsync_looking"
+msgstr ""
+
+msgid "cloud.rsync_missing"
+msgstr ""
+
+msgid "cloud.sync_cancelled"
+msgstr ""
+
+msgid "cloud.sync_running"
+msgstr ""
+
+msgid "cloud.synced"
+msgstr ""
+
+msgid "cloud.syncing"
+msgstr ""
+
+msgid "cloud.upload"
+msgstr ""
+
+msgid "cmd.add_to_shelf"
+msgstr ""
+
+msgid "cmd.alt"
+msgstr ""
+
+msgid "cmd.alternating_row_colors"
+msgstr ""
+
+msgid "cmd.always_show_menu_bar"
+msgstr ""
+
+msgid "cmd.ascending"
+msgstr ""
+
+msgid "cmd.backspace"
+msgstr ""
+
+msgid "cmd.calculate_folder_sizes"
+msgstr ""
+
+msgid "cmd.calendar"
+msgstr ""
+
+msgid "cmd.calendar_date"
+msgstr ""
+
+msgid "cmd.check_updates"
+msgstr ""
+
+msgid "cmd.clear_shelf"
+msgstr ""
+
+msgid "cmd.close_window"
+msgstr ""
+
+msgid "cmd.cloud_settings"
+msgstr ""
+
+msgid "cmd.commands"
+msgstr ""
+
+msgid "cmd.compare"
+msgstr ""
+
+msgid "cmd.compare_by"
+msgstr ""
+
+msgid "cmd.compare_content"
+msgstr ""
+
+msgid "cmd.compare_files"
+msgstr ""
+
+msgid "cmd.compare_ignore_hour"
+msgstr ""
+
+msgid "cmd.compare_navigate_together"
+msgstr ""
+
+msgid "cmd.compare_size"
+msgstr ""
+
+msgid "cmd.compare_subfolders"
+msgstr ""
+
+msgid "cmd.compare_time_size"
+msgstr ""
+
+msgid "cmd.compare_two_lists"
+msgstr ""
+
+msgid "cmd.compress_zip"
+msgstr ""
+
+msgid "cmd.connect_server"
+msgstr ""
+
+msgid "cmd.copy_differences_left"
+msgstr ""
+
+msgid "cmd.copy_differences_right"
+msgstr ""
+
+msgid "cmd.copy_name"
+msgstr ""
+
+msgid "cmd.copy_other_half"
+msgstr ""
+
+msgid "cmd.copy_path"
+msgstr ""
+
+msgid "cmd.copy_to"
+msgstr ""
+
+msgid "cmd.create_shortcut"
+msgstr ""
+
+msgid "cmd.ctrl"
+msgstr ""
+
+msgid "cmd.custom_commands"
+msgstr ""
+
+msgid "cmd.cut"
+msgstr ""
+
+msgid "cmd.data_views"
+msgstr ""
+
+msgid "cmd.del"
+msgstr ""
+
+msgid "cmd.delete_saved_search"
+msgstr ""
+
+msgid "cmd.descending"
+msgstr ""
+
+msgid "cmd.details"
+msgstr ""
+
+msgid "cmd.disconnect_server"
+msgstr ""
+
+msgid "cmd.disk_usage"
+msgstr ""
+
+msgid "cmd.edit"
+msgstr ""
+
+msgid "cmd.edit_saved_search"
+msgstr ""
+
+msgid "cmd.edit_tags"
+msgstr ""
+
+msgid "cmd.empty_recycle_bin"
+msgstr ""
+
+msgid "cmd.end"
+msgstr ""
+
+msgid "cmd.enter"
+msgstr ""
+
+msgid "cmd.enter_address"
+msgstr ""
+
+msgid "cmd.explore_views"
+msgstr ""
+
+msgid "cmd.extract_here"
+msgstr ""
+
+msgid "cmd.extract_to"
+msgstr ""
+
+msgid "cmd.files_first"
+msgstr ""
+
+msgid "cmd.filter"
+msgstr ""
+
+msgid "cmd.focus_other_half"
+msgstr ""
+
+msgid "cmd.folders_first"
+msgstr ""
+
+msgid "cmd.forget_folder_view"
+msgstr ""
+
+msgid "cmd.fps"
+msgstr ""
+
+msgid "cmd.fps_automap"
+msgstr ""
+
+msgid "cmd.fps_drop_copy"
+msgstr ""
+
+msgid "cmd.fps_drop_move"
+msgstr ""
+
+msgid "cmd.fps_empty_inventory"
+msgstr ""
+
+msgid "cmd.fps_find"
+msgstr ""
+
+msgid "cmd.fps_inventory"
+msgstr ""
+
+msgid "cmd.fps_pick_up"
+msgstr ""
+
+msgid "cmd.fps_teleport"
+msgstr ""
+
+msgid "cmd.fsn"
+msgstr ""
+
+msgid "cmd.fsn_map"
+msgstr ""
+
+msgid "cmd.fsn_next_match"
+msgstr ""
+
+msgid "cmd.fsn_previous_match"
+msgstr ""
+
+msgid "cmd.fsn_prune"
+msgstr ""
+
+msgid "cmd.fsn_unprune"
+msgstr ""
+
+msgid "cmd.full_screen"
+msgstr ""
+
+msgid "cmd.full_screen_current_tab"
+msgstr ""
+
+msgid "cmd.go"
+msgstr ""
+
+msgid "cmd.go_tab"
+msgstr ""
+
+msgid "cmd.help"
+msgstr ""
+
+msgid "cmd.hidden_items"
+msgstr ""
+
+msgid "cmd.home"
+msgstr ""
+
+msgid "cmd.icicle"
+msgstr ""
+
+msgid "cmd.ins"
+msgstr ""
+
+msgid "cmd.invert_selection"
+msgstr ""
+
+msgid "cmd.keep_first_in_list"
+msgstr ""
+
+msgid "cmd.keep_newest"
+msgstr ""
+
+msgid "cmd.keep_oldest"
+msgstr ""
+
+msgid "cmd.keep_original_name"
+msgstr ""
+
+msgid "cmd.keep_shortest_path"
+msgstr ""
+
+msgid "cmd.landscape"
+msgstr ""
+
+msgid "cmd.landscape_birds_eye"
+msgstr ""
+
+msgid "cmd.large_icons"
+msgstr ""
+
+msgid "cmd.last_tab"
+msgstr ""
+
+msgid "cmd.library"
+msgstr ""
+
+msgid "cmd.list"
+msgstr ""
+
+msgid "cmd.medium_icons"
+msgstr ""
+
+msgid "cmd.metro"
+msgstr ""
+
+msgid "cmd.metro_vertical"
+msgstr ""
+
+msgid "cmd.move_other_half"
+msgstr ""
+
+msgid "cmd.move_to"
+msgstr ""
+
+msgid "cmd.new_saved_search"
+msgstr ""
+
+msgid "cmd.new_shell"
+msgstr ""
+
+msgid "cmd.new_shell_tab"
+msgstr ""
+
+msgid "cmd.new_sync_pair"
+msgstr ""
+
+msgid "cmd.new_tag"
+msgstr ""
+
+msgid "cmd.new_text_document"
+msgstr ""
+
+msgid "cmd.next_difference"
+msgstr ""
+
+msgid "cmd.next_pane"
+msgstr ""
+
+msgid "cmd.next_tab"
+msgstr ""
+
+msgid "cmd.none"
+msgstr ""
+
+msgid "cmd.open_link_target"
+msgstr ""
+
+msgid "cmd.open_new_tab"
+msgstr ""
+
+msgid "cmd.open_new_tab_group"
+msgstr ""
+
+msgid "cmd.open_shell_other_user"
+msgstr ""
+
+msgid "cmd.open_system_file_manager"
+msgstr ""
+
+msgid "cmd.open_terminal"
+msgstr ""
+
+msgid "cmd.open_with"
+msgstr ""
+
+msgid "cmd.page_down"
+msgstr ""
+
+msgid "cmd.page_up"
+msgstr ""
+
+msgid "cmd.panes"
+msgstr ""
+
+msgid "cmd.parent_folder"
+msgstr ""
+
+msgid "cmd.paste_and_go"
+msgstr ""
+
+msgid "cmd.paste_into_folder"
+msgstr ""
+
+msgid "cmd.pin_shelf"
+msgstr ""
+
+msgid "cmd.plat_backpack"
+msgstr ""
+
+msgid "cmd.plat_cleanup"
+msgstr ""
+
+msgid "cmd.plat_drop_copy"
+msgstr ""
+
+msgid "cmd.plat_drop_move"
+msgstr ""
+
+msgid "cmd.plat_empty_backpack"
+msgstr ""
+
+msgid "cmd.plat_find"
+msgstr ""
+
+msgid "cmd.plat_map"
+msgstr ""
+
+msgid "cmd.plat_overview"
+msgstr ""
+
+msgid "cmd.plat_pick_up"
+msgstr ""
+
+msgid "cmd.plat_throw_away"
+msgstr ""
+
+msgid "cmd.plat_travel"
+msgstr ""
+
+msgid "cmd.platformer"
+msgstr ""
+
+msgid "cmd.previous_difference"
+msgstr ""
+
+msgid "cmd.previous_pane"
+msgstr ""
+
+msgid "cmd.previous_tab"
+msgstr ""
+
+msgid "cmd.properties"
+msgstr ""
+
+msgid "cmd.quick_jump"
+msgstr ""
+
+msgid "cmd.quick_look"
+msgstr ""
+
+msgid "cmd.recent_files"
+msgstr ""
+
+msgid "cmd.redo"
+msgstr ""
+
+msgid "cmd.remove_tab_group"
+msgstr ""
+
+msgid "cmd.rename_multiple"
+msgstr ""
+
+msgid "cmd.reopen_closed_window"
+msgstr ""
+
+msgid "cmd.replace_with_hard_links"
+msgstr ""
+
+msgid "cmd.restart_filemar_administrator"
+msgstr ""
+
+msgid "cmd.save_folder_view"
+msgstr ""
+
+msgid "cmd.select_all"
+msgstr ""
+
+msgid "cmd.select_differences"
+msgstr ""
+
+msgid "cmd.select_duplicates"
+msgstr ""
+
+msgid "cmd.select_none"
+msgstr ""
+
+msgid "cmd.select_pattern"
+msgstr ""
+
+msgid "cmd.settings"
+msgstr ""
+
+msgid "cmd.shelf_copy_here"
+msgstr ""
+
+msgid "cmd.shelf_move_here"
+msgstr ""
+
+msgid "cmd.shells_below_list"
+msgstr ""
+
+msgid "cmd.shift"
+msgstr ""
+
+msgid "cmd.show_jobs"
+msgstr ""
+
+msgid "cmd.show_more_options"
+msgstr ""
+
+msgid "cmd.show_shelf"
+msgstr ""
+
+msgid "cmd.show_shell"
+msgstr ""
+
+msgid "cmd.show_thumbnails"
+msgstr ""
+
+msgid "cmd.size_all_columns_to_fit"
+msgstr ""
+
+msgid "cmd.space"
+msgstr ""
+
+msgid "cmd.split_view"
+msgstr ""
+
+msgid "cmd.status_bar"
+msgstr ""
+
+msgid "cmd.sunburst"
+msgstr ""
+
+msgid "cmd.sync_now"
+msgstr ""
+
+msgid "cmd.tab_1"
+msgstr ""
+
+msgid "cmd.tab_2"
+msgstr ""
+
+msgid "cmd.tab_3"
+msgstr ""
+
+msgid "cmd.tab_4"
+msgstr ""
+
+msgid "cmd.tab_5"
+msgstr ""
+
+msgid "cmd.tab_6"
+msgstr ""
+
+msgid "cmd.tab_7"
+msgstr ""
+
+msgid "cmd.tab_8"
+msgstr ""
+
+msgid "cmd.tab_sessions"
+msgstr ""
+
+msgid "cmd.tag_1"
+msgstr ""
+
+msgid "cmd.tag_2"
+msgstr ""
+
+msgid "cmd.tag_3"
+msgstr ""
+
+msgid "cmd.tag_4"
+msgstr ""
+
+msgid "cmd.tag_5"
+msgstr ""
+
+msgid "cmd.tag_6"
+msgstr ""
+
+msgid "cmd.tag_7"
+msgstr ""
+
+msgid "cmd.tag_8"
+msgstr ""
+
+msgid "cmd.tag_9"
+msgstr ""
+
+msgid "cmd.tiles"
+msgstr ""
+
+msgid "cmd.timeline"
+msgstr ""
+
+msgid "cmd.timeline_vertical"
+msgstr ""
+
+msgid "cmd.tools"
+msgstr ""
+
+msgid "cmd.treemap"
+msgstr ""
+
+msgid "cmd.zoom_in"
+msgstr ""
+
+msgid "cmd.zoom_out"
+msgstr ""
+
+msgid "common.about_filemar"
+msgstr ""
+
+msgid "common.add_favorites"
+msgstr ""
+
+msgid "common.add_tab_new_group"
+msgstr ""
+
+msgid "common.already_exists"
+msgstr ""
+
+msgid "common.attributes"
+msgstr ""
+
+msgid "common.back"
+msgstr ""
+
+msgid "common.batch_file_no_line_break"
+msgstr ""
+
+msgid "common.below_list"
+msgstr ""
+
+msgid "common.blue"
+msgstr ""
+
+msgid "common.cancel"
+msgstr ""
+
+msgid "common.cancelled"
+msgstr ""
+
+msgid "common.cannot_copied_moved_into"
+msgstr ""
+
+msgid "common.cannot_create_shortcut"
+msgstr ""
+
+msgid "common.cannot_extract_archive"
+msgstr ""
+
+msgid "common.cannot_open"
+msgstr ""
+
+msgid "common.cannot_open_terminal"
+msgstr ""
+
+msgid "common.cannot_read_file"
+msgstr ""
+
+msgid "common.cannot_rename_root"
+msgstr ""
+
+msgid "common.clear_scrollback"
+msgstr ""
+
+msgid "common.close"
+msgstr ""
+
+msgid "common.close_group"
+msgstr ""
+
+msgid "common.close_other_tabs"
+msgstr ""
+
+msgid "common.close_shell"
+msgstr ""
+
+msgid "common.close_tab"
+msgstr ""
+
+msgid "common.close_tabs_right"
+msgstr ""
+
+msgid "common.command_bar"
+msgstr ""
+
+msgid "common.copy"
+msgstr ""
+
+msgid "common.custom_commands"
+msgstr ""
+
+msgid "common.date_accessed"
+msgstr ""
+
+msgid "common.date_changed"
+msgstr ""
+
+msgid "common.date_created"
+msgstr ""
+
+msgid "common.date_modified"
+msgstr ""
+
+msgid "common.default"
+msgstr ""
+
+msgid "common.default_shell"
+msgstr ""
+
+msgid "common.delete"
+msgstr ""
+
+msgid "common.delete_permanently"
+msgstr ""
+
+msgid "common.deleted"
+msgstr ""
+
+msgid "common.did_not_work"
+msgstr ""
+
+msgid "common.disconnect"
+msgstr ""
+
+msgid "common.duplicate_tab"
+msgstr ""
+
+msgid "common.empty_trash"
+msgstr ""
+
+msgid "common.exit"
+msgstr ""
+
+msgid "common.extension"
+msgstr ""
+
+msgid "common.favorite"
+msgstr ""
+
+msgid "common.favorites"
+msgstr ""
+
+msgid "common.file"
+msgstr ""
+
+msgid "common.files_cannot_dragged_other"
+msgstr ""
+
+msgid "common.folder_color"
+msgstr ""
+
+msgid "common.folder_empty"
+msgstr ""
+
+msgid "common.folders"
+msgstr ""
+
+msgid "common.forward"
+msgstr ""
+
+msgid "common.gray"
+msgstr ""
+
+msgid "common.green"
+msgstr ""
+
+msgid "common.group"
+msgstr ""
+
+msgid "common.group_by"
+msgstr ""
+
+msgid "common.items"
+msgid_plural "common.items"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "common.keyboard_shortcuts"
+msgstr ""
+
+msgid "common.link_to"
+msgstr ""
+
+msgid "common.list_all_tabs"
+msgstr ""
+
+msgid "common.move_down"
+msgstr ""
+
+msgid "common.move_shell_folder_tab"
+msgstr ""
+
+msgid "common.move_shell_new_tab"
+msgstr ""
+
+msgid "common.move_tab_new_window"
+msgstr ""
+
+msgid "common.move_up"
+msgstr ""
+
+msgid "common.name"
+msgstr ""
+
+msgid "common.navigation_pane"
+msgstr ""
+
+msgid "common.new"
+msgstr ""
+
+msgid "common.new_folder"
+msgstr ""
+
+msgid "common.new_tab"
+msgstr ""
+
+msgid "common.new_window"
+msgstr ""
+
+msgid "common.no_application_file_type"
+msgstr ""
+
+msgid "common.no_color"
+msgstr ""
+
+msgid "common.no_parent_folder"
+msgstr ""
+
+msgid "common.not_found"
+msgstr ""
+
+msgid "common.not_on_this_computer"
+msgstr ""
+
+msgid "common.not_regular_file"
+msgstr ""
+
+msgid "common.not_supported_system"
+msgstr ""
+
+msgid "common.off"
+msgstr ""
+
+msgid "common.on"
+msgstr ""
+
+msgid "common.open"
+msgstr ""
+
+msgid "common.open_file_location"
+msgstr ""
+
+msgid "common.open_new_window"
+msgstr ""
+
+msgid "common.orange"
+msgstr ""
+
+msgid "common.paste"
+msgstr ""
+
+msgid "common.pin_tab"
+msgstr ""
+
+msgid "common.pink"
+msgstr ""
+
+msgid "common.preview_pane"
+msgstr ""
+
+msgid "common.purple"
+msgstr ""
+
+msgid "common.read"
+msgstr ""
+
+msgid "common.recent_folders"
+msgstr ""
+
+msgid "common.reconnect"
+msgstr ""
+
+msgid "common.recycle_bin"
+msgstr ""
+
+msgid "common.red"
+msgstr ""
+
+msgid "common.refresh"
+msgstr ""
+
+msgid "common.remove_favorites"
+msgstr ""
+
+msgid "common.rename"
+msgstr ""
+
+msgid "common.rename_group"
+msgstr ""
+
+msgid "common.reopen_closed_tab"
+msgstr ""
+
+msgid "common.restart_shell"
+msgstr ""
+
+msgid "common.restore"
+msgstr ""
+
+msgid "common.right_list"
+msgstr ""
+
+msgid "common.run_administrator"
+msgstr ""
+
+msgid "common.save"
+msgstr ""
+
+msgid "common.saved_searches"
+msgstr ""
+
+msgid "common.search_file_contents"
+msgstr ""
+
+msgid "common.search_subfolders"
+msgstr ""
+
+msgid "common.shell"
+msgstr ""
+
+msgid "common.shortcut_lnk"
+msgstr ""
+
+msgid "common.size"
+msgstr ""
+
+msgid "common.sort_by"
+msgstr ""
+
+msgid "common.subfolders"
+msgstr ""
+
+msgid "common.tabs"
+msgstr ""
+
+msgid "common.tags"
+msgstr ""
+
+msgid "common.teal"
+msgstr ""
+
+msgid "common.theme"
+msgstr ""
+
+msgid "common.this_folder"
+msgstr ""
+
+msgid "common.this_pc"
+msgstr ""
+
+msgid "common.today"
+msgstr ""
+
+msgid "common.trash"
+msgstr ""
+
+msgid "common.type"
+msgstr ""
+
+msgid "common.undo"
+msgstr ""
+
+msgid "common.ungroup"
+msgstr ""
+
+msgid "common.view"
+msgstr ""
+
+msgid "common.window"
+msgstr ""
+
+msgid "common.window_noun"
+msgstr ""
+
+msgid "common.write"
+msgstr ""
+
+msgid "common.x_already_exists"
+msgstr ""
+
+msgid "common.x_items"
+msgstr ""
+
+msgid "common.x_of_y"
+msgstr ""
+
+msgid "common.x_tabs"
+msgid_plural "common.x_tabs"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "common.yellow"
+msgstr ""
+
+msgid "common.yesterday"
+msgstr ""
+
+msgid "compare.changed_since"
+msgstr ""
+
+msgid "compare.checksum_column"
+msgstr ""
+
+msgid "compare.checksum_failed"
+msgstr ""
+
+msgid "compare.checksums_progress"
+msgstr ""
+
+msgid "compare.checksums_tip"
+msgstr ""
+
+msgid "compare.compare_button"
+msgstr ""
+
+msgid "compare.compared_files"
+msgstr ""
+
+msgid "compare.compared_two"
+msgstr ""
+
+msgid "compare.comparing_files"
+msgstr ""
+
+msgid "compare.comparing_two"
+msgstr ""
+
+msgid "compare.compute_checksums"
+msgstr ""
+
+msgid "compare.copied"
+msgstr ""
+
+msgid "compare.copy_tip"
+msgstr ""
+
+msgid "compare.details"
+msgstr ""
+
+msgid "compare.details_tip"
+msgstr ""
+
+msgid "compare.different_from_byte"
+msgstr ""
+
+msgid "compare.different_sizes"
+msgstr ""
+
+msgid "compare.export"
+msgstr ""
+
+msgid "compare.export_failed"
+msgstr ""
+
+msgid "compare.export_name"
+msgstr ""
+
+msgid "compare.export_tip"
+msgstr ""
+
+msgid "compare.exported"
+msgstr ""
+
+msgid "compare.group_title"
+msgstr ""
+
+msgid "compare.hash_column"
+msgstr ""
+
+msgid "compare.identical"
+msgstr ""
+
+msgid "compare.link_other_drive"
+msgstr ""
+
+msgid "compare.linked"
+msgstr ""
+
+msgid "compare.linking"
+msgstr ""
+
+msgid "compare.n_duplicate_groups"
+msgid_plural "compare.n_duplicate_groups"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "compare.n_duplicates_selected"
+msgid_plural "compare.n_duplicates_selected"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "compare.n_files"
+msgid_plural "compare.n_files"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "compare.n_unique"
+msgid_plural "compare.n_unique"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "compare.n_whole_group_selected"
+msgid_plural "compare.n_whole_group_selected"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "compare.no_duplicates_left"
+msgstr ""
+
+msgid "compare.no_longer_linked"
+msgstr ""
+
+msgid "compare.result_gone"
+msgstr ""
+
+msgid "compare.searched_in"
+msgstr ""
+
+msgid "compare.searching_in"
+msgstr ""
+
+msgid "compare.select_duplicates_tip"
+msgstr ""
+
+msgid "compare.summary"
+msgstr ""
+
+msgid "compare.tab_title"
+msgstr ""
+
+msgid "compare.unique_files"
+msgstr ""
+
+msgid "connect.accept_and_connect"
+msgstr ""
+
+msgid "connect.address_needs_scheme"
+msgstr ""
+
+msgid "connect.address_needs_server"
+msgstr ""
+
+msgid "connect.connect"
+msgstr ""
+
+msgid "connect.connect_server"
+msgstr ""
+
+msgid "connect.connected_by_filemar"
+msgstr ""
+
+msgid "connect.connecting"
+msgstr ""
+
+msgid "connect.disconnect_title"
+msgstr ""
+
+msgid "connect.drive_letter"
+msgstr ""
+
+msgid "connect.forget"
+msgstr ""
+
+msgid "connect.no_drive_letter"
+msgstr ""
+
+msgid "connect.not_drive_letter"
+msgstr ""
+
+msgid "connect.nothing_connected"
+msgstr ""
+
+msgid "connect.optional"
+msgstr ""
+
+msgid "connect.password"
+msgstr ""
+
+msgid "connect.protocols"
+msgstr ""
+
+msgid "connect.remember"
+msgstr ""
+
+msgid "connect.remembered"
+msgstr ""
+
+msgid "connect.scheme_not_here"
+msgstr ""
+
+msgid "connect.server_address"
+msgstr ""
+
+msgid "connect.share_on_server"
+msgstr ""
+
+msgid "connect.smb_needs_share"
+msgstr ""
+
+msgid "connect.unknown_host_key"
+msgstr ""
+
+msgid "connect.unknown_scheme"
+msgstr ""
+
+msgid "connect.user_name"
+msgstr ""
+
+msgid "date.april"
+msgstr ""
+
+msgid "date.august"
+msgstr ""
+
+msgid "date.custom_pattern"
+msgstr ""
+
+msgid "date.december"
+msgstr ""
+
+msgid "date.february"
+msgstr ""
+
+msgid "date.january"
+msgstr ""
+
+msgid "date.july"
+msgstr ""
+
+msgid "date.june"
+msgstr ""
+
+msgid "date.just_now"
+msgstr ""
+
+msgid "date.march"
+msgstr ""
+
+msgid "date.may"
+msgstr ""
+
+msgid "date.min_ago"
+msgstr ""
+
+msgid "date.november"
+msgstr ""
+
+msgid "date.october"
+msgstr ""
+
+#. TRANSLATORS: strftime pattern of a long date: %B is the month's name (translated with the month names).
+msgid "date.pattern_long"
+msgstr ""
+
+#. TRANSLATORS: strftime pattern of a short date: %d day, %m month, %Y year, %-d / %-m without a leading zero.
+msgid "date.pattern_short"
+msgstr ""
+
+#. TRANSLATORS: strftime pattern of a time: %H hour 00-23, %I hour 01-12, %M minute, %p AM/PM, %-H without zero.
+msgid "date.pattern_time"
+msgstr ""
+
+#. TRANSLATORS: the time pattern with seconds (%S).
+msgid "date.pattern_time_seconds"
+msgstr ""
+
+msgid "date.september"
+msgstr ""
+
+msgid "date.style_iso"
+msgstr ""
+
+msgid "date.style_long"
+msgstr ""
+
+msgid "date.style_relative"
+msgstr ""
+
+msgid "date.style_short"
+msgstr ""
+
+msgid "dialog.cancel_quit"
+msgstr ""
+
+msgid "dialog.each_file_opens_default"
+msgstr ""
+
+msgid "dialog.file_operation_still_running"
+msgstr ""
+
+msgid "dialog.file_operations_still_running"
+msgstr ""
+
+msgid "dialog.filemar_can_quit_when"
+msgstr ""
+
+msgid "dialog.keep_filemar_open"
+msgstr ""
+
+msgid "dialog.open_files"
+msgstr ""
+
+msgid "dialog.open_files_confirm"
+msgstr ""
+
+msgid "dialog.quit_when_finished"
+msgstr ""
+
+msgid "disk.disk_usage"
+msgstr ""
+
+msgid "disk.scanning_files"
+msgstr ""
+
+msgid "disk.show_list"
+msgstr ""
+
+msgid "disk.size_in_files"
+msgstr ""
+
+msgid "disk.smaller_files"
+msgstr ""
+
+msgid "drive.can_removed_safely_now"
+msgstr ""
+
+msgid "drive.cannot_mount"
+msgstr ""
+
+msgid "drive.cannot_remove"
+msgstr ""
+
+msgid "drive.eject"
+msgstr ""
+
+msgid "drive.mount"
+msgstr ""
+
+msgid "drive.unmount"
+msgstr ""
+
+msgid "drive.was_unmounted"
+msgstr ""
+
+msgid "find.any"
+msgstr ""
+
+msgid "find.any_size"
+msgstr ""
+
+msgid "find.any_tag"
+msgstr ""
+
+msgid "find.any_time"
+msgstr ""
+
+msgid "find.any_type"
+msgstr ""
+
+msgid "find.at_least"
+msgstr ""
+
+msgid "find.at_least_100_mb"
+msgstr ""
+
+msgid "find.at_least_1_gb"
+msgstr ""
+
+msgid "find.at_least_1_mb"
+msgstr ""
+
+msgid "find.clear"
+msgstr ""
+
+msgid "find.edit_search"
+msgstr ""
+
+msgid "find.files_only"
+msgstr ""
+
+msgid "find.filter_placeholder"
+msgstr ""
+
+msgid "find.filter_results_placeholder"
+msgstr ""
+
+msgid "find.folders_only"
+msgstr ""
+
+msgid "find.in_seconds"
+msgstr ""
+
+msgid "find.kind"
+msgstr ""
+
+msgid "find.kind_value"
+msgstr ""
+
+msgid "find.manage_saved_searches"
+msgstr ""
+
+msgid "find.modified_month"
+msgstr ""
+
+msgid "find.modified_today"
+msgstr ""
+
+msgid "find.modified_week"
+msgstr ""
+
+msgid "find.modified_year"
+msgstr ""
+
+msgid "find.no_files_here"
+msgstr ""
+
+msgid "find.remove_date_modified_filter"
+msgstr ""
+
+msgid "find.remove_kind_filter"
+msgstr ""
+
+msgid "find.remove_size_filter"
+msgstr ""
+
+msgid "find.remove_tag_filter"
+msgstr ""
+
+msgid "find.remove_type_filter"
+msgstr ""
+
+msgid "find.results"
+msgid_plural "find.results"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "find.save_search"
+msgstr ""
+
+msgid "find.search_in"
+msgstr ""
+
+msgid "find.search_in_value"
+msgstr ""
+
+msgid "find.searching"
+msgstr ""
+
+msgid "find.searching_file_contents"
+msgstr ""
+
+msgid "find.shown_of_items"
+msgstr ""
+
+msgid "find.stop"
+msgstr ""
+
+msgid "find.stop_searching_results_found"
+msgstr ""
+
+msgid "find.subfolders_off"
+msgstr ""
+
+msgid "find.subfolders_on"
+msgstr ""
+
+msgid "find.tag"
+msgstr ""
+
+msgid "find.tag_value"
+msgstr ""
+
+msgid "find.this_month"
+msgstr ""
+
+msgid "find.this_week"
+msgstr ""
+
+msgid "find.this_year"
+msgstr ""
+
+msgid "find.type_value"
+msgstr ""
+
+msgid "fps.accent_color"
+msgstr ""
+
+msgid "fps.area_tagged"
+msgid_plural "fps.area_tagged"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "fps.area_untagged"
+msgid_plural "fps.area_untagged"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "fps.armor"
+msgstr ""
+
+msgid "fps.armor_free"
+msgstr ""
+
+msgid "fps.back_to_hall"
+msgstr ""
+
+msgid "fps.beam_no_target"
+msgstr ""
+
+msgid "fps.cannot_drop_here"
+msgstr ""
+
+msgid "fps.carried"
+msgstr ""
+
+msgid "fps.crosshair_color"
+msgstr ""
+
+msgid "fps.crosshair_size"
+msgstr ""
+
+msgid "fps.degrees"
+msgstr ""
+
+msgid "fps.drop_copy"
+msgstr ""
+
+msgid "fps.drop_move"
+msgstr ""
+
+msgid "fps.dropped_copy"
+msgid_plural "fps.dropped_copy"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "fps.dropped_move"
+msgid_plural "fps.dropped_move"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "fps.empty_room"
+msgstr ""
+
+msgid "fps.exit"
+msgstr ""
+
+msgid "fps.exit_hint"
+msgstr ""
+
+msgid "fps.exit_to"
+msgstr ""
+
+msgid "fps.field_of_view"
+msgstr ""
+
+msgid "fps.green"
+msgstr ""
+
+msgid "fps.head_bob"
+msgstr ""
+
+msgid "fps.head_bob_help"
+msgstr ""
+
+msgid "fps.high_contrast"
+msgstr ""
+
+msgid "fps.high_contrast_help"
+msgstr ""
+
+msgid "fps.hint_click"
+msgstr ""
+
+msgid "fps.hint_keys"
+msgstr ""
+
+msgid "fps.hint_more"
+msgstr ""
+
+msgid "fps.hint_weapons"
+msgstr ""
+
+msgid "fps.inventory"
+msgstr ""
+
+msgid "fps.inventory_emptied"
+msgstr ""
+
+msgid "fps.inventory_empty"
+msgstr ""
+
+msgid "fps.inventory_title"
+msgid_plural "fps.inventory_title"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "fps.invert_y"
+msgstr ""
+
+msgid "fps.key_automap"
+msgstr ""
+
+msgid "fps.key_back"
+msgstr ""
+
+msgid "fps.key_find"
+msgstr ""
+
+msgid "fps.key_fire"
+msgstr ""
+
+msgid "fps.key_forward"
+msgstr ""
+
+msgid "fps.key_inventory"
+msgstr ""
+
+msgid "fps.key_leave"
+msgstr ""
+
+msgid "fps.key_parent"
+msgstr ""
+
+msgid "fps.key_pick_up"
+msgstr ""
+
+msgid "fps.key_strafe_left"
+msgstr ""
+
+msgid "fps.key_strafe_right"
+msgstr ""
+
+msgid "fps.key_teleport"
+msgstr ""
+
+msgid "fps.key_turn_left"
+msgstr ""
+
+msgid "fps.key_turn_right"
+msgstr ""
+
+msgid "fps.key_use"
+msgstr ""
+
+msgid "fps.keys"
+msgstr ""
+
+msgid "fps.keys_help"
+msgstr ""
+
+msgid "fps.large"
+msgstr ""
+
+msgid "fps.let_go"
+msgstr ""
+
+msgid "fps.level"
+msgstr ""
+
+msgid "fps.loading"
+msgstr ""
+
+msgid "fps.locked"
+msgstr ""
+
+msgid "fps.medium"
+msgstr ""
+
+msgid "fps.mouse_speed"
+msgstr ""
+
+msgid "fps.mouse_speed_help"
+msgstr ""
+
+msgid "fps.no_matches"
+msgstr ""
+
+msgid "fps.nothing_to_pick_up"
+msgstr ""
+
+msgid "fps.opening"
+msgstr ""
+
+msgid "fps.picked_up"
+msgid_plural "fps.picked_up"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "fps.pixels"
+msgstr ""
+
+msgid "fps.pixels_coarse"
+msgstr ""
+
+msgid "fps.pixels_fine"
+msgstr ""
+
+msgid "fps.pixels_help"
+msgstr ""
+
+msgid "fps.small"
+msgstr ""
+
+msgid "fps.tagged"
+msgstr ""
+
+msgid "fps.teleport_to_item"
+msgstr ""
+
+msgid "fps.teleporters"
+msgstr ""
+
+msgid "fps.top_level"
+msgstr ""
+
+msgid "fps.type_to_filter"
+msgstr ""
+
+msgid "fps.visited"
+msgstr ""
+
+msgid "fps.weapon_beam"
+msgstr ""
+
+msgid "fps.weapon_beam_help"
+msgstr ""
+
+msgid "fps.weapon_grabber"
+msgstr ""
+
+msgid "fps.weapon_grabber_help"
+msgstr ""
+
+msgid "fps.weapon_hand"
+msgstr ""
+
+msgid "fps.weapon_hand_help"
+msgstr ""
+
+msgid "fps.weapon_selector"
+msgstr ""
+
+msgid "fps.weapon_selector_help"
+msgstr ""
+
+msgid "fps.weapon_taken"
+msgstr ""
+
+msgid "fps.white"
+msgstr ""
+
+msgid "fps.wing_range"
+msgstr ""
+
+msgid "fps.yellow"
+msgstr ""
+
+msgid "fps.zone_archives"
+msgstr ""
+
+msgid "fps.zone_audio"
+msgstr ""
+
+msgid "fps.zone_code"
+msgstr ""
+
+msgid "fps.zone_documents"
+msgstr ""
+
+msgid "fps.zone_images"
+msgstr ""
+
+msgid "fps.zone_other"
+msgstr ""
+
+msgid "fps.zone_programs"
+msgstr ""
+
+msgid "fps.zone_sign"
+msgstr ""
+
+msgid "fps.zone_videos"
+msgstr ""
+
+msgid "jobs.done"
+msgstr ""
+
+msgid "jobs.finished"
+msgstr ""
+
+msgid "jobs.move_down"
+msgstr ""
+
+msgid "jobs.move_up"
+msgstr ""
+
+msgid "jobs.remove_finished"
+msgstr ""
+
+msgid "jobs.running_waiting"
+msgstr ""
+
+msgid "jobs.show_all_tip"
+msgstr ""
+
+msgid "jobs.title"
+msgstr ""
+
+msgid "library.more_items"
+msgid_plural "library.more_items"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "library.selected_below"
+msgid_plural "library.selected_below"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "library.unreadable"
+msgstr ""
+
+msgid "list.archive_cannot_read"
+msgstr ""
+
+msgid "list.bytes"
+msgstr ""
+
+msgid "list.cannot_create"
+msgstr ""
+
+msgid "list.cannot_rename"
+msgstr ""
+
+msgid "list.cannot_rename_already_exists"
+msgstr ""
+
+msgid "list.cannot_start_reading_folder"
+msgstr ""
+
+msgid "list.changes_do_not_show"
+msgstr ""
+
+msgid "list.changes_folders_do_not"
+msgstr ""
+
+msgid "list.compare"
+msgstr ""
+
+msgid "list.compare_bar"
+msgstr ""
+
+msgid "list.compare_chip_tip"
+msgstr ""
+
+msgid "list.compare_column"
+msgstr ""
+
+msgid "list.compare_contents"
+msgstr ""
+
+msgid "list.compare_end"
+msgstr ""
+
+msgid "list.compare_hide_same"
+msgstr ""
+
+msgid "list.compare_same_contents"
+msgstr ""
+
+msgid "list.compare_stop_contents"
+msgstr ""
+
+msgid "list.date_deleted"
+msgstr ""
+
+msgid "list.different"
+msgstr ""
+
+msgid "list.dimensions"
+msgstr ""
+
+msgid "list.do_not_have_permission"
+msgstr ""
+
+msgid "list.duration"
+msgstr ""
+
+msgid "list.earlier_month"
+msgstr ""
+
+msgid "list.earlier_week"
+msgstr ""
+
+msgid "list.earlier_year"
+msgstr ""
+
+msgid "list.empty"
+msgstr ""
+
+msgid "list.file_contents"
+msgstr ""
+
+msgid "list.file_suffix"
+msgstr ""
+
+msgid "list.folder"
+msgstr ""
+
+msgid "list.folder_cannot_read"
+msgstr ""
+
+msgid "list.folder_does_not_exist"
+msgstr ""
+
+msgid "list.free"
+msgstr ""
+
+msgid "list.last_month"
+msgstr ""
+
+msgid "list.last_week"
+msgstr ""
+
+msgid "list.link_target_does_not"
+msgstr ""
+
+msgid "list.loading_suffix"
+msgstr ""
+
+msgid "list.long_time_ago"
+msgstr ""
+
+msgid "list.mark_different"
+msgstr ""
+
+msgid "list.mark_newer"
+msgstr ""
+
+msgid "list.mark_older"
+msgstr ""
+
+msgid "list.mark_only_here"
+msgstr ""
+
+msgid "list.mark_same"
+msgstr ""
+
+msgid "list.match"
+msgstr ""
+
+msgid "list.new_text_document_txt"
+msgstr ""
+
+msgid "list.newer"
+msgstr ""
+
+msgid "list.no_items_match_filter"
+msgstr ""
+
+msgid "list.no_more_differences"
+msgstr ""
+
+msgid "list.no_results_try_shorter"
+msgstr ""
+
+msgid "list.no_tags"
+msgstr ""
+
+msgid "list.older"
+msgstr ""
+
+msgid "list.only_here"
+msgstr ""
+
+msgid "list.original_location"
+msgstr ""
+
+msgid "list.reading_folder_stopped_unexpectedly"
+msgstr ""
+
+msgid "list.search_not_on_server"
+msgstr ""
+
+msgid "list.searching"
+msgstr ""
+
+msgid "list.selected"
+msgstr ""
+
+msgid "list.size_gigantic"
+msgstr ""
+
+msgid "list.size_huge"
+msgstr ""
+
+msgid "list.size_large"
+msgstr ""
+
+msgid "list.size_medium"
+msgstr ""
+
+msgid "list.size_small"
+msgstr ""
+
+msgid "list.size_tiny"
+msgstr ""
+
+msgid "list.status"
+msgstr ""
+
+msgid "list.status_cloud_folders"
+msgstr ""
+
+msgid "list.trash_cannot_read"
+msgstr ""
+
+msgid "metro.denied"
+msgstr ""
+
+msgid "metro.departures"
+msgstr ""
+
+msgid "metro.foreign"
+msgstr ""
+
+msgid "metro.link"
+msgstr ""
+
+msgid "metro.more"
+msgid_plural "metro.more"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "metro.you"
+msgstr ""
+
+msgid "nav.cannot_read_folder"
+msgstr ""
+
+msgid "nav.clipboard_holds_no_path"
+msgstr ""
+
+msgid "nav.more_paths_new_tabs"
+msgid_plural "nav.more_paths_new_tabs"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "nav.more_paths_not_found"
+msgid_plural "nav.more_paths_not_found"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "nav.no_other_folders_visited"
+msgstr ""
+
+msgid "nav.no_subfolders"
+msgstr ""
+
+msgid "nav.not_reachable_right_now"
+msgstr ""
+
+msgid "nav.path_invalid"
+msgstr ""
+
+msgid "nav.path_not_found"
+msgstr ""
+
+msgid "nav.path_unusable"
+msgstr ""
+
+msgid "nav.reading_subfolders"
+msgstr ""
+
+msgid "nav.type_path_e_g"
+msgstr ""
+
+msgid "nav.undo_restores_pasted"
+msgstr ""
+
+msgid "nav.up_parent_folder"
+msgstr ""
+
+msgid "nav.variable_replaced"
+msgstr ""
+
+msgid "network.cannot_connect"
+msgstr ""
+
+msgid "network.cannot_disconnect"
+msgstr ""
+
+#. TRANSLATORS: the number 1234.5 written with your language's thousands separator and decimal mark (German: 1.234,5).
+msgid "number.marks"
+msgstr ""
+
+msgid "openwith.cannot_open"
+msgstr ""
+
+msgid "openwith.looking_applications"
+msgstr ""
+
+msgid "openwith.title"
+msgstr ""
+
+msgid "ops.about_left"
+msgstr ""
+
+msgid "ops.all_file_operations_done"
+msgstr ""
+
+msgid "ops.all_remaining_conflicts"
+msgstr ""
+
+msgid "ops.already_exists"
+msgstr ""
+
+msgid "ops.both"
+msgstr ""
+
+msgid "ops.browse"
+msgstr ""
+
+msgid "ops.bytes"
+msgstr ""
+
+msgid "ops.cancel_all"
+msgstr ""
+
+msgid "ops.cannot_compare"
+msgstr ""
+
+msgid "ops.cannot_copy_move_folder"
+msgstr ""
+
+msgid "ops.cannot_copy_move_root"
+msgstr ""
+
+msgid "ops.cannot_start_operation"
+msgstr ""
+
+msgid "ops.cannot_undone"
+msgstr ""
+
+msgid "ops.choose_folder"
+msgstr ""
+
+msgid "ops.compare_both_files_byte"
+msgstr ""
+
+msgid "ops.compare_contents"
+msgstr ""
+
+msgid "ops.comparing"
+msgstr ""
+
+msgid "ops.comparison_failed"
+msgstr ""
+
+msgid "ops.compressed_into"
+msgstr ""
+
+msgid "ops.compressing_into"
+msgstr ""
+
+msgid "ops.copied"
+msgstr ""
+
+msgid "ops.copied_but_source_not"
+msgstr ""
+
+msgid "ops.copy_all_errors"
+msgstr ""
+
+msgid "ops.copy_errors_clipboard"
+msgstr ""
+
+msgid "ops.copy_name"
+msgstr ""
+
+msgid "ops.copy_to"
+msgstr ""
+
+msgid "ops.copy_to_x"
+msgstr ""
+
+msgid "ops.copying"
+msgstr ""
+
+msgid "ops.could_not_redo"
+msgstr ""
+
+msgid "ops.could_not_redo_items"
+msgid_plural "ops.could_not_redo_items"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "ops.could_not_undo"
+msgstr ""
+
+msgid "ops.could_not_undo_items"
+msgid_plural "ops.could_not_undo_items"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "ops.counting_items"
+msgstr ""
+
+msgid "ops.create_link"
+msgstr ""
+
+msgid "ops.created_links"
+msgstr ""
+
+msgid "ops.creating_links"
+msgstr ""
+
+msgid "ops.delete_item_permanently"
+msgstr ""
+
+msgid "ops.delete_items"
+msgid_plural "ops.delete_items"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "ops.delete_these_items_permanently"
+msgid_plural "ops.delete_these_items_permanently"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "ops.deleted"
+msgstr ""
+
+msgid "ops.deleting"
+msgstr ""
+
+msgid "ops.different_content"
+msgstr ""
+
+msgid "ops.done_in"
+msgstr ""
+
+msgid "ops.emptied"
+msgstr ""
+
+msgid "ops.empty"
+msgstr ""
+
+msgid "ops.empty_confirm"
+msgstr ""
+
+msgid "ops.emptying"
+msgstr ""
+
+msgid "ops.existing"
+msgstr ""
+
+msgid "ops.extract"
+msgstr ""
+
+msgid "ops.extract_to"
+msgstr ""
+
+msgid "ops.extracted"
+msgstr ""
+
+msgid "ops.extracting"
+msgstr ""
+
+msgid "ops.file_folder_have_same"
+msgstr ""
+
+msgid "ops.file_operations"
+msgstr ""
+
+msgid "ops.file_operations_finished_errors"
+msgid_plural "ops.file_operations_finished_errors"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "ops.from_to"
+msgstr ""
+
+msgid "ops.held"
+msgstr ""
+
+msgid "ops.hidden_go_on_menu"
+msgstr ""
+
+msgid "ops.hidden_go_on_status"
+msgstr ""
+
+msgid "ops.hidden_goes_on_menu"
+msgstr ""
+
+msgid "ops.hidden_goes_on_status"
+msgstr ""
+
+msgid "ops.hide_list"
+msgstr ""
+
+msgid "ops.hide_operation_goes"
+msgstr ""
+
+msgid "ops.hide_operations"
+msgstr ""
+
+msgid "ops.hide_operations_go"
+msgstr ""
+
+msgid "ops.hold_tip"
+msgstr ""
+
+msgid "ops.identical_content"
+msgstr ""
+
+msgid "ops.in"
+msgstr ""
+
+msgid "ops.in_x"
+msgstr ""
+
+msgid "ops.items"
+msgid_plural "ops.items"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "ops.items_failed"
+msgid_plural "ops.items_failed"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "ops.jobs_waiting"
+msgid_plural "ops.jobs_waiting"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "ops.keep_both"
+msgstr ""
+
+msgid "ops.keep_existing_file_do"
+msgstr ""
+
+msgid "ops.keep_existing_file_save"
+msgstr ""
+
+msgid "ops.kind_copy"
+msgstr ""
+
+msgid "ops.kind_delete"
+msgstr ""
+
+msgid "ops.kind_hard_links"
+msgstr ""
+
+msgid "ops.kind_move"
+msgstr ""
+
+msgid "ops.kind_rename"
+msgstr ""
+
+msgid "ops.kind_saved_search"
+msgstr ""
+
+msgid "ops.kind_tags"
+msgstr ""
+
+msgid "ops.larger"
+msgstr ""
+
+msgid "ops.link_symlink_junction_skipped"
+msgstr ""
+
+msgid "ops.more"
+msgstr ""
+
+msgid "ops.more_copy_shows_all"
+msgstr ""
+
+msgid "ops.move"
+msgstr ""
+
+msgid "ops.move_to"
+msgstr ""
+
+msgid "ops.move_to_x"
+msgstr ""
+
+msgid "ops.moved"
+msgstr ""
+
+msgid "ops.moved_trash"
+msgstr ""
+
+msgid "ops.moving"
+msgstr ""
+
+msgid "ops.moving_trash"
+msgstr ""
+
+msgid "ops.n_waiting"
+msgid_plural "ops.n_waiting"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "ops.newer"
+msgstr ""
+
+msgid "ops.no_file_operations"
+msgstr ""
+
+msgid "ops.no_target_folder"
+msgstr ""
+
+msgid "ops.not_trash"
+msgstr ""
+
+msgid "ops.operation_crashed"
+msgstr ""
+
+msgid "ops.operations_percent"
+msgstr ""
+
+msgid "ops.original_name_taken"
+msgstr ""
+
+msgid "ops.overwrite_existing_file"
+msgstr ""
+
+msgid "ops.pause"
+msgstr ""
+
+msgid "ops.pause_all"
+msgstr ""
+
+msgid "ops.paused"
+msgstr ""
+
+msgid "ops.permanently_delete"
+msgstr ""
+
+msgid "ops.permanently_delete_items"
+msgid_plural "ops.permanently_delete_items"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "ops.redone"
+msgstr ""
+
+msgid "ops.remove_finished"
+msgstr ""
+
+msgid "ops.remove_list"
+msgstr ""
+
+msgid "ops.replace"
+msgstr ""
+
+msgid "ops.restored_items"
+msgstr ""
+
+msgid "ops.restoring_items"
+msgstr ""
+
+msgid "ops.resume"
+msgstr ""
+
+msgid "ops.resume_all"
+msgstr ""
+
+msgid "ops.show_list"
+msgstr ""
+
+msgid "ops.show_operations"
+msgstr ""
+
+msgid "ops.skip"
+msgstr ""
+
+msgid "ops.source_target_same_item"
+msgstr ""
+
+msgid "ops.special_file_pipe_socket"
+msgstr ""
+
+msgid "ops.start_now"
+msgstr ""
+
+msgid "ops.start_now_tip"
+msgstr ""
+
+msgid "ops.still_exists_after_moving"
+msgstr ""
+
+msgid "ops.stop_operation_what_done"
+msgstr ""
+
+msgid "ops.target_folder"
+msgstr ""
+
+msgid "ops.target_folder_created_if"
+msgstr ""
+
+msgid "ops.target_folder_not_found"
+msgstr ""
+
+msgid "ops.undo_copy"
+msgstr ""
+
+msgid "ops.undo_delete"
+msgstr ""
+
+msgid "ops.undo_hard_links"
+msgstr ""
+
+msgid "ops.undo_move"
+msgstr ""
+
+msgid "ops.undo_operation"
+msgstr ""
+
+msgid "ops.undo_rename"
+msgstr ""
+
+msgid "ops.undo_saved_search"
+msgstr ""
+
+msgid "ops.undo_tags"
+msgstr ""
+
+msgid "ops.undone"
+msgstr ""
+
+msgid "ops.wait_decision"
+msgid_plural "ops.wait_decision"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "ops.waiting"
+msgstr ""
+
+msgid "ops.waiting_decision"
+msgstr ""
+
+msgid "ops.waiting_for"
+msgstr ""
+
+msgid "palette.custom_command"
+msgstr ""
+
+msgid "palette.enter_opens"
+msgstr ""
+
+msgid "palette.go_tab_folder_command"
+msgstr ""
+
+msgid "palette.nothing_found"
+msgstr ""
+
+msgid "palette.recent"
+msgstr ""
+
+msgid "palette.recent_file"
+msgstr ""
+
+msgid "palette.recently_opened_files_type"
+msgstr ""
+
+msgid "palette.tab"
+msgstr ""
+
+msgid "palette.type_command_e_g"
+msgstr ""
+
+msgid "palette.words_compare_files"
+msgstr ""
+
+msgid "plat.archive_hint"
+msgstr ""
+
+msgid "plat.back_to_part"
+msgstr ""
+
+msgid "plat.backpack_emptied"
+msgstr ""
+
+msgid "plat.backpack_empty"
+msgstr ""
+
+msgid "plat.backpack_title"
+msgid_plural "plat.backpack_title"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.cannot_drop_here"
+msgstr ""
+
+msgid "plat.carried"
+msgstr ""
+
+msgid "plat.cleanup_help"
+msgstr ""
+
+msgid "plat.critter_hint"
+msgstr ""
+
+msgid "plat.drop_copy"
+msgstr ""
+
+msgid "plat.drop_move"
+msgstr ""
+
+msgid "plat.dropped_copy"
+msgid_plural "plat.dropped_copy"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.dropped_into_copy"
+msgid_plural "plat.dropped_into_copy"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.dropped_into_move"
+msgid_plural "plat.dropped_into_move"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.dropped_move"
+msgid_plural "plat.dropped_move"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.empty_level"
+msgstr ""
+
+msgid "plat.end_of_level"
+msgstr ""
+
+msgid "plat.enter_with"
+msgstr ""
+
+msgid "plat.fanned_out"
+msgid_plural "plat.fanned_out"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.fast_travel"
+msgstr ""
+
+msgid "plat.file_hint"
+msgstr ""
+
+msgid "plat.free"
+msgstr ""
+
+msgid "plat.gate_hint"
+msgstr ""
+
+msgid "plat.high_contrast"
+msgstr ""
+
+msgid "plat.high_contrast_help"
+msgstr ""
+
+msgid "plat.hint_act"
+msgstr ""
+
+msgid "plat.hint_click"
+msgstr ""
+
+msgid "plat.hint_more"
+msgstr ""
+
+msgid "plat.hint_move"
+msgstr ""
+
+msgid "plat.house_behind"
+msgstr ""
+
+msgid "plat.house_hint"
+msgstr ""
+
+msgid "plat.house_hint_drop"
+msgstr ""
+
+msgid "plat.key_backpack"
+msgstr ""
+
+msgid "plat.key_discard"
+msgstr ""
+
+msgid "plat.key_drop"
+msgstr ""
+
+msgid "plat.key_enter"
+msgstr ""
+
+msgid "plat.key_find"
+msgstr ""
+
+msgid "plat.key_interact"
+msgstr ""
+
+msgid "plat.key_jump"
+msgstr ""
+
+msgid "plat.key_leave"
+msgstr ""
+
+msgid "plat.key_left"
+msgstr ""
+
+msgid "plat.key_map"
+msgstr ""
+
+msgid "plat.key_overview"
+msgstr ""
+
+msgid "plat.key_parent"
+msgstr ""
+
+msgid "plat.key_pick_up"
+msgstr ""
+
+msgid "plat.key_right"
+msgstr ""
+
+msgid "plat.key_tag"
+msgstr ""
+
+msgid "plat.key_travel"
+msgstr ""
+
+msgid "plat.keys"
+msgstr ""
+
+msgid "plat.keys_help"
+msgstr ""
+
+msgid "plat.let_go"
+msgstr ""
+
+msgid "plat.loading"
+msgstr ""
+
+msgid "plat.locked_gate"
+msgstr ""
+
+msgid "plat.locked_level"
+msgstr ""
+
+msgid "plat.loop_portal"
+msgstr ""
+
+msgid "plat.no_house_here"
+msgstr ""
+
+msgid "plat.no_matches"
+msgstr ""
+
+msgid "plat.no_trash_here"
+msgstr ""
+
+msgid "plat.nothing_here"
+msgstr ""
+
+msgid "plat.nothing_to_pick_up"
+msgstr ""
+
+msgid "plat.nothing_to_tag"
+msgstr ""
+
+msgid "plat.nothing_to_throw_away"
+msgstr ""
+
+msgid "plat.on_to"
+msgstr ""
+
+msgid "plat.opening"
+msgstr ""
+
+msgid "plat.overview"
+msgstr ""
+
+msgid "plat.overview_part"
+msgstr ""
+
+msgid "plat.part_of"
+msgstr ""
+
+msgid "plat.picked_up"
+msgid_plural "plat.picked_up"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.pixels"
+msgstr ""
+
+msgid "plat.pixels_help"
+msgstr ""
+
+msgid "plat.pixels_large"
+msgstr ""
+
+msgid "plat.pixels_medium"
+msgstr ""
+
+msgid "plat.pixels_small"
+msgstr ""
+
+msgid "plat.sign_no_date"
+msgstr ""
+
+msgid "plat.sign_no_extension"
+msgstr ""
+
+msgid "plat.size_below"
+msgstr ""
+
+msgid "plat.size_from"
+msgstr ""
+
+msgid "plat.size_legend"
+msgstr ""
+
+msgid "plat.stack_detail"
+msgid_plural "plat.stack_detail"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.stack_hint"
+msgstr ""
+
+msgid "plat.tagged"
+msgstr ""
+
+msgid "plat.throw_away"
+msgstr ""
+
+msgid "plat.thrown_away"
+msgid_plural "plat.thrown_away"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.too_large_for_trash"
+msgstr ""
+
+msgid "plat.top_level"
+msgstr ""
+
+msgid "plat.top_level_short"
+msgstr ""
+
+msgid "plat.trash_ask"
+msgid_plural "plat.trash_ask"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.trash_ask_more"
+msgid_plural "plat.trash_ask_more"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.trash_ask_text"
+msgstr ""
+
+msgid "plat.type_to_filter"
+msgstr ""
+
+msgid "plat.typed"
+msgstr ""
+
+msgid "plat.typed_none"
+msgstr ""
+
+msgid "plat.undo_with"
+msgstr ""
+
+msgid "plat.up_to"
+msgstr ""
+
+msgid "plat.warp_to"
+msgstr ""
+
+msgid "plat.way_hint"
+msgstr ""
+
+msgid "plat.world_map"
+msgstr ""
+
+msgid "platform.already_exists_move_away"
+msgstr ""
+
+msgid "platform.clipboard_no_answer"
+msgstr ""
+
+msgid "platform.company"
+msgstr ""
+
+msgid "platform.context_menu_unavailable"
+msgstr ""
+
+msgid "platform.copyright"
+msgstr ""
+
+msgid "platform.desktop_entry_no_command"
+msgstr ""
+
+msgid "platform.device_not_found"
+msgstr ""
+
+msgid "platform.download_no_output"
+msgstr ""
+
+msgid "platform.download_program_failed"
+msgstr ""
+
+msgid "platform.drag_running"
+msgstr ""
+
+msgid "platform.drive_use_close_files"
+msgstr ""
+
+msgid "platform.dropped_file_unreadable"
+msgstr ""
+
+msgid "platform.dropped_files_cannot_written"
+msgstr ""
+
+msgid "platform.dropped_files_gone"
+msgstr ""
+
+msgid "platform.dropped_files_write_crashed"
+msgstr ""
+
+msgid "platform.file_description"
+msgstr ""
+
+msgid "platform.file_does_not_exist"
+msgstr ""
+
+msgid "platform.file_version"
+msgstr ""
+
+msgid "platform.full_control"
+msgstr ""
+
+msgid "platform.gb_volume"
+msgstr ""
+
+msgid "platform.http_status"
+msgstr ""
+
+msgid "platform.https_only"
+msgstr ""
+
+msgid "platform.mb_volume"
+msgstr ""
+
+msgid "platform.modify"
+msgstr ""
+
+msgid "platform.mount_failed"
+msgstr ""
+
+msgid "platform.no_application_opens_type"
+msgstr ""
+
+msgid "platform.no_curl_wget"
+msgstr ""
+
+msgid "platform.no_file_manager_hand_off"
+msgstr ""
+
+msgid "platform.no_items"
+msgstr ""
+
+msgid "platform.no_open_with_dialog"
+msgstr ""
+
+msgid "platform.no_ssh_agent"
+msgstr ""
+
+msgid "platform.no_terminal_emulator"
+msgstr ""
+
+msgid "platform.no_unix_permissions"
+msgstr ""
+
+msgid "platform.not_a_drive"
+msgstr ""
+
+msgid "platform.not_found_trash"
+msgstr ""
+
+msgid "platform.nothing_to_drag"
+msgstr ""
+
+msgid "platform.open_filemar"
+msgstr ""
+
+msgid "platform.original_location_taken"
+msgstr ""
+
+msgid "platform.pasted_files_cannot_written"
+msgstr ""
+
+msgid "platform.product"
+msgstr ""
+
+msgid "platform.product_version"
+msgstr ""
+
+msgid "platform.read_execute"
+msgstr ""
+
+msgid "platform.server_does_not_answer"
+msgstr ""
+
+msgid "platform.share_has_no_local"
+msgstr ""
+
+msgid "platform.special"
+msgstr ""
+
+msgid "platform.system_menu_cannot_shown"
+msgstr ""
+
+msgid "platform.system_reconnects_network"
+msgstr ""
+
+msgid "platform.systems_opener_ended_error"
+msgstr ""
+
+msgid "platform.tray_icon_cannot_created"
+msgstr ""
+
+msgid "platform.tray_thread_ended"
+msgstr ""
+
+msgid "platform.windows_creates_symbolic_links"
+msgstr ""
+
+msgid "platform.wrong_user_name_password"
+msgstr ""
+
+msgid "prefs.add_command"
+msgstr ""
+
+msgid "prefs.add_folders_files_add"
+msgstr ""
+
+msgid "prefs.add_label"
+msgstr ""
+
+msgid "prefs.add_shell"
+msgstr ""
+
+msgid "prefs.address_bar"
+msgstr ""
+
+msgid "prefs.all_filemar_windows"
+msgstr ""
+
+msgid "prefs.all_selected_items"
+msgstr ""
+
+msgid "prefs.all_them_list_already"
+msgstr ""
+
+msgid "prefs.already_used"
+msgstr ""
+
+msgid "prefs.alternating_rows_help"
+msgstr ""
+
+msgid "prefs.appearance"
+msgstr ""
+
+msgid "prefs.applies_to"
+msgstr ""
+
+msgid "prefs.arguments"
+msgstr ""
+
+msgid "prefs.ask_before_closing_three"
+msgstr ""
+
+msgid "prefs.at_left_end"
+msgstr ""
+
+msgid "prefs.at_right_end"
+msgstr ""
+
+msgid "prefs.automatic_fewer_frames_without"
+msgstr ""
+
+msgid "prefs.autostart"
+msgstr ""
+
+msgid "prefs.back_up_settings"
+msgstr ""
+
+msgid "prefs.breadcrumbs_folder_menus"
+msgstr ""
+
+msgid "prefs.build"
+msgstr ""
+
+msgid "prefs.cards_disappear_help"
+msgstr ""
+
+msgid "prefs.changes_take_effect_immediately"
+msgstr ""
+
+msgid "prefs.check_now"
+msgstr ""
+
+msgid "prefs.check_updates_automatically"
+msgstr ""
+
+msgid "prefs.checking"
+msgstr ""
+
+msgid "prefs.chrono_strftime_codes_y"
+msgstr ""
+
+msgid "prefs.click_address_types_path"
+msgstr ""
+
+msgid "prefs.click_press_new_keys"
+msgstr ""
+
+msgid "prefs.click_shortcut_change_then"
+msgstr ""
+
+msgid "prefs.close_dialogs_menus_search"
+msgstr ""
+
+msgid "prefs.close_other_tabs_close"
+msgstr ""
+
+msgid "prefs.close_tab_shell_open"
+msgstr ""
+
+msgid "prefs.closes_tabs_well"
+msgstr ""
+
+msgid "prefs.closing_last_window_leaves"
+msgstr ""
+
+msgid "prefs.cloud"
+msgstr ""
+
+msgid "prefs.cloud_navigation_pane"
+msgstr ""
+
+msgid "prefs.cloud_nothing_found"
+msgstr ""
+
+msgid "prefs.cloud_show_in_pane"
+msgstr ""
+
+msgid "prefs.cloud_supported_clients"
+msgstr ""
+
+msgid "prefs.colors"
+msgstr ""
+
+msgid "prefs.columns_details_view"
+msgstr ""
+
+msgid "prefs.confirm_delete_permanently"
+msgstr ""
+
+msgid "prefs.copy_filemar_was_installed"
+msgstr ""
+
+msgid "prefs.copy_selection_without_one"
+msgstr ""
+
+msgid "prefs.could_not_change_autostart"
+msgstr ""
+
+msgid "prefs.could_not_change_folder"
+msgstr ""
+
+msgid "prefs.ctrl_c_shell"
+msgstr ""
+
+msgid "prefs.current_folder"
+msgstr ""
+
+msgid "prefs.current_tab"
+msgstr ""
+
+msgid "prefs.date_format"
+msgstr ""
+
+msgid "prefs.dates_times"
+msgstr ""
+
+msgid "prefs.default_view"
+msgstr ""
+
+msgid "prefs.default_view_help"
+msgstr ""
+
+msgid "prefs.delete_group"
+msgstr ""
+
+msgid "prefs.download_progress_mb"
+msgstr ""
+
+msgid "prefs.downloading_filemar"
+msgstr ""
+
+msgid "prefs.e_g_code_full"
+msgstr ""
+
+msgid "prefs.e_g_jpg_png"
+msgstr ""
+
+msgid "prefs.e_g_open_vs"
+msgstr ""
+
+msgid "prefs.entries_added"
+msgstr ""
+
+msgid "prefs.entries_added_were_list"
+msgstr ""
+
+msgid "prefs.entries_saved"
+msgstr ""
+
+msgid "prefs.example"
+msgstr ""
+
+msgid "prefs.expert"
+msgstr ""
+
+msgid "prefs.export_dialog"
+msgstr ""
+
+msgid "prefs.exports_theme_shortcuts_favorites"
+msgstr ""
+
+msgid "prefs.fast_lightweight_file_manager"
+msgstr ""
+
+msgid "prefs.file_dialog_could_not"
+msgstr ""
+
+msgid "prefs.file_types"
+msgstr ""
+
+msgid "prefs.filemar_available"
+msgstr ""
+
+msgid "prefs.filemar_keeps_itself"
+msgstr ""
+
+msgid "prefs.filemar_looks_new_versions"
+msgstr ""
+
+msgid "prefs.filemar_not_checked_updates"
+msgstr ""
+
+msgid "prefs.filemar_ready_installed"
+msgstr ""
+
+msgid "prefs.filemar_up_date"
+msgstr ""
+
+msgid "prefs.files"
+msgstr ""
+
+msgid "prefs.files_folders"
+msgstr ""
+
+msgid "prefs.find_settings"
+msgstr ""
+
+msgid "prefs.first_selected_item_folder"
+msgstr ""
+
+msgid "prefs.folder_placement"
+msgstr ""
+
+msgid "prefs.folder_placement_help"
+msgstr ""
+
+msgid "prefs.folders_drives_open_filemar"
+msgstr ""
+
+msgid "prefs.forget_views_folders"
+msgid_plural "prefs.forget_views_folders"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "prefs.full_screen_f11_shift"
+msgstr ""
+
+msgid "prefs.general"
+msgstr ""
+
+msgid "prefs.group_by_details_view"
+msgstr ""
+
+msgid "prefs.groups_of_window"
+msgstr ""
+
+msgid "prefs.hide_card_finished_file"
+msgstr ""
+
+msgid "prefs.import"
+msgstr ""
+
+msgid "prefs.import_dialog"
+msgstr ""
+
+msgid "prefs.import_export"
+msgstr ""
+
+msgid "prefs.import_system"
+msgstr ""
+
+msgid "prefs.import_system_adds_folders"
+msgstr ""
+
+msgid "prefs.installed"
+msgstr ""
+
+msgid "prefs.instances"
+msgstr ""
+
+msgid "prefs.items"
+msgstr ""
+
+msgid "prefs.keep_running_background"
+msgstr ""
+
+msgid "prefs.keywords_background"
+msgstr ""
+
+msgid "prefs.keywords_folder_apps"
+msgstr ""
+
+msgid "prefs.language"
+msgstr ""
+
+msgid "prefs.language_filemar"
+msgstr ""
+
+msgid "prefs.last_checked"
+msgstr ""
+
+msgid "prefs.letters_digits_shift_alone"
+msgstr ""
+
+msgid "prefs.long_paths_shortened_middle"
+msgstr ""
+
+msgid "prefs.looking_installed_shells"
+msgstr ""
+
+msgid "prefs.looking_programs"
+msgstr ""
+
+msgid "prefs.looking_updates"
+msgstr ""
+
+msgid "prefs.menu_bar"
+msgstr ""
+
+msgid "prefs.middle_click"
+msgstr ""
+
+msgid "prefs.most_folders_help"
+msgstr ""
+
+msgid "prefs.most_folders_remembered"
+msgstr ""
+
+msgid "prefs.motion_rendering"
+msgstr ""
+
+msgid "prefs.move_between_panes_dialogs"
+msgstr ""
+
+msgid "prefs.move_to_window"
+msgstr ""
+
+msgid "prefs.name_always_shown"
+msgstr ""
+
+msgid "prefs.name_first_selected_item"
+msgstr ""
+
+msgid "prefs.name_without_extension"
+msgstr ""
+
+msgid "prefs.navigation_pane_sections"
+msgstr ""
+
+msgid "prefs.new_command"
+msgstr ""
+
+msgid "prefs.new_group"
+msgstr ""
+
+msgid "prefs.new_group_without_tabs"
+msgstr ""
+
+msgid "prefs.new_tab_open_new"
+msgstr ""
+
+msgid "prefs.next_current_tab"
+msgstr ""
+
+msgid "prefs.no_custom_commands_yet"
+msgstr ""
+
+msgid "prefs.no_favorites"
+msgstr ""
+
+msgid "prefs.no_paths_found"
+msgstr ""
+
+msgid "prefs.no_program_yet"
+msgstr ""
+
+msgid "prefs.no_saved_searches"
+msgstr ""
+
+msgid "prefs.no_settings_match"
+msgstr ""
+
+msgid "prefs.no_tab_groups_yet"
+msgstr ""
+
+msgid "prefs.no_tabs"
+msgstr ""
+
+msgid "prefs.not_settings_file_filemar"
+msgstr ""
+
+msgid "prefs.open_context_menu"
+msgstr ""
+
+msgid "prefs.open_download_page"
+msgstr ""
+
+msgid "prefs.open_folders_filemar"
+msgstr ""
+
+msgid "prefs.open_new_tabs"
+msgstr ""
+
+msgid "prefs.open_settings_folder"
+msgstr ""
+
+msgid "prefs.open_with_folders"
+msgstr ""
+
+msgid "prefs.open_with_folders_help"
+msgstr ""
+
+msgid "prefs.opened_button_shell_strip"
+msgstr ""
+
+msgid "prefs.opened_by_key_and_button"
+msgstr ""
+
+msgid "prefs.other_keys"
+msgstr ""
+
+msgid "prefs.other_program"
+msgstr ""
+
+msgid "prefs.otherwise_alt_f10_shows"
+msgstr ""
+
+msgid "prefs.otherwise_every_start_runs"
+msgstr ""
+
+msgid "prefs.own_shells"
+msgstr ""
+
+msgid "prefs.own_shells_help"
+msgstr ""
+
+msgid "prefs.panes"
+msgstr ""
+
+msgid "prefs.path_as_text"
+msgstr ""
+
+msgid "prefs.paths_need_no_quotes"
+msgstr ""
+
+msgid "prefs.pattern"
+msgstr ""
+
+msgid "prefs.pattern_not_valid_iso"
+msgstr ""
+
+msgid "prefs.pdf_office_documents_mail"
+msgstr ""
+
+msgid "prefs.place"
+msgstr ""
+
+msgid "prefs.placeholders"
+msgstr ""
+
+msgid "prefs.plain_text_file_one"
+msgstr ""
+
+msgid "prefs.platform"
+msgstr ""
+
+msgid "prefs.press_keys"
+msgstr ""
+
+msgid "prefs.program"
+msgstr ""
+
+msgid "prefs.programs_scripts_selection_current"
+msgstr ""
+
+msgid "prefs.reduce_motion"
+msgstr ""
+
+msgid "prefs.released"
+msgstr ""
+
+msgid "prefs.remove"
+msgstr ""
+
+msgid "prefs.remove_saved_search"
+msgstr ""
+
+msgid "prefs.remove_shortcut"
+msgstr ""
+
+msgid "prefs.removed"
+msgstr ""
+
+msgid "prefs.removes_group"
+msgstr ""
+
+msgid "prefs.renderer"
+msgstr ""
+
+msgid "prefs.replace_all_current_settings"
+msgstr ""
+
+msgid "prefs.replace_settings"
+msgstr ""
+
+msgid "prefs.reset_all_shortcuts"
+msgstr ""
+
+msgid "prefs.reset_no_shortcut"
+msgstr ""
+
+msgid "prefs.reset_to"
+msgstr ""
+
+msgid "prefs.restart_filemar_now"
+msgstr ""
+
+msgid "prefs.restore_open_windows_tabs"
+msgstr ""
+
+msgid "prefs.right_click_section_header"
+msgstr ""
+
+msgid "prefs.row_suffix"
+msgstr ""
+
+msgid "prefs.rows_per_mouse_wheel"
+msgstr ""
+
+msgid "prefs.rows_suffix"
+msgstr ""
+
+msgid "prefs.rsync"
+msgstr ""
+
+msgid "prefs.rsync_get_linux"
+msgstr ""
+
+msgid "prefs.rsync_get_windows"
+msgstr ""
+
+msgid "prefs.rsync_no_pairs"
+msgstr ""
+
+msgid "prefs.rsync_pairs"
+msgstr ""
+
+msgid "prefs.rsync_program"
+msgstr ""
+
+msgid "prefs.rsync_program_help"
+msgstr ""
+
+msgid "prefs.rsync_program_placeholder"
+msgstr ""
+
+msgid "prefs.saved"
+msgstr ""
+
+msgid "prefs.saved_searches_help"
+msgstr ""
+
+msgid "prefs.scroll_speed"
+msgstr ""
+
+msgid "prefs.search_box"
+msgstr ""
+
+msgid "prefs.search_subfolders_too"
+msgstr ""
+
+msgid "prefs.searches_without_name"
+msgstr ""
+
+msgid "prefs.settings"
+msgstr ""
+
+msgid "prefs.settings_folder"
+msgstr ""
+
+msgid "prefs.settings_use_now_previous"
+msgstr ""
+
+msgid "prefs.shells_beside_list"
+msgstr ""
+
+msgid "prefs.show_address_as"
+msgstr ""
+
+msgid "prefs.show_button_command_bar"
+msgstr ""
+
+msgid "prefs.show_context_menu"
+msgstr ""
+
+msgid "prefs.show_full_path_tab"
+msgstr ""
+
+msgid "prefs.show_navigation_pane"
+msgstr ""
+
+msgid "prefs.show_search_results_in"
+msgstr ""
+
+msgid "prefs.show_seconds"
+msgstr ""
+
+msgid "prefs.show_tab_bar_full"
+msgstr ""
+
+msgid "prefs.single_instance_further_starts"
+msgstr ""
+
+msgid "prefs.size_large_icons"
+msgstr ""
+
+msgid "prefs.skip_version"
+msgstr ""
+
+msgid "prefs.skips_animations_such_tabs"
+msgstr ""
+
+msgid "prefs.sort_direction"
+msgstr ""
+
+msgid "prefs.sorting"
+msgstr ""
+
+msgid "prefs.special_views"
+msgstr ""
+
+msgid "prefs.start_filemar_when_sign"
+msgstr ""
+
+msgid "prefs.start_once_per_selected"
+msgstr ""
+
+msgid "prefs.startup_background"
+msgstr ""
+
+msgid "prefs.status_shown_only_cloud"
+msgstr ""
+
+msgid "prefs.subfolders_button_switches"
+msgstr ""
+
+msgid "prefs.tab_groups"
+msgstr ""
+
+msgid "prefs.tabs_stay_open"
+msgstr ""
+
+msgid "prefs.tags_without_name"
+msgstr ""
+
+msgid "prefs.this_window"
+msgstr ""
+
+msgid "prefs.trash_never_asks"
+msgstr ""
+
+msgid "prefs.try_again"
+msgstr ""
+
+msgid "prefs.type_name_jumps_matching"
+msgstr ""
+
+msgid "prefs.update_check_times_help"
+msgstr ""
+
+msgid "prefs.update_now"
+msgstr ""
+
+msgid "prefs.update_sources"
+msgstr ""
+
+msgid "prefs.updates"
+msgstr ""
+
+msgid "prefs.use_here_instead"
+msgstr ""
+
+msgid "prefs.use_menu_bar_keyboard"
+msgstr ""
+
+msgid "prefs.use_system_setting"
+msgstr ""
+
+msgid "prefs.use_windows_previews_preview"
+msgstr ""
+
+msgid "prefs.version"
+msgstr ""
+
+msgid "prefs.version_cannot_read"
+msgstr ""
+
+msgid "prefs.views_per_folder"
+msgstr ""
+
+msgid "prefs.waiting_file_operations_finish"
+msgstr ""
+
+msgid "prefs.windows_tabs"
+msgstr ""
+
+msgid "prefs.windows_tabs_come_back"
+msgstr ""
+
+msgid "prefs.working_folder"
+msgstr ""
+
+msgid "preview.archive_item"
+msgstr ""
+
+msgid "preview.binary_file"
+msgstr ""
+
+msgid "preview.cannot_read_folder"
+msgstr ""
+
+msgid "preview.cannot_read_zip_file"
+msgstr ""
+
+msgid "preview.folders_files"
+msgstr ""
+
+msgid "preview.no_preview_available"
+msgstr ""
+
+msgid "preview.nothing_selected"
+msgstr ""
+
+msgid "preview.only_beginning_file_shown"
+msgstr ""
+
+msgid "preview.pixels"
+msgstr ""
+
+msgid "preview.rows_columns"
+msgstr ""
+
+msgid "preview.select_file_preview"
+msgstr ""
+
+msgid "preview.server_file_too_large"
+msgstr ""
+
+msgid "preview.server_folder"
+msgstr ""
+
+msgid "preview.zip_file_files_unpacked"
+msgstr ""
+
+msgid "props.access"
+msgstr ""
+
+msgid "props.accessed"
+msgstr ""
+
+msgid "props.calculate"
+msgstr ""
+
+msgid "props.cannot_change_permissions"
+msgstr ""
+
+msgid "props.capacity"
+msgstr ""
+
+msgid "props.changed"
+msgstr ""
+
+msgid "props.contains"
+msgstr ""
+
+msgid "props.copy_hash"
+msgstr ""
+
+msgid "props.counting_suffix"
+msgstr ""
+
+msgid "props.created"
+msgstr ""
+
+msgid "props.denied"
+msgstr ""
+
+msgid "props.deny"
+msgstr ""
+
+msgid "props.execute"
+msgstr ""
+
+msgid "props.files"
+msgid_plural "props.files"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "props.folders"
+msgid_plural "props.folders"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "props.free_space"
+msgstr ""
+
+msgid "props.hash"
+msgstr ""
+
+msgid "props.hashes_differ"
+msgstr ""
+
+msgid "props.hashes_match"
+msgstr ""
+
+msgid "props.hidden"
+msgstr ""
+
+msgid "props.inherited"
+msgstr ""
+
+msgid "props.link"
+msgstr ""
+
+msgid "props.link_target"
+msgstr ""
+
+msgid "props.location"
+msgstr ""
+
+msgid "props.modified"
+msgstr ""
+
+msgid "props.next"
+msgstr ""
+
+msgid "props.not_signed"
+msgstr ""
+
+msgid "props.not_valid"
+msgstr ""
+
+msgid "props.others"
+msgstr ""
+
+msgid "props.owner"
+msgstr ""
+
+msgid "props.paste_hash_compare"
+msgstr ""
+
+msgid "props.path"
+msgstr ""
+
+msgid "props.permissions"
+msgstr ""
+
+msgid "props.previous"
+msgstr ""
+
+msgid "props.read_only"
+msgstr ""
+
+msgid "props.signature"
+msgstr ""
+
+msgid "props.size_bytes"
+msgstr ""
+
+msgid "props.size_disk"
+msgstr ""
+
+msgid "props.summary"
+msgstr ""
+
+msgid "props.used_space"
+msgstr ""
+
+msgid "props.valid"
+msgstr ""
+
+msgid "props.valid_signed"
+msgstr ""
+
+msgid "remote.address_not_resolved"
+msgstr ""
+
+msgid "remote.agent_answer_too_long"
+msgstr ""
+
+msgid "remote.delete_no_trash"
+msgstr ""
+
+msgid "remote.folder_link_skipped"
+msgstr ""
+
+msgid "remote.host_key_changed"
+msgstr ""
+
+msgid "remote.needs_password"
+msgstr ""
+
+msgid "remote.no_trash"
+msgstr ""
+
+msgid "remote.not_now"
+msgstr ""
+
+msgid "remote.server_no_answer"
+msgstr ""
+
+msgid "remote.unknown_host_key"
+msgstr ""
+
+msgid "remote.upload"
+msgstr ""
+
+msgid "remote.upload_changed"
+msgstr ""
+
+msgid "remote.upload_changed_text"
+msgstr ""
+
+msgid "remote.wrong_password"
+msgstr ""
+
+msgid "rename.apply_to"
+msgstr ""
+
+msgid "rename.button"
+msgid_plural "rename.button"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "rename.case"
+msgstr ""
+
+msgid "rename.counter"
+msgstr ""
+
+msgid "rename.current_name"
+msgstr ""
+
+msgid "rename.digits"
+msgstr ""
+
+msgid "rename.duplicate_name"
+msgstr ""
+
+msgid "rename.e_g_holiday"
+msgstr ""
+
+msgid "rename.e_g_img"
+msgstr ""
+
+msgid "rename.empty_name"
+msgstr ""
+
+msgid "rename.find"
+msgstr ""
+
+msgid "rename.invalid_characters"
+msgstr ""
+
+msgid "rename.invalid_regular_expression"
+msgstr ""
+
+msgid "rename.left_as"
+msgstr ""
+
+msgid "rename.lowercase"
+msgstr ""
+
+msgid "rename.match_case"
+msgstr ""
+
+msgid "rename.name_extension"
+msgstr ""
+
+msgid "rename.new_name"
+msgstr ""
+
+msgid "rename.no_name_changes_yet"
+msgstr ""
+
+msgid "rename.problems_skipped"
+msgstr ""
+
+msgid "rename.regular_expression"
+msgstr ""
+
+msgid "rename.renaming"
+msgstr ""
+
+msgid "rename.replace_all_matches"
+msgstr ""
+
+msgid "rename.replace_groups_hint"
+msgstr ""
+
+msgid "rename.replace_with"
+msgstr ""
+
+msgid "rename.reserved_name"
+msgstr ""
+
+msgid "rename.start_at"
+msgstr ""
+
+msgid "rename.title"
+msgstr ""
+
+msgid "rename.title_case"
+msgstr ""
+
+msgid "rename.unchanged"
+msgstr ""
+
+msgid "rename.uppercase"
+msgstr ""
+
+msgid "rename.will_renamed"
+msgstr ""
+
+msgid "saved_search.and"
+msgstr ""
+
+msgid "saved_search.any_time"
+msgstr ""
+
+msgid "saved_search.at_least"
+msgstr ""
+
+msgid "saved_search.at_most"
+msgstr ""
+
+msgid "saved_search.between"
+msgstr ""
+
+msgid "saved_search.content"
+msgstr ""
+
+msgid "saved_search.content_placeholder"
+msgstr ""
+
+msgid "saved_search.date_invalid"
+msgstr ""
+
+msgid "saved_search.days"
+msgstr ""
+
+msgid "saved_search.default_name"
+msgstr ""
+
+msgid "saved_search.deleted"
+msgstr ""
+
+msgid "saved_search.edit_title"
+msgstr ""
+
+msgid "saved_search.file_types"
+msgstr ""
+
+msgid "saved_search.folder"
+msgstr ""
+
+msgid "saved_search.folder_needed"
+msgstr ""
+
+msgid "saved_search.folder_not_found"
+msgstr ""
+
+msgid "saved_search.gone"
+msgstr ""
+
+msgid "saved_search.kind"
+msgstr ""
+
+msgid "saved_search.kind_any"
+msgstr ""
+
+msgid "saved_search.modified"
+msgstr ""
+
+msgid "saved_search.months"
+msgstr ""
+
+msgid "saved_search.name_contains"
+msgstr ""
+
+msgid "saved_search.name_pattern_placeholder"
+msgstr ""
+
+msgid "saved_search.name_taken"
+msgstr ""
+
+msgid "saved_search.new_title"
+msgstr ""
+
+msgid "saved_search.no_results"
+msgstr ""
+
+msgid "saved_search.older_than"
+msgstr ""
+
+msgid "saved_search.save"
+msgstr ""
+
+msgid "saved_search.size"
+msgstr ""
+
+msgid "saved_search.size_invalid"
+msgstr ""
+
+msgid "saved_search.size_range"
+msgstr ""
+
+msgid "saved_search.weeks"
+msgstr ""
+
+msgid "saved_search.within"
+msgstr ""
+
+msgid "saved_search.years"
+msgstr ""
+
+msgid "scape.fsn_hint"
+msgstr ""
+
+msgid "scape.hint"
+msgstr ""
+
+msgid "scape.more_not_shown"
+msgid_plural "scape.more_not_shown"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "scape.not_read"
+msgstr ""
+
+msgid "scape.parent_folder"
+msgstr ""
+
+msgid "scape.size_at_least"
+msgstr ""
+
+msgid "scape.size_in_all"
+msgstr ""
+
+msgid "select.deselect"
+msgstr ""
+
+msgid "select.items_match"
+msgid_plural "select.items_match"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "select.names_matching"
+msgstr ""
+
+msgid "select.no_item_folder_matches"
+msgstr ""
+
+msgid "select.select"
+msgstr ""
+
+msgid "select.select_pattern"
+msgstr ""
+
+msgid "select.separate_several_patterns_stands"
+msgstr ""
+
+msgid "sessions.add_window"
+msgstr ""
+
+msgid "sessions.closes_windows_tabs_they"
+msgstr ""
+
+msgid "sessions.e_g_project_x"
+msgstr ""
+
+msgid "sessions.no_saved_tab_sessions"
+msgstr ""
+
+msgid "sessions.replace_tabs"
+msgstr ""
+
+msgid "sessions.replacing_also_closes_pinned"
+msgstr ""
+
+msgid "sessions.replacing_also_ends_running"
+msgstr ""
+
+msgid "sessions.replacing_closes_pinned_ends_shells"
+msgstr ""
+
+msgid "sessions.save_current_tabs_here"
+msgstr ""
+
+msgid "sessions.save_tabs_window"
+msgstr ""
+
+msgid "sessions.saved"
+msgstr ""
+
+msgid "sessions.session_name_exists_will"
+msgstr ""
+
+msgid "sessions.tab_sessions"
+msgstr ""
+
+msgid "shelf.added_n"
+msgid_plural "shelf.added_n"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "shelf.all_here"
+msgstr ""
+
+msgid "shelf.already_n"
+msgid_plural "shelf.already_n"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "shelf.clear"
+msgstr ""
+
+msgid "shelf.copy_here_n"
+msgstr ""
+
+msgid "shelf.drag_all_tip"
+msgstr ""
+
+msgid "shelf.drop_label"
+msgstr ""
+
+msgid "shelf.empty"
+msgstr ""
+
+msgid "shelf.empty_hint"
+msgstr ""
+
+msgid "shelf.missing_n"
+msgid_plural "shelf.missing_n"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "shelf.missing_tip"
+msgstr ""
+
+msgid "shelf.move_here_n"
+msgstr ""
+
+msgid "shelf.n_items"
+msgid_plural "shelf.n_items"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "shelf.no_target"
+msgstr ""
+
+msgid "shelf.nothing"
+msgstr ""
+
+msgid "shelf.pin"
+msgstr ""
+
+msgid "shelf.remove_missing"
+msgstr ""
+
+msgid "shelf.remove_tip"
+msgstr ""
+
+msgid "shelf.target"
+msgstr ""
+
+msgid "shelf.title"
+msgstr ""
+
+msgid "shelf.unpin"
+msgstr ""
+
+msgid "sidebar.cloud"
+msgstr ""
+
+msgid "sidebar.collapse"
+msgstr ""
+
+msgid "sidebar.disconnected"
+msgstr ""
+
+msgid "sidebar.drives"
+msgstr ""
+
+msgid "sidebar.expand"
+msgstr ""
+
+msgid "sidebar.hide"
+msgstr ""
+
+msgid "sidebar.manage"
+msgstr ""
+
+msgid "sidebar.more"
+msgstr ""
+
+msgid "sidebar.network"
+msgstr ""
+
+msgid "sidebar.no_favorites"
+msgstr ""
+
+msgid "sidebar.not_reachable"
+msgstr ""
+
+msgid "sidebar.quick_access"
+msgstr ""
+
+msgid "sidebar.sections"
+msgstr ""
+
+msgid "space.files"
+msgid_plural "space.files"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "space.more_items"
+msgid_plural "space.more_items"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "space.share_of"
+msgstr ""
+
+msgid "split.clear_filter"
+msgstr ""
+
+msgid "split.filter"
+msgstr ""
+
+msgid "split.quick_filters"
+msgstr ""
+
+msgid "split.search"
+msgstr ""
+
+msgid "tabs.add_tab_group"
+msgstr ""
+
+msgid "tabs.collapse_group"
+msgstr ""
+
+msgid "tabs.color"
+msgstr ""
+
+msgid "tabs.create_group"
+msgstr ""
+
+msgid "tabs.e_g_work"
+msgstr ""
+
+msgid "tabs.expand_group"
+msgstr ""
+
+msgid "tabs.group_tab_count"
+msgid_plural "tabs.group_tab_count"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "tabs.move_group_left"
+msgstr ""
+
+msgid "tabs.move_group_right"
+msgstr ""
+
+msgid "tabs.move_group_window"
+msgstr ""
+
+msgid "tabs.move_tab_window"
+msgstr ""
+
+msgid "tabs.name_new_group"
+msgstr ""
+
+msgid "tabs.new_tab_group"
+msgstr ""
+
+msgid "tabs.open_tab_group"
+msgstr ""
+
+msgid "tabs.remove_group"
+msgstr ""
+
+msgid "tabs.rename_group"
+msgstr ""
+
+msgid "tabs.separate_split"
+msgstr ""
+
+msgid "tabs.split_with_tab"
+msgstr ""
+
+msgid "tabs.unnamed_group"
+msgstr ""
+
+msgid "tabs.unpin_tab"
+msgstr ""
+
+msgid "tags.could_not_tag"
+msgstr ""
+
+msgid "tags.could_not_tag_items"
+msgid_plural "tags.could_not_tag_items"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "tags.create_tag"
+msgstr ""
+
+msgid "tags.delete_tag"
+msgstr ""
+
+msgid "tags.delete_tag_explained"
+msgstr ""
+
+msgid "tags.delete_tag_menu"
+msgstr ""
+
+msgid "tags.delete_tag_question"
+msgstr ""
+
+msgid "tags.e_g_project"
+msgstr ""
+
+msgid "tags.edit_tag"
+msgstr ""
+
+msgid "tags.edit_tag_menu"
+msgstr ""
+
+msgid "tags.index_cannot_saved"
+msgstr ""
+
+msgid "tags.name_comma"
+msgstr ""
+
+msgid "tags.name_empty"
+msgstr ""
+
+msgid "tags.name_long"
+msgstr ""
+
+msgid "tags.name_taken"
+msgstr ""
+
+msgid "tags.new_tag"
+msgstr ""
+
+msgid "tags.not_supported"
+msgstr ""
+
+msgid "tags.page_help"
+msgstr ""
+
+msgid "terminal.below_list_right_click"
+msgstr ""
+
+msgid "terminal.beside_list_right_click"
+msgstr ""
+
+msgid "terminal.cannot_start_another_user"
+msgstr ""
+
+msgid "terminal.console_unusable"
+msgstr ""
+
+msgid "terminal.could_not_read_shells"
+msgstr ""
+
+msgid "terminal.could_not_start"
+msgstr ""
+
+msgid "terminal.hide_shells"
+msgstr ""
+
+msgid "terminal.new_shell_right_click"
+msgstr ""
+
+msgid "terminal.no_shell_found"
+msgstr ""
+
+msgid "theme.cyberpunk_dark"
+msgstr ""
+
+msgid "theme.dark"
+msgstr ""
+
+msgid "theme.graphite_dark"
+msgstr ""
+
+msgid "theme.light"
+msgstr ""
+
+msgid "theme.miami_dark"
+msgstr ""
+
+msgid "theme.midnight_dark"
+msgstr ""
+
+msgid "theme.neon_dark"
+msgstr ""
+
+msgid "theme.sage_light"
+msgstr ""
+
+msgid "theme.sand_light"
+msgstr ""
+
+msgid "theme.slate_dark"
+msgstr ""
+
+msgid "theme.use_system_setting"
+msgstr ""
+
+msgid "timeline.cut_hidden"
+msgid_plural "timeline.cut_hidden"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "timeline.cut_taller"
+msgstr ""
+
+msgid "timeline.empty_days"
+msgid_plural "timeline.empty_days"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "timeline.empty_hours"
+msgid_plural "timeline.empty_hours"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "timeline.empty_months"
+msgid_plural "timeline.empty_months"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "timeline.empty_years"
+msgid_plural "timeline.empty_years"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "timeline.status_days"
+msgstr ""
+
+msgid "timeline.status_hours"
+msgstr ""
+
+msgid "timeline.status_months"
+msgstr ""
+
+msgid "timeline.status_years"
+msgstr ""
+
+msgid "toolbar.filter_folder"
+msgstr ""
+
+msgid "toolbar.forget_folder_view"
+msgstr ""
+
+msgid "toolbar.group_wheel_next"
+msgstr ""
+
+msgid "toolbar.new_folder_text_document"
+msgstr ""
+
+msgid "toolbar.save_folder_view_changes"
+msgstr ""
+
+msgid "toolbar.settings"
+msgstr ""
+
+msgid "toolbar.shell_menu_new_shell"
+msgstr ""
+
+msgid "toolbar.show_hidden_items"
+msgstr ""
+
+msgid "toolbar.show_hide_shell"
+msgstr ""
+
+msgid "toolbar.sort"
+msgstr ""
+
+msgid "toolbar.sort_wheel_next"
+msgstr ""
+
+msgid "toolbar.view_wheel_next"
+msgstr ""
+
+msgid "update.download_failed"
+msgstr ""
+
+msgid "update.download_larger_than_announced"
+msgstr ""
+
+msgid "update.downloaded_package_damaged_has"
+msgstr ""
+
+msgid "update.downloading"
+msgstr ""
+
+msgid "update.downloading_percent"
+msgstr ""
+
+msgid "update.invalid_version_release_notes"
+msgstr ""
+
+msgid "update.manifest_other_target"
+msgstr ""
+
+msgid "update.no_signing_key"
+msgstr ""
+
+msgid "update.no_update_source_could"
+msgstr ""
+
+msgid "update.no_write_permission_program"
+msgstr ""
+
+msgid "update.package_cut_off"
+msgstr ""
+
+msgid "update.package_damaged"
+msgstr ""
+
+msgid "update.package_does_not_contain"
+msgstr ""
+
+msgid "update.program_package_does_not"
+msgstr ""
+
+msgid "update.release_notes_contain_no"
+msgstr ""
+
+msgid "update.release_notes_damaged"
+msgstr ""
+
+msgid "update.release_notes_do_not"
+msgstr ""
+
+msgid "update.restart_update"
+msgstr ""
+
+msgid "update.show_update_settings"
+msgstr ""
+
+msgid "update.source_still_not_answering"
+msgstr ""
+
+msgid "update.update_available"
+msgstr ""
+
+msgid "update.update_has_no_signature"
+msgstr ""
+
+msgid "update.update_not_signed_publisher"
+msgstr ""
+
+msgid "update.update_was_cancelled"
+msgstr ""
+
+msgid "update.update_was_changed_after"
+msgstr ""
+
+msgid "update.updates_only_downloaded_over"
+msgstr ""
+
+msgid "update.updates_signature_cannot_read"
+msgstr ""
+
+msgid "update.version_has_no_package"
+msgstr ""
+
+msgid "window.cannot_open_window"
+msgstr ""
+
+msgid "window.maximize"
+msgstr ""
+
+msgid "window.minimize"
+msgstr ""
+
+msgid "window.resize_window"
+msgstr ""
+
+msgid "window.restore_down"
+msgstr ""

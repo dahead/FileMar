@@ -1,0 +1,65 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+# 3rdparty/ holds outside code with its own workspaces (GPUI's crates: 3rdparty/GPUI/maynard).
+exclude = ["3rdparty"]
+# `cargo run` / `cargo build` without `-p` mean the app, not the filemar-i18n tool; `--workspace` covers every crate.
+default-members = ["crates/filemar"]
+
+[workspace.package]
+version = "0.1.13"
+edition = "2024"
+rust-version = "1.98"
+repository = "https://codeberg.org/dahead/FileMar"
+
+[workspace.dependencies]
+filemar-i18n = { path = "crates/filemar-i18n" }
+filemar-fs = { path = "crates/filemar-fs" }
+filemar-term = { path = "crates/filemar-term" }
+filemar-scenes = { path = "crates/filemar-scenes" }
+filemar-core = { path = "crates/filemar-core" }
+filemar-platform = { path = "crates/filemar-platform" }
+filemar-ui-base = { path = "crates/filemar-ui-base" }
+filemar-view = { path = "crates/filemar-view" }
+filemar-view-plat = { path = "crates/filemar-view-plat" }
+filemar-view-fps = { path = "crates/filemar-view-fps" }
+filemar-view-scape = { path = "crates/filemar-view-scape" }
+filemar-view-metro = { path = "crates/filemar-view-metro" }
+filemar-view-timeline = { path = "crates/filemar-view-timeline" }
+filemar-view-space = { path = "crates/filemar-view-space" }
+filemar-view-library = { path = "crates/filemar-view-library" }
+filemar-view-calendar = { path = "crates/filemar-view-calendar" }
+# GPUI (Zed's UI framework) as maynard, filemar's fork with Zed's history: its crates are copied unchanged into
+# 3rdparty/GPUI/maynard by scripts/sync-maynard.sh from a maynard commit; changes are made in maynard, then copied.
+gpui = { path = "3rdparty/GPUI/maynard/crates/gpui", default-features = false, features = ["wayland", "x11"] }
+gpui_platform = { path = "3rdparty/GPUI/maynard/crates/gpui_platform", default-features = false, features = ["wayland", "x11"] }
+mimalloc = "0.1"
+
+# Workspace lints; every crate opts in with `[lints] workspace = true`.
+[workspace.lints.rust]
+unreachable_pub = "warn"
+
+# Debug builds: filemar's own code fast to compile, the dependencies (GPUI, image decoders) optimized.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+# Our own builds and tests: thin LTO on every core, minutes instead of a single-core fat LTO.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 16
+# unwind, not abort: a panic in an icon/thumbnail decoder is caught on its worker (icons/worker.rs) instead of
+# ending the program.
+panic = "unwind"
+strip = true
+debug = false
+
+# Public releases only (`build.sh --dist`, `build.ps1 -Dist`, `deploy`, `release.sh`): whole-program fat LTO in one
+# codegen unit – the fastest binary, built on one core.
+[profile.dist]
+inherits = "release"
+lto = "fat"
+codegen-units = 1

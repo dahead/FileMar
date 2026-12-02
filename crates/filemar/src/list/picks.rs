@@ -1,0 +1,46 @@
+//! Opening what the shown view picked apart from the list's own selection ([`filemar_view::item_targets::Targets`] of
+//! [`TargetSource::View`]): a folder opens in the list, files with their default applications.
+
+use super::{FileList, ListEvent};
+use crate::list::view_states::ViewStates;
+use filemar_view::item_targets::{TargetSource, Targets};
+use gpui::Context;
+use std::path::PathBuf;
+
+impl FileList {
+    /// Opens the view's targets: one folder in the list, files with their default applications (many only after
+    /// [`ListEvent::ConfirmOpen`]).
+    pub(in crate::list) fn open_view_targets(
+        &mut self,
+        views: &mut ViewStates,
+        targets: Targets,
+        confirmed: bool,
+        cx: &mut Context<Self>,
+    ) {
+        debug_assert_eq!(targets.source, TargetSource::View);
+        if let [one] = &targets.items[..]
+            && one.folder
+        {
+            return self.navigate(views, one.path.clone(), cx);
+        }
+        let files: Vec<PathBuf> = targets.items.into_iter().filter(|t| !t.folder).map(|t| t.path).collect();
+        if files.is_empty() {
+            return;
+        }
+        if files.len() > super::actions::MAX_OPEN_AT_ONCE && !confirmed {
+            return cx.emit(ListEvent::ConfirmOpen(files.len()));
+        }
+        cx.emit(ListEvent::Opened(files.clone()));
+        self.open_files(files);
+    }
+
+    /// Open file location of the view's one target: its folder is shown with it selected.
+    pub(in crate::list) fn open_view_target_location(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) {
+        let targets = self.targets(views);
+        let [one] = &targets.items[..] else { return };
+        let (Some(folder), Some(name)) = (one.path.parent(), one.path.file_name()) else { return };
+        let name = name.to_string_lossy().into_owned();
+        self.navigate(views, folder.to_path_buf(), cx);
+        self.browsing.reselect(vec![name]);
+    }
+}

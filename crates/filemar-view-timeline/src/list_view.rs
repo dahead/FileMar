@@ -1,0 +1,133 @@
+//! The timeline behind [`ListView`]; when it is left, its folder scan keeps running and its towers stay.
+
+use super::Timeline;
+use filemar_core::settings::ModeId;
+use filemar_fs::listing::ItemIx;
+use filemar_ui_base::geom::V2;
+use filemar_view::view_cmd::{ViewCmd, ViewCmdSpec};
+use filemar_view::view_cx::{ViewMut, ViewRead};
+use filemar_view::view_link::ViewMsg;
+use filemar_view::view_roles::{DragOver, FrameInfo, KeyUse, ListChange, ViewTip};
+use filemar_view::view_roles::{
+    ItemTargets, ViewCommands, ViewDrop, ViewKeys, ViewLife, ViewPaint, ViewQueries, ViewRename,
+};
+use gpui::App;
+use gpui::{Bounds, Hitbox, KeyDownEvent, Modifiers, Pixels, SharedString, Window};
+use std::path::PathBuf;
+
+impl ViewPaint for Timeline {
+    fn paint(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        b: Bounds<Pixels>,
+        _: FrameInfo,
+        h: Hitbox,
+        w: &mut Window,
+        cx: &mut App,
+    ) {
+        self.paint_frame(vcx, b, h, w, cx);
+    }
+}
+
+impl ViewKeys for Timeline {
+    fn key_down(&mut self, vcx: &mut ViewMut<'_>, e: &KeyDownEvent, _: &mut Window, _: &mut App) -> KeyUse {
+        if self.key_pressed(vcx, &e.keystroke) { KeyUse::Used } else { KeyUse::ListKeys }
+    }
+
+    /// Alt went down or up while the list has the focus: the spotlight follows (also over an unfocused list, by the
+    /// next pointer move).
+    fn modifiers(&mut self, vcx: &mut ViewMut<'_>, mods: Modifiers, _: &mut App) {
+        self.alt(vcx, mods.alt);
+    }
+}
+
+impl ViewDrop for Timeline {
+    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[PathBuf], _: &mut App) -> DragOver {
+        let target = vcx.grid_drop_target(p, dragged, |vcx, p| self.row_under(vcx, p));
+        let row = vcx.core.viewport().drop_row();
+        self.note_drop(vcx, row);
+        DragOver { target, changed: false }
+    }
+}
+
+impl ViewCommands for Timeline {
+    /// The lane and cards scale.
+    fn zoom(&mut self, vcx: &mut ViewMut<'_>, larger: bool, cx: &mut App) -> bool {
+        self.zoom_step(vcx, larger, cx);
+        true
+    }
+
+    fn can_zoom(&self, _: &ViewRead<'_>, _: bool) -> Option<bool> {
+        Some(true)
+    }
+
+    /// Its toggle (a setting, flipped by the window) applies while it is shown.
+    fn command_state(&self, _: &ViewRead<'_>, cmd: ViewCmd) -> Option<bool> {
+        (cmd == VERTICAL).then_some(true)
+    }
+}
+
+impl ViewLife for Timeline {
+    fn on_change(&mut self, vcx: &mut ViewMut<'_>, change: &ListChange<'_>, cx: &mut App) {
+        match change {
+            ListChange::Leaving(_) => {}
+            ListChange::Applied(applied) => self.changes(vcx, applied, cx),
+            ListChange::FoldersChanged(_) => {}
+        }
+    }
+
+    fn enter(&mut self, _: &mut ViewMut<'_>, _: ModeId) {
+        self.entered();
+    }
+
+    fn receive(&mut self, vcx: &mut ViewMut<'_>, run: u64, msg: ViewMsg, _: &mut App) {
+        if let Ok(scan) = msg.downcast::<super::scan::Scanned>() {
+            let super::scan::Scanned { refresh, tree, names } = *scan;
+            self.set_folders(vcx, (run, refresh), tree, names);
+        }
+    }
+}
+
+impl ViewQueries for Timeline {
+    fn row_at(&self, vcx: &ViewRead<'_>, p: V2) -> Option<usize> {
+        self.row_under(vcx, p)
+    }
+
+    fn tip(&self, vcx: &ViewRead<'_>) -> Option<ViewTip> {
+        let (rect, key) = self.mark_tip(vcx)?;
+        Some(ViewTip { rect, id: ("timeline_tip", key as usize), text: SharedString::from(self.mark_tip_text()) })
+    }
+
+    fn item_tip(&self, vcx: &ViewRead<'_>, item: ItemIx) -> SharedString {
+        SharedString::from(self.tip_text(vcx, item))
+    }
+
+    fn status(&self, vcx: &ViewRead<'_>) -> Option<String> {
+        self.status_line(vcx)
+    }
+
+    /// The unit of the towers, once there are towers (the status line names it).
+    fn hash_status(&self, vcx: &ViewRead<'_>, mut h: &mut dyn std::hash::Hasher) {
+        std::hash::Hash::hash(&self.unit(vcx), &mut h);
+    }
+}
+
+impl ViewRename for Timeline {
+    fn rename_rect(
+        &self,
+        vcx: &ViewRead<'_>,
+        item: filemar_fs::listing::ItemIx,
+    ) -> Option<Option<filemar_ui_base::geom::Rect>> {
+        Some(self.field_rect(vcx, item, filemar_ui_base::theme::metrics::LIST_ROW_HEIGHT - 4.0))
+    }
+}
+
+impl ItemTargets for Timeline {}
+
+/// The vertical timeline (a setting the window flips).
+const VERTICAL: ViewCmd = ViewCmd::new("timeline_vertical");
+
+/// The timeline's commands.
+pub(super) const COMMANDS: &[ViewCmdSpec] =
+    &[ViewCmdSpec::new(VERTICAL, "TimelineVertical", filemar_i18n::tr_mark!("cmd.timeline_vertical"))
+        .toggles(filemar_view::setting_toggle!(super::PREFS, vertical))];

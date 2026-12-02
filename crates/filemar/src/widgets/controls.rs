@@ -1,0 +1,322 @@
+//! Small shared controls in the Fluent 2 look: toggle switch, radio button and radio group, group box (card),
+//! page list entry, link, small icon button, color swatch, progress bar, busy indicator, label column and help
+//! text. Stateless functions: the caller adds `on_click` and keeps the value.
+
+use super::focus::{Control, Kind, control};
+use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use gpui::{
+    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Rgba,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    relative,
+};
+use std::rc::Rc;
+
+/// Text color on an accent fill.
+pub(crate) fn on_accent(p: &Palette) -> Rgba {
+    if p.dark { gpui::black().into() } else { gpui::white().into() }
+}
+
+/// Error text (red that reads on light and dark backgrounds).
+pub(crate) fn error_color(p: &Palette) -> Rgba {
+    if p.dark { filemar_ui_base::theme::palettes::c(0xFF99A4) } else { filemar_ui_base::theme::palettes::c(0xC42B1C) }
+}
+
+/// Warning text.
+pub(crate) fn warn_color(p: &Palette) -> Rgba {
+    if p.dark { filemar_ui_base::theme::palettes::c(0xFCE100) } else { filemar_ui_base::theme::palettes::c(0x9D5D00) }
+}
+
+/// Success text ("the hashes match", valid signature).
+pub(crate) fn good_color(_: &Palette) -> Rgba {
+    filemar_ui_base::theme::palettes::c(0x3CA05A)
+}
+
+/// A radio button with its label; the caller adds `on_click`. A Tab stop that Space chooses.
+pub(crate) fn radio(id: impl Into<ElementId>, selected: bool, label: impl Into<SharedString>, p: &Palette) -> Control {
+    let ring = div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(18.0))
+        .rounded(px(9.0))
+        .border_1()
+        .border_color(if selected { p.accent } else { mix(p.divider, p.text, 0.35) })
+        .when(selected, |d| d.bg(p.accent).child(div().size(px(8.0)).rounded(px(4.0)).bg(on_accent(p))));
+    let id = id.into();
+    let inner = div()
+        .id(id.clone())
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .min_h(px(m::CONTROL_HEIGHT))
+        .child(ring)
+        .child(label.into());
+    control(id, inner, Kind::Toggle, p)
+}
+
+/// A row of radio buttons for `options`; `on_pick` gets the chosen value.
+pub(crate) fn radio_group<T: Copy + PartialEq + 'static>(
+    id: &str,
+    value: T,
+    options: &[(T, &str)],
+    p: &Palette,
+    on_pick: impl Fn(T, &mut Window, &mut App) + 'static,
+) -> Div {
+    let on_pick = Rc::new(on_pick);
+    let mut row = div().flex().flex_wrap().items_center().gap_x(px(16.0));
+    for (i, &(v, label)) in options.iter().enumerate() {
+        let on_pick = on_pick.clone();
+        let id = SharedString::from(format!("{id}-{i}"));
+        row =
+            row.child(radio(id, v == value, label.to_owned(), p).on_click(move |_, window, cx| on_pick(v, window, cx)));
+    }
+    row
+}
+
+/// A row of selectable chips: the chosen one is filled.
+pub(crate) fn chip_group<T: Copy + PartialEq + 'static>(
+    id: &str,
+    value: T,
+    options: &[(T, &str)],
+    p: &Palette,
+    on_pick: impl Fn(T, &mut Window, &mut App) + 'static,
+) -> Div {
+    let on_pick = Rc::new(on_pick);
+    let mut row = div().flex().flex_wrap().items_center().gap(px(4.0));
+    for (i, &(v, label)) in options.iter().enumerate() {
+        let on_pick = on_pick.clone();
+        let selected = v == value;
+        let chip_id = ElementId::from(SharedString::from(format!("{id}-{i}")));
+        let chip = div()
+            .id(chip_id.clone())
+            .flex()
+            .items_center()
+            .h(px(m::CONTROL_HEIGHT - 4.0))
+            .px(px(10.0))
+            .rounded(px(m::RADIUS_CONTROL as f32))
+            .border_1()
+            .border_color(if selected { p.accent } else { mix(p.divider, p.text, 0.12) })
+            .when(selected, |d| d.bg(mix(p.content, p.accent, 0.18)).font_weight(FontWeight::MEDIUM))
+            .when(!selected, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.06))))
+            .child(label.to_owned());
+        row = row.child(control(chip_id, chip, Kind::Toggle, p).on_click(move |_, window, cx| on_pick(v, window, cx)));
+    }
+    row
+}
+
+/// A group box: a card (Windows 11 settings) around related setting rows; the rows bring their own padding.
+pub(crate) fn group_box(p: &Palette) -> Div {
+    div().flex().flex_col().rounded(px(m::RADIUS_CONTROL as f32)).bg(p.content).border_1().border_color(p.divider)
+}
+
+/// A Fluent toggle switch with "On" / "Off" left of it; the caller adds `on_click`. A Tab stop that Space toggles.
+/// `enabled: false` dims it and takes no clicks.
+pub(crate) fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Palette) -> Control {
+    let knob_inset = (m::SWITCH_HEIGHT - m::SWITCH_KNOB) / 2.0 - 1.0;
+    let off_line = mix(p.divider, p.text, 0.55);
+    let (track, knob) = match (on, enabled) {
+        (true, true) => (p.accent, on_accent(p)),
+        (true, false) => (mix(p.layer, p.text, 0.25), p.layer),
+        (false, true) => (gpui::transparent_black().into(), p.text_secondary),
+        (false, false) => (gpui::transparent_black().into(), p.text_tertiary),
+    };
+    let knob = div()
+        .absolute()
+        .top(px(knob_inset))
+        .size(px(m::SWITCH_KNOB))
+        .rounded(px(m::SWITCH_KNOB / 2.0))
+        .bg(knob)
+        .when(on, |d| d.right(px(knob_inset)))
+        .when(!on, |d| d.left(px(knob_inset)));
+    let switch = div()
+        .relative()
+        .flex_none()
+        .w(px(m::SWITCH_WIDTH))
+        .h(px(m::SWITCH_HEIGHT))
+        .rounded(px(m::SWITCH_HEIGHT / 2.0))
+        .bg(track)
+        .border_1()
+        .border_color(if on && enabled {
+            p.accent
+        } else if enabled {
+            off_line
+        } else {
+            p.text_tertiary
+        })
+        .child(knob);
+    let id = id.into();
+    let state = if on { filemar_i18n::t("common.on") } else { filemar_i18n::t("common.off") };
+    let inner = div()
+        .id(id.clone())
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
+        .min_h(px(m::CONTROL_HEIGHT))
+        .text_color(if enabled { p.text } else { p.text_tertiary })
+        .child(state)
+        .child(switch);
+    let control = control(id, inner, Kind::Toggle, p);
+    if enabled { control } else { control.passive() }
+}
+
+/// An entry of a page list (Fluent navigation view): an icon, the label, a short accent pill on the selected page.
+pub(crate) fn nav_item(
+    id: impl Into<ElementId>,
+    icon: impl IntoElement,
+    label: impl Into<SharedString>,
+    selected: bool,
+    p: &Palette,
+) -> Control {
+    let id = id.into();
+    let inner = div()
+        .id(id.clone())
+        .relative()
+        .flex()
+        .items_center()
+        .gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
+        .h(px(m::MENU_ITEM_HEIGHT + 8.0))
+        .pl(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .text_color(if selected { p.text } else { p.text_secondary })
+        .when(selected, |d| {
+            d.bg(mix(p.layer, p.text, 0.07)).child(
+                div().absolute().left(px(0.0)).top(px(10.0)).w(px(3.0)).h(px(16.0)).rounded(px(2.0)).bg(p.accent),
+            )
+        })
+        .when(!selected, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.04))))
+        .active(|s| s.bg(mix(p.layer, p.text, 0.02)))
+        .child(icon)
+        .child(label.into());
+    control(id, inner, Kind::Button, p)
+}
+
+/// A text link (Undo, breadcrumb parts).
+pub(crate) fn link(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
+    let id = id.into();
+    let inner = div().id(id.clone()).text_color(p.accent).cursor_pointer().hover(|s| s.underline()).child(label.into());
+    control(id, inner, Kind::Button, p)
+}
+
+/// A small flat button with a glyph or short text (↑, ↓, ✕, ↺); the caller adds `on_click` and a tooltip.
+pub(crate) fn small_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    enabled: bool,
+    p: &Palette,
+) -> Control {
+    let id = id.into();
+    let inner = div()
+        .id(id.clone())
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .h(px(24.0))
+        .min_w(px(24.0))
+        .px(px(6.0))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .text_size(px(m::FONT_SMALL))
+        .when(enabled, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.08))).active(|s| s.bg(mix(p.layer, p.text, 0.04))))
+        .when(!enabled, |d| d.text_color(p.text_tertiary))
+        .child(label.into());
+    let button = control(id, inner, Kind::Button, p);
+    if enabled { button } else { button.passive() }
+}
+
+/// A round color swatch (group colors); `selected` draws a ring around it.
+pub(crate) fn swatch(id: impl Into<ElementId>, color: Rgba, size: f32, selected: bool, p: &Palette) -> Control {
+    let ring = size + 8.0;
+    let id = id.into();
+    let inner = div()
+        .id(id.clone())
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(ring))
+        .rounded(px(ring / 2.0))
+        .border_2()
+        .border_color(if selected { p.text } else { gpui::transparent_black().into() })
+        .hover(|s| s.border_color(p.text_tertiary))
+        .child(div().size(px(size)).rounded(px(size / 2.0)).bg(color));
+    control(id, inner, Kind::Toggle, p)
+}
+
+/// A determinate progress bar (`fraction` 0…1).
+pub(crate) fn progress_bar(fraction: f32, width: f32, p: &Palette) -> Div {
+    div()
+        .flex_none()
+        .w(px(width))
+        .h(px(4.0))
+        .rounded(px(2.0))
+        .bg(mix(p.layer, p.text, 0.15))
+        .child(div().h_full().rounded(px(2.0)).bg(p.accent).w(relative(fraction.clamp(0.0, 1.0))))
+}
+
+/// A calm indeterminate indicator (work of unknown length): a short segment sliding along a track. It only asks
+/// for frames while it is shown.
+pub(crate) fn busy_indicator(width: f32, p: &Palette) -> AnyElement {
+    let accent = p.accent;
+    let segment = width * 0.3;
+    div()
+        .flex_none()
+        .relative()
+        .w(px(width))
+        .h(px(4.0))
+        .rounded(px(2.0))
+        .overflow_hidden()
+        .bg(mix(p.layer, p.text, 0.15))
+        .child(filemar_ui_base::anim::looping(
+            div().absolute().top_0().h_full().w(px(segment)).rounded(px(2.0)).bg(accent),
+            m::BUSY_PERIOD,
+            move |d, t| d.left(px(-segment + (width + segment) * t)),
+        ))
+        .into_any_element()
+}
+
+/// A left-aligned label in a column of fixed width; a label that does not fit ends in "…" and shows itself in full
+/// as a tooltip.
+pub(crate) fn label_column(text: impl Into<SharedString>, width: f32) -> Stateful<Div> {
+    let text = text.into();
+    div()
+        .id(SharedString::from(format!("label:{text}")))
+        .flex_none()
+        .w(px(width))
+        .pr(px(8.0))
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_ellipsis()
+        .tooltip(super::Tooltip::if_truncated(text.clone(), width - 8.0, m::FONT_BODY))
+        .child(text)
+}
+
+/// Secondary text below a setting or field (wraps).
+pub(crate) fn help_text(text: impl Into<SharedString>, p: &Palette) -> Div {
+    div().text_size(px(m::FONT_SMALL)).text_color(p.text_secondary).child(text.into())
+}
+
+/// A dialog or page heading.
+pub(crate) fn heading(text: impl Into<SharedString>, size: f32) -> Div {
+    div()
+        .text_size(px(size))
+        .font_weight(FontWeight::SEMIBOLD)
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_ellipsis()
+        .child(text.into())
+}
+
+/// A horizontal divider line.
+pub(crate) fn separator(p: &Palette) -> Div {
+    div().h(px(1.0)).w_full().my(px(6.0)).bg(p.divider)
+}
+
+/// A push button that cannot be used now: no hover or press feedback, dimmed text. Give it a tooltip with the
+/// reason where one helps (Fluent: disable only together with the reason).
+pub(crate) fn disabled_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
+    let id = id.into();
+    let inner = super::button_base(id.clone(), label, p).bg(mix(p.layer, p.text, 0.02)).text_color(p.text_tertiary);
+    control(id, inner, Kind::Button, p).passive()
+}

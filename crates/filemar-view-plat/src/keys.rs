@@ -1,0 +1,86 @@
+//! Keys in the platformer view, from the settings' bindings (the arrow keys move as well, Up enters the house in
+//! front, Shift runs): moving and jumping last while held, the other actions happen once per press. A
+//! letter no action is bound to starts type-ahead: the character warps to the first item whose name starts with
+//! what was typed, and further letters within a second continue the name. Keys with Ctrl or Alt and unbound keys
+//! go on to the window, so its commands (Enter opens the selection, F2 renames, Delete, Ctrl+C, …) work here as in
+//! every view. An open panel takes the keys first.
+
+use super::act::Act;
+use super::{Overlay, Plat};
+use filemar_i18n::tf;
+use filemar_scenes::plat::Action;
+use filemar_view::view_cx::ViewMut;
+use filemar_view::view_parts::{Finder, Source};
+use gpui::App;
+use gpui::KeyDownEvent;
+
+impl Plat {
+    /// A key went down; returns whether the view took it.
+    pub(crate) fn key_pressed(&mut self, vcx: &mut ViewMut<'_>, e: &KeyDownEvent, cx: &mut App) -> bool {
+        let ks = &e.keystroke;
+        // A reload since the last frame: the level is rebuilt before a key acts on an item.
+        self.sync(vcx, cx);
+        if !matches!(self.screen.overlay, Overlay::None) {
+            let Some(act) = self.screen.panel_key(&vcx.read(), ks, cx) else { return false };
+            self.act(vcx, act, cx);
+            vcx.notify();
+            return true;
+        }
+        let m = ks.modifiers;
+        if m.control || m.platform || m.alt {
+            return false;
+        }
+        let text = ks.key_char.as_deref().filter(|t| !t.is_empty() && !t.chars().any(char::is_control));
+        let typing = self.player.typing(filemar_ui_base::anim::now());
+        let action = super::PREFS.get(&vcx.host().settings(cx).views).keys.action(&ks.key);
+        let typed = match (typing, text, action) {
+            (true, Some(text), _) => Some(text),
+            (false, _, None) => match text.filter(|t| t.chars().all(|c| c.is_alphanumeric())) {
+                Some(text) => Some(text),
+                None => return false,
+            },
+            _ => None,
+        };
+        if let Some(text) = typed {
+            // Type-ahead: warps to the first item whose name starts with what was typed (else contains it).
+            let (typed, hit) = self.player.type_ahead(&vcx.read(), text);
+            match hit {
+                Some(item) => {
+                    self.act(vcx, Act::WarpTo(item), cx);
+                    self.screen.toast(vcx, tf!("plat.typed", typed));
+                }
+                None => self.screen.toast(vcx, tf!("plat.typed_none", typed)),
+            }
+            vcx.notify();
+            return true;
+        }
+        let Some(action) = action else { return false };
+        if action.held() {
+            self.player.hold(action, e.is_held);
+            self.screen.moved_once = true;
+            vcx.notify();
+            return true;
+        }
+        if e.is_held || self.camera.transition.is_some() {
+            return true;
+        }
+        let act = match action {
+            Action::Interact => Act::Interact,
+            Action::Enter => Act::Enter,
+            Action::Tag => Act::Tag,
+            Action::PickUp => Act::PickUp { moving: m.shift },
+            Action::Drop => Act::Drop { moving: m.shift },
+            Action::Discard => Act::Discard,
+            Action::Map => Act::Open(Overlay::Map),
+            Action::Overview => Act::Open(Overlay::Overview),
+            Action::Backpack => Act::Open(Overlay::Backpack),
+            Action::Find => Act::Open(Overlay::List(Finder::new(Source::Items))),
+            Action::Travel => Act::Open(Overlay::List(Finder::new(Source::Places))),
+            Action::Parent => Act::Parent,
+            Action::Leave => Act::Leave,
+            Action::Left | Action::Right | Action::Jump => Act::None,
+        };
+        self.act(vcx, act, cx);
+        true
+    }
+}

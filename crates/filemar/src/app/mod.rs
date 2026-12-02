@@ -1,0 +1,192 @@
+//! The UI of one window: title bar with the tabs, navigation bar, the
+//! active tab's file list and the status bar. Shortcuts go through the command registry ([`keyboard`]); what a
+//! command does is in [`commands`]. State shared by all windows lives in the [`Shared`](crate::shared::Shared)
+//! global.
+
+mod actions;
+mod active_list;
+mod address;
+mod address_go;
+mod archive;
+mod bars;
+mod chips;
+mod chrome;
+mod clipboard;
+mod command_state;
+mod commands;
+mod compare;
+mod compare_bar;
+pub(crate) mod compare_files;
+mod compare_result_bar;
+mod compare_work;
+mod context_menu;
+mod delete;
+mod dialog;
+pub(crate) mod dnd;
+mod external;
+mod file_ops;
+mod filter_field;
+mod find_box;
+mod focus;
+mod frame;
+mod going;
+pub(crate) mod group_host;
+mod half_header;
+mod item_actions;
+mod items;
+mod keyboard;
+mod layout;
+mod list_glue;
+mod menu_bar;
+mod menu_extras;
+mod menu_request;
+mod menus;
+mod nav_bar;
+mod nav_pane;
+mod navigation;
+mod navigator;
+mod op_cards;
+mod ops_commands;
+mod ops_view;
+mod overlay;
+mod palette;
+mod part;
+pub(crate) mod parts;
+mod preview;
+mod remote_clip;
+mod remote_connect;
+mod remote_edit;
+mod saved_searches;
+mod search_ui;
+mod shelf;
+mod side_column;
+mod side_drag;
+mod side_empty;
+mod side_marks;
+mod side_panes;
+mod side_rename;
+mod side_row_menu;
+mod sidebar;
+mod sidebar_menu;
+mod split;
+mod split_drop;
+mod status_bar;
+mod store_notice;
+mod sync;
+mod tab_actions;
+mod tab_bar;
+mod tab_drag;
+mod tab_drag_out;
+mod tab_sessions;
+mod tab_views;
+mod tagging;
+mod terminal;
+mod terminal_actions;
+mod title_bar;
+mod tool_cycle;
+mod toolbar;
+mod transfer_to;
+mod trash;
+mod undo;
+mod update_host;
+mod view_host;
+pub(crate) mod views;
+mod volumes;
+mod window_link;
+mod window_ops;
+mod workspace;
+
+pub(crate) use remote_edit::ask_upload;
+
+use crate::shared::Shared;
+use filemar_core::session::WindowSession;
+use gpui::{BorrowAppContext as _, Context, FocusHandle, Focusable as _, Window};
+
+pub(crate) struct Root {
+    /// The window's session id and its subscriptions to the window (`window_link.rs`).
+    link: window_link::WindowLink,
+    /// The tabs with their lists and shells, the splitter, the lists' subscriptions (`workspace.rs`).
+    workspace: workspace::Workspace,
+    /// The frame, the menus, the status bar, the palette and the bars' cached views (`bars.rs`).
+    bars: bars::Bars,
+    focus: FocusHandle,
+    /// File operations of this window: cards, dialogs, undo stack, status message (`file_ops.rs`, `ops_commands.rs`).
+    transfers: file_ops::Transfers,
+    /// The navigation pane, the preview pane, the shelf and the right column (`side_panes.rs`).
+    panes: side_panes::SidePanes,
+    /// The open modal dialog (`dialog.rs`).
+    dialogs: dialog::DialogHost,
+    /// Handing items to other programs, comparing, searching and filtering (`actions.rs`).
+    actions: actions::Actions,
+    /// The navigation bar (`navigator.rs`).
+    navigator: navigator::Navigator,
+}
+
+impl Root {
+    pub(crate) fn new(
+        session: WindowSession,
+        font: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let frame = frame::Frame::new(&session, font, cx);
+        let panes = side_panes::SidePanes::new(&session, window, cx);
+        let bundle = crate::window_list::TabBundle {
+            tabs: session.tabs,
+            groups: session.groups,
+            active: session.active_tab,
+            ..Default::default()
+        };
+        let mut root = Root {
+            link: window_link::WindowLink::new(session.id),
+            workspace: workspace::Workspace::new(crate::tabs::session::tabs_from_bundle(bundle)),
+            focus: cx.focus_handle(),
+            bars: bars::Bars::new(frame),
+            transfers: file_ops::Transfers::new(cx),
+            panes,
+            dialogs: Default::default(),
+            navigator: Default::default(),
+            actions: actions::Actions::new(window, cx),
+        };
+        root.with_part(file_ops::at, window, cx, file_ops::Transfers::connect);
+        root.with_part(workspace::at, window, cx, workspace::Workspace::start);
+        root.init_chrome(window, cx);
+        root.focus_list(window, cx);
+        // Settings changes (theme, language, keymap) re-render every window.
+        cx.observe_global::<Shared>(|_, cx| cx.notify()).detach();
+        let (own, weak) = (window.window_handle().window_id(), cx.weak_entity());
+        root.link.set_closed(Some(cx.on_window_closed(move |cx, id| {
+            if id == own
+                && let Some(root) = weak.upgrade()
+            {
+                root.update(cx, |root, cx| root.window_closed(cx));
+            }
+        })));
+        root
+    }
+
+    /// The window is gone. Menu entries, the palette and dialogs hold this root in their closures while it holds
+    /// them: dropped here, or a window closed with a menu open would never be freed (nor its shells end).
+    /// Its operations' cards and undo entries go too (`Operations::window_closed`).
+    fn window_closed(&mut self, cx: &mut Context<Self>) {
+        self.bars.close_all();
+        self.dialogs.clear();
+        self.link.set_closed(None);
+        let id = self.link.id().to_owned();
+        cx.update_global::<crate::ops::Operations, _>(|ops, _| ops.window_closed(&id));
+    }
+
+    pub(crate) fn focus_list(&self, window: &mut Window, cx: &mut Context<Self>) {
+        // An open dialog keeps the focus: tab commands from the settings (a group's name, typed key by key) must not
+        // take it away from the dialog's field.
+        if self.dialogs.is_open() {
+            return;
+        }
+        if let Some(list) = self.workspace.active_list() {
+            let focus = list.read(cx).focus_handle().clone();
+            window.focus(&focus, cx);
+        } else if let Some(jobs) = self.workspace.tabs.strip().active_tab().content().jobs().cloned() {
+            window.focus(&jobs.focus_handle(cx), cx);
+        }
+    }
+}

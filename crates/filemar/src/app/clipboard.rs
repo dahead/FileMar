@@ -1,0 +1,142 @@
+//! Cut, copy and paste of files through the system clipboard, in the formats Explorer, Nautilus and Dolphin use
+//! (platform layer). The clipboard is read and written on workers (it may block); pasting starts a copy or move
+//! operation into the shown folder (or the selected folder with "Paste into folder"). Without files on the clipboard
+//! Ctrl+V saves an image or text there as a new file. Cut items stay faded in every window ([`CutMark`]) until they are pasted or something else goes to the clipboard.
+
+use super::file_ops;
+use super::file_ops::Transfers;
+use super::part::WinCx;
+use crate::list::{ListPane, ShownList};
+use crate::ops::{self, clip::CutMark};
+use filemar_fs::transfer::OpKind;
+use filemar_i18n::t;
+use filemar_i18n::tf;
+use filemar_i18n::tr_mark;
+use filemar_platform::ClipboardFiles;
+use gpui::{App, Entity};
+use std::path::PathBuf;
+
+impl Transfers {
+    /// Ctrl+V: pastes the files on the clipboard into `into` (default: the shown folder).
+    fn paste(&mut self, into: Option<PathBuf>, wcx: &mut WinCx<'_, '_>) {
+        if self.clip_reading() {
+            return;
+        }
+        let Some(list) = wcx.read.active_list() else { return };
+        if into.is_none() && list.read(wcx.cx).is_read_only() {
+            return;
+        }
+        let paste_into = into.is_some();
+        let Some(target) = into.or_else(|| Some(list.read(wcx.cx).folder().to_path_buf())) else { return };
+        if let Some((paths, cut)) = super::remote_clip::current(wcx.cx) {
+            if cut {
+                super::remote_clip::clear(wcx.cx);
+            }
+            paste_files(ClipboardFiles { paths, cut }, target, wcx);
+            return;
+        }
+        self.set_clip_reading(true);
+        let platform = filemar_platform::current();
+        let work = move || platform.clipboard().clipboard_files().map_err(|e| e.to_string());
+        filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "clipboard", work, move |root, files, window, cx| {
+            root.with_part(file_ops::at, window, cx, |t, wcx| t.clipboard_read(files, target, paste_into, wcx));
+        });
+    }
+
+    /// The clipboard was read for a paste into `target` (`paste_into`: into a selected folder or the pane's).
+    fn clipboard_read(
+        &mut self,
+        files: Option<Result<Option<ClipboardFiles>, String>>,
+        target: PathBuf,
+        paste_into: bool,
+        wcx: &mut WinCx<'_, '_>,
+    ) {
+        let files = files.unwrap_or_else(|| Err(t("clipboard.read_failed").to_owned()));
+        self.set_clip_reading(false);
+        match files {
+            Ok(Some(files)) if !files.paths.is_empty() => paste_files(files, target, wcx),
+            Ok(_) if !paste_into && paste_content(wcx) => {}
+            Ok(_) => self.show_message(t("clipboard.there_no_files_clipboard").to_owned(), true, wcx.cx),
+            Err(e) => self.show_message(tf!("clipboard.read_failed_error", e), true, wcx.cx),
+        }
+    }
+
+    /// Paste (into the shown folder, or the pane's folder Paste acts on) and Paste into folder (the selected folder,
+    /// or the pane's).
+    pub(super) fn paste_command(&mut self, into_folder: bool, wcx: &mut WinCx<'_, '_>) {
+        let row = wcx.read.pane_row().map(|row| row.path.clone());
+        if !into_folder {
+            return self.paste(row, wcx);
+        }
+        if let Some(folder) = row.or_else(|| selected_single_folder(wcx.read.active_pane(), wcx.cx)) {
+            self.paste(Some(folder), wcx);
+        }
+    }
+}
+
+/// Clipboard content that is not files becomes a new file in the shown folder: an image as "Pasted image.png"
+/// (its format's extension), text as "Pasted text.txt"; the new file is selected for renaming. False when the
+/// clipboard holds neither.
+fn paste_content(wcx: &mut WinCx<'_, '_>) -> bool {
+    let (Some(list), Some(item)) = (wcx.read.active_list(), wcx.cx.read_from_clipboard()) else { return false };
+    let image = item.entries().iter().find_map(|e| match e {
+        gpui::ClipboardEntry::Image(image) => Some(image),
+        _ => None,
+    });
+    let (name, bytes) = match (image, item.text()) {
+        (Some(image), _) => (pasted_image_name(image.format), image.bytes.clone()),
+        (None, Some(text)) if !text.is_empty() => (t("clipboard.pasted_text_txt"), text.into_bytes()),
+        _ => return false,
+    };
+    list.update(wcx.cx, |l, _| l.create_file_with(name, bytes));
+    true
+}
+
+fn paste_files(files: ClipboardFiles, target: PathBuf, wcx: &mut WinCx<'_, '_>) {
+    let kind = if files.cut { OpKind::Move } else { OpKind::Copy };
+    ops::start(kind, files.paths, Some(target), wcx.read.id(), wcx.cx);
+    if files.cut {
+        // Cut items can be pasted once (Explorer empties the clipboard after moving them).
+        CutMark::set(None, wcx.cx);
+        let platform = filemar_platform::current();
+        let _ = filemar_ui_base::worker::start("clipboard", move || {
+            let _ = platform.clipboard().set_clipboard_files(&[], false);
+        });
+    }
+}
+
+/// The selected folder, when exactly one item is selected and it is a folder ("Paste into folder").
+pub(super) fn selected_single_folder(pane: Option<Entity<ListPane>>, cx: &App) -> Option<PathBuf> {
+    single_folder_of(&pane?.read(cx).shown(cx))
+}
+
+/// The one selected item of `list` when it is a folder.
+pub(super) fn single_folder_of(list: &ShownList<'_>) -> Option<PathBuf> {
+    match &list.targets().into_pairs()[..] {
+        [(path, true)] => Some(path.clone()),
+        _ => None,
+    }
+}
+
+/// Symbolic links to `sources` in `target` (a drop with Alt or Ctrl+Shift), as a job of the operations panel; the
+/// new links can be undone like a copy.
+pub(super) fn make_links(sources: Vec<PathBuf>, target: PathBuf, origin: &str, cx: &mut App) {
+    let spec = ops::JobSpec::Links { sources, target, names: Vec::new() };
+    ops::start_job(spec, filemar_fs::transfer::ConflictPolicy::Ask, origin, cx);
+}
+
+/// "Pasted image.png" with the extension of `format` (the translations keep the extension).
+fn pasted_image_name(format: gpui::ImageFormat) -> &'static str {
+    use gpui::ImageFormat as F;
+    t(match format {
+        F::Png => tr_mark!("clipboard.pasted_image_png"),
+        F::Jpeg => tr_mark!("clipboard.pasted_image_jpg"),
+        F::Webp => tr_mark!("clipboard.pasted_image_webp"),
+        F::Gif => tr_mark!("clipboard.pasted_image_gif"),
+        F::Svg => tr_mark!("clipboard.pasted_image_svg"),
+        F::Bmp => tr_mark!("clipboard.pasted_image_bmp"),
+        F::Tiff => tr_mark!("clipboard.pasted_image_tiff"),
+        F::Ico => tr_mark!("clipboard.pasted_image_ico"),
+        F::Pnm => tr_mark!("clipboard.pasted_image_pnm"),
+    })
+}

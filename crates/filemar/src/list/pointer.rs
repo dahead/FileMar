@@ -1,0 +1,220 @@
+//! Mouse handling of the list body: hover, click / Ctrl+click / Shift+click selection (on press, like Explorer),
+//! double-click opens, right-click selects, middle click opens a folder in a new tab, the rubber band from empty
+//! space (Ctrl adds to the selection) scrolling automatically when the pointer leaves the list, dragging the
+//! selection (past a small threshold) and Ctrl+wheel zoom. The canvas forwards GPUI's mouse events here; the pointer's
+//! state is `filemar_view::pointer`.
+
+use super::{FileList, ListEvent};
+use crate::list::view_states::ViewStates;
+use filemar_ui_base::geom::V2;
+use filemar_view::pointer::DRAG_THRESHOLD;
+use filemar_view::rows::Band;
+use gpui::{Context, Modifiers, MouseButton, MouseDownEvent, Window};
+use std::time::Instant;
+
+impl FileList {
+    fn row_at(&self, views: &ViewStates, p: V2) -> Option<usize> {
+        self.read_view(views, |v, vcx| v.row_at(vcx, p))
+    }
+
+    /// A press of the list body at `p` (window coordinates of `e`).
+    pub(super) fn mouse_down(
+        &mut self,
+        views: &mut ViewStates,
+        e: &MouseDownEvent,
+        p: V2,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (button, mods, clicks) = (e.button, e.modifiers, e.click_count);
+        window.focus(self.core.focus(), cx);
+        self.core.pointer_mut().pos = p;
+        if self.rename.is_open() {
+            if self.rename_rect(views).is_some_and(|r| r.contains(p)) {
+                return; // the field handles its own clicks
+            }
+            // Clicking elsewhere ends the rename.
+            self.finish_rename(true, window, cx);
+        }
+        let command = mods.control || mods.platform;
+        match button {
+            MouseButton::Left => {
+                if self.header_down(views, p, clicks, cx) || self.core.viewport_mut().scroll_mut().press(p) {
+                    cx.notify();
+                    return;
+                }
+                if !self.core.viewport().body().contains(p) {
+                    return;
+                }
+                self.core.viewport_mut().set_keyboard_focus(false);
+                self.interaction.type_ahead_mut().reset();
+                // A plain click lets the books selected below the folder (in the library) go.
+                if !command && !mods.shift {
+                    self.deep_clear();
+                }
+                let hovered = self.row_at(views, p);
+                self.core.pointer_mut().hovered = hovered;
+                if clicks == 2 && !mods.shift && !command && !mods.alt {
+                    if let Some(row) = hovered {
+                        let item = self.core.shown().view()[row];
+                        self.core.sel_mut().select_only(item);
+                        *self.core.pointer_mut() = Default::default();
+                        self.open_selected(views, cx);
+                    }
+                    return;
+                }
+                match hovered {
+                    Some(row) => {
+                        let item = self.core.shown().view()[row];
+                        self.core.pointer_mut().pressed = Some(row);
+                        self.core.pointer_mut().drag_armed = true;
+                        self.core.pointer_mut().press_pos = Some(p);
+                        if mods.shift {
+                            let p = self.core.parts();
+                            let (view, sel) = (p.shown.view(), p.sel);
+                            sel.select_range(view, row, command);
+                        } else if command {
+                            self.core.sel_mut().toggle(item);
+                        } else if self.core.sel().is_selected(item) {
+                            self.core.pointer_mut().pending_single = Some(self.core.content().named_ref(item));
+                            self.core.sel_mut().set_cursor(Some(item));
+                            self.core.sel_mut().set_anchor(Some(item));
+                        } else {
+                            self.core.sel_mut().select_only(item);
+                        }
+                    }
+                    None => {
+                        self.core.sel_mut().begin_band(command);
+                        let start = self.core.viewport().to_content(p);
+                        self.core.pointer_mut().band = Some(Band::new(start, command));
+                        self.core.pointer_mut().band_tick = Some(Instant::now());
+                    }
+                }
+            }
+            MouseButton::Right => {
+                if self.header_menu(views, p, cx) {
+                    return;
+                }
+                if !self.core.viewport().body().contains(p) {
+                    return;
+                }
+                match self.row_at(views, p).map(|row| self.core.shown().view()[row]) {
+                    Some(item) if !self.core.sel().is_selected(item) => self.core.sel_mut().select_only(item),
+                    Some(item) => self.core.sel_mut().set_cursor(Some(item)),
+                    None if !command => self.core.sel_mut().clear(),
+                    None => {}
+                }
+                cx.emit(ListEvent::ContextMenu(p.to_point()));
+            }
+            MouseButton::Middle => {
+                if let Some(row) = self.row_at(views, p) {
+                    let item = self.core.shown().view()[row];
+                    if self.core.listing().item(item).is_dir() {
+                        cx.emit(ListEvent::OpenInNewTab(self.item_path(item)));
+                    }
+                }
+            }
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    pub(super) fn mouse_move(
+        &mut self,
+        views: &mut ViewStates,
+        p: V2,
+        left_down: bool,
+        mods: Modifiers,
+        cx: &mut Context<Self>,
+    ) {
+        self.core.pointer_mut().pos = p;
+        if left_down {
+            if self.core.viewport_mut().scroll_mut().drag_to(p) || self.header_drag(views, p, cx) {
+                cx.notify();
+                return;
+            }
+            if self.core.pointer().band.is_some() {
+                self.core.update_band(p);
+                cx.notify();
+                return;
+            }
+            if let (Some(_), Some(from)) = (self.core.pointer().pressed, self.core.pointer().press_pos)
+                && ((p.x - from.x).powi(2) + (p.y - from.y).powi(2)).sqrt() >= DRAG_THRESHOLD
+                && !mods.shift
+            {
+                self.core.pointer_mut().pending_single = None;
+                self.core.pointer_mut().pressed = None;
+                self.core.pointer_mut().press_pos = None;
+                cx.notify();
+            }
+            return;
+        }
+        let hovered = self.row_at(views, p);
+        if hovered != self.core.pointer().hovered
+            || self.header_shown(views).is_some_and(|h| h.menu_at(p))
+            || self.core.viewport().scroll().on_bar(p)
+        {
+            self.core.pointer_mut().hovered = hovered;
+            cx.notify();
+        } else if self.core.pointer().tip.is_some() {
+            // The tooltip waits for the pointer to rest.
+            cx.notify();
+        }
+    }
+
+    pub(super) fn mouse_up(&mut self, views: &mut ViewStates, p: V2, cx: &mut Context<Self>) {
+        self.core.pointer_mut().pos = p;
+        self.core.pointer_mut().drag_armed = false;
+        if self.core.viewport_mut().scroll_mut().release() || self.header_up(views, p, cx) {
+            cx.notify();
+            return;
+        }
+        if let Some(mut pending) = self.core.pointer_mut().pending_single.take()
+            && let Some(item) = self.core.content_mut().resolve_named(&mut pending)
+        {
+            self.core.sel_mut().select_only(item);
+        }
+        self.core.pointer_mut().pressed = None;
+        self.core.pointer_mut().press_pos = None;
+        if self.core.pointer_mut().band.take().is_some() {
+            self.core.sel_mut().end_band();
+        }
+        cx.notify();
+    }
+
+    /// The pointer left the list (hover ends).
+    pub(super) fn mouse_exit(&mut self, cx: &mut Context<Self>) {
+        if self.core.pointer_mut().hovered.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    /// Mouse wheel over the list: scrolls (Shift: sideways; the list view scrolls sideways anyway), Ctrl zooms one
+    /// step per notch.
+    pub(super) fn wheel(
+        &mut self,
+        views: &mut ViewStates,
+        delta: V2,
+        lines: f32,
+        mods: Modifiers,
+        cx: &mut Context<Self>,
+    ) {
+        if mods.control || mods.platform {
+            self.core.pointer_mut().zoom_rest += lines;
+            if self.core.pointer().zoom_rest.abs() >= 1.0 {
+                let larger = self.core.pointer().zoom_rest > 0.0;
+                self.core.pointer_mut().zoom_rest -= self.core.pointer().zoom_rest.signum();
+                self.zoom(views, larger, cx);
+            }
+            return;
+        }
+        self.core.pointer_mut().zoom_rest = 0.0;
+        let sideways = mods.shift || matches!(self.core.viewport().layout(), filemar_view::layout::Layout::List { .. });
+        let delta = if sideways && delta.x == 0.0 { V2 { x: delta.y, y: 0.0 } } else { delta };
+        if self.core.viewport_mut().scroll_mut().by(delta) {
+            let p = self.core.pointer().pos;
+            self.core.pointer_mut().hovered = self.row_at(views, p);
+            cx.notify();
+        }
+    }
+}

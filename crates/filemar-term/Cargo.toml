@@ -1,0 +1,16 @@
+[package]
+name = "filemar-term"
+description = "filemar's terminal emulator: VT/xterm bytes in, a grid of cells out; no UI"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+unicode-normalization = "0.1.24"
+unicode-width = "0.2.3"
+vtparse = "0.6.2"
+
+[lints]
+workspace = true

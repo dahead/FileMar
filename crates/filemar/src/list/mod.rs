@@ -1,0 +1,263 @@
+//! The file list of one tab: loading (streamed from a worker), sorting and hiding on index vectors, selection,
+//! and the views (details, list, tiles, icons, and the drawn ones from the 3D landscape to the icicle), all
+//! virtualized – only visible items are painted. The tab's [`ListPane`] shows it on one canvas ([`canvas`]), so
+//! every view, the sticky column header, the rubber band and the hover/press/focus states share one geometry
+//! ([`layout`]).
+//! Navigation, reading and the cache of recently shown folders are in [`browsing`]; what the commands do with the
+//! list is in [`actions`]; results of background work arrive in [`receive`].
+
+mod actions;
+mod annotations;
+mod browsing;
+pub(crate) use browsing::budget;
+mod canvas;
+mod columns;
+mod compare_select;
+mod content;
+mod deep;
+mod drag;
+mod events;
+pub(crate) use events::ListEvent;
+mod finding;
+mod grouping;
+mod interaction;
+pub(crate) mod item_targets;
+mod keys;
+mod links;
+mod list_info;
+mod loader;
+mod look;
+pub(crate) use look::FolderViewState;
+mod ops_api;
+mod pane;
+pub(crate) use pane::{ListPane, ShownList};
+mod picks;
+pub(crate) use filemar_view::paint::ERROR;
+mod pointer;
+pub(crate) mod prefetch;
+mod pump;
+mod receive;
+mod rename;
+mod rename_editor;
+mod show;
+mod stamp;
+mod tag_view;
+mod trash;
+mod view;
+mod view_cx;
+mod view_mouse;
+pub(crate) mod view_states;
+mod worker_link;
+
+// The list's API for the window code (status bar, drag & drop, clipboard, search box).
+pub(crate) use annotations::{CompareShow, FILTER_MARKS, mark_color};
+pub(crate) use filemar_view::core::ListingStamp;
+pub(crate) use finding::Scope;
+
+use crate::list::view_states::ViewStates;
+use crate::shared::Shared;
+use filemar_core::settings::ModeId;
+use filemar_fs::listing::SortOrder;
+use filemar_fs::listing::{ItemIx, ItemVec};
+use gpui::{Context, FocusHandle};
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
+
+pub(crate) struct FileList {
+    /// What the views read and change (`core.rs`).
+    core: filemar_view::core::ListCore,
+    /// "Group by" (the folder's look) and the groups of the shown items (`grouping/`).
+    grouping: grouping::Grouping,
+    /// Zoom and columns of the shown folder's look (`look.rs`).
+    look: look::LookState,
+    /// The read of the folder, its status, the cache of recently shown folders (`browsing/`).
+    browsing: browsing::Browsing,
+    /// What the list knows about its items beside the listing: folder sizes, media facts, the cut and compare
+    /// marks, the compare view, the place's labels, unreachable drives and cloud state, the trash entries and the
+    /// real paths of the views over many folders (`annotations/`).
+    annotations: annotations::Annotations,
+    /// The type-ahead text, the drag of the selection and the folder a drop would go to (`interaction.rs`).
+    interaction: interaction::Interaction,
+    /// The inline rename (`rename_editor.rs`; the list's side in `rename.rs`, the field drawn by the pane).
+    rename: rename_editor::RenameEditor,
+    /// What the views need of the app (the views' port).
+    host: &'static dyn filemar_view::view_host::ViewHost,
+    /// The search box, its delay and the search results (`finding/`).
+    finding: finding::Finding,
+    /// The channel of the list's workers (`worker_link.rs`).
+    link: worker_link::WorkerLink,
+    /// The workers' results; the pane's task takes them (`pump.rs`).
+    pump: pump::Pump,
+}
+
+impl FileList {
+    fn new(
+        settings: &filemar_core::settings::Settings,
+        host: &'static dyn filemar_view::view_host::ViewHost,
+        wake: loader::Wake,
+        views_link: filemar_view::view_link::ViewLink,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let (pump, async_tx) = pump::Pump::new();
+        budget::register(cx.entity().downgrade(), cx);
+        let id = cx.entity_id();
+        cx.on_release(move |list: &mut FileList, cx| {
+            if list.core.content().icon_id() != 0 && cx.has_global::<crate::icons::Icons>() {
+                cx.global_mut::<crate::icons::Icons>().release(list.core.content().icon_id());
+            }
+            crate::watch::FolderWatch::forget(id, cx);
+        })
+        .detach();
+        let defaults = settings.default_look();
+        FileList {
+            core: filemar_view::core::ListCore::new(
+                filemar_view::registry::registry().known(defaults.view),
+                defaults.sort,
+                settings.show_hidden,
+                settings.folder_placement,
+                views_link,
+                cx.focus_handle(),
+                id,
+            ),
+            grouping: grouping::Grouping::new(defaults.group_by),
+            look: look::LookState::new(defaults),
+            browsing: browsing::Browsing::new(),
+            annotations: annotations::Annotations::new(
+                Shared::get(cx).locations().clone(),
+                Shared::get(cx).network().handle(),
+            ),
+            interaction: interaction::Interaction::new(),
+            rename: rename_editor::RenameEditor::default(),
+            host,
+            finding: finding::Finding::new(settings),
+            link: worker_link::WorkerLink::new(async_tx, wake),
+            pump,
+        }
+    }
+
+    pub(crate) fn focus_handle(&self) -> &FocusHandle {
+        self.core.focus()
+    }
+
+    pub(crate) fn folder(&self) -> &Path {
+        self.core.folder()
+    }
+
+    /// The shown folder with its kind.
+    pub(crate) fn place(&self) -> &filemar_fs::path::Place {
+        self.core.place()
+    }
+
+    pub(crate) fn mode(&self) -> ModeId {
+        self.core.mode()
+    }
+
+    /// The items are being read, or will be when the list is shown (dropped for the memory budget).
+    pub(crate) fn is_loading(&self) -> bool {
+        self.info().is_loading(&self.core)
+    }
+
+    /// Follows settings changed elsewhere (menu, other windows): hidden items, folder placement, the folder's look,
+    /// the saved search shown; folder colors and the tag list follow at the next paint (`Annotations::sync`).
+    pub(in crate::list) fn sync_settings(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) {
+        self.sync_look(views, cx);
+        let s = &Shared::get(cx).settings();
+        if self.core.shown().show_hidden() != s.show_hidden {
+            self.core.shown_mut().set_show_hidden(s.show_hidden);
+            self.rebuild_view();
+        }
+        if self.core.shown().folders() != s.folder_placement {
+            self.core.shown_mut().set_folders(s.folder_placement);
+            self.resort();
+        }
+        self.sync_saved_search(cx);
+    }
+
+    /// The list's sort order.
+    pub(crate) fn sort(&self) -> SortOrder {
+        self.core.shown().sort()
+    }
+
+    /// Sorts the list by `sort` for this list only ([`Self::sort_by_user`] remembers it for the folder).
+    pub(crate) fn set_sort(&mut self, sort: SortOrder, cx: &mut Context<Self>) {
+        if self.core.shown().sort() != sort {
+            self.core.shown_mut().set_sort(sort);
+            self.resort();
+            cx.notify();
+        }
+    }
+
+    pub(super) fn resort(&mut self) {
+        let _span = filemar_ui_base::trace::span("sort");
+        let ranks = match self.core.shown().sort().key {
+            filemar_fs::listing::SortKey::Tags => self.tag_ranks(),
+            filemar_fs::listing::SortKey::Compare => {
+                self.annotations.compare().ranks(self.core.content().index_stamp())
+            }
+            _ => ItemVec::new(),
+        };
+        let (sort, folders) = (self.core.shown().sort(), self.core.shown().folders());
+        let p = self.core.parts();
+        filemar_fs::listing::sort_indices_ranked(p.content.listing(), p.shown.order_mut(), sort, folders, &ranks);
+        self.rebuild_view();
+    }
+
+    pub(super) fn rebuild_view(&mut self) {
+        let mut view = std::mem::take(self.core.shown_mut().view_mut());
+        view.clear();
+        let filter = self.compiled_filter();
+        // A view may keep subfolders with matches below them (the landscape's search beams).
+        let deep = if filter.is_some() { self.finding.kept_while_filtering(self.core.mode()) } else { HashSet::new() };
+        let (listing, show_hidden) =
+            (self.core.listing(), self.core.shown().show_hidden() || self.saved_shows_hidden());
+        let kept = |i: ItemIx| !deep.is_empty() && listing[i].is_dir() && deep.contains(listing.name(i));
+        filemar_fs::listing::shown_order(
+            listing,
+            self.core.shown().order(),
+            show_hidden,
+            filter.as_ref(),
+            kept,
+            &mut view,
+        );
+        *self.core.shown_mut().view_mut() = view;
+        let now = self.core.content().index_stamp();
+        self.annotations.compare_mut().filter(now, self.core.shown_mut());
+        self.apply_tag_filter();
+        self.apply_groups();
+        let p = self.core.parts();
+        let (view, sel) = (p.shown.view(), p.sel);
+        sel.keep_only(view);
+    }
+
+    /// Selects these names once the running reload is done (new items from extract or compress).
+    pub(crate) fn reselect_names(&mut self, names: Vec<String>) {
+        if !names.is_empty() {
+            self.browsing.reselect(names);
+        }
+    }
+
+    fn apply_reselect(&mut self, cx: &mut Context<Self>) {
+        let Some(names) = self.browsing.take_reselect() else { return };
+        let rename = self.rename.take_after_reselect();
+        if names.is_empty() {
+            return;
+        }
+        let p = self.core.parts();
+        p.sel.clear();
+        let listing = p.content.listing();
+        let by_name: HashMap<&str, ItemIx> = p.shown.view().iter().map(|&i| (listing.name(i), i)).collect();
+        let mut first = None;
+        for name in &names {
+            if let Some(&item) = by_name.get(name.as_str()) {
+                p.sel.set(item, true);
+                first.get_or_insert(item);
+            }
+        }
+        self.core.sel_mut().set_cursor(first);
+        self.core.sel_mut().set_anchor(first);
+        self.core.viewport_mut().scroll_mut().to_item = first;
+        if rename && first.is_some() {
+            self.begin_rename(cx);
+        }
+    }
+}

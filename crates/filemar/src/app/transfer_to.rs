@@ -1,0 +1,278 @@
+//! The file operations' own modal dialog, the transfers part's: Edit → "Copy to …" / "Move to …" (the target folder is
+//! typed like an address or chosen with the system's folder dialog, "Browse …"; the field starts with the other half's
+//! folder in a split view, otherwise with the target used last in this window, otherwise with the shown folder) and
+//! "Extract to …" (prefilled next to the archive). Nothing else of the file operations runs while it is open.
+
+use super::Root;
+use super::file_ops;
+use super::part::{WinCx, WindowRequest};
+use crate::ops::{self, JobSpec};
+use crate::widgets::{InputEvent, TextInput, button, primary_button, text_field};
+use filemar_fs::transfer::{ConflictPolicy, OpKind};
+use filemar_i18n::t;
+use filemar_ui_base::keys::Key;
+use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use gpui::{
+    AnyElement, App, AppContext as _, Context, Entity, FocusHandle, Focusable as _, FontWeight,
+    InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, ParentElement as _, PathPromptOptions,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
+};
+use std::path::{Path, PathBuf};
+
+/// The modal dialogs of the file operations.
+enum OpsDialog {
+    /// "Extract to": the archives, the target folder field and the subscription to its Enter / Esc.
+    ExtractTo(
+        Vec<PathBuf>,
+        Entity<TextInput>,
+        #[expect(dead_code, reason = "held to keep the subscription alive")] gpui::Subscription,
+    ),
+    /// "Copy to" / "Move to": the operation, the target folder field and the subscription to its Enter / Esc.
+    TransferTo(
+        OpKind,
+        Entity<TextInput>,
+        #[expect(dead_code, reason = "held to keep the subscription alive")] gpui::Subscription,
+    ),
+}
+
+/// The open dialog of the file operations (in the transfers part), its keyboard focus and the folder "Copy to" /
+/// "Move to" used last in this window.
+pub(super) struct OpsDialogs {
+    dialog: Option<OpsDialog>,
+    focus: FocusHandle,
+    last_target: Option<PathBuf>,
+}
+
+impl OpsDialogs {
+    pub(super) fn new(cx: &mut Context<Root>) -> Self {
+        Self { dialog: None, focus: cx.focus_handle(), last_target: None }
+    }
+
+    /// Whether a dialog is open (nothing else of the file operations runs meanwhile).
+    pub(super) fn is_open(&self) -> bool {
+        self.dialog.is_some()
+    }
+
+    /// Opens the dialog for the selection of the active list (`kind`: copy or move).
+    pub(super) fn open_transfer_to(&mut self, kind: OpKind, wcx: &mut WinCx<'_, '_>) {
+        let Some(pane) = wcx.read.active_pane() else { return };
+        let list = pane.read(wcx.cx).shown(wcx.cx);
+        // A compare view is no folder: its first selected file's folder instead.
+        let shown = match list.plain_folder() {
+            Some(folder) => folder.to_path_buf(),
+            None => list.targets().paths().first().and_then(|p| p.parent()).unwrap_or(list.folder()).to_path_buf(),
+        };
+        // The first folder that can take items (the other half's is checked by `other_half_folder`).
+        let last = self.last_target.clone().filter(|t| crate::archive::takes_items(t));
+        let shown = Some(shown).filter(|s| crate::archive::takes_items(s));
+        let target = wcx.read.other_half_folder().or(last).or(shown).unwrap_or_default();
+        let input = field(target.to_string_lossy().into_owned(), wcx);
+        let sub = field_keys(&input, wcx);
+        self.open(OpsDialog::TransferTo(kind, input, sub), wcx);
+    }
+
+    /// "Extract to": asks for the target folder, prefilled next to the archive.
+    pub(super) fn open_extract_to(&mut self, wcx: &mut WinCx<'_, '_>) {
+        let archives = super::archive::selected_zip_paths(wcx.read.active_pane(), wcx.cx);
+        let Some(first) = archives.first() else { return };
+        let stem = first.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let input = field(first.with_file_name(stem).to_string_lossy().into_owned(), wcx);
+        let sub = field_keys(&input, wcx);
+        self.open(OpsDialog::ExtractTo(archives, input, sub), wcx);
+    }
+
+    /// The open dialog's field gets the keyboard.
+    pub(super) fn focus_field(&self, window: &mut Window, cx: &mut App) {
+        match &self.dialog {
+            Some(OpsDialog::ExtractTo(_, input, _) | OpsDialog::TransferTo(_, input, _)) => {
+                TextInput::focus(input, window, cx)
+            }
+            None => {}
+        }
+    }
+
+    /// Shows the dialog with the keyboard focus.
+    fn open(&mut self, dialog: OpsDialog, wcx: &mut WinCx<'_, '_>) {
+        self.dialog = Some(dialog);
+        self.focus_field(wcx.window, wcx.cx);
+        // Opened from a menu: the menu gives the focus back to the list when it closes, after this.
+        wcx.cx.defer_in(wcx.window, |root, window, cx| root.transfers.dialogs.focus_field(window, cx));
+        wcx.request(WindowRequest::Notify);
+    }
+
+    /// Closes the dialog; the list gets the keyboard back.
+    pub(super) fn close(&mut self, wcx: &mut WinCx<'_, '_>) {
+        self.dialog = None;
+        wcx.request(WindowRequest::FocusList);
+        wcx.request(WindowRequest::Notify);
+    }
+
+    /// The dialog's answer: the typed folder (`~` is the home folder, a relative path starts at the archive's or the
+    /// shown folder).
+    pub(super) fn accept(&mut self, wcx: &mut WinCx<'_, '_>) {
+        match &self.dialog {
+            Some(OpsDialog::ExtractTo(archives, input, _)) => {
+                let target = input.read(wcx.cx).text().trim().to_owned();
+                if target.is_empty() {
+                    return;
+                }
+                let archives = archives.clone();
+                let base = archives.first().and_then(|a| a.parent()).map(Path::to_path_buf).unwrap_or_default();
+                let target = crate::nav::expand(&target, &base);
+                self.close(wcx);
+                let spec = JobSpec::Extract { archives, target: Some(target) };
+                ops::start_job(spec, ConflictPolicy::Ask, wcx.read.id(), wcx.cx);
+            }
+            Some(OpsDialog::TransferTo(kind, input, _)) => {
+                let kind = *kind;
+                let text = input.read(wcx.cx).text().trim().to_owned();
+                let Some(pane) = wcx.read.active_pane() else { return };
+                if text.is_empty() {
+                    return;
+                }
+                let list = pane.read(wcx.cx).shown(wcx.cx);
+                let target = crate::nav::expand(&text, list.folder());
+                // A compare view's items are real files: moved like any others.
+                let (paths, read_only) = (list.targets().paths(), !list.items_removable());
+                self.last_target = Some(target.clone());
+                self.close(wcx);
+                wcx.later(file_ops::at, move |t, wcx| t.transfer_paths_to(kind, paths, read_only, target, wcx));
+            }
+            None => {}
+        }
+    }
+
+    /// The open dialog, drawn above the window's content.
+    pub(super) fn render(&self, p: &Palette, wcx: &mut WinCx<'_, '_>) -> Option<AnyElement> {
+        let dialog = self.dialog.as_ref()?;
+        let (window, cx) = (&mut *wcx.window, &mut *wcx.cx);
+        let (title, body, primary, cancel_label) = match dialog {
+            OpsDialog::ExtractTo(_, input, _) => {
+                let body = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.0))
+                    .child(t("ops.target_folder_created_if"))
+                    .child(text_field(input, p, window, cx));
+                (t("ops.extract_to"), body.into_any_element(), t("ops.extract"), t("common.cancel"))
+            }
+            OpsDialog::TransferTo(kind, input, _) => {
+                let browse = {
+                    let input = input.clone();
+                    button("ops-dialog-browse", t("ops.browse"), p)
+                        .on_click(cx.listener(move |_, _, window, cx| browse_folder(input.clone(), window, cx)))
+                };
+                let field = div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(div().flex_1().min_w_0().child(text_field(input, p, window, cx)))
+                    .child(browse);
+                let body = div().flex().flex_col().gap(px(8.0)).child(t("ops.target_folder")).child(field);
+                let (title, action) = match kind {
+                    OpKind::Move => (t("ops.move_to"), t("ops.move")),
+                    _ => (t("ops.copy_to"), t("common.copy")),
+                };
+                (title, body.into_any_element(), action, t("common.cancel"))
+            }
+        };
+        let primary =
+            primary_button("ops-dialog-ok", primary, p).on_click(cx.listener(|root, _, window, cx| {
+                root.with_part(file_ops::at, window, cx, |t, wcx| t.dialogs.accept(wcx))
+            }));
+        let cancel =
+            button("ops-dialog-cancel", cancel_label, p).on_click(cx.listener(|root, _, window, cx| {
+                root.with_part(file_ops::at, window, cx, |t, wcx| t.dialogs.close(wcx))
+            }));
+        let card = div()
+            .id("ops-dialog")
+            .occlude()
+            .w(px(m::DIALOG_WIDTH + 120.0))
+            .flex()
+            .flex_col()
+            .gap(px(16.0))
+            .p(px(m::DIALOG_PADDING as f32))
+            .rounded(px(m::RADIUS_OVERLAY as f32))
+            .bg(p.popup)
+            .border_1()
+            .border_color(mix(p.divider, p.text, 0.2))
+            .shadow_lg()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(div().text_size(px(m::FONT_HEADING)).font_weight(FontWeight::SEMIBOLD).child(title))
+            .child(body)
+            .child(div().flex().justify_end().gap(px(8.0)).child(primary).child(cancel));
+        let backdrop = div()
+            .id("ops-dialog-backdrop")
+            .track_focus(&self.focus)
+            .key_context(crate::widgets::focus::DIALOG)
+            .on_key_down(cx.listener(|root, e: &KeyDownEvent, window, cx| {
+                root.with_part(file_ops::at, window, cx, |t, wcx| t.dialogs.key(e, wcx))
+            }))
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(gpui::Rgba { a: 0.3, ..gpui::black().into() })
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|root, _, window, cx| {
+                    root.with_part(file_ops::at, window, cx, |t, wcx| t.dialogs.close(wcx))
+                }),
+            )
+            .child(card);
+        Some(backdrop.into_any_element())
+    }
+
+    /// Keys of the modal dialog: Enter runs the default button, Esc cancels; no shortcut reaches anything behind it.
+    /// Plain keys in the target field stay unhandled, so they become text.
+    fn key(&mut self, e: &KeyDownEvent, wcx: &mut WinCx<'_, '_>) {
+        let m = e.keystroke.modifiers;
+        let plain = !m.control && !m.alt && !m.platform;
+        match Key::of(&e.keystroke) {
+            // Enter on a focused button clicks that button.
+            Some(Key::Enter) if !crate::widgets::focus::on_button(wcx.window) => self.accept(wcx),
+            Some(Key::Escape) => self.close(wcx),
+            Some(Key::Tab) if plain => crate::widgets::focus::cycle(m.shift, wcx.window, wcx.cx),
+            _ if plain && super::keyboard::typing(wcx.window) => return,
+            _ => {}
+        }
+        wcx.cx.stop_propagation();
+    }
+}
+
+/// The target folder's field with `text` selected.
+fn field(text: String, wcx: &mut WinCx<'_, '_>) -> Entity<TextInput> {
+    let window = &mut *wcx.window;
+    wcx.cx.new(|cx| {
+        let mut input = TextInput::new(window, cx);
+        input.set_text(text, cx);
+        input.select_all(cx);
+        input
+    })
+}
+
+/// The field takes Enter and Esc itself and reports them.
+fn field_keys(input: &Entity<TextInput>, wcx: &mut WinCx<'_, '_>) -> gpui::Subscription {
+    wcx.cx.subscribe_in(input, wcx.window, |root, _, event: &InputEvent, window, cx| match event {
+        InputEvent::Submit => root.with_part(file_ops::at, window, cx, |t, wcx| t.dialogs.accept(wcx)),
+        InputEvent::Cancel => root.with_part(file_ops::at, window, cx, |t, wcx| t.dialogs.close(wcx)),
+        _ => {}
+    })
+}
+
+/// "Browse …": the system's folder dialog; the chosen folder replaces the field's text.
+pub(super) fn browse_folder(input: Entity<TextInput>, window: &mut Window, cx: &mut Context<Root>) {
+    let prompt = Some(t("ops.choose_folder").into());
+    let options = PathPromptOptions { files: false, directories: true, multiple: false, prompt };
+    let chosen = cx.prompt_for_paths(options);
+    cx.spawn_in(window, async move |_, cx| {
+        let Ok(Ok(Some(paths))) = chosen.await else { return };
+        let Some(folder) = paths.into_iter().next() else { return };
+        let _ = input.update_in(cx, |input, window, cx| {
+            input.set_text(folder.to_string_lossy().into_owned(), cx);
+            window.focus(&input.focus_handle(cx), cx);
+        });
+    })
+    .detach();
+}

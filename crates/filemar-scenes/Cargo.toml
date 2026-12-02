@@ -1,0 +1,17 @@
+[package]
+name = "filemar-scenes"
+description = "filemar's scene models of the special views (landscape, timeline, metro, first person, platformer, space, calendar, library); no UI"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+rayon = "1.12"
+serde = { version = "1.0.229", features = ["derive"] }
+filemar-fs.workspace = true
+
+[lints]
+workspace = true

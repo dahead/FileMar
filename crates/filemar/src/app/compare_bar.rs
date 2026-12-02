@@ -1,0 +1,214 @@
+//! The compare bar: while the two lists are compared it slides open below the command bar with one chip per mark
+//! (its color, symbol and count; a click shows only those items in the focused list), a chip that hides the same
+//! items, buttons to the previous / next difference and to copy the differences to the right / left list, the compare
+//! mode (View → Compare options ▸), while files are compared byte by byte how far it is with an × that
+//! stops it, and an × that ends comparing.
+
+use super::Root;
+use super::compare;
+use super::compare::CompareSession;
+use super::part::{MenuRequest, WinCx, WindowRequest};
+use crate::commands::{Cmd, Command};
+use crate::list::{CompareShow, FILTER_MARKS};
+use crate::shared::Shared;
+use crate::toolbar::{self, Glyph, Item};
+use crate::widgets::Tooltip;
+use filemar_fs::compare::{CompareCounts, CompareMark, CompareMode};
+use filemar_i18n::t;
+use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use gpui::{
+    AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, div, point, prelude::FluentBuilder as _, px,
+};
+
+/// The bar's buttons: previous / next difference, copy the differences to the right / left list.
+pub(super) const BUTTONS: [(&str, Glyph, Cmd); 4] = [
+    ("compare_prev", Glyph::ArrowUp, Cmd::GoToDifference(false)),
+    ("compare_next", Glyph::ArrowDown, Cmd::GoToDifference(true)),
+    ("compare_copy_right", Glyph::ArrowRight, Cmd::CopyDifferences(true)),
+    ("compare_copy_left", Glyph::ArrowLeft, Cmd::CopyDifferences(false)),
+];
+
+impl CompareSession {
+    /// The compare bar at its animated height (`enabled`: whether each of [`BUTTONS`] can run); `None` while it is
+    /// closed.
+    pub(super) fn bar(
+        &mut self,
+        enabled: [bool; 4],
+        p: &'static Palette,
+        wcx: &mut WinCx<'_, '_>,
+    ) -> Option<AnyElement> {
+        let comparing = self.is_on() && wcx.read.tabs().other_half().is_some();
+        let shown = self.bar_shown(comparing, wcx.window, wcx.cx);
+        // Closing keeps the last row while it slides away (the lists may have no marks any more).
+        if shown <= 0.0 {
+            return None;
+        }
+        let list = wcx.read.active_list()?;
+        let cx = &mut *wcx.cx;
+        let (totals, show, progress) = {
+            let l = list.read(cx);
+            (l.compare_totals(), l.compare_show(), l.compare_progress())
+        };
+        let c = totals.unwrap_or_default();
+        let mut row = div()
+            .flex()
+            .items_center()
+            .gap(px(6.0))
+            .h(px(m::CHIPS_BAR_HEIGHT))
+            .px(px(12.0))
+            .child(div().flex_none().mr(px(4.0)).text_color(p.text_secondary).child(t("list.compare_bar")));
+        for (k, mark) in FILTER_MARKS.into_iter().enumerate() {
+            let (count, label) = mark_label(mark, &c);
+            let toggled = CompareShow { only: toggle(show.only, k), ..show };
+            let target = list.clone();
+            let chip = super::chips::chip_frame(("compare_chip", k), show.only[k], p)
+                .px(px(10.0))
+                .gap(px(6.0))
+                .when(count == 0 && !show.only[k], |d| d.text_color(p.text_tertiary))
+                .tooltip(Tooltip::text(t("list.compare_chip_tip")))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(move |_, _, cx| target.update(cx, |l, cx| l.set_compare_show(toggled, cx)))
+                .child(dot(crate::list::mark_color(mark, p)))
+                .child(div().whitespace_nowrap().child(label));
+            row = row.child(chip);
+        }
+        let target = list.clone();
+        let hide = CompareShow { hide_same: !show.hide_same, ..show };
+        row = row.child(
+            super::chips::chip_frame("compare_hide_same", show.hide_same, p)
+                .px(px(10.0))
+                .whitespace_nowrap()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(move |_, _, cx| target.update(cx, |l, cx| l.set_compare_show(hide, cx)))
+                .child(filemar_i18n::tf!("list.compare_hide_same", c.same)),
+        );
+        for ((id, glyph, cmd), enabled) in BUTTONS.into_iter().zip(enabled) {
+            if id == "compare_copy_right" {
+                row = row.child(toolbar::divider(p));
+            }
+            let item = Item::icon(id, glyph).enabled(enabled).tooltip(toolbar::tooltip(
+                Command::get(cmd).text(),
+                Some(cmd),
+                cx,
+            ));
+            row = row.child(super::toolbar::run_button(item, cmd, p, cx));
+        }
+        row = row.child(div().flex_1());
+        if let Some((done, total)) = progress {
+            row = row.child(progress_chip(done, total, p, cx));
+        }
+        row = row.child(mode_chip(p, cx)).child(close_button(p, cx));
+        let bar = div()
+            .id("compare_bar")
+            .flex_none()
+            .h(px(m::CHIPS_BAR_HEIGHT * shown))
+            .overflow_hidden()
+            .bg(p.layer)
+            .border_b_1()
+            .border_color(p.divider)
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(row);
+        Some(bar.into_any_element())
+    }
+}
+
+/// The compare mode with a chevron; its menu is the options of View → Compare ▸.
+fn mode_chip(p: &'static Palette, cx: &mut Context<Root>) -> impl IntoElement {
+    let options = Shared::get(cx).settings().compare;
+    let mode = crate::commands::Command::get(Cmd::CompareMode(options.mode)).text();
+    super::chips::chip_frame(
+        "compare_mode",
+        options.mode != CompareMode::Fast || options.ignore_hour || options.subfolders,
+        p,
+    )
+    .pl(px(10.0))
+    .tooltip(Tooltip::text(t("cmd.compare_by")))
+    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+    .on_click(cx.listener(|root, e: &ClickEvent, window, cx| root.ask(mode_menu(e), window, cx)))
+    .child(div().whitespace_nowrap().child(mode))
+    .child(div().flex().items_center().justify_center().w(px(22.0)).child(crate::find::chevron(p.text_secondary)))
+}
+
+/// The options of View → Compare ▸ as a menu below the pointer.
+fn mode_menu(e: &ClickEvent) -> WindowRequest {
+    let cmds = vec![
+        Some(Cmd::CompareMode(CompareMode::Fast)),
+        Some(Cmd::CompareMode(CompareMode::Content)),
+        Some(Cmd::CompareMode(CompareMode::Size)),
+        None,
+        Some(Cmd::CompareIgnoreHour),
+        Some(Cmd::CompareSubfolders),
+        None,
+        Some(Cmd::CompareNavigateTogether),
+    ];
+    WindowRequest::Menu(MenuRequest::Commands(cmds, point(e.position().x - px(16.0), e.position().y + px(16.0))))
+}
+
+/// "Contents 3 of 40" with an × that stops the byte comparison (the times decide for the rest).
+fn progress_chip(done: usize, total: usize, p: &'static Palette, cx: &mut Context<Root>) -> impl IntoElement {
+    super::chips::chip_frame("compare_progress", true, p)
+        .pl(px(10.0))
+        .child(div().whitespace_nowrap().text_color(p.accent).child(filemar_i18n::tf!(
+            "list.compare_contents",
+            done,
+            total
+        )))
+        .child(
+            div()
+                .id("compare_stop")
+                .flex()
+                .items_center()
+                .justify_center()
+                .w(px(22.0))
+                .h_full()
+                .tooltip(Tooltip::text(t("list.compare_stop_contents")))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(|root, _, window, cx| {
+                    cx.stop_propagation();
+                    root.with_part(compare::at, window, cx, |c, wcx| c.stop_content(wcx));
+                }))
+                .child(crate::find::cross(p.accent)),
+        )
+}
+
+/// The count of `mark` and its chip text ("3 newer").
+fn mark_label(mark: CompareMark, c: &CompareCounts) -> (usize, String) {
+    use filemar_i18n::tf;
+    match mark {
+        CompareMark::OnlyHere => (c.only_here, tf!("list.only_here", c.only_here)),
+        CompareMark::Newer => (c.newer, tf!("list.newer", c.newer)),
+        CompareMark::Older => (c.older, tf!("list.older", c.older)),
+        CompareMark::Different | CompareMark::Same => (c.different, tf!("list.different", c.different)),
+    }
+}
+
+fn toggle(mut only: [bool; 4], k: usize) -> [bool; 4] {
+    only[k] = !only[k];
+    only
+}
+
+/// Ends comparing (View → Compare the two lists).
+fn close_button(p: &'static Palette, cx: &mut Context<Root>) -> impl IntoElement {
+    let (hover, pressed) = (mix(p.layer, p.text, 0.08), mix(p.layer, p.text, 0.14));
+    div()
+        .id("compare_close")
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(m::CHIP_HEIGHT))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .hover(move |s| s.bg(hover))
+        .active(move |s| s.bg(pressed))
+        .tooltip(Tooltip::text(t("list.compare_end")))
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_click(cx.listener(|root, _, window, cx| root.run_command(Cmd::CompareLists, window, cx)))
+        .child(crate::find::cross(p.text_secondary))
+}
+
+/// The mark's color as a small dot (the bar in the list has the same color).
+fn dot(color: Option<gpui::Rgba>) -> impl IntoElement {
+    let size = m::FONT_SMALL - 2.0;
+    div().flex_none().size(px(size)).rounded(px(size / 2.0)).when_some(color, |d, c| d.bg(c))
+}

@@ -1,0 +1,21 @@
+[package]
+name = "filemar-remote"
+description = "filemar remote folders: SFTP, FTP and FTPS spoken by filemar itself"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+filemar-fs.workspace = true
+filemar-i18n.workspace = true
+russh = { version = "0.65.2", default-features = false, features = ["ring", "flate2", "rsa"] }
+russh-sftp = "3.0.1"
+tokio = { version = "1.53", features = ["rt-multi-thread", "net", "time", "io-util", "sync", "macros"] }
+suppaftp = { version = "13.0.0", features = ["rustls-ring"] }
+rustls-native-certs = "0.8.5"
+chrono = { version = "0.4.45", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true

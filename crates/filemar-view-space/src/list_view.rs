@@ -1,0 +1,121 @@
+//! The icicle, treemap and sunburst behind [`ListView`].
+
+use super::Space;
+use filemar_ui_base::geom::V2;
+use filemar_view::view_cx::{ViewMut, ViewRead};
+use filemar_view::view_link::ViewMsg;
+use filemar_view::view_parts;
+use filemar_view::view_parts::DropView as _;
+use filemar_view::view_roles::{DragOver, FrameInfo, KeyUse, ListChange, ViewTip};
+use filemar_view::view_roles::{
+    ItemTargets, ViewCommands, ViewDrop, ViewKeys, ViewLife, ViewPaint, ViewQueries, ViewRename,
+};
+use gpui::App;
+use gpui::{Bounds, Hitbox, KeyDownEvent, Pixels, Point, SharedString, Window};
+use std::path::PathBuf;
+
+impl ViewPaint for Space {
+    fn paint(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        b: Bounds<Pixels>,
+        _: FrameInfo,
+        h: Hitbox,
+        w: &mut Window,
+        cx: &mut App,
+    ) {
+        self.paint_frame(vcx, b, h, w, cx);
+    }
+}
+
+impl ViewKeys for Space {
+    fn key_down(&mut self, vcx: &mut ViewMut<'_>, e: &KeyDownEvent, _: &mut Window, _: &mut App) -> KeyUse {
+        if self.key_pressed(vcx, &e.keystroke) { KeyUse::Used } else { KeyUse::ListKeys }
+    }
+}
+
+impl ViewDrop for Space {
+    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[PathBuf], _: &mut App) -> DragOver {
+        view_parts::track(self, vcx, p, dragged)
+    }
+
+    fn drag_left(&mut self, _: &mut ViewMut<'_>, _: &mut App) -> bool {
+        self.forget_drop()
+    }
+}
+
+impl ViewCommands for Space {
+    /// The icicle zooms; the treemap and the sunburst own zoom without any.
+    fn zoom(&mut self, vcx: &mut ViewMut<'_>, larger: bool, _: &mut App) -> bool {
+        self.zoom_step(vcx, larger);
+        true
+    }
+
+    fn can_zoom(&self, vcx: &ViewRead<'_>, _: bool) -> Option<bool> {
+        Some(vcx.core.mode() == crate::ICICLE)
+    }
+}
+
+impl ViewLife for Space {
+    fn on_change(&mut self, _vcx: &mut ViewMut<'_>, change: &ListChange<'_>, _cx: &mut App) {
+        match change {
+            ListChange::Leaving(_) => {}
+            ListChange::Applied(applied) => self.changes(!applied.is_empty()),
+            ListChange::FoldersChanged(_) => {}
+        }
+    }
+
+    /// Stops the walk of the disk; the tree stays.
+    fn leave(&mut self, _: &mut ViewMut<'_>, _: &mut Window) {
+        self.stop_walk();
+    }
+
+    fn receive(&mut self, vcx: &mut ViewMut<'_>, run: u64, msg: ViewMsg, _: &mut App) {
+        if let Ok(msg) = msg.downcast::<super::SpaceMsg>() {
+            self.take_msg(vcx, run, *msg);
+        }
+    }
+}
+
+impl ViewQueries for Space {
+    fn row_at(&self, _: &ViewRead<'_>, _: V2) -> Option<usize> {
+        None
+    }
+
+    fn context_anchor(&self, vcx: &ViewRead<'_>) -> Option<Point<Pixels>> {
+        self.menu_anchor(vcx)
+    }
+
+    fn origin(&self, vcx: &ViewRead<'_>) -> (f32, f32) {
+        view_parts::body_origin(vcx)
+    }
+
+    fn tip(&self, vcx: &ViewRead<'_>) -> Option<ViewTip> {
+        let (rect, key) = self.tip_spot(vcx)?;
+        Some(ViewTip { rect, id: ("space_tip", key), text: SharedString::from(self.tip_text()) })
+    }
+
+    fn status(&self, vcx: &ViewRead<'_>) -> Option<String> {
+        self.status_line(vcx)
+    }
+}
+
+impl ViewRename for Space {
+    fn rename_rect(
+        &self,
+        vcx: &ViewRead<'_>,
+        item: filemar_fs::listing::ItemIx,
+    ) -> Option<Option<filemar_ui_base::geom::Rect>> {
+        Some(self.field_rect(vcx, item))
+    }
+}
+
+impl ItemTargets for Space {
+    fn picks(&self) -> bool {
+        self.has_picks()
+    }
+
+    fn picked(&self, vcx: &ViewRead<'_>) -> Vec<(PathBuf, bool)> {
+        self.picked_paths(vcx)
+    }
+}

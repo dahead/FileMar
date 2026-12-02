@@ -1,0 +1,149 @@
+//! rsync sync pairs in the window, functions over the window's context (the item actions part owns the commands): "New
+//! sync pair …" (from the menu, the Cloud section's header, a folder's context menu with the folder filled in), editing
+//! and removing a pair (removing asks first; nothing on the disk is touched), and "Sync now" for a pair or for the pair
+//! whose folder the list shows. Each dialog answers the part (`dialog::Ask`).
+
+use super::Root;
+use super::dialog;
+use super::dialog::{Ask, Kind};
+use super::item_actions;
+use super::item_actions::ItemActions;
+use super::part::{WinCx, WinRead, WindowRequest};
+use crate::dialogs::confirm::Confirm;
+use crate::dialogs::sync_pair::{SyncPairDialog, SyncPairEvent};
+use crate::prefs::Page;
+use crate::shared::Shared;
+use filemar_core::cloud::SyncPair;
+use filemar_i18n::t;
+use gpui::{App, AppContext as _, Window};
+use std::path::{Path, PathBuf};
+
+/// New sync pair …: the folder selected alone (or the shown one) is the pair's local side, when it is on this
+/// computer (no virtual, server or archive folder).
+pub(super) fn new_pair(wcx: &mut WinCx<'_, '_>) {
+    let pane = wcx.read.active_pane();
+    let local = pane.map(|p| {
+        let l = p.read(wcx.cx).shown(wcx.cx);
+        match &l.targets().into_pairs()[..] {
+            [(path, true)] => path.clone(),
+            _ => l.folder().to_path_buf(),
+        }
+    });
+    let local = local.and_then(|l| crate::archive::place(l).local_folder().map(|f| f.to_path_buf()));
+    edit_pair(None, local, false, wcx);
+}
+
+/// The pair dialog: a new pair (with `local` filled in) or the stored pair `id`; `from_settings`: Settings →
+/// Cloud opens again when the dialog closes.
+pub(super) fn edit_pair(id: Option<&str>, local: Option<PathBuf>, from_settings: bool, wcx: &mut WinCx<'_, '_>) {
+    let stored = id.and_then(|id| Shared::get(wcx.cx).settings().cloud.pair(id).cloned());
+    let editing = stored.is_some();
+    let pair = stored.unwrap_or_else(|| SyncPair {
+        local: local.map(|l| l.to_string_lossy().into_owned()).unwrap_or_default(),
+        ..Default::default()
+    });
+    let window = &mut *wcx.window;
+    let dialog = wcx.cx.new(|cx| SyncPairDialog::new(pair, editing, window, cx));
+    let answer = move |_: &mut ItemActions, e: &SyncPairEvent, wcx: &mut WinCx<'_, '_>| {
+        if let SyncPairEvent::Save(pair) = e {
+            Shared::change_settings(wcx.cx, |s| {
+                s.cloud.put_pair(pair.clone());
+            });
+            Shared::get(wcx.cx).network().check_now();
+        }
+        wcx.request(WindowRequest::CloseDialog);
+        if from_settings {
+            wcx.later(dialog::at, move |d, wcx| d.open_settings(Page::Cloud, None, wcx));
+        }
+    };
+    let ask = Ask::new(dialog, Kind::Other, false, |_| Some(SyncPairEvent::Cancel), item_actions::at, answer);
+    wcx.request(WindowRequest::Dialog(ask));
+}
+
+/// "Remove sync pair …": asks, then forgets the pair (its folders stay as they are); `from_settings`: Settings →
+/// Cloud opens again afterwards.
+pub(super) fn remove_pair(id: &str, from_settings: bool, wcx: &mut WinCx<'_, '_>) {
+    let Some(pair) = Shared::get(wcx.cx).settings().cloud.pair(id).cloned() else { return };
+    let question = filemar_i18n::tf!("cloud.remove_pair_question", pair.title());
+    let buttons = vec![t("cloud.remove_pair_button").into(), t("common.cancel").into()];
+    let confirm = wcx.cx.new(|cx| Confirm::new(question, t("cloud.remove_pair_text"), buttons, cx));
+    let id = id.to_owned();
+    let answer = move |_: &mut ItemActions, answer, wcx: &mut WinCx<'_, '_>| {
+        if from_settings {
+            wcx.later(dialog::at, move |d, wcx| d.open_settings(Page::Cloud, None, wcx));
+        }
+        if answer == 0 {
+            Shared::change_settings(wcx.cx, |s| s.cloud.remove_pair(&id));
+            Shared::change_session(wcx.cx, |s| s.sync_runs.remove(&id));
+            wcx.cx.refresh_windows();
+        }
+    };
+    wcx.request(WindowRequest::Dialog(Ask::confirm(confirm, item_actions::at, answer)));
+}
+
+/// Runs the pair `id`; an error (rsync missing, the pair incomplete) goes to the status bar.
+pub(super) fn sync_now(id: &str, wcx: &mut WinCx<'_, '_>) {
+    let Some(pair) = Shared::get(wcx.cx).settings().cloud.pair(id).cloned() else { return };
+    if let Err(e) = crate::sync::start(&pair, wcx.read.id(), wcx.cx) {
+        wcx.request(WindowRequest::Message(e, true));
+    }
+}
+
+/// Sync now: the pair whose folder the list shows.
+pub(super) fn sync_shown(wcx: &mut WinCx<'_, '_>) {
+    if let Some(id) = shown_pair(wcx.read, wcx.cx) {
+        sync_now(&id, wcx);
+    }
+}
+
+/// Whether the sync commands can run now (rsync found; Sync now: the shown folder is a pair's and it is not
+/// running); `None` for the other commands.
+pub(super) fn sync_enabled(cmd: crate::commands::Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
+    use crate::commands::Cmd;
+    match cmd {
+        Cmd::NewSyncPair => Some(rsync_found(cx)),
+        Cmd::SyncNow => {
+            Some(rsync_found(cx) && shown_pair(read, cx).is_some_and(|id| !crate::sync::is_running(&id, cx)))
+        }
+        _ => None,
+    }
+}
+
+/// The pair whose local folder holds the shown folder.
+pub(super) fn shown_pair(read: WinRead<'_>, cx: &App) -> Option<String> {
+    let list = read.active_list()?;
+    let shared = Shared::get(cx);
+    let folder: &Path = list.read(cx).folder();
+    shared.settings().cloud.pair_of(folder, filemar_platform::current().path_case()).map(|p| p.id.clone())
+}
+
+/// rsync was found (the sync commands are unavailable until then, and when it is missing).
+pub(super) fn rsync_found(cx: &App) -> bool {
+    let shared = Shared::get(cx);
+    let repaint = shared.network().repaint();
+    crate::sync::rsync(&shared.settings().cloud.rsync.program, &repaint, cx).is_some_and(|r| r.program.is_some())
+}
+
+/// The window's [`SyncHost`](crate::prefs::SyncHost) for Settings → Cloud: the settings close for the pair dialog
+/// or the question and open again afterwards.
+pub(super) fn window_sync(root: gpui::WeakEntity<Root>) -> std::rc::Rc<dyn crate::prefs::SyncHost> {
+    std::rc::Rc::new(WindowSync(root))
+}
+
+struct WindowSync(gpui::WeakEntity<Root>);
+
+impl crate::prefs::SyncHost for WindowSync {
+    fn edit(&self, id: Option<String>, window: &mut Window, cx: &mut App) {
+        let _ = self.0.update(cx, |root, cx| {
+            root.ask(WindowRequest::CloseDialog, window, cx);
+            root.with_part(item_actions::at, window, cx, |_, wcx| edit_pair(id.as_deref(), None, true, wcx));
+        });
+    }
+
+    fn remove(&self, id: String, window: &mut Window, cx: &mut App) {
+        let _ = self.0.update(cx, |root, cx| {
+            root.ask(WindowRequest::CloseDialog, window, cx);
+            root.with_part(item_actions::at, window, cx, |_, wcx| remove_pair(&id, true, wcx));
+        });
+    }
+}

@@ -1,0 +1,138 @@
+//! Everything at process level: command lines of later instances ([`outside`]), the tray icon and windows waiting in it ([`tray`]), windows of other filemar processes
+//! ([`peers`], [`peer_answers`]) and quitting ([`exit`]). Background threads (single instance, tray, peers) never
+//! touch GPUI state: they send an `Inbound` message ([`state`]) that a foreground task handles.
+
+mod exit;
+pub(crate) mod link;
+mod outside;
+mod peer_answers;
+mod peers;
+mod state;
+mod tray;
+
+use filemar_core::launch::Target;
+use filemar_core::session::WindowSession;
+use filemar_platform::TrayEvent;
+use filemar_platform::instance::Primary;
+use futures::StreamExt as _;
+use futures::channel::mpsc::unbounded;
+use gpui::App;
+use state::{Inbound, Runner};
+use std::sync::Arc;
+
+/// What the process starts with.
+pub(crate) struct Startup {
+    /// This process is the single instance: later instances hand their command line to it.
+    pub(crate) instance: Option<Primary>,
+    /// Windows to open at start.
+    pub(crate) windows: Vec<WindowSession>,
+    /// The windows open visible (not when started minimized into the tray).
+    pub(crate) visible: bool,
+    /// What the command line asks to show, once the windows are open.
+    pub(crate) target: Target,
+}
+
+/// Starts the process level: opens the windows, serves later instances, shows the tray icon, joins the other
+/// filemar processes and shows what the command line asked for.
+pub(crate) fn start(startup: Startup, cx: &mut App) {
+    let (inbox, mut rx) = unbounded::<Inbound>();
+    cx.spawn(async move |cx| {
+        while let Some(message) = rx.next().await {
+            cx.update(|cx| handle(message, cx));
+        }
+    })
+    .detach();
+    let tray_setting = crate::shared::Shared::get(cx).settings().tray_icon();
+    cx.set_global(Runner::new(inbox.clone(), tray_setting));
+    // GPUI would quit with the last window, also when it only goes into the tray: filemar decides itself.
+    cx.set_quit_mode(gpui::QuitMode::Explicit);
+    cx.on_window_closed(|cx, _| exit::last_window_gone(cx)).detach();
+    // Quitting writes the session with every window and says goodbye to the other processes.
+    cx.on_app_quit(|cx| {
+        exit::exiting(cx);
+        async {}
+    })
+    .detach();
+    let mut first_window = None;
+    if startup.visible {
+        for window in startup.windows {
+            let opened = crate::windows::open_window(window, cx);
+            first_window = first_window.or(opened);
+        }
+    } else {
+        cx.global_mut::<Runner>().set_hidden(startup.windows);
+    }
+    if startup.target != Target::None {
+        outside::on_launch(startup.target, false, cx);
+    }
+    if let Some(primary) = startup.instance {
+        let inbox = inbox.clone();
+        primary.serve(move |args| {
+            let _ = inbox.unbounded_send(Inbound::Args(args));
+        });
+    }
+    // Started minimized, the windows wait in the tray: its icon is there for this start whatever the settings say.
+    // Otherwise it follows its setting once the first frame is on screen, which does not wait for it (~10 ms on
+    // Windows).
+    if !startup.visible {
+        tray::create(cx);
+    } else if tray_setting {
+        after_first_frame(first_window, cx, tray::sync);
+    }
+    let config_dir = crate::shared::Shared::get(cx).config_dir().to_path_buf();
+    let sink: peers::PeerSink = Arc::new(move |event| {
+        let _ = inbox.unbounded_send(Inbound::Peer(event));
+    });
+    let peers = peers::Peers::start(config_dir, sink);
+    if let Some(peers) = &peers {
+        peers.refresh();
+        peers.announce();
+    }
+    cx.global_mut::<Runner>().set_peers(peers);
+    // Windows started hidden (minimized to the tray) must not stay invisible without a tray icon.
+    if !cx.global::<Runner>().has_tray() {
+        tray::show_hidden(cx);
+    }
+    // The tray icon follows its setting.
+    cx.observe_global::<crate::shared::Shared>(|cx| {
+        let wanted = crate::shared::Shared::get(cx).settings().tray_icon();
+        if cx.global::<Runner>().tray_setting() != wanted {
+            cx.global_mut::<Runner>().set_tray_setting(wanted);
+            tray::sync(cx);
+        }
+    })
+    .detach();
+}
+
+/// Runs `f` once the first frame of `window` is on screen, or at once without a window. GPUI runs next-frame
+/// callbacks before it draws that frame, so `f` waits for the one after.
+fn after_first_frame(window: Option<gpui::WindowHandle<crate::app::Root>>, cx: &mut App, f: fn(&mut App)) {
+    let scheduled = window.and_then(|window| {
+        window
+            .update(cx, |_, window, _| {
+                window.on_next_frame(move |window, _| window.on_next_frame(move |_, cx| f(cx)));
+            })
+            .ok()
+    });
+    if scheduled.is_none() {
+        f(cx);
+    }
+}
+
+fn handle(message: Inbound, cx: &mut App) {
+    match message {
+        Inbound::Args(args) => outside::on_args(args, cx),
+        Inbound::Tray(event) => on_tray(event, cx),
+        Inbound::Peer(event) => peer_answers::on_peer(event, cx),
+    }
+}
+
+/// A click on the tray icon brings the windows back; its menu opens a new window or quits.
+fn on_tray(event: TrayEvent, cx: &mut App) {
+    match event {
+        TrayEvent::Activate => tray::activate(cx),
+        TrayEvent::Menu(tray::NEW_WINDOW) => crate::windows::open_bundle(outside::home_bundle(), None, None, cx),
+        TrayEvent::Menu(tray::EXIT) => exit::try_exit(None, cx),
+        TrayEvent::Menu(_) => {}
+    }
+}

@@ -1,0 +1,113 @@
+//! GPUI keys and buttons as terminal input: which shortcuts stay with the window, what a key does in a focused
+//! terminal (Ctrl+C copies when something is selected, else it interrupts; Ctrl+Shift+C copies; Ctrl+V,
+//! Ctrl+Shift+V and Shift+Insert paste; Shift+PageUp/PageDown page through the history; everything else goes to the
+//! shell). Printable text arrives through the input handler (`ime`), so input methods and dead keys work.
+
+use filemar_term::{self as terminal, Modes, Mods, MouseButton};
+use filemar_ui_base::keys::Key;
+use gpui::Keystroke;
+
+/// Shortcuts that stay with the app while a terminal has the keyboard: Ctrl+Shift combinations (except copy, paste
+/// and history scrolling), tab switching, the shell toggle and closing the window. Everything else goes to the shell.
+pub(crate) fn reserved(ks: &Keystroke) -> bool {
+    let m = ks.modifiers;
+    let key = Key::of(ks);
+    m.platform
+        || (m.control && m.shift && !matches!(key, Some(Key::C | Key::V | Key::PageUp | Key::PageDown)))
+        || (m.control
+            && (matches!(key, Some(Key::Tab | Key::Backtick))
+                || matches!(ks.key.as_str(), "~" | "^" | "°" | "dead_circumflex")))
+        || (m.alt && key == Some(Key::F4))
+}
+
+/// What a key does in a focused terminal.
+pub(super) enum KeyAction {
+    Copy,
+    Paste,
+    /// A page through the history, up or down.
+    Page(bool),
+    /// Input for the shell.
+    Send(Vec<u8>),
+    /// Not the terminal's: a window shortcut (it bubbles up) or text that arrives through the input handler.
+    Pass,
+}
+
+/// What key `ks` does; `has_selection`: Ctrl+C and Ctrl+Insert copy instead of reaching the shell.
+pub(super) fn key_action(ks: &Keystroke, has_selection: bool, modes: &Modes) -> KeyAction {
+    if reserved(ks) {
+        return KeyAction::Pass;
+    }
+    let m = ks.modifiers;
+    let key = Key::of(ks);
+    match key {
+        Some(Key::C) if m.control && !m.alt && (m.shift || has_selection) => KeyAction::Copy,
+        Some(Key::Insert) if m.control && !m.shift && has_selection => KeyAction::Copy,
+        Some(Key::V) if m.control && !m.alt => KeyAction::Paste,
+        Some(Key::Insert) if m.shift && !m.control => KeyAction::Paste,
+        Some(Key::PageUp | Key::PageDown) if m.shift && !m.control && !m.alt => {
+            KeyAction::Page(key == Some(Key::PageUp))
+        }
+        _ => {
+            let mut out = Vec::new();
+            if let Some(k) = map_key(ks, m) {
+                terminal::encode_key(k, mods(m), modes, &mut out);
+            } else if m.alt && !m.control {
+                // Alt+character: ESC in front (the platform sends no text for Alt combinations).
+                let text = ks.key_char.clone().unwrap_or_else(|| ks.key.clone());
+                if text.chars().count() != 1 {
+                    return KeyAction::Pass;
+                }
+                out.push(0x1b);
+                out.extend_from_slice(text.as_bytes());
+            } else {
+                return KeyAction::Pass; // printable text: arrives through the input handler
+            }
+            KeyAction::Send(out)
+        }
+    }
+}
+
+pub(super) fn mods(m: gpui::Modifiers) -> Mods {
+    Mods { shift: m.shift, alt: m.alt, ctrl: m.control }
+}
+
+/// GPUI key → terminal key. Plain characters come as text instead; AltGr (Ctrl+Alt on Windows) too.
+fn map_key(ks: &Keystroke, m: gpui::Modifiers) -> Option<terminal::Key> {
+    use terminal::Key as K;
+    Some(match Key::of(ks) {
+        Some(Key::Enter) => K::Enter,
+        Some(Key::Tab) => K::Tab,
+        Some(Key::Backspace) => K::Backspace,
+        Some(Key::Escape) => K::Escape,
+        Some(Key::ArrowUp) => K::Up,
+        Some(Key::ArrowDown) => K::Down,
+        Some(Key::ArrowLeft) => K::Left,
+        Some(Key::ArrowRight) => K::Right,
+        Some(Key::Home) => K::Home,
+        Some(Key::End) => K::End,
+        Some(Key::PageUp) => K::PageUp,
+        Some(Key::PageDown) => K::PageDown,
+        Some(Key::Insert) => K::Insert,
+        Some(Key::Delete) => K::Delete,
+        Some(f) if f.is_function_key() => K::F(f.name()[1..].parse().ok()?),
+        // Plain and Alt characters arrive as text; Ctrl+Alt is AltGr on Windows (text as well).
+        _ if !m.control || m.alt => return None,
+        Some(Key::Space) => K::Char(' '),
+        _ => {
+            let mut chars = ks.key.chars();
+            match (chars.next(), chars.next()) {
+                (Some(c), None) => K::Char(c.to_ascii_lowercase()),
+                _ => return None,
+            }
+        }
+    })
+}
+
+pub(super) fn mouse_button(b: gpui::MouseButton) -> Option<MouseButton> {
+    match b {
+        gpui::MouseButton::Left => Some(MouseButton::Left),
+        gpui::MouseButton::Middle => Some(MouseButton::Middle),
+        gpui::MouseButton::Right => Some(MouseButton::Right),
+        _ => None,
+    }
+}

@@ -1,0 +1,112 @@
+//! Throwing files away in the platformer view, from anywhere in the level: the backpack's files (else the selection,
+//! else what the character stands at) go to the system trash as an undoable job, never deleted for good; the
+//! window's Delete command does the same here. A worker first asks the platform whether the trash takes them and
+//! counts them (core `plat::discard`); many files or much data are asked about first, and where the trash cannot
+//! take them (a server, an archive, a drive without a trash, more than the trash holds) nothing happens and a
+//! message points to the classic view.
+
+use super::backpack::{Backpack, with_undo};
+use filemar_fs::control::Control;
+use filemar_fs::listing::ItemIx;
+use filemar_i18n::t;
+use filemar_i18n::tn;
+use filemar_scenes::plat::{self, Measured};
+use filemar_view::view_cx::ViewEvent;
+use filemar_view::view_cx::{ViewMut, ViewRead};
+use gpui::App;
+use std::path::PathBuf;
+
+/// What the worker found out about files to throw away.
+pub(crate) struct Checked {
+    paths: Vec<PathBuf>,
+    /// The least room the trash has for them (`None`: one cannot go to the trash).
+    room: Option<u64>,
+    measured: Measured,
+    from_backpack: bool,
+}
+
+impl Backpack {
+    /// The throw-away key and command: the backpack's files, else the selection, else `focus` (the files of the item
+    /// stood at). Returns why nothing happens, if nothing does.
+    pub(crate) fn discard(&mut self, vcx: &mut ViewMut<'_>, focus: Vec<ItemIx>) -> Option<String> {
+        if !self.carried.is_empty() {
+            let paths = self.carried.clone();
+            let from_archive = self.from_read_only;
+            return self.throw_away(vcx, paths, true, from_archive);
+        }
+        let mut items: Vec<ItemIx> = vcx.core.sel().in_order(vcx.core.shown().view()).collect();
+        if items.is_empty() {
+            items = focus;
+        }
+        let paths = items.iter().map(|&i| vcx.item_path(i)).collect();
+        let from_archive = !vcx.core.place().kind().items_removable();
+        self.throw_away(vcx, paths, false, from_archive)
+    }
+
+    /// Whether the view has something to throw away (`focus`: the character stands at an item).
+    pub(crate) fn can_discard(&self, vcx: &ViewRead<'_>, focus: bool) -> bool {
+        vcx.core.mode() == crate::MODE && (!self.carried.is_empty() || vcx.core.sel().count() > 0 || focus)
+    }
+
+    /// Throws `paths` away once a worker checked them (`from_archive`: some lie in a folder nothing can be removed
+    /// from); returns why nothing happens, if nothing does.
+    fn throw_away(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        paths: Vec<PathBuf>,
+        from_backpack: bool,
+        from_archive: bool,
+    ) -> Option<String> {
+        if paths.is_empty() {
+            return Some(t("plat.nothing_to_throw_away").to_owned());
+        }
+        let elsewhere = |p: &PathBuf| {
+            let kind = vcx.host().place_kind(p);
+            kind.is_remote() || kind.is_virtual()
+        };
+        if from_archive || paths.iter().any(elsewhere) {
+            return Some(t("plat.no_trash_here").to_owned());
+        }
+        if let Some(old) = self.discarding.replace(Control::new()) {
+            old.cancel();
+        }
+        let control = self.discarding.clone().unwrap_or_default();
+        let (send, platform, host) = (vcx.core.view_sender(super::ID), filemar_platform::current(), vcx.host());
+        let _ = filemar_ui_base::worker::start("plat-trash", move || {
+            let room =
+                plat::discard_room(&paths, |p| host.local_path(p).and_then(|p| platform.trash_bin().trash_room(&p)));
+            let measured = room.map_or_else(Measured::default, |r| plat::measure_discard(&paths, r, &control));
+            if !control.is_cancelled() {
+                let checked = Box::new(Checked { paths, room, measured, from_backpack });
+                send.send(0, super::PlatMsg::Trash(checked));
+            }
+        });
+        None
+    }
+
+    /// The worker's answer: the files go to the trash (after a question for many), or why not (`Err`). `Ok` holds
+    /// the message when they went without a question.
+    pub(crate) fn trash_checked(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        c: Checked,
+        cx: &mut App,
+    ) -> Result<Option<String>, String> {
+        self.discarding = None;
+        let fits = c.room.is_some_and(|room| c.measured.bytes <= room);
+        if !fits {
+            let text = if c.room.is_none() { t("plat.no_trash_here") } else { t("plat.too_large_for_trash") };
+            return Err(text.to_owned());
+        }
+        if c.from_backpack {
+            self.carried.retain(|p| !c.paths.contains(p));
+            if self.carried.is_empty() {
+                self.from_read_only = false;
+            }
+        }
+        let n = c.paths.len();
+        let ask = c.measured.ask().then_some(c.measured);
+        vcx.emit(ViewEvent::Trash { paths: c.paths, ask });
+        Ok(ask.is_none().then(|| with_undo(tn!("plat.thrown_away", n, n), vcx, cx)))
+    }
+}

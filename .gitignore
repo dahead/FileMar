@@ -1,0 +1,20 @@
+target/
+*.pdb
+/dist/
+/publish/
+
+# editor and OS files
+.vs/
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# agent worktrees (Claude Code)
+.claude/worktrees/
+
+# private notes for Claude Code (never committed)
+CLAUDE.local.md
+
+# the user's snapshot for reviews (never committed)
+review.zip

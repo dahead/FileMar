@@ -1,0 +1,184 @@
+//! The back row of houses (core `plat::house`): what each house in view shows this frame and its pixel art. A
+//! house stands on the terrace behind the files (as high as the highest pedestal, so files hide little of it): walls in one color (the folder's own color where the user gave it
+//! one), a gabled roof, windows on every floor (lit when something in the folder changed this week), the door at
+//! the bottom (wooden, a swirling portal for links, an orange one for links back up, barred when access is denied)
+//! and an outline in the accent color when it is the highlighted target.
+
+use super::Stage;
+use super::render::{Canvas, Pic};
+use filemar_scenes::plat::{self, HOUSE_W};
+use filemar_scenes::plat::{GROUND, TERRACE, TILE_PX};
+use filemar_view::art::{mix, noise, scale};
+use filemar_view::view_cx::ViewRead;
+
+const T: f32 = TILE_PX as f32;
+/// The house's width inside its slot, the roof's height and overhang, the door's size, a window's size (pixels).
+const WIDE: i32 = 34;
+const ROOF: i32 = 9;
+const EAVES: i32 = 2;
+const DOOR: (i32, i32) = (10, 15);
+const PANE: i32 = 6;
+/// Pixels per floor (a row of windows).
+const STOREY: i32 = 13;
+
+const WALL: u32 = 0xFFC8B89A;
+const WALL_ALT: u32 = 0xFFB8A888;
+const ROOF_TILE: u32 = 0xFF8A3A2E;
+const EDGE: u32 = 0xFF2A1E16;
+const LIT: u32 = 0xFFF6D46A;
+const DARK: u32 = 0xFF2A3446;
+const WOOD: u32 = 0xFF7A4E2A;
+const BARS: u32 = 0xFF9AA0AA;
+
+/// A house as drawn this frame (level pixels).
+#[derive(Clone, Copy)]
+pub(super) struct HouseDraw {
+    /// The left edge of the house and its height without the roof.
+    pub(crate) x: f32,
+    pub(crate) h: f32,
+    pub(crate) pic: Pic,
+    pub(crate) lit: bool,
+    pub(crate) focused: bool,
+    pub(crate) alpha: f32,
+    /// The wall color (the folder's own color, else the row's plain one).
+    pub(crate) wall: u32,
+}
+
+impl Stage<'_> {
+    /// The houses in view this frame, appended to `out`.
+    pub(crate) fn house_draws(&self, vcx: &ViewRead<'_>, cam_x: f32, width: f32, out: &mut Vec<HouseDraw>) {
+        out.clear();
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+        for (k, h) in self.course.level.houses.iter().enumerate() {
+            let x = h.x0 * T + (HOUSE_W * T - WIDE as f32) / 2.0;
+            if x + WIDE as f32 + 4.0 < cam_x || x - 4.0 > cam_x + width {
+                continue;
+            }
+            let newest = self.watch.newest(vcx, h.item);
+            let wall = match vcx.folder_color(h.item) {
+                Some(c) => 0xFF00_0000 | (c.0 as u32) << 16 | (c.1 as u32) << 8 | c.2 as u32,
+                None if k % 2 == 1 => WALL_ALT,
+                None => WALL,
+            };
+            out.push(HouseDraw {
+                x,
+                h: plat::house_height(self.watch.count(vcx, h.item)) * T - ROOF as f32,
+                pic: self.pic(vcx, h.item),
+                lit: plat::house_lit(newest, now),
+                focused: self.course.house == Some(k) && self.course.at.is_none(),
+                alpha: if h.hidden { 0.6 } else { 1.0 },
+                wall,
+            });
+        }
+    }
+}
+
+/// Paints house `d` with the camera at `(cx, cy)`; `accent` outlines the highlighted one.
+pub(super) fn paint(c: &mut Canvas, d: &HouseDraw, (cx, cy): (f32, f32), accent: u32) {
+    let left = (d.x - cx).round() as i32;
+    let ground = ((GROUND - TERRACE) * T - cy).round() as i32;
+    let body = d.h.round() as i32;
+    let top = ground - body - ROOF;
+    for y in (top - 1).max(0)..ground.min(c.h as i32) {
+        for x in (left - EAVES - 1).max(0)..(left + WIDE + EAVES + 1).min(c.w as i32) {
+            let (dx, dy) = (x - left, y - top);
+            let p = match pixel(d, dx, dy, body) {
+                Some(p) => p,
+                None if d.focused && near_silhouette(dx, dy, body) => accent,
+                None => continue,
+            };
+            let i = y as usize * c.w + x as usize;
+            c.px[i] = if d.alpha >= 1.0 { p } else { mix(c.px[i], p, d.alpha) };
+        }
+    }
+}
+
+/// Whether `(dx, dy)` lies in the house's shape: the roof (a gable over the eaves) or the walls below it.
+fn inside(dx: i32, dy: i32, body: i32) -> bool {
+    if dy < 0 || dy >= ROOF + body {
+        return false;
+    }
+    if dy < ROOF {
+        let half = (WIDE / 2 + EAVES) * (dy + 1) / ROOF;
+        return (dx - WIDE / 2).abs() <= half;
+    }
+    (0..WIDE).contains(&dx)
+}
+
+fn near_silhouette(dx: i32, dy: i32, body: i32) -> bool {
+    [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().any(|&(ox, oy)| inside(dx + ox, dy + oy, body))
+}
+
+/// The color of the house at `(dx, dy)` (from the top left of its roof), `None` outside it.
+fn pixel(d: &HouseDraw, dx: i32, dy: i32, body: i32) -> Option<u32> {
+    if !inside(dx, dy, body) {
+        return None;
+    }
+    if dy < ROOF {
+        let edge = !inside(dx - 1, dy, body) || !inside(dx + 1, dy, body) || dy == 0;
+        let course = if dy % 3 == 2 { 0.75 } else { 0.95 + noise(dx as usize / 3, dy as usize, 71) * 0.1 };
+        return Some(if edge { EDGE } else { scale(ROOF_TILE, course) });
+    }
+    let (wx, wy) = (dx, dy - ROOF);
+    if wx == 0 || wx == WIDE - 1 || wy == body - 1 {
+        return Some(EDGE);
+    }
+    let door_x = WIDE / 2 - DOOR.0 / 2;
+    let door_y = body - DOOR.1;
+    if (door_x..door_x + DOOR.0).contains(&wx) && wy >= door_y {
+        return Some(door(d.pic, wx - door_x, wy - door_y));
+    }
+    if let Some(p) = window(d.lit, wx, wy, body) {
+        return Some(p);
+    }
+    let brick = if (wy % 4 == 0) || ((wx + (wy / 4 % 2) * 3) % 6 == 0) { 0.86 } else { 1.0 };
+    Some(scale(d.wall, brick * (0.95 + noise(wx as usize, wy as usize, 73) * 0.08)))
+}
+
+/// A window pane at `(wx, wy)` of the walls: two per floor (the ground floor's beside the door), floors counted
+/// from the ground up so the windows line up whatever the height, only whole windows.
+fn window(lit: bool, wx: i32, wy: i32, body: i32) -> Option<u32> {
+    let col = if (4..4 + PANE).contains(&wx) {
+        wx - 4
+    } else if (WIDE - 4 - PANE..WIDE - 4).contains(&wx) {
+        wx - (WIDE - 4 - PANE)
+    } else {
+        return None;
+    };
+    let from_ground = body - 1 - wy;
+    let (floor, r) = (from_ground / STOREY, from_ground % STOREY);
+    let sill = 4;
+    let top = floor * STOREY + sill + PANE - 1;
+    if !(sill..sill + PANE).contains(&r) || body - 1 - top < 2 {
+        return None;
+    }
+    let row = sill + PANE - 1 - r;
+    let frame = col == 0 || col == PANE - 1 || row == 0 || row == PANE - 1;
+    Some(match (frame, lit) {
+        (true, _) => EDGE,
+        (false, true) if col + row < 5 => scale(LIT, 1.12),
+        (false, true) => LIT,
+        (false, false) => DARK,
+    })
+}
+
+/// The door's pixel at `(x, y)` from its top left: an arch of wood, a portal's swirl, or barred.
+fn door(pic: Pic, x: i32, y: i32) -> u32 {
+    let (w, _) = DOOR;
+    let arch = y < 3 && ((x - w / 2) * (x - w / 2) + (3 - y) * (3 - y) * 4) > (w / 2) * (w / 2);
+    if arch {
+        return EDGE;
+    }
+    match pic {
+        Pic::Portal | Pic::Loop => {
+            let (dark, light) = if pic == Pic::Loop { (0xFF40200A, 0xFFFFB050) } else { (0xFF2A1440, 0xFFC890FF) };
+            let (dx, dy) = (x as f32 - 4.5, y as f32 - 8.0);
+            let s = ((dx * dx + dy * dy).sqrt() * 0.9 + dy.atan2(dx) * 2.0).sin() * 0.5 + 0.5;
+            mix(dark, light, s)
+        }
+        Pic::Gate if x % 3 == 1 || y == 6 => BARS,
+        Pic::Gate => 0xFF121418,
+        _ if x == w - 3 && y == 9 => 0xFFD8C060,
+        _ => scale(WOOD, if x % 3 == 0 { 0.7 } else { 0.9 + noise(x as usize, y as usize / 3, 75) * 0.15 }),
+    }
+}

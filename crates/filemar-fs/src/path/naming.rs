@@ -1,0 +1,191 @@
+//! File name rules: splitting into stem and extension, free names ("name (2).ext", "name - Copy.ext")
+//! and validity checks. The platform layer chooses the [`NameRules`].
+
+use std::ffi::{OsStr, OsString};
+use std::ops::Range;
+use std::path::{Path, PathBuf};
+
+/// Splits a file name into stem and extension (with the dot). Folders and names whose only dot is the
+/// first character (".bashrc") have no extension.
+pub(crate) fn split_name(name: &str, is_dir: bool) -> (&str, &str) {
+    if is_dir {
+        return (name, "");
+    }
+    match name.rfind('.') {
+        Some(p) if p > 0 => name.split_at(p),
+        _ => (name, ""),
+    }
+}
+
+/// The part of `name` a rename field selects: the name without its extension first (`current` is `None`), then on
+/// each further F2 the next of: the whole name, only the caret at the end, the name without its extension again
+/// (like Explorer's first selection, cycled like Nautilus). Steps that select the same as `current` are skipped,
+/// so a folder or a name without extension switches between the whole name and the caret. Byte offsets.
+pub fn rename_selection(name: &str, is_dir: bool, current: Option<Range<usize>>) -> Range<usize> {
+    let (stem, end) = (split_name(name, is_dir).0.len(), name.len());
+    let steps = [0..stem, 0..end, end..end];
+    let Some(current) = current else { return steps[0].clone() };
+    let next = steps.iter().position(|s| *s == current).map_or(0, |i| i + 1);
+    steps.iter().cycle().skip(next).take(steps.len()).find(|s| **s != current).unwrap_or(&steps[0]).clone()
+}
+
+/// How a copy in the same folder is named: the text around the original name's stem, from `ops.copy_name`
+/// ("{} - Copy").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CopyMark {
+    pub before: &'static str,
+    pub after: &'static str,
+}
+
+impl CopyMark {
+    /// The mark of the current language (a text without `{}` goes after the stem).
+    pub fn current() -> CopyMark {
+        let text = filemar_i18n::t("ops.copy_name");
+        match text.split_once("{}") {
+            Some((before, after)) => CopyMark { before, after },
+            None => CopyMark { before: "", after: text },
+        }
+    }
+}
+
+/// First free name for `name` (`exists` tells whether one is taken): without `mark` the name itself, else
+/// `stem (2)ext`, `stem (3)ext`, ...; with `mark` `{before}stem{after}ext`, then `{before}stem{after} (2)ext`, ...
+/// ("name - Copy.ext", "name - Copy (2).ext"). The name may be an OS name that is not valid Unicode (Linux); it is
+/// kept byte for byte.
+pub fn free_name(
+    name: &OsStr,
+    is_dir: bool,
+    mark: Option<CopyMark>,
+    mut exists: impl FnMut(&OsStr) -> bool,
+) -> OsString {
+    if mark.is_none() && !exists(name) {
+        return name.to_owned();
+    }
+    let CopyMark { before, after } = mark.unwrap_or(CopyMark { before: "", after: "" });
+    let (stem, ext) = split_os_name(name, is_dir);
+    let join = |number: &str| {
+        let mut joined = OsString::with_capacity(name.len() + before.len() + after.len() + number.len());
+        joined.push(before);
+        joined.push(stem);
+        joined.push(after);
+        joined.push(number);
+        joined.push(ext);
+        joined
+    };
+    if mark.is_some() {
+        let first = join("");
+        if !exists(&first) {
+            return first;
+        }
+    }
+    (2u32..).map(|n| join(&format!(" ({n})"))).find(|n| !exists(n)).expect("an unused name exists")
+}
+
+/// [`free_name`] in the local folder `dir`, as its full path.
+pub fn unique_name(dir: &Path, name: impl AsRef<OsStr>, is_dir: bool, mark: Option<CopyMark>) -> PathBuf {
+    dir.join(free_name(name.as_ref(), is_dir, mark, |n| exists(&dir.join(n))))
+}
+
+/// [`split_name`] for an OS name: split at its last ASCII dot, which is a dot whatever the rest of the name is.
+fn split_os_name(name: &OsStr, is_dir: bool) -> (&OsStr, &OsStr) {
+    let bytes = name.as_encoded_bytes();
+    match bytes.iter().rposition(|&b| b == b'.') {
+        Some(p) if p > 0 && !is_dir => {
+            let (stem, ext) = bytes.split_at(p);
+            // SAFETY: both halves come from `name` and are split right before an ASCII character, which the
+            // contract of `from_encoded_bytes_unchecked` allows.
+            unsafe { (OsStr::from_encoded_bytes_unchecked(stem), OsStr::from_encoded_bytes_unchecked(ext)) }
+        }
+        _ => (name, OsStr::new("")),
+    }
+}
+
+fn exists(path: &Path) -> bool {
+    path.symlink_metadata().is_ok()
+}
+
+/// Which names a file system accepts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NameRules {
+    pub(crate) invalid_chars: &'static [char],
+    /// Windows: control characters, reserved device names (CON, NUL, COM1, ...) and trailing dots/spaces.
+    pub(crate) windows_rules: bool,
+}
+
+const WINDOWS_INVALID: &[char] = &['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
+const WINDOWS_RESERVED: &[&str] = &[
+    "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2",
+    "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+];
+
+impl NameRules {
+    pub const WINDOWS: NameRules = NameRules { invalid_chars: WINDOWS_INVALID, windows_rules: true };
+    pub const POSIX: NameRules = NameRules { invalid_chars: &['/'], windows_rules: false };
+
+    /// Why `name` cannot be used, or `None` if it is valid.
+    pub fn problem(&self, name: &str) -> Option<NameProblem> {
+        if name.is_empty() || name == "." || name == ".." {
+            return Some(NameProblem::Empty);
+        }
+        if name.contains('\0') || name.contains(self.invalid_chars) {
+            return Some(NameProblem::InvalidCharacters);
+        }
+        if self.windows_rules {
+            if name.chars().any(|c| (c as u32) < 32) {
+                return Some(NameProblem::InvalidCharacters);
+            }
+            let stem = name.split('.').next().unwrap_or("").trim_end().to_ascii_lowercase();
+            if WINDOWS_RESERVED.contains(&stem.as_str()) {
+                return Some(NameProblem::Reserved);
+            }
+        }
+        None
+    }
+
+    /// A name these rules accept, made from one that comes from elsewhere (another program's virtual files):
+    /// invalid and control characters become `_`, (Windows) trailing dots and spaces go and a reserved device name
+    /// gets a `_` in front; an empty result is `_`. A valid name stays as it is.
+    pub fn make_valid(&self, name: &str) -> String {
+        let mut out: String = name
+            .chars()
+            .map(|c| {
+                let control = self.windows_rules && (c as u32) < 32;
+                if c == '\0' || control || self.invalid_chars.contains(&c) { '_' } else { c }
+            })
+            .collect();
+        if self.windows_rules {
+            out.truncate(out.trim_end_matches(['.', ' ']).len());
+            if self.problem(&out) == Some(NameProblem::Reserved) {
+                out.insert(0, '_');
+            }
+        }
+        if matches!(out.as_str(), "" | "." | "..") {
+            return "_".to_owned();
+        }
+        out
+    }
+
+    /// Cleans a typed name: trims spaces and (on Windows) trailing dots.
+    pub fn clean<'a>(&self, name: &'a str) -> &'a str {
+        let trimmed = name.trim();
+        if self.windows_rules { trimmed.trim_end_matches(['.', ' ']) } else { trimmed }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NameProblem {
+    Empty,
+    InvalidCharacters,
+    Reserved,
+}
+
+impl NameProblem {
+    /// The problem in the UI language.
+    pub fn message(self) -> &'static str {
+        filemar_i18n::t(match self {
+            NameProblem::Empty => filemar_i18n::tr_mark!("rename.empty_name"),
+            NameProblem::InvalidCharacters => filemar_i18n::tr_mark!("rename.invalid_characters"),
+            NameProblem::Reserved => filemar_i18n::tr_mark!("rename.reserved_name"),
+        })
+    }
+}

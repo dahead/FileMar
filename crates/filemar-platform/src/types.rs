@@ -1,0 +1,412 @@
+//! Data types exchanged between the platform layer and the app.
+
+pub use filemar_core::cloud::{CloudId, CloudProvider};
+use filemar_fs::path::LocalPath;
+use std::ffi::{OsStr, OsString};
+use std::io;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+/// An RGBA image with straight (not premultiplied) alpha, rows top to bottom.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Image {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+impl std::fmt::Debug for Image {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Image({}x{})", self.width, self.height)
+    }
+}
+
+impl Image {}
+
+/// Native handle of the window that owns a dialog (Windows `HWND`); 0 = none.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ParentWindow(pub isize);
+
+/// The file [`crate::Launcher::apps_for`] finds applications for.
+#[derive(Clone, Copy, Debug)]
+pub enum AppsFor<'a> {
+    /// A file on this computer: its type may be sniffed from its content.
+    Local(&'a LocalPath),
+    /// A file on a server, known by its name only.
+    Named(&'a OsStr),
+}
+
+/// A program to start ([`crate::Launcher::launch`], [`crate::Launcher::capture`]).
+#[derive(Clone, Debug)]
+pub struct LaunchRequest {
+    /// A path or a program on the `PATH`; for [`RunAs::Normal`] and [`RunAs::Admin`] also a document or URL to open.
+    pub program: OsString,
+    pub args: Vec<OsString>,
+    /// The working folder; `None`: filemar's own.
+    pub dir: Option<LocalPath>,
+    pub run_as: RunAs,
+}
+
+/// With whose rights a [`LaunchRequest`] starts its program. Other than `Normal` only where
+/// [`crate::Launcher::elevation`] is `Some`; elsewhere starting fails with `Unsupported`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RunAs {
+    /// With filemar's rights.
+    #[default]
+    Normal,
+    /// With administrator rights (Windows: the UAC prompt).
+    Admin,
+    /// As another user the system asks for (Windows "Run as different user"), not with filemar's rights.
+    Unelevated,
+}
+
+/// What became of a started program.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Started {
+    Running,
+    /// The user declined the system's prompt (elevation, account); nothing started.
+    Declined,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Capabilities {
+    /// The system has its own "Open with" dialog (Windows); otherwise the app lists [`AppInfo`]s.
+    pub open_with_dialog: bool,
+    /// What the user knows the trash as: "Recycle Bin" (Windows), "Trash" (Linux desktops).
+    pub trash_name: &'static str,
+    /// "Create shortcut" writes shell links (`.lnk`, Windows); otherwise symbolic links.
+    pub shell_links: bool,
+    /// The system draws a thin border around the window whose color can be set (Windows 11,
+    /// [`crate::WindowChrome::set_window_border_color`]); otherwise the app paints its own.
+    pub system_border: bool,
+    /// The system itself acts on the window areas the UI marks: a click on the maximize button and a double click
+    /// on the title bar maximize or restore the window (Windows). The app must not do it a second time there;
+    /// elsewhere the app asks the compositor.
+    pub system_caption: bool,
+    /// `//server` is a server's share list like `\\server` (Windows); elsewhere `//usr` is the folder `/usr`.
+    pub slash_share_lists: bool,
+}
+
+/// A volume that is present but not mounted (Linux, UDisks2): mounting it gives it a folder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Volume {
+    /// Device path, e.g. `/dev/sdb1` (what [`crate::Volumes::mount`] takes).
+    pub device: String,
+    /// The file system label, else a size like "16 GB volume".
+    pub name: String,
+}
+
+/// A program that can open a folder (Settings → "Open with" for folders): `{path}` in the arguments is the folder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FolderProgram {
+    pub name: String,
+    pub program: String,
+    pub arguments: String,
+}
+
+/// An application that can open a file (Linux desktop entry).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AppInfo {
+    /// Desktop file id, e.g. `org.gnome.TextEditor.desktop`.
+    pub id: String,
+    pub name: String,
+    /// `Exec` line with field codes (`%f`, `%u`, ...).
+    pub exec: String,
+    pub icon: Option<String>,
+    /// The default application for this file type.
+    pub is_default: bool,
+    /// Runs in a terminal (desktop entry `Terminal=true`: vim, htop); started inside the desktop's terminal.
+    pub terminal: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClipboardFiles {
+    pub paths: Vec<PathBuf>,
+    /// Cut rather than copied: pasting moves the files.
+    pub cut: bool,
+}
+
+/// What "Connect to server" connects.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConnectRequest {
+    pub address: filemar_fs::server::ServerAddress,
+    /// Both empty: anonymously (Linux) or with the signed-in user's credentials (Windows).
+    pub user: String,
+    pub password: String,
+    /// Windows: the drive letter the share gets (`None`: none, the UNC path is shown).
+    pub drive: Option<char>,
+    /// Windows with a drive letter: a persistent connection, restored at sign-in.
+    pub remember: bool,
+}
+
+/// Sidebar group a location belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum LocationGroup {
+    /// Home, Desktop, Documents, Downloads, ...
+    User,
+    /// OneDrive and synced SharePoint/Teams libraries.
+    Cloud,
+    /// GTK bookmarks.
+    Bookmarks,
+    /// Local drives and mounted volumes.
+    Drives,
+    /// Network drives and network mounts.
+    Network,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum LocationKind {
+    Home,
+    Desktop,
+    Documents,
+    Downloads,
+    Pictures,
+    Music,
+    Videos,
+    Folder,
+    /// A folder a sync client keeps (or an rsync pair's local folder).
+    Cloud(CloudProvider),
+    FixedDrive,
+    RemovableDrive,
+    OpticalDrive,
+    /// A network drive or mount; `connected = false` for a remembered mapping that is not connected.
+    NetworkDrive {
+        connected: bool,
+    },
+}
+
+/// The kind of a place, which picks its icon (navigation pane, This PC, tabs, address bar): Explorer's and the
+/// freedesktop icon theme's icons for drives, user folders and the like instead of the plain folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PlaceIcon {
+    ThisPc,
+    Trash,
+    Home,
+    Desktop,
+    Documents,
+    Downloads,
+    Pictures,
+    Music,
+    Videos,
+    Cloud(CloudProvider),
+    FixedDrive,
+    RemovableDrive,
+    OpticalDrive,
+    NetworkDrive,
+    /// A remembered network drive that is not connected.
+    NetworkDriveOff,
+}
+
+impl PlaceIcon {
+    /// The icon of a location; `None` for a plain folder (bookmarks), which keeps the folder icon.
+    pub fn of(kind: LocationKind) -> Option<Self> {
+        Some(match kind {
+            LocationKind::Home => Self::Home,
+            LocationKind::Desktop => Self::Desktop,
+            LocationKind::Documents => Self::Documents,
+            LocationKind::Downloads => Self::Downloads,
+            LocationKind::Pictures => Self::Pictures,
+            LocationKind::Music => Self::Music,
+            LocationKind::Videos => Self::Videos,
+            LocationKind::Folder => return None,
+            LocationKind::Cloud(p) => Self::Cloud(p),
+            LocationKind::FixedDrive => Self::FixedDrive,
+            LocationKind::RemovableDrive => Self::RemovableDrive,
+            LocationKind::OpticalDrive => Self::OpticalDrive,
+            LocationKind::NetworkDrive { connected: true } => Self::NetworkDrive,
+            LocationKind::NetworkDrive { connected: false } => Self::NetworkDriveOff,
+        })
+    }
+
+    /// Folder-shaped places, which a folder color the user chose paints over (user folders, cloud roots); drives,
+    /// This PC and the trash always show their own icon.
+    pub fn is_folder(self) -> bool {
+        matches!(
+            self,
+            Self::Home
+                | Self::Desktop
+                | Self::Documents
+                | Self::Downloads
+                | Self::Pictures
+                | Self::Music
+                | Self::Videos
+                | Self::Cloud(_)
+        )
+    }
+
+    /// The icon may depend on the path, not only on the kind (Windows: a local drive's or a user / OneDrive
+    /// folder's own icon). Network, removable and optical drives are never asked: they may sleep or be empty.
+    pub fn per_path(self) -> bool {
+        self == Self::FixedDrive || self.is_folder() && !self.own_glyph()
+    }
+
+    /// The system has no icon of this place: filemar always draws its own (an rsync pair's folder).
+    pub(crate) fn own_glyph(self) -> bool {
+        self == Self::Cloud(CloudProvider::Rsync)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Location {
+    /// Display name (already in the user's language where the system provides it).
+    pub name: String,
+    pub path: PathBuf,
+    pub group: LocationGroup,
+    pub kind: LocationKind,
+    /// Nesting level (SharePoint libraries below their organization folder).
+    pub indent: u8,
+    /// Network source (`\\server\share`, `server:/export`), if any.
+    pub remote: Option<String>,
+    /// Block device of a local volume where the system names one (`/dev/sda1`), shown in This PC.
+    pub device: Option<String>,
+    /// Cloud folders: the account or entry (hiding, actions).
+    pub cloud: Option<CloudId>,
+    /// The folder carries sync attributes (Cloud Files API): the Status column is shown in it.
+    pub sync_state: bool,
+}
+
+impl Location {
+    pub fn new(name: impl Into<String>, path: impl Into<PathBuf>, group: LocationGroup, kind: LocationKind) -> Self {
+        Self {
+            name: name.into(),
+            path: path.into(),
+            group,
+            kind,
+            indent: 0,
+            remote: None,
+            device: None,
+            cloud: None,
+            sync_state: false,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DiskSpace {
+    pub total: u64,
+    /// Bytes available to the current user.
+    pub free: u64,
+}
+
+/// What the tray icon shows.
+#[derive(Clone, Debug)]
+pub struct TraySpec {
+    pub tooltip: String,
+    pub icon: Image,
+    /// Context menu entries: (id, label). An empty label adds a separator.
+    pub menu: Vec<(u32, String)>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrayEvent {
+    /// The icon was clicked (left click / primary activation).
+    Activate,
+    /// A menu entry was chosen.
+    Menu(u32),
+}
+
+pub(crate) type TrayCallback = Arc<dyn Fn(TrayEvent) + Send + Sync>;
+
+/// Keeps the tray icon alive; dropping it removes the icon.
+pub trait TrayHandle: Send {
+    fn set_tooltip(&self, tooltip: &str);
+}
+
+/// The user's accent color in the shades the system uses on light and on dark backgrounds (RGB).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AccentColors {
+    pub light: [u8; 3],
+    pub dark: [u8; 3],
+}
+
+/// How this copy of filemar is installed: the program file an update replaces and the package that can do it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Installation {
+    pub exe: std::path::PathBuf,
+    pub kind: filemar_core::update::PackageKind,
+}
+
+/// One item of the recycle bin / trash.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TrashEntry {
+    /// The trash's own id of the item (restore and delete it by this).
+    pub id: std::ffi::OsString,
+    /// Its name before it was deleted.
+    pub name: std::ffi::OsString,
+    /// Where it was (full path).
+    pub original: PathBuf,
+    /// Its content inside the trash (open, preview, copy out).
+    pub real: filemar_fs::path::LocalPath,
+    /// When it was deleted, Unix seconds.
+    pub deleted: i64,
+    /// Bytes of a file (0 for folders).
+    pub size: u64,
+    pub is_dir: bool,
+}
+
+/// What became of one trash item handed to [`crate::TrashBin::trash_restore_each`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TrashRestored {
+    /// Back at this path.
+    Done(PathBuf),
+    /// Not restored: its original path and why (the place is taken, the move failed).
+    Failed(filemar_fs::transfer::OpError),
+    /// No item with this id is in the trash (any more).
+    NotFound,
+}
+
+/// What [`crate::TrashBin::trash_purge_each`] tells while it deletes trash items for good.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TrashPurged {
+    /// This many items are to be deleted (told once, before the first item).
+    Count(usize),
+    /// Deleting the item that was at this path (its original path) begins.
+    Started(PathBuf),
+    /// Deleted the item that was at this path.
+    Done(PathBuf),
+    /// Not deleted: the item's original path and why.
+    Failed(filemar_fs::transfer::OpError),
+}
+
+/// Extra facts about one file or folder for the properties dialog (read on a worker).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FileDetails {
+    pub owner: Option<String>,
+    /// Owning group (Unix).
+    pub group: Option<String>,
+    /// Unix permission bits (`0o7777`) where the file system has them; they can be changed with
+    /// [`crate::Items::set_permissions`].
+    pub mode: Option<u32>,
+    /// Access control entries (Windows), in the order of the list.
+    pub access: Vec<AccessEntry>,
+    /// Version resource of a program or library: (label as a message id, value), e.g.
+    /// ("platform.file_version", "1.2.3.4").
+    pub version: Vec<(&'static str, String)>,
+    /// Authenticode signature, for file types that can carry one (Windows).
+    pub signature: Option<Signature>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AccessEntry {
+    pub account: String,
+    /// Name of the rights as a message id ("platform.full_control", "common.read", "platform.special").
+    pub rights: &'static str,
+    /// Allows (else denies) the rights.
+    pub allow: bool,
+    /// Inherited from the parent folder.
+    pub inherited: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Signature {
+    /// Valid, signed by this publisher.
+    Valid(String),
+    Unsigned,
+    /// Signed, but the signature is not valid (reason).
+    Invalid(String),
+}
+
+/// A stream to read from and write to (a local socket or pipe).
+pub trait Duplex: io::Read + io::Write + Send {}
+
+impl<T: io::Read + io::Write + Send> Duplex for T {}

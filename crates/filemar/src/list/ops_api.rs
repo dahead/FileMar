@@ -1,0 +1,105 @@
+//! What the file operations need from the list beyond its own API: the selection with folder flags, a reload that
+//! selects an item, and the list's side of the drag source and drop target (`crate::drop`; the element's listeners
+//! are the pane's, `pane/drop.rs`).
+
+use super::FileList;
+use crate::drop::{Drag, FileDrag};
+use crate::list::view_states::ViewStates;
+use gpui::{Context, Pixels, Point, Window};
+use std::ffi::OsString;
+use std::path::PathBuf;
+
+impl FileList {
+    /// The selected items with their folder flag, in view order.
+    /// The list's own come first, then those below the shown folder (the library's books on subfolder shelves).
+    pub(in crate::list) fn selected_items(&self) -> Vec<(PathBuf, bool)> {
+        let mut items: Vec<(PathBuf, bool)> = self
+            .core
+            .sel()
+            .in_order(self.core.shown().view())
+            .map(|i| (self.item_path(i), self.core.listing().item(i).is_dir()))
+            .collect();
+        items.extend(self.core.deep().items());
+        items
+    }
+
+    /// Names of the selected items (whether each is a folder), in view order, without building paths.
+    pub(crate) fn selected_names(&self) -> impl Iterator<Item = (&str, bool)> {
+        let own = self.core.sel().in_order(self.core.shown().view());
+        own.map(|i| (self.core.listing().name(i), self.core.listing().item(i).is_dir())).chain(self.core.deep().names())
+    }
+
+    /// File operations changed `folders`: search hits, the compare view, the items selected below the shown folder
+    /// and the views' scanned subfolders follow. The shown folder is read again when it is one of them and has no
+    /// watcher (a server, the trash); a watched folder follows through its watcher.
+    pub(in crate::list) fn files_changed(
+        &mut self,
+        views: &mut ViewStates,
+        folders: &[PathBuf],
+        cx: &mut Context<Self>,
+    ) {
+        self.recheck_results(folders);
+        self.recheck_compared(folders, cx);
+        self.broadcast(views, filemar_view::view_roles::ListChange::FoldersChanged(folders), cx);
+        self.deep_recheck(folders);
+        let kind = crate::archive::kind_of(self.core.folder());
+        if kind.is_remote() || kind.is_trash() {
+            let case = filemar_platform::current().path_case();
+            let shown = case.path_key(self.core.folder());
+            if folders.iter().any(|f| case.path_key(f) == shown) {
+                self.refresh_selecting(None, cx);
+            }
+        }
+    }
+
+    /// Reads the folder again and puts the cursor on `select` once it is read (pasted, extracted items).
+    pub(crate) fn refresh_selecting(&mut self, select: Option<OsString>, cx: &mut Context<Self>) {
+        self.refresh(cx);
+        if let Some(name) = select {
+            self.reselect_names(vec![name.to_string_lossy().into_owned()]);
+        }
+    }
+
+    /// What a drag of the selection carries ([`crate::drop::FileDrag`]).
+    pub(in crate::list) fn file_drag(&self) -> &FileDrag {
+        self.interaction.file_drag()
+    }
+
+    /// A drag moved over the list at `pos`: the folder a drop would go to (a folder item under the pointer, else the
+    /// shown folder; see [`FileList::drop_target`]) is hovered and kept for the drop.
+    pub(in crate::list) fn track_drop(
+        &mut self,
+        views: &mut ViewStates,
+        d: &Drag,
+        pos: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let folder = self.drop_target(views, pos, d.paths(), cx);
+        if let Some(folder) = &folder {
+            crate::drop::hover_folder(d, folder, window, cx);
+        }
+        self.interaction.set_drop_folder(folder);
+    }
+
+    /// Something was dropped on the list: the folder it goes to, if there is one; the drag's marks go.
+    pub(in crate::list) fn take_drop(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) -> Option<PathBuf> {
+        let folder = self.interaction.take_drop_folder();
+        self.drag_left(views, cx);
+        folder
+    }
+
+    /// The items a drag of the list carries and whether they lie inside a ZIP file. Only a press on an item drags (a
+    /// press on the background draws the rubber band): otherwise the drag is empty and every drop target ignores it.
+    pub(in crate::list) fn drag_items(&self, views: &ViewStates) -> (Vec<(PathBuf, bool)>, bool) {
+        if !self.core.pointer().drag_armed {
+            return (Vec::new(), false);
+        }
+        // Picked items of a drawn view (deeper than the shown folder) drag themselves.
+        if self.has_view_targets(views) {
+            return (self.targets(views).into_pairs(), false);
+        }
+        // Read-only views of real files (tags, compare results) drag the files themselves.
+        (self.selected_items(), self.core.place().kind().in_archive())
+    }
+}

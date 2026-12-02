@@ -1,0 +1,5143 @@
+# German texts of filemar.
+msgid ""
+msgstr ""
+"Language: de\n"
+"X-Native-Name: Deutsch\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "app.archive_items_copy"
+msgstr "Elemente in einem Archiv: kopieren oder Entpacken verwenden."
+
+msgid "app.archive_items_copy_key"
+msgstr "Elemente in einem Archiv: kopieren ({}) oder Entpacken verwenden."
+
+msgid "app.cannot_replace_program"
+msgstr "Das Programm lässt sich nicht ersetzen: {}"
+
+msgid "app.cannot_restart_administrator_rights"
+msgstr "Neustart mit Administratorrechten nicht möglich: {}"
+
+msgid "app.cannot_run"
+msgstr "„{}“ kann nicht ausgeführt werden: {}"
+
+msgid "app.cannot_save_open_tabs"
+msgstr "Die offenen Tabs lassen sich nicht speichern: {}"
+
+msgid "app.cannot_show_system_menu"
+msgstr "Das Systemmenü kann nicht angezeigt werden: {}"
+
+msgid "app.cannot_start_new_version"
+msgstr "Die neue Version lässt sich nicht starten: {}"
+
+msgid "app.choose_programs"
+msgstr "Programme auswählen …"
+
+msgid "app.close_tabs"
+msgstr "{} Tabs schließen"
+
+msgid "app.close_tabs_confirm"
+msgstr "{} Tabs schließen?"
+
+msgid "app.closed_tabs_reopen_hint"
+msgstr "Geschlossene Tabs lassen sich mit „Geschlossenen Tab wieder öffnen“ zurückholen."
+
+msgid "app.closed_tabs_reopen_hint_key"
+msgstr "Geschlossene Tabs lassen sich mit {} wieder öffnen."
+
+msgid "app.ctrl_zooms"
+msgstr "Strg+= vergrößert."
+
+msgid "app.default_settings_loaded"
+msgstr "Standardeinstellungen geladen"
+
+msgid "app.does_not_apply_selection"
+msgstr "„{}“ passt nicht zur Auswahl."
+
+msgid "app.f10_gives_menu_bar"
+msgstr "F10 führt mit der Tastatur in die Menüleiste."
+
+msgid "app.items_renamed"
+msgid_plural "app.items_renamed"
+msgstr[0] "{} Element umbenannt"
+msgstr[1] "{} Elemente umbenannt"
+
+msgid "app.items_several_folders_cannot"
+msgstr "Elemente aus mehreren Ordnern können nicht zusammen umbenannt werden."
+
+msgid "app.new_version_did_not_start"
+msgstr "Die neue Version ist nicht gestartet, die alte wurde wiederhergestellt: {}"
+
+msgid "app.new_version_no_answer"
+msgstr "keine Antwort"
+
+msgid "app.not_renamed"
+msgid_plural "app.not_renamed"
+msgstr[0] "{} Element nicht umbenannt – „{}“: {}"
+msgstr[1] "{} Elemente nicht umbenannt – „{}“: {}"
+
+msgid "app.not_restarted_open_tabs"
+msgstr "Nicht neu gestartet: Die offenen Tabs können nicht gespeichert werden ({})"
+
+msgid "app.open_tabs_windows_cannot"
+msgstr "Die offenen Tabs und Fenster können nicht gespeichert werden: {}"
+
+msgid "app.open_with"
+msgstr "Öffnen mit"
+
+msgid "app.session_not_restored"
+msgstr "Letzte Sitzung nicht wiederhergestellt"
+
+msgid "app.session_partial"
+msgstr "Teile der letzten Sitzung konnten nicht gelesen werden und fehlen: {}."
+
+msgid "app.session_partly_restored"
+msgstr "Letzte Sitzung teilweise wiederhergestellt"
+
+msgid "app.session_unreadable"
+msgstr "Die Sitzungsdatei konnte nicht gelesen werden; die Fenster und Tabs der letzten Sitzung werden nicht wiederhergestellt."
+
+msgid "app.settings_cannot_saved"
+msgstr "Die Einstellungen können nicht gespeichert werden: {}"
+
+msgid "app.settings_partial"
+msgstr "Einige Einstellungen konnten nicht gelesen werden und haben ihre Standardwerte: {}."
+
+msgid "app.settings_unreadable"
+msgstr "Die Einstellungsdatei konnte nicht gelesen werden; es gelten die Standardwerte."
+
+msgid "app.shift_f10_opens_context"
+msgstr "Umschalt+F10 öffnet das Kontextmenü."
+
+msgid "app.software_no_graphics_card"
+msgstr "{} (Software, keine Grafikkarte)"
+
+msgid "app.some_default_settings"
+msgstr "Einige Einstellungen auf Standardwerte zurückgesetzt"
+
+msgid "app.store_file_kept"
+msgstr "Die Datei bleibt als {} erhalten."
+
+msgid "app.store_file_not_kept"
+msgstr "Es konnte keine Kopie angelegt werden: Sie wird beim nächsten Speichern ersetzt."
+
+msgid "app.tab_moves_between_panes"
+msgstr "Tab wechselt zwischen den Bereichen."
+
+msgid "app.tag_index_partial"
+msgstr "Teile der Liste der Elemente mit Tags konnten nicht gelesen werden und fehlen: {}."
+
+msgid "app.tag_index_partly_read"
+msgstr "Liste der Elemente mit Tags teilweise gelesen"
+
+msgid "app.tag_index_reset"
+msgstr "Liste der Elemente mit Tags neu begonnen"
+
+msgid "app.tag_index_unreadable"
+msgstr "Die Liste der Elemente mit Tags konnte nicht gelesen werden und beginnt leer; Elemente mit Tags werden wieder aufgeführt, sobald ihre Ordner geöffnet werden."
+
+msgid "app.tray_icon_cannot_shown"
+msgstr "Das Symbol im Infobereich kann nicht angezeigt werden: {}"
+
+msgid "app.update_install_stopped"
+msgstr "Das Update wurde nicht installiert: der Vorgang brach unerwartet ab."
+
+msgid "archive.7z_archives_cannot_created"
+msgstr "7z-Archive können nicht erstellt werden"
+
+msgid "archive.file_got_shorter"
+msgstr "Datei wurde kürzer"
+
+msgid "archive.links_cannot_created_here"
+msgstr "Hier können keine Verknüpfungen angelegt werden"
+
+msgid "archive.nested_too_deeply"
+msgstr "Archive sind zu tief verschachtelt"
+
+msgid "archive.not_extracted_exists_would"
+msgstr "Nicht entpackt: existiert bereits oder läge außerhalb des Zielordners"
+
+msgid "archive.not_file_folder_not"
+msgstr "Keine Datei und kein Ordner – nicht gespeichert"
+
+msgid "archive.not_found_archive"
+msgstr "{} wurde im Archiv nicht gefunden"
+
+msgid "archive.not_tar"
+msgstr "Kein tar-Archiv"
+
+msgid "archive.read_error"
+msgstr "Lesefehler"
+
+msgid "archive.stored_incomplete_rest_filled"
+msgstr "Unvollständig gespeichert, der Rest mit Nullen gefüllt: {}"
+
+msgid "archive.writer_crashed"
+msgstr "Das Schreiben des Archivs ist abgestürzt"
+
+msgid "calendar.friday"
+msgstr "Fr"
+
+msgid "calendar.monday"
+msgstr "Mo"
+
+msgid "calendar.no_dates"
+msgstr "Keine Dateien mit Datum in diesem Ordner"
+
+msgid "calendar.no_files"
+msgstr "An diesen Tagen wurden keine Dateien geändert"
+
+msgid "calendar.pick_day"
+msgstr "Klicken Sie auf einen Tag, um seine Dateien aufzulisten"
+
+msgid "calendar.reading"
+msgstr "Die Dateien dieser Tage werden gelesen …"
+
+msgid "calendar.wednesday"
+msgstr "Mi"
+
+msgid "clipboard.copied"
+msgstr "{} kopiert"
+
+msgid "clipboard.copied_paste"
+msgstr "{} kopiert – mit {} einfügen"
+
+msgid "clipboard.could_not_take_over"
+msgstr "Die Zwischenablage konnte nicht übernommen werden"
+
+msgid "clipboard.could_not_use_clipboard"
+msgstr "Die Zwischenablage konnte nicht verwendet werden: {}"
+
+msgid "clipboard.cut"
+msgstr "{} ausgeschnitten"
+
+msgid "clipboard.cut_paste"
+msgstr "{} ausgeschnitten – mit {} einfügen"
+
+msgid "clipboard.pasted_image_bmp"
+msgstr "Eingefügtes Bild.bmp"
+
+msgid "clipboard.pasted_image_gif"
+msgstr "Eingefügtes Bild.gif"
+
+msgid "clipboard.pasted_image_ico"
+msgstr "Eingefügtes Bild.ico"
+
+msgid "clipboard.pasted_image_jpg"
+msgstr "Eingefügtes Bild.jpg"
+
+msgid "clipboard.pasted_image_png"
+msgstr "Eingefügtes Bild.png"
+
+msgid "clipboard.pasted_image_pnm"
+msgstr "Eingefügtes Bild.pnm"
+
+msgid "clipboard.pasted_image_svg"
+msgstr "Eingefügtes Bild.svg"
+
+msgid "clipboard.pasted_image_tiff"
+msgstr "Eingefügtes Bild.tiff"
+
+msgid "clipboard.pasted_image_webp"
+msgstr "Eingefügtes Bild.webp"
+
+msgid "clipboard.pasted_text_txt"
+msgstr "Eingefügter Text.txt"
+
+msgid "clipboard.read_failed"
+msgstr "Die Zwischenablage konnte nicht gelesen werden"
+
+msgid "clipboard.read_failed_error"
+msgstr "Die Zwischenablage konnte nicht gelesen werden: {}"
+
+msgid "clipboard.there_no_files_clipboard"
+msgstr "In der Zwischenablage befinden sich keine Dateien"
+
+msgid "cloud.add_pair"
+msgstr "Sync-Paar hinzufügen"
+
+msgid "cloud.browse"
+msgstr "Durchsuchen …"
+
+msgid "cloud.delete_on_target"
+msgstr "Am Ziel löschen, was an der Quelle fehlt (--delete)"
+
+msgid "cloud.delete_warning"
+msgstr "Dateien und Ordner am Ziel, die an der Quelle fehlen, werden endgültig gelöscht. Prüfen Sie es vorher mit der Vorschau."
+
+msgid "cloud.direction"
+msgstr "Richtung"
+
+msgid "cloud.download"
+msgstr "Herunterladen (entfernt → lokal)"
+
+msgid "cloud.edit"
+msgstr "Bearbeiten"
+
+msgid "cloud.edit_pair"
+msgstr "Sync-Paar bearbeiten …"
+
+msgid "cloud.edit_pair_title"
+msgstr "Sync-Paar bearbeiten"
+
+msgid "cloud.excludes"
+msgstr "Auslassen (Muster, eines pro Zeile)"
+
+msgid "cloud.hide_in_pane"
+msgstr "Im Navigationsbereich ausblenden"
+
+msgid "cloud.last_sync_failed"
+msgstr "Letzte Synchronisierung {} fehlgeschlagen: {}"
+
+msgid "cloud.last_sync_ok"
+msgstr "Zuletzt synchronisiert {}"
+
+msgid "cloud.local_folder"
+msgstr "Lokaler Ordner"
+
+msgid "cloud.local_folder_missing"
+msgstr "Der lokale Ordner ist nicht vorhanden."
+
+msgid "cloud.needs_ssh_key"
+msgstr "{} hat die Anmeldung abgelehnt. filemar fragt nach keinem Passwort: Richten Sie einen SSH-Schlüssel für diesen Server ein (ssh-copy-id) und versuchen Sie es erneut."
+
+msgid "cloud.never_synced"
+msgstr "Noch nicht synchronisiert"
+
+msgid "cloud.new_pair_title"
+msgstr "Neues Sync-Paar"
+
+msgid "cloud.pair_name"
+msgstr "Name"
+
+msgid "cloud.pair_name_placeholder"
+msgstr "Webseite"
+
+msgid "cloud.pair_needs_local"
+msgstr "Wählen Sie den lokalen Ordner."
+
+msgid "cloud.pair_needs_remote"
+msgstr "Geben Sie den entfernten Ordner ein, z. B. user@host:/pfad."
+
+msgid "cloud.preview"
+msgstr "Vorschau"
+
+msgid "cloud.preview_counts"
+msgstr "Zu sendende Dateien: {} · am Ziel zu löschende Einträge: {}"
+
+msgid "cloud.preview_running"
+msgstr "Beide Seiten werden verglichen …"
+
+msgid "cloud.provider_box"
+msgstr "Box"
+
+msgid "cloud.provider_dropbox"
+msgstr "Dropbox"
+
+msgid "cloud.provider_google_drive"
+msgstr "Google Drive"
+
+msgid "cloud.provider_icloud"
+msgstr "iCloud Drive"
+
+msgid "cloud.provider_nextcloud"
+msgstr "Nextcloud"
+
+msgid "cloud.provider_onedrive"
+msgstr "OneDrive"
+
+msgid "cloud.provider_other"
+msgstr "Andere Sync-Clients"
+
+msgid "cloud.provider_owncloud"
+msgstr "ownCloud"
+
+msgid "cloud.provider_rsync"
+msgstr "rsync-Sync-Paare"
+
+msgid "cloud.refresh"
+msgstr "Aktualisieren"
+
+msgid "cloud.remote_folder"
+msgstr "Entfernter Ordner (user@host:/pfad oder ein lokaler Ordner)"
+
+msgid "cloud.remove"
+msgstr "Entfernen"
+
+msgid "cloud.remove_pair"
+msgstr "Sync-Paar entfernen …"
+
+msgid "cloud.remove_pair_button"
+msgstr "Entfernen"
+
+msgid "cloud.remove_pair_question"
+msgstr "Sync-Paar „{}“ entfernen?"
+
+msgid "cloud.remove_pair_text"
+msgstr "Nur das Paar wird entfernt; die Dateien auf beiden Seiten bleiben, wie sie sind."
+
+msgid "cloud.rsync_exit_code"
+msgstr "rsync wurde mit Fehler {} beendet."
+
+msgid "cloud.rsync_looking"
+msgstr "rsync wird gesucht …"
+
+msgid "cloud.rsync_missing"
+msgstr "rsync wurde nicht gefunden."
+
+msgid "cloud.sync_cancelled"
+msgstr "Abgebrochen"
+
+msgid "cloud.sync_running"
+msgstr "Wird gerade synchronisiert …"
+
+msgid "cloud.synced"
+msgstr "„{}“ synchronisiert"
+
+msgid "cloud.syncing"
+msgstr "„{}“ wird synchronisiert"
+
+msgid "cloud.upload"
+msgstr "Hochladen (lokal → entfernt)"
+
+msgid "cmd.add_to_shelf"
+msgstr "Zur Ablage hinzufügen"
+
+msgid "cmd.alt"
+msgstr "Alt"
+
+msgid "cmd.alternating_row_colors"
+msgstr "Abwechselnde Zeilenfarben"
+
+msgid "cmd.always_show_menu_bar"
+msgstr "Menüleiste immer anzeigen"
+
+msgid "cmd.ascending"
+msgstr "Aufsteigend"
+
+msgid "cmd.backspace"
+msgstr "Rücktaste"
+
+msgid "cmd.calculate_folder_sizes"
+msgstr "Ordnergrößen berechnen"
+
+msgid "cmd.calendar"
+msgstr "Kalender"
+
+msgid "cmd.calendar_date"
+msgstr "Kalenderdatum"
+
+msgid "cmd.check_updates"
+msgstr "Nach Updates suchen"
+
+msgid "cmd.clear_shelf"
+msgstr "Ablage leeren"
+
+msgid "cmd.close_window"
+msgstr "Fenster schließen"
+
+msgid "cmd.cloud_settings"
+msgstr "Cloud-Einstellungen …"
+
+msgid "cmd.commands"
+msgstr "Befehle …"
+
+msgid "cmd.compare"
+msgstr "Vergleichen"
+
+msgid "cmd.compare_by"
+msgstr "Vergleichsoptionen"
+
+msgid "cmd.compare_content"
+msgstr "Inhalt"
+
+msgid "cmd.compare_files"
+msgstr "Dateien vergleichen"
+
+msgid "cmd.compare_ignore_hour"
+msgstr "Eine Stunde Unterschied ignorieren"
+
+msgid "cmd.compare_navigate_together"
+msgstr "Gemeinsam navigieren"
+
+msgid "cmd.compare_size"
+msgstr "Nur Größe"
+
+msgid "cmd.compare_subfolders"
+msgstr "Unterordner vergleichen"
+
+msgid "cmd.compare_time_size"
+msgstr "Zeit und Größe"
+
+msgid "cmd.compare_two_lists"
+msgstr "Die beiden Listen vergleichen"
+
+msgid "cmd.compress_zip"
+msgstr "In ZIP komprimieren"
+
+msgid "cmd.connect_server"
+msgstr "Mit Server verbinden …"
+
+msgid "cmd.copy_differences_left"
+msgstr "Unterschiede in die linke Liste kopieren"
+
+msgid "cmd.copy_differences_right"
+msgstr "Unterschiede in die rechte Liste kopieren"
+
+msgid "cmd.copy_name"
+msgstr "Namen kopieren"
+
+msgid "cmd.copy_other_half"
+msgstr "In die andere Hälfte kopieren"
+
+msgid "cmd.copy_path"
+msgstr "Pfad kopieren"
+
+msgid "cmd.copy_to"
+msgstr "Kopieren nach …"
+
+msgid "cmd.create_shortcut"
+msgstr "Verknüpfung erstellen"
+
+msgid "cmd.ctrl"
+msgstr "Strg"
+
+msgid "cmd.custom_commands"
+msgstr "Eigene Befehle …"
+
+msgid "cmd.cut"
+msgstr "Ausschneiden"
+
+msgid "cmd.data_views"
+msgstr "Datenansichten"
+
+msgid "cmd.del"
+msgstr "Entf"
+
+msgid "cmd.delete_saved_search"
+msgstr "Gespeicherte Suche löschen"
+
+msgid "cmd.descending"
+msgstr "Absteigend"
+
+msgid "cmd.details"
+msgstr "Details"
+
+msgid "cmd.disconnect_server"
+msgstr "Trennen …"
+
+msgid "cmd.disk_usage"
+msgstr "Speicherbelegung …"
+
+msgid "cmd.edit"
+msgstr "Bearbeiten"
+
+msgid "cmd.edit_saved_search"
+msgstr "Gespeicherte Suche bearbeiten …"
+
+msgid "cmd.edit_tags"
+msgstr "Tags bearbeiten …"
+
+msgid "cmd.empty_recycle_bin"
+msgstr "Papierkorb leeren"
+
+msgid "cmd.end"
+msgstr "Ende"
+
+msgid "cmd.enter"
+msgstr "Eingabe"
+
+msgid "cmd.enter_address"
+msgstr "Adresse eingeben"
+
+msgid "cmd.explore_views"
+msgstr "Erkunden"
+
+msgid "cmd.extract_here"
+msgstr "Hier entpacken"
+
+msgid "cmd.extract_to"
+msgstr "Entpacken nach …"
+
+msgid "cmd.files_first"
+msgstr "Dateien zuerst"
+
+msgid "cmd.filter"
+msgstr "Filtern"
+
+msgid "cmd.focus_other_half"
+msgstr "Andere Hälfte fokussieren"
+
+msgid "cmd.folders_first"
+msgstr "Ordner zuerst"
+
+msgid "cmd.forget_folder_view"
+msgstr "Ordneransicht vergessen"
+
+msgid "cmd.fps"
+msgstr "3D-FPS"
+
+msgid "cmd.fps_automap"
+msgstr "Automap"
+
+msgid "cmd.fps_drop_copy"
+msgstr "Inventar hier ablegen (kopieren)"
+
+msgid "cmd.fps_drop_move"
+msgstr "Inventar hier ablegen (verschieben)"
+
+msgid "cmd.fps_empty_inventory"
+msgstr "Inventar leeren"
+
+msgid "cmd.fps_find"
+msgstr "Zu Element teleportieren …"
+
+msgid "cmd.fps_inventory"
+msgstr "Inventar"
+
+msgid "cmd.fps_pick_up"
+msgstr "Aufheben"
+
+msgid "cmd.fps_teleport"
+msgstr "Teleporter …"
+
+msgid "cmd.fsn"
+msgstr "FSN"
+
+msgid "cmd.fsn_map"
+msgstr "Übersichtskarte"
+
+msgid "cmd.fsn_next_match"
+msgstr "Nächster Treffer"
+
+msgid "cmd.fsn_previous_match"
+msgstr "Vorheriger Treffer"
+
+msgid "cmd.fsn_prune"
+msgstr "Unterordner zurückschneiden"
+
+msgid "cmd.fsn_unprune"
+msgstr "Zurückgeschnittene Unterordner zeigen"
+
+msgid "cmd.full_screen"
+msgstr "Vollbild"
+
+msgid "cmd.full_screen_current_tab"
+msgstr "Vollbild ohne Tableiste"
+
+msgid "cmd.go"
+msgstr "Gehe zu"
+
+msgid "cmd.go_tab"
+msgstr "Gehe zu Tab"
+
+msgid "cmd.help"
+msgstr "Hilfe"
+
+msgid "cmd.hidden_items"
+msgstr "Ausgeblendete Elemente"
+
+msgid "cmd.home"
+msgstr "Pos1"
+
+msgid "cmd.icicle"
+msgstr "Eiszapfen"
+
+msgid "cmd.ins"
+msgstr "Einfg"
+
+msgid "cmd.invert_selection"
+msgstr "Auswahl umkehren"
+
+msgid "cmd.keep_first_in_list"
+msgstr "Erste in der Liste behalten"
+
+msgid "cmd.keep_newest"
+msgstr "Neueste behalten"
+
+msgid "cmd.keep_oldest"
+msgstr "Älteste behalten"
+
+msgid "cmd.keep_original_name"
+msgstr "Namen ohne Kopie-Kennzeichen behalten"
+
+msgid "cmd.keep_shortest_path"
+msgstr "Kürzesten Pfad behalten"
+
+msgid "cmd.landscape"
+msgstr "3D-Landschaft"
+
+msgid "cmd.landscape_birds_eye"
+msgstr "Vogelperspektive"
+
+msgid "cmd.large_icons"
+msgstr "Große Symbole"
+
+msgid "cmd.last_tab"
+msgstr "Letzter Tab"
+
+msgid "cmd.library"
+msgstr "Bibliothek"
+
+msgid "cmd.list"
+msgstr "Liste"
+
+msgid "cmd.medium_icons"
+msgstr "Mittelgroße Symbole"
+
+msgid "cmd.metro"
+msgstr "Liniennetz"
+
+msgid "cmd.metro_vertical"
+msgstr "Liniennetz senkrecht"
+
+msgid "cmd.move_other_half"
+msgstr "In die andere Hälfte verschieben"
+
+msgid "cmd.move_to"
+msgstr "Verschieben nach …"
+
+msgid "cmd.new_saved_search"
+msgstr "Neue gespeicherte Suche …"
+
+msgid "cmd.new_shell"
+msgstr "Neue Shell"
+
+msgid "cmd.new_shell_tab"
+msgstr "Neuer Shell-Tab"
+
+msgid "cmd.new_sync_pair"
+msgstr "Neues Sync-Paar …"
+
+msgid "cmd.new_tag"
+msgstr "Neuer Tag …"
+
+msgid "cmd.new_text_document"
+msgstr "Neues Textdokument"
+
+msgid "cmd.next_difference"
+msgstr "Nächster Unterschied"
+
+msgid "cmd.next_pane"
+msgstr "Nächster Bereich"
+
+msgid "cmd.next_tab"
+msgstr "Nächster Tab"
+
+msgid "cmd.none"
+msgstr "(Keine)"
+
+msgid "cmd.open_link_target"
+msgstr "Linkziel öffnen"
+
+msgid "cmd.open_new_tab"
+msgstr "In neuem Tab öffnen"
+
+msgid "cmd.open_new_tab_group"
+msgstr "In neuer Tab-Gruppe öffnen"
+
+msgid "cmd.open_shell_other_user"
+msgstr "Shell als anderer Benutzer öffnen …"
+
+msgid "cmd.open_system_file_manager"
+msgstr "Im Dateimanager des Systems öffnen"
+
+msgid "cmd.open_terminal"
+msgstr "Im Terminal öffnen"
+
+msgid "cmd.open_with"
+msgstr "Öffnen mit …"
+
+msgid "cmd.page_down"
+msgstr "Bild ab"
+
+msgid "cmd.page_up"
+msgstr "Bild auf"
+
+msgid "cmd.panes"
+msgstr "Bereiche"
+
+msgid "cmd.parent_folder"
+msgstr "Übergeordneter Ordner"
+
+msgid "cmd.paste_and_go"
+msgstr "Einfügen und öffnen"
+
+msgid "cmd.paste_into_folder"
+msgstr "In Ordner einfügen"
+
+msgid "cmd.pin_shelf"
+msgstr "Ablage anheften"
+
+msgid "cmd.plat_backpack"
+msgstr "Rucksack"
+
+msgid "cmd.plat_cleanup"
+msgstr "Problemdateien als Wesen"
+
+msgid "cmd.plat_drop_copy"
+msgstr "Rucksack hier auspacken (kopieren)"
+
+msgid "cmd.plat_drop_move"
+msgstr "Rucksack hier auspacken (verschieben)"
+
+msgid "cmd.plat_empty_backpack"
+msgstr "Rucksack leeren"
+
+msgid "cmd.plat_find"
+msgstr "Zu Element springen …"
+
+msgid "cmd.plat_map"
+msgstr "Weltkarte"
+
+msgid "cmd.plat_overview"
+msgstr "Levelübersicht"
+
+msgid "cmd.plat_pick_up"
+msgstr "In den Rucksack packen"
+
+msgid "cmd.plat_throw_away"
+msgstr "In den Papierkorb werfen"
+
+msgid "cmd.plat_travel"
+msgstr "Schnellreise …"
+
+msgid "cmd.platformer"
+msgstr "2D-Jump’n’Run"
+
+msgid "cmd.previous_difference"
+msgstr "Voriger Unterschied"
+
+msgid "cmd.previous_pane"
+msgstr "Vorheriger Bereich"
+
+msgid "cmd.previous_tab"
+msgstr "Vorheriger Tab"
+
+msgid "cmd.properties"
+msgstr "Eigenschaften"
+
+msgid "cmd.quick_jump"
+msgstr "Schnellsprung …"
+
+msgid "cmd.quick_look"
+msgstr "Schnellvorschau"
+
+msgid "cmd.recent_files"
+msgstr "Zuletzt geöffnete Dateien …"
+
+msgid "cmd.redo"
+msgstr "Wiederholen"
+
+msgid "cmd.remove_tab_group"
+msgstr "Tab aus Gruppe entfernen"
+
+msgid "cmd.rename_multiple"
+msgstr "Mehrere umbenennen …"
+
+msgid "cmd.reopen_closed_window"
+msgstr "Geschlossenes Fenster wieder öffnen"
+
+msgid "cmd.replace_with_hard_links"
+msgstr "Durch Hardlinks ersetzen"
+
+msgid "cmd.restart_filemar_administrator"
+msgstr "filemar als Administrator neu starten"
+
+msgid "cmd.save_folder_view"
+msgstr "Ansicht für diesen Ordner speichern"
+
+msgid "cmd.select_all"
+msgstr "Alles auswählen"
+
+msgid "cmd.select_differences"
+msgstr "Unterschiede auswählen"
+
+msgid "cmd.select_duplicates"
+msgstr "Duplikate auswählen"
+
+msgid "cmd.select_none"
+msgstr "Nichts auswählen"
+
+msgid "cmd.select_pattern"
+msgstr "Nach Muster auswählen …"
+
+msgid "cmd.settings"
+msgstr "Einstellungen …"
+
+msgid "cmd.shelf_copy_here"
+msgstr "Ablage hierher kopieren"
+
+msgid "cmd.shelf_move_here"
+msgstr "Ablage hierher verschieben"
+
+msgid "cmd.shells_below_list"
+msgstr "Shells unter der Liste"
+
+msgid "cmd.shift"
+msgstr "Umschalt"
+
+msgid "cmd.show_jobs"
+msgstr "Alle Dateivorgänge"
+
+msgid "cmd.show_more_options"
+msgstr "Weitere Optionen anzeigen …"
+
+msgid "cmd.show_shelf"
+msgstr "Ablage"
+
+msgid "cmd.show_shell"
+msgstr "Shell einblenden"
+
+msgid "cmd.show_thumbnails"
+msgstr "Miniaturansichten anzeigen"
+
+msgid "cmd.size_all_columns_to_fit"
+msgstr "Größe aller Spalten anpassen"
+
+msgid "cmd.space"
+msgstr "Leertaste"
+
+msgid "cmd.split_view"
+msgstr "Geteilte Ansicht"
+
+msgid "cmd.status_bar"
+msgstr "Statusleiste"
+
+msgid "cmd.sunburst"
+msgstr "Ringdiagramm"
+
+msgid "cmd.sync_now"
+msgstr "Jetzt synchronisieren"
+
+msgid "cmd.tab_1"
+msgstr "Tab 1"
+
+msgid "cmd.tab_2"
+msgstr "Tab 2"
+
+msgid "cmd.tab_3"
+msgstr "Tab 3"
+
+msgid "cmd.tab_4"
+msgstr "Tab 4"
+
+msgid "cmd.tab_5"
+msgstr "Tab 5"
+
+msgid "cmd.tab_6"
+msgstr "Tab 6"
+
+msgid "cmd.tab_7"
+msgstr "Tab 7"
+
+msgid "cmd.tab_8"
+msgstr "Tab 8"
+
+msgid "cmd.tab_sessions"
+msgstr "Tab-Sitzungen …"
+
+msgid "cmd.tag_1"
+msgstr "Tag 1"
+
+msgid "cmd.tag_2"
+msgstr "Tag 2"
+
+msgid "cmd.tag_3"
+msgstr "Tag 3"
+
+msgid "cmd.tag_4"
+msgstr "Tag 4"
+
+msgid "cmd.tag_5"
+msgstr "Tag 5"
+
+msgid "cmd.tag_6"
+msgstr "Tag 6"
+
+msgid "cmd.tag_7"
+msgstr "Tag 7"
+
+msgid "cmd.tag_8"
+msgstr "Tag 8"
+
+msgid "cmd.tag_9"
+msgstr "Tag 9"
+
+msgid "cmd.tiles"
+msgstr "Kacheln"
+
+msgid "cmd.timeline"
+msgstr "Zeitleiste"
+
+msgid "cmd.timeline_vertical"
+msgstr "Zeitleiste senkrecht"
+
+msgid "cmd.tools"
+msgstr "Extras"
+
+msgid "cmd.treemap"
+msgstr "Kacheldiagramm"
+
+msgid "cmd.zoom_in"
+msgstr "Vergrößern"
+
+msgid "cmd.zoom_out"
+msgstr "Verkleinern"
+
+msgid "common.about_filemar"
+msgstr "Über filemar"
+
+msgid "common.add_favorites"
+msgstr "Zu Favoriten hinzufügen"
+
+msgid "common.add_tab_new_group"
+msgstr "Tab zu neuer Gruppe hinzufügen"
+
+msgid "common.already_exists"
+msgstr "Existiert bereits"
+
+msgid "common.attributes"
+msgstr "Attribute"
+
+msgid "common.back"
+msgstr "Zurück"
+
+msgid "common.batch_file_no_line_break"
+msgstr "Eine Batchdatei kann kein Argument mit Zeilenumbruch annehmen"
+
+msgid "common.below_list"
+msgstr "Unter der Liste"
+
+msgid "common.blue"
+msgstr "Blau"
+
+msgid "common.cancel"
+msgstr "Abbrechen"
+
+msgid "common.cancelled"
+msgstr "Abgebrochen"
+
+msgid "common.cannot_copied_moved_into"
+msgstr "„{}“ kann nicht in sich selbst kopiert oder verschoben werden"
+
+msgid "common.cannot_create_shortcut"
+msgstr "Verknüpfung mit „{}“ kann nicht erstellt werden: {}"
+
+msgid "common.cannot_extract_archive"
+msgstr "Entpacken aus dem Archiv nicht möglich: {}"
+
+msgid "common.cannot_open"
+msgstr "„{}“ kann nicht geöffnet werden: {}"
+
+msgid "common.cannot_open_terminal"
+msgstr "Terminal kann nicht geöffnet werden: {}"
+
+msgid "common.cannot_read_file"
+msgstr "Die Datei kann nicht gelesen werden: {}"
+
+msgid "common.cannot_rename_root"
+msgstr "Ein Stammordner kann nicht umbenannt werden"
+
+msgid "common.clear_scrollback"
+msgstr "Verlauf löschen"
+
+msgid "common.close"
+msgstr "Schließen"
+
+msgid "common.close_group"
+msgstr "Gruppe schließen"
+
+msgid "common.close_other_tabs"
+msgstr "Andere Tabs schließen"
+
+msgid "common.close_shell"
+msgstr "Shell beenden"
+
+msgid "common.close_tab"
+msgstr "Tab schließen"
+
+msgid "common.close_tabs_right"
+msgstr "Tabs rechts schließen"
+
+msgid "common.command_bar"
+msgstr "Befehlsleiste"
+
+msgid "common.copy"
+msgstr "Kopieren"
+
+msgid "common.custom_commands"
+msgstr "Eigene Befehle"
+
+msgid "common.date_accessed"
+msgstr "Letzter Zugriff"
+
+msgid "common.date_changed"
+msgstr "Änderungsdatum (Metadaten)"
+
+msgid "common.date_created"
+msgstr "Erstelldatum"
+
+msgid "common.date_modified"
+msgstr "Änderungsdatum"
+
+msgid "common.default"
+msgstr "{} (Standard)"
+
+msgid "common.default_shell"
+msgstr "Standard-Shell"
+
+msgid "common.delete"
+msgstr "Löschen"
+
+msgid "common.delete_permanently"
+msgstr "Endgültig löschen"
+
+msgid "common.deleted"
+msgstr "„{}“ gelöscht."
+
+msgid "common.did_not_work"
+msgstr "Das hat nicht geklappt: {}"
+
+msgid "common.disconnect"
+msgstr "Trennen"
+
+msgid "common.duplicate_tab"
+msgstr "Tab duplizieren"
+
+msgid "common.empty_trash"
+msgstr "Papierkorb leeren"
+
+msgid "common.exit"
+msgstr "Beenden"
+
+msgid "common.extension"
+msgstr "Erweiterung"
+
+msgid "common.favorite"
+msgstr "Favorit"
+
+msgid "common.favorites"
+msgstr "Favoriten"
+
+msgid "common.file"
+msgstr "Datei"
+
+msgid "common.files_cannot_dragged_other"
+msgstr "Die Dateien können nicht in andere Programme gezogen werden: {}"
+
+msgid "common.folder_color"
+msgstr "Ordnerfarbe"
+
+msgid "common.folder_empty"
+msgstr "Dieser Ordner ist leer."
+
+msgid "common.folders"
+msgstr "Ordner"
+
+msgid "common.forward"
+msgstr "Vorwärts"
+
+msgid "common.gray"
+msgstr "Grau"
+
+msgid "common.green"
+msgstr "Grün"
+
+msgid "common.group"
+msgstr "Gruppe"
+
+msgid "common.group_by"
+msgstr "Gruppieren nach"
+
+msgid "common.items"
+msgid_plural "common.items"
+msgstr[0] "{} Element"
+msgstr[1] "{} Elemente"
+
+msgid "common.keyboard_shortcuts"
+msgstr "Tastenkombinationen"
+
+msgid "common.link_to"
+msgstr "Verknüpfung mit {}"
+
+msgid "common.list_all_tabs"
+msgstr "Alle Tabs auflisten"
+
+msgid "common.move_down"
+msgstr "Nach unten"
+
+msgid "common.move_shell_folder_tab"
+msgstr "Shell in Ordner-Tab verschieben"
+
+msgid "common.move_shell_new_tab"
+msgstr "Shell in neuen Tab verschieben"
+
+msgid "common.move_tab_new_window"
+msgstr "Tab in neues Fenster verschieben"
+
+msgid "common.move_up"
+msgstr "Nach oben"
+
+msgid "common.name"
+msgstr "Name"
+
+msgid "common.navigation_pane"
+msgstr "Navigationsbereich"
+
+msgid "common.new"
+msgstr "Neu"
+
+msgid "common.new_folder"
+msgstr "Neuer Ordner"
+
+msgid "common.new_tab"
+msgstr "Neuer Tab"
+
+msgid "common.new_window"
+msgstr "Neues Fenster"
+
+msgid "common.no_application_file_type"
+msgstr "Für diesen Dateityp wurde keine Anwendung gefunden."
+
+msgid "common.no_color"
+msgstr "Keine Farbe"
+
+msgid "common.no_parent_folder"
+msgstr "Kein übergeordneter Ordner"
+
+msgid "common.not_found"
+msgstr "Nicht gefunden"
+
+msgid "common.not_on_this_computer"
+msgstr "Nicht auf diesem Computer"
+
+msgid "common.not_regular_file"
+msgstr "Keine normale Datei"
+
+msgid "common.not_supported_system"
+msgstr "Auf diesem System nicht unterstützt"
+
+msgid "common.off"
+msgstr "Aus"
+
+msgid "common.on"
+msgstr "An"
+
+msgid "common.open"
+msgstr "Öffnen"
+
+msgid "common.open_file_location"
+msgstr "Dateipfad öffnen"
+
+msgid "common.open_new_window"
+msgstr "In neuem Fenster öffnen"
+
+msgid "common.orange"
+msgstr "Orange"
+
+msgid "common.paste"
+msgstr "Einfügen"
+
+msgid "common.pin_tab"
+msgstr "Tab anheften"
+
+msgid "common.pink"
+msgstr "Pink"
+
+msgid "common.preview_pane"
+msgstr "Vorschaufenster"
+
+msgid "common.purple"
+msgstr "Lila"
+
+msgid "common.read"
+msgstr "Lesen"
+
+msgid "common.recent_folders"
+msgstr "Zuletzt besuchte Ordner"
+
+msgid "common.reconnect"
+msgstr "Wieder verbinden"
+
+msgid "common.recycle_bin"
+msgstr "Papierkorb"
+
+msgid "common.red"
+msgstr "Rot"
+
+msgid "common.refresh"
+msgstr "Aktualisieren"
+
+msgid "common.remove_favorites"
+msgstr "Aus Favoriten entfernen"
+
+msgid "common.rename"
+msgstr "Umbenennen"
+
+msgid "common.rename_group"
+msgstr "Gruppe umbenennen …"
+
+msgid "common.reopen_closed_tab"
+msgstr "Geschlossenen Tab wieder öffnen"
+
+msgid "common.restart_shell"
+msgstr "Shell neu starten"
+
+msgid "common.restore"
+msgstr "Wiederherstellen"
+
+msgid "common.right_list"
+msgstr "Rechts neben der Liste"
+
+msgid "common.run_administrator"
+msgstr "Als Administrator ausführen"
+
+msgid "common.save"
+msgstr "Speichern"
+
+msgid "common.saved_searches"
+msgstr "Gespeicherte Suchen"
+
+msgid "common.search_file_contents"
+msgstr "Dateiinhalte durchsuchen"
+
+msgid "common.search_subfolders"
+msgstr "Unterordner durchsuchen"
+
+msgid "common.shell"
+msgstr "Shell"
+
+msgid "common.shortcut_lnk"
+msgstr "{} - Verknüpfung.lnk"
+
+msgid "common.size"
+msgstr "Größe"
+
+msgid "common.sort_by"
+msgstr "Sortieren nach"
+
+msgid "common.subfolders"
+msgstr "Unterordner"
+
+msgid "common.tabs"
+msgstr "Tabs"
+
+msgid "common.tags"
+msgstr "Tags"
+
+msgid "common.teal"
+msgstr "Türkis"
+
+msgid "common.theme"
+msgstr "Design"
+
+msgid "common.this_folder"
+msgstr "Dieser Ordner"
+
+msgid "common.this_pc"
+msgstr "Dieser PC"
+
+msgid "common.today"
+msgstr "Heute"
+
+msgid "common.trash"
+msgstr "Papierkorb"
+
+msgid "common.type"
+msgstr "Typ"
+
+msgid "common.undo"
+msgstr "Rückgängig"
+
+msgid "common.ungroup"
+msgstr "Gruppierung aufheben"
+
+msgid "common.view"
+msgstr "Ansicht"
+
+msgid "common.window"
+msgstr "Fenster {}"
+
+msgid "common.window_noun"
+msgstr "Fenster"
+
+msgid "common.write"
+msgstr "Schreiben"
+
+msgid "common.x_already_exists"
+msgstr "„{}“ ist bereits vorhanden"
+
+msgid "common.x_items"
+msgstr "{} Elemente"
+
+msgid "common.x_of_y"
+msgstr "{} von {}"
+
+msgid "common.x_tabs"
+msgid_plural "common.x_tabs"
+msgstr[0] "{} Tab"
+msgstr[1] "{} Tabs"
+
+msgid "common.yellow"
+msgstr "Gelb"
+
+msgid "common.yesterday"
+msgstr "Gestern"
+
+msgid "compare.changed_since"
+msgstr "Seit dem Vergleich geändert, unverändert gelassen"
+
+msgid "compare.checksum_column"
+msgstr "Prüfsumme"
+
+msgid "compare.checksum_failed"
+msgstr "Nicht lesbar: {}"
+
+msgid "compare.checksums_progress"
+msgstr "{}-Prüfsummen {} von {}"
+
+msgid "compare.checksums_tip"
+msgstr "Berechnet für jede Datei eine Prüfsumme mit dem zuletzt in den Eigenschaften gewählten Verfahren, um veröffentlichte Werte zu prüfen"
+
+msgid "compare.compare_button"
+msgstr "Vergleichen"
+
+msgid "compare.compared_files"
+msgstr "{} Dateien verglichen"
+
+msgid "compare.compared_two"
+msgstr "„{}“ und „{}“ verglichen"
+
+msgid "compare.comparing_files"
+msgstr "{} Dateien werden verglichen"
+
+msgid "compare.comparing_two"
+msgstr "„{}“ und „{}“ werden verglichen"
+
+msgid "compare.compute_checksums"
+msgstr "{}-Prüfsummen"
+
+msgid "compare.copied"
+msgstr "Das Ergebnis des Vergleichs ist in der Zwischenablage."
+
+msgid "compare.copy_tip"
+msgstr "Kopiert das Ergebnis als Text"
+
+msgid "compare.details"
+msgstr "Details…"
+
+msgid "compare.details_tip"
+msgstr "Zeigt die verglichenen Dateien in einem Tab"
+
+msgid "compare.different_from_byte"
+msgstr "Verschieden ab Byte {}"
+
+msgid "compare.different_sizes"
+msgstr "Verschieden (die Größen unterscheiden sich)"
+
+msgid "compare.export"
+msgstr "Als .txt exportieren…"
+
+msgid "compare.export_failed"
+msgstr "Das Ergebnis konnte nicht gespeichert werden: {}"
+
+msgid "compare.export_name"
+msgstr "vergleich.txt"
+
+msgid "compare.export_tip"
+msgstr "Speichert das Ergebnis als Textdatei"
+
+msgid "compare.exported"
+msgstr "Das Ergebnis wurde als {} gespeichert."
+
+msgid "compare.group_title"
+msgstr "BLAKE3 {} · {} · {}"
+
+msgid "compare.hash_column"
+msgstr "Hash"
+
+msgid "compare.identical"
+msgstr "Identisch"
+
+msgid "compare.link_other_drive"
+msgstr "Die behaltene Datei liegt auf einem anderen Laufwerk: ein Hardlink kann sie nicht erreichen"
+
+msgid "compare.linked"
+msgstr "Durch Hardlinks ersetzt: {}"
+
+msgid "compare.linking"
+msgstr "Durch Hardlinks ersetzen: {}"
+
+msgid "compare.n_duplicate_groups"
+msgid_plural "compare.n_duplicate_groups"
+msgstr[0] "{} Duplikatgruppe ({} Dateien)"
+msgstr[1] "{} Duplikatgruppen ({} Dateien)"
+
+msgid "compare.n_duplicates_selected"
+msgid_plural "compare.n_duplicates_selected"
+msgstr[0] "{} Duplikat ausgewählt"
+msgstr[1] "{} Duplikate ausgewählt"
+
+msgid "compare.n_files"
+msgid_plural "compare.n_files"
+msgstr[0] "{} Datei"
+msgstr[1] "{} Dateien"
+
+msgid "compare.n_unique"
+msgid_plural "compare.n_unique"
+msgstr[0] "{} ohne Duplikat"
+msgstr[1] "{} ohne Duplikat"
+
+msgid "compare.n_whole_group_selected"
+msgid_plural "compare.n_whole_group_selected"
+msgstr[0] "{} Datei unverändert: ihre ganze Gruppe ist ausgewählt"
+msgstr[1] "{} Dateien unverändert: ihre ganze Gruppe ist ausgewählt"
+
+msgid "compare.no_duplicates_left"
+msgstr "Keine Duplikate mehr."
+
+msgid "compare.no_longer_linked"
+msgstr "Kein Hardlink auf die behaltene Datei mehr, unverändert gelassen"
+
+msgid "compare.result_gone"
+msgstr "Das Ergebnis dieses Vergleichs wird nicht mehr aufbewahrt. Die Dateien bitte erneut vergleichen."
+
+msgid "compare.searched_in"
+msgstr "Duplikate in {} gesucht"
+
+msgid "compare.searching_in"
+msgstr "Duplikate in {} werden gesucht"
+
+msgid "compare.select_duplicates_tip"
+msgstr "Wählt alle Duplikate bis auf eine Datei je Gruppe aus"
+
+msgid "compare.summary"
+msgstr "{}: {}, {}"
+
+msgid "compare.tab_title"
+msgstr "Vergleich #{}"
+
+msgid "compare.unique_files"
+msgstr "Ohne Duplikat"
+
+msgid "connect.accept_and_connect"
+msgstr "Akzeptieren und verbinden"
+
+msgid "connect.address_needs_scheme"
+msgstr "Beginnen Sie die Adresse mit dem Protokoll, z. B. smb://server/freigabe oder \\\\server\\freigabe."
+
+msgid "connect.address_needs_server"
+msgstr "Der Adresse fehlt der Servername."
+
+msgid "connect.connect"
+msgstr "Verbinden"
+
+msgid "connect.connect_server"
+msgstr "Mit Server verbinden"
+
+msgid "connect.connected_by_filemar"
+msgstr "Von filemar verbunden (SFTP / FTP)"
+
+msgid "connect.connecting"
+msgstr "Verbinde …"
+
+msgid "connect.disconnect_title"
+msgstr "Netzlaufwerke und Server trennen"
+
+msgid "connect.drive_letter"
+msgstr "Laufwerksbuchstabe"
+
+msgid "connect.forget"
+msgstr "Vergessen"
+
+msgid "connect.no_drive_letter"
+msgstr "Kein Laufwerksbuchstabe"
+
+msgid "connect.not_drive_letter"
+msgstr "Kein Laufwerksbuchstabe"
+
+msgid "connect.nothing_connected"
+msgstr "Kein Netzlaufwerk und kein Server ist verbunden oder gemerkt."
+
+msgid "connect.optional"
+msgstr "Optional"
+
+msgid "connect.password"
+msgstr "Passwort"
+
+msgid "connect.protocols"
+msgstr "Protokolle: {}. filemar schreibt das Passwort nie auf die Platte; für SFTP und FTP behält es es bis zum Beenden im Speicher."
+
+msgid "connect.remember"
+msgstr "Diesen Server merken"
+
+msgid "connect.remembered"
+msgstr "Gemerkt"
+
+msgid "connect.scheme_not_here"
+msgstr "{}:// lässt sich auf diesem System nicht verbinden. Unterstützt: {}."
+
+msgid "connect.server_address"
+msgstr "Serveradresse"
+
+msgid "connect.share_on_server"
+msgstr "{} auf {}"
+
+msgid "connect.smb_needs_share"
+msgstr "Ergänzen Sie die Freigabe in der Adresse: smb://server/freigabe."
+
+msgid "connect.unknown_host_key"
+msgstr "Erste Verbindung zu diesem Server. Sein Hostschlüssel ({}) ist {} – nur verbinden, wenn er zum Schlüssel des Servers passt."
+
+msgid "connect.unknown_scheme"
+msgstr "filemar kennt dieses Protokoll nicht. Verwenden Sie smb://, dav://, davs://, sftp:// oder ftp://."
+
+msgid "connect.user_name"
+msgstr "Benutzername"
+
+msgid "date.april"
+msgstr "April"
+
+msgid "date.august"
+msgstr "August"
+
+msgid "date.custom_pattern"
+msgstr "Eigenes Muster"
+
+msgid "date.december"
+msgstr "Dezember"
+
+msgid "date.february"
+msgstr "Februar"
+
+msgid "date.january"
+msgstr "Januar"
+
+msgid "date.july"
+msgstr "Juli"
+
+msgid "date.june"
+msgstr "Juni"
+
+msgid "date.just_now"
+msgstr "Gerade eben"
+
+msgid "date.march"
+msgstr "März"
+
+msgid "date.may"
+msgstr "Mai"
+
+msgid "date.min_ago"
+msgstr "vor {} Min."
+
+msgid "date.november"
+msgstr "November"
+
+msgid "date.october"
+msgstr "Oktober"
+
+#. TRANSLATORS: strftime pattern of a long date: %B is the month's name (translated with the month names).
+msgid "date.pattern_long"
+msgstr "%-d. %B %Y"
+
+#. TRANSLATORS: strftime pattern of a short date: %d day, %m month, %Y year, %-d / %-m without a leading zero.
+msgid "date.pattern_short"
+msgstr "%d.%m.%Y"
+
+#. TRANSLATORS: strftime pattern of a time: %H hour 00-23, %I hour 01-12, %M minute, %p AM/PM, %-H without zero.
+msgid "date.pattern_time"
+msgstr "%H:%M"
+
+#. TRANSLATORS: the time pattern with seconds (%S).
+msgid "date.pattern_time_seconds"
+msgstr "%H:%M:%S"
+
+msgid "date.september"
+msgstr "September"
+
+msgid "date.style_iso"
+msgstr "ISO (2026-11-06 14:33)"
+
+msgid "date.style_long"
+msgstr "Lang (Format der Sprache)"
+
+msgid "date.style_relative"
+msgstr "Relativ (vor 5 Min., Gestern)"
+
+msgid "date.style_short"
+msgstr "Kurz (Format der Sprache)"
+
+msgid "dialog.cancel_quit"
+msgstr "Abbrechen und beenden"
+
+msgid "dialog.each_file_opens_default"
+msgstr "Jede Datei wird mit ihrer Standard-App geöffnet."
+
+msgid "dialog.file_operation_still_running"
+msgstr "Ein Dateivorgang läuft noch"
+
+msgid "dialog.file_operations_still_running"
+msgstr "{} Dateivorgänge laufen noch"
+
+msgid "dialog.filemar_can_quit_when"
+msgstr "filemar kann sich beenden, sobald sie fertig sind, oder sie jetzt abbrechen. Schon kopierte oder verschobene Dateien bleiben erhalten."
+
+msgid "dialog.keep_filemar_open"
+msgstr "filemar offen lassen"
+
+msgid "dialog.open_files"
+msgstr "{} Dateien öffnen"
+
+msgid "dialog.open_files_confirm"
+msgstr "{} Dateien öffnen?"
+
+msgid "dialog.quit_when_finished"
+msgstr "Beenden, wenn fertig"
+
+msgid "disk.disk_usage"
+msgstr "Speicherbelegung"
+
+msgid "disk.scanning_files"
+msgstr "Wird gelesen … {} in {} Dateien"
+
+msgid "disk.show_list"
+msgstr "In der Liste zeigen"
+
+msgid "disk.size_in_files"
+msgstr "{} in {} Dateien"
+
+msgid "disk.smaller_files"
+msgstr "{} kleinere Dateien"
+
+msgid "drive.can_removed_safely_now"
+msgstr "{} kann jetzt sicher entfernt werden."
+
+msgid "drive.cannot_mount"
+msgstr "{} kann nicht eingehängt werden: {}"
+
+msgid "drive.cannot_remove"
+msgstr "{} kann nicht entfernt werden: {}"
+
+msgid "drive.eject"
+msgstr "Auswerfen"
+
+msgid "drive.mount"
+msgstr "Einhängen"
+
+msgid "drive.unmount"
+msgstr "Aushängen"
+
+msgid "drive.was_unmounted"
+msgstr "{} wurde ausgehängt."
+
+msgid "find.any"
+msgstr "Alle"
+
+msgid "find.any_size"
+msgstr "Beliebige Größe"
+
+msgid "find.any_tag"
+msgstr "Beliebiger Tag"
+
+msgid "find.any_time"
+msgstr "Beliebiger Zeitpunkt"
+
+msgid "find.any_type"
+msgstr "Beliebiger Typ"
+
+msgid "find.at_least"
+msgstr "Mindestens"
+
+msgid "find.at_least_100_mb"
+msgstr "Mindestens 100 MB"
+
+msgid "find.at_least_1_gb"
+msgstr "Mindestens 1 GB"
+
+msgid "find.at_least_1_mb"
+msgstr "Mindestens 1 MB"
+
+msgid "find.clear"
+msgstr "Löschen"
+
+msgid "find.edit_search"
+msgstr "Suche bearbeiten"
+
+msgid "find.files_only"
+msgstr "Nur Dateien"
+
+msgid "find.filter_placeholder"
+msgstr "Filtern, z. B. *.jpg"
+
+msgid "find.filter_results_placeholder"
+msgstr "Ergebnisse filtern"
+
+msgid "find.folders_only"
+msgstr "Nur Ordner"
+
+msgid "find.in_seconds"
+msgstr " in {} s"
+
+msgid "find.kind"
+msgstr "Art"
+
+msgid "find.kind_value"
+msgstr "Art: {}"
+
+msgid "find.manage_saved_searches"
+msgstr "Gespeicherte Suchen verwalten …"
+
+msgid "find.modified_month"
+msgstr "Geändert: diesen Monat"
+
+msgid "find.modified_today"
+msgstr "Geändert: heute"
+
+msgid "find.modified_week"
+msgstr "Geändert: diese Woche"
+
+msgid "find.modified_year"
+msgstr "Geändert: dieses Jahr"
+
+msgid "find.no_files_here"
+msgstr "Hier sind keine Dateien"
+
+msgid "find.remove_date_modified_filter"
+msgstr "Filter „Änderungsdatum“ entfernen"
+
+msgid "find.remove_kind_filter"
+msgstr "Filter „Art“ entfernen"
+
+msgid "find.remove_size_filter"
+msgstr "Filter „Größe“ entfernen"
+
+msgid "find.remove_tag_filter"
+msgstr "Filter „Tag“ entfernen"
+
+msgid "find.remove_type_filter"
+msgstr "Filter „Typ“ entfernen"
+
+msgid "find.results"
+msgid_plural "find.results"
+msgstr[0] "{} Ergebnis"
+msgstr[1] "{} Ergebnisse"
+
+msgid "find.save_search"
+msgstr "Suche speichern"
+
+msgid "find.search_in"
+msgstr "Suchen in"
+
+msgid "find.search_in_value"
+msgstr "Suchen in: {}"
+
+msgid "find.searching"
+msgstr "Suche läuft … "
+
+msgid "find.searching_file_contents"
+msgstr "Dateiinhalte werden durchsucht … "
+
+msgid "find.shown_of_items"
+msgstr "{} von {} Elementen"
+
+msgid "find.stop"
+msgstr "Stopp"
+
+msgid "find.stop_searching_results_found"
+msgstr "Suche beenden (die bisher gefundenen Ergebnisse bleiben)"
+
+msgid "find.subfolders_off"
+msgstr "Nur dieser Ordner (Klick: Unterordner mit durchsuchen)"
+
+msgid "find.subfolders_on"
+msgstr "Unterordner werden mit durchsucht (Klick: nur dieser Ordner)"
+
+msgid "find.tag"
+msgstr "Tag"
+
+msgid "find.tag_value"
+msgstr "Tag: {}"
+
+msgid "find.this_month"
+msgstr "Dieser Monat"
+
+msgid "find.this_week"
+msgstr "Diese Woche"
+
+msgid "find.this_year"
+msgstr "Dieses Jahr"
+
+msgid "find.type_value"
+msgstr "Typ: .{}"
+
+msgid "fps.accent_color"
+msgstr "Akzentfarbe"
+
+msgid "fps.area_tagged"
+msgid_plural "fps.area_tagged"
+msgstr[0] "{} Element um das Ziel markiert"
+msgstr[1] "{} Elemente um das Ziel markiert"
+
+msgid "fps.area_untagged"
+msgid_plural "fps.area_untagged"
+msgstr[0] "Markierung von {} Element um das Ziel entfernt"
+msgstr[1] "Markierung von {} Elementen um das Ziel entfernt"
+
+msgid "fps.armor"
+msgstr "Panzerung"
+
+msgid "fps.armor_free"
+msgstr "{} frei"
+
+msgid "fps.back_to_hall"
+msgstr "Zurück in die Halle"
+
+msgid "fps.beam_no_target"
+msgstr "Mit der Beam-Gun auf eine Tür oder Datei zielen"
+
+msgid "fps.cannot_drop_here"
+msgstr "Hier kann nichts abgelegt werden"
+
+msgid "fps.carried"
+msgstr "Getragen: {}"
+
+msgid "fps.crosshair_color"
+msgstr "Farbe des Fadenkreuzes"
+
+msgid "fps.crosshair_size"
+msgstr "Größe des Fadenkreuzes"
+
+msgid "fps.degrees"
+msgstr "{}°"
+
+msgid "fps.drop_copy"
+msgstr "Kopie ablegen"
+
+msgid "fps.drop_move"
+msgstr "Hierher verschieben"
+
+msgid "fps.dropped_copy"
+msgid_plural "fps.dropped_copy"
+msgstr[0] "{} Element wird hierher kopiert – Strg+Z macht es rückgängig"
+msgstr[1] "{} Elemente werden hierher kopiert – Strg+Z macht es rückgängig"
+
+msgid "fps.dropped_move"
+msgid_plural "fps.dropped_move"
+msgstr[0] "{} Element wird hierher verschoben – Strg+Z macht es rückgängig"
+msgstr[1] "{} Elemente werden hierher verschoben – Strg+Z macht es rückgängig"
+
+msgid "fps.empty_room"
+msgstr "Ein leerer Raum – dieser Ordner enthält nichts"
+
+msgid "fps.exit"
+msgstr "Ausgang"
+
+msgid "fps.exit_hint"
+msgstr "Führt zum übergeordneten Ordner"
+
+msgid "fps.exit_to"
+msgstr "Ausgang nach {}"
+
+msgid "fps.field_of_view"
+msgstr "Sichtfeld"
+
+msgid "fps.green"
+msgstr "Grün"
+
+msgid "fps.head_bob"
+msgstr "Kopfwippen"
+
+msgid "fps.head_bob_help"
+msgstr "Die Sicht schwankt beim Gehen leicht (nie bei reduzierter Bewegung)"
+
+msgid "fps.high_contrast"
+msgstr "Beschriftungen mit hohem Kontrast"
+
+msgid "fps.high_contrast_help"
+msgstr "Namen, Tafeln und Meldungen weiß auf vollem Schwarz"
+
+msgid "fps.hint_click"
+msgstr "In die Ansicht klicken, um sich mit der Maus umzusehen"
+
+msgid "fps.hint_keys"
+msgstr "{} gehen · {} benutzen · {} oder Klick feuern · {} aufheben / ablegen"
+
+msgid "fps.hint_more"
+msgstr "{} Karte · {} zu Element teleportieren · {} Teleporter · {} zurück zur Liste"
+
+msgid "fps.hint_weapons"
+msgstr "Mausrad oder 1–4: Waffe · Umschalt, Strg oder Alt beim Klick: ihre zweite Aufgabe"
+
+msgid "fps.inventory"
+msgstr "Inventar"
+
+msgid "fps.inventory_emptied"
+msgstr "Inventar geleert – an den Dateien hat sich nichts geändert"
+
+msgid "fps.inventory_empty"
+msgstr "Du trägst nichts. Ziele auf eine Datei und heb sie auf."
+
+msgid "fps.inventory_title"
+msgid_plural "fps.inventory_title"
+msgstr[0] "Inventar: {} Element"
+msgstr[1] "Inventar: {} Elemente"
+
+msgid "fps.invert_y"
+msgstr "Maus nach oben und unten umkehren"
+
+msgid "fps.key_automap"
+msgstr "Automap"
+
+msgid "fps.key_back"
+msgstr "Rückwärts gehen"
+
+msgid "fps.key_find"
+msgstr "Zu Element teleportieren"
+
+msgid "fps.key_fire"
+msgstr "Waffe abfeuern (Umschalt: ihre zweite Aufgabe)"
+
+msgid "fps.key_forward"
+msgstr "Vorwärts gehen"
+
+msgid "fps.key_inventory"
+msgstr "Inventar"
+
+msgid "fps.key_leave"
+msgstr "Zurück zur vorigen Ansicht"
+
+msgid "fps.key_parent"
+msgstr "Hinaus zum übergeordneten Ordner"
+
+msgid "fps.key_pick_up"
+msgstr "Aufheben / ablegen (Umschalt: verschieben)"
+
+msgid "fps.key_strafe_left"
+msgstr "Seitlich nach links"
+
+msgid "fps.key_strafe_right"
+msgstr "Seitlich nach rechts"
+
+msgid "fps.key_teleport"
+msgstr "Teleporter"
+
+msgid "fps.key_turn_left"
+msgstr "Nach links drehen"
+
+msgid "fps.key_turn_right"
+msgstr "Nach rechts drehen"
+
+msgid "fps.key_use"
+msgstr "Benutzen (öffnen, durch Tür gehen)"
+
+msgid "fps.keys"
+msgstr "Tasten der 3D-FPS-Ansicht"
+
+msgid "fps.keys_help"
+msgstr "Die Pfeiltasten gehen und drehen immer zusätzlich. Tasten mit Strg oder Alt bleiben Befehle des Fensters."
+
+msgid "fps.large"
+msgstr "Groß"
+
+msgid "fps.let_go"
+msgstr "Loslassen"
+
+msgid "fps.level"
+msgstr "Ebene {}"
+
+msgid "fps.loading"
+msgstr "Ordner wird gelesen …"
+
+msgid "fps.locked"
+msgstr "Verschlossen: {}"
+
+msgid "fps.medium"
+msgstr "Mittel"
+
+msgid "fps.mouse_speed"
+msgstr "Mausgeschwindigkeit"
+
+msgid "fps.mouse_speed_help"
+msgstr "Wie schnell eine Mausbewegung die Sicht dreht"
+
+msgid "fps.no_matches"
+msgstr "Keine Treffer"
+
+msgid "fps.nothing_to_pick_up"
+msgstr "Ziele auf eine Datei oder einen Ordner, um sie aufzuheben"
+
+msgid "fps.opening"
+msgstr "{} wird geöffnet"
+
+msgid "fps.picked_up"
+msgid_plural "fps.picked_up"
+msgstr[0] "{} Element aufgehoben"
+msgstr[1] "{} Elemente aufgehoben"
+
+msgid "fps.pixels"
+msgstr "Pixelgröße"
+
+msgid "fps.pixels_coarse"
+msgstr "Grob (200 Zeilen)"
+
+msgid "fps.pixels_fine"
+msgstr "Fein (400 Zeilen)"
+
+msgid "fps.pixels_help"
+msgstr "So viele Zeilen hoch wird die Welt gezeichnet; Text bleibt immer scharf"
+
+msgid "fps.small"
+msgstr "Klein"
+
+msgid "fps.tagged"
+msgstr "Markiert: {}"
+
+msgid "fps.teleport_to_item"
+msgstr "Zu Element teleportieren"
+
+msgid "fps.teleporters"
+msgstr "Teleporter: Favoriten und zuletzt besuchte Ordner"
+
+msgid "fps.top_level"
+msgstr "Das ist die oberste Ebene – weiter hinaus geht es nicht"
+
+msgid "fps.type_to_filter"
+msgstr "Teil eines Namens eingeben"
+
+msgid "fps.visited"
+msgstr "Besuchte Ordner"
+
+msgid "fps.weapon_beam"
+msgstr "Beam-Gun"
+
+msgid "fps.weapon_beam_help"
+msgstr "Klick beamt in den Ordner oder zur Datei, auch von weitem · Umschalt: hinaus zum übergeordneten Ordner"
+
+msgid "fps.weapon_grabber"
+msgstr "Greifer"
+
+msgid "fps.weapon_grabber_help"
+msgstr "Klick hebt auf, ins Leere legt eine Kopie ab · Umschalt: legt verschiebend ab"
+
+msgid "fps.weapon_hand"
+msgstr "Hand"
+
+msgid "fps.weapon_hand_help"
+msgstr "Klick öffnet oder geht hindurch · Umschalt: Ordner in neuem Tab"
+
+msgid "fps.weapon_selector"
+msgstr "Selektor"
+
+msgid "fps.weapon_selector_help"
+msgstr "Klick wählt aus oder ab · Umschalt: alles ringsum"
+
+msgid "fps.weapon_taken"
+msgstr "{}: {}"
+
+msgid "fps.white"
+msgstr "Weiß"
+
+msgid "fps.wing_range"
+msgstr "{} – {}"
+
+msgid "fps.yellow"
+msgstr "Gelb"
+
+msgid "fps.zone_archives"
+msgstr "Archive"
+
+msgid "fps.zone_audio"
+msgstr "Audio"
+
+msgid "fps.zone_code"
+msgstr "Code"
+
+msgid "fps.zone_documents"
+msgstr "Dokumente"
+
+msgid "fps.zone_images"
+msgstr "Bilder"
+
+msgid "fps.zone_other"
+msgstr "Sonstige Dateien"
+
+msgid "fps.zone_programs"
+msgstr "Programme"
+
+msgid "fps.zone_sign"
+msgstr "{} · {}"
+
+msgid "fps.zone_videos"
+msgstr "Videos"
+
+msgid "jobs.done"
+msgstr "Fertig"
+
+msgid "jobs.finished"
+msgstr "Beendet"
+
+msgid "jobs.move_down"
+msgstr "In der Warteschlange nach hinten (Alt+↓)"
+
+msgid "jobs.move_up"
+msgstr "In der Warteschlange nach vorn (Alt+↑)"
+
+msgid "jobs.remove_finished"
+msgstr "Beendete entfernen"
+
+msgid "jobs.running_waiting"
+msgstr "Laufend und wartend"
+
+msgid "jobs.show_all_tip"
+msgstr "Alle Dateivorgänge in einem Tab zeigen"
+
+msgid "jobs.title"
+msgstr "Dateivorgänge"
+
+msgid "library.more_items"
+msgid_plural "library.more_items"
+msgstr[0] "{} weiteres Element"
+msgstr[1] "{} weitere Elemente"
+
+msgid "library.selected_below"
+msgid_plural "library.selected_below"
+msgstr[0] "{} ausgewählt in Unterordnern"
+msgstr[1] "{} ausgewählt in Unterordnern"
+
+msgid "library.unreadable"
+msgstr "Dieser Ordner kann nicht gelesen werden"
+
+msgid "list.archive_cannot_read"
+msgstr "Das Archiv kann nicht gelesen werden: {}"
+
+msgid "list.bytes"
+msgstr "Bytes"
+
+msgid "list.cannot_create"
+msgstr "„{}“ kann nicht erstellt werden: {}"
+
+msgid "list.cannot_rename"
+msgstr "„{}“ kann nicht umbenannt werden: {}"
+
+msgid "list.cannot_rename_already_exists"
+msgstr "Umbenennen nicht möglich: „{}“ ist in diesem Ordner bereits vorhanden."
+
+msgid "list.cannot_start_reading_folder"
+msgstr "Das Lesen des Ordners kann nicht gestartet werden: {}"
+
+msgid "list.changes_do_not_show"
+msgstr "Änderungen in {} werden nicht von selbst angezeigt ({}). Den Ordner aktualisieren, um sie zu sehen."
+
+msgid "list.changes_folders_do_not"
+msgstr "Änderungen in Ordnern werden nicht von selbst angezeigt: Die Überwachung des Systems ist nicht verfügbar ({})"
+
+msgid "list.compare"
+msgstr "Vergleich: {}"
+
+msgid "list.compare_bar"
+msgstr "Vergleich"
+
+msgid "list.compare_chip_tip"
+msgstr "Nur diese Elemente zeigen (mehrere wählbar)"
+
+msgid "list.compare_column"
+msgstr "Vergleich"
+
+msgid "list.compare_contents"
+msgstr "Inhalte {} von {}"
+
+msgid "list.compare_end"
+msgstr "Vergleich beenden"
+
+msgid "list.compare_hide_same"
+msgstr "{} gleiche ausblenden"
+
+msgid "list.compare_same_contents"
+msgstr "Vergleich: gleicher Inhalt"
+
+msgid "list.compare_stop_contents"
+msgstr "Inhaltsvergleich anhalten: Für die übrigen Dateien entscheiden die Zeiten"
+
+msgid "list.date_deleted"
+msgstr "Gelöscht am"
+
+msgid "list.different"
+msgstr "{} verschieden"
+
+msgid "list.dimensions"
+msgstr "Abmessungen"
+
+msgid "list.do_not_have_permission"
+msgstr "Sie haben keine Berechtigung, diesen Ordner zu öffnen."
+
+msgid "list.duration"
+msgstr "Dauer"
+
+msgid "list.earlier_month"
+msgstr "Früher in diesem Monat"
+
+msgid "list.earlier_week"
+msgstr "Früher in dieser Woche"
+
+msgid "list.earlier_year"
+msgstr "Früher in diesem Jahr"
+
+msgid "list.empty"
+msgstr "Leer"
+
+msgid "list.file_contents"
+msgstr "Dateiinhalte"
+
+msgid "list.file_suffix"
+msgstr "-Datei"
+
+msgid "list.folder"
+msgstr "Ordner"
+
+msgid "list.folder_cannot_read"
+msgstr "Der Ordner kann nicht gelesen werden: {}"
+
+msgid "list.folder_does_not_exist"
+msgstr "Dieser Ordner existiert nicht (mehr)."
+
+msgid "list.free"
+msgstr "{} frei"
+
+msgid "list.last_month"
+msgstr "Letzter Monat"
+
+msgid "list.last_week"
+msgstr "Letzte Woche"
+
+msgid "list.link_target_does_not"
+msgstr "Das Linkziel „{}“ existiert nicht."
+
+msgid "list.loading_suffix"
+msgstr "  ·  wird geladen …"
+
+msgid "list.long_time_ago"
+msgstr "Vor langer Zeit"
+
+msgid "list.mark_different"
+msgstr "verschieden"
+
+msgid "list.mark_newer"
+msgstr "neuer"
+
+msgid "list.mark_older"
+msgstr "älter"
+
+msgid "list.mark_only_here"
+msgstr "nur hier"
+
+msgid "list.mark_same"
+msgstr "gleich"
+
+msgid "list.match"
+msgstr "Treffer"
+
+msgid "list.new_text_document_txt"
+msgstr "Neues Textdokument.txt"
+
+msgid "list.newer"
+msgstr "{} neuer"
+
+msgid "list.no_items_match_filter"
+msgstr "Keine Elemente entsprechen dem Filter."
+
+msgid "list.no_more_differences"
+msgstr "Keine weiteren Unterschiede in dieser Richtung"
+
+msgid "list.no_results_try_shorter"
+msgstr "Keine Ergebnisse. Versuchen Sie einen kürzeren Text oder einen anderen Suchbereich."
+
+msgid "list.no_tags"
+msgstr "Ohne Tags"
+
+msgid "list.older"
+msgstr "{} älter"
+
+msgid "list.only_here"
+msgstr "{} nur hier"
+
+msgid "list.original_location"
+msgstr "Ursprünglicher Ort"
+
+msgid "list.reading_folder_stopped_unexpectedly"
+msgstr "Das Lesen des Ordners wurde unerwartet abgebrochen"
+
+msgid "list.search_not_on_server"
+msgstr "Die Suche läuft nicht auf einem Server; der Filter wirkt auf den angezeigten Ordner."
+
+msgid "list.searching"
+msgstr "Suche läuft …"
+
+msgid "list.selected"
+msgstr "{} ausgewählt"
+
+msgid "list.size_gigantic"
+msgstr "Riesig (> 4 GB)"
+
+msgid "list.size_huge"
+msgstr "Sehr groß (1 – 4 GB)"
+
+msgid "list.size_large"
+msgstr "Groß (128 MB – 1 GB)"
+
+msgid "list.size_medium"
+msgstr "Mittel (1 – 128 MB)"
+
+msgid "list.size_small"
+msgstr "Klein (16 KB – 1 MB)"
+
+msgid "list.size_tiny"
+msgstr "Sehr klein (0 – 16 KB)"
+
+msgid "list.status"
+msgstr "Status"
+
+msgid "list.status_cloud_folders"
+msgstr "Status (Cloud-Ordner)"
+
+msgid "list.trash_cannot_read"
+msgstr "Der Papierkorb kann nicht gelesen werden: {}"
+
+msgid "metro.denied"
+msgstr "Kein Zugriff"
+
+msgid "metro.departures"
+msgstr "Abfahrten"
+
+msgid "metro.foreign"
+msgstr "Anderes Dateisystem"
+
+msgid "metro.link"
+msgstr "Verknüpfung"
+
+msgid "metro.more"
+msgid_plural "metro.more"
+msgstr[0] "+{}"
+msgstr[1] "+{}"
+
+msgid "metro.you"
+msgstr "HIER"
+
+msgid "nav.cannot_read_folder"
+msgstr "Dieser Ordner kann nicht gelesen werden: {}"
+
+msgid "nav.clipboard_holds_no_path"
+msgstr "In der Zwischenablage steht kein Pfad."
+
+msgid "nav.more_paths_new_tabs"
+msgid_plural "nav.more_paths_new_tabs"
+msgstr[0] "Enter öffnet außerdem {} weiteren Pfad in einem neuen Tab:"
+msgstr[1] "Enter öffnet außerdem {} weitere Pfade in neuen Tabs:"
+
+msgid "nav.more_paths_not_found"
+msgid_plural "nav.more_paths_not_found"
+msgstr[0] "… und {} weiterer Pfad, der nirgendwohin führt"
+msgstr[1] "… und {} weitere Pfade, die nirgendwohin führen"
+
+msgid "nav.no_other_folders_visited"
+msgstr "Noch keine anderen Ordner besucht"
+
+msgid "nav.no_subfolders"
+msgstr "Keine Unterordner"
+
+msgid "nav.not_reachable_right_now"
+msgstr "{} ist gerade nicht erreichbar."
+
+msgid "nav.path_invalid"
+msgstr "„{}“ ist kein gültiger Pfad."
+
+msgid "nav.path_not_found"
+msgstr "„{}“ wurde nicht gefunden. Bitte die Schreibweise prüfen."
+
+msgid "nav.path_unusable"
+msgstr "„{}“ kann nicht geöffnet werden: {}"
+
+msgid "nav.reading_subfolders"
+msgstr "Unterordner werden gelesen …"
+
+msgid "nav.type_path_e_g"
+msgstr "Pfad eingeben, z. B. ~/Dokumente"
+
+msgid "nav.undo_restores_pasted"
+msgstr "Strg+Z stellt den eingefügten Text wieder her."
+
+msgid "nav.up_parent_folder"
+msgstr "Nach oben zum übergeordneten Ordner"
+
+msgid "nav.variable_replaced"
+msgstr "{} wurde durch {} ersetzt."
+
+msgid "network.cannot_connect"
+msgstr "{} kann nicht verbunden werden: {}"
+
+msgid "network.cannot_disconnect"
+msgstr "{} kann nicht getrennt werden: {}"
+
+#. TRANSLATORS: the number 1234.5 written with your language's thousands separator and decimal mark (German: 1.234,5).
+msgid "number.marks"
+msgstr "1.234,5"
+
+msgid "openwith.cannot_open"
+msgstr "„{}“ kann nicht mit {} geöffnet werden: {}"
+
+msgid "openwith.looking_applications"
+msgstr "Anwendungen werden gesucht …"
+
+msgid "openwith.title"
+msgstr "„{}“ öffnen mit"
+
+msgid "ops.about_left"
+msgstr "noch etwa {}"
+
+msgid "ops.all_file_operations_done"
+msgstr "Alle Dateivorgänge sind abgeschlossen"
+
+msgid "ops.all_remaining_conflicts"
+msgstr "Für alle weiteren Konflikte"
+
+msgid "ops.already_exists"
+msgstr "„{}“ ist in „{}“ bereits vorhanden"
+
+msgid "ops.both"
+msgstr "Beide {}"
+
+msgid "ops.browse"
+msgstr "Durchsuchen …"
+
+msgid "ops.bytes"
+msgstr "{} Bytes"
+
+msgid "ops.cancel_all"
+msgstr "Alle abbrechen"
+
+msgid "ops.cannot_compare"
+msgstr "Vergleich nicht möglich: {}"
+
+msgid "ops.cannot_copy_move_folder"
+msgstr "Ein Ordner kann nicht in sich selbst kopiert oder verschoben werden"
+
+msgid "ops.cannot_copy_move_root"
+msgstr "Ein Stammordner kann nicht kopiert oder verschoben werden"
+
+msgid "ops.cannot_start_operation"
+msgstr "Der Vorgang kann nicht gestartet werden: {}"
+
+msgid "ops.cannot_undone"
+msgstr "Dieser Vorgang kann nicht rückgängig gemacht werden."
+
+msgid "ops.choose_folder"
+msgstr "Ordner auswählen"
+
+msgid "ops.compare_both_files_byte"
+msgstr "Beide Dateien Byte für Byte vergleichen"
+
+msgid "ops.compare_contents"
+msgstr "Inhalt vergleichen"
+
+msgid "ops.comparing"
+msgstr "Wird verglichen …"
+
+msgid "ops.comparison_failed"
+msgstr "Vergleich fehlgeschlagen"
+
+msgid "ops.compressed_into"
+msgstr "{} in „{}“ komprimiert"
+
+msgid "ops.compressing_into"
+msgstr "{} wird in „{}“ komprimiert"
+
+msgid "ops.copied"
+msgstr "{} nach „{}“ kopiert"
+
+msgid "ops.copied_but_source_not"
+msgstr "Kopiert, aber Quelle nicht gelöscht: {}"
+
+msgid "ops.copy_all_errors"
+msgstr "Alle Fehler kopieren"
+
+msgid "ops.copy_errors_clipboard"
+msgstr "Die Fehler in die Zwischenablage kopieren"
+
+msgid "ops.copy_name"
+msgstr "{} - Kopie"
+
+msgid "ops.copy_to"
+msgstr "Kopieren nach"
+
+msgid "ops.copy_to_x"
+msgstr "Nach {} kopieren"
+
+msgid "ops.copying"
+msgstr "{} wird nach „{}“ kopiert"
+
+msgid "ops.could_not_redo"
+msgstr "{} konnte für „{}“ nicht wiederholt werden: {}"
+
+msgid "ops.could_not_redo_items"
+msgid_plural "ops.could_not_redo_items"
+msgstr[0] "{} konnte für {} Element nicht wiederholt werden: {}"
+msgstr[1] "{} konnte für {} Elemente nicht wiederholt werden: {}"
+
+msgid "ops.could_not_undo"
+msgstr "{} konnte für „{}“ nicht rückgängig gemacht werden: {}"
+
+msgid "ops.could_not_undo_items"
+msgid_plural "ops.could_not_undo_items"
+msgstr[0] "{} konnte für {} Element nicht rückgängig gemacht werden: {}"
+msgstr[1] "{} konnte für {} Elemente nicht rückgängig gemacht werden: {}"
+
+msgid "ops.counting_items"
+msgstr "Elemente werden gezählt …"
+
+msgid "ops.create_link"
+msgstr "Verknüpfung erstellen in {}"
+
+msgid "ops.created_links"
+msgstr "Links zu {} in „{}“ erstellt"
+
+msgid "ops.creating_links"
+msgstr "Links zu {} werden in „{}“ erstellt"
+
+msgid "ops.delete_item_permanently"
+msgstr "Dieses Element endgültig löschen?"
+
+msgid "ops.delete_items"
+msgid_plural "ops.delete_items"
+msgstr[0] "{} Element löschen"
+msgstr[1] "{} Elemente löschen"
+
+msgid "ops.delete_these_items_permanently"
+msgid_plural "ops.delete_these_items_permanently"
+msgstr[0] "{} Element endgültig löschen?"
+msgstr[1] "Diese {} Elemente endgültig löschen?"
+
+msgid "ops.deleted"
+msgstr "{} gelöscht"
+
+msgid "ops.deleting"
+msgstr "{} wird gelöscht"
+
+msgid "ops.different_content"
+msgstr "Unterschiedlicher Inhalt"
+
+msgid "ops.done_in"
+msgstr "Fertig in {}"
+
+msgid "ops.emptied"
+msgstr "Der {} wurde geleert"
+
+msgid "ops.empty"
+msgstr "{} leeren"
+
+msgid "ops.empty_confirm"
+msgstr "{} leeren?"
+
+msgid "ops.emptying"
+msgstr "Der {} wird geleert"
+
+msgid "ops.existing"
+msgstr "Vorhanden"
+
+msgid "ops.extract"
+msgstr "Entpacken"
+
+msgid "ops.extract_to"
+msgstr "Entpacken nach"
+
+msgid "ops.extracted"
+msgstr "{} entpackt"
+
+msgid "ops.extracting"
+msgstr "{} wird entpackt"
+
+msgid "ops.file_folder_have_same"
+msgstr "Eine Datei und ein Ordner haben denselben Namen"
+
+msgid "ops.file_operations"
+msgstr "{} Dateivorgänge"
+
+msgid "ops.file_operations_finished_errors"
+msgid_plural "ops.file_operations_finished_errors"
+msgstr[0] "Dateivorgänge mit {} Fehler beendet"
+msgstr[1] "Dateivorgänge mit {} Fehlern beendet"
+
+msgid "ops.from_to"
+msgstr "Von {} nach {}"
+
+msgid "ops.held"
+msgstr "Zurückgestellt"
+
+msgid "ops.hidden_go_on_menu"
+msgstr "Die Vorgänge laufen im Hintergrund weiter. Bearbeiten › Dateivorgänge anzeigen zeigt sie wieder an, dort lassen sie sich auch abbrechen."
+
+msgid "ops.hidden_go_on_status"
+msgstr "Die Vorgänge laufen im Hintergrund weiter. Ein Klick auf sie in der Statusleiste zeigt sie wieder an, dort lassen sie sich auch abbrechen."
+
+msgid "ops.hidden_goes_on_menu"
+msgstr "Der Vorgang läuft im Hintergrund weiter. Bearbeiten › Dateivorgänge anzeigen zeigt ihn wieder an, dort lässt er sich auch abbrechen."
+
+msgid "ops.hidden_goes_on_status"
+msgstr "Der Vorgang läuft im Hintergrund weiter. Ein Klick auf die Vorgänge in der Statusleiste zeigt ihn wieder an, dort lässt er sich auch abbrechen."
+
+msgid "ops.hide_list"
+msgstr "Liste ausblenden"
+
+msgid "ops.hide_operation_goes"
+msgstr "Ausblenden; der Vorgang läuft weiter"
+
+msgid "ops.hide_operations"
+msgstr "Vorgänge ausblenden"
+
+msgid "ops.hide_operations_go"
+msgstr "Ausblenden; die Vorgänge laufen weiter"
+
+msgid "ops.hold_tip"
+msgstr "Zurückstellen: startet erst nach Fortsetzen"
+
+msgid "ops.identical_content"
+msgstr "Identischer Inhalt"
+
+msgid "ops.in"
+msgstr "{} in {}"
+
+msgid "ops.in_x"
+msgstr "In {}"
+
+msgid "ops.items"
+msgid_plural "ops.items"
+msgstr[0] "{}  ·  {} Element"
+msgstr[1] "{}  ·  {} Elemente"
+
+msgid "ops.items_failed"
+msgid_plural "ops.items_failed"
+msgstr[0] "{} Element fehlgeschlagen"
+msgstr[1] "{} Elemente fehlgeschlagen"
+
+msgid "ops.jobs_waiting"
+msgid_plural "ops.jobs_waiting"
+msgstr[0] "{} Vorgang wartet"
+msgstr[1] "{} Vorgänge warten"
+
+msgid "ops.keep_both"
+msgstr "Beide behalten"
+
+msgid "ops.keep_existing_file_do"
+msgstr "Die vorhandene Datei behalten, diese nicht kopieren"
+
+msgid "ops.keep_existing_file_save"
+msgstr "Die vorhandene Datei behalten und die neue mit angehängter Nummer speichern, z. B. „Name (2).ext“"
+
+msgid "ops.kind_copy"
+msgstr "Kopieren"
+
+msgid "ops.kind_delete"
+msgstr "Löschen"
+
+msgid "ops.kind_hard_links"
+msgstr "Ersetzen durch Hardlinks"
+
+msgid "ops.kind_move"
+msgstr "Verschieben"
+
+msgid "ops.kind_rename"
+msgstr "Umbenennen"
+
+msgid "ops.kind_saved_search"
+msgstr "Änderung der gespeicherten Suche"
+
+msgid "ops.kind_tags"
+msgstr "Taggen"
+
+msgid "ops.larger"
+msgstr "größer"
+
+msgid "ops.link_symlink_junction_skipped"
+msgstr "Verknüpfung (Symlink/Junction) – übersprungen"
+
+msgid "ops.more"
+msgstr "Mehr"
+
+msgid "ops.more_copy_shows_all"
+msgstr "… {} weitere (Kopieren liefert alle)"
+
+msgid "ops.move"
+msgstr "Verschieben"
+
+msgid "ops.move_to"
+msgstr "Verschieben nach"
+
+msgid "ops.move_to_x"
+msgstr "Nach {} verschieben"
+
+msgid "ops.moved"
+msgstr "{} nach „{}“ verschoben"
+
+msgid "ops.moved_trash"
+msgstr "{} in den {} verschoben"
+
+msgid "ops.moving"
+msgstr "{} wird nach „{}“ verschoben"
+
+msgid "ops.moving_trash"
+msgstr "{} wird in den {} verschoben"
+
+msgid "ops.n_waiting"
+msgid_plural "ops.n_waiting"
+msgstr[0] "{} wartet"
+msgstr[1] "{} warten"
+
+msgid "ops.newer"
+msgstr "neuer"
+
+msgid "ops.no_file_operations"
+msgstr "Keine Dateivorgänge"
+
+msgid "ops.no_target_folder"
+msgstr "Kein Zielordner"
+
+msgid "ops.not_trash"
+msgstr "Nicht im Papierkorb"
+
+msgid "ops.operation_crashed"
+msgstr "Der Vorgang ist abgestürzt"
+
+msgid "ops.operations_percent"
+msgstr "{} Vorgänge · {} %"
+
+msgid "ops.original_name_taken"
+msgstr "Der ursprüngliche Name ist vergeben"
+
+msgid "ops.overwrite_existing_file"
+msgstr "Die vorhandene Datei überschreiben"
+
+msgid "ops.pause"
+msgstr "Anhalten"
+
+msgid "ops.pause_all"
+msgstr "Alle anhalten"
+
+msgid "ops.paused"
+msgstr "Angehalten"
+
+msgid "ops.permanently_delete"
+msgstr "„{}“ endgültig löschen?"
+
+msgid "ops.permanently_delete_items"
+msgid_plural "ops.permanently_delete_items"
+msgstr[0] "{} Element endgültig löschen?"
+msgstr[1] "{} Elemente endgültig löschen?"
+
+msgid "ops.redone"
+msgstr "Wiederholt: {}"
+
+msgid "ops.remove_finished"
+msgstr "Abgeschlossene entfernen"
+
+msgid "ops.remove_list"
+msgstr "Aus der Liste entfernen"
+
+msgid "ops.replace"
+msgstr "Ersetzen"
+
+msgid "ops.restored_items"
+msgstr "{} Elemente wiederhergestellt"
+
+msgid "ops.restoring_items"
+msgstr "{} Elemente werden wiederhergestellt"
+
+msgid "ops.resume"
+msgstr "Fortsetzen"
+
+msgid "ops.resume_all"
+msgstr "Alle fortsetzen"
+
+msgid "ops.show_list"
+msgstr "Liste zeigen"
+
+msgid "ops.show_operations"
+msgstr "Vorgänge zeigen"
+
+msgid "ops.skip"
+msgstr "Überspringen"
+
+msgid "ops.source_target_same_item"
+msgstr "Quelle und Ziel sind dasselbe Element"
+
+msgid "ops.special_file_pipe_socket"
+msgstr "Spezialdatei (Pipe, Socket oder Gerät) – übersprungen"
+
+msgid "ops.start_now"
+msgstr "Jetzt starten"
+
+msgid "ops.start_now_tip"
+msgstr "Sofort starten, neben den Vorgängen auf demselben Laufwerk"
+
+msgid "ops.still_exists_after_moving"
+msgstr "Existiert nach dem Verschieben in den Papierkorb noch"
+
+msgid "ops.stop_operation_what_done"
+msgstr "Diesen Vorgang beenden; Erledigtes bleibt erhalten"
+
+msgid "ops.target_folder"
+msgstr "Zielordner:"
+
+msgid "ops.target_folder_created_if"
+msgstr "Zielordner (wird bei Bedarf erstellt; vorhandene Dateien bleiben erhalten):"
+
+msgid "ops.target_folder_not_found"
+msgstr "Zielordner nicht gefunden"
+
+msgid "ops.undo_copy"
+msgstr "Kopieren rückgängig machen"
+
+msgid "ops.undo_delete"
+msgstr "Löschen rückgängig machen"
+
+msgid "ops.undo_hard_links"
+msgstr "Ersetzen durch Hardlinks rückgängig machen"
+
+msgid "ops.undo_move"
+msgstr "Verschieben rückgängig machen"
+
+msgid "ops.undo_operation"
+msgstr "Diesen Vorgang rückgängig machen"
+
+msgid "ops.undo_rename"
+msgstr "Umbenennen rückgängig machen"
+
+msgid "ops.undo_saved_search"
+msgstr "Änderung der gespeicherten Suche rückgängig machen"
+
+msgid "ops.undo_tags"
+msgstr "Taggen rückgängig machen"
+
+msgid "ops.undone"
+msgstr "Rückgängig gemacht: {}"
+
+msgid "ops.wait_decision"
+msgid_plural "ops.wait_decision"
+msgstr[0] "{} wartet auf eine Entscheidung"
+msgstr[1] "{} warten auf eine Entscheidung"
+
+msgid "ops.waiting"
+msgstr "Wartet"
+
+msgid "ops.waiting_decision"
+msgstr "Wartet auf Ihre Entscheidung"
+
+msgid "ops.waiting_for"
+msgstr "Wartet auf: {}"
+
+msgid "palette.custom_command"
+msgstr "Eigener Befehl"
+
+msgid "palette.enter_opens"
+msgstr "Eingabe öffnet {}"
+
+msgid "palette.go_tab_folder_command"
+msgstr "Zu Tab, Ordner oder Befehl wechseln – oder Pfad eingeben"
+
+msgid "palette.nothing_found"
+msgstr "Nichts gefunden"
+
+msgid "palette.recent"
+msgstr "Zuletzt besucht"
+
+msgid "palette.recent_file"
+msgstr "Zuletzt geöffnet"
+
+msgid "palette.recently_opened_files_type"
+msgstr "Zuletzt geöffnete Dateien – zum Filtern tippen"
+
+msgid "palette.tab"
+msgstr "Tab"
+
+msgid "palette.type_command_e_g"
+msgstr "Befehl eingeben, z. B. design dunkel"
+
+msgid "palette.words_compare_files"
+msgstr "duplikate doppelt doppelte identisch gleich unterschied"
+
+msgid "plat.archive_hint"
+msgstr "{} hineinschauen · {} markieren · {} aufheben"
+
+msgid "plat.back_to_part"
+msgstr "Zurück zu Teil {}"
+
+msgid "plat.backpack_emptied"
+msgstr "Rucksack geleert – die Dateien bleiben, wo sie sind"
+
+msgid "plat.backpack_empty"
+msgstr "Der Rucksack ist leer"
+
+msgid "plat.backpack_title"
+msgid_plural "plat.backpack_title"
+msgstr[0] "Rucksack: {} Datei"
+msgstr[1] "Rucksack: {} Dateien"
+
+msgid "plat.cannot_drop_here"
+msgstr "Hier können keine Dateien ausgepackt werden"
+
+msgid "plat.carried"
+msgstr "Rucksack {}"
+
+msgid "plat.cleanup_help"
+msgstr "Leere Dateien, kaputte Verknüpfungen und Duplikate eines Vergleichs erscheinen als harmlose Wesen; nichts wird von selbst entfernt"
+
+msgid "plat.critter_hint"
+msgstr "Eine Problemdatei: {} markiert sie zur Durchsicht"
+
+msgid "plat.drop_copy"
+msgstr "Hier auspacken (kopieren)"
+
+msgid "plat.drop_move"
+msgstr "Hier auspacken (verschieben)"
+
+msgid "plat.dropped_copy"
+msgid_plural "plat.dropped_copy"
+msgstr[0] "{} Datei wird hierher kopiert"
+msgstr[1] "{} Dateien werden hierher kopiert"
+
+msgid "plat.dropped_into_copy"
+msgid_plural "plat.dropped_into_copy"
+msgstr[0] "{} Datei wird nach „{}“ kopiert"
+msgstr[1] "{} Dateien werden nach „{}“ kopiert"
+
+msgid "plat.dropped_into_move"
+msgid_plural "plat.dropped_into_move"
+msgstr[0] "{} Datei wird nach „{}“ verschoben"
+msgstr[1] "{} Dateien werden nach „{}“ verschoben"
+
+msgid "plat.dropped_move"
+msgid_plural "plat.dropped_move"
+msgstr[0] "{} Datei wird hierher verschoben"
+msgstr[1] "{} Dateien werden hierher verschoben"
+
+msgid "plat.empty_level"
+msgstr "Dieser Ordner ist leer – hier gibt es nichts zu finden"
+
+msgid "plat.end_of_level"
+msgstr "Hier endet der Ordner"
+
+msgid "plat.enter_with"
+msgstr "{} betritt „{}“"
+
+msgid "plat.fanned_out"
+msgid_plural "plat.fanned_out"
+msgstr[0] "{} Datei aufgefächert: Weggehen stapelt sie wieder"
+msgstr[1] "{} Dateien aufgefächert: Weggehen stapelt sie wieder"
+
+msgid "plat.fast_travel"
+msgstr "Schnellreise"
+
+msgid "plat.file_hint"
+msgstr "{} öffnen · gerade hochspringen oder {} markieren · {} aufheben"
+
+msgid "plat.free"
+msgstr "{} frei"
+
+msgid "plat.gate_hint"
+msgstr "Verschlossen: kein Zugriff auf diesen Ordner"
+
+msgid "plat.high_contrast"
+msgstr "Beschriftungen mit hohem Kontrast"
+
+msgid "plat.high_contrast_help"
+msgstr "Namen, Leisten und Meldungen weiß auf vollem Schwarz"
+
+msgid "plat.hint_act"
+msgstr "{} öffnen · ↑ betreten · {} markieren · {} aufheben · {} ablegen"
+
+msgid "plat.hint_click"
+msgstr "Element anklicken läuft hin, Doppelklick öffnet · einen Namen tippen springt hin"
+
+msgid "plat.hint_more"
+msgstr "{} Weltkarte · {} springen zu · {} Übersicht · {} zurück zur klassischen Ansicht"
+
+msgid "plat.hint_move"
+msgstr "← → oder {} {} laufen (Umschalt: schneller) · {} springen"
+
+msgid "plat.house_behind"
+msgstr "{} „{}“ betreten"
+
+msgid "plat.house_hint"
+msgstr "{} betreten · {} markieren · {} aufheben"
+
+msgid "plat.house_hint_drop"
+msgstr "{} betreten · {} Rucksack hier ablegen (Umschalt: verschieben) · {} markieren"
+
+msgid "plat.key_backpack"
+msgstr "Rucksack"
+
+msgid "plat.key_discard"
+msgstr "In den Papierkorb werfen"
+
+msgid "plat.key_drop"
+msgstr "Im Haus davor ablegen"
+
+msgid "plat.key_enter"
+msgstr "Haus davor betreten"
+
+msgid "plat.key_find"
+msgstr "Zu Element springen"
+
+msgid "plat.key_interact"
+msgstr "Datei öffnen"
+
+msgid "plat.key_jump"
+msgstr "Springen"
+
+msgid "plat.key_leave"
+msgstr "Zurück zur klassischen Ansicht"
+
+msgid "plat.key_left"
+msgstr "Nach links laufen"
+
+msgid "plat.key_map"
+msgstr "Weltkarte"
+
+msgid "plat.key_overview"
+msgstr "Levelübersicht"
+
+msgid "plat.key_parent"
+msgstr "Hinauf zum übergeordneten Ordner"
+
+msgid "plat.key_pick_up"
+msgstr "Aufheben oder auspacken"
+
+msgid "plat.key_right"
+msgstr "Nach rechts laufen"
+
+msgid "plat.key_tag"
+msgstr "Markieren (auswählen)"
+
+msgid "plat.key_travel"
+msgstr "Schnellreise"
+
+msgid "plat.keys"
+msgstr "Jump’n’Run-Tasten"
+
+msgid "plat.keys_help"
+msgstr "Die Pfeiltasten bewegen immer auch (Oben betritt das Haus davor), Umschalt läuft schneller. Tasten mit Strg oder Alt bleiben Befehle des Fensters."
+
+msgid "plat.let_go"
+msgstr "Rucksack leeren"
+
+msgid "plat.loading"
+msgstr "Wird geladen …"
+
+msgid "plat.locked_gate"
+msgstr "„{}“ ist verschlossen: kein Zugriff auf diesen Ordner"
+
+msgid "plat.locked_level"
+msgstr "Verschlossen: {}"
+
+msgid "plat.loop_portal"
+msgstr "„{}“ führt zurück zu einem Ordner über diesem"
+
+msgid "plat.no_house_here"
+msgstr "Hier ist kein Haus zum Betreten"
+
+msgid "plat.no_matches"
+msgstr "Keine Treffer"
+
+msgid "plat.no_trash_here"
+msgstr "Hier gibt es keinen Papierkorb, daher wird nichts weggeworfen: in der klassischen Ansicht löschen"
+
+msgid "plat.nothing_here"
+msgstr "Hier gibt es nichts zu öffnen"
+
+msgid "plat.nothing_to_pick_up"
+msgstr "Hier gibt es nichts aufzuheben"
+
+msgid "plat.nothing_to_tag"
+msgstr "Hier gibt es nichts zu markieren"
+
+msgid "plat.nothing_to_throw_away"
+msgstr "Nichts zum Wegwerfen"
+
+msgid "plat.on_to"
+msgstr "Weiter zu {}"
+
+msgid "plat.opening"
+msgstr "{} wird geöffnet"
+
+msgid "plat.overview"
+msgstr "Übersicht · {}"
+
+msgid "plat.overview_part"
+msgstr "Übersicht · Teil {} von {} · {}"
+
+msgid "plat.part_of"
+msgstr "Teil {} von {}"
+
+msgid "plat.picked_up"
+msgid_plural "plat.picked_up"
+msgstr[0] "{} Element in den Rucksack gepackt"
+msgstr[1] "{} Elemente in den Rucksack gepackt"
+
+msgid "plat.pixels"
+msgstr "Pixelgröße"
+
+msgid "plat.pixels_help"
+msgstr "So viele Zeilen hoch wird das Level etwa gezeichnet und ganzzahlig vergrößert; Text bleibt immer scharf"
+
+msgid "plat.pixels_large"
+msgstr "Groß (180 Zeilen)"
+
+msgid "plat.pixels_medium"
+msgstr "Mittel (216 Zeilen)"
+
+msgid "plat.pixels_small"
+msgstr "Klein (288 Zeilen)"
+
+msgid "plat.sign_no_date"
+msgstr "Ohne Datum"
+
+msgid "plat.sign_no_extension"
+msgstr "Ohne Endung"
+
+msgid "plat.size_below"
+msgstr "< {}"
+
+msgid "plat.size_from"
+msgstr "≥ {}"
+
+msgid "plat.size_legend"
+msgstr "Sockelhöhe = Größe"
+
+msgid "plat.stack_detail"
+msgid_plural "plat.stack_detail"
+msgstr[0] "Stapel aus {} zusammengehörigen Datei  ·  zusammen {}"
+msgstr[1] "Stapel aus {} zusammengehörigen Dateien  ·  zusammen {}"
+
+msgid "plat.stack_hint"
+msgstr "{} auffächern · {} alle markieren · {} alle aufheben"
+
+msgid "plat.tagged"
+msgstr "Markiert {}"
+
+msgid "plat.throw_away"
+msgstr "Wegwerfen"
+
+msgid "plat.thrown_away"
+msgid_plural "plat.thrown_away"
+msgstr[0] "{} Element wird in den Papierkorb verschoben"
+msgstr[1] "{} Elemente werden in den Papierkorb verschoben"
+
+msgid "plat.too_large_for_trash"
+msgstr "Zu groß für den Papierkorb, daher wird nichts weggeworfen: in der klassischen Ansicht löschen"
+
+msgid "plat.top_level"
+msgstr "Das ist die oberste Ebene – weiter hinauf geht es nicht"
+
+msgid "plat.top_level_short"
+msgstr "Oberste Ebene"
+
+msgid "plat.trash_ask"
+msgid_plural "plat.trash_ask"
+msgstr[0] "{} Datei ({}) in den Papierkorb verschieben?"
+msgstr[1] "{} Dateien ({}) in den Papierkorb verschieben?"
+
+msgid "plat.trash_ask_more"
+msgid_plural "plat.trash_ask_more"
+msgstr[0] "Mehr als {} Datei (über {}) in den Papierkorb verschieben?"
+msgstr[1] "Mehr als {} Dateien (über {}) in den Papierkorb verschieben?"
+
+msgid "plat.trash_ask_text"
+msgstr "Ordner zählen mit allen Dateien darin. Rückgängig holt alles zurück."
+
+msgid "plat.type_to_filter"
+msgstr "Tippen zum Filtern"
+
+msgid "plat.typed"
+msgstr "Sprung: {}"
+
+msgid "plat.typed_none"
+msgstr "Kein Name enthält „{}“"
+
+msgid "plat.undo_with"
+msgstr "{} macht es rückgängig"
+
+msgid "plat.up_to"
+msgstr "Hinauf zu {}"
+
+msgid "plat.warp_to"
+msgstr "Zu Element springen"
+
+msgid "plat.way_hint"
+msgstr "{} oder ↑ zum Gehen"
+
+msgid "plat.world_map"
+msgstr "Weltkarte"
+
+msgid "platform.already_exists_move_away"
+msgstr "„{}“ existiert bereits – zuerst verschieben"
+
+msgid "platform.clipboard_no_answer"
+msgstr "Die Zwischenablage hat nicht rechtzeitig geantwortet."
+
+msgid "platform.company"
+msgstr "Firma"
+
+msgid "platform.context_menu_unavailable"
+msgstr "Das Kontextmenü kann nicht angezeigt werden"
+
+msgid "platform.copyright"
+msgstr "Copyright"
+
+msgid "platform.desktop_entry_no_command"
+msgstr "Der Desktop-Eintrag der Anwendung enthält keinen Befehl"
+
+msgid "platform.device_not_found"
+msgstr "Das Laufwerk wurde nicht gefunden."
+
+msgid "platform.download_no_output"
+msgstr "Das Download-Programm liefert keine Ausgabe"
+
+msgid "platform.download_program_failed"
+msgstr "Das Download-Programm endete mit einem Fehler ({})"
+
+msgid "platform.drag_running"
+msgstr "Es läuft bereits ein Ziehvorgang"
+
+msgid "platform.drive_use_close_files"
+msgstr "Das Laufwerk wird benutzt – zuerst die Dateien darauf schließen"
+
+msgid "platform.dropped_file_unreadable"
+msgstr "Das Programm, aus dem die Dateien kommen, lieferte keinen lesbaren Inhalt"
+
+msgid "platform.dropped_files_cannot_written"
+msgstr "Die abgelegten Dateien können nicht geschrieben werden: {}"
+
+msgid "platform.dropped_files_gone"
+msgstr "Die abgelegten Dateien sind nicht mehr verfügbar"
+
+msgid "platform.dropped_files_write_crashed"
+msgstr "Das Schreiben der abgelegten Dateien ist abgestürzt"
+
+msgid "platform.file_description"
+msgstr "Dateibeschreibung"
+
+msgid "platform.file_does_not_exist"
+msgstr "die Datei gibt es nicht"
+
+msgid "platform.file_version"
+msgstr "Dateiversion"
+
+msgid "platform.full_control"
+msgstr "Vollzugriff"
+
+msgid "platform.gb_volume"
+msgstr "{}-GB-Datenträger"
+
+msgid "platform.http_status"
+msgstr "Der Server antwortete mit HTTP {}"
+
+msgid "platform.https_only"
+msgstr "Es werden nur https-Adressen heruntergeladen"
+
+msgid "platform.mb_volume"
+msgstr "{}-MB-Datenträger"
+
+msgid "platform.modify"
+msgstr "Ändern"
+
+msgid "platform.mount_failed"
+msgstr "Einhängen fehlgeschlagen"
+
+msgid "platform.no_application_opens_type"
+msgstr "keine Anwendung öffnet diesen Dateityp"
+
+msgid "platform.no_curl_wget"
+msgstr "Weder curl noch wget ist installiert"
+
+msgid "platform.no_file_manager_hand_off"
+msgstr "Kein System-Dateimanager, an den dies übergeben werden kann"
+
+msgid "platform.no_items"
+msgstr "Keine Elemente"
+
+msgid "platform.no_open_with_dialog"
+msgstr "Linux hat keinen systemeigenen „Öffnen mit“-Dialog"
+
+msgid "platform.no_ssh_agent"
+msgstr "Es läuft kein SSH-Agent (SSH_AUTH_SOCK ist nicht gesetzt)."
+
+msgid "platform.no_terminal_emulator"
+msgstr "Kein Terminal-Emulator gefunden ($TERMINAL setzen)"
+
+msgid "platform.no_unix_permissions"
+msgstr "Windows kennt keine Unix-Berechtigungen"
+
+msgid "platform.not_a_drive"
+msgstr "Das ist kein Laufwerk, das ausgeworfen werden kann."
+
+msgid "platform.not_found_trash"
+msgstr "Nicht im Papierkorb gefunden"
+
+msgid "platform.nothing_to_drag"
+msgstr "Nichts zum Ziehen"
+
+msgid "platform.open_filemar"
+msgstr "In filemar öffnen"
+
+msgid "platform.original_location_taken"
+msgstr "Der ursprüngliche Ort ist belegt"
+
+msgid "platform.pasted_files_cannot_written"
+msgstr "Die eingefügten Dateien können nicht geschrieben werden: {}"
+
+msgid "platform.product"
+msgstr "Produkt"
+
+msgid "platform.product_version"
+msgstr "Produktversion"
+
+msgid "platform.read_execute"
+msgstr "Lesen und Ausführen"
+
+msgid "platform.server_does_not_answer"
+msgstr "Der Server antwortet nicht"
+
+msgid "platform.share_has_no_local"
+msgstr "Die Freigabe hat keinen lokalen Ordner"
+
+msgid "platform.special"
+msgstr "Speziell"
+
+msgid "platform.system_menu_cannot_shown"
+msgstr "Das Systemmenü kann nicht angezeigt werden: {}"
+
+msgid "platform.system_reconnects_network"
+msgstr "Unter Linux verbindet das System Netzwerkfreigaben selbst wieder"
+
+msgid "platform.systems_opener_ended_error"
+msgstr "das Öffnen durch das System endete mit Fehler {}"
+
+msgid "platform.tray_icon_cannot_created"
+msgstr "Das Symbol im Infobereich kann nicht erstellt werden"
+
+msgid "platform.tray_thread_ended"
+msgstr "Der Thread des Symbols im Infobereich wurde unerwartet beendet"
+
+msgid "platform.windows_creates_symbolic_links"
+msgstr "Windows erstellt symbolische Links nur im Entwicklermodus oder als Administrator"
+
+msgid "platform.wrong_user_name_password"
+msgstr "Falscher Benutzername oder falsches Passwort"
+
+msgid "prefs.add_command"
+msgstr "Befehl hinzufügen"
+
+msgid "prefs.add_folders_files_add"
+msgstr "Ordner und Dateien kommen mit „Zu Favoriten hinzufügen“ in ihrem Kontextmenü hinzu. Zum Ändern der Reihenfolge einen Eintrag ziehen oder die Pfeile verwenden."
+
+msgid "prefs.add_label"
+msgstr "Hinzufügen:"
+
+msgid "prefs.add_shell"
+msgstr "Shell hinzufügen"
+
+msgid "prefs.address_bar"
+msgstr "Adressleiste"
+
+msgid "prefs.all_filemar_windows"
+msgstr "Auch die Fenster anderer filemar-Prozesse."
+
+msgid "prefs.all_selected_items"
+msgstr "Alle ausgewählten Elemente"
+
+msgid "prefs.all_them_list_already"
+msgstr "Alle stehen schon in der Liste."
+
+msgid "prefs.already_used"
+msgstr "{} wird schon von „{}“ verwendet."
+
+msgid "prefs.alternating_rows_help"
+msgstr "Die Detailansicht hinterlegt jede zweite Zeile."
+
+msgid "prefs.appearance"
+msgstr "Darstellung"
+
+msgid "prefs.applies_to"
+msgstr "Gilt für"
+
+msgid "prefs.arguments"
+msgstr "Argumente"
+
+msgid "prefs.ask_before_closing_three"
+msgstr "Nachfragen, bevor drei oder mehr Tabs auf einmal geschlossen werden"
+
+msgid "prefs.at_left_end"
+msgstr "Ganz links"
+
+msgid "prefs.at_right_end"
+msgstr "Ganz rechts"
+
+msgid "prefs.automatic_fewer_frames_without"
+msgstr "Automatisch (weniger Bilder ohne Grafikkarte)"
+
+msgid "prefs.autostart"
+msgstr "Autostart"
+
+msgid "prefs.back_up_settings"
+msgstr "Einstellungen sichern"
+
+msgid "prefs.breadcrumbs_folder_menus"
+msgstr "Pfadschaltflächen mit Ordnermenüs"
+
+msgid "prefs.build"
+msgstr "Build"
+
+msgid "prefs.cards_disappear_help"
+msgstr "5 Sekunden nach dem Ende; Karten mit fehlgeschlagenen Elementen bleiben, und keine verschwindet, solange der Mauszeiger darauf ist."
+
+msgid "prefs.changes_take_effect_immediately"
+msgstr "Änderungen gelten sofort."
+
+msgid "prefs.check_now"
+msgstr "Jetzt suchen"
+
+msgid "prefs.check_updates_automatically"
+msgstr "Automatisch nach Updates suchen"
+
+msgid "prefs.checking"
+msgstr "Wird geprüft …"
+
+msgid "prefs.chrono_strftime_codes_y"
+msgstr "chrono-/strftime-Codes: %Y Jahr, %m Monat, %d Tag, %H Stunde, %M Minute, %S Sekunde, %a Wochentag."
+
+msgid "prefs.click_address_types_path"
+msgstr "In beiden Darstellungen lässt ein Klick in die Adressleiste einen Pfad eingeben."
+
+msgid "prefs.click_press_new_keys"
+msgstr "Klicken und die neuen Tasten drücken"
+
+msgid "prefs.click_shortcut_change_then"
+msgstr "Auf eine Tastenkombination klicken und die neuen Tasten drücken (Esc bricht ab). Jede Funktion steht auch in der Menüleiste (Alt) und in der Befehlsliste ({})."
+
+msgid "prefs.close_dialogs_menus_search"
+msgstr "Dialoge, Menüs und die Suche schließen"
+
+msgid "prefs.close_other_tabs_close"
+msgstr "Andere Tabs schließen, Tabs rechts schließen und Gruppe schließen."
+
+msgid "prefs.close_tab_shell_open"
+msgstr "Tab oder Shell schließen; Ordner in neuem Tab öffnen"
+
+msgid "prefs.closes_tabs_well"
+msgstr "Schließt auch ihre Tabs"
+
+msgid "prefs.closing_last_window_leaves"
+msgstr "Wenn das letzte Fenster geschlossen wird, läuft filemar mit seinem Symbol im Infobereich weiter; beim Start mit der Anmeldung wartet es dort. Von außen geöffnete Ordner erscheinen dann sofort."
+
+msgid "prefs.cloud"
+msgstr "Cloud"
+
+msgid "prefs.cloud_navigation_pane"
+msgstr "Navigationsbereich"
+
+msgid "prefs.cloud_nothing_found"
+msgstr "Kein Sync-Client gefunden."
+
+msgid "prefs.cloud_show_in_pane"
+msgstr "Seine Ordner im Abschnitt Cloud zeigen"
+
+msgid "prefs.cloud_supported_clients"
+msgstr "filemar zeigt die Ordner, die Sync-Clients auf diesem Computer ablegen: Nextcloud, ownCloud und Dropbox; unter Windows auch OneDrive, Google Drive für den Desktop, iCloud Drive, Box und jeder Client, der die Sync-Schnittstelle von Windows nutzt."
+
+msgid "prefs.colors"
+msgstr "Farben"
+
+msgid "prefs.columns_details_view"
+msgstr "Spalten der Detailansicht"
+
+msgid "prefs.confirm_delete_permanently"
+msgstr "Vor dem endgültigen Löschen fragen"
+
+msgid "prefs.copy_filemar_was_installed"
+msgstr "Diese filemar-Kopie wurde mit einer Paketverwaltung installiert, die sie auch aktualisiert."
+
+msgid "prefs.copy_selection_without_one"
+msgstr "Auswahl kopieren, ohne Auswahl: Programm unterbrechen"
+
+msgid "prefs.could_not_change_autostart"
+msgstr "Der Autostart-Eintrag konnte nicht geändert werden: {}"
+
+msgid "prefs.could_not_change_folder"
+msgstr "Die Ordnerzuordnung konnte nicht geändert werden: {}"
+
+msgid "prefs.ctrl_c_shell"
+msgstr "Strg+C in einer Shell"
+
+msgid "prefs.current_folder"
+msgstr "Der aktuelle Ordner"
+
+msgid "prefs.current_tab"
+msgstr "Aktueller Tab"
+
+msgid "prefs.date_format"
+msgstr "Datumsformat"
+
+msgid "prefs.dates_times"
+msgstr "Datum und Uhrzeit"
+
+msgid "prefs.default_view"
+msgstr "Standardansicht"
+
+msgid "prefs.default_view_help"
+msgstr "Neue Tabs beginnen mit dieser Ansicht, Sortierung, Gruppierung und den Spalten unten. Ein Tab behält seine Ansicht beim Browsen; nur Ordner mit gespeicherter Ansicht (Speichern-Knopf neben dem Favoritenstern) öffnen mit ihrer eigenen."
+
+msgid "prefs.delete_group"
+msgstr "Gruppe löschen"
+
+msgid "prefs.download_progress_mb"
+msgstr "{} von {} MB"
+
+msgid "prefs.downloading_filemar"
+msgstr "filemar {} wird heruntergeladen …"
+
+msgid "prefs.e_g_code_full"
+msgstr "z. B. code, oder der vollständige Pfad eines Programms oder Skripts"
+
+msgid "prefs.e_g_jpg_png"
+msgstr "z. B. .jpg; .png (leer: alle)"
+
+msgid "prefs.e_g_open_vs"
+msgstr "z. B. In VS Code öffnen"
+
+msgid "prefs.entries_added"
+msgstr "{} Einträge hinzugefügt."
+
+msgid "prefs.entries_added_were_list"
+msgstr "{} Einträge hinzugefügt, {} standen schon in der Liste."
+
+msgid "prefs.entries_saved"
+msgstr "{} Einträge gespeichert unter {}"
+
+msgid "prefs.example"
+msgstr "Beispiel"
+
+msgid "prefs.expert"
+msgstr "Experten"
+
+msgid "prefs.export_dialog"
+msgstr "Exportieren …"
+
+msgid "prefs.exports_theme_shortcuts_favorites"
+msgstr "Exportiert Design, Tastenkombinationen, Favoriten und alle anderen Einstellungen in eine Datei oder ersetzt sie durch eine."
+
+msgid "prefs.fast_lightweight_file_manager"
+msgstr "Schneller, schlanker Dateimanager"
+
+msgid "prefs.file_dialog_could_not"
+msgstr "Der Dateidialog konnte nicht geöffnet werden: {}"
+
+msgid "prefs.file_types"
+msgstr "Dateitypen"
+
+msgid "prefs.filemar_available"
+msgstr "filemar {} ist verfügbar"
+
+msgid "prefs.filemar_keeps_itself"
+msgstr "filemar behält {} für sich: {}"
+
+msgid "prefs.filemar_looks_new_versions"
+msgstr "filemar sucht neue Versionen auf Codeberg. Netzwerkordner oder Webadressen mit einer filemar-update-….json lassen sich ergänzen, getrennt durch Semikolons; die neueste Version aller Quellen gewinnt."
+
+msgid "prefs.filemar_not_checked_updates"
+msgstr "filemar {} – noch nicht nach Updates gesucht."
+
+msgid "prefs.filemar_ready_installed"
+msgstr "filemar {} ist bereit zur Installation."
+
+msgid "prefs.filemar_up_date"
+msgstr "filemar {} ist aktuell."
+
+msgid "prefs.files"
+msgstr "Dateien"
+
+msgid "prefs.files_folders"
+msgstr "Dateien und Ordner"
+
+msgid "prefs.find_settings"
+msgstr "In Einstellungen suchen"
+
+msgid "prefs.first_selected_item_folder"
+msgstr "Das erste ausgewählte Element (der Ordner, wenn nichts ausgewählt ist)"
+
+msgid "prefs.folder_placement"
+msgstr "Ordner und Dateien"
+
+msgid "prefs.folder_placement_help"
+msgstr "In jeder Ansicht und beiden Sortierrichtungen."
+
+msgid "prefs.folders_drives_open_filemar"
+msgstr "Ordner und Laufwerke öffnen sich in filemar statt im Dateimanager des Systems. Jederzeit rückgängig zu machen."
+
+msgid "prefs.forget_views_folders"
+msgid_plural "prefs.forget_views_folders"
+msgstr[0] "Gespeicherte Ansicht von {} Ordner vergessen"
+msgstr[1] "Gespeicherte Ansichten von {} Ordnern vergessen"
+
+msgid "prefs.full_screen_f11_shift"
+msgstr "Vollbild mit F11. Umschalt+F11 bietet zusätzlich Vollbild nur mit dem aktuellen Tab."
+
+msgid "prefs.general"
+msgstr "Allgemein"
+
+msgid "prefs.group_by_details_view"
+msgstr "Gruppiert die Elemente in der Detailansicht."
+
+msgid "prefs.groups_of_window"
+msgstr "Gruppen je Fenster"
+
+msgid "prefs.hide_card_finished_file"
+msgstr "Karte eines beendeten Dateivorgangs von selbst ausblenden"
+
+msgid "prefs.import"
+msgstr "Importieren"
+
+msgid "prefs.import_dialog"
+msgstr "Importieren …"
+
+msgid "prefs.import_export"
+msgstr "Importieren und exportieren"
+
+msgid "prefs.import_system"
+msgstr "Aus dem System importieren"
+
+msgid "prefs.import_system_adds_folders"
+msgstr "„Aus dem System importieren“ fügt die im Dateimanager des Systems angehefteten Ordner hinzu: den Schnellzugriff des Explorers unter Windows, die GTK-Lesezeichen (Nautilus) unter Linux."
+
+msgid "prefs.installed"
+msgstr "Installiert: {}"
+
+msgid "prefs.instances"
+msgstr "Instanzen"
+
+msgid "prefs.items"
+msgstr "Elemente"
+
+msgid "prefs.keep_running_background"
+msgstr "Im Hintergrund weiterlaufen"
+
+msgid "prefs.keywords_background"
+msgstr "Tray Symbol Infobereich Hintergrund schließen minimiert"
+
+msgid "prefs.keywords_folder_apps"
+msgstr "Dateimanager Terminal Editor"
+
+msgid "prefs.language"
+msgstr "Sprache"
+
+msgid "prefs.language_filemar"
+msgstr "Sprache von filemar"
+
+msgid "prefs.last_checked"
+msgstr "Zuletzt gesucht um {}"
+
+msgid "prefs.letters_digits_shift_alone"
+msgstr "Buchstaben, Ziffern und Umschalt allein dienen dem Tippen: Strg oder Alt dazunehmen."
+
+msgid "prefs.long_paths_shortened_middle"
+msgstr "Lange Pfade werden in der Mitte gekürzt; der Ordnername bleibt sichtbar."
+
+msgid "prefs.looking_installed_shells"
+msgstr "Installierte Shells werden gesucht …"
+
+msgid "prefs.looking_programs"
+msgstr "Suche nach Programmen …"
+
+msgid "prefs.looking_updates"
+msgstr "Updates werden gesucht …"
+
+msgid "prefs.menu_bar"
+msgstr "Menüleiste"
+
+msgid "prefs.middle_click"
+msgstr "Mittelklick"
+
+msgid "prefs.most_folders_help"
+msgstr "Ist die Liste voll, wird der Ordner vergessen, dessen Ansicht am längsten gespeichert ist."
+
+msgid "prefs.most_folders_remembered"
+msgstr "Höchstens Ordner mit gespeicherter Ansicht"
+
+msgid "prefs.motion_rendering"
+msgstr "Bewegung und Darstellung"
+
+msgid "prefs.move_between_panes_dialogs"
+msgstr "Zwischen den Bereichen wechseln; in Dialogen zwischen ihren Feldern und Schaltflächen"
+
+msgid "prefs.move_to_window"
+msgstr "In Fenster verschieben"
+
+msgid "prefs.name_always_shown"
+msgstr "Der Name wird immer angezeigt."
+
+msgid "prefs.name_first_selected_item"
+msgstr "Name des ersten ausgewählten Elements"
+
+msgid "prefs.name_without_extension"
+msgstr "Name ohne Erweiterung"
+
+msgid "prefs.navigation_pane_sections"
+msgstr "Abschnitte des Navigationsbereichs"
+
+msgid "prefs.new_command"
+msgstr "Neuer Befehl"
+
+msgid "prefs.new_group"
+msgstr "Neue Gruppe"
+
+msgid "prefs.new_group_without_tabs"
+msgstr "Eine neue Gruppe ohne Tabs; die Tableiste zeigt sie, sobald sie einen Tab hat"
+
+msgid "prefs.new_tab_open_new"
+msgstr "Neuer Tab, „In neuem Tab öffnen“ und Mittelklick. Angeheftete Tabs bleiben vorne; ein wieder geöffneter Tab kehrt an seinen Platz zurück."
+
+msgid "prefs.next_current_tab"
+msgstr "Neben dem aktuellen Tab"
+
+msgid "prefs.no_custom_commands_yet"
+msgstr "Noch keine eigenen Befehle."
+
+msgid "prefs.no_favorites"
+msgstr "Keine Favoriten."
+
+msgid "prefs.no_paths_found"
+msgstr "Keine Pfade gefunden."
+
+msgid "prefs.no_program_yet"
+msgstr "Noch kein Programm"
+
+msgid "prefs.no_saved_searches"
+msgstr "Keine gespeicherten Suchen."
+
+msgid "prefs.no_settings_match"
+msgstr "Keine Einstellung passt zu „{}“."
+
+msgid "prefs.no_tab_groups_yet"
+msgstr "Noch keine Tab-Gruppen."
+
+msgid "prefs.no_tabs"
+msgstr "Keine Tabs"
+
+msgid "prefs.not_settings_file_filemar"
+msgstr "Das ist keine Einstellungsdatei von filemar."
+
+msgid "prefs.open_context_menu"
+msgstr "Kontextmenü öffnen"
+
+msgid "prefs.open_download_page"
+msgstr "Downloadseite öffnen"
+
+msgid "prefs.open_folders_filemar"
+msgstr "Ordner mit filemar öffnen"
+
+msgid "prefs.open_new_tabs"
+msgstr "Neue Tabs öffnen"
+
+msgid "prefs.open_settings_folder"
+msgstr "Einstellungsordner öffnen"
+
+msgid "prefs.open_with_folders"
+msgstr "Öffnen mit für Ordner"
+
+msgid "prefs.open_with_folders_help"
+msgstr "„Öffnen mit“ im Kontextmenü eines Ordners bietet diese Programme an. {path} ist der Ordner."
+
+msgid "prefs.opened_button_shell_strip"
+msgstr "Wird mit der Schaltfläche + der Shell-Leiste geöffnet."
+
+msgid "prefs.opened_by_key_and_button"
+msgstr "Wird mit {} und der Schaltfläche + der Shell-Leiste geöffnet."
+
+msgid "prefs.other_keys"
+msgstr "Weitere Tasten"
+
+msgid "prefs.other_program"
+msgstr "Anderes Programm"
+
+msgid "prefs.otherwise_alt_f10_shows"
+msgstr "Sonst blendet Alt oder F10 sie ein. Jede Funktion von filemar steht in der Menüleiste."
+
+msgid "prefs.otherwise_every_start_runs"
+msgstr "Sonst läuft bei jedem Start ein eigenes filemar. Gilt nach einem Neustart von filemar."
+
+msgid "prefs.own_shells"
+msgstr "Eigene Shells"
+
+msgid "prefs.own_shells_help"
+msgstr "Jedes Programm als Shell, z. B. nu, ssh server oder wsl -d Debian. Sie stehen nach den installierten Shells zur Wahl."
+
+msgid "prefs.panes"
+msgstr "Bereiche"
+
+msgid "prefs.path_as_text"
+msgstr "Pfad als Text"
+
+msgid "prefs.paths_need_no_quotes"
+msgstr "Pfade brauchen keine Anführungszeichen; Umgebungsvariablen werden ersetzt."
+
+msgid "prefs.pattern"
+msgstr "Muster"
+
+msgid "prefs.pattern_not_valid_iso"
+msgstr "Dieses Muster ist ungültig; Datumsangaben erscheinen in ISO."
+
+msgid "prefs.pdf_office_documents_mail"
+msgstr "PDF, Office-Dokumente und E-Mails wie im Explorer. Jede Vorschau startet ein Programm, das kostet Zeit und Speicher; die Schnellvorschau verwendet sie immer."
+
+msgid "prefs.place"
+msgstr "Position"
+
+msgid "prefs.placeholders"
+msgstr "Platzhalter"
+
+msgid "prefs.plain_text_file_one"
+msgstr "Eine einfache Textdatei mit einem Pfad pro Zeile. Beim Importieren kommt hinzu, was fehlt; Doppelte werden übersprungen."
+
+msgid "prefs.platform"
+msgstr "Plattform"
+
+msgid "prefs.press_keys"
+msgstr "Tasten drücken …"
+
+msgid "prefs.program"
+msgstr "Programm"
+
+msgid "prefs.programs_scripts_selection_current"
+msgstr "Programme und Skripte für die Auswahl oder den aktuellen Ordner: unter Extras, im Kontextmenü und in der Befehlspalette."
+
+msgid "prefs.reduce_motion"
+msgstr "Animationen reduzieren"
+
+msgid "prefs.released"
+msgstr "veröffentlicht am {}"
+
+msgid "prefs.remove"
+msgstr "Entfernen"
+
+msgid "prefs.remove_saved_search"
+msgstr "Gespeicherte Suche entfernen"
+
+msgid "prefs.remove_shortcut"
+msgstr "Tastenkombination entfernen"
+
+msgid "prefs.removed"
+msgstr "„{}“ entfernt."
+
+msgid "prefs.removes_group"
+msgstr "Entfernt die Gruppe"
+
+msgid "prefs.renderer"
+msgstr "Darstellung durch"
+
+msgid "prefs.replace_all_current_settings"
+msgstr "Alle aktuellen Einstellungen durch die aus {} ersetzen? Die aktuellen Einstellungen bleiben als {} erhalten."
+
+msgid "prefs.replace_settings"
+msgstr "Einstellungen ersetzen"
+
+msgid "prefs.reset_all_shortcuts"
+msgstr "Alle Tastenkombinationen zurücksetzen"
+
+msgid "prefs.reset_no_shortcut"
+msgstr "Zurücksetzen (keine Tastenkombination)"
+
+msgid "prefs.reset_to"
+msgstr "Zurücksetzen auf {}"
+
+msgid "prefs.restart_filemar_now"
+msgstr "filemar jetzt neu starten"
+
+msgid "prefs.restore_open_windows_tabs"
+msgstr "Geöffnete Fenster und Tabs wiederherstellen"
+
+msgid "prefs.right_click_section_header"
+msgstr "Dieselben Optionen gibt es per Rechtsklick auf eine Abschnittsüberschrift im Navigationsbereich."
+
+msgid "prefs.row_suffix"
+msgstr " Zeile"
+
+msgid "prefs.rows_per_mouse_wheel"
+msgstr "Zeilen pro Mausrad-Raste"
+
+msgid "prefs.rows_suffix"
+msgstr " Zeilen"
+
+msgid "prefs.rsync"
+msgstr "rsync"
+
+msgid "prefs.rsync_get_linux"
+msgstr "Installieren Sie es mit der Paketverwaltung Ihrer Distribution (Paket rsync)."
+
+msgid "prefs.rsync_get_windows"
+msgstr "Installieren Sie cwRsync (itefix.net/cwrsync) oder rsync aus MSYS2 (pacman -S rsync); filemar findet beide in ihren üblichen Ordnern, oder geben Sie den Pfad von rsync.exe ein."
+
+msgid "prefs.rsync_no_pairs"
+msgstr "Noch keine Sync-Paare. Ein Paar kopiert einen lokalen Ordner mit rsync auf einen Server (oder zurück)."
+
+msgid "prefs.rsync_pairs"
+msgstr "Sync-Paare"
+
+msgid "prefs.rsync_program"
+msgstr "rsync-Programm"
+
+msgid "prefs.rsync_program_help"
+msgstr "Leer: filemar sucht rsync selbst."
+
+msgid "prefs.rsync_program_placeholder"
+msgstr "Automatisch gefunden"
+
+msgid "prefs.saved"
+msgstr "Gespeichert unter {}"
+
+msgid "prefs.saved_searches_help"
+msgstr "Eine Suche bleibt mit „Neue gespeicherte Suche …“ oder mit „Suche speichern“ neben einer laufenden Suche erhalten. Eine gespeicherte Suche öffnet sich im Navigationsbereich und sucht bei jedem Anzeigen neu."
+
+msgid "prefs.scroll_speed"
+msgstr "Scrollgeschwindigkeit"
+
+msgid "prefs.search_box"
+msgstr "Suchfeld"
+
+msgid "prefs.search_subfolders_too"
+msgstr "Unterordner mit durchsuchen"
+
+msgid "prefs.searches_without_name"
+msgstr "gespeicherte Suchen ohne Namen"
+
+msgid "prefs.settings"
+msgstr "Einstellungen"
+
+msgid "prefs.settings_folder"
+msgstr "Einstellungsordner"
+
+msgid "prefs.settings_use_now_previous"
+msgstr "Die Einstellungen aus {} gelten jetzt. Die bisherigen liegen in {}."
+
+msgid "prefs.shells_beside_list"
+msgstr "Shells neben der Liste"
+
+msgid "prefs.show_address_as"
+msgstr "Ordner anzeigen als"
+
+msgid "prefs.show_button_command_bar"
+msgstr "Als Schaltfläche in der Befehlsleiste anzeigen"
+
+msgid "prefs.show_context_menu"
+msgstr "Im Kontextmenü anzeigen"
+
+msgid "prefs.show_full_path_tab"
+msgstr "Vollständigen Pfad in Tab-Titeln anzeigen"
+
+msgid "prefs.show_navigation_pane"
+msgstr "Im Navigationsbereich anzeigen"
+
+msgid "prefs.show_search_results_in"
+msgstr "Suchergebnisse anzeigen in"
+
+msgid "prefs.show_seconds"
+msgstr "Sekunden anzeigen"
+
+msgid "prefs.show_tab_bar_full"
+msgstr "Tableiste im Vollbild anzeigen"
+
+msgid "prefs.single_instance_further_starts"
+msgstr "Nur eine Instanz – weitere Starts öffnen im laufenden filemar"
+
+msgid "prefs.size_large_icons"
+msgstr "Größe der großen Symbole"
+
+msgid "prefs.skip_version"
+msgstr "Diese Version überspringen"
+
+msgid "prefs.skips_animations_such_tabs"
+msgstr "An überspringt Animationen wie beiseitegleitende Tabs und sich einklappende Gruppen. Automatisch behält sie ohne Grafikkarte mit 20 Bildern pro Sekunde bei und schaltet Menüeffekte ab."
+
+msgid "prefs.sort_direction"
+msgstr "Sortierrichtung"
+
+msgid "prefs.sorting"
+msgstr "Sortierung"
+
+msgid "prefs.special_views"
+msgstr "Sonderansichten"
+
+msgid "prefs.start_filemar_when_sign"
+msgstr "filemar bei der Anmeldung starten"
+
+msgid "prefs.start_once_per_selected"
+msgstr "Für jedes ausgewählte Element einzeln starten"
+
+msgid "prefs.startup_background"
+msgstr "Start und Hintergrund"
+
+msgid "prefs.status_shown_only_cloud"
+msgstr "Status wird nur in Cloud-Ordnern (OneDrive) angezeigt."
+
+msgid "prefs.subfolders_button_switches"
+msgstr "Für neue Tabs. Sonst filtert das Suchfeld den angezeigten Ordner. Die Unterordner-Schaltfläche im Suchfeld schaltet es jederzeit um."
+
+msgid "prefs.tab_groups"
+msgstr "Tab-Gruppen"
+
+msgid "prefs.tabs_stay_open"
+msgstr "Die Tabs bleiben offen"
+
+msgid "prefs.tags_without_name"
+msgstr "Tags ohne Namen"
+
+msgid "prefs.this_window"
+msgstr "dieses Fenster"
+
+msgid "prefs.trash_never_asks"
+msgstr "Auch beim Löschen im Papierkorb und beim Leeren. Das Verschieben in den Papierkorb fragt nie: Es lässt sich rückgängig machen."
+
+msgid "prefs.try_again"
+msgstr "Erneut versuchen"
+
+msgid "prefs.type_name_jumps_matching"
+msgstr "Namen tippen: springt zum passenden Element"
+
+msgid "prefs.update_check_times_help"
+msgstr "20 Sekunden nach dem Start und alle 4 Stunden. Heruntergeladen wird nur nach Rückfrage."
+
+msgid "prefs.update_now"
+msgstr "Jetzt aktualisieren"
+
+msgid "prefs.update_sources"
+msgstr "Update-Quellen"
+
+msgid "prefs.updates"
+msgstr "Updates"
+
+msgid "prefs.use_here_instead"
+msgstr "Stattdessen hier verwenden"
+
+msgid "prefs.use_menu_bar_keyboard"
+msgstr "Menüleiste mit der Tastatur bedienen (blendet sie ein, wenn sie ausgeblendet ist)"
+
+msgid "prefs.use_system_setting"
+msgstr "Systemeinstellung verwenden ({})"
+
+msgid "prefs.use_windows_previews_preview"
+msgstr "Windows-Vorschauen im Vorschaufenster verwenden"
+
+msgid "prefs.version"
+msgstr "Version"
+
+msgid "prefs.version_cannot_read"
+msgstr "Diese Version kann nicht lesen: {}."
+
+msgid "prefs.views_per_folder"
+msgstr "Gespeicherte Ordneransichten"
+
+msgid "prefs.waiting_file_operations_finish"
+msgstr "Wartet, bis die Dateivorgänge fertig sind."
+
+msgid "prefs.windows_tabs"
+msgstr "Fenster und Tabs"
+
+msgid "prefs.windows_tabs_come_back"
+msgstr "Fenster und Tabs sind nach dem Neustart wieder da."
+
+msgid "prefs.working_folder"
+msgstr "Arbeitsordner"
+
+msgid "preview.archive_item"
+msgstr "Keine Vorschau für Dateien in einem Archiv"
+
+msgid "preview.binary_file"
+msgstr "Binärdatei, {}"
+
+msgid "preview.cannot_read_folder"
+msgstr "Der Ordner kann nicht gelesen werden: {}"
+
+msgid "preview.cannot_read_zip_file"
+msgstr "Die ZIP-Datei kann nicht gelesen werden: {}"
+
+msgid "preview.folders_files"
+msgstr "{} Ordner, {} Dateien ({})"
+
+msgid "preview.no_preview_available"
+msgstr "Keine Vorschau verfügbar"
+
+msgid "preview.nothing_selected"
+msgstr "Nichts ausgewählt"
+
+msgid "preview.only_beginning_file_shown"
+msgstr "Nur der Anfang der Datei wird angezeigt."
+
+msgid "preview.pixels"
+msgstr "{} × {} Pixel"
+
+msgid "preview.rows_columns"
+msgstr "{} Zeilen, {} Spalten"
+
+msgid "preview.select_file_preview"
+msgstr "Wählen Sie eine Datei aus, um eine Vorschau anzuzeigen."
+
+msgid "preview.server_file_too_large"
+msgstr "Diese Datei auf dem Server ist für die Vorschau zu groß (über 32 MB)."
+
+msgid "preview.server_folder"
+msgstr "Ordner auf einem Server werden nicht in der Vorschau gezeigt."
+
+msgid "preview.zip_file_files_unpacked"
+msgstr "ZIP-Datei: {} Dateien, {} entpackt"
+
+msgid "props.access"
+msgstr "Zugriff"
+
+msgid "props.accessed"
+msgstr "Letzter Zugriff"
+
+msgid "props.calculate"
+msgstr "Berechnen"
+
+msgid "props.cannot_change_permissions"
+msgstr "Die Berechtigungen können nicht geändert werden: {}"
+
+msgid "props.capacity"
+msgstr "Kapazität"
+
+msgid "props.changed"
+msgstr "Geändert (Metadaten)"
+
+msgid "props.contains"
+msgstr "Inhalt"
+
+msgid "props.copy_hash"
+msgstr "Den Hashwert kopieren"
+
+msgid "props.counting_suffix"
+msgstr "  (wird gezählt …)"
+
+msgid "props.created"
+msgstr "Erstellt"
+
+msgid "props.denied"
+msgstr "Verweigert"
+
+msgid "props.deny"
+msgstr "verweigert"
+
+msgid "props.execute"
+msgstr "Ausführen"
+
+msgid "props.files"
+msgid_plural "props.files"
+msgstr[0] "{} Datei"
+msgstr[1] "{} Dateien"
+
+msgid "props.folders"
+msgid_plural "props.folders"
+msgstr[0] "{} Ordner"
+msgstr[1] "{} Ordner"
+
+msgid "props.free_space"
+msgstr "Freier Speicher"
+
+msgid "props.hash"
+msgstr "Hashwert"
+
+msgid "props.hashes_differ"
+msgstr "✖ Die Hashwerte unterscheiden sich."
+
+msgid "props.hashes_match"
+msgstr "✔ Die Hashwerte stimmen überein."
+
+msgid "props.hidden"
+msgstr "Versteckt"
+
+msgid "props.inherited"
+msgstr "geerbt"
+
+msgid "props.link"
+msgstr "Verknüpfung"
+
+msgid "props.link_target"
+msgstr "Linkziel"
+
+msgid "props.location"
+msgstr "Ort"
+
+msgid "props.modified"
+msgstr "Geändert"
+
+msgid "props.next"
+msgstr "Weiter"
+
+msgid "props.not_signed"
+msgstr "Nicht signiert"
+
+msgid "props.not_valid"
+msgstr "Ungültig: {}"
+
+msgid "props.others"
+msgstr "Andere"
+
+msgid "props.owner"
+msgstr "Besitzer"
+
+msgid "props.paste_hash_compare"
+msgstr "Hashwert zum Vergleichen einfügen"
+
+msgid "props.path"
+msgstr "Pfad"
+
+msgid "props.permissions"
+msgstr "Berechtigungen"
+
+msgid "props.previous"
+msgstr "Zurück"
+
+msgid "props.read_only"
+msgstr "Schreibgeschützt"
+
+msgid "props.signature"
+msgstr "Signatur"
+
+msgid "props.size_bytes"
+msgstr "{} ({} Bytes)"
+
+msgid "props.size_disk"
+msgstr "Größe auf Datenträger"
+
+msgid "props.summary"
+msgstr "Übersicht"
+
+msgid "props.used_space"
+msgstr "Belegter Speicher"
+
+msgid "props.valid"
+msgstr "Gültig"
+
+msgid "props.valid_signed"
+msgstr "Gültig – signiert von {}"
+
+msgid "remote.address_not_resolved"
+msgstr "Zum Namen des Servers wurde keine Adresse gefunden."
+
+msgid "remote.agent_answer_too_long"
+msgstr "Die Antwort des SSH-Agenten ist zu lang"
+
+msgid "remote.delete_no_trash"
+msgstr "Server haben keinen Papierkorb: Die Elemente werden endgültig gelöscht. Das lässt sich nicht rückgängig machen."
+
+msgid "remote.folder_link_skipped"
+msgstr "Eine Verknüpfung auf einen Ordner wird nicht zu oder von einem Server kopiert"
+
+msgid "remote.host_key_changed"
+msgstr "Der Hostschlüssel des Servers hat sich seit der letzten Verbindung geändert (Zeile {} von {} passt nicht). Das kann ein Angriff sein: filemar verbindet nicht. Wurde der Server neu eingerichtet, diese Zeile entfernen."
+
+msgid "remote.needs_password"
+msgstr "Der Server verlangt ein Passwort"
+
+msgid "remote.no_trash"
+msgstr "Server haben keinen Papierkorb: Element stattdessen löschen"
+
+msgid "remote.not_now"
+msgstr "Nicht jetzt"
+
+msgid "remote.server_no_answer"
+msgstr "Der Server hat nicht rechtzeitig geantwortet."
+
+msgid "remote.unknown_host_key"
+msgstr "Dieser Server ist noch unbekannt: vor dem Verbinden seinen Hostschlüssel prüfen"
+
+msgid "remote.upload"
+msgstr "Hochladen"
+
+msgid "remote.upload_changed"
+msgstr "Geändertes „{}“ hochladen?"
+
+msgid "remote.upload_changed_text"
+msgstr "Die Datei wurde aus {} geöffnet und mit Änderungen gespeichert. Hochladen ersetzt sie auf dem Server."
+
+msgid "remote.wrong_password"
+msgstr "Der Server hat Benutzername oder Passwort nicht akzeptiert"
+
+msgid "rename.apply_to"
+msgstr "Anwenden auf"
+
+msgid "rename.button"
+msgid_plural "rename.button"
+msgstr[0] "{} Element umbenennen"
+msgstr[1] "{} Elemente umbenennen"
+
+msgid "rename.case"
+msgstr "Schreibweise"
+
+msgid "rename.counter"
+msgstr "Zähler"
+
+msgid "rename.current_name"
+msgstr "Aktueller Name"
+
+msgid "rename.digits"
+msgstr "Stellen"
+
+msgid "rename.duplicate_name"
+msgstr "Doppelter Name"
+
+msgid "rename.e_g_holiday"
+msgstr "z. B. Urlaub "
+
+msgid "rename.e_g_img"
+msgstr "z. B. IMG_"
+
+msgid "rename.empty_name"
+msgstr "Leerer Name"
+
+msgid "rename.find"
+msgstr "Suchen"
+
+msgid "rename.invalid_characters"
+msgstr "Ungültige Zeichen"
+
+msgid "rename.invalid_regular_expression"
+msgstr "Ungültiger regulärer Ausdruck"
+
+msgid "rename.left_as"
+msgstr "{}; verbleibt als {}: {}"
+
+msgid "rename.lowercase"
+msgstr "kleinbuchstaben"
+
+msgid "rename.match_case"
+msgstr "Groß-/Kleinschreibung beachten"
+
+msgid "rename.name_extension"
+msgstr "Name und Erweiterung"
+
+msgid "rename.new_name"
+msgstr "Neuer Name"
+
+msgid "rename.no_name_changes_yet"
+msgstr "Noch keine Namensänderungen"
+
+msgid "rename.problems_skipped"
+msgstr " · {} mit Problemen (werden übersprungen)"
+
+msgid "rename.regular_expression"
+msgstr "Regulärer Ausdruck"
+
+msgid "rename.renaming"
+msgstr "Umbenennen …"
+
+msgid "rename.replace_all_matches"
+msgstr "Alle Treffer ersetzen"
+
+msgid "rename.replace_groups_hint"
+msgstr "„Ersetzen durch“ kann $1, ${name} für Gruppen verwenden"
+
+msgid "rename.replace_with"
+msgstr "Ersetzen durch"
+
+msgid "rename.reserved_name"
+msgstr "Reservierter Name"
+
+msgid "rename.start_at"
+msgstr "beginnt bei"
+
+msgid "rename.title"
+msgstr "{} Elemente umbenennen"
+
+msgid "rename.title_case"
+msgstr "Wortanfänge groß"
+
+msgid "rename.unchanged"
+msgstr "Unverändert"
+
+msgid "rename.uppercase"
+msgstr "GROSSBUCHSTABEN"
+
+msgid "rename.will_renamed"
+msgstr "{} von {} werden umbenannt"
+
+msgid "saved_search.and"
+msgstr "und"
+
+msgid "saved_search.any_time"
+msgstr "Beliebig"
+
+msgid "saved_search.at_least"
+msgstr "mindestens"
+
+msgid "saved_search.at_most"
+msgstr "höchstens"
+
+msgid "saved_search.between"
+msgstr "Zwischen"
+
+msgid "saved_search.content"
+msgstr "Enthält Text"
+
+msgid "saved_search.content_placeholder"
+msgstr "z. B. Rechnung (optional)"
+
+msgid "saved_search.date_invalid"
+msgstr "Daten werden als 2026-01-31 oder 31.01.2026 geschrieben; mindestens eines wird gebraucht."
+
+msgid "saved_search.days"
+msgstr "Tagen"
+
+msgid "saved_search.default_name"
+msgstr "Suche"
+
+msgid "saved_search.deleted"
+msgstr "Gespeicherte Suche „{}“ gelöscht ({} holt sie zurück)."
+
+msgid "saved_search.edit_title"
+msgstr "Gespeicherte Suche bearbeiten"
+
+msgid "saved_search.file_types"
+msgstr "Dateitypen"
+
+msgid "saved_search.folder"
+msgstr "Ordner"
+
+msgid "saved_search.folder_needed"
+msgstr "Es fehlt der Ordner, in dem gesucht wird."
+
+msgid "saved_search.folder_not_found"
+msgstr "Diesen Ordner gibt es nicht."
+
+msgid "saved_search.gone"
+msgstr "Diese gespeicherte Suche gibt es nicht mehr."
+
+msgid "saved_search.kind"
+msgstr "Art"
+
+msgid "saved_search.kind_any"
+msgstr "Dateien und Ordner"
+
+msgid "saved_search.modified"
+msgstr "Änderungsdatum"
+
+msgid "saved_search.months"
+msgstr "Monaten"
+
+msgid "saved_search.name_contains"
+msgstr "Name enthält"
+
+msgid "saved_search.name_pattern_placeholder"
+msgstr "z. B. bericht*"
+
+msgid "saved_search.name_taken"
+msgstr "Eine andere gespeicherte Suche heißt schon so."
+
+msgid "saved_search.new_title"
+msgstr "Neue gespeicherte Suche"
+
+msgid "saved_search.no_results"
+msgstr "Zu dieser Suche passt im Moment nichts."
+
+msgid "saved_search.older_than"
+msgstr "Vor mehr als"
+
+msgid "saved_search.save"
+msgstr "Suche speichern"
+
+msgid "saved_search.size"
+msgstr "Größe"
+
+msgid "saved_search.size_invalid"
+msgstr "Größen sind ganze Zahlen."
+
+msgid "saved_search.size_range"
+msgstr "Die Mindestgröße ist größer als die Höchstgröße."
+
+msgid "saved_search.weeks"
+msgstr "Wochen"
+
+msgid "saved_search.within"
+msgstr "In den letzten"
+
+msgid "saved_search.years"
+msgstr "Jahren"
+
+msgid "scape.fsn_hint"
+msgstr "Klick: hinfliegen  ·  Draht anklicken: entlangfahren  ·  Pfeiltasten: durch den Baum  ·  F3: nächster Treffer  ·  Rechte Taste halten + W A S D: gehen  ·  Pos1: Übersicht"
+
+msgid "scape.hint"
+msgstr "Rechte Taste halten + W A S D: gehen  ·  Ziehen: umsehen  ·  Mausrad: vor/zurück  ·  Pos1: Übersicht  ·  Linie anklicken: ihre Ordner"
+
+msgid "scape.more_not_shown"
+msgid_plural "scape.more_not_shown"
+msgstr[0] "{} weiterer Eintrag nicht gezeigt"
+msgstr[1] "{} weitere Einträge nicht gezeigt"
+
+msgid "scape.not_read"
+msgstr "Nicht gelesen – Doppelklick öffnet"
+
+msgid "scape.parent_folder"
+msgstr "Übergeordneter Ordner"
+
+msgid "scape.size_at_least"
+msgstr "mindestens {} insgesamt"
+
+msgid "scape.size_in_all"
+msgstr "{} insgesamt"
+
+msgid "select.deselect"
+msgstr "Abwählen"
+
+msgid "select.items_match"
+msgid_plural "select.items_match"
+msgstr[0] "{} Element passt."
+msgstr[1] "{} Elemente passen."
+
+msgid "select.names_matching"
+msgstr "Namen, die passen auf"
+
+msgid "select.no_item_folder_matches"
+msgstr "Kein Element in diesem Ordner passt."
+
+msgid "select.select"
+msgstr "Auswählen"
+
+msgid "select.select_pattern"
+msgstr "Nach Muster auswählen"
+
+msgid "select.separate_several_patterns_stands"
+msgstr "Mehrere Muster mit „;“ trennen. * steht für beliebigen Text, ? für ein Zeichen."
+
+msgid "sessions.add_window"
+msgstr "Zum Fenster hinzufügen"
+
+msgid "sessions.closes_windows_tabs_they"
+msgstr "Schließt die Tabs dieses Fensters; sie lassen sich wieder öffnen"
+
+msgid "sessions.e_g_project_x"
+msgstr "z. B. Projekt X"
+
+msgid "sessions.no_saved_tab_sessions"
+msgstr "Noch keine gespeicherten Tab-Sitzungen."
+
+msgid "sessions.replace_tabs"
+msgstr "Tabs ersetzen"
+
+msgid "sessions.replacing_also_closes_pinned"
+msgstr "Das Ersetzen schließt auch die angehefteten Tabs ({})."
+
+msgid "sessions.replacing_also_ends_running"
+msgstr "Das Ersetzen beendet auch die laufenden Shells ({})."
+
+msgid "sessions.replacing_closes_pinned_ends_shells"
+msgstr "Das Ersetzen schließt auch die angehefteten Tabs ({}) und beendet die laufenden Shells ({})."
+
+msgid "sessions.save_current_tabs_here"
+msgstr "Aktuelle Tabs hier speichern"
+
+msgid "sessions.save_tabs_window"
+msgstr "Die {} Tabs dieses Fensters speichern als"
+
+msgid "sessions.saved"
+msgstr "{} · gespeichert {}"
+
+msgid "sessions.session_name_exists_will"
+msgstr "Eine Sitzung mit diesem Namen existiert und wird ersetzt."
+
+msgid "sessions.tab_sessions"
+msgstr "Tab-Sitzungen"
+
+msgid "shelf.added_n"
+msgid_plural "shelf.added_n"
+msgstr[0] "{} Element zur Ablage hinzugefügt"
+msgstr[1] "{} Elemente zur Ablage hinzugefügt"
+
+msgid "shelf.all_here"
+msgstr "Alles in der Ablage liegt schon in diesem Ordner"
+
+msgid "shelf.already_n"
+msgid_plural "shelf.already_n"
+msgstr[0] "{} Element liegt schon in der Ablage"
+msgstr[1] "{} Elemente liegen schon in der Ablage"
+
+msgid "shelf.clear"
+msgstr "Leeren"
+
+msgid "shelf.copy_here_n"
+msgstr "Kopieren ({})"
+
+msgid "shelf.drag_all_tip"
+msgstr "Ziehen, um alles aus der Ablage zu kopieren oder zu verschieben"
+
+msgid "shelf.drop_label"
+msgstr "Zur Ablage hinzufügen"
+
+msgid "shelf.empty"
+msgstr "Die Ablage ist leer"
+
+msgid "shelf.empty_hint"
+msgstr "Ziehe Dateien hierher oder wähle „Zur Ablage hinzufügen“ in ihrem Kontextmenü, um sie aus mehreren Ordnern zu sammeln."
+
+msgid "shelf.missing_n"
+msgid_plural "shelf.missing_n"
+msgstr[0] "{} Element gibt es nicht mehr"
+msgstr[1] "{} Elemente gibt es nicht mehr"
+
+msgid "shelf.missing_tip"
+msgstr "Gibt es nicht mehr: {}"
+
+msgid "shelf.move_here_n"
+msgstr "Verschieben ({})"
+
+msgid "shelf.n_items"
+msgid_plural "shelf.n_items"
+msgstr[0] "{} Element"
+msgstr[1] "{} Elemente"
+
+msgid "shelf.no_target"
+msgstr "Dieser Ordner kann keine Dateien aufnehmen"
+
+msgid "shelf.nothing"
+msgstr "Nichts aus der Ablage kann in diesen Ordner"
+
+msgid "shelf.pin"
+msgstr "In der rechten Spalte anheften"
+
+msgid "shelf.remove_missing"
+msgstr "Entfernen"
+
+msgid "shelf.remove_tip"
+msgstr "Aus der Ablage nehmen"
+
+msgid "shelf.target"
+msgstr "Nach {}"
+
+msgid "shelf.title"
+msgstr "Ablage"
+
+msgid "shelf.unpin"
+msgstr "Lösen (wieder über den Button öffnen)"
+
+msgid "sidebar.cloud"
+msgstr "Cloud"
+
+msgid "sidebar.collapse"
+msgstr "Zuklappen"
+
+msgid "sidebar.disconnected"
+msgstr "Getrennt"
+
+msgid "sidebar.drives"
+msgstr "Laufwerke"
+
+msgid "sidebar.expand"
+msgstr "Aufklappen"
+
+msgid "sidebar.hide"
+msgstr "„{}“ ausblenden"
+
+msgid "sidebar.manage"
+msgstr "Verwalten …"
+
+msgid "sidebar.more"
+msgstr "… {} weitere"
+
+msgid "sidebar.network"
+msgstr "Netzwerk"
+
+msgid "sidebar.no_favorites"
+msgstr "Noch keine Favoriten"
+
+msgid "sidebar.not_reachable"
+msgstr "Nicht erreichbar"
+
+msgid "sidebar.quick_access"
+msgstr "Schnellzugriff"
+
+msgid "sidebar.sections"
+msgstr "Abschnitte"
+
+msgid "space.files"
+msgid_plural "space.files"
+msgstr[0] "{} Datei"
+msgstr[1] "{} Dateien"
+
+msgid "space.more_items"
+msgid_plural "space.more_items"
+msgstr[0] "{} weiteres Element"
+msgstr[1] "{} weitere Elemente"
+
+msgid "space.share_of"
+msgstr "{} % von {}"
+
+msgid "split.clear_filter"
+msgstr "Filter löschen"
+
+msgid "split.filter"
+msgstr "Filter: {}"
+
+msgid "split.quick_filters"
+msgstr "Schnellfilter"
+
+msgid "split.search"
+msgstr "Suche: {}"
+
+msgid "tabs.add_tab_group"
+msgstr "Tab zu Gruppe hinzufügen"
+
+msgid "tabs.collapse_group"
+msgstr "Gruppe reduzieren"
+
+msgid "tabs.color"
+msgstr "Farbe"
+
+msgid "tabs.create_group"
+msgstr "Gruppe erstellen"
+
+msgid "tabs.e_g_work"
+msgstr "z. B. Arbeit"
+
+msgid "tabs.expand_group"
+msgstr "Gruppe erweitern"
+
+msgid "tabs.group_tab_count"
+msgid_plural "tabs.group_tab_count"
+msgstr[0] "{} – {} Tab"
+msgstr[1] "{} – {} Tabs"
+
+msgid "tabs.move_group_left"
+msgstr "Gruppe nach links"
+
+msgid "tabs.move_group_right"
+msgstr "Gruppe nach rechts"
+
+msgid "tabs.move_group_window"
+msgstr "Gruppe in Fenster verschieben"
+
+msgid "tabs.move_tab_window"
+msgstr "Tab in Fenster verschieben"
+
+msgid "tabs.name_new_group"
+msgstr "Neue Gruppe benennen"
+
+msgid "tabs.new_tab_group"
+msgstr "Neuer Tab in der Gruppe"
+
+msgid "tabs.open_tab_group"
+msgstr "In Tab-Gruppe öffnen"
+
+msgid "tabs.remove_group"
+msgstr "Aus Gruppe entfernen"
+
+msgid "tabs.rename_group"
+msgstr "Gruppe umbenennen"
+
+msgid "tabs.separate_split"
+msgstr "Geteilte Ansicht trennen"
+
+msgid "tabs.split_with_tab"
+msgstr "Teilen mit Tab"
+
+msgid "tabs.unnamed_group"
+msgstr "Gruppe ohne Namen"
+
+msgid "tabs.unpin_tab"
+msgstr "Tab lösen"
+
+msgid "tags.could_not_tag"
+msgstr "„{}“ konnte nicht getaggt werden: {}"
+
+msgid "tags.could_not_tag_items"
+msgid_plural "tags.could_not_tag_items"
+msgstr[0] "{} Element konnte nicht getaggt werden: {}"
+msgstr[1] "{} Elemente konnten nicht getaggt werden: {}"
+
+msgid "tags.create_tag"
+msgstr "Tag erstellen"
+
+msgid "tags.delete_tag"
+msgstr "Tag löschen"
+
+msgid "tags.delete_tag_explained"
+msgstr "Alle Elemente, von denen filemar weiß, dass sie den Tag tragen, verlieren ihn. Das kann nicht rückgängig gemacht werden."
+
+msgid "tags.delete_tag_menu"
+msgstr "Tag löschen…"
+
+msgid "tags.delete_tag_question"
+msgstr "Den Tag „{}“ löschen?"
+
+msgid "tags.e_g_project"
+msgstr "z. B. Projekt"
+
+msgid "tags.edit_tag"
+msgstr "Tag bearbeiten"
+
+msgid "tags.edit_tag_menu"
+msgstr "Tag bearbeiten…"
+
+msgid "tags.index_cannot_saved"
+msgstr "Die Liste der Elemente mit Tags kann nicht gespeichert werden: {}"
+
+msgid "tags.name_comma"
+msgstr "Ein Tag-Name darf kein Komma und keinen Zeilenumbruch enthalten."
+
+msgid "tags.name_empty"
+msgstr "Geben Sie einen Namen für den Tag ein."
+
+msgid "tags.name_long"
+msgstr "Der Tag-Name ist zu lang."
+
+msgid "tags.name_taken"
+msgstr "Ein Tag mit diesem Namen gibt es schon."
+
+msgid "tags.new_tag"
+msgstr "Neuer Tag"
+
+msgid "tags.not_supported"
+msgstr "Dieses Laufwerk kann keine Tags speichern."
+
+msgid "tags.page_help"
+msgstr "Tags werden in den Elementen selbst gespeichert und wandern mit ihnen. Ein neuer Name oder das Löschen eines Tags ändert alle Elemente, von denen filemar weiß, dass sie ihn tragen; Farben und Reihenfolge ändern nur die Liste."
+
+msgid "terminal.below_list_right_click"
+msgstr "Shells unter der Liste zeigen (Rechtsklick: Position wählen)"
+
+msgid "terminal.beside_list_right_click"
+msgstr "Shells neben der Liste zeigen (Rechtsklick: Position wählen)"
+
+msgid "terminal.cannot_start_another_user"
+msgstr "{} kann nicht als anderer Benutzer gestartet werden: {}"
+
+msgid "terminal.console_unusable"
+msgstr "Die Konsole ist nicht mehr nutzbar"
+
+msgid "terminal.could_not_read_shells"
+msgstr "Die Ausgabe der Shell konnte nicht gelesen werden."
+
+msgid "terminal.could_not_start"
+msgstr "{} konnte nicht gestartet werden: {}"
+
+msgid "terminal.hide_shells"
+msgstr "Shells ausblenden  {}"
+
+msgid "terminal.new_shell_right_click"
+msgstr "Neue Shell (Rechtsklick: auswählen)"
+
+msgid "terminal.no_shell_found"
+msgstr "Keine Shell gefunden."
+
+msgid "theme.cyberpunk_dark"
+msgstr "Cyberpunk (dunkel)"
+
+msgid "theme.dark"
+msgstr "Dunkel"
+
+msgid "theme.graphite_dark"
+msgstr "Graphit (dunkel)"
+
+msgid "theme.light"
+msgstr "Hell"
+
+msgid "theme.miami_dark"
+msgstr "Miami (dunkel)"
+
+msgid "theme.midnight_dark"
+msgstr "Mitternacht (dunkel)"
+
+msgid "theme.neon_dark"
+msgstr "Neon (dunkel)"
+
+msgid "theme.sage_light"
+msgstr "Salbei (hell)"
+
+msgid "theme.sand_light"
+msgstr "Sand (hell)"
+
+msgid "theme.slate_dark"
+msgstr "Schiefer (dunkel)"
+
+msgid "theme.use_system_setting"
+msgstr "Systemeinstellung verwenden"
+
+msgid "timeline.cut_hidden"
+msgid_plural "timeline.cut_hidden"
+msgstr[0] "{} Element verborgen"
+msgstr[1] "{} Elemente verborgen"
+
+msgid "timeline.cut_taller"
+msgstr "{}× höher"
+
+msgid "timeline.empty_days"
+msgid_plural "timeline.empty_days"
+msgstr[0] "{} Tag leer"
+msgstr[1] "{} Tage leer"
+
+msgid "timeline.empty_hours"
+msgid_plural "timeline.empty_hours"
+msgstr[0] "{} Stunde leer"
+msgstr[1] "{} Stunden leer"
+
+msgid "timeline.empty_months"
+msgid_plural "timeline.empty_months"
+msgstr[0] "{} Monat leer"
+msgstr[1] "{} Monate leer"
+
+msgid "timeline.empty_years"
+msgid_plural "timeline.empty_years"
+msgstr[0] "{} Jahr leer"
+msgstr[1] "{} Jahre leer"
+
+msgid "timeline.status_days"
+msgstr "Zeitleiste: {} · Tage"
+
+msgid "timeline.status_hours"
+msgstr "Zeitleiste: {} · Stunden"
+
+msgid "timeline.status_months"
+msgstr "Zeitleiste: {} · Monate"
+
+msgid "timeline.status_years"
+msgstr "Zeitleiste: {} · Jahre"
+
+msgid "toolbar.filter_folder"
+msgstr "Diesen Ordner nach Name, Größe, Datum und Typ filtern"
+
+msgid "toolbar.forget_folder_view"
+msgstr "Dieser Ordner öffnet mit seiner gespeicherten Ansicht (Klick vergisst sie)"
+
+msgid "toolbar.group_wheel_next"
+msgstr "Gruppieren nach (Mausrad oder Strg+Klick: nächste Gruppierung; nur in der Detailansicht)"
+
+msgid "toolbar.new_folder_text_document"
+msgstr "Neu: Ordner, Textdokument, Tab, Fenster"
+
+msgid "toolbar.save_folder_view_changes"
+msgstr "Geänderte Ansicht für diesen Ordner speichern"
+
+msgid "toolbar.settings"
+msgstr "Einstellungen"
+
+msgid "toolbar.shell_menu_new_shell"
+msgstr "Shell-Menü: neue Shell, neuer Shell-Tab, Standard-Shell"
+
+msgid "toolbar.show_hidden_items"
+msgstr "Ausgeblendete Elemente anzeigen"
+
+msgid "toolbar.show_hide_shell"
+msgstr "Shell ein- oder ausblenden"
+
+msgid "toolbar.sort"
+msgstr "Sortieren"
+
+msgid "toolbar.sort_wheel_next"
+msgstr "Sortieren (Mausrad oder Strg+Klick: nächste Sortierung)"
+
+msgid "toolbar.view_wheel_next"
+msgstr "Ansicht (Mausrad oder Strg+Klick: nächste Ansicht; Strg+Mausrad über der Liste zoomt)"
+
+msgid "update.download_failed"
+msgstr "Der Download ist fehlgeschlagen: {}"
+
+msgid "update.download_larger_than_announced"
+msgstr "Der Download ist größer als angekündigt."
+
+msgid "update.downloaded_package_damaged_has"
+msgstr "Das heruntergeladene Paket ist beschädigt oder verändert (die Prüfsumme passt nicht zur Versionsinfo)."
+
+msgid "update.downloading"
+msgstr "Update wird geladen …"
+
+msgid "update.downloading_percent"
+msgstr "Update wird geladen: {} %"
+
+msgid "update.invalid_version_release_notes"
+msgstr "Ungültige Version in der Versionsinfo: „{}“"
+
+msgid "update.manifest_other_target"
+msgstr "Die Update-Datei ist für {}, nicht für {}."
+
+msgid "update.no_signing_key"
+msgstr "Es gibt keinen Schlüssel, um die Signatur des Updates zu prüfen – Update abgelehnt."
+
+msgid "update.no_update_source_could"
+msgstr "Keine Update-Quelle war erreichbar."
+
+msgid "update.no_write_permission_program"
+msgstr "Keine Schreibrechte im Programmordner: {}"
+
+msgid "update.package_cut_off"
+msgstr "Das Update-Paket ist unvollständig"
+
+msgid "update.package_damaged"
+msgstr "Das Update-Paket ist beschädigt"
+
+msgid "update.package_does_not_contain"
+msgstr "Das Paket enthält {} nicht."
+
+msgid "update.program_package_does_not"
+msgstr "Das Programm im Paket passt nicht zur Prüfsumme in der Versionsinfo."
+
+msgid "update.release_notes_contain_no"
+msgstr "Die Versionsinfo enthält keine Downloadadresse oder Prüfsummen – Update abgelehnt."
+
+msgid "update.release_notes_damaged"
+msgstr "Die Versionsinfo ist beschädigt: {}"
+
+msgid "update.release_notes_do_not"
+msgstr "Die Versionsinfo nennt die Programmdatei im Paket nicht."
+
+msgid "update.restart_update"
+msgstr "Neu starten zum Aktualisieren"
+
+msgid "update.show_update_settings"
+msgstr "Das Update in den Einstellungen zeigen"
+
+msgid "update.source_still_not_answering"
+msgstr "antwortet seit einer früheren Prüfung noch nicht; übersprungen"
+
+msgid "update.update_available"
+msgstr "Update auf {} verfügbar"
+
+msgid "update.update_has_no_signature"
+msgstr "Das Update hat keine Signatur – Update abgelehnt."
+
+msgid "update.update_not_signed_publisher"
+msgstr "Das Update ist nicht von seinem Herausgeber signiert – Update abgelehnt."
+
+msgid "update.update_was_cancelled"
+msgstr "Das Update wurde abgebrochen."
+
+msgid "update.update_was_changed_after"
+msgstr "Das Update wurde nach dem Signieren verändert – Update abgelehnt."
+
+msgid "update.updates_only_downloaded_over"
+msgstr "Updates werden nur über https geladen: {}"
+
+msgid "update.updates_signature_cannot_read"
+msgstr "Die Signatur des Updates ist nicht lesbar – Update abgelehnt."
+
+msgid "update.version_has_no_package"
+msgstr "Version {} hat kein Paket für diese Installationsart."
+
+msgid "window.cannot_open_window"
+msgstr "Es kann kein Fenster geöffnet werden: {}"
+
+msgid "window.maximize"
+msgstr "Maximieren"
+
+msgid "window.minimize"
+msgstr "Minimieren"
+
+msgid "window.resize_window"
+msgstr "Fenstergröße ändern"
+
+msgid "window.restore_down"
+msgstr "Verkleinern"

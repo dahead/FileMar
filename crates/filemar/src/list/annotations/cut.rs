@@ -1,0 +1,57 @@
+//! The cut items of the shown folder (shown faded): followed from the clipboard's cut mark, rebuilt only when the cut
+//! set, the folder load, the index epoch or the item count changed ([`super::Annotations::sync`]); among search
+//! hits the cut folder is one of the hits' folders.
+
+use super::sync::SyncInputs;
+use filemar_fs::listing::ItemIx;
+use std::collections::HashSet;
+
+/// (cut version, load generation, index epoch, item count) a set of cut items is built for.
+type CutKey = (u64, u64, u64, usize);
+
+/// The cut items of the shown folder, by item index.
+#[derive(Default)]
+pub(in crate::list) struct CutMarks {
+    key: CutKey,
+    items: HashSet<ItemIx>,
+}
+
+impl CutMarks {
+    pub(in crate::list) fn is_cut(&self, item: ItemIx) -> bool {
+        !self.items.is_empty() && self.items.contains(&item)
+    }
+
+    /// The set is wanted for `key`: another key empties it and answers yes (fill it again).
+    fn start(&mut self, key: CutKey) -> bool {
+        if self.key == key {
+            return false;
+        }
+        self.key = key;
+        self.items.clear();
+        true
+    }
+}
+
+impl CutMarks {
+    /// Follows the clipboard's cut items (only work when the cut set, the folder or the items changed); among
+    /// search hits the cut folder is one of the hits' folders.
+    pub(super) fn sync(&mut self, inputs: &SyncInputs<'_>) {
+        let (core, cut) = (inputs.core, inputs.cut);
+        let stamp = core.content().index_stamp();
+        if !self.start((cut.map_or(0, |c| c.version), stamp.load, stamp.epoch, core.listing().len())) {
+            return;
+        }
+        let Some(cut) = cut.filter(|c| !c.names.is_empty()) else { return };
+        let listing = core.listing();
+        if let Some(results) = inputs.results {
+            let Some(dir) = results.cut_dir(cut) else { return };
+            self.items.extend(listing.ixs().filter(|&i| results.in_dir(i, dir) && cut.names.contains(listing.name(i))));
+            return;
+        }
+        let case = filemar_platform::current().path_case();
+        if case.path_key(&cut.folder) != case.path_key(core.folder()) {
+            return;
+        }
+        self.items.extend(listing.ixs().filter(|&i| cut.names.contains(listing.name(i))));
+    }
+}

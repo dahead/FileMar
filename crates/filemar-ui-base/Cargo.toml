@@ -1,0 +1,20 @@
+[package]
+name = "filemar-ui-base"
+description = "filemar's UI base below every view and widget: animation, theme core, keys, formatting, workers, trace, notices, geometry, text painting"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+filemar-core.workspace = true
+filemar-fs.workspace = true
+filemar-i18n.workspace = true
+filemar-platform.workspace = true
+gpui.workspace = true
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+futures = "0.3"
+
+[lints]
+workspace = true

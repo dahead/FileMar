@@ -1,0 +1,230 @@
+//! The typed address taking effect, and pasting into it. Enter checks on a worker where each address leads before
+//! the tab goes anywhere: a folder is shown, a file's folder with the file selected (the file opens, like in
+//! Explorer), and an address that leads nowhere keeps the field open with the reason under it, the tab untouched.
+//! A paste is cleaned up into paths (core `address`): a path of its own replaces the field's text instead of being
+//! put into it, the further lines of a paste open in new tabs with Enter, and replaced variables are named under
+//! the field (Ctrl+Z gives back the text as pasted). "Paste and go" does both in one step and also takes files
+//! copied in a file manager (the navigator part's command).
+
+use super::navigator;
+use super::navigator::Navigator;
+use super::part::{WinCx, WindowRequest};
+use super::workspace;
+use crate::nav::typed::{self, Target};
+use crate::nav::{Note, expand};
+use filemar_core::address::{self, Replaced};
+use filemar_core::copy_path::PathStyle;
+use filemar_i18n::t;
+use filemar_i18n::tf;
+use gpui::App;
+use std::path::PathBuf;
+
+/// What "Paste and go" found on the clipboard.
+enum Clip {
+    /// One copied folder: shown.
+    Folder(PathBuf),
+    /// Copied items: their folder, with those in it selected.
+    Select(PathBuf, Vec<String>),
+    /// No files: the text is used as an address.
+    Text,
+}
+
+impl Navigator {
+    /// Paste and go: one copied folder is shown, copied items are selected in their folder, else the clipboard's text
+    /// is used as an address. The clipboard is read on a worker.
+    pub(super) fn paste_and_go(&mut self, wcx: &mut WinCx<'_, '_>) {
+        if let Some((paths, _)) = super::remote_clip::current(wcx.cx) {
+            return self.clip_arrived(select_in_folder(&paths), wcx);
+        }
+        let platform = filemar_platform::current();
+        let work = move || match platform.clipboard().clipboard_files() {
+            Ok(Some(files)) if files.paths.len() == 1 && files.paths[0].is_dir() => {
+                Clip::Folder(files.paths[0].clone())
+            }
+            Ok(Some(files)) if !files.paths.is_empty() => select_in_folder(&files.paths),
+            _ => Clip::Text,
+        };
+        filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "clipboard", work, |root, clip, window, cx| {
+            let Some(clip) = clip else { return };
+            root.with_part(navigator::at, window, cx, |n, wcx| n.clip_arrived(clip, wcx));
+        });
+    }
+
+    fn clip_arrived(&mut self, clip: Clip, wcx: &mut WinCx<'_, '_>) {
+        match clip {
+            Clip::Folder(folder) => wcx.later(workspace::at, move |w, wcx| w.go(folder, wcx)),
+            Clip::Select(folder, names) => {
+                wcx.later(workspace::at, move |w, wcx| w.go(folder, wcx));
+                wcx.later(workspace::at, move |w, wcx| w.select_names(names, wcx));
+            }
+            Clip::Text => return self.paste_text_and_go(wcx),
+        }
+        wcx.request(WindowRequest::FocusList);
+        wcx.request(WindowRequest::Notify);
+    }
+
+    /// Ctrl+V in the address field.
+    pub(super) fn address_paste(&mut self, wcx: &mut WinCx<'_, '_>) {
+        if let Some(text) = wcx.cx.read_from_clipboard().and_then(|item| item.text()) {
+            self.paste_into_address(&text, wcx.cx);
+        }
+    }
+
+    /// Puts the paths in `text` into the address field; true when variables were replaced (the user should see
+    /// the result before it is used).
+    fn paste_into_address(&mut self, text: &str, cx: &mut App) -> bool {
+        let style = PathStyle::native();
+        let mut paths = address::clean_pasted(text, style).into_iter();
+        let Some(first) = paths.next() else { return false };
+        let Some(edit) = self.bar.edit_mut() else { return false };
+        let mut replaced = Vec::new();
+        let expanded = expand_into(&first, &mut replaced);
+        edit.more = paths.map(|p| expand_into(&p, &mut replaced)).collect();
+        let input = edit.input.clone();
+        let whole = !edit.more.is_empty() || address::starts_new_path(&expanded, style);
+        let range = {
+            let field = input.read(cx);
+            if whole { 0..field.text().len() } else { field.selection() }
+        };
+        input.update(cx, |i, cx| i.insert_pasted(range.clone(), &first, cx));
+        if replaced.is_empty() {
+            return false;
+        }
+        // A step of its own, so Ctrl+Z goes back to the text as pasted.
+        let at = range.start;
+        input.update(cx, |i, cx| i.insert_pasted(at..at + first.len(), &expanded, cx));
+        let mut lines: Vec<String> =
+            replaced.iter().map(|r| tf!("nav.variable_replaced", r.written, r.value)).collect();
+        lines.push(t("nav.undo_restores_pasted").to_owned());
+        edit.note = Some(Note { text: input.read(cx).text().to_owned(), lines, error: false });
+        true
+    }
+
+    /// Enter in the address field: the chosen suggestion, else the typed address and the further pasted ones.
+    pub(super) fn address_submit(&mut self, wcx: &mut WinCx<'_, '_>) {
+        let folder = wcx.read.tabs().strip().active_tab().path().to_path_buf();
+        let Some(edit) = self.bar.edit_mut() else { return };
+        if edit.checking {
+            return;
+        }
+        if let Some(path) = edit.completion.chosen().cloned() {
+            self.bar.end_edit();
+            Self::nav_action(crate::nav::NavAction::Go(path), wcx);
+            return;
+        }
+        let text = edit.input.read(wcx.cx).text().trim().to_owned();
+        let typed: Vec<PathBuf> =
+            std::iter::once(&text).chain(&edit.more).filter(|t| !t.is_empty()).map(|t| expand(t, &folder)).collect();
+        if typed.is_empty() {
+            self.bar.end_edit();
+            wcx.request(WindowRequest::FocusList);
+            return;
+        }
+        edit.checking = true;
+        Self::go_typed(typed, wcx);
+    }
+
+    /// Goes to typed (or pasted) paths once a worker found out where they lead (they may be on a slow drive): the
+    /// first in this tab, the others in new tabs behind it.
+    fn go_typed(paths: Vec<PathBuf>, wcx: &mut WinCx<'_, '_>) {
+        let work = move || paths.into_iter().map(|p| (p.clone(), typed::probe(p))).collect::<Vec<_>>();
+        let tab = wcx.read.tabs().strip().active_tab().id();
+        filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "address", work, move |root, targets, window, cx| {
+            let Some(targets) = targets else { return };
+            root.with_part(navigator::at, window, cx, |n, wcx| n.typed_arrived(tab, targets, wcx));
+        });
+    }
+
+    fn typed_arrived(&mut self, tab: u64, targets: Vec<(PathBuf, Target)>, wcx: &mut WinCx<'_, '_>) {
+        if let Some(edit) = self.bar.edit_mut() {
+            edit.checking = false;
+        }
+        // The paths were typed for this tab: when another tab is shown by now, nothing happens.
+        if wcx.read.tabs().strip().active_tab().id() != tab {
+            return;
+        }
+        let (mut missing, mut messages) = (Vec::new(), Vec::new());
+        for (i, (typed, target)) in targets.into_iter().enumerate() {
+            match target {
+                Target::Missing(message) => {
+                    missing.push(typed.to_string_lossy().into_owned());
+                    messages.push(message);
+                }
+                Target::Folder(path) if i == 0 => wcx.later(workspace::at, move |w, wcx| w.go(path, wcx)),
+                // The file's folder with the file selected; the file opens, like Explorer does for a typed file path.
+                Target::File { folder, name, path } if i == 0 => {
+                    wcx.later(workspace::at, move |w, wcx| w.go(folder, wcx));
+                    wcx.later(workspace::at, move |w, wcx| w.select_names(vec![name], wcx));
+                    wcx.later(workspace::at, move |w, wcx| w.open_files(vec![path], wcx));
+                }
+                Target::Folder(path) | Target::File { folder: path, .. } => {
+                    wcx.later(workspace::at, move |w, wcx| w.open_in_new_tab(path, wcx))
+                }
+            }
+        }
+        if missing.is_empty() {
+            self.bar.end_edit();
+            wcx.request(WindowRequest::FocusList);
+            wcx.request(WindowRequest::Notify);
+            return;
+        }
+        let lines = typed::missing_note(&messages);
+        let Some(edit) = self.bar.edit_mut() else {
+            // The field was left while the paths were checked: the status bar says it.
+            wcx.request(WindowRequest::Message(lines.join("  "), true));
+            return;
+        };
+        let first = missing.remove(0);
+        edit.more = missing;
+        if edit.input.read(wcx.cx).text().trim() != first {
+            edit.input.update(wcx.cx, |i, cx| i.set_text(first.clone(), cx));
+        }
+        edit.note = Some(Note { text: edit.input.read(wcx.cx).text().to_owned(), lines, error: true });
+        wcx.request(WindowRequest::Notify);
+    }
+
+    /// Paste and go with no files on the clipboard: its text is typed into the address field and used at once (where
+    /// a variable was replaced, the field shows the result first).
+    fn paste_text_and_go(&mut self, wcx: &mut WinCx<'_, '_>) {
+        let text = wcx.cx.read_from_clipboard().and_then(|item| item.text()).unwrap_or_default();
+        let paths = address::clean_pasted(&text, PathStyle::native());
+        if paths.is_empty() {
+            wcx.request(WindowRequest::Message(t("nav.clipboard_holds_no_path").to_owned(), true));
+            return;
+        }
+        self.begin_edit(wcx);
+        if self.bar.editing() {
+            if !self.paste_into_address(&text, wcx.cx) {
+                self.address_submit(wcx);
+            }
+            return;
+        }
+        // No address bar (full screen with the tab only): straight to the paths, problems in the status bar.
+        let folder = wcx.read.tabs().strip().active_tab().path().to_path_buf();
+        let mut replaced = Vec::new();
+        let typed = paths.iter().map(|p| expand(&expand_into(p, &mut replaced), &folder)).collect();
+        Self::go_typed(typed, wcx);
+    }
+}
+
+/// `path` with its variables replaced; adds what was replaced to `replaced` (each variable once).
+fn expand_into(path: &str, replaced: &mut Vec<Replaced>) -> String {
+    let (text, found) = address::expand_variables(path, &|name| std::env::var(name).ok());
+    for r in found {
+        if !replaced.contains(&r) {
+            replaced.push(r);
+        }
+    }
+    text
+}
+
+/// The folder of the first of `paths` with the names of those of `paths` in it.
+fn select_in_folder(paths: &[PathBuf]) -> Clip {
+    let Some(folder) = paths.first().and_then(|p| p.parent()) else { return Clip::Text };
+    let names = paths
+        .iter()
+        .filter(|p| p.parent() == Some(folder))
+        .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+        .collect();
+    Clip::Select(folder.to_path_buf(), names)
+}

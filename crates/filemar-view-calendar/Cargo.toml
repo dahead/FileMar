@@ -1,0 +1,23 @@
+[package]
+name = "filemar-view-calendar"
+description = "filemar's calendar heatmap view: one square per day, as strong as the number of files changed that day"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+filemar-core.workspace = true
+filemar-fs.workspace = true
+filemar-i18n.workspace = true
+filemar-platform.workspace = true
+filemar-scenes.workspace = true
+filemar-ui-base.workspace = true
+filemar-view.workspace = true
+gpui.workspace = true
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+serde = { version = "1", features = ["derive"] }
+
+[lints]
+workspace = true

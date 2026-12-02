@@ -1,0 +1,196 @@
+//! rsync sync pairs at run time: which rsync program is used (found once in the background, again when the setting
+//! changes), which pairs are running, and their runs as operations-panel jobs (`job.rs`). A finished run is handed
+//! to a foreground task that keeps it as the pair's last run in the session. filemar asks for no password: ssh runs
+//! with `BatchMode=yes`, so a server without the user's SSH key fails with a message saying so.
+
+pub(crate) mod job;
+
+use crate::shared::Shared;
+use filemar_core::cloud::SyncRun;
+use filemar_core::cloud::{PathStyle, SyncPair};
+use futures::StreamExt as _;
+use futures::channel::mpsc::UnboundedSender;
+use gpui::App;
+use gpui::Global;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+/// The rsync program as last looked for.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Rsync {
+    /// The setting it was found for ("": looked up).
+    pub(crate) setting: String,
+    pub(crate) program: Option<PathBuf>,
+    /// The first line of `rsync --version`.
+    pub(crate) version: Option<String>,
+    pub(crate) style: PathStyle,
+}
+
+#[derive(Default)]
+struct State {
+    rsync: Option<Rsync>,
+    /// A look for the program is under way for this setting.
+    looking: Option<String>,
+    running: Vec<String>,
+}
+
+/// What the UI thread and the threads that look for rsync or run a pair share.
+#[derive(Default)]
+struct SyncState {
+    state: Mutex<State>,
+    /// Bumped when the program was found or a pair started or ended (the navigation pane rebuilds its rows).
+    version: AtomicU64,
+}
+
+impl SyncState {
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn changed(&self, repaint: Option<&filemar_ui_base::worker::Repaint>) {
+        self.version.fetch_add(1, Ordering::Relaxed);
+        if let Some(repaint) = repaint {
+            repaint();
+        }
+    }
+
+    /// A run ended (called by the job on its thread): the pair no longer runs, its run goes to `done`.
+    fn finished(&self, pair: &str, run: SyncRun, done: &UnboundedSender<(String, SyncRun)>) {
+        self.lock().running.retain(|p| p != pair);
+        self.changed(None);
+        let _ = done.unbounded_send((pair.to_owned(), run));
+    }
+}
+
+/// The process's rsync state and the sender of finished runs (to the task that keeps them in the session).
+struct Syncs {
+    shared: Arc<SyncState>,
+    done: UnboundedSender<(String, SyncRun)>,
+}
+
+impl Global for Syncs {}
+
+/// The global, made the first time with the task that keeps finished runs in the session.
+fn syncs(cx: &mut App) -> &Syncs {
+    if !cx.has_global::<Syncs>() {
+        let (done, mut rx) = futures::channel::mpsc::unbounded::<(String, SyncRun)>();
+        let shared = Arc::new(SyncState::default());
+        let state = shared.clone();
+        cx.spawn(async move |cx| {
+            while let Some((id, run)) = rx.next().await {
+                cx.update(|cx| {
+                    Shared::change_session(cx, |s| s.sync_runs.insert(id, run));
+                    state.changed(None);
+                    cx.refresh_windows();
+                });
+            }
+        })
+        .detach();
+        cx.set_global(Syncs { shared, done });
+    }
+    cx.global::<Syncs>()
+}
+
+/// The rsync pairs' state for the navigation pane's rows: bumped on every change (0 before anything happened).
+pub(crate) fn version(cx: &App) -> u64 {
+    cx.try_global::<Syncs>().map_or(0, |s| s.shared.version.load(Ordering::Relaxed))
+}
+
+/// Makes the global and looks for rsync (once per process).
+pub(crate) fn init(cx: &mut App) {
+    if cx.has_global::<Syncs>() {
+        return;
+    }
+    syncs(cx);
+    let shared = Shared::get(cx);
+    let _ = rsync(&shared.settings().cloud.rsync.program, &shared.network().repaint(), cx);
+}
+
+/// The rsync program for the `setting`; `None` while it is being looked for (a worker looks, then repaints) and
+/// before [`init`] (the first window does it when it opens).
+pub(crate) fn rsync(setting: &str, repaint: &filemar_ui_base::worker::Repaint, cx: &App) -> Option<Rsync> {
+    let shared = cx.try_global::<Syncs>()?.shared.clone();
+    let mut s = shared.lock();
+    if let Some(found) = s.rsync.as_ref().filter(|r| r.setting == setting) {
+        return Some(found.clone());
+    }
+    if s.looking.as_deref() != Some(setting) {
+        s.looking = Some(setting.to_owned());
+        let (setting, repaint, state) = (setting.to_owned(), repaint.clone(), shared.clone());
+        let _ = filemar_ui_base::worker::start("rsync-find", move || {
+            let found = find(&setting);
+            let mut s = state.lock();
+            if s.looking.as_deref() == Some(setting.as_str()) {
+                s.looking = None;
+                s.rsync = Some(found);
+            }
+            drop(s);
+            state.changed(Some(&repaint));
+        });
+    }
+    None
+}
+
+/// Looks for rsync (blocking) and asks it for its version.
+fn find(setting: &str) -> Rsync {
+    let platform = filemar_platform::current();
+    let program = match setting.trim() {
+        "" => platform.launcher().find_program("rsync"),
+        path => Some(PathBuf::from(path)).filter(|p| p.is_file()),
+    };
+    let version = program.as_ref().and_then(|p| {
+        let mut command = std::process::Command::new(p);
+        platform.launcher().hide_console(&mut command);
+        let out = command.arg("--version").stdin(std::process::Stdio::null()).output().ok()?;
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        text.lines().next().map(|l| l.trim().to_owned())
+    });
+    // A program that does not answer `--version` like rsync is no rsync.
+    let program = program.filter(|_| version.as_deref().is_some_and(|v| v.contains("rsync")));
+    let style = program.as_deref().map_or(PathStyle::Native, |p| platform.launcher().rsync_path_style(p));
+    Rsync { setting: setting.to_owned(), program, version, style }
+}
+
+/// The pairs running now (none before anything happened).
+pub(crate) fn running(cx: &App) -> Vec<String> {
+    cx.try_global::<Syncs>().map(|s| s.shared.lock().running.clone()).unwrap_or_default()
+}
+
+pub(crate) fn is_running(pair: &str, cx: &App) -> bool {
+    cx.try_global::<Syncs>().is_some_and(|s| s.shared.lock().running.iter().any(|p| p == pair))
+}
+
+/// Starts a run of `pair` in the operations panel (nothing when it already runs or rsync is missing).
+pub(crate) fn start(pair: &SyncPair, origin: &str, cx: &mut App) -> Result<(), String> {
+    init(cx);
+    let shared = Shared::get(cx);
+    if let Some(problem) = pair.problem() {
+        return Err(filemar_i18n::t(problem).to_owned());
+    }
+    let repaint = shared.network().repaint();
+    let Some(rsync) = rsync(&shared.settings().cloud.rsync.program, &repaint, cx) else {
+        return Err(filemar_i18n::t("cloud.rsync_looking").to_owned());
+    };
+    let Some(program) = rsync.program else { return Err(filemar_i18n::t("cloud.rsync_missing").to_owned()) };
+    let syncs = syncs(cx);
+    let (state, done) = (syncs.shared.clone(), syncs.done.clone());
+    {
+        let mut s = state.lock();
+        if s.running.contains(&pair.id) {
+            return Ok(());
+        }
+        s.running.push(pair.id.clone());
+    }
+    state.changed(None);
+    let (run_pair, style) = (pair.clone(), rsync.style);
+    let run = crate::ops::JobBody::new(move |c, p| {
+        let (result, run) = job::run(&program, &run_pair, style, c, p);
+        state.finished(&run_pair.id, run, &done);
+        result
+    });
+    let spec = crate::ops::JobSpec::Rsync { pair: pair.clone(), run };
+    crate::ops::start_job(spec, filemar_fs::transfer::ConflictPolicy::Ask, origin, cx);
+    cx.refresh_windows();
+    Ok(())
+}

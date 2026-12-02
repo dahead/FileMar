@@ -1,0 +1,23 @@
+[package]
+name = "filemar-view-plat"
+description = "filemar's platformer view: the folder as a side-scrolling world to run, jump and tidy up in"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+filemar-core.workspace = true
+filemar-fs.workspace = true
+filemar-i18n.workspace = true
+filemar-platform.workspace = true
+filemar-scenes.workspace = true
+filemar-ui-base.workspace = true
+filemar-view.workspace = true
+gpui.workspace = true
+smallvec = "1"
+image = { version = "0.25.10", default-features = false }
+
+[lints]
+workspace = true

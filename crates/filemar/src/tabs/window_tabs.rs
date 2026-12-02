@@ -1,0 +1,329 @@
+//! The coordinator of one window's tabs. It holds the parts – the order ([`TabStrip`]), the split views
+//! ([`SplitViews`]), the closed tabs ([`ClosedTabs`]) and the tab bar ([`TabBar`]) – and has exactly the operations
+//! that change more than one of them: open, close, reopen, pin, split, pair, separate, the split ratio, a drop in the
+//! bar, and taking and inserting a bundle of tabs. Everything else is the parts' own, reached through the accessors;
+//! the group use cases through [`Tabs::grouping`], where groups stand through [`Tabs::places`].
+
+use super::bar::TabBar;
+use super::closed::{ClosedTab, ClosedTabs};
+use super::drag::{DragEnd, DragFinish, DropRequest};
+use super::group::Group;
+use super::grouping::Grouping;
+use super::places::GroupPlaces;
+use super::records;
+use super::split::SplitViews;
+use super::strip::TabStrip;
+use super::tab::Tab;
+use crate::window_list::TabBundle;
+use filemar_core::session::{SPLIT_RATIO, TabGroup};
+use std::path::PathBuf;
+
+pub(crate) struct Tabs {
+    strip: TabStrip,
+    splits: SplitViews,
+    closed: ClosedTabs,
+    bar: TabBar,
+    /// A tab's own state changed (navigation, shells): the session should be saved. The parts keep their own flags.
+    changed: bool,
+    /// Ask before closing many tabs at once (the setting, kept in sync by the window).
+    confirm_close: bool,
+}
+
+impl Tabs {
+    /// Tabs in this order with the groups and split views they are in, showing tab `active`.
+    pub(crate) fn new(tabs: Vec<Tab>, groups: Vec<Group>, active: usize, mut splits: SplitViews) -> Self {
+        let strip = TabStrip::new(tabs, groups, active, &splits);
+        splits.prune(strip.tabs());
+        Self {
+            strip,
+            splits,
+            closed: ClosedTabs::default(),
+            bar: TabBar::default(),
+            changed: false,
+            confirm_close: false,
+        }
+    }
+
+    pub(crate) fn strip(&self) -> &TabStrip {
+        &self.strip
+    }
+
+    /// The order for a change that keeps every split view whole (activate, move, a tab's own state).
+    pub(crate) fn strip_mut(&mut self) -> &mut TabStrip {
+        &mut self.strip
+    }
+
+    pub(crate) fn splits(&self) -> &SplitViews {
+        &self.splits
+    }
+
+    pub(crate) fn bar(&self) -> &TabBar {
+        &self.bar
+    }
+
+    pub(crate) fn bar_mut(&mut self) -> &mut TabBar {
+        &mut self.bar
+    }
+
+    /// The bar with what it reads for its layout.
+    pub(crate) fn bar_with(&mut self) -> (&mut TabBar, &TabStrip, &SplitViews) {
+        (&mut self.bar, &self.strip, &self.splits)
+    }
+
+    /// The group use cases (they change only the order).
+    pub(crate) fn grouping(&mut self) -> Grouping<'_> {
+        Grouping::new(&mut self.strip, &self.splits)
+    }
+
+    /// The tab shown beside the active one: the other half of its split view.
+    pub(crate) fn other_half(&self) -> Option<usize> {
+        self.splits.partner(self.strip.tabs(), self.strip.active())
+    }
+
+    /// The lists on screen: the active tab's and its other half's.
+    pub(crate) fn shown_lists(&self) -> impl Iterator<Item = &gpui::Entity<crate::list::FileList>> {
+        let partner = self.other_half().and_then(|i| self.strip.tabs()[i].content().list());
+        self.strip.active_tab().content().list().into_iter().chain(partner)
+    }
+
+    /// The panes of [`Self::shown_lists`].
+    pub(crate) fn shown_panes(&self) -> impl Iterator<Item = &gpui::Entity<crate::list::ListPane>> {
+        let partner = self.other_half().and_then(|i| self.strip.tabs()[i].content().pane());
+        self.strip.active_tab().content().pane().into_iter().chain(partner)
+    }
+
+    /// Where the groups stand.
+    pub(crate) fn places(&self) -> GroupPlaces<'_> {
+        GroupPlaces::new(self.strip.tabs(), self.strip.groups(), &self.splits)
+    }
+
+    pub(crate) fn can_reopen(&self) -> bool {
+        self.closed.can_reopen()
+    }
+
+    pub(crate) fn confirm_close(&self) -> bool {
+        self.confirm_close
+    }
+
+    pub(crate) fn set_confirm_close(&mut self, confirm: bool) {
+        self.confirm_close = confirm;
+    }
+
+    /// A tab's own state changed: the session should be saved.
+    pub(crate) fn mark_changed(&mut self) {
+        self.changed = true;
+    }
+
+    /// Whether anything changed since the last call.
+    pub(crate) fn take_changed(&mut self) -> bool {
+        let strip = self.strip.take_changed();
+        std::mem::take(&mut self.changed) | strip
+    }
+
+    /// Opens a tab for `path` (`TabStrip::open`); returns its index.
+    pub(crate) fn open(&mut self, path: PathBuf, at: Option<usize>, group: Option<String>, activate: bool) -> usize {
+        self.strip.open(path, at, group, activate, &self.splits)
+    }
+
+    /// Closes tab `index` and remembers it for "Reopen closed tab"; returns false if it was the last tab (the window
+    /// should close instead). Closing the focused half of a split view shows the other half.
+    pub(crate) fn close(&mut self, index: usize) -> bool {
+        let Some(tab) = self.strip.tabs().get(index).filter(|_| self.strip.tabs().len() > 1) else { return false };
+        let state = records::tab_state(tab, &self.splits);
+        let group = self.strip.group_of(index).map(TabGroup::from);
+        let show = self.splits.partner(self.strip.tabs(), index).filter(|_| index == self.strip.active());
+        if self.strip.close(index, show, &self.splits).is_none() {
+            return false;
+        }
+        self.splits.prune(self.strip.tabs());
+        self.closed.push(ClosedTab { state, index, group });
+        true
+    }
+
+    /// Closes the tabs `ids` (the last tab of the window always stays).
+    pub(crate) fn close_many(&mut self, ids: &[u64]) {
+        for id in ids.iter().rev() {
+            if let Some(i) = self.strip.position_of(*id) {
+                self.close(i);
+            }
+        }
+    }
+
+    /// Reopens the most recently closed tab where it was, in its group (recreated if it is gone).
+    pub(crate) fn reopen_closed(&mut self) {
+        let Some(closed) = self.closed.reopen() else { return };
+        let tab = records::tab_from_state(closed.state);
+        self.strip.reopen(tab, closed.index, closed.group.map(Group::from), &self.splits);
+    }
+
+    /// Pins or unpins tab `index`; a pinned tab leaves its split view.
+    pub(crate) fn set_pinned(&mut self, index: usize, pinned: bool) {
+        self.strip.set_pinned(index, pinned, &self.splits);
+        self.splits.prune(self.strip.tabs());
+    }
+
+    /// Splits tab `index`: a new tab for `path` opens right of it as the other half (focused); a pinned tab is
+    /// unpinned first. Returns the new tab's index (`None`: already split).
+    pub(crate) fn split(&mut self, index: usize, path: PathBuf) -> Option<usize> {
+        let id = self.strip.tabs().get(index)?.id();
+        if self.splits.partner(self.strip.tabs(), index).is_some() {
+            return None;
+        }
+        self.strip.set_pinned(index, false, &self.splits);
+        let left = self.strip.position_of(id)?;
+        let group = self.strip.tabs()[left].group().map(str::to_owned);
+        let new = self.strip.open(path, Some(left + 1), group, false, &self.splits);
+        let new_id = self.strip.tabs()[new].id();
+        self.splits.link(id, new_id, SPLIT_RATIO);
+        self.strip.normalize(&self.splits);
+        let at = self.strip.position_of(new_id)?;
+        self.strip.activate(at);
+        Some(at)
+    }
+
+    /// Pairs tab `a` with tab `b`: `b` moves beside `a` (right of it, or left with `b_left`) into `a`'s group, and the
+    /// two become a split view showing `a`. Split views either was in end first; both are unpinned. Returns `a`'s
+    /// new index (`None`: the same tab or a tab that is gone).
+    pub(crate) fn pair_with(&mut self, a: usize, b: usize, b_left: bool) -> Option<usize> {
+        let tabs = self.strip.tabs();
+        if a == b || a >= tabs.len() || b >= tabs.len() {
+            return None;
+        }
+        let (a_id, b_id) = (tabs[a].id(), tabs[b].id());
+        for id in [a_id, b_id] {
+            self.splits.unlink(id);
+            let i = self.strip.position_of(id)?;
+            self.strip.set_pinned(i, false, &self.splits);
+        }
+        // `move_tabs` counts without the moved tab.
+        let (at_a, at_b) = (self.strip.position_of(a_id)?, self.strip.position_of(b_id)?);
+        let at = if at_b < at_a { at_a - 1 } else { at_a };
+        self.strip.move_tabs(&[b_id], if b_left { at } else { at + 1 });
+        let group = self.strip.tabs()[self.strip.position_of(a_id)?].group().map(str::to_owned);
+        let b = self.strip.position_of(b_id)?;
+        self.strip.tab_mut(b).set_group(group);
+        if b_left {
+            self.splits.link(b_id, a_id, SPLIT_RATIO)
+        } else {
+            self.splits.link(a_id, b_id, SPLIT_RATIO)
+        }
+        self.strip.normalize(&self.splits);
+        let a = self.strip.position_of(a_id)?;
+        self.strip.activate(a);
+        self.strip.mark_changed();
+        Some(a)
+    }
+
+    /// Ends tab `index`'s split view: both tabs stay, side by side.
+    pub(crate) fn separate(&mut self, index: usize) {
+        let Some(tab) = self.strip.tabs().get(index) else { return };
+        if self.splits.partner(self.strip.tabs(), index).is_some() && self.splits.unlink(tab.id()) {
+            self.changed = true;
+        }
+    }
+
+    /// Sets the share of the width the left half of tab `index`'s split view takes.
+    pub(crate) fn set_split_ratio(&mut self, index: usize, ratio: f32) {
+        if self.splits.set_ratio(self.strip.tabs(), index, ratio) {
+            self.changed = true;
+        }
+    }
+
+    /// Ends the drag at release: a drop in the bar is run here.
+    pub(crate) fn release_drag(&mut self) -> Option<DragEnd> {
+        Some(match self.bar.finish_drag(&self.strip, &self.splits)? {
+            DragFinish::Drop(request) => self.drop_tabs(request).map_or(DragEnd::InBar, DragEnd::NewGroup),
+            DragFinish::End(end) => end,
+        })
+    }
+
+    /// Moves the dropped tabs to their slot; a single tab or a split view joins or leaves groups by where it lands.
+    /// A half dragged alone leaves its split view, unless it is dropped back where it was. Dropped onto a tab they
+    /// form a new group with it (returned).
+    fn drop_tabs(&mut self, request: DropRequest) -> Option<String> {
+        let DropRequest { ids, to, onto, whole_group, group, half } = request;
+        let &first = ids.first()?;
+        let active_id = self.strip.active_tab().id();
+        let ratio = self.splits.ratio_of(first).unwrap_or(SPLIT_RATIO);
+        if half.is_some() {
+            self.splits.unlink(first);
+        }
+        if let Some(target) = onto {
+            let new_group = self.grouping().group_onto(&ids, target);
+            self.show_dropped(&ids, active_id);
+            return new_group;
+        }
+        self.strip.move_tabs(&ids, to);
+        if let Some((other, was_left)) = half {
+            self.rejoin_if_back(first, other, was_left, ratio);
+        }
+        if !whole_group && let Some(i) = self.strip.position_of(first) {
+            self.strip.tab_mut(i).set_group(group);
+        }
+        self.strip.normalize(&self.splits);
+        if !whole_group {
+            self.show_dropped(&ids, active_id);
+        }
+        None
+    }
+
+    /// The dragged tab is shown; of a dragged split view, the half that was focused (else its left half).
+    fn show_dropped(&mut self, ids: &[u64], active_id: u64) {
+        let shown = if ids.contains(&active_id) { active_id } else { ids[0] };
+        if let Some(i) = self.strip.position_of(shown) {
+            self.strip.activate(i);
+        }
+    }
+
+    /// A half dropped back beside its other half, on the same side and in the same group: the split view stays.
+    fn rejoin_if_back(&mut self, id: u64, other: u64, was_left: bool, ratio: f32) {
+        let (Some(i), Some(j)) = (self.strip.position_of(id), self.strip.position_of(other)) else { return };
+        let back = if was_left { j == i + 1 } else { i == j + 1 };
+        let free = self.splits.partner_id(id).is_none() && self.splits.partner_id(other).is_none();
+        let tabs = self.strip.tabs();
+        if back && free && tabs[i].group() == tabs[j].group() {
+            if was_left { self.splits.link(id, other, ratio) } else { self.splits.link(other, id, ratio) }
+        }
+    }
+
+    /// Removes the tabs `ids` and returns them as a bundle (moving them to another window). A group goes along
+    /// with its name and color when all its tabs move – a dragged group, or a tab that is its group's only member;
+    /// a tab leaving a group that keeps other tabs leaves the group. A group without tabs stays.
+    pub(crate) fn take_bundle(&mut self, ids: &[u64]) -> TabBundle {
+        let strip = &self.strip;
+        let moving = |g: &&Group| {
+            let span = strip.group_span(&g.id);
+            !span.is_empty() && strip.tabs()[span].iter().all(|t| ids.contains(&t.id()))
+        };
+        let groups: Vec<TabGroup> = strip.groups().all().iter().filter(moving).map(TabGroup::from).collect();
+        self.strip.groups_mut().retain(|g| !groups.iter().any(|m| m.id == g.id));
+        let taken = self.strip.take(ids, &self.splits);
+        let mut tabs = records::tab_states(&taken, &self.splits);
+        self.splits.prune(self.strip.tabs());
+        for tab in &mut tabs {
+            if tab.group_id.as_ref().is_some_and(|gid| !groups.iter().any(|g| &g.id == gid)) {
+                tab.group_id = None;
+            }
+        }
+        TabBundle { results: records::compare_results(&tabs), tabs, groups, active: 0 }
+    }
+
+    /// Inserts the tabs of `bundle` at `at` and shows the bundle's active one (a loaded tab session shows the tab
+    /// that was active when it was saved). Groups keep their id when this window has no group with that id, else
+    /// the tabs join the existing group. Returns the new tabs' ids in the bundle's order.
+    pub(crate) fn insert_bundle(&mut self, bundle: TabBundle, at: usize) -> Vec<u64> {
+        let at = at.min(self.strip.tabs().len());
+        for group in bundle.groups {
+            let mut group = Group::from(group);
+            // A group without tabs keeps its place among the inserted tabs.
+            group.at = group.at.min(bundle.tabs.len()) + at;
+            self.strip.groups_mut().add(group);
+        }
+        let (tabs, splits, active) = records::tabs_from_states(bundle.tabs, bundle.active);
+        let shown = tabs.get(active).map(Tab::id);
+        let ids = tabs.iter().map(Tab::id).collect();
+        self.splits.extend(splits);
+        self.strip.insert(at, tabs, shown, &self.splits);
+        ids
+    }
+}

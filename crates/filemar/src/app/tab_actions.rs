@@ -1,0 +1,97 @@
+//! What the tab bar's model asks of the window after a tab command (tab bar, menus, keyboard, other windows), routed
+//! to the part that does it: closing the window (the window link), the address field (the navigator), moving tabs to
+//! other windows (the workspace), confirming to close many tabs and naming a group (the frame's overlays).
+
+use super::Root;
+use super::frame;
+use super::frame::{Frame, Overlay};
+use super::navigator;
+use super::navigator::Navigator;
+use super::part::{WinCx, WindowRequest};
+use super::window_link;
+use super::window_link::WindowLink;
+use super::workspace;
+use crate::shared::Shared;
+use crate::tabs::group_name::{GroupName, GroupNameEvent};
+use crate::tabs::menu::BarAction;
+use gpui::{AppContext as _, Context, Window};
+
+impl Root {
+    pub(super) fn bar_action(&mut self, action: BarAction, window: &mut Window, cx: &mut Context<Self>) {
+        match action {
+            BarAction::CloseWindow => self.with_part(window_link::at, window, cx, WindowLink::close),
+            BarAction::FocusAddress => self.with_part(navigator::at, window, cx, Navigator::begin_edit),
+            BarAction::Refresh(id) => {
+                let list = self
+                    .workspace
+                    .tabs
+                    .strip()
+                    .tabs()
+                    .iter()
+                    .find(|t| t.id() == id)
+                    .and_then(|t| t.content().list().cloned());
+                if let Some(list) = list {
+                    list.update(cx, |l, cx| l.refresh(cx));
+                }
+            }
+            BarAction::MoveToNewWindow { ids } => {
+                self.with_part(workspace::at, window, cx, |w, wcx| w.moves().move_to_new_window(ids, wcx))
+            }
+            BarAction::MoveToWindow { ids, window: target } => self.give_tabs_to(ids, &target, None, window, cx),
+            BarAction::ConfirmClose(ids, group) => {
+                if self.bars.frame().overlay().is_none() {
+                    self.with_part(super::frame::at, window, cx, |f, wcx| {
+                        f.open_overlay(Overlay::ConfirmClose(ids, group));
+                        wcx.window.focus(f.overlay_focus(), wcx.cx);
+                    });
+                } else {
+                    self.with_part(workspace::at, window, cx, |w, wcx| w.close_now(&ids, group.as_deref(), wcx));
+                }
+            }
+            BarAction::Detach { ids, pointer } => {
+                self.with_part(workspace::at, window, cx, |w, wcx| w.moves().detach_tabs(ids, pointer, wcx))
+            }
+            BarAction::MergeWindow(pointer) => {
+                self.with_part(workspace::at, window, cx, |w, wcx| w.moves().merge_at(pointer, wcx))
+            }
+            BarAction::NameGroup { group, new } => {
+                self.with_part(frame::at, window, cx, |f, wcx| f.name_group(group, new, wcx))
+            }
+            BarAction::FolderColor { path, color } => Shared::change_settings(cx, |s| {
+                s.folder_colors.set(&path, color);
+            }),
+        }
+        cx.notify();
+    }
+}
+
+impl Frame {
+    /// The answer to "Close 5 tabs?" (`close`: Close).
+    pub(super) fn confirm_close(&mut self, close: bool, wcx: &mut WinCx<'_, '_>) {
+        let Some(Overlay::ConfirmClose(ids, group)) = self.take_overlay() else { return };
+        wcx.later(workspace::at, move |w, wcx| w.close_answered(&ids, group.as_deref(), close, wcx));
+    }
+
+    /// Asks for the name and color of group `group` (`new`: it was just made); the answer renames it in the
+    /// workspace.
+    fn name_group(&mut self, group: String, new: bool, wcx: &mut WinCx<'_, '_>) {
+        let Some(g) = wcx.read.tabs().strip().groups().get(&group) else { return };
+        let (name, color) = (g.name.clone(), g.color);
+        let window = &mut *wcx.window;
+        let dialog = wcx.cx.new(|cx| GroupName::new(group, name, color, new, window, cx));
+        let sub = wcx.cx.subscribe_in(&dialog, wcx.window, |root, _, e: &GroupNameEvent, window, cx| {
+            if let GroupNameEvent::Done { group, name, color } = e {
+                root.with_part(workspace::at, window, cx, |w, _| {
+                    w.tabs.strip_mut().groups_mut().rename(group, name);
+                    w.tabs.strip_mut().groups_mut().recolor(group, *color);
+                });
+            }
+            root.with_part(frame::at, window, cx, |f, wcx| {
+                f.take_overlay();
+                wcx.request(WindowRequest::FocusList);
+                wcx.request(WindowRequest::Notify);
+            });
+        });
+        self.open_overlay(Overlay::GroupName(dialog, sub));
+    }
+}

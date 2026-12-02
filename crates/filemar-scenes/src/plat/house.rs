@@ -1,0 +1,40 @@
+//! The subfolders' houses in the back row: a house is as tall as the logarithm of its entry count (a folder of
+//! one entry is a small cottage, one of a thousand the tallest house), and its windows are lit when something in
+//! it changed within the last week.
+
+use filemar_fs::listing::ItemIx;
+
+/// The width of a house's slot (tiles; the house itself is drawn a little narrower, the rest is the gap).
+pub const HOUSE_W: f32 = 2.5;
+/// The lowest house (an empty folder, or one not counted yet) and the tallest (tiles).
+pub(crate) const LOW: f32 = 2.0;
+pub(crate) const TALL: f32 = 6.0;
+/// The entry count of the tallest house: tiles grow by the base 2 logarithm of the count up to it.
+const TALL_COUNT: f32 = 1023.0;
+/// Windows are lit when the newest change in the folder is at most this many seconds old.
+pub(crate) const LIT_SECS: i64 = 7 * 24 * 3600;
+
+/// A subfolder's house.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct House {
+    pub item: ItemIx,
+    pub hidden: bool,
+    /// Its slot and its middle.
+    pub x0: f32,
+    pub x1: f32,
+    pub x: f32,
+    /// Its position in the list's order (over all parts).
+    pub pos: usize,
+}
+
+/// The height (tiles) of the house of a folder with `entries` entries (`None`: not counted yet).
+pub fn height(entries: Option<u32>) -> f32 {
+    let Some(n) = entries else { return LOW };
+    let k = ((n as f32 + 1.0).log2() / (TALL_COUNT + 1.0).log2()).clamp(0.0, 1.0);
+    LOW + (TALL - LOW) * k
+}
+
+/// Whether the windows of a folder whose newest change is at `newest` (seconds since the epoch) are lit at `now`.
+pub fn lit(newest: i64, now: i64) -> bool {
+    newest > 0 && (0..=LIT_SECS).contains(&(now - newest))
+}

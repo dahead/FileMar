@@ -1,0 +1,168 @@
+//! The metro map view of the list (`MODE`, layout in core `metro`): the folder tree as a transit network
+//! map. The tab's folder becomes the map's top station (the anchor) when the view comes in; browsing to a folder below
+//! it (as deep as it was read) keeps the top, the map then shows the way there with the "YOU" tag, browsing anywhere
+//! else (also to the anchor's parent) makes that folder the new top. The anchor's subtree is read on a worker
+//! ([`scan`]); server folders, search results and virtual folders show only their subfolders from the list.
+//! [`paint`] draws a frame, [`input`] handles the mouse
+//! (a click selects a station or unfolds a "+n", the wheel scrolls, Shift+wheel sideways, Ctrl+wheel zooms around
+//! the pointer, dragging pans, a double click on a station goes there, a middle click opens it in a new tab),
+//! [`keys`] the keyboard, [`pick`] what a station stands for (a list item or a picked scanned folder), its tooltip
+//! and folding, [`travel`] the stations gliding and "YOU" travelling when the map changes its layout, [`board`] the
+//! departures board with the tab's items beside the map, [`states`] the stations' states (cut, folder colors, tags)
+//! and the search, [`live`] the watcher's changes and new scans of the same map [`Metro`] only composes these parts
+//! and routes the view's calls to them: [`plan`] (the layout), [`camera`] (where it lies on screen), [`geo`] (the
+//! frame's geometry over both), [`travel`], the stations' items and picks, [`board`], [`states`] and the scan slot.
+
+mod board;
+mod camera;
+mod geo;
+mod input;
+mod keys;
+mod list_view;
+mod live;
+mod paint;
+mod pick;
+mod plan;
+mod scan;
+mod states;
+mod stations;
+mod theme;
+mod travel;
+
+use filemar_core::settings::ModeId;
+use filemar_scenes::scape::{NONE, Tree};
+use filemar_ui_base::geom::Rect;
+use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::view_cx::ViewMut;
+use filemar_view::view_link::ViewId;
+use filemar_view::view_parts::{DropState, HitMap, Hover, Picks, ScanSlot};
+use std::path::{Path, PathBuf};
+
+/// The view's id, the address of its worker messages.
+pub(crate) const ID: ViewId = ViewId("metro");
+/// Its preferences: its section of the settings.
+const PREFS: filemar_core::view_sections::Section<MetroPrefs> = filemar_core::view_sections::Section::new(ID.0);
+
+#[derive(Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+struct MetroPrefs {
+    /// The map hangs from top to bottom instead of running from left to right.
+    vertical: bool,
+    /// Width of the departures board (0 = default).
+    board_width: f32,
+}
+
+/// The view's mode.
+pub(crate) const MODE: ModeId = ModeId::new("Metro");
+
+/// The view's registration.
+pub const SPEC: ViewSpec = ViewSpec {
+    id: ID,
+    modes: &[ModeSpec {
+        mode: MODE,
+        label: filemar_i18n::tr_mark!("cmd.metro"),
+        submenu: Some(filemar_i18n::tr_mark!("cmd.explore_views")),
+        part: 0,
+    }],
+    commands: list_view::COMMANDS,
+    make: make_of::<Metro>,
+    empty: empty_of::<Metro>,
+    folder_look: false,
+    stays_on_browse: false,
+    marks_type_ahead: true,
+    filter_marks: &[],
+    deep: filemar_view::registry::DeepUse::Drops,
+    settings: None,
+};
+
+/// The map's top folder (the anchor) and the tree read below it (`None` while it is read), counted by arrival.
+type Slot = ScanSlot<Tree, scan::ScanState>;
+
+#[derive(Default)]
+pub(crate) struct Metro {
+    slot: Slot,
+    plan: plan::Plan,
+    camera: camera::Camera,
+    travel: travel::Travel,
+    stations: pick::StationItems,
+    /// The keyboard focus's folder (a tree node).
+    picks: Picks<u32>,
+    /// The station under the pointer, and the one whose tooltip shows with its circle on screen.
+    hover: Hover<u32>,
+    /// The map's area and the "+n" counts on screen (the last frame's), with their stations.
+    counts: HitMap<(Rect, u32)>,
+    /// The station a drag is over (a drop goes into its folder), and the left button held on the map.
+    drops: DropState<u32, input::Press>,
+    board: board::Board,
+    states: states::States,
+    search: states::Search,
+}
+
+impl Metro {
+    /// The geometry of the map as it is now.
+    fn geo(&self) -> geo::Geo<'_> {
+        geo::Geo { plan: &self.plan, camera: &self.camera, travel: &self.travel, area: self.counts.area() }
+    }
+
+    /// Keeps the anchor fitting the tab's folder (each paint): a folder on the map keeps it, any other becomes the
+    /// new top; the tree of a folder that is not scanned follows the list. Showing or hiding hidden items and a
+    /// refresh read the same anchor's tree again, which keeps the map until the new tree arrives.
+    fn sync_anchor(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
+        let local = !vcx.in_search() && vcx.core.place().kind().items_local();
+        let hidden = vcx.host().settings(cx).show_hidden;
+        let keep = match (self.slot.root(), self.slot.model()) {
+            (Some(a), _) if !local => a == vcx.core.folder(),
+            (Some(a), None) => vcx.core.folder().starts_with(a),
+            (Some(a), Some(tree)) => node_of(tree, a, vcx.core.folder()).is_some(),
+            (None, _) => false,
+        };
+        let (stamp, refreshes) = (vcx.built_stamp(), vcx.core.content().refresh_generation());
+        let fits = scan::fits_list(self.slot.job(), local, hidden, stamp, refreshes);
+        if !keep {
+            self.slot.set_root(vcx.core.folder().to_path_buf());
+            self.plan.reset();
+            self.stations.clear_picked();
+            self.picks.set_cursor(None);
+            self.hover.set(None, self.hover.tip());
+            self.travel.reset();
+        }
+        if (!keep || !fits)
+            && let Some((run, anchor, tree)) = scan::start(&mut self.slot, vcx, local, hidden)
+        {
+            self.receive_tree(run, anchor, tree, Vec::new());
+        }
+    }
+}
+
+/// The path of tree node `node` below the anchor of `slot`.
+fn node_path(slot: &Slot, node: u32) -> Option<PathBuf> {
+    let (anchor, tree) = (slot.root()?, slot.get()?);
+    let mut chain = Vec::new();
+    let mut n = node;
+    while n != 0 && n != NONE {
+        chain.push(n);
+        n = tree.nodes()[n as usize].parent;
+    }
+    let mut path = anchor.to_path_buf();
+    for &n in chain.iter().rev() {
+        path.push(tree.os_name(n));
+    }
+    Some(path)
+}
+
+/// The tree node of `path` (the anchor or a folder below it), if read.
+fn node_of(tree: &Tree, anchor: &Path, path: &Path) -> Option<u32> {
+    let mut node = 0;
+    for part in path.strip_prefix(anchor).ok()?.iter() {
+        let n = &tree.nodes()[node as usize];
+        let dirs = n.first + n.files..n.first + n.files + n.dirs;
+        node = dirs.into_iter().find(|&c| tree.os_name(c) == part)?;
+    }
+    Some(node)
+}
+
+/// The top station's name: the anchor's folder name, a drive's root as its path.
+fn top_name(slot: &Slot) -> &str {
+    let Some(anchor) = slot.root() else { return "" };
+    anchor.file_name().unwrap_or(anchor.as_os_str()).to_str().unwrap_or("")
+}

@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Makes release ZIPs from a git commit or tag (exactly what is committed, never uncommitted changes):
+#   dist/filemar-<v>-linux-<arch>.zip   folder filemar-<v>/ with filemar, install.sh, filemar.desktop, filemar.png,
+#                                       README.md, SHA256SUMS.txt – users unpack it and run ./install.sh
+#   dist/filemar-<v>-src.zip            the source code of that commit (git archive)
+# The version is the one in [workspace.package] of that commit's Cargo.toml (bump it with scripts/build.sh).
+# Nothing is pushed or published; the update manifest and Codeberg upload stay with deploy.sh / publish.py.
+#
+#   ./scripts/release.sh                 release HEAD (the working tree must be clean)
+#   ./scripts/release.sh v0.3.0          release an existing tag (or any commit)
+#   ./scripts/release.sh --tag           also create the local tag v<version> on that commit
+#
+# Options:
+#   --tag          create the annotated tag v<version> (local; push it yourself: git push origin v<version>)
+#   --src-only     only the source ZIP, no build
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ref=HEAD
+tag=0
+build=1
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --tag) tag=1 ;;
+        --src-only) build=0 ;;
+        -h | --help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -*) echo "unknown option: $1 (see --help)" >&2; exit 2 ;;
+        *) ref="$1" ;;
+    esac
+    shift
+done
+
+cd "$root"
+commit="$(git rev-parse --verify --quiet "$ref^{commit}")" || { echo "unknown commit or tag: $ref" >&2; exit 1; }
+if [[ "$ref" == HEAD ]] && [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+    echo "the working tree has uncommitted changes – commit them first (the release is built from the commit)" >&2
+    exit 1
+fi
+version="$(git show "$commit:Cargo.toml" \
+    | awk '/^\[workspace\.package\]/{p=1; next} /^\[/{p=0} p && /^version *=/{gsub(/[^0-9.]/, ""); print; exit}')"
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "no version in [workspace.package] of $ref" >&2; exit 1; }
+short="$(git rev-parse --short "$commit")"
+echo "filemar $version from $ref ($short)"
+
+if [[ "$tag" == 1 ]]; then
+    name="v$version"
+    if existing="$(git rev-parse --verify --quiet "refs/tags/$name^{commit}")"; then
+        [[ "$existing" == "$commit" ]] || { echo "tag $name already exists on another commit" >&2; exit 1; }
+        echo "tag $name exists already"
+    else
+        git tag -a "$name" -m "filemar $version" "$commit"
+        echo "created tag $name (push it with: git push origin $name)"
+    fi
+fi
+
+dist="$root/dist"
+mkdir -p "$dist"
+top="filemar-$version"
+src_zip="filemar-$version-src.zip"
+git archive --format=zip --prefix="$top/" -o "$dist/$src_zip" "$commit"
+echo "Source:   dist/$src_zip ($(du -h "$dist/$src_zip" | cut -f1))"
+[[ "$build" == 1 ]] || exit 0
+
+# ---- Build from a clean export of the commit ---------------------------------------------------------------
+stage="$(mktemp -d)"
+trap 'rm -rf "$stage"' EXIT
+git archive --format=tar --prefix=src/ "$commit" | tar -x -C "$stage"
+# Own target folder: keeps the build cache between releases without mixing with the working tree's builds.
+export CARGO_TARGET_DIR="$root/target/release-export"
+echo "Building ..."
+# Public ZIPs use the fat-LTO profile `dist`; commits from before it existed have only `release`.
+profile=release
+grep -q '^\[profile\.dist\]' "$stage/src/Cargo.toml" && profile=dist
+# The export has no .git: the build number of the commit comes in from here (crates/filemar/build.rs).
+export FILEMAR_BUILD="$(git rev-list --count "$commit") ($(git rev-parse --short=7 "$commit"))"
+(cd "$stage/src" && cargo build --profile "$profile" --locked -p filemar)
+exe="$CARGO_TARGET_DIR/$profile/filemar"
+
+arch="$(uname -m)"
+case "$arch" in
+    amd64) arch=x86_64 ;;
+    arm64) arch=aarch64 ;;
+esac
+zip_name="filemar-$version-linux-$arch.zip"
+pkg="$stage/pkg/$top"
+mkdir -p "$pkg"
+install -m 755 "$exe" "$pkg/filemar"
+installer="$stage/src/scripts/install.sh"
+[[ -f "$installer" ]] || installer="$root/scripts/install.sh" # commits from before install.sh existed
+install -m 755 "$installer" "$pkg/install.sh"
+install -m 644 "$stage/src/assets/linux/filemar.desktop" "$stage/src/assets/linux/filemar.png" \
+    "$stage/src/README.md" "$pkg/"
+(cd "$pkg" && sha256sum filemar install.sh filemar.desktop filemar.png README.md > SHA256SUMS.txt)
+
+rm -f "$dist/$zip_name"
+# zip keeps the executable bits; bsdtar and Python's zipfile do too, for systems without zip.
+if command -v zip > /dev/null; then
+    (cd "$stage/pkg" && zip -qr -X "$dist/$zip_name" "$top")
+elif command -v bsdtar > /dev/null; then
+    (cd "$stage/pkg" && bsdtar -a -cf "$dist/$zip_name" "$top")
+else
+    (cd "$stage/pkg" && python3 -m zipfile -c "$dist/$zip_name" "$top")
+fi
+echo "Program:  dist/$zip_name ($(du -h "$dist/$zip_name" | cut -f1))"
+echo "Users install it with: unzip $zip_name && cd $top && ./install.sh"

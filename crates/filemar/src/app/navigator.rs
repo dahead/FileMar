@@ -1,0 +1,211 @@
+//! The window part for the navigation bar: the breadcrumbs' and the address field's state ([`NavBar`]), holding
+//! back or forward for their history menus, and the commands Back, Forward, Parent folder, Enter address, Paste and
+//! go and Recent folders, the bar's actions and the history menus, typing an address with its completion and notes
+//! (`address.rs`), going to typed or pasted paths (`address_go.rs`) and the breadcrumbs' subfolder picker. Going
+//! itself is the workspace's (it changes the tabs): the navigator asks for it with requests.
+
+use super::Root;
+use super::navigator;
+use super::part::{CommandTarget, MenuRequest, WinCx, WinRead, WindowRequest};
+use super::workspace;
+use crate::commands::Cmd;
+use crate::nav::{Edit, NavAction, NavBar};
+use crate::shared::Shared;
+use crate::widgets::menu::MenuEntry;
+use crate::widgets::{InputEvent, TextInput};
+use filemar_i18n::t;
+use filemar_ui_base::theme::metrics as m;
+use gpui::{App, AppContext as _, Context, Pixels, Point, Window};
+use std::path::PathBuf;
+
+/// Entries shown in the history and recent folders menus.
+const MENU_FOLDERS: usize = 15;
+
+#[derive(Default)]
+pub(super) struct Navigator {
+    pub(super) bar: NavBar,
+}
+
+impl Navigator {
+    /// Turns the address bar into a text field with the whole path selected (not while the bars are hidden).
+    pub(super) fn begin_edit(&mut self, wcx: &mut WinCx<'_, '_>) {
+        if wcx.read.tab_only() {
+            return;
+        }
+        let place = wcx.read.tabs().strip().active_tab().place();
+        let path = crate::nav::address_text(place, true).into_owned();
+        let window = &mut *wcx.window;
+        let input = wcx.cx.new(|cx| {
+            let mut input = TextInput::new(window, cx).with_placeholder(t("nav.type_path_e_g"));
+            input.options_mut().forward_keys = true;
+            input.options_mut().owner_pastes = true;
+            input.set_text(path, cx);
+            input.select_all(cx);
+            input
+        });
+        let subscription = wcx.cx.subscribe_in(&input, window, move |root, _, e: &InputEvent, window, cx| {
+            root.with_part(navigator::at, window, cx, |n, wcx| n.address_event(e, wcx))
+        });
+        let focus = gpui::Focusable::focus_handle(input.read(wcx.cx), wcx.cx);
+        window.focus(&focus, wcx.cx);
+        self.bar.start_edit(Edit::new(input, subscription));
+        wcx.request(WindowRequest::Notify);
+    }
+
+    /// The back (`true`) or forward button is pressed: held for `metrics::LONG_PRESS`, it opens its history menu
+    /// below the bar at `x` (the release then is no click, and releasing over an entry chooses it).
+    pub(super) fn hold_start(&mut self, back: bool, x: Pixels, window: &mut Window, cx: &mut Context<Root>) {
+        let at = gpui::point(x - gpui::px(8.0), gpui::px(m::TITLE_BAR_HEIGHT + m::NAV_BAR_HEIGHT - 4.0));
+        self.bar.start_hold(cx.spawn_in(window, async move |root, cx| {
+            cx.background_executor().timer(std::time::Duration::from_secs_f32(m::LONG_PRESS)).await;
+            let _ = root.update_in(cx, |root, window, cx| {
+                root.with_part(navigator::at, window, cx, |n, wcx| {
+                    n.bar.hold_fired();
+                    Self::history_menu(back, at, true, wcx);
+                });
+            });
+        }));
+    }
+
+    /// The press on back or forward ended before its history menu opened.
+    pub(super) fn hold_end(&mut self) {
+        self.bar.end_hold();
+    }
+
+    /// Recent folders: the folders visited last (not the shown one) as a popup menu at `at`; middle click opens one in
+    /// a new tab.
+    pub(super) fn recent_menu(at: Point<Pixels>, wcx: &mut WinCx<'_, '_>) {
+        let shared = Shared::get(wcx.cx);
+        let case = filemar_platform::current().path_case();
+        let current = wcx.read.tabs().strip().active_tab().path().to_string_lossy().into_owned();
+        let recent: Vec<String> =
+            shared.session().recent_folders.menu(&current, MENU_FOLDERS, case).map(str::to_owned).collect();
+        let weak = wcx.cx.weak_entity();
+        let mut entries = vec![MenuEntry::note(t("common.recent_folders"))];
+        if recent.is_empty() {
+            entries.push(MenuEntry::note(t("nav.no_other_folders_visited")));
+        }
+        entries.push(MenuEntry::Separator);
+        for path in recent {
+            let (go, new_tab) = (weak.clone(), weak.clone());
+            let (a, b) = (PathBuf::from(&path), PathBuf::from(&path));
+            entries.push(
+                MenuEntry::item(path, move |window, cx| {
+                    let _ = go.update(cx, |root, cx| Self::act(root, NavAction::Go(a.clone()), window, cx));
+                })
+                .on_middle(move |window, cx| {
+                    let _ = new_tab.update(cx, |root, cx| Self::act(root, NavAction::GoNewTab(b.clone()), window, cx));
+                }),
+            );
+        }
+        let size = (gpui::px(320.0), Some(gpui::px(480.0)));
+        wcx.request(WindowRequest::Menu(MenuRequest::Entries(entries, at, Some(size))));
+    }
+
+    /// A navigation bar action: going back, forward, up or somewhere, reading the folder again; then the list takes
+    /// the keyboard.
+    pub(super) fn nav_action(action: NavAction, wcx: &mut WinCx<'_, '_>) {
+        match action {
+            NavAction::Back => wcx.later(workspace::at, move |w, wcx| w.history_jump(true, 1, wcx)),
+            NavAction::Forward => wcx.later(workspace::at, move |w, wcx| w.history_jump(false, 1, wcx)),
+            NavAction::HistoryJump(back, steps) => {
+                wcx.later(workspace::at, move |w, wcx| w.history_jump(back, steps, wcx))
+            }
+            NavAction::Up => {
+                if let Some(pane) = wcx.read.active_pane() {
+                    pane.update(wcx.cx, |p, cx| p.go_up(cx));
+                }
+            }
+            NavAction::Refresh => {
+                if let Some(list) = wcx.read.active_list() {
+                    list.update(wcx.cx, |l, cx| l.refresh(cx));
+                }
+            }
+            NavAction::Go(path) => wcx.later(workspace::at, move |w, wcx| w.go(path, wcx)),
+            NavAction::GoNewTab(path) => wcx.later(workspace::at, move |w, wcx| w.open_in_new_tab(path, wcx)),
+        }
+        wcx.request(WindowRequest::FocusList);
+        wcx.request(WindowRequest::Notify);
+    }
+
+    /// [`Navigator::nav_action`] from a widget's handler.
+    pub(super) fn act(root: &mut Root, action: NavAction, window: &mut Window, cx: &mut Context<Root>) {
+        root.with_part(navigator::at, window, cx, |_, wcx| Self::nav_action(action, wcx));
+    }
+
+    /// The history menu of the back (`true`) or forward button: the nearest folder first; `held`: opened by holding
+    /// the button, so releasing over an entry chooses it.
+    pub(super) fn history_menu(back: bool, at: Point<Pixels>, held: bool, wcx: &mut WinCx<'_, '_>) {
+        let history = wcx.read.tabs().strip().active_tab().history();
+        let weak = wcx.cx.weak_entity();
+        let entries: Vec<MenuEntry> = history
+            .nearest(back)
+            .take(MENU_FOLDERS)
+            .enumerate()
+            .map(|(k, path)| {
+                let weak = weak.clone();
+                let label = filemar_ui_base::format::folder_title(path).into_owned();
+                MenuEntry::item(label, move |window, cx| {
+                    let _ =
+                        weak.update(cx, |root, cx| Self::act(root, NavAction::HistoryJump(back, k + 1), window, cx));
+                })
+                .shortcut(Some(path.to_string_lossy().into_owned()))
+            })
+            .collect();
+        if entries.is_empty() {
+            return;
+        }
+        wcx.request(WindowRequest::Menu(MenuRequest::Entries(entries, at, None)));
+        if held {
+            wcx.request(WindowRequest::Menu(MenuRequest::ChooseOnRelease));
+        }
+    }
+
+    /// The press on back or forward opened its history menu: its click is swallowed (once).
+    pub(super) fn hold_consumed(&mut self) -> bool {
+        self.bar.take_held()
+    }
+}
+
+impl CommandTarget for Navigator {
+    fn run(&mut self, cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
+        match cmd {
+            Cmd::Back | Cmd::Forward => {
+                wcx.later(workspace::at, move |w, wcx| w.history_jump(cmd == Cmd::Back, 1, wcx))
+            }
+            Cmd::ParentFolder => {
+                if let Some(pane) = wcx.read.active_pane() {
+                    pane.update(wcx.cx, |p, cx| p.go_up(cx));
+                }
+            }
+            Cmd::EnterAddress => self.begin_edit(wcx),
+            Cmd::PasteAndGo => self.paste_and_go(wcx),
+            Cmd::RecentFolders => {
+                let x = f32::from(wcx.window.viewport_size().width) - 340.0;
+                let bottom = m::TITLE_BAR_HEIGHT + m::NAV_BAR_HEIGHT - 4.0;
+                Self::recent_menu(gpui::point(gpui::px(x.max(0.0)), gpui::px(bottom)), wcx);
+            }
+            _ => return,
+        }
+        wcx.request(WindowRequest::Notify);
+    }
+
+    fn enabled(&self, cmd: Cmd, read: WinRead<'_>, _: &App) -> Option<bool> {
+        let tab = read.tabs().strip().active_tab();
+        match cmd {
+            Cmd::Back => Some(tab.history().has_back()),
+            Cmd::Forward => Some(tab.history().has_forward()),
+            Cmd::ParentFolder => Some(tab.place().parent(true).is_some()),
+            _ => None,
+        }
+    }
+
+    fn checked(&self, _: Cmd, _: WinRead<'_>, _: &App) -> Option<bool> {
+        None
+    }
+}
+
+super::part::part_at!(
+    /// The navigator part, for [`Root::with_part`].
+    at: Navigator = navigator
+);

@@ -1,0 +1,377 @@
+//! Mouse and keys of the landscape: a press on an item selects it (Ctrl toggles, Shift extends) and dragging it
+//! drags the selection out, a double click opens it; an item found in the subfolders is picked instead (Ctrl or
+//! Shift adds), and Esc lets the picked items go; dragging anywhere else turns the view; holding the right
+//! button turns the view and lets W/A/S/D (Q/E down and up, Shift faster) walk, a right click without moving opens
+//! the context menu; the wheel moves forward and back; Home flies to the overview. A click on a line chooses its
+//! road, Esc or a click on empty ground lets it go. In the FSN view a plain click also flies to what it selected, a
+//! click on a wire rides along it and the arrow keys step through the tree (`super::fsn`); its overview map takes
+//! the presses on it (`super::map`). Other keys are the list's.
+
+use super::camera::overview_pose;
+use super::fsn::step_of;
+use super::map::MapUp;
+use super::road::{pick_road, pick_way};
+use super::{FSN, Scape};
+use crate::theme as sm;
+use filemar_scenes::scape;
+use filemar_scenes::scape::{Camera, Owner, Projector, Scene};
+use filemar_scenes::scape::{Vec3, vec3};
+use filemar_ui_base::geom::V2;
+use filemar_ui_base::keys::Key;
+use filemar_view::core::ItemRef;
+use filemar_view::view_cx::ViewEvent;
+use filemar_view::view_cx::{ListRequest, ViewMut};
+use filemar_view::view_mouse::{PressTo, RowsMove, ViewMouse};
+use gpui::{
+    App, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta, ScrollWheelEvent, Window,
+};
+
+/// GPUI reports a wheel notch as 3 lines.
+const LINES_PER_NOTCH: f32 = 3.0;
+
+/// Walking keys held down (bits: forward, back, left, right, down, up).
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(super) struct KeysHeld(u8);
+
+impl KeysHeld {
+    fn bit(key: &str) -> Option<u8> {
+        let bit = match key {
+            k if k.eq_ignore_ascii_case("w") => 0,
+            k if k.eq_ignore_ascii_case("s") => 1,
+            k if k.eq_ignore_ascii_case("a") => 2,
+            k if k.eq_ignore_ascii_case("d") => 3,
+            k if k.eq_ignore_ascii_case("q") => 4,
+            k if k.eq_ignore_ascii_case("e") => 5,
+            _ => return None,
+        };
+        Some(1 << bit)
+    }
+
+    fn axis(self, pos: u8, neg: u8) -> f32 {
+        f32::from(self.0 >> pos & 1) - f32::from(self.0 >> neg & 1)
+    }
+
+    /// The walking direction (not normalized) from the keys held, only while the right button is down (`press`).
+    pub(crate) fn walk_direction(self, press: Option<&Press>, camera: &Camera) -> Vec3 {
+        if !press.is_some_and(|p| p.button == MouseButton::Right) || self == KeysHeld::default() {
+            return Vec3::ZERO;
+        }
+        let k = self;
+        camera.flat_forward() * k.axis(0, 1) + camera.right() * k.axis(3, 2) + vec3(0.0, k.axis(5, 4), 0.0)
+    }
+
+    /// A key went up: it no longer walks.
+    pub(super) fn release(&mut self, ks: &Keystroke) {
+        if let Some(bit) = KeysHeld::bit(&ks.key) {
+            self.0 &= !bit;
+        }
+    }
+}
+
+/// A button held down on the landscape.
+#[derive(Clone, Copy)]
+pub(super) struct Press {
+    button: MouseButton,
+    last: V2,
+    /// Pointer travel since the press (pixels).
+    moved: f32,
+    owner: Option<Owner>,
+    /// Ctrl (or Cmd) was held, Shift was held.
+    command: bool,
+    shift: bool,
+    /// Pressed on an already selected item without modifiers: on release without dragging only it stays selected.
+    pending_single: Option<ItemRef>,
+    /// The scene the press was made on: its rows are positions in that view, of no use once it changed.
+    scene: super::SceneKey,
+}
+
+/// The road (landscape) or the wire (FSN view, `fsn`) of `scene` under the window point `p` when `free` (a line lies
+/// on the ground: any block under the pointer stands in front of it).
+pub(super) fn hover_lines(
+    scene: &Scene,
+    pr: &Projector,
+    fsn: bool,
+    p: V2,
+    free: bool,
+) -> (Option<u32>, Option<(u32, usize)>) {
+    match free {
+        false => (None, None),
+        true if fsn => (None, pick_way(scene, pr, p)),
+        true => (pick_road(scene, pr, p), None),
+    }
+}
+
+impl Scape {
+    /// A key went down in the landscape; returns whether it was taken (walking keys while the right button is held,
+    /// Home, the FSN view's arrow keys, Esc while a road is chosen or items are picked).
+    pub(crate) fn key_pressed(&mut self, vcx: &mut ViewMut<'_>, ks: &Keystroke, cx: &mut App) -> bool {
+        let m = ks.modifiers;
+        let plain = !(m.control || m.platform || m.alt || m.shift);
+        let fsn = vcx.core.mode() == FSN;
+        if Key::of(ks) == Some(Key::Home) && plain {
+            // Flies back to the overview of the shown folder.
+            self.rig.fly(overview_pose(&self.stage.scene, self.paint.area, fsn), vcx.host().settings(cx));
+            vcx.notify();
+            return true;
+        }
+        if fsn
+            && plain
+            && let Some(step) = step_of(Key::of(ks))
+        {
+            vcx.request(ListRequest::EndTypeAhead);
+            self.jump(vcx, cx, |scene, _, current| step.take(scene, current));
+            return true;
+        }
+        if Key::of(ks) == Some(Key::Escape) && plain && self.fx.roads.chosen.is_some() {
+            self.choose_road(vcx, None, cx);
+            return true;
+        }
+        if Key::of(ks) == Some(Key::Escape) && plain && !self.picked.is_empty() {
+            self.picked.clear();
+            vcx.notify();
+            return true;
+        }
+        let walking = self.drops.press().is_some_and(|p| p.button == MouseButton::Right);
+        match KeysHeld::bit(&ks.key) {
+            Some(bit) if walking && !(m.control || m.platform || m.alt) => {
+                self.rig.keys.0 |= bit;
+                vcx.notify();
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
+impl ViewMouse for Scape {
+    /// A press on the rename field is the field's.
+    fn press_to(&mut self, _: &mut ViewMut<'_>, _: &MouseDownEvent, _: &mut App) -> PressTo {
+        PressTo::ViewOutsideField
+    }
+
+    fn captures(&self, button: MouseButton) -> bool {
+        matches!(button, MouseButton::Left | MouseButton::Right)
+    }
+
+    fn mouse_down(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, _: &mut Window, _: &mut App) {
+        let p = V2::from_point(e.position);
+        vcx.core.pointer_mut().pos = p;
+        vcx.core.viewport_mut().set_keyboard_focus(false);
+        vcx.request(ListRequest::EndTypeAhead);
+        if self.fsn.map.down(e.button, p) {
+            return vcx.notify();
+        }
+        let mods = e.modifiers;
+        let command = mods.control || mods.platform;
+        // The scene is rebuilt on paint: a row of a scene older than the view would name another item (or none).
+        let scene = self.key(&vcx.read());
+        let current = self.stage.is_current(scene);
+        let owner = self.pick(p).filter(|_| current).map(|b| self.stage.scene.blocks()[b as usize].owner);
+        let (shift, pending_single) = (mods.shift, None);
+        let mut press = Press { button: e.button, last: p, moved: 0.0, owner, command, shift, pending_single, scene };
+        match e.button {
+            MouseButton::Left if e.click_count == 2 && !mods.shift && !command && !mods.alt => {
+                self.drops.set_press(None);
+                match owner {
+                    Some(Owner::Row(row)) => {
+                        let item = vcx.core.shown().view()[row as usize];
+                        vcx.core.sel_mut().select_only(item);
+                        vcx.request(ListRequest::OpenSelected);
+                    }
+                    Some(Owner::Node(node)) => {
+                        self.picked.pick_node(vcx, node, false);
+                        vcx.request(ListRequest::OpenSelected);
+                    }
+                    Some(Owner::Behind(i)) => self.survey.open_behind(vcx, i),
+                    _ => {}
+                }
+                return vcx.notify();
+            }
+            MouseButton::Left => {
+                if let Some(Owner::Node(node)) = owner {
+                    self.picked.pick_node(vcx, node, command || mods.shift);
+                } else if let Some(Owner::Row(row)) = owner {
+                    self.picked.clear();
+                    let item = vcx.core.shown().view()[row as usize];
+                    vcx.core.pointer_mut().drag_armed = true;
+                    if mods.shift {
+                        let p = vcx.core.parts();
+                        let (view, sel) = (p.shown.view(), p.sel);
+                        sel.select_range(view, row as usize, command);
+                    } else if command {
+                        vcx.core.sel_mut().toggle(item);
+                    } else if vcx.core.sel().is_selected(item) {
+                        press.pending_single = Some(vcx.core.content().item_ref(item));
+                        vcx.core.sel_mut().set_cursor(Some(item));
+                        vcx.core.sel_mut().set_anchor(Some(item));
+                    } else {
+                        vcx.core.sel_mut().select_only(item);
+                    }
+                    // The camera does not chase an item the user just clicked.
+                    self.placed.follows_cursor(vcx.core);
+                }
+            }
+            MouseButton::Middle => {
+                match owner {
+                    Some(Owner::Row(row)) => {
+                        let item = vcx.core.shown().view()[row as usize];
+                        if vcx.core.listing()[item].is_dir() {
+                            vcx.emit(ViewEvent::OpenInNewTab(vcx.item_path(item)));
+                        }
+                    }
+                    Some(Owner::Behind(i)) => self.survey.behind_new_tab(vcx, i),
+                    _ => {}
+                }
+                return;
+            }
+            _ => {}
+        }
+        self.drops.set_press(Some(press));
+        vcx.notify();
+    }
+
+    fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, _: &mut App) -> Option<RowsMove> {
+        let (p, pressed) = (V2::from_point(e.position), e.pressed_button);
+        vcx.core.pointer_mut().pos = p;
+        if let Some(spot) = self.fsn.map.drag(p, pressed) {
+            // A drag on the map: the camera looks at the spot under the pointer.
+            if let Some(spot) = spot {
+                let to = scape::fsn_look_at(spot, &self.rig.camera);
+                self.rig.user_moved();
+                self.rig.camera = to;
+                vcx.notify();
+            }
+            return None;
+        }
+        let over = over && !self.fsn.map.contains(p);
+        if let Some(press) = self.drops.press_mut() {
+            if pressed == Some(press.button) {
+                let d = p - press.last;
+                press.last = p;
+                press.moved += d.x.abs() + d.y.abs();
+                // A press on an item drags the items (GPUI's drag); everywhere else it turns the view.
+                let dragging_items = press.button == MouseButton::Left && matches!(press.owner, Some(Owner::Row(_)));
+                if press.moved >= sm::DRAG_THRESHOLD && !dragging_items {
+                    self.rig.turn(d.x, d.y);
+                    vcx.notify();
+                }
+                return None;
+            }
+            // The release happened elsewhere.
+            self.drops.set_press(None);
+            self.rig.keys = KeysHeld::default();
+        }
+        let hovered = if over { self.pick(p) } else { None };
+        let pr = self.paint.projector(&self.rig.camera);
+        let fsn = vcx.core.mode() == FSN;
+        let (road, way) = hover_lines(&self.stage.scene, &pr, fsn, p, over && hovered.is_none());
+        let roads = &self.fx.roads;
+        if (hovered, road, way) != (self.hover.hovered(), roads.hovered, roads.way) {
+            self.hover.set_hovered(hovered);
+            (self.fx.roads.hovered, self.fx.roads.way) = (road, way);
+            vcx.notify();
+        }
+        None
+    }
+
+    fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, e: &MouseUpEvent, cx: &mut App) -> bool {
+        let (button, p) = (e.button, V2::from_point(e.position));
+        vcx.core.pointer_mut().drag_armed = false;
+        let key = self.key(&vcx.read());
+        match self.fsn.map.up(button, p, &self.stage.scene, self.stage.is_current(key)) {
+            MapUp::Not => {}
+            taken => {
+                match taken {
+                    MapUp::Platform(b) => self.go_to(vcx, b, cx),
+                    MapUp::Look(spot) => {
+                        self.rig.fly(scape::fsn_look_at(spot, &self.rig.camera), vcx.host().settings(cx));
+                        vcx.notify();
+                    }
+                    MapUp::Not | MapUp::Taken => {}
+                }
+                self.drops.set_press(None);
+                return false;
+            }
+        }
+        let Some(press) = self.drops.press().copied().filter(|pr| pr.button == button) else { return false };
+        self.drops.set_press(None);
+        if press.scene != key {
+            // The items changed while the button was held: what was pressed is not where it was, so the release
+            // selects nothing and opens no menu.
+            self.rig.keys = KeysHeld::default();
+            vcx.notify();
+            return false;
+        }
+        let click = press.moved < sm::DRAG_THRESHOLD;
+        let plain = !(press.command || press.shift);
+        let fsn = vcx.core.mode() == FSN;
+        match button {
+            MouseButton::Left if click && plain && fsn => self.click(vcx, press.owner, press.pending_single, p, cx),
+            MouseButton::Left if click => match press.owner {
+                Some(Owner::Row(_)) => {
+                    if let Some(item) = press.pending_single.and_then(|r| vcx.core.content().resolve(r)) {
+                        vcx.core.sel_mut().select_only(item);
+                    }
+                }
+                None if !press.command => {
+                    let pr = self.paint.projector(&self.rig.camera);
+                    let road = if fsn { None } else { pick_road(&self.stage.scene, &pr, p) };
+                    if road.is_none() {
+                        vcx.core.sel_mut().clear();
+                        self.picked.clear();
+                    }
+                    if road.is_some() || self.fx.roads.chosen.is_some() {
+                        self.choose_road(vcx, road, cx);
+                    }
+                }
+                Some(Owner::Root | Owner::Behind(_)) if !press.command => {
+                    vcx.core.sel_mut().clear();
+                    self.picked.clear();
+                }
+                _ => {}
+            },
+            MouseButton::Right => {
+                self.rig.keys = KeysHeld::default();
+                if click {
+                    match press.owner {
+                        Some(Owner::Node(node)) => {
+                            if !self.picked.contains(&node) {
+                                self.picked.pick_node(vcx, node, false);
+                            }
+                        }
+                        Some(Owner::Row(row)) => {
+                            self.picked.clear();
+                            let item = vcx.core.shown().view()[row as usize];
+                            if vcx.core.sel().is_selected(item) {
+                                vcx.core.sel_mut().set_cursor(Some(item));
+                            } else {
+                                vcx.core.sel_mut().select_only(item);
+                            }
+                            self.placed.follows_cursor(vcx.core);
+                        }
+                        _ if !press.command => {
+                            vcx.core.sel_mut().clear();
+                            self.picked.clear();
+                        }
+                        _ => {}
+                    }
+                    vcx.emit(ViewEvent::ContextMenu(p.to_point()));
+                }
+            }
+            _ => {}
+        }
+        vcx.notify();
+        false
+    }
+
+    /// The wheel moves the camera along its view.
+    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollWheelEvent, _: &mut App) -> bool {
+        let notches = match e.delta {
+            ScrollDelta::Lines(l) => l.y / LINES_PER_NOTCH,
+            ScrollDelta::Pixels(p) => f32::from(p.y) / 50.0,
+        };
+        self.rig.dolly(notches);
+        vcx.notify();
+        false
+    }
+}

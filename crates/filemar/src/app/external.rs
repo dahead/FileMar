@@ -1,0 +1,49 @@
+//! Copying or moving given paths into another folder (Copy to, the other half of a split view, a drop): items from a
+//! read-only folder (an archive) are extracted first and only copied.
+
+use super::file_ops::Transfers;
+use super::part::WinCx;
+use crate::ops;
+use filemar_fs::transfer::OpKind;
+use filemar_i18n::{t, tf};
+use std::path::PathBuf;
+
+impl Transfers {
+    /// Copies or moves `paths` into `target`; from a read-only folder (an archive) they are extracted first and
+    /// only copied. Nothing happens for a target that cannot take items (a virtual folder, inside an archive).
+    pub(super) fn transfer_paths_to(
+        &mut self,
+        kind: OpKind,
+        paths: Vec<PathBuf>,
+        read_only: bool,
+        target: PathBuf,
+        wcx: &mut WinCx<'_, '_>,
+    ) {
+        if paths.is_empty() || !crate::archive::takes_items(&target) {
+            return;
+        }
+        if read_only {
+            if kind == OpKind::Copy {
+                // Extracted first, then copied (like a drop of ZIP items).
+                let items = paths;
+                let work = move || crate::remote_files::materialize(&items).map_err(|e| e.to_string());
+                filemar_ui_base::worker::run(wcx.cx, "zip-copy", work, |root, result, cx| match result {
+                    None => {}
+                    Some(Ok(paths)) => {
+                        let paths = paths.into_iter().map(PathBuf::from).collect();
+                        ops::start(OpKind::Copy, paths, Some(target), root.link.id(), cx);
+                    }
+                    Some(Err(e)) => root.show_message(tf!("common.cannot_extract_archive", e), true, cx),
+                });
+            } else {
+                let text = match crate::commands::keymap::shortcut_label(crate::commands::Cmd::Copy, wcx.cx) {
+                    Some(keys) => tf!("app.archive_items_copy_key", keys),
+                    None => t("app.archive_items_copy").to_owned(),
+                };
+                self.show_message(text, false, wcx.cx);
+            }
+            return;
+        }
+        ops::start(kind, paths, Some(target), wcx.read.id(), wcx.cx);
+    }
+}

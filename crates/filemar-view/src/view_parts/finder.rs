@@ -1,0 +1,220 @@
+//! The list panel of the game views (fps, plat): type part of a name and the matching items of the shown folder are
+//! listed (`Source::Items`), or the favorite and recent folders (`Source::Places`); Up/Down, Page Up/Down and the wheel
+//! move through the hits, Enter or a click chooses one. The view owns what choosing does and the panel's frame.
+
+use crate::core::{IndexStamp, ListCore};
+use crate::view_cx::ViewRead;
+use filemar_fs::listing::ItemIx;
+use filemar_fs::path::Place;
+use filemar_ui_base::geom::{Rect, v2};
+use filemar_ui_base::keys::Key;
+use filemar_ui_base::text::{Align, Painter, Size};
+use filemar_ui_base::theme::mix;
+use gpui::{Keystroke, Rgba};
+use std::borrow::Cow;
+use std::path::{Path, PathBuf};
+
+/// What the panel lists.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    /// The shown folder's items whose name holds the query.
+    Items,
+    /// The favorite and recent folders whose path holds the query.
+    Places,
+}
+
+/// A hit; an item's index means what it meant at the last fill.
+pub enum Found {
+    Item(ItemIx),
+    Place(PathBuf),
+}
+
+/// The look of the panel's rows (the view's theme).
+pub struct FinderStyle {
+    /// Height of a row.
+    pub row: f32,
+    /// Rows shown at once (a page).
+    pub rows: usize,
+    /// Most items listed.
+    pub max: usize,
+    pub radius: f32,
+    /// Mixed with the accent for the cursor's row.
+    pub solid: Rgba,
+}
+
+/// What a key did in the panel ([`Finder::key`]).
+pub enum FinderKey {
+    /// Esc: the panel closes.
+    Close,
+    /// Enter: the cursor's hit is chosen.
+    Choose,
+    /// The cursor moved or the query changed (the hits are filled again).
+    Changed,
+    /// A key that types nothing: left alone.
+    Ignored,
+}
+
+pub struct Finder {
+    source: Source,
+    query: String,
+    hits: Vec<Found>,
+    stamp: IndexStamp,
+    cursor: usize,
+    top: usize,
+}
+
+impl Finder {
+    pub fn new(source: Source) -> Self {
+        Finder { source, query: String::new(), hits: Vec::new(), stamp: IndexStamp::default(), cursor: 0, top: 0 }
+    }
+
+    pub fn source(&self) -> Source {
+        self.source
+    }
+
+    /// Lets the item hits go once item indices mean other items (a refresh, another folder).
+    pub fn drop_stale(&mut self, core: &ListCore) {
+        if !core.content().accepts(self.stamp) {
+            self.stamp = core.content().index_stamp();
+            self.hits.retain(|h| matches!(h, Found::Place(_)));
+            (self.cursor, self.top) = (0, 0);
+        }
+        // In range while the stamp fits; skipped rather than painted should that ever break.
+        self.hits.retain(|h| !matches!(h, Found::Item(i) if !core.listing().contains(*i)));
+    }
+
+    /// Fills the hits for the query, the cursor on the first.
+    pub fn fill(&mut self, vcx: &ViewRead<'_>, style: &FinderStyle, cx: &gpui::App) {
+        let core = vcx.core;
+        let q = self.query.to_lowercase();
+        self.hits.clear();
+        (self.cursor, self.top, self.stamp) = (0, 0, core.content().index_stamp());
+        match self.source {
+            Source::Items => {
+                for &i in core.shown().view() {
+                    if self.hits.len() >= style.max {
+                        break;
+                    }
+                    if q.is_empty() || core.listing().lower(i).contains(&q) {
+                        self.hits.push(Found::Item(i));
+                    }
+                }
+            }
+            Source::Places => {
+                let host = vcx.host();
+                let favorites = host.settings(cx).favorites.iter().filter(|x| !x.is_file()).map(|x| x.path());
+                let recent = host.session(cx).recent_folders.iter();
+                for path in favorites.chain(recent) {
+                    let p = PathBuf::from(path);
+                    let known = self.hits.iter().any(|h| matches!(h, Found::Place(x) if *x == p));
+                    if !known && (q.is_empty() || path.to_lowercase().contains(&q)) {
+                        self.hits.push(Found::Place(p));
+                    }
+                }
+            }
+        }
+    }
+
+    /// A key while the panel is open (without Ctrl or Alt): moves the cursor, or types into the query and fills
+    /// the hits again.
+    pub fn key(&mut self, ks: &Keystroke, vcx: &ViewRead<'_>, style: &FinderStyle, cx: &gpui::App) -> FinderKey {
+        let n = self.hits.len();
+        match Key::of(ks) {
+            Some(Key::Escape) => return FinderKey::Close,
+            Some(Key::Enter) => return FinderKey::Choose,
+            Some(Key::ArrowUp) => self.cursor = self.cursor.saturating_sub(1),
+            Some(Key::ArrowDown) => self.cursor = (self.cursor + 1).min(n.saturating_sub(1)),
+            Some(Key::PageUp) => self.cursor = self.cursor.saturating_sub(style.rows),
+            Some(Key::PageDown) => self.cursor = (self.cursor + style.rows).min(n.saturating_sub(1)),
+            Some(Key::Backspace) => {
+                self.query.pop();
+                self.fill(vcx, style, cx);
+            }
+            _ => {
+                let Some(text) = ks.key_char.as_deref().filter(|t| !t.chars().any(char::is_control)) else {
+                    return FinderKey::Ignored;
+                };
+                self.query.push_str(text);
+                self.fill(vcx, style, cx);
+            }
+        }
+        self.keep_cursor_shown(style);
+        FinderKey::Changed
+    }
+
+    /// The first row shown follows the cursor.
+    pub fn keep_cursor_shown(&mut self, style: &FinderStyle) {
+        if self.cursor < self.top {
+            self.top = self.cursor;
+        } else if self.cursor >= self.top + style.rows {
+            self.top = self.cursor + 1 - style.rows;
+        }
+    }
+
+    /// The wheel moves the rows shown by `lines`.
+    pub fn scroll(&mut self, lines: f32, style: &FinderStyle) {
+        let max = self.hits.len().saturating_sub(style.rows);
+        let step = (-lines).round() as isize;
+        self.top = (self.top as isize + step).clamp(0, max as isize) as usize;
+    }
+
+    /// The hit of row `row` (`None`: the cursor's), an item as it is now: `None` without such a row, `Some(None)`
+    /// for an item removed meanwhile.
+    pub fn hit(&mut self, core: &ListCore, row: Option<usize>) -> Option<Option<Found>> {
+        self.drop_stale(core);
+        Some(match self.hits.get(row.unwrap_or(self.cursor))? {
+            Found::Item(i) => core.content().resolve(self.stamp.at(*i)).map(Found::Item),
+            Found::Place(p) => Some(Found::Place(p.clone())),
+        })
+    }
+
+    /// Paints the query and the rows shown into the panel `r` (colors `text`, `dim`), `no_matches` without hits;
+    /// returns each row's rectangle and number.
+    pub fn paint(
+        &self,
+        vcx: &ViewRead<'_>,
+        pt: &mut Painter,
+        r: Rect,
+        (text, dim): (Rgba, Rgba),
+        style: &FinderStyle,
+        (type_to_filter, no_matches): (&str, &str),
+    ) -> Vec<(Rect, usize)> {
+        let mut y = r.top() + style.row * 1.6;
+        let query = if self.query.is_empty() { type_to_filter.to_owned() } else { format!("{}▏", self.query) };
+        let color = if self.query.is_empty() { dim } else { text };
+        pt.text(v2(r.left() + 12.0, y), Align::Left, &query, Size::Body, color);
+        y += style.row;
+        let mut rows = Vec::new();
+        let hover = mix(vcx.core.palette().accent, style.solid, 0.45);
+        for (k, hit) in self.hits.iter().enumerate().skip(self.top).take(style.rows) {
+            let row = Rect::from_min_size(v2(r.left() + 6.0, y - style.row / 2.0), v2(r.width() - 12.0, style.row));
+            if k == self.cursor {
+                pt.rect(row, style.radius, hover);
+            }
+            let (name, detail) = match hit {
+                Found::Item(i) => (vcx.display_name(*i).to_owned(), String::new()),
+                Found::Place(p) => (place_name(p).into_owned(), p.to_string_lossy().into_owned()),
+            };
+            let (line, _) = pt.name_line_in(&name, Size::Body, text, row.width() * 0.45);
+            pt.line(&line, row.left() + 6.0, y, Size::Body);
+            if !detail.is_empty() {
+                let (line, _) = pt.name_line_in(&detail, Size::Small, dim, row.width() * 0.5);
+                pt.line(&line, row.right() - 6.0 - f32::from(line.width()), y, Size::Small);
+            }
+            rows.push((row, k));
+            y += style.row;
+        }
+        if self.hits.is_empty() {
+            pt.text(v2(r.center().x, y), Align::Center, no_matches, Size::Body, dim);
+        }
+        rows
+    }
+}
+
+/// A folder's name as the panels show it ("This PC" for the root of all drives).
+pub fn place_name(path: &Path) -> Cow<'_, str> {
+    if Place::is_this_pc_path(path) {
+        return Cow::Borrowed(filemar_i18n::t("common.this_pc"));
+    }
+    path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy())
+}

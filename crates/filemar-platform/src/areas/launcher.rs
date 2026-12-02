@@ -1,0 +1,48 @@
+use crate::types::{AppInfo, AppsFor, FolderProgram, LaunchRequest, ParentWindow, Started};
+use filemar_fs::path::LocalPath;
+use std::io;
+use std::path::{Path, PathBuf};
+
+/// Opening files and starting programs ([`crate::Platform::launcher`]).
+pub trait Launcher: Send + Sync {
+    /// Opens a file with its default application (or a folder in the system file manager).
+    fn open(&self, path: &LocalPath, parent: ParentWindow) -> io::Result<()>;
+    /// Opens the web address `url` (`https://…`) in the default browser.
+    fn open_url(&self, url: &str) -> io::Result<()>;
+    /// Applications that can open `file`, also a file on a server (it opens as a local copy). Empty where the
+    /// system offers its own chooser ([`crate::Capabilities::open_with_dialog`]).
+    fn apps_for(&self, file: AppsFor<'_>) -> Vec<AppInfo>;
+    /// File managers, terminals and editors found on this computer that can open a folder (blocking: call from a
+    /// worker).
+    fn folder_programs(&self) -> Vec<FolderProgram>;
+    /// Opens `path` with `app`, or shows the system's "Open with" dialog when `app` is `None`.
+    fn open_with(&self, path: &LocalPath, app: Option<&AppInfo>, parent: ParentWindow) -> io::Result<()>;
+    /// Starting programs and files with other rights (Windows: administrator, another user); `None` where the
+    /// system cannot, and [`LaunchRequest`]s with another [`crate::RunAs`] than `Normal` fail there.
+    fn elevation(&self) -> Option<&dyn Elevation>;
+    /// Runs the command-line tool of `request` without a window and returns its standard output (blocking: workers
+    /// only). Fails when the program cannot start or exits with an error; only [`crate::RunAs::Normal`].
+    fn capture(&self, request: &LaunchRequest) -> io::Result<Vec<u8>>;
+    /// A command-line program (`rsync`) in the `PATH` or, on Windows, where its usual builds install it.
+    fn find_program(&self, name: &str) -> Option<PathBuf>;
+    /// Makes `command` start without a console window (Windows); nothing elsewhere.
+    fn hide_console(&self, _command: &mut std::process::Command) {}
+    /// How the rsync build at `program` writes local paths (Cygwin's `/cygdrive/c/…`, MSYS2's `/c/…` on Windows).
+    fn rsync_path_style(&self, _program: &Path) -> filemar_core::cloud::PathStyle {
+        filemar_core::cloud::PathStyle::Native
+    }
+    /// Starts the program of `request` without waiting for it; [`Started::Declined`] when the user declined the
+    /// system's prompt.
+    fn launch(&self, request: &LaunchRequest) -> io::Result<Started>;
+    /// Opens the system's terminal in `dir` (Windows Terminal or PowerShell; the desktop's terminal emulator).
+    /// Blocking only briefly (spawns): call it from a worker.
+    fn open_terminal(&self, dir: &LocalPath) -> io::Result<()>;
+    /// The process runs with administrator rights.
+    fn is_elevated(&self) -> bool;
+}
+
+/// Opening a file with administrator rights ([`Launcher::elevation`]).
+pub trait Elevation: Send + Sync {
+    /// Starts `path` with administrator rights (Windows: the system's "runas" verb on the file).
+    fn run_as_admin(&self, path: &LocalPath, parent: ParentWindow) -> io::Result<()>;
+}

@@ -1,0 +1,275 @@
+//! The desktop's thumbnailers (freedesktop `*.thumbnailer` files: ffmpegthumbnailer for videos, glycin for images,
+//! gsf-office, …) and writing their results into the shared thumbnail cache, so filemar, Nautilus, Dolphin and
+//! the file pickers all use the same thumbnails (Thumbnail Managing Standard).
+
+use super::desktop_entry::{self, ExecArg};
+use super::mime::MimeDb;
+use super::thumbnailer_sandbox as sandbox;
+use super::xdg;
+use std::collections::HashMap;
+use std::ffi::OsString;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant, UNIX_EPOCH};
+
+/// A thumbnailer that runs longer than this is stopped (a broken or huge file must not block a worker).
+const TIMEOUT: Duration = Duration::from_secs(15);
+/// How often a running thumbnailer is checked on kernels without pidfd (before 5.3); otherwise its end wakes the
+/// waiting worker at once.
+const FALLBACK_POLL: Duration = Duration::from_millis(15);
+
+/// Thumbnailer command lines (`Exec=`) per MIME type.
+struct Thumbnailers {
+    by_mime: HashMap<String, String>,
+}
+
+fn thumbnailers() -> &'static Thumbnailers {
+    static ALL: OnceLock<Thumbnailers> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let mut by_mime = HashMap::new();
+        // The user's own folder first: its entries win over the system's.
+        let dirs = std::iter::once(xdg::data_home()).chain(xdg::data_dirs());
+        for dir in dirs {
+            let Ok(entries) = std::fs::read_dir(dir.join("thumbnailers")) else { continue };
+            for entry in entries.flatten() {
+                if entry.path().extension().is_some_and(|e| e == "thumbnailer")
+                    && let Ok(text) = std::fs::read_to_string(entry.path())
+                {
+                    add_entry(&text, &mut by_mime);
+                }
+            }
+        }
+        Thumbnailers { by_mime }
+    })
+}
+
+/// Adds the MIME types of one `.thumbnailer` file whose program is installed (types already known stay). Only the
+/// `[Thumbnailer Entry]` group counts; keys may have spaces around `=`, and values have their string escapes undone.
+fn add_entry(text: &str, by_mime: &mut HashMap<String, String>) {
+    let (mut exec, mut try_exec, mut types) = (None, None, None);
+    let mut in_group = false;
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('[') {
+            in_group = line == "[Thumbnailer Entry]";
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=').filter(|_| in_group) else { continue };
+        let value = value.trim();
+        match key.trim() {
+            "Exec" => exec = Some(desktop_entry::unescape(value)),
+            "TryExec" => try_exec = Some(desktop_entry::unescape(value)),
+            "MimeType" => types = Some(value),
+            _ => {}
+        }
+    }
+    let (Some(exec), Some(types)) = (exec, types) else { return };
+    let program = try_exec.or_else(|| desktop_entry::split_exec(&exec).into_iter().next()).unwrap_or_default();
+    if !installed(&program) {
+        return;
+    }
+    for mime in types.split(';').map(str::trim).filter(|m| !m.is_empty()) {
+        by_mime.entry(mime.to_owned()).or_insert_with(|| exec.clone());
+    }
+}
+
+fn installed(program: &str) -> bool {
+    if program.contains('/') {
+        return Path::new(program).is_file();
+    }
+    std::env::var_os("PATH").is_some_and(|paths| std::env::split_paths(&paths).any(|d| d.join(program).is_file()))
+}
+
+/// Cache folder for a request of `size` px: the smallest standard size that is big enough.
+fn cache_folder(size: u32) -> (&'static str, u32) {
+    const SIZES: [(&str, u32); 4] = [("normal", 128), ("large", 256), ("x-large", 512), ("xx-large", 1024)];
+    SIZES.into_iter().find(|&(_, px)| px >= size).unwrap_or(SIZES[3])
+}
+
+/// Creates the thumbnail of `path` with the desktop's thumbnailer for its type and stores it in the shared cache
+/// (`root`/<size folder>/<md5>.png). Returns the stored file, or `None` when there is no thumbnailer, it failed
+/// or took too long (failures are remembered in `root`/fail/, as the standard asks).
+pub(super) fn create(root: &Path, path: &Path, size: u32) -> Option<PathBuf> {
+    // Never thumbnail the thumbnail cache itself.
+    if path.starts_with(root) {
+        return None;
+    }
+    let db = MimeDb::get();
+    let name = path.file_name()?.to_string_lossy();
+    let mime = db.type_for_name(&name);
+    let all = thumbnailers();
+    let exec = all.by_mime.get(mime).or_else(|| db.parents(mime).into_iter().find_map(|p| all.by_mime.get(p)))?;
+    let meta = std::fs::metadata(path).ok()?;
+    let mtime = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs();
+    let uri = xdg::file_uri(path);
+    let file_name = super::thumb_cache::cache_name(path);
+    let fail = root.join("fail").join(concat!("filemar-", env!("CARGO_PKG_VERSION"))).join(&file_name);
+    // A failure counts for the file as it was then (its `Thumb::MTime`), like a thumbnail.
+    if std::fs::read(&fail).ok().and_then(|data| super::thumb_cache::stored_mtime(&data)) == Some(mtime) {
+        return None;
+    }
+    let (folder, px) = cache_folder(size);
+    let dir = root.join(folder);
+    create_private_dir(&dir).ok()?;
+    let target = dir.join(&file_name);
+    // The thumbnailer writes into a new folder of this run only (the only one it can write to in the sandbox);
+    // `store` reads the result and writes the cache file itself. Without that folder there is no thumbnail: the
+    // cache folder is never handed to a thumbnailer.
+    let scratch = run_dir()?;
+    // Ends in .png: some thumbnailers pick the output format from the extension.
+    let tmp = scratch.join(&file_name);
+    let ok = run(exec, path, &uri, &tmp, px) && store(&tmp, &target, &uri, mtime, meta.len(), px).is_some();
+    let _ = std::fs::remove_dir_all(&scratch);
+    if ok {
+        return Some(target);
+    }
+    if let Some(parent) = fail.parent()
+        && create_private_dir(parent).is_ok()
+    {
+        let _ = write_png(&fail, &image::RgbaImage::new(1, 1), &uri, mtime, meta.len());
+    }
+    None
+}
+
+/// Where one thumbnailer run writes: a new, empty folder in filemar's own temporary folder (runs on other workers
+/// get folders of their own, so one thumbnailer never sees or changes another's output).
+fn run_dir() -> Option<PathBuf> {
+    use std::os::unix::fs::DirBuilderExt;
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let base = crate::common::temp_dir::dir(&super::temp_folder::NativeTemp).ok()?.join("thumbnailer");
+    create_private_dir(&base).ok()?;
+    let dir = base.join(NEXT.fetch_add(1, Ordering::Relaxed).to_string());
+    // Not recursive: the folder must be new.
+    std::fs::DirBuilder::new().mode(0o700).create(&dir).ok()?;
+    Some(dir)
+}
+
+/// Runs a thumbnailer command line (`%i` path, `%u` URI, `%o` output, `%s` size) with a time limit, in the
+/// sandbox when the system has one. The line is split like a desktop entry's `Exec` (double quotes keep spaces).
+fn run(exec: &str, path: &Path, uri: &str, out: &Path, size: u32) -> bool {
+    let mut parts = desktop_entry::split_marked(exec).into_iter().map(|arg| expand(&arg, path, uri, out, size));
+    let Some(program) = parts.next() else { return false };
+    let mut command = match (sandbox::available(), out.parent()) {
+        (true, Some(out_dir)) => sandbox::command(&program, path, out_dir),
+        _ => Command::new(program),
+    };
+    // A group of its own: at the time limit the whole group is stopped, also the programs the thumbnailer started
+    // (a script running ffmpeg). In the sandbox that is bwrap, whose end ends everything inside it.
+    use std::os::unix::process::CommandExt as _;
+    command.process_group(0);
+    let child = command.args(parts).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+    let Ok(mut child) = child else { return false };
+    if !exits_within(&mut child, TIMEOUT) {
+        kill_group(&mut child);
+        return false;
+    }
+    child.wait().is_ok_and(|status| status.success()) && out.is_file()
+}
+
+/// Stops `child` and every process of its group (the child leads the group, `process_group(0)`).
+fn kill_group(child: &mut Child) {
+    use rustix::process::{Pid, Signal, kill_process_group};
+    // The child is not reaped yet, so its id (and the group's) cannot belong to another process.
+    let _ = kill_process_group(Pid::from_child(child), Signal::KILL);
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+/// Waits until `child` ends or `limit` passes and returns whether it ended. The child's pidfd becomes readable
+/// when it ends, so the wait is one `poll` that wakes at once – no sleeping in steps that would delay every
+/// thumbnail.
+fn exits_within(child: &mut Child, limit: Duration) -> bool {
+    use rustix::event::{PollFd, PollFlags, Timespec, poll};
+    use rustix::process::{Pid, PidfdFlags, pidfd_open};
+    let deadline = Instant::now() + limit;
+    if let Ok(fd) = pidfd_open(Pid::from_child(child), PidfdFlags::empty()) {
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            let Ok(timeout) = Timespec::try_from(left) else { break };
+            match poll(&mut [PollFd::new(&fd, PollFlags::IN)], Some(&timeout)) {
+                Ok(0) => return false,
+                Ok(_) => return true,
+                Err(rustix::io::Errno::INTR) => {}
+                Err(_) => break,
+            }
+        }
+    }
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => return true,
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(FALLBACK_POLL),
+            _ => return false,
+        }
+    }
+}
+
+/// One argument with its field codes replaced, built from bytes (paths go in whole, never split at spaces, and a
+/// name that is no UTF-8 stays as it is). A code inside a quoted command string (`sh -c "convert %i %o"`) expands
+/// shell-quoted, so a file name cannot add commands.
+fn expand(arg: &ExecArg, path: &Path, uri: &str, out: &Path, size: u32) -> OsString {
+    let mut bytes: Vec<u8> = Vec::with_capacity(arg.text.len());
+    let mut chars = arg.text.char_indices();
+    while let Some((at, c)) = chars.next() {
+        if c != '%' {
+            let mut buf = [0; 4];
+            bytes.extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
+            continue;
+        }
+        let size_text;
+        let value: &[u8] = match chars.next().map(|(_, code)| code) {
+            Some('i') => path.as_os_str().as_bytes(),
+            Some('u') => uri.as_bytes(),
+            Some('o') => out.as_os_str().as_bytes(),
+            Some('s') => {
+                size_text = size.to_string();
+                size_text.as_bytes()
+            }
+            Some('%') => {
+                bytes.push(b'%');
+                continue;
+            }
+            _ => continue,
+        };
+        if arg.quoted_codes.contains(&at) {
+            desktop_entry::shell_quote(&mut bytes, value);
+        } else {
+            bytes.extend_from_slice(value);
+        }
+    }
+    OsString::from_vec(bytes)
+}
+
+/// Reads the thumbnailer's output, scales it to the cache size and writes it with the standard's tags
+/// (written to a temporary file and renamed, so readers never see half a file).
+fn store(output: &Path, target: &Path, uri: &str, mtime: u64, len: u64, px: u32) -> Option<()> {
+    // The content decides the format (a thumbnailer may write JPEG into a .png name).
+    let img = image::ImageReader::open(output).ok()?.with_guessed_format().ok()?.decode().ok()?;
+    let img = if img.width() > px || img.height() > px { img.thumbnail(px, px) } else { img };
+    let part = target.with_extension("png.part");
+    write_png(&part, &img.into_rgba8(), uri, mtime, len).ok()?;
+    std::fs::rename(&part, target).ok()
+}
+
+fn write_png(path: &Path, img: &image::RgbaImage, uri: &str, mtime: u64, len: u64) -> std::io::Result<()> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let file = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(path)?;
+    let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), img.width(), img.height());
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let text = [("Thumb::URI", uri.to_owned()), ("Thumb::MTime", mtime.to_string()), ("Thumb::Size", len.to_string())];
+    for (key, value) in text {
+        encoder.add_text_chunk(key.to_owned(), value).map_err(std::io::Error::other)?;
+    }
+    encoder.add_text_chunk("Software".to_owned(), "filemar".to_owned()).map_err(std::io::Error::other)?;
+    let mut writer = encoder.write_header().map_err(std::io::Error::other)?;
+    writer.write_image_data(img.as_raw()).map_err(std::io::Error::other)?;
+    writer.finish().map_err(std::io::Error::other)
+}
+
+/// The cache folders are private to the user (0700), as the standard asks.
+fn create_private_dir(dir: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)
+}

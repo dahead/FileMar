@@ -1,0 +1,106 @@
+//! What a view may read of the list beyond its core ([`ListFacts`], a port): where items lie, their names and marks,
+//! the search box's filter, the read's state and messages. The list implements it (`ListInfo`
+//! borrows the parts it reads for one call); a view reads it through its [`super::view_cx::ViewCx`] only.
+
+use super::core::{BuiltStamp, ListCore};
+use super::rows::RowFacts;
+use super::view_host::{ItemAt, LocalItem};
+use filemar_core::folder_colors::Rgb;
+use filemar_core::tags::TagMask;
+use filemar_core::view_sections::ViewSections;
+use filemar_fs::compare::CompareMark;
+use filemar_fs::listing::{FileItem, ItemIx, ItemVec};
+use filemar_platform::{DiskSpace, PlaceIcon};
+use filemar_ui_base::geom::Rect;
+use filemar_ui_base::text::Painter;
+use gpui::Rgba;
+use std::path::PathBuf;
+
+/// The list's facts beside the core, read-only; `core` is the core of the same list. The rows' cells read theirs
+/// through [`RowFacts`].
+pub trait ListFacts: RowFacts {
+    /// The name shown for `item`: a drive's label in This PC, else its name.
+    fn display_name<'c>(&'c self, core: &'c ListCore, item: ItemIx) -> &'c str;
+
+    /// Full path of item `i`: search hits lie in subfolders, the items of the trash and of tag and compare views
+    /// elsewhere.
+    fn item_path(&self, core: &ListCore, i: ItemIx) -> PathBuf;
+
+    /// Where item `i` lies, without building its path (for the icon cache).
+    fn item_at<'c>(&'c self, core: &'c ListCore, i: ItemIx) -> ItemAt<'c>;
+
+    /// Item `i` as a file on this computer, for its own icon or thumbnail; `None` on a server, inside an archive and
+    /// in This PC.
+    fn local_item<'c>(&'c self, core: &'c ListCore, i: ItemIx) -> Option<LocalItem<'c>>;
+
+    /// The place an item is (drive, user folder), which picks its icon.
+    fn place(&self, core: &ListCore, item: ItemIx) -> Option<PlaceIcon>;
+
+    /// A network drive of This PC that does not answer.
+    fn is_unreachable(&self, item: ItemIx) -> bool;
+
+    /// Opacity of an item: hidden, cut, unreachable and (while comparing) unchanged items are faded.
+    fn fade(&self, core: &ListCore, item: ItemIx, it: &FileItem) -> f32;
+
+    fn is_cut(&self, item: ItemIx) -> bool;
+
+    /// The compare marks, while their item indices still mean the shown items.
+    fn compare_marks(&self, core: &ListCore) -> Option<&ItemVec<CompareMark>>;
+
+    fn folder_color(&self, core: &ListCore, item: ItemIx) -> Option<Rgb>;
+
+    /// The tags of `item` as bits by tag list position (0: none or not read yet).
+    fn tag_mask(&self, item: ItemIx) -> TagMask;
+
+    /// Colors of the tag list positions.
+    fn tag_colors(&self) -> &[Rgba];
+
+    /// Per item: its duplicate group's index + 1, 0 for unique files.
+    fn duplicate_marks(&self, core: &ListCore) -> ItemVec<u64>;
+
+    /// Whether the size of folder `item` was calculated.
+    fn folder_size_known(&self, item: ItemIx) -> bool;
+
+    /// Number of folders whose size is known.
+    fn sized_count(&self) -> usize;
+
+    /// The search box filters the shown items (its text in the folder scope, or a quick filter).
+    fn is_filtered(&self) -> bool;
+
+    /// The search box's text while it filters the folder (it may be blank).
+    fn filter_text(&self) -> Option<&str>;
+
+    /// A quick filter chip is on.
+    fn has_quick_filter(&self) -> bool;
+
+    /// Search results are shown instead of the folder's items.
+    fn in_search(&self) -> bool;
+
+    /// The items are being read, or will be when the list is shown; a running saved search counts too.
+    fn is_loading(&self, core: &ListCore) -> bool;
+
+    /// What a view built once from the items stands for (the index stamp and a running search's growth).
+    fn built_stamp(&self, core: &ListCore) -> BuiltStamp;
+
+    /// The folder could not be read.
+    fn has_error(&self) -> bool;
+
+    /// The status bar's message, if it is an error.
+    fn error_message(&self) -> Option<&str>;
+
+    /// Space on the shown folder's drive, if known.
+    fn disk(&self) -> Option<DiskSpace>;
+
+    /// What type-ahead collected while it is being typed.
+    fn type_ahead(&self) -> Option<&str>;
+
+    /// The text the views' search marks look for and whether it is a prefix: what type-ahead collects while it is
+    /// typed, else the filter's text.
+    fn find_query(&self) -> Option<(&str, bool)>;
+
+    /// The views' sections of the list's look (`ViewLook`): a view reads its own with its `Section`.
+    fn look_sections(&self) -> &ViewSections;
+
+    /// Paints why the list shows nothing (empty folder, no search results, an error) at the top of `clip`.
+    fn empty_message(&self, core: &ListCore, painter: &mut Painter, clip: Rect);
+}

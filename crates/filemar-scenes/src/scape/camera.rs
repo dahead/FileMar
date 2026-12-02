@@ -1,0 +1,153 @@
+//! The landscape view's first-person camera (a position and two angles), its moves, and flights: time-based,
+//! interruptible ease-out moves to a target pose (a new flight starts where the camera is, so it never jumps), and
+//! travels that follow a way on the ground (the FSN view's ride along a wire).
+
+use super::math::{Vec3, along, vec3};
+use std::f32::consts::{PI, TAU};
+
+/// Vertical field of view (radians).
+pub const FOV_Y: f32 = 1.0;
+/// Closest distance drawn (world units); geometry nearer than this is clipped away.
+pub(crate) const NEAR: f32 = 0.1;
+/// The eye stays this high above the ground.
+pub(crate) const MIN_EYE_HEIGHT: f32 = 0.6;
+/// The steepest the camera looks up or down (radians).
+pub(crate) const MAX_PITCH: f32 = 1.5;
+
+/// Where the camera is and where it looks: yaw 0 looks along -Z, a positive yaw turns right, a positive pitch
+/// looks up.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Camera {
+    pub pos: Vec3,
+    pub yaw: f32,
+    pub pitch: f32,
+}
+
+impl Camera {
+    pub fn forward(&self) -> Vec3 {
+        let (sy, cy) = self.yaw.sin_cos();
+        let (sp, cp) = self.pitch.sin_cos();
+        vec3(sy * cp, sp, -cy * cp)
+    }
+
+    /// Forward along the ground (walking ignores the pitch).
+    pub fn flat_forward(&self) -> Vec3 {
+        let (sy, cy) = self.yaw.sin_cos();
+        vec3(sy, 0.0, -cy)
+    }
+
+    pub fn right(&self) -> Vec3 {
+        let (sy, cy) = self.yaw.sin_cos();
+        vec3(cy, 0.0, sy)
+    }
+
+    pub fn up(&self) -> Vec3 {
+        self.right().cross(self.forward())
+    }
+
+    /// This pose turned by `d_yaw` and `d_pitch` (the pitch kept short of straight up and down).
+    pub fn turned(self, d_yaw: f32, d_pitch: f32) -> Camera {
+        let yaw = (self.yaw + d_yaw).rem_euclid(TAU);
+        Camera { yaw, pitch: (self.pitch + d_pitch).clamp(-MAX_PITCH, MAX_PITCH), ..self }
+    }
+
+    /// This pose moved by `delta` (never below the lowest eye height).
+    pub fn moved(self, delta: Vec3) -> Camera {
+        let mut pos = self.pos + delta;
+        pos.y = pos.y.max(MIN_EYE_HEIGHT);
+        Camera { pos, ..self }
+    }
+
+    /// The pose a fraction `t` (0..=1) of the way from `self` to `to` (the shorter way round for the yaw).
+    pub fn lerp(&self, to: &Camera, t: f32) -> Camera {
+        Camera {
+            pos: self.pos.lerp(to.pos, t),
+            yaw: (self.yaw + shortest_angle(self.yaw, to.yaw) * t).rem_euclid(TAU),
+            pitch: self.pitch + (to.pitch - self.pitch) * t,
+        }
+    }
+}
+
+fn shortest_angle(from: f32, to: f32) -> f32 {
+    (to - from + PI).rem_euclid(TAU) - PI
+}
+
+/// A move of the camera to `to`, started at time `start` (seconds) from `from`.
+#[derive(Clone, Copy, Debug)]
+pub struct Flight {
+    from: Camera,
+    to: Camera,
+    start: f64,
+    duration: f32,
+}
+
+impl Flight {
+    /// A flight from `from` to `to` lasting `duration` seconds (0: arrives at once).
+    pub fn new(from: Camera, to: Camera, start: f64, duration: f32) -> Flight {
+        Flight { from, to, start, duration }
+    }
+
+    pub fn target(&self) -> &Camera {
+        &self.to
+    }
+
+    /// The same flight heading for `to` instead: from where it is at `now`, arriving when it would have.
+    pub fn retarget(&self, to: Camera, now: f64) -> Flight {
+        let (from, _) = self.at(now);
+        let left = (self.start + f64::from(self.duration) - now).max(0.0) as f32;
+        Flight { from, to, start: now, duration: left }
+    }
+
+    /// The pose at time `now` and whether the flight has arrived.
+    pub fn at(&self, now: f64) -> (Camera, bool) {
+        if self.duration <= 0.0 {
+            return (self.to, true);
+        }
+        let t = ((now - self.start) as f32 / self.duration).clamp(0.0, 1.0);
+        if t >= 1.0 {
+            return (self.to, true);
+        }
+        // Ease-out (cubic): fast start, gentle arrival.
+        let eased = 1.0 - (1.0 - t).powi(3);
+        (self.from.lerp(&self.to, eased), false)
+    }
+}
+
+/// A ride of the camera along a way on the ground to `to`: it follows the way's bends at the height and distance
+/// from the way it ends at, starting where the camera was (that gap closes on the way), speeding up and slowing
+/// down like a ride.
+#[derive(Clone, Debug)]
+pub struct Travel {
+    way: Vec<Vec3>,
+    from: Camera,
+    to: Camera,
+    start: f64,
+    duration: f32,
+}
+
+impl Travel {
+    /// A ride from `from` along `way` (at least two points, the last where `to` looks at) lasting `duration`
+    /// seconds (0: arrives at once).
+    pub fn new(from: Camera, to: Camera, way: Vec<Vec3>, start: f64, duration: f32) -> Travel {
+        Travel { way, from, to, start, duration }
+    }
+
+    /// The pose at time `now` and whether the ride has arrived.
+    pub fn at(&self, now: f64) -> (Camera, bool) {
+        let (Some(&first), Some(&last)) = (self.way.first(), self.way.last()) else { return (self.to, true) };
+        if self.duration <= 0.0 {
+            return (self.to, true);
+        }
+        let t = ((now - self.start) as f32 / self.duration).clamp(0.0, 1.0);
+        if t >= 1.0 {
+            return (self.to, true);
+        }
+        let k = t * t * (3.0 - 2.0 * t);
+        let offset = self.to.pos - last;
+        let gap = self.from.pos - (first + offset);
+        let mut camera = self.from.lerp(&self.to, k);
+        camera.pos = along(&self.way, k) + offset + gap * (1.0 - k);
+        camera.pos.y = camera.pos.y.max(MIN_EYE_HEIGHT);
+        (camera, false)
+    }
+}

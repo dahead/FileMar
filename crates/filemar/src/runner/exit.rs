@@ -1,0 +1,326 @@
+//! Quitting: asks first while file operations run ("Quit when finished" / "Cancel and quit"), restarting with
+//! administrator rights or into a downloaded update (both save the whole session first), and what happens at the
+//! exit itself: the session and settings are written, the tray icon goes, the other processes are told.
+
+use super::peers::Peers;
+use super::state::{self, Runner};
+use crate::app::Root;
+use crate::shared::Shared;
+use crate::window_list::Windows;
+use crate::windows;
+use gpui::{App, BorrowAppContext as _, WindowHandle};
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+/// How often "Quit when finished" looks whether the file operations are done.
+const EXIT_POLL: Duration = Duration::from_millis(250);
+/// How long "Cancel and quit" waits for the cancelled operations to clean up (remove a partly written target).
+const CANCEL_WAIT: Duration = Duration::from_secs(3);
+
+/// Quits – unless file operations run: then window `from` (or the most recent one) asks what to do.
+pub(super) fn try_exit(from: Option<WindowHandle<Root>>, cx: &mut App) {
+    let running = crate::ops::Operations::get(cx).tasks().active_count();
+    if running == 0 {
+        quit(cx);
+        return;
+    }
+    super::tray::show_hidden(cx);
+    let recent =
+        || Windows::get(cx).focus_order.last().and_then(|id| Windows::get(cx).handle_of(id)).and_then(windows::root);
+    let Some(handle) = from.or_else(recent) else {
+        quit(cx);
+        return;
+    };
+    cx.defer(move |cx| {
+        let _ = handle.update(cx, |root, window, cx| root.request_exit(window, cx));
+        windows::open::activate(handle, cx);
+    });
+}
+
+/// Cancels every file operation and quits once they have stopped: a cancelled copy removes its partly written
+/// target on its own thread, which must not be cut off by the end of the process. Waits at most [`CANCEL_WAIT`]
+/// (an operation stuck in a network call must not keep the process alive).
+pub(super) fn cancel_and_quit(cx: &mut App) {
+    cx.update_global::<crate::ops::Operations, _>(|ops, _| ops.cancel_all());
+    let until = std::time::Instant::now() + CANCEL_WAIT;
+    cx.spawn(async move |cx| {
+        loop {
+            let done = cx.update(|cx| crate::ops::Operations::get(cx).tasks().active_count() == 0);
+            if done || std::time::Instant::now() >= until {
+                cx.update(quit);
+                return;
+            }
+            cx.background_executor().timer(EXIT_POLL / 5).await;
+        }
+    })
+    .detach();
+}
+
+/// The process ends when its last window is gone (merged into another process' window) and none waits in the tray –
+/// once the other process has the tabs (if they come back, they open here again), and after the file operations:
+/// a copy cut off by the exit would leave a truncated file under its final name.
+pub(super) fn last_window_gone(cx: &mut App) {
+    let waiting = Runner::try_get(cx).is_some_and(|r| r.has_hidden() || r.peers().is_some_and(Peers::is_giving));
+    if !cx.windows().is_empty() || waiting {
+        return;
+    }
+    if crate::ops::Operations::get(cx).tasks().active_count() > 0 {
+        exit_when_done(cx);
+    } else {
+        quit(cx);
+    }
+}
+
+/// Quits as soon as no file operation runs any more. An operation that waits for the user (paused, held, a conflict)
+/// never ends on its own: without any window (the last one went to another process) one opens with its card.
+pub(super) fn exit_when_done(cx: &mut App) {
+    let Some(runner) = Runner::try_get_mut(cx) else {
+        return quit(cx);
+    };
+    if runner.begin_exit_when_done() {
+        return;
+    }
+    cx.spawn(async move |cx| {
+        loop {
+            let (done, stalled) = cx.update(|cx| {
+                let ops = crate::ops::Operations::get(cx);
+                (ops.tasks().active_count() == 0, ops.tasks().stalled())
+            });
+            if done {
+                cx.update(quit);
+                return;
+            }
+            if stalled {
+                cx.update(ask_in_window);
+            }
+            cx.background_executor().timer(EXIT_POLL).await;
+        }
+    })
+    .detach();
+}
+
+/// No window is left to decide about operations that wait for the user: a window opens with their cards.
+fn ask_in_window(cx: &mut App) {
+    let hidden = Runner::try_get(cx).is_some_and(Runner::has_hidden);
+    if !cx.windows().is_empty() || hidden {
+        return;
+    }
+    windows::open_bundle(super::outside::home_bundle(), None, None, cx);
+    cx.defer(|cx| cx.update_global::<crate::ops::Operations, _>(|ops, _| ops.want_stalled_cards()));
+}
+
+/// Quits the process; the session is written by [`exiting`].
+pub(super) fn quit(cx: &mut App) {
+    cx.quit();
+}
+
+/// The exit itself (GPUI's quit observer): the session with every window and the settings are written, the tray
+/// icon goes, the other filemar processes are told. A watchdog ends a hanging exit (`trace`).
+pub(super) fn exiting(cx: &mut App) {
+    let watch = filemar_ui_base::trace::ExitWatch::start();
+    windows::session::collect(state::hidden_sessions(cx), cx);
+    Shared::finish(cx);
+    watch.step("session and settings saved");
+    let (tray, peers) = match Runner::try_get_mut(cx) {
+        Some(r) => (r.take_tray(), r.take_peers()),
+        None => (None, None),
+    };
+    drop(tray);
+    if let Some(peers) = peers {
+        peers.leave(Shared::get(cx).config_dir());
+        watch.step("other filemar processes told");
+    }
+    filemar_platform::temp::remove();
+    watch.step("temporary files removed");
+}
+
+/// The session with every window (open and in the tray), for a new process that reads it as soon as this one has
+/// quit. A process that does not own the session hands over its windows in a file of its own instead, so the
+/// owner's `session.json` stays.
+enum Handoff {
+    Session(Box<filemar_core::session::Session>, PathBuf),
+    Windows(Vec<filemar_core::session::WindowSession>, PathBuf),
+}
+
+impl Handoff {
+    /// Collects every window's state now. Runs deferred (see [`restart_elevated`]), so no window is in the middle
+    /// of an update and every one can be read.
+    fn collect(cx: &mut App) -> Handoff {
+        windows::session::collect(state::hidden_sessions(cx), cx);
+        let shared = Shared::get(cx);
+        if shared.is_separate() {
+            let path = filemar_core::session::Session::handoff_path(shared.config_dir(), std::process::id());
+            return Handoff::Windows(shared.session().windows.clone(), path);
+        }
+        Handoff::Session(Box::new(shared.session().clone()), shared.config_dir().to_path_buf())
+    }
+
+    /// Writes it (on a worker: never on the UI thread).
+    fn write(&self) -> std::io::Result<()> {
+        match self {
+            Handoff::Session(session, dir) => session.save(dir),
+            Handoff::Windows(windows, path) => filemar_core::store::save(path, windows),
+        }
+    }
+}
+
+/// Removes the windows handed to a restart that did not happen (no file: nothing to do).
+fn remove_handoff(config_dir: &std::path::Path) {
+    let _ = std::fs::remove_file(filemar_core::session::Session::handoff_path(config_dir, std::process::id()));
+}
+
+/// The switches of the restarted process: it waits for this one (named by its process id) to quit.
+fn restart_args() -> [String; 2] {
+    let pid = format!("{}={}", filemar_core::launch::FROM_PID_SWITCH, std::process::id());
+    [filemar_platform::RESTART_SWITCH.to_owned(), pid]
+}
+
+/// Starts filemar again with administrator rights (the new process waits for this one to quit, then restores the
+/// saved windows and tabs) and quits; stays when the user declines the prompt. Called from a window, it runs
+/// after the window's update, so the session gets that window's state too.
+pub(super) fn restart_elevated(cx: &mut App) {
+    cx.defer(restart_elevated_now);
+}
+
+fn restart_elevated_now(cx: &mut App) {
+    let handoff = Handoff::collect(cx);
+    // `None`: the worker could not start (the user was told) or died; nothing happens.
+    filemar_ui_base::worker::run_app(
+        cx,
+        "restart",
+        move || handoff.write(),
+        |result, cx| match result {
+            Some(Ok(())) => launch_elevated(cx),
+            Some(Err(e)) => filemar_ui_base::notice::error(filemar_i18n::tf!("app.not_restarted_open_tabs", e)),
+            None => {}
+        },
+    );
+}
+
+/// The session is written: starts the new process with administrator rights and quits.
+fn launch_elevated(cx: &mut App) {
+    let Ok(exe) = std::env::current_exe() else { return };
+    let shared = Shared::get(cx);
+    // In the program's own folder.
+    let request = filemar_platform::LaunchRequest {
+        program: exe.clone().into_os_string(),
+        args: restart_args().map(Into::into).into(),
+        dir: exe.parent().map(filemar_fs::path::LocalPath::from_system),
+        run_as: filemar_platform::RunAs::Admin,
+    };
+    match filemar_platform::current().launcher().launch(&request) {
+        Ok(filemar_platform::Started::Running) => quit(cx),
+        Ok(filemar_platform::Started::Declined) => remove_handoff(shared.config_dir()),
+        Err(e) => {
+            remove_handoff(shared.config_dir());
+            filemar_ui_base::notice::error(filemar_i18n::tf!("app.cannot_restart_administrator_rights", e));
+        }
+    }
+}
+
+/// Puts the downloaded update in place of the program, starts it (it waits for this process to quit, then restores
+/// the saved windows and tabs) and quits. On failure the old program stays and the settings' about page says why. Runs
+/// deferred like [`restart_elevated`].
+pub(super) fn install_update(cx: &mut App) {
+    cx.defer(install_update_now);
+}
+
+fn install_update_now(cx: &mut App) {
+    use filemar_core::update;
+    if Runner::try_get(cx).is_some_and(Runner::installing) {
+        return;
+    }
+    let Some((exe, new_exe)) = Shared::get(cx).update().ready() else { return };
+    // Until the new program runs or the installation failed: a second request is ignored.
+    set_installing(true, cx);
+    let handoff = Handoff::collect(cx);
+    let (old, new) = (exe.clone(), new_exe.clone());
+    // The session and the program file are written on a worker, never on the UI thread.
+    let work = move || {
+        handoff.write().map_err(|e| filemar_i18n::tf!("app.cannot_save_open_tabs", e))?;
+        update::swap(&old, &new).map_err(|e| filemar_i18n::tf!("app.cannot_replace_program", e))
+    };
+    filemar_ui_base::worker::run_app(cx, "update-install", work, move |result, cx| match result {
+        Some(Ok(())) => start_update(exe, new_exe, cx),
+        failed => {
+            set_installing(false, cx);
+            remove_handoff(Shared::get(cx).config_dir());
+            let text = failed
+                .and_then(Result::err)
+                .unwrap_or_else(|| filemar_i18n::t("app.update_install_stopped").to_owned());
+            Shared::get(cx).update().install_failed(text);
+        }
+    });
+}
+
+/// An update is being installed (`on`) or not any more.
+fn set_installing(on: bool, cx: &mut App) {
+    if let Some(runner) = Runner::try_get_mut(cx) {
+        runner.set_installing(on);
+    }
+}
+
+/// The session is written and the new program is in place: starts it and waits for it to run.
+fn start_update(exe: PathBuf, new_exe: PathBuf, cx: &mut App) {
+    use filemar_core::update;
+    let marker = update::started_marker(&exe);
+    let _ = std::fs::remove_file(&marker);
+    let spawned = std::process::Command::new(&exe).args(restart_args()).env(update::START_MARKER_ENV, &marker).spawn();
+    match spawned {
+        Ok(child) => await_start(child, exe, new_exe, cx),
+        Err(e) => {
+            set_installing(false, cx);
+            let _ = update::rollback(&exe, &new_exe);
+            remove_handoff(Shared::get(cx).config_dir());
+            Shared::get(cx).update().install_failed(filemar_i18n::tf!("app.cannot_start_new_version", e));
+        }
+    }
+}
+
+/// How long the new program has to confirm that it runs (it does so first thing, before it waits for this one).
+const START_WAIT: Duration = Duration::from_secs(15);
+
+/// Quits once the new program confirms that it runs. When it ends first (a library it needs is missing, it fails
+/// at once) or stays silent, the update is rolled back and this process stays, with the reason on the settings'
+/// updates page.
+/// The waiting (file checks) runs on a worker thread.
+fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, cx: &mut App) {
+    use filemar_core::update;
+    set_installing(true, cx);
+    let work = move || -> Option<String> {
+        let (marker, old) = (update::started_marker(&exe), update::sibling(&exe, ".old"));
+        let until = Instant::now() + START_WAIT;
+        let failure = loop {
+            // The marker, or a new program that already cleaned up after itself.
+            if marker.exists() || !old.exists() {
+                break None;
+            }
+            match child.try_wait() {
+                Ok(Some(status)) => break Some(status.to_string()),
+                Err(e) => break Some(e.to_string()),
+                Ok(None) if Instant::now() >= until => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break Some(filemar_i18n::t("app.new_version_no_answer").to_owned());
+                }
+                Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+            }
+        };
+        if failure.is_some() {
+            let _ = update::rollback(&exe, &new_exe);
+        }
+        // Removed here, never by the new program: its cleanup could take it away before this loop sees it.
+        let _ = std::fs::remove_file(&marker);
+        failure
+    };
+    filemar_ui_base::worker::run_app(cx, "update-start", work, |failure, cx| match failure.flatten() {
+        None => quit(cx),
+        Some(reason) => {
+            set_installing(false, cx);
+            remove_handoff(Shared::get(cx).config_dir());
+            let message = filemar_i18n::tf!("app.new_version_did_not_start", reason);
+            Shared::get(cx).update().install_failed(message);
+            cx.refresh_windows();
+        }
+    });
+}
