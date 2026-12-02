@@ -161,10 +161,41 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - An 23 Stellen wird das Ergebnis von `let _ = worker::start(…)` verworfen. Schlägt das Starten fehl, merkt man es nicht.
 - Icons und Thumbnails nutzen dagegen schon einen Pool, das ist gut.
 
+**Stand:** erledigt.
+
+- Jeder Thread-Start hat eine Folge. Nutzeraktionen, Scans der Views und die Suche starten über `worker::spawn`
+  (Meldung an den Nutzer). Scheitert der Start, endet „liest …“: Die View zeigt ihren leeren Zustand, die Suche
+  gilt als beendet. Hintergrundarbeit startet über `worker::detach` (nur ins Log). `let _ =` vor einem Thread-Start
+  gibt es nicht mehr. Der Reaper des Remote-Hubs gilt erst als gestartet, wenn er läuft, sonst folgt beim nächsten
+  Verbinden ein neuer Versuch.
+- Die Arbeit beim Navigieren (`list-folder`, `disk-space`, `watch-stat`, `folder-sizes`) läuft in `worker::Lanes`,
+  einer Spur pro Laufwerk (`DriveKey`). Pro Spur läuft höchstens ein Thread, und höchstens eine Aufgabe wartet. Ein
+  hängendes Laufwerk bindet also nur seine eigene Spur. Ein Lesevorgang, der länger als `list.drive_timeout_secs`
+  (nur in `settings.toml`, Default 30 s) still bleibt, zeigt „Das Laufwerk antwortet nicht“.
+- `trace` zählt die Worker-Threads pro Name. Mit `FILEMAR_TRACE` stehen die laufenden Threads und die Spitze beim
+  Beenden im Trace.
+
 ### 13. Viel verstreuter globaler Zustand
 
 - Sprache und Datumsformat (`RwLock` in `filemar-fs/src/listing/datetime.rs:243`), View-Registry, Remote-Hub mit Reaper-Thread, Archiv-Cache, `SYSTEM_ACCENT` (nur einmal setzbar) und rund 16 GPUI-Globals.
 - Das erschwert Tests und lässt die Initialisierungsreihenfolge implizit wichtig werden.
+
+**Stand:** erledigt. Ziel war nicht „keine Globals“, sondern ein benannter Besitzer, genau ein Setter und ein Grund
+für jeden globalen Zustand.
+
+- Das Datumsformat liegt in `ui-base::format` und wird mit der Sprache von `apply_locale` gesetzt. Die Views lesen
+  es über `ViewCx::date_format`. Die Sprache selbst bleibt prozessweit, wie bei gettext.
+- Die View-Registry hat kein `OnceLock` mehr: `ViewSlots` kennt seine Registry, die App liest ihre `static VIEWS`.
+- Der System-Akzent ist das GPUI-Global `SystemAccent` und wird bei jedem Lesen neu gesetzt.
+- Der Remote-Hub wird mit `filemar_remote::install(HubConfig)` gebaut (Agent, Listener, Log), der Reaper startet
+  dort.
+- Die prozessweiten Caches haben eine Grenze und einen Grund im Kommentar. `REAL_FOLDERS` ist durch
+  `list.max_learned_folders` begrenzt (nur in `settings.toml`, Default 4096), die ältesten Einträge gehen zuerst.
+- `startup::install` setzt allen prozessweiten Zustand und die GPUI-Globals der App. Was dort nicht entsteht, wird
+  bei Bedarf angelegt (`default_global` oder das `ensure` seines Moduls) oder mit `try_global` gelesen. Jeder
+  `static` mit Zustand sagt in einer Zeile, wer ihn setzt und warum er global ist.
+- Bewusst offen: Die Monospace-Familie wird erst beim ersten Zeichnen bestimmt, weil das Lesen der Schriftliste den
+  Start verlangsamen würde.
 
 ### 14. Copy & Paste zwischen `filemar-view-fps` und `filemar-view-plat`
 
