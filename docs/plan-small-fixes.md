@@ -2,10 +2,9 @@
 
 Status: **final**. Die Entscheidungen vom 2026-12-02 sind eingearbeitet.
 
-Dieser Plan behandelt die Punkte, die das Review vom 2026-12-02 als „Kleiner“ einstuft: Seiteneffekte in `Drop`,
+Dieser Plan behandelt die kleineren Punkte aus dem Code-Review vom 2026-12-02: Seiteneffekte in `Drop`,
 verschwiegene Lesefehler, uneinheitliches Poisoning, `Box::leak` und die 64er-Grenze der Views sowie einige
-Kleinigkeiten (Passwörter, verschlüsselte SSH-Keys, Punkttypen in `scape`, Kopie-Literale). Die Schichtverletzung aus
-derselben Liste ist schon behoben.
+Kleinigkeiten (Passwörter, verschlüsselte SSH-Keys, Punkttypen in `scape`, Kopie-Literale).
 
 Rahmen für alle Schritte:
 
@@ -211,7 +210,7 @@ in einer eigenen Liste.
 K1 → K2 → K3 → K4 → K5 → K6a → K6b → K7 → K8 → K9 → K10. Die Schritte hängen nicht voneinander ab. Die Reihenfolge
 geht vom kleinsten zum größten Eingriff, die zwei Schritte mit neuen UI-Texten (K6b, K8) liegen hinten.
 
-Nach dem letzten Schritt: Im Review den Abschnitt „Kleiner“ mit **Stand** ergänzen und diesen Plan löschen.
+Nach dem letzten Schritt wird dieser Plan gelöscht.
 
 ## Entscheidungen
 

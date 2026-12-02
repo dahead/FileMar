@@ -176,19 +176,6 @@ für jeden globalen Zustand.
 - In `hud`, `panels` und `theme` stehen jeweils 20 bis 47 identische Zeilen.
 - Vorschlag: ein gemeinsames HUD- und Panel-Kit für beide Spiel-Views.
 
-## Kleiner
-
-- **Schichtverletzung:** Das generische View-Framework importiert view-spezifische Typen (`scenes::plat::Measured`, `scenes::scape::FileClass` und `Tree`). **Stand:** behoben. `filemar-scenes` ist aufgelöst: Ordnerbaum und Dateiklassen liegen in `filemar_fs::tree`, das Messen vor dem Papierkorb in `filemar_fs::transfer`, jedes übrige Modell im `model` seiner View-Crate.
-- **Seiteneffekte in `Drop`:** `Upload::drop` löscht übers Netz, der Windows-`Stream` leert die Pipe in `Drop`, und `ExitWatch` beendet den Prozess nach 4 s mit `exit(0)`, was einen erzwungenen Abbruch verschleiert.
-- **Verschwiegene Lesefehler:** `LocalFs::list` verwirft fehlerhafte Einträge über `filter_map(Result::ok)`. Bei Kopie, Suche und Ordnergröße fehlen unlesbare Einträge ohne Meldung. Beim Verschieben ist das sicher, weil nur Kopiertes gelöscht wird.
-- **Uneinheitliches Poisoning:** meist `unwrap_or_else(into_inner)`, aber `.lock().unwrap()` in `linux/mime.rs` und `windows/tray.rs`.
-- **Interning per `Box::leak`:** in `ModeId::intern` und `registry::empty_of`. `ViewSlots.left` ist eine `u64`-Bitmaske und begrenzt damit auf 64 Views.
-- **Kleinigkeiten:**
-  - Remote-Passwörter liegen als einfacher `String` im globalen Hub.
-  - Verschlüsselte SSH-Keys werden stillschweigend übersprungen.
-  - Es gibt zwei Punkttypen (`P2 = [f32; 2]` neben `V2`), und `pp()` ist fünfmal in `scape` kopiert.
-  - Deutsche und englische Literale („copy of“, „kopie von“) stehen direkt in der Domänenlogik (`compare/files/keep.rs`).
-
 ## Was gut gemacht ist
 
 - **Sichere Archiv-Entpackung:** Zip-Slip wird abgefangen, nichts wird durch Links geschrieben, Links entstehen zuletzt, `create_new` mit Temp-Datei und Umbenennen.
