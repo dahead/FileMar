@@ -2,8 +2,8 @@
 //! downloaded package. Downloading itself is the platform's job (`System::download`); file sources (shares) are
 //! read with `std::fs`.
 //!
-//! Every release publishes one manifest per target (`filemar-update-<os>-<arch>.json`, written by
-//! `scripts/deploy.*`) listing its packages: `zip` (Windows), `tarball` and `appimage` (Linux), each with size and
+//! Every release publishes one manifest per target (`filemar-update-<os>-<arch>.json`)
+//! listing its packages: `zip` (Windows), `tarball` and `appimage` (Linux), each with size and
 //! SHA-256 of the package and of the program file inside it. Package addresses are relative to the manifest. The
 //! manifest names its target too, and a manifest of another target is refused: a validly signed manifest of another
 //! architecture would install a program that cannot run here.

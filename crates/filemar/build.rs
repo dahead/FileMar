@@ -82,7 +82,7 @@ fn git(args: &[&str]) -> Option<String> {
 }
 
 /// Icon and version info; the file version carries the build number as its fourth part (Explorer → Properties →
-/// Details), the product version stays the release version (`deploy.ps1` reads it).
+/// Details), the product version stays the release version.
 #[cfg(windows)]
 fn windows_resources(number: Option<u64>) {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {

@@ -1,5 +1,5 @@
 # Public keys of filemar's releases, one per line as in an OpenSSH .pub file (ssh-ed25519 ...). They are compiled
 # into filemar; an update whose manifest is not signed with one of them is refused. Without a key here, this
 # build takes no updates at all. The key: ssh-keygen -t ed25519 -C "filemar releases" -f ~/.ssh/filemar-release;
-# scripts/publish.py signs each manifest with it (ssh-keygen -Y sign -n filemar-update).
+# each manifest is signed with it (ssh-keygen -Y sign -n filemar-update).
 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHgTvXOLLTIsdgnZ/2E/bVDToS+NFO+PQdjhqY4Rvy0m filemar releases

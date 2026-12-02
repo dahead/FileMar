@@ -24,10 +24,9 @@ Useful env vars at run time: `FILEMAR_CONFIG_DIR=<dir>` (separate config/session
 touching the real session), `FILEMAR_TRACE=<file>` (start/exit timing). `FILEMAR_BUILD` overrides the build
 number stamped by `crates/filemar/build.rs` (otherwise taken from git).
 
-Release scripts (bash + PowerShell twins in `scripts/`): `build.sh` (profile `release`, thin LTO, into `publish/`;
-`--dist` = fat-LTO public build that bumps the patch version in `[workspace.package]`), `deploy.sh` (packages into
-`dist/`), `publish.py` (Codeberg release / share, signs the update manifest via `signing.py`), `release.sh`,
-`clean.sh`. Do not run version-bumping or publishing scripts unless asked.
+Profiles: `release` (thin LTO) for own builds, `dist` (fat LTO, one codegen unit, slow) for public releases. The
+version lives in `[workspace.package]` of the root `Cargo.toml`. Update manifests must be signed with the key in
+`assets/update-key.pub` (`ssh-keygen -Y sign -n filemar-update`), otherwise filemar refuses the update.
 
 ## Architecture
 
@@ -58,8 +57,8 @@ Cargo workspace, all crates in `crates/` (`members = ["crates/*"]`); `3rdparty/`
   `dialogs/`, `ops/`, `update/`, …).
 
 GPUI is Zed's UI framework, vendored as the fork "maynard" in `3rdparty/GPUI/maynard/`. **Never edit that copy by
-hand**: changes are made and committed in the separate maynard repo (default `../maynard`), then copied over with
-`scripts/sync-maynard.sh [--rev <commit>]`. The first build compiles GPUI (minutes, several GB in `target/`).
+hand**: changes are made and committed in the separate maynard repo (`../maynard`), then copied over unchanged. The first build
+compiles GPUI (minutes, several GB in `target/`).
 
 ## Conventions
 

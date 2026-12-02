@@ -30,7 +30,7 @@ filemar-view-space = { path = "crates/filemar-view-space" }
 filemar-view-library = { path = "crates/filemar-view-library" }
 filemar-view-calendar = { path = "crates/filemar-view-calendar" }
 # GPUI (Zed's UI framework) as maynard, filemar's fork with Zed's history: its crates are copied unchanged into
-# 3rdparty/GPUI/maynard by scripts/sync-maynard.sh from a maynard commit; changes are made in maynard, then copied.
+# 3rdparty/GPUI/maynard from a maynard commit; changes are made in maynard, then copied.
 gpui = { path = "3rdparty/GPUI/maynard/crates/gpui", default-features = false, features = ["wayland", "x11"] }
 gpui_platform = { path = "3rdparty/GPUI/maynard/crates/gpui_platform", default-features = false, features = ["wayland", "x11"] }
 mimalloc = "0.1"
@@ -57,7 +57,7 @@ panic = "unwind"
 strip = true
 debug = false
 
-# Public releases only (`build.sh --dist`, `build.ps1 -Dist`, `deploy`, `release.sh`): whole-program fat LTO in one
+# Public releases only (`cargo build --profile dist`): whole-program fat LTO in one
 # codegen unit – the fastest binary, built on one core.
 [profile.dist]
 inherits = "release"
