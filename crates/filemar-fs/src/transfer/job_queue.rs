@@ -49,7 +49,7 @@ pub enum JobKind {
 
 impl JobKind {
     /// Whether a job of this kind on `drives` waits for other jobs on its drives (see the module rules).
-    pub fn queues(self, drives: &[String]) -> bool {
+    pub fn queues(self, drives: &[DriveKey]) -> bool {
         match self {
             JobKind::Copy
             | JobKind::Delete
@@ -85,23 +85,26 @@ pub fn small_totals(paths: &[LocalPath], control: &Control) -> Result<Option<(u6
     Ok(Some((t.bytes, t.items)))
 }
 
+/// A drive as the queue tells drives apart: jobs with an equal key use the same drive. Only [`drive_key`] makes one.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct DriveKey(String);
+
 /// The drive `path` is on: the server's key for a server path, the longest of `mounts` (mount points of drives and
-/// network locations) the path is under, else its root. `case` decides how mount points compare; keys of one
-/// drive are equal strings.
-pub(crate) fn drive_key(path: &Path, mounts: &[PathBuf], case: PathCase) -> String {
+/// network locations) the path is under, else its root. `case` decides how mount points compare.
+pub(crate) fn drive_key(path: &Path, mounts: &[PathBuf], case: PathCase) -> DriveKey {
     if let Some(remote) = RemotePath::parse(path) {
-        return remote.server.key();
+        return DriveKey(remote.server.key());
     }
     let longest = mounts.iter().filter(|m| case.is_under(path, m)).max_by_key(|m| m.as_os_str().len());
-    match longest {
+    DriveKey(match longest {
         Some(mount) => case.path_key(mount),
         None => case.path_key(&root_of(path)),
-    }
+    })
 }
 
 /// The drives of `paths`, each once, in the order first met.
-pub fn drives<'a>(paths: impl IntoIterator<Item = &'a Path>, mounts: &[PathBuf], case: PathCase) -> Vec<String> {
-    let mut found: Vec<String> = Vec::new();
+pub fn drives<'a>(paths: impl IntoIterator<Item = &'a Path>, mounts: &[PathBuf], case: PathCase) -> Vec<DriveKey> {
+    let mut found: Vec<DriveKey> = Vec::new();
     for path in paths {
         let key = drive_key(path, mounts, case);
         if !found.contains(&key) {
@@ -147,7 +150,7 @@ pub enum QueueState {
 #[derive(Clone, Copy, Debug)]
 pub struct QueueEntry<'a> {
     pub state: QueueState,
-    pub drives: &'a [String],
+    pub drives: &'a [DriveKey],
 }
 
 /// What becomes of a waiting job.
@@ -164,11 +167,11 @@ pub enum Verdict {
 pub fn plan(entries: &[QueueEntry]) -> Vec<Option<Verdict>> {
     // The job each drive is busy with or promised to: running ones first, then waiting ones in order (first come,
     // first served).
-    let mut holders: Vec<(&str, usize)> = Vec::new();
+    let mut holders: Vec<(&DriveKey, usize)> = Vec::new();
     for (i, e) in entries.iter().enumerate() {
         if e.state == QueueState::Running {
             for d in e.drives {
-                if !holders.iter().any(|(h, _)| h == d) {
+                if !holders.iter().any(|&(h, _)| h == d) {
                     holders.push((d, i));
                 }
             }
@@ -179,14 +182,14 @@ pub fn plan(entries: &[QueueEntry]) -> Vec<Option<Verdict>> {
         if e.state != QueueState::Waiting {
             continue;
         }
-        let blocker = e.drives.iter().find_map(|d| holders.iter().find(|(h, _)| h == d).map(|&(_, j)| j));
+        let blocker = e.drives.iter().find_map(|d| holders.iter().find(|&&(h, _)| h == d).map(|&(_, j)| j));
         verdicts[i] = Some(match blocker {
             Some(j) => Verdict::Behind(j),
             None => Verdict::Start,
         });
         // Started or not, it is the job right before the next one on its drives.
         for d in e.drives {
-            match holders.iter_mut().find(|(h, _)| h == d) {
+            match holders.iter_mut().find(|(h, _)| *h == d) {
                 Some(holder) => holder.1 = i,
                 None => holders.push((d, i)),
             }

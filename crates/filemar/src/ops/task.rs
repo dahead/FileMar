@@ -11,6 +11,7 @@ use filemar_core::job::Job;
 use filemar_core::session::WindowId;
 use filemar_core::undo::UndoEntry;
 use filemar_fs::control::Control;
+use filemar_fs::transfer::DriveKey;
 use filemar_fs::transfer::{ConflictRequest, JobKind, OpOutcome, QueueState, Resolution};
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
@@ -25,7 +26,7 @@ pub(crate) struct Task {
     origin: Option<WindowId>,
     text: TaskText,
     /// The drives it uses (`filemar_fs::transfer::drive_key`).
-    drives: Vec<String>,
+    drives: Vec<DriveKey>,
     /// Not started yet: what starts it, and what it waits for.
     waiting: Option<Waiting>,
     control: Control,
@@ -51,7 +52,7 @@ impl Task {
         id: u64,
         origin: WindowId,
         text: TaskText,
-        drives: Vec<String>,
+        drives: Vec<DriveKey>,
         conflicts: Option<Receiver<ConflictRequest>>,
     ) -> Self {
         if let Some(result) = &text.compare {
@@ -90,7 +91,7 @@ impl Task {
         &self.text
     }
 
-    pub(crate) fn drives(&self) -> &[String] {
+    pub(crate) fn drives(&self) -> &[DriveKey] {
         &self.drives
     }
 
