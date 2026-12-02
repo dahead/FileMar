@@ -32,6 +32,7 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     let Start { mut settings, session, config_dir, separate, repaint } = start;
     let platform = filemar_platform::current();
     cx.set_global(keymap::Keymap::new(&settings.shortcuts));
+    cx.set_global(super::lanes::WorkerLanes::new());
     let discovery = Discovery::start(platform, config_dir.clone());
     crate::commands::set_platform();
     filemar_ui_base::format::apply_locale(&settings, discovery.system_language());

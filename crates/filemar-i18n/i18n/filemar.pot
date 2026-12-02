@@ -2275,6 +2275,9 @@ msgstr ""
 msgid "list.do_not_have_permission"
 msgstr ""
 
+msgid "list.drive_not_responding"
+msgstr ""
+
 msgid "list.duration"
 msgstr ""
 

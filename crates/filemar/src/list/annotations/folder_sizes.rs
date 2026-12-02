@@ -3,12 +3,14 @@
 //! size follows. Results for another folder (the list moved on) are dropped and stop the worker. A reload of the
 //! folder keeps the sizes (by name), and results that arrive after a reload or an unload find their folder by name.
 
+use crate::app_state::lanes::{SizesTask, WorkerLanes, log_failed};
 use crate::list::receive::Async;
 use crate::list::{Effects, FileList};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::ItemMeta;
 use filemar_fs::usage;
+use filemar_ui_base::worker::LaneJob;
 use filemar_view::core::ListingStamp;
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -20,7 +22,7 @@ impl FileList {
     }
 
     /// Starts computing the sizes of the shown folders.
-    pub(crate) fn calculate_folder_sizes(&mut self) {
+    pub(crate) fn calculate_folder_sizes(&mut self, cx: &gpui::App) {
         let dirs: Vec<(ItemIx, OsString, PathBuf)> = self
             .core
             .shown()
@@ -36,15 +38,19 @@ impl FileList {
         self.annotations.facts_mut().start_sizes(control.clone());
         let (tx, wake, stamp, reader) =
             (self.link.tx(), self.link.wake(), self.listing_stamp(), filemar_platform::current().dir_reader());
-        filemar_ui_base::worker::detach("folder-sizes", move || {
+        // One run per drive: a newer one stops the running one before it waits for the drive.
+        let lane = WorkerLanes::drive(self.core.folder(), cx);
+        let stop = control.clone();
+        let job: LaneJob = Box::new(move || {
             for (item, name, path) in dirs {
-                let Ok(size) = usage::folder_sizes(&path, reader.as_ref(), &control, &mut |_| {}) else { return };
+                let Ok(size) = usage::folder_sizes(&path, reader.as_ref(), &stop, &mut |_| {}) else { return };
                 if tx.send(Async::FolderSize(FolderSize { stamp, item, name, bytes: size.bytes })).is_err() {
                     return;
                 }
                 wake();
             }
         });
+        log_failed("folder-sizes", WorkerLanes::get(cx).sizes.submit(lane, SizesTask { control, job }));
     }
 
     /// A folder size arrived from the worker. The item index is only trusted while the indices still mean the same

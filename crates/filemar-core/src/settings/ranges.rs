@@ -31,6 +31,40 @@ impl From<ScrollLines> for u32 {
     }
 }
 
+/// How long a folder read may go without an answer before the list says the drive does not respond, in seconds
+/// (1–600).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "u32", into = "u32")]
+pub struct DriveTimeout(u32);
+
+impl DriveTimeout {
+    pub fn new(secs: u32) -> Self {
+        DriveTimeout(secs.clamp(1, 600))
+    }
+
+    pub fn get(self) -> std::time::Duration {
+        std::time::Duration::from_secs(u64::from(self.0))
+    }
+}
+
+impl Default for DriveTimeout {
+    fn default() -> Self {
+        DriveTimeout(30)
+    }
+}
+
+impl From<u32> for DriveTimeout {
+    fn from(secs: u32) -> Self {
+        Self::new(secs)
+    }
+}
+
+impl From<DriveTimeout> for u32 {
+    fn from(secs: DriveTimeout) -> Self {
+        secs.0
+    }
+}
+
 /// The most folders named like archives (`backup.zip/`) the folder readers remember as real folders (64–1,000,000);
 /// the ones learned longest ago are forgotten first and checked again on the next visit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

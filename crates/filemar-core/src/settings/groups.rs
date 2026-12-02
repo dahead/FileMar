@@ -76,6 +76,8 @@ pub struct ListPrefs {
     pub tags: Option<Vec<crate::tags::TagDef>>,
     /// The bound of the folders named like archives remembered as real folders (only in the file, no dialog).
     pub max_learned_folders: LearnedFolders,
+    /// How long a folder read may stay silent before the list says the drive does not respond (only in the file).
+    pub drive_timeout_secs: DriveTimeout,
 }
 
 impl Default for ListPrefs {
@@ -98,6 +100,7 @@ impl Default for ListPrefs {
             folder_colors: FolderColors::default(),
             tags: None,
             max_learned_folders: LearnedFolders::default(),
+            drive_timeout_secs: DriveTimeout::default(),
         }
     }
 }

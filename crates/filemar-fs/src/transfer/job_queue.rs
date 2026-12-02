@@ -91,7 +91,7 @@ pub struct DriveKey(String);
 
 /// The drive `path` is on: the server's key for a server path, the longest of `mounts` (mount points of drives and
 /// network locations) the path is under, else its root. `case` decides how mount points compare.
-pub(crate) fn drive_key(path: &Path, mounts: &[PathBuf], case: PathCase) -> DriveKey {
+pub fn drive_key(path: &Path, mounts: &[PathBuf], case: PathCase) -> DriveKey {
     if let Some(remote) = RemotePath::parse(path) {
         return DriveKey(remote.server.key());
     }

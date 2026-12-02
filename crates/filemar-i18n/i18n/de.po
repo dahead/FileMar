@@ -2275,6 +2275,9 @@ msgstr "Abmessungen"
 msgid "list.do_not_have_permission"
 msgstr "Sie haben keine Berechtigung, diesen Ordner zu öffnen."
 
+msgid "list.drive_not_responding"
+msgstr "Das Laufwerk antwortet nicht"
+
 msgid "list.duration"
 msgstr "Dauer"
 

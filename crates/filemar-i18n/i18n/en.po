@@ -2275,6 +2275,9 @@ msgstr "Dimensions"
 msgid "list.do_not_have_permission"
 msgstr "You do not have permission to open this folder."
 
+msgid "list.drive_not_responding"
+msgstr "The drive is not responding"
+
 msgid "list.duration"
 msgstr "Duration"
 

@@ -388,7 +388,7 @@ fn model_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::Rename if l.selected_count() <= 1 => l.begin_rename(cx),
         Cmd::NewFolder => l.create_new(true),
         Cmd::NewTextDocument => l.create_new(false),
-        Cmd::CalculateFolderSizes => l.calculate_folder_sizes(),
+        Cmd::CalculateFolderSizes => l.calculate_folder_sizes(cx),
         Cmd::SaveFolderView => l.save_folder_view(cx),
         Cmd::ForgetFolderView => l.forget_folder_view(cx),
         _ => return,

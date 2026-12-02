@@ -7,6 +7,13 @@
 //! Every start has a consequence when the thread cannot start: a user's action goes through [`spawn`] (the user is
 //! told), background work the user would not miss through [`detach`] (logged). [`start`] and [`service`] are only
 //! for callers that need the `JoinHandle` or handle the error themselves; their result is never thrown away.
+//!
+//! Blocking work started on every navigation (reading a folder, free space, stats) goes through [`Lanes`]: one lane
+//! per drive, so a drive that hangs holds up only its own lane and no threads pile up behind it.
+
+mod lanes;
+
+pub use lanes::{LaneJob, LaneTask, Lanes};
 
 use futures::channel::oneshot;
 use gpui::{App, Context, Window};

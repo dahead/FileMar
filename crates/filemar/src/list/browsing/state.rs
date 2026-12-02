@@ -131,6 +131,11 @@ impl Browsing {
         self.unloaded.is_some()
     }
 
+    /// The running read got no answer from its drive within the patience it was given.
+    pub(in crate::list) fn not_responding(&self) -> bool {
+        self.loader.as_ref().is_some_and(Loader::not_responding)
+    }
+
     /// Why the folder could not be read.
     pub(in crate::list) fn error(&self) -> Option<&str> {
         self.error.as_deref()

@@ -47,8 +47,10 @@ pub(crate) fn start(windows: &[WindowSession], learned: LearnedFolders) {
                     waker();
                 }
             });
-            let loader =
-                Loader::start(crate::archive::place(folder.clone()), platform.dir_reader(), call, None, learned);
+            // Before the app's lanes exist: a thread of its own (at most two reads per start window).
+            let own = |job| filemar_ui_base::worker::start("list-folder", job).map(drop);
+            let place = crate::archive::place(folder.clone());
+            let loader = Loader::start(place, platform.dir_reader(), call, None, learned, own);
             prefetched.push(Prefetch { folder, loader, wake });
         }
     }

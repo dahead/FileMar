@@ -3,6 +3,7 @@
 //! folder in the background, replacing the items only when the new listing is complete.
 
 use super::state::{CoreStash, Snapshot};
+use crate::app_state::lanes::{StatSend, StatTask, WorkerLanes, log_failed};
 use crate::app_state::settings_store::SettingsStore;
 use crate::list::loader::Loader;
 use crate::list::receive::Async;
@@ -12,8 +13,9 @@ use crate::watch::{Changed, FolderWatch, Listener};
 use filemar_fs::listing::Change;
 use filemar_fs::path::Place;
 use filemar_ui_base::geom::V2;
+use filemar_ui_base::worker::LaneJob;
 use filemar_view::view_roles::ListChange;
-use gpui::Context;
+use gpui::{App, Context};
 use std::path::PathBuf;
 
 impl FileList {
@@ -86,7 +88,7 @@ impl FileList {
                     // Read ahead at start: what has arrived goes into the first frame.
                     self.receive(views, cx);
                 }
-                self.fetch_disk_space();
+                self.fetch_disk_space(cx);
             }
         }
         self.watch_folder(cx);
@@ -168,11 +170,11 @@ impl FileList {
         };
         let (reader, folder, send) =
             (filemar_platform::current().dir_reader(), self.core.folder().to_path_buf(), self.sender());
-        filemar_ui_base::worker::detach("watch-stat", move || {
-            let mut changes = Vec::with_capacity(names.len());
-            reader.stat_names(&folder, &names, &mut |name, meta| changes.push(Change { name: name.to_owned(), meta }));
-            send(Async::Changes(folder, changes));
-        });
+        let send: StatSend = Box::new(move |folder, changes| send(Async::Changes(folder, changes)));
+        // Per drive and folder: names that change while a stat waits for its drive are read with it.
+        let lane = (WorkerLanes::drive(&folder, cx), folder.clone());
+        let task = StatTask { folder, names, reader, sends: vec![(cx.entity_id(), send)] };
+        log_failed("watch-stat", WorkerLanes::get(cx).stat.submit(lane, task));
     }
 
     /// Merges watcher changes into the shown items: no re-read, no full sort; selection and scroll stay.
@@ -234,7 +236,7 @@ impl FileList {
 
     /// Starts reading the folder; `keep` leaves the current items on screen until the new listing is complete.
     /// Returns whether it took over a read started ahead at program start ([`crate::list::prefetch`]).
-    pub(in crate::list) fn start_loading(&mut self, keep: bool, cx: &gpui::App) -> bool {
+    pub(in crate::list) fn start_loading(&mut self, keep: bool, cx: &mut Context<Self>) -> bool {
         if keep && self.browsing.is_reading() && !self.browsing.is_reloading() {
             // A first load is still streaming: it will show the current state anyway.
             return false;
@@ -255,31 +257,47 @@ impl FileList {
             ),
         };
         let took = ahead.is_some();
-        let loader = ahead.unwrap_or_else(|| {
+        let list = &SettingsStore::read(cx).list;
+        let (learned, patience) = (list.max_learned_folders, list.drive_timeout_secs.get());
+        let mut loader = ahead.unwrap_or_else(|| {
             let reader = filemar_platform::current().dir_reader();
+            // One read at a time per drive and list: a drive that hangs gets no further threads.
+            let lane = (WorkerLanes::drive(self.core.folder(), cx), cx.entity_id());
+            let lanes = WorkerLanes::get(cx).list.clone();
             Loader::start(
                 self.core.place().clone(),
                 reader,
                 self.link.wake(),
                 keep.then_some((self.core.shown().sort(), self.core.shown().folders())),
-                SettingsStore::read(cx).list.max_learned_folders,
+                learned,
+                move |job| lanes.submit(lane, job),
             )
         });
+        loader.set_patience(patience);
         self.browsing.start(loader, keep);
+        // Paints the list once the patience is over: a read that is still silent then says its drive does not answer.
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(patience).await;
+            let _ = this.update(cx, |_, cx| cx.notify());
+        })
+        .detach();
         took
     }
 
     /// Free space of the folder's volume for the status bar (may block on network paths: worker thread).
-    fn fetch_disk_space(&self) {
+    fn fetch_disk_space(&self, cx: &App) {
         if self.place_kind().is_remote() {
             return; // servers do not tell (SFTP's statvfs is an OpenSSH extension; not worth a round trip)
         }
         let (platform, folder, send) = (filemar_platform::current(), self.core.folder().to_path_buf(), self.sender());
         // Only a folder on this computer lies on a volume the system can measure.
         let local = self.core.place().local_folder().cloned();
-        filemar_ui_base::worker::detach("disk-space", move || {
+        // The newest request of a drive wins: an older one waiting behind a slow answer is worthless.
+        let drive = WorkerLanes::drive(&folder, cx);
+        let job: LaneJob = Box::new(move || {
             let space = local.and_then(|local| platform.places().disk_space(&local));
             send(Async::Browsing(super::BrowsingMsg::Disk(folder, space)));
         });
+        log_failed("disk-space", WorkerLanes::get(cx).disk.submit(drive, job));
     }
 }

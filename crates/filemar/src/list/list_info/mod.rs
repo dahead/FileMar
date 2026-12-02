@@ -346,11 +346,13 @@ impl<'a> ListInfo<'a> {
 
     /// Paints why the list shows nothing (empty folder, no search results, an error) at the top of `clip`.
     pub(super) fn empty_message(&self, core: &ListCore, painter: &mut Painter, clip: Rect) {
-        // A running saved search counts as loading (the tab's spinner) but says "Searching" here.
-        if !core.shown().view().is_empty() || (self.is_loading(core) && !self.is_search_running()) {
+        // A running saved search counts as loading (the tab's spinner) but says "Searching" here; a read whose
+        // drive does not answer says so (replaced by the items should they come after all).
+        let silent = self.browsing.not_responding();
+        if !core.shown().view().is_empty() || (self.is_loading(core) && !self.is_search_running() && !silent) {
             return;
         }
-        let error = self.browsing.error();
+        let error = if silent { Some(t("list.drive_not_responding")) } else { self.browsing.error() };
         let text = match error {
             Some(e) => e,
             None if self.is_search_running() => t("list.searching"),

@@ -12,8 +12,11 @@ use filemar_fs::listing::{ATTR_DIRECTORY, Listing};
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_fs::path::{LocalPath, Place, PlaceKind};
 use filemar_i18n::t;
+use filemar_ui_base::worker::LaneJob;
+use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::time::{Duration, Instant};
 
 pub(super) use filemar_view::view_link::Wake;
 
@@ -48,22 +51,33 @@ pub(crate) struct Loader {
     /// A re-read's [`Msg::Note`]s in arrival order, held until its listing replaces the items on screen (their
     /// indices are the new listing's).
     held: Vec<ReadNote>,
+    /// When the read started, whether anything came yet, and how long it may stay silent before its drive counts
+    /// as not responding ([`Self::not_responding`]).
+    started: Instant,
+    heard: Cell<bool>,
+    patience: Option<Duration>,
 }
 
 impl Loader {
-    /// Starts reading `place`. With `sorted`, the result arrives as one [`Msg::Complete`] instead of batches.
-    /// `learned` bounds the folders named like archives the read remembers as real folders.
+    /// Starts reading `place`: `run` starts the read on its thread (the drive's lane, or a thread of its own). With
+    /// `sorted`, the result arrives as one [`Msg::Complete`] instead of batches. `learned` bounds the folders named
+    /// like archives the read remembers as real folders.
     pub(crate) fn start(
         place: Place,
         reader: Arc<dyn DirReader>,
         wake: Wake,
         sorted: Option<Sorting>,
         learned: LearnedFolders,
+        run: impl FnOnce(LaneJob) -> std::io::Result<()>,
     ) -> Loader {
         let (tx, rx) = channel();
         let control = Control::new();
         let stop = control.clone();
-        let spawned = filemar_ui_base::worker::start("list-folder", move || {
+        let spawned = run(Box::new(move || {
+            // Gone while it waited for its drive's lane.
+            if stop.is_cancelled() {
+                return;
+            }
             let place = match crate::archive::looks_archived(place.path()) {
                 true => {
                     // The disk tells archives from folders named like them: the kind is parsed again after that.
@@ -141,13 +155,27 @@ impl Loader {
             }
             let _ = tx.send(Msg::Done(result.map_err(|e| describe(&e))));
             wake();
-        });
+        }));
         if let Err(e) = spawned {
             let (tx, rx2) = channel();
             let _ = tx.send(Msg::Done(Err(filemar_i18n::tf!("list.cannot_start_reading_folder", e))));
-            return Loader { rx: rx2, control, held: Vec::new() };
+            return Loader::new(rx2, control);
         }
-        Loader { rx, control, held: Vec::new() }
+        Loader::new(rx, control)
+    }
+
+    fn new(rx: Receiver<Msg>, control: Control) -> Loader {
+        Loader { rx, control, held: Vec::new(), started: Instant::now(), heard: Cell::new(false), patience: None }
+    }
+
+    /// The read counts as not responding once it stayed silent for `patience`.
+    pub(crate) fn set_patience(&mut self, patience: Duration) {
+        self.patience = Some(patience);
+    }
+
+    /// Nothing came for longer than the patience given: the drive does not answer (a hanging network drive).
+    pub(crate) fn not_responding(&self) -> bool {
+        !self.heard.get() && self.patience.is_some_and(|p| self.started.elapsed() >= p)
     }
 
     /// Holds a re-read's note until its listing arrives ([`Self::take_held`]).
@@ -163,7 +191,10 @@ impl Loader {
     /// The next message, `None` if nothing is waiting.
     pub(crate) fn poll(&self) -> Option<Msg> {
         match self.rx.try_recv() {
-            Ok(msg) => Some(msg),
+            Ok(msg) => {
+                self.heard.set(true);
+                Some(msg)
+            }
             Err(TryRecvError::Empty) => None,
             Err(TryRecvError::Disconnected) => {
                 Some(Msg::Done(Err(t("list.reading_folder_stopped_unexpectedly").into())))
