@@ -2353,11 +2353,11 @@ dependencies = [
 name = "filemar-view-timeline"
 version = "0.1.13"
 dependencies = [
+ "chrono",
  "filemar-core",
  "filemar-fs",
  "filemar-i18n",
  "filemar-platform",
- "filemar-scenes",
  "filemar-ui-base",
  "filemar-view",
  "gpui",

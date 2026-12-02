@@ -1,20 +1,19 @@
-//! The timeline view of the list (`MODE`, towers in core `timeline::skyline`): the shown items as a
-//! skyline along one time axis (horizontal, oldest left, or vertical, oldest at the top, from the settings), one tower
-//! per unit of time that holds items, its segments one item each in its class's tint and as tall as the logarithm of
-//! its size (a folder: of its entry count), the axis labels on the ground below. Empty units take no room. The view
-//! scales itself: a folder comes in with the unit that tells its items apart best while the whole skyline still fits
-//! the view, its towers spread over the width; the wheel changes the pitch and goes on to the next finer or coarser
-//! unit at its ends (kept until the tab opens another folder, saved with a folder's view), keeping the skyline's
-//! length. Near the largest pitch the segments show their icon, name or thumbnail ([`detail`]); the hovered tower or
-//! axis label is summed up on a plaque on the ground ([`plaque`]); the watcher's changes grow, crumble and fly
-//! ([`live`]); Alt+hover and type-ahead light up their matches ([`spot`]). The scenery stands still ([`scenery`]):
-//! the sky goes from deep night on the oldest side to dawn on the newest, the coarser unit stands as faint
-//! silhouettes behind the towers, weekend days and night hours darken the ground, and files changed within the last
-//! day have a lit window. The dots of a jump and the fade of a cut tower have tooltips ([`tips`]); a far way to the
-//! keyboard's item or a label's range glides ([`glide`]). Items are the list's own, so selection, commands, context
-//! menu and drags work as in every view ([`input`] for mouse and keys, [`paint`], [`axis`] and [`fx`] for a frame,
-//! [`frame`] for where things lie on screen, [`zoom`] for the pitch, [`sync`] for the towers, [`scan`] for the
-//! folders' entry counts).
+//! The timeline view of the list (`MODE`, towers in the UI-free `model::skyline`): the shown items as a skyline along
+//! one time axis (horizontal, oldest left, or vertical, oldest at the top, from the settings), one tower per unit of
+//! time that holds items, its segments one item each in its class's tint and as tall as the logarithm of its size (a
+//! folder: of its entry count), the axis labels on the ground below. Empty units take no room. The view scales itself:
+//! a folder comes in with the unit that tells its items apart best while the whole skyline still fits the view, its
+//! towers spread over the width; the wheel changes the pitch and goes on to the next finer or coarser unit at its ends
+//! (kept until the tab opens another folder, saved with a folder's view), keeping the skyline's length. Near the
+//! largest pitch the segments show their icon, name or thumbnail ([`detail`]); the hovered tower or axis label is
+//! summed up on a plaque on the ground ([`plaque`]); the watcher's changes grow, crumble and fly ([`live`]); Alt+hover
+//! and type-ahead light up their matches ([`spot`]). The scenery stands still ([`scenery`]): the sky goes from deep
+//! night on the oldest side to dawn on the newest, the coarser unit stands as faint silhouettes behind the towers,
+//! weekend days and night hours darken the ground, and files changed within the last day have a lit window. The dots of
+//! a jump and the fade of a cut tower have tooltips ([`tips`]); a far way to the keyboard's item or a label's range
+//! glides ([`glide`]). Items are the list's own, so selection, commands, context menu and drags work as in every view
+//! ([`input`] for mouse and keys, [`paint`], [`axis`] and [`fx`] for a frame, [`frame`] for where things lie on screen,
+//! [`zoom`] for the pitch, [`sync`] for the towers, [`scan`] for the folders' entry counts).
 
 mod axis;
 mod detail;
@@ -24,6 +23,7 @@ mod glide;
 mod input;
 mod list_view;
 mod live;
+mod model;
 mod paint;
 mod plaque;
 mod scan;
@@ -39,13 +39,13 @@ use filemar_view::view_link::ViewId;
 use frame::{Frame, Hit, Stand};
 use zoom::Zoom;
 
+use crate::model::Skyline;
+use crate::model::{Shape, TimeUnit};
 use crate::theme as tm;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::SortKey;
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_fs::tree::Tree;
-use filemar_scenes::timeline::Skyline;
-use filemar_scenes::timeline::{Shape, TimeUnit};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_view::built::{Built, ViewStamp};
 use filemar_view::core::ListCore;

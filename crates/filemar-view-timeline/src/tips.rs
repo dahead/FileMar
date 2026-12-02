@@ -4,10 +4,10 @@
 //! text in the view.
 
 use super::{Hit, Timeline};
+use crate::model::{self, TimeUnit};
 use crate::theme as tm;
 use filemar_fs::listing::ItemIx;
 use filemar_i18n::{tf, tn};
-use filemar_scenes::timeline::{self, TimeUnit};
 use filemar_ui_base::format;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_view::view_cx::ViewRead;
@@ -91,8 +91,8 @@ impl Timeline {
                 else {
                     return String::new();
                 };
-                let n = timeline::count_units(
-                    timeline::next_unit(prev.start, self.scale.unit),
+                let n = model::count_units(
+                    model::next_unit(prev.start, self.scale.unit),
                     t.start - 1,
                     self.scale.unit,
                     usize::MAX,

@@ -19,7 +19,7 @@ fn start_of_day(date: NaiveDate) -> i64 {
 }
 
 /// Start of the unit holding `t`.
-pub fn floor(t: i64, unit: TimeUnit) -> i64 {
+pub(crate) fn floor(t: i64, unit: TimeUnit) -> i64 {
     let Some(at) = local(t) else { return t };
     let date = at.date_naive();
     match unit {
@@ -32,7 +32,7 @@ pub fn floor(t: i64, unit: TimeUnit) -> i64 {
 }
 
 /// Start of the unit after the one holding `t`.
-pub fn next(t: i64, unit: TimeUnit) -> i64 {
+pub(crate) fn next(t: i64, unit: TimeUnit) -> i64 {
     let Some(at) = local(t) else { return t + unit.seconds() as i64 };
     let date = at.date_naive();
     let start = match unit {
@@ -67,7 +67,7 @@ pub(crate) fn is_rest(start: i64, unit: TimeUnit) -> bool {
 }
 
 /// The number of units `first..=last` touches, counted up to `cap`.
-pub fn count(first: i64, last: i64, unit: TimeUnit, cap: usize) -> usize {
+pub(crate) fn count(first: i64, last: i64, unit: TimeUnit, cap: usize) -> usize {
     if last < first {
         return 0;
     }
@@ -88,7 +88,7 @@ pub fn count(first: i64, last: i64, unit: TimeUnit, cap: usize) -> usize {
 /// Writes the label of the unit starting at `start` into `out`: "2026", "March", "14", "15:00". A `major` label
 /// stands in the context row above a finer unit and names the whole unit: "March 2026", or a day in the user's
 /// date format.
-pub fn label(start: i64, unit: TimeUnit, major: bool, format: &DateFormat, out: &mut String) {
+pub(crate) fn label(start: i64, unit: TimeUnit, major: bool, format: &DateFormat, out: &mut String) {
     out.clear();
     let Some(at) = local(start) else { return };
     let month = format.month_name(at.month0() as usize);

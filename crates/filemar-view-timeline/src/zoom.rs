@@ -2,8 +2,8 @@
 //! commands' change of the pitch, which goes on to the next finer or coarser unit at its ends.
 
 use super::Timeline;
+use crate::model::{self, Shape, TimeUnit};
 use crate::theme as tm;
-use filemar_scenes::timeline::{self, Shape, TimeUnit};
 use filemar_view::view_cx::{ListRequest, ViewMut};
 use gpui::App;
 
@@ -58,7 +58,7 @@ impl Timeline {
     /// pitch.
     pub(super) fn pick_automatic(&self) -> TimeUnit {
         let room = self.room();
-        timeline::automatic(&self.scale.shapes, self.towers.sorted.len(), |s| room / slots(s) >= tm::PITCH_COMFORT)
+        model::automatic(&self.scale.shapes, self.towers.sorted.len(), |s| room / slots(s) >= tm::PITCH_COMFORT)
     }
 
     /// The wheel and the zoom commands: the pitch grows (`factor` > 1) or shrinks around screen position `at`

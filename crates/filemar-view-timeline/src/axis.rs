@@ -5,8 +5,8 @@
 
 use super::Hit;
 use super::Timeline;
+use crate::model;
 use crate::theme::{self as tm, SkyColors};
-use filemar_scenes::timeline;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
 
@@ -37,7 +37,7 @@ impl Timeline {
                     pt.circle_filled(f.point(gap_mid + d - f.zero, 0.0), 1.0, faded(c.axis, 0.7));
                 }
             }
-            timeline::unit_label(tower.start, unit, false, &format, buf);
+            model::unit_label(tower.start, unit, false, &format, buf);
             let color = if hovered(tower.start) { c.accent } else { c.label };
             let line = pt.shape(buf, Size::Small, color);
             let lw = f32::from(line.width());
@@ -62,14 +62,14 @@ impl Timeline {
             } else {
                 pt.line(&line, along - lw / 2.0, hot.center().y, Size::Small);
             }
-            labels.push((hot, tower.start, timeline::next_unit(tower.start, unit)));
+            labels.push((hot, tower.start, model::next_unit(tower.start, unit)));
         }
         // The coarser unit: one label per group of towers, kept at the view's edge while its group is in view.
         if let Some(coarse) = unit.coarser() {
             let mut groups: Vec<(i64, f32, f32)> = Vec::new();
             for i in visible {
                 let tower = self.sky.towers()[i];
-                let g = timeline::floor_to_unit(tower.start, coarse);
+                let g = model::floor_to_unit(tower.start, coarse);
                 let (a, b) = (f.zero + tower.u, f.zero + tower.u + w);
                 match groups.last_mut() {
                     Some(last) if last.0 == g => last.2 = b,
@@ -77,7 +77,7 @@ impl Timeline {
                 }
             }
             for (k, &(g, a, b)) in groups.iter().enumerate() {
-                timeline::unit_label(g, coarse, true, &format, buf);
+                model::unit_label(g, coarse, true, &format, buf);
                 let color = if hovered(g) { c.accent } else { c.label_major };
                 let line = pt.shape(buf, Size::Body, color);
                 let lw = f32::from(line.width());
@@ -98,7 +98,7 @@ impl Timeline {
                     pt.line(&line, x, y, Size::Body);
                     Rect::from_min_max(v2(x - 3.0, y - body / 2.0), v2(x + lw + 3.0, y + body / 2.0))
                 };
-                labels.push((hot, g, timeline::next_unit(g, coarse)));
+                labels.push((hot, g, model::next_unit(g, coarse)));
             }
         }
         self.axis.labels = labels;

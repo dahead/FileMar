@@ -4,8 +4,8 @@
 
 use super::Hit;
 use super::Timeline;
+use crate::model::{self, TimeUnit};
 use crate::theme::{self as tm, SkyColors};
-use filemar_scenes::timeline::{self, TimeUnit};
 use filemar_ui_base::format;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Painter, Size};
@@ -27,7 +27,7 @@ impl Timeline {
             return;
         }
         let unit = self.scale.unit;
-        let shown = if timeline::next_unit(from, unit) == to { unit } else { unit.coarser().unwrap_or(unit) };
+        let shown = if model::next_unit(from, unit) == to { unit } else { unit.coarser().unwrap_or(unit) };
         let range = self.sky.between(from, to);
         let count = range.len();
         let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
@@ -38,12 +38,12 @@ impl Timeline {
         let mut buf = String::new();
         if shown == TimeUnit::Hours {
             // An hour alone does not say which day.
-            timeline::unit_label(from, TimeUnit::Days, true, &format, &mut date);
-            timeline::unit_label(from, TimeUnit::Hours, false, &format, &mut buf);
+            model::unit_label(from, TimeUnit::Days, true, &format, &mut date);
+            model::unit_label(from, TimeUnit::Hours, false, &format, &mut buf);
             date.push(' ');
             date.push_str(&buf);
         } else {
-            timeline::unit_label(from, shown, true, &format, &mut date);
+            model::unit_label(from, shown, true, &format, &mut date);
         }
         buf.clear();
         format::thousands(count as u64, &mut buf);
@@ -78,11 +78,11 @@ impl Timeline {
                     let y = f.axis + tm::LABEL_OFFSET;
                     Rect::from_min_max(v2(along - 0.5, y), v2(along + 0.5, y + small))
                 };
-                (tower.start, timeline::next_unit(tower.start, self.scale.unit), (hot, false))
+                (tower.start, model::next_unit(tower.start, self.scale.unit), (hot, false))
             }
             Some(Hit::Label(from, to)) => {
                 let Some(&(hot, ..)) = self.axis.labels.iter().find(|l| l.1 == from && l.2 == to) else { return };
-                (from, to, (hot, timeline::next_unit(from, self.scale.unit) != to))
+                (from, to, (hot, model::next_unit(from, self.scale.unit) != to))
             }
             Some(Hit::Gap(_)) | None => return,
         };

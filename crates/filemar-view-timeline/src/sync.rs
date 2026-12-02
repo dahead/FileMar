@@ -5,11 +5,11 @@
 
 use super::Frame;
 use super::Timeline;
+use crate::model;
 use crate::theme as tm;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::SortKey;
 use filemar_fs::tree::FileClass;
-use filemar_scenes::timeline;
 use filemar_ui_base::geom::v2;
 use filemar_view::layout::Layout;
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -77,8 +77,8 @@ impl Timeline {
             self.towers.sorted.sort_unstable();
             self.towers.span =
                 (self.towers.sorted.first().copied().unwrap_or(0), self.towers.sorted.last().copied().unwrap_or(0));
-            self.scale.fitting = timeline::fitting(self.towers.span.0, self.towers.span.1);
-            let shapes = self.scale.fitting.iter().map(|&u| (u, timeline::shape(&self.towers.sorted, u)));
+            self.scale.fitting = model::fitting(self.towers.span.0, self.towers.span.1);
+            let shapes = self.scale.fitting.iter().map(|&u| (u, model::shape(&self.towers.sorted, u)));
             self.scale.shapes = shapes.collect();
             self.scale.automatic = self.pick_automatic();
             (self.towers.times, self.towers.classes) = (times, classes);
@@ -148,7 +148,7 @@ impl Timeline {
 
     /// Sets the view up for a new folder (or the view coming in) or a new unit. Returns the time travel to start:
     /// `Some(true)` for a new folder (with the full flash), `Some(false)` for a new unit.
-    fn setup(&mut self, vcx: &mut ViewMut<'_>, unit: timeline::TimeUnit) -> Option<bool> {
+    fn setup(&mut self, vcx: &mut ViewMut<'_>, unit: model::TimeUnit) -> Option<bool> {
         match &self.scale.scaled_for {
             Some((folder, u)) if *folder == vcx.core.folder() && *u == unit => None,
             Some((folder, _)) if *folder == vcx.core.folder() && vcx.is_loading() => {

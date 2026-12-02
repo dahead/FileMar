@@ -7,10 +7,10 @@
 
 use super::Frame;
 use super::Timeline;
+use crate::model::Skyline;
 use crate::theme::{self as tm, SkyColors};
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
-use filemar_scenes::timeline::Skyline;
 use filemar_ui_base::geom::{V2, v2};
 use filemar_ui_base::text::{Painter, faded};
 use filemar_view::core::ItemRef;
