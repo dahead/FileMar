@@ -24,6 +24,17 @@ Useful env vars at run time: `FILEMAR_CONFIG_DIR=<dir>` (separate config/session
 touching the real session), `FILEMAR_TRACE=<file>` (start/exit timing). `FILEMAR_BUILD` overrides the build
 number stamped by `crates/filemar/build.rs` (otherwise taken from git).
 
+**Run the app only in a headless sway, never on the user's live desktop** (a Hyprland session on `wayland-1`). Start
+a compositor of your own, run filemar on its socket with a separate config folder, and look at it with `grim`:
+
+```sh
+printf 'output HEADLESS-1 resolution 1600x1000\n' > <tmp>/sway.conf
+env -u DISPLAY -u WAYLAND_DISPLAY WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
+    SWAYSOCK=<tmp>/sway.sock sway -c <tmp>/sway.conf &          # creates the next free socket, e.g. wayland-2
+env -u DISPLAY WAYLAND_DISPLAY=wayland-2 FILEMAR_CONFIG_DIR=<tmp>/cfg target/debug/filemar --new-window <folder> &
+env -u DISPLAY WAYLAND_DISPLAY=wayland-2 grim <tmp>/shot.png  # screenshot; input via SWAYSOCK=… swaymsg
+```
+
 Build, install and release go through the `Makefile` (Linux; `make help` lists targets and variables):
 `make build` (profile `release`, thin LTO, into `publish/`), `make dist` (profile `dist`, fat LTO; bumps the version in
 `[workspace.package]` first, `BUMP=patch|minor|none`), `make install` / `make uninstall`, `make package` (tarball,
@@ -66,6 +77,8 @@ hand**: changes are made and committed in the separate maynard repo (`../maynard
 
 ## Conventions
 
+- Commit as soon as a phase is finished (a step or part of a plan in `docs/`, once it builds and clippy and fmt are
+  clean): one commit per phase, never several finished phases left uncommitted in the working tree.
 - Workspace lint `unreachable_pub = "warn"`; every crate opts in with `[lints] workspace = true`. Shared deps go in
   `[workspace.dependencies]`.
 - Each module starts with a `//!` doc comment explaining its role (comments name modules and types, never file
