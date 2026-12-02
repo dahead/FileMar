@@ -36,6 +36,11 @@ impl FileList {
         self.rename.on_lifecycle(ev);
     }
 
+    /// A part still needs the items: they may not be unloaded (asked of the same parts `lifecycle` tells).
+    pub(in crate::list) fn items_pinned(&self) -> bool {
+        self.browsing.pins_items() || self.finding.pins_items() || self.rename.pins_items()
+    }
+
     /// Empties the items, their shown order and the selection, and tells the parts ([`Lifecycle::ItemsCleared`]).
     pub(in crate::list) fn clear_items(&mut self, why: Cleared) {
         self.take_listing();

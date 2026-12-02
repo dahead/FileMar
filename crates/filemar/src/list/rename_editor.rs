@@ -32,6 +32,16 @@ impl RenameEditor {
         self.edit.is_some()
     }
 
+    /// The items may not be unloaded: the field names an item.
+    pub(super) fn pins_items(&self) -> bool {
+        self.is_open()
+    }
+
+    /// What the window's bars read of it.
+    pub(super) fn stamp(&self, h: &mut impl std::hash::Hasher) {
+        std::hash::Hash::hash(&self.is_open(), h);
+    }
+
     /// Opens a rename of `item`, named `original` now.
     pub(super) fn begin(&mut self, item: ItemIx, original: String) {
         self.edit = Some(Edit { item, original, input: None, problem: None, focused: false });

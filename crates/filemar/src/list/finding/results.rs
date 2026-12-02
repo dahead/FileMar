@@ -148,7 +148,7 @@ impl Results {
     }
 
     /// What the bars show of the results, for the list's chrome stamp.
-    pub(in crate::list) fn stamp(&self) -> (bool, Option<Duration>, usize, &Option<PathBuf>) {
+    pub(super) fn stamp(&self) -> (bool, Option<Duration>, usize, &Option<PathBuf>) {
         (self.is_running(), self.elapsed, self.dirs.len(), &self.current)
     }
 

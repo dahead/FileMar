@@ -11,6 +11,7 @@ use filemar_fs::path::PathCase;
 use filemar_platform::DiskSpace;
 use filemar_ui_base::geom::V2;
 use std::collections::VecDeque;
+use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
@@ -112,6 +113,17 @@ impl Browsing {
     /// The folder changed while the list could not merge the changes.
     pub(in crate::list) fn is_stale(&self) -> bool {
         self.stale
+    }
+
+    /// The items may not be unloaded: the read writes into them.
+    pub(in crate::list) fn pins_items(&self) -> bool {
+        self.is_reading()
+    }
+
+    /// What the window's bars read of it.
+    pub(in crate::list) fn stamp(&self, h: &mut impl Hasher) {
+        (self.reloading, self.stale, &self.error, &self.message).hash(h);
+        self.disk.map(|d| (d.total, d.free)).hash(h);
     }
 
     /// The listing was dropped for the memory budget.

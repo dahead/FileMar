@@ -61,7 +61,7 @@ impl FindState {
     }
 
     /// What the bars show of the box, for the list's chrome stamp.
-    pub(in crate::list) fn stamp(&self) -> (&str, Scope, &QuickFilter, bool) {
+    fn stamp(&self) -> (&str, Scope, &QuickFilter, bool) {
         (&self.text, self.scope, &self.quick, self.focus_request)
     }
 }
@@ -256,6 +256,18 @@ impl Finding {
     /// Search results are shown instead of the folder's items.
     pub(in crate::list) fn in_search(&self) -> bool {
         self.results.is_some()
+    }
+
+    /// The items may not be unloaded: search hits cannot be read again.
+    pub(in crate::list) fn pins_items(&self) -> bool {
+        self.in_search()
+    }
+
+    /// What the window's bars read of it: the search box and the results.
+    pub(in crate::list) fn stamp(&self, h: &mut impl std::hash::Hasher) {
+        use std::hash::Hash as _;
+        self.find.stamp().hash(h);
+        self.results.as_ref().map(Results::stamp).hash(h);
     }
 
     /// Shows `results`; results shown before are dropped, which stops their search.

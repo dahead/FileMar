@@ -91,6 +91,11 @@ impl Annotations {
         &self.compare
     }
 
+    /// What the window's bars read of them: the compare marks, chips and progress.
+    pub(in crate::list) fn stamp(&self, h: &mut impl std::hash::Hasher) {
+        std::hash::Hash::hash(&self.compare.version(), h);
+    }
+
     pub(in crate::list) fn compare_mut(&mut self) -> &mut CompareMarks {
         &mut self.compare
     }

@@ -12,33 +12,18 @@ impl FileList {
     /// search results, compare marks, renaming, the timeline's unit. Constant time: no walk over the items.
     pub(in crate::list) fn chrome_stamp(&self, views: &ViewStates) -> u64 {
         let mut h = std::hash::DefaultHasher::new();
-        (
-            self.core.content().index_stamp(),
-            self.core.shown().version(),
-            self.core.shown().view().len(),
-            self.core.sel().version(),
-            self.core.deep().version,
-            self.annotations.compare().version(),
-        )
+        let (core, shown) = (&self.core, self.core.shown());
+        (core.content().index_stamp(), shown.version(), shown.view().len(), core.sel().version(), core.deep().version)
             .hash(&mut h);
-        let b = &self.browsing;
-        (self.is_loading(), b.is_reloading(), b.is_stale(), self.rename.is_open(), self.core.shown().show_hidden())
-            .hash(&mut h);
-        (
-            self.core.mode(),
-            self.classic_look().zoom,
-            self.core.shown().sort(),
-            self.grouping.by(),
-            b.error(),
-            b.message(),
-        )
-            .hash(&mut h);
+        (shown.show_hidden(), core.mode(), shown.sort(), self.is_loading(), self.classic_look().zoom).hash(&mut h);
+        self.browsing.stamp(&mut h);
+        self.annotations.stamp(&mut h);
+        self.finding.stamp(&mut h);
+        self.grouping.stamp(&mut h);
+        self.rename.stamp(&mut h);
         self.folder_view_state().hash(&mut h);
-        b.disk().map(|d| (d.total, d.free)).hash(&mut h);
         self.read_view(views, |v, vcx| v.hash_status(vcx, &mut h));
-        self.finding.find().stamp().hash(&mut h);
         self.view_filter_matches(views).hash(&mut h);
-        self.finding.results().map(super::finding::Results::stamp).hash(&mut h);
         h.finish()
     }
 }

@@ -40,6 +40,11 @@ impl Grouping {
         self.by
     }
 
+    /// What the window's bars read of it.
+    pub(in crate::list) fn stamp(&self, h: &mut impl std::hash::Hasher) {
+        std::hash::Hash::hash(&self.by, h);
+    }
+
     /// Sets "Group by"; the shown order is grouped again by the caller.
     pub(in crate::list) fn set_by(&mut self, by: GroupBy) {
         self.by = by;

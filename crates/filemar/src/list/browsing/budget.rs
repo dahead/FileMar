@@ -108,11 +108,7 @@ impl FileList {
     /// when it is shown again ([`Self::reload_unloaded`]). A list still reading, showing search results or renaming
     /// keeps its items; returns whether the listing was dropped.
     fn unload(&mut self) -> bool {
-        if self.browsing.is_reading()
-            || self.finding.in_search()
-            || self.rename.is_open()
-            || self.core.listing().is_empty()
-        {
+        if self.items_pinned() || self.core.listing().is_empty() {
             return false;
         }
         let selected = self
