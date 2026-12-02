@@ -31,6 +31,8 @@ pub(crate) struct MimeDb {
 
 impl MimeDb {
     pub(super) fn get() -> &'static MimeDb {
+        // Process-wide: the system's MIME database, the same for every caller and thread. Bounded by the installed
+        // types (the comments too, each read at most once).
         static DB: OnceLock<MimeDb> = OnceLock::new();
         DB.get_or_init(|| {
             let mut db = MimeDb::default();

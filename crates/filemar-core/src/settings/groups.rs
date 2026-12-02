@@ -74,6 +74,8 @@ pub struct ListPrefs {
     /// tags in the UI language.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tags: Option<Vec<crate::tags::TagDef>>,
+    /// The bound of the folders named like archives remembered as real folders (only in the file, no dialog).
+    pub max_learned_folders: LearnedFolders,
 }
 
 impl Default for ListPrefs {
@@ -95,6 +97,7 @@ impl Default for ListPrefs {
             max_folder_views: crate::folder_view::DEFAULT_MAX_FOLDER_VIEWS,
             folder_colors: FolderColors::default(),
             tags: None,
+            max_learned_folders: LearnedFolders::default(),
         }
     }
 }

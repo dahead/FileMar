@@ -2,21 +2,58 @@
 //! the UI thread does no I/O, corrected by the real folders with an archive ending the folder readers have seen), and
 //! extracting nested archives to a cache folder so one archive level is left.
 
+use filemar_core::settings::LearnedFolders as Bound;
 use filemar_fs::archive::{self, ArchiveFormat, split_archive_path};
 use filemar_fs::control::Control;
 use filemar_fs::path::LocalPath;
 use filemar_i18n::t;
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::ffi::OsStr;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
 /// Real folders whose name has an archive ending (`backup.zip/`), as the folder readers found them. A static, not a
-/// GPUI global: the folder readers record them on their worker threads.
-static REAL_FOLDERS: LazyLock<Mutex<HashSet<PathBuf>>> = LazyLock::new(Default::default);
+/// GPUI global: the folder readers record them on their worker threads. Bounded by the setting
+/// `list.max_learned_folders`, which each read hands in ([`learn`], [`note_folder`]); the ones learned longest ago
+/// go first, and a forgotten folder is checked again on the next visit.
+static REAL_FOLDERS: LazyLock<Mutex<Learned>> = LazyLock::new(Default::default);
 
-fn real_folders() -> std::sync::MutexGuard<'static, HashSet<PathBuf>> {
+/// A set that remembers the order its paths came in.
+#[derive(Default)]
+struct Learned {
+    set: HashSet<PathBuf>,
+    order: VecDeque<PathBuf>,
+}
+
+impl Learned {
+    fn contains(&self, path: &Path) -> bool {
+        self.set.contains(path)
+    }
+
+    /// Adds `path`; beyond `bound` the oldest paths are forgotten.
+    fn insert(&mut self, path: PathBuf, bound: Bound) {
+        if self.set.contains(&path) {
+            return;
+        }
+        self.set.insert(path.clone());
+        self.order.push_back(path);
+        while self.order.len() > bound.get() {
+            if let Some(old) = self.order.pop_front() {
+                self.set.remove(&old);
+            }
+        }
+    }
+
+    fn remove(&mut self, path: &Path) {
+        // Seldom (a name that turned out to be an archive file after all): the walk of the order is fine.
+        if self.set.remove(path) {
+            self.order.retain(|p| p != path);
+        }
+    }
+}
+
+fn real_folders() -> std::sync::MutexGuard<'static, Learned> {
     REAL_FOLDERS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -86,8 +123,9 @@ pub(crate) fn takes_items(folder: &Path) -> bool {
 }
 
 /// Checks the components of `path` with an archive ending on disk: real folders are remembered, an archive file ends
-/// the check (and is forgotten as a folder). Blocking; the folder loader calls it on its worker.
-pub(crate) fn learn(path: &Path) {
+/// the check (and is forgotten as a folder); at most `bound` folders are remembered. Blocking; the folder loader calls
+/// it on its worker.
+pub(crate) fn learn(path: &Path, bound: Bound) {
     let mut prefix = PathBuf::with_capacity(path.as_os_str().len());
     for c in path.components() {
         prefix.push(c);
@@ -96,7 +134,7 @@ pub(crate) fn learn(path: &Path) {
         }
         let is_dir = std::fs::metadata(&prefix).is_ok_and(|m| m.is_dir());
         if is_dir {
-            real_folders().insert(prefix.clone());
+            real_folders().insert(prefix.clone(), bound);
         } else {
             real_folders().remove(&prefix);
             return;
@@ -104,10 +142,11 @@ pub(crate) fn learn(path: &Path) {
     }
 }
 
-/// A folder reader listed the folder `name` in `folder`: if it has an archive ending, it is a real folder.
-pub(crate) fn note_folder(folder: &Path, name: &OsStr) {
+/// A folder reader listed the folder `name` in `folder`: if it has an archive ending, it is a real folder (at most
+/// `bound` are remembered).
+pub(crate) fn note_folder(folder: &Path, name: &OsStr, bound: Bound) {
     if name.to_str().is_some_and(is_archive_name) {
-        real_folders().insert(folder.join(name));
+        real_folders().insert(folder.join(name), bound);
     }
 }
 

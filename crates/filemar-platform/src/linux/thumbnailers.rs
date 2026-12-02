@@ -27,6 +27,7 @@ struct Thumbnailers {
 }
 
 fn thumbnailers() -> &'static Thumbnailers {
+    // Process-wide: the installed thumbnailers, read once for every thumbnail worker; bounded by what is installed.
     static ALL: OnceLock<Thumbnailers> = OnceLock::new();
     ALL.get_or_init(|| {
         let mut by_mime = HashMap::new();

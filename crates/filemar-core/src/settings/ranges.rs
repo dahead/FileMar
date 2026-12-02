@@ -31,6 +31,40 @@ impl From<ScrollLines> for u32 {
     }
 }
 
+/// The most folders named like archives (`backup.zip/`) the folder readers remember as real folders (64–1,000,000);
+/// the ones learned longest ago are forgotten first and checked again on the next visit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "usize", into = "usize")]
+pub struct LearnedFolders(usize);
+
+impl LearnedFolders {
+    pub fn new(count: usize) -> Self {
+        LearnedFolders(count.clamp(64, 1_000_000))
+    }
+
+    pub fn get(self) -> usize {
+        self.0
+    }
+}
+
+impl Default for LearnedFolders {
+    fn default() -> Self {
+        LearnedFolders(4096)
+    }
+}
+
+impl From<usize> for LearnedFolders {
+    fn from(count: usize) -> Self {
+        Self::new(count)
+    }
+}
+
+impl From<LearnedFolders> for usize {
+    fn from(count: LearnedFolders) -> Self {
+        count.0
+    }
+}
+
 /// Zoom factor of the navigation pane or the preview pane, inside the panes' zoom range (1 for a value that is no
 /// number).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

@@ -82,7 +82,7 @@ impl FileList {
                 // A saved search's view is searched again whenever it is shown.
                 self.open_saved_search(cx);
             } else {
-                if self.start_loading(false) {
+                if self.start_loading(false, cx) {
                     // Read ahead at start: what has arrived goes into the first frame.
                     self.receive(views, cx);
                 }
@@ -143,7 +143,7 @@ impl FileList {
             .in_order(self.core.shown().view())
             .map(|i| self.core.listing().name(i).to_owned())
             .collect();
-        self.start_loading(true);
+        self.start_loading(true, cx);
         filemar_ui_base::trace::begin("refresh");
         // The views compare it with the one their scans were made for.
         self.core.content_mut().new_refresh();
@@ -198,8 +198,9 @@ impl FileList {
         let applied = p.content.apply_changes(p.shown.order_mut(), sort, folders, changes);
         let len = self.core.listing().len();
         self.core.sel_mut().resize(len);
+        let learned = SettingsStore::read(cx).list.max_learned_folders;
         for &i in applied.added.iter().filter(|&&i| self.core.listing().item(i).is_dir()) {
-            crate::archive::note_folder(self.core.folder(), self.core.listing().os_name(i));
+            crate::archive::note_folder(self.core.folder(), self.core.listing().os_name(i), learned);
         }
         for &i in &applied.removed {
             self.core.sel_mut().set(i, false);
@@ -225,7 +226,7 @@ impl FileList {
 
     /// Called when the list is painted: reloads a folder that changed while it could not be merged.
     pub(in crate::list) fn reload_if_stale(&mut self, cx: &mut Context<Self>) {
-        if self.browsing.is_stale() && !self.browsing.is_reading() && !self.reload_unloaded() {
+        if self.browsing.is_stale() && !self.browsing.is_reading() && !self.reload_unloaded(cx) {
             self.browsing.take_stale();
             self.refresh(cx);
         }
@@ -233,7 +234,7 @@ impl FileList {
 
     /// Starts reading the folder; `keep` leaves the current items on screen until the new listing is complete.
     /// Returns whether it took over a read started ahead at program start ([`crate::list::prefetch`]).
-    pub(in crate::list) fn start_loading(&mut self, keep: bool) -> bool {
+    pub(in crate::list) fn start_loading(&mut self, keep: bool, cx: &gpui::App) -> bool {
         if keep && self.browsing.is_reading() && !self.browsing.is_reloading() {
             // A first load is still streaming: it will show the current state anyway.
             return false;
@@ -261,6 +262,7 @@ impl FileList {
                 reader,
                 self.link.wake(),
                 keep.then_some((self.core.shown().sort(), self.core.shown().folders())),
+                SettingsStore::read(cx).list.max_learned_folders,
             )
         });
         self.browsing.start(loader, keep);

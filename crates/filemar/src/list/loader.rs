@@ -4,6 +4,7 @@
 //! Dropping the [`Loader`] cancels the read: the folder reader stops at its next chunk of entries.
 
 use crate::list::annotations::ReadNote;
+use filemar_core::settings::LearnedFolders;
 use filemar_fs::control::Control;
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{self, FolderPlacement, SortOrder};
@@ -51,7 +52,14 @@ pub(crate) struct Loader {
 
 impl Loader {
     /// Starts reading `place`. With `sorted`, the result arrives as one [`Msg::Complete`] instead of batches.
-    pub(crate) fn start(place: Place, reader: Arc<dyn DirReader>, wake: Wake, sorted: Option<Sorting>) -> Loader {
+    /// `learned` bounds the folders named like archives the read remembers as real folders.
+    pub(crate) fn start(
+        place: Place,
+        reader: Arc<dyn DirReader>,
+        wake: Wake,
+        sorted: Option<Sorting>,
+        learned: LearnedFolders,
+    ) -> Loader {
         let (tx, rx) = channel();
         let control = Control::new();
         let stop = control.clone();
@@ -59,7 +67,7 @@ impl Loader {
             let place = match crate::archive::looks_archived(place.path()) {
                 true => {
                     // The disk tells archives from folders named like them: the kind is parsed again after that.
-                    crate::archive::learn(place.path());
+                    crate::archive::learn(place.path(), learned);
                     place.reparse(&crate::archive::LearnedFolders)
                 }
                 false => place,
@@ -81,7 +89,7 @@ impl Loader {
                 }
                 if meta.attrs & ATTR_DIRECTORY != 0 {
                     // A folder named like an archive (`backup.zip/`) is no archive.
-                    crate::archive::note_folder(folder, name);
+                    crate::archive::note_folder(folder, name, learned);
                 }
                 batch.push_os(name, meta);
                 if streamed && batch.len() >= limit {

@@ -118,7 +118,7 @@ fn main() {
     let visible = !(autostart && settings.windows.run_in_background);
     let windows = launch::start_windows(&settings, &session, command_line.folder(), command_line.restart());
     if visible {
-        list::prefetch::start(&windows);
+        list::prefetch::start(&windows, settings.list.max_learned_folders);
     }
     let target = command_line.target;
 

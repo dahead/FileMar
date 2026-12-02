@@ -13,6 +13,8 @@ const KEEP: usize = 4;
 
 type Key = (PathBuf, u64, Option<SystemTime>);
 
+/// The last [`KEEP`] indexes, newest last. Process-wide because every tab and job reading the same archive profits
+/// and the readers run on worker threads without a context.
 static CACHE: Mutex<Vec<(Key, Arc<ArchiveIndex>)>> = Mutex::new(Vec::new());
 
 /// [`ArchiveIndex::open`], from the cache when the archive did not change. Blocking: call it from a worker.

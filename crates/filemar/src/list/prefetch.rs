@@ -5,6 +5,7 @@
 
 use super::loader::{Loader, Wake};
 use filemar_core::session::WindowSession;
+use filemar_core::settings::LearnedFolders;
 use filemar_fs::path::PathCase;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -18,12 +19,13 @@ struct Prefetch {
     wake: WakeSlot,
 }
 
-/// A static, not a GPUI global: `main` starts the reads before GPUI runs.
+/// A static, not a GPUI global: `main` starts the reads before GPUI runs. Bounded by the start windows (at most two
+/// reads each) and emptied once they are open ([`clear`]).
 static PREFETCHED: Mutex<Vec<Prefetch>> = Mutex::new(Vec::new());
 
 /// Starts reading the shown tab of each start window and the other half of its split view. Only plain local
 /// folders: virtual folders, archives and servers need the running app.
-pub(crate) fn start(windows: &[WindowSession]) {
+pub(crate) fn start(windows: &[WindowSession], learned: LearnedFolders) {
     let platform = filemar_platform::current();
     let Ok(mut prefetched) = PREFETCHED.lock() else { return };
     for window in windows {
@@ -45,7 +47,8 @@ pub(crate) fn start(windows: &[WindowSession]) {
                     waker();
                 }
             });
-            let loader = Loader::start(crate::archive::place(folder.clone()), platform.dir_reader(), call, None);
+            let loader =
+                Loader::start(crate::archive::place(folder.clone()), platform.dir_reader(), call, None, learned);
             prefetched.push(Prefetch { folder, loader, wake });
         }
     }

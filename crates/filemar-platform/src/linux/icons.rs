@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 fn theme() -> &'static str {
+    // Process-wide: the icon theme's name, read once for every icon worker (one string).
     static THEME: OnceLock<String> = OnceLock::new();
     THEME.get_or_init(|| {
         let configured = freedesktop_icons::default_theme_gtk();

@@ -22,7 +22,8 @@ pub(crate) struct Shown {
 }
 
 /// A static, not a GPUI global: the list loader reads compare views from it on its worker thread, and the tab records
-/// (restored without a context) find their results in it.
+/// (restored without a context) find their results in it. Bounded by the living comparisons: every [`register`]
+/// drops the entries whose result is gone.
 static REGISTRY: Mutex<Vec<(u64, Weak<OnceLock<CompareResult>>)>> = Mutex::new(Vec::new());
 
 /// Makes the result of job `id` findable.

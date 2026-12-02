@@ -130,9 +130,9 @@ impl FileList {
 
     /// Shown again after [`Self::unload`]: reads the folder (streamed, like a first visit) and restores the
     /// selection and scroll position once it is read. Returns whether the list was unloaded.
-    pub(in crate::list) fn reload_unloaded(&mut self) -> bool {
+    pub(in crate::list) fn reload_unloaded(&mut self, cx: &gpui::App) -> bool {
         let Some(scroll) = self.browsing.take_unloaded() else { return false };
-        self.start_loading(false);
+        self.start_loading(false, cx);
         self.core.viewport_mut().scroll_mut().after_load = Some(scroll);
         true
     }
