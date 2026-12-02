@@ -67,7 +67,7 @@ impl Timeline {
         let offset = self.offset(&vcx.read());
         let f = self.frame;
         let mut buf = std::mem::take(&mut self.axis.buf);
-        let (scale, thumbnails) = (window.scale_factor(), vcx.host().settings(cx).show_thumbnails);
+        let (scale, thumbnails) = (window.scale_factor(), vcx.host().settings(cx).list.show_thumbnails);
         let list = vcx.core.list_id();
         with_icons(vcx.host(), cx, |icons, cx| {
             vcx.core.content_mut().icon_generation(icons);

@@ -105,7 +105,7 @@ impl Source<'_> {
     fn favorites(&self, cx: &App) -> (usize, usize) {
         let settings = SettingsStore::read(cx);
         let (s, case) = (&settings, filemar_platform::current().path_case());
-        let favorite = |path: &Path| s.favorites.contains_path(&path.to_string_lossy(), case);
+        let favorite = |path: &Path| s.navigation.favorites.contains_path(&path.to_string_lossy(), case);
         match self {
             Source::List(l) => {
                 let targets = l.targets();

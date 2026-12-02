@@ -277,10 +277,10 @@ impl Frame {
     /// system draws the border (Windows 11) it gets the color instead (the system's own without a folder color).
     pub(super) fn border(&mut self, p: &Palette, wcx: &mut WinCx<'_, '_>) -> Option<AnyElement> {
         let settings = SettingsStore::read(wcx.cx);
-        let color = if settings.folder_colors.is_empty() {
+        let color = if settings.list.folder_colors.is_empty() {
             None
         } else {
-            settings.folder_colors.inherited(wcx.read.tabs().strip().active_tab().path())
+            settings.list.folder_colors.inherited(wcx.read.tabs().strip().active_tab().path())
         };
         if filemar_platform::current().capabilities().system_border {
             let wanted = if wcx.window.is_fullscreen() { None } else { color.map(|c| [c.0, c.1, c.2]) };

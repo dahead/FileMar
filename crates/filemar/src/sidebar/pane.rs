@@ -118,7 +118,7 @@ impl Sidebar {
         }
         self.built = Some(key);
         self.entries.clear();
-        let layout = &settings.sidebar_sections;
+        let layout = &settings.navigation.sidebar_sections;
         let home = std::env::home_dir();
         for section in layout.ordered() {
             if layout.is_hidden(section) {
@@ -198,7 +198,7 @@ impl Sidebar {
 
 /// One row per tag, in tag list order.
 fn tag_rows(settings: &Settings) -> Vec<Row> {
-    let defs = settings.tags.as_deref().unwrap_or_default();
+    let defs = settings.list.tags.as_deref().unwrap_or_default();
     let row = |d: &filemar_core::tags::TagDef| {
         let path = Place::tag(&d.name).into_path();
         Row { tag: Some(d.color), ..plain_row(Section::Tags, d.name.clone().into(), path) }
@@ -212,7 +212,7 @@ fn saved_search_rows(settings: &Settings) -> Vec<Row> {
         let path = Place::saved_search(&s.name).into_path();
         Row { saved_search: true, ..plain_row(Section::SavedSearches, s.name.clone().into(), path) }
     };
-    settings.saved_searches.iter().map(row).collect()
+    settings.search.saved_searches.iter().map(row).collect()
 }
 
 fn folder_row(section: Section, path: PathBuf) -> Row {
@@ -222,7 +222,7 @@ fn folder_row(section: Section, path: PathBuf) -> Row {
 
 /// The favorite folders and files in their order (without the ones hidden in the navigation pane).
 fn favorite_rows(settings: &Settings, case: PathCase) -> Vec<Row> {
-    let hidden = &settings.hidden_favorites;
+    let hidden = &settings.navigation.hidden_favorites;
     let shown = |f: &&filemar_core::navigation::Favorite| !filemar_core::navigation::is_hidden(hidden, f.path(), case);
     let row = |f: &filemar_core::navigation::Favorite| {
         let path = PathBuf::from(f.path());
@@ -232,7 +232,7 @@ fn favorite_rows(settings: &Settings, case: PathCase) -> Vec<Row> {
         let name = path.file_name().map_or_else(|| f.path().to_owned(), |n| n.to_string_lossy().into_owned());
         Row { file: true, ..plain_row(Section::Favorites, name.into(), path) }
     };
-    settings.favorites.iter().filter(shown).map(row).collect()
+    settings.navigation.favorites.iter().filter(shown).map(row).collect()
 }
 
 /// The platform's locations of `group`.

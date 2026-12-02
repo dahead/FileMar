@@ -102,7 +102,8 @@ impl Finder {
             }
             Source::Places => {
                 let host = vcx.host();
-                let favorites = host.settings(cx).favorites.iter().filter(|x| !x.is_file()).map(|x| x.path());
+                let favorites =
+                    host.settings(cx).navigation.favorites.iter().filter(|x| !x.is_file()).map(|x| x.path());
                 let recent = host.session(cx).recent_folders.iter();
                 for path in favorites.chain(recent) {
                     let p = PathBuf::from(path);

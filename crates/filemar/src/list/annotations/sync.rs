@@ -36,11 +36,11 @@ impl Annotations {
         self.cut.sync(inputs);
         self.places.sync_unreachable(inputs.core, inputs.network);
         self.places.sync_cloud(inputs.core.folder());
-        let colors = &inputs.settings.folder_colors;
+        let colors = &inputs.settings.list.folder_colors;
         if self.colors().outdated(colors.version(), inputs.places.1) {
             self.colors_mut().take(inputs.core, inputs.results.is_some(), colors, inputs.places);
         }
-        let list = inputs.settings.tags.as_deref().unwrap_or_default();
+        let list = inputs.settings.list.tags.as_deref().unwrap_or_default();
         let changed = self.tags.sync_list(inputs.settings_version, list, |t| rgb(t.color));
         // The tag list's names, colors or order changed the masks: a sort or grouping by tags follows.
         Effects::when(changed == Some(true) && inputs.tag_order, Effects::RESORT)

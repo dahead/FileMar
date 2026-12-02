@@ -42,12 +42,13 @@ pub(crate) fn favorites(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: 
     }
     let case = filemar_platform::current().path_case();
     let shown: Vec<Entry> = s
+        .navigation
         .favorites
         .iter()
         .map(|f| Entry {
             path: f.path().to_owned(),
             name: name(f).into(),
-            hidden: is_hidden(&s.hidden_favorites, f.path(), case),
+            hidden: is_hidden(&s.navigation.hidden_favorites, f.path(), case),
         })
         .collect();
     let paths: Vec<String> = shown.iter().map(|e| e.path.clone()).collect();

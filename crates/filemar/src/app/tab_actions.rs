@@ -59,7 +59,7 @@ impl Root {
                 self.with_part(frame::at, window, cx, |f, wcx| f.name_group(group, new, wcx))
             }
             BarAction::FolderColor { path, color } => SettingsStore::change(cx, |s| {
-                s.folder_colors.set(&path, color);
+                s.list.folder_colors.set(&path, color);
             }),
         }
         cx.notify();

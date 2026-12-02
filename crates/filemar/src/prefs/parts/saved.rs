@@ -23,8 +23,8 @@ impl Removed {
 pub(crate) fn remove(index: usize, cx: &mut App) -> Option<Removed> {
     let mut removed = None;
     SettingsStore::update(cx, |s| {
-        if index < s.saved_searches.len() {
-            removed = Some(Removed { search: s.saved_searches.remove(index), index });
+        if index < s.search.saved_searches.len() {
+            removed = Some(Removed { search: s.search.saved_searches.remove(index), index });
         }
     });
     removed
@@ -33,7 +33,7 @@ pub(crate) fn remove(index: usize, cx: &mut App) -> Option<Removed> {
 /// Puts a removed search back where it was (unless one with its id came back meanwhile).
 pub(crate) fn restore(removed: Removed, cx: &mut App) {
     SettingsStore::update(cx, move |s| {
-        let list = &mut s.saved_searches;
+        let list = &mut s.search.saved_searches;
         if !list.iter().any(|x| x.id == removed.search.id) {
             list.insert(removed.index.min(list.len()), removed.search);
         }

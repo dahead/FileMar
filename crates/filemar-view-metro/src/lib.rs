@@ -109,7 +109,7 @@ impl Metro {
     /// refresh read the same anchor's tree again, which keeps the map until the new tree arrives.
     fn sync_anchor(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
         let local = !vcx.in_search() && vcx.core.place().kind().items_local();
-        let hidden = vcx.host().settings(cx).show_hidden;
+        let hidden = vcx.host().settings(cx).list.show_hidden;
         let keep = match (self.slot.root(), self.slot.model()) {
             (Some(a), _) if !local => a == vcx.core.folder(),
             (Some(a), None) => vcx.core.folder().starts_with(a),

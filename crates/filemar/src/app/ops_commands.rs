@@ -112,7 +112,7 @@ fn set_folder_color(read: WinRead<'_>, index: u8, cx: &mut App) {
     let color = (index != NO_FOLDER_COLOR).then(|| PALETTE[index as usize % PALETTE.len()].1);
     SettingsStore::change(cx, |shared| {
         for path in &folders {
-            shared.folder_colors.set(path, color);
+            shared.list.folder_colors.set(path, color);
         }
     });
 }

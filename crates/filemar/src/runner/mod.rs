@@ -44,7 +44,7 @@ pub(crate) fn start(startup: Startup, cx: &mut App) {
         }
     })
     .detach();
-    let tray_setting = SettingsStore::read(cx).tray_icon();
+    let tray_setting = SettingsStore::read(cx).windows.tray_icon();
     cx.set_global(Runner::new(inbox.clone(), tray_setting));
     // GPUI would quit with the last window, also when it only goes into the tray: filemar decides itself.
     cx.set_quit_mode(gpui::QuitMode::Explicit);
@@ -97,7 +97,7 @@ pub(crate) fn start(startup: Startup, cx: &mut App) {
     }
     // The tray icon follows its setting.
     cx.observe_global::<SettingsStore>(|cx| {
-        let wanted = SettingsStore::read(cx).tray_icon();
+        let wanted = SettingsStore::read(cx).windows.tray_icon();
         if cx.global::<Runner>().tray_setting() != wanted {
             cx.global_mut::<Runner>().set_tray_setting(wanted);
             tray::sync(cx);

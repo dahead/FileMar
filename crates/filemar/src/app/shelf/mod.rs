@@ -246,7 +246,7 @@ impl ShelfPart {
 
 /// Whether the shelf is pinned as a panel.
 fn pinned(cx: &gpui::App) -> bool {
-    SettingsStore::read(cx).shelf_pinned
+    SettingsStore::read(cx).layout.shelf_pinned
 }
 
 impl ShelfPart {
@@ -405,7 +405,7 @@ impl ShelfPart {
 }
 fn set_pinned(on: bool, cx: &mut gpui::App) {
     SettingsStore::change(cx, |s| {
-        s.shelf_pinned = on;
+        s.layout.shelf_pinned = on;
     });
     if on {
         crate::shelf::check(cx);

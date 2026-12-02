@@ -114,7 +114,8 @@ impl FileList {
         }
         let settings = SettingsStore::read(cx);
         self.look.seen_version = SettingsStore::version(cx);
-        self.look.saved = settings.saved_look(self.core.folder(), filemar_platform::current().path_case()).cloned();
+        self.look.saved =
+            settings.list.saved_look(self.core.folder(), filemar_platform::current().path_case()).cloned();
         match self.look.saved.clone() {
             Some(look) => {
                 let saved = self.take_look(look);
@@ -140,7 +141,7 @@ impl FileList {
             return;
         }
         self.look.seen_version = SettingsStore::version(cx);
-        let saved = settings.saved_look(self.core.folder(), filemar_platform::current().path_case());
+        let saved = settings.list.saved_look(self.core.folder(), filemar_platform::current().path_case());
         if saved == self.look.saved.as_ref() {
             return;
         }
@@ -200,7 +201,7 @@ impl FileList {
         let mut look = before.clone();
         change(&mut look);
         if look.view != before.view && CLASSIC.get(&look.views).zoom == CLASSIC.get(&before.views).zoom {
-            let zoom = SettingsStore::read(cx).icon_size(look.view);
+            let zoom = SettingsStore::read(cx).list.icon_size(look.view);
             CLASSIC.change(&mut look.views, |c| c.zoom = zoom);
         }
         if look == before {
@@ -242,7 +243,7 @@ impl FileList {
             (self.core.folder().to_path_buf(), filemar_platform::current().path_case(), self.current_look());
         self.look.saved = Some(look.clone());
         SettingsStore::change(cx, |s| {
-            s.save_look(&folder, case, look);
+            s.list.save_look(&folder, case, look);
         });
         cx.notify();
     }
@@ -254,7 +255,7 @@ impl FileList {
         }
         let (folder, case) = (self.core.folder().to_path_buf(), filemar_platform::current().path_case());
         self.look.saved = None;
-        SettingsStore::change_if(cx, |s| s.forget_look(&folder, case));
+        SettingsStore::change_if(cx, |s| s.list.forget_look(&folder, case));
         cx.notify();
     }
 

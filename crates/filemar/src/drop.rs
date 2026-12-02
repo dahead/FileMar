@@ -512,7 +512,7 @@ impl Render for DragBadge {
         });
         let Some(label) = label else { return div() };
         let text = if n == 1 { label } else { filemar_i18n::tn!("ops.items", n, label, n) };
-        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window);
         use filemar_ui_base::theme::metrics as m;
         div().pl(self.offset.x + px(16.0)).pt(self.offset.y + px(20.0)).child(
             div()

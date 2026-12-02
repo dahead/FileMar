@@ -49,7 +49,7 @@ impl ShelfPart {
         }
         let target = if wcx.read.tab_only() {
             None
-        } else if settings.shelf_pinned {
+        } else if settings.layout.shelf_pinned {
             self.panel.get().map(|b| Point::new(b.center().x, b.top() + px(m::TOOL_BUTTON / 2.0)))
         } else if wcx.read.command_bar_shown(wcx.cx) {
             self.button.get().map(|b| b.center())

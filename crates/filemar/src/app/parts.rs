@@ -44,7 +44,7 @@ impl Render for Part {
         let kind = self.kind;
         let Some(root) = self.root.upgrade() else { return div().into_any_element() };
         root.update(cx, |root, cx| {
-            let p = theme::palette(SettingsStore::read(cx).theme, window);
+            let p = theme::palette(SettingsStore::read(cx).appearance.theme, window);
             match kind {
                 Kind::TitleBar => {
                     // The workspace's tab bar inside the frame's title bar.
@@ -70,8 +70,11 @@ impl Render for Part {
                 Kind::Sidebar => root.with_part(nav_pane::at, window, cx, |pane, wcx| pane.render(p, wcx)),
                 Kind::StatusBar => {
                     // The status part's bar with what other parts show in it, the window's move handle and grip.
-                    let sidebar =
-                        if SettingsStore::read(cx).show_sidebar { root.panes.pane().sidebar_width() } else { 0.0 };
+                    let sidebar = if SettingsStore::read(cx).layout.show_sidebar {
+                        root.panes.pane().sidebar_width()
+                    } else {
+                        0.0
+                    };
                     let (message, ops) = (root.transfers.message_element(p), super::ops_view::ops_status(p, cx));
                     let row = root.workspace.split.row_width();
                     let inputs = super::status_bar::StatusInputs { sidebar, row, message, ops };

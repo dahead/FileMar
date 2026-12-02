@@ -128,7 +128,7 @@ impl FileList {
                     return;
                 }
                 // The first search of a folder can go to a new tab; this tab keeps showing the folder.
-                let new_tab = SettingsStore::read(cx).search_new_tab;
+                let new_tab = SettingsStore::read(cx).search.search_new_tab;
                 if new_tab && !self.finding.in_search() && !text.trim().is_empty() {
                     let recursive = self.finding.find().recursive();
                     self.finding.set_text("");

@@ -1,4 +1,4 @@
-//! The enumerations the settings choose from: views, columns, theme, renderer, motion, address bar, tab position,
+//! The enumerations the settings choose from: views, columns, theme, motion, address bar, tab position,
 //! and the icon size per view. A leaf below `settings`, `folder_view` and `zoom`; `settings` re-exports it.
 
 use serde::{Deserialize, Serialize};
@@ -150,7 +150,7 @@ impl Column {
         }
     }
 
-    /// Key in [`Settings::column_widths`].
+    /// Key in `ListPrefs::column_widths`.
     pub fn id(self) -> &'static str {
         match self {
             Column::Name => "name",
@@ -204,15 +204,6 @@ impl Theme {
         Theme::Neon,
         Theme::Miami,
     ];
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum RendererChoice {
-    /// CPU first, switch to the GPU if a real one is found.
-    #[default]
-    Automatic,
-    Cpu,
-    Gpu,
 }
 
 /// Reduced motion: skip functional animations (tab sliding, collapsing groups) and jump to the end state.

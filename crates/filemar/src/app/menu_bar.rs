@@ -40,7 +40,7 @@ pub(super) struct MenuBarState {
 
 impl MenuBarState {
     fn visible(&self, cx: &App) -> bool {
-        SettingsStore::read(cx).always_show_menu || self.open
+        SettingsStore::read(cx).appearance.always_show_menu || self.open
     }
 
     /// Follows the Alt key; true when Alt was just released after being pressed on its own.
@@ -160,7 +160,7 @@ impl Menus {
 
     /// The bar gives the keyboard back to the file list (and hides unless it is always shown).
     fn leave_bar(&mut self, wcx: &mut WinCx<'_, '_>) {
-        let always = SettingsStore::read(wcx.cx).always_show_menu;
+        let always = SettingsStore::read(wcx.cx).appearance.always_show_menu;
         let bar = self.bar_mut();
         bar.keyboard = None;
         bar.menu = None;
@@ -237,7 +237,7 @@ impl Menus {
                 wcx.request(WindowRequest::Notify);
             }
             _ => {
-                let always = SettingsStore::read(wcx.cx).always_show_menu;
+                let always = SettingsStore::read(wcx.cx).appearance.always_show_menu;
                 let bar = self.bar_mut();
                 bar.menu = None;
                 if !always {

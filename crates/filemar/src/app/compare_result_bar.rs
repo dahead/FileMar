@@ -32,7 +32,7 @@ impl CompareSession {
             return None;
         }
         let summary = l.compare_result().map(crate::compared::summary)?;
-        let algorithm = SettingsStore::read(cx).hash_algorithm;
+        let algorithm = SettingsStore::read(cx).tools.hash_algorithm;
         let checksum_text = match l.checksum_progress() {
             Some((done, total)) => tf!("compare.checksums_progress", algorithm.name(), done, total),
             None => tf!("compare.compute_checksums", algorithm.name()),

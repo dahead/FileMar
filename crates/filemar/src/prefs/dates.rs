@@ -22,15 +22,15 @@ pub(crate) fn rows(
 ) {
     r.section(t("prefs.dates_times"));
     let styles = DateStyle::ALL.map(|style| (style, t(style.label())));
-    r.choice(t("prefs.date_format"), "", s.dates.style, &styles, |s, v| s.dates.style = v, cx);
+    r.choice(t("prefs.date_format"), "", s.appearance.dates.style, &styles, |s, v| s.appearance.dates.style = v, cx);
     let p = r.p();
-    if s.dates.style == DateStyle::Custom {
+    if s.appearance.dates.style == DateStyle::Custom {
         let label = t("prefs.pattern");
         let help = t("prefs.chrono_strftime_codes_y");
         if r.visible(&[label, help]) {
             let field = pattern_field(&mut d.parts_mut().fields.date_pattern, s, window, cx);
             let mut notes = Vec::new();
-            if !s.dates.pattern.is_empty() && !listing::date_pattern_valid(&s.dates.pattern) {
+            if !s.appearance.dates.pattern.is_empty() && !listing::date_pattern_valid(&s.appearance.dates.pattern) {
                 let error = t("prefs.pattern_not_valid_iso");
                 notes.push(help_text(error, p).text_color(error_color(p)).into_any_element());
             }
@@ -38,13 +38,13 @@ pub(crate) fn rows(
             r.setting_notes(label, notes, text_field(&field, p, window, cx).w(px(m::SETTINGS_CHOICE_WIDTH)));
         }
     }
-    r.toggle(t("prefs.show_seconds"), "", s.dates.seconds, |s, v| s.dates.seconds = v);
+    r.toggle(t("prefs.show_seconds"), "", s.appearance.dates.seconds, |s, v| s.appearance.dates.seconds = v);
     let label = t("prefs.example");
     if r.visible(&[label]) {
         // A fixed moment a little earlier today shows what the list will look like.
         let now = listing::unix_now();
         let mut example = String::new();
-        DateFormat::new(&s.dates, language()).write(now - 7 * 60, now, &mut example);
+        DateFormat::new(&s.appearance.dates, language()).write(now - 7 * 60, now, &mut example);
         r.setting(label, "", div().text_color(p.text_secondary).child(example));
     }
 }
@@ -59,11 +59,11 @@ fn pattern_field(
         return field.clone();
     }
     let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(DATE_PATTERN_EXAMPLE));
-    field.update(cx, |f, cx| f.set_text(s.dates.pattern.clone(), cx));
+    field.update(cx, |f, cx| f.set_text(s.appearance.dates.pattern.clone(), cx));
     let sub = cx.subscribe(&field, |d, field, e: &InputEvent, cx| match e {
         InputEvent::Changed => {
             let text = field.read(cx).text().to_owned();
-            d.change_typed(cx, |s| s.dates.pattern = text);
+            d.change_typed(cx, |s| s.appearance.dates.pattern = text);
         }
         InputEvent::Cancel => cx.emit(SettingsEvent::Close),
         _ => {}

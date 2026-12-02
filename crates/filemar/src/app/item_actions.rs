@@ -249,7 +249,7 @@ impl CommandTarget for ItemActions {
         let (ro, local) = (l.is_read_only(), l.has_local_items());
         Some(match cmd {
             Cmd::ToggleTag(n) => {
-                let tags = SettingsStore::read(cx).tags.as_ref().map_or(0, Vec::len);
+                let tags = SettingsStore::read(cx).list.tags.as_ref().map_or(0, Vec::len);
                 l.has_selection() && l.tags_writable() && usize::from(n) <= tags
             }
             Cmd::RunAsAdmin => l.selected_count() == 1 && l.selected_folders() == 0 && local,
@@ -329,6 +329,7 @@ pub(super) fn open_with_folder(read: WinRead<'_>, cx: &App) -> Option<PathBuf> {
 pub(super) fn folder_open_with_menu(folder: &Path, cx: &mut Context<Root>) -> MenuEntry {
     let entity = cx.entity();
     let mut entries: Vec<MenuEntry> = SettingsStore::read(cx)
+        .tools
         .folder_apps
         .iter()
         .enumerate()
@@ -352,7 +353,7 @@ pub(super) fn folder_open_with_menu(folder: &Path, cx: &mut Context<Root>) -> Me
 
 /// Starts folder program `index` in `folder` (on a worker; errors in the status bar).
 fn open_folder_with(index: usize, folder: &Path, cx: &mut Context<Root>) {
-    let Some(app) = SettingsStore::read(cx).folder_apps.get(index).cloned() else { return };
+    let Some(app) = SettingsStore::read(cx).tools.folder_apps.get(index).cloned() else { return };
     let folder_text = folder.to_string_lossy().into_owned();
     let env = |var: &str| std::env::var(var).ok();
     let Some(launch) = app.launch(&folder_text, PathStyle::native(), &env) else { return };
@@ -404,7 +405,7 @@ pub(super) fn run_custom_command(index: usize, wcx: &mut WinCx<'_, '_>) {
 }
 
 fn run_custom(read: WinRead<'_>, index: usize, cx: &mut Context<Root>) -> Option<String> {
-    let command = SettingsStore::read(cx).custom_commands.get(index).cloned()?;
+    let command = SettingsStore::read(cx).tools.custom_commands.get(index).cloned()?;
     if !custom_applies(read, &command, cx) {
         return Some(tf!("app.does_not_apply_selection", command.name));
     }

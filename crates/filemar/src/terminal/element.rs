@@ -21,7 +21,7 @@ use gpui::{
 
 impl Render for TermSession {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window);
         let focus = self.focus_handle().clone();
         let focused = focus.is_focused(window);
         let tracker = self.drag_tracker(cx);
@@ -129,7 +129,7 @@ impl Element for TerminalElement {
         let shells = if self.session.read(cx).shell().started() {
             None
         } else {
-            Discovery::get(cx).shell_list(&settings.custom_shells)
+            Discovery::get(cx).shell_list(&settings.terminal.custom_shells)
         };
         let colors = Colors::new(self.palette);
         let focused = self.focused;

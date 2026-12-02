@@ -33,7 +33,7 @@ pub(crate) struct FindState {
 impl FindState {
     /// Empty, searching the subfolders too or only this folder as the settings say.
     fn new(settings: &filemar_core::settings::Settings) -> Self {
-        let recursive = settings.search_recursive;
+        let recursive = settings.search.search_recursive;
         let scope = if recursive { Scope::Subfolders } else { Scope::Folder };
         FindState { scope, recursive, ..Default::default() }
     }

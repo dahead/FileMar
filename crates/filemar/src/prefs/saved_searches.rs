@@ -27,7 +27,7 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut 
     if r.visible(&[t(SAVED_SEARCHES_SECTION), help]) {
         r.add(help_text(help, p));
     }
-    let shown: Vec<Entry> = (s.saved_searches.iter())
+    let shown: Vec<Entry> = (s.search.saved_searches.iter())
         .map(|x| Entry { path: x.folder.clone(), name: x.name.clone().into(), hidden: false })
         .collect();
     if shown.is_empty() {
@@ -36,12 +36,12 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut 
             r.add(help_text(empty, p));
         }
     } else {
-        let names: Rc<[String]> = s.saved_searches.iter().map(|x| x.name.clone()).collect();
+        let names: Rc<[String]> = s.search.saved_searches.iter().map(|x| x.name.clone()).collect();
         let host = d.hosts().saved_search.clone();
         let apply: entries::Apply = Rc::new(move |op, d, window, cx| {
             match op {
                 Op::Move(from, to) => SettingsStore::update(cx, |s| {
-                    let list = &mut s.saved_searches;
+                    let list = &mut s.search.saved_searches;
                     if from < list.len() && to < list.len() {
                         let search = list.remove(from);
                         list.insert(to, search);

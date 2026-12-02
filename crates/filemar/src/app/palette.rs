@@ -272,7 +272,7 @@ impl CommandPalette {
 
 impl Render for CommandPalette {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = theme::palette(SettingsStore::read(cx).theme, window);
+        let p = theme::palette(SettingsStore::read(cx).appearance.theme, window);
         let mut list = div().flex().flex_col().mt(px(4.0));
         if self.matches.is_empty() {
             let text = match self.typed_path(cx) {
@@ -455,7 +455,7 @@ fn jump_sources(read: WinRead<'_>, cx: &gpui::App) -> JumpSources {
     }
     let s = SettingsStore::read(cx);
     // Favorite files are jumped to through Recent files and their folder.
-    let folders = s.favorites.iter().filter(|f| !f.is_file());
+    let folders = s.navigation.favorites.iter().filter(|f| !f.is_file());
     sources.folders.extend(folders.map(|f| (f.path().to_owned(), tr_mark!("common.favorite"))));
     let current = tabs.strip().active_tab().path().to_string_lossy();
     let case = filemar_platform::current().path_case();
@@ -474,7 +474,7 @@ fn jump_sources(read: WinRead<'_>, cx: &gpui::App) -> JumpSources {
 
 /// Custom commands with a program: (index, name).
 fn custom_names(cx: &gpui::App) -> Vec<(usize, String)> {
-    let commands = &SettingsStore::read(cx).custom_commands;
+    let commands = &SettingsStore::read(cx).tools.custom_commands;
     commands
         .iter()
         .enumerate()
@@ -485,12 +485,12 @@ fn custom_names(cx: &gpui::App) -> Vec<(usize, String)> {
 
 /// Names of the tags, in tag list order.
 fn tag_names(cx: &gpui::App) -> Vec<String> {
-    SettingsStore::read(cx).tags.iter().flatten().map(|d| d.name.clone()).collect()
+    SettingsStore::read(cx).list.tags.iter().flatten().map(|d| d.name.clone()).collect()
 }
 
 /// Names of the saved searches, in their order.
 fn search_names(cx: &gpui::App) -> Vec<String> {
-    SettingsStore::read(cx).saved_searches.iter().map(|s| s.name.clone()).collect()
+    SettingsStore::read(cx).search.saved_searches.iter().map(|s| s.name.clone()).collect()
 }
 
 /// Shows the palette centered below the title bar.

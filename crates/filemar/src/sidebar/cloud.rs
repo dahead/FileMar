@@ -36,12 +36,12 @@ pub(super) fn pair_rows(settings: &Settings, sources: &Sources) -> Vec<Row> {
         }));
         row
     };
-    settings.cloud.rsync.pairs.iter().map(row).collect()
+    settings.tools.cloud.rsync.pairs.iter().map(row).collect()
 }
 
 /// The shown cloud rows, grouped and sorted.
 pub(super) fn arrange(rows: Vec<Row>, settings: &Settings, home: Option<&Path>) -> Vec<Row> {
-    let shown = |r: &Row| r.cloud.as_ref().is_none_or(|c| settings.cloud.is_shown(c.provider, Some(&c.id)));
+    let shown = |r: &Row| r.cloud.as_ref().is_none_or(|c| settings.tools.cloud.is_shown(c.provider, Some(&c.id)));
     // Blocks: a top row and the rows indented below it (OneDrive's organization and its libraries).
     let mut blocks: Vec<Vec<Row>> = Vec::new();
     for row in rows.into_iter().filter(shown) {

@@ -28,8 +28,8 @@ pub(super) fn extras(menu: Menu, states: &CommandStates<'_>, cx: &mut Context<Ro
 /// other detected shells. `None` while the shells are not known yet.
 pub(super) fn new_shell_submenu(as_tab: bool, entity: &Entity<Root>, cx: &App) -> Option<MenuEntry> {
     let settings = SettingsStore::read(cx);
-    let shells = Discovery::get(cx).shell_list(&settings.custom_shells).filter(|s| !s.is_empty())?;
-    let default = filemar_core::launch::find_shell(&shells, &settings.default_shell).map(|s| s.id.clone());
+    let shells = Discovery::get(cx).shell_list(&settings.terminal.custom_shells).filter(|s| !s.is_empty())?;
+    let default = filemar_core::launch::find_shell(&shells, &settings.terminal.default_shell).map(|s| s.id.clone());
     let command = Command::get(if as_tab { Cmd::NewShellTab } else { Cmd::NewShell });
     let entry = |shell: &filemar_core::launch::ShellInfo| {
         let (entity, id) = (entity.clone(), shell.id.clone());
@@ -53,17 +53,17 @@ pub(super) fn new_shell_submenu(as_tab: bool, entity: &Entity<Root>, cx: &App) -
 /// "Default shell ▸": the shell "New shell" starts.
 fn default_shell_menu(cx: &App) -> Vec<MenuEntry> {
     let settings = SettingsStore::read(cx);
-    let Some(shells) = Discovery::get(cx).shell_list(&settings.custom_shells).filter(|s| !s.is_empty()) else {
+    let Some(shells) = Discovery::get(cx).shell_list(&settings.terminal.custom_shells).filter(|s| !s.is_empty()) else {
         return Vec::new();
     };
-    let default = filemar_core::launch::find_shell(&shells, &settings.default_shell).map(|s| s.id.clone());
+    let default = filemar_core::launch::find_shell(&shells, &settings.terminal.default_shell).map(|s| s.id.clone());
     let entries = shells
         .iter()
         .map(|shell| {
             let id = shell.id.clone();
             MenuEntry::item(shell.name.clone(), move |_, cx| {
                 SettingsStore::change(cx, |s| {
-                    s.default_shell = id.clone();
+                    s.terminal.default_shell = id.clone();
                 });
             })
             .checked(default.as_deref() == Some(shell.id.as_str()))
@@ -74,7 +74,7 @@ fn default_shell_menu(cx: &App) -> Vec<MenuEntry> {
 
 /// The custom commands at the end of the Tools menu (disabled where they do not apply to the selection).
 fn custom_entries(states: &CommandStates<'_>, cx: &App) -> Vec<MenuEntry> {
-    let commands = SettingsStore::read(cx).custom_commands.clone();
+    let commands = SettingsStore::read(cx).tools.custom_commands.clone();
     if commands.iter().all(|c| c.program.trim().is_empty()) {
         return Vec::new();
     }

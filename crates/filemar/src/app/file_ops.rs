@@ -158,9 +158,9 @@ impl Transfers {
         if moved {
             let moved = wcx.cx.update_global::<Operations, _>(|ops, _| ops.handover_mut().take_moved());
             SettingsStore::change_if(wcx.cx, |settings| {
-                let colored = !settings.folder_colors.is_empty();
+                let colored = !settings.list.folder_colors.is_empty();
                 for (from, to) in moved.iter().filter(|_| colored) {
-                    settings.folder_colors.move_path(from, to);
+                    settings.list.folder_colors.move_path(from, to);
                 }
                 colored
             });
@@ -213,9 +213,9 @@ impl Transfers {
         renames(&entry, &mut renamed);
         if !renamed.is_empty() {
             SettingsStore::change_if(wcx.cx, |settings| {
-                let colored = !settings.folder_colors.is_empty();
+                let colored = !settings.list.folder_colors.is_empty();
                 for (old, new) in renamed.iter().filter(|_| colored) {
-                    settings.folder_colors.move_path(old, new);
+                    settings.list.folder_colors.move_path(old, new);
                 }
                 favorites_follow(settings, &renamed) || colored
             });
@@ -274,8 +274,8 @@ pub(super) fn favorites_follow(settings: &mut filemar_core::settings::Settings, 
     let mut changed = false;
     for (from, to) in moved {
         changed |= filemar_core::navigation::follow_move(
-            &mut settings.favorites,
-            &mut settings.hidden_favorites,
+            &mut settings.navigation.favorites,
+            &mut settings.navigation.hidden_favorites,
             from,
             to,
             case,

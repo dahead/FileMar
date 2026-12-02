@@ -55,7 +55,7 @@ impl NavPane {
         self.read_tree_folders(wcx.window, wcx.cx);
         let current = wcx.read.tabs().strip().active_tab().path().to_path_buf();
         let focused = self.sidebar_focus().is_focused(wcx.window);
-        let zoom = SettingsStore::read(wcx.cx).sidebar_zoom;
+        let zoom = SettingsStore::read(wcx.cx).layout.sidebar_zoom;
         let root = wcx.cx.weak_entity();
         let mut list = div()
             .id("sidebar_rows")
@@ -163,7 +163,7 @@ impl NavPane {
             return false;
         }
         if let Some(mv) = Move::of_keystroke(&e.keystroke) {
-            let zoom = SettingsStore::read(wcx.cx).sidebar_zoom;
+            let zoom = SettingsStore::read(wcx.cx).layout.sidebar_zoom;
             self.move_sidebar_focus(mv, zoom);
             wcx.request(WindowRequest::Notify);
             return true;
@@ -268,7 +268,7 @@ fn side_row(
     let (window, cx) = (&*wcx.window, &mut *wcx.cx);
     let icon_size = m::ICON_SMALL * zoom;
     // Like the list and the tabs: a subfolder shows the color of its nearest colored ancestor.
-    let colors = &SettingsStore::read(cx).folder_colors;
+    let colors = &SettingsStore::read(cx).list.folder_colors;
     let color = if row.file || colors.is_empty() { None } else { colors.inherited(&row.path) };
     // A folder color the user chose paints over a folder-shaped place (the red Downloads stays red).
     // A favorite or an expanded subfolder that is a place (a drive, Downloads) shows that place's icon too.

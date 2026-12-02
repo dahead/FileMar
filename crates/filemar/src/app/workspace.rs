@@ -74,8 +74,8 @@ impl Workspace {
     /// subscriptions.
     pub(super) fn before_frame(&mut self, wcx: &mut WinCx<'_, '_>) {
         let settings = SettingsStore::read(wcx.cx);
-        self.tabs.set_confirm_close(settings.confirm_close_tabs);
-        self.tabs.strip_mut().set_new_tab_position(settings.new_tab_position);
+        self.tabs.set_confirm_close(settings.windows.confirm_close_tabs);
+        self.tabs.strip_mut().set_new_tab_position(settings.windows.new_tab_position);
         self.views.before_frame(&mut self.tabs, wcx);
     }
 

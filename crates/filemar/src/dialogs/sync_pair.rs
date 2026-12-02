@@ -131,7 +131,7 @@ impl SyncPairDialog {
         let pair = self.pair(cx);
         let settings = SettingsStore::read(cx);
         let repaint = NetworkMonitor::get(cx).repaint();
-        let Some(rsync) = crate::sync::rsync(&settings.cloud.rsync.program, &repaint, cx) else { return };
+        let Some(rsync) = crate::sync::rsync(&settings.tools.cloud.rsync.program, &repaint, cx) else { return };
         let Some(program) = rsync.program else {
             self.preview = Preview::Done(Err(t("cloud.rsync_missing").to_owned()));
             cx.notify();
@@ -178,7 +178,7 @@ impl SyncPairDialog {
 
 impl Render for SyncPairDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window);
         let label = |text: &'static str| div().mt(px(10.0)).mb(px(4.0)).child(t(text));
         let pair = self.pair(cx);
         let problem = pair.problem();

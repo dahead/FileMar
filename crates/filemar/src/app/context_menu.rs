@@ -109,7 +109,7 @@ impl MenuBuilder<'_> {
     /// "Custom commands ▸": the custom commands meant for the context menu that apply to the selection (or the
     /// folder); left out while there is none.
     fn custom_submenu(&mut self, group: u8) {
-        let commands = &SettingsStore::read(self.cx).custom_commands;
+        let commands = &SettingsStore::read(self.cx).tools.custom_commands;
         let entries: Vec<MenuEntry> = commands
             .iter()
             .enumerate()

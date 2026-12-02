@@ -74,7 +74,7 @@ impl ListPane {
 
 impl Render for ListPane {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = theme::palette(SettingsStore::read(cx).theme, window);
+        let p = theme::palette(SettingsStore::read(cx).appearance.theme, window);
         let Overlays { origin, focus, tip, rename } =
             self.with_list(cx, |l, views, cx| l.overlays(views, p, window, cx));
         let root = div()

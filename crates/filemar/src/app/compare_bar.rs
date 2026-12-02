@@ -115,7 +115,7 @@ impl CompareSession {
 
 /// The compare mode with a chevron; its menu is the options of View → Compare ▸.
 fn mode_chip(p: &'static Palette, cx: &mut Context<Root>) -> impl IntoElement {
-    let options = SettingsStore::read(cx).compare;
+    let options = SettingsStore::read(cx).search.compare;
     let mode = crate::commands::Command::get(Cmd::CompareMode(options.mode)).text();
     super::chips::chip_frame(
         "compare_mode",

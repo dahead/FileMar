@@ -17,7 +17,7 @@ use gpui::{
 
 /// Whether "Reduce motion" is on (progress bars stand still).
 pub(super) fn reduced_motion(cx: &App) -> bool {
-    SettingsStore::read(cx).reduce_motion == ReduceMotion::On
+    SettingsStore::read(cx).appearance.reduce_motion == ReduceMotion::On
 }
 
 /// While operations run (or finished with errors): their summary (`2 operations · 28 %`) and overall progress

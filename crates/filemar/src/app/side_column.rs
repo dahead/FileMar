@@ -39,14 +39,14 @@ impl SideColumn {
         if let Some(Drag::Width { now, .. }) = self.drag {
             return now;
         }
-        let w = SettingsStore::read(cx).preview_width;
+        let w = SettingsStore::read(cx).layout.preview_width;
         if w > 0.0 { w } else { m::PREVIEW_WIDTH }
     }
 
     fn shelf_height(&self, window: &Window, cx: &gpui::App) -> f32 {
         let h = match self.drag {
             Some(Drag::Height { now, .. }) => now,
-            _ => SettingsStore::read(cx).shelf_height,
+            _ => SettingsStore::read(cx).layout.shelf_height,
         };
         let h = if h > 0.0 { h } else { m::SHELF_PANEL_HEIGHT };
         let max = (f32::from(window.viewport_size().height) - PREVIEW_MIN_HEIGHT - 2.0 * m::TITLE_BAR_HEIGHT)
@@ -146,12 +146,12 @@ impl SideColumn {
     fn drag_end(&mut self, cx: &mut Context<Root>) {
         let Some(drag) = self.drag.take() else { return };
         SettingsStore::change_if(cx, |s| match drag {
-            Drag::Width { now, .. } if (s.preview_width - now).abs() > 0.5 => {
-                s.preview_width = now;
+            Drag::Width { now, .. } if (s.layout.preview_width - now).abs() > 0.5 => {
+                s.layout.preview_width = now;
                 true
             }
-            Drag::Height { now, .. } if (s.shelf_height - now).abs() > 0.5 => {
-                s.shelf_height = now;
+            Drag::Height { now, .. } if (s.layout.shelf_height - now).abs() > 0.5 => {
+                s.layout.shelf_height = now;
                 true
             }
             _ => false,
@@ -168,7 +168,7 @@ impl super::side_panes::SidePanes {
         window: &mut Window,
         cx: &mut Context<Root>,
     ) -> Option<AnyElement> {
-        let pinned = SettingsStore::read(cx).shelf_pinned;
+        let pinned = SettingsStore::read(cx).layout.shelf_pinned;
         let preview = self.preview().pane_element();
         if preview.is_none() && !pinned {
             return None;

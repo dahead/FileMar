@@ -58,7 +58,7 @@ pub(super) fn run_saved_search(cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
 
 /// The dialog for the stored search `name`.
 pub(super) fn edit_search(name: &str, wcx: &mut WinCx<'_, '_>) {
-    let saved = search::saved_by_name(&SettingsStore::read(wcx.cx).saved_searches, name).cloned();
+    let saved = search::saved_by_name(&SettingsStore::read(wcx.cx).search.saved_searches, name).cloned();
     if let Some(search) = saved {
         search_dialog(search, true, false, wcx);
     }
@@ -90,7 +90,7 @@ pub(super) fn store_search(search: SavedSearch, editing: bool, wcx: &mut WinCx<'
     let path = Place::saved_search(&search.name).into_path();
     let (mut before, mut index) = (None, 0);
     SettingsStore::change(wcx.cx, |s| {
-        let list = &mut s.saved_searches;
+        let list = &mut s.search.saved_searches;
         before = search::saved_by_id(list, &search.id).cloned().map(Box::new);
         index = search::upsert_saved(list, search.clone());
     });
@@ -106,7 +106,7 @@ pub(super) fn store_search(search: SavedSearch, editing: bool, wcx: &mut WinCx<'
 pub(super) fn delete_search(name: &str, wcx: &mut WinCx<'_, '_>) {
     let mut removed = None;
     SettingsStore::change_if(wcx.cx, |s| {
-        let list = &mut s.saved_searches;
+        let list = &mut s.search.saved_searches;
         let Some(i) = list.iter().position(|x| x.name == name) else { return false };
         removed = Some((i, list.remove(i)));
         true
@@ -124,13 +124,13 @@ pub(super) fn delete_search(name: &str, wcx: &mut WinCx<'_, '_>) {
 /// The name of the saved search the active tab shows, while it exists.
 fn shown_name(read: WinRead<'_>, cx: &App) -> Option<String> {
     let name = read.tabs().strip().active_tab().place().search_name()?;
-    search::saved_by_name(&SettingsStore::read(cx).saved_searches, name).map(|s| s.name.clone())
+    search::saved_by_name(&SettingsStore::read(cx).search.saved_searches, name).map(|s| s.name.clone())
 }
 
 /// Undo or redo of a saved search step: `after` leaves the list, `before` comes back where it stood.
 pub(super) fn put_back(before: Option<&SavedSearch>, after: Option<&SavedSearch>, index: usize, cx: &mut App) {
     SettingsStore::change(cx, |s| {
-        let list = &mut s.saved_searches;
+        let list = &mut s.search.saved_searches;
         let at = after.and_then(|a| list.iter().position(|x| x.id == a.id));
         if let Some(i) = at {
             list.remove(i);
@@ -146,7 +146,7 @@ pub(super) fn put_back(before: Option<&SavedSearch>, after: Option<&SavedSearch>
 /// search text and quick filters, hidden items as shown.
 fn draft(list: Option<Entity<FileList>>, cx: &App) -> SavedSearch {
     let home = || std::env::home_dir().map(|h| h.to_string_lossy().into_owned()).unwrap_or_default();
-    let mut draft = SavedSearch { hidden: SettingsStore::read(cx).show_hidden, ..SavedSearch::default() };
+    let mut draft = SavedSearch { hidden: SettingsStore::read(cx).list.show_hidden, ..SavedSearch::default() };
     let Some(list) = list else {
         draft.folder = home();
         return draft;
@@ -196,7 +196,7 @@ fn draft(list: Option<Entity<FileList>>, cx: &App) -> SavedSearch {
 
 /// "Saved searches ▸" at the end of the Go menu: one entry per search (the shown one checked).
 pub(super) fn go_menu(read: WinRead<'_>, cx: &mut Context<Root>) -> Vec<MenuEntry> {
-    let list = &SettingsStore::read(cx).saved_searches;
+    let list = &SettingsStore::read(cx).search.saved_searches;
     if list.is_empty() {
         return Vec::new();
     }
@@ -278,7 +278,7 @@ impl SavedSearchHost for WindowSavedSearches {
     fn edit(&self, name: Option<String>, window: &mut Window, cx: &mut App) {
         let _ = self.0.update(cx, |root, cx| {
             let search = match &name {
-                Some(name) => search::saved_by_name(&SettingsStore::read(cx).saved_searches, name).cloned(),
+                Some(name) => search::saved_by_name(&SettingsStore::read(cx).search.saved_searches, name).cloned(),
                 None => Some(draft(root.win_read().active_list(), cx)),
             };
             let Some(search) = search else { return };

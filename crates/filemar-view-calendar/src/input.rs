@@ -161,7 +161,7 @@ impl ViewMouse for Calendar {
     fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollWheelEvent, cx: &mut App) -> bool {
         let p = V2::from_point(e.position);
         // The user's lines per wheel notch, as rows of the list; the years move by a fixed step per notch.
-        let rows = vcx.host().settings(cx).scroll_lines as f32;
+        let rows = vcx.host().settings(cx).list.scroll_lines as f32;
         let (list_dy, years_dy) = match e.delta {
             ScrollDelta::Lines(d) => (d.y / LINES_PER_NOTCH * rows * ts::LIST_ROW, d.y * ts::WHEEL_STEP),
             ScrollDelta::Pixels(d) => (f32::from(d.y), f32::from(d.y)),

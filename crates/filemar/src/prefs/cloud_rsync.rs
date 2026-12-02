@@ -24,7 +24,7 @@ pub(crate) fn rows(
 ) {
     r.section(t("prefs.rsync"));
     let repaint = NetworkMonitor::get(cx).repaint();
-    let found = crate::sync::rsync(&s.cloud.rsync.program, &repaint, cx);
+    let found = crate::sync::rsync(&s.tools.cloud.rsync.program, &repaint, cx);
     let windows = filemar_platform::current().network().free_drive_letters().is_some();
     let label = t("prefs.rsync_program");
     if r.visible(&[label, t("prefs.rsync_program_help"), "rsync"]) {
@@ -45,14 +45,14 @@ pub(crate) fn rows(
         r.end_row();
     }
     let Some(host) = d.hosts().sync.clone() else { return };
-    let titles: Vec<String> = s.cloud.rsync.pairs.iter().map(|p| p.title()).collect();
+    let titles: Vec<String> = s.tools.cloud.rsync.pairs.iter().map(|p| p.title()).collect();
     let mut texts: Vec<&str> = titles.iter().map(String::as_str).collect();
     texts.extend([t("prefs.rsync_pairs"), t("cloud.add_pair")]);
     if !r.visible(&texts) {
         return;
     }
     let p = r.p();
-    for (i, pair) in s.cloud.rsync.pairs.iter().enumerate() {
+    for (i, pair) in s.tools.cloud.rsync.pairs.iter().enumerate() {
         let (edit_host, remove_host) = (host.clone(), host.clone());
         let (edit_id, remove_id) = (pair.id.clone(), pair.id.clone());
         let edit = small_button(("pair-edit", i), t("cloud.edit"), true, p)
@@ -62,7 +62,7 @@ pub(crate) fn rows(
         let sides = format!("{} → {}", pair.local, pair.remote);
         r.setting(&pair.title(), &sides, div().flex().gap(px(8.0)).child(edit).child(remove));
     }
-    if s.cloud.rsync.pairs.is_empty() {
+    if s.tools.cloud.rsync.pairs.is_empty() {
         r.add(help_text(t("prefs.rsync_no_pairs"), p));
     }
     let add_host: Rc<dyn SyncHost> = host;
@@ -83,11 +83,11 @@ fn program_field(
         return field.clone();
     }
     let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("prefs.rsync_program_placeholder")));
-    field.update(cx, |f, cx| f.set_text(s.cloud.rsync.program.clone(), cx));
+    field.update(cx, |f, cx| f.set_text(s.tools.cloud.rsync.program.clone(), cx));
     let sub = cx.subscribe(&field, |d, field, e: &InputEvent, cx| match e {
         InputEvent::Changed => {
             let text = field.read(cx).text().trim().to_owned();
-            d.change_typed(cx, |s| s.cloud.rsync.program = text);
+            d.change_typed(cx, |s| s.tools.cloud.rsync.program = text);
         }
         InputEvent::Cancel => cx.emit(SettingsEvent::Close),
         _ => {}

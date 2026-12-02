@@ -46,7 +46,7 @@ fn make_fields(d: &mut SettingsDialog, apps: &[FolderApp], window: &mut Window, 
                 InputEvent::Changed => {
                     let text = field.read(cx).text().to_owned();
                     d.change_typed(cx, move |s| {
-                        if let Some(app) = s.folder_apps.get_mut(i) {
+                        if let Some(app) = s.tools.folder_apps.get_mut(i) {
                             *FIELDS[k].1(app) = text;
                         }
                     });
@@ -79,15 +79,15 @@ pub(crate) fn rows(
             let _ = tx.unbounded_send(Msg::FolderPrograms(platform.launcher().folder_programs()));
         });
     }
-    let apps = &s.folder_apps;
+    let apps = &s.tools.folder_apps;
     make_fields(d, apps, window, cx);
     for (i, [name, program, arguments]) in d.parts().folder_apps.fields().iter().enumerate() {
         let remove = small_button(("folder-app-remove", i), t("prefs.remove"), true, p).on_click(cx.listener(
             move |this, _, _, cx| {
                 this.flush_typed(cx);
                 SettingsStore::update(cx, |s| {
-                    if i < s.folder_apps.len() {
-                        s.folder_apps.remove(i);
+                    if i < s.tools.folder_apps.len() {
+                        s.tools.folder_apps.remove(i);
                     }
                 });
                 this.parts_mut().folder_apps.forget_fields();
@@ -120,7 +120,7 @@ pub(crate) fn rows(
             cx.listener(move |this, _, _, cx| {
                 this.flush_typed(cx);
                 let app = app.clone();
-                SettingsStore::update(cx, |s| s.folder_apps.push(app));
+                SettingsStore::update(cx, |s| s.tools.folder_apps.push(app));
                 this.parts_mut().folder_apps.forget_fields();
             }),
         ));
@@ -131,7 +131,7 @@ pub(crate) fn rows(
     add = add.child(small_button("folder-app-other", format!("+ {}", t("prefs.other_program")), true, p).on_click(
         cx.listener(|this, _, _, cx| {
             this.flush_typed(cx);
-            SettingsStore::update(cx, |s| s.folder_apps.push(FolderApp::default()));
+            SettingsStore::update(cx, |s| s.tools.folder_apps.push(FolderApp::default()));
             this.parts_mut().folder_apps.forget_fields();
         }),
     ));

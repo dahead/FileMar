@@ -28,7 +28,7 @@ type Tagged = (Vec<(PathBuf, Option<String>)>, Vec<(PathBuf, Option<String>)>, V
 
 /// "Tags ▸" for the selection of the active list.
 pub(super) fn tags_menu(read: WinRead<'_>, entity: &Entity<Root>, cx: &App) -> MenuEntry {
-    let defs = SettingsStore::read(cx).tags.as_deref().unwrap_or_default();
+    let defs = SettingsStore::read(cx).list.tags.as_deref().unwrap_or_default();
     let (writable, (total, counts)) = read
         .active_list()
         .map(|l| {
@@ -79,7 +79,7 @@ pub(super) fn unused_color(defs: &[TagDef]) -> Rgb {
 
 /// Ctrl+Alt+`n`: the tag at list position `n` (1–9).
 pub(super) fn toggle_tag_at(n: u8, wcx: &mut WinCx<'_, '_>) {
-    let defs = SettingsStore::read(wcx.cx).tags.as_deref().unwrap_or_default();
+    let defs = SettingsStore::read(wcx.cx).list.tags.as_deref().unwrap_or_default();
     if let Some(def) = defs.get(usize::from(n).wrapping_sub(1)) {
         let name = def.name.clone();
         toggle_tag(&name, wcx);
@@ -89,7 +89,7 @@ pub(super) fn toggle_tag_at(n: u8, wcx: &mut WinCx<'_, '_>) {
 /// Adds the tag `name` to the selected items, or removes it when every one of them carries it.
 pub(super) fn toggle_tag(name: &str, wcx: &mut WinCx<'_, '_>) {
     let Some(list) = wcx.read.active_list() else { return };
-    let defs = SettingsStore::read(wcx.cx).tags.as_deref().unwrap_or_default();
+    let defs = SettingsStore::read(wcx.cx).list.tags.as_deref().unwrap_or_default();
     let (total, counts) = list.read(wcx.cx).selection_tag_counts();
     let carrying = tags::position(defs, name).and_then(|p| counts.get(p).copied()).unwrap_or(0);
     set_tag(name, carrying < total, wcx);
@@ -198,7 +198,7 @@ pub(super) fn ask_delete_tag(name: &str, wcx: &mut WinCx<'_, '_>) {
 /// The tag `name` leaves the tag list and every file the tag index knows to carry it.
 fn delete_tag(name: &str, wcx: &mut WinCx<'_, '_>) {
     SettingsStore::change(wcx.cx, |s| {
-        if let Some(defs) = s.tags.as_mut() {
+        if let Some(defs) = s.list.tags.as_mut() {
             defs.retain(|d| d.name != name);
         }
     });
@@ -257,7 +257,7 @@ fn retagged(now: Vec<(PathBuf, Option<String>)>, errors: Vec<(PathBuf, String)>,
 /// "New tag…" (`old = None`) or "Edit tag…" of the tag `old`: name and color.
 pub(super) fn edit_tag(old: Option<String>, wcx: &mut WinCx<'_, '_>) {
     use crate::dialogs::tag_edit::{TagEdit, TagEditEvent};
-    let defs = SettingsStore::read(wcx.cx).tags.clone().unwrap_or_default();
+    let defs = SettingsStore::read(wcx.cx).list.tags.clone().unwrap_or_default();
     let current = old.as_deref().and_then(|o| defs.iter().find(|d| d.name == o));
     let (name, color) = match current {
         Some(d) => (d.name.clone(), d.color),
@@ -279,7 +279,7 @@ pub(super) fn edit_tag(old: Option<String>, wcx: &mut WinCx<'_, '_>) {
 /// goes to the selection right away.
 pub(super) fn tag_edited(old: Option<&str>, name: &str, color: Rgb, wcx: &mut WinCx<'_, '_>) {
     SettingsStore::change(wcx.cx, |s| {
-        let defs = s.tags.get_or_insert_with(Vec::new);
+        let defs = s.list.tags.get_or_insert_with(Vec::new);
         match old.and_then(|o| tags::position(defs, o)) {
             Some(pos) => defs[pos] = TagDef { name: name.to_owned(), color },
             None => defs.push(TagDef { name: name.to_owned(), color }),
@@ -304,7 +304,7 @@ struct WindowTags(WeakEntity<Root>);
 impl TagHost for WindowTags {
     fn rename(&self, old: &str, new: &str, window: &mut Window, cx: &mut App) {
         let _ = self.0.update(cx, |root, cx| {
-            let color = SettingsStore::read(cx).tags.iter().flatten().find(|d| d.name == old).map(|d| d.color);
+            let color = SettingsStore::read(cx).list.tags.iter().flatten().find(|d| d.name == old).map(|d| d.color);
             let color = color.unwrap_or_else(tags::gray);
             root.with_part(item_actions::at, window, cx, |_, wcx| tag_edited(Some(old), new, color, wcx));
         });

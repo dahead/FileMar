@@ -35,7 +35,7 @@ pub(crate) const THEMES: [Theme; 11] = [
 
 pub(crate) fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
     r.section(t("prefs.startup_background"));
-    r.toggle(t("prefs.restore_open_windows_tabs"), "", s.restore_tabs, |s, v| s.restore_tabs = v);
+    r.toggle(t("prefs.restore_open_windows_tabs"), "", s.windows.restore_tabs, |s, v| s.windows.restore_tabs = v);
     let label = t("prefs.start_filemar_when_sign");
     let state = &d.parts().os.autostart;
     os_switch(r, state, label, "", t("prefs.could_not_change_autostart"), |d| &mut d.parts_mut().os.autostart, cx);
@@ -48,10 +48,10 @@ pub(crate) fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &m
     r.section(t("prefs.language"));
     let system = Language::from_code(Discovery::get(cx).system_language()).native_name();
     let follow = filemar_i18n::tf!("prefs.use_system_setting", system);
-    let code = Language::all().map(Language::code).find(|&c| c == s.language).unwrap_or("");
+    let code = Language::all().map(Language::code).find(|&c| c == s.appearance.language).unwrap_or("");
     let options: Vec<(&str, &str)> =
         std::iter::once(("", follow.as_str())).chain(Language::all().map(|l| (l.code(), l.native_name()))).collect();
-    r.choice(t("prefs.language_filemar"), "", code, &options, |s, code| s.language = code.to_owned(), cx);
+    r.choice(t("prefs.language_filemar"), "", code, &options, |s, code| s.appearance.language = code.to_owned(), cx);
 }
 
 /// The name of `theme` on its card.
@@ -80,8 +80,8 @@ pub(crate) fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDi
         let p = r.p();
         let mut cards = div().flex().flex_wrap().gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S));
         for (&th, name) in THEMES.iter().zip(&names) {
-            cards = cards.child(theme_card(th, name, s.theme == th, p).on_click(move |_, _, cx| {
-                SettingsStore::update(cx, |s| s.theme = th);
+            cards = cards.child(theme_card(th, name, s.appearance.theme == th, p).on_click(move |_, _, cx| {
+                SettingsStore::update(cx, |s| s.appearance.theme = th);
             }));
         }
         r.add(cards);
@@ -91,8 +91,8 @@ pub(crate) fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDi
     r.toggle(
         Command::get(Cmd::AlwaysShowMenuBar).text(),
         t("prefs.otherwise_alt_f10_shows"),
-        s.always_show_menu,
-        |s, v| s.always_show_menu = v,
+        s.appearance.always_show_menu,
+        |s, v| s.appearance.always_show_menu = v,
     );
 
     r.section(t("prefs.address_bar"));
@@ -101,9 +101,9 @@ pub(crate) fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDi
     r.choice(
         t("prefs.show_address_as"),
         t("prefs.click_address_types_path"),
-        s.address_bar,
+        s.appearance.address_bar,
         &styles,
-        |s, v| s.address_bar = v,
+        |s, v| s.appearance.address_bar = v,
         cx,
     );
 }
@@ -119,12 +119,12 @@ pub(crate) fn motion(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog
     r.choice(
         t("prefs.reduce_motion"),
         t("prefs.skips_animations_such_tabs"),
-        s.reduce_motion,
+        s.appearance.reduce_motion,
         &motion,
-        |s, v| s.reduce_motion = v,
+        |s, v| s.appearance.reduce_motion = v,
         cx,
     );
-    // No renderer choice: GPUI picks the adapter itself and offers no way to choose one (`Settings::renderer`).
+    // No renderer choice: GPUI picks the adapter itself and offers no way to choose one.
 }
 
 /// How many folders keep a saved view (Expert page); lowering it forgets the surplus at once.
@@ -139,11 +139,11 @@ pub(crate) fn folder_views(r: &mut Rows, s: &Settings, cx: &mut Context<Settings
     r.choice(
         t("prefs.most_folders_remembered"),
         t("prefs.most_folders_help"),
-        s.max_folder_views,
+        s.list.max_folder_views,
         &choices,
         |s, v| {
-            s.max_folder_views = v;
-            s.trim_folder_views();
+            s.list.max_folder_views = v;
+            s.list.trim_folder_views();
         },
         cx,
     );
@@ -180,15 +180,15 @@ fn os_switch(
 }
 
 /// Running without a window, next to the autostart like in Teams, Slack or Spotify. There is no switch for the tray
-/// icon: it is there while filemar runs in the background (`Settings::tray_icon`).
+/// icon: it is there while filemar runs in the background (`WindowPrefs::tray_icon`).
 fn background(r: &mut Rows, s: &Settings) {
     r.toggle_found_by(
         t("prefs.keep_running_background"),
         t("prefs.closing_last_window_leaves"),
         t("prefs.keywords_background"),
-        s.run_in_background,
+        s.windows.run_in_background,
         true,
-        |s, v| s.run_in_background = v,
+        |s, v| s.windows.run_in_background = v,
     );
 }
 
@@ -202,20 +202,29 @@ pub(crate) fn windows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialo
     r.choice(
         t("prefs.open_new_tabs"),
         t("prefs.new_tab_open_new"),
-        s.new_tab_position,
+        s.windows.new_tab_position,
         &positions,
-        |s, v| s.new_tab_position = v,
+        |s, v| s.windows.new_tab_position = v,
         cx,
     );
-    r.toggle(t("prefs.ask_before_closing_three"), t("prefs.close_other_tabs_close"), s.confirm_close_tabs, |s, v| {
-        s.confirm_close_tabs = v
-    });
-    r.toggle(t("prefs.show_tab_bar_full"), t("prefs.full_screen_f11_shift"), s.fullscreen_show_tabs, |s, v| {
-        s.fullscreen_show_tabs = v
-    });
-    r.toggle(t("prefs.show_full_path_tab"), t("prefs.long_paths_shortened_middle"), s.tab_title_full_path, |s, v| {
-        s.tab_title_full_path = v
-    });
+    r.toggle(
+        t("prefs.ask_before_closing_three"),
+        t("prefs.close_other_tabs_close"),
+        s.windows.confirm_close_tabs,
+        |s, v| s.windows.confirm_close_tabs = v,
+    );
+    r.toggle(
+        t("prefs.show_tab_bar_full"),
+        t("prefs.full_screen_f11_shift"),
+        s.appearance.fullscreen_show_tabs,
+        |s, v| s.appearance.fullscreen_show_tabs = v,
+    );
+    r.toggle(
+        t("prefs.show_full_path_tab"),
+        t("prefs.long_paths_shortened_middle"),
+        s.windows.tab_title_full_path,
+        |s, v| s.windows.tab_title_full_path = v,
+    );
 }
 
 /// One filemar for every start or one per start (Windows page, below the tab groups).
@@ -224,7 +233,7 @@ pub(crate) fn instances(r: &mut Rows, s: &Settings) {
     r.toggle(
         t("prefs.single_instance_further_starts"),
         t("prefs.otherwise_every_start_runs"),
-        s.single_instance,
-        |s, v| s.single_instance = v,
+        s.windows.single_instance,
+        |s, v| s.windows.single_instance = v,
     );
 }

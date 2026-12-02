@@ -45,7 +45,7 @@ fn make_fields(d: &mut SettingsDialog, shells: &[CustomShell], window: &mut Wind
                 InputEvent::Changed => {
                     let text = field.read(cx).text().to_owned();
                     d.change_typed(cx, move |s| {
-                        if let Some(shell) = s.custom_shells.get_mut(i) {
+                        if let Some(shell) = s.terminal.custom_shells.get_mut(i) {
                             *FIELDS[k].1(shell) = text;
                         }
                     });
@@ -72,14 +72,14 @@ pub(crate) fn rows(
         return;
     }
     r.add(help_text(t("prefs.own_shells_help"), p));
-    make_fields(d, &s.custom_shells, window, cx);
+    make_fields(d, &s.terminal.custom_shells, window, cx);
     for (i, [name, program, arguments]) in d.parts().custom_shells.fields().iter().enumerate() {
         let remove = small_button(("custom-shell-remove", i), t("prefs.remove"), true, p).on_click(cx.listener(
             move |this, _, _, cx| {
                 this.flush_typed(cx);
                 SettingsStore::update(cx, |s| {
-                    if i < s.custom_shells.len() {
-                        s.custom_shells.remove(i);
+                    if i < s.terminal.custom_shells.len() {
+                        s.terminal.custom_shells.remove(i);
                     }
                 });
                 this.parts_mut().custom_shells.forget_fields();
@@ -99,7 +99,7 @@ pub(crate) fn rows(
     let add = small_button("custom-shell-add", format!("+ {}", t("prefs.add_shell")), true, p).on_click(cx.listener(
         |this, _, _, cx| {
             this.flush_typed(cx);
-            SettingsStore::update(cx, |s| s.custom_shells.push(CustomShell::default()));
+            SettingsStore::update(cx, |s| s.terminal.custom_shells.push(CustomShell::default()));
             this.parts_mut().custom_shells.forget_fields();
         },
     ));

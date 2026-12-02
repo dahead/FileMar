@@ -21,7 +21,7 @@ impl NavPane {
             });
         };
         match action {
-            SideAction::ForgetServer(address) => settings(wcx.cx, &|s| s.cloud.forget_server(&address)),
+            SideAction::ForgetServer(address) => settings(wcx.cx, &|s| s.tools.cloud.forget_server(&address)),
             // A location the network monitor knows to be unreachable shows a message instead of waiting for it.
             SideAction::Go(path) if NetworkMonitor::get(wcx.cx).unreachable(&path) => {
                 let name = path.to_string_lossy().into_owned();
@@ -38,11 +38,11 @@ impl NavPane {
                 let present: Vec<_> =
                     crate::sidebar::Section::ALL.into_iter().filter(|&s| self.sidebar.has_section(s)).collect();
                 settings(wcx.cx, &|s| {
-                    s.sidebar_sections.move_among(section, delta, &|x| present.contains(&x));
+                    s.navigation.sidebar_sections.move_among(section, delta, &|x| present.contains(&x));
                 });
             }
             SideAction::HideSection(section, hidden) => settings(wcx.cx, &|s| {
-                s.sidebar_sections.set_hidden(section, hidden);
+                s.navigation.sidebar_sections.set_hidden(section, hidden);
             }),
             SideAction::Manage(section) => {
                 if let Some((page, heading)) = crate::prefs::Page::managing(section) {
@@ -68,13 +68,13 @@ impl NavPane {
             SideAction::Reconnect(path, remote) => NetworkMonitor::get(wcx.cx).connect(path, Some(remote)),
             SideAction::Disconnect(path) if crate::remote_files::disconnect(&path) => {}
             SideAction::Disconnect(path) => NetworkMonitor::get(wcx.cx).connect(path, None),
-            SideAction::HideCloud(id) => settings(wcx.cx, &|s| s.cloud.set_account_hidden(&id, true)),
+            SideAction::HideCloud(id) => settings(wcx.cx, &|s| s.tools.cloud.set_account_hidden(&id, true)),
             SideAction::RefreshCloud => NetworkMonitor::get(wcx.cx).refresh_cloud(),
             // A volume that is not mounted is mounted, then shown.
             SideAction::Mount(device) => super::volumes::volume_op(super::volumes::VolumeOp::Mount(device), wcx),
             // A remembered server that is not connected: "Connect to server" with its address and user.
             SideAction::ConnectRemembered(address) => {
-                let servers = &SettingsStore::read(wcx.cx).cloud.servers;
+                let servers = &SettingsStore::read(wcx.cx).tools.cloud.servers;
                 let user = servers.iter().find(|s| s.address == address).map(|s| s.user.clone()).unwrap_or_default();
                 items(wcx, move |i, wcx| i.connect_remembered(address, user, wcx));
             }

@@ -42,7 +42,7 @@ impl ItemActions {
             if let ConnectEvent::Connected { folder, remember } = e {
                 if let Some((address, user)) = remember {
                     SettingsStore::change(wcx.cx, |s| {
-                        s.cloud.remember_server(address, user);
+                        s.tools.cloud.remember_server(address, user);
                     });
                 }
                 NetworkMonitor::get(wcx.cx).check_now();
@@ -64,7 +64,7 @@ impl ItemActions {
             DisconnectEvent::Disconnect(path) if crate::remote_files::disconnect(path) => {}
             DisconnectEvent::Disconnect(path) => NetworkMonitor::get(wcx.cx).connect(path.clone(), None),
             DisconnectEvent::Forget(address) => SettingsStore::change(wcx.cx, |s| {
-                s.cloud.forget_server(address);
+                s.tools.cloud.forget_server(address);
             }),
         };
         let ask = Ask::new(dialog, Kind::Other, false, |_| Some(DisconnectEvent::Close), item_actions::at, answer);

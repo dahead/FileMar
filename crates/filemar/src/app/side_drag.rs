@@ -52,10 +52,12 @@ pub(super) fn reorder_index(row: &Row, cx: &App) -> Option<usize> {
     match row.section {
         Section::Favorites => {
             let (case, path) = (filemar_platform::current().path_case(), row.path.to_string_lossy());
-            settings.favorites.iter().position(|f| case.eq(f.path(), &path))
+            settings.navigation.favorites.iter().position(|f| case.eq(f.path(), &path))
         }
-        Section::Tags if row.tag.is_some() => settings.tags.as_deref()?.iter().position(|d| d.name == *row.name),
-        Section::SavedSearches if row.saved_search => settings.saved_searches.iter().position(|s| s.name == *row.name),
+        Section::Tags if row.tag.is_some() => settings.list.tags.as_deref()?.iter().position(|d| d.name == *row.name),
+        Section::SavedSearches if row.saved_search => {
+            settings.search.saved_searches.iter().position(|s| s.name == *row.name)
+        }
         _ => None,
     }
 }
@@ -90,12 +92,12 @@ pub(super) fn draggable_header(
     p: &'static Palette,
     cx: &mut Context<Root>,
 ) -> Stateful<Div> {
-    let position = SettingsStore::read(cx).sidebar_sections.position(section);
+    let position = SettingsStore::read(cx).navigation.sidebar_sections.position(section);
     let name = SharedString::from(t(section.title()));
     el.on_drag(HeaderDrag { section, position }, move |_, _, _, cx| cx.new(|_| DragLabel { name: name.clone(), p }))
         .drag_over::<HeaderDrag>(move |style, drag, _, _| landing(style, true, drag.position, position, p))
         .on_drop(cx.listener(move |_, drag: &HeaderDrag, _, cx| {
-            SettingsStore::change_if(cx, |s| s.sidebar_sections.move_to(drag.section, section));
+            SettingsStore::change_if(cx, |s| s.navigation.sidebar_sections.move_to(drag.section, section));
             cx.refresh_windows();
         }))
 }
@@ -103,9 +105,9 @@ pub(super) fn draggable_header(
 /// Moves the entry at `from` of the list behind `section` to `to` (drag and drop, Move up / Move down).
 fn move_side_row(section: Section, from: usize, to: usize, cx: &mut App) {
     let moved = SettingsStore::change_if(cx, |settings| match section {
-        Section::Favorites => move_entry(&mut settings.favorites, from, to),
-        Section::Tags => settings.tags.as_mut().is_some_and(|tags| move_entry(tags, from, to)),
-        Section::SavedSearches => move_entry(&mut settings.saved_searches, from, to),
+        Section::Favorites => move_entry(&mut settings.navigation.favorites, from, to),
+        Section::Tags => settings.list.tags.as_mut().is_some_and(|tags| move_entry(tags, from, to)),
+        Section::SavedSearches => move_entry(&mut settings.search.saved_searches, from, to),
         Section::QuickAccess | Section::Cloud | Section::Drives | Section::Network => false,
     });
     if moved {

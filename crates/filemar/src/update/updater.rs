@@ -56,9 +56,9 @@ impl Updater {
     /// Follows changed settings (automatic checks, sources, skipped version).
     pub(crate) fn configure(&self, settings: &Settings) {
         let mut config = self.inner.config();
-        config.enabled = settings.check_for_updates;
-        config.sources.clone_from(&settings.update_url);
-        config.skipped.clone_from(&settings.skipped_update);
+        config.enabled = settings.updates.check_for_updates;
+        config.sources.clone_from(&settings.updates.update_url);
+        config.skipped.clone_from(&settings.updates.skipped_update);
         self.inner.trigger();
     }
 
@@ -108,7 +108,7 @@ impl Updater {
     pub(crate) fn skip(&self, settings: &mut Settings) {
         let mut state = self.state();
         if let Phase::Available(release) = state.phase() {
-            settings.skipped_update = release.version.to_string();
+            settings.updates.skipped_update = release.version.to_string();
             state.set_phase(Phase::UpToDate);
         }
     }

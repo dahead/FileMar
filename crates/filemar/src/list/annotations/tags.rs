@@ -56,11 +56,11 @@ impl FileList {
         if !self.core.content().accepts(read.key()) {
             return;
         }
-        let mut list = SettingsStore::read(cx).tags.clone().unwrap_or_default();
+        let mut list = SettingsStore::read(cx).list.tags.clone().unwrap_or_default();
         let taken = self.annotations.tags.take(read, self.core.content(), &mut list);
         if taken.missing {
             SettingsStore::change(cx, |s| {
-                s.tags = Some(list);
+                s.list.tags = Some(list);
             });
             cx.refresh_windows();
         }

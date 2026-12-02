@@ -131,7 +131,7 @@ impl CompareSession {
         let (Some(a), Some(b)) = (list_of(read, left), list_of(read, right)) else { return };
         let tab_id = left;
         self.pair = Some((left, right));
-        let options = SettingsStore::read(cx).compare;
+        let options = SettingsStore::read(cx).search.compare;
         // Other options make a running comparison (maybe a long byte comparison) pointless; changed items wait for
         // it to end.
         if self.running.as_ref().is_some_and(|r| r.key.3 != options) {
@@ -199,7 +199,7 @@ impl CompareSession {
     /// File operations of this window changed `folders`: the subfolder results below the compared folders are
     /// dropped and the lists compared again (a running comparison may already have read the old state).
     pub(super) fn files_changed(&mut self, folders: &[std::path::PathBuf], read: WinRead<'_>, cx: &mut Context<Root>) {
-        if !SettingsStore::read(cx).compare.subfolders {
+        if !SettingsStore::read(cx).search.compare.subfolders {
             return;
         }
         let Some((a, b)) = self.compared_lists(read) else { return };
@@ -245,7 +245,7 @@ impl CompareSession {
             self.echo = None;
             return;
         }
-        if !SettingsStore::read(cx).compare_navigate_together {
+        if !SettingsStore::read(cx).search.compare_navigate_together {
             return;
         }
         let (Some((left, right)), Some((left_id, right_id))) = (self.compared_lists(read), shown_pair(read)) else {

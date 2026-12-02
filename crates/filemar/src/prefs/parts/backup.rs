@@ -94,7 +94,7 @@ impl Backup {
             filemar_ui_base::worker::spawn("settings-import", move || {
                 let done = match Settings::import(&path, case) {
                     Ok((mut settings, dropped)) => {
-                        settings.map_modes(|mode| filemar_view::registry::registry().known(mode));
+                        settings.list.map_modes(|mode| filemar_view::registry::registry().known(mode));
                         Done::Read(Box::new(settings), path, dropped)
                     }
                     Err(e) => Done::Failed(e.to_string()),

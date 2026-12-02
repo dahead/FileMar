@@ -60,7 +60,7 @@ impl TagEdit {
             _ => {}
         })
         .detach();
-        let list = SettingsStore::read(cx).tags.as_deref().unwrap_or_default();
+        let list = SettingsStore::read(cx).list.tags.as_deref().unwrap_or_default();
         let taken = list.iter().filter(|d| Some(&d.name) != old.as_ref()).map(|d| d.name.clone()).collect();
         Self { old, color, input, taken }
     }
@@ -101,7 +101,7 @@ impl TagEdit {
 
 impl Render for TagEdit {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window);
         let (title, action) = match self.old {
             None => (t("tags.new_tag"), t("tags.create_tag")),
             Some(_) => (t("tags.edit_tag"), t("common.save")),

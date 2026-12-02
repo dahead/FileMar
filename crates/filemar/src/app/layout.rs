@@ -35,11 +35,11 @@ impl Render for Root {
         crate::drop::begin_frame(cx);
         filemar_ui_base::trace::first_frame();
         let settings = SettingsStore::read(cx);
-        let p = theme::palette(settings.theme, window);
-        let (show_sidebar, show_status) = (settings.show_sidebar, settings.show_status_bar);
+        let p = theme::palette(settings.appearance.theme, window);
+        let (show_sidebar, show_status) = (settings.layout.show_sidebar, settings.layout.show_status_bar);
         let bars = !self.bars.frame().tab_only();
         // Full screen (F11) shows the tab bar unless the setting turns it off.
-        let tab_bar = bars && (settings.fullscreen_show_tabs || !window.is_fullscreen());
+        let tab_bar = bars && (settings.appearance.fullscreen_show_tabs || !window.is_fullscreen());
         self.with_part(compare::at, window, cx, |c, wcx| c.sync(wcx.read, wcx.cx));
         if let Some(message) = NetworkMonitor::get(cx).take_message() {
             self.show_message(message, true, cx);

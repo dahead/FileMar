@@ -115,13 +115,13 @@ impl FileList {
             crate::watch::FolderWatch::forget(id, cx);
         })
         .detach();
-        let defaults = settings.default_look();
+        let defaults = settings.list.default_look();
         FileList {
             core: filemar_view::core::ListCore::new(
                 filemar_view::registry::registry().known(defaults.view),
                 defaults.sort,
-                settings.show_hidden,
-                settings.folder_placement,
+                settings.list.show_hidden,
+                settings.list.folder_placement,
                 views_link,
                 cx.focus_handle(),
                 id,
@@ -170,12 +170,12 @@ impl FileList {
         self.sync_look(views, cx);
         let s = SettingsStore::read(cx);
         let mut fx = Effects::NONE;
-        if self.core.shown().show_hidden() != s.show_hidden {
-            self.core.shown_mut().set_show_hidden(s.show_hidden);
+        if self.core.shown().show_hidden() != s.list.show_hidden {
+            self.core.shown_mut().set_show_hidden(s.list.show_hidden);
             fx |= Effects::REBUILD;
         }
-        if self.core.shown().folders() != s.folder_placement {
-            self.core.shown_mut().set_folders(s.folder_placement);
+        if self.core.shown().folders() != s.list.folder_placement {
+            self.core.shown_mut().set_folders(s.list.folder_placement);
             fx |= Effects::RESORT;
         }
         self.reshape(fx);

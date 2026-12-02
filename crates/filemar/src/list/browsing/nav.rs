@@ -214,7 +214,7 @@ impl FileList {
         self.broadcast(views, ListChange::Applied(&applied), cx);
         self.rebuild_view();
         self.read_item_tags(applied.added.iter().chain(&applied.updated).copied());
-        if !applied.added.is_empty() && !SettingsStore::read(cx).folder_colors.is_empty() {
+        if !applied.added.is_empty() && !SettingsStore::read(cx).list.folder_colors.is_empty() {
             self.update_colors(cx);
         }
         // Many deleted items waste memory in the arena: compact with a full read.

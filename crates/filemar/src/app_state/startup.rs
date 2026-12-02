@@ -36,7 +36,7 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     crate::commands::set_platform();
     apply_language(&settings, discovery.system_language());
     // The first start names Finder's color tags in the UI language; they are saved with the next change.
-    settings.tags.get_or_insert_with(filemar_core::tags::defaults);
+    settings.list.tags.get_or_insert_with(filemar_core::tags::defaults);
     cx.set_global(discovery);
     cx.set_global(Updater::new(&settings));
     connect_remote(repaint.clone());
@@ -65,9 +65,9 @@ pub(crate) fn finish(cx: &mut App) {
 /// Settings that live in process-wide state: the UI language and the date format.
 fn apply_language(settings: &Settings, system_language: &str) {
     use filemar_i18n::{self as i18n, Language};
-    let language = Language::resolve(&settings.language, system_language);
+    let language = Language::resolve(&settings.appearance.language, system_language);
     i18n::set_language(language);
-    filemar_fs::listing::set_date_format(filemar_fs::listing::DateFormat::new(&settings.dates, language));
+    filemar_fs::listing::set_date_format(filemar_fs::listing::DateFormat::new(&settings.appearance.dates, language));
 }
 
 /// SFTP logins ask the user's SSH agent; servers coming and going redraw the windows (the navigation pane's Network
@@ -89,6 +89,6 @@ impl filemar_remote::AgentSocket for SystemAgent {
 
 /// The rsync pairs' local folders (the network monitor tells which are missing).
 fn pair_folders(settings: &Settings) -> Vec<PathBuf> {
-    let pairs = &settings.cloud.rsync.pairs;
+    let pairs = &settings.tools.cloud.rsync.pairs;
     pairs.iter().filter(|p| !p.local.is_empty()).map(|p| PathBuf::from(&p.local)).collect()
 }

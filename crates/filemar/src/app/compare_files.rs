@@ -84,7 +84,7 @@ fn other_half_file(tabs: &crate::tabs::Tabs, cx: &App) -> Option<PathBuf> {
 /// Starts the comparison job for window `id`.
 fn start_compare(files: Vec<PathBuf>, folders: Vec<PathBuf>, id: &WindowId, cx: &mut App) {
     // Hidden files below the folders as the lists show them.
-    let hidden = SettingsStore::read(cx).show_hidden;
+    let hidden = SettingsStore::read(cx).list.show_hidden;
     let spec = JobSpec::Compare { files, folders, hidden, result: Default::default() };
     // A comparison has no conflicts to decide.
     ops::start_job(spec, ConflictPolicy::Fixed(Resolution::Skip), id, cx);

@@ -36,8 +36,8 @@ pub(crate) fn rows(
     r.toggle(
         t("prefs.check_updates_automatically"),
         t("prefs.update_check_times_help"),
-        s.check_for_updates,
-        |s, v| s.check_for_updates = v,
+        s.updates.check_for_updates,
+        |s, v| s.updates.check_for_updates = v,
     );
     let p = r.p();
     r.section(t("prefs.update_sources"));
@@ -61,11 +61,11 @@ fn sources_field(
     let field = cx.new(|cx| {
         TextInput::new(window, cx).with_placeholder("\\\\server\\share\\filemar; https://example.org/filemar/")
     });
-    field.update(cx, |f, cx| f.set_text(s.update_url.clone(), cx));
+    field.update(cx, |f, cx| f.set_text(s.updates.update_url.clone(), cx));
     let sub = cx.subscribe(&field, |d, field, e: &InputEvent, cx| match e {
         InputEvent::Changed => {
             let text = field.read(cx).text().to_owned();
-            d.change_typed(cx, |s| s.update_url = text);
+            d.change_typed(cx, |s| s.updates.update_url = text);
         }
         InputEvent::Cancel => cx.emit(SettingsEvent::Close),
         _ => {}

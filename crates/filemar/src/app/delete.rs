@@ -39,7 +39,7 @@ pub(super) fn delete(permanent: bool, wcx: &mut WinCx<'_, '_>) {
     let remote = crate::archive::kind_of(&targets.folder).is_remote();
     if !permanent && !remote {
         ops::start(OpKind::Trash, paths, None, wcx.read.id(), wcx.cx);
-    } else if !SettingsStore::read(wcx.cx).confirm_delete_permanently && !remote {
+    } else if !SettingsStore::read(wcx.cx).windows.confirm_delete_permanently && !remote {
         ops::start(OpKind::Delete, paths, None, wcx.read.id(), wcx.cx);
     } else {
         let question = match &paths[..] {

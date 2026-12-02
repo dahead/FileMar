@@ -124,9 +124,9 @@ impl Transfers {
         moved_back(&entry, &errors, &mut back);
         if !back.is_empty() {
             SettingsStore::change_if(wcx.cx, |settings| {
-                let colored = !settings.folder_colors.is_empty();
+                let colored = !settings.list.folder_colors.is_empty();
                 for (from, to) in back.iter().filter(|_| colored) {
-                    settings.folder_colors.move_path(from, to);
+                    settings.list.folder_colors.move_path(from, to);
                 }
                 super::file_ops::favorites_follow(settings, &back) || colored
             });

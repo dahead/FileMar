@@ -191,7 +191,7 @@ impl Properties {
             return;
         }
         self.hash_algorithm = algorithm;
-        SettingsStore::update(cx, |s| s.hash_algorithm = algorithm);
+        SettingsStore::update(cx, |s| s.tools.hash_algorithm = algorithm);
         let Some(page) = &mut self.page else { return };
         if !matches!(page.hash(), Hash::Idle) {
             page.clear_compare();

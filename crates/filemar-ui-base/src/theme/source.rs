@@ -24,5 +24,5 @@ pub fn settings(cx: &App) -> Option<&Settings> {
 
 /// The theme chosen in the settings (the default before they exist).
 pub fn chosen(cx: &App) -> Theme {
-    settings(cx).map(|s| s.theme).unwrap_or_default()
+    settings(cx).map(|s| s.appearance.theme).unwrap_or_default()
 }

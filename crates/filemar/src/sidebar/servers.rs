@@ -20,7 +20,7 @@ pub(super) fn rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Ve
     let hub = filemar_remote::hub();
     let mut rows = Vec::new();
     let mut shown: Vec<Server> = Vec::new();
-    for server in &settings.cloud.servers {
+    for server in &settings.tools.cloud.servers {
         let Ok(address) = ServerAddress::parse(&server.address) else { continue };
         match address.remote(&server.user) {
             Some(remote) if hub.is_connected(&remote.server) => {

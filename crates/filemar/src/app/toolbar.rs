@@ -391,7 +391,7 @@ fn folder_view_button(read: WinRead<'_>, p: &Palette, cx: &mut Context<Root>) ->
 
 /// Custom commands shown as buttons: index, name, program and whether the command applies to the selection.
 fn custom_buttons(read: WinRead<'_>, cx: &gpui::App) -> Vec<(usize, String, String, bool)> {
-    let commands = &SettingsStore::read(cx).custom_commands;
+    let commands = &SettingsStore::read(cx).tools.custom_commands;
     commands
         .iter()
         .enumerate()

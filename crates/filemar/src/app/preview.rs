@@ -54,7 +54,7 @@ impl PreviewPart {
 
     /// Creates or drops the pane with the setting; whether a preview is shown (the pane or quick look).
     fn sync_pane(&mut self, window: &mut Window, cx: &mut Context<Root>) -> bool {
-        let show_pane = SettingsStore::read(cx).show_preview;
+        let show_pane = SettingsStore::read(cx).layout.show_preview;
         match (&self.pane, show_pane) {
             (None, true) => self.pane = Some(cx.new(PreviewPane::new)),
             (Some(pane), false) => {

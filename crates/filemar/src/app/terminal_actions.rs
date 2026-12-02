@@ -163,7 +163,7 @@ impl<'a> Shells<'a> {
     pub(super) fn open_shell(&mut self, shell: Option<&str>, as_tab: bool, wcx: &mut WinCx<'_, '_>) {
         let dir = self.shell_folder();
         let settings = SettingsStore::read(wcx.cx);
-        let (default, below) = (settings.default_shell.clone(), settings.terminal_below);
+        let (default, below) = (settings.terminal.default_shell.clone(), settings.terminal.terminal_below);
         let session = TermSession::create(shell.unwrap_or(&default), dir, wcx.cx);
         watch_session(&session, wcx);
         if as_tab {
@@ -249,7 +249,9 @@ impl<'a> Shells<'a> {
         let s = SettingsStore::read(cx);
         match cmd {
             Cmd::ToggleShell => Some(terms.visible()),
-            Cmd::ShellsBelow => Some(if terms.sessions().is_empty() { s.terminal_below } else { terms.below() }),
+            Cmd::ShellsBelow => {
+                Some(if terms.sessions().is_empty() { s.terminal.terminal_below } else { terms.below() })
+            }
             _ => None,
         }
     }
@@ -282,12 +284,12 @@ impl<'a> Shells<'a> {
             }
             AreaAction::ToggleBelow | AreaAction::Below(_) => {
                 let below = SettingsStore::change(wcx.cx, |s| {
-                    let now = if terms.sessions().is_empty() { s.terminal_below } else { terms.below() };
-                    s.terminal_below = match action {
+                    let now = if terms.sessions().is_empty() { s.terminal.terminal_below } else { terms.below() };
+                    s.terminal.terminal_below = match action {
                         AreaAction::Below(below) => below,
                         _ => !now,
                     };
-                    s.terminal_below
+                    s.terminal.terminal_below
                 });
                 let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
                 terms.set_below(below);
@@ -440,8 +442,9 @@ impl<'a> Shells<'a> {
                 })
                 .collect(),
             MenuKind::Shells => {
-                let shells =
-                    Discovery::get(wcx.cx).shell_list(&SettingsStore::read(wcx.cx).custom_shells).unwrap_or_default();
+                let shells = Discovery::get(wcx.cx)
+                    .shell_list(&SettingsStore::read(wcx.cx).terminal.custom_shells)
+                    .unwrap_or_default();
                 let entity = wcx.cx.entity();
                 shells
                     .into_iter()
@@ -468,8 +471,8 @@ impl<'a> Shells<'a> {
 /// The default shell as another user (Windows asks for the account; it opens in a console of its own).
 fn shell_as_other_user(cx: &App) {
     let settings = SettingsStore::read(cx);
-    let Some(shells) = Discovery::get(cx).shell_list(&settings.custom_shells) else { return };
-    let Some(shell) = filemar_core::launch::find_shell(&shells, &settings.default_shell) else { return };
+    let Some(shells) = Discovery::get(cx).shell_list(&settings.terminal.custom_shells) else { return };
+    let Some(shell) = filemar_core::launch::find_shell(&shells, &settings.terminal.default_shell) else { return };
     // A shell program the system has installed.
     let (platform, exe) = (filemar_platform::current(), shell.program.clone());
     let request = LaunchRequest {

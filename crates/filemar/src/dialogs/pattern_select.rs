@@ -85,7 +85,7 @@ impl PatternSelect {
 
 impl Render for PatternSelect {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window);
         let action = if self.select { t("select.select") } else { t("select.deselect") };
         let label = match self.matches {
             Some(n) if n > 0 => format!("{action} ({n})"),

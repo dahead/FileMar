@@ -95,7 +95,7 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let s = SettingsStore::read(cx);
-        let (icon, thumbnails_on, stripes) = (self.icon_size(), s.show_thumbnails, s.alternating_rows);
+        let (icon, thumbnails_on, stripes) = (self.icon_size(), s.list.show_thumbnails, s.list.alternating_rows);
         let area = Rect::from_bounds(bounds);
         let mut cloud = false;
         let layout = match self.core.mode() {

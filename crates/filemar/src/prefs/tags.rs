@@ -66,7 +66,7 @@ pub(crate) fn rows(
     if r.visible(&[t("common.tags"), t("tags.page_help")]) {
         r.add(help_text(t("tags.page_help"), p));
     }
-    let defs = s.tags.clone().unwrap_or_default();
+    let defs = s.list.tags.clone().unwrap_or_default();
     for (k, def) in defs.iter().enumerate() {
         if !r.visible(&[&def.name, t("common.tags")]) {
             continue;
@@ -162,7 +162,7 @@ fn confirm_delete(
 
 fn recolor(tag: &str, color: Rgb, cx: &mut App) {
     SettingsStore::update(cx, |s| {
-        if let Some(d) = s.tags.as_mut().and_then(|defs| defs.iter_mut().find(|d| d.name == tag)) {
+        if let Some(d) = s.list.tags.as_mut().and_then(|defs| defs.iter_mut().find(|d| d.name == tag)) {
             d.color = color;
         }
     });
@@ -170,7 +170,7 @@ fn recolor(tag: &str, color: Rgb, cx: &mut App) {
 
 fn reorder(from: usize, to: usize, cx: &mut App) {
     SettingsStore::update(cx, |s| {
-        if let Some(defs) = s.tags.as_mut()
+        if let Some(defs) = s.list.tags.as_mut()
             && from < defs.len()
             && to < defs.len()
         {
@@ -182,7 +182,7 @@ fn reorder(from: usize, to: usize, cx: &mut App) {
 /// A new tag at the end of the list ("New tag", "New tag 2", …) in a color no tag has yet; renamed in place.
 fn add_tag(cx: &mut App) {
     SettingsStore::update(cx, |s| {
-        let defs = s.tags.get_or_insert_with(Vec::new);
+        let defs = s.list.tags.get_or_insert_with(Vec::new);
         let base = t("tags.new_tag");
         let name = std::iter::once(base.to_owned())
             .chain((2..).map(|n| format!("{base} {n}")))

@@ -15,10 +15,12 @@ pub(super) fn apply(paths: Rc<[String]>) -> Apply {
             Op::Show(i, show) => {
                 if let Some(path) = paths.get(i) {
                     let path = path.clone();
-                    SettingsStore::update(cx, move |s| set_hidden(&mut s.hidden_favorites, &path, !show, case));
+                    SettingsStore::update(cx, move |s| {
+                        set_hidden(&mut s.navigation.hidden_favorites, &path, !show, case)
+                    });
                 }
             }
-            Op::Move(from, to) => SettingsStore::update(cx, |s| _ = s.favorites.move_to(from, to)),
+            Op::Move(from, to) => SettingsStore::update(cx, |s| _ = s.navigation.favorites.move_to(from, to)),
             Op::Edit(_) => {}
             Op::Remove(i) => {
                 let removed = remove(i, cx);

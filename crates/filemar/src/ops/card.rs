@@ -130,7 +130,7 @@ fn buttons(task: &Task, ctx: &CardCtx) -> Vec<AnyElement> {
 /// After ✕ on cards of `running` operations that still run: a short notice in the status bar that they go on in the
 /// background and how to cancel them (without the status bar: through Edit › Show file operations).
 pub(crate) fn notice_hidden(running: usize, cx: &App) {
-    let status_bar = SettingsStore::read(cx).show_status_bar;
+    let status_bar = SettingsStore::read(cx).layout.show_status_bar;
     let text = match (running, status_bar) {
         (0, _) => return,
         (1, true) => t("ops.hidden_goes_on_status"),

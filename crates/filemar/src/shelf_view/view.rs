@@ -297,7 +297,7 @@ const EMPTY_HEIGHT: f32 = 150.0;
 impl Render for ShelfView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let settings = SettingsStore::read(cx);
-        let p = theme::palette(settings.theme, window);
+        let p = theme::palette(settings.appearance.theme, window);
         let duration = filemar_ui_base::anim::duration(m::MOTION_MOVE, settings);
         let case = filemar_platform::current().path_case();
         let now = filemar_ui_base::anim::now();

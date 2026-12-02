@@ -42,7 +42,7 @@ impl ActiveList {
         if paths.is_empty() {
             return;
         }
-        let algorithm = SettingsStore::read(wcx.cx).hash_algorithm;
+        let algorithm = SettingsStore::read(wcx.cx).tools.hash_algorithm;
         let dialog = wcx.cx.new(|cx| Properties::new(paths, volumes, algorithm, cx));
         let close =
             |_: &mut ActiveList, _: &DialogEvent, wcx: &mut WinCx<'_, '_>| wcx.request(WindowRequest::CloseDialog);
@@ -149,7 +149,7 @@ impl ActiveList {
         SettingsStore::change(wcx.cx, |s| {
             let case = filemar_platform::current().path_case();
             for target in &targets.items {
-                let (list, path) = (&mut s.favorites, target.path.to_string_lossy());
+                let (list, path) = (&mut s.navigation.favorites, target.path.to_string_lossy());
                 if add {
                     list.add(Favorite::new(&path, !target.folder), case);
                 } else {
@@ -198,8 +198,8 @@ impl CommandTarget for ActiveList {
                 let path = wcx.read.tabs().strip().active_tab().path().to_string_lossy().into_owned();
                 SettingsStore::change(wcx.cx, |s| {
                     let case = filemar_platform::current().path_case();
-                    if !s.favorites.remove_path(&path, case) {
-                        s.favorites.add(Favorite::new(&path, false), case);
+                    if !s.navigation.favorites.remove_path(&path, case) {
+                        s.navigation.favorites.add(Favorite::new(&path, false), case);
                     }
                 });
             }
@@ -239,7 +239,7 @@ impl CommandTarget for ActiveList {
         let s = SettingsStore::read(cx);
         let list = read.active_list();
         match cmd {
-            Cmd::FolderPlacement(placement) => Some(s.folder_placement == placement),
+            Cmd::FolderPlacement(placement) => Some(s.list.folder_placement == placement),
             // A toggle or choice of a view: off while another view is shown.
             Cmd::ForView(vc) if registry().command(vc).is_some_and(|c| matches!(c.kind, CmdKind::Check)) => {
                 read.active_pane().map(|p| p.read(cx).shown(cx).view_checked(vc).unwrap_or(false))
@@ -248,11 +248,11 @@ impl CommandTarget for ActiveList {
             Cmd::SortDescending(descending) => Some(sort_of(list.as_ref(), cx).descending == descending),
             Cmd::GroupBy(by) => Some(group_by_of(list.as_ref(), cx) == by),
             Cmd::View(mode) => list.map(|l| l.read(cx).mode() == mode),
-            Cmd::CompareMode(mode) => Some(s.compare.mode == mode),
+            Cmd::CompareMode(mode) => Some(s.search.compare.mode == mode),
             Cmd::ToggleFavorite => {
                 let path = read.tabs().strip().active_tab().path().to_string_lossy();
                 let case = filemar_platform::current().path_case();
-                Some(s.favorites.contains_path(&path, case))
+                Some(s.navigation.favorites.contains_path(&path, case))
             }
             _ => None,
         }
@@ -269,11 +269,11 @@ fn run_list_command(cmd: Cmd, pane: Option<Entity<ListPane>>, cx: &mut App) {
         }
         // Every list sorts again before the next frame (`FileList::sync_settings`).
         Cmd::FolderPlacement(placement) => SettingsStore::change(cx, |s| {
-            s.folder_placement = placement;
+            s.list.folder_placement = placement;
         }),
         // Comparing again with the new options happens before the next frame (`sync_compare`).
         Cmd::CompareMode(mode) => SettingsStore::change(cx, |s| {
-            s.compare.mode = mode;
+            s.search.compare.mode = mode;
         }),
         Cmd::SortBy(_) | Cmd::SortDescending(_) => {
             let mut sort = sort_of(pane.as_ref().map(|p| p.read(cx).list()), cx);
@@ -301,7 +301,7 @@ fn run_list_command(cmd: Cmd, pane: Option<Entity<ListPane>>, cx: &mut App) {
 pub(super) fn sort_of(list: Option<&Entity<FileList>>, cx: &App) -> SortOrder {
     match list {
         Some(list) => list.read(cx).sort(),
-        None => SettingsStore::read(cx).sort,
+        None => SettingsStore::read(cx).list.sort,
     }
 }
 
@@ -309,7 +309,7 @@ pub(super) fn sort_of(list: Option<&Entity<FileList>>, cx: &App) -> SortOrder {
 pub(super) fn group_by_of(list: Option<&Entity<FileList>>, cx: &App) -> GroupBy {
     match list {
         Some(list) => list.read(cx).group_by(),
-        None => SettingsStore::read(cx).group_by,
+        None => SettingsStore::read(cx).list.group_by,
     }
 }
 

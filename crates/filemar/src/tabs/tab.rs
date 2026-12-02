@@ -136,7 +136,7 @@ impl Tab {
     /// Whether [`Self::title`] is the folder's full path (virtual folders keep their names).
     pub(crate) fn shows_full_path(&self, cx: &App) -> bool {
         !self.terms.shell_tab()
-            && SettingsStore::try_read(cx).is_some_and(|s| s.tab_title_full_path)
+            && SettingsStore::try_read(cx).is_some_and(|s| s.windows.tab_title_full_path)
             && !self.place.kind().is_virtual()
     }
 

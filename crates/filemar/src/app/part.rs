@@ -135,7 +135,10 @@ impl<'a> WinRead<'a> {
     pub(super) fn command_bar_shown(&self, cx: &App) -> bool {
         let Some(tabs) = self.tabs else { return false };
         let tab = tabs.strip().active_tab();
-        !self.facts.tab_only && !tab.terms().shell_tab() && !tab.is_jobs() && SettingsStore::read(cx).show_command_bar
+        !self.facts.tab_only
+            && !tab.terms().shell_tab()
+            && !tab.is_jobs()
+            && SettingsStore::read(cx).layout.show_command_bar
     }
 
     /// The window's tabs; not for the workspace, which reads its own (a call from there is a bug).

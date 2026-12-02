@@ -183,7 +183,7 @@ impl Navigator {
             return frame.child(self.address_edit(p, cx)).into_any_element();
         }
         let area = width - 4.0 - ADDRESS_ICON - REFRESH_WIDTH - RECENT_WIDTH - 4.0;
-        let body = if SettingsStore::read(cx).address_bar == AddressBar::Path {
+        let body = if SettingsStore::read(cx).appearance.address_bar == AddressBar::Path {
             vec![address_path(place, area, font.as_ref(), p, window)]
         } else {
             self.bar
@@ -193,7 +193,7 @@ impl Navigator {
         };
         // The folder's icon in its folder color (inherited from a colored parent).
         let color = {
-            let colors = &SettingsStore::read(cx).folder_colors;
+            let colors = &SettingsStore::read(cx).list.folder_colors;
             if colors.is_empty() { None } else { colors.inherited(folder) }
         };
         let folder_color = color.map_or_else(glyphs::folder_color, crate::tabs::menu::rgb);

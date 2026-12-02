@@ -21,7 +21,7 @@ pub fn now() -> f64 {
 
 /// The duration of a functional animation, or zero with "Reduce motion: On".
 pub fn duration(base: f32, settings: &Settings) -> f32 {
-    if settings.reduce_motion == ReduceMotion::On { 0.0 } else { base }
+    if settings.appearance.reduce_motion == ReduceMotion::On { 0.0 } else { base }
 }
 
 /// Whether the windows render on a software adapter (WARP, llvmpipe): read once from the first window's GPU.
@@ -49,13 +49,13 @@ pub fn software_rendering() -> bool {
 
 /// "Reduce motion: Automatic" without a graphics card: functional animations run at 20 frames per second.
 fn low_frame_rate(settings: &Settings) -> bool {
-    settings.reduce_motion == ReduceMotion::Automatic && software_rendering()
+    settings.appearance.reduce_motion == ReduceMotion::Automatic && software_rendering()
 }
 
 /// Whether decorative transitions (quick look growing, the operations panel fading) are skipped: with "Reduce
 /// motion: On", and with "Automatic" without a graphics card.
 pub fn transitions_off(settings: &Settings) -> bool {
-    settings.reduce_motion == ReduceMotion::On || low_frame_rate(settings)
+    settings.appearance.reduce_motion == ReduceMotion::On || low_frame_rate(settings)
 }
 
 /// How [`request_frame`] asked for the next frame.
@@ -173,7 +173,7 @@ const STILL: f32 = 0.5;
 /// The phase (0…1) of an indicator that repeats every `period` seconds, at time `now`; `None` when it stands
 /// still ("Reduce motion: On").
 pub fn phase(now: f64, period: f32, settings: &Settings) -> Option<f32> {
-    if settings.reduce_motion == ReduceMotion::On || period <= 0.0 {
+    if settings.appearance.reduce_motion == ReduceMotion::On || period <= 0.0 {
         return None;
     }
     Some((now / f64::from(period)).fract() as f32)

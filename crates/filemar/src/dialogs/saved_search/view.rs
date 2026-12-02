@@ -137,7 +137,7 @@ fn date_controls(dialog: &SavedSearchDialog, p: &Palette, window: &Window, cx: &
 
 impl Render for SavedSearchDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window);
         let problem = self.problem(cx);
         let save_text = if self.editing() { t("common.save") } else { t("saved_search.save") };
         let save = match problem {

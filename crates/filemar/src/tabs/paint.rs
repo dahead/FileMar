@@ -36,10 +36,10 @@ pub(crate) struct TabLook {
 
 /// Folder color of a tab's folder (own or inherited).
 pub(crate) fn folder_color(tab: &Tab, settings: &Settings) -> Option<Rgb> {
-    if settings.folder_colors.is_empty() {
+    if settings.list.folder_colors.is_empty() {
         return None;
     }
-    settings.folder_colors.inherited(tab.path())
+    settings.list.folder_colors.inherited(tab.path())
 }
 
 fn with_alpha(c: Rgba, a: f32) -> Rgba {

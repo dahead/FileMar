@@ -21,18 +21,18 @@ use gpui::{
 
 /// The two sliders of the View page; they save when released (not on every step of a drag).
 fn sliders(s: &Settings, cx: &mut Context<SettingsDialog>) -> Sliders {
-    let large_icons = cx.new(|cx| Slider::new(i64::from(s.large_icon_size), 64, 512, 16, " px", cx));
-    let scroll_lines = cx.new(|cx| Slider::new(i64::from(s.scroll_lines), 1, 10, 1, t("prefs.rows_suffix"), cx));
+    let large_icons = cx.new(|cx| Slider::new(i64::from(s.list.large_icon_size), 64, 512, 16, " px", cx));
+    let scroll_lines = cx.new(|cx| Slider::new(i64::from(s.list.scroll_lines), 1, 10, 1, t("prefs.rows_suffix"), cx));
     let a = cx.subscribe(&large_icons, |_, _, e: &SliderEvent, cx| {
         if let SliderEvent::Committed(v) = e {
             let v = *v as u32;
-            SettingsStore::update(cx, |s| s.large_icon_size = v);
+            SettingsStore::update(cx, |s| s.list.large_icon_size = v);
         }
     });
     let b = cx.subscribe(&scroll_lines, |_, _, e: &SliderEvent, cx| {
         if let SliderEvent::Committed(v) = e {
             let v = *v as u32;
-            SettingsStore::update(cx, |s| s.scroll_lines = v);
+            SettingsStore::update(cx, |s| s.list.scroll_lines = v);
         }
     });
     Sliders::new(large_icons, scroll_lines, [a, b])
@@ -45,19 +45,32 @@ pub(crate) fn files(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>
     r.toggle(
         t("prefs.confirm_delete_permanently"),
         t("prefs.trash_never_asks"),
-        s.confirm_delete_permanently,
-        |s, v| s.confirm_delete_permanently = v,
+        s.windows.confirm_delete_permanently,
+        |s, v| s.windows.confirm_delete_permanently = v,
     );
-    r.toggle(t("prefs.hide_card_finished_file"), t("prefs.cards_disappear_help"), s.ops_panel_auto_close, |s, v| {
-        s.ops_panel_auto_close = v
-    });
+    r.toggle(
+        t("prefs.hide_card_finished_file"),
+        t("prefs.cards_disappear_help"),
+        s.windows.ops_panel_auto_close,
+        |s, v| s.windows.ops_panel_auto_close = v,
+    );
 
     r.section(t("prefs.search_box"));
-    r.toggle(t("prefs.search_subfolders_too"), t("prefs.subfolders_button_switches"), s.search_recursive, |s, v| {
-        s.search_recursive = v
-    });
+    r.toggle(
+        t("prefs.search_subfolders_too"),
+        t("prefs.subfolders_button_switches"),
+        s.search.search_recursive,
+        |s, v| s.search.search_recursive = v,
+    );
     let places = [(false, t("prefs.current_tab")), (true, t("common.new_tab"))];
-    r.choice(t("prefs.show_search_results_in"), "", s.search_new_tab, &places, |s, v| s.search_new_tab = v, cx);
+    r.choice(
+        t("prefs.show_search_results_in"),
+        "",
+        s.search.search_new_tab,
+        &places,
+        |s, v| s.search.search_new_tab = v,
+        cx,
+    );
 }
 
 /// The View page: the default view, icon size and scrolling, sorting, the details view's columns.
@@ -68,19 +81,19 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
     r.choice(
         t("prefs.default_view"),
         t("prefs.default_view_help"),
-        s.default_view,
+        s.list.default_view,
         &views,
-        |s, v| s.default_view = v,
+        |s, v| s.list.default_view = v,
         cx,
     );
-    if !s.saved_views.is_empty() {
-        let label = filemar_i18n::tn!("prefs.forget_views_folders", s.saved_views.len());
+    if !s.list.saved_views.is_empty() {
+        let label = filemar_i18n::tn!("prefs.forget_views_folders", s.list.saved_views.len());
         if r.visible(&[&label, t("prefs.default_view")]) {
             let p = r.p();
             r.add(
                 div().flex().child(
                     button("forget-views", label, p)
-                        .on_click(|_, _, cx| SettingsStore::update(cx, |s| s.saved_views.clear())),
+                        .on_click(|_, _, cx| SettingsStore::update(cx, |s| s.list.saved_views.clear())),
                 ),
             );
             r.end_row();
@@ -88,10 +101,10 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
     }
     let sliders = d.parts_mut().fields.sliders.get_or_insert_with(|| sliders(s, cx));
     let (large, lines) = (sliders.large_icons().clone(), sliders.scroll_lines().clone());
-    large.update(cx, |sl, cx| sl.set_value(i64::from(s.large_icon_size), cx));
+    large.update(cx, |sl, cx| sl.set_value(i64::from(s.list.large_icon_size), cx));
     lines.update(cx, |sl, cx| {
         sl.set_suffixes(t("prefs.row_suffix"), t("prefs.rows_suffix"));
-        sl.set_value(i64::from(s.scroll_lines), cx)
+        sl.set_value(i64::from(s.list.scroll_lines), cx)
     });
     let label = t("prefs.size_large_icons");
     if r.visible(&[label]) {
@@ -102,7 +115,7 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
         r.setting(label, help, lines);
     }
     let label = Command::get(Cmd::AlternatingRows).text();
-    r.toggle(label, t("prefs.alternating_rows_help"), s.alternating_rows, |s, v| s.alternating_rows = v);
+    r.toggle(label, t("prefs.alternating_rows_help"), s.list.alternating_rows, |s, v| s.list.alternating_rows = v);
 
     r.section(t("prefs.sorting"));
     let keys = [
@@ -116,20 +129,20 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
         SortKey::Tags,
     ]
     .map(|k| (k, Command::get(Cmd::SortBy(k)).text()));
-    r.choice(t("common.sort_by"), "", s.sort.key, &keys, |s, v| s.sort.key = v, cx);
+    r.choice(t("common.sort_by"), "", s.list.sort.key, &keys, |s, v| s.list.sort.key = v, cx);
     let directions = [
         (false, Command::get(Cmd::SortDescending(false)).text()),
         (true, Command::get(Cmd::SortDescending(true)).text()),
     ];
-    r.choice(t("prefs.sort_direction"), "", s.sort.descending, &directions, |s, v| s.sort.descending = v, cx);
+    r.choice(t("prefs.sort_direction"), "", s.list.sort.descending, &directions, |s, v| s.list.sort.descending = v, cx);
     let placements =
         [FolderPlacement::First, FolderPlacement::Last].map(|f| (f, Command::get(Cmd::FolderPlacement(f)).text()));
     r.choice(
         t("prefs.folder_placement"),
         t("prefs.folder_placement_help"),
-        s.folder_placement,
+        s.list.folder_placement,
         &placements,
-        |s, v| s.folder_placement = v,
+        |s, v| s.list.folder_placement = v,
         cx,
     );
     let groups = [
@@ -143,7 +156,14 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
         GroupBy::Tags,
     ]
     .map(|g| (g, Command::get(Cmd::GroupBy(g)).text()));
-    r.choice(t("common.group_by"), t("prefs.group_by_details_view"), s.group_by, &groups, |s, v| s.group_by = v, cx);
+    r.choice(
+        t("common.group_by"),
+        t("prefs.group_by_details_view"),
+        s.list.group_by,
+        &groups,
+        |s, v| s.list.group_by = v,
+        cx,
+    );
 
     columns(r, s);
 }
@@ -169,7 +189,7 @@ fn columns(r: &mut Rows, s: &Settings) {
             group = column.group();
             groups = groups.child(std::mem::replace(&mut grid, new_grid()));
         }
-        let on = s.columns.contains(&column);
+        let on = s.list.columns.contains(&column);
         let check = checkbox(("column", column as usize), on || column == Column::Name, label, p);
         let check = if column == Column::Name {
             check.passive().opacity(0.5).tooltip(Tooltip::text(t("prefs.name_always_shown")))
@@ -177,9 +197,9 @@ fn columns(r: &mut Rows, s: &Settings) {
             check.on_click(move |_, _, cx| {
                 SettingsStore::update(cx, |s| {
                     if on {
-                        s.columns.retain(|&c| c != column);
-                    } else if !s.columns.contains(&column) {
-                        s.columns.push(column);
+                        s.list.columns.retain(|&c| c != column);
+                    } else if !s.list.columns.contains(&column) {
+                        s.list.columns.push(column);
                     }
                 })
             })
@@ -194,18 +214,18 @@ fn columns(r: &mut Rows, s: &Settings) {
 /// The Layout page's panes (the navigation pane's sections follow).
 pub(crate) fn panes(r: &mut Rows, s: &Settings) {
     r.section(t("prefs.panes"));
-    r.toggle(Command::get(Cmd::Sidebar).text(), "", s.show_sidebar, |s, v| s.show_sidebar = v);
-    r.toggle(Command::get(Cmd::PreviewPane).text(), "", s.show_preview, |s, v| s.show_preview = v);
+    r.toggle(Command::get(Cmd::Sidebar).text(), "", s.layout.show_sidebar, |s, v| s.layout.show_sidebar = v);
+    r.toggle(Command::get(Cmd::PreviewPane).text(), "", s.layout.show_preview, |s, v| s.layout.show_preview = v);
     if filemar_platform::current().previews().is_some() {
         r.toggle(
             t("prefs.use_windows_previews_preview"),
             t("prefs.pdf_office_documents_mail"),
-            s.pane_system_previews,
-            |s, v| s.pane_system_previews = v,
+            s.layout.pane_system_previews,
+            |s, v| s.layout.pane_system_previews = v,
         );
     }
-    r.toggle(Command::get(Cmd::CommandBar).text(), "", s.show_command_bar, |s, v| s.show_command_bar = v);
-    r.toggle(Command::get(Cmd::StatusBar).text(), "", s.show_status_bar, |s, v| s.show_status_bar = v);
+    r.toggle(Command::get(Cmd::CommandBar).text(), "", s.layout.show_command_bar, |s, v| s.layout.show_command_bar = v);
+    r.toggle(Command::get(Cmd::StatusBar).text(), "", s.layout.show_status_bar, |s, v| s.layout.show_status_bar = v);
 }
 
 fn column_label(c: Column) -> &'static str {
@@ -232,14 +252,14 @@ fn column_label(c: Column) -> &'static str {
 
 pub(crate) fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.default_shell"));
-    let shells = Discovery::get(cx).shell_list(&SettingsStore::read(cx).custom_shells).unwrap_or_default();
+    let shells = Discovery::get(cx).shell_list(&SettingsStore::read(cx).terminal.custom_shells).unwrap_or_default();
     if shells.is_empty() {
         if r.visible(&[t("common.default_shell")]) {
             let p = r.p();
             r.add(div().text_color(p.text_tertiary).child(t("prefs.looking_installed_shells")));
         }
     } else {
-        let current = filemar_core::launch::find_shell(&shells, &s.default_shell);
+        let current = filemar_core::launch::find_shell(&shells, &s.terminal.default_shell);
         let index = current.and_then(|c| shells.iter().position(|x| x.id == c.id)).unwrap_or(0);
         let options: Vec<(usize, &str)> = shells.iter().enumerate().map(|(i, sh)| (i, sh.name.as_str())).collect();
         let help = match crate::commands::keymap::shortcut_label(Cmd::ToggleShell, cx) {
@@ -249,12 +269,12 @@ pub(crate) fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>
         let ids: Vec<String> = shells.iter().map(|sh| sh.id.clone()).collect();
         let set = move |s: &mut Settings, i: usize| {
             if let Some(id) = ids.get(i) {
-                s.default_shell = id.clone();
+                s.terminal.default_shell = id.clone();
             }
         };
         r.choice(t("common.shell"), &help, index, &options, set, cx);
     }
     r.section(t("prefs.shells_beside_list"));
     let places = [(true, t("common.below_list")), (false, t("common.right_list"))];
-    r.choice(t("prefs.place"), "", s.terminal_below, &places, |s, v| s.terminal_below = v, cx);
+    r.choice(t("prefs.place"), "", s.terminal.terminal_below, &places, |s, v| s.terminal.terminal_below = v, cx);
 }

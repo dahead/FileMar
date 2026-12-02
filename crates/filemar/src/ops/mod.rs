@@ -87,7 +87,7 @@ pub(crate) fn init(cx: &mut App) {
 
 /// Removes the finished cards without errors whose time is up (`Operations::expire`).
 pub(crate) fn expire(cx: &mut App) {
-    let auto_hide = SettingsStore::read(cx).ops_panel_auto_close;
+    let auto_hide = SettingsStore::read(cx).windows.ops_panel_auto_close;
     if Operations::get(cx).expiring(auto_hide, Instant::now()) {
         cx.update_global::<Operations, _>(|ops, _| ops.expire(auto_hide, Instant::now()));
     }

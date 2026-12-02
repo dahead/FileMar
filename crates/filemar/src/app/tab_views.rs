@@ -129,7 +129,7 @@ impl TabViews {
             return Vec::new();
         }
         let now: Vec<(String, String)> =
-            settings.saved_searches.iter().map(|s| (s.id.clone(), s.name.clone())).collect();
+            settings.search.saved_searches.iter().map(|s| (s.id.clone(), s.name.clone())).collect();
         let old = std::mem::replace(&mut self.searches_seen, (SettingsStore::version(cx), now)).1;
         let seen = &self.searches_seen.1;
         (old.iter())

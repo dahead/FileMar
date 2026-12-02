@@ -70,13 +70,13 @@ fn main() {
     let config_dir = filemar_core::store::config_dir();
     // Small files read once before the window exists; everything later stays off the UI thread.
     let (mut settings, settings_report) = Settings::load(&config_dir, platform.path_case());
-    settings.map_modes(|mode| filemar_view::registry::registry().known(mode));
+    settings.list.map_modes(|mode| filemar_view::registry::registry().known(mode));
     filemar_ui_base::trace::load_report("settings", &settings_report);
     for field in &settings_report.unusable {
         filemar_ui_base::trace::mark(&format!("settings: entries without a name left out of {field}"));
     }
     let Some(command_line) = launch::command_line() else { return };
-    let instance = match settings.single_instance {
+    let instance = match settings.windows.single_instance {
         true => launch::single_instance(&command_line, &config_dir),
         false => launch::Instance::Alone,
     };
@@ -116,7 +116,7 @@ fn main() {
     filemar_ui_base::trace::mark("session and fonts loaded");
     // Started at sign-in while filemar runs in the background: the windows wait in the tray.
     let autostart = command_line.has_switch(filemar_platform::AUTOSTART_SWITCH);
-    let visible = !(autostart && settings.run_in_background);
+    let visible = !(autostart && settings.windows.run_in_background);
     let windows = launch::start_windows(&settings, &session, command_line.folder(), command_line.restart());
     if visible {
         list::prefetch::start(&windows);

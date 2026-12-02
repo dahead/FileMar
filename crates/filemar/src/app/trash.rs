@@ -60,7 +60,7 @@ pub(super) fn enabled(cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
 /// Deletes `n` selected trash items (`None`: empties the trash) for good, after asking unless the setting
 /// "Confirm before deleting permanently" is off.
 pub(super) fn confirm_purge(n: Option<usize>, wcx: &mut WinCx<'_, '_>) {
-    if !SettingsStore::read(wcx.cx).confirm_delete_permanently {
+    if !SettingsStore::read(wcx.cx).windows.confirm_delete_permanently {
         purge(n, wcx.read, wcx.cx);
         return;
     }

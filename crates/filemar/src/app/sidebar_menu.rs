@@ -20,7 +20,7 @@ pub(super) fn section_menu(sidebar: &Sidebar, section: Section, cx: &mut Context
                 .update(cx, |root, cx| root.with_part(nav_pane::at, window, cx, |p, wcx| p.act(action.clone(), wcx)));
         }
     };
-    let layout = &SettingsStore::read(cx).sidebar_sections;
+    let layout = &SettingsStore::read(cx).navigation.sidebar_sections;
     let title = t(section.title());
     let shown = |s| sidebar.has_section(s);
     let mut entries = vec![
@@ -66,7 +66,7 @@ pub(super) fn section_menu(sidebar: &Sidebar, section: Section, cx: &mut Context
 fn sections_submenu(cx: &mut Context<Root>) -> MenuEntry {
     let weak = cx.weak_entity();
     let settings = SettingsStore::read(cx);
-    let layout = &settings.sidebar_sections;
+    let layout = &settings.navigation.sidebar_sections;
     let sections: Vec<MenuEntry> = layout
         .ordered()
         .into_iter()

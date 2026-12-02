@@ -75,7 +75,8 @@ impl SavedSearchDialog {
         };
         let folder = field(&search.folder, example_folder, window, cx);
         cx.observe(&folder, |this, _, cx| this.check_folder(cx)).detach();
-        let others = SettingsStore::read(cx).saved_searches.iter().filter(|s| s.id != search.id).cloned().collect();
+        let others =
+            SettingsStore::read(cx).search.saved_searches.iter().filter(|s| s.id != search.id).cloned().collect();
         let name = field(&search.name, "", window, cx);
         let name_pattern = field(&search.name_pattern, t("saved_search.name_pattern_placeholder"), window, cx);
         let extensions = field(&search.extensions, "jpg; png; pdf", window, cx);

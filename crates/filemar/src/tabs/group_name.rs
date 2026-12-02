@@ -79,7 +79,7 @@ impl GroupName {
 
 impl Render for GroupName {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = SettingsStore::try_read(cx).map(|s| s.theme).unwrap_or_default();
+        let theme = SettingsStore::try_read(cx).map(|s| s.appearance.theme).unwrap_or_default();
         let p = filemar_ui_base::theme::palette(theme, window);
         let label = |text: &'static str| div().mt(px(12.0)).mb(px(4.0)).child(t(text));
         let save = if self.new { t("tabs.create_group") } else { t("common.save") };

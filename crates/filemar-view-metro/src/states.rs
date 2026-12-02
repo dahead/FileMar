@@ -68,7 +68,7 @@ impl States {
                 s.cut.extend(tree.children(folder).filter(|&c| cut.names.contains(tree.name(c))));
             }
         }
-        let colors = &settings.folder_colors;
+        let colors = &settings.list.folder_colors;
         let key = (colors.version(), trees);
         if s.colors_key != Some(key) {
             s.colors_key = Some(key);
@@ -89,7 +89,7 @@ impl States {
         let key = (vcx.host().settings_version(cx), s.values_version);
         if s.masks_key != Some(key) {
             s.masks_key = Some(key);
-            let list = settings.tags.as_deref().unwrap_or_default();
+            let list = settings.list.tags.as_deref().unwrap_or_default();
             let masks = s.tag_values.iter().map(|(n, value)| (*n, tags::mask(list, value)));
             s.masks = masks.filter(|(_, mask)| *mask != 0).collect();
         }

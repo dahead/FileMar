@@ -13,7 +13,7 @@ impl FileList {
         let settings = SettingsStore::read(cx);
         let (places, version) = Discovery::get(cx).places_for(&NetworkMonitor::get(cx).snapshot());
         let in_search = self.finding.in_search();
-        let colors = &settings.folder_colors;
+        let colors = &settings.list.folder_colors;
         self.annotations.colors_mut().take(&self.core, in_search, colors, (&places, version));
     }
 }
