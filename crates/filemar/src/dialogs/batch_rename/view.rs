@@ -20,7 +20,7 @@ const LABEL_WIDTH: f32 = 100.0;
 
 impl Render for BatchRename {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
         let frame = modal::dialog_frame(m::RENAME_DIALOG_WIDTH, p)
             .id("batch-rename")
             .track_focus(self.focus())
@@ -151,7 +151,7 @@ fn preview_table(dialog: &BatchRename, p: &Palette, cx: &mut Context<BatchRename
                 "rename-preview",
                 rows,
                 cx.processor(|this, range: Range<usize>, window, cx| {
-                    let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window);
+                    let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
                     preview_rows(this, range, p)
                 }),
             )

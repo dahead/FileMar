@@ -83,7 +83,7 @@ impl PreviewPane {
 impl Render for PreviewPane {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_native(window, cx);
-        let p = theme::palette(SettingsStore::read(cx).appearance.theme, window);
+        let p = theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
         let zoom = SettingsStore::read(cx).layout.preview_zoom.get();
         self.preview.set_zoom(zoom);
         // Images zoom themselves (Ctrl+wheel over the image); a system preview draws itself.

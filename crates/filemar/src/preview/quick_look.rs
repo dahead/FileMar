@@ -152,7 +152,7 @@ impl Render for QuickLook {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let settings = SettingsStore::read(cx);
         let reduced = filemar_ui_base::anim::transitions_off(settings);
-        let p = theme::palette(settings.appearance.theme, window);
+        let p = theme::palette(settings.appearance.theme, window, cx);
         if self.step(reduced) {
             filemar_ui_base::anim::request_frame(window, cx);
         }

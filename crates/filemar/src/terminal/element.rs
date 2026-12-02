@@ -21,7 +21,7 @@ use gpui::{
 
 impl Render for TermSession {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
         let focus = self.focus_handle().clone();
         let focused = focus.is_focused(window);
         let tracker = self.drag_tracker(cx);

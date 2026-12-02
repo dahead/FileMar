@@ -272,7 +272,7 @@ impl CommandPalette {
 
 impl Render for CommandPalette {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = theme::palette(SettingsStore::read(cx).appearance.theme, window);
+        let p = theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
         let mut list = div().flex().flex_col().mt(px(4.0));
         if self.matches.is_empty() {
             let text = match self.typed_path(cx) {

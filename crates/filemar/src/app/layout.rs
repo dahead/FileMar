@@ -35,7 +35,7 @@ impl Render for Root {
         crate::drop::begin_frame(cx);
         filemar_ui_base::trace::first_frame();
         let settings = SettingsStore::read(cx);
-        let p = theme::palette(settings.appearance.theme, window);
+        let p = theme::palette(settings.appearance.theme, window, cx);
         let (show_sidebar, show_status) = (settings.layout.show_sidebar, settings.layout.show_status_bar);
         let bars = !self.bars.frame().tab_only();
         // Full screen (F11) shows the tab bar unless the setting turns it off.

@@ -251,7 +251,7 @@ impl TabSessions {
 
 impl Render for TabSessions {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
         let sessions = SessionStore::read(cx).tab_sessions.clone();
         let typed = self.name.read(cx).text().trim().to_lowercase();
         let can_save = !typed.is_empty();

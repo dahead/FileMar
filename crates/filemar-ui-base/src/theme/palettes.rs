@@ -1,7 +1,7 @@
 //! Color palettes of all themes. Light/Dark follow Windows 11 (Fluent); the named schemes are filemar's own.
 
 use filemar_core::settings::Theme;
-use gpui::Rgba;
+use gpui::{App, Rgba};
 
 pub struct Palette {
     pub dark: bool,
@@ -49,7 +49,7 @@ const fn p(dark: bool, window: u32, layer: u32, content: u32, popup: u32, text: 
 impl Palette {
     // Columns: dark, window, layer, content, popup, text, secondary, tertiary, divider, accent, success, caution.
     // Windows 11 light / dark (Explorer look).
-    const LIGHT: Palette = p(false, 0xF3F3F3, 0xF9F9F9, 0xFFFFFF, 0xF9F9F9, 0x1B1B1B, 0x5F5F5F, 0x8A8A8A, 0xE5E5E5, 0x005FB8, 0x0F7B0F, 0x9D5D00);
+    pub const LIGHT: Palette = p(false, 0xF3F3F3, 0xF9F9F9, 0xFFFFFF, 0xF9F9F9, 0x1B1B1B, 0x5F5F5F, 0x8A8A8A, 0xE5E5E5, 0x005FB8, 0x0F7B0F, 0x9D5D00);
     const DARK: Palette = p(true, 0x1F1F1F, 0x272727, 0x191919, 0x2C2C2C, 0xFFFFFF, 0xCFCFCF, 0x9D9D9D, 0x333333, 0x4CC2FF, 0x6CCB5F, 0xE0A030);
     // neutral charcoal with an amber accent
     const GRAPHITE: Palette = p(true, 0x18181A, 0x222225, 0x1C1C1F, 0x2A2A2E, 0xECECEE, 0xB4B4BA, 0x86868E, 0x34343A, 0xE8A33D, 0x7BC47F, 0xE06C75);
@@ -69,31 +69,41 @@ impl Palette {
     const MIAMI: Palette = p(true, 0x2A0E45, 0x35125A, 0x1E0933, 0x431A70, 0xFFE9F6, 0x5CE6EA, 0xB487D0, 0x5E2A8A, 0xFF2E97, 0x5CFF9D, 0xFFB347);
 }
 
-/// Windows 11 light / dark with the system's accent color, once it is known.
-static SYSTEM_ACCENT: std::sync::OnceLock<[Palette; 2]> = std::sync::OnceLock::new();
+/// Windows 11 light and dark with the system's accent color, an app global set by
+/// [`crate::theme::load_system_accent`] each time it reads the accent (absent until then: the constants apply).
+/// The palettes are handed out as `&'static`, so each change leaks one pair; the accent changes seldom.
+pub struct SystemAccent(&'static [Palette; 2]);
+
+impl gpui::Global for SystemAccent {}
 
 /// Uses the system's accent color (`light` on light backgrounds, `dark` on dark ones) in the System, Light and
-/// Dark themes. Only the first call counts; returns whether it did.
-pub fn set_system_accent(light: Rgba, dark: Rgba) -> bool {
-    SYSTEM_ACCENT.set([Palette { accent: light, ..Palette::LIGHT }, Palette { accent: dark, ..Palette::DARK }]).is_ok()
+/// Dark themes; returns whether it changed.
+pub fn set_system_accent(light: Rgba, dark: Rgba, cx: &mut App) -> bool {
+    if cx.try_global::<SystemAccent>().is_some_and(|a| a.0[0].accent == light && a.0[1].accent == dark) {
+        return false;
+    }
+    let pair =
+        Box::leak(Box::new([Palette { accent: light, ..Palette::LIGHT }, Palette { accent: dark, ..Palette::DARK }]));
+    cx.set_global(SystemAccent(pair));
+    true
 }
 
 /// Windows 11 light (with the system accent once known).
-pub fn light() -> &'static Palette {
-    SYSTEM_ACCENT.get().map_or(&Palette::LIGHT, |p| &p[0])
+pub fn light(cx: &App) -> &'static Palette {
+    cx.try_global::<SystemAccent>().map_or(&Palette::LIGHT, |a| &a.0[0])
 }
 
 /// Windows 11 dark (with the system accent once known).
-pub fn dark() -> &'static Palette {
-    SYSTEM_ACCENT.get().map_or(&Palette::DARK, |p| &p[1])
+pub fn dark(cx: &App) -> &'static Palette {
+    cx.try_global::<SystemAccent>().map_or(&Palette::DARK, |a| &a.0[1])
 }
 
 /// The palette of a named theme; `None` for System (it follows the OS between [`light`] and [`dark`]).
-pub fn of(theme: Theme) -> Option<&'static Palette> {
+pub fn of(theme: Theme, cx: &App) -> Option<&'static Palette> {
     Some(match theme {
         Theme::System => return None,
-        Theme::Light => light(),
-        Theme::Dark => dark(),
+        Theme::Light => light(cx),
+        Theme::Dark => dark(cx),
         Theme::Graphite => &Palette::GRAPHITE,
         Theme::Midnight => &Palette::MIDNIGHT,
         Theme::Slate => &Palette::SLATE,

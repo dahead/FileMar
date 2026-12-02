@@ -178,7 +178,7 @@ impl SyncPairDialog {
 
 impl Render for SyncPairDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
         let label = |text: &'static str| div().mt(px(10.0)).mb(px(4.0)).child(t(text));
         let pair = self.pair(cx);
         let problem = pair.problem();

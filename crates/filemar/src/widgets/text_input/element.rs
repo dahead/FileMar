@@ -166,7 +166,7 @@ impl Element for TextElement {
 impl Render for TextInput {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = filemar_ui_base::theme::chosen(cx);
-        let palette = filemar_ui_base::theme::palette(theme, window);
+        let palette = filemar_ui_base::theme::palette(theme, window, cx);
         let parts = self.parts();
         let field = match parts.area {
             // Several lines: a scroll container with the overlay bar, as tall as the frame around it.

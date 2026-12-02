@@ -69,7 +69,7 @@ impl ListCore {
             views,
             focus,
             list,
-            palette: filemar_ui_base::theme::palettes::light(),
+            palette: &filemar_ui_base::theme::Palette::LIGHT,
         }
     }
 

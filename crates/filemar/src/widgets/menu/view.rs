@@ -17,7 +17,7 @@ const WINDOW_MARGIN: f32 = 8.0;
 impl Render for PopupMenu {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = filemar_ui_base::theme::chosen(cx);
-        let p = filemar_ui_base::theme::palette(theme, window);
+        let p = filemar_ui_base::theme::palette(theme, window, cx);
         // Check mark and dot columns are reserved for every row once one row uses them, so all labels start flush.
         let look = self.look();
         let checks = look

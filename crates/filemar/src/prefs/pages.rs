@@ -80,7 +80,7 @@ pub(crate) fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDi
         let p = r.p();
         let mut cards = div().flex().flex_wrap().gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S));
         for (&th, name) in THEMES.iter().zip(&names) {
-            cards = cards.child(theme_card(th, name, s.appearance.theme == th, p).on_click(move |_, _, cx| {
+            cards = cards.child(theme_card(th, name, s.appearance.theme == th, p, cx).on_click(move |_, _, cx| {
                 SettingsStore::update(cx, |s| s.appearance.theme = th);
             }));
         }

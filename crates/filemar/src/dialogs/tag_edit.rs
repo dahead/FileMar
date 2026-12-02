@@ -101,7 +101,7 @@ impl TagEdit {
 
 impl Render for TagEdit {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
         let (title, action) = match self.old {
             None => (t("tags.new_tag"), t("tags.create_tag")),
             Some(_) => (t("tags.edit_tag"), t("common.save")),

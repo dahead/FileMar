@@ -28,7 +28,7 @@ impl SearchUi {
         let list = wcx.read.active_list()?;
         let pane = wcx.read.active_pane()?;
         let (window, cx) = (&mut *wcx.window, &mut *wcx.cx);
-        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
         let (text, scope, recursive, running, saved) = {
             let l = list.read(cx);
             (

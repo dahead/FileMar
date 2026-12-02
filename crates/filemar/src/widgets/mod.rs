@@ -178,7 +178,7 @@ impl Render for Tooltip {
             return div();
         }
         let theme = filemar_ui_base::theme::chosen(cx);
-        let p = filemar_ui_base::theme::palette(theme, window);
+        let p = filemar_ui_base::theme::palette(theme, window, cx);
         div()
             .px(px(8.0))
             .py(px(4.0))

@@ -12,10 +12,10 @@ pub use palettes::Palette;
 pub use source::{chosen, read_settings_with, settings};
 
 /// The palette in effect for `window` (System resolves to Light or Dark with the OS).
-pub fn palette(theme: Theme, window: &Window) -> &'static Palette {
-    palettes::of(theme).unwrap_or(match window.appearance() {
-        WindowAppearance::Dark | WindowAppearance::VibrantDark => palettes::dark(),
-        WindowAppearance::Light | WindowAppearance::VibrantLight => palettes::light(),
+pub fn palette(theme: Theme, window: &Window, cx: &gpui::App) -> &'static Palette {
+    palettes::of(theme, cx).unwrap_or(match window.appearance() {
+        WindowAppearance::Dark | WindowAppearance::VibrantDark => palettes::dark(cx),
+        WindowAppearance::Light | WindowAppearance::VibrantLight => palettes::light(cx),
     })
 }
 
@@ -31,7 +31,7 @@ pub fn mix(a: Rgba, b: Rgba, t: f32) -> Rgba {
 }
 
 /// Reads the system's accent color on a worker (the registry on Windows) and uses it in the System, Light and Dark
-/// themes; every window repaints once it is known.
+/// themes; every window repaints once it is known. Each call reads it anew, so a changed accent shows.
 pub fn load_system_accent(cx: &mut gpui::App) {
     let platform = filemar_platform::current();
     crate::worker::run_app(
@@ -41,7 +41,7 @@ pub fn load_system_accent(cx: &mut gpui::App) {
         |accent, cx| {
             let Some(accent) = accent.flatten() else { return };
             let rgb = |c: [u8; 3]| palettes::c(u32::from(c[0]) << 16 | u32::from(c[1]) << 8 | u32::from(c[2]));
-            if palettes::set_system_accent(rgb(accent.light), rgb(accent.dark)) {
+            if palettes::set_system_accent(rgb(accent.light), rgb(accent.dark), cx) {
                 cx.refresh_windows();
             }
         },

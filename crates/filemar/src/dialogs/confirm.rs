@@ -100,7 +100,7 @@ impl Confirm {
 
 impl Render for Confirm {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
         let buttons = self.buttons.iter().enumerate().map(|(i, label)| {
             let b = if i == self.default {
                 primary_button(("answer", i), label.clone(), p)

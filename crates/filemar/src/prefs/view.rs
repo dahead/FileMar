@@ -24,7 +24,7 @@ use gpui::{
 
 impl Render for SettingsDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
         // The language may have changed since the field was made.
         self.search().update(cx, |s, _| s.set_placeholder(t("prefs.find_settings")));
         let screen = window.viewport_size();

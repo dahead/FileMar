@@ -52,10 +52,10 @@ fn preview(pal: &Palette, offset: f32) -> Div {
         .child(div().absolute().left(px(7.0)).top(px(4.0)).size(px(6.0)).rounded(px(3.0)).bg(pal.accent))
 }
 
-pub(super) fn theme_card(th: Theme, name: &str, selected: bool, p: &Palette) -> Stateful<Div> {
+pub(super) fn theme_card(th: Theme, name: &str, selected: bool, p: &Palette, cx: &gpui::App) -> Stateful<Div> {
     let (w, h) = (m::THEME_CARD_WIDTH, m::THEME_CARD_HEIGHT);
     let picture = div().relative().w(px(w)).h(px(h)).rounded(px(m::RADIUS_CONTROL as f32)).overflow_hidden();
-    let picture = match theme::palettes::of(th) {
+    let picture = match theme::palettes::of(th, cx) {
         Some(pal) => picture.child(preview(pal, 0.0)),
         None => picture
             .child(
@@ -66,7 +66,7 @@ pub(super) fn theme_card(th: Theme, name: &str, selected: bool, p: &Palette) -> 
                     .w(px(w / 2.0))
                     .h_full()
                     .overflow_hidden()
-                    .child(preview(theme::palettes::light(), 0.0)),
+                    .child(preview(theme::palettes::light(cx), 0.0)),
             )
             .child(
                 div()
@@ -76,7 +76,7 @@ pub(super) fn theme_card(th: Theme, name: &str, selected: bool, p: &Palette) -> 
                     .w(px(w / 2.0))
                     .h_full()
                     .overflow_hidden()
-                    .child(preview(theme::palettes::dark(), w / 2.0)),
+                    .child(preview(theme::palettes::dark(cx), w / 2.0)),
             ),
     };
     let border = if selected { p.accent } else { p.divider };

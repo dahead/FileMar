@@ -188,7 +188,7 @@ impl Slider {
 impl Render for Slider {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = filemar_ui_base::theme::chosen(cx);
-        let p = filemar_ui_base::theme::palette(theme, window);
+        let p = filemar_ui_base::theme::palette(theme, window, cx);
         let focused = self.focus.is_focused(window);
         div()
             .id("slider")

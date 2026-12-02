@@ -80,7 +80,7 @@ impl Disconnect {
 
 impl Render for Disconnect {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window);
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
         let entries = Self::entries(cx);
         let mut list = div().flex().flex_col().mt(px(12.0)).gap(px(m::SETTINGS_SPACE_S));
         if entries.is_empty() {

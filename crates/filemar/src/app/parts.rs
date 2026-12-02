@@ -44,7 +44,7 @@ impl Render for Part {
         let kind = self.kind;
         let Some(root) = self.root.upgrade() else { return div().into_any_element() };
         root.update(cx, |root, cx| {
-            let p = theme::palette(SettingsStore::read(cx).appearance.theme, window);
+            let p = theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
             match kind {
                 Kind::TitleBar => {
                     // The workspace's tab bar inside the frame's title bar.
