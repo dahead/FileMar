@@ -110,7 +110,13 @@ pub fn start<T: Send + 'static>(
     name: impl Into<String>,
     job: impl FnOnce() -> T + Send + 'static,
 ) -> std::io::Result<std::thread::JoinHandle<T>> {
-    std::thread::Builder::new().name(name.into()).spawn(job)
+    let name = name.into();
+    // Counted from here to the end of the thread (or at once, when it cannot start).
+    let count = crate::trace::worker_running(&name);
+    std::thread::Builder::new().name(name).spawn(move || {
+        let _count = count;
+        job()
+    })
 }
 
 /// Starts a long-lived service thread named `name` (it lives as long as its owner: a saver, a watcher, a monitor, a

@@ -3,8 +3,10 @@
 //! too ([`PlatformLog`]). `FILEMAR_TRACE=<log>` writes a time stamp (ms since the process started) for each step of
 //! startup and exit, and every logged line. Exiting hides the windows at once and runs a watchdog: after 4 s the
 //! process ends anyway; exits slower than a second are logged with their steps to `exit.log` in the local data
-//! folder.
+//! folder. The worker threads are counted by name ([`worker_running`]); the exit writes the counts to the trace
+//! log, so a test with a drive that hangs shows whether the threads stayed bounded.
 
+use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -38,6 +40,41 @@ pub fn mark(what: &str) {
     if let Ok(mut f) = file.lock() {
         let _ = f.write_all(line.as_bytes());
     }
+}
+
+/// The worker threads by name: how many run now, and the most that ran at once. Process-wide because every thread
+/// start counts here (`worker::start`), on any thread.
+static WORKERS: Mutex<BTreeMap<String, (usize, usize)>> = Mutex::new(BTreeMap::new());
+
+fn workers() -> std::sync::MutexGuard<'static, BTreeMap<String, (usize, usize)>> {
+    WORKERS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Counts a worker thread named `name` as running until the returned guard drops (it goes into the thread).
+pub fn worker_running(name: &str) -> WorkerCount {
+    let mut workers = workers();
+    let (now, peak) = workers.entry(name.to_owned()).or_default();
+    *now += 1;
+    *peak = (*peak).max(*now);
+    WorkerCount(name.to_owned())
+}
+
+/// A running worker thread, counted while it lives ([`worker_running`]).
+pub struct WorkerCount(String);
+
+impl Drop for WorkerCount {
+    fn drop(&mut self) {
+        if let Some((now, _)) = workers().get_mut(&self.0) {
+            *now = now.saturating_sub(1);
+        }
+    }
+}
+
+/// The worker threads by name as one line: running now and the most at once ("list-folder 1/3").
+fn worker_counts() -> String {
+    let workers = workers();
+    let counts: Vec<String> = workers.iter().map(|(name, (now, peak))| format!("{name} {now}/{peak}")).collect();
+    format!("worker threads running/peak: {}", counts.join(", "))
 }
 
 /// Logs `text`: what went wrong where no user can act on it, or what the user was told as well (a notice). To the
@@ -190,6 +227,9 @@ impl ExitWatch {
     /// Starts the watchdog: if the exit is not done within 4 s, the process ends anyway.
     pub fn start() -> Self {
         mark("exit");
+        if TRACE.get().is_some_and(|t| t.file.is_some()) {
+            mark(&worker_counts());
+        }
         let watch = Self { started: Instant::now(), steps: Default::default(), done: Default::default() };
         let (done, steps, started) = (watch.done.clone(), watch.steps.clone(), watch.started);
         let watchdog = std::thread::Builder::new().name("exit-watchdog".into()).spawn(move || {
