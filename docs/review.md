@@ -7,14 +7,14 @@ Stand: 2026-12-02, Commit `19af554f`. Fokus: Pattern-Missbrauch, Anti-Patterns (
 Alle 18 Crates (rund 140.000 Zeilen) wurden nacheinander durchgesehen, aber nicht jede Zeile gelesen:
 
 - **Vollständig gelesen:** `filemar-i18n`, `filemar-term`, `filemar-fs`, `filemar-core`, `filemar-remote`, `filemar-ui-base` und das View-Framework (`filemar-view`).
-- **Kernteile gelesen:** `filemar-platform` (Traits, Linux-Kern, IPC, Sandbox, Windows-Stellen mit `unsafe` stichprobenartig) und das App-Crate `filemar` (`Shared`, Keymap, `FileList`, `Root`, Worker-Modell).
+- **Kernteile gelesen:** `filemar-platform` (Traits, Linux-Kern, IPC, Sandbox, Windows-Stellen mit `unsafe` stichprobenartig) und das App-Crate `filemar` (`Shared`, Keymap, `Root`, Worker-Modell).
 - **Verglichen und stichprobenartig gelesen:** die acht View-Crates und `filemar-scenes`.
 
 Der Windows-Code wurde unter Linux weder gebaut noch gelintet.
 
 ## Gesamturteil
 
-Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnung durch, die Schichten sind sauber getrennt und `#[cfg]` steht nur im Platform-Crate. Es gibt fast kein `unwrap()` und keine Datei über 551 Zeilen. Die Probleme liegen in der Architektur: zwei God Objects, zu viel globaler Zustand, einige Stellen mit Strings statt Typen, und es gibt **keinen einzigen Test**.
+Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnung durch, die Schichten sind sauber getrennt und `#[cfg]` steht nur im Platform-Crate. Es gibt fast kein `unwrap()` und keine Datei über 551 Zeilen. Die Probleme liegen in der Architektur: ein God Object, zu viel globaler Zustand, einige Stellen mit Strings statt Typen, und es gibt **keinen einzigen Test**.
 
 ## Schwerwiegend
 
@@ -45,35 +45,7 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - `ViewHost` ändert Settings nur noch über `change_views` (`ViewSections`).
 - `ViewHost::change_session` ist entfernt: Sein einziger Nutzer, der Platformer, merkt sich die Theme-Familie der Ordner nicht mehr (`Session::plat_kinds` entfällt), sondern ermittelt sie immer aus dem Inhalt.
 
-### 3. God Object `FileList`
-
-`crates/filemar/src/list/mod.rs:66`
-
-- 181 Methoden in `impl FileList`-Blöcken, verteilt über 40 Dateien, also eine Art Partial Class.
-- Die Unter-Structs (`browsing`, `annotations`, `finding`, …) zerlegen nur die Daten. Das Verhalten bleibt auf `FileList`:
-  - `browsing/budget.rs` greift auf `annotations`, `finding` und `rename` zu.
-  - `canvas.rs` greift auf 8 von 11 Feldern zu.
-- Das führt zu Shotgun Surgery.
-- `Annotations` ist das Gegenbeispiel, wie es besser geht: Die Teile haben eigene Stamps und eigenes Verhalten.
-
-**Stand:** erledigt, soweit es sinnvoll ist.
-
-- Zustand und Regeln liegen bei den Teilen: Effects, Lifecycle-Ereignisse und der Ordner-Cache gehen an die Teile, und jeder Teil setzt sich selbst zurück und legt seinen Anteil im Cache ab.
-- Die sichtbaren Items baut die reine Funktion `list::shaping::shape()`. Die Teile liefern ihre Stufe, `rebuild_view` fährt die Stufen nicht mehr selbst.
-- Nachrichten des Loaders (`ReadNote`) und der Worker (`BrowsingMsg`, `AnnotationMsg`) gehen an den Teil, dem sie gehören.
-- `canvas.rs` ändert Zustand nur noch in `prepare()`. Beim Malen werden die Teile nur gelesen.
-- `browsing/budget.rs` fragt `items_pinned()`, und die Teile antworten mit `pins_items()`. `stamp.rs` hasht die `stamp()` der Teile, statt 20 Felder aufzuzählen.
-- Logik eines Teils ist Methode des Teils: `LookState::folder_state`/`follow` (gespeicherte Ordneransicht),
-  `CompareMarks::next_difference`/`differences` (Unterschiede finden), `Selection::select_exactly`,
-  `SelectionSummary::can_extract`. Die Durchreicher `is_read_only`, `is_remote`, `has_local_items`,
-  `selected_archives`, `selected_folders` und `can_extract` sind weg; die Aufrufer fragen `place_kind()` und
-  `selection_summary()`.
-- Bewusst offen: Es bleiben 176 Methoden in 31 Dateien (gleich gezählt wie vorher 181). Übrig sind Koordination und
-  die API für den Fenstercode; weiter zu zerlegen würde nur Weiterleitungen erzeugen (Middle Man). Wo `FileList`
-  wirklich koordiniert, greift es weiter auf mehrere Teile zu: Navigation (`show_folder`), Lesen des Ordners
-  (`receive_listing`) und Worker-Ergebnisse, die das Listing ändern.
-
-### 4. Debug-Ausgabe als persistenter Schlüssel
+### 3. Debug-Ausgabe als persistenter Schlüssel
 
 `crates/filemar/src/commands/keymap.rs:58-65`
 
@@ -84,7 +56,7 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 
 ## Mittel
 
-### 5. `Settings` als God Struct
+### 4. `Settings` als God Struct
 
 `filemar-core/src/settings/record.rs:17`
 
@@ -105,21 +77,21 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
   und leere Einträge verschwinden schon beim Speichern.
 - `TabState` enthält nur noch, was gespeichert wird. `compare_here` und die geparkten Shells stehen in `TabHere`.
   Das reist in `TabBundle` mit, beim Öffnen eines neuen Fensters (`open_window`) und für Fenster, die im Tray warten.
-- Bewusst offen: Die Schlüssel von `shortcuts` (Punkt 4) und getrennte Store-Versionen je Gruppe.
+- Bewusst offen: Die Schlüssel von `shortcuts` (Punkt 3) und getrennte Store-Versionen je Gruppe.
 
-### 6. Verkapselung nur dem Namen nach
+### 5. Verkapselung nur dem Namen nach
 
 - `ListCore` (`filemar-view/src/core/list_core.rs:81-132`) hat für jedes Feld einen Getter und ein `_mut`. Das sind faktisch öffentliche Felder, und Invarianten zwischen Auswahl, Anzeige und Inhalt sind nicht geschützt.
 - `ViewHost` (`filemar-view/src/view_host.rs:19-31`) gibt jeder View die ganze `Settings` und `Session` zum Ändern. Das ist wieder ein Service Locator, obwohl `ViewSections` genau dafür gedacht wäre.
 - `ViewCx` besteht aus etwa 28 Methoden, die nur an `ListFacts` weiterleiten (Middle Man).
 
-### 7. Uneinheitliche Fehlerbehandlung
+### 6. Uneinheitliche Fehlerbehandlung
 
 - `OpError { message: String }` (`filemar-fs/src/transfer/file_ops/op.rs:59`) macht aus einem `io::Error` sofort einen String. Die UI kann danach nicht mehr nach `ErrorKind` unterscheiden.
 - Daneben gibt es sauber typisierte Fehler (`RenameError`, `UpdateError`, `ImportError`).
 - `compile() -> Result<_, ()>` in `rename/mod.rs` verwirft die Fehlerursache ganz.
 
-### 8. Strings statt Typen
+### 7. Strings statt Typen
 
 - Virtuelle Orte reisen als magische Pfade (`"::ThisPC"`, `"::Tag:Red"`, `"::Compare:12"` in `path/place/text.rs`), Remote-URLs als `PathBuf`.
 - Fenster-, Gruppen- und Tab-IDs sind `String`, ebenso Laufwerks-Schlüssel und `TabState.path`.
@@ -132,13 +104,13 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - Laufwerks-Schlüssel der Job-Queue sind `DriveKey`.
 - Bewusst offen: Virtuelle Orte und Server-URLs bleiben Text in `PathBuf`, `TabState.path` bleibt `String`. Nur das Place-Modul liest und schreibt diese Textform, und alles andere fragt `PlaceKind`. Für einen durchgehenden `Place`-Typ müsste der ganze Navigationspfad umgebaut werden (Tabs, Verlauf, Befehle), und beim Laden der Session bräuchte es die `PlaceRules`. Der Nutzen steht dazu in keinem Verhältnis.
 
-### 9. Ersetzen auf Servern ist nicht atomar
+### 8. Ersetzen auf Servern ist nicht atomar
 
 - `RemoteVfs` überschreibt `Vfs::replace` nicht.
 - Damit gilt die Default-Version „erst Ziel löschen, dann umbenennen“ (`filemar-fs/src/vfs/local.rs:66`). Scheitert das Umbenennen, ist die alte Datei weg.
 - Abhilfe: die SFTP-Erweiterung `posix-rename@openssh.com` nutzen.
 
-### 10. Blockierendes I/O in `AsyncWrite::poll_write`
+### 9. Blockierendes I/O in `AsyncWrite::poll_write`
 
 `filemar-remote/src/agent.rs:69-77`
 
@@ -146,13 +118,13 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - Das blockiert Keepalives und andere SSH-Sessions.
 - Abhilfe: `spawn_blocking` oder ein asynchroner Socket.
 
-### 11. `unsafe` uneinheitlich dokumentiert (Windows)
+### 10. `unsafe` uneinheitlich dokumentiert (Windows)
 
 - Etwa 323 `unsafe`-Stellen, aber nur rund 209 `SAFETY`-Kommentare.
 - Am größten sind die Lücken in `tray.rs` (25 Stellen, 0 Kommentare), `registry.rs` (17/2), `drives.rs` (12/0), `gdi.rs` (11/0) und `clipboard.rs` (14/2).
 - Empfehlung: `clippy::undocumented_unsafe_blocks` und `unsafe_op_in_unsafe_fn` als Workspace-Lints einschalten.
 
-### 12. Ein Thread pro Aufgabe
+### 11. Ein Thread pro Aufgabe
 
 `filemar-ui-base/src/worker.rs`
 
@@ -175,7 +147,7 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - `trace` zählt die Worker-Threads pro Name. Mit `FILEMAR_TRACE` stehen die laufenden Threads und die Spitze beim
   Beenden im Trace.
 
-### 13. Viel verstreuter globaler Zustand
+### 12. Viel verstreuter globaler Zustand
 
 - Sprache und Datumsformat (`RwLock` in `filemar-fs/src/listing/datetime.rs:243`), View-Registry, Remote-Hub mit Reaper-Thread, Archiv-Cache, `SYSTEM_ACCENT` (nur einmal setzbar) und rund 16 GPUI-Globals.
 - Das erschwert Tests und lässt die Initialisierungsreihenfolge implizit wichtig werden.
@@ -197,7 +169,7 @@ für jeden globalen Zustand.
 - Bewusst offen: Die Monospace-Familie wird erst beim ersten Zeichnen bestimmt, weil das Lesen der Schriftliste den
   Start verlangsamen würde.
 
-### 14. Copy & Paste zwischen `filemar-view-fps` und `filemar-view-plat`
+### 13. Copy & Paste zwischen `filemar-view-fps` und `filemar-view-plat`
 
 - `labels::plate` ist bis auf das Konstanten-Präfix identisch (`filemar-view-fps/src/labels.rs:39`, `filemar-view-plat/src/labels.rs:24`), ebenso `hud::toast`.
 - `key_label` und `paint_crumbs` sind fast gleich.
@@ -233,5 +205,4 @@ für jeden globalen Zustand.
 1. Unit-Tests für die reinen Crates schreiben und eine CI aufsetzen, die auch das Windows-Target baut und lintet.
 2. Stabile Keymap-IDs statt `Debug`-Text einführen, mit einer Migration der bestehenden Settings.
 3. `Shared` aufteilen und `ViewHost` auf Lesen plus `ViewSections` beschränken.
-4. `FileList` nach Verantwortung zerlegen, nicht nach Datenfeldern.
-5. Fehler typisiert lassen (`OpError` mit `ErrorKind` oder einem eigenen Enum), atomares Remote-Replace, die blockierende Agent-Pipe beheben und die `unsafe`-Lints aktivieren.
+4. Fehler typisiert lassen (`OpError` mit `ErrorKind` oder einem eigenen Enum), atomares Remote-Replace, die blockierende Agent-Pipe beheben und die `unsafe`-Lints aktivieren.
