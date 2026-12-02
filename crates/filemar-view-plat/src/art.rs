@@ -6,7 +6,7 @@
 //! `sprites`). Built once per process; pixels are `0xAARRGGBB` (alpha 0: see-through).
 
 use super::pixels::{AIR, BLINK, BODY, CRITTER, PACK, PASS, STAND, STRIDE};
-use filemar_scenes::plat::Family;
+use crate::model::Family;
 use filemar_view::art::{ACCENT_KEY, Tex, mix, noise, scale};
 use std::sync::OnceLock;
 

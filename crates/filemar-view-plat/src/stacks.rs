@@ -6,9 +6,9 @@
 //! of a stack take all its files.
 
 use super::course::Course;
+use crate::model::Signer;
+use crate::model::{Entry, Level, PART_ITEMS};
 use filemar_fs::listing::{ItemIx, ItemVec};
-use filemar_scenes::plat::Signer;
-use filemar_scenes::plat::{Entry, Level, PART_ITEMS};
 use filemar_view::built::{Built, ViewStamp};
 use filemar_view::core::{IndexStamp, ItemRef};
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -104,7 +104,7 @@ impl Course {
 
     /// Debug builds: reports what the reachability check finds wrong with the level just built.
     fn check_level(&self, vcx: &ViewRead<'_>) {
-        for problem in filemar_scenes::plat::check_reach(&self.level) {
+        for problem in crate::model::check_reach(&self.level) {
             filemar_ui_base::trace::log(&format!("platformer level of {}: {problem:?}", vcx.core.folder().display()));
         }
     }

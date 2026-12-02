@@ -3,13 +3,13 @@
 //! for a folder still loading, unreadable or empty. Text sits on a plate so it reads on any background.
 
 use super::Stage;
+use crate::model::HOUSE_W;
+use crate::model::Sign;
+use crate::model::{GROUND, TERRACE, TILE_PX, WAY_UP_X};
 use crate::theme as tp;
 use filemar_fs::listing::SIZE_GROUPS;
 use filemar_i18n::t;
 use filemar_i18n::tf;
-use filemar_scenes::plat::HOUSE_W;
-use filemar_scenes::plat::Sign;
-use filemar_scenes::plat::{GROUND, TERRACE, TILE_PX, WAY_UP_X};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size};
 use filemar_view::view_cx::ViewRead;
@@ -144,7 +144,7 @@ impl Stage<'_> {
             if h.x1 * T < cam_x || h.x0 * T > cam_x + w || self.course.house == Some(k) {
                 continue;
             }
-            let top = GROUND - TERRACE - filemar_scenes::plat::house_height(self.watch.count(vcx, h.item));
+            let top = GROUND - TERRACE - crate::model::house_height(self.watch.count(vcx, h.item));
             let at = self.screen_at(h.x * T, top * T - 2.0);
             let color = if h.hidden { dim } else { text };
             plate(pt, at, &[(vcx.display_name(h.item), Size::Small, color)], fill, true, room);

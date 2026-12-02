@@ -1,13 +1,13 @@
-//! The back row of houses (core `plat::house`): what each house in view shows this frame and its pixel art. A
-//! house stands on the terrace behind the files (as high as the highest pedestal, so files hide little of it): walls in one color (the folder's own color where the user gave it
-//! one), a gabled roof, windows on every floor (lit when something in the folder changed this week), the door at
-//! the bottom (wooden, a swirling portal for links, an orange one for links back up, barred when access is denied)
-//! and an outline in the accent color when it is the highlighted target.
+//! The back row of houses (`model::house`): what each house in view shows this frame and its pixel art. A house stands
+//! on the terrace behind the files (as high as the highest pedestal, so files hide little of it): walls in one color
+//! (the folder's own color where the user gave it one), a gabled roof, windows on every floor (lit when something in
+//! the folder changed this week), the door at the bottom (wooden, a swirling portal for links, an orange one for links
+//! back up, barred when access is denied) and an outline in the accent color when it is the highlighted target.
 
 use super::Stage;
 use super::render::{Canvas, Pic};
-use filemar_scenes::plat::{self, HOUSE_W};
-use filemar_scenes::plat::{GROUND, TERRACE, TILE_PX};
+use crate::model::{self, HOUSE_W};
+use crate::model::{GROUND, TERRACE, TILE_PX};
 use filemar_view::art::{mix, noise, scale};
 use filemar_view::view_cx::ViewRead;
 
@@ -62,9 +62,9 @@ impl Stage<'_> {
             };
             out.push(HouseDraw {
                 x,
-                h: plat::house_height(self.watch.count(vcx, h.item)) * T - ROOF as f32,
+                h: model::house_height(self.watch.count(vcx, h.item)) * T - ROOF as f32,
                 pic: self.pic(vcx, h.item),
-                lit: plat::house_lit(newest, now),
+                lit: model::house_lit(newest, now),
                 focused: self.course.house == Some(k) && self.course.at.is_none(),
                 alpha: if h.hidden { 0.6 } else { 1.0 },
                 wall,

@@ -15,7 +15,7 @@ const SECONDS_PER_TILE: f32 = 0.6;
 
 /// What the check found wrong.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Problem {
+pub(crate) enum Problem {
     /// Two neighboring floors meet at `x` with `rise` tiles between them.
     Step { x: f32, rise: f32 },
     /// The highest jump does not clear a step.
@@ -30,7 +30,7 @@ pub enum Problem {
 
 /// How a traversal moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Style {
+pub(crate) enum Style {
     /// Jumps only where higher terrain blocks the way.
     Walk,
     Run,
@@ -42,7 +42,7 @@ pub enum Style {
 const STYLES: [Style; 4] = [Style::Walk, Style::Run, Style::Hop, Style::RunHop];
 
 /// Checks `level`; an empty result means everything is reachable and no bell rings by accident.
-pub fn check(level: &Level) -> Vec<Problem> {
+pub(crate) fn check(level: &Level) -> Vec<Problem> {
     let mut out = Vec::new();
     if MAX_RISE + EPS >= JUMP_HEIGHT || !bell::reachable() {
         out.push(Problem::JumpTooLow);

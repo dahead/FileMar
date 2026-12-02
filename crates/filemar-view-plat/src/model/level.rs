@@ -15,26 +15,26 @@ use super::terrain::{FloorKind, Terrain, class_of};
 use filemar_fs::listing::ItemIx;
 
 /// Pixels per tile.
-pub const TILE_PX: usize = 16;
+pub(crate) const TILE_PX: usize = 16;
 /// The baseline: the top of the plain ground, and of a pedestal of the smallest class.
-pub const GROUND: f32 = 11.0;
+pub(crate) const GROUND: f32 = 11.0;
 /// How far the houses' terrace lies above the baseline (as high as the highest pedestal).
-pub const TERRACE: f32 = 4.0;
+pub(crate) const TERRACE: f32 = 4.0;
 /// The space at the start (with the way up in its middle) and at the end (with the way on).
 pub(super) const START: f32 = 7.0;
 pub(crate) const END: f32 = 7.0;
-pub const WAY_UP_X: f32 = 3.0;
+pub(crate) const WAY_UP_X: f32 = 3.0;
 /// The width of a file's slot (its pedestal) and of the gap with a signpost.
-pub const FILE_W: f32 = 3.0;
+pub(crate) const FILE_W: f32 = 3.0;
 pub(crate) const GAP_W: f32 = 2.0;
 /// The most items in one part of a level.
-pub const PART_ITEMS: usize = 200;
+pub(crate) const PART_ITEMS: usize = 200;
 /// How close (tiles) the character must stand to a way at either end to take it.
-pub const WAY_REACH: f32 = 1.6;
+pub(crate) const WAY_REACH: f32 = 1.6;
 
 /// An item to place.
 #[derive(Clone, Copy, Debug)]
-pub struct Entry {
+pub(crate) struct Entry {
     pub item: ItemIx,
     /// Its position in the list's order (over all parts; a stack: of its first file).
     pub pos: usize,
@@ -52,7 +52,7 @@ pub struct Entry {
 
 /// A placed file or stack on its pedestal.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Object {
+pub(crate) struct Object {
     pub item: ItemIx,
     pub hidden: bool,
     /// The middle of its slot and the floor it stands on.
@@ -71,7 +71,7 @@ pub struct Object {
 
 /// A signpost.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Post {
+pub(crate) struct Post {
     pub x: f32,
     pub sign: Sign,
     /// The list position of the group's first item.
@@ -79,7 +79,7 @@ pub struct Post {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Level {
+pub(crate) struct Level {
     pub width: f32,
     pub terrain: Terrain,
     pub objects: Vec<Object>,
@@ -94,7 +94,7 @@ pub struct Level {
 impl Level {
     /// Lays out `entries` in their order; `before` is the sort group of the file before them (`None` at the start),
     /// so a part that continues a group starts without a new signpost.
-    pub fn build(entries: &[Entry], before: Option<Sign>) -> Level {
+    pub(crate) fn build(entries: &[Entry], before: Option<Sign>) -> Level {
         let mut l = Level { zones: vec![0.0], ..Default::default() };
         let t = &mut l.terrain;
         t.push(START, GROUND, FloorKind::Ground, GROUND);
@@ -148,35 +148,35 @@ impl Level {
     }
 
     /// The x of the way on at the right end.
-    pub fn way_on_x(&self) -> f32 {
+    pub(crate) fn way_on_x(&self) -> f32 {
         self.width - END / 2.0
     }
 
     /// The highest floor under a body from `x0` to `x1`.
-    pub fn top(&self, x0: f32, x1: f32) -> f32 {
+    pub(crate) fn top(&self, x0: f32, x1: f32) -> f32 {
         self.terrain.top(x0, x1, GROUND)
     }
 
     /// The floor's top under `x`.
-    pub fn floor_at(&self, x: f32) -> f32 {
+    pub(crate) fn floor_at(&self, x: f32) -> f32 {
         self.top(x, x)
     }
 
     /// The object the character stands at: its slot holds `x` and it stands on the floor the feet are on.
-    pub fn object_at(&self, x: f32, feet: f32) -> Option<usize> {
+    pub(crate) fn object_at(&self, x: f32, feet: f32) -> Option<usize> {
         let k = self.objects.partition_point(|o| o.x1 <= x);
         let o = self.objects.get(k)?;
         (o.x0 <= x && (o.y - feet).abs() < 0.35).then_some(k)
     }
 
     /// The house the character at `x` stands in front of.
-    pub fn house_at(&self, x: f32) -> Option<usize> {
+    pub(crate) fn house_at(&self, x: f32) -> Option<usize> {
         let k = self.houses.partition_point(|h| h.x1 <= x);
         self.houses.get(k).filter(|h| h.x0 <= x).map(|_| k)
     }
 
     /// The zone (sort group, counted from the left) at `x`.
-    pub fn zone_at(&self, x: f32) -> usize {
+    pub(crate) fn zone_at(&self, x: f32) -> usize {
         self.zones.partition_point(|&z| z <= x).saturating_sub(1)
     }
 }

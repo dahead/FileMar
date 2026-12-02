@@ -6,9 +6,9 @@
 
 use super::act::Act;
 use super::{Overlay, Plat, Stage};
+use crate::model::{GROUND, TERRACE, TILE_PX};
 use crate::theme as tp;
 use filemar_fs::listing::ItemIx;
-use filemar_scenes::plat::{GROUND, TERRACE, TILE_PX};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -29,7 +29,7 @@ impl Stage<'_> {
         let x = q.x / T;
         let h = l.houses.get(l.house_at(x)?)?;
         let base = GROUND - TERRACE;
-        let top = base - filemar_scenes::plat::house_height(self.watch.count(vcx, h.item));
+        let top = base - crate::model::house_height(self.watch.count(vcx, h.item));
         (q.y >= top * T && q.y <= base * T).then_some(h.item)
     }
 

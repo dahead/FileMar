@@ -4,9 +4,9 @@
 
 use super::course::Course;
 use super::player::PlayerControl;
+use crate::model::TERRAIN_EPS as EPS;
+use crate::model::{HALF_W, Input};
 use crate::theme as tp;
-use filemar_scenes::plat::TERRAIN_EPS as EPS;
-use filemar_scenes::plat::{HALF_W, Input};
 use filemar_view::core::NamedRef;
 use filemar_view::view_cx::ViewMut;
 

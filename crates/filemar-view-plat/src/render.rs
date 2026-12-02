@@ -6,8 +6,8 @@
 //! Nothing here allocates once the image has its size.
 
 use super::art::{self, CRITTER_KEY, DOOR_H, DOOR_W, Theme, Tiles};
+use crate::model::{GROUND, Level, TILE_PX, WAY_UP_X};
 use filemar_fs::listing::ItemIx;
-use filemar_scenes::plat::{GROUND, Level, TILE_PX, WAY_UP_X};
 use filemar_view::art::{ACCENT_KEY, Tex, mix, noise, scale};
 
 const T: f32 = TILE_PX as f32;

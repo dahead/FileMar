@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct PlatSettings {
+pub(crate) struct PlatSettings {
     pub pixels: PlatPixels,
     /// Labels and the HUD in black and white with solid plates.
     pub high_contrast: bool,
@@ -25,7 +25,7 @@ impl Default for PlatSettings {
 /// whole multiple, so it may come out a little taller). The largest pixels still fit the vertical budget of the
 /// terrain (`plat::terrain`): the highest pedestal with its file and bell, the houses' terrace and the bars.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum PlatPixels {
+pub(crate) enum PlatPixels {
     Large,
     #[default]
     Medium,
@@ -33,7 +33,7 @@ pub enum PlatPixels {
 }
 
 impl PlatPixels {
-    pub fn lines(self) -> u32 {
+    pub(crate) fn lines(self) -> u32 {
         match self {
             PlatPixels::Large => 216,
             PlatPixels::Medium => 240,
@@ -44,7 +44,7 @@ impl PlatPixels {
 
 /// What a key does in the view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Action {
+pub(crate) enum Action {
     Left,
     Right,
     Jump,
@@ -76,7 +76,7 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 16] = [
+    pub(crate) const ALL: [Action; 16] = [
         Action::Left,
         Action::Right,
         Action::Jump,
@@ -96,14 +96,14 @@ impl Action {
     ];
 
     /// Whether the action lasts while its key is held instead of happening once.
-    pub fn held(self) -> bool {
+    pub(crate) fn held(self) -> bool {
         matches!(self, Action::Left | Action::Right | Action::Jump)
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct PlatKeys {
+pub(crate) struct PlatKeys {
     pub left: String,
     pub right: String,
     pub jump: String,
@@ -147,7 +147,7 @@ impl Default for PlatKeys {
 }
 
 impl PlatKeys {
-    pub fn get(&self, a: Action) -> &str {
+    pub(crate) fn get(&self, a: Action) -> &str {
         match a {
             Action::Left => &self.left,
             Action::Right => &self.right,
@@ -168,7 +168,7 @@ impl PlatKeys {
         }
     }
 
-    pub fn set(&mut self, a: Action, key: &str) {
+    pub(crate) fn set(&mut self, a: Action, key: &str) {
         let slot = match a {
             Action::Left => &mut self.left,
             Action::Right => &mut self.right,
@@ -191,7 +191,7 @@ impl PlatKeys {
     }
 
     /// The action bound to `key`; the arrow keys move in any case.
-    pub fn action(&self, key: &str) -> Option<Action> {
+    pub(crate) fn action(&self, key: &str) -> Option<Action> {
         match key {
             "left" => return Some(Action::Left),
             "right" => return Some(Action::Right),

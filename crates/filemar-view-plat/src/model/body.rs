@@ -22,11 +22,11 @@ const CUT: f32 = 0.45;
 const COYOTE: f32 = 0.1;
 const BUFFER: f32 = 0.13;
 /// Half the character's width: how close it comes to the level's ends.
-pub const HALF_W: f32 = 0.4;
+pub(crate) const HALF_W: f32 = 0.4;
 
 /// What the keys (or the auto-walk) ask for this step.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Input {
+pub(crate) struct Input {
     /// -1 left, 0 none, 1 right.
     pub dir: f32,
     pub run: bool,
@@ -37,7 +37,7 @@ pub struct Input {
 
 /// What happened in a step.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Events {
+pub(crate) struct Events {
     pub jumped: bool,
     pub landed: bool,
     /// The character pushes against the left (-1) or right (1) end of the level.
@@ -45,7 +45,7 @@ pub struct Events {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Body {
+pub(crate) struct Body {
     x: f32,
     /// The feet.
     y: f32,
@@ -70,31 +70,31 @@ impl Default for Body {
 }
 
 impl Body {
-    pub fn x(&self) -> f32 {
+    pub(crate) fn x(&self) -> f32 {
         self.x
     }
 
-    pub fn y(&self) -> f32 {
+    pub(crate) fn y(&self) -> f32 {
         self.y
     }
 
-    pub fn vx(&self) -> f32 {
+    pub(crate) fn vx(&self) -> f32 {
         self.vx
     }
 
-    pub fn vy(&self) -> f32 {
+    pub(crate) fn vy(&self) -> f32 {
         self.vy
     }
 
-    pub fn grounded(&self) -> bool {
+    pub(crate) fn grounded(&self) -> bool {
         self.grounded
     }
 
-    pub fn facing(&self) -> f32 {
+    pub(crate) fn facing(&self) -> f32 {
         self.facing
     }
 
-    pub fn walked(&self) -> f32 {
+    pub(crate) fn walked(&self) -> f32 {
         self.walked
     }
 
@@ -103,7 +103,7 @@ impl Body {
         self.takeoff
     }
 
-    pub fn at(x: f32, y: f32) -> Self {
+    pub(crate) fn at(x: f32, y: f32) -> Self {
         Body {
             x,
             y,
@@ -124,12 +124,12 @@ impl Body {
     }
 
     /// Whether the character stands still on a floor.
-    pub fn resting(&self) -> bool {
+    pub(crate) fn resting(&self) -> bool {
         self.grounded && self.vx == 0.0 && self.vy == 0.0
     }
 
     /// Moves the character for `dt` seconds in `level`.
-    pub fn step(&mut self, level: &Level, input: Input, dt: f32) -> Events {
+    pub(crate) fn step(&mut self, level: &Level, input: Input, dt: f32) -> Events {
         let mut ev = Events::default();
         // Sideways: the speed follows the keys, quicker on the floor.
         let top = if input.run { RUN } else { WALK };
@@ -196,22 +196,22 @@ impl Body {
 
     /// Puts the character down standing at `(x, y)`.
     /// Stops the horizontal motion.
-    pub fn halt(&mut self) {
+    pub(crate) fn halt(&mut self) {
         self.vx = 0.0;
     }
 
     /// Moves the character sideways to `x` (in the air: it keeps falling from there).
-    pub fn set_x(&mut self, x: f32) {
+    pub(crate) fn set_x(&mut self, x: f32) {
         self.x = x;
     }
 
-    pub fn place(&mut self, x: f32, y: f32) {
+    pub(crate) fn place(&mut self, x: f32, y: f32) {
         (self.x, self.y, self.vx, self.vy, self.grounded) = (x, y, 0.0, 0.0, true);
         (self.coyote, self.buffer, self.takeoff) = (0.0, 0.0, None);
     }
 
     /// Puts the character down standing at `x` on the floor there.
-    pub fn place_on(&mut self, level: &Level, x: f32) {
+    pub(crate) fn place_on(&mut self, level: &Level, x: f32) {
         let x = x.clamp(HALF_W, (level.width - HALF_W).max(HALF_W));
         self.place(x, level.top(x - HALF_W, x + HALF_W));
     }

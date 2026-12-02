@@ -6,11 +6,11 @@
 
 use super::Stage;
 use super::render::{ObjDraw, Pic};
+use crate::model::{Sign, Signer, TILE_PX};
 use crate::theme as tp;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::tree::{Limits, Node, NodeKind, Tree, scan};
-use filemar_scenes::plat::{Sign, Signer, TILE_PX};
 use filemar_view::core::IndexStamp;
 use filemar_view::core::ListCore;
 use filemar_view::scan_job::ScanJob;

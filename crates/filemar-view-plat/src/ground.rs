@@ -1,12 +1,12 @@
-//! The terrain drawn into the level image, column by column from the height map (core `plat::terrain`): the plain
-//! ground and the steps and gaps in the theme's surface tiles, the pedestals as stone blocks above the baseline
-//! (with a light rim on top, a golden one while a stack is fanned out on them). Each zone (sort group) has its own
-//! tint and pattern on everything it holds, so zones differ without differing in height. Behind it, a stone
-//! terrace carries each row of houses as high as the highest pedestal.
+//! The terrain drawn into the level image, column by column from the height map (`model::terrain`): the plain ground
+//! and the steps and gaps in the theme's surface tiles, the pedestals as stone blocks above the baseline (with a light
+//! rim on top, a golden one while a stack is fanned out on them). Each zone (sort group) has its own tint and pattern
+//! on everything it holds, so zones differ without differing in height. Behind it, a stone terrace carries each row of
+//! houses as high as the highest pedestal.
 
 use super::render::{Canvas, Scene};
-use filemar_scenes::plat::FloorKind;
-use filemar_scenes::plat::{GROUND, TERRACE, TILE_PX};
+use crate::model::FloorKind;
+use crate::model::{GROUND, TERRACE, TILE_PX};
 use filemar_view::art::{mix, noise, scale};
 
 const T: f32 = TILE_PX as f32;

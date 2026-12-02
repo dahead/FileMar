@@ -1,24 +1,24 @@
-//! The platformer view of the list (`MODE`, levels in core `plat`): the tab's folder is a
-//! side-scrolling level a small character runs and jumps through, drawn as pixel art in the style of the 8- and
-//! 16-bit consoles with every text crisp on top. The items stand in the list's own sort order, so folder, sort and
-//! selection are the same as in every other view and the window's commands work on them: files as the objects of
-//! their kind (a painting showing an image's thumbnail, a television, a speaker, a chest, a scroll, a terminal, a
-//! crate) on pedestals as high as their size class, related files as stacks, sparkling when changed today,
-//! weathered when untouched for years; folders as narrow houses in a row behind the files (taller for more
-//! entries, lit windows when something in them changed this week, a portal door for links, bars over the door
-//! where access is denied); signposts where a sort group of the files starts; hidden items in secret alcoves. One
-//! target is highlighted at a time: the file the character stands at, else the house in front; E (Interact) always
-//! means the file, ↑ (Enter) always the house. The left end leads up to the parent folder, the right end on to the
-//! next part of a large folder or to the next folder beside this one. Nothing hurts: no pits, no enemies, no timer.
+//! The platformer view of the list (`MODE`, levels in the UI-free [`model`]): the tab's folder is a side-scrolling
+//! level a small character runs and jumps through, drawn as pixel art in the style of the 8- and 16-bit consoles with
+//! every text crisp on top. The items stand in the list's own sort order, so folder, sort and selection are the same as
+//! in every other view and the window's commands work on them: files as the objects of their kind (a painting showing
+//! an image's thumbnail, a television, a speaker, a chest, a scroll, a terminal, a crate) on pedestals as high as their
+//! size class, related files as stacks, sparkling when changed today, weathered when untouched for years; folders as
+//! narrow houses in a row behind the files (taller for more entries, lit windows when something in them changed this
+//! week, a portal door for links, bars over the door where access is denied); signposts where a sort group of the files
+//! starts; hidden items in secret alcoves. One target is highlighted at a time: the file the character stands at, else
+//! the house in front; E (Interact) always means the file, ↑ (Enter) always the house. The left end leads up to the
+//! parent folder, the right end on to the next part of a large folder or to the next folder beside this one. Nothing
+//! hurts: no pits, no enemies, no timer.
 //!
-//! [`Plat`] only composes its parts and routes between them: the level and where the character is ([`course`]),
-//! the character and its controls ([`player`], [`auto`] click-to-move), the camera and the door transition
-//! ([`camera`]), the carried files ([`backpack`], [`trash`] throws files away), the stacks and pictures of the shown
-//! items ([`stacks`], [`thumbs`]), the folder's changes and findings ([`live`]), the bars and panels over the level
-//! ([`hud`], [`panels`] the warp, fast travel and backpack lists, [`map`] the world map and the overview) and the
-//! frame's canvas ([`paint`], [`kind`] picks its theme). [`input`] and [`keys`] turn mouse and keys into [`act`]ions;
-//! a frame is drawn by [`render`] (the level into a small image with [`backdrop`], [`ground`], [`houses`],
-//! [`sprites`], [`bells`] and [`art`]) and the [`Stage`] (the text on top: [`labels`], [`bubble`]).
+//! [`Plat`] only composes its parts and routes between them: the level and where the character is ([`course`]), the
+//! character and its controls ([`player`], [`auto`] click-to-move), the camera and the door transition ([`camera`]),
+//! the carried files ([`backpack`], [`trash`] throws files away), the stacks and pictures of the shown items
+//! ([`stacks`], [`thumbs`]), the folder's changes and findings ([`live`]), the bars and panels over the level ([`hud`],
+//! [`panels`] the warp, fast travel and backpack lists, [`map`] the world map and the overview) and the frame's canvas
+//! ([`paint`], [`kind`] picks its theme). [`input`] and [`keys`] turn mouse and keys into [`act`]ions; a frame is drawn
+//! by [`render`] (the level into a small image with [`backdrop`], [`ground`], [`houses`], [`sprites`], [`bells`] and
+//! [`art`]) and the [`Stage`] (the text on top: [`labels`], [`bubble`]).
 
 /// The parts a frame shows and the hit tests read, borrowed from the view's state field by field (so another part
 /// can be changed beside it).
@@ -54,6 +54,7 @@ mod labels;
 mod list_view;
 mod live;
 mod map;
+mod model;
 mod paint;
 mod panels;
 mod pixels;
@@ -74,9 +75,9 @@ pub(crate) enum PlatMsg {
     Trash(Box<trash::Checked>),
 }
 
+use crate::model::Body;
+use crate::model::{GROUND, PART_ITEMS, WAY_UP_X};
 use filemar_core::settings::ModeId;
-use filemar_scenes::plat::Body;
-use filemar_scenes::plat::{GROUND, PART_ITEMS, WAY_UP_X};
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewId;
@@ -86,7 +87,7 @@ use std::path::PathBuf;
 /// The view's id, the address of its worker messages.
 pub(crate) const ID: ViewId = ViewId("plat");
 /// Its preferences: its section of the settings (its settings rows change it too).
-const PREFS: filemar_core::view_sections::Section<filemar_scenes::plat::PlatSettings> =
+const PREFS: filemar_core::view_sections::Section<crate::model::PlatSettings> =
     filemar_core::view_sections::Section::new(ID.0);
 
 /// The view's mode.

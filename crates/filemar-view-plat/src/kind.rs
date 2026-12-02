@@ -1,13 +1,12 @@
-//! Picking the shown folder's theme: its kind (core `plat::kind`: a repository, the Downloads folder, mostly images,
-//! mostly audio, or anything else) gives the family, a hash of its path the variant within it. The kind is worked
-//! out again whenever the folder's content changes, from one pass over its items counted by extension; nothing is
-//! remembered.
+//! Picking the shown folder's theme: its kind (`model::kind`: a repository, the Downloads folder, mostly images, mostly
+//! audio, or anything else) gives the family, a hash of its path the variant within it. The kind is worked out again
+//! whenever the folder's content changes, from one pass over its items counted by extension; nothing is remembered.
 
 use super::art;
 use super::paint::PlatCanvas;
+use crate::model::{self, Content, Family};
 use filemar_fs::tree::FileClass;
 use filemar_platform::{Location, LocationKind};
-use filemar_scenes::plat::{self, Content, Family};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::App;
 use std::path::Path;
@@ -25,7 +24,7 @@ impl PlatCanvas {
             return;
         }
         self.theme_for = Some(key);
-        let family = plat::classify(&content(&vcx.read(), cx));
+        let family = model::classify(&content(&vcx.read(), cx));
         self.theme = art::theme_for(family, seed);
     }
 }

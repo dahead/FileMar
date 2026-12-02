@@ -7,10 +7,10 @@
 use super::act::Act;
 use super::labels::{label_colors, plate, sign_text};
 use super::{Overlay, Stage};
+use crate::model::Action;
 use crate::theme as tp;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
-use filemar_scenes::plat::Action;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
 use filemar_view::core::ItemRef;
@@ -200,7 +200,7 @@ impl PlatHud {
         let x_of = |pos: f32| inner.left() + inner.width() * (pos / n).clamp(0.0, 1.0);
         let y = strip.center().y;
         for p in 1..super::parts(vcx) {
-            let x = x_of((p * filemar_scenes::plat::PART_ITEMS) as f32);
+            let x = x_of((p * crate::model::PART_ITEMS) as f32);
             pt.rect(Rect::from_min_size(v2(x, strip.top() + 4.0), v2(1.0, tp::STRIP_HEIGHT - 8.0)), 0.0, tp::OUTLINE);
         }
         let mut free_from = f32::MIN;
@@ -217,7 +217,7 @@ impl PlatHud {
         let c = stage.course;
         let at = c.at.and_then(|k| c.level.objects.get(k)).map(|o| o.pos);
         let here = at.or_else(|| c.house.and_then(|k| c.level.houses.get(k)).map(|h| h.pos)).map_or_else(
-            || (c.part * filemar_scenes::plat::PART_ITEMS) as f32 + c.progress_in_part(stage.player.body.x()),
+            || (c.part * crate::model::PART_ITEMS) as f32 + c.progress_in_part(stage.player.body.x()),
             |pos| pos as f32,
         );
         let x = x_of(here);
@@ -252,7 +252,7 @@ impl PlatHud {
 /// The legend of the size classes at the bottom left of `a`, over the strip: a bar as high as each class's
 /// pedestal with the sizes it stands for.
 fn paint_legend(a: Rect, host: &dyn ViewHost, pt: &mut Painter) {
-    use filemar_scenes::plat::{CLASS_LIMITS, TOP_CLASS};
+    use crate::model::{CLASS_LIMITS, TOP_CLASS};
     let (fill, text, dim) = label_colors(host.settings(pt.cx));
     let mut labels: Vec<String> = Vec::with_capacity(TOP_CLASS as usize + 1);
     let mut size = String::new();

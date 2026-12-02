@@ -2,8 +2,8 @@
 //! closes a circle around the character before the next level and opens it again once that is read.
 
 use super::Then;
+use crate::model::{Body, TILE_PX};
 use crate::theme as tp;
-use filemar_scenes::plat::{Body, TILE_PX};
 
 const T: f32 = TILE_PX as f32;
 
@@ -22,14 +22,14 @@ impl PlatCamera {
     /// Moves the camera towards the character `b` in a level `width` pixels wide, on an image of `(w, h)` pixels
     /// shown at `px` window pixels each (a look ahead where it walks); returns whether it still moves.
     /// Upright the camera holds the baseline a tile above the bottom bar, so the highest pedestal with its file and
-    /// bell and the houses fit above it (the vertical budget of core `plat::terrain`); only where the view is too
+    /// bell and the houses fit above it (the vertical budget of `model::terrain`); only where the view is too
     /// low for that does it follow the character up.
     pub(crate) fn follow(&mut self, (w, h): (f32, f32), px: f32, b: Body, width: f32, now: f64, reduce: bool) -> bool {
         let ahead = if b.vx().abs() > 0.5 { b.facing() * tp::LOOK_AHEAD * T } else { 0.0 };
         let mut tx = b.x() * T + ahead - w / 2.0;
         tx = if width <= w { (width - w) / 2.0 } else { tx.clamp(0.0, width - w) };
         let px = px.max(0.01);
-        let resting = filemar_scenes::plat::GROUND * T + T + tp::STRIP_HEIGHT / px - h;
+        let resting = crate::model::GROUND * T + T + tp::STRIP_HEIGHT / px - h;
         let head_room = b.y() * T - tp::HEAD_ROOM * T - tp::HUD_HEIGHT / px;
         let ty = resting.min(head_room);
         let dt = self.cam_at.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));

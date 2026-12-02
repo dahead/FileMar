@@ -1,11 +1,11 @@
-//! The bell over each file (core `plat::bell`): a small brass bell hanging from an arm on a thin post that rises
-//! from the back of the pedestal, its bottom as high as only a jump straight up from the file reaches. Rung, it
-//! swings for a moment (left out with reduced motion); the file's flag shows whether it is selected.
+//! The bell over each file (`model::bell`): a small brass bell hanging from an arm on a thin post that rises from the
+//! back of the pedestal, its bottom as high as only a jump straight up from the file reaches. Rung, it swings for a
+//! moment (left out with reduced motion); the file's flag shows whether it is selected.
 
 use super::render::{Canvas, ObjDraw, put};
+use crate::model::TILE_PX;
+use crate::model::{BELL_RISE as RISE, BELL_SIZE as SIZE};
 use crate::theme as tp;
-use filemar_scenes::plat::TILE_PX;
-use filemar_scenes::plat::{BELL_RISE as RISE, BELL_SIZE as SIZE};
 use filemar_view::art::{mix, scale};
 
 const T: f32 = TILE_PX as f32;

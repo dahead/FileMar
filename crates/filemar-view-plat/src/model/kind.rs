@@ -10,7 +10,7 @@ pub(crate) const MIN_FILES: u32 = 3;
 
 /// A theme family.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum Family {
+pub(crate) enum Family {
     #[default]
     Outdoor,
     Gallery,
@@ -21,7 +21,7 @@ pub enum Family {
 
 /// What a folder holds, as far as its kind goes.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Content {
+pub(crate) struct Content {
     pub files: u32,
     pub images: u32,
     pub audio: u32,
@@ -32,7 +32,7 @@ pub struct Content {
 }
 
 /// The family of a folder with `content`.
-pub fn classify(content: &Content) -> Family {
+pub(crate) fn classify(content: &Content) -> Family {
     if content.repository {
         return Family::Factory;
     }

@@ -7,12 +7,12 @@ use super::Stage;
 use super::hud::key_label;
 use super::labels::{label_colors, parent_name, plate};
 use super::render::Pic;
+use crate::model::Action;
+use crate::model::{GROUND, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X};
 use crate::theme as tp;
 use filemar_fs::listing::ItemIx;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
-use filemar_scenes::plat::Action;
-use filemar_scenes::plat::{GROUND, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X};
 use filemar_ui_base::text::{Painter, Size};
 use filemar_view::view_cx::ViewRead;
 
@@ -83,7 +83,7 @@ impl Stage<'_> {
                 }
                 _ => tf!("plat.house_hint", UP, k(Action::Tag), k(Action::PickUp)),
             };
-            let top = GROUND - TERRACE - filemar_scenes::plat::house_height(self.watch.count(vcx, h.item));
+            let top = GROUND - TERRACE - crate::model::house_height(self.watch.count(vcx, h.item));
             let name = vcx.display_name(h.item).to_owned();
             (name, self.detail(vcx, h.item), hint, self.screen_at(h.x * T, top * T - 4.0))
         } else if on_ground && (b.x() - WAY_UP_X).abs() < WAY_REACH {

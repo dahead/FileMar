@@ -7,8 +7,8 @@
 
 use super::act::Act;
 use super::{Overlay, Plat};
+use crate::model::Action;
 use filemar_i18n::tf;
-use filemar_scenes::plat::Action;
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_parts::{Finder, Source};
 use gpui::App;

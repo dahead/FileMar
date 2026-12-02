@@ -3,8 +3,8 @@
 //! which item the character's place means; building it is in [`super::stacks`].
 
 use super::stacks::Stacks;
+use crate::model::Level;
 use filemar_fs::listing::ItemIx;
-use filemar_scenes::plat::Level;
 use filemar_view::built::ViewStamp;
 use filemar_view::core::ItemRef;
 use filemar_view::view_cx::{ViewMut, ViewRead};

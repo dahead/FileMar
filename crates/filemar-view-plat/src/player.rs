@@ -2,9 +2,9 @@
 //! click-to-move goal ([`super::auto`]), the interact or tag pose and type-ahead.
 
 use super::auto;
+use crate::model::{Action, Body, Input, Level};
 use crate::theme as tp;
 use filemar_fs::listing::ItemIx;
-use filemar_scenes::plat::{Action, Body, Input, Level};
 use filemar_view::core::NamedRef;
 use filemar_view::view_cx::ViewRead;
 use gpui::Keystroke;
@@ -91,7 +91,7 @@ impl PlayerControl {
             self.body.set_x(x);
         }
         if let Some(cam) = cam {
-            cam.0 += (x - old) * filemar_scenes::plat::TILE_PX as f32;
+            cam.0 += (x - old) * crate::model::TILE_PX as f32;
         }
     }
 

@@ -5,7 +5,7 @@
 use filemar_fs::listing::ItemIx;
 
 /// The width of a house's slot (tiles; the house itself is drawn a little narrower, the rest is the gap).
-pub const HOUSE_W: f32 = 2.5;
+pub(crate) const HOUSE_W: f32 = 2.5;
 /// The lowest house (an empty folder, or one not counted yet) and the tallest (tiles).
 pub(crate) const LOW: f32 = 2.0;
 pub(crate) const TALL: f32 = 6.0;
@@ -16,7 +16,7 @@ pub(crate) const LIT_SECS: i64 = 7 * 24 * 3600;
 
 /// A subfolder's house.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct House {
+pub(crate) struct House {
     pub item: ItemIx,
     pub hidden: bool,
     /// Its slot and its middle.
@@ -28,13 +28,13 @@ pub struct House {
 }
 
 /// The height (tiles) of the house of a folder with `entries` entries (`None`: not counted yet).
-pub fn height(entries: Option<u32>) -> f32 {
+pub(crate) fn height(entries: Option<u32>) -> f32 {
     let Some(n) = entries else { return LOW };
     let k = ((n as f32 + 1.0).log2() / (TALL_COUNT + 1.0).log2()).clamp(0.0, 1.0);
     LOW + (TALL - LOW) * k
 }
 
 /// Whether the windows of a folder whose newest change is at `newest` (seconds since the epoch) are lit at `now`.
-pub fn lit(newest: i64, now: i64) -> bool {
+pub(crate) fn lit(newest: i64, now: i64) -> bool {
     newest > 0 && (0..=LIT_SECS).contains(&(now - newest))
 }

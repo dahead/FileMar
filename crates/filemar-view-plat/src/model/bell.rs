@@ -9,8 +9,8 @@ use super::body::{Body, HALF_W, JUMP_HEIGHT};
 use super::level::{Level, Object};
 
 /// The bell's bottom above its file's floor, and its height (tiles): a jump has to rise 4 of the 4.3 tiles.
-pub const RISE: f32 = 5.0;
-pub const SIZE: f32 = 0.75;
+pub(crate) const RISE: f32 = 5.0;
+pub(crate) const SIZE: f32 = 0.75;
 /// How far the character's head (the antenna's bulb) is above its feet.
 pub(super) const HEAD: f32 = 1.0;
 /// How far from the bell's middle the head may be, and the most sideways speed (tiles per second) of a ring.
@@ -28,7 +28,7 @@ pub(super) const fn reachable() -> bool {
 }
 
 /// The object whose bell the step that moved `body` from feet height `y_before` rang, if any.
-pub fn rung(level: &Level, y_before: f32, body: &Body) -> Option<usize> {
+pub(crate) fn rung(level: &Level, y_before: f32, body: &Body) -> Option<usize> {
     let (tx, ty) = body.takeoff()?;
     let k = level.object_at(tx, ty)?;
     let o = &level.objects[k];

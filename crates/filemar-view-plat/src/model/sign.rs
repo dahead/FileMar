@@ -8,7 +8,7 @@ use filemar_fs::listing::{ItemIx, Listing};
 
 /// A sort group, as a signpost names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Sign {
+pub(crate) enum Sign {
     /// No groups (sorted by tags or a comparison).
     None,
     Folders,
@@ -34,13 +34,13 @@ const LAST_YEAR: i32 = 2200;
 
 /// Names the groups of one sort key; the start of every local year is worked out once, so a large folder costs a
 /// binary search per item instead of a time zone conversion.
-pub struct Signer {
+pub(crate) struct Signer {
     key: SortKey,
     years: Vec<i64>,
 }
 
 impl Signer {
-    pub fn new(key: SortKey) -> Self {
+    pub(crate) fn new(key: SortKey) -> Self {
         let dated = matches!(key, SortKey::Modified | SortKey::Created | SortKey::Accessed | SortKey::Changed);
         let years = if dated {
             (FIRST_YEAR..=LAST_YEAR)
@@ -62,7 +62,7 @@ impl Signer {
     }
 
     /// The group of item `i` of `l`.
-    pub fn sign(&self, l: &Listing, i: ItemIx) -> Sign {
+    pub(crate) fn sign(&self, l: &Listing, i: ItemIx) -> Sign {
         let it = &l[i];
         match self.key {
             SortKey::Name if it.is_dir() => Sign::Folders,

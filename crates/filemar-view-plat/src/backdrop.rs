@@ -1,14 +1,14 @@
-//! The background behind the level, by the theme's family (core `plat::kind`), in two layers that move slower than
-//! the camera (parallax, still with reduced motion): outdoors a banded sky (stars at night) over far and near
-//! hills; a gallery's wall with framed pictures above a wainscot; a stage's folded curtain under spotlights behind
-//! the stage's front; a warehouse's concrete wall with racks of boxes behind stacked crates; a circuit board with
-//! copper traces behind chips. Deep folders are a cave instead: rock walls with stalactites, in the family's hues.
+//! The background behind the level, by the theme's family (`model::kind`), in two layers that move slower than the
+//! camera (parallax, still with reduced motion): outdoors a banded sky (stars at night) over far and near hills; a
+//! gallery's wall with framed pictures above a wainscot; a stage's folded curtain under spotlights behind the stage's
+//! front; a warehouse's concrete wall with racks of boxes behind stacked crates; a circuit board with copper traces
+//! behind chips. Deep folders are a cave instead: rock walls with stalactites, in the family's hues.
 
 use super::art::Theme;
 use super::render::{Canvas, Scene};
+use crate::model::Family;
+use crate::model::{GROUND, TILE_PX};
 use crate::theme as tp;
-use filemar_scenes::plat::Family;
-use filemar_scenes::plat::{GROUND, TILE_PX};
 use filemar_view::art::{mix, noise, scale};
 
 const T: f32 = TILE_PX as f32;

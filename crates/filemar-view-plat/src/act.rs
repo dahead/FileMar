@@ -8,12 +8,12 @@
 
 use super::render::Pic;
 use super::{Overlay, Plat, Then};
+use crate::model::Action;
+use crate::model::{FILE_W, GROUND, WAY_REACH, WAY_UP_X};
 use crate::theme as tp;
 use filemar_fs::listing::ItemIx;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
-use filemar_scenes::plat::Action;
-use filemar_scenes::plat::{FILE_W, GROUND, WAY_REACH, WAY_UP_X};
 use filemar_ui_base::geom::V2;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut};
@@ -174,7 +174,7 @@ impl Plat {
         }
         let y_before = self.player.body.y();
         let ev = self.player.body.step(&self.course.level, input, dt);
-        if let Some(k) = filemar_scenes::plat::bell_rung(&self.course.level, y_before, &self.player.body) {
+        if let Some(k) = crate::model::bell_rung(&self.course.level, y_before, &self.player.body) {
             let item = self.course.level.objects[k].item;
             self.exhibits.toggle(vcx, item);
             self.screen.rang = Some((vcx.core.content().item_ref(item), now));
