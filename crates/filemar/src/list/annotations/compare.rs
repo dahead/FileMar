@@ -64,17 +64,13 @@ impl FileList {
     /// Selects the next (`forward`) or previous shown item that differs from the other list, counted from the cursor
     /// (from the start or end without one), and scrolls it into view; says so in the status bar when there is none.
     pub(crate) fn go_to_difference(&mut self, forward: bool, cx: &mut gpui::Context<Self>) {
-        let Some(marks) = self.marks() else { return };
-        let differs = |r: &usize| marks.get(self.core.shown().view()[*r]).is_some_and(|&k| k != CompareMark::Same);
-        let at = self.core.sel().cursor().and_then(|item| filemar_fs::listing::row_of(self.core.shown().view(), item));
-        let found = if forward {
-            (at.map_or(0, |r| r + 1)..self.core.shown().view().len()).find(differs)
-        } else {
-            (0..at.unwrap_or(self.core.shown().view().len())).rev().find(differs)
-        };
+        if !self.is_comparing() {
+            return;
+        }
+        let (core, now) = (&self.core, self.core.content().index_stamp());
+        let found = self.annotations.compare().next_difference(now, core.shown().view(), core.sel().cursor(), forward);
         match found {
-            Some(row) => {
-                let item = self.core.shown().view()[row];
+            Some(item) => {
                 self.core.sel_mut().select_only(item);
                 self.core.viewport_mut().scroll_mut().to_item = Some(item);
                 self.core.viewport_mut().set_keyboard_focus(true);
@@ -93,20 +89,18 @@ impl FileList {
 
     /// Paths of the shown items worth copying to the other side (only here, newer, different).
     pub(crate) fn difference_paths(&self) -> Vec<std::path::PathBuf> {
-        let Some(marks) = self.marks() else { return Vec::new() };
-        let differs = |i: &ItemIx| marks.get(*i).is_some_and(|k| k.differs());
-        self.core.shown().view().iter().copied().filter(differs).map(|i| self.item_path(i)).collect()
+        let now = self.core.content().index_stamp();
+        self.annotations.compare().differences(now, self.core.shown().view()).map(|i| self.item_path(i)).collect()
     }
 
     /// Selects the items that are only here, newer or different (the ones to copy to the other list).
     pub(crate) fn select_differences(&mut self, cx: &mut gpui::Context<Self>) {
-        let Some(marks) = self.marks() else { return };
-        let items: Vec<ItemIx> =
-            self.core.shown().view().iter().copied().filter(|&i| marks.get(i).is_some_and(|k| k.differs())).collect();
-        self.core.sel_mut().clear();
-        for item in items {
-            self.core.sel_mut().set(item, true);
+        if !self.is_comparing() {
+            return;
         }
+        let now = self.core.content().index_stamp();
+        let items: Vec<ItemIx> = self.annotations.compare().differences(now, self.core.shown().view()).collect();
+        self.core.sel_mut().select_exactly(items);
         cx.notify();
     }
 

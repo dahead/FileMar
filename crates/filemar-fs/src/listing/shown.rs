@@ -140,6 +140,14 @@ impl Selection {
         self.version = self.version.wrapping_add(1);
     }
 
+    /// Selects `items` and nothing else; cursor and anchor stay.
+    pub fn select_exactly(&mut self, items: impl IntoIterator<Item = ItemIx>) {
+        self.clear();
+        for item in items {
+            self.set(item, true);
+        }
+    }
+
     /// Plain click: only this item, which also becomes cursor and anchor.
     pub fn select_only(&mut self, item: ItemIx) {
         self.clear();

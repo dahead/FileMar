@@ -43,10 +43,7 @@ impl FileList {
                 selected.extend(members.iter().enumerate().filter(|&(k, _)| k != keep).map(|(_, &i)| i));
             }
         }
-        self.core.sel_mut().clear();
-        for &item in &selected {
-            self.core.sel_mut().set(item, true);
-        }
+        self.core.sel_mut().select_exactly(selected.iter().copied());
         if let Some(first) = selected.iter().copied().min_by_key(|&i| rank[i]) {
             self.core.sel_mut().set_cursor(Some(first));
             self.core.viewport_mut().scroll_mut().to_item = Some(first);

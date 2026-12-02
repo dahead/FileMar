@@ -5,7 +5,7 @@
 use crate::list::Effects;
 use crate::list::shaping::CompareStage;
 use filemar_fs::compare::{CompareCounts, CompareMark};
-use filemar_fs::listing::{ItemVec, SortKey};
+use filemar_fs::listing::{ItemIx, ItemVec, SortKey, row_of};
 use filemar_view::core::{IndexStamp, ListingStamp};
 
 /// The compare marks of a list and the listing they were computed from.
@@ -56,6 +56,38 @@ impl CompareMarks {
     pub(in crate::list) fn valid(&self, now: IndexStamp) -> Option<&ItemVec<CompareMark>> {
         let (made, marks) = self.marks.as_ref()?;
         (made.index == now).then_some(marks)
+    }
+
+    /// The next (`forward`) or previous shown item in `view` that is not the same as on the other side, counted
+    /// from the row of `cursor` (from the start or the end without one). `None` past the last one, or without
+    /// marks valid for `now`.
+    pub(in crate::list) fn next_difference(
+        &self,
+        now: IndexStamp,
+        view: &[ItemIx],
+        cursor: Option<ItemIx>,
+        forward: bool,
+    ) -> Option<ItemIx> {
+        let marks = self.valid(now)?;
+        let differs = |r: &usize| marks.get(view[*r]).is_some_and(|&k| k != CompareMark::Same);
+        let at = cursor.and_then(|item| row_of(view, item));
+        let row = if forward {
+            (at.map_or(0, |r| r + 1)..view.len()).find(differs)
+        } else {
+            (0..at.unwrap_or(view.len())).rev().find(differs)
+        };
+        row.map(|r| view[r])
+    }
+
+    /// The shown items in `view` worth copying to the other side (only here, newer, different); none without
+    /// marks valid for `now`.
+    pub(in crate::list) fn differences<'a>(
+        &'a self,
+        now: IndexStamp,
+        view: &'a [ItemIx],
+    ) -> impl Iterator<Item = ItemIx> + 'a {
+        let marks = self.valid(now);
+        view.iter().copied().filter(move |&i| marks.and_then(|m| m.get(i)).is_some_and(|k| k.differs()))
     }
 
     /// Sets (or with `None` removes, which also shows every marked item again) the marks. Returns whether the chips
