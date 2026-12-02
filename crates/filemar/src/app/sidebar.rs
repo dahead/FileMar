@@ -9,6 +9,7 @@ use super::nav_pane;
 use super::nav_pane::NavPane;
 use super::part::{MenuRequest, WinCx, WindowRequest};
 use crate::app_state::discovery::Discovery;
+use crate::app_state::session_store::SessionStore;
 use crate::commands::Cmd;
 use crate::glyphs::{self, Glyph};
 use crate::network::NetworkMonitor;
@@ -32,7 +33,7 @@ impl NavPane {
         let shared = Shared::get(wcx.cx);
         let locations = Discovery::get(wcx.cx).locations().get().map(Vec::as_slice);
         let net = NetworkMonitor::get(wcx.cx).snapshot();
-        let runs = &shared.session().sync_runs;
+        let runs = &SessionStore::read(wcx.cx).sync_runs;
         let running = crate::sync::running(wcx.cx);
         let case = filemar_platform::current().path_case();
         let sync_version = crate::sync::version(wcx.cx);

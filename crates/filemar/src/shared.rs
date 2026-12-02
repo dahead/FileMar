@@ -1,10 +1,7 @@
-//! State shared by all windows of the process, as a GPUI global: settings and the session (closed windows, recent
-//! folders). Read it with
-//! [`Shared::get`]; change the settings with [`Shared::change_settings`] (written a moment later on the saver
-//! thread, once for a burst of changes) and the session with [`Shared::change_session`].
+//! The settings shared by all windows of the process, as a GPUI global. Read them with [`Shared::get`]; change them
+//! with [`Shared::change_settings`] (written a moment later on the saver thread, once for a burst of changes).
 
 use crate::persist::{self, Saver};
-use filemar_core::session::Session;
 use filemar_core::settings::Settings;
 use gpui::{App, BorrowAppContext as _, Global};
 use std::path::PathBuf;
@@ -21,11 +18,6 @@ pub(crate) struct Shared {
     settings_save_pending: bool,
     /// Bumped with every settings change, so every window can follow it.
     settings_version: u64,
-    /// Closed windows, recent folders and tab sessions; `windows` is filled when the session is saved.
-    session: Session,
-    session_saver: Saver<Session>,
-    /// Another filemar process owns the session (single instance off): this one never writes `session.json`.
-    separate: bool,
 }
 
 impl Global for Shared {}
@@ -33,7 +25,6 @@ impl Global for Shared {}
 impl Shared {
     pub(crate) fn new(
         mut settings: Settings,
-        session: Session,
         config_dir: PathBuf,
         system_language: &str,
         repaint: filemar_ui_base::worker::Repaint,
@@ -48,12 +39,9 @@ impl Shared {
         filemar_remote::hub().on_change(move || repaint());
         Self {
             settings,
-            settings_saver: persist::settings_saver(config_dir.clone()),
+            settings_saver: persist::settings_saver(config_dir),
             settings_save_pending: false,
             settings_version: 0,
-            session,
-            session_saver: persist::session_saver(config_dir),
-            separate: false,
         }
     }
 
@@ -68,15 +56,6 @@ impl Shared {
     /// Changes with every settings change ([`Self::change_settings`]): views compare it to follow the settings.
     pub(crate) fn settings_version(&self) -> u64 {
         self.settings_version
-    }
-
-    pub(crate) fn session(&self) -> &Session {
-        &self.session
-    }
-
-    /// Another filemar process owns the session (single instance off).
-    pub(crate) fn is_separate(&self) -> bool {
-        self.separate
     }
 
     /// Changes the settings with `f` and applies what follows from them in the process (language and dates,
@@ -113,12 +92,6 @@ impl Shared {
         }
     }
 
-    /// Changes the session with `f`. It is written with the next session save (`window_list::schedule_save`,
-    /// [`Self::save_session`] or the exit).
-    pub(crate) fn change_session<R>(cx: &mut App, f: impl FnOnce(&mut Session) -> R) -> R {
-        cx.update_global::<Shared, _>(|s, _| f(&mut s.session))
-    }
-
     /// What follows from changed settings in the process; the version tells every window.
     fn apply_settings(&mut self, cx: &mut App) {
         apply_global(&self.settings, crate::app_state::discovery::Discovery::get(cx).system_language());
@@ -135,31 +108,12 @@ impl Shared {
         }
     }
 
-    /// Another filemar process owns the session (single instance off): this one neither restores nor saves it.
-    pub(crate) fn separate(&mut self) {
-        self.separate = true;
-        self.session_saver.disable();
-    }
-
-    /// Writes the session in the background.
-    pub(crate) fn save_session(cx: &mut App) {
-        cx.update_global::<Shared, _>(|s, _| s.session_saver.send(s.session.clone()));
-    }
-
-    /// Writes the pending settings and the session and stops the saver threads (at exit).
+    /// Writes the pending settings and stops the saver thread (at exit).
     pub(crate) fn finish(cx: &mut App) {
         cx.update_global::<Shared, _>(|s, _| {
             s.send_settings();
-            s.session_saver.send(s.session.clone());
-            s.session_saver.finish();
             s.settings_saver.finish();
         });
-    }
-
-    /// Records a visited folder for the recent folders list.
-    pub(crate) fn visited(folder: &std::path::Path, cx: &mut App) {
-        let case = filemar_platform::current().path_case();
-        Self::change_session(cx, |s| s.recent_folders.visit(&folder.to_string_lossy(), case));
     }
 }
 

@@ -6,7 +6,7 @@ use super::peers::Peers;
 use super::state::{self, Runner};
 use crate::app::Root;
 use crate::app_state::discovery::Discovery;
-use crate::shared::Shared;
+use crate::app_state::session_store::SessionStore;
 use crate::update::Updater;
 use crate::window_list::Windows;
 use crate::windows;
@@ -149,13 +149,12 @@ impl Handoff {
     /// of an update and every one can be read.
     fn collect(cx: &mut App) -> Handoff {
         windows::session::collect(state::hidden_sessions(cx), cx);
-        let shared = Shared::get(cx);
-        if shared.is_separate() {
+        if SessionStore::is_separate(cx) {
             let path =
                 filemar_core::session::Session::handoff_path(Discovery::get(cx).config_dir(), std::process::id());
-            return Handoff::Windows(shared.session().windows.clone(), path);
+            return Handoff::Windows(SessionStore::read(cx).windows.clone(), path);
         }
-        Handoff::Session(Box::new(shared.session().clone()), Discovery::get(cx).config_dir().to_path_buf())
+        Handoff::Session(Box::new(SessionStore::read(cx).clone()), Discovery::get(cx).config_dir().to_path_buf())
     }
 
     /// Writes it (on a worker: never on the UI thread).

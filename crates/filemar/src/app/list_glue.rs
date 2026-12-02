@@ -12,9 +12,9 @@ use super::menus;
 use super::part::{MenuRequest, WindowRequest};
 use super::search_ui;
 use super::workspace;
+use crate::app_state::session_store::SessionStore;
 use crate::commands::Cmd;
 use crate::list::{ListEvent, ListPane};
-use crate::shared::Shared;
 use gpui::{AppContext as _, Context, Window};
 
 impl Root {
@@ -55,7 +55,7 @@ impl Root {
                 self.with_part(workspace::at, window, cx, |w, _| w.open_behind(path.clone(), look));
             }
             ListEvent::Opened(files) => {
-                Shared::change_session(cx, |s| {
+                SessionStore::change(cx, |s| {
                     let case = filemar_platform::current().path_case();
                     for file in files {
                         s.recent_files.visit(&file.to_string_lossy(), case);

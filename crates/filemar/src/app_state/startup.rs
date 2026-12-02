@@ -3,6 +3,7 @@
 
 use super::discovery::Discovery;
 use super::notices::StoreNotices;
+use super::session_store::SessionStore;
 use crate::network::NetworkMonitor;
 use crate::shared::{self, Shared};
 use crate::tag_index::TagIndexService;
@@ -30,11 +31,9 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     let platform = filemar_platform::current();
     cx.set_global(crate::commands::keymap::Keymap::new(&settings.shortcuts));
     let discovery = Discovery::start(platform, config_dir.clone());
-    let mut shared = Shared::new(settings, session, config_dir.clone(), discovery.system_language(), repaint.clone());
+    let shared = Shared::new(settings, config_dir.clone(), discovery.system_language(), repaint.clone());
     cx.set_global(discovery);
-    if separate {
-        shared.separate();
-    }
+    cx.set_global(SessionStore::new(session, config_dir.clone(), separate));
     cx.set_global(Updater::new(shared.settings()));
     let network = NetworkMonitor::start(repaint);
     network.set_pair_folders(shared::pair_folders(shared.settings()));
@@ -48,5 +47,6 @@ pub(crate) fn install(start: Start, cx: &mut App) {
 /// Writes what is pending and stops the saver threads and the tag index (at exit).
 pub(crate) fn finish(cx: &mut App) {
     Shared::finish(cx);
+    SessionStore::finish(cx);
     cx.update_global::<TagIndexService, _>(|t, _| t.finish());
 }

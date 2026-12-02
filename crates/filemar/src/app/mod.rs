@@ -98,6 +98,7 @@ mod workspace;
 
 pub(crate) use remote_edit::ask_upload;
 
+use crate::app_state::session_store::SessionStore;
 use crate::shared::Shared;
 use filemar_core::session::WindowSession;
 use gpui::{BorrowAppContext as _, Context, FocusHandle, Focusable as _, Window};
@@ -152,8 +153,10 @@ impl Root {
         root.with_part(workspace::at, window, cx, workspace::Workspace::start);
         root.init_chrome(window, cx);
         root.focus_list(window, cx);
-        // Settings changes (theme, language, keymap) re-render every window.
+        // Settings changes (theme, language, keymap) and session changes (shelf, tab sessions, sync runs) re-render
+        // every window.
         cx.observe_global::<Shared>(|_, cx| cx.notify()).detach();
+        cx.observe_global::<SessionStore>(|_, cx| cx.notify()).detach();
         let (own, weak) = (window.window_handle().window_id(), cx.weak_entity());
         root.link.set_closed(Some(cx.on_window_closed(move |cx, id| {
             if id == own

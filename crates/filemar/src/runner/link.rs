@@ -1,6 +1,7 @@
 //! The process as the windows see it: the runner's side of `crate::window_list::Process`, forwarding to the parts of
 //! the process level (opening windows, the other processes, the tray, quitting).
 
+use crate::app_state::session_store::SessionStore;
 use crate::window_list::{GroupCmd, PeerWindow, Process, TabBundle};
 use crate::window_ref::WindowRef;
 use filemar_core::session::{WindowId, WindowSession};
@@ -24,7 +25,7 @@ impl Process for ThisProcess {
 
     fn save_session(&self, cx: &mut App) {
         crate::windows::session::collect(super::state::hidden_sessions(cx), cx);
-        crate::shared::Shared::save_session(cx);
+        SessionStore::save(cx);
     }
 
     fn open_bundle(&self, bundle: TabBundle, near: Option<&WindowId>, at: Option<Point<Pixels>>, cx: &mut App) {

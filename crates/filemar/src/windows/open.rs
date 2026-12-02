@@ -3,7 +3,7 @@
 //! draws its own title bar (client-side decorations) so the tabs can live in it.
 
 use crate::app::Root;
-use crate::shared::Shared;
+use crate::app_state::session_store::SessionStore;
 use crate::window_list::{TabBundle, Windows};
 use filemar_core::session::WindowId;
 use filemar_core::session::{WindowGeometry, WindowSession};
@@ -99,7 +99,7 @@ pub(crate) fn near_session(
 
 /// Opens the most recently closed window again.
 pub(crate) fn reopen_closed(cx: &mut App) {
-    let session = Shared::change_session(cx, |s| s.closed_windows.pop());
+    let session = SessionStore::change(cx, |s| s.closed_windows.pop());
     if let Some(mut session) = session {
         session.closed_at = None;
         open_window(session, cx);

@@ -3,4 +3,5 @@
 
 pub(crate) mod discovery;
 pub(crate) mod notices;
+pub(crate) mod session_store;
 pub(crate) mod startup;

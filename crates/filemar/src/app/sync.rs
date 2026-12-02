@@ -9,6 +9,7 @@ use super::dialog::{Ask, Kind};
 use super::item_actions;
 use super::item_actions::ItemActions;
 use super::part::{WinCx, WinRead, WindowRequest};
+use crate::app_state::session_store::SessionStore;
 use crate::dialogs::confirm::Confirm;
 use crate::dialogs::sync_pair::{SyncPairDialog, SyncPairEvent};
 use crate::network::NetworkMonitor;
@@ -75,7 +76,7 @@ pub(super) fn remove_pair(id: &str, from_settings: bool, wcx: &mut WinCx<'_, '_>
         }
         if answer == 0 {
             Shared::change_settings(wcx.cx, |s| s.cloud.remove_pair(&id));
-            Shared::change_session(wcx.cx, |s| s.sync_runs.remove(&id));
+            SessionStore::change(wcx.cx, |s| s.sync_runs.remove(&id));
             wcx.cx.refresh_windows();
         }
     };

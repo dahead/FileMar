@@ -7,6 +7,7 @@ use super::item_actions;
 use super::palette;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use super::workspace;
+use crate::app_state::session_store::SessionStore;
 use crate::commands::{COMMANDS, Cmd, Command, Menu};
 use crate::shared::Shared;
 use crate::widgets::cursor::{Move, Rows};
@@ -367,7 +368,7 @@ impl PalettePart {
                 JumpSources { custom, tags, searches, ..Default::default() }
             }
             PaletteMode::Files => {
-                let files = Shared::get(cx).session().recent_files.iter().take(30).map(str::to_owned).collect();
+                let files = SessionStore::read(cx).recent_files.iter().take(30).map(str::to_owned).collect();
                 JumpSources { files, ..Default::default() }
             }
             PaletteMode::Jump => jump_sources(wcx.read, cx),
@@ -460,9 +461,12 @@ fn jump_sources(read: WinRead<'_>, cx: &gpui::App) -> JumpSources {
     let current = tabs.strip().active_tab().path().to_string_lossy();
     let case = filemar_platform::current().path_case();
     sources.folders.extend(
-        shared.session().recent_folders.menu(&current, 30, case).map(|f| (f.to_owned(), tr_mark!("palette.recent"))),
+        SessionStore::read(cx)
+            .recent_folders
+            .menu(&current, 30, case)
+            .map(|f| (f.to_owned(), tr_mark!("palette.recent"))),
     );
-    sources.files.extend(shared.session().recent_files.iter().take(30).map(str::to_owned));
+    sources.files.extend(SessionStore::read(cx).recent_files.iter().take(30).map(str::to_owned));
     sources.custom = custom_names(cx);
     sources.tags = tag_names(cx);
     sources.searches = search_names(cx);

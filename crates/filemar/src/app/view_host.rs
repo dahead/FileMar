@@ -3,6 +3,7 @@
 //! rules and the icon cache, which is the views' [`ItemIcons`].
 
 use crate::app_state::discovery::Discovery;
+use crate::app_state::session_store::SessionStore;
 use crate::commands::Cmd;
 use crate::icons::{Icon, Icons, ItemAt, LocalItem};
 use crate::ops::clip::CutMark;
@@ -36,11 +37,11 @@ impl ViewHost for AppViewHost {
     }
 
     fn session<'a>(&self, cx: &'a App) -> &'a Session {
-        Shared::get(cx).session()
+        SessionStore::read(cx)
     }
 
     fn change_session(&self, cx: &mut App, f: &mut dyn FnMut(&mut Session)) {
-        Shared::change_session(cx, f);
+        SessionStore::change(cx, f);
     }
 
     fn locations<'a>(&self, cx: &'a App) -> &'a [Location] {

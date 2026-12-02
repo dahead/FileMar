@@ -12,6 +12,7 @@ use super::tab_views::TabViews;
 use super::terminal_actions::Shells;
 use super::window_ops::TabMoves;
 use super::workspace;
+use crate::app_state::session_store::SessionStore;
 use crate::commands::Cmd;
 use crate::list::{FileList, ListEvent, ListPane};
 use crate::shared::Shared;
@@ -201,7 +202,7 @@ impl Workspace {
                 let case = filemar_platform::current().path_case();
                 tab.history_mut().navigated(from, to, case);
                 tab.set_path(to.clone());
-                Shared::visited(to, wcx.cx);
+                SessionStore::visited(to, wcx.cx);
                 if let Some(right) = half {
                     let (from, to) = (from.clone(), to.clone());
                     wcx.later(compare::at, move |c, wcx| c.follow(right, &from, &to, wcx.read, wcx.cx));

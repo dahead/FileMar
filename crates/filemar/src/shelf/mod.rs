@@ -3,7 +3,7 @@
 //! check reads the disk on a worker, never on the UI thread; it runs at the start, when the shelf opens and after
 //! every finished file operation.
 
-use crate::shared::Shared;
+use crate::app_state::session_store::SessionStore;
 use filemar_core::session::WindowId;
 use filemar_core::shelf::{Added, Shelf, ShelfItem};
 use filemar_fs::transfer::OpKind;
@@ -25,7 +25,7 @@ pub(crate) struct Status {
 impl Global for Status {}
 
 pub(crate) fn get(cx: &App) -> &Shelf {
-    &Shared::get(cx).session().shelf
+    &SessionStore::read(cx).shelf
 }
 
 pub(crate) fn is_missing(item: &ShelfItem, cx: &App) -> bool {
@@ -40,7 +40,7 @@ pub(crate) fn missing_count(cx: &App) -> usize {
 
 /// Adds `items` (path, is folder); every window shows it at once and the session is saved soon.
 pub(crate) fn add(items: Vec<(PathBuf, bool)>, cx: &mut App) -> Added {
-    let added = Shared::change_session(cx, |s| {
+    let added = SessionStore::change(cx, |s| {
         let case = filemar_platform::current().path_case();
         s.shelf.add(items, case)
     });
@@ -64,7 +64,7 @@ pub(crate) fn add_unknown(paths: Vec<PathBuf>, cx: &mut App) {
 
 /// Takes `paths` off the shelf.
 pub(crate) fn remove(paths: &[PathBuf], cx: &mut App) {
-    let removed = Shared::change_session(cx, |s| {
+    let removed = SessionStore::change(cx, |s| {
         let case = filemar_platform::current().path_case();
         s.shelf.remove(paths, case)
     });
@@ -84,7 +84,7 @@ pub(crate) fn clear(cx: &mut App) {
     if get(cx).is_empty() {
         return;
     }
-    Shared::change_session(cx, |s| s.shelf.clear());
+    SessionStore::change(cx, |s| s.shelf.clear());
     changed(cx);
 }
 
@@ -126,7 +126,7 @@ pub(crate) fn transfer(kind: OpKind, target: PathBuf, origin: &WindowId, cx: &mu
         crate::ops::start(kind, sources, Some(target.clone()), origin, cx);
     }
     let keep = plan.refused;
-    Shared::change_session(cx, |s| {
+    SessionStore::change(cx, |s| {
         let gone: Vec<PathBuf> = s
             .shelf
             .items()

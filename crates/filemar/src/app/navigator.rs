@@ -8,9 +8,9 @@ use super::Root;
 use super::navigator;
 use super::part::{CommandTarget, MenuRequest, WinCx, WinRead, WindowRequest};
 use super::workspace;
+use crate::app_state::session_store::SessionStore;
 use crate::commands::Cmd;
 use crate::nav::{Edit, NavAction, NavBar};
-use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput};
 use filemar_i18n::t;
@@ -75,11 +75,10 @@ impl Navigator {
     /// Recent folders: the folders visited last (not the shown one) as a popup menu at `at`; middle click opens one in
     /// a new tab.
     pub(super) fn recent_menu(at: Point<Pixels>, wcx: &mut WinCx<'_, '_>) {
-        let shared = Shared::get(wcx.cx);
         let case = filemar_platform::current().path_case();
         let current = wcx.read.tabs().strip().active_tab().path().to_string_lossy().into_owned();
         let recent: Vec<String> =
-            shared.session().recent_folders.menu(&current, MENU_FOLDERS, case).map(str::to_owned).collect();
+            SessionStore::read(wcx.cx).recent_folders.menu(&current, MENU_FOLDERS, case).map(str::to_owned).collect();
         let weak = wcx.cx.weak_entity();
         let mut entries = vec![MenuEntry::note(t("common.recent_folders"))];
         if recent.is_empty() {

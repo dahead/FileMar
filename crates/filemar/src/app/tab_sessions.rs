@@ -6,8 +6,8 @@ use super::dialog::{Ask, Kind};
 use super::part::{WinCx, WindowRequest};
 use super::workspace;
 use super::workspace::Workspace;
+use crate::app_state::session_store::SessionStore;
 use crate::dialogs::tab_sessions::{OpenMode, SessionAction, TabSessions};
-use crate::shared::Shared;
 use crate::window_list::{self, TabBundle};
 use filemar_core::session::GroupId;
 use filemar_core::session::SavedTabSession;
@@ -39,7 +39,7 @@ impl Workspace {
             return;
         }
         let deleted = match action {
-            SessionAction::Delete(i) => Shared::get(wcx.cx).session().tab_sessions.get(*i).cloned(),
+            SessionAction::Delete(i) => SessionStore::read(wcx.cx).tab_sessions.get(*i).cloned(),
             _ => None,
         };
         if self.session_action(action.clone(), wcx) {
@@ -60,27 +60,27 @@ impl Workspace {
             SessionAction::Close => return true,
             SessionAction::Save(name) => {
                 let saved = self.saved_tabs(name, wcx.cx);
-                Shared::change_session(wcx.cx, |s| s.save_tab_session(saved));
+                SessionStore::change(wcx.cx, |s| s.save_tab_session(saved));
             }
             SessionAction::Update(i) => {
-                let name = Shared::get(wcx.cx).session().tab_sessions.get(i).map(|s| s.name.clone());
+                let name = SessionStore::read(wcx.cx).tab_sessions.get(i).map(|s| s.name.clone());
                 let Some(name) = name else { return false };
                 let saved = self.saved_tabs(name, wcx.cx);
-                Shared::change_session(wcx.cx, |s| s.tab_sessions[i] = saved);
+                SessionStore::change(wcx.cx, |s| s.tab_sessions[i] = saved);
             }
-            SessionAction::Rename(i, name) => Shared::change_session(wcx.cx, |s| {
+            SessionAction::Rename(i, name) => SessionStore::change(wcx.cx, |s| {
                 if let Some(session) = s.tab_sessions.get_mut(i) {
                     session.name = name;
                 }
             }),
-            SessionAction::Delete(i) => Shared::change_session(wcx.cx, |s| {
+            SessionAction::Delete(i) => SessionStore::change(wcx.cx, |s| {
                 if i < s.tab_sessions.len() {
                     s.tab_sessions.remove(i);
                 }
             }),
-            SessionAction::Restore(session) => Shared::change_session(wcx.cx, |s| s.save_tab_session(session)),
+            SessionAction::Restore(session) => SessionStore::change(wcx.cx, |s| s.save_tab_session(session)),
             SessionAction::Open(i, mode) => {
-                let saved = Shared::get(wcx.cx).session().tab_sessions.get(i).cloned();
+                let saved = SessionStore::read(wcx.cx).tab_sessions.get(i).cloned();
                 let Some(saved) = saved else { return false };
                 let (mut tabs, groups, active) = saved.instantiate();
                 // A saved session's shells start anew; a stale parked id must never take over another shell.
@@ -113,7 +113,7 @@ impl Workspace {
                 close = true;
             }
         }
-        Shared::save_session(wcx.cx);
+        SessionStore::save(wcx.cx);
         close
     }
 

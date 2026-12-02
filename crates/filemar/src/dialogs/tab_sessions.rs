@@ -1,8 +1,9 @@
 //! Tabs → Tab sessions: save the window's tabs under a name (groups, views, history and shells included) and open
 //! a saved session in a new window, add it to this window or replace this window's tabs with it; update, rename and
-//! delete sessions (deleting can be undone while the dialog is open). The sessions live in `Shared::session`; the
+//! delete sessions (deleting can be undone while the dialog is open). The sessions live in the `SessionStore`; the
 //! window carries out the [`SessionAction`]s.
 
+use crate::app_state::session_store::SessionStore;
 use crate::shared::Shared;
 use crate::widgets::controls::{self, link, small_button, warn_color};
 use crate::widgets::dropdown::{DropdownSlot, menu_button};
@@ -105,7 +106,7 @@ impl TabSessions {
 
     /// "Replace tabs" of session `i` would close pinned tabs or end shells: the row asks `question` first.
     pub(crate) fn ask_replace(&mut self, i: usize, question: String, cx: &App) {
-        self.confirm_replace = Shared::get(cx).session().tab_sessions.get(i).map(|s| (key(s), question));
+        self.confirm_replace = SessionStore::read(cx).tab_sessions.get(i).map(|s| (key(s), question));
     }
 
     fn save(&mut self, cx: &mut Context<Self>) {
@@ -251,7 +252,7 @@ impl TabSessions {
 impl Render for TabSessions {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = filemar_ui_base::theme::palette(Shared::get(cx).settings().theme, window);
-        let sessions = Shared::get(cx).session().tab_sessions.clone();
+        let sessions = SessionStore::read(cx).tab_sessions.clone();
         let typed = self.name.read(cx).text().trim().to_lowercase();
         let can_save = !typed.is_empty();
         let save = if can_save {

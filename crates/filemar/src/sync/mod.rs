@@ -5,6 +5,7 @@
 
 pub(crate) mod job;
 
+use crate::app_state::session_store::SessionStore;
 use crate::network::NetworkMonitor;
 use crate::shared::Shared;
 use filemar_core::cloud::SyncRun;
@@ -82,7 +83,7 @@ fn syncs(cx: &mut App) -> &Syncs {
         cx.spawn(async move |cx| {
             while let Some((id, run)) = rx.next().await {
                 cx.update(|cx| {
-                    Shared::change_session(cx, |s| s.sync_runs.insert(id, run));
+                    SessionStore::change(cx, |s| s.sync_runs.insert(id, run));
                     state.changed(None);
                     cx.refresh_windows();
                 });

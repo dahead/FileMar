@@ -8,8 +8,8 @@ use super::dialog::Ask;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use super::window_link;
 use super::workspace;
+use crate::app_state::session_store::SessionStore;
 use crate::commands::Cmd;
-use crate::shared::Shared;
 use crate::window_list::{self, TabBundle, WindowInfo, Windows};
 use filemar_core::session::{MAX_CLOSED_WINDOWS, WindowId, WindowSession};
 use gpui::{App, AppContext as _, Context, Subscription, Window};
@@ -101,7 +101,7 @@ impl WindowLink {
         }
         let mut closed = self.session(wcx.read, wcx.cx);
         closed.closed_at = Some(chrono::Utc::now().timestamp());
-        Shared::change_session(wcx.cx, |s| {
+        SessionStore::change(wcx.cx, |s| {
             let list = &mut s.closed_windows;
             list.push(closed);
             let excess = list.len().saturating_sub(MAX_CLOSED_WINDOWS);
@@ -172,7 +172,7 @@ impl CommandTarget for WindowLink {
     }
 
     fn enabled(&self, cmd: Cmd, _: WinRead<'_>, cx: &App) -> Option<bool> {
-        (cmd == Cmd::ReopenClosedWindow).then(|| !Shared::get(cx).session().closed_windows.is_empty())
+        (cmd == Cmd::ReopenClosedWindow).then(|| !SessionStore::read(cx).closed_windows.is_empty())
     }
 
     fn checked(&self, _: Cmd, _: WinRead<'_>, _: &App) -> Option<bool> {
