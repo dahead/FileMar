@@ -5,6 +5,7 @@
 use super::part::{MenuRequest, WinCx, WindowRequest};
 use super::tab_views::TabViews;
 use super::workspace;
+use crate::app_state::discovery::Discovery;
 use crate::commands::Cmd;
 use crate::commands::keymap;
 use crate::shared::Shared;
@@ -439,7 +440,9 @@ impl<'a> Shells<'a> {
                 })
                 .collect(),
             MenuKind::Shells => {
-                let shells = Shared::get(wcx.cx).shell_list().unwrap_or_default();
+                let shells = Discovery::get(wcx.cx)
+                    .shell_list(&Shared::get(wcx.cx).settings().custom_shells)
+                    .unwrap_or_default();
                 let entity = wcx.cx.entity();
                 shells
                     .into_iter()
@@ -466,7 +469,7 @@ impl<'a> Shells<'a> {
 /// The default shell as another user (Windows asks for the account; it opens in a console of its own).
 fn shell_as_other_user(cx: &App) {
     let shared = Shared::get(cx);
-    let Some(shells) = shared.shell_list() else { return };
+    let Some(shells) = Discovery::get(cx).shell_list(&shared.settings().custom_shells) else { return };
     let Some(shell) = filemar_core::launch::find_shell(&shells, &shared.settings().default_shell) else { return };
     // A shell program the system has installed.
     let (platform, exe) = (filemar_platform::current(), shell.program.clone());

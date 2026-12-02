@@ -3,8 +3,8 @@
 
 use super::dialog::SettingsDialog;
 use super::rows::{Rows, update_settings};
+use crate::app_state::discovery::Discovery;
 use crate::network::NetworkMonitor;
-use crate::shared::Shared;
 use crate::widgets::controls::{help_text, switch};
 use filemar_core::cloud::{CloudId, CloudProvider};
 use filemar_core::settings::Settings;
@@ -58,12 +58,11 @@ pub(super) fn rows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>)
 
 /// The sync clients' accounts found, per provider in the providers' order (rsync pairs are on their own).
 fn found(cx: &Context<SettingsDialog>) -> Vec<(CloudProvider, Vec<Account>)> {
-    let shared = Shared::get(cx);
     let net = NetworkMonitor::get(cx).snapshot();
     let locations: Vec<&Location> = if net.ready {
         net.cloud.iter().collect()
     } else {
-        shared
+        Discovery::get(cx)
             .locations()
             .get()
             .map(|l| l.iter().filter(|l| l.group == LocationGroup::Cloud).collect())

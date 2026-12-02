@@ -59,6 +59,7 @@ pub(crate) use annotations::{CompareShow, FILTER_MARKS, mark_color};
 pub(crate) use filemar_view::core::ListingStamp;
 pub(crate) use finding::Scope;
 
+use crate::app_state::discovery::Discovery;
 use crate::list::view_states::ViewStates;
 use crate::network::NetworkMonitor;
 use crate::shared::Shared;
@@ -129,7 +130,7 @@ impl FileList {
             look: look::LookState::new(defaults),
             browsing: browsing::Browsing::new(),
             annotations: annotations::Annotations::new(
-                Shared::get(cx).locations().clone(),
+                Discovery::get(cx).locations().clone(),
                 NetworkMonitor::get(cx).handle(),
             ),
             interaction: interaction::Interaction::new(),

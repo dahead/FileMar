@@ -5,6 +5,7 @@
 use super::peers::Peers;
 use super::state::{self, Runner};
 use crate::app::Root;
+use crate::app_state::discovery::Discovery;
 use crate::shared::Shared;
 use crate::update::Updater;
 use crate::window_list::Windows;
@@ -128,7 +129,7 @@ pub(super) fn exiting(cx: &mut App) {
     };
     drop(tray);
     if let Some(peers) = peers {
-        peers.leave(Shared::get(cx).config_dir());
+        peers.leave(Discovery::get(cx).config_dir());
         watch.step("other filemar processes told");
     }
     filemar_platform::temp::remove();
@@ -150,10 +151,11 @@ impl Handoff {
         windows::session::collect(state::hidden_sessions(cx), cx);
         let shared = Shared::get(cx);
         if shared.is_separate() {
-            let path = filemar_core::session::Session::handoff_path(shared.config_dir(), std::process::id());
+            let path =
+                filemar_core::session::Session::handoff_path(Discovery::get(cx).config_dir(), std::process::id());
             return Handoff::Windows(shared.session().windows.clone(), path);
         }
-        Handoff::Session(Box::new(shared.session().clone()), shared.config_dir().to_path_buf())
+        Handoff::Session(Box::new(shared.session().clone()), Discovery::get(cx).config_dir().to_path_buf())
     }
 
     /// Writes it (on a worker: never on the UI thread).
@@ -201,7 +203,6 @@ fn restart_elevated_now(cx: &mut App) {
 /// The session is written: starts the new process with administrator rights and quits.
 fn launch_elevated(cx: &mut App) {
     let Ok(exe) = std::env::current_exe() else { return };
-    let shared = Shared::get(cx);
     // In the program's own folder.
     let request = filemar_platform::LaunchRequest {
         program: exe.clone().into_os_string(),
@@ -211,9 +212,9 @@ fn launch_elevated(cx: &mut App) {
     };
     match filemar_platform::current().launcher().launch(&request) {
         Ok(filemar_platform::Started::Running) => quit(cx),
-        Ok(filemar_platform::Started::Declined) => remove_handoff(shared.config_dir()),
+        Ok(filemar_platform::Started::Declined) => remove_handoff(Discovery::get(cx).config_dir()),
         Err(e) => {
-            remove_handoff(shared.config_dir());
+            remove_handoff(Discovery::get(cx).config_dir());
             filemar_ui_base::notice::error(filemar_i18n::tf!("app.cannot_restart_administrator_rights", e));
         }
     }
@@ -245,7 +246,7 @@ fn install_update_now(cx: &mut App) {
         Some(Ok(())) => start_update(exe, new_exe, cx),
         failed => {
             set_installing(false, cx);
-            remove_handoff(Shared::get(cx).config_dir());
+            remove_handoff(Discovery::get(cx).config_dir());
             let text = failed
                 .and_then(Result::err)
                 .unwrap_or_else(|| filemar_i18n::t("app.update_install_stopped").to_owned());
@@ -272,7 +273,7 @@ fn start_update(exe: PathBuf, new_exe: PathBuf, cx: &mut App) {
         Err(e) => {
             set_installing(false, cx);
             let _ = update::rollback(&exe, &new_exe);
-            remove_handoff(Shared::get(cx).config_dir());
+            remove_handoff(Discovery::get(cx).config_dir());
             Updater::get(cx).install_failed(filemar_i18n::tf!("app.cannot_start_new_version", e));
         }
     }
@@ -318,7 +319,7 @@ fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, c
         None => quit(cx),
         Some(reason) => {
             set_installing(false, cx);
-            remove_handoff(Shared::get(cx).config_dir());
+            remove_handoff(Discovery::get(cx).config_dir());
             let message = filemar_i18n::tf!("app.new_version_did_not_start", reason);
             Updater::get(cx).install_failed(message);
             cx.refresh_windows();

@@ -6,7 +6,7 @@
 use super::dialog::SettingsDialog;
 use super::parts::backup::BEFORE_IMPORT;
 use super::rows::Rows;
-use crate::shared::Shared;
+use crate::app_state::discovery::Discovery;
 use crate::widgets::controls::{disabled_button, error_color, help_text};
 use crate::widgets::{button, primary_button};
 use filemar_core::settings::Settings;
@@ -44,7 +44,7 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, settings: &Settings, cx
     };
     r.add(line);
     if let Some((path, dropped)) = backup.question() {
-        let copy = Shared::get(cx).config_dir().join(BEFORE_IMPORT);
+        let copy = Discovery::get(cx).config_dir().join(BEFORE_IMPORT);
         let mut text = tf!("prefs.replace_all_current_settings", path.display(), copy.display());
         if !dropped.is_empty() {
             text.push(' ');
@@ -76,8 +76,7 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, settings: &Settings, cx
 /// Where the settings live, with a button that opens the folder.
 pub(crate) fn folder_rows(r: &mut Rows, cx: &mut Context<SettingsDialog>) {
     let p = r.p();
-    let shared = Shared::get(cx);
-    let (platform, config_dir) = (filemar_platform::current(), shared.config_dir().to_path_buf());
+    let (platform, config_dir) = (filemar_platform::current(), Discovery::get(cx).config_dir().to_path_buf());
     r.section(t("prefs.settings_folder"));
     let folder = config_dir.to_string_lossy().into_owned();
     let label = t("prefs.open_settings_folder");

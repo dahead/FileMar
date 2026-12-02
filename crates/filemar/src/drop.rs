@@ -217,7 +217,7 @@ impl Drag {
             dirs: Vec::new(),
             prepared: None,
             from_shelf: false,
-            volumes: crate::shared::current_volumes(cx),
+            volumes: crate::app_state::discovery::current_volumes(cx),
             case,
             external: false,
         }

@@ -7,6 +7,7 @@ use super::rows::{self, RowCaches};
 use super::session::TermSession;
 use super::shell::Shell;
 use super::view::{TermView, Unit};
+use crate::app_state::discovery::Discovery;
 use crate::shared::Shared;
 use filemar_platform::pty::PtySize;
 use filemar_term::{Cell, CursorShape, Term};
@@ -125,7 +126,11 @@ impl Element for TerminalElement {
         let (cols, rows) = grid_size(bounds, cell);
         let shared = Shared::get(cx);
         // Only a session that has not started yet needs the shells.
-        let shells = if self.session.read(cx).shell().started() { None } else { shared.shell_list() };
+        let shells = if self.session.read(cx).shell().started() {
+            None
+        } else {
+            Discovery::get(cx).shell_list(&shared.settings().custom_shells)
+        };
         let colors = Colors::new(self.palette);
         let focused = self.focused;
         self.session.update(cx, |s, _| {

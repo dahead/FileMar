@@ -1,7 +1,8 @@
 //! Which paths are places with their own icon (drives, user folders, cloud roots, network drives, This PC, the
 //! trash), for the views that only know a path: the file list (This PC, the home folder holding Documents), tabs and
-//! the address bar. Built from the locations and the network monitor's drives, kept in [`crate::shared::Shared`] and
-//! built again only when they change; lookups compare paths component by component without allocating.
+//! the address bar. Built from the locations and the network monitor's drives, kept in
+//! [`crate::app_state::discovery::Discovery`] and built again only when they change; lookups compare paths component
+//! by component without allocating.
 
 use crate::network::NetSnapshot;
 use filemar_fs::path::PathCase;

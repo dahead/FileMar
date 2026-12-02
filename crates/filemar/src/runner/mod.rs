@@ -10,6 +10,7 @@ mod peers;
 mod state;
 mod tray;
 
+use crate::app_state::discovery::Discovery;
 use filemar_core::launch::Target;
 use filemar_core::session::WindowSession;
 use filemar_platform::TrayEvent;
@@ -79,7 +80,7 @@ pub(crate) fn start(startup: Startup, cx: &mut App) {
     } else if tray_setting {
         after_first_frame(first_window, cx, tray::sync);
     }
-    let config_dir = crate::shared::Shared::get(cx).config_dir().to_path_buf();
+    let config_dir = Discovery::get(cx).config_dir().to_path_buf();
     let sink: peers::PeerSink = Arc::new(move |event| {
         let _ = inbox.unbounded_send(Inbound::Peer(event));
     });

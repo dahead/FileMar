@@ -2,6 +2,7 @@
 //! shortcut labels from the keymap, the cut items from the clipboard's mark, the tag index, the archive place
 //! rules and the icon cache, which is the views' [`ItemIcons`].
 
+use crate::app_state::discovery::Discovery;
 use crate::commands::Cmd;
 use crate::icons::{Icon, Icons, ItemAt, LocalItem};
 use crate::ops::clip::CutMark;
@@ -43,7 +44,7 @@ impl ViewHost for AppViewHost {
     }
 
     fn locations<'a>(&self, cx: &'a App) -> &'a [Location] {
-        Shared::get(cx).locations().get().map_or(&[], Vec::as_slice)
+        Discovery::get(cx).locations().get().map_or(&[], Vec::as_slice)
     }
 
     fn shortcut_label(&self, cmd: ViewCmd, cx: &App) -> Option<String> {

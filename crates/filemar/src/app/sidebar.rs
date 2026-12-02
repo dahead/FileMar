@@ -8,6 +8,7 @@ use super::Root;
 use super::nav_pane;
 use super::nav_pane::NavPane;
 use super::part::{MenuRequest, WinCx, WindowRequest};
+use crate::app_state::discovery::Discovery;
 use crate::commands::Cmd;
 use crate::glyphs::{self, Glyph};
 use crate::network::NetworkMonitor;
@@ -29,7 +30,7 @@ impl NavPane {
     /// highlight scrolled into view, the splitter.
     pub(super) fn render(&mut self, p: &'static Palette, wcx: &mut WinCx<'_, '_>) -> AnyElement {
         let shared = Shared::get(wcx.cx);
-        let locations = shared.locations().get().map(Vec::as_slice);
+        let locations = Discovery::get(wcx.cx).locations().get().map(Vec::as_slice);
         let net = NetworkMonitor::get(wcx.cx).snapshot();
         let runs = &shared.session().sync_runs;
         let running = crate::sync::running(wcx.cx);
@@ -272,7 +273,7 @@ fn side_row(
     // A favorite or an expanded subfolder that is a place (a drive, Downloads) shows that place's icon too.
     let by_path = !row.file && (row.sub || row.section == crate::sidebar::Section::Favorites);
     let place = row.place.or_else(|| {
-        by_path.then(|| Shared::get(cx).places_for(&NetworkMonitor::get(cx).snapshot()).0.of(&row.path)).flatten()
+        by_path.then(|| Discovery::get(cx).places_for(&NetworkMonitor::get(cx).snapshot()).0.of(&row.path)).flatten()
     });
     let place = place.filter(|place| !(place.is_folder() && color.is_some()));
     let cached = if row.file {
@@ -485,7 +486,7 @@ pub(super) fn path_place(
     color: Option<filemar_core::folder_colors::Rgb>,
     cx: &gpui::App,
 ) -> Option<filemar_platform::PlaceIcon> {
-    Shared::get(cx)
+    Discovery::get(cx)
         .places_for(&NetworkMonitor::get(cx).snapshot())
         .0
         .of(path)

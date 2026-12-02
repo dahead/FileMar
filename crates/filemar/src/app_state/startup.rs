@@ -1,6 +1,7 @@
 //! The start and the exit of the process's shared state: the stores and services every window uses are made and
 //! connected here in one visible order, and finished here at the exit.
 
+use super::discovery::Discovery;
 use super::notices::StoreNotices;
 use crate::network::NetworkMonitor;
 use crate::shared::{self, Shared};
@@ -28,7 +29,9 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     let Start { settings, session, config_dir, separate, repaint } = start;
     let platform = filemar_platform::current();
     cx.set_global(crate::commands::keymap::Keymap::new(&settings.shortcuts));
-    let mut shared = Shared::new(settings, session, config_dir.clone(), repaint.clone());
+    let discovery = Discovery::start(platform, config_dir.clone());
+    let mut shared = Shared::new(settings, session, config_dir.clone(), discovery.system_language(), repaint.clone());
+    cx.set_global(discovery);
     if separate {
         shared.separate();
     }

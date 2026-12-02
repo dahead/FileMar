@@ -6,8 +6,8 @@ use super::dialog::SettingsDialog;
 use super::parts::os_switch::OsSwitch;
 use super::rows::{Rows, update_settings};
 use super::theme_card::theme_card;
+use crate::app_state::discovery::Discovery;
 use crate::commands::{Cmd, Command};
-use crate::shared::Shared;
 use crate::widgets::controls::switch;
 use filemar_core::settings::{AddressBar, NewTabPosition, ReduceMotion, Settings, Theme};
 use filemar_i18n::tr_mark;
@@ -45,7 +45,7 @@ pub(crate) fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &m
     os_switch(r, state, label, help, t("prefs.could_not_change_folder"), |d| &mut d.parts_mut().os.default_fm, cx);
 
     r.section(t("prefs.language"));
-    let system = Language::from_code(Shared::get(cx).system_language()).native_name();
+    let system = Language::from_code(Discovery::get(cx).system_language()).native_name();
     let follow = filemar_i18n::tf!("prefs.use_system_setting", system);
     let code = Language::all().map(Language::code).find(|&c| c == s.language).unwrap_or("");
     let options: Vec<(&str, &str)> =

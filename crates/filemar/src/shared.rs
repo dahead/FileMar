@@ -1,16 +1,14 @@
-//! State shared by all windows of the process, as a GPUI global: settings, the session (closed windows, recent
-//! folders), the sidebar locations and installed shells (read once in the background). Read it with
+//! State shared by all windows of the process, as a GPUI global: settings and the session (closed windows, recent
+//! folders). Read it with
 //! [`Shared::get`]; change the settings with [`Shared::change_settings`] (written a moment later on the saver
 //! thread, once for a burst of changes) and the session with [`Shared::change_session`].
 
 use crate::persist::{self, Saver};
-use filemar_core::launch::ShellInfo;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
-use filemar_platform::Location;
 use gpui::{App, BorrowAppContext as _, Global};
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 /// Settings changes within this time are written together (a Ctrl+wheel zoom, clicking through themes).
@@ -26,32 +24,8 @@ pub(crate) struct Shared {
     /// Closed windows, recent folders and tab sessions; `windows` is filled when the session is saved.
     session: Session,
     session_saver: Saver<Session>,
-    /// What the process found at the start.
-    found: Found,
-    /// Which paths are places with their own icon ([`Shared::places`]).
-    places: std::cell::RefCell<PlacesCache>,
-}
-
-/// What the process found at the start (read once, some in the background).
-struct Found {
-    /// Sidebar locations (user folders, cloud, drives), read once in the background.
-    locations: Arc<OnceLock<Vec<Location>>>,
-    /// Installed shells (default first), detected once in the background.
-    shells: Arc<OnceLock<Vec<ShellInfo>>>,
     /// Another filemar process owns the session (single instance off): this one never writes `session.json`.
     separate: bool,
-    /// The OS UI language ("de-DE"), used while the language setting follows the system.
-    system_language: String,
-    /// Folder of the settings and session files.
-    config_dir: PathBuf,
-}
-
-/// [`crate::places::Places`] and what they were built from: whether the locations were read, the network snapshot.
-#[derive(Default)]
-struct PlacesCache {
-    built: Option<(bool, u64)>,
-    places: Arc<crate::places::Places>,
-    version: u64,
 }
 
 impl Global for Shared {}
@@ -61,22 +35,11 @@ impl Shared {
         mut settings: Settings,
         session: Session,
         config_dir: PathBuf,
+        system_language: &str,
         repaint: filemar_ui_base::worker::Repaint,
     ) -> Self {
-        let platform = filemar_platform::current();
-        let locations = Arc::new(OnceLock::new());
-        let cell = locations.clone();
-        let _ = filemar_ui_base::worker::start("locations", move || {
-            let _ = cell.set(platform.places().locations());
-        });
-        let shells = Arc::new(OnceLock::new());
-        let cell = shells.clone();
-        let _ = filemar_ui_base::worker::start("shells", move || {
-            let _ = cell.set(platform.shells().shells());
-        });
         crate::commands::set_platform();
-        let system_language = platform.system().ui_language();
-        apply_global(&settings, &system_language);
+        apply_global(&settings, system_language);
         // The first start names Finder's color tags in the UI language; they are saved with the next change.
         settings.tags.get_or_insert_with(filemar_core::tags::defaults);
         // SFTP logins ask the user's SSH agent; servers coming and going redraw the windows (the navigation pane's
@@ -89,9 +52,8 @@ impl Shared {
             settings_save_pending: false,
             settings_version: 0,
             session,
-            session_saver: persist::session_saver(config_dir.clone()),
-            found: Found { locations, shells, separate: false, system_language, config_dir },
-            places: Default::default(),
+            session_saver: persist::session_saver(config_dir),
+            separate: false,
         }
     }
 
@@ -112,24 +74,9 @@ impl Shared {
         &self.session
     }
 
-    /// The sidebar locations (empty while they are still being read in the background).
-    pub(crate) fn locations(&self) -> &Arc<OnceLock<Vec<Location>>> {
-        &self.found.locations
-    }
-
     /// Another filemar process owns the session (single instance off).
     pub(crate) fn is_separate(&self) -> bool {
-        self.found.separate
-    }
-
-    /// The OS UI language ("de-DE").
-    pub(crate) fn system_language(&self) -> &str {
-        &self.found.system_language
-    }
-
-    /// Folder of the settings and session files.
-    pub(crate) fn config_dir(&self) -> &Path {
-        &self.found.config_dir
+        self.separate
     }
 
     /// Changes the settings with `f` and applies what follows from them in the process (language and dates,
@@ -172,28 +119,9 @@ impl Shared {
         cx.update_global::<Shared, _>(|s, _| f(&mut s.session))
     }
 
-    /// Which paths are places with their own icon for the network monitor's check `net`, and a version that changes
-    /// only when they do (views compare it to mark their items again). Built again when the locations were read or
-    /// the network monitor looked again.
-    pub(crate) fn places_for(&self, net: &crate::network::NetSnapshot) -> (Arc<crate::places::Places>, u64) {
-        let locations = self.found.locations.get();
-        let key = (locations.is_some(), net.version);
-        let mut cache = self.places.borrow_mut();
-        if cache.built != Some(key) {
-            cache.built = Some(key);
-            let case = filemar_platform::current().path_case();
-            let places = crate::places::Places::build(locations.map_or(&[][..], Vec::as_slice), net, case);
-            if places != *cache.places {
-                cache.places = Arc::new(places);
-                cache.version += 1;
-            }
-        }
-        (cache.places.clone(), cache.version)
-    }
-
     /// What follows from changed settings in the process; the version tells every window.
     fn apply_settings(&mut self, cx: &mut App) {
-        apply_global(&self.settings, &self.found.system_language);
+        apply_global(&self.settings, crate::app_state::discovery::Discovery::get(cx).system_language());
         crate::commands::keymap::apply(&self.settings.shortcuts, cx);
         crate::network::NetworkMonitor::get(cx).set_pair_folders(pair_folders(&self.settings));
         crate::update::Updater::get(cx).configure(&self.settings);
@@ -209,7 +137,7 @@ impl Shared {
 
     /// Another filemar process owns the session (single instance off): this one neither restores nor saves it.
     pub(crate) fn separate(&mut self) {
-        self.found.separate = true;
+        self.separate = true;
         self.session_saver.disable();
     }
 
@@ -226,14 +154,6 @@ impl Shared {
             s.session_saver.finish();
             s.settings_saver.finish();
         });
-    }
-
-    /// The shells to choose from: the installed ones (default first) and the user's own from the settings; `None`
-    /// while the installed ones are still being looked for.
-    pub(crate) fn shell_list(&self) -> Option<Vec<ShellInfo>> {
-        let detected = self.found.shells.get()?;
-        let style = filemar_core::copy_path::PathStyle::native();
-        Some(filemar_core::launch::with_custom_shells(detected, &self.settings.custom_shells, style))
     }
 
     /// Records a visited folder for the recent folders list.
@@ -271,33 +191,4 @@ fn apply_global(settings: &Settings, system_language: &str) {
     let language = Language::resolve(&settings.language, system_language);
     i18n::set_language(language);
     filemar_fs::listing::set_date_format(filemar_fs::listing::DateFormat::new(&settings.dates, language));
-}
-
-/// The volumes as they are now, read when a drag starts: a stick mounted a minute ago is a volume of its own
-/// (a drop there copies), one that is gone is none any more. The drives come from the network monitor, which
-/// follows mounts; the locations read at the start only add what it does not list.
-pub(crate) fn current_volumes(cx: &App) -> Arc<Vec<PathBuf>> {
-    let shared = Shared::get(cx);
-    let net = crate::network::NetworkMonitor::get(cx).snapshot();
-    let mut found = volumes(&net.drives);
-    found.extend(volumes(&net.locations));
-    if !net.ready {
-        found.extend(volumes(shared.found.locations.get().map(Vec::as_slice).unwrap_or_default()));
-    }
-    found.sort_by_key(|p| std::cmp::Reverse(p.as_os_str().len()));
-    found.dedup();
-    Arc::new(found)
-}
-
-/// Mount points of drives and network locations, longest first, so the first prefix match is the volume.
-fn volumes(locations: &[Location]) -> Vec<PathBuf> {
-    let mut v: Vec<PathBuf> = locations
-        .iter()
-        .filter(|l| {
-            matches!(l.group, filemar_platform::LocationGroup::Drives | filemar_platform::LocationGroup::Network)
-        })
-        .map(|l| l.path.clone())
-        .collect();
-    v.sort_by_key(|p| std::cmp::Reverse(p.as_os_str().len()));
-    v
 }

@@ -7,6 +7,7 @@ use super::Root;
 use super::command_state::CommandStates;
 use super::item_actions;
 use super::workspace;
+use crate::app_state::discovery::Discovery;
 use crate::commands::{Cmd, Command, Menu};
 use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
@@ -27,7 +28,7 @@ pub(super) fn extras(menu: Menu, states: &CommandStates<'_>, cx: &mut Context<Ro
 /// other detected shells. `None` while the shells are not known yet.
 pub(super) fn new_shell_submenu(as_tab: bool, entity: &Entity<Root>, cx: &App) -> Option<MenuEntry> {
     let shared = Shared::get(cx);
-    let shells = shared.shell_list().filter(|s| !s.is_empty())?;
+    let shells = Discovery::get(cx).shell_list(&shared.settings().custom_shells).filter(|s| !s.is_empty())?;
     let default = filemar_core::launch::find_shell(&shells, &shared.settings().default_shell).map(|s| s.id.clone());
     let command = Command::get(if as_tab { Cmd::NewShellTab } else { Cmd::NewShell });
     let entry = |shell: &filemar_core::launch::ShellInfo| {
@@ -52,7 +53,9 @@ pub(super) fn new_shell_submenu(as_tab: bool, entity: &Entity<Root>, cx: &App) -
 /// "Default shell ▸": the shell "New shell" starts.
 fn default_shell_menu(cx: &App) -> Vec<MenuEntry> {
     let shared = Shared::get(cx);
-    let Some(shells) = shared.shell_list().filter(|s| !s.is_empty()) else { return Vec::new() };
+    let Some(shells) = Discovery::get(cx).shell_list(&shared.settings().custom_shells).filter(|s| !s.is_empty()) else {
+        return Vec::new();
+    };
     let default = filemar_core::launch::find_shell(&shells, &shared.settings().default_shell).map(|s| s.id.clone());
     let entries = shells
         .iter()

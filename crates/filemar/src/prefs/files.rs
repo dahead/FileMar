@@ -4,6 +4,7 @@
 use super::dialog::SettingsDialog;
 use super::parts::fields::Sliders;
 use super::rows::{Rows, update_settings};
+use crate::app_state::discovery::Discovery;
 use crate::commands::{Cmd, Command};
 use crate::shared::Shared;
 use crate::widgets::slider::{Slider, SliderEvent};
@@ -228,7 +229,7 @@ fn column_label(c: Column) -> &'static str {
 
 pub(crate) fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.default_shell"));
-    let shells = Shared::get(cx).shell_list().unwrap_or_default();
+    let shells = Discovery::get(cx).shell_list(&Shared::get(cx).settings().custom_shells).unwrap_or_default();
     if shells.is_empty() {
         if r.visible(&[t("common.default_shell")]) {
             let p = r.p();

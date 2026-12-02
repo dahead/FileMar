@@ -4,6 +4,7 @@
 //! `settings.toml`.
 
 use super::super::msg::{BackupDone as Done, Msg};
+use crate::app_state::discovery::Discovery;
 use crate::shared::Shared;
 use filemar_core::settings::Settings;
 use filemar_i18n::{t, tf};
@@ -113,7 +114,7 @@ impl Backup {
     pub(crate) fn replace(&mut self, current: Settings, tx: UnboundedSender<Msg>, cx: &mut App) {
         let Some(Replace(settings, path, _)) = self.question.take() else { return };
         self.running = true;
-        let copy = Shared::get(cx).config_dir().join(BEFORE_IMPORT);
+        let copy = Discovery::get(cx).config_dir().join(BEFORE_IMPORT);
         filemar_ui_base::worker::spawn("settings-import", move || {
             // No copy, no import: the current settings would be gone for good.
             let done = match current.export(&copy) {

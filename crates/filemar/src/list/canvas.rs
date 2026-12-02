@@ -8,6 +8,7 @@ use super::annotations::SyncInputs;
 use super::annotations::media::shows_media;
 use super::list_info::list_info;
 use super::{Effects, FileList};
+use crate::app_state::discovery::Discovery;
 use crate::icons::Icons;
 use crate::list::view_states::ViewStates;
 use crate::network::NetworkMonitor;
@@ -50,7 +51,7 @@ impl FileList {
         self.reload_if_stale(cx);
         let shared = Shared::get(cx);
         let network = NetworkMonitor::get(cx).snapshot();
-        let places = shared.places_for(&network);
+        let places = Discovery::get(cx).places_for(&network);
         let inputs = SyncInputs {
             core: &self.core,
             cut: cx.try_global::<CutMark>(),
