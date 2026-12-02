@@ -2,7 +2,7 @@
 //! keyboard focus, the folder tree and the width being dragged.
 
 use super::cloud;
-use super::row::{CloudTag, Entry, MOUNT_KEY, Row, RowAction, RowState, Sources, plain_row};
+use super::row::{CloudTag, Entry, Row, RowAction, RowState, Sources, action_row, plain_row};
 use super::servers;
 use super::tree::Tree;
 use filemar_core::navigation::SidebarSection as Section;
@@ -298,14 +298,8 @@ fn location_rows(
     // Volumes that are not mounted follow the drives, grayed; a click mounts them.
     if drives {
         rows.extend(net.volumes.iter().map(|v| {
-            let path = PathBuf::from(format!("{}{}", MOUNT_KEY, v.device));
-            let action = Some(RowAction::Mount(v.device.clone()));
-            Row {
-                state: RowState { dim: true, ..RowState::default() },
-                place: Some(PlaceIcon::FixedDrive),
-                action,
-                ..plain_row(section, v.name.clone().into(), path)
-            }
+            let row = action_row(section, v.name.clone().into(), RowAction::Mount(v.device.clone()));
+            Row { place: Some(PlaceIcon::FixedDrive), ..row }
         }));
     }
     rows

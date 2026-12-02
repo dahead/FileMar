@@ -74,7 +74,7 @@ impl NavPane {
                     child += 1;
                 }
                 Entry::Row(row) if !self.sidebar.is_collapsed(row.section) => {
-                    let is_current = case.same_path(&row.path, &current);
+                    let is_current = row.action.is_none() && case.same_path(&row.path, &current);
                     let highlighted = self.sidebar.focus() == Some(visible);
                     if highlighted {
                         reveal = Some(child);

@@ -132,6 +132,8 @@ impl ActiveList {
     /// Copy path / Copy name: the pane's row's path, or the list's selection (its folder while nothing is selected).
     fn copy_item_paths(format: PathFormat, wcx: &mut WinCx<'_, '_>) {
         let text = match wcx.read.pane_row() {
+            // A row that mounts or connects something has no path yet.
+            Some(row) if row.action.is_some() => return,
             Some(row) => format_paths([row.path.to_string_lossy().as_ref()], format, PathStyle::native()),
             None => match wcx.read.active_pane() {
                 Some(pane) => pane.read(wcx.cx).shown(wcx.cx).target_paths_as(format),

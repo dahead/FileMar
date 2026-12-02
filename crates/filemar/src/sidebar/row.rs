@@ -75,17 +75,10 @@ pub(crate) struct Row {
     pub(crate) place: Option<PlaceIcon>,
     /// A cloud folder or rsync pair: provider, account.
     pub(crate) cloud: Option<Box<CloudTag>>,
-    /// What a click does instead of showing a place (a volume to mount, a server to connect); the row's path is
-    /// then only its key in the pane.
+    /// What a click does instead of showing a place (a volume to mount, a server to connect); the row has no path
+    /// then.
     pub(crate) action: Option<RowAction>,
 }
-
-/// Start of the path of a row that mounts a volume (`::Mount:/dev/sdb1`): only the row's key in the pane, never shown
-/// or navigated to.
-pub(crate) const MOUNT_KEY: &str = "::Mount:";
-
-/// Start of the path of a row that connects a remembered server (`::Server:smb://nas/data`), like [`MOUNT_KEY`].
-pub(crate) const SERVER_KEY: &str = "::Server:";
 
 /// A row that stands for an action instead of a place.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -134,6 +127,12 @@ pub(crate) struct Sources<'a> {
     /// The rsync pairs running now, and the version of their state (`sync::version`).
     pub(crate) running: &'a [String],
     pub(crate) sync_version: u64,
+}
+
+/// A grayed row that stands for `action` instead of a place.
+pub(crate) fn action_row(section: Section, name: SharedString, action: RowAction) -> Row {
+    let state = RowState { dim: true, ..RowState::default() };
+    Row { state, action: Some(action), ..plain_row(section, name, PathBuf::new()) }
 }
 
 pub(crate) fn plain_row(section: Section, name: SharedString, path: PathBuf) -> Row {

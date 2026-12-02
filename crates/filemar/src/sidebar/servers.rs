@@ -2,13 +2,12 @@
 //! opens "Connect to server"), and the SFTP / FTP servers filemar connects itself – remembered ones dimmed until
 //! connected (a click connects them), connected ones as folders with "Disconnect".
 
-use super::row::{Row, RowAction, RowState, SERVER_KEY, plain_row};
+use super::row::{Row, RowAction, RowState, action_row, plain_row};
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::settings::Settings;
 use filemar_fs::server::ServerAddress;
 use filemar_fs::server::{RemotePath, Server};
 use filemar_platform::PlaceIcon;
-use std::path::PathBuf;
 
 pub(super) fn rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Vec<Row> {
     let mounted = |a: &ServerAddress| {
@@ -23,7 +22,6 @@ pub(super) fn rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Ve
     let mut shown: Vec<Server> = Vec::new();
     for server in &settings.cloud.servers {
         let Ok(address) = ServerAddress::parse(&server.address) else { continue };
-        let entry = || PathBuf::from(format!("{}{}", SERVER_KEY, server.address));
         match address.remote(&server.user) {
             Some(remote) if hub.is_connected(&remote.server) => {
                 shown.push(remote.server.clone());
@@ -31,10 +29,10 @@ pub(super) fn rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Ve
             }
             Some(remote) => {
                 shown.push(remote.server);
-                rows.push(dimmed(address.title(), entry(), &server.address));
+                rows.push(dimmed(address.title(), &server.address));
             }
             None if mounted(&address) => {}
-            None => rows.push(dimmed(address.title(), entry(), &server.address)),
+            None => rows.push(dimmed(address.title(), &server.address)),
         }
     }
     // Servers connected without "Remember", while they are connected.
@@ -45,10 +43,9 @@ pub(super) fn rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Ve
     rows
 }
 
-fn dimmed(title: String, path: PathBuf, address: &str) -> Row {
-    let action = Some(RowAction::Connect(address.to_owned()));
-    let row = plain_row(Section::Network, title.into(), path);
-    Row { state: RowState { dim: true, ..RowState::default() }, place: Some(PlaceIcon::NetworkDriveOff), action, ..row }
+fn dimmed(title: String, address: &str) -> Row {
+    let row = action_row(Section::Network, title.into(), RowAction::Connect(address.to_owned()));
+    Row { place: Some(PlaceIcon::NetworkDriveOff), ..row }
 }
 
 /// A connected server: its address's folder, or the folder the login starts in.
