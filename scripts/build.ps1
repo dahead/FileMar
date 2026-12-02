@@ -72,8 +72,6 @@ try {
     Copy-Item (Join-Path $targetDir "$buildProfile\filemar.exe") $out
     # The profile of this build: deploy.ps1 packs only a dist build. Not packed itself.
     [IO.File]::WriteAllText((Join-Path $out '.profile'), $buildProfile)
-    $readme = Join-Path $root 'README.md'
-    if (Test-Path $readme) { Copy-Item $readme $out }
     $size = (Get-Item (Join-Path $out 'filemar.exe')).Length / 1MB
     $done = $true
     Write-Host ("Done: publish\filemar.exe ({0:N1} MB), version {1}, profile {2}" -f $size, $version, $buildProfile) -ForegroundColor Green

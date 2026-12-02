@@ -3,7 +3,7 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 filemar is a GPUI-based file manager for Windows and Linux (Rust 2024, toolchain pinned to 1.98.0 in
-`rust-toolchain.toml`). The user-facing README is `publish/README.md` (copied into release packages).
+`rust-toolchain.toml`).
 
 ## Commands
 

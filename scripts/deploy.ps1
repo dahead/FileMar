@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-    Packs the built filemar.exe into .\dist\filemar-<Version>-windows-<arch>.zip (filemar.exe, install.ps1,
-    README.md and SHA256SUMS.txt at the ZIP root) and writes the update manifest .\dist\filemar-update-windows-<arch>.json last.
+    Packs the built filemar.exe into .\dist\filemar-<Version>-windows-<arch>.zip (filemar.exe, install.ps1
+    and SHA256SUMS.txt at the ZIP root) and writes the update manifest .\dist\filemar-update-windows-<arch>.json last.
     Publishing (Codeberg release or a share) is scripts\publish.py.
 .PARAMETER Build
     Run scripts\build.ps1 -Dist first (bumps the patch version unless -Minor or -NoBump). Without -Build, a build
@@ -72,8 +72,6 @@ New-Item -ItemType Directory $stage | Out-Null
 try {
     Copy-Item $exe $stage
     Copy-Item (Join-Path $PSScriptRoot 'install.ps1') $stage
-    $readme = Join-Path $root 'README.md'
-    if (Test-Path $readme) { Copy-Item $readme $stage }
     $exeHash = Get-Sha256 (Join-Path $stage 'filemar.exe')
     $sums = Get-ChildItem $stage -File | Sort-Object Name | ForEach-Object { '{0}  {1}' -f (Get-Sha256 $_.FullName), $_.Name }
     [IO.File]::WriteAllText((Join-Path $stage 'SHA256SUMS.txt'), (($sums -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))

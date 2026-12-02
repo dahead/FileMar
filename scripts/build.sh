@@ -90,7 +90,6 @@ cp "$target_dir/$profile/filemar" "$out/"
 echo "$profile" > "$out/.profile"
 echo "$version" > "$out/.version"
 cp "$root/assets/linux/filemar.desktop" "$root/assets/linux/filemar.png" "$out/"
-[[ -f "$root/README.md" ]] && cp "$root/README.md" "$out/"
 done_ok=1
 echo "Done: publish/filemar ($(du -h "$out/filemar" | cut -f1)), version $version, profile $profile"
 [[ "$bump" == none ]] || echo "Commit the version $version (Cargo.toml, Cargo.lock)."

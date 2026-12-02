@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Makes release ZIPs from a git commit or tag (exactly what is committed, never uncommitted changes):
 #   dist/filemar-<v>-linux-<arch>.zip   folder filemar-<v>/ with filemar, install.sh, filemar.desktop, filemar.png,
-#                                       README.md, SHA256SUMS.txt – users unpack it and run ./install.sh
+#                                       SHA256SUMS.txt – users unpack it and run ./install.sh
 #   dist/filemar-<v>-src.zip            the source code of that commit (git archive)
 # The version is the one in [workspace.package] of that commit's Cargo.toml (bump it with scripts/build.sh).
 # Nothing is pushed or published; the update manifest and Codeberg upload stay with deploy.sh / publish.py.
@@ -88,9 +88,8 @@ install -m 755 "$exe" "$pkg/filemar"
 installer="$stage/src/scripts/install.sh"
 [[ -f "$installer" ]] || installer="$root/scripts/install.sh" # commits from before install.sh existed
 install -m 755 "$installer" "$pkg/install.sh"
-install -m 644 "$stage/src/assets/linux/filemar.desktop" "$stage/src/assets/linux/filemar.png" \
-    "$stage/src/README.md" "$pkg/"
-(cd "$pkg" && sha256sum filemar install.sh filemar.desktop filemar.png README.md > SHA256SUMS.txt)
+install -m 644 "$stage/src/assets/linux/filemar.desktop" "$stage/src/assets/linux/filemar.png" "$pkg/"
+(cd "$pkg" && sha256sum filemar install.sh filemar.desktop filemar.png > SHA256SUMS.txt)
 
 rm -f "$dist/$zip_name"
 # zip keeps the executable bits; bsdtar and Python's zipfile do too, for systems without zip.

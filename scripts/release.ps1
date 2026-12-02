@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
     Makes release ZIPs from a git commit or tag (exactly what is committed, never uncommitted changes):
-      dist\filemar-<v>-windows-<arch>.zip   filemar.exe, install.ps1, README.md, SHA256SUMS.txt at the root (the
+      dist\filemar-<v>-windows-<arch>.zip   filemar.exe, install.ps1, SHA256SUMS.txt at the root (the
                                             deploy.ps1 format)
       dist\filemar-<v>-src.zip              the source code of that commit (git archive)
     The version is the one in [workspace.package] of that commit's Cargo.toml (bump it with scripts\build.ps1).
@@ -110,8 +110,6 @@ try {
     # Commits from before install.ps1 existed get the current one.
     if (-not (Test-Path $installer)) { $installer = Join-Path $PSScriptRoot 'install.ps1' }
     Copy-Item $installer $pkg
-    $readme = Join-Path $src 'README.md'
-    if (Test-Path $readme) { Copy-Item $readme $pkg }
     $sums = Get-ChildItem $pkg -File | Sort-Object Name |
         ForEach-Object { '{0}  {1}' -f (Get-Sha256 $_.FullName), $_.Name }
     [IO.File]::WriteAllText((Join-Path $pkg 'SHA256SUMS.txt'), (($sums -join "`n") + "`n"),
