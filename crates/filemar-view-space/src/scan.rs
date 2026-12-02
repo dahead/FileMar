@@ -1,10 +1,10 @@
-//! The space views' scan on a worker (core `usage::scan_usage`): every folder below the root, complete sizes, the
-//! largest files per folder and the rest summed up; other file systems are counted as a folder and not entered.
-//! Running totals arrive about five times a second for the status bar. Started when the root changes or the list
-//! is refreshed, cancelled when another starts. A change the watcher saw in the tab's folder patches that level of the
-//! tree on a worker from the list's items instead (core `space::patch`); deeper changes wait for a refresh. A
-//! folder that is not scanned (a server folder, search results, a virtual folder) gets a flat tree of the list's
-//! items once it is read, node `k` standing for the `k`-th of them by size.
+//! The space views' scan on a worker (`filemar_fs::usage::scan_usage`): every folder below the root, complete sizes,
+//! the largest files per folder and the rest summed up; other file systems are counted as a folder and not entered.
+//! Running totals arrive about five times a second for the status bar. Started when the root changes or the list is
+//! refreshed, cancelled when another starts. A change the watcher saw in the tab's folder patches that level of the
+//! tree on a worker from the list's items instead (`model::patch`); deeper changes wait for a refresh. A folder that is
+//! not scanned (a server folder, search results, a virtual folder) gets a flat tree of the list's items once it is
+//! read, node `k` standing for the `k`-th of them by size.
 
 use super::Space;
 use filemar_fs::listing::ATTR_REPARSE;
@@ -45,7 +45,7 @@ impl Space {
                 let it = vcx.core.listing().item(i);
                 (vcx.core.listing().os_name(i).to_owned(), it.size, it.is_dir())
             });
-            let tree = filemar_scenes::space::flat(root, items);
+            let tree = crate::model::flat(root, items);
             return self.swap_tree(vcx, Arc::new(tree), Some((stamp.index, order)));
         }
         sc.set_source(Some(Source::Disk { refreshes }));
@@ -63,8 +63,7 @@ impl Space {
     /// change there), scanning only subfolders that are new; without a tree or that folder in it, scans again.
     pub(super) fn patch(&mut self, vcx: &mut ViewMut<'_>) {
         let tree = self.slot.model().cloned();
-        let Some((tree, folder)) =
-            tree.and_then(|t| filemar_scenes::space::node_of(&t, vcx.core.folder()).map(|f| (t, f)))
+        let Some((tree, folder)) = tree.and_then(|t| crate::model::node_of(&t, vcx.core.folder()).map(|f| (t, f)))
         else {
             return self.scan(vcx, true);
         };
@@ -84,7 +83,7 @@ impl Space {
                     || volumes.enters(reader.as_ref(), &path, attrs);
                 enters.then(|| usage::scan_usage(&path, reader.as_ref(), &control, &mut |_| {}).ok()).flatten()
             };
-            filemar_scenes::space::patch_level(&mut tree, folder, items, &mut scan_new);
+            crate::model::patch_level(&mut tree, folder, items, &mut scan_new);
             if !control.is_cancelled() {
                 send.send(id, SpaceMsg::Done(Arc::new(tree)));
             }
@@ -139,12 +138,12 @@ impl Space {
         let picked: Vec<_> = self.nodes.picked().iter().filter_map(|&n| path(n)).collect();
         let cursor = self.picks.cursor().and_then(path);
         let listed = path(self.side.listed());
-        let find = |p: &std::path::Path| filemar_scenes::space::node_of(&tree, p);
+        let find = |p: &std::path::Path| crate::model::node_of(&tree, p);
         self.nodes.set_picked(picked.iter().filter_map(|p| find(p)).collect());
         self.picks.set_cursor(cursor.as_deref().and_then(find));
-        self.spans = filemar_scenes::space::Spans::new(&tree);
-        let focus = filemar_scenes::space::node_of(&tree, vcx.core.folder()).unwrap_or(0);
-        let below = |n: &u32| filemar_scenes::space::is_below(&tree, *n, focus);
+        self.spans = crate::model::Spans::new(&tree);
+        let focus = crate::model::node_of(&tree, vcx.core.folder()).unwrap_or(0);
+        let below = |n: &u32| crate::model::is_below(&tree, *n, focus);
         self.side.set_listed(listed.as_deref().and_then(find).filter(below).unwrap_or(focus));
         self.framing.jump(focus, &self.spans);
         self.hover.clear();

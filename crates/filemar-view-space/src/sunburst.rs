@@ -1,14 +1,14 @@
 //! One frame of the sunburst (`SUNBURST`): the focus folder as the center disc with its name and size, each
 //! level below it a ring further out, every node an arc whose angle is its size, clockwise from 12 o'clock and largest
-//! first (core `space::icicle` laid out over a full turn instead of a width, so the icicle's glide also zooms the
+//! first (`model::icicle` laid out over a full turn instead of a width, so the icicle's glide also zooms the
 //! sunburst: the arc of a folder browsed into opens to the full circle while the rings slide inward). Arcs under one
 //! degree are summed into a gray rest arc. Names stand horizontally in the middle of the arcs they fit in; the side
 //! list ([`super::sun_list`]) and the tooltip name the rest.
 
 use super::Space;
 use super::{Hit, NONE};
+use crate::model::{self, IcicleFrame as Frame};
 use crate::theme::{self as ts, SpaceColors};
-use filemar_scenes::space::{self, IcicleFrame as Frame};
 use filemar_ui_base::format::size_human;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
@@ -113,7 +113,7 @@ impl Space {
         self.rings.center = chart.center();
         let levels = (top - base_depth).ceil() as u16 + ts::RINGS + 1;
         let frame = Frame { base, levels, window, width: TAU, min: ts::ARC_MIN };
-        space::icicle_layout(&tree, &self.spans, frame, self.framing.bars_mut());
+        model::icicle_layout(&tree, &self.spans, frame, self.framing.bars_mut());
         for b in self.framing.bars() {
             // Rings counted from the center disc (0), sliding while the chart glides.
             let q = base_depth + f32::from(b.level) - top;
@@ -154,7 +154,7 @@ impl Space {
             }
             outline(center, shape, &mut ring);
             pt.polygon(&ring, fill);
-            let lit = hovered.is_some_and(|n| h.node != NONE && filemar_scenes::space::is_below(&tree, n, h.node));
+            let lit = hovered.is_some_and(|n| h.node != NONE && crate::model::is_below(&tree, n, h.node));
             if lit {
                 pt.polygon(&ring, colors.hover);
             }

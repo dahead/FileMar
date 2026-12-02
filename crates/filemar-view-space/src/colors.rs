@@ -1,8 +1,8 @@
 //! Every node's folder color, and the tree (counted by arrival) and the colors' version they were found for.
 
+use crate::model;
 use filemar_core::folder_colors::{FolderColors, Rgb};
 use filemar_fs::usage::UsageTree;
-use filemar_scenes::space;
 
 #[derive(Default)]
 pub(super) struct NodeColors {
@@ -16,7 +16,7 @@ impl NodeColors {
         let key = (tree_key, colors.version());
         if self.key != Some(key) {
             let below = colors.below(&tree.root);
-            self.colors = space::folder_colors(tree, colors.inherited(&tree.root), &below, colors.case());
+            self.colors = model::folder_colors(tree, colors.inherited(&tree.root), &below, colors.case());
             self.key = Some(key);
         }
     }

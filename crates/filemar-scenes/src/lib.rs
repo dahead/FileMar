@@ -8,5 +8,4 @@ pub mod fps;
 pub mod metro;
 pub mod plat;
 pub mod scape;
-pub mod space;
 pub mod timeline;

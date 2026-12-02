@@ -7,7 +7,7 @@
 use filemar_fs::usage::{NodeKind, Rect, UsageTree, squarify};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Cell {
+pub(crate) struct Cell {
     pub node: u32,
     pub rect: Rect,
     /// Levels below the focus (the focus: 0).
@@ -18,7 +18,7 @@ pub struct Cell {
 
 /// How deep and how fine to lay out.
 #[derive(Clone, Copy, Debug)]
-pub struct Frame {
+pub(crate) struct Frame {
     /// Levels of folders opened below the focus (the focus itself is level 0).
     pub levels: u16,
     /// Height of a folder's name strip, and the frame around its children.
@@ -31,7 +31,7 @@ pub struct Frame {
 }
 
 /// Lays out `focus` of `tree` into `area`, replacing `out` (a folder before its children).
-pub fn layout(tree: &UsageTree, focus: u32, area: Rect, frame: Frame, out: &mut Vec<Cell>) {
+pub(crate) fn layout(tree: &UsageTree, focus: u32, area: Rect, frame: Frame, out: &mut Vec<Cell>) {
     out.clear();
     if tree.nodes.is_empty() || area[2] <= 0.0 || area[3] <= 0.0 {
         return;

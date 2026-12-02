@@ -87,7 +87,7 @@ impl Space {
         let depth = depth.saturating_sub(self.depth(self.framing.focus()));
         let kind = (node != NONE).then(|| tree.nodes[node as usize].kind);
         let fill = match kind {
-            Some(NodeKind::File) => colors.file(filemar_scenes::space::class(tree, node).unwrap_or(FileClass::Other)),
+            Some(NodeKind::File) => colors.file(crate::model::class(tree, node).unwrap_or(FileClass::Other)),
             Some(NodeKind::Folder) => colors.folder(depth, self.color(node)),
             Some(NodeKind::SmallerFiles) | None => colors.smaller,
         };

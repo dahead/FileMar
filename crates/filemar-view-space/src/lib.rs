@@ -1,8 +1,8 @@
-//! The space views of the list (icicle, treemap and sunburst; core `space`): the sizes below the tab's folder from one scan of the
-//! Disk usage kind ([`scan`]). The tab's folder becomes the view's root when it comes in; browsing to a folder below
-//! the root keeps it and moves the focus (the folder the chart shows whole) there with a glide, browsing anywhere
-//! else makes that folder the new root and scans it. Server folders, search results and virtual folders show a flat
-//! chart of the list's items. [`pick`] maps nodes to the list's items and keeps the picked deeper ones, [`paint`]
+//! The space views of the list (icicle, treemap and sunburst; UI-free [`model`]): the sizes below the tab's folder from
+//! one scan of the Disk usage kind ([`scan`]). The tab's folder becomes the view's root when it comes in; browsing to a
+//! folder below the root keeps it and moves the focus (the folder the chart shows whole) there with a glide, browsing
+//! anywhere else makes that folder the new root and scans it. Server folders, search results and virtual folders show a
+//! flat chart of the list's items. [`pick`] maps nodes to the list's items and keeps the picked deeper ones, [`paint`]
 //! paints a frame with [`icicle`]'s rows, [`treemap`]'s rectangles or [`sunburst`]'s rings and its side list
 //! ([`sun_list`]), [`input`] handles mouse and keyboard.
 
@@ -11,6 +11,7 @@ mod framing;
 mod icicle;
 mod input;
 mod list_view;
+mod model;
 mod paint;
 mod pick;
 mod scan;
@@ -19,10 +20,10 @@ mod sunburst;
 mod theme;
 mod treemap;
 
+use crate::model::{NONE, Spans};
 use crate::theme as ts;
 use filemar_core::settings::ModeId;
 use filemar_fs::usage::UsageTree;
-use filemar_scenes::space::{self, NONE, Spans};
 use filemar_ui_base::geom::Rect;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::{ScanJob, Source};
@@ -130,7 +131,7 @@ impl Space {
     fn set_focus(&mut self, node: u32, now: f64, duration: f32) {
         let Some(tree) = self.slot.model().cloned() else { return };
         let (from, from_top, gliding) = self.current(now, duration);
-        let base = space::common_ancestor(&tree, &self.spans, self.framing.base(gliding), node);
+        let base = model::common_ancestor(&tree, &self.spans, self.framing.base(gliding), node);
         self.tiles.begin_zoom(&tree, self.map.hits(), self.framing.focus(), node, now, duration);
         self.framing.glide_to(node, (from, from_top), now, duration, base, &self.spans);
         self.side.show(node);
@@ -221,7 +222,7 @@ impl Space {
         let keep = match (self.slot.root(), self.slot.model()) {
             (Some(r), _) if !local => r == vcx.core.folder(),
             (Some(r), None) => vcx.core.folder().starts_with(r),
-            (Some(_), Some(tree)) => space::node_of(tree, vcx.core.folder()).is_some(),
+            (Some(_), Some(tree)) => model::node_of(tree, vcx.core.folder()).is_some(),
             (None, _) => false,
         };
         if !keep {
@@ -240,7 +241,7 @@ impl Space {
             self.patch(vcx);
         }
         if let Some(tree) = self.slot.model().cloned() {
-            let focus = space::node_of(&tree, vcx.core.folder()).unwrap_or(0);
+            let focus = model::node_of(&tree, vcx.core.folder()).unwrap_or(0);
             if focus != self.framing.focus() {
                 self.set_focus(focus, now, duration);
             }

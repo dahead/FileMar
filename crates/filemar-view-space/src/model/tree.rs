@@ -12,20 +12,20 @@ const ZERO_SHARE: f64 = 1e-6;
 const ZERO_SHARE_ALL: f64 = 1e-3;
 
 /// No node (the tail standing for the smallest children of a folder, the parent of the root).
-pub const NONE: u32 = u32::MAX;
+pub(crate) const NONE: u32 = u32::MAX;
 
 /// Where every node lies along its root's size, as shares of it: node `i` covers `start[i]..start[i] + share[i]`,
 /// a folder's children follow each other inside it in the tree's order (largest first). And how deep each node lies
 /// below the root (the root: 0).
 #[derive(Clone, Debug, Default)]
-pub struct Spans {
+pub(crate) struct Spans {
     pub start: Vec<f64>,
     pub share: Vec<f64>,
     pub depth: Vec<u16>,
 }
 
 impl Spans {
-    pub fn new(tree: &UsageTree) -> Spans {
+    pub(crate) fn new(tree: &UsageTree) -> Spans {
         let n = tree.nodes.len();
         let mut s = Spans { start: vec![0.0; n], share: vec![0.0; n], depth: vec![0; n] };
         if n == 0 {
@@ -60,25 +60,25 @@ impl Spans {
         s
     }
 
-    pub fn end(&self, node: u32) -> f64 {
+    pub(crate) fn end(&self, node: u32) -> f64 {
         self.start[node as usize] + self.share[node as usize]
     }
 }
 
 /// The name of `node` on disk.
-pub fn os_name(tree: &UsageTree, node: u32) -> &OsStr {
+pub(crate) fn os_name(tree: &UsageTree, node: u32) -> &OsStr {
     let n = &tree.nodes[node as usize];
     n.raw.as_deref().unwrap_or(OsStr::new(&n.name))
 }
 
 /// The class of a file node (`None` for a folder or the smaller files).
-pub fn class(tree: &UsageTree, node: u32) -> Option<FileClass> {
+pub(crate) fn class(tree: &UsageTree, node: u32) -> Option<FileClass> {
     let n = &tree.nodes[node as usize];
     (n.kind == NodeKind::File).then(|| FileClass::of_name(&n.name))
 }
 
 /// The node of `path` (the root or a folder or file below it), if it is in the tree.
-pub fn node_of(tree: &UsageTree, path: &Path) -> Option<u32> {
+pub(crate) fn node_of(tree: &UsageTree, path: &Path) -> Option<u32> {
     node_with(tree, path.strip_prefix(&tree.root).ok()?, |a, b| a == b)
 }
 
@@ -97,7 +97,7 @@ fn node_with(tree: &UsageTree, rest: &Path, eq: impl Fn(&OsStr, &OsStr) -> bool)
 }
 
 /// Whether `node` lies below `top` (or is it).
-pub fn is_below(tree: &UsageTree, mut node: u32, top: u32) -> bool {
+pub(crate) fn is_below(tree: &UsageTree, mut node: u32, top: u32) -> bool {
     loop {
         if node == top {
             return true;
@@ -110,7 +110,7 @@ pub fn is_below(tree: &UsageTree, mut node: u32, top: u32) -> bool {
 }
 
 /// The deepest node both `a` and `b` lie below.
-pub fn common_ancestor(tree: &UsageTree, spans: &Spans, mut a: u32, mut b: u32) -> u32 {
+pub(crate) fn common_ancestor(tree: &UsageTree, spans: &Spans, mut a: u32, mut b: u32) -> u32 {
     let depth = |n: u32| spans.depth[n as usize];
     while depth(a) > depth(b) {
         a = tree.nodes[a as usize].parent;
@@ -128,7 +128,7 @@ pub fn common_ancestor(tree: &UsageTree, spans: &Spans, mut a: u32, mut b: u32) 
 /// caller hands the colors in as data: `at_root` is the root's own or inherited color, `below` the colored folders
 /// strictly below the root as (path key, color) in the form of the path case rule `case`, whose parts are compared by
 /// it. `C` is whatever the caller colors with; the scene does not know where colors come from.
-pub fn folder_colors<C: Copy>(
+pub(crate) fn folder_colors<C: Copy>(
     tree: &UsageTree,
     at_root: Option<C>,
     below: &[(PathBuf, C)],
@@ -157,7 +157,7 @@ pub fn folder_colors<C: Copy>(
 
 /// A flat tree of a folder's items that is not scanned: `(name, bytes, is folder)` each, given largest first, so
 /// node `k` is the `k`-th item (from 1).
-pub fn flat(root: PathBuf, items: impl Iterator<Item = (OsString, u64, bool)>) -> UsageTree {
+pub(crate) fn flat(root: PathBuf, items: impl Iterator<Item = (OsString, u64, bool)>) -> UsageTree {
     let mut tree = UsageTree { root, nodes: Vec::new() };
     let root = Node {
         name: String::new(),

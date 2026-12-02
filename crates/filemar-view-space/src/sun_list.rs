@@ -57,7 +57,7 @@ impl Space {
     fn sun_listed(&self, tree: &UsageTree) -> u32 {
         let (n, focus) = (self.side.listed, self.framing.focus());
         let folder = tree.nodes.get(n as usize).is_some_and(|f| f.kind == NodeKind::Folder);
-        if folder && filemar_scenes::space::is_below(tree, n, focus) { n } else { focus }
+        if folder && crate::model::is_below(tree, n, focus) { n } else { focus }
     }
 
     /// The scrolling part of the list, below its head row and the divider.

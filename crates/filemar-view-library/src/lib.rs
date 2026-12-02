@@ -1,13 +1,12 @@
-//! The library view (`MODE`, its UI-free [`model`]): the folder as a bookcase that scrolls down. Its own
-//! files are the books of the first shelf (as many boards as they need), each subfolder is a shelf of its own with
-//! a brass plate naming it and at most one shelf width of books, then a "+N more" end piece; folders inside a
-//! subfolder stand as closed boxes at its end. A book's spine is as thick as the logarithm of its size, its height
-//! and look follow its kind, its color its file class. Subfolders are read by workers only once their shelf comes
-//! into view ([`read`]); server folders, search results and virtual folders put every item on the first shelf.
-//! Books of the first shelf and the plates are the list's own items; books and boxes of subfolder shelves are kept
-//! as the selection below the folder (`filemar_view::deep`), so every command works on all of them. [`layout`] places
-//! the boards and volumes, [`paint`] paints a frame, [`input`] handles mouse and keyboard, [`pick`] maps volumes to
-//! items, selection, tooltips and drops.
+//! The library view (`MODE`, its UI-free [`model`]): the folder as a bookcase that scrolls down. Its own files are the
+//! books of the first shelf (as many boards as they need), each subfolder is a shelf of its own with a brass plate
+//! naming it and at most one shelf width of books, then a "+N more" end piece; folders inside a subfolder stand as
+//! closed boxes at its end. A book's spine is as thick as the logarithm of its size, its height and look follow its
+//! kind, its color its file class. Subfolders are read by workers only once their shelf comes into view ([`read`]);
+//! server folders, search results and virtual folders put every item on the first shelf. Books of the first shelf and
+//! the plates are the list's own items; books and boxes of subfolder shelves are kept as the selection below the folder
+//! (`filemar_view::deep`), so every command works on all of them. [`layout`] places the boards and volumes, [`paint`]
+//! paints a frame, [`input`] handles mouse and keyboard, [`pick`] maps volumes to items, selection, tooltips and drops.
 
 mod input;
 mod layout;

@@ -2,8 +2,8 @@
 //! the part of the root's size the icicle shows across (the focus's span, or less when zoomed along a row), and the
 //! bars laid out for it in the last frame.
 
+use crate::model::{self, Bar, Spans};
 use crate::theme as ts;
-use filemar_scenes::space::{self, Bar, Spans};
 
 /// The glide from one focus to another: where the window and the top row were when it started, and when.
 #[derive(Clone, Copy, Default)]
@@ -77,19 +77,19 @@ impl Framing {
     ) {
         self.glide = Glide { from: from.0, from_top: from.1, start: now, base, active: duration > 0.0 };
         self.focus = node;
-        self.window = space::icicle_window_of(spans, node);
+        self.window = model::icicle_window_of(spans, node);
     }
 
     /// Shows `node` whole at once (a new tree, or the sunburst, which shows the focus's span).
     pub(super) fn jump(&mut self, node: u32, spans: &Spans) {
         self.focus = node;
-        self.window = space::icicle_window_of(spans, node);
+        self.window = model::icicle_window_of(spans, node);
         self.glide.active = false;
     }
 
     /// The window is the focus's whole span (the sunburst, which does not zoom along its rings; a glide goes on).
     pub(super) fn fit_window(&mut self, spans: &Spans) {
-        self.window = space::icicle_window_of(spans, self.focus);
+        self.window = model::icicle_window_of(spans, self.focus);
     }
 
     /// Another root or a tree that goes: the focus is the root, no glide.
@@ -99,7 +99,7 @@ impl Framing {
 
     /// Keeps the window inside the focus's span, `ts::ZOOM_MAX` times narrower at most.
     pub(super) fn clamp_window(&mut self, spans: &Spans, mut a: f64, mut b: f64) {
-        let (fa, fb) = space::icicle_window_of(spans, self.focus);
+        let (fa, fb) = model::icicle_window_of(spans, self.focus);
         let min = (fb - fa) / ts::ZOOM_MAX;
         if b - a > fb - fa {
             (a, b) = (fa, fb);

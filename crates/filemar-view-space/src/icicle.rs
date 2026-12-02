@@ -1,5 +1,5 @@
 //! One frame of the icicle (`ICICLE`): the focus folder as the full-width top row, its children below it,
-//! each as wide as its size, and so on downward, as many rows as fit (core `space::icicle`). Files take their class's
+//! each as wide as its size, and so on downward, as many rows as fit (`model::icicle`). Files take their class's
 //! color, folders the folder yellow or their folder color, lighter the deeper they lie, the smaller files and the
 //! tails of the narrowest children gray. Names stand inside the bars, the size right-aligned where it fits. The
 //! hovered bar and its folders above it light up; selected bars are filled with the accent. Zooming into a folder
@@ -7,8 +7,8 @@
 
 use super::Space;
 use super::{Hit, NONE};
+use crate::model::{self, IcicleFrame as Frame};
 use crate::theme::{self as ts, SpaceColors};
-use filemar_scenes::space::{self, IcicleFrame as Frame};
 use filemar_ui_base::format::size_human;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
@@ -26,7 +26,7 @@ impl Space {
         let rows = ((area.height() / ts::ROW).floor() as u16).max(ts::LEVELS_MIN);
         let levels = (top - base_depth).ceil() as u16 + rows + 1;
         let frame = Frame { base, levels, window, width: area.width(), min: ts::BAR_MIN };
-        space::icicle_layout(&tree, &self.spans, frame, self.framing.bars_mut());
+        model::icicle_layout(&tree, &self.spans, frame, self.framing.bars_mut());
         for b in self.framing.bars() {
             let y = area.top() + (base_depth + f32::from(b.level) - top) * ts::ROW;
             if y + ts::ROW <= area.top() || y >= area.bottom() {
@@ -57,7 +57,7 @@ impl Space {
             let node = (h.node != NONE).then(|| &tree.nodes[h.node as usize]);
             let (fill, selected) = self.fill(&vcx.read(), &tree, h.node, h.parent, colors);
             pt.rect(h.rect, ts::RADIUS, fill);
-            let lit = hovered.is_some_and(|n| h.node != NONE && filemar_scenes::space::is_below(&tree, n, h.node));
+            let lit = hovered.is_some_and(|n| h.node != NONE && crate::model::is_below(&tree, n, h.node));
             if lit {
                 pt.rect(h.rect, ts::RADIUS, colors.hover);
             }

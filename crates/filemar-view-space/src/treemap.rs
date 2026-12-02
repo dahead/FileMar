@@ -1,4 +1,4 @@
-//! One frame of the treemap (`TREEMAP`, layout in core `space::treemap`): the focus folder fills the view,
+//! One frame of the treemap (`TREEMAP`, layout in `model::treemap`): the focus folder fills the view,
 //! areas are sizes, folders nest with a name strip at their top, files are cushioned tiles in their class's color
 //! with the name in the middle where it fits. The layout is made once per tree, focus and view size; a frame only
 //! maps it to the screen. Browsing into a folder grows it out of its place until it fills the view, going up shrinks
@@ -6,10 +6,10 @@
 
 use super::Space;
 use super::{Hit, NONE};
+use crate::model::{self, is_below};
 use crate::theme::{self as ts, SpaceColors};
 use filemar_fs::tree::FileClass;
 use filemar_fs::usage::{NodeKind, UsageTree};
-use filemar_scenes::space::{self, is_below};
 use filemar_ui_base::format::size_human;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
@@ -66,7 +66,7 @@ fn lerp_rect(a: Rect, b: Rect, t: f32) -> Rect {
 /// of it.
 #[derive(Default)]
 pub(super) struct Tiles {
-    cells: Vec<filemar_scenes::space::TreemapCell>,
+    cells: Vec<crate::model::TreemapCell>,
     key: Option<(u64, u32, u32, u32)>,
     zoom: Option<Zoom>,
 }
@@ -87,14 +87,14 @@ impl Space {
         let area = self.map.area();
         let key = (self.slot.arrivals(), self.framing.focus(), area.width().to_bits(), area.height().to_bits());
         if self.tiles.key != Some(key) {
-            let frame = space::TreemapFrame {
+            let frame = model::TreemapFrame {
                 levels: ts::TREEMAP_LEVELS,
                 strip: ts::STRIP,
                 pad: ts::FRAME,
                 open_min: ts::OPEN_MIN,
                 area_min: ts::AREA_MIN,
             };
-            space::treemap_layout(
+            model::treemap_layout(
                 &tree,
                 self.framing.focus(),
                 [0.0, 0.0, area.width(), area.height()],
@@ -163,7 +163,7 @@ impl Space {
             }
             let n = &tree.nodes[h.node as usize];
             let mut fill = match n.kind {
-                NodeKind::File => colors.file(filemar_scenes::space::class(&tree, h.node).unwrap_or(FileClass::Other)),
+                NodeKind::File => colors.file(crate::model::class(&tree, h.node).unwrap_or(FileClass::Other)),
                 NodeKind::Folder => colors.folder(h.level, self.color(h.node)),
                 NodeKind::SmallerFiles => colors.smaller,
             };

@@ -8,7 +8,7 @@ use super::tree::{NONE, Spans};
 use filemar_fs::usage::UsageTree;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Bar {
+pub(crate) struct Bar {
     /// The node, or [`NONE`] for the tail of the smallest children of `parent`.
     pub node: u32,
     pub parent: u32,
@@ -24,7 +24,7 @@ pub struct Bar {
 /// What to lay out: the rows below `base`, the part `window` of the root's size (shares) mapped onto `width`
 /// pixels, and the least width of a bar.
 #[derive(Clone, Copy, Debug)]
-pub struct Frame {
+pub(crate) struct Frame {
     pub base: u32,
     pub levels: u16,
     pub window: (f64, f64),
@@ -33,7 +33,7 @@ pub struct Frame {
 }
 
 /// Lays out the bars of `frame` into `out` (replaced), a parent before its children.
-pub fn layout(tree: &UsageTree, spans: &Spans, frame: Frame, out: &mut Vec<Bar>) {
+pub(crate) fn layout(tree: &UsageTree, spans: &Spans, frame: Frame, out: &mut Vec<Bar>) {
     out.clear();
     if tree.nodes.is_empty() || frame.levels == 0 || frame.width <= 0.0 {
         return;
@@ -70,7 +70,7 @@ pub fn layout(tree: &UsageTree, spans: &Spans, frame: Frame, out: &mut Vec<Bar>)
 }
 
 /// The window that shows `node` whole.
-pub fn window_of(spans: &Spans, node: u32) -> (f64, f64) {
+pub(crate) fn window_of(spans: &Spans, node: u32) -> (f64, f64) {
     let start = spans.start[node as usize];
     (start, start + spans.share[node as usize].max(f64::MIN_POSITIVE))
 }

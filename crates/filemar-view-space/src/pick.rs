@@ -100,7 +100,7 @@ impl Space {
         let names: HashMap<&OsStr, u32> = children
             .iter()
             .filter(|&&c| tree.nodes[c as usize].kind != NodeKind::SmallerFiles)
-            .map(|&c| (filemar_scenes::space::os_name(tree, c), c))
+            .map(|&c| (crate::model::os_name(tree, c), c))
             .collect();
         for &i in vcx.core.shown().view() {
             if let Some(&c) = names.get(vcx.core.listing().os_name(i)) {

@@ -13,7 +13,7 @@ use std::ffi::OsStr;
 
 /// Replaces the children of `folder` with `items` (`(name, bytes, attributes)` each); `scan_new` scans a subfolder
 /// that is not in the tree yet (name, attributes), `None` where it is not entered.
-pub fn patch_level<'a>(
+pub(crate) fn patch_level<'a>(
     tree: &mut UsageTree,
     folder: u32,
     items: impl Iterator<Item = (&'a OsStr, u64, u32)>,
