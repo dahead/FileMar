@@ -1,7 +1,7 @@
 //! The list's presentation, one per tab: [`ListPane`] renders the list (the painted canvas with the inline rename
 //! field and the tooltips on top), takes the keyboard and registers the mouse listeners of the shown view's frame.
 //! It holds the tab's [`FileList`] (the model) and the views' states ([`ViewStates`]), and routes input to the list
-//! with them; the rename field moves here later (`docs/plan-god-objects.md`, E3).
+//! with them; the rename field moves here later.
 //!
 //! Calls go one way, pane → list: the list holds no handle of its pane and calls no view itself. Every call that may
 //! reach a view leases the pane first and the list inside it (`self.list.update(cx, |l, cx| l.x(views, ..))`), so

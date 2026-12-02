@@ -3,7 +3,7 @@
 #   filemar-<v>-linux-<arch>.tar.gz     tarball (top folder filemar-<v>/, with SHA256SUMS.txt)
 #   filemar-<v>-<arch>.AppImage         when appimagetool is found ($APPIMAGETOOL or PATH)
 #   filemar_<v>-1_<debarch>.deb         with --deb (cargo-deb)
-#   filemar-update-linux-<arch>.json    update manifest, written last (see docs/releases.md)
+#   filemar-update-linux-<arch>.json    update manifest, written last
 # Publishing (Codeberg release or a share) is scripts/publish.py.
 #
 # Options:

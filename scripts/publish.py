@@ -14,7 +14,7 @@ already pushed there (the built commit).
   --dist DIR          other folder with the packages (default dist/)
 
 Windows and Linux are built on different machines: both publish into the same release, and assets of other
-targets are never touched. The format is described in docs/releases.md.
+targets are never touched.
 """
 
 import argparse

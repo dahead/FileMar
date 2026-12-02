@@ -2,7 +2,7 @@
 .SYNOPSIS
     Packs the built filemar.exe into .\dist\filemar-<Version>-windows-<arch>.zip (filemar.exe, install.ps1,
     README.md and SHA256SUMS.txt at the ZIP root) and writes the update manifest .\dist\filemar-update-windows-<arch>.json last.
-    Publishing (Codeberg release or a share) is scripts\publish.py; the format is in docs\releases.md.
+    Publishing (Codeberg release or a share) is scripts\publish.py.
 .PARAMETER Build
     Run scripts\build.ps1 -Dist first (bumps the patch version unless -Minor or -NoBump). Without -Build, a build
     runs only when .\publish\filemar.exe is missing (without a version bump). Only a -Dist build is packed.
