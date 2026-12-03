@@ -11,6 +11,6 @@ mod server;
 pub use clients::{parse_dropbox_info, parse_nextcloud_cfg};
 pub use model::{CloudFolder, CloudId, CloudProvider, CloudSettings, RsyncSettings, merge};
 pub use rsync::{
-    Direction, DryRun, PathStyle, SyncPair, SyncRun, is_remote as is_rsync_remote,
+    Direction, DryRun, RsyncPathFlavor, RunMode, SyncPair, SyncRun, is_remote as is_rsync_remote,
     parse_dry_run as parse_rsync_dry_run, parse_progress as parse_rsync_progress,
 };

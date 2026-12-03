@@ -140,7 +140,7 @@ impl SyncPairDialog {
         self.runs += 1;
         let run = self.runs;
         self.preview = Preview::Running(run);
-        let work = move || crate::sync::job::dry_run(&program, &pair, rsync.style);
+        let work = move || crate::sync::job::dry_run(&program, &pair, rsync.flavor);
         filemar_ui_base::worker::run(cx, "rsync-preview", work, move |this, result, cx| {
             let Some(result) = result else { return };
             // Only the newest run's result: an older one counted with other options (`--delete` off).

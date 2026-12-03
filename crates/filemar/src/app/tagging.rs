@@ -16,7 +16,7 @@ use crate::prefs::TagHost;
 use crate::tag_index::TagIndexService;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::{PALETTE, Rgb};
-use filemar_core::tags::{self, TagDef};
+use filemar_core::tags::{self, TagChange, TagDef};
 use filemar_core::undo::UndoEntry;
 use filemar_i18n::t;
 use filemar_ui_base::theme::rgb;
@@ -92,24 +92,24 @@ pub(super) fn toggle_tag(name: &str, wcx: &mut WinCx<'_, '_>) {
     let defs = SettingsStore::read(wcx.cx).list.tags.as_deref().unwrap_or_default();
     let (total, counts) = list.read(wcx.cx).selection_tag_counts();
     let carrying = tags::position(defs, name).and_then(|p| counts.get(p).copied()).unwrap_or(0);
-    set_tag(name, carrying < total, wcx);
+    set_tag(name, if carrying < total { TagChange::Add } else { TagChange::Remove }, wcx);
 }
 
-/// Adds (`on`) or removes the tag `name` on the selected items, on a worker.
-fn set_tag(name: &str, on: bool, wcx: &mut WinCx<'_, '_>) {
+/// Adds or removes the tag `name` on the selected items, on a worker.
+fn set_tag(name: &str, change: TagChange, wcx: &mut WinCx<'_, '_>) {
     let Some(pane) = wcx.read.active_pane() else { return };
     let (paths, read_only) = {
         let l = pane.read(wcx.cx).shown(wcx.cx);
         (l.targets().paths(), !l.tags_writable())
     };
     if !read_only {
-        tag_paths(paths, name, on, wcx);
+        tag_paths(paths, name, change, wcx);
     }
 }
 
-/// Adds (`on`) or removes the tag `name` on `paths`, on a worker; an undoable step. Items dropped on a tag in the
+/// Adds or removes the tag `name` on `paths`, on a worker; an undoable step. Items dropped on a tag in the
 /// navigation pane get it this way.
-pub(super) fn tag_paths(paths: Vec<PathBuf>, name: &str, on: bool, wcx: &mut WinCx<'_, '_>) {
+pub(super) fn tag_paths(paths: Vec<PathBuf>, name: &str, change: TagChange, wcx: &mut WinCx<'_, '_>) {
     if paths.is_empty() {
         return;
     }
@@ -119,7 +119,7 @@ pub(super) fn tag_paths(paths: Vec<PathBuf>, name: &str, on: bool, wcx: &mut Win
         let (mut before, mut now, mut errors) = (Vec::new(), Vec::new(), Vec::new());
         for path in paths {
             let result = store.read(&path).and_then(|old| {
-                let new = tags::edit(old.as_deref(), &name, on);
+                let new = tags::edit(old.as_deref(), &name, change);
                 if new != old {
                     store.write(&path, new.as_deref())?;
                 }
@@ -218,7 +218,7 @@ fn rewrite_tag(old: &str, new: Option<String>, wcx: &mut WinCx<'_, '_>) {
                 let Some(value) = value.filter(|v| tags::has(v, &old)) else { return Ok(None) };
                 let changed = match &new {
                     Some(new) => tags::renamed(&value, &old, new).filter(|v| !v.is_empty()),
-                    None => tags::edit(Some(&value), &old, false),
+                    None => tags::edit(Some(&value), &old, TagChange::Remove),
                 };
                 store.write(&path, changed.as_deref()).map(|()| Some(changed))
             });
@@ -287,7 +287,7 @@ pub(super) fn tag_edited(old: Option<&str>, name: &str, color: Rgb, wcx: &mut Wi
     });
     wcx.cx.refresh_windows();
     match old {
-        None => set_tag(name, true, wcx),
+        None => set_tag(name, TagChange::Add, wcx),
         // A new name goes into every file carrying the tag.
         Some(old) if old != name => rewrite_tag(old, Some(name.to_owned()), wcx),
         Some(_) => {}

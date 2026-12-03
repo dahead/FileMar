@@ -6,6 +6,7 @@ use super::part::{WinCx, WindowRequest};
 use super::workspace::Workspace;
 use crate::list::Scope;
 use filemar_core::folder_view::Look;
+use filemar_core::navigation::HistoryDirection;
 use std::path::{Path, PathBuf};
 
 impl Workspace {
@@ -67,7 +68,8 @@ impl Workspace {
         let mut current = tab.path().to_path_buf();
         let mut target = None;
         for _ in 0..steps.max(1) {
-            let next = if back { tab.history_mut().go_back(&current) } else { tab.history_mut().go_forward(&current) };
+            let direction = if back { HistoryDirection::Back } else { HistoryDirection::Forward };
+            let next = tab.history_mut().go(direction, &current);
             let Some(next) = next else { break };
             current = next.clone();
             target = Some(next);

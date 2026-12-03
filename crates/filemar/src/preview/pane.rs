@@ -7,6 +7,7 @@
 use super::model::{HasPreview, Preview};
 use super::native::NativeSlot;
 use crate::app_state::settings_store::SettingsStore;
+use filemar_core::zoom::ZoomStep;
 use filemar_fs::path::Item;
 use filemar_i18n::t;
 use filemar_ui_base::theme::{self, metrics as m};
@@ -69,12 +70,17 @@ impl PreviewPane {
 
     /// One zoom step of the text (Ctrl+mouse wheel over the pane); saved in the settings.
     fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
-        SettingsStore::change_if(cx, |s| match filemar_core::zoom::pane_step(s.layout.preview_zoom.get(), larger) {
-            Some(zoom) => {
-                s.layout.preview_zoom = zoom.into();
-                true
+        SettingsStore::change_if(cx, |s| {
+            match filemar_core::zoom::pane_step(
+                s.layout.preview_zoom.get(),
+                if larger { ZoomStep::In } else { ZoomStep::Out },
+            ) {
+                Some(zoom) => {
+                    s.layout.preview_zoom = zoom.into();
+                    true
+                }
+                None => false,
             }
-            None => false,
         });
         cx.notify();
     }

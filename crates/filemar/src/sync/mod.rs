@@ -9,7 +9,7 @@ use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
 use crate::network::NetworkMonitor;
 use filemar_core::cloud::SyncRun;
-use filemar_core::cloud::{PathStyle, SyncPair};
+use filemar_core::cloud::{RsyncPathFlavor, SyncPair};
 use filemar_core::session::WindowId;
 use futures::StreamExt as _;
 use futures::channel::mpsc::UnboundedSender;
@@ -27,7 +27,7 @@ pub(crate) struct Rsync {
     pub(crate) program: Option<PathBuf>,
     /// The first line of `rsync --version`.
     pub(crate) version: Option<String>,
-    pub(crate) style: PathStyle,
+    pub(crate) flavor: RsyncPathFlavor,
 }
 
 #[derive(Default)]
@@ -151,8 +151,8 @@ fn find(setting: &str) -> Rsync {
     });
     // A program that does not answer `--version` like rsync is no rsync.
     let program = program.filter(|_| version.as_deref().is_some_and(|v| v.contains("rsync")));
-    let style = program.as_deref().map_or(PathStyle::Native, |p| platform.launcher().rsync_path_style(p));
-    Rsync { setting: setting.to_owned(), program, version, style }
+    let flavor = program.as_deref().map_or(RsyncPathFlavor::Native, |p| platform.launcher().rsync_path_flavor(p));
+    Rsync { setting: setting.to_owned(), program, version, flavor }
 }
 
 /// The pairs running now (none before anything happened).
@@ -185,9 +185,9 @@ pub(crate) fn start(pair: &SyncPair, origin: &WindowId, cx: &mut App) -> Result<
         s.running.push(pair.id.clone());
     }
     state.changed(None);
-    let (run_pair, style) = (pair.clone(), rsync.style);
+    let (run_pair, flavor) = (pair.clone(), rsync.flavor);
     let run = crate::ops::JobBody::new(move |c, p| {
-        let (result, run) = job::run(&program, &run_pair, style, c, p);
+        let (result, run) = job::run(&program, &run_pair, flavor, c, p);
         state.finished(&run_pair.id, run, &done);
         result
     });

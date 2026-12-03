@@ -48,16 +48,27 @@ pub fn has(value: &str, name: &str) -> bool {
     names(value).any(|n| n == name)
 }
 
-/// `value` with the tag `name` added (`on`) or removed; `None` when no tag is left (the attribute is removed).
-/// Duplicates and empty names are dropped; the order of the other tags stays.
-pub fn edit(value: Option<&str>, name: &str, on: bool) -> Option<String> {
+/// Whether a tag is put on items or taken off them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TagChange {
+    Add,
+    Remove,
+}
+
+/// `value` with the tag `name` added or removed; `None` when no tag is left (the attribute is removed). Duplicates
+/// and empty names are dropped; the order of the other tags stays.
+pub fn edit(value: Option<&str>, name: &str, change: TagChange) -> Option<String> {
     let mut out: Vec<&str> = Vec::new();
     for n in names(value.unwrap_or("")) {
-        if (on || n != name) && !out.contains(&n) {
+        let keep = match change {
+            TagChange::Add => true,
+            TagChange::Remove => n != name,
+        };
+        if keep && !out.contains(&n) {
             out.push(n);
         }
     }
-    if on && !out.contains(&name) {
+    if change == TagChange::Add && !out.contains(&name) {
         out.push(name);
     }
     join(&out)

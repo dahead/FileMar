@@ -11,6 +11,7 @@ use crate::list::view_states::ViewStates;
 use filemar_core::folder_view::{CLASSIC, ClassicLook, Look};
 use filemar_core::settings::{Column, ModeId};
 use filemar_core::view_sections::ViewSections;
+use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::{SortKey, SortOrder};
 use filemar_view::registry::DeepUse;
 use gpui::Context;
@@ -300,7 +301,11 @@ impl FileList {
             return;
         }
         let mode = self.core.mode();
-        let Some(size) = filemar_core::zoom::step(mode, self.classic_look().zoom, larger) else { return };
+        let Some(size) =
+            filemar_core::zoom::step(mode, self.classic_look().zoom, if larger { ZoomStep::In } else { ZoomStep::Out })
+        else {
+            return;
+        };
         self.edit_look(views, cx, |l| {
             l.view = mode;
             CLASSIC.change(&mut l.views, |c| c.zoom = size);
@@ -313,7 +318,12 @@ impl FileList {
         if let Some(can) = self.read_view(views, |v, vcx| v.can_zoom(vcx, larger)) {
             return can;
         }
-        filemar_core::zoom::step(self.core.mode(), self.classic_look().zoom, larger).is_some()
+        filemar_core::zoom::step(
+            self.core.mode(),
+            self.classic_look().zoom,
+            if larger { ZoomStep::In } else { ZoomStep::Out },
+        )
+        .is_some()
     }
 
     /// The icon size of the current view.

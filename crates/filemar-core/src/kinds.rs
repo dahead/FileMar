@@ -1,4 +1,5 @@
-//! The enumerations the settings choose from: views, columns, theme, motion, address bar and tab position.
+//! The enumerations the settings choose from: views, columns, theme, motion, address bar, tab position and terminal
+//! placement.
 //! A leaf below `settings`, `folder_view` and `zoom`; `settings` re-exports it.
 
 use serde::{Deserialize, Serialize};
@@ -237,4 +238,39 @@ pub enum NewTabPosition {
     /// At the right end.
     #[default]
     Right,
+}
+
+/// Where a tab's terminals stand next to its file list.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TerminalPlacement {
+    #[default]
+    Below,
+    Beside,
+}
+
+impl TerminalPlacement {
+    /// Both, in menu order.
+    pub const ALL: [TerminalPlacement; 2] = [TerminalPlacement::Below, TerminalPlacement::Beside];
+
+    /// The other placement.
+    pub fn other(self) -> TerminalPlacement {
+        match self {
+            TerminalPlacement::Below => TerminalPlacement::Beside,
+            TerminalPlacement::Beside => TerminalPlacement::Below,
+        }
+    }
+}
+
+/// [`TerminalPlacement`] in its stored form, a bool that is true for [`TerminalPlacement::Below`].
+pub(crate) mod below_flag {
+    use super::TerminalPlacement;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(crate) fn serialize<S: Serializer>(placement: &TerminalPlacement, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_bool(*placement == TerminalPlacement::Below)
+    }
+
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<TerminalPlacement, D::Error> {
+        Ok(if bool::deserialize(d)? { TerminalPlacement::Below } else { TerminalPlacement::Beside })
+    }
 }

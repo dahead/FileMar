@@ -4,6 +4,7 @@
 
 use super::tab::TabTerminals;
 use crate::widgets::Tooltip;
+use filemar_core::settings::TerminalPlacement;
 use filemar_i18n::t;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -20,9 +21,9 @@ pub(crate) enum AreaAction {
     /// A new shell of this kind (`None`: the default shell) in this tab.
     New(Option<String>),
     Hide,
-    ToggleBelow,
-    /// Shells below the list (`true`) or right of it.
-    Below(bool),
+    /// The shells move to the other placement.
+    TogglePlacement,
+    Place(TerminalPlacement),
     /// A context menu at this window position: for the view, a pill, or the "+" button.
     Menu(MenuKind, Point<Pixels>),
     /// The user pressed somewhere outside the area: the shell gives up the keyboard.
@@ -87,13 +88,12 @@ fn icon_button(id: impl Into<gpui::ElementId>, p: &Palette, size: f32) -> Statef
         .active(|s| s.bg(mix(p.layer, p.text, 0.05)))
 }
 
-/// The arrangement glyph: a frame split below or beside.
-fn split_glyph(below: bool, p: &Palette) -> Div {
+/// The arrangement glyph: a frame split as `placement` places the terminals.
+fn split_glyph(placement: TerminalPlacement, p: &Palette) -> Div {
     let frame = div().w(px(12.0)).h(px(10.0)).rounded(px(1.5)).border_1().border_color(p.text).flex();
-    if below {
-        frame.flex_col().child(div().h(px(4.0)).border_b_1().border_color(p.text))
-    } else {
-        frame.child(div().w(px(5.0)).border_r_1().border_color(p.text))
+    match placement {
+        TerminalPlacement::Below => frame.flex_col().child(div().h(px(4.0)).border_b_1().border_color(p.text)),
+        TerminalPlacement::Beside => frame.child(div().w(px(5.0)).border_r_1().border_color(p.text)),
     }
 }
 
@@ -168,15 +168,17 @@ fn strip_bar(
     );
     let mut right = div().flex().flex_none().items_center().gap(px(2.0));
     if !terms.shell_tab() {
-        let tip =
-            if terms.below() { t("terminal.beside_list_right_click") } else { t("terminal.below_list_right_click") };
+        let tip = match terms.placement() {
+            TerminalPlacement::Below => t("terminal.beside_list_right_click"),
+            TerminalPlacement::Beside => t("terminal.below_list_right_click"),
+        };
         let (on_below, on_place, on_hide) = (on.clone(), on.clone(), on.clone());
         right = right
             .child(
                 icon_button("terminal_arrange", p, h)
-                    .child(split_glyph(!terms.below(), p))
+                    .child(split_glyph(terms.placement().other(), p))
                     .tooltip(Tooltip::text(tip))
-                    .on_click(move |_, w, cx| on_below(AreaAction::ToggleBelow, w, cx))
+                    .on_click(move |_, w, cx| on_below(AreaAction::TogglePlacement, w, cx))
                     .on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, w, cx| {
                         on_place(AreaAction::Menu(MenuKind::Place, e.position), w, cx)
                     }),

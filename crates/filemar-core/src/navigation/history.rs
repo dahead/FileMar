@@ -5,6 +5,13 @@ use serde::{Deserialize, Serialize, Serializer};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
+/// Which way a tab moves through its history.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HistoryDirection {
+    Back,
+    Forward,
+}
+
 /// Most recent entries kept per direction.
 const MAX_HISTORY: usize = 100;
 /// Recent places kept.
@@ -37,9 +44,12 @@ impl History {
         !self.forward.is_empty()
     }
 
-    /// The steps Back (`back`) or Forward would go, the nearest first.
-    pub fn nearest(&self, back: bool) -> impl Iterator<Item = &Path> {
-        let steps = if back { &self.back } else { &self.forward };
+    /// The steps `direction` would go, the nearest first.
+    pub fn nearest(&self, direction: HistoryDirection) -> impl Iterator<Item = &Path> {
+        let steps = match direction {
+            HistoryDirection::Back => &self.back,
+            HistoryDirection::Forward => &self.forward,
+        };
         steps.iter().rev().map(PathBuf::as_path)
     }
 
@@ -64,17 +74,14 @@ impl History {
         self.forward.clear();
     }
 
-    /// Target of "Back" from `current`, or `None`.
-    pub fn go_back(&mut self, current: &Path) -> Option<PathBuf> {
-        let target = self.back.pop_back()?;
-        self.forward.push_back(current.to_path_buf());
-        Some(target)
-    }
-
-    /// Target of "Forward" from `current`, or `None`.
-    pub fn go_forward(&mut self, current: &Path) -> Option<PathBuf> {
-        let target = self.forward.pop_back()?;
-        self.back.push_back(current.to_path_buf());
+    /// Target of one step in `direction` from `current`, or `None`; `current` becomes a step the other way.
+    pub fn go(&mut self, direction: HistoryDirection, current: &Path) -> Option<PathBuf> {
+        let (from, to) = match direction {
+            HistoryDirection::Back => (&mut self.back, &mut self.forward),
+            HistoryDirection::Forward => (&mut self.forward, &mut self.back),
+        };
+        let target = from.pop_back()?;
+        to.push_back(current.to_path_buf());
         Some(target)
     }
 }

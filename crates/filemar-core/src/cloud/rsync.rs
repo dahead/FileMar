@@ -45,28 +45,35 @@ pub struct SyncRun {
     pub message: String,
 }
 
+/// Whether a run only previews what it would change (`--dry-run --itemize-changes`) or copies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RunMode {
+    Preview,
+    Run,
+}
+
 /// How the rsync program found writes local Windows paths: cwRsync is a Cygwin build (`/cygdrive/c/x`), MSYS2's
 /// rsync takes `/c/x`; elsewhere paths are used as they are.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum PathStyle {
+pub enum RsyncPathFlavor {
     #[default]
     Native,
     Cygwin,
     Msys,
 }
 
-impl PathStyle {
+impl RsyncPathFlavor {
     /// `C:\data\x` -> `/cygdrive/c/data/x` (Cygwin) or `/c/data/x` (MSYS); other paths unchanged.
     pub fn local(self, path: &str) -> String {
         let bytes = path.as_bytes();
         let drive = bytes.len() >= 2 && bytes[1] == b':' && bytes[0].is_ascii_alphabetic();
-        if self == PathStyle::Native || !drive {
+        if self == RsyncPathFlavor::Native || !drive {
             return path.to_owned();
         }
         let letter = (bytes[0] as char).to_ascii_lowercase();
         let rest = path[2..].replace('\\', "/");
         let rest = rest.trim_start_matches('/');
-        let prefix = if self == PathStyle::Cygwin { "/cygdrive/" } else { "/" };
+        let prefix = if self == RsyncPathFlavor::Cygwin { "/cygdrive/" } else { "/" };
         format!("{prefix}{letter}/{rest}")
     }
 }
@@ -90,14 +97,13 @@ impl SyncPair {
         filemar_fs::path::name_of(Path::new(&self.local)).into_owned()
     }
 
-    /// The arguments of a run (`dry_run`: the preview with `--itemize-changes`). Folders end with `/` so their
-    /// contents are copied, not the folder into itself. ssh never asks for a password (`BatchMode=yes`).
-    pub fn arguments(&self, dry_run: bool, style: PathStyle) -> Vec<String> {
+    /// The arguments of a run. Folders end with `/` so their contents are copied, not the folder into itself. ssh
+    /// never asks for a password (`BatchMode=yes`).
+    pub fn arguments(&self, mode: RunMode, flavor: RsyncPathFlavor) -> Vec<String> {
         let mut args: Vec<String> = vec!["-a".into(), "--partial".into(), "--no-human-readable".into()];
-        if dry_run {
-            args.extend(["--dry-run".into(), "--itemize-changes".into()]);
-        } else {
-            args.push("--info=progress2".into());
+        match mode {
+            RunMode::Preview => args.extend(["--dry-run".into(), "--itemize-changes".into()]),
+            RunMode::Run => args.push("--info=progress2".into()),
         }
         if self.delete {
             args.push("--delete".into());
@@ -110,8 +116,8 @@ impl SyncPair {
             let ssh = "ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3";
             args.extend(["-e".into(), ssh.into()]);
         }
-        let local = with_slash(&style.local(&self.local));
-        let remote = if is_remote(&self.remote) { self.remote.clone() } else { style.local(&self.remote) };
+        let local = with_slash(&flavor.local(&self.local));
+        let remote = if is_remote(&self.remote) { self.remote.clone() } else { flavor.local(&self.remote) };
         let remote = with_slash(&remote);
         match self.direction {
             Direction::Upload => args.extend([local, remote]),

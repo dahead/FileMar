@@ -2,6 +2,7 @@
 //! sessions and recent folders. Saved often, so it is separate from the settings.
 
 use crate::folder_colors::Rgb;
+use crate::kinds::TerminalPlacement;
 use crate::navigation::{History, RecentPlaces};
 use filemar_fs::time::{self, Timestamp};
 use serde::{Deserialize, Serialize};
@@ -73,8 +74,9 @@ pub struct TabState {
     pub shell_tab: bool,
     pub terminals: Vec<TerminalState>,
     pub active_terminal: usize,
-    /// Terminals below the list (else beside it).
-    pub terminals_below: bool,
+    /// Stored as the bool `terminals_below`.
+    #[serde(rename = "terminals_below", with = "crate::kinds::below_flag")]
+    pub terminal_placement: TerminalPlacement,
     /// Share of the tab's area the terminals take.
     pub terminal_ratio: f32,
     pub terminals_hidden: bool,
@@ -101,7 +103,7 @@ impl Default for TabState {
             shell_tab: false,
             terminals: Vec::new(),
             active_terminal: 0,
-            terminals_below: true,
+            terminal_placement: TerminalPlacement::Below,
             terminal_ratio: 0.4,
             terminals_hidden: false,
             split: false,

@@ -4,6 +4,13 @@
 
 use crate::kinds::ModeId;
 
+/// Which way a zoom step goes: larger (in) or smaller (out).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ZoomStep {
+    In,
+    Out,
+}
+
 /// Icon sizes of the details and list views, one zoom step apart.
 pub(crate) const SMALL_SIZES: [u32; 7] = [16, 20, 24, 32, 48, 64, 96];
 /// Icon sizes of the tiles view.
@@ -25,20 +32,23 @@ pub fn sizes(view: ModeId) -> &'static [u32] {
 }
 
 /// One zoom step of `view` from icon size `size`: the new size, or `None` at the end of the range.
-pub fn step(view: ModeId, size: u32, larger: bool) -> Option<u32> {
+pub fn step(view: ModeId, size: u32, zoom: ZoomStep) -> Option<u32> {
     let steps = sizes(view);
     if steps.is_empty() {
         return None;
     }
     // The step at or above the current size (an older setting may lie between two steps).
     let i = steps.iter().position(|&s| s >= size).unwrap_or(steps.len() - 1);
-    if larger {
-        let next = if steps[i] > size { i } else { i + 1 };
-        steps.get(next).copied()
-    } else {
-        // Below the smallest step a smaller size still moves up to it only when growing.
-        let prev = if steps[i] < size { i } else { i.checked_sub(1)? };
-        steps.get(prev).copied()
+    match zoom {
+        ZoomStep::In => {
+            let next = if steps[i] > size { i } else { i + 1 };
+            steps.get(next).copied()
+        }
+        ZoomStep::Out => {
+            // Below the smallest step a smaller size still moves up to it only when growing.
+            let prev = if steps[i] < size { i } else { i.checked_sub(1)? };
+            steps.get(prev).copied()
+        }
     }
 }
 
@@ -55,17 +65,20 @@ pub fn clamp(view: ModeId, size: u32) -> u32 {
 pub(crate) const PANE_ZOOMS: [f32; 9] = [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5];
 
 /// One zoom step of a pane from factor `zoom`: the new factor, or `None` at the end of the range.
-pub fn pane_step(zoom: f32, larger: bool) -> Option<f32> {
+pub fn pane_step(zoom: f32, step: ZoomStep) -> Option<f32> {
     const EPS: f32 = 0.001;
     let last = PANE_ZOOMS.len() - 1;
     // The step at or above the current factor (an edited setting may lie between two steps).
     let i = PANE_ZOOMS.iter().position(|&z| z >= zoom - EPS).unwrap_or(last);
-    if larger {
-        let next = if PANE_ZOOMS[i] > zoom + EPS { i } else { i + 1 };
-        PANE_ZOOMS.get(next).copied()
-    } else {
-        let prev = if PANE_ZOOMS[i] < zoom - EPS { i } else { i.checked_sub(1)? };
-        PANE_ZOOMS.get(prev).copied()
+    match step {
+        ZoomStep::In => {
+            let next = if PANE_ZOOMS[i] > zoom + EPS { i } else { i + 1 };
+            PANE_ZOOMS.get(next).copied()
+        }
+        ZoomStep::Out => {
+            let prev = if PANE_ZOOMS[i] < zoom - EPS { i } else { i.checked_sub(1)? };
+            PANE_ZOOMS.get(prev).copied()
+        }
     }
 }
 

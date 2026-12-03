@@ -34,11 +34,11 @@ impl NavPane {
             }
             SideAction::GoNewTab(path) => wcx.later(workspace::at, move |w, wcx| w.open_in_new_tab(path, wcx)),
             // Among the sections the pane shows (empty ones are not there).
-            SideAction::MoveSection(section, delta) => {
+            SideAction::MoveSection(section, step) => {
                 let present: Vec<_> =
                     crate::sidebar::Section::ALL.into_iter().filter(|&s| self.sidebar.has_section(s)).collect();
                 settings(wcx.cx, &|s| {
-                    s.navigation.sidebar_sections.move_among(section, delta, &|x| present.contains(&x));
+                    s.navigation.sidebar_sections.move_among(section, step, &|x| present.contains(&x));
                 });
             }
             SideAction::HideSection(section, hidden) => settings(wcx.cx, &|s| {

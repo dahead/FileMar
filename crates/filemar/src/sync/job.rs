@@ -2,7 +2,7 @@
 //! [`Progress`], Cancel ends the process, rsync's (or ssh's) error text goes into the card. The dry run of the
 //! sync pair dialog's preview runs the same way without progress and counts what would happen.
 
-use filemar_core::cloud::{self, Direction, DryRun, PathStyle, SyncPair, SyncRun};
+use filemar_core::cloud::{self, Direction, DryRun, RsyncPathFlavor, RunMode, SyncPair, SyncRun};
 use filemar_core::job::JobResult;
 use filemar_fs::control::Control;
 use filemar_fs::time::Timestamp;
@@ -17,9 +17,9 @@ use std::time::Duration;
 /// How often a run looks whether it was cancelled.
 const CANCEL_POLL: Duration = Duration::from_millis(100);
 
-/// The rsync process of `pair` (`dry_run`: the preview), with the program's folder first in the `PATH` so a
+/// The rsync process of `pair` in `mode`, with the program's folder first in the `PATH` so a
 /// Windows build finds its own ssh.
-fn command(program: &Path, pair: &SyncPair, dry_run: bool, style: PathStyle) -> Command {
+fn command(program: &Path, pair: &SyncPair, mode: RunMode, flavor: RsyncPathFlavor) -> Command {
     let platform = filemar_platform::current();
     let mut command = Command::new(program);
     platform.launcher().hide_console(&mut command);
@@ -31,7 +31,7 @@ fn command(program: &Path, pair: &SyncPair, dry_run: bool, style: PathStyle) -> 
         }
     }
     command
-        .args(pair.arguments(dry_run, style))
+        .args(pair.arguments(mode, flavor))
         .env("LC_ALL", "C")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -95,13 +95,13 @@ fn failure(pair: &SyncPair, code: Option<i32>, stderr: &str) -> String {
 pub(crate) fn run(
     program: &Path,
     pair: &SyncPair,
-    style: PathStyle,
+    flavor: RsyncPathFlavor,
     control: &Control,
     progress: &Progress,
 ) -> (JobResult, SyncRun) {
     let target = PathBuf::from(if pair.direction == Direction::Upload { &pair.remote } else { &pair.local });
     let mut outcome = OpOutcome::default();
-    let result = run_process(program, pair, style, control, progress);
+    let result = run_process(program, pair, flavor, control, progress);
     let message = match &result {
         Ok(()) => String::new(),
         Err(e) => e.clone(),
@@ -118,11 +118,12 @@ pub(crate) fn run(
 fn run_process(
     program: &Path,
     pair: &SyncPair,
-    style: PathStyle,
+    flavor: RsyncPathFlavor,
     control: &Control,
     progress: &Progress,
 ) -> Result<(), String> {
-    let mut child = command(program, pair, false, style).spawn().map_err(|e| format!("{}: {e}", program.display()))?;
+    let mut child =
+        command(program, pair, RunMode::Run, flavor).spawn().map_err(|e| format!("{}: {e}", program.display()))?;
     progress.set_phase(Phase::Running);
     progress.set_counting(true);
     progress.set_current(Path::new(&pair.local));
@@ -171,8 +172,8 @@ fn run_process(
 }
 
 /// The preview: a dry run of `pair` (blocking, on a worker).
-pub(crate) fn dry_run(program: &Path, pair: &SyncPair, style: PathStyle) -> Result<DryRun, String> {
-    let mut command = command(program, pair, true, style);
+pub(crate) fn dry_run(program: &Path, pair: &SyncPair, flavor: RsyncPathFlavor) -> Result<DryRun, String> {
+    let mut command = command(program, pair, RunMode::Preview, flavor);
     let out = command.output().map_err(|e| format!("{}: {e}", program.display()))?;
     if !out.status.success() {
         return Err(failure(pair, out.status.code(), &String::from_utf8_lossy(&out.stderr)));

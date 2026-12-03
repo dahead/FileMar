@@ -10,6 +10,7 @@ use super::file_ops::Transfers;
 use super::item_actions;
 use super::part::WinCx;
 use crate::drop::{Drag, DropHost, FileDrag};
+use filemar_core::tags::TagChange;
 use filemar_fs::transfer::OpKind;
 use filemar_platform::dnd::{DropEffect, DropEffects};
 use gpui::{App, Bounds, Context, DragMoveEvent, ExternalPaths, Pixels, Point, SharedString, Window};
@@ -35,7 +36,9 @@ impl DropHost for WindowDrops {
     fn tag(&self, paths: Vec<PathBuf>, tag: &str, window: &mut Window, cx: &mut App) {
         if let Some(root) = window.root::<Root>().flatten() {
             root.update(cx, |root, cx| {
-                root.with_part(item_actions::at, window, cx, |_, wcx| super::tagging::tag_paths(paths, tag, true, wcx))
+                root.with_part(item_actions::at, window, cx, |_, wcx| {
+                    super::tagging::tag_paths(paths, tag, TagChange::Add, wcx)
+                })
             });
         }
     }

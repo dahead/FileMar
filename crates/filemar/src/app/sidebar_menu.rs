@@ -7,6 +7,7 @@ use super::nav_pane;
 use crate::app_state::settings_store::SettingsStore;
 use crate::sidebar::{Section, SideAction, Sidebar};
 use crate::widgets::menu::MenuEntry;
+use filemar_core::step::Step;
 use filemar_i18n::t;
 use gpui::Context;
 
@@ -24,10 +25,10 @@ pub(super) fn section_menu(sidebar: &Sidebar, section: Section, cx: &mut Context
     let title = t(section.title());
     let shown = |s| sidebar.has_section(s);
     let mut entries = vec![
-        MenuEntry::item(t("common.move_up"), run(SideAction::MoveSection(section, -1)))
-            .enabled(layout.can_move_among(section, -1, &shown)),
-        MenuEntry::item(t("common.move_down"), run(SideAction::MoveSection(section, 1)))
-            .enabled(layout.can_move_among(section, 1, &shown)),
+        MenuEntry::item(t("common.move_up"), run(SideAction::MoveSection(section, Step::Previous)))
+            .enabled(layout.can_move_among(section, Step::Previous, &shown)),
+        MenuEntry::item(t("common.move_down"), run(SideAction::MoveSection(section, Step::Next)))
+            .enabled(layout.can_move_among(section, Step::Next, &shown)),
         MenuEntry::Separator,
         MenuEntry::item(filemar_i18n::tf!("sidebar.hide", title), run(SideAction::HideSection(section, true))),
     ];

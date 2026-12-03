@@ -65,12 +65,12 @@ impl Launcher for WindowsPlatform {
         command.creation_flags(0x0800_0000);
     }
 
-    fn rsync_path_style(&self, program: &Path) -> filemar_core::cloud::PathStyle {
-        use filemar_core::cloud::PathStyle;
+    fn rsync_path_flavor(&self, program: &Path) -> filemar_core::cloud::RsyncPathFlavor {
+        use filemar_core::cloud::RsyncPathFlavor;
         // MSYS2 (and Git for Windows, an MSYS2 build) take `/c/…`; cwRsync and other Cygwin builds `/cygdrive/c/…`.
         let text = program.to_string_lossy().to_lowercase();
         let msys = text.contains("msys") || text.contains(r"\git\") || program.with_file_name("msys-2.0.dll").exists();
-        if msys { PathStyle::Msys } else { PathStyle::Cygwin }
+        if msys { RsyncPathFlavor::Msys } else { RsyncPathFlavor::Cygwin }
     }
 
     fn launch(&self, request: &LaunchRequest) -> io::Result<Started> {

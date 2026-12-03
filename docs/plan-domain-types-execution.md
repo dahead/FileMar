@@ -95,7 +95,7 @@ commit makes are named in its "What" column.
 | D2b **done** | `ExtId`, `Ext`, `FileClass::of(&Ext)`, `FileType` for the type icon and name | F14, F16, LB3, TI11, PL6 (extension `0`), SP6 (classes), P3 (`FileType`) |
 | D2c **done** | `Item { path, kind }`, `ItemKind` instead of `is_dir` | F6, F9, C4, C5, WG10 |
 | D3a **done** | two-way enums in fs, term, remote | F8, F20, F21, F29, F47 (bool parameters), T9, R8 |
-| D3b | two-way enums in core, stored bools kept | C20, C29 |
+| D3b **done** | two-way enums in core, stored bools kept | C20, C29 |
 | D3c | two-way enums in the app and its widgets | A8 (bool arguments), A20, A44, A56, TB7, TB10, TB15, JB3, PF4, WG6 (directions), WG7 |
 | D3d | two-way enums in the views, `Orientation` shared | V9 (axis), V13 (bool parts), MT4, TI4 (stored setting), TI8, PL7 (directions), SC8 (directions), FP11, SP5 |
 | D4a | `Rgb`, `PaletteColor`, `Cmd::FolderColor(Option<PaletteColor>)` | C45, A9 |

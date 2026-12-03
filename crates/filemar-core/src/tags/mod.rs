@@ -9,6 +9,6 @@ mod tag;
 
 pub use index::{INDEX_FILE, TagIndex};
 pub use tag::{
-    ATTRIBUTE, MAX_SHOWN, TagDef, TagMask, TagStore, add_missing, defaults, edit, gray, has, invalid_name, mask, names,
-    position, renamed, unsupported,
+    ATTRIBUTE, MAX_SHOWN, TagChange, TagDef, TagMask, TagStore, add_missing, defaults, edit, gray, has, invalid_name,
+    mask, names, position, renamed, unsupported,
 };

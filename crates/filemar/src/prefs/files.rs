@@ -9,7 +9,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::widgets::slider::{Slider, SliderEvent};
 use crate::widgets::{Tooltip, button, checkbox};
-use filemar_core::settings::{Column, Settings};
+use filemar_core::settings::{Column, Settings, TerminalPlacement};
 use filemar_fs::listing::GroupBy;
 use filemar_fs::listing::{FolderPlacement, SortDirection, SortKey};
 use filemar_i18n::t;
@@ -268,6 +268,7 @@ pub(crate) fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>
         r.choice(t("common.shell"), &help, index, &options, set, cx);
     }
     r.section(t("prefs.shells_beside_list"));
-    let places = [(true, t("common.below_list")), (false, t("common.right_list"))];
-    r.choice(t("prefs.place"), "", s.terminal.terminal_below, &places, |s, v| s.terminal.terminal_below = v, cx);
+    let places =
+        [(TerminalPlacement::Below, t("common.below_list")), (TerminalPlacement::Beside, t("common.right_list"))];
+    r.choice(t("prefs.place"), "", s.terminal.placement, &places, |s, v| s.terminal.placement = v, cx);
 }

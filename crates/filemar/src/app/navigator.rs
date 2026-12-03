@@ -13,6 +13,7 @@ use crate::commands::Cmd;
 use crate::nav::{Edit, NavAction, NavBar};
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput};
+use filemar_core::navigation::HistoryDirection;
 use filemar_i18n::t;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, AppContext as _, Context, Pixels, Point, Window};
@@ -138,7 +139,7 @@ impl Navigator {
         let history = wcx.read.tabs().strip().active_tab().history();
         let weak = wcx.cx.weak_entity();
         let entries: Vec<MenuEntry> = history
-            .nearest(back)
+            .nearest(if back { HistoryDirection::Back } else { HistoryDirection::Forward })
             .take(MENU_FOLDERS)
             .enumerate()
             .map(|(k, path)| {

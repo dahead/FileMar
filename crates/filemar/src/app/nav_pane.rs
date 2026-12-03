@@ -13,6 +13,7 @@ use crate::commands::Cmd;
 use crate::sidebar::{Row, Sidebar};
 use crate::widgets::cursor::{Move, page_rows};
 use filemar_core::session::WindowSession;
+use filemar_core::zoom::ZoomStep;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, Context, FocusHandle, Window};
 
@@ -49,12 +50,17 @@ impl NavPane {
     /// One zoom step of the pane (Ctrl+mouse wheel over it, Ctrl+Plus / Ctrl+Minus while it has the keyboard); saved
     /// in the settings.
     pub(super) fn zoom(larger: bool, cx: &mut Context<Root>) {
-        SettingsStore::change_if(cx, |s| match filemar_core::zoom::pane_step(s.layout.sidebar_zoom.get(), larger) {
-            Some(zoom) => {
-                s.layout.sidebar_zoom = zoom.into();
-                true
+        SettingsStore::change_if(cx, |s| {
+            match filemar_core::zoom::pane_step(
+                s.layout.sidebar_zoom.get(),
+                if larger { ZoomStep::In } else { ZoomStep::Out },
+            ) {
+                Some(zoom) => {
+                    s.layout.sidebar_zoom = zoom.into();
+                    true
+                }
+                None => false,
             }
-            None => false,
         });
         cx.notify();
     }

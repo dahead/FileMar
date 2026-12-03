@@ -6,6 +6,7 @@ use super::parked;
 use super::session::TermSession;
 use super::shell::home_folder;
 use filemar_core::session::{TabState, TerminalState};
+use filemar_core::settings::TerminalPlacement;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, Bounds, Entity, Pixels, Point};
 use std::cell::Cell;
@@ -14,8 +15,7 @@ use std::rc::Rc;
 pub(crate) struct TabTerminals {
     sessions: Vec<Entity<TermSession>>,
     active: usize,
-    /// Below the file list (else beside it).
-    below: bool,
+    placement: TerminalPlacement,
     /// Share of the tab's area the terminals take.
     ratio: f32,
     /// Hidden (the shells keep running).
@@ -34,7 +34,7 @@ impl Default for TabTerminals {
         TabTerminals {
             sessions: Vec::new(),
             active: 0,
-            below: d.terminals_below,
+            placement: d.terminal_placement,
             ratio: d.terminal_ratio,
             hidden: false,
             shell_tab: false,
@@ -67,12 +67,12 @@ impl TabTerminals {
         self.active = index.min(self.sessions.len().saturating_sub(1));
     }
 
-    pub(crate) fn below(&self) -> bool {
-        self.below
+    pub(crate) fn placement(&self) -> TerminalPlacement {
+        self.placement
     }
 
-    pub(crate) fn set_below(&mut self, below: bool) {
-        self.below = below;
+    pub(crate) fn set_placement(&mut self, placement: TerminalPlacement) {
+        self.placement = placement;
     }
 
     pub(crate) fn set_hidden(&mut self, hidden: bool) {
@@ -111,10 +111,9 @@ impl TabTerminals {
             return false;
         }
         let b = self.bounds.get();
-        let (avail, size) = if self.below {
-            (f32::from(b.size.height), f32::from(b.bottom() - at.y))
-        } else {
-            (f32::from(b.size.width), f32::from(b.right() - at.x))
+        let (avail, size) = match self.placement {
+            TerminalPlacement::Below => (f32::from(b.size.height), f32::from(b.bottom() - at.y)),
+            TerminalPlacement::Beside => (f32::from(b.size.width), f32::from(b.right() - at.x)),
         };
         let min = m::TERMINAL_MIN_SIZE.min(avail / 2.0);
         let ratio = (size.clamp(min, (avail - min).max(min)) / avail.max(1.0)).clamp(0.05, 0.95);
@@ -162,7 +161,7 @@ impl TabTerminals {
     pub(crate) fn save(&self, state: &mut TabState, cx: &App) {
         state.shell_tab = self.shell_tab;
         state.active_terminal = self.active;
-        state.terminals_below = self.below;
+        state.terminal_placement = self.placement;
         state.terminal_ratio = self.ratio;
         state.terminals_hidden = self.hidden;
         state.terminals = self
@@ -202,7 +201,7 @@ impl TabTerminals {
             active: state.active_terminal.min(sessions.len().saturating_sub(1)),
             shell_tab: state.shell_tab && !sessions.is_empty(),
             sessions,
-            below: state.terminals_below,
+            placement: state.terminal_placement,
             ratio: state.terminal_ratio.clamp(0.1, 0.9),
             hidden: state.terminals_hidden,
             dragging: false,

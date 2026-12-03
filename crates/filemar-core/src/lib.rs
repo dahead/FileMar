@@ -18,6 +18,7 @@ pub mod navigation;
 pub mod session;
 pub mod settings;
 pub mod shelf;
+pub mod step;
 pub mod store;
 pub mod tags;
 pub mod undo;

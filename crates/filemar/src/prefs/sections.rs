@@ -6,6 +6,7 @@ use crate::widgets::Tooltip;
 use crate::widgets::controls::{help_text, small_button, switch};
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::settings::Settings;
+use filemar_core::step::Step;
 use filemar_i18n::t;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px};
@@ -27,11 +28,11 @@ pub(super) fn sections(r: &mut Rows, s: &Settings) {
     r.end_row();
     for (i, (&section, title)) in sections.iter().zip(titles).enumerate() {
         let shown = !layout.is_hidden(section);
-        let (can_up, can_down) = (layout.can_move(section, -1), layout.can_move(section, 1));
+        let (can_up, can_down) = (layout.can_move(section, Step::Previous), layout.can_move(section, Step::Next));
         let up = small_button(("section-up", i), "↑", shown && can_up, p).tooltip(Tooltip::text(t("common.move_up")));
         let up = if shown && can_up {
             up.on_click(move |_, _, cx| {
-                SettingsStore::update(cx, |s| _ = s.navigation.sidebar_sections.move_section(section, -1))
+                SettingsStore::update(cx, |s| _ = s.navigation.sidebar_sections.move_section(section, Step::Previous))
             })
         } else {
             up
@@ -40,7 +41,7 @@ pub(super) fn sections(r: &mut Rows, s: &Settings) {
             small_button(("section-down", i), "↓", shown && can_down, p).tooltip(Tooltip::text(t("common.move_down")));
         let down = if shown && can_down {
             down.on_click(move |_, _, cx| {
-                SettingsStore::update(cx, |s| _ = s.navigation.sidebar_sections.move_section(section, 1))
+                SettingsStore::update(cx, |s| _ = s.navigation.sidebar_sections.move_section(section, Step::Next))
             })
         } else {
             down

@@ -14,6 +14,7 @@ use crate::terminal::area::{AreaAction, MenuKind};
 use crate::terminal::tab::TabTerminals;
 use crate::terminal::{TermEvent, TermSession, input};
 use crate::widgets::menu::MenuEntry;
+use filemar_core::settings::TerminalPlacement;
 use filemar_fs::path::LocalPath;
 use filemar_i18n::t;
 use filemar_platform::{LaunchRequest, RunAs};
@@ -165,7 +166,7 @@ impl<'a> Shells<'a> {
     pub(super) fn open_shell(&mut self, shell: Option<&str>, as_tab: bool, wcx: &mut WinCx<'_, '_>) {
         let dir = self.shell_folder();
         let settings = SettingsStore::read(wcx.cx);
-        let (default, below) = (settings.terminal.default_shell.clone(), settings.terminal.terminal_below);
+        let (default, placement) = (settings.terminal.default_shell.clone(), settings.terminal.placement);
         let session = TermSession::create(shell.unwrap_or(&default), dir, wcx.cx);
         watch_session(&session, wcx);
         if as_tab {
@@ -173,7 +174,7 @@ impl<'a> Shells<'a> {
         } else {
             let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
             if terms.sessions().is_empty() {
-                terms.set_below(below);
+                terms.set_placement(placement);
             }
             terms.add(session.clone());
             focus_session(Some(&session), wcx);
@@ -219,7 +220,7 @@ impl<'a> Shells<'a> {
             Cmd::ToggleShell => self.toggle_shell(wcx),
             Cmd::NewShell => self.open_shell(None, false, wcx),
             Cmd::NewShellTab => self.open_shell(None, true, wcx),
-            Cmd::ShellsBelow => self.area_action(AreaAction::ToggleBelow, wcx),
+            Cmd::ShellsBelow => self.area_action(AreaAction::TogglePlacement, wcx),
             Cmd::RestartShell => self.restart_shell(index, wcx),
             Cmd::CloseShell => self.area_action(AreaAction::Close(index), wcx),
             Cmd::MoveShellToTab => self.shell_to_tab(index, wcx),
@@ -252,7 +253,8 @@ impl<'a> Shells<'a> {
         match cmd {
             Cmd::ToggleShell => Some(terms.visible()),
             Cmd::ShellsBelow => {
-                Some(if terms.sessions().is_empty() { s.terminal.terminal_below } else { terms.below() })
+                let placement = if terms.sessions().is_empty() { s.terminal.placement } else { terms.placement() };
+                Some(placement == TerminalPlacement::Below)
             }
             _ => None,
         }
@@ -284,17 +286,17 @@ impl<'a> Shells<'a> {
                 terms.set_hidden(true);
                 wcx.request(WindowRequest::FocusList);
             }
-            AreaAction::ToggleBelow | AreaAction::Below(_) => {
-                let below = SettingsStore::change(wcx.cx, |s| {
-                    let now = if terms.sessions().is_empty() { s.terminal.terminal_below } else { terms.below() };
-                    s.terminal.terminal_below = match action {
-                        AreaAction::Below(below) => below,
-                        _ => !now,
+            AreaAction::TogglePlacement | AreaAction::Place(_) => {
+                let placement = SettingsStore::change(wcx.cx, |s| {
+                    let now = if terms.sessions().is_empty() { s.terminal.placement } else { terms.placement() };
+                    s.terminal.placement = match action {
+                        AreaAction::Place(placement) => placement,
+                        _ => now.other(),
                     };
-                    s.terminal.terminal_below
+                    s.terminal.placement
                 });
                 let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
-                terms.set_below(below);
+                terms.set_placement(placement);
                 // The shell keeps the keyboard (the click on the strip went to the window).
                 let session = terms.active_session().cloned();
                 focus_session(session.as_ref(), wcx);
@@ -435,12 +437,18 @@ impl<'a> Shells<'a> {
                 entries
             }
             MenuKind::Pill(index) => session_entries(index),
-            MenuKind::Place => [(true, t("common.below_list")), (false, t("common.right_list"))]
+            MenuKind::Place => TerminalPlacement::ALL
                 .into_iter()
-                .map(|(below, label)| {
-                    // `run` takes plain functions: the place travels as the index (1 = below).
-                    let place = run(|w, i, wcx| w.area_action(AreaAction::Below(i == 1), wcx), usize::from(below));
-                    MenuEntry::item(label, place).checked(terms.below() == below)
+                .enumerate()
+                .map(|(index, placement)| {
+                    let label = match placement {
+                        TerminalPlacement::Below => t("common.below_list"),
+                        TerminalPlacement::Beside => t("common.right_list"),
+                    };
+                    // `run` takes plain functions: the placement travels as its index in `TerminalPlacement::ALL`.
+                    let place =
+                        run(|w, i, wcx| w.area_action(AreaAction::Place(TerminalPlacement::ALL[i]), wcx), index);
+                    MenuEntry::item(label, place).checked(terms.placement() == placement)
                 })
                 .collect(),
             MenuKind::Shells => {

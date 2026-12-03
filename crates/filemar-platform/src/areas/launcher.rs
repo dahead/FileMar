@@ -28,8 +28,8 @@ pub trait Launcher: Send + Sync {
     /// Makes `command` start without a console window (Windows); nothing elsewhere.
     fn hide_console(&self, _command: &mut std::process::Command) {}
     /// How the rsync build at `program` writes local paths (Cygwin's `/cygdrive/c/…`, MSYS2's `/c/…` on Windows).
-    fn rsync_path_style(&self, _program: &Path) -> filemar_core::cloud::PathStyle {
-        filemar_core::cloud::PathStyle::Native
+    fn rsync_path_flavor(&self, _program: &Path) -> filemar_core::cloud::RsyncPathFlavor {
+        filemar_core::cloud::RsyncPathFlavor::Native
     }
     /// Starts the program of `request` without waiting for it; [`Started::Declined`] when the user declined the
     /// system's prompt.

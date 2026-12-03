@@ -3,6 +3,7 @@
 //! a stored order (added in a later version) are appended in their default place, stored names this version does
 //! not know are skipped.
 
+use crate::step::Step;
 use filemar_i18n::tr_mark;
 use serde::{Deserialize, Serialize};
 
@@ -91,36 +92,29 @@ impl SectionLayout {
         }
     }
 
-    /// Moves `section` by `delta` places among the shown sections (hidden ones keep their place relative to
+    /// Moves `section` one place by `step` among the shown sections (hidden ones keep their place relative to
     /// them). Returns false when it is already at that end.
-    pub fn move_section(&mut self, section: SidebarSection, delta: isize) -> bool {
+    pub fn move_section(&mut self, section: SidebarSection, step: Step) -> bool {
         let layout = self.clone();
-        self.move_among(section, delta, &|s| !layout.is_hidden(s))
+        self.move_among(section, step, &|s| !layout.is_hidden(s))
     }
 
     /// Like [`Self::move_section`], counting only the sections for which `shown` is true (the pane leaves out
     /// empty sections, so swapping with one would change nothing visible).
-    pub fn move_among(
-        &mut self,
-        section: SidebarSection,
-        delta: isize,
-        shown: &dyn Fn(SidebarSection) -> bool,
-    ) -> bool {
+    pub fn move_among(&mut self, section: SidebarSection, step: Step, shown: &dyn Fn(SidebarSection) -> bool) -> bool {
         let mut order = self.ordered();
         let Some(from) = order.iter().position(|&s| s == section) else { return false };
         // The next shown section in that direction is the one to swap with.
-        let mut to = from as isize;
+        let mut to = from;
         loop {
-            to += delta.signum();
-            if to < 0 || to >= order.len() as isize {
-                return false;
-            }
-            if shown(order[to as usize]) {
+            let Some(next) = step.from(to, order.len()) else { return false };
+            to = next;
+            if shown(order[to]) {
                 break;
             }
         }
         let item = order.remove(from);
-        order.insert(to as usize, item);
+        order.insert(to, item);
         self.order = order;
         true
     }
@@ -146,19 +140,14 @@ impl SectionLayout {
         self.ordered().iter().position(|&s| s == section).unwrap_or(usize::MAX)
     }
 
-    /// Whether `section` can move by `delta` (a shown section lies in that direction).
-    pub fn can_move(&self, section: SidebarSection, delta: isize) -> bool {
-        self.clone().move_section(section, delta)
+    /// Whether `section` can move by `step` (a shown section lies in that direction).
+    pub fn can_move(&self, section: SidebarSection, step: Step) -> bool {
+        self.clone().move_section(section, step)
     }
 
-    /// Whether `section` can move by `delta` among the sections for which `shown` is true.
-    pub fn can_move_among(
-        &self,
-        section: SidebarSection,
-        delta: isize,
-        shown: &dyn Fn(SidebarSection) -> bool,
-    ) -> bool {
-        self.clone().move_among(section, delta, shown)
+    /// Whether `section` can move by `step` among the sections for which `shown` is true.
+    pub fn can_move_among(&self, section: SidebarSection, step: Step, shown: &dyn Fn(SidebarSection) -> bool) -> bool {
+        self.clone().move_among(section, step, shown)
     }
 }
 

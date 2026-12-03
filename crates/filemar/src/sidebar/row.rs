@@ -2,6 +2,7 @@
 
 use filemar_core::cloud::{CloudId, CloudProvider};
 use filemar_core::navigation::SidebarSection as Section;
+use filemar_core::step::Step;
 use filemar_fs::path::PathCase;
 use filemar_platform::{Location, PlaceIcon};
 use gpui::SharedString;
@@ -14,8 +15,8 @@ pub(crate) enum SideAction {
     /// A favorite file: open it, show it in its folder.
     OpenFile(PathBuf),
     ShowInFolder(PathBuf),
-    /// Move a section up (-1) or down (1) among the shown ones.
-    MoveSection(Section, isize),
+    /// Move a section up or down among the shown ones.
+    MoveSection(Section, Step),
     /// Show (false) or hide (true) a section.
     HideSection(Section, bool),
     /// Open the settings page that manages the section's list (Favorites).
