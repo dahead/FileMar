@@ -6,10 +6,29 @@ use super::model::{CloudFolder, CloudId, CloudProvider, DropboxAccount};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+/// The kind of a sync client's configuration file, which says how it is read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClientConfig {
+    /// Qt settings of a Nextcloud-like client (`nextcloud.cfg`, `owncloud.cfg`); the provider names the client.
+    Qt(CloudProvider),
+    /// Dropbox's `info.json`.
+    DropboxInfo,
+}
+
+impl ClientConfig {
+    /// The synced folders listed in `text`, the content of a file of this kind.
+    pub fn parse(self, text: &str) -> Vec<CloudFolder> {
+        match self {
+            Self::Qt(provider) => parse_qt(text, provider),
+            Self::DropboxInfo => parse_dropbox_info(text),
+        }
+    }
+}
+
 /// The synced folders of a Nextcloud or ownCloud configuration (`provider` says which). Keys of the `[Accounts]`
 /// group look like `0\url`, `0\dav_user`, `0\Folders\1\localPath` (and `FoldersWithPlaceholders`,
 /// `Multifolders` for the other folder kinds); paused folders are listed as well.
-pub fn parse_nextcloud_cfg(text: &str, provider: CloudProvider) -> Vec<CloudFolder> {
+fn parse_qt(text: &str, provider: CloudProvider) -> Vec<CloudFolder> {
     #[derive(Default)]
     struct Account {
         url: String,
@@ -87,7 +106,7 @@ fn folder_name(path: &Path) -> String {
 }
 
 /// Dropbox's `info.json`: `{"personal": {"path": …}, "business": {"path": …}}`.
-pub fn parse_dropbox_info(text: &str) -> Vec<CloudFolder> {
+fn parse_dropbox_info(text: &str) -> Vec<CloudFolder> {
     let Ok(serde_json::Value::Object(map)) = serde_json::from_str::<serde_json::Value>(text) else {
         return Vec::new();
     };

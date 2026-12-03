@@ -406,8 +406,8 @@ impl PalettePart {
                 let platform = filemar_platform::current();
                 // Opening may block (file associations); never on the UI thread.
                 filemar_ui_base::worker::spawn("open-file", move || {
-                    let opened = crate::archive::require_local(&path)
-                        .and_then(|local| platform.launcher().open(&local, filemar_platform::ParentWindow(0)));
+                    let opened =
+                        crate::archive::require_local(&path).and_then(|local| platform.launcher().open(&local, None));
                     if let Err(e) = opened {
                         filemar_ui_base::notice::error(filemar_i18n::tf!("common.cannot_open", path.display(), e));
                     }

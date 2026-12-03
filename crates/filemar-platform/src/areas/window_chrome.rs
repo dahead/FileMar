@@ -47,6 +47,7 @@ pub trait WindowChrome {
 /// The system's own file context menu ([`WindowChrome::native_menu`]).
 pub trait NativeMenu {
     /// Shows the system's context menu for `paths` (all in one folder) at screen position `at` (physical pixels)
-    /// and runs the chosen entry. Returns at once; the menu runs on its own thread.
-    fn show_native_menu(&self, paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Result<()>;
+    /// and runs the chosen entry; `parent` owns what a chosen entry shows. Returns at once; the menu runs on its own
+    /// thread.
+    fn show_native_menu(&self, paths: &[PathBuf], parent: Option<ParentWindow>, at: (i32, i32)) -> io::Result<()>;
 }

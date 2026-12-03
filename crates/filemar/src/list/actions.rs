@@ -8,7 +8,6 @@ use filemar_fs::path::{Item, PlaceKind, unique_name};
 use filemar_fs::rename::RenameSource;
 use filemar_fs::server::NewItem;
 use filemar_i18n::tr_mark;
-use filemar_platform::ParentWindow;
 use gpui::Context;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -117,7 +116,7 @@ impl FileList {
                     send(Async::OpenFolder(target, !single));
                     continue;
                 }
-                if let Err(e) = platform.launcher().open(&path, ParentWindow::default()) {
+                if let Err(e) = platform.launcher().open(&path, None) {
                     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                     send(Async::error(filemar_i18n::tf!("common.cannot_open", name, e)));
                 }

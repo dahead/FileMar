@@ -24,9 +24,10 @@ impl std::fmt::Debug for Image {
 
 impl Image {}
 
-/// Native handle of the window that owns a dialog (Windows `HWND`); 0 = none.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ParentWindow(pub isize);
+/// Native handle of the window that owns a dialog (Windows `HWND`, never null); where no window owns it, the ports
+/// take `None`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ParentWindow(pub std::num::NonZeroIsize);
 
 /// The file [`crate::Launcher::apps_for`] finds applications for.
 #[derive(Clone, Copy, Debug)]

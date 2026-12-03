@@ -147,7 +147,7 @@ impl crate::areas::Previews for WindowsPlatform {
 }
 
 impl crate::areas::NativeMenu for WindowsPlatform {
-    fn show_native_menu(&self, paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Result<()> {
+    fn show_native_menu(&self, paths: &[PathBuf], parent: Option<ParentWindow>, at: (i32, i32)) -> io::Result<()> {
         context_menu::show(paths, parent, at)
     }
 }

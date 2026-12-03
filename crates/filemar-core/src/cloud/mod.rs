@@ -8,7 +8,7 @@ mod model;
 mod rsync;
 mod server;
 
-pub use clients::{parse_dropbox_info, parse_nextcloud_cfg};
+pub use clients::ClientConfig;
 pub use model::{CloudFolder, CloudId, CloudProvider, CloudSettings, DropboxAccount, RsyncSettings, merge};
 pub use rsync::{
     Direction, DryRun, RsyncPathFlavor, RunMode, SyncPair, SyncPairId, SyncRun, is_remote as is_rsync_remote,

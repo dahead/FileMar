@@ -12,7 +12,6 @@ use crate::widgets::{button, primary_button};
 use filemar_core::settings::Settings;
 use filemar_i18n::t;
 use filemar_i18n::tf;
-use filemar_platform::ParentWindow;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px};
@@ -87,7 +86,7 @@ pub(crate) fn folder_rows(r: &mut Rows, cx: &mut Context<SettingsDialog>) {
             let dir = filemar_fs::path::LocalPath::from_system(config_dir.clone());
             // Opening may start another program: keep it off the UI thread.
             filemar_ui_base::worker::spawn("open-config", move || {
-                if let Err(e) = platform.launcher().open(&dir, ParentWindow(0)) {
+                if let Err(e) = platform.launcher().open(&dir, None) {
                     filemar_ui_base::notice::error(tf!("common.cannot_open", dir.display(), e));
                 }
             });

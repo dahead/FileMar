@@ -12,7 +12,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 impl Launcher for LinuxPlatform {
-    fn open(&self, path: &LocalPath, _parent: ParentWindow) -> io::Result<()> {
+    fn open(&self, path: &LocalPath, _parent: Option<ParentWindow>) -> io::Result<()> {
         shell::open(path)
     }
 
@@ -31,7 +31,7 @@ impl Launcher for LinuxPlatform {
         folder_programs::find()
     }
 
-    fn open_with(&self, path: &LocalPath, app: Option<&AppInfo>, _parent: ParentWindow) -> io::Result<()> {
+    fn open_with(&self, path: &LocalPath, app: Option<&AppInfo>, _parent: Option<ParentWindow>) -> io::Result<()> {
         match app {
             Some(app) => shell::open_with(path, app),
             None => Err(unsupported(filemar_i18n::tr_mark!("platform.no_open_with_dialog"))),

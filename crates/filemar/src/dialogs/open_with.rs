@@ -9,7 +9,7 @@ use crate::widgets::cursor::{Move, Rows, page_rows};
 use crate::widgets::{button, modal, primary_button};
 use filemar_i18n::t;
 use filemar_i18n::tf;
-use filemar_platform::{AppInfo, AppsFor, ParentWindow};
+use filemar_platform::{AppInfo, AppsFor};
 use filemar_ui_base::keys::Key;
 use filemar_ui_base::theme::{metrics as m, mix};
 use gpui::{
@@ -66,7 +66,7 @@ impl OpenWith {
         let (platform, path, notify) = (filemar_platform::current(), self.path.clone(), self.notify.clone());
         filemar_ui_base::worker::spawn("open-with", move || {
             let opened = crate::remote_files::open_path(&path, notify.as_ref())
-                .and_then(|local| platform.launcher().open_with(&local, Some(&app), ParentWindow(0)));
+                .and_then(|local| platform.launcher().open_with(&local, Some(&app), None));
             if let Err(e) = opened {
                 filemar_ui_base::notice::error(filemar_i18n::tf!("openwith.cannot_open", path.display(), app.name, e));
             }

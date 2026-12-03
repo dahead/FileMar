@@ -4,28 +4,28 @@
 //! (one `stat` per file), so the cloud folders are read again only then.
 
 use crate::types::{Location, LocationGroup, LocationKind};
-use filemar_core::cloud::{self, CloudFolder, CloudProvider};
+use filemar_core::cloud::{ClientConfig, CloudFolder, CloudProvider};
 use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 
 /// Where the clients keep their configuration: the config folder (Linux `~/.config`, Windows the roaming
 /// AppData), the local AppData on Windows (newer ownCloud and Dropbox), the Flatpak of the Nextcloud client and
 /// Dropbox's own `~/.dropbox` on Linux.
-fn sources() -> Vec<(PathBuf, Option<CloudProvider>)> {
+fn sources() -> Vec<(PathBuf, ClientConfig)> {
     let mut files = Vec::new();
     let mut add_cfg = |base: PathBuf| {
-        files.push((base.join("Nextcloud").join("nextcloud.cfg"), Some(CloudProvider::Nextcloud)));
-        files.push((base.join("ownCloud").join("owncloud.cfg"), Some(CloudProvider::OwnCloud)));
+        files.push((base.join("Nextcloud").join("nextcloud.cfg"), ClientConfig::Qt(CloudProvider::Nextcloud)));
+        files.push((base.join("ownCloud").join("owncloud.cfg"), ClientConfig::Qt(CloudProvider::OwnCloud)));
     };
     let config = dirs::config_dir();
     let local = dirs::data_local_dir().filter(|l| Some(l) != config.as_ref());
     config.iter().chain(local.iter()).for_each(|b| add_cfg(b.clone()));
     if let Some(home) = dirs::home_dir() {
         add_cfg(home.join(".var/app/com.nextcloud.desktopclient.nextcloud/config"));
-        files.push((home.join(".dropbox").join("info.json"), None));
+        files.push((home.join(".dropbox").join("info.json"), ClientConfig::DropboxInfo));
     }
     for base in config.iter().chain(local.iter()) {
-        files.push((base.join("Dropbox").join("info.json"), None));
+        files.push((base.join("Dropbox").join("info.json"), ClientConfig::DropboxInfo));
     }
     files
 }
@@ -38,13 +38,9 @@ pub(crate) fn config_files() -> Vec<PathBuf> {
 /// The synced folders of all clients found (folders that do not exist are left out).
 pub(crate) fn folders() -> Vec<CloudFolder> {
     let mut result = Vec::new();
-    for (file, provider) in sources() {
+    for (file, config) in sources() {
         let Ok(text) = std::fs::read_to_string(&file) else { continue };
-        let found = match provider {
-            Some(provider) => cloud::parse_nextcloud_cfg(&text, provider),
-            None => cloud::parse_dropbox_info(&text),
-        };
-        result.extend(found.into_iter().filter(|f| f.path.is_dir()));
+        result.extend(config.parse(&text).into_iter().filter(|f| f.path.is_dir()));
     }
     result
 }

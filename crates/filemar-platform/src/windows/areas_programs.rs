@@ -11,12 +11,12 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 impl Launcher for WindowsPlatform {
-    fn open(&self, path: &LocalPath, parent: ParentWindow) -> io::Result<()> {
+    fn open(&self, path: &LocalPath, parent: Option<ParentWindow>) -> io::Result<()> {
         shell::open(path, parent)
     }
 
     fn open_url(&self, url: &str) -> io::Result<()> {
-        shell::open(Path::new(url), ParentWindow(0))
+        shell::open(Path::new(url), None)
     }
 
     fn apps_for(&self, _file: crate::types::AppsFor<'_>) -> Vec<AppInfo> {
@@ -27,7 +27,7 @@ impl Launcher for WindowsPlatform {
         folder_programs::find()
     }
 
-    fn open_with(&self, path: &LocalPath, _app: Option<&AppInfo>, parent: ParentWindow) -> io::Result<()> {
+    fn open_with(&self, path: &LocalPath, _app: Option<&AppInfo>, parent: Option<ParentWindow>) -> io::Result<()> {
         shell::open_with_dialog(path, parent)
     }
 
@@ -94,7 +94,7 @@ impl Launcher for WindowsPlatform {
 }
 
 impl crate::areas::Elevation for WindowsPlatform {
-    fn run_as_admin(&self, path: &LocalPath, parent: ParentWindow) -> io::Result<()> {
+    fn run_as_admin(&self, path: &LocalPath, parent: Option<ParentWindow>) -> io::Result<()> {
         shell::run_as_admin(path, parent)
     }
 }

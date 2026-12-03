@@ -91,7 +91,7 @@ impl ItemActions {
             let notify = edit_notify(wcx.read, wcx.cx);
             on_worker("open-with", wcx.cx, move || {
                 let result = crate::remote_files::open_path(&path, notify.as_ref())
-                    .and_then(|local| platform.launcher().open_with(&local, None, ParentWindow(0)));
+                    .and_then(|local| platform.launcher().open_with(&local, None, None));
                 result.err().map(|e| tf!("common.cannot_open", path.display(), e))
             });
             return;
@@ -110,7 +110,7 @@ impl ItemActions {
         let platform = filemar_platform::current();
         on_worker("open-external", cx, move || {
             let result = require_local(&path).and_then(|local| match platform.launcher().elevation() {
-                Some(elevation) => elevation.run_as_admin(&local, ParentWindow(0)),
+                Some(elevation) => elevation.run_as_admin(&local, None),
                 None => Err(filemar_platform::unsupported()),
             });
             result.err().map(|e| tf!("common.cannot_open", path.display(), e))
@@ -122,7 +122,7 @@ impl ItemActions {
         let Some(folder) = read.targets(cx).map(|t| t.folder) else { return };
         let platform = filemar_platform::current();
         on_worker("open-external", cx, move || {
-            let result = require_local(&folder).and_then(|local| platform.launcher().open(&local, ParentWindow(0)));
+            let result = require_local(&folder).and_then(|local| platform.launcher().open(&local, None));
             result.err().map(|e| tf!("common.cannot_open", folder.display(), e))
         });
     }
@@ -374,8 +374,8 @@ fn native_menu_for(paths: &[PathBuf], window: &mut Window) -> Option<String> {
     let at = window.bounds().origin + window.mouse_position();
     let at = ((f32::from(at.x) * scale).round() as i32, (f32::from(at.y) * scale).round() as i32);
     let parent = match super::frame::native_window(window).map(|native| native.window) {
-        Some(raw_window_handle::RawWindowHandle::Win32(handle)) => ParentWindow(handle.hwnd.get()),
-        _ => ParentWindow::default(),
+        Some(raw_window_handle::RawWindowHandle::Win32(handle)) => Some(ParentWindow(handle.hwnd)),
+        _ => None,
     };
     let shown = match filemar_platform::ui_thread().native_menu() {
         Some(menu) => menu.show_native_menu(paths, parent, at),
@@ -464,7 +464,7 @@ fn app_entries(
                 root.update(cx, |_, cx| {
                     on_worker("open-with", cx, move || {
                         let result = crate::remote_files::open_path(&path, notify.as_ref())
-                            .and_then(|local| platform.launcher().open_with(&local, Some(&app), ParentWindow(0)));
+                            .and_then(|local| platform.launcher().open_with(&local, Some(&app), None));
                         result.err().map(|e| tf!("common.cannot_open", path.display(), e))
                     })
                 });

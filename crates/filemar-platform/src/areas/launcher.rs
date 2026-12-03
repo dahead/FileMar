@@ -5,8 +5,9 @@ use std::path::{Path, PathBuf};
 
 /// Opening files and starting programs ([`crate::Platform::launcher`]).
 pub trait Launcher: Send + Sync {
-    /// Opens a file with its default application (or a folder in the system file manager).
-    fn open(&self, path: &LocalPath, parent: ParentWindow) -> io::Result<()>;
+    /// Opens a file with its default application (or a folder in the system file manager); `parent` owns the
+    /// dialogs the system shows on the way.
+    fn open(&self, path: &LocalPath, parent: Option<ParentWindow>) -> io::Result<()>;
     /// Opens the web address `url` (`https://…`) in the default browser.
     fn open_url(&self, url: &str) -> io::Result<()>;
     /// Applications that can open `file`, also a file on a server (it opens as a local copy). Empty where the
@@ -15,8 +16,8 @@ pub trait Launcher: Send + Sync {
     /// File managers, terminals and editors found on this computer that can open a folder (blocking: call from a
     /// worker).
     fn folder_programs(&self) -> Vec<FolderProgram>;
-    /// Opens `path` with `app`, or shows the system's "Open with" dialog when `app` is `None`.
-    fn open_with(&self, path: &LocalPath, app: Option<&AppInfo>, parent: ParentWindow) -> io::Result<()>;
+    /// Opens `path` with `app`, or shows the system's "Open with" dialog (owned by `parent`) when `app` is `None`.
+    fn open_with(&self, path: &LocalPath, app: Option<&AppInfo>, parent: Option<ParentWindow>) -> io::Result<()>;
     /// Starting programs and files with other rights (Windows: administrator, another user); `None` where the
     /// system cannot, and [`LaunchRequest`]s with another [`crate::RunAs`] than `Normal` fail there.
     fn elevation(&self) -> Option<&dyn Elevation>;
@@ -44,5 +45,5 @@ pub trait Launcher: Send + Sync {
 /// Opening a file with administrator rights ([`Launcher::elevation`]).
 pub trait Elevation: Send + Sync {
     /// Starts `path` with administrator rights (Windows: the system's "runas" verb on the file).
-    fn run_as_admin(&self, path: &LocalPath, parent: ParentWindow) -> io::Result<()>;
+    fn run_as_admin(&self, path: &LocalPath, parent: Option<ParentWindow>) -> io::Result<()>;
 }

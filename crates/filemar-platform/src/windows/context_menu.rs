@@ -61,7 +61,7 @@ struct Keys {
     ctrl: bool,
 }
 
-pub(super) fn show(paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Result<()> {
+pub(super) fn show(paths: &[PathBuf], parent: Option<ParentWindow>, at: (i32, i32)) -> io::Result<()> {
     if paths.is_empty() {
         return Ok(());
     }
@@ -133,7 +133,7 @@ impl Drop for Popup {
     }
 }
 
-fn run(paths: &[PathBuf], parent: ParentWindow, at: (i32, i32), keys: Keys) -> io::Result<()> {
+fn run(paths: &[PathBuf], parent: Option<ParentWindow>, at: (i32, i32), keys: Keys) -> io::Result<()> {
     // OLE, not just COM: verbs like "Copy" and "Cut" put the items on the OLE clipboard.
     let _ole = Ole::init()?;
     let items = FolderItems::new(paths)?;
@@ -233,7 +233,7 @@ fn invoke(
     menu: &IContextMenu,
     offset: u32,
     paths: &[PathBuf],
-    parent: ParentWindow,
+    parent: Option<ParentWindow>,
     at: (i32, i32),
     keys: Keys,
 ) -> io::Result<()> {
@@ -249,7 +249,7 @@ fn invoke(
     let info = CMINVOKECOMMANDINFOEX {
         cbSize: size_of::<CMINVOKECOMMANDINFOEX>() as u32,
         fMask: mask,
-        hwnd: HWND(parent.0 as *mut _),
+        hwnd: super::shell::hwnd(parent),
         lpVerb: PCSTR(offset as usize as *const u8),
         lpVerbW: PCWSTR(offset as usize as *const u16),
         lpDirectoryW: directory.as_ref().map_or(PCWSTR::null(), |d| PCWSTR(d.as_ptr())),

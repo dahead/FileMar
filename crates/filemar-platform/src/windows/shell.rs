@@ -14,11 +14,12 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::PCWSTR;
 
-fn hwnd(parent: ParentWindow) -> HWND {
-    HWND(parent.0 as *mut _)
+/// The window handle of `parent`; null for none.
+pub(super) fn hwnd(parent: Option<ParentWindow>) -> HWND {
+    parent.map_or_else(HWND::default, |p| HWND(p.0.get() as *mut _))
 }
 
-fn execute(path: &Path, verb: Option<&str>, parent: ParentWindow) -> windows::core::Result<()> {
+fn execute(path: &Path, verb: Option<&str>, parent: Option<ParentWindow>) -> windows::core::Result<()> {
     execute_in(path, verb, None, path.parent(), parent)
 }
 
@@ -27,7 +28,7 @@ fn execute_in(
     verb: Option<&str>,
     args: Option<&str>,
     dir: Option<&Path>,
-    parent: ParentWindow,
+    parent: Option<ParentWindow>,
 ) -> windows::core::Result<()> {
     ensure_com();
     let file = wide_shell(path);
@@ -65,7 +66,7 @@ fn start(program: &Path, verb: Option<&str>, args: &[String], dir: Option<&Path>
     // A batch file (`code` is `code.cmd`) is run by cmd.exe, which needs other quoting than a program.
     let line = filemar_core::command_line::windows_line(program, args)?;
     let params = (!line.is_empty()).then_some(line.as_str());
-    match execute_in(program, verb, params, dir, ParentWindow(0)) {
+    match execute_in(program, verb, params, dir, None) {
         Ok(()) => Ok(Started::Running),
         Err(e) if cancelled(&e) => Ok(Started::Declined),
         Err(e) => Err(win32_error(&e)),
@@ -112,7 +113,7 @@ fn cancelled(e: &windows::core::Error) -> bool {
     e.code() == ERROR_CANCELLED.to_hresult()
 }
 
-pub(super) fn open(path: &Path, parent: ParentWindow) -> io::Result<()> {
+pub(super) fn open(path: &Path, parent: Option<ParentWindow>) -> io::Result<()> {
     match execute(path, None, parent) {
         Ok(()) => Ok(()),
         Err(e) if e.code() == ERROR_NO_ASSOCIATION.to_hresult() => open_with_dialog(path, parent),
@@ -121,7 +122,7 @@ pub(super) fn open(path: &Path, parent: ParentWindow) -> io::Result<()> {
     }
 }
 
-pub(super) fn run_as_admin(path: &Path, parent: ParentWindow) -> io::Result<()> {
+pub(super) fn run_as_admin(path: &Path, parent: Option<ParentWindow>) -> io::Result<()> {
     match execute(path, Some("runas"), parent) {
         Err(e) if !cancelled(&e) => Err(win32_error(&e)),
         _ => Ok(()), // started, or the UAC prompt was declined
@@ -155,7 +156,7 @@ pub(super) fn is_elevated() -> bool {
 }
 
 /// The system "Open with" dialog; it also starts the chosen application.
-pub(super) fn open_with_dialog(path: &Path, parent: ParentWindow) -> io::Result<()> {
+pub(super) fn open_with_dialog(path: &Path, parent: Option<ParentWindow>) -> io::Result<()> {
     ensure_com();
     let file = wide_shell(path);
     let info = OPENASINFO {

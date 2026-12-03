@@ -101,7 +101,7 @@ commit makes are named in its "What" column.
 | D4a **done** | `Rgb`, `PaletteColor`, `Cmd::FolderColor(Option<PaletteColor>)` | C45, A9 |
 | D4b **done** | `Rgba` conversions, `Palette::selection_tint`, `Tone` | U7, A67, OP17, TB13, WG13, TI13 (folder color, luminance), PL12 (folder color), V14 (color), FP14 (`rgb`), SC9 (class colors) |
 | D5a **done** | id newtypes and the generic generator in fs and core, incl. `SavedSearchId`, `CompareId`/`JobId`, runtime ids | F66, F49, C16, C13 (id), C17 (id), C34 |
-| D5b | ids at the platform ports | P4, P17 |
+| D5b **done** | ids at the platform ports | P4, P17 |
 | D5c | ids in the app | A7, A19, A41 (id), A71, A75, TB3, TB4, TB8, TM2, IC1, IC2, SV3, OP2, JB1, RN3 (pids), DL6 (id), PF5 (id) |
 | D6a | `Option` and enums instead of sentinels in fs; `TagSet` in fs; K6 (`FolderSize` counts unreadable folders) | F13 (allocated), F18, F19, F23, F57 (bounds), F64 |
 | D6b | sentinels in core and platform | C28, C30, P13 |
