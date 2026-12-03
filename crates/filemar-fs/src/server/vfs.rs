@@ -6,6 +6,7 @@ use super::port::{RemoteFs, RemoteWriter};
 use crate::control::{Cancelled, Control};
 use crate::listing::{ATTR_DIRECTORY, ItemMeta};
 use crate::path::Server;
+use crate::time::Timestamp;
 use crate::vfs::{Entry, EntryKind, Vfs, VfsWriter};
 use std::collections::HashMap;
 use std::ffi::OsStr;
@@ -108,11 +109,9 @@ impl Vfs for RemoteVfs {
         }
     }
 
-    fn set_modified(&self, path: &Path, secs: i64) {
-        if secs > 0
-            && let Some(on_server) = self.on_server(path)
-        {
-            let _ = self.fs.set_modified(on_server, secs);
+    fn set_modified(&self, path: &Path, time: Timestamp) {
+        if let Some(on_server) = self.on_server(path) {
+            let _ = self.fs.set_modified(on_server, time);
         }
     }
 

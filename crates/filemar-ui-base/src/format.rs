@@ -5,6 +5,7 @@
 
 use filemar_core::settings::Settings;
 use filemar_fs::listing::{ATTR_ARCHIVE, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ATTR_SYSTEM, DateFormat, FileItem};
+use filemar_fs::time::Timestamp;
 use filemar_i18n::{Language, language, t};
 use std::fmt::Write;
 use std::sync::{Arc, RwLock};
@@ -87,12 +88,8 @@ pub fn size_human(bytes: u64, out: &mut String) {
 }
 
 /// Local date and time in the format chosen in the settings ([`date_format`]); empty for unknown times.
-pub fn date(unix_secs: i64, out: &mut String) {
-    if unix_secs == 0 {
-        out.clear();
-        return;
-    }
-    date_format().write(unix_secs, filemar_fs::listing::unix_now(), out);
+pub fn date(time: Option<Timestamp>, out: &mut String) {
+    date_format().write(time, Timestamp::now(), out);
 }
 
 /// Attribute letters like Explorer's column: R(ead-only) H(idden) S(ystem) A(rchive) L(ink).

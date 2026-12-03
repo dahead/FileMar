@@ -5,6 +5,7 @@
 //! key and tie-breaker. Folder sizes count once computed (the caller stores them in `FileItem::size`).
 
 use super::{ItemIx, ItemVec, Listing};
+use crate::time::Timestamp;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -95,11 +96,10 @@ pub fn sort_indices_ranked(
             let item = &l[i];
             let primary = match order.key {
                 SortKey::Name => 0,
-                // i64 -> order-preserving u64
-                SortKey::Modified => (item.modified as u64) ^ (1 << 63),
-                SortKey::Created => (item.created as u64) ^ (1 << 63),
-                SortKey::Accessed => (l.accessed(i) as u64) ^ (1 << 63),
-                SortKey::Changed => (l.changed(i) as u64) ^ (1 << 63),
+                SortKey::Modified => Timestamp::order_key(item.modified),
+                SortKey::Created => Timestamp::order_key(item.created),
+                SortKey::Accessed => Timestamp::order_key(l.accessed(i)),
+                SortKey::Changed => Timestamp::order_key(l.changed(i)),
                 SortKey::Size => item.size,
                 SortKey::Type => u64::from(ranks[item.ext_id as usize]),
                 SortKey::Compare | SortKey::Tags => outer_ranks.get(i).copied().unwrap_or(u64::MAX),

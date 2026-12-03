@@ -10,6 +10,7 @@ use crate::model::{Sign, Signer, TILE_PX};
 use crate::theme as tp;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::time::Timestamp;
 use filemar_fs::tree::{Limits, Node, NodeKind, Tree, scan};
 use filemar_view::core::IndexStamp;
 use filemar_view::core::ListCore;
@@ -205,7 +206,7 @@ impl FolderWatch {
     /// The newest change in folder `item`: of everything the worker read in it, else of the folder itself.
     pub(crate) fn newest(&self, vcx: &ViewRead<'_>, item: ItemIx) -> i64 {
         let own = vcx.core.listing().item(item).modified;
-        self.node(vcx, item).map_or(own, |n| n.modified.max(own))
+        self.node(vcx, item).map_or(own, |n| n.modified.max(own)).map_or(0, Timestamp::unix)
     }
 
     /// Whether the worker is still looking into the shown folder.

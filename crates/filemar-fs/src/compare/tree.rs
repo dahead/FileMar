@@ -10,13 +10,14 @@ use crate::control::{Cancelled, Control};
 use crate::listing::{DirReader, Volumes};
 use crate::listing::{ItemIx, ItemVec, Listing};
 use crate::path::PathCase;
+use crate::time::Timestamp;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// What a byte comparison result was read at: the size, and the modification and change times of both files (the
 /// change time also moves when a tool writes a file and puts its old modification time back).
-pub type FileStamp = (u64, [i64; 4]);
+pub type FileStamp = (u64, [Option<Timestamp>; 4]);
 
 /// Two files of equal size below the compared folders whose bytes decide (content mode).
 pub struct BytePair<'a> {

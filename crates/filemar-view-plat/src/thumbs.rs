@@ -9,7 +9,7 @@ use super::sprites::CANVAS;
 use super::stacks::Exhibits;
 use crate::theme as tp;
 use filemar_view::view_cx::ViewMut;
-use filemar_view::view_host::{Icon, LocalItem, with_icons};
+use filemar_view::view_host::{Icon, LocalItem, ThumbStamp, with_icons};
 use gpui::App;
 
 /// The image class's art index (`filemar_view::art::class_index`).
@@ -46,7 +46,7 @@ impl Exhibits {
                 let i = d.item;
                 let it = &vcx.core.listing()[i];
                 let name = vcx.core.listing().os_name(i);
-                let stamp = (it.modified, it.size);
+                let stamp = ThumbStamp::of(it);
                 let item = LocalItem::In(folder, name);
                 if let Some(icon) = icons.thumbnail(item, stamp, tp::THUMB_PX, vcx.core.content().icon_id()) {
                     self.thumbs.insert(d.item, shrink(&icon));

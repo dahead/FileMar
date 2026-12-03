@@ -2,6 +2,7 @@
 
 use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ItemMeta};
 use filemar_fs::server::RemoteMeta;
+use filemar_fs::time::Timestamp;
 use suppaftp::list::{File, ListParser, PosixPexQuery};
 
 fn meta(file: &File) -> ItemMeta {
@@ -15,7 +16,7 @@ fn meta(file: &File) -> ItemMeta {
     if file.name().starts_with('.') {
         attrs |= ATTR_HIDDEN;
     }
-    let modified = file.modified().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    let modified = Timestamp::from_system(file.modified());
     ItemMeta { attrs, size: if file.is_directory() { 0 } else { file.size() as u64 }, modified, ..Default::default() }
 }
 

@@ -3,6 +3,7 @@
 //! ([`DayCounts`]) with the five color steps of the heatmap.
 
 use chrono::{Datelike, Local, NaiveDate, TimeZone};
+use filemar_fs::time::Timestamp;
 use std::collections::HashMap;
 
 /// A local calendar day: days since 1 January of year 1 (chrono's `num_days_from_ce`, which makes that day 1).
@@ -28,7 +29,7 @@ pub(crate) fn of_time(t: i64) -> Option<Day> {
 pub(crate) fn start(day: Day) -> i64 {
     let Some(d) = date(day) else { return 0 };
     filemar_fs::listing::local_day_start(d)
-        .unwrap_or_else(|| d.and_hms_opt(0, 0, 0).map_or(0, |t| t.and_utc().timestamp()))
+        .map_or_else(|| d.and_hms_opt(0, 0, 0).map_or(0, |t| t.and_utc().timestamp()), Timestamp::unix)
 }
 
 /// The weekday of `day`, Monday 0 to Sunday 6 (day 1, 1 January of year 1, was a Monday).

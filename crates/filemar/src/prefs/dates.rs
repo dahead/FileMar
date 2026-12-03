@@ -9,9 +9,11 @@ use crate::widgets::controls::{error_color, help_text};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::settings::Settings;
 use filemar_fs::listing::{self, DATE_PATTERN_EXAMPLE, DateFormat, DateStyle};
+use filemar_fs::time::Timestamp;
 use filemar_i18n::{language, t};
 use filemar_ui_base::theme::metrics as m;
 use gpui::{AppContext as _, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, Window, div, px};
+use std::time::Duration;
 
 pub(crate) fn rows(
     r: &mut Rows,
@@ -42,9 +44,10 @@ pub(crate) fn rows(
     let label = t("prefs.example");
     if r.visible(&[label]) {
         // A fixed moment a little earlier today shows what the list will look like.
-        let now = listing::unix_now();
+        let now = Timestamp::now();
         let mut example = String::new();
-        DateFormat::new(&s.appearance.dates, language()).write(now - 7 * 60, now, &mut example);
+        let earlier = now.checked_sub(Duration::from_secs(7 * 60));
+        DateFormat::new(&s.appearance.dates, language()).write(earlier, now, &mut example);
         r.setting(label, "", div().text_color(p.text_secondary).child(example));
     }
 }

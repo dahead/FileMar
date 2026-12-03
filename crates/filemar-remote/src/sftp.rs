@@ -7,7 +7,8 @@ use crate::runtime;
 use crate::sftp_auth::{self, Client, Target};
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ItemMeta};
-use filemar_fs::server::{RemoteFs, RemoteMeta, RemoteWriter, Server, secs};
+use filemar_fs::server::{RemoteFs, RemoteMeta, RemoteWriter, Server};
+use filemar_fs::time::Timestamp;
 use russh::client::Handle;
 use russh_sftp::client::SftpSession;
 use russh_sftp::client::error::Error as SftpError;
@@ -91,8 +92,8 @@ fn item_meta(name: &str, m: &Metadata) -> ItemMeta {
     ItemMeta {
         attrs,
         size: if m.is_dir() { 0 } else { m.size.unwrap_or(0) },
-        modified: secs(m.mtime.map(u64::from)),
-        accessed: secs(m.atime.map(u64::from)),
+        modified: m.mtime.and_then(|t| Timestamp::from_unix(t.into())),
+        accessed: m.atime.and_then(|t| Timestamp::from_unix(t.into())),
         ..Default::default()
     }
 }
@@ -170,8 +171,9 @@ impl RemoteFs for SftpFs {
         runtime::block_on(self.session.remove_dir(path)).map_err(sftp_error)
     }
 
-    fn set_modified(&self, path: &str, secs: i64) -> io::Result<()> {
-        let t = u32::try_from(secs).unwrap_or(0);
+    fn set_modified(&self, path: &str, time: Timestamp) -> io::Result<()> {
+        // SFTP version 3 carries unsigned 32-bit seconds: 1970 to 2106.
+        let t = u32::try_from(time.unix()).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
         let attrs = Metadata { atime: Some(t), mtime: Some(t), ..Metadata::empty() };
         runtime::block_on(self.session.set_metadata(path, attrs)).map_err(sftp_error)
     }

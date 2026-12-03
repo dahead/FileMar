@@ -4,6 +4,7 @@
 //! and copied out like any file.
 
 use crate::types::{TrashEntry, TrashPurged, TrashRestored};
+use filemar_fs::time::Timestamp;
 use filemar_fs::transfer::OpError;
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
@@ -25,7 +26,7 @@ pub(crate) fn list(content: &dyn Fn(&OsStr) -> std::path::PathBuf) -> io::Result
                 size: meta.filter(|_| !is_dir).map_or(0, |m| m.len()),
                 is_dir,
                 real,
-                deleted: item.time_deleted,
+                deleted: Timestamp::from_unix(item.time_deleted),
                 name: item.name,
                 id: item.id,
             }

@@ -2,6 +2,7 @@
 
 use super::days::{Day, DayCache, DayCounts};
 use filemar_fs::listing::ItemMeta;
+use filemar_fs::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::ffi::OsStr;
@@ -24,11 +25,15 @@ impl DateKind {
     }
 }
 
-/// The three dates of a file by [`DateKind`]; a date the file system does not record (0) is the date modified.
-/// Negative times are real dates before 1970.
-pub(crate) fn dates_of(modified: i64, created: i64, accessed: i64) -> [i64; 3] {
-    let or_modified = |t: i64| if t != 0 { t } else { modified };
-    [modified, or_modified(created), or_modified(accessed)]
+/// The three dates of a file by [`DateKind`] in Unix seconds; a date the file system does not record is the date
+/// modified, an unknown date modified is 0.
+pub(crate) fn dates_of(
+    modified: Option<Timestamp>,
+    created: Option<Timestamp>,
+    accessed: Option<Timestamp>,
+) -> [i64; 3] {
+    let or_modified = |t: Option<Timestamp>| t.or(modified).map_or(0, Timestamp::unix);
+    [or_modified(modified), or_modified(created), or_modified(accessed)]
 }
 
 /// The dates of an entry read by a `DirReader`.

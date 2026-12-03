@@ -7,6 +7,7 @@ use super::Calendar;
 use super::Spot;
 use crate::model;
 use crate::theme::{self as ts, CalendarColors};
+use filemar_fs::time::Timestamp;
 use filemar_fs::tree::FileClass;
 use filemar_i18n::t;
 use filemar_ui_base::format::{size_human, thousands};
@@ -115,7 +116,7 @@ impl Calendar {
             return;
         }
         let Some(table) = self.list_table().cloned() else { return };
-        let now = filemar_fs::listing::unix_secs(std::time::SystemTime::now());
+        let now = Timestamp::now();
         let format = vcx.date_format();
         let (mut buf, mut folder) = (String::new(), String::new());
         let root_name = table.root().file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
@@ -138,7 +139,7 @@ impl Calendar {
                 let class = FileClass::of_name(table.name(file));
                 pt.rect(swatch, 2.0, filemar_view::class_color::class_color(class, vcx.core.palette().dark));
                 let (left, right) = (swatch.right() + ts::TEXT_PAD, row.right() - ts::TEXT_PAD);
-                format.write(f.date(self.kind), now, &mut buf);
+                format.write(Timestamp::from_unix(f.date(self.kind)), now, &mut buf);
                 let date_w = pt.text(v2(right, top), Align::Right, &buf, Size::Small, colors.text_dim);
                 size_human(f.size(), &mut buf);
                 let size_w = pt.text(v2(right, bottom), Align::Right, &buf, Size::Small, colors.text_dim);
@@ -166,9 +167,9 @@ impl Calendar {
         let list = self.rows.area();
         let format = filemar_ui_base::format::date_format();
         let (mut text, mut other) = (String::new(), String::new());
-        format.write_date(model::day_start(from), &mut text);
+        format.write_date(Timestamp::from_unix(model::day_start(from)), &mut text);
         if to != from {
-            format.write_date(model::day_start(to), &mut other);
+            format.write_date(Timestamp::from_unix(model::day_start(to)), &mut other);
             text.push_str(" – ");
             text.push_str(&other);
         }

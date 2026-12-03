@@ -2,6 +2,7 @@
 //! all AND-combined. The order of the input index vector is kept.
 
 use super::{ItemIx, Listing};
+use crate::time::Timestamp;
 use chrono::{Datelike, Local, NaiveDate};
 use serde::{Deserialize, Serialize};
 
@@ -127,8 +128,8 @@ pub enum Age {
 }
 
 impl Age {
-    /// Earliest modification time (Unix seconds) that passes, computed from local midnight of `today`.
-    pub(crate) fn cutoff(self, today: NaiveDate) -> Option<i64> {
+    /// Earliest modification time that passes, computed from local midnight of `today`.
+    pub(crate) fn cutoff(self, today: NaiveDate) -> Option<Timestamp> {
         let start = match self {
             Age::Any => return None,
             Age::Today => today,
@@ -170,7 +171,7 @@ impl QuickFilter {
 pub struct Filter {
     text: Option<TextFilter>,
     min_size: u64,
-    modified_since: Option<i64>,
+    modified_since: Option<Timestamp>,
     kind: Kind,
     ext_id: Option<u16>,
     /// The requested extension does not occur in this listing: nothing matches.
@@ -207,7 +208,7 @@ impl Filter {
         let item = &l[i];
         if self.ext_missing
             || item.size < self.min_size
-            || self.modified_since.is_some_and(|since| item.modified < since)
+            || self.modified_since.is_some_and(|since| item.modified.is_none_or(|m| m < since))
             || self.ext_id.is_some_and(|id| item.ext_id != id || item.is_dir())
         {
             return false;

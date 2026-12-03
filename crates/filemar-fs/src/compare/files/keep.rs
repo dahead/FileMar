@@ -2,6 +2,7 @@
 //! the list's order; a rule picks one, and ties go to the list's order.
 
 use crate::path::CopyMark;
+use crate::time::Timestamp;
 use std::path::Path;
 
 /// How the kept file of a duplicate group is chosen.
@@ -23,16 +24,17 @@ pub enum Keep {
 #[derive(Clone, Copy, Debug)]
 pub struct Candidate<'a> {
     pub path: &'a Path,
-    /// Last modified, seconds since 1970.
-    pub modified: i64,
+    /// Last modified.
+    pub modified: Option<Timestamp>,
 }
 
 /// The index of the file to keep among `candidates` (one group's files in the list's order); `None` when empty.
 pub fn kept(rule: Keep, candidates: &[Candidate<'_>]) -> Option<usize> {
     let key = |c: &Candidate<'_>| -> i128 {
         match rule {
-            Keep::Oldest => c.modified as i128,
-            Keep::Newest => -(c.modified as i128),
+            // An unknown time counts as the oldest.
+            Keep::Oldest => i128::from(Timestamp::order_key(c.modified)),
+            Keep::Newest => -i128::from(Timestamp::order_key(c.modified)),
             Keep::ShortestPath => c.path.as_os_str().len() as i128,
             Keep::OriginalName => c.path.file_name().is_some_and(has_copy_mark) as i128,
             Keep::FirstInList => 0,

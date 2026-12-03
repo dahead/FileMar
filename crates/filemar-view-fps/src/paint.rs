@@ -10,6 +10,7 @@ use super::{Fps, Overlay, Target, labels};
 use crate::model::Opening;
 use crate::model::Weapon;
 use crate::theme as tf;
+use filemar_fs::time::Timestamp;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::Painter;
 use filemar_view::view_cx::ViewMut;
@@ -218,7 +219,7 @@ impl FpsCanvas {
             if it.is_hidden() {
                 look |= render::HIDDEN;
             }
-            let age = today - it.modified;
+            let age = today - it.modified.map_or(0, Timestamp::unix);
             if (0..tf::RECENT_SECS).contains(&age) {
                 look |= render::RECENT;
             } else if age > tf::OLD_SECS {

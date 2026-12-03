@@ -3,12 +3,12 @@
 
 use crate::control::{Cancelled, Control};
 use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
+use crate::time::Timestamp;
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 use std::fs::Metadata;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 /// What a walk that adds up sizes has to know about the file systems at and below its root
 /// ([`DirReader::volumes`]).
@@ -134,17 +134,10 @@ pub fn meta_from_std(m: &Metadata) -> ItemMeta {
     ItemMeta {
         attrs,
         size: if m.is_dir() { 0 } else { m.len() },
-        modified: m.modified().map_or(0, unix_secs),
-        created: m.created().map_or(0, unix_secs),
-        accessed: m.accessed().map_or(0, unix_secs),
+        modified: m.modified().ok().and_then(Timestamp::from_system),
+        created: m.created().ok().and_then(Timestamp::from_system),
+        accessed: m.accessed().ok().and_then(Timestamp::from_system),
         // std has no portable change time, size on disk or link count; the platform readers fill them.
         ..ItemMeta::default()
-    }
-}
-
-pub fn unix_secs(t: SystemTime) -> i64 {
-    match t.duration_since(UNIX_EPOCH) {
-        Ok(d) => d.as_secs() as i64,
-        Err(e) => -(e.duration().as_secs() as i64),
     }
 }

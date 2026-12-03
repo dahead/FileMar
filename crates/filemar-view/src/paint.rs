@@ -3,7 +3,7 @@
 
 use super::core::ListCore;
 use super::view_cx::ViewRead;
-use crate::icon::Icon;
+use crate::icon::{Icon, ThumbStamp};
 use crate::view_host::ItemIcons;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::{ATTR_PINNED, FileItem};
@@ -102,7 +102,7 @@ pub fn icon(
     // Items on a server or inside an archive are not files on this computer: their type's icon (no file is read).
     let local = list.local_item(i);
     if let Some(item) = local.filter(|_| c.thumbnails && !it.is_dir() && !it.is_cloud_only()) {
-        found = c.icons.thumbnail(item, (it.modified, it.size), px, generation);
+        found = c.icons.thumbnail(item, ThumbStamp::of(it), px, generation);
     }
     if let Some(item) =
         local.filter(|_| found.is_none() && filemar_platform::current().icons().needs_item_icon(ext, it.attrs))

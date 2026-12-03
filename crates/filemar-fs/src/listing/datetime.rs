@@ -3,6 +3,7 @@
 //! format is compiled once ([`DateFormat::new`]), so formatting a row only writes into the caller's buffer. The
 //! format in effect is kept by the presentation layer (ui-base's `format`), next to the UI language.
 
+use crate::time::Timestamp;
 use chrono::format::{Fixed, Item, StrftimeItems};
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeDelta, TimeZone, Timelike};
 use filemar_i18n::tr_mark;
@@ -147,17 +148,18 @@ impl DateFormat {
         let _ = write!(out, "{}", at.format_with_items(rest.iter()));
     }
 
-    /// Date and time of `unix` (seconds) into `out` (cleared first); empty for 0 (unknown). `now` is the current
-    /// Unix time (relative dates; pass the same value for all rows of a frame).
-    pub fn write(&self, unix: i64, now: i64, out: &mut String) {
+    /// Date and time of `time` into `out` (cleared first); empty for an unknown time. `now` is the current time
+    /// (relative dates; pass the same value for all rows of a frame).
+    pub fn write(&self, time: Option<Timestamp>, now: Timestamp, out: &mut String) {
         out.clear();
-        let Some(at) = local(unix) else { return };
+        let Some(time) = time else { return };
+        let Some(at) = time.local() else { return };
         match self.style {
             DateStyle::Iso => self.iso(&at, out),
             DateStyle::Short => self.short(&at, out),
             DateStyle::Long => self.long(&at, out),
             DateStyle::Custom => self.write_items(&at, &self.custom, out),
-            DateStyle::Relative => self.relative(&at, unix, now, out),
+            DateStyle::Relative => self.relative(&at, time, now, out),
         }
     }
 
@@ -169,9 +171,9 @@ impl DateFormat {
     /// The date alone (no time), for file names: "2026-11-06", "06.11.2026", "6. November 2026". Relative dates
     /// use the short form; custom patterns are used as they are. Characters not allowed in file names on any
     /// platform (`/ \ :`) become `-`.
-    pub fn write_date(&self, unix: i64, out: &mut String) {
+    pub fn write_date(&self, time: Option<Timestamp>, out: &mut String) {
         out.clear();
-        let Some(at) = local(unix) else { return };
+        let Some(at) = time.and_then(Timestamp::local) else { return };
         match self.style {
             DateStyle::Iso => {
                 let _ = write!(out, "{:04}-{:02}-{:02}", at.year(), at.month(), at.day());
@@ -209,19 +211,19 @@ impl DateFormat {
         }
     }
 
-    fn relative(&self, at: &DateTime<Local>, unix: i64, now: i64, out: &mut String) {
-        let ago = now - unix;
-        if (0..60).contains(&ago) {
+    fn relative(&self, at: &DateTime<Local>, time: Timestamp, now: Timestamp, out: &mut String) {
+        let ago = now.since(time).map(|d| d.as_secs());
+        if ago.is_some_and(|s| s < 60) {
             out.push_str(t("date.just_now"));
             return;
         }
-        if (60..3600).contains(&ago) {
+        if let Some(ago @ 60..3600) = ago {
             // The translated template filled in place (no allocation per row).
             let (before, after) = t("date.min_ago").split_once("{}").unwrap_or(("", " min ago"));
             let _ = write!(out, "{before}{}{after}", ago / 60);
             return;
         }
-        let today = local(now).map(|n| n.date_naive());
+        let today = now.local().map(|n| n.date_naive());
         let day = at.date_naive();
         if today == Some(day) {
             out.push_str(t("common.today"));
@@ -235,26 +237,17 @@ impl DateFormat {
     }
 }
 
-fn local(unix: i64) -> Option<DateTime<Local>> {
-    if unix == 0 { None } else { Local.timestamp_opt(unix, 0).single() }
-}
-
-/// Start of `day` in `tz` (Unix seconds): local midnight, or where the clocks jump forward at 00:00 (Chile,
+/// Start of `day` in `tz`: local midnight, or where the clocks jump forward at 00:00 (Chile,
 /// Paraguay, Cuba, Lebanon, Egypt) and midnight does not exist, the first valid local time after it.
-pub fn day_start<Tz: TimeZone>(tz: &Tz, day: NaiveDate) -> Option<i64> {
+pub fn day_start<Tz: TimeZone>(tz: &Tz, day: NaiveDate) -> Option<Timestamp> {
     let midnight = day.and_hms_opt(0, 0, 0)?;
     // Offsets and their changes are whole quarter hours; a gap never spans a whole day.
     (0..24 * 4)
         .find_map(|q| tz.from_local_datetime(&(midnight + TimeDelta::minutes(15 * q))).earliest())
-        .map(|t| t.timestamp())
+        .and_then(|t| Timestamp::from_unix(t.timestamp()))
 }
 
 /// [`day_start`] in the local time zone.
-pub fn local_day_start(day: NaiveDate) -> Option<i64> {
+pub fn local_day_start(day: NaiveDate) -> Option<Timestamp> {
     day_start(&Local, day)
-}
-
-/// The current Unix time in seconds.
-pub fn now() -> i64 {
-    Local::now().timestamp()
 }

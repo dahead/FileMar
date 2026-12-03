@@ -12,6 +12,7 @@ use crate::control::{Cancelled, Control};
 use crate::listing::DirReader;
 use crate::listing::natural_cmp;
 use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_REPARSE};
+use crate::time::Timestamp;
 use rayon::prelude::*;
 use rayon::{ThreadPool, ThreadPoolBuilder};
 use std::collections::VecDeque;
@@ -68,9 +69,9 @@ pub struct Node {
     pub size: u64,
     /// Bytes of all of a read folder's own files (also those not placed); 0 for a file.
     pub own: u64,
-    /// Last write time of a file (seconds since the Unix epoch, 0 = unknown); of a folder, the newest of its own
-    /// and of everything read below it.
-    pub modified: i64,
+    /// Last write time of a file; of a folder, the newest of its own and of everything read below it (an unknown
+    /// time is older than every known one).
+    pub modified: Option<Timestamp>,
     /// A folder's `size` is exact: it and every folder below were read whole, nothing hidden left out. Otherwise
     /// the size is a lower bound.
     pub complete: bool,
@@ -201,11 +202,11 @@ impl Tree {
         let mut tree = Tree::default();
         let lossy = |name: &OsStr| (name.to_string_lossy().into_owned(), name.to_str().is_none());
         let (name, raw) = lossy(top);
-        tree.push(&name, raw.then_some(top), NONE, NodeKind::Folder { read: true }, 0, 0);
+        tree.push(&name, raw.then_some(top), NONE, NodeKind::Folder { read: true }, 0, None);
         tree.tops = 1;
         for child in children {
             let (name, raw) = lossy(child);
-            tree.push(&name, raw.then_some(child), 0, NodeKind::Folder { read: false }, 0, 0);
+            tree.push(&name, raw.then_some(child), 0, NodeKind::Folder { read: false }, 0, None);
         }
         let dirs = tree.nodes.len() as u32 - 1;
         let n = &mut tree.nodes[0];
@@ -222,7 +223,7 @@ impl Tree {
         parent: u32,
         kind: NodeKind,
         size: u64,
-        modified: i64,
+        modified: Option<Timestamp>,
     ) -> u32 {
         let name_start = self.names.len() as u32;
         self.names.push_str(name);
@@ -279,7 +280,7 @@ struct Entry {
     /// The name on disk when it is not valid Unicode (the text holds a lossy copy).
     raw: Option<OsString>,
     size: u64,
-    modified: i64,
+    modified: Option<Timestamp>,
     attrs: u32,
 }
 
@@ -368,7 +369,7 @@ pub fn scan(
     for name in tops {
         let name = name.as_ref();
         let raw = name.to_str().is_none().then_some(name);
-        tree.push(&name.to_string_lossy(), raw, NONE, NodeKind::Folder { read: false }, 0, 0);
+        tree.push(&name.to_string_lossy(), raw, NONE, NodeKind::Folder { read: false }, 0, None);
     }
     tree.tops = tops.len() as u32;
     let mut queue = VecDeque::<(u32, PathBuf, u8)>::new();
@@ -431,7 +432,7 @@ pub fn scan(
             }
             // Every file counts towards the folder's size, also those not placed.
             let bytes = files.iter().map(|e| e.size).sum::<u64>();
-            let newest = files.iter().chain(dirs).map(|e| e.modified).max().unwrap_or(0);
+            let newest = files.iter().chain(dirs).map(|e| e.modified).max().flatten();
             let n = &mut tree.nodes[node as usize];
             n.kind = NodeKind::Folder { read: true };
             (n.first, n.files, n.dirs, n.entries) = (first, file_take, dir_take, *entries);

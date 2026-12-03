@@ -7,6 +7,7 @@ use super::scene::{
     BLOCK, Block, CELL, Group, LEVEL_GAP, LINK_Y, Look, MARGIN, MAX_ROOT_DIRS, MAX_ROOT_FILES, MIN_PLATFORM, Member,
     Owner, RootEntries, SIBLING_GAP, Scene, file_height, patina, platform_height,
 };
+use filemar_fs::time::Timestamp;
 use filemar_fs::tree::FileClass;
 use filemar_fs::tree::{NodeKind, Tree};
 use std::collections::HashMap;
@@ -189,7 +190,7 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
                 for c in n.first..n.first + n.files {
                     let child = &t.nodes()[c as usize];
                     if let NodeKind::File(class) = child.kind {
-                        f(Owner::Node(c), child.size, child.modified, class, child.flags);
+                        f(Owner::Node(c), child.size, child.modified.map_or(0, Timestamp::unix), class, child.flags);
                     }
                 }
             }
@@ -227,7 +228,7 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
                         Some(n) => {
                             size += n.size;
                             facts.exact &= n.complete;
-                            facts.modified = facts.modified.max(n.modified);
+                            facts.modified = facts.modified.max(n.modified.map_or(0, Timestamp::unix));
                         }
                         None => facts.exact = false,
                     }
@@ -238,7 +239,7 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
             Owner::Row(row) => {
                 let e = self.entries.entry(row as usize);
                 let node = dir.node.and_then(scanned);
-                let modified = e.modified.max(node.map_or(0, |n| n.modified));
+                let modified = e.modified.max(node.and_then(|n| n.modified).map_or(0, Timestamp::unix));
                 match node {
                     _ if e.size > 0 => Facts { size: Some(e.size), exact: true, modified },
                     Some(n) => Facts { size: Some(n.size), exact: n.complete, modified },
@@ -246,7 +247,7 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
                 }
             }
             Owner::Node(n) => {
-                let modified = self.tree.map_or(0, |t| t.nodes()[n as usize].modified);
+                let modified = self.tree.and_then(|t| t.nodes()[n as usize].modified).map_or(0, Timestamp::unix);
                 match scanned(n) {
                     Some(node) => Facts { size: Some(node.size), exact: node.complete, modified },
                     None => Facts { size: None, exact: false, modified },

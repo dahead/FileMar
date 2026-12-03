@@ -2,6 +2,7 @@
 
 use super::extensions::Extensions;
 use super::ix::ItemIx;
+use crate::time::Timestamp;
 use std::ffi::{OsStr, OsString};
 use std::ops::Index;
 use std::path::{Path, PathBuf};
@@ -36,10 +37,10 @@ pub struct FileItem {
     pub ext_id: u16,
     pub attrs: u32,
     pub size: u64,
-    /// Last write time, seconds since the Unix epoch.
-    pub modified: i64,
-    /// Creation time, seconds since the Unix epoch (0 if the file system does not record it).
-    pub created: i64,
+    /// Last write time.
+    pub modified: Option<Timestamp>,
+    /// Creation time (`None` where the file system does not record it).
+    pub created: Option<Timestamp>,
     /// Prefix key for fast natural sorting, see [`super::sort::natural_key`].
     pub name_key: [u64; 2],
 }
@@ -86,11 +87,11 @@ impl FileItem {
 pub struct ItemMeta {
     pub attrs: u32,
     pub size: u64,
-    pub modified: i64,
-    pub created: i64,
-    /// Last access and last metadata change (Linux `ctime`, Windows `ChangeTime`), seconds; 0 = unknown.
-    pub accessed: i64,
-    pub changed: i64,
+    pub modified: Option<Timestamp>,
+    pub created: Option<Timestamp>,
+    /// Last access and last metadata change (Linux `ctime`, Windows `ChangeTime`).
+    pub accessed: Option<Timestamp>,
+    pub changed: Option<Timestamp>,
     /// Bytes the item takes on its drive (whole blocks; less for a sparse, compressed or cloud file); 0 = unknown.
     /// Not kept in a [`Listing`]: folder sizes read it while they walk.
     pub allocated: u64,
@@ -109,7 +110,7 @@ pub struct Listing {
     items: Vec<FileItem>,
     /// Access and change time of each item (by index), kept beside the items so [`FileItem`] stays small for the
     /// sort and filter passes.
-    times: Vec<[i64; 2]>,
+    times: Vec<[Option<Timestamp>; 2]>,
     extensions: Extensions,
     /// Original names that are not valid Unicode (Linux only, rare), by item index. `names` holds a lossy copy.
     raw_names: Vec<(u32, OsString)>,
@@ -157,13 +158,13 @@ impl Listing {
         &self.items[i.as_usize()]
     }
 
-    /// Last access time of item `i` (0 = unknown).
-    pub fn accessed(&self, i: ItemIx) -> i64 {
+    /// Last access time of item `i`.
+    pub fn accessed(&self, i: ItemIx) -> Option<Timestamp> {
         self.times[i.as_usize()][0]
     }
 
-    /// Last metadata change of item `i` (0 = unknown).
-    pub fn changed(&self, i: ItemIx) -> i64 {
+    /// Last metadata change of item `i`.
+    pub fn changed(&self, i: ItemIx) -> Option<Timestamp> {
         self.times[i.as_usize()][1]
     }
 
@@ -318,7 +319,9 @@ impl Listing {
 
     /// Approximate heap memory used by this listing in bytes.
     pub fn heap_bytes(&self) -> usize {
-        self.text.capacity() + self.items.capacity() * size_of::<FileItem>() + self.times.capacity() * 16
+        self.text.capacity()
+            + self.items.capacity() * size_of::<FileItem>()
+            + self.times.capacity() * size_of::<[Option<Timestamp>; 2]>()
     }
 }
 

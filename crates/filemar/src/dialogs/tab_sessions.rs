@@ -10,6 +10,7 @@ use crate::widgets::dropdown::{DropdownSlot, menu_button};
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, modal, primary_button, text_field};
 use filemar_core::session::SavedTabSession;
+use filemar_fs::time::Timestamp;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::keys::Key;
@@ -157,7 +158,7 @@ impl TabSessions {
             return div().py(px(4.0)).child(text_field(field, p, window, cx).w(px(240.0)));
         }
         let mut date = String::new();
-        filemar_ui_base::format::date(session.saved, &mut date);
+        filemar_ui_base::format::date(Timestamp::from_unix(session.saved), &mut date);
         let n = session.tabs.len();
         let tabs = filemar_i18n::tn!("common.x_tabs", n);
         let entity = cx.entity();

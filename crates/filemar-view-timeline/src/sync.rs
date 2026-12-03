@@ -9,6 +9,7 @@ use crate::model;
 use crate::theme as tm;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::SortKey;
+use filemar_fs::time::Timestamp;
 use filemar_fs::tree::FileClass;
 use filemar_ui_base::geom::v2;
 use filemar_view::layout::Layout;
@@ -26,7 +27,7 @@ impl Timeline {
             SortKey::Changed => vcx.core.listing().changed(item),
             _ => it.modified,
         };
-        if t > 0 { t } else { it.modified }
+        t.or(it.modified).map_or(0, Timestamp::unix)
     }
 
     /// The class rank of `item`: folders at the bottom, then the file classes.

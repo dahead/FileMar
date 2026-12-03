@@ -10,6 +10,7 @@ use crate::control::Control;
 use crate::listing::DirReader;
 use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_OFFLINE, ATTR_RECALL_ON_DATA_ACCESS};
 use crate::listing::{ATTR_RECALL_ON_OPEN, ItemMeta};
+use crate::time::Timestamp;
 use crate::transfer::Progress;
 use crate::vfs::{FileIdentity, Files};
 use std::collections::HashMap;
@@ -24,7 +25,7 @@ const SKIPPED: u32 = ATTR_LINK | ATTR_OFFLINE | ATTR_RECALL_ON_DATA_ACCESS | ATT
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Entry {
     size: u64,
-    modified: i64,
+    modified: Option<Timestamp>,
     origin: Origin,
 }
 
@@ -33,7 +34,7 @@ impl Entry {
         self.size
     }
 
-    pub(super) fn modified(&self) -> i64 {
+    pub(super) fn modified(&self) -> Option<Timestamp> {
         self.modified
     }
 }

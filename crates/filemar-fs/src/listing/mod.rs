@@ -32,7 +32,7 @@ mod stack;
 
 pub use datetime::{
     DateFormat, DateSettings, DateStyle, PATTERN_EXAMPLE as DATE_PATTERN_EXAMPLE, day_start, local_day_start,
-    now as unix_now, pattern_valid as date_pattern_valid,
+    pattern_valid as date_pattern_valid,
 };
-pub use dir_reader::{DirReader, Volumes, meta_from_std, stat_std, subfolders_of, unix_secs};
+pub use dir_reader::{DirReader, Volumes, meta_from_std, stat_std, subfolders_of};
 pub use stack::{key as stack_key, leaders as stack_leaders};

@@ -9,6 +9,7 @@ use super::grid::month_short;
 use crate::model::{self, Day};
 use crate::theme::{self as ts, CalendarColors};
 use chrono::Datelike;
+use filemar_fs::time::Timestamp;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::format::thousands;
@@ -72,7 +73,7 @@ impl Calendar {
     fn paint_calendar_years(&self, vcx: &ViewRead<'_>, pt: &mut Painter, colors: &CalendarColors) {
         let Some(table) = self.slot.model() else { return };
         let counts = table.counts(self.kind);
-        let now = filemar_fs::listing::unix_secs(std::time::SystemTime::now());
+        let now = Timestamp::now().unix();
         let today = model::day_of_time(now).unwrap_or(Day::MAX);
         let hovered = self.hover.hovered().and_then(Self::spot_days);
         let (years, left, chart) = (&self.years, self.years.left(), self.years.chart());

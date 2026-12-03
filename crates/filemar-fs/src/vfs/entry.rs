@@ -2,6 +2,7 @@
 
 use crate::listing::meta_from_std;
 use crate::listing::{ATTR_DIRECTORY, ATTR_LINK, ItemMeta};
+use crate::time::Timestamp;
 use std::fs::Metadata;
 
 /// What an item is.
@@ -59,10 +60,10 @@ impl Entry {
         }
     }
 
-    /// Last modified, seconds since 1970 (0: unknown).
-    pub fn modified(&self) -> i64 {
+    /// Last modified.
+    pub fn modified(&self) -> Option<Timestamp> {
         match &self.0 {
-            Repr::Local(m) => m.modified().map_or(0, crate::listing::unix_secs),
+            Repr::Local(m) => m.modified().ok().and_then(Timestamp::from_system),
             Repr::Remote(m) => m.modified,
         }
     }

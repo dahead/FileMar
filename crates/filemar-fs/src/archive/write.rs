@@ -3,6 +3,7 @@
 //! extraction did.
 
 use super::meter::Meter;
+use crate::time::Timestamp;
 use crate::vfs::{Files, remove_entry, temp_sibling};
 use filetime::FileTime;
 use std::collections::HashMap;
@@ -26,7 +27,7 @@ pub(super) struct Job {
     pub index: usize,
     pub dest: PathBuf,
     pub path: String,
-    pub modified: i64,
+    pub modified: Option<Timestamp>,
     /// The archive marks the file as executable.
     pub executable: bool,
 }
@@ -156,8 +157,8 @@ pub(super) fn write_from(data: &mut dyn Read, job: &Job, overwrite: bool, meter:
         if job.executable {
             meter.files.set_executable(path);
         }
-        if job.modified != 0 {
-            let _ = filetime::set_file_mtime(path, FileTime::from_unix_time(job.modified, 0));
+        if let Some(modified) = job.modified {
+            let _ = filetime::set_file_mtime(path, FileTime::from_unix_time(modified.unix(), 0));
         }
         Ok(())
     })

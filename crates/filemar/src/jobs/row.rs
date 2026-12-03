@@ -8,6 +8,7 @@ use crate::ops::look::{self, Icon};
 use crate::ops::{Operations, Task, progress};
 use crate::widgets::Tooltip;
 use crate::widgets::selectable::Selectable;
+use filemar_fs::time::Timestamp;
 use filemar_i18n::t;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -214,7 +215,7 @@ pub(super) fn record_row(record: &JobRecord, ctx: &RowCtx) -> AnyElement {
 /// "Done · 14:02 · 1.2 GB in 3 s".
 fn record_line(record: &JobRecord) -> String {
     let mut when = String::new();
-    filemar_ui_base::format::date_format().write(record.ended, filemar_fs::listing::unix_now(), &mut when);
+    filemar_ui_base::format::date_format().write(Timestamp::from_unix(record.ended), Timestamp::now(), &mut when);
     let mut parts = vec![record.ending_text(), when];
     let took = card::duration(record.took.as_secs_f64().max(1.0));
     if record.bytes > 0 {

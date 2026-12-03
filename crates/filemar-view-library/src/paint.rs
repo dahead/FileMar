@@ -17,7 +17,7 @@ use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::mix;
 use filemar_ui_base::theme::rgb;
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use filemar_view::view_host::{ItemIcons, LocalItem, with_icons};
+use filemar_view::view_host::{ItemIcons, LocalItem, ThumbStamp, with_icons};
 use gpui::App;
 use gpui::{Bounds, Hitbox, Pixels, Rgba, Window};
 
@@ -29,7 +29,7 @@ struct Piece<'a> {
     color: Option<Rgba>,
     fade: f32,
     /// The thumbnail's folder, name and stamp (an e-book on this computer).
-    thumb: Option<(std::borrow::Cow<'a, LocalPath>, &'a std::ffi::OsStr, (i64, u64))>,
+    thumb: Option<(std::borrow::Cow<'a, LocalPath>, &'a std::ffi::OsStr, ThumbStamp)>,
 }
 
 impl Library {
@@ -223,7 +223,7 @@ impl Library {
             let thumb = (volume == Volume::Ebook && !vcx.in_search())
                 .then(|| self.local_shelf(vcx, 0))
                 .flatten()
-                .map(|folder| (folder, vcx.core.listing().os_name(i), (it.modified, it.size)));
+                .map(|folder| (folder, vcx.core.listing().os_name(i), ThumbStamp::of(it)));
             let name = vcx.display_name(i);
             return Some(Piece { name, volume, color, fade: vcx.fade(item, it), thumb });
         }
@@ -237,7 +237,7 @@ impl Library {
         let thumb = (volume == Volume::Ebook)
             .then(|| self.local_shelf(vcx, s))
             .flatten()
-            .map(|folder| (folder, listing.os_name(i), (it.modified, it.size)));
+            .map(|folder| (folder, listing.os_name(i), ThumbStamp::of(it)));
         Some(Piece { name: listing.name(i), volume, color, fade, thumb })
     }
 }

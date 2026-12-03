@@ -6,6 +6,7 @@
 use super::unit::TimeUnit;
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone, Timelike, Weekday};
 use filemar_fs::listing::{DateFormat, day_start};
+use filemar_fs::time::Timestamp;
 use std::fmt::Write;
 
 /// The local time of `t`.
@@ -15,7 +16,8 @@ fn local(t: i64) -> Option<DateTime<Local>> {
 
 /// Start of the local day `date`, falling back to UTC midnight for a date the time zone cannot place.
 fn start_of_day(date: NaiveDate) -> i64 {
-    day_start(&Local, date).unwrap_or_else(|| date.and_hms_opt(0, 0, 0).map_or(0, |d| d.and_utc().timestamp()))
+    day_start(&Local, date)
+        .map_or_else(|| date.and_hms_opt(0, 0, 0).map_or(0, |d| d.and_utc().timestamp()), Timestamp::unix)
 }
 
 /// Start of the unit holding `t`.
@@ -98,7 +100,7 @@ pub(crate) fn label(start: i64, unit: TimeUnit, major: bool, format: &DateFormat
         (TimeUnit::Months, true) => write!(out, "{month} {}", at.year()),
         (TimeUnit::Days, false) => write!(out, "{}", at.day()),
         (TimeUnit::Days, true) => {
-            format.write_date(start, out);
+            format.write_date(Timestamp::from_unix(start), out);
             Ok(())
         }
         (TimeUnit::Hours, _) => write!(out, "{:02}:00", at.hour()),

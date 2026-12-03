@@ -1,6 +1,7 @@
 //! What a comparison of files is asked and what it found: plain values.
 
 use super::read::Hash;
+use crate::time::Timestamp;
 use crate::transfer::OpError;
 use std::path::{Path, PathBuf};
 
@@ -18,8 +19,8 @@ pub struct Search<'a> {
 pub struct File {
     pub path: PathBuf,
     pub size: u64,
-    /// Last modified, seconds since 1970, as read for the comparison.
-    pub modified: i64,
+    /// Last modified, as read for the comparison.
+    pub modified: Option<Timestamp>,
     /// Its BLAKE3 hash where it was computed (duplicates; files of a size group that had to be hashed).
     pub hash: Option<Hash>,
 }

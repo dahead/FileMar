@@ -159,7 +159,7 @@ fn finish(
             .zip(c.given_entry())
             .map(|(path, e)| match e {
                 Some(e) => file(*e, None),
-                None => File { path: path.clone(), size: 0, modified: 0, hash: None },
+                None => File { path: path.clone(), size: 0, modified: None, hash: None },
             })
             .collect();
         let slot = |e: u32| c.given_index(e).unwrap_or(0);

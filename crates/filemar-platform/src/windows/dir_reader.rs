@@ -7,6 +7,7 @@ use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{ATTR_LINK, ATTR_REPARSE, ItemMeta};
 use filemar_fs::path::{PlaceKind, Rules};
+use filemar_fs::time::Timestamp;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::ffi::OsStringExt;
@@ -47,8 +48,9 @@ pub(crate) const PLACE_RULES: Rules = Rules { slash_share_lists: true };
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct WindowsDirReader;
 
-pub(crate) fn filetime_to_unix(ft: i64) -> i64 {
-    if ft == 0 { 0 } else { ft.div_euclid(10_000_000) - FILETIME_UNIX_DIFF_SECS }
+/// The instant of a `FILETIME` (100 ns since 1601); `None` for 0, which Windows writes for "not recorded".
+fn file_time(ft: i64) -> Option<Timestamp> {
+    if ft == 0 { None } else { Timestamp::from_unix(ft.div_euclid(10_000_000) - FILETIME_UNIX_DIFF_SECS) }
 }
 
 fn read_u32(buf: &[u8], at: usize) -> u32 {
@@ -150,10 +152,10 @@ impl DirReader for WindowsDirReader {
                     let meta = ItemMeta {
                         attrs,
                         size: if is_dir { 0 } else { read_i64(buf, at + END_OF_FILE) as u64 },
-                        modified: filetime_to_unix(read_i64(buf, at + LAST_WRITE_TIME)),
-                        created: filetime_to_unix(read_i64(buf, at + CREATION_TIME)),
-                        accessed: filetime_to_unix(read_i64(buf, at + LAST_ACCESS_TIME)),
-                        changed: filetime_to_unix(read_i64(buf, at + CHANGE_TIME)),
+                        modified: file_time(read_i64(buf, at + LAST_WRITE_TIME)),
+                        created: file_time(read_i64(buf, at + CREATION_TIME)),
+                        accessed: file_time(read_i64(buf, at + LAST_ACCESS_TIME)),
+                        changed: file_time(read_i64(buf, at + CHANGE_TIME)),
                         allocated: if is_dir { 0 } else { read_i64(buf, at + ALLOCATION_SIZE) as u64 },
                         // The directory listing has no link count: hard links count once per name (as in
                         // Explorer).
@@ -187,9 +189,9 @@ impl DirReader for WindowsDirReader {
                 ItemMeta {
                     attrs,
                     size: if is_dir { 0 } else { m.file_size() },
-                    modified: filetime_to_unix(m.last_write_time() as i64),
-                    created: filetime_to_unix(m.creation_time() as i64),
-                    accessed: filetime_to_unix(m.last_access_time() as i64),
+                    modified: file_time(m.last_write_time() as i64),
+                    created: file_time(m.creation_time() as i64),
+                    accessed: file_time(m.last_access_time() as i64),
                     changed: change_time(&dir.join(name)),
                     allocated: if is_dir { 0 } else { allocation_size(&dir.join(name)) },
                     hard_link_id: 0,
@@ -258,9 +260,9 @@ fn reparse_tag(path: &Path) -> Option<u32> {
 }
 
 /// `ChangeTime` of one entry (not in std's metadata): only for the few entries a watcher reports.
-fn change_time(path: &Path) -> i64 {
+fn change_time(path: &Path) -> Option<Timestamp> {
     let flags = FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0;
-    let Ok(handle) = open(path, FILE_READ_ATTRIBUTES.0, flags) else { return 0 };
+    let Ok(handle) = open(path, FILE_READ_ATTRIBUTES.0, flags) else { return None };
     let mut info = FILE_BASIC_INFO::default();
     let ok = unsafe {
         GetFileInformationByHandleEx(
@@ -270,7 +272,7 @@ fn change_time(path: &Path) -> i64 {
             size_of::<FILE_BASIC_INFO>() as u32,
         )
     };
-    if ok.is_ok() { filetime_to_unix(info.ChangeTime) } else { 0 }
+    if ok.is_ok() { file_time(info.ChangeTime) } else { None }
 }
 
 /// `AllocationSize` of one file (not in std's metadata), 0 when unknown: only for the few entries a watcher reports

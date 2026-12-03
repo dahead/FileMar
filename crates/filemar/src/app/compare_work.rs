@@ -11,6 +11,7 @@ use filemar_fs::control::Control;
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::Listing;
 use filemar_fs::path::PathCase;
+use filemar_fs::time::Timestamp;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -32,7 +33,7 @@ impl Progress {
 }
 
 /// What a folder result was read at: the modification and change times of both folders.
-type FolderStamp = [i64; 4];
+type FolderStamp = [Option<Timestamp>; 4];
 
 /// Results of one pair of folders (the two lists').
 #[derive(Default)]

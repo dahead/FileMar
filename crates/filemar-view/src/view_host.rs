@@ -13,7 +13,7 @@ use gpui::{App, EntityId, Window};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-pub use crate::icon::{Icon, ItemAt, LocalItem};
+pub use crate::icon::{Icon, ItemAt, LocalItem, ThumbStamp};
 
 /// What a view needs from the app. One value for the whole process (`&'static`, shared with the views' worker
 /// threads, which ask the tag index).
@@ -76,7 +76,7 @@ pub trait ItemIcons {
     fn drop_evicted(&mut self, window: &mut Window, cx: &App);
     fn type_icon(&mut self, ext: &str, dir: bool, px: u32) -> Option<Icon>;
     fn item_icon(&mut self, item: LocalItem, px: u32, generation: u64) -> Option<Icon>;
-    fn thumbnail(&mut self, item: LocalItem, stamp: (i64, u64), px: u32, generation: u64) -> Option<Icon>;
+    fn thumbnail(&mut self, item: LocalItem, stamp: ThumbStamp, px: u32, generation: u64) -> Option<Icon>;
     fn folder_icon(&mut self, color: Rgb, px: u32) -> Option<Icon>;
     fn place_icon(&mut self, place: PlaceIcon, at: ItemAt, px: u32) -> Option<Icon>;
     /// The system's name of a file type ("Text Document").

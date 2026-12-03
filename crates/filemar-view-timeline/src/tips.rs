@@ -7,6 +7,7 @@ use super::{Hit, Timeline};
 use crate::model::{self, TimeUnit};
 use crate::theme as tm;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::time::Timestamp;
 use filemar_i18n::{tf, tn};
 use filemar_ui_base::format;
 use filemar_ui_base::geom::{Rect, v2};
@@ -46,7 +47,7 @@ impl Timeline {
         let i = item;
         let mut text = vcx.display_name(i).to_owned();
         let mut buf = String::new();
-        vcx.date_format().write(self.time(vcx, i), filemar_fs::listing::unix_now(), &mut buf);
+        vcx.date_format().write(Timestamp::from_unix(self.time(vcx, i)), Timestamp::now(), &mut buf);
         if !buf.is_empty() {
             text.push_str("  ·  ");
             text.push_str(&buf);

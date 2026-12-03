@@ -15,7 +15,7 @@ use filemar_core::view_sections::ViewSections;
 use filemar_fs::path::{LocalPath, PlaceKind};
 use filemar_platform::{Location, PlaceIcon};
 use filemar_view::view_cmd::ViewCmd;
-use filemar_view::view_host::{CutMarks, ItemIcons, ViewHost};
+use filemar_view::view_host::{CutMarks, ItemIcons, ThumbStamp, ViewHost};
 use gpui::{App, BorrowAppContext as _, EntityId, Window};
 use std::path::{Path, PathBuf};
 
@@ -99,7 +99,7 @@ impl ItemIcons for Icons {
         Icons::item_icon(self, item, px, generation)
     }
 
-    fn thumbnail(&mut self, item: LocalItem, stamp: (i64, u64), px: u32, generation: u64) -> Option<Icon> {
+    fn thumbnail(&mut self, item: LocalItem, stamp: ThumbStamp, px: u32, generation: u64) -> Option<Icon> {
         Icons::thumbnail(self, item, stamp, px, generation)
     }
 

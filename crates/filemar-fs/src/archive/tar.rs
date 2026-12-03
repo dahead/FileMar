@@ -7,6 +7,7 @@ use super::meter::Meter;
 use super::path::normalize;
 use super::write::{DiskLinks, ExtractResult, Job, record, safe_join, write_from};
 use crate::path::ArchiveFormat;
+use crate::time::Timestamp;
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, BufReader, Read};
@@ -43,7 +44,7 @@ pub(super) fn entries(
         if path.is_empty() || path.split('/').any(|p| p == "..") {
             continue;
         }
-        let modified = header.mtime().map_or(0, |t| t as i64);
+        let modified = header.mtime().ok().and_then(|t| i64::try_from(t).ok()).and_then(Timestamp::from_unix);
         let executable = kind.is_file() && header.mode().is_ok_and(|mode| mode & 0o111 != 0);
         let size = if link.is_some() { 0 } else { entry.size() };
         out.push(ArchiveEntry { path, is_dir: kind.is_dir(), size, modified, index: Some(i), executable, link });
@@ -109,7 +110,7 @@ pub(super) fn extract_7z(archive: &Path, root: &Path, overwrite: bool, meter: Me
             }
             return Ok(Continue);
         }
-        let modified = nt_to_unix(entry.last_modified_date().into());
+        let modified = nt_time(entry.last_modified_date().into());
         let job = Job { index: 0, dest, path, modified, executable: false };
         let written = write_from(data, &job, overwrite, meter);
         if matches!(written, Ok(false)) {
@@ -127,8 +128,9 @@ pub(super) fn extract_7z(archive: &Path, root: &Path, overwrite: bool, meter: Me
 }
 
 /// Windows file time (100 ns since 1601) to Unix seconds; 0 stays 0 (no date).
-fn nt_to_unix(t: u64) -> i64 {
-    if t == 0 { 0 } else { (t / 10_000_000) as i64 - 11_644_473_600 }
+/// The instant of an NT file time (100 ns since 1601); `None` for 0, which 7z writes for "no time".
+fn nt_time(t: u64) -> Option<Timestamp> {
+    if t == 0 { None } else { Timestamp::from_unix((t / 10_000_000) as i64 - 11_644_473_600) }
 }
 
 /// The decompressed tar stream of a tar-family archive.

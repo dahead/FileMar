@@ -5,6 +5,7 @@
 
 use super::sort::FolderPlacement;
 use super::{ItemIx, ItemVec, Listing};
+use crate::time::Timestamp;
 use chrono::{Datelike, NaiveDate};
 use filemar_i18n::tr_mark;
 use serde::{Deserialize, Serialize};
@@ -73,9 +74,10 @@ pub fn size_group(size: u64) -> usize {
     SIZE_GROUPS.iter().position(|&(max, _)| size <= max).unwrap_or(SIZE_GROUPS.len() - 1)
 }
 
-/// Start (Unix seconds, local time) of each date group but "A long time ago", newest first.
-fn date_starts(today: NaiveDate) -> [i64; 7] {
-    let midnight = |d: NaiveDate| crate::listing::datetime::local_day_start(d).unwrap_or(i64::MIN);
+/// Start (local time) of each date group but "A long time ago", newest first; `None` for a day before the earliest
+/// time chrono knows, which every known time lies after.
+fn date_starts(today: NaiveDate) -> [Option<Timestamp>; 7] {
+    let midnight = crate::listing::datetime::local_day_start;
     let monday = today - chrono::Days::new(today.weekday().num_days_from_monday().into());
     let month = today.with_day(1).unwrap_or(today);
     let last_month = (month - chrono::Days::new(1)).with_day(1).unwrap_or(month);
@@ -129,7 +131,8 @@ pub fn group_tagged(
                     GroupBy::Changed => l.changed(i),
                     _ => it.modified,
                 };
-                let g = starts.iter().position(|&s| time >= s).unwrap_or(7);
+                let after = |s: Option<Timestamp>| time.is_some_and(|t| s.is_none_or(|s| t >= s));
+                let g = starts.iter().position(|&s| after(s)).unwrap_or(7);
                 (g as u32, GroupLabel::Text(DATE_GROUPS[g]))
             }
             GroupBy::Size if it.is_dir() => (SIZE_GROUPS.len() as u32, GroupLabel::Text(tr_mark!("common.folders"))),

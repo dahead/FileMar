@@ -7,6 +7,7 @@ use crate::listing::DirReader;
 use crate::listing::{ATTR_DIRECTORY, ItemMeta};
 use crate::listing::{Kind, TextFilter};
 use crate::search::{SearchOptions, content_search_where, walk};
+use crate::time::Timestamp;
 use chrono::{DateTime, Local, Months, NaiveDate};
 use std::ffi::OsStr;
 use std::path::Path;
@@ -29,9 +30,9 @@ pub(crate) struct Criteria {
     max_size: u64,
     /// Any size limit set: folders (whose size is not known while walking) do not match.
     sized: bool,
-    /// Modification time range in Unix seconds: from (included) … until (excluded).
-    since: Option<i64>,
-    until: Option<i64>,
+    /// Modification time range: from (included) … until (excluded).
+    since: Option<Timestamp>,
+    until: Option<Timestamp>,
     kind: Kind,
 }
 
@@ -65,7 +66,10 @@ impl Criteria {
         if !dir && (meta.size < self.min_size || meta.size > self.max_size) {
             return false;
         }
-        if self.since.is_some_and(|s| meta.modified < s) || self.until.is_some_and(|u| meta.modified >= u) {
+        // An unknown time is older than any limit.
+        if self.since.is_some_and(|s| meta.modified.is_none_or(|m| m < s))
+            || self.until.is_some_and(|u| meta.modified.is_some_and(|m| m >= u))
+        {
             return false;
         }
         if self.name.is_none() && self.extensions.is_empty() {
@@ -92,21 +96,22 @@ pub fn parse_date(text: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(text, "%Y-%m-%d").or_else(|_| NaiveDate::parse_from_str(text, "%d.%m.%Y")).ok()
 }
 
-/// The modification time range of `modified` in Unix seconds (from included, until excluded).
-fn date_range(modified: &Modified, now: DateTime<Local>) -> (Option<i64>, Option<i64>) {
-    let back = |count: u32, unit: Period| -> i64 {
+/// The modification time range of `modified` (from included, until excluded); a limit before the earliest time
+/// chrono knows is no limit.
+fn date_range(modified: &Modified, now: DateTime<Local>) -> (Option<Timestamp>, Option<Timestamp>) {
+    let back = |count: u32, unit: Period| -> Option<Timestamp> {
         let earlier = match unit {
             Period::Days => now.checked_sub_signed(chrono::TimeDelta::days(count.into())),
             Period::Weeks => now.checked_sub_signed(chrono::TimeDelta::weeks(count.into())),
             Period::Months => now.checked_sub_months(Months::new(count)),
             Period::Years => now.checked_sub_months(Months::new(count.saturating_mul(12))),
         };
-        earlier.map_or(i64::MIN, |t| t.timestamp())
+        earlier.and_then(|t| Timestamp::from_unix(t.timestamp()))
     };
     match modified {
         Modified::Any => (None, None),
-        Modified::Within { count, unit } => (Some(back(*count, *unit)), None),
-        Modified::OlderThan { count, unit } => (None, Some(back(*count, *unit))),
+        Modified::Within { count, unit } => (back(*count, *unit), None),
+        Modified::OlderThan { count, unit } => (None, back(*count, *unit)),
         Modified::Between { from, to } => {
             let from = parse_date(from).and_then(crate::listing::local_day_start);
             let to = parse_date(to).and_then(|d| d.succ_opt()).and_then(crate::listing::local_day_start);

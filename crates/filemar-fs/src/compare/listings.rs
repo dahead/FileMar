@@ -2,13 +2,15 @@
 
 use crate::listing::{ItemIx, ItemVec, Listing};
 use crate::path::PathCase;
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::time::Duration;
 
 /// Modification times closer than this count as equal (FAT stores times in 2-second steps).
-const TIME_TOLERANCE: i64 = 2;
+const TIME_TOLERANCE: Duration = Duration::from_secs(2);
 /// The daylight saving offset that FAT / exFAT times (local time) show against NTFS and Linux times (UTC).
-const ONE_HOUR: i64 = 3600;
+const ONE_HOUR: Duration = Duration::from_secs(3600);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CompareMark {
@@ -65,13 +67,15 @@ pub struct CompareOptions {
 }
 
 impl CompareOptions {
-    /// How the time of `a` relates to the time of `b`: `Less` = older, `Equal` within the tolerance.
-    pub(super) fn time_order(self, a: i64, b: i64) -> std::cmp::Ordering {
-        let d = a - b;
-        if d.abs() <= TIME_TOLERANCE || (self.ignore_hour && (d.abs() - ONE_HOUR).abs() <= TIME_TOLERANCE) {
+    /// How the time of `a` relates to the time of `b`: `Less` = older, `Equal` within the tolerance; an unknown
+    /// time is older than every known one.
+    pub(super) fn time_order(self, a: Option<Timestamp>, b: Option<Timestamp>) -> std::cmp::Ordering {
+        let (Some(a), Some(b)) = (a, b) else { return a.cmp(&b) };
+        let apart = a.since(b).or_else(|| b.since(a)).unwrap_or(Duration::MAX);
+        if apart <= TIME_TOLERANCE || (self.ignore_hour && apart.abs_diff(ONE_HOUR) <= TIME_TOLERANCE) {
             std::cmp::Ordering::Equal
         } else {
-            d.cmp(&0)
+            a.cmp(&b)
         }
     }
 }

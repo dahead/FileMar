@@ -14,6 +14,6 @@ pub use crate::path::{Protocol, RemotePath, Server, is_remote};
 pub use address::{Scheme, ServerAddress};
 pub use items::{create, rename};
 use port::NEEDS_HOST;
-pub use port::{RemoteFs, RemoteHub, RemoteMeta, RemoteWriter, bad_address, is_plain_name, secs};
+pub use port::{RemoteFs, RemoteHub, RemoteMeta, RemoteWriter, bad_address, is_plain_name};
 pub use ssh_config::{HostConfig, for_host as ssh_config_for_host};
 pub use vfs::RemoteVfs;

@@ -13,6 +13,7 @@ use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::natural_cmp;
 use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN};
+use filemar_fs::time::Timestamp;
 use filemar_fs::tree::FileClass;
 use std::cmp::Ordering;
 use std::ffi::OsString;
@@ -196,7 +197,13 @@ pub(crate) fn read(
         let folder = meta.attrs & ATTR_DIRECTORY != 0;
         let lossy = name.to_string_lossy().into_owned();
         let kind = if folder { BehindKind::Folder } else { BehindKind::File(FileClass::of_name(&lossy)) };
-        let e = BehindEntry { name: lossy, os_name: name.to_owned(), kind, size: meta.size, modified: meta.modified };
+        let e = BehindEntry {
+            name: lossy,
+            os_name: name.to_owned(),
+            kind,
+            size: meta.size,
+            modified: meta.modified.map_or(0, Timestamp::unix),
+        };
         if folder { dirs.push(e) } else { files.push(e) }
     });
     if read.is_err() {

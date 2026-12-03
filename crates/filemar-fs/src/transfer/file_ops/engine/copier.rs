@@ -227,6 +227,8 @@ fn stream(cx: Cx<'_>, src: &Path, dest: &Path, meta: &Entry) -> io::Result<()> {
         cx.progress.add_bytes(n as u64);
     }
     output.finish()?;
-    cx.pair.dst.set_modified(dest, meta.modified());
+    if let Some(modified) = meta.modified() {
+        cx.pair.dst.set_modified(dest, modified);
+    }
     Ok(())
 }

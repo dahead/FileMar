@@ -2,6 +2,7 @@
 //! in memory, no I/O).
 
 use filemar_fs::rename::{self, FolderContext, RenameOptions, RenamePreview, RenameSource};
+use filemar_fs::time::Timestamp;
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -18,9 +19,9 @@ pub(super) struct RenamePlan {
 }
 
 /// `{date}` / `{today}`: the date part of the date format chosen in the settings.
-fn date(unix: i64) -> String {
+fn date(time: Timestamp) -> String {
     let mut out = String::new();
-    filemar_ui_base::format::date_format().write_date(unix, &mut out);
+    filemar_ui_base::format::date_format().write_date(Some(time), &mut out);
     out
 }
 
@@ -54,7 +55,7 @@ impl RenamePlan {
             case,
             exists: &exists,
             date: &date,
-            today: date(filemar_fs::listing::unix_now()),
+            today: date(Timestamp::now()),
         };
         self.previews = rename::preview(&self.sources, &self.options, &ctx);
         self.computed = Some(self.options.clone());

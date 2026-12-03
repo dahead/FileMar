@@ -74,7 +74,7 @@ pub fn with_changes(tree: &Tree, node: u32, removed: &[&OsStr], added: &[&OsStr]
                 Kid::New(os) => {
                     let lossy = os.to_string_lossy();
                     let raw = os.to_str().is_none().then_some(os);
-                    out.push(&lossy, raw, new, NodeKind::Folder { read: false }, 0, 0);
+                    out.push(&lossy, raw, new, NodeKind::Folder { read: false }, 0, None);
                 }
             }
         }

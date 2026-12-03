@@ -6,6 +6,7 @@ use super::art::{self, DoorKind};
 use super::{Target, Then};
 use crate::model::{self, Opening, Plan, Room, Style};
 use filemar_fs::listing::ItemIx;
+use filemar_fs::time::Timestamp;
 use filemar_fs::tree::FileClass;
 use filemar_view::built::ViewStamp;
 use filemar_view::core::IndexStamp;
@@ -261,7 +262,10 @@ fn door_openings(vcx: &ViewRead<'_>, w: &model::Wing) -> Vec<Opening> {
 /// How far the light reaches in a wing: further when something in it changed lately, less when all of it is old, so
 /// busy folders are bright and forgotten ones dim.
 fn light(vcx: &ViewRead<'_>, w: &model::Wing) -> f32 {
-    let newest = vcx.core.shown().view()[w.range.clone()].iter().map(|&i| vcx.core.listing().item(i).modified).max();
+    let newest = vcx.core.shown().view()[w.range.clone()]
+        .iter()
+        .map(|&i| vcx.core.listing().item(i).modified.map_or(0, Timestamp::unix))
+        .max();
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
     let ages = crate::theme::LIGHT_AGE;
     let factor = match newest.map(|m| now - m) {

@@ -15,12 +15,16 @@ use crate::model::{Projector, Scene};
 use crate::theme as sm;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::time::Timestamp;
 use filemar_fs::tree::Tree;
 use filemar_ui_base::geom::Rect;
 use filemar_view::core::ItemRef;
 use filemar_view::view_cx::ViewRead;
 use std::ffi::OsString;
 use std::path::PathBuf;
+
+/// What tells a removed item and an added one apart as a rename: time, size and folder or not.
+type LiveKey = (Option<Timestamp>, u64, bool);
 
 /// Painting entries from here on are live blocks: sinking ones first, then gliding ones.
 pub(super) const LIVE_BASE: u32 = u32::MAX - 4 * sm::LIVE_MAX as u32;
@@ -126,11 +130,9 @@ impl Live {
             let it = &vcx.core.listing()[i];
             (it.modified, it.size, it.is_dir())
         };
-        let gone: Vec<(ItemIx, (i64, u64, bool))> =
-            applied.removed.iter().take(sm::LIVE_MAX).map(|&i| (i, key_of(i))).collect();
-        let came: Vec<(ItemIx, (i64, u64, bool))> =
-            applied.added.iter().take(sm::LIVE_MAX).map(|&i| (i, key_of(i))).collect();
-        let renamed = |k: &(i64, u64, bool), other: &[(ItemIx, (i64, u64, bool))]| other.iter().any(|o| o.1 == *k);
+        let gone: Vec<(ItemIx, LiveKey)> = applied.removed.iter().take(sm::LIVE_MAX).map(|&i| (i, key_of(i))).collect();
+        let came: Vec<(ItemIx, LiveKey)> = applied.added.iter().take(sm::LIVE_MAX).map(|&i| (i, key_of(i))).collect();
+        let renamed = |k: &LiveKey, other: &[(ItemIx, LiveKey)]| other.iter().any(|o| o.1 == *k);
         let is_folder = |i: ItemIx| vcx.core.listing()[i].is_dir();
         let mut touched = applied.updated.iter().copied().filter(|&i| is_folder(i));
         let single = match (touched.next(), touched.next()) {

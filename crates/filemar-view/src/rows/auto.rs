@@ -9,6 +9,7 @@ use super::details;
 use super::header::{header_label, sort_key};
 use crate::view_host::ItemIcons;
 use filemar_core::settings::Column;
+use filemar_fs::time::Timestamp;
 use filemar_ui_base::format;
 use filemar_ui_base::text::{Painter, Size};
 use filemar_ui_base::theme::metrics as m;
@@ -74,7 +75,7 @@ impl RowsCx<'_, '_> {
         trash.hash(&mut h);
         // The date format and the language (a sample date and the headers in the current one).
         let mut sample = String::new();
-        format::date(filemar_fs::listing::unix_now(), &mut sample);
+        format::date(Some(Timestamp::now()), &mut sample);
         sample.hash(&mut h);
         for c in AUTO {
             header_label(c, trash).hash(&mut h);
@@ -92,12 +93,12 @@ impl RowsCx<'_, '_> {
         let mut pending = false;
         let mut widths = Vec::with_capacity(AUTO.len());
         let dates = {
-            let now = filemar_fs::listing::unix_now();
-            let day = 86_400;
+            let now = Timestamp::now();
+            let day = Duration::from_secs(86_400);
             let mut widest: f32 = 0.0;
             // Today, yesterday, this week (relative dates) and a day in every month (month names).
             for back in [0, 1, 3].into_iter().chain((1..=13).map(|k| k * 31)) {
-                format::date(now - back * day, &mut text);
+                format::date(now.checked_sub(back * day), &mut text);
                 widest = widest.max(measure(&text));
             }
             widest

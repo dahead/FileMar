@@ -11,6 +11,7 @@ use crate::model::Action;
 use crate::model::{GROUND, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X};
 use crate::theme as tp;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::time::Timestamp;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use filemar_ui_base::text::{Painter, Size};
@@ -120,7 +121,7 @@ impl Stage<'_> {
 }
 
 /// Date `t` as shown.
-fn date(t: i64) -> String {
+fn date(t: Option<Timestamp>) -> String {
     let mut date = String::new();
     filemar_ui_base::format::date(t, &mut date);
     date

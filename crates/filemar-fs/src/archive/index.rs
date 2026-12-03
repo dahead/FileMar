@@ -5,6 +5,7 @@ use super::path::normalize;
 use super::tar;
 use crate::listing::{ATTR_DIRECTORY, ItemMeta, Listing};
 use crate::path::ArchiveFormat;
+use crate::time::Timestamp;
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::{self, BufReader, Read};
@@ -111,7 +112,7 @@ fn zip_entries(archive: &Path) -> io::Result<Vec<ArchiveEntry>> {
         if path.is_empty() || file.enclosed_name().is_none() {
             continue;
         }
-        let modified = file.last_modified().map_or(0, |t| dos_to_unix(&t));
+        let modified = file.last_modified().and_then(|t| dos_time(&t));
         let executable = file.unix_mode().is_some_and(|mode| mode & 0o111 != 0) && !file.is_dir();
         if file.unix_mode().is_some_and(|mode| mode & 0o170000 == 0o120000) {
             links.push(entries.len());
@@ -143,10 +144,11 @@ fn zip_entries(archive: &Path) -> io::Result<Vec<ArchiveEntry>> {
 /// The longest link target read from a ZIP (`PATH_MAX`).
 const MAX_LINK_TARGET: u64 = 4096;
 
-fn dos_to_unix(t: &zip::DateTime) -> i64 {
+/// The instant of a ZIP entry's DOS time, which is local time.
+fn dos_time(t: &zip::DateTime) -> Option<Timestamp> {
     use chrono::{Local, NaiveDate, TimeZone};
     NaiveDate::from_ymd_opt(t.year().into(), t.month().into(), t.day().into())
         .and_then(|d| d.and_hms_opt(t.hour().into(), t.minute().into(), t.second().into()))
         .and_then(|dt| Local.from_local_datetime(&dt).earliest())
-        .map_or(0, |dt| dt.timestamp())
+        .and_then(|dt| Timestamp::from_unix(dt.timestamp()))
 }

@@ -8,6 +8,7 @@ use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
 use filemar_fs::path::{PlaceKind, Rules};
+use filemar_fs::time::Timestamp;
 use rayon::prelude::*;
 use rustix::fd::{AsFd, OwnedFd};
 use rustix::fs::{AtFlags, CWD, FileType, Mode, OFlags, RawDir, StatxFlags, openat, statx};
@@ -285,17 +286,17 @@ fn stat_into(dir: &OwnedFd, name: &CStr, meta: &mut ItemMeta) -> bool {
     if st.stx_mode as u32 & 0o222 == 0 {
         meta.attrs |= ATTR_READONLY;
     }
-    meta.modified = st.stx_mtime.tv_sec;
+    meta.modified = Timestamp::from_unix(st.stx_mtime.tv_sec);
     let filled = StatxFlags::from_bits_retain(st.stx_mask);
     // File systems without a birth time (ext3, tmpfs on old kernels, many network mounts) leave Created empty.
     if filled.contains(StatxFlags::BTIME) {
-        meta.created = st.stx_btime.tv_sec;
+        meta.created = Timestamp::from_unix(st.stx_btime.tv_sec);
     }
     if filled.contains(StatxFlags::ATIME) {
-        meta.accessed = st.stx_atime.tv_sec;
+        meta.accessed = Timestamp::from_unix(st.stx_atime.tv_sec);
     }
     if filled.contains(StatxFlags::CTIME) {
-        meta.changed = st.stx_ctime.tv_sec;
+        meta.changed = Timestamp::from_unix(st.stx_ctime.tv_sec);
     }
     true
 }

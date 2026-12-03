@@ -9,6 +9,7 @@ use crate::login::Problem;
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::ItemMeta;
 use filemar_fs::server::{Protocol, RemoteFs, RemoteMeta, RemoteWriter, Server};
+use filemar_fs::time::Timestamp;
 use std::io::{self, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::{Arc, Mutex};
@@ -246,8 +247,10 @@ impl RemoteFs for FtpFs {
         self.with(|s| s.rmdir(path))
     }
 
-    fn set_modified(&self, path: &str, secs: i64) -> io::Result<()> {
-        let Some(time) = chrono::DateTime::from_timestamp(secs, 0) else { return Ok(()) };
+    fn set_modified(&self, path: &str, time: Timestamp) -> io::Result<()> {
+        let Some(time) = chrono::DateTime::from_timestamp(time.unix(), 0) else {
+            return Err(io::ErrorKind::InvalidInput.into());
+        };
         // MFMT (draft-somers-ftp-mfxx), widely supported; ignored where not.
         let command = format!("MFMT {} {path}", time.format("%Y%m%d%H%M%S"));
         let _ = self.with(|s| s.custom_command(command, &[Status::File]));

@@ -8,7 +8,7 @@ use super::pool::Pool;
 use super::worker::{self, Job, Output, Request};
 use filemar_core::folder_colors::Rgb;
 use filemar_platform::PlaceIcon;
-use filemar_view::icon::{ItemAt, LocalItem};
+use filemar_view::icon::{ItemAt, LocalItem, ThumbStamp};
 use futures::StreamExt as _;
 use gpui::{App, EntityId, Global, Window};
 use std::collections::HashMap;
@@ -152,7 +152,7 @@ impl Icons {
 
     /// The thumbnail of a file as it is now: `stamp` is its modification time and size, so a file that was
     /// overwritten gets a new picture (the old one ages out of the cache).
-    pub(crate) fn thumbnail(&mut self, item: LocalItem, stamp: (i64, u64), px: u32, generation: u64) -> Option<Icon> {
+    pub(crate) fn thumbnail(&mut self, item: LocalItem, stamp: ThumbStamp, px: u32, generation: u64) -> Option<Icon> {
         let key = hash_key(KIND_THUMB, |h| (item.at(), stamp, px).hash(h));
         self.lookup(key, generation, || Job::Thumb { path: item.path(), px })
     }

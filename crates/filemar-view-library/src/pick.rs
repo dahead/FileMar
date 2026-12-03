@@ -10,6 +10,7 @@ use super::Library;
 use super::Spot;
 use crate::theme as ts;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::time::Timestamp;
 use filemar_ui_base::format::size_human;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::theme::metrics as m;
@@ -215,7 +216,7 @@ impl Library {
                         let it = vcx.core.listing().item(item);
                         (it.size, it.modified)
                     }
-                    None => self.deep_of(vcx, spot).zip(self.shelf(vcx, spot.shelf())).map_or((0, 0), |(d, r)| {
+                    None => self.deep_of(vcx, spot).zip(self.shelf(vcx, spot.shelf())).map_or((0, None), |(d, r)| {
                         let it = r.shelf().listing.item(d.1);
                         (it.size, it.modified)
                     }),
@@ -225,10 +226,8 @@ impl Library {
                     text.push_str("  ·  ");
                     text.push_str(&buf);
                 }
-                if modified != 0 {
-                    buf.clear();
-                    let now = filemar_fs::listing::unix_secs(std::time::SystemTime::now());
-                    vcx.date_format().write(modified, now, &mut buf);
+                if modified.is_some() {
+                    vcx.date_format().write(modified, Timestamp::now(), &mut buf);
                     text.push_str("  ·  ");
                     text.push_str(&buf);
                 }

@@ -2,6 +2,7 @@
 
 pub use filemar_core::cloud::{CloudId, CloudProvider};
 use filemar_fs::path::LocalPath;
+use filemar_fs::time::Timestamp;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::PathBuf;
@@ -337,8 +338,8 @@ pub struct TrashEntry {
     pub original: PathBuf,
     /// Its content inside the trash (open, preview, copy out).
     pub real: filemar_fs::path::LocalPath,
-    /// When it was deleted, Unix seconds.
-    pub deleted: i64,
+    /// When it was deleted.
+    pub deleted: Option<Timestamp>,
     /// Bytes of a file (0 for folders).
     pub size: u64,
     pub is_dir: bool,

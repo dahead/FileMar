@@ -13,6 +13,7 @@ pub mod path;
 pub mod rename;
 pub mod search;
 pub mod server;
+pub mod time;
 pub mod transfer;
 pub mod tree;
 pub mod usage;

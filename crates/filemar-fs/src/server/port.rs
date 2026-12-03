@@ -2,6 +2,7 @@
 
 use crate::listing::ItemMeta;
 use crate::path::Server;
+use crate::time::Timestamp;
 use std::io::{self, Read, Write};
 use std::sync::Arc;
 
@@ -80,8 +81,9 @@ pub trait RemoteFs: Send + Sync {
     /// Removes the empty folder `path`.
     fn remove_dir(&self, path: &str) -> io::Result<()>;
 
-    /// Sets the modification time (seconds since 1970). Best effort: servers without it ignore it.
-    fn set_modified(&self, _path: &str, _secs: i64) -> io::Result<()> {
+    /// Sets the modification time. Best effort: servers without it ignore it; a time the protocol cannot carry is
+    /// an error.
+    fn set_modified(&self, _path: &str, _time: Timestamp) -> io::Result<()> {
         Ok(())
     }
 
@@ -94,9 +96,4 @@ pub trait RemoteFs: Send + Sync {
 /// Hands out the connection of a server (connected on first use, shared by every tab and job).
 pub trait RemoteHub: Send + Sync {
     fn connect(&self, server: &Server) -> io::Result<Arc<dyn RemoteFs>>;
-}
-
-/// Seconds since 1970 of a server time, 0 when unknown (the listing's convention).
-pub fn secs(t: Option<u64>) -> i64 {
-    t.map_or(0, |t| t.min(i64::MAX as u64) as i64)
 }

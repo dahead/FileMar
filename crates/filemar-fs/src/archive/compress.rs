@@ -10,9 +10,9 @@ use super::meter::Meter;
 use super::source::Source;
 use super::walk::{Item, Skipped, Walk};
 use crate::control::Control;
-use crate::listing::unix_secs;
 use crate::path::ArchiveFormat;
 use crate::path::split_name;
+use crate::time::Timestamp;
 use crate::transfer::totals;
 use crate::transfer::{OpError, OpOutcome, Phase, Progress};
 use crate::vfs::Files;
@@ -114,7 +114,7 @@ fn write_zip(walk: &Walk, file: File, level: u32) -> io::Result<()> {
     .large_file(true);
     walk.each(|item| {
         let (Item::Dir(_, meta) | Item::File(_, _, _, meta) | Item::Link(_, _, meta)) = &item;
-        let options = base.last_modified_time(unix_to_dos(meta.modified().map_or(0, unix_secs)));
+        let options = base.last_modified_time(to_dos(meta.modified().ok().and_then(Timestamp::from_system)));
         match item {
             Item::Dir(name, _) => zip.add_directory(format!("{name}/"), options).map_err(io::Error::other),
             Item::File(file, path, name, meta) => {
@@ -145,11 +145,10 @@ fn write_zip(walk: &Walk, file: File, level: u32) -> io::Result<()> {
     zip.finish().map_err(io::Error::other)?.flush()
 }
 
-fn unix_to_dos(secs: i64) -> zip::DateTime {
-    use chrono::{Datelike, Local, TimeZone, Timelike};
-    Local
-        .timestamp_opt(secs, 0)
-        .single()
+/// The DOS time ZIP stores (local time, 1980–2107); the earliest one for an unknown time.
+fn to_dos(time: Option<Timestamp>) -> zip::DateTime {
+    use chrono::{Datelike, Timelike};
+    time.and_then(Timestamp::local)
         .and_then(|t| {
             zip::DateTime::from_date_and_time(
                 t.year().clamp(1980, 2107) as u16,

@@ -5,6 +5,7 @@
 //! removes the link and restores the duplicate from the trash; doing it again ([`link`], redo) checks the same.
 
 use crate::control::Control;
+use crate::time::Timestamp;
 use crate::transfer::{OpError, Progress, Trash};
 use crate::vfs::Files;
 use filemar_i18n::t;
@@ -18,8 +19,8 @@ pub struct LinkPair {
     pub duplicate: PathBuf,
     pub kept: PathBuf,
     pub size: u64,
-    /// Last modified of the duplicate and of the kept file, seconds since 1970.
-    pub modified: [i64; 2],
+    /// Last modified of the duplicate and of the kept file.
+    pub modified: [Option<Timestamp>; 2],
 }
 
 /// Replaces each pair's duplicate with a hard link to its kept file; returns the pairs done and the errors. A
@@ -66,7 +67,7 @@ pub fn unlink(pairs: &[LinkPair], files: &dyn Files, trash: &dyn Trash) -> (Vec<
 
 /// `Ok(false)`: the duplicate already is a name of the kept file.
 fn link_one(pair: &LinkPair, files: &dyn Files, trash: &dyn Trash) -> Result<bool, LinkError> {
-    let as_compared = |path: &Path, modified: i64| {
+    let as_compared = |path: &Path, modified: Option<Timestamp>| {
         fs::symlink_metadata(path).is_ok_and(|m| {
             m.is_file() && m.len() == pair.size && crate::listing::meta_from_std(&m).modified == modified
         })

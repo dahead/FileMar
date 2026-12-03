@@ -73,7 +73,7 @@ impl Timeline {
         let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
         r.by_pos.extend(by_pos.iter().map(|&i| {
             let it = vcx.core.listing().item(i);
-            !it.is_dir() && it.modified >= since
+            !it.is_dir() && it.modified.is_some_and(|m| m.unix() >= since)
         }));
         r.towers.clear();
         r.towers.extend(self.sky.towers().iter().map(|t| r.by_pos[t.positions()].contains(&true)));

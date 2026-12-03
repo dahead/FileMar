@@ -1,8 +1,11 @@
 //! An icon as the views paint it ([`Icon`]), and where an item lies, borrowed from its list ([`ItemAt`],
 //! [`LocalItem`]): the icon cache's key is hashed from the pieces, and the item's path is built only when its icon or
-//! thumbnail is not cached yet and has to be asked for.
+//! thumbnail is not cached yet and has to be asked for. A thumbnail's key also holds what the file was like
+//! ([`ThumbStamp`]).
 
+use filemar_fs::listing::FileItem;
 use filemar_fs::path::LocalPath;
+use filemar_fs::time::Timestamp;
 use gpui::RenderImage;
 use std::ffi::OsStr;
 use std::hash::{Hash, Hasher};
@@ -16,6 +19,19 @@ pub struct Icon {
     /// Size in pixels.
     pub width: u32,
     pub height: u32,
+}
+
+/// What a thumbnail is made from: the file's last write time and size, so a file that changed gets a new one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ThumbStamp {
+    modified: Option<Timestamp>,
+    size: u64,
+}
+
+impl ThumbStamp {
+    pub fn of(item: &FileItem) -> ThumbStamp {
+        ThumbStamp { modified: item.modified, size: item.size }
+    }
 }
 
 #[derive(Clone, Copy)]

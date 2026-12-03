@@ -8,6 +8,7 @@ use super::render::{self, AT, HIDDEN, OLD, ObjDraw, RECENT, STACK, Scene, TAGGED
 use super::{Overlay, Plat, Stage};
 use crate::model::TILE_PX;
 use crate::theme as tp;
+use filemar_fs::time::Timestamp;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
 use filemar_view::core::ItemRef;
@@ -218,7 +219,7 @@ impl Stage<'_> {
             if o.hidden {
                 look |= HIDDEN;
             }
-            let age = today - it.modified;
+            let age = today - it.modified.map_or(0, Timestamp::unix);
             if (0..tp::RECENT_SECS).contains(&age) {
                 look |= RECENT;
             } else if age > tp::OLD_SECS {

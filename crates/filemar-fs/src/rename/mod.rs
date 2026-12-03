@@ -8,6 +8,7 @@ pub use execute::{RenameError, RenameResult, execute, rename_one};
 
 use crate::path::PathCase;
 use crate::path::{NameRules, split_name};
+use crate::time::Timestamp;
 use regex::{NoExpand, Regex, RegexBuilder};
 use std::collections::HashMap;
 
@@ -68,8 +69,8 @@ impl Default for RenameOptions {
 pub struct RenameSource {
     pub name: String,
     pub is_dir: bool,
-    /// Last write time, Unix seconds (0 = unknown).
-    pub modified: i64,
+    /// Last write time.
+    pub modified: Option<Timestamp>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -117,8 +118,8 @@ pub struct FolderContext<'a> {
     pub case: PathCase,
     /// Does a name exist in the folder? (Sources are excluded by the caller's check order.)
     pub exists: &'a dyn Fn(&str) -> bool,
-    /// Local dates (the date part of the chosen date format, safe in file names): of a Unix time, and of today.
-    pub date: &'a dyn Fn(i64) -> String,
+    /// Local dates (the date part of the chosen date format, safe in file names): of a time, and of today.
+    pub date: &'a dyn Fn(Timestamp) -> String,
     pub today: String,
 }
 
@@ -185,7 +186,7 @@ fn new_name(src: &RenameSource, index: usize, o: &RenameOptions, re: Option<&Reg
     }
     if o.scope != Scope::ExtensionOnly && !o.pattern.is_empty() && !o.pattern.eq_ignore_ascii_case("{name}") {
         let counter = o.start.saturating_add(index as u32);
-        let date = if src.modified != 0 { (ctx.date)(src.modified) } else { String::new() };
+        let date = src.modified.map(ctx.date).unwrap_or_default();
         let expanded = pattern::expand(&o.pattern, &stem, counter, o.digits.clamp(1, 10), &date, &ctx.today);
         // An empty token ({date} of an item without a date) must not leave "name .ext".
         stem = expanded.trim().to_owned();

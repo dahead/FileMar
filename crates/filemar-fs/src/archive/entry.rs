@@ -1,5 +1,7 @@
 //! One entry of an archive's table of contents, a plain value.
 
+use crate::time::Timestamp;
+
 /// What a link entry of an archive (tar, or a ZIP made with links) points to, as the archive says it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Link {
@@ -15,8 +17,8 @@ pub struct ArchiveEntry {
     pub path: String,
     pub is_dir: bool,
     pub size: u64,
-    /// Unix seconds (ZIP stores local time).
-    pub modified: i64,
+    /// Last modified (ZIP stores local time); `None` where the archive has no time.
+    pub modified: Option<Timestamp>,
     /// Index in the archive; `None` for folders that only exist implicitly through their contents.
     pub index: Option<usize>,
     /// The archive marks the file as executable (Unix mode bits).

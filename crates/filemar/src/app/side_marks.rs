@@ -3,6 +3,7 @@
 
 use crate::sidebar::{CloudTag, Row};
 use filemar_core::cloud::CloudProvider;
+use filemar_fs::time::Timestamp;
 use filemar_i18n::t;
 use filemar_ui_base::theme::Palette;
 use gpui::{AnyElement, IntoElement, ParentElement as _, Styled as _, div, px};
@@ -62,8 +63,8 @@ pub(super) fn cloud_tip(tip: &mut String, tag: &CloudTag, dim: bool) {
                     Some(run) => {
                         let mut when = String::new();
                         filemar_ui_base::format::date_format().write(
-                            run.at,
-                            filemar_fs::listing::unix_now(),
+                            Timestamp::from_unix(run.at),
+                            Timestamp::now(),
                             &mut when,
                         );
                         let line = if run.ok {

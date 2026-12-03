@@ -6,6 +6,7 @@
 use super::entry::{Entry, EntryKind};
 use crate::control::{Cancelled, Control};
 use crate::path::PathCase;
+use crate::time::Timestamp;
 use crate::vfs::{FileIdentity, Files, remove_entry};
 use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};
@@ -71,8 +72,8 @@ pub trait Vfs: Send + Sync {
     /// Removes a file, a link (as a link) or an empty folder.
     fn remove(&self, path: &Path, kind: EntryKind) -> io::Result<()>;
 
-    /// Sets the modification time (seconds since 1970; 0 or less: nothing). Best effort.
-    fn set_modified(&self, path: &Path, secs: i64);
+    /// Sets the modification time. Best effort.
+    fn set_modified(&self, path: &Path, time: Timestamp);
 
     /// The item `name` in the folder `dir`.
     fn join(&self, dir: &Path, name: &OsStr) -> PathBuf;
@@ -189,10 +190,8 @@ impl Vfs for LocalFs {
         }
     }
 
-    fn set_modified(&self, path: &Path, secs: i64) {
-        if secs > 0 {
-            let _ = filetime::set_file_mtime(path, filetime::FileTime::from_unix_time(secs, 0));
-        }
+    fn set_modified(&self, path: &Path, time: Timestamp) {
+        let _ = filetime::set_file_mtime(path, filetime::FileTime::from_unix_time(time.unix(), 0));
     }
 
     fn join(&self, dir: &Path, name: &OsStr) -> PathBuf {

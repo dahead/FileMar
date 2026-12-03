@@ -5,6 +5,7 @@
 use chrono::TimeZone;
 use filemar_fs::listing::SortKey;
 use filemar_fs::listing::{ItemIx, Listing};
+use filemar_fs::time::Timestamp;
 
 /// A sort group, as a signpost names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -54,7 +55,8 @@ impl Signer {
         Signer { key, years }
     }
 
-    fn year(&self, t: i64) -> Sign {
+    fn year(&self, t: Option<Timestamp>) -> Sign {
+        let t = t.map_or(0, Timestamp::unix);
         match self.years.partition_point(|&s| s <= t) {
             0 => Sign::NoDate,
             k => Sign::Year(FIRST_YEAR + k as i32 - 1),

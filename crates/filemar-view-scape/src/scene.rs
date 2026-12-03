@@ -9,6 +9,7 @@ use crate::model::Vec3;
 use crate::model::{Owner, RootEntries, RootEntry};
 use crate::theme as sm;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::time::Timestamp;
 use filemar_fs::tree::Node;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_view::core::ListCore;
@@ -38,7 +39,7 @@ impl RootEntries for Shown<'_, '_> {
         let hidden = if it.is_hidden() { Node::HIDDEN } else { 0 };
         let flags = hidden | if it.is_link() { Node::LINK } else { 0 };
         let name = self.list.core.listing().name(i);
-        RootEntry { name, size, modified: it.modified, folder: it.is_dir(), flags }
+        RootEntry { name, size, modified: it.modified.map_or(0, Timestamp::unix), folder: it.is_dir(), flags }
     }
 }
 
