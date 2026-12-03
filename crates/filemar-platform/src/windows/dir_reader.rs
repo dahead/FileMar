@@ -168,7 +168,7 @@ impl DirReader for WindowsDirReader {
                         created: file_time(read_i64(buf, at + CREATION_TIME)),
                         accessed: file_time(read_i64(buf, at + LAST_ACCESS_TIME)),
                         changed: file_time(read_i64(buf, at + CHANGE_TIME)),
-                        allocated: if is_dir { 0 } else { read_i64(buf, at + ALLOCATION_SIZE) as u64 },
+                        allocated: (!is_dir).then(|| read_i64(buf, at + ALLOCATION_SIZE) as u64),
                         // The directory listing has no link count: hard links count once per name (as in
                         // Explorer).
                         hard_link_id: None,
@@ -204,7 +204,7 @@ impl DirReader for WindowsDirReader {
                     created: file_time(m.creation_time() as i64),
                     accessed: file_time(m.last_access_time() as i64),
                     changed: change_time(&dir.join(name)),
-                    allocated: if is_dir { 0 } else { allocation_size(&dir.join(name)) },
+                    allocated: if is_dir { None } else { allocation_size(&dir.join(name)) },
                     hard_link_id: None,
                 }
             });
@@ -286,11 +286,11 @@ fn change_time(path: &Path) -> Option<Timestamp> {
     if ok.is_ok() { file_time(info.ChangeTime) } else { None }
 }
 
-/// `AllocationSize` of one file (not in std's metadata), 0 when unknown: only for the few entries a watcher reports
-/// or Properties shows.
-fn allocation_size(path: &Path) -> u64 {
+/// `AllocationSize` of one file (not in std's metadata), where it can be read: only for the few entries a watcher
+/// reports or Properties shows.
+fn allocation_size(path: &Path) -> Option<u64> {
     let flags = FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0;
-    let Ok(handle) = open(path, FILE_READ_ATTRIBUTES.0, flags) else { return 0 };
+    let handle = open(path, FILE_READ_ATTRIBUTES.0, flags).ok()?;
     let mut info = FILE_STANDARD_INFO::default();
     let ok = unsafe {
         GetFileInformationByHandleEx(
@@ -300,5 +300,5 @@ fn allocation_size(path: &Path) -> u64 {
             size_of::<FILE_STANDARD_INFO>() as u32,
         )
     };
-    if ok.is_ok() { u64::try_from(info.AllocationSize).unwrap_or(0) } else { 0 }
+    ok.ok().and_then(|()| u64::try_from(info.AllocationSize).ok())
 }

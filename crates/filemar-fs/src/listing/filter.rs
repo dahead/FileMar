@@ -67,12 +67,12 @@ fn char_len(b: u8) -> usize {
 /// character, also a multi-byte one.
 pub(crate) fn wildcard_match(pattern: &[u8], text: &[u8]) -> bool {
     let (mut p, mut t) = (0, 0);
-    let (mut star, mut mark) = (usize::MAX, 0);
+    // The last `*` passed and the text position it matched up to: where a mismatch goes back to.
+    let mut back: Option<(usize, usize)> = None;
     while t < text.len() {
         // `*` first: a name may contain `*` itself (legal on Linux), which must not end the wildcard.
         if p < pattern.len() && pattern[p] == b'*' {
-            star = p;
-            mark = t;
+            back = Some((p, t));
             p += 1;
         } else if p < pattern.len() && pattern[p] == b'?' {
             p += 1;
@@ -80,9 +80,10 @@ pub(crate) fn wildcard_match(pattern: &[u8], text: &[u8]) -> bool {
         } else if p < pattern.len() && pattern[p] == text[t] {
             p += 1;
             t += 1;
-        } else if star != usize::MAX {
+        } else if let Some((star, mark)) = back {
+            let mark = mark + char_len(text[mark]);
+            back = Some((star, mark));
             p = star + 1;
-            mark += char_len(text[mark]);
             t = mark;
         } else {
             return false;

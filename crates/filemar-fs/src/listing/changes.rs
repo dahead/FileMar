@@ -35,7 +35,9 @@ impl Applied {
 pub struct NameIndex {
     /// Keys are already hashes ([`name_hash`]); a collision falls back to a linear search.
     map: HashMap<u64, ItemIx, BuildHasherDefault<PassThrough>>,
-    built_for: usize,
+    /// The length of the listing the index was built for or last kept up to date with; `None` before the first
+    /// build.
+    built_for: Option<usize>,
 }
 
 impl NameIndex {
@@ -47,12 +49,12 @@ impl NameIndex {
                 self.map.entry(name_hash(l.os_name(i))).or_insert(i);
             }
         }
-        self.built_for = l.len();
+        self.built_for = Some(l.len());
     }
 
     /// The live item named `name` (builds the index on first use).
     pub fn lookup(&mut self, l: &Listing, name: &OsStr) -> Option<ItemIx> {
-        if self.built_for != l.len() {
+        if self.built_for != Some(l.len()) {
             self.build(l);
         }
         self.find(l, name)
@@ -61,7 +63,7 @@ impl NameIndex {
     /// The live item whose name hashes to `hash` ([`name_hash`]; builds the index on first use). A name that
     /// shares its hash with another one may not be found.
     pub fn lookup_hash(&mut self, l: &Listing, hash: u64) -> Option<ItemIx> {
-        if self.built_for != l.len() {
+        if self.built_for != Some(l.len()) {
             self.build(l);
         }
         let i = self.map.get(&hash).copied()?;
@@ -89,7 +91,7 @@ pub fn apply(
     index: &mut NameIndex,
     changes: &[Change],
 ) -> Applied {
-    if index.built_for == 0 || index.built_for > l.len() {
+    if index.built_for.is_none_or(|n| n > l.len()) {
         index.build(l);
     }
     let mut applied = Applied::default();
@@ -118,7 +120,7 @@ pub fn apply(
             (None, None) => {}
         }
     }
-    index.built_for = l.len();
+    index.built_for = Some(l.len());
     // Updated items may move (size, date, folder ↔ file): take them out and merge them back in.
     let mut out: Vec<ItemIx> = applied.removed.iter().chain(&applied.updated).copied().collect();
     if !out.is_empty() {

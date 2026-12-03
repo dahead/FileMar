@@ -32,8 +32,7 @@ pub(super) fn summary(dialog: &Properties, p: &Palette, cx: &App) -> Div {
             counted.folders += 1;
         } else {
             counted.files += 1;
-            counted.bytes += meta.size;
-            counted.allocated += meta.allocated;
+            counted.add_bytes(meta);
         }
     }
     let nfolders = counted.folders;
@@ -67,11 +66,10 @@ pub(super) fn item(dialog: &Properties, index: usize, p: &Palette, cx: &App) -> 
         grid = space_rows(grid, page.and_then(|p| p.space), selection, p, cx);
         return dates(grid, &meta, selection, p, cx);
     }
-    let counted = if dir {
-        FolderSize::default()
-    } else {
-        FolderSize { bytes: meta.size, allocated: meta.allocated, ..FolderSize::default() }
-    };
+    let mut counted = FolderSize::default();
+    if !dir {
+        counted.add_bytes(&meta);
+    }
     let contents = if dir { page.and_then(|p| p.contents) } else { Some((FolderSize::default(), true)) };
     // A folder on a server is not walked for its total (see the summary).
     if !(dir && filemar_fs::server::is_remote(items.path(index))) {
@@ -106,22 +104,17 @@ fn size_rows(
 ) -> Div {
     let sel = |id: &'static str, text: String| selectable::label(selection, id, text, p, cx);
     let (size, done) = contents.unwrap_or_default();
-    let total = FolderSize {
-        bytes: counted.bytes + size.bytes,
-        allocated: counted.allocated + size.allocated,
-        files: counted.files + size.files,
-        folders: counted.folders + size.folders,
-    };
+    let total = counted + size;
     let mut buf = String::new();
     size_text(total.bytes, &mut buf);
     if !done {
         buf.push_str(t("props.counting_suffix"));
     }
     let mut grid = grid.child(row(t("common.size"), sel("size", buf), p));
-    // Only where the drive told it (0: unknown, or nothing stored here yet, like a cloud placeholder).
-    if total.allocated > 0 {
+    // Only where the drive told it for every file.
+    if let Some(allocated) = total.allocated {
         let mut buf = String::new();
-        size_text(total.allocated, &mut buf);
+        size_text(allocated, &mut buf);
         if !done {
             buf.push_str(t("props.counting_suffix"));
         }

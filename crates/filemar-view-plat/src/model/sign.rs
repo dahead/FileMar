@@ -4,7 +4,7 @@
 
 use chrono::TimeZone;
 use filemar_fs::listing::SortKey;
-use filemar_fs::listing::{ExtId, ItemIx, Listing};
+use filemar_fs::listing::{ExtId, ItemIx, Listing, SizeGroup};
 use filemar_fs::time::Timestamp;
 
 /// A sort group, as a signpost names it.
@@ -25,8 +25,8 @@ pub(crate) enum Sign {
     NoDate,
     /// The listing's extension (`None`: files without one).
     Ext(Option<ExtId>),
-    /// The size class: an index of [`filemar_fs::listing::SIZE_GROUPS`].
-    Size(u8),
+    /// The size class.
+    Size(SizeGroup),
 }
 
 /// The first and the last year told apart.
@@ -80,7 +80,7 @@ impl Signer {
             SortKey::Changed => self.year(l.changed(i)),
             SortKey::Type | SortKey::Size if it.is_dir() => Sign::Folders,
             SortKey::Type => Sign::Ext(it.ext_id),
-            SortKey::Size => Sign::Size(filemar_fs::listing::size_group(it.size) as u8),
+            SortKey::Size => Sign::Size(SizeGroup::of(it.size)),
             SortKey::Compare | SortKey::Tags => Sign::None,
         }
     }

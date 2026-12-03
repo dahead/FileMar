@@ -7,6 +7,7 @@ mod extensions;
 mod file_type;
 mod filter;
 mod group;
+mod group_ranges;
 mod ix;
 mod natural;
 mod shown;
@@ -20,11 +21,11 @@ mod items;
 pub use attrs::{Attr, Attrs, CloudState, ItemKind};
 pub use changes::{Applied, Change, NameIndex, apply as apply_changes, name_hash};
 pub use filter::{Age, ExtCount, Filter, Kind, MinSize, NamePatterns, QuickFilter, TextFilter, top_extensions};
-pub use group::{GroupBy, GroupHead, GroupLabel, SIZE_GROUPS, group_tagged, size_group};
+pub use group::{GroupBy, GroupHead, GroupLabel, group_tagged};
+pub use group_ranges::{DateGroup, SizeGroup};
 pub use items::{FileItem, HardLinkId, ItemMeta, Listing};
 pub use sort::{
     FolderPlacement, SortDirection, SortKey, SortOrder, merge_sorted, natural_cmp, sort_indices, sort_indices_ranked,
-    tag_rank,
 };
 
 mod datetime;

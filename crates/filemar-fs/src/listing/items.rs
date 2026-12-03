@@ -97,9 +97,9 @@ pub struct ItemMeta {
     /// Last access and last metadata change (Linux `ctime`, Windows `ChangeTime`).
     pub accessed: Option<Timestamp>,
     pub changed: Option<Timestamp>,
-    /// Bytes the item takes on its drive (whole blocks; less for a sparse, compressed or cloud file); 0 = unknown.
-    /// Not kept in a [`Listing`]: folder sizes read it while they walk.
-    pub allocated: u64,
+    /// Bytes the item takes on its drive (whole blocks; less for a sparse, compressed or cloud file), where the reader
+    /// knows it. Not kept in a [`Listing`]: folder sizes read it while they walk.
+    pub allocated: Option<u64>,
     /// Set for a file with several names (hard links); `None` for a single name or where it is unknown. Not kept
     /// in a [`Listing`].
     pub hard_link_id: Option<HardLinkId>,

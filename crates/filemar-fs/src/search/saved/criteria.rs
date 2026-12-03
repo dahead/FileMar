@@ -1,7 +1,7 @@
 //! The criteria of a saved search, compiled once per run, and the run itself: a walk below the folder that checks
 //! every entry against the criteria, then (with a content text) the full-text search of the files that passed.
 
-use super::definition::{Modified, Period, SavedSearch};
+use super::definition::{Modified, Period, SavedSearch, SizeLimit};
 use crate::control::Control;
 use crate::listing::DirReader;
 use crate::listing::ItemMeta;
@@ -26,28 +26,56 @@ pub struct Hit<'a> {
 pub(crate) struct Criteria {
     name: Option<TextFilter>,
     extensions: Vec<String>,
-    min_size: u64,
-    max_size: u64,
-    /// Any size limit set: folders (whose size is not known while walking) do not match.
-    sized: bool,
-    /// Modification time range: from (included) … until (excluded).
+    /// The file sizes that match; with one set, folders (whose size is not known while walking) do not match.
+    size: Option<SizeRange>,
+    modified: TimeRange,
+    kind: Kind,
+}
+
+/// File sizes from `min` up to `max`, both included.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct SizeRange {
+    min: u64,
+    /// `None`: no upper limit.
+    max: Option<u64>,
+}
+
+impl SizeRange {
+    /// The range between the limits, `None` without either.
+    fn between(min: Option<SizeLimit>, max: Option<SizeLimit>) -> Option<Self> {
+        if min.is_none() && max.is_none() {
+            return None;
+        }
+        Some(SizeRange { min: min.map_or(0, SizeLimit::bytes), max: max.map(SizeLimit::bytes) })
+    }
+
+    fn contains(self, size: u64) -> bool {
+        size >= self.min && self.max.is_none_or(|max| size <= max)
+    }
+}
+
+/// Times from `since` (included) until `until` (excluded); a limit left out is no limit.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct TimeRange {
     since: Option<Timestamp>,
     until: Option<Timestamp>,
-    kind: Kind,
+}
+
+impl TimeRange {
+    /// Whether `time` lies in the range; an unknown time is older than any limit.
+    fn contains(self, time: Option<Timestamp>) -> bool {
+        self.since.is_none_or(|s| time.is_some_and(|t| t >= s)) && self.until.is_none_or(|u| time.is_none_or(|t| t < u))
+    }
 }
 
 impl Criteria {
     /// Compiles `search`'s criteria; relative date ranges count back from `now`.
     pub(super) fn new(search: &SavedSearch, now: DateTime<Local>) -> Self {
-        let (since, until) = date_range(&search.modified, now);
         Self {
             name: TextFilter::new(&search.name_pattern),
             extensions: super::definition::parse_extensions(&search.extensions),
-            min_size: search.min_size.map_or(0, |s| s.bytes()),
-            max_size: search.max_size.map_or(u64::MAX, |s| s.bytes()),
-            sized: search.min_size.is_some() || search.max_size.is_some(),
-            since,
-            until,
+            size: SizeRange::between(search.min_size, search.max_size),
+            modified: date_range(&search.modified, now),
             kind: search.kind,
         }
     }
@@ -60,16 +88,13 @@ impl Criteria {
             Kind::Folders if !dir => return false,
             _ => {}
         }
-        if dir && (self.sized || !self.extensions.is_empty()) {
+        if dir && (self.size.is_some() || !self.extensions.is_empty()) {
             return false;
         }
-        if !dir && (meta.size < self.min_size || meta.size > self.max_size) {
+        if !dir && self.size.is_some_and(|range| !range.contains(meta.size)) {
             return false;
         }
-        // An unknown time is older than any limit.
-        if self.since.is_some_and(|s| meta.modified.is_none_or(|m| m < s))
-            || self.until.is_some_and(|u| meta.modified.is_some_and(|m| m >= u))
-        {
+        if !self.modified.contains(meta.modified) {
             return false;
         }
         if self.name.is_none() && self.extensions.is_empty() {
@@ -96,9 +121,8 @@ pub fn parse_date(text: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(text, "%Y-%m-%d").or_else(|_| NaiveDate::parse_from_str(text, "%d.%m.%Y")).ok()
 }
 
-/// The modification time range of `modified` (from included, until excluded); a limit before the earliest time
-/// chrono knows is no limit.
-fn date_range(modified: &Modified, now: DateTime<Local>) -> (Option<Timestamp>, Option<Timestamp>) {
+/// The modification time range of `modified`; a limit before the earliest time chrono knows is no limit.
+fn date_range(modified: &Modified, now: DateTime<Local>) -> TimeRange {
     let back = |count: u32, unit: Period| -> Option<Timestamp> {
         let earlier = match unit {
             Period::Days => now.checked_sub_signed(chrono::TimeDelta::days(count.into())),
@@ -109,14 +133,13 @@ fn date_range(modified: &Modified, now: DateTime<Local>) -> (Option<Timestamp>, 
         earlier.and_then(|t| Timestamp::from_unix(t.timestamp()))
     };
     match modified {
-        Modified::Any => (None, None),
-        Modified::Within { count, unit } => (back(*count, *unit), None),
-        Modified::OlderThan { count, unit } => (None, back(*count, *unit)),
-        Modified::Between { from, to } => {
-            let from = parse_date(from).and_then(crate::listing::local_day_start);
-            let to = parse_date(to).and_then(|d| d.succ_opt()).and_then(crate::listing::local_day_start);
-            (from, to)
-        }
+        Modified::Any => TimeRange::default(),
+        Modified::Within { count, unit } => TimeRange { since: back(*count, *unit), until: None },
+        Modified::OlderThan { count, unit } => TimeRange { since: None, until: back(*count, *unit) },
+        Modified::Between { from, to } => TimeRange {
+            since: parse_date(from).and_then(crate::listing::local_day_start),
+            until: parse_date(to).and_then(|d| d.succ_opt()).and_then(crate::listing::local_day_start),
+        },
     }
 }
 

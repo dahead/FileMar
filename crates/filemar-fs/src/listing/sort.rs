@@ -27,7 +27,7 @@ pub enum SortKey {
     Changed,
     /// The marks of "Compare the two lists" (differences first); like `Name` while not comparing.
     Compare,
-    /// The items' tags in tag list order (items without tags last), see [`tag_rank`].
+    /// The items' tags in tag list order (items without tags last), see [`crate::tags::TagSet::rank`].
     Tags,
 }
 
@@ -133,7 +133,8 @@ pub fn sort_indices(l: &Listing, idx: &mut [ItemIx], order: SortOrder, folders: 
 }
 
 /// [`sort_indices`] where [`SortKey::Compare`] and [`SortKey::Tags`] sort by `outer_ranks` (by item index, smaller
-/// first; items without one last): the compare marks' ranks or [`tag_rank`]s.
+/// first; items past its end rank with the largest rank there is): the compare marks' ranks or the
+/// [`crate::tags::TagSet::rank`]s.
 pub fn sort_indices_ranked(
     l: &Listing,
     idx: &mut [ItemIx],
@@ -179,12 +180,6 @@ pub fn sort_indices_ranked(
     for (slot, e) in idx.iter_mut().zip(&entries) {
         *slot = e.index;
     }
-}
-
-/// Sort rank of an item with the tags `mask` (bits by tag list position): items carrying the first tag of the list
-/// come first, among them by the following tags; items without tags last.
-pub fn tag_rank(mask: u64) -> u64 {
-    if mask == 0 { u64::MAX } else { !mask.reverse_bits() }
 }
 
 struct SortEntry {

@@ -59,6 +59,8 @@ impl RowFacts for ListInfo<'_> {
     fn group_label(&self, core: &ListCore, label: GroupLabel, icons: &mut dyn ItemIcons, out: &mut String) {
         match label {
             GroupLabel::Text(label) => out.push_str(filemar_i18n::t(label)),
+            GroupLabel::Size(g) => out.push_str(filemar_i18n::t(g.label())),
+            GroupLabel::Date(g) => out.push_str(filemar_i18n::t(g.label())),
             GroupLabel::Tag(pos) => out.push_str(self.annotations.tags().name(pos.into())),
             GroupLabel::Duplicate(g) => {
                 if let Some(group) = self.compare_result(core).and_then(|r| r.groups.get(g as usize)) {

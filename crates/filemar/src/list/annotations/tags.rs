@@ -9,6 +9,7 @@ use crate::list::{Effects, FileList};
 use crate::tag_index::TagIndexService;
 use filemar_core::tags::TagMask;
 use filemar_fs::listing::{ItemIx, ItemVec};
+use filemar_fs::tags::TagSet;
 use gpui::Context;
 use std::path::PathBuf;
 
@@ -138,8 +139,8 @@ impl FileList {
         self.annotations.tags().masks(self.core.content())
     }
 
-    /// Per item index: the sort ranks by tags ([`filemar_fs::listing::tag_rank`]).
+    /// Per item index: the sort ranks by tags ([`TagSet::rank`]).
     pub(in crate::list) fn tag_ranks(&self) -> ItemVec<u64> {
-        self.tag_masks().into_iter().map(filemar_fs::listing::tag_rank).collect()
+        self.tag_masks().into_iter().map(|mask| TagSet::from_bits(mask).rank()).collect()
     }
 }

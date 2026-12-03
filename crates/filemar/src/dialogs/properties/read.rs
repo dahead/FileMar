@@ -69,10 +69,10 @@ pub(super) fn read_all(paths: Vec<PathBuf>, volumes: bool, control: Control, tx:
     for dir in dirs {
         let base = total;
         let result = usage::folder_sizes(&dir, reader.as_ref(), &control, &mut |s| {
-            let _ = tx.unbounded_send(Msg::Total(add(base, s), false));
+            let _ = tx.unbounded_send(Msg::Total(base + s, false));
         });
         let Ok(size) = result else { return };
-        total = add(base, size);
+        total = base + size;
     }
     let _ = tx.unbounded_send(Msg::Total(total, true));
 }
@@ -143,13 +143,4 @@ fn read_remote_page(remote: &filemar_fs::server::RemotePath, send: impl Fn(PageM
     let details =
         filemar_platform::FileDetails { owner: meta.owner, group: meta.group, mode: meta.mode, ..Default::default() };
     send(PageMsg::Details(details));
-}
-
-fn add(a: FolderSize, b: FolderSize) -> FolderSize {
-    FolderSize {
-        bytes: a.bytes + b.bytes,
-        allocated: a.allocated + b.allocated,
-        files: a.files + b.files,
-        folders: a.folders + b.folders,
-    }
 }

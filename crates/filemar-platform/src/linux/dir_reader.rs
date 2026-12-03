@@ -272,8 +272,6 @@ fn stat_into(dir: &OwnedFd, name: &CStr, meta: &mut ItemMeta) -> bool {
         meta.kind = ItemKind::Link { to_folder };
     } else {
         meta.size = st.stx_size;
-        // `stx_blocks` counts 512-byte units, whatever the file system's block size.
-        meta.allocated = st.stx_blocks.saturating_mul(512);
         if st.stx_nlink > 1 {
             meta.hard_link_id = HardLinkId::new(st.stx_ino);
         }
@@ -283,6 +281,10 @@ fn stat_into(dir: &OwnedFd, name: &CStr, meta: &mut ItemMeta) -> bool {
     }
     meta.modified = Timestamp::from_unix(st.stx_mtime.tv_sec);
     let filled = StatxFlags::from_bits_retain(st.stx_mask);
+    if !meta.kind.is_folder() && filled.contains(StatxFlags::BLOCKS) {
+        // `stx_blocks` counts 512-byte units, whatever the file system's block size.
+        meta.allocated = Some(st.stx_blocks.saturating_mul(512));
+    }
     // File systems without a birth time (ext3, tmpfs on old kernels, many network mounts) leave Created empty.
     if filled.contains(StatxFlags::BTIME) {
         meta.created = Timestamp::from_unix(st.stx_btime.tv_sec);

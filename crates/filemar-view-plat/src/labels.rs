@@ -7,7 +7,6 @@ use crate::model::HOUSE_W;
 use crate::model::Sign;
 use crate::model::{GROUND, TERRACE, TILE_PX, WAY_UP_X};
 use crate::theme as tp;
-use filemar_fs::listing::SIZE_GROUPS;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -68,7 +67,7 @@ pub(super) fn sign_text(vcx: &ViewRead<'_>, sign: Sign) -> Cow<'static, str> {
             Some(ext) => Cow::Owned(format!(".{}", ext.as_str().to_uppercase())),
             None => Cow::Borrowed(""),
         },
-        Sign::Size(g) => Cow::Borrowed(t(SIZE_GROUPS[(g as usize).min(SIZE_GROUPS.len() - 1)].1)),
+        Sign::Size(g) => Cow::Borrowed(t(g.label())),
     }
 }
 
