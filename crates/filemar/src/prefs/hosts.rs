@@ -79,7 +79,7 @@ pub(crate) trait UpdateHost {
 /// What the tags page needs from the window: changes that reach the files.
 pub(crate) trait TagHost {
     /// The tag `old` is called `new` now, in the list and in every file carrying it.
-    fn rename(&self, old: &str, new: &str, window: &mut Window, cx: &mut App);
+    fn rename(&self, old: &str, new: &filemar_fs::tags::TagName, window: &mut Window, cx: &mut App);
     /// The tag `name` leaves the list and every file carrying it.
     fn delete(&self, name: &str, window: &mut Window, cx: &mut App);
 }

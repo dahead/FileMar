@@ -1,15 +1,13 @@
 //! Tags: the values stored with a file, the tag list, masks, and the store port.
 
 use crate::folder_colors::{PaletteColor, Rgb};
+use filemar_fs::tags::{TagName, TagNameError};
 use serde::{Deserialize, Serialize};
 use std::io;
 use std::path::Path;
 
 /// Name of the extended attribute (Linux) and of the alternate data stream (Windows) holding an item's tags.
 pub const ATTRIBUTE: &str = "user.xdg.tags";
-
-/// Longest tag name in bytes.
-pub(crate) const MAX_NAME: usize = 255;
 
 /// At most this many tags of the list get a bit in a [`TagMask`] (and so show in the lists).
 pub const MAX_SHOWN: usize = 64;
@@ -98,19 +96,30 @@ fn join(names: &[&str]) -> Option<String> {
     (!names.is_empty()).then(|| names.join(","))
 }
 
-/// Why `name` cannot be a tag name (a message id), or `None` when it can: not empty, no comma (the separator), no
-/// line break, at most [`MAX_NAME`] bytes.
-pub fn invalid_name(name: &str) -> Option<&'static str> {
-    let name = name.trim();
-    if name.is_empty() {
-        Some(filemar_i18n::tr_mark!("tags.name_empty"))
-    } else if name.contains([',', '\n', '\r']) {
-        Some(filemar_i18n::tr_mark!("tags.name_comma"))
-    } else if name.len() > MAX_NAME {
-        Some(filemar_i18n::tr_mark!("tags.name_long"))
-    } else {
-        None
+/// Why a typed name cannot be taken for a tag.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TagNameProblem {
+    Invalid(TagNameError),
+    /// Another tag of the list has the name.
+    Taken,
+}
+
+impl TagNameProblem {
+    /// The problem in the UI language.
+    pub fn message(self) -> &'static str {
+        match self {
+            TagNameProblem::Invalid(e) => e.message(),
+            TagNameProblem::Taken => filemar_i18n::t("tags.name_taken"),
+        }
     }
+}
+
+/// The name `typed` for the tag `old` of `list` (`None`: a new tag), or why it cannot be taken: it must be a valid
+/// name that no other tag of the list has.
+pub fn check_name(list: &[TagDef], old: Option<&str>, typed: &str) -> Result<TagName, TagNameProblem> {
+    let name = TagName::parse(typed).map_err(TagNameProblem::Invalid)?;
+    let taken = list.iter().any(|d| d.name == name.as_str() && Some(d.name.as_str()) != old);
+    if taken { Err(TagNameProblem::Taken) } else { Ok(name) }
 }
 
 /// The position of the tag `name` in `list`.
@@ -128,7 +137,7 @@ pub fn mask(list: &[TagDef], value: &str) -> TagMask {
 pub fn add_missing(list: &mut Vec<TagDef>, value: &str) -> bool {
     let before = list.len();
     for n in names(value) {
-        if position(list, n).is_none() && invalid_name(n).is_none() {
+        if position(list, n).is_none() && TagName::parse(n).is_ok() {
             list.push(TagDef { name: n.to_owned(), color: gray() });
         }
     }

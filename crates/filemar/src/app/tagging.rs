@@ -18,6 +18,7 @@ use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::tags::{self, TagChange, TagDef};
 use filemar_core::undo::UndoEntry;
+use filemar_fs::tags::TagName;
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt as _;
 use gpui::{App, AppContext as _, Entity, WeakEntity, Window};
@@ -272,7 +273,8 @@ pub(super) fn edit_tag(old: Option<String>, wcx: &mut WinCx<'_, '_>) {
 
 /// "New tag" / "Edit tag" was answered: the tag list takes the tag (renamed and recolored in place); a new tag
 /// goes to the selection right away.
-pub(super) fn tag_edited(old: Option<&str>, name: &str, color: Rgb, wcx: &mut WinCx<'_, '_>) {
+pub(super) fn tag_edited(old: Option<&str>, name: &TagName, color: Rgb, wcx: &mut WinCx<'_, '_>) {
+    let name = name.as_str();
     SettingsStore::change(wcx.cx, |s| {
         let defs = s.list.tags.get_or_insert_with(Vec::new);
         match old.and_then(|o| tags::position(defs, o)) {
@@ -297,7 +299,7 @@ pub(super) fn window_tags(root: WeakEntity<Root>) -> std::rc::Rc<dyn TagHost> {
 struct WindowTags(WeakEntity<Root>);
 
 impl TagHost for WindowTags {
-    fn rename(&self, old: &str, new: &str, window: &mut Window, cx: &mut App) {
+    fn rename(&self, old: &str, new: &TagName, window: &mut Window, cx: &mut App) {
         let _ = self.0.update(cx, |root, cx| {
             let color = SettingsStore::read(cx).list.tags.iter().flatten().find(|d| d.name == old).map(|d| d.color);
             let color = color.unwrap_or_else(tags::gray);

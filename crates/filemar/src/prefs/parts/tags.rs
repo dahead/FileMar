@@ -4,7 +4,7 @@
 use super::super::hosts::TagHost;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::TextInput;
-use filemar_core::tags;
+use filemar_core::tags::{self, TagNameProblem};
 use gpui::{App, Entity, Subscription};
 use std::collections::HashMap;
 
@@ -13,7 +13,7 @@ pub(crate) struct TagsPage {
     /// Name fields by the tag's name when the field was made.
     names: HashMap<String, (Entity<TextInput>, Subscription)>,
     /// Why a typed name was not taken, by tag.
-    problems: HashMap<String, &'static str>,
+    problems: HashMap<String, TagNameProblem>,
     /// The tag whose deletion waits for its confirmation.
     deleting: Option<String>,
 }
@@ -30,7 +30,7 @@ impl TagsPage {
     }
 
     /// Why the name last typed for `tag` was not taken.
-    pub(crate) fn problem(&self, tag: &str) -> Option<&'static str> {
+    pub(crate) fn problem(&self, tag: &str) -> Option<TagNameProblem> {
         self.problems.get(tag).copied()
     }
 
@@ -66,17 +66,15 @@ impl TagsPage {
             return false;
         }
         let defs = SettingsStore::read(cx).list.tags.clone().unwrap_or_default();
-        let problem = tags::invalid_name(typed)
-            .or_else(|| defs.iter().any(|d| d.name == typed).then_some(filemar_i18n::tr_mark!("tags.name_taken")));
-        match problem {
-            Some(problem) => {
+        match tags::check_name(&defs, Some(old), typed) {
+            Err(problem) => {
                 self.problems.insert(old.to_owned(), problem);
                 field.update(cx, |f, cx| f.set_text(old, cx));
             }
-            None => {
+            Ok(name) => {
                 self.problems.remove(old);
                 self.names.remove(old);
-                host.rename(old, typed, window, cx);
+                host.rename(old, &name, window, cx);
             }
         }
         true

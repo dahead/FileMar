@@ -166,10 +166,8 @@ impl NavPane {
                 rules.problem(rules.clean(text)).map(|p| p.message())
             }
             Target::Tag(old) => {
-                let name = text.trim();
-                let taken = name != old && settings.list.tags.iter().flatten().any(|d| d.name == name);
-                let id = tags::invalid_name(name).or(taken.then_some(filemar_i18n::tr_mark!("tags.name_taken")));
-                id.map(t)
+                let list = settings.list.tags.as_deref().unwrap_or_default();
+                tags::check_name(list, Some(old), text).err().map(|p| p.message())
             }
             Target::Search(id) => {
                 let list = &settings.search.saved_searches;
@@ -286,9 +284,11 @@ fn apply_rename(target: Target, original: &str, text: &str, wcx: &mut WinCx<'_, 
             }
         }
         Target::Tag(old) => {
-            let defs = &SettingsStore::read(wcx.cx).list.tags;
-            let color = defs.iter().flatten().find(|d| d.name == old).map_or_else(tags::gray, |d| d.color);
-            super::tagging::tag_edited(Some(&old), name, color, wcx);
+            let list = SettingsStore::read(wcx.cx).list.tags.as_deref().unwrap_or_default();
+            let color = list.iter().find(|d| d.name == old).map_or_else(tags::gray, |d| d.color);
+            if let Ok(name) = tags::check_name(list, Some(&old), name) {
+                super::tagging::tag_edited(Some(&old), &name, color, wcx);
+            }
         }
         Target::Item(path) => rename_item(&path, original, text, wcx),
     }

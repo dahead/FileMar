@@ -121,7 +121,7 @@ pub(crate) fn rows(
                     .pl(px(m::SETTINGS_SPACE_L + m::SETTINGS_SPACE_S))
                     .text_size(px(m::FONT_SMALL))
                     .text_color(Tone::Error.color(p))
-                    .child(t(problem)),
+                    .child(problem.message()),
             );
         }
         if page.deleting() == Some(def.name.as_str()) {

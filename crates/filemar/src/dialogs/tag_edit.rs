@@ -4,6 +4,8 @@
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::folder_colors::{PaletteColor, Rgb};
+use filemar_core::tags::{self, TagDef, TagNameProblem};
+use filemar_fs::tags::{TagName, TagNameError};
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::keys::Key;
@@ -19,7 +21,7 @@ pub(crate) enum TagEditEvent {
     /// The tag `old` (`None`: a new one) is now called `name` and has `color`.
     Done {
         old: Option<String>,
-        name: String,
+        name: TagName,
         color: Rgb,
     },
 }
@@ -28,8 +30,8 @@ pub(crate) struct TagEdit {
     old: Option<String>,
     color: Rgb,
     input: Entity<TextInput>,
-    /// Names of the other tags (a name may not be taken twice).
-    taken: Vec<String>,
+    /// The tag list when the dialog opened (a name may not be taken twice).
+    list: Vec<TagDef>,
 }
 
 impl EventEmitter<TagEditEvent> for TagEdit {}
@@ -62,25 +64,18 @@ impl TagEdit {
             _ => {}
         })
         .detach();
-        let list = SettingsStore::read(cx).list.tags.as_deref().unwrap_or_default();
-        let taken = list.iter().filter(|d| Some(&d.name) != old.as_ref()).map(|d| d.name.clone()).collect();
-        Self { old, color, input, taken }
+        let list = SettingsStore::read(cx).list.tags.clone().unwrap_or_default();
+        Self { old, color, input, list }
     }
 
-    fn name(&self, cx: &App) -> String {
-        self.input.read(cx).text().trim().to_owned()
-    }
-
-    /// Why the typed name cannot be taken (a message id).
-    fn problem(&self, cx: &App) -> Option<&'static str> {
-        let name = self.name(cx);
-        filemar_core::tags::invalid_name(&name)
-            .or_else(|| self.taken.contains(&name).then_some(filemar_i18n::tr_mark!("tags.name_taken")))
+    /// The typed name, or why it cannot be taken.
+    fn name(&self, cx: &App) -> Result<TagName, TagNameProblem> {
+        tags::check_name(&self.list, self.old.as_deref(), self.input.read(cx).text())
     }
 
     fn done(&mut self, cx: &mut Context<Self>) {
-        if self.problem(cx).is_none() {
-            cx.emit(TagEditEvent::Done { old: self.old.clone(), name: self.name(cx), color: self.color });
+        if let Ok(name) = self.name(cx) {
+            cx.emit(TagEditEvent::Done { old: self.old.clone(), name, color: self.color });
         }
     }
 
@@ -109,7 +104,7 @@ impl Render for TagEdit {
             None => (t("tags.new_tag"), t("tags.create_tag")),
             Some(_) => (t("tags.edit_tag"), t("common.save")),
         };
-        let problem = self.problem(cx);
+        let problem = self.name(cx).err();
         let ok = if problem.is_none() {
             widgets::primary_button("tag_ok", action, p).on_click(cx.listener(|this, _, _, cx| this.done(cx)))
         } else {
@@ -118,7 +113,7 @@ impl Render for TagEdit {
         let cancel = widgets::button("tag_cancel", t("common.cancel"), p)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(TagEditEvent::Cancel)));
         // An empty field says nothing yet: the reason shows once something was typed.
-        let shown = problem.filter(|_| !self.name(cx).is_empty());
+        let shown = problem.filter(|&p| p != TagNameProblem::Invalid(TagNameError::Empty));
         let label = |text: &'static str| div().mt(px(12.0)).mb(px(4.0)).child(t(text));
         modal::dialog_frame(m::CONFIRM_WIDTH, p)
             .id("tag_edit")
@@ -131,11 +126,10 @@ impl Render for TagEdit {
             .child(controls::heading(title, m::FONT_HEADING))
             .child(label("common.name"))
             .child(widgets::text_field(&self.input, p, window, cx))
-            .children(
-                shown.map(|id| {
-                    div().mt(px(6.0)).text_size(px(m::FONT_SMALL)).text_color(Tone::Error.color(p)).child(t(id))
-                }),
-            )
+            .children(shown.map(|problem| {
+                let text = problem.message();
+                div().mt(px(6.0)).text_size(px(m::FONT_SMALL)).text_color(Tone::Error.color(p)).child(text)
+            }))
             .child(label("tabs.color"))
             .child(self.swatches(p, cx))
             .child(modal::button_row([ok.into_any_element(), cancel.into_any_element()]))
