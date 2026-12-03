@@ -63,8 +63,11 @@ pub(super) fn sign_text(vcx: &ViewRead<'_>, sign: Sign) -> Cow<'static, str> {
         Sign::Symbols => Cow::Borrowed("#"),
         Sign::Year(y) => Cow::Owned(y.to_string()),
         Sign::NoDate => Cow::Borrowed(t("plat.sign_no_date")),
-        Sign::Ext(0) => Cow::Borrowed(t("plat.sign_no_extension")),
-        Sign::Ext(id) => Cow::Owned(format!(".{}", vcx.core.listing().extensions().name(id).to_uppercase())),
+        Sign::Ext(None) => Cow::Borrowed(t("plat.sign_no_extension")),
+        Sign::Ext(Some(id)) => match vcx.core.listing().extensions().get(id) {
+            Some(ext) => Cow::Owned(format!(".{}", ext.as_str().to_uppercase())),
+            None => Cow::Borrowed(""),
+        },
         Sign::Size(g) => Cow::Borrowed(t(SIZE_GROUPS[(g as usize).min(SIZE_GROUPS.len() - 1)].1)),
     }
 }

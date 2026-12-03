@@ -1,10 +1,11 @@
 //! Icons from the freedesktop icon theme (PNG or SVG), looked up by MIME type.
 
 use super::desktop_entry::DesktopEntry;
-use super::mime::{DIRECTORY, MimeDb};
+use super::mime::{DIRECTORY, MimeDb, UNKNOWN};
 use super::read::read_regular;
 use crate::common::image_util::from_dynamic;
 use crate::types::{CloudProvider, Image, PlaceIcon};
+use filemar_fs::listing::{Ext, FileType};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -107,10 +108,18 @@ fn first_icon<'a>(names: impl IntoIterator<Item = &'a str>, size: u32) -> Option
     names.into_iter().find_map(|name| find_icon(name, size)).and_then(|path| load_icon(&path, size))
 }
 
-pub(super) fn type_icon(ext: &str, is_dir: bool, size: u32) -> Option<Image> {
+/// The MIME type of `ty`: a folder's, the one of an extension, the generic one for a file without one.
+fn mime_of<'a>(db: &'a MimeDb, ty: &FileType) -> &'a str {
+    match ty {
+        FileType::Folder => DIRECTORY,
+        FileType::File(Some(ext)) => db.type_for_ext(ext.as_str()),
+        FileType::File(None) => UNKNOWN,
+    }
+}
+
+pub(super) fn type_icon(ty: &FileType, size: u32) -> Option<Image> {
     let db = MimeDb::get();
-    let mime = if is_dir { DIRECTORY } else { db.type_for_ext(ext) };
-    let names = db.icon_names(mime);
+    let names = db.icon_names(mime_of(db, ty));
     first_icon(names.iter().map(String::as_str), size)
 }
 
@@ -158,8 +167,8 @@ pub(super) fn place_icon(place: PlaceIcon, size: u32) -> Option<Image> {
 }
 
 /// Desktop entries show the icon of the application they start.
-pub(super) fn needs_item_icon(ext: &str) -> bool {
-    ext == "desktop"
+pub(super) fn needs_item_icon(ext: Option<&Ext>) -> bool {
+    ext.is_some_and(|e| e.as_str() == "desktop")
 }
 
 pub(super) fn item_icon(path: &Path, size: u32) -> Option<Image> {
@@ -178,7 +187,7 @@ pub(super) fn program_icon(program: &str, size: u32) -> Option<Image> {
     first_icon([name, &name.to_lowercase(), "application-x-executable"], size)
 }
 
-pub(super) fn type_name(ext: &str, is_dir: bool) -> Option<String> {
+pub(super) fn type_name(ty: &FileType) -> Option<String> {
     let db = MimeDb::get();
-    db.comment(if is_dir { DIRECTORY } else { db.type_for_ext(ext) })
+    db.comment(mime_of(db, ty))
 }

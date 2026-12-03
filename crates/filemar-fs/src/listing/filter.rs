@@ -1,7 +1,7 @@
 //! Filtering on index vectors: the text filter plus the quick filters (size, age, kind, extension),
 //! all AND-combined. The order of the input index vector is kept.
 
-use super::{ItemIx, Listing};
+use super::{Ext, ExtId, ItemIx, Listing};
 use crate::time::Timestamp;
 use chrono::{Datelike, Local, NaiveDate};
 use serde::{Deserialize, Serialize};
@@ -155,8 +155,8 @@ pub struct QuickFilter {
     pub min_size: MinSize,
     pub age: Age,
     pub kind: Kind,
-    /// Lowercase extension without the dot; folders have none.
-    pub extension: Option<String>,
+    /// Only files with this extension (folders have none).
+    pub extension: Option<Ext>,
     /// Only items carrying this tag (`crate::tags`). [`Filter`] leaves it to the UI, which knows the items' tags.
     pub tag: Option<String>,
 }
@@ -173,24 +173,30 @@ pub struct Filter {
     min_size: u64,
     modified_since: Option<Timestamp>,
     kind: Kind,
-    ext_id: Option<u16>,
-    /// The requested extension does not occur in this listing: nothing matches.
-    ext_missing: bool,
+    ext: ExtFilter,
+}
+
+/// Which files the type chip lets through.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ExtFilter {
+    Any,
+    Only(ExtId),
+    /// The requested extension does not occur in the listing: nothing matches.
+    NoneInListing,
 }
 
 impl Filter {
     pub fn new(l: &Listing, text: &str, quick: &QuickFilter) -> Self {
-        let ext_id = quick
-            .extension
-            .as_deref()
-            .map(|e| (0..l.extensions().len() as u16).find(|&id| l.extensions().name(id) == e));
+        let ext = match &quick.extension {
+            None => ExtFilter::Any,
+            Some(ext) => l.extensions().find(ext).map_or(ExtFilter::NoneInListing, ExtFilter::Only),
+        };
         Self {
             text: TextFilter::new(text),
             min_size: quick.min_size.bytes(),
             modified_since: quick.age.cutoff(Local::now().date_naive()),
             kind: quick.kind,
-            ext_id: ext_id.flatten(),
-            ext_missing: matches!(ext_id, Some(None)),
+            ext,
         }
     }
 
@@ -200,16 +206,19 @@ impl Filter {
             && self.min_size == 0
             && self.modified_since.is_none()
             && self.kind == Kind::Any
-            && self.ext_id.is_none()
-            && !self.ext_missing
+            && self.ext == ExtFilter::Any
     }
 
     pub fn matches(&self, l: &Listing, i: ItemIx) -> bool {
         let item = &l[i];
-        if self.ext_missing
+        let ext_passes = match self.ext {
+            ExtFilter::Any => true,
+            ExtFilter::Only(id) => item.ext_id == Some(id) && !item.is_dir(),
+            ExtFilter::NoneInListing => false,
+        };
+        if !ext_passes
             || item.size < self.min_size
             || self.modified_since.is_some_and(|since| item.modified.is_none_or(|m| m < since))
-            || self.ext_id.is_some_and(|id| item.ext_id != id || item.is_dir())
         {
             return false;
         }
@@ -223,17 +232,13 @@ impl Filter {
 }
 
 /// The `n` most frequent file extensions (count descending, then alphabetical) for the "File type" chip.
-pub fn top_extensions(l: &Listing, n: usize) -> Vec<(String, usize)> {
-    let mut counts = vec![0usize; l.extensions().len()];
+pub fn top_extensions(l: &Listing, n: usize) -> Vec<(Ext, usize)> {
+    let mut counts = l.extensions().table(0usize);
     for item in l.items().iter().filter(|it| !it.is_dir()) {
-        counts[item.ext_id as usize] += 1;
+        counts[item.ext_id] += 1;
     }
-    let mut top: Vec<(String, usize)> = counts
-        .iter()
-        .enumerate()
-        .filter(|&(id, &c)| id != 0 && c > 0)
-        .map(|(id, &c)| (l.extensions().name(id as u16).to_owned(), c))
-        .collect();
+    let mut top: Vec<(Ext, usize)> =
+        l.extensions().iter().map(|(id, ext)| (ext.clone(), counts[Some(id)])).filter(|&(_, c)| c > 0).collect();
     top.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     top.truncate(n);
     top

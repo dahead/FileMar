@@ -9,6 +9,7 @@ use super::layout::shade_of;
 use super::{Hit, ShelfState, Spot};
 use crate::model::Volume;
 use crate::theme::{self as ts, LibraryColors};
+use filemar_fs::listing::Ext;
 use filemar_fs::path::LocalPath;
 use filemar_fs::tree::FileClass;
 use filemar_i18n::t;
@@ -24,6 +25,9 @@ use gpui::{Bounds, Hitbox, Pixels, Rgba, Window};
 /// What a volume is painted from.
 struct Piece<'a> {
     name: &'a str,
+    /// The extension and class of a file, from its listing.
+    ext: Option<&'a Ext>,
+    class: FileClass,
     volume: Volume,
     /// Its folder color (a box) and its opacity.
     color: Option<Rgba>,
@@ -224,8 +228,9 @@ impl Library {
                 .then(|| self.local_shelf(vcx, 0))
                 .flatten()
                 .map(|folder| (folder, vcx.core.listing().os_name(i), ThumbStamp::of(it)));
-            let name = vcx.display_name(i);
-            return Some(Piece { name, volume, color, fade: vcx.fade(item, it), thumb });
+            let (name, ext) = (vcx.display_name(i), vcx.core.listing().ext(i));
+            let fade = vcx.fade(item, it);
+            return Some(Piece { name, ext, class: FileClass::of(ext), volume, color, fade, thumb });
         }
         let read = self.shelf(vcx, s)?;
         let &i = read.shown().get(k as usize)?;
@@ -238,7 +243,8 @@ impl Library {
             .then(|| self.local_shelf(vcx, s))
             .flatten()
             .map(|folder| (folder, listing.os_name(i), ThumbStamp::of(it)));
-        Some(Piece { name: listing.name(i), volume, color, fade, thumb })
+        let ext = listing.ext(i);
+        Some(Piece { name: listing.name(i), ext, class: FileClass::of(ext), volume, color, fade, thumb })
     }
 }
 
@@ -253,11 +259,10 @@ fn paint_volume(
     generation: u64,
 ) {
     let shade = shade_of(piece.name);
-    let class = FileClass::of_name(piece.name);
     let fade = |c: Rgba| if piece.fade < 1.0 { faded(c, piece.fade) } else { c };
     match piece.volume {
         Volume::Paperback | Volume::Tall | Volume::Carton => {
-            let fill = fade(colors.book(class, shade));
+            let fill = fade(colors.book(piece.class, shade));
             pt.rect(r, ts::RADIUS, fill);
             let band = fade(colors.band(fill));
             let (top_band, bottom_band) = (r.top() + r.height() * ts::BAND_AT, r.bottom() - r.height() * ts::BAND_AT);
@@ -292,10 +297,10 @@ fn paint_volume(
                 }
                 None => {
                     let text = colors.text_on(fill);
-                    let stem = piece.name.rsplit_once('.').map_or(piece.name, |(stem, _)| stem);
+                    let stem = piece.ext.map_or(piece.name, |_| Ext::split(piece.name).0);
                     let (line, _) = pt.name_line_in(stem, Size::Small, text, r.width() - ts::TEXT_PAD);
                     pt.line(&line, r.left() + ts::TEXT_PAD / 2.0, r.top() + r.height() * ts::COVER_TITLE, Size::Small);
-                    let ext = piece.name.rsplit_once('.').map_or("", |(_, ext)| ext);
+                    let ext = piece.ext.map_or("", Ext::as_str);
                     let at = v2(r.center().x, r.bottom() - r.height() * ts::COVER_TITLE / 2.0);
                     pt.text(at, Align::Center, ext, Size::Small, text);
                 }

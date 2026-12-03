@@ -212,7 +212,7 @@ impl Library {
         }
         // Stable: e-books first, the boxes last, each part in the list's order.
         let listing = vcx.core.listing();
-        let volume = |i: ItemIx| Volume::of(listing.name(i), listing.item(i).is_dir());
+        let volume = |i: ItemIx| Volume::of(&listing.file_type(i));
         sh.files.sort_by_key(|&i| volume(i).rank());
         sh.volumes.extend(sh.files.iter().map(|&i| volume(i)));
         self.dir_count = sh.dirs.len();

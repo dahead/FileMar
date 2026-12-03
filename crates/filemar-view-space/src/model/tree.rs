@@ -1,5 +1,6 @@
 //! The size tree of the space views: spans, node lookups, folder colors, flat trees.
 
+use filemar_fs::listing::Ext;
 use filemar_fs::path::PathCase;
 use filemar_fs::tree::FileClass;
 use filemar_fs::usage::{Node, NodeKind, UsageTree};
@@ -74,7 +75,7 @@ pub(crate) fn os_name(tree: &UsageTree, node: u32) -> &OsStr {
 /// The class of a file node (`None` for a folder or the smaller files).
 pub(crate) fn class(tree: &UsageTree, node: u32) -> Option<FileClass> {
     let n = &tree.nodes[node as usize];
-    (n.kind == NodeKind::File).then(|| FileClass::of_name(&n.name))
+    (n.kind == NodeKind::File).then(|| FileClass::of(Ext::of_name(&n.name).as_ref()))
 }
 
 /// The node of `path` (the root or a folder or file below it), if it is in the tree.

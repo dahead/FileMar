@@ -7,6 +7,7 @@
 use super::Hit;
 use super::Timeline;
 use crate::theme::{self as tm, SkyColors};
+use filemar_fs::listing::FileType;
 use filemar_ui_base::anim::Anim;
 use filemar_ui_base::theme::mix;
 use filemar_view::view_cx::ViewEvent;
@@ -17,8 +18,8 @@ use gpui::Rgba;
 /// What lights up.
 #[derive(Clone, PartialEq, Eq)]
 enum SpotKey {
-    /// Items of one kind: folders, or files with this extension (lowercase).
-    Kind { folder: bool, ext: String, placed: u64 },
+    /// Items of one type: folders, or files with one extension (or none).
+    Kind { ty: FileType, placed: u64 },
     /// Names starting with the typed text (lowercase).
     Typed { text: String, placed: u64 },
 }
@@ -61,11 +62,7 @@ impl Timeline {
             _ => None,
         };
         let key = match (hovered, vcx.type_ahead()) {
-            (Some(item), _) => {
-                let folder = vcx.core.listing().item(item).is_dir();
-                let ext = if folder { String::new() } else { vcx.core.listing().ext(item).to_lowercase() };
-                Some(SpotKey::Kind { folder, ext, placed })
-            }
+            (Some(item), _) => Some(SpotKey::Kind { ty: vcx.core.listing().file_type(item), placed }),
             (None, Some(text)) => Some(SpotKey::Typed { text: text.to_owned(), placed }),
             (None, None) => None,
         };
@@ -103,12 +100,13 @@ impl Timeline {
         let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
         let items = by_pos.iter().copied();
         match key {
-            SpotKey::Kind { folder: true, .. } => lit.extend(items.map(|i| vcx.core.listing().item(i).is_dir())),
-            SpotKey::Kind { ext, .. } => {
-                lit.extend(items.map(|i| {
-                    !vcx.core.listing().item(i).is_dir() && vcx.core.listing().ext(i).eq_ignore_ascii_case(ext)
-                }))
+            SpotKey::Kind { ty: FileType::Folder, .. } => {
+                lit.extend(items.map(|i| vcx.core.listing().item(i).is_dir()))
             }
+            SpotKey::Kind { ty: FileType::File(ext), .. } => lit.extend(items.map(|i| {
+                let l = vcx.core.listing();
+                !l.item(i).is_dir() && l.ext(i) == ext.as_ref()
+            })),
             SpotKey::Typed { text, .. } => {
                 lit.extend(items.map(|i| vcx.core.listing().lower(i).starts_with(text.as_str())))
             }

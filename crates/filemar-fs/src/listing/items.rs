@@ -1,7 +1,8 @@
 //! A folder's items: names in one string arena and flat fixed-size records.
 
 use super::attrs::{Attr, Attrs, ItemBits, ItemKind};
-use super::extensions::Extensions;
+use super::extensions::{ExtId, Extensions};
+use super::file_type::{Ext, FileType, ext_start};
 use super::ix::ItemIx;
 use crate::time::Timestamp;
 use std::ffi::{OsStr, OsString};
@@ -13,8 +14,8 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FileItem {
     pub text: NameText,
-    /// Interned lowercase extension, see [`Extensions`]; 0 = none.
-    pub ext_id: u16,
+    /// The extension, interned in the listing's [`Extensions`]; `None` for folders and files without one.
+    pub ext_id: Option<ExtId>,
     /// Kind, attributes and the removed mark: [`FileItem::kind`], [`FileItem::attrs`], [`FileItem::is_removed`].
     bits: ItemBits,
     pub size: u64,
@@ -206,9 +207,14 @@ impl Listing {
         &self.text[start..start + e.text.lower as usize]
     }
 
-    /// Lowercase extension without the dot ("" for folders and files without one).
-    pub fn ext(&self, i: ItemIx) -> &str {
-        self.extensions.name(self.items[i.as_usize()].ext_id)
+    /// The extension of item `i` (`None` for folders and files without one).
+    pub fn ext(&self, i: ItemIx) -> Option<&Ext> {
+        self.items[i.as_usize()].ext_id.and_then(|id| self.extensions.get(id))
+    }
+
+    /// The type of item `i`, as the system names it and draws its icon.
+    pub fn file_type(&self, i: ItemIx) -> FileType {
+        if self.items[i.as_usize()].is_dir() { FileType::Folder } else { FileType::File(self.ext(i).cloned()) }
     }
 
     /// The exact file name as stored by the file system; use this for every file operation.
@@ -267,11 +273,10 @@ impl Listing {
         }
         truncate_name(&mut self.text, lower_off);
         let lower = &self.text[lower_off..];
-        let ext_start = match lower.rfind('.') {
-            Some(p) if p > 0 && !meta.kind.is_folder() => p + 1,
-            _ => lower.len(),
+        let ext_id = match ext_start(lower) {
+            Some(at) if !meta.kind.is_folder() => Some(self.extensions.intern(&lower[at..])),
+            _ => None,
         };
-        let ext_id = self.extensions.intern(&lower[ext_start..]);
         let name_key = super::natural::natural_key(lower);
         let lower_len = lower.len() as u16;
         self.items.push(FileItem {
@@ -294,7 +299,7 @@ impl Listing {
         self.text.push_str(&other.text);
         self.items.extend(other.items.into_iter().map(|mut e| {
             e.text.off += text_base;
-            e.ext_id = ext_map[e.ext_id as usize];
+            e.ext_id = ext_map[e.ext_id];
             e
         }));
         self.times.extend(other.times);

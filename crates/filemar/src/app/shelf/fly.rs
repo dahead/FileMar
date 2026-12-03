@@ -6,6 +6,7 @@
 use super::{Root, ShelfPart};
 use crate::app::part::WinCx;
 use crate::app_state::settings_store::SettingsStore;
+use filemar_fs::listing::{Ext, FileType};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, Context, IntoElement, ParentElement as _, Pixels, Point, Styled as _, Window, div, img,
@@ -176,14 +177,10 @@ fn arc(from: Point<Pixels>, to: Point<Pixels>, t: f32) -> Point<Pixels> {
 fn type_icon(item: &(PathBuf, bool), size: f32, window: &Window, cx: &mut Context<Root>) -> Option<crate::icons::Icon> {
     let px_size = (size * window.scale_factor()).round() as u32;
     let (path, dir) = item;
-    let ext = if *dir {
-        String::new()
-    } else {
-        path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
-    };
+    let ty = if *dir { FileType::Folder } else { FileType::File(Ext::of_path(path)) };
     let weak = cx.weak_entity();
     gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
-        let icon = icons.type_icon(&ext, *dir, px_size);
+        let icon = icons.type_icon(&ty, px_size);
         if icon.is_none() {
             icons.wait_window(weak.entity_id());
         }

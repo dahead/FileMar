@@ -4,16 +4,16 @@
 
 use crate::list::receive::Async;
 use filemar_fs::control::Control;
-use filemar_fs::listing::{ItemIx, ItemMeta, Listing};
+use filemar_fs::listing::{Ext, ItemIx, ItemMeta, Listing};
 use filemar_fs::usage::{self, MediaInfo};
 use filemar_view::core::{Content, IndexStamp};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::mpsc::{Sender, channel};
 
-/// A batch for the media worker: what its item indices mean and (item, path, lowercase extension). A refresh that
+/// A batch for the media worker: what its item indices mean and (item, path, extension). A refresh that
 /// renumbers the items changes the stamp, so facts read for the old numbers are dropped.
-type MediaJob = (IndexStamp, Vec<(ItemIx, PathBuf, String)>);
+type MediaJob = (IndexStamp, Vec<(ItemIx, PathBuf, Ext)>);
 
 /// Calculated folder sizes and media facts of one list's items.
 #[derive(Default)]

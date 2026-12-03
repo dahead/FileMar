@@ -3,6 +3,7 @@
 //! M4A (the `mvhd` box), WAV, FLAC and MP3 (the Xing / Info frame count, else the bit rate of a constant bit
 //! rate file).
 
+use crate::listing::Ext;
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
@@ -19,13 +20,14 @@ const IMAGE_EXTENSIONS: &[&str] =
     &["png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff", "ico", "heic", "heif", "avif", "psd", "tga", "exr"];
 const DURATION_EXTENSIONS: &[&str] = &["mp4", "m4v", "m4a", "mov", "3gp", "wav", "flac", "mp3"];
 
-/// Whether files with this (lowercase) extension have dimensions or a duration.
-pub fn has_media_info(ext: &str) -> bool {
-    IMAGE_EXTENSIONS.contains(&ext) || DURATION_EXTENSIONS.contains(&ext)
+/// Whether files with the extension `ext` have dimensions or a duration.
+pub fn has_media_info(ext: &Ext) -> bool {
+    IMAGE_EXTENSIONS.contains(&ext.as_str()) || DURATION_EXTENSIONS.contains(&ext.as_str())
 }
 
-/// The facts of `path` (by its lowercase extension `ext`); empty when the header cannot be read.
-pub fn read(path: &Path, ext: &str) -> MediaInfo {
+/// The facts of `path` (by its extension `ext`); empty when the header cannot be read.
+pub fn read(path: &Path, ext: &Ext) -> MediaInfo {
+    let ext = ext.as_str();
     if IMAGE_EXTENSIONS.contains(&ext) {
         let dimensions = imagesize::size(path).ok().map(|s| (s.width as u32, s.height as u32));
         return MediaInfo { dimensions, duration: None };

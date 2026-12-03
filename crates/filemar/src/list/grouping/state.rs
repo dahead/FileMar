@@ -5,7 +5,9 @@ use crate::icons::Icons;
 use crate::list::Effects;
 use chrono::NaiveDate;
 use filemar_core::settings::ModeId;
-use filemar_fs::listing::{self, FolderPlacement, GroupBy, GroupHead, ItemIx, ItemVec, Listing};
+use filemar_fs::listing::{
+    self, ExtId, ExtTable, FileType, FolderPlacement, GroupBy, GroupHead, ItemIx, ItemVec, Listing,
+};
 use filemar_view::core::IndexStamp;
 use std::sync::Arc;
 
@@ -22,10 +24,10 @@ pub(in crate::list) struct Grouping {
     grouped: bool,
 }
 
-/// The type group of each extension id of the shown folder.
+/// The type group of each extension of the shown folder.
 #[derive(Default)]
 struct TypeGroups {
-    ranks: Vec<u32>,
+    ranks: ExtTable<u32>,
     /// What an item index means (extension ids are numbered in reading order), the number of extensions and
     /// `Icons::names_received` the ranks were made from.
     stamp: (IndexStamp, usize, u64),
@@ -83,7 +85,7 @@ impl Grouping {
         stamp: IndexStamp,
     ) {
         // Groups by type of another folder do not fit: each extension stays a group until the next paint.
-        let types: &[u32] = if self.types.stamp.0 == stamp { &self.types.ranks } else { &[] };
+        let types = (self.types.stamp.0 == stamp).then_some(&self.types.ranks);
         self.heads = listing::group_tagged(listing, view, self.by, folders, today, masks, types);
         self.rows = self.heads.iter().map(|g| g.first_row).collect::<Vec<_>>().into();
     }
@@ -109,25 +111,26 @@ impl Grouping {
     /// still being looked up arrive later and change the stamp, so it is grouped again then.
     pub(in crate::list) fn sync_types(&mut self, listing: &Listing, stamp: IndexStamp, icons: &mut Icons) -> Effects {
         let exts = listing.extensions();
-        let mut names: Vec<(String, u16)> = (0..exts.len() as u16)
-            .map(|id| {
-                let ext = exts.name(id);
+        let files = std::iter::once((None, None)).chain(exts.iter().map(|(id, ext)| (Some(id), Some(ext.clone()))));
+        let mut names: Vec<(String, Option<ExtId>)> = files
+            .map(|(id, ext)| {
+                let ty = FileType::File(ext);
                 let mut name = String::new();
-                match icons.type_name(ext, false) {
+                match icons.type_name(&ty) {
                     Some(known) => name.push_str(known),
-                    None => filemar_view::rows::type_fallback(ext, false, &mut name),
+                    None => filemar_view::rows::type_fallback(&ty, &mut name),
                 }
                 (name.to_lowercase(), id)
             })
             .collect();
-        names.sort_unstable();
-        let mut ranks = vec![0; names.len()];
+        names.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        let mut ranks = exts.table(0);
         let mut rank = 0;
         for (i, (name, id)) in names.iter().enumerate() {
             if i > 0 && *name != names[i - 1].0 {
                 rank += 1;
             }
-            ranks[*id as usize] = rank;
+            ranks[*id] = rank;
         }
         // The shown order of a newly shown or read folder was grouped without them (see `group`): its extension ids
         // are numbered in reading order.

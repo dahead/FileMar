@@ -8,6 +8,7 @@
 //! Images are converted to GPUI's [`RenderImage`] (BGRA) here, so the UI thread only stores the result.
 
 use filemar_core::folder_colors::Rgb;
+use filemar_fs::listing::FileType;
 use filemar_fs::path::LocalPath;
 use filemar_platform::{Image, PlaceIcon};
 use gpui::RenderImage;
@@ -28,13 +29,13 @@ pub(super) type Wake = Arc<dyn Fn() + Send + Sync>;
 pub(super) type Live = Arc<Mutex<HashSet<u64>>>;
 
 pub(super) enum Job {
-    Type { ext: String, dir: bool, px: u32 },
+    Type { ty: FileType, px: u32 },
     Item { path: LocalPath, px: u32 },
     Program { program: String, px: u32 },
     Thumb { path: LocalPath, px: u32 },
     Folder { color: Rgb, px: u32 },
     Place { place: PlaceIcon, path: PathBuf, px: u32 },
-    TypeName { ext: String, dir: bool },
+    TypeName { ty: FileType },
 }
 
 pub(super) struct Request {
@@ -121,13 +122,13 @@ fn run_guarded(job: Job) -> Output {
 fn run(job: Job) -> Output {
     let platform = filemar_platform::current();
     let image = match job {
-        Job::Type { ext, dir, px } => platform.icons().type_icon(&ext, dir, px),
+        Job::Type { ty, px } => platform.icons().type_icon(&ty, px),
         Job::Item { path, px } => platform.icons().item_icon(&path, px),
         Job::Program { program, px } => platform.icons().program_icon(&program, px),
         Job::Thumb { path, px } => platform.icons().thumbnail(&path, px),
-        Job::Folder { color, px } => platform.icons().type_icon("", true, px).map(|i| recolor(i, color)),
+        Job::Folder { color, px } => platform.icons().type_icon(&FileType::Folder, px).map(|i| recolor(i, color)),
         Job::Place { place, path, px } => platform.icons().place_icon(place, &path, px),
-        Job::TypeName { ext, dir } => return Output::Name(platform.icons().type_name(&ext, dir)),
+        Job::TypeName { ty } => return Output::Name(platform.icons().type_name(&ty)),
     };
     Output::Image(image.and_then(render_image))
 }

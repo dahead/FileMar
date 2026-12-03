@@ -7,6 +7,7 @@ use super::Calendar;
 use super::Spot;
 use crate::model;
 use crate::theme::{self as ts, CalendarColors};
+use filemar_fs::listing::Ext;
 use filemar_fs::time::Timestamp;
 use filemar_fs::tree::FileClass;
 use filemar_i18n::t;
@@ -136,7 +137,7 @@ impl Calendar {
                 let (top, bottom) = (row.top() + ts::LIST_ROW * 0.32, row.top() + ts::LIST_ROW * 0.7);
                 let left = row.left() + ts::TEXT_PAD;
                 let swatch = Rect::from_center_size(v2(left + ts::SWATCH / 2.0, top), v2(ts::SWATCH, ts::SWATCH));
-                let class = FileClass::of_name(table.name(file));
+                let class = FileClass::of(Ext::of_name(table.name(file)).as_ref());
                 pt.rect(swatch, 2.0, filemar_view::class_color::class_color(class, vcx.core.palette().dark));
                 let (left, right) = (swatch.right() + ts::TEXT_PAD, row.right() - ts::TEXT_PAD);
                 format.write(f.date(self.kind), now, &mut buf);

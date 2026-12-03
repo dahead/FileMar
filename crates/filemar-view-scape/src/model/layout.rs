@@ -7,6 +7,7 @@ use super::scene::{
     BLOCK, Block, CELL, Group, LEVEL_GAP, LINK_Y, Look, MARGIN, MAX_ROOT_DIRS, MAX_ROOT_FILES, MIN_PLATFORM, Member,
     Owner, RootEntries, SIBLING_GAP, Scene, file_height, patina, platform_height,
 };
+use filemar_fs::listing::Ext;
 use filemar_fs::time::Timestamp;
 use filemar_fs::tree::FileClass;
 use filemar_fs::tree::{NodeKind, Tree};
@@ -182,7 +183,13 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
                 let rows = (0..self.entries.count()).filter(|&row| !self.entries.is_folder(row)).take(MAX_ROOT_FILES);
                 for row in rows {
                     let e = self.entries.entry(row);
-                    f(Owner::Row(row as u32), e.size, e.modified, FileClass::of_name(e.name), e.flags);
+                    f(
+                        Owner::Row(row as u32),
+                        e.size,
+                        e.modified,
+                        FileClass::of(Ext::of_name(e.name).as_ref()),
+                        e.flags,
+                    );
                 }
             }
             (_, Some(node), Some(t)) => {

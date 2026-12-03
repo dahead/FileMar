@@ -4,7 +4,7 @@
 
 use chrono::TimeZone;
 use filemar_fs::listing::SortKey;
-use filemar_fs::listing::{ItemIx, Listing};
+use filemar_fs::listing::{ExtId, ItemIx, Listing};
 use filemar_fs::time::Timestamp;
 
 /// A sort group, as a signpost names it.
@@ -23,8 +23,8 @@ pub(crate) enum Sign {
     Year(i32),
     /// A date before 1970 or none at all.
     NoDate,
-    /// An interned extension id (0: none).
-    Ext(u16),
+    /// The listing's extension (`None`: files without one).
+    Ext(Option<ExtId>),
     /// The size class: an index of [`filemar_fs::listing::SIZE_GROUPS`].
     Size(u8),
 }

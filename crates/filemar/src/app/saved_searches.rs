@@ -175,7 +175,7 @@ fn draft(list: Option<Entity<FileList>>, cx: &App) -> SavedSearch {
     }
     let quick = find.quick();
     draft.kind = quick.kind;
-    draft.extensions = quick.extension.clone().unwrap_or_default();
+    draft.extensions = quick.extension.as_ref().map(ToString::to_string).unwrap_or_default();
     let size = |value, unit| Some(SizeLimit { value, unit });
     draft.min_size = match quick.min_size {
         MinSize::Any => None,

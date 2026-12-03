@@ -9,6 +9,7 @@ use super::details;
 use super::header::{header_label, sort_key};
 use crate::view_host::ItemIcons;
 use filemar_core::settings::Column;
+use filemar_fs::listing::FileType;
 use filemar_fs::time::Timestamp;
 use filemar_ui_base::format;
 use filemar_ui_base::text::{Painter, Size};
@@ -159,20 +160,17 @@ impl RowsCx<'_, '_> {
         let exts = self.vcx.core.listing().extensions();
         let mut missing = false;
         let mut widest: f32 = 0.0;
-        let mut name = |ext: &str, dir: bool, widest: &mut f32| {
+        let files = std::iter::once(None).chain(exts.iter().map(|(_, ext)| Some(ext.clone())));
+        for ty in std::iter::once(FileType::Folder).chain(files.take(MAX_TYPES).map(FileType::File)) {
             text.clear();
-            match icons.type_name(ext, dir) {
+            match icons.type_name(&ty) {
                 Some(n) => text.push_str(n),
                 None => {
                     missing = true;
-                    details::type_fallback(ext, dir, text);
+                    details::type_fallback(&ty, text);
                 }
             }
-            *widest = widest.max(measure(text));
-        };
-        name("", true, &mut widest);
-        for id in 0..exts.len().min(MAX_TYPES) {
-            name(exts.name(id as u16), false, &mut widest);
+            widest = widest.max(measure(text));
         }
         (widest, missing)
     }

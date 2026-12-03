@@ -215,7 +215,7 @@ pub(crate) fn paint_aimed(
         (_, Some(item)) => {
             let it = vcx.core.listing().item(item);
             let mut detail = String::new();
-            filemar_view::rows::type_fallback(vcx.core.listing().ext(item), it.is_dir(), &mut detail);
+            filemar_view::rows::type_fallback(&vcx.core.listing().file_type(item), &mut detail);
             if it.is_dir() {
                 if let Some(n) = counts.count(vcx, item) {
                     detail.push_str("  ·  ");

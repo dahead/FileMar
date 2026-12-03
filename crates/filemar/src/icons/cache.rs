@@ -7,6 +7,7 @@ use super::key::{KIND_FOLDER, KIND_ITEM, KIND_NAME, KIND_PLACE, KIND_THUMB, KIND
 use super::pool::Pool;
 use super::worker::{self, Job, Output, Request};
 use filemar_core::folder_colors::Rgb;
+use filemar_fs::listing::FileType;
 use filemar_platform::PlaceIcon;
 use filemar_view::icon::{ItemAt, LocalItem, ThumbStamp};
 use futures::StreamExt as _;
@@ -134,9 +135,9 @@ impl Icons {
         self.images.drop_evicted(window, cx);
     }
 
-    pub(crate) fn type_icon(&mut self, ext: &str, dir: bool, px: u32) -> Option<Icon> {
-        let key = hash_key(KIND_TYPE, |h| (ext, dir, px).hash(h));
-        self.lookup(key, 0, || Job::Type { ext: ext.to_owned(), dir, px })
+    pub(crate) fn type_icon(&mut self, ty: &FileType, px: u32) -> Option<Icon> {
+        let key = hash_key(KIND_TYPE, |h| (ty, px).hash(h));
+        self.lookup(key, 0, || Job::Type { ty: ty.clone(), px })
     }
 
     pub(crate) fn item_icon(&mut self, item: LocalItem, px: u32, generation: u64) -> Option<Icon> {
@@ -186,20 +187,20 @@ impl Icons {
                 hash_key(KIND_PLACE, |h| (place, at, px).hash(h))
             }
             (None, Some(color)) => hash_key(KIND_FOLDER, |h| (color, px).hash(h)),
-            (None, None) => hash_key(KIND_TYPE, |h| ("", true, px).hash(h)),
+            (None, None) => hash_key(KIND_TYPE, |h| (&FileType::Folder, px).hash(h)),
         };
         self.images.ready(key)
     }
 
     /// Display name of a file type ("Text Document"); `None` while loading or if the system has none.
-    pub(crate) fn type_name(&mut self, ext: &str, dir: bool) -> Option<&str> {
-        let key = hash_key(KIND_NAME, |h| (ext, dir).hash(h));
+    pub(crate) fn type_name(&mut self, ty: &FileType) -> Option<&str> {
+        let key = hash_key(KIND_NAME, |h| ty.hash(h));
         match self.names.entry(key) {
             Entry::Occupied(e) => e.into_mut().as_deref(),
             Entry::Vacant(e) => {
                 e.insert(None);
                 self.missed = true;
-                self.pool.push(Request { key, job: Job::TypeName { ext: ext.to_owned(), dir }, generation: 0 });
+                self.pool.push(Request { key, job: Job::TypeName { ty: ty.clone() }, generation: 0 });
                 None
             }
         }

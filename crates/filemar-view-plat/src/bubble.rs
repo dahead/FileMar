@@ -26,7 +26,7 @@ impl Stage<'_> {
     fn detail(&self, vcx: &ViewRead<'_>, item: ItemIx) -> String {
         let it = vcx.core.listing().item(item);
         let mut detail = String::new();
-        filemar_view::rows::type_fallback(vcx.core.listing().ext(item), it.is_dir(), &mut detail);
+        filemar_view::rows::type_fallback(&vcx.core.listing().file_type(item), &mut detail);
         let mut more = String::new();
         if it.is_dir() {
             match self.watch.count(vcx, item) {

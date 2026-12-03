@@ -2,7 +2,7 @@
 
 use super::msg::{Msg, PageMsg};
 use filemar_fs::control::Control;
-use filemar_fs::listing::ItemMeta;
+use filemar_fs::listing::{Ext, FileType, ItemMeta};
 use filemar_fs::usage::{self, FolderSize};
 use filemar_platform::DiskSpace;
 use futures::channel::mpsc::UnboundedSender;
@@ -90,8 +90,7 @@ pub(super) fn read_page(path: &Path, volume: bool, generation: u64, control: &Co
     let Some(path) = crate::archive::local_path(path) else { return };
     let Some(meta) = stat(&path) else { return };
     let is_dir = meta.kind.is_folder();
-    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    if let Some(name) = platform.icons().type_name(if is_dir { "" } else { &ext }, is_dir) {
+    if let Some(name) = platform.icons().type_name(&FileType::of_path(meta.kind, &path)) {
         send(PageMsg::TypeName(name));
     }
     if meta.kind.is_link()
@@ -137,8 +136,8 @@ pub(super) fn remote_fs(
 fn read_remote_page(remote: &filemar_fs::server::RemotePath, send: impl Fn(PageMsg)) {
     let platform = filemar_platform::current();
     let Ok(meta) = remote_fs(remote).and_then(|fs| fs.stat(&remote.path)) else { return };
-    let ext = remote.name().rsplit_once('.').map(|(_, e)| e.to_lowercase()).unwrap_or_default();
-    if let Some(name) = platform.icons().type_name(if meta.is_dir() { "" } else { &ext }, meta.is_dir()) {
+    let ty = if meta.is_dir() { FileType::Folder } else { FileType::File(Ext::of_name(remote.name())) };
+    if let Some(name) = platform.icons().type_name(&ty) {
         send(PageMsg::TypeName(name));
     }
     let details =

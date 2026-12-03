@@ -86,10 +86,10 @@ pub(super) fn paint(
                 y += lh / 2.0 + small / 2.0 + 2.0;
                 let mut buf = list.core.viewport_mut().take_scratch();
                 buf.clear();
-                let ext = list.core.listing().ext(item);
-                match ic.icons.type_name(ext, it.is_dir()) {
+                let ty = list.core.listing().file_type(item);
+                match ic.icons.type_name(&ty) {
                     Some(t) => buf.push_str(t),
-                    None => details::type_fallback(ext, it.is_dir(), &mut buf),
+                    None => details::type_fallback(&ty, &mut buf),
                 }
                 let secondary = faded(p.text_secondary, fade);
                 let clip = rect.intersect(frame.clip);

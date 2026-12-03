@@ -3,7 +3,7 @@
 use super::gdi::{take_bitmap, take_icon};
 use super::util::{ensure_com, from_wide_string, wide, wide_shell};
 use crate::types::Image;
-use filemar_fs::listing::{Attr, Attrs, ItemKind};
+use filemar_fs::listing::{Attr, Attrs, Ext, FileType, ItemKind};
 use std::path::Path;
 use windows::Win32::Foundation::SIZE;
 use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL, FILE_FLAGS_AND_ATTRIBUTES};
@@ -19,22 +19,20 @@ use windows::core::PCWSTR;
 const PER_FILE_EXTENSIONS: &[&str] =
     &["exe", "lnk", "ico", "cur", "ani", "url", "msc", "cpl", "scr", "appref-ms", "website", "msi"];
 
-pub(super) fn needs_item_icon(ext: &str, kind: ItemKind, attrs: Attrs) -> bool {
+pub(super) fn needs_item_icon(ext: Option<&Ext>, kind: ItemKind, attrs: Attrs) -> bool {
     if kind.is_folder() {
         // Folders with a desktop.ini icon are marked read-only or system.
         return attrs.has(Attr::ReadOnly) || attrs.has(Attr::System);
     }
-    PER_FILE_EXTENSIONS.contains(&ext)
+    ext.is_some_and(|e| PER_FILE_EXTENSIONS.contains(&e.as_str()))
 }
 
 /// A file name the shell can look up by type without touching the disk.
-fn type_probe(ext: &str, is_dir: bool) -> (Vec<u16>, FILE_FLAGS_AND_ATTRIBUTES) {
-    if is_dir {
-        (wide("folder"), FILE_ATTRIBUTE_DIRECTORY)
-    } else if ext.is_empty() {
-        (wide("file"), FILE_ATTRIBUTE_NORMAL)
-    } else {
-        (wide(format!("file.{ext}")), FILE_ATTRIBUTE_NORMAL)
+fn type_probe(ty: &FileType) -> (Vec<u16>, FILE_FLAGS_AND_ATTRIBUTES) {
+    match ty {
+        FileType::Folder => (wide("folder"), FILE_ATTRIBUTE_DIRECTORY),
+        FileType::File(None) => (wide("file"), FILE_ATTRIBUTE_NORMAL),
+        FileType::File(Some(ext)) => (wide(format!("file.{ext}")), FILE_ATTRIBUTE_NORMAL),
     }
 }
 
@@ -46,8 +44,8 @@ fn file_info(name: &[u16], attrs: FILE_FLAGS_AND_ATTRIBUTES, flags: SHGFI_FLAGS)
     (ok != 0).then_some(info)
 }
 
-pub(super) fn type_name(ext: &str, is_dir: bool) -> Option<String> {
-    let (name, attrs) = type_probe(ext, is_dir);
+pub(super) fn type_name(ty: &FileType) -> Option<String> {
+    let (name, attrs) = type_probe(ty);
     let info = file_info(&name, attrs, SHGFI_TYPENAME | SHGFI_USEFILEATTRIBUTES)?;
     Some(from_wide_string(&info.szTypeName)).filter(|s| !s.is_empty())
 }
@@ -59,7 +57,7 @@ pub(super) fn init_shell_icons() {
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(|| {
         ensure_com();
-        let (name, attrs) = type_probe("", true);
+        let (name, attrs) = type_probe(&FileType::Folder);
         if let Some(info) = file_info(&name, attrs, SHGFI_USEFILEATTRIBUTES | SHGFI_ICON | SHGFI_SYSICONINDEX) {
             let _ = take_icon(info.hIcon);
         }
@@ -69,9 +67,9 @@ pub(super) fn init_shell_icons() {
     });
 }
 
-pub(super) fn type_icon(ext: &str, is_dir: bool, size: u32) -> Option<Image> {
+pub(super) fn type_icon(ty: &FileType, size: u32) -> Option<Image> {
     ensure_com();
-    let (name, attrs) = type_probe(ext, is_dir);
+    let (name, attrs) = type_probe(ty);
     icon(&name, attrs, SHGFI_USEFILEATTRIBUTES, size)
 }
 
@@ -87,7 +85,7 @@ pub(super) fn program_icon(program: &str, size: u32) -> Option<Image> {
     let found = if path.is_absolute() { Some(path.to_path_buf()) } else { find_on_path(program) };
     match found {
         Some(path) => item_icon(&path, size),
-        None => type_icon("exe", false, size),
+        None => type_icon(&FileType::File(Ext::parse("exe")), size),
     }
 }
 

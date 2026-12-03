@@ -19,7 +19,7 @@ impl FileList {
         let mut batch = Vec::new();
         for &item in &self.core.shown().view()[rows] {
             let it = self.core.listing().item(item);
-            let ext = self.core.listing().ext(item);
+            let Some(ext) = self.core.listing().ext(item) else { continue };
             if it.is_dir()
                 || it.is_cloud_only()
                 || !usage::has_media_info(ext)
@@ -27,7 +27,7 @@ impl FileList {
             {
                 continue;
             }
-            batch.push((item, self.item_path(item), ext.to_owned()));
+            batch.push((item, self.item_path(item), ext.clone()));
         }
         if batch.is_empty() {
             return;

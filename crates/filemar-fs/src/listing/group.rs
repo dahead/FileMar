@@ -4,7 +4,7 @@
 //! thresholds (Tiny up to 16 KB, Small up to 1 MB, …).
 
 use super::sort::FolderPlacement;
-use super::{ItemIx, ItemVec, Listing};
+use super::{ExtId, ExtTable, ItemIx, ItemVec, Listing};
 use crate::time::Timestamp;
 use chrono::{Datelike, NaiveDate};
 use filemar_i18n::tr_mark;
@@ -38,8 +38,8 @@ pub struct GroupHead {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GroupLabel {
     Text(&'static str),
-    /// The interned extension id of the group's files.
-    Extension(u16),
+    /// The extension of the group's files (`None`: files without one).
+    Extension(Option<ExtId>),
     /// The tag at this position of the tag list.
     Tag(u8),
     /// The duplicate group with this index of a compare result.
@@ -96,9 +96,9 @@ fn date_starts(today: NaiveDate) -> [Option<Timestamp>; 7] {
 /// Reorders `view` (item indices of `l`) into groups (stable) and returns the groups in display order, nothing for
 /// [`GroupBy::None`]; with a mark per item index: for [`GroupBy::Tags`] the tag masks (bits by tag list position), for
 /// [`GroupBy::Duplicates`] the duplicate group's index + 1 (0: unique). Grouped by type, the folders' group comes
-/// first or last as `folders` says, and `types` holds the group of each extension id: extensions with the same type
-/// name ("jpg", "jpeg") share one group, the groups ordered by type name. Without one entry per extension of `l`
-/// each extension is a group of its own, in alphabetical order.
+/// first or last as `folders` says, and `types` holds the group of each extension: extensions with the same type
+/// name ("jpg", "jpeg") share one group, the groups ordered by type name. Without a table that fits the extensions
+/// of `l` each extension is a group of its own, in alphabetical order.
 pub fn group_tagged(
     l: &Listing,
     view: &mut [ItemIx],
@@ -106,13 +106,13 @@ pub fn group_tagged(
     folders: FolderPlacement,
     today: NaiveDate,
     tags: &ItemVec<u64>,
-    types: &[u32],
+    types: Option<&ExtTable<u32>>,
 ) -> Vec<GroupHead> {
     let starts = date_starts(today);
-    let ranks: std::borrow::Cow<[u32]> = match by {
-        GroupBy::Type if types.len() == l.extensions().len() => types.into(),
-        GroupBy::Type => l.extensions().ranks().into_iter().map(u32::from).collect::<Vec<_>>().into(),
-        _ => (&[][..]).into(),
+    let ranks: std::borrow::Cow<ExtTable<u32>> = match (by, types) {
+        (GroupBy::Type, Some(types)) if types.fits(l.extensions()) => std::borrow::Cow::Borrowed(types),
+        (GroupBy::Type, _) => std::borrow::Cow::Owned(l.extensions().ranks()),
+        _ => std::borrow::Cow::Owned(ExtTable::default()),
     };
     // The rank of the group of item `i` (smaller first) and its label.
     let key = |i: ItemIx| -> (u32, GroupLabel) {
@@ -123,7 +123,7 @@ pub fn group_tagged(
                 let rank = if folders == FolderPlacement::Last { u32::MAX } else { 0 };
                 (rank, GroupLabel::Text(tr_mark!("list.folder")))
             }
-            GroupBy::Type => (1 + ranks[it.ext_id as usize], GroupLabel::Extension(it.ext_id)),
+            GroupBy::Type => (1 + ranks[it.ext_id], GroupLabel::Extension(it.ext_id)),
             GroupBy::Modified | GroupBy::Created | GroupBy::Accessed | GroupBy::Changed => {
                 let time = match by {
                     GroupBy::Created => it.created,

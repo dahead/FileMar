@@ -7,7 +7,7 @@ use super::{
 use crate::areas::{Clipboard, Icons, Items, Network, Places, TrashBin};
 use crate::common::trash::SystemTrash;
 use crate::types::{ClipboardFiles, DiskSpace, Image, Location, PlaceIcon};
-use filemar_fs::listing::{Attrs, ItemKind};
+use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind};
 use filemar_fs::path::LocalPath;
 use filemar_fs::path::PathCase;
 use filemar_fs::transfer::Trash;
@@ -33,11 +33,11 @@ impl TrashBin for WindowsPlatform {
 }
 
 impl Icons for WindowsPlatform {
-    fn type_icon(&self, ext: &str, is_dir: bool, size: u32) -> Option<Image> {
-        icons::type_icon(ext, is_dir, size)
+    fn type_icon(&self, ty: &FileType, size: u32) -> Option<Image> {
+        icons::type_icon(ty, size)
     }
 
-    fn needs_item_icon(&self, ext: &str, kind: ItemKind, attrs: Attrs) -> bool {
+    fn needs_item_icon(&self, ext: Option<&Ext>, kind: ItemKind, attrs: Attrs) -> bool {
         icons::needs_item_icon(ext, kind, attrs)
     }
 
@@ -53,8 +53,8 @@ impl Icons for WindowsPlatform {
         place_icons::place_icon(place, path, size)
     }
 
-    fn type_name(&self, ext: &str, is_dir: bool) -> Option<String> {
-        icons::type_name(ext, is_dir)
+    fn type_name(&self, ty: &FileType) -> Option<String> {
+        icons::type_name(ty)
     }
 
     fn thumbnail(&self, path: &LocalPath, size: u32) -> Option<Image> {

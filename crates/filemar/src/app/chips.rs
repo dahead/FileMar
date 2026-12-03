@@ -232,7 +232,7 @@ fn chip_menu(chip: Chip, list: &Entity<FileList>, e: &ClickEvent, wcx: &mut WinC
                 entries.push(MenuEntry::note(t("find.no_files_here")));
             }
             for (ext, count) in top {
-                let checked = q.extension.as_deref() == Some(ext.as_str());
+                let checked = q.extension.as_ref() == Some(&ext);
                 let label = format!(".{ext}   ({count})");
                 entries.push(choice(label, checked, Box::new(move |q| q.extension = Some(ext.clone()))));
             }

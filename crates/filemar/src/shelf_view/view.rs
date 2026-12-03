@@ -13,6 +13,7 @@ use crate::drop::{DragSource, FileDrag};
 use crate::toolbar::{self, Glyph};
 use crate::widgets::Tooltip;
 use filemar_core::shelf::ShelfItem;
+use filemar_fs::listing::{Ext, FileType};
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use filemar_ui_base::theme::{self, Palette, metrics as m, mix};
@@ -259,14 +260,10 @@ impl ShelfView {
     /// The item's type icon from the icon cache; `None` while it is made (the window is drawn again then).
     fn icon(&self, item: &ShelfItem, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let px_size = (m::ICON_SMALL * window.scale_factor()).round() as u32;
-        let ext = if item.dir {
-            String::new()
-        } else {
-            item.path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
-        };
+        let ty = if item.dir { FileType::Folder } else { FileType::File(Ext::of_path(&item.path)) };
         let id = self.window.id();
         let icon = gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
-            let icon = icons.type_icon(&ext, item.dir, px_size);
+            let icon = icons.type_icon(&ty, px_size);
             if icon.is_none() {
                 icons.wait_window(id);
             }

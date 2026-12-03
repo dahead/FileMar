@@ -6,7 +6,7 @@ use crate::paint::{self, IconCtx, ItemState};
 use crate::view_cx::ViewMut;
 use crate::view_host::ItemIcons;
 use filemar_core::settings::Column;
-use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::{FileType, ItemIx};
 use filemar_ui_base::format;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
@@ -142,11 +142,11 @@ fn cell_text(
             return true;
         }
         Column::Type => {
-            let ext = core.listing().ext(item);
+            let ty = core.listing().file_type(item);
             buf.clear();
-            match icons.type_name(ext, it.is_dir()) {
+            match icons.type_name(&ty) {
                 Some(name) => buf.push_str(name),
-                None => type_fallback(ext, it.is_dir(), buf),
+                None => type_fallback(&ty, buf),
             }
         }
         Column::Attributes => format::attributes(it, buf),
@@ -182,13 +182,13 @@ fn cell_text(
 }
 
 /// Type text until (or if) the system names it: "Folder", "TXT File", "File".
-pub fn type_fallback(ext: &str, dir: bool, out: &mut String) {
-    if dir {
-        out.push_str(filemar_i18n::t("list.folder"));
-    } else if ext.is_empty() {
-        out.push_str(filemar_i18n::t("common.file"));
-    } else {
-        out.extend(ext.chars().flat_map(char::to_uppercase));
-        out.push_str(filemar_i18n::t("list.file_suffix"));
+pub fn type_fallback(ty: &FileType, out: &mut String) {
+    match ty {
+        FileType::Folder => out.push_str(filemar_i18n::t("list.folder")),
+        FileType::File(None) => out.push_str(filemar_i18n::t("common.file")),
+        FileType::File(Some(ext)) => {
+            out.extend(ext.as_str().chars().flat_map(char::to_uppercase));
+            out.push_str(filemar_i18n::t("list.file_suffix"));
+        }
     }
 }

@@ -6,8 +6,8 @@
 
 use filemar_fs::control::Control;
 use filemar_fs::listing::DirReader;
+use filemar_fs::listing::{Ext, FileType, ItemIx, ItemVec, Listing};
 use filemar_fs::listing::{FolderPlacement, SortOrder, sort_indices};
-use filemar_fs::listing::{ItemIx, ItemVec, Listing};
 use filemar_fs::tree::FileClass;
 use std::io;
 use std::path::Path;
@@ -28,22 +28,21 @@ pub(crate) enum Volume {
 }
 
 impl Volume {
-    /// The volume of the item named `name`.
-    pub(crate) fn of(name: &str, is_dir: bool) -> Volume {
-        if is_dir {
-            return Volume::Box;
-        }
-        let ext = match name.rsplit_once('.') {
-            Some((stem, ext)) if !stem.is_empty() => ext,
-            _ => "",
+    /// The volume of an item of type `ty`.
+    pub(crate) fn of(ty: &FileType) -> Volume {
+        let ext = match ty {
+            FileType::Folder => return Volume::Box,
+            FileType::File(ext) => ext.as_ref(),
         };
-        if is_ebook(ext) {
+        if ext.is_some_and(is_ebook) {
             return Volume::Ebook;
         }
         match FileClass::of(ext) {
             FileClass::Image | FileClass::Video => Volume::Tall,
             FileClass::Archive => Volume::Carton,
-            _ => Volume::Paperback,
+            FileClass::Code | FileClass::Document | FileClass::Audio | FileClass::Binary | FileClass::Other => {
+                Volume::Paperback
+            }
         }
     }
 
@@ -57,9 +56,9 @@ impl Volume {
     }
 }
 
-/// Whether a file with the extension `ext` (without the dot, any case) is an e-book.
-pub(crate) fn is_ebook(ext: &str) -> bool {
-    ["epub", "mobi", "azw3", "pdf"].iter().any(|e| ext.eq_ignore_ascii_case(e))
+/// Whether a file with the extension `ext` is an e-book.
+fn is_ebook(ext: &Ext) -> bool {
+    matches!(ext.as_str(), "epub" | "mobi" | "azw3" | "pdf")
 }
 
 /// The thickness of the spine of a file of `size` bytes, from `min` (1 KB and less) to `max` (10 GB and more),
@@ -85,8 +84,7 @@ impl Shelf {
     pub(crate) fn new(listing: Listing, sort: SortOrder) -> Shelf {
         let mut order: Vec<ItemIx> = listing.ixs().collect();
         sort_indices(&listing, &mut order, sort, FolderPlacement::Last);
-        let volumes: ItemVec<Volume> =
-            listing.ixs().map(|i| Volume::of(listing.name(i), listing[i].is_dir())).collect();
+        let volumes: ItemVec<Volume> = listing.ixs().map(|i| Volume::of(&listing.file_type(i))).collect();
         // Stable: each part keeps the sort order.
         order.sort_by_key(|&i| volumes[i].rank());
         Shelf { listing, order, volumes }

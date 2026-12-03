@@ -10,6 +10,7 @@
 use super::class::FileClass;
 use crate::control::{Cancelled, Control};
 use crate::listing::DirReader;
+use crate::listing::Ext;
 use crate::listing::natural_cmp;
 use crate::listing::{Attr, Attrs, ItemKind};
 use crate::time::Timestamp;
@@ -412,7 +413,7 @@ pub fn scan(
             let first = tree.nodes.len() as u32;
             for e in &files[..file_take as usize] {
                 let name = folder.name(e);
-                let kind = NodeKind::File(FileClass::of_name(name));
+                let kind = NodeKind::File(FileClass::of(Ext::of_name(name).as_ref()));
                 let child = tree.push(name, e.raw.as_deref(), node, kind, e.size, e.modified);
                 tree.nodes[child as usize].flags = entry_flags(e);
             }

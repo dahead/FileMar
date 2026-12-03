@@ -4,7 +4,7 @@
 //! descending; within a group the key decides, ties are broken by the natural name order; descending reverses
 //! key and tie-breaker. Folder sizes count once computed (the caller stores them in `FileItem::size`).
 
-use super::{ItemIx, ItemVec, Listing};
+use super::{ExtTable, ItemIx, ItemVec, Listing};
 use crate::time::Timestamp;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -89,7 +89,7 @@ pub fn sort_indices_ranked(
     folders: FolderPlacement,
     outer_ranks: &ItemVec<u64>,
 ) {
-    let ranks = if order.key == SortKey::Type { l.extensions().ranks() } else { Vec::new() };
+    let ranks = if order.key == SortKey::Type { l.extensions().ranks() } else { ExtTable::default() };
     let mut entries: Vec<SortEntry> = idx
         .iter()
         .map(|&i| {
@@ -101,7 +101,7 @@ pub fn sort_indices_ranked(
                 SortKey::Accessed => Timestamp::order_key(l.accessed(i)),
                 SortKey::Changed => Timestamp::order_key(l.changed(i)),
                 SortKey::Size => item.size,
-                SortKey::Type => u64::from(ranks[item.ext_id as usize]),
+                SortKey::Type => u64::from(ranks[item.ext_id]),
                 SortKey::Compare | SortKey::Tags => outer_ranks.get(i).copied().unwrap_or(u64::MAX),
             };
             let group = folders.group(item.is_dir());
@@ -170,12 +170,12 @@ struct Comparer<'a> {
     order: SortOrder,
     folders: FolderPlacement,
     /// Extension ranks, only for sorting by type.
-    ranks: Vec<u16>,
+    ranks: ExtTable<u32>,
 }
 
 impl<'a> Comparer<'a> {
     fn new(listing: &'a Listing, order: SortOrder, folders: FolderPlacement) -> Self {
-        let ranks = if order.key == SortKey::Type { listing.extensions().ranks() } else { Vec::new() };
+        let ranks = if order.key == SortKey::Type { listing.extensions().ranks() } else { ExtTable::default() };
         Self { listing, order, folders, ranks }
     }
 
@@ -192,7 +192,7 @@ impl<'a> Comparer<'a> {
             SortKey::Accessed => self.listing.accessed(x).cmp(&self.listing.accessed(y)),
             SortKey::Changed => self.listing.changed(x).cmp(&self.listing.changed(y)),
             SortKey::Size => ex.size.cmp(&ey.size),
-            SortKey::Type => self.ranks[ex.ext_id as usize].cmp(&self.ranks[ey.ext_id as usize]),
+            SortKey::Type => self.ranks[ex.ext_id].cmp(&self.ranks[ey.ext_id]),
             // Items added while sorted by compare marks or tags go by name until the list is sorted again.
             SortKey::Compare | SortKey::Tags => Ordering::Equal,
         };

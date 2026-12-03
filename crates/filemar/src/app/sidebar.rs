@@ -17,6 +17,7 @@ use crate::network::NetworkMonitor;
 use crate::sidebar::{Entry, Row, Section, SideAction};
 use crate::widgets::Tooltip;
 use crate::widgets::cursor::Move;
+use filemar_fs::listing::{Ext, FileType};
 use filemar_fs::path::PlaceKind;
 use filemar_i18n::t;
 use filemar_ui_base::keys::Key;
@@ -433,7 +434,7 @@ pub(super) fn cached_folder_icon(
     gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
         let icon = match color {
             Some(color) => icons.folder_icon(color, px),
-            None => icons.type_icon("", true, px),
+            None => icons.type_icon(&FileType::Folder, px),
         };
         if icon.is_none() {
             icons.wait_window(weak.entity_id());
@@ -500,10 +501,10 @@ fn cached_file_icon(
     cx: &mut Context<Root>,
 ) -> Option<crate::icons::Icon> {
     let px = (size * window.scale_factor()).round() as u32;
-    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let ty = FileType::File(Ext::of_path(path));
     let weak = cx.weak_entity();
     gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
-        let icon = icons.type_icon(&ext, false, px);
+        let icon = icons.type_icon(&ty, px);
         if icon.is_none() {
             icons.wait_window(weak.entity_id());
         }

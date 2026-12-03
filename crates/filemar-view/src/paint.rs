@@ -120,7 +120,7 @@ pub fn icon(
         found = c.icons.folder_icon(col, px);
     }
     if found.is_none() {
-        found = c.icons.type_icon(ext, it.is_dir(), px);
+        found = c.icons.type_icon(&list.core.listing().file_type(i), px);
     }
     let opacity = list.fade(item, it);
     match found {

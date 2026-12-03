@@ -1,16 +1,18 @@
 //! Compact folder listing: all names live in one string arena (each name followed by its lowercase form), items
-//! are small fixed-size structs and extensions are interned. No heap allocation per item.
+//! are small fixed-size structs and extensions ([`Ext`]) are interned. No heap allocation per item.
 
 mod attrs;
 mod changes;
 mod extensions;
+mod file_type;
 mod filter;
 mod group;
 mod ix;
 mod natural;
 mod shown;
 mod sort;
-pub use extensions::Extensions;
+pub use extensions::{ExtId, ExtTable, Extensions};
+pub use file_type::{Ext, FileType};
 pub use ix::{ItemIx, ItemVec};
 pub use shown::{Selection, row_of, shown_order};
 mod items;

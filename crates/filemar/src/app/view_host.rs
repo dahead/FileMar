@@ -12,7 +12,7 @@ use filemar_core::folder_colors::Rgb;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
 use filemar_core::view_sections::ViewSections;
-use filemar_fs::listing::{Attrs, ItemKind};
+use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind};
 use filemar_fs::path::{LocalPath, PlaceKind};
 use filemar_platform::{Location, PlaceIcon};
 use filemar_view::view_cmd::ViewCmd;
@@ -92,11 +92,11 @@ impl ItemIcons for Icons {
         Icons::drop_evicted(self, window, cx);
     }
 
-    fn type_icon(&mut self, ext: &str, dir: bool, px: u32) -> Option<Icon> {
-        Icons::type_icon(self, ext, dir, px)
+    fn type_icon(&mut self, ty: &FileType, px: u32) -> Option<Icon> {
+        Icons::type_icon(self, ty, px)
     }
 
-    fn needs_item_icon(&self, ext: &str, kind: ItemKind, attrs: Attrs) -> bool {
+    fn needs_item_icon(&self, ext: Option<&Ext>, kind: ItemKind, attrs: Attrs) -> bool {
         filemar_platform::current().icons().needs_item_icon(ext, kind, attrs)
     }
 
@@ -116,7 +116,7 @@ impl ItemIcons for Icons {
         Icons::place_icon(self, place, at, px)
     }
 
-    fn type_name(&mut self, ext: &str, dir: bool) -> Option<&str> {
-        Icons::type_name(self, ext, dir)
+    fn type_name(&mut self, ty: &FileType) -> Option<&str> {
+        Icons::type_name(self, ty)
     }
 }

@@ -2,7 +2,7 @@
 
 use super::ListInfo;
 use filemar_core::tags::TagMask;
-use filemar_fs::listing::{GroupLabel, ItemIx};
+use filemar_fs::listing::{FileType, GroupLabel, ItemIx};
 use filemar_fs::usage::MediaInfo;
 use filemar_view::core::ListCore;
 use filemar_view::rows::{RowFacts, type_fallback};
@@ -66,10 +66,10 @@ impl RowFacts for ListInfo<'_> {
                 }
             }
             GroupLabel::Extension(id) => {
-                let ext = core.listing().extensions().name(id);
-                match icons.type_name(ext, false) {
+                let ty = FileType::File(id.and_then(|id| core.listing().extensions().get(id)).cloned());
+                match icons.type_name(&ty) {
                     Some(name) => out.push_str(name),
-                    None => type_fallback(ext, false, out),
+                    None => type_fallback(&ty, out),
                 }
             }
         }

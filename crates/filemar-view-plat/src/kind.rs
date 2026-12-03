@@ -33,7 +33,7 @@ impl PlatCanvas {
 /// shown or not).
 fn content(vcx: &ViewRead<'_>, cx: &gpui::App) -> Content {
     let l = vcx.core.listing();
-    let mut by_ext = vec![0u32; l.extensions().len().max(1)];
+    let mut by_ext = l.extensions().table(0u32);
     let mut content = Content::default();
     for i in l.ixs() {
         let it = &l[i];
@@ -43,15 +43,18 @@ fn content(vcx: &ViewRead<'_>, cx: &gpui::App) -> Content {
         }
         content.files += 1;
         content.repository |= l.name(i) == ".git";
-        if let Some(n) = by_ext.get_mut(it.ext_id as usize) {
-            *n += 1;
-        }
+        by_ext[it.ext_id] += 1;
     }
-    for (id, &n) in by_ext.iter().enumerate().filter(|(_, n)| **n > 0) {
-        match FileClass::of(l.extensions().name(id as u16)) {
+    for (id, &n) in by_ext.iter().filter(|(_, n)| **n > 0) {
+        match FileClass::of(id.and_then(|id| l.extensions().get(id))) {
             FileClass::Image => content.images += n,
             FileClass::Audio => content.audio += n,
-            _ => {}
+            FileClass::Code
+            | FileClass::Document
+            | FileClass::Video
+            | FileClass::Archive
+            | FileClass::Binary
+            | FileClass::Other => {}
         }
     }
     content.downloads = is_downloads(vcx.host().locations(cx), vcx.core.folder());
