@@ -7,7 +7,10 @@
 //! the platform's way (`%VAR%` on Windows, `$VAR` / `${VAR}` and a leading `~` elsewhere).
 
 use crate::copy_path::PathStyle;
+use filemar_fs::listing::{Ext, FileType};
+use filemar_fs::path::{Item, NameParts};
 use serde::{Deserialize, Serialize};
+use std::path::Path;
 
 /// Which items a command applies to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,51 +66,44 @@ pub struct Launch {
     pub working_dir: String,
 }
 
-/// Item of the selection: path and whether it is a folder.
-pub type Target<'a> = (&'a str, bool);
-
 impl CustomCommand {
-    fn extension_list(&self) -> impl Iterator<Item = String> + '_ {
-        self.extensions
-            .split([';', ',', ' '])
-            .filter(|e| !e.is_empty())
-            .map(|e| e.trim_start_matches('.').to_lowercase())
+    /// The extensions the command is limited to (empty: all).
+    fn extension_list(&self) -> Vec<Ext> {
+        self.extensions.split([';', ',', ' ']).filter_map(Ext::parse).collect()
     }
 
-    /// Whether the command applies to `items` (an empty selection means the current folder, a folder).
-    pub fn applies_to(&self, items: &[Target], style: PathStyle) -> bool {
+    /// Whether the command applies to items of `types` (an empty selection means the current folder, a folder).
+    pub fn applies_to(&self, types: &[FileType]) -> bool {
         if self.program.trim().is_empty() {
             return false;
         }
-        let exts: Vec<String> = self.extension_list().collect();
-        let check = |&(path, dir): &Target| match (dir, self.target) {
-            (true, CommandTarget::Files) | (false, CommandTarget::Folders) => false,
-            (true, _) => true,
-            (false, _) => {
-                // Compared lowercased character by character: no string per item.
-                let ext = extension(path, style);
-                exts.is_empty() || exts.iter().any(|e| ext.chars().flat_map(char::to_lowercase).eq(e.chars()))
-            }
-        };
-        if items.is_empty() {
+        if types.is_empty() {
             return self.target != CommandTarget::Files;
         }
-        items.iter().all(check)
+        let exts = self.extension_list();
+        types.iter().all(|ty| match (ty, self.target) {
+            (FileType::Folder, CommandTarget::Files) | (FileType::File(_), CommandTarget::Folders) => false,
+            (FileType::Folder, CommandTarget::FilesAndFolders | CommandTarget::Folders) => true,
+            (FileType::File(ext), CommandTarget::FilesAndFolders | CommandTarget::Files) => {
+                exts.is_empty() || ext.as_ref().is_some_and(|ext| exts.contains(ext))
+            }
+        })
     }
 
     /// The programs to start for `items` in `folder` (one per item with [`Self::per_item`]).
     pub fn launches(
         &self,
-        items: &[Target],
-        folder: &str,
+        items: &[Item],
+        folder: &Path,
         style: PathStyle,
         env: &dyn Fn(&str) -> Option<String>,
     ) -> Vec<Launch> {
-        let folder_item = [(folder, true)];
+        let folder_item = [Item::folder(folder)];
         let items = if items.is_empty() { &folder_item[..] } else { items };
-        let groups: Vec<&[Target]> = if self.per_item { items.chunks(1).collect() } else { vec![items] };
+        let groups: Vec<&[Item]> = if self.per_item { items.chunks(1).collect() } else { vec![items] };
         let program = expand_env(self.program.trim(), style, env);
         let templates = split_args(&self.arguments, style);
+        let folder_text = folder.to_string_lossy();
         groups
             .into_iter()
             .map(|group| {
@@ -115,16 +111,16 @@ impl CustomCommand {
                 for template in &templates {
                     let template = expand_env(template, style, env);
                     if template == "{paths}" {
-                        args.extend(group.iter().map(|(p, _)| (*p).to_owned()));
+                        args.extend(group.iter().map(|i| i.path.to_string_lossy().into_owned()));
                     } else {
-                        args.push(fill(&template, group, folder, style));
+                        args.push(fill(&template, group, &folder_item[0]));
                     }
                 }
                 let dir = self.working_dir.trim();
                 let working_dir = if dir.is_empty() {
-                    folder.to_owned()
+                    folder_text.to_string()
                 } else {
-                    fill(&expand_env(dir, style, env), group, folder, style)
+                    fill(&expand_env(dir, style, env), group, &folder_item[0])
                 };
                 Launch { program: program.clone(), args, working_dir }
             })
@@ -132,48 +128,30 @@ impl CustomCommand {
     }
 }
 
-fn name(path: &str, style: PathStyle) -> &str {
-    let sep = |c: char| c == '/' || (style == PathStyle::Windows && c == '\\');
-    let t = path.trim_end_matches(sep);
-    match t.rfind(sep) {
-        Some(i) => &t[i + 1..],
-        None => t,
-    }
-}
-
-fn extension(path: &str, style: PathStyle) -> &str {
-    let n = name(path, style);
-    match n.rfind('.') {
-        Some(i) if i > 0 => &n[i + 1..],
-        _ => "",
-    }
-}
-
-/// Replaces the placeholders in one argument.
-fn fill(template: &str, items: &[Target], folder: &str, style: PathStyle) -> String {
-    let (first, dir) = items.first().copied().unwrap_or((folder, true));
-    let file_name = name(first, style);
-    let ext = if dir { "" } else { extension(first, style) };
-    let stem = if ext.is_empty() { file_name } else { &file_name[..file_name.len() - ext.len() - 1] };
-    let mut out = String::with_capacity(template.len() + first.len());
+/// Replaces the placeholders in one argument; `folder` is the current folder.
+fn fill(template: &str, items: &[Item], folder: &Item) -> String {
+    let first = items.first().unwrap_or(folder);
+    let path = first.path.to_string_lossy();
+    let name = first.name();
+    let NameParts { stem, ext } = first.name_shape().split(&name);
+    let mut out = String::with_capacity(template.len() + path.len());
     let mut rest = template;
     while let Some(start) = rest.find('{') {
         out.push_str(&rest[..start]);
         let tail = &rest[start..];
         let Some(end) = tail.find('}') else { break };
         let key = &tail[1..end];
-        let mut value = |v: &str| out.push_str(v);
         match key {
-            "path" => value(first),
+            "path" => out.push_str(&path),
             "paths" => {
-                let joined: Vec<&str> = items.iter().map(|(p, _)| *p).collect();
-                value(&joined.join(" "));
+                let joined: Vec<_> = items.iter().map(|i| i.path.to_string_lossy()).collect();
+                out.push_str(&joined.join(" "));
             }
-            "name" => value(file_name),
-            "nameNoExt" => value(stem),
-            "ext" => value(if ext.is_empty() { "" } else { &first[first.len() - ext.len() - 1..] }),
-            "folder" => value(folder),
-            _ => value(&tail[..=end]),
+            "name" => out.push_str(&name),
+            "nameNoExt" => out.push_str(stem),
+            "ext" => out.push_str(ext),
+            "folder" => out.push_str(&folder.path.to_string_lossy()),
+            _ => out.push_str(&tail[..=end]),
         }
         rest = &tail[end + 1..];
     }

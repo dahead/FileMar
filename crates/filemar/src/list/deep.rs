@@ -11,7 +11,7 @@ use std::path::PathBuf;
 pub(super) fn summary(deep: &DeepSelection) -> SelectionSummary {
     let mut s = SelectionSummary::default();
     for (name, item) in deep.entries() {
-        if item.dir {
+        if item.kind.is_folder() {
             s.folders += 1;
         } else {
             s.files += 1;
@@ -55,7 +55,7 @@ impl FileList {
             .deep()
             .items()
             .into_iter()
-            .map(|(p, _)| p)
+            .map(|i| i.path)
             .filter(|p| p.parent().is_some_and(|f| changed.iter().any(|c| case.is_under(f, c))))
             .collect();
         if paths.is_empty() {

@@ -10,9 +10,11 @@ pub(super) fn selected_zip_paths(pane: Option<Entity<ListPane>>, cx: &App) -> Ve
     pane.read(cx)
         .shown(cx)
         .targets()
-        .into_pairs()
+        .items
         .into_iter()
-        .filter(|(p, dir)| !dir && p.file_name().and_then(|n| n.to_str()).is_some_and(crate::archive::is_extractable))
-        .map(|(p, _)| p)
+        .filter(|i| {
+            !i.is_folder() && i.path.file_name().and_then(|n| n.to_str()).is_some_and(crate::archive::is_extractable)
+        })
+        .map(|i| i.path)
         .collect()
 }

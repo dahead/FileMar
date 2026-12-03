@@ -2,6 +2,7 @@
 
 use super::Calendar;
 use crate::model::DateKind;
+use filemar_fs::path::Item;
 use filemar_ui_base::geom::V2;
 use filemar_view::view_cmd::{ContextSlot, ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -140,7 +141,7 @@ impl ItemTargets for Calendar {
         self.has_picks()
     }
 
-    fn picked(&self, _: &ViewRead<'_>) -> Vec<(PathBuf, bool)> {
+    fn picked(&self, _: &ViewRead<'_>) -> Vec<Item> {
         self.picked_paths()
     }
 }

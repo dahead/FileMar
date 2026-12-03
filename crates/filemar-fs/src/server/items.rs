@@ -2,7 +2,7 @@
 
 use super::port::RemoteHub;
 use crate::path::RemotePath;
-use crate::path::free_name;
+use crate::path::{NameShape, free_name};
 use std::ffi::OsStr;
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
@@ -31,7 +31,8 @@ pub fn create(hub: &dyn RemoteHub, folder: &Path, name: &str, is_folder: bool, c
     let folder = parse(folder)?;
     let fs = hub.connect(&folder.server)?;
     let exists = |n: &OsStr| fs.stat(&folder.join(&n.to_string_lossy()).path).is_ok();
-    let name = free_name(OsStr::new(name), is_folder, None, exists);
+    let shape = if is_folder { NameShape::Whole } else { NameShape::File };
+    let name = free_name(OsStr::new(name), shape, None, exists);
     let item = folder.join(&name.to_string_lossy());
     if is_folder {
         fs.make_dir(&item.path)?;

@@ -11,7 +11,7 @@ use super::source::Source;
 use super::walk::{Item, Skipped, Walk};
 use crate::control::Control;
 use crate::path::ArchiveFormat;
-use crate::path::split_name;
+use crate::path::NameShape;
 use crate::time::Timestamp;
 use crate::transfer::totals;
 use crate::transfer::{OpError, OpOutcome, Phase, Progress};
@@ -31,7 +31,8 @@ pub fn archive_name(dir: &Path, sources: &[PathBuf], format: ArchiveFormat) -> P
     let base = match sources {
         [one] => {
             let name = one.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            split_name(&name, one.is_dir()).0.to_owned()
+            let shape = if one.is_dir() { NameShape::Whole } else { NameShape::File };
+            shape.split(&name).stem.to_owned()
         }
         _ => dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
     };

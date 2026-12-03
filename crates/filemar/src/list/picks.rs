@@ -19,11 +19,11 @@ impl FileList {
     ) {
         debug_assert_eq!(targets.source, TargetSource::View);
         if let [one] = &targets.items[..]
-            && one.folder
+            && one.is_folder()
         {
             return self.navigate(views, one.path.clone(), cx);
         }
-        let files: Vec<PathBuf> = targets.items.into_iter().filter(|t| !t.folder).map(|t| t.path).collect();
+        let files: Vec<PathBuf> = targets.items.into_iter().filter(|t| !t.is_folder()).map(|t| t.path).collect();
         if files.is_empty() {
             return;
         }

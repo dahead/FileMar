@@ -76,7 +76,7 @@ fn other_half_file(tabs: &crate::tabs::Tabs, cx: &App) -> Option<PathBuf> {
     let list = tabs.strip().tabs()[other].content().pane()?.read(cx).shown(cx);
     let targets = list.can_compare_files().then(|| list.targets())?;
     match &targets.items[..] {
-        [one] if !one.folder => Some(one.path.clone()),
+        [one] if !one.is_folder() => Some(one.path.clone()),
         _ => None,
     }
 }

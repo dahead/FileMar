@@ -98,7 +98,7 @@ Made 2026-12-03.
   `Timestamp` remain.
 - Findings: F12, C37, C42, U2, U8, P14, R5 (times), LB6, CA3 (dates), TI6, FP8, PL12 (times), SC5 (times), C19 (`at`).
 
-#### D2 Item kind, attributes and extensions
+#### D2 Item kind, attributes and extensions **done**
 
 - `filemar-fs` `listing`: `ItemKind::{File, Folder, Link { to_folder }, …}`, an `Attrs` bit-set newtype with named
   queries (`is_hidden`, `is_system`, `is_read_only`, `cloud_state() -> CloudState`), and the listing's removed mark

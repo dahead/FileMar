@@ -9,6 +9,7 @@ use crate::widgets::{InputEvent, TextInput};
 use filemar_core::settings::{Column, ModeId};
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::row_of;
+use filemar_fs::path::NameShape;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::theme::metrics as m;
 use gpui::{AppContext as _, Context, Focusable as _, Window};
@@ -48,10 +49,10 @@ impl FileList {
     /// Creates the text field of a requested rename (called while rendering).
     pub(super) fn ensure_rename_input(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((item, name)) = self.rename.wants_input() else { return };
-        let (name, is_dir) = (name.to_owned(), self.core.listing().item(item).is_dir());
+        let (name, shape) = (name.to_owned(), NameShape::of(self.core.listing().item(item).kind()));
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx);
-            input.set_name(name, is_dir, cx);
+            input.set_name(name, shape, cx);
             input
         });
         let sub = cx.subscribe_in(&input, window, |list, _, event: &InputEvent, window, cx| match event {

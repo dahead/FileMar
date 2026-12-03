@@ -1,7 +1,7 @@
 //! The two file systems of one top-level source, and what they say about its paths: what is in the way, free
 //! names, whether two paths are one item.
 
-use crate::path::{CopyMark, free_name};
+use crate::path::{CopyMark, NameShape, free_name};
 use crate::vfs::{Entry, EntryKind, LocalFs, Vfs, same_fs};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -45,9 +45,9 @@ impl<'a> Pair<'a> {
     }
 
     /// The first free name for `name` in the target side's `folder`, as a full path.
-    pub(super) fn free_dest(&self, folder: &Path, name: &OsStr, is_dir: bool, mark: Option<CopyMark>) -> PathBuf {
+    pub(super) fn free_dest(&self, folder: &Path, name: &OsStr, shape: NameShape, mark: Option<CopyMark>) -> PathBuf {
         let dst = self.dst;
-        let free = free_name(name, is_dir, mark, |n| matches!(dst.stat(&dst.join(folder, n)), Ok(Some(_))));
+        let free = free_name(name, shape, mark, |n| matches!(dst.stat(&dst.join(folder, n)), Ok(Some(_))));
         dst.join(folder, &free)
     }
 

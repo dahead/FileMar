@@ -4,7 +4,7 @@ use super::receive::Async;
 use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::path::{PlaceKind, unique_name};
+use filemar_fs::path::{Item, NameShape, PlaceKind, unique_name};
 use filemar_fs::rename::RenameSource;
 use filemar_i18n::tr_mark;
 use filemar_platform::ParentWindow;
@@ -78,10 +78,12 @@ impl FileList {
     /// their default applications (many only after [`ListEvent::ConfirmOpen`]).
     fn open_with_deep(&mut self, views: &mut ViewStates, confirmed: bool, cx: &mut Context<Self>) {
         let items = self.selected_items();
-        if let [(path, true)] = &items[..] {
-            return self.navigate(views, path.clone(), cx);
+        if let [one] = &items[..]
+            && one.is_folder()
+        {
+            return self.navigate(views, one.path.clone(), cx);
         }
-        let files: Vec<PathBuf> = items.into_iter().filter(|(_, dir)| !dir).map(|(path, _)| path).collect();
+        let files: Vec<PathBuf> = items.into_iter().filter(|i| !i.is_folder()).map(|i| i.path).collect();
         if files.is_empty() {
             return;
         }
@@ -129,14 +131,14 @@ impl FileList {
     }
 
     /// The focused item for previews: the cursor if it is selected, else the first selected item.
-    pub(crate) fn current_item(&self) -> Option<(PathBuf, bool)> {
+    pub(crate) fn current_item(&self) -> Option<Item> {
         let item = self
             .core
             .sel()
             .cursor()
             .filter(|&c| self.core.sel().is_selected(c))
             .or_else(|| self.core.sel().in_order(self.core.shown().view()).next())?;
-        Some((self.item_path(item), self.core.listing().item(item).is_dir()))
+        Some(Item::new(self.item_path(item), self.core.listing().item(item).kind()))
     }
 
     /// What batch rename needs: the folder, the selected items in view order and the name keys of the folder's
@@ -151,11 +153,7 @@ impl FileList {
             .iter()
             .map(|&i| {
                 let it = self.core.listing().item(i);
-                RenameSource {
-                    name: self.core.listing().name(i).to_owned(),
-                    is_dir: it.is_dir(),
-                    modified: it.modified,
-                }
+                RenameSource { name: self.core.listing().name(i).to_owned(), kind: it.kind(), modified: it.modified }
             })
             .collect();
         let case = filemar_platform::current().path_case();
@@ -192,7 +190,8 @@ impl FileList {
                 let created = filemar_fs::server::create(filemar_remote::hub(), &dir, name, folder, &[]);
                 return send(remote_created(&dir, name, created));
             }
-            let path = unique_name(&dir, name, folder, None);
+            let shape = if folder { NameShape::Whole } else { NameShape::File };
+            let path = unique_name(&dir, name, shape, None);
             let result = if folder { std::fs::create_dir(&path) } else { std::fs::File::create_new(&path).map(drop) };
             send(created_result(path, result));
         });
@@ -208,7 +207,7 @@ impl FileList {
                 let created = filemar_fs::server::create(filemar_remote::hub(), &dir, name, false, &bytes);
                 return send(remote_created(&dir, name, created));
             }
-            let path = unique_name(&dir, name, false, None);
+            let path = unique_name(&dir, name, NameShape::File, None);
             let result = std::fs::File::create_new(&path).and_then(|mut f| f.write_all(&bytes));
             send(created_result(path, result));
         });
@@ -292,13 +291,11 @@ impl FileList {
         views: &ViewStates,
         format: filemar_core::copy_path::PathFormat,
     ) -> String {
-        let mut paths: Vec<String> =
-            self.targets(views).items.into_iter().map(|t| t.path.to_string_lossy().into_owned()).collect();
+        let mut paths = self.targets(views).paths();
         if paths.is_empty() {
-            paths.push(self.core.folder().to_string_lossy().into_owned());
+            paths.push(self.core.folder().to_path_buf());
         }
-        let style = filemar_core::copy_path::PathStyle::native();
-        filemar_core::copy_path::format_paths(paths.iter().map(String::as_str), format, style)
+        filemar_core::copy_path::format_paths(paths.iter().map(PathBuf::as_path), format)
     }
 }
 

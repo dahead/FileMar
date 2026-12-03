@@ -5,8 +5,8 @@ use super::op::{OpContext, OpError, OpKind, OpOutcome, OpRequest};
 use super::progress::{Phase, Progress};
 use super::trash;
 use crate::control::Control;
-use crate::path::ItemPath;
-use std::path::{Path, PathBuf};
+use crate::path::{ItemPath, LocalPath};
+use std::path::Path;
 
 /// Runs `request` on the calling thread.
 pub fn run(request: &OpRequest, ctx: &OpContext, control: &Control, progress: &Progress) -> OpOutcome {
@@ -26,7 +26,7 @@ pub fn run(request: &OpRequest, ctx: &OpContext, control: &Control, progress: &P
             }
         }
         OpKind::Trash => {
-            let sources: Vec<PathBuf> = request.sources.iter().map(ItemPath::to_path_buf).collect();
+            let sources: Vec<&LocalPath> = request.sources.iter().filter_map(ItemPath::local).collect();
             trash::trash(&sources, ctx, control, progress, &mut outcome)
         }
     }

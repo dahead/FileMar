@@ -17,7 +17,7 @@ use crate::dialogs::disk_usage::{DiskUsage, UsageAction};
 use crate::dialogs::pattern_select::{PatternEvent, PatternSelect};
 use crate::dialogs::{DialogEvent, Properties};
 use crate::list::{FileList, FolderViewState, ListPane};
-use filemar_core::copy_path::{PathFormat, PathStyle, format_paths};
+use filemar_core::copy_path::{PathFormat, format_paths};
 use filemar_core::navigation::{Favorite, Favorites as _};
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::{GroupBy, NamePatterns, SortOrder};
@@ -134,7 +134,7 @@ impl ActiveList {
         let text = match wcx.read.pane_row() {
             // A row that mounts or connects something has no path yet.
             Some(row) if row.action.is_some() => return,
-            Some(row) => format_paths([row.path.to_string_lossy().as_ref()], format, PathStyle::native()),
+            Some(row) => format_paths([row.path.as_path()], format),
             None => match wcx.read.active_pane() {
                 Some(pane) => pane.read(wcx.cx).shown(wcx.cx).target_paths_as(format),
                 None => return,
@@ -151,7 +151,7 @@ impl ActiveList {
             for target in &targets.items {
                 let (list, path) = (&mut s.navigation.favorites, target.path.to_string_lossy());
                 if add {
-                    list.add(Favorite::new(&path, !target.folder), case);
+                    list.add(Favorite::new(&path, target.kind), case);
                 } else {
                     list.remove_path(&path, case);
                 }
@@ -199,7 +199,7 @@ impl CommandTarget for ActiveList {
                 SettingsStore::change(wcx.cx, |s| {
                     let case = filemar_platform::current().path_case();
                     if !s.navigation.favorites.remove_path(&path, case) {
-                        s.navigation.favorites.add(Favorite::new(&path, false), case);
+                        s.navigation.favorites.add(Favorite::Folder(path.clone()), case);
                     }
                 });
             }
@@ -214,9 +214,9 @@ impl CommandTarget for ActiveList {
             Cmd::DiskUsage => {
                 if let Some(pane) = pane {
                     let list = pane.read(wcx.cx).shown(wcx.cx);
-                    let items = list.targets().into_pairs();
+                    let items = list.targets().items;
                     let folder = match items.as_slice() {
-                        [(path, true)] => path.clone(),
+                        [one] if one.is_folder() => one.path.clone(),
                         _ => list.folder().to_path_buf(),
                     };
                     Self::open_disk_usage(folder, wcx);

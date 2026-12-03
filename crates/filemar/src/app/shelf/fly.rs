@@ -6,20 +6,19 @@
 use super::{Root, ShelfPart};
 use crate::app::part::WinCx;
 use crate::app_state::settings_store::SettingsStore;
-use filemar_fs::listing::{Ext, FileType};
+use filemar_fs::path::Item;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, Context, IntoElement, ParentElement as _, Pixels, Point, Styled as _, Window, div, img,
     prelude::FluentBuilder as _, px,
 };
-use std::path::PathBuf;
 
 pub(super) struct Flight {
     from: Point<Pixels>,
     to: Point<Pixels>,
     start: f64,
     /// The first item (its icon flies) and how many items fly.
-    item: (PathBuf, bool),
+    item: Item,
     count: usize,
 }
 
@@ -27,7 +26,7 @@ pub(super) struct Flight {
 struct Placed {
     at: Point<Pixels>,
     scale: f32,
-    item: (PathBuf, bool),
+    item: Item,
     count: usize,
 }
 
@@ -40,7 +39,7 @@ impl ShelfPart {
     pub(super) fn fly(
         &mut self,
         from: Option<Point<Pixels>>,
-        first: (PathBuf, bool),
+        first: Item,
         count: usize,
         wcx: &mut WinCx<'_, '_>,
     ) -> bool {
@@ -174,10 +173,9 @@ fn arc(from: Point<Pixels>, to: Point<Pixels>, t: f32) -> Point<Pixels> {
 }
 
 /// The item's type icon from the icon cache at `size` points; `None` while it is made.
-fn type_icon(item: &(PathBuf, bool), size: f32, window: &Window, cx: &mut Context<Root>) -> Option<crate::icons::Icon> {
+fn type_icon(item: &Item, size: f32, window: &Window, cx: &mut Context<Root>) -> Option<crate::icons::Icon> {
     let px_size = (size * window.scale_factor()).round() as u32;
-    let (path, dir) = item;
-    let ty = if *dir { FileType::Folder } else { FileType::File(Ext::of_path(path)) };
+    let ty = item.file_type();
     let weak = cx.weak_entity();
     gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
         let icon = icons.type_icon(&ty, px_size);

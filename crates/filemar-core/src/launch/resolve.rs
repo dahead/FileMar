@@ -64,9 +64,7 @@ fn select_target(item: &Path, rules: &dyn PlaceRules) -> Target {
     let name = if PlaceKind::of(&folder, rules).is_this_pc() {
         Some(item.to_string_lossy().into_owned())
     } else {
-        let text = item.to_string_lossy();
-        let last = text.trim_end_matches(['\\', '/']).rsplit(['\\', '/']).next().unwrap_or_default();
-        (!last.is_empty()).then(|| last.to_owned())
+        Some(filemar_fs::path::name_of(&item).into_owned())
     };
     Target::Folder { folder, select: name }
 }

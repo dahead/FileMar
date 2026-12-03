@@ -3,7 +3,7 @@
 
 use super::op::{OpError, OpOutcome};
 use super::progress::{Phase, Progress};
-use crate::path::unique_name;
+use crate::path::{NameShape, unique_name};
 use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -28,8 +28,9 @@ pub(crate) fn create_links(
     for (i, source) in sources.iter().enumerate() {
         let given = names.get(i).filter(|n| !n.is_empty()).map(OsString::from);
         let Some(name) = given.or_else(|| source.file_name().map(ToOwned::to_owned)) else { continue };
-        let is_dir = source.is_dir();
-        let link = unique_name(target, &name, is_dir, None);
+        // The link takes its target's name, a folder's whole.
+        let shape = if source.is_dir() { NameShape::Whole } else { NameShape::File };
+        let link = unique_name(target, &name, shape, None);
         match symlink(source, &link) {
             Ok(()) => out.created.push(link),
             Err(e) => out.errors.push((name, e.to_string())),

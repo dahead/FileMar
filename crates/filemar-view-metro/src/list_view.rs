@@ -3,6 +3,7 @@
 
 use super::{Metro, node_path};
 use filemar_core::settings::ModeId;
+use filemar_fs::path::Item;
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_view::view_cmd::{ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -205,7 +206,7 @@ impl ItemTargets for Metro {
         !self.stations.picked().is_empty()
     }
 
-    fn picked(&self, _: &ViewRead<'_>) -> Vec<(PathBuf, bool)> {
-        self.stations.picked().iter().filter_map(|&n| node_path(&self.slot, n)).map(|p| (p, true)).collect()
+    fn picked(&self, _: &ViewRead<'_>) -> Vec<Item> {
+        self.stations.picked().iter().filter_map(|&n| node_path(&self.slot, n)).map(Item::folder).collect()
     }
 }

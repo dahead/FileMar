@@ -2,6 +2,7 @@
 //! Favorites manages it). Entries can be left out of the pane (kept in the list), and the list is exported to and
 //! imported from a plain text file (one path per line).
 
+use filemar_fs::listing::ItemKind;
 use filemar_fs::path::PathCase;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -16,8 +17,16 @@ pub enum Favorite {
 }
 
 impl Favorite {
-    pub fn new(path: &str, is_file: bool) -> Self {
-        if is_file { Favorite::File { file: path.to_owned() } } else { Favorite::Folder(path.to_owned()) }
+    /// The favorite for an item of kind `kind` at `path`: a folder or a link to one is a folder, the rest a file.
+    pub fn new(path: &str, kind: ItemKind) -> Self {
+        if kind.is_folder() { Favorite::Folder(path.to_owned()) } else { Favorite::File { file: path.to_owned() } }
+    }
+
+    pub fn kind(&self) -> ItemKind {
+        match self {
+            Favorite::Folder(_) => ItemKind::Folder,
+            Favorite::File { .. } => ItemKind::File,
+        }
     }
 
     pub fn path(&self) -> &str {
@@ -97,7 +106,7 @@ pub fn follow_move(favorites: &mut [Favorite], hidden: &mut [String], from: &Pat
     let mut changed = false;
     for favorite in favorites.iter_mut() {
         if let Some(new) = moved(favorite.path()) {
-            *favorite = Favorite::new(&new.to_string_lossy(), favorite.is_file());
+            *favorite = Favorite::new(&new.to_string_lossy(), favorite.kind());
             changed = true;
         }
     }

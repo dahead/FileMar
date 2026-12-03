@@ -5,6 +5,7 @@ use super::camera::overview_pose;
 use super::fsn::can_prune;
 use super::picked::drop_target;
 use super::{FSN, Scape, Sight, is_landscape};
+use filemar_fs::path::Item;
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::keys::{Key, KeyboardShortcut as Ks, Modifiers};
 use filemar_view::view_cmd::ViewCmd;
@@ -210,7 +211,7 @@ impl ItemTargets for Scape {
         !self.picked.is_empty()
     }
 
-    fn picked(&self, vcx: &ViewRead<'_>) -> Vec<(PathBuf, bool)> {
-        self.picked.paths(vcx, self.survey.tree.as_deref())
+    fn picked(&self, vcx: &ViewRead<'_>) -> Vec<Item> {
+        self.picked.items(vcx, self.survey.tree.as_deref())
     }
 }

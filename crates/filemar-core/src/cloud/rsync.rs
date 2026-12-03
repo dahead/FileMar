@@ -3,6 +3,7 @@
 
 use filemar_fs::time::{self, Timestamp};
 use serde::{Deserialize, Serialize};
+use std::path::Path;
 
 /// Which way a pair copies.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,8 +87,7 @@ impl SyncPair {
         if !self.name.trim().is_empty() {
             return self.name.trim().to_owned();
         }
-        let local = self.local.trim_end_matches(['/', '\\']);
-        local.rsplit(['/', '\\']).next().filter(|n| !n.is_empty()).unwrap_or(local).to_owned()
+        filemar_fs::path::name_of(Path::new(&self.local)).into_owned()
     }
 
     /// The arguments of a run (`dry_run`: the preview with `--itemize-changes`). Folders end with `/` so their

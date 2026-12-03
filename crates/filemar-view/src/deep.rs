@@ -6,7 +6,8 @@
 //! browsing to another folder or a drawn view other than the library. After file operations, those in a changed
 //! folder are looked for on a worker and the gone ones leave.
 
-use filemar_fs::listing::natural_cmp;
+use filemar_fs::listing::{FileType, ItemKind, natural_cmp};
+use filemar_fs::path::Item;
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -14,7 +15,7 @@ use std::path::{Path, PathBuf};
 /// What is known of a selected item.
 #[derive(Clone, Copy)]
 pub struct DeepItem {
-    pub dir: bool,
+    pub kind: ItemKind,
     pub size: u64,
 }
 
@@ -77,21 +78,21 @@ impl DeepSelection {
         }
     }
 
-    /// Every selected item's path and whether it is a folder: folder by folder, each in natural name order.
-    pub fn items(&self) -> Vec<(PathBuf, bool)> {
+    /// Every selected item: folder by folder, each in natural name order.
+    pub fn items(&self) -> Vec<Item> {
         let mut out = Vec::with_capacity(self.count);
         for (folder, items) in &self.folders {
             let mut names: Vec<(&OsString, &DeepItem)> = items.iter().collect();
             names.sort_by(|a, b| natural_cmp(&a.0.to_string_lossy(), &b.0.to_string_lossy()));
-            out.extend(names.into_iter().map(|(name, item)| (folder.join(name), item.dir)));
+            out.extend(names.into_iter().map(|(name, item)| Item::new(folder.join(name), item.kind)));
         }
         out
     }
 
-    /// Names of the selected items (whether each is a folder); names that are not Unicode are left out.
-    pub fn names(&self) -> impl Iterator<Item = (&str, bool)> {
+    /// The types of the selected items, read from their names.
+    pub fn types(&self) -> impl Iterator<Item = FileType> {
         let items = self.folders.iter().flat_map(|(_, items)| items.iter());
-        items.filter_map(|(name, item)| Some((name.to_str()?, item.dir)))
+        items.map(|(name, item)| FileType::of_name(item.kind, &name.to_string_lossy()))
     }
 
     /// The selected items with what is known of them.
@@ -103,7 +104,7 @@ impl DeepSelection {
     pub fn remove_paths(&mut self, paths: &[PathBuf]) {
         for p in paths {
             if let (Some(folder), Some(name)) = (p.parent(), p.file_name()) {
-                self.set(folder, name, DeepItem { dir: false, size: 0 }, false);
+                self.set(folder, name, DeepItem { kind: ItemKind::File, size: 0 }, false);
             }
         }
     }

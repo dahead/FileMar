@@ -26,8 +26,8 @@ pub(super) fn new_pair(wcx: &mut WinCx<'_, '_>) {
     let pane = wcx.read.active_pane();
     let local = pane.map(|p| {
         let l = p.read(wcx.cx).shown(wcx.cx);
-        match &l.targets().into_pairs()[..] {
-            [(path, true)] => path.clone(),
+        match &l.targets().items[..] {
+            [one] if one.is_folder() => one.path.clone(),
             _ => l.folder().to_path_buf(),
         }
     });

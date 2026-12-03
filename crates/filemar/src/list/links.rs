@@ -5,7 +5,7 @@ use super::FileList;
 use super::receive::Async;
 use crate::list::view_states::ViewStates;
 
-use filemar_fs::path::unique_name;
+use filemar_fs::path::{Item, NameShape, unique_name};
 use gpui::Context;
 use std::path::PathBuf;
 
@@ -79,20 +79,20 @@ impl FileList {
     /// Creates a shortcut to each target in the shown folder (Windows: "name - Shortcut.lnk"; elsewhere a
     /// symbolic link "Link to name") on a worker; the watcher shows them.
     pub(in crate::list) fn create_shortcuts(&mut self, views: &mut ViewStates) {
-        let targets = self.targets(views).paths();
+        let targets = self.targets(views).items;
         let Some(dir) = self.core.place().local_folder().filter(|_| !targets.is_empty()).cloned() else { return };
         let (platform, send) = (filemar_platform::current(), self.sender());
         let lnk = platform.capabilities().shell_links;
         filemar_ui_base::worker::spawn("create-link", move || {
             for target in targets {
-                let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let name = target.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let free: PathBuf = if lnk {
-                    unique_name(&dir, filemar_i18n::tf!("common.shortcut_lnk", name), false, None)
+                    unique_name(&dir, filemar_i18n::tf!("common.shortcut_lnk", name), NameShape::File, None)
                 } else {
-                    unique_name(&dir, filemar_i18n::tf!("common.link_to", name), target.is_dir(), None)
+                    unique_name(&dir, filemar_i18n::tf!("common.link_to", name), target.name_shape(), None)
                 };
                 let link = dir.join(free.file_name().unwrap_or_default());
-                if let Err(e) = platform.items().create_link(&target, &link) {
+                if let Err(e) = platform.items().create_link(&target.path, &link) {
                     return send(Async::error(filemar_i18n::tf!("common.cannot_create_shortcut", name, e)));
                 }
             }
@@ -105,7 +105,7 @@ impl FileList {
             return self.targets(views).folder_paths();
         }
         let own = self.core.sel().in_order(self.core.shown().view()).filter(|&i| self.core.listing().item(i).is_dir());
-        let deep = self.core.deep().items().into_iter().filter(|(_, dir)| *dir).map(|(p, _)| p);
+        let deep = self.core.deep().items().into_iter().filter(Item::is_folder).map(|i| i.path);
         own.map(|i| self.item_path(i)).chain(deep).collect()
     }
 

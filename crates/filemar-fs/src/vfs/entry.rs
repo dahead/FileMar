@@ -2,6 +2,7 @@
 
 use crate::listing::meta_from_std;
 use crate::listing::{ItemKind, ItemMeta};
+use crate::path::NameShape;
 use crate::time::Timestamp;
 use std::fs::Metadata;
 
@@ -24,6 +25,16 @@ pub struct Entry(Repr);
 enum Repr {
     Local(Metadata),
     Remote(ItemMeta),
+}
+
+impl EntryKind {
+    /// Whether the item's name has an extension to keep apart: every name but a folder's.
+    pub fn name_shape(self) -> NameShape {
+        match self {
+            EntryKind::Dir => NameShape::Whole,
+            EntryKind::File | EntryKind::Link | EntryKind::Special => NameShape::File,
+        }
+    }
 }
 
 impl Entry {

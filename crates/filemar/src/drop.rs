@@ -14,7 +14,8 @@
 //! target found while painting the previous frame ([`begin_frame`] hands it over, a changed target asks for
 //! one more frame); both live in the GPUI global `DropHover`.
 use crate::app_state::settings_store::SettingsStore;
-use filemar_fs::path::PathCase;
+use filemar_fs::listing::ItemKind;
+use filemar_fs::path::{Item, PathCase};
 use filemar_fs::transfer::OpKind;
 use filemar_platform::dnd::{DragKeys, DropEffect};
 use gpui::{
@@ -144,8 +145,8 @@ pub(crate) struct FileDrag(Rc<RefCell<Option<Arc<Drag>>>>);
 
 /// Where the selection of a drag comes from: the list fills it when [`start_drag`] asks.
 pub(crate) trait DragSource {
-    /// The selected items (path, is folder) and whether they lie inside a ZIP file.
-    fn drag_items(&self, cx: &App) -> (Vec<(PathBuf, bool)>, bool);
+    /// The selected items and whether they lie inside a ZIP file.
+    fn drag_items(&self, cx: &App) -> (Vec<Item>, bool);
 
     /// The items come from the shelf: wherever they are dropped, they leave it.
     fn is_shelf(&self) -> bool {
@@ -164,11 +165,11 @@ impl FileDrag {
     }
 
     /// Fills the drag with the items being dragged (call from the `on_drag` constructor, see [`start_drag`]).
-    pub(crate) fn fill(&self, items: Vec<(PathBuf, bool)>, in_archive: bool, from_shelf: bool, cx: &App) -> Arc<Drag> {
-        let (paths, dirs): (Vec<PathBuf>, Vec<bool>) = items.into_iter().unzip();
+    pub(crate) fn fill(&self, items: Vec<Item>, in_archive: bool, from_shelf: bool, cx: &App) -> Arc<Drag> {
+        let (paths, kinds): (Vec<PathBuf>, Vec<ItemKind>) = items.into_iter().map(|i| (i.path, i.kind)).unzip();
         let extraction = in_archive.then(|| Extraction::start(paths.clone()));
         let mut drag = Drag::new(paths.into(), cx);
-        drag.dirs = dirs;
+        drag.kinds = kinds;
         drag.prepared = extraction;
         drag.from_shelf = from_shelf;
         let drag = Arc::new(drag);
@@ -180,8 +181,8 @@ impl FileDrag {
 /// A file drag: the items, where they come from and what is needed for the move-or-copy rule.
 pub(crate) struct Drag {
     paths: Arc<[PathBuf]>,
-    /// Folder flags of `paths` (filled for drags started in filemar).
-    dirs: Vec<bool>,
+    /// The kinds of `paths` (filled for drags started in filemar).
+    kinds: Vec<ItemKind>,
     /// Items from a ZIP file: their extracted copies, filled by a worker started with the drag.
     prepared: Option<Prepared>,
     /// Dragged out of the shelf: a drop takes them off it.
@@ -211,11 +212,17 @@ struct DropHover {
 impl gpui::Global for DropHover {}
 
 impl Drag {
+    /// The dragged items; a kind not known (dragged in from another program) is a file's.
+    fn items(&self) -> Vec<Item> {
+        let kinds = self.kinds.iter().copied().chain(std::iter::repeat(ItemKind::File));
+        self.paths.iter().zip(kinds).map(|(path, kind)| Item::new(path, kind)).collect()
+    }
+
     pub(crate) fn new(paths: Arc<[PathBuf]>, cx: &App) -> Self {
         let case = filemar_platform::current().path_case();
         Drag {
             paths,
-            dirs: Vec::new(),
+            kinds: Vec::new(),
             prepared: None,
             from_shelf: false,
             volumes: crate::app_state::discovery::current_volumes(cx),
@@ -428,9 +435,7 @@ pub(crate) fn shelf_target<E: InteractiveElement>(element: E, highlight: Rgba) -
         })
         .on_drop::<FileDrag>(move |drag, _, cx| {
             if let Some(d) = drag.current().filter(|d| takes(d)) {
-                let items =
-                    d.paths.iter().cloned().zip(d.dirs.iter().copied().chain(std::iter::repeat(false))).collect();
-                crate::shelf::add(items, cx);
+                crate::shelf::add(d.items(), cx);
             }
         })
         .on_drop::<ExternalPaths>(move |paths, window, cx| {
@@ -482,7 +487,7 @@ pub(crate) fn drop_into(drag: &Drag, folder: PathBuf, window: &mut Window, cx: &
 pub(crate) fn external_payload(drag: &FileDrag, _: &mut Window, _: &mut App) -> Option<gpui::ExternalDragPayload> {
     let drag = drag.current()?;
     let entries: Vec<(std::path::PathBuf, bool)> = match drag.prepared.as_ref().map(|p| p.get()) {
-        None => drag.paths.iter().cloned().zip(drag.dirs.iter().copied().chain(std::iter::repeat(false))).collect(),
+        None => drag.items().into_iter().map(|i| (i.path, i.kind.is_folder())).collect(),
         Some(Some(Ok(paths))) => {
             if let Some(p) = &drag.prepared {
                 p.keep();

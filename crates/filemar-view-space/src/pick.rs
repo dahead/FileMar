@@ -7,7 +7,8 @@
 use super::NONE;
 use super::Space;
 use crate::theme as ts;
-use filemar_fs::listing::{ItemIx, ItemVec};
+use filemar_fs::listing::{ItemIx, ItemKind, ItemVec};
+use filemar_fs::path::Item;
 use filemar_fs::usage::{NodeKind, UsageTree};
 use filemar_ui_base::format::{size_human, thousands};
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -210,10 +211,11 @@ impl Space {
         !self.nodes.picked.is_empty()
     }
 
-    /// The picked nodes: path and whether it is a folder.
-    pub(crate) fn picked_paths(&self, vcx: &ViewRead<'_>) -> Vec<(PathBuf, bool)> {
+    /// The picked nodes.
+    pub(crate) fn picked_paths(&self, vcx: &ViewRead<'_>) -> Vec<Item> {
         let picked = self.nodes.picked.iter();
-        picked.filter_map(|&n| Some((self.path(vcx, n)?, self.is_folder(n)))).collect()
+        let kind = |n| if self.is_folder(n) { ItemKind::Folder } else { ItemKind::File };
+        picked.filter_map(|&n| Some(Item::new(self.path(vcx, n)?, kind(n)))).collect()
     }
 
     /// Esc: the picked nodes go; returns whether there were some.

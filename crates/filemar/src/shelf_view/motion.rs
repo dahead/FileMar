@@ -2,14 +2,15 @@
 //! where it was, so the rows around it slide instead of jumping (`filemar-ui` §4). The shelf only appends items and
 //! takes items off without reordering the rest, so the shown order is the old rows, then the new items.
 
-use filemar_core::shelf::ShelfItem;
+use filemar_core::shelf::folder_of;
+use filemar_fs::path::Item;
 use filemar_fs::path::PathCase;
 use filemar_ui_base::anim::Anim;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
 pub(super) struct Row {
-    pub(crate) item: ShelfItem,
+    pub(crate) item: Item,
     /// 1 = full height, 0 = gone.
     pub(crate) size: Anim,
     /// Taken off the shelf: shrinking away, then dropped.
@@ -31,14 +32,14 @@ pub(super) struct Group {
 
 impl Rows {
     /// Follows the shelf's `items` at time `now`; `duration` 0 (reduced motion) jumps.
-    pub(super) fn sync(&mut self, items: &[ShelfItem], now: f64, duration: f32) {
+    pub(super) fn sync(&mut self, items: &[Item], now: f64, duration: f32) {
         let duration = if self.synced { duration } else { 0.0 };
         self.synced = true;
-        let mut wanted: HashMap<&PathBuf, &ShelfItem> = items.iter().map(|i| (&i.path, i)).collect();
+        let mut wanted: HashMap<&PathBuf, &Item> = items.iter().map(|i| (&i.path, i)).collect();
         for row in &mut self.shown {
             match wanted.remove(&row.item.path) {
                 Some(item) => {
-                    row.item.dir = item.dir;
+                    row.item.kind = item.kind;
                     if row.leaving {
                         row.leaving = false;
                         row.size.set(1.0, now, duration);
@@ -78,7 +79,7 @@ impl Rows {
     pub(super) fn groups(&self, case: PathCase) -> Vec<Group> {
         let mut groups: Vec<(String, Group)> = Vec::new();
         for (index, row) in self.shown.iter().enumerate() {
-            let folder = row.item.folder();
+            let folder = folder_of(&row.item);
             let key = case.path_key(folder);
             match groups.iter_mut().find(|(k, _)| *k == key) {
                 Some((_, group)) => group.rows.push(index),

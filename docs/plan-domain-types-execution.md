@@ -93,7 +93,7 @@ commit makes are named in its "What" column.
 | D1c **done** | display, metrics durations, one clock in app and views (no `FileAge` yet) | U2 (dates), U8, LB6, CA3 (dates), TI6, FP8 (clock), PL12 (times), SC5 (times) |
 | D2a **done** | `ItemKind` and `Attrs` (FileItem stays 56 bytes), `ATTR_*` private, every raw attribute test | F11, F13 (hard link), R5 (attributes), P3, U2 (attributes), V11, V14 (attributes), PV4, DL13 (attributes), CA4, SP6 (attributes), PL11 (raw bits), SC7 (raw bits) |
 | D2b **done** | `ExtId`, `Ext`, `FileClass::of(&Ext)`, `FileType` for the type icon and name | F14, F16, LB3, TI11, PL6 (extension `0`), SP6 (classes), P3 (`FileType`) |
-| D2c | `Item { path, kind }`, `ItemKind` instead of `is_dir` | F6, F9, C4, C5, WG10 |
+| D2c **done** | `Item { path, kind }`, `ItemKind` instead of `is_dir` | F6, F9, C4, C5, WG10 |
 | D3a | two-way enums in fs, term, remote | F8, F20, F21, F29, F47 (bool parameters), T9, R8 |
 | D3b | two-way enums in core, stored bools kept | C20, C29 |
 | D3c | two-way enums in the app and its widgets | A8 (bool arguments), A20, A44, A56, TB7, TB10, TB15, JB3, PF4, WG6 (directions), WG7 |

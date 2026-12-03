@@ -10,6 +10,7 @@ use super::Library;
 use super::Spot;
 use crate::theme as ts;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::path::Item;
 use filemar_fs::time::Timestamp;
 use filemar_ui_base::format::size_human;
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -41,17 +42,17 @@ impl Library {
         Some((self.shelf_path(vcx, s)?, *read.shown().get(k as usize)?))
     }
 
-    /// The path of what `spot` stands for and whether it is a folder (the end piece: its shelf's folder).
-    pub(crate) fn path(&self, vcx: &ViewRead<'_>, spot: Spot) -> Option<(PathBuf, bool)> {
+    /// What `spot` stands for (the end piece: its shelf's folder).
+    pub(crate) fn path(&self, vcx: &ViewRead<'_>, spot: Spot) -> Option<Item> {
         if let Some(item) = self.item(vcx, spot) {
-            return Some((vcx.item_path(item), vcx.core.listing().item(item).is_dir()));
+            return Some(Item::new(vcx.item_path(item), vcx.core.listing().item(item).kind()));
         }
         match spot {
-            Spot::Plate(s) | Spot::More(s) => Some((self.shelf_path(vcx, s)?, true)),
+            Spot::Plate(s) | Spot::More(s) => Some(Item::folder(self.shelf_path(vcx, s)?)),
             Spot::Book(s, _) => {
                 let (folder, i) = self.deep_of(vcx, spot)?;
                 let listing = &self.shelf(vcx, s)?.shelf().listing;
-                Some((folder.join(listing.os_name(i)), listing.item(i).is_dir()))
+                Some(Item::new(folder.join(listing.os_name(i)), listing.item(i).kind()))
             }
         }
     }
@@ -89,7 +90,7 @@ impl Library {
         let Some((folder, i)) = self.deep_of(&vcx.read(), spot) else { return };
         let Some(shelf) = self.shelf(&vcx.read(), spot.shelf()).map(|r| r.shelf().clone()) else { return };
         let it = shelf.listing.item(i);
-        let item = DeepItem { dir: it.is_dir(), size: it.size };
+        let item = DeepItem { kind: it.kind(), size: it.size };
         vcx.core.deep_mut().set(&folder, shelf.listing.os_name(i), item, on);
     }
 
@@ -116,7 +117,7 @@ impl Library {
             }
             return;
         }
-        self.picks.set_anchor(self.path(&vcx.read(), spot).map(|(path, _)| (spot, path)));
+        self.picks.set_anchor(self.path(&vcx.read(), spot).map(|item| (spot, item.path)));
         if toggle {
             let on = !self.selected(&vcx.read(), spot);
             return self.set(vcx, spot, on);
@@ -131,7 +132,7 @@ impl Library {
     /// The volume a Shift click extends from, while it still shows what was clicked.
     fn anchor(&self, vcx: &ViewRead<'_>) -> Option<Spot> {
         let (spot, path) = self.picks.anchor()?;
-        self.path(vcx, *spot).is_some_and(|(now, _)| now == *path).then_some(*spot)
+        self.path(vcx, *spot).is_some_and(|now| now.path == *path).then_some(*spot)
     }
 
     /// Lets the list's selection and the books selected below the folder go.
@@ -160,12 +161,12 @@ impl Library {
     /// A double click (or Enter) on `spot`: a folder (a plate, a box, the end piece's shelf) is browsed into, a
     /// file opens.
     pub(crate) fn open(&mut self, vcx: &mut ViewMut<'_>, spot: Spot) {
-        let Some((path, dir)) = self.path(&vcx.read(), spot) else { return };
+        let Some(item) = self.path(&vcx.read(), spot) else { return };
         if matches!(spot, Spot::Plate(0)) {
             return;
         }
-        if dir {
-            return vcx.request(ListRequest::Navigate { path, reselect: None });
+        if item.is_folder() {
+            return vcx.request(ListRequest::Navigate { path: item.path, reselect: None });
         }
         self.select(vcx, spot, false, false);
         vcx.request(ListRequest::OpenSelected);
@@ -173,8 +174,8 @@ impl Library {
 
     /// A middle click on a folder's piece opens it in a new tab.
     pub(crate) fn open_in_new_tab(&mut self, vcx: &mut ViewMut<'_>, spot: Spot) {
-        if let Some((path, true)) = self.path(&vcx.read(), spot).filter(|_| spot != Spot::Plate(0)) {
-            vcx.emit(ViewEvent::OpenInNewTab(path));
+        if let Some(item) = self.path(&vcx.read(), spot).filter(|i| i.is_folder() && spot != Spot::Plate(0)) {
+            vcx.emit(ViewEvent::OpenInNewTab(item.path));
         }
     }
 
@@ -209,8 +210,8 @@ impl Library {
         let mut buf = String::new();
         match spot {
             Spot::Book(..) => {
-                let Some((path, dir)) = self.path(vcx, spot) else { return String::new() };
-                let mut text = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let Some(shown) = self.path(vcx, spot) else { return String::new() };
+                let mut text = shown.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let (size, modified) = match self.item(vcx, spot) {
                     Some(item) => {
                         let it = vcx.core.listing().item(item);
@@ -221,7 +222,7 @@ impl Library {
                         (it.size, it.modified)
                     }),
                 };
-                if !dir {
+                if !shown.is_folder() {
                     size_human(size, &mut buf);
                     text.push_str("  ·  ");
                     text.push_str(&buf);
@@ -290,11 +291,11 @@ impl DropView for Library {
     fn drop_target(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[PathBuf]) -> Option<PathBuf> {
         let spot = self.spot(p);
         let target = match spot {
-            Some(s @ Spot::Book(..)) if self.path(&vcx.read(), s).is_some_and(|(_, dir)| dir) => s,
+            Some(s @ Spot::Book(..)) if self.path(&vcx.read(), s).is_some_and(|i| i.is_folder()) => s,
             Some(s) => Spot::Plate(s.shelf()),
             None => Spot::Plate(self.board_at(p).map_or(0, |b| self.board(b).shelf)),
         };
-        let path = self.path(&vcx.read(), target).map_or_else(|| vcx.core.folder().to_path_buf(), |(p, _)| p);
+        let path = self.path(&vcx.read(), target).map_or_else(|| vcx.core.folder().to_path_buf(), |i| i.path);
         if dragged.iter().any(|d| path.starts_with(d)) {
             self.drops.set_drop(None);
             return None;

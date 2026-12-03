@@ -5,7 +5,7 @@ use super::image_view::ImageView;
 use super::load;
 use super::loaded::Loaded;
 use super::render::{TextView, message, spinner, text_view};
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::{Item, LocalPath};
 use filemar_i18n::t;
 use filemar_platform::preview_host::HostState;
 use filemar_ui_base::theme::Palette;
@@ -13,7 +13,7 @@ use gpui::{
     AnyElement, Bounds, Context, IntoElement as _, ParentElement as _, Pixels, RenderImage, SharedString, Styled as _,
     Task, Window, canvas, div, px,
 };
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -34,8 +34,7 @@ pub(crate) enum Content {
 
 struct Request {
     id: u64,
-    path: PathBuf,
-    is_dir: bool,
+    item: Item,
     native: bool,
 }
 
@@ -45,7 +44,7 @@ pub(crate) trait HasPreview: 'static {
 }
 
 pub(crate) struct Preview {
-    target: Option<(PathBuf, bool)>,
+    target: Option<Item>,
     content: Content,
     requests: Option<Sender<Request>>,
     results: Option<Receiver<(u64, Loaded)>>,
@@ -97,7 +96,7 @@ impl Preview {
     }
 
     pub(crate) fn target(&self) -> Option<&Path> {
-        self.target.as_ref().map(|(p, _)| p.as_path())
+        self.target.as_ref().map(|i| i.path.as_path())
     }
 
     /// The area for the native preview of [`Preview::target`] (window coordinates), when it shows one.
@@ -125,14 +124,14 @@ impl Preview {
         true
     }
 
-    /// Shows `target` (path, is folder); loads it when it changed. Returns whether it changed.
-    pub(crate) fn set_target(&mut self, target: Option<(PathBuf, bool)>) -> bool {
+    /// Shows `target`; loads it when it changed. Returns whether it changed.
+    pub(crate) fn set_target(&mut self, target: Option<Item>) -> bool {
         if self.target == target {
             return false;
         }
         self.target = target;
         self.request_id += 1;
-        let Some((path, is_dir)) = self.target.clone() else {
+        let Some(item) = self.target.clone() else {
             self.set_content(Content::Nothing);
             return true;
         };
@@ -141,7 +140,7 @@ impl Preview {
         }
         self.set_content(Content::Loading);
         if let Some(tx) = &self.requests {
-            let _ = tx.send(Request { id: self.request_id, path, is_dir, native: self.native });
+            let _ = tx.send(Request { id: self.request_id, item, native: self.native });
         }
         true
     }
@@ -163,7 +162,7 @@ impl Preview {
                 while let Ok(newer) = req_rx.try_recv() {
                     request = newer;
                 }
-                let loaded = load::load(&request.path, request.is_dir, request.native);
+                let loaded = load::load(&request.item, request.native);
                 if res_tx.send((request.id, loaded)).is_err() {
                     return;
                 }

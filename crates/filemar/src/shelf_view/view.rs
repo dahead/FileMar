@@ -12,8 +12,8 @@ use crate::commands::Cmd;
 use crate::drop::{DragSource, FileDrag};
 use crate::toolbar::{self, Glyph};
 use crate::widgets::Tooltip;
-use filemar_core::shelf::ShelfItem;
-use filemar_fs::listing::{Ext, FileType};
+use filemar_core::shelf::folder_of;
+use filemar_fs::path::Item;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use filemar_ui_base::theme::{self, Palette, metrics as m, mix};
@@ -22,7 +22,6 @@ use gpui::{
     ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
     img, prelude::FluentBuilder as _, px,
 };
-use std::path::PathBuf;
 use std::rc::Rc;
 
 pub(crate) struct ShelfView {
@@ -32,11 +31,11 @@ pub(crate) struct ShelfView {
     scroll: ScrollHandle,
     drag: FileDrag,
     /// What a drag starting now carries: the pressed row's item, or (from the header's handle) the whole shelf.
-    drag_items: Vec<(PathBuf, bool)>,
+    drag_items: Vec<Item>,
 }
 
 impl DragSource for ShelfView {
-    fn drag_items(&self, _: &App) -> (Vec<(PathBuf, bool)>, bool) {
+    fn drag_items(&self, _: &App) -> (Vec<Item>, bool) {
         (self.drag_items.clone(), false)
     }
 
@@ -86,7 +85,7 @@ impl ShelfView {
                 cx.listener(|view, _, _, cx| {
                     let shelf = crate::shelf::get(cx);
                     view.drag_items =
-                        shelf.items().iter().filter(|i| !crate::shelf::is_missing(i, cx)).map(item_pair).collect();
+                        shelf.items().iter().filter(|i| !crate::shelf::is_missing(i, cx)).cloned().collect();
                 }),
             )
             .when(count > 0, |d| {
@@ -232,14 +231,14 @@ impl ShelfView {
             .when(!missing, |d| {
                 d.on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(move |view, _, _, _| view.drag_items = vec![item_pair(&pressed)]),
+                    cx.listener(move |view, _, _, _| view.drag_items = vec![pressed.clone()]),
                 )
                 .on_drag(self.drag.clone(), crate::drop::start_drag(cx.entity()))
                 .external_drag_payload::<FileDrag>(crate::drop::external_payload)
             })
             .on_click(cx.listener(move |view, e: &ClickEvent, window, cx| {
                 if e.click_count() == 2 {
-                    let (folder, name) = (opened.folder().to_path_buf(), opened.name());
+                    let (folder, name) = (folder_of(&opened).to_path_buf(), opened.name().into_owned());
                     view.window.reveal(folder, Some(name), window, cx);
                 }
             }))
@@ -251,16 +250,16 @@ impl ShelfView {
                     .whitespace_nowrap()
                     .text_ellipsis_middle()
                     .when(missing, |d| d.line_through().text_color(p.text_tertiary))
-                    .child(item.name()),
+                    .child(item.name().into_owned()),
             )
             .child(remove)
             .into_any_element()
     }
 
     /// The item's type icon from the icon cache; `None` while it is made (the window is drawn again then).
-    fn icon(&self, item: &ShelfItem, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn icon(&self, item: &Item, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let px_size = (m::ICON_SMALL * window.scale_factor()).round() as u32;
-        let ty = if item.dir { FileType::Folder } else { FileType::File(Ext::of_path(&item.path)) };
+        let ty = item.file_type();
         let id = self.window.id();
         let icon = gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
             let icon = icons.type_icon(&ty, px_size);
@@ -324,8 +323,4 @@ impl Render for ShelfView {
             .child(content)
             .when(count > 0, |d| d.child(footer(&self.window, count, p, cx)))
     }
-}
-
-fn item_pair(item: &ShelfItem) -> (PathBuf, bool) {
-    (item.path.clone(), item.dir)
 }

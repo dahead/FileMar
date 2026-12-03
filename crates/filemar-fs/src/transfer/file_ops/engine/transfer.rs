@@ -10,7 +10,7 @@ use super::pair::Pair;
 use super::planner::Planner;
 use super::remove;
 use crate::control::{Cancelled, Control};
-use crate::path::CopyMark;
+use crate::path::{CopyMark, NameShape};
 use crate::transfer::file_ops::conflict::{Conflict, Resolution};
 use crate::transfer::file_ops::count::Counts;
 use crate::transfer::file_ops::op::{OpContext, OpError, OpOutcome};
@@ -81,7 +81,7 @@ impl<'a> Engine<'a> {
                 self.done_uncopied(Some(i), Totals::default); // moving into its own folder does nothing
                 return;
             }
-            let dest = self.cx.pair.free_dest(target, name, meta.is_dir(), Some(CopyMark::current()));
+            let dest = self.cx.pair.free_dest(target, name, meta.kind().name_shape(), Some(CopyMark::current()));
             if self.copier.copy_tree(self.cx, self.outcome, src, &dest, &meta) || self.cx.pair.exists(&dest) {
                 self.outcome.created.push(dest);
             }
@@ -100,7 +100,7 @@ impl<'a> Engine<'a> {
             return self.outcome.errors.push(OpError::at(src, t("ops.target_folder_not_found")));
         };
         if self.cx.pair.same() && dst.same_path(src, dest) {
-            let dest = self.cx.pair.free_dest(folder, name, meta.is_dir(), Some(CopyMark::current()));
+            let dest = self.cx.pair.free_dest(folder, name, meta.kind().name_shape(), Some(CopyMark::current()));
             if self.copier.copy_tree(self.cx, self.outcome, src, &dest, &meta) || self.cx.pair.exists(&dest) {
                 self.outcome.created.push(dest);
             }
@@ -148,7 +148,8 @@ impl<'a> Engine<'a> {
             Resolution::Replace => self.file(src, dest, meta, Some(&dest_meta)),
             Resolution::KeepBoth => {
                 let name = dest.file_name().unwrap_or_default();
-                let free = self.cx.pair.free_dest(self.cx.pair.dst.parent(dest).unwrap_or(dest), name, false, None);
+                let free =
+                    self.cx.pair.free_dest(self.cx.pair.dst.parent(dest).unwrap_or(dest), name, NameShape::File, None);
                 self.file(src, &free, meta, None);
                 if !self.cx.moving && self.cx.pair.exists(&free) {
                     self.outcome.created.push(free);

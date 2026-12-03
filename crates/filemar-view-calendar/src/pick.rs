@@ -8,7 +8,8 @@ use super::Calendar;
 use super::Spot;
 use crate::model;
 use crate::theme as ts;
-use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::{ItemIx, ItemKind};
+use filemar_fs::path::Item;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::theme::metrics as m;
 use filemar_view::view_cx::ViewEvent;
@@ -90,10 +91,10 @@ impl Calendar {
         !self.picked.is_empty()
     }
 
-    /// The picked files: path and whether it is a folder (never).
-    pub(crate) fn picked_paths(&self) -> Vec<(PathBuf, bool)> {
+    /// The picked files.
+    pub(crate) fn picked_paths(&self) -> Vec<Item> {
         let Some(table) = self.list_table() else { return Vec::new() };
-        self.picked.files().iter().map(|&f| (table.path(f), false)).collect()
+        self.picked.files().iter().map(|&f| Item::new(table.path(f), ItemKind::File)).collect()
     }
 
     /// Esc: the picked files go; returns whether there were some.

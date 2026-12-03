@@ -10,6 +10,8 @@ use crate::commands::{Cmd, Command};
 use crate::list::{ListPane, ShownList};
 use crate::sidebar::Row;
 use filemar_core::navigation::Favorites as _;
+use filemar_fs::listing::ItemKind;
+use filemar_fs::path::Item;
 use filemar_view::item_targets::{TargetSource, Targets};
 use gpui::{App, Entity};
 use std::path::{Path, PathBuf};
@@ -159,13 +161,14 @@ pub(super) fn list_item_rule(cmd: Cmd, list: ShownList<'_>, cx: &App) -> Option<
 /// selection, or what its view picked).
 pub(super) fn targets(row: Option<&Row>, list: Option<Entity<ListPane>>, cx: &App) -> Option<Targets> {
     if let Some(row) = row {
-        let items = if Source::real(row) { vec![(row.path.clone(), !row.file)] } else { Vec::new() };
+        let kind = if row.file { ItemKind::File } else { ItemKind::Folder };
+        let items = if Source::real(row) { vec![Item::new(row.path.clone(), kind)] } else { Vec::new() };
         let folder = if row.file {
             row.path.parent().map_or_else(|| row.path.clone(), Path::to_path_buf)
         } else {
             row.path.clone()
         };
-        return Some(Targets::of(items, folder, TargetSource::Row));
+        return Some(Targets { items, folder, source: TargetSource::Row });
     }
     Some(list?.read(cx).shown(cx).targets())
 }

@@ -14,7 +14,7 @@ use super::path::normalize;
 use super::write::{DiskLinks, ExtractResult, Job, place, record, record_one, safe_join, write_from};
 use crate::control::Control;
 use crate::path::ArchiveFormat;
-use crate::path::unique_name;
+use crate::path::{NameShape, unique_name};
 use crate::transfer::Progress;
 use crate::vfs::Files;
 use std::collections::HashSet;
@@ -212,7 +212,7 @@ pub fn extract_here(
         "" => "Archive",
         stem => stem,
     };
-    let folder = unique_name(parent, stem, true, None);
+    let folder = unique_name(parent, stem, NameShape::Whole, None);
     let mut result = match extract_with(archive, &[], &folder, false, control, progress, files) {
         Ok(result) => result,
         Err(e) => {

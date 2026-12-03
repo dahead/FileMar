@@ -3,7 +3,7 @@
 //! thread needs is prepared here: styled lines ([`TextDoc`]) and images in GPUI's BGRA format.
 
 use super::loaded::{Loaded, Syntax, build};
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::{Item, LocalPath};
 use filemar_platform::Image;
 use filemar_ui_base::theme::metrics as m;
 use gpui::RenderImage;
@@ -83,12 +83,13 @@ fn syntax_of(ext: &str) -> Syntax {
     }
 }
 
-/// Loads the preview of `path` (blocking). `native`: a type with a system preview handler is left to it (after
+/// Loads the preview of `item` (blocking). `native`: a type with a system preview handler is left to it (after
 /// images and known text types).
-pub(super) fn load(path: &Path, is_dir: bool, native: bool) -> Loaded {
+pub(super) fn load(item: &Item, native: bool) -> Loaded {
+    let path = item.path.as_path();
     if crate::archive::kind_of(path).is_remote() {
         // A server's file through a local copy (kept while the file stays the same); its folders are not read.
-        if is_dir {
+        if item.is_folder() {
             return Loaded::Message(filemar_i18n::t("preview.server_folder").into());
         }
         return match crate::remote_files::preview_copy(path, crate::remote_files::PREVIEW_MAX) {
@@ -97,7 +98,7 @@ pub(super) fn load(path: &Path, is_dir: bool, native: bool) -> Loaded {
             Err(e) => Loaded::Message(filemar_i18n::tf!("common.cannot_read_file", e)),
         };
     }
-    if is_dir {
+    if item.is_folder() {
         return super::formats::folder(path);
     }
     match crate::archive::local_path(path) {

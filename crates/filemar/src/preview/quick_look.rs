@@ -8,13 +8,13 @@ use super::native::NativeSlot;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, with_shortcut};
 use crate::widgets::Tooltip;
+use filemar_fs::path::Item;
 use filemar_i18n::t;
 use filemar_ui_base::theme::{self, metrics as m, mix};
 use gpui::{
     AnyElement, Context, EventEmitter, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Window, div, hsla, px, size,
 };
-use std::path::PathBuf;
 use std::time::Instant;
 
 /// What the user asked quick look for; the window carries it out.
@@ -63,7 +63,7 @@ impl QuickLook {
     }
 
     /// Shows `target` while open (closing keeps the last preview while it fades out).
-    pub(crate) fn set_target(&mut self, target: Option<(PathBuf, bool)>, cx: &mut Context<Self>) {
+    pub(crate) fn set_target(&mut self, target: Option<Item>, cx: &mut Context<Self>) {
         if self.open && self.preview.set_target(target) {
             cx.notify();
         }

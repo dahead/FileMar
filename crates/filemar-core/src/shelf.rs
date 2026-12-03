@@ -3,34 +3,21 @@
 //! shelf at most once, and nothing lies below a folder that is already on it (copying both would copy the inner
 //! item twice); adding a folder takes the items below it off.
 
-use filemar_fs::path::PathCase;
+use filemar_fs::listing::ItemKind;
+use filemar_fs::path::{Item, PathCase};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// One collected file or folder.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ShelfItem {
-    pub path: PathBuf,
-    pub dir: bool,
-}
-
-impl ShelfItem {
-    /// The folder the item lies in (empty for a root).
-    pub fn folder(&self) -> &Path {
-        self.path.parent().unwrap_or(Path::new(""))
-    }
-
-    /// The item's name (the whole path for a root such as `C:\` or `/`).
-    pub fn name(&self) -> String {
-        self.path.file_name().map_or_else(|| self.path.to_string_lossy(), |n| n.to_string_lossy()).into_owned()
-    }
+/// The folder a shelf item lies in (empty for a root).
+pub fn folder_of(item: &Item) -> &Path {
+    item.path.parent().unwrap_or(Path::new(""))
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "Saved", into = "Saved")]
 pub struct Shelf {
     /// In the order they were added.
-    items: Vec<ShelfItem>,
+    items: Vec<Item>,
 }
 
 /// What [`Shelf::add`] did.
@@ -62,7 +49,7 @@ pub struct Plan {
 }
 
 impl Shelf {
-    pub fn items(&self) -> &[ShelfItem] {
+    pub fn items(&self) -> &[Item] {
         &self.items
     }
 
@@ -80,26 +67,25 @@ impl Shelf {
         self.items.iter().any(|i| case.path_key(&i.path) == key)
     }
 
-    /// Adds `items` (path, is folder) at the end. Items already on the shelf or below a folder on it are left out;
-    /// a new folder takes the items below it off.
-    pub fn add(&mut self, items: impl IntoIterator<Item = (PathBuf, bool)>, case: PathCase) -> Added {
+    /// Adds `items` at the end. Items already on the shelf or below a folder on it are left out; a new folder takes
+    /// the items below it off.
+    pub fn add(&mut self, items: impl IntoIterator<Item = Item>, case: PathCase) -> Added {
         let mut added = Added::default();
-        for (path, dir) in items {
+        for item in items {
+            let path = &item.path;
             if path.as_os_str().is_empty() {
                 continue;
             }
-            if self
-                .items
-                .iter()
-                .any(|i| case.is_under(&path, &i.path) && (i.dir || case.path_key(&i.path) == case.path_key(&path)))
-            {
+            if self.items.iter().any(|i| {
+                case.is_under(path, &i.path) && (i.is_folder() || case.path_key(&i.path) == case.path_key(path))
+            }) {
                 added.present += 1;
                 continue;
             }
-            if dir {
-                self.items.retain(|i| !case.is_under(&i.path, &path));
+            if item.is_folder() {
+                self.items.retain(|i| !case.is_under(&i.path, path));
             }
-            self.items.push(ShelfItem { path, dir });
+            self.items.push(item);
             added.added += 1;
         }
         added
@@ -121,10 +107,10 @@ impl Shelf {
     pub fn groups(&self, case: PathCase) -> Vec<Group> {
         let mut groups: Vec<(String, Group)> = Vec::new();
         for (index, item) in self.items.iter().enumerate() {
-            let key = case.path_key(item.folder());
+            let key = case.path_key(folder_of(item));
             match groups.iter_mut().find(|(k, _)| *k == key) {
                 Some((_, group)) => group.items.push(index),
-                None => groups.push((key, Group { folder: item.folder().to_path_buf(), items: vec![index] })),
+                None => groups.push((key, Group { folder: folder_of(item).to_path_buf(), items: vec![index] })),
             }
         }
         groups.into_iter().map(|(_, g)| g).collect()
@@ -132,11 +118,11 @@ impl Shelf {
 
     /// What a copy or move into `target` does with the items for which `usable` holds (the others, such as items
     /// that no longer exist, are not part of it).
-    pub fn plan(&self, target: &Path, case: PathCase, usable: impl Fn(&ShelfItem) -> bool) -> Plan {
+    pub fn plan(&self, target: &Path, case: PathCase, usable: impl Fn(&Item) -> bool) -> Plan {
         let mut plan = Plan::default();
         let target_key = case.path_key(target);
         for item in self.items.iter().filter(|i| usable(i)) {
-            if case.path_key(item.folder()) == target_key {
+            if case.path_key(folder_of(item)) == target_key {
                 plan.already_there += 1;
             } else if case.is_under(target, &item.path) {
                 plan.refused.push(item.path.clone());
@@ -148,7 +134,8 @@ impl Shelf {
     }
 }
 
-/// The form in `session.json`: paths as text. A path that is no valid Unicode (possible on Linux) is not saved.
+/// The form in `session.json`: paths as text and whether each is a folder. A path that is no valid Unicode
+/// (possible on Linux) is not saved.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Saved {
@@ -164,7 +151,8 @@ struct SavedItem {
 
 impl From<Saved> for Shelf {
     fn from(saved: Saved) -> Self {
-        let items = saved.items.into_iter().map(|i| ShelfItem { path: PathBuf::from(i.path), dir: i.dir }).collect();
+        let kind = |dir| if dir { ItemKind::Folder } else { ItemKind::File };
+        let items = saved.items.into_iter().map(|i| Item::new(PathBuf::from(i.path), kind(i.dir))).collect();
         Shelf { items }
     }
 }
@@ -174,7 +162,10 @@ impl From<Shelf> for Saved {
         let items = shelf
             .items
             .into_iter()
-            .filter_map(|i| Some(SavedItem { path: i.path.into_os_string().into_string().ok()?, dir: i.dir }))
+            .filter_map(|i| {
+                let dir = i.is_folder();
+                Some(SavedItem { path: i.path.into_os_string().into_string().ok()?, dir })
+            })
             .collect();
         Saved { items }
     }

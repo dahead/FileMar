@@ -5,28 +5,30 @@
 use super::FileList;
 use crate::drop::{Drag, FileDrag};
 use crate::list::view_states::ViewStates;
+use filemar_fs::listing::FileType;
+use filemar_fs::path::Item;
 use gpui::{Context, Pixels, Point, Window};
 use std::ffi::OsString;
 use std::path::PathBuf;
 
 impl FileList {
-    /// The selected items with their folder flag, in view order.
-    /// The list's own come first, then those below the shown folder (the library's books on subfolder shelves).
-    pub(in crate::list) fn selected_items(&self) -> Vec<(PathBuf, bool)> {
-        let mut items: Vec<(PathBuf, bool)> = self
+    /// The selected items in view order. The list's own come first, then those below the shown folder (the library's
+    /// books on subfolder shelves).
+    pub(in crate::list) fn selected_items(&self) -> Vec<Item> {
+        let mut items: Vec<Item> = self
             .core
             .sel()
             .in_order(self.core.shown().view())
-            .map(|i| (self.item_path(i), self.core.listing().item(i).is_dir()))
+            .map(|i| Item::new(self.item_path(i), self.core.listing().item(i).kind()))
             .collect();
         items.extend(self.core.deep().items());
         items
     }
 
-    /// Names of the selected items (whether each is a folder), in view order, without building paths.
-    pub(crate) fn selected_names(&self) -> impl Iterator<Item = (&str, bool)> {
+    /// The types of the selected items, in view order, without building paths.
+    pub(crate) fn selected_types(&self) -> impl Iterator<Item = FileType> {
         let own = self.core.sel().in_order(self.core.shown().view());
-        own.map(|i| (self.core.listing().name(i), self.core.listing().item(i).is_dir())).chain(self.core.deep().names())
+        own.map(|i| self.core.listing().file_type(i)).chain(self.core.deep().types())
     }
 
     /// File operations changed `folders`: search hits, the compare view, the items selected below the shown folder
@@ -91,13 +93,13 @@ impl FileList {
 
     /// The items a drag of the list carries and whether they lie inside a ZIP file. Only a press on an item drags (a
     /// press on the background draws the rubber band): otherwise the drag is empty and every drop target ignores it.
-    pub(in crate::list) fn drag_items(&self, views: &ViewStates) -> (Vec<(PathBuf, bool)>, bool) {
+    pub(in crate::list) fn drag_items(&self, views: &ViewStates) -> (Vec<Item>, bool) {
         if !self.core.pointer().drag_armed {
             return (Vec::new(), false);
         }
         // Picked items of a drawn view (deeper than the shown folder) drag themselves.
         if self.has_view_targets(views) {
-            return (self.targets(views).into_pairs(), false);
+            return (self.targets(views).items, false);
         }
         // Read-only views of real files (tags, compare results) drag the files themselves.
         (self.selected_items(), self.core.place().kind().in_archive())

@@ -1,28 +1,64 @@
-//! File name rules: splitting into stem and extension, free names ("name (2).ext", "name - Copy.ext")
+//! File name rules: splitting into stem and extension ([`NameShape`]), free names ("name (2).ext", "name - Copy.ext")
 //! and validity checks. The platform layer chooses the [`NameRules`].
 
+use crate::listing::ItemKind;
 use std::ffi::{OsStr, OsString};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
-/// Splits a file name into stem and extension (with the dot). Folders and names whose only dot is the
-/// first character (".bashrc") have no extension.
-pub(crate) fn split_name(name: &str, is_dir: bool) -> (&str, &str) {
-    if is_dir {
-        return (name, "");
+/// Whether a name has an extension to keep apart from its stem (a file's) or is one whole (a folder's, a tag's).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum NameShape {
+    /// Stem and extension: `report.txt`. A name whose only dot is its first character (`.bashrc`) has no extension.
+    File,
+    /// One whole: a folder's name keeps its dots (`photos.2024`).
+    Whole,
+}
+
+impl NameShape {
+    /// The shape of the name of an item of kind `kind`: a folder and a link to one are whole.
+    pub fn of(kind: ItemKind) -> NameShape {
+        if kind.is_folder() { NameShape::Whole } else { NameShape::File }
     }
-    match name.rfind('.') {
-        Some(p) if p > 0 => name.split_at(p),
-        _ => (name, ""),
+
+    /// `name` split into stem and extension.
+    pub fn split(self, name: &str) -> NameParts<'_> {
+        let at = match self {
+            NameShape::File => name.rfind('.').filter(|&p| p > 0),
+            NameShape::Whole => None,
+        };
+        let (stem, ext) = name.split_at(at.unwrap_or(name.len()));
+        NameParts { stem, ext }
     }
+
+    /// [`NameShape::split`] for an OS name: split at its last ASCII dot, which is a dot whatever the rest of the
+    /// name is.
+    fn split_os(self, name: &OsStr) -> (&OsStr, &OsStr) {
+        let bytes = name.as_encoded_bytes();
+        let at = match self {
+            NameShape::File => bytes.iter().rposition(|&b| b == b'.').filter(|&p| p > 0),
+            NameShape::Whole => None,
+        };
+        let (stem, ext) = bytes.split_at(at.unwrap_or(bytes.len()));
+        // SAFETY: both halves come from `name` and are split at its end or right before an ASCII character, which
+        // the contract of `from_encoded_bytes_unchecked` allows.
+        unsafe { (OsStr::from_encoded_bytes_unchecked(stem), OsStr::from_encoded_bytes_unchecked(ext)) }
+    }
+}
+
+/// A name's stem and its extension with the dot (`.txt`; empty when it has none).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NameParts<'a> {
+    pub stem: &'a str,
+    pub ext: &'a str,
 }
 
 /// The part of `name` a rename field selects: the name without its extension first (`current` is `None`), then on
 /// each further F2 the next of: the whole name, only the caret at the end, the name without its extension again
 /// (like Explorer's first selection, cycled like Nautilus). Steps that select the same as `current` are skipped,
 /// so a folder or a name without extension switches between the whole name and the caret. Byte offsets.
-pub fn rename_selection(name: &str, is_dir: bool, current: Option<Range<usize>>) -> Range<usize> {
-    let (stem, end) = (split_name(name, is_dir).0.len(), name.len());
+pub fn rename_selection(name: &str, shape: NameShape, current: Option<Range<usize>>) -> Range<usize> {
+    let (stem, end) = (shape.split(name).stem.len(), name.len());
     let steps = [0..stem, 0..end, end..end];
     let Some(current) = current else { return steps[0].clone() };
     let next = steps.iter().position(|s| *s == current).map_or(0, |i| i + 1);
@@ -54,7 +90,7 @@ impl CopyMark {
 /// kept byte for byte.
 pub fn free_name(
     name: &OsStr,
-    is_dir: bool,
+    shape: NameShape,
     mark: Option<CopyMark>,
     mut exists: impl FnMut(&OsStr) -> bool,
 ) -> OsString {
@@ -62,7 +98,7 @@ pub fn free_name(
         return name.to_owned();
     }
     let CopyMark { before, after } = mark.unwrap_or(CopyMark { before: "", after: "" });
-    let (stem, ext) = split_os_name(name, is_dir);
+    let (stem, ext) = shape.split_os(name);
     let join = |number: &str| {
         let mut joined = OsString::with_capacity(name.len() + before.len() + after.len() + number.len());
         joined.push(before);
@@ -82,22 +118,8 @@ pub fn free_name(
 }
 
 /// [`free_name`] in the local folder `dir`, as its full path.
-pub fn unique_name(dir: &Path, name: impl AsRef<OsStr>, is_dir: bool, mark: Option<CopyMark>) -> PathBuf {
-    dir.join(free_name(name.as_ref(), is_dir, mark, |n| exists(&dir.join(n))))
-}
-
-/// [`split_name`] for an OS name: split at its last ASCII dot, which is a dot whatever the rest of the name is.
-fn split_os_name(name: &OsStr, is_dir: bool) -> (&OsStr, &OsStr) {
-    let bytes = name.as_encoded_bytes();
-    match bytes.iter().rposition(|&b| b == b'.') {
-        Some(p) if p > 0 && !is_dir => {
-            let (stem, ext) = bytes.split_at(p);
-            // SAFETY: both halves come from `name` and are split right before an ASCII character, which the
-            // contract of `from_encoded_bytes_unchecked` allows.
-            unsafe { (OsStr::from_encoded_bytes_unchecked(stem), OsStr::from_encoded_bytes_unchecked(ext)) }
-        }
-        _ => (name, OsStr::new("")),
-    }
+pub fn unique_name(dir: &Path, name: impl AsRef<OsStr>, shape: NameShape, mark: Option<CopyMark>) -> PathBuf {
+    dir.join(free_name(name.as_ref(), shape, mark, |n| exists(&dir.join(n))))
 }
 
 fn exists(path: &Path) -> bool {

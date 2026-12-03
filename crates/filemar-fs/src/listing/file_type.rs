@@ -149,4 +149,9 @@ impl FileType {
     pub fn of_path(kind: ItemKind, path: &Path) -> FileType {
         if kind.is_folder() { FileType::Folder } else { FileType::File(Ext::of_path(path)) }
     }
+
+    /// The type of an item of kind `kind` named `name`.
+    pub fn of_name(kind: ItemKind, name: &str) -> FileType {
+        if kind.is_folder() { FileType::Folder } else { FileType::File(Ext::of_name(name)) }
+    }
 }

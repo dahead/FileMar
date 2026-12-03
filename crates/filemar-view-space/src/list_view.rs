@@ -1,6 +1,7 @@
 //! The icicle, treemap and sunburst behind [`ListView`].
 
 use super::Space;
+use filemar_fs::path::Item;
 use filemar_ui_base::geom::V2;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
@@ -115,7 +116,7 @@ impl ItemTargets for Space {
         self.has_picks()
     }
 
-    fn picked(&self, vcx: &ViewRead<'_>) -> Vec<(PathBuf, bool)> {
+    fn picked(&self, vcx: &ViewRead<'_>) -> Vec<Item> {
         self.picked_paths(vcx)
     }
 }

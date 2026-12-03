@@ -8,9 +8,9 @@ use super::preview;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::preview::{PreviewPane, QuickLook, QuickLookEvent};
+use filemar_fs::path::Item;
 use filemar_ui_base::keys::Key;
 use gpui::{AnyElement, App, AppContext as _, Context, Entity, IntoElement, KeyDownEvent, Subscription, Window};
-use std::path::PathBuf;
 
 pub(super) struct PreviewPart {
     pane: Option<Entity<PreviewPane>>,
@@ -67,7 +67,7 @@ impl PreviewPart {
     }
 
     /// Hands both previews the item to show (they load only when it changed); `covered`: something lies over the pane.
-    fn set_target(&mut self, target: Option<(PathBuf, bool)>, covered: bool, cx: &mut Context<Root>) {
+    fn set_target(&mut self, target: Option<Item>, covered: bool, cx: &mut Context<Root>) {
         if let Some(pane) = self.pane.clone() {
             let target = target.clone();
             pane.update(cx, |pane, cx| {

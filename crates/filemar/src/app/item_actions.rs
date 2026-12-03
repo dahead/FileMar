@@ -17,7 +17,8 @@ use crate::prefs::Page;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::copy_path::PathStyle;
 use filemar_core::custom_commands::CustomCommand;
-use filemar_fs::path::unique_name;
+use filemar_fs::listing::FileType;
+use filemar_fs::path::{NameShape, unique_name};
 use filemar_i18n::{t, tf};
 use filemar_platform::{AppInfo, AppsFor, LaunchRequest, ParentWindow, RunAs};
 use gpui::{App, AppContext as _, Context, Window};
@@ -130,7 +131,7 @@ impl ItemActions {
     fn open_in_terminal(read: WinRead<'_>, cx: &mut Context<Root>) {
         let Some(targets) = read.targets(cx) else { return };
         let dir = match targets.items.as_slice() {
-            [one] if one.folder => one.path.clone(),
+            [one] if one.is_folder() => one.path.clone(),
             _ => targets.folder,
         };
         let platform = filemar_platform::current();
@@ -145,7 +146,7 @@ impl ItemActions {
     fn create_shortcuts(read: WinRead<'_>, cx: &mut Context<Root>) {
         let Some(pane) = read.active_pane() else { return };
         let list = pane.read(cx).shown(cx);
-        let targets = list.targets().into_pairs();
+        let targets = list.targets().items;
         if targets.is_empty() || !list.place_kind().takes_items() {
             return;
         }
@@ -155,14 +156,14 @@ impl ItemActions {
         let work = move || {
             let mut created = Vec::new();
             let mut error = None;
-            for (target, is_dir) in targets {
-                let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            for target in targets {
+                let name = target.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let link = if lnk {
-                    unique_name(&dir, tf!("common.shortcut_lnk", name), false, None)
+                    unique_name(&dir, tf!("common.shortcut_lnk", name), NameShape::File, None)
                 } else {
-                    unique_name(&dir, tf!("common.link_to", name), is_dir, None)
+                    unique_name(&dir, tf!("common.link_to", name), target.name_shape(), None)
                 };
-                match require_local(&link).and_then(|local| platform.items().create_link(&target, &local)) {
+                match require_local(&link).and_then(|local| platform.items().create_link(&target.path, &local)) {
                     Ok(()) => created.push(link),
                     Err(e) => {
                         error = Some(tf!("common.cannot_create_shortcut", name, e));
@@ -297,8 +298,8 @@ fn single_selected_file(read: WinRead<'_>, cx: &App) -> Option<PathBuf> {
     if !list.place_kind().takes_items() {
         return None;
     }
-    match &list.targets().into_pairs()[..] {
-        [(path, false)] => Some(path.clone()),
+    match &list.targets().items[..] {
+        [one] if !one.is_folder() => Some(one.path.clone()),
         _ => None,
     }
 }
@@ -318,9 +319,9 @@ pub(super) fn open_with_folder(read: WinRead<'_>, cx: &App) -> Option<PathBuf> {
     if !list.place_kind().items_local() {
         return None;
     }
-    match &list.targets().into_pairs()[..] {
+    match &list.targets().items[..] {
         [] => Some(list.folder().to_path_buf()),
-        [(path, true)] => Some(path.clone()),
+        [one] if one.is_folder() => Some(one.path.clone()),
         _ => None,
     }
 }
@@ -355,9 +356,8 @@ pub(super) fn folder_open_with_menu(folder: &Path, cx: &mut Context<Root>) -> Me
 /// Starts folder program `index` in `folder` (on a worker; errors in the status bar).
 fn open_folder_with(index: usize, folder: &Path, cx: &mut Context<Root>) {
     let Some(app) = SettingsStore::read(cx).tools.folder_apps.get(index).cloned() else { return };
-    let folder_text = folder.to_string_lossy().into_owned();
     let env = |var: &str| std::env::var(var).ok();
-    let Some(launch) = app.launch(&folder_text, PathStyle::native(), &env) else { return };
+    let Some(launch) = app.launch(folder, PathStyle::native(), &env) else { return };
     let platform = filemar_platform::current();
     let name = app.name;
     on_worker("open-folder-with", cx, move || {
@@ -392,8 +392,8 @@ pub(super) fn custom_applies(read: WinRead<'_>, command: &CustomCommand, cx: &Ap
     if !list.place_kind().items_local() {
         return false;
     }
-    let items: Vec<(&str, bool)> = list.selected_names().collect();
-    command.applies_to(&items, PathStyle::native())
+    let types: Vec<FileType> = list.selected_types().collect();
+    command.applies_to(&types)
 }
 
 /// Runs custom command `index` on the selection (on a worker, whose errors show in the status bar); the error text
@@ -411,13 +411,10 @@ fn run_custom(read: WinRead<'_>, index: usize, cx: &mut Context<Root>) -> Option
         return Some(tf!("app.does_not_apply_selection", command.name));
     }
     let pane = read.active_pane()?;
-    let (targets, folder) = {
+    let (items, folder) = {
         let list = pane.read(cx).shown(cx);
-        let targets: Vec<(String, bool)> =
-            list.targets().into_pairs().into_iter().map(|(p, dir)| (p.to_string_lossy().into_owned(), dir)).collect();
-        (targets, list.folder().to_string_lossy().into_owned())
+        (list.targets().items, list.folder().to_path_buf())
     };
-    let items: Vec<(&str, bool)> = targets.iter().map(|(p, d)| (p.as_str(), *d)).collect();
     let env = |var: &str| std::env::var(var).ok();
     let launches = command.launches(&items, &folder, PathStyle::native(), &env);
     let platform = filemar_platform::current();

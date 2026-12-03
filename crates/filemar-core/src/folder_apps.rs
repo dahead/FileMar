@@ -4,7 +4,9 @@
 
 use crate::copy_path::PathStyle;
 use crate::custom_commands::{CommandTarget, CustomCommand, Launch};
+use filemar_fs::path::Item;
 use serde::{Deserialize, Serialize};
+use std::path::Path;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -23,7 +25,7 @@ impl Default for FolderApp {
 
 impl FolderApp {
     /// The program start that opens `folder`; `None` without a program.
-    pub fn launch(&self, folder: &str, style: PathStyle, env: &dyn Fn(&str) -> Option<String>) -> Option<Launch> {
+    pub fn launch(&self, folder: &Path, style: PathStyle, env: &dyn Fn(&str) -> Option<String>) -> Option<Launch> {
         if self.program.trim().is_empty() {
             return None;
         }
@@ -34,6 +36,6 @@ impl FolderApp {
             target: CommandTarget::Folders,
             ..Default::default()
         };
-        command.launches(&[(folder, true)], folder, style, env).into_iter().next()
+        command.launches(&[Item::folder(folder)], folder, style, env).into_iter().next()
     }
 }

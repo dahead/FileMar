@@ -30,11 +30,11 @@ impl ItemPath {
         }
     }
 
-    /// The folder the item lies in, as the lists show it (a server's root is `sftp://host/`).
-    pub fn parent(&self) -> Option<PathBuf> {
+    /// The folder the item lies in, on the same side (a server's root is `sftp://host/`).
+    pub fn parent(&self) -> Option<ItemPath> {
         match self {
-            ItemPath::Local(path) => path.parent().map(Path::to_path_buf),
-            ItemPath::Remote(at) => at.parent().map(|p| p.to_path()),
+            ItemPath::Local(path) => path.parent().map(|p| ItemPath::Local(LocalPath::parsed(p.to_path_buf()))),
+            ItemPath::Remote(at) => at.parent().map(ItemPath::Remote),
         }
     }
 

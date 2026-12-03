@@ -276,7 +276,7 @@ impl ShelfPart {
         let Some(pane) = wcx.read.active_pane() else { return };
         let (items, from) = {
             let l = pane.read(wcx.cx).shown(wcx.cx);
-            (l.targets().into_pairs(), l.context_anchor())
+            (l.targets().items, l.context_anchor())
         };
         if items.is_empty() {
             return;

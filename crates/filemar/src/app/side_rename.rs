@@ -14,6 +14,7 @@ use crate::sidebar::{Row, Section};
 use crate::widgets::{self, InputEvent, TextInput};
 use filemar_core::tags;
 use filemar_core::undo::UndoEntry;
+use filemar_fs::path::NameShape;
 use filemar_fs::search::{self, SavedSearch};
 use filemar_i18n::t;
 use filemar_ui_base::theme::{Palette, metrics as m};
@@ -108,11 +109,11 @@ impl NavPane {
     pub(super) fn start_rename(&mut self, row: &Row, wcx: &mut WinCx<'_, '_>) {
         let Some((target, original)) = rename_target(row, wcx.cx) else { return };
         // A file's name is selected without its extension, like in the list; tags and searches have none.
-        let no_extension = !matches!(target, Target::Item(_)) || !row.file;
+        let shape = if matches!(target, Target::Item(_)) && row.file { NameShape::File } else { NameShape::Whole };
         let window = &mut *wcx.window;
         let input = wcx.cx.new(|cx| {
             let mut input = TextInput::new(window, cx);
-            input.set_name(original.clone(), no_extension, cx);
+            input.set_name(original.clone(), shape, cx);
             input
         });
         let sub = wcx.cx.subscribe_in(&input, wcx.window, |root, _, e: &InputEvent, window, cx| {

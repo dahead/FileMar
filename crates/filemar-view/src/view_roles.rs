@@ -9,6 +9,7 @@ use super::view_link::ViewMsg;
 use super::view_mouse::ViewMouse;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::{Applied, ItemIx};
+use filemar_fs::path::Item;
 use filemar_ui_base::geom::{Rect, V2};
 use gpui::{App, Bounds, Hitbox, KeyDownEvent, Keystroke, Modifiers, Pixels, Point, SharedString, Window};
 use std::hash::Hasher;
@@ -220,8 +221,8 @@ pub trait ItemTargets {
         false
     }
 
-    /// What the view picked: path and whether it is a folder.
-    fn picked(&self, _vcx: &ViewRead<'_>) -> Vec<(PathBuf, bool)> {
+    /// What the view picked.
+    fn picked(&self, _vcx: &ViewRead<'_>) -> Vec<Item> {
         Vec::new()
     }
 
@@ -230,7 +231,7 @@ pub trait ItemTargets {
         if vcx.core.has_selection() || !self.picks() {
             return vcx.selection_targets();
         }
-        Targets::of(self.picked(vcx), vcx.core.folder().to_path_buf(), TargetSource::View)
+        Targets { items: self.picked(vcx), folder: vcx.core.folder().to_path_buf(), source: TargetSource::View }
     }
 
     /// Runs `op` on `targets` the view's own way; [`OpUse::Unhandled`] leaves it to the window's operation.

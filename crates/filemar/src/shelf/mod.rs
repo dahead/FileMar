@@ -5,7 +5,9 @@
 
 use crate::app_state::session_store::SessionStore;
 use filemar_core::session::WindowId;
-use filemar_core::shelf::{Added, Shelf, ShelfItem};
+use filemar_core::shelf::{Added, Shelf};
+use filemar_fs::listing::{ItemKind, stat_std};
+use filemar_fs::path::Item;
 use filemar_fs::transfer::OpKind;
 use gpui::{App, BorrowAppContext as _, Global};
 use std::collections::HashSet;
@@ -28,7 +30,7 @@ pub(crate) fn get(cx: &App) -> &Shelf {
     &SessionStore::read(cx).shelf
 }
 
-pub(crate) fn is_missing(item: &ShelfItem, cx: &App) -> bool {
+pub(crate) fn is_missing(item: &Item, cx: &App) -> bool {
     cx.try_global::<Status>().is_some_and(|s| s.missing.contains(&item.path))
 }
 
@@ -38,8 +40,8 @@ pub(crate) fn missing_count(cx: &App) -> usize {
     get(cx).items().iter().filter(|i| status.missing.contains(&i.path)).count()
 }
 
-/// Adds `items` (path, is folder); every window shows it at once and the session is saved soon.
-pub(crate) fn add(items: Vec<(PathBuf, bool)>, cx: &mut App) -> Added {
+/// Adds `items`; every window shows it at once and the session is saved soon.
+pub(crate) fn add(items: Vec<Item>, cx: &mut App) -> Added {
     let added = SessionStore::change(cx, |s| {
         let case = filemar_platform::current().path_case();
         s.shelf.add(items, case)
@@ -50,11 +52,10 @@ pub(crate) fn add(items: Vec<(PathBuf, bool)>, cx: &mut App) -> Added {
     added
 }
 
-/// Adds paths whose kind is not known (dropped from another program): whether each is a folder is read on a worker.
+/// Adds paths whose kind is not known (dropped from another program): their kinds are read on a worker.
 pub(crate) fn add_unknown(paths: Vec<PathBuf>, cx: &mut App) {
-    let task = cx
-        .background_executor()
-        .spawn(async move { paths.into_iter().map(|p| (p.is_dir(), p)).map(|(dir, p)| (p, dir)).collect::<Vec<_>>() });
+    let item = |p: PathBuf| Item { kind: stat_std(&p).map_or(ItemKind::File, |m| m.kind), path: p };
+    let task = cx.background_executor().spawn(async move { paths.into_iter().map(item).collect() });
     cx.spawn(async move |cx| {
         let items = task.await;
         cx.update(|cx| add(items, cx));

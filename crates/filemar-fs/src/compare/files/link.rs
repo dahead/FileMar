@@ -84,7 +84,7 @@ fn link_one(pair: &LinkPair, files: &dyn Files, trash: &dyn Trash) -> Result<boo
     let mut hidden = std::ffi::OsString::from(".");
     hidden.push(name);
     hidden.push(".filemar-link");
-    let temp = crate::path::unique_name(dir, &hidden, false, None);
+    let temp = crate::path::unique_name(dir, &hidden, crate::path::NameShape::File, None);
     fs::hard_link(&pair.kept, &temp)?;
     if let Some(e) = trash.trash(std::slice::from_ref(&pair.duplicate)).pop() {
         let _ = fs::remove_file(&temp);

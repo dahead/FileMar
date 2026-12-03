@@ -248,7 +248,7 @@ impl JobSpec {
                 let mut folders: Vec<PathBuf> = target.iter().cloned().collect();
                 // A copy leaves its sources' folders as they are.
                 if *kind != OpKind::Copy {
-                    folders.extend(sources.iter().filter_map(ItemPath::parent));
+                    folders.extend(sources.iter().filter_map(ItemPath::parent).map(|p| p.to_path_buf()));
                 }
                 // The trash has no watcher: a list showing it reads it again.
                 if *kind == OpKind::Trash {

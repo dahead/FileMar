@@ -303,8 +303,8 @@ impl MenuBuilder<'_> {
         if !list.place().kind().is_this_pc() {
             return;
         }
-        let [(path, _)] = &list.targets().into_pairs()[..] else { return };
-        let path = path.clone();
+        let [one] = &list.targets().items[..] else { return };
+        let path = one.path.clone();
         for entry in super::volumes::volume_entries(&path, &self.states.entity().downgrade(), self.cx) {
             self.push(group, entry);
         }

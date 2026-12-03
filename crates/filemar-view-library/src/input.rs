@@ -183,7 +183,7 @@ impl ViewMouse for Library {
                     self.select(vcx, s, command, mods.shift);
                 }
                 vcx.core.pointer_mut().drag_armed = self.selected(&vcx.read(), s);
-                let single = keep.then(|| self.path(&vcx.read(), s)).flatten().map(|(path, _)| (s, p, path));
+                let single = keep.then(|| self.path(&vcx.read(), s)).flatten().map(|item| (s, p, item.path));
                 self.drops.set_press(Some(Press { clears: false, single }));
             }
             (MouseButton::Left, None) => {
@@ -234,7 +234,7 @@ impl ViewMouse for Library {
         }
         if let Some((spot, at, path)) = press.single
             && ((p.x - at.x).powi(2) + (p.y - at.y).powi(2)).sqrt() < filemar_view::pointer::DRAG_THRESHOLD
-            && self.path(&vcx.read(), spot).is_some_and(|(now, _)| now == path)
+            && self.path(&vcx.read(), spot).is_some_and(|now| now.path == path)
         {
             self.select(vcx, spot, false, false);
             vcx.notify();

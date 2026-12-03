@@ -6,6 +6,7 @@
 
 use super::core::ListCore;
 use super::view_cx::ViewCx;
+use filemar_fs::path::Item;
 use std::ops::Deref;
 use std::path::PathBuf;
 
@@ -20,28 +21,15 @@ pub enum TargetSource {
     Row,
 }
 
-/// One item a command acts on.
-#[derive(Clone, Debug)]
-pub struct Target {
-    pub path: PathBuf,
-    pub folder: bool,
-}
-
 /// The items a command acts on, and the folder it acts on when it needs one (the list's folder, the row's folder).
 #[derive(Clone, Debug)]
 pub struct Targets {
-    pub items: Vec<Target>,
+    pub items: Vec<Item>,
     pub folder: PathBuf,
     pub source: TargetSource,
 }
 
 impl Targets {
-    /// Targets from (path, is folder) pairs.
-    pub fn of(items: Vec<(PathBuf, bool)>, folder: PathBuf, source: TargetSource) -> Self {
-        let items = items.into_iter().map(|(path, folder)| Target { path, folder }).collect();
-        Targets { items, folder, source }
-    }
-
     pub fn len(&self) -> usize {
         self.items.len()
     }
@@ -57,17 +45,12 @@ impl Targets {
 
     /// The paths of the items that are folders.
     pub fn folder_paths(&self) -> Vec<PathBuf> {
-        self.items.iter().filter(|t| t.folder).map(|t| t.path.clone()).collect()
+        self.items.iter().filter(|t| t.is_folder()).map(|t| t.path.clone()).collect()
     }
 
     /// How many items are folders.
     pub fn folder_count(&self) -> usize {
-        self.items.iter().filter(|t| t.folder).count()
-    }
-
-    /// The items as (path, is folder) pairs.
-    pub fn into_pairs(self) -> Vec<(PathBuf, bool)> {
-        self.items.into_iter().map(|t| (t.path, t.folder)).collect()
+        self.items.iter().filter(|t| t.is_folder()).count()
     }
 }
 
@@ -90,12 +73,12 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
     /// The list's selection as targets, with the items selected below the shown folder.
     pub fn selection_targets(&self) -> Targets {
         let core = &*self.core;
-        let mut items: Vec<(PathBuf, bool)> = core
+        let mut items: Vec<Item> = core
             .sel()
             .in_order(core.shown().view())
-            .map(|i| (self.item_path(i), core.listing().item(i).is_dir()))
+            .map(|i| Item::new(self.item_path(i), core.listing().item(i).kind()))
             .collect();
         items.extend(core.deep().items());
-        Targets::of(items, core.folder().to_path_buf(), TargetSource::List)
+        Targets { items, folder: core.folder().to_path_buf(), source: TargetSource::List }
     }
 }

@@ -113,8 +113,8 @@ pub(super) fn selected_single_folder(pane: Option<Entity<ListPane>>, cx: &App) -
 
 /// The one selected item of `list` when it is a folder.
 pub(super) fn single_folder_of(list: &ShownList<'_>) -> Option<PathBuf> {
-    match &list.targets().into_pairs()[..] {
-        [(path, true)] => Some(path.clone()),
+    match &list.targets().items[..] {
+        [one] if one.is_folder() => Some(one.path.clone()),
         _ => None,
     }
 }

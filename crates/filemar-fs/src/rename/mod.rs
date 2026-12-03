@@ -6,8 +6,9 @@ mod pattern;
 
 pub use execute::{RenameError, RenameResult, execute, rename_one};
 
+use crate::listing::ItemKind;
 use crate::path::PathCase;
-use crate::path::{NameRules, split_name};
+use crate::path::{NameParts, NameRules, NameShape};
 use crate::time::Timestamp;
 use regex::{NoExpand, Regex, RegexBuilder};
 use std::collections::HashMap;
@@ -68,7 +69,7 @@ impl Default for RenameOptions {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RenameSource {
     pub name: String,
-    pub is_dir: bool,
+    pub kind: ItemKind,
     /// Last write time.
     pub modified: Option<Timestamp>,
 }
@@ -170,7 +171,8 @@ fn replace(text: &str, re: &Regex, options: &RenameOptions) -> String {
 }
 
 fn new_name(src: &RenameSource, index: usize, o: &RenameOptions, re: Option<&Regex>, ctx: &FolderContext) -> String {
-    let (stem, ext) = split_name(&src.name, src.is_dir);
+    let shape = NameShape::of(src.kind);
+    let NameParts { stem, ext } = shape.split(&src.name);
     let ext = ext.strip_prefix('.').unwrap_or(ext);
     let (mut stem, mut ext) = (stem.to_owned(), ext.to_owned());
     if let Some(re) = re {
@@ -179,7 +181,7 @@ fn new_name(src: &RenameSource, index: usize, o: &RenameOptions, re: Option<&Reg
             Scope::ExtensionOnly => ext = replace(&ext, re, o),
             Scope::NameAndExtension => {
                 let full = replace(&src.name, re, o);
-                let (s, e) = split_name(&full, src.is_dir);
+                let NameParts { stem: s, ext: e } = shape.split(&full);
                 (stem, ext) = (s.to_owned(), e.strip_prefix('.').unwrap_or(e).to_owned());
             }
         }

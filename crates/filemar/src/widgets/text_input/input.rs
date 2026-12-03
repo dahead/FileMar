@@ -9,6 +9,7 @@ use super::history::Edit;
 use super::keys::{self, KeyAction};
 use super::options::FieldOptions;
 use super::painted::Painted;
+use filemar_fs::path::NameShape;
 use gpui::{
     App, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Window,
@@ -23,8 +24,8 @@ pub(crate) struct TextInput {
     /// Several lines ([`TextInput::multiline`]).
     area: Option<Area>,
     options: FieldOptions,
-    /// A file or folder name being renamed ([`TextInput::set_name`]): whether it is a folder (no extension).
-    name_is_dir: Option<bool>,
+    /// A name being renamed ([`TextInput::set_name`]): whether it has an extension to keep apart.
+    name_shape: Option<NameShape>,
     /// The left button went down in the field and selects while it moves.
     selecting: bool,
 }
@@ -59,7 +60,7 @@ impl TextInput {
             painted: Painted::default(),
             area: None,
             options: FieldOptions::default(),
-            name_is_dir: None,
+            name_shape: None,
             selecting: false,
         }
     }
@@ -106,20 +107,20 @@ impl TextInput {
         cx.notify();
     }
 
-    /// A file or folder name to rename: sets it and selects the name without its extension; further
-    /// [`Self::next_name_part`] calls (F2) cycle the selection (`path::rename_selection`).
-    pub(crate) fn set_name(&mut self, name: impl Into<String>, is_dir: bool, cx: &mut Context<Self>) {
+    /// A name to rename: sets it and selects the name without its extension; further [`Self::next_name_part`] calls
+    /// (F2) cycle the selection (`path::rename_selection`).
+    pub(crate) fn set_name(&mut self, name: impl Into<String>, shape: NameShape, cx: &mut Context<Self>) {
         self.set_text(name, cx);
-        self.name_is_dir = Some(is_dir);
-        let range = filemar_fs::path::rename_selection(self.buffer.text(), is_dir, None);
+        self.name_shape = Some(shape);
+        let range = filemar_fs::path::rename_selection(self.buffer.text(), shape, None);
         self.select(range, cx);
     }
 
     /// F2 while a name set by [`Self::set_name`] is edited: selects the next part of the name, the typed text
     /// stays. Nothing for other fields.
     pub(crate) fn next_name_part(&mut self, cx: &mut Context<Self>) {
-        let Some(is_dir) = self.name_is_dir else { return };
-        let range = filemar_fs::path::rename_selection(self.buffer.text(), is_dir, Some(self.buffer.selected()));
+        let Some(shape) = self.name_shape else { return };
+        let range = filemar_fs::path::rename_selection(self.buffer.text(), shape, Some(self.buffer.selected()));
         self.select(range, cx);
     }
 

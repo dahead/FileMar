@@ -6,9 +6,11 @@
 use super::super::dialog::SettingsDialog;
 use super::super::msg::{FavoritesDone as Done, Msg};
 use filemar_core::navigation::{Favorite, format_path_list, parse_path_list};
+use filemar_fs::listing::{ItemKind, stat_std};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use gpui::{Context, PathPromptOptions};
+use std::path::Path;
 
 fn dialog_failed(e: impl std::fmt::Display) -> Done {
     Done::Failed(tf!("prefs.file_dialog_could_not", e))
@@ -70,7 +72,7 @@ pub(crate) fn import(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
                 Ok(text) => Done::Imported(
                     parse_path_list(&text)
                         .iter()
-                        .map(|p| Favorite::new(p, std::path::Path::new(p).is_file()))
+                        .map(|p| Favorite::new(p, stat_std(Path::new(p)).map_or(ItemKind::Folder, |m| m.kind)))
                         .collect(),
                 ),
                 Err(e) => Done::Failed(e.to_string()),
@@ -88,7 +90,7 @@ pub(crate) fn import_system(d: &mut SettingsDialog, cx: &mut Context<SettingsDia
     let (platform, tx) = (filemar_platform::current(), d.sender());
     filemar_ui_base::worker::spawn("favorites-system", move || {
         let found = platform.places().system_pinned_folders();
-        let favorites = found.iter().map(|p| Favorite::new(&p.to_string_lossy(), false)).collect();
+        let favorites = found.iter().map(|p| Favorite::Folder(p.to_string_lossy().into_owned())).collect();
         let _ = tx.unbounded_send(Msg::Favorites(Done::Imported(favorites)));
     });
     cx.notify();

@@ -3,10 +3,10 @@
 
 use super::ListPane;
 use crate::drop::{Drag, DragSource, FileDrag};
+use filemar_fs::path::Item;
 use gpui::{
     App, Context, Div, DragMoveEvent, ExternalPaths, InteractiveElement as _, Stateful, StatefulInteractiveElement as _,
 };
-use std::path::PathBuf;
 
 impl ListPane {
     /// The list element as drag source (a press on an item drags the selection) and drop target (a folder item
@@ -44,7 +44,7 @@ impl ListPane {
 }
 
 impl DragSource for ListPane {
-    fn drag_items(&self, cx: &App) -> (Vec<(PathBuf, bool)>, bool) {
+    fn drag_items(&self, cx: &App) -> (Vec<Item>, bool) {
         self.list.read(cx).drag_items(&self.views)
     }
 }

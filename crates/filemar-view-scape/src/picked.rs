@@ -7,6 +7,8 @@
 
 use super::Sight;
 use crate::model::{Owner, Scene};
+use filemar_fs::listing::ItemKind;
+use filemar_fs::path::Item;
 use filemar_fs::tree::Tree;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use std::path::PathBuf;
@@ -35,10 +37,11 @@ impl Picked {
         self.nodes.clear();
     }
 
-    /// The picked items of `tree` (below the shown folder): path and whether it is a folder.
-    pub(super) fn paths(&self, vcx: &ViewRead<'_>, tree: Option<&Tree>) -> Vec<(PathBuf, bool)> {
+    /// The picked items of `tree` (below the shown folder).
+    pub(super) fn items(&self, vcx: &ViewRead<'_>, tree: Option<&Tree>) -> Vec<Item> {
         let Some(tree) = tree else { return Vec::new() };
-        self.nodes.iter().map(|&n| (tree.path(vcx.core.folder(), n), tree.nodes()[n as usize].is_folder())).collect()
+        let kind = |n: u32| if tree.nodes()[n as usize].is_folder() { ItemKind::Folder } else { ItemKind::File };
+        self.nodes.iter().map(|&n| Item::new(tree.path(vcx.core.folder(), n), kind(n))).collect()
     }
 
     /// Picks the scanned item `node` alone, or (`toggle`) adds or removes it; the list's selection goes.

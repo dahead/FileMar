@@ -7,12 +7,12 @@
 use super::model::{HasPreview, Preview};
 use super::native::NativeSlot;
 use crate::app_state::settings_store::SettingsStore;
+use filemar_fs::path::Item;
 use filemar_i18n::t;
 use filemar_ui_base::theme::{self, metrics as m};
 use gpui::{
     Context, IntoElement, ParentElement as _, Render, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
-use std::path::PathBuf;
 
 pub(crate) struct PreviewPane {
     preview: Preview,
@@ -54,8 +54,8 @@ impl PreviewPane {
         }
     }
 
-    /// Shows `target` (path, is folder) – the list's focused item; loads it on the worker when it changed.
-    pub(crate) fn set_target(&mut self, target: Option<(PathBuf, bool)>, cx: &mut Context<Self>) {
+    /// Shows `target` – the list's focused item; loads it on the worker when it changed.
+    pub(crate) fn set_target(&mut self, target: Option<Item>, cx: &mut Context<Self>) {
         if self.preview.set_target(target) {
             cx.notify();
         }
