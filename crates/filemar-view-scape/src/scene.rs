@@ -2,7 +2,7 @@
 //! blocks indexed by item and by scan node ([`Stage`]), the camera placed for a new folder and sent to the cursor item.
 
 use super::camera::overview_pose;
-use super::{FSN, NO_BLOCK, Placed, Scape, SceneKey, Sight, Stage, picked::Picked, unix_now};
+use super::{FSN, NO_BLOCK, Placed, Scape, SceneKey, Sight, Stage, picked::Picked};
 use crate::model;
 use crate::model::Projector;
 use crate::model::Vec3;
@@ -39,7 +39,7 @@ impl RootEntries for Shown<'_, '_> {
         let hidden = if it.is_hidden() { Node::HIDDEN } else { 0 };
         let flags = hidden | if it.is_link() { Node::LINK } else { 0 };
         let name = self.list.core.listing().name(i);
-        RootEntry { name, size, modified: it.modified.map_or(0, Timestamp::unix), folder: it.is_dir(), flags }
+        RootEntry { name, size, modified: it.modified, folder: it.is_dir(), flags }
     }
 }
 
@@ -200,7 +200,7 @@ impl Scape {
                 .built
                 .is_some_and(|k| k.5 != key.5 && (k.0, k.1, k.2, k.3, k.4) == (key.0, key.1, key.2, key.3, key.4));
             self.rig.glide = None;
-            let now = unix_now();
+            let now = Timestamp::now();
             let scene = if fsn {
                 self.fsn.build(&vcx.read(), self.survey.tree.as_deref(), now)
             } else {

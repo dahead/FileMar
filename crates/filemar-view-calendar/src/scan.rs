@@ -7,7 +7,7 @@
 
 use super::Calendar;
 use super::RangeKey;
-use crate::model::{self, Table};
+use crate::model::{self, Dates, Table};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ATTR_REPARSE;
 use filemar_fs::listing::ItemIx;
@@ -90,7 +90,7 @@ impl Calendar {
                 vcx.core.shown().view().iter().copied().filter(|&i| !listing.item(i).is_dir()).collect();
             let items = files.iter().map(|&i| {
                 let it = &listing[i];
-                (listing.os_name(i), it.size, model::dates_of(it.modified, it.created, listing.accessed(i)))
+                (listing.os_name(i), it.size, Dates::new(it.modified, it.created, listing.accessed(i)))
             });
             let table = Table::flat(root, items);
             self.swap_table(vcx, Arc::new(table));
@@ -126,7 +126,7 @@ impl Calendar {
             let volumes = reader.volumes(table.root());
             let items = listing.ixs().filter(|&i| !listing[i].is_removed()).map(|i| {
                 let it = listing.item(i);
-                let dates = model::dates_of(it.modified, it.created, listing.accessed(i));
+                let dates = Dates::new(it.modified, it.created, listing.accessed(i));
                 (listing.os_name(i), it.size, it.attrs, dates)
             });
             let mut scan_new = |name: &std::ffi::OsStr, attrs: u32| {

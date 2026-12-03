@@ -69,7 +69,7 @@ impl ShelfPart {
     /// The scale of the count on the button: a short bump after items landed.
     pub(super) fn badge_scale(&self, window: &mut Window, cx: &mut Context<Root>) -> f32 {
         let Some(landed) = self.landed else { return 1.0 };
-        let t = ((filemar_ui_base::anim::now() - landed) as f32 / m::MOTION_COLLAPSE).clamp(0.0, 1.0);
+        let t = ((filemar_ui_base::anim::now() - landed) as f32 / m::MOTION_COLLAPSE.as_secs_f32()).clamp(0.0, 1.0);
         if t >= 1.0 {
             return 1.0;
         }
@@ -89,7 +89,7 @@ impl ShelfPart {
         }
         let now = filemar_ui_base::anim::now();
         let before = self.flights.len();
-        self.flights.retain(|f| ((now - f.start) as f32) < m::SHELF_FLIGHT);
+        self.flights.retain(|f| ((now - f.start) as f32) < m::SHELF_FLIGHT.as_secs_f32());
         if self.flights.len() < before {
             self.landed = Some(now);
             // The button sits in the cached command bar: it bumps when it is drawn again.
@@ -104,7 +104,7 @@ impl ShelfPart {
             .flights
             .iter()
             .map(|f| {
-                let t = ((now - f.start) as f32 / m::SHELF_FLIGHT).clamp(0.0, 1.0);
+                let t = ((now - f.start) as f32 / m::SHELF_FLIGHT.as_secs_f32()).clamp(0.0, 1.0);
                 let eased = 1.0 - (1.0 - t).powi(3);
                 Placed {
                     at: arc(f.from, f.to, eased),

@@ -7,6 +7,7 @@
 use crate::model::Metrics;
 use filemar_ui_base::theme::{Palette, mix};
 use gpui::Rgba;
+use std::time::Duration;
 
 /// Line width at zoom 1.
 pub(crate) const LINE: f32 = 10.0;
@@ -63,7 +64,7 @@ pub(crate) const HIT_SLACK: f32 = 4.0;
 pub(crate) const WHEEL_STEP: f32 = 60.0;
 /// Seconds "YOU" travels along the lines to a new station while the stations glide to their new places (also
 /// when a station unfolds).
-pub(crate) const TRAVEL: f32 = 0.25;
+pub(crate) const TRAVEL: Duration = Duration::from_millis(250);
 /// The keyboard focus ring: its distance outside a station's circle and its width.
 pub(crate) const FOCUS_GAP: f32 = 4.0;
 pub(crate) const FOCUS_WIDTH: f32 = 2.0;

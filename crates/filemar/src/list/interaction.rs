@@ -20,14 +20,14 @@ impl TypeAhead {
 
     /// The text collected so far, while it is still being typed.
     pub(super) fn active(&self) -> Option<&str> {
-        let fresh = self.last.is_some_and(|last| last.elapsed().as_secs_f64() <= m::TYPE_AHEAD_RESET);
+        let fresh = self.last.is_some_and(|last| last.elapsed() <= m::TYPE_AHEAD_RESET);
         (fresh && !self.text.is_empty()).then_some(self.text.as_str())
     }
 
     /// Takes typed `text` at `now` (after a pause the input starts again): the prefix to look for and whether the
     /// search starts after the focused item; `None` for Space alone at the start (quick look, not a search).
     pub(super) fn push(&mut self, text: &str, now: Instant) -> Option<(String, bool)> {
-        if self.last.is_none_or(|last| now.duration_since(last).as_secs_f64() > m::TYPE_AHEAD_RESET) {
+        if self.last.is_none_or(|last| now.duration_since(last) > m::TYPE_AHEAD_RESET) {
             self.text.clear();
         }
         self.last = Some(now);

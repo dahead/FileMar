@@ -76,7 +76,7 @@ impl QuickLook {
             self.t = target;
             return false;
         };
-        let k = if reduced { 1.0 } else { (start.elapsed().as_secs_f32() / m::MOTION_FAST).min(1.0) };
+        let k = if reduced { 1.0 } else { start.elapsed().div_duration_f32(m::MOTION_FAST).min(1.0) };
         let eased = 1.0 - (1.0 - k) * (1.0 - k);
         self.t = from + (target - from) * eased;
         if k >= 1.0 {

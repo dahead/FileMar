@@ -47,7 +47,7 @@ impl Timeline {
         let i = item;
         let mut text = vcx.display_name(i).to_owned();
         let mut buf = String::new();
-        vcx.date_format().write(Timestamp::from_unix(self.time(vcx, i)), Timestamp::now(), &mut buf);
+        vcx.date_format().write(self.item_time(vcx, i), Timestamp::now(), &mut buf);
         if !buf.is_empty() {
             text.push_str("  ·  ");
             text.push_str(&buf);
@@ -94,7 +94,7 @@ impl Timeline {
                 };
                 let n = model::count_units(
                     model::next_unit(prev.start, self.scale.unit),
-                    t.start - 1,
+                    t.start.add_secs(-1),
                     self.scale.unit,
                     usize::MAX,
                 );

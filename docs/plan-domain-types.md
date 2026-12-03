@@ -81,7 +81,7 @@ Made 2026-12-03.
 
 ### Phase A1: value types every layer uses
 
-#### D1 Times
+#### D1 Times **done**
 
 - `filemar-fs`: `Timestamp` (Unix seconds, `NonZeroI64`, decision 2) with `now()`, `local()`, ordering and
   differences as `Duration`; every time field becomes `Option<Timestamp>`: `FileItem::{modified, created}`,
@@ -526,6 +526,8 @@ Two sub-steps at different places in the order:
 
 - `StackClass::{Folder, File(FileClass)}`, `SkyPos`/`TowerIx`, `DateKind` as the date shown, `UnitSpan`, `TowerMove`,
   `PressOn`, `SpotKind`, `Orientation` from D3.
+- Items without a known time get their own "no date" tower before the oldest one (a new message id in `en.po` and
+  `de.po`); the stand-in that puts them at the epoch (`AxisTime::of_item`, made in D1c) is removed.
 - Findings: TI1, TI2, TI3, TI4, TI5, TI7, TI9, TI10, TI11, TI12, TI13.
 
 #### D36 First-person view

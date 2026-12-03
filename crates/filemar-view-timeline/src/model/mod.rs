@@ -3,21 +3,24 @@
 //! time span and chosen by [`automatic`] from the [`Shape`] each unit gives the items; [`calendar`] finds the local
 //! calendar boundaries of a unit; [`skyline`] builds the towers.
 
+mod axis_time;
 mod calendar;
 mod skyline;
 mod unit;
+pub(crate) use axis_time::{AxisTime, TimeSpan};
 pub(crate) use unit::TimeUnit;
 
 /// A unit fits a time span when the span covers at least two and at most this many of its units.
 pub(crate) const MAX_UNITS: usize = 1000;
 
-/// The units that fit the time span `first..=last` (Unix seconds), coarsest first: those covering 2 to
-/// [`MAX_UNITS`] units. A span within one hour still gets hours, so the switch is never empty.
-pub(crate) fn fitting(first: i64, last: i64) -> Vec<TimeUnit> {
-    let fit: Vec<TimeUnit> = TimeUnit::ALL
-        .into_iter()
-        .filter(|&u| (2..=MAX_UNITS).contains(&calendar::count(first, last, u, MAX_UNITS + 1)))
-        .collect();
+/// The units that fit the times `sorted` (ascending), coarsest first: those covering 2 to [`MAX_UNITS`] units from
+/// the first time to the last. A span within one hour (or no times) still gets hours, so the switch is never empty.
+pub(crate) fn fitting(sorted: &[AxisTime]) -> Vec<TimeUnit> {
+    let fits = |u| match (sorted.first(), sorted.last()) {
+        (Some(&first), Some(&last)) => (2..=MAX_UNITS).contains(&calendar::count(first, last, u, MAX_UNITS + 1)),
+        _ => false,
+    };
+    let fit: Vec<TimeUnit> = TimeUnit::ALL.into_iter().filter(|&u| fits(u)).collect();
     if fit.is_empty() { vec![TimeUnit::Hours] } else { fit }
 }
 
@@ -30,16 +33,17 @@ pub(crate) struct Shape {
 }
 
 /// The shape of `unit` for `sorted` (times ascending): one pass, calendar math only where a unit ends.
-pub(crate) fn shape(sorted: &[i64], unit: TimeUnit) -> Shape {
+pub(crate) fn shape(sorted: &[AxisTime], unit: TimeUnit) -> Shape {
     let mut shape = Shape::default();
-    let mut end = i64::MIN;
+    // The end of the last tower's unit.
+    let mut end: Option<AxisTime> = None;
     for &t in sorted {
-        if t >= end {
-            if shape.towers > 0 && calendar::floor(t, unit) != end {
+        if end.is_none_or(|e| t >= e) {
+            if end.is_some_and(|e| calendar::floor(t, unit) != e) {
                 shape.jumps += 1;
             }
             shape.towers += 1;
-            end = calendar::next(t, unit);
+            end = Some(calendar::next(t, unit));
         }
     }
     shape
@@ -65,5 +69,7 @@ pub(crate) fn automatic(shapes: &[(TimeUnit, Shape)], items: usize, fits: impl F
         .or_else(|| shapes.first().map(|s| s.0))
         .unwrap_or(TimeUnit::Hours)
 }
-pub(crate) use calendar::{count as count_units, floor as floor_to_unit, label as unit_label, next as next_unit};
+pub(crate) use calendar::{
+    count as count_units, floor as floor_to_unit, label as unit_label, next as next_unit, span as unit_span,
+};
 pub(crate) use skyline::Skyline;

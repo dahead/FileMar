@@ -2,7 +2,8 @@
 //! brings, and the stars, fixed directions in the sky (the same every frame, so they never flicker).
 
 use super::math::{Vec3, vec3};
-use chrono::{Local, TimeZone, Timelike};
+use chrono::Timelike;
+use filemar_fs::time::Timestamp;
 
 /// The light of an hour: `night` 0 (day) to 1 (deep night), `twilight` 0 to 1 at the middle of dawn and dusk.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -27,9 +28,9 @@ pub(crate) fn daylight(hour: f32) -> Daylight {
     Daylight { night: night.clamp(0.0, 1.0), twilight: smooth(bump(DAWN).max(bump(DUSK))) }
 }
 
-/// The local hour (0…24) of `now` (seconds since the Unix epoch); noon when the time zone cannot place it.
-pub(crate) fn local_hour(now: i64) -> f32 {
-    Local.timestamp_opt(now, 0).single().map_or(12.0, |t| t.hour() as f32 + t.minute() as f32 / 60.0)
+/// The local hour (0…24) of `now`; noon when the time zone cannot place it.
+pub(crate) fn local_hour(now: Timestamp) -> f32 {
+    now.local().map_or(12.0, |t| t.hour() as f32 + t.minute() as f32 / 60.0)
 }
 
 /// A star: its direction from the eye (normalized, above the horizon), size and brightness (both 0…1).

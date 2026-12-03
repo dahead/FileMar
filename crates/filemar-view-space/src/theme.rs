@@ -5,6 +5,7 @@
 use filemar_fs::tree::FileClass;
 use filemar_ui_base::theme::{Palette, mix};
 use gpui::{Rgba, hsla};
+use std::time::Duration;
 
 /// Space around the chart.
 pub(crate) const MARGIN: f32 = 8.0;
@@ -24,8 +25,8 @@ pub(crate) const TEXT_PAD: f32 = 6.0;
 pub(crate) const RADIUS: f32 = 3.0;
 /// Width of the selection's and the keyboard focus's outline.
 pub(crate) const OUTLINE: f32 = 2.0;
-/// The glide into a folder and back out (seconds).
-pub(crate) const GLIDE: f32 = 0.22;
+/// The glide into a folder and back out.
+pub(crate) const GLIDE: Duration = Duration::from_millis(220);
 /// Zoom factor of one wheel notch or one Ctrl+Plus step along a row, and how far the view zooms in at most (the
 /// focus folder's width times this).
 pub(crate) const ZOOM_STEP: f64 = 1.25;

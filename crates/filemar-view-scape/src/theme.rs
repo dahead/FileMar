@@ -8,6 +8,7 @@ use filemar_ui_base::theme::Palette;
 use filemar_ui_base::theme::mix;
 use filemar_view::class_color::class_colors;
 use gpui::Rgba;
+use std::time::Duration;
 
 /// Blocks farther away than this (world units) are not drawn; the fog reaches the horizon color there.
 pub(crate) const DRAW_DISTANCE: f32 = 260.0;
@@ -43,16 +44,16 @@ pub(crate) const SPRINT_FACTOR: f32 = 3.5;
 pub(crate) const LOOK_PER_PIXEL: f32 = 0.004;
 /// Distance one wheel notch (or one zoom step) moves the camera.
 pub(crate) const WHEEL_STEP: f32 = 3.0;
-/// Duration of a camera flight (seconds; zero with reduced motion).
-pub(crate) const FLIGHT: f32 = 0.45;
+/// Duration of a camera flight (zero with reduced motion).
+pub(crate) const FLIGHT: Duration = Duration::from_millis(450);
 /// Duration of the flight into a subfolder or out to a parent folder.
-pub(crate) const ARRIVAL: f32 = 0.7;
-/// The FSN view's ride along a wire: its duration at least, per unit of the way, and at most (seconds).
-pub(crate) const TRAVEL_BASE: f32 = 0.45;
-pub(crate) const TRAVEL_PER_UNIT: f32 = 0.012;
-pub(crate) const TRAVEL_MAX: f32 = 1.4;
-/// How long the FSN view's tree glides into its new layout after a prune (seconds).
-pub(crate) const PRUNE_GLIDE: f32 = 0.25;
+pub(crate) const ARRIVAL: Duration = Duration::from_millis(700);
+/// The FSN view's ride along a wire: its duration at least, per unit of the way, and at most.
+pub(crate) const TRAVEL_BASE: Duration = Duration::from_millis(450);
+pub(crate) const TRAVEL_PER_UNIT: Duration = Duration::from_millis(12);
+pub(crate) const TRAVEL_MAX: Duration = Duration::from_millis(1400);
+/// How long the FSN view's tree glides into its new layout after a prune.
+pub(crate) const PRUNE_GLIDE: Duration = Duration::from_millis(250);
 /// The FSN view's light cones: how high above its object a cone starts, the radius of its spot around a box,
 /// the points of a spot's rim, how many are drawn at most, and how much brighter a lit box gets.
 pub(crate) const CONE_HEIGHT: f32 = 12.0;

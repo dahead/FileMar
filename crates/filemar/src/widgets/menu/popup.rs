@@ -10,7 +10,6 @@ use gpui::{
     Task, Window, px,
 };
 use std::rc::Rc;
-use std::time::Duration;
 
 pub(crate) enum MenuEvent {
     /// Closed: an entry was chosen, Esc in the menu itself (not a menu of the menu bar), a click outside.
@@ -217,7 +216,7 @@ impl PopupMenu {
             return;
         }
         self.hover_task = Some(cx.spawn_in(window, async move |this, cx| {
-            cx.background_executor().timer(Duration::from_secs_f32(m::MENU_HOVER_DELAY)).await;
+            cx.background_executor().timer(m::MENU_HOVER_DELAY).await;
             let _ = this.update_in(cx, |this, window, cx| this.hover_rested(index, opens, window, cx));
         }));
     }

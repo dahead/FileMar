@@ -17,6 +17,7 @@ use crate::model::Travel;
 use crate::model::length;
 use crate::model::{Owner, Scene};
 use crate::theme as sm;
+use filemar_fs::time::Timestamp;
 use filemar_fs::tree::Tree;
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::keys::Key;
@@ -117,7 +118,7 @@ impl FsnState {
     }
 
     /// The FSN view's scene of the shown items and the scan `tree`.
-    pub(super) fn build(&self, vcx: &ViewRead<'_>, tree: Option<&Tree>, now: i64) -> Scene {
+    pub(super) fn build(&self, vcx: &ViewRead<'_>, tree: Option<&Tree>, now: Timestamp) -> Scene {
         let shown = super::Shown { list: vcx };
         crate::model::build_fsn(&shown, tree, now, &self.pruned_owners(vcx, tree))
     }
@@ -171,7 +172,7 @@ impl Scape {
             m.block
         };
         let to = model::fsn_focus(scene, target, &self.rig.camera);
-        let base = (sm::TRAVEL_BASE + length(&way) * sm::TRAVEL_PER_UNIT).min(sm::TRAVEL_MAX);
+        let base = (sm::TRAVEL_BASE + sm::TRAVEL_PER_UNIT.mul_f32(length(&way))).min(sm::TRAVEL_MAX);
         let duration = filemar_ui_base::anim::duration(base, vcx.host().settings(cx));
         let sight = Sight { stage: &self.stage, survey: &self.survey };
         if let (Some(folder), Some(sub)) =

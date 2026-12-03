@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, Instant, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 /// A thumbnailer that runs longer than this is stopped (a broken or huge file must not block a worker).
 const TIMEOUT: Duration = Duration::from_secs(15);
@@ -103,7 +103,7 @@ pub(super) fn create(root: &Path, path: &Path, size: u32) -> Option<PathBuf> {
     let all = thumbnailers();
     let exec = all.by_mime.get(mime).or_else(|| db.parents(mime).into_iter().find_map(|p| all.by_mime.get(p)))?;
     let meta = std::fs::metadata(path).ok()?;
-    let mtime = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs();
+    let mtime = super::thumb_cache::mtime_stamp(meta.modified().ok()?)?;
     let uri = xdg::file_uri(path);
     let file_name = super::thumb_cache::cache_name(path);
     let fail = root.join("fail").join(concat!("filemar-", env!("CARGO_PKG_VERSION"))).join(&file_name);

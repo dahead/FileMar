@@ -7,10 +7,11 @@
 
 use super::Frame;
 use super::Timeline;
-use crate::model::Skyline;
+use crate::model::{AxisTime, Skyline};
 use crate::theme::{self as tm, SkyColors};
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::time::Timestamp;
 use filemar_ui_base::geom::{V2, v2};
 use filemar_ui_base::text::{Painter, faded};
 use filemar_view::core::ItemRef;
@@ -21,7 +22,7 @@ use gpui::Rgba;
 #[derive(Clone, Copy)]
 struct Fall {
     start: f64,
-    time: i64,
+    time: AxisTime,
     v: (f32, f32),
     color: Rgba,
     seed: u32,
@@ -31,7 +32,7 @@ struct Fall {
 #[derive(Clone, Copy)]
 struct Flight {
     start: f64,
-    time: i64,
+    time: AxisTime,
     v: f32,
     color: Rgba,
     folder: ItemRef,
@@ -67,7 +68,7 @@ impl Live {
 }
 
 /// The lane position of the tower of time `time`: its own, or between its neighbors where it is gone.
-fn lane_u(sky: &Skyline, time: i64) -> Option<f32> {
+fn lane_u(sky: &Skyline, time: AxisTime) -> Option<f32> {
     let i = sky.towers().partition_point(|t| t.start < time);
     let pitch = sky.pitch();
     Some(match (i.checked_sub(1).map(|k| sky.towers()[k]), sky.towers().get(i)) {
@@ -107,13 +108,12 @@ impl Timeline {
         let now = filemar_ui_base::anim::now();
         let key = |i: ItemIx| {
             let it = vcx.core.listing().item(i);
-            (self.time(&vcx.read(), i), it.size, it.is_dir())
+            (self.item_time(&vcx.read(), i), it.size, it.is_dir())
         };
-        let gone: Vec<(ItemIx, (i64, u64, bool))> =
-            applied.removed.iter().take(tm::LIVE_MAX).map(|&i| (i, key(i))).collect();
-        let came: Vec<(ItemIx, (i64, u64, bool))> =
-            applied.added.iter().take(tm::LIVE_MAX).map(|&i| (i, key(i))).collect();
-        let renamed = |k: &(i64, u64, bool), other: &[(ItemIx, (i64, u64, bool))]| other.iter().any(|o| o.1 == *k);
+        type Key = (Option<Timestamp>, u64, bool);
+        let gone: Vec<(ItemIx, Key)> = applied.removed.iter().take(tm::LIVE_MAX).map(|&i| (i, key(i))).collect();
+        let came: Vec<(ItemIx, Key)> = applied.added.iter().take(tm::LIVE_MAX).map(|&i| (i, key(i))).collect();
+        let renamed = |k: &Key, other: &[(ItemIx, Key)]| other.iter().any(|o| o.1 == *k);
         let is_folder = |i: ItemIx| vcx.core.listing().item(i).is_dir();
         let hint = self
             .scenery

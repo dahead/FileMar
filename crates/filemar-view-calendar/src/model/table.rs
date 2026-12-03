@@ -1,6 +1,6 @@
 //! The table of one calendar scan: every file below the folder (folder, name, size, dates) and the day counts.
 
-use super::days::{Day, DayCache, DayCounts};
+use super::days::{Day, DayCache, DayCounts, DaySpan};
 use filemar_fs::listing::ItemMeta;
 use filemar_fs::time::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -25,20 +25,32 @@ impl DateKind {
     }
 }
 
-/// The three dates of a file by [`DateKind`] in Unix seconds; a date the file system does not record is the date
-/// modified, an unknown date modified is 0.
-pub(crate) fn dates_of(
+/// The dates of a file, one per [`DateKind`]; a date the file system does not record is the date modified.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Dates {
     modified: Option<Timestamp>,
     created: Option<Timestamp>,
     accessed: Option<Timestamp>,
-) -> [i64; 3] {
-    let or_modified = |t: Option<Timestamp>| t.or(modified).map_or(0, Timestamp::unix);
-    [or_modified(modified), or_modified(created), or_modified(accessed)]
 }
 
-/// The dates of an entry read by a `DirReader`.
-pub(crate) fn dates_of_meta(meta: &ItemMeta) -> [i64; 3] {
-    dates_of(meta.modified, meta.created, meta.accessed)
+impl Dates {
+    pub(crate) fn new(modified: Option<Timestamp>, created: Option<Timestamp>, accessed: Option<Timestamp>) -> Dates {
+        Dates { modified, created: created.or(modified), accessed: accessed.or(modified) }
+    }
+
+    /// The dates of an entry read by a `DirReader`.
+    pub(crate) fn of_meta(meta: &ItemMeta) -> Dates {
+        Dates::new(meta.modified, meta.created, meta.accessed)
+    }
+
+    /// The date of `kind`; `None` when not even the date modified is known.
+    pub(crate) fn get(self, kind: DateKind) -> Option<Timestamp> {
+        match kind {
+            DateKind::Modified => self.modified,
+            DateKind::Created => self.created,
+            DateKind::Accessed => self.accessed,
+        }
+    }
 }
 
 /// A file of the table.
@@ -49,7 +61,7 @@ pub(crate) struct FileRow {
     name: u32,
     name_len: u32,
     size: u64,
-    dates: [i64; 3],
+    dates: Dates,
 }
 
 impl FileRow {
@@ -62,13 +74,12 @@ impl FileRow {
         self.size
     }
 
-    /// Its three dates (modified, created, accessed).
-    pub(super) fn dates(&self) -> [i64; 3] {
+    pub(super) fn dates(&self) -> Dates {
         self.dates
     }
 
-    pub(crate) fn date(&self, kind: DateKind) -> i64 {
-        self.dates[kind.index()]
+    pub(crate) fn date(&self, kind: DateKind) -> Option<Timestamp> {
+        self.dates.get(kind)
     }
 }
 
@@ -133,7 +144,7 @@ impl Table {
     }
 
     /// A table of the items of one folder, all in the root (a server folder, search results): name, size, dates.
-    pub(crate) fn flat<'a>(root: PathBuf, items: impl Iterator<Item = (&'a OsStr, u64, [i64; 3])>) -> Table {
+    pub(crate) fn flat<'a>(root: PathBuf, items: impl Iterator<Item = (&'a OsStr, u64, Dates)>) -> Table {
         let mut b = Builder::new(root, usize::MAX);
         for (name, size, dates) in items {
             b.file(0, name, size, dates);
@@ -202,13 +213,12 @@ impl Table {
         }
     }
 
-    /// The files whose date of `kind` lies in `from..to` (Unix seconds), newest first.
-    pub(crate) fn files_in(&self, kind: DateKind, from: i64, to: i64, out: &mut Vec<u32>) {
+    /// The files whose date of `kind` lies in `span`, newest first.
+    pub(crate) fn files_in(&self, kind: DateKind, span: DaySpan, out: &mut Vec<u32>) {
         out.clear();
-        let k = kind.index();
-        let within = |(_, f): &(usize, &FileRow)| (from..to).contains(&f.dates[k]);
+        let within = |(_, f): &(usize, &FileRow)| span.contains(f.date(kind));
         out.extend(self.files.iter().enumerate().filter(within).map(|(i, _)| i as u32));
-        out.sort_unstable_by(|&a, &b| self.files[b as usize].dates[k].cmp(&self.files[a as usize].dates[k]));
+        out.sort_unstable_by(|&a, &b| self.files[b as usize].date(kind).cmp(&self.files[a as usize].date(kind)));
     }
 }
 
@@ -256,7 +266,7 @@ impl Builder {
     }
 
     /// Counts a file in `folder` and keeps it while the table has room.
-    pub(crate) fn file(&mut self, folder: u32, name: &OsStr, size: u64, dates: [i64; 3]) {
+    pub(crate) fn file(&mut self, folder: u32, name: &OsStr, size: u64, dates: Dates) {
         self.count(size, dates);
         if self.table.files.len() >= self.keep {
             self.table.complete = false;
@@ -266,12 +276,11 @@ impl Builder {
     }
 
     /// Counts a file without keeping it.
-    pub(crate) fn count(&mut self, size: u64, dates: [i64; 3]) {
+    pub(crate) fn count(&mut self, size: u64, dates: Dates) {
         self.table.total_files += 1;
         self.table.total_bytes += size;
-        for (&date, days) in dates.iter().zip(&mut self.days) {
-            // 0 is unknown; negative times are dates before 1970.
-            if date != 0
+        for (kind, days) in DateKind::ALL.into_iter().zip(&mut self.days) {
+            if let Some(date) = dates.get(kind)
                 && let Some(day) = self.cache.day(date)
             {
                 let entry = days.entry(day).or_default();
@@ -282,7 +291,7 @@ impl Builder {
     }
 
     /// Keeps a file without counting it.
-    pub(crate) fn keep_file(&mut self, folder: u32, name: &OsStr, size: u64, dates: [i64; 3]) {
+    pub(crate) fn keep_file(&mut self, folder: u32, name: &OsStr, size: u64, dates: Dates) {
         let (at, len, raw) = self.intern(name);
         let index = self.table.files.len() as u32;
         self.table.files.push(FileRow { folder, name: at, name_len: len, size, dates });

@@ -2,6 +2,7 @@
 //! places, and what lies under the pointer.
 
 use super::Timeline;
+use crate::model::{AxisTime, TimeSpan};
 use crate::theme as tm;
 use filemar_ui_base::geom::{Rect, V2, v2};
 
@@ -10,8 +11,8 @@ use filemar_ui_base::geom::{Rect, V2, v2};
 pub(super) enum Hit {
     /// A segment: its position in the skyline's order.
     Segment(usize),
-    /// A label of the axis: the time range it names.
-    Label(i64, i64),
+    /// A label of the axis: the stretch of time it names.
+    Label(TimeSpan),
     /// The dots of the jump over empty units before tower `.0`.
     Gap(usize),
     /// The fade of a cut tower (or the mark above it), and its highest segment still seen (what a press takes).
@@ -149,7 +150,7 @@ impl Timeline {
     }
 
     /// The time of the tower at screen position `along`, else of the nearest one.
-    pub(super) fn time_at(&self, along: f32) -> Option<i64> {
+    pub(super) fn time_at(&self, along: f32) -> Option<AxisTime> {
         let u = along - self.frame.zero;
         let i = self.sky.tower_at(u).or_else(|| {
             let i = self.sky.towers().partition_point(|t| t.u <= u);
@@ -163,8 +164,8 @@ impl Timeline {
         if !self.frame.area.contains(p) {
             return None;
         }
-        if let Some(&(_, from, to)) = self.axis.labels.iter().find(|(r, ..)| r.contains(p)) {
-            return Some(Hit::Label(from, to));
+        if let Some(&(_, span)) = self.axis.labels.iter().find(|(r, _)| r.contains(p)) {
+            return Some(Hit::Label(span));
         }
         let (u, v) = self.frame.uv(p);
         // The bar with a little room around a thin one.

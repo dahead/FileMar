@@ -3,6 +3,8 @@
 //! it changed within the last week.
 
 use filemar_fs::listing::ItemIx;
+use filemar_fs::time::Timestamp;
+use std::time::Duration;
 
 /// The width of a house's slot (tiles; the house itself is drawn a little narrower, the rest is the gap).
 pub(crate) const HOUSE_W: f32 = 2.5;
@@ -11,8 +13,8 @@ pub(crate) const LOW: f32 = 2.0;
 pub(crate) const TALL: f32 = 6.0;
 /// The entry count of the tallest house: tiles grow by the base 2 logarithm of the count up to it.
 const TALL_COUNT: f32 = 1023.0;
-/// Windows are lit when the newest change in the folder is at most this many seconds old.
-pub(crate) const LIT_SECS: i64 = 7 * 24 * 3600;
+/// Windows are lit when the newest change in the folder is at most this old.
+pub(crate) const LIT: Duration = Duration::from_secs(7 * 24 * 3600);
 
 /// A subfolder's house.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -34,7 +36,7 @@ pub(crate) fn height(entries: Option<u32>) -> f32 {
     LOW + (TALL - LOW) * k
 }
 
-/// Whether the windows of a folder whose newest change is at `newest` (seconds since the epoch) are lit at `now`.
-pub(crate) fn lit(newest: i64, now: i64) -> bool {
-    newest > 0 && (0..=LIT_SECS).contains(&(now - newest))
+/// Whether the windows of a folder whose newest change is at `newest` (`None`: unknown) are lit at `now`.
+pub(crate) fn lit(newest: Option<Timestamp>, now: Timestamp) -> bool {
+    newest.and_then(|t| now.since(t)).is_some_and(|age| age <= LIT)
 }

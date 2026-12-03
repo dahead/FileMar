@@ -2,7 +2,7 @@
 //! drawn in (one column per week, Monday first, one row per weekday) and the number of files changed on each day
 //! ([`DayCounts`]) with the five color steps of the heatmap.
 
-use chrono::{Datelike, Local, NaiveDate, TimeZone};
+use chrono::{Datelike, NaiveDate};
 use filemar_fs::time::Timestamp;
 use std::collections::HashMap;
 
@@ -19,17 +19,35 @@ pub(crate) fn of_date(date: NaiveDate) -> Day {
     date.num_days_from_ce()
 }
 
-/// The local day holding `t` (Unix seconds).
-pub(crate) fn of_time(t: i64) -> Option<Day> {
-    Local.timestamp_opt(t, 0).earliest().map(|at| of_date(at.date_naive()))
+/// The local day holding `t`.
+pub(crate) fn of_time(t: Timestamp) -> Option<Day> {
+    t.local().map(|at| of_date(at.date_naive()))
 }
 
-/// The start of local `day` (Unix seconds): local midnight, or the first valid time after it where the clocks jump
-/// at midnight; UTC midnight for a date the time zone cannot place.
-pub(crate) fn start(day: Day) -> i64 {
-    let Some(d) = date(day) else { return 0 };
+/// The start of local `day`: local midnight, or the first valid time after it where the clocks jump at midnight; UTC
+/// midnight for a date the time zone cannot place. `None` where that is no time a [`Timestamp`] holds (the epoch).
+pub(crate) fn start(day: Day) -> Option<Timestamp> {
+    let d = date(day)?;
     filemar_fs::listing::local_day_start(d)
-        .map_or_else(|| d.and_hms_opt(0, 0, 0).map_or(0, |t| t.and_utc().timestamp()), Timestamp::unix)
+        .or_else(|| Timestamp::from_unix(d.and_hms_opt(0, 0, 0)?.and_utc().timestamp()))
+}
+
+/// The times of the local days `first..=last`. A bound that is no [`Timestamp`] ([`start`]) is left open.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct DaySpan {
+    from: Option<Timestamp>,
+    to: Option<Timestamp>,
+}
+
+impl DaySpan {
+    pub(crate) fn new(first: Day, last: Day) -> DaySpan {
+        DaySpan { from: start(first), to: start(last + 1) }
+    }
+
+    /// Whether `t` is known and lies in the span.
+    pub(crate) fn contains(self, t: Option<Timestamp>) -> bool {
+        t.is_some_and(|t| self.from.is_none_or(|from| from <= t) && self.to.is_none_or(|to| t < to))
+    }
 }
 
 /// The weekday of `day`, Monday 0 to Sunday 6 (day 1, 1 January of year 1, was a Monday).
@@ -106,8 +124,8 @@ impl DayCache {
     /// Quarter hours kept at most (about 6 MB); the cache starts over beyond.
     const MAX: usize = 1 << 18;
 
-    pub(super) fn day(&mut self, t: i64) -> Option<Day> {
-        let q = t.div_euclid(Self::QUARTER);
+    pub(super) fn day(&mut self, t: Timestamp) -> Option<Day> {
+        let q = t.unix().div_euclid(Self::QUARTER);
         if let Some((last, day)) = self.last
             && last == q
         {
@@ -116,7 +134,7 @@ impl DayCache {
         let day = match self.quarters.get(&q) {
             Some(&day) => day,
             None => {
-                let day = of_time(q * Self::QUARTER)?;
+                let day = of_time(t)?;
                 if self.quarters.len() >= Self::MAX {
                     self.quarters.clear();
                 }

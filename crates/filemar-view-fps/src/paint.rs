@@ -204,8 +204,7 @@ impl FpsCanvas {
         self.doors = doors;
         let mut sprites = std::mem::take(&mut self.sprites);
         sprites.clear();
-        let today =
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+        let today = Timestamp::now();
         let mut animating = false;
         for s in level.room.spots() {
             let it = vcx.core.listing().item(s.item);
@@ -219,11 +218,10 @@ impl FpsCanvas {
             if it.is_hidden() {
                 look |= render::HIDDEN;
             }
-            let age = today - it.modified.map_or(0, Timestamp::unix);
-            if (0..tf::RECENT_SECS).contains(&age) {
-                look |= render::RECENT;
-            } else if age > tf::OLD_SECS {
-                look |= render::OLD;
+            match it.modified.and_then(|m| today.since(m)) {
+                Some(age) if age < tf::RECENT => look |= render::RECENT,
+                Some(age) if age > tf::OLD => look |= render::OLD,
+                _ => {}
             }
             let grow = if reduce { 1.0 } else { watch.live.spawn_scale(&vcx.read(), s.item, now) };
             animating |= grow < 1.0;

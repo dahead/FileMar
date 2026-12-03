@@ -4,9 +4,10 @@
 
 use super::Task;
 use super::look::Icon;
+use filemar_fs::time::Timestamp;
 use filemar_i18n::t;
 use std::collections::VecDeque;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 /// Finished operations kept for the jobs view.
 pub(crate) const MAX_HISTORY: usize = 200;
@@ -33,8 +34,8 @@ pub(crate) struct JobRecord {
     /// Where it worked (the tooltip).
     pub(crate) detail: String,
     pub(crate) ending: Ending,
-    /// When it ended (Unix seconds).
-    pub(crate) ended: i64,
+    /// When it ended.
+    pub(crate) ended: Timestamp,
     pub(crate) took: Duration,
     pub(crate) bytes: u64,
     /// Its errors as "path: message" lines.
@@ -80,11 +81,10 @@ impl JobRecord {
     }
 }
 
-/// The wall-clock time (Unix seconds) of the instant `at`.
-fn ended_at(at: Instant, now: Instant) -> i64 {
-    let ago = now.saturating_duration_since(at);
-    let wall = SystemTime::now().checked_sub(ago).unwrap_or(UNIX_EPOCH);
-    wall.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+/// The wall-clock time of the instant `at`.
+fn ended_at(at: Instant, now: Instant) -> Timestamp {
+    let wall = Timestamp::now();
+    wall.checked_sub(now.saturating_duration_since(at)).unwrap_or(wall)
 }
 
 /// The finished operations the jobs view lists, newest first.

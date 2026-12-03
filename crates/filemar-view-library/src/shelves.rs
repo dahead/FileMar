@@ -37,7 +37,8 @@ pub(crate) struct ReadShelf {
     shown: Vec<ItemIx>,
     hidden: bool,
     colors: Vec<Option<Rgb>>,
-    colors_version: u64,
+    /// The folder colors' version `colors` were worked out for; `None`: not yet, or to be worked out again.
+    colors_version: Option<u64>,
     stale: bool,
     seen: u64,
     /// The reading of it again while it stays shown (counted in `running` like [`ShelfState::Reading`]).
@@ -191,10 +192,10 @@ impl Shelves {
                 let listing = &r.shelf.listing;
                 r.shown.clear();
                 r.shown.extend(r.shelf.order.iter().copied().filter(|&i| hidden || !listing.item(i).is_hidden()));
-                r.colors_version = u64::MAX;
+                r.colors_version = None;
             }
-            if r.colors_version != colors.version() {
-                r.colors_version = colors.version();
+            if r.colors_version != Some(colors.version()) {
+                r.colors_version = Some(colors.version());
                 let folder = root.join(name);
                 let listing = &r.shelf.listing;
                 r.colors.clear();
@@ -304,7 +305,7 @@ impl Shelves {
                     shown,
                     hidden,
                     colors,
-                    colors_version: u64::MAX,
+                    colors_version: None,
                     // Read with a sort order changed meanwhile: shown, and read again in the new one.
                     stale: sort != vcx.core.shown().sort(),
                     seen,

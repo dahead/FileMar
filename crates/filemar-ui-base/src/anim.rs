@@ -11,7 +11,7 @@ use gpui::{
 use std::cell::RefCell;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Seconds since the first call (the animation clock of every window).
 pub fn now() -> f64 {
@@ -20,9 +20,10 @@ pub fn now() -> f64 {
     START.get_or_init(Instant::now).elapsed().as_secs_f64()
 }
 
-/// The duration of a functional animation, or zero with "Reduce motion: On".
-pub fn duration(base: f32, settings: &Settings) -> f32 {
-    if settings.appearance.reduce_motion == ReduceMotion::On { 0.0 } else { base }
+/// The duration of a functional animation in seconds of the animation clock ([`now`]), or zero with "Reduce
+/// motion: On".
+pub fn duration(base: Duration, settings: &Settings) -> f32 {
+    if settings.appearance.reduce_motion == ReduceMotion::On { 0.0 } else { base.as_secs_f32() }
 }
 
 /// Whether the windows render on a software adapter (WARP, llvmpipe): read once from the first window's GPU.
@@ -172,20 +173,20 @@ impl Anim {
 /// The phase an indicator stands still at with "Reduce motion: On" (the busy bar's segment in the middle).
 const STILL: f32 = 0.5;
 
-/// The phase (0…1) of an indicator that repeats every `period` seconds, at time `now`; `None` when it stands
-/// still ("Reduce motion: On").
-pub fn phase(now: f64, period: f32, settings: &Settings) -> Option<f32> {
-    if settings.appearance.reduce_motion == ReduceMotion::On || period <= 0.0 {
+/// The phase (0…1) of an indicator that repeats every `period`, at time `now`; `None` when it stands still
+/// ("Reduce motion: On").
+pub fn phase(now: f64, period: Duration, settings: &Settings) -> Option<f32> {
+    if settings.appearance.reduce_motion == ReduceMotion::On || period.is_zero() {
         return None;
     }
-    Some((now / f64::from(period)).fract() as f32)
+    Some((now / period.as_secs_f64()).fract() as f32)
 }
 
-/// `element` shaped by `animator` with the phase (0…1) of a loop of `period` seconds; asks for frames only while it
-/// is painted.
+/// `element` shaped by `animator` with the phase (0…1) of a loop of `period`; asks for frames only while it is
+/// painted.
 pub fn looping<E: IntoElement + 'static>(
     element: E,
-    period: f32,
+    period: Duration,
     animator: impl FnOnce(E, f32) -> E + 'static,
 ) -> Looping<E> {
     Looping { element: Some(element), period, animator: Some(Box::new(animator)) }
@@ -193,7 +194,7 @@ pub fn looping<E: IntoElement + 'static>(
 
 pub struct Looping<E> {
     element: Option<E>,
-    period: f32,
+    period: Duration,
     animator: Option<Box<dyn FnOnce(E, f32) -> E>>,
 }
 

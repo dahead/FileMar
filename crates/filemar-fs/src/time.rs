@@ -53,6 +53,11 @@ impl Timestamp {
         u64::try_from(secs).ok().map(Duration::from_secs)
     }
 
+    /// How long ago `self` lies as of `now`; zero for a time after `now`.
+    pub fn age(self, now: Timestamp) -> Duration {
+        now.since(self).unwrap_or_default()
+    }
+
     /// The time `d` before `self`; `None` when it cannot be represented.
     pub fn checked_sub(self, d: Duration) -> Option<Timestamp> {
         let secs = i64::try_from(d.as_secs()).ok()?;

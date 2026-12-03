@@ -27,7 +27,7 @@ pub(super) struct Dir {
 pub(super) struct Facts {
     pub(super) size: Option<u64>,
     pub(super) exact: bool,
-    pub(super) modified: i64,
+    pub(super) modified: Option<Timestamp>,
 }
 
 struct Measure {
@@ -52,13 +52,13 @@ pub(super) struct Ctx<'a, E: ?Sized> {
     tree: Option<&'a Tree>,
     /// Scan node of each of the shown folder's subfolders (by name).
     tops: HashMap<&'a str, u32>,
-    /// Now, seconds since the Unix epoch (for the patina).
-    now: i64,
+    /// Now (for the patina).
+    now: Timestamp,
 }
 
 /// The landscape of the shown items `entries`, with the subfolder scan `tree` where it is ready, aged as of
-/// `now` (seconds since the Unix epoch).
-pub(crate) fn build<E: RootEntries + ?Sized>(entries: &E, tree: Option<&Tree>, now: i64) -> Scene {
+/// `now`.
+pub(crate) fn build<E: RootEntries + ?Sized>(entries: &E, tree: Option<&Tree>, now: Timestamp) -> Scene {
     let ctx = Ctx::new(entries, tree, now);
     let root = Dir { owner: Owner::Root, node: None };
     let m = ctx.measure(root);
@@ -164,19 +164,19 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
         self.tree
     }
 
-    /// Now, seconds since the Unix epoch (for the patina).
-    pub(super) fn now(&self) -> i64 {
+    /// Now (for the patina).
+    pub(super) fn now(&self) -> Timestamp {
         self.now
     }
 
-    pub(super) fn new(entries: &'a E, tree: Option<&'a Tree>, now: i64) -> Self {
+    pub(super) fn new(entries: &'a E, tree: Option<&'a Tree>, now: Timestamp) -> Self {
         let tops = tree.map_or_else(HashMap::new, |t| (0..t.tops()).map(|n| (t.name(n), n)).collect());
         let root_files = (0..entries.count()).filter(|&row| !entries.is_folder(row)).count();
         Ctx { entries, root_files, tree, tops, now }
     }
 
     /// Calls `f` with each file of `dir` placed on its platform: owner, size, last write time, class, flags.
-    pub(super) fn files(&self, dir: Dir, mut f: impl FnMut(Owner, u64, i64, FileClass, u8)) {
+    pub(super) fn files(&self, dir: Dir, mut f: impl FnMut(Owner, u64, Option<Timestamp>, FileClass, u8)) {
         match (dir.owner, dir.node, self.tree) {
             (Owner::Root, _, _) => {
                 let rows = (0..self.entries.count()).filter(|&row| !self.entries.is_folder(row)).take(MAX_ROOT_FILES);
@@ -190,7 +190,7 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
                 for c in n.first..n.first + n.files {
                     let child = &t.nodes()[c as usize];
                     if let NodeKind::File(class) = child.kind {
-                        f(Owner::Node(c), child.size, child.modified.map_or(0, Timestamp::unix), class, child.flags);
+                        f(Owner::Node(c), child.size, child.modified, class, child.flags);
                     }
                 }
             }
@@ -215,7 +215,7 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
             |n: u32| self.tree.map(|t| &t.nodes()[n as usize]).filter(|n| n.kind != NodeKind::Folder { read: false });
         match dir.owner {
             Owner::Root => {
-                let mut facts = Facts { size: Some(0), exact: true, modified: 0 };
+                let mut facts = Facts { size: Some(0), exact: true, modified: None };
                 let mut size = 0u64;
                 for row in 0..self.entries.count() {
                     let e = self.entries.entry(row);
@@ -228,7 +228,7 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
                         Some(n) => {
                             size += n.size;
                             facts.exact &= n.complete;
-                            facts.modified = facts.modified.max(n.modified.map_or(0, Timestamp::unix));
+                            facts.modified = facts.modified.max(n.modified);
                         }
                         None => facts.exact = false,
                     }
@@ -239,7 +239,7 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
             Owner::Row(row) => {
                 let e = self.entries.entry(row as usize);
                 let node = dir.node.and_then(scanned);
-                let modified = e.modified.max(node.and_then(|n| n.modified).map_or(0, Timestamp::unix));
+                let modified = e.modified.max(node.and_then(|n| n.modified));
                 match node {
                     _ if e.size > 0 => Facts { size: Some(e.size), exact: true, modified },
                     Some(n) => Facts { size: Some(n.size), exact: n.complete, modified },
@@ -247,7 +247,7 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
                 }
             }
             Owner::Node(n) => {
-                let modified = self.tree.and_then(|t| t.nodes()[n as usize].modified).map_or(0, Timestamp::unix);
+                let modified = self.tree.and_then(|t| t.nodes()[n as usize].modified);
                 match scanned(n) {
                     Some(node) => Facts { size: Some(node.size), exact: node.complete, modified },
                     None => Facts { size: None, exact: false, modified },

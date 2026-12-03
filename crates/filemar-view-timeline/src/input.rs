@@ -123,12 +123,12 @@ impl Timeline {
                     vcx.core.sel_mut().select_only(item);
                 }
             }
-            Some(Hit::Label(from, to)) => {
+            Some(Hit::Label(span)) => {
                 if !press.command {
                     vcx.core.sel_mut().clear();
                 }
                 let Some(order) = self.order(&vcx.read()) else { return };
-                let range = self.sky.between(from, to);
+                let range = self.sky.between(span);
                 for pos in range.clone() {
                     vcx.core.sel_mut().set(order.by_pos[pos], true);
                 }

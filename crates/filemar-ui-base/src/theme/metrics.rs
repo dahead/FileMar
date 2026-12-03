@@ -1,6 +1,8 @@
 //! Every size, radius and duration of the UI in one place (Windows 11 / Fluent proportions, logical points).
 //! Widgets read these constants instead of using numbers of their own.
 
+use std::time::Duration;
+
 /// Title bar with the tabs.
 pub const TITLE_BAR_HEIGHT: f32 = 40.0;
 /// Width of one caption button (minimize, maximize, close) – Windows 11 uses 46.
@@ -38,25 +40,25 @@ pub const FONT_MAP_TITLE: f32 = 19.0;
 pub const FONT_HEADING: f32 = 20.0;
 pub const FONT_MONO: f32 = 13.0;
 
-/// A submenu opens (or closes for another entry) once the pointer rests this long (seconds, Windows' default), so a
-/// diagonal move towards a submenu's entries does not close it.
-pub const MENU_HOVER_DELAY: f32 = 0.4;
-/// Holding the back or forward button this long (seconds) opens its history menu, like the browsers.
-pub const LONG_PRESS: f32 = 0.5;
+/// A submenu opens (or closes for another entry) once the pointer rests this long (Windows' default), so a diagonal
+/// move towards a submenu's entries does not close it.
+pub const MENU_HOVER_DELAY: Duration = Duration::from_millis(400);
+/// Holding the back or forward button this long opens its history menu, like the browsers.
+pub const LONG_PRESS: Duration = Duration::from_millis(500);
 
-// Durations of the functional animations (seconds, ease-out), `filemar-ui` §4.
+// Durations of the functional animations (ease-out), `filemar-ui` §4.
 /// Hover/press fades.
-pub const MOTION_FAST: f32 = 0.083;
+pub const MOTION_FAST: Duration = Duration::from_millis(83);
 /// Small moves: tabs sliding aside, items gliding into place.
-pub const MOTION_MOVE: f32 = 0.15;
+pub const MOTION_MOVE: Duration = Duration::from_millis(150);
 /// Collapse/expand (tab groups).
-pub const MOTION_COLLAPSE: f32 = 0.2;
+pub const MOTION_COLLAPSE: Duration = Duration::from_millis(200);
 /// One turn of a spinner (search, preview loading).
-pub const SPINNER_PERIOD: f32 = 0.9;
+pub const SPINNER_PERIOD: Duration = Duration::from_millis(900);
 /// One pass of the busy bar's segment (work of unknown length).
-pub const BUSY_PERIOD: f32 = 1.2;
+pub const BUSY_PERIOD: Duration = Duration::from_millis(1200);
 /// Frame interval of animations on software rendering without a GPU (20 frames/s).
-pub const LOW_FRAME_RATE_INTERVAL: std::time::Duration = std::time::Duration::from_millis(50);
+pub const LOW_FRAME_RATE_INTERVAL: Duration = Duration::from_millis(50);
 
 // ---- File list (phase 5)
 /// Row of the details view (Windows 11 Explorer: 28–32).
@@ -97,8 +99,8 @@ pub const GRID_GAP: f32 = 4.0;
 pub const LIST_MARGIN: f32 = 4.0;
 /// Rubber band near the list edge: scroll speed in points per second at the edge.
 pub const AUTOSCROLL_SPEED: f32 = 900.0;
-/// Type-ahead: typing after this pause (seconds) starts a new search.
-pub const TYPE_AHEAD_RESET: f64 = 1.0;
+/// Type-ahead: typing after this pause starts a new search.
+pub const TYPE_AHEAD_RESET: Duration = Duration::from_secs(1);
 /// Hidden items are drawn with this opacity.
 pub const HIDDEN_OPACITY: f32 = 0.6;
 
@@ -165,7 +167,7 @@ pub const OPS_STACK_FROM: usize = 3;
 /// The folded-out single cards scroll beyond this share of the window's height.
 pub const OPS_STACK_MAX_SHARE: f32 = 0.5;
 /// A finished card without errors goes away this long after its operation ended (like a toast).
-pub const OPS_DONE_SHOWN: std::time::Duration = std::time::Duration::from_secs(5);
+pub const OPS_DONE_SHOWN: Duration = Duration::from_secs(5);
 /// The expanded error list of one operation scrolls beyond this height.
 pub const OPS_ERRORS_HEIGHT: f32 = 160.0;
 /// Progress bar of the file operations in the status bar.
@@ -214,7 +216,7 @@ pub const SHELF_BADGE: f32 = 16.0;
 pub const SHELF_BADGE_FONT: f32 = 10.0;
 pub const SHELF_ZONE_WIDTH: f32 = 220.0;
 pub const SHELF_ZONE_HEIGHT: f32 = 56.0;
-pub const SHELF_FLIGHT: f32 = 0.42;
+pub const SHELF_FLIGHT: Duration = Duration::from_millis(420);
 /// The flying items shrink to this share of their size on the way into the shelf.
 pub const SHELF_FLIGHT_END_SCALE: f32 = 0.55;
 /// Text previews read at most this many bytes.

@@ -4,7 +4,7 @@
 
 use super::Hit;
 use super::Timeline;
-use crate::model::{self, TimeUnit};
+use crate::model::{self, TimeSpan, TimeUnit};
 use crate::theme::{self as tm, SkyColors};
 use filemar_ui_base::format;
 use filemar_ui_base::geom::{Rect, v2};
@@ -14,21 +14,22 @@ use filemar_view::view_cx::ViewMut;
 /// The summary last made: the range and the build of the towers it is for, its date and the rest (count, size).
 #[derive(Default)]
 pub(super) struct PlaqueCache {
-    key: Option<(i64, i64, u64)>,
+    key: Option<(TimeSpan, u64)>,
     date: String,
     rest: String,
 }
 
 impl Timeline {
-    /// Makes the summary of the items in `from..to` (a tower's unit, or the coarser unit's for a group label).
-    fn summary(&mut self, vcx: &mut ViewMut<'_>, from: i64, to: i64) {
-        let key = (from, to, self.towers.placed);
+    /// Makes the summary of the items in `span` (a tower's unit, or the coarser unit's for a group label).
+    fn summary(&mut self, vcx: &mut ViewMut<'_>, span: TimeSpan) {
+        let key = (span, self.towers.placed);
         if self.plaque.key == Some(key) {
             return;
         }
         let unit = self.scale.unit;
-        let shown = if model::next_unit(from, unit) == to { unit } else { unit.coarser().unwrap_or(unit) };
-        let range = self.sky.between(from, to);
+        let from = span.start;
+        let shown = if model::unit_span(from, unit) == span { unit } else { unit.coarser().unwrap_or(unit) };
+        let range = self.sky.between(span);
         let count = range.len();
         let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
         let bytes: u64 =
@@ -66,7 +67,7 @@ impl Timeline {
         let f = self.frame;
         let small = pt.line_height(Size::Small);
         // The range, and where the plaque stands: the hovered label's place, or the tower's label row.
-        let (from, to, hot) = match self.hover.hovered() {
+        let (span, hot) = match self.hover.hovered() {
             Some(Hit::Segment(pos) | Hit::Cut { pos, .. }) => {
                 let Some(i) = self.sky.tower_of(pos) else { return };
                 let tower = self.sky.towers()[i];
@@ -78,15 +79,15 @@ impl Timeline {
                     let y = f.axis + tm::LABEL_OFFSET;
                     Rect::from_min_max(v2(along - 0.5, y), v2(along + 0.5, y + small))
                 };
-                (tower.start, model::next_unit(tower.start, self.scale.unit), (hot, false))
+                (model::unit_span(tower.start, self.scale.unit), (hot, false))
             }
-            Some(Hit::Label(from, to)) => {
-                let Some(&(hot, ..)) = self.axis.labels.iter().find(|l| l.1 == from && l.2 == to) else { return };
-                (from, to, (hot, model::next_unit(from, self.scale.unit) != to))
+            Some(Hit::Label(span)) => {
+                let Some(&(hot, _)) = self.axis.labels.iter().find(|l| l.1 == span) else { return };
+                (span, (hot, model::unit_span(span.start, self.scale.unit) != span))
             }
             Some(Hit::Gap(_)) | None => return,
         };
-        self.summary(vcx, from, to);
+        self.summary(vcx, span);
         let (hot, coarse) = hot;
         let plaque = &self.plaque;
         let date = pt.shape(&plaque.date, Size::Small, c.label_major);

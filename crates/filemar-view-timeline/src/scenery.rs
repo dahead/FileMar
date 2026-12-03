@@ -6,6 +6,7 @@
 
 use super::{Frame, Timeline, fx};
 use crate::theme::{self as tm, SkyColors};
+use filemar_fs::time::Timestamp;
 use filemar_ui_base::geom::Rect;
 use filemar_ui_base::text::{Painter, faded};
 use filemar_ui_base::theme::mix;
@@ -16,6 +17,7 @@ use gpui::Rgba;
 /// towers and one minute.
 #[derive(Default)]
 pub(super) struct Recent {
+    /// The build of the towers and the minute since the epoch they were found for.
     key: Option<(u64, i64)>,
     by_pos: Vec<bool>,
     towers: Vec<bool>,
@@ -60,20 +62,19 @@ impl Timeline {
     /// Finds the lit windows (files changed within [`tm::RECENT`]) when the towers were built anew or a minute
     /// passed.
     pub(super) fn recent(&mut self, vcx: &mut ViewMut<'_>) {
-        // Unix seconds without the time zone's work: only the distance to the files' times counts.
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-        let key = (self.towers.placed, now.div_euclid(60));
+        // Without the time zone's work: only the distance to the files' times counts.
+        let now = Timestamp::now();
+        let key = (self.towers.placed, now.unix().div_euclid(60));
         if self.scenery.recent.key == Some(key) {
             return;
         }
-        let since = now - tm::RECENT;
         let mut r = std::mem::take(&mut self.scenery.recent);
         r.key = Some(key);
         r.by_pos.clear();
         let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
         r.by_pos.extend(by_pos.iter().map(|&i| {
             let it = vcx.core.listing().item(i);
-            !it.is_dir() && it.modified.is_some_and(|m| m.unix() >= since)
+            !it.is_dir() && it.modified.is_some_and(|m| m.age(now) <= tm::RECENT)
         }));
         r.towers.clear();
         r.towers.extend(self.sky.towers().iter().map(|t| r.by_pos[t.positions()].contains(&true)));

@@ -34,7 +34,7 @@ impl Steering {
         &mut self,
         vcx: &mut ViewMut<'_>,
         (x, y, angle): (f32, f32, f32),
-        duration: f32,
+        duration: std::time::Duration,
         then: Then,
         cx: &mut App,
     ) {

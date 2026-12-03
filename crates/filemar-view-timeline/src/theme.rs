@@ -5,6 +5,7 @@
 
 use filemar_ui_base::theme::{Palette, mix};
 use gpui::{Rgba, hsla};
+use std::time::Duration;
 
 /// Distance between two towers along the axis where nothing else decides it, and the range the wheel zooms it in
 /// (beyond it the next finer or coarser unit takes over).
@@ -54,7 +55,7 @@ pub(crate) const LABEL_OFFSET: f32 = 8.0;
 pub(crate) const MARGIN: f32 = 10.0;
 /// Zoom factor of one wheel notch or one Ctrl+Plus step, and the duration of its animation.
 pub(crate) const ZOOM_STEP: f32 = 1.18;
-pub(crate) const ZOOM_DURATION: f32 = 0.12;
+pub(crate) const ZOOM_DURATION: Duration = Duration::from_millis(120);
 /// The time travel when a folder, a unit or the view comes in: the flash, the light streaks and the towers growing out of the horizon (each later the farther it stands from where the travel lands).
 pub(crate) const FLASH: f32 = 0.34;
 pub(crate) const STREAKS: f32 = 0.45;
@@ -65,7 +66,7 @@ pub(crate) const TRAVEL: f32 = GROW + GROW_STAGGER;
 /// Light streaks of the travel at most.
 pub(crate) const STREAK_COUNT: usize = 48;
 /// A hovered tower's glow fades in.
-pub(crate) const GLOW: f32 = 0.12;
+pub(crate) const GLOW: Duration = Duration::from_millis(120);
 /// Pointer movement (pixels) after which a press drags instead of clicking.
 pub(crate) const DRAG_THRESHOLD: f32 = 4.0;
 /// Width of the rename field next to a segment.
@@ -106,11 +107,11 @@ pub(crate) const LIVE_DROP_HINT: f64 = 5.0;
 /// and go.
 pub(crate) const SPOT_LIGHT: f32 = 0.45;
 pub(crate) const SPOT_DIM: f32 = 0.62;
-pub(crate) const SPOT_FADE: f32 = 0.2;
+pub(crate) const SPOT_FADE: Duration = Duration::from_millis(200);
 
-/// Lit windows: a file changed within this many seconds gets a warm window in its segment, as wide as this share of
-/// the tower (between the least and the most width), and in a dark theme a faint halo of this width around it.
-pub(crate) const RECENT: i64 = 86_400;
+/// Lit windows: a file changed within this time gets a warm window in its segment, as wide as this share of the
+/// tower (between the least and the most width), and in a dark theme a faint halo of this width around it.
+pub(crate) const RECENT: Duration = Duration::from_secs(86_400);
 pub(crate) const WINDOW_SHARE: f32 = 0.34;
 pub(crate) const WINDOW_MIN: f32 = 1.5;
 pub(crate) const WINDOW_MAX: f32 = 7.0;
@@ -122,7 +123,7 @@ pub(crate) const GAP_HOT: f32 = 7.0;
 /// The camera glide: a jump along the axis farther than this share of the view glides (seconds), with light
 /// streaks this strong (the time travel's are 1).
 pub(crate) const GLIDE_FAR: f32 = 0.6;
-pub(crate) const GLIDE: f32 = 0.42;
+pub(crate) const GLIDE: Duration = Duration::from_millis(420);
 pub(crate) const GLIDE_STREAKS: f32 = 0.5;
 
 /// The sky by age: the dawn glow on the newest side reaches this share of the sky up from the horizon, the sky is

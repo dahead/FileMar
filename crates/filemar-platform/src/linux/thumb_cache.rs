@@ -2,8 +2,10 @@
 //! cache and by the thumbnailers that fill it.
 
 use super::xdg;
+use filemar_fs::time::Timestamp;
 use md5::{Digest, Md5};
 use std::path::Path;
+use std::time::SystemTime;
 
 /// The cache file name of `path`'s thumbnail: the MD5 of its file URI.
 pub(crate) fn cache_name(path: &Path) -> String {
@@ -14,8 +16,12 @@ pub(crate) fn cache_name(path: &Path) -> String {
 
 /// The file's modification time in whole seconds, as `Thumb::MTime` stores it.
 pub(crate) fn mtime_secs(path: &Path) -> Option<u64> {
-    let time = std::fs::metadata(path).and_then(|m| m.modified()).ok()?;
-    Some(time.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs())
+    mtime_stamp(std::fs::metadata(path).and_then(|m| m.modified()).ok()?)
+}
+
+/// `time` in whole seconds since the epoch, as `Thumb::MTime` stores it; `None` before the epoch.
+pub(crate) fn mtime_stamp(time: SystemTime) -> Option<u64> {
+    u64::try_from(Timestamp::from_system(time)?.unix()).ok()
 }
 
 /// The `Thumb::MTime` a cached thumbnail (or failure entry) was made for, from its PNG text chunks before the

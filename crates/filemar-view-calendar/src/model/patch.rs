@@ -6,7 +6,7 @@
 //! know).
 
 use super::scan::KEEP;
-use super::table::{Builder, Table};
+use super::table::{Builder, Dates, Table};
 use filemar_fs::listing::ATTR_DIRECTORY;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
@@ -19,7 +19,7 @@ const GONE: u32 = u32::MAX;
 /// `None` where `old` or a new subfolder's table did not keep every file: the caller walks it all again.
 pub(crate) fn patch_root<'a>(
     old: &Table,
-    items: impl Iterator<Item = (&'a OsStr, u64, u32, [i64; 3])>,
+    items: impl Iterator<Item = (&'a OsStr, u64, u32, Dates)>,
     scan_new: &mut dyn FnMut(&OsStr, u32) -> Option<Table>,
 ) -> Option<Table> {
     if !old.complete() {

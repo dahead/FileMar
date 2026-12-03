@@ -37,6 +37,7 @@ const LAST_YEAR: i32 = 2200;
 /// binary search per item instead of a time zone conversion.
 pub(crate) struct Signer {
     key: SortKey,
+    /// The start of each year from [`FIRST_YEAR`] on, in Unix seconds (the search key of [`Timestamp::unix`]).
     years: Vec<i64>,
 }
 
@@ -56,8 +57,8 @@ impl Signer {
     }
 
     fn year(&self, t: Option<Timestamp>) -> Sign {
-        let t = t.map_or(0, Timestamp::unix);
-        match self.years.partition_point(|&s| s <= t) {
+        let Some(t) = t else { return Sign::NoDate };
+        match self.years.partition_point(|&s| s <= t.unix()) {
             0 => Sign::NoDate,
             k => Sign::Year(FIRST_YEAR + k as i32 - 1),
         }

@@ -2,6 +2,7 @@
 //! are its art (the `art` module); what is here is how fast it moves and how the crisp overlays on top look.
 
 use gpui::Rgba;
+use std::time::Duration;
 
 /// Walking speed (cells per second), the factor Shift runs with, and turning with keys (radians per second).
 pub(crate) const WALK_SPEED: f32 = 4.5;
@@ -33,16 +34,20 @@ pub(crate) const AREA_RADIUS: f32 = 2.5;
 /// Light: full brightness near the player, falling off to `SHADE_MIN` at `LIGHT_RANGE` cells, in `SHADE_LEVELS`
 /// steps like a limited palette.
 pub(crate) const LIGHT_RANGE: f32 = 16.0;
-/// The light's reach in a room times the factor of its newest item's age (seconds): changed within the first age,
-/// within the second, or older.
-pub(crate) const LIGHT_AGE: [(i64, f32); 3] = [(7 * 24 * 3600, 1.3), (365 * 24 * 3600, 1.0), (0, 0.7)];
+/// The light's reach in a room times the factor of its newest item's age: changed within the first age, within the
+/// second, or older.
+pub(crate) const LIGHT_AGE: [(Duration, f32); 3] = [(days(7), 1.3), (days(365), 1.0), (Duration::ZERO, 0.7)];
 pub(crate) const SHADE_MIN: f32 = 0.3;
 pub(crate) const SHADE_LEVELS: f32 = 16.0;
 /// Walls facing north or south are a little darker, so corners read.
 pub(crate) const SIDE_SHADE: f32 = 0.8;
-/// Files changed within this many seconds glow; files untouched for longer than the second look worn.
-pub(crate) const RECENT_SECS: i64 = 24 * 3600;
-pub(crate) const OLD_SECS: i64 = 2 * 365 * 24 * 3600;
+/// Files changed within this time glow; files untouched for longer than the second look worn.
+pub(crate) const RECENT: Duration = days(1);
+pub(crate) const OLD: Duration = days(2 * 365);
+
+const fn days(n: u64) -> Duration {
+    Duration::from_secs(n * 24 * 3600)
+}
 /// File sprites: height at the smallest and at the largest size (fraction of a wall), and the size (bytes, log 10)
 /// that reaches the largest.
 pub(crate) const SPRITE_MIN: f32 = 0.3;
@@ -56,10 +61,11 @@ pub(crate) const DOOR_FULL: f32 = 1000.0;
 pub(crate) const BOB_HEIGHT: f32 = 0.012;
 pub(crate) const BOB_RATE: f32 = 2.2;
 
-/// Durations (seconds): walking into a door, walking out to the parent folder, a new file appearing, a removed
-/// file fading, the weapon's flash, the beam on its way, a message staying.
-pub(crate) const ENTER: f32 = 0.22;
-pub(crate) const LEAVE: f32 = 0.32;
+/// Durations: walking into a door, walking out to the parent folder.
+pub(crate) const ENTER: Duration = Duration::from_millis(220);
+pub(crate) const LEAVE: Duration = Duration::from_millis(320);
+/// Durations (seconds): a new file appearing, a removed file fading, the weapon's flash, the beam on its way, a
+/// message staying.
 pub(crate) const SPAWN: f32 = 0.3;
 pub(crate) const FADE: f32 = 0.4;
 pub(crate) const FLASH: f32 = 0.12;

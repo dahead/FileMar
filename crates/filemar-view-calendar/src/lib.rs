@@ -21,7 +21,7 @@ mod scan;
 mod theme;
 
 use crate::model::Day;
-use crate::model::{DateKind, Table};
+use crate::model::{DateKind, DaySpan, Table};
 use filemar_core::settings::ModeId;
 use filemar_ui_base::geom::Rect;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
@@ -179,7 +179,7 @@ impl Calendar {
         let files = self.days.begin(key);
         match source {
             Some(t) => {
-                t.files_in(self.kind, model::day_start(range.0), model::day_start(range.1 + 1), files);
+                t.files_in(self.kind, DaySpan::new(range.0, range.1), files);
                 self.picked.repick(&t, self.days.files());
             }
             None if !self.slot.job().range_for(key) => self.scan_range(vcx, key),

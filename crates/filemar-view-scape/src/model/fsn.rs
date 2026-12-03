@@ -13,6 +13,7 @@ use super::scene::{
     BLOCK, Block, CELL, Group, LINK_Y, Look, MARGIN, MIN_PLATFORM, Member, Owner, RootEntries, Scene, Stub,
     file_height, patina,
 };
+use filemar_fs::time::Timestamp;
 use filemar_fs::tree::Tree;
 use filemar_fs::tree::{Limits, Node, NodeKind};
 use std::collections::HashSet;
@@ -61,12 +62,12 @@ struct Measure {
     pruned: bool,
 }
 
-/// The FSN view of the shown items `entries` with the scan `tree`, aged as of `now` (seconds since the Unix
-/// epoch), without the subfolders of the folders in `pruned`.
+/// The FSN view of the shown items `entries` with the scan `tree`, aged as of `now`, without the subfolders of the
+/// folders in `pruned`.
 pub(crate) fn build<E: RootEntries + ?Sized>(
     entries: &E,
     tree: Option<&Tree>,
-    now: i64,
+    now: Timestamp,
     pruned: &HashSet<Owner>,
 ) -> Scene {
     let ctx = Ctx::new(entries, tree, now);

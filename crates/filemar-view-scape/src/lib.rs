@@ -55,6 +55,7 @@ use crate::model::Scene;
 use crate::model::{Camera, Flight, Travel};
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::time::Timestamp;
 use filemar_fs::tree::Tree;
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_view::built::Built;
@@ -172,6 +173,7 @@ struct ScapeCanvas {
     visible: Vec<(u32, f32)>,
     labels: Vec<(u32, f32)>,
     cones: Vec<(u32, f32)>,
+    /// The light of the hour and the minute since the epoch it was worked out for.
     daylight: Option<(i64, crate::model::Daylight)>,
 }
 
@@ -237,11 +239,6 @@ fn is_landscape(vcx: &ViewRead<'_>) -> bool {
     matches!(vcx.core.mode(), LANDSCAPE | FSN)
 }
 
-/// Now, seconds since the Unix epoch.
-fn unix_now() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
-}
-
 impl ScapeCanvas {
     /// The projection of `camera` onto the view's area.
     fn projector(&self, camera: &Camera) -> Projector {
@@ -251,12 +248,13 @@ impl ScapeCanvas {
 
     /// The light of the hour now (worked out once a minute).
     fn daylight(&mut self) -> crate::model::Daylight {
-        let now = unix_now();
+        let now = Timestamp::now();
+        let minute = now.unix() / 60;
         match self.daylight {
-            Some((minute, day)) if minute == now / 60 => day,
+            Some((at, day)) if at == minute => day,
             _ => {
                 let day = model::daylight(model::local_hour(now));
-                self.daylight = Some((now / 60, day));
+                self.daylight = Some((minute, day));
                 day
             }
         }

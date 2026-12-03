@@ -2,6 +2,7 @@
 //! art (the `art` module); what is here is how the camera moves and how the crisp text on top looks.
 
 use gpui::Rgba;
+use std::time::Duration;
 
 /// The camera: how far it looks ahead in the walking direction (tiles), and how fast it follows sideways and up or
 /// down (per second; higher is quicker).
@@ -18,9 +19,9 @@ pub(crate) const PARALLAX_NEAR: f32 = 0.5;
 pub(crate) const STEP_MAX: f32 = 0.05;
 /// Folders at least this deep below their drive look underground.
 pub(crate) const UNDERGROUND: usize = 4;
-/// Files changed within this many seconds sparkle; files untouched for longer than the second look weathered.
-pub(crate) const RECENT_SECS: i64 = 24 * 3600;
-pub(crate) const OLD_SECS: i64 = 2 * 365 * 24 * 3600;
+/// Files changed within this time sparkle; files untouched for longer than the second look weathered.
+pub(crate) const RECENT: Duration = Duration::from_secs(24 * 3600);
+pub(crate) const OLD: Duration = Duration::from_secs(2 * 365 * 24 * 3600);
 /// How many times the cleanup mode's 16-pixel critters are drawn (the files' own sprites are 32 pixels, the same
 /// for every file: the pedestal shows the size), and how far behind a stack's front file its other files show
 /// (pixels).

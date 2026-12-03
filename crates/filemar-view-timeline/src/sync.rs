@@ -5,7 +5,7 @@
 
 use super::Frame;
 use super::Timeline;
-use crate::model;
+use crate::model::{self, AxisTime};
 use crate::theme as tm;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::SortKey;
@@ -19,7 +19,7 @@ use gpui::App;
 impl Timeline {
     /// The time the timeline shows for `item`: the sorted date column's, else the modified time (also where the
     /// file system records no creation time).
-    pub(super) fn time(&self, vcx: &ViewRead<'_>, item: ItemIx) -> i64 {
+    pub(super) fn item_time(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<Timestamp> {
         let it = vcx.core.listing().item(item);
         let t = match self.source(vcx) {
             SortKey::Created => it.created,
@@ -27,7 +27,12 @@ impl Timeline {
             SortKey::Changed => vcx.core.listing().changed(item),
             _ => it.modified,
         };
-        t.or(it.modified).map_or(0, Timestamp::unix)
+        t.or(it.modified)
+    }
+
+    /// Where `item` stands on the time axis.
+    pub(super) fn time(&self, vcx: &ViewRead<'_>, item: ItemIx) -> AxisTime {
+        AxisTime::of_item(self.item_time(vcx, item))
     }
 
     /// The class rank of `item`: folders at the bottom, then the file classes.
@@ -76,9 +81,7 @@ impl Timeline {
             self.towers.sorted.clear();
             self.towers.sorted.extend_from_slice(&times);
             self.towers.sorted.sort_unstable();
-            self.towers.span =
-                (self.towers.sorted.first().copied().unwrap_or(0), self.towers.sorted.last().copied().unwrap_or(0));
-            self.scale.fitting = model::fitting(self.towers.span.0, self.towers.span.1);
+            self.scale.fitting = model::fitting(&self.towers.sorted);
             let shapes = self.scale.fitting.iter().map(|&u| (u, model::shape(&self.towers.sorted, u)));
             self.scale.shapes = shapes.collect();
             self.scale.automatic = self.pick_automatic();

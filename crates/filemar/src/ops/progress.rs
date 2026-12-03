@@ -38,7 +38,7 @@ impl Glide {
 
     fn value(&self, now: Instant) -> f32 {
         let Some(start) = self.start else { return self.to };
-        let t = now.saturating_duration_since(start).as_secs_f32() / m::MOTION_MOVE;
+        let t = now.saturating_duration_since(start).div_duration_f32(m::MOTION_MOVE);
         if t >= 1.0 {
             return self.to;
         }
@@ -52,7 +52,7 @@ impl Glide {
     }
 
     pub(crate) fn is_animating(&self, now: Instant, reduced_motion: bool) -> bool {
-        !reduced_motion && self.start.is_some_and(|s| now.saturating_duration_since(s).as_secs_f32() < m::MOTION_MOVE)
+        !reduced_motion && self.start.is_some_and(|s| now.saturating_duration_since(s) < m::MOTION_MOVE)
     }
 }
 

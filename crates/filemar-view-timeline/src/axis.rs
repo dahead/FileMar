@@ -5,7 +5,7 @@
 
 use super::Hit;
 use super::Timeline;
-use crate::model;
+use crate::model::{self, AxisTime};
 use crate::theme::{self as tm, SkyColors};
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
@@ -25,7 +25,7 @@ impl Timeline {
         let w = self.bar();
         let unit = self.scale.unit;
         let visible = self.sky.visible(u0 - w, u1 + w);
-        let hovered = |from: i64| matches!(self.hover.hovered(), Some(Hit::Label(a, _)) if a == from);
+        let hovered = |from: AxisTime| matches!(self.hover.hovered(), Some(Hit::Label(s)) if s.start == from);
         // The unit's labels, each centered on its tower where it does not touch the one before.
         let mut last_end = f32::MIN;
         for i in visible.clone() {
@@ -62,11 +62,11 @@ impl Timeline {
             } else {
                 pt.line(&line, along - lw / 2.0, hot.center().y, Size::Small);
             }
-            labels.push((hot, tower.start, model::next_unit(tower.start, unit)));
+            labels.push((hot, model::unit_span(tower.start, unit)));
         }
         // The coarser unit: one label per group of towers, kept at the view's edge while its group is in view.
         if let Some(coarse) = unit.coarser() {
-            let mut groups: Vec<(i64, f32, f32)> = Vec::new();
+            let mut groups: Vec<(AxisTime, f32, f32)> = Vec::new();
             for i in visible {
                 let tower = self.sky.towers()[i];
                 let g = model::floor_to_unit(tower.start, coarse);
@@ -98,7 +98,7 @@ impl Timeline {
                     pt.line(&line, x, y, Size::Body);
                     Rect::from_min_max(v2(x - 3.0, y - body / 2.0), v2(x + lw + 3.0, y + body / 2.0))
                 };
-                labels.push((hot, g, model::next_unit(g, coarse)));
+                labels.push((hot, model::unit_span(g, coarse)));
             }
         }
         self.axis.labels = labels;

@@ -41,7 +41,7 @@ pub(super) struct BehindEntry {
     pub os_name: OsString,
     pub kind: BehindKind,
     pub size: u64,
-    pub modified: i64,
+    pub modified: Option<Timestamp>,
 }
 
 /// The parent folder: entry 0 is the parent itself, then the siblings before the shown folder (nearest last), the
@@ -92,7 +92,7 @@ impl Hinterland {
 
     /// Places this hinterland in `scene` (aged as of `now`): the parent's platform centered behind the overview
     /// pose, the siblings in the shown folder's row beyond both sides of everything placed so far.
-    pub(crate) fn place(&self, scene: &mut Scene, now: i64) {
+    pub(crate) fn place(&self, scene: &mut Scene, now: Timestamp) {
         let Some(root) = scene.blocks().first().copied() else { return };
         let (x0, x1) = scene
             .blocks()
@@ -197,13 +197,7 @@ pub(crate) fn read(
         let folder = meta.attrs & ATTR_DIRECTORY != 0;
         let lossy = name.to_string_lossy().into_owned();
         let kind = if folder { BehindKind::Folder } else { BehindKind::File(FileClass::of_name(&lossy)) };
-        let e = BehindEntry {
-            name: lossy,
-            os_name: name.to_owned(),
-            kind,
-            size: meta.size,
-            modified: meta.modified.map_or(0, Timestamp::unix),
-        };
+        let e = BehindEntry { name: lossy, os_name: name.to_owned(), kind, size: meta.size, modified: meta.modified };
         if folder { dirs.push(e) } else { files.push(e) }
     });
     if read.is_err() {
@@ -221,7 +215,7 @@ pub(crate) fn read(
     let files_size = files.iter().map(|e| e.size).sum();
     files.sort_unstable_by(|a, b| b.size.cmp(&a.size).then_with(|| natural_cmp(&a.name, &b.name)));
     files.truncate(MAX_FILES);
-    let newest = before.iter().chain(&after).chain(&files).map(|e| e.modified).max().unwrap_or(0);
+    let newest = before.iter().chain(&after).chain(&files).filter_map(|e| e.modified).max();
     let name = parent.file_name().map_or_else(|| parent.to_string_lossy(), |n| n.to_string_lossy()).into_owned();
     let me = BehindEntry { name, os_name: OsString::new(), kind: BehindKind::Parent, size: 0, modified: newest };
     let more = (left_out + total_files - files.len()) as u32 + hidden;

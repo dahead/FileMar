@@ -197,8 +197,7 @@ impl Stage<'_> {
         draws: &mut Vec<ObjDraw>,
     ) -> bool {
         let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.0), self.paint.canvas.w as f32);
-        let today =
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+        let today = Timestamp::now();
         let mut animating = false;
         for (k, o) in self.course.level.objects.iter().enumerate() {
             let (x, y) = (o.x * T, o.y * T);
@@ -219,11 +218,10 @@ impl Stage<'_> {
             if o.hidden {
                 look |= HIDDEN;
             }
-            let age = today - it.modified.map_or(0, Timestamp::unix);
-            if (0..tp::RECENT_SECS).contains(&age) {
-                look |= RECENT;
-            } else if age > tp::OLD_SECS {
-                look |= OLD;
+            match it.modified.and_then(|m| today.since(m)) {
+                Some(age) if age < tp::RECENT => look |= RECENT,
+                Some(age) if age > tp::OLD => look |= OLD,
+                _ => {}
             }
             let pic = self.pic(vcx, o.item);
             let (drop, alpha) = if reduce { (0.0, 1.0) } else { self.watch.drop_in(vcx, o.item, now) };

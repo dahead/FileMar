@@ -21,7 +21,7 @@ impl FileList {
             return;
         }
         cx.notify();
-        let expiry = Duration::from_secs_f64(m::TYPE_AHEAD_RESET) + Duration::from_millis(20);
+        let expiry = m::TYPE_AHEAD_RESET + Duration::from_millis(20);
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(expiry).await;
             let _ = this.update(cx, |_, cx| cx.notify());

@@ -3,7 +3,8 @@
 //! empty. Running totals arrive about five times a second.
 
 use super::days::Day;
-use super::table::{Builder, DateKind, Table, dates_of_meta};
+use super::days::DaySpan;
+use super::table::{Builder, DateKind, Dates, Table};
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_REPARSE};
@@ -20,8 +21,8 @@ const PROGRESS_INTERVAL: Duration = Duration::from_millis(200);
 enum Mode {
     /// Counts every file, keeps up to [`KEEP`].
     All,
-    /// Keeps only the files whose date of this kind lies in the range (Unix seconds), counts nothing.
-    Range(DateKind, i64, i64),
+    /// Keeps only the files whose date of this kind lies in the span, counts nothing.
+    Range(DateKind, DaySpan),
 }
 
 /// Reads every file below `root`; `progress` gets running totals about five times a second.
@@ -43,7 +44,7 @@ pub(crate) fn scan_range(
     kind: DateKind,
     (from, to): (Day, Day),
 ) -> Result<Table, Cancelled> {
-    let range = Mode::Range(kind, super::days::start(from), super::days::start(to + 1));
+    let range = Mode::Range(kind, DaySpan::new(from, to));
     walk(root, reader, control, range, &mut |_| {})
 }
 
@@ -77,11 +78,11 @@ fn walk(
             let size = if volumes.no_sizes { 0 } else { meta.size };
             totals.files += 1;
             totals.bytes += size;
-            let dates = dates_of_meta(&meta);
+            let dates = Dates::of_meta(&meta);
             match mode {
                 Mode::All => b.file(index, name, size, dates),
-                Mode::Range(kind, from, to) => {
-                    if (from..to).contains(&dates[kind.index()]) {
+                Mode::Range(kind, span) => {
+                    if span.contains(dates.get(kind)) {
                         b.keep_file(index, name, size, dates);
                     }
                 }

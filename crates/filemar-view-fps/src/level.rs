@@ -262,13 +262,11 @@ fn door_openings(vcx: &ViewRead<'_>, w: &model::Wing) -> Vec<Opening> {
 /// How far the light reaches in a wing: further when something in it changed lately, less when all of it is old, so
 /// busy folders are bright and forgotten ones dim.
 fn light(vcx: &ViewRead<'_>, w: &model::Wing) -> f32 {
-    let newest = vcx.core.shown().view()[w.range.clone()]
-        .iter()
-        .map(|&i| vcx.core.listing().item(i).modified.map_or(0, Timestamp::unix))
-        .max();
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    let newest =
+        vcx.core.shown().view()[w.range.clone()].iter().filter_map(|&i| vcx.core.listing().item(i).modified).max();
+    let now = Timestamp::now();
     let ages = crate::theme::LIGHT_AGE;
-    let factor = match newest.map(|m| now - m) {
+    let factor = match newest.map(|m| m.age(now)) {
         Some(age) if age < ages[0].0 => ages[0].1,
         Some(age) if age < ages[1].0 => ages[1].1,
         Some(_) => ages[2].1,

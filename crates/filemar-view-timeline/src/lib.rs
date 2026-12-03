@@ -40,7 +40,7 @@ use frame::{Frame, Hit, Stand};
 use zoom::Zoom;
 
 use crate::model::Skyline;
-use crate::model::{Shape, TimeUnit};
+use crate::model::{AxisTime, Shape, TimeSpan, TimeUnit};
 use crate::theme as tm;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::SortKey;
@@ -131,12 +131,11 @@ struct Towers {
     built_unit: Option<TimeUnit>,
     /// Counts the builds of the towers (a press on a segment is void once they were built anew).
     placed: u64,
-    /// Scratch: the time and the class rank of each row, and the items' time span.
-    times: Vec<i64>,
+    /// Scratch: the time and the class rank of each row.
+    times: Vec<AxisTime>,
     classes: Vec<u8>,
-    span: (i64, i64),
     /// Scratch: the items' times ascending.
-    sorted: Vec<i64>,
+    sorted: Vec<AxisTime>,
 }
 
 /// The time unit and the pitch along the axis, and what decides them.
@@ -150,7 +149,7 @@ struct Scale {
     /// The folder and the unit the view was set up for.
     scaled_for: Option<(PathBuf, TimeUnit)>,
     /// A new unit lands with this time at this screen position along the axis.
-    pending_anchor: Option<(i64, f32)>,
+    pending_anchor: Option<(AxisTime, f32)>,
     pitch: f32,
     /// The pitch spreads the towers over the view (until the user zooms).
     fitted: bool,
@@ -188,7 +187,7 @@ struct Motion {
 /// The axis labels of the last paint, and their scratch buffer.
 #[derive(Default)]
 struct AxisLabels {
-    labels: Vec<(Rect, i64, i64)>,
+    labels: Vec<(Rect, TimeSpan)>,
     buf: String,
 }
 

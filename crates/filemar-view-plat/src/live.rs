@@ -204,9 +204,9 @@ impl FolderWatch {
     }
 
     /// The newest change in folder `item`: of everything the worker read in it, else of the folder itself.
-    pub(crate) fn newest(&self, vcx: &ViewRead<'_>, item: ItemIx) -> i64 {
+    pub(crate) fn newest(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<Timestamp> {
         let own = vcx.core.listing().item(item).modified;
-        self.node(vcx, item).map_or(own, |n| n.modified.max(own)).map_or(0, Timestamp::unix)
+        self.node(vcx, item).map_or(own, |n| n.modified.max(own))
     }
 
     /// Whether the worker is still looking into the shown folder.

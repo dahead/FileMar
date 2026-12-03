@@ -8,6 +8,7 @@ use super::Stage;
 use super::render::{Canvas, Pic};
 use crate::model::{self, HOUSE_W};
 use crate::model::{GROUND, TERRACE, TILE_PX};
+use filemar_fs::time::Timestamp;
 use filemar_view::art::{mix, noise, scale};
 use filemar_view::view_cx::ViewRead;
 
@@ -48,7 +49,7 @@ impl Stage<'_> {
     /// The houses in view this frame, appended to `out`.
     pub(crate) fn house_draws(&self, vcx: &ViewRead<'_>, cam_x: f32, width: f32, out: &mut Vec<HouseDraw>) {
         out.clear();
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+        let now = Timestamp::now();
         for (k, h) in self.course.level.houses.iter().enumerate() {
             let x = h.x0 * T + (HOUSE_W * T - WIDE as f32) / 2.0;
             if x + WIDE as f32 + 4.0 < cam_x || x - 4.0 > cam_x + width {

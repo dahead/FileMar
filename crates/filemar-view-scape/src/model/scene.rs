@@ -6,6 +6,7 @@
 //! patina from its age (a folder: its newest change), so one look shows where work happened lately.
 
 use super::math::{Aabb, Vec3, vec3};
+use filemar_fs::time::Timestamp;
 use filemar_fs::tree::FileClass;
 
 /// A typical platform's thickness (the camera poses look a little above it).
@@ -100,8 +101,8 @@ pub(crate) struct RootEntry<'a> {
     pub name: &'a str,
     /// Bytes of a file; of a folder, its calculated total (0: not calculated).
     pub size: u64,
-    /// Last write time, seconds since the Unix epoch (0 = unknown).
-    pub modified: i64,
+    /// Last write time, if known.
+    pub modified: Option<Timestamp>,
     pub folder: bool,
     /// Hidden or a link (`scan::Node::HIDDEN` …).
     pub flags: u8,
@@ -320,13 +321,10 @@ pub(crate) fn platform_height(size: Option<u64>) -> f32 {
     })
 }
 
-/// The patina of something last changed at `modified` as of `now` (seconds since the Unix epoch): 0 for now (and
-/// for an unknown time), rising with the logarithm of the age to 1 after five years, so the last days and weeks
-/// stand apart while years blend.
-pub(super) fn patina(modified: i64, now: i64) -> f32 {
-    if modified <= 0 {
-        return 0.0;
-    }
-    let days = (now - modified).max(0) as f32 / 86_400.0;
+/// The patina of something last changed at `modified` as of `now`: 0 for now (and for an unknown time), rising with
+/// the logarithm of the age to 1 after five years, so the last days and weeks stand apart while years blend.
+pub(super) fn patina(modified: Option<Timestamp>, now: Timestamp) -> f32 {
+    let Some(modified) = modified else { return 0.0 };
+    let days = modified.age(now).as_secs() as f32 / 86_400.0;
     ((1.0 + days).log2() / (1.0 + PATINA_FULL_DAYS).log2()).clamp(0.0, 1.0)
 }
