@@ -29,12 +29,13 @@ const FIELDS: [(&str, FieldAccess); 3] = [
 
 /// Makes the text fields of the programs unless they are made for this many.
 fn make_fields(d: &mut SettingsDialog, apps: &[FolderApp], window: &mut Window, cx: &mut Context<SettingsDialog>) {
-    if d.parts().folder_apps.has_fields_for(apps.len()) {
+    let ids: Vec<FolderAppId> = apps.iter().map(|x| x.id).collect();
+    if d.parts().folder_apps.has_fields_for(&ids) {
         return;
     }
     let (mut all, mut subs) = (Vec::new(), Vec::new());
-    for (i, app) in apps.iter().enumerate() {
-        let mut app = app.clone();
+    for app in apps {
+        let (id, mut app) = (app.id, app.clone());
         let row = FIELDS.map(|(placeholder, get)| {
             let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t(placeholder)));
             let text = get(&mut app).clone();
@@ -46,7 +47,7 @@ fn make_fields(d: &mut SettingsDialog, apps: &[FolderApp], window: &mut Window, 
                 InputEvent::Changed => {
                     let text = field.read(cx).text().to_owned();
                     d.change_typed(cx, move |s| {
-                        if let Some(app) = s.tools.folder_apps.get_mut(i) {
+                        if let Some(app) = s.tools.folder_apps.iter_mut().find(|x| x.id == id) {
                             *FIELDS[k].1(app) = text;
                         }
                     });
@@ -57,7 +58,7 @@ fn make_fields(d: &mut SettingsDialog, apps: &[FolderApp], window: &mut Window, 
         }
         all.push(row);
     }
-    d.parts_mut().folder_apps.set_fields(apps.len(), all, subs);
+    d.parts_mut().folder_apps.set_fields(ids, all, subs);
 }
 
 pub(crate) fn rows(
@@ -81,15 +82,12 @@ pub(crate) fn rows(
     }
     let apps = &s.tools.folder_apps;
     make_fields(d, apps, window, cx);
-    for (i, [name, program, arguments]) in d.parts().folder_apps.fields().iter().enumerate() {
+    for (i, (app, [name, program, arguments])) in apps.iter().zip(d.parts().folder_apps.fields()).enumerate() {
+        let id = app.id;
         let remove = small_button(("folder-app-remove", i), t("prefs.remove"), true, p).on_click(cx.listener(
             move |this, _, _, cx| {
                 this.flush_typed(cx);
-                SettingsStore::update(cx, |s| {
-                    if i < s.tools.folder_apps.len() {
-                        s.tools.folder_apps.remove(i);
-                    }
-                });
+                SettingsStore::update(cx, |s| s.tools.folder_apps.retain(|x| x.id != id));
                 this.parts_mut().folder_apps.forget_fields();
             },
         ));

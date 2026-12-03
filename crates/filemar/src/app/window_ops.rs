@@ -12,6 +12,7 @@ use super::tab_views::TabViews;
 use super::terminal_actions::Shells;
 use super::workspace;
 use crate::tabs::Tabs;
+use crate::tabs::{TabId, TabScope};
 use crate::window_list::{self, TabBundle, Windows};
 use crate::window_ref::WindowRef;
 use gpui::{Context, Pixels, Point, Window, point, px};
@@ -65,7 +66,7 @@ impl<'a> TabMoves<'a> {
         let at = x.map_or(len, |x| self.tabs.bar().tab_index_at(len, x));
         let ids = self.tabs.insert_bundle(bundle, at);
         // Shells of the tabs were parked by the window they come from.
-        Shells::new(self.tabs, self.views).restore_terminals(Some(&ids), wcx);
+        Shells::new(self.tabs, self.views).restore_terminals(TabScope::Only(&ids), wcx);
         self.activate(self.tabs.strip().active(), wcx);
     }
 
@@ -92,7 +93,7 @@ impl<'a> TabMoves<'a> {
 
     /// Tabs `ids` were dragged out and released at `pointer`: they move to the window under the pointer, or to a
     /// new window there.
-    pub(super) fn detach_tabs(&mut self, ids: Vec<u64>, pointer: Point<f32>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn detach_tabs(&mut self, ids: Vec<TabId>, pointer: Point<f32>, wcx: &mut WinCx<'_, '_>) {
         wcx.request(WindowRequest::ForgetHoverTarget);
         let screen = to_screen(wcx.window, pointer);
         let known = positions_known(wcx.cx);
@@ -144,8 +145,14 @@ impl<'a> TabMoves<'a> {
 
     /// Moves the tabs `ids` to window `target` – a window of this process or of another filemar process – at its x
     /// `x` (`None`: at the end), or to a new window if it is gone. Tabs that closed meanwhile are left out.
-    pub(super) fn give_tabs_to(&mut self, ids: Vec<u64>, target: &WindowRef, x: Option<f32>, wcx: &mut WinCx<'_, '_>) {
-        let ids: Vec<u64> = ids.into_iter().filter(|&id| self.tabs.strip().position_of(id).is_some()).collect();
+    pub(super) fn give_tabs_to(
+        &mut self,
+        ids: Vec<TabId>,
+        target: &WindowRef,
+        x: Option<f32>,
+        wcx: &mut WinCx<'_, '_>,
+    ) {
+        let ids: Vec<TabId> = ids.into_iter().filter(|&id| self.tabs.strip().position_of(id).is_some()).collect();
         if ids.is_empty() {
             return;
         }
@@ -181,7 +188,7 @@ impl<'a> TabMoves<'a> {
     }
 
     /// Moves the tabs `ids` into a new window next to this one.
-    pub(super) fn move_to_new_window(&mut self, ids: Vec<u64>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn move_to_new_window(&mut self, ids: Vec<TabId>, wcx: &mut WinCx<'_, '_>) {
         if ids.len() >= self.tabs.strip().tabs().len() {
             return;
         }
@@ -191,11 +198,11 @@ impl<'a> TabMoves<'a> {
         self.activate(self.tabs.strip().active(), wcx);
     }
 
-    /// Parks the running shells of the tabs `ids` (all with `None`) with the tabs, so the bundle made of them
-    /// carries the shells to the window receiving it (a tab without shells gets its saved terminals cleared).
-    fn park_shells(&mut self, ids: Option<&[u64]>, wcx: &mut WinCx<'_, '_>) {
+    /// Parks the running shells of the tabs in `scope` with the tabs, so the bundle made of them carries the shells
+    /// to the window receiving it (a tab without shells gets its saved terminals cleared).
+    fn park_shells(&mut self, scope: TabScope<'_>, wcx: &mut WinCx<'_, '_>) {
         for tab in self.tabs.strip_mut().tabs_mut() {
-            if ids.is_some_and(|ids| !ids.contains(&tab.id())) {
+            if !scope.has(tab.id()) {
                 continue;
             }
             let mut saved = std::mem::take(tab.saved_mut());
@@ -206,14 +213,14 @@ impl<'a> TabMoves<'a> {
     }
 
     /// Removes the tabs `ids` as a bundle for another window, their shells parked.
-    fn take_moving(&mut self, ids: &[u64], wcx: &mut WinCx<'_, '_>) -> TabBundle {
-        self.park_shells(Some(ids), wcx);
+    fn take_moving(&mut self, ids: &[TabId], wcx: &mut WinCx<'_, '_>) -> TabBundle {
+        self.park_shells(TabScope::Only(ids), wcx);
         self.tabs.take_bundle(ids)
     }
 
     /// Every tab as a bundle for another window (this window closes), their shells parked.
     pub(super) fn take_all_moving(&mut self, wcx: &mut WinCx<'_, '_>) -> TabBundle {
-        self.park_shells(None, wcx);
+        self.park_shells(TabScope::All, wcx);
         crate::tabs::session::bundle(self.tabs)
     }
 }
@@ -222,7 +229,7 @@ impl Root {
     /// The process level gives tabs `ids` of this window to the window `target` (see [`TabMoves::give_tabs_to`]).
     pub(crate) fn give_tabs_to(
         &mut self,
-        ids: Vec<u64>,
+        ids: Vec<TabId>,
         target: &WindowRef,
         x: Option<f32>,
         window: &mut Window,

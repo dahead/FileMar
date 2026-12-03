@@ -11,6 +11,7 @@ use filemar_fs::listing::{self, FolderPlacement, SortOrder};
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_fs::listing::{ItemKind, Listing};
 use filemar_fs::path::{LocalPath, Place, PlaceKind};
+use filemar_fs::transfer::JobId;
 use filemar_i18n::t;
 use filemar_ui_base::worker::LaneJob;
 use std::cell::Cell;
@@ -286,7 +287,7 @@ fn read_tagged(tag: &str, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
 
 /// Lists the files of the result of compare job `id` as it stands now (fs's `compare::current_presence`: files that
 /// are gone and groups left with one file leave it): item `i` is file `i` of that result.
-fn read_compared(id: u64, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
+fn read_compared(id: JobId, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     use filemar_fs::compare::Presence;
     let Some(result) = crate::compared::get(id).filter(|r| r.get().is_some()) else {
         let _ = tx.send(Msg::Done(Err(t("compare.result_gone").to_owned())));

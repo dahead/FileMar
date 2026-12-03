@@ -7,6 +7,7 @@
 use super::JobSpec;
 use super::poll::Wake;
 use filemar_fs::control::Control;
+use filemar_fs::transfer::JobId;
 use filemar_fs::transfer::{self, OpContext};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
@@ -24,7 +25,7 @@ pub(crate) struct Waiting {
     /// Held by the user: it neither starts nor blocks other jobs.
     held: bool,
     /// The job it waits for.
-    behind: Option<u64>,
+    behind: Option<JobId>,
     /// Bytes and items of its sources, when they are small (counted while it waits): it starts at once.
     counted: Option<(u64, u64)>,
     /// The count running on a worker.
@@ -63,7 +64,7 @@ impl Waiting {
     }
 
     /// The id of the job it waits for (`None`: it does not wait, or it is held).
-    pub(crate) fn waits_for(&self) -> Option<u64> {
+    pub(crate) fn waits_for(&self) -> Option<JobId> {
         self.behind.filter(|_| !self.held)
     }
 
@@ -82,7 +83,7 @@ impl Waiting {
     }
 
     /// It waits for job `id`; its sources are counted meanwhile (once).
-    pub(super) fn wait_behind(&mut self, id: u64, wake: &Wake) {
+    pub(super) fn wait_behind(&mut self, id: JobId, wake: &Wake) {
         self.behind = Some(id);
         self.start_count(wake);
     }

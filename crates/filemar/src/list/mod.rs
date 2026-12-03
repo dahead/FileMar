@@ -109,8 +109,10 @@ impl FileList {
         budget::register(cx.entity().downgrade(), cx);
         let id = cx.entity_id();
         cx.on_release(move |list: &mut FileList, cx| {
-            if list.core.content().icon_id() != 0 && cx.has_global::<crate::icons::Icons>() {
-                cx.global_mut::<crate::icons::Icons>().release(list.core.content().icon_id());
+            if let Some(generation) = list.core.content().icon_id()
+                && cx.has_global::<crate::icons::Icons>()
+            {
+                cx.global_mut::<crate::icons::Icons>().release(generation);
             }
             crate::watch::FolderWatch::forget(id, cx);
         })

@@ -21,5 +21,5 @@ pub(crate) mod tab;
 pub(crate) mod view;
 
 pub(crate) use parked::end_parked;
-pub(crate) use session::{TermEvent, TermSession};
+pub(crate) use session::{TermEvent, TermSession, TermSessionId};
 pub(crate) use shell::home_folder;

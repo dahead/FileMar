@@ -7,6 +7,7 @@
 use super::geometry::{Strip, Unit};
 use super::split::{Half, SplitViews};
 use super::strip::TabStrip;
+use super::tab::TabId;
 use filemar_core::session::GroupId;
 use filemar_ui_base::theme::metrics as m;
 use gpui::Point;
@@ -17,7 +18,7 @@ pub(crate) const DRAG_THRESHOLD: f32 = 5.0;
 /// A press on a tab or chip that may become a drag.
 #[derive(Clone, Debug)]
 pub(crate) struct Pending {
-    pub(crate) ids: Vec<u64>,
+    pub(crate) ids: Vec<TabId>,
     pub(crate) group: Option<GroupId>,
     pub(crate) origin: Point<f32>,
     /// Pointer position relative to the pressed item's left/top edge.
@@ -25,13 +26,13 @@ pub(crate) struct Pending {
     pub(crate) width: f32,
     /// The tab shown before the press activated the pressed one (dropped on an edge of the list area, the dragged
     /// tab pairs with it).
-    pub(crate) shown_before: Option<u64>,
+    pub(crate) shown_before: Option<TabId>,
 }
 
 #[derive(Clone, Debug)]
 pub(crate) struct Drag {
     /// Dragged tabs, in order (one tab, or all members of a group).
-    ids: Vec<u64>,
+    ids: Vec<TabId>,
     /// The group, when it is dragged by its chip.
     group: Option<GroupId>,
     /// Pointer position relative to the ghost's left edge.
@@ -41,7 +42,7 @@ pub(crate) struct Drag {
     /// Width of the dragged tabs (and chip) in the bar.
     width: f32,
     /// [`Pending::shown_before`].
-    shown_before: Option<u64>,
+    shown_before: Option<TabId>,
 }
 
 impl Drag {
@@ -50,7 +51,7 @@ impl Drag {
         Drag { ids, group, grab, pointer, detached: false, width, shown_before }
     }
 
-    pub(crate) fn ids(&self) -> &[u64] {
+    pub(crate) fn ids(&self) -> &[TabId] {
         &self.ids
     }
 
@@ -75,7 +76,7 @@ impl Drag {
         self.width
     }
 
-    pub(crate) fn shown_before(&self) -> Option<u64> {
+    pub(crate) fn shown_before(&self) -> Option<TabId> {
         self.shown_before
     }
 
@@ -108,7 +109,7 @@ pub(crate) fn insertion(units: &[Unit], center: f32) -> usize {
 /// The tab dragged tabs are dropped onto, like in Firefox: the pointer over the middle half of a tab without a group.
 /// Near its edges they go before or after it instead; group members always just make room (dropped between them,
 /// the tabs join the group).
-pub(crate) fn onto(units: &[Unit], probe: f32) -> Option<u64> {
+pub(crate) fn onto(units: &[Unit], probe: f32) -> Option<TabId> {
     let over = units.iter().find(|u| {
         let edge = (u.x1 - u.x0) / 4.0;
         probe >= u.x0 + edge && probe <= u.x1 - edge
@@ -123,7 +124,7 @@ pub(crate) enum DragEnd {
     /// Dropped onto a tab without a group: both are in this new group (already applied; it gets its name next).
     NewGroup(GroupId),
     /// Released outside the bar: the tabs move to the window under the pointer, or into a new window.
-    Detach { ids: Vec<u64>, pointer: Point<f32> },
+    Detach { ids: Vec<TabId>, pointer: Point<f32> },
     /// Every tab was dragged out: the window joins the one under the pointer.
     MergeWindow(Point<f32>),
 }
@@ -140,18 +141,18 @@ pub(crate) enum DragFinish {
 /// Tabs dropped in the bar: what the strip and the split views do with them.
 pub(crate) struct DropRequest {
     /// The dragged tabs still open, in order.
-    pub(crate) ids: Vec<u64>,
+    pub(crate) ids: Vec<TabId>,
     /// Their slot among the tabs that were not dragged.
     pub(crate) to: usize,
     /// Dropped onto this tab: they form a new group with it (and `to` does not apply).
-    pub(crate) onto: Option<u64>,
+    pub(crate) onto: Option<TabId>,
     /// A group dragged by its chip: it keeps its members, and the shown tab stays.
     pub(crate) whole_group: bool,
     /// The group the first tab lands in ([`target_group`]; ignored for a whole group).
     pub(crate) group: Option<GroupId>,
     /// A half dragged alone: its other half and the half it was. It leaves its split view, unless it is dropped back
     /// where it was.
-    pub(crate) half: Option<(u64, Half)>,
+    pub(crate) half: Option<(TabId, Half)>,
 }
 
 /// The request for `drag` released in the bar laid out as `units` in `strip`; `None` when none of its tabs is still
@@ -163,7 +164,7 @@ pub(crate) fn drop_request(
     units: &[Unit],
     strip: Strip,
 ) -> Option<DropRequest> {
-    let ids: Vec<u64> = drag.ids.iter().copied().filter(|&id| tabs.position_of(id).is_some()).collect();
+    let ids: Vec<TabId> = drag.ids.iter().copied().filter(|&id| tabs.position_of(id).is_some()).collect();
     let &first = ids.first()?;
     let whole_group = drag.group.is_some();
     let probe = drag.probe(strip);
@@ -189,7 +190,7 @@ pub(crate) fn drop_request(
 /// never holds a foreign tab, and a tab lands either inside a group as a member or before / after it.
 pub(crate) fn target_group<'a>(
     tabs: &'a TabStrip,
-    id: u64,
+    id: TabId,
     count: usize,
     units: &[Unit],
     k: usize,

@@ -115,7 +115,7 @@ fn strip_bar(
         let group: SharedString = format!("terminal_pill{id}").into();
         let close = {
             let on = on.clone();
-            icon_button(("terminal_pill_close", id), p, h * 0.8)
+            icon_button(("terminal_pill_close", id.get()), p, h * 0.8)
                 .when(!active, |d| d.invisible().group_hover(group.clone(), |s| s.visible()))
                 .text_size(px(m::FONT_SMALL))
                 .child("✕")
@@ -128,7 +128,7 @@ fn strip_bar(
         let (on_click, on_middle, on_menu) = (on.clone(), on.clone(), on.clone());
         pills = pills.child(
             div()
-                .id(("terminal_pill", id))
+                .id(("terminal_pill", id.get()))
                 .group(group)
                 .flex()
                 .flex_none()

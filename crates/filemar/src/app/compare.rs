@@ -13,7 +13,7 @@ use super::workspace::{self, Workspace};
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::list::{FileList, ListPane, ListingStamp};
-use crate::tabs::Half;
+use crate::tabs::{Half, SplitPair, TabId};
 use filemar_fs::compare::{CompareOptions, Comparison};
 use filemar_fs::control::Control;
 use filemar_fs::transfer::OpKind;
@@ -25,7 +25,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// What marks are computed from: the split view (its left half), the items of both lists and the options.
-type CompareKey = (u64, ListingStamp, ListingStamp, CompareOptions);
+type CompareKey = (TabId, ListingStamp, ListingStamp, CompareOptions);
 
 /// How often the status bar shows the byte comparison's progress.
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
@@ -37,8 +37,8 @@ pub(super) struct CompareSession {
     done: Option<CompareKey>,
     /// The comparison running on a worker (one at a time; a newer state is compared once it is done).
     running: Option<Running>,
-    /// The split view whose lists have marks: (left, right) tab ids.
-    pair: Option<(u64, u64)>,
+    /// The split view whose lists have marks.
+    pair: Option<SplitPair>,
     /// Byte and subfolder comparison results, kept between comparisons of the same two folders.
     contents: Arc<Mutex<ContentCache>>,
     /// Files below the compared folders changed (a file operation of this window): compare again even if the
@@ -111,7 +111,7 @@ impl CompareSession {
         let wanted = self.on && pair.is_some();
         // The marks belong to one split view's lists: showing another tab or turning off clears them there.
         if let Some(old) = self.pair.filter(|&old| !wanted || Some(old) != pair) {
-            for list in [old.0, old.1].into_iter().filter_map(|id| list_of(read, id)) {
+            for list in old.both().into_iter().filter_map(|id| list_of(read, id)) {
                 list.update(cx, |l, cx| {
                     l.set_compare(None, cx);
                     l.set_compare_progress(None, cx);
@@ -125,13 +125,13 @@ impl CompareSession {
             // worker still running writes into its own copy, which goes when it ends.
             self.contents = Arc::default();
         }
-        let Some((left, right)) = pair.filter(|_| wanted) else {
+        let Some(shown) = pair.filter(|_| wanted) else {
             self.on &= pair.is_some();
             return;
         };
-        let (Some(a), Some(b)) = (list_of(read, left), list_of(read, right)) else { return };
-        let tab_id = left;
-        self.pair = Some((left, right));
+        let (Some(a), Some(b)) = (list_of(read, shown.left), list_of(read, shown.right)) else { return };
+        let tab_id = shown.left;
+        self.pair = Some(shown);
         let options = SettingsStore::read(cx).search.compare;
         // Other options make a running comparison (maybe a long byte comparison) pointless; changed items wait for
         // it to end.
@@ -217,8 +217,8 @@ impl CompareSession {
 
     /// The two lists while comparing: (left half, right half).
     fn compared_lists(&self, read: WinRead<'_>) -> Option<(Entity<FileList>, Entity<FileList>)> {
-        let (left, right) = shown_pair(read).filter(|_| self.on)?;
-        Some((list_of(read, left)?, list_of(read, right)?))
+        let shown = shown_pair(read).filter(|_| self.on)?;
+        Some((list_of(read, shown.left)?, list_of(read, shown.right)?))
     }
 
     /// Copies what differs (only here, newer, different; folders only here as a whole) from the other list into
@@ -251,7 +251,8 @@ impl CompareSession {
         let (Some(lists), Some(ids)) = (self.compared_lists(read), shown_pair(read)) else {
             return;
         };
-        let ((_, other), (_, other_id)) = (moved.split(lists), moved.split(ids));
+        let (_, other) = moved.split(lists);
+        let other_id = ids.tab(moved.other());
         let case = filemar_platform::current().path_case();
         let same = |a: &Path, b: &Path| case.same_path(a, b);
         let target = {
@@ -283,8 +284,8 @@ impl CompareSession {
         let Some(result) = result else { return };
         let (tab_id, stamp_a, stamp_b, _) = key;
         let (marks_a, marks_b) = result.into_marks();
-        if let Some((left, right)) = self.pair.filter(|p| p.0 == tab_id)
-            && let (Some(a), Some(b)) = (list_of(read, left), list_of(read, right))
+        if let Some(shown) = self.pair.filter(|p| p.left == tab_id)
+            && let (Some(a), Some(b)) = (list_of(read, shown.left), list_of(read, shown.right))
         {
             if a.read(cx).accepts(stamp_a) {
                 a.update(cx, |l, cx| l.set_compare(Some((stamp_a, marks_a)), cx));
@@ -334,20 +335,20 @@ impl CommandTarget for CompareSession {
     }
 }
 
-/// The shown split view: (left, right) tab ids.
-fn shown_pair(read: WinRead<'_>) -> Option<(u64, u64)> {
+/// The shown split view.
+fn shown_pair(read: WinRead<'_>) -> Option<SplitPair> {
     let tabs = read.tabs();
     let (left, right) = tabs.splits().pair_of(tabs.strip().tabs(), tabs.strip().active())?;
-    Some((tabs.strip().tabs()[left].id(), tabs.strip().tabs()[right].id()))
+    Some(SplitPair { left: tabs.strip().tabs()[left].id(), right: tabs.strip().tabs()[right].id() })
 }
 
 /// The list of the tab with this id.
-fn list_of(read: WinRead<'_>, id: u64) -> Option<Entity<FileList>> {
+fn list_of(read: WinRead<'_>, id: TabId) -> Option<Entity<FileList>> {
     read.tabs().strip().tabs().iter().find(|t| t.id() == id).and_then(|t| t.content().list().cloned())
 }
 
 /// The list's pane of the tab with this id.
-fn pane_of(read: WinRead<'_>, id: u64) -> Option<Entity<ListPane>> {
+fn pane_of(read: WinRead<'_>, id: TabId) -> Option<Entity<ListPane>> {
     read.tabs().strip().tabs().iter().find(|t| t.id() == id).and_then(|t| t.content().pane().cloned())
 }
 

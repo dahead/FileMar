@@ -14,7 +14,7 @@ use gpui::{App, EntityId, Window};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-pub use crate::icon::{Icon, ItemAt, LocalItem, ThumbStamp};
+pub use crate::icon::{Icon, IconGeneration, ItemAt, LocalItem, ThumbStamp};
 
 /// What a view needs from the app. One value for the whole process (`&'static`, shared with the views' worker
 /// threads, which ask the tag index).
@@ -67,8 +67,8 @@ pub struct CutMarks<'a> {
 /// The icon cache as the views use it: icons, thumbnails and type names by size in pixels, and the wait for those
 /// still being made.
 pub trait ItemIcons {
-    /// A new generation for a folder's item icons (the old one, 0 for none, is released).
-    fn new_folder(&mut self, old: u64) -> u64;
+    /// A new generation for a folder's item icons (the old one, if any, is released).
+    fn new_folder(&mut self, old: Option<IconGeneration>) -> IconGeneration;
     /// Whether an icon asked for since the last call was not ready (then the caller waits for it).
     fn take_missed(&mut self) -> bool;
     /// List `list` repaints when the icons it missed arrive.
@@ -79,8 +79,8 @@ pub trait ItemIcons {
     /// Whether items of this type have an icon of their own (executables, shortcuts, folders with a custom icon),
     /// which [`ItemIcons::item_icon`] reads.
     fn needs_item_icon(&self, ext: Option<&Ext>, kind: ItemKind, attrs: Attrs) -> bool;
-    fn item_icon(&mut self, item: LocalItem, px: u32, generation: u64) -> Option<Icon>;
-    fn thumbnail(&mut self, item: LocalItem, stamp: ThumbStamp, px: u32, generation: u64) -> Option<Icon>;
+    fn item_icon(&mut self, item: LocalItem, px: u32, generation: IconGeneration) -> Option<Icon>;
+    fn thumbnail(&mut self, item: LocalItem, stamp: ThumbStamp, px: u32, generation: IconGeneration) -> Option<Icon>;
     fn folder_icon(&mut self, color: Rgb, px: u32) -> Option<Icon>;
     fn place_icon(&mut self, place: PlaceIcon, at: ItemAt, px: u32) -> Option<Icon>;
     /// The system's name of a file type ("Text Document").

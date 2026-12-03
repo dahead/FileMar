@@ -181,7 +181,7 @@ impl Session {
 
     /// The file in which process `pid`, which does not own the session (single instance off), hands its windows to
     /// the process restarting it.
-    pub fn handoff_path(dir: &Path, pid: u32) -> std::path::PathBuf {
+    pub fn handoff_path(dir: &Path, pid: filemar_fs::ids::Pid) -> std::path::PathBuf {
         dir.join(format!("restart-{pid}.json"))
     }
 
@@ -204,6 +204,21 @@ impl Session {
             }
             None => self.tab_sessions.push(session),
         }
+    }
+
+    /// The saved tab session `id`.
+    pub fn tab_session(&self, id: TabSessionId) -> Option<&SavedTabSession> {
+        self.tab_sessions.iter().find(|s| s.id == id)
+    }
+
+    pub fn tab_session_mut(&mut self, id: TabSessionId) -> Option<&mut SavedTabSession> {
+        self.tab_sessions.iter_mut().find(|s| s.id == id)
+    }
+
+    /// Removes the saved tab session `id`; returns it.
+    pub fn remove_tab_session(&mut self, id: TabSessionId) -> Option<SavedTabSession> {
+        let at = self.tab_sessions.iter().position(|s| s.id == id)?;
+        Some(self.tab_sessions.remove(at))
     }
 }
 

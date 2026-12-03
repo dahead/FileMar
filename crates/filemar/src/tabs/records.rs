@@ -3,7 +3,7 @@
 //! has of them (`TabHere`).
 
 use super::split::SplitViews;
-use super::tab::{PinState, Tab};
+use super::tab::{PinState, Tab, TabId};
 use crate::window_list::TabHere;
 use filemar_core::session::{SPLIT_RATIO, TabState};
 use std::path::PathBuf;
@@ -68,7 +68,7 @@ pub(super) fn tabs_from_states(
     let empty = |t: &Tab| t.path().to_string_lossy().trim().is_empty() || gone_result(t);
     let active = active.min(tabs.len().saturating_sub(1));
     let kept_before = tabs.iter().take(active).filter(|t| !empty(t)).count();
-    let dropped: Vec<u64> = tabs.iter().filter(|t| empty(t)).map(Tab::id).collect();
+    let dropped: Vec<TabId> = tabs.iter().filter(|t| empty(t)).map(Tab::id).collect();
     tabs.retain(|t| !empty(t));
     links.retain(|&(a, b, _)| !dropped.contains(&a) && !dropped.contains(&b));
     let active = kept_before.min(tabs.len().saturating_sub(1));

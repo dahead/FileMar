@@ -11,8 +11,9 @@ use super::workspace;
 use super::workspace::Workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::glyphs::{self, Glyph};
+use crate::tabs::TabId;
 use crate::tabs::drag::Pending;
-use crate::tabs::geometry::{Item, Kind, Strip};
+use crate::tabs::geometry::{BarItemKey, Item, Kind, Strip};
 use crate::tabs::menu::{OtherWindows, Send, TabCmd, group_label};
 use crate::tabs::{Half, Tabs};
 use crate::tabs::{list_menu, paint};
@@ -216,7 +217,7 @@ fn pair_element(
     let width = tabs.bar().tabs_width(tabs.strip(), tabs.splits(), &[left_id, right_id]);
     let tip = crate::commands::Command::get(crate::commands::Cmd::SplitView).text();
     let handle = paint::pair_handle(item.w, height - m::TAB_TOP_GAP, shown, hovered, p)
-        .id(("pair", key))
+        .id(key)
         .when(!dragging && !popup_open, |d| d.tooltip(Tooltip::text(tip)))
         .on_hover(cx.listener(move |root, over: &bool, window, cx| hover(root, key, *over, window, cx)))
         .on_mouse_down(
@@ -285,7 +286,7 @@ fn tab_element(
     let id = tab.id();
     let active = i == tabs.strip().active();
     let dragging = tabs.bar().drag().is_some();
-    let hovered = !dragging && tabs.bar().hovered() == Some(id);
+    let hovered = !dragging && tabs.bar().hovered() == Some(BarItemKey::Tab(id));
     let h = height - m::TAB_TOP_GAP;
     let show_close = !tab.pinned() && !dragging && (active || hovered) && (active || item.w >= m::TAB_CLOSE_MIN_WIDTH);
     let title = tab.title(cx);
@@ -313,7 +314,7 @@ fn tab_element(
     let body = paint::tab(tab, &tab_look, item.w, h, p, settings);
     let close = show_close.then(|| {
         paint::close_button(p)
-            .id(("tab_close", id))
+            .id(("tab_close", id.get()))
             .absolute()
             .right(px(0.0))
             .top(px((h - m::TAB_CLOSE_SIZE) / 2.0))
@@ -326,8 +327,8 @@ fn tab_element(
     let grab_x = item.x;
     let width = tabs.bar().tab_width(tab.pin());
     let mut el = body
-        .id(("tab", id))
-        .on_hover(cx.listener(move |root, over: &bool, window, cx| hover(root, id, *over, window, cx)))
+        .id(BarItemKey::Tab(id))
+        .on_hover(cx.listener(move |root, over: &bool, window, cx| hover(root, BarItemKey::Tab(id), *over, window, cx)))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |root, e: &MouseDownEvent, window, cx| {
@@ -420,7 +421,7 @@ fn chip_element(
     let grab_x = item.x;
     let (toggle_id, menu_id, drag_id) = (gid, gid, gid);
     let chip = paint::chip(group, count, hovered, item.w, height - m::TAB_TOP_GAP)
-        .id(("chip", key))
+        .id(key)
         // No tooltip over a drag or the chip's open menu.
         .when(!dragging && !popup_open, |d| d.tooltip(Tooltip::text(tip)))
         .on_hover(cx.listener(move |root, over: &bool, window, cx| hover(root, key, *over, window, cx)))
@@ -461,7 +462,7 @@ fn chip_element(
 }
 
 /// A file drag moved; `inside`: over tab `id`. Hovering a tab [`SPRING_DELAY`] shows it ("spring-loaded").
-fn spring_over(w: &mut Workspace, id: u64, inside: bool, wcx: &mut WinCx<'_, '_>) {
+fn spring_over(w: &mut Workspace, id: TabId, inside: bool, wcx: &mut WinCx<'_, '_>) {
     let bar = w.tabs.bar_mut();
     let over_it = bar.spring().is_some_and(|(t, _)| t == id);
     if !inside || over_it {
@@ -493,7 +494,7 @@ fn spring_over(w: &mut Workspace, id: u64, inside: bool, wcx: &mut WinCx<'_, '_>
 
 /// Closes tab `id` with the pointer (close button, middle click): the tabs keep their width while the pointer
 /// stays over the bar, so the next close button lands under it.
-fn close_by_pointer(w: &mut Workspace, id: u64, wcx: &mut WinCx<'_, '_>) {
+fn close_by_pointer(w: &mut Workspace, id: TabId, wcx: &mut WinCx<'_, '_>) {
     if w.tabs.strip().position_of(id).is_none() {
         return;
     }
@@ -531,7 +532,7 @@ fn in_split(tabs: &Tabs, i: usize) -> bool {
 }
 
 /// The pointer is over the bar's item `key` (a tab's id, a chip's or split handle's key) or left it.
-fn hover(root: &mut Root, key: u64, over: bool, window: &mut Window, cx: &mut Context<Root>) {
+fn hover(root: &mut Root, key: BarItemKey, over: bool, window: &mut Window, cx: &mut Context<Root>) {
     root.with_part(workspace::at, window, cx, |w, wcx| {
         if w.tabs.bar_mut().hover(key, over) {
             wcx.cx.notify();

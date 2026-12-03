@@ -15,6 +15,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command, Menu};
 use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
+use filemar_core::custom_commands::CustomCommandId;
 use filemar_core::step::Step;
 use filemar_fs::compare::CompareMode;
 use filemar_fs::listing::GroupBy;
@@ -215,8 +216,8 @@ impl Menus {
             .label(label(tr_mark!("common.view")))
             .tooltip(t("toolbar.view_wheel_next"));
         left = left.child(self.drop_down("view", view, DropDown::Commands(&VIEW_MENU), Some(Cycle::View), p, cx));
-        for (i, name, program, enabled) in custom_buttons(states.read(), cx) {
-            let mut item = Item::icon(("custom", i), Glyph::New).tooltip(name.clone()).enabled(enabled);
+        for (id, name, program, enabled) in custom_buttons(states.read(), cx) {
+            let mut item = Item::icon(("custom", id.get()), Glyph::New).tooltip(name.clone()).enabled(enabled);
             item.glyph = None;
             // The program's icon; its name when there is none.
             match custom_icon(&program, window, cx) {
@@ -229,7 +230,7 @@ impl Menus {
             }
             left = left.child(toolbar::button(item, p).on_click(cx.listener(move |root, _, window, cx| {
                 if enabled {
-                    root.with_part(item_actions::at, window, cx, |_, wcx| item_actions::run_custom_command(i, wcx));
+                    root.with_part(item_actions::at, window, cx, |_, wcx| item_actions::run_custom_command(id, wcx));
                 }
             })));
         }
@@ -391,15 +392,12 @@ fn folder_view_button(read: WinRead<'_>, p: &Palette, cx: &mut Context<Root>) ->
 }
 
 /// Custom commands shown as buttons: index, name, program and whether the command applies to the selection.
-fn custom_buttons(read: WinRead<'_>, cx: &gpui::App) -> Vec<(usize, String, String, bool)> {
+fn custom_buttons(read: WinRead<'_>, cx: &gpui::App) -> Vec<(CustomCommandId, String, String, bool)> {
     let commands = &SettingsStore::read(cx).tools.custom_commands;
     commands
         .iter()
-        .enumerate()
-        .filter(|(_, c)| c.on_toolbar && !c.program.trim().is_empty())
-        .map(|(i, c)| {
-            (i, c.name.clone(), c.program.trim().to_owned(), super::item_actions::custom_applies(read, c, cx))
-        })
+        .filter(|c| c.on_toolbar && !c.program.trim().is_empty())
+        .map(|c| (c.id, c.name.clone(), c.program.trim().to_owned(), super::item_actions::custom_applies(read, c, cx)))
         .collect()
 }
 

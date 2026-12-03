@@ -82,15 +82,30 @@ pub struct ShellInfo {
     pub family: ShellFamily,
 }
 
+filemar_fs::serial_type!(
+    /// A shell the user added, while the app runs (not stored: made when the settings are read; the stored shell is
+    /// known by its name, which the user edits).
+    pub CustomShellId
+);
+
 /// A shell the user added (Settings › Shell): any program with its arguments, e.g. `nu`, `ssh server`,
 /// `wsl -d Debian`.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CustomShell {
+    #[serde(skip, default = "CustomShellId::new")]
+    pub id: CustomShellId,
     pub name: String,
     /// A full path or a program on the `PATH`.
     pub program: String,
     pub arguments: String,
+}
+
+impl Default for CustomShell {
+    /// No program yet, with a new id.
+    fn default() -> Self {
+        Self { id: CustomShellId::new(), name: String::new(), program: String::new(), arguments: String::new() }
+    }
 }
 
 impl CustomShell {

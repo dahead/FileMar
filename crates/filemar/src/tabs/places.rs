@@ -8,7 +8,7 @@ use super::group::Group;
 use super::groups::TabGroups;
 use super::order;
 use super::split::SplitViews;
-use super::tab::Tab;
+use super::tab::{Tab, TabId};
 use filemar_core::session::GroupId;
 use std::ops::Range;
 
@@ -78,7 +78,7 @@ impl<'a> GroupPlaces<'a> {
 
     /// The tabs that go together with tab `index` into or out of a group: it and the other half of its split view,
     /// left half first.
-    pub(crate) fn unit_ids(&self, index: usize) -> Vec<u64> {
+    pub(crate) fn unit_ids(&self, index: usize) -> Vec<TabId> {
         let tabs = self.tabs;
         match self.pairs.pair_of(tabs, index) {
             Some((left, right)) => vec![tabs[left].id(), tabs[right].id()],
@@ -97,7 +97,7 @@ impl<'a> GroupPlaces<'a> {
 
     /// Where every group stands now, for the strip to record (so a group that loses its last tab keeps its place):
     /// per group its slot, the tab before it, and whether it has no tabs.
-    pub(super) fn record(&self) -> Vec<(usize, Option<u64>, bool)> {
+    pub(super) fn record(&self) -> Vec<(usize, Option<TabId>, bool)> {
         let pinned = order::pinned_count(self.tabs);
         (self.groups.all().iter())
             .map(|g| {
@@ -111,7 +111,7 @@ impl<'a> GroupPlaces<'a> {
 
     /// The slot `at` clamped to the order and the tab right before it (`None`: first after the pinned tabs), for
     /// putting a group without tabs there.
-    pub(super) fn slot(&self, at: usize) -> (usize, Option<u64>) {
+    pub(super) fn slot(&self, at: usize) -> (usize, Option<TabId>) {
         let pinned = order::pinned_count(self.tabs);
         let at = at.clamp(pinned, self.tabs.len());
         (at, (at > pinned).then(|| self.tabs[at - 1].id()))

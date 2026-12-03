@@ -4,9 +4,11 @@
 //! of them shows the gap there and lands in it, like between windows of one process. Requests
 //! go out on one worker thread, so the UI never waits for another process.
 
+use crate::tabs::TabId;
 use crate::window_list::{GroupCmd, PeerWindow, TabBundle};
 use crate::window_ref::WindowRef;
 use filemar_core::session::WindowId;
+use filemar_fs::ids::Pid;
 use filemar_platform::peers::{self, PeerServer};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -39,7 +41,7 @@ pub(crate) enum PeerRequest {
     },
     /// Tabs `ids` of this process' window `window` were dropped on window `to` of process `from` at its x `x` (a
     /// drag the system carried, Wayland): they go there.
-    Take { window: WindowId, ids: Vec<u64>, from: u32, to: WindowId, x: f32 },
+    Take { window: WindowId, ids: Vec<TabId>, from: Pid, to: WindowId, x: f32 },
     /// A change of a group of this process' window `window`, from the settings of another process.
     Group { window: WindowId, cmd: GroupCmd },
 }
@@ -71,7 +73,7 @@ enum Job {
     /// Tell every peer that this process' windows changed.
     Announce,
     Send {
-        pid: u32,
+        pid: Pid,
         request: PeerRequest,
     },
 }
@@ -83,7 +85,7 @@ pub(crate) struct Peers {
     /// The other processes' windows, refreshed when a window gets the focus or a peer announces a change.
     windows: Vec<PeerWindow>,
     /// The peer that shows the gap for a tab drag of this process.
-    hover: Option<u32>,
+    hover: Option<Pid>,
     /// Tabs given to other processes that have not arrived or come back yet: the process does not quit before.
     giving: usize,
 }
@@ -127,11 +129,11 @@ impl Peers {
     }
 
     /// The peer showing the gap for this process' tab drag.
-    pub(crate) fn hover(&self) -> Option<u32> {
+    pub(crate) fn hover(&self) -> Option<Pid> {
         self.hover
     }
 
-    pub(crate) fn set_hover(&mut self, pid: Option<u32>) {
+    pub(crate) fn set_hover(&mut self, pid: Option<Pid>) {
         self.hover = pid;
     }
 
@@ -154,13 +156,13 @@ impl Peers {
         let _ = self.jobs.send(Job::Announce);
     }
 
-    pub(crate) fn send(&self, pid: u32, request: PeerRequest) {
+    pub(crate) fn send(&self, pid: Pid, request: PeerRequest) {
         let _ = self.jobs.send(Job::Send { pid, request });
     }
 
     /// Gives tabs to process `pid` (a [`PeerRequest::Give`]); the worker reports [`PeerEvent::Delivered`] or
     /// [`PeerEvent::Undelivered`].
-    pub(crate) fn give(&mut self, pid: u32, request: PeerRequest) {
+    pub(crate) fn give(&mut self, pid: Pid, request: PeerRequest) {
         if self.jobs.send(Job::Send { pid, request }).is_ok() {
             self.giving += 1;
         }
@@ -178,7 +180,7 @@ impl Peers {
 }
 
 /// The process a job sends a hover to.
-fn hover_pid(job: &Job) -> Option<u32> {
+fn hover_pid(job: &Job) -> Option<Pid> {
     match job {
         Job::Send { pid, request: PeerRequest::Hover { .. } } => Some(*pid),
         _ => None,
@@ -188,13 +190,13 @@ fn hover_pid(job: &Job) -> Option<u32> {
 /// A hover is outdated by a later hover to the same process only: the process the drag left must still get its
 /// `Hover { at: None }`, or its gap stays open.
 fn latest_hovers(jobs: Vec<Job>) -> Vec<Job> {
-    let pids: Vec<Option<u32>> = jobs.iter().map(hover_pid).collect();
+    let pids: Vec<Option<Pid>> = jobs.iter().map(hover_pid).collect();
     let outdated = |i: usize| pids[i].is_some_and(|pid| pids[i + 1..].contains(&Some(pid)));
     jobs.into_iter().enumerate().filter(|(i, _)| !outdated(*i)).map(|(_, j)| j).collect()
 }
 
 fn work(dir: PathBuf, rx: Receiver<Job>, sink: PeerSink) {
-    let ask = |pid: u32, request: &PeerRequest| -> Option<PeerAnswer> {
+    let ask = |pid: Pid, request: &PeerRequest| -> Option<PeerAnswer> {
         let message = serde_json::to_vec(request).ok()?;
         match peers::request(filemar_core::APP_NAME, pid, &message) {
             Ok(answer) => serde_json::from_slice(&answer).ok(),

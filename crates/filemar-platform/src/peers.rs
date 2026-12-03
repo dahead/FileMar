@@ -4,6 +4,7 @@
 //! decides what they mean). Markers of processes that are gone are removed by whoever finds them.
 
 use crate::local_socket::{Listener, Stream};
+use filemar_fs::ids::Pid;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -24,9 +25,9 @@ pub struct PeerServer {
 impl PeerServer {
     /// Listens on this process' socket and leaves the marker in `dir` (`<config>/peers`).
     pub fn start(app_id: &str, dir: &Path) -> io::Result<PeerServer> {
-        let listener = Listener::bind(&socket_name(app_id, std::process::id()))?;
+        let listener = Listener::bind(&socket_name(app_id, Pid::current()))?;
         std::fs::create_dir_all(dir)?;
-        let marker = dir.join(std::process::id().to_string());
+        let marker = dir.join(Pid::current().to_string());
         std::fs::write(&marker, b"")?;
         Ok(PeerServer { listener: Some(listener), marker })
     }
@@ -52,14 +53,14 @@ impl Drop for PeerServer {
 }
 
 /// Process ids of the other peers with a marker in `dir` (not checked: a request to a gone one fails).
-pub fn peer_ids(dir: &Path) -> Vec<u32> {
-    let own = std::process::id();
+pub fn peer_ids(dir: &Path) -> Vec<Pid> {
+    let own = Pid::current();
     let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
     entries.flatten().filter_map(|e| e.file_name().to_str()?.parse().ok()).filter(|pid| *pid != own).collect()
 }
 
 /// Whether peer `pid` still listens (connects only; does not wait for its UI). Removes the marker of a gone one.
-pub fn alive(app_id: &str, dir: &Path, pid: u32) -> bool {
+pub fn alive(app_id: &str, dir: &Path, pid: Pid) -> bool {
     let alive = Stream::connect(&socket_name(app_id, pid)).is_ok();
     if !alive {
         forget(dir, pid);
@@ -68,17 +69,17 @@ pub fn alive(app_id: &str, dir: &Path, pid: u32) -> bool {
 }
 
 /// Removes the marker of a peer that no longer answers.
-pub fn forget(dir: &Path, pid: u32) {
+pub fn forget(dir: &Path, pid: Pid) {
     let _ = std::fs::remove_file(dir.join(pid.to_string()));
 }
 
 /// Sends `message` to peer `pid` and waits for its answer (blocking: call it from a worker).
-pub fn request(app_id: &str, pid: u32, message: &[u8]) -> io::Result<Vec<u8>> {
+pub fn request(app_id: &str, pid: Pid, message: &[u8]) -> io::Result<Vec<u8>> {
     request_within(app_id, pid, message, ANSWER_TIMEOUT)
 }
 
 /// [`request`] with a time limit of its own for each read and write (e.g. a short one at exit).
-pub fn request_within(app_id: &str, pid: u32, message: &[u8], timeout: Duration) -> io::Result<Vec<u8>> {
+pub fn request_within(app_id: &str, pid: Pid, message: &[u8], timeout: Duration) -> io::Result<Vec<u8>> {
     let stream = Stream::connect(&socket_name(app_id, pid))?;
     stream.set_read_timeout(Some(timeout))?;
     let mut stream = &stream;
@@ -87,7 +88,7 @@ pub fn request_within(app_id: &str, pid: u32, message: &[u8], timeout: Duration)
 }
 
 /// Local sockets belong to one user ([`crate::local_socket`]), so the name needs no user in it.
-fn socket_name(app_id: &str, pid: u32) -> String {
+fn socket_name(app_id: &str, pid: Pid) -> String {
     format!("{app_id}-peer-{pid}.sock")
 }
 

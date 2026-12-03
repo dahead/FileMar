@@ -11,6 +11,7 @@ use super::{JobSpec, Task};
 use filemar_core::session::WindowId;
 use filemar_core::step::Step;
 use filemar_fs::path::PathCase;
+use filemar_fs::transfer::JobId;
 use filemar_fs::transfer::{self, ConflictPolicy, FixedDecision, OpContext, QueueEntry, Verdict};
 use filemar_i18n::tf;
 use futures::channel::mpsc::{UnboundedReceiver, unbounded};
@@ -24,7 +25,6 @@ pub(crate) struct Operations {
     /// Finished operations whose card is gone, newest first (the jobs view lists them).
     history: OpHistory,
     handover: Handover,
-    next_id: u64,
     /// The window whose cards are under the pointer: its finished cards stay until the pointer leaves.
     hover: Option<WindowId>,
     wake: Wake,
@@ -51,7 +51,6 @@ impl Operations {
             tasks: TaskList::default(),
             history: OpHistory::default(),
             handover: Handover::default(),
-            next_id: 1,
             hover: None,
             wake,
         };
@@ -111,7 +110,7 @@ impl Operations {
         let text = spec.text(filemar_platform::current().capabilities().trash_name);
         let paths = spec.drive_paths();
         let drives = transfer::queue_drives(paths.iter().map(PathBuf::as_path), mounts, self.case);
-        let mut task = Task::new(self.next_id, origin.to_owned(), text, drives, receiver);
+        let mut task = Task::new(JobId::new(), origin.to_owned(), text, drives, receiver);
         if task.text().kind.queues(task.drives()) {
             *task.waiting_mut() = Some(Waiting::new(spec, ctx));
         } else {
@@ -122,7 +121,6 @@ impl Operations {
             }
         }
         self.tasks.push(task);
-        self.next_id += 1;
         self.schedule();
         let _ = self.wake.unbounded_send(());
     }
@@ -148,31 +146,28 @@ impl Operations {
 
     /// Starts every waiting job whose turn it is (or that is small), and notes what the others wait for.
     fn schedule(&mut self) {
-        let small: Vec<bool> = self.tasks.iter().map(|t| t.waiting().is_some_and(Waiting::starts_at_once)).collect();
         let verdicts = {
-            let states: Vec<_> = self.tasks.iter().map(Task::queue_state).collect();
-            let entries: Vec<QueueEntry> =
-                self.tasks.iter().zip(&states).map(|(t, &state)| QueueEntry { state, drives: t.drives() }).collect();
+            let entries: Vec<QueueEntry> = (self.tasks.iter())
+                .map(|t| QueueEntry { job: t.id(), state: t.queue_state(), drives: t.drives() })
+                .collect();
             transfer::plan_queue(&entries)
         };
-        let ids: Vec<u64> = self.tasks.iter().map(Task::id).collect();
-        for (i, verdict) in verdicts.into_iter().enumerate() {
+        for (id, verdict) in verdicts {
+            let Some(task) = self.tasks.iter_mut().find(|t| t.id() == id) else { continue };
+            let small = task.waiting().is_some_and(Waiting::starts_at_once);
             match verdict {
-                Some(Verdict::Start) => self.launch(ids[i]),
-                Some(Verdict::Behind(_)) if small[i] => self.launch(ids[i]),
-                Some(Verdict::Behind(j)) => {
-                    let task = self.tasks.iter_mut().find(|t| t.id() == ids[i]);
-                    if let Some(w) = task.and_then(|t| t.waiting_mut().as_mut()) {
-                        w.wait_behind(ids[j], &self.wake);
+                Verdict::Behind(behind) if !small => {
+                    if let Some(w) = task.waiting_mut().as_mut() {
+                        w.wait_behind(behind, &self.wake);
                     }
                 }
-                None => {}
+                Verdict::Start | Verdict::Behind(_) => self.launch(id),
             }
         }
     }
 
     /// Starts the job of the waiting task `id` now.
-    fn launch(&mut self, id: u64) {
+    fn launch(&mut self, id: JobId) {
         let Some(task) = self.tasks.iter_mut().find(|t| t.id() == id) else { return };
         let Some(waiting) = task.waiting_mut().take() else { return };
         let (spec, ctx) = waiting.into_job();
@@ -180,7 +175,7 @@ impl Operations {
     }
 
     /// Pause / Resume of task `id` (a waiting one is held or let go).
-    pub(crate) fn toggle_pause(&mut self, id: u64) {
+    pub(crate) fn toggle_pause(&mut self, id: JobId) {
         if let Some(task) = self.tasks.iter_mut().find(|t| t.id() == id) {
             task.toggle_pause();
         }
@@ -189,7 +184,7 @@ impl Operations {
     }
 
     /// Cancel of task `id`.
-    pub(crate) fn cancel(&mut self, id: u64) {
+    pub(crate) fn cancel(&mut self, id: JobId) {
         if let Some(task) = self.tasks.iter_mut().find(|t| t.id() == id) {
             task.cancel();
         }
@@ -197,7 +192,7 @@ impl Operations {
     }
 
     /// "Start now": the waiting task `id` starts without waiting for its drives.
-    pub(crate) fn start_now(&mut self, id: u64) {
+    pub(crate) fn start_now(&mut self, id: JobId) {
         if self.tasks.find(id).is_some() {
             self.launch(id);
             self.schedule();
@@ -207,7 +202,7 @@ impl Operations {
 
     /// Moves the waiting task `id` before the waiting task in front of it (previous) or after the one behind it
     /// (next).
-    pub(crate) fn move_waiting(&mut self, id: u64, step: Step) {
+    pub(crate) fn move_waiting(&mut self, id: JobId, step: Step) {
         if self.tasks.move_waiting(id, step) {
             self.schedule();
         }
@@ -249,7 +244,7 @@ impl Operations {
     }
 
     /// ✕ on a card: a running operation goes on without its card, a finished one is removed.
-    pub(crate) fn hide(&mut self, id: u64) {
+    pub(crate) fn hide(&mut self, id: JobId) {
         if let Some(task) = self.tasks.iter_mut().find(|t| t.id() == id) {
             task.card_mut().hide();
         }

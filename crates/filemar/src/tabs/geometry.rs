@@ -2,6 +2,9 @@
 //! ([`Item`] of a [`Kind`]) and the units dragged tabs drop between. The layout (`bar_layout`), its animation
 //! (`motion`) and the drag (`drag`) share them.
 
+use super::tab::TabId;
+use filemar_core::session::GroupId;
+
 /// The tab strip in window points.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Strip {
@@ -27,10 +30,39 @@ pub(crate) enum Kind {
     Pair(usize),
 }
 
+/// What a laid-out element stands for, so its animation and hover follow it across frames: a tab, a group's chip,
+/// or a split view's handle (known by its left half).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum BarItemKey {
+    Tab(TabId),
+    Chip(GroupId),
+    Pair(TabId),
+}
+
+impl BarItemKey {
+    /// The tab whose drag carries this element along (a tab, or the left half of a split view).
+    pub(crate) fn tab(self) -> Option<TabId> {
+        match self {
+            BarItemKey::Tab(id) | BarItemKey::Pair(id) => Some(id),
+            BarItemKey::Chip(_) => None,
+        }
+    }
+}
+
+impl From<BarItemKey> for gpui::ElementId {
+    fn from(key: BarItemKey) -> Self {
+        match key {
+            BarItemKey::Tab(id) => ("tab", id.get()).into(),
+            BarItemKey::Pair(id) => ("pair", id.get()).into(),
+            BarItemKey::Chip(id) => gpui::ElementId::Name(format!("chip-{id}").into()),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Item {
     pub(crate) kind: Kind,
-    pub(crate) key: u64,
+    pub(crate) key: BarItemKey,
     pub(crate) unit: usize,
     pub(crate) x: f32,
     pub(crate) w: f32,
@@ -47,7 +79,7 @@ pub(crate) struct Unit {
     /// A group chip (or a whole group).
     pub(crate) chip: bool,
     /// The one tab of a plain tab unit (not pinned, not a split view, no group): tabs can be dropped onto it.
-    pub(crate) tab: Option<u64>,
+    pub(crate) tab: Option<TabId>,
     pub(crate) x0: f32,
     pub(crate) x1: f32,
 }

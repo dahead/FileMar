@@ -5,6 +5,7 @@
 use super::Task;
 use filemar_core::session::WindowId;
 use filemar_core::undo::UndoEntry;
+use filemar_fs::transfer::JobId;
 use std::path::PathBuf;
 
 /// Changed folders kept for windows that look later.
@@ -13,7 +14,7 @@ const MAX_CHANGED: usize = 64;
 #[derive(Default)]
 pub(crate) struct Handover {
     /// Undo entries of finished operations with the window that started them and the operation's id.
-    undo: Vec<(WindowId, UndoEntry, u64)>,
+    undo: Vec<(WindowId, UndoEntry, JobId)>,
     /// Operations refused before they started, as (window, message) for the window's status bar.
     refused: Vec<(WindowId, String)>,
     /// (from, to) of moved items.
@@ -73,7 +74,7 @@ impl Handover {
     }
 
     /// Undo entries of operations started by `window`, with the operation's id.
-    pub(crate) fn take_undo(&mut self, window: &WindowId) -> Vec<(UndoEntry, u64)> {
+    pub(crate) fn take_undo(&mut self, window: &WindowId) -> Vec<(UndoEntry, JobId)> {
         let mut taken = Vec::new();
         self.undo.retain(|(origin, entry, id)| {
             if origin == window {

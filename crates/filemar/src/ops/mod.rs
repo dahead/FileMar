@@ -30,6 +30,7 @@ mod trash_jobs;
 
 use crate::app_state::settings_store::SettingsStore;
 use filemar_core::session::WindowId;
+use filemar_fs::transfer::JobId;
 pub(crate) use operations::Operations;
 use poll::POLL_INTERVAL;
 pub(crate) use spec::{JobBody, JobSpec};
@@ -45,7 +46,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 /// Runs `f` on task `id` of the global (a button of its card was pressed).
-fn with_task(id: u64, cx: &mut App, f: impl FnOnce(&mut Task)) {
+fn with_task(id: JobId, cx: &mut App, f: impl FnOnce(&mut Task)) {
     cx.update_global::<Operations, _>(|ops, _| {
         if let Some(task) = ops.tasks_mut().iter_mut().find(|t| t.id() == id) {
             f(task);

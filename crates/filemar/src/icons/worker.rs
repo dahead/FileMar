@@ -7,11 +7,13 @@
 //!
 //! Images are converted to GPUI's [`RenderImage`] (BGRA) here, so the UI thread only stores the result.
 
+use super::key::CacheKey;
 use filemar_core::folder_colors::Rgb;
 use filemar_fs::listing::FileType;
 use filemar_fs::path::LocalPath;
 use filemar_platform::{Image, PlaceIcon};
 use filemar_ui_base::color::{self, RgbaExt as _};
+use filemar_view::icon::IconGeneration;
 use gpui::RenderImage;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -27,7 +29,16 @@ pub(super) const THUMB_WORKERS: usize = 3;
 pub(super) type Wake = Arc<dyn Fn() + Send + Sync>;
 
 /// Folder generations still shown by some list; requests of other generations are skipped.
-pub(super) type Live = Arc<Mutex<HashSet<u64>>>;
+pub(super) type Live = Arc<Mutex<HashSet<IconGeneration>>>;
+
+/// Where a request's answer is wanted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Scope {
+    /// In every folder, for the whole session (type icons, type names).
+    Session,
+    /// For the items of one folder a list shows.
+    Folder(IconGeneration),
+}
 
 pub(super) enum Job {
     Type { ty: FileType, px: u32 },
@@ -40,10 +51,9 @@ pub(super) enum Job {
 }
 
 pub(super) struct Request {
-    pub(crate) key: u64,
+    pub(crate) key: CacheKey,
     pub(crate) job: Job,
-    /// Folder generation the request belongs to; 0 = valid in every folder (type icons, type names).
-    pub(crate) generation: u64,
+    pub(crate) scope: Scope,
 }
 
 pub(super) enum Output {
@@ -55,8 +65,8 @@ pub(super) enum Output {
 }
 
 pub(super) struct Done {
-    pub(crate) key: u64,
-    pub(crate) generation: u64,
+    pub(crate) key: CacheKey,
+    pub(crate) scope: Scope,
     pub(crate) out: Output,
 }
 
@@ -73,8 +83,8 @@ impl Queue {
     }
 
     /// Drops all waiting requests of folder generation `generation` (the folder was left).
-    pub(super) fn drop_generation(&self, generation: u64) {
-        self.stack.lock().expect("icon queue").retain(|r| r.generation != generation);
+    pub(super) fn drop_generation(&self, generation: IconGeneration) {
+        self.stack.lock().expect("icon queue").retain(|r| r.scope != Scope::Folder(generation));
     }
 
     fn pop(&self) -> Request {
@@ -95,10 +105,12 @@ pub(super) fn spawn(name: &str, count: usize, queue: Arc<Queue>, live: Live, tx:
         let spawned = filemar_ui_base::worker::service(format!("{name}-{n}"), move || {
             loop {
                 let request = queue.pop();
-                let stale = request.generation != 0
-                    && !live.lock().unwrap_or_else(|e| e.into_inner()).contains(&request.generation);
+                let stale = match request.scope {
+                    Scope::Session => false,
+                    Scope::Folder(g) => !live.lock().unwrap_or_else(|e| e.into_inner()).contains(&g),
+                };
                 let out = if stale { Output::Skipped } else { run_guarded(request.job) };
-                if tx.send(Done { key: request.key, generation: request.generation, out }).is_err() {
+                if tx.send(Done { key: request.key, scope: request.scope, out }).is_err() {
                     return;
                 }
                 wake();

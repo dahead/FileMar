@@ -4,7 +4,7 @@
 use super::super::msg::FavoritesDone as Done;
 use crate::app_state::settings_store::SettingsStore;
 
-use filemar_core::navigation::{Favorite, Favorites as _, set_hidden};
+use filemar_core::navigation::{Favorite, FavoriteId, Favorites as _, set_hidden};
 use filemar_i18n::{t, tf};
 use gpui::App;
 
@@ -78,11 +78,12 @@ pub(crate) struct Removed {
     pub(crate) hidden: bool,
 }
 
-/// Removes the favorite at `index` (and forgets that it was hidden, so adding it again shows it).
-pub(crate) fn remove(index: usize, cx: &mut App) -> Option<Removed> {
+/// Removes favorite `id` (and forgets that it was hidden, so adding it again shows it).
+pub(crate) fn remove(id: FavoriteId, cx: &mut App) -> Option<Removed> {
     let case = filemar_platform::current().path_case();
     let settings = SettingsStore::read(cx);
-    let favorite = settings.navigation.favorites.get(index)?.clone();
+    let index = settings.navigation.favorites.iter().position(|f| f.id() == id)?;
+    let favorite = settings.navigation.favorites[index].clone();
     let hidden = filemar_core::navigation::is_hidden(&settings.navigation.hidden_favorites, favorite.path(), case);
     let path = favorite.path().to_owned();
     SettingsStore::update(cx, |s| {

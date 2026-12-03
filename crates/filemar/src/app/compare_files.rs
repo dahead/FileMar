@@ -12,13 +12,14 @@ use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::ops::{self, JobSpec};
 use filemar_core::session::WindowId;
+use filemar_fs::transfer::JobId;
 use filemar_fs::transfer::{ConflictPolicy, Resolution};
 use filemar_i18n::t;
 use gpui::{App, PathPromptOptions, Window};
 use std::path::PathBuf;
 
 /// "Details…" of comparison `id`: its result as a tab of `window`.
-pub(crate) fn show_compare_result(id: u64, window: &mut Window, cx: &mut App) {
+pub(crate) fn show_compare_result(id: JobId, window: &mut Window, cx: &mut App) {
     if let Some(root) = window.root::<Root>().flatten() {
         root.update(cx, |root, cx| root.with_part(workspace::at, window, cx, |w, wcx| w.show_compare_result(id, wcx)));
     }

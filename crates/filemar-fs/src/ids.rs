@@ -113,6 +113,47 @@ impl FromStr for Serial {
     }
 }
 
+/// Written as its number, for messages between processes (never to a file: the next run counts anew).
+impl serde::Serialize for Serial {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_u64(self.get())
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Serial {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Serial, D::Error> {
+        let number = NonZeroU64::deserialize(deserializer)?;
+        Ok(Serial(number))
+    }
+}
+
+/// A process id of the system: names other filemar processes (peers, the process a restart replaces) and the files
+/// that belong to one process. Written as its decimal number (also in messages between processes).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
+pub struct Pid(u32);
+
+impl Pid {
+    /// This process.
+    pub fn current() -> Pid {
+        Pid(std::process::id())
+    }
+}
+
+impl fmt::Display for Pid {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl FromStr for Pid {
+    type Err = NotAnId;
+
+    fn from_str(text: &str) -> Result<Pid, NotAnId> {
+        text.parse().map(Pid).map_err(|_| NotAnId)
+    }
+}
+
 /// SplitMix64 finalizer: spreads the bits so ids do not look sequential.
 fn mix(mut z: u64) -> u64 {
     z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);

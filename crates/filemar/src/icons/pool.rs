@@ -1,8 +1,8 @@
 //! The worker pool: the icon and the thumbnail queue with their threads ([`super::worker`]), the folder generations
 //! still shown (requests of others are skipped), and the results waiting for the UI thread.
 
-use super::key;
 use super::worker::{self, Done, Live, Queue, Request};
+use filemar_view::icon::IconGeneration;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 
@@ -12,7 +12,6 @@ pub(super) struct Pool {
     thumbs: Arc<Queue>,
     rx: Receiver<Done>,
     live: Live,
-    next_generation: u64,
 }
 
 impl Pool {
@@ -25,26 +24,27 @@ impl Pool {
         let (n, t) = (worker::ICON_WORKERS, worker::THUMB_WORKERS);
         worker::spawn("icons", n, queue.clone(), live.clone(), tx.clone(), wake.clone());
         worker::spawn("thumbs", t, thumbs.clone(), live.clone(), tx, wake);
-        Pool { queue, thumbs, rx, live, next_generation: 1 }
+        Pool { queue, thumbs, rx, live }
     }
 
     /// Asks the workers; thumbnails go to their own queue.
     pub(super) fn push(&self, request: Request) {
-        let queue = if key::is_thumbnail(request.key) { &self.thumbs } else { &self.queue };
+        let queue = if request.key.is_thumbnail() { &self.thumbs } else { &self.queue };
         queue.push(request);
     }
 
-    /// A list shows another folder: `old` (its previous generation, 0 for none) is no longer shown and its waiting
+    /// A list shows another folder: `old` (its previous generation, if any) is no longer shown and its waiting
     /// requests go; returns the generation for the new folder's requests.
-    pub(super) fn new_folder(&mut self, old: u64) -> u64 {
-        let generation = self.next_generation;
-        self.next_generation += 1;
+    pub(super) fn new_folder(&mut self, old: Option<IconGeneration>) -> IconGeneration {
+        let generation = IconGeneration::new();
         {
             let mut live = self.live.lock().unwrap_or_else(|e| e.into_inner());
-            live.remove(&old);
+            if let Some(old) = &old {
+                live.remove(old);
+            }
             live.insert(generation);
         }
-        if old != 0 {
+        if let Some(old) = old {
             self.queue.drop_generation(old);
             self.thumbs.drop_generation(old);
         }
@@ -52,7 +52,7 @@ impl Pool {
     }
 
     /// The list owning generation `generation` went away: its waiting requests go.
-    pub(super) fn release(&self, generation: u64) {
+    pub(super) fn release(&self, generation: IconGeneration) {
         self.live.lock().unwrap_or_else(|e| e.into_inner()).remove(&generation);
         self.queue.drop_generation(generation);
         self.thumbs.drop_generation(generation);

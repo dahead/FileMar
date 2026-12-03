@@ -13,6 +13,7 @@ use crate::commands::{Cmd, Command};
 use crate::widgets::button;
 use crate::widgets::controls::{help_text, link};
 use filemar_core::settings::Settings;
+use filemar_fs::search::SavedSearchId;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::theme::metrics as m;
@@ -27,8 +28,8 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut 
     if r.visible(&[t(SAVED_SEARCHES_SECTION), help]) {
         r.add(help_text(help, p));
     }
-    let shown: Vec<Entry> = (s.search.saved_searches.iter())
-        .map(|x| Entry { path: x.folder.clone(), name: x.name.clone().into(), hidden: false })
+    let shown: Vec<Entry<_>> = (s.search.saved_searches.iter())
+        .map(|x| Entry { key: x.id, path: x.folder.clone(), name: x.name.clone().into(), hidden: false })
         .collect();
     if shown.is_empty() {
         let empty = t("prefs.no_saved_searches");
@@ -36,20 +37,23 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut 
             r.add(help_text(empty, p));
         }
     } else {
-        let names: Rc<[String]> = s.search.saved_searches.iter().map(|x| x.name.clone()).collect();
         let host = d.hosts().saved_search.clone();
-        let apply: entries::Apply = Rc::new(move |op, d, window, cx| {
+        let apply: entries::Apply<SavedSearchId> = Rc::new(move |op, d, window, cx| {
             match op {
-                Op::Move(from, to) => SettingsStore::update(cx, |s| {
+                Op::Move(id, to) => SettingsStore::update(cx, |s| {
                     let list = &mut s.search.saved_searches;
-                    if from < list.len() && to < list.len() {
+                    if let Some(from) = list.iter().position(|x| x.id == id)
+                        && to < list.len()
+                    {
                         let search = list.remove(from);
                         list.insert(to, search);
                     }
                 }),
-                Op::Remove(i) => d.parts_mut().saved_removed = remove(i, cx),
-                Op::Edit(i) => {
-                    if let (Some(host), Some(name)) = (host.clone(), names.get(i).cloned()) {
+                Op::Remove(id) => d.parts_mut().saved_removed = remove(id, cx),
+                Op::Edit(id) => {
+                    let searches = &SettingsStore::read(cx).search.saved_searches;
+                    let name = searches.iter().find(|x| x.id == id).map(|x| x.name.clone());
+                    if let (Some(host), Some(name)) = (host.clone(), name) {
                         // The host closes the settings: after this update of theirs.
                         window.defer(cx, move |window, cx| host.edit(Some(name), window, cx));
                     }

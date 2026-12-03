@@ -10,6 +10,7 @@ use super::history::{JobRecord, OpHistory};
 use super::progress::Glide;
 use filemar_core::session::WindowId;
 use filemar_core::step::Step;
+use filemar_fs::transfer::JobId;
 use filemar_fs::transfer::{self, JobKind};
 use filemar_i18n::{t, tf, tn};
 use std::time::{Duration, Instant};
@@ -43,7 +44,7 @@ impl TaskList {
     }
 
     /// Task `id`.
-    pub(crate) fn find(&self, id: u64) -> Option<&Task> {
+    pub(crate) fn find(&self, id: JobId) -> Option<&Task> {
         self.tasks.iter().find(|t| t.id() == id)
     }
 
@@ -193,7 +194,7 @@ impl TaskList {
     }
 
     /// Whether the waiting task `id` can move up (previous) or down (next).
-    pub(crate) fn can_move_waiting(&self, id: u64, step: Step) -> bool {
+    pub(crate) fn can_move_waiting(&self, id: JobId, step: Step) -> bool {
         let Some(at) = self.tasks.iter().position(|t| t.id() == id && t.is_waiting()) else { return false };
         match step {
             Step::Previous => self.tasks[..at].iter().any(Task::is_waiting),
@@ -203,7 +204,7 @@ impl TaskList {
 
     /// Moves the waiting task `id` before the waiting task in front of it (previous) or after the one behind it
     /// (next); true when it moved.
-    pub(super) fn move_waiting(&mut self, id: u64, step: Step) -> bool {
+    pub(super) fn move_waiting(&mut self, id: JobId, step: Step) -> bool {
         let Some(at) = self.tasks.iter().position(|t| t.id() == id && t.is_waiting()) else { return false };
         let other = match step {
             Step::Previous => self.tasks[..at].iter().rposition(Task::is_waiting),
@@ -266,7 +267,7 @@ impl TaskList {
     /// The finished operations without errors that ended [`DONE_SHOWN`] ago and whose card may go: always when no
     /// window shows it, else only with `auto_hide` (the setting) and not while the pointer is on that window's cards
     /// (`hover`). A comparison's card stays until it is closed: it holds the answer.
-    pub(super) fn expired(&self, auto_hide: bool, now: Instant, hover: Option<&WindowId>) -> Vec<u64> {
+    pub(super) fn expired(&self, auto_hide: bool, now: Instant, hover: Option<&WindowId>) -> Vec<JobId> {
         let expired = |t: &Task| {
             let done = t.progress().finished_at().is_some_and(|at| now.saturating_duration_since(at) >= DONE_SHOWN);
             let kept = t.text().kind == JobKind::Compare && !t.is_cancelled();

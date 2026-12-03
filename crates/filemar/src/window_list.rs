@@ -4,10 +4,12 @@
 //! process level implements and installs before the first window opens. Saving the session is scheduled here and
 //! done by the process (it adds the windows waiting in the tray).
 
+use crate::tabs::TabId;
 use crate::window_ref::WindowRef;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::session::{GroupId, TabGroup, TabState, WindowId, WindowSession};
 use filemar_core::step::Step;
+use filemar_fs::ids::Pid;
 use gpui::{AnyWindowHandle, App, BorrowAppContext as _, Bounds, Global, Pixels, Point};
 use std::time::Duration;
 
@@ -55,8 +57,8 @@ pub(crate) struct TabHere {
     /// The tab is a compare view made in this process (its result may still be in memory); one without this is
     /// dropped when it arrives.
     pub(crate) compare_here: bool,
-    /// Its running shells, parked by the window it leaves, one id per terminal of its saved state (0: none).
-    pub(crate) parked: Vec<u64>,
+    /// Its running shells, parked by the window it leaves, one id for each of the first terminals of its saved state.
+    pub(crate) parked: Vec<crate::terminal::TermSessionId>,
 }
 
 /// A group as other windows and processes see it (group menus, the settings page).
@@ -89,7 +91,7 @@ pub(crate) enum GroupCmd {
 /// A window of another process.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct PeerWindow {
-    pub(crate) pid: u32,
+    pub(crate) pid: Pid,
     /// The window (its own process sends it as its own).
     pub(crate) id: WindowRef,
     pub(crate) title: String,
@@ -217,7 +219,7 @@ pub(crate) trait Process {
     /// Opens the most recently closed window again.
     fn reopen_closed(&self, cx: &mut App);
     /// The other processes' window under screen point `p` (logical pixels): its process.
-    fn peer_at(&self, p: (f32, f32), cx: &App) -> Option<u32>;
+    fn peer_at(&self, p: (f32, f32), cx: &App) -> Option<Pid>;
     /// A tab drag of this process hovers at screen point `screen` outside its windows: the window of another process
     /// under it shows the gap for `count` tabs (the previous one hides it).
     fn hover_peer(&self, screen: Option<(f32, f32)>, count: usize, cx: &mut App);
@@ -226,11 +228,11 @@ pub(crate) trait Process {
     /// Tabs for window `window` of another process, dropped at its x `x`. Returns them when no process has it.
     fn give_to_peer(&self, window: &WindowRef, bundle: TabBundle, x: Option<f32>, cx: &mut App) -> Option<TabBundle>;
     /// The process of window `window`, when another process has it.
-    fn peer_of(&self, window: &WindowRef, cx: &App) -> Option<u32>;
+    fn peer_of(&self, window: &WindowRef, cx: &App) -> Option<Pid>;
     /// A change of a group of window `window` of another process.
     fn group_cmd_to_peer(&self, window: &WindowRef, cmd: GroupCmd, cx: &App);
     /// Tabs `ids` of window `window` in process `pid` were dropped on this process' window `to` at its x `x`.
-    fn take_from_peer(&self, pid: u32, window: WindowId, ids: Vec<u64>, to: WindowId, x: f32, cx: &App);
+    fn take_from_peer(&self, pid: Pid, window: WindowId, ids: Vec<TabId>, to: WindowId, x: f32, cx: &App);
     /// Closed windows wait in the tray instead of ending the process.
     fn runs_in_background(&self, cx: &App) -> bool;
     /// Window `id` goes into the tray with its state `session` and what only this process has of its tabs (`here`).

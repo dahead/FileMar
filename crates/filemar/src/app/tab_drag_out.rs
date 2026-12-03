@@ -10,11 +10,13 @@ use super::Root;
 use super::part::{WinCx, WindowRequest};
 use super::window_ops::TabMoves;
 use super::workspace;
+use crate::tabs::TabId;
 use crate::tabs::Tabs;
 use crate::tabs::drag::DragEnd;
 use crate::window_list::Windows;
 use crate::window_ref::WindowRef;
 use filemar_core::session::WindowId;
+use filemar_fs::ids::Pid;
 use gpui::{
     App, AppContext as _, Context, DispatchPhase, DragMoveEvent, ExternalDragPayload, ExternalPaths, FileDragPaths,
     FileDropEvent, IntoElement, Render, StatefulInteractiveElement, Styled as _, WeakEntity, Window, canvas,
@@ -44,16 +46,16 @@ impl Render for NoGhost {
 /// Tabs carried by a system drag.
 #[derive(Debug, PartialEq)]
 pub(super) struct Carried {
-    pub(crate) pid: u32,
+    pub(crate) pid: Pid,
     /// Session id of their window.
     pub(crate) window: WindowId,
-    pub(crate) ids: Vec<u64>,
+    pub(crate) ids: Vec<TabId>,
 }
 
 impl Carried {
     /// The path that names the tabs: `<temp>/filemar-tabs.<pid>.<window>.<id>-<id>…`.
     fn path(&self) -> PathBuf {
-        let ids: Vec<String> = self.ids.iter().map(u64::to_string).collect();
+        let ids: Vec<String> = self.ids.iter().map(TabId::to_string).collect();
         std::env::temp_dir().join(format!("{MARKER}{}.{}.{}", self.pid, self.window, ids.join("-")))
     }
 
@@ -62,7 +64,7 @@ impl Carried {
         let mut parts = rest.splitn(3, '.');
         let pid = parts.next()?.parse().ok()?;
         let window: WindowId = parts.next()?.parse().ok()?;
-        let ids: Option<Vec<u64>> = parts.next()?.split('-').map(|id| id.parse().ok()).collect();
+        let ids: Option<Vec<TabId>> = parts.next()?.split('-').map(|id| id.parse().ok()).collect();
         Some(Carried { pid, window, ids: ids.filter(|ids| !ids.is_empty())? })
     }
 
@@ -90,7 +92,7 @@ fn payload(token: &TabDragToken, _: &mut Window, cx: &mut App) -> Option<Externa
     let root = token.0.upgrade()?;
     let root = root.read(cx);
     let drag = root.workspace.tabs.bar().drag().filter(|d| d.detached())?;
-    let carried = Carried { pid: std::process::id(), window: root.id, ids: drag.ids().to_vec() };
+    let carried = Carried { pid: Pid::current(), window: root.id, ids: drag.ids().to_vec() };
     Some(ExternalDragPayload::Files(FileDragPaths::new([(carried.path(), false)])))
 }
 
@@ -138,7 +140,7 @@ impl TabMoves<'_> {
         self.tab_hover(None, wcx);
         let Carried { pid, window: from, ids } = carried;
         let to = *wcx.read.id();
-        if pid != std::process::id() {
+        if pid != Pid::current() {
             crate::window_list::process(wcx.cx).take_from_peer(pid, from, ids, to, x, wcx.cx);
             return;
         }
@@ -172,7 +174,7 @@ impl TabMoves<'_> {
                 cx.background_executor().timer(TAKEN_WAIT).await;
                 let _ = root.update_in(cx, |root, window, cx| {
                     root.with_part(workspace::at, window, cx, |w, wcx| {
-                        let left: Vec<u64> =
+                        let left: Vec<TabId> =
                             ids.into_iter().filter(|&id| w.tabs.strip().position_of(id).is_some()).collect();
                         if !left.is_empty() {
                             w.moves().move_to_new_window(left, wcx);

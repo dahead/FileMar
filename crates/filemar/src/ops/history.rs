@@ -5,6 +5,7 @@
 use super::Task;
 use super::look::Icon;
 use filemar_fs::time::Timestamp;
+use filemar_fs::transfer::JobId;
 use filemar_i18n::t;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
@@ -27,7 +28,7 @@ pub(crate) enum Ending {
 
 /// A finished operation as the jobs view lists it.
 pub(crate) struct JobRecord {
-    pub(crate) id: u64,
+    pub(crate) id: JobId,
     pub(crate) icon: Icon,
     /// What it did ("Copied 3 items to “Backup”"; a cancelled one keeps its running title).
     pub(crate) title: String,

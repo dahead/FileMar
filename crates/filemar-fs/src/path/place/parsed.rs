@@ -98,7 +98,7 @@ impl Place {
     }
 
     /// The result of compare job `id`.
-    pub fn compare(id: u64) -> Place {
+    pub fn compare(id: crate::transfer::JobId) -> Place {
         made(super::text::compare_path(id), PlaceKind::Compare(id))
     }
 

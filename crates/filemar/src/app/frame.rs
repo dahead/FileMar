@@ -11,6 +11,7 @@ use super::title_bar::Caption;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::glyphs::{self, Glyph};
+use crate::tabs::TabId;
 use crate::tabs::group_name::GroupName;
 use crate::widgets::Tooltip;
 use crate::window_list;
@@ -30,7 +31,7 @@ use gpui::{
 pub(super) enum Overlay {
     GroupName(Entity<GroupName>, #[expect(dead_code, reason = "held to keep the subscription alive")] Subscription),
     /// "Close 5 tabs?" (and the group closed with them)
-    ConfirmClose(Vec<u64>, Option<GroupId>),
+    ConfirmClose(Vec<TabId>, Option<GroupId>),
 }
 
 /// The window's frame as one part: geometry, full screen, the title, the caption buttons, the tab bar's small

@@ -3,6 +3,7 @@
 //! group") but has no chip in the tab bar. Which tabs a group has is the strip's order data.
 
 use super::group::Group;
+use super::tab::TabId;
 use filemar_core::folder_colors::{Rgb, next_group_color};
 use filemar_core::session::GroupId;
 
@@ -67,13 +68,13 @@ impl TabGroups {
     }
 
     /// Puts group `id` before tab `at`, behind tab `after` (`None`: first after the pinned tabs).
-    pub(super) fn set_place(&mut self, id: &GroupId, at: usize, after: Option<u64>) {
+    pub(super) fn set_place(&mut self, id: &GroupId, at: usize, after: Option<TabId>) {
         self.edit(id, |g| (g.at, g.after) = (at, after));
     }
 
     /// Records the places of all groups (`places[k]` for group `k`: its slot, the tab before it, and whether it has
     /// no tabs, which also expands it).
-    pub(super) fn record_places(&mut self, places: &[(usize, Option<u64>, bool)]) {
+    pub(super) fn record_places(&mut self, places: &[(usize, Option<TabId>, bool)]) {
         for (group, &(at, after, empty)) in self.groups.iter_mut().zip(places) {
             group.at = at;
             group.after = after;

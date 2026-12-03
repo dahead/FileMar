@@ -8,7 +8,7 @@ use super::groups::TabGroups;
 use super::order;
 use super::places::GroupPlaces;
 use super::split::SplitViews;
-use super::tab::{PinState, Tab};
+use super::tab::{PinState, Tab, TabId};
 use filemar_core::session::GroupId;
 use filemar_core::settings::NewTabPosition;
 use std::path::PathBuf;
@@ -62,7 +62,7 @@ impl TabStrip {
         &mut self.tabs[self.active]
     }
 
-    pub(crate) fn position_of(&self, id: u64) -> Option<usize> {
+    pub(crate) fn position_of(&self, id: TabId) -> Option<usize> {
         order::position_of(&self.tabs, id)
     }
 
@@ -92,7 +92,7 @@ impl TabStrip {
     }
 
     /// Ids of the member tabs of group `id`.
-    pub(crate) fn group_tab_ids(&self, id: &GroupId) -> Vec<u64> {
+    pub(crate) fn group_tab_ids(&self, id: &GroupId) -> Vec<TabId> {
         self.tabs[self.group_span(id)].iter().map(Tab::id).collect()
     }
 
@@ -153,7 +153,7 @@ impl TabStrip {
     }
 
     /// Inserts `tabs` at `at` and shows tab `shown` among them (its group's places come with the groups).
-    pub(super) fn insert(&mut self, at: usize, tabs: Vec<Tab>, shown: Option<u64>, pairs: &SplitViews) {
+    pub(super) fn insert(&mut self, at: usize, tabs: Vec<Tab>, shown: Option<TabId>, pairs: &SplitViews) {
         let at = at.min(self.tabs.len());
         self.tabs.splice(at..at, tabs);
         self.normalize(pairs);
@@ -197,7 +197,7 @@ impl TabStrip {
     }
 
     /// Moves the tabs `ids` (in this order) to index `to` of the remaining tabs (pinned tabs stay first).
-    pub(crate) fn move_tabs(&mut self, ids: &[u64], to: usize) {
+    pub(crate) fn move_tabs(&mut self, ids: &[TabId], to: usize) {
         let active_id = self.tabs[self.active].id();
         let mut moved = Vec::with_capacity(ids.len());
         for id in ids {
@@ -215,7 +215,7 @@ impl TabStrip {
     }
 
     /// Removes the tabs `ids` (moving to another window); returns them in order.
-    pub(super) fn take(&mut self, ids: &[u64], pairs: &SplitViews) -> Vec<Tab> {
+    pub(super) fn take(&mut self, ids: &[TabId], pairs: &SplitViews) -> Vec<Tab> {
         let active_id = self.tabs[self.active].id();
         let mut taken = Vec::with_capacity(ids.len());
         for id in ids {

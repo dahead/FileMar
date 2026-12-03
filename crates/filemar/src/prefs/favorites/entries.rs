@@ -17,34 +17,35 @@ use gpui::{
 };
 use std::rc::Rc;
 
-/// One entry of a list as the page shows it.
-pub(crate) struct Entry {
+/// One entry of a list as the page shows it, known by its id `K`.
+pub(crate) struct Entry<K> {
+    pub(crate) key: K,
     pub(crate) path: String,
     pub(crate) name: SharedString,
     /// Left out of the navigation pane (kept in the list).
     pub(crate) hidden: bool,
 }
 
-/// A change the user asked for, by index into the shown list.
+/// A change the user asked for, naming the entry by its id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Op {
-    /// Move the entry from the first index to the second.
-    Move(usize, usize),
-    Remove(usize),
+pub(crate) enum Op<K> {
+    /// Move the entry to this position of the list.
+    Move(K, usize),
+    Remove(K),
     /// Open the entry's editor.
-    Edit(usize),
+    Edit(K),
     /// Show the entry in the navigation pane (true) or leave it out.
-    Show(usize, bool),
+    Show(K, bool),
 }
 
 /// Carries out an [`Op`] on the list.
-pub(crate) type Apply = Rc<dyn Fn(Op, &mut SettingsDialog, &mut Window, &mut Context<SettingsDialog>)>;
+pub(crate) type Apply<K> = Rc<dyn Fn(Op<K>, &mut SettingsDialog, &mut Window, &mut Context<SettingsDialog>)>;
 
 /// How a list is shown.
-pub(crate) struct ListSpec<'a> {
+pub(crate) struct ListSpec<'a, K> {
     /// Element ids and the drag payload: an entry only drops into its own list.
     pub(crate) id: &'static str,
-    pub(crate) entries: &'a [Entry],
+    pub(crate) entries: &'a [Entry<K>],
     /// Up / down and dragging (not for Explorer's Quick access, whose order is Explorer's).
     pub(crate) reorder: bool,
     /// Tooltip of the remove button.
@@ -56,13 +57,18 @@ pub(crate) struct ListSpec<'a> {
 }
 
 /// What a dragged entry carries.
-struct EntryDrag {
+struct EntryDrag<K> {
     list: &'static str,
-    index: usize,
+    key: K,
 }
 
 /// Adds the rows of `spec` (the ones matching the search) to the page.
-pub(crate) fn rows(r: &mut Rows, spec: ListSpec, apply: Apply, cx: &mut Context<SettingsDialog>) {
+pub(crate) fn rows<K: Copy + PartialEq + 'static>(
+    r: &mut Rows,
+    spec: ListSpec<K>,
+    apply: Apply<K>,
+    cx: &mut Context<SettingsDialog>,
+) {
     let p = r.p();
     let count = spec.entries.len();
     let id = spec.id;
@@ -70,7 +76,8 @@ pub(crate) fn rows(r: &mut Rows, spec: ListSpec, apply: Apply, cx: &mut Context<
         if !r.visible(&[&entry.path, &entry.name]) {
             continue;
         }
-        let act = |op: Op| {
+        let key = entry.key;
+        let act = |op: Op<K>| {
             let apply = apply.clone();
             cx.listener(move |this, _: &ClickEvent, window, cx| apply(op, this, window, cx))
         };
@@ -78,7 +85,7 @@ pub(crate) fn rows(r: &mut Rows, spec: ListSpec, apply: Apply, cx: &mut Context<
             let shown = !entry.hidden;
             checkbox((id, i), shown, entry.name.clone(), p)
                 .tooltip(Tooltip::text(t("prefs.show_navigation_pane")))
-                .on_click(act(Op::Show(i, !shown)))
+                .on_click(act(Op::Show(key, !shown)))
                 .into_any_element()
         } else {
             div().truncate().child(entry.name.clone()).into_any_element()
@@ -92,13 +99,13 @@ pub(crate) fn rows(r: &mut Rows, spec: ListSpec, apply: Apply, cx: &mut Context<
         let (can_up, can_down) = (spec.reorder && i > 0, spec.reorder && i + 1 < count);
         let up = small_button((SharedString::from(format!("{id}-up")), i), "↑", can_up, p)
             .tooltip(Tooltip::text(t("common.move_up")))
-            .when(can_up, |b| b.on_click(act(Op::Move(i, i - 1))));
+            .when(can_up, |b| b.on_click(act(Op::Move(key, i - 1))));
         let down = small_button((SharedString::from(format!("{id}-down")), i), "↓", can_down, p)
             .tooltip(Tooltip::text(t("common.move_down")))
-            .when(can_down, |b| b.on_click(act(Op::Move(i, i + 1))));
+            .when(can_down, |b| b.on_click(act(Op::Move(key, i + 1))));
         let remove = small_button((SharedString::from(format!("{id}-remove")), i), "✕", true, p)
             .tooltip(Tooltip::text(spec.remove_tip))
-            .on_click(act(Op::Remove(i)));
+            .on_click(act(Op::Remove(key)));
         let mut row = div()
             .id((SharedString::from(format!("{id}-row")), i))
             .flex()
@@ -115,7 +122,7 @@ pub(crate) fn rows(r: &mut Rows, spec: ListSpec, apply: Apply, cx: &mut Context<
             .child(text);
         if spec.editable {
             let edit = small_button((SharedString::from(format!("{id}-edit")), i), t("cloud.edit"), true, p);
-            row = row.child(edit.on_click(act(Op::Edit(i))));
+            row = row.child(edit.on_click(act(Op::Edit(key))));
         }
         if spec.reorder {
             row = row.child(up).child(down);
@@ -123,16 +130,16 @@ pub(crate) fn rows(r: &mut Rows, spec: ListSpec, apply: Apply, cx: &mut Context<
         let row = row.child(remove);
         let row = if spec.reorder {
             let (name, apply) = (entry.name.clone(), apply.clone());
-            row.on_drag(EntryDrag { list: id, index: i }, move |_, _, _, cx| {
+            row.on_drag(EntryDrag { list: id, key }, move |_, _, _, cx| {
                 let name = name.clone();
                 cx.new(|_| DragLabel { name, p })
             })
-            .drag_over::<EntryDrag>(move |style, drag, _, _| {
-                if drag.list == id && drag.index != i { style.border_color(p.accent) } else { style }
+            .drag_over::<EntryDrag<K>>(move |style, drag, _, _| {
+                if drag.list == id && drag.key != key { style.border_color(p.accent) } else { style }
             })
-            .on_drop::<EntryDrag>(cx.listener(move |this, drag: &EntryDrag, window, cx| {
-                if drag.list == id && drag.index != i {
-                    apply(Op::Move(drag.index, i), this, window, cx);
+            .on_drop::<EntryDrag<K>>(cx.listener(move |this, drag: &EntryDrag<K>, window, cx| {
+                if drag.list == id && drag.key != key {
+                    apply(Op::Move(drag.key, i), this, window, cx);
                 }
             }))
         } else {

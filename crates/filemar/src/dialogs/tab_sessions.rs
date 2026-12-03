@@ -9,8 +9,7 @@ use crate::widgets::controls::{self, link, small_button};
 use crate::widgets::dropdown::{DropdownSlot, menu_button};
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, modal, primary_button, text_field};
-use filemar_core::session::SavedTabSession;
-use filemar_fs::time::Timestamp;
+use filemar_core::session::{SavedTabSession, TabSessionId};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::keys::Key;
@@ -40,11 +39,11 @@ pub(crate) enum OpenMode {
 pub(crate) enum SessionAction {
     /// Save the window's tabs under this name (a session with the same name is replaced).
     Save(String),
-    Open(usize, OpenMode),
-    /// Save the window's tabs into session `usize`.
-    Update(usize),
-    Rename(usize, String),
-    Delete(usize),
+    Open(TabSessionId, OpenMode),
+    /// Save the window's tabs into this session.
+    Update(TabSessionId),
+    Rename(TabSessionId, String),
+    Delete(TabSessionId),
     /// Put a deleted session back.
     Restore(SavedTabSession),
     Close,
@@ -53,23 +52,15 @@ pub(crate) enum SessionAction {
 pub(crate) struct TabSessions {
     name: Entity<TextInput>,
     /// The session being renamed and its field.
-    renaming: Option<(usize, Entity<TextInput>, Subscription)>,
+    renaming: Option<(TabSessionId, Entity<TextInput>, Subscription)>,
     /// The last deleted session (offered for undo).
     deleted: Option<SavedTabSession>,
     tab_count: usize,
-    /// "Replace tabs" of a session waits for confirmation: the session (by name and save time, not by its index,
-    /// which a delete or a save shifts) and the question.
-    confirm_replace: Option<(SessionKey, String)>,
+    /// "Replace tabs" of a session waits for confirmation: the session and the question.
+    confirm_replace: Option<(TabSessionId, String)>,
     menus: DropdownSlot,
     focus: FocusHandle,
     _sub: Subscription,
-}
-
-/// A saved session's identity while the dialog is open: its name and when it was saved.
-type SessionKey = (String, Option<Timestamp>);
-
-fn key(session: &SavedTabSession) -> SessionKey {
-    (session.name.clone(), session.saved)
 }
 
 impl EventEmitter<SessionAction> for TabSessions {}
@@ -106,9 +97,9 @@ impl TabSessions {
         self.deleted = session;
     }
 
-    /// "Replace tabs" of session `i` would close pinned tabs or end shells: the row asks `question` first.
-    pub(crate) fn ask_replace(&mut self, i: usize, question: String, cx: &App) {
-        self.confirm_replace = SessionStore::read(cx).tab_sessions.get(i).map(|s| (key(s), question));
+    /// "Replace tabs" of session `id` would close pinned tabs or end shells: the row asks `question` first.
+    pub(crate) fn ask_replace(&mut self, id: TabSessionId, question: String) {
+        self.confirm_replace = Some((id, question));
     }
 
     fn save(&mut self, cx: &mut Context<Self>) {
@@ -121,7 +112,7 @@ impl TabSessions {
         cx.notify();
     }
 
-    fn start_rename(&mut self, i: usize, current: String, window: &mut Window, cx: &mut Context<Self>) {
+    fn start_rename(&mut self, id: TabSessionId, current: String, window: &mut Window, cx: &mut Context<Self>) {
         let field = cx.new(|cx| TextInput::new(window, cx));
         field.update(cx, |f, cx| {
             f.set_text(current, cx);
@@ -133,7 +124,7 @@ impl TabSessions {
             InputEvent::Submit | InputEvent::Blur => {
                 let name = field.read(cx).text().trim().to_owned();
                 if this.renaming.take().is_some() && !name.is_empty() {
-                    cx.emit(SessionAction::Rename(i, name));
+                    cx.emit(SessionAction::Rename(id, name));
                 }
                 cx.notify();
             }
@@ -143,7 +134,7 @@ impl TabSessions {
             }
             _ => {}
         });
-        self.renaming = Some((i, field, sub));
+        self.renaming = Some((id, field, sub));
         cx.notify();
     }
 
@@ -155,7 +146,8 @@ impl TabSessions {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
-        if let Some((_, field, _)) = self.renaming.as_ref().filter(|(r, _, _)| *r == i) {
+        let id = session.id;
+        if let Some((_, field, _)) = self.renaming.as_ref().filter(|(r, _, _)| *r == id) {
             return div().py(px(4.0)).child(text_field(field, p, window, cx).w(px(240.0)));
         }
         let mut date = String::new();
@@ -174,25 +166,25 @@ impl TabSessions {
                 let (e1, e2, e3, name) = (entity.clone(), entity.clone(), entity.clone(), name.clone());
                 vec![
                     MenuEntry::item(t("sessions.save_current_tabs_here"), move |_, cx| {
-                        e1.update(cx, |_, cx| cx.emit(SessionAction::Update(i)))
+                        e1.update(cx, |_, cx| cx.emit(SessionAction::Update(id)))
                     }),
                     MenuEntry::item(t("common.rename"), move |window, cx| {
-                        e2.update(cx, |this, cx| this.start_rename(i, name.clone(), window, cx))
+                        e2.update(cx, |this, cx| this.start_rename(id, name.clone(), window, cx))
                     }),
                     MenuEntry::item(t("common.delete"), move |_, cx| {
-                        e3.update(cx, |_, cx| cx.emit(SessionAction::Delete(i)))
+                        e3.update(cx, |_, cx| cx.emit(SessionAction::Delete(id)))
                     }),
                 ]
             },
             cx,
         );
-        let emit = |action: fn(usize) -> SessionAction| {
+        let emit = |action: fn(TabSessionId) -> SessionAction| {
             cx.listener(move |this: &mut Self, _: &gpui::ClickEvent, _, cx| {
                 this.confirm_replace = None;
-                cx.emit(action(i))
+                cx.emit(action(id))
             })
         };
-        let question = self.confirm_replace.as_ref().filter(|(k, _)| *k == key(session)).map(|(_, q)| q.clone());
+        let question = self.confirm_replace.as_ref().filter(|(k, _)| *k == id).map(|(_, q)| q.clone());
         let row = div()
             .flex()
             .flex_col()

@@ -8,6 +8,7 @@ use super::task_conflicts::{Compare, PendingConflict};
 use super::{Operations, Task};
 use crate::widgets::{Tooltip, checkbox};
 use filemar_fs::listing::ItemMeta;
+use filemar_fs::transfer::JobId;
 use filemar_fs::transfer::Resolution;
 use filemar_i18n::t;
 use filemar_i18n::tf;
@@ -19,7 +20,7 @@ use gpui::{
 };
 use std::path::Path;
 
-pub(crate) fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElement {
+pub(crate) fn view(id: JobId, pending: &PendingConflict, p: &Palette) -> AnyElement {
     let c = pending.conflict();
     let name = c.target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let folder = c.target.parent().and_then(Path::file_name).map(|n| n.to_string_lossy().into_owned());
@@ -32,8 +33,8 @@ pub(crate) fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElemen
         .flex()
         .gap(px(12.0))
         .text_size(px(m::FONT_SMALL))
-        .child(side(("conflict-new", id), t("common.new"), &c.source, src, dst, p))
-        .child(side(("conflict-existing", id), t("ops.existing"), &c.target, dst, src, p));
+        .child(side(("conflict-new", id.get()), t("common.new"), &c.source, src, dst, p))
+        .child(side(("conflict-existing", id.get()), t("ops.existing"), &c.target, dst, src, p));
     // A decision is for the conflict these buttons show. The next one appears at the same place at once: the
     // second click of a double click, or a click arriving after it, must not answer it unseen.
     let shown = std::sync::Arc::new(c.target.clone());
@@ -51,7 +52,7 @@ pub(crate) fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElemen
         }
     };
     let both = t("ops.keep_existing_file_save");
-    let all = checkbox(("conflict-all", id), pending.for_all(), t("ops.all_remaining_conflicts"), p)
+    let all = checkbox(("conflict-all", id.get()), pending.for_all(), t("ops.all_remaining_conflicts"), p)
         .passive()
         .on_click(move |_, _, cx| {
             super::with_task(id, cx, |task| {
@@ -66,17 +67,17 @@ pub(crate) fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElemen
         .items_center()
         .gap(px(6.0))
         .child(
-            look::button(("conflict-replace", id), t("ops.replace"), true, p)
+            look::button(("conflict-replace", id.get()), t("ops.replace"), true, p)
                 .tooltip(Tooltip::text(t("ops.overwrite_existing_file")))
                 .on_click(decide(Resolution::Replace)),
         )
         .child(
-            look::button(("conflict-skip", id), t("ops.skip"), false, p)
+            look::button(("conflict-skip", id.get()), t("ops.skip"), false, p)
                 .tooltip(Tooltip::text(t("ops.keep_existing_file_do")))
                 .on_click(decide(Resolution::Skip)),
         )
         .child(
-            look::button(("conflict-both", id), t("ops.keep_both"), false, p)
+            look::button(("conflict-both", id.get()), t("ops.keep_both"), false, p)
                 .tooltip(Tooltip::text(both))
                 .on_click(decide(Resolution::KeepBoth)),
         )
@@ -137,13 +138,13 @@ fn side(
 }
 
 /// "Both 38.2 MB · Compare contents", then the result in plain words.
-fn same_size(id: u64, pending: &PendingConflict, p: &Palette) -> impl IntoElement {
+fn same_size(id: JobId, pending: &PendingConflict, p: &Palette) -> impl IntoElement {
     let mut size = String::new();
     format::size_human(pending.conflict().source_meta.size, &mut size);
     let row = look::sub(p).child(tf!("ops.both", size)).child("·");
     match pending.compare() {
         Compare::None => row.child(
-            look::link(("conflict-compare", id), t("ops.compare_contents"), p)
+            look::link(("conflict-compare", id.get()), t("ops.compare_contents"), p)
                 .tooltip(Tooltip::text(t("ops.compare_both_files_byte")))
                 .on_click(move |_, _, cx| {
                     cx.update_global::<Operations, _>(|ops, _| {

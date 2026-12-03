@@ -8,6 +8,7 @@ use super::workspace;
 use super::workspace::Workspace;
 use crate::app_state::session_store::SessionStore;
 use crate::dialogs::tab_sessions::{OpenMode, SessionAction, TabSessions};
+use crate::tabs::{TabId, TabScope};
 use crate::window_list::{self, TabBundle};
 use filemar_core::session::GroupId;
 use filemar_core::session::{SavedTabSession, TabSessionId};
@@ -30,17 +31,17 @@ impl Workspace {
     /// An answer of the tab sessions dialog `dialog`; a deleted session can be brought back from the dialog until it
     /// closes.
     fn session_answer(&mut self, dialog: &WeakEntity<TabSessions>, action: &SessionAction, wcx: &mut WinCx<'_, '_>) {
-        if let SessionAction::Open(i, OpenMode::Replace) = action
+        if let SessionAction::Open(id, OpenMode::Replace) = action
             && let Some(question) = self.replace_question()
         {
             let _ = dialog.update(wcx.cx, |d, cx| {
-                d.ask_replace(*i, question, cx);
+                d.ask_replace(*id, question);
                 cx.notify();
             });
             return;
         }
         let deleted = match action {
-            SessionAction::Delete(i) => SessionStore::read(wcx.cx).tab_sessions.get(*i).cloned(),
+            SessionAction::Delete(id) => SessionStore::read(wcx.cx).tab_session(*id).cloned(),
             _ => None,
         };
         if self.session_action(action.clone(), wcx) {
@@ -63,25 +64,27 @@ impl Workspace {
                 let saved = self.saved_tabs(name, wcx.cx);
                 SessionStore::change(wcx.cx, |s| s.save_tab_session(saved));
             }
-            SessionAction::Update(i) => {
-                let name = SessionStore::read(wcx.cx).tab_sessions.get(i).map(|s| s.name.clone());
+            SessionAction::Update(id) => {
+                let name = SessionStore::read(wcx.cx).tab_session(id).map(|s| s.name.clone());
                 let Some(name) = name else { return false };
-                let saved = self.saved_tabs(name, wcx.cx);
-                SessionStore::change(wcx.cx, |s| s.tab_sessions[i] = saved);
+                let saved = SavedTabSession { id, ..self.saved_tabs(name, wcx.cx) };
+                SessionStore::change(wcx.cx, |s| {
+                    if let Some(session) = s.tab_session_mut(id) {
+                        *session = saved;
+                    }
+                });
             }
-            SessionAction::Rename(i, name) => SessionStore::change(wcx.cx, |s| {
-                if let Some(session) = s.tab_sessions.get_mut(i) {
+            SessionAction::Rename(id, name) => SessionStore::change(wcx.cx, |s| {
+                if let Some(session) = s.tab_session_mut(id) {
                     session.name = name;
                 }
             }),
-            SessionAction::Delete(i) => SessionStore::change(wcx.cx, |s| {
-                if i < s.tab_sessions.len() {
-                    s.tab_sessions.remove(i);
-                }
+            SessionAction::Delete(id) => SessionStore::change(wcx.cx, |s| {
+                s.remove_tab_session(id);
             }),
             SessionAction::Restore(session) => SessionStore::change(wcx.cx, |s| s.save_tab_session(session)),
-            SessionAction::Open(i, mode) => {
-                let saved = SessionStore::read(wcx.cx).tab_sessions.get(i).cloned();
+            SessionAction::Open(id, mode) => {
+                let saved = SessionStore::read(wcx.cx).tab_session(id).cloned();
                 let Some(saved) = saved else { return false };
                 let (tabs, groups, active) = saved.instantiate();
                 // A saved session's shells start anew: it has no parked ones.
@@ -94,15 +97,15 @@ impl Workspace {
                     OpenMode::Add => {
                         let end = self.tabs.strip().tabs().len();
                         let ids = self.tabs.insert_bundle(bundle, end);
-                        self.shells().restore_terminals(Some(&ids), wcx);
+                        self.shells().restore_terminals(TabScope::Only(&ids), wcx);
                     }
                     OpenMode::Replace | OpenMode::ReplaceConfirmed => {
-                        let old: Vec<u64> = self.tabs.strip().tabs().iter().map(|t| t.id()).collect();
+                        let old: Vec<TabId> = self.tabs.strip().tabs().iter().map(|t| t.id()).collect();
                         let end = self.tabs.strip().tabs().len();
                         // The window's groups go with its tabs (groups without tabs too).
                         let keep: Vec<GroupId> = bundle.groups.iter().map(|g| g.id).collect();
                         let ids = self.tabs.insert_bundle(bundle, end);
-                        self.shells().restore_terminals(Some(&ids), wcx);
+                        self.shells().restore_terminals(TabScope::Only(&ids), wcx);
                         self.tabs.close_many(&old);
                         self.tabs.grouping().keep_groups(&keep);
                     }

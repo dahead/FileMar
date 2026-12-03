@@ -60,12 +60,12 @@ pub(super) fn search_path(name: &str) -> std::path::PathBuf {
 pub(super) const COMPARE_PREFIX: &str = "::Compare:";
 
 /// The job whose result a compare view shows (`::Compare:12` → 12).
-pub(super) fn compare_job(path: &Path) -> Option<u64> {
+pub(super) fn compare_job(path: &Path) -> Option<crate::transfer::JobId> {
     path.to_str()?.strip_prefix(COMPARE_PREFIX)?.parse().ok()
 }
 
 /// The path of the result of compare job `id`.
-pub(super) fn compare_path(id: u64) -> std::path::PathBuf {
+pub(super) fn compare_path(id: crate::transfer::JobId) -> std::path::PathBuf {
     std::path::PathBuf::from(format!("{COMPARE_PREFIX}{id}"))
 }
 

@@ -9,6 +9,7 @@ use super::nav_pane;
 use super::part::{WinCx, WindowRequest};
 use super::workspace;
 use crate::network::NetworkMonitor;
+use crate::tabs::TabId;
 use crate::widgets::menu::MenuEntry;
 use filemar_i18n::t;
 use filemar_i18n::tf;
@@ -44,7 +45,7 @@ pub(super) fn volume_op(op: VolumeOp, wcx: &mut WinCx<'_, '_>) {
 }
 
 /// `tab`: the tab that was active when the operation started.
-fn volume_done(op: VolumeOp, tab: u64, result: std::io::Result<Option<PathBuf>>, wcx: &mut WinCx<'_, '_>) {
+fn volume_done(op: VolumeOp, tab: TabId, result: std::io::Result<Option<PathBuf>>, wcx: &mut WinCx<'_, '_>) {
     NetworkMonitor::get(wcx.cx).check_now();
     let message = match (&op, result) {
         (VolumeOp::Mount(_), Ok(Some(folder))) => {

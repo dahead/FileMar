@@ -4,6 +4,7 @@
 //! session id for a window of the process that writes it: the form the processes send each other.
 
 use filemar_core::session::WindowId;
+use filemar_fs::ids::Pid;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -11,7 +12,7 @@ use std::fmt;
 #[serde(into = "String", try_from = "String")]
 pub(crate) struct WindowRef {
     /// The process that has the window; `None`: this process.
-    pid: Option<u32>,
+    pid: Option<Pid>,
     id: WindowId,
 }
 
@@ -22,13 +23,13 @@ impl WindowRef {
     }
 
     /// A window of process `pid` (as its own process names it: `id` without a process id).
-    pub(crate) fn peer(pid: u32, id: WindowId) -> Self {
+    pub(crate) fn peer(pid: Pid, id: WindowId) -> Self {
         Self { pid: Some(pid), id }
     }
 
     /// The process that has the window, if it is another one than this.
-    pub(crate) fn pid(&self) -> Option<u32> {
-        self.pid.filter(|&p| p != std::process::id())
+    pub(crate) fn pid(&self) -> Option<Pid> {
+        self.pid.filter(|&p| p != Pid::current())
     }
 
     /// The window's session id in its own process.
@@ -38,7 +39,7 @@ impl WindowRef {
 
     /// The same window named so any process finds it: with this process' id for a window of this process.
     pub(crate) fn with_pid(self) -> Self {
-        Self { pid: Some(self.pid.unwrap_or_else(std::process::id)), id: self.id }
+        Self { pid: Some(self.pid.unwrap_or_else(Pid::current)), id: self.id }
     }
 
     /// The window of this process it names, if it is one.

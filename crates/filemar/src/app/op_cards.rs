@@ -15,6 +15,7 @@ use crate::widgets::Tooltip;
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::selectable::Selectable;
 use filemar_core::session::WindowId;
+use filemar_fs::transfer::JobId;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::anim;
@@ -59,7 +60,7 @@ impl OpCards {
     pub(super) fn render(
         &mut self,
         p: &'static Palette,
-        undo: Option<u64>,
+        undo: Option<JobId>,
         wcx: &mut WinCx<'_, '_>,
     ) -> Option<AnyElement> {
         let reduced = super::ops_view::reduced_motion(wcx.cx);
@@ -95,7 +96,7 @@ impl OpCards {
         &mut self,
         p: &'static Palette,
         reduced: bool,
-        undo: Option<u64>,
+        undo: Option<JobId>,
         wcx: &mut WinCx<'_, '_>,
     ) -> Option<AnyElement> {
         let (id, window, cx) = (wcx.read.id(), &mut *wcx.window, &mut *wcx.cx);

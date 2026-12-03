@@ -18,9 +18,7 @@ use filemar_ui_base::color::RgbExt as _;
 use gpui::{App, Point, Window};
 use std::rc::Rc;
 
-/// A tab's id ([`super::Tab::id`]): commands address tabs by id, so a menu opened before another tab closed still
-/// acts on the tab it was opened for.
-pub(crate) type TabId = u64;
+pub(crate) use super::tab::TabId;
 
 #[derive(Clone, Debug)]
 pub(crate) enum TabCmd {
@@ -77,15 +75,15 @@ pub(crate) enum BarAction {
     /// A new tab was opened with Ctrl+T or "+": the address bar takes the focus.
     FocusAddress,
     /// Reload the list of the tab with this id.
-    Refresh(u64),
+    Refresh(TabId),
     /// Tabs moving to a new window; groups all of whose tabs move go along with their name and color.
-    MoveToNewWindow { ids: Vec<u64> },
+    MoveToNewWindow { ids: Vec<TabId> },
     /// Tabs (a group) moving to the window with this session id.
-    MoveToWindow { ids: Vec<u64>, window: WindowRef },
+    MoveToWindow { ids: Vec<TabId>, window: WindowRef },
     /// Closing these tabs (and the group closed with them) needs the user's confirmation first.
-    ConfirmClose(Vec<u64>, Option<GroupId>),
+    ConfirmClose(Vec<TabId>, Option<GroupId>),
     /// Tabs dragged out of the bar and released at `pointer` (window coordinates).
-    Detach { ids: Vec<u64>, pointer: Point<f32> },
+    Detach { ids: Vec<TabId>, pointer: Point<f32> },
     /// Ask for a group's name and color (new: it was just created).
     NameGroup { group: GroupId, mode: DialogMode },
     /// Folder color of a tab's folder (the tab shows it).
@@ -113,13 +111,13 @@ pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         }
         TabCmd::CloseOthers(id) => {
             // Like the browsers: pinned tabs stay.
-            let ids: Vec<u64> =
+            let ids: Vec<TabId> =
                 tabs.strip().tabs().iter().filter(|t| !t.pinned() && t.id() != id).map(|t| t.id()).collect();
             close_or_ask(tabs, ids, None, out);
         }
         TabCmd::CloseRight(id) => {
             let Some(i) = at(tabs, id) else { return };
-            let ids: Vec<u64> =
+            let ids: Vec<TabId> =
                 tabs.strip().tabs().iter().skip(i + 1).filter(|t| !t.pinned()).map(|t| t.id()).collect();
             close_or_ask(tabs, ids, None, out);
         }
@@ -247,7 +245,7 @@ pub(crate) const CONFIRM_CLOSE_FROM: usize = 3;
 /// Closes the tabs `ids` – or asks first when they are many and the user wants to be asked.
 /// Closes the tabs `ids` and ends `group` with them – or asks first when they are many and the user wants to be
 /// asked.
-fn close_or_ask(tabs: &mut Tabs, ids: Vec<u64>, group: Option<GroupId>, out: &mut Vec<BarAction>) {
+fn close_or_ask(tabs: &mut Tabs, ids: Vec<TabId>, group: Option<GroupId>, out: &mut Vec<BarAction>) {
     if tabs.confirm_close() && ids.len() >= CONFIRM_CLOSE_FROM {
         out.push(BarAction::ConfirmClose(ids, group));
     } else {
@@ -257,7 +255,7 @@ fn close_or_ask(tabs: &mut Tabs, ids: Vec<u64>, group: Option<GroupId>, out: &mu
 
 /// Closes the tabs `ids` and ends `group` (its tabs that stayed open – a file with unsaved changes – leave it);
 /// closing every tab closes the window.
-pub(crate) fn close_now(tabs: &mut Tabs, ids: &[u64], group: Option<&GroupId>, out: &mut Vec<BarAction>) {
+pub(crate) fn close_now(tabs: &mut Tabs, ids: &[TabId], group: Option<&GroupId>, out: &mut Vec<BarAction>) {
     if !ids.is_empty() && ids.len() >= tabs.strip().tabs().len() {
         out.push(BarAction::CloseWindow);
     } else {

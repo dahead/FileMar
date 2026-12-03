@@ -10,6 +10,7 @@ use crate::widgets::Tooltip;
 use crate::widgets::selectable::Selectable;
 use filemar_core::step::Step;
 use filemar_fs::time::Timestamp;
+use filemar_fs::transfer::JobId;
 use filemar_i18n::t;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
@@ -21,7 +22,7 @@ use gpui::{
 use std::rc::Rc;
 
 /// What a press on a row does: select job `id` and give the view the focus.
-pub(super) type Select = Rc<dyn Fn(u64, &mut Window, &mut App)>;
+pub(super) type Select = Rc<dyn Fn(JobId, &mut Window, &mut App)>;
 
 /// What every row needs.
 pub(super) struct RowCtx<'a> {
@@ -29,7 +30,7 @@ pub(super) struct RowCtx<'a> {
     pub(crate) reduced: bool,
     /// The view has the keyboard focus (the selection is drawn in the accent color).
     pub(crate) focused: bool,
-    pub(crate) selected: Option<u64>,
+    pub(crate) selected: Option<JobId>,
     pub(crate) selection: &'a Entity<Selectable>,
     /// A press on a row: select its job and give the view the focus.
     pub(crate) select: Select,
@@ -63,7 +64,7 @@ pub(super) fn bar_button(
 }
 
 /// The row's frame: the selection's fill, hover, and a press that selects it and gives the view the focus.
-fn frame(id: u64, ctx: &RowCtx) -> Stateful<Div> {
+fn frame(id: JobId, ctx: &RowCtx) -> Stateful<Div> {
     let p = ctx.p;
     let selected = ctx.selected == Some(id);
     let fill = match (selected, ctx.focused) {
@@ -74,7 +75,7 @@ fn frame(id: u64, ctx: &RowCtx) -> Stateful<Div> {
     let hover = mix(p.content, p.text, 0.05);
     let select = ctx.select.clone();
     div()
-        .id(("job", id))
+        .id(("job", id.get()))
         .flex()
         .flex_col()
         .gap(px(6.0))
@@ -87,9 +88,9 @@ fn frame(id: u64, ctx: &RowCtx) -> Stateful<Div> {
 }
 
 /// "#12  Copying 3 items to “Backup”", with where it works as the tooltip.
-fn title(id: u64, text: &str, detail: &str, p: &Palette) -> Stateful<Div> {
+fn title(id: JobId, text: &str, detail: &str, p: &Palette) -> Stateful<Div> {
     div()
-        .id(("job-title", id))
+        .id(("job-title", id.get()))
         .flex()
         .gap(px(8.0))
         .min_w_0()
@@ -131,24 +132,50 @@ pub(super) fn task_row(task: &Task, ctx: &RowCtx, cx: &App) -> AnyElement {
 }
 
 /// Move up / down and Start now while it waits, Pause / Resume and Cancel until it ends.
+/// A button of a job's row; with the job it makes the button's element id.
+#[derive(Clone, Copy)]
+enum JobButton {
+    MoveUp,
+    MoveDown,
+    StartNow,
+    Pause,
+    Resume,
+    Cancel,
+}
+
+impl JobButton {
+    fn id(self, job: JobId) -> gpui::ElementId {
+        let name = match self {
+            JobButton::MoveUp => "job-move-up",
+            JobButton::MoveDown => "job-move-down",
+            JobButton::StartNow => "job-start-now",
+            JobButton::Pause => "job-pause",
+            JobButton::Resume => "job-resume",
+            JobButton::Cancel => "job-cancel",
+        };
+        (name, job.get()).into()
+    }
+}
+
 fn buttons(task: &Task, p: &Palette, cx: &App) -> Vec<AnyElement> {
     let id = task.id();
     let mut out = Vec::with_capacity(5);
     if task.is_finished() {
         return out;
     }
-    let act = move |f: fn(&mut Operations, u64)| {
+    let act = move |f: fn(&mut Operations, JobId)| {
         move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut App| {
             cx.update_global::<Operations, _>(|ops, _| f(ops, id));
         }
     };
     if task.is_waiting() {
         let ops = Operations::get(cx);
-        let moves =
-            [(Step::Previous, Icon::FoldOut, t("jobs.move_up")), (Step::Next, Icon::FoldIn, t("jobs.move_down"))];
-        for (step, icon, tip) in moves {
-            let key = id * 2 + u64::from(step == Step::Previous);
-            let button = look::icon_button(("job-move", key), icon, p).tooltip(Tooltip::text(tip));
+        let moves = [
+            (Step::Previous, JobButton::MoveUp, Icon::FoldOut, t("jobs.move_up")),
+            (Step::Next, JobButton::MoveDown, Icon::FoldIn, t("jobs.move_down")),
+        ];
+        for (step, which, icon, tip) in moves {
+            let button = look::icon_button(which.id(id), icon, p).tooltip(Tooltip::text(tip));
             let button = if ops.tasks().can_move_waiting(id, step) {
                 button
                     .on_click(move |_, _, cx: &mut App| {
@@ -160,26 +187,26 @@ fn buttons(task: &Task, p: &Palette, cx: &App) -> Vec<AnyElement> {
             };
             out.push(button);
         }
-        let now = look::button(("job-start-now", id), t("ops.start_now"), false, p)
+        let now = look::button(JobButton::StartNow.id(id), t("ops.start_now"), false, p)
             .tooltip(Tooltip::text(t("ops.start_now_tip")))
             .on_click(act(Operations::start_now));
         out.push(now.into_any_element());
     }
     if task.conflicts().pending().is_none() {
         let pause = if task.is_paused() {
-            look::button(("job-resume", id), t("ops.resume"), false, p)
+            look::button(JobButton::Resume.id(id), t("ops.resume"), false, p)
                 .on_click(act(Operations::toggle_pause))
                 .into_any_element()
         } else {
             let tip = if task.is_waiting() { t("ops.hold_tip") } else { t("ops.pause") };
-            look::icon_button(("job-pause", id), Icon::Pause, p)
+            look::icon_button(JobButton::Pause.id(id), Icon::Pause, p)
                 .tooltip(Tooltip::text(tip))
                 .on_click(act(Operations::toggle_pause))
                 .into_any_element()
         };
         out.push(pause);
     }
-    let cancel = look::button(("job-cancel", id), t("common.cancel"), false, p)
+    let cancel = look::button(JobButton::Cancel.id(id), t("common.cancel"), false, p)
         .tooltip(Tooltip::text(t("ops.stop_operation_what_done")))
         .on_click(act(Operations::cancel));
     out.push(cancel.into_any_element());
@@ -204,7 +231,7 @@ pub(super) fn record_row(record: &JobRecord, ctx: &RowCtx) -> AnyElement {
     }
     if !record.errors_text.is_empty() {
         // The text (can be megabytes) is put together on the click, not copied into the link on every render.
-        let copy = look::link(("job-copy-errors", id), t("common.copy"), p)
+        let copy = look::link(("job-copy-errors", id.get()), t("common.copy"), p)
             .tooltip(Tooltip::text(t("ops.copy_errors_clipboard")))
             .on_click(move |_, _, cx| {
                 let history = &Operations::get(cx).history();

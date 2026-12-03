@@ -77,7 +77,7 @@ pub(super) fn half_header(
                 .child(div().max_w(px(220.0)).truncate().child(label))
                 .child(
                     div()
-                        .id(("half_clear", tabs.strip().tabs()[index].id()))
+                        .id(("half_clear", tabs.strip().tabs()[index].id().get()))
                         .flex()
                         .items_center()
                         .justify_center()

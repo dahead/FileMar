@@ -84,13 +84,13 @@ fn custom_entries(states: &CommandStates<'_>, cx: &App) -> Vec<MenuEntry> {
     }
     let entity = states.entity();
     let mut out = vec![MenuEntry::Separator];
-    for (i, command) in commands.iter().enumerate().filter(|(_, c)| !c.program.trim().is_empty()) {
+    for command in commands.iter().filter(|c| !c.program.trim().is_empty()) {
         let enabled = super::item_actions::custom_applies(states.read(), command, cx);
-        let entity = entity.clone();
+        let (entity, id) = (entity.clone(), command.id);
         out.push(
             MenuEntry::item(command.name.clone(), move |window, cx| {
                 entity.update(cx, |root, cx| {
-                    root.with_part(item_actions::at, window, cx, |_, wcx| item_actions::run_custom_command(i, wcx))
+                    root.with_part(item_actions::at, window, cx, |_, wcx| item_actions::run_custom_command(id, wcx))
                 });
             })
             .enabled(enabled),

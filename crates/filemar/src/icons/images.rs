@@ -3,8 +3,8 @@
 //! the last batch always stay); evicted images are dropped from the windows' sprite atlases as they paint.
 
 use super::evicted::Evicted;
-use super::key;
-use super::worker::Output;
+use super::key::CacheKey;
+use super::worker::{Output, Scope};
 use gpui::{App, Window, WindowId};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
@@ -20,8 +20,8 @@ const MAX_MISSING: usize = 4000;
 pub(crate) use filemar_view::icon::Icon;
 
 enum Slot {
-    /// Requested for this folder generation (0: any folder).
-    Pending(u64),
+    /// Requested for this scope.
+    Pending(Scope),
     Missing,
     /// `cost`: bytes of pixels.
     Ready {
@@ -45,7 +45,7 @@ pub(super) enum Found {
 }
 
 pub(super) struct Images {
-    slots: HashMap<u64, Slot>,
+    slots: HashMap<CacheKey, Slot>,
     /// Bumped once per batch of results; "last used" of the images for eviction.
     frame: u64,
     /// Bytes of the ready thumbnails.
@@ -68,12 +68,12 @@ impl Images {
         self.frame += 1;
     }
 
-    /// Stores one image result of the workers for `key`, requested for `generation`.
-    pub(super) fn accept(&mut self, key: u64, generation: u64, out: Output) {
+    /// Stores one image result of the workers for `key`, requested for `scope`.
+    pub(super) fn accept(&mut self, key: CacheKey, scope: Scope, out: Output) {
         let slot = match out {
             Output::Name(_) => return,
             Output::Skipped => {
-                if matches!(self.slots.get(&key), Some(Slot::Pending(g)) if *g == generation) {
+                if matches!(self.slots.get(&key), Some(Slot::Pending(s)) if *s == scope) {
                     self.slots.remove(&key);
                 }
                 return;
@@ -89,8 +89,8 @@ impl Images {
                 Slot::Missing
             }
             Output::Image(Some((image, width, height))) => {
-                let thumbnail = key::is_thumbnail(key);
-                let per_folder = key::is_per_folder(key);
+                let thumbnail = key.is_thumbnail();
+                let per_folder = key.is_per_folder();
                 let cost = width as usize * height as usize * 4;
                 if thumbnail {
                     self.thumbnails += cost;
@@ -130,14 +130,14 @@ impl Images {
         }
     }
 
-    /// Forgets the requests of `generation` (dropped from the queues), so they are asked for again when their folder
-    /// is shown again.
-    pub(super) fn drop_pending(&mut self, generation: u64) {
-        self.slots.retain(|_, slot| !matches!(slot, Slot::Pending(g) if *g == generation));
+    /// Forgets the requests of `scope` (dropped from the queues), so they are asked for again when their folder is
+    /// shown again.
+    pub(super) fn drop_pending(&mut self, scope: Scope) {
+        self.slots.retain(|_, slot| !matches!(slot, Slot::Pending(s) if *s == scope));
     }
 
-    /// The image of `key`, marked as used now; an unknown key is marked as requested for `generation`.
-    pub(super) fn lookup(&mut self, key: u64, generation: u64) -> Found {
+    /// The image of `key`, marked as used now; an unknown key is marked as requested for `scope`.
+    pub(super) fn lookup(&mut self, key: CacheKey, scope: Scope) -> Found {
         match self.slots.entry(key) {
             Entry::Occupied(e) => match e.into_mut() {
                 Slot::Ready { icon, last_used, .. } => {
@@ -148,14 +148,14 @@ impl Images {
                 Slot::Missing => Found::Missing,
             },
             Entry::Vacant(e) => {
-                e.insert(Slot::Pending(generation));
+                e.insert(Slot::Pending(scope));
                 Found::Asked
             }
         }
     }
 
     /// The image of `key` if it is ready, without marking or asking anything.
-    pub(super) fn ready(&self, key: u64) -> Option<Icon> {
+    pub(super) fn ready(&self, key: CacheKey) -> Option<Icon> {
         match self.slots.get(&key) {
             Some(Slot::Ready { icon, .. }) => Some(icon.clone()),
             _ => None,
@@ -175,7 +175,7 @@ impl Images {
     /// Only waiting lists repaint after a batch, so an image shown by an idle list may go – it is asked for again
     /// when that list paints next.
     fn evict(&mut self, thumbnails: bool, excess: usize) -> usize {
-        let mut ages: Vec<(u64, u64, usize)> = self
+        let mut ages: Vec<(u64, CacheKey, usize)> = self
             .slots
             .iter()
             .filter_map(|(k, s)| match s {

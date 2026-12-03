@@ -3,7 +3,7 @@
 
 use crate::app_state::settings_store::SettingsStore;
 
-use filemar_fs::search::SavedSearch;
+use filemar_fs::search::{SavedSearch, SavedSearchId};
 use gpui::App;
 
 /// A search the user removed here, for "Undo".
@@ -19,11 +19,11 @@ impl Removed {
     }
 }
 
-/// Removes the search at `index`.
-pub(crate) fn remove(index: usize, cx: &mut App) -> Option<Removed> {
+/// Removes search `id`.
+pub(crate) fn remove(id: SavedSearchId, cx: &mut App) -> Option<Removed> {
     let mut removed = None;
     SettingsStore::update(cx, |s| {
-        if index < s.search.saved_searches.len() {
+        if let Some(index) = s.search.saved_searches.iter().position(|x| x.id == id) {
             removed = Some(Removed { search: s.search.saved_searches.remove(index), index });
         }
     });

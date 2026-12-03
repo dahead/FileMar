@@ -3,13 +3,13 @@
 //! lists and windows to notify when results arrive.
 
 use super::images::{Found, Icon, Images};
-use super::key::{KIND_FOLDER, KIND_ITEM, KIND_NAME, KIND_PLACE, KIND_THUMB, KIND_TYPE, hash_key};
+use super::key::{CacheKey, KeyKind};
 use super::pool::Pool;
-use super::worker::{self, Job, Output, Request};
+use super::worker::{self, Job, Output, Request, Scope};
 use filemar_core::folder_colors::Rgb;
 use filemar_fs::listing::FileType;
 use filemar_platform::PlaceIcon;
-use filemar_view::icon::{ItemAt, LocalItem, ThumbStamp};
+use filemar_view::icon::{IconGeneration, ItemAt, LocalItem, ThumbStamp};
 use futures::StreamExt as _;
 use gpui::{App, EntityId, Global, Window};
 use std::collections::HashMap;
@@ -21,7 +21,7 @@ use std::sync::Arc;
 pub(crate) struct Icons {
     pool: Pool,
     images: Images,
-    names: HashMap<u64, Option<String>>,
+    names: HashMap<CacheKey, Option<String>>,
     /// Type names received from the workers so far ([`Icons::names_received`]).
     names_received: u64,
     /// Lists that looked up something not ready yet: notified when results arrive.
@@ -81,29 +81,29 @@ impl Icons {
                     self.names.insert(done.key, name);
                     self.names_received += 1;
                 }
-                out => self.images.accept(done.key, done.generation, out),
+                out => self.images.accept(done.key, done.scope, out),
             }
         }
         self.images.trim();
         std::mem::take(&mut self.waiting)
     }
 
-    /// A list shows another folder: `old` (its previous generation, 0 for none) is dropped with its waiting
-    /// requests; returns the generation for the new folder's requests. What is ready stays.
-    pub(crate) fn new_folder(&mut self, old: u64) -> u64 {
+    /// A list shows another folder: `old` (its previous generation, if any) is dropped with its waiting requests;
+    /// returns the generation for the new folder's requests. What is ready stays.
+    pub(crate) fn new_folder(&mut self, old: Option<IconGeneration>) -> IconGeneration {
         let generation = self.pool.new_folder(old);
-        if old != 0 {
+        if let Some(old) = old {
             // Skipped requests are asked for again when their folder is shown again.
-            self.images.drop_pending(old);
+            self.images.drop_pending(Scope::Folder(old));
         }
         generation
     }
 
     /// The list owning generation `generation` went away.
-    pub(crate) fn release(&mut self, generation: u64) {
+    pub(crate) fn release(&mut self, generation: IconGeneration) {
         self.pool.release(generation);
         // Requests dropped from the queues would otherwise stay pending for good, and the files never asked for again.
-        self.images.drop_pending(generation);
+        self.images.drop_pending(Scope::Folder(generation));
     }
 
     /// How many type names have arrived so far: when it changes, names [`Self::type_name`] did not have yet may be
@@ -136,40 +136,46 @@ impl Icons {
     }
 
     pub(crate) fn type_icon(&mut self, ty: &FileType, px: u32) -> Option<Icon> {
-        let key = hash_key(KIND_TYPE, |h| (ty, px).hash(h));
-        self.lookup(key, 0, || Job::Type { ty: ty.clone(), px })
+        let key = CacheKey::new(KeyKind::Type, |h| (ty, px).hash(h));
+        self.lookup(key, Scope::Session, || Job::Type { ty: ty.clone(), px })
     }
 
-    pub(crate) fn item_icon(&mut self, item: LocalItem, px: u32, generation: u64) -> Option<Icon> {
-        let key = hash_key(KIND_ITEM, |h| (item.at(), px).hash(h));
-        self.lookup(key, generation, || Job::Item { path: item.path(), px })
+    pub(crate) fn item_icon(&mut self, item: LocalItem, px: u32, generation: IconGeneration) -> Option<Icon> {
+        let key = CacheKey::new(KeyKind::Item, |h| (item.at(), px).hash(h));
+        self.lookup(key, Scope::Folder(generation), || Job::Item { path: item.path(), px })
     }
 
     /// The icon of a custom command's program (valid everywhere, like type icons).
     pub(crate) fn program_icon(&mut self, program: &str, px: u32) -> Option<Icon> {
-        let key = hash_key(KIND_TYPE, |h| ("program", program, px).hash(h));
-        self.lookup(key, 0, || Job::Program { program: program.to_owned(), px })
+        let key = CacheKey::new(KeyKind::Type, |h| ("program", program, px).hash(h));
+        self.lookup(key, Scope::Session, || Job::Program { program: program.to_owned(), px })
     }
 
     /// The thumbnail of a file as it is now: `stamp` is its modification time and size, so a file that was
     /// overwritten gets a new picture (the old one ages out of the cache).
-    pub(crate) fn thumbnail(&mut self, item: LocalItem, stamp: ThumbStamp, px: u32, generation: u64) -> Option<Icon> {
-        let key = hash_key(KIND_THUMB, |h| (item.at(), stamp, px).hash(h));
-        self.lookup(key, generation, || Job::Thumb { path: item.path(), px })
+    pub(crate) fn thumbnail(
+        &mut self,
+        item: LocalItem,
+        stamp: ThumbStamp,
+        px: u32,
+        generation: IconGeneration,
+    ) -> Option<Icon> {
+        let key = CacheKey::new(KeyKind::Thumb, |h| (item.at(), stamp, px).hash(h));
+        self.lookup(key, Scope::Folder(generation), || Job::Thumb { path: item.path(), px })
     }
 
     /// The folder icon painted in `color` (folder colors).
     pub(crate) fn folder_icon(&mut self, color: Rgb, px: u32) -> Option<Icon> {
-        let key = hash_key(KIND_FOLDER, |h| (color, px).hash(h));
-        self.lookup(key, 0, || Job::Folder { color, px })
+        let key = CacheKey::new(KeyKind::Folder, |h| (color, px).hash(h));
+        self.lookup(key, Scope::Session, || Job::Folder { color, px })
     }
 
     /// The icon of a place (drive, user folder, This PC, …); valid for the whole session like type icons. `path`
     /// only counts where the platform's icon depends on it ([`PlaceIcon::per_path`]).
     pub(crate) fn place_icon(&mut self, place: PlaceIcon, at: ItemAt, px: u32) -> Option<Icon> {
         let at = if place.per_path() { at } else { ItemAt::nowhere() };
-        let key = hash_key(KIND_PLACE, |h| (place, at, px).hash(h));
-        self.lookup(key, 0, || Job::Place { place, path: at.path(), px })
+        let key = CacheKey::new(KeyKind::Place, |h| (place, at, px).hash(h));
+        self.lookup(key, Scope::Session, || Job::Place { place, path: at.path(), px })
     }
 
     /// The icon of a folder shown by its path if it is ready – without asking for it: the icon of `place` (as
@@ -184,30 +190,30 @@ impl Icons {
         let key = match (place, color) {
             (Some(place), _) => {
                 let at = if place.per_path() { ItemAt::of(path) } else { ItemAt::nowhere() };
-                hash_key(KIND_PLACE, |h| (place, at, px).hash(h))
+                CacheKey::new(KeyKind::Place, |h| (place, at, px).hash(h))
             }
-            (None, Some(color)) => hash_key(KIND_FOLDER, |h| (color, px).hash(h)),
-            (None, None) => hash_key(KIND_TYPE, |h| (&FileType::Folder, px).hash(h)),
+            (None, Some(color)) => CacheKey::new(KeyKind::Folder, |h| (color, px).hash(h)),
+            (None, None) => CacheKey::new(KeyKind::Type, |h| (&FileType::Folder, px).hash(h)),
         };
         self.images.ready(key)
     }
 
     /// Display name of a file type ("Text Document"); `None` while loading or if the system has none.
     pub(crate) fn type_name(&mut self, ty: &FileType) -> Option<&str> {
-        let key = hash_key(KIND_NAME, |h| ty.hash(h));
+        let key = CacheKey::new(KeyKind::Name, |h| ty.hash(h));
         match self.names.entry(key) {
             Entry::Occupied(e) => e.into_mut().as_deref(),
             Entry::Vacant(e) => {
                 e.insert(None);
                 self.missed = true;
-                self.pool.push(Request { key, job: Job::TypeName { ty: ty.clone() }, generation: 0 });
+                self.pool.push(Request { key, job: Job::TypeName { ty: ty.clone() }, scope: Scope::Session });
                 None
             }
         }
     }
 
-    fn lookup(&mut self, key: u64, generation: u64, job: impl FnOnce() -> Job) -> Option<Icon> {
-        match self.images.lookup(key, generation) {
+    fn lookup(&mut self, key: CacheKey, scope: Scope, job: impl FnOnce() -> Job) -> Option<Icon> {
+        match self.images.lookup(key, scope) {
             Found::Ready(icon) => Some(icon),
             Found::Waiting => {
                 self.missed = true;
@@ -216,7 +222,7 @@ impl Icons {
             Found::Missing => None,
             Found::Asked => {
                 self.missed = true;
-                self.pool.push(Request { key, job: job(), generation });
+                self.pool.push(Request { key, job: job(), scope });
                 None
             }
         }

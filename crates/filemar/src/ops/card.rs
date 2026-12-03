@@ -11,6 +11,7 @@ use super::{Operations, TaskList, progress};
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::Tooltip;
 use crate::widgets::selectable::{self, Selectable};
+use filemar_fs::transfer::JobId;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::format;
@@ -32,7 +33,7 @@ pub(crate) struct CardCtx<'a> {
     /// Error texts can be selected through it.
     pub(crate) selection: &'a Entity<Selectable>,
     /// The operation whose undo step is the newest of the window, and how to undo it.
-    pub(crate) undo: Option<(u64, Undo)>,
+    pub(crate) undo: Option<(JobId, Undo)>,
 }
 
 /// The card of one operation.
@@ -48,7 +49,7 @@ pub(crate) fn card(task: &Task, ctx: &CardCtx, cx: &App) -> AnyElement {
     };
     let title_text = if cancelled { &task.text().running } else { task.title() };
     let title = div()
-        .id(("op-title", id))
+        .id(("op-title", id.get()))
         .truncate()
         .child(title_text.to_owned())
         .when(!task.text().detail.is_empty(), |d| d.tooltip(Tooltip::text(task.text().detail.clone())));
@@ -82,19 +83,19 @@ fn buttons(task: &Task, ctx: &CardCtx) -> Vec<AnyElement> {
         let undo = ctx.undo.as_ref().filter(|(of, _)| *of == id && task.error_count() == 0 && !task.is_cancelled());
         if let Some((_, undo)) = undo {
             let undo = undo.clone();
-            let button = look::button(("op-undo", id), t("common.undo"), false, p)
+            let button = look::button(("op-undo", id.get()), t("common.undo"), false, p)
                 .tooltip(Tooltip::text(t("ops.undo_operation")))
                 .on_click(move |_, window, cx| undo(window, cx));
             out.push(button.into_any_element());
         }
-        let remove = look::icon_button(("op-remove", id), Icon::Close, p)
+        let remove = look::icon_button(("op-remove", id.get()), Icon::Close, p)
             .tooltip(Tooltip::text(t("ops.remove_list")))
             .on_click(move |_, _, cx| cx.update_global::<Operations, _>(|ops, _| ops.hide(id)));
         out.push(remove.into_any_element());
         return out;
     }
     if task.is_waiting() {
-        let now = look::button(("op-start-now", id), t("ops.start_now"), false, p)
+        let now = look::button(("op-start-now", id.get()), t("ops.start_now"), false, p)
             .tooltip(Tooltip::text(t("ops.start_now_tip")))
             .on_click(move |_, _, cx| cx.update_global::<Operations, _>(|ops, _| ops.start_now(id)));
         out.push(now.into_any_element());
@@ -104,20 +105,20 @@ fn buttons(task: &Task, ctx: &CardCtx) -> Vec<AnyElement> {
             cx.update_global::<Operations, _>(|ops, _| ops.toggle_pause(id));
         };
         let pause = if task.is_paused() {
-            look::button(("op-resume", id), t("ops.resume"), false, p).on_click(toggle).into_any_element()
+            look::button(("op-resume", id.get()), t("ops.resume"), false, p).on_click(toggle).into_any_element()
         } else {
             let tip = if task.is_waiting() { t("ops.hold_tip") } else { t("ops.pause") };
-            look::icon_button(("op-pause", id), Icon::Pause, p)
+            look::icon_button(("op-pause", id.get()), Icon::Pause, p)
                 .tooltip(Tooltip::text(tip))
                 .on_click(toggle)
                 .into_any_element()
         };
         out.push(pause);
     }
-    let cancel = look::button(("op-cancel", id), t("common.cancel"), false, p)
+    let cancel = look::button(("op-cancel", id.get()), t("common.cancel"), false, p)
         .tooltip(Tooltip::text(t("ops.stop_operation_what_done")))
         .on_click(move |_, _, cx| cx.update_global::<Operations, _>(|ops, _| ops.cancel(id)));
-    let hide = look::icon_button(("op-hide", id), Icon::Close, p)
+    let hide = look::icon_button(("op-hide", id.get()), Icon::Close, p)
         .tooltip(Tooltip::text(t("ops.hide_operation_goes")))
         .on_click(move |_, _, cx| {
             cx.update_global::<Operations, _>(|ops, _| ops.hide(id));
@@ -168,10 +169,10 @@ pub(crate) fn sub_line(task: &Task, p: &Palette, cx: &App) -> gpui::Div {
         }
         let failed = filemar_i18n::tn!("ops.items_failed", errors);
         let list = if task.card().errors_open() { t("ops.hide_list") } else { t("ops.show_list") };
-        let toggle = look::link(("op-errors", id), list, p)
+        let toggle = look::link(("op-errors", id.get()), list, p)
             .on_click(move |_, _, cx| super::with_task(id, cx, |t| t.card_mut().toggle_errors()));
         // The text is put together on the click, not copied into the link on every frame.
-        let copy = look::link(("op-copy", id), t("common.copy"), p)
+        let copy = look::link(("op-copy", id.get()), t("common.copy"), p)
             .tooltip(Tooltip::text(t("ops.copy_errors_clipboard")))
             .on_click(move |_, _, cx| {
                 let text = Operations::get(cx)
@@ -214,7 +215,7 @@ fn compare_line(task: &Task, result: &filemar_fs::compare::CompareResult, line: 
     let mut line = line.child(crate::compared::summary(result)).child("·").child(details_link(id, p));
     if !result.errors.is_empty() {
         let list = if task.card().errors_open() { t("ops.hide_list") } else { t("ops.show_list") };
-        let toggle = look::link(("op-errors", id), list, p)
+        let toggle = look::link(("op-errors", id.get()), list, p)
             .on_click(move |_, _, cx| super::with_task(id, cx, |t| t.card_mut().toggle_errors()));
         line =
             line.child("·").child(filemar_i18n::tn!("ops.items_failed", result.errors.len())).child("·").child(toggle);
@@ -224,24 +225,24 @@ fn compare_line(task: &Task, result: &filemar_fs::compare::CompareResult, line: 
 
 /// What "Details…" of a finished comparison does: the window layer shows the result as a tab of the window the
 /// link is in. Installed once at the start ([`on_details`]).
-struct ShowDetails(fn(u64, &mut Window, &mut App));
+struct ShowDetails(fn(JobId, &mut Window, &mut App));
 
 impl gpui::Global for ShowDetails {}
 
 /// Installs what "Details…" does with comparison `id` (once, at the start).
-pub(crate) fn on_details(show: fn(u64, &mut Window, &mut App), cx: &mut App) {
+pub(crate) fn on_details(show: fn(JobId, &mut Window, &mut App), cx: &mut App) {
     cx.set_global(ShowDetails(show));
 }
 
 /// "Details…": the result of comparison `id` as a tab of the window the link is in.
-pub(crate) fn details_link(id: u64, p: &Palette) -> gpui::Stateful<gpui::Div> {
-    look::link(("op-details", id), t("compare.details"), p).tooltip(Tooltip::text(t("compare.details_tip"))).on_click(
-        move |_, window, cx| {
+pub(crate) fn details_link(id: JobId, p: &Palette) -> gpui::Stateful<gpui::Div> {
+    look::link(("op-details", id.get()), t("compare.details"), p)
+        .tooltip(Tooltip::text(t("compare.details_tip")))
+        .on_click(move |_, window, cx| {
             if let Some(show) = cx.try_global::<ShowDetails>().map(|s| s.0) {
                 show(id, window, cx);
             }
-        },
-    )
+        })
 }
 
 /// "Waiting for “Copying 3 items to …”", "Held".
@@ -300,7 +301,7 @@ pub(crate) fn error_list(task: &Task, p: &Palette, selection: &Entity<Selectable
     let id = task.id();
     let shown = task.ended().map(|e| e.errors_shown.clone()).unwrap_or_default();
     div()
-        .id(("op-error-list", id))
+        .id(("op-error-list", id.get()))
         .max_h(px(m::OPS_ERRORS_HEIGHT))
         .overflow_y_scroll()
         .px(px(10.0))

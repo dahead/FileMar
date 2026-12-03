@@ -7,7 +7,7 @@ use super::rows::Rows;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{help_text, small_button};
 use crate::widgets::{InputEvent, TextInput, text_field};
-use filemar_core::launch::CustomShell;
+use filemar_core::launch::{CustomShell, CustomShellId};
 use filemar_core::settings::Settings;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
@@ -28,12 +28,13 @@ const FIELDS: [(&str, FieldAccess); 3] = [
 
 /// Makes the text fields of the shells unless they are made for this many.
 fn make_fields(d: &mut SettingsDialog, shells: &[CustomShell], window: &mut Window, cx: &mut Context<SettingsDialog>) {
-    if d.parts().custom_shells.has_fields_for(shells.len()) {
+    let ids: Vec<CustomShellId> = shells.iter().map(|x| x.id).collect();
+    if d.parts().custom_shells.has_fields_for(&ids) {
         return;
     }
     let (mut all, mut subs) = (Vec::new(), Vec::new());
-    for (i, shell) in shells.iter().enumerate() {
-        let mut shell = shell.clone();
+    for shell in shells {
+        let (id, mut shell) = (shell.id, shell.clone());
         let row = FIELDS.map(|(placeholder, get)| {
             let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t(placeholder)));
             let text = get(&mut shell).clone();
@@ -45,7 +46,7 @@ fn make_fields(d: &mut SettingsDialog, shells: &[CustomShell], window: &mut Wind
                 InputEvent::Changed => {
                     let text = field.read(cx).text().to_owned();
                     d.change_typed(cx, move |s| {
-                        if let Some(shell) = s.terminal.custom_shells.get_mut(i) {
+                        if let Some(shell) = s.terminal.custom_shells.iter_mut().find(|x| x.id == id) {
                             *FIELDS[k].1(shell) = text;
                         }
                     });
@@ -56,7 +57,7 @@ fn make_fields(d: &mut SettingsDialog, shells: &[CustomShell], window: &mut Wind
         }
         all.push(row);
     }
-    d.parts_mut().custom_shells.set_fields(shells.len(), all, subs);
+    d.parts_mut().custom_shells.set_fields(ids, all, subs);
 }
 
 pub(crate) fn rows(
@@ -73,15 +74,13 @@ pub(crate) fn rows(
     }
     r.add(help_text(t("prefs.own_shells_help"), p));
     make_fields(d, &s.terminal.custom_shells, window, cx);
-    for (i, [name, program, arguments]) in d.parts().custom_shells.fields().iter().enumerate() {
+    let rows = s.terminal.custom_shells.iter().zip(d.parts().custom_shells.fields()).enumerate();
+    for (i, (shell, [name, program, arguments])) in rows {
+        let id = shell.id;
         let remove = small_button(("custom-shell-remove", i), t("prefs.remove"), true, p).on_click(cx.listener(
             move |this, _, _, cx| {
                 this.flush_typed(cx);
-                SettingsStore::update(cx, |s| {
-                    if i < s.terminal.custom_shells.len() {
-                        s.terminal.custom_shells.remove(i);
-                    }
-                });
+                SettingsStore::update(cx, |s| s.terminal.custom_shells.retain(|x| x.id != id));
                 this.parts_mut().custom_shells.forget_fields();
             },
         ));

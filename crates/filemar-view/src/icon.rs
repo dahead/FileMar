@@ -12,6 +12,12 @@ use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+filemar_fs::serial_type!(
+    /// The icon cache's requests for the items of one folder a list shows: dropped when the list shows other items,
+    /// so the cache does not make icons nobody sees any more.
+    pub IconGeneration
+);
+
 /// An image of the icon cache.
 #[derive(Clone)]
 pub struct Icon {

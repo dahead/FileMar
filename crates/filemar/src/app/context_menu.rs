@@ -113,13 +113,12 @@ impl MenuBuilder<'_> {
         let commands = &SettingsStore::read(self.cx).tools.custom_commands;
         let entries: Vec<MenuEntry> = commands
             .iter()
-            .enumerate()
-            .filter(|(_, c)| c.in_context_menu && !c.program.trim().is_empty())
-            .map(|(i, command)| {
-                let entity = self.states.entity().clone();
+            .filter(|c| c.in_context_menu && !c.program.trim().is_empty())
+            .map(|command| {
+                let (entity, id) = (self.states.entity().clone(), command.id);
                 MenuEntry::item(command.name.clone(), move |window, cx| {
                     entity.update(cx, |root, cx| {
-                        root.with_part(item_actions::at, window, cx, |_, wcx| item_actions::run_custom_command(i, wcx))
+                        root.with_part(item_actions::at, window, cx, |_, wcx| item_actions::run_custom_command(id, wcx))
                     });
                 })
                 .enabled(item_actions::custom_applies(self.states.read(), command, self.cx))

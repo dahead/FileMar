@@ -102,10 +102,14 @@ pub fn icon(
     let at = list.item_at(i);
     // Items on a server or inside an archive are not files on this computer: their type's icon (no file is read).
     let local = list.local_item(i);
-    if let Some(item) = local.filter(|_| c.thumbnails && !it.is_dir() && !it.is_cloud_only()) {
+    // Icons of the files themselves belong to the list's requests, which its paint makes first.
+    let local = local.zip(generation);
+    if let Some((item, generation)) = local.filter(|_| c.thumbnails && !it.is_dir() && !it.is_cloud_only()) {
         found = c.icons.thumbnail(item, ThumbStamp::of(it), px, generation);
     }
-    if let Some(item) = local.filter(|_| found.is_none() && c.icons.needs_item_icon(ext, it.kind(), it.attrs())) {
+    if let Some((item, generation)) =
+        local.filter(|_| found.is_none() && c.icons.needs_item_icon(ext, it.kind(), it.attrs()))
+    {
         found = c.icons.item_icon(item, px, generation);
     }
     let color = if it.is_dir() { list.folder_color(item) } else { None };

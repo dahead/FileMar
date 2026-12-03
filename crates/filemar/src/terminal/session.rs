@@ -20,9 +20,13 @@ pub(crate) enum TermEvent {
     Changed,
 }
 
+filemar_fs::serial_type!(
+    /// A terminal session's id, unique in the process: the key a parked session is taken back by.
+    pub(crate) TermSessionId
+);
+
 pub(crate) struct TermSession {
-    /// Unique in the process (the key of a parked session).
-    id: u64,
+    id: TermSessionId,
     shell: Shell,
     view: TermView,
     focus: FocusHandle,
@@ -50,7 +54,7 @@ impl TermSession {
             }
         });
         TermSession {
-            id: filemar_fs::ids::next_number::<filemar_fs::ids::Serial>().get(),
+            id: TermSessionId::new(),
             shell: Shell::new(shell_id, dir, wake),
             view: TermView::default(),
             focus: cx.focus_handle(),
@@ -73,7 +77,7 @@ impl TermSession {
         cx.notify();
     }
 
-    pub(crate) fn id(&self) -> u64 {
+    pub(crate) fn id(&self) -> TermSessionId {
         self.id
     }
 

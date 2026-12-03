@@ -7,8 +7,9 @@ use super::rows::Rows;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{help_text, label_column, link, radio_group, small_button};
 use crate::widgets::{InputEvent, TextInput, Tooltip, checkbox, primary_button, text_field};
-use filemar_core::custom_commands::{CommandTarget, CustomCommand};
+use filemar_core::custom_commands::{CommandTarget, CustomCommand, CustomCommandId};
 use filemar_core::settings::Settings;
+use filemar_core::step::Step;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
@@ -39,15 +40,20 @@ const FIELDS: [(&str, &str, FieldAccess); 5] = [
     (tr_mark!("prefs.file_types"), tr_mark!("prefs.e_g_jpg_png"), |c| &mut c.extensions),
 ];
 
-/// The text fields of command `i` (created when its details open).
+/// The custom command `id` in `s`.
+fn command_mut(s: &mut Settings, id: CustomCommandId) -> Option<&mut CustomCommand> {
+    s.tools.custom_commands.iter_mut().find(|c| c.id == id)
+}
+
+/// The text fields of command `c` (created when its details open).
 fn fields(
     d: &mut SettingsDialog,
-    i: usize,
     c: &CustomCommand,
     window: &mut Window,
     cx: &mut Context<SettingsDialog>,
 ) -> Vec<Entity<TextInput>> {
-    if let Some(fields) = d.parts().custom.fields_of(i) {
+    let id = c.id;
+    if let Some(fields) = d.parts().custom.fields_of(id) {
         return fields;
     }
     let mut c = c.clone();
@@ -60,7 +66,7 @@ fn fields(
             InputEvent::Changed => {
                 let text = field.read(cx).text().to_owned();
                 d.change_typed(cx, move |s| {
-                    if let Some(c) = s.tools.custom_commands.get_mut(i) {
+                    if let Some(c) = command_mut(s, id) {
                         *FIELDS[k].2(c) = text;
                     }
                 });
@@ -70,7 +76,7 @@ fn fields(
         }));
         fields.push(field);
     }
-    d.parts_mut().custom.set_fields(i, fields.clone(), subs);
+    d.parts_mut().custom.set_fields(id, fields.clone(), subs);
     fields
 }
 
@@ -88,14 +94,10 @@ pub(crate) fn rows(
     if !r.searching() {
         let add = primary_button("add-command", format!("+  {}", t("prefs.add_command")), p).on_click(cx.listener(
             |this, _, _, cx| {
-                let mut at = 0;
-                SettingsStore::update(cx, |s| {
-                    s.tools
-                        .custom_commands
-                        .push(CustomCommand { name: t("prefs.new_command").to_owned(), ..Default::default() });
-                    at = s.tools.custom_commands.len() - 1;
-                });
-                this.parts_mut().custom.added(at);
+                let command = CustomCommand { name: t("prefs.new_command").to_owned(), ..Default::default() };
+                let id = command.id;
+                SettingsStore::update(cx, |s| s.tools.custom_commands.push(command));
+                this.parts_mut().custom.added(id);
             },
         ));
         let mut line = div().flex().items_center().gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S)).child(add);
@@ -104,8 +106,6 @@ pub(crate) fn rows(
                 .child(div().text_color(p.text_secondary).child(filemar_i18n::tf!("common.deleted", deleted.name)))
                 .child(link("undo-command", t("common.undo"), p).on_click(cx.listener(|this, _, _, cx| {
                     if let Some((at, command)) = this.parts_mut().custom.take_deleted() {
-                        // Typed changes name commands by position: they land before positions shift.
-                        this.flush_typed(cx);
                         SettingsStore::update(cx, |s| {
                             s.tools.custom_commands.insert(at.min(s.tools.custom_commands.len()), command)
                         });
@@ -122,11 +122,11 @@ pub(crate) fn rows(
         if !r.visible(&[&command.name, &command.program, t("common.custom_commands")]) {
             continue;
         }
-        let open = d.parts().custom.expanded() == Some(i);
+        let open = d.parts().custom.expanded() == Some(command.id);
         r.add(row(command, i, count, open, p, cx));
         if open {
-            let fields = fields(d, i, command, window, cx);
-            r.add(details(command, i, &fields, run_as_admin, p, window, cx));
+            let fields = fields(d, command, window, cx);
+            r.add(details(command, &fields, run_as_admin, p, window, cx));
         }
     }
     if r.visible(&[t("common.custom_commands"), t("prefs.placeholders")]) {
@@ -168,29 +168,37 @@ fn row(
 ) -> impl gpui::IntoElement {
     let name = if c.name.trim().is_empty() { t("prefs.new_command").to_owned() } else { c.name.clone() };
     let program = if c.program.is_empty() { t("prefs.no_program_yet").to_owned() } else { c.program.clone() };
-    let swap = |a: usize, b: usize| {
-        cx.listener(move |this: &mut SettingsDialog, _: &gpui::ClickEvent, _, cx| {
+    let id = c.id;
+    let step = |step: Step| {
+        cx.listener(move |_: &mut SettingsDialog, _: &gpui::ClickEvent, _, cx| {
             cx.stop_propagation();
-            this.flush_typed(cx);
-            SettingsStore::update(cx, |s| s.tools.custom_commands.swap(a, b));
-            this.parts_mut().custom.swapped(a, b);
+            SettingsStore::update(cx, |s| {
+                let list = &mut s.tools.custom_commands;
+                let Some(at) = list.iter().position(|c| c.id == id) else { return };
+                let other = match step {
+                    Step::Previous => at.checked_sub(1),
+                    Step::Next => Some(at + 1).filter(|&b| b < list.len()),
+                };
+                if let Some(other) = other {
+                    list.swap(at, other);
+                }
+            });
         })
     };
     let up = small_button(("cmd-up", i), "↑", i > 0, p).tooltip(Tooltip::text(t("common.move_up")));
-    let up = if i > 0 { up.on_click(swap(i - 1, i)) } else { up };
+    let up = if i > 0 { up.on_click(step(Step::Previous)) } else { up };
     let down = small_button(("cmd-down", i), "↓", i + 1 < count, p).tooltip(Tooltip::text(t("common.move_down")));
-    let down = if i + 1 < count { down.on_click(swap(i, i + 1)) } else { down };
+    let down = if i + 1 < count { down.on_click(step(Step::Next)) } else { down };
     let delete =
         small_button(("cmd-delete", i), t("common.delete"), true, p).on_click(cx.listener(move |this, _, _, cx| {
             cx.stop_propagation();
             this.flush_typed(cx);
             let mut removed = None;
             SettingsStore::update(cx, |s| {
-                if i < s.tools.custom_commands.len() {
-                    removed = Some(s.tools.custom_commands.remove(i));
-                }
+                let list = &mut s.tools.custom_commands;
+                removed = list.iter().position(|c| c.id == id).map(|at| (at, list.remove(at)));
             });
-            this.parts_mut().custom.removed(removed.map(|c| (i, c)));
+            this.parts_mut().custom.removed(removed);
         }));
     div()
         .id(("command", i))
@@ -219,7 +227,7 @@ fn row(
         .child(down)
         .child(delete)
         .on_click(cx.listener(move |this, _, _, cx| {
-            this.parts_mut().custom.set_expanded(if open { None } else { Some(i) });
+            this.parts_mut().custom.set_expanded(if open { None } else { Some(id) });
             cx.notify();
         }))
 }
@@ -227,7 +235,6 @@ fn row(
 /// The fields of one command.
 fn details(
     c: &CustomCommand,
-    i: usize,
     fields: &[Entity<TextInput>],
     run_as_admin: bool,
     p: &Palette,
@@ -256,10 +263,11 @@ fn details(
         (CommandTarget::Files, t("prefs.files")),
         (CommandTarget::Folders, t("common.folders")),
     ];
+    let id = c.id;
     let set = move |f: fn(&mut CustomCommand, bool), on: bool| {
         move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut gpui::App| {
             SettingsStore::update(cx, |s| {
-                if let Some(c) = s.tools.custom_commands.get_mut(i) {
+                if let Some(c) = command_mut(s, id) {
                     f(c, on)
                 }
             })
@@ -269,7 +277,7 @@ fn details(
         .child(div().flex().items_center().child(label_column(t("prefs.applies_to"), m::SETTINGS_LABEL_WIDTH)).child(
             radio_group("target", c.target, &targets, p, move |v, _, cx| {
                 SettingsStore::update(cx, |s| {
-                    if let Some(c) = s.tools.custom_commands.get_mut(i) {
+                    if let Some(c) = command_mut(s, id) {
                         c.target = v;
                     }
                 })

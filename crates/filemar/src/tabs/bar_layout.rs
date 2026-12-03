@@ -3,14 +3,14 @@
 //! reusable buffers of [`BarFrame`]; `TabBar::layout` runs it and animates towards it.
 
 use super::drag::Drag;
-use super::geometry::{Item, Kind, Strip, Unit};
+use super::geometry::{BarItemKey, Item, Kind, Strip, Unit};
 use super::group::Group;
 use super::motion::Motion;
 use super::split::SplitViews;
 use super::strip::TabStrip;
+use super::tab::TabId;
 use filemar_core::session::GroupId;
 use filemar_ui_base::theme::metrics as m;
-use std::hash::{DefaultHasher, Hash, Hasher};
 
 /// One dragged item painted under the pointer.
 #[derive(Clone, Copy, Debug)]
@@ -35,18 +35,7 @@ pub(crate) struct BarFrame {
     pub(crate) strip: Strip,
     pub(crate) tab_width: f32,
     /// The tab the dragged tabs hover over and would be dropped onto ([`super::drag::onto`]).
-    pub(crate) onto: Option<u64>,
-}
-
-pub(crate) fn chip_key(group_id: &GroupId) -> u64 {
-    let mut h = DefaultHasher::new();
-    group_id.hash(&mut h);
-    h.finish() | 1 << 63
-}
-
-/// Key of a split view's handle (by its left half's id; tab ids never reach bit 62).
-pub(crate) fn pair_key(left_id: u64) -> u64 {
-    left_id | 1 << 62
+    pub(crate) onto: Option<TabId>,
 }
 
 /// Width of each half of a split view: the pair (handle and halves) is as wide as one tab, like Firefox.
@@ -56,7 +45,7 @@ pub(crate) fn half_width(tab_w: f32) -> f32 {
 
 /// The width tabs `ids` take in the bar side by side at tab width `tab_w` (a split view with both halves among them
 /// as one tab).
-pub(crate) fn tabs_width(strip: &TabStrip, pairs: &SplitViews, tab_w: f32, ids: &[u64]) -> f32 {
+pub(crate) fn tabs_width(strip: &TabStrip, pairs: &SplitViews, tab_w: f32, ids: &[TabId]) -> f32 {
     let mut w = 0.0;
     for &id in ids {
         let Some(i) = strip.position_of(id) else { continue };
@@ -71,7 +60,7 @@ pub(crate) fn tabs_width(strip: &TabStrip, pairs: &SplitViews, tab_w: f32, ids: 
 }
 
 /// Tab `i` is a half of a split view whose other half is among `ids` too: `Some(true)` for the left half.
-fn pair_in(strip: &TabStrip, pairs: &SplitViews, i: usize, ids: &[u64]) -> Option<bool> {
+fn pair_in(strip: &TabStrip, pairs: &SplitViews, i: usize, ids: &[TabId]) -> Option<bool> {
     let (l, r) = pairs.pair_of(strip.tabs(), i)?;
     let other = if l == i { r } else { l };
     ids.contains(&strip.tabs()[other].id()).then_some(l == i)
@@ -112,7 +101,7 @@ pub(super) fn place(
     let tab_w = frozen.filter(|f| f * visible as f32 <= avail).unwrap_or(natural);
     frame.tab_width = tab_w;
 
-    let dragged = |id: u64| drag.is_some_and(|d| d.ids().contains(&id));
+    let dragged = |id: TabId| drag.is_some_and(|d| d.ids().contains(&id));
     let group_drag = drag.is_some_and(|d| d.group().is_some());
     let mut x = area.left;
     let mut rest = 0usize;
@@ -128,7 +117,7 @@ pub(super) fn place(
         if let (true, Some(g)) = (starts_group, gi) {
             let w = chip_widths[g];
             units.push(Unit { first_tab: rest, group: Some(g), chip: true, tab: None, x0: x, x1: x + w });
-            items.push(Item { kind: Kind::Chip(g), key: chip_key(&groups[g].id), unit: units.len() - 1, x, w });
+            items.push(Item { kind: Kind::Chip(g), key: BarItemKey::Chip(groups[g].id), unit: units.len() - 1, x, w });
             x += w;
         }
         let joins_chip_unit = gi.is_some() && (is_collapsed || group_drag);
@@ -150,7 +139,7 @@ pub(super) fn place(
                 Some(u) if joins_chip_unit => u.x1 = x + hw,
                 _ => units.push(Unit { first_tab: rest, group: gi, chip: false, tab: None, x0: x, x1: x + hw }),
             }
-            let key = pair_key(tab.id());
+            let key = BarItemKey::Pair(tab.id());
             items.push(Item { kind: Kind::Pair(left), key, unit: units.len() - 1, x, w: hw });
             x += hw;
         }
@@ -163,7 +152,7 @@ pub(super) fn place(
             let plain = (!tab.pinned() && gi.is_none()).then_some(tab.id());
             units.push(Unit { first_tab: rest, group: gi, chip: false, tab: plain, x0: x, x1: x + w });
         }
-        items.push(Item { kind: Kind::Tab(i), key: tab.id(), unit: units.len() - 1, x, w });
+        items.push(Item { kind: Kind::Tab(i), key: BarItemKey::Tab(tab.id()), unit: units.len() - 1, x, w });
         x += w;
         rest += 1;
     }
@@ -179,14 +168,14 @@ pub(super) fn open_gap(items: &mut [Item], k: usize, width: f32) {
 }
 
 /// Scrolls tabs that do not fit, so that a newly activated tab is visible; shifts items and units by the scroll.
-pub(super) fn scroll_into_view(scroll: &mut f32, scrolled_to: &mut Option<u64>, active: u64, frame: &mut BarFrame) {
+pub(super) fn scroll_into_view(scroll: &mut f32, scrolled_to: &mut Option<TabId>, active: TabId, frame: &mut BarFrame) {
     let strip = frame.strip;
     let right = strip.right - m::NEW_TAB_BUTTON - 8.0;
     let end = frame.items.iter().map(|i| i.x + i.w).fold(strip.left, f32::max);
     let mut s = scroll.clamp(0.0, (end - right).max(0.0));
     if *scrolled_to != Some(active) {
         *scrolled_to = Some(active);
-        if let Some(a) = frame.items.iter().find(|i| i.key == active) {
+        if let Some(a) = frame.items.iter().find(|i| i.key == BarItemKey::Tab(active)) {
             if a.x - s < strip.left {
                 s = a.x - strip.left;
             } else if a.x + a.w - s > right {
@@ -222,7 +211,7 @@ pub(super) fn ghost(frame: &mut BarFrame, motion: &mut Motion, strip: &TabStrip,
     {
         let w = frame.chip_widths.get(g).copied().unwrap_or(m::GROUP_CHIP_DOT);
         ghost.push(GhostItem { kind: Kind::Chip(g), x, y, w });
-        motion.snap(chip_key(gid), x, None);
+        motion.snap(BarItemKey::Chip(*gid), x, None);
         x += w;
         tabs_follow = !strip.groups().all()[g].collapsed;
     }
@@ -236,7 +225,7 @@ pub(super) fn ghost(frame: &mut BarFrame, motion: &mut Motion, strip: &TabStrip,
         if pair == Some(true) {
             let w = m::PAIR_HANDLE_WIDTH;
             ghost.push(GhostItem { kind: Kind::Pair(i), x, y, w });
-            motion.snap(pair_key(id), x, None);
+            motion.snap(BarItemKey::Pair(id), x, None);
             x += w;
         }
         let w = match pair {
@@ -245,7 +234,7 @@ pub(super) fn ghost(frame: &mut BarFrame, motion: &mut Motion, strip: &TabStrip,
             None => tab_w,
         };
         ghost.push(GhostItem { kind: Kind::Tab(i), x, y, w });
-        motion.snap(id, x, Some(w));
+        motion.snap(BarItemKey::Tab(id), x, Some(w));
         x += w;
     }
 }

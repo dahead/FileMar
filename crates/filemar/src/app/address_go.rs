@@ -12,6 +12,7 @@ use super::part::{WinCx, WindowRequest};
 use super::workspace;
 use crate::nav::typed::{self, Target};
 use crate::nav::{Note, expand};
+use crate::tabs::TabId;
 use filemar_core::address::{self, Replaced};
 use filemar_core::copy_path::PathStyle;
 use filemar_i18n::t;
@@ -135,7 +136,7 @@ impl Navigator {
         });
     }
 
-    fn typed_arrived(&mut self, tab: u64, targets: Vec<(PathBuf, Target)>, wcx: &mut WinCx<'_, '_>) {
+    fn typed_arrived(&mut self, tab: TabId, targets: Vec<(PathBuf, Target)>, wcx: &mut WinCx<'_, '_>) {
         if let Some(edit) = self.bar.edit_mut() {
             edit.checking = false;
         }

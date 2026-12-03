@@ -10,8 +10,10 @@ use super::workspace;
 use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{COMMANDS, Cmd, Command, Menu};
+use crate::tabs::TabId;
 use crate::widgets::cursor::{Move, Rows};
 use crate::widgets::{InputEvent, TextInput, text_field};
+use filemar_core::custom_commands::CustomCommandId;
 use filemar_i18n::tr_mark;
 use filemar_i18n::{Language, t};
 use filemar_ui_base::theme::{self, metrics as m, mix};
@@ -27,7 +29,7 @@ const MAX_ROWS: usize = 12;
 enum Entry {
     Command(&'static Command),
     Tab {
-        id: u64,
+        id: TabId,
         title: String,
         path: String,
     },
@@ -39,7 +41,7 @@ enum Entry {
         path: String,
     },
     Custom {
-        index: usize,
+        id: CustomCommandId,
         name: String,
     },
     /// A tag of the tag list: toggles it on the selection.
@@ -56,12 +58,12 @@ enum Entry {
 pub(super) enum PaletteAction {
     Run(Cmd),
     /// Show the tab with this id (when it is still open).
-    Tab(u64),
+    Tab(TabId),
     Folder(PathBuf),
     /// Open a recent file.
     File(PathBuf),
-    /// Run custom command `usize`.
-    Custom(usize),
+    /// Run this custom command.
+    Custom(CustomCommandId),
     /// Toggle the tag with this name on the selection.
     Tag(String),
 }
@@ -76,13 +78,13 @@ pub(super) enum PaletteEvent {
 #[derive(Default)]
 pub(super) struct JumpSources {
     /// (tab id, title, path); the id, not the index, so tabs closing or arriving meanwhile do not matter.
-    pub(crate) tabs: Vec<(u64, String, String)>,
+    pub(crate) tabs: Vec<(TabId, String, String)>,
     /// (path, "Favorite" / "Recent")
     pub(crate) folders: Vec<(String, &'static str)>,
     /// Recently opened files, newest first.
     pub(crate) files: Vec<String>,
-    /// Custom commands: (index, name).
-    pub(crate) custom: Vec<(usize, String)>,
+    /// Custom commands: (id, name).
+    pub(crate) custom: Vec<(CustomCommandId, String)>,
     /// Names of the tags.
     pub(crate) tags: Vec<String>,
     /// Names of the saved searches.
@@ -145,9 +147,9 @@ impl CommandPalette {
             self.haystack.push((text, Entry::File { path }));
         }
         let kind = t("palette.custom_command");
-        for (index, name) in sources.custom {
+        for (id, name) in sources.custom {
             let text = format!("tools custom command {kind} {name}").to_lowercase();
-            self.haystack.push((text, Entry::Custom { index, name }));
+            self.haystack.push((text, Entry::Custom { id, name }));
         }
         let kind = t("common.tags");
         for name in sources.tags {
@@ -327,7 +329,7 @@ fn action(entry: &Entry) -> PaletteAction {
         Entry::Tab { id, .. } => PaletteAction::Tab(*id),
         Entry::Folder { path, .. } => PaletteAction::Folder(PathBuf::from(path)),
         Entry::File { path } => PaletteAction::File(PathBuf::from(path)),
-        Entry::Custom { index, .. } => PaletteAction::Custom(*index),
+        Entry::Custom { id, .. } => PaletteAction::Custom(*id),
         Entry::Tag { name } => PaletteAction::Tag(name.clone()),
         Entry::Search { name } => PaletteAction::Folder(filemar_fs::path::Place::saved_search(name).into_path()),
     }
@@ -414,8 +416,8 @@ impl PalettePart {
                 });
                 return;
             }
-            PaletteAction::Custom(index) => {
-                return wcx.later(item_actions::at, move |_, wcx| item_actions::run_custom_command(index, wcx));
+            PaletteAction::Custom(id) => {
+                return wcx.later(item_actions::at, move |_, wcx| item_actions::run_custom_command(id, wcx));
             }
             PaletteAction::Tag(name) => {
                 return wcx.later(item_actions::at, move |_, wcx| super::tagging::toggle_tag(&name, wcx));
@@ -472,15 +474,10 @@ fn jump_sources(read: WinRead<'_>, cx: &gpui::App) -> JumpSources {
     sources
 }
 
-/// Custom commands with a program: (index, name).
-fn custom_names(cx: &gpui::App) -> Vec<(usize, String)> {
+/// Custom commands with a program: (id, name).
+fn custom_names(cx: &gpui::App) -> Vec<(CustomCommandId, String)> {
     let commands = &SettingsStore::read(cx).tools.custom_commands;
-    commands
-        .iter()
-        .enumerate()
-        .filter(|(_, c)| !c.program.trim().is_empty())
-        .map(|(i, c)| (i, c.name.clone()))
-        .collect()
+    commands.iter().filter(|c| !c.program.trim().is_empty()).map(|c| (c.id, c.name.clone())).collect()
 }
 
 /// Names of the tags, in tag list order.

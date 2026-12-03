@@ -2,12 +2,12 @@
 //! group's members stand. `TabStrip` answers them for its own order; the split views and the group places, which
 //! read the order without owning it, call them on the slice they are given.
 
-use super::tab::Tab;
+use super::tab::{Tab, TabId};
 use filemar_core::session::GroupId;
 use std::ops::Range;
 
 /// Index of tab `id`.
-pub(super) fn position_of(tabs: &[Tab], id: u64) -> Option<usize> {
+pub(super) fn position_of(tabs: &[Tab], id: TabId) -> Option<usize> {
     tabs.iter().position(|t| t.id() == id)
 }
 

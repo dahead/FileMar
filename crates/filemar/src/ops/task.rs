@@ -12,6 +12,7 @@ use filemar_core::session::WindowId;
 use filemar_core::undo::UndoEntry;
 use filemar_fs::control::Control;
 use filemar_fs::transfer::DriveKey;
+use filemar_fs::transfer::JobId;
 use filemar_fs::transfer::{ConflictRequest, JobKind, OpOutcome, QueueState, Resolution};
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
@@ -21,7 +22,7 @@ use std::time::{Duration, Instant};
 const AUTO_SHOW_AFTER: Duration = Duration::from_millis(1500);
 
 pub(crate) struct Task {
-    id: u64,
+    id: JobId,
     /// Session id of the window that started the operation (its undo stack gets the result; empty once it closed).
     origin: Option<WindowId>,
     text: TaskText,
@@ -49,7 +50,7 @@ pub(crate) struct Ended {
 impl Task {
     /// A task without its job yet: [`Task::launch`] gives it one, or it waits in the queue first.
     pub(super) fn new(
-        id: u64,
+        id: JobId,
         origin: WindowId,
         text: TaskText,
         drives: Vec<DriveKey>,
@@ -73,7 +74,7 @@ impl Task {
         }
     }
 
-    pub(crate) fn id(&self) -> u64 {
+    pub(crate) fn id(&self) -> JobId {
         self.id
     }
 

@@ -19,7 +19,9 @@ use crate::commands::Cmd;
 use crate::list::{FileList, ListEvent, ListPane};
 use crate::tabs::menu::{self, TabCmd};
 use crate::tabs::{Half, Tabs};
+use crate::tabs::{TabId, TabScope};
 use filemar_core::session::GroupId;
+use filemar_fs::transfer::JobId;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, Context, Entity, Window};
 use std::path::PathBuf;
@@ -39,7 +41,7 @@ impl Workspace {
 
     /// The window starts: the tabs' shells from their saved state, the shown tabs' views.
     pub(super) fn start(&mut self, wcx: &mut WinCx<'_, '_>) {
-        self.shells().restore_terminals(None, wcx);
+        self.shells().restore_terminals(TabScope::All, wcx);
         self.views.ensure(&mut self.tabs, wcx);
     }
 
@@ -111,7 +113,7 @@ impl Workspace {
     }
 
     /// Which half of the shown split view tab `id` is.
-    pub(super) fn half_of(&self, id: u64) -> Option<Half> {
+    pub(super) fn half_of(&self, id: TabId) -> Option<Half> {
         let tabs = self.tabs.strip().tabs();
         let (left, right) = self.tabs.splits().pair_of(tabs, self.tabs.strip().active())?;
         Half::of(id, (tabs[left].id(), tabs[right].id()))
@@ -124,7 +126,7 @@ impl Workspace {
     }
 
     /// Shows the result of comparison `id`: the tab that shows it, else a new one next to the current tab.
-    pub(super) fn show_compare_result(&mut self, id: u64, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn show_compare_result(&mut self, id: JobId, wcx: &mut WinCx<'_, '_>) {
         let path = filemar_fs::path::Place::compare(id).into_path();
         let strip = self.tabs.strip();
         let index = match strip.tabs().iter().position(|t| t.path() == path && !t.terms().shell_tab()) {
@@ -152,7 +154,7 @@ impl Workspace {
     }
 
     /// Closes the tabs `ids` (of group `group`) without asking (the answer to "Close 5 tabs?").
-    pub(super) fn close_now(&mut self, ids: &[u64], group: Option<&GroupId>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn close_now(&mut self, ids: &[TabId], group: Option<&GroupId>, wcx: &mut WinCx<'_, '_>) {
         let mut out = Vec::new();
         menu::close_now(&mut self.tabs, ids, group, &mut out);
         wcx.request(WindowRequest::BarActions(out));
@@ -161,7 +163,7 @@ impl Workspace {
     /// The answer to "Close 5 tabs?": closed, the tabs close; then the active tab is shown again.
     pub(super) fn close_answered(
         &mut self,
-        ids: &[u64],
+        ids: &[TabId],
         group: Option<&GroupId>,
         answer: CloseAnswer,
         wcx: &mut WinCx<'_, '_>,
@@ -174,25 +176,25 @@ impl Workspace {
     }
 
     /// Shows the tab with this id (when it is still open).
-    pub(super) fn activate_id(&mut self, id: u64, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn activate_id(&mut self, id: TabId, wcx: &mut WinCx<'_, '_>) {
         if let Some(index) = self.tabs.strip().position_of(id) {
             self.activate(index, wcx);
         }
     }
 
     /// The pane of the tab with this id's list.
-    pub(super) fn pane_of(&self, tab_id: u64) -> Option<Entity<ListPane>> {
+    pub(super) fn pane_of(&self, tab_id: TabId) -> Option<Entity<ListPane>> {
         self.tabs.strip().tabs().iter().find(|t| t.id() == tab_id)?.content().pane().cloned()
     }
 
     /// The list of the tab with this id (none for a tab without one, or a tab that is gone).
-    pub(super) fn list_of(&self, tab_id: u64) -> Option<Entity<FileList>> {
+    pub(super) fn list_of(&self, tab_id: TabId) -> Option<Entity<FileList>> {
         self.tabs.strip().tabs().iter().find(|t| t.id() == tab_id)?.content().list().cloned()
     }
 
     /// The tab's own bookkeeping for an event of its list: its history, path and look; a compared half's partner
     /// follows a navigation (the other events are the window's).
-    pub(super) fn list_event(&mut self, tab_id: u64, event: &ListEvent, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn list_event(&mut self, tab_id: TabId, event: &ListEvent, wcx: &mut WinCx<'_, '_>) {
         let half = self.half_of(tab_id);
         let Some(tab) = self.tabs.strip_mut().tabs_mut().find(|t| t.id() == tab_id) else { return };
         let Some(list) = tab.content().list().cloned() else { return };

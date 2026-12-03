@@ -10,6 +10,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::commands::keymap;
 use crate::tabs::Tabs;
+use crate::tabs::{TabId, TabScope};
 use crate::terminal::area::{AreaAction, MenuKind};
 use crate::terminal::tab::TabTerminals;
 use crate::terminal::{TermEvent, TermSession, input};
@@ -113,13 +114,13 @@ impl<'a> Shells<'a> {
         true
     }
 
-    /// Terminals of the tabs `ids` (all when `None`), from each tab's own saved state: restored from the session,
+    /// Terminals of the tabs in `scope`, from each tab's own saved state: restored from the session,
     /// or arrived from another window, which parked their running shells. Never by position: tabs that are not
     /// restored (compare views, empty paths) would shift the shells onto other tabs.
-    pub(super) fn restore_terminals(&mut self, ids: Option<&[u64]>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn restore_terminals(&mut self, scope: TabScope<'_>, wcx: &mut WinCx<'_, '_>) {
         for i in 0..self.tabs.strip().tabs().len() {
             let tab = &self.tabs.strip().tabs()[i];
-            if tab.saved().terminals.is_empty() || ids.is_some_and(|ids| !ids.contains(&tab.id())) {
+            if tab.saved().terminals.is_empty() || !scope.has(tab.id()) {
                 continue;
             }
             let tab = self.tabs.strip_mut().tab_mut(i);
@@ -377,7 +378,7 @@ impl<'a> Shells<'a> {
 
     /// Shell tabs whose last shell is gone close (the window's last tab becomes a folder tab instead).
     fn close_empty_shell_tabs(&mut self) {
-        let empty: Vec<u64> = (self.tabs.strip().tabs().iter())
+        let empty: Vec<TabId> = (self.tabs.strip().tabs().iter())
             .filter(|t| t.terms().shell_tab() && t.terms().sessions().is_empty())
             .map(|t| t.id())
             .collect();

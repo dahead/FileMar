@@ -33,7 +33,7 @@ impl Exhibits {
         let list = vcx.core.list_id();
         let mut more = false;
         with_icons(vcx.host(), cx, |icons, _| {
-            vcx.core.content_mut().icon_generation(icons);
+            let generation = vcx.core.content_mut().icon_generation(icons);
             let Some(folder) = vcx.core.place().local_folder() else { return };
             let mut budget = tp::THUMBS_PER_FRAME;
             for d in draws.iter().filter(|d| d.pic == Pic::File(IMAGE)) {
@@ -49,7 +49,7 @@ impl Exhibits {
                 let name = vcx.core.listing().os_name(i);
                 let stamp = ThumbStamp::of(it);
                 let item = LocalItem::In(folder, name);
-                if let Some(icon) = icons.thumbnail(item, stamp, tp::THUMB_PX, vcx.core.content().icon_id()) {
+                if let Some(icon) = icons.thumbnail(item, stamp, tp::THUMB_PX, generation) {
                     self.thumbs.insert(d.item, shrink(&icon));
                     budget -= 1;
                 }

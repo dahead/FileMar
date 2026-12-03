@@ -7,7 +7,7 @@
 use super::places::GroupPlaces;
 use super::split::SplitViews;
 use super::strip::TabStrip;
-use super::tab::PinState;
+use super::tab::{PinState, TabId};
 use filemar_core::session::GroupId;
 use filemar_core::step::Step;
 use std::path::PathBuf;
@@ -241,19 +241,19 @@ impl<'a> Grouping<'a> {
 
     /// Tabs `ids` dropped onto tab `target` (without a group) land right behind it and form a new group with it
     /// (returned).
-    pub(crate) fn group_onto(&mut self, ids: &[u64], target: u64) -> Option<GroupId> {
+    pub(crate) fn group_onto(&mut self, ids: &[TabId], target: TabId) -> Option<GroupId> {
         let mut rest = self.strip.tabs().iter().filter(|t| !ids.contains(&t.id()));
         let behind = rest.position(|t| t.id() == target)? + 1;
         self.strip.move_tabs(ids, behind);
         let group = self.push_group();
-        let members: Vec<u64> = ids.iter().copied().chain([target]).collect();
+        let members: Vec<TabId> = ids.iter().copied().chain([target]).collect();
         self.join(&members, &group, Pinned::Unpin);
         self.strip.normalize(self.pairs);
         Some(group)
     }
 
     /// Makes the tabs `ids` members of group `id`, with `pinned` what happens to pinned ones (in place).
-    fn join(&mut self, ids: &[u64], id: &GroupId, pinned: Pinned) {
+    fn join(&mut self, ids: &[TabId], id: &GroupId, pinned: Pinned) {
         for &tab_id in ids {
             if let Some(i) = self.strip.position_of(tab_id) {
                 let tab = self.strip.tab_mut(i);

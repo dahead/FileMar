@@ -19,7 +19,7 @@ use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::mix;
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use filemar_view::view_host::{ItemIcons, LocalItem, ThumbStamp, with_icons};
+use filemar_view::view_host::{IconGeneration, ItemIcons, LocalItem, ThumbStamp, with_icons};
 use gpui::App;
 use gpui::{Bounds, Hitbox, Pixels, Rgba, Window};
 
@@ -155,7 +155,8 @@ impl Library {
                 }
                 Spot::Book(..) => {
                     let Some(piece) = self.piece(vcx, hit) else { continue };
-                    paint_volume(pt, colors, r, &piece, icons.as_deref_mut(), scale, vcx.core.content().icon_id());
+                    let icons = icons.as_deref_mut().zip(vcx.core.content().icon_id());
+                    paint_volume(pt, colors, r, &piece, icons, scale);
                 }
             }
             let selected = match (hit.spot, self.item(vcx, hit.spot)) {
@@ -255,9 +256,8 @@ fn paint_volume(
     colors: &LibraryColors,
     r: Rect,
     piece: &Piece,
-    icons: Option<&mut (dyn ItemIcons + 'static)>,
+    icons: Option<(&mut (dyn ItemIcons + 'static), IconGeneration)>,
     scale: f32,
-    generation: u64,
 ) {
     let shade = shade_of(piece.name);
     let fade = |c: Rgba| if piece.fade < 1.0 { faded(c, piece.fade) } else { c };
@@ -287,7 +287,7 @@ fn paint_volume(
             let fill = fade(colors.book(FileClass::Document, shade));
             pt.rect(r, ts::RADIUS, fill);
             let px = (r.height() * scale).round() as u32;
-            let cover = icons.zip(piece.thumb.as_ref()).and_then(|(icons, (folder, name, stamp))| {
+            let cover = icons.zip(piece.thumb.as_ref()).and_then(|((icons, generation), (folder, name, stamp))| {
                 icons.thumbnail(LocalItem::In(folder, name), *stamp, px, generation)
             });
             match cover {

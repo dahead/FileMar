@@ -26,7 +26,7 @@ impl Render for TermSession {
         let focused = focus.is_focused(window);
         let tracker = self.drag_tracker(cx);
         div()
-            .id(("terminal", self.id()))
+            .id(("terminal", self.id().get()))
             .size_full()
             .track_focus(&focus)
             .key_context("Terminal")

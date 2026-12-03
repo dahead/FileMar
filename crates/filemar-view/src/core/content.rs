@@ -2,11 +2,13 @@
 //! [`Content`], so its version (what the items are) and index epoch (what an item index means) stay right for the work
 //! that reads the listing on a worker.
 
+use crate::icon::IconGeneration;
 use filemar_fs::listing::{self, Applied, Change, FolderPlacement, ItemIx, Listing, NameIndex, SortOrder};
 use std::ffi::OsStr;
 use std::sync::Arc;
 
 /// The shown folder's items (or search hits), their name index and stamps.
+#[derive(Default)]
 pub struct Content {
     /// Shared so a worker can read it without a copy (comparing the two lists).
     listing: Arc<Listing>,
@@ -26,23 +28,8 @@ pub struct Content {
     load_generation: u64,
     /// Bumped by every refresh (F5 and the refreshes the list starts itself): what a view scanned is scanned again.
     refresh_generation: u64,
-    /// Generation of the icon requests for the shown items and the load generation it is for.
-    icon_generation: IconGeneration,
-}
-
-impl Default for Content {
-    fn default() -> Self {
-        Self {
-            listing: Arc::default(),
-            names: NameIndex::default(),
-            removed: 0,
-            version: 0,
-            index_epoch: 0,
-            load_generation: 0,
-            refresh_generation: 0,
-            icon_generation: IconGeneration::NONE,
-        }
-    }
+    /// The icon requests for the shown items and the load generation they are for (`None`: no paint yet).
+    icon_requests: Option<IconRequests>,
 }
 
 impl Content {
@@ -183,17 +170,20 @@ impl Content {
     }
 
     /// The icon cache's generation for the requests of the shown items: a new one once other items are shown.
-    pub fn icon_generation(&mut self, icons: &mut dyn crate::view_host::ItemIcons) -> u64 {
-        if self.icon_generation.load != self.load_generation {
-            let id = icons.new_folder(self.icon_generation.id);
-            self.icon_generation = IconGeneration { id, load: self.load_generation };
+    pub fn icon_generation(&mut self, icons: &mut dyn crate::view_host::ItemIcons) -> IconGeneration {
+        match self.icon_requests {
+            Some(requests) if requests.load == self.load_generation => requests.generation,
+            old => {
+                let generation = icons.new_folder(old.map(|r| r.generation));
+                self.icon_requests = Some(IconRequests { generation, load: self.load_generation });
+                generation
+            }
         }
-        self.icon_generation.id
     }
 
-    /// The icon cache's generation of the last paint (0: none yet).
-    pub fn icon_id(&self) -> u64 {
-        self.icon_generation.id
+    /// The icon cache's generation of the last paint (`None`: no paint yet).
+    pub fn icon_id(&self) -> Option<IconGeneration> {
+        self.icon_requests.map(|r| r.generation)
     }
 
     pub fn listing_stamp(&self) -> ListingStamp {
@@ -210,17 +200,12 @@ pub struct BuiltStamp {
     pub hits: u32,
 }
 
-/// The icon cache's generation of requests for the shown items (`Icons::new_folder`; 0: none yet) and the load
-/// generation it was made for.
+/// The icon cache's generation of requests for the shown items (`ItemIcons::new_folder`) and the load generation it
+/// was made for.
 #[derive(Clone, Copy, Debug)]
-struct IconGeneration {
-    id: u64,
+struct IconRequests {
+    generation: IconGeneration,
     load: u64,
-}
-
-impl IconGeneration {
-    /// None made yet: the first paint makes one.
-    const NONE: Self = Self { id: 0, load: u64::MAX };
 }
 
 /// What an item index means: the folder load and the index epoch. A refresh keeps the load but changes the epoch

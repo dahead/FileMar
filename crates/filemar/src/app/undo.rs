@@ -10,6 +10,7 @@ use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::tag_index::TagIndexService;
 use filemar_core::undo::{self, HistoryStep, UndoEntry, UndoStack};
+use filemar_fs::transfer::JobId;
 use filemar_fs::transfer::OpError;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
@@ -22,7 +23,7 @@ pub(super) struct UndoSteps {
     stack: UndoStack,
     running: bool,
     /// The operation whose undo step is the newest on the stack.
-    top: Option<u64>,
+    top: Option<JobId>,
 }
 
 impl UndoSteps {
@@ -55,7 +56,7 @@ impl UndoSteps {
     }
 
     /// The operation that made the newest step (its done card offers Undo).
-    pub(super) fn top(&self) -> Option<u64> {
+    pub(super) fn top(&self) -> Option<JobId> {
         self.top
     }
 
@@ -66,7 +67,7 @@ impl UndoSteps {
     }
 
     /// Operation `op` made the newest undo step.
-    pub(super) fn name_top(&mut self, op: u64) {
+    pub(super) fn name_top(&mut self, op: JobId) {
         self.top = Some(op);
     }
 }

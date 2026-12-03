@@ -33,6 +33,6 @@ pub(crate) mod title;
 mod window_tabs;
 
 pub(crate) use grouping::GroupTarget;
-pub(crate) use split::Half;
-pub(crate) use tab::Tab;
+pub(crate) use split::{Half, SplitPair};
+pub(crate) use tab::{Tab, TabId, TabScope};
 pub(crate) use window_tabs::Tabs;

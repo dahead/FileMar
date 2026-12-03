@@ -2,17 +2,17 @@
 //! deleted last (for "Undo").
 
 use crate::widgets::TextInput;
-use filemar_core::custom_commands::CustomCommand;
+use filemar_core::custom_commands::{CustomCommand, CustomCommandId};
 use gpui::{Entity, Subscription};
 
-/// The text fields of one command (by its position), with their subscriptions.
-type Fields = (usize, Vec<Entity<TextInput>>, Vec<Subscription>);
+/// The text fields of one command, with their subscriptions.
+type Fields = (CustomCommandId, Vec<Entity<TextInput>>, Vec<Subscription>);
 
 #[derive(Default)]
 pub(crate) struct CustomPage {
     /// The command whose details are shown.
-    expanded: Option<usize>,
-    /// The last deleted command and where it was (offered for undo).
+    expanded: Option<CustomCommandId>,
+    /// The last deleted command and the position it had (offered for undo).
     deleted: Option<(usize, CustomCommand)>,
     fields: Option<Fields>,
 }
@@ -25,7 +25,7 @@ impl CustomPage {
         self.deleted = None;
     }
 
-    pub(crate) fn expanded(&self) -> Option<usize> {
+    pub(crate) fn expanded(&self) -> Option<CustomCommandId> {
         self.expanded
     }
 
@@ -33,24 +33,24 @@ impl CustomPage {
         self.deleted.as_ref()
     }
 
-    /// Shows the details of command `i` (`None`: none).
-    pub(crate) fn set_expanded(&mut self, i: Option<usize>) {
-        self.expanded = i;
+    /// Shows the details of command `id` (`None`: none).
+    pub(crate) fn set_expanded(&mut self, id: Option<CustomCommandId>) {
+        self.expanded = id;
     }
 
-    /// The text fields of command `i`, if they are made.
-    pub(crate) fn fields_of(&self, i: usize) -> Option<Vec<Entity<TextInput>>> {
-        self.fields.as_ref().filter(|(at, ..)| *at == i).map(|(_, fields, _)| fields.clone())
+    /// The text fields of command `id`, if they are made.
+    pub(crate) fn fields_of(&self, id: CustomCommandId) -> Option<Vec<Entity<TextInput>>> {
+        self.fields.as_ref().filter(|(of, ..)| *of == id).map(|(_, fields, _)| fields.clone())
     }
 
-    /// The text fields made for command `i`.
-    pub(crate) fn set_fields(&mut self, i: usize, fields: Vec<Entity<TextInput>>, subs: Vec<Subscription>) {
-        self.fields = Some((i, fields, subs));
+    /// The text fields made for command `id`.
+    pub(crate) fn set_fields(&mut self, id: CustomCommandId, fields: Vec<Entity<TextInput>>, subs: Vec<Subscription>) {
+        self.fields = Some((id, fields, subs));
     }
 
-    /// A new command at `at` with its details open.
-    pub(crate) fn added(&mut self, at: usize) {
-        self.expanded = Some(at);
+    /// New command `id` with its details open.
+    pub(crate) fn added(&mut self, id: CustomCommandId) {
+        self.expanded = Some(id);
         self.fields = None;
     }
 
@@ -59,21 +59,7 @@ impl CustomPage {
         self.deleted.take()
     }
 
-    /// Commands `a` and `b` swapped places; open details follow their command.
-    pub(crate) fn swapped(&mut self, a: usize, b: usize) {
-        self.expanded = self.expanded.map(|e| {
-            if e == a {
-                b
-            } else if e == b {
-                a
-            } else {
-                e
-            }
-        });
-        self.fields = None;
-    }
-
-    /// The command at the given position was deleted (offered for undo); the details close.
+    /// A command was deleted from the given position (offered for undo); the details close.
     pub(crate) fn removed(&mut self, deleted: Option<(usize, CustomCommand)>) {
         self.deleted = deleted;
         self.expanded = None;

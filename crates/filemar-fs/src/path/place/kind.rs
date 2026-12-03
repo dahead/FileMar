@@ -3,6 +3,7 @@
 use super::remote_url::{self, RemotePath};
 use super::rules::PlaceRules;
 use super::text as v;
+use crate::transfer::JobId;
 use std::path::{Component, Path, PathBuf};
 
 /// What kind of place a path names.
@@ -30,7 +31,7 @@ pub enum PlaceKind {
     /// A saved search's results (`::Search:Photos`), searched again when shown.
     Search,
     /// The result of compare job `id` (`::Compare:12`).
-    Compare(u64),
+    Compare(JobId),
     /// The jobs view (`::Jobs`): a tab without a file list.
     Jobs,
 }
@@ -137,7 +138,7 @@ impl PlaceKind {
     }
 
     /// The job whose result a compare view shows.
-    pub fn compare_job(&self) -> Option<u64> {
+    pub fn compare_job(&self) -> Option<JobId> {
         match self {
             PlaceKind::Compare(id) => Some(*id),
             _ => None,

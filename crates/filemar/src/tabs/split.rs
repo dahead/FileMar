@@ -6,7 +6,7 @@
 //! tabs it is given (`tabs`, left to right).
 
 use super::order;
-use super::tab::Tab;
+use super::tab::{Tab, TabId};
 use filemar_core::session::SPLIT_RATIO;
 
 /// The narrowest a half gets, as a share of the pair's width.
@@ -31,6 +31,14 @@ impl Half {
         }
     }
 
+    /// The other half.
+    pub(crate) fn other(self) -> Half {
+        match self {
+            Half::Left => Half::Right,
+            Half::Right => Half::Left,
+        }
+    }
+
     /// The parts of a pair `(left, right)` as (this half's, the other half's).
     pub(crate) fn split<T>(self, (left, right): (T, T)) -> (T, T) {
         match self {
@@ -45,16 +53,38 @@ impl Half {
     }
 }
 
+/// The two tabs of a split view, by id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct SplitPair {
+    pub(crate) left: TabId,
+    pub(crate) right: TabId,
+}
+
+impl SplitPair {
+    /// The tab of half `half`.
+    pub(crate) fn tab(self, half: Half) -> TabId {
+        match half {
+            Half::Left => self.left,
+            Half::Right => self.right,
+        }
+    }
+
+    /// Both tabs, left first.
+    pub(crate) fn both(self) -> [TabId; 2] {
+        [self.left, self.right]
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Pair {
-    a: u64,
-    b: u64,
+    a: TabId,
+    b: TabId,
     /// Share of the pair's width its left half takes.
     ratio: f32,
 }
 
 impl Pair {
-    fn has(&self, id: u64) -> bool {
+    fn has(&self, id: TabId) -> bool {
         self.a == id || self.b == id
     }
 }
@@ -66,7 +96,7 @@ pub(crate) struct SplitViews {
 
 impl SplitViews {
     /// Pairs of tab ids with the share of the left half (a share of 0 or less is the default).
-    pub(super) fn new(links: impl IntoIterator<Item = (u64, u64, f32)>) -> Self {
+    pub(super) fn new(links: impl IntoIterator<Item = (TabId, TabId, f32)>) -> Self {
         let mut views = Self::default();
         for (a, b, ratio) in links {
             views.link(a, b, if ratio > 0.0 { ratio } else { SPLIT_RATIO });
@@ -75,7 +105,7 @@ impl SplitViews {
     }
 
     /// The id of the tab paired with tab `id`.
-    pub(crate) fn partner_id(&self, id: u64) -> Option<u64> {
+    pub(crate) fn partner_id(&self, id: TabId) -> Option<TabId> {
         let pair = self.pairs.iter().find(|p| p.has(id))?;
         Some(if pair.a == id { pair.b } else { pair.a })
     }
@@ -106,7 +136,7 @@ impl SplitViews {
     }
 
     /// Share of the width of the pair tab `id` is in (`None`: it is in none).
-    pub(super) fn ratio_of(&self, id: u64) -> Option<f32> {
+    pub(super) fn ratio_of(&self, id: TabId) -> Option<f32> {
         self.pairs.iter().find(|p| p.has(id)).map(|p| p.ratio)
     }
 
@@ -120,13 +150,13 @@ impl SplitViews {
     }
 
     /// Pairs tab `id`, standing on `half`, with tab `other` (see [`Self::link`]).
-    pub(super) fn link_on(&mut self, id: u64, half: Half, other: u64, ratio: f32) {
+    pub(super) fn link_on(&mut self, id: TabId, half: Half, other: TabId, ratio: f32) {
         let (a, b) = half.sides(id, other);
         self.link(a, b, ratio);
     }
 
     /// Pairs tabs `a` and `b`, the left half taking `ratio` of the width (ending the pairs either was in).
-    pub(super) fn link(&mut self, a: u64, b: u64, ratio: f32) {
+    pub(super) fn link(&mut self, a: TabId, b: TabId, ratio: f32) {
         self.pairs.retain(|p| !p.has(a) && !p.has(b));
         if a != b {
             self.pairs.push(Pair { a, b, ratio });
@@ -134,7 +164,7 @@ impl SplitViews {
     }
 
     /// Ends the split view tab `id` is in; returns whether there was one.
-    pub(super) fn unlink(&mut self, id: u64) -> bool {
+    pub(super) fn unlink(&mut self, id: TabId) -> bool {
         let before = self.pairs.len();
         self.pairs.retain(|p| !p.has(id));
         self.pairs.len() != before
@@ -147,7 +177,7 @@ impl SplitViews {
 
     /// Ends the pairs that lost a half: a tab that is gone or pinned.
     pub(super) fn prune(&mut self, tabs: &[Tab]) {
-        let valid = |id: u64| order::position_of(tabs, id).is_some_and(|i| !tabs[i].pinned());
+        let valid = |id: TabId| order::position_of(tabs, id).is_some_and(|i| !tabs[i].pinned());
         self.pairs.retain(|p| valid(p.a) && valid(p.b));
     }
 }

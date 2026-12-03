@@ -202,7 +202,7 @@ fn half(tabs: &Tabs, index: usize, p: &'static Palette, wcx: &mut WinCx<'_, '_>)
     let content = super::terminal::tab_area(tabs, index, list, p, wcx);
     let header = split.then(|| super::half_header::half_header(tabs, index, marked, p, wcx.cx));
     div()
-        .id(("half", id))
+        .id(("half", id.get()))
         .relative()
         .size_full()
         .flex()

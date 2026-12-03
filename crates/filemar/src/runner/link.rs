@@ -2,9 +2,11 @@
 //! the process level (opening windows, the other processes, the tray, quitting).
 
 use crate::app_state::session_store::SessionStore;
+use crate::tabs::TabId;
 use crate::window_list::{GroupCmd, PeerWindow, Process, TabBundle, TabHere};
 use crate::window_ref::WindowRef;
 use filemar_core::session::{WindowId, WindowSession};
+use filemar_fs::ids::Pid;
 use gpui::{AnyWindowHandle, App, Pixels, Point};
 
 /// This process, installed for the windows at the start.
@@ -42,7 +44,7 @@ impl Process for ThisProcess {
         crate::windows::reopen_closed(cx);
     }
 
-    fn peer_at(&self, p: (f32, f32), cx: &App) -> Option<u32> {
+    fn peer_at(&self, p: (f32, f32), cx: &App) -> Option<Pid> {
         super::peer_answers::peer_at(p, cx)
     }
 
@@ -58,7 +60,7 @@ impl Process for ThisProcess {
         super::peer_answers::give_to_peer(window, bundle, x, cx)
     }
 
-    fn peer_of(&self, window: &WindowRef, cx: &App) -> Option<u32> {
+    fn peer_of(&self, window: &WindowRef, cx: &App) -> Option<Pid> {
         super::peer_answers::peer_of(window, cx)
     }
 
@@ -66,7 +68,7 @@ impl Process for ThisProcess {
         super::peer_answers::group_cmd_to_peer(window, cmd, cx);
     }
 
-    fn take_from_peer(&self, pid: u32, window: WindowId, ids: Vec<u64>, to: WindowId, x: f32, cx: &App) {
+    fn take_from_peer(&self, pid: Pid, window: WindowId, ids: Vec<TabId>, to: WindowId, x: f32, cx: &App) {
         super::peer_answers::take_from_peer(pid, window, ids, to, x, cx);
     }
 

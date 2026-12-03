@@ -17,6 +17,7 @@ use crate::prefs::Page;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::copy_path::PathStyle;
 use filemar_core::custom_commands::CustomCommand;
+use filemar_core::custom_commands::CustomCommandId;
 use filemar_fs::listing::FileType;
 use filemar_fs::path::{NameShape, unique_name};
 use filemar_i18n::{t, tf};
@@ -396,17 +397,17 @@ pub(super) fn custom_applies(read: WinRead<'_>, command: &CustomCommand, cx: &Ap
     command.applies_to(&types)
 }
 
-/// Runs custom command `index` on the selection (on a worker, whose errors show in the status bar); the error text
-/// when it does not apply to the selection.
-/// Runs custom command `index` on the selection; an error shows in the status bar.
-pub(super) fn run_custom_command(index: usize, wcx: &mut WinCx<'_, '_>) {
-    if let Some(error) = run_custom(wcx.read, index, wcx.cx) {
+/// Runs custom command `id` on the selection (on a worker); an error shows in the status bar. A command removed
+/// meanwhile does nothing.
+pub(super) fn run_custom_command(id: CustomCommandId, wcx: &mut WinCx<'_, '_>) {
+    if let Some(error) = run_custom(wcx.read, id, wcx.cx) {
         wcx.request(WindowRequest::Message(error, true));
     }
 }
 
-fn run_custom(read: WinRead<'_>, index: usize, cx: &mut Context<Root>) -> Option<String> {
-    let command = SettingsStore::read(cx).tools.custom_commands.get(index).cloned()?;
+/// The error text when custom command `id` does not apply to the selection or cannot start.
+fn run_custom(read: WinRead<'_>, id: CustomCommandId, cx: &mut Context<Root>) -> Option<String> {
+    let command = SettingsStore::read(cx).tools.custom_commands.iter().find(|c| c.id == id).cloned()?;
     if !custom_applies(read, &command, cx) {
         return Some(tf!("app.does_not_apply_selection", command.name));
     }

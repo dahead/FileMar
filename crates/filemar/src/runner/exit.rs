@@ -10,6 +10,7 @@ use crate::app_state::session_store::SessionStore;
 use crate::update::Updater;
 use crate::window_list::Windows;
 use crate::windows;
+use filemar_fs::ids::Pid;
 use gpui::{App, BorrowAppContext as _, WindowHandle};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -150,8 +151,7 @@ impl Handoff {
     fn collect(cx: &mut App) -> Handoff {
         windows::session::collect(state::hidden_sessions(cx), cx);
         if SessionStore::is_separate(cx) {
-            let path =
-                filemar_core::session::Session::handoff_path(Discovery::get(cx).config_dir(), std::process::id());
+            let path = filemar_core::session::Session::handoff_path(Discovery::get(cx).config_dir(), Pid::current());
             return Handoff::Windows(SessionStore::read(cx).windows.clone(), path);
         }
         Handoff::Session(Box::new(SessionStore::read(cx).clone()), Discovery::get(cx).config_dir().to_path_buf())
@@ -168,12 +168,12 @@ impl Handoff {
 
 /// Removes the windows handed to a restart that did not happen (no file: nothing to do).
 fn remove_handoff(config_dir: &std::path::Path) {
-    let _ = std::fs::remove_file(filemar_core::session::Session::handoff_path(config_dir, std::process::id()));
+    let _ = std::fs::remove_file(filemar_core::session::Session::handoff_path(config_dir, Pid::current()));
 }
 
 /// The switches of the restarted process: it waits for this one (named by its process id) to quit.
 fn restart_args() -> [String; 2] {
-    let pid = format!("{}={}", filemar_core::launch::FROM_PID_SWITCH, std::process::id());
+    let pid = format!("{}={}", filemar_core::launch::FROM_PID_SWITCH, Pid::current());
     [filemar_platform::RESTART_SWITCH.to_owned(), pid]
 }
 

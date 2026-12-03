@@ -25,7 +25,7 @@ impl Args {
     }
 
     /// The process id of [`FROM_PID_SWITCH`].
-    pub fn from_pid(&self) -> Option<u32> {
+    pub fn from_pid(&self) -> Option<filemar_fs::ids::Pid> {
         self.switches.iter().find_map(|s| s.strip_prefix(FROM_PID_SWITCH)?.strip_prefix('=')?.parse().ok())
     }
 }

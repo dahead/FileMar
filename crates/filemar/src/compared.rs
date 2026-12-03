@@ -6,6 +6,7 @@
 
 use filemar_fs::compare::{CompareResult, Pairing};
 use filemar_fs::listing::ItemVec;
+use filemar_fs::transfer::JobId;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
@@ -24,17 +25,17 @@ pub(crate) struct Shown {
 /// A static, not a GPUI global: the list loader reads compare views from it on its worker thread, and the tab records
 /// (restored without a context) find their results in it. Bounded by the living comparisons: every [`register`]
 /// drops the entries whose result is gone.
-static REGISTRY: Mutex<Vec<(u64, Weak<OnceLock<CompareResult>>)>> = Mutex::new(Vec::new());
+static REGISTRY: Mutex<Vec<(JobId, Weak<OnceLock<CompareResult>>)>> = Mutex::new(Vec::new());
 
 /// Makes the result of job `id` findable.
-pub(crate) fn register(id: u64, result: &SharedResult) {
+pub(crate) fn register(id: JobId, result: &SharedResult) {
     let mut registry = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
     registry.retain(|(_, weak)| weak.strong_count() > 0);
     registry.push((id, Arc::downgrade(result)));
 }
 
 /// The result of job `id` while its job (or a view of it) still keeps it.
-pub(crate) fn get(id: u64) -> Option<SharedResult> {
+pub(crate) fn get(id: JobId) -> Option<SharedResult> {
     let registry = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
     registry.iter().find(|(of, _)| *of == id).and_then(|(_, weak)| weak.upgrade())
 }

@@ -6,6 +6,7 @@
 use super::part::{WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
 use crate::list::{ListEvent, ListPane};
+use crate::tabs::TabId;
 use crate::tabs::Tabs;
 use filemar_fs::path::Place;
 use filemar_fs::search::SavedSearchId;
@@ -14,7 +15,7 @@ use std::path::PathBuf;
 
 pub(super) struct TabViews {
     /// Subscriptions to the tabs' lists, by tab id.
-    list_subs: Vec<(u64, Subscription)>,
+    list_subs: Vec<(TabId, Subscription)>,
     /// The active tab swapped its list for the jobs view or back: the new one takes the focus once it exists.
     refocus: bool,
     /// The settings version and the saved searches (id, name) as last seen: a rename moves tabs not shown yet.

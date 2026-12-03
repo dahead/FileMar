@@ -161,6 +161,7 @@ pub enum QueueState {
 /// One job in queue order.
 #[derive(Clone, Copy, Debug)]
 pub struct QueueEntry<'a> {
+    pub job: JobId,
     pub state: QueueState,
     pub drives: &'a [DriveKey],
 }
@@ -170,40 +171,32 @@ pub struct QueueEntry<'a> {
 pub enum Verdict {
     /// Its drives are free: start it now.
     Start,
-    /// It waits behind the entry with this index: the job right before it on one of its drives (running, or the
-    /// last earlier waiting one).
-    Behind(usize),
+    /// It waits behind this job: the one right before it on one of its drives (running, or the last earlier
+    /// waiting one).
+    Behind(JobId),
 }
 
-/// The verdict for every waiting entry (`None` for the others), in queue order.
-pub fn plan(entries: &[QueueEntry]) -> Vec<Option<Verdict>> {
+/// The verdict for every waiting entry, in queue order (the others have none).
+pub fn plan(entries: &[QueueEntry]) -> Vec<(JobId, Verdict)> {
     // The job each drive is busy with or promised to: running ones first, then waiting ones in order (first come,
     // first served).
-    let mut holders: Vec<(&DriveKey, usize)> = Vec::new();
-    for (i, e) in entries.iter().enumerate() {
-        if e.state == QueueState::Running {
-            for d in e.drives {
-                if !holders.iter().any(|&(h, _)| h == d) {
-                    holders.push((d, i));
-                }
+    let mut holders: Vec<(&DriveKey, JobId)> = Vec::new();
+    for e in entries.iter().filter(|e| e.state == QueueState::Running) {
+        for d in e.drives {
+            if !holders.iter().any(|&(h, _)| h == d) {
+                holders.push((d, e.job));
             }
         }
     }
-    let mut verdicts = vec![None; entries.len()];
-    for (i, e) in entries.iter().enumerate() {
-        if e.state != QueueState::Waiting {
-            continue;
-        }
+    let mut verdicts = Vec::new();
+    for e in entries.iter().filter(|e| e.state == QueueState::Waiting) {
         let blocker = e.drives.iter().find_map(|d| holders.iter().find(|&&(h, _)| h == d).map(|&(_, j)| j));
-        verdicts[i] = Some(match blocker {
-            Some(j) => Verdict::Behind(j),
-            None => Verdict::Start,
-        });
+        verdicts.push((e.job, blocker.map_or(Verdict::Start, Verdict::Behind)));
         // Started or not, it is the job right before the next one on its drives.
         for d in e.drives {
             match holders.iter_mut().find(|(h, _)| *h == d) {
-                Some(holder) => holder.1 = i,
-                None => holders.push((d, i)),
+                Some(holder) => holder.1 = e.job,
+                None => holders.push((d, e.job)),
             }
         }
     }

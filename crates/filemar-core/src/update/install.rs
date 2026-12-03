@@ -5,6 +5,7 @@
 use super::UpdateError;
 use super::release::{Package, PackageKind};
 use filemar_fs::control::Control;
+use filemar_fs::ids::Pid;
 use filemar_fs::usage::sha256_file;
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Write};
@@ -134,13 +135,13 @@ pub fn confirm_start() {
 
 /// The file process `pid` downloads an update into, next to `target` (`<target>.download-<pid>`, so the final rename
 /// stays on one file system). Per process: filemar processes started from one program never share one.
-pub fn download_file(target: &Path, pid: u32) -> PathBuf {
+pub fn download_file(target: &Path, pid: Pid) -> PathBuf {
     sibling(target, &format!("{DOWNLOAD}{pid}"))
 }
 
 /// The new program process `pid` takes out of a downloaded update (`<target>.new-<pid>`); per process like
 /// [`download_file`].
-pub fn new_program(target: &Path, pid: u32) -> PathBuf {
+pub fn new_program(target: &Path, pid: Pid) -> PathBuf {
     sibling(target, &format!("{NEW}{pid}"))
 }
 
@@ -154,7 +155,7 @@ pub enum Leftovers {
     All,
     /// Others run and this process replaced process `pid` (a restart, maybe for an update): `.old` and that
     /// process's files. The files of the others are theirs.
-    Of(u32),
+    Of(Pid),
 }
 
 /// Removes leftovers of an update next to `target`. False if one is still there (Windows releases the old program

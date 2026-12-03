@@ -4,6 +4,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::ops::{Operations, Task};
 use crate::widgets::selectable::Selectable;
 use filemar_core::step::Step;
+use filemar_fs::transfer::JobId;
 use filemar_i18n::t;
 use filemar_ui_base::keys::Key;
 use filemar_ui_base::theme::{Palette, metrics as m};
@@ -13,13 +14,20 @@ use gpui::{
     Window, div, prelude::FluentBuilder as _, px,
 };
 
+/// A row in the order shown: its job and its child index in the scroll container.
+#[derive(Clone, Copy)]
+struct RowSlot {
+    job: JobId,
+    child: usize,
+}
+
 pub(crate) struct JobsView {
     focus: FocusHandle,
     scroll: ScrollHandle,
     /// The selected job (keyboard).
-    selected: Option<u64>,
-    /// Job ids in the order shown, with their child index in the scroll container (for the keyboard).
-    order: Vec<(u64, usize)>,
+    selected: Option<JobId>,
+    /// The rows in the order shown (for the keyboard).
+    order: Vec<RowSlot>,
     /// Error texts can be selected through it.
     selection: Entity<Selectable>,
 }
@@ -38,7 +46,7 @@ impl JobsView {
     }
 
     /// A press on the row of job `id`: it is selected and the view takes the focus.
-    fn press(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+    fn press(&mut self, id: JobId, window: &mut Window, cx: &mut Context<Self>) {
         self.selected = Some(id);
         window.focus(&self.focus, cx);
         cx.notify();
@@ -70,7 +78,7 @@ impl JobsView {
     }
 
     fn step(&mut self, by: isize) -> bool {
-        let at = self.selected.and_then(|id| self.order.iter().position(|(i, _)| *i == id));
+        let at = self.selected.and_then(|id| self.order.iter().position(|slot| slot.job == id));
         let next = match at {
             Some(at) => at.saturating_add_signed(by).min(self.order.len().saturating_sub(1)),
             None => 0,
@@ -79,14 +87,14 @@ impl JobsView {
     }
 
     fn select_at(&mut self, at: usize) -> bool {
-        let Some(&(id, child)) = self.order.get(at) else { return false };
-        self.selected = Some(id);
-        self.scroll.scroll_to_item(child);
+        let Some(&slot) = self.order.get(at) else { return false };
+        self.selected = Some(slot.job);
+        self.scroll.scroll_to_item(slot.child);
         true
     }
 
     /// Runs `f` on the selected job (a live one; records of finished jobs ignore it).
-    fn on_selected(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut Operations, u64)) -> bool {
+    fn on_selected(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut Operations, JobId)) -> bool {
         let Some(id) = self.selected else { return false };
         let live = Operations::get(cx).tasks().iter().any(|t| t.id() == id && !t.is_finished());
         if live {
@@ -155,7 +163,7 @@ impl Render for JobsView {
             children.push(super::row::section(t("jobs.running_waiting"), p).into_any_element());
         }
         for task in live {
-            self.order.push((task.id(), children.len()));
+            self.order.push(RowSlot { job: task.id(), child: children.len() });
             children.push(super::row::task_row(task, &ctx, cx));
         }
         if !done.is_empty() || !ops.history().is_empty() {
@@ -165,11 +173,11 @@ impl Render for JobsView {
         let mut done = done;
         done.sort_by_key(|t| std::cmp::Reverse(t.progress().finished_at()));
         for task in done {
-            self.order.push((task.id(), children.len()));
+            self.order.push(RowSlot { job: task.id(), child: children.len() });
             children.push(super::row::task_row(task, &ctx, cx));
         }
         for record in ops.history().iter() {
-            self.order.push((record.id, children.len()));
+            self.order.push(RowSlot { job: record.id, child: children.len() });
             children.push(super::row::record_row(record, &ctx));
         }
         let empty = children.is_empty();

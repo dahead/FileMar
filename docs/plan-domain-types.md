@@ -143,7 +143,7 @@ Made 2026-12-03.
 - Findings: C45, U7, A9, A67, OP17, TB13, WG13, TI13 (folder color, luminance), PL12 (folder color), V14 (color), FP14
   (`rgb`), SC9 (class colors).
 
-#### D5 Identities
+#### D5 Identities **done**
 
 - Newtypes for every id, each with its stored form unchanged: `TabId` (today a type alias), `JobId`, `Pid`,
   `SavedSearchId`, `SyncPairId`, `ShellId`, `CustomCommandId`, `FolderAppId`, `FavoriteId`, `CloudId { provider,

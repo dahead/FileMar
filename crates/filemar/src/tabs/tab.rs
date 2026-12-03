@@ -4,6 +4,7 @@
 
 use super::content::TabContent;
 use crate::app_state::settings_store::SettingsStore;
+use crate::terminal::TermSessionId;
 use crate::terminal::tab::TabTerminals;
 use filemar_core::navigation::History;
 use filemar_core::session::GroupId;
@@ -35,8 +36,43 @@ impl PinState {
     }
 }
 
+filemar_fs::serial_type!(
+    /// A tab's id, unique in the process (so animations keyed by it survive moving tabs between windows). Commands
+    /// address tabs by it, so a menu opened before another tab closed still acts on the tab it was opened for.
+    pub(crate) TabId
+);
+
+/// Sent between processes as its number (tabs dropped on another process' window name their ids).
+impl serde::Serialize for TabId {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for TabId {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<TabId, D::Error> {
+        filemar_fs::ids::Serial::deserialize(deserializer).map(TabId)
+    }
+}
+
+/// The tabs a change of a window's tabs is about.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum TabScope<'a> {
+    All,
+    Only(&'a [TabId]),
+}
+
+impl TabScope<'_> {
+    pub(crate) fn has(self, id: TabId) -> bool {
+        match self {
+            TabScope::All => true,
+            TabScope::Only(ids) => ids.contains(&id),
+        }
+    }
+}
+
 pub(crate) struct Tab {
-    id: u64,
+    id: TabId,
     /// The shown place, set only through [`Self::set_path`], so the path and its kind stay in step.
     place: Place,
     history: History,
@@ -48,9 +84,9 @@ pub(crate) struct Tab {
     /// The rest of the saved state this port does not model yet (sort, terminals): kept as it was, so a session
     /// survives a round trip unchanged.
     saved: TabState,
-    /// Its running shells while it moves between windows, one id per saved terminal (0: none): parked by the window
-    /// it leaves, taken over by the window that receives it.
-    parked: Vec<u64>,
+    /// Its running shells while it moves between windows, one id for each of the first saved terminals: parked by
+    /// the window it leaves, taken over by the window that receives it.
+    parked: Vec<TermSessionId>,
 }
 
 impl Tab {
@@ -67,8 +103,7 @@ impl Tab {
         saved: TabState,
     ) -> Self {
         Self {
-            // Unique in the process, so animations keyed by id survive moving tabs between windows.
-            id: filemar_fs::ids::next_number::<filemar_fs::ids::Serial>().get(),
+            id: TabId::new(),
             place: crate::archive::place(path),
             history,
             group,
@@ -80,7 +115,7 @@ impl Tab {
         }
     }
 
-    pub(crate) fn id(&self) -> u64 {
+    pub(crate) fn id(&self) -> TabId {
         self.id
     }
 
@@ -152,16 +187,16 @@ impl Tab {
         &mut self.saved
     }
 
-    pub(crate) fn parked(&self) -> &[u64] {
+    pub(crate) fn parked(&self) -> &[TermSessionId] {
         &self.parked
     }
 
-    pub(crate) fn set_parked(&mut self, parked: Vec<u64>) {
+    pub(crate) fn set_parked(&mut self, parked: Vec<TermSessionId>) {
         self.parked = parked;
     }
 
     /// The parked shells, which the tab gives up.
-    pub(crate) fn take_parked(&mut self) -> Vec<u64> {
+    pub(crate) fn take_parked(&mut self) -> Vec<TermSessionId> {
         std::mem::take(&mut self.parked)
     }
 

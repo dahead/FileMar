@@ -3,11 +3,13 @@
 
 use super::peers::{PeerAnswer, PeerEvent, PeerRequest};
 use super::state::{self, Runner};
+use crate::tabs::TabId;
 use crate::window_list::PeerWindow;
 use crate::window_list::{TabBundle, Windows};
 use crate::window_ref::WindowRef;
 use crate::windows;
 use filemar_core::session::WindowId;
+use filemar_fs::ids::Pid;
 use gpui::{App, Pixels, point, px};
 
 pub(super) fn on_peer(event: PeerEvent, cx: &mut App) {
@@ -86,7 +88,7 @@ fn answer(request: PeerRequest, cx: &mut App) -> PeerAnswer {
 
 /// This process' windows for another process, most recently focused last.
 fn own_windows(cx: &App) -> Vec<PeerWindow> {
-    let pid = std::process::id();
+    let pid = Pid::current();
     let w = Windows::get(cx);
     let list = w.focus_order.iter().filter_map(|id| w.list.iter().find(|i| &i.id == id));
     list.map(|info| {
@@ -122,7 +124,7 @@ fn set_hover(hover: Option<(gpui::WindowHandle<crate::app::Root>, f32, usize)>, 
 }
 
 /// The other processes' window under screen point `p` (logical pixels; the most recently focused one first).
-pub(crate) fn peer_at(p: (f32, f32), cx: &App) -> Option<u32> {
+pub(crate) fn peer_at(p: (f32, f32), cx: &App) -> Option<Pid> {
     state::peer_windows(cx).iter().rev().find(|w| w.contains(p)).map(|w| w.pid)
 }
 
@@ -170,7 +172,7 @@ pub(crate) fn give_to_peer(window: &WindowRef, bundle: TabBundle, x: Option<f32>
 
 /// The process of window `window`: a known window of another process, or one whose process asked for tabs (it may
 /// not be in the list yet).
-pub(crate) fn peer_of(window: &WindowRef, cx: &App) -> Option<u32> {
+pub(crate) fn peer_of(window: &WindowRef, cx: &App) -> Option<Pid> {
     let known = state::peer_windows(cx).iter().find(|w| &w.id == window).map(|w| w.pid);
     known.or_else(|| window.pid())
 }
@@ -190,8 +192,8 @@ pub(crate) fn group_cmd_to_peer(window: &WindowRef, cmd: crate::window_list::Gro
 
 /// Tabs `ids` of window `window` in process `pid` were dropped on this process' window `to` at its x `x`: that
 /// process is asked to give them.
-pub(crate) fn take_from_peer(pid: u32, window: WindowId, ids: Vec<u64>, to: WindowId, x: f32, cx: &App) {
+pub(crate) fn take_from_peer(pid: Pid, window: WindowId, ids: Vec<TabId>, to: WindowId, x: f32, cx: &App) {
     if let Some(peers) = Runner::try_get(cx).and_then(Runner::peers) {
-        peers.send(pid, PeerRequest::Take { window, ids, from: std::process::id(), to, x });
+        peers.send(pid, PeerRequest::Take { window, ids, from: Pid::current(), to, x });
     }
 }

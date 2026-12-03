@@ -21,7 +21,6 @@ use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px};
 use std::path::Path;
-use std::rc::Rc;
 
 /// The name an entry shows: a folder's title, a file's name.
 fn name(favorite: &Favorite) -> String {
@@ -42,11 +41,12 @@ pub(crate) fn favorites(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: 
         r.add(help_text(help, p));
     }
     let case = filemar_platform::current().path_case();
-    let shown: Vec<Entry> = s
+    let shown: Vec<Entry<_>> = s
         .navigation
         .favorites
         .iter()
         .map(|f| Entry {
+            key: f.id(),
             path: f.path().to_owned(),
             name: name(f).into(),
             hidden: is_hidden(&s.navigation.hidden_favorites, f.path(), case),
@@ -59,7 +59,7 @@ pub(crate) fn favorites(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: 
             r.add(help_text(empty, p));
         }
     } else {
-        let apply = ops::apply(Rc::from(paths.clone()));
+        let apply = ops::apply();
         let spec = ListSpec {
             id: "favorites",
             entries: &shown,

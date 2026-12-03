@@ -5,14 +5,14 @@
 //! §3). The bar reads the strip and the split views; it never changes the order: a finished drag is handed on as a
 //! request (`drag::DropRequest`). Its elements are built from the layout by the window.
 
-use super::bar_layout::{self, BarFrame, pair_key};
+use super::bar_layout::{self, BarFrame};
 use super::drag::{self, DRAG_THRESHOLD, Drag, DragEnd, DragFinish, Pending};
-use super::geometry::Strip;
+use super::geometry::{BarItemKey, Strip};
 use super::group::Group;
 use super::motion::Motion;
 use super::split::SplitViews;
 use super::strip::TabStrip;
-use super::tab::PinState;
+use super::tab::{PinState, TabId};
 use filemar_ui_base::theme::metrics as m;
 use gpui::Point;
 
@@ -23,7 +23,7 @@ pub(crate) struct TabBar {
     /// Tabs that do not fit are scrolled by this much (points).
     scroll: f32,
     /// The tab the bar last scrolled into view (it follows the active tab only when that changes).
-    scrolled_to: Option<u64>,
+    scrolled_to: Option<TabId>,
     /// Tab width kept after closing a tab with the pointer, until the pointer leaves the bar.
     frozen_width: Option<f32>,
     pending: Option<Pending>,
@@ -31,11 +31,11 @@ pub(crate) struct TabBar {
     /// Tabs from another window hovering at this x, and how many (a gap opens there).
     incoming: Option<(f32, usize)>,
     /// The tab, chip or split handle under the pointer (its close button shows).
-    hovered: Option<u64>,
+    hovered: Option<BarItemKey>,
     /// A drag just ended on a chip or handle: its click does nothing.
     suppress_click: bool,
     /// The tab under a file drag and since when ([`filemar_ui_base::anim::now`]): it is shown after a moment.
-    spring: Option<(u64, f64)>,
+    spring: Option<(TabId, f64)>,
 }
 
 impl TabBar {
@@ -71,7 +71,7 @@ impl TabBar {
             let k = drag::insertion(&self.frame.units, x);
             bar_layout::open_gap(&mut self.frame.items, k, self.frame.tab_width * count.clamp(1, 3) as f32);
         }
-        let keep = |key: u64| drag.is_some_and(|d| d.ids().iter().any(|&id| id == key || pair_key(id) == key));
+        let keep = |key: BarItemKey| drag.is_some_and(|d| key.tab().is_some_and(|id| d.ids().contains(&id)));
         self.motion.animate(&mut self.frame.items, now, dur, keep);
         self.frame.ghost.clear();
         if let Some(d) = drag {
@@ -89,12 +89,12 @@ impl TabBar {
         self.motion.animating()
     }
 
-    pub(crate) fn hovered(&self) -> Option<u64> {
+    pub(crate) fn hovered(&self) -> Option<BarItemKey> {
         self.hovered
     }
 
     /// The pointer entered (`over`) or left the item `key`; returns whether the hovered item changed.
-    pub(crate) fn hover(&mut self, key: u64, over: bool) -> bool {
+    pub(crate) fn hover(&mut self, key: BarItemKey, over: bool) -> bool {
         let now = if over { Some(key) } else { self.hovered.filter(|h| *h != key) };
         let changed = self.hovered != now;
         self.hovered = now;
@@ -178,7 +178,7 @@ impl TabBar {
             let request = drag::drop_request(&drag, strip, pairs, &self.frame.units, self.frame.strip);
             return Some(request.map_or(DragFinish::End(DragEnd::InBar), DragFinish::Drop));
         }
-        let ids: Vec<u64> = drag.ids().iter().copied().filter(|&id| strip.position_of(id).is_some()).collect();
+        let ids: Vec<TabId> = drag.ids().iter().copied().filter(|&id| strip.position_of(id).is_some()).collect();
         Some(DragFinish::End(if ids.is_empty() {
             DragEnd::InBar
         } else if ids.len() >= strip.tabs().len() {
@@ -209,11 +209,11 @@ impl TabBar {
         std::mem::take(&mut self.suppress_click)
     }
 
-    pub(crate) fn spring(&self) -> Option<(u64, f64)> {
+    pub(crate) fn spring(&self) -> Option<(TabId, f64)> {
         self.spring
     }
 
-    pub(crate) fn set_spring(&mut self, spring: Option<(u64, f64)>) {
+    pub(crate) fn set_spring(&mut self, spring: Option<(TabId, f64)>) {
         self.spring = spring;
     }
 
@@ -247,7 +247,7 @@ impl TabBar {
     }
 
     /// The width of a group's tabs or a split view in the bar now (what a drag of them takes).
-    pub(crate) fn tabs_width(&self, strip: &TabStrip, pairs: &SplitViews, ids: &[u64]) -> f32 {
+    pub(crate) fn tabs_width(&self, strip: &TabStrip, pairs: &SplitViews, ids: &[TabId]) -> f32 {
         bar_layout::tabs_width(strip, pairs, self.frame.tab_width, ids)
     }
 

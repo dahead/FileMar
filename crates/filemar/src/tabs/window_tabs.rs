@@ -13,7 +13,7 @@ use super::places::GroupPlaces;
 use super::records;
 use super::split::{Half, SplitViews};
 use super::strip::TabStrip;
-use super::tab::{PinState, Tab};
+use super::tab::{PinState, Tab, TabId};
 use crate::window_list::TabBundle;
 use filemar_core::session::GroupId;
 use filemar_core::session::{SPLIT_RATIO, TabGroup};
@@ -142,7 +142,7 @@ impl Tabs {
     }
 
     /// Closes the tabs `ids` (the last tab of the window always stays).
-    pub(crate) fn close_many(&mut self, ids: &[u64]) {
+    pub(crate) fn close_many(&mut self, ids: &[TabId]) {
         for id in ids.iter().rev() {
             if let Some(i) = self.strip.position_of(*id) {
                 self.close(i);
@@ -265,7 +265,7 @@ impl Tabs {
     }
 
     /// The dragged tab is shown; of a dragged split view, the half that was focused (else its left half).
-    fn show_dropped(&mut self, ids: &[u64], active_id: u64) {
+    fn show_dropped(&mut self, ids: &[TabId], active_id: TabId) {
         let shown = if ids.contains(&active_id) { active_id } else { ids[0] };
         if let Some(i) = self.strip.position_of(shown) {
             self.strip.activate(i);
@@ -273,7 +273,7 @@ impl Tabs {
     }
 
     /// A half dropped back beside its other half, on the same side and in the same group: the split view stays.
-    fn rejoin_if_back(&mut self, id: u64, other: u64, was: Half, ratio: f32) {
+    fn rejoin_if_back(&mut self, id: TabId, other: TabId, was: Half, ratio: f32) {
         let (Some(i), Some(j)) = (self.strip.position_of(id), self.strip.position_of(other)) else { return };
         let (left, right) = was.sides(i, j);
         let back = right == left + 1;
@@ -287,7 +287,7 @@ impl Tabs {
     /// Removes the tabs `ids` and returns them as a bundle (moving them to another window). A group goes along
     /// with its name and color when all its tabs move – a dragged group, or a tab that is its group's only member;
     /// a tab leaving a group that keeps other tabs leaves the group. A group without tabs stays.
-    pub(crate) fn take_bundle(&mut self, ids: &[u64]) -> TabBundle {
+    pub(crate) fn take_bundle(&mut self, ids: &[TabId]) -> TabBundle {
         let strip = &self.strip;
         let moving = |g: &&Group| {
             let span = strip.group_span(&g.id);
@@ -310,7 +310,7 @@ impl Tabs {
     /// Inserts the tabs of `bundle` at `at` and shows the bundle's active one (a loaded tab session shows the tab
     /// that was active when it was saved). Groups keep their id when this window has no group with that id, else
     /// the tabs join the existing group. Returns the new tabs' ids in the bundle's order.
-    pub(crate) fn insert_bundle(&mut self, bundle: TabBundle, at: usize) -> Vec<u64> {
+    pub(crate) fn insert_bundle(&mut self, bundle: TabBundle, at: usize) -> Vec<TabId> {
         let at = at.min(self.strip.tabs().len());
         for group in bundle.groups {
             let mut group = Group::from(group);

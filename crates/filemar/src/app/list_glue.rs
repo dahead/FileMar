@@ -16,12 +16,13 @@ use super::workspace;
 use crate::app_state::session_store::SessionStore;
 use crate::commands::Cmd;
 use crate::list::{ListEvent, ListPane};
+use crate::tabs::TabId;
 use gpui::{AppContext as _, Context, Window};
 
 impl Root {
     /// Routes an event of tab `tab_id`'s list: the tab keeps its history, path and look; the rest goes to the part
     /// that handles it (menus, new tabs, recent files, file operations, dialogs).
-    pub(super) fn list_event(&mut self, tab_id: u64, event: &ListEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn list_event(&mut self, tab_id: TabId, event: &ListEvent, window: &mut Window, cx: &mut Context<Self>) {
         if matches!(event, ListEvent::AltUsed) {
             return self.with_part(menus::at, window, cx, |m, _| m.bar_mut().alt_used());
         }

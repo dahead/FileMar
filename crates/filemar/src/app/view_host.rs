@@ -16,7 +16,7 @@ use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind};
 use filemar_fs::path::{LocalPath, PlaceKind};
 use filemar_platform::{Location, PlaceIcon};
 use filemar_view::view_cmd::ViewCmd;
-use filemar_view::view_host::{CutMarks, ItemIcons, ThumbStamp, ViewHost};
+use filemar_view::view_host::{CutMarks, IconGeneration, ItemIcons, ThumbStamp, ViewHost};
 use gpui::{App, BorrowAppContext as _, EntityId, Window};
 use std::path::{Path, PathBuf};
 
@@ -76,7 +76,7 @@ impl ViewHost for AppViewHost {
 }
 
 impl ItemIcons for Icons {
-    fn new_folder(&mut self, old: u64) -> u64 {
+    fn new_folder(&mut self, old: Option<IconGeneration>) -> IconGeneration {
         Icons::new_folder(self, old)
     }
 
@@ -100,11 +100,11 @@ impl ItemIcons for Icons {
         filemar_platform::current().icons().needs_item_icon(ext, kind, attrs)
     }
 
-    fn item_icon(&mut self, item: LocalItem, px: u32, generation: u64) -> Option<Icon> {
+    fn item_icon(&mut self, item: LocalItem, px: u32, generation: IconGeneration) -> Option<Icon> {
         Icons::item_icon(self, item, px, generation)
     }
 
-    fn thumbnail(&mut self, item: LocalItem, stamp: ThumbStamp, px: u32, generation: u64) -> Option<Icon> {
+    fn thumbnail(&mut self, item: LocalItem, stamp: ThumbStamp, px: u32, generation: IconGeneration) -> Option<Icon> {
         Icons::thumbnail(self, item, stamp, px, generation)
     }
 

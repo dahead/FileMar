@@ -3,7 +3,7 @@
 //! the window just moves its handle.
 
 use super::parked;
-use super::session::TermSession;
+use super::session::{TermSession, TermSessionId};
 use super::shell::home_folder;
 use filemar_core::session::{TabState, TerminalState};
 use filemar_core::settings::TerminalPlacement;
@@ -176,21 +176,20 @@ impl TabTerminals {
 
     /// Like [`Self::save`], but the running shells leave the tab and are parked, so the window receiving the tab
     /// takes them over ([`Self::restore`]); returns their ids, one per terminal of `state`.
-    pub(crate) fn park(&mut self, state: &mut TabState, cx: &mut App) -> Vec<u64> {
+    pub(crate) fn park(&mut self, state: &mut TabState, cx: &mut App) -> Vec<TermSessionId> {
         self.save(state, cx);
         self.sessions.drain(..).map(|session| parked::park(session, cx)).collect()
     }
 
-    /// Terminals from a saved tab: the shells parked for it (`parked`, one id per terminal of `state`, 0: none) are
-    /// taken over, the others start when first shown.
-    pub(crate) fn restore(state: &TabState, parked: &[u64], cx: &mut App) -> TabTerminals {
+    /// Terminals from a saved tab: the shells parked for it (`parked`, the first terminals of `state`, one id each)
+    /// are taken over, the others start when first shown.
+    pub(crate) fn restore(state: &TabState, parked: &[TermSessionId], cx: &mut App) -> TabTerminals {
         let sessions: Vec<Entity<TermSession>> = state
             .terminals
             .iter()
             .enumerate()
             .map(|(i, t)| {
-                let id = parked.get(i).copied().unwrap_or(0);
-                let live = (id != 0).then(|| parked::unpark(id, cx)).flatten();
+                let live = parked.get(i).and_then(|&id| parked::unpark(id, cx));
                 // The folder its shell was in, as the shell reported it; read from the session file, which may be
                 // edited by hand, so checked: a path that is not on this computer starts the shell at home.
                 let dir = crate::archive::local_path(std::path::Path::new(&t.directory)).unwrap_or_else(home_folder);

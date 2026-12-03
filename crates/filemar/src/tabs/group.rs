@@ -2,6 +2,7 @@
 //! groups' places. Its invariants (an empty group is never collapsed; the place is the recorded one) are kept by
 //! `TabGroups`, which hands out only shared references.
 
+use super::tab::TabId;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::session::GroupId;
 use filemar_core::session::TabGroup;
@@ -13,7 +14,7 @@ pub(crate) struct Group {
     pub(crate) color: Rgb,
     pub(crate) collapsed: bool,
     /// The tab the chip stood behind when the places were last recorded (`None`: first after the pinned tabs) …
-    pub(crate) after: Option<u64>,
+    pub(crate) after: Option<TabId>,
     /// … and the index of the tab it stood before: where a group without tabs stays (a tab added to it opens there).
     pub(crate) at: usize,
 }

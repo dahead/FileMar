@@ -18,7 +18,7 @@ const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 pub(super) fn run(inner: &Inner, id: u64, release: Release, inst: Installation, control: Control) {
     // A cancelled download may still be running: wait until it has stopped and cleaned up its files.
     let _files = inner.files();
-    let pid = std::process::id();
+    let pid = filemar_fs::ids::Pid::current();
     let (download, new_exe) = (update::download_file(&inst.exe, pid), update::new_program(&inst.exe, pid));
     let result = fetch(inner, id, &release, &download, &control)
         .and_then(|()| update::prepare(&download, inst.kind, &release.package, &new_exe, &control));

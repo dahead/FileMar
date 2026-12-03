@@ -2,11 +2,12 @@
 //! the settings.
 
 use crate::widgets::TextInput;
+use filemar_core::folder_apps::FolderAppId;
 use filemar_platform::FolderProgram;
 use gpui::{Entity, Subscription};
 
-/// The text fields of every program (made for this many programs) and their subscriptions.
-type Fields = (usize, Vec<[Entity<TextInput>; 3]>, Vec<Subscription>);
+/// The text fields of every program (made for these programs, in this order) and their subscriptions.
+type Fields = (Vec<FolderAppId>, Vec<[Entity<TextInput>; 3]>, Vec<Subscription>);
 
 #[derive(Default)]
 pub(crate) struct FolderAppsPage {
@@ -46,13 +47,18 @@ impl FolderAppsPage {
         self.found.as_deref().unwrap_or_default()
     }
 
-    /// Whether the fields are made for `count` programs.
-    pub(crate) fn has_fields_for(&self, count: usize) -> bool {
-        self.fields.as_ref().is_some_and(|(n, ..)| *n == count)
+    /// Whether the fields are made for the programs `ids`, in this order.
+    pub(crate) fn has_fields_for(&self, ids: &[FolderAppId]) -> bool {
+        self.fields.as_ref().is_some_and(|(made, ..)| made == ids)
     }
 
-    pub(crate) fn set_fields(&mut self, count: usize, fields: Vec<[Entity<TextInput>; 3]>, subs: Vec<Subscription>) {
-        self.fields = Some((count, fields, subs));
+    pub(crate) fn set_fields(
+        &mut self,
+        ids: Vec<FolderAppId>,
+        fields: Vec<[Entity<TextInput>; 3]>,
+        subs: Vec<Subscription>,
+    ) {
+        self.fields = Some((ids, fields, subs));
     }
 
     /// The fields of each program (name, program, arguments).
