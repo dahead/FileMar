@@ -151,7 +151,7 @@ pub(super) fn file_drag_moved(
 ) {
     let Some(drag) = e.drag(cx).current() else { return };
     let takes = !drag.is_from_shelf() && drag.prepared().is_none() && !drag.paths().is_empty();
-    root.with_part(super::shelf::at, window, cx, |s, wcx| s.drag_moved(takes, wcx.cx));
+    root.with_part(super::shelf::at, window, cx, |s, wcx| s.drag_moved(super::shelf::DragOver::of(takes), wcx.cx));
     let at = e.event.position;
     root.with_part(file_ops::at, window, cx, |t, wcx| t.drag_moved(drag, at, wcx));
 }

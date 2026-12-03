@@ -14,6 +14,7 @@ use crate::widgets::{InputEvent, TextInput, Tooltip, button, text_field};
 use crate::window_ref::WindowRef;
 use filemar_core::folder_colors::PALETTE;
 use filemar_core::session::GroupId;
+use filemar_core::step::Step;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::theme::metrics as m;
@@ -89,8 +90,8 @@ pub(crate) fn rows(
             .tooltip(Tooltip::text(t("common.move_up")));
         let down = small_button(gpui::SharedString::from(format!("{gid}-down")), "↓", !last, p)
             .tooltip(Tooltip::text(t("common.move_down")));
-        let up = if first { up } else { up.on_click(cmd(GroupCmd::Reorder(gid.clone(), true))) };
-        let down = if last { down } else { down.on_click(cmd(GroupCmd::Reorder(gid.clone(), false))) };
+        let up = if first { up } else { up.on_click(cmd(GroupCmd::Reorder(gid.clone(), Step::Previous))) };
+        let down = if last { down } else { down.on_click(cmd(GroupCmd::Reorder(gid.clone(), Step::Next))) };
         // A group without tabs has nothing to move to a window or to close: it can only be deleted.
         let empty = group.tabs == 0;
         let move_menu = (!empty).then(|| move_menu(r, group, w, &windows, host.clone(), cx));

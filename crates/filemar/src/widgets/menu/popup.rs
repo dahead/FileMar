@@ -3,6 +3,7 @@
 
 use super::entry::{MenuEntry, shallow_copy};
 use crate::widgets::cursor::{Move, Rows, page_rows};
+use filemar_core::step::Step;
 use filemar_ui_base::keys::Key;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{
@@ -18,8 +19,8 @@ pub(crate) enum MenuEvent {
     Escape,
     /// Left or Esc in a submenu: only the submenu closes (its parent handles it, owners never see it).
     Back,
-    /// Left (`false`) or Right (`true`) in a menu of the menu bar: open the neighboring menu.
-    Neighbor(bool),
+    /// Left (previous) or Right (next) in a menu of the menu bar: open the neighboring menu.
+    Neighbor(Step),
 }
 
 pub(crate) struct PopupMenu {
@@ -193,9 +194,9 @@ impl PopupMenu {
                 cx.notify();
             }
             // Right on an entry of a submenu: the bar's next menu (only a bar's menu passes it on).
-            MenuEvent::Neighbor(next) => {
+            MenuEvent::Neighbor(step) => {
                 if this.neighbors {
-                    cx.emit(MenuEvent::Neighbor(*next));
+                    cx.emit(MenuEvent::Neighbor(*step));
                 }
             }
         })
@@ -275,9 +276,9 @@ impl PopupMenu {
                     self.enter_sub(window, cx);
                 }
             }
-            Some(Key::ArrowRight) if self.is_sub || self.neighbors => cx.emit(MenuEvent::Neighbor(true)),
+            Some(Key::ArrowRight) if self.is_sub || self.neighbors => cx.emit(MenuEvent::Neighbor(Step::Next)),
             Some(Key::ArrowLeft | Key::Escape) if self.is_sub => cx.emit(MenuEvent::Back),
-            Some(Key::ArrowLeft) if self.neighbors => cx.emit(MenuEvent::Neighbor(false)),
+            Some(Key::ArrowLeft) if self.neighbors => cx.emit(MenuEvent::Neighbor(Step::Previous)),
             Some(Key::Escape) if self.neighbors => cx.emit(MenuEvent::Escape),
             Some(Key::Escape) => cx.emit(MenuEvent::Dismissed),
             // Tab stays in the menu: it must not move the focus behind it.

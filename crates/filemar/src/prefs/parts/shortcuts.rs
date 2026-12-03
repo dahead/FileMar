@@ -4,6 +4,7 @@
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command, keymap};
 
+use filemar_core::zoom::ZoomStep;
 use filemar_i18n::{t, tf};
 use filemar_ui_base::keys::{Key, KeyboardShortcut};
 use gpui::{App, Keystroke};
@@ -79,7 +80,7 @@ impl Editor {
             return true;
         }
         // Keys the window handles before the keymap would never run the command.
-        let zoom_in = Cmd::Zoom(true);
+        let zoom_in = Cmd::Zoom(ZoomStep::In);
         let zoom_default = keymap::shortcut(zoom_in, cx) == Command::get(zoom_in).default_shortcut;
         if let Some(why) = keymap::fixed_use(shortcut, zoom_default && cmd != zoom_in) {
             self.refused = Some((cmd, tf!("prefs.filemar_keeps_itself", keymap::label(shortcut), why)));

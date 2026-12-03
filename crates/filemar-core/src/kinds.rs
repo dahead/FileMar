@@ -261,6 +261,28 @@ impl TerminalPlacement {
     }
 }
 
+/// Where a search shows its results.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ResultsIn {
+    #[default]
+    CurrentTab,
+    NewTab,
+}
+
+/// [`ResultsIn`] in its stored form, a bool that is true for [`ResultsIn::NewTab`].
+pub(crate) mod new_tab_flag {
+    use super::ResultsIn;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(crate) fn serialize<S: Serializer>(place: &ResultsIn, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_bool(*place == ResultsIn::NewTab)
+    }
+
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<ResultsIn, D::Error> {
+        Ok(if bool::deserialize(d)? { ResultsIn::NewTab } else { ResultsIn::CurrentTab })
+    }
+}
+
 /// [`TerminalPlacement`] in its stored form, a bool that is true for [`TerminalPlacement::Below`].
 pub(crate) mod below_flag {
     use super::TerminalPlacement;

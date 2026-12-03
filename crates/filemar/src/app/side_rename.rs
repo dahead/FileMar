@@ -278,7 +278,11 @@ fn apply_rename(target: Target, original: &str, text: &str, wcx: &mut WinCx<'_, 
         Target::Search(id) => {
             let found = search::saved_by_id(&SettingsStore::read(wcx.cx).search.saved_searches, &id).cloned();
             if let Some(search) = found {
-                super::saved_searches::store_search(SavedSearch { name: name.to_owned(), ..search }, true, wcx);
+                super::saved_searches::store_search(
+                    SavedSearch { name: name.to_owned(), ..search },
+                    crate::dialogs::DialogMode::Edit,
+                    wcx,
+                );
             }
         }
         Target::Tag(old) => {

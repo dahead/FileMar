@@ -49,18 +49,13 @@ impl NavPane {
 
     /// One zoom step of the pane (Ctrl+mouse wheel over it, Ctrl+Plus / Ctrl+Minus while it has the keyboard); saved
     /// in the settings.
-    pub(super) fn zoom(larger: bool, cx: &mut Context<Root>) {
-        SettingsStore::change_if(cx, |s| {
-            match filemar_core::zoom::pane_step(
-                s.layout.sidebar_zoom.get(),
-                if larger { ZoomStep::In } else { ZoomStep::Out },
-            ) {
-                Some(zoom) => {
-                    s.layout.sidebar_zoom = zoom.into();
-                    true
-                }
-                None => false,
+    pub(super) fn zoom(step: ZoomStep, cx: &mut Context<Root>) {
+        SettingsStore::change_if(cx, |s| match filemar_core::zoom::pane_step(s.layout.sidebar_zoom.get(), step) {
+            Some(zoom) => {
+                s.layout.sidebar_zoom = zoom.into();
+                true
             }
+            None => false,
         });
         cx.notify();
     }
@@ -169,8 +164,8 @@ impl NavPane {
 
 impl CommandTarget for NavPane {
     fn run(&mut self, cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
-        if let Cmd::Zoom(larger) = cmd {
-            Self::zoom(larger, wcx.cx);
+        if let Cmd::Zoom(step) = cmd {
+            Self::zoom(step, wcx.cx);
             wcx.request(WindowRequest::Notify);
         }
     }

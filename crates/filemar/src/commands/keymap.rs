@@ -3,6 +3,10 @@
 
 use super::cmd::Cmd;
 use super::table::{COMMANDS, Command, index};
+use crate::tabs::Half;
+use filemar_core::step::Step;
+use filemar_core::zoom::ZoomStep;
+use filemar_fs::listing::SortDirection;
 use filemar_ui_base::keys::{Key, KeyboardShortcut};
 use gpui::{App, Global};
 use std::collections::{BTreeMap, HashMap};
@@ -61,8 +65,20 @@ pub(crate) fn id(cmd: Cmd) -> String {
             Some(spec) => spec.key.to_owned(),
             None => format!("{cmd:?}"),
         },
-        _ => format!("{cmd:?}"),
+        _ => flag_id(cmd).unwrap_or_else(|| format!("{cmd:?}")),
     }
+}
+
+/// The id of a command whose argument the settings file keeps as a bool, e.g. `Zoom(true)` for zooming in.
+fn flag_id(cmd: Cmd) -> Option<String> {
+    let (name, flag) = match cmd {
+        Cmd::GoToDifference(step) => ("GoToDifference", step == Step::Next),
+        Cmd::CopyDifferences(to) => ("CopyDifferences", to == Half::Right),
+        Cmd::Zoom(zoom) => ("Zoom", zoom == ZoomStep::In),
+        Cmd::SortDirection(direction) => ("SortDescending", direction == SortDirection::Descending),
+        _ => return None,
+    };
+    Some(format!("{name}({flag})"))
 }
 
 /// Builds the keymap from the defaults and `overrides` (command id -> shortcut text, "" = none); nothing to do

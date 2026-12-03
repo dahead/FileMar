@@ -20,7 +20,7 @@ use crate::list::{FileList, FolderViewState, ListPane};
 use filemar_core::copy_path::{PathFormat, format_paths};
 use filemar_core::navigation::{Favorite, Favorites as _};
 use filemar_core::settings::ModeId;
-use filemar_fs::listing::{GroupBy, NamePatterns, SortDirection, SortOrder};
+use filemar_fs::listing::{GroupBy, NamePatterns, SortOrder};
 use filemar_fs::rename::{RenameOptions, RenameResult};
 use filemar_view::view_cmd::CmdKind;
 use gpui::{App, AppContext as _, Context, Entity};
@@ -245,7 +245,7 @@ impl CommandTarget for ActiveList {
                 read.active_pane().map(|p| p.read(cx).shown(cx).view_checked(vc).unwrap_or(false))
             }
             Cmd::SortBy(key) => Some(sort_of(list.as_ref(), cx).key == key),
-            Cmd::SortDescending(descending) => Some(sort_of(list.as_ref(), cx).direction == direction_of(descending)),
+            Cmd::SortDirection(direction) => Some(sort_of(list.as_ref(), cx).direction == direction),
             Cmd::GroupBy(by) => Some(group_by_of(list.as_ref(), cx) == by),
             Cmd::View(mode) => list.map(|l| l.read(cx).mode() == mode),
             Cmd::CompareMode(mode) => Some(s.search.compare.mode == mode),
@@ -275,14 +275,14 @@ fn run_list_command(cmd: Cmd, pane: Option<Entity<ListPane>>, cx: &mut App) {
         Cmd::CompareMode(mode) => SettingsStore::change(cx, |s| {
             s.search.compare.mode = mode;
         }),
-        Cmd::SortBy(_) | Cmd::SortDescending(_) => {
+        Cmd::SortBy(_) | Cmd::SortDirection(_) => {
             let mut sort = sort_of(pane.as_ref().map(|p| p.read(cx).list()), cx);
             match cmd {
                 Cmd::SortBy(key) if sort.key != key => {
                     sort.key = key;
                     sort.direction = key.start_direction();
                 }
-                Cmd::SortDescending(descending) => sort.direction = direction_of(descending),
+                Cmd::SortDirection(direction) => sort.direction = direction,
                 _ => {}
             }
             // For the active tab (kept while it browses).
@@ -295,11 +295,6 @@ fn run_list_command(cmd: Cmd, pane: Option<Entity<ListPane>>, cx: &mut App) {
             pane.update(cx, |p, cx| list_command(p, cmd, cx));
         }
     }
-}
-
-/// The direction `Cmd::SortDescending` names.
-fn direction_of(descending: bool) -> SortDirection {
-    if descending { SortDirection::Descending } else { SortDirection::Ascending }
 }
 
 /// The sort order of `list` (the default sort order without one).
@@ -341,7 +336,7 @@ fn list_command_enabled(cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
         Cmd::SelectNone => l.has_selection(),
         // Groups are drawn by the details view only; a zoom step at the end of the range changes nothing.
         Cmd::GroupBy(_) => l.mode() == ModeId::DETAILS,
-        Cmd::Zoom(larger) => l.can_zoom(larger),
+        Cmd::Zoom(step) => l.can_zoom(step),
         Cmd::Open => l.has_targets(),
         Cmd::SelectDuplicates(_) => l.has_duplicate_groups(),
         Cmd::SelectDifferences | Cmd::GoToDifference(_) | Cmd::SortBy(filemar_fs::listing::SortKey::Compare) => {
@@ -365,7 +360,7 @@ fn list_command(p: &mut ListPane, cmd: Cmd, cx: &mut Context<ListPane>) {
         Cmd::OpenInTerminal => p.shown(cx).open_terminal(),
         Cmd::CreateShortcut => p.create_shortcuts(cx),
         Cmd::View(mode) => p.set_mode(mode, cx),
-        Cmd::Zoom(larger) => p.zoom(larger, cx),
+        Cmd::Zoom(step) => p.zoom(step, cx),
         _ if let Some(vc) = cmd.view_cmd() => {
             p.view_command(vc, cx);
         }
@@ -388,7 +383,7 @@ fn model_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::InvertSelection => l.invert_selection(cx),
         Cmd::SelectDifferences => l.select_differences(cx),
         Cmd::SelectDuplicates(rule) => l.select_duplicates(rule, cx),
-        Cmd::GoToDifference(next) => l.go_to_difference(next, cx),
+        Cmd::GoToDifference(step) => l.go_to_difference(step, cx),
         Cmd::Rename if l.is_renaming() => l.next_rename_part(cx),
         Cmd::Rename if l.selected_count() <= 1 => l.begin_rename(cx),
         Cmd::NewFolder => l.create_new(true),

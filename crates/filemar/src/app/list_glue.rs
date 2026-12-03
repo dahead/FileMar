@@ -5,6 +5,7 @@
 use super::Root;
 use super::active_list;
 use super::command_state::CommandStates;
+use super::context_menu::ItemMenu;
 use super::dialog::Ask;
 use super::file_ops;
 use super::item_actions;
@@ -32,7 +33,8 @@ impl Root {
             }
             ListEvent::ContextMenu(at) => {
                 // Shift+right click on items opens the system's menu where there is one.
-                let request = WindowRequest::Menu(MenuRequest::List(*at, window.modifiers().shift));
+                let kind = if window.modifiers().shift { ItemMenu::System } else { ItemMenu::Own };
+                let request = WindowRequest::Menu(MenuRequest::List(*at, kind));
                 self.ask(request, window, cx);
             }
             ListEvent::ColumnMenu(at) => {

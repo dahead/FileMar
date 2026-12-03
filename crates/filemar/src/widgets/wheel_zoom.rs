@@ -2,6 +2,7 @@
 //! Ctrl+wheel before the pane's scrolling sees it and turns it into zoom steps (a wheel notch is one step; touchpads
 //! add up their small deltas). Without Ctrl the wheel scrolls as usual.
 
+use filemar_core::zoom::ZoomStep;
 use gpui::{
     App, DispatchPhase, HitboxBehavior, IntoElement, ScrollDelta, ScrollWheelEvent, Styled as _, Window, canvas,
 };
@@ -17,9 +18,9 @@ thread_local! {
     static REST: Cell<f32> = const { Cell::new(0.0) };
 }
 
-/// The layer for the pane it is laid over (it fills its positioned parent): `step(larger, window, cx)` runs per
-/// zoom step.
-pub(crate) fn ctrl_wheel(step: impl Fn(bool, &mut Window, &mut App) + 'static) -> impl IntoElement {
+/// The layer for the pane it is laid over (it fills its positioned parent): `step(zoom, window, cx)` runs per zoom
+/// step.
+pub(crate) fn ctrl_wheel(step: impl Fn(ZoomStep, &mut Window, &mut App) + 'static) -> impl IntoElement {
     canvas(
         |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
         move |_, hitbox, window, _| {
@@ -36,7 +37,7 @@ pub(crate) fn ctrl_wheel(step: impl Fn(bool, &mut Window, &mut App) + 'static) -
                 let rest = REST.get() + notches;
                 if rest.abs() >= 1.0 {
                     REST.set(rest - rest.signum());
-                    step(rest > 0.0, window, cx);
+                    step(if rest > 0.0 { ZoomStep::In } else { ZoomStep::Out }, window, cx);
                 } else {
                     REST.set(rest);
                 }

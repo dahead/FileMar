@@ -25,6 +25,7 @@ use crate::tabs::menu::BarAction;
 use crate::window_list::TabBundle;
 use filemar_core::session::WindowGeometry;
 use filemar_core::session::WindowId;
+use filemar_core::step::Step;
 use filemar_view::item_targets::Targets;
 use gpui::{App, Context, Entity, Window};
 use std::path::PathBuf;
@@ -206,12 +207,12 @@ pub(super) enum WindowRequest {
     Call(Deferred),
     /// Show a message in the status bar for a few seconds (`true`: an error).
     Message(String, bool),
-    /// One step through the choices of the command bar's Sort, Group by or View button (`true`: forward).
-    Cycle(Cycle, bool),
+    /// One step through the choices of the command bar's Sort, Group by or View button.
+    Cycle(Cycle, Step),
     /// Give the window's own focus handle the keyboard (the menu bar's keys arrive at the window's key handler).
     FocusMenuBar,
-    /// Move the keyboard to the next (`true`) or previous shown pane.
-    CycleFocus(bool),
+    /// Move the keyboard to the next or previous shown pane.
+    CycleFocus(Step),
     /// The window under a tab drag outside the bar, which shows the gap where the tabs would land (with its x and the
     /// number of tabs; `None`: no window there).
     HoverTarget(Option<(gpui::WindowHandle<Root>, f32, usize)>),
@@ -320,13 +321,13 @@ impl Root {
                     }
                 }
                 WindowRequest::Message(text, error) => self.show_message(text, error, cx),
-                WindowRequest::Cycle(what, forward) => {
-                    if let Some(cmd) = tool_cycle::next(what, forward, &CommandStates::of(self, window, cx), cx) {
+                WindowRequest::Cycle(what, step) => {
+                    if let Some(cmd) = tool_cycle::next(what, step, &CommandStates::of(self, window, cx), cx) {
                         self.run_command(cmd, window, cx);
                     }
                 }
                 WindowRequest::FocusMenuBar => window.focus(&self.focus, cx),
-                WindowRequest::CycleFocus(forward) => self.cycle_focus(forward, window, cx),
+                WindowRequest::CycleFocus(step) => self.cycle_focus(step, window, cx),
                 WindowRequest::HoverTarget(target) => {
                     self.with_part(frame::at, window, cx, |f, wcx| f.set_hover_target(target, wcx.cx))
                 }

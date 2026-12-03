@@ -9,6 +9,7 @@ use super::handover::Handover;
 use super::history::{JobRecord, OpHistory};
 use super::progress::Glide;
 use filemar_core::session::WindowId;
+use filemar_core::step::Step;
 use filemar_fs::transfer::{self, JobKind};
 use filemar_i18n::{t, tf, tn};
 use std::time::{Duration, Instant};
@@ -191,24 +192,22 @@ impl TaskList {
         self.tasks.iter().filter(|t| pausable(t)).all(Task::is_paused)
     }
 
-    /// Whether the waiting task `id` can move up (`up`) or down.
-    pub(crate) fn can_move_waiting(&self, id: u64, up: bool) -> bool {
+    /// Whether the waiting task `id` can move up (previous) or down (next).
+    pub(crate) fn can_move_waiting(&self, id: u64, step: Step) -> bool {
         let Some(at) = self.tasks.iter().position(|t| t.id() == id && t.is_waiting()) else { return false };
-        if up {
-            self.tasks[..at].iter().any(Task::is_waiting)
-        } else {
-            self.tasks[at + 1..].iter().any(Task::is_waiting)
+        match step {
+            Step::Previous => self.tasks[..at].iter().any(Task::is_waiting),
+            Step::Next => self.tasks[at + 1..].iter().any(Task::is_waiting),
         }
     }
 
-    /// Moves the waiting task `id` before the waiting task in front of it (`up`) or after the one behind it; true when
-    /// it moved.
-    pub(super) fn move_waiting(&mut self, id: u64, up: bool) -> bool {
+    /// Moves the waiting task `id` before the waiting task in front of it (previous) or after the one behind it
+    /// (next); true when it moved.
+    pub(super) fn move_waiting(&mut self, id: u64, step: Step) -> bool {
         let Some(at) = self.tasks.iter().position(|t| t.id() == id && t.is_waiting()) else { return false };
-        let other = if up {
-            self.tasks[..at].iter().rposition(Task::is_waiting)
-        } else {
-            self.tasks[at + 1..].iter().position(Task::is_waiting).map(|i| at + 1 + i)
+        let other = match step {
+            Step::Previous => self.tasks[..at].iter().rposition(Task::is_waiting),
+            Step::Next => self.tasks[at + 1..].iter().position(Task::is_waiting).map(|i| at + 1 + i),
         };
         let Some(other) = other else { return false };
         self.tasks.swap(at, other);

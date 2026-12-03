@@ -11,9 +11,9 @@ use super::group::Group;
 use super::grouping::Grouping;
 use super::places::GroupPlaces;
 use super::records;
-use super::split::SplitViews;
+use super::split::{Half, SplitViews};
 use super::strip::TabStrip;
-use super::tab::Tab;
+use super::tab::{PinState, Tab};
 use crate::window_list::TabBundle;
 use filemar_core::session::GroupId;
 use filemar_core::session::{SPLIT_RATIO, TabGroup};
@@ -158,8 +158,8 @@ impl Tabs {
     }
 
     /// Pins or unpins tab `index`; a pinned tab leaves its split view.
-    pub(crate) fn set_pinned(&mut self, index: usize, pinned: bool) {
-        self.strip.set_pinned(index, pinned, &self.splits);
+    pub(crate) fn set_pin(&mut self, index: usize, pin: PinState) {
+        self.strip.set_pin(index, pin, &self.splits);
         self.splits.prune(self.strip.tabs());
     }
 
@@ -170,7 +170,7 @@ impl Tabs {
         if self.splits.partner(self.strip.tabs(), index).is_some() {
             return None;
         }
-        self.strip.set_pinned(index, false, &self.splits);
+        self.strip.set_pin(index, PinState::Unpinned, &self.splits);
         let left = self.strip.position_of(id)?;
         let group = self.strip.tabs()[left].group().cloned();
         let new = self.strip.open(path, Some(left + 1), group, false, &self.splits);
@@ -182,10 +182,10 @@ impl Tabs {
         Some(at)
     }
 
-    /// Pairs tab `a` with tab `b`: `b` moves beside `a` (right of it, or left with `b_left`) into `a`'s group, and the
-    /// two become a split view showing `a`. Split views either was in end first; both are unpinned. Returns `a`'s
-    /// new index (`None`: the same tab or a tab that is gone).
-    pub(crate) fn pair_with(&mut self, a: usize, b: usize, b_left: bool) -> Option<usize> {
+    /// Pairs tab `a` with tab `b`: `b` moves beside `a` onto half `b_half` into `a`'s group, and the two become a
+    /// split view showing `a`. Split views either was in end first; both are unpinned. Returns `a`'s new index
+    /// (`None`: the same tab or a tab that is gone).
+    pub(crate) fn pair_with(&mut self, a: usize, b: usize, b_half: Half) -> Option<usize> {
         let tabs = self.strip.tabs();
         if a == b || a >= tabs.len() || b >= tabs.len() {
             return None;
@@ -194,20 +194,16 @@ impl Tabs {
         for id in [a_id, b_id] {
             self.splits.unlink(id);
             let i = self.strip.position_of(id)?;
-            self.strip.set_pinned(i, false, &self.splits);
+            self.strip.set_pin(i, PinState::Unpinned, &self.splits);
         }
         // `move_tabs` counts without the moved tab.
         let (at_a, at_b) = (self.strip.position_of(a_id)?, self.strip.position_of(b_id)?);
         let at = if at_b < at_a { at_a - 1 } else { at_a };
-        self.strip.move_tabs(&[b_id], if b_left { at } else { at + 1 });
+        self.strip.move_tabs(&[b_id], if b_half == Half::Left { at } else { at + 1 });
         let group = self.strip.tabs()[self.strip.position_of(a_id)?].group().cloned();
         let b = self.strip.position_of(b_id)?;
         self.strip.tab_mut(b).set_group(group);
-        if b_left {
-            self.splits.link(b_id, a_id, SPLIT_RATIO)
-        } else {
-            self.splits.link(a_id, b_id, SPLIT_RATIO)
-        }
+        self.splits.link_on(b_id, b_half, a_id, SPLIT_RATIO);
         self.strip.normalize(&self.splits);
         let a = self.strip.position_of(a_id)?;
         self.strip.activate(a);
@@ -255,8 +251,8 @@ impl Tabs {
             return new_group;
         }
         self.strip.move_tabs(&ids, to);
-        if let Some((other, was_left)) = half {
-            self.rejoin_if_back(first, other, was_left, ratio);
+        if let Some((other, was)) = half {
+            self.rejoin_if_back(first, other, was, ratio);
         }
         if !whole_group && let Some(i) = self.strip.position_of(first) {
             self.strip.tab_mut(i).set_group(group);
@@ -277,13 +273,14 @@ impl Tabs {
     }
 
     /// A half dropped back beside its other half, on the same side and in the same group: the split view stays.
-    fn rejoin_if_back(&mut self, id: u64, other: u64, was_left: bool, ratio: f32) {
+    fn rejoin_if_back(&mut self, id: u64, other: u64, was: Half, ratio: f32) {
         let (Some(i), Some(j)) = (self.strip.position_of(id), self.strip.position_of(other)) else { return };
-        let back = if was_left { j == i + 1 } else { i == j + 1 };
+        let (left, right) = was.sides(i, j);
+        let back = right == left + 1;
         let free = self.splits.partner_id(id).is_none() && self.splits.partner_id(other).is_none();
         let tabs = self.strip.tabs();
         if back && free && tabs[i].group() == tabs[j].group() {
-            if was_left { self.splits.link(id, other, ratio) } else { self.splits.link(other, id, ratio) }
+            self.splits.link_on(id, was, other, ratio);
         }
     }
 

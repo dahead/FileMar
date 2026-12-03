@@ -4,6 +4,13 @@ use super::entry::UndoEntry;
 
 pub(crate) const MAX_UNDO: usize = 50;
 
+/// Which way through the steps of an undo history: back (undo) or forward again (redo).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HistoryStep {
+    Undo,
+    Redo,
+}
+
 /// The undo and the redo steps of one window.
 #[derive(Clone, Debug, Default)]
 pub struct UndoStack {

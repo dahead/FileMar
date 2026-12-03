@@ -6,7 +6,7 @@
 use super::Root;
 use super::part::WinCx;
 use super::workspace;
-use crate::tabs::Tabs;
+use crate::tabs::{Half, Tabs};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels,
@@ -23,8 +23,8 @@ pub(super) struct SplitUi {
     row: Rc<std::cell::Cell<f32>>,
     /// Bounds of the list area in window points (measured while drawing).
     area: Rc<std::cell::Cell<gpui::Bounds<Pixels>>>,
-    /// A dragged tab is over an edge of the list area: `Some(true)` the right one.
-    edge: Option<bool>,
+    /// A dragged tab is over the edge of this half of the list area.
+    edge: Option<Half>,
 }
 
 /// Share of the list area's width at either edge that pairs a dropped tab.
@@ -42,9 +42,8 @@ impl SplitUi {
         canvas(move |b, _, _| area.set(b), |_, _, _, _| {}).absolute().inset_0()
     }
 
-    /// The edge of the list area window point (`x`, `y`) is over: `Some(true)` the right one, `Some(false)` the
-    /// left one.
-    pub(super) fn edge_at(&self, x: f32, y: f32) -> Option<bool> {
+    /// The half of the list area whose edge window point (`x`, `y`) is over.
+    pub(super) fn edge_at(&self, x: f32, y: f32) -> Option<Half> {
         let b = self.area.get();
         let (left, top) = (f32::from(b.origin.x), f32::from(b.origin.y));
         let (w, h) = (f32::from(b.size.width), f32::from(b.size.height));
@@ -53,16 +52,16 @@ impl SplitUi {
         }
         let zone = w * EDGE_SHARE;
         if x < left + zone {
-            Some(false)
+            Some(Half::Left)
         } else if x >= left + w - zone {
-            Some(true)
+            Some(Half::Right)
         } else {
             None
         }
     }
 
     /// Marks the edge a dragged tab is over (`None`: none) and redraws when it changed.
-    pub(super) fn set_edge(&mut self, edge: Option<bool>, cx: &mut Context<Root>) {
+    pub(super) fn set_edge(&mut self, edge: Option<Half>, cx: &mut Context<Root>) {
         if self.edge != edge {
             self.edge = edge;
             cx.notify();
@@ -70,21 +69,23 @@ impl SplitUi {
     }
 
     /// The edge a dragged tab was over, forgotten.
-    pub(super) fn take_edge(&mut self) -> Option<bool> {
+    pub(super) fn take_edge(&mut self) -> Option<Half> {
         self.edge.take()
     }
 
     /// The half of the list area a tab dropped now would fill.
     pub(super) fn edge_preview(&self, p: &Palette) -> Option<AnyElement> {
-        let right = self.edge?;
+        let half = self.edge?;
         let fill = gpui::Rgba { a: 0.14, ..p.accent };
         let preview = div()
             .absolute()
             .top(px(4.0))
             .bottom(px(4.0))
             .w(relative(0.5))
-            .when(right, |d| d.right(px(4.0)))
-            .when(!right, |d| d.left(px(4.0)))
+            .map(|d| match half {
+                Half::Left => d.left(px(4.0)),
+                Half::Right => d.right(px(4.0)),
+            })
             .rounded(px(6.0))
             .bg(fill)
             .border_2()

@@ -28,6 +28,13 @@ const PASTE_KEY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::CTRL, Key::
 /// A shells operation a menu entry runs on shell `usize` of the active tab.
 type ShellOp = fn(&mut Shells<'_>, usize, &mut WinCx<'_, '_>);
 
+/// Where a new shell opens: in the active tab's terminals, or in a shell tab of its own.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ShellTarget {
+    Pane,
+    Tab,
+}
+
 /// The workspace's shells over its tabs (the tabs' views make a tab's list when a shell leaves it).
 pub(super) struct Shells<'a> {
     tabs: &'a mut Tabs,
@@ -163,21 +170,22 @@ impl<'a> Shells<'a> {
     }
 
     /// Opens a shell (`shell`: id, `None`: the default one) in the active tab's terminals, or in a new shell tab.
-    pub(super) fn open_shell(&mut self, shell: Option<&str>, as_tab: bool, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn open_shell(&mut self, shell: Option<&str>, target: ShellTarget, wcx: &mut WinCx<'_, '_>) {
         let dir = self.shell_folder();
         let settings = SettingsStore::read(wcx.cx);
         let (default, placement) = (settings.terminal.default_shell.clone(), settings.terminal.placement);
         let session = TermSession::create(shell.unwrap_or(&default), dir, wcx.cx);
         watch_session(&session, wcx);
-        if as_tab {
-            self.insert_shell_tab(session, wcx);
-        } else {
-            let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
-            if terms.sessions().is_empty() {
-                terms.set_placement(placement);
+        match target {
+            ShellTarget::Tab => self.insert_shell_tab(session, wcx),
+            ShellTarget::Pane => {
+                let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
+                if terms.sessions().is_empty() {
+                    terms.set_placement(placement);
+                }
+                terms.add(session.clone());
+                focus_session(Some(&session), wcx);
             }
-            terms.add(session.clone());
-            focus_session(Some(&session), wcx);
         }
         self.tabs.mark_changed();
     }
@@ -187,7 +195,7 @@ impl<'a> Shells<'a> {
         let focused = Self::focused_terminal(self.tabs, wcx.window, wcx.cx).is_some();
         let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
         if terms.sessions().is_empty() {
-            self.open_shell(None, false, wcx);
+            self.open_shell(None, ShellTarget::Pane, wcx);
             return;
         }
         if focused && !terms.shell_tab() {
@@ -218,8 +226,8 @@ impl<'a> Shells<'a> {
         let index = self.tabs.strip().active_tab().terms().active();
         match cmd {
             Cmd::ToggleShell => self.toggle_shell(wcx),
-            Cmd::NewShell => self.open_shell(None, false, wcx),
-            Cmd::NewShellTab => self.open_shell(None, true, wcx),
+            Cmd::NewShell => self.open_shell(None, ShellTarget::Pane, wcx),
+            Cmd::NewShellTab => self.open_shell(None, ShellTarget::Tab, wcx),
             Cmd::ShellsBelow => self.area_action(AreaAction::TogglePlacement, wcx),
             Cmd::RestartShell => self.restart_shell(index, wcx),
             Cmd::CloseShell => self.area_action(AreaAction::Close(index), wcx),
@@ -281,7 +289,7 @@ impl<'a> Shells<'a> {
                     self.activate(self.tabs.strip().active(), wcx);
                 }
             }
-            AreaAction::New(shell) => self.open_shell(shell.as_deref(), false, wcx),
+            AreaAction::New(shell) => self.open_shell(shell.as_deref(), ShellTarget::Pane, wcx),
             AreaAction::Hide => {
                 terms.set_hidden(true);
                 wcx.request(WindowRequest::FocusList);

@@ -8,7 +8,7 @@ use super::groups::TabGroups;
 use super::order;
 use super::places::GroupPlaces;
 use super::split::SplitViews;
-use super::tab::Tab;
+use super::tab::{PinState, Tab};
 use filemar_core::session::GroupId;
 use filemar_core::settings::NewTabPosition;
 use std::path::PathBuf;
@@ -234,13 +234,13 @@ impl TabStrip {
 
     /// Pins or unpins tab `index` (a pinned tab leaves its group and moves to the pinned tabs at the left: their
     /// end when pinned, right behind them when unpinned).
-    pub(super) fn set_pinned(&mut self, index: usize, pinned: bool, pairs: &SplitViews) {
+    pub(super) fn set_pin(&mut self, index: usize, pin: PinState, pairs: &SplitViews) {
         let Some(tab) = self.tabs.get_mut(index) else { return };
-        if tab.pinned() == pinned {
+        if tab.pin() == pin {
             return;
         }
-        tab.set_pinned(pinned);
-        if pinned {
+        tab.set_pin(pin);
+        if pin == PinState::Pinned {
             tab.set_group(None);
         }
         let active_id = self.tabs[self.active].id();

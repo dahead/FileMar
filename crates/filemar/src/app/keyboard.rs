@@ -51,7 +51,7 @@ impl Root {
             return;
         }
         // Ctrl+= zooms in as well (US layouts have "+" on Shift+=), while Zoom in keeps its default shortcut.
-        let zoom_in = crate::commands::Cmd::Zoom(true);
+        let zoom_in = crate::commands::Cmd::Zoom(filemar_core::zoom::ZoomStep::In);
         if Key::of(ks) == Some(Key::Equals)
             && m.control
             && !m.shift
@@ -64,7 +64,7 @@ impl Root {
         }
         let ops_dialog = self.transfers.dialogs.is_open();
         if let Some(at) = super::context_menu::key_anchor(e, ops_dialog, self.win_read(), window, cx) {
-            self.ask(WindowRequest::Menu(MenuRequest::List(at, false)), window, cx);
+            self.ask(WindowRequest::Menu(MenuRequest::List(at, super::context_menu::ItemMenu::Own)), window, cx);
             cx.stop_propagation();
             return;
         }
@@ -76,7 +76,7 @@ impl Root {
             && !self.shown_lists().any(|l| l.read(cx).is_renaming())
         {
             cx.stop_propagation();
-            self.cycle_focus(!m.shift, window, cx);
+            self.cycle_focus(crate::widgets::focus::tab_step(m), window, cx);
             return;
         }
         let Some(shortcut) = KeyboardShortcut::from_keystroke(&e.keystroke) else { return };

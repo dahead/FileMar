@@ -13,14 +13,35 @@ use gpui::App;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
+/// Whether a tab is pinned: first in the bar, icon only, never in a group.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PinState {
+    Pinned,
+    Unpinned,
+}
+
+impl PinState {
+    /// The state "Pin tab" or "Unpin tab" switches to.
+    pub(crate) fn toggled(self) -> PinState {
+        match self {
+            PinState::Pinned => PinState::Unpinned,
+            PinState::Unpinned => PinState::Pinned,
+        }
+    }
+
+    /// The state the session stores as the bool `pinned`.
+    pub(super) fn of(pinned: bool) -> PinState {
+        if pinned { PinState::Pinned } else { PinState::Unpinned }
+    }
+}
+
 pub(crate) struct Tab {
     id: u64,
     /// The shown place, set only through [`Self::set_path`], so the path and its kind stay in step.
     place: Place,
     history: History,
     group: Option<GroupId>,
-    /// Pinned: first in the bar, icon only, never in a group.
-    pinned: bool,
+    pin: PinState,
     content: TabContent,
     /// Embedded shells of the tab (`terminal::tab`).
     terms: TabTerminals,
@@ -34,7 +55,7 @@ pub(crate) struct Tab {
 
 impl Tab {
     pub(crate) fn new(path: PathBuf) -> Self {
-        Self::restored(path, History::default(), None, false, TabState::default())
+        Self::restored(path, History::default(), None, PinState::Unpinned, TabState::default())
     }
 
     /// A tab from saved parts (a new id; its folder is read when it is first shown).
@@ -42,7 +63,7 @@ impl Tab {
         path: PathBuf,
         history: History,
         group: Option<GroupId>,
-        pinned: bool,
+        pin: PinState,
         saved: TabState,
     ) -> Self {
         Self {
@@ -51,7 +72,7 @@ impl Tab {
             place: crate::archive::place(path),
             history,
             group,
-            pinned,
+            pin,
             content: TabContent::default(),
             terms: TabTerminals::default(),
             saved,
@@ -95,12 +116,16 @@ impl Tab {
         self.group = group;
     }
 
-    pub(crate) fn pinned(&self) -> bool {
-        self.pinned
+    pub(crate) fn pin(&self) -> PinState {
+        self.pin
     }
 
-    pub(super) fn set_pinned(&mut self, pinned: bool) {
-        self.pinned = pinned;
+    pub(crate) fn pinned(&self) -> bool {
+        self.pin == PinState::Pinned
+    }
+
+    pub(super) fn set_pin(&mut self, pin: PinState) {
+        self.pin = pin;
     }
 
     pub(crate) fn content(&self) -> &TabContent {

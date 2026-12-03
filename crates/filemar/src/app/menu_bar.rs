@@ -9,13 +9,16 @@
 
 use super::Root;
 use super::command_state::CommandStates;
+use super::menu_request::OpenedBy;
 use super::menus;
 use super::menus::Menus;
 use super::part::{MenuRequest, WinCx, WindowRequest};
+use super::terminal_actions::ShellTarget;
 use crate::app_state::settings_store::SettingsStore;
 use crate::command_menu as fold;
 use crate::commands::{COMMANDS, Cmd, Command, Menu};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
+use filemar_core::step::Step;
 use filemar_ui_base::keys::Key;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -186,11 +189,12 @@ impl Menus {
         }
         match Key::of(&e.keystroke) {
             Some(Key::ArrowLeft | Key::ArrowRight) => {
-                self.bar_mut().keyboard = Some(bar_neighbor(menu, Key::of(&e.keystroke) == Some(Key::ArrowRight)));
+                let step = if Key::of(&e.keystroke) == Some(Key::ArrowRight) { Step::Next } else { Step::Previous };
+                self.bar_mut().keyboard = Some(bar_neighbor(menu, step));
                 wcx.request(WindowRequest::Notify);
             }
             Some(Key::ArrowDown | Key::ArrowUp | Key::Enter | Key::Space) => {
-                wcx.request(WindowRequest::Menu(MenuRequest::Bar(menu, true)))
+                wcx.request(WindowRequest::Menu(MenuRequest::Bar(menu, OpenedBy::Keyboard)))
             }
             Some(Key::Escape | Key::F10) => self.leave_bar(wcx),
             Some(Key::Tab) => {}
@@ -203,13 +207,13 @@ impl Menus {
         true
     }
 
-    /// Opens `menu` of the bar with `entries` (the window built them, [`menu_entries`]); `keyboard`: with its first
-    /// entry highlighted.
-    pub(super) fn open_bar(&mut self, menu: Menu, entries: Vec<MenuEntry>, keyboard: bool, wcx: &mut WinCx<'_, '_>) {
+    /// Opens `menu` of the bar with `entries` (the window built them, [`menu_entries`]); opened by the keyboard,
+    /// with its first entry highlighted.
+    pub(super) fn open_bar(&mut self, menu: Menu, entries: Vec<MenuEntry>, by: OpenedBy, wcx: &mut WinCx<'_, '_>) {
         let popup = PopupMenu::open(entries, wcx.window, wcx.cx);
         popup.update(wcx.cx, |popup, cx| {
             popup.set_neighbors();
-            if keyboard {
+            if by == OpenedBy::Keyboard {
                 popup.highlight_first(cx);
             }
         });
@@ -225,8 +229,8 @@ impl Menus {
     /// An event of the bar's open `menu`: a neighbor to open, Esc (the title stays highlighted), or the menu closed.
     fn bar_menu_event(&mut self, menu: Menu, e: &MenuEvent, wcx: &mut WinCx<'_, '_>) {
         match e {
-            MenuEvent::Neighbor(next) => {
-                wcx.request(WindowRequest::Menu(MenuRequest::Bar(bar_neighbor(menu, *next), true)))
+            MenuEvent::Neighbor(step) => {
+                wcx.request(WindowRequest::Menu(MenuRequest::Bar(bar_neighbor(menu, *step), OpenedBy::Keyboard)))
             }
             MenuEvent::Escape => {
                 let bar = self.bar_mut();
@@ -256,7 +260,7 @@ impl Menus {
             self.bar_mut().menu = None;
             wcx.request(WindowRequest::FocusList);
         } else {
-            wcx.request(WindowRequest::Menu(MenuRequest::Bar(menu, false)));
+            wcx.request(WindowRequest::Menu(MenuRequest::Bar(menu, OpenedBy::Pointer)));
         }
         wcx.request(WindowRequest::Notify);
     }
@@ -264,7 +268,7 @@ impl Menus {
     /// The pointer came onto `menu`'s title: while another menu is open, that one opens.
     fn bar_title_hovered(&mut self, menu: Menu, wcx: &mut WinCx<'_, '_>) {
         if self.bar().menu.as_ref().is_some_and(|(m, _, _)| *m != menu) {
-            wcx.request(WindowRequest::Menu(MenuRequest::Bar(menu, false)));
+            wcx.request(WindowRequest::Menu(MenuRequest::Bar(menu, OpenedBy::Pointer)));
         }
     }
 }
@@ -297,8 +301,8 @@ pub(super) fn menu_entries(menu: Menu, states: &CommandStates<'_>, cx: &mut Cont
         }
         // "New shell ▸" / "New shell tab ▸" list the detected shells (until they are known: the plain command).
         let shells = match item.id {
-            Cmd::NewShell => super::menu_extras::new_shell_submenu(false, states.entity(), cx),
-            Cmd::NewShellTab => super::menu_extras::new_shell_submenu(true, states.entity(), cx),
+            Cmd::NewShell => super::menu_extras::new_shell_submenu(ShellTarget::Pane, states.entity(), cx),
+            Cmd::NewShellTab => super::menu_extras::new_shell_submenu(ShellTarget::Tab, states.entity(), cx),
             _ => None,
         };
         out.push(shells.unwrap_or_else(|| states.entry(item.id, cx)));
@@ -318,10 +322,9 @@ fn bar_menus() -> impl Iterator<Item = Menu> {
     Menu::ALL.into_iter().filter(|&menu| COMMANDS.iter().any(|c| c.shown() && c.menu == menu))
 }
 
-/// The menu `step` places after (`+1`) or before (`-1`) `menu` in the bar, wrapping around.
-fn bar_neighbor(menu: Menu, next: bool) -> Menu {
+/// The menu one `step` from `menu` in the bar, wrapping around.
+fn bar_neighbor(menu: Menu, step: Step) -> Menu {
     let menus: Vec<Menu> = bar_menus().collect();
-    let n = menus.len().max(1);
     let i = menus.iter().position(|&m| m == menu).unwrap_or(0);
-    menus.get(if next { (i + 1) % n } else { (i + n - 1) % n }).copied().unwrap_or(menu)
+    menus.get(step.wrapping(i, menus.len().max(1))).copied().unwrap_or(menu)
 }

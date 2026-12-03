@@ -109,7 +109,9 @@ impl OpCards {
             let root = cx.entity();
             let undo: card::Undo = Rc::new(move |window, cx| {
                 root.update(cx, |root, cx| {
-                    root.with_part(file_ops::at, window, cx, |t, wcx| t.undo_or_redo(false, wcx));
+                    root.with_part(file_ops::at, window, cx, |t, wcx| {
+                        t.undo_or_redo(filemar_core::undo::HistoryStep::Undo, wcx)
+                    });
                     cx.notify();
                 });
             });

@@ -23,4 +23,11 @@ pub(crate) mod tag_edit;
 mod treemap;
 
 pub(crate) use base::{DialogEvent, pump};
+
+/// Whether a dialog makes something new or edits what exists (its title and its Save button say which).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DialogMode {
+    New,
+    Edit,
+}
 pub(crate) use properties::Properties;

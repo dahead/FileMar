@@ -69,18 +69,13 @@ impl PreviewPane {
     }
 
     /// One zoom step of the text (Ctrl+mouse wheel over the pane); saved in the settings.
-    fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
-        SettingsStore::change_if(cx, |s| {
-            match filemar_core::zoom::pane_step(
-                s.layout.preview_zoom.get(),
-                if larger { ZoomStep::In } else { ZoomStep::Out },
-            ) {
-                Some(zoom) => {
-                    s.layout.preview_zoom = zoom.into();
-                    true
-                }
-                None => false,
+    fn zoom(&mut self, step: ZoomStep, cx: &mut Context<Self>) {
+        SettingsStore::change_if(cx, |s| match filemar_core::zoom::pane_step(s.layout.preview_zoom.get(), step) {
+            Some(zoom) => {
+                s.layout.preview_zoom = zoom.into();
+                true
             }
+            None => false,
         });
         cx.notify();
     }
@@ -135,8 +130,8 @@ impl Render for PreviewPane {
             )
             .when(zoomable, |d| {
                 let pane = cx.weak_entity();
-                d.child(crate::widgets::wheel_zoom::ctrl_wheel(move |larger, _, cx| {
-                    let _ = pane.update(cx, |pane, cx| pane.zoom(larger, cx));
+                d.child(crate::widgets::wheel_zoom::ctrl_wheel(move |step, _, cx| {
+                    let _ = pane.update(cx, |pane, cx| pane.zoom(step, cx));
                 }))
             })
     }

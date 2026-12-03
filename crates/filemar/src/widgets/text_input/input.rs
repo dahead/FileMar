@@ -3,7 +3,7 @@
 //! and the clipboard into changes of the model. Every change of the text emits [`InputEvent::Changed`].
 
 use super::area::Area;
-use super::buffer::EditBuffer;
+use super::buffer::{CaretMove, EditBuffer};
 use super::event::InputEvent;
 use super::history::Edit;
 use super::keys::{self, KeyAction};
@@ -194,22 +194,14 @@ impl TextInput {
     fn apply(&mut self, action: KeyAction, window: &mut Window, cx: &mut Context<Self>) -> bool {
         match action {
             KeyAction::Pass => return false,
-            KeyAction::Caret { to, extend } => {
-                if extend {
-                    self.buffer.select_to(to)
-                } else {
-                    self.buffer.move_to(to)
-                }
+            KeyAction::Caret { to, how } => {
+                self.buffer.caret_to(to, how);
                 self.moved(cx);
             }
-            KeyAction::Lines { by, extend } => {
+            KeyAction::Lines { by, how } => {
                 let Some(area) = self.area.as_ref() else { return true };
                 let (to, goal) = area.line_move(&self.buffer, by, window);
-                if extend {
-                    self.buffer.select_to(to)
-                } else {
-                    self.buffer.move_to(to)
-                }
+                self.buffer.caret_to(to, how);
                 self.moved(cx);
                 if let Some(area) = self.area.as_mut() {
                     area.set_goal(goal);
@@ -228,8 +220,8 @@ impl TextInput {
             }
             KeyAction::SelectAll => self.select_all(cx),
             KeyAction::Copy => self.copy(cx),
-            KeyAction::Undo { redo } => {
-                if self.buffer.undo(redo) {
+            KeyAction::History(step) => {
+                if self.buffer.undo(step) {
                     cx.emit(InputEvent::Changed);
                     cx.notify();
                 }
@@ -282,11 +274,7 @@ impl TextInput {
             return;
         }
         self.selecting = true;
-        if e.modifiers.shift {
-            self.buffer.select_to(at)
-        } else {
-            self.buffer.move_to(at)
-        }
+        self.buffer.caret_to(at, CaretMove::of(e.modifiers));
         self.moved(cx);
     }
 

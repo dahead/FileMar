@@ -3,6 +3,7 @@
 use crate::app_state::settings_store::SettingsStore;
 use crate::ops::{Operations, Task};
 use crate::widgets::selectable::Selectable;
+use filemar_core::step::Step;
 use filemar_i18n::t;
 use filemar_ui_base::keys::Key;
 use filemar_ui_base::theme::{Palette, metrics as m};
@@ -55,9 +56,8 @@ impl JobsView {
             (Some(Key::ArrowDown), false) => self.step(1),
             (Some(Key::Home), false) => self.select_at(0),
             (Some(Key::End), false) => self.select_at(self.order.len().saturating_sub(1)),
-            (Some(Key::ArrowUp | Key::ArrowDown), true) => {
-                self.on_selected(cx, |ops, id| ops.move_waiting(id, key == Some(Key::ArrowUp)))
-            }
+            (Some(Key::ArrowUp), true) => self.on_selected(cx, |ops, id| ops.move_waiting(id, Step::Previous)),
+            (Some(Key::ArrowDown), true) => self.on_selected(cx, |ops, id| ops.move_waiting(id, Step::Next)),
             (Some(Key::Space), false) => self.on_selected(cx, Operations::toggle_pause),
             (Some(Key::Delete), false) => self.on_selected(cx, Operations::cancel),
             (Some(Key::Enter), false) => self.on_selected(cx, Operations::start_now),

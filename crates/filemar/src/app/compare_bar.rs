@@ -11,8 +11,10 @@ use super::part::{MenuRequest, WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::list::{CompareShow, FILTER_MARKS};
+use crate::tabs::Half;
 use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::Tooltip;
+use filemar_core::step::Step;
 use filemar_fs::compare::{CompareCounts, CompareMark, CompareMode};
 use filemar_i18n::t;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
@@ -23,10 +25,10 @@ use gpui::{
 
 /// The bar's buttons: previous / next difference, copy the differences to the right / left list.
 pub(super) const BUTTONS: [(&str, Glyph, Cmd); 4] = [
-    ("compare_prev", Glyph::ArrowUp, Cmd::GoToDifference(false)),
-    ("compare_next", Glyph::ArrowDown, Cmd::GoToDifference(true)),
-    ("compare_copy_right", Glyph::ArrowRight, Cmd::CopyDifferences(true)),
-    ("compare_copy_left", Glyph::ArrowLeft, Cmd::CopyDifferences(false)),
+    ("compare_prev", Glyph::ArrowUp, Cmd::GoToDifference(Step::Previous)),
+    ("compare_next", Glyph::ArrowDown, Cmd::GoToDifference(Step::Next)),
+    ("compare_copy_right", Glyph::ArrowRight, Cmd::CopyDifferences(Half::Right)),
+    ("compare_copy_left", Glyph::ArrowLeft, Cmd::CopyDifferences(Half::Left)),
 ];
 
 impl CompareSession {

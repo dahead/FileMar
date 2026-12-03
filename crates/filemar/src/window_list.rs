@@ -7,8 +7,23 @@
 use crate::window_ref::WindowRef;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::session::{GroupId, TabGroup, TabState, WindowId, WindowSession};
+use filemar_core::step::Step;
 use gpui::{AnyWindowHandle, App, BorrowAppContext as _, Bounds, Global, Pixels, Point};
 use std::time::Duration;
+
+/// [`Step`] in its sent form, a bool that is true for [`Step::Previous`] (up).
+mod up_flag {
+    use filemar_core::step::Step;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(step: &Step, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_bool(*step == Step::Previous)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Step, D::Error> {
+        Ok(if bool::deserialize(d)? { Step::Previous } else { Step::Next })
+    }
+}
 
 /// Tabs on their way to another window (or a new one), with their groups.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -58,8 +73,8 @@ pub(crate) struct GroupInfo {
 pub(crate) enum GroupCmd {
     Rename(GroupId, String),
     Recolor(GroupId, Rgb),
-    /// Move the group one place up (`true`) or down in its window.
-    Reorder(GroupId, bool),
+    /// Move the group one place up (previous) or down (next) in its window; sent as the bool "up".
+    Reorder(GroupId, #[serde(with = "up_flag")] Step),
     MoveToNewWindow(GroupId),
     /// Move the group to the window with this id.
     MoveToWindow(GroupId, WindowRef),

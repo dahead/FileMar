@@ -184,8 +184,9 @@ impl ListPrefs {
 pub struct SearchPrefs {
     /// The search box of a new tab searches subfolders too instead of filtering the folder.
     pub search_recursive: bool,
-    /// A search shows its results in a new tab instead of the current one.
-    pub search_new_tab: bool,
+    /// Where a search shows its results; stored as the bool `search_new_tab`.
+    #[serde(rename = "search_new_tab", with = "crate::kinds::new_tab_flag")]
+    pub results_in: ResultsIn,
     /// The saved searches in the navigation pane's order (`saved_search`).
     pub saved_searches: Vec<filemar_fs::search::SavedSearch>,
     /// How "Compare the two lists" tells files apart.
@@ -198,7 +199,7 @@ impl Default for SearchPrefs {
     fn default() -> Self {
         Self {
             search_recursive: true,
-            search_new_tab: false,
+            results_in: ResultsIn::CurrentTab,
             saved_searches: Vec::new(),
             compare: Default::default(),
             compare_navigate_together: true,

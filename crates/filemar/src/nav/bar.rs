@@ -5,6 +5,7 @@ use super::complete;
 use super::crumbs::Crumbs;
 use super::picker::Picker;
 use crate::widgets::TextInput;
+use filemar_core::navigation::HistoryDirection;
 use filemar_fs::path::{Place, PlaceKind};
 use gpui::{Entity, Subscription};
 use std::path::PathBuf;
@@ -12,10 +13,8 @@ use std::path::PathBuf;
 /// What the bar asks of the window.
 #[derive(Clone, Debug)]
 pub(crate) enum NavAction {
-    Back,
-    Forward,
-    /// Jump this many steps back (`true`) or forward in the history (history menus).
-    HistoryJump(bool, usize),
+    /// Jump this many steps back or forward in the history (the buttons one, their history menus more).
+    History(HistoryDirection, usize),
     Up,
     Refresh,
     Go(PathBuf),

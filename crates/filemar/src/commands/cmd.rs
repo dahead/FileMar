@@ -1,7 +1,10 @@
 //! The command ids ([`Cmd`]), the menus of the menu bar and the shortcut helpers the command table is written with.
 
+use crate::tabs::Half;
 use filemar_core::settings::ModeId;
-use filemar_fs::listing::{FolderPlacement, SortKey};
+use filemar_core::step::Step;
+use filemar_core::zoom::ZoomStep;
+use filemar_fs::listing::{FolderPlacement, SortDirection, SortKey};
 use filemar_i18n::tr_mark;
 use filemar_ui_base::keys::{Key, KeyboardShortcut, Modifiers};
 
@@ -82,10 +85,10 @@ pub(crate) enum Cmd {
     SelectDuplicates(filemar_fs::compare::Keep),
     /// In a compare view: the selected duplicates become hard links to the files kept from their groups.
     ReplaceWithHardLinks,
-    /// The next / previous item that differs from the other list (`true` = next).
-    GoToDifference(bool),
-    /// Copy what differs into the other list's folder (`true`: from the left list to the right one).
-    CopyDifferences(bool),
+    /// The next / previous item that differs from the other list.
+    GoToDifference(Step),
+    /// Copy what differs from the other list into the folder of this half's list.
+    CopyDifferences(Half),
     CopyPath,
     /// The names of the selected items (or of the shown folder) to the clipboard.
     CopyName,
@@ -100,8 +103,8 @@ pub(crate) enum Cmd {
     EditTags,
     // View
     View(ModeId),
-    /// One zoom step (`true` = larger): the icon size of the current view.
-    Zoom(bool),
+    /// One zoom step: the icon size of the current view.
+    Zoom(ZoomStep),
     /// A command of a view (its spec declares it; the shown view runs and answers it).
     ForView(filemar_view::view_cmd::ViewCmd),
     HiddenItems,
@@ -131,8 +134,8 @@ pub(crate) enum Cmd {
     FullScreenCycle,
     /// Sort the lists by this key.
     SortBy(SortKey),
-    /// Sort direction: `true` = descending.
-    SortDescending(bool),
+    /// Sort the lists in this direction.
+    SortDirection(SortDirection),
     /// Folders before or after the files, in every list and view (a setting).
     FolderPlacement(FolderPlacement),
     /// Groups of the details view.

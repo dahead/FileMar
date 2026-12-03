@@ -4,8 +4,23 @@
 
 use super::history::{Edit, History, Snapshot};
 use super::selection::Selection;
+use filemar_core::undo::HistoryStep;
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation as _;
+
+/// What a caret move does with the selection: drops it, or (Shift) grows it to the new place.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum CaretMove {
+    Move,
+    Extend,
+}
+
+impl CaretMove {
+    /// The move with modifiers `m`: Shift extends.
+    pub(super) fn of(m: gpui::Modifiers) -> CaretMove {
+        if m.shift { CaretMove::Extend } else { CaretMove::Move }
+    }
+}
 
 #[derive(Default)]
 pub(super) struct EditBuffer {
@@ -71,6 +86,14 @@ impl EditBuffer {
     pub(super) fn select_to(&mut self, offset: usize) {
         self.history.end_step();
         self.selection.extend(offset);
+    }
+
+    /// The caret to `offset` ([`Self::move_to`]), or the selection extended to it ([`Self::select_to`]).
+    pub(super) fn caret_to(&mut self, offset: usize, how: CaretMove) {
+        match how {
+            CaretMove::Move => self.move_to(offset),
+            CaretMove::Extend => self.select_to(offset),
+        }
     }
 
     /// `i` clamped to the text and moved back to the start of the character it falls into.
@@ -142,11 +165,14 @@ impl EditBuffer {
         true
     }
 
-    /// Ctrl+Z (`redo`: Ctrl+Y, Ctrl+Shift+Z): back to the state before the last step, or forward again; false when
-    /// there was none.
-    pub(super) fn undo(&mut self, redo: bool) -> bool {
+    /// Ctrl+Z (undo: back to the state before the last step) or Ctrl+Y, Ctrl+Shift+Z (redo: forward again); false
+    /// when there was none.
+    pub(super) fn undo(&mut self, step: HistoryStep) -> bool {
         let current = self.snapshot();
-        let target = if redo { self.history.redo(current) } else { self.history.undo(current) };
+        let target = match step {
+            HistoryStep::Undo => self.history.undo(current),
+            HistoryStep::Redo => self.history.redo(current),
+        };
         let Some(Snapshot { text, selected }) = target else { return false };
         self.text = text;
         self.selection.set(selected);

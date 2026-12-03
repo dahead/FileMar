@@ -15,9 +15,10 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command, Menu};
 use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
+use filemar_core::step::Step;
 use filemar_fs::compare::CompareMode;
 use filemar_fs::listing::GroupBy;
-use filemar_fs::listing::{FolderPlacement, SortKey};
+use filemar_fs::listing::{FolderPlacement, SortDirection, SortKey};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::theme::{Palette, metrics as m};
@@ -39,8 +40,8 @@ pub(super) enum Cycle {
 const NEW_MENU: &[Option<Cmd>] =
     &[Some(Cmd::NewFolder), Some(Cmd::NewTextDocument), None, Some(Cmd::NewTab), Some(Cmd::NewWindow)];
 pub(super) const SORT_MENU: &[Option<Cmd>] = &[
-    Some(Cmd::SortDescending(false)),
-    Some(Cmd::SortDescending(true)),
+    Some(Cmd::SortDirection(SortDirection::Ascending)),
+    Some(Cmd::SortDirection(SortDirection::Descending)),
     None,
     Some(Cmd::FolderPlacement(FolderPlacement::First)),
     Some(Cmd::FolderPlacement(FolderPlacement::Last)),
@@ -336,7 +337,7 @@ impl Menus {
         wcx.cx.stop_propagation();
         if let Some(what) = cycle.filter(|_| modifiers.control) {
             self.tools_mut().close();
-            wcx.request(WindowRequest::Cycle(what, !modifiers.shift));
+            wcx.request(WindowRequest::Cycle(what, if modifiers.shift { Step::Previous } else { Step::Next }));
         } else if self.tools().open.as_ref().is_some_and(|(i, _, _)| *i == id) {
             self.tools_mut().close();
         } else {
@@ -350,7 +351,7 @@ impl Menus {
         wcx.cx.stop_propagation();
         let steps = self.tools_mut().wheel_steps(delta);
         for _ in 0..steps.unsigned_abs() {
-            wcx.request(WindowRequest::Cycle(what, steps > 0));
+            wcx.request(WindowRequest::Cycle(what, if steps > 0 { Step::Next } else { Step::Previous }));
         }
     }
 

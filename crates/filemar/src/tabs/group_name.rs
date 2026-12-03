@@ -3,6 +3,7 @@
 
 use super::menu::rgb;
 use crate::app_state::settings_store::SettingsStore;
+use crate::dialogs::DialogMode;
 use crate::widgets::{self, InputEvent, TextInput};
 use filemar_core::folder_colors::{PALETTE, Rgb};
 use filemar_core::session::GroupId;
@@ -22,8 +23,8 @@ pub(crate) enum GroupNameEvent {
 pub(crate) struct GroupName {
     group: GroupId,
     color: Rgb,
-    /// The group was just created (the title says so; cancelling keeps it unnamed).
-    new: bool,
+    /// New: the group was just created (the title says so; cancelling keeps it unnamed).
+    mode: DialogMode,
     input: Entity<TextInput>,
 }
 
@@ -34,7 +35,7 @@ impl GroupName {
         group: GroupId,
         name: String,
         color: Rgb,
-        new: bool,
+        mode: DialogMode,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -52,7 +53,7 @@ impl GroupName {
         .detach();
         let focus = gpui::Focusable::focus_handle(input.read(cx), cx);
         window.focus(&focus, cx);
-        Self { group, color, new, input }
+        Self { group, color, mode, input }
     }
 
     fn done(&mut self, cx: &mut Context<Self>) {
@@ -82,13 +83,12 @@ impl Render for GroupName {
         let theme = SettingsStore::try_read(cx).map(|s| s.appearance.theme).unwrap_or_default();
         let p = filemar_ui_base::theme::palette(theme, window, cx);
         let label = |text: &'static str| div().mt(px(12.0)).mb(px(4.0)).child(t(text));
-        let save = if self.new { t("tabs.create_group") } else { t("common.save") };
+        let (title, save) = match self.mode {
+            DialogMode::New => (t("tabs.name_new_group"), t("tabs.create_group")),
+            DialogMode::Edit => (t("tabs.rename_group"), t("common.save")),
+        };
         dialog_card(p)
-            .child(div().text_size(px(m::FONT_HEADING)).font_weight(FontWeight::SEMIBOLD).child(if self.new {
-                t("tabs.name_new_group")
-            } else {
-                t("tabs.rename_group")
-            }))
+            .child(div().text_size(px(m::FONT_HEADING)).font_weight(FontWeight::SEMIBOLD).child(title))
             .child(label(tr_mark!("common.name")))
             .child(widgets::text_field(&self.input, p, window, cx))
             .child(label(tr_mark!("tabs.color")))

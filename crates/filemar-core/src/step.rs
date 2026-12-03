@@ -8,6 +8,22 @@ pub enum Step {
 }
 
 impl Step {
+    /// The step the other way.
+    pub fn reversed(self) -> Step {
+        match self {
+            Step::Previous => Step::Next,
+            Step::Next => Step::Previous,
+        }
+    }
+
+    /// The position one step from `from` in a ring of `len` entries (`len` above 0): past either end it wraps around.
+    pub fn wrapping(self, from: usize, len: usize) -> usize {
+        match self {
+            Step::Previous => (from + len - 1) % len,
+            Step::Next => (from + 1) % len,
+        }
+    }
+
     /// The position one step from `from` in a sequence of `len` entries, `None` past either end.
     pub fn from(self, from: usize, len: usize) -> Option<usize> {
         match self {

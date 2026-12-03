@@ -9,6 +9,7 @@ use super::queue::Waiting;
 use super::task_list::TaskList;
 use super::{JobSpec, Task};
 use filemar_core::session::WindowId;
+use filemar_core::step::Step;
 use filemar_fs::path::PathCase;
 use filemar_fs::transfer::{self, ConflictPolicy, FixedDecision, OpContext, QueueEntry, Verdict};
 use filemar_i18n::tf;
@@ -204,9 +205,10 @@ impl Operations {
         }
     }
 
-    /// Moves the waiting task `id` before the waiting task in front of it (`up`) or after the one behind it.
-    pub(crate) fn move_waiting(&mut self, id: u64, up: bool) {
-        if self.tasks.move_waiting(id, up) {
+    /// Moves the waiting task `id` before the waiting task in front of it (previous) or after the one behind it
+    /// (next).
+    pub(crate) fn move_waiting(&mut self, id: u64, step: Step) {
+        if self.tasks.move_waiting(id, step) {
             self.schedule();
         }
     }

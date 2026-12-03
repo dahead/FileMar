@@ -5,7 +5,7 @@
 //! window points.
 
 use super::geometry::{Strip, Unit};
-use super::split::SplitViews;
+use super::split::{Half, SplitViews};
 use super::strip::TabStrip;
 use filemar_core::session::GroupId;
 use filemar_ui_base::theme::metrics as m;
@@ -149,9 +149,9 @@ pub(crate) struct DropRequest {
     pub(crate) whole_group: bool,
     /// The group the first tab lands in ([`target_group`]; ignored for a whole group).
     pub(crate) group: Option<GroupId>,
-    /// A half dragged alone: its other half and whether it was the left one. It leaves its split view, unless it is
-    /// dropped back where it was.
-    pub(crate) half: Option<(u64, bool)>,
+    /// A half dragged alone: its other half and the half it was. It leaves its split view, unless it is dropped back
+    /// where it was.
+    pub(crate) half: Option<(u64, Half)>,
 }
 
 /// The request for `drag` released in the bar laid out as `units` in `strip`; `None` when none of its tabs is still
@@ -175,7 +175,7 @@ pub(crate) fn drop_request(
     let half = match ids.as_slice() {
         [id] if !whole_group => tabs.position_of(*id).and_then(|i| {
             let other = pairs.partner(tabs.tabs(), i)?;
-            Some((tabs.tabs()[other].id(), i < other))
+            Some((tabs.tabs()[other].id(), pairs.half_of(tabs.tabs(), i)?))
         }),
         _ => None,
     };

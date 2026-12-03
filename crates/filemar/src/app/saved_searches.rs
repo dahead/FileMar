@@ -14,6 +14,7 @@ use super::part::{WinCx, WinRead, WindowRequest};
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
+use crate::dialogs::DialogMode;
 use crate::dialogs::saved_search::{SavedSearchDialog, SavedSearchEvent};
 use crate::list::FileList;
 use crate::prefs::SavedSearchHost;
@@ -40,7 +41,7 @@ pub(super) fn run_saved_search(cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
     match cmd {
         Cmd::NewSavedSearch => {
             let draft = draft(wcx.read.active_list(), wcx.cx);
-            search_dialog(draft, false, false, wcx);
+            search_dialog(draft, DialogMode::New, ReturnTo::Window, wcx);
         }
         Cmd::EditSavedSearch => {
             if let Some(name) = shown_name(wcx.read, wcx.cx) {
@@ -60,21 +61,29 @@ pub(super) fn run_saved_search(cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
 pub(super) fn edit_search(name: &str, wcx: &mut WinCx<'_, '_>) {
     let saved = search::saved_by_name(&SettingsStore::read(wcx.cx).search.saved_searches, name).cloned();
     if let Some(search) = saved {
-        search_dialog(search, true, false, wcx);
+        search_dialog(search, DialogMode::Edit, ReturnTo::Window, wcx);
     }
 }
 
-/// The dialog for `search` (`editing`: a stored one); `from_settings`: the settings' list of saved searches
-/// opened it, and it shows again when the dialog closes.
-fn search_dialog(search: SavedSearch, editing: bool, from_settings: bool, wcx: &mut WinCx<'_, '_>) {
+/// Where the keyboard returns when the saved search dialog closes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReturnTo {
+    /// The window that opened it.
+    Window,
+    /// The settings' list of saved searches, which opened it and shows again.
+    Settings,
+}
+
+/// The dialog for a new or a stored `search`.
+fn search_dialog(search: SavedSearch, mode: DialogMode, back: ReturnTo, wcx: &mut WinCx<'_, '_>) {
     let window = &mut *wcx.window;
-    let dialog = wcx.cx.new(|cx| SavedSearchDialog::new(search, editing, window, cx));
+    let dialog = wcx.cx.new(|cx| SavedSearchDialog::new(search, mode, window, cx));
     let answer = move |_: &mut ItemActions, e: &SavedSearchEvent, wcx: &mut WinCx<'_, '_>| {
         wcx.request(WindowRequest::CloseDialog);
         if let SavedSearchEvent::Save(search) = e {
-            store_search((**search).clone(), editing, wcx);
+            store_search((**search).clone(), mode, wcx);
         }
-        if from_settings {
+        if back == ReturnTo::Settings {
             let section = Some(crate::prefs::SAVED_SEARCHES_SECTION);
             wcx.later(dialog::at, move |d, wcx| d.open_settings(crate::prefs::Page::Navigation, section, wcx));
         }
@@ -86,7 +95,7 @@ fn search_dialog(search: SavedSearch, editing: bool, from_settings: bool, wcx: &
 
 /// Stores a new or edited search (undoable); a new one is shown in the active tab, the views of an edited one
 /// follow by themselves.
-pub(super) fn store_search(search: SavedSearch, editing: bool, wcx: &mut WinCx<'_, '_>) {
+pub(super) fn store_search(search: SavedSearch, mode: DialogMode, wcx: &mut WinCx<'_, '_>) {
     let path = Place::saved_search(&search.name).into_path();
     let (mut before, mut index) = (None, 0);
     SettingsStore::change(wcx.cx, |s| {
@@ -97,7 +106,7 @@ pub(super) fn store_search(search: SavedSearch, editing: bool, wcx: &mut WinCx<'
     let entry = UndoEntry::SavedSearch { before, after: Some(Box::new(search)), index };
     wcx.later(file_ops::at, move |t, wcx| t.record_undo(entry, wcx));
     wcx.cx.refresh_windows();
-    if !editing {
+    if mode == DialogMode::New {
         wcx.later(workspace::at, move |w, wcx| w.go(path, wcx));
     }
 }
@@ -277,13 +286,16 @@ struct WindowSavedSearches(WeakEntity<Root>);
 impl SavedSearchHost for WindowSavedSearches {
     fn edit(&self, name: Option<String>, window: &mut Window, cx: &mut App) {
         let _ = self.0.update(cx, |root, cx| {
-            let search = match &name {
-                Some(name) => search::saved_by_name(&SettingsStore::read(cx).search.saved_searches, name).cloned(),
-                None => Some(draft(root.win_read().active_list(), cx)),
+            let (search, mode) = match &name {
+                Some(name) => (
+                    search::saved_by_name(&SettingsStore::read(cx).search.saved_searches, name).cloned(),
+                    DialogMode::Edit,
+                ),
+                None => (Some(draft(root.win_read().active_list(), cx)), DialogMode::New),
             };
             let Some(search) = search else { return };
             root.ask(WindowRequest::CloseDialog, window, cx);
-            root.with_part(item_actions::at, window, cx, |_, wcx| search_dialog(search, name.is_some(), true, wcx));
+            root.with_part(item_actions::at, window, cx, |_, wcx| search_dialog(search, mode, ReturnTo::Settings, wcx));
         });
     }
 }

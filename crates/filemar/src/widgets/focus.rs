@@ -6,6 +6,7 @@
 //! leave it. A control or text field that gets the focus by keyboard inside a scroll area is scrolled into view
 //! ([`reveal_listener`]).
 
+use filemar_core::step::Step;
 use filemar_ui_base::keys::Key;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
@@ -269,20 +270,24 @@ pub(crate) fn dialog_keys<E: InteractiveElement>(element: E) -> E {
             let m = e.keystroke.modifiers;
             if Key::of(&e.keystroke) == Some(Key::Tab) && !m.control && !m.alt && !m.platform {
                 cx.stop_propagation();
-                cycle(m.shift, window, cx);
+                cycle(tab_step(m), window, cx);
             }
         })
 }
 
-/// Moves the focus to the next (`back`: previous) Tab stop of the open dialog, wrapping around inside it.
-pub(crate) fn cycle(back: bool, window: &mut Window, cx: &mut App) {
+/// The way Tab moves with modifiers `m`: forward, with Shift back.
+pub(crate) fn tab_step(m: gpui::Modifiers) -> Step {
+    if m.shift { Step::Previous } else { Step::Next }
+}
+
+/// Moves the focus to the next or previous Tab stop of the open dialog, wrapping around inside it.
+pub(crate) fn cycle(step: Step, window: &mut Window, cx: &mut App) {
     let start = window.focused(cx);
     // GPUI's Tab order covers the whole window: walk on until the focus is inside the dialog again.
     for _ in 0..512 {
-        if back {
-            window.focus_prev(cx);
-        } else {
-            window.focus_next(cx);
+        match step {
+            Step::Previous => window.focus_prev(cx),
+            Step::Next => window.focus_next(cx),
         }
         if has_context(window, DIALOG) {
             return;

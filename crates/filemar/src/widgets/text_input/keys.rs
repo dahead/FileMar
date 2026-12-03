@@ -2,26 +2,27 @@
 //! ([`super::TextInput::key_down`]) applies it. Alt+Left / Right are left to the window (Back / Forward, as in
 //! Explorer's address bar); a key that types a character arrives as text through the input handler.
 
-use super::buffer::EditBuffer;
+use super::buffer::{CaretMove, EditBuffer};
 use super::event::InputEvent;
 use super::history::Edit;
 use super::lines::line_at;
 use super::options::FieldOptions;
+use filemar_core::undo::HistoryStep;
 use filemar_ui_base::keys::Key;
 use gpui::{KeyDownEvent, Modifiers};
 
 pub(super) enum KeyAction {
     /// Not the field's: the key goes on to the window (commands) or types through the input handler.
     Pass,
-    /// The caret to `to`; `extend`: the selection grows to it instead.
+    /// The caret to `to`, or the selection grown to it.
     Caret {
         to: usize,
-        extend: bool,
+        how: CaretMove,
     },
     /// Up / Down / Page Up / Page Down in a multi-line field: `by` lines.
     Lines {
         by: isize,
-        extend: bool,
+        how: CaretMove,
     },
     /// Deletes the selection, or without one the text between the caret and `to`.
     Delete {
@@ -31,9 +32,7 @@ pub(super) enum KeyAction {
     Cut,
     SelectAll,
     Copy,
-    Undo {
-        redo: bool,
-    },
+    History(HistoryStep),
     Paste,
     /// Enter in a multi-line field.
     NewLine,
@@ -77,15 +76,15 @@ pub(super) fn key_action(
         Some(Key::ArrowLeft) => {
             let to = if word { buffer.word_start(c) } else { buffer.previous_boundary(c) };
             let to = if !m.shift && !word && buffer.has_selection() { selected.start } else { to };
-            KeyAction::Caret { to, extend: m.shift }
+            KeyAction::Caret { to, how: CaretMove::of(m) }
         }
         Some(Key::ArrowRight) => {
             let to = if word { buffer.word_end(c) } else { buffer.next_boundary(c) };
             let to = if !m.shift && !word && buffer.has_selection() { selected.end } else { to };
-            KeyAction::Caret { to, extend: m.shift }
+            KeyAction::Caret { to, how: CaretMove::of(m) }
         }
-        Some(Key::Home) => KeyAction::Caret { to: 0, extend: m.shift },
-        Some(Key::End) => KeyAction::Caret { to: buffer.text().len(), extend: m.shift },
+        Some(Key::Home) => KeyAction::Caret { to: 0, how: CaretMove::of(m) },
+        Some(Key::End) => KeyAction::Caret { to: buffer.text().len(), how: CaretMove::of(m) },
         Some(Key::Backspace) => {
             let to = if word { buffer.word_start(c) } else { buffer.previous_boundary(c) };
             KeyAction::Delete { to, kind: Edit::Deleting }
@@ -98,8 +97,9 @@ pub(super) fn key_action(
         Some(Key::C | Key::Insert) if ctrl => KeyAction::Copy,
         // A masked field is not copied, so it is not cut either (the text would be lost).
         Some(Key::X) if ctrl && !options.masked => KeyAction::Cut,
-        Some(Key::Z) if ctrl => KeyAction::Undo { redo: m.shift },
-        Some(Key::Y) if ctrl => KeyAction::Undo { redo: true },
+        Some(Key::Z) if ctrl && m.shift => KeyAction::History(HistoryStep::Redo),
+        Some(Key::Z) if ctrl => KeyAction::History(HistoryStep::Undo),
+        Some(Key::Y) if ctrl => KeyAction::History(HistoryStep::Redo),
         Some(Key::V) if ctrl => KeyAction::Paste,
         Some(Key::Insert) if m.shift => KeyAction::Paste,
         Some(Key::Enter) => KeyAction::Event(InputEvent::Submit),
@@ -128,12 +128,12 @@ fn area_action(key: Option<Key>, m: Modifiers, buffer: &EditBuffer, rows: isize)
         Some(Key::Home | Key::End) if !m.control => {
             let line = line_at(buffer.text(), buffer.caret());
             let to = if key == Some(Key::Home) { line.start } else { line.end };
-            KeyAction::Caret { to, extend: m.shift }
+            KeyAction::Caret { to, how: CaretMove::of(m) }
         }
-        Some(Key::ArrowUp) if !m.control => KeyAction::Lines { by: -1, extend: m.shift },
-        Some(Key::ArrowDown) if !m.control => KeyAction::Lines { by: 1, extend: m.shift },
-        Some(Key::PageUp) if !m.control => KeyAction::Lines { by: -rows, extend: m.shift },
-        Some(Key::PageDown) if !m.control => KeyAction::Lines { by: rows, extend: m.shift },
+        Some(Key::ArrowUp) if !m.control => KeyAction::Lines { by: -1, how: CaretMove::of(m) },
+        Some(Key::ArrowDown) if !m.control => KeyAction::Lines { by: 1, how: CaretMove::of(m) },
+        Some(Key::PageUp) if !m.control => KeyAction::Lines { by: -rows, how: CaretMove::of(m) },
+        Some(Key::PageDown) if !m.control => KeyAction::Lines { by: rows, how: CaretMove::of(m) },
         _ => return None,
     })
 }

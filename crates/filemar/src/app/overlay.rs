@@ -4,6 +4,7 @@
 use super::Root;
 use super::frame;
 use super::frame::{Frame, Overlay};
+use super::tab_actions::CloseAnswer;
 use crate::tabs::group_name::dialog_card;
 use crate::widgets;
 use filemar_i18n::t;
@@ -45,9 +46,11 @@ fn confirm_close_card(frame: &Frame, count: usize, p: &'static Palette, cx: &mut
         .track_focus(frame.overlay_focus())
         .on_key_down(cx.listener(|root, e: &KeyDownEvent, window, cx| match Key::of(&e.keystroke) {
             Some(Key::Enter) if !widgets::focus::on_button(window) => {
-                root.with_part(frame::at, window, cx, |f, wcx| f.confirm_close(true, wcx))
+                root.with_part(frame::at, window, cx, |f, wcx| f.confirm_close(CloseAnswer::Close, wcx))
             }
-            Some(Key::Escape) => root.with_part(frame::at, window, cx, |f, wcx| f.confirm_close(false, wcx)),
+            Some(Key::Escape) => {
+                root.with_part(frame::at, window, cx, |f, wcx| f.confirm_close(CloseAnswer::Keep, wcx))
+            }
             _ => {}
         }))
         .child(
@@ -65,11 +68,13 @@ fn confirm_close_card(frame: &Frame, count: usize, p: &'static Palette, cx: &mut
                 .mt(px(16.0))
                 .child(widgets::primary_button("confirm_close_yes", tf!("app.close_tabs", count), p).on_click(
                     cx.listener(|root, _, window, cx| {
-                        root.with_part(frame::at, window, cx, |f, wcx| f.confirm_close(true, wcx))
+                        root.with_part(frame::at, window, cx, |f, wcx| f.confirm_close(CloseAnswer::Close, wcx))
                     }),
                 ))
                 .child(widgets::button("confirm_close_no", t("common.cancel"), p).on_click(cx.listener(
-                    |root, _, window, cx| root.with_part(frame::at, window, cx, |f, wcx| f.confirm_close(false, wcx)),
+                    |root, _, window, cx| {
+                        root.with_part(frame::at, window, cx, |f, wcx| f.confirm_close(CloseAnswer::Keep, wcx))
+                    },
                 ))),
         )
         .into_any_element()

@@ -8,6 +8,7 @@ use super::Root;
 use super::compare;
 use super::part::{CommandTarget, MenuRequest, WinCx, WinRead, WindowRequest};
 use super::split::SplitUi;
+use super::tab_actions::CloseAnswer;
 use super::tab_views::TabViews;
 use super::terminal_actions::Shells;
 use super::window_ops::TabMoves;
@@ -16,8 +17,8 @@ use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::list::{FileList, ListEvent, ListPane};
-use crate::tabs::Tabs;
 use crate::tabs::menu::{self, TabCmd};
+use crate::tabs::{Half, Tabs};
 use filemar_core::session::GroupId;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, Context, Entity, Window};
@@ -109,13 +110,11 @@ impl Workspace {
         }
     }
 
-    /// Which half of the shown split view tab `id` is (`Some(true)`: the right one).
-    pub(super) fn half_of(&self, id: u64) -> Option<bool> {
-        let (left, right) = self.tabs.splits().pair_of(self.tabs.strip().tabs(), self.tabs.strip().active())?;
-        [(left, false), (right, true)]
-            .into_iter()
-            .find(|&(i, _)| self.tabs.strip().tabs()[i].id() == id)
-            .map(|(_, r)| r)
+    /// Which half of the shown split view tab `id` is.
+    pub(super) fn half_of(&self, id: u64) -> Option<Half> {
+        let tabs = self.tabs.strip().tabs();
+        let (left, right) = self.tabs.splits().pair_of(tabs, self.tabs.strip().active())?;
+        Half::of(id, (tabs[left].id(), tabs[right].id()))
     }
 
     /// Shows tab `index`, creating its view on first show; it takes the keyboard.
@@ -159,15 +158,15 @@ impl Workspace {
         wcx.request(WindowRequest::BarActions(out));
     }
 
-    /// The answer to "Close 5 tabs?" (`close`: Close): the tabs close, then the active tab is shown again.
+    /// The answer to "Close 5 tabs?": closed, the tabs close; then the active tab is shown again.
     pub(super) fn close_answered(
         &mut self,
         ids: &[u64],
         group: Option<&GroupId>,
-        close: bool,
+        answer: CloseAnswer,
         wcx: &mut WinCx<'_, '_>,
     ) {
-        if close {
+        if answer == CloseAnswer::Close {
             self.close_now(ids, group, wcx);
         }
         // After the tab bar's actions of the close ran.
@@ -203,9 +202,9 @@ impl Workspace {
                 tab.history_mut().navigated(from, to, case);
                 tab.set_path(to.clone());
                 SessionStore::visited(to, wcx.cx);
-                if let Some(right) = half {
+                if let Some(half) = half {
                     let (from, to) = (from.clone(), to.clone());
-                    wcx.later(compare::at, move |c, wcx| c.follow(right, &from, &to, wcx.read, wcx.cx));
+                    wcx.later(compare::at, move |c, wcx| c.follow(half, &from, &to, wcx.read, wcx.cx));
                 }
             }
             ListEvent::Shown(folder) => {
@@ -263,7 +262,7 @@ impl Workspace {
             Cmd::CloseTab => TabCmd::Close(active_id),
             Cmd::ReopenClosedTab => TabCmd::ReopenClosed,
             Cmd::DuplicateTab => TabCmd::Duplicate(active_id),
-            Cmd::PinTab => TabCmd::Pin(active_id, !self.tabs.strip().active_tab().pinned()),
+            Cmd::PinTab => TabCmd::Pin(active_id, self.tabs.strip().active_tab().pin().toggled()),
             Cmd::NextTab => TabCmd::Activate(id((active + 1) % n)),
             Cmd::PreviousTab => TabCmd::Activate(id((active + n - 1) % n)),
             Cmd::SwitchTab(9) => TabCmd::Activate(id(n - 1)),
@@ -288,7 +287,7 @@ impl CommandTarget for Workspace {
             Cmd::TabSessions => self.open_tab_sessions(wcx),
             Cmd::OpenInNewTabGroup => {
                 let folders = super::items::target_folders(wcx.read.pane_row(), self.active_pane(), wcx.cx);
-                self.tab_cmd(TabCmd::OpenInGroup(folders, None), wcx);
+                self.tab_cmd(TabCmd::OpenInGroup(folders, crate::tabs::GroupTarget::New), wcx);
             }
             Cmd::FocusOtherHalf => {
                 if let Some(other) = self.tabs.other_half() {

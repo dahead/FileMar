@@ -7,8 +7,27 @@
 use super::places::GroupPlaces;
 use super::split::SplitViews;
 use super::strip::TabStrip;
+use super::tab::PinState;
 use filemar_core::session::GroupId;
+use filemar_core::step::Step;
 use std::path::PathBuf;
+
+/// The group tabs are opened in.
+#[derive(Clone, Debug)]
+pub(crate) enum GroupTarget {
+    Existing(GroupId),
+    /// A new group, whose name is asked for.
+    New,
+}
+
+/// What joining a group does with pinned tabs.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pinned {
+    /// They are unpinned in place.
+    Unpin,
+    /// They stay pinned (they were unpinned before).
+    Keep,
+}
 
 /// A strip borrowed for a group use case, with the split views it reads.
 pub(crate) struct Grouping<'a> {
@@ -25,20 +44,23 @@ impl<'a> Grouping<'a> {
         GroupPlaces::new(self.strip.tabs(), self.strip.groups(), self.pairs)
     }
 
-    /// Moves group `id` before the previous group (`up`) or after the next one; tabs without a group stay.
-    pub(crate) fn reorder_group(&mut self, id: &GroupId, up: bool) {
+    /// Moves group `id` before the previous group or after the next one; tabs without a group stay.
+    pub(crate) fn reorder_group(&mut self, id: &GroupId, step: Step) {
         let order = self.places().group_order();
         let Some(k) = order.iter().position(|g| g == id) else { return };
-        let Some(other) = (if up { k.checked_sub(1).map(|p| &order[p]) } else { order.get(k + 1) }) else { return };
+        let Some(other) = step.from(k, order.len()).map(|p| &order[p]) else { return };
         if self.strip.group_span(id).is_empty() {
-            self.put_empty_group(id, other, up);
+            self.put_empty_group(id, other, step);
         } else if self.strip.group_span(other).is_empty() {
             // Only the empty group's place moves: to the other side of this group.
-            self.put_empty_group(other, id, !up);
+            self.put_empty_group(other, id, step.reversed());
         } else {
             let ids = self.strip.group_tab_ids(id);
             let span = self.strip.group_span(other);
-            let to = if up { span.start } else { span.end - ids.len() };
+            let to = match step {
+                Step::Previous => span.start,
+                Step::Next => span.end - ids.len(),
+            };
             self.strip.move_tabs(&ids, to);
         }
         self.strip.normalize(self.pairs);
@@ -75,7 +97,7 @@ impl<'a> Grouping<'a> {
         let ids = self.places().unit_ids(index);
         // Leaving its old group moves the tab behind that group: `index` may be another tab now.
         self.remove_from_group(index);
-        self.join(&ids, &id, true);
+        self.join(&ids, &id, Pinned::Unpin);
         self.strip.normalize(self.pairs);
         Some(id)
     }
@@ -90,7 +112,7 @@ impl<'a> Grouping<'a> {
             return;
         }
         let tab_id = tab.id();
-        self.strip.set_pinned(index, false, self.pairs);
+        self.strip.set_pin(index, PinState::Unpinned, self.pairs);
         let Some(index) = self.strip.position_of(tab_id) else { return };
         let ids = self.places().unit_ids(index);
         self.remove_from_group(index);
@@ -100,20 +122,20 @@ impl<'a> Grouping<'a> {
             // `move_tabs` counts without the moved tabs: in front of the group is that many less from the left.
             self.strip.move_tabs(&ids, if index < span.start { span.start - ids.len() } else { span.end });
         }
-        self.join(&ids, id, false);
+        self.join(&ids, id, Pinned::Keep);
         self.strip.normalize(self.pairs);
         self.strip.mark_changed();
     }
 
-    /// Opens `paths` as new tabs in the background at the end of group `id`, or (`None`) in a new group right
-    /// behind the active tab (behind its group, if it has one). Returns the group's id.
-    pub(crate) fn open_in_group(&mut self, paths: &[PathBuf], id: Option<&GroupId>) -> Option<GroupId> {
+    /// Opens `paths` as new tabs in the background at the end of group `target`; a new group stands right behind
+    /// the active tab (behind its group, if it has one). Returns the group's id.
+    pub(crate) fn open_in_group(&mut self, paths: &[PathBuf], target: &GroupTarget) -> Option<GroupId> {
         if paths.is_empty() {
             return None;
         }
-        let id = match id {
-            Some(id) => self.strip.groups().get(id)?.id.clone(),
-            None => {
+        let id = match target {
+            GroupTarget::Existing(id) => self.strip.groups().get(id)?.id.clone(),
+            GroupTarget::New => {
                 let id = self.push_group();
                 let active = self.strip.active();
                 let tab_group = self.strip.active_tab().group();
@@ -190,24 +212,28 @@ impl<'a> Grouping<'a> {
         }
     }
 
-    /// Moves group `id` past the neighboring unit on the right (`right`) or left: a tab, a split view or a whole group.
-    pub(crate) fn move_group(&mut self, id: &GroupId, right: bool) {
+    /// Moves group `id` past the neighboring unit on the right (next) or left (previous): a tab, a split view or a
+    /// whole group.
+    pub(crate) fn move_group(&mut self, id: &GroupId, step: Step) {
         let span = self.strip.group_span(id);
         if span.is_empty() {
-            self.move_empty_group(id, right);
+            self.move_empty_group(id, step);
             return;
         }
         let ids = self.strip.group_tab_ids(id);
-        let to = if right {
-            if span.end >= self.strip.tabs().len() {
-                return;
+        let to = match step {
+            Step::Next => {
+                if span.end >= self.strip.tabs().len() {
+                    return;
+                }
+                span.start + self.places().unit_span(span.end).len()
             }
-            span.start + self.places().unit_span(span.end).len()
-        } else {
-            if span.start <= self.strip.pinned_count() {
-                return;
+            Step::Previous => {
+                if span.start <= self.strip.pinned_count() {
+                    return;
+                }
+                span.start - self.places().unit_span(span.start - 1).len()
             }
-            span.start - self.places().unit_span(span.start - 1).len()
         };
         self.strip.move_tabs(&ids, to);
         self.strip.normalize(self.pairs);
@@ -221,18 +247,18 @@ impl<'a> Grouping<'a> {
         self.strip.move_tabs(ids, behind);
         let group = self.push_group();
         let members: Vec<u64> = ids.iter().copied().chain([target]).collect();
-        self.join(&members, &group, true);
+        self.join(&members, &group, Pinned::Unpin);
         self.strip.normalize(self.pairs);
         Some(group)
     }
 
-    /// Makes the tabs `ids` members of group `id` (`unpin`: pinned ones are unpinned in place first).
-    fn join(&mut self, ids: &[u64], id: &GroupId, unpin: bool) {
+    /// Makes the tabs `ids` members of group `id`, with `pinned` what happens to pinned ones (in place).
+    fn join(&mut self, ids: &[u64], id: &GroupId, pinned: Pinned) {
         for &tab_id in ids {
             if let Some(i) = self.strip.position_of(tab_id) {
                 let tab = self.strip.tab_mut(i);
-                if unpin {
-                    tab.set_pinned(false);
+                if pinned == Pinned::Unpin {
+                    tab.set_pin(PinState::Unpinned);
                 }
                 tab.set_group(Some(id.clone()));
             }
@@ -246,28 +272,32 @@ impl<'a> Grouping<'a> {
         self.strip.groups_mut().set_place(id, at, after);
     }
 
-    /// Moves group `id` without tabs one place to the right (`right`) or left: past a tab, a split view or a whole
-    /// group.
-    fn move_empty_group(&mut self, id: &GroupId, right: bool) {
+    /// Moves group `id` without tabs one place to the right (next) or left (previous): past a tab, a split view or
+    /// a whole group.
+    fn move_empty_group(&mut self, id: &GroupId, step: Step) {
         let Some(at) = self.places().chip_slot(id) else { return };
-        let to = if right {
-            if at >= self.strip.tabs().len() {
-                return;
+        let to = match step {
+            Step::Next => {
+                if at >= self.strip.tabs().len() {
+                    return;
+                }
+                self.places().unit_span(at).end
             }
-            self.places().unit_span(at).end
-        } else {
-            if at <= self.strip.pinned_count() {
-                return;
+            Step::Previous => {
+                if at <= self.strip.pinned_count() {
+                    return;
+                }
+                self.places().unit_span(at - 1).start
             }
-            self.places().unit_span(at - 1).start
         };
         self.set_empty_slot(id, to);
     }
 
-    /// Puts group `id` without tabs right before (`before`) or right after group `other` in the bar.
-    fn put_empty_group(&mut self, id: &GroupId, other: &GroupId, before: bool) {
+    /// Puts group `id` without tabs right before (previous) or right after (next) group `other` in the bar.
+    fn put_empty_group(&mut self, id: &GroupId, other: &GroupId, side: Step) {
         let Some(slot) = self.places().chip_slot(other) else { return };
         let other_empty = self.strip.group_span(other).is_empty();
+        let before = side == Step::Previous;
         let at = if before || other_empty { slot } else { self.strip.group_span(other).end };
         self.set_empty_slot(id, at);
         // Two groups without tabs at one place stand in the order of the groups.

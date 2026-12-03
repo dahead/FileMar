@@ -11,16 +11,24 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, NO_FOLDER_COLOR};
 use crate::ops::{self, JobSpec, clip::CutMark};
 use filemar_core::folder_colors::PALETTE;
+use filemar_core::undo::HistoryStep;
 use filemar_fs::archive::{self, ArchiveFormat};
 use filemar_fs::transfer::{ConflictPolicy, OpKind};
 use filemar_i18n::tf;
 use gpui::{App, Context};
 use std::path::PathBuf;
 
+/// What items put on the clipboard are for: a copy, or a move (cut) when they are pasted.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ClipboardIntent {
+    Copy,
+    Cut,
+}
+
 impl Transfers {
     /// Ctrl+C / Ctrl+X: the selected items (or the pane's row) go to the clipboard (Ctrl+X: marked for moving;
     /// Cut's rule keeps it from items inside a ZIP file, which can only be copied).
-    fn copy_to_clipboard(&mut self, cut: bool, wcx: &mut WinCx<'_, '_>) {
+    fn copy_to_clipboard(&mut self, intent: ClipboardIntent, wcx: &mut WinCx<'_, '_>) {
         let Some(targets) = wcx.read.targets(wcx.cx) else { return };
         let paths = targets.paths();
         if paths.is_empty() {
@@ -29,15 +37,17 @@ impl Transfers {
         let count = paths.len();
         let names = paths.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).collect();
         let folder = paths[0].parent().map_or(targets.folder, |p| p.to_path_buf());
-        CutMark::set(cut.then_some((folder, names)), wcx.cx);
+        CutMark::set((intent == ClipboardIntent::Cut).then_some((folder, names)), wcx.cx);
         let what = filemar_i18n::tn!("common.items", count);
-        let message = match (cut, crate::commands::keymap::shortcut_label(Cmd::Paste, wcx.cx)) {
-            (true, Some(keys)) => tf!("clipboard.cut_paste", what, keys),
-            (false, Some(keys)) => tf!("clipboard.copied_paste", what, keys),
-            (true, None) => tf!("clipboard.cut", what),
-            (false, None) => tf!("clipboard.copied", what),
+        let message = match (intent, crate::commands::keymap::shortcut_label(Cmd::Paste, wcx.cx)) {
+            (ClipboardIntent::Cut, Some(keys)) => tf!("clipboard.cut_paste", what, keys),
+            (ClipboardIntent::Copy, Some(keys)) => tf!("clipboard.copied_paste", what, keys),
+            (ClipboardIntent::Cut, None) => tf!("clipboard.cut", what),
+            (ClipboardIntent::Copy, None) => tf!("clipboard.copied", what),
         };
         self.show_message(message, false, wcx.cx);
+        // The clipboard ports keep the intent as the bool "cut".
+        let cut = intent == ClipboardIntent::Cut;
         if paths.iter().any(|p| filemar_fs::server::is_remote(p)) {
             super::remote_clip::put(paths, cut, wcx.cx);
             return;
@@ -123,13 +133,15 @@ impl CommandTarget for Transfers {
             return wcx.request(WindowRequest::Notify);
         }
         match cmd {
-            Cmd::Cut | Cmd::Copy => self.copy_to_clipboard(cmd == Cmd::Cut, wcx),
+            Cmd::Cut => self.copy_to_clipboard(ClipboardIntent::Cut, wcx),
+            Cmd::Copy => self.copy_to_clipboard(ClipboardIntent::Copy, wcx),
             Cmd::ExtractHere => extract_here(wcx.read, wcx.cx),
             Cmd::CompressToZip => compress_selected(wcx.read, wcx.cx),
             Cmd::CopyToOtherHalf => transfer_to_other_half(OpKind::Copy, wcx),
             Cmd::MoveToOtherHalf => transfer_to_other_half(OpKind::Move, wcx),
             Cmd::FolderColor(index) => set_folder_color(wcx.read, index, wcx.cx),
-            Cmd::Undo | Cmd::Redo => self.undo_or_redo(cmd == Cmd::Redo, wcx),
+            Cmd::Undo => self.undo_or_redo(HistoryStep::Undo, wcx),
+            Cmd::Redo => self.undo_or_redo(HistoryStep::Redo, wcx),
             Cmd::Delete | Cmd::DeletePermanently => super::delete::delete(cmd == Cmd::DeletePermanently, wcx),
             Cmd::Paste | Cmd::PasteIntoFolder => self.paste_command(cmd == Cmd::PasteIntoFolder, wcx),
             Cmd::ExtractTo => self.dialogs.open_extract_to(wcx),

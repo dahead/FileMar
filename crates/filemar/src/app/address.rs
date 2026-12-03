@@ -12,6 +12,7 @@ use crate::nav::NavAction;
 use crate::nav::picker::{self, Subfolders};
 use crate::widgets::InputEvent;
 use crate::widgets::menu::MenuEntry;
+use filemar_core::step::Step;
 use filemar_fs::listing::Hidden;
 use filemar_i18n::t;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
@@ -39,10 +40,10 @@ impl Navigator {
                     edit.input.update(wcx.cx, |input, cx| input.set_text(text, cx));
                     self.update_completion(wcx);
                 } else {
-                    wcx.request(WindowRequest::CycleFocus(true));
+                    wcx.request(WindowRequest::CycleFocus(Step::Next));
                 }
             }
-            InputEvent::BackTab => wcx.request(WindowRequest::CycleFocus(false)),
+            InputEvent::BackTab => wcx.request(WindowRequest::CycleFocus(Step::Previous)),
             InputEvent::Paste => self.address_paste(wcx),
             InputEvent::Submit => self.address_submit(wcx),
             InputEvent::Cancel => {

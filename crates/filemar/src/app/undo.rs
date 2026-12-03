@@ -9,7 +9,7 @@ use super::part::{WinCx, WindowRequest};
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::tag_index::TagIndexService;
-use filemar_core::undo::{self, UndoEntry, UndoStack};
+use filemar_core::undo::{self, HistoryStep, UndoEntry, UndoStack};
 use filemar_fs::transfer::OpError;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
@@ -34,30 +34,23 @@ impl UndoSteps {
         !self.running && self.stack.can_redo()
     }
 
-    /// Takes the newest step to undo (`redo`: the newest undone step to do again); `None` when there is none or one
+    /// Takes the newest step to undo (redo: the newest undone step to do again); `None` when there is none or one
     /// is being reverted.
-    fn take(&mut self, redo: bool) -> Option<UndoEntry> {
-        let entry = if redo {
-            if !self.can_redo() {
-                return None;
-            }
-            self.stack.pop_redo()?
-        } else {
-            if !self.can_undo() {
-                return None;
-            }
-            self.stack.pop()?
+    fn take(&mut self, step: HistoryStep) -> Option<UndoEntry> {
+        let entry = match step {
+            HistoryStep::Undo if self.can_undo() => self.stack.pop()?,
+            HistoryStep::Redo if self.can_redo() => self.stack.pop_redo()?,
+            _ => return None,
         };
         self.top = None;
         Some(entry)
     }
 
-    /// The step that redoes a reverted one (`redone`: undoes it again after a redo).
-    fn push_inverse(&mut self, inverse: UndoEntry, redone: bool) {
-        if redone {
-            self.stack.push_redone(inverse);
-        } else {
-            self.stack.push_redo(inverse);
+    /// The step that redoes what `step` reverted (after a redo: that undoes it again).
+    fn push_inverse(&mut self, inverse: UndoEntry, step: HistoryStep) {
+        match step {
+            HistoryStep::Undo => self.stack.push_redo(inverse),
+            HistoryStep::Redo => self.stack.push_redone(inverse),
         }
     }
 
@@ -79,18 +72,21 @@ impl UndoSteps {
 }
 
 impl Transfers {
-    /// Reverts the newest step on a worker (`redo`: does the newest undone step again); nothing when there is none
-    /// or one is being reverted.
-    pub(super) fn undo_or_redo(&mut self, redo: bool, wcx: &mut WinCx<'_, '_>) {
-        if let Some(entry) = self.undo.take(redo) {
-            self.revert(entry, redo, wcx);
+    /// Reverts the newest step on a worker (redo: does the newest undone step again); nothing when there is none or
+    /// one is being reverted.
+    pub(super) fn undo_or_redo(&mut self, step: HistoryStep, wcx: &mut WinCx<'_, '_>) {
+        if let Some(entry) = self.undo.take(step) {
+            self.revert(entry, step, wcx);
         }
     }
 
-    fn revert(&mut self, entry: UndoEntry, redo: bool, wcx: &mut WinCx<'_, '_>) {
+    fn revert(&mut self, entry: UndoEntry, step: HistoryStep, wcx: &mut WinCx<'_, '_>) {
         self.undo.running = true;
         let platform = filemar_platform::current();
-        let name = if redo { "redo" } else { "undo" };
+        let name = match step {
+            HistoryStep::Undo => "undo",
+            HistoryStep::Redo => "redo",
+        };
         let work = move || {
             let tags = platform.tags();
             let reverted = undo::undo(
@@ -107,17 +103,17 @@ impl Transfers {
             root.with_part(file_ops::at, window, cx, |t, wcx| {
                 t.undo.running = false;
                 if let Some((entry, reverted)) = result {
-                    t.reverted(entry, reverted, redo, wcx);
+                    t.reverted(entry, reverted, step, wcx);
                 }
                 wcx.request(WindowRequest::Notify);
             });
         });
     }
 
-    fn reverted(&mut self, entry: UndoEntry, reverted: undo::Reverted, redo: bool, wcx: &mut WinCx<'_, '_>) {
+    fn reverted(&mut self, entry: UndoEntry, reverted: undo::Reverted, step: HistoryStep, wcx: &mut WinCx<'_, '_>) {
         let errors = reverted.errors;
         if let Some(inverse) = reverted.redo {
-            self.undo.push_inverse(inverse, redo);
+            self.undo.push_inverse(inverse, step);
         }
         // Folder colors and favorites go back with the renamed or moved folders that were reverted.
         let mut back = Vec::new();
@@ -143,15 +139,15 @@ impl Transfers {
         }
         let folders = entry.folders();
         wcx.later(file_ops::at, move |t, wcx| t.refresh_folders(&folders, wcx));
-        let text = match (redo, &errors[..]) {
-            (false, []) => tf!("ops.undone", undo_what(&entry)),
-            (false, [e]) => tf!("ops.could_not_undo", undo_what(&entry), e.path.display(), e.message),
-            (false, [e, ..]) => {
+        let text = match (step, &errors[..]) {
+            (HistoryStep::Undo, []) => tf!("ops.undone", undo_what(&entry)),
+            (HistoryStep::Undo, [e]) => tf!("ops.could_not_undo", undo_what(&entry), e.path.display(), e.message),
+            (HistoryStep::Undo, [e, ..]) => {
                 tn!("ops.could_not_undo_items", errors.len(), undo_what(&entry), errors.len(), e.message)
             }
-            (true, []) => tf!("ops.redone", redo_what(&entry)),
-            (true, [e]) => tf!("ops.could_not_redo", redo_what(&entry), e.path.display(), e.message),
-            (true, [e, ..]) => {
+            (HistoryStep::Redo, []) => tf!("ops.redone", redo_what(&entry)),
+            (HistoryStep::Redo, [e]) => tf!("ops.could_not_redo", redo_what(&entry), e.path.display(), e.message),
+            (HistoryStep::Redo, [e, ..]) => {
                 tn!("ops.could_not_redo_items", errors.len(), redo_what(&entry), errors.len(), e.message)
             }
         };

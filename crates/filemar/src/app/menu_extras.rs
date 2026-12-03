@@ -6,6 +6,7 @@
 use super::Root;
 use super::command_state::CommandStates;
 use super::item_actions;
+use super::terminal_actions::ShellTarget;
 use super::workspace;
 use crate::app_state::discovery::Discovery;
 use crate::app_state::settings_store::SettingsStore;
@@ -24,18 +25,21 @@ pub(super) fn extras(menu: Menu, states: &CommandStates<'_>, cx: &mut Context<Ro
     }
 }
 
-/// "New shell ▸" (`as_tab`: "New shell tab ▸"): the default shell first, with the command's shortcut, then the
-/// other detected shells. `None` while the shells are not known yet.
-pub(super) fn new_shell_submenu(as_tab: bool, entity: &Entity<Root>, cx: &App) -> Option<MenuEntry> {
+/// "New shell ▸" (for a shell tab: "New shell tab ▸"): the default shell first, with the command's shortcut, then
+/// the other detected shells. `None` while the shells are not known yet.
+pub(super) fn new_shell_submenu(target: ShellTarget, entity: &Entity<Root>, cx: &App) -> Option<MenuEntry> {
     let settings = SettingsStore::read(cx);
     let shells = Discovery::get(cx).shell_list(&settings.terminal.custom_shells).filter(|s| !s.is_empty())?;
     let default = filemar_core::launch::find_shell(&shells, &settings.terminal.default_shell).map(|s| s.id.clone());
-    let command = Command::get(if as_tab { Cmd::NewShellTab } else { Cmd::NewShell });
+    let command = Command::get(match target {
+        ShellTarget::Pane => Cmd::NewShell,
+        ShellTarget::Tab => Cmd::NewShellTab,
+    });
     let entry = |shell: &filemar_core::launch::ShellInfo| {
         let (entity, id) = (entity.clone(), shell.id.clone());
         MenuEntry::item(shell.name.clone(), move |window, cx| {
             entity.update(cx, |root, cx| {
-                root.with_part(workspace::at, window, cx, |w, wcx| w.shells().open_shell(Some(&id), as_tab, wcx))
+                root.with_part(workspace::at, window, cx, |w, wcx| w.shells().open_shell(Some(&id), target, wcx))
             });
         })
     };

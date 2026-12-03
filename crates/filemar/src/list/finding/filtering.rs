@@ -7,6 +7,7 @@ use super::{FindState, Scope};
 use crate::app_state::settings_store::SettingsStore;
 use crate::list::FileList;
 use crate::list::view_states::ViewStates;
+use filemar_core::settings::ResultsIn;
 use filemar_fs::listing::{self, ExtCount, Filter, QuickFilter};
 use gpui::{Context, Task};
 use std::time::Duration;
@@ -128,8 +129,8 @@ impl FileList {
                     return;
                 }
                 // The first search of a folder can go to a new tab; this tab keeps showing the folder.
-                let new_tab = SettingsStore::read(cx).search.search_new_tab;
-                if new_tab && !self.finding.in_search() && !text.trim().is_empty() {
+                let results_in = SettingsStore::read(cx).search.results_in;
+                if results_in == ResultsIn::NewTab && !self.finding.in_search() && !text.trim().is_empty() {
                     let recursive = self.finding.find().recursive();
                     self.finding.set_text("");
                     self.rebuild_view();

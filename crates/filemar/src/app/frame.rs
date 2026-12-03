@@ -16,6 +16,7 @@ use crate::widgets::Tooltip;
 use crate::window_list;
 use filemar_core::session::GroupId;
 use filemar_core::session::{WindowGeometry, WindowSession};
+use filemar_core::step::Step;
 use filemar_platform::WindowDrag;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
@@ -219,8 +220,8 @@ impl CommandTarget for Frame {
             Cmd::FullScreen => self.toggle_full_screen(wcx.window),
             Cmd::FullScreenCycle => self.cycle_full_screen(wcx),
             // The window moves the keyboard: it knows which of its parts has it.
-            Cmd::FocusNextPane => wcx.request(WindowRequest::CycleFocus(true)),
-            Cmd::FocusPreviousPane => wcx.request(WindowRequest::CycleFocus(false)),
+            Cmd::FocusNextPane => wcx.request(WindowRequest::CycleFocus(Step::Next)),
+            Cmd::FocusPreviousPane => wcx.request(WindowRequest::CycleFocus(Step::Previous)),
             _ => {}
         }
     }

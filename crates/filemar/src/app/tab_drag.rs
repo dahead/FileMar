@@ -8,11 +8,11 @@ use super::part::{WinCx, WindowRequest};
 use super::window_ops::TabMoves;
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
-use crate::tabs::Tabs;
 use crate::tabs::drag::DragEnd;
 use crate::tabs::geometry::Kind;
 use crate::tabs::menu::{BarAction, rgb};
 use crate::tabs::paint;
+use crate::tabs::{Half, Tabs};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, Context, DispatchPhase, FileDropEvent, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent,
@@ -83,7 +83,10 @@ impl TabMoves<'_> {
             DragEnd::InBar => self.activate(self.tabs.strip().active(), wcx),
             DragEnd::NewGroup(group) => {
                 self.activate(self.tabs.strip().active(), wcx);
-                wcx.request(WindowRequest::BarActions(vec![BarAction::NameGroup { group, new: true }]));
+                wcx.request(WindowRequest::BarActions(vec![BarAction::NameGroup {
+                    group,
+                    mode: crate::dialogs::DialogMode::New,
+                }]));
             }
             DragEnd::Detach { ids, pointer } => {
                 wcx.request(WindowRequest::BarActions(vec![BarAction::Detach { ids, pointer }]))
@@ -141,7 +144,7 @@ pub(super) fn ghost(tabs: &Tabs, p: &'static Palette, window: &Window, cx: &App)
         let el = match g.kind {
             Kind::Pair(left) => {
                 let shown = (tabs.splits().pair_of(tabs.strip().tabs(), left))
-                    .and_then(|(l, r)| [l, r].contains(&tabs.strip().active()).then_some(tabs.strip().active() == r));
+                    .and_then(|pair| Half::of(tabs.strip().active(), pair));
                 paint::pair_handle(g.w, height, shown, true, p)
             }
             Kind::Chip(i) => {

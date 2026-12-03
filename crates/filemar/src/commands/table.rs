@@ -5,11 +5,14 @@
 
 use super::cmd::{Cmd, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_alt, ctrl_shift, key, shift};
 use super::owner::Owner;
+use crate::tabs::Half;
 use filemar_core::settings::Settings;
+use filemar_core::step::Step;
+use filemar_core::zoom::ZoomStep;
 use filemar_fs::compare::CompareMode;
 use filemar_fs::compare::Keep;
 use filemar_fs::listing::GroupBy;
-use filemar_fs::listing::{FolderPlacement, SortKey};
+use filemar_fs::listing::{FolderPlacement, SortDirection, SortKey};
 use filemar_i18n::tr_mark;
 use filemar_ui_base::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_view::view_cmd::{CmdKind, ViewCmdSpec};
@@ -321,10 +324,10 @@ static BEFORE_VIEWS: &[Command] = &[
     sub(Cmd::SelectDuplicates(Keep::Newest), Edit, 4, tr_mark!("cmd.select_duplicates"), tr_mark!("cmd.keep_newest"), true).by(Owner::List),
     sub(Cmd::SelectDuplicates(Keep::ShortestPath), Edit, 4, tr_mark!("cmd.select_duplicates"), tr_mark!("cmd.keep_shortest_path"), true).by(Owner::List),
     sub(Cmd::SelectDuplicates(Keep::OriginalName), Edit, 4, tr_mark!("cmd.select_duplicates"), tr_mark!("cmd.keep_original_name"), true).by(Owner::List),
-    c(Cmd::GoToDifference(true), Edit, 4, tr_mark!("cmd.next_difference"), key(Key::F9), true).by(Owner::List),
-    c(Cmd::GoToDifference(false), Edit, 4, tr_mark!("cmd.previous_difference"), shift(Key::F9), true).by(Owner::List),
-    c(Cmd::CopyDifferences(true), Edit, 4, tr_mark!("cmd.copy_differences_right"), None, true).by(Owner::Compare),
-    c(Cmd::CopyDifferences(false), Edit, 4, tr_mark!("cmd.copy_differences_left"), None, true).by(Owner::Compare),
+    c(Cmd::GoToDifference(Step::Next), Edit, 4, tr_mark!("cmd.next_difference"), key(Key::F9), true).by(Owner::List),
+    c(Cmd::GoToDifference(Step::Previous), Edit, 4, tr_mark!("cmd.previous_difference"), shift(Key::F9), true).by(Owner::List),
+    c(Cmd::CopyDifferences(Half::Right), Edit, 4, tr_mark!("cmd.copy_differences_right"), None, true).by(Owner::Compare),
+    c(Cmd::CopyDifferences(Half::Left), Edit, 4, tr_mark!("cmd.copy_differences_left"), None, true).by(Owner::Compare),
     sub(Cmd::FolderColor(0), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.red"), true).by(Owner::Transfers),
     sub(Cmd::FolderColor(1), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.orange"), true).by(Owner::Transfers),
     sub(Cmd::FolderColor(2), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.yellow"), true).by(Owner::Transfers),
@@ -373,8 +376,8 @@ static AFTER_VIEWS: &[Command] = &[
     part(sub(Cmd::CompareIgnoreHour, View, 2, tr_mark!("cmd.compare"), tr_mark!("cmd.compare_ignore_hour"), true), 2).toggles(setting!(search.compare.ignore_hour)).by(Owner::List),
     part(sub(Cmd::CompareSubfolders, View, 2, tr_mark!("cmd.compare"), tr_mark!("cmd.compare_subfolders"), true), 2).toggles(setting!(search.compare.subfolders)).by(Owner::List),
     part(sub(Cmd::CompareNavigateTogether, View, 2, tr_mark!("cmd.compare"), tr_mark!("cmd.compare_navigate_together"), true), 2).toggles(setting!(search.compare_navigate_together)).by(Owner::List),
-    c(Cmd::Zoom(true), View, 3, tr_mark!("cmd.zoom_in"), ctrl(Key::Plus), true).by(Owner::List),
-    c(Cmd::Zoom(false), View, 3, tr_mark!("cmd.zoom_out"), ctrl(Key::Minus), true).by(Owner::List),
+    c(Cmd::Zoom(ZoomStep::In), View, 3, tr_mark!("cmd.zoom_in"), ctrl(Key::Plus), true).by(Owner::List),
+    c(Cmd::Zoom(ZoomStep::Out), View, 3, tr_mark!("cmd.zoom_out"), ctrl(Key::Minus), true).by(Owner::List),
 ];
 
 /// The table after the views' own commands (which come from the registry, [`COMMANDS`]).
@@ -389,8 +392,8 @@ static AFTER_VIEW_COMMANDS: &[Command] = &[
     sub(Cmd::SortBy(SortKey::Changed), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.date_changed"), true).by(Owner::List),
     sub(Cmd::SortBy(SortKey::Tags), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.tags"), true).by(Owner::List),
     sub(Cmd::SortBy(SortKey::Compare), View, 4, tr_mark!("common.sort_by"), tr_mark!("list.compare_column"), true).by(Owner::List),
-    sub(Cmd::SortDescending(false), View, 4, tr_mark!("common.sort_by"), tr_mark!("cmd.ascending"), true).by(Owner::List),
-    sub(Cmd::SortDescending(true), View, 4, tr_mark!("common.sort_by"), tr_mark!("cmd.descending"), true).by(Owner::List),
+    sub(Cmd::SortDirection(SortDirection::Ascending), View, 4, tr_mark!("common.sort_by"), tr_mark!("cmd.ascending"), true).by(Owner::List),
+    sub(Cmd::SortDirection(SortDirection::Descending), View, 4, tr_mark!("common.sort_by"), tr_mark!("cmd.descending"), true).by(Owner::List),
     sub(Cmd::FolderPlacement(FolderPlacement::First), View, 4, tr_mark!("common.sort_by"), tr_mark!("cmd.folders_first"), true).by(Owner::List),
     sub(Cmd::FolderPlacement(FolderPlacement::Last), View, 4, tr_mark!("common.sort_by"), tr_mark!("cmd.files_first"), true).by(Owner::List),
     sub(Cmd::GroupBy(GroupBy::None), View, 4, tr_mark!("common.group_by"), tr_mark!("cmd.none"), true).by(Owner::List),

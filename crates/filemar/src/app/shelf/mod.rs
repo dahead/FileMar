@@ -40,9 +40,25 @@ pub(super) struct ShelfPart {
     /// Items flying into the shelf, and when the last one landed (the count bumps).
     flights: Vec<fly::Flight>,
     landed: Option<f64>,
-    /// Files that could go on the shelf are being dragged over the window: the drop zone shows.
-    dragging: bool,
+    /// What is dragged over the window; for files that could go on the shelf the drop zone shows.
+    dragging: DragOver,
     zone: Anim,
+}
+
+/// What a drag over the window carries, as the shelf sees it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum DragOver {
+    /// Nothing, or items the shelf cannot take.
+    Nothing,
+    /// Files that could go on the shelf.
+    Takable,
+}
+
+impl DragOver {
+    /// A drag whose items the shelf takes or not (`takes`).
+    pub(super) fn of(takes: bool) -> DragOver {
+        if takes { DragOver::Takable } else { DragOver::Nothing }
+    }
 }
 
 /// The window as its shelf view sees it.
@@ -82,16 +98,17 @@ impl ShelfPart {
             panel: Spot::default(),
             flights: Vec::new(),
             landed: None,
-            dragging: false,
+            dragging: DragOver::Nothing,
             zone: Anim::default(),
         }
     }
 
-    pub(super) fn set_open(&mut self, open: bool, cx: &mut Context<Root>) {
-        if open && !self.open {
+    /// Opens the flyout, or closes it when it is open.
+    fn toggle_flyout(&mut self, cx: &mut Context<Root>) {
+        if !self.open {
             crate::shelf::check(cx);
         }
-        self.open = open;
+        self.open = !self.open;
         self.view.update(cx, |v, cx| {
             v.set_mode(Mode::Flyout);
             cx.notify();
@@ -108,10 +125,10 @@ impl ShelfPart {
         open
     }
 
-    /// A file drag moved over the window (`takes`: the shelf could take its items): the drop zone follows.
-    pub(super) fn drag_moved(&mut self, takes: bool, cx: &mut Context<Root>) {
-        if self.dragging != takes {
-            self.dragging = takes;
+    /// A file drag carrying `over` moved over the window: the drop zone follows.
+    pub(super) fn drag_moved(&mut self, over: DragOver, cx: &mut Context<Root>) {
+        if self.dragging != over {
+            self.dragging = over;
             cx.notify();
         }
     }
@@ -120,8 +137,8 @@ impl ShelfPart {
     /// drop zone, and the flyout closes while the shelf is pinned.
     pub(super) fn sync(&mut self, cx: &mut Context<Root>) {
         crate::shelf::follow_operations(cx);
-        if self.dragging && !cx.has_active_drag() {
-            self.dragging = false;
+        if !cx.has_active_drag() {
+            self.dragging = DragOver::Nothing;
         }
         if pinned(cx) {
             self.open = false;
@@ -181,7 +198,7 @@ impl ShelfPart {
         window: &mut Window,
         cx: &mut Context<Root>,
     ) -> Option<AnyElement> {
-        let show = self.dragging && !pinned(cx);
+        let show = self.dragging == DragOver::Takable && !pinned(cx);
         let now = filemar_ui_base::anim::now();
         let duration = filemar_ui_base::anim::duration(m::MOTION_MOVE, SettingsStore::read(cx));
         self.zone.set(if show { 1.0 } else { 0.0 }, now, duration);
@@ -317,11 +334,12 @@ impl CommandTarget for ShelfPart {
             Cmd::ShelfCopyHere => self.transfer(OpKind::Copy, wcx),
             Cmd::ShelfMoveHere => self.transfer(OpKind::Move, wcx),
             Cmd::ClearShelf => crate::shelf::clear(wcx.cx),
-            Cmd::ShowShelf if pinned(wcx.cx) => set_pinned(false, wcx.cx),
-            Cmd::ShowShelf => self.set_open(!self.open, wcx.cx),
+            // Pinned, the shelf shows as a panel: Show shelf unpins it.
+            Cmd::ShowShelf if pinned(wcx.cx) => toggle_pinned(wcx.cx),
+            Cmd::ShowShelf => self.toggle_flyout(wcx.cx),
             Cmd::PinShelf => {
-                set_pinned(!pinned(wcx.cx), wcx.cx);
-                self.set_open(false, wcx.cx);
+                toggle_pinned(wcx.cx);
+                self.close_flyout(wcx.cx);
             }
             _ => {}
         }
@@ -403,7 +421,9 @@ impl ShelfPart {
         Some(deferred(flyout).with_priority(1).into_any_element())
     }
 }
-fn set_pinned(on: bool, cx: &mut gpui::App) {
+/// Pins the shelf as a panel, or unpins it.
+fn toggle_pinned(cx: &mut gpui::App) {
+    let on = !pinned(cx);
     SettingsStore::change(cx, |s| {
         s.layout.shelf_pinned = on;
     });

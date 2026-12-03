@@ -22,6 +22,13 @@ use std::path::PathBuf;
 /// Entries shown in the history and recent folders menus.
 const MENU_FOLDERS: usize = 15;
 
+/// How a history menu was opened: by a right click, or by holding the button (releasing over an entry chooses it).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum MenuOpened {
+    ByClick,
+    ByHold,
+}
+
 #[derive(Default)]
 pub(super) struct Navigator {
     pub(super) bar: NavBar,
@@ -53,16 +60,22 @@ impl Navigator {
         wcx.request(WindowRequest::Notify);
     }
 
-    /// The back (`true`) or forward button is pressed: held for `metrics::LONG_PRESS`, it opens its history menu
-    /// below the bar at `x` (the release then is no click, and releasing over an entry chooses it).
-    pub(super) fn hold_start(&mut self, back: bool, x: Pixels, window: &mut Window, cx: &mut Context<Root>) {
+    /// The back or forward button is pressed: held for `metrics::LONG_PRESS`, it opens its history menu below the
+    /// bar at `x` (the release then is no click, and releasing over an entry chooses it).
+    pub(super) fn hold_start(
+        &mut self,
+        direction: HistoryDirection,
+        x: Pixels,
+        window: &mut Window,
+        cx: &mut Context<Root>,
+    ) {
         let at = gpui::point(x - gpui::px(8.0), gpui::px(m::TITLE_BAR_HEIGHT + m::NAV_BAR_HEIGHT - 4.0));
         self.bar.start_hold(cx.spawn_in(window, async move |root, cx| {
             cx.background_executor().timer(m::LONG_PRESS).await;
             let _ = root.update_in(cx, |root, window, cx| {
                 root.with_part(navigator::at, window, cx, |n, wcx| {
                     n.bar.hold_fired();
-                    Self::history_menu(back, at, true, wcx);
+                    Self::history_menu(direction, at, MenuOpened::ByHold, wcx);
                 });
             });
         }));
@@ -106,10 +119,8 @@ impl Navigator {
     /// the keyboard.
     pub(super) fn nav_action(action: NavAction, wcx: &mut WinCx<'_, '_>) {
         match action {
-            NavAction::Back => wcx.later(workspace::at, move |w, wcx| w.history_jump(true, 1, wcx)),
-            NavAction::Forward => wcx.later(workspace::at, move |w, wcx| w.history_jump(false, 1, wcx)),
-            NavAction::HistoryJump(back, steps) => {
-                wcx.later(workspace::at, move |w, wcx| w.history_jump(back, steps, wcx))
+            NavAction::History(direction, steps) => {
+                wcx.later(workspace::at, move |w, wcx| w.history_jump(direction, steps, wcx))
             }
             NavAction::Up => {
                 if let Some(pane) = wcx.read.active_pane() {
@@ -133,13 +144,18 @@ impl Navigator {
         root.with_part(navigator::at, window, cx, |_, wcx| Self::nav_action(action, wcx));
     }
 
-    /// The history menu of the back (`true`) or forward button: the nearest folder first; `held`: opened by holding
-    /// the button, so releasing over an entry chooses it.
-    pub(super) fn history_menu(back: bool, at: Point<Pixels>, held: bool, wcx: &mut WinCx<'_, '_>) {
+    /// The history menu of the back or forward button: the nearest folder first; opened by holding the button,
+    /// releasing over an entry chooses it.
+    pub(super) fn history_menu(
+        direction: HistoryDirection,
+        at: Point<Pixels>,
+        opened: MenuOpened,
+        wcx: &mut WinCx<'_, '_>,
+    ) {
         let history = wcx.read.tabs().strip().active_tab().history();
         let weak = wcx.cx.weak_entity();
         let entries: Vec<MenuEntry> = history
-            .nearest(if back { HistoryDirection::Back } else { HistoryDirection::Forward })
+            .nearest(direction)
             .take(MENU_FOLDERS)
             .enumerate()
             .map(|(k, path)| {
@@ -147,7 +163,7 @@ impl Navigator {
                 let label = filemar_ui_base::format::folder_title(path).into_owned();
                 MenuEntry::item(label, move |window, cx| {
                     let _ =
-                        weak.update(cx, |root, cx| Self::act(root, NavAction::HistoryJump(back, k + 1), window, cx));
+                        weak.update(cx, |root, cx| Self::act(root, NavAction::History(direction, k + 1), window, cx));
                 })
                 .shortcut(Some(path.to_string_lossy().into_owned()))
             })
@@ -156,7 +172,7 @@ impl Navigator {
             return;
         }
         wcx.request(WindowRequest::Menu(MenuRequest::Entries(entries, at, None)));
-        if held {
+        if opened == MenuOpened::ByHold {
             wcx.request(WindowRequest::Menu(MenuRequest::ChooseOnRelease));
         }
     }
@@ -170,9 +186,8 @@ impl Navigator {
 impl CommandTarget for Navigator {
     fn run(&mut self, cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
         match cmd {
-            Cmd::Back | Cmd::Forward => {
-                wcx.later(workspace::at, move |w, wcx| w.history_jump(cmd == Cmd::Back, 1, wcx))
-            }
+            Cmd::Back => wcx.later(workspace::at, |w, wcx| w.history_jump(HistoryDirection::Back, 1, wcx)),
+            Cmd::Forward => wcx.later(workspace::at, |w, wcx| w.history_jump(HistoryDirection::Forward, 1, wcx)),
             Cmd::ParentFolder => {
                 if let Some(pane) = wcx.read.active_pane() {
                     pane.update(wcx.cx, |p, cx| p.go_up(cx));

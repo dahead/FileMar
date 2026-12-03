@@ -12,6 +12,7 @@ use crate::widgets::menu::MenuEntry;
 use filemar_core::copy_path::PathFormat;
 use filemar_core::folder_view::Look;
 use filemar_core::settings::{Column, ModeId};
+use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::{GroupBy, SortOrder};
 use filemar_i18n::t;
 use filemar_view::item_targets::{ItemOp, Targets};
@@ -60,7 +61,7 @@ impl ShownList<'_> {
     ask!(target_paths_as(format: PathFormat) -> String);
     ask!(selected_folder_paths() -> Vec<PathBuf>);
     ask!(can_open_location() -> bool);
-    ask!(can_zoom(larger: bool) -> bool);
+    ask!(can_zoom(step: ZoomStep) -> bool);
     ask!(context_anchor() -> Option<Point<Pixels>>);
     ask!(holds_pointer() -> bool);
     ask!(status_text() -> StatusText);
@@ -95,7 +96,7 @@ impl ListPane {
     forward!(set_group_by(by: GroupBy));
     forward!(sort_by_user(sort: SortOrder));
     forward!(size_columns_to_fit());
-    forward!(zoom(larger: bool));
+    forward!(zoom(step: ZoomStep));
     forward!(view_command(cmd: ViewCmd) -> bool);
     forward!(run_view_op(op: ItemOp, targets: &Targets) -> bool);
     forward!(focus_find(scope: Scope));

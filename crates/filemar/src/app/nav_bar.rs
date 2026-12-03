@@ -4,7 +4,7 @@
 
 use super::Root;
 use super::navigator;
-use super::navigator::Navigator;
+use super::navigator::{MenuOpened, Navigator};
 use super::part::{MenuRequest, WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
@@ -12,6 +12,7 @@ use crate::glyphs::{self, Glyph};
 use crate::nav::crumbs::{CRUMB_PAD, OVERFLOW_WIDTH};
 use crate::nav::{NavAction, tooltip};
 use crate::widgets::{Tooltip, menu::MenuEntry};
+use filemar_core::navigation::HistoryDirection;
 use filemar_core::settings::AddressBar;
 use filemar_i18n::t;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
@@ -60,16 +61,10 @@ impl Navigator {
         let can_up = folder.parent(true).is_some();
         // In a split view: which half has the focus; a click focuses the other one.
         let cx = &mut *wcx.cx;
-        let half = tabs.splits().pair_of(tabs.strip().tabs(), tabs.strip().active()).map(|_| {
+        let half = tabs.splits().half_of(tabs.strip().tabs(), tabs.strip().active()).map(|focused| {
             let tip =
                 crate::nav::tooltip(crate::commands::Command::get(Cmd::FocusOtherHalf).text(), Cmd::FocusOtherHalf, cx);
-            let icon = crate::tabs::paint::pair_handle(
-                m::NAV_BUTTON,
-                m::NAV_BUTTON,
-                Some(tabs.splits().is_right(tabs.strip().tabs(), tabs.strip().active())),
-                true,
-                p,
-            );
+            let icon = crate::tabs::paint::pair_handle(m::NAV_BUTTON, m::NAV_BUTTON, Some(focused), true, p);
             button_frame("nav_half", true, p)
                 .tooltip(Tooltip::text(tip))
                 .on_click(cx.listener(|root, _, window, cx| root.run_command(Cmd::FocusOtherHalf, window, cx)))
@@ -82,10 +77,9 @@ impl Navigator {
         let cx = &mut *wcx.cx;
         let nav_button =
             |id: &'static str, g: Glyph, enabled: bool, tip: String, action: NavAction, cx: &mut Context<Root>| {
-                // Back (`Some(true)`) and forward have a history menu: right click, or hold the button like a browser.
+                // Back and forward have a history menu: right click, or hold the button like a browser.
                 let history = match action {
-                    NavAction::Back => Some(true),
-                    NavAction::Forward => Some(false),
+                    NavAction::History(direction, _) => Some(direction),
                     _ => None,
                 };
                 icon_button(id, g, enabled, p)
@@ -97,22 +91,22 @@ impl Navigator {
                             }
                         }))
                     })
-                    .when_some(history.filter(|_| enabled), |d, back| {
+                    .when_some(history.filter(|_| enabled), |d, direction| {
                         d.on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |root, e: &MouseDownEvent, window, cx| {
-                                root.navigator.hold_start(back, e.position.x, window, cx)
+                                root.navigator.hold_start(direction, e.position.x, window, cx)
                             }),
                         )
                         .on_mouse_up(MouseButton::Left, cx.listener(|root, _, _, _| root.navigator.hold_end()))
                         .on_mouse_up_out(MouseButton::Left, cx.listener(|root, _, _, _| root.navigator.hold_end()))
                     })
-                    .when_some(history, |d, back| {
+                    .when_some(history, |d, direction| {
                         d.on_mouse_down(
                             MouseButton::Right,
                             cx.listener(move |root, e: &MouseDownEvent, window, cx| {
                                 root.with_part(navigator::at, window, cx, |_, wcx| {
-                                    Navigator::history_menu(back, e.position, false, wcx)
+                                    Navigator::history_menu(direction, e.position, MenuOpened::ByClick, wcx)
                                 })
                             }),
                         )
@@ -133,7 +127,7 @@ impl Navigator {
                 Glyph::Back,
                 can_back,
                 tooltip(t("common.back"), Cmd::Back, cx),
-                NavAction::Back,
+                NavAction::History(HistoryDirection::Back, 1),
                 cx,
             ))
             .child(nav_button(
@@ -141,7 +135,7 @@ impl Navigator {
                 Glyph::Forward,
                 can_forward,
                 tooltip(t("common.forward"), Cmd::Forward, cx),
-                NavAction::Forward,
+                NavAction::History(HistoryDirection::Forward, 1),
                 cx,
             ))
             .child(nav_button(

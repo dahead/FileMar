@@ -13,6 +13,7 @@ use super::workspace::{self, Workspace};
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::list::{FileList, ListPane, ListingStamp};
+use crate::tabs::Half;
 use filemar_fs::compare::{CompareOptions, Comparison};
 use filemar_fs::control::Control;
 use filemar_fs::transfer::OpKind;
@@ -220,15 +221,15 @@ impl CompareSession {
         Some((list_of(read, left)?, list_of(read, right)?))
     }
 
-    /// Copies what differs (only here, newer, different; folders only here as a whole) from one list into the
-    /// other's folder – `to_right` from the left half into the right one. A normal copy: progress, the conflicts
-    /// (the files that are older or different over there) asked, undo.
-    fn copy_differences(&mut self, to_right: bool, wcx: &mut WinCx<'_, '_>) {
-        if self.enabled(Cmd::CopyDifferences(to_right), wcx.read, wcx.cx) != Some(true) {
+    /// Copies what differs (only here, newer, different; folders only here as a whole) from the other list into
+    /// the folder of half `to`'s list. A normal copy: progress, the conflicts (the files that are older or different
+    /// over there) asked, undo.
+    fn copy_differences(&mut self, to: Half, wcx: &mut WinCx<'_, '_>) {
+        if self.enabled(Cmd::CopyDifferences(to), wcx.read, wcx.cx) != Some(true) {
             return;
         }
-        let Some((left, right)) = self.compared_lists(wcx.read) else { return };
-        let (from, to) = if to_right { (left, right) } else { (right, left) };
+        let Some(lists) = self.compared_lists(wcx.read) else { return };
+        let (to, from) = to.split(lists);
         let Some(target) = to.read(wcx.cx).plain_folder().map(|f| f.to_path_buf()) else { return };
         let (paths, read_only) = {
             let from = from.read(wcx.cx);
@@ -237,10 +238,9 @@ impl CompareSession {
         wcx.later(file_ops::at, move |t, wcx| t.transfer_paths_to(OpKind::Copy, paths, read_only, target, wcx));
     }
 
-    /// Navigate together: the left half (with `second` the right one) went from `from` to `to`; while comparing,
-    /// the other half opens its subfolder of the same name, or its parent when both went up. Its own
-    /// navigation event is not followed back.
-    pub(super) fn follow(&mut self, second: bool, from: &Path, to: &Path, read: WinRead<'_>, cx: &mut Context<Root>) {
+    /// Navigate together: half `moved` went from `from` to `to`; while comparing, the other half opens its subfolder
+    /// of the same name, or its parent when both went up. Its own navigation event is not followed back.
+    pub(super) fn follow(&mut self, moved: Half, from: &Path, to: &Path, read: WinRead<'_>, cx: &mut Context<Root>) {
         if self.echo.as_deref() == Some(to) {
             self.echo = None;
             return;
@@ -248,10 +248,10 @@ impl CompareSession {
         if !SettingsStore::read(cx).search.compare_navigate_together {
             return;
         }
-        let (Some((left, right)), Some((left_id, right_id))) = (self.compared_lists(read), shown_pair(read)) else {
+        let (Some(lists), Some(ids)) = (self.compared_lists(read), shown_pair(read)) else {
             return;
         };
-        let (other, other_id) = if second { (left, left_id) } else { (right, right_id) };
+        let ((_, other), (_, other_id)) = (moved.split(lists), moved.split(ids));
         let case = filemar_platform::current().path_case();
         let same = |a: &Path, b: &Path| case.same_path(a, b);
         let target = {
@@ -303,7 +303,7 @@ impl CommandTarget for CompareSession {
     fn run(&mut self, cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
         match cmd {
             Cmd::CompareLists => self.toggle(wcx),
-            Cmd::CopyDifferences(to_right) => self.copy_differences(to_right, wcx),
+            Cmd::CopyDifferences(to) => self.copy_differences(to, wcx),
             Cmd::CompareFiles => self.compare_files(wcx),
             Cmd::ReplaceWithHardLinks => self.replace_with_hard_links(wcx),
             _ => {}
@@ -313,8 +313,8 @@ impl CommandTarget for CompareSession {
     /// Copy differences → / ←: enabled while comparing, the source has differences and the target takes files;
     /// comparing files and hard links read the active list.
     fn enabled(&self, cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
-        let to_right = match cmd {
-            Cmd::CopyDifferences(to_right) => to_right,
+        let to = match cmd {
+            Cmd::CopyDifferences(to) => to,
             // Files only: folders and server items gray it out.
             Cmd::CompareFiles => return read.active_list().map(|l| l.read(cx).can_compare_files()),
             Cmd::ReplaceWithHardLinks => {
@@ -322,8 +322,8 @@ impl CommandTarget for CompareSession {
             }
             _ => return None,
         };
-        let Some((left, right)) = self.compared_lists(read) else { return Some(false) };
-        let (from, to) = if to_right { (left, right) } else { (right, left) };
+        let Some(lists) = self.compared_lists(read) else { return Some(false) };
+        let (to, from) = to.split(lists);
         let differs = from.read(cx).compare_totals().is_some_and(|c| c.only_here + c.newer + c.different > 0);
         let to = to.read(cx);
         Some(differs && to.plain_folder().is_some() && to.place_kind().takes_items())

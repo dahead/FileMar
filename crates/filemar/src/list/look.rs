@@ -294,16 +294,14 @@ impl FileList {
         self.set_sort(sort, cx);
     }
 
-    /// One zoom step of the current view (`true` = larger icons and rows). In the landscape the camera moves
+    /// One zoom step of the current view (larger or smaller icons and rows). In the landscape the camera moves
     /// forward or back instead; the timeline scales its lane and cards, the metro map zooms around its middle.
-    pub(in crate::list) fn zoom(&mut self, views: &mut ViewStates, larger: bool, cx: &mut Context<Self>) {
-        if self.with_view(views, cx, |v, vcx, cx| v.zoom(vcx, larger, cx)) {
+    pub(in crate::list) fn zoom(&mut self, views: &mut ViewStates, step: ZoomStep, cx: &mut Context<Self>) {
+        if self.with_view(views, cx, |v, vcx, cx| v.zoom(vcx, step == ZoomStep::In, cx)) {
             return;
         }
         let mode = self.core.mode();
-        let Some(size) =
-            filemar_core::zoom::step(mode, self.classic_look().zoom, if larger { ZoomStep::In } else { ZoomStep::Out })
-        else {
+        let Some(size) = filemar_core::zoom::step(mode, self.classic_look().zoom, step) else {
             return;
         };
         self.edit_look(views, cx, |l| {
@@ -314,16 +312,11 @@ impl FileList {
 
     /// Whether [`FileList::zoom`] in that direction changes anything: not at the end of the range, not in views
     /// without zoom (treemap, sunburst, first person, platformer, calendar, library).
-    pub(in crate::list) fn can_zoom(&self, views: &ViewStates, larger: bool) -> bool {
-        if let Some(can) = self.read_view(views, |v, vcx| v.can_zoom(vcx, larger)) {
+    pub(in crate::list) fn can_zoom(&self, views: &ViewStates, step: ZoomStep) -> bool {
+        if let Some(can) = self.read_view(views, |v, vcx| v.can_zoom(vcx, step == ZoomStep::In)) {
             return can;
         }
-        filemar_core::zoom::step(
-            self.core.mode(),
-            self.classic_look().zoom,
-            if larger { ZoomStep::In } else { ZoomStep::Out },
-        )
-        .is_some()
+        filemar_core::zoom::step(self.core.mode(), self.classic_look().zoom, step).is_some()
     }
 
     /// The icon size of the current view.

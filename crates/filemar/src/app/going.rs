@@ -62,13 +62,12 @@ impl Workspace {
         }
     }
 
-    /// `steps` steps back (`true`) or forward in the active tab's history.
-    pub(super) fn history_jump(&mut self, back: bool, steps: usize, wcx: &mut WinCx<'_, '_>) {
+    /// `steps` steps back or forward in the active tab's history.
+    pub(super) fn history_jump(&mut self, direction: HistoryDirection, steps: usize, wcx: &mut WinCx<'_, '_>) {
         let tab = self.tabs.strip_mut().active_tab_mut();
         let mut current = tab.path().to_path_buf();
         let mut target = None;
         for _ in 0..steps.max(1) {
-            let direction = if back { HistoryDirection::Back } else { HistoryDirection::Forward };
             let next = tab.history_mut().go(direction, &current);
             let Some(next) = next else { break };
             current = next.clone();

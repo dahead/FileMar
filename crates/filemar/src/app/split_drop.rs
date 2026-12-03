@@ -5,6 +5,7 @@
 
 use super::part::WinCx;
 use super::window_ops::TabMoves;
+use crate::tabs::Half;
 
 impl TabMoves<'_> {
     /// Follows a tab drag outside the bar: which edge of the list area it would pair on.
@@ -13,9 +14,9 @@ impl TabMoves<'_> {
         self.split.set_edge(edge, wcx.cx);
     }
 
-    /// `Some(true)`: the dragged tab is over the right edge of the list area, `Some(false)`: over the left one; only for
-    /// a single tab dragged out of the bar that was not the tab shown before.
-    fn edge_target(&self) -> Option<bool> {
+    /// The half of the list area whose edge the dragged tab is over; only for a single tab dragged out of the bar
+    /// that was not the tab shown before.
+    fn edge_target(&self) -> Option<Half> {
         let drag = self.tabs.bar().drag().filter(|d| d.detached() && d.group().is_none() && d.ids().len() == 1)?;
         let target = drag.shown_before().filter(|&t| t != drag.ids()[0])?;
         self.tabs.strip().position_of(target)?;
@@ -25,13 +26,13 @@ impl TabMoves<'_> {
     /// Releases a tab drag over an edge of the list area: the dragged tab and the tab shown before become a split view,
     /// the dragged one in the half it was dropped on, focused. Returns whether it did.
     pub(super) fn edge_release(&mut self, wcx: &mut WinCx<'_, '_>) -> bool {
-        let Some(right) = self.split.take_edge() else { return false };
+        let Some(half) = self.split.take_edge() else { return false };
         let Some(drag) = self.tabs.bar_mut().take_drag() else { return false };
         let (Some(target), Some(&id)) = (drag.shown_before(), drag.ids().first()) else { return false };
         let (Some(a), Some(b)) = (self.tabs.strip().position_of(target), self.tabs.strip().position_of(id)) else {
             return false;
         };
-        if self.tabs.pair_with(a, b, !right).is_some()
+        if self.tabs.pair_with(a, b, half).is_some()
             && let Some(i) = self.tabs.strip().position_of(id)
         {
             self.tabs.strip_mut().activate(i);

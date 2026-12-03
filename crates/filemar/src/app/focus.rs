@@ -12,7 +12,8 @@ use super::search_ui::SearchUi;
 use super::terminal_actions::Shells;
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
-use crate::tabs::Tabs;
+use crate::tabs::{Half, Tabs};
+use filemar_core::step::Step;
 use gpui::{Context, Window};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -28,14 +29,16 @@ enum Pane {
 const ORDER: [Pane; 6] = [Pane::Address, Pane::Filter, Pane::Sidebar, Pane::List, Pane::Second, Pane::Shell];
 
 impl Root {
-    /// Moves the keyboard focus to the next (`forward`) or previous shown pane.
-    pub(super) fn cycle_focus(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+    /// Moves the keyboard focus to the next or previous shown pane.
+    pub(super) fn cycle_focus(&mut self, step: Step, window: &mut Window, cx: &mut Context<Self>) {
         let current =
             current_pane(&self.navigator, self.actions.search(), self.panes.pane(), &self.workspace.tabs, window, cx);
         let at = ORDER.iter().position(|p| *p == current).unwrap_or(3);
         let n = ORDER.len();
-        let next = (1..n)
-            .map(|step| ORDER[if forward { (at + step) % n } else { (at + n - step) % n }])
+        let next = std::iter::successors(Some(at), |&i| Some(step.wrapping(i, n)))
+            .skip(1)
+            .take(n - 1)
+            .map(|i| ORDER[i])
             .find(|p| pane_available(&self.workspace.tabs, self.bars.frame().tab_only(), *p, cx));
         let Some(next) = next else { return };
         // Leave the current pane: no text field, shell or sidebar keeps the keyboard.
@@ -94,7 +97,7 @@ fn current_pane(
         Pane::Sidebar
     } else if Shells::focused_terminal(tabs, window, cx).is_some() {
         Pane::Shell
-    } else if tabs.splits().is_right(tabs.strip().tabs(), tabs.strip().active()) {
+    } else if tabs.splits().half_of(tabs.strip().tabs(), tabs.strip().active()) == Some(Half::Right) {
         Pane::Second
     } else {
         Pane::List

@@ -2,12 +2,16 @@
 //! keyboard – and the context menus themselves. What needs the window (closing it, other windows, dialogs) comes
 //! back as a [`BarAction`].
 
-use super::Tabs;
+use super::GroupTarget;
+use super::tab::PinState;
+use super::{Half, Tabs};
 use crate::commands::Cmd;
+use crate::dialogs::DialogMode;
 use crate::widgets::menu::MenuEntry;
 use crate::window_ref::WindowRef;
 use filemar_core::folder_colors::{PALETTE, Rgb};
 use filemar_core::session::GroupId;
+use filemar_core::step::Step;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use gpui::{App, Point, Rgba, Window};
@@ -24,8 +28,8 @@ pub(crate) enum TabCmd {
     CloseOthers(TabId),
     CloseRight(TabId),
     Duplicate(TabId),
-    /// Pin (`true`) or unpin tab `TabId`.
-    Pin(TabId, bool),
+    /// Pin or unpin tab `TabId`.
+    Pin(TabId, PinState),
     Refresh(TabId),
     /// New tab showing the active tab's folder in the default view; the address bar gets the focus.
     NewTab,
@@ -46,12 +50,12 @@ pub(crate) enum TabCmd {
     MoveGroupToNewWindow(GroupId),
     /// Move group `0` to the window with session id `1`.
     MoveGroupToWindow(GroupId, WindowRef),
-    /// Move group `GroupId` before the previous group (`true`) or after the next one (settings page).
-    ReorderGroup(GroupId, bool),
+    /// Move group `GroupId` before the previous group or after the next one (settings page).
+    ReorderGroup(GroupId, Step),
     /// A new group without tabs at the end of the bar.
     NewGroup,
-    /// Move group `GroupId` past its right (`true`) or left neighbor.
-    MoveGroup(GroupId, bool),
+    /// Move group `GroupId` past its right (next) or left (previous) neighbor.
+    MoveGroup(GroupId, Step),
     /// Split tab `TabId`: a new half in its folder opens right of it.
     Split(TabId),
     /// Pair tab `0` with tab `1` (it moves right of tab `0`).
@@ -60,9 +64,8 @@ pub(crate) enum TabCmd {
     Separate(TabId),
     /// Folder color of tab `TabId`'s folder (`None` removes it).
     FolderColor(TabId, Option<Rgb>),
-    /// Open these folders as new tabs in the background in group `Some(id)`, or in a new group whose name is asked
-    /// for (folder context menus).
-    OpenInGroup(Vec<std::path::PathBuf>, Option<GroupId>),
+    /// Open these folders as new tabs in the background in a group (folder context menus).
+    OpenInGroup(Vec<std::path::PathBuf>, GroupTarget),
 }
 
 /// What the tab bar asks of its window.
@@ -82,8 +85,8 @@ pub(crate) enum BarAction {
     ConfirmClose(Vec<u64>, Option<GroupId>),
     /// Tabs dragged out of the bar and released at `pointer` (window coordinates).
     Detach { ids: Vec<u64>, pointer: Point<f32> },
-    /// Ask for a group's name and color (`new`: it was just created).
-    NameGroup { group: GroupId, new: bool },
+    /// Ask for a group's name and color (new: it was just created).
+    NameGroup { group: GroupId, mode: DialogMode },
     /// Folder color of a tab's folder (the tab shows it).
     FolderColor { path: std::path::PathBuf, color: Option<Rgb> },
     /// Every tab was dragged out: the window joins the one under the pointer.
@@ -128,9 +131,9 @@ pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
             *tabs.strip_mut().tab_mut(new).history_mut() = history;
             tabs.strip_mut().tab_mut(new).saved_mut().look = look;
         }
-        TabCmd::Pin(id, pinned) => {
+        TabCmd::Pin(id, pin) => {
             if let Some(i) = at(tabs, id) {
-                tabs.set_pinned(i, pinned);
+                tabs.set_pin(i, pin);
             }
         }
         TabCmd::Refresh(id) => {
@@ -158,7 +161,7 @@ pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         }
         TabCmd::AddToNewGroup(id) => {
             if let Some(group) = at(tabs, id).and_then(|i| tabs.grouping().add_to_new_group(i)) {
-                out.push(BarAction::NameGroup { group, new: true });
+                out.push(BarAction::NameGroup { group, mode: DialogMode::New });
             }
         }
         TabCmd::AddToGroup(id, g) => {
@@ -179,7 +182,7 @@ pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         }
         TabCmd::SplitWith(id, other) => {
             if let (Some(a), Some(b)) = (at(tabs, id), at(tabs, other)) {
-                tabs.pair_with(a, b, false);
+                tabs.pair_with(a, b, Half::Right);
             }
         }
         TabCmd::Separate(id) => {
@@ -188,8 +191,8 @@ pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
             }
         }
         TabCmd::ToggleGroup(g) => tabs.grouping().toggle_collapsed(&g),
-        TabCmd::StartRename(g) => out.push(BarAction::NameGroup { group: g, new: false }),
-        TabCmd::MoveGroup(g, right) => tabs.grouping().move_group(&g, right),
+        TabCmd::StartRename(g) => out.push(BarAction::NameGroup { group: g, mode: DialogMode::Edit }),
+        TabCmd::MoveGroup(g, step) => tabs.grouping().move_group(&g, step),
         TabCmd::FolderColor(id, color) => {
             if let Some(i) = at(tabs, id) {
                 out.push(BarAction::FolderColor { path: tabs.strip().tabs()[i].path().to_path_buf(), color });
@@ -223,16 +226,15 @@ pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
                 out.push(BarAction::MoveToWindow { ids, window });
             }
         }
-        TabCmd::ReorderGroup(g, up) => tabs.grouping().reorder_group(&g, up),
+        TabCmd::ReorderGroup(g, step) => tabs.grouping().reorder_group(&g, step),
         TabCmd::NewGroup => {
             tabs.grouping().new_empty_group();
         }
-        TabCmd::OpenInGroup(paths, group) => {
-            let new = group.is_none();
-            if let Some(group) = tabs.grouping().open_in_group(&paths, group.as_ref())
-                && new
+        TabCmd::OpenInGroup(paths, target) => {
+            if let Some(group) = tabs.grouping().open_in_group(&paths, &target)
+                && let GroupTarget::New = target
             {
-                out.push(BarAction::NameGroup { group, new: true });
+                out.push(BarAction::NameGroup { group, mode: DialogMode::New });
             }
         }
     }
@@ -282,17 +284,20 @@ fn item_with(send: &Send, label: &'static str, keys: Option<String>, enabled: bo
 /// Context menu of tab `i`.
 pub(crate) fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send, cx: &App) -> Vec<MenuEntry> {
     let n = tabs.strip().tabs().len();
-    let (id, pinned) = (tabs.strip().tabs()[i].id(), tabs.strip().tabs()[i].pinned());
+    let (id, pin) = (tabs.strip().tabs()[i].id(), tabs.strip().tabs()[i].pin());
     let mut entries = vec![
         item(send, tr_mark!("common.new_tab"), Some(Cmd::NewTab), true, TabCmd::NewTab, cx),
         item(send, tr_mark!("common.duplicate_tab"), None, true, TabCmd::Duplicate(id), cx),
         item(send, tr_mark!("common.refresh"), Some(Cmd::Refresh), true, TabCmd::Refresh(id), cx),
         item(
             send,
-            if pinned { tr_mark!("tabs.unpin_tab") } else { tr_mark!("common.pin_tab") },
+            match pin {
+                PinState::Pinned => tr_mark!("tabs.unpin_tab"),
+                PinState::Unpinned => tr_mark!("common.pin_tab"),
+            },
             Some(Cmd::PinTab),
             true,
-            TabCmd::Pin(id, !pinned),
+            TabCmd::Pin(id, pin.toggled()),
             cx,
         ),
         folder_color_menu(id, send, cx),
@@ -417,7 +422,7 @@ pub(crate) fn group_menu(tabs: &Tabs, id: &GroupId, others: &OtherWindows, send:
             tr_mark!("tabs.move_group_left"),
             None,
             start > tabs.strip().pinned_count(),
-            TabCmd::MoveGroup(gid(), false),
+            TabCmd::MoveGroup(gid(), Step::Previous),
             cx,
         ),
         item(
@@ -425,7 +430,7 @@ pub(crate) fn group_menu(tabs: &Tabs, id: &GroupId, others: &OtherWindows, send:
             tr_mark!("tabs.move_group_right"),
             None,
             end < tabs.strip().tabs().len(),
-            TabCmd::MoveGroup(gid(), true),
+            TabCmd::MoveGroup(gid(), Step::Next),
             cx,
         ),
         MenuEntry::Separator,
@@ -462,7 +467,7 @@ pub(crate) fn folder_tabs_menu(
 ) -> MenuEntry {
     let groups: Vec<MenuEntry> = (tabs.places().group_order().iter().filter_map(|id| tabs.strip().groups().get(id)))
         .map(|g| {
-            let cmd = TabCmd::OpenInGroup(paths.to_vec(), Some(g.id.clone()));
+            let cmd = TabCmd::OpenInGroup(paths.to_vec(), GroupTarget::Existing(g.id.clone()));
             let send = send.clone();
             MenuEntry::item(group_label(&g.name), move |window, cx| send(cmd.clone(), window, cx))
                 .dot(rgb(g.color))

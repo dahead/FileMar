@@ -11,10 +11,10 @@ use super::workspace;
 use super::workspace::Workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::glyphs::{self, Glyph};
-use crate::tabs::Tabs;
 use crate::tabs::drag::Pending;
 use crate::tabs::geometry::{Item, Kind, Strip};
 use crate::tabs::menu::{OtherWindows, Send, TabCmd, group_label};
+use crate::tabs::{Half, Tabs};
 use crate::tabs::{list_menu, paint};
 use crate::widgets::Tooltip;
 use crate::widgets::menu::MenuEntry;
@@ -210,7 +210,7 @@ fn pair_element(
     let key = item.key;
     let dragging = tabs.bar().drag().is_some();
     let hovered = !dragging && tabs.bar().hovered() == Some(key);
-    let shown = [left, right].contains(&tabs.strip().active()).then_some(tabs.strip().active() == right);
+    let shown = Half::of(tabs.strip().active(), (left, right));
     let grab_x = item.x;
     let width = tabs.bar().tabs_width(tabs.strip(), tabs.splits(), &[left_id, right_id]);
     let tip = crate::commands::Command::get(crate::commands::Cmd::SplitView).text();
@@ -323,7 +323,7 @@ fn tab_element(
             }))
     });
     let grab_x = item.x;
-    let width = tabs.bar().tab_width(tab.pinned());
+    let width = tabs.bar().tab_width(tab.pin());
     let mut el = body
         .id(("tab", id))
         .on_hover(cx.listener(move |root, over: &bool, window, cx| hover(root, id, *over, window, cx)))

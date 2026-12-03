@@ -4,6 +4,7 @@ use super::choices::{self, Choices, DateMode};
 use super::folder_check::FolderCheck;
 use super::inputs::Inputs;
 use crate::app_state::settings_store::SettingsStore;
+use crate::dialogs::DialogMode;
 use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
@@ -24,7 +25,7 @@ pub(crate) enum SavedSearchEvent {
 pub(crate) struct SavedSearchDialog {
     /// The search being edited (its id stays), or a new one's id.
     id: String,
-    editing: bool,
+    mode: DialogMode,
     /// The other saved searches (names are not taken twice; the suggested name avoids theirs).
     others: Vec<SavedSearch>,
     inputs: Inputs,
@@ -44,8 +45,8 @@ impl Focusable for SavedSearchDialog {
 }
 
 impl SavedSearchDialog {
-    /// Filled with `search`; `editing` says whether it is stored already (title and Save's text follow).
-    pub(crate) fn new(search: SavedSearch, editing: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// Filled with `search`; `mode` says whether it is stored already (title and Save's text follow).
+    pub(crate) fn new(search: SavedSearch, mode: DialogMode, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let field = |text: &str, placeholder: &str, window: &mut Window, cx: &mut Context<Self>| {
             let placeholder = placeholder.to_owned();
             let input = cx.new(|cx| TextInput::new(window, cx).with_placeholder(placeholder));
@@ -87,7 +88,7 @@ impl SavedSearchDialog {
         let to = field(to, "2026-12-31", window, cx);
         let mut this = Self {
             id: if search.id.is_empty() { filemar_fs::ids::new_id() } else { search.id.clone() },
-            editing,
+            mode,
             others,
             inputs: Inputs { name, folder, name_pattern, extensions, content, min_size, max_size, count, from, to },
             choices: Choices {
@@ -106,9 +107,9 @@ impl SavedSearchDialog {
         this
     }
 
-    /// Stored already (title and Save's text follow).
-    pub(super) fn editing(&self) -> bool {
-        self.editing
+    /// Whether the search is stored already (title and Save's text follow).
+    pub(super) fn mode(&self) -> DialogMode {
+        self.mode
     }
 
     pub(super) fn inputs(&self) -> &Inputs {

@@ -4,6 +4,7 @@
 
 use super::compare_marks::CompareShow;
 use crate::list::{Effects, FileList};
+use filemar_core::step::Step;
 use filemar_fs::compare::{CompareCounts, CompareMark};
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_view::core::ListingStamp;
@@ -61,14 +62,14 @@ impl FileList {
         self.marks().is_some()
     }
 
-    /// Selects the next (`forward`) or previous shown item that differs from the other list, counted from the cursor
-    /// (from the start or end without one), and scrolls it into view; says so in the status bar when there is none.
-    pub(crate) fn go_to_difference(&mut self, forward: bool, cx: &mut gpui::Context<Self>) {
+    /// Selects the next or previous shown item that differs from the other list, counted from the cursor (from the
+    /// start or end without one), and scrolls it into view; says so in the status bar when there is none.
+    pub(crate) fn go_to_difference(&mut self, step: Step, cx: &mut gpui::Context<Self>) {
         if !self.is_comparing() {
             return;
         }
         let (core, now) = (&self.core, self.core.content().index_stamp());
-        let found = self.annotations.compare().next_difference(now, core.shown().view(), core.sel().cursor(), forward);
+        let found = self.annotations.compare().next_difference(now, core.shown().view(), core.sel().cursor(), step);
         match found {
             Some(item) => {
                 self.core.sel_mut().select_only(item);

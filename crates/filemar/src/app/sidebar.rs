@@ -135,8 +135,8 @@ impl NavPane {
             .border_color(p.divider)
             .text_size(px(m::FONT_BODY * zoom))
             .child(list)
-            .child(crate::widgets::wheel_zoom::ctrl_wheel(move |larger, _, cx| {
-                let _ = root.update(cx, |_, cx| NavPane::zoom(larger, cx));
+            .child(crate::widgets::wheel_zoom::ctrl_wheel(move |step, _, cx| {
+                let _ = root.update(cx, |_, cx| NavPane::zoom(step, cx));
             }))
             .child(splitter)
             .into_any_element()

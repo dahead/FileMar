@@ -2,8 +2,8 @@
 //! chips with the continuous group line, and the bar's round buttons. Positions come from the layout
 //! ([`super::bar_layout`]); the window adds the interaction.
 
-use super::Tab;
 use super::group::Group;
+use super::{Half, Tab};
 use crate::glyphs::{self, Glyph};
 use filemar_core::folder_colors::Rgb;
 use filemar_core::settings::Settings;
@@ -139,10 +139,13 @@ pub(crate) fn pair_container(w: f32, h: f32, p: &Palette) -> Div {
 }
 
 /// The handle of a split view in a slot `w` wide and `h` high: two panes side by side, the focused one filled when
-/// the pair is shown (`focused_right`).
-pub(crate) fn pair_handle(w: f32, h: f32, focused_right: Option<bool>, hovered: bool, p: &Palette) -> Div {
+/// the pair is shown (`focused`).
+pub(crate) fn pair_handle(w: f32, h: f32, focused: Option<Half>, hovered: bool, p: &Palette) -> Div {
     let color = if hovered { p.text } else { p.text_secondary };
-    let fill = focused_right.map(|right| if right { 1.0 } else { -1.0 });
+    let fill = focused.map(|half| match half {
+        Half::Left => -1.0,
+        Half::Right => 1.0,
+    });
     let icon = crate::widgets::pen::icon(m::ICON_SMALL, color, move |pen| {
         pen.rect(0.0, 0.0, 14.0, 11.0);
         pen.line((0.0, -5.5), (0.0, 5.5));

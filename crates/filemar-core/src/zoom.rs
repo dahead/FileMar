@@ -5,7 +5,7 @@
 use crate::kinds::ModeId;
 
 /// Which way a zoom step goes: larger (in) or smaller (out).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ZoomStep {
     In,
     Out,

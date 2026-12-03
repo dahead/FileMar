@@ -12,6 +12,7 @@ use super::window_link;
 use super::window_link::WindowLink;
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
+use crate::dialogs::DialogMode;
 use crate::tabs::group_name::{GroupName, GroupNameEvent};
 use crate::tabs::menu::BarAction;
 use filemar_core::session::GroupId;
@@ -55,8 +56,8 @@ impl Root {
             BarAction::MergeWindow(pointer) => {
                 self.with_part(workspace::at, window, cx, |w, wcx| w.moves().merge_at(pointer, wcx))
             }
-            BarAction::NameGroup { group, new } => {
-                self.with_part(frame::at, window, cx, |f, wcx| f.name_group(group, new, wcx))
+            BarAction::NameGroup { group, mode } => {
+                self.with_part(frame::at, window, cx, |f, wcx| f.name_group(group, mode, wcx))
             }
             BarAction::FolderColor { path, color } => SettingsStore::change(cx, |s| {
                 s.list.folder_colors.set(&path, color);
@@ -66,20 +67,28 @@ impl Root {
     }
 }
 
+/// The answer to "Close 5 tabs?".
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum CloseAnswer {
+    Close,
+    /// Cancel: the tabs stay open.
+    Keep,
+}
+
 impl Frame {
-    /// The answer to "Close 5 tabs?" (`close`: Close).
-    pub(super) fn confirm_close(&mut self, close: bool, wcx: &mut WinCx<'_, '_>) {
+    /// The answer to "Close 5 tabs?".
+    pub(super) fn confirm_close(&mut self, answer: CloseAnswer, wcx: &mut WinCx<'_, '_>) {
         let Some(Overlay::ConfirmClose(ids, group)) = self.take_overlay() else { return };
-        wcx.later(workspace::at, move |w, wcx| w.close_answered(&ids, group.as_ref(), close, wcx));
+        wcx.later(workspace::at, move |w, wcx| w.close_answered(&ids, group.as_ref(), answer, wcx));
     }
 
-    /// Asks for the name and color of group `group` (`new`: it was just made); the answer renames it in the
+    /// Asks for the name and color of group `group` (new: it was just made); the answer renames it in the
     /// workspace.
-    fn name_group(&mut self, group: GroupId, new: bool, wcx: &mut WinCx<'_, '_>) {
+    fn name_group(&mut self, group: GroupId, mode: DialogMode, wcx: &mut WinCx<'_, '_>) {
         let Some(g) = wcx.read.tabs().strip().groups().get(&group) else { return };
         let (name, color) = (g.name.clone(), g.color);
         let window = &mut *wcx.window;
-        let dialog = wcx.cx.new(|cx| GroupName::new(group, name, color, new, window, cx));
+        let dialog = wcx.cx.new(|cx| GroupName::new(group, name, color, mode, window, cx));
         let sub = wcx.cx.subscribe_in(&dialog, wcx.window, |root, _, e: &GroupNameEvent, window, cx| {
             if let GroupNameEvent::Done { group, name, color } = e {
                 root.with_part(workspace::at, window, cx, |w, _| {

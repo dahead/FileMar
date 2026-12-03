@@ -66,7 +66,7 @@ impl Render for Root {
             .on_drag_move(cx.listener(|root, e: &DragMoveEvent<ExternalPaths>, window, cx| {
                 // Files from another program could go on the shelf.
                 let takes = !super::tab_drag_out::carries_tabs(e.drag(cx));
-                root.with_part(shelf::at, window, cx, |s, wcx| s.drag_moved(takes, wcx.cx));
+                root.with_part(shelf::at, window, cx, |s, wcx| s.drag_moved(shelf::DragOver::of(takes), wcx.cx));
                 if super::tab_drag_out::carries_tabs(e.drag(cx)) {
                     root.with_part(workspace::at, window, cx, |w, wcx| w.moves().carried_moved(e, wcx));
                 }

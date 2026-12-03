@@ -12,6 +12,7 @@ use super::group::Group;
 use super::motion::Motion;
 use super::split::SplitViews;
 use super::strip::TabStrip;
+use super::tab::PinState;
 use filemar_ui_base::theme::metrics as m;
 use gpui::Point;
 
@@ -250,8 +251,11 @@ impl TabBar {
         bar_layout::tabs_width(strip, pairs, self.frame.tab_width, ids)
     }
 
-    /// A pinned tab's width, else the current tab width.
-    pub(crate) fn tab_width(&self, pinned: bool) -> f32 {
-        if pinned { m::TAB_PINNED_WIDTH } else { self.frame.tab_width }
+    /// The width of a tab in state `pin`: a pinned tab's width, else the current tab width.
+    pub(crate) fn tab_width(&self, pin: PinState) -> f32 {
+        match pin {
+            PinState::Pinned => m::TAB_PINNED_WIDTH,
+            PinState::Unpinned => self.frame.tab_width,
+        }
     }
 }

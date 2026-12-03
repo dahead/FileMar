@@ -3,7 +3,7 @@
 //! has of them (`TabHere`).
 
 use super::split::SplitViews;
-use super::tab::Tab;
+use super::tab::{PinState, Tab};
 use crate::window_list::TabHere;
 use filemar_core::session::{SPLIT_RATIO, TabState};
 use std::path::PathBuf;
@@ -79,7 +79,7 @@ pub(super) fn tabs_from_states(
 pub(super) fn tab_from_state(state: TabState) -> Tab {
     let (path, history) = (PathBuf::from(&state.path), state.history.clone());
     let (group, pinned) = (state.group_id.clone(), state.pinned);
-    Tab::restored(path, history, group, pinned, TabState { history: Default::default(), ..state })
+    Tab::restored(path, history, group, PinState::of(pinned), TabState { history: Default::default(), ..state })
 }
 
 /// The results of the compare views among `tabs`: the bundle holds them while the tabs move (the views that held

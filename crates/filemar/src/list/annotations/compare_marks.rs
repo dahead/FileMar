@@ -4,6 +4,7 @@
 
 use crate::list::Effects;
 use crate::list::shaping::CompareStage;
+use filemar_core::step::Step;
 use filemar_fs::compare::{CompareCounts, CompareMark};
 use filemar_fs::listing::{ItemIx, ItemVec, SortKey, row_of};
 use filemar_view::core::{IndexStamp, ListingStamp};
@@ -58,23 +59,21 @@ impl CompareMarks {
         (made.index == now).then_some(marks)
     }
 
-    /// The next (`forward`) or previous shown item in `view` that is not the same as on the other side, counted
-    /// from the row of `cursor` (from the start or the end without one). `None` past the last one, or without
-    /// marks valid for `now`.
+    /// The next or previous shown item in `view` that is not the same as on the other side, counted from the row of
+    /// `cursor` (from the start or the end without one). `None` past the last one, or without marks valid for `now`.
     pub(in crate::list) fn next_difference(
         &self,
         now: IndexStamp,
         view: &[ItemIx],
         cursor: Option<ItemIx>,
-        forward: bool,
+        step: Step,
     ) -> Option<ItemIx> {
         let marks = self.valid(now)?;
         let differs = |r: &usize| marks.get(view[*r]).is_some_and(|&k| k != CompareMark::Same);
         let at = cursor.and_then(|item| row_of(view, item));
-        let row = if forward {
-            (at.map_or(0, |r| r + 1)..view.len()).find(differs)
-        } else {
-            (0..at.unwrap_or(view.len())).rev().find(differs)
+        let row = match step {
+            Step::Next => (at.map_or(0, |r| r + 1)..view.len()).find(differs),
+            Step::Previous => (0..at.unwrap_or(view.len())).rev().find(differs),
         };
         row.map(|r| view[r])
     }

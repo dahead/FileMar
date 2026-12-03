@@ -130,6 +130,13 @@ impl MenuBuilder<'_> {
     }
 }
 
+/// Which context menu the list's items get: the system's where there is one (Shift+right click), or filemar's own.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ItemMenu {
+    System,
+    Own,
+}
+
 /// What the list's context menu shows: the system's menu or the entries.
 pub(super) enum ListMenu {
     /// The system's menu for the selection (Shift+right click where there is one).
@@ -137,11 +144,10 @@ pub(super) enum ListMenu {
     Entries(Vec<MenuEntry>),
 }
 
-/// The list's context menu: the item menu with a selection, the folder menu without; `native` (Shift+right click):
-/// the system's menu for items where there is one. `items` prefetches the open-with applications and gives the
+/// The list's context menu: the item menu of kind `kind` with a selection, the folder menu without. `items` prefetches the open-with applications and gives the
 /// "Open with" submenu. `None` without a list.
 pub(super) fn list_menu(
-    native: bool,
+    kind: ItemMenu,
     states: &CommandStates<'_>,
     items: &ItemActions,
     window: &Window,
@@ -150,7 +156,8 @@ pub(super) fn list_menu(
     let read = states.read();
     let list = read.active_list()?;
     let (has_selection, read_only) = (list.read(cx).has_selection(), !list.read(cx).place_kind().takes_items());
-    if has_selection && native && !read_only && filemar_platform::ui_thread().native_menu().is_some() {
+    if has_selection && kind == ItemMenu::System && !read_only && filemar_platform::ui_thread().native_menu().is_some()
+    {
         return Some(ListMenu::Native);
     }
     if has_selection {

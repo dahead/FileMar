@@ -60,7 +60,7 @@ pub(crate) fn apply_local(window: &WindowId, cmd: GroupCmd, cx: &mut App) {
             let cmd = match cmd {
                 GroupCmd::Rename(g, name) => TabCmd::Rename(g, name),
                 GroupCmd::Recolor(g, color) => TabCmd::Recolor(g, color),
-                GroupCmd::Reorder(g, up) => TabCmd::ReorderGroup(g, up),
+                GroupCmd::Reorder(g, step) => TabCmd::ReorderGroup(g, step),
                 GroupCmd::MoveToNewWindow(g) => TabCmd::MoveGroupToNewWindow(g),
                 GroupCmd::MoveToWindow(g, target) => TabCmd::MoveGroupToWindow(g, target),
                 GroupCmd::Ungroup(g) => TabCmd::Ungroup(g),

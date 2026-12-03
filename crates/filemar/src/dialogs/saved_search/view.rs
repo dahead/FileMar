@@ -4,6 +4,7 @@
 use super::choices::DateMode;
 use super::dialog::{SavedSearchDialog, SavedSearchEvent};
 use crate::app_state::settings_store::SettingsStore;
+use crate::dialogs::DialogMode;
 use crate::widgets::dropdown::{choice_entries, dropdown};
 use crate::widgets::{self, TextInput, controls, modal};
 use filemar_fs::listing::Kind;
@@ -139,7 +140,10 @@ impl Render for SavedSearchDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
         let problem = self.problem(cx);
-        let save_text = if self.editing() { t("common.save") } else { t("saved_search.save") };
+        let save_text = match self.mode() {
+            DialogMode::New => t("saved_search.save"),
+            DialogMode::Edit => t("common.save"),
+        };
         let save = match problem {
             None => {
                 widgets::primary_button("ss_save", save_text, p).on_click(cx.listener(|this, _, _, cx| this.save(cx)))
@@ -190,7 +194,10 @@ impl Render for SavedSearchDialog {
             .child(t("saved_search.at_most"))
             .child(field(&inputs.max_size, m::SAVED_SEARCH_NUMBER, p, window, cx))
             .child(unit_menu(self, true, p, cx));
-        let title = if self.editing() { t("saved_search.edit_title") } else { t("saved_search.new_title") };
+        let title = match self.mode() {
+            DialogMode::New => t("saved_search.new_title"),
+            DialogMode::Edit => t("saved_search.edit_title"),
+        };
         let date = date_controls(self, p, window, cx);
         modal::dialog_frame(m::SAVED_SEARCH_WIDTH, p)
             .id("saved_search")

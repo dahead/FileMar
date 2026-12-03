@@ -12,6 +12,39 @@ use filemar_core::session::SPLIT_RATIO;
 /// The narrowest a half gets, as a share of the pair's width.
 const MIN_RATIO: f32 = 0.15;
 
+/// One of the two halves of a split view (also the two lists being compared).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Half {
+    Left,
+    Right,
+}
+
+impl Half {
+    /// Which of the pair `(left, right)` `index` is (`None`: neither).
+    pub(crate) fn of<T: PartialEq>(index: T, (left, right): (T, T)) -> Option<Half> {
+        if index == left {
+            Some(Half::Left)
+        } else if index == right {
+            Some(Half::Right)
+        } else {
+            None
+        }
+    }
+
+    /// The parts of a pair `(left, right)` as (this half's, the other half's).
+    pub(crate) fn split<T>(self, (left, right): (T, T)) -> (T, T) {
+        match self {
+            Half::Left => (left, right),
+            Half::Right => (right, left),
+        }
+    }
+
+    /// `this` on this half and `other` on the other one, as `(left, right)`.
+    pub(crate) fn sides<T>(self, this: T, other: T) -> (T, T) {
+        self.split((this, other))
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Pair {
     a: u64,
@@ -62,9 +95,9 @@ impl SplitViews {
         Some((index.min(other), index.max(other)))
     }
 
-    /// The tab `active` is the right half of a split view.
-    pub(crate) fn is_right(&self, tabs: &[Tab], active: usize) -> bool {
-        self.pair_of(tabs, active).is_some_and(|(_, right)| right == active)
+    /// The half of a split view tab `index` is (`None`: it is in none).
+    pub(crate) fn half_of(&self, tabs: &[Tab], index: usize) -> Option<Half> {
+        Half::of(index, self.pair_of(tabs, index)?)
     }
 
     /// Share of the width the left half of tab `index`'s split view takes.
@@ -84,6 +117,12 @@ impl SplitViews {
         let Some(pair) = self.pairs.iter_mut().find(|p| p.has(id)) else { return false };
         pair.ratio = ratio.clamp(MIN_RATIO, 1.0 - MIN_RATIO);
         true
+    }
+
+    /// Pairs tab `id`, standing on `half`, with tab `other` (see [`Self::link`]).
+    pub(super) fn link_on(&mut self, id: u64, half: Half, other: u64, ratio: f32) {
+        let (a, b) = half.sides(id, other);
+        self.link(a, b, ratio);
     }
 
     /// Pairs tabs `a` and `b`, the left half taking `ratio` of the width (ending the pairs either was in).

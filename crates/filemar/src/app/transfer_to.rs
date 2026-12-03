@@ -233,7 +233,9 @@ impl OpsDialogs {
             // Enter on a focused button clicks that button.
             Some(Key::Enter) if !crate::widgets::focus::on_button(wcx.window) => self.accept(wcx),
             Some(Key::Escape) => self.close(wcx),
-            Some(Key::Tab) if plain => crate::widgets::focus::cycle(m.shift, wcx.window, wcx.cx),
+            Some(Key::Tab) if plain => {
+                crate::widgets::focus::cycle(crate::widgets::focus::tab_step(m), wcx.window, wcx.cx)
+            }
             _ if plain && super::keyboard::typing(wcx.window) => return,
             _ => {}
         }

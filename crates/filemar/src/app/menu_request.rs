@@ -4,7 +4,7 @@
 
 use super::Root;
 use super::command_state::CommandStates;
-use super::context_menu::{self, ListMenu};
+use super::context_menu::{self, ItemMenu, ListMenu};
 use super::item_actions::{self, ItemActions};
 use super::menu_bar;
 use super::menus;
@@ -13,18 +13,25 @@ use crate::commands::{Cmd, Menu};
 use crate::widgets::menu::MenuEntry;
 use gpui::{Context, Pixels, Point, Window};
 
+/// What opened a menu of the menu bar: by the keyboard its first entry is highlighted.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum OpenedBy {
+    Pointer,
+    Keyboard,
+}
+
 /// A popup menu to open, or a step of the one that is open.
 pub(super) enum MenuRequest {
     /// These entries at a window position, with a width and a highest height (`None`: as the entries need).
     Entries(Vec<MenuEntry>, Point<Pixels>, Option<(Pixels, Option<Pixels>)>),
     /// These commands as the menus show them (`None`: a separator) at a window position.
     Commands(Vec<Option<Cmd>>, Point<Pixels>),
-    /// This menu of the menu bar (`true`: with its first entry highlighted).
-    Bar(Menu, bool),
+    /// This menu of the menu bar, opened by the pointer or the keyboard.
+    Bar(Menu, OpenedBy),
     /// The drop-down of the command bar's button with this id.
     Tool(&'static str, DropDown),
-    /// The list's context menu at a window position (`true`: the system's menu for items where there is one).
-    List(Point<Pixels>, bool),
+    /// The list's context menu of this kind at a window position.
+    List(Point<Pixels>, ItemMenu),
     /// The popup menu just opened chooses the entry under the pointer when the button is released (a menu opened by
     /// holding a button).
     ChooseOnRelease,
@@ -50,17 +57,17 @@ impl Root {
                     cmds.into_iter().map(|cmd| cmd.map_or(MenuEntry::Separator, |cmd| states.entry(cmd, cx))).collect();
                 self.with_part(menus::at, window, cx, |m, wcx| m.open(entries, at, wcx))
             }
-            MenuRequest::Bar(menu, keyboard) => {
+            MenuRequest::Bar(menu, by) => {
                 let entries = menu_bar::menu_entries(menu, &CommandStates::of(self, window, cx), cx);
-                self.with_part(menus::at, window, cx, |m, wcx| m.open_bar(menu, entries, keyboard, wcx));
+                self.with_part(menus::at, window, cx, |m, wcx| m.open_bar(menu, entries, by, wcx));
             }
             MenuRequest::Tool(id, menu) => {
                 let entries = toolbar::drop_down_entries(menu, &CommandStates::of(self, window, cx), cx);
                 self.with_part(menus::at, window, cx, |m, wcx| m.open_tool(id, entries, wcx));
             }
-            MenuRequest::List(at, native) => {
+            MenuRequest::List(at, kind) => {
                 let states = CommandStates::of(self, window, cx);
-                match context_menu::list_menu(native, &states, self.actions.items(), window, cx) {
+                match context_menu::list_menu(kind, &states, self.actions.items(), window, cx) {
                     Some(ListMenu::Native) => {
                         self.with_part(item_actions::at, window, cx, |_, wcx| ItemActions::show_native_menu(wcx))
                     }

@@ -8,6 +8,7 @@ use crate::ops::look::{self, Icon};
 use crate::ops::{Operations, Task, progress};
 use crate::widgets::Tooltip;
 use crate::widgets::selectable::Selectable;
+use filemar_core::step::Step;
 use filemar_fs::time::Timestamp;
 use filemar_i18n::t;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
@@ -142,12 +143,17 @@ fn buttons(task: &Task, p: &Palette, cx: &App) -> Vec<AnyElement> {
     };
     if task.is_waiting() {
         let ops = Operations::get(cx);
-        for (up, icon, tip) in [(true, Icon::FoldOut, t("jobs.move_up")), (false, Icon::FoldIn, t("jobs.move_down"))] {
-            let button = look::icon_button(("job-move", id * 2 + u64::from(up)), icon, p).tooltip(Tooltip::text(tip));
-            let button = if ops.tasks().can_move_waiting(id, up) {
-                let f: fn(&mut Operations, u64) =
-                    if up { |o, i| o.move_waiting(i, true) } else { |o, i| o.move_waiting(i, false) };
-                button.on_click(act(f)).into_any_element()
+        let moves =
+            [(Step::Previous, Icon::FoldOut, t("jobs.move_up")), (Step::Next, Icon::FoldIn, t("jobs.move_down"))];
+        for (step, icon, tip) in moves {
+            let key = id * 2 + u64::from(step == Step::Previous);
+            let button = look::icon_button(("job-move", key), icon, p).tooltip(Tooltip::text(tip));
+            let button = if ops.tasks().can_move_waiting(id, step) {
+                button
+                    .on_click(move |_, _, cx: &mut App| {
+                        cx.update_global::<Operations, _>(|ops, _| ops.move_waiting(id, step));
+                    })
+                    .into_any_element()
             } else {
                 button.opacity(0.35).into_any_element()
             };

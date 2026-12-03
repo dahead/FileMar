@@ -9,7 +9,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::widgets::slider::{Slider, SliderEvent};
 use crate::widgets::{Tooltip, button, checkbox};
-use filemar_core::settings::{Column, Settings, TerminalPlacement};
+use filemar_core::settings::{Column, ResultsIn, Settings, TerminalPlacement};
 use filemar_fs::listing::GroupBy;
 use filemar_fs::listing::{FolderPlacement, SortDirection, SortKey};
 use filemar_i18n::t;
@@ -63,15 +63,8 @@ pub(crate) fn files(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>
         s.search.search_recursive,
         |s, v| s.search.search_recursive = v,
     );
-    let places = [(false, t("prefs.current_tab")), (true, t("common.new_tab"))];
-    r.choice(
-        t("prefs.show_search_results_in"),
-        "",
-        s.search.search_new_tab,
-        &places,
-        |s, v| s.search.search_new_tab = v,
-        cx,
-    );
+    let places = [(ResultsIn::CurrentTab, t("prefs.current_tab")), (ResultsIn::NewTab, t("common.new_tab"))];
+    r.choice(t("prefs.show_search_results_in"), "", s.search.results_in, &places, |s, v| s.search.results_in = v, cx);
 }
 
 /// The View page: the default view, icon size and scrolling, sorting, the details view's columns.
@@ -132,8 +125,8 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
     .map(|k| (k, Command::get(Cmd::SortBy(k)).text()));
     r.choice(t("common.sort_by"), "", s.list.sort.key, &keys, |s, v| s.list.sort.key = v, cx);
     let directions = [
-        (SortDirection::Ascending, Command::get(Cmd::SortDescending(false)).text()),
-        (SortDirection::Descending, Command::get(Cmd::SortDescending(true)).text()),
+        (SortDirection::Ascending, Command::get(Cmd::SortDirection(SortDirection::Ascending)).text()),
+        (SortDirection::Descending, Command::get(Cmd::SortDirection(SortDirection::Descending)).text()),
     ];
     r.choice(t("prefs.sort_direction"), "", s.list.sort.direction, &directions, |s, v| s.list.sort.direction = v, cx);
     let placements =

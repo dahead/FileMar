@@ -8,4 +8,4 @@ mod stack;
 
 pub use entry::UndoEntry;
 pub use revert::{Reverted, undo};
-pub use stack::UndoStack;
+pub use stack::{HistoryStep, UndoStack};
