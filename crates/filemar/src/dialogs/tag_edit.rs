@@ -3,7 +3,7 @@
 
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
-use filemar_core::folder_colors::{PALETTE, Rgb};
+use filemar_core::folder_colors::{PaletteColor, Rgb};
 use filemar_i18n::t;
 use filemar_ui_base::keys::Key;
 use filemar_ui_base::theme::{Palette, metrics as m};
@@ -84,8 +84,9 @@ impl TagEdit {
 
     fn swatches(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let mut row = div().flex().flex_wrap().gap(px(4.0));
-        for (i, (name, color)) in PALETTE.iter().enumerate() {
-            let (color, selected) = (*color, self.color == *color);
+        for (i, color) in PaletteColor::ALL.into_iter().enumerate() {
+            let (name, color) = (color.message_id(), color.rgb());
+            let selected = self.color == color;
             row = row.child(
                 controls::swatch(("tag_swatch", i), filemar_ui_base::theme::rgb(color), 20.0, selected, p)
                     .tooltip(widgets::Tooltip::text(t(name)))

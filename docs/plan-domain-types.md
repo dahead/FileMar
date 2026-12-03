@@ -114,7 +114,7 @@ Made 2026-12-03.
 - Findings: F6, F9, F11, F13 (hard link part), F14, F16, P3, R5 (attributes), U2 (attributes), V11, V14 (attributes),
   PV4, DL13 (attributes), CA4, SP6, LB3, TI11, PL6 (extension `0`), PL11 (raw bits), SC7 (raw bits), WG10, C4, C5.
 
-#### D3 Directions, sides and other two-way choices
+#### D3 Directions, sides and other two-way choices **done**
 
 - One small enum per concept, in the lowest crate that needs it: `SortDirection::{Ascending, Descending}` (fs),
   `Step::{Next, Previous}`, `ZoomStep::{In, Out}`, `Half::{Left, Right}` for split views and compare sides,

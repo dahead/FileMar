@@ -37,18 +37,74 @@ impl<'de> Deserialize<'de> for Rgb {
     }
 }
 
-/// The colors offered for folders, tabs and tab groups (name, color).
-pub const PALETTE: [(&str, Rgb); 9] = [
-    (tr_mark!("common.red"), Rgb(0xE7, 0x48, 0x56)),
-    (tr_mark!("common.orange"), Rgb(0xF7, 0x63, 0x0C)),
-    (tr_mark!("common.yellow"), Rgb(0xFF, 0xB9, 0x00)),
-    (tr_mark!("common.green"), Rgb(0x16, 0xC6, 0x0C)),
-    (tr_mark!("common.teal"), Rgb(0x00, 0xB7, 0xC3)),
-    (tr_mark!("common.blue"), Rgb(0x00, 0x78, 0xD4)),
-    (tr_mark!("common.purple"), Rgb(0x87, 0x64, 0xB8)),
-    (tr_mark!("common.pink"), Rgb(0xE3, 0x00, 0x8C)),
-    (tr_mark!("common.gray"), Rgb(0x7A, 0x75, 0x74)),
-];
+/// A color of the palette offered for folders, tabs, tab groups and tags.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PaletteColor {
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Teal,
+    Blue,
+    Purple,
+    Pink,
+    Gray,
+}
+
+impl PaletteColor {
+    /// Every palette color, in the order menus and swatch rows show them.
+    pub const ALL: [PaletteColor; 9] = [
+        PaletteColor::Red,
+        PaletteColor::Orange,
+        PaletteColor::Yellow,
+        PaletteColor::Green,
+        PaletteColor::Teal,
+        PaletteColor::Blue,
+        PaletteColor::Purple,
+        PaletteColor::Pink,
+        PaletteColor::Gray,
+    ];
+
+    /// Message id of the color's name.
+    pub fn message_id(self) -> &'static str {
+        match self {
+            PaletteColor::Red => tr_mark!("common.red"),
+            PaletteColor::Orange => tr_mark!("common.orange"),
+            PaletteColor::Yellow => tr_mark!("common.yellow"),
+            PaletteColor::Green => tr_mark!("common.green"),
+            PaletteColor::Teal => tr_mark!("common.teal"),
+            PaletteColor::Blue => tr_mark!("common.blue"),
+            PaletteColor::Purple => tr_mark!("common.purple"),
+            PaletteColor::Pink => tr_mark!("common.pink"),
+            PaletteColor::Gray => tr_mark!("common.gray"),
+        }
+    }
+
+    pub fn rgb(self) -> Rgb {
+        match self {
+            PaletteColor::Red => Rgb(0xE7, 0x48, 0x56),
+            PaletteColor::Orange => Rgb(0xF7, 0x63, 0x0C),
+            PaletteColor::Yellow => Rgb(0xFF, 0xB9, 0x00),
+            PaletteColor::Green => Rgb(0x16, 0xC6, 0x0C),
+            PaletteColor::Teal => Rgb(0x00, 0xB7, 0xC3),
+            PaletteColor::Blue => Rgb(0x00, 0x78, 0xD4),
+            PaletteColor::Purple => Rgb(0x87, 0x64, 0xB8),
+            PaletteColor::Pink => Rgb(0xE3, 0x00, 0x8C),
+            PaletteColor::Gray => Rgb(0x7A, 0x75, 0x74),
+        }
+    }
+
+    /// The first palette color (in [`PaletteColor::ALL`] order) whose color `taken` refuses.
+    pub fn first_unused(taken: impl Fn(Rgb) -> bool) -> Option<PaletteColor> {
+        PaletteColor::ALL.into_iter().find(|c| !taken(c.rgb()))
+    }
+
+    /// The palette color `n` steps into the palette, starting over after the last one: for coloring many things
+    /// apart.
+    pub fn cycled(n: usize) -> PaletteColor {
+        PaletteColor::ALL[n % PaletteColor::ALL.len()]
+    }
+}
 
 /// Path -> color. Keys are path keys ([`PathCase::path_key`]); set `case` after loading.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -168,5 +224,5 @@ impl FolderColors {
 
 /// Color for a new tab group: the first palette color no tab uses, otherwise cycling by tab count.
 pub fn next_group_color(used: &[Rgb], tab_count: usize) -> Rgb {
-    PALETTE.iter().map(|(_, c)| *c).find(|c| !used.contains(c)).unwrap_or(PALETTE[tab_count % PALETTE.len()].1)
+    PaletteColor::first_unused(|c| used.contains(&c)).unwrap_or_else(|| PaletteColor::cycled(tab_count)).rgb()
 }

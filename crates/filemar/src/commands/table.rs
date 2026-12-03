@@ -3,9 +3,10 @@
 //! found by its id with [`Command::get`]. Its columns say who runs it ([`Owner`]) and what kind it is ([`Kind`]: a
 //! setting's toggle is flipped and checked by the window itself, never by its owner).
 
-use super::cmd::{Cmd, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_alt, ctrl_shift, key, shift};
+use super::cmd::{Cmd, Menu, alt, ctrl, ctrl_alt, ctrl_shift, key, shift};
 use super::owner::Owner;
 use crate::tabs::Half;
+use filemar_core::folder_colors::PaletteColor;
 use filemar_core::settings::Settings;
 use filemar_core::step::Step;
 use filemar_core::zoom::ZoomStep;
@@ -117,6 +118,7 @@ const fn part(mut draft: Draft, part: u8) -> Draft {
 }
 
 use Menu::*;
+use PaletteColor::{Blue, Gray, Green, Orange, Pink, Purple, Red, Teal, Yellow};
 
 /// Position of every command in [`COMMANDS`].
 static INDEX: LazyLock<HashMap<Cmd, u16>> =
@@ -328,16 +330,16 @@ static BEFORE_VIEWS: &[Command] = &[
     c(Cmd::GoToDifference(Step::Previous), Edit, 4, tr_mark!("cmd.previous_difference"), shift(Key::F9), true).by(Owner::List),
     c(Cmd::CopyDifferences(Half::Right), Edit, 4, tr_mark!("cmd.copy_differences_right"), None, true).by(Owner::Compare),
     c(Cmd::CopyDifferences(Half::Left), Edit, 4, tr_mark!("cmd.copy_differences_left"), None, true).by(Owner::Compare),
-    sub(Cmd::FolderColor(0), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.red"), true).by(Owner::Transfers),
-    sub(Cmd::FolderColor(1), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.orange"), true).by(Owner::Transfers),
-    sub(Cmd::FolderColor(2), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.yellow"), true).by(Owner::Transfers),
-    sub(Cmd::FolderColor(3), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.green"), true).by(Owner::Transfers),
-    sub(Cmd::FolderColor(4), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.teal"), true).by(Owner::Transfers),
-    sub(Cmd::FolderColor(5), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.blue"), true).by(Owner::Transfers),
-    sub(Cmd::FolderColor(6), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.purple"), true).by(Owner::Transfers),
-    sub(Cmd::FolderColor(7), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.pink"), true).by(Owner::Transfers),
-    sub(Cmd::FolderColor(8), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.gray"), true).by(Owner::Transfers),
-    sub(Cmd::FolderColor(NO_FOLDER_COLOR), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.no_color"), true).by(Owner::Transfers),
+    sub(Cmd::FolderColor(Some(Red)), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.red"), true).by(Owner::Transfers),
+    sub(Cmd::FolderColor(Some(Orange)), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.orange"), true).by(Owner::Transfers),
+    sub(Cmd::FolderColor(Some(Yellow)), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.yellow"), true).by(Owner::Transfers),
+    sub(Cmd::FolderColor(Some(Green)), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.green"), true).by(Owner::Transfers),
+    sub(Cmd::FolderColor(Some(Teal)), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.teal"), true).by(Owner::Transfers),
+    sub(Cmd::FolderColor(Some(Blue)), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.blue"), true).by(Owner::Transfers),
+    sub(Cmd::FolderColor(Some(Purple)), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.purple"), true).by(Owner::Transfers),
+    sub(Cmd::FolderColor(Some(Pink)), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.pink"), true).by(Owner::Transfers),
+    sub(Cmd::FolderColor(Some(Gray)), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.gray"), true).by(Owner::Transfers),
+    sub(Cmd::FolderColor(None), Edit, 5, tr_mark!("common.folder_color"), tr_mark!("common.no_color"), true).by(Owner::Transfers),
     sub_key(Cmd::ToggleTag(1), Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.tag_1"), ctrl_alt(Key::Num1)).by(Owner::Items),
     sub_key(Cmd::ToggleTag(2), Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.tag_2"), ctrl_alt(Key::Num2)).by(Owner::Items),
     sub_key(Cmd::ToggleTag(3), Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.tag_3"), ctrl_alt(Key::Num3)).by(Owner::Items),

@@ -9,7 +9,7 @@ use crate::commands::Cmd;
 use crate::dialogs::DialogMode;
 use crate::widgets::menu::MenuEntry;
 use crate::window_ref::WindowRef;
-use filemar_core::folder_colors::{PALETTE, Rgb};
+use filemar_core::folder_colors::{PaletteColor, Rgb};
 use filemar_core::session::GroupId;
 use filemar_core::step::Step;
 use filemar_i18n::t;
@@ -390,10 +390,10 @@ pub(crate) fn group_menu(tabs: &Tabs, id: &GroupId, others: &OtherWindows, send:
     let Some(group) = tabs.strip().groups().get(id) else { return Vec::new() };
     let members = tabs.strip().group_span(id).len();
     let gid = || id.to_owned();
-    let colors = PALETTE
-        .iter()
-        .map(|(name, color)| {
-            let (send, gid, color) = (send.clone(), gid(), *color);
+    let colors = PaletteColor::ALL
+        .into_iter()
+        .map(|color| {
+            let (send, gid, name, color) = (send.clone(), gid(), color.message_id(), color.rgb());
             MenuEntry::item(t(name), move |window, cx| send(TabCmd::Recolor(gid.clone(), color), window, cx))
                 .dot(rgb(color))
                 .checked(group.color == color)
@@ -444,10 +444,10 @@ pub(crate) fn group_menu(tabs: &Tabs, id: &GroupId, others: &OtherWindows, send:
 
 /// "Folder color" of a tab: colors the tab (and its folder everywhere), like the list's "Folder color".
 fn folder_color_menu(id: TabId, send: &Send, cx: &App) -> MenuEntry {
-    let mut entries: Vec<MenuEntry> = PALETTE
-        .iter()
-        .map(|(name, color)| {
-            let (send, color) = (send.clone(), *color);
+    let mut entries: Vec<MenuEntry> = PaletteColor::ALL
+        .into_iter()
+        .map(|color| {
+            let (send, name, color) = (send.clone(), color.message_id(), color.rgb());
             MenuEntry::item(t(name), move |window, cx| send(TabCmd::FolderColor(id, Some(color)), window, cx))
                 .dot(rgb(color))
         })

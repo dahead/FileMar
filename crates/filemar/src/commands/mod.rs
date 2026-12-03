@@ -9,7 +9,7 @@ mod owner;
 mod table;
 mod view_cmds;
 
-pub(crate) use cmd::{Cmd, Menu, NO_FOLDER_COLOR};
+pub(crate) use cmd::{Cmd, Menu};
 pub(crate) use owner::{Owner, owner};
 pub(crate) use table::{ALIASES, COMMANDS, Command, Kind, set_platform};
 

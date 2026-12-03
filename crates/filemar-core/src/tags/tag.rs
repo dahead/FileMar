@@ -1,6 +1,6 @@
 //! Tags: the values stored with a file, the tag list, masks, and the store port.
 
-use crate::folder_colors::{PALETTE, Rgb};
+use crate::folder_colors::{PaletteColor, Rgb};
 use serde::{Deserialize, Serialize};
 use std::io;
 use std::path::Path;
@@ -26,15 +26,20 @@ pub struct TagDef {
 
 /// The gray of the palette: the color of tags found on files but not in the list.
 pub fn gray() -> Rgb {
-    PALETTE[8].1
+    PaletteColor::Gray.rgb()
 }
 
-/// Finder's seven color tags, named after their color in the UI language: red, orange, yellow, green, blue,
-/// purple, gray (indices into [`PALETTE`]).
+/// The first palette color no tag of `defs` has yet (the first one when all are taken): the color of a new tag.
+pub fn unused_color(defs: &[TagDef]) -> Rgb {
+    PaletteColor::first_unused(|c| defs.iter().any(|d| d.color == c)).unwrap_or(PaletteColor::Red).rgb()
+}
+
+/// Finder's seven color tags, named after their color in the UI language.
 pub fn defaults() -> Vec<TagDef> {
-    [0, 1, 2, 3, 5, 6, 8]
+    use PaletteColor::{Blue, Gray, Green, Orange, Purple, Red, Yellow};
+    [Red, Orange, Yellow, Green, Blue, Purple, Gray]
         .into_iter()
-        .map(|i| TagDef { name: filemar_i18n::t(PALETTE[i].0).to_owned(), color: PALETTE[i].1 })
+        .map(|c| TagDef { name: filemar_i18n::t(c.message_id()).to_owned(), color: c.rgb() })
         .collect()
 }
 

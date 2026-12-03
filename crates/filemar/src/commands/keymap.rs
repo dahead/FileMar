@@ -4,6 +4,7 @@
 use super::cmd::Cmd;
 use super::table::{COMMANDS, Command, index};
 use crate::tabs::Half;
+use filemar_core::folder_colors::PaletteColor;
 use filemar_core::step::Step;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::SortDirection;
@@ -65,20 +66,38 @@ pub(crate) fn id(cmd: Cmd) -> String {
             Some(spec) => spec.key.to_owned(),
             None => format!("{cmd:?}"),
         },
-        _ => flag_id(cmd).unwrap_or_else(|| format!("{cmd:?}")),
+        _ => stored_argument_id(cmd).unwrap_or_else(|| format!("{cmd:?}")),
     }
 }
 
-/// The id of a command whose argument the settings file keeps as a bool, e.g. `Zoom(true)` for zooming in.
-fn flag_id(cmd: Cmd) -> Option<String> {
-    let (name, flag) = match cmd {
-        Cmd::GoToDifference(step) => ("GoToDifference", step == Step::Next),
-        Cmd::CopyDifferences(to) => ("CopyDifferences", to == Half::Right),
-        Cmd::Zoom(zoom) => ("Zoom", zoom == ZoomStep::In),
-        Cmd::SortDirection(direction) => ("SortDescending", direction == SortDirection::Descending),
+/// The id of a command whose argument the settings file keeps in another form: a bool (`Zoom(true)` for zooming
+/// in) or a palette position (`FolderColor(0)` for red, `FolderColor(255)` for no color).
+fn stored_argument_id(cmd: Cmd) -> Option<String> {
+    let (name, argument) = match cmd {
+        Cmd::GoToDifference(step) => ("GoToDifference", (step == Step::Next).to_string()),
+        Cmd::CopyDifferences(to) => ("CopyDifferences", (to == Half::Right).to_string()),
+        Cmd::Zoom(zoom) => ("Zoom", (zoom == ZoomStep::In).to_string()),
+        Cmd::SortDirection(direction) => ("SortDescending", (direction == SortDirection::Descending).to_string()),
+        Cmd::FolderColor(color) => ("FolderColor", stored_color_position(color).to_string()),
         _ => return None,
     };
-    Some(format!("{name}({flag})"))
+    Some(format!("{name}({argument})"))
+}
+
+/// The palette position a folder color command is stored with.
+fn stored_color_position(color: Option<PaletteColor>) -> u8 {
+    match color {
+        Some(PaletteColor::Red) => 0,
+        Some(PaletteColor::Orange) => 1,
+        Some(PaletteColor::Yellow) => 2,
+        Some(PaletteColor::Green) => 3,
+        Some(PaletteColor::Teal) => 4,
+        Some(PaletteColor::Blue) => 5,
+        Some(PaletteColor::Purple) => 6,
+        Some(PaletteColor::Pink) => 7,
+        Some(PaletteColor::Gray) => 8,
+        None => u8::MAX,
+    }
 }
 
 /// Builds the keymap from the defaults and `overrides` (command id -> shortcut text, "" = none); nothing to do

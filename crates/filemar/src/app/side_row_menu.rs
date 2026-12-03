@@ -15,10 +15,10 @@ use super::side_drag::move_row_entries;
 use super::volumes;
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
-use crate::commands::{Cmd, Command, NO_FOLDER_COLOR};
+use crate::commands::{Cmd, Command};
 use crate::sidebar::{Row, RowAction, SideAction};
 use crate::widgets::menu::MenuEntry;
-use filemar_core::folder_colors::PALETTE;
+use filemar_core::folder_colors::PaletteColor;
 use filemar_i18n::t;
 use gpui::{App, Context, WeakEntity};
 use std::path::Path;
@@ -167,8 +167,8 @@ impl Entries {
 
     /// Folder color ▸ with the palette and "No color", when the row's folder can have a color.
     fn color_submenu(&self, cx: &App) -> Option<MenuEntry> {
-        let colors = (0..PALETTE.len() as u8).chain([NO_FOLDER_COLOR]);
-        let entries: Vec<MenuEntry> = colors.filter_map(|i| self.cmd_entry(Cmd::FolderColor(i), cx)).collect();
+        let colors = PaletteColor::ALL.into_iter().map(Some).chain([None]);
+        let entries: Vec<MenuEntry> = colors.filter_map(|c| self.cmd_entry(Cmd::FolderColor(c), cx)).collect();
         (!entries.is_empty()).then(|| MenuEntry::submenu(t("common.folder_color"), entries))
     }
 }

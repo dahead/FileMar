@@ -2,7 +2,7 @@
 //! (`layout`), painting them with quads and truncated labels (`paint`) and hit tests for hover and click (`hit`).
 //! A folder's children share its base color from the folder color palette, deeper levels are lighter.
 
-use filemar_core::folder_colors::PALETTE;
+use filemar_core::folder_colors::PaletteColor;
 use filemar_fs::usage::{self, NodeKind, UsageTree};
 use filemar_i18n::tf;
 use filemar_ui_base::format;
@@ -87,10 +87,7 @@ fn node(
         if r[2] < 1.0 || r[3] < 1.0 {
             continue;
         }
-        let base = base.unwrap_or_else(|| {
-            let (_, c) = PALETTE[k % PALETTE.len()];
-            filemar_ui_base::theme::rgb(c)
-        });
+        let base = base.unwrap_or_else(|| filemar_ui_base::theme::rgb(PaletteColor::cycled(k).rgb()));
         let n = &tree.nodes[child as usize];
         let fill = match n.kind {
             NodeKind::SmallerFiles => mix(p.layer, p.text, 0.18),

@@ -15,7 +15,7 @@ use crate::commands::{Cmd, Command};
 use crate::prefs::TagHost;
 use crate::tag_index::TagIndexService;
 use crate::widgets::menu::MenuEntry;
-use filemar_core::folder_colors::{PALETTE, Rgb};
+use filemar_core::folder_colors::Rgb;
 use filemar_core::tags::{self, TagChange, TagDef};
 use filemar_core::undo::UndoEntry;
 use filemar_i18n::t;
@@ -70,11 +70,6 @@ pub(super) fn tags_menu(read: WinRead<'_>, entity: &Entity<Root>, cx: &App) -> M
         );
     }
     MenuEntry::submenu(t("common.tags"), entries)
-}
-
-/// The first palette color no tag has yet (the first one when all are taken).
-pub(super) fn unused_color(defs: &[TagDef]) -> Rgb {
-    PALETTE.iter().map(|(_, c)| *c).find(|c| defs.iter().all(|d| d.color != *c)).unwrap_or(PALETTE[0].1)
 }
 
 /// Ctrl+Alt+`n`: the tag at list position `n` (1–9).
@@ -261,7 +256,7 @@ pub(super) fn edit_tag(old: Option<String>, wcx: &mut WinCx<'_, '_>) {
     let current = old.as_deref().and_then(|o| defs.iter().find(|d| d.name == o));
     let (name, color) = match current {
         Some(d) => (d.name.clone(), d.color),
-        None => (String::new(), unused_color(&defs)),
+        None => (String::new(), tags::unused_color(&defs)),
     };
     let window = &mut *wcx.window;
     let dialog = wcx.cx.new(|cx| TagEdit::new(old, &name, color, window, cx));

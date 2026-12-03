@@ -1,6 +1,7 @@
 //! The command ids ([`Cmd`]), the menus of the menu bar and the shortcut helpers the command table is written with.
 
 use crate::tabs::Half;
+use filemar_core::folder_colors::{PaletteColor, Rgb};
 use filemar_core::settings::ModeId;
 use filemar_core::step::Step;
 use filemar_core::zoom::ZoomStep;
@@ -92,8 +93,8 @@ pub(crate) enum Cmd {
     CopyPath,
     /// The names of the selected items (or of the shown folder) to the clipboard.
     CopyName,
-    /// Color of the selected folders: index into `folder_colors::PALETTE`, [`NO_FOLDER_COLOR`] removes it.
-    FolderColor(u8),
+    /// Color of the selected folders; `None` removes it.
+    FolderColor(Option<PaletteColor>),
     /// Adds the tag at this position of the tag list (1–9) to the selection, or removes it when every selected item
     /// carries it.
     ToggleTag(u8),
@@ -236,16 +237,11 @@ pub(crate) enum Cmd {
     About,
 }
 
-/// [`Cmd::FolderColor`] value that removes the color.
-pub(crate) const NO_FOLDER_COLOR: u8 = u8::MAX;
-
 impl Cmd {
     /// The color a [`Cmd::FolderColor`] command gives (menus show it as a dot); `None` for every other command.
-    pub(crate) fn folder_color(self) -> Option<filemar_core::folder_colors::Rgb> {
+    pub(crate) fn folder_color(self) -> Option<Rgb> {
         match self {
-            Cmd::FolderColor(i) if i != NO_FOLDER_COLOR => {
-                filemar_core::folder_colors::PALETTE.get(i as usize).map(|(_, c)| *c)
-            }
+            Cmd::FolderColor(color) => color.map(PaletteColor::rgb),
             _ => None,
         }
     }

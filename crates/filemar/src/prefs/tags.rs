@@ -9,7 +9,7 @@ use super::rows::Rows;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{help_text, small_button, swatch};
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, text_field};
-use filemar_core::folder_colors::{PALETTE, Rgb};
+use filemar_core::folder_colors::{PaletteColor, Rgb};
 use filemar_core::settings::Settings;
 use filemar_core::tags::TagDef;
 use filemar_i18n::t;
@@ -73,7 +73,8 @@ pub(crate) fn rows(
         }
         let name = name_field(d, &def.name, host.clone(), window, cx);
         let mut colors = div().flex().items_center();
-        for (ci, (color_name, color)) in PALETTE.into_iter().enumerate() {
+        for (ci, color) in PaletteColor::ALL.into_iter().enumerate() {
+            let (color_name, color) = (color.message_id(), color.rgb());
             let tag = def.name.clone();
             colors = colors.child(
                 swatch(gpui::SharedString::from(format!("tag-{k}-c{ci}")), rgb(color), 14.0, def.color == color, p)
@@ -188,8 +189,7 @@ fn add_tag(cx: &mut App) {
             .chain((2..).map(|n| format!("{base} {n}")))
             .find(|n| defs.iter().all(|d| &d.name != n))
             .unwrap_or_default();
-        let color =
-            PALETTE.iter().map(|(_, c)| *c).find(|c| defs.iter().all(|d| d.color != *c)).unwrap_or(PALETTE[0].1);
+        let color = filemar_core::tags::unused_color(defs);
         defs.push(TagDef { name, color });
     });
 }

@@ -8,9 +8,9 @@ use super::file_ops;
 use super::file_ops::Transfers;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
-use crate::commands::{Cmd, NO_FOLDER_COLOR};
+use crate::commands::Cmd;
 use crate::ops::{self, JobSpec, clip::CutMark};
-use filemar_core::folder_colors::PALETTE;
+use filemar_core::folder_colors::PaletteColor;
 use filemar_core::undo::HistoryStep;
 use filemar_fs::archive::{self, ArchiveFormat};
 use filemar_fs::transfer::{ConflictPolicy, OpKind};
@@ -116,11 +116,11 @@ fn transfer_to_other_half(kind: OpKind, wcx: &mut WinCx<'_, '_>) {
     wcx.later(file_ops::at, move |t, wcx| t.transfer_paths_to(kind, paths, read_only, target, wcx));
 }
 
-/// Sets (or with [`NO_FOLDER_COLOR`] removes) the color of the folders an item command acts on.
-fn set_folder_color(read: WinRead<'_>, index: u8, cx: &mut App) {
+/// Sets (or with `None` removes) the color of the folders an item command acts on.
+fn set_folder_color(read: WinRead<'_>, color: Option<PaletteColor>, cx: &mut App) {
     let Some(targets) = read.targets(cx) else { return };
     let folders = targets.folder_paths();
-    let color = (index != NO_FOLDER_COLOR).then(|| PALETTE[index as usize % PALETTE.len()].1);
+    let color = color.map(PaletteColor::rgb);
     SettingsStore::change(cx, |shared| {
         for path in &folders {
             shared.list.folder_colors.set(path, color);
@@ -140,7 +140,7 @@ impl CommandTarget for Transfers {
             Cmd::CompressToZip => compress_selected(wcx.read, wcx.cx),
             Cmd::CopyToOtherHalf => transfer_to_other_half(OpKind::Copy, wcx),
             Cmd::MoveToOtherHalf => transfer_to_other_half(OpKind::Move, wcx),
-            Cmd::FolderColor(index) => set_folder_color(wcx.read, index, wcx.cx),
+            Cmd::FolderColor(color) => set_folder_color(wcx.read, color, wcx.cx),
             Cmd::Undo => self.undo_or_redo(HistoryStep::Undo, wcx),
             Cmd::Redo => self.undo_or_redo(HistoryStep::Redo, wcx),
             Cmd::Delete => super::delete::delete(DeleteMode::Trash, wcx),

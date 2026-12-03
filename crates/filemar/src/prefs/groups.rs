@@ -12,7 +12,7 @@ use crate::widgets::dropdown::{choice_entries, dropdown, menu_button};
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, text_field};
 use crate::window_ref::WindowRef;
-use filemar_core::folder_colors::PALETTE;
+use filemar_core::folder_colors::PaletteColor;
 use filemar_core::session::GroupId;
 use filemar_core::step::Step;
 use filemar_i18n::t;
@@ -58,7 +58,8 @@ pub(crate) fn rows(
             }
         };
         let mut colors = div().flex().items_center().gap(px(0.0));
-        for (ci, (color_name, color)) in PALETTE.into_iter().enumerate() {
+        for (ci, color) in PaletteColor::ALL.into_iter().enumerate() {
+            let (color_name, color) = (color.message_id(), color.rgb());
             colors = colors.child(
                 swatch(
                     gpui::SharedString::from(format!("{}-c{ci}", group.id)),
