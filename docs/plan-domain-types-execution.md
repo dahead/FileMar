@@ -1,0 +1,296 @@
+# Plan: working through the domain-types findings
+
+Status: **draft**, 2026-12-03. Companion to `docs/plan-domain-types.md` (the *source plan*). Step ids (`D1` … `D38`),
+finding ids (`F12`, `A34`, …) and the decisions are the source plan's. This document does not repeat what a step
+changes; it fixes the split into commits, their order, and the checks per commit.
+
+---
+
+## 1. Basis
+
+- **Source plan:** 43 steps (D1–D38, D7 split into D7a–D7f, D8 into D8a and D8b), **508 findings**, **557
+  references** from steps to findings, because 43 findings are split over several steps (appendix A). Every finding
+  has a step.
+- **Code:** the snapshot in `review.zip`, 17 crates, 141,936 lines of Rust. The archive has **no `.git`**, so the
+  commit it was taken from is unknown.
+- **The findings match the snapshot.** Spot checks: `Place { path: Text, kind: PlaceKind }`, `FileItem { ext_id: u16,
+  attrs: u32, modified: i64 }` (56-byte assert in place), `OpError { path, message: String }`, `Settings::shortcuts:
+  BTreeMap<String, String>`, `type TabId = u64`, `DriveKey(String)`, `WindowId::empty()`, `tree::scan::NONE`,
+  `ModeId`'s hand-written `Debug`, `NO_FOLDER_COLOR`.
+- **`docs/plan-small-fixes.md` (K1–K10) is independent of this plan** (decision 8) and not started in this snapshot.
+  Each of its ten steps changes code that a step here changes too, so that step makes the small fix as well (the
+  source plan names them under "Small fixes"; section 5 here names the commit). Whichever plan runs later skips what
+  is done.
+
+---
+
+## 2. Corrections and decisions
+
+Written into the source plan on 2026-12-03 (S0.5): its section "Decisions" (1–8) and the step texts. In short:
+
+- Nine findings had no step: F21 → D3, F22 → D12, F38 → D16, F68 → D9 (errors) and D14 (options), C51 → D25,
+  C52 and C53 → D7c, U6 → D28, NV5 → D27.
+- Types placed where the crate graph allows them: `TagName`, `TagId`, `TagSet`, `TagBit`, `SavedSearchId`,
+  `CompareId`/`JobId` in `filemar-fs`; `CommandId` and `ViewId` in core; `DateKind` from the calendar view to fs.
+- Order: D8a before D7a; the removals listed in D7a happen in D7f; D24 before D18; D20 before D14; D32 before D35 and
+  D37. An earlier step makes a type a later step is about when it needs it (`ByteVerdict` in D9, `DevicePath` in
+  D7d).
+- Stored forms: saved-search places as `::Search:<id>` (decision 5), typed input in canonical spelling (decision 6),
+  runtime ids for records stored without one (decision 7).
+
+---
+
+## 3. Rules for every commit (additions to the source frame)
+
+The source plan's frame holds. In addition:
+
+- **Before each session:** `git status` clean, `git pull`, the branch builds.
+- **One commit per sub-step** (`D7e2`, `D9c`, …). Message: `<id>: <what>`, body `Closes: …` and `Partly: …` with the
+  finding ids and the small fixes (`K…`) it makes. Ids appear only in commit messages and plans, **never in source
+  code or comments**.
+- **At most 600 lines of code per file** (comments and docs not counted). A step that grows a file splits the module.
+  Largest files today: `app/tab_bar.rs` 551, `drop.rs` 544, `commands/table.rs` 512, `app/sidebar.rs` 512,
+  `app/palette.rs` 503 (raw lines).
+- **Comments** only for what the code does not say; every new module starts with its `//!` comment (CLAUDE.md).
+- **Entry check:** re-read the sub-step's findings and small fixes against the code; what is already done is skipped
+  and named in the commit body.
+- **Exit checks:** see section 6.
+
+---
+
+## 4. Before the first step (S0)
+
+- **S0.1 Repository.** Work in a clone of the real repository (Codeberg), not in the archive. Confirm that it matches
+  the snapshot (the spot checks of section 1); if it is ahead, the entry checks catch what changed.
+- **S0.2 Baseline.** Toolchain 1.98.0 with clippy and rustfmt, target `x86_64-pc-windows-gnu`. Record that
+  `cargo build --workspace`, `cargo clippy --workspace`, `cargo fmt --check`, `cargo run -p filemar-i18n -- check` and
+  `cargo clippy -p filemar-platform --target x86_64-pc-windows-gnu` pass (or how the last one fails).
+- **S0.3 Reference files.** Copies of real `settings.toml`, `session.json`, `tags.json`, `machine.toml`, an exported
+  settings file and a favorites export, from a used installation and from a fresh one. They contain private paths:
+  kept outside the repository.
+- **S0.4 Format check.** A scratch crate outside the repository (path dependencies on `filemar-core`), not committed,
+  no `#[test]`: it reads a folder with `Settings::load` / `Session::load` (and the tag index, the machine cache) and
+  writes it to a second folder. Built once at the commit before a step and once after; the two outputs must be
+  byte-identical for every reference folder, except where decisions 5 and 6 change a value on purpose. The
+  inter-process messages (peers, forwarded targets, handoff) are checked by starting two instances in the headless
+  sway of CLAUDE.md.
+- **S0.5 Source plan update.** Written 2026-12-03; the updated `plan-domain-types.md` and this plan are the first
+  commit in the repository.
+
+---
+
+## 5. Order and commits
+
+Rows run top to bottom. An annotation in parentheses names the part of a finding a commit takes. The small fixes a
+commit makes are named in its "What" column.
+
+### Phase A1 – value types every layer uses
+
+| Commit | What | Findings |
+|---|---|---|
+| D1a | `Timestamp` in fs, every fs time field; adapters and users adapted | F12, P14, R5 (times) |
+| D1b | core times and durations | C37, C42, C19 (`at`) |
+| D1c | display, metrics durations, one clock in app and views (no `FileAge` yet) | U2 (dates), U8, LB6, CA3 (dates), TI6, FP8 (clock), PL12 (times), SC5 (times) |
+| D2a | `ItemKind` and `Attrs` (FileItem stays 56 bytes), `ATTR_*` private, every raw attribute test | F11, F13 (hard link), R5 (attributes), P3, U2 (attributes), V11, V14 (attributes), PV4, DL13 (attributes), CA4, SP6 (attributes), PL11 (raw bits), SC7 (raw bits) |
+| D2b | `ExtId`, `Ext`, `FileClass::of(&Ext)` | F14, F16, LB3, TI11, PL6 (extension `0`), SP6 (classes) |
+| D2c | `Item { path, kind }`, `ItemKind` instead of `is_dir` | F6, F9, C4, C5, WG10 |
+| D3a | two-way enums in fs, term, remote | F8, F20, F21, F29, F47 (bool parameters), T9, R8 |
+| D3b | two-way enums in core, stored bools kept | C20, C29 |
+| D3c | two-way enums in the app and its widgets | A8 (bool arguments), A20, A44, A56, TB7, TB10, TB15, JB3, PF4, WG6 (directions), WG7 |
+| D3d | two-way enums in the views, `Orientation` shared | V9 (axis), V13 (bool parts), MT4, TI4 (stored setting), TI8, PL7 (directions), SC8 (directions), FP11, SP5 |
+| D4a | `Rgb`, `PaletteColor`, `Cmd::FolderColor(Option<PaletteColor>)` | C45, A9 |
+| D4b | `Rgba` conversions, `Palette::selection_tint`, `Tone` | U7, A67, OP17, TB13, WG13, TI13 (folder color, luminance), PL12 (folder color), V14 (color), FP14 (`rgb`), SC9 (class colors) |
+| D5a | id newtypes and the generic generator in fs and core, incl. `SavedSearchId`, `CompareId`/`JobId`, runtime ids | F66, F49, C16, C13 (id), C17 (id), C34 |
+| D5b | ids at the platform ports | P4, P17 |
+| D5c | ids in the app | A7, A19, A41 (id), A71, A75, TB3, TB4, TB8, TM2, IC1, IC2, SV3, OP2, JB1, RN3 (pids), DL6 (id), PF5 (id) |
+| D6a | `Option` and enums instead of sentinels in fs; `TagSet` in fs; K6 (`FolderSize` counts unreadable folders) | F13 (allocated), F18, F19, F23, F57 (bounds), F64 |
+| D6b | sentinels in core and platform | C28, C30, P13 |
+| D6c | sentinels in the app and views; K6 (Properties shows the minimum size and the unreadable folders) | V12 (core parts), L15, OP11 (sentinels), JB4, TB9, DL12, PL6 (size classes), SC5 (sizes) |
+
+### Phase A2 – places (with the first tag types)
+
+| Commit | What | Findings |
+|---|---|---|
+| D8a | `TagName` (validated) and `TagId` in fs | C18 (tag names) |
+| D7a1 | `ServerPath`, one `ServerAddress`, `ArchivePath`, `PathKey`, `FileName`; K7 (`Secret` in the login types) | F2, F3, F4, F7, F10, F25, R3 (user), R4 (path text) |
+| D7a2 | `Place` as a sum type with `Display`/`FromStr` (`::Search:<id>`); text adapter for the later sub-steps | F1, F5 |
+| D7b | typed paths in the VFS and the engine; K3 (writers end with `finish` or `abort`), K6 (`LocalFs::list`, `list_paths` callers) | F40, F41, F52 |
+| D7c1 | stored and remembered places in core, `FavoriteList`, `ColoredFolder` | C1, C2, C3, C6, C12, C17 (paths), C21, C33, C38 (addresses), C52, C53, A5 |
+| D7c2 | one address parser | C7, C8, A34, A53, A76 |
+| D7d | places at the platform ports, `DevicePath` | P1, P2, P6, P7, P11, U1 |
+| D7e1 | navigation, tabs, address bar, one `Place::label()` | A40, A42, A45, TB2, TB6 (places), TB14, NV1, NV2, NV3, TL2 |
+| D7e2 | the file list and its loader | A33, L1, L2, L3, L8, L9, L19 |
+| D7e3 | place table, mount points, sidebar, shelf, drag and drop | A2, A4, SB7 (places), SH2, DR3, DR4 |
+| D7e4 | process services and dialogs | SV7, SV8, SY3, DL1, DL2 (places), PV2 (places), DL13 (paths) |
+| D7f | places at the view ports; **removal of the adapter and of everything D7a lists as removed** | V3, V4 (place part), V12 (`ItemAt`) |
+
+After D7f: smoke run in the headless sway (navigation, address bar, tabs restored from a reference `session.json`,
+This PC, trash, a tag, a saved search, an archive, a server folder, drag and drop, split view). Review item 7 is closed.
+
+### Phase A3 – tags
+
+| Commit | What | Findings |
+|---|---|---|
+| D8b | tags as types everywhere else | F15, F17, C43, C44, L11, A61, A73, DL5, PF9, SV6, SB7 (tags), V4 (tags), MT6 (tags), SC5 (tags), A41 (drops by tag name) |
+
+### Phase A4 – errors
+
+| Commit | What | Findings |
+|---|---|---|
+| D9a | `OpError { path, cause: OpCause }`, typed archive, rename, compare errors, `Digest`, `RegexError` | F30, F34, F45, F65, F67, F68 (errors) |
+| D9b | problems and reports in core and the i18n tool | C18 (problems), C19 (outcome), C31, C48, I6, I12 |
+| D9c | `ConnectProblem`, `HostKeyFingerprint`, `RemoteError`, `PlatformFailure`, `DownloadError`; K8 (keys that need a passphrase) | R1, R2, R7, P9, P18, DL2 (host key, error) |
+| D9d | `Notice { kind, severity }` for status line, address bar, notice channel | U5, A18, A49, A63, NV6, PF7 |
+| D9e | typed worker answers, worded where shown; `ByteVerdict` in fs | L4, L13, OP9, OP15, SY2, RN2, DR5, SV4, SV11, PV2 (answers), NV4, LB2, PL10 |
+
+Review item 6 is closed after D9e.
+
+### Phase A5 – modes, commands, keys, settings
+
+| Commit | What | Findings |
+|---|---|---|
+| D10 | `ClassicMode`, one `ViewId` in core; K2 (`ModeId::intern` capped at 64) | C24, C25 (sidebar part), C32, V2, V8, L16 |
+| D11a | `Key` everywhere a key is bound or shown, `FixedKey` | U4, A14, A26, TM5, PF8 |
+| D11b | `CommandId` (core) and `Binding` in `Settings::shortcuts` | C25 (keymap), C26, A13 |
+| D11c | the command table: `Scope`, `Submenu`, `MenuSlot`, typed arguments, one tooltip | A8 (indices), A9, A10, A11, A12, A15, A17, A27, TL1, WG5 |
+| D11d | view commands as enums, `ViewCmd { view, cmd }` | V1, A16, CA5, MT5 |
+| D12a | settings values typed at the boundary, `DatePattern` | C22, C23, C27, F22, I1, U3, A6 |
+| D12b | settings window: `SettingId`, `SettingsSection`, `Choice`, `ListEditor<T>` over today's records | A29, PF1, PF2, PF3, PF5, PF6, PF12 |
+| D12c | widgets: `DropdownSlot<K>`, `Selectable<K>`, `Bounded`, `Choice` groups | WG1, WG2, WG11, WG12 |
+
+### Phase A6 – domain areas
+
+| Commit | What | Findings |
+|---|---|---|
+| D24 | `UnixMode`, `Owner`, FTP listing format | R6 |
+| D18a | `NodeId`, `NodeFlags`, node kinds, `Rect` in fs; K6 (disk usage scan counts unreadable folders) | F58, F59, F60, F61, F62 |
+| D18b | usage dialog and permissions; K6 (the dialog shows the count) | DL9, DL10 |
+| D15a | archive entries, formats, `FileStamp`, media formats in fs; K6 (`archive::walk`) | F24, F26, F27, F31, F63 |
+| D15b | the app's archive facade, previews, icons | SV1, SV2, SV9, IC3, PV1, DL11 |
+| D16a | compare types in fs, copy-mark table; K10 | F32, F33, F35, F36, F37, F38, F39 |
+| D16b | compare cache into fs (on `ByteVerdict`), compare bar | A21, A22, A23, A24, L5 |
+| D17a | `SavedSearch` typed; K6 (`search::walk` counts unreadable folders) | F54, F55, F56, F57 (rest) |
+| D17b | saved searches by id in the app, `SearchScope`, chips; K6 (the count in the search status) | A39, A54, A55, A74, L6, L7, DL4, FN1, FN2 |
+| D13a | `ProgramCall`, `ArgTemplate`, `Placeholder`, `ShellId`, switches | C9, C10, C11, C13, C14, C15 |
+| D13b | MIME types and `Exec` lines (Linux), one owner per shared rule; K1 (MIME comment cache) | P10, P12 |
+| D13c | the app's launches and shells; settings fields switch to `ProgramCall` | A48, A51, A65, TM1 |
+| D20a | update types in core | C39, C40, C41 |
+| D20b | updater, rsync program, cloud rows | UP1, UP3, UP4, SY1, SB4 |
+| D14a | operations in fs, rename options; K6 (`discard::measure` doc comment) | F28, F42, F43, F44, F46, F47 (rest), F48, F50, F51, F53, F68 (rename options) |
+| D14b | undo and jobs in core | C46, C47, C49, C50 |
+| D14c | the app's tasks, queue and jobs view | OP1, OP3, OP4, OP5, OP6, OP7, OP8, OP10, OP12, OP13, OP14, OP16, JB2, SV12 |
+| D14d | undo wording, dialog answers, update phase | A28, A37, A68, A69, A72 |
+| D19a | `TabStrip`, `TabState` parts, `SessionName` | C35, C36, C54 |
+| D19b | tabs carry their state; tab icon and highlight | A43, A47, A59, TB1, TB5, TB11, TB12, PF10 |
+| D19c | terminal layout, peers, screen geometry | TM3, RN3 (rest), RN4, SV15, SV16 |
+| D21a | platform leftovers at the ports; K1 (tray tooltip), K4 (`Stream::finish`) | P5, P8, P15, P16, P19 |
+| D21b | the app's side of them | RN1, SV13, A62, SV14, UP2, DL3, PF11, A31, A50, A70 |
+| D22 | translation runtime and tool | I2, I3, I4, I5, I7, I8, I9, I10, I11 |
+| D23a | terminal emulator | T1, T2, T3, T4, T5, T6, T7, T8, T10, T11 |
+| D23b | terminal UI | TM4, TM6, TM7, TM8 |
+
+### Phase A7 – the app's window parts
+
+| Commit | What | Findings |
+|---|---|---|
+| D25a | sidebar rows as `RowKind` | SB1, SB2, SB3, SB5, SB6, SB8, A58 |
+| D25b | shelf items, `ShelfIx` | SH1, SH3, C51 |
+| D26 | file list and tabs | L10, L12, L14, L17, L18, A35, A36, A46, A64 |
+| D27a | window parts and menus | A25, A30, A32, A38, A52, A60, A66, TL3, NV5 |
+| D27b | dialogs and drag source | A57, DL6 (dialog part), DL7, DL8, DR1, DR2, PV3 |
+| D28 | icons, runner, widgets, stored files and trace; K5 (watchdog exit code 3) | IC4, WG3, WG4, WG6 (roles), WG8, WG9, A1, A3, SV5, SV10, U6 |
+
+### Part B – the views
+
+| Commit | What | Findings |
+|---|---|---|
+| D29 | the view framework; K2 (`ViewSlots::left`, `registry::empty_of` comment) | V5, V6, V7, V9 (rest), V10, V12 (rest), V13 (rest), V14 (rest) |
+| D30a | `SubfolderCounts`, `ItemFingerprint`, `FileAge` in `filemar-view` | FP13, TI12 (fingerprint), SC6 (fingerprint) |
+| D30b | the `explore` module | PL1 |
+| D31 | library | LB1, LB4, LB5 |
+| D32 | calendar; `DateKind` moves to fs | CA1, CA2, CA6, CA7 |
+| D33 | space | SP1, SP2, SP3, SP4 |
+| D34 | metro | MT1, MT2, MT3, MT7, MT8 |
+| D35 | timeline | TI1, TI2, TI3, TI4, TI5, TI7, TI9, TI10, TI11, TI12, TI13 |
+| D36 | first-person view | FP1, FP2, FP3, FP4, FP5, FP6, FP7, FP9, FP10, FP11, FP12, FP14 |
+| D37 | platformer | PL2, PL3, PL4, PL5, PL6, PL7, PL8, PL9, PL10, PL11, PL12 |
+| D38 | landscape and FSN; K9 (one `pp`) | SC1, SC2, SC3, SC4, SC5, SC6, SC7, SC8, SC9 |
+
+D31–D38 run in any order after D29 and D30, except D32 before D35 and D37. Review item 13 is closed after D30b.
+
+Commits in total: 1 (S0.5) + 87.
+
+---
+
+## 6. Checks per commit
+
+Always: `cargo build --workspace`, `cargo clippy --workspace`, `cargo fmt --check`. In addition:
+
+| When | Check |
+|---|---|
+| a message id is added or removed (expected in D6c, D7e1, D9, D11a, D12c, D14c, D17b, D18b, D21a) | `cargo run -p filemar-i18n -- update`, then `check` |
+| the diff touches `filemar-platform/src/windows` or a type its adapters build (expected in D1a, D2a, D3a, D5b, D6b, D7d, D9c, D13b, D21a) | `cargo clippy -p filemar-platform --target x86_64-pc-windows-gnu`; if it fails on dependencies, the Windows part is read and the commit says so |
+| a type reachable from a stored file or an inter-process message changes (expected in D1b, D3b, D5a, D6b, D7a2, D7c1, D8b, D10, D11b, D12a, D13a, D13c, D17a, D19a, D19b, D19c) | format check S0.4 against every reference folder |
+| the catalog code changes (D22) | `cargo run -p filemar-i18n -- update` leaves `filemar.pot` and every `.po` unchanged |
+| the step's "done when" (table below) | `rg` over `crates/`; the count must reach the target |
+
+**Done when** (baseline: hits / files in the snapshot):
+
+| Step | Pattern | Today | Target |
+|---|---|---|---|
+| D1 | `as_secs() as i64` | 12 / 11 | 0 |
+| D1 | `UNIX_EPOCH` | 20 / 15 | only in `Timestamp`, the id seed (`ids`) and the temp-folder age (`temp_dir`) |
+| D1 | `SystemTime::now()` | 14 / 14 | same three places |
+| D1 | time tests against `0` (`modified > 0`, `t > 0`, `newest <= 0`, …) | no reliable pattern, read by hand | 0 |
+| D2a | raw attribute bits (`& ATTR_`, `ATTR_… != 0`, `ATTR_… \|`) | 68 / 32 | 0 outside `Attrs` |
+| D4 | hand color conversions (`as f32 / 255.0`, `from_be_bytes([0`, `0xFF00_0000`, `as u32) << 16`) | 18 / 12 | 0 outside `Rgb`/`Rgba` |
+| D4a | `NO_FOLDER_COLOR` | 11 / 5 | 0 |
+| D5 | `type TabId`; `fn empty()` on the session ids (one macro for `WindowId` and `GroupId`); `ParentWindow(0)` | 1; 1 definition, 1 use; 10 / 7 | 0 |
+| D6 | `u16::MAX`, `u32::MAX`, `u64::MAX`, `usize::MAX` | 7, 28, 17, 25 | each remaining hit is arithmetic, not "none" |
+| D7f | `PlaceKind::of(` | 19 / 11 | 0 |
+| D7f | `.into_path()` | 23 / 15 | 0 |
+| D7f | `kind_of(` | 22 / 18 | 0 |
+| D7f | `name_in(`, `scheme_len`, `parent_of(` | 6 / 5, 9 / 7 | 0 |
+| D7f | `is_remote(` | 41 / 30 | 0 |
+| D7f | `PLACE_RULES` / `place_rules()` | 22 / 16 | only where an address is parsed |
+| D7f | `::ThisPC` and the place prefixes | 15 / 3 | only in `Place`'s text form |
+| D8b | `TagMask` | 48 / 17 | 0 |
+| D9 | `Result<…, String>` | 35 / 20 | 0, except `windows::pipe_security` (no finding names it) |
+| D9 | `message: String` | 7 / 7 | only the `.po` entry's text (`gettext::po`); `OpError`, `SyncRun`, `UpdatePhase::Failed` and the parameters feeding them are typed |
+| D10 | `ModeId::DETAILS` / `LIST` / `TILES` … | 41 / 16 | no `match` over these constants; `ModeId::classic()` and exhaustive `ClassicMode` matches |
+| D11 | `ViewCmd::new(` | 29 / 7 | 0 |
+| D11 | `format!("{cmd:?}")` as a key | 2 / 1 | 0 |
+| D13b, D21a | `lock().unwrap()` (K1) | 4 / 2 | 0 |
+| D16a | copy words as literals in `compare::files::keep` (K10) | `"copy of "`, `"kopie von "` | only in the table in `path::naming` |
+| D18 | `Node::HIDDEN` / `LINK` / `DENIED` / `FOREIGN` | 27 / 10 | 0 outside `NodeFlags` |
+| D28 | `exit(0)` in the watchdog (K5) | 1 | the named exit code 3 |
+| D29 | `ViewSlots::left: u64` (K2) | 1 | one entry per registry position |
+| D29–D38 | `filemar_platform::current()` in the view crates | 15 (view 1, calendar 3, fps 1, library 2, metro 1, plat 3, scape 1, space 2, timeline 1) | 0 |
+| D30b | the copied explore functions (`key_label`, `chain`, `keys_bit`, `paint_crumbs`, `plate`, `label_colors`) in fps and plat | 12 / 6 | each once, in `filemar-view` |
+| D38 | `fn pp` in scape (K9) | 5 / 5 | 1 |
+
+Smoke runs in the headless sway (CLAUDE.md), with a copy of a reference config folder: after D7f (list above), D9e
+(an error per kind: missing folder, denied folder, server login, failed copy), D11d (changed shortcuts from the
+reference `settings.toml` still work), D12c (every settings page opens and saves), D14d (copy, move, trash, undo,
+redo, a conflict, the jobs view), D19c (tabs, groups, split view, terminals, a tab moved to another window), D38 (each
+view opens).
+
+---
+
+## 7. Tracking and end
+
+- A finished commit marks its row **done** in this plan and the step in the source plan (nothing is renumbered).
+- A finding is closed when its last step is done; appendix A lists the findings that span steps.
+- When the last row is done, review items 6, 7 and 13 get their state in `docs/review.md`, then both plans are deleted
+  (one commit).
+
+---
+
+## Appendix A – findings split over several steps
+
+U2: D1, D2 · R5: D1, D2 · PL12: D1, D4, D37 · SC5: D1, D6, D8, D38 · C19: D1, D9 · F13: D2, D6 · V14: D2, D4, D29 ·
+DL13: D2, D7e · TI11: D2, D35 · PL6: D2, D6, D37 · PL11: D2, D37 · SC7: D2, D38 · F47: D3, D14 · A8: D3, D11 ·
+WG6: D3, D28 · V9: D3, D29 · V13: D3, D29 · TI4: D3, D35 · PL7: D3, D37 · SC8: D3, D38 · FP11: D3, D36 · A9: D4, D11 ·
+TI13: D4, D35 · FP14: D4, D36 · SC9: D4, D38 · C13: D5, D13 · C17: D5, D7c · A41: D5, D8 · RN3: D5, D19 ·
+DL6: D5, D27 · PF5: D5, D12 · F57: D6, D17 · V12: D6, D7f, D29 · DL2: D7e, D9 · SB7: D7e, D8 · PV2: D7e, D9 ·
+V4: D7f, D8 · C18: D8, D9 · F68: D9, D14 · PL10: D9, D37 · C25: D10, D11 · TI12: D30, D35 · SC6: D30, D38

@@ -1,8 +1,10 @@
 # Plan: domain types instead of text, numbers and flags
 
-Status: **draft**, 2026-12-02. Every Rust file of the workspace (without `3rdparty/`) was read line by line; the
-second part of this document lists the findings (about 560, each with an id such as `F1` or `A34`). This first part
-orders them into refactoring steps.
+Status: **final**, 2026-12-03. The decisions are made, and the corrections found while planning the work (findings
+without a step, types in a crate that cannot hold them, order conflicts) are in the step texts. The commits, their
+order and the checks per commit are in `plan-domain-types-execution.md`. Every Rust file of the workspace (without
+`3rdparty/`) was read line by line; the second part of this document lists the findings (508, each with an id such
+as `F1` or `A34`). This first part orders them into refactoring steps.
 
 The rules the steps enforce:
 
@@ -21,16 +23,24 @@ The rules the steps enforce:
 - **Stored formats stay byte-identical.** A typed value serializes to exactly the text or number stored today
   (`#[serde(try_from = …, into = …)]` or a hand-written `Serialize`/`Deserialize` at the type), so `settings.toml`,
   `session.json`, exported settings, saved searches and the inter-process format do not change and no migration is
-  needed. A step that cannot keep a format stops and asks first; no migration code is written.
+  needed. The exceptions are decisions 5 and 6. A step that cannot keep a format for another reason stops and asks
+  first; no migration code is written.
 - No `#[test]`s are written.
 - New UI texts are message ids with entries in `en.po` and `de.po` (`cargo run -p filemar-i18n -- update`, then
   `check`).
 - Every step, and every sub-step (`D7a`, `D7b`, …), builds, is clean in `cargo clippy --workspace` and `cargo fmt`,
   and is its own commit. Steps touching Windows code are also checked with `cargo clippy -p filemar-platform --target
   x86_64-pc-windows-gnu` (if that fails on dependencies, the Windows part is read instead and the commit says so).
-- Bottom up: a new type lives in the lowest crate that owns the concept, and the crate boundaries stay as they are
+- Bottom up: a new type lives in the lowest crate that needs it, and the crate boundaries stay as they are
   (`filemar-fs` and `filemar-core` have no UI and no platform code, all OS code is in `filemar-platform`, a view crate
-  depends only on the layers below it, never on the app or another view).
+  depends only on the layers below it, never on the app or another view). So a concept owned by a higher crate can
+  have its value types lower down: tags are core's, but `TagName`, `TagId` and `TagSet` are in `filemar-fs`, because
+  places, sorting and grouping use them.
+- When a step needs a type that a later step is about, the earlier step makes the type and the later step uses it
+  (the step texts name these cases).
+- `plan-small-fixes.md` is independent of this plan; neither waits for the other. Where a step changes the same code
+  as one of its steps (`K1` … `K10`), the step makes that small fix too, as that plan describes it and with its
+  decisions; the step text names it under "Small fixes". Whichever plan comes later skips what is done.
 - No old and new API side by side after a step: the carrier a type replaces (string constants, parse helpers, bool
   parameters, sentinel constants) is removed in the same step. A step split into sub-steps may keep a thin adapter
   between them; its last sub-step removes it.
@@ -40,17 +50,30 @@ The rules the steps enforce:
 - Each step lists the findings it closes; the step text says what to do, the finding gives the places.
 - Steps keep their numbers; a finished step is marked **done**, nothing is renumbered.
 
-## Decisions to confirm before the first step
+## Decisions
 
-1. **Stored formats unchanged** (recommended): every typed field keeps today's stored text, including the magic place
-   texts (`::ThisPC`, `::Tag:…`), the keymap keys (`SortDescending(true)`) and the bools in the settings. The
-   alternative, cleaner stored forms, would need a format change per step (no migration: old data dropped).
-2. **Times** (recommended): `Timestamp` wraps a `NonZeroI64` of Unix seconds, so `Option<Timestamp>` keeps
-   `FileItem` at 56 bytes; the instant 1970-01-01 00:00:00 counts as unknown, as `0` does today.
-3. **Keymap ids** (recommended): a `CommandId` type whose stored form is exactly today's key text, produced by a table
-   per command instead of `Debug`; no change for existing settings.
-4. **Shared parts of the explore views** (recommended): the code the first-person view and the platformer share by
-   copy becomes one module `explore` in `filemar-view`.
+Made 2026-12-03.
+
+1. **Stored formats unchanged:** every typed field keeps today's stored text, including the magic place texts
+   (`::ThisPC`, `::Tag:…`), the keymap keys (`SortDescending(true)`) and the bools in the settings. Exceptions:
+   decisions 5 and 6.
+2. **Times:** `Timestamp` wraps a `NonZeroI64` of Unix seconds, so `Option<Timestamp>` keeps `FileItem` at 56 bytes;
+   the instant 1970-01-01 00:00:00 counts as unknown, as `0` does today.
+3. **Keymap ids:** a `CommandId` type whose stored form is exactly today's key text, produced by a table per command
+   instead of `Debug`; no change for existing settings.
+4. **Shared parts of the explore views:** the code the first-person view and the platformer share by copy becomes one
+   module `explore` in `filemar-view`.
+5. **Saved-search places are stored by id:** `Place::SavedSearch(SavedSearchId)` is written as `::Search:<id>`, so
+   its text converts without the settings. Today the text is `::Search:<name>`; tabs that show a saved search when
+   the new version first starts are not restored. No migration code.
+6. **Typed input is written in its canonical spelling:** text the user typed and that is parsed into a type
+   (saved-search extensions and dates, custom command arguments, working folder, extensions and program,
+   folder-program and custom-shell arguments, the rsync remote, the remembered server address) is written in the
+   type's spelling from the next save on. Today's files still load, because the parsers accept today's spellings.
+7. **Runtime ids for records stored without one:** custom commands, folder programs, favorites and saved tab
+   sessions get ids made when the file is read; the ids are never written.
+8. **`plan-small-fixes.md` stays independent** (frame): no order between the two plans; overlapping small fixes are
+   made by the step that changes the same code.
 
 ---
 
@@ -70,6 +93,7 @@ The rules the steps enforce:
 - `filemar-ui-base`: `theme::metrics` durations in one unit (`Duration`).
 - One clock: every "seconds since the epoch from `SystemTime`" copy (timeline, fps, plat, scape, scenery, houses,
   `lib::unix_now`) calls `Timestamp::now()`; age questions (`now - modified < 7 days`) become `Timestamp::age()`.
+  FP8 gets only the clock here; `FileAge` itself is made in D30.
 - Done when no `as_secs() as i64`, no `modified > 0` / `!= 0` / `<= 0` time tests and no `UNIX_EPOCH` outside
   `Timestamp` remain.
 - Findings: F12, C37, C42, U2, U8, P14, R5 (times), LB6, CA3 (dates), TI6, FP8, PL12 (times), SC5 (times), C19 (`at`).
@@ -100,7 +124,12 @@ The rules the steps enforce:
 - Every `bool` parameter and field that selects one of two behaviors takes the enum; `Option<bool>` for "none, left,
   right" becomes `Option<Half>`.
 - Stored bools (`terminal_below`, `search_new_tab`, `sort.descending`, `vertical`) keep their stored form (decision 1).
-- Findings: F8, F20, F29, F47, C20, C29, A8 (bool arguments), A20, A44, A56, TB7, TB10, TB15, JB3, T9, R8, PF4,
+- The names in this step are binding over the names the findings suggest (`Direction`, `Toward`, `Side`, …);
+  `Direction` is taken in core (`cloud::rsync::Direction`). The metro view's own `pub(crate) Orientation` is replaced
+  by the shared one.
+- The listing's selection and visibility flags become `SelectMode::{Replace, Add}` and `Hidden::{Show, Hide}`, its
+  anonymous results named structs (F21).
+- Findings: F8, F20, F21, F29, F47, C20, C29, A8 (bool arguments), A20, A44, A56, TB7, TB10, TB15, JB3, T9, R8, PF4,
   WG6, WG7, V9, V13 (bool parts), MT4, TI4 (stored setting), TI8, PL7 (directions), SC8 (directions), FP11, SP5.
 
 #### D4 Colors
@@ -119,6 +148,10 @@ The rules the steps enforce:
 - Newtypes for every id, each with its stored form unchanged: `TabId` (today a type alias), `JobId`, `Pid`,
   `SavedSearchId`, `SyncPairId`, `ShellId`, `CustomCommandId`, `FolderAppId`, `FavoriteId`, `CloudId { provider,
   account }`, `DriveKey` built from a typed place, `TipId` per view, `NodeId` for tree nodes (used in D18).
+- `SavedSearchId` and `CompareId`/`JobId` live in `filemar-fs`, where saved searches, the job queue
+  (`transfer::job_queue`) and `Place` are; D7a needs them.
+- Custom commands, folder programs, favorites and saved tab sessions have no stored id: their ids are made when the
+  file is read and never written (decision 7).
 - `ids::new_id()` returns the caller's id type (generic constructor), not `String`.
 - No "empty id" values: `WindowId::empty()`, `GroupId::empty()`, `ParentWindow(0)`, parked shell `0`, folder
   generation `0` become `Option<…>`; the window link's sentinel id disappears.
@@ -134,6 +167,9 @@ The rules the steps enforce:
   allocated sizes.
 - `FolderSize::{Unknown, Exact(u64), AtLeast(u64)}` for every "size plus exact flag" pair.
 - `SizeGroup` and `DateGroup` enums with their bounds and labels instead of parallel arrays and positions.
+- `TagSet` (F19) is made here, in `filemar-fs` (sorting and grouping use it); core's `TagList` hands it out (D8).
+- Small fixes: K6 for folder sizes (the count of unreadable folders on `FolderSize`, shown as a minimum size in
+  Properties).
 - Findings: F13 (allocated), F18, F19, F23, F57 (bounds), F64, C28, C30, P13, V12 (core parts), L15, OP11, JB4, TB9,
   DL12, PL6 (size classes), SC5 (sizes).
 
@@ -147,14 +183,17 @@ bar, at the stored form and in display.
 - `enum Place { Folder(LocalPath), Archive(ArchiveLocation), Remote(RemotePath), ThisPc, Trash, Jobs,
   Shares(ServerName), Tag(TagId), SavedSearch(SavedSearchId), Compare(CompareId) }` with `parent() -> Option<Place>`,
   the capability questions (`takes_items`, `items_renamable`, `items_local`, `is_virtual`, …) as exhaustive matches,
-  and `Display`/`FromStr` producing exactly today's stored texts.
+  and `Display`/`FromStr` producing exactly today's stored texts, except `::Search:<id>` instead of the name (decision
+  5). The payloads come from D8a (`TagId`) and D5 (`SavedSearchId`, `CompareId`).
 - `ArchiveLocation { file: LocalPath, format: ArchiveFormat, inner: ArchivePath }`, `ArchivePath` as segments (no
   `""` for the root).
 - `RemotePath { server: ServerAddress, path: ServerPath }`, `ServerPath` as segments; one `ServerAddress` (merging
   `remote_url::Server` and `server::address::ServerAddress`) with `user: Option<UserName>`.
 - `PathKey` newtype instead of `path_key -> String`; names as `FileName`.
-- Removed: the `text::*` constants, `PlaceKind::of`, `PlaceKind::BadRemote`, `name_in`, `tag_name`, `search_name`,
-  `is_remote`, `scheme_len`, `parent_of -> PathBuf`.
+- Removed, in D7f (D7a to D7e may keep a thin text adapter for the code not changed yet): the `text::*` constants,
+  `PlaceKind::of`, `PlaceKind::BadRemote`, `name_in`, `tag_name`, `search_name`, `is_remote`, `scheme_len`,
+  `parent_of -> PathBuf`.
+- Small fixes: K7 (passwords as `Secret`, together with R3's login types).
 - Findings: F1, F2, F3, F4, F5, F7, F10, F25, R3 (user), R4 (path text).
 
 #### D7b Typed paths in the VFS and the engine
@@ -164,6 +203,8 @@ bar, at the stored form and in display.
 - Local-versus-server behavior as methods of the file system (`link_counts_target_bytes`, `kinds_from_listing`,
   `missing_is_error`) instead of `fs.local().is_none()` checks.
 - `FileIdentity { volume, file }` instead of `(u64, u128)`.
+- Small fixes: K3 (every writer ends with `finish` or `abort`, no network call in `Drop`), K6 for `LocalFs::list`
+  (unreadable entries reported) and its `list_paths` callers.
 - Findings: F40, F41, F52.
 
 #### D7c Stored and remembered places in `filemar-core`
@@ -174,15 +215,18 @@ bar, at the stored form and in display.
   working folders.
 - One input parser for addresses (`Address::parse(text) -> Result<Place, AddressError>`), used by the address bar,
   the command line, "Copy to"/"Extract to" and the connect dialog; `file:` URLs decoded into a `LocalPath`.
-- Stored forms unchanged (decision 1); a check against an existing `session.json` and `settings.toml` before the
-  commit.
-- Findings: C1, C2, C3, C6, C7, C8, C12, C21, C33, C38 (addresses), C17 (paths), A5, A34, A53, A76.
+- A `FavoriteList` owns the favorites and the hidden ones (C52); folder-color lookups return named
+  `ColoredFolder` records (C53).
+- Stored forms unchanged (decision 1), except the canonical spelling of the rsync remote and the remembered server
+  address (decision 6); a check against an existing `session.json` and `settings.toml` before the commit.
+- Findings: C1, C2, C3, C6, C7, C8, C12, C21, C33, C38 (addresses), C17 (paths), C52, C53, A5, A34, A53, A76.
 
 #### D7d Places at the platform ports
 
 - `DirReader` implementations receive a `LocalPath` (virtual places never reach them), `Launcher::open_url(&Url)`,
   drive letters and UNC paths as typed values on Windows, `Location::remote` split into its three meanings, XDG user
   folders keyed by an enum, window titles from `Place::label()`.
+- `DevicePath` (P16) is made here for P7's typed fields; D21 uses it.
 - Findings: P1, P2, P6, P7, P11, U1.
 
 #### D7e Places in the app
@@ -191,8 +235,9 @@ bar, at the stored form and in display.
   drag and drop, the shelf, the sidebar, rsync, the preview loader and Properties keep the `Place`/`Item` they got.
 - One display rule `Place::label()` for captions and crumbs; the place table looks up `Place::ThisPc`/`Trash`
   instead of parsing; This PC's drives are typed items; `MountPoints` sorted on construction with `volume_of`.
+- The connect dialog's scheme and place part is here; its host key and connect error are D9's (DL2).
 - Findings: A2, A4, A33, A40, A42, A45, L1, L2, L3, L8, L9, L19, TB2, TB6 (places), TB14, NV1, NV2, NV3, DR3, DR4,
-  SB7 (places), SH2, SV7, SV8, SY3, DL1, DL2, PV2 (places), DL13 (paths), TL2.
+  SB7 (places), SH2, SV7, SV8, SY3, DL1, DL2 (places), PV2 (places), DL13 (paths), TL2.
 
 #### D7f Places at the view ports
 
@@ -200,19 +245,25 @@ bar, at the stored form and in display.
   `DragOver::target: Option<Place>`, `ListChange` and `ViewEvent` with places and items, `Found::Place(Place)`,
   `ListRequest::Navigate { place, reselect: Option<Vec<FileName>> }`, `ItemAt::nowhere` gone. The views follow
   mechanically; their own path findings are part B.
+- The last D7 sub-step: it removes the text adapter and everything D7a lists as removed.
 - Findings: V3, V4 (place part), V12 (`ItemAt`).
 
 ### Phase A3: tags
 
 #### D8 Tags as types
 
-- `TagName` (validated, with the name check of `tags::invalid_name`, the tag dialog and the settings page in one
-  place), `ItemTags(Vec<TagName>)` parsed once at the `TagStore` boundary and written back there, `TagList` owning
-  the order with `TagBit` and `TagSet` (today `TagMask = u64`, `0` = none), `TagId` for places and drops.
+Two sub-steps at different places in the order:
+
+- **D8a, before D7a:** `TagName` (validated, with the name check of `tags::invalid_name`, the tag dialog and the
+  settings page in one place) and `TagId` in `filemar-fs`, because `Place::Tag`, the quick filter and drops need
+  them. Tags have no identity but their name (`TagDef { name, color }`), so `TagId` is the validated name.
+- **D8b, after D7f:** `ItemTags(Vec<TagName>)` parsed once at the `TagStore` boundary and written back there,
+  `TagList` (core) owning the order and handing out `TagBit` and `TagSet` (both in fs, next to D6's `TagSet`; today
+  `TagMask = u64`, `0` = none).
 - `TagIndex` stores and answers typed values; undo keeps `ItemTags`; quick filters and grouping by tag take `TagId`.
 - Stored attribute text unchanged.
-- Findings: F15, F17, C18 (tag names), C43, C44, L11, A61, A73, DL5, PF9, SV6, SB7 (tags), V4 (tags), MT6 (tags), SC5
-  (tags), A41 (drops by tag name).
+- Findings: C18 (tag names) in D8a; F15, F17, C43, C44, L11, A61, A73, DL5, PF9, SV6, SB7 (tags), V4 (tags), MT6
+  (tags), SC5 (tags), A41 (drops by tag name) in D8b.
 
 ### Phase A4: errors and outcomes
 
@@ -231,8 +282,15 @@ bar, at the stored form and in display.
   notice channel; workers answer with typed results (`Result<_, PlatformFailure>`, `ConflictCompare`); the text is
   made once, where it is shown.
 - `filemar-i18n` tool: `Problem` enum and typed errors (`CatalogError`, `PluralRuleError`).
-- Findings: F30, F34, F45, F65, F67, C18, C19, C31, C48, R1, R2, R7, P9, P18, U5, I6, I12, A18, A49, A63, L4, L13, OP9,
-  OP15, SY2, RN2, DR5, SV4, SV11, PV2 (answers), NV4, NV6, PF7, LB2, PL10.
+- Rename patterns: `compile` returns a real `RegexError` instead of `Result<_, ()>` (F68, error part; the rest of F68
+  is D14's).
+- Connect dialog: `HostKey { algorithm, fingerprint }` from the remote crate's problem and a typed connect error
+  (DL2, the part D7e leaves).
+- `ByteVerdict::{Same, Differs, Unreadable, Stopped}` is made here in `filemar_fs::compare` for OP15; D16 moves the
+  compare cache to it (A22).
+- Small fixes: K8 (keys that need a passphrase are named in the login problem).
+- Findings: F30, F34, F45, F65, F67, F68 (errors), C18, C19, C31, C48, R1, R2, R7, P9, P18, U5, I6, I12, A18, A49, A63,
+  L4, L13, OP9, OP15, SY2, RN2, DR5, SV4, SV11, PV2 (answers), NV4, NV6, PF7, LB2, PL10, DL2 (host key, error).
 
 ### Phase A5: modes, commands, keys and settings
 
@@ -240,8 +298,10 @@ bar, at the stored form and in display.
 
 - `ClassicMode` enum with `ModeId::classic() -> Option<ClassicMode>`, zoom steps and one `IconSizes` map over it;
   the list, the rows painter and the viewport match `ClassicMode` exhaustively.
-- One `ViewId` type for worker addresses, settings sections and look sections (no `Section::new("…")` text);
-  `ModeId` without a `Debug` that is used as a key; sidebar sections read by serde names.
+- One `ViewId` type for worker addresses, settings sections and look sections (no `Section::new("…")` text), in core
+  because it keys core's `ViewSections`; `ModeId` without a `Debug` that is used as a key; sidebar sections read by
+  serde names.
+- Small fixes: K2 for `ModeId::intern` (at most 64 unknown ids interned, then `Details`).
 - Findings: C24, C25 (sidebar part), C32, V2, V8, L16.
 
 #### D11 Commands and keys
@@ -257,21 +317,24 @@ bar, at the stored form and in display.
   read; `KeyboardShortcut`/`Key` everywhere a key is bound or shown (`BINDABLE` as `&[Key]`, `Key::label()`,
   `Key::types_text()`); `FixedKey::{MenuBar, ContextMenu, PaneSwitch, ZoomAlias}` used by the window and the shortcut
   settings; the terminal's key identity by `Key`.
+- `CommandId` lives in core: it keys `Settings::shortcuts`, and the views register commands without seeing the app.
 - Findings: C25 (keymap), C26, A8 (indices), A9, A10, A11, A12, A13, A14, A15, A16, A17, A26, A27, TL1, TM5, U4, PF8,
   V1, WG5, CA5, MT5.
 
 #### D12 Settings values and the settings window
 
 - Typed at the boundary: column widths keyed by `Column`, `ColumnGroup` enum, `LanguageChoice::{System, Fixed}`,
-  `Option<FontFamily>`, sizes as `Option<…>`, placements (D3), reports (D9).
+  `Option<FontFamily>`, sizes as `Option<…>`, placements (D3), reports (D9), `DateStyle::Custom(DatePattern)` with the
+  pattern validated at input (F22).
 - The settings window: a `SettingId` for rows and anchors (no ids from translated labels), `SettingsSection` enum, a
   `Choice` trait (`ALL`, `label()`) on every enum offered as a choice, used by radio groups, chip groups, drop-downs and
   the views' settings rows (no `(value, label)` tables, no `usize` positions with `usize::MAX`), `tf!` instead of
   string replacement, the custom command placeholders from core's `Placeholder` enum, a generic `ListEditor<T>` keyed
-  by ids for custom commands, shells, folder programs, favorites and saved searches.
+  by ids for custom commands, shells, folder programs, favorites and saved searches (runtime ids, decision 7). The
+  editor works on today's records; D13 switches their fields to `ProgramCall`.
 - Widgets: `DropdownSlot<K>` keyed by the owner's enum, `Selectable<K>`, number widgets over a `Bounded` value with a
   plural unit message id.
-- Findings: C22, C23, C27, I1, U3, A6, A29, PF1, PF2, PF3, PF5, PF6, PF12, WG1, WG2, WG11, WG12.
+- Findings: C22, C23, C27, F22, I1, U3, A6, A29, PF1, PF2, PF3, PF5, PF6, PF12, WG1, WG2, WG11, WG12.
 
 ### Phase A6: domain areas
 
@@ -281,6 +344,8 @@ bar, at the stored form and in display.
   `Placeholder` enum with token and meaning; `FolderApp` without a throwaway `CustomCommand`; `ShellId` and
   `ShellFamily` once (not in core and platform separately); command-line switches as an enum; forwarding a target as a
   typed message; MIME types and `Exec` lines typed in the Linux adapter.
+- Arguments, working folder, extensions and program are written back in their canonical spelling (decision 6).
+- Small fixes: K1 for the MIME comment cache (`unwrap_or_else(PoisonError::into_inner)`).
 - Findings: C9, C10, C11, C13, C14, C15, P10, P12, A48, A51, A65, TM1.
 
 #### D14 File operations, jobs and undo
@@ -293,8 +358,12 @@ bar, at the stored form and in display.
   port, `JobEnd::{Finished(JobResult), Cancelled, Failed(…)}`.
 - App `ops`: a task's life as a state enum, one job classification, the queue plan by id, typed handover, typed
   rename of one item, units from the formatters, no English job names.
-- Findings: F42, F43, F44, F46, F47 (rest), F48, F28, F50, F51, F53, C46, C47, C49, C50, A28, A37, A68, A69, A72, OP1,
-  OP3, OP4, OP5, OP6, OP7, OP8, OP10, OP12, OP13, OP14, OP16, JB2, SV12.
+- Rename options: `SearchMode::{Text, Regex}`, a `Digits` newtype, the pattern parsed once into tokens (F68, the
+  part D9 leaves).
+- A69's typed update error comes from D20, which runs before this step.
+- Small fixes: K6 for `discard::measure` (its doc comment says that unreadable entries are not counted).
+- Findings: F42, F43, F44, F46, F47 (rest), F48, F28, F50, F51, F53, F68 (rename options), C46, C47, C49, C50, A28,
+  A37, A68, A69, A72, OP1, OP3, OP4, OP5, OP6, OP7, OP8, OP10, OP12, OP13, OP14, OP16, JB2, SV12.
 
 #### D15 Archives, file types and previews
 
@@ -302,6 +371,7 @@ bar, at the stored form and in display.
   browsable, writable and extract-only), a `FileStamp { size, modified }` for caches, nested archives as a list of
   `ArchiveLocation`s, the app's archive facade answering from typed items; file types, preview formats and media
   readers chosen by `FileType`/`Ext` once instead of extension strings in five places.
+- Small fixes: K6 for `archive::walk` (an entry that cannot be read goes into the skipped paths).
 - Findings: F24, F26, F27, F31, F63, SV1, SV2, SV9, IC3, PV1, DL11 (hashes).
 
 #### D16 Compare
@@ -309,13 +379,19 @@ bar, at the stored form and in display.
 - Index newtypes for candidates and entries, `CompareResult` as two variants, `Side::{A, B}` instead of `0`/`1`,
   `FileStamp` and named verdicts instead of tuples and bool pairs; the compare cache moves from the app to the compare
   domain; the compare bar and the "file i is item i" invariant as typed pairs.
-- Findings: F32, F33, F35, F36, F37, F39, A21, A22, A23, A24, L5.
+- The cache uses D9's `ByteVerdict`.
+- Copy marks: one table of the known foreign copy marks in `path::naming`, used by `has_copy_mark` and the listing's
+  stacks, and `CopyMark::all()` over every embedded language (F38).
+- Small fixes: K10 (that is F38).
+- Findings: F32, F33, F35, F36, F37, F38, F39, A21, A22, A23, A24, L5.
 
 #### D17 Search and saved searches
 
 - `SavedSearch` with typed fields (`SavedSearchId`, `Place`, `Criteria` with `Option` bounds), addressed by id, a
   draft type instead of empty-string sentinels, `SearchScope` covering "recursive", content hits as `Match { line,
   text }`, typed patterns, chips from typed criteria with `tf!`.
+- Places of saved searches by id (decision 5); extensions and dates written in their canonical spelling (decision 6).
+- Small fixes: K6 for the search (the count of unreadable folders in the search list's status).
 - Findings: F54, F55, F56, F57 (rest), A39, A54, A55, A74, L6, L7, DL4, FN1, FN2.
 
 #### D18 Folder trees and disk usage
@@ -323,6 +399,8 @@ bar, at the stored form and in display.
 - `NodeId` (D5) with `Option<NodeId>` instead of `NONE`/`0`, `NodeFlags` set with named queries, node kinds as an enum
   (folder-only fields on the folder variant), `geom::Rect` instead of `[f32; 4]`; the Properties' usage nodes and
   permissions typed. The views use the same types in part B.
+- DL10's `UnixMode` comes from D24, which runs before this step.
+- Small fixes: K6 for the disk usage (the count of unreadable folders in the scan and its dialog).
 - Findings: F58, F59, F60, F61, F62, DL9, DL10.
 
 #### D19 Sessions, tabs and windows
@@ -346,6 +424,8 @@ bar, at the stored form and in display.
   menu entries as `TrayItem::{Command(id, label), Separator}`, clipboard files with `ClipboardMode`, preview host
   states as an enum, network state as an enum, the compositor as a typed capability, the OS questions (`is Windows`,
   Wayland, drive letters as a proxy) as one `Os`/capability type from the platform, volume rules in the platform.
+- `DevicePath` comes from D7d. PF11's stored file names are typed in D28 (A1, SV5).
+- Small fixes: K1 for the tray tooltip, K4 (`Stream::finish` instead of waiting in `Drop`).
 - Findings: P5, P8, P15, P16, P19, RN1, SV13, A62, SV14, UP2, DL3, PF11, A31, A50, A70.
 
 #### D22 Translation runtime and tool
@@ -364,7 +444,8 @@ bar, at the stored form and in display.
 
 #### D24 Remote leftovers
 
-- Unix mode and owner as typed values (`UnixMode`, `Owner`), the FTP listing format as an enum.
+- Unix mode and owner as typed values (`UnixMode`, `Owner`), the FTP listing format as an enum. Runs before D18,
+  whose permission dialog (DL10) uses `UnixMode`.
 - Findings: R6 (R4, R5, R8 are closed by D7a, D2 and D3).
 
 ### Phase A7: the app's window parts
@@ -373,8 +454,8 @@ bar, at the stored form and in display.
 
 - Sidebar rows as a `RowKind` enum (not a bag of flags), typed actions, remembered servers parsed once, sections
   decided in one place, the cache key as a struct, folder tree bookkeeping with named types; shelf items as `Item`s
-  and the check state as one enum.
-- Findings: SB1, SB2, SB3, SB5, SB6, SB8, SH1, SH3, A58.
+  and the check state as one enum, shelf groups indexing items by a `ShelfIx` newtype (C51).
+- Findings: SB1, SB2, SB3, SB5, SB6, SB8, SH1, SH3, A58, C51.
 
 #### D26 File list and tabs
 
@@ -386,15 +467,18 @@ bar, at the stored form and in display.
 
 - Typed dialog modes and answers, typed tooltips, the pane row's kind as an enum, typed menu parts and geometry,
   quick filter chips from typed criteria, the palette's entries as typed items, the toolbar's special buttons as
-  variants, the preview target as an `Item`, the drag source as an enum.
-- Findings: A25, A30, A32, A38, A52, A57, A60, A66, DL6 (dialog part), DL7, DL8, DR1, DR2, TL3, PV3.
+  variants, the preview target as an `Item`, the drag source as an enum, the address picker's cache and open state as
+  named structs (NV5, with A38's `OpenPicker`).
+- Findings: A25, A30, A32, A38, A52, A57, A60, A66, DL6 (dialog part), DL7, DL8, DR1, DR2, TL3, PV3, NV5.
 
 #### D28 Icons, runner and widgets
 
 - Icon cache keys and results as types; the process runner's tray and peers typed (D21, D19 cover the rest); the
   remaining widget findings: key contexts as a `KeyContext` enum, menu entries without flag bags, menu roles, typed
-  offsets in the text field, the field shape as an enum.
-- Findings: IC4, WG3, WG4, WG6 (roles), WG8, WG9, A1, A3, SV5, SV10.
+  offsets in the text field, the field shape as an enum; the trace's timing stretches and stored files as enums (U6,
+  shared with A1's `StoredFile`).
+- Small fixes: K5 (the watchdog ends with exit code 3).
+- Findings: IC4, WG3, WG4, WG6 (roles), WG8, WG9, A1, A3, SV5, SV10, U6.
 
 ---
 
@@ -407,6 +491,8 @@ bar, at the stored form and in display.
   scroll bars per `Axis`; `RenameAt` and `FinderHit` instead of nested options; icon generations and running-search
   stamps as `Option`s; tips as `TipId`; `DeleteMode`; `RunId`; `class_index` replaced by exhaustive matches on
   `FileClass`.
+- Small fixes: K2 for the registry (`ViewSlots::left` with one entry per registry position, no limit of 64 views;
+  the doc comment of `registry::empty_of`).
 - Findings: V5, V6, V7, V9 (rest), V10, V12 (rest), V13 (rest), V14 (rest).
 
 #### D30 Parts shared by the views
@@ -424,6 +510,8 @@ bar, at the stored form and in display.
 
 #### D32 Calendar view
 
+- `DateKind` moves from this crate (`pub(crate)` today) to `filemar-fs` `listing`, next to `SortKey`: the timeline
+  (TI5) and the platformer (PL6) use it, and views may not depend on each other. Runs before D35 and D37.
 - Findings: CA1, CA2, CA6, CA7.
 
 #### D33 Space view
@@ -457,17 +545,20 @@ bar, at the stored form and in display.
 - `ScapeMode` decided once, `BlockId`/`RoadId`/`MemberIx`, `PaintEntry`, `Owner` with typed payloads and a `Parent`
   variant, `DirSource`, `FolderSize`, `NodeFlags`, a `SceneKey` struct, places instead of path text, `WalkKey`,
   `Query`, `Motion`, `InfoPanel`.
+- Small fixes: K9 (one `pp` instead of five copies).
 - Findings: SC1, SC2, SC3, SC4, SC5, SC6, SC7, SC8, SC9.
 
 ---
 
 ## Order and tracking
 
-- Part A before part B. Within part A: D1 → D6 (each stands alone), then D7a → D7f, D8, D9, D10 → D12, D13 → D24 (in
-  any order; D18 before D29 because the views use its `NodeId`), D25 → D28.
-- Part B: D29 and D30 first, then D31 → D38 in any order.
-- Not in this plan: the copy marks (F38) and the five `pp` copies in scape (part of SC9), which the plan for the small
-  fixes changes.
+- Part A before part B. Within part A: D1 → D6 (each stands alone), D8a, D7a → D7f, D8b, D9, D10 → D12, then
+  D24 → D18 → D15 → D16 → D17 → D13 → D20 → D14 → D19 → D21 → D22 → D23, then D25 → D28. Reasons for the order of
+  the domain areas: D24 before D18 (`UnixMode`), D20 before D14 (the typed update error), D18 before D29 (`NodeId`),
+  D17 before D19 (`SearchScope`).
+- Part B: D29 and D30 first, then D31 → D38 in any order, except D32 before D35 and D37 (`DateKind`).
+- The small fixes made by steps of this plan: K1 in D13 and D21, K2 in D10 and D29, K3 in D7b, K4 in D21, K5 in
+  D28, K6 in D6, D7b, D14, D15, D17 and D18, K7 in D7a, K8 in D9, K9 in D38, K10 in D16.
 - Some findings were fixed since they were written down (review item 7 already typed `WindowId`, `GroupId`,
   `DriveKey`); a step checks its findings against the code first and skips what is done.
 - When D7 is done, review item 7 is closed; when D9 is done, the typed errors of review item 6; when D30 is done,
