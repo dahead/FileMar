@@ -14,16 +14,17 @@ mod sort;
 pub use extensions::{ExtId, ExtTable, Extensions};
 pub use file_type::{Ext, FileType};
 pub use ix::{ItemIx, ItemVec};
-pub use shown::{Selection, row_of, shown_order};
+pub use shown::{Hidden, SelectMode, Selection, row_of, shown_order};
 mod items;
 
 pub use attrs::{Attr, Attrs, CloudState, ItemKind};
 pub use changes::{Applied, Change, NameIndex, apply as apply_changes, name_hash};
-pub use filter::{Age, Filter, Kind, MinSize, NamePatterns, QuickFilter, TextFilter, top_extensions};
+pub use filter::{Age, ExtCount, Filter, Kind, MinSize, NamePatterns, QuickFilter, TextFilter, top_extensions};
 pub use group::{GroupBy, GroupHead, GroupLabel, SIZE_GROUPS, group_tagged, size_group};
 pub use items::{FileItem, HardLinkId, ItemMeta, Listing};
 pub use sort::{
-    FolderPlacement, SortKey, SortOrder, merge_sorted, natural_cmp, sort_indices, sort_indices_ranked, tag_rank,
+    FolderPlacement, SortDirection, SortKey, SortOrder, merge_sorted, natural_cmp, sort_indices, sort_indices_ranked,
+    tag_rank,
 };
 
 mod datetime;
@@ -35,4 +36,4 @@ pub use datetime::{
     pattern_valid as date_pattern_valid,
 };
 pub use dir_reader::{DirReader, Volumes, meta_from_std, stat_std, subfolders_of};
-pub use stack::{key as stack_key, leaders as stack_leaders};
+pub use stack::{Stack, key as stack_key, stacks};

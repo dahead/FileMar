@@ -24,23 +24,42 @@ fn mode(file: &File) -> u32 {
     mode
 }
 
-/// One item of a folder listing; `None` for `.`, `..`, the folder itself and lines that are no item.
-pub(crate) fn parse(line: &str, mlsd: bool) -> Option<(String, ItemMeta)> {
-    let file = if mlsd {
-        // `type=cdir` / `type=pdir` are the folder and its parent.
-        let facts = line.split_once(' ').map_or("", |(f, _)| f).to_ascii_lowercase();
-        if facts.contains("type=cdir") || facts.contains("type=pdir") {
+/// The command a server lists folders with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ListCommand {
+    /// `MLSD` (and `MLST` for one item): facts with exact sizes and times.
+    Mlsd,
+    /// `LIST`: Unix `ls -l` or DOS lines.
+    List,
+}
+
+/// One item of a folder listing.
+pub(crate) struct Listed {
+    pub(crate) name: String,
+    pub(crate) meta: ItemMeta,
+}
+
+impl ListCommand {
+    /// One line of this command's answer as an item; `None` for `.`, `..`, the folder itself and lines that are no
+    /// item.
+    pub(crate) fn parse(self, line: &str) -> Option<Listed> {
+        let file = match self {
+            ListCommand::Mlsd => {
+                // `type=cdir` / `type=pdir` are the folder and its parent.
+                let facts = line.split_once(' ').map_or("", |(f, _)| f).to_ascii_lowercase();
+                if facts.contains("type=cdir") || facts.contains("type=pdir") {
+                    return None;
+                }
+                ListParser::parse_mlsd(line).ok()?
+            }
+            ListCommand::List => ListParser::parse_posix(line).or_else(|_| ListParser::parse_dos(line)).ok()?,
+        };
+        let name = file.name();
+        if name.is_empty() || name == "." || name == ".." {
             return None;
         }
-        ListParser::parse_mlsd(line).ok()?
-    } else {
-        ListParser::parse_posix(line).or_else(|_| ListParser::parse_dos(line)).ok()?
-    };
-    let name = file.name();
-    if name.is_empty() || name == "." || name == ".." {
-        return None;
+        Some(Listed { name: name.to_owned(), meta: meta(&file) })
     }
-    Some((name.to_owned(), meta(&file)))
 }
 
 /// The answer of `MLST` for one item.

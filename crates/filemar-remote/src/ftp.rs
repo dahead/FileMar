@@ -4,7 +4,7 @@
 //! the system's root certificates. Without a user the login is anonymous.
 
 use crate::common::other;
-use crate::ftp_list;
+use crate::ftp_list::{self, ListCommand};
 use crate::login::Problem;
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::ItemMeta;
@@ -37,8 +37,7 @@ pub(crate) struct FtpFs {
     login: Login,
     idle: Arc<Mutex<Vec<Stream>>>,
     home: String,
-    /// The server lists with `MLSD` (exact sizes and times) instead of `LIST`.
-    mlsd: bool,
+    listing: ListCommand,
 }
 
 impl FtpFs {
@@ -55,8 +54,11 @@ impl FtpFs {
         };
         let mut first = open(&login, password.is_some() || anonymous)?;
         let home = first.pwd().unwrap_or_else(|_| "/".into());
-        let mlsd = first.feat().is_ok_and(|f| f.keys().any(|k| k.eq_ignore_ascii_case("MLST")));
-        Ok(FtpFs { login, idle: Arc::new(Mutex::new(vec![first])), home, mlsd })
+        let listing = match first.feat().is_ok_and(|f| f.keys().any(|k| k.eq_ignore_ascii_case("MLST"))) {
+            true => ListCommand::Mlsd,
+            false => ListCommand::List,
+        };
+        Ok(FtpFs { login, idle: Arc::new(Mutex::new(vec![first])), home, listing })
     }
 
     fn take(&self) -> io::Result<Stream> {
@@ -173,23 +175,22 @@ impl RemoteFs for FtpFs {
     }
 
     fn list(&self, dir: &str, visit: &mut dyn FnMut(&str, ItemMeta), control: &Control) -> io::Result<()> {
-        let lines = if self.mlsd {
-            self.with(|s| s.mlsd(Some(dir)))?
-        } else {
+        let lines = match self.listing {
+            ListCommand::Mlsd => self.with(|s| s.mlsd(Some(dir)))?,
             // `LIST <path>` breaks on names with spaces on some servers: change into the folder first.
-            self.with(|s| {
+            ListCommand::List => self.with(|s| {
                 s.cwd(dir)?;
                 s.list(None)
-            })?
+            })?,
         };
         for line in &lines {
             if control.is_cancelled() {
                 return Err(Cancelled.into());
             }
-            if let Some((name, meta)) = ftp_list::parse(line, self.mlsd)
-                && filemar_fs::server::is_plain_name(&name)
+            if let Some(listed) = self.listing.parse(line)
+                && filemar_fs::server::is_plain_name(&listed.name)
             {
-                visit(&name, meta);
+                visit(&listed.name, listed.meta);
             }
         }
         Ok(())
@@ -199,9 +200,12 @@ impl RemoteFs for FtpFs {
         if path == "/" {
             return Ok(ftp_list::root());
         }
-        if self.mlsd {
-            let line = self.with(|s| s.mlst(Some(path)))?;
-            return ftp_list::parse_mlst(&line).ok_or_else(not_found);
+        match self.listing {
+            ListCommand::Mlsd => {
+                let line = self.with(|s| s.mlst(Some(path)))?;
+                return ftp_list::parse_mlst(&line).ok_or_else(not_found);
+            }
+            ListCommand::List => {}
         }
         // Without MLST: the item's line in its folder's listing.
         let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));

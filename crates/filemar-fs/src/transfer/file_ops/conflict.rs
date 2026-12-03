@@ -14,11 +14,27 @@ pub struct Conflict {
     pub target: PathBuf,
     pub source_meta: ItemMeta,
     pub target_meta: ItemMeta,
-    /// Both sides are on this computer (only there their contents can be compared, [`same_content`]).
-    pub local: bool,
+    pub place: ConflictPlace,
+}
+
+/// Where the two files of a conflict are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConflictPlace {
+    /// Both on this computer.
+    ThisComputer,
+    /// One of them (or both) on a server.
+    Server,
 }
 
 impl Conflict {
+    /// Whether the contents of both files can be compared ([`same_content`]): only on this computer.
+    pub fn contents_comparable(&self) -> bool {
+        match self.place {
+            ConflictPlace::ThisComputer => true,
+            ConflictPlace::Server => false,
+        }
+    }
+
     /// Same size: worth offering a content comparison ([`same_content`]).
     pub fn same_size(&self) -> bool {
         self.source_meta.size == self.target_meta.size

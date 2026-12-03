@@ -25,23 +25,39 @@ pub fn rename(hub: &dyn RemoteHub, from: &Path, name: &str) -> io::Result<()> {
     }
 }
 
-/// Creates a folder (or a file with `content`) named `name`, or the first free variant ("name (2)"), in `folder`;
-/// returns its path.
-pub fn create(hub: &dyn RemoteHub, folder: &Path, name: &str, is_folder: bool, content: &[u8]) -> io::Result<PathBuf> {
+/// An item to create: an empty folder or a file with its content.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NewItem {
+    Folder,
+    File(Vec<u8>),
+}
+
+impl NewItem {
+    /// The shape of the item's name: a file's extension stays when a free name is made.
+    pub fn name_shape(&self) -> NameShape {
+        match self {
+            NewItem::Folder => NameShape::Whole,
+            NewItem::File(_) => NameShape::File,
+        }
+    }
+}
+
+/// Creates `new` named `name`, or the first free variant ("name (2)"), in `folder`; returns its path.
+pub fn create(hub: &dyn RemoteHub, folder: &Path, name: &str, new: &NewItem) -> io::Result<PathBuf> {
     let folder = parse(folder)?;
     let fs = hub.connect(&folder.server)?;
     let exists = |n: &OsStr| fs.stat(&folder.join(&n.to_string_lossy()).path).is_ok();
-    let shape = if is_folder { NameShape::Whole } else { NameShape::File };
-    let name = free_name(OsStr::new(name), shape, None, exists);
+    let name = free_name(OsStr::new(name), new.name_shape(), None, exists);
     let item = folder.join(&name.to_string_lossy());
-    if is_folder {
-        fs.make_dir(&item.path)?;
-    } else {
-        let mut file = fs.create(&item.path)?;
-        let written = file.write_all(content).and_then(|()| file.finish());
-        if let Err(e) = written {
-            let _ = fs.remove_file(&item.path);
-            return Err(e);
+    match new {
+        NewItem::Folder => fs.make_dir(&item.path)?,
+        NewItem::File(content) => {
+            let mut file = fs.create(&item.path)?;
+            let written = file.write_all(content).and_then(|()| file.finish());
+            if let Err(e) = written {
+                let _ = fs.remove_file(&item.path);
+                return Err(e);
+            }
         }
     }
     Ok(item.to_path())

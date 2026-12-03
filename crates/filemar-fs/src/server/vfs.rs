@@ -1,6 +1,6 @@
 //! A server as a [`Vfs`]: paths in filemar's form (`sftp://user@host:port/a/b`), of which the server sees the part
-//! after its [`Server::key`]. With `memo`, each folder's listing is kept from its first read to its second, so an
-//! operation that counts before it works lists every server folder once.
+//! after its [`Server::key`]. With [`FolderReads::Twice`], each folder's listing is kept from its first read to its
+//! second, so an operation that counts before it works lists every server folder once.
 
 use super::port::{RemoteFs, RemoteWriter};
 use crate::control::{Cancelled, Control};
@@ -16,6 +16,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 type Listing = Vec<(String, ItemMeta)>;
 
+/// How often an operation reads each folder of a server.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FolderReads {
+    Once,
+    /// Once to count, once to work: the first listing is kept for the second read.
+    Twice,
+}
+
 pub struct RemoteVfs {
     fs: Arc<dyn RemoteFs>,
     /// `sftp://user@host:port`, the start of every path on this server.
@@ -24,8 +32,12 @@ pub struct RemoteVfs {
 }
 
 impl RemoteVfs {
-    pub fn new(fs: Arc<dyn RemoteFs>, server: &Server, memo: bool) -> RemoteVfs {
-        RemoteVfs { fs, key: server.key(), memo: memo.then(Mutex::default) }
+    pub fn new(fs: Arc<dyn RemoteFs>, server: &Server, reads: FolderReads) -> RemoteVfs {
+        let memo = match reads {
+            FolderReads::Once => None,
+            FolderReads::Twice => Some(Mutex::default()),
+        };
+        RemoteVfs { fs, key: server.key(), memo }
     }
 
     pub fn fs(&self) -> &Arc<dyn RemoteFs> {

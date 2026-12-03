@@ -5,7 +5,7 @@
 
 use super::cx::Cx;
 use crate::control::{Cancelled, Control};
-use crate::transfer::file_ops::op::{OpError, OpOutcome};
+use crate::transfer::file_ops::op::{OpError, OpOutcome, TransferMode};
 use crate::transfer::file_ops::scan::is_link;
 use crate::vfs::{Entry, EntryKind, LocalFs};
 use crate::vfs::{temp_name, temp_sibling};
@@ -152,10 +152,13 @@ impl Copier {
 
     /// Notes `src` (`kind`) as copied by a move, for the source's removal ([`Copier::take`]).
     fn note(&mut self, cx: Cx<'_>, src: &Path, kind: EntryKind) {
-        if cx.moving {
-            self.copied.push(src.to_path_buf());
-            if cx.pair.src.local().is_none() {
-                self.copied_kinds.push(kind);
+        match cx.mode {
+            TransferMode::Copy => {}
+            TransferMode::Move => {
+                self.copied.push(src.to_path_buf());
+                if cx.pair.src.local().is_none() {
+                    self.copied_kinds.push(kind);
+                }
             }
         }
     }
@@ -186,7 +189,7 @@ fn copy_local(cx: Cx<'_>, local: &LocalFs, src: &Path, dest: &Path, meta: &Metad
         Err(io::Error::other(t("ops.special_file_pipe_socket")))
     } else {
         let (control, progress) = (cx.control, cx.progress);
-        files.copy_file(src, dest, meta, cx.moving, &mut |bytes| {
+        files.copy_file(src, dest, meta, cx.mode, &mut |bytes| {
             progress.add_bytes(bytes);
             control.checkpoint()
         })

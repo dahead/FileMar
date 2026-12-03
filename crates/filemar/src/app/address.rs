@@ -12,6 +12,7 @@ use crate::nav::NavAction;
 use crate::nav::picker::{self, Subfolders};
 use crate::widgets::InputEvent;
 use crate::widgets::menu::MenuEntry;
+use filemar_fs::listing::Hidden;
 use filemar_i18n::t;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -63,8 +64,8 @@ impl Navigator {
         let text = edit.input.read(wcx.cx).text().to_owned();
         let Some(dir) = edit.completion.update(&text, &folder) else { return };
         let settings = SettingsStore::read(wcx.cx);
-        let task =
-            picker::read_in_thread(dir.clone(), settings.list.show_hidden, filemar_platform::current().dir_reader());
+        let hidden = Hidden::from_show_hidden(settings.list.show_hidden);
+        let task = picker::read_in_thread(dir.clone(), hidden, filemar_platform::current().dir_reader());
         wcx.cx
             .spawn_in(wcx.window, async move |root, cx| {
                 let result = task.await;
@@ -152,7 +153,7 @@ impl Navigator {
 
     /// Opens the subfolder picker of crumb `index` (folder `folder`) at `at`.
     pub(super) fn open_picker(&mut self, index: usize, folder: PathBuf, at: Point<Pixels>, wcx: &mut WinCx<'_, '_>) {
-        let hidden = SettingsStore::read(wcx.cx).list.show_hidden;
+        let hidden = Hidden::from_show_hidden(SettingsStore::read(wcx.cx).list.show_hidden);
         self.bar.picker_mut().set_open(Some((index, folder.clone())));
         // What was read last shows at once; the folder is read again all the same, and the menu follows when
         // its subfolders are others by now.

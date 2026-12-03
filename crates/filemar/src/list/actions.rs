@@ -4,8 +4,9 @@ use super::receive::Async;
 use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::path::{Item, NameShape, PlaceKind, unique_name};
+use filemar_fs::path::{Item, PlaceKind, unique_name};
 use filemar_fs::rename::RenameSource;
+use filemar_fs::server::NewItem;
 use filemar_i18n::tr_mark;
 use filemar_platform::ParentWindow;
 use gpui::Context;
@@ -179,36 +180,33 @@ impl FileList {
     /// Creates "New folder" (or "New text document.txt" with `folder = false`) with the first free name on a
     /// worker; the new item is then selected and renamed.
     pub(crate) fn create_new(&mut self, folder: bool) {
-        let (dir, remote, send) = (self.core.folder().to_path_buf(), self.place_kind().is_remote(), self.sender());
-        filemar_ui_base::worker::spawn("create", move || {
-            let name = filemar_i18n::t(if folder {
-                tr_mark!("common.new_folder")
-            } else {
-                tr_mark!("list.new_text_document_txt")
-            });
-            if remote {
-                let created = filemar_fs::server::create(filemar_remote::hub(), &dir, name, folder, &[]);
-                return send(remote_created(&dir, name, created));
-            }
-            let shape = if folder { NameShape::Whole } else { NameShape::File };
-            let path = unique_name(&dir, name, shape, None);
-            let result = if folder { std::fs::create_dir(&path) } else { std::fs::File::create_new(&path).map(drop) };
-            send(created_result(path, result));
-        });
+        let (name, new) = match folder {
+            true => (tr_mark!("common.new_folder"), NewItem::Folder),
+            false => (tr_mark!("list.new_text_document_txt"), NewItem::File(Vec::new())),
+        };
+        self.create_item(filemar_i18n::t(name), new);
     }
 
     /// Writes `bytes` as a new file named like `name` (first free variant) on a worker; it is then selected and
     /// renamed like a new text document (pasted images and text).
     pub(crate) fn create_file_with(&mut self, name: &'static str, bytes: Vec<u8>) {
+        self.create_item(name, NewItem::File(bytes));
+    }
+
+    /// Creates `new` named like `name` (first free variant) on a worker; it is then selected and renamed.
+    fn create_item(&mut self, name: &'static str, new: NewItem) {
         let (dir, remote, send) = (self.core.folder().to_path_buf(), self.place_kind().is_remote(), self.sender());
         filemar_ui_base::worker::spawn("create", move || {
             use std::io::Write as _;
             if remote {
-                let created = filemar_fs::server::create(filemar_remote::hub(), &dir, name, false, &bytes);
+                let created = filemar_fs::server::create(filemar_remote::hub(), &dir, name, &new);
                 return send(remote_created(&dir, name, created));
             }
-            let path = unique_name(&dir, name, NameShape::File, None);
-            let result = std::fs::File::create_new(&path).and_then(|mut f| f.write_all(&bytes));
+            let path = unique_name(&dir, name, new.name_shape(), None);
+            let result = match &new {
+                NewItem::Folder => std::fs::create_dir(&path),
+                NewItem::File(bytes) => std::fs::File::create_new(&path).and_then(|mut f| f.write_all(bytes)),
+            };
             send(created_result(path, result));
         });
     }

@@ -6,6 +6,7 @@
 
 use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
+use filemar_fs::listing::SelectMode;
 use filemar_ui_base::geom::V2;
 use filemar_view::pointer::DRAG_THRESHOLD;
 use filemar_view::rows::Band;
@@ -37,6 +38,7 @@ impl FileList {
             self.finish_rename(true, window, cx);
         }
         let command = mods.control || mods.platform;
+        let mode = if command { SelectMode::Add } else { SelectMode::Replace };
         match button {
             MouseButton::Left => {
                 if self.header_down(views, p, clicks, cx) || self.core.viewport_mut().scroll_mut().press(p) {
@@ -72,7 +74,7 @@ impl FileList {
                         if mods.shift {
                             let p = self.core.parts();
                             let (view, sel) = (p.shown.view(), p.sel);
-                            sel.select_range(view, row, command);
+                            sel.select_range(view, row, mode);
                         } else if command {
                             self.core.sel_mut().toggle(item);
                         } else if self.core.sel().is_selected(item) {
@@ -84,9 +86,9 @@ impl FileList {
                         }
                     }
                     None => {
-                        self.core.sel_mut().begin_band(command);
+                        self.core.sel_mut().begin_band(mode);
                         let start = self.core.viewport().to_content(p);
-                        self.core.pointer_mut().band = Some(Band::new(start, command));
+                        self.core.pointer_mut().band = Some(Band::new(start));
                         self.core.pointer_mut().band_tick = Some(Instant::now());
                     }
                 }

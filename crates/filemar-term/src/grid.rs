@@ -5,6 +5,15 @@ use super::reflow;
 use super::row::Row;
 use std::collections::VecDeque;
 
+/// Where the rows scrolled off the top of a region go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Leaving {
+    /// Into the scrollback (a full-screen region of the primary screen).
+    ToHistory,
+    /// Nowhere: they are blanked and come back at the bottom.
+    Discard,
+}
+
 /// One screen: `rows` visible rows of `cols` cells and (primary screen only) the lines scrolled off the top. History
 /// rows may be shorter than `cols` (the missing cells are blank).
 pub(crate) struct Grid {
@@ -85,19 +94,21 @@ impl Grid {
         self.history.push_back(row);
     }
 
-    /// Scrolls rows `top..bottom` up by `n`: the top rows leave (into the history when `keep`), blank rows enter
-    /// at the bottom.
-    pub(crate) fn scroll_up(&mut self, top: usize, bottom: usize, n: usize, blank: Cell, keep: bool) {
+    /// Scrolls rows `top..bottom` up by `n`: the top rows leave as `leaving` says, blank rows enter at the bottom.
+    pub(crate) fn scroll_up(&mut self, top: usize, bottom: usize, n: usize, blank: Cell, leaving: Leaving) {
         let n = n.min(bottom - top);
         for _ in 0..n {
             let mut gone = self.rows.remove(top);
-            let fresh = if keep {
-                let fresh = self.fresh_row(blank);
-                self.push_history(gone);
-                fresh
-            } else {
-                gone.reset(self.cols, blank);
-                gone
+            let fresh = match leaving {
+                Leaving::ToHistory => {
+                    let fresh = self.fresh_row(blank);
+                    self.push_history(gone);
+                    fresh
+                }
+                Leaving::Discard => {
+                    gone.reset(self.cols, blank);
+                    gone
+                }
             };
             self.rows.insert(bottom - 1, fresh);
         }
@@ -206,10 +217,10 @@ impl Grid {
         }
     }
 
-    /// Changes the number of rows. Returns how many rows the content moved down (negative: up), so the cursor can
-    /// follow. Shrinking drops empty rows below `cursor` first, then moves rows from the top into the history;
-    /// growing brings rows back from the history (when `history` is used) before adding blank rows.
-    pub(crate) fn set_lines(&mut self, lines: usize, cursor: usize, history: bool) -> isize {
+    /// Changes the number of rows without the history (the alternate screen's way; the primary one reflows).
+    /// Returns how many rows the content moved down (negative: up), so the cursor can follow. Shrinking drops empty
+    /// rows below `cursor` first, then rows from the top; growing adds blank rows.
+    pub(crate) fn set_lines(&mut self, lines: usize, cursor: usize) -> isize {
         let old = self.rows.len();
         let mut shift = 0isize;
         if lines < old {
@@ -217,26 +228,12 @@ impl Grid {
             let below = old - 1 - cursor.min(old - 1);
             let from_bottom = excess.min(below);
             self.rows.truncate(old - from_bottom);
-            for _ in 0..excess - from_bottom {
-                let row = self.rows.remove(0);
-                if history {
-                    self.push_history(row);
-                }
-                shift -= 1;
-            }
+            let from_top = excess - from_bottom;
+            self.rows.drain(..from_top);
+            shift -= from_top as isize;
         } else if lines > old {
-            let mut add = lines - old;
-            while add > 0 && history {
-                let Some(mut row) = self.history.pop_back() else { break };
-                // History rows may be shorter than the screen (reflow keeps them as they are).
-                row.cells_mut().resize(self.cols, Cell::BLANK);
-                row.touch();
-                self.rows.insert(0, row);
-                shift += 1;
-                add -= 1;
-            }
             let cols = self.cols;
-            self.rows.extend((0..add).map(|_| Row::new(cols, Cell::BLANK)));
+            self.rows.extend((0..lines - old).map(|_| Row::new(cols, Cell::BLANK)));
         }
         shift
     }

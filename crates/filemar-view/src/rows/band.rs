@@ -13,14 +13,12 @@ pub struct Band {
     /// Content coordinates, so the band stays anchored while the list scrolls.
     start: V2,
     current: V2,
-    /// Ctrl was held: the band toggles what it covers.
-    toggle: bool,
 }
 
 impl Band {
-    /// A band from content point `start` (`toggle`: Ctrl was held).
-    pub fn new(start: V2, toggle: bool) -> Self {
-        Band { start, current: start, toggle }
+    /// A band from content point `start`.
+    pub fn new(start: V2) -> Self {
+        Band { start, current: start }
     }
 
     pub fn rect(&self) -> Rect {
@@ -56,11 +54,11 @@ impl ListCore {
         let current = V2 { x: content.x.clamp(0.0, size.x), y: content.y.clamp(0.0, size.y) };
         let Some(band) = &mut self.pointer_mut().band else { return };
         band.current = current;
-        let (rect, toggle) = (band.rect(), band.toggle);
+        let rect = band.rect();
         let mut rows = std::mem::take(&mut self.pointer_mut().rows);
         rows.clear();
         self.viewport().layout().rows_in(rect, self.shown().view().len(), |row| rows.push(self.shown().view()[row]));
-        self.sel_mut().apply_band(rows.iter().copied(), toggle);
+        self.sel_mut().apply_band(rows.iter().copied());
         self.pointer_mut().rows = rows;
     }
 

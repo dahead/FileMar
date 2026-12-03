@@ -6,20 +6,28 @@ use std::cell::Cell;
 use std::fs::File;
 use std::io::{self, Read};
 
+/// What a [`Source`] does when its file fails or ends before the length it was given.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Shortfall {
+    /// It ends there (a read error goes to the writer).
+    Stop,
+    /// It hands out zeros up to the length (a tar entry whose header announced the size).
+    PadWithZeros,
+}
+
 pub(super) struct Source<'a> {
     file: File,
     /// Bytes still to hand out.
     left: u64,
-    /// After an error or an early end: hand out zeros until `left` is used up (a tar entry of a fixed size).
-    fill: bool,
+    shortfall: Shortfall,
     /// The file's own read error, or a note that it ended early.
     failed: &'a Cell<Option<io::Error>>,
 }
 
 impl<'a> Source<'a> {
-    /// At most `len` bytes of `file`; `fill`: exactly `len` bytes, zeros after an error or an early end.
-    pub(super) fn new(file: File, len: u64, fill: bool, failed: &'a Cell<Option<io::Error>>) -> Self {
-        Source { file, left: len, fill, failed }
+    /// At most `len` bytes of `file`; exactly `len` with [`Shortfall::PadWithZeros`].
+    pub(super) fn new(file: File, len: u64, shortfall: Shortfall, failed: &'a Cell<Option<io::Error>>) -> Self {
+        Source { file, left: len, shortfall, failed }
     }
 
     fn zeros(&mut self, buf: &mut [u8]) -> usize {
@@ -47,7 +55,7 @@ impl Read for Source<'_> {
         }
         let max = buf.len().min(usize::try_from(self.left).unwrap_or(usize::MAX));
         match self.file.read(&mut buf[..max]) {
-            Ok(0) if self.fill => {
+            Ok(0) if self.shortfall == Shortfall::PadWithZeros => {
                 self.failed.set(Some(io::Error::new(
                     io::ErrorKind::UnexpectedEof,
                     filemar_i18n::t("archive.file_got_shorter"),
@@ -59,7 +67,7 @@ impl Read for Source<'_> {
                 Ok(n)
             }
             Err(e) if e.kind() == io::ErrorKind::Interrupted => Err(e),
-            Err(e) if self.fill => {
+            Err(e) if self.shortfall == Shortfall::PadWithZeros => {
                 self.failed.set(Some(e));
                 Ok(self.zeros(buf))
             }

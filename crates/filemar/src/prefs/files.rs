@@ -11,7 +11,7 @@ use crate::widgets::slider::{Slider, SliderEvent};
 use crate::widgets::{Tooltip, button, checkbox};
 use filemar_core::settings::{Column, Settings};
 use filemar_fs::listing::GroupBy;
-use filemar_fs::listing::{FolderPlacement, SortKey};
+use filemar_fs::listing::{FolderPlacement, SortDirection, SortKey};
 use filemar_i18n::t;
 use filemar_i18n::{tf, tr_mark};
 use filemar_ui_base::theme::metrics as m;
@@ -132,10 +132,10 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
     .map(|k| (k, Command::get(Cmd::SortBy(k)).text()));
     r.choice(t("common.sort_by"), "", s.list.sort.key, &keys, |s, v| s.list.sort.key = v, cx);
     let directions = [
-        (false, Command::get(Cmd::SortDescending(false)).text()),
-        (true, Command::get(Cmd::SortDescending(true)).text()),
+        (SortDirection::Ascending, Command::get(Cmd::SortDescending(false)).text()),
+        (SortDirection::Descending, Command::get(Cmd::SortDescending(true)).text()),
     ];
-    r.choice(t("prefs.sort_direction"), "", s.list.sort.descending, &directions, |s, v| s.list.sort.descending = v, cx);
+    r.choice(t("prefs.sort_direction"), "", s.list.sort.direction, &directions, |s, v| s.list.sort.direction = v, cx);
     let placements =
         [FolderPlacement::First, FolderPlacement::Last].map(|f| (f, Command::get(Cmd::FolderPlacement(f)).text()));
     r.choice(

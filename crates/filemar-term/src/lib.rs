@@ -25,6 +25,6 @@ mod writer;
 
 pub use cell::{Cell, Color};
 pub use input::{Key, Mods, MouseButton, MouseEvent, encode_key, encode_mouse, encode_paste};
-pub use modes::{CursorShape, Modes, MouseMode};
+pub use modes::{CursorShape, Modes, MouseMode, ScreenKind};
 pub use row::Row;
 pub use term::{DEFAULT_SCROLLBACK, Term};

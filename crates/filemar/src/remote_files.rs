@@ -4,7 +4,7 @@
 //! removed at exit; a copy keeps the file's name, so applications see the right type. Items inside archives are
 //! extracted there the same way when they leave the archive (open, copy: [`materialize`]).
 
-use filemar_fs::archive::split_archive_path;
+use filemar_fs::archive::{Existing, split_archive_path};
 use filemar_fs::control::Control;
 use filemar_fs::path::{ItemPath, LocalPath, PlaceKind};
 use filemar_fs::server::{RemoteHub as _, RemotePath};
@@ -247,7 +247,7 @@ pub(crate) fn materialize_with(
     made(&temp);
     for (archive, items) in by_archive {
         let files = filemar_platform::current().files();
-        let result = filemar_fs::archive::extract(&archive, &items, &temp, false, control, files.as_ref())?;
+        let result = filemar_fs::archive::extract(&archive, &items, &temp, Existing::Keep, control, files.as_ref())?;
         // Stopped, the copies are partial: no result rather than one that looks whole.
         if result.cancelled {
             return Err(filemar_fs::control::Cancelled.into());

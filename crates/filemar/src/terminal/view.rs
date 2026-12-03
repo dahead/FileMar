@@ -7,7 +7,7 @@
 use super::input::{mods, mouse_button};
 use super::rows::RowCaches;
 use filemar_platform::pty::PtySize;
-use filemar_term::{self as terminal, Mods, MouseButton, MouseEvent, MouseMode, Term};
+use filemar_term::{self as terminal, Mods, MouseButton, MouseEvent, MouseMode, ScreenKind, Term};
 use gpui::{MouseDownEvent, MouseMoveEvent, Pixels, Point, ScrollDelta, ScrollWheelEvent, Size};
 
 /// A cell, word or line: its first and last cell (absolute line, column).
@@ -272,7 +272,7 @@ impl TermView {
             if modes.mouse != MouseMode::Off {
                 let ev = if up { MouseEvent::WheelUp } else { MouseEvent::WheelDown };
                 terminal::encode_mouse(ev, col, row, m, modes, &mut out);
-            } else if modes.alt_screen {
+            } else if modes.screen == ScreenKind::Alternate {
                 let key = if up { terminal::Key::Up } else { terminal::Key::Down };
                 terminal::encode_key(key, Mods::default(), modes, &mut out);
             } else {

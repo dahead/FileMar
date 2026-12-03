@@ -3,7 +3,7 @@
 
 use super::cell::Cell;
 use super::cursor::{Cursor, Pen, Saved};
-use super::modes::CursorShape;
+use super::modes::{CursorShape, ScreenKind};
 use super::screen::Screen;
 use unicode_width::UnicodeWidthChar;
 
@@ -11,10 +11,33 @@ use unicode_width::UnicodeWidthChar;
 /// shapes them; they keep their own cells.
 const ZWJ: char = '\u{200d}';
 
+/// Whether switching screens saves and restores the cursor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SaveCursor {
+    Yes,
+    No,
+}
+
+/// DECSC's saved cursor of each screen.
+#[derive(Clone, Copy, Debug, Default)]
+struct SavedPerScreen {
+    primary: Saved,
+    alternate: Saved,
+}
+
+impl SavedPerScreen {
+    fn of(&mut self, screen: ScreenKind) -> &mut Saved {
+        match screen {
+            ScreenKind::Primary => &mut self.primary,
+            ScreenKind::Alternate => &mut self.alternate,
+        }
+    }
+}
+
 pub(crate) struct Writer {
     cursor: Cursor,
-    /// DECSC's saved cursor, one per screen (primary, alternate).
-    saved: [Saved; 2],
+    /// DECSC's saved cursor, one per screen.
+    saved: SavedPerScreen,
     /// G0/G1 use the DEC line drawing set; `gl` is the active one (SI/SO).
     charsets: [bool; 2],
     gl: usize,
@@ -138,12 +161,12 @@ impl Writer {
 
     pub(crate) fn save(&mut self, screen: &Screen) {
         let modes = screen.modes();
-        self.saved[modes.alt_screen as usize] =
+        *self.saved.of(modes.screen) =
             Saved { cursor: self.cursor, origin: modes.origin, charsets: self.charsets, gl: self.gl };
     }
 
     pub(crate) fn restore(&mut self, screen: &mut Screen) {
-        let s = self.saved[screen.modes().alt_screen as usize];
+        let s = *self.saved.of(screen.modes().screen);
         self.cursor = s.cursor;
         self.cursor.row = self.cursor.row.min(screen.lines() - 1);
         self.cursor.col = self.cursor.col.min(screen.cols() - 1);
@@ -152,17 +175,17 @@ impl Writer {
         self.gl = s.gl;
     }
 
-    /// Switches between the primary and the alternate screen (the alternate one starts empty); `save`: the cursor
-    /// is saved on the way in and restored on the way out (1049).
-    pub(crate) fn set_alt_screen(&mut self, screen: &mut Screen, on: bool, save: bool) {
-        if on == screen.modes().alt_screen {
+    /// Shows screen `to` (the alternate one starts empty); with [`SaveCursor::Yes`] the cursor is saved on the way
+    /// to the alternate screen and restored on the way back (1049).
+    pub(crate) fn switch_screen(&mut self, screen: &mut Screen, to: ScreenKind, save: SaveCursor) {
+        if to == screen.modes().screen {
             return;
         }
-        if on && save {
+        if (to, save) == (ScreenKind::Alternate, SaveCursor::Yes) {
             self.save(screen);
         }
-        screen.switch(on, self.blank());
-        if !on && save {
+        screen.switch(to, self.blank());
+        if (to, save) == (ScreenKind::Primary, SaveCursor::Yes) {
             self.restore(screen);
         }
     }
@@ -180,17 +203,23 @@ impl Writer {
     /// on its line. While a full-screen program runs, the shell's cursor is the one saved when the alternate screen
     /// was entered.
     pub(crate) fn resize(&mut self, screen: &mut Screen, cols: usize, lines: usize) {
-        let alt_on = screen.modes().alt_screen;
-        let primary = if alt_on { &mut self.saved[0].cursor } else { &mut self.cursor };
+        let shown = screen.modes().screen;
+        let primary = match shown {
+            ScreenKind::Primary => &mut self.cursor,
+            ScreenKind::Alternate => &mut self.saved.of(ScreenKind::Primary).cursor,
+        };
         (primary.row, primary.col) = screen.reflow_primary(cols, lines, (primary.row, primary.col));
         primary.pending_wrap = false;
         let shift = screen.fit_alt(cols, lines, self.cursor.row);
-        if alt_on {
-            self.cursor.row = (self.cursor.row as isize + shift).clamp(0, lines as isize - 1) as usize;
+        match shown {
+            ScreenKind::Primary => {}
+            ScreenKind::Alternate => {
+                self.cursor.row = (self.cursor.row as isize + shift).clamp(0, lines as isize - 1) as usize;
+            }
         }
         self.cursor.col = self.cursor.col.min(cols - 1);
         self.cursor.pending_wrap = false;
-        for saved in &mut self.saved {
+        for saved in [&mut self.saved.primary, &mut self.saved.alternate] {
             saved.cursor.row = saved.cursor.row.min(lines - 1);
             saved.cursor.col = saved.cursor.col.min(cols - 1);
         }

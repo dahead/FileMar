@@ -9,9 +9,9 @@ mod job_queue;
 pub use discard::{Measured, measure as measure_discard, room as discard_room};
 pub(crate) use file_ops::scan::totals;
 pub use file_ops::{
-    Conflict, ConflictHandler, ConflictPolicy, ConflictRequest, Decision, FixedDecision, OpContext, OpError, OpKind,
-    OpOutcome, OpRequest, Phase, Progress, ProgressSnapshot, Resolution, Trash, channel_handler, into_itself,
-    links_job, move_as, run, same_content,
+    Conflict, ConflictHandler, ConflictPlace, ConflictPolicy, ConflictRequest, Decision, FixedDecision, OpContext,
+    OpError, OpKind, OpOutcome, OpRequest, Phase, Progress, ProgressSnapshot, Resolution, TransferMode, Trash,
+    channel_handler, into_itself, links_job, move_as, run, same_content,
 };
 pub use job_queue::{
     DriveKey, JobKind, QueueEntry, QueueState, Verdict, drive_key, drives as queue_drives, plan as plan_queue,

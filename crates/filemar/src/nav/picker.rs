@@ -3,8 +3,8 @@
 //! so opening the same picker again shows it at once – and reads the folder again, since nothing tells the picker
 //! that a folder changed.
 
-use filemar_fs::listing::DirReader;
 use filemar_fs::listing::natural_cmp;
+use filemar_fs::listing::{DirReader, Hidden};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -17,7 +17,7 @@ pub(crate) enum Subfolders {
 
 #[derive(Default)]
 pub(crate) struct Picker {
-    last: Option<(PathBuf, bool, Subfolders)>,
+    last: Option<(PathBuf, Hidden, Subfolders)>,
     /// The chevron whose picker is open (index of its crumb) and its folder.
     open: Option<(usize, PathBuf)>,
 }
@@ -33,11 +33,11 @@ impl Picker {
     }
 
     /// The cached subfolders of `folder`, if they were read last.
-    pub(crate) fn cached(&self, folder: &Path, hidden: bool) -> Option<Subfolders> {
+    pub(crate) fn cached(&self, folder: &Path, hidden: Hidden) -> Option<Subfolders> {
         self.last.as_ref().filter(|(f, h, _)| f == folder && *h == hidden).map(|(_, _, s)| s.clone())
     }
 
-    pub(crate) fn store(&mut self, folder: PathBuf, hidden: bool, result: Subfolders) {
+    pub(crate) fn store(&mut self, folder: PathBuf, hidden: Hidden, result: Subfolders) {
         self.last = Some((folder, hidden, result));
     }
 }
@@ -46,7 +46,7 @@ impl Picker {
 /// not GPUI's shared background pool.
 pub(crate) fn read_in_thread(
     folder: PathBuf,
-    hidden: bool,
+    hidden: Hidden,
     reader: Arc<dyn DirReader>,
 ) -> impl Future<Output = Subfolders> + Send + 'static {
     let (tx, rx) = futures::channel::oneshot::channel();
@@ -63,17 +63,15 @@ pub(crate) fn read_in_thread(
 }
 
 /// Reads the subfolder names of `folder` (blocking), names only: no metadata of every entry.
-fn read(folder: &Path, hidden: bool, reader: &dyn DirReader) -> Subfolders {
+fn read(folder: &Path, hidden: Hidden, reader: &dyn DirReader) -> Subfolders {
     let mut dirs: Vec<(String, String)> = Vec::new();
-    let mut add = |name: &OsStr, is_hidden: bool| {
-        if hidden || !is_hidden {
-            let name = name.to_string_lossy().into_owned();
-            dirs.push((name.to_lowercase(), name));
-        }
+    let mut add = |name: &OsStr| {
+        let name = name.to_string_lossy().into_owned();
+        dirs.push((name.to_lowercase(), name));
     };
     let read = match crate::archive::kind_of(folder).remote_path() {
-        Some(remote) => remote_subfolders(remote, &mut add),
-        None => reader.read_subfolders(folder, &mut add),
+        Some(remote) => remote_subfolders(remote, hidden, &mut add),
+        None => reader.read_subfolders(folder, hidden, &mut add),
     };
     match read {
         Ok(()) => {
@@ -87,7 +85,8 @@ fn read(folder: &Path, hidden: bool, reader: &dyn DirReader) -> Subfolders {
 /// The subfolders of a folder on a server (through the shared connection).
 fn remote_subfolders(
     remote: &filemar_fs::server::RemotePath,
-    add: &mut dyn FnMut(&OsStr, bool),
+    hidden: Hidden,
+    add: &mut dyn FnMut(&OsStr),
 ) -> std::io::Result<()> {
     use filemar_fs::listing::Attr;
     use filemar_fs::server::RemoteHub as _;
@@ -95,8 +94,8 @@ fn remote_subfolders(
     fs.list(
         &remote.path,
         &mut |name, meta| {
-            if meta.kind.is_folder() {
-                add(OsStr::new(name), meta.attrs.has(Attr::Hidden));
+            if meta.kind.is_folder() && hidden.shows(meta.attrs.has(Attr::Hidden)) {
+                add(OsStr::new(name));
             }
         },
         filemar_fs::control::Control::never(),

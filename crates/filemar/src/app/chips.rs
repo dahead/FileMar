@@ -14,7 +14,7 @@ use crate::find::{self};
 use crate::list::{FileList, ListPane};
 use crate::widgets::Tooltip;
 use crate::widgets::menu::MenuEntry;
-use filemar_fs::listing::QuickFilter;
+use filemar_fs::listing::{ExtCount, QuickFilter};
 use filemar_i18n::t;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -231,7 +231,7 @@ fn chip_menu(chip: Chip, list: &Entity<FileList>, e: &ClickEvent, wcx: &mut WinC
             if top.is_empty() {
                 entries.push(MenuEntry::note(t("find.no_files_here")));
             }
-            for (ext, count) in top {
+            for ExtCount { ext, count } in top {
                 let checked = q.extension.as_ref() == Some(&ext);
                 let label = format!(".{ext}   ({count})");
                 entries.push(choice(label, checked, Box::new(move |q| q.extension = Some(ext.clone()))));

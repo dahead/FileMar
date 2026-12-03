@@ -5,6 +5,7 @@
 //! defaults built on `std`, the base the platforms improve on.
 
 use super::copy::{Tick, copy_portable};
+use crate::transfer::TransferMode;
 use std::fs::{self, Metadata};
 use std::io;
 use std::path::Path;
@@ -19,15 +20,15 @@ pub trait Files: Send + Sync {
     }
 
     /// Copies the regular file `src` (`meta`) to `dst`, which must not exist: content, permission bits (never
-    /// wider than the source's), times and what else the file system keeps with a file. `keep_created` also
-    /// carries the creation time over where it can be set (the copy is one half of a move). Nothing is left at
-    /// `dst` after an error or a cancelled copy.
+    /// wider than the source's), times and what else the file system keeps with a file. For a
+    /// [`TransferMode::Move`] (the copy is one half of one) it also carries the creation time over where it can be
+    /// set. Nothing is left at `dst` after an error or a cancelled copy.
     fn copy_file(
         &self,
         src: &Path,
         dst: &Path,
         meta: &Metadata,
-        _keep_created: bool,
+        _mode: TransferMode,
         tick: &mut Tick,
     ) -> io::Result<()> {
         copy_portable(src, dst, meta, tick)

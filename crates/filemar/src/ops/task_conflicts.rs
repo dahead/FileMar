@@ -108,7 +108,7 @@ impl PendingConflict {
 
     /// Starts comparing the contents of both files on a worker (on this computer only).
     pub(super) fn start_compare(&mut self, wake: &Wake) {
-        if !self.conflict.local || !matches!(self.compare, Compare::None) {
+        if !self.conflict.contents_comparable() || !matches!(self.compare, Compare::None) {
             return;
         }
         let control = Control::new();

@@ -2,8 +2,8 @@
 //! which one is shown and how it is addressed, the scroll region and the tab stops.
 
 use super::cell::Cell;
-use super::grid::Grid;
-use super::modes::Modes;
+use super::grid::{Grid, Leaving};
+use super::modes::{Modes, ScreenKind};
 use super::row::Row;
 
 pub(crate) struct Screen {
@@ -33,11 +33,17 @@ impl Screen {
 
     /// The grid shown (the alternate one while a full-screen program runs).
     pub(crate) fn grid(&self) -> &Grid {
-        if self.modes.alt_screen { &self.alt } else { &self.primary }
+        match self.modes.screen {
+            ScreenKind::Primary => &self.primary,
+            ScreenKind::Alternate => &self.alt,
+        }
     }
 
     pub(crate) fn grid_mut(&mut self) -> &mut Grid {
-        if self.modes.alt_screen { &mut self.alt } else { &mut self.primary }
+        match self.modes.screen {
+            ScreenKind::Primary => &mut self.primary,
+            ScreenKind::Alternate => &mut self.alt,
+        }
     }
 
     pub(crate) fn cols(&self) -> usize {
@@ -74,8 +80,11 @@ impl Screen {
     /// Scrolls the region up; lines leaving the top of a full-screen region go to the scrollback.
     pub(crate) fn scroll_up(&mut self, n: usize, blank: Cell) {
         let (top, bottom) = (self.top, self.bottom);
-        let keep = top == 0 && !self.modes.alt_screen;
-        self.grid_mut().scroll_up(top, bottom, n, blank, keep);
+        let leaving = match self.modes.screen {
+            ScreenKind::Primary if top == 0 => Leaving::ToHistory,
+            ScreenKind::Primary | ScreenKind::Alternate => Leaving::Discard,
+        };
+        self.grid_mut().scroll_up(top, bottom, n, blank, leaving);
     }
 
     pub(crate) fn scroll_down(&mut self, n: usize, blank: Cell) {
@@ -106,14 +115,16 @@ impl Screen {
         (0..col).rev().find(|&c| self.tabs[c]).unwrap_or(0)
     }
 
-    /// Shows the alternate screen (`on`, emptied with `blank`) or the primary one again; every row of the screen
-    /// shown is drawn again.
-    pub(crate) fn switch(&mut self, on: bool, blank: Cell) {
-        self.modes.alt_screen = on;
-        if on {
-            let (lines, cols) = (self.lines(), self.cols());
-            for row in 0..lines {
-                self.alt.erase(row, 0, cols, blank);
+    /// Shows screen `to` (the alternate one emptied with `blank`); every row of the screen shown is drawn again.
+    pub(crate) fn switch(&mut self, to: ScreenKind, blank: Cell) {
+        self.modes.screen = to;
+        match to {
+            ScreenKind::Primary => {}
+            ScreenKind::Alternate => {
+                let (lines, cols) = (self.lines(), self.cols());
+                for row in 0..lines {
+                    self.alt.erase(row, 0, cols, blank);
+                }
             }
         }
         for row in self.grid_mut().rows_mut() {
@@ -131,7 +142,7 @@ impl Screen {
     /// region and the tab stops. Returns how many rows the alternate screen's content moved down.
     pub(crate) fn fit_alt(&mut self, cols: usize, lines: usize, cursor_row: usize) -> isize {
         self.alt.set_cols(cols);
-        let shift = self.alt.set_lines(lines, cursor_row, false);
+        let shift = self.alt.set_lines(lines, cursor_row);
         (self.top, self.bottom) = (0, lines);
         self.tabs = default_tabs(cols);
         shift

@@ -20,7 +20,7 @@ use crate::list::{FileList, FolderViewState, ListPane};
 use filemar_core::copy_path::{PathFormat, format_paths};
 use filemar_core::navigation::{Favorite, Favorites as _};
 use filemar_core::settings::ModeId;
-use filemar_fs::listing::{GroupBy, NamePatterns, SortOrder};
+use filemar_fs::listing::{GroupBy, NamePatterns, SortDirection, SortOrder};
 use filemar_fs::rename::{RenameOptions, RenameResult};
 use filemar_view::view_cmd::CmdKind;
 use gpui::{App, AppContext as _, Context, Entity};
@@ -245,7 +245,7 @@ impl CommandTarget for ActiveList {
                 read.active_pane().map(|p| p.read(cx).shown(cx).view_checked(vc).unwrap_or(false))
             }
             Cmd::SortBy(key) => Some(sort_of(list.as_ref(), cx).key == key),
-            Cmd::SortDescending(descending) => Some(sort_of(list.as_ref(), cx).descending == descending),
+            Cmd::SortDescending(descending) => Some(sort_of(list.as_ref(), cx).direction == direction_of(descending)),
             Cmd::GroupBy(by) => Some(group_by_of(list.as_ref(), cx) == by),
             Cmd::View(mode) => list.map(|l| l.read(cx).mode() == mode),
             Cmd::CompareMode(mode) => Some(s.search.compare.mode == mode),
@@ -280,9 +280,9 @@ fn run_list_command(cmd: Cmd, pane: Option<Entity<ListPane>>, cx: &mut App) {
             match cmd {
                 Cmd::SortBy(key) if sort.key != key => {
                     sort.key = key;
-                    sort.descending = key.starts_descending();
+                    sort.direction = key.start_direction();
                 }
-                Cmd::SortDescending(descending) => sort.descending = descending,
+                Cmd::SortDescending(descending) => sort.direction = direction_of(descending),
                 _ => {}
             }
             // For the active tab (kept while it browses).
@@ -295,6 +295,11 @@ fn run_list_command(cmd: Cmd, pane: Option<Entity<ListPane>>, cx: &mut App) {
             pane.update(cx, |p, cx| list_command(p, cmd, cx));
         }
     }
+}
+
+/// The direction `Cmd::SortDescending` names.
+fn direction_of(descending: bool) -> SortDirection {
+    if descending { SortDirection::Descending } else { SortDirection::Ascending }
 }
 
 /// The sort order of `list` (the default sort order without one).

@@ -9,6 +9,7 @@
 use super::Hit;
 use super::Timeline;
 use crate::theme as tm;
+use filemar_fs::listing::SelectMode;
 use filemar_ui_base::geom::{V2, v2};
 use filemar_ui_base::keys::Key;
 use filemar_view::core::ItemRef;
@@ -100,11 +101,10 @@ impl Timeline {
         let Some(range) = self.input.range.as_mut() else { return };
         range.1 = u;
         let (a, b) = (range.0.min(range.1), range.0.max(range.1));
-        let toggle = self.input.press.is_some_and(|pr| pr.command);
         let Some(order) = self.order(&vcx.read()) else { return };
         let towers = self.sky.visible(a, b);
         let items = towers.flat_map(|i| order.by_pos[self.sky.towers()[i].positions()].iter().copied());
-        vcx.core.sel_mut().apply_band(items, toggle);
+        vcx.core.sel_mut().apply_band(items);
     }
 
     fn end_press(&mut self, vcx: &mut ViewMut<'_>) {
@@ -194,7 +194,11 @@ impl Timeline {
         let item = order.by_pos[target];
         let command = m.control || m.platform;
         if m.shift {
-            vcx.core.sel_mut().select_range(&order.by_pos, target, command);
+            vcx.core.sel_mut().select_range(
+                &order.by_pos,
+                target,
+                if command { SelectMode::Add } else { SelectMode::Replace },
+            );
         } else if command {
             vcx.core.sel_mut().set_cursor(Some(item));
         } else {
@@ -266,7 +270,11 @@ impl ViewMouse for Timeline {
                     if mods.shift
                         && let Some(order) = order
                     {
-                        vcx.core.sel_mut().select_range(&order.by_pos, pos, command);
+                        vcx.core.sel_mut().select_range(
+                            &order.by_pos,
+                            pos,
+                            if command { SelectMode::Add } else { SelectMode::Replace },
+                        );
                     } else if command {
                         vcx.core.sel_mut().toggle(item);
                     } else if vcx.core.sel().is_selected(item) {
@@ -279,7 +287,9 @@ impl ViewMouse for Timeline {
                     // The view does not chase an item the user just clicked.
                     self.follows_cursor(vcx.core);
                 }
-                None if hit.is_none() => vcx.core.sel_mut().begin_band(command),
+                None if hit.is_none() => {
+                    vcx.core.sel_mut().begin_band(if command { SelectMode::Add } else { SelectMode::Replace })
+                }
                 None => {}
             },
             MouseButton::Middle => {

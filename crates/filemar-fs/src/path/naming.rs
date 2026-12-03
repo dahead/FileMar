@@ -128,58 +128,52 @@ fn exists(path: &Path) -> bool {
 
 /// Which names a file system accepts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct NameRules {
-    pub(crate) invalid_chars: &'static [char],
-    /// Windows: control characters, reserved device names (CON, NUL, COM1, ...) and trailing dots/spaces.
-    pub(crate) windows_rules: bool,
+pub enum NameRules {
+    /// Windows: besides `< > : " / \ | ? *`, control characters, reserved device names (CON, NUL, COM1, ...) and
+    /// trailing dots and spaces.
+    Windows,
+    /// Linux and other POSIX systems: only `/` (and NUL) are invalid.
+    Posix,
 }
 
 const WINDOWS_INVALID: &[char] = &['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
+const POSIX_INVALID: &[char] = &['/'];
 const WINDOWS_RESERVED: &[&str] = &[
     "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2",
     "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
 ];
 
 impl NameRules {
-    pub const WINDOWS: NameRules = NameRules { invalid_chars: WINDOWS_INVALID, windows_rules: true };
-    pub const POSIX: NameRules = NameRules { invalid_chars: &['/'], windows_rules: false };
-
     /// Why `name` cannot be used, or `None` if it is valid.
-    pub fn problem(&self, name: &str) -> Option<NameProblem> {
+    pub fn problem(self, name: &str) -> Option<NameProblem> {
         if name.is_empty() || name == "." || name == ".." {
             return Some(NameProblem::Empty);
         }
-        if name.contains('\0') || name.contains(self.invalid_chars) {
+        if name.chars().any(|c| self.is_invalid(c)) {
             return Some(NameProblem::InvalidCharacters);
         }
-        if self.windows_rules {
-            if name.chars().any(|c| (c as u32) < 32) {
-                return Some(NameProblem::InvalidCharacters);
+        match self {
+            NameRules::Windows => {
+                let stem = name.split('.').next().unwrap_or("").trim_end().to_ascii_lowercase();
+                WINDOWS_RESERVED.contains(&stem.as_str()).then_some(NameProblem::Reserved)
             }
-            let stem = name.split('.').next().unwrap_or("").trim_end().to_ascii_lowercase();
-            if WINDOWS_RESERVED.contains(&stem.as_str()) {
-                return Some(NameProblem::Reserved);
-            }
+            NameRules::Posix => None,
         }
-        None
     }
 
     /// A name these rules accept, made from one that comes from elsewhere (another program's virtual files):
     /// invalid and control characters become `_`, (Windows) trailing dots and spaces go and a reserved device name
     /// gets a `_` in front; an empty result is `_`. A valid name stays as it is.
-    pub fn make_valid(&self, name: &str) -> String {
-        let mut out: String = name
-            .chars()
-            .map(|c| {
-                let control = self.windows_rules && (c as u32) < 32;
-                if c == '\0' || control || self.invalid_chars.contains(&c) { '_' } else { c }
-            })
-            .collect();
-        if self.windows_rules {
-            out.truncate(out.trim_end_matches(['.', ' ']).len());
-            if self.problem(&out) == Some(NameProblem::Reserved) {
-                out.insert(0, '_');
+    pub fn make_valid(self, name: &str) -> String {
+        let mut out: String = name.chars().map(|c| if self.is_invalid(c) { '_' } else { c }).collect();
+        match self {
+            NameRules::Windows => {
+                out.truncate(out.trim_end_matches(['.', ' ']).len());
+                if self.problem(&out) == Some(NameProblem::Reserved) {
+                    out.insert(0, '_');
+                }
             }
+            NameRules::Posix => {}
         }
         if matches!(out.as_str(), "" | "." | "..") {
             return "_".to_owned();
@@ -188,9 +182,21 @@ impl NameRules {
     }
 
     /// Cleans a typed name: trims spaces and (on Windows) trailing dots.
-    pub fn clean<'a>(&self, name: &'a str) -> &'a str {
+    pub fn clean(self, name: &str) -> &str {
         let trimmed = name.trim();
-        if self.windows_rules { trimmed.trim_end_matches(['.', ' ']) } else { trimmed }
+        match self {
+            NameRules::Windows => trimmed.trim_end_matches(['.', ' ']),
+            NameRules::Posix => trimmed,
+        }
+    }
+
+    /// Whether `c` may not appear in a name.
+    fn is_invalid(self, c: char) -> bool {
+        c == '\0'
+            || match self {
+                NameRules::Windows => (c as u32) < 32 || WINDOWS_INVALID.contains(&c),
+                NameRules::Posix => POSIX_INVALID.contains(&c),
+            }
     }
 }
 

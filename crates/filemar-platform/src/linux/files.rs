@@ -6,6 +6,7 @@
 //! set-group-id bits only together with that owner / group. Nothing is ever opened wider than the source: a copy
 //! starts with the owner's bits alone and gets its mode at the end.
 
+use filemar_fs::transfer::TransferMode;
 use filemar_fs::vfs::{FileIdentity, Files, Tick, copy_data};
 use rustix::fs::{AtFlags, CWD, Mode, OFlags, Timespec, Timestamps, XattrFlags};
 use rustix::io::Errno;
@@ -35,7 +36,7 @@ impl Files for LinuxFiles {
         src: &Path,
         dst: &Path,
         meta: &Metadata,
-        _keep_created: bool,
+        _mode: TransferMode,
         tick: &mut Tick,
     ) -> io::Result<()> {
         // Never through a link, never waiting for the other end of a pipe that took the file's place meanwhile.

@@ -2,7 +2,7 @@
 //! the hub), else this computer.
 
 use crate::path::ItemPath;
-use crate::server::RemoteVfs;
+use crate::server::{FolderReads, RemoteVfs};
 use crate::server::{RemoteHub, Server};
 use crate::vfs::{LocalFs, Vfs};
 use std::io;
@@ -14,14 +14,13 @@ pub(crate) struct Sides {
     local: Arc<LocalFs>,
     hub: Option<&'static dyn RemoteHub>,
     servers: Vec<(Server, Arc<RemoteVfs>)>,
-    /// The servers keep each listing for a second read (an operation that counts first).
-    memo: bool,
+    reads: FolderReads,
 }
 
 impl Sides {
     /// `hub`: `None` where servers cannot be reached (their paths then fail).
-    pub(crate) fn new(local: Arc<LocalFs>, hub: Option<&'static dyn RemoteHub>, memo: bool) -> Sides {
-        Sides { local, hub, servers: Vec::new(), memo }
+    pub(crate) fn new(local: Arc<LocalFs>, hub: Option<&'static dyn RemoteHub>, reads: FolderReads) -> Sides {
+        Sides { local, hub, servers: Vec::new(), reads }
     }
 
     /// The file system of `path` and the path as that file system reads it (a server path normalized).
@@ -36,7 +35,7 @@ impl Sides {
         }
         let not_here = || io::Error::new(io::ErrorKind::Unsupported, filemar_i18n::t("common.not_on_this_computer"));
         let hub = self.hub.ok_or_else(not_here)?;
-        let fs = Arc::new(RemoteVfs::new(hub.connect(&remote.server)?, &remote.server, self.memo));
+        let fs = Arc::new(RemoteVfs::new(hub.connect(&remote.server)?, &remote.server, self.reads));
         self.servers.push((remote.server.clone(), fs.clone()));
         Ok((fs, normalized))
     }

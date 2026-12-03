@@ -7,7 +7,7 @@
 //! only "store" (0) and "fastest" (every other level), because `ruzstd` implements no other encoder level.
 
 use super::meter::Meter;
-use super::source::Source;
+use super::source::{Shortfall, Source};
 use super::walk::{Item, Skipped, Walk};
 use crate::control::Control;
 use crate::path::ArchiveFormat;
@@ -121,8 +121,10 @@ fn write_zip(walk: &Walk, file: File, level: u32) -> io::Result<()> {
             Item::File(file, path, name, meta) => {
                 zip.start_file(name, options).map_err(io::Error::other)?;
                 let failed = Cell::new(None);
-                let copied =
-                    io::copy(&mut walk.meter().reader(Source::new(file, meta.len(), false, &failed)), &mut zip);
+                let copied = io::copy(
+                    &mut walk.meter().reader(Source::new(file, meta.len(), Shortfall::Stop, &failed)),
+                    &mut zip,
+                );
                 match (copied, failed.take()) {
                     (Ok(_), _) => Ok(()),
                     // The file itself failed: its entry goes, the archive goes on.

@@ -26,4 +26,4 @@ pub use extract::{extract, extract_here, extract_with};
 pub use extract_job::extract_job;
 pub use index::ArchiveIndex;
 pub use path::split_archive_path;
-pub use write::ExtractResult;
+pub use write::{Existing, ExtractResult};

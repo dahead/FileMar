@@ -63,13 +63,22 @@ impl<'a> DiskLinks<'a> {
     }
 }
 
+/// What extracting does with a file or link already at an entry's place (a folder always stays).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Existing {
+    /// It stays, and the entry is skipped.
+    Keep,
+    /// The entry takes its place.
+    Replace,
+}
+
 /// Puts a new item at `dest` through `make` (which creates the path it is given, and leaves nothing behind when it
-/// fails). A free name is made directly; an existing file or link is replaced only with `overwrite`, by an item made
-/// under a temporary name next to it that then takes its place: until then the old item stays, and a link there is
-/// replaced, never written through. False: something is there and stays (a folder always does).
+/// fails). A free name is made directly; an existing file or link is replaced only with [`Existing::Replace`], by an
+/// item made under a temporary name next to it that then takes its place: until then the old item stays, and a link
+/// there is replaced, never written through. False: something is there and stays (a folder always does).
 pub(super) fn place(
     dest: &Path,
-    overwrite: bool,
+    existing: Existing,
     files: &dyn Files,
     make: impl FnOnce(&Path) -> io::Result<()>,
 ) -> io::Result<bool> {
@@ -84,7 +93,7 @@ pub(super) fn place(
                 Err(e) => Err(e),
             };
         }
-        Ok(meta) if overwrite && !meta.is_dir() => meta,
+        Ok(meta) if existing == Existing::Replace && !meta.is_dir() => meta,
         Ok(_) => return Ok(false),
     };
     let temp = temp_sibling(dest);
@@ -143,10 +152,10 @@ pub(super) fn safe_join(root: &Path, relative: &str) -> Option<PathBuf> {
 }
 
 /// Writes `data` to the file of `job` (dated unless its time is 0, executable if the archive says so);
-/// `Ok(false)` if something is there and `overwrite` is off (or it is a folder). A partly written file is removed,
-/// and a file it replaces stays until the new one is complete (see [`place`]).
-pub(super) fn write_from(data: &mut dyn Read, job: &Job, overwrite: bool, meter: Meter) -> io::Result<bool> {
-    place(&job.dest, overwrite, meter.files, |path| {
+/// `Ok(false)` if something is there and stays ([`Existing::Keep`], or it is a folder). A partly written file is
+/// removed, and a file it replaces stays until the new one is complete (see [`place`]).
+pub(super) fn write_from(data: &mut dyn Read, job: &Job, existing: Existing, meter: Meter) -> io::Result<bool> {
+    place(&job.dest, existing, meter.files, |path| {
         let mut out = OpenOptions::new().write(true).create_new(true).open(path)?;
         if let Err(e) = io::copy(&mut meter.reader(data), &mut out) {
             drop(out);

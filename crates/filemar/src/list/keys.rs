@@ -5,7 +5,7 @@
 
 use super::FileList;
 use crate::list::view_states::ViewStates;
-use filemar_fs::listing::row_of;
+use filemar_fs::listing::{SelectMode, row_of};
 use filemar_ui_base::keys::Key;
 use filemar_ui_base::theme::metrics as m;
 use filemar_view::layout::Nav;
@@ -136,7 +136,7 @@ impl FileList {
         if mods.shift {
             let p = self.core.parts();
             let (view, sel) = (p.shown.view(), p.sel);
-            sel.select_range(view, row, command);
+            sel.select_range(view, row, if command { SelectMode::Add } else { SelectMode::Replace });
         } else if command {
             self.core.sel_mut().set_cursor(Some(item));
         } else {

@@ -14,7 +14,7 @@ use filemar_core::settings::{Column, ModeId};
 use filemar_fs::compare::CompareResult;
 use filemar_fs::listing::GroupBy;
 use filemar_fs::listing::ItemVec;
-use filemar_fs::listing::{SortKey, SortOrder};
+use filemar_fs::listing::{SortDirection, SortKey, SortOrder};
 use filemar_fs::usage::HashAlgorithm;
 use gpui::Context;
 use std::path::PathBuf;
@@ -24,7 +24,7 @@ use std::sync::atomic::Ordering;
 pub(in crate::list) fn preset() -> Look {
     let mut look = Look {
         view: ModeId::DETAILS,
-        sort: SortOrder { key: SortKey::Name, descending: false },
+        sort: SortOrder { key: SortKey::Name, direction: SortDirection::Ascending },
         group_by: GroupBy::Duplicates,
         ..Look::default()
     };

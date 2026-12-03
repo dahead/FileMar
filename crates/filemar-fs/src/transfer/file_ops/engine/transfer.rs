@@ -11,9 +11,9 @@ use super::planner::Planner;
 use super::remove;
 use crate::control::{Cancelled, Control};
 use crate::path::{CopyMark, NameShape};
-use crate::transfer::file_ops::conflict::{Conflict, Resolution};
+use crate::transfer::file_ops::conflict::{Conflict, ConflictPlace, Resolution};
 use crate::transfer::file_ops::count::Counts;
-use crate::transfer::file_ops::op::{OpContext, OpError, OpOutcome};
+use crate::transfer::file_ops::op::{OpContext, OpError, OpOutcome, TransferMode};
 use crate::transfer::file_ops::progress::Progress;
 use crate::transfer::file_ops::totals::{Totals, totals};
 use crate::vfs::{Entry, EntryKind};
@@ -33,7 +33,7 @@ pub(super) struct Engine<'a> {
 
 impl<'a> Engine<'a> {
     pub(super) fn new(
-        moving: bool,
+        mode: TransferMode,
         ctx: &'a OpContext,
         control: &'a Control,
         progress: &'a Progress,
@@ -42,7 +42,7 @@ impl<'a> Engine<'a> {
         pair: Pair<'a>,
     ) -> Self {
         Engine {
-            cx: Cx { pair, control, progress, moving },
+            cx: Cx { pair, control, progress, mode },
             counts,
             outcome,
             ask: ConflictAsk::new(&*ctx.conflicts),
@@ -77,9 +77,9 @@ impl<'a> Engine<'a> {
             return self.outcome.errors.push(OpError::at(src, t("ops.cannot_copy_move_folder")));
         }
         if self.planner.same_folder(self.cx.pair, src, target) {
-            if self.cx.moving {
-                self.done_uncopied(Some(i), Totals::default); // moving into its own folder does nothing
-                return;
+            match self.cx.mode {
+                TransferMode::Copy => {}
+                TransferMode::Move => return self.done_uncopied(Some(i), Totals::default), // into its own folder
             }
             let dest = self.cx.pair.free_dest(target, name, meta.kind().name_shape(), Some(CopyMark::current()));
             if self.copier.copy_tree(self.cx, self.outcome, src, &dest, &meta) || self.cx.pair.exists(&dest) {
@@ -140,7 +140,7 @@ impl<'a> Engine<'a> {
             target: dest.to_path_buf(),
             source_meta: meta.item_meta(),
             target_meta: dest_meta.item_meta(),
-            local: self.cx.pair.local().is_some(),
+            place: if self.cx.pair.local().is_some() { ConflictPlace::ThisComputer } else { ConflictPlace::Server },
         };
         let Some(resolution) = self.ask.decide(&conflict, self.cx.control, self.cx.progress) else { return };
         match resolution {
@@ -151,7 +151,7 @@ impl<'a> Engine<'a> {
                 let free =
                     self.cx.pair.free_dest(self.cx.pair.dst.parent(dest).unwrap_or(dest), name, NameShape::File, None);
                 self.file(src, &free, meta, None);
-                if !self.cx.moving && self.cx.pair.exists(&free) {
+                if self.cx.mode == TransferMode::Copy && self.cx.pair.exists(&free) {
                     self.outcome.created.push(free);
                 }
             }
@@ -160,7 +160,7 @@ impl<'a> Engine<'a> {
 
     /// `dest` does not exist: rename (moves on one file system) or copy the whole subtree.
     fn transfer_new(&mut self, src: &Path, dest: &Path, meta: &Entry, top: Option<usize>) {
-        if self.cx.moving && self.cx.pair.same() {
+        if self.cx.mode == TransferMode::Move && self.cx.pair.same() {
             // A server folder's totals come from the listings kept by the count, read before they move.
             let before = (top.is_none() && self.cx.pair.local().is_none()).then(|| self.source_totals(src));
             match self.cx.pair.src.rename(src, dest) {
@@ -178,12 +178,10 @@ impl<'a> Engine<'a> {
         }
         self.copier.clear();
         let copied = self.copier.copy_tree(self.cx, self.outcome, src, dest, meta);
-        if !self.cx.moving {
-            if copied || self.cx.pair.exists(dest) {
-                self.outcome.created.push(dest.to_path_buf());
-            }
-        } else if copied {
-            self.delete_source(src, dest);
+        match self.cx.mode {
+            TransferMode::Copy if copied || self.cx.pair.exists(dest) => self.outcome.created.push(dest.to_path_buf()),
+            TransferMode::Move if copied => self.delete_source(src, dest),
+            TransferMode::Copy | TransferMode::Move => {}
         }
     }
 
@@ -212,14 +210,15 @@ impl<'a> Engine<'a> {
             Ok(()) if stopped => return,
             Ok(()) => {}
         }
-        if self.cx.moving {
-            let _ = src_fs.remove(src, EntryKind::Dir); // only succeeds when everything was moved
+        match self.cx.mode {
+            TransferMode::Copy => {}
+            TransferMode::Move => _ = src_fs.remove(src, EntryKind::Dir), // only succeeds when everything was moved
         }
     }
 
     /// One file or link onto `dest`; `replace` is what is there and has to go.
     fn file(&mut self, src: &Path, dest: &Path, meta: &Entry, replace: Option<&Entry>) {
-        if self.cx.moving && self.cx.pair.same() {
+        if self.cx.mode == TransferMode::Move && self.cx.pair.same() {
             if let (Some(local), Some(old)) = (self.cx.pair.local(), replace.and_then(Entry::std)) {
                 local.files().unlock(dest, old);
             }
@@ -244,7 +243,7 @@ impl<'a> Engine<'a> {
             Some(old) => self.copier.replace(self.cx, self.outcome, src, dest, meta, old),
             None => self.copier.copy_one(self.cx, self.outcome, src, dest, meta),
         };
-        if copied && self.cx.moving {
+        if copied && self.cx.mode == TransferMode::Move {
             self.delete_source(src, dest);
         }
     }

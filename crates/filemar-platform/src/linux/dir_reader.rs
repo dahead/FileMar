@@ -5,8 +5,8 @@
 //! allocate it per folder.
 
 use filemar_fs::control::{Cancelled, Control};
-use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{Attr, Attrs, HardLinkId, ItemKind, ItemMeta};
+use filemar_fs::listing::{DirReader, Hidden};
 use filemar_fs::path::{PlaceKind, Rules};
 use filemar_fs::time::Timestamp;
 use rayon::prelude::*;
@@ -104,15 +104,15 @@ impl DirReader for LinuxDirReader {
 
     /// getdents64 delivers the type of each entry, so only links (and entries of file systems that do not report
     /// types) cost a `statx`.
-    fn read_subfolders(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, bool)) -> io::Result<()> {
+    fn read_subfolders(&self, dir: &Path, hidden: Hidden, visit: &mut dyn FnMut(&OsStr)) -> io::Result<()> {
         if PlaceKind::of(dir, &PLACE_RULES).is_this_pc() {
-            return filemar_fs::listing::subfolders_of(self, dir, visit);
+            return filemar_fs::listing::subfolders_of(self, dir, hidden, visit);
         }
         let fd: OwnedFd = openat(CWD, dir, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;
         let mut buf = DIR_BUFFER
             .with_borrow_mut(Option::take)
             .unwrap_or_else(|| vec![MaybeUninit::<u8>::uninit(); DIR_BUFFER_BYTES].into_boxed_slice());
-        let result = read_subfolder_entries(&fd, &mut buf, visit);
+        let result = read_subfolder_entries(&fd, &mut buf, hidden, visit);
         DIR_BUFFER.with_borrow_mut(|kept| *kept = Some(buf));
         result
     }
@@ -180,17 +180,18 @@ fn read_entries(
     Ok(())
 }
 
-/// The subfolders of the open folder `fd` with whether they are hidden (dot names).
+/// The subfolders of the open folder `fd` that `hidden` lets through (dot names are hidden).
 fn read_subfolder_entries(
     fd: &OwnedFd,
     buf: &mut [MaybeUninit<u8>],
-    visit: &mut dyn FnMut(&OsStr, bool),
+    hidden: Hidden,
+    visit: &mut dyn FnMut(&OsStr),
 ) -> io::Result<()> {
     let mut raw = RawDir::new(fd.as_fd(), buf);
     while let Some(entry) = raw.next() {
         let entry = entry?;
         let bytes = entry.file_name().to_bytes();
-        if bytes == b"." || bytes == b".." {
+        if bytes == b"." || bytes == b".." || !hidden.shows(bytes.first() == Some(&b'.')) {
             continue;
         }
         let is_dir = match entry.file_type() {
@@ -203,7 +204,7 @@ fn read_subfolder_entries(
             _ => false,
         };
         if is_dir {
-            visit(OsStr::from_bytes(bytes), bytes.first() == Some(&b'.'));
+            visit(OsStr::from_bytes(bytes));
         }
     }
     Ok(())

@@ -1,7 +1,7 @@
 //! Runs one file operation on the calling thread: copy and move through the engine, delete, trash.
 
 use super::engine;
-use super::op::{OpContext, OpError, OpKind, OpOutcome, OpRequest};
+use super::op::{OpContext, OpError, OpKind, OpOutcome, OpRequest, TransferMode};
 use super::progress::{Phase, Progress};
 use super::trash;
 use crate::control::Control;
@@ -14,10 +14,8 @@ pub fn run(request: &OpRequest, ctx: &OpContext, control: &Control, progress: &P
     let mut outcome = OpOutcome::default();
     let server = request.involves_server();
     match request.kind {
-        OpKind::Copy | OpKind::Move => match &request.target {
-            Some(target) => engine::run(request, target, ctx, control, progress, &mut outcome),
-            None => outcome.errors.push(OpError::at(Path::new(""), filemar_i18n::t("ops.no_target_folder"))),
-        },
+        OpKind::Copy => transfer(request, TransferMode::Copy, ctx, control, progress, &mut outcome),
+        OpKind::Move => transfer(request, TransferMode::Move, ctx, control, progress, &mut outcome),
         OpKind::Delete => engine::delete(&request.sources, ctx, control, progress, &mut outcome),
         // Servers have no trash.
         OpKind::Trash if server => {
@@ -33,4 +31,19 @@ pub fn run(request: &OpRequest, ctx: &OpContext, control: &Control, progress: &P
     outcome.cancelled = control.is_cancelled();
     progress.set_phase(if outcome.cancelled { Phase::Cancelled } else { Phase::Done });
     outcome
+}
+
+/// Copies or moves the sources of `request` into its target.
+fn transfer(
+    request: &OpRequest,
+    mode: TransferMode,
+    ctx: &OpContext,
+    control: &Control,
+    progress: &Progress,
+    outcome: &mut OpOutcome,
+) {
+    match &request.target {
+        Some(target) => engine::run(request, mode, target, ctx, control, progress, outcome),
+        None => outcome.errors.push(OpError::at(Path::new(""), filemar_i18n::t("ops.no_target_folder"))),
+    }
 }

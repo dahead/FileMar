@@ -5,10 +5,11 @@
 
 use super::cell::Cell;
 use super::csi::{self, Params};
+use super::grid::Leaving;
 use super::host::Host;
-use super::modes::{CursorShape, Modes, MouseMode};
+use super::modes::{CursorShape, Modes, MouseMode, ScreenKind};
 use super::screen::Screen;
-use super::writer::Writer;
+use super::writer::{SaveCursor, Writer};
 use vtparse::{CsiParam, VTActor};
 
 pub(crate) struct Emulator<'a> {
@@ -204,7 +205,7 @@ impl<'a> Emulator<'a> {
         if row < top || row >= bottom {
             return;
         }
-        self.screen.grid_mut().scroll_up(row, bottom, n, blank, false);
+        self.screen.grid_mut().scroll_up(row, bottom, n, blank, Leaving::Discard);
         self.writer.carriage_return();
     }
 
@@ -220,7 +221,7 @@ impl<'a> Emulator<'a> {
             }
             (true, 7) => m.autowrap = on,
             (true, 25) => m.cursor_visible = on,
-            (true, 47 | 1047) => self.writer.set_alt_screen(self.screen, on, false),
+            (true, 47 | 1047) => self.writer.switch_screen(self.screen, screen_of(on), SaveCursor::No),
             (true, 1048) => {
                 if on {
                     self.writer.save(self.screen);
@@ -228,7 +229,7 @@ impl<'a> Emulator<'a> {
                     self.writer.restore(self.screen);
                 }
             }
-            (true, 1049) => self.writer.set_alt_screen(self.screen, on, true),
+            (true, 1049) => self.writer.switch_screen(self.screen, screen_of(on), SaveCursor::Yes),
             (true, 1000) => m.mouse = if on { MouseMode::Click } else { MouseMode::Off },
             (true, 1002) => m.mouse = if on { MouseMode::Drag } else { MouseMode::Off },
             (true, 1003) => m.mouse = if on { MouseMode::Motion } else { MouseMode::Off },
@@ -254,8 +255,8 @@ impl<'a> Emulator<'a> {
 
     /// DECSTR: modes, pen, scroll region and saved cursor back to their defaults; the screen stays.
     fn soft_reset(&mut self) {
-        let alt_screen = self.screen.modes().alt_screen;
-        *self.screen.modes_mut() = Modes { alt_screen, ..Default::default() };
+        let screen = self.screen.modes().screen;
+        *self.screen.modes_mut() = Modes { screen, ..Default::default() };
         let lines = self.screen.lines();
         self.screen.set_region(0, lines);
         self.writer.soft_reset();
@@ -297,4 +298,9 @@ impl VTActor for Emulator<'_> {
     }
 
     fn apc_dispatch(&mut self, _data: Vec<u8>) {}
+}
+
+/// The screen a set (`on`) or reset alternate-screen mode (47, 1047, 1049) asks for.
+fn screen_of(on: bool) -> ScreenKind {
+    if on { ScreenKind::Alternate } else { ScreenKind::Primary }
 }

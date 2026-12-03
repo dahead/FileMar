@@ -8,6 +8,13 @@ use std::sync::Arc;
 
 use super::conflict::ConflictHandler;
 
+/// Whether items going to another place stay where they were (a copy) or leave it (a move).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TransferMode {
+    Copy,
+    Move,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpKind {
     Copy,

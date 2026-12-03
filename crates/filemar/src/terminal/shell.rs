@@ -5,7 +5,7 @@ use super::io::{self, Ctl, IoShared, Wake};
 use filemar_core::launch::{self, ShellFamily, ShellInfo};
 use filemar_fs::path::LocalPath;
 use filemar_platform::pty::PtySize;
-use filemar_term::{DEFAULT_SCROLLBACK, Modes, Term};
+use filemar_term::{DEFAULT_SCROLLBACK, Modes, ScreenKind, Term};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -128,7 +128,7 @@ impl Shell {
     /// safely ([`launch::cd_command`], which also empties the input line first).
     pub(crate) fn follow(&mut self, path: &LocalPath) {
         let family = self.info.as_ref().map_or(ShellFamily::Other, |s| s.family);
-        if self.tx.is_none() || self.modes().alt_screen {
+        if self.tx.is_none() || self.modes().screen == ScreenKind::Alternate {
             self.dir = path.clone();
             return;
         }

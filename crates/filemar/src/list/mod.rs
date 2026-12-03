@@ -65,7 +65,7 @@ use crate::list::view_states::ViewStates;
 use crate::network::NetworkMonitor;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::SortOrder;
-use filemar_fs::listing::{ItemIx, ItemVec};
+use filemar_fs::listing::{Hidden, ItemIx, ItemVec};
 use gpui::{Context, FocusHandle};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -215,7 +215,7 @@ impl FileList {
         let filter = self.compiled_filter();
         let now = self.core.content().index_stamp();
         let inputs = shaping::ShapeInputs {
-            show_hidden: self.core.shown().show_hidden() || self.saved_shows_hidden(),
+            hidden: Hidden::from_show_hidden(self.core.shown().show_hidden() || self.saved_shows_hidden()),
             // A view may keep subfolders with matches below them (the landscape's search beams).
             deep: if filter.is_some() { self.finding.kept_while_filtering(self.core.mode()) } else { HashSet::new() },
             filter,

@@ -31,6 +31,14 @@ impl CursorShape {
     }
 }
 
+/// Which of the two screens is shown: the shell's (with the scrollback) or the one of a full-screen program.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ScreenKind {
+    #[default]
+    Primary,
+    Alternate,
+}
+
 /// Terminal modes set by the running program.
 #[derive(Clone, Copy, Debug)]
 pub struct Modes {
@@ -49,7 +57,7 @@ pub struct Modes {
     /// Mouse reports in the SGR format (1006).
     pub sgr_mouse: bool,
     pub focus_events: bool,
-    pub alt_screen: bool,
+    pub screen: ScreenKind,
 }
 
 impl Default for Modes {
@@ -66,7 +74,7 @@ impl Default for Modes {
             mouse: MouseMode::Off,
             sgr_mouse: false,
             focus_events: false,
-            alt_screen: false,
+            screen: ScreenKind::Primary,
         }
     }
 }

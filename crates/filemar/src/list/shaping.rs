@@ -5,13 +5,13 @@
 use crate::list::annotations::{CompareShow, TagMasks};
 use filemar_core::tags::TagMask;
 use filemar_fs::compare::{self, CompareCounts, CompareMark};
-use filemar_fs::listing::{Filter, ItemIx, ItemVec, Listing};
+use filemar_fs::listing::{Filter, Hidden, ItemIx, ItemVec, Listing};
 use filemar_view::core::IndexStamp;
 use std::collections::HashSet;
 
 /// What the stages after the sort need, handed over by the parts that own it.
 pub(in crate::list) struct ShapeInputs<'a> {
-    pub(in crate::list) show_hidden: bool,
+    pub(in crate::list) hidden: Hidden,
     pub(in crate::list) filter: Option<Filter>,
     /// Subfolders kept while filtering (a view's matches below them); empty without a filter.
     pub(in crate::list) deep: HashSet<String>,
@@ -43,7 +43,7 @@ pub(in crate::list) fn shape(
     view: &mut Vec<ItemIx>,
 ) -> Option<CompareCounts> {
     let kept = |ix: ItemIx| !i.deep.is_empty() && listing[ix].is_dir() && i.deep.contains(listing.name(ix));
-    filemar_fs::listing::shown_order(listing, order, i.show_hidden, i.filter.as_ref(), kept, view);
+    filemar_fs::listing::shown_order(listing, order, i.hidden, i.filter.as_ref(), kept, view);
     let counts = i.compare.as_ref().map(|c| {
         let counts = compare::counts(c.marks, view);
         view.retain(|&ix| c.show.keeps(c.marks.get(ix).copied()));

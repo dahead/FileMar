@@ -70,7 +70,7 @@ impl Platform for LinuxPlatform {
     }
 
     fn name_rules(&self) -> NameRules {
-        NameRules::POSIX
+        NameRules::Posix
     }
 
     fn dir_reader(&self) -> Arc<dyn DirReader> {

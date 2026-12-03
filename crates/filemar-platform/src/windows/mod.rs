@@ -80,7 +80,7 @@ impl Platform for WindowsPlatform {
     }
 
     fn name_rules(&self) -> NameRules {
-        NameRules::WINDOWS
+        NameRules::Windows
     }
 
     fn dir_reader(&self) -> Arc<dyn DirReader> {

@@ -11,6 +11,13 @@ use std::fs::File;
 use std::io::{self, BufReader, Read};
 use std::path::Path;
 
+/// Which entries [`ArchiveIndex::spelled`] looks for a path among.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Among {
+    Entries,
+    Folders,
+}
+
 /// The table of contents of an archive, read once.
 pub struct ArchiveIndex {
     pub entries: Vec<ArchiveEntry>,
@@ -50,8 +57,11 @@ impl ArchiveIndex {
     /// `path` as the archive spells it. Names in an archive differ by case (`Readme` and `README` are two files,
     /// whatever the file system of the archive is), so the exact spelling wins; only a path that matches nothing
     /// that way – typed into the address bar – is taken in another case, if that names one entry only.
-    pub(super) fn spelled<'a>(&'a self, path: &'a str, folders_only: bool) -> Option<&'a str> {
-        let fits = |e: &&ArchiveEntry| e.is_dir || !folders_only;
+    pub(super) fn spelled<'a>(&'a self, path: &'a str, among: Among) -> Option<&'a str> {
+        let fits = |e: &&ArchiveEntry| match among {
+            Among::Entries => true,
+            Among::Folders => e.is_dir,
+        };
         if self.entries.iter().filter(fits).any(|e| e.path == path) {
             return Some(path);
         }
@@ -67,7 +77,7 @@ impl ArchiveIndex {
         let folder = normalize(folder);
         let folder = match folder.as_str() {
             "" => "",
-            typed => self.spelled(typed, true).ok_or_else(|| {
+            typed => self.spelled(typed, Among::Folders).ok_or_else(|| {
                 io::Error::new(io::ErrorKind::NotFound, filemar_i18n::tf!("archive.not_found_archive", typed))
             })?,
         };
@@ -89,7 +99,7 @@ impl ArchiveIndex {
     /// The entry at `path` and, for folders, every entry below it.
     pub(crate) fn subtree(&self, path: &str) -> Vec<&ArchiveEntry> {
         let path = normalize(path);
-        let Some(path) = self.spelled(&path, false) else { return Vec::new() };
+        let Some(path) = self.spelled(&path, Among::Entries) else { return Vec::new() };
         self.entries.iter().filter(|e| e.path == path || below(&e.path, path).is_some()).collect()
     }
 }

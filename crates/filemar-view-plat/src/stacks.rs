@@ -127,12 +127,8 @@ impl Exhibits {
             .map(|pos| (pos, vcx.core.shown().view()[pos]))
             .filter(|&(_, i)| !vcx.core.listing().item(i).is_dir())
             .collect();
-        let leaders = filemar_fs::listing::stack_leaders(files.iter().map(|&(_, i)| vcx.core.listing().name(i)));
-        let mut groups: HashMap<usize, Vec<(usize, ItemIx)>> = HashMap::new();
-        for (k, &leader) in leaders.iter().enumerate() {
-            groups.entry(leader).or_default().push(files[k]);
-        }
-        for group in groups.into_values().filter(|m| m.len() > 1) {
+        for stack in filemar_fs::listing::stacks(files.iter().map(|&(_, i)| vcx.core.listing().name(i))) {
+            let group: Vec<(usize, ItemIx)> = stack.members.iter().map(|&k| files[k]).collect();
             // In the list's order: the first file gives the stack its place.
             let first = group[0].1;
             let mut members: Vec<ItemIx> = group.iter().map(|&(_, i)| i).collect();

@@ -7,6 +7,7 @@
 use super::progress::Progress;
 use super::totals::Totals;
 use crate::control::Control;
+use crate::server::FolderReads;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 #[derive(Clone, Copy)]
@@ -79,11 +80,30 @@ impl Counts {
 /// The totals of source `i` (stopped early once the control is cancelled).
 pub(super) type Count<'a> = dyn Fn(usize, &Control) -> Totals + Sync + 'a;
 
-/// Runs `transfer` while a thread of its own counts the `sources` (`threaded`), or counts first.
+/// When the sources of an operation are counted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Counting {
+    /// On a thread of its own while the operation runs (everything on this computer).
+    Alongside,
+    /// Before the operation starts (a server is involved: one connection, no second reader).
+    First,
+}
+
+impl Counting {
+    /// How often a server folder is read: counting first reads it once for the count and once for the work.
+    pub(super) fn folder_reads(self) -> FolderReads {
+        match self {
+            Counting::Alongside => FolderReads::Once,
+            Counting::First => FolderReads::Twice,
+        }
+    }
+}
+
+/// Runs `transfer` while the `sources` are counted as `counting` says.
 pub(super) fn counted<R>(
     sources: usize,
     count: &Count,
-    threaded: bool,
+    counting: Counting,
     control: &Control,
     progress: &Progress,
     transfer: impl FnOnce(&Counts) -> R,
@@ -91,12 +111,12 @@ pub(super) fn counted<R>(
     let counts = Counts::new(sources, control);
     progress.set_counting(true);
     std::thread::scope(|scope| {
-        let thread = match threaded {
-            true => std::thread::Builder::new()
+        let thread = match counting {
+            Counting::Alongside => std::thread::Builder::new()
                 .name("count".into())
                 .spawn_scoped(scope, || counts.count(count, control, progress))
                 .is_ok(),
-            false => false,
+            Counting::First => false,
         };
         if !thread {
             counts.count(count, control, progress);

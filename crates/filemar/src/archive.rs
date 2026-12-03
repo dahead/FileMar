@@ -3,7 +3,7 @@
 //! extracting nested archives to a cache folder so one archive level is left.
 
 use filemar_core::settings::LearnedFolders as Bound;
-use filemar_fs::archive::{self, ArchiveFormat, split_archive_path};
+use filemar_fs::archive::{self, ArchiveFormat, Existing, split_archive_path};
 use filemar_fs::control::Control;
 use filemar_fs::path::LocalPath;
 use filemar_i18n::t;
@@ -165,7 +165,14 @@ pub(crate) fn resolve_nested(path: &Path) -> io::Result<PathBuf> {
         if !file.is_file() {
             let control = Control::new();
             let files = filemar_platform::current().files();
-            let result = archive::extract(&archive, &[parts[..=k].join("/")], &cache, true, &control, files.as_ref())?;
+            let result = archive::extract(
+                &archive,
+                &[parts[..=k].join("/")],
+                &cache,
+                Existing::Replace,
+                &control,
+                files.as_ref(),
+            )?;
             if let Some((name, e)) = result.errors.first() {
                 return Err(io::Error::other(format!("{name}: {e}")));
             }

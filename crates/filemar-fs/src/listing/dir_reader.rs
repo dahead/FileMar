@@ -2,7 +2,7 @@
 //! a fast native [`DirReader`] with full attributes; [`StdDirReader`] is the portable fallback.
 
 use crate::control::{Cancelled, Control};
-use crate::listing::{Attr, Attrs, ItemKind, ItemMeta};
+use crate::listing::{Attr, Attrs, Hidden, ItemKind, ItemMeta};
 use crate::time::Timestamp;
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
@@ -69,11 +69,11 @@ pub trait DirReader: Send + Sync {
         self.read_dir(dir, visit)
     }
 
-    /// Calls `visit` with the name of every subfolder of `dir` and whether it is hidden, without reading the
+    /// Calls `visit` with the name of every subfolder of `dir` that `hidden` lets through, without reading the
     /// metadata of every entry (subfolder picker, address completion). A link to a folder counts as a folder.
     /// Default: [`subfolders_of`] (a full [`DirReader::read_dir`]).
-    fn read_subfolders(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, bool)) -> io::Result<()> {
-        subfolders_of(self, dir, visit)
+    fn read_subfolders(&self, dir: &Path, hidden: Hidden, visit: &mut dyn FnMut(&OsStr)) -> io::Result<()> {
+        subfolders_of(self, dir, hidden, visit)
     }
 
     /// Should a recursive walk enter this linked folder? Default: never (avoids cycles and double counting).
@@ -96,11 +96,12 @@ pub trait DirReader: Send + Sync {
 pub fn subfolders_of<R: DirReader + ?Sized>(
     reader: &R,
     dir: &Path,
-    visit: &mut dyn FnMut(&OsStr, bool),
+    hidden: Hidden,
+    visit: &mut dyn FnMut(&OsStr),
 ) -> io::Result<()> {
     reader.read_dir(dir, &mut |name, meta| {
-        if meta.kind.is_folder() {
-            visit(name, meta.attrs.has(Attr::Hidden));
+        if meta.kind.is_folder() && hidden.shows(meta.attrs.has(Attr::Hidden)) {
+            visit(name);
         }
     })
 }

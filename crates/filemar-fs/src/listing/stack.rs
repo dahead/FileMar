@@ -73,22 +73,27 @@ fn is_mark(token: &str) -> bool {
     MARKS.contains(&word)
 }
 
-/// The stacks of `names` in their order: for each name the index of the first name with the same key (itself
-/// when it is the first or stands alone).
-pub fn leaders<'a>(names: impl IntoIterator<Item = &'a str>) -> Vec<usize> {
-    let mut first: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+/// Names that belong together: their positions in the names given to [`stacks`], in that order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stack {
+    pub members: Vec<usize>,
+}
+
+/// The stacks of `names`, in the order of their first members; a name that stands alone is in none.
+pub fn stacks<'a>(names: impl IntoIterator<Item = &'a str>) -> Vec<Stack> {
+    let mut of_key: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     let mut k = String::new();
-    let mut out = Vec::new();
+    let mut all: Vec<Stack> = Vec::new();
     for (i, name) in names.into_iter().enumerate() {
         key(name, &mut k);
-        let leader = match first.get(k.as_str()) {
-            Some(&l) => l,
+        match of_key.get(k.as_str()) {
+            Some(&s) => all[s].members.push(i),
             None => {
-                first.insert(k.clone(), i);
-                i
+                of_key.insert(k.clone(), all.len());
+                all.push(Stack { members: vec![i] });
             }
-        };
-        out.push(leader);
+        }
     }
-    out
+    all.retain(|s| s.members.len() > 1);
+    all
 }

@@ -5,7 +5,7 @@
 use super::entry::{ArchiveEntry, Link};
 use super::meter::Meter;
 use super::path::normalize;
-use super::write::{DiskLinks, ExtractResult, Job, record, safe_join, write_from};
+use super::write::{DiskLinks, Existing, ExtractResult, Job, record, safe_join, write_from};
 use crate::path::ArchiveFormat;
 use crate::time::Timestamp;
 use std::collections::HashMap;
@@ -57,7 +57,7 @@ pub(super) fn extract_jobs(
     format: ArchiveFormat,
     archive: &Path,
     jobs: Vec<Job>,
-    overwrite: bool,
+    existing: Existing,
     meter: Meter,
     result: &mut ExtractResult,
 ) -> io::Result<()> {
@@ -73,7 +73,7 @@ pub(super) fn extract_jobs(
         }
         let mut entry = entry?;
         let Some(job) = wanted.remove(&i) else { continue };
-        let written = write_from(&mut entry, &job, overwrite, meter);
+        let written = write_from(&mut entry, &job, existing, meter);
         if !record(result, job.path, written, meter) {
             break;
         }
@@ -82,7 +82,7 @@ pub(super) fn extract_jobs(
 }
 
 /// Extracts a whole 7z archive into `root` (an existing, canonical folder).
-pub(super) fn extract_7z(archive: &Path, root: &Path, overwrite: bool, meter: Meter) -> io::Result<ExtractResult> {
+pub(super) fn extract_7z(archive: &Path, root: &Path, existing: Existing, meter: Meter) -> io::Result<ExtractResult> {
     use sevenz_rust2::EntryDecision::{Continue, Stop};
     let mut reader = sevenz_rust2::ArchiveReader::new(fs::File::open(archive)?, sevenz_rust2::Password::empty())
         .map_err(io::Error::other)?;
@@ -112,7 +112,7 @@ pub(super) fn extract_7z(archive: &Path, root: &Path, overwrite: bool, meter: Me
         }
         let modified = nt_time(entry.last_modified_date().into());
         let job = Job { index: 0, dest, path, modified, executable: false };
-        let written = write_from(data, &job, overwrite, meter);
+        let written = write_from(data, &job, existing, meter);
         if matches!(written, Ok(false)) {
             // The entry's data must still be read for the next one (solid blocks).
             io::copy(data, &mut io::sink())?;

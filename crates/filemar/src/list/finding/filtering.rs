@@ -7,7 +7,7 @@ use super::{FindState, Scope};
 use crate::app_state::settings_store::SettingsStore;
 use crate::list::FileList;
 use crate::list::view_states::ViewStates;
-use filemar_fs::listing::{self, Ext, Filter, QuickFilter};
+use filemar_fs::listing::{self, ExtCount, Filter, QuickFilter};
 use gpui::{Context, Task};
 use std::time::Duration;
 
@@ -159,7 +159,7 @@ impl FileList {
     }
 
     /// The most frequent file types of the shown items, for the "Type" chip.
-    pub(crate) fn top_extensions(&self) -> Vec<(Ext, usize)> {
+    pub(crate) fn top_extensions(&self) -> Vec<ExtCount> {
         listing::top_extensions(self.core.listing(), 12)
     }
 

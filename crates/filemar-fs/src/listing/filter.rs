@@ -231,15 +231,26 @@ impl Filter {
     }
 }
 
+/// An extension and how many files of a list have it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExtCount {
+    pub ext: Ext,
+    pub count: usize,
+}
+
 /// The `n` most frequent file extensions (count descending, then alphabetical) for the "File type" chip.
-pub fn top_extensions(l: &Listing, n: usize) -> Vec<(Ext, usize)> {
+pub fn top_extensions(l: &Listing, n: usize) -> Vec<ExtCount> {
     let mut counts = l.extensions().table(0usize);
     for item in l.items().iter().filter(|it| !it.is_dir()) {
         counts[item.ext_id] += 1;
     }
-    let mut top: Vec<(Ext, usize)> =
-        l.extensions().iter().map(|(id, ext)| (ext.clone(), counts[Some(id)])).filter(|&(_, c)| c > 0).collect();
-    top.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let mut top: Vec<ExtCount> = l
+        .extensions()
+        .iter()
+        .map(|(id, ext)| ExtCount { ext: ext.clone(), count: counts[Some(id)] })
+        .filter(|e| e.count > 0)
+        .collect();
+    top.sort_unstable_by(|a, b| b.count.cmp(&a.count).then_with(|| a.ext.cmp(&b.ext)));
     top.truncate(n);
     top
 }

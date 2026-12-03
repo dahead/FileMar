@@ -108,7 +108,7 @@ fn read_descriptor(global: HGLOBAL) -> Option<Vec<Item>> {
                 let path: PathBuf = Path::new(&name.replace('/', "\\"))
                     .components()
                     .filter_map(|c| match c {
-                        Component::Normal(part) => Some(NameRules::WINDOWS.make_valid(&part.to_string_lossy())),
+                        Component::Normal(part) => Some(NameRules::Windows.make_valid(&part.to_string_lossy())),
                         _ => None,
                     })
                     .collect();

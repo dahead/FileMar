@@ -88,7 +88,7 @@ pub(crate) fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElemen
         .child(div().truncate().child(sentence))
         .child(sides)
         // Comparing contents reads both files byte by byte: only on this computer.
-        .when(c.same_size() && c.local, |d| d.child(same_size(id, pending, p)))
+        .when(c.same_size() && c.contents_comparable(), |d| d.child(same_size(id, pending, p)))
         .child(actions)
         .into_any_element()
 }

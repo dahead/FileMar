@@ -4,7 +4,7 @@
 
 use super::cache::open_cached;
 use super::extract::{extract_here, extract_with};
-use super::write::ExtractResult;
+use super::write::{Existing, ExtractResult};
 use crate::control::Control;
 use crate::path::ArchiveFormat;
 use crate::transfer::{OpError, OpOutcome, Phase, Progress};
@@ -49,7 +49,7 @@ pub fn extract_job(
         }
         progress.set_current(archive);
         let result = match target {
-            Some(target) => extract_with(archive, &[], target, false, control, progress, files),
+            Some(target) => extract_with(archive, &[], target, Existing::Keep, control, progress, files),
             None => extract_here(archive, control, progress, files).map(|(_, result)| result),
         };
         match result {

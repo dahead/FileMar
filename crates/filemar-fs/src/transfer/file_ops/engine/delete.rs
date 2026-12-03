@@ -5,6 +5,7 @@
 use super::start::{resolve, sides};
 use crate::control::{Cancelled, Control};
 use crate::path::ItemPath;
+use crate::server::FolderReads;
 use crate::transfer::file_ops::op::{OpContext, OpError, OpOutcome};
 use crate::transfer::file_ops::progress::{Phase, Progress};
 use crate::transfer::file_ops::totals::totals;
@@ -20,7 +21,8 @@ pub(crate) fn delete(
     progress: &Progress,
     outcome: &mut OpOutcome,
 ) {
-    let mut sides = sides(ctx, sources.iter().any(|s| !s.is_local()));
+    // Counted first: a server folder is read twice.
+    let mut sides = sides(ctx, FolderReads::Twice);
     let resolved: Vec<_> = sources.iter().filter_map(|s| resolve(&mut sides, s, outcome)).collect();
     // Cancelled while counting: the partial count only feeds the progress of an operation that stops.
     let total: u64 = resolved.iter().map(|(fs, src)| totals(&**fs, src, control).items).sum();

@@ -4,25 +4,58 @@
 
 use super::{Filter, ItemIx, ItemVec, Listing};
 
+/// Whether a list shows hidden items.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Hidden {
+    Show,
+    #[default]
+    Hide,
+}
+
+impl Hidden {
+    /// From the stored setting `show_hidden`.
+    pub fn from_show_hidden(show_hidden: bool) -> Hidden {
+        if show_hidden { Hidden::Show } else { Hidden::Hide }
+    }
+
+    /// Whether an item that is hidden (`item_hidden`) or not is shown.
+    pub fn shows(self, item_hidden: bool) -> bool {
+        match self {
+            Hidden::Show => true,
+            Hidden::Hide => !item_hidden,
+        }
+    }
+}
+
+/// How a Shift range or a rubber band treats the items selected before it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SelectMode {
+    /// The gesture's items replace the selection.
+    #[default]
+    Replace,
+    /// The gesture works on top of the selection (Ctrl): a range adds its items, a band toggles what it covers.
+    Add,
+}
+
 /// The shown order into `out` (replaced, its storage kept): the items of `order` (all items, sorted) that are
-/// visible (hidden ones only with `show_hidden`) and pass `filter` (`None`: every item), or are folders `keep` holds
-/// on to although the filter drops them (the landscape's folders with matches below them).
+/// visible (hidden ones only with [`Hidden::Show`]) and pass `filter` (`None`: every item), or are folders `keep`
+/// holds on to although the filter drops them (the landscape's folders with matches below them).
 pub fn shown_order(
     l: &Listing,
     order: &[ItemIx],
-    show_hidden: bool,
+    hidden: Hidden,
     filter: Option<&Filter>,
     keep: impl Fn(ItemIx) -> bool,
     out: &mut Vec<ItemIx>,
 ) {
     out.clear();
-    if filter.is_none() && show_hidden {
+    if filter.is_none() && hidden == Hidden::Show {
         out.extend_from_slice(order);
         return;
     }
     // Tested in arena order, then picked in `order`: walking a sorted order touches the items and names at random,
     // a cache miss each (100k items: ~10 ms instead of ~1 ms); the bitmap of one bit per item stays in the cache.
-    let visible = |i: ItemIx| show_hidden || !l[i].is_hidden();
+    let visible = |i: ItemIx| hidden.shows(l[i].is_hidden());
     let mut shown = vec![0u64; l.items().len().div_ceil(64)];
     for i in l.ixs() {
         if visible(i) && filter.is_none_or(|f| f.matches(l, i) || keep(i)) {
@@ -44,6 +77,8 @@ pub struct Selection {
     /// dragged (a folder still loading, search hits, the watcher, a reload): `apply_band` brings it to the
     /// selection's size, `reset` empties it.
     band_base: ItemVec<bool>,
+    /// How the band being dragged treats `band_base`.
+    band_mode: SelectMode,
     /// Bumped whenever the selection changes (the window's bars rebuild only then).
     version: u64,
 }
@@ -163,11 +198,13 @@ impl Selection {
         self.anchor = Some(item);
     }
 
-    /// Shift(+Ctrl)+click: the rows from the anchor to `row`; without `add` everything else is deselected.
-    pub fn select_range(&mut self, view: &[ItemIx], row: usize, add: bool) {
+    /// Shift(+Ctrl)+click: the rows from the anchor to `row`; with [`SelectMode::Replace`] everything else is
+    /// deselected.
+    pub fn select_range(&mut self, view: &[ItemIx], row: usize, mode: SelectMode) {
         let anchor_row = self.anchor.and_then(|a| row_of(view, a)).unwrap_or(row);
-        if !add {
-            self.clear();
+        match mode {
+            SelectMode::Replace => self.clear(),
+            SelectMode::Add => {}
         }
         let (a, b) = if anchor_row <= row { (anchor_row, row) } else { (row, anchor_row) };
         for &item in &view[a..=b] {
@@ -196,29 +233,36 @@ impl Selection {
         view.iter().copied().filter(|&i| self.is_selected(i))
     }
 
-    /// Starts a rubber band: `add` keeps the current selection (Ctrl), otherwise it starts empty.
-    pub fn begin_band(&mut self, add: bool) {
-        if !add {
-            self.clear();
+    /// Starts a rubber band: [`SelectMode::Add`] keeps the current selection (Ctrl), otherwise it starts empty.
+    pub fn begin_band(&mut self, mode: SelectMode) {
+        match mode {
+            SelectMode::Replace => self.clear(),
+            SelectMode::Add => {}
         }
+        self.band_mode = mode;
         self.band_base.clone_from(&self.selected);
     }
 
-    /// Sets the selection to the band start state plus (Ctrl: toggled by) the items in the band.
-    pub fn apply_band(&mut self, items: impl Iterator<Item = ItemIx>, toggle: bool) {
+    /// Sets the selection to the band start state plus the items in the band ([`SelectMode::Add`]: toggled by
+    /// them).
+    pub fn apply_band(&mut self, items: impl Iterator<Item = ItemIx>) {
         // Items that came (or went) since the band started: not selected at its start.
         self.band_base.resize(self.selected.len(), false);
         self.selected.clone_from(&self.band_base);
         self.count = self.selected.iter().filter(|&&s| s).count();
         self.version = self.version.wrapping_add(1);
         for item in items {
-            let on = if toggle { !self.band_base[item] } else { true };
+            let on = match self.band_mode {
+                SelectMode::Replace => true,
+                SelectMode::Add => !self.band_base[item],
+            };
             self.set(item, on);
         }
     }
 
     pub fn end_band(&mut self) {
         self.band_base = ItemVec::new();
+        self.band_mode = SelectMode::Replace;
     }
 }
 

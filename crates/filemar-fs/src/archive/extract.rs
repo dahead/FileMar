@@ -2,16 +2,17 @@
 //! paths) are skipped, and so is everything that would be written through a link the archive itself brings (a link
 //! `out -> /somewhere` followed by a file `out/x`): such entries are skipped by their path, and the links are made
 //! last, so no other spelling of a link's path (case, a trailing dot, an 8.3 short name) leads through one. Nothing
-//! is written below a link that was on disk before either (an earlier archive's `out -> ~/.config`). Without
-//! `overwrite`, existing files are kept; with it, the new file is complete under a temporary name before it takes
-//! the old one's place, and a link there is replaced, not written through. Links of a tar come out as links, files
-//! the archive marks as executable stay so (through the platform's [`Files`]).
+//! is written below a link that was on disk before either (an earlier archive's `out -> ~/.config`). With
+//! [`Existing::Keep`] existing files are kept; with [`Existing::Replace`] the new file is complete under a temporary
+//! name before it takes the old one's place, and a link there is replaced, not written through. Links of a tar come
+//! out as links, files the archive marks as executable stay so (through the platform's [`Files`]).
 
 use super::cache::open_cached;
 use super::entry::{ArchiveEntry, Link};
+use super::index::Among;
 use super::meter::Meter;
 use super::path::normalize;
-use super::write::{DiskLinks, ExtractResult, Job, place, record, record_one, safe_join, write_from};
+use super::write::{DiskLinks, Existing, ExtractResult, Job, place, record, record_one, safe_join, write_from};
 use crate::control::Control;
 use crate::path::ArchiveFormat;
 use crate::path::{NameShape, unique_name};
@@ -29,11 +30,11 @@ pub fn extract(
     archive: &Path,
     items: &[String],
     target: &Path,
-    overwrite: bool,
+    existing: Existing,
     control: &Control,
     files: &dyn Files,
 ) -> io::Result<ExtractResult> {
-    extract_with(archive, items, target, overwrite, control, &Progress::default(), files)
+    extract_with(archive, items, target, existing, control, &Progress::default(), files)
 }
 
 /// [`extract`], adding the bytes and files written to `progress` (the totals are the caller's).
@@ -41,7 +42,7 @@ pub fn extract_with(
     archive: &Path,
     items: &[String],
     target: &Path,
-    overwrite: bool,
+    existing: Existing,
     control: &Control,
     progress: &Progress,
     files: &dyn Files,
@@ -53,7 +54,7 @@ pub fn extract_with(
     // Lexical, not canonicalize (\\?\ and long names on Windows): the created paths go back to the caller.
     let root = std::path::absolute(target)?;
     if format == ArchiveFormat::SevenZ {
-        return super::tar::extract_7z(archive, &root, overwrite, meter);
+        return super::tar::extract_7z(archive, &root, existing, meter);
     }
     let index = open_cached(archive, control)?;
     let mut result = ExtractResult::default();
@@ -65,7 +66,7 @@ pub fn extract_with(
             .flat_map(|item| {
                 // `base` from the archive's spelling: a path typed in another case can differ in length (`ẞ`, `ß`).
                 let item = normalize(item);
-                let base = index.spelled(&item, false).map_or(0, |s| s.rfind('/').map_or(0, |p| p + 1));
+                let base = index.spelled(&item, Among::Entries).map_or(0, |s| s.rfind('/').map_or(0, |p| p + 1));
                 index.subtree(&item).into_iter().map(move |e| (e, base))
             })
             .collect()
@@ -124,16 +125,16 @@ pub fn extract_with(
         }
     }
     if format == ArchiveFormat::Zip {
-        extract_zip(archive, jobs, overwrite, meter, &mut result)?;
+        extract_zip(archive, jobs, existing, meter, &mut result)?;
     } else {
-        super::tar::extract_jobs(format, archive, jobs, overwrite, meter, &mut result)?;
+        super::tar::extract_jobs(format, archive, jobs, existing, meter, &mut result)?;
     }
     for (source, dest, path) in hard_links {
         if result.cancelled {
             break;
         }
         // Where the file system has no second names, a copy has the same content.
-        let made = place(&dest, overwrite, files, |path| {
+        let made = place(&dest, existing, files, |path| {
             fs::hard_link(&source, path).or_else(|e| match e.kind() {
                 // Taken meanwhile: a copy would overwrite it.
                 io::ErrorKind::AlreadyExists => Err(e),
@@ -153,14 +154,12 @@ pub fn extract_with(
         }
         let made = match below_link(&root, &dest) {
             true => Ok(false),
-            false => {
-                place(&dest, overwrite, files, |path| files.make_link(&target, path)).map_err(|e| match e.kind() {
-                    io::ErrorKind::Unsupported => {
-                        io::Error::new(e.kind(), filemar_i18n::t("archive.links_cannot_created_here"))
-                    }
-                    _ => e,
-                })
-            }
+            false => place(&dest, existing, files, |path| files.make_link(&target, path)).map_err(|e| match e.kind() {
+                io::ErrorKind::Unsupported => {
+                    io::Error::new(e.kind(), filemar_i18n::t("archive.links_cannot_created_here"))
+                }
+                _ => e,
+            }),
         };
         record_one(&mut result, path, made);
     }
@@ -177,7 +176,7 @@ fn below_link(root: &Path, dest: &Path) -> bool {
 fn extract_zip(
     archive: &Path,
     jobs: Vec<Job>,
-    overwrite: bool,
+    existing: Existing,
     meter: Meter,
     result: &mut ExtractResult,
 ) -> io::Result<()> {
@@ -190,7 +189,7 @@ fn extract_zip(
         let written = zip
             .by_index(job.index)
             .map_err(io::Error::other)
-            .and_then(|mut entry| write_from(&mut entry, &job, overwrite, meter));
+            .and_then(|mut entry| write_from(&mut entry, &job, existing, meter));
         if !record(result, job.path, written, meter) {
             break;
         }
@@ -213,7 +212,7 @@ pub fn extract_here(
         stem => stem,
     };
     let folder = unique_name(parent, stem, NameShape::Whole, None);
-    let mut result = match extract_with(archive, &[], &folder, false, control, progress, files) {
+    let mut result = match extract_with(archive, &[], &folder, Existing::Keep, control, progress, files) {
         Ok(result) => result,
         Err(e) => {
             // Only the folder made for it, and only while nothing is in it.

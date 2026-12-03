@@ -4,7 +4,7 @@
 //! descending; within a group the key decides, ties are broken by the natural name order; descending reverses
 //! key and tie-breaker. Folder sizes count once computed (the caller stores them in `FileItem::size`).
 
-use super::{ExtTable, ItemIx, ItemVec, Listing};
+use super::{ExtTable, ItemIx, ItemKind, ItemVec, Listing};
 use crate::time::Timestamp;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -33,8 +33,39 @@ pub enum SortKey {
 
 impl SortKey {
     /// Direction used when the user switches to this key: newest and largest first.
-    pub fn starts_descending(self) -> bool {
-        !matches!(self, SortKey::Name | SortKey::Type | SortKey::Compare | SortKey::Tags)
+    pub fn start_direction(self) -> SortDirection {
+        match self {
+            SortKey::Name | SortKey::Type | SortKey::Compare | SortKey::Tags => SortDirection::Ascending,
+            SortKey::Modified | SortKey::Size | SortKey::Created | SortKey::Accessed | SortKey::Changed => {
+                SortDirection::Descending
+            }
+        }
+    }
+}
+
+/// Which way a list is sorted: smallest, oldest or first in name order first, or the other way round.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SortDirection {
+    #[default]
+    Ascending,
+    Descending,
+}
+
+impl SortDirection {
+    /// The other direction.
+    pub fn reversed(self) -> SortDirection {
+        match self {
+            SortDirection::Ascending => SortDirection::Descending,
+            SortDirection::Descending => SortDirection::Ascending,
+        }
+    }
+
+    /// `ord`, an ascending comparison, turned to run this way.
+    pub fn apply(self, ord: Ordering) -> Ordering {
+        match self {
+            SortDirection::Ascending => ord,
+            SortDirection::Descending => ord.reverse(),
+        }
     }
 }
 
@@ -49,25 +80,46 @@ pub enum FolderPlacement {
 }
 
 impl FolderPlacement {
-    /// Sort group of an item (smaller first): folders and files apart, not affected by the sort direction.
-    fn group(self, is_dir: bool) -> u8 {
-        u8::from(is_dir == (self == FolderPlacement::Last))
+    /// Sort group of an item of kind `kind` (smaller first): folders (and links to them) and files apart, not
+    /// affected by the sort direction.
+    fn group(self, kind: ItemKind) -> u8 {
+        let folder_rank = match self {
+            FolderPlacement::First => 0,
+            FolderPlacement::Last => 1,
+        };
+        if kind.is_folder() { folder_rank } else { 1 - folder_rank }
     }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct SortOrder {
     pub key: SortKey,
-    pub descending: bool,
+    /// Stored as the bool `descending`.
+    #[serde(rename = "descending", with = "descending_flag")]
+    pub direction: SortDirection,
+}
+
+/// [`SortDirection`] in its stored form, the bool `descending`.
+mod descending_flag {
+    use super::SortDirection;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(direction: &SortDirection, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_bool(*direction == SortDirection::Descending)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<SortDirection, D::Error> {
+        Ok(if bool::deserialize(d)? { SortDirection::Descending } else { SortDirection::Ascending })
+    }
 }
 
 impl SortOrder {
     /// The order after clicking the header of `key`: same key toggles, a new key starts in its default direction.
     pub fn clicked(self, key: SortKey) -> SortOrder {
         if key == self.key {
-            SortOrder { key, descending: !self.descending }
+            SortOrder { key, direction: self.direction.reversed() }
         } else {
-            SortOrder { key, descending: key.starts_descending() }
+            SortOrder { key, direction: key.start_direction() }
         }
     }
 }
@@ -104,7 +156,7 @@ pub fn sort_indices_ranked(
                 SortKey::Type => u64::from(ranks[item.ext_id]),
                 SortKey::Compare | SortKey::Tags => outer_ranks.get(i).copied().unwrap_or(u64::MAX),
             };
-            let group = folders.group(item.is_dir());
+            let group = folders.group(item.kind());
             SortEntry { group, primary, name_key: item.name_key, index: i }
         })
         .collect();
@@ -116,7 +168,7 @@ pub fn sort_indices_ranked(
                 .then_with(|| a.name_key.cmp(&b.name_key))
                 .then_with(|| natural_cmp(l.lower(a.index), l.lower(b.index)))
                 .then_with(|| a.index.cmp(&b.index));
-            if order.descending { ord.reverse() } else { ord }
+            order.direction.apply(ord)
         })
     };
     if entries.len() >= PARALLEL_THRESHOLD {
@@ -181,7 +233,7 @@ impl<'a> Comparer<'a> {
 
     fn cmp(&self, x: ItemIx, y: ItemIx) -> Ordering {
         let (ex, ey) = (&self.listing[x], &self.listing[y]);
-        let by_kind = self.folders.group(ex.is_dir()).cmp(&self.folders.group(ey.is_dir()));
+        let by_kind = self.folders.group(ex.kind()).cmp(&self.folders.group(ey.kind()));
         if by_kind != Ordering::Equal {
             return by_kind;
         }
@@ -198,6 +250,6 @@ impl<'a> Comparer<'a> {
         };
         let ord =
             by_key.then_with(|| natural_cmp(self.listing.lower(x), self.listing.lower(y))).then_with(|| x.cmp(&y));
-        if self.order.descending { ord.reverse() } else { ord }
+        self.order.direction.apply(ord)
     }
 }

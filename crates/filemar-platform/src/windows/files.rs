@@ -5,6 +5,7 @@
 
 use super::util::{wide_path, win32_error};
 use filemar_fs::control::Cancelled;
+use filemar_fs::transfer::TransferMode;
 use filemar_fs::vfs::{FileIdentity, Files, Tick};
 use std::ffi::c_void;
 use std::fs::{self, FileTimes, Metadata, OpenOptions};
@@ -39,7 +40,7 @@ impl Files for WindowsFiles {
         src: &Path,
         dst: &Path,
         meta: &Metadata,
-        keep_created: bool,
+        mode: TransferMode,
         tick: &mut Tick,
     ) -> io::Result<()> {
         tick(0)?;
@@ -75,7 +76,9 @@ impl Files for WindowsFiles {
         }
         let rest = state.len.saturating_sub(state.reported);
         let _ = (state.tick)(rest);
-        if keep_created && let Ok(created) = meta.created() {
+        if mode == TransferMode::Move
+            && let Ok(created) = meta.created()
+        {
             set_times(dst, FileTimes::new().set_created(created));
         }
         Ok(())

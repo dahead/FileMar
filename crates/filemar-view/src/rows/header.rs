@@ -5,7 +5,7 @@
 use super::auto;
 use crate::core::ListCore;
 use filemar_core::settings::Column;
-use filemar_fs::listing::SortKey;
+use filemar_fs::listing::{SortDirection, SortKey};
 use filemar_i18n::t;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
@@ -127,7 +127,7 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
     h.left = left;
     painter.rect(bar, 0.0, p.content);
     painter.rect(Rect::from_min_max(v2(bar.left(), bar.bottom() - 1.0), bar.max), 0.0, p.divider);
-    let (sort, descending) = (core.shown().sort().key, core.shown().sort().descending);
+    let (sort, direction) = (core.shown().sort().key, core.shown().sort().direction);
     let hover = (bar.contains(pointer) && h.drag.is_none() && h.resize.is_none()).then(|| h.column_at(pointer));
     painter.clipped(bar, |pt| {
         for &(c, x, w) in &h.cols {
@@ -162,7 +162,7 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
                 )
             });
             if sorted {
-                sort_arrow(pt, v2(arrow_x, rect.center().y), descending, p);
+                sort_arrow(pt, v2(arrow_x, rect.center().y), direction, p);
             }
             let line =
                 Rect::from_min_max(v2(rect.right() - 1.0, rect.top() + 7.0), v2(rect.right(), rect.bottom() - 7.0));
@@ -188,9 +188,12 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
 }
 
 /// Sort indicator: a small chevron centered on `center`, pointing down for descending.
-fn sort_arrow(painter: &mut Painter, center: V2, descending: bool, p: &Palette) {
+fn sort_arrow(painter: &mut Painter, center: V2, direction: SortDirection, p: &Palette) {
     let half = m::SORT_ARROW_HALF;
-    let dy = if descending { half / 2.0 } else { -half / 2.0 };
+    let dy = match direction {
+        SortDirection::Ascending => -half / 2.0,
+        SortDirection::Descending => half / 2.0,
+    };
     let points = [center + v2(-half, -dy), center + v2(0.0, dy), center + v2(half, -dy)];
     painter.polyline(&points, 1.2, p.text_tertiary);
 }
