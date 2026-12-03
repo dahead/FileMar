@@ -6,7 +6,7 @@ mod discard;
 mod file_ops;
 mod job_queue;
 
-pub use discard::{Measured, measure as measure_discard, room as discard_room};
+pub use discard::{Measured, TrashRoom, measure as measure_discard, room as discard_room};
 pub(crate) use file_ops::scan::totals;
 pub use file_ops::{
     Conflict, ConflictHandler, ConflictPlace, ConflictPolicy, ConflictRequest, Decision, FixedDecision, OpContext,

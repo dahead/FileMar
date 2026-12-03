@@ -8,7 +8,7 @@
 use super::backpack::{Backpack, with_undo};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::transfer::{self, Measured};
+use filemar_fs::transfer::{self, Measured, TrashRoom};
 use filemar_i18n::t;
 use filemar_i18n::tn;
 use filemar_view::view_cx::ViewEvent;
@@ -19,8 +19,8 @@ use std::path::PathBuf;
 /// What the worker found out about files to throw away.
 pub(crate) struct Checked {
     paths: Vec<PathBuf>,
-    /// The least room the trash has for them (`None`: one cannot go to the trash).
-    room: Option<u64>,
+    /// The least room the trash has for them.
+    room: TrashRoom,
     measured: Measured,
     from_backpack: bool,
 }
@@ -74,9 +74,12 @@ impl Backpack {
         let (send, platform, host) = (vcx.core.view_sender(super::ID), filemar_platform::current(), vcx.host());
         let started = filemar_ui_base::worker::spawn("plat-trash", move || {
             let room = transfer::discard_room(&paths, |p| {
-                host.local_path(p).and_then(|p| platform.trash_bin().trash_room(&p))
+                host.local_path(p).map_or(TrashRoom::NoTrash, |p| platform.trash_bin().trash_room(&p))
             });
-            let measured = room.map_or_else(Measured::default, |r| transfer::measure_discard(&paths, r, &control));
+            let measured = match room {
+                TrashRoom::NoTrash => Measured::default(),
+                room => transfer::measure_discard(&paths, room, &control),
+            };
             if !control.is_cancelled() {
                 let checked = Box::new(Checked { paths, room, measured, from_backpack });
                 send.send(0, super::PlatMsg::Trash(checked));
@@ -97,10 +100,11 @@ impl Backpack {
         cx: &mut App,
     ) -> Result<Option<String>, String> {
         self.discarding = None;
-        let fits = c.room.is_some_and(|room| c.measured.bytes <= room);
-        if !fits {
-            let text = if c.room.is_none() { t("plat.no_trash_here") } else { t("plat.too_large_for_trash") };
-            return Err(text.to_owned());
+        if c.room == TrashRoom::NoTrash {
+            return Err(t("plat.no_trash_here").to_owned());
+        }
+        if !c.room.takes(c.measured.bytes) {
+            return Err(t("plat.too_large_for_trash").to_owned());
         }
         if c.from_backpack {
             self.carried.retain(|p| !c.paths.contains(p));

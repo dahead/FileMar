@@ -34,7 +34,8 @@ impl DesktopEntry {
 pub(super) fn parse(text: &str, langs: &[String]) -> DesktopEntry {
     let mut entry = DesktopEntry::default();
     let mut in_group = false;
-    let mut name_rank = usize::MAX;
+    // How far down `langs` the name found so far is (`langs.len()` for the plain `Name`).
+    let mut name_rank: Option<usize> = None;
     for line in text.lines().map(str::trim) {
         if line.starts_with('[') {
             in_group = line == "[Desktop Entry]";
@@ -47,17 +48,17 @@ pub(super) fn parse(text: &str, langs: &[String]) -> DesktopEntry {
             "Icon" => entry.icon = Some(unescape(value)).filter(|v| !v.is_empty()),
             "Hidden" => entry.hidden = value == "true",
             "Terminal" => entry.terminal = value == "true",
-            "Name" if name_rank == usize::MAX => {
+            "Name" if name_rank.is_none() => {
                 entry.name = unescape(value);
-                name_rank = langs.len();
+                name_rank = Some(langs.len());
             }
             _ => {
                 let lang = key.strip_prefix("Name[").and_then(|k| k.strip_suffix(']'));
                 if let Some(rank) = lang.and_then(|l| langs.iter().position(|want| want == l))
-                    && rank < name_rank
+                    && name_rank.is_none_or(|found| rank < found)
                 {
                     entry.name = unescape(value);
-                    name_rank = rank;
+                    name_rank = Some(rank);
                 }
             }
         }

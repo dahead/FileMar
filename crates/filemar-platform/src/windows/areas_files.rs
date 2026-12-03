@@ -10,7 +10,7 @@ use crate::types::{ClipboardFiles, DiskSpace, Image, Location, PlaceIcon};
 use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind};
 use filemar_fs::path::LocalPath;
 use filemar_fs::path::PathCase;
-use filemar_fs::transfer::Trash;
+use filemar_fs::transfer::{Trash, TrashRoom};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
@@ -21,7 +21,7 @@ impl TrashBin for WindowsPlatform {
         PathBuf::from(id)
     }
 
-    fn trash_room(&self, path: &LocalPath) -> Option<u64> {
+    fn trash_room(&self, path: &LocalPath) -> TrashRoom {
         trash_room::room(path)
     }
 

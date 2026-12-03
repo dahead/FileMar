@@ -27,11 +27,43 @@ impl Measured {
     }
 }
 
+/// How much the system trash takes on a volume.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrashRoom {
+    /// Nothing goes to the trash there (a network or removable drive, a volume without a trash, or one set to delete
+    /// at once).
+    NoTrash,
+    /// No limit is known.
+    Unlimited,
+    /// The most bytes the trash holds.
+    Limited(u64),
+}
+
+impl TrashRoom {
+    /// Whether `bytes` fit into the trash.
+    pub fn takes(self, bytes: u64) -> bool {
+        match self {
+            TrashRoom::NoTrash => false,
+            TrashRoom::Unlimited => true,
+            TrashRoom::Limited(most) => bytes <= most,
+        }
+    }
+
+    /// The room both leave (the trash of two volumes taking one batch).
+    fn least(self, other: TrashRoom) -> TrashRoom {
+        match (self, other) {
+            (TrashRoom::NoTrash, _) | (_, TrashRoom::NoTrash) => TrashRoom::NoTrash,
+            (TrashRoom::Unlimited, room) | (room, TrashRoom::Unlimited) => room,
+            (TrashRoom::Limited(a), TrashRoom::Limited(b)) => TrashRoom::Limited(a.min(b)),
+        }
+    }
+}
+
 /// Counts the files (a link as one, folders by their contents) and bytes of `paths`; stops early once they are
-/// more than the limits and more than `room` bytes, as nothing more changes the answer then.
-pub fn measure(paths: &[PathBuf], room: u64, control: &Control) -> Measured {
+/// more than the limits and more than `room` takes, as nothing more changes the answer then.
+pub fn measure(paths: &[PathBuf], room: TrashRoom, control: &Control) -> Measured {
     let mut m = Measured { complete: true, ..Default::default() };
-    let enough = |m: &Measured| m.files > ASK_FILES && m.bytes > ASK_BYTES.max(room);
+    let enough = |m: &Measured| m.files > ASK_FILES && m.bytes > ASK_BYTES && !room.takes(m.bytes);
     let mut stack: Vec<PathBuf> = paths.to_vec();
     while let Some(p) = stack.pop() {
         if control.is_cancelled() || enough(&m) {
@@ -53,8 +85,15 @@ pub fn measure(paths: &[PathBuf], room: u64, control: &Control) -> Measured {
     m
 }
 
-/// The least room the trash has for `paths` (`None`: one of them cannot go to the trash at all), from `room_of`
-/// (the platform's answer for one path).
-pub fn room(paths: &[PathBuf], room_of: impl Fn(&Path) -> Option<u64>) -> Option<u64> {
-    paths.iter().try_fold(u64::MAX, |least, p| room_of(p).map(|r| r.min(least)))
+/// The least room the trash has for `paths` ([`TrashRoom::NoTrash`]: one of them cannot go to the trash at all),
+/// from `room_of` (the platform's answer for one path).
+pub fn room(paths: &[PathBuf], room_of: impl Fn(&Path) -> TrashRoom) -> TrashRoom {
+    let mut least = TrashRoom::Unlimited;
+    for p in paths {
+        least = least.least(room_of(p));
+        if least == TrashRoom::NoTrash {
+            break;
+        }
+    }
+    least
 }

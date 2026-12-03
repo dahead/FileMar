@@ -211,19 +211,20 @@ impl Default for SearchPrefs {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Layout {
-    /// Preview pane right of the list, and the width of the right column it shares with the pinned shelf
-    /// (0 = default).
+    /// Preview pane right of the list, and the width of the right column it shares with the pinned shelf.
     pub show_preview: bool,
-    pub preview_width: f32,
+    #[serde(with = "super::ranges::pane_size")]
+    pub preview_width: Option<PaneSize>,
     /// Zoom factor of the preview pane's text (Ctrl+mouse wheel over it).
     pub preview_zoom: PaneZoom,
     /// The preview pane lets the system's preview handlers show the types they handle (Windows: PDF, Office, mail);
     /// off by default because they start a program per file. Quick look always uses them.
     pub pane_system_previews: bool,
     /// The shelf is pinned as a panel in the right column (below the preview pane), instead of opening as a flyout
-    /// from its command bar button; and the panel's height while the preview pane is shown too (0 = default).
+    /// from its command bar button; and the panel's height while the preview pane is shown too.
     pub shelf_pinned: bool,
-    pub shelf_height: f32,
+    #[serde(with = "super::ranges::pane_size")]
+    pub shelf_height: Option<PaneSize>,
     pub show_sidebar: bool,
     /// Zoom factor of the navigation pane (Ctrl+mouse wheel over it, Ctrl+Plus / Ctrl+Minus while it has the
     /// keyboard).
@@ -236,11 +237,11 @@ impl Default for Layout {
     fn default() -> Self {
         Self {
             show_preview: false,
-            preview_width: 0.0,
+            preview_width: None,
             preview_zoom: PaneZoom::default(),
             pane_system_previews: false,
             shelf_pinned: false,
-            shelf_height: 0.0,
+            shelf_height: None,
             show_sidebar: true,
             sidebar_zoom: PaneZoom::default(),
             show_status_bar: true,

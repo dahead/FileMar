@@ -3,6 +3,7 @@
 
 use super::registry::Key;
 use super::util::{from_wide_string, wide_path};
+use filemar_fs::transfer::TrashRoom;
 use std::path::Path;
 use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetVolumeNameForVolumeMountPointW, GetVolumePathNameW};
 use windows::core::PCWSTR;
@@ -12,28 +13,31 @@ const DRIVE_FIXED: u32 = 3;
 /// Where Explorer keeps the bin's settings per volume (by its GUID).
 const BIT_BUCKET: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume";
 
-pub(super) fn room(path: &Path) -> Option<u64> {
+pub(super) fn room(path: &Path) -> TrashRoom {
     let full = wide_path(path);
     let mut root = [0u16; 512];
     // SAFETY: NUL-terminated input, the output buffer's length is passed along.
-    unsafe { GetVolumePathNameW(PCWSTR(full.as_ptr()), &mut root) }.ok()?;
+    if unsafe { GetVolumePathNameW(PCWSTR(full.as_ptr()), &mut root) }.is_err() {
+        return TrashRoom::NoTrash;
+    }
     // SAFETY: `root` is NUL-terminated (written by the call above).
     if unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) } != DRIVE_FIXED {
-        return None;
+        return TrashRoom::NoTrash;
     }
+    let Some(key) = bin_settings(&root) else { return TrashRoom::Unlimited };
+    if key.dword("NukeOnDelete") == Some(1) {
+        return TrashRoom::NoTrash;
+    }
+    key.dword("MaxCapacity").map_or(TrashRoom::Unlimited, |mb| TrashRoom::Limited(u64::from(mb) << 20))
+}
+
+/// The bin's settings for the volume mounted at `root` (NUL-terminated), if the user has any.
+fn bin_settings(root: &[u16]) -> Option<Key> {
     let mut name = [0u16; 64];
-    // SAFETY: as above.
-    if unsafe { GetVolumeNameForVolumeMountPointW(PCWSTR(root.as_ptr()), &mut name) }.is_err() {
-        return Some(u64::MAX);
-    }
+    // SAFETY: `root` is NUL-terminated, the output buffer's length is passed along.
+    unsafe { GetVolumeNameForVolumeMountPointW(PCWSTR(root.as_ptr()), &mut name) }.ok()?;
     // `\\?\Volume{GUID}\` names the volume's key.
     let volume = from_wide_string(&name);
-    let Some(guid) = volume.find('{').and_then(|a| volume[a..].find('}').map(|b| &volume[a..=a + b])) else {
-        return Some(u64::MAX);
-    };
-    let Ok(key) = Key::open_user(&format!(r"{BIT_BUCKET}\{guid}")) else { return Some(u64::MAX) };
-    if key.dword("NukeOnDelete") == Some(1) {
-        return None;
-    }
-    Some(key.dword("MaxCapacity").map_or(u64::MAX, |mb| u64::from(mb) << 20))
+    let guid = volume.find('{').and_then(|a| volume[a..].find('}').map(|b| &volume[a..=a + b]))?;
+    Key::open_user(&format!(r"{BIT_BUCKET}\{guid}")).ok()
 }

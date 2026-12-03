@@ -1,7 +1,7 @@
 use crate::common::trash_folder;
 use crate::types::{TrashEntry, TrashPurged, TrashRestored};
 use filemar_fs::path::LocalPath;
-use filemar_fs::transfer::Trash;
+use filemar_fs::transfer::{Trash, TrashRoom};
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -9,10 +9,8 @@ use std::sync::Arc;
 /// The system trash ([`crate::Platform::trash_bin`]).
 pub trait TrashBin: Send + Sync {
     fn trash(&self) -> Arc<dyn Trash>;
-    /// How much the system trash takes from the volume of the local path `path`: `None` where nothing goes to the
-    /// trash there (a network or removable drive, a volume without a trash, or one set to delete at once), else the
-    /// most bytes it holds (`u64::MAX`: no limit known). Blocking: call it from a worker.
-    fn trash_room(&self, path: &LocalPath) -> Option<u64>;
+    /// How much the system trash takes from the volume of the local path `path`. Blocking: call it from a worker.
+    fn trash_room(&self, path: &LocalPath) -> TrashRoom;
     /// Where the content of the trash item `id` lies (Windows: the id is that path; Linux: `files/` next to the
     /// `info/*.trashinfo` the id names).
     fn trash_content(&self, id: &std::ffi::OsStr) -> PathBuf;

@@ -133,14 +133,14 @@ pub(super) fn from_image_lists(index: i32, size: u32) -> Option<Image> {
 /// Width of the non-transparent part of an image.
 fn covered_width(image: &Image) -> u32 {
     let w = image.width as usize;
-    let (mut min, mut max) = (usize::MAX, 0usize);
+    let mut span: Option<(usize, usize)> = None;
     for (i, px) in image.rgba.as_chunks::<4>().0.iter().enumerate() {
         if px[3] > 16 {
-            min = min.min(i % w);
-            max = max.max(i % w);
+            let x = i % w;
+            span = Some(span.map_or((x, x), |(min, max)| (min.min(x), max.max(x))));
         }
     }
-    if min == usize::MAX { 0 } else { (max - min + 1) as u32 }
+    span.map_or(0, |(min, max)| (max - min + 1) as u32)
 }
 
 /// Shell thumbnail (images, videos, documents with a preview handler); falls back to the own image decoder.

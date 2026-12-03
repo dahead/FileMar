@@ -10,7 +10,7 @@ use crate::types::{ClipboardFiles, DiskSpace, Image, LaunchRequest, Location, Pl
 use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind};
 use filemar_fs::path::LocalPath;
 use filemar_fs::path::PathCase;
-use filemar_fs::transfer::Trash;
+use filemar_fs::transfer::{Trash, TrashRoom};
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -24,7 +24,7 @@ impl TrashBin for LinuxPlatform {
         info.parent().and_then(Path::parent).map_or_else(|| info.to_path_buf(), |t| t.join("files").join(name))
     }
 
-    fn trash_room(&self, path: &LocalPath) -> Option<u64> {
+    fn trash_room(&self, path: &LocalPath) -> TrashRoom {
         trash_room::room(path)
     }
 

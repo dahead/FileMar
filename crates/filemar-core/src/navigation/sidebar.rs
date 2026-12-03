@@ -135,9 +135,9 @@ impl SectionLayout {
         true
     }
 
-    /// Where `section` stands in the display order.
+    /// Where `section` stands in the display order (which holds every section).
     pub fn position(&self, section: SidebarSection) -> usize {
-        self.ordered().iter().position(|&s| s == section).unwrap_or(usize::MAX)
+        self.ordered().into_iter().take_while(|&s| s != section).count()
     }
 
     /// Whether `section` can move by `step` (a shown section lies in that direction).

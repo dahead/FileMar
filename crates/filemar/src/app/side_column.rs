@@ -5,6 +5,7 @@
 use super::Root;
 use super::side_panes::column_at;
 use crate::app_state::settings_store::SettingsStore;
+use filemar_core::settings::PaneSize;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _, Pixels,
@@ -39,16 +40,14 @@ impl SideColumn {
         if let Some(Drag::Width { now, .. }) = self.drag {
             return now;
         }
-        let w = SettingsStore::read(cx).layout.preview_width;
-        if w > 0.0 { w } else { m::PREVIEW_WIDTH }
+        SettingsStore::read(cx).layout.preview_width.map_or(m::PREVIEW_WIDTH, PaneSize::get)
     }
 
     fn shelf_height(&self, window: &Window, cx: &gpui::App) -> f32 {
         let h = match self.drag {
             Some(Drag::Height { now, .. }) => now,
-            _ => SettingsStore::read(cx).layout.shelf_height,
+            _ => SettingsStore::read(cx).layout.shelf_height.map_or(m::SHELF_PANEL_HEIGHT, PaneSize::get),
         };
-        let h = if h > 0.0 { h } else { m::SHELF_PANEL_HEIGHT };
         let max = (f32::from(window.viewport_size().height) - PREVIEW_MIN_HEIGHT - 2.0 * m::TITLE_BAR_HEIGHT)
             .max(m::SHELF_PANEL_MIN_HEIGHT);
         h.clamp(m::SHELF_PANEL_MIN_HEIGHT, max)
@@ -146,18 +145,23 @@ impl SideColumn {
     fn drag_end(&mut self, cx: &mut Context<Root>) {
         let Some(drag) = self.drag.take() else { return };
         SettingsStore::change_if(cx, |s| match drag {
-            Drag::Width { now, .. } if (s.layout.preview_width - now).abs() > 0.5 => {
-                s.layout.preview_width = now;
+            Drag::Width { now, .. } if moved(s.layout.preview_width, now) => {
+                s.layout.preview_width = PaneSize::new(now);
                 true
             }
-            Drag::Height { now, .. } if (s.layout.shelf_height - now).abs() > 0.5 => {
-                s.layout.shelf_height = now;
+            Drag::Height { now, .. } if moved(s.layout.shelf_height, now) => {
+                s.layout.shelf_height = PaneSize::new(now);
                 true
             }
             _ => false,
         });
         cx.notify();
     }
+}
+
+/// Whether a drag ending at `now` changes the stored size `size`.
+fn moved(size: Option<PaneSize>, now: f32) -> bool {
+    size.is_none_or(|size| (size.get() - now).abs() > 0.5)
 }
 
 impl super::side_panes::SidePanes {

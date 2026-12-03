@@ -133,6 +133,35 @@ impl From<PaneZoom> for f32 {
     }
 }
 
+/// The size, in pixels, the user dragged a pane to (more than 0); a pane without one has its default size.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PaneSize(f32);
+
+impl PaneSize {
+    /// `None` for a size that is no positive number.
+    pub fn new(px: f32) -> Option<Self> {
+        (px.is_finite() && px > 0.0).then_some(PaneSize(px))
+    }
+
+    pub fn get(self) -> f32 {
+        self.0
+    }
+}
+
+/// A pane's size as the file holds it: the plain number, 0 for the default size.
+pub(super) mod pane_size {
+    use super::PaneSize;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(crate) fn serialize<S: Serializer>(size: &Option<PaneSize>, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_f32(size.map_or(0.0, PaneSize::get))
+    }
+
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<PaneSize>, D::Error> {
+        Ok(PaneSize::new(f32::deserialize(d)?))
+    }
+}
+
 /// Visible columns of the details view in display order: each at most once, and Name always among them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "Vec<Column>", into = "Vec<Column>")]
