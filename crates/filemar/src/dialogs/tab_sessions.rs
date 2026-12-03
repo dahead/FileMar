@@ -65,7 +65,7 @@ pub(crate) struct TabSessions {
 }
 
 /// A saved session's identity while the dialog is open: its name and when it was saved.
-type SessionKey = (String, i64);
+type SessionKey = (String, Option<Timestamp>);
 
 fn key(session: &SavedTabSession) -> SessionKey {
     (session.name.clone(), session.saved)
@@ -158,7 +158,7 @@ impl TabSessions {
             return div().py(px(4.0)).child(text_field(field, p, window, cx).w(px(240.0)));
         }
         let mut date = String::new();
-        filemar_ui_base::format::date(Timestamp::from_unix(session.saved), &mut date);
+        filemar_ui_base::format::date(session.saved, &mut date);
         let n = session.tabs.len();
         let tabs = filemar_i18n::tn!("common.x_tabs", n);
         let entity = cx.entity();

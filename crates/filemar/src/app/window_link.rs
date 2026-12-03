@@ -11,7 +11,8 @@ use super::workspace;
 use crate::app_state::session_store::SessionStore;
 use crate::commands::Cmd;
 use crate::window_list::{self, TabBundle, WindowInfo, Windows};
-use filemar_core::session::{MAX_CLOSED_WINDOWS, WindowId, WindowSession};
+use filemar_core::session::{WindowId, WindowSession};
+use filemar_fs::time::Timestamp;
 use gpui::{App, AppContext as _, Context, Subscription, Window};
 use std::path::{Path, PathBuf};
 
@@ -99,14 +100,8 @@ impl WindowLink {
             }
             return false;
         }
-        let mut closed = self.session(wcx.read, wcx.cx);
-        closed.closed_at = Some(chrono::Utc::now().timestamp());
-        SessionStore::change(wcx.cx, |s| {
-            let list = &mut s.closed_windows;
-            list.push(closed);
-            let excess = list.len().saturating_sub(MAX_CLOSED_WINDOWS);
-            list.drain(..excess);
-        });
+        let closed = self.session(wcx.read, wcx.cx);
+        SessionStore::change(wcx.cx, |s| s.close_window(closed, Timestamp::now()));
         window_list::forget(&self.id, wcx.cx);
         window_list::schedule_save(wcx.cx);
         true

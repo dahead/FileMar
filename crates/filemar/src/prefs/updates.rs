@@ -208,9 +208,9 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
 
 fn release_view(release: &Release, p: &filemar_ui_base::theme::Palette) -> Div {
     let mut details = tf!("prefs.installed", filemar_core::VERSION);
-    if !release.date.is_empty() {
+    if let Some(date) = release.date {
         details.push_str(" · ");
-        details.push_str(&tf!("prefs.released", release.date));
+        details.push_str(&tf!("prefs.released", date));
     }
     let mut block = div()
         .flex()

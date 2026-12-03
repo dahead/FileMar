@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 /// Most recent entries kept per direction.
 const MAX_HISTORY: usize = 100;
-/// Recent folders kept.
+/// Recent places kept.
 pub(crate) const MAX_RECENT: usize = 50;
 
 /// The paths stay `PathBuf`s in memory, so Back and Forward reach a folder whose name is not valid Unicode; in
@@ -79,13 +79,13 @@ impl History {
     }
 }
 
-/// Recently visited folders, newest first, without duplicates.
+/// Recently visited places (folders, or files opened from filemar), newest first, without duplicates.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct RecentFolders(Vec<String>);
+pub struct RecentPlaces(Vec<String>);
 
-impl RecentFolders {
-    /// The folders, newest first.
+impl RecentPlaces {
+    /// The places, newest first.
     pub fn iter(&self) -> impl Iterator<Item = &str> {
         self.0.iter().map(String::as_str)
     }

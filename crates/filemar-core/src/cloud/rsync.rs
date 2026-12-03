@@ -1,6 +1,7 @@
 //! rsync sync pairs: the pair as stored in the settings, the arguments of a run, and the parsers of rsync's output
 //! (`--info=progress2` lines while it runs, `--itemize-changes` lines of a dry run for the preview).
 
+use filemar_fs::time::{self, Timestamp};
 use serde::{Deserialize, Serialize};
 
 /// Which way a pair copies.
@@ -35,8 +36,9 @@ pub struct SyncPair {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SyncRun {
-    /// Unix seconds of the end.
-    pub at: i64,
+    /// When the run ended; unknown when the file does not say.
+    #[serde(with = "time::zero_unknown")]
+    pub at: Option<Timestamp>,
     pub ok: bool,
     /// rsync's error text when it failed.
     pub message: String,

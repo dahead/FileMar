@@ -140,8 +140,8 @@ impl Updater {
 }
 
 fn check_loop(inner: &Inner) {
-    let mut due = Instant::now() + Duration::from_secs(update::FIRST_CHECK_DELAY_SECS);
-    let interval = Duration::from_secs(update::CHECK_INTERVAL_SECS);
+    let mut due = Instant::now() + update::FIRST_CHECK_DELAY;
+    let interval = update::CHECK_INTERVAL;
     loop {
         let (manual, sources, skipped) = {
             let mut config = inner.config();

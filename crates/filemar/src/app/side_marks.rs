@@ -62,11 +62,7 @@ pub(super) fn cloud_tip(tip: &mut String, tag: &CloudTag, dim: bool) {
                     None => tip.push_str(t("cloud.never_synced")),
                     Some(run) => {
                         let mut when = String::new();
-                        filemar_ui_base::format::date_format().write(
-                            Timestamp::from_unix(run.at),
-                            Timestamp::now(),
-                            &mut when,
-                        );
+                        filemar_ui_base::format::date_format().write(run.at, Timestamp::now(), &mut when);
                         let line = if run.ok {
                             filemar_i18n::tf!("cloud.last_sync_ok", when)
                         } else {

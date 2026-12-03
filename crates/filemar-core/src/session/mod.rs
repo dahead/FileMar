@@ -2,7 +2,8 @@
 //! sessions and recent folders. Saved often, so it is separate from the settings.
 
 use crate::folder_colors::Rgb;
-use crate::navigation::{History, RecentFolders};
+use crate::navigation::{History, RecentPlaces};
+use filemar_fs::time::{self, Timestamp};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -19,9 +20,9 @@ pub struct Session {
     /// Newest last.
     pub closed_windows: Vec<WindowSession>,
     pub tab_sessions: Vec<SavedTabSession>,
-    pub recent_folders: RecentFolders,
+    pub recent_folders: RecentPlaces,
     /// Files opened from filemar, newest first.
-    pub recent_files: RecentFolders,
+    pub recent_files: RecentPlaces,
     /// The last run of each rsync pair, by pair id.
     pub sync_runs: std::collections::BTreeMap<String, crate::cloud::SyncRun>,
     /// Files and folders collected on the shelf (one for all windows).
@@ -37,8 +38,9 @@ pub struct WindowSession {
     pub active_tab: usize,
     pub geometry: WindowGeometry,
     pub sidebar_width: f32,
-    /// Unix seconds; set for closed windows.
-    pub closed_at: Option<i64>,
+    /// When the window was closed; set for closed windows.
+    #[serde(deserialize_with = "time::zero_unknown::deserialize")]
+    pub closed_at: Option<Timestamp>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -136,8 +138,9 @@ pub struct SavedTabSession {
     pub tabs: Vec<TabState>,
     pub groups: Vec<TabGroup>,
     pub active_tab: usize,
-    /// Unix seconds.
-    pub saved: i64,
+    /// When the tabs were saved; unknown when the file does not say.
+    #[serde(with = "time::zero_unknown")]
+    pub saved: Option<Timestamp>,
 }
 
 impl Session {
@@ -156,11 +159,10 @@ impl Session {
         dir.join(format!("restart-{pid}.json"))
     }
 
-    /// Moves window `index` to the closed windows (newest last, at most [`MAX_CLOSED_WINDOWS`]).
-    pub fn close_window(&mut self, index: usize, now: i64) {
-        let mut w = self.windows.remove(index);
-        w.closed_at = Some(now);
-        self.closed_windows.push(w);
+    /// Adds `window`, closed `at`, to the closed windows (newest last, at most [`MAX_CLOSED_WINDOWS`]).
+    pub fn close_window(&mut self, mut window: WindowSession, at: Timestamp) {
+        window.closed_at = Some(at);
+        self.closed_windows.push(window);
         let excess = self.closed_windows.len().saturating_sub(MAX_CLOSED_WINDOWS);
         self.closed_windows.drain(..excess);
     }

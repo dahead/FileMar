@@ -11,6 +11,7 @@ use crate::dialogs::tab_sessions::{OpenMode, SessionAction, TabSessions};
 use crate::window_list::{self, TabBundle};
 use filemar_core::session::GroupId;
 use filemar_core::session::SavedTabSession;
+use filemar_fs::time::Timestamp;
 use gpui::{AppContext as _, WeakEntity};
 
 impl Workspace {
@@ -130,8 +131,7 @@ impl Workspace {
     /// The window's tabs as a saved session named `name`.
     fn saved_tabs(&self, name: String, cx: &gpui::App) -> SavedTabSession {
         let bundle = super::workspace::live_bundle(&self.tabs, cx);
-        let saved =
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+        let saved = Some(Timestamp::now());
         SavedTabSession { name, tabs: bundle.tabs, groups: bundle.groups, active_tab: bundle.active, saved }
     }
 }

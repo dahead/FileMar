@@ -89,7 +89,7 @@ commit makes are named in its "What" column.
 | Commit | What | Findings |
 |---|---|---|
 | D1a **done** | `Timestamp` in fs, every fs time field; adapters and users adapted | F12, P14, R5 (times) |
-| D1b | core times and durations | C37, C42, C19 (`at`) |
+| D1b **done** | core times and durations | C37, C42, C19 (`at`) |
 | D1c | display, metrics durations, one clock in app and views (no `FileAge` yet) | U2 (dates), U8, LB6, CA3 (dates), TI6, FP8 (clock), PL12 (times), SC5 (times) |
 | D2a | `ItemKind` and `Attrs` (FileItem stays 56 bytes), `ATTR_*` private, every raw attribute test | F11, F13 (hard link), R5 (attributes), P3, U2 (attributes), V11, V14 (attributes), PV4, DL13 (attributes), CA4, SP6 (attributes), PL11 (raw bits), SC7 (raw bits) |
 | D2b | `ExtId`, `Ext`, `FileClass::of(&Ext)` | F14, F16, LB3, TI11, PL6 (extension `0`), SP6 (classes) |

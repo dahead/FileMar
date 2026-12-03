@@ -21,17 +21,19 @@ pub use install::{
 };
 pub use release::{Package, PackageKind, Version};
 
+use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::time::Duration;
 
 /// Built-in update source: the latest release on Codeberg (Forgejo API).
 pub const CODEBERG_LATEST: &str = "https://codeberg.org/api/v1/repos/dahead/FileMar/releases/latest";
 /// Web page of the releases (for installs a package manager updates).
 pub const RELEASES_PAGE: &str = "https://codeberg.org/dahead/FileMar/releases";
 /// How long after the start the first automatic check runs, and how often it repeats.
-pub const FIRST_CHECK_DELAY_SECS: u64 = 20;
-pub const CHECK_INTERVAL_SECS: u64 = 4 * 60 * 60;
+pub const FIRST_CHECK_DELAY: Duration = Duration::from_secs(20);
+pub const CHECK_INTERVAL: Duration = Duration::from_secs(4 * 60 * 60);
 /// Largest package that is downloaded when the update file names no size.
 pub(crate) const MAX_PACKAGE_BYTES: u64 = 1 << 30;
 
@@ -51,6 +53,7 @@ pub(crate) struct Manifest {
     /// The target the packages are built for ([`target`]: `windows-x86_64`, `linux-aarch64` …).
     #[serde(default)]
     pub target: String,
+    /// The release day as `YYYY-MM-DD`.
     #[serde(default)]
     pub date: String,
     #[serde(default)]
@@ -63,7 +66,8 @@ pub(crate) struct Manifest {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Release {
     pub version: Version,
-    pub date: String,
+    /// The release day; `None` when the manifest names none or not as `YYYY-MM-DD`.
+    pub date: Option<NaiveDate>,
     pub notes: String,
     pub package: Package,
 }
@@ -94,7 +98,8 @@ pub fn parse_manifest(
     }
     package.url = resolve(location, package.url.trim());
     check_package_address(location, &package.url)?;
-    Ok(Some(Release { version, date: manifest.date, notes: manifest.notes, package }))
+    let date = NaiveDate::parse_from_str(manifest.date.trim(), "%Y-%m-%d").ok();
+    Ok(Some(Release { version, date, notes: manifest.notes, package }))
 }
 
 /// The newest of several releases (`None` if there is none).

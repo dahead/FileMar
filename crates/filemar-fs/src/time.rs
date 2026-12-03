@@ -2,6 +2,7 @@
 //! an archive or a server does not record is `Option::None`, never a number with that meaning.
 
 use chrono::{DateTime, Local, TimeZone};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::num::NonZeroI64;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -63,5 +64,35 @@ impl Timestamp {
     pub fn order_key(time: Option<Timestamp>) -> u64 {
         // Shifts i64 order into u64 order; `i64::MIN` (year −292 billion) shares 0 with unknown.
         time.map_or(0, |t| (t.0.get() as u64) ^ (1 << 63))
+    }
+}
+
+/// Stored as its Unix seconds; a stored `0` is no time and does not read as one.
+impl Serialize for Timestamp {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_i64(self.unix())
+    }
+}
+
+impl<'de> Deserialize<'de> for Timestamp {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let secs = i64::deserialize(d)?;
+        Timestamp::from_unix(secs).ok_or_else(|| serde::de::Error::custom("0 is no point in time"))
+    }
+}
+
+/// Serde form of an `Option<Timestamp>` stored as plain seconds with `0` for unknown (`#[serde(with = …)]`), for
+/// fields that have always been written that way. Its reader also takes `null` as unknown, so it serves fields
+/// written as `null` or seconds as well (`deserialize_with`).
+pub mod zero_unknown {
+    use super::Timestamp;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(time: &Option<Timestamp>, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_i64(time.map_or(0, Timestamp::unix))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Timestamp>, D::Error> {
+        Ok(Option::<i64>::deserialize(d)?.and_then(Timestamp::from_unix))
     }
 }

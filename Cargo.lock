@@ -2122,6 +2122,7 @@ name = "filemar-core"
 version = "0.1.14"
 dependencies = [
  "base64 0.23.1",
+ "chrono",
  "dirs 7.0.0",
  "ed25519-dalek",
  "filemar-fs",

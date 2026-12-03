@@ -5,6 +5,7 @@
 use filemar_core::cloud::{self, Direction, DryRun, PathStyle, SyncPair, SyncRun};
 use filemar_core::job::JobResult;
 use filemar_fs::control::Control;
+use filemar_fs::time::Timestamp;
 use filemar_fs::transfer::{OpError, OpOutcome, Phase, Progress};
 use filemar_i18n::t;
 use std::io::Read as _;
@@ -109,7 +110,7 @@ pub(crate) fn run(
         outcome.errors.push(OpError { path: target, message: message.clone() });
     }
     let ok = result.is_ok();
-    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    let at = Some(Timestamp::now());
     let message = if control.is_cancelled() { t("cloud.sync_cancelled").to_owned() } else { message };
     (JobResult { outcome, undo: None }, SyncRun { at, ok, message })
 }
