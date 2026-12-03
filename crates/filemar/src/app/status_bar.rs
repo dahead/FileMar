@@ -50,7 +50,7 @@ impl StatusBar {
             } else {
                 f32::from(wcx.window.viewport_size().width) - inputs.sidebar
             };
-            inputs.sidebar + row * tabs.splits().ratio(tabs.strip().tabs(), first)
+            inputs.sidebar + row * tabs.splits().ratio(tabs.strip().tabs(), first).get()
         });
         let left = Self::section(first, p, wcx);
         let right = second.map(|i| Self::section(i, p, wcx));

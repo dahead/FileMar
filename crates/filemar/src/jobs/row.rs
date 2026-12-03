@@ -222,20 +222,21 @@ pub(super) fn record_row(record: &JobRecord, ctx: &RowCtx) -> AnyElement {
         Ending::Cancelled => (record.icon, p.text_secondary),
     };
     let mut line = look::sub(p).child(record_line(record));
-    if let Some(summary) = &record.compare_summary {
-        line = line.child("·").child(summary.clone());
+    if let Some(compare) = &record.compare {
+        line = line.child("·").child(compare.summary().clone());
         // Older records keep only the summary, not the result: no details to show.
-        if record.compare.is_some() {
+        if compare.has_result() {
             line = line.child("·").child(card::details_link(id, p));
         }
     }
-    if !record.errors_text.is_empty() {
+    if record.errors_text.is_some() {
         // The text (can be megabytes) is put together on the click, not copied into the link on every render.
         let copy = look::link(("job-copy-errors", id.get()), t("common.copy"), p)
             .tooltip(Tooltip::text(t("ops.copy_errors_clipboard")))
             .on_click(move |_, _, cx| {
                 let history = &Operations::get(cx).history();
-                let text = history.iter().find(|r| r.id == id).map(|r| format!("{}\n{}", r.title, r.errors_text));
+                let record = history.iter().find(|r| r.id == id);
+                let text = record.and_then(|r| r.errors_text.as_ref().map(|e| format!("{}\n{e}", r.title)));
                 if let Some(text) = text {
                     cx.write_to_clipboard(ClipboardItem::new_string(text));
                 }
@@ -252,8 +253,8 @@ fn record_line(record: &JobRecord) -> String {
     filemar_ui_base::format::date_format().write(Some(record.ended), Timestamp::now(), &mut when);
     let mut parts = vec![record.ending_text(), when];
     let took = card::duration(record.took.as_secs_f64().max(1.0));
-    if record.bytes > 0 {
-        parts.push(filemar_i18n::tf!("ops.in", size(record.bytes), took));
+    if let Some(bytes) = record.bytes {
+        parts.push(filemar_i18n::tf!("ops.in", size(bytes), took));
     } else if record.ending == Ending::Done {
         parts.push(filemar_i18n::tf!("ops.done_in", took));
     }

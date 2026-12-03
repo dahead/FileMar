@@ -20,9 +20,9 @@ use filemar_view::view_roles::{
     ViewRename,
 };
 
-/// The registry position of the view that shows `mode` (every mode has one: an unknown one is the classic views').
+/// The registry position of the view that shows `mode` (an unknown one is the classic views').
 fn shown_view(mode: ModeId) -> usize {
-    registry().index_of(mode).unwrap_or_default()
+    registry().shown_index(mode)
 }
 
 impl FileList {

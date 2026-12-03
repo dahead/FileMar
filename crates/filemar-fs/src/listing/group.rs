@@ -45,13 +45,54 @@ pub enum GroupLabel {
     Extension(Option<ExtId>),
     /// The tag at this position of the tag list.
     Tag(u8),
-    /// The duplicate group with this index of a compare result.
-    Duplicate(u32),
+    Duplicate(DuplicateGroup),
+}
+
+/// A duplicate group of a compare result (`crate::compare`), by its index among the result's groups.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct DuplicateGroup(u32);
+
+impl DuplicateGroup {
+    pub fn new(index: usize) -> Self {
+        DuplicateGroup(index as u32)
+    }
+
+    pub fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+/// What grouping reads per item index beside the listing, for the groupings that need it.
+#[derive(Clone, Copy)]
+pub enum GroupMarks<'a> {
+    None,
+    /// The tag masks (bits by tag list position), for [`GroupBy::Tags`].
+    Tags(&'a ItemVec<u64>),
+    /// The duplicate group of each compared file, for [`GroupBy::Duplicates`].
+    Duplicates(&'a ItemVec<Option<DuplicateGroup>>),
+}
+
+impl GroupMarks<'_> {
+    /// The tag mask of item `i` (0: none, or no tag masks).
+    fn tags(self, i: ItemIx) -> u64 {
+        match self {
+            GroupMarks::Tags(masks) => masks.get(i).copied().unwrap_or(0),
+            GroupMarks::None | GroupMarks::Duplicates(_) => 0,
+        }
+    }
+
+    /// The duplicate group of item `i`.
+    fn duplicate(self, i: ItemIx) -> Option<DuplicateGroup> {
+        match self {
+            GroupMarks::Duplicates(groups) => groups.get(i).copied().flatten(),
+            GroupMarks::None | GroupMarks::Tags(_) => None,
+        }
+    }
 }
 
 /// Reorders `view` (item indices of `l`) into groups (stable) and returns the groups in display order, nothing for
-/// [`GroupBy::None`]; with a mark per item index: for [`GroupBy::Tags`] the tag masks (bits by tag list position), for
-/// [`GroupBy::Duplicates`] the duplicate group's index + 1 (0: unique). Grouped by type, the folders' group comes
+/// [`GroupBy::None`]; `marks` hold the tags or duplicate groups for grouping by them (missing ones count as none).
+/// Grouped by type, the folders' group comes
 /// first or last as `folders` says, and `types` holds the group of each extension: extensions with the same type
 /// name ("jpg", "jpeg") share one group, the groups ordered by type name. Without a table that fits the extensions
 /// of `l` each extension is a group of its own, in alphabetical order.
@@ -61,7 +102,7 @@ pub fn group_tagged(
     by: GroupBy,
     folders: FolderPlacement,
     today: NaiveDate,
-    tags: &ItemVec<u64>,
+    marks: GroupMarks<'_>,
     types: Option<&ExtTable<u32>>,
 ) -> Vec<GroupHead> {
     let dates = DateGroups::new(today);
@@ -91,13 +132,13 @@ pub fn group_tagged(
                 (g as u32, GroupLabel::Date(g))
             }
             GroupBy::Size if it.is_dir() => (SizeGroup::ALL.len() as u32, GroupLabel::Text(tr_mark!("common.folders"))),
-            GroupBy::Tags => match TagSet::from_bits(tags.get(i).copied().unwrap_or(0)).first() {
+            GroupBy::Tags => match TagSet::from_bits(marks.tags(i)).first() {
                 None => (u64::BITS, GroupLabel::Text(tr_mark!("list.no_tags"))),
                 Some(pos) => (pos.into(), GroupLabel::Tag(pos)),
             },
-            GroupBy::Duplicates => match tags.get(i).copied().unwrap_or(0) {
-                0 => (u32::MAX - 1, GroupLabel::Text(tr_mark!("compare.unique_files"))),
-                g => (g as u32 - 1, GroupLabel::Duplicate(g as u32 - 1)),
+            GroupBy::Duplicates => match marks.duplicate(i) {
+                None => (u32::MAX - 1, GroupLabel::Text(tr_mark!("compare.unique_files"))),
+                Some(g) => (g.0, GroupLabel::Duplicate(g)),
             },
             GroupBy::Size => {
                 let g = SizeGroup::of(it.size);

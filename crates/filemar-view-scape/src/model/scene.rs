@@ -89,23 +89,73 @@ pub(crate) struct Group {
     pub end: u32,
     /// Entries of the folder not shown (limits, hidden items).
     pub more: u32,
-    /// Bytes in the folder and below as far as read (`None`: not read), and whether that is exact (else it is a
-    /// lower bound: levels, limits or hidden items left something out).
-    pub size: Option<u64>,
-    pub exact: bool,
+    /// Bytes in the folder and below as far as read (a lower bound where levels, limits or hidden items left
+    /// something out).
+    pub size: KnownSize,
+}
+
+/// What is known of the bytes in a folder and below.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum KnownSize {
+    /// Not read.
+    #[default]
+    Unknown,
+    Exact(u64),
+    /// At least this many: something was left out.
+    AtLeast(u64),
+}
+
+impl KnownSize {
+    /// A scan's total: exact when it read everything (`complete`), else a lower bound.
+    pub(crate) fn scanned(bytes: u64, complete: bool) -> KnownSize {
+        if complete { KnownSize::Exact(bytes) } else { KnownSize::AtLeast(bytes) }
+    }
+
+    pub(crate) fn bytes(self) -> Option<u64> {
+        match self {
+            KnownSize::Unknown => None,
+            KnownSize::Exact(bytes) | KnownSize::AtLeast(bytes) => Some(bytes),
+        }
+    }
+
+    /// Both together: exact only when both are, and a lower bound when either is not known.
+    pub(crate) fn plus(self, other: KnownSize) -> KnownSize {
+        match (self, other) {
+            (KnownSize::Unknown, KnownSize::Unknown) => KnownSize::Unknown,
+            (KnownSize::Exact(a), KnownSize::Exact(b)) => KnownSize::Exact(a + b),
+            (a, b) => KnownSize::AtLeast(a.bytes().unwrap_or(0) + b.bytes().unwrap_or(0)),
+        }
+    }
 }
 
 /// An item of the shown folder, in the order of the shown items.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct RootEntry<'a> {
     pub name: &'a str,
-    /// Bytes of a file; of a folder, its calculated total (0: not calculated).
-    pub size: u64,
+    pub kind: EntryKind,
     /// Last write time, if known.
     pub modified: Option<Timestamp>,
-    pub folder: bool,
     /// Hidden or a link (`scan::Node::HIDDEN` …).
     pub flags: u8,
+}
+
+/// What an item of the shown folder is, with what is known of its size.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum EntryKind {
+    /// A file of this many bytes.
+    File(u64),
+    /// A folder with its calculated total (`None`: not calculated).
+    Folder(Option<u64>),
+}
+
+impl EntryKind {
+    /// The bytes of a file, or of a folder whose total was calculated.
+    pub(crate) fn bytes(self) -> Option<u64> {
+        match self {
+            EntryKind::File(bytes) => Some(bytes),
+            EntryKind::Folder(total) => total,
+        }
+    }
 }
 
 /// The shown items, read on demand: building a scene looks at every item's kind but reads names and sizes only
@@ -122,7 +172,7 @@ impl RootEntries for [RootEntry<'_>] {
         self.len()
     }
     fn is_folder(&self, row: usize) -> bool {
-        self[row].folder
+        matches!(self[row].kind, EntryKind::Folder(_))
     }
     fn entry(&self, row: usize) -> RootEntry<'_> {
         self[row]

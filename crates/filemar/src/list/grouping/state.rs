@@ -6,7 +6,7 @@ use crate::list::Effects;
 use chrono::NaiveDate;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::{
-    self, ExtId, ExtTable, FileType, FolderPlacement, GroupBy, GroupHead, ItemIx, ItemVec, Listing,
+    self, ExtId, ExtTable, FileType, FolderPlacement, GroupBy, GroupHead, GroupMarks, ItemIx, Listing,
 };
 use filemar_view::core::IndexStamp;
 use std::sync::Arc;
@@ -74,19 +74,19 @@ impl Grouping {
     }
 
     /// Groups the shown order `view` of `listing` (whose index stamp is `stamp`) and keeps the groups' first rows;
-    /// `masks` are the items' tags or duplicate groups when grouping by them.
+    /// `marks` are the items' tags or duplicate groups when grouping by them.
     pub(in crate::list) fn group(
         &mut self,
         listing: &Listing,
         view: &mut [ItemIx],
         folders: FolderPlacement,
         today: NaiveDate,
-        masks: &ItemVec<u64>,
+        marks: GroupMarks<'_>,
         stamp: IndexStamp,
     ) {
         // Groups by type of another folder do not fit: each extension stays a group until the next paint.
         let types = (self.types.stamp.0 == stamp).then_some(&self.types.ranks);
-        self.heads = listing::group_tagged(listing, view, self.by, folders, today, masks, types);
+        self.heads = listing::group_tagged(listing, view, self.by, folders, today, marks, types);
         self.rows = self.heads.iter().map(|g| g.first_row).collect::<Vec<_>>().into();
     }
 

@@ -290,6 +290,21 @@ pub struct DiskSpace {
     pub free: u64,
 }
 
+impl std::ops::Add for DiskSpace {
+    type Output = DiskSpace;
+
+    fn add(self, other: DiskSpace) -> DiskSpace {
+        DiskSpace { total: self.total + other.total, free: self.free + other.free }
+    }
+}
+
+/// The space of several drives together (none: nothing).
+impl std::iter::Sum for DiskSpace {
+    fn sum<I: Iterator<Item = DiskSpace>>(drives: I) -> DiskSpace {
+        drives.fold(DiskSpace { total: 0, free: 0 }, |a, b| a + b)
+    }
+}
+
 /// What the tray icon shows.
 #[derive(Clone, Debug)]
 pub struct TraySpec {

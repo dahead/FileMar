@@ -4,7 +4,6 @@ use super::msg::{Msg, PageMsg};
 use filemar_fs::control::Control;
 use filemar_fs::listing::{Ext, FileType, ItemMeta};
 use filemar_fs::usage::{self, FolderSize};
-use filemar_platform::DiskSpace;
 use futures::channel::mpsc::UnboundedSender;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -44,12 +43,8 @@ pub(super) fn read_all(paths: Vec<PathBuf>, volumes: bool, control: Control, tx:
     if volumes {
         let _ = tx.unbounded_send(Msg::Meta(metas));
         if paths.len() > 1 {
-            let mut total = DiskSpace { total: 0, free: 0 };
             let drives = paths.iter().filter_map(|p| crate::archive::local_path(p));
-            for space in drives.filter_map(|p| platform.places().disk_space(&p)) {
-                total.total += space.total;
-                total.free += space.free;
-            }
+            let total = drives.filter_map(|p| platform.places().disk_space(&p)).sum();
             let _ = tx.unbounded_send(Msg::TotalSpace(total));
         }
         return;

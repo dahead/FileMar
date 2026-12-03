@@ -4,6 +4,7 @@
 //! read once on a worker ([`read`]); the siblings are not read (their platforms are the thin unread ones).
 
 use super::math::{Aabb, vec3};
+use super::scene::KnownSize;
 use super::scene::{
     BLOCK, Block, CELL, Group, LINK_Y, Look, MARGIN, MIN_PLATFORM, Member, Owner, SIBLING_GAP, Scene, file_height,
     patina, platform_height,
@@ -136,8 +137,9 @@ impl Hinterland {
             let (owner, look) = (Owner::Behind(i as u32), Look::File(class));
             scene.add_block(Block { aabb, owner, look, patina: aged(i), flags: 0 });
         }
-        let (size, more) = (Some(self.files_size), self.more);
-        scene.add_group(Group { bounds, first: parent, end: scene.blocks().len() as u32, more, size, exact: false });
+        let more = self.more;
+        let size = KnownSize::AtLeast(self.files_size);
+        scene.add_group(Group { bounds, first: parent, end: scene.blocks().len() as u32, more, size });
 
         // The siblings before the shown folder stand left of everything (the nearest closest), those after it right.
         let lane = (front + back) * 0.5;
@@ -164,7 +166,7 @@ impl Hinterland {
             let b = scene.blocks().len() as u32;
             let look = Look::Platform { read: false };
             scene.add_block(Block { aabb, owner: Owner::Behind(i as u32), look, patina: aged(i), flags: 0 });
-            scene.add_group(Group { bounds: aabb, first: b, end: b + 1, more: 0, size: None, exact: false });
+            scene.add_group(Group { bounds: aabb, first: b, end: b + 1, more: 0, size: KnownSize::Unknown });
             let way = way(scene, x);
             members.push(Member { block: b, sign: vec3(x, LINK_Y, sign_z), way });
             (lo, hi) = (lo.min(x), hi.max(x));

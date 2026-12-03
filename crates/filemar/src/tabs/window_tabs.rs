@@ -16,7 +16,7 @@ use super::strip::TabStrip;
 use super::tab::{PinState, Tab, TabId};
 use crate::window_list::TabBundle;
 use filemar_core::session::GroupId;
-use filemar_core::session::{SPLIT_RATIO, TabGroup};
+use filemar_core::session::{SplitRatio, TabGroup};
 use std::path::PathBuf;
 
 pub(crate) struct Tabs {
@@ -175,7 +175,7 @@ impl Tabs {
         let group = self.strip.tabs()[left].group().cloned();
         let new = self.strip.open(path, Some(left + 1), group, false, &self.splits);
         let new_id = self.strip.tabs()[new].id();
-        self.splits.link(id, new_id, SPLIT_RATIO);
+        self.splits.link(id, new_id, SplitRatio::default());
         self.strip.normalize(&self.splits);
         let at = self.strip.position_of(new_id)?;
         self.strip.activate(at);
@@ -203,7 +203,7 @@ impl Tabs {
         let group = self.strip.tabs()[self.strip.position_of(a_id)?].group().cloned();
         let b = self.strip.position_of(b_id)?;
         self.strip.tab_mut(b).set_group(group);
-        self.splits.link_on(b_id, b_half, a_id, SPLIT_RATIO);
+        self.splits.link_on(b_id, b_half, a_id, SplitRatio::default());
         self.strip.normalize(&self.splits);
         let a = self.strip.position_of(a_id)?;
         self.strip.activate(a);
@@ -220,7 +220,7 @@ impl Tabs {
     }
 
     /// Sets the share of the width the left half of tab `index`'s split view takes.
-    pub(crate) fn set_split_ratio(&mut self, index: usize, ratio: f32) {
+    pub(crate) fn set_split_ratio(&mut self, index: usize, ratio: SplitRatio) {
         if self.splits.set_ratio(self.strip.tabs(), index, ratio) {
             self.changed = true;
         }
@@ -241,7 +241,7 @@ impl Tabs {
         let DropRequest { ids, to, onto, whole_group, group, half } = request;
         let &first = ids.first()?;
         let active_id = self.strip.active_tab().id();
-        let ratio = self.splits.ratio_of(first).unwrap_or(SPLIT_RATIO);
+        let ratio = self.splits.ratio_of(first).unwrap_or_default();
         if half.is_some() {
             self.splits.unlink(first);
         }
@@ -273,7 +273,7 @@ impl Tabs {
     }
 
     /// A half dropped back beside its other half, on the same side and in the same group: the split view stays.
-    fn rejoin_if_back(&mut self, id: TabId, other: TabId, was: Half, ratio: f32) {
+    fn rejoin_if_back(&mut self, id: TabId, other: TabId, was: Half, ratio: SplitRatio) {
         let (Some(i), Some(j)) = (self.strip.position_of(id), self.strip.position_of(other)) else { return };
         let (left, right) = was.sides(i, j);
         let back = right == left + 1;

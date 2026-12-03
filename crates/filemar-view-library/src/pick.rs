@@ -89,9 +89,13 @@ impl Library {
         }
         let Some((folder, i)) = self.deep_of(&vcx.read(), spot) else { return };
         let Some(shelf) = self.shelf(&vcx.read(), spot.shelf()).map(|r| r.shelf().clone()) else { return };
-        let it = shelf.listing.item(i);
-        let item = DeepItem { kind: it.kind(), size: it.size };
-        vcx.core.deep_mut().set(&folder, shelf.listing.os_name(i), item, on);
+        let name = shelf.listing.os_name(i);
+        if on {
+            let it = shelf.listing.item(i);
+            vcx.core.deep_mut().select(&folder, name, DeepItem { kind: it.kind(), size: it.size });
+        } else {
+            vcx.core.deep_mut().deselect(&folder, name);
+        }
     }
 
     /// Selects `spot` and puts the keyboard on it: alone, or (`toggle`, Ctrl) added or removed, or (`extend`,

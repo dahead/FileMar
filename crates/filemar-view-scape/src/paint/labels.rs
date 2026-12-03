@@ -4,7 +4,7 @@
 use super::Frame;
 use crate::live::LIVE_BASE;
 use crate::model::Projector;
-use crate::model::{Look, Owner};
+use crate::model::{KnownSize, Look, Owner};
 use crate::theme::{self as sm, ScapeColors};
 use filemar_i18n::t;
 use filemar_ui_base::format;
@@ -121,16 +121,17 @@ impl Frame<'_> {
         let block = &self.stage.scene.blocks()[b as usize];
         let platform = self.stage.scene.group_of(b).filter(|g| g.first == b);
         let more = platform.map_or(0, |g| g.more);
-        if let Some(g) = platform
-            && let Some(size) = g.size
-        {
-            let mut text = String::new();
-            format::size_human(size, &mut text);
-            out[1] = if g.exact {
-                filemar_i18n::tf!("scape.size_in_all", text)
-            } else {
-                filemar_i18n::tf!("scape.size_at_least", text)
-            };
+        let mut text = String::new();
+        match platform.map_or(KnownSize::Unknown, |g| g.size) {
+            KnownSize::Exact(bytes) => {
+                format::size_human(bytes, &mut text);
+                out[1] = filemar_i18n::tf!("scape.size_in_all", text);
+            }
+            KnownSize::AtLeast(bytes) => {
+                format::size_human(bytes, &mut text);
+                out[1] = filemar_i18n::tf!("scape.size_at_least", text);
+            }
+            KnownSize::Unknown => {}
         }
         match block.owner {
             Owner::Root => {

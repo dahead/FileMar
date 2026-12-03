@@ -96,6 +96,12 @@ impl ViewRegistry {
         self.specs.iter().position(|s| s.modes.iter().any(|m| m.mode == mode))
     }
 
+    /// The position of the view that shows `mode`, or of the classic views for a mode no view shows (an id from a
+    /// file of a later version, or of a view gone).
+    pub fn shown_index(&self, mode: ModeId) -> usize {
+        self.index_of(self.known(mode)).expect("the classic views are registered")
+    }
+
     /// `mode` if a view shows it, else the details view (an id from a file of a later version, or of a view gone).
     pub fn known(&self, mode: ModeId) -> ModeId {
         if self.index_of(mode).is_some() { mode } else { ModeId::DETAILS }

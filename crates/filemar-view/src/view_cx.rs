@@ -15,7 +15,7 @@ use filemar_core::tags::TagMask;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::compare::CompareMark;
 use filemar_fs::listing::FileItem;
-use filemar_fs::listing::{ItemIx, ItemVec};
+use filemar_fs::listing::{DuplicateGroup, ItemIx, ItemVec};
 use filemar_fs::transfer::Measured;
 use filemar_fs::transfer::OpKind;
 use filemar_platform::DiskSpace;
@@ -262,8 +262,8 @@ impl<'a, C: Deref<Target = ListCore>> ViewCx<'a, C> {
         self.facts.tag_colors()
     }
 
-    /// Per item: its duplicate group's index + 1, 0 for unique files.
-    pub fn duplicate_marks(&self) -> ItemVec<u64> {
+    /// Per item: its duplicate group (`None`: a unique file).
+    pub fn duplicate_marks(&self) -> ItemVec<Option<DuplicateGroup>> {
         self.facts.duplicate_marks(&self.core)
     }
 

@@ -30,7 +30,7 @@ pub(crate) use map::{MapFrame, platform_at};
 pub(crate) use math::{Aabb, Vec3, along, length, vec3};
 pub(crate) use project::{P2, Poly, Projector, Side, faces};
 pub(crate) use route::{leg, route};
-pub(crate) use scene::{Block, Link, Look, MAX_ROOT_DIRS, Owner, RootEntries, RootEntry, Scene};
+pub(crate) use scene::{Block, EntryKind, KnownSize, Link, Look, MAX_ROOT_DIRS, Owner, RootEntries, RootEntry, Scene};
 pub(crate) use sky::{Daylight, daylight, local_hour, star};
 pub(crate) use steps::Step;
 pub(crate) use view::{

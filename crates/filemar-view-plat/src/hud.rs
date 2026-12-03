@@ -252,23 +252,26 @@ impl PlatHud {
 /// The legend of the size classes at the bottom left of `a`, over the strip: a bar as high as each class's
 /// pedestal with the sizes it stands for.
 fn paint_legend(a: Rect, host: &dyn ViewHost, pt: &mut Painter) {
-    use crate::model::{CLASS_LIMITS, TOP_CLASS};
+    use crate::model::SizeClass;
     let (fill, text, dim) = label_colors(host.settings(pt.cx));
-    let mut labels: Vec<String> = Vec::with_capacity(TOP_CLASS as usize + 1);
     let mut size = String::new();
-    for (k, &limit) in CLASS_LIMITS.iter().enumerate() {
-        filemar_ui_base::format::size_human(limit, &mut size);
-        labels.push(tf!("plat.size_below", size));
-        if k + 1 == CLASS_LIMITS.len() {
-            labels.push(tf!("plat.size_from", size));
+    let mut label = |class: SizeClass| match class.upper_bound() {
+        Some(end) => {
+            filemar_ui_base::format::size_human(end, &mut size);
+            tf!("plat.size_below", size)
         }
-    }
+        None => {
+            filemar_ui_base::format::size_human(class.lower_bound(), &mut size);
+            tf!("plat.size_from", size)
+        }
+    };
+    let labels: Vec<(SizeClass, String)> = SizeClass::ALL.into_iter().map(|c| (c, label(c))).collect();
     let title = t("plat.size_legend");
     let gap = tp::LEGEND_GAP;
-    let widths: Vec<f32> = labels.iter().map(|l| f32::from(pt.shape(l, Size::Small, dim).width())).collect();
+    let widths: Vec<f32> = labels.iter().map(|(_, l)| f32::from(pt.shape(l, Size::Small, dim).width())).collect();
     let title_w = f32::from(pt.shape(title, Size::Small, text).width());
     let inner: f32 = title_w + widths.iter().map(|w| w + tp::LEGEND_BAR + 4.0 + gap).sum::<f32>();
-    let h = tp::LEGEND_BAR * (TOP_CLASS as f32 + 1.0) + 2.0 * tp::PLATE_PAD;
+    let h = tp::LEGEND_BAR * (SizeClass::Huge.pedestal_height() + 1.0) + 2.0 * tp::PLATE_PAD;
     let r = Rect::from_min_size(
         v2(a.left() + 8.0, a.bottom() - tp::STRIP_HEIGHT - 8.0 - h),
         v2(inner + 2.0 * tp::PLATE_PAD, h),
@@ -277,8 +280,8 @@ fn paint_legend(a: Rect, host: &dyn ViewHost, pt: &mut Painter) {
     let base = r.bottom() - tp::PLATE_PAD;
     let mut x = r.left() + tp::PLATE_PAD;
     x += pt.text(v2(x, base - 6.0), Align::Left, title, Size::Small, text) + gap;
-    for (k, label) in labels.iter().enumerate() {
-        let bar_h = tp::LEGEND_BAR * (k as f32 + 1.0);
+    for (class, label) in &labels {
+        let bar_h = tp::LEGEND_BAR * (class.pedestal_height() + 1.0);
         pt.rect(Rect::from_min_size(v2(x, base - bar_h), v2(tp::LEGEND_BAR, bar_h)), 1.0, dim);
         x += tp::LEGEND_BAR + 4.0;
         x += pt.text(v2(x, base - 6.0), Align::Left, label, Size::Small, dim) + gap;

@@ -63,7 +63,7 @@ impl RowFacts for ListInfo<'_> {
             GroupLabel::Date(g) => out.push_str(filemar_i18n::t(g.label())),
             GroupLabel::Tag(pos) => out.push_str(self.annotations.tags().name(pos.into())),
             GroupLabel::Duplicate(g) => {
-                if let Some(group) = self.compare_result(core).and_then(|r| r.groups.get(g as usize)) {
+                if let Some(group) = self.compare_result(core).and_then(|r| r.groups.get(g.index())) {
                     out.push_str(&crate::compared::group_title(&group.hash, group.files.len(), group.size));
                 }
             }

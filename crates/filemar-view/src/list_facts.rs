@@ -9,7 +9,7 @@ use filemar_core::folder_colors::Rgb;
 use filemar_core::tags::TagMask;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::compare::CompareMark;
-use filemar_fs::listing::{FileItem, ItemIx, ItemVec};
+use filemar_fs::listing::{DuplicateGroup, FileItem, ItemIx, ItemVec};
 use filemar_platform::{DiskSpace, PlaceIcon};
 use filemar_ui_base::geom::Rect;
 use filemar_ui_base::text::Painter;
@@ -55,8 +55,8 @@ pub trait ListFacts: RowFacts {
     /// Colors of the tag list positions.
     fn tag_colors(&self) -> &[Rgba];
 
-    /// Per item: its duplicate group's index + 1, 0 for unique files.
-    fn duplicate_marks(&self, core: &ListCore) -> ItemVec<u64>;
+    /// Per item: its duplicate group (`None`: a unique file).
+    fn duplicate_marks(&self, core: &ListCore) -> ItemVec<Option<DuplicateGroup>>;
 
     /// Whether the size of folder `item` was calculated.
     fn folder_size_known(&self, item: ItemIx) -> bool;

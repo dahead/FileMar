@@ -4315,6 +4315,9 @@ msgstr "Read-only"
 msgid "props.signature"
 msgstr "Signature"
 
+msgid "props.size_at_least"
+msgstr "at least {}"
+
 msgid "props.size_bytes"
 msgstr "{} ({} bytes)"
 
@@ -4323,6 +4326,11 @@ msgstr "Size on disk"
 
 msgid "props.summary"
 msgstr "Summary"
+
+msgid "props.unreadable_folders"
+msgid_plural "props.unreadable_folders"
+msgstr[0] "{} folder could not be read"
+msgstr[1] "{} folders could not be read"
 
 msgid "props.used_space"
 msgstr "Used space"

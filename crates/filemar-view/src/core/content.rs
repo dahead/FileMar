@@ -196,8 +196,8 @@ impl Content {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BuiltStamp {
     pub index: IndexStamp,
-    /// How often a running search's hits doubled; `u32::MAX` without a running search.
-    pub hits: u32,
+    /// How often a running search's hits doubled (`None`: no search runs).
+    pub hits: Option<u32>,
 }
 
 /// The icon cache's generation of requests for the shown items (`ItemIcons::new_folder`) and the load generation it

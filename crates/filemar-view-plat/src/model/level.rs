@@ -11,7 +11,7 @@
 
 use super::house::{HOUSE_W, House};
 use super::sign::Sign;
-use super::terrain::{FloorKind, Terrain, class_of};
+use super::terrain::{FloorKind, SizeClass, Terrain};
 use filemar_fs::listing::ItemIx;
 
 /// Pixels per tile.
@@ -63,8 +63,8 @@ pub(crate) struct Object {
     pub x1: f32,
     /// Its position in the list's order (over all parts).
     pub pos: usize,
-    /// Its size class (the pedestal's height in tiles).
-    pub class: u8,
+    /// Its size class (the pedestal's height).
+    pub class: SizeClass,
     pub count: u32,
     pub fanned: bool,
 }
@@ -110,8 +110,8 @@ impl Level {
                 l.houses.push(House { item: e.item, hidden: e.hidden, x0, x1, x: f32::midpoint(x0, x1), pos });
                 continue;
             }
-            let class = class_of(e.size);
-            let y = GROUND - f32::from(class);
+            let class = SizeClass::of(e.size);
+            let y = GROUND - class.pedestal_height();
             if e.sign != Sign::None && last != Some(e.sign) {
                 let gap_y = t.floors().last().map_or(GROUND, |f| f.y).max(y);
                 t.push(GAP_W, gap_y, FloorKind::Gap, GROUND);

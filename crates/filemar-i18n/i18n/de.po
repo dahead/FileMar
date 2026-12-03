@@ -4315,6 +4315,9 @@ msgstr "Schreibgeschützt"
 msgid "props.signature"
 msgstr "Signatur"
 
+msgid "props.size_at_least"
+msgstr "mindestens {}"
+
 msgid "props.size_bytes"
 msgstr "{} ({} Bytes)"
 
@@ -4323,6 +4326,11 @@ msgstr "Größe auf Datenträger"
 
 msgid "props.summary"
 msgstr "Übersicht"
+
+msgid "props.unreadable_folders"
+msgid_plural "props.unreadable_folders"
+msgstr[0] "{} Ordner konnte nicht gelesen werden"
+msgstr[1] "{} Ordner konnten nicht gelesen werden"
 
 msgid "props.used_space"
 msgstr "Belegter Speicher"

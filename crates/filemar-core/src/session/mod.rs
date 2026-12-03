@@ -85,14 +85,49 @@ pub struct TabState {
     /// A split view: this tab is the left half, the next tab the right one.
     pub split: bool,
     /// Share of the split view's width the left half takes (saved with the left half).
-    pub split_ratio: f32,
+    pub split_ratio: SplitRatio,
     /// How the tab looks while it browses (`None`: the defaults); a folder with a saved look shows that instead.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub look: Option<crate::folder_view::Look>,
 }
 
-/// The two halves of a new split view are equally wide.
-pub const SPLIT_RATIO: f32 = 0.5;
+/// Share of a split view's width its left half takes, leaving each half at least [`SplitRatio::MIN`]; the file
+/// holds the plain number. The default (also for a value that is no number, or 0 or less) is half.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(from = "f32", into = "f32")]
+pub struct SplitRatio(f32);
+
+impl SplitRatio {
+    /// The narrowest a half gets, as a share of the pair's width.
+    pub const MIN: f32 = 0.15;
+
+    pub fn new(ratio: f32) -> Self {
+        if ratio > 0.0 { SplitRatio(ratio.clamp(Self::MIN, 1.0 - Self::MIN)) } else { Self::default() }
+    }
+
+    pub fn get(self) -> f32 {
+        self.0
+    }
+}
+
+impl Default for SplitRatio {
+    /// The two halves of a new split view are equally wide.
+    fn default() -> Self {
+        SplitRatio(0.5)
+    }
+}
+
+impl From<f32> for SplitRatio {
+    fn from(ratio: f32) -> Self {
+        Self::new(ratio)
+    }
+}
+
+impl From<SplitRatio> for f32 {
+    fn from(ratio: SplitRatio) -> Self {
+        ratio.0
+    }
+}
 
 impl Default for TabState {
     fn default() -> Self {
@@ -109,7 +144,7 @@ impl Default for TabState {
             terminal_ratio: 0.4,
             terminals_hidden: false,
             split: false,
-            split_ratio: SPLIT_RATIO,
+            split_ratio: SplitRatio::default(),
             look: None,
         }
     }

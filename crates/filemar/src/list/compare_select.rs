@@ -30,7 +30,7 @@ impl FileList {
         for group in &result.groups {
             members.clear();
             let files = group.files.iter().map(|&f| info.compared_item(&self.core, f));
-            members.extend(files.filter(|&i| rank.get(i).is_some_and(|&r| r != u32::MAX)));
+            members.extend(files.filter(|&i| shown(&rank, i)));
             members.sort_unstable_by_key(|&i| rank[i]);
             let candidates: Vec<Candidate<'_>> = members
                 .iter()
@@ -62,7 +62,7 @@ impl FileList {
         let (mut pairs, mut alone) = (Vec::new(), 0);
         for group in &result.groups {
             let files = group.files.iter().map(|&f| info.compared_item(&self.core, f));
-            let mut members: Vec<ItemIx> = files.filter(|&i| rank.get(i).is_some_and(|&r| r != u32::MAX)).collect();
+            let mut members: Vec<ItemIx> = files.filter(|&i| shown(&rank, i)).collect();
             members.sort_unstable_by_key(|&i| rank[i]);
             let (chosen, rest): (Vec<ItemIx>, Vec<ItemIx>) =
                 members.iter().partition(|&&i| self.core.sel().is_selected(i));
@@ -84,14 +84,19 @@ impl FileList {
         (pairs, alone)
     }
 
-    /// The list's position of each item; items the filter hides have none (`u32::MAX`) and take no part.
-    fn ranks(&self) -> ItemVec<u32> {
-        let mut rank = ItemVec::filled(self.core.listing().len(), u32::MAX);
+    /// The list's position of each item; items the filter hides have none and take no part.
+    fn ranks(&self) -> ItemVec<Option<u32>> {
+        let mut rank = ItemVec::filled(self.core.listing().len(), None);
         for (position, &item) in self.core.shown().view().iter().enumerate() {
             if let Some(slot) = rank.get_mut(item) {
-                *slot = position as u32;
+                *slot = Some(position as u32);
             }
         }
         rank
     }
+}
+
+/// Whether item `i` has a position in the list (`rank` from `FileList::ranks`).
+fn shown(rank: &ItemVec<Option<u32>>, i: ItemIx) -> bool {
+    rank.get(i).is_some_and(Option::is_some)
 }

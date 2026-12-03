@@ -97,7 +97,7 @@ impl Course {
         let st = exhibits.stacks.build(stamp);
         st.dupes.clear();
         if marks.len() == vcx.core.listing().len() {
-            let dupes = vcx.core.shown().view()[start..end].iter().copied().filter(|&i| marks[i] != 0);
+            let dupes = vcx.core.shown().view()[start..end].iter().copied().filter(|&i| marks[i].is_some());
             st.dupes.extend(dupes);
         }
     }

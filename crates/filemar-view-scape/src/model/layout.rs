@@ -7,6 +7,7 @@ use super::scene::{
     BLOCK, Block, CELL, Group, LEVEL_GAP, LINK_Y, Look, MARGIN, MAX_ROOT_DIRS, MAX_ROOT_FILES, MIN_PLATFORM, Member,
     Owner, RootEntries, SIBLING_GAP, Scene, file_height, patina, platform_height,
 };
+use super::scene::{EntryKind, KnownSize};
 use filemar_fs::listing::Ext;
 use filemar_fs::time::Timestamp;
 use filemar_fs::tree::FileClass;
@@ -26,8 +27,7 @@ pub(super) struct Dir {
 /// What a folder's platform shows: its size as far as read and its newest change.
 #[derive(Clone, Copy, Default)]
 pub(super) struct Facts {
-    pub(super) size: Option<u64>,
-    pub(super) exact: bool,
+    pub(super) size: KnownSize,
     pub(super) modified: Option<Timestamp>,
 }
 
@@ -97,8 +97,7 @@ fn place<E: RootEntries + ?Sized>(scene: &mut Scene, ctx: &Ctx<E>, dir: Dir, m: 
         i += 1;
     });
     let more = ctx.more(dir);
-    let (size, exact) = (m.facts.size, m.facts.exact);
-    scene.add_group(Group { bounds, first, end: scene.blocks().len() as u32, more, size, exact });
+    scene.add_group(Group { bounds, first, end: scene.blocks().len() as u32, more, size: m.facts.size });
 
     if m.children.is_empty() {
         return;
@@ -183,13 +182,8 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
                 let rows = (0..self.entries.count()).filter(|&row| !self.entries.is_folder(row)).take(MAX_ROOT_FILES);
                 for row in rows {
                     let e = self.entries.entry(row);
-                    f(
-                        Owner::Row(row as u32),
-                        e.size,
-                        e.modified,
-                        FileClass::of(Ext::of_name(e.name).as_ref()),
-                        e.flags,
-                    );
+                    let EntryKind::File(size) = e.kind else { continue };
+                    f(Owner::Row(row as u32), size, e.modified, FileClass::of(Ext::of_name(e.name).as_ref()), e.flags);
                 }
             }
             (_, Some(node), Some(t)) => {
@@ -222,43 +216,37 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
             |n: u32| self.tree.map(|t| &t.nodes()[n as usize]).filter(|n| n.kind != NodeKind::Folder { read: false });
         match dir.owner {
             Owner::Root => {
-                let mut facts = Facts { size: Some(0), exact: true, modified: None };
-                let mut size = 0u64;
+                let mut facts = Facts { size: KnownSize::Exact(0), modified: None };
                 for row in 0..self.entries.count() {
                     let e = self.entries.entry(row);
                     facts.modified = facts.modified.max(e.modified);
-                    if !e.folder || e.size > 0 {
-                        size += e.size;
-                        continue;
-                    }
-                    match self.tops.get(e.name).and_then(|&n| scanned(n)) {
-                        Some(n) => {
-                            size += n.size;
-                            facts.exact &= n.complete;
+                    let size = match (e.kind.bytes(), self.tops.get(e.name).and_then(|&n| scanned(n))) {
+                        (Some(bytes), _) => KnownSize::Exact(bytes),
+                        (None, Some(n)) => {
                             facts.modified = facts.modified.max(n.modified);
+                            KnownSize::scanned(n.size, n.complete)
                         }
-                        None => facts.exact = false,
-                    }
+                        (None, None) => KnownSize::Unknown,
+                    };
+                    facts.size = facts.size.plus(size);
                 }
-                facts.size = Some(size);
                 facts
             }
             Owner::Row(row) => {
                 let e = self.entries.entry(row as usize);
                 let node = dir.node.and_then(scanned);
                 let modified = e.modified.max(node.and_then(|n| n.modified));
-                match node {
-                    _ if e.size > 0 => Facts { size: Some(e.size), exact: true, modified },
-                    Some(n) => Facts { size: Some(n.size), exact: n.complete, modified },
-                    None => Facts { size: None, exact: false, modified },
-                }
+                let size = match (e.kind.bytes(), node) {
+                    (Some(bytes), _) => KnownSize::Exact(bytes),
+                    (None, Some(n)) => KnownSize::scanned(n.size, n.complete),
+                    (None, None) => KnownSize::Unknown,
+                };
+                Facts { size, modified }
             }
             Owner::Node(n) => {
                 let modified = self.tree.and_then(|t| t.nodes()[n as usize].modified);
-                match scanned(n) {
-                    Some(node) => Facts { size: Some(node.size), exact: node.complete, modified },
-                    None => Facts { size: None, exact: false, modified },
-                }
+                let size = scanned(n).map_or(KnownSize::Unknown, |node| KnownSize::scanned(node.size, node.complete));
+                Facts { size, modified }
             }
             Owner::Behind(_) => Facts::default(),
         }
@@ -323,7 +311,7 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
         // Several rows keep room on both sides for the spine (both, so the folder stays centered over them).
         let spine = if children.len() > per_row { 2.0 * SPINE_GAP } else { 0.0 };
         let facts = self.facts(dir);
-        let h = platform_height(facts.size);
+        let h = platform_height(facts.size.bytes());
         Measure { facts, h, w, d, cols, sub_w: w.max(rows_w + spine), rows_w, children, per_row }
     }
 }

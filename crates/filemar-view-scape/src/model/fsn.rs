@@ -9,6 +9,7 @@
 
 use super::layout::{Ctx, Dir};
 use super::math::{Aabb, vec3};
+use super::scene::KnownSize;
 use super::scene::{
     BLOCK, Block, CELL, Group, LINK_Y, Look, MARGIN, MIN_PLATFORM, Member, Owner, RootEntries, Scene, Stub,
     file_height, patina,
@@ -103,7 +104,13 @@ fn place<E: RootEntries + ?Sized>(scene: &mut Scene, ctx: &Ctx<E>, dir: Dir, m: 
         i += 1;
     });
     let more = ctx.more(dir);
-    scene.add_group(Group { bounds, first, end: scene.blocks().len() as u32, more, size: m.own, exact: read });
+    scene.add_group(Group {
+        bounds,
+        first,
+        end: scene.blocks().len() as u32,
+        more,
+        size: m.own.map_or(KnownSize::Unknown, KnownSize::Exact),
+    });
     if m.pruned {
         let (a, b) = (vec3(cx, LINK_Y, back), vec3(cx, LINK_Y, back - STUB));
         scene.add_stub(Stub { platform: first, a, b });
@@ -213,7 +220,7 @@ fn arrange(children: &[(Dir, Measure)], target: f32, rows: &mut Vec<(usize, f32)
 fn own_size<E: RootEntries + ?Sized>(ctx: &Ctx<E>, dir: Dir) -> Option<u64> {
     if dir.owner == Owner::Root {
         let e = ctx.entries();
-        return Some((0..e.count()).filter(|&r| !e.is_folder(r)).map(|r| e.entry(r).size).sum());
+        return Some((0..e.count()).filter(|&r| !e.is_folder(r)).filter_map(|r| e.entry(r).kind.bytes()).sum());
     }
     let node = &ctx.tree()?.nodes()[dir.node? as usize];
     (node.kind == NodeKind::Folder { read: true }).then_some(node.own)

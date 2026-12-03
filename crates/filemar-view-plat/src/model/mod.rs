@@ -25,4 +25,4 @@ pub(crate) use level::{Entry, FILE_W, GROUND, Level, PART_ITEMS, TERRACE, TILE_P
 pub(crate) use reach::check as check_reach;
 pub(crate) use settings::{Action, PlatPixels, PlatSettings};
 pub(crate) use sign::{Sign, Signer};
-pub(crate) use terrain::{CLASS_LIMITS, EPS as TERRAIN_EPS, FloorKind, TOP_CLASS};
+pub(crate) use terrain::{EPS as TERRAIN_EPS, FloorKind, SizeClass};

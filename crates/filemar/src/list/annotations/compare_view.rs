@@ -13,7 +13,7 @@ use filemar_core::folder_view::Look;
 use filemar_core::settings::{Column, ModeId};
 use filemar_fs::compare::CompareResult;
 use filemar_fs::listing::GroupBy;
-use filemar_fs::listing::ItemVec;
+use filemar_fs::listing::{DuplicateGroup, ItemVec};
 use filemar_fs::listing::{SortDirection, SortKey, SortOrder};
 use filemar_fs::usage::HashAlgorithm;
 use gpui::Context;
@@ -68,8 +68,8 @@ impl FileList {
         self.info().compare_result(&self.core)
     }
 
-    /// Per item: its duplicate group's index + 1, 0 for unique files (for "Group by").
-    pub(in crate::list) fn duplicate_marks(&self) -> ItemVec<u64> {
+    /// Per item: its duplicate group (`None`: a unique file) (for "Group by").
+    pub(in crate::list) fn duplicate_marks(&self) -> ItemVec<Option<DuplicateGroup>> {
         self.info().duplicate_marks(&self.core)
     }
 

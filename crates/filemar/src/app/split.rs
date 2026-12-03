@@ -7,6 +7,7 @@ use super::Root;
 use super::part::WinCx;
 use super::workspace;
 use crate::tabs::{Half, Tabs};
+use filemar_core::session::SplitRatio;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels,
@@ -111,7 +112,7 @@ impl SplitUi {
     /// The splitter follows the pointer at `pos`.
     fn drag_move(&mut self, tabs: &mut Tabs, pos: Point<Pixels>, cx: &mut Context<Root>) {
         let Some(ratio) = self.dragged_ratio(f32::from(pos.x)) else { return };
-        tabs.set_split_ratio(tabs.strip().active(), ratio);
+        tabs.set_split_ratio(tabs.strip().active(), SplitRatio::new(ratio));
         cx.notify();
     }
 
@@ -128,7 +129,7 @@ impl SplitUi {
         let Some((left, right)) = tabs.splits().pair_of(tabs.strip().tabs(), active) else {
             return half(tabs, active, p, wcx);
         };
-        let ratio = tabs.splits().ratio(tabs.strip().tabs(), active);
+        let ratio = tabs.splits().ratio(tabs.strip().tabs(), active).get();
         let dragging = self.drag.is_some();
         let measured = self.row.clone();
         let left_half = half(tabs, left, p, wcx);

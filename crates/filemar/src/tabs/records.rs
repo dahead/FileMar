@@ -5,7 +5,7 @@
 use super::split::SplitViews;
 use super::tab::{PinState, Tab, TabId};
 use crate::window_list::TabHere;
-use filemar_core::session::{SPLIT_RATIO, TabState};
+use filemar_core::session::TabState;
 use std::path::PathBuf;
 
 /// The saved state of a tab (its split ratio from `splits`; a tab outside a split view has the default). Fields this
@@ -17,7 +17,7 @@ pub(super) fn tab_state(tab: &Tab, splits: &SplitViews) -> TabState {
         pinned: tab.pinned(),
         history: tab.history().clone(),
         split: false,
-        split_ratio: splits.ratio_of(tab.id()).unwrap_or(SPLIT_RATIO),
+        split_ratio: splits.ratio_of(tab.id()).unwrap_or_default(),
         ..tab.saved().clone()
     }
 }

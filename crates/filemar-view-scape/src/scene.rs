@@ -6,7 +6,7 @@ use super::{FSN, NO_BLOCK, Placed, Scape, SceneKey, Sight, Stage, picked::Picked
 use crate::model;
 use crate::model::Projector;
 use crate::model::Vec3;
-use crate::model::{Owner, RootEntries, RootEntry};
+use crate::model::{EntryKind, Owner, RootEntries, RootEntry};
 use crate::theme as sm;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::time::Timestamp;
@@ -35,11 +35,14 @@ impl RootEntries for Shown<'_, '_> {
         let i = self.list.core.shown().view()[row];
         let it = self.list.core.listing().item(i);
         // A folder's size is its total only once it was calculated.
-        let size = if !it.is_dir() || self.list.folder_size_known(i) { it.size } else { 0 };
+        let kind = match it.is_dir() {
+            false => EntryKind::File(it.size),
+            true => EntryKind::Folder(self.list.folder_size_known(i).then_some(it.size)),
+        };
         let hidden = if it.is_hidden() { Node::HIDDEN } else { 0 };
         let flags = hidden | if it.is_link() { Node::LINK } else { 0 };
         let name = self.list.core.listing().name(i);
-        RootEntry { name, size, modified: it.modified, folder: it.is_dir(), flags }
+        RootEntry { name, kind, modified: it.modified, flags }
     }
 }
 

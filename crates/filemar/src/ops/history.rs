@@ -38,13 +38,44 @@ pub(crate) struct JobRecord {
     /// When it ended.
     pub(crate) ended: Timestamp,
     pub(crate) took: Duration,
-    pub(crate) bytes: u64,
-    /// Its errors as "path: message" lines.
-    pub(crate) errors_text: String,
-    /// A comparison's result ("Details…" shows it); only the newest [`KEPT_RESULTS`] records keep it.
-    pub(crate) compare: Option<crate::compared::SharedResult>,
-    /// The comparison's one-line summary, kept after the result went.
-    pub(crate) compare_summary: Option<gpui::SharedString>,
+    /// The bytes it moved (`None`: none, as for a deletion).
+    pub(crate) bytes: Option<u64>,
+    /// Its errors as "path: message" lines (`None`: none failed).
+    pub(crate) errors_text: Option<String>,
+    /// What a comparison found.
+    pub(crate) compare: Option<CompareOutcome>,
+}
+
+/// What the record of a comparison keeps of its result.
+pub(crate) enum CompareOutcome {
+    /// The result ("Details…" shows it) and its one-line summary; only the newest [`KEPT_RESULTS`] records keep it.
+    Kept {
+        #[expect(dead_code, reason = "held only: the registry of results finds it by the job's id while it lives")]
+        result: crate::compared::SharedResult,
+        summary: gpui::SharedString,
+    },
+    /// The summary alone, after the result went.
+    Summary(gpui::SharedString),
+}
+
+impl CompareOutcome {
+    pub(crate) fn summary(&self) -> &gpui::SharedString {
+        match self {
+            CompareOutcome::Kept { summary, .. } | CompareOutcome::Summary(summary) => summary,
+        }
+    }
+
+    /// Whether the result is still there to show.
+    pub(crate) fn has_result(&self) -> bool {
+        matches!(self, CompareOutcome::Kept { .. })
+    }
+
+    /// Lets the result go, keeping the summary.
+    fn drop_result(&mut self) {
+        if let CompareOutcome::Kept { summary, .. } = self {
+            *self = CompareOutcome::Summary(summary.clone());
+        }
+    }
 }
 
 impl JobRecord {
@@ -57,6 +88,14 @@ impl JobRecord {
         };
         let text = task.text();
         let title = if task.is_cancelled() { &text.running } else { task.title() };
+        let compare = task.compare_result().map(|r| {
+            let summary = crate::compared::summary(r).into();
+            match &text.compare {
+                Some(result) => CompareOutcome::Kept { result: result.clone(), summary },
+                None => CompareOutcome::Summary(summary),
+            }
+        });
+        let done_bytes = task.progress().snapshot().done_bytes;
         JobRecord {
             id: task.id(),
             icon: text.icon,
@@ -65,10 +104,9 @@ impl JobRecord {
             ending,
             ended: ended_at(task.progress().finished_at().unwrap_or(now), now),
             took: task.progress().elapsed(),
-            bytes: task.progress().snapshot().done_bytes,
-            errors_text: task.ended().map(|e| e.errors_text.clone()).unwrap_or_default(),
-            compare: task.compare_result().and(text.compare.clone()),
-            compare_summary: task.compare_result().map(|r| crate::compared::summary(r).into()),
+            bytes: (done_bytes > 0).then_some(done_bytes),
+            errors_text: task.ended().filter(|e| !e.outcome.errors.is_empty()).map(|e| e.errors_text.clone()),
+            compare,
         }
     }
 
@@ -101,7 +139,8 @@ impl OpHistory {
             history.pop_back();
         }
         history.push_front(record);
-        history.iter_mut().filter(|r| r.compare.is_some()).skip(KEPT_RESULTS).for_each(|r| r.compare = None);
+        let kept = history.iter_mut().filter_map(|r| r.compare.as_mut()).filter(|c| c.has_result());
+        kept.skip(KEPT_RESULTS).for_each(CompareOutcome::drop_result);
     }
 
     pub(super) fn clear(&mut self) {

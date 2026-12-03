@@ -46,26 +46,30 @@ impl DeepSelection {
         self.of(folder).is_some_and(|items| items.contains_key(name))
     }
 
-    /// Selects (`on`) or deselects `name` of `folder`.
-    pub fn set(&mut self, folder: &Path, name: &OsStr, item: DeepItem, on: bool) {
-        let pos = self.folders.iter().position(|(f, _)| f == folder);
-        let changed = match (pos, on) {
-            (Some(p), true) => self.folders[p].1.insert(name.to_owned(), item).is_none(),
-            (None, true) => {
+    /// Selects `name` of `folder`.
+    pub fn select(&mut self, folder: &Path, name: &OsStr, item: DeepItem) {
+        let added = match self.folders.iter().position(|(f, _)| f == folder) {
+            Some(p) => self.folders[p].1.insert(name.to_owned(), item).is_none(),
+            None => {
                 self.folders.push((folder.to_path_buf(), HashMap::from([(name.to_owned(), item)])));
                 true
             }
-            (Some(p), false) => {
-                let gone = self.folders[p].1.remove(name).is_some();
-                if self.folders[p].1.is_empty() {
-                    self.folders.swap_remove(p);
-                }
-                gone
-            }
-            (None, false) => false,
         };
-        if changed {
-            self.count = if on { self.count + 1 } else { self.count - 1 };
+        if added {
+            self.count += 1;
+            self.version = self.version.wrapping_add(1);
+        }
+    }
+
+    /// Deselects `name` of `folder`.
+    pub fn deselect(&mut self, folder: &Path, name: &OsStr) {
+        let Some(p) = self.folders.iter().position(|(f, _)| f == folder) else { return };
+        let gone = self.folders[p].1.remove(name).is_some();
+        if self.folders[p].1.is_empty() {
+            self.folders.swap_remove(p);
+        }
+        if gone {
+            self.count -= 1;
             self.version = self.version.wrapping_add(1);
         }
     }
@@ -104,7 +108,7 @@ impl DeepSelection {
     pub fn remove_paths(&mut self, paths: &[PathBuf]) {
         for p in paths {
             if let (Some(folder), Some(name)) = (p.parent(), p.file_name()) {
-                self.set(folder, name, DeepItem { kind: ItemKind::File, size: 0 }, false);
+                self.deselect(folder, name);
             }
         }
     }

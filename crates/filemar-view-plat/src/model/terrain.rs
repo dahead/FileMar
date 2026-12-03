@@ -11,21 +11,58 @@
 //! under the level (54 window pixels) it needs 208 image lines where the image is shown at twice its size and
 //! fewer where it is shown larger; 180 lines did not fit, so the largest pixels are 216 lines (`PlatPixels`).
 
-/// Where each class but the last ends (bytes, in the units the app shows sizes in, 1 KB = 1024 bytes): below
-/// 100 KB, 1 MB, 10 MB, 1 GB, and 1 GB or more.
-pub(crate) const CLASS_LIMITS: [u64; 4] = [100 << 10, 1 << 20, 10 << 20, 1 << 30];
-/// The highest class (its pedestal is this many tiles high).
-pub(crate) const TOP_CLASS: u8 = CLASS_LIMITS.len() as u8;
+/// A file's size class, smallest first; its pedestal is as many tiles high as the class's place in this order.
+/// The bounds are in the units the app shows sizes in (1 KB = 1024 bytes).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum SizeClass {
+    /// Below 100 KB.
+    Tiny,
+    /// Below 1 MB.
+    Small,
+    /// Below 10 MB.
+    Medium,
+    /// Below 1 GB.
+    Large,
+    /// 1 GB or more.
+    Huge,
+}
+
+impl SizeClass {
+    pub(crate) const ALL: [SizeClass; 5] =
+        [SizeClass::Tiny, SizeClass::Small, SizeClass::Medium, SizeClass::Large, SizeClass::Huge];
+
+    /// The class of a file of `bytes` bytes.
+    pub(crate) fn of(bytes: u64) -> SizeClass {
+        Self::ALL.into_iter().find(|c| c.upper_bound().is_none_or(|end| bytes < end)).unwrap_or(SizeClass::Huge)
+    }
+
+    /// Where the class ends (`None`: the top class has no end).
+    pub(crate) fn upper_bound(self) -> Option<u64> {
+        match self {
+            SizeClass::Tiny => Some(100 << 10),
+            SizeClass::Small => Some(1 << 20),
+            SizeClass::Medium => Some(10 << 20),
+            SizeClass::Large => Some(1 << 30),
+            SizeClass::Huge => None,
+        }
+    }
+
+    /// Where the class starts.
+    pub(crate) fn lower_bound(self) -> u64 {
+        let below = Self::ALL.into_iter().take_while(|&c| c != self).last();
+        below.and_then(SizeClass::upper_bound).unwrap_or(0)
+    }
+
+    /// The height of a pedestal of this class, in tiles.
+    pub(crate) fn pedestal_height(self) -> f32 {
+        self as u8 as f32
+    }
+}
 /// The most a floor differs from its neighbor (tiles), and the width of a step between two floors.
 pub(crate) const MAX_RISE: f32 = 1.0;
 pub(crate) const STEP_W: f32 = 0.75;
 /// Heights closer than this count as the same.
 pub(crate) const EPS: f32 = 0.01;
-
-/// The size class of a file of `bytes` bytes: 0 to [`TOP_CLASS`].
-pub(crate) fn class_of(bytes: u64) -> u8 {
-    CLASS_LIMITS.iter().position(|&limit| bytes < limit).unwrap_or(CLASS_LIMITS.len()) as u8
-}
 
 /// What a floor is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

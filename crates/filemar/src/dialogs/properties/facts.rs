@@ -92,7 +92,8 @@ pub(super) fn item(dialog: &Properties, index: usize, p: &Palette, cx: &App) -> 
     grid
 }
 
-/// Size (counting while `contents` is not final) and, with `contains`, the number of files and folders.
+/// Size (counting while `contents` is not final, a minimum while folders could not be read) and, with `contains`,
+/// the number of files and folders and of those that could not be read.
 fn size_rows(
     selection: &Entity<Selectable>,
     grid: Div,
@@ -105,20 +106,21 @@ fn size_rows(
     let sel = |id: &'static str, text: String| selectable::label(selection, id, text, p, cx);
     let (size, done) = contents.unwrap_or_default();
     let total = counted + size;
-    let mut buf = String::new();
-    size_text(total.bytes, &mut buf);
-    if !done {
-        buf.push_str(t("props.counting_suffix"));
-    }
-    let mut grid = grid.child(row(t("common.size"), sel("size", buf), p));
-    // Only where the drive told it for every file.
-    if let Some(allocated) = total.allocated {
+    let size_line = |bytes: u64| {
         let mut buf = String::new();
-        size_text(allocated, &mut buf);
+        size_text(bytes, &mut buf);
+        if total.unreadable > 0 {
+            buf = filemar_i18n::tf!("props.size_at_least", buf);
+        }
         if !done {
             buf.push_str(t("props.counting_suffix"));
         }
-        grid = grid.child(row(t("props.size_disk"), sel("size_on_disk", buf), p));
+        buf
+    };
+    let mut grid = grid.child(row(t("common.size"), sel("size", size_line(total.bytes)), p));
+    // Only where the drive told it for every file.
+    if let Some(allocated) = total.allocated {
+        grid = grid.child(row(t("props.size_disk"), sel("size_on_disk", size_line(allocated)), p));
     }
     if contains {
         let (mut files, mut folders) = (String::new(), String::new());
@@ -128,6 +130,12 @@ fn size_rows(
         contains.push_str(", ");
         contains.push_str(&filemar_i18n::tn!("props.folders", total.folders, folders));
         grid = grid.child(row(t("props.contains"), sel("contains", contains), p));
+    }
+    if total.unreadable > 0 {
+        let mut count = String::new();
+        format::thousands(total.unreadable, &mut count);
+        let text = filemar_i18n::tn!("props.unreadable_folders", total.unreadable, count);
+        grid = grid.child(row("", sel("unreadable", text), p));
     }
     grid
 }

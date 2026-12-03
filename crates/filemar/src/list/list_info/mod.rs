@@ -13,7 +13,7 @@ use filemar_core::view_sections::ViewSections;
 use filemar_fs::compare::CompareMark;
 use filemar_fs::compare::CompareResult;
 use filemar_fs::listing::FileItem;
-use filemar_fs::listing::{ItemIx, ItemVec};
+use filemar_fs::listing::{DuplicateGroup, ItemIx, ItemVec};
 use filemar_fs::path::LocalPath;
 use filemar_fs::search::SavedSearch;
 use filemar_i18n::t;
@@ -238,13 +238,13 @@ impl<'a> ListInfo<'a> {
         i
     }
 
-    /// Per item: its duplicate group's index + 1, 0 for unique files (for "Group by").
-    pub(super) fn duplicate_marks(&self, core: &ListCore) -> ItemVec<u64> {
+    /// Per item: its duplicate group (`None`: a unique file), for "Group by".
+    pub(super) fn duplicate_marks(&self, core: &ListCore) -> ItemVec<Option<DuplicateGroup>> {
         let Some(r) = self.compare_result(core) else { return ItemVec::new() };
-        let mut marks = ItemVec::filled(r.files.len(), 0u64);
+        let mut marks = ItemVec::filled(r.files.len(), None);
         for (g, group) in r.groups.iter().enumerate() {
             for &f in &group.files {
-                marks[self.compared_item(core, f)] = g as u64 + 1;
+                marks[self.compared_item(core, f)] = Some(DuplicateGroup::new(g));
             }
         }
         marks
@@ -303,12 +303,9 @@ impl<'a> ListInfo<'a> {
 
     /// What a view built once from the items (treemap, calendar or metro map of server folders and search hits)
     /// stands for: the index stamp and, while a search runs, how often its hits doubled, so such a view grows with
-    /// the hits but is built only O(log n) times; `u32::MAX` once the search is done.
+    /// the hits but is built only O(log n) times.
     pub(super) fn built_stamp(&self, core: &ListCore) -> BuiltStamp {
-        let hits = match self.is_search_running() {
-            true => usize::BITS - core.listing().len().leading_zeros(),
-            false => u32::MAX,
-        };
+        let hits = self.is_search_running().then(|| usize::BITS - core.listing().len().leading_zeros());
         BuiltStamp { index: core.content().index_stamp(), hits }
     }
 
@@ -423,7 +420,7 @@ impl ListFacts for ListInfo<'_> {
         ListInfo::tag_colors(self)
     }
 
-    fn duplicate_marks(&self, core: &ListCore) -> ItemVec<u64> {
+    fn duplicate_marks(&self, core: &ListCore) -> ItemVec<Option<DuplicateGroup>> {
         ListInfo::duplicate_marks(self, core)
     }
 

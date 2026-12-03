@@ -4315,6 +4315,9 @@ msgstr ""
 msgid "props.signature"
 msgstr ""
 
+msgid "props.size_at_least"
+msgstr ""
+
 msgid "props.size_bytes"
 msgstr ""
 
@@ -4323,6 +4326,11 @@ msgstr ""
 
 msgid "props.summary"
 msgstr ""
+
+msgid "props.unreadable_folders"
+msgid_plural "props.unreadable_folders"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "props.used_space"
 msgstr ""
