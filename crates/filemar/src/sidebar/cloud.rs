@@ -20,7 +20,7 @@ pub(super) fn pair_rows(settings: &Settings, sources: &Sources) -> Vec<Row> {
             filemar_core::cloud::Direction::Download => (&pair.remote, &pair.local),
         };
         let state = PairState {
-            id: pair.id.clone(),
+            id: pair.id,
             busy: sources.running.contains(&pair.id),
             last: sources.runs.get(&pair.id).cloned(),
             sides: format!("{from} → {to}"),
@@ -30,7 +30,7 @@ pub(super) fn pair_rows(settings: &Settings, sources: &Sources) -> Vec<Row> {
         row.place = Some(filemar_platform::PlaceIcon::Cloud(CloudProvider::Rsync));
         row.cloud = Some(Box::new(CloudTag {
             provider: CloudProvider::Rsync,
-            id: CloudId::rsync(&pair.id),
+            id: CloudId::Rsync(pair.id),
             account: Some(pair.remote.clone()),
             pair: Some(state),
         }));

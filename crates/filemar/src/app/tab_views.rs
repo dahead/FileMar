@@ -8,6 +8,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::list::{ListEvent, ListPane};
 use crate::tabs::Tabs;
 use filemar_fs::path::Place;
+use filemar_fs::search::SavedSearchId;
 use gpui::{App, AppContext as _, Subscription};
 use std::path::PathBuf;
 
@@ -17,7 +18,7 @@ pub(super) struct TabViews {
     /// The active tab swapped its list for the jobs view or back: the new one takes the focus once it exists.
     refocus: bool,
     /// The settings version and the saved searches (id, name) as last seen: a rename moves tabs not shown yet.
-    searches_seen: (u64, Vec<(String, String)>),
+    searches_seen: (u64, Vec<(SavedSearchId, String)>),
 }
 
 impl Default for TabViews {
@@ -128,8 +129,8 @@ impl TabViews {
         if self.searches_seen.0 == SettingsStore::version(cx) {
             return Vec::new();
         }
-        let now: Vec<(String, String)> =
-            settings.search.saved_searches.iter().map(|s| (s.id.clone(), s.name.clone())).collect();
+        let now: Vec<(SavedSearchId, String)> =
+            settings.search.saved_searches.iter().map(|s| (s.id, s.name.clone())).collect();
         let old = std::mem::replace(&mut self.searches_seen, (SettingsStore::version(cx), now)).1;
         let seen = &self.searches_seen.1;
         (old.iter())

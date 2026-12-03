@@ -78,7 +78,7 @@ pub(super) fn tabs_from_states(
 /// A tab from its saved state; its folder is read when the tab is first shown.
 pub(super) fn tab_from_state(state: TabState) -> Tab {
     let (path, history) = (PathBuf::from(&state.path), state.history.clone());
-    let (group, pinned) = (state.group_id.clone(), state.pinned);
+    let (group, pinned) = (state.group_id, state.pinned);
     Tab::restored(path, history, group, PinState::of(pinned), TabState { history: Default::default(), ..state })
 }
 

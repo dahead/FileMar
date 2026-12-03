@@ -15,7 +15,7 @@ use crate::widgets::{self, InputEvent, TextInput};
 use filemar_core::tags;
 use filemar_core::undo::UndoEntry;
 use filemar_fs::path::NameShape;
-use filemar_fs::search::{self, SavedSearch};
+use filemar_fs::search::{self, SavedSearch, SavedSearchId};
 use filemar_i18n::t;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
@@ -32,7 +32,7 @@ enum Target {
     /// A tag (its name).
     Tag(String),
     /// A saved search (its id).
-    Search(String),
+    Search(SavedSearchId),
 }
 
 /// A row being renamed in place.
@@ -64,7 +64,7 @@ pub(super) fn side_item_movable(row: &Row) -> bool {
 fn rename_target(row: &Row, cx: &App) -> Option<(Target, String)> {
     if row.saved_search {
         let search = search::saved_by_name(&SettingsStore::read(cx).search.saved_searches, &row.name)?;
-        return Some((Target::Search(search.id.clone()), search.name.clone()));
+        return Some((Target::Search(search.id), search.name.clone()));
     }
     if row.tag.is_some() {
         return Some((Target::Tag(row.name.to_string()), row.name.to_string()));
@@ -173,7 +173,7 @@ impl NavPane {
             }
             Target::Search(id) => {
                 let list = &settings.search.saved_searches;
-                let taken = search::saved_name_taken(list, text, id);
+                let taken = search::saved_name_taken(list, text, *id);
                 taken.then(|| t("saved_search.name_taken"))
             }
         };
@@ -276,7 +276,7 @@ fn apply_rename(target: Target, original: &str, text: &str, wcx: &mut WinCx<'_, 
     }
     match target {
         Target::Search(id) => {
-            let found = search::saved_by_id(&SettingsStore::read(wcx.cx).search.saved_searches, &id).cloned();
+            let found = search::saved_by_id(&SettingsStore::read(wcx.cx).search.saved_searches, id).cloned();
             if let Some(search) = found {
                 super::saved_searches::store_search(
                     SavedSearch { name: name.to_owned(), ..search },

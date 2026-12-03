@@ -2,7 +2,7 @@
 //! Nextcloud's `nextcloud.cfg` and ownCloud's `owncloud.cfg` (Qt settings with the accounts and their synced
 //! folders) and Dropbox's `info.json` (the personal and business folders).
 
-use super::model::{CloudFolder, CloudId, CloudProvider};
+use super::model::{CloudFolder, CloudId, CloudProvider, DropboxAccount};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -55,7 +55,7 @@ pub fn parse_nextcloud_cfg(text: &str, provider: CloudProvider) -> Vec<CloudFold
             (true, false) => server.to_owned(),
             _ => user.clone(),
         };
-        let id = CloudId::new(provider.key(), &label);
+        let id = CloudId::Account { provider, account: label.clone() };
         for path in account.folders.into_values() {
             let path = filemar_fs::path::trim_trailing_separator(&path);
             result.push(CloudFolder {
@@ -92,15 +92,15 @@ pub fn parse_dropbox_info(text: &str) -> Vec<CloudFolder> {
         return Vec::new();
     };
     let mut result = Vec::new();
-    for kind in ["personal", "business"] {
-        let Some(path) = map.get(kind).and_then(|a| a.get("path")).and_then(|p| p.as_str()) else { continue };
+    for account in DropboxAccount::ALL {
+        let Some(path) = map.get(account.key()).and_then(|a| a.get("path")).and_then(|p| p.as_str()) else { continue };
         if path.is_empty() {
             continue;
         }
         let path = PathBuf::from(path);
         result.push(CloudFolder {
             provider: CloudProvider::Dropbox,
-            id: CloudId::new("dropbox", kind),
+            id: CloudId::Dropbox(account),
             account: folder_name(&path),
             name: folder_name(&path),
             path,

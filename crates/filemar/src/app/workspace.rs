@@ -361,5 +361,5 @@ pub(super) fn tab_sender(cx: &mut Context<Root>) -> menu::Send {
 /// The workspace and what it may read of the rest of the window (its own tabs are not lent out again).
 pub(super) fn at(root: &mut Root) -> (&mut Workspace, WinRead<'_>) {
     let facts = root.facts();
-    (&mut root.workspace, WinRead::new(None, root.link.id(), root.panes.pane().pane_target(), facts))
+    (&mut root.workspace, WinRead::new(None, &root.id, root.panes.pane().pane_target(), facts))
 }

@@ -219,7 +219,7 @@ impl OpCards {
                 root.with_part(file_ops::at, window, cx, |_, wcx| open_ops_menu(at, wcx))
             }),
         );
-        let id = id.clone();
+        let id = *id;
         let hide = look::icon_button("ops-hide-all", Icon::Close, p)
             .tooltip(Tooltip::text(t("ops.hide_operations_go")))
             .on_click(move |_, _, cx| {

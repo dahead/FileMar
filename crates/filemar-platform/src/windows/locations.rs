@@ -95,6 +95,11 @@ fn file_name(path: &Path, fallback: &str) -> String {
     }
 }
 
+/// The id of OneDrive account `account`.
+fn onedrive(account: &str) -> CloudId {
+    CloudId::Account { provider: CloudProvider::OneDrive, account: account.to_owned() }
+}
+
 /// A OneDrive folder: the Cloud Files API keeps its sync state (Status column).
 fn cloud(name: String, path: &Path, indent: u8, id: &CloudId) -> Location {
     let kind = LocationKind::Cloud(CloudProvider::OneDrive);
@@ -115,7 +120,7 @@ pub(crate) fn cloud_folders() -> Vec<Location> {
     if let Ok(accounts) = Key::open_user(r"Software\Microsoft\OneDrive\Accounts") {
         for account_name in accounts.subkeys() {
             let Ok(account) = accounts.open_sub(&account_name) else { continue };
-            let id = CloudId::new("onedrive", &account_name);
+            let id = onedrive(&account_name);
             let user_folder = account.string("UserFolder").map(PathBuf::from).filter(|p| p.is_dir());
             if let Some(folder) = &user_folder
                 && seen.insert(case.path_key(folder))
@@ -146,7 +151,7 @@ pub(crate) fn cloud_folders() -> Vec<Location> {
         if let Some(path) = std::env::var_os(var).map(PathBuf::from).filter(|p| p.is_dir())
             && seen.insert(case.path_key(&path))
         {
-            let id = CloudId::new("onedrive", var);
+            let id = onedrive(var);
             result.push(cloud(file_name(&path, "OneDrive"), &path, 0, &id));
         }
     }
@@ -165,7 +170,7 @@ fn group_libraries(libraries: &[(PathBuf, CloudId)], seen: &mut HashSet<String>,
     }
     for (parent_key, (parent, libs)) in groups {
         let parent_is_container = !libs.iter().any(|l| case.path_key(l) == parent_key);
-        let id = id_of(libs[0]).unwrap_or_else(|| CloudId::new("onedrive", ""));
+        let id = id_of(libs[0]).unwrap_or_else(|| onedrive(""));
         if parent_is_container && seen.insert(parent_key) {
             result.push(cloud(file_name(&parent, ""), &parent, 0, &id));
             let mut all: BTreeMap<String, PathBuf> = libs.iter().map(|l| (case.path_key(l), (*l).clone())).collect();

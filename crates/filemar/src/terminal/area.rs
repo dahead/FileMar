@@ -19,7 +19,7 @@ pub(crate) enum AreaAction {
     Activate(usize),
     Close(usize),
     /// A new shell of this kind (`None`: the default shell) in this tab.
-    New(Option<String>),
+    New(Option<filemar_core::launch::ShellId>),
     Hide,
     /// The shells move to the other placement.
     TogglePlacement,

@@ -101,7 +101,7 @@ impl TabStrip {
         if index >= self.tabs.len() {
             return;
         }
-        if let Some(group) = self.group_of(index).filter(|g| g.collapsed).map(|g| g.id.clone()) {
+        if let Some(group) = self.group_of(index).filter(|g| g.collapsed).map(|g| g.id) {
             self.groups.set_collapsed(&group, false);
         }
         if self.active != index {

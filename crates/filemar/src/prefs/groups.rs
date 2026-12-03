@@ -69,7 +69,7 @@ pub(crate) fn rows(
                     p,
                 )
                 .tooltip(Tooltip::text(t(color_name)))
-                .on_click(cmd(GroupCmd::Recolor(group.id.clone(), color))),
+                .on_click(cmd(GroupCmd::Recolor(group.id, color))),
             );
         }
         r.add(
@@ -81,7 +81,7 @@ pub(crate) fn rows(
                 .child(text_field(&name, p, window, cx).w(px(200.0)))
                 .child(colors),
         );
-        let gid = group.id.clone();
+        let gid = group.id;
         let tabs_text = match group.tabs {
             0 => t("prefs.no_tabs").to_owned(),
             n => filemar_i18n::tn!("common.x_tabs", n),
@@ -91,8 +91,8 @@ pub(crate) fn rows(
             .tooltip(Tooltip::text(t("common.move_up")));
         let down = small_button(gpui::SharedString::from(format!("{gid}-down")), "↓", !last, p)
             .tooltip(Tooltip::text(t("common.move_down")));
-        let up = if first { up } else { up.on_click(cmd(GroupCmd::Reorder(gid.clone(), Step::Previous))) };
-        let down = if last { down } else { down.on_click(cmd(GroupCmd::Reorder(gid.clone(), Step::Next))) };
+        let up = if first { up } else { up.on_click(cmd(GroupCmd::Reorder(gid, Step::Previous))) };
+        let down = if last { down } else { down.on_click(cmd(GroupCmd::Reorder(gid, Step::Next))) };
         // A group without tabs has nothing to move to a window or to close: it can only be deleted.
         let empty = group.tabs == 0;
         let move_menu = (!empty).then(|| move_menu(r, group, w, &windows, host.clone(), cx));
@@ -104,7 +104,7 @@ pub(crate) fn rows(
         let close = (!empty).then(|| {
             small_button(gpui::SharedString::from(format!("{gid}-close")), t("common.close_group"), true, p)
                 .tooltip(Tooltip::text(t("prefs.closes_tabs_well")))
-                .on_click(cmd(GroupCmd::Close(gid.clone())))
+                .on_click(cmd(GroupCmd::Close(gid)))
         });
         r.add(
             div()
@@ -126,7 +126,7 @@ pub(crate) fn rows(
                 .child(
                     small_button(gpui::SharedString::from(format!("{gid}-ungroup")), ungroup, true, p)
                         .tooltip(Tooltip::text(ungroup_tip))
-                        .on_click(cmd(GroupCmd::Ungroup(gid.clone()))),
+                        .on_click(cmd(GroupCmd::Ungroup(gid))),
                 )
                 .children(close),
         );
@@ -198,17 +198,17 @@ fn name_field(
     }
     let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("common.name")));
     field.update(cx, |f, cx| f.set_text(group.name.clone(), cx));
-    let (gid, wid) = (group.id.clone(), window_id.clone());
+    let (gid, wid) = (group.id, window_id.clone());
     let sub = cx.subscribe(&field, move |_, field, e: &InputEvent, cx| match e {
         InputEvent::Changed => {
             let name = field.read(cx).text().to_owned();
-            host.apply(&wid, GroupCmd::Rename(gid.clone(), name), cx);
+            host.apply(&wid, GroupCmd::Rename(gid, name), cx);
             cx.refresh_windows();
         }
         InputEvent::Cancel => cx.emit(SettingsEvent::Close),
         _ => {}
     });
-    d.parts_mut().groups.add_name_field(group.id.clone(), field.clone(), sub);
+    d.parts_mut().groups.add_name_field(group.id, field.clone(), sub);
     field
 }
 
@@ -221,7 +221,7 @@ fn move_menu(
     host: Rc<dyn GroupHost>,
     cx: &mut Context<SettingsDialog>,
 ) -> gpui::AnyElement {
-    let gid = group.id.clone();
+    let gid = group.id;
     let (wid, can_new) = (w.id.clone(), group.tabs < w.tabs);
     let others: Vec<(WindowRef, String, String)> = windows
         .iter()
@@ -243,12 +243,11 @@ fn move_menu(
                     cx.refresh_windows();
                 }
             };
-            let mut entries = vec![
-                MenuEntry::item(t("common.new_window"), apply(GroupCmd::MoveToNewWindow(gid.clone()))).enabled(can_new),
-            ];
+            let mut entries =
+                vec![MenuEntry::item(t("common.new_window"), apply(GroupCmd::MoveToNewWindow(gid))).enabled(can_new)];
             for (id, label, title) in &others {
                 entries.push(
-                    MenuEntry::item(label.clone(), apply(GroupCmd::MoveToWindow(gid.clone(), id.clone())))
+                    MenuEntry::item(label.clone(), apply(GroupCmd::MoveToWindow(gid, id.clone())))
                         .shortcut(Some(title.clone())),
                 );
             }

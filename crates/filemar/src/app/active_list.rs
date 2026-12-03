@@ -20,7 +20,7 @@ use crate::list::{FileList, FolderViewState, ListPane};
 use filemar_core::copy_path::{PathFormat, format_paths};
 use filemar_core::navigation::{Favorite, Favorites as _};
 use filemar_core::settings::ModeId;
-use filemar_fs::listing::{GroupBy, NamePatterns, SortOrder};
+use filemar_fs::listing::{GroupBy, ItemKind, NamePatterns, SortOrder};
 use filemar_fs::rename::{RenameOptions, RenameResult};
 use filemar_view::view_cmd::CmdKind;
 use gpui::{App, AppContext as _, Context, Entity};
@@ -199,7 +199,7 @@ impl CommandTarget for ActiveList {
                 SettingsStore::change(wcx.cx, |s| {
                     let case = filemar_platform::current().path_case();
                     if !s.navigation.favorites.remove_path(&path, case) {
-                        s.navigation.favorites.add(Favorite::Folder(path.clone()), case);
+                        s.navigation.favorites.add(Favorite::new(&path, ItemKind::Folder), case);
                     }
                 });
             }

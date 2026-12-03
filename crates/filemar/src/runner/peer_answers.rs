@@ -99,7 +99,7 @@ fn own_windows(cx: &App) -> Vec<PeerWindow> {
         });
         PeerWindow {
             pid,
-            id: WindowRef::own(info.id.clone()),
+            id: WindowRef::own(info.id),
             title: info.title.clone(),
             rect,
             tabs: info.tabs,
@@ -185,7 +185,7 @@ pub(crate) fn group_cmd_to_peer(window: &WindowRef, cmd: crate::window_list::Gro
         GroupCmd::MoveToWindow(g, target) => GroupCmd::MoveToWindow(g, target.with_pid()),
         other => other,
     };
-    peers.send(pid, PeerRequest::Group { window: window.id().clone(), cmd });
+    peers.send(pid, PeerRequest::Group { window: *window.id(), cmd });
 }
 
 /// Tabs `ids` of window `window` in process `pid` were dropped on this process' window `to` at its x `x`: that

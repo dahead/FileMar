@@ -99,7 +99,7 @@ fn compress_selected(read: WinRead<'_>, cx: &mut Context<Root>) {
     filemar_ui_base::worker::run(cx, "archive name", work, |root, result, cx| {
         let Some((sources, target)) = result else { return };
         let spec = JobSpec::Compress { sources, target, format: ArchiveFormat::Zip, level: None };
-        ops::start_job(spec, ConflictPolicy::Ask, root.link.id(), cx);
+        ops::start_job(spec, ConflictPolicy::Ask, &root.id, cx);
     });
 }
 

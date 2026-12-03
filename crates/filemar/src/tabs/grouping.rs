@@ -134,7 +134,7 @@ impl<'a> Grouping<'a> {
             return None;
         }
         let id = match target {
-            GroupTarget::Existing(id) => self.strip.groups().get(id)?.id.clone(),
+            GroupTarget::Existing(id) => self.strip.groups().get(id)?.id,
             GroupTarget::New => {
                 let id = self.push_group();
                 let active = self.strip.active();
@@ -146,7 +146,7 @@ impl<'a> Grouping<'a> {
         };
         for path in paths {
             let at = self.group_end(&id);
-            self.strip.open(path.clone(), Some(at), Some(id.clone()), false, self.pairs);
+            self.strip.open(path.clone(), Some(at), Some(id), false, self.pairs);
         }
         Some(id)
     }
@@ -154,7 +154,7 @@ impl<'a> Grouping<'a> {
     /// Opens a new tab for `path` at the end of group `id` and shows it; returns its index.
     pub(crate) fn new_tab_in_group(&mut self, id: &GroupId, path: PathBuf) -> usize {
         let at = self.group_end(id);
-        self.strip.open(path, Some(at), Some(id.clone()), true, self.pairs)
+        self.strip.open(path, Some(at), Some(*id), true, self.pairs)
     }
 
     /// Where a new tab of group `id` opens: behind its last tab, or where a group without tabs stands.
@@ -260,7 +260,7 @@ impl<'a> Grouping<'a> {
                 if pinned == Pinned::Unpin {
                     tab.set_pin(PinState::Unpinned);
                 }
-                tab.set_group(Some(id.clone()));
+                tab.set_group(Some(*id));
             }
         }
         self.strip.mark_changed();

@@ -54,25 +54,25 @@ impl SidePanes {
 pub(super) fn preview_at(root: &mut Root) -> (&mut PreviewPart, WinRead<'_>) {
     let facts = root.facts();
     let panes = &mut root.panes;
-    (&mut panes.preview, WinRead::of(&root.workspace, &root.link, &panes.pane, facts))
+    (&mut panes.preview, WinRead::of(&root.workspace, &root.id, &panes.pane, facts))
 }
 
 /// The shelf part, for [`Root::with_part`].
 pub(super) fn shelf_at(root: &mut Root) -> (&mut ShelfPart, WinRead<'_>) {
     let facts = root.facts();
     let panes = &mut root.panes;
-    (&mut panes.shelf, WinRead::of(&root.workspace, &root.link, &panes.pane, facts))
+    (&mut panes.shelf, WinRead::of(&root.workspace, &root.id, &panes.pane, facts))
 }
 
 /// The navigation pane part, for [`Root::with_part`]; it reads its own row instead of [`WinRead::picked`]'s.
 pub(super) fn pane_at(root: &mut Root) -> (&mut NavPane, WinRead<'_>) {
     let facts = root.facts();
-    (&mut root.panes.pane, WinRead::new(Some(&root.workspace.tabs), root.link.id(), None, facts))
+    (&mut root.panes.pane, WinRead::new(Some(&root.workspace.tabs), &root.id, None, facts))
 }
 
 /// The right column's width and splitter drags, for [`Root::with_part`] (no commands of its own).
 pub(super) fn column_at(root: &mut Root) -> (&mut SideColumn, WinRead<'_>) {
     let facts = root.facts();
     let panes = &mut root.panes;
-    (&mut panes.column, WinRead::of(&root.workspace, &root.link, &panes.pane, facts))
+    (&mut panes.column, WinRead::of(&root.workspace, &root.id, &panes.pane, facts))
 }

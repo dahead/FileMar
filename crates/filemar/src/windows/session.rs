@@ -14,9 +14,7 @@ pub(crate) fn collect(hidden: Vec<WindowSession>, cx: &mut App) {
     let handles: Vec<_> = windows
         .focus_order
         .iter()
-        .filter_map(|id| {
-            windows.list.iter().find(|w| &w.id == id).and_then(|w| Some((w.id.clone(), super::root(w.handle)?)))
-        })
+        .filter_map(|id| windows.list.iter().find(|w| &w.id == id).and_then(|w| Some((w.id, super::root(w.handle)?))))
         .collect();
     let mut sessions = hidden;
     let saved = &SessionStore::read(cx).windows;
@@ -24,7 +22,7 @@ pub(crate) fn collect(hidden: Vec<WindowSession>, cx: &mut App) {
         match handle.read(cx) {
             Ok(root) => sessions.push(root.window_session(cx)),
             // A window being updated right now cannot be read: its last saved state stays.
-            Err(_) => sessions.extend(saved.iter().find(|w| w.id == id).cloned()),
+            Err(_) => sessions.extend(saved.iter().find(|w| w.id == Some(id)).cloned()),
         }
     }
     if !sessions.is_empty() {

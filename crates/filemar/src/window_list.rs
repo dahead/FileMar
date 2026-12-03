@@ -158,8 +158,7 @@ impl Windows {
     /// The windows other than `own` for "Move … to window" menus: "Window n" with the active tab's title.
     pub(crate) fn others(&self, own: &WindowId) -> OtherWindows {
         let list = self.list.iter().enumerate().filter(|(_, w)| &w.id != own);
-        list.map(|(n, w)| (filemar_i18n::tf!("common.window", n + 1), WindowRef::own(w.id.clone()), w.title.clone()))
-            .collect()
+        list.map(|(n, w)| (filemar_i18n::tf!("common.window", n + 1), WindowRef::own(w.id), w.title.clone())).collect()
     }
 
     /// [`Self::others`] followed by the windows of other filemar processes, numbered after this process' ones.
@@ -280,7 +279,7 @@ pub(crate) fn publish(info: WindowInfo, cx: &mut App) -> bool {
             true
         }
         None => {
-            w.focus_order.push(info.id.clone());
+            w.focus_order.push(info.id);
             w.list.push(info);
             announce = true;
             true
@@ -297,7 +296,7 @@ pub(crate) fn activated(id: &WindowId, cx: &mut App) {
     cx.update_global::<Windows, _>(|w, _| {
         if w.focus_order.last() != Some(id) {
             w.focus_order.retain(|x| x != id);
-            w.focus_order.push(id.clone());
+            w.focus_order.push(*id);
         }
     });
     process(cx).focus_changed(cx);

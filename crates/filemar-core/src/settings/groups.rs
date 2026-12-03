@@ -309,8 +309,9 @@ impl WindowPrefs {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TerminalPrefs {
-    /// Shell id as detected by the platform layer ("" = platform default).
-    pub default_shell: String,
+    /// `None`: the platform's default shell; stored as `""`.
+    #[serde(with = "crate::launch::shell_choice")]
+    pub default_shell: Option<crate::launch::ShellId>,
     /// Where a tab's first terminal opens; stored as the bool `terminal_below`.
     #[serde(rename = "terminal_below", with = "crate::kinds::below_flag")]
     pub placement: TerminalPlacement,
@@ -320,7 +321,7 @@ pub struct TerminalPrefs {
 
 impl Default for TerminalPrefs {
     fn default() -> Self {
-        Self { default_shell: String::new(), placement: TerminalPlacement::Below, custom_shells: Vec::new() }
+        Self { default_shell: None, placement: TerminalPlacement::Below, custom_shells: Vec::new() }
     }
 }
 

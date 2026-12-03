@@ -19,7 +19,8 @@ mod url;
 pub use args::{Args, FROM_PID_SWITCH, NEW_WINDOW_SWITCH};
 pub use resolve::{LaunchLookup, Target, resolve};
 pub use shell::{
-    CustomShell, ShellFamily, ShellInfo, cd_command, find as find_shell, with_custom as with_custom_shells,
+    CustomShell, ShellFamily, ShellId, ShellInfo, cd_command, find as find_shell, shell_choice,
+    with_custom as with_custom_shells,
 };
 pub use tokens::{from_argv, from_raw, parse};
 pub(crate) use url::file_url_to_path;

@@ -1,6 +1,6 @@
-//! The window part that links the window to the process: its session id (other windows and processes name it by
-//! that), the subscriptions to the window's close, moves and activation, the window's entry in the registry and its
-//! state for the session file, and the commands that open, close or leave windows (New window, Open in new window,
+//! The window part that links the window to the process: the subscriptions to the window's close, moves and
+//! activation, the window's entry in the registry (under the session id the read carries) and its state for the
+//! session file, and the commands that open, close or leave windows (New window, Open in new window,
 //! Reopen closed window, Close window, Exit; going into the tray). Moving tabs between windows is the workspace's.
 
 use super::Root;
@@ -17,8 +17,6 @@ use gpui::{App, AppContext as _, Context, Subscription, Window};
 use std::path::{Path, PathBuf};
 
 pub(super) struct WindowLink {
-    /// The window's session id.
-    id: WindowId,
     /// Drops the popups when the window closes (`Root::window_closed`).
     closed: Option<Subscription>,
     /// The window's moves and resizes, its activation (`Root::init_chrome`).
@@ -26,14 +24,8 @@ pub(super) struct WindowLink {
 }
 
 impl WindowLink {
-    /// The link of a window with session id `id` (a new id when it is empty).
-    pub(super) fn new(id: WindowId) -> Self {
-        let id = if id.is_empty() { WindowId::new() } else { id };
-        WindowLink { id, closed: None, observers: Vec::new() }
-    }
-
-    pub(super) fn id(&self) -> &WindowId {
-        &self.id
+    pub(super) fn new() -> Self {
+        WindowLink { closed: None, observers: Vec::new() }
     }
 
     pub(super) fn set_closed(&mut self, closed: Option<Subscription>) {
@@ -44,10 +36,9 @@ impl WindowLink {
         self.observers = observers;
     }
 
-    /// Opens a new window showing `path`, placed after this one.
-    fn open_new_window(&self, path: &Path, cx: &mut App) {
+    /// Opens a new window showing `path`, placed after this one (`id`).
+    fn open_new_window(path: &Path, id: WindowId, cx: &mut App) {
         let bundle = TabBundle::single(path);
-        let id = self.id.clone();
         cx.defer(move |cx| window_list::process(cx).open_bundle(bundle, Some(&id), None, cx));
     }
 
@@ -55,7 +46,7 @@ impl WindowLink {
     pub(super) fn publish(&self, wcx: &mut WinCx<'_, '_>) {
         let tabs = wcx.read.tabs();
         let info = WindowInfo {
-            id: self.id.clone(),
+            id: *wcx.read.id(),
             title: tabs.strip().active_tab().title(wcx.cx).into_owned(),
             tabs: tabs.strip().tabs().len(),
             groups: tabs.places().group_infos(),
@@ -74,7 +65,7 @@ impl WindowLink {
     fn session_of(&self, bundle: TabBundle, read: WinRead<'_>) -> WindowSession {
         let (geometry, sidebar_width) = read.layout();
         WindowSession {
-            id: self.id.clone(),
+            id: Some(*read.id()),
             tabs: bundle.tabs,
             groups: bundle.groups,
             active_tab: bundle.active,
@@ -102,7 +93,7 @@ impl WindowLink {
         }
         let closed = self.session(wcx.read, wcx.cx);
         SessionStore::change(wcx.cx, |s| s.close_window(closed, Timestamp::now()));
-        window_list::forget(&self.id, wcx.cx);
+        window_list::forget(wcx.read.id(), wcx.cx);
         window_list::schedule_save(wcx.cx);
         true
     }
@@ -137,7 +128,7 @@ impl WindowLink {
     pub(super) fn hide_to_tray(&mut self, mut bundle: TabBundle, wcx: &mut WinCx<'_, '_>) {
         let here = std::mem::take(&mut bundle.here);
         let session = self.session_of(bundle, wcx.read);
-        window_list::process(wcx.cx).hide_window(session, here, &self.id, wcx.cx);
+        window_list::process(wcx.cx).hide_window(session, here, wcx.read.id(), wcx.cx);
         wcx.request(WindowRequest::RemoveWindow);
     }
 }
@@ -147,7 +138,7 @@ impl CommandTarget for WindowLink {
         match cmd {
             Cmd::NewWindow => {
                 let path = wcx.read.tabs().strip().active_tab().path().to_path_buf();
-                self.open_new_window(&path, wcx.cx);
+                Self::open_new_window(&path, *wcx.read.id(), wcx.cx);
             }
             // The selected folders each in a new window, else the shown folder.
             Cmd::OpenInNewWindow => {
@@ -156,7 +147,7 @@ impl CommandTarget for WindowLink {
                     folders.push(PathBuf::from(wcx.read.tabs().strip().active_tab().path()));
                 }
                 for folder in folders {
-                    self.open_new_window(&folder, wcx.cx);
+                    Self::open_new_window(&folder, *wcx.read.id(), wcx.cx);
                 }
             }
             Cmd::ReopenClosedWindow => wcx.cx.defer(|cx| window_list::process(cx).reopen_closed(cx)),
@@ -188,9 +179,8 @@ impl Root {
     }
 }
 
-/// The window link part, for [`Root::with_part`]; it reads its own id instead of [`WinRead::id`].
+/// The window link part, for [`Root::with_part`].
 pub(super) fn at(root: &mut Root) -> (&mut WindowLink, WinRead<'_>) {
-    static NO_ID: WindowId = WindowId::empty();
     let facts = root.facts();
-    (&mut root.link, WinRead::new(Some(&root.workspace.tabs), &NO_ID, root.panes.pane().pane_target(), facts))
+    (&mut root.link, WinRead::new(Some(&root.workspace.tabs), &root.id, root.panes.pane().pane_target(), facts))
 }

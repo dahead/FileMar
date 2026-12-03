@@ -15,6 +15,7 @@
 use crate::control::{Cancelled, Control};
 use crate::path::LocalPath;
 use crate::path::PathCase;
+use crate::path::Server;
 use crate::server::RemotePath;
 use crate::transfer::file_ops::scan::{Totals, add_totals};
 use std::path::{Component, Path, PathBuf};
@@ -23,6 +24,12 @@ use std::path::{Component, Path, PathBuf};
 pub(crate) const SMALL_BYTES: u64 = 64 << 20;
 /// … and at most this many items starts at once.
 pub(crate) const SMALL_ITEMS: u64 = 1_000;
+
+crate::serial_type!(
+    /// A job of the operations panel, for as long as the app runs; a comparison's result view is addressed by its
+    /// job's id.
+    pub JobId
+);
 
 /// What a job does: its icon and whether it queues.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -87,16 +94,21 @@ pub fn small_totals(paths: &[LocalPath], control: &Control) -> Result<Option<(u6
 
 /// A drive as the queue tells drives apart: jobs with an equal key use the same drive. Only [`drive_key`] makes one.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct DriveKey(String);
+pub enum DriveKey {
+    /// Every path on one server is on one drive.
+    Server(Server),
+    /// A mount point or a root, as the file system's case rules compare it.
+    Volume(String),
+}
 
-/// The drive `path` is on: the server's key for a server path, the longest of `mounts` (mount points of drives and
+/// The drive `path` is on: the server for a server path, the longest of `mounts` (mount points of drives and
 /// network locations) the path is under, else its root. `case` decides how mount points compare.
 pub fn drive_key(path: &Path, mounts: &[PathBuf], case: PathCase) -> DriveKey {
     if let Some(remote) = RemotePath::parse(path) {
-        return DriveKey(remote.server.key());
+        return DriveKey::Server(remote.server);
     }
     let longest = mounts.iter().filter(|m| case.is_under(path, m)).max_by_key(|m| m.as_os_str().len());
-    DriveKey(match longest {
+    DriveKey::Volume(match longest {
         Some(mount) => case.path_key(mount),
         None => case.path_key(&root_of(path)),
     })

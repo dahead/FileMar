@@ -34,7 +34,7 @@ impl TabGroups {
         let used: Vec<Rgb> = self.groups.iter().map(|g| g.color).collect();
         let color = next_group_color(&used, tabs);
         let id = GroupId::new();
-        self.groups.push(Group::new(id.clone(), String::new(), color));
+        self.groups.push(Group::new(id, String::new(), color));
         id
     }
 

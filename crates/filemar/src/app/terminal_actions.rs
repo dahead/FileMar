@@ -14,6 +14,7 @@ use crate::terminal::area::{AreaAction, MenuKind};
 use crate::terminal::tab::TabTerminals;
 use crate::terminal::{TermEvent, TermSession, input};
 use crate::widgets::menu::MenuEntry;
+use filemar_core::launch::ShellId;
 use filemar_core::settings::TerminalPlacement;
 use filemar_fs::path::LocalPath;
 use filemar_i18n::t;
@@ -170,11 +171,11 @@ impl<'a> Shells<'a> {
     }
 
     /// Opens a shell (`shell`: id, `None`: the default one) in the active tab's terminals, or in a new shell tab.
-    pub(super) fn open_shell(&mut self, shell: Option<&str>, target: ShellTarget, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn open_shell(&mut self, shell: Option<&ShellId>, target: ShellTarget, wcx: &mut WinCx<'_, '_>) {
         let dir = self.shell_folder();
         let settings = SettingsStore::read(wcx.cx);
         let (default, placement) = (settings.terminal.default_shell.clone(), settings.terminal.placement);
-        let session = TermSession::create(shell.unwrap_or(&default), dir, wcx.cx);
+        let session = TermSession::create(shell.cloned().or(default), dir, wcx.cx);
         watch_session(&session, wcx);
         match target {
             ShellTarget::Tab => self.insert_shell_tab(session, wcx),
@@ -289,7 +290,7 @@ impl<'a> Shells<'a> {
                     self.activate(self.tabs.strip().active(), wcx);
                 }
             }
-            AreaAction::New(shell) => self.open_shell(shell.as_deref(), ShellTarget::Pane, wcx),
+            AreaAction::New(shell) => self.open_shell(shell.as_ref(), ShellTarget::Pane, wcx),
             AreaAction::Hide => {
                 terms.set_hidden(true);
                 wcx.request(WindowRequest::FocusList);
@@ -490,7 +491,9 @@ impl<'a> Shells<'a> {
 fn shell_as_other_user(cx: &App) {
     let settings = SettingsStore::read(cx);
     let Some(shells) = Discovery::get(cx).shell_list(&settings.terminal.custom_shells) else { return };
-    let Some(shell) = filemar_core::launch::find_shell(&shells, &settings.terminal.default_shell) else { return };
+    let Some(shell) = filemar_core::launch::find_shell(&shells, settings.terminal.default_shell.as_ref()) else {
+        return;
+    };
     // A shell program the system has installed.
     let (platform, exe) = (filemar_platform::current(), shell.program.clone());
     let request = LaunchRequest {

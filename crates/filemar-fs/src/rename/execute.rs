@@ -25,7 +25,7 @@ pub fn execute(folder: &Path, pairs: &[(OsString, OsString)], case: PathCase) ->
     let mut parked: Vec<(OsString, OsString, OsString)> = Vec::new(); // (old, temp, new)
     for (old, new) in pairs.iter().filter(|(old, new)| old != new) {
         if is_source(new) {
-            let temp = OsString::from(format!("~filemar-rename-{}", crate::ids::new_id()));
+            let temp = OsString::from(format!("~filemar-rename-{}", crate::ids::new_id::<crate::ids::Uid>()));
             match rename(folder, old, &temp) {
                 Ok(()) => parked.push((old.clone(), temp, new.clone())),
                 Err(e) => result.errors.push(failed_io(old, e)),
@@ -83,7 +83,7 @@ pub(crate) fn is_case_alias(folder: &Path, old: &str, new: &str) -> bool {
 /// Renames `old` to `new`, another spelling of it, through a temporary name: a file system that ignores case may
 /// take a direct rename for "nothing to do". After a failed second step the item gets its old name back.
 pub(crate) fn rename_case(folder: &Path, old: &str, new: &str) -> io::Result<()> {
-    let temp = folder.join(format!("~filemar-rename-{}", crate::ids::new_id()));
+    let temp = folder.join(format!("~filemar-rename-{}", crate::ids::new_id::<crate::ids::Uid>()));
     std::fs::rename(folder.join(old), &temp)?;
     std::fs::rename(&temp, folder.join(new)).inspect_err(|_| {
         let _ = std::fs::rename(&temp, folder.join(old));

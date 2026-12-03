@@ -33,7 +33,7 @@ impl From<TabGroup> for Group {
 
 impl From<&Group> for TabGroup {
     fn from(g: &Group) -> Self {
-        let (id, name) = (g.id.clone(), g.name.clone());
+        let (id, name) = (g.id, g.name.clone());
         Self { id, name, color: g.color, collapsed: g.collapsed, at: Some(g.at) }
     }
 }

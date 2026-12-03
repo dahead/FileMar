@@ -61,7 +61,7 @@ impl Carried {
         let rest = path.file_name()?.to_str()?.strip_prefix(MARKER)?;
         let mut parts = rest.splitn(3, '.');
         let pid = parts.next()?.parse().ok()?;
-        let window = WindowId::from(parts.next().filter(|w| !w.is_empty())?.to_owned());
+        let window: WindowId = parts.next()?.parse().ok()?;
         let ids: Option<Vec<u64>> = parts.next()?.split('-').map(|id| id.parse().ok()).collect();
         Some(Carried { pid, window, ids: ids.filter(|ids| !ids.is_empty())? })
     }
@@ -90,7 +90,7 @@ fn payload(token: &TabDragToken, _: &mut Window, cx: &mut App) -> Option<Externa
     let root = token.0.upgrade()?;
     let root = root.read(cx);
     let drag = root.workspace.tabs.bar().drag().filter(|d| d.detached())?;
-    let carried = Carried { pid: std::process::id(), window: root.link.id().to_owned(), ids: drag.ids().to_vec() };
+    let carried = Carried { pid: std::process::id(), window: root.id, ids: drag.ids().to_vec() };
     Some(ExternalDragPayload::Files(FileDragPaths::new([(carried.path(), false)])))
 }
 
@@ -137,7 +137,7 @@ impl TabMoves<'_> {
     fn take_carried(&mut self, carried: Carried, x: f32, wcx: &mut WinCx<'_, '_>) {
         self.tab_hover(None, wcx);
         let Carried { pid, window: from, ids } = carried;
-        let to = wcx.read.id().clone();
+        let to = *wcx.read.id();
         if pid != std::process::id() {
             crate::window_list::process(wcx.cx).take_from_peer(pid, from, ids, to, x, wcx.cx);
             return;

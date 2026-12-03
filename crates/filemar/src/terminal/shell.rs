@@ -2,7 +2,7 @@
 //! the threads that connect them ([`super::io`]). Ending the shell: [`Shell::restart`] or dropping it.
 
 use super::io::{self, Ctl, IoShared, Wake};
-use filemar_core::launch::{self, ShellFamily, ShellInfo};
+use filemar_core::launch::{self, ShellFamily, ShellId, ShellInfo};
 use filemar_fs::path::LocalPath;
 use filemar_platform::pty::PtySize;
 use filemar_term::{DEFAULT_SCROLLBACK, Modes, ScreenKind, Term};
@@ -23,8 +23,9 @@ fn new_term() -> Term {
 }
 
 pub(crate) struct Shell {
-    /// Shell id from the settings or the session; resolved against the detected shells when starting.
-    id: String,
+    /// The shell named by the settings or the session (`None`: the default one); resolved against the detected
+    /// shells when starting.
+    id: Option<ShellId>,
     /// The detected shell it resolved to (once started).
     info: Option<ShellInfo>,
     /// Folder the shell started in.
@@ -38,9 +39,9 @@ pub(crate) struct Shell {
 }
 
 impl Shell {
-    pub(super) fn new(id: &str, dir: LocalPath, wake: Wake) -> Shell {
+    pub(super) fn new(id: Option<ShellId>, dir: LocalPath, wake: Wake) -> Shell {
         Shell {
-            id: id.to_owned(),
+            id,
             info: None,
             dir,
             term: Arc::new(Mutex::new(new_term())),
@@ -60,11 +61,11 @@ impl Shell {
             return;
         }
         let Some(shells) = shells else { return };
-        let Some(info) = launch::find_shell(shells, &self.id).cloned() else {
+        let Some(info) = launch::find_shell(shells, self.id.as_ref()).cloned() else {
             io::fail(&self.term, &self.shared, filemar_i18n::t("terminal.no_shell_found"));
             return;
         };
-        self.id = info.id.clone();
+        self.id = Some(info.id.clone());
         io::lock(&self.term).resize(size.cols as usize, size.rows as usize);
         let tx = io::start(info.clone(), self.dir.clone(), size, self.term.clone(), self.shared.clone());
         self.info = Some(info);
@@ -110,11 +111,15 @@ impl Shell {
     }
 
     pub(crate) fn name(&self) -> &str {
-        self.info.as_ref().map_or(self.id.as_str(), |s| s.name.as_str())
+        match (&self.info, &self.id) {
+            (Some(info), _) => &info.name,
+            (None, Some(ShellId::Detected(name) | ShellId::Custom(name))) => name,
+            (None, None) => "",
+        }
     }
 
-    pub(crate) fn id(&self) -> &str {
-        &self.id
+    pub(crate) fn id(&self) -> Option<&ShellId> {
+        self.id.as_ref()
     }
 
     /// The folder the shell is in, as far as known (reported by the shell, else where it started).

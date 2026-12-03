@@ -9,6 +9,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::widgets::slider::{Slider, SliderEvent};
 use crate::widgets::{Tooltip, button, checkbox};
+use filemar_core::launch::ShellId;
 use filemar_core::settings::{Column, ResultsIn, Settings, TerminalPlacement};
 use filemar_fs::listing::GroupBy;
 use filemar_fs::listing::{FolderPlacement, SortDirection, SortKey};
@@ -245,17 +246,17 @@ pub(crate) fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>
             r.add(div().text_color(p.text_tertiary).child(t("prefs.looking_installed_shells")));
         }
     } else {
-        let current = filemar_core::launch::find_shell(&shells, &s.terminal.default_shell);
+        let current = filemar_core::launch::find_shell(&shells, s.terminal.default_shell.as_ref());
         let index = current.and_then(|c| shells.iter().position(|x| x.id == c.id)).unwrap_or(0);
         let options: Vec<(usize, &str)> = shells.iter().enumerate().map(|(i, sh)| (i, sh.name.as_str())).collect();
         let help = match crate::commands::keymap::shortcut_label(Cmd::ToggleShell, cx) {
             Some(keys) => tf!("prefs.opened_by_key_and_button", keys),
             None => t("prefs.opened_button_shell_strip").to_owned(),
         };
-        let ids: Vec<String> = shells.iter().map(|sh| sh.id.clone()).collect();
+        let ids: Vec<ShellId> = shells.iter().map(|sh| sh.id.clone()).collect();
         let set = move |s: &mut Settings, i: usize| {
             if let Some(id) = ids.get(i) {
-                s.terminal.default_shell = id.clone();
+                s.terminal.default_shell = Some(id.clone());
             }
         };
         r.choice(t("common.shell"), &help, index, &options, set, cx);

@@ -4,10 +4,57 @@
 use crate::copy_path::PathStyle;
 use filemar_fs::path::LocalPath;
 use serde::{Deserialize, Serialize};
+use std::fmt;
 use std::path::{Path, PathBuf};
 
-/// Id prefix of the user's own shells (settings and session): `custom:` and the shell's name.
-pub(crate) const CUSTOM_ID: &str = "custom:";
+/// Which shell a terminal runs, as the settings and the session keep it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ShellId {
+    /// A shell the platform layer found, by its stable name (`bash`, `pwsh`, `cmd` …); written as that name.
+    Detected(String),
+    /// One of the user's own shells, by its name; written as `custom:<name>`.
+    Custom(String),
+}
+
+/// Text form of a user's own shell: this prefix and the shell's name.
+const CUSTOM_PREFIX: &str = "custom:";
+
+impl fmt::Display for ShellId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ShellId::Detected(name) => f.write_str(name),
+            ShellId::Custom(name) => write!(f, "{CUSTOM_PREFIX}{name}"),
+        }
+    }
+}
+
+impl ShellId {
+    /// The id written as `text`; `None` for the empty text (no shell named).
+    fn parse(text: &str) -> Option<ShellId> {
+        match text.strip_prefix(CUSTOM_PREFIX) {
+            Some(name) => Some(ShellId::Custom(name.to_owned())),
+            None if text.is_empty() => None,
+            None => Some(ShellId::Detected(text.to_owned())),
+        }
+    }
+}
+
+/// Serde form of an optional shell choice: the id's text, `""` for none (the platform's default shell).
+pub mod shell_choice {
+    use super::ShellId;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(id: &Option<ShellId>, serializer: S) -> Result<S::Ok, S::Error> {
+        match id {
+            Some(id) => serializer.collect_str(id),
+            None => serializer.serialize_str(""),
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<ShellId>, D::Error> {
+        Ok(ShellId::parse(&String::deserialize(deserializer)?))
+    }
+}
 
 /// How a shell expects a `cd` command to be written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,8 +73,8 @@ pub enum ShellFamily {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ShellInfo {
-    /// Stable id saved in settings and session (`bash`, `pwsh`, `cmd` …).
-    pub id: String,
+    /// Saved in settings and session.
+    pub id: ShellId,
     /// Display name (`bash`, `PowerShell 7`, `Command Prompt`).
     pub name: String,
     pub program: PathBuf,
@@ -58,7 +105,7 @@ impl CustomShell {
             name => name,
         };
         Some(ShellInfo {
-            id: format!("{CUSTOM_ID}{name}"),
+            id: ShellId::Custom(name.to_owned()),
             name: name.to_owned(),
             program: PathBuf::from(program),
             args: crate::custom_commands::split_args(&self.arguments, style),
@@ -140,7 +187,7 @@ fn powershell_quoted(path: &str) -> String {
     out
 }
 
-/// The shell for `id` among `shells`, else the first one (the platform's default).
-pub fn find<'a>(shells: &'a [ShellInfo], id: &str) -> Option<&'a ShellInfo> {
-    shells.iter().find(|s| s.id == id).or_else(|| shells.first())
+/// The shell for `id` among `shells`, else (also without an id) the first one (the platform's default).
+pub fn find<'a>(shells: &'a [ShellInfo], id: Option<&ShellId>) -> Option<&'a ShellInfo> {
+    id.and_then(|id| shells.iter().find(|s| s.id == *id)).or_else(|| shells.first())
 }

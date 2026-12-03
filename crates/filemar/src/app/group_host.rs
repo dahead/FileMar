@@ -19,14 +19,14 @@ pub(crate) struct WindowGroups {
 
 impl WindowGroups {
     pub(crate) fn shared(own: &WindowId) -> Rc<dyn GroupHost> {
-        Rc::new(WindowGroups { own: own.clone() })
+        Rc::new(WindowGroups { own: *own })
     }
 }
 
 impl GroupHost for WindowGroups {
     fn windows(&self, cx: &App) -> Vec<WindowInfo> {
         let own = Windows::get(cx).list.iter().map(|w| WindowInfo {
-            id: WindowRef::own(w.id.clone()),
+            id: WindowRef::own(w.id),
             title: w.title.clone(),
             tabs: w.tabs,
             groups: w.groups.clone(),

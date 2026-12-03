@@ -312,11 +312,9 @@ pub(crate) fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send
         .filter(|g| Some(&g.id) != own.as_ref())
         .map(|g| {
             let send = send.clone();
-            let gid = g.id.clone();
-            MenuEntry::item(group_label(&g.name), move |window, cx| {
-                send(TabCmd::AddToGroup(id, gid.clone()), window, cx)
-            })
-            .dot(g.color.to_rgba())
+            let gid = g.id;
+            MenuEntry::item(group_label(&g.name), move |window, cx| send(TabCmd::AddToGroup(id, gid), window, cx))
+                .dot(g.color.to_rgba())
         })
         .collect();
     if !others_groups.is_empty() {
@@ -395,7 +393,7 @@ pub(crate) fn group_menu(tabs: &Tabs, id: &GroupId, others: &OtherWindows, send:
         .into_iter()
         .map(|color| {
             let (send, gid, name, color) = (send.clone(), gid(), color.message_id(), color.rgb());
-            MenuEntry::item(t(name), move |window, cx| send(TabCmd::Recolor(gid.clone(), color), window, cx))
+            MenuEntry::item(t(name), move |window, cx| send(TabCmd::Recolor(gid, color), window, cx))
                 .dot(color.to_rgba())
                 .checked(group.color == color)
         })
@@ -468,7 +466,7 @@ pub(crate) fn folder_tabs_menu(
 ) -> MenuEntry {
     let groups: Vec<MenuEntry> = (tabs.places().group_order().iter().filter_map(|id| tabs.strip().groups().get(id)))
         .map(|g| {
-            let cmd = TabCmd::OpenInGroup(paths.to_vec(), GroupTarget::Existing(g.id.clone()));
+            let cmd = TabCmd::OpenInGroup(paths.to_vec(), GroupTarget::Existing(g.id));
             let send = send.clone();
             MenuEntry::item(group_label(&g.name), move |window, cx| send(cmd.clone(), window, cx))
                 .dot(g.color.to_rgba())

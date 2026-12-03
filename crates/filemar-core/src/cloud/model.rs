@@ -1,11 +1,12 @@
 //! The cloud clients (providers, accounts, synced folders) and what the settings keep about them.
 
-use super::rsync::SyncPair;
+use super::rsync::{SyncPair, SyncPairId};
 use super::server;
 use filemar_fs::path::PathCase;
 use filemar_i18n::tr_mark;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
+use std::fmt;
 use std::path::PathBuf;
 
 /// Who keeps a cloud folder in sync.
@@ -84,29 +85,91 @@ impl CloudProvider {
     }
 }
 
-/// A stable id of one account or entry, for hiding it and for its actions: `onedrive:<account>`,
-/// `syncroot:<id>`, `nextcloud:<user>@<server>`, `dropbox:<personal|business>`, `rsync:<pair id>`.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct CloudId(pub String);
+/// A stable id of one account or entry, for hiding it and for its actions. Stored as `<kind>:<rest>`:
+/// `onedrive:<account>`, `nextcloud:<user>@<server>`, `syncroot:<id>`, `dropbox:<personal|business>`,
+/// `rsync:<pair id>`.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum CloudId {
+    /// An account of a provider with accounts of its own (OneDrive, Google Drive by drive letter, Nextcloud,
+    /// ownCloud), by the name the client gives it; `""` when the client names none.
+    Account {
+        provider: CloudProvider,
+        account: String,
+    },
+    /// A Cloud Files API sync root, by its id (`OneDrive!S-1-5-…!Business1`).
+    SyncRoot(String),
+    Dropbox(DropboxAccount),
+    Rsync(SyncPairId),
+}
 
-impl CloudId {
-    pub fn new(kind: &str, account: &str) -> Self {
-        CloudId(format!("{kind}:{account}"))
+/// The two folders Dropbox's client can keep.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum DropboxAccount {
+    Personal,
+    Business,
+}
+
+impl DropboxAccount {
+    pub const ALL: [DropboxAccount; 2] = [DropboxAccount::Personal, DropboxAccount::Business];
+
+    /// Its key in Dropbox's `info.json` and in the stored [`CloudId`].
+    pub fn key(self) -> &'static str {
+        match self {
+            DropboxAccount::Personal => "personal",
+            DropboxAccount::Business => "business",
+        }
     }
+}
 
-    /// The id of an rsync pair.
-    pub fn rsync(pair_id: &str) -> Self {
-        Self::new("rsync", pair_id)
+/// Kinds of [`CloudId`] other than a provider's account.
+const SYNC_ROOT_KIND: &str = "syncroot";
+
+impl fmt::Display for CloudId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            CloudId::Account { provider, account } => write!(f, "{}:{account}", provider.key()),
+            CloudId::SyncRoot(id) => write!(f, "{SYNC_ROOT_KIND}:{id}"),
+            CloudId::Dropbox(account) => write!(f, "{}:{}", CloudProvider::Dropbox.key(), account.key()),
+            CloudId::Rsync(pair) => write!(f, "{}:{pair}", CloudProvider::Rsync.key()),
+        }
     }
+}
 
-    /// The pair id of an rsync entry.
-    pub(crate) fn rsync_pair(&self) -> Option<&str> {
-        self.0.strip_prefix("rsync:")
+impl std::str::FromStr for CloudId {
+    type Err = filemar_fs::ids::NotAnId;
+
+    fn from_str(text: &str) -> Result<CloudId, Self::Err> {
+        let not_an_id = filemar_fs::ids::NotAnId;
+        let (kind, rest) = text.split_once(':').ok_or(not_an_id)?;
+        if kind == SYNC_ROOT_KIND {
+            return Ok(CloudId::SyncRoot(rest.to_owned()));
+        }
+        let provider = CloudProvider::ALL.into_iter().find(|p| p.key() == kind).ok_or(not_an_id)?;
+        Ok(match provider {
+            CloudProvider::Dropbox => {
+                CloudId::Dropbox(DropboxAccount::ALL.into_iter().find(|a| a.key() == rest).ok_or(not_an_id)?)
+            }
+            CloudProvider::Rsync => CloudId::Rsync(rest.parse()?),
+            CloudProvider::OneDrive
+            | CloudProvider::GoogleDrive
+            | CloudProvider::Nextcloud
+            | CloudProvider::OwnCloud
+            | CloudProvider::ICloud
+            | CloudProvider::Box
+            | CloudProvider::Other => CloudId::Account { provider, account: rest.to_owned() },
+        })
     }
+}
 
-    pub fn as_str(&self) -> &str {
-        &self.0
+impl Serialize for CloudId {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for CloudId {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<CloudId, D::Error> {
+        String::deserialize(deserializer)?.parse().map_err(serde::de::Error::custom)
     }
 }
 
@@ -172,7 +235,7 @@ impl CloudSettings {
         self.hidden_accounts.retain(|a| a != id);
         if hidden {
             self.hidden_accounts.push(id.clone());
-            self.hidden_accounts.sort();
+            self.hidden_accounts.sort_by_cached_key(CloudId::to_string);
         }
     }
 
@@ -189,7 +252,7 @@ impl CloudSettings {
         self.servers.retain(|s| s.address != address);
     }
 
-    pub fn pair(&self, id: &str) -> Option<&SyncPair> {
+    pub fn pair(&self, id: SyncPairId) -> Option<&SyncPair> {
         self.rsync.pairs.iter().find(|p| p.id == id)
     }
 
@@ -201,9 +264,9 @@ impl CloudSettings {
         }
     }
 
-    pub fn remove_pair(&mut self, id: &str) {
+    pub fn remove_pair(&mut self, id: SyncPairId) {
         self.rsync.pairs.retain(|p| p.id != id);
-        self.hidden_accounts.retain(|a| a.rsync_pair() != Some(id));
+        self.hidden_accounts.retain(|a| *a != CloudId::Rsync(id));
     }
 
     /// The pair whose local folder holds `folder` (the deepest one when pairs are nested).

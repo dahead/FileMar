@@ -81,9 +81,9 @@ impl NavPane {
             SideAction::ConnectServer(address, user) => {
                 items(wcx, move |i, wcx| i.connect_remembered(address, user, wcx))
             }
-            SideAction::SyncPair(id) => items(wcx, move |_, wcx| super::sync::sync_now(&id, wcx)),
-            SideAction::EditPair(id) => items(wcx, move |_, wcx| super::sync::edit_pair(Some(&id), None, false, wcx)),
-            SideAction::RemovePair(id) => items(wcx, move |_, wcx| super::sync::remove_pair(&id, false, wcx)),
+            SideAction::SyncPair(id) => items(wcx, move |_, wcx| super::sync::sync_now(id, wcx)),
+            SideAction::EditPair(id) => items(wcx, move |_, wcx| super::sync::edit_pair(Some(id), None, false, wcx)),
+            SideAction::RemovePair(id) => items(wcx, move |_, wcx| super::sync::remove_pair(id, false, wcx)),
             SideAction::NewPair => items(wcx, |_, wcx| super::sync::edit_pair(None, None, false, wcx)),
         }
         wcx.request(WindowRequest::Notify);

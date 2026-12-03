@@ -404,7 +404,7 @@ fn chip_element(
     cx: &mut Context<Root>,
 ) -> AnyElement {
     let group = &tabs.strip().groups().all()[g];
-    let gid = group.id.clone();
+    let gid = group.id;
     let count = tabs.strip().group_span(&gid).len();
     let dragging = tabs.bar().drag().is_some();
     let key = item.key;
@@ -418,7 +418,7 @@ fn chip_element(
             tabs.bar().tabs_width(tabs.strip(), tabs.splits(), &tabs.strip().group_tab_ids(&gid))
         };
     let grab_x = item.x;
-    let (toggle_id, menu_id, drag_id) = (gid.clone(), gid.clone(), gid);
+    let (toggle_id, menu_id, drag_id) = (gid, gid, gid);
     let chip = paint::chip(group, count, hovered, item.w, height - m::TAB_TOP_GAP)
         .id(("chip", key))
         // No tooltip over a drag or the chip's open menu.
@@ -434,7 +434,7 @@ fn chip_element(
                     // A fresh press: only a drag that starts from it suppresses its click.
                     w.tabs.bar_mut().set_suppress_click(false);
                     let ids = w.tabs.strip().group_tab_ids(&drag_id);
-                    let group = Some(drag_id.clone());
+                    let group = Some(drag_id);
                     w.tabs.bar_mut().press(Pending { ids, group, origin, grab, width, shown_before: None });
                 });
             }),
@@ -442,7 +442,7 @@ fn chip_element(
         .on_click(cx.listener(move |root, _, window, cx| {
             root.with_part(workspace::at, window, cx, |w, wcx| {
                 if !w.tabs.bar_mut().take_suppress_click() {
-                    w.tab_cmd(TabCmd::ToggleGroup(toggle_id.clone()), wcx);
+                    w.tab_cmd(TabCmd::ToggleGroup(toggle_id), wcx);
                 }
             });
         }))

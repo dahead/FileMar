@@ -282,7 +282,7 @@ impl Operations {
     /// The pointer entered (`true`) or left the cards of `window`.
     pub(crate) fn set_hover(&mut self, window: &WindowId, hovered: bool) {
         if hovered {
-            self.hover = Some(window.clone());
+            self.hover = Some(*window);
         } else if self.hover.as_ref() == Some(window) {
             self.hover = None;
         }

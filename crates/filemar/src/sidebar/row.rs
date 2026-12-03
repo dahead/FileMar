@@ -1,6 +1,6 @@
 //! The pane's rows: what a row shows and does, the headers and the actions of the pane's rows and menus.
 
-use filemar_core::cloud::{CloudId, CloudProvider};
+use filemar_core::cloud::{CloudId, CloudProvider, SyncPairId};
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::step::Step;
 use filemar_fs::path::PathCase;
@@ -39,9 +39,9 @@ pub(crate) enum SideAction {
     /// Forget a remembered server (its address).
     ForgetServer(String),
     /// rsync pairs (by id): run, edit, remove (asks first); a new one.
-    SyncPair(String),
-    EditPair(String),
-    RemovePair(String),
+    SyncPair(SyncPairId),
+    EditPair(SyncPairId),
+    RemovePair(SyncPairId),
     NewPair,
 }
 
@@ -124,9 +124,9 @@ pub(crate) struct Sources<'a> {
     pub(crate) net: &'a std::sync::Arc<crate::network::NetSnapshot>,
     pub(crate) case: PathCase,
     /// The rsync pairs' last runs (session).
-    pub(crate) runs: &'a std::collections::BTreeMap<String, filemar_core::cloud::SyncRun>,
+    pub(crate) runs: &'a std::collections::BTreeMap<SyncPairId, filemar_core::cloud::SyncRun>,
     /// The rsync pairs running now, and the version of their state (`sync::version`).
-    pub(crate) running: &'a [String],
+    pub(crate) running: &'a [SyncPairId],
     pub(crate) sync_version: u64,
 }
 
@@ -166,7 +166,7 @@ pub(crate) struct CloudTag {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PairState {
-    pub(crate) id: String,
+    pub(crate) id: SyncPairId,
     pub(crate) busy: bool,
     pub(crate) last: Option<filemar_core::cloud::SyncRun>,
     /// Both sides, as the tooltip shows them (`/home/me/site → me@web:/srv/site`).

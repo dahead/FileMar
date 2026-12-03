@@ -73,12 +73,17 @@ pub enum Modified {
     Between { from: String, to: String },
 }
 
+crate::uid_type!(
+    /// A saved search's id: stays the same when the search is renamed or edited (open tabs follow it).
+    pub SavedSearchId
+);
+
 /// One saved search. Every criterion left empty matches everything.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SavedSearch {
-    /// Stays the same when the search is renamed or edited (open tabs follow it).
-    pub id: String,
+    /// A search read without one gets a new id.
+    pub id: SavedSearchId,
     pub name: String,
     /// The folder searched below.
     pub folder: String,
@@ -97,9 +102,10 @@ pub struct SavedSearch {
 }
 
 impl Default for SavedSearch {
+    /// A new search (with a new id) that matches everything below no folder yet.
     fn default() -> Self {
         Self {
-            id: String::new(),
+            id: SavedSearchId::new(),
             name: String::new(),
             folder: String::new(),
             subfolders: true,
@@ -118,7 +124,7 @@ impl Default for SavedSearch {
 impl SavedSearch {
     /// Whether the search has the same criteria as `other` (name and id aside).
     pub fn same_criteria(&self, other: &SavedSearch) -> bool {
-        let strip = |s: &SavedSearch| SavedSearch { id: String::new(), name: String::new(), ..s.clone() };
+        let strip = |s: &SavedSearch| SavedSearch { id: self.id, name: String::new(), ..s.clone() };
         strip(self) == strip(other)
     }
 }

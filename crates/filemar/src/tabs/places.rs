@@ -61,14 +61,14 @@ impl<'a> GroupPlaces<'a> {
             })
             .collect();
         order.sort_unstable();
-        order.into_iter().map(|(_, _, k)| groups[k].id.clone()).collect()
+        order.into_iter().map(|(_, _, k)| groups[k].id).collect()
     }
 
     /// The groups in tab bar order with their tab counts (for the other windows).
     pub(crate) fn group_infos(&self) -> Vec<crate::window_list::GroupInfo> {
         (self.group_order().iter().filter_map(|id| self.groups.get(id)))
             .map(|g| crate::window_list::GroupInfo {
-                id: g.id.clone(),
+                id: g.id,
                 name: g.name.clone(),
                 color: g.color,
                 tabs: order::group_span(self.tabs, &g.id).len(),

@@ -8,9 +8,16 @@ use filemar_fs::path::Item;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+filemar_fs::serial_type!(
+    /// A folder program while the app runs (not stored: made when the settings are read).
+    pub FolderAppId
+);
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct FolderApp {
+    #[serde(skip, default = "FolderAppId::new")]
+    pub id: FolderAppId,
     pub name: String,
     /// A full path or a program on the `PATH`.
     pub program: String,
@@ -19,7 +26,7 @@ pub struct FolderApp {
 
 impl Default for FolderApp {
     fn default() -> Self {
-        Self { name: String::new(), program: String::new(), arguments: "{path}".into() }
+        Self { id: FolderAppId::new(), name: String::new(), program: String::new(), arguments: "{path}".into() }
     }
 }
 

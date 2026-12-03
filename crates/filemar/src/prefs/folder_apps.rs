@@ -8,7 +8,7 @@ use super::rows::Rows;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{help_text, small_button};
 use crate::widgets::{InputEvent, TextInput, text_field};
-use filemar_core::folder_apps::FolderApp;
+use filemar_core::folder_apps::{FolderApp, FolderAppId};
 use filemar_core::settings::Settings;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
@@ -115,11 +115,12 @@ pub(crate) fn rows(
             name: program.name.clone(),
             program: program.program.clone(),
             arguments: program.arguments.clone(),
+            ..FolderApp::default()
         };
         add = add.child(small_button(("folder-app-add", k), format!("+ {}", program.name), true, p).on_click(
             cx.listener(move |this, _, _, cx| {
                 this.flush_typed(cx);
-                let app = app.clone();
+                let app = FolderApp { id: FolderAppId::new(), ..app.clone() };
                 SettingsStore::update(cx, |s| s.tools.folder_apps.push(app));
                 this.parts_mut().folder_apps.forget_fields();
             }),

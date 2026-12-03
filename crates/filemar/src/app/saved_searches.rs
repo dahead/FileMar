@@ -23,7 +23,7 @@ use crate::widgets::menu::MenuEntry;
 use filemar_core::undo::UndoEntry;
 use filemar_fs::listing::{Age, MinSize};
 use filemar_fs::path::Place;
-use filemar_fs::search::{self, Modified, Period, SavedSearch, SizeLimit, SizeUnit};
+use filemar_fs::search::{self, Modified, Period, SavedSearch, SavedSearchId, SizeLimit, SizeUnit};
 use filemar_i18n::t;
 use gpui::{App, AppContext as _, Context, Entity, WeakEntity, Window};
 use std::rc::Rc;
@@ -100,7 +100,7 @@ pub(super) fn store_search(search: SavedSearch, mode: DialogMode, wcx: &mut WinC
     let (mut before, mut index) = (None, 0);
     SettingsStore::change(wcx.cx, |s| {
         let list = &mut s.search.saved_searches;
-        before = search::saved_by_id(list, &search.id).cloned().map(Box::new);
+        before = search::saved_by_id(list, search.id).cloned().map(Box::new);
         index = search::upsert_saved(list, search.clone());
     });
     let entry = UndoEntry::SavedSearch { before, after: Some(Box::new(search)), index };
@@ -144,7 +144,7 @@ pub(super) fn put_back(before: Option<&SavedSearch>, after: Option<&SavedSearch>
         if let Some(i) = at {
             list.remove(i);
         }
-        if let Some(b) = before.filter(|b| search::saved_by_id(list, &b.id).is_none()) {
+        if let Some(b) = before.filter(|b| search::saved_by_id(list, b.id).is_none()) {
             list.insert(at.unwrap_or(index).min(list.len()), b.clone());
         }
     });
@@ -162,7 +162,7 @@ fn draft(list: Option<Entity<FileList>>, cx: &App) -> SavedSearch {
     };
     let l = list.read(cx);
     if let Some(shown) = l.shown_saved_search() {
-        return SavedSearch { id: String::new(), name: String::new(), ..shown.clone() };
+        return SavedSearch { id: SavedSearchId::new(), name: String::new(), ..shown.clone() };
     }
     let folder = l.folder();
     let real = l.place().kind().items_local();

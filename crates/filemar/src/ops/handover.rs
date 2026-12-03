@@ -40,7 +40,7 @@ impl Handover {
         if let Some(entry) = undo
             && let Some(origin) = task.origin()
         {
-            self.undo.push((origin.clone(), entry, task.id()));
+            self.undo.push((*origin, entry, task.id()));
         }
     }
 

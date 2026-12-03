@@ -2,7 +2,7 @@
 //! terminal, filemar keeps the master side. Shells are found in `/etc/shells`, the user's `$SHELL` first.
 
 use crate::pty::{PtyControl, PtySize, SpawnedPty};
-use filemar_core::launch::{ShellFamily, ShellInfo};
+use filemar_core::launch::{ShellFamily, ShellId, ShellInfo};
 use rustix::fd::{AsFd, BorrowedFd, OwnedFd};
 use rustix::process::{Pid, Signal};
 use rustix::pty::OpenptFlags;
@@ -28,8 +28,8 @@ pub(super) fn shells() -> Vec<ShellInfo> {
     let mut shells: Vec<ShellInfo> = Vec::new();
     for path in paths {
         let Some(name) = path.file_name().and_then(|n| n.to_str()).map(str::to_owned) else { continue };
-        if NOT_SHELLS.iter().any(|n| name.ends_with(n)) || shells.iter().any(|s| s.id == name) || !is_executable(&path)
-        {
+        let id = ShellId::Detected(name.clone());
+        if NOT_SHELLS.iter().any(|n| name.ends_with(n)) || shells.iter().any(|s| s.id == id) || !is_executable(&path) {
             continue;
         }
         let family = match name.as_str() {
@@ -37,7 +37,7 @@ pub(super) fn shells() -> Vec<ShellInfo> {
             "sh" | "bash" | "zsh" | "dash" | "ksh" | "mksh" | "oksh" | "yash" | "ash" | "busybox" => ShellFamily::Posix,
             _ => ShellFamily::Other,
         };
-        shells.push(ShellInfo { id: name.clone(), name, program: path, args: Vec::new(), family });
+        shells.push(ShellInfo { id, name, program: path, args: Vec::new(), family });
     }
     shells
 }

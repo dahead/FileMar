@@ -6,7 +6,7 @@
 use crate::app_state::settings_store::SettingsStore;
 use crate::network::NetworkMonitor;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
-use filemar_core::cloud::{Direction, DryRun, SyncPair};
+use filemar_core::cloud::{Direction, DryRun, SyncPair, SyncPairId};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::keys::Key;
@@ -36,7 +36,7 @@ enum Preview {
 
 pub(crate) struct SyncPairDialog {
     /// The pair's id (kept when editing, new for a new pair).
-    id: String,
+    id: SyncPairId,
     name: Entity<TextInput>,
     local: Entity<TextInput>,
     remote: Entity<TextInput>,
@@ -88,7 +88,7 @@ impl SyncPairDialog {
             "/home/me/site"
         };
         Self {
-            id: if pair.id.is_empty() { filemar_fs::ids::new_id() } else { pair.id.clone() },
+            id: pair.id,
             name: field(&pair.name, t("cloud.pair_name_placeholder"), 1, window, cx),
             local: field(&pair.local, example_local, 1, window, cx),
             remote: field(&pair.remote, "user@host:/srv/site", 1, window, cx),
@@ -105,7 +105,7 @@ impl SyncPairDialog {
     fn pair(&self, cx: &App) -> SyncPair {
         let text = |e: &Entity<TextInput>| e.read(cx).text().trim().to_owned();
         SyncPair {
-            id: self.id.clone(),
+            id: self.id,
             name: text(&self.name),
             local: text(&self.local),
             remote: text(&self.remote),

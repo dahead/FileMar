@@ -9,7 +9,7 @@ use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
 use crate::network::NetworkMonitor;
 use filemar_core::cloud::SyncRun;
-use filemar_core::cloud::{RsyncPathFlavor, SyncPair};
+use filemar_core::cloud::{RsyncPathFlavor, SyncPair, SyncPairId};
 use filemar_core::session::WindowId;
 use futures::StreamExt as _;
 use futures::channel::mpsc::UnboundedSender;
@@ -35,7 +35,7 @@ struct State {
     rsync: Option<Rsync>,
     /// A look for the program is under way for this setting.
     looking: Option<String>,
-    running: Vec<String>,
+    running: Vec<SyncPairId>,
 }
 
 /// What the UI thread and the threads that look for rsync or run a pair share.
@@ -59,17 +59,17 @@ impl SyncState {
     }
 
     /// A run ended (called by the job on its thread): the pair no longer runs, its run goes to `done`.
-    fn finished(&self, pair: &str, run: SyncRun, done: &UnboundedSender<(String, SyncRun)>) {
-        self.lock().running.retain(|p| p != pair);
+    fn finished(&self, pair: SyncPairId, run: SyncRun, done: &UnboundedSender<(SyncPairId, SyncRun)>) {
+        self.lock().running.retain(|p| *p != pair);
         self.changed(None);
-        let _ = done.unbounded_send((pair.to_owned(), run));
+        let _ = done.unbounded_send((pair, run));
     }
 }
 
 /// The process's rsync state and the sender of finished runs (to the task that keeps them in the session).
 struct Syncs {
     shared: Arc<SyncState>,
-    done: UnboundedSender<(String, SyncRun)>,
+    done: UnboundedSender<(SyncPairId, SyncRun)>,
 }
 
 impl Global for Syncs {}
@@ -77,7 +77,7 @@ impl Global for Syncs {}
 /// The global, made the first time with the task that keeps finished runs in the session.
 fn syncs(cx: &mut App) -> &Syncs {
     if !cx.has_global::<Syncs>() {
-        let (done, mut rx) = futures::channel::mpsc::unbounded::<(String, SyncRun)>();
+        let (done, mut rx) = futures::channel::mpsc::unbounded::<(SyncPairId, SyncRun)>();
         let shared = Arc::new(SyncState::default());
         let state = shared.clone();
         cx.spawn(async move |cx| {
@@ -156,12 +156,12 @@ fn find(setting: &str) -> Rsync {
 }
 
 /// The pairs running now (none before anything happened).
-pub(crate) fn running(cx: &App) -> Vec<String> {
+pub(crate) fn running(cx: &App) -> Vec<SyncPairId> {
     cx.try_global::<Syncs>().map(|s| s.shared.lock().running.clone()).unwrap_or_default()
 }
 
-pub(crate) fn is_running(pair: &str, cx: &App) -> bool {
-    cx.try_global::<Syncs>().is_some_and(|s| s.shared.lock().running.iter().any(|p| p == pair))
+pub(crate) fn is_running(pair: SyncPairId, cx: &App) -> bool {
+    cx.try_global::<Syncs>().is_some_and(|s| s.shared.lock().running.contains(&pair))
 }
 
 /// Starts a run of `pair` in the operations panel (nothing when it already runs or rsync is missing).
@@ -182,13 +182,13 @@ pub(crate) fn start(pair: &SyncPair, origin: &WindowId, cx: &mut App) -> Result<
         if s.running.contains(&pair.id) {
             return Ok(());
         }
-        s.running.push(pair.id.clone());
+        s.running.push(pair.id);
     }
     state.changed(None);
     let (run_pair, flavor) = (pair.clone(), rsync.flavor);
     let run = crate::ops::JobBody::new(move |c, p| {
         let (result, run) = job::run(&program, &run_pair, flavor, c, p);
-        state.finished(&run_pair.id, run, &done);
+        state.finished(run_pair.id, run, &done);
         result
     });
     let spec = crate::ops::JobSpec::Rsync { pair: pair.clone(), run };

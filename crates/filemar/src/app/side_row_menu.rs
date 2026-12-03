@@ -211,7 +211,7 @@ pub(super) fn row_menu(pane: &NavPane, row: &Row, read: WinRead<'_>, cx: &mut Co
         if let Some(state) = &tag.pair {
             let sync = Command::get(Cmd::SyncNow).text();
             let can = !state.busy && super::sync::rsync_found(cx);
-            let action = SideAction::SyncPair(state.id.clone());
+            let action = SideAction::SyncPair(state.id);
             let root = m.root.clone();
             m.push(
                 6,
@@ -222,8 +222,8 @@ pub(super) fn row_menu(pane: &NavPane, row: &Row, read: WinRead<'_>, cx: &mut Co
                 })
                 .enabled(can),
             );
-            m.action(6, t("cloud.edit_pair"), SideAction::EditPair(state.id.clone()));
-            m.action(6, t("cloud.remove_pair"), SideAction::RemovePair(state.id.clone()));
+            m.action(6, t("cloud.edit_pair"), SideAction::EditPair(state.id));
+            m.action(6, t("cloud.remove_pair"), SideAction::RemovePair(state.id));
         }
         m.action(6, t("cloud.hide_in_pane"), SideAction::HideCloud(tag.id.clone()));
     }

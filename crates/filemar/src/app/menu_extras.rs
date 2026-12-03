@@ -30,7 +30,7 @@ pub(super) fn extras(menu: Menu, states: &CommandStates<'_>, cx: &mut Context<Ro
 pub(super) fn new_shell_submenu(target: ShellTarget, entity: &Entity<Root>, cx: &App) -> Option<MenuEntry> {
     let settings = SettingsStore::read(cx);
     let shells = Discovery::get(cx).shell_list(&settings.terminal.custom_shells).filter(|s| !s.is_empty())?;
-    let default = filemar_core::launch::find_shell(&shells, &settings.terminal.default_shell).map(|s| s.id.clone());
+    let default = filemar_core::launch::find_shell(&shells, settings.terminal.default_shell.as_ref());
     let command = Command::get(match target {
         ShellTarget::Pane => Cmd::NewShell,
         ShellTarget::Tab => Cmd::NewShellTab,
@@ -44,7 +44,7 @@ pub(super) fn new_shell_submenu(target: ShellTarget, entity: &Entity<Root>, cx: 
         })
     };
     let mut entries = Vec::with_capacity(shells.len() + 1);
-    let first = default.as_deref().and_then(|d| shells.iter().find(|s| s.id == d)).unwrap_or(&shells[0]);
+    let first = default.unwrap_or(&shells[0]);
     entries.push(entry(first).shortcut(crate::commands::keymap::shortcut_label(command.id, cx)));
     let others: Vec<MenuEntry> = shells.iter().filter(|s| s.id != first.id).map(entry).collect();
     if !others.is_empty() {
@@ -60,17 +60,17 @@ fn default_shell_menu(cx: &App) -> Vec<MenuEntry> {
     let Some(shells) = Discovery::get(cx).shell_list(&settings.terminal.custom_shells).filter(|s| !s.is_empty()) else {
         return Vec::new();
     };
-    let default = filemar_core::launch::find_shell(&shells, &settings.terminal.default_shell).map(|s| s.id.clone());
+    let default = filemar_core::launch::find_shell(&shells, settings.terminal.default_shell.as_ref()).map(|s| &s.id);
     let entries = shells
         .iter()
         .map(|shell| {
             let id = shell.id.clone();
             MenuEntry::item(shell.name.clone(), move |_, cx| {
                 SettingsStore::change(cx, |s| {
-                    s.terminal.default_shell = id.clone();
+                    s.terminal.default_shell = Some(id.clone());
                 });
             })
-            .checked(default.as_deref() == Some(shell.id.as_str()))
+            .checked(default == Some(&shell.id))
         })
         .collect();
     vec![MenuEntry::Separator, MenuEntry::submenu(t("common.default_shell"), entries)]

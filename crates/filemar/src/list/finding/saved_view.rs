@@ -58,7 +58,7 @@ impl FileList {
         let Some(shown) = self.shown_saved_search() else { return };
         let list = &SettingsStore::read(cx).search.saved_searches;
         // A deleted search's results stay until the view is shown again.
-        let Some(now) = search::saved_by_id(list, &shown.id).filter(|now| *now != shown) else { return };
+        let Some(now) = search::saved_by_id(list, shown.id).filter(|now| *now != shown) else { return };
         let (renamed, changed) = (now.name != shown.name, !now.same_criteria(shown));
         let now = now.clone();
         if renamed {

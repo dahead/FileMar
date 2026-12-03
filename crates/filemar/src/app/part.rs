@@ -14,7 +14,6 @@ use super::nav_pane;
 use super::nav_pane::NavPane;
 use super::tool_cycle;
 use super::toolbar::Cycle;
-use super::window_link::WindowLink;
 use super::workspace::Workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
@@ -60,7 +59,7 @@ macro_rules! part_at {
         $(#[$doc])*
         pub(super) fn $name(root: &mut $crate::app::Root) -> (&mut $part, $crate::app::part::WinRead<'_>) {
             let facts = root.facts();
-            let read = $crate::app::part::WinRead::of(&root.workspace, &root.link, root.panes.pane(), facts);
+            let read = $crate::app::part::WinRead::of(&root.workspace, &root.id, root.panes.pane(), facts);
             (&mut root.$($field).+, read)
         }
     };
@@ -74,8 +73,8 @@ impl<'a> WinRead<'a> {
     }
 
     /// What a part reads from the window's other parts (the fields its accessor does not lend out).
-    pub(super) fn of(workspace: &'a Workspace, link: &'a WindowLink, pane: &'a NavPane, facts: WinFacts) -> Self {
-        Self::new(Some(&workspace.tabs), link.id(), pane.pane_target(), facts)
+    pub(super) fn of(workspace: &'a Workspace, id: &'a WindowId, pane: &'a NavPane, facts: WinFacts) -> Self {
+        Self::new(Some(&workspace.tabs), id, pane.pane_target(), facts)
     }
 
     /// The window's geometry and the navigation pane's width.
@@ -265,7 +264,7 @@ impl Root {
     /// What a part may read of the window, for the window's own reads (a part's accessor builds it from the fields
     /// it does not lend out).
     pub(super) fn win_read(&self) -> WinRead<'_> {
-        WinRead::of(&self.workspace, &self.link, self.panes.pane(), self.facts())
+        WinRead::of(&self.workspace, &self.id, self.panes.pane(), self.facts())
     }
 
     /// What every read of the window holds besides the borrowed parts; taken before an accessor lends a part out.

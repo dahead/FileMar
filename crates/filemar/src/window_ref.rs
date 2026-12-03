@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(into = "String", from = "String")]
+#[serde(into = "String", try_from = "String")]
 pub(crate) struct WindowRef {
     /// The process that has the window; `None`: this process.
     pid: Option<u32>,
@@ -62,12 +62,14 @@ impl From<WindowRef> for String {
     }
 }
 
-impl From<String> for WindowRef {
+impl TryFrom<String> for WindowRef {
+    type Error = filemar_fs::ids::NotAnId;
+
     /// Text without a process id (or with one that is no number) names a window of this process.
-    fn from(text: String) -> Self {
-        match text.split_once('/').and_then(|(pid, id)| Some((pid.parse().ok()?, id))) {
-            Some((pid, id)) => Self::peer(pid, WindowId::from(id.to_owned())),
-            None => Self::own(WindowId::from(text)),
-        }
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        Ok(match text.split_once('/').and_then(|(pid, id)| Some((pid.parse().ok()?, id))) {
+            Some((pid, id)) => Self::peer(pid, id.parse()?),
+            None => Self::own(text.parse()?),
+        })
     }
 }

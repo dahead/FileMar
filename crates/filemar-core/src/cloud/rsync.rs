@@ -15,12 +15,17 @@ pub enum Direction {
     Download,
 }
 
+filemar_fs::uid_type!(
+    /// An rsync pair's id: stays the same when the pair is edited (its entry in the navigation pane, its last run).
+    pub SyncPairId
+);
+
 /// One rsync sync pair (`Settings.cloud.rsync.pairs`).
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SyncPair {
-    /// Stable id (`ids::new_id`), used in [`super::CloudId::rsync`].
-    pub id: String,
+    /// A pair read without one gets a new id.
+    pub id: SyncPairId,
     pub name: String,
     /// The local folder.
     pub local: String,
@@ -31,6 +36,21 @@ pub struct SyncPair {
     pub delete: bool,
     /// `--exclude` patterns, one per entry.
     pub excludes: Vec<String>,
+}
+
+impl Default for SyncPair {
+    /// A new pair (with a new id) with nothing set.
+    fn default() -> Self {
+        Self {
+            id: SyncPairId::new(),
+            name: String::new(),
+            local: String::new(),
+            remote: String::new(),
+            direction: Direction::Upload,
+            delete: false,
+            excludes: Vec::new(),
+        }
+    }
 }
 
 /// The last run of a pair (session state, `Session.sync_runs`).

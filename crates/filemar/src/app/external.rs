@@ -31,7 +31,7 @@ impl Transfers {
                     None => {}
                     Some(Ok(paths)) => {
                         let paths = paths.into_iter().map(PathBuf::from).collect();
-                        ops::start(OpKind::Copy, paths, Some(target), root.link.id(), cx);
+                        ops::start(OpKind::Copy, paths, Some(target), &root.id, cx);
                     }
                     Some(Err(e)) => root.show_message(tf!("common.cannot_extract_archive", e), true, cx),
                 });

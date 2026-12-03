@@ -10,7 +10,7 @@ use crate::app_state::session_store::SessionStore;
 use crate::dialogs::tab_sessions::{OpenMode, SessionAction, TabSessions};
 use crate::window_list::{self, TabBundle};
 use filemar_core::session::GroupId;
-use filemar_core::session::SavedTabSession;
+use filemar_core::session::{SavedTabSession, TabSessionId};
 use filemar_fs::time::Timestamp;
 use gpui::{AppContext as _, WeakEntity};
 
@@ -100,7 +100,7 @@ impl Workspace {
                         let old: Vec<u64> = self.tabs.strip().tabs().iter().map(|t| t.id()).collect();
                         let end = self.tabs.strip().tabs().len();
                         // The window's groups go with its tabs (groups without tabs too).
-                        let keep: Vec<GroupId> = bundle.groups.iter().map(|g| g.id.clone()).collect();
+                        let keep: Vec<GroupId> = bundle.groups.iter().map(|g| g.id).collect();
                         let ids = self.tabs.insert_bundle(bundle, end);
                         self.shells().restore_terminals(Some(&ids), wcx);
                         self.tabs.close_many(&old);
@@ -132,6 +132,13 @@ impl Workspace {
     fn saved_tabs(&self, name: String, cx: &gpui::App) -> SavedTabSession {
         let bundle = super::workspace::live_bundle(&self.tabs, cx);
         let saved = Some(Timestamp::now());
-        SavedTabSession { name, tabs: bundle.tabs, groups: bundle.groups, active_tab: bundle.active, saved }
+        SavedTabSession {
+            id: TabSessionId::new(),
+            name,
+            tabs: bundle.tabs,
+            groups: bundle.groups,
+            active_tab: bundle.active,
+            saved,
+        }
     }
 }

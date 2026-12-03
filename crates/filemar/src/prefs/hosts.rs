@@ -3,6 +3,7 @@
 //! pair dialogs.
 
 use crate::window_ref::WindowRef;
+use filemar_core::cloud::SyncPairId;
 use filemar_core::update::Release;
 use gpui::{App, Window};
 use std::rc::Rc;
@@ -92,9 +93,9 @@ pub(crate) trait SavedSearchHost {
 /// What the window does for the rsync part of the settings.
 pub(crate) trait SyncHost {
     /// The pair dialog for the pair `id`, or a new pair.
-    fn edit(&self, id: Option<String>, window: &mut Window, cx: &mut App);
+    fn edit(&self, id: Option<SyncPairId>, window: &mut Window, cx: &mut App);
     /// Asks, then removes the pair `id`.
-    fn remove(&self, id: String, window: &mut Window, cx: &mut App);
+    fn remove(&self, id: SyncPairId, window: &mut Window, cx: &mut App);
 }
 
 /// The settings window's hosts: the tab groups and the update always, the rest once the window set them.

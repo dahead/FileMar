@@ -35,7 +35,7 @@ pub(crate) fn sync_roots() -> Vec<CloudFolder> {
             .unwrap_or_else(|| path.file_name().map_or_else(|| id.clone(), |n| n.to_string_lossy().into_owned()));
         result.push(CloudFolder {
             provider,
-            id: CloudId::new("syncroot", &id),
+            id: CloudId::SyncRoot(id),
             account: name.clone(),
             name,
             path,
@@ -81,7 +81,7 @@ pub(crate) fn google_drive() -> Vec<CloudFolder> {
         if ok.is_ok() && from_wide_string(&label) == "Google Drive" {
             result.push(CloudFolder {
                 provider: CloudProvider::GoogleDrive,
-                id: CloudId::new("googledrive", &letter.to_string()),
+                id: CloudId::Account { provider: CloudProvider::GoogleDrive, account: letter.to_string() },
                 account: "Google Drive".into(),
                 name: format!("Google Drive ({letter}:)"),
                 path: PathBuf::from(format!("{letter}:\\")),

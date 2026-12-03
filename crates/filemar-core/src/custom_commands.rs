@@ -21,9 +21,16 @@ pub enum CommandTarget {
     Folders,
 }
 
+filemar_fs::serial_type!(
+    /// A custom command while the app runs (not stored: made when the settings are read).
+    pub CustomCommandId
+);
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CustomCommand {
+    #[serde(skip, default = "CustomCommandId::new")]
+    pub id: CustomCommandId,
     pub name: String,
     /// A full path, a program on the `PATH`, or a document / URL to open.
     pub program: String,
@@ -42,8 +49,10 @@ pub struct CustomCommand {
 }
 
 impl Default for CustomCommand {
+    /// A new command (with a new id) for the selected items.
     fn default() -> Self {
         Self {
+            id: CustomCommandId::new(),
             name: String::new(),
             program: String::new(),
             arguments: "{paths}".into(),

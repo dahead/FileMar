@@ -68,7 +68,7 @@ impl Tab {
     ) -> Self {
         Self {
             // Unique in the process, so animations keyed by id survive moving tabs between windows.
-            id: filemar_fs::ids::next_number(),
+            id: filemar_fs::ids::next_number::<filemar_fs::ids::Serial>().get(),
             place: crate::archive::place(path),
             history,
             group,

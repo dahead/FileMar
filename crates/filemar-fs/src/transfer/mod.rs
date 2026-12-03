@@ -14,6 +14,6 @@ pub use file_ops::{
     channel_handler, into_itself, links_job, move_as, run, same_content,
 };
 pub use job_queue::{
-    DriveKey, JobKind, QueueEntry, QueueState, Verdict, drive_key, drives as queue_drives, plan as plan_queue,
+    DriveKey, JobId, JobKind, QueueEntry, QueueState, Verdict, drive_key, drives as queue_drives, plan as plan_queue,
     small_totals,
 };

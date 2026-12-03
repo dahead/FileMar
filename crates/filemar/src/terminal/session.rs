@@ -7,6 +7,7 @@ use super::io::Wake;
 use super::shell::Shell;
 use super::view::{Drag, Press, TermView};
 use crate::widgets::drag;
+use filemar_core::launch::ShellId;
 use filemar_fs::path::LocalPath;
 use gpui::{
     AnyElement, App, AppContext as _, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, KeyDownEvent,
@@ -33,7 +34,7 @@ pub(crate) struct TermSession {
 impl EventEmitter<TermEvent> for TermSession {}
 
 impl TermSession {
-    fn new(shell_id: &str, dir: LocalPath, cx: &mut Context<Self>) -> TermSession {
+    fn new(shell_id: Option<ShellId>, dir: LocalPath, cx: &mut Context<Self>) -> TermSession {
         use futures::StreamExt as _;
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
         let wake: Wake = Arc::new(move || {
@@ -49,7 +50,7 @@ impl TermSession {
             }
         });
         TermSession {
-            id: filemar_fs::ids::next_number(),
+            id: filemar_fs::ids::next_number::<filemar_fs::ids::Serial>().get(),
             shell: Shell::new(shell_id, dir, wake),
             view: TermView::default(),
             focus: cx.focus_handle(),
@@ -58,8 +59,8 @@ impl TermSession {
         }
     }
 
-    /// A new session entity for `shell_id` (empty: the default shell) in `dir`.
-    pub(crate) fn create(shell_id: &str, dir: LocalPath, cx: &mut App) -> Entity<TermSession> {
+    /// A new session entity for `shell_id` (`None`: the default shell) in `dir`.
+    pub(crate) fn create(shell_id: Option<ShellId>, dir: LocalPath, cx: &mut App) -> Entity<TermSession> {
         cx.new(|cx| TermSession::new(shell_id, dir, cx))
     }
 

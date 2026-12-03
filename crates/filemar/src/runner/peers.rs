@@ -217,7 +217,7 @@ fn work(dir: PathBuf, rx: Receiver<Job>, sink: PeerSink) {
                             // Two processes may show windows of the same saved session: the process id keeps ids apart.
                             all.extend(windows.into_iter().map(|w| PeerWindow {
                                 pid,
-                                id: WindowRef::peer(pid, w.id.id().clone()),
+                                id: WindowRef::peer(pid, *w.id.id()),
                                 ..w
                             }));
                         }

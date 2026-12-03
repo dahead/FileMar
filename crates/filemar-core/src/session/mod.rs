@@ -24,8 +24,8 @@ pub struct Session {
     pub recent_folders: RecentPlaces,
     /// Files opened from filemar, newest first.
     pub recent_files: RecentPlaces,
-    /// The last run of each rsync pair, by pair id.
-    pub sync_runs: std::collections::BTreeMap<String, crate::cloud::SyncRun>,
+    /// The last run of each rsync pair.
+    pub sync_runs: std::collections::BTreeMap<crate::cloud::SyncPairId, crate::cloud::SyncRun>,
     /// Files and folders collected on the shelf (one for all windows).
     pub shelf: crate::shelf::Shelf,
 }
@@ -33,7 +33,9 @@ pub struct Session {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct WindowSession {
-    pub id: WindowId,
+    /// `None` for a window not opened yet (it gets an id when it opens).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<WindowId>,
     pub tabs: Vec<TabState>,
     pub groups: Vec<TabGroup>,
     pub active_tab: usize,
@@ -116,8 +118,9 @@ impl Default for TabState {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TerminalState {
-    /// Shell id as detected by the platform layer.
-    pub shell: String,
+    /// `None`: the default shell; stored as `""`.
+    #[serde(with = "crate::launch::shell_choice")]
+    pub shell: Option<crate::launch::ShellId>,
     pub directory: String,
 }
 
@@ -133,9 +136,16 @@ pub struct TabGroup {
     pub at: Option<usize>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+filemar_fs::serial_type!(
+    /// A saved tab session while the app runs (not stored: made when the session file is read).
+    pub TabSessionId
+);
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SavedTabSession {
+    #[serde(skip, default = "TabSessionId::new")]
+    pub id: TabSessionId,
     pub name: String,
     pub tabs: Vec<TabState>,
     pub groups: Vec<TabGroup>,
@@ -143,6 +153,20 @@ pub struct SavedTabSession {
     /// When the tabs were saved; unknown when the file does not say.
     #[serde(with = "time::zero_unknown")]
     pub saved: Option<Timestamp>,
+}
+
+impl Default for SavedTabSession {
+    /// No tabs, with a new id.
+    fn default() -> Self {
+        Self {
+            id: TabSessionId::new(),
+            name: String::new(),
+            tabs: Vec::new(),
+            groups: Vec::new(),
+            active_tab: 0,
+            saved: None,
+        }
+    }
 }
 
 impl Session {
@@ -169,11 +193,15 @@ impl Session {
         self.closed_windows.drain(..excess);
     }
 
-    /// Saves tabs under `name`; an existing session with the same name (case-insensitive) is replaced.
-    pub fn save_tab_session(&mut self, session: SavedTabSession) {
+    /// Saves tabs under `name`; an existing session with the same name (case-insensitive) is replaced and keeps its
+    /// id.
+    pub fn save_tab_session(&mut self, mut session: SavedTabSession) {
         let key = session.name.to_lowercase();
         match self.tab_sessions.iter_mut().find(|s| s.name.to_lowercase() == key) {
-            Some(existing) => *existing = session,
+            Some(existing) => {
+                session.id = existing.id;
+                *existing = session;
+            }
             None => self.tab_sessions.push(session),
         }
     }
@@ -188,7 +216,7 @@ impl SavedTabSession {
             .iter_mut()
             .map(|g| {
                 let fresh = GroupId::new();
-                (std::mem::replace(&mut g.id, fresh.clone()), fresh)
+                (std::mem::replace(&mut g.id, fresh), fresh)
             })
             .collect();
         let tabs: Vec<TabState> = self
@@ -197,7 +225,7 @@ impl SavedTabSession {
             .filter(|t| !t.path.trim().is_empty())
             .map(|t| {
                 let mut t = t.clone();
-                t.group_id = t.group_id.and_then(|old| ids.iter().find(|(o, _)| *o == old).map(|(_, n)| n.clone()));
+                t.group_id = t.group_id.and_then(|old| ids.iter().find(|(o, _)| *o == old).map(|&(_, n)| n));
                 t
             })
             .collect();

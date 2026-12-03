@@ -46,13 +46,13 @@ impl DropHost for WindowDrops {
     fn link(&self, drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App) {
         let Some(root) = window.root::<Root>().flatten() else { return };
         let paths = drag.paths().to_vec();
-        let origin = root.read(cx).link.id().to_owned();
+        let origin = root.read(cx).id;
         super::clipboard::make_links(paths, folder, &origin, cx);
     }
 
     fn transfer(&self, kind: OpKind, drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App) {
         let Some(root) = window.root::<Root>().flatten() else { return };
-        let origin = root.read(cx).link.id().to_owned();
+        let origin = root.read(cx).id;
         let Some(prepared) = drag.prepared().cloned() else {
             crate::ops::start(kind, drag.paths().to_vec(), Some(folder), &origin, cx);
             return;

@@ -8,7 +8,7 @@ use crate::dialogs::DialogMode;
 use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
-use filemar_fs::search::{self, Modified, SavedSearch, SizeLimit, SizeUnit};
+use filemar_fs::search::{self, Modified, SavedSearch, SavedSearchId, SizeLimit, SizeUnit};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, PathPromptOptions, Window};
@@ -24,7 +24,7 @@ pub(crate) enum SavedSearchEvent {
 
 pub(crate) struct SavedSearchDialog {
     /// The search being edited (its id stays), or a new one's id.
-    id: String,
+    id: SavedSearchId,
     mode: DialogMode,
     /// The other saved searches (names are not taken twice; the suggested name avoids theirs).
     others: Vec<SavedSearch>,
@@ -87,7 +87,7 @@ impl SavedSearchDialog {
         let from = field(from, "2026-01-31", window, cx);
         let to = field(to, "2026-12-31", window, cx);
         let mut this = Self {
-            id: if search.id.is_empty() { filemar_fs::ids::new_id() } else { search.id.clone() },
+            id: search.id,
             mode,
             others,
             inputs: Inputs { name, folder, name_pattern, extensions, content, min_size, max_size, count, from, to },
@@ -138,7 +138,7 @@ impl SavedSearchDialog {
     /// The name a search without a name of its own gets (the name field's placeholder).
     pub(super) fn suggested_name(&self, cx: &App) -> String {
         let folder = self.inputs.folder.read(cx).text();
-        search::suggest_saved_name(&self.others, folder, &self.id, t("saved_search.default_name"))
+        search::suggest_saved_name(&self.others, folder, self.id, t("saved_search.default_name"))
     }
 
     /// Looks the typed folder up on a worker (it may be on a slow drive) unless that text was looked up already.
@@ -188,7 +188,7 @@ impl SavedSearchDialog {
             DateMode::Between => Modified::Between { from: text(&inputs.from), to: text(&inputs.to) },
         };
         SavedSearch {
-            id: self.id.clone(),
+            id: self.id,
             name,
             folder: text(&inputs.folder),
             subfolders: choices.subfolders,
@@ -206,7 +206,7 @@ impl SavedSearchDialog {
     /// Why the name field's text cannot be taken (a message id), shown beside the field.
     pub(super) fn name_problem(&self, cx: &App) -> Option<&'static str> {
         let name = self.inputs.name.read(cx).text().trim();
-        (!name.is_empty() && search::saved_name_taken(&self.others, name, &self.id))
+        (!name.is_empty() && search::saved_name_taken(&self.others, name, self.id))
             .then_some(tr_mark!("saved_search.name_taken"))
     }
 

@@ -99,11 +99,13 @@ pub(crate) use remote_edit::ask_upload;
 
 use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
-use filemar_core::session::WindowSession;
+use filemar_core::session::{WindowId, WindowSession};
 use gpui::{BorrowAppContext as _, Context, FocusHandle, Focusable as _, Window};
 
 pub(crate) struct Root {
-    /// The window's session id and its subscriptions to the window.
+    /// The window's session id (other windows and processes name it by that).
+    id: WindowId,
+    /// The window's subscriptions to the window and its place in the process.
     link: window_link::WindowLink,
     /// The tabs with their lists and shells, the splitter, the lists' subscriptions.
     workspace: workspace::Workspace,
@@ -141,7 +143,8 @@ impl Root {
             ..Default::default()
         };
         let mut root = Root {
-            link: window_link::WindowLink::new(session.id),
+            id: session.id.unwrap_or_else(WindowId::new),
+            link: window_link::WindowLink::new(),
             workspace: workspace::Workspace::new(crate::tabs::session::tabs_from_bundle(bundle)),
             focus: cx.focus_handle(),
             bars: bars::Bars::new(frame),
@@ -177,7 +180,7 @@ impl Root {
         self.bars.close_all();
         self.dialogs.clear();
         self.link.set_closed(None);
-        let id = self.link.id().to_owned();
+        let id = self.id;
         cx.update_global::<crate::ops::Operations, _>(|ops, _| ops.window_closed(&id));
     }
 

@@ -7,36 +7,76 @@ use filemar_fs::path::PathCase;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+filemar_fs::serial_type!(
+    /// A favorite while the app runs (not stored: made when the settings are read).
+    pub FavoriteId
+);
+
 /// One favorite: a folder is stored as its path, a file as `{ file = "path" }`, so the navigation pane knows the
 /// kind without asking the file system.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "Target", into = "Target")]
+pub struct Favorite {
+    id: FavoriteId,
+    target: Target,
+}
+
+/// What a favorite points to, in its stored form.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
-pub enum Favorite {
+enum Target {
     Folder(String),
     File { file: String },
+}
+
+impl Target {
+    fn new(path: &str, kind: ItemKind) -> Target {
+        if kind.is_folder() { Target::Folder(path.to_owned()) } else { Target::File { file: path.to_owned() } }
+    }
+}
+
+impl From<Target> for Favorite {
+    fn from(target: Target) -> Favorite {
+        Favorite { id: FavoriteId::new(), target }
+    }
+}
+
+impl From<Favorite> for Target {
+    fn from(favorite: Favorite) -> Target {
+        favorite.target
+    }
 }
 
 impl Favorite {
     /// The favorite for an item of kind `kind` at `path`: a folder or a link to one is a folder, the rest a file.
     pub fn new(path: &str, kind: ItemKind) -> Self {
-        if kind.is_folder() { Favorite::Folder(path.to_owned()) } else { Favorite::File { file: path.to_owned() } }
+        Target::new(path, kind).into()
+    }
+
+    pub fn id(&self) -> FavoriteId {
+        self.id
     }
 
     pub fn kind(&self) -> ItemKind {
-        match self {
-            Favorite::Folder(_) => ItemKind::Folder,
-            Favorite::File { .. } => ItemKind::File,
+        match self.target {
+            Target::Folder(_) => ItemKind::Folder,
+            Target::File { .. } => ItemKind::File,
         }
     }
 
     pub fn path(&self) -> &str {
-        match self {
-            Favorite::Folder(path) | Favorite::File { file: path } => path,
+        match &self.target {
+            Target::Folder(path) | Target::File { file: path } => path,
         }
     }
 
     pub fn is_file(&self) -> bool {
-        matches!(self, Favorite::File { .. })
+        matches!(self.target, Target::File { .. })
+    }
+
+    /// The same favorite (same id and kind) at `path`.
+    fn moved_to(&mut self, path: &str) {
+        self.target = Target::new(path, self.kind());
     }
 }
 
@@ -106,7 +146,7 @@ pub fn follow_move(favorites: &mut [Favorite], hidden: &mut [String], from: &Pat
     let mut changed = false;
     for favorite in favorites.iter_mut() {
         if let Some(new) = moved(favorite.path()) {
-            *favorite = Favorite::new(&new.to_string_lossy(), favorite.kind());
+            favorite.moved_to(&new.to_string_lossy());
             changed = true;
         }
     }

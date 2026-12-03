@@ -7,7 +7,7 @@
 use super::util::wide;
 use crate::pty::{PtyControl, PtySize, SpawnedPty};
 use crate::windows::util::WinIo;
-use filemar_core::launch::{ShellFamily, ShellInfo};
+use filemar_core::launch::{ShellFamily, ShellId, ShellInfo};
 use std::fs::File;
 use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle};
@@ -37,7 +37,7 @@ pub(super) fn shells() -> Vec<ShellInfo> {
     let system = env_path("SystemRoot", r"C:\Windows").join("System32");
     let programs = env_path("ProgramFiles", r"C:\Program Files");
     let shell = |id: &str, name: &str, program: PathBuf, args: &[&str], family| ShellInfo {
-        id: id.into(),
+        id: ShellId::Detected(id.into()),
         name: name.into(),
         program,
         args: args.iter().map(|a| (*a).to_owned()).collect(),

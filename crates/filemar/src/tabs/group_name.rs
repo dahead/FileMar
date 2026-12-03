@@ -58,7 +58,7 @@ impl GroupName {
 
     fn done(&mut self, cx: &mut Context<Self>) {
         let name = self.input.read(cx).text().trim().to_owned();
-        cx.emit(GroupNameEvent::Done { group: self.group.clone(), name, color: self.color });
+        cx.emit(GroupNameEvent::Done { group: self.group, name, color: self.color });
     }
 
     fn swatches(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
