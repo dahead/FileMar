@@ -7,7 +7,7 @@
 
 use super::listings::{self, CompareMode, CompareOptions};
 use crate::control::{Cancelled, Control};
-use crate::listing::{DirReader, Volumes};
+use crate::listing::{Attrs, DirReader, Volumes};
 use crate::listing::{ItemIx, ItemVec, Listing};
 use crate::path::PathCase;
 use crate::time::Timestamp;
@@ -56,7 +56,7 @@ impl<'a> TreeCompare<'a> {
 
     /// Whether the folders `a` and `b` (their entries' attributes `attrs`) are entered: neither is a link (unless
     /// the platform enters it, a cloud folder) or another file system.
-    pub fn enters(&self, a: &Path, b: &Path, attrs: (u32, u32)) -> bool {
+    pub fn enters(&self, a: &Path, b: &Path, attrs: (Attrs, Attrs)) -> bool {
         self.volumes.0.enters(self.reader, a, attrs.0) && self.volumes.1.enters(self.reader, b, attrs.1)
     }
 
@@ -128,7 +128,7 @@ impl<'a> TreeCompare<'a> {
             }
             if x.is_dir() {
                 let (pa, pb) = (a.join(la.os_name(i)), b.join(lb.os_name(j)));
-                if self.enters(&pa, &pb, (x.attrs, y.attrs)) {
+                if self.enters(&pa, &pb, (x.attrs(), y.attrs())) {
                     levels.push((pa, pb, format!("{key}/{name}")));
                 }
                 continue;

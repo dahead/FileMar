@@ -6,7 +6,7 @@ use crate::common::{Env, other, timed_out};
 use crate::runtime;
 use crate::sftp_auth::{self, Client, Target};
 use filemar_fs::control::{Cancelled, Control};
-use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ItemMeta};
+use filemar_fs::listing::{Attrs, ItemKind, ItemMeta};
 use filemar_fs::server::{RemoteFs, RemoteMeta, RemoteWriter, Server};
 use filemar_fs::time::Timestamp;
 use russh::client::Handle;
@@ -79,18 +79,10 @@ fn sftp_error(e: SftpError) -> io::Error {
 }
 
 fn item_meta(name: &str, m: &Metadata) -> ItemMeta {
-    let mut attrs = 0;
-    if m.is_dir() {
-        attrs |= ATTR_DIRECTORY;
-    }
-    if m.is_symlink() {
-        attrs |= ATTR_LINK;
-    }
-    if name.starts_with('.') {
-        attrs |= ATTR_HIDDEN;
-    }
+    let target = if m.is_dir() { ItemKind::Folder } else { ItemKind::File };
     ItemMeta {
-        attrs,
+        kind: if m.is_symlink() { ItemKind::link_to(target) } else { target },
+        attrs: Attrs::NONE.with_unix_name(name.as_bytes()),
         size: if m.is_dir() { 0 } else { m.size.unwrap_or(0) },
         modified: m.mtime.and_then(|t| Timestamp::from_unix(t.into())),
         accessed: m.atime.and_then(|t| Timestamp::from_unix(t.into())),
@@ -114,11 +106,12 @@ impl RemoteFs for SftpFs {
                 continue;
             }
             let mut meta = item_meta(&name, &entry.metadata());
-            if meta.attrs & ATTR_LINK != 0 {
+            if meta.kind.is_link() {
                 // A link to a folder opens like a folder.
                 let path = if dir.ends_with('/') { format!("{dir}{name}") } else { format!("{dir}/{name}") };
                 if let Ok(target) = runtime::block_on(self.session.metadata(path)) {
-                    meta = ItemMeta { attrs: item_meta(&name, &target).attrs | ATTR_LINK, ..item_meta(&name, &target) };
+                    let target = item_meta(&name, &target);
+                    meta = ItemMeta { kind: ItemKind::link_to(target.kind), ..target };
                 }
             }
             visit(&name, meta);
@@ -127,15 +120,15 @@ impl RemoteFs for SftpFs {
     }
 
     fn stat(&self, path: &str) -> io::Result<RemoteMeta> {
-        // A link keeps ATTR_LINK, as in `list`: a link to a folder is never walked into (deleting it must not empty
-        // its target). A broken link describes itself.
+        // A link stays a link, as in `list`: a link to a folder is never walked into (deleting it must not empty its
+        // target). A broken link describes itself.
         let link = runtime::block_on(self.session.symlink_metadata(path)).map_err(sftp_error)?;
         let is_link = link.is_symlink();
         let m = if is_link { runtime::block_on(self.session.metadata(path)).unwrap_or(link) } else { link };
         let name = path.rsplit('/').next().unwrap_or_default();
         let mut meta = item_meta(name, &m);
         if is_link {
-            meta.attrs |= ATTR_LINK;
+            meta.kind = ItemKind::link_to(meta.kind);
         }
         Ok(RemoteMeta {
             meta,

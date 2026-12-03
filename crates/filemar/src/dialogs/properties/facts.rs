@@ -5,7 +5,7 @@ use super::dialog::Properties;
 use super::page::Page;
 use super::rows::{dates, row, size_text, space_rows, tag_line};
 use crate::widgets::selectable::{self, Selectable};
-use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE};
+use filemar_fs::listing::Attr;
 use filemar_fs::usage::FolderSize;
 use filemar_i18n::{t, tr_mark};
 use filemar_ui_base::format;
@@ -28,7 +28,7 @@ pub(super) fn summary(dialog: &Properties, p: &Palette, cx: &App) -> Div {
     };
     let mut counted = FolderSize::default();
     for meta in metas.iter().flatten() {
-        if meta.attrs & ATTR_DIRECTORY != 0 {
+        if meta.kind.is_folder() {
             counted.folders += 1;
         } else {
             counted.files += 1;
@@ -62,7 +62,7 @@ pub(super) fn item(dialog: &Properties, index: usize, p: &Palette, cx: &App) -> 
     let Some(meta) = items.meta(index) else {
         return grid.child(row(t("common.size"), "…", p));
     };
-    let dir = meta.attrs & ATTR_DIRECTORY != 0;
+    let dir = meta.kind.is_folder();
     if items.volumes() {
         grid = space_rows(grid, page.and_then(|p| p.space), selection, p, cx);
         return dates(grid, &meta, selection, p, cx);
@@ -78,16 +78,13 @@ pub(super) fn item(dialog: &Properties, index: usize, p: &Palette, cx: &App) -> 
         grid = size_rows(selection, grid, counted, contents, dir, p, cx);
     }
     grid = dates(grid, &meta, selection, p, cx);
-    let mut attrs = Vec::new();
-    for (bit, name) in [
-        (ATTR_READONLY, tr_mark!("props.read_only")),
-        (ATTR_HIDDEN, tr_mark!("props.hidden")),
-        (ATTR_REPARSE, tr_mark!("props.link")),
-    ] {
-        if meta.attrs & bit != 0 {
-            attrs.push(t(name));
-        }
-    }
+    let shown = |attr| match attr {
+        Attr::ReadOnly => Some(tr_mark!("props.read_only")),
+        Attr::Hidden => Some(tr_mark!("props.hidden")),
+        Attr::Reparse => Some(tr_mark!("props.link")),
+        Attr::System | Attr::Archive => None,
+    };
+    let attrs: Vec<_> = Attr::ALL.into_iter().filter(|&a| meta.attrs.has(a)).filter_map(shown).map(t).collect();
     if !attrs.is_empty() {
         grid = grid.child(row(t("common.attributes"), attrs.join(", "), p));
     }

@@ -9,8 +9,8 @@ use super::Calendar;
 use super::RangeKey;
 use crate::model::{self, Dates, Table};
 use filemar_fs::control::Control;
-use filemar_fs::listing::ATTR_REPARSE;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::{Attr, Attrs};
 use filemar_fs::usage::ScanProgress;
 use filemar_view::scan_job::{ScanJob, Source};
 use filemar_view::view_cx::ViewMut;
@@ -124,14 +124,11 @@ impl Calendar {
             (vcx.core.view_sender(super::ID), vcx.core.content().shared(), filemar_platform::current().dir_reader());
         let started = filemar_ui_base::worker::spawn("calendar-patch", move || {
             let volumes = reader.volumes(table.root());
-            let items = listing.ixs().filter(|&i| !listing[i].is_removed()).map(|i| {
-                let it = listing.item(i);
-                let dates = Dates::new(it.modified, it.created, listing.accessed(i));
-                (listing.os_name(i), it.size, it.attrs, dates)
-            });
-            let mut scan_new = |name: &std::ffi::OsStr, attrs: u32| {
+            let items =
+                listing.ixs().filter(|&i| !listing[i].is_removed()).map(|i| (listing.os_name(i), listing.meta(i)));
+            let mut scan_new = |name: &std::ffi::OsStr, attrs: Attrs| {
                 let path = table.root().join(name);
-                let enters = (attrs & ATTR_REPARSE == 0 && volumes.mount_points.is_empty())
+                let enters = (!attrs.has(Attr::Reparse) && volumes.mount_points.is_empty())
                     || volumes.enters(reader.as_ref(), &path, attrs);
                 enters.then(|| model::scan(&path, reader.as_ref(), &control, &mut |_| {}).ok()).flatten()
             };

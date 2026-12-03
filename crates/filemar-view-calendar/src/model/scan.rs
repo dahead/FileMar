@@ -6,8 +6,8 @@ use super::days::Day;
 use super::days::DaySpan;
 use super::table::{Builder, DateKind, Dates, Table};
 use filemar_fs::control::{Cancelled, Control};
+use filemar_fs::listing::Attr;
 use filemar_fs::listing::DirReader;
-use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_REPARSE};
 use filemar_fs::usage::ScanProgress;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -66,10 +66,10 @@ fn walk(
         control.checkpoint()?;
         folders.clear();
         let _ = reader.read_dir(&dir, &mut |name, meta| {
-            if meta.attrs & ATTR_DIRECTORY != 0 {
+            if meta.kind.is_folder() {
                 totals.folders += 1;
                 // Links only where the platform enters them (cloud folders), never another file system.
-                let plain = meta.attrs & ATTR_REPARSE == 0 && volumes.mount_points.is_empty();
+                let plain = !meta.attrs.has(Attr::Reparse) && volumes.mount_points.is_empty();
                 if plain || volumes.enters(reader, &dir.join(name), meta.attrs) {
                     folders.push(name.to_owned());
                 }

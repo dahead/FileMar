@@ -4,7 +4,7 @@
 use super::definition::{Modified, Period, SavedSearch};
 use crate::control::Control;
 use crate::listing::DirReader;
-use crate::listing::{ATTR_DIRECTORY, ItemMeta};
+use crate::listing::ItemMeta;
 use crate::listing::{Kind, TextFilter};
 use crate::search::{SearchOptions, content_search_where, walk};
 use crate::time::Timestamp;
@@ -54,7 +54,7 @@ impl Criteria {
 
     /// Whether an entry matches; `lower` is a buffer for its lowercase name.
     pub(super) fn matches(&self, name: &OsStr, meta: &ItemMeta, lower: &mut String) -> bool {
-        let dir = meta.attrs & ATTR_DIRECTORY != 0;
+        let dir = meta.kind.is_folder();
         match self.kind {
             Kind::Files if dir => return false,
             Kind::Folders if !dir => return false,

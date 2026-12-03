@@ -1,6 +1,7 @@
 //! Compact folder listing: all names live in one string arena (each name followed by its lowercase form), items
 //! are small fixed-size structs and extensions are interned. No heap allocation per item.
 
+mod attrs;
 mod changes;
 mod extensions;
 mod filter;
@@ -14,14 +15,11 @@ pub use ix::{ItemIx, ItemVec};
 pub use shown::{Selection, row_of, shown_order};
 mod items;
 
+pub use attrs::{Attr, Attrs, CloudState, ItemKind};
 pub use changes::{Applied, Change, NameIndex, apply as apply_changes, name_hash};
 pub use filter::{Age, Filter, Kind, MinSize, NamePatterns, QuickFilter, TextFilter, top_extensions};
 pub use group::{GroupBy, GroupHead, GroupLabel, SIZE_GROUPS, group_tagged, size_group};
-pub use items::{
-    ATTR_ARCHIVE, ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_PINNED, ATTR_READONLY, ATTR_REPARSE, ATTR_SYSTEM,
-    FileItem, ItemMeta, Listing,
-};
-pub(crate) use items::{ATTR_OFFLINE, ATTR_RECALL_ON_DATA_ACCESS, ATTR_RECALL_ON_OPEN};
+pub use items::{FileItem, HardLinkId, ItemMeta, Listing};
 pub use sort::{
     FolderPlacement, SortKey, SortOrder, merge_sorted, natural_cmp, sort_indices, sort_indices_ranked, tag_rank,
 };

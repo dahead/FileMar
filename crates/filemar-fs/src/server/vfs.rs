@@ -4,7 +4,7 @@
 
 use super::port::{RemoteFs, RemoteWriter};
 use crate::control::{Cancelled, Control};
-use crate::listing::{ATTR_DIRECTORY, ItemMeta};
+use crate::listing::ItemMeta;
 use crate::path::Server;
 use crate::time::Timestamp;
 use crate::vfs::{Entry, EntryKind, Vfs, VfsWriter};
@@ -147,7 +147,7 @@ impl Vfs for RemoteVfs {
     }
 
     fn link_to_dir(&self, _path: &Path, entry: &Entry) -> bool {
-        entry.item_meta().attrs & ATTR_DIRECTORY != 0
+        entry.item_meta().kind.is_folder()
     }
 }
 

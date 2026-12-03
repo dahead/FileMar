@@ -4,7 +4,7 @@
 
 use crate::control::{Cancelled, Control};
 use crate::listing::DirReader;
-use crate::listing::{ATTR_DIRECTORY, ATTR_REPARSE};
+use crate::listing::{Attr, HardLinkId};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -89,7 +89,7 @@ pub fn scan(
     let mut last = Instant::now();
     let mut files: Vec<(OsString, u64)> = Vec::new();
     // Files with several names (hard links) seen so far: a later name adds no bytes.
-    let mut linked: std::collections::HashSet<u64> = std::collections::HashSet::new();
+    let mut linked: std::collections::HashSet<HardLinkId> = std::collections::HashSet::new();
     while let Some((index, dir)) = stack.pop() {
         control.checkpoint()?;
         files.clear();
@@ -97,16 +97,16 @@ pub fn scan(
         let mut folders = Vec::new();
         // Unreadable folders count as empty. Only folders and the largest files get a name (an allocation).
         let _ = reader.read_dir(&dir, &mut |name, meta| {
-            if meta.attrs & ATTR_DIRECTORY != 0 {
+            if meta.kind.is_folder() {
                 totals.folders += 1;
                 // Links only where the platform enters them (cloud folders), never another file system.
-                let plain = meta.attrs & ATTR_REPARSE == 0 && volumes.mount_points.is_empty();
+                let plain = !meta.attrs.has(Attr::Reparse) && volumes.mount_points.is_empty();
                 if plain || volumes.enters(reader, &dir.join(name), meta.attrs) {
                     folders.push(name.to_owned());
                 }
                 return;
             }
-            let counted = meta.hard_link_id == 0 || linked.insert(meta.hard_link_id);
+            let counted = meta.hard_link_id.is_none_or(|id| linked.insert(id));
             let size = if volumes.no_sizes || !counted { 0 } else { meta.size };
             totals.files += 1;
             totals.bytes += size;

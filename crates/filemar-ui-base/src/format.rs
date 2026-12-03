@@ -4,7 +4,7 @@
 //! [`apply_locale`].
 
 use filemar_core::settings::Settings;
-use filemar_fs::listing::{ATTR_ARCHIVE, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ATTR_SYSTEM, DateFormat, FileItem};
+use filemar_fs::listing::{Attr, DateFormat, FileItem};
 use filemar_fs::time::Timestamp;
 use filemar_i18n::{Language, language, t};
 use std::fmt::Write;
@@ -95,12 +95,15 @@ pub fn date(time: Option<Timestamp>, out: &mut String) {
 /// Attribute letters like Explorer's column: R(ead-only) H(idden) S(ystem) A(rchive) L(ink).
 pub fn attributes(item: &FileItem, out: &mut String) {
     out.clear();
-    for (bit, letter) in
-        [(ATTR_READONLY, 'R'), (ATTR_HIDDEN, 'H'), (ATTR_SYSTEM, 'S'), (ATTR_ARCHIVE, 'A'), (ATTR_REPARSE, 'L')]
-    {
-        if item.attrs & bit != 0 {
-            out.push(letter);
-        }
+    let attrs = item.attrs();
+    for attr in Attr::ALL.into_iter().filter(|&a| attrs.has(a)) {
+        out.push(match attr {
+            Attr::ReadOnly => 'R',
+            Attr::Hidden => 'H',
+            Attr::System => 'S',
+            Attr::Archive => 'A',
+            Attr::Reparse => 'L',
+        });
     }
 }
 

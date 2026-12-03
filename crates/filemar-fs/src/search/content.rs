@@ -7,7 +7,7 @@ use super::scan::{Needle, Scanner, Utf16Reader};
 use super::{SearchOptions, walk};
 use crate::control::Control;
 use crate::listing::DirReader;
-use crate::listing::{ATTR_DIRECTORY, ATTR_OFFLINE, ATTR_RECALL_ON_DATA_ACCESS, ItemMeta};
+use crate::listing::{CloudState, ItemMeta};
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader};
@@ -149,7 +149,8 @@ pub fn content_search_where(
         walk(root, reader, options, control, &mut |dir, name, meta| {
             let accepted = accept(dir, name, meta);
             let candidate = accepted
-                && meta.attrs & (ATTR_DIRECTORY | ATTR_OFFLINE | ATTR_RECALL_ON_DATA_ACCESS) == 0
+                && !meta.kind.is_folder()
+                && meta.attrs.cloud_state() != CloudState::OnlineOnly
                 && meta.size > 0
                 && meta.size <= MAX_FILE_SIZE
                 && !has_skipped_extension(name.to_string_lossy().as_ref());

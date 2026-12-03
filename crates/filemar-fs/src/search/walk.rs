@@ -2,7 +2,7 @@
 
 use crate::control::Control;
 use crate::listing::DirReader;
-use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_REPARSE, ItemMeta};
+use crate::listing::{Attr, ItemMeta};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
@@ -37,16 +37,16 @@ pub fn walk(
         let mut subdirs = Vec::new();
         let mut stop = false;
         let _ = reader.read_dir(&dir, &mut |name, meta| {
-            if stop || (!options.include_hidden && meta.attrs & ATTR_HIDDEN != 0) {
+            if stop || (!options.include_hidden && meta.attrs.has(Attr::Hidden)) {
                 return;
             }
             if !visit(&dir, name, &meta) {
                 stop = true;
                 return;
             }
-            if options.recursive && meta.attrs & ATTR_DIRECTORY != 0 {
+            if options.recursive && meta.kind.is_folder() {
                 let path = dir.join(name);
-                if meta.attrs & ATTR_REPARSE == 0 || reader.enter_link(&path) {
+                if !meta.attrs.has(Attr::Reparse) || reader.enter_link(&path) {
                     subdirs.push(path);
                 }
             }

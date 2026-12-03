@@ -10,9 +10,9 @@ use super::scene::{
 };
 use super::view;
 use filemar_fs::control::{Cancelled, Control};
+use filemar_fs::listing::Attr;
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::natural_cmp;
-use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN};
 use filemar_fs::time::Timestamp;
 use filemar_fs::tree::FileClass;
 use std::cmp::Ordering;
@@ -190,11 +190,11 @@ pub(crate) fn read(
     let shown = shown.to_string_lossy();
     let (mut dirs, mut files, mut hidden) = (Vec::new(), Vec::new(), 0u32);
     let read = reader.read_dir(parent, &mut |name, meta| {
-        if !show_hidden && meta.attrs & ATTR_HIDDEN != 0 {
+        if !show_hidden && meta.attrs.has(Attr::Hidden) {
             hidden += 1;
             return;
         }
-        let folder = meta.attrs & ATTR_DIRECTORY != 0;
+        let folder = meta.kind.is_folder();
         let lossy = name.to_string_lossy().into_owned();
         let kind = if folder { BehindKind::Folder } else { BehindKind::File(FileClass::of_name(&lossy)) };
         let e = BehindEntry { name: lossy, os_name: name.to_owned(), kind, size: meta.size, modified: meta.modified };

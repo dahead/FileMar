@@ -7,7 +7,7 @@
 
 use super::row::{Row, RowState};
 use filemar_core::navigation::SidebarSection as Section;
-use filemar_fs::listing::DirReader;
+use filemar_fs::listing::{Attr, DirReader, ItemMeta};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -221,26 +221,24 @@ impl Tree {
 pub(super) fn read_subfolders(reader: &dyn DirReader, folder: &Path, show_hidden: bool) -> Vec<OsString> {
     let mut names: Vec<(String, OsString)> = Vec::new();
     let mut links: Vec<OsString> = Vec::new();
-    let keep = |name: &std::ffi::OsStr, attrs: u32, names: &mut Vec<(String, OsString)>| {
-        let hidden = attrs & filemar_fs::listing::ATTR_HIDDEN != 0;
-        if attrs & filemar_fs::listing::ATTR_DIRECTORY != 0 && (show_hidden || !hidden) {
+    let keep = |name: &std::ffi::OsStr, meta: ItemMeta, names: &mut Vec<(String, OsString)>| {
+        let hidden = meta.attrs.has(Attr::Hidden);
+        if meta.kind.is_folder() && (show_hidden || !hidden) {
             names.push((name.to_string_lossy().to_lowercase(), name.to_owned()));
         }
     };
     let _ = reader.read_dir(folder, &mut |name, meta| {
-        if meta.attrs & (filemar_fs::listing::ATTR_REPARSE | filemar_fs::listing::ATTR_DIRECTORY)
-            == filemar_fs::listing::ATTR_REPARSE
-        {
+        if meta.attrs.has(Attr::Reparse) && !meta.kind.is_folder() {
             // A link: whether it leads to a folder needs a look at its target.
             links.push(name.to_owned());
         } else {
-            keep(name, meta.attrs, &mut names);
+            keep(name, meta, &mut names);
         }
     });
     if !links.is_empty() {
         reader.stat_names(folder, &links, &mut |name, meta| {
             if let Some(meta) = meta {
-                keep(name, meta.attrs, &mut names);
+                keep(name, meta, &mut names);
             }
         });
     }
@@ -261,8 +259,8 @@ fn merge_subfolders(
     let before = names.len();
     reader.stat_names(folder, changed, &mut |name, meta| {
         let Some(meta) = meta else { return };
-        let hidden = meta.attrs & filemar_fs::listing::ATTR_HIDDEN != 0;
-        if meta.attrs & filemar_fs::listing::ATTR_DIRECTORY != 0 && (show_hidden || !hidden) {
+        let hidden = meta.attrs.has(Attr::Hidden);
+        if meta.kind.is_folder() && (show_hidden || !hidden) {
             names.push(name.to_owned());
         }
     });

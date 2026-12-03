@@ -89,14 +89,14 @@ fn remote_subfolders(
     remote: &filemar_fs::server::RemotePath,
     add: &mut dyn FnMut(&OsStr, bool),
 ) -> std::io::Result<()> {
-    use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN};
+    use filemar_fs::listing::Attr;
     use filemar_fs::server::RemoteHub as _;
     let fs = filemar_remote::hub().connect(&remote.server)?;
     fs.list(
         &remote.path,
         &mut |name, meta| {
-            if meta.attrs & ATTR_DIRECTORY != 0 {
-                add(OsStr::new(name), meta.attrs & ATTR_HIDDEN != 0);
+            if meta.kind.is_folder() {
+                add(OsStr::new(name), meta.attrs.has(Attr::Hidden));
             }
         },
         filemar_fs::control::Control::never(),

@@ -8,8 +8,7 @@
 use super::result::{CompareResult, Search, fail};
 use crate::control::Control;
 use crate::listing::DirReader;
-use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_OFFLINE, ATTR_RECALL_ON_DATA_ACCESS};
-use crate::listing::{ATTR_RECALL_ON_OPEN, ItemMeta};
+use crate::listing::{Attr, HardLinkId, ItemMeta};
 use crate::time::Timestamp;
 use crate::transfer::Progress;
 use crate::vfs::{FileIdentity, Files};
@@ -19,7 +18,9 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 /// A walk leaves these files out: links, and cloud files whose reading would download them.
-const SKIPPED: u32 = ATTR_LINK | ATTR_OFFLINE | ATTR_RECALL_ON_DATA_ACCESS | ATTR_RECALL_ON_OPEN;
+fn skipped(meta: &ItemMeta) -> bool {
+    meta.kind.is_link() || meta.attrs.cloud_state().needs_download()
+}
 
 /// One file to compare.
 #[derive(Clone, Copy, Debug)]
@@ -203,19 +204,19 @@ fn walk(
         progress.set_current(&dir);
         let d = c.dirs.len() as u32;
         let names = &mut c.names;
-        let mut found: Vec<(Entry, u64)> = Vec::new();
+        let mut found: Vec<(Entry, Option<HardLinkId>)> = Vec::new();
         let read = reader.read_dir(&dir, &mut |name, meta: ItemMeta| {
-            if !hidden && meta.attrs & ATTR_HIDDEN != 0 {
+            if !hidden && meta.attrs.has(Attr::Hidden) {
                 return;
             }
-            if meta.attrs & ATTR_DIRECTORY != 0 {
+            if meta.kind.is_folder() {
                 let path = dir.join(name);
                 if volumes.enters(reader, &path, meta.attrs) {
                     stack.push(path);
                 }
                 return;
             }
-            if meta.size == 0 || meta.attrs & SKIPPED != 0 {
+            if meta.size == 0 || skipped(&meta) {
                 return;
             }
             let bytes = name.as_encoded_bytes();
@@ -232,7 +233,7 @@ fn walk(
         c.dirs.push(dir);
         progress.add_totals(0, found.len() as u64);
         for (entry, link) in found {
-            if link == 0 {
+            if link.is_none() {
                 c.push(entry, None, seen);
             } else {
                 linked.push(c.entries.len() as u32);

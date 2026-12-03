@@ -3,7 +3,7 @@
 use super::gdi::{take_bitmap, take_icon};
 use super::util::{ensure_com, from_wide_string, wide, wide_shell};
 use crate::types::Image;
-use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_READONLY, ATTR_SYSTEM};
+use filemar_fs::listing::{Attr, Attrs, ItemKind};
 use std::path::Path;
 use windows::Win32::Foundation::SIZE;
 use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL, FILE_FLAGS_AND_ATTRIBUTES};
@@ -19,10 +19,10 @@ use windows::core::PCWSTR;
 const PER_FILE_EXTENSIONS: &[&str] =
     &["exe", "lnk", "ico", "cur", "ani", "url", "msc", "cpl", "scr", "appref-ms", "website", "msi"];
 
-pub(super) fn needs_item_icon(ext: &str, attrs: u32) -> bool {
-    if attrs & ATTR_DIRECTORY != 0 {
+pub(super) fn needs_item_icon(ext: &str, kind: ItemKind, attrs: Attrs) -> bool {
+    if kind.is_folder() {
         // Folders with a desktop.ini icon are marked read-only or system.
-        return attrs & (ATTR_READONLY | ATTR_SYSTEM) != 0;
+        return attrs.has(Attr::ReadOnly) || attrs.has(Attr::System);
     }
     PER_FILE_EXTENSIONS.contains(&ext)
 }

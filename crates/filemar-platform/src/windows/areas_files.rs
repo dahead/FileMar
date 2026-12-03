@@ -7,6 +7,7 @@ use super::{
 use crate::areas::{Clipboard, Icons, Items, Network, Places, TrashBin};
 use crate::common::trash::SystemTrash;
 use crate::types::{ClipboardFiles, DiskSpace, Image, Location, PlaceIcon};
+use filemar_fs::listing::{Attrs, ItemKind};
 use filemar_fs::path::LocalPath;
 use filemar_fs::path::PathCase;
 use filemar_fs::transfer::Trash;
@@ -36,8 +37,8 @@ impl Icons for WindowsPlatform {
         icons::type_icon(ext, is_dir, size)
     }
 
-    fn needs_item_icon(&self, ext: &str, attrs: u32) -> bool {
-        icons::needs_item_icon(ext, attrs)
+    fn needs_item_icon(&self, ext: &str, kind: ItemKind, attrs: Attrs) -> bool {
+        icons::needs_item_icon(ext, kind, attrs)
     }
 
     fn item_icon(&self, path: &LocalPath, size: u32) -> Option<Image> {

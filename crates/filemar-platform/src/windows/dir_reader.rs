@@ -5,7 +5,7 @@ use super::util::{OwnedHandle, wide_path};
 use crate::windows::util::{WinIo, win32_error};
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::DirReader;
-use filemar_fs::listing::{ATTR_LINK, ATTR_REPARSE, ItemMeta};
+use filemar_fs::listing::{Attrs, ItemKind, ItemMeta};
 use filemar_fs::path::{PlaceKind, Rules};
 use filemar_fs::time::Timestamp;
 use std::ffi::{OsStr, OsString};
@@ -14,13 +14,26 @@ use std::os::windows::ffi::OsStringExt;
 use std::path::Path;
 use windows::Win32::Foundation::ERROR_NO_MORE_FILES;
 use windows::Win32::Storage::FileSystem::{
-    CreateFileW, FILE_ATTRIBUTE_TAG_INFO, FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
-    FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
-    FILE_STANDARD_INFO, FIND_FIRST_EX_FLAGS, FileAttributeTagInfo, FileBasicInfo, FileFullDirectoryInfo,
-    FileStandardInfo, FindClose, FindExInfoBasic, FindExSearchNameMatch, FindFirstFileExW,
-    GetFileInformationByHandleEx, OPEN_EXISTING, WIN32_FIND_DATAW,
+    CreateFileW, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_TAG_INFO, FILE_BASIC_INFO,
+    FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES,
+    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_STANDARD_INFO, FIND_FIRST_EX_FLAGS,
+    FileAttributeTagInfo, FileBasicInfo, FileFullDirectoryInfo, FileStandardInfo, FindClose, FindExInfoBasic,
+    FindExSearchNameMatch, FindFirstFileExW, GetFileInformationByHandleEx, OPEN_EXISTING, WIN32_FIND_DATAW,
 };
 use windows::core::PCWSTR;
+
+/// The kind of an entry with the Windows attribute word `raw`; `link` says whether its reparse point is a link
+/// (asked only for reparse points: Windows marks cloud placeholders as reparse points too).
+fn item_kind(raw: u32, link: impl FnOnce() -> bool) -> ItemKind {
+    let folder = raw & FILE_ATTRIBUTE_DIRECTORY.0 != 0;
+    if raw & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 && link() {
+        ItemKind::Link { to_folder: folder }
+    } else if folder {
+        ItemKind::Folder
+    } else {
+        ItemKind::File
+    }
+}
 
 /// NTFS fills at most ~64 KB per call; larger buffers do not help (measured in the spike).
 const DIR_BUFFER_BYTES: usize = 64 * 1024;
@@ -144,13 +157,12 @@ impl DirReader for WindowsDirReader {
                         .map(|c| u16::from_le_bytes([c[0], c[1]])),
                 );
                 if !matches!(wide_name.as_slice(), [0x2E] | [0x2E, 0x2E]) {
-                    let mut attrs = read_u32(buf, at + FILE_ATTRIBUTES);
-                    if attrs & ATTR_REPARSE != 0 && is_link_tag(read_u32(buf, at + EA_SIZE)) {
-                        attrs |= ATTR_LINK;
-                    }
-                    let is_dir = attrs & filemar_fs::listing::ATTR_DIRECTORY != 0;
+                    let raw = read_u32(buf, at + FILE_ATTRIBUTES);
+                    let kind = item_kind(raw, || is_link_tag(read_u32(buf, at + EA_SIZE)));
+                    let is_dir = kind.is_folder();
                     let meta = ItemMeta {
-                        attrs,
+                        kind,
+                        attrs: Attrs::from_windows(raw),
                         size: if is_dir { 0 } else { read_i64(buf, at + END_OF_FILE) as u64 },
                         modified: file_time(read_i64(buf, at + LAST_WRITE_TIME)),
                         created: file_time(read_i64(buf, at + CREATION_TIME)),
@@ -159,7 +171,7 @@ impl DirReader for WindowsDirReader {
                         allocated: if is_dir { 0 } else { read_i64(buf, at + ALLOCATION_SIZE) as u64 },
                         // The directory listing has no link count: hard links count once per name (as in
                         // Explorer).
-                        hard_link_id: 0,
+                        hard_link_id: None,
                     };
                     // Reused buffer: no allocation for valid UTF-16 names (unpaired surrogates are rare).
                     name.clear();
@@ -181,20 +193,19 @@ impl DirReader for WindowsDirReader {
         use std::os::windows::fs::MetadataExt;
         for name in names {
             let meta = dir.join(name).symlink_metadata().ok().map(|m| {
-                let mut attrs = m.file_attributes();
-                if attrs & ATTR_REPARSE != 0 && reparse_tag(&dir.join(name)).is_some_and(is_link_tag) {
-                    attrs |= ATTR_LINK;
-                }
-                let is_dir = attrs & filemar_fs::listing::ATTR_DIRECTORY != 0;
+                let raw = m.file_attributes();
+                let kind = item_kind(raw, || reparse_tag(&dir.join(name)).is_some_and(is_link_tag));
+                let is_dir = kind.is_folder();
                 ItemMeta {
-                    attrs,
+                    kind,
+                    attrs: Attrs::from_windows(raw),
                     size: if is_dir { 0 } else { m.file_size() },
                     modified: file_time(m.last_write_time() as i64),
                     created: file_time(m.creation_time() as i64),
                     accessed: file_time(m.last_access_time() as i64),
                     changed: change_time(&dir.join(name)),
                     allocated: if is_dir { 0 } else { allocation_size(&dir.join(name)) },
-                    hard_link_id: 0,
+                    hard_link_id: None,
                 }
             });
             // A case-only rename reports the old and the new spelling, and both are found on a case-insensitive

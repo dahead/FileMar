@@ -304,9 +304,8 @@ fn next_beside(folder: &Path, reader: &dyn filemar_fs::listing::DirReader, hidde
     let (parent, own) = (folder.parent()?, folder.file_name()?.to_string_lossy().into_owned());
     let mut names = Vec::new();
     let _ = reader.read_dir(parent, &mut |name, meta| {
-        let is_dir = meta.attrs & filemar_fs::listing::ATTR_DIRECTORY != 0;
-        let is_hidden = meta.attrs & filemar_fs::listing::ATTR_HIDDEN != 0;
-        if is_dir && (hidden || !is_hidden) {
+        let is_hidden = meta.attrs.has(filemar_fs::listing::Attr::Hidden);
+        if meta.kind.is_folder() && (hidden || !is_hidden) {
             names.push(name.to_string_lossy().into_owned());
         }
     });

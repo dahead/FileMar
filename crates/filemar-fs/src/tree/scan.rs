@@ -11,7 +11,7 @@ use super::class::FileClass;
 use crate::control::{Cancelled, Control};
 use crate::listing::DirReader;
 use crate::listing::natural_cmp;
-use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_REPARSE};
+use crate::listing::{Attr, Attrs, ItemKind};
 use crate::time::Timestamp;
 use rayon::prelude::*;
 use rayon::{ThreadPool, ThreadPoolBuilder};
@@ -274,14 +274,15 @@ const BATCH: usize = 64;
 /// Most threads reading folders.
 const MAX_READ_THREADS: usize = 8;
 
-/// An entry of a folder read: its name in the folder's text, size or attributes.
+/// An entry of a folder read: its name in the folder's text, size, kind and attributes.
 struct Entry {
     name: (u32, u32),
     /// The name on disk when it is not valid Unicode (the text holds a lossy copy).
     raw: Option<OsString>,
     size: u64,
     modified: Option<Timestamp>,
-    attrs: u32,
+    kind: ItemKind,
+    attrs: Attrs,
 }
 
 /// A folder read: its files (largest first) and folders (by name) with their names in one text, how many entries
@@ -305,16 +306,16 @@ impl Folder {
         let Folder { text, files, dirs, entries, hidden } = &mut f;
         reader.read_dir(path, &mut |name, meta| {
             *entries += 1;
-            if !show_hidden && meta.attrs & ATTR_HIDDEN != 0 {
+            if !show_hidden && meta.attrs.has(Attr::Hidden) {
                 *hidden = true;
                 return;
             }
             let raw = name.to_str().is_none().then(|| name.to_owned());
             let name = name.to_string_lossy();
-            let (size, modified, attrs) = (meta.size, meta.modified, meta.attrs);
-            let e = Entry { name: (text.len() as u32, name.len() as u32), raw, size, modified, attrs };
+            let (size, modified, kind, attrs) = (meta.size, meta.modified, meta.kind, meta.attrs);
+            let e = Entry { name: (text.len() as u32, name.len() as u32), raw, size, modified, kind, attrs };
             text.push_str(&name);
-            if meta.attrs & ATTR_DIRECTORY != 0 { dirs.push(e) } else { files.push(e) }
+            if kind.is_folder() { dirs.push(e) } else { files.push(e) }
         })?;
         let (mut files, mut dirs) = (std::mem::take(&mut f.files), std::mem::take(&mut f.dirs));
         files.sort_unstable_by(|a, b| b.size.cmp(&a.size).then_with(|| natural_cmp(f.name(a), f.name(b))));
@@ -413,15 +414,15 @@ pub fn scan(
                 let name = folder.name(e);
                 let kind = NodeKind::File(FileClass::of_name(name));
                 let child = tree.push(name, e.raw.as_deref(), node, kind, e.size, e.modified);
-                tree.nodes[child as usize].flags = entry_flags(e.attrs);
+                tree.nodes[child as usize].flags = entry_flags(e);
             }
             for e in &dirs[..dir_take as usize] {
                 let name = folder.name(e);
                 let child = tree.push(name, e.raw.as_deref(), node, NodeKind::Folder { read: false }, 0, e.modified);
-                let mut bits = entry_flags(e.attrs);
+                let mut bits = entry_flags(e);
                 if level < limits.levels {
                     let child_path = path.join(e.raw.as_deref().unwrap_or(OsStr::new(name)));
-                    if e.attrs & ATTR_REPARSE == 0 && volumes.enters(reader, &child_path, e.attrs) {
+                    if !e.attrs.has(Attr::Reparse) && volumes.enters(reader, &child_path, e.attrs) {
                         queue.push_back((child, child_path, level + 1));
                     } else if bits & Node::LINK == 0 {
                         // Not a link, yet not entered: a mount point (or a volume mounted in a folder on Windows).
@@ -444,8 +445,8 @@ pub fn scan(
     Ok(tree)
 }
 
-/// The flags (`Node::HIDDEN` …) an entry's attributes give.
-fn entry_flags(attrs: u32) -> u8 {
-    let hidden = if attrs & ATTR_HIDDEN != 0 { Node::HIDDEN } else { 0 };
-    hidden | if attrs & ATTR_LINK != 0 { Node::LINK } else { 0 }
+/// The flags (`Node::HIDDEN` …) an entry's kind and attributes give.
+fn entry_flags(e: &Entry) -> u8 {
+    let hidden = if e.attrs.has(Attr::Hidden) { Node::HIDDEN } else { 0 };
+    hidden | if e.kind.is_link() { Node::LINK } else { 0 }
 }

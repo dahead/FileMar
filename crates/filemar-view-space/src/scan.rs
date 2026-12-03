@@ -7,8 +7,8 @@
 //! read, node `k` standing for the `k`-th of them by size.
 
 use super::Space;
-use filemar_fs::listing::ATTR_REPARSE;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::{Attr, Attrs};
 use filemar_fs::usage::{self, ScanProgress, UsageTree};
 use filemar_view::core::IndexStamp;
 use filemar_view::scan_job::Source;
@@ -76,13 +76,11 @@ impl Space {
         let started = filemar_ui_base::worker::spawn("space-patch", move || {
             let mut tree = UsageTree::clone(&tree);
             let (dir, volumes) = (tree.path(folder), reader.volumes(&tree.root));
-            let items = listing.ixs().filter(|&i| !listing[i].is_removed()).map(|i| {
-                let it = listing.item(i);
-                (listing.os_name(i), it.size, it.attrs)
-            });
-            let mut scan_new = |name: &std::ffi::OsStr, attrs: u32| {
+            let items =
+                listing.ixs().filter(|&i| !listing[i].is_removed()).map(|i| (listing.os_name(i), listing.meta(i)));
+            let mut scan_new = |name: &std::ffi::OsStr, attrs: Attrs| {
                 let path = dir.join(name);
-                let enters = (attrs & ATTR_REPARSE == 0 && volumes.mount_points.is_empty())
+                let enters = (!attrs.has(Attr::Reparse) && volumes.mount_points.is_empty())
                     || volumes.enters(reader.as_ref(), &path, attrs);
                 enters.then(|| usage::scan_usage(&path, reader.as_ref(), &control, &mut |_| {}).ok()).flatten()
             };

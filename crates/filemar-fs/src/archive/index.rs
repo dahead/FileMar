@@ -3,7 +3,7 @@
 use super::entry::{ArchiveEntry, Link};
 use super::path::normalize;
 use super::tar;
-use crate::listing::{ATTR_DIRECTORY, ItemMeta, Listing};
+use crate::listing::{ItemKind, ItemMeta, Listing};
 use crate::path::ArchiveFormat;
 use crate::time::Timestamp;
 use std::collections::HashSet;
@@ -80,8 +80,8 @@ impl ArchiveIndex {
         let mut l = Listing::with_capacity(children.len());
         for e in children {
             let name = e.path.rsplit('/').next().unwrap_or(&e.path);
-            let attrs = if e.is_dir { ATTR_DIRECTORY } else { 0 };
-            l.push_str(name, ItemMeta { attrs, size: e.size, modified: e.modified, ..Default::default() });
+            let kind = if e.is_dir { ItemKind::Folder } else { ItemKind::File };
+            l.push_str(name, ItemMeta { kind, size: e.size, modified: e.modified, ..Default::default() });
         }
         Ok(l)
     }

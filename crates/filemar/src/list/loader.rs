@@ -8,8 +8,8 @@ use filemar_core::settings::LearnedFolders;
 use filemar_fs::control::Control;
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{self, FolderPlacement, SortOrder};
-use filemar_fs::listing::{ATTR_DIRECTORY, Listing};
 use filemar_fs::listing::{ItemIx, ItemVec};
+use filemar_fs::listing::{ItemKind, Listing};
 use filemar_fs::path::{LocalPath, Place, PlaceKind};
 use filemar_i18n::t;
 use filemar_ui_base::worker::LaneJob;
@@ -101,7 +101,7 @@ impl Loader {
                 if stop.is_cancelled() {
                     return;
                 }
-                if meta.attrs & ATTR_DIRECTORY != 0 {
+                if meta.kind.is_folder() {
                     // A folder named like an archive (`backup.zip/`) is no archive.
                     crate::archive::note_folder(folder, name, learned);
                 }
@@ -243,8 +243,8 @@ fn read_trash(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     };
     let mut listing = Listing::with_capacity(entries.len());
     for e in &entries {
-        let attrs = if e.is_dir { filemar_fs::listing::ATTR_DIRECTORY } else { 0 };
-        let meta = filemar_fs::listing::ItemMeta { attrs, size: e.size, modified: e.deleted, ..Default::default() };
+        let kind = if e.is_dir { ItemKind::Folder } else { ItemKind::File };
+        let meta = filemar_fs::listing::ItemMeta { kind, size: e.size, modified: e.deleted, ..Default::default() };
         listing.push_os(&e.name, meta);
     }
     // Pushed in the entries' order: entry `k` is item `k`.

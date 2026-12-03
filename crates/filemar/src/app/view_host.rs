@@ -12,6 +12,7 @@ use filemar_core::folder_colors::Rgb;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
 use filemar_core::view_sections::ViewSections;
+use filemar_fs::listing::{Attrs, ItemKind};
 use filemar_fs::path::{LocalPath, PlaceKind};
 use filemar_platform::{Location, PlaceIcon};
 use filemar_view::view_cmd::ViewCmd;
@@ -93,6 +94,10 @@ impl ItemIcons for Icons {
 
     fn type_icon(&mut self, ext: &str, dir: bool, px: u32) -> Option<Icon> {
         Icons::type_icon(self, ext, dir, px)
+    }
+
+    fn needs_item_icon(&self, ext: &str, kind: ItemKind, attrs: Attrs) -> bool {
+        filemar_platform::current().icons().needs_item_icon(ext, kind, attrs)
     }
 
     fn item_icon(&mut self, item: LocalItem, px: u32, generation: u64) -> Option<Icon> {

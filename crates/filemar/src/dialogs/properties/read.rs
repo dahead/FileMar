@@ -2,7 +2,7 @@
 
 use super::msg::{Msg, PageMsg};
 use filemar_fs::control::Control;
-use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_LINK, ItemMeta};
+use filemar_fs::listing::ItemMeta;
 use filemar_fs::usage::{self, FolderSize};
 use filemar_platform::DiskSpace;
 use futures::channel::mpsc::UnboundedSender;
@@ -57,7 +57,7 @@ pub(super) fn read_all(paths: Vec<PathBuf>, volumes: bool, control: Control, tx:
     let dirs: Vec<PathBuf> = paths
         .iter()
         .zip(&metas)
-        .filter(|(_, m)| m.is_some_and(|m| m.attrs & ATTR_DIRECTORY != 0))
+        .filter(|(_, m)| m.is_some_and(|m| m.kind.is_folder()))
         .map(|(p, _)| p.clone())
         .collect();
     let _ = tx.unbounded_send(Msg::Meta(metas));
@@ -89,12 +89,12 @@ pub(super) fn read_page(path: &Path, volume: bool, generation: u64, control: &Co
     // An item inside an archive has nothing the system can read.
     let Some(path) = crate::archive::local_path(path) else { return };
     let Some(meta) = stat(&path) else { return };
-    let is_dir = meta.attrs & ATTR_DIRECTORY != 0;
+    let is_dir = meta.kind.is_folder();
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     if let Some(name) = platform.icons().type_name(if is_dir { "" } else { &ext }, is_dir) {
         send(PageMsg::TypeName(name));
     }
-    if meta.attrs & ATTR_LINK != 0
+    if meta.kind.is_link()
         && let Ok(target) = std::fs::read_link(&path)
     {
         send(PageMsg::LinkTarget(target));

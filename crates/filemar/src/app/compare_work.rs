@@ -122,7 +122,7 @@ pub(super) fn run(job: Job, control: &Control, progress: &Progress, cache: &Mute
         }
         let (ia, ib) = (job.a.item(i), job.b.item(j));
         let (path_a, path_b) = (dir_a.join(job.a.os_name(i)), dir_b.join(job.b.os_name(j)));
-        if walk.enters(&path_a, &path_b, (ia.attrs, ib.attrs)) {
+        if walk.enters(&path_a, &path_b, (ia.attrs(), ib.attrs())) {
             let key = job.case.key(job.a.name(i)).into_owned();
             let stamp = [ia.modified, job.a.changed(i), ib.modified, job.b.changed(j)];
             let known = lock(cache).trees.get(&key).copied();

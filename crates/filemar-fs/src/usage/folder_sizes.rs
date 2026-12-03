@@ -6,8 +6,7 @@
 //! adds what the files take on the drive (whole blocks, nothing for a cloud placeholder), where the reader knows it.
 
 use crate::control::{Cancelled, Control};
-use crate::listing::ATTR_DIRECTORY;
-use crate::listing::DirReader;
+use crate::listing::{DirReader, HardLinkId};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -33,14 +32,14 @@ pub fn compute(
     let volumes = reader.volumes(root);
     let mut total = FolderSize::default();
     // Files with several names seen so far (only those: a set of every file would cost memory for nothing).
-    let mut linked: HashSet<u64> = HashSet::new();
+    let mut linked: HashSet<HardLinkId> = HashSet::new();
     let mut stack: Vec<PathBuf> = vec![root.to_path_buf()];
     let mut last_report = Instant::now();
     while let Some(dir) = stack.pop() {
         control.checkpoint()?;
         // Unreadable folders are ignored.
         let _ = reader.read_dir(&dir, &mut |name, meta| {
-            if meta.attrs & ATTR_DIRECTORY != 0 {
+            if meta.kind.is_folder() {
                 total.folders += 1;
                 let path = dir.join(name);
                 if volumes.enters(reader, &path, meta.attrs) {
@@ -48,7 +47,7 @@ pub fn compute(
                 }
             } else {
                 total.files += 1;
-                if !volumes.no_sizes && (meta.hard_link_id == 0 || linked.insert(meta.hard_link_id)) {
+                if !volumes.no_sizes && meta.hard_link_id.is_none_or(|id| linked.insert(id)) {
                     total.bytes += meta.size;
                     total.allocated += meta.allocated;
                 }

@@ -1,7 +1,7 @@
 //! A directory entry as an operation sees it: its kind, size, times and the local metadata where there is one.
 
 use crate::listing::meta_from_std;
-use crate::listing::{ATTR_DIRECTORY, ATTR_LINK, ItemMeta};
+use crate::listing::{ItemKind, ItemMeta};
 use crate::time::Timestamp;
 use std::fs::Metadata;
 
@@ -41,9 +41,11 @@ impl Entry {
             Repr::Local(m) if m.is_dir() => EntryKind::Dir,
             Repr::Local(m) if m.is_file() => EntryKind::File,
             Repr::Local(_) => EntryKind::Special,
-            Repr::Remote(m) if m.attrs & ATTR_LINK != 0 => EntryKind::Link,
-            Repr::Remote(m) if m.attrs & ATTR_DIRECTORY != 0 => EntryKind::Dir,
-            Repr::Remote(_) => EntryKind::File,
+            Repr::Remote(m) => match m.kind {
+                ItemKind::Link { .. } => EntryKind::Link,
+                ItemKind::Folder => EntryKind::Dir,
+                ItemKind::File => EntryKind::File,
+            },
         }
     }
 

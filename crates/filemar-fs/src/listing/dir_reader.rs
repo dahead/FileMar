@@ -2,7 +2,7 @@
 //! a fast native [`DirReader`] with full attributes; [`StdDirReader`] is the portable fallback.
 
 use crate::control::{Cancelled, Control};
-use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
+use crate::listing::{Attr, Attrs, ItemKind, ItemMeta};
 use crate::time::Timestamp;
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
@@ -25,8 +25,8 @@ pub struct Volumes {
 impl Volumes {
     /// Whether a walk enters the folder `path` whose entry has `attrs`: not a mount point, and a link only where
     /// the platform says so (cloud folders).
-    pub fn enters(&self, reader: &dyn DirReader, path: &Path, attrs: u32) -> bool {
-        if attrs & ATTR_REPARSE != 0 {
+    pub fn enters(&self, reader: &dyn DirReader, path: &Path, attrs: Attrs) -> bool {
+        if attrs.has(Attr::Reparse) {
             return reader.enter_link(path);
         }
         !self.mount_points.contains(path)
@@ -41,7 +41,7 @@ pub trait DirReader: Send + Sync {
     }
 
     /// Calls `visit` for every entry of `dir` (without `.` and `..`). Links are reported, not followed:
-    /// a link to a folder has `ATTR_DIRECTORY | ATTR_REPARSE`.
+    /// a link to a folder is a [`ItemKind::Link`] to a folder with [`Attr::Reparse`].
     fn read_dir(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()>;
 
     /// Like [`DirReader::read_dir`], but ends early once `control` is cancelled, so a list that leaves a slow folder
@@ -99,8 +99,8 @@ pub fn subfolders_of<R: DirReader + ?Sized>(
     visit: &mut dyn FnMut(&OsStr, bool),
 ) -> io::Result<()> {
     reader.read_dir(dir, &mut |name, meta| {
-        if meta.attrs & ATTR_DIRECTORY != 0 {
-            visit(name, meta.attrs & ATTR_HIDDEN != 0);
+        if meta.kind.is_folder() {
+            visit(name, meta.attrs.has(Attr::Hidden));
         }
     })
 }
@@ -110,28 +110,27 @@ pub fn stat_std(path: &Path) -> Option<ItemMeta> {
     let link_meta = path.symlink_metadata().ok()?;
     let mut meta = meta_from_std(&link_meta);
     if link_meta.file_type().is_symlink() {
-        meta.attrs |= ATTR_REPARSE | ATTR_LINK;
-        if path.metadata().is_ok_and(|m| m.is_dir()) {
-            meta.attrs |= ATTR_DIRECTORY;
+        meta.attrs.insert(Attr::Reparse);
+        let to_folder = path.metadata().is_ok_and(|m| m.is_dir());
+        meta.kind = ItemKind::Link { to_folder };
+        if to_folder {
             meta.size = 0;
         }
     }
-    if path.file_name().is_some_and(|n| n.as_encoded_bytes().first() == Some(&b'.')) {
-        meta.attrs |= ATTR_HIDDEN;
+    if let Some(name) = path.file_name() {
+        meta.attrs = meta.attrs.with_unix_name(name.as_encoded_bytes());
     }
     Some(meta)
 }
 
 /// Item metadata from `std::fs::Metadata` (directory, read-only, size, times).
 pub fn meta_from_std(m: &Metadata) -> ItemMeta {
-    let mut attrs = 0;
-    if m.is_dir() {
-        attrs |= ATTR_DIRECTORY;
-    }
+    let mut attrs = Attrs::NONE;
     if m.permissions().readonly() {
-        attrs |= ATTR_READONLY;
+        attrs.insert(Attr::ReadOnly);
     }
     ItemMeta {
+        kind: if m.is_dir() { ItemKind::Folder } else { ItemKind::File },
         attrs,
         size: if m.is_dir() { 0 } else { m.len() },
         modified: m.modified().ok().and_then(Timestamp::from_system),

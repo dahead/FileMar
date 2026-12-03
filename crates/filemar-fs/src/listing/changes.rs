@@ -3,7 +3,7 @@
 //! (remove) and one merge (insert) – O(n + k log k) for k changes in a folder of n items, no full re-sort.
 
 use super::sort::{self, FolderPlacement, SortOrder};
-use super::{ATTR_DIRECTORY, ItemIx, ItemMeta, Listing};
+use super::{ItemIx, ItemMeta, Listing};
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::hash::{BuildHasherDefault, Hasher};
@@ -99,7 +99,7 @@ pub fn apply(
                 // A folder's entry has no size of its own (0, or a block size): one in the listing was calculated
                 // ("Calculate folder sizes") and stays when the entry changes (its time, after a write inside).
                 let old = l.meta(i);
-                if old.attrs & ATTR_DIRECTORY != 0 && meta.attrs & ATTR_DIRECTORY != 0 {
+                if old.kind.is_folder() && meta.kind.is_folder() {
                     meta.size = old.size;
                 }
                 l.set_meta(i, meta);

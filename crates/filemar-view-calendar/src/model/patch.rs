@@ -7,32 +7,32 @@
 
 use super::scan::KEEP;
 use super::table::{Builder, Dates, Table};
-use filemar_fs::listing::ATTR_DIRECTORY;
+use filemar_fs::listing::{Attrs, ItemMeta};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 
 /// A folder that is left out.
 const GONE: u32 = u32::MAX;
 
-/// The table of `old` with the root's items replaced by `items` (`(name, bytes, attributes, dates)` each);
-/// `scan_new` walks a subfolder that is not in the table yet (name, attributes), `None` where it is not entered.
+/// The table of `old` with the root's items replaced by `items` (name and metadata each); `scan_new` walks a
+/// subfolder that is not in the table yet (name, attributes), `None` where it is not entered.
 /// `None` where `old` or a new subfolder's table did not keep every file: the caller walks it all again.
 pub(crate) fn patch_root<'a>(
     old: &Table,
-    items: impl Iterator<Item = (&'a OsStr, u64, u32, Dates)>,
-    scan_new: &mut dyn FnMut(&OsStr, u32) -> Option<Table>,
+    items: impl Iterator<Item = (&'a OsStr, ItemMeta)>,
+    scan_new: &mut dyn FnMut(&OsStr, Attrs) -> Option<Table>,
 ) -> Option<Table> {
     if !old.complete() {
         return None;
     }
     let mut b = Builder::new(old.root().to_path_buf(), KEEP);
     let mut root_files = Vec::new();
-    let mut folders: HashMap<&OsStr, u32> = HashMap::new();
-    for (name, size, attrs, dates) in items {
-        if attrs & ATTR_DIRECTORY != 0 {
-            folders.insert(name, attrs);
+    let mut folders: HashMap<&OsStr, Attrs> = HashMap::new();
+    for (name, meta) in items {
+        if meta.kind.is_folder() {
+            folders.insert(name, meta.attrs);
         } else {
-            root_files.push((name, size, dates));
+            root_files.push((name, meta.size, Dates::of_meta(&meta)));
         }
     }
     // The old folders that stay, under their new numbers (a parent always comes before its children).

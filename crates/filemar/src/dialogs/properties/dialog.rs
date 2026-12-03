@@ -12,7 +12,6 @@ use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::selectable::Selectable;
 use crate::widgets::{InputEvent, TextInput};
 use filemar_fs::control::Control;
-use filemar_fs::listing::ATTR_DIRECTORY;
 use filemar_fs::usage::HashAlgorithm;
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Task, Window};
@@ -161,7 +160,7 @@ impl Properties {
     pub(super) fn page_is_file(&self) -> bool {
         let Some(page) = &self.page else { return false };
         !filemar_fs::server::is_remote(self.items.path(page.index()))
-            && self.items.meta(page.index()).is_some_and(|m| m.attrs & ATTR_DIRECTORY == 0)
+            && self.items.meta(page.index()).is_some_and(|m| !m.kind.is_folder())
     }
 
     pub(super) fn start_hash(&mut self, cx: &mut Context<Self>) {

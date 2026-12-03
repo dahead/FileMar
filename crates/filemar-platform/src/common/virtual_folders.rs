@@ -2,7 +2,7 @@
 //! absolute root path, so the list's `folder.join(name)` is the drive itself.
 
 use crate::types::{Location, LocationGroup};
-use filemar_fs::listing::{ATTR_DIRECTORY, ItemMeta};
+use filemar_fs::listing::{ItemKind, ItemMeta};
 use std::ffi::OsStr;
 
 /// Visits the drive and network locations of `locations` as folders (each root once), and `label` with each one's
@@ -18,7 +18,7 @@ pub(crate) fn list_drives(
             continue;
         }
         seen.push(&loc.path);
-        visit(loc.path.as_os_str(), ItemMeta { attrs: ATTR_DIRECTORY, ..Default::default() });
+        visit(loc.path.as_os_str(), ItemMeta { kind: ItemKind::Folder, ..Default::default() });
         label(loc.path.as_os_str(), &drive_label(loc));
     }
 }

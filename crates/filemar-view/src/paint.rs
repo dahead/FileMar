@@ -6,7 +6,7 @@ use super::view_cx::ViewRead;
 use crate::icon::{Icon, ThumbStamp};
 use crate::view_host::ItemIcons;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::listing::{ATTR_PINNED, FileItem};
+use filemar_fs::listing::{CloudState, FileItem};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
@@ -104,9 +104,7 @@ pub fn icon(
     if let Some(item) = local.filter(|_| c.thumbnails && !it.is_dir() && !it.is_cloud_only()) {
         found = c.icons.thumbnail(item, ThumbStamp::of(it), px, generation);
     }
-    if let Some(item) =
-        local.filter(|_| found.is_none() && filemar_platform::current().icons().needs_item_icon(ext, it.attrs))
-    {
+    if let Some(item) = local.filter(|_| found.is_none() && c.icons.needs_item_icon(ext, it.kind(), it.attrs())) {
         found = c.icons.item_icon(item, px, generation);
     }
     let color = if it.is_dir() { list.folder_color(item) } else { None };
@@ -191,18 +189,20 @@ fn fallback(painter: &mut Painter, rect: Rect, size: f32, dir: bool, folder: Opt
 /// filled circle = always kept on this device.
 pub fn cloud_status(painter: &mut Painter, center: V2, item: &FileItem, p: &Palette) {
     let green = gpui::rgb(0x109C3C);
-    if item.is_cloud_only() {
-        painter.text(center, Align::Center, "☁", Size::Body, p.text_secondary);
-        return;
-    }
     let radius = 6.0;
-    let pinned = item.attrs & ATTR_PINNED != 0;
-    let check = if pinned {
-        painter.circle_filled(center, radius, green);
-        gpui::rgb(0xFFFFFF)
-    } else {
-        painter.circle_stroke(center, radius, 1.2, green);
-        green
+    let check = match item.attrs().cloud_state() {
+        CloudState::RecallOnOpen | CloudState::OnlineOnly => {
+            painter.text(center, Align::Center, "☁", Size::Body, p.text_secondary);
+            return;
+        }
+        CloudState::Pinned => {
+            painter.circle_filled(center, radius, green);
+            gpui::rgb(0xFFFFFF)
+        }
+        CloudState::Local => {
+            painter.circle_stroke(center, radius, 1.2, green);
+            green
+        }
     };
     let points = [center + v2(-3.0, 0.2), center + v2(-1.0, 2.2), center + v2(3.0, -2.0)];
     painter.polyline(&points, 1.4, check);

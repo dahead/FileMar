@@ -86,7 +86,7 @@ pub(crate) fn list_shares(
     server: &str,
     visit: &mut dyn FnMut(&std::ffi::OsStr, filemar_fs::listing::ItemMeta),
 ) -> io::Result<()> {
-    use filemar_fs::listing::{ATTR_DIRECTORY, ItemMeta};
+    use filemar_fs::listing::{ItemKind, ItemMeta};
     use windows::Win32::NetworkManagement::NetManagement::NetApiBufferFree;
     use windows::Win32::Storage::FileSystem::{NetShareEnum, SHARE_INFO_1, STYPE_DISKTREE, STYPE_MASK};
     const MAX_PREFERRED_LENGTH: u32 = u32::MAX;
@@ -113,7 +113,7 @@ pub(crate) fn list_shares(
             if share_name.ends_with('$') {
                 continue;
             }
-            visit(std::ffi::OsStr::new(&share_name), ItemMeta { attrs: ATTR_DIRECTORY, ..Default::default() });
+            visit(std::ffi::OsStr::new(&share_name), ItemMeta { kind: ItemKind::Folder, ..Default::default() });
         }
         // SAFETY: the buffer came from NetShareEnum.
         unsafe { NetApiBufferFree(Some(buffer as *const core::ffi::c_void)) };

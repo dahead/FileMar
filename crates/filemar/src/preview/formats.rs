@@ -2,7 +2,7 @@
 //! an aligned table, and a hex dump of the beginning of other binary files.
 
 use super::loaded::{Loaded, Syntax, build};
-use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN};
+use filemar_fs::listing::Attr;
 use filemar_ui_base::format;
 use std::fmt::Write;
 use std::io::Read;
@@ -28,14 +28,14 @@ pub(super) fn folder(path: &Path) -> Loaded {
     let mut entries: Vec<(bool, String, u64)> = Vec::new();
     let (mut files, mut folders, mut bytes) = (0u64, 0u64, 0u64);
     let result = platform.dir_reader().read_dir(path, &mut |name, meta| {
-        let dir = meta.attrs & ATTR_DIRECTORY != 0;
+        let dir = meta.kind.is_folder();
         if dir {
             folders += 1;
         } else {
             files += 1;
             bytes += meta.size;
         }
-        if entries.len() < MAX_ENTRIES && meta.attrs & ATTR_HIDDEN == 0 {
+        if entries.len() < MAX_ENTRIES && !meta.attrs.has(Attr::Hidden) {
             entries.push((dir, name.to_string_lossy().into_owned(), meta.size));
         }
     });

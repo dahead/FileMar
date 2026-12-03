@@ -19,7 +19,7 @@ pub struct RemoteMeta {
 
 impl RemoteMeta {
     pub fn is_dir(&self) -> bool {
-        self.meta.attrs & crate::listing::ATTR_DIRECTORY != 0
+        self.meta.kind.is_folder()
     }
 }
 
@@ -61,7 +61,7 @@ pub trait RemoteFs: Send + Sync {
         control: &crate::control::Control,
     ) -> io::Result<()>;
 
-    /// What `path` is: links are followed but keep [`crate::listing::ATTR_LINK`] (a broken one describes itself);
+    /// What `path` is: links are followed but stay a [`crate::listing::ItemKind::Link`] (a broken one describes itself);
     /// `ErrorKind::NotFound` when it does not exist.
     fn stat(&self, path: &str) -> io::Result<RemoteMeta>;
 

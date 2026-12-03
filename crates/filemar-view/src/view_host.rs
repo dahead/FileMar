@@ -7,6 +7,7 @@ use filemar_core::folder_colors::Rgb;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
 use filemar_core::view_sections::ViewSections;
+use filemar_fs::listing::{Attrs, ItemKind};
 use filemar_fs::path::{LocalPath, PlaceKind};
 use filemar_platform::{Location, PlaceIcon};
 use gpui::{App, EntityId, Window};
@@ -75,6 +76,9 @@ pub trait ItemIcons {
     /// Gives the images of evicted icons back to the window.
     fn drop_evicted(&mut self, window: &mut Window, cx: &App);
     fn type_icon(&mut self, ext: &str, dir: bool, px: u32) -> Option<Icon>;
+    /// Whether items of this type have an icon of their own (executables, shortcuts, folders with a custom icon),
+    /// which [`ItemIcons::item_icon`] reads.
+    fn needs_item_icon(&self, ext: &str, kind: ItemKind, attrs: Attrs) -> bool;
     fn item_icon(&mut self, item: LocalItem, px: u32, generation: u64) -> Option<Icon>;
     fn thumbnail(&mut self, item: LocalItem, stamp: ThumbStamp, px: u32, generation: u64) -> Option<Icon>;
     fn folder_icon(&mut self, color: Rgb, px: u32) -> Option<Icon>;

@@ -1,4 +1,5 @@
 use crate::types::{Image, PlaceIcon};
+use filemar_fs::listing::{Attrs, ItemKind};
 use filemar_fs::path::LocalPath;
 use std::path::Path;
 
@@ -7,7 +8,7 @@ pub trait Icons: Send + Sync {
     /// Icon of a file type (`ext` lowercase without dot, "" for none) or of a folder, about `size` px square.
     fn type_icon(&self, ext: &str, is_dir: bool, size: u32) -> Option<Image>;
     /// True if items of this type have their own icon (executables, shortcuts, folders with a custom icon).
-    fn needs_item_icon(&self, ext: &str, attrs: u32) -> bool;
+    fn needs_item_icon(&self, ext: &str, kind: ItemKind, attrs: Attrs) -> bool;
     /// Icon of one specific item, for types where [`Icons::needs_item_icon`] is true.
     fn item_icon(&self, path: &LocalPath, size: u32) -> Option<Image>;
     /// Icon of a program given as a custom command's program: an absolute path or a name found on `PATH`

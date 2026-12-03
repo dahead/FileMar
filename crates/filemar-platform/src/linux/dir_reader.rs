@@ -6,7 +6,7 @@
 
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::DirReader;
-use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
+use filemar_fs::listing::{Attr, Attrs, HardLinkId, ItemKind, ItemMeta};
 use filemar_fs::path::{PlaceKind, Rules};
 use filemar_fs::time::Timestamp;
 use rayon::prelude::*;
@@ -133,10 +133,7 @@ impl DirReader for LinuxDirReader {
                 out(name, None);
                 continue;
             };
-            let mut meta = ItemMeta::default();
-            if name.as_bytes().first() == Some(&b'.') {
-                meta.attrs |= ATTR_HIDDEN;
-            }
+            let mut meta = ItemMeta { attrs: Attrs::NONE.with_unix_name(name.as_bytes()), ..ItemMeta::default() };
             out(name, stat_into(&fd, c, &mut meta).then_some(meta));
         }
     }
@@ -159,18 +156,16 @@ fn read_entries(
         if bytes == b"." || bytes == b".." {
             continue;
         }
-        let mut attrs = match entry.file_type() {
-            FileType::Directory => ATTR_DIRECTORY,
-            FileType::Symlink => ATTR_REPARSE | ATTR_LINK,
-            _ => 0,
+        let (kind, attrs) = match entry.file_type() {
+            FileType::Directory => (ItemKind::Folder, Attrs::NONE),
+            FileType::Symlink => (ItemKind::Link { to_folder: false }, Attrs::NONE.with(Attr::Reparse)),
+            _ => (ItemKind::File, Attrs::NONE),
         };
-        if bytes.first() == Some(&b'.') {
-            attrs |= ATTR_HIDDEN;
-        }
+        let attrs = attrs.with_unix_name(bytes);
         let name_off = chunk.names.len() as u32;
         chunk.names.extend_from_slice(bytes);
         chunk.names.push(0);
-        let meta = ItemMeta { attrs, ..Default::default() };
+        let meta = ItemMeta { kind, attrs, ..Default::default() };
         chunk.items.push(Pending { name_off, name_len: bytes.len() as u32, meta });
         if chunk.items.len() >= limit {
             if !deliver(fd, &mut chunk, visit, control) {
@@ -267,24 +262,23 @@ fn stat_into(dir: &OwnedFd, name: &CStr, meta: &mut ItemMeta) -> bool {
     let Ok(st) = statx(dir.as_fd(), name, flags, mask) else { return false };
     let file_type = FileType::from_raw_mode(st.stx_mode as _);
     if file_type == FileType::Directory {
-        meta.attrs |= ATTR_DIRECTORY;
+        meta.kind = ItemKind::Folder;
     } else if file_type == FileType::Symlink {
-        meta.attrs |= ATTR_REPARSE | ATTR_LINK;
+        meta.attrs.insert(Attr::Reparse);
         // A link to a folder counts as a folder (not followed by recursive walks, see `DirReader`).
         let follows = statx(dir.as_fd(), name, AtFlags::STATX_DONT_SYNC, StatxFlags::TYPE);
-        if follows.is_ok_and(|t| FileType::from_raw_mode(t.stx_mode as _) == FileType::Directory) {
-            meta.attrs |= ATTR_DIRECTORY;
-        }
+        let to_folder = follows.is_ok_and(|t| FileType::from_raw_mode(t.stx_mode as _) == FileType::Directory);
+        meta.kind = ItemKind::Link { to_folder };
     } else {
         meta.size = st.stx_size;
         // `stx_blocks` counts 512-byte units, whatever the file system's block size.
         meta.allocated = st.stx_blocks.saturating_mul(512);
         if st.stx_nlink > 1 {
-            meta.hard_link_id = st.stx_ino;
+            meta.hard_link_id = HardLinkId::new(st.stx_ino);
         }
     }
     if st.stx_mode as u32 & 0o222 == 0 {
-        meta.attrs |= ATTR_READONLY;
+        meta.attrs.insert(Attr::ReadOnly);
     }
     meta.modified = Timestamp::from_unix(st.stx_mtime.tv_sec);
     let filled = StatxFlags::from_bits_retain(st.stx_mask);

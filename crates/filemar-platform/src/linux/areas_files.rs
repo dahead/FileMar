@@ -7,6 +7,7 @@ use super::{
 use crate::areas::{Clipboard, Icons, Items, Launcher, Network, Places, Platform, TrashBin};
 use crate::common::trash::SystemTrash;
 use crate::types::{ClipboardFiles, DiskSpace, Image, LaunchRequest, Location, PlaceIcon, RunAs};
+use filemar_fs::listing::{Attrs, ItemKind};
 use filemar_fs::path::LocalPath;
 use filemar_fs::path::PathCase;
 use filemar_fs::transfer::Trash;
@@ -39,7 +40,7 @@ impl Icons for LinuxPlatform {
         icons::type_icon(ext, is_dir, size)
     }
 
-    fn needs_item_icon(&self, ext: &str, _attrs: u32) -> bool {
+    fn needs_item_icon(&self, ext: &str, _kind: ItemKind, _attrs: Attrs) -> bool {
         icons::needs_item_icon(ext)
     }
 

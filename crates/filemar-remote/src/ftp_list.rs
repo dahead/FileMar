@@ -1,23 +1,17 @@
 //! FTP listing lines (`MLSD` / `MLST` facts, Unix `ls -l` and DOS `LIST` lines) to filemar's item data.
 
-use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ItemMeta};
+use filemar_fs::listing::{Attrs, ItemKind, ItemMeta};
 use filemar_fs::server::RemoteMeta;
 use filemar_fs::time::Timestamp;
 use suppaftp::list::{File, ListParser, PosixPexQuery};
 
 fn meta(file: &File) -> ItemMeta {
-    let mut attrs = 0;
-    if file.is_directory() {
-        attrs |= ATTR_DIRECTORY;
-    }
-    if file.is_symlink() {
-        attrs |= ATTR_LINK;
-    }
-    if file.name().starts_with('.') {
-        attrs |= ATTR_HIDDEN;
-    }
+    let target = if file.is_directory() { ItemKind::Folder } else { ItemKind::File };
+    let kind = if file.is_symlink() { ItemKind::link_to(target) } else { target };
+    let attrs = Attrs::NONE.with_unix_name(file.name().as_bytes());
     let modified = Timestamp::from_system(file.modified());
-    ItemMeta { attrs, size: if file.is_directory() { 0 } else { file.size() as u64 }, modified, ..Default::default() }
+    let size = if file.is_directory() { 0 } else { file.size() as u64 };
+    ItemMeta { kind, attrs, size, modified, ..Default::default() }
 }
 
 fn mode(file: &File) -> u32 {
@@ -62,5 +56,5 @@ pub(crate) fn parse_mlst(line: &str) -> Option<RemoteMeta> {
 
 /// The server's root, which servers do not describe.
 pub(crate) fn root() -> RemoteMeta {
-    RemoteMeta { meta: ItemMeta { attrs: ATTR_DIRECTORY, ..Default::default() }, ..Default::default() }
+    RemoteMeta { meta: ItemMeta { kind: ItemKind::Folder, ..Default::default() }, ..Default::default() }
 }

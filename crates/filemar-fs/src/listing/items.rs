@@ -1,32 +1,12 @@
-//! A folder's items: names in one string arena, flat fixed-size records, and the attributes they carry.
+//! A folder's items: names in one string arena and flat fixed-size records.
 
+use super::attrs::{Attr, Attrs, ItemBits, ItemKind};
 use super::extensions::Extensions;
 use super::ix::ItemIx;
 use crate::time::Timestamp;
 use std::ffi::{OsStr, OsString};
 use std::ops::Index;
 use std::path::{Path, PathBuf};
-
-/// Attribute bits (Windows `FILE_ATTRIBUTE_*` values; the Linux enumeration maps to them).
-pub const ATTR_READONLY: u32 = 0x1;
-pub const ATTR_HIDDEN: u32 = 0x2;
-pub const ATTR_SYSTEM: u32 = 0x4;
-pub const ATTR_DIRECTORY: u32 = 0x10;
-pub const ATTR_ARCHIVE: u32 = 0x20;
-pub const ATTR_REPARSE: u32 = 0x400;
-pub(crate) const ATTR_OFFLINE: u32 = 0x1000;
-/// Cloud file kept on this device ("Always keep on this device").
-pub const ATTR_PINNED: u32 = 0x8_0000;
-/// Cloud placeholder that is downloaded when opened.
-pub(crate) const ATTR_RECALL_ON_OPEN: u32 = 0x4_0000;
-/// Cloud placeholder whose content is not on the disk (OneDrive "online only").
-pub(crate) const ATTR_RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
-/// filemar's own flag (unused by Windows): a symbolic link or junction (Windows marks cloud placeholders as reparse
-/// points too, so [`ATTR_REPARSE`] alone does not say "link"). Its icon gets the link arrow.
-pub const ATTR_LINK: u32 = 0x4000_0000;
-/// filemar's own flag (unused by Windows): the item was deleted after the listing was read (watcher). Removed items
-/// stay in the arena but leave every index vector.
-pub(crate) const ATTR_REMOVED: u32 = 0x8000_0000;
 
 /// One item of a folder (56 bytes: a 100k folder's items take 5.6 MB). Its name is in the arena of the owning
 /// [`Listing`] ([`NameText`]).
@@ -35,7 +15,8 @@ pub struct FileItem {
     pub text: NameText,
     /// Interned lowercase extension, see [`Extensions`]; 0 = none.
     pub ext_id: u16,
-    pub attrs: u32,
+    /// Kind, attributes and the removed mark: [`FileItem::kind`], [`FileItem::attrs`], [`FileItem::is_removed`].
+    bits: ItemBits,
     pub size: u64,
     /// Last write time.
     pub modified: Option<Timestamp>,
@@ -59,33 +40,56 @@ pub struct NameText {
 }
 
 impl FileItem {
+    pub fn kind(&self) -> ItemKind {
+        self.bits.kind()
+    }
+
+    pub fn attrs(&self) -> Attrs {
+        self.bits.attrs()
+    }
+
+    /// A folder or a link to one.
     pub fn is_dir(&self) -> bool {
-        self.attrs & ATTR_DIRECTORY != 0
+        self.kind().is_folder()
     }
 
-    /// A symbolic link or junction ([`ATTR_LINK`]).
+    /// A symbolic link or junction.
     pub fn is_link(&self) -> bool {
-        self.attrs & ATTR_LINK != 0
+        self.kind().is_link()
     }
 
+    /// The item was deleted after the listing was read (watcher). Removed items stay in the arena but leave every
+    /// index vector.
     pub fn is_removed(&self) -> bool {
-        self.attrs & ATTR_REMOVED != 0
+        self.bits.is_removed()
     }
 
     pub fn is_hidden(&self) -> bool {
-        self.attrs & ATTR_HIDDEN != 0
+        self.attrs().has(Attr::Hidden)
     }
 
     /// Cloud file whose content must be downloaded before it can be read.
     pub fn is_cloud_only(&self) -> bool {
-        self.attrs & (ATTR_RECALL_ON_DATA_ACCESS | ATTR_RECALL_ON_OPEN | ATTR_OFFLINE) != 0
+        self.attrs().cloud_state().needs_download()
+    }
+}
+
+/// The identity of a file with several names (hard links): equal for every name of it within one file system.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct HardLinkId(std::num::NonZeroU64);
+
+impl HardLinkId {
+    /// The file with the number `id` (an inode number); `None` for 0.
+    pub fn new(id: u64) -> Option<HardLinkId> {
+        std::num::NonZeroU64::new(id).map(HardLinkId)
     }
 }
 
 /// Metadata of an item before it is added to a listing.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ItemMeta {
-    pub attrs: u32,
+    pub kind: ItemKind,
+    pub attrs: Attrs,
     pub size: u64,
     pub modified: Option<Timestamp>,
     pub created: Option<Timestamp>,
@@ -95,9 +99,9 @@ pub struct ItemMeta {
     /// Bytes the item takes on its drive (whole blocks; less for a sparse, compressed or cloud file); 0 = unknown.
     /// Not kept in a [`Listing`]: folder sizes read it while they walk.
     pub allocated: u64,
-    /// A file with several names (hard links): equal for every name of it within one file system; 0 = a single
-    /// name or unknown. Not kept in a [`Listing`].
-    pub hard_link_id: u64,
+    /// Set for a file with several names (hard links); `None` for a single name or where it is unknown. Not kept
+    /// in a [`Listing`].
+    pub hard_link_id: Option<HardLinkId>,
 }
 
 /// Longest name kept (bytes); longer ones (only possible inside ZIP files) are cut at a character boundary.
@@ -173,7 +177,8 @@ impl Listing {
         let it = &self.items[i.as_usize()];
         let [accessed, changed] = self.times[i.as_usize()];
         ItemMeta {
-            attrs: it.attrs,
+            kind: it.kind(),
+            attrs: it.attrs(),
             size: it.size,
             modified: it.modified,
             created: it.created,
@@ -262,9 +267,8 @@ impl Listing {
         }
         truncate_name(&mut self.text, lower_off);
         let lower = &self.text[lower_off..];
-        let is_dir = meta.attrs & ATTR_DIRECTORY != 0;
         let ext_start = match lower.rfind('.') {
-            Some(p) if p > 0 && !is_dir => p + 1,
+            Some(p) if p > 0 && !meta.kind.is_folder() => p + 1,
             _ => lower.len(),
         };
         let ext_id = self.extensions.intern(&lower[ext_start..]);
@@ -273,7 +277,7 @@ impl Listing {
         self.items.push(FileItem {
             text: NameText { off: text_off, len: name_len as u16, lower: lower_len },
             ext_id,
-            attrs: meta.attrs & !ATTR_REMOVED,
+            bits: ItemBits::new(meta.kind, meta.attrs),
             size: meta.size,
             modified: meta.modified,
             created: meta.created,
@@ -297,15 +301,15 @@ impl Listing {
         self.raw_names.extend(other.raw_names.into_iter().map(|(i, n)| (i + index_base, n)));
     }
 
-    /// Marks item `i` as deleted (see [`ATTR_REMOVED`]).
+    /// Marks item `i` as deleted (see [`FileItem::is_removed`]).
     pub fn mark_removed(&mut self, i: ItemIx) {
-        self.items[i.as_usize()].attrs |= ATTR_REMOVED;
+        self.items[i.as_usize()].bits.mark_removed();
     }
 
     /// Updates the metadata of item `i` in place (watcher change, statx results arriving later).
     pub fn set_meta(&mut self, i: ItemIx, meta: ItemMeta) {
         let item = &mut self.items[i.as_usize()];
-        item.attrs = meta.attrs & !ATTR_REMOVED;
+        item.bits = ItemBits::new(meta.kind, meta.attrs);
         item.size = meta.size;
         item.modified = meta.modified;
         item.created = meta.created;

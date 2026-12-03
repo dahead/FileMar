@@ -6,18 +6,18 @@
 //! folder above it change by the difference, and the children of each are sorted largest first again. The nodes
 //! of the folder's old files are reused; gone subfolders stay in the node list unreachable, until the next scan.
 
-use filemar_fs::listing::ATTR_DIRECTORY;
+use filemar_fs::listing::{Attrs, ItemMeta};
 use filemar_fs::usage::{FILES_PER_FOLDER, Node, NodeKind, UsageTree};
 use std::collections::HashMap;
 use std::ffi::OsStr;
 
-/// Replaces the children of `folder` with `items` (`(name, bytes, attributes)` each); `scan_new` scans a subfolder
-/// that is not in the tree yet (name, attributes), `None` where it is not entered.
+/// Replaces the children of `folder` with `items` (name and metadata each); `scan_new` scans a subfolder that is
+/// not in the tree yet (name, attributes), `None` where it is not entered.
 pub(crate) fn patch_level<'a>(
     tree: &mut UsageTree,
     folder: u32,
-    items: impl Iterator<Item = (&'a OsStr, u64, u32)>,
-    scan_new: &mut dyn FnMut(&OsStr, u32) -> Option<UsageTree>,
+    items: impl Iterator<Item = (&'a OsStr, ItemMeta)>,
+    scan_new: &mut dyn FnMut(&OsStr, Attrs) -> Option<UsageTree>,
 ) {
     let Some(old) = tree.nodes.get(folder as usize) else { return };
     let (old_size, old_files) = (old.size, old.files);
@@ -32,14 +32,15 @@ pub(crate) fn patch_level<'a>(
     }
     let mut children = Vec::new();
     let mut files: Vec<(&OsStr, u64)> = Vec::new();
-    for (name, size, attrs) in items {
-        if attrs & ATTR_DIRECTORY == 0 {
-            files.push((name, size));
+    for (name, meta) in items {
+        if !meta.kind.is_folder() {
+            files.push((name, meta.size));
             continue;
         }
         if let Some(node) = folders.remove(name) {
             children.push(node);
-        } else if let Some(node) = scan_new(name, attrs).and_then(|sub| graft(tree, &mut free, folder, name, sub)) {
+        } else if let Some(node) = scan_new(name, meta.attrs).and_then(|sub| graft(tree, &mut free, folder, name, sub))
+        {
             children.push(node);
         }
     }
