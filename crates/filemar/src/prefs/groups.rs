@@ -17,8 +17,8 @@ use filemar_core::session::GroupId;
 use filemar_core::step::Step;
 use filemar_i18n::t;
 use filemar_i18n::tf;
+use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::theme::metrics as m;
-use filemar_ui_base::theme::rgb;
 use gpui::{
     App, AppContext as _, Context, Entity, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window,
     div, px,
@@ -63,7 +63,7 @@ pub(crate) fn rows(
             colors = colors.child(
                 swatch(
                     gpui::SharedString::from(format!("{}-c{ci}", group.id)),
-                    rgb(color),
+                    color.to_rgba(),
                     14.0,
                     group.color == color,
                     p,
@@ -77,7 +77,7 @@ pub(crate) fn rows(
                 .flex()
                 .items_center()
                 .gap(px(m::SETTINGS_SPACE_M))
-                .child(div().size(px(12.0)).rounded(px(6.0)).bg(rgb(group.color)))
+                .child(div().size(px(12.0)).rounded(px(6.0)).bg(group.color.to_rgba()))
                 .child(text_field(&name, p, window, cx).w(px(200.0)))
                 .child(colors),
         );

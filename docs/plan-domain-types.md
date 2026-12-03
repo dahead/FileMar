@@ -132,7 +132,7 @@ Made 2026-12-03.
 - Findings: F8, F20, F21, F29, F47, C20, C29, A8 (bool arguments), A20, A44, A56, TB7, TB10, TB15, JB3, T9, R8, PF4,
   WG6, WG7, V9, V13 (bool parts), MT4, TI4 (stored setting), TI8, PL7 (directions), SC8 (directions), FP11, SP5.
 
-#### D4 Colors
+#### D4 Colors **done**
 
 - `filemar-core`: `Rgb` with `to_rgba()` (ui-base side), `luma()`, `text_on()`; `PaletteColor::{Red, …, Gray}` with
   `message_id()` and `rgb()`; `folder_colors::PALETTE` and `tags::gray()`/`defaults()` index nothing by position.

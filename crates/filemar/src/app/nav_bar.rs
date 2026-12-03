@@ -15,6 +15,7 @@ use crate::widgets::{Tooltip, menu::MenuEntry};
 use filemar_core::navigation::HistoryDirection;
 use filemar_core::settings::AddressBar;
 use filemar_i18n::t;
+use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
@@ -190,7 +191,7 @@ impl Navigator {
             let colors = &SettingsStore::read(cx).list.folder_colors;
             if colors.is_empty() { None } else { colors.inherited(folder) }
         };
-        let folder_color = color.map_or_else(glyphs::folder_color, crate::tabs::menu::rgb);
+        let folder_color = color.map_or_else(glyphs::folder_color, RgbExt::to_rgba);
         let kind = place.kind();
         let icon = if kind.is_jobs() {
             crate::ops::look::Icon::Jobs.element(m::ICON_SMALL, p.text_secondary).into_any_element()

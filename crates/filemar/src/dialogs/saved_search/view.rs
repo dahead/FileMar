@@ -12,6 +12,7 @@ use filemar_fs::search::{Period, SizeUnit};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::keys::Key;
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, Div, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render,
@@ -177,7 +178,7 @@ impl Render for SavedSearchDialog {
                 .ml(px(m::SAVED_SEARCH_LABEL))
                 .mt(px(4.0))
                 .text_size(px(m::FONT_SMALL))
-                .text_color(controls::error_color(p))
+                .text_color(Tone::Error.color(p))
                 .child(t(id))
         });
         // The reason Save is disabled; the name's own problem stands below its field already.

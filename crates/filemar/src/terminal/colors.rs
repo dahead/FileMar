@@ -1,8 +1,9 @@
 //! Terminal colors: the 16 ANSI colors for dark and light themes, the xterm 256-color cube, and default
 //! foreground/background from the app palette (so the terminal sits in the theme like the file list).
 
+use filemar_core::folder_colors::Rgb;
 use filemar_term::{Cell, Color};
-use filemar_ui_base::theme::palettes::c;
+use filemar_ui_base::color::{RgbExt as _, hex as c};
 use filemar_ui_base::theme::{self, Palette};
 use gpui::Rgba;
 
@@ -58,20 +59,16 @@ pub(super) struct Colors {
     pub(super) key: usize,
 }
 
-fn rgb(r: u8, g: u8, b: u8) -> Rgba {
-    Rgba { r: f32::from(r) / 255.0, g: f32::from(g) / 255.0, b: f32::from(b) / 255.0, a: 1.0 }
-}
-
 impl Colors {
     pub(super) fn new(p: &'static Palette) -> Colors {
         let mut selection = p.accent;
-        selection.a = if p.dark { 0.55 } else { 0.35 };
+        selection.a = p.brightness.dark_or(0.55, 0.35);
         Colors {
             fg: p.text,
             bg: p.content,
             cursor: p.text,
             selection,
-            ansi: if p.dark { &ANSI_DARK } else { &ANSI_LIGHT },
+            ansi: p.brightness.dark_or(&ANSI_DARK, &ANSI_LIGHT),
             key: p as *const Palette as usize,
         }
     }
@@ -82,11 +79,11 @@ impl Colors {
             16..=231 => {
                 let i = i - 16;
                 let level = |v: u8| if v == 0 { 0 } else { 55 + v * 40 };
-                rgb(level(i / 36), level(i / 6 % 6), level(i % 6))
+                Rgb(level(i / 36), level(i / 6 % 6), level(i % 6)).to_rgba()
             }
             _ => {
                 let v = 8 + (i - 232) * 10;
-                rgb(v, v, v)
+                Rgb(v, v, v).to_rgba()
             }
         }
     }
@@ -98,12 +95,12 @@ impl Colors {
             Color::Default => self.fg,
             Color::Indexed(i) if bold && i < 8 => self.indexed(i + 8),
             Color::Indexed(i) => self.indexed(i),
-            Color::Rgb(r, g, b) => rgb(r, g, b),
+            Color::Rgb(r, g, b) => Rgb(r, g, b).to_rgba(),
         };
         let mut bg = match cell.bg {
             Color::Default => self.bg,
             Color::Indexed(i) => self.indexed(i),
-            Color::Rgb(r, g, b) => rgb(r, g, b),
+            Color::Rgb(r, g, b) => Rgb(r, g, b).to_rgba(),
         };
         if cell.attrs & Cell::INVERSE != 0 {
             std::mem::swap(&mut fg, &mut bg);

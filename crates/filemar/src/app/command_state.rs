@@ -8,6 +8,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::tabs::Tabs;
 use crate::widgets::menu::MenuEntry;
+use filemar_ui_base::color::RgbExt as _;
 use gpui::{App, Context, Entity, Window};
 
 /// The window's command states for a builder of menu entries or buttons: whether a command can run now and its check
@@ -57,7 +58,7 @@ impl<'a> CommandStates<'a> {
             entry = entry.checked(on);
         }
         if let Some(color) = cmd.folder_color() {
-            entry = entry.dot(crate::tabs::menu::rgb(color));
+            entry = entry.dot(color.to_rgba());
         }
         entry
     }

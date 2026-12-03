@@ -11,6 +11,7 @@ use crate::model::Opening;
 use crate::model::Weapon;
 use crate::theme as tf;
 use filemar_fs::time::Timestamp;
+use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::Painter;
 use filemar_view::view_cx::ViewMut;
@@ -101,7 +102,7 @@ impl ViewPaint for Fps {
             }
             _ => 0.0,
         };
-        let accent = rgb(vcx.core.palette().accent);
+        let accent = vcx.core.palette().accent.to_pixel();
         let mut sprites = std::mem::take(&mut self.paint.sprites);
         let scene = render::Scene {
             room: &self.level.room,
@@ -247,10 +248,4 @@ impl FpsCanvas {
 fn sprite_scale(size: u64) -> f32 {
     let t = (((size as f64) + 1.0).log10() as f32 / tf::SPRITE_FULL_LOG).clamp(0.0, 1.0);
     tf::SPRITE_MIN + (tf::SPRITE_MAX - tf::SPRITE_MIN) * t
-}
-
-/// A palette color as `0xFFRRGGBB`.
-pub(crate) fn rgb(c: gpui::Rgba) -> u32 {
-    let b = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u32;
-    0xFF00_0000 | b(c.r) << 16 | b(c.g) << 8 | b(c.b)
 }

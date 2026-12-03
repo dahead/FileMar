@@ -6,6 +6,7 @@ use crate::commands::{Cmd, Command};
 use crate::widgets::{Tooltip, button, primary_button};
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, StatefulInteractiveElement as _,
@@ -84,7 +85,7 @@ pub(super) fn footer<V: 'static>(
             .items_center()
             .h(px(FOOTER_LINE))
             .gap(px(6.0))
-            .text_color(crate::ops::look::warn(p))
+            .text_color(Tone::Warning.color(p))
             .child(tn!("shelf.missing_n", missing, missing))
             .child(remove)
     });
@@ -110,7 +111,7 @@ pub(super) fn footer<V: 'static>(
                         .min_w_0()
                         .whitespace_nowrap()
                         .text_ellipsis_middle()
-                        .text_color(if target.is_some() { p.text_secondary } else { crate::ops::look::warn(p) })
+                        .text_color(if target.is_some() { p.text_secondary } else { Tone::Warning.color(p) })
                         .child(caption),
                 )
                 .child(clear),

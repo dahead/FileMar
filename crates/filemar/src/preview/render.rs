@@ -49,7 +49,7 @@ const LIGHT: SyntaxColors =
     SyntaxColors { comment: 0x008000, string: 0xA31515, number: 0x098658, keyword: 0x0000FF, key: 0x00519E };
 
 fn color(tok: Tok, p: &Palette) -> Rgba {
-    let s = if p.dark { &DARK } else { &LIGHT };
+    let s = p.brightness.dark_or(&DARK, &LIGHT);
     match tok {
         Tok::Text | Tok::Code | Tok::CodeBlock => p.text,
         Tok::Secondary => p.text_secondary,

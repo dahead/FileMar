@@ -9,6 +9,7 @@ use super::{Overlay, Plat, Stage};
 use crate::model::TILE_PX;
 use crate::theme as tp;
 use filemar_fs::time::Timestamp;
+use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
 use filemar_view::core::ItemRef;
@@ -130,7 +131,7 @@ impl Plat {
             carrying: !self.pack.carried.is_empty(),
             way_on,
             iris,
-            accent: rgb(vcx.core.palette().accent),
+            accent: vcx.core.palette().accent.to_pixel(),
             time: now as f32,
         };
         render::render(&mut self.paint.canvas, &scene);
@@ -264,10 +265,4 @@ impl Stage<'_> {
         let k = self.paint.px.max(0.01);
         v2((p.x - a.left()) / k + cx.round(), (p.y - a.top()) / k + cy.round())
     }
-}
-
-/// A palette color as `0xFFRRGGBB`.
-fn rgb(c: gpui::Rgba) -> u32 {
-    let b = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u32;
-    0xFF00_0000 | b(c.r) << 16 | b(c.g) << 8 | b(c.b)
 }

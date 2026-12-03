@@ -9,7 +9,7 @@ use crate::network::NetSnapshot;
 use crate::ops::clip::CutMark;
 use crate::places::Places;
 use filemar_core::settings::Settings;
-use filemar_ui_base::theme::rgb;
+use filemar_ui_base::color::RgbExt as _;
 use filemar_view::core::ListCore;
 
 /// What the annotations are made from, read once per sync.
@@ -41,7 +41,7 @@ impl Annotations {
             self.colors_mut().take(inputs.core, inputs.results.is_some(), colors, inputs.places);
         }
         let list = inputs.settings.list.tags.as_deref().unwrap_or_default();
-        let changed = self.tags.sync_list(inputs.settings_version, list, |t| rgb(t.color));
+        let changed = self.tags.sync_list(inputs.settings_version, list, |t| t.color.to_rgba());
         // The tag list's names, colors or order changed the masks: a sort or grouping by tags follows.
         Effects::when(changed == Some(true) && inputs.tag_order, Effects::RESORT)
     }

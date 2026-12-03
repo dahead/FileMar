@@ -11,12 +11,13 @@ use super::dialog::SettingsDialog;
 use super::parts::favorites::restore;
 use super::rows::Rows;
 use crate::widgets::button;
-use crate::widgets::controls::{disabled_button, error_color, help_text, link};
+use crate::widgets::controls::{disabled_button, help_text, link};
 use entries::{Entry, ListSpec};
 use filemar_core::navigation::{Favorite, is_hidden};
 use filemar_core::settings::Settings;
 use filemar_i18n::t;
 use filemar_i18n::tf;
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px};
 use std::path::Path;
@@ -87,7 +88,7 @@ fn status_rows(d: &mut SettingsDialog, r: &mut Rows, cx: &mut Context<SettingsDi
         r.add(div().flex().items_center().gap(px(m::SETTINGS_SPACE_M)).child(help_text(text, p)).child(undo));
     }
     if let Some((text, is_error)) = d.parts().favorites.message() {
-        r.add(help_text(text.to_owned(), p).text_color(if is_error { error_color(p) } else { p.text_secondary }));
+        r.add(help_text(text.to_owned(), p).text_color(if is_error { Tone::Error.color(p) } else { p.text_secondary }));
     }
 }
 

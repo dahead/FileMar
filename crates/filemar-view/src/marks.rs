@@ -3,6 +3,7 @@
 
 use filemar_core::tags::TagMask;
 use filemar_fs::compare::CompareMark;
+use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
 use filemar_ui_base::theme::{Palette, metrics as m};
@@ -46,8 +47,7 @@ pub fn badge(painter: &mut Painter, icon: Rect, mark: Option<CompareMark>, p: &P
     let c = V2 { x: icon.max.x - r * 0.8, y: icon.min.y + r * 0.8 };
     painter.circle_filled(c, r + 1.0, p.content);
     painter.circle_filled(c, r, fill);
-    let luma = 0.299 * fill.r + 0.587 * fill.g + 0.114 * fill.b;
-    let ink: Rgba = if luma > 0.6 { gpui::rgb(0x1A1A1A) } else { gpui::white().into() };
+    let ink = fill.text_on();
     let (d, w) = (r * 0.5, (r / 4.0).max(1.2));
     match mark {
         CompareMark::Same => {}
@@ -107,7 +107,7 @@ pub fn paint_dots(painter: &mut Painter, left: f32, cy: f32, mask: TagMask, colo
 pub fn unreachable_mark(painter: &mut Painter, icon: Rect) {
     let r = (icon.width() * 0.28).clamp(4.0, 10.0);
     let c = V2 { x: icon.max.x - r * 0.8, y: icon.max.y - r * 0.8 };
-    painter.circle_filled(c, r, gpui::rgb(0xC42B1C));
+    painter.circle_filled(c, r, filemar_ui_base::color::SIGNAL_RED);
     let d = r * 0.45;
     let white = gpui::white().into();
     painter.polyline(&[c - v2(d, d), c + v2(d, d)], 1.2, white);

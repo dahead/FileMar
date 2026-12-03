@@ -20,6 +20,7 @@ use crate::widgets::cursor::Move;
 use filemar_fs::listing::{Ext, FileType};
 use filemar_fs::path::PlaceKind;
 use filemar_i18n::t;
+use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::keys::Key;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -285,7 +286,7 @@ fn side_row(
     } else {
         cached_folder_icon(color, icon_size, window, cx)
     };
-    let folder = color.map(crate::tabs::menu::rgb);
+    let folder = color.map(RgbExt::to_rgba);
     let mut icon_color = folder.unwrap_or_else(glyphs::folder_color);
     if row.state.dim {
         icon_color.a = 0.45;
@@ -298,9 +299,7 @@ fn side_row(
             .flex()
             .items_center()
             .justify_center()
-            .child(
-                div().size(px(10.0 * zoom)).rounded_full().when_some(row.tag, |d, c| d.bg(crate::tabs::menu::rgb(c))),
-            )
+            .child(div().size(px(10.0 * zoom)).rounded_full().when_some(row.tag, |d, c| d.bg(c.to_rgba())))
             .into_any_element(),
         _ if row.saved_search => crate::ops::look::Icon::Search.element(icon_size, p.text_secondary).into_any_element(),
         Some(icon) => gpui::img(icon.image).size(px(icon_size)).opacity(opacity).into_any_element(),

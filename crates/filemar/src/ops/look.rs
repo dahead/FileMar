@@ -1,6 +1,6 @@
 //! The look shared by every card at the bottom of the file list (file operations and the window's small jobs such as
 //! "Copy hash"): a slim rounded card in the popup color, line icons, compact buttons, text links, small accent tags
-//! and the one warning color. Colors come from the palette only; the accent marks bars, the default button and tags.
+//! and the warning tone. Colors come from the palette only; the accent marks bars, the default button and tags.
 
 use crate::widgets::focus::{self, Control, Kind};
 use crate::widgets::pen::{self, Pen};
@@ -9,11 +9,6 @@ use gpui::{
     Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Rgba,
     SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, div, px,
 };
-
-/// The one warning color: an operation waits for a decision, or items failed.
-pub(crate) fn warn(p: &Palette) -> Rgba {
-    filemar_ui_base::theme::palettes::c(if p.dark { 0xE8B44C } else { 0x9D5D00 })
-}
 
 /// An empty card: column layout, popup color, 8 px radius, a 1 px divider border and a shadow.
 pub(crate) fn card(p: &Palette) -> Div {
@@ -78,7 +73,7 @@ pub(crate) fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p
         let (hover, pressed) = (mix(p.accent, p.text, 0.1), mix(p.accent, p.popup, 0.2));
         base.bg(p.accent)
             .border_color(p.accent)
-            .text_color(crate::widgets::controls::on_accent(p))
+            .text_color(p.on_accent())
             .font_weight(FontWeight::SEMIBOLD)
             .hover(move |s| s.bg(hover))
             .active(move |s| s.bg(pressed))

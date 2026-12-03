@@ -9,6 +9,7 @@ use super::Space;
 use super::{Hit, NONE};
 use crate::model::{self, IcicleFrame as Frame};
 use crate::theme::{self as ts, SpaceColors};
+use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::format::size_human;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
@@ -76,7 +77,7 @@ impl Space {
             if right - left < ts::TEXT_MIN {
                 continue;
             }
-            let ink = colors.text_on(fill);
+            let ink = fill.text_on();
             let cy = h.rect.center().y;
             size.clear();
             size_human(n.size, &mut size);

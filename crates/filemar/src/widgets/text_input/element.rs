@@ -122,8 +122,7 @@ impl Element for TextElement {
         } else {
             let a = line.x_for_index(selected.start);
             let b = line.x_for_index(selected.end);
-            let mut tint = p.accent;
-            tint.a = 0.35;
+            let tint = p.selection_tint();
             let rect = Bounds::from_corners(point(left + a, bounds.top()), point(left + b, bounds.bottom()));
             (Some(fill(rect, tint)), None)
         };

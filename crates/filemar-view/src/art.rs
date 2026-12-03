@@ -2,6 +2,7 @@
 //! pixels ([`Tex`], alpha 0: see-through), the color math the procedures draw with, and the file classes' art index.
 
 use filemar_fs::tree::FileClass;
+use filemar_ui_base::color::{opaque, pixel, pixel_channels};
 
 /// The color the tagger's stripe and the marker get from the theme's accent (replaced when drawing).
 pub const ACCENT_KEY: u32 = 0xFF00FF01;
@@ -48,8 +49,7 @@ pub fn noise(x: usize, y: usize, seed: u32) -> f32 {
 
 /// `rgb` with each channel times `f`.
 pub fn scale(rgb: u32, f: f32) -> u32 {
-    let c = |s: u32| ((((rgb >> s) & 0xFF) as f32 * f).clamp(0.0, 255.0) as u32) << s;
-    0xFF00_0000 | c(16) | c(8) | c(0)
+    pixel(pixel_channels(rgb).map(|c| (f32::from(c) * f).clamp(0.0, 255.0) as u8))
 }
 
 /// `rgb` with each channel times `f / 256` (integer math, for the per-pixel passes).
@@ -57,14 +57,14 @@ pub fn scale(rgb: u32, f: f32) -> u32 {
 pub fn shade(rgb: u32, f: u32) -> u32 {
     let rb = (((rgb & 0x00FF_00FF) * f) >> 8) & 0x00FF_00FF;
     let g = (((rgb & 0x0000_FF00) * f) >> 8) & 0x0000_FF00;
-    0xFF00_0000 | rb | g
+    opaque(rb | g)
 }
 
 /// `a` mixed towards `b` by `t`.
 pub fn mix(a: u32, b: u32, t: f32) -> u32 {
-    let c = |s: u32| {
-        let (x, y) = (((a >> s) & 0xFF) as f32, ((b >> s) & 0xFF) as f32);
-        ((x + (y - x) * t).clamp(0.0, 255.0) as u32) << s
-    };
-    0xFF00_0000 | c(16) | c(8) | c(0)
+    let (a, b) = (pixel_channels(a), pixel_channels(b));
+    pixel(std::array::from_fn(|k| {
+        let (x, y) = (f32::from(a[k]), f32::from(b[k]));
+        (x + (y - x) * t).clamp(0.0, 255.0) as u8
+    }))
 }

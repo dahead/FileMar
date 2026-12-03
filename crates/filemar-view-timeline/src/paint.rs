@@ -13,6 +13,7 @@ use super::{Frame, Hit, Stand, fx, scenery};
 use crate::theme::{self as tm, SkyColors};
 use filemar_fs::listing::ItemIx;
 use filemar_ui_base::axis::Orientation;
+use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, faded};
 use filemar_ui_base::theme::mix;
@@ -173,7 +174,6 @@ impl Timeline {
                             vcx,
                             pt,
                             ic,
-                            c,
                             f.rect(a, b, v0, v1 - gap),
                             (item, class),
                             lit(color),
@@ -271,11 +271,7 @@ impl Timeline {
     /// A folder's tint: the color the user gave it, else the folder yellow.
     pub(super) fn folder_color(&self, vcx: &ViewRead<'_>, item: ItemIx, c: &SkyColors) -> Rgba {
         match vcx.folder_color(item) {
-            Some(rgb) => mix(
-                Rgba { r: rgb.0 as f32 / 255.0, g: rgb.1 as f32 / 255.0, b: rgb.2 as f32 / 255.0, a: 1.0 },
-                c.label_major,
-                0.12,
-            ),
+            Some(rgb) => mix(rgb.to_rgba(), c.label_major, 0.12),
             None => c.segment(tm::FOLDER_RANK),
         }
     }

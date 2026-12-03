@@ -2,11 +2,12 @@
 //! check boxes), the Windows access list, the version resource and the Authenticode signature.
 
 use super::rows::row;
-use crate::widgets::controls::{self, error_color, good_color};
+use crate::widgets::controls;
 use crate::widgets::selectable::{self, Selectable};
 use crate::widgets::{Tooltip, checkbox};
 use filemar_i18n::t;
 use filemar_platform::{FileDetails, Signature};
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     App, Div, Entity, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
@@ -38,11 +39,15 @@ pub(super) fn view(
             out = out.child(row(t(label), sel(format!("v:{label}").into(), value.clone()), p));
         }
         let signature = match &details.signature {
-            Some(Signature::Valid(signer)) if signer.is_empty() => Some((t("props.valid").to_owned(), good_color(p))),
-            Some(Signature::Valid(signer)) => Some((filemar_i18n::tf!("props.valid_signed", signer), good_color(p))),
+            Some(Signature::Valid(signer)) if signer.is_empty() => {
+                Some((t("props.valid").to_owned(), Tone::Success.color(p)))
+            }
+            Some(Signature::Valid(signer)) => {
+                Some((filemar_i18n::tf!("props.valid_signed", signer), Tone::Success.color(p)))
+            }
             Some(Signature::Unsigned) => Some((t("props.not_signed").to_owned(), p.text_secondary)),
             Some(Signature::Invalid(reason)) => {
-                Some((filemar_i18n::tf!("props.not_valid", reason.trim()), error_color(p)))
+                Some((filemar_i18n::tf!("props.not_valid", reason.trim()), Tone::Error.color(p)))
             }
             None => None,
         };
@@ -53,7 +58,7 @@ pub(super) fn view(
     if let Some(mode) = details.mode {
         out = out.child(row(t("props.permissions"), permissions(mode, p, Rc::new(on_mode)), p).mt(px(4.0)));
         if let Some(e) = error {
-            out = out.child(div().text_color(error_color(p)).child(e.to_owned()));
+            out = out.child(div().text_color(Tone::Error.color(p)).child(e.to_owned()));
         }
     }
     if !details.access.is_empty() {
@@ -66,7 +71,7 @@ pub(super) fn view(
             } else {
                 rights
                     .id(("deny", i))
-                    .text_color(error_color(p))
+                    .text_color(Tone::Error.color(p))
                     .tooltip(Tooltip::text(t("props.denied")))
                     .into_any_element()
             };

@@ -16,6 +16,7 @@ use crate::widgets::Tooltip;
 use crate::widgets::menu::MenuEntry;
 use filemar_fs::listing::{ExtCount, QuickFilter};
 use filemar_i18n::t;
+use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, ClickEvent, Context, Div, Entity, InteractiveElement as _, IntoElement, MouseButton,
@@ -243,7 +244,7 @@ fn chip_menu(chip: Chip, list: &Entity<FileList>, e: &ClickEvent, wcx: &mut WinC
             for def in SettingsStore::read(cx).list.tags.iter().flatten() {
                 let (name, checked) = (def.name.clone(), q.tag.as_deref() == Some(def.name.as_str()));
                 let entry = choice(def.name.clone(), checked, Box::new(move |q| q.tag = Some(name.clone())));
-                entries.push(entry.dot(crate::tabs::menu::rgb(def.color)));
+                entries.push(entry.dot(def.color.to_rgba()));
             }
             entries
         }

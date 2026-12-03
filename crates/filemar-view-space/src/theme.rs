@@ -76,13 +76,13 @@ pub(crate) struct SpaceColors {
     pub(crate) focus_ring: Rgba,
     pub(crate) text_dim: Rgba,
     /// Files by class (`FileClass::ALL`'s order).
-    pub(crate) files: [Rgba; FileClass::ALL.len()],
+    pub(crate) files: filemar_view::class_color::ClassColors,
 }
 
 impl SpaceColors {
     pub(crate) fn new(p: &Palette) -> SpaceColors {
         let white = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
-        let folder_light = if p.dark { 0.5 } else { 0.62 };
+        let folder_light = p.brightness.dark_or(0.5, 0.62);
         SpaceColors {
             ground: p.content,
             divider: p.divider,
@@ -90,28 +90,22 @@ impl SpaceColors {
             // Explorer's folder yellow, which no file class comes near.
             folder: Rgba::from(hsla(0.115, 0.72, folder_light, 1.0)),
             smaller: mix(p.content, p.text_tertiary, 0.45),
-            selected: if p.dark { mix(p.accent, white, 0.25) } else { p.accent },
-            hover: if p.dark { Rgba { a: 0.16, ..white } } else { Rgba { a: 0.3, ..white } },
+            selected: p.brightness.dark_or(mix(p.accent, white, 0.25), p.accent),
+            hover: p.brightness.dark_or(Rgba { a: 0.16, ..white }, Rgba { a: 0.3, ..white }),
             focus_ring: p.text,
             text_dim: p.text_secondary,
-            files: filemar_view::class_color::class_colors(p.dark),
+            files: filemar_view::class_color::ClassColors::new(p.brightness),
         }
     }
 
     /// A file of `class`.
     pub(crate) fn file(&self, class: FileClass) -> Rgba {
-        self.files[class as usize]
+        self.files.of(class)
     }
 
     /// A folder `depth` levels below the focus, in its folder color if it has one.
     pub(crate) fn folder(&self, depth: u16, color: Option<Rgba>) -> Rgba {
         let base = color.unwrap_or(self.folder);
         mix(base, self.ground, (f32::from(depth) * 0.08).min(0.4))
-    }
-
-    /// Text that reads on `fill`.
-    pub(crate) fn text_on(&self, fill: Rgba) -> Rgba {
-        let light = 0.299 * fill.r + 0.587 * fill.g + 0.114 * fill.b;
-        if light > 0.55 { Rgba { r: 0.1, g: 0.1, b: 0.1, a: 1.0 } } else { Rgba { r: 0.97, g: 0.97, b: 0.97, a: 1.0 } }
     }
 }

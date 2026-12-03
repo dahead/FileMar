@@ -13,10 +13,11 @@ use filemar_fs::listing::Ext;
 use filemar_fs::path::LocalPath;
 use filemar_fs::tree::FileClass;
 use filemar_i18n::t;
+use filemar_ui_base::color::RgbExt;
+use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::mix;
-use filemar_ui_base::theme::rgb;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::{ItemIcons, LocalItem, ThumbStamp, with_icons};
 use gpui::App;
@@ -103,7 +104,7 @@ impl Library {
                 .shelf
                 .checked_sub(1)
                 .and_then(|s| self.shelved(vcx)?.dirs.get(s as usize))
-                .and_then(|&i| vcx.folder_color(i).map(|c| mix(rgb(c), colors.board, 0.45)));
+                .and_then(|&i| vcx.folder_color(i).map(|c| mix(c.to_rgba(), colors.board, 0.45)));
             let plank = Rect::from_min_max(v2(left, base), v2(right, base + ts::BOARD));
             pt.rect(plank, ts::RADIUS, paint.unwrap_or(colors.board));
             pt.rect(Rect::from_min_size(plank.min, v2(plank.width(), 2.0)), 0.0, colors.board_edge);
@@ -223,7 +224,7 @@ impl Library {
             let i = item;
             let it = vcx.core.listing().item(i);
             let volume = sh.volumes[k as usize];
-            let color = it.is_dir().then(|| vcx.folder_color(item).map(rgb)).flatten();
+            let color = it.is_dir().then(|| vcx.folder_color(item).map(RgbExt::to_rgba)).flatten();
             let thumb = (volume == Volume::Ebook && !vcx.in_search())
                 .then(|| self.local_shelf(vcx, 0))
                 .flatten()
@@ -237,7 +238,7 @@ impl Library {
         let listing = &read.shelf().listing;
         let it = listing.item(i);
         let volume = read.shelf().volumes[i];
-        let color = read.colors().get(k as usize).copied().flatten().map(rgb);
+        let color = read.colors().get(k as usize).copied().flatten().map(RgbExt::to_rgba);
         let fade = if it.is_hidden() { filemar_ui_base::theme::metrics::HIDDEN_OPACITY } else { 1.0 };
         let thumb = (volume == Volume::Ebook)
             .then(|| self.local_shelf(vcx, s))
@@ -278,7 +279,7 @@ fn paint_volume(
             if r.width() >= ts::SPINE_TEXT_MIN {
                 // The name runs up between the bands.
                 let max = bottom_band - top_band - 2.0 * ts::SPINE_TEXT_PAD;
-                let (line, _) = pt.name_line_in(piece.name, Size::Small, colors.text_on(fill), max);
+                let (line, _) = pt.name_line_in(piece.name, Size::Small, fill.text_on(), max);
                 pt.line_up(&line, r.center().x, bottom_band - ts::SPINE_TEXT_PAD, Size::Small);
             }
         }
@@ -296,7 +297,7 @@ fn paint_volume(
                     pt.image(Rect::from_center_size(r.center(), v2(w * fit, h * fit)), &icon.image);
                 }
                 None => {
-                    let text = colors.text_on(fill);
+                    let text = fill.text_on();
                     let stem = piece.ext.map_or(piece.name, |_| Ext::split(piece.name).0);
                     let (line, _) = pt.name_line_in(stem, Size::Small, text, r.width() - ts::TEXT_PAD);
                     pt.line(&line, r.left() + ts::TEXT_PAD / 2.0, r.top() + r.height() * ts::COVER_TITLE, Size::Small);

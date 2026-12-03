@@ -5,7 +5,7 @@
 
 use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
-use crate::widgets::controls::{self, link, small_button, warn_color};
+use crate::widgets::controls::{self, link, small_button};
 use crate::widgets::dropdown::{DropdownSlot, menu_button};
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, modal, primary_button, text_field};
@@ -14,6 +14,7 @@ use filemar_fs::time::Timestamp;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::keys::Key;
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     App, AppContext as _, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
@@ -237,7 +238,7 @@ impl TabSessions {
                 .flex()
                 .items_center()
                 .gap(px(8.0))
-                .child(div().flex_1().text_color(warn_color(p)).child(question))
+                .child(div().flex_1().text_color(Tone::Warning.color(p)).child(question))
                 .child(
                     primary_button(("replace-yes", i), t("sessions.replace_tabs"), p)
                         .on_click(emit(|i| SessionAction::Open(i, OpenMode::ReplaceConfirmed))),
@@ -284,7 +285,7 @@ impl Render for TabSessions {
             frame = frame.child(
                 div()
                     .text_size(px(m::FONT_SMALL))
-                    .text_color(warn_color(p))
+                    .text_color(Tone::Warning.color(p))
                     .child(t("sessions.session_name_exists_will")),
             );
         }

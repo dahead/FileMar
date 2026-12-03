@@ -5,6 +5,7 @@
 use filemar_core::folder_colors::PaletteColor;
 use filemar_fs::usage::{self, NodeKind, UsageTree};
 use filemar_i18n::tf;
+use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::format;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -87,7 +88,7 @@ fn node(
         if r[2] < 1.0 || r[3] < 1.0 {
             continue;
         }
-        let base = base.unwrap_or_else(|| filemar_ui_base::theme::rgb(PaletteColor::cycled(k).rgb()));
+        let base = base.unwrap_or_else(|| PaletteColor::cycled(k).rgb().to_rgba());
         let n = &tree.nodes[child as usize];
         let fill = match n.kind {
             NodeKind::SmallerFiles => mix(p.layer, p.text, 0.18),

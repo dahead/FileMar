@@ -10,6 +10,7 @@ use crate::model::{self, is_below};
 use crate::theme::{self as ts, SpaceColors};
 use filemar_fs::tree::FileClass;
 use filemar_fs::usage::{NodeKind, UsageTree};
+use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::format::size_human;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
@@ -203,7 +204,7 @@ impl Space {
             if vcx.core.viewport().keyboard_focus() && self.picks.is_cursor(h.node) {
                 pt.stroke(h.rect.shrink2(v2(1.0, 1.0)), 0.0, 1.0, colors.focus_ring);
             }
-            let ink = colors.text_on(if h.opened { mix(fill, black, 0.12) } else { fill });
+            let ink = (if h.opened { mix(fill, black, 0.12) } else { fill }).text_on();
             let name = super::pick::node_name(&tree, h.node);
             size.clear();
             size_human(n.size, &mut size);

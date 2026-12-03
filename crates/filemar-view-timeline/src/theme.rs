@@ -3,6 +3,7 @@
 //! light one a pale day sky); the classes of the segments keep their hues in soft, star-like tints, while folders have
 //! Explorer's folder yellow.
 
+use filemar_ui_base::color::Brightness;
 use filemar_ui_base::theme::{Palette, mix};
 use gpui::{Rgba, hsla};
 use std::time::Duration;
@@ -186,61 +187,50 @@ impl SkyColors {
     pub(crate) fn new(p: &Palette) -> SkyColors {
         let white = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
         let night = Rgba { r: 0.012, g: 0.02, b: 0.055, a: 1.0 };
-        let (sky_top, sky_horizon, ground, star) = if p.dark {
-            let top = mix(p.content, night, 0.78);
-            let horizon = mix(mix(p.content, night, 0.45), p.accent, 0.10);
-            (top, horizon, mix(p.content, night, 0.85), white)
-        } else {
-            let top = mix(p.content, p.accent, 0.10);
-            let horizon = mix(p.content, white, 0.5);
-            (top, horizon, mix(p.content, p.accent, 0.06), mix(p.text, p.accent, 0.4))
+        let (sky_top, sky_horizon, ground, star) = match p.brightness {
+            Brightness::Dark => {
+                let top = mix(p.content, night, 0.78);
+                let horizon = mix(mix(p.content, night, 0.45), p.accent, 0.10);
+                (top, horizon, mix(p.content, night, 0.85), white)
+            }
+            Brightness::Light => {
+                let top = mix(p.content, p.accent, 0.10);
+                let horizon = mix(p.content, white, 0.5);
+                (top, horizon, mix(p.content, p.accent, 0.06), mix(p.text, p.accent, 0.4))
+            }
         };
-        let axis = if p.dark { mix(p.accent, white, 0.55) } else { mix(p.accent, p.text, 0.25) };
+        let axis = p.brightness.dark_or(mix(p.accent, white, 0.55), mix(p.accent, p.text, 0.25));
         SkyColors {
             sky_top,
             sky_horizon,
             ground,
             star,
             axis,
-            flash: if p.dark { white } else { mix(p.accent, white, 0.85) },
+            flash: p.brightness.dark_or(white, mix(p.accent, white, 0.85)),
             label: p.text_secondary,
             label_major: p.text,
             accent: p.accent,
-            selected: if p.dark { mix(p.accent, white, 0.3) } else { p.accent },
-            window: if p.dark {
-                Rgba { r: 1.0, g: 0.8, b: 0.45, a: 1.0 }
-            } else {
-                Rgba { r: 0.95, g: 0.64, b: 0.2, a: 1.0 }
-            },
-            ground_rest: if p.dark { mix(ground, night, 0.45) } else { mix(ground, p.text, 0.05) },
-            dawn: if p.dark {
-                Rgba { r: 0.98, g: 0.6, b: 0.4, a: 0.24 }
-            } else {
-                Rgba { r: 1.0, g: 0.78, b: 0.5, a: 0.2 }
-            },
-            night: if p.dark { Rgba { a: 0.35, ..night } } else { Rgba { a: 0.06, ..mix(p.accent, night, 0.5) } },
-            backdrop: Rgba { a: if p.dark { 0.055 } else { 0.05 }, ..p.text },
-            segments: std::array::from_fn(|rank| segment(rank, p.dark)),
-            halo: p.dark,
-            stars: if p.dark { 1.0 } else { 0.3 },
-            streak: if p.dark { white } else { axis },
-            flash_strong: if p.dark { 0.5 } else { 0.4 },
+            selected: p.brightness.dark_or(mix(p.accent, white, 0.3), p.accent),
+            window: p
+                .brightness
+                .dark_or(Rgba { r: 1.0, g: 0.8, b: 0.45, a: 1.0 }, Rgba { r: 0.95, g: 0.64, b: 0.2, a: 1.0 }),
+            ground_rest: p.brightness.dark_or(mix(ground, night, 0.45), mix(ground, p.text, 0.05)),
+            dawn: p
+                .brightness
+                .dark_or(Rgba { r: 0.98, g: 0.6, b: 0.4, a: 0.24 }, Rgba { r: 1.0, g: 0.78, b: 0.5, a: 0.2 }),
+            night: p.brightness.dark_or(Rgba { a: 0.35, ..night }, Rgba { a: 0.06, ..mix(p.accent, night, 0.5) }),
+            backdrop: Rgba { a: p.brightness.dark_or(0.055, 0.05), ..p.text },
+            segments: std::array::from_fn(|rank| segment(rank, p.brightness)),
+            halo: p.brightness == Brightness::Dark,
+            stars: p.brightness.dark_or(1.0, 0.3),
+            streak: p.brightness.dark_or(white, axis),
+            flash_strong: p.brightness.dark_or(0.5, 0.4),
         }
     }
 
     /// The color of a segment of class rank `rank` ([`FOLDER_RANK`], else a `FileClass` plus one).
     pub(crate) fn segment(&self, rank: u8) -> Rgba {
         self.segments[usize::from(rank).min(SEGMENT_RANKS - 1)]
-    }
-
-    /// Text on a segment of color `under`: dark ink on the light tints, white on the deep ones.
-    pub(crate) fn on_segment(&self, under: Rgba) -> Rgba {
-        let luminance = 0.2126 * under.r + 0.7152 * under.g + 0.0722 * under.b;
-        if luminance > 0.5 {
-            Rgba { r: 0.07, g: 0.08, b: 0.11, a: 1.0 }
-        } else {
-            Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }
-        }
     }
 
     /// The plaque on the ground: its fill and its outline.
@@ -250,11 +240,11 @@ impl SkyColors {
 }
 
 /// The color of a segment of class rank `rank` on a dark ground (`dark`) or a light one.
-fn segment(rank: usize, dark: bool) -> Rgba {
+fn segment(rank: usize, brightness: Brightness) -> Rgba {
     // (hue, saturation): soft tints, like the colors of stars.
     if rank == usize::from(FOLDER_RANK) {
         // Explorer's folder yellow, which no file class comes near.
-        let light = if dark { 0.62 } else { 0.5 };
+        let light = brightness.dark_or(0.62, 0.5);
         return Rgba::from(hsla(0.115, 0.78, light, 1.0));
     }
     let (hue, sat): (f32, f32) = match rank {
@@ -267,7 +257,7 @@ fn segment(rank: usize, dark: bool) -> Rgba {
         7 => (0.64, 0.12), // binaries: steel
         _ => (0.0, 0.0),   // others: silver
     };
-    let light = if dark { 0.78 } else { 0.42 };
-    let sat = if dark { sat } else { (sat + 0.1).min(1.0) };
+    let light = brightness.dark_or(0.78, 0.42);
+    let sat = brightness.dark_or(sat, (sat + 0.1).min(1.0));
     Rgba::from(hsla(hue, sat, light, 1.0))
 }

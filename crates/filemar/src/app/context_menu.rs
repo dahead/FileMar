@@ -16,6 +16,7 @@ use crate::network::NetworkMonitor;
 use crate::widgets::menu::MenuEntry;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
+use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::keys::Key;
 use filemar_view::view_cmd::ContextSlot;
 use gpui::{App, Context, Pixels, Point, Window};
@@ -48,7 +49,7 @@ impl MenuBuilder<'_> {
             entry = entry.checked(true);
         }
         if let Some(color) = cmd.folder_color() {
-            entry = entry.dot(crate::tabs::menu::rgb(color));
+            entry = entry.dot(color.to_rgba());
         }
         entry
     }

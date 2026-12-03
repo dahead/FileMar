@@ -40,7 +40,7 @@ pub(crate) fn button_row(buttons: impl IntoIterator<Item = AnyElement>) -> Div {
 
 /// Backdrop color: the window dimmed (darker in dark themes).
 fn backdrop(p: &Palette) -> Rgba {
-    Rgba { r: 0.0, g: 0.0, b: 0.0, a: if p.dark { 0.45 } else { 0.3 } }
+    Rgba { r: 0.0, g: 0.0, b: 0.0, a: p.brightness.dark_or(0.45, 0.3) }
 }
 
 /// The dialog `view` centered over a dimmed backdrop that covers the window. `on_outside` runs for a click on the

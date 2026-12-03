@@ -59,8 +59,8 @@ pub(crate) struct CalendarColors {
 
 impl CalendarColors {
     pub(crate) fn new(p: &Palette) -> CalendarColors {
-        let shares = if p.dark { [0.3, 0.45, 0.6, 0.78, 1.0] } else { [0.22, 0.4, 0.58, 0.78, 1.0] };
-        let empty = mix(p.content, p.text, if p.dark { 0.1 } else { 0.07 });
+        let shares = p.brightness.dark_or([0.3, 0.45, 0.6, 0.78, 1.0], [0.22, 0.4, 0.58, 0.78, 1.0]);
+        let empty = mix(p.content, p.text, p.brightness.dark_or(0.1, 0.07));
         CalendarColors {
             ground: p.content,
             empty,

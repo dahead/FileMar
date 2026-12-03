@@ -11,6 +11,7 @@ use crate::widgets::selectable::Selectable;
 use filemar_core::step::Step;
 use filemar_fs::time::Timestamp;
 use filemar_i18n::t;
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, BorrowAppContext as _, ClipboardItem, Div, Entity, InteractiveElement as _, IntoElement,
@@ -103,7 +104,7 @@ pub(super) fn task_row(task: &Task, ctx: &RowCtx, cx: &App) -> AnyElement {
     let (finished, errors, cancelled) = (task.is_finished(), task.error_count(), task.is_cancelled());
     let (icon, icon_color) = match () {
         _ if !finished || cancelled => (task.text().icon, p.text_secondary),
-        _ if errors > 0 => (Icon::Warning, look::warn(p)),
+        _ if errors > 0 => (Icon::Warning, Tone::Warning.color(p)),
         _ => (Icon::Done, p.accent),
     };
     let text = if cancelled { &task.text().running } else { task.title() };
@@ -190,7 +191,7 @@ pub(super) fn record_row(record: &JobRecord, ctx: &RowCtx) -> AnyElement {
     let (id, p) = (record.id, ctx.p);
     let (icon, color) = match record.ending {
         Ending::Done => (Icon::Done, p.accent),
-        Ending::Failed(_) => (Icon::Warning, look::warn(p)),
+        Ending::Failed(_) => (Icon::Warning, Tone::Warning.color(p)),
         Ending::Cancelled => (record.icon, p.text_secondary),
     };
     let mut line = look::sub(p).child(record_line(record));

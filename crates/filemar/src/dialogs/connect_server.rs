@@ -15,6 +15,7 @@ use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_platform::ConnectRequest;
 use filemar_ui_base::keys::Key;
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
@@ -258,7 +259,7 @@ impl Render for ConnectServer {
                 let (algorithm, fingerprint) = self.host_key.clone().unwrap_or_default();
                 (filemar_i18n::tf!("connect.unknown_host_key", algorithm, fingerprint), p.text)
             }
-            (Some(e), _) => (e.clone(), controls::error_color(p)),
+            (Some(e), _) => (e.clone(), Tone::Error.color(p)),
             (None, Err(_)) if empty => (filemar_i18n::tf!("connect.protocols", schemes), p.text_secondary),
             (None, Err(why)) => (why, p.text_secondary),
             (None, Ok(_)) => (filemar_i18n::tf!("connect.protocols", schemes), p.text_secondary),

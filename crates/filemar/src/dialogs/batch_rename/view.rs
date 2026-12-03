@@ -4,11 +4,12 @@
 
 use super::dialog::{BatchRename, RenameOutcome};
 use crate::app_state::settings_store::SettingsStore;
-use crate::widgets::controls::{self, chip_group, error_color, label_column, warn_color};
+use crate::widgets::controls::{self, chip_group, label_column};
 use crate::widgets::{Tooltip, button, checkbox, modal, primary_button, text_field};
 use filemar_fs::rename::{CaseChange, Scope};
 use filemar_i18n::t;
 use filemar_ui_base::keys::Key;
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, Div, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
@@ -165,7 +166,7 @@ fn preview_rows(dialog: &BatchRename, range: Range<usize>, p: &Palette) -> Vec<A
         .iter()
         .map(|r| {
             let (text, color) = match r.problem {
-                Some(problem) => (format!("{}  –  {}", r.new, problem.message()), error_color(p)),
+                Some(problem) => (format!("{}  –  {}", r.new, problem.message()), Tone::Error.color(p)),
                 None if r.new == r.old => (r.new.clone(), p.text_tertiary),
                 None => (r.new.clone(), p.text),
             };
@@ -205,7 +206,12 @@ fn footer(dialog: &BatchRename, p: &Palette, cx: &mut Context<BatchRename>) -> D
         .items_center()
         .gap(px(8.0))
         .mt(px(16.0))
-        .child(div().flex_1().text_color(if problems > 0 { warn_color(p) } else { p.text_secondary }).child(summary))
+        .child(
+            div()
+                .flex_1()
+                .text_color(if problems > 0 { Tone::Warning.color(p) } else { p.text_secondary })
+                .child(summary),
+        )
         .child(rename)
         .child(cancel.into_any_element())
         .when(changes == 0, |d| d)

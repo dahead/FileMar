@@ -10,6 +10,7 @@ use filemar_core::cloud::{Direction, DryRun, SyncPair};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::keys::Key;
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
@@ -222,12 +223,12 @@ impl Render for SyncPairDialog {
         let mut status = match (problem, self.preview_text()) {
             (Some(id), _) => Some(small(t(id).to_owned(), p.text_secondary)),
             (None, Some((text, error))) => {
-                Some(small(text, if error { controls::error_color(p) } else { p.text_secondary }))
+                Some(small(text, if error { Tone::Error.color(p) } else { p.text_secondary }))
             }
             (None, None) => None,
         };
         if self.delete && status.is_none() {
-            status = Some(small(t("cloud.delete_warning").to_owned(), controls::warn_color(p)));
+            status = Some(small(t("cloud.delete_warning").to_owned(), Tone::Warning.color(p)));
         }
         let title = if self.editing { t("cloud.edit_pair_title") } else { t("cloud.new_pair_title") };
         modal::dialog_frame(m::CONFIRM_WIDTH + 140.0, p)

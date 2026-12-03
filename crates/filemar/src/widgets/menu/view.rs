@@ -3,6 +3,7 @@
 
 use super::entry::MenuEntry;
 use super::popup::{MenuEvent, MenuLook, PopupMenu};
+use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, Context, Entity, FontWeight, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
@@ -175,9 +176,7 @@ fn row_of(
 fn header(label: SharedString, color: Option<Rgba>, gap: bool, p: &Palette) -> AnyElement {
     let title = match color {
         Some(c) => {
-            // Dark text on light colors (yellow), white on the others – like the group chips of the tab bar.
-            let luma = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
-            let text: Rgba = if luma > 0.65 { gpui::rgb(0x1A1A1A) } else { gpui::white().into() };
+            let text = c.text_on();
             div()
                 .flex()
                 .items_center()

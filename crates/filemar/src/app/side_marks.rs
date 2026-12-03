@@ -6,11 +6,12 @@ use filemar_core::cloud::CloudProvider;
 use filemar_fs::time::Timestamp;
 use filemar_i18n::t;
 use filemar_ui_base::theme::Palette;
+use filemar_ui_base::theme::Tone;
 use gpui::{AnyElement, IntoElement, ParentElement as _, Styled as _, div, px};
 
 /// The red cross of a network location that did not answer.
 pub(super) fn unreachable() -> impl IntoElement {
-    let red = gpui::rgb(0xC42B1C);
+    let red = filemar_ui_base::color::SIGNAL_RED;
     div().absolute().right(px(-2.5)).bottom(px(-2.5)).size(px(9.0)).rounded_full().bg(red).child(
         crate::widgets::pen::icon(9.0, gpui::white(), |p| {
             p.set_width(1.2);
@@ -33,7 +34,7 @@ pub(super) fn pair_mark(row: &Row, p: &Palette) -> Option<AnyElement> {
         return Some(dot(p.accent).child(mark).into_any_element());
     }
     if state.last.as_ref().is_some_and(|r| !r.ok) {
-        let amber = crate::widgets::controls::warn_color(p);
+        let amber = Tone::Warning.color(p);
         let mark = crate::widgets::pen::icon(9.0, gpui::black(), |p| {
             p.set_width(1.3);
             p.line((0.0, -2.5), (0.0, 0.8));

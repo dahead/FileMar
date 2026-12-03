@@ -123,7 +123,7 @@ impl ShelfPart {
         let icon_size = m::TILE_ICON * 0.5 * scale;
         // Asked for at its full size, drawn smaller: a size per frame would fill the icon cache.
         let icon = type_icon(item, m::TILE_ICON * 0.5, window, cx);
-        let on_accent = if p.dark { gpui::black() } else { gpui::white() };
+        let on_accent = p.on_accent();
         let chip = m::TILE_ICON * 0.5 * scale + 2.0 * m::SHELF_PAD * scale;
         div()
             .absolute()

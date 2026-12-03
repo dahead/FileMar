@@ -64,7 +64,7 @@ pub(crate) fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p
 
 /// The dialog's default button (accent fill).
 pub(crate) fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
-    let on_accent = if p.dark { gpui::black() } else { gpui::white() };
+    let on_accent = p.on_accent();
     let (hover, pressed) = (mix(p.accent, p.text, 0.1), mix(p.accent, p.content, 0.2));
     let id = id.into();
     let inner = button_base(id.clone(), label, p)
@@ -101,7 +101,7 @@ pub(crate) fn checkbox(
     label: impl Into<SharedString>,
     p: &Palette,
 ) -> Control {
-    let on_accent = if p.dark { gpui::black() } else { gpui::white() };
+    let on_accent = p.on_accent();
     let boxed = div()
         .flex()
         .items_center()

@@ -6,6 +6,7 @@ use crate::app_state::notices::{Store, StoreNotices};
 use crate::ops::look::{self, Icon};
 use crate::widgets::Tooltip;
 use filemar_i18n::t;
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{AnyElement, App, IntoElement, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px};
 
@@ -24,7 +25,7 @@ pub(super) fn cards(p: &'static Palette, cx: &App) -> Vec<AnyElement> {
                 .flex()
                 .items_center()
                 .gap(px(10.0))
-                .child(look::icon_cell(Icon::Warning, look::warn(p)))
+                .child(look::icon_cell(Icon::Warning, Tone::Warning.color(p)))
                 .child(title)
                 .child(close);
             let text = div().text_size(px(m::FONT_SMALL)).text_color(p.text_secondary).child(notice.text.clone());

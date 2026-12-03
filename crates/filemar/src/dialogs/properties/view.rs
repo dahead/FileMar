@@ -7,13 +7,14 @@ use super::hash::Hash;
 use super::rows::row;
 use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::base::DialogEvent;
-use crate::widgets::controls::{self, error_color, good_color};
+use crate::widgets::controls;
 use crate::widgets::dropdown::{choice_entries, dropdown};
 use crate::widgets::selectable;
 use crate::widgets::{Tooltip, button, modal, text_field};
 use filemar_fs::usage::HashAlgorithm;
 use filemar_i18n::t;
 use filemar_ui_base::keys::Key;
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, ClipboardItem, Context, Div, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
@@ -147,7 +148,7 @@ fn hash_row(dialog: &mut Properties, p: &Palette, window: &mut Window, cx: &mut 
             let fraction = if size > 0 { *done as f32 / size as f32 } else { 0.0 };
             content = content.child(controls::progress_bar(fraction, m::PROPERTIES_HASH_BAR, p));
         }
-        Hash::Failed(e) => content = content.child(div().text_color(error_color(p)).child(e.clone())),
+        Hash::Failed(e) => content = content.child(div().text_color(Tone::Error.color(p)).child(e.clone())),
         Hash::Done(hex) => {
             let hex = hex.clone();
             let Some(field) = dialog.compare_field(window, cx) else { return div() };
@@ -173,9 +174,9 @@ fn hash_row(dialog: &mut Properties, p: &Palette, window: &mut Window, cx: &mut 
             content = content.child(line).child(text_field(&field, p, window, cx));
             if !wanted.is_empty() {
                 let (text, color) = if wanted.eq_ignore_ascii_case(&hex) {
-                    (t("props.hashes_match"), good_color(p))
+                    (t("props.hashes_match"), Tone::Success.color(p))
                 } else {
-                    (t("props.hashes_differ"), error_color(p))
+                    (t("props.hashes_differ"), Tone::Error.color(p))
                 };
                 content = content.child(div().text_color(color).child(text));
             }

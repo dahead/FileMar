@@ -138,7 +138,7 @@ impl Calendar {
                 let left = row.left() + ts::TEXT_PAD;
                 let swatch = Rect::from_center_size(v2(left + ts::SWATCH / 2.0, top), v2(ts::SWATCH, ts::SWATCH));
                 let class = FileClass::of(Ext::of_name(table.name(file)).as_ref());
-                pt.rect(swatch, 2.0, filemar_view::class_color::class_color(class, vcx.core.palette().dark));
+                pt.rect(swatch, 2.0, filemar_view::class_color::class_color(class, vcx.core.palette().brightness));
                 let (left, right) = (swatch.right() + ts::TEXT_PAD, row.right() - ts::TEXT_PAD);
                 format.write(f.date(self.kind), now, &mut buf);
                 let date_w = pt.text(v2(right, top), Align::Right, &buf, Size::Small, colors.text_dim);

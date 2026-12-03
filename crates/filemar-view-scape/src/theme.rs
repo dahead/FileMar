@@ -4,9 +4,10 @@
 use crate::model::Daylight;
 use crate::model::Side;
 use filemar_fs::tree::FileClass;
+use filemar_ui_base::color::Brightness;
 use filemar_ui_base::theme::Palette;
 use filemar_ui_base::theme::mix;
-use filemar_view::class_color::class_colors;
+use filemar_view::class_color::ClassColors;
 use gpui::Rgba;
 use std::time::Duration;
 
@@ -208,7 +209,7 @@ pub(crate) struct ScapeColors {
     pub(crate) stars: f32,
     /// File blocks by class (`FileClass::ALL`'s order), and the lightness of the FSN view's newest and oldest
     /// files.
-    pub(crate) files: [Rgba; FileClass::ALL.len()],
+    pub(crate) files: ClassColors,
     pub(crate) age_light: (f32, f32),
 }
 
@@ -219,28 +220,31 @@ impl ScapeColors {
     pub(crate) fn new(p: &Palette, day: Daylight) -> ScapeColors {
         let black = Rgba { r: 0.0, g: 0.0, b: 0.0, a: 1.0 };
         let white = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
-        let (deep, far) = if p.dark { (black, white) } else { (white, black) };
+        let (deep, far) = p.brightness.dark_or((black, white), (white, black));
         let ground = mix(p.content, deep, 0.25);
         let (mut sky_top, mut horizon) = (mix(p.window, deep, 0.35), mix(p.content, p.accent, 0.18));
         let glow = Rgba { r: 1.0, g: 0.62, b: 0.38, a: 1.0 };
-        let stars = if p.dark {
-            sky_top = mix(sky_top, Rgba { r: 0.02, g: 0.03, b: 0.08, a: 1.0 }, 0.5 * day.night);
-            horizon = mix(horizon, glow, 0.14 * day.twilight);
-            1.0 - 0.5 * day.twilight * (1.0 - day.night)
-        } else {
-            let night_top = Rgba { r: 0.17, g: 0.21, b: 0.36, a: 1.0 };
-            let night_horizon = Rgba { r: 0.5, g: 0.55, b: 0.68, a: 1.0 };
-            sky_top = mix(
-                mix(sky_top, night_top, 0.6 * day.night),
-                Rgba { r: 0.55, g: 0.45, b: 0.62, a: 1.0 },
-                0.3 * day.twilight,
-            );
-            horizon = mix(mix(horizon, night_horizon, 0.3 * day.night), glow, 0.3 * day.twilight);
-            0.7 * day.night
+        let stars = match p.brightness {
+            Brightness::Dark => {
+                sky_top = mix(sky_top, Rgba { r: 0.02, g: 0.03, b: 0.08, a: 1.0 }, 0.5 * day.night);
+                horizon = mix(horizon, glow, 0.14 * day.twilight);
+                1.0 - 0.5 * day.twilight * (1.0 - day.night)
+            }
+            Brightness::Light => {
+                let night_top = Rgba { r: 0.17, g: 0.21, b: 0.36, a: 1.0 };
+                let night_horizon = Rgba { r: 0.5, g: 0.55, b: 0.68, a: 1.0 };
+                sky_top = mix(
+                    mix(sky_top, night_top, 0.6 * day.night),
+                    Rgba { r: 0.55, g: 0.45, b: 0.62, a: 1.0 },
+                    0.3 * day.twilight,
+                );
+                horizon = mix(mix(horizon, night_horizon, 0.3 * day.night), glow, 0.3 * day.twilight);
+                0.7 * day.night
+            }
         };
         // Warm white light in the dark, a light of the accent's hue on a light ground (white would not show).
-        let light = if p.dark { mix(white, p.accent, 0.2) } else { mix(p.accent, white, 0.25) };
-        let (cone, spot) = if p.dark { (0.1, 0.32) } else { (0.14, 0.38) };
+        let light = p.brightness.dark_or(mix(white, p.accent, 0.2), mix(p.accent, white, 0.25));
+        let (cone, spot) = p.brightness.dark_or((0.1, 0.32), (0.14, 0.38));
         ScapeColors {
             cone: Rgba { a: cone, ..light },
             spot: Rgba { a: spot, ..light },
@@ -262,27 +266,25 @@ impl ScapeColors {
             map_faded: Rgba { a: 0.35, ..mix(p.layer, far, 0.3) },
             map_link: Rgba { a: 0.55, ..mix(p.accent, far, 0.15) },
             map_view: Rgba { a: 0.22, ..p.accent },
-            denied: mix(p.layer, black, if p.dark { 0.6 } else { 0.7 }),
+            denied: mix(p.layer, black, p.brightness.dark_or(0.6, 0.7)),
             denied_rim: Rgba { r: 0.92, g: 0.22, b: 0.2, a: 1.0 },
             foreign: mix(mix(p.layer, far, 0.2), Rgba { r: 0.3, g: 0.62, b: 0.66, a: 1.0 }, 0.5),
             ragged: mix(p.layer, far, 0.4),
             label_text: p.text,
             accent: p.accent,
-            dust: if p.dark {
-                Rgba { r: 0.42, g: 0.39, b: 0.35, a: 1.0 }
-            } else {
-                Rgba { r: 0.66, g: 0.62, b: 0.56, a: 1.0 }
-            },
+            dust: p
+                .brightness
+                .dark_or(Rgba { r: 0.42, g: 0.39, b: 0.35, a: 1.0 }, Rgba { r: 0.66, g: 0.62, b: 0.56, a: 1.0 }),
             beam: mix(p.accent, white, 0.55),
             beam_upper: Rgba { a: 0.45, ..mix(p.accent, white, 0.4) },
             beam_glow: Rgba { a: 0.16, ..mix(p.accent, white, 0.3) },
             trail: Rgba { a: 0.85, ..mix(p.accent, Rgba { r: 1.0, g: 0.85, b: 0.55, a: 1.0 }, 0.55) },
             trail_glow: Rgba { a: 0.14, ..mix(p.accent, Rgba { r: 1.0, g: 0.85, b: 0.55, a: 1.0 }, 0.4) },
-            shadow: Rgba { a: if p.dark { 0.38 } else { 0.22 }, ..black },
-            star: if p.dark { Rgba { r: 0.92, g: 0.94, b: 1.0, a: 1.0 } } else { white },
+            shadow: Rgba { a: p.brightness.dark_or(0.38, 0.22), ..black },
+            star: p.brightness.dark_or(Rgba { r: 0.92, g: 0.94, b: 1.0, a: 1.0 }, white),
             stars,
-            files: class_colors(p.dark),
-            age_light: if p.dark { (0.62, 0.42) } else { (0.56, 0.4) },
+            files: ClassColors::new(p.brightness),
+            age_light: p.brightness.dark_or((0.62, 0.42), (0.56, 0.4)),
         }
     }
 
@@ -297,7 +299,7 @@ impl ScapeColors {
 
     /// The color of a file block of `class`.
     pub(crate) fn file(&self, class: FileClass) -> Rgba {
-        self.files[class as usize]
+        self.files.of(class)
     }
 }
 

@@ -19,7 +19,7 @@ use filemar_core::folder_colors::Rgb;
 use filemar_core::tags::{self, TagChange, TagDef};
 use filemar_core::undo::UndoEntry;
 use filemar_i18n::t;
-use filemar_ui_base::theme::rgb;
+use filemar_ui_base::color::RgbExt as _;
 use gpui::{App, AppContext as _, Entity, WeakEntity, Window};
 use std::path::PathBuf;
 
@@ -42,7 +42,7 @@ pub(super) fn tags_menu(read: WinRead<'_>, entity: &Entity<Root>, cx: &App) -> M
         let mut entry = MenuEntry::item(def.name.clone(), move |window, cx| {
             entity.update(cx, |root, cx| root.with_part(item_actions::at, window, cx, |_, wcx| toggle_tag(&name, wcx)));
         })
-        .dot(rgb(def.color))
+        .dot(def.color.to_rgba())
         .enabled(writable && total > 0);
         let carrying = counts.get(pos).copied().unwrap_or(0);
         entry = match carrying {

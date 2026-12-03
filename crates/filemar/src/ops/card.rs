@@ -14,6 +14,7 @@ use crate::widgets::selectable::{self, Selectable};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::format;
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, BorrowAppContext as _, ClipboardItem, Entity, InteractiveElement as _, IntoElement,
@@ -41,7 +42,7 @@ pub(crate) fn card(task: &Task, ctx: &CardCtx, cx: &App) -> AnyElement {
     let (icon, icon_color) = if !finished || cancelled {
         (task.text().icon, p.text_secondary)
     } else if errors > 0 {
-        (Icon::Warning, look::warn(p))
+        (Icon::Warning, Tone::Warning.color(p))
     } else {
         (Icon::Done, p.accent)
     };
@@ -184,7 +185,7 @@ pub(crate) fn sub_line(task: &Task, p: &Palette, cx: &App) -> gpui::Div {
         return line.child(failed).child("·").child(toggle).child("·").child(copy);
     }
     if task.conflicts().pending().is_some() {
-        return line.child(look::dot(look::warn(p))).child(t("ops.waiting_decision"));
+        return line.child(look::dot(Tone::Warning.color(p))).child(t("ops.waiting_decision"));
     }
     if task.is_waiting() {
         return line.child(waiting_text(task, cx));

@@ -20,6 +20,7 @@ use crate::widgets::Tooltip;
 use crate::widgets::menu::MenuEntry;
 use crate::window_list::Windows;
 use filemar_ui_base::anim;
+use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, Context, DragMoveEvent, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
@@ -300,7 +301,7 @@ fn tab_element(
         active,
         hovered,
         drop_target: tabs.bar().frame().onto == Some(id),
-        group: tabs.strip().group_of(i).map(|g| crate::tabs::menu::rgb(g.color)),
+        group: tabs.strip().group_of(i).map(|g| g.color.to_rgba()),
         separator: !active && !hovered && next_plain,
         loading: tab.is_loading(cx),
         icon,
@@ -519,7 +520,7 @@ fn group_lines(tabs: &Tabs, items: &[Item]) -> Vec<(f32, f32, gpui::Rgba)> {
             x1 = x1.max(items[i].x + items[i].w);
             i += 1;
         }
-        lines.push((x0, x1, crate::tabs::menu::rgb(tabs.strip().groups().all()[g].color)));
+        lines.push((x0, x1, tabs.strip().groups().all()[g].color.to_rgba()));
     }
     lines
 }

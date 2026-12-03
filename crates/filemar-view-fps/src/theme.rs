@@ -1,6 +1,7 @@
 //! Sizes, speeds, durations and colors of the first-person view (this crate). The world's own textures and sprites
 //! are its art (the `art` module); what is here is how fast it moves and how the crisp overlays on top look.
 
+use filemar_ui_base::color::hex_alpha;
 use gpui::Rgba;
 use std::time::Duration;
 
@@ -108,27 +109,18 @@ pub(crate) const SCAN_FOLDERS: usize = 2000;
 
 /// Overlay colors: the plates under labels and panels, their text, the high-contrast plate, the HUD's background,
 /// the crosshair's dark outline, the exit sign and the colors the crosshair can have.
-pub(crate) const PLATE: Rgba = rgba(0x0E1014, 0.72);
-pub(crate) const PLATE_TEXT: Rgba = rgba(0xF2F2F2, 1.0);
-pub(crate) const PLATE_DIM: Rgba = rgba(0xB8BCC4, 1.0);
-pub(crate) const PLATE_SOLID: Rgba = rgba(0x000000, 1.0);
-pub(crate) const HUD_BG: Rgba = rgba(0x16181D, 0.92);
-pub(crate) const OUTLINE: Rgba = rgba(0x000000, 0.7);
-pub(crate) const EXIT_SIGN: Rgba = rgba(0x2FBF5A, 1.0);
-pub(crate) const WING_SIGN: Rgba = rgba(0x5AA0E6, 1.0);
-pub(crate) const ZONE_SIGN: Rgba = rgba(0xF2C230, 1.0);
-pub(crate) const GAUGE_LOW: Rgba = rgba(0xE0503A, 1.0);
-pub(crate) const GAUGE_OK: Rgba = rgba(0x6CCB5F, 1.0);
-pub(crate) const GREEN: Rgba = rgba(0x7CFC6A, 1.0);
-pub(crate) const YELLOW: Rgba = rgba(0xFFD84A, 1.0);
-pub(crate) const WHITE: Rgba = rgba(0xFFFFFF, 1.0);
-pub(crate) const SHADE_OVERLAY: Rgba = rgba(0x000000, 0.55);
-
-const fn rgba(rgb: u32, a: f32) -> Rgba {
-    Rgba {
-        r: ((rgb >> 16) & 0xFF) as f32 / 255.0,
-        g: ((rgb >> 8) & 0xFF) as f32 / 255.0,
-        b: (rgb & 0xFF) as f32 / 255.0,
-        a,
-    }
-}
+pub(crate) const PLATE: Rgba = hex_alpha(0x0E1014, 0.72);
+pub(crate) const PLATE_TEXT: Rgba = hex_alpha(0xF2F2F2, 1.0);
+pub(crate) const PLATE_DIM: Rgba = hex_alpha(0xB8BCC4, 1.0);
+pub(crate) const PLATE_SOLID: Rgba = hex_alpha(0x000000, 1.0);
+pub(crate) const HUD_BG: Rgba = hex_alpha(0x16181D, 0.92);
+pub(crate) const OUTLINE: Rgba = hex_alpha(0x000000, 0.7);
+pub(crate) const EXIT_SIGN: Rgba = hex_alpha(0x2FBF5A, 1.0);
+pub(crate) const WING_SIGN: Rgba = hex_alpha(0x5AA0E6, 1.0);
+pub(crate) const ZONE_SIGN: Rgba = hex_alpha(0xF2C230, 1.0);
+pub(crate) const GAUGE_LOW: Rgba = hex_alpha(0xE0503A, 1.0);
+pub(crate) const GAUGE_OK: Rgba = hex_alpha(0x6CCB5F, 1.0);
+pub(crate) const GREEN: Rgba = hex_alpha(0x7CFC6A, 1.0);
+pub(crate) const YELLOW: Rgba = hex_alpha(0xFFD84A, 1.0);
+pub(crate) const WHITE: Rgba = hex_alpha(0xFFFFFF, 1.0);
+pub(crate) const SHADE_OVERLAY: Rgba = hex_alpha(0x000000, 0.55);

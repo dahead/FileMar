@@ -9,6 +9,7 @@ use super::Space;
 use super::{Hit, NONE};
 use crate::model::{self, IcicleFrame as Frame};
 use crate::theme::{self as ts, SpaceColors};
+use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::format::size_human;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
@@ -168,7 +169,7 @@ impl Space {
             if h.node == NONE {
                 continue;
             }
-            let ink = colors.text_on(fill);
+            let ink = fill.text_on();
             let name = super::pick::node_name(&tree, h.node);
             if arc.r0 <= 0.0 && arc.whole() {
                 size.clear();

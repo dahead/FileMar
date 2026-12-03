@@ -4,9 +4,10 @@
 //! the tab, middle click closes it.
 
 use super::Tabs;
-use super::menu::{Send, TabCmd, rgb};
+use super::menu::{Send, TabCmd};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::session::GroupId;
+use filemar_ui_base::color::RgbExt as _;
 
 /// The menu's entries: a header per group, one entry per tab.
 pub(crate) fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry> {
@@ -23,7 +24,7 @@ pub(crate) fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry
             if let Some(group) = group {
                 let name =
                     if group.name.is_empty() { filemar_i18n::t("common.group").to_owned() } else { group.name.clone() };
-                entries.push(MenuEntry::Header { label: name.into(), color: Some(rgb(group.color)) });
+                entries.push(MenuEntry::Header { label: name.into(), color: Some(group.color.to_rgba()) });
             }
             open_group = id_of_group;
         }

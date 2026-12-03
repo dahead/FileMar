@@ -5,11 +5,15 @@ pub mod metrics;
 pub mod mono;
 pub mod palettes;
 mod source;
+mod tone;
 
+use crate::color::RgbExt as _;
+use filemar_core::folder_colors::Rgb;
 use filemar_core::settings::Theme;
 use gpui::{Rgba, Window, WindowAppearance};
 pub use palettes::Palette;
 pub use source::{chosen, read_settings_with, settings};
+pub use tone::Tone;
 
 /// The palette in effect for `window` (System resolves to Light or Dark with the OS).
 pub fn palette(theme: Theme, window: &Window, cx: &gpui::App) -> &'static Palette {
@@ -17,11 +21,6 @@ pub fn palette(theme: Theme, window: &Window, cx: &gpui::App) -> &'static Palett
         WindowAppearance::Dark | WindowAppearance::VibrantDark => palettes::dark(cx),
         WindowAppearance::Light | WindowAppearance::VibrantLight => palettes::light(cx),
     })
-}
-
-/// A folder/group color of `filemar_core::folder_colors` as a GPUI color.
-pub fn rgb(c: filemar_core::folder_colors::Rgb) -> Rgba {
-    palettes::c((u32::from(c.0) << 16) | (u32::from(c.1) << 8) | u32::from(c.2))
 }
 
 /// Linear mix of two colors (`t` = 0 → `a`, 1 → `b`), opaque.
@@ -40,8 +39,8 @@ pub fn load_system_accent(cx: &mut gpui::App) {
         move || platform.system().accent_colors(),
         |accent, cx| {
             let Some(accent) = accent.flatten() else { return };
-            let rgb = |c: [u8; 3]| palettes::c(u32::from(c[0]) << 16 | u32::from(c[1]) << 8 | u32::from(c[2]));
-            if palettes::set_system_accent(rgb(accent.light), rgb(accent.dark), cx) {
+            let rgba = |[r, g, b]: [u8; 3]| Rgb(r, g, b).to_rgba();
+            if palettes::set_system_accent(rgba(accent.light), rgba(accent.dark), cx) {
                 cx.refresh_windows();
             }
         },

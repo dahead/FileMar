@@ -5,10 +5,11 @@ use super::Root;
 use super::workspace;
 use super::workspace::Workspace;
 use crate::app_state::settings_store::SettingsStore;
-use crate::ops::{Operations, look, progress};
+use crate::ops::{Operations, progress};
 use crate::widgets::Tooltip;
 use filemar_core::settings::ReduceMotion;
 use filemar_i18n::t;
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _,
@@ -28,7 +29,7 @@ pub(super) fn ops_status(p: &Palette, cx: &mut Context<Root>) -> Option<AnyEleme
     if active == 0 && ops.tasks().error_count() == 0 {
         return None;
     }
-    let color = if ops.tasks().any_conflict() || active == 0 { look::warn(p) } else { p.text_secondary };
+    let color = if ops.tasks().any_conflict() || active == 0 { Tone::Warning.color(p) } else { p.text_secondary };
     let summary = div()
         .id("ops-status")
         .flex()

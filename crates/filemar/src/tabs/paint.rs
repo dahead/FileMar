@@ -7,6 +7,8 @@ use super::{Half, Tab};
 use crate::glyphs::{self, Glyph};
 use filemar_core::folder_colors::Rgb;
 use filemar_core::settings::Settings;
+use filemar_ui_base::color::RgbExt;
+use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     Div, ElementId, InteractiveElement as _, IntoElement as _, ParentElement as _, Rgba, Stateful,
@@ -49,7 +51,7 @@ fn with_alpha(c: Rgba, a: f32) -> Rgba {
 /// The tab's background, icon and title in a `w`×`h` box; the close button is added by the caller as the last
 /// child (it sits at the right end).
 pub(crate) fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settings: &Settings) -> Div {
-    let folder = folder_color(tab, settings).map(super::menu::rgb);
+    let folder = folder_color(tab, settings).map(RgbExt::to_rgba);
     // Inactive tabs are tinted in their group's color, else in their folder's color.
     let tint = match (look.group, folder) {
         (Some(group), _) => Some(with_alpha(group, m::TAB_GROUP_TINT)),
@@ -176,11 +178,9 @@ pub(crate) fn chip_width(label_empty: bool, label_width: f32) -> f32 {
 
 /// A chip in a slot `w` wide (margins included) and `h` high.
 pub(crate) fn chip(group: &Group, count: usize, hovered: bool, w: f32, h: f32) -> Div {
-    let base = super::menu::rgb(group.color);
+    let base = group.color.to_rgba();
     let fill = if hovered { mix(base, gpui::white().into(), 0.15) } else { base };
-    // Dark text on light colors (yellow), white on the others.
-    let luma = 0.299 * group.color.0 as f32 + 0.587 * group.color.1 as f32 + 0.114 * group.color.2 as f32;
-    let text: Rgba = if luma > 165.0 { gpui::rgb(0x1A1A1A) } else { gpui::white().into() };
+    let text = base.text_on();
     let pill_w = (w - 2.0 * m::GROUP_CHIP_MARGIN).max(0.0);
     div().flex().flex_none().items_center().justify_center().w(px(w)).h(px(h)).overflow_hidden().child(
         div()

@@ -7,12 +7,13 @@ use super::dialog::SettingsDialog;
 use super::parts::backup::BEFORE_IMPORT;
 use super::rows::Rows;
 use crate::app_state::discovery::Discovery;
-use crate::widgets::controls::{disabled_button, error_color, help_text};
+use crate::widgets::controls::{disabled_button, help_text};
 use crate::widgets::{button, primary_button};
 use filemar_core::settings::Settings;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_platform::ParentWindow;
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px};
 
@@ -69,7 +70,7 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, settings: &Settings, cx
         );
     }
     if let Some((text, error)) = backup.message() {
-        r.add(help_text(text.to_owned(), p).text_color(if error { error_color(p) } else { p.text_secondary }));
+        r.add(help_text(text.to_owned(), p).text_color(if error { Tone::Error.color(p) } else { p.text_secondary }));
     }
 }
 

@@ -69,9 +69,7 @@ pub(crate) fn label(
         Some((active, shown, range)) if *active == id && *shown == text && !range.is_empty() => Some(range.clone()),
         _ => None,
     };
-    let mut tint = p.accent;
-    tint.a = 0.35;
-    let highlight = HighlightStyle { background_color: Some(tint.into()), ..Default::default() };
+    let highlight = HighlightStyle { background_color: Some(p.selection_tint().into()), ..Default::default() };
     let styled = StyledText::new(text.clone()).with_highlights(range.clone().map(|r| (r, highlight)));
     let layout = styled.layout().clone();
     let (down_sel, down_layout, down_text, down_id) = (selection.clone(), layout.clone(), text.clone(), id.clone());

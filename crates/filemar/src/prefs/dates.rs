@@ -5,12 +5,13 @@
 use super::dialog::{SettingsDialog, SettingsEvent};
 use super::parts::fields::Field;
 use super::rows::Rows;
-use crate::widgets::controls::{error_color, help_text};
+use crate::widgets::controls::help_text;
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::settings::Settings;
 use filemar_fs::listing::{self, DATE_PATTERN_EXAMPLE, DateFormat, DateStyle};
 use filemar_fs::time::Timestamp;
 use filemar_i18n::{language, t};
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{AppContext as _, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, Window, div, px};
 use std::time::Duration;
@@ -34,7 +35,7 @@ pub(crate) fn rows(
             let mut notes = Vec::new();
             if !s.appearance.dates.pattern.is_empty() && !listing::date_pattern_valid(&s.appearance.dates.pattern) {
                 let error = t("prefs.pattern_not_valid_iso");
-                notes.push(help_text(error, p).text_color(error_color(p)).into_any_element());
+                notes.push(help_text(error, p).text_color(Tone::Error.color(p)).into_any_element());
             }
             notes.push(help_text(help, p).into_any_element());
             r.setting_notes(label, notes, text_field(&field, p, window, cx).w(px(m::SETTINGS_CHOICE_WIDTH)));

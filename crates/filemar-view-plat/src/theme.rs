@@ -1,6 +1,7 @@
 //! Sizes, durations and overlay colors of the platformer view (this crate). The world's own pixel colors are its
 //! art (the `art` module); what is here is how the camera moves and how the crisp text on top looks.
 
+use filemar_ui_base::color::hex_alpha;
 use gpui::Rgba;
 use std::time::Duration;
 
@@ -91,25 +92,16 @@ pub(crate) const SCAN_FOLDERS: usize = 2000;
 
 /// Overlay colors: plates, their text, the high-contrast plate, the bars' background, outlines, the way-up and the
 /// way-on sign, signposts, the gauge, the shade under panels.
-pub(crate) const PLATE: Rgba = rgba(0x101218, 0.78);
-pub(crate) const PLATE_TEXT: Rgba = rgba(0xF4F4F4, 1.0);
-pub(crate) const PLATE_DIM: Rgba = rgba(0xB8BCC4, 1.0);
-pub(crate) const PLATE_SOLID: Rgba = rgba(0x000000, 1.0);
-pub(crate) const BAR_BG: Rgba = rgba(0x16181D, 0.92);
-pub(crate) const OUTLINE: Rgba = rgba(0x000000, 0.7);
-pub(crate) const WAY_UP: Rgba = rgba(0x3CC864, 1.0);
-pub(crate) const WAY_ON: Rgba = rgba(0x5AA0E6, 1.0);
-pub(crate) const SIGN_TEXT: Rgba = rgba(0x2A1A0A, 1.0);
-pub(crate) const GAUGE_LOW: Rgba = rgba(0xE0503A, 1.0);
-pub(crate) const GAUGE_OK: Rgba = rgba(0x6CCB5F, 1.0);
-pub(crate) const WHITE: Rgba = rgba(0xFFFFFF, 1.0);
-pub(crate) const SHADE: Rgba = rgba(0x000000, 0.6);
-
-const fn rgba(rgb: u32, a: f32) -> Rgba {
-    Rgba {
-        r: ((rgb >> 16) & 0xFF) as f32 / 255.0,
-        g: ((rgb >> 8) & 0xFF) as f32 / 255.0,
-        b: (rgb & 0xFF) as f32 / 255.0,
-        a,
-    }
-}
+pub(crate) const PLATE: Rgba = hex_alpha(0x101218, 0.78);
+pub(crate) const PLATE_TEXT: Rgba = hex_alpha(0xF4F4F4, 1.0);
+pub(crate) const PLATE_DIM: Rgba = hex_alpha(0xB8BCC4, 1.0);
+pub(crate) const PLATE_SOLID: Rgba = hex_alpha(0x000000, 1.0);
+pub(crate) const BAR_BG: Rgba = hex_alpha(0x16181D, 0.92);
+pub(crate) const OUTLINE: Rgba = hex_alpha(0x000000, 0.7);
+pub(crate) const WAY_UP: Rgba = hex_alpha(0x3CC864, 1.0);
+pub(crate) const WAY_ON: Rgba = hex_alpha(0x5AA0E6, 1.0);
+pub(crate) const SIGN_TEXT: Rgba = hex_alpha(0x2A1A0A, 1.0);
+pub(crate) const GAUGE_LOW: Rgba = hex_alpha(0xE0503A, 1.0);
+pub(crate) const GAUGE_OK: Rgba = hex_alpha(0x6CCB5F, 1.0);
+pub(crate) const WHITE: Rgba = hex_alpha(0xFFFFFF, 1.0);
+pub(crate) const SHADE: Rgba = hex_alpha(0x000000, 0.6);

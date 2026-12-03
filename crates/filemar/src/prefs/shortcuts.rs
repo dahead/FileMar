@@ -7,11 +7,12 @@ use super::parts::shortcuts::assign;
 use super::rows::Rows;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{COMMANDS, Cmd, Command, Menu, keymap};
-use crate::widgets::controls::{label_column, small_button, warn_color};
+use crate::widgets::controls::{label_column, small_button};
 use crate::widgets::{Tooltip, button};
 use filemar_core::settings::Settings;
 use filemar_i18n::t;
 use filemar_i18n::tf;
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     Context, FontWeight, InteractiveElement as _, ParentElement as _, SharedString, StatefulInteractiveElement as _,
@@ -108,7 +109,7 @@ fn row(
     }
     r.add(line);
     if let Some(why) = editor.refused_for(cmd) {
-        r.add(div().text_size(px(m::FONT_SMALL)).text_color(warn_color(p)).child(why.to_owned()));
+        r.add(div().text_size(px(m::FONT_SMALL)).text_color(Tone::Warning.color(p)).child(why.to_owned()));
     }
     if let Some(conflict) = editor.conflict_of(cmd) {
         let text = tf!("prefs.already_used", keymap::label(conflict.shortcut), Command::get(conflict.other).text());
@@ -117,7 +118,7 @@ fn row(
                 .flex()
                 .items_center()
                 .gap(px(m::SETTINGS_SPACE_M))
-                .child(div().text_size(px(m::FONT_SMALL)).text_color(warn_color(p)).child(text))
+                .child(div().text_size(px(m::FONT_SMALL)).text_color(Tone::Warning.color(p)).child(text))
                 .child(small_button("take-over", t("prefs.use_here_instead"), true, p).on_click(cx.listener(
                     move |this, _, _, cx| {
                         this.parts_mut().shortcuts.take_over(conflict, cx);

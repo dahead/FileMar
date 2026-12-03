@@ -14,7 +14,8 @@ use filemar_core::session::GroupId;
 use filemar_core::step::Step;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
-use gpui::{App, Point, Rgba, Window};
+use filemar_ui_base::color::RgbExt as _;
+use gpui::{App, Point, Window};
 use std::rc::Rc;
 
 /// A tab's id ([`super::Tab::id`]): commands address tabs by id, so a menu opened before another tab closed still
@@ -315,7 +316,7 @@ pub(crate) fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send
             MenuEntry::item(group_label(&g.name), move |window, cx| {
                 send(TabCmd::AddToGroup(id, gid.clone()), window, cx)
             })
-            .dot(rgb(g.color))
+            .dot(g.color.to_rgba())
         })
         .collect();
     if !others_groups.is_empty() {
@@ -395,7 +396,7 @@ pub(crate) fn group_menu(tabs: &Tabs, id: &GroupId, others: &OtherWindows, send:
         .map(|color| {
             let (send, gid, name, color) = (send.clone(), gid(), color.message_id(), color.rgb());
             MenuEntry::item(t(name), move |window, cx| send(TabCmd::Recolor(gid.clone(), color), window, cx))
-                .dot(rgb(color))
+                .dot(color.to_rgba())
                 .checked(group.color == color)
         })
         .collect();
@@ -449,7 +450,7 @@ fn folder_color_menu(id: TabId, send: &Send, cx: &App) -> MenuEntry {
         .map(|color| {
             let (send, name, color) = (send.clone(), color.message_id(), color.rgb());
             MenuEntry::item(t(name), move |window, cx| send(TabCmd::FolderColor(id, Some(color)), window, cx))
-                .dot(rgb(color))
+                .dot(color.to_rgba())
         })
         .collect();
     entries.push(MenuEntry::Separator);
@@ -470,7 +471,7 @@ pub(crate) fn folder_tabs_menu(
             let cmd = TabCmd::OpenInGroup(paths.to_vec(), GroupTarget::Existing(g.id.clone()));
             let send = send.clone();
             MenuEntry::item(group_label(&g.name), move |window, cx| send(cmd.clone(), window, cx))
-                .dot(rgb(g.color))
+                .dot(g.color.to_rgba())
                 .enabled(!paths.is_empty())
         })
         .collect();
@@ -483,8 +484,4 @@ pub(crate) fn folder_tabs_menu(
 /// "Work", or "Unnamed group" for a group without a name.
 pub(crate) fn group_label(name: &str) -> String {
     if name.is_empty() { t("tabs.unnamed_group").to_owned() } else { name.to_owned() }
-}
-
-pub(crate) fn rgb(c: Rgb) -> Rgba {
-    gpui::rgb(((c.0 as u32) << 16) | ((c.1 as u32) << 8) | c.2 as u32)
 }

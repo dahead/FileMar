@@ -5,12 +5,13 @@
 use super::dialog::{SettingsDialog, SettingsEvent};
 use super::hosts::{UpdateHost, UpdatePhase, UpdateState};
 use super::rows::Rows;
-use crate::widgets::controls::{busy_indicator, error_color, help_text, progress_bar};
+use crate::widgets::controls::{busy_indicator, help_text, progress_bar};
 use crate::widgets::{InputEvent, TextInput, button, primary_button, text_field};
 use filemar_core::settings::Settings;
 use filemar_core::update::{RELEASES_PAGE, Release};
 use filemar_i18n::t;
 use filemar_i18n::tf;
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{
     AnyElement, App, AppContext as _, Context, Div, Entity, FontWeight, IntoElement as _, ParentElement as _,
@@ -178,7 +179,7 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
                 .flex()
                 .flex_col()
                 .gap(px(m::SETTINGS_SPACE_M))
-                .child(div().text_color(error_color(p)).child(message.clone()));
+                .child(div().text_color(Tone::Error.color(p)).child(message.clone()));
             if release.is_some() && !managed {
                 block = block.child(
                     div().flex().child(button("retry", t("prefs.try_again"), p).on_click(act(|h, cx| h.download(cx)))),

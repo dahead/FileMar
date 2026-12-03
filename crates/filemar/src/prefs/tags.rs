@@ -13,8 +13,9 @@ use filemar_core::folder_colors::{PaletteColor, Rgb};
 use filemar_core::settings::Settings;
 use filemar_core::tags::TagDef;
 use filemar_i18n::t;
+use filemar_ui_base::color::RgbExt as _;
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::metrics as m;
-use filemar_ui_base::theme::rgb;
 use gpui::{
     App, AppContext as _, Context, Entity, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window,
     div, px,
@@ -77,9 +78,15 @@ pub(crate) fn rows(
             let (color_name, color) = (color.message_id(), color.rgb());
             let tag = def.name.clone();
             colors = colors.child(
-                swatch(gpui::SharedString::from(format!("tag-{k}-c{ci}")), rgb(color), 14.0, def.color == color, p)
-                    .tooltip(Tooltip::text(t(color_name)))
-                    .on_click(move |_, _, cx| recolor(&tag, color, cx)),
+                swatch(
+                    gpui::SharedString::from(format!("tag-{k}-c{ci}")),
+                    color.to_rgba(),
+                    14.0,
+                    def.color == color,
+                    p,
+                )
+                .tooltip(Tooltip::text(t(color_name)))
+                .on_click(move |_, _, cx| recolor(&tag, color, cx)),
             );
         }
         let (first, last) = (k == 0, k + 1 == defs.len());
@@ -100,7 +107,7 @@ pub(crate) fn rows(
                 .flex()
                 .items_center()
                 .gap(px(m::SETTINGS_SPACE_M))
-                .child(div().size(px(12.0)).rounded(px(6.0)).bg(rgb(def.color)))
+                .child(div().size(px(12.0)).rounded(px(6.0)).bg(def.color.to_rgba()))
                 .child(text_field(&name, p, window, cx).w(px(180.0)))
                 .child(colors)
                 .child(up)
@@ -113,7 +120,7 @@ pub(crate) fn rows(
                 div()
                     .pl(px(m::SETTINGS_SPACE_L + m::SETTINGS_SPACE_S))
                     .text_size(px(m::FONT_SMALL))
-                    .text_color(crate::widgets::controls::error_color(p))
+                    .text_color(Tone::Error.color(p))
                     .child(t(problem)),
             );
         }

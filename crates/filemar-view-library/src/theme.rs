@@ -5,7 +5,7 @@
 use crate::model::Volume;
 use filemar_fs::tree::FileClass;
 use filemar_ui_base::theme::{Palette, mix};
-use filemar_view::class_color::class_colors;
+use filemar_view::class_color::ClassColors;
 use gpui::{Rgba, hsla};
 
 /// Space around the bookcase, and a shelf's height (books, the room above them and the board below).
@@ -102,37 +102,37 @@ pub(crate) struct LibraryColors {
     pub(crate) text: Rgba,
     pub(crate) text_dim: Rgba,
     /// Books by class (`FileClass::ALL`'s order), before their shade.
-    pub(crate) books: [Rgba; FileClass::ALL.len()],
+    pub(crate) books: ClassColors,
 }
 
 impl LibraryColors {
     pub(crate) fn new(p: &Palette) -> LibraryColors {
         let white = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
-        let wood = Rgba::from(hsla(0.075, 0.38, if p.dark { 0.3 } else { 0.56 }, 1.0));
-        let brass = Rgba::from(hsla(0.12, 0.5, if p.dark { 0.52 } else { 0.66 }, 1.0));
+        let wood = Rgba::from(hsla(0.075, 0.38, p.brightness.dark_or(0.3, 0.56), 1.0));
+        let brass = Rgba::from(hsla(0.12, 0.5, p.brightness.dark_or(0.52, 0.66), 1.0));
         LibraryColors {
-            wall: mix(p.content, wood, if p.dark { 0.18 } else { 0.12 }),
+            wall: mix(p.content, wood, p.brightness.dark_or(0.18, 0.12)),
             board: wood,
             board_edge: mix(wood, white, 0.22),
             drop: Rgba { a: 0.22, ..p.accent },
             plate: brass,
             plate_text: Rgba { r: 0.14, g: 0.11, b: 0.06, a: 1.0 },
             plate_dim: Rgba { r: 0.3, g: 0.25, b: 0.15, a: 1.0 },
-            folder: Rgba::from(hsla(0.115, 0.72, if p.dark { 0.5 } else { 0.62 }, 1.0)),
+            folder: Rgba::from(hsla(0.115, 0.72, p.brightness.dark_or(0.5, 0.62), 1.0)),
             outline: mix(p.content, p.text, 0.22),
             more: mix(wood, p.content, 0.35),
-            selected: if p.dark { mix(p.accent, white, 0.25) } else { p.accent },
-            hover: if p.dark { Rgba { a: 0.16, ..white } } else { Rgba { a: 0.3, ..white } },
+            selected: p.brightness.dark_or(mix(p.accent, white, 0.25), p.accent),
+            hover: p.brightness.dark_or(Rgba { a: 0.16, ..white }, Rgba { a: 0.3, ..white }),
             focus_ring: p.text,
             text: p.text,
             text_dim: p.text_secondary,
-            books: class_colors(p.dark),
+            books: ClassColors::new(p.brightness),
         }
     }
 
     /// A book of `class`, a little lighter or darker by `shade` (0..1, from its name) than its neighbors.
     pub(crate) fn book(&self, class: FileClass, shade: f32) -> Rgba {
-        let base = self.books[class as usize];
+        let base = self.books.of(class);
         let t = (shade - 0.5) * 0.36;
         if t >= 0.0 {
             mix(base, Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }, t)
@@ -149,11 +149,5 @@ impl LibraryColors {
     /// A box's label card on `fill`.
     pub(crate) fn card(&self, fill: Rgba) -> Rgba {
         mix(fill, Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }, 0.7)
-    }
-
-    /// Text that reads on `fill`.
-    pub(crate) fn text_on(&self, fill: Rgba) -> Rgba {
-        let light = 0.299 * fill.r + 0.587 * fill.g + 0.114 * fill.b;
-        if light > 0.55 { Rgba { r: 0.1, g: 0.1, b: 0.1, a: 1.0 } } else { Rgba { r: 0.97, g: 0.97, b: 0.97, a: 1.0 } }
     }
 }

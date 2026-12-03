@@ -8,6 +8,7 @@ use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_fs::listing::NamePatterns;
 use filemar_i18n::t;
 use filemar_ui_base::keys::Key;
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
@@ -111,7 +112,7 @@ impl Render for PatternSelect {
                 });
             },
         );
-        let status_color = if self.matches == Some(0) { controls::error_color(p) } else { p.text_secondary };
+        let status_color = if self.matches == Some(0) { Tone::Error.color(p) } else { p.text_secondary };
         modal::dialog_frame(m::CONFIRM_WIDTH, p)
             .id("pattern_select")
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {

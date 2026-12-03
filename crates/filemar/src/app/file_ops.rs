@@ -17,6 +17,7 @@ use crate::ops::{self, Operations};
 use crate::tag_index::TagIndexService;
 use filemar_core::undo::UndoEntry;
 use filemar_ui_base::theme::Palette;
+use filemar_ui_base::theme::Tone;
 use gpui::{
     AnyElement, App, BorrowAppContext as _, Context, Entity, IntoElement, ParentElement as _, Styled as _, div,
 };
@@ -119,7 +120,7 @@ impl Transfers {
     /// The message in the status bar (left, after the list's text).
     pub(super) fn message_element(&self, p: &Palette) -> Option<AnyElement> {
         let (text, error) = self.message.shown.as_ref()?;
-        let color = if *error { crate::ops::look::warn(p) } else { p.text_secondary };
+        let color = if *error { Tone::Warning.color(p) } else { p.text_secondary };
         Some(div().min_w_0().truncate().text_color(color).child(text.clone()).into_any_element())
     }
 }

@@ -5,7 +5,9 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::folder_colors::{PaletteColor, Rgb};
 use filemar_i18n::t;
+use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::keys::Key;
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
@@ -88,7 +90,7 @@ impl TagEdit {
             let (name, color) = (color.message_id(), color.rgb());
             let selected = self.color == color;
             row = row.child(
-                controls::swatch(("tag_swatch", i), filemar_ui_base::theme::rgb(color), 20.0, selected, p)
+                controls::swatch(("tag_swatch", i), color.to_rgba(), 20.0, selected, p)
                     .tooltip(widgets::Tooltip::text(t(name)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.color = color;
@@ -129,9 +131,11 @@ impl Render for TagEdit {
             .child(controls::heading(title, m::FONT_HEADING))
             .child(label("common.name"))
             .child(widgets::text_field(&self.input, p, window, cx))
-            .children(shown.map(|id| {
-                div().mt(px(6.0)).text_size(px(m::FONT_SMALL)).text_color(controls::error_color(p)).child(t(id))
-            }))
+            .children(
+                shown.map(|id| {
+                    div().mt(px(6.0)).text_size(px(m::FONT_SMALL)).text_color(Tone::Error.color(p)).child(t(id))
+                }),
+            )
             .child(label("tabs.color"))
             .child(self.swatches(p, cx))
             .child(modal::button_row([ok.into_any_element(), cancel.into_any_element()]))

@@ -11,6 +11,7 @@ use filemar_core::folder_colors::Rgb;
 use filemar_fs::listing::FileType;
 use filemar_fs::path::LocalPath;
 use filemar_platform::{Image, PlaceIcon};
+use filemar_ui_base::color::{self, RgbaExt as _};
 use gpui::RenderImage;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -150,11 +151,11 @@ pub(super) fn render_image(mut image: Image) -> Option<(Arc<RenderImage>, u32, u
 /// Paints a folder icon in `color`, keeping its shading: each pixel gets the color scaled by its brightness
 /// relative to the icon's average brightness.
 fn recolor(mut image: Image, color: Rgb) -> Image {
-    let luma = |p: &[u8; 4]| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0;
+    let luma = |p: &[u8; 4]| color::from_rgba8(*p).luma();
     let (pixels, _) = image.rgba.as_chunks_mut::<4>();
     let (mut sum, mut weight) = (0.0f32, 0.0f32);
     for p in pixels.iter() {
-        let a = p[3] as f32 / 255.0;
+        let a = color::from_rgba8(*p).a;
         sum += luma(p) * a;
         weight += a;
     }

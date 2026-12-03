@@ -158,7 +158,7 @@ impl ShelfPart {
         let spot = self.button.clone();
         let scale = self.badge_scale(window, cx);
         let badge = (count > 0).then(|| {
-            let on_accent = if p.dark { gpui::black() } else { gpui::white() };
+            let on_accent = p.on_accent();
             let size = m::SHELF_BADGE * scale;
             div()
                 .absolute()

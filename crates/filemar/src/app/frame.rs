@@ -18,6 +18,7 @@ use filemar_core::session::GroupId;
 use filemar_core::session::{WindowGeometry, WindowSession};
 use filemar_core::step::Step;
 use filemar_platform::WindowDrag;
+use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, ClickEvent, Context, CursorStyle, Entity, FocusHandle, InteractiveElement as _, IntoElement,
@@ -291,7 +292,7 @@ impl Frame {
         if !framed(wcx.window) {
             return None;
         }
-        let color = color.map_or(p.divider, crate::tabs::menu::rgb);
+        let color = color.map_or(p.divider, RgbExt::to_rgba);
         Some(div().absolute().inset_0().border_1().border_color(color).into_any_element())
     }
 }

@@ -98,7 +98,7 @@ impl Frame {
     ) -> impl IntoElement {
         let close = caption == Caption::Close;
         let hovered = self.caption_hovered(caption);
-        let red: Rgba = gpui::rgb(0xC42B1C);
+        let red = filemar_ui_base::color::SIGNAL_RED;
         // Windows 11: neutral overlay on hover, red for close; pressed is a little dimmer.
         let (hover_fill, press_fill) = if close {
             (red, Rgba { a: 0.85, ..red })

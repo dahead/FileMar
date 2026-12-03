@@ -4,9 +4,10 @@
 //! few fixed sizes.
 
 use super::Timeline;
-use crate::theme::{self as tm, SkyColors};
+use crate::theme as tm;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::tree::FileClass;
+use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Painter, Size};
 use filemar_view::paint::{self, IconCtx};
@@ -25,7 +26,6 @@ pub(super) fn paint_segment_detail(
     vcx: &ViewRead<'_>,
     pt: &mut Painter,
     ic: &mut IconCtx,
-    c: &SkyColors,
     r: Rect,
     (item, class): (ItemIx, u8),
     under: Rgba,
@@ -47,7 +47,7 @@ pub(super) fn paint_segment_detail(
     }
     let (icon, gap) = (tm::DETAIL_ICON, tm::DETAIL_GAP);
     let line_h = pt.line_height(Size::Body);
-    let ink = c.on_segment(under);
+    let ink = under.text_on();
     let name = vcx.display_name(item);
     if w >= icon + gap + tm::DETAIL_NAME_MIN && h >= line_h.min(icon) {
         // Icon at the start, the name beside it.

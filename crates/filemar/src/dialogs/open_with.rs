@@ -4,7 +4,7 @@
 
 use super::base::DialogEvent;
 use crate::app_state::settings_store::SettingsStore;
-use crate::widgets::controls::{self, on_accent};
+use crate::widgets::controls;
 use crate::widgets::cursor::{Move, Rows, page_rows};
 use crate::widgets::{button, modal, primary_button};
 use filemar_i18n::t;
@@ -124,7 +124,7 @@ impl Render for OpenWith {
                             .h(px(m::MENU_ITEM_HEIGHT))
                             .px(px(10.0))
                             .rounded(px(m::RADIUS_CONTROL as f32))
-                            .when(selected, |d| d.bg(p.accent).text_color(on_accent(p)))
+                            .when(selected, |d| d.bg(p.accent).text_color(p.on_accent()))
                             .when(!selected, |d| d.hover(|s| s.bg(mix(p.popup, p.text, 0.08))))
                             .child(label)
                             .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| {

@@ -8,6 +8,7 @@ use super::render::{ObjDraw, Pic};
 use super::sprites::CANVAS;
 use super::stacks::Exhibits;
 use crate::theme as tp;
+use filemar_ui_base::color::{pixel, pixel_channels};
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_host::{Icon, LocalItem, ThumbStamp, with_icons};
 use gpui::App;
@@ -84,15 +85,16 @@ fn shrink(icon: &Icon) -> Vec<u32> {
                     // BGRA, as GPUI keeps images; see-through parts show the canvas behind them.
                     let p = &bytes[(sy * w + sx) * 4..][..4];
                     let a = u32::from(p[3]);
-                    let under = super::sprites::placeholder(x as i32, y as i32);
-                    for (c, (v, s)) in sum.iter_mut().zip([(p[2], 16), (p[1], 8), (p[0], 0)]) {
-                        *c += (u32::from(v) * a + ((under >> s) & 0xFF) * (255 - a)) / 255;
+                    let under = pixel_channels(super::sprites::placeholder(x as i32, y as i32));
+                    for (c, (v, u)) in sum.iter_mut().zip([p[2], p[1], p[0]].into_iter().zip(under)) {
+                        *c += (u32::from(v) * a + u32::from(u) * (255 - a)) / 255;
                     }
                     n += 1;
                 }
             }
             let n = n.max(1);
-            out[y * cw + x] = 0xFF00_0000 | (sum[0] / n) << 16 | (sum[1] / n) << 8 | (sum[2] / n);
+            // Each sum is at most 255 per pixel counted.
+            out[y * cw + x] = pixel(sum.map(|c| (c / n) as u8));
         }
     }
     out

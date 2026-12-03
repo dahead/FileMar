@@ -10,9 +10,10 @@ use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::tabs::drag::DragEnd;
 use crate::tabs::geometry::Kind;
-use crate::tabs::menu::{BarAction, rgb};
+use crate::tabs::menu::BarAction;
 use crate::tabs::paint;
 use crate::tabs::{Half, Tabs};
+use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, Context, DispatchPhase, FileDropEvent, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent,
@@ -128,7 +129,7 @@ pub(super) fn ghost(tabs: &Tabs, p: &'static Palette, window: &Window, cx: &App)
     let settings = SettingsStore::read(cx);
     // A single tab in the bar shows the group it would land in, so joining or leaving a group is visible before
     // the drop; group members and detached tabs keep their own group.
-    let target = bar.ghost_target_group(tabs.strip()).map(|g| g.map(|g| rgb(g.color)));
+    let target = bar.ghost_target_group(tabs.strip()).map(|g| g.map(|g| g.color.to_rgba()));
     let mut layer =
         div().absolute().inset_0().opacity(if drag.detached() || frame.onto.is_some() { 0.75 } else { 1.0 });
     let left = frame.ghost.first().map_or(0.0, |g| g.x);
@@ -148,11 +149,11 @@ pub(super) fn ghost(tabs: &Tabs, p: &'static Palette, window: &Window, cx: &App)
                 paint::pair_handle(g.w, height, shown, true, p)
             }
             Kind::Chip(i) => {
-                line = Some(rgb(tabs.strip().groups().all()[i].color));
+                line = Some(tabs.strip().groups().all()[i].color.to_rgba());
                 paint::chip(&tabs.strip().groups().all()[i], drag.ids().len(), true, g.w, height)
             }
             Kind::Tab(i) => {
-                let group = target.unwrap_or_else(|| tabs.strip().group_of(i).map(|g| rgb(g.color)));
+                let group = target.unwrap_or_else(|| tabs.strip().group_of(i).map(|g| g.color.to_rgba()));
                 line = line.or(group);
                 let tab = &tabs.strip().tabs()[i];
                 let px = (m::ICON_SMALL * scale).round() as u32;

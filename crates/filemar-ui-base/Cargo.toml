@@ -1,6 +1,6 @@
 [package]
 name = "filemar-ui-base"
-description = "filemar's UI base below every view and widget: animation, screen directions, theme core, keys, formatting, workers, trace, notices, geometry, text painting"
+description = "filemar's UI base below every view and widget: animation, screen directions, colors, theme core, keys, formatting, workers, trace, notices, geometry, text painting"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

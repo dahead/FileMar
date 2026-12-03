@@ -20,6 +20,7 @@ use crate::sidebar::{Row, RowAction, SideAction};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::PaletteColor;
 use filemar_i18n::t;
+use filemar_ui_base::color::RgbExt as _;
 use gpui::{App, Context, WeakEntity};
 use std::path::Path;
 
@@ -59,7 +60,7 @@ impl Entries {
         })
         .shortcut(crate::commands::keymap::shortcut_label(command.id, cx));
         if let Some(color) = cmd.folder_color() {
-            entry = entry.dot(crate::tabs::menu::rgb(color));
+            entry = entry.dot(color.to_rgba());
         }
         Some(entry)
     }

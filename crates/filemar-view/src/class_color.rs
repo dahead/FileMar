@@ -2,15 +2,27 @@
 //! class (landscape, space, library, calendar), so none of them reaches into another's theme.
 
 use filemar_fs::tree::FileClass;
+use filemar_ui_base::color::Brightness;
 use gpui::Rgba;
 
-/// The colors of every file class (`FileClass::ALL`'s order) on a dark ground (`dark`) or a light one.
-pub fn class_colors(dark: bool) -> [Rgba; FileClass::ALL.len()] {
-    FileClass::ALL.map(|class| class_color(class, dark))
+/// The color of every file class on one ground, worked out once for a theme.
+#[derive(Clone, Copy, Debug)]
+pub struct ClassColors([Rgba; FileClass::ALL.len()]);
+
+impl ClassColors {
+    pub fn new(ground: Brightness) -> ClassColors {
+        ClassColors(FileClass::ALL.map(|class| class_color(class, ground)))
+    }
+
+    /// The color of a file of `class`.
+    pub fn of(&self, class: FileClass) -> Rgba {
+        // `FileClass::ALL` lists the classes in declaration order.
+        self.0[class as usize]
+    }
 }
 
-/// The color of a file of `class` (`dark`: on a dark ground).
-pub fn class_color(class: FileClass, dark: bool) -> Rgba {
+/// The color of a file of `class` on a `ground` of this brightness.
+pub fn class_color(class: FileClass, ground: Brightness) -> Rgba {
     let (hue, sat) = match class {
         FileClass::Code => (0.6, 0.65),
         FileClass::Document => (0.13, 0.7),
@@ -22,12 +34,9 @@ pub fn class_color(class: FileClass, dark: bool) -> Rgba {
         FileClass::Other => (0.09, 0.18),
     };
     // Others are pale, so they stand apart from the bluish platforms.
-    let light = if class == FileClass::Other {
-        0.72
-    } else if dark {
-        0.55
-    } else {
-        0.6
+    let light = match class {
+        FileClass::Other => 0.72,
+        _ => ground.dark_or(0.55, 0.6),
     };
     gpui::Rgba::from(gpui::hsla(hue, sat, light, 1.0))
 }

@@ -7,6 +7,7 @@ use crate::icon::{Icon, ThumbStamp};
 use crate::view_host::ItemIcons;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::{CloudState, FileItem};
+use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
@@ -142,7 +143,7 @@ pub fn icon(
             crate::marks::badge(painter, target, list.compare_marks().and_then(|m| m.get(item).copied()), c.palette);
         }
         None => {
-            let folder = color.map(|c| gpui::rgb(u32::from_be_bytes([0, c.0, c.1, c.2])));
+            let folder = color.map(RgbExt::to_rgba);
             fallback(painter, rect, size, it.is_dir(), folder, c.palette.text_tertiary, opacity);
             let target = Rect::from_center_size(rect.center(), v2(size, size));
             if list.is_unreachable(item) {

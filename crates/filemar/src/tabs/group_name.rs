@@ -1,7 +1,6 @@
 //! "Name this group": asked when a tab group is created and from "Rename group …" – the name (with the field
 //! focused, Enter confirms) and the group color in one step.
 
-use super::menu::rgb;
 use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::DialogMode;
 use crate::widgets::{self, InputEvent, TextInput};
@@ -9,6 +8,7 @@ use filemar_core::folder_colors::{PaletteColor, Rgb};
 use filemar_core::session::GroupId;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
+use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AppContext as _, Context, Entity, EventEmitter, FontWeight, IntoElement, ParentElement as _, Render,
@@ -67,7 +67,7 @@ impl GroupName {
             let (name, color) = (color.message_id(), color.rgb());
             let selected = self.color == color;
             row = row.child(
-                widgets::controls::swatch(("swatch", i), rgb(color), 20.0, selected, p)
+                widgets::controls::swatch(("swatch", i), color.to_rgba(), 20.0, selected, p)
                     .tooltip(widgets::Tooltip::text(t(name)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.color = color;

@@ -166,13 +166,11 @@ pub(crate) struct MetroColors {
 
 impl MetroColors {
     pub(crate) fn new(p: &Palette) -> MetroColors {
-        let rgb = filemar_ui_base::theme::palettes::c;
+        let rgb = filemar_ui_base::color::hex;
         let paper = rgb(0xF5F0E6);
-        let (ground, station, ink) = if p.dark {
-            (mix(p.content, rgb(0x161C2C), 0.8), paper, rgb(INK_LIGHT))
-        } else {
-            (paper, rgb(0xFFFFFF), rgb(INK))
-        };
+        let (ground, station, ink) = p
+            .brightness
+            .dark_or((mix(p.content, rgb(0x161C2C), 0.8), paper, rgb(INK_LIGHT)), (paper, rgb(0xFFFFFF), rgb(INK)));
         MetroColors {
             ground,
             grid: mix(ground, ink, 0.13),
@@ -187,7 +185,7 @@ impl MetroColors {
             denied_fill: mix(ground, rgb(FOREIGN), 0.6),
             denied: rgb(DENIED),
             foreign: rgb(FOREIGN),
-            board: rgb(if p.dark { BOARD_NIGHT } else { BOARD }),
+            board: rgb(p.brightness.dark_or(BOARD_NIGHT, BOARD)),
             board_text: rgb(BOARD_TEXT),
             divider: p.divider,
         }
@@ -200,14 +198,14 @@ impl MetroColors {
         }
         match line as usize % LINES.len() {
             INK_LINE => self.ink,
-            k => filemar_ui_base::theme::palettes::c(LINES[k]),
+            k => filemar_ui_base::color::hex(LINES[k]),
         }
     }
 
     /// The color of a line in the folder color `color` (the user's choice) or else in its own.
     pub(crate) fn line_in(&self, line: u32, color: Option<filemar_core::folder_colors::Rgb>) -> Rgba {
         match color {
-            Some(c) => filemar_ui_base::theme::rgb(c),
+            Some(c) => filemar_ui_base::color::RgbExt::to_rgba(c),
             None => self.line(line),
         }
     }

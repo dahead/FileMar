@@ -9,6 +9,7 @@ use super::render::{Canvas, Pic};
 use crate::model::{self, HOUSE_W};
 use crate::model::{GROUND, TERRACE, TILE_PX};
 use filemar_fs::time::Timestamp;
+use filemar_ui_base::color::RgbExt as _;
 use filemar_view::art::{mix, noise, scale};
 use filemar_view::view_cx::ViewRead;
 
@@ -57,7 +58,7 @@ impl Stage<'_> {
             }
             let newest = self.watch.newest(vcx, h.item);
             let wall = match vcx.folder_color(h.item) {
-                Some(c) => 0xFF00_0000 | (c.0 as u32) << 16 | (c.1 as u32) << 8 | c.2 as u32,
+                Some(c) => c.to_pixel(),
                 None if k % 2 == 1 => WALL_ALT,
                 None => WALL,
             };

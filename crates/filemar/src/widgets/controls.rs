@@ -11,26 +11,6 @@ use gpui::{
 };
 use std::rc::Rc;
 
-/// Text color on an accent fill.
-pub(crate) fn on_accent(p: &Palette) -> Rgba {
-    if p.dark { gpui::black().into() } else { gpui::white().into() }
-}
-
-/// Error text (red that reads on light and dark backgrounds).
-pub(crate) fn error_color(p: &Palette) -> Rgba {
-    if p.dark { filemar_ui_base::theme::palettes::c(0xFF99A4) } else { filemar_ui_base::theme::palettes::c(0xC42B1C) }
-}
-
-/// Warning text.
-pub(crate) fn warn_color(p: &Palette) -> Rgba {
-    if p.dark { filemar_ui_base::theme::palettes::c(0xFCE100) } else { filemar_ui_base::theme::palettes::c(0x9D5D00) }
-}
-
-/// Success text ("the hashes match", valid signature).
-pub(crate) fn good_color(_: &Palette) -> Rgba {
-    filemar_ui_base::theme::palettes::c(0x3CA05A)
-}
-
 /// A radio button with its label; the caller adds `on_click`. A Tab stop that Space chooses.
 pub(crate) fn radio(id: impl Into<ElementId>, selected: bool, label: impl Into<SharedString>, p: &Palette) -> Control {
     let ring = div()
@@ -42,7 +22,7 @@ pub(crate) fn radio(id: impl Into<ElementId>, selected: bool, label: impl Into<S
         .rounded(px(9.0))
         .border_1()
         .border_color(if selected { p.accent } else { mix(p.divider, p.text, 0.35) })
-        .when(selected, |d| d.bg(p.accent).child(div().size(px(8.0)).rounded(px(4.0)).bg(on_accent(p))));
+        .when(selected, |d| d.bg(p.accent).child(div().size(px(8.0)).rounded(px(4.0)).bg(p.on_accent())));
     let id = id.into();
     let inner = div()
         .id(id.clone())
@@ -116,7 +96,7 @@ pub(crate) fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Pale
     let knob_inset = (m::SWITCH_HEIGHT - m::SWITCH_KNOB) / 2.0 - 1.0;
     let off_line = mix(p.divider, p.text, 0.55);
     let (track, knob) = match (on, enabled) {
-        (true, true) => (p.accent, on_accent(p)),
+        (true, true) => (p.accent, p.on_accent()),
         (true, false) => (mix(p.layer, p.text, 0.25), p.layer),
         (false, true) => (gpui::transparent_black().into(), p.text_secondary),
         (false, false) => (gpui::transparent_black().into(), p.text_tertiary),

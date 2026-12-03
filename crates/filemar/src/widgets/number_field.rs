@@ -3,6 +3,7 @@
 //! and marks the field. Emits [`NumberEvent::Changed`] with every valid change.
 
 use super::{InputEvent, TextInput};
+use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{metrics as m, mix};
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
@@ -121,7 +122,7 @@ impl Render for NumberField {
             .rounded(px(m::RADIUS_CONTROL as f32))
             .bg(p.content)
             .border_1()
-            .border_color(if self.invalid { super::controls::error_color(p) } else { mix(p.divider, p.text, 0.15) })
+            .border_color(if self.invalid { Tone::Error.color(p) } else { mix(p.divider, p.text, 0.15) })
             .when(focused && !self.invalid, |d| d.border_b_2().border_color(p.accent))
             .child(div().flex_1().min_w_0().child(self.input.clone()))
             .child(stepper("minus", "−", -1, self.value > self.min))

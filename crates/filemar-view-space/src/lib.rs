@@ -25,6 +25,7 @@ use crate::theme as ts;
 use filemar_core::settings::ModeId;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::usage::UsageTree;
+use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::geom::Rect;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::{Feed, ScanJob, Source};
@@ -256,7 +257,7 @@ impl Space {
     /// The folder color of `node`.
     fn color(&self, node: u32) -> Option<gpui::Rgba> {
         let c = self.colors.get(node)?;
-        Some(filemar_ui_base::theme::rgb(c))
+        Some(c.to_rgba())
     }
 
     /// What the status bar says of a space view: the running scan's totals, else the focus's size and files.

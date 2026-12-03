@@ -132,8 +132,7 @@ impl Element for AreaElement {
         let sel = &input.buffer.selected();
         let mut selection = Vec::new();
         if !empty && !sel.is_empty() {
-            let mut tint = p.accent;
-            tint.a = 0.35;
+            let tint = p.selection_tint();
             // A selected line break shows as a narrow block after the line's end.
             let line_break = lh * 0.3;
             for (i, (range, line)) in ranges.iter().zip(&lines).enumerate() {

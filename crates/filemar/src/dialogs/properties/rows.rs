@@ -5,6 +5,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::{controls, selectable};
 use filemar_fs::listing::ItemMeta;
 use filemar_i18n::{t, tr_mark};
+use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::format;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{Div, IntoElement, ParentElement as _, Styled as _, div, px};
@@ -92,7 +93,7 @@ pub(super) fn tag_line(value: &str, cx: &gpui::App) -> Div {
                 .flex()
                 .items_center()
                 .gap(px(5.0))
-                .child(div().size(px(m::TAG_DOT)).rounded_full().bg(filemar_ui_base::theme::rgb(color)))
+                .child(div().size(px(m::TAG_DOT)).rounded_full().bg(color.to_rgba()))
                 .child(name.to_owned()),
         );
     }
