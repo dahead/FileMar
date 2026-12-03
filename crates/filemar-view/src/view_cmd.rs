@@ -1,6 +1,9 @@
 //! A view's own command as the views name it: a stable id and a small argument (a direction, a date kind). The
 //! window's command table maps its commands onto these ids, so no view names the app's command type.
 
+use filemar_core::step::Step;
+use filemar_fs::transfer::TransferMode;
+
 /// A view's command: `id` names it ("fsn_prune"), `arg` tells variants of one command apart (0 when it has none).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ViewCmd {
@@ -21,6 +24,34 @@ impl ViewCmd {
     /// Whether this is command `other`, whatever its argument.
     pub fn is(self, other: ViewCmd) -> bool {
         self.id == other.id
+    }
+
+    /// The same command going `step` (a next or previous match): argument 1 for [`Step::Next`], 0 for
+    /// [`Step::Previous`].
+    pub const fn toward(self, step: Step) -> Self {
+        self.with(match step {
+            Step::Previous => 0,
+            Step::Next => 1,
+        })
+    }
+
+    /// The step a command made by [`Self::toward`] goes.
+    pub fn step(self) -> Step {
+        if self.arg == 0 { Step::Previous } else { Step::Next }
+    }
+
+    /// The same command copying or moving (a drop): argument 1 for [`TransferMode::Move`], 0 for
+    /// [`TransferMode::Copy`].
+    pub const fn transferring(self, mode: TransferMode) -> Self {
+        self.with(match mode {
+            TransferMode::Copy => 0,
+            TransferMode::Move => 1,
+        })
+    }
+
+    /// The transfer a command made by [`Self::transferring`] asks for.
+    pub fn transfer(self) -> TransferMode {
+        if self.arg == 0 { TransferMode::Copy } else { TransferMode::Move }
     }
 }
 
@@ -131,13 +162,20 @@ impl ViewCmdSpec {
 }
 
 /// The [`SettingToggle`] of the field `$field` of a view's section `$section` (a
-/// `filemar_core::view_sections::Section`): `setting_toggle!(PREFS, cleanup)`.
+/// `filemar_core::view_sections::Section`): a bool, `setting_toggle!(PREFS, cleanup)`, or a two-way value with a
+/// `flipped()` method that is on at one of its values, `setting_toggle!(PREFS, orientation is Orientation::Vertical)`.
 #[macro_export]
 macro_rules! setting_toggle {
     ($section:path, $field:ident) => {
         $crate::view_cmd::SettingToggle {
             get: |s| $section.get(&s.views).$field,
             flip: |s| _ = $section.change(&mut s.views, |p| p.$field = !p.$field),
+        }
+    };
+    ($section:path, $field:ident is $on:expr) => {
+        $crate::view_cmd::SettingToggle {
+            get: |s| $section.get(&s.views).$field == $on,
+            flip: |s| _ = $section.change(&mut s.views, |p| p.$field = p.$field.flipped()),
         }
     };
 }

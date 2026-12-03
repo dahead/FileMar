@@ -10,7 +10,7 @@ use super::{LANDSCAPE, Scape, Sight, Survey};
 use crate::model::{self, Hinterland, MAX_ROOT_DIRS};
 use filemar_fs::tree::{Limits, Tree, scan};
 use filemar_view::node_tags::{NodeTags, node_tags};
-use filemar_view::scan_job::ScanJob;
+use filemar_view::scan_job::{Feed, ScanJob};
 use filemar_view::view_cx::{KeptFolders, ListRequest, ViewMut};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -47,7 +47,7 @@ impl Survey {
         }
         self.scan.job.restart();
         self.scan.job.set_source(Some(ScanFor { load: generation, fsn }));
-        if vcx.in_search() || !vcx.core.place().kind().items_local() {
+        if vcx.feed() == Feed::List {
             return;
         }
         // The FSN view enters no links (their pedestals stay empty).

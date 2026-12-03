@@ -125,7 +125,19 @@ pub enum Source {
 }
 
 impl Source {
-    pub fn of(local: bool, generation: BuiltStamp, refreshes: u64) -> Self {
-        if local { Source::Disk { refreshes } } else { Source::List { generation } }
+    /// The source the list's state asks for: by `feed`, for the refresh `refreshes` or the list's `generation`.
+    pub fn of(feed: Feed, generation: BuiltStamp, refreshes: u64) -> Self {
+        match feed {
+            Feed::Disk => Source::Disk { refreshes },
+            Feed::List => Source::List { generation },
+        }
     }
+}
+
+/// Where a drawn view gets the tree below the shown folder: read from disk (a local folder), or made from the
+/// list's own items (search results, an archive, a server, a virtual place), which are all it has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Feed {
+    Disk,
+    List,
 }

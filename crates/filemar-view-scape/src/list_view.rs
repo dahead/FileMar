@@ -5,6 +5,8 @@ use super::camera::overview_pose;
 use super::fsn::can_prune;
 use super::picked::drop_target;
 use super::{FSN, Scape, Sight, is_landscape};
+use filemar_core::step::Step;
+use filemar_core::zoom::ZoomStep;
 use filemar_fs::path::Item;
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::keys::{Key, KeyboardShortcut as Ks, Modifiers};
@@ -74,13 +76,16 @@ impl ViewDrop for Scape {
 
 impl ViewCommands for Scape {
     /// The camera moves forward or back.
-    fn zoom(&mut self, vcx: &mut ViewMut<'_>, larger: bool, _: &mut App) -> bool {
-        self.rig.dolly(if larger { 1.0 } else { -1.0 });
+    fn zoom(&mut self, vcx: &mut ViewMut<'_>, step: ZoomStep, _: &mut App) -> bool {
+        self.rig.dolly(match step {
+            ZoomStep::In => 1.0,
+            ZoomStep::Out => -1.0,
+        });
         vcx.notify();
         true
     }
 
-    fn can_zoom(&self, _: &ViewRead<'_>, _: bool) -> Option<bool> {
+    fn can_zoom(&self, _: &ViewRead<'_>, _: ZoomStep) -> Option<bool> {
         Some(true)
     }
 
@@ -98,7 +103,7 @@ impl ViewCommands for Scape {
             UNPRUNE => self.fsn.unprune(vcx, Sight { stage: &self.stage, survey: &self.survey }, &self.picked),
             c if c.is(MATCH) => {
                 let fsn = vcx.core.mode() == FSN;
-                self.jump(vcx, cx, |_, beams, current| fsn.then(|| beams.next_match(current, c.arg != 0)).flatten());
+                self.jump(vcx, cx, |_, beams, current| fsn.then(|| beams.next_match(current, c.step())).flatten());
             }
             _ => return false,
         }
@@ -137,10 +142,10 @@ pub(super) const COMMANDS: &[ViewCmdSpec] = &[
     ViewCmdSpec::new(MAP, "FsnMap", filemar_i18n::tr_mark!("cmd.fsn_map"))
         .shortcut(Ks::new(CTRL_SHIFT, Key::U))
         .toggles(filemar_view::setting_toggle!(super::PREFS, map)),
-    ViewCmdSpec::new(MATCH.with(1), "FsnMatch(true)", filemar_i18n::tr_mark!("cmd.fsn_next_match"))
+    ViewCmdSpec::new(MATCH.toward(Step::Next), "FsnMatch(true)", filemar_i18n::tr_mark!("cmd.fsn_next_match"))
         .shortcut(Ks::new(Modifiers::CTRL, Key::G))
         .aliases(&[Ks::new(Modifiers::NONE, Key::F3)]),
-    ViewCmdSpec::new(MATCH, "FsnMatch(false)", filemar_i18n::tr_mark!("cmd.fsn_previous_match"))
+    ViewCmdSpec::new(MATCH.toward(Step::Previous), "FsnMatch(false)", filemar_i18n::tr_mark!("cmd.fsn_previous_match"))
         .shortcut(Ks::new(CTRL_SHIFT, Key::G))
         .aliases(&[Ks::new(Modifiers::SHIFT, Key::F3)]),
 ];
@@ -150,7 +155,7 @@ const BIRDS_EYE: ViewCmd = ViewCmd::new("landscape_birds_eye");
 const MAP: ViewCmd = ViewCmd::new("fsn_map");
 const PRUNE: ViewCmd = ViewCmd::new("fsn_prune");
 const UNPRUNE: ViewCmd = ViewCmd::new("fsn_unprune");
-/// The next or previous match (argument 1: forward).
+/// The next or previous match (made by `ViewCmd::toward`).
 const MATCH: ViewCmd = ViewCmd::new("fsn_match");
 
 impl ViewLife for Scape {

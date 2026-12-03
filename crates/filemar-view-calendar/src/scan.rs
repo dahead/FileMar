@@ -12,7 +12,7 @@ use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::{Attr, Attrs};
 use filemar_fs::usage::ScanProgress;
-use filemar_view::scan_job::{ScanJob, Source};
+use filemar_view::scan_job::{Feed, ScanJob, Source};
 use filemar_view::view_cx::ViewMut;
 use std::path::Path;
 use std::sync::Arc;
@@ -69,17 +69,17 @@ impl Drop for ScanState {
 
 impl Calendar {
     /// Starts reading the files below the root.
-    pub(super) fn scan(&mut self, vcx: &mut ViewMut<'_>, local: bool) {
+    pub(super) fn scan(&mut self, vcx: &mut ViewMut<'_>, feed: Feed) {
         let (loading, stamp) = (vcx.is_loading(), vcx.built_stamp());
         self.slot.job_mut().job.restart();
         self.slot.job_mut().cancel_range();
-        if local || loading {
+        if feed == Feed::Disk || loading {
             self.forget_flat();
         }
         let Some(root) = self.slot.root().map(Path::to_path_buf) else { return };
         let refreshes = vcx.core.content().refresh_generation();
         let sc = self.slot.job_mut();
-        if !local {
+        if feed == Feed::List {
             if loading {
                 sc.job.set_source(None);
                 return;
@@ -117,7 +117,7 @@ impl Calendar {
     /// is walked again.
     pub(super) fn patch(&mut self, vcx: &mut ViewMut<'_>) {
         let Some(table) = self.slot.model().cloned().filter(|t| t.complete() && t.root() == vcx.core.folder()) else {
-            return self.scan(vcx, true);
+            return self.scan(vcx, Feed::Disk);
         };
         let (id, control) = self.slot.job_mut().job.start_patch();
         let (send, listing, reader) =
@@ -195,7 +195,7 @@ impl Calendar {
             }
             CalendarMsg::Unpatched => {
                 sc.job.finish_patch();
-                self.scan(vcx, true);
+                self.scan(vcx, Feed::Disk);
             }
             CalendarMsg::Range(key, table) => {
                 if sc.range_for(key) {

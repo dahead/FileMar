@@ -31,9 +31,11 @@ mod theme;
 mod travel;
 
 use filemar_core::settings::ModeId;
+use filemar_fs::listing::Hidden;
 use filemar_fs::tree::{NONE, Tree};
 use filemar_ui_base::geom::Rect;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::scan_job::Feed;
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_link::ViewId;
 use filemar_view::view_parts::{DropState, HitMap, Hover, Picks, ScanSlot};
@@ -47,8 +49,9 @@ const PREFS: filemar_core::view_sections::Section<MetroPrefs> = filemar_core::vi
 #[derive(Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 struct MetroPrefs {
-    /// The map hangs from top to bottom instead of running from left to right.
-    vertical: bool,
+    /// How the map lies: running from left to right, or hanging from top to bottom; stored as the bool `vertical`.
+    #[serde(rename = "vertical", with = "filemar_ui_base::axis::vertical_flag")]
+    orientation: filemar_ui_base::axis::Orientation,
     /// Width of the departures board (0 = default).
     board_width: f32,
 }
@@ -109,16 +112,16 @@ impl Metro {
     /// new top; the tree of a folder that is not scanned follows the list. Showing or hiding hidden items and a
     /// refresh read the same anchor's tree again, which keeps the map until the new tree arrives.
     fn sync_anchor(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
-        let local = !vcx.in_search() && vcx.core.place().kind().items_local();
-        let hidden = vcx.host().settings(cx).list.show_hidden;
+        let feed = vcx.feed();
+        let hidden = Hidden::from_show_hidden(vcx.host().settings(cx).list.show_hidden);
         let keep = match (self.slot.root(), self.slot.model()) {
-            (Some(a), _) if !local => a == vcx.core.folder(),
+            (Some(a), _) if feed == Feed::List => a == vcx.core.folder(),
             (Some(a), None) => vcx.core.folder().starts_with(a),
             (Some(a), Some(tree)) => node_of(tree, a, vcx.core.folder()).is_some(),
             (None, _) => false,
         };
         let (stamp, refreshes) = (vcx.built_stamp(), vcx.core.content().refresh_generation());
-        let fits = scan::fits_list(self.slot.job(), local, hidden, stamp, refreshes);
+        let fits = scan::fits_list(self.slot.job(), feed, hidden, stamp, refreshes);
         if !keep {
             self.slot.set_root(vcx.core.folder().to_path_buf());
             self.plan.reset();
@@ -128,7 +131,7 @@ impl Metro {
             self.travel.reset();
         }
         if (!keep || !fits)
-            && let Some((run, anchor, tree)) = scan::start(&mut self.slot, vcx, local, hidden)
+            && let Some((run, anchor, tree)) = scan::start(&mut self.slot, vcx, feed, hidden)
         {
             self.receive_tree(run, anchor, tree, Vec::new());
         }

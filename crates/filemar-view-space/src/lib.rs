@@ -23,10 +23,11 @@ mod treemap;
 use crate::model::{NONE, Spans};
 use crate::theme as ts;
 use filemar_core::settings::ModeId;
+use filemar_core::zoom::ZoomStep;
 use filemar_fs::usage::UsageTree;
 use filemar_ui_base::geom::Rect;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
-use filemar_view::scan_job::{ScanJob, Source};
+use filemar_view::scan_job::{Feed, ScanJob, Source};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewId;
 use filemar_view::view_parts::{DropState, HitMap, Hover, Picks, ScanSlot};
@@ -186,11 +187,14 @@ impl Space {
 
     /// One zoom step along the icicle's rows around the middle (Ctrl+Plus, Ctrl+Minus; the other space views do not
     /// zoom).
-    pub(crate) fn zoom_step(&mut self, vcx: &mut ViewMut<'_>, larger: bool) {
+    pub(crate) fn zoom_step(&mut self, vcx: &mut ViewMut<'_>, step: ZoomStep) {
         if vcx.core.mode() != crate::ICICLE {
             return;
         }
-        let factor = if larger { ts::ZOOM_STEP } else { 1.0 / ts::ZOOM_STEP };
+        let factor = match step {
+            ZoomStep::In => ts::ZOOM_STEP,
+            ZoomStep::Out => 1.0 / ts::ZOOM_STEP,
+        };
         let x = self.map.area().center().x;
         self.zoom_at(factor, x);
         vcx.notify();
@@ -218,9 +222,9 @@ impl Space {
     /// patches the tab's folder's level (once the running scan is done and the list is read); the chart stays until
     /// the new tree arrives.
     fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App, now: f64, duration: f32) {
-        let local = !vcx.in_search() && vcx.core.place().kind().items_local();
+        let feed = vcx.feed();
         let keep = match (self.slot.root(), self.slot.model()) {
-            (Some(r), _) if !local => r == vcx.core.folder(),
+            (Some(r), _) if feed == Feed::List => r == vcx.core.folder(),
             (Some(r), None) => vcx.core.folder().starts_with(r),
             (Some(_), Some(tree)) => model::node_of(tree, vcx.core.folder()).is_some(),
             (None, _) => false,
@@ -232,11 +236,11 @@ impl Space {
             self.hover.set(None, self.hover.tip());
             self.framing.reset();
             self.side.show(0);
-            self.scan(vcx, local);
-        } else if !self.slot.job().fits(Source::of(local, vcx.built_stamp(), vcx.core.content().refresh_generation())) {
+            self.scan(vcx, feed);
+        } else if !self.slot.job().fits(Source::of(feed, vcx.built_stamp(), vcx.core.content().refresh_generation())) {
             self.slot.set_stale(false);
-            self.scan(vcx, local);
-        } else if self.slot.is_stale() && !self.slot.job().running() && local && !vcx.is_loading() {
+            self.scan(vcx, feed);
+        } else if self.slot.is_stale() && !self.slot.job().running() && feed == Feed::Disk && !vcx.is_loading() {
             self.slot.set_stale(false);
             self.patch(vcx);
         }

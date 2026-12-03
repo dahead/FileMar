@@ -24,11 +24,33 @@ const BUFFER: f32 = 0.13;
 /// Half the character's width: how close it comes to the level's ends.
 pub(crate) const HALF_W: f32 = 0.4;
 
+/// A way along the level.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Facing {
+    Left,
+    Right,
+}
+
+impl Facing {
+    /// The sign of a move this way along `x`: -1 or 1.
+    pub(crate) fn sign(self) -> f32 {
+        match self {
+            Facing::Left => -1.0,
+            Facing::Right => 1.0,
+        }
+    }
+
+    /// The way of a move by `dx` along `x` (a move by 0 counts as to the right).
+    pub(crate) fn of(dx: f32) -> Facing {
+        if dx < 0.0 { Facing::Left } else { Facing::Right }
+    }
+}
+
 /// What the keys (or the auto-walk) ask for this step.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Input {
-    /// -1 left, 0 none, 1 right.
-    pub dir: f32,
+    /// The way to walk (`None`: stand).
+    pub dir: Option<Facing>,
     pub run: bool,
     pub jump_held: bool,
     /// The jump key went down since the last step.
@@ -40,8 +62,8 @@ pub(crate) struct Input {
 pub(crate) struct Events {
     pub jumped: bool,
     pub landed: bool,
-    /// The character pushes against the left (-1) or right (1) end of the level.
-    pub edge: i8,
+    /// The character pushes against this end of the level.
+    pub edge: Option<Facing>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -53,8 +75,7 @@ pub(crate) struct Body {
     vy: f32,
     /// Standing on a floor.
     grounded: bool,
-    /// 1 facing right, -1 left.
-    facing: f32,
+    facing: Facing,
     /// Tiles walked (for the run animation).
     walked: f32,
     /// Where the feet were when the jump in progress started (`None`: not jumping).
@@ -90,7 +111,7 @@ impl Body {
         self.grounded
     }
 
-    pub(crate) fn facing(&self) -> f32 {
+    pub(crate) fn facing(&self) -> Facing {
         self.facing
     }
 
@@ -110,7 +131,7 @@ impl Body {
             vx: 0.0,
             vy: 0.0,
             grounded: true,
-            facing: 1.0,
+            facing: Facing::Right,
             walked: 0.0,
             takeoff: None,
             coyote: 0.0,
@@ -133,11 +154,11 @@ impl Body {
         let mut ev = Events::default();
         // Sideways: the speed follows the keys, quicker on the floor.
         let top = if input.run { RUN } else { WALK };
-        let want = input.dir.clamp(-1.0, 1.0) * top;
+        let want = input.dir.map_or(0.0, Facing::sign) * top;
         let accel = if self.grounded { ACCEL_GROUND } else { ACCEL_AIR } * dt;
         self.vx += (want - self.vx).clamp(-accel, accel);
-        if input.dir != 0.0 {
-            self.facing = input.dir.signum();
+        if let Some(dir) = input.dir {
+            self.facing = dir;
         }
         let x0 = self.x;
         let dx = self.vx * dt;
@@ -149,11 +170,11 @@ impl Body {
         if self.x < lo {
             self.x = lo;
             self.vx = 0.0;
-            ev.edge = if input.dir < 0.0 { -1 } else { 0 };
+            ev.edge = input.dir.filter(|&d| d == Facing::Left);
         } else if self.x > hi {
             self.x = hi;
             self.vx = 0.0;
-            ev.edge = if input.dir > 0.0 { 1 } else { 0 };
+            ev.edge = input.dir.filter(|&d| d == Facing::Right);
         }
         if self.grounded {
             self.walked += (self.x - x0).abs();
@@ -188,7 +209,7 @@ impl Body {
         } else {
             (self.y, self.vy) = (under, 0.0);
         }
-        if self.vx.abs() < 0.01 && input.dir == 0.0 {
+        if self.vx.abs() < 0.01 && input.dir.is_none() {
             self.vx = 0.0;
         }
         ev

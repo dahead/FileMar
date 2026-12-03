@@ -2,8 +2,9 @@
 //! from `pan` (the world point at the area's top left corner) at `zoom`. The camera knows neither the map nor the
 //! view: each move gets the map's area on screen and the map's extent in world coordinates ([`super::geo`]).
 
-use crate::model::Orientation;
 use crate::theme as tm;
+use filemar_core::zoom::ZoomStep;
+use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::{ScrollDelta, ScrollWheelEvent};
 
@@ -49,8 +50,8 @@ impl Camera {
         let margin = tm::MARGIN / zoom;
         let center = |lo: f32, hi: f32, view: f32| if hi - lo <= view { (lo + hi - view) / 2.0 } else { -view / 2.0 };
         self.pan = match orientation {
-            Orientation::TopDown => v2(center(b.left(), b.right(), view.x), b.top() - margin),
-            Orientation::LeftRight => v2(b.left() - margin, center(b.top(), b.bottom(), view.y)),
+            Orientation::Vertical => v2(center(b.left(), b.right(), view.x), b.top() - margin),
+            Orientation::Horizontal => v2(b.left() - margin, center(b.top(), b.bottom(), view.y)),
         };
     }
 
@@ -72,8 +73,11 @@ impl Camera {
     }
 
     /// One zoom step around the middle of the view (Ctrl+Plus, Ctrl+Minus).
-    pub(super) fn zoom_step(&mut self, area: Rect, bounds: Rect, larger: bool) {
-        let factor = if larger { tm::ZOOM_STEP } else { 1.0 / tm::ZOOM_STEP };
+    pub(super) fn zoom_step(&mut self, area: Rect, bounds: Rect, step: ZoomStep) {
+        let factor = match step {
+            ZoomStep::In => tm::ZOOM_STEP,
+            ZoomStep::Out => 1.0 / tm::ZOOM_STEP,
+        };
         self.zoom_at(area, bounds, factor, area.center());
     }
 

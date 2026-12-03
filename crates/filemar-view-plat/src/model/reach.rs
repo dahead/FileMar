@@ -5,7 +5,7 @@
 //! Debug builds run it on every level they build and report what fails.
 
 use super::bell;
-use super::body::{Body, Input, JUMP_HEIGHT};
+use super::body::{Body, Facing, Input, JUMP_HEIGHT};
 use super::level::Level;
 use super::terrain::{EPS, MAX_RISE};
 
@@ -20,10 +20,10 @@ pub(crate) enum Problem {
     Step { x: f32, rise: f32 },
     /// The highest jump does not clear a step.
     JumpTooLow,
-    /// Moving in direction `dir` (in the given style) the character got stuck at `x`.
-    Stuck { x: f32, dir: i8, style: Style },
+    /// Moving toward `dir` (in the given style) the character got stuck at `x`.
+    Stuck { x: f32, dir: Facing, style: Style },
     /// Crossing the level rang the bell of object `object` at `x`.
-    Rung { x: f32, object: usize, dir: i8, style: Style },
+    Rung { x: f32, object: usize, dir: Facing, style: Style },
     /// A jump straight up from object `object`'s pedestal does not ring its bell.
     BellOutOfReach { object: usize },
 }
@@ -53,7 +53,7 @@ pub(crate) fn check(level: &Level) -> Vec<Problem> {
             out.push(Problem::Step { x: pair[1].x0, rise });
         }
     }
-    for dir in [1i8, -1] {
+    for dir in [Facing::Right, Facing::Left] {
         for style in STYLES {
             let mut rung = |body: &Body, y_before: f32| {
                 if let Some(object) = bell::rung(level, y_before, body) {
@@ -77,7 +77,7 @@ pub(crate) fn check(level: &Level) -> Vec<Problem> {
 fn rings_from_below(level: &Level, k: usize, x: f32) -> bool {
     let mut body = Body::default();
     body.place_on(level, x);
-    let mut input = Input { dir: 0.0, run: false, jump_held: true, jump_pressed: true };
+    let mut input = Input { dir: None, run: false, jump_held: true, jump_pressed: true };
     for _ in 0..(2.0 / DT) as usize {
         let y_before = body.y();
         body.step(level, input, DT);
@@ -94,12 +94,15 @@ fn rings_from_below(level: &Level, k: usize, x: f32) -> bool {
 
 /// Moves from one end of `level` to the other, showing `each_step` the body after every step and the feet's height
 /// before it; returns where the character got stuck, if it did.
-fn traverse(level: &Level, dir: i8, style: Style, each_step: &mut impl FnMut(&Body, f32)) -> Option<f32> {
+fn traverse(level: &Level, dir: Facing, style: Style, each_step: &mut impl FnMut(&Body, f32)) -> Option<f32> {
     let margin = 1.0;
-    let (from, to) = if dir > 0 { (margin, level.width - margin) } else { (level.width - margin, margin) };
+    let (from, to) = match dir {
+        Facing::Right => (margin, level.width - margin),
+        Facing::Left => (level.width - margin, margin),
+    };
     let mut body = Body::default();
     body.place_on(level, from);
-    let d = f32::from(dir);
+    let d = dir.sign();
     let steps = (level.width * SECONDS_PER_TILE / DT) as usize + 600;
     let hop = matches!(style, Style::Hop | Style::RunHop);
     for _ in 0..steps {
@@ -107,7 +110,7 @@ fn traverse(level: &Level, dir: i8, style: Style, each_step: &mut impl FnMut(&Bo
         let blocked = level.top(ahead, ahead) < body.y() - EPS;
         let press = body.grounded() && (hop || blocked);
         let input = Input {
-            dir: d,
+            dir: Some(dir),
             run: matches!(style, Style::Run | Style::RunHop),
             jump_held: press || hop || (!body.grounded() && body.vy() < 0.0),
             jump_pressed: press,

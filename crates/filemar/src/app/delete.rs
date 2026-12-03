@@ -12,13 +12,13 @@ use crate::dialogs::confirm::Confirm;
 use crate::ops;
 use filemar_fs::transfer::OpKind;
 use filemar_i18n::t;
-use filemar_view::item_targets::ItemOp;
+use filemar_view::item_targets::{DeleteMode, ItemOp};
 use gpui::AppContext as _;
 use std::cell::RefCell;
 use std::path::PathBuf;
 
 /// The selection, or the pane's row (a tag or saved search there is deleted as such, by the window).
-pub(super) fn delete(permanent: bool, wcx: &mut WinCx<'_, '_>) {
+pub(super) fn delete(mode: DeleteMode, wcx: &mut WinCx<'_, '_>) {
     if let Some(row) = wcx.read.pane_row().filter(|r| r.tag.is_some() || r.saved_search) {
         let row = row.clone();
         return wcx.later(nav_pane::at, move |p, wcx| p.delete_row(&row, wcx));
@@ -26,7 +26,7 @@ pub(super) fn delete(permanent: bool, wcx: &mut WinCx<'_, '_>) {
     let Some(targets) = wcx.read.targets(wcx.cx) else { return };
     // The holder first: a view may delete its own way (the platformer only throws away into the trash, asking
     // first for many files); else the operation below.
-    let op = ItemOp::Delete { permanent };
+    let op = ItemOp::Delete(mode);
     if let Some(pane) = wcx.read.target_pane()
         && pane.update(wcx.cx, |p, cx| p.run_view_op(op, &targets, cx))
     {
@@ -37,7 +37,7 @@ pub(super) fn delete(permanent: bool, wcx: &mut WinCx<'_, '_>) {
         return;
     }
     let remote = crate::archive::kind_of(&targets.folder).is_remote();
-    if !permanent && !remote {
+    if mode == DeleteMode::Trash && !remote {
         ops::start(OpKind::Trash, paths, None, wcx.read.id(), wcx.cx);
     } else if !SettingsStore::read(wcx.cx).windows.confirm_delete_permanently && !remote {
         ops::start(OpKind::Delete, paths, None, wcx.read.id(), wcx.cx);

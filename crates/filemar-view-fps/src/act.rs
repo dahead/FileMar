@@ -6,7 +6,7 @@
 use super::hud::FpsHud;
 use super::level::Level;
 use super::{Fps, Overlay, Target, Then};
-use crate::model::Opening;
+use crate::model::{Opening, Task};
 use crate::theme as tf;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::ItemIx;
@@ -98,10 +98,10 @@ impl Fps {
     }
 }
 
-/// The selector at `target`: toggles its item in the selection; `area` toggles every file around it at once.
-pub(crate) fn select(vcx: &mut ViewMut<'_>, level: &Level, target: Option<Target>, area: bool, hud: &mut FpsHud) {
+/// The selector's `task` at `target`: toggles its item in the selection, or (second) every file around it at once.
+pub(crate) fn select(vcx: &mut ViewMut<'_>, level: &Level, target: Option<Target>, task: Task, hud: &mut FpsHud) {
     let item = target.and_then(|t| level.target_item(t));
-    if area {
+    if task == Task::Second {
         let room = &level.room;
         let center = match target {
             Some(Target::File(i)) => room.spot_of(i).map(|s| (room.spots()[s].x, room.spots()[s].y)),

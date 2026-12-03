@@ -1,13 +1,4 @@
-//! The map's orientation and the sizes its layout works with.
-
-/// How the map lies on screen: depth to the right (the default: siblings stack like rows), or downwards (like a
-/// metro map hanging from its top station).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum Orientation {
-    #[default]
-    LeftRight,
-    TopDown,
-}
+//! The sizes the metro map's layout works with.
 
 /// Sizes the layout works with (pixels at zoom 1).
 #[derive(Clone, Copy, Debug)]

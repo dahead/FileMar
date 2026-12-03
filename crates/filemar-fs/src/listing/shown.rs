@@ -37,6 +37,17 @@ pub enum SelectMode {
     Add,
 }
 
+/// What a click or key does with the one item it reaches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SelectGesture {
+    /// Only this item is selected (a plain click).
+    Only,
+    /// The item is selected or deselected, the rest stays (Ctrl).
+    Toggle,
+    /// The item is added, the rest stays (Shift on a view without rows to span).
+    Add,
+}
+
 /// The shown order into `out` (replaced, its storage kept): the items of `order` (all items, sorted) that are
 /// visible (hidden ones only with [`Hidden::Show`]) and pass `filter` (`None`: every item), or are folders `keep`
 /// holds on to although the filter drops them (the landscape's folders with matches below them).
@@ -196,6 +207,18 @@ impl Selection {
         self.set(item, !self.is_selected(item));
         self.cursor = Some(item);
         self.anchor = Some(item);
+    }
+
+    /// `gesture` with `item`, which becomes the cursor (and, but for [`SelectGesture::Add`], the anchor).
+    pub fn pick(&mut self, item: ItemIx, gesture: SelectGesture) {
+        match gesture {
+            SelectGesture::Only => self.select_only(item),
+            SelectGesture::Toggle => self.toggle(item),
+            SelectGesture::Add => {
+                self.set(item, true);
+                self.set_cursor(Some(item));
+            }
+        }
     }
 
     /// Shift(+Ctrl)+click: the rows from the anchor to `row`; with [`SelectMode::Replace`] everything else is

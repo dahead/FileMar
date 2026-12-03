@@ -3,8 +3,9 @@
 //! for a new one), the width of every node's label as drawn, the station of the tab's folder ("YOU"), and the
 //! folders (tree nodes) that show all their subfolders with a count of their changes.
 
-use crate::model::{Map, Orientation};
+use crate::model::Map;
 use filemar_fs::tree::NONE;
+use filemar_ui_base::axis::Orientation;
 
 /// What a layout was made for: the tree's arrival, the orientation, the node of "YOU" and the count of folds.
 pub(super) type PlanKey = (u64, Orientation, Option<u32>, u64);
@@ -35,7 +36,7 @@ impl Plan {
     }
 
     pub(super) fn orientation(&self) -> Orientation {
-        self.built.map_or(Orientation::LeftRight, |b| b.1)
+        self.built.map_or(Orientation::Horizontal, |b| b.1)
     }
 
     pub(super) fn layouts(&self) -> u64 {

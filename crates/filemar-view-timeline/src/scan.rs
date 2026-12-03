@@ -6,7 +6,7 @@ use super::Timeline;
 use crate::theme as tm;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::tree::{Limits, NodeKind, Tree, scan};
-use filemar_view::scan_job::ScanJob;
+use filemar_view::scan_job::{Feed, ScanJob};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use std::ffi::OsString;
 use std::sync::Arc;
@@ -45,7 +45,7 @@ impl Timeline {
             return;
         }
         self.weights.scan.job.set_source(Some(key));
-        if vcx.in_search() || !vcx.core.place().kind().items_local() {
+        if vcx.feed() == Feed::List {
             return;
         }
         let items: Vec<ItemIx> = vcx

@@ -11,8 +11,9 @@
 //! straight from a station to each of its children: the main child stands straight below it, the others to its
 //! sides in their order. Since subtrees keep their order on every level, no two lines cross.
 
-use super::metrics::{Metrics, Orientation};
+use super::metrics::Metrics;
 use filemar_fs::tree::{NONE, Tree};
+use filemar_ui_base::axis::Orientation;
 use std::ops::Range;
 
 /// No line color: the top station, and the "+n" station of the top.
@@ -213,10 +214,10 @@ impl Pick<'_> {
             for (k, &c) in shown.iter().enumerate() {
                 let line = if st.level == 0 { k as u32 } else { st.line };
                 let side = match self.orientation {
-                    Orientation::LeftRight => Side::After,
-                    Orientation::TopDown if st.level == 0 && k < main_pos => Side::Before,
-                    Orientation::TopDown if st.level == 0 => Side::After,
-                    Orientation::TopDown => st.side,
+                    Orientation::Horizontal => Side::After,
+                    Orientation::Vertical if st.level == 0 && k < main_pos => Side::Before,
+                    Orientation::Vertical if st.level == 0 => Side::After,
+                    Orientation::Vertical => st.side,
                 };
                 map.stations.push(station(c, i as u32 - 1, st.level + 1, line, side, StationKind::Stop));
             }
@@ -234,9 +235,9 @@ fn extent(st: &Station, labels: &[f32], orientation: Orientation, m: &Metrics) -
     let w = labels.get(st.node as usize).copied().unwrap_or(0.0);
     match (orientation, st.kind) {
         (_, StationKind::Top) => {}
-        (Orientation::TopDown, _) if st.side == Side::Before => lo -= m.label_gap + w,
-        (Orientation::TopDown, _) => hi += m.label_gap + w,
-        (Orientation::LeftRight, _) => hi += m.label_gap + m.label_height,
+        (Orientation::Vertical, _) if st.side == Side::Before => lo -= m.label_gap + w,
+        (Orientation::Vertical, _) => hi += m.label_gap + w,
+        (Orientation::Horizontal, _) => hi += m.label_gap + m.label_height,
     }
     (lo, hi)
 }

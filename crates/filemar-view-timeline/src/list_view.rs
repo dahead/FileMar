@@ -2,7 +2,9 @@
 
 use super::Timeline;
 use filemar_core::settings::ModeId;
+use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::ItemIx;
+use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::V2;
 use filemar_view::view_cmd::{ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -52,12 +54,12 @@ impl ViewDrop for Timeline {
 
 impl ViewCommands for Timeline {
     /// The lane and cards scale.
-    fn zoom(&mut self, vcx: &mut ViewMut<'_>, larger: bool, cx: &mut App) -> bool {
-        self.zoom_step(vcx, larger, cx);
+    fn zoom(&mut self, vcx: &mut ViewMut<'_>, step: ZoomStep, cx: &mut App) -> bool {
+        self.zoom_step(vcx, step, cx);
         true
     }
 
-    fn can_zoom(&self, _: &ViewRead<'_>, _: bool) -> Option<bool> {
+    fn can_zoom(&self, _: &ViewRead<'_>, _: ZoomStep) -> Option<bool> {
         Some(true)
     }
 
@@ -130,4 +132,4 @@ const VERTICAL: ViewCmd = ViewCmd::new("timeline_vertical");
 /// The timeline's commands.
 pub(super) const COMMANDS: &[ViewCmdSpec] =
     &[ViewCmdSpec::new(VERTICAL, "TimelineVertical", filemar_i18n::tr_mark!("cmd.timeline_vertical"))
-        .toggles(filemar_view::setting_toggle!(super::PREFS, vertical))];
+        .toggles(filemar_view::setting_toggle!(super::PREFS, orientation is Orientation::Vertical))];

@@ -10,6 +10,7 @@
 use super::node_of;
 use crate::model::Map;
 use filemar_core::folder_colors::Rgb;
+use filemar_core::step::Step;
 use filemar_core::tags::{self, TagMask};
 use filemar_fs::listing::TextFilter;
 use filemar_fs::tree::{NONE, Node, Tree};
@@ -196,18 +197,19 @@ impl Search {
         !self.stations.is_empty()
     }
 
-    /// The next (`forward`) or previous matching station after station `current` in the map's order (of a map of
-    /// `stations` stations), wrapping around.
-    pub(super) fn next_match(&self, stations: usize, current: u32, forward: bool) -> Option<u32> {
+    /// The matching station one `step` from station `current` in the map's order (of a map of `stations`
+    /// stations), wrapping around.
+    pub(super) fn next_match(&self, stations: usize, current: u32, step: Step) -> Option<u32> {
         if self.stations.is_empty() || self.rank.len() != stations {
             return None;
         }
         let at = self.rank[current as usize];
         // The matching stations are in the map's order already.
-        let target = if forward {
-            self.stations.iter().find(|&&s| self.rank[s as usize] > at).or(self.stations.first())
-        } else {
-            self.stations.iter().rev().find(|&&s| self.rank[s as usize] < at).or(self.stations.last())
+        let target = match step {
+            Step::Next => self.stations.iter().find(|&&s| self.rank[s as usize] > at).or(self.stations.first()),
+            Step::Previous => {
+                self.stations.iter().rev().find(|&&s| self.rank[s as usize] < at).or(self.stations.last())
+            }
         };
         target.copied()
     }

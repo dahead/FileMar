@@ -207,7 +207,7 @@ impl ItemTargets for Plat {
     /// delete).
     fn run_op(&mut self, vcx: &mut ViewMut<'_>, op: ItemOp, _: &Targets, cx: &mut App) -> OpUse {
         match op {
-            ItemOp::Delete { .. } => {
+            ItemOp::Delete(_) => {
                 self.act(vcx, Act::Discard, cx);
                 OpUse::Handled
             }

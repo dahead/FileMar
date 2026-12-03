@@ -8,6 +8,7 @@ use super::view_cx::{ViewMut, ViewRead};
 use super::view_link::ViewMsg;
 use super::view_mouse::ViewMouse;
 use filemar_core::settings::ModeId;
+use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::{Applied, ItemIx};
 use filemar_fs::path::Item;
 use filemar_ui_base::geom::{Rect, V2};
@@ -130,12 +131,12 @@ pub trait ViewDrop {
 pub trait ViewCommands {
     /// One zoom step; returns whether this view owns zoom – then it never falls through to the icon sizes, also at
     /// its limit when nothing changed.
-    fn zoom(&mut self, _vcx: &mut ViewMut<'_>, _larger: bool, _cx: &mut App) -> bool {
+    fn zoom(&mut self, _vcx: &mut ViewMut<'_>, _step: ZoomStep, _cx: &mut App) -> bool {
         false
     }
 
     /// Whether a zoom step changes anything, for a view that owns zoom; `None` leaves it to the icon sizes.
-    fn can_zoom(&self, _vcx: &ViewRead<'_>, _larger: bool) -> Option<bool> {
+    fn can_zoom(&self, _vcx: &ViewRead<'_>, _step: ZoomStep) -> Option<bool> {
         None
     }
 

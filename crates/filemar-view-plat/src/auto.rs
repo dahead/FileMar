@@ -5,7 +5,7 @@
 use super::course::Course;
 use super::player::PlayerControl;
 use crate::model::TERRAIN_EPS as EPS;
-use crate::model::{HALF_W, Input};
+use crate::model::{Facing, HALF_W, Input};
 use crate::theme as tp;
 use filemar_view::core::NamedRef;
 use filemar_view::view_cx::ViewMut;
@@ -55,9 +55,9 @@ impl PlayerControl {
             }
             return None;
         }
-        let dir = if dx.abs() > tp::AUTO_NEAR { dx.signum() } else { 0.0 };
-        let ahead = b.x() + dir * (HALF_W + tp::AUTO_JUMP);
-        let blocked = dir != 0.0 && course.level.top(ahead, ahead) < b.y() - EPS;
+        let dir = (dx.abs() > tp::AUTO_NEAR).then(|| Facing::of(dx));
+        let ahead = b.x() + dir.map_or(0.0, Facing::sign) * (HALF_W + tp::AUTO_JUMP);
+        let blocked = dir.is_some() && course.level.top(ahead, ahead) < b.y() - EPS;
         let jump = blocked && b.grounded();
         Some(Input { dir, run: dx.abs() > 3.0, jump_held: jump || (!b.grounded() && b.vy() < 0.0), jump_pressed: jump })
     }

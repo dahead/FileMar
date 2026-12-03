@@ -10,9 +10,10 @@ use super::input::Press;
 use super::pick::StationItems;
 use super::states::{self, Search, States};
 use super::{Metro, Slot, node_of};
-use crate::model::{Orientation, layout};
+use crate::model::layout;
 use crate::theme::{self as tm, MetroColors};
 use filemar_fs::tree::Node;
+use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
 use filemar_ui_base::theme::{metrics as m, mix};
@@ -61,13 +62,12 @@ impl Metro {
         cx: &mut App,
     ) -> MapFrame {
         self.board.set_whole(whole);
-        let horizontal = !super::PREFS.get(&vcx.host().settings(cx).views).vertical;
+        let orientation = super::PREFS.get(&vcx.host().settings(cx).views).orientation;
         vcx.core.viewport_mut().set_body(area);
         vcx.core.viewport_mut().set_origin(area.min);
         let resized = self.counts.area().size() != area.size();
         self.counts.set_area(area);
         self.sync_anchor(vcx, cx);
-        let orientation = if horizontal { Orientation::LeftRight } else { Orientation::TopDown };
         let mut colors = MetroColors::new(vcx.core.palette());
         if vcx.core.viewport().inactive() {
             colors.selected = mix(colors.selected, colors.label, 0.5);
@@ -159,9 +159,8 @@ impl Metro {
         let carried = self.travel.take_carried();
         let fresh = built.is_none_or(|b| b.1 != key.1 || (b.0 != key.0 && !carried));
         let was_here = built.and_then(|b| b.2);
-        let horizontal = orientation == Orientation::LeftRight;
         if built.is_none_or(|b| (b.0, b.1) != (key.0, key.1)) {
-            let max = if horizontal { tm::LABEL_MAX_HORIZONTAL } else { tm::LABEL_MAX };
+            let max = tm::label_max(orientation);
             let labels = self.plan.labels_mut();
             labels.clear();
             labels.extend(
@@ -169,7 +168,7 @@ impl Metro {
                     .map(|n| tree.name(n).chars().map(|c| pt.glyph_width(c, Size::Map)).sum::<f32>().min(max)),
             );
         }
-        let m = tm::metrics(horizontal, pt.line_height(Size::Map));
+        let m = tm::metrics(orientation, pt.line_height(Size::Map));
         let map = layout(&tree, self.plan.labels(), node, self.plan.unfolded(), orientation, &m);
         let old = self.plan.set_map(key, map);
         self.travel.set_glide(if fresh {

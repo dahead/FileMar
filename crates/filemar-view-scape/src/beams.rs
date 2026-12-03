@@ -15,6 +15,7 @@ use crate::model::Projector;
 use crate::model::Scene;
 use crate::model::{Vec3, vec3};
 use crate::theme::{self as sm, ScapeColors};
+use filemar_core::step::Step;
 use filemar_fs::listing::TextFilter;
 use filemar_fs::tree::NONE;
 use filemar_fs::tree::Tree;
@@ -118,15 +119,15 @@ impl Beams {
         vcx.core.mode() == crate::FSN && !self.blocks.is_empty()
     }
 
-    /// The next (`forward`) or previous match after block `current` in the scene's order (the tree, depth first),
-    /// wrapping around.
-    pub(super) fn next_match(&self, current: u32, forward: bool) -> Option<u32> {
+    /// The match one `step` from block `current` in the scene's order (the tree, depth first), wrapping around.
+    pub(super) fn next_match(&self, current: u32, step: Step) -> Option<u32> {
         let hits = &self.blocks;
-        let target = if forward {
-            hits.get(hits.partition_point(|&b| b <= current)).or(hits.first())
-        } else {
-            let before = hits.partition_point(|&b| b < current);
-            before.checked_sub(1).and_then(|i| hits.get(i)).or(hits.last())
+        let target = match step {
+            Step::Next => hits.get(hits.partition_point(|&b| b <= current)).or(hits.first()),
+            Step::Previous => {
+                let before = hits.partition_point(|&b| b < current);
+                before.checked_sub(1).and_then(|i| hits.get(i)).or(hits.last())
+            }
         };
         target.copied()
     }

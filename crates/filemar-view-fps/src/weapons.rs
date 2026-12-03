@@ -8,7 +8,7 @@
 use super::hud::FpsHud;
 use super::labels::label_colors;
 use super::{Fps, Target, Then};
-use crate::model::Weapon;
+use crate::model::{Task, Weapon};
 use crate::theme as tf;
 use filemar_fs::listing::ItemIx;
 use filemar_i18n::t;
@@ -50,47 +50,52 @@ pub(crate) fn open_in_new_tab(vcx: &mut ViewMut<'_>, aimed: Option<ItemIx>) {
 }
 
 impl Fps {
-    /// Fires the held weapon; `second` its second task.
-    pub(crate) fn fire_weapon(&mut self, vcx: &mut ViewMut<'_>, second: bool, cx: &mut App) {
+    /// Fires the held weapon's `task`.
+    pub(crate) fn fire_weapon(&mut self, vcx: &mut ViewMut<'_>, task: Task, cx: &mut App) {
         let weapon = self.arms.weapon;
         if weapon != Weapon::Beam {
             self.arms.fired = Some(filemar_ui_base::anim::now());
         }
         match weapon {
-            Weapon::Hand if second => open_in_new_tab(vcx, self.level.aimed_item(&vcx.read(), self.arms.aim)),
-            Weapon::Hand => self.use_aimed(vcx, cx),
+            Weapon::Hand => match task {
+                Task::Primary => self.use_aimed(vcx, cx),
+                Task::Second => open_in_new_tab(vcx, self.level.aimed_item(&vcx.read(), self.arms.aim)),
+            },
             Weapon::Selector => {
                 let target = self.level.aimed(&vcx.read(), self.arms.aim);
-                super::act::select(vcx, &self.level, target, second, &mut self.screen);
+                super::act::select(vcx, &self.level, target, task, &mut self.screen);
             }
-            Weapon::Beam => self.beam(vcx, second, cx),
+            Weapon::Beam => self.beam(vcx, task, cx),
             Weapon::Grabber => {
                 let aimed = self.level.aimed_item(&vcx.read(), self.arms.aim);
-                self.pack.pick_up(vcx, aimed, second, &mut self.screen);
+                self.pack.pick_up(vcx, aimed, task.drop_mode(), &mut self.screen);
             }
         }
     }
 
-    /// The beam gun: into the aimed folder or wing, in front of the aimed file, or (`second`) out to the parent. The
-    /// target is reached when the beam arrives (at once with reduced motion).
-    fn beam(&mut self, vcx: &mut ViewMut<'_>, second: bool, cx: &mut App) {
-        let then = if second {
-            if vcx.core.place().parent(true).is_none() {
-                self.screen.toast(vcx, t("fps.top_level").to_owned());
-                return vcx.notify();
+    /// The beam gun: into the aimed folder or wing, in front of the aimed file, or (second task) out to the parent.
+    /// The target is reached when the beam arrives (at once with reduced motion).
+    fn beam(&mut self, vcx: &mut ViewMut<'_>, task: Task, cx: &mut App) {
+        let then = match task {
+            Task::Second => {
+                if vcx.core.place().parent(true).is_none() {
+                    self.screen.toast(vcx, t("fps.top_level").to_owned());
+                    return vcx.notify();
+                }
+                Then::Parent
             }
-            Then::Parent
-        } else {
-            let then = match self.level.aimed(&vcx.read(), self.arms.aim) {
-                Some(Target::File(item)) => Some(Then::Teleport(vcx.core.content().item_ref(item))),
-                Some(Target::Door(d)) => self.level.door_then(&vcx.read(), d as usize),
-                None => None,
-            };
-            let Some(then) = then else {
-                self.screen.toast(vcx, t("fps.beam_no_target").to_owned());
-                return vcx.notify();
-            };
-            then
+            Task::Primary => {
+                let then = match self.level.aimed(&vcx.read(), self.arms.aim) {
+                    Some(Target::File(item)) => Some(Then::Teleport(vcx.core.content().item_ref(item))),
+                    Some(Target::Door(d)) => self.level.door_then(&vcx.read(), d as usize),
+                    None => None,
+                };
+                let Some(then) = then else {
+                    self.screen.toast(vcx, t("fps.beam_no_target").to_owned());
+                    return vcx.notify();
+                };
+                then
+            }
         };
         let now = filemar_ui_base::anim::now();
         self.arms.fired = Some(now);

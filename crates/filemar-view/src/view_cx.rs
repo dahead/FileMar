@@ -7,6 +7,7 @@ use super::core::BuiltStamp;
 use super::core::ListCore;
 use super::list_facts::ListFacts;
 use super::rows::RowFacts;
+use super::scan_job::Feed;
 use super::view_host::{ItemAt, LocalItem, ViewHost};
 use filemar_core::folder_colors::Rgb;
 use filemar_core::settings::ModeId;
@@ -294,6 +295,12 @@ impl<'a, C: Deref<Target = ListCore>> ViewCx<'a, C> {
     /// Search results are shown instead of the folder's items.
     pub fn in_search(&self) -> bool {
         self.facts.in_search()
+    }
+
+    /// Where a drawn view gets the tree below the shown folder: from disk for a local folder's own items, else
+    /// from the list.
+    pub fn feed(&self) -> Feed {
+        if !self.in_search() && self.core.place().kind().items_local() { Feed::Disk } else { Feed::List }
     }
 
     /// The items are being read, or will be when the list is shown; a running saved search counts too.

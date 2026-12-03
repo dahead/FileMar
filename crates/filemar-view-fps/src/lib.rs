@@ -104,6 +104,17 @@ pub(crate) enum Overlay {
     List(filemar_view::view_parts::Finder),
 }
 
+impl Overlay {
+    /// Whether opening `next` over this one closes it instead: the automap and the inventory toggle; a list always
+    /// opens anew (with its own source).
+    fn closed_by(&self, next: &Overlay) -> bool {
+        match (self, next) {
+            (Overlay::Automap, Overlay::Automap) | (Overlay::Inventory, Overlay::Inventory) => true,
+            (Overlay::None | Overlay::Automap | Overlay::Inventory | Overlay::List(_), _) => false,
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Fps {
     /// The view Esc goes back to.
@@ -122,7 +133,7 @@ impl Fps {
     /// folder rebuilds the room around them.
     fn sync(&mut self, vcx: &mut ViewMut<'_>) {
         let Some(synced) = self.level.sync(vcx) else { return };
-        if synced.new_folder {
+        if synced.folder == level::FolderVisit::New {
             self.screen.visit(vcx.core.folder());
             self.watch.live = Default::default();
             self.steer.glide = None;

@@ -222,6 +222,26 @@ fn paint_title(folder: &std::path::Path, pt: &mut Painter, c: &MetroColors, boar
     pt.line(&line, left, dot.y, Size::Map);
 }
 
+/// What the board made of a pointer move.
+pub(super) enum BoardMove {
+    /// Not the board's: the map's.
+    Map,
+    /// The board keeps it (its divider is dragged).
+    Kept,
+    /// The list's rows get it.
+    Rows(RowsMove),
+}
+
+/// What the board made of the left button going up.
+pub(super) enum BoardRelease {
+    /// Not the board's: the map's.
+    Map,
+    /// The board keeps it (a drag of its divider ended).
+    Kept,
+    /// The list's rows get it.
+    Rows,
+}
+
 /// The board's mouse, asked before the map's: what lands on the board goes to the list's own rows.
 impl Board {
     /// A button went down: on the divider (Left) the board takes it, on the board the list's rows do (the map then
@@ -243,8 +263,8 @@ impl Board {
         Some(PressTo::Rows)
     }
 
-    /// The pointer moved: `Some` when the board took it (dragging its divider, a press held on it, or over it), with
-    /// what the list's rows get; `None`: the map's (`hover`: the map's station under the pointer, which goes).
+    /// The pointer moved: the board takes it while its divider is dragged, a press is held on it or it is over it
+    /// (`hover`: the map's station under the pointer, which goes then); else it is the map's.
     pub(super) fn mouse_move(
         &mut self,
         vcx: &mut ViewMut<'_>,
@@ -252,7 +272,7 @@ impl Board {
         over: bool,
         hover: &mut Hover<u32>,
         cx: &mut App,
-    ) -> Option<Option<RowsMove>> {
+    ) -> BoardMove {
         let p = V2::from_point(e.position);
         let left = e.pressed_button == Some(MouseButton::Left);
         let on_divider = self.on_divider(p);
@@ -263,32 +283,33 @@ impl Board {
             } else {
                 self.resized(vcx, cx);
             }
-            return Some(None);
+            return BoardMove::Kept;
         }
         if self.pressed {
             self.pressed = left;
-            return Some(Some(RowsMove::Move { left }));
+            return BoardMove::Rows(RowsMove::Move { left });
         }
         if over && (self.rect.is_some_and(|r| r.contains(p)) || on_divider) {
             if hover.take_hovered().is_some() {
                 vcx.notify();
             }
             vcx.notify(); // the divider's cursor
-            return Some(Some(RowsMove::Move { left: false }));
+            return BoardMove::Rows(RowsMove::Move { left: false });
         }
         if vcx.core.pointer_mut().hovered.take().is_some() {
             vcx.notify();
         }
-        None
+        BoardMove::Map
     }
 
-    /// The left button went up: `Some` when the board had it (`true`: the list's rows get the release).
-    pub(super) fn release(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) -> Option<bool> {
+    /// The left button went up: the board keeps it after a drag of its divider, hands it to the list's rows after a
+    /// press on them; else it is the map's.
+    pub(super) fn release(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) -> BoardRelease {
         if self.resize.is_some() {
             self.resized(vcx, cx);
-            return Some(false);
+            return BoardRelease::Kept;
         }
-        std::mem::take(&mut self.pressed).then_some(true)
+        if std::mem::take(&mut self.pressed) { BoardRelease::Rows } else { BoardRelease::Map }
     }
 
     /// The divider was let go: the board's width as shown goes into the settings.

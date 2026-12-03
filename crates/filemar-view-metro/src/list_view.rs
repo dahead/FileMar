@@ -3,7 +3,9 @@
 
 use super::{Metro, node_path};
 use filemar_core::settings::ModeId;
+use filemar_core::zoom::ZoomStep;
 use filemar_fs::path::Item;
+use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_view::view_cmd::{ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -71,14 +73,14 @@ impl ViewDrop for Metro {
 
 impl ViewCommands for Metro {
     /// The map zooms around its middle.
-    fn zoom(&mut self, vcx: &mut ViewMut<'_>, larger: bool, _: &mut App) -> bool {
+    fn zoom(&mut self, vcx: &mut ViewMut<'_>, step: ZoomStep, _: &mut App) -> bool {
         let bounds = self.geo().bounds();
-        self.camera.zoom_step(self.counts.area(), bounds, larger);
+        self.camera.zoom_step(self.counts.area(), bounds, step);
         vcx.notify();
         true
     }
 
-    fn can_zoom(&self, _: &ViewRead<'_>, _: bool) -> Option<bool> {
+    fn can_zoom(&self, _: &ViewRead<'_>, _: ZoomStep) -> Option<bool> {
         Some(true)
     }
 
@@ -98,7 +100,7 @@ impl ViewCommands for Metro {
                 // After the focused station (else "YOU", else the top): it is selected and scrolled into view.
                 let current = self.plan.station(self.picks.cursor()).or(self.plan.here()).unwrap_or(0);
                 let stations = self.plan.map().stations.len();
-                if let Some(s) = self.search.next_match(stations, current, c.arg != 0) {
+                if let Some(s) = self.search.next_match(stations, current, c.step()) {
                     self.board.focus = false;
                     self.key_go(vcx, s, Modifiers::none());
                 }
@@ -124,7 +126,8 @@ impl ViewCommands for Metro {
     }
 }
 
-/// The FSN view's prune and unprune, and its next or previous match (argument 1: forward), which metro answers too.
+/// The FSN view's prune and unprune, and its next or previous match (made by `ViewCmd::toward`), which metro answers
+/// too.
 const PRUNE: ViewCmd = ViewCmd::new("fsn_prune");
 const UNPRUNE: ViewCmd = ViewCmd::new("fsn_unprune");
 const MATCH: ViewCmd = ViewCmd::new("fsn_match");
@@ -134,7 +137,7 @@ const VERTICAL: ViewCmd = ViewCmd::new("metro_vertical");
 /// The metro map's own commands (it answers the FSN view's prune, unprune and match, which that view declares).
 pub(super) const COMMANDS: &[ViewCmdSpec] =
     &[ViewCmdSpec::new(VERTICAL, "MetroVertical", filemar_i18n::tr_mark!("cmd.metro_vertical"))
-        .toggles(filemar_view::setting_toggle!(super::PREFS, vertical))];
+        .toggles(filemar_view::setting_toggle!(super::PREFS, orientation is Orientation::Vertical))];
 
 impl ViewLife for Metro {
     fn on_change(&mut self, vcx: &mut ViewMut<'_>, change: &ListChange<'_>, _cx: &mut App) {

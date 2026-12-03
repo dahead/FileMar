@@ -5,10 +5,11 @@
 //! [`layout`] picks the stations, places them on levels and packs them side by side.
 //!
 //! Coordinates are `(d, b)`: `d` the depth (grows with the folder level), `b` the breadth across it. The view maps them
-//! to the screen per [`Orientation`].
+//! to the screen per its `Orientation`: horizontal (depth to the right, the default: siblings stack like rows) or
+//! vertical (depth downwards, like a metro map hanging from its top station).
 
 mod layout;
 mod metrics;
 
 pub(crate) use layout::{Map, NO_LINE, Side, StationKind, layout};
-pub(crate) use metrics::{Metrics, Orientation};
+pub(crate) use metrics::Metrics;

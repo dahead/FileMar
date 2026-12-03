@@ -5,6 +5,7 @@
 
 use super::Frame;
 use super::Timeline;
+use super::fx::Travel;
 use crate::model::{self, AxisTime};
 use crate::theme as tm;
 use filemar_fs::listing::ItemIx;
@@ -115,7 +116,7 @@ impl Timeline {
             self.sky = sky;
         }
         self.recent(vcx);
-        let travel = self.setup(vcx, unit).or_else(|| self.pending_travel()).or(turned.then_some(false));
+        let travel = self.setup(vcx, unit).or_else(|| self.pending_travel()).or(turned.then_some(Travel::NewUnit));
         let moving = self.step(vcx) | self.glide_step(vcx);
         if self.scale.fitted && self.motion.zoom.is_none() {
             // Spread over the view, also when it grows or shrinks or more items stream in.
@@ -139,8 +140,8 @@ impl Timeline {
         let lead = self.lead();
         self.frame = Frame { zero: frame.start() + lead - self.offset(&vcx.read()), ..frame };
         let moving = self.follow(vcx, cx) | moving;
-        if let Some(new_folder) = travel {
-            self.travel(vcx, new_folder, landing, cx);
+        if let Some(travel) = travel {
+            self.travel(vcx, travel, landing, cx);
         }
         vcx.core.viewport_mut().set_layout(Layout::Grid { cell: v2(1.0, 1.0), cols: 1 });
         vcx.core.viewport_mut().scroll_mut().to_item = None;
@@ -150,9 +151,8 @@ impl Timeline {
         moving
     }
 
-    /// Sets the view up for a new folder (or the view coming in) or a new unit. Returns the time travel to start:
-    /// `Some(true)` for a new folder (with the full flash), `Some(false)` for a new unit.
-    fn setup(&mut self, vcx: &mut ViewMut<'_>, unit: model::TimeUnit) -> Option<bool> {
+    /// Sets the view up for a new folder (or the view coming in) or a new unit. Returns the time travel to start.
+    fn setup(&mut self, vcx: &mut ViewMut<'_>, unit: model::TimeUnit) -> Option<Travel> {
         match &self.scale.scaled_for {
             Some((folder, u)) if *folder == vcx.core.folder() && *u == unit => None,
             Some((folder, _)) if *folder == vcx.core.folder() && vcx.is_loading() => {
@@ -170,7 +170,7 @@ impl Timeline {
                 }
                 // Only a unit the user asked for travels; one that fits better after a change in the folder
                 // comes in quietly.
-                std::mem::take(&mut self.scale.unit_requested).then_some(false)
+                std::mem::take(&mut self.scale.unit_requested).then_some(Travel::NewUnit)
             }
             _ => {
                 self.scale.scaled_for = Some((vcx.core.folder().to_path_buf(), unit));
@@ -182,7 +182,7 @@ impl Timeline {
                 if vcx.core.sel().cursor().is_none() {
                     self.set_offset(vcx, f32::MAX);
                 }
-                Some(true)
+                Some(Travel::NewFolder)
             }
         }
     }

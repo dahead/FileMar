@@ -15,6 +15,15 @@ pub enum TransferMode {
     Move,
 }
 
+impl From<TransferMode> for OpKind {
+    fn from(mode: TransferMode) -> OpKind {
+        match mode {
+            TransferMode::Copy => OpKind::Copy,
+            TransferMode::Move => OpKind::Move,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpKind {
     Copy,

@@ -7,7 +7,7 @@
 use super::steer::keys_bit;
 use super::{Fps, Overlay};
 use crate::model::Action;
-use crate::model::Weapon;
+use crate::model::{Task, Weapon};
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_parts::{Finder, Source};
 use filemar_view::view_roles::{KeyUse, ViewKeys};
@@ -40,12 +40,14 @@ impl ViewKeys for Fps {
         if e.is_held {
             return KeyUse::Used;
         }
+        // Shift alone picks a key's second task (Ctrl and Alt make other shortcuts).
+        let task = if m.shift { Task::Second } else { Task::Primary };
         match action {
             Action::Use => self.use_aimed(vcx, cx),
-            Action::Fire => self.fire_weapon(vcx, m.shift, cx),
+            Action::Fire => self.fire_weapon(vcx, task, cx),
             Action::PickUp => {
                 let aimed = self.level.aimed_item(&vcx.read(), self.arms.aim);
-                self.pack.pick_up(vcx, aimed, m.shift, &mut self.screen);
+                self.pack.pick_up(vcx, aimed, task.drop_mode(), &mut self.screen);
             }
             Action::Automap => self.screen.open(vcx, Overlay::Automap, &mut self.steer.held, cx),
             Action::Inventory => self.screen.open(vcx, Overlay::Inventory, &mut self.steer.held, cx),

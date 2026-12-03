@@ -5,6 +5,7 @@
 //! tab's items under a dark title band with warm yellow letters, like a station's board.
 
 use crate::model::Metrics;
+use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::theme::{Palette, mix};
 use gpui::Rgba;
 use std::time::Duration;
@@ -98,13 +99,24 @@ pub(crate) const BOARD_GRIP: f32 = 4.0;
 /// The share of the view the board takes at the most.
 pub(crate) const BOARD_SHARE_MAX: f32 = 0.6;
 
-/// The layout's sizes; left to right, names stand below their station.
-pub(crate) fn metrics(horizontal: bool, label_height: f32) -> Metrics {
-    let pick = |h: f32, v: f32| if horizontal { h } else { v };
+/// The longest station name of a map lying `orientation`; left to right, names stand below their station.
+pub(crate) fn label_max(orientation: Orientation) -> f32 {
+    match orientation {
+        Orientation::Horizontal => LABEL_MAX_HORIZONTAL,
+        Orientation::Vertical => LABEL_MAX,
+    }
+}
+
+/// The layout's sizes for a map lying `orientation`; left to right, names stand below their station.
+pub(crate) fn metrics(orientation: Orientation, label_height: f32) -> Metrics {
+    let (top_gap, level_gap, sibling_gap) = match orientation {
+        Orientation::Horizontal => (TOP_GAP_HORIZONTAL, LEVEL_GAP_HORIZONTAL, SIBLING_GAP_HORIZONTAL),
+        Orientation::Vertical => (TOP_GAP, LEVEL_GAP, SIBLING_GAP),
+    };
     Metrics {
-        top_gap: pick(TOP_GAP_HORIZONTAL, TOP_GAP),
-        level_gap: pick(LEVEL_GAP_HORIZONTAL, LEVEL_GAP),
-        sibling_gap: pick(SIBLING_GAP_HORIZONTAL, SIBLING_GAP),
+        top_gap,
+        level_gap,
+        sibling_gap,
         top_radius: TOP_RADIUS,
         stop_radius: STOP_RADIUS,
         label_gap: LABEL_GAP,

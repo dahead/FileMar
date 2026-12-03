@@ -7,7 +7,7 @@
 
 use super::plan::Plan;
 use super::{Metro, Slot, node_path};
-use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::{ItemIx, SelectGesture};
 use filemar_fs::tree::{NONE, Node, NodeKind, Tree};
 use filemar_ui_base::format::{size_human, thousands};
 use filemar_ui_base::geom::V2;
@@ -90,14 +90,14 @@ impl StationItems {
         }
     }
 
-    /// Selects station `s` and puts the focus (`picks`' cursor) on it: alone, or (`toggle`, Ctrl) added or removed,
-    /// or (`add`, Shift) added.
+    /// Selects station `s` by `gesture` and puts the focus (`picks`' cursor) on it.
     pub(super) fn select(
         &mut self,
         plan: &Plan,
         picks: &mut Picks<u32>,
         vcx: &mut ViewMut<'_>,
-        (s, toggle, add): (u32, bool, bool),
+        s: u32,
+        gesture: SelectGesture,
     ) {
         let Some(items) = self.items_now(plan, vcx.core) else { return };
         let item = items.get(s as usize).copied().flatten();
@@ -106,25 +106,18 @@ impl StationItems {
         if let Some(item) = item {
             self.picked.clear();
             vcx.core.viewport_mut().scroll_mut().to_item = Some(item);
-            if toggle {
-                vcx.core.sel_mut().toggle(item);
-            } else if add {
-                vcx.core.sel_mut().set(item, true);
-                vcx.core.sel_mut().set_cursor(Some(item));
-            } else {
-                vcx.core.sel_mut().select_only(item);
-            }
+            vcx.core.sel_mut().pick(item, gesture);
             return;
         }
         vcx.core.sel_mut().clear();
         let picked = &mut self.picked;
-        match (toggle, add, picked.iter().position(|&n| n == node)) {
-            (true, _, Some(pos)) => {
+        match (gesture, picked.iter().position(|&n| n == node)) {
+            (SelectGesture::Toggle, Some(pos)) => {
                 picked.remove(pos);
             }
-            (true, _, None) | (false, true, None) => picked.push(node),
-            (false, true, Some(_)) => {}
-            (false, false, _) => {
+            (SelectGesture::Toggle | SelectGesture::Add, None) => picked.push(node),
+            (SelectGesture::Add, Some(_)) => {}
+            (SelectGesture::Only, _) => {
                 picked.clear();
                 picked.push(node);
             }

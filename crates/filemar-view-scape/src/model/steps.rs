@@ -6,6 +6,7 @@
 //! first subfolder or to the parent.
 
 use super::scene::{Group, Scene};
+use filemar_core::step::Step as Along;
 
 /// An arrow key's step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,7 +34,8 @@ impl Step {
         let front_row = files.saturating_sub(1) / cols;
         if from == platform {
             return match step {
-                Step::Left | Step::Right => sibling(scene, platform, step == Step::Right),
+                Step::Left => sibling(scene, platform, Along::Previous),
+                Step::Right => sibling(scene, platform, Along::Next),
                 Step::Up if files > 0 => Some(platform + 1 + front_row * cols),
                 Step::Up | Step::LevelUp => first_child(scene, platform),
                 Step::Down | Step::LevelDown => parent_platform(scene, platform),
@@ -71,11 +73,11 @@ fn first_child(scene: &Scene, platform: u32) -> Option<u32> {
     scene.road_of(platform).and_then(|r| scene.road_members(r).first()).map(|m| m.block)
 }
 
-/// The platform before (or `next`: after) platform `platform` along its parent's road.
-fn sibling(scene: &Scene, platform: u32, next: bool) -> Option<u32> {
+/// The platform one `step` from platform `platform` along its parent's road.
+fn sibling(scene: &Scene, platform: u32, step: Along) -> Option<u32> {
     let (road, i) = member_of(scene, platform)?;
-    let j = if next { i.checked_add(1)? } else { i.checked_sub(1)? };
-    scene.road_members(road).get(j).map(|m| m.block)
+    let members = scene.road_members(road);
+    step.from(i, members.len()).map(|j| members[j].block)
 }
 
 /// Columns of group `g`'s field: the boxes of its back row (the first ones) stand at the same depth.

@@ -2,7 +2,7 @@
 //! click-to-move goal ([`super::auto`]), the interact or tag pose and type-ahead.
 
 use super::auto;
-use crate::model::{Action, Body, Input, Level};
+use crate::model::{Action, Body, Facing, Input, Level};
 use crate::theme as tp;
 use filemar_fs::listing::ItemIx;
 use filemar_view::core::NamedRef;
@@ -59,7 +59,11 @@ impl PlayerControl {
     pub(crate) fn key_input(&mut self) -> Input {
         let (held, pressed) = (self.held, self.pressed);
         let on = |mask: u32, a: Action| mask & keys_bit(a) != 0;
-        let dir = f32::from(u8::from(on(held, Action::Right))) - f32::from(u8::from(on(held, Action::Left)));
+        let dir = match (on(held, Action::Left), on(held, Action::Right)) {
+            (true, false) => Some(Facing::Left),
+            (false, true) => Some(Facing::Right),
+            _ => None,
+        };
         self.pressed = 0;
         Input { dir, run: self.run, jump_held: on(held, Action::Jump), jump_pressed: on(pressed, Action::Jump) }
     }

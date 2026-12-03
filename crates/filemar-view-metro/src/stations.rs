@@ -8,10 +8,11 @@
 
 use super::paint::{CULL, Scene};
 use super::top_name;
-use crate::model::{Orientation, Side, StationKind};
+use crate::model::{Side, StationKind};
 use crate::theme::{self as tm, MetroColors};
 use filemar_fs::tree::Node;
 use filemar_i18n::t;
+use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
@@ -40,8 +41,8 @@ impl Scene<'_> {
         let z = geo.camera.zoom;
         let view = geo.area.shrink2(v2(-CULL, -CULL));
         let names = z >= tm::LABEL_ZOOM_MIN;
-        let horizontal = geo.plan.orientation() == Orientation::LeftRight;
-        let max = if horizontal { tm::LABEL_MAX_HORIZONTAL } else { tm::LABEL_MAX };
+        let orientation = geo.plan.orientation();
+        let max = tm::label_max(orientation);
         let tree = self.slot.get();
         let travelling = geo.travel.travelling();
         let focus = self.focus;
@@ -95,15 +96,15 @@ impl Scene<'_> {
             let (gap, h) = (tm::LABEL_GAP, pt.line_height(size));
             // Above the top stands its name, above the "YOU" tag when the tab is there.
             let above = if here { self.tag_top(pt, p, r) } else { shape.top() };
-            let (x, y) = match (top, horizontal, st.side) {
-                (true, false, _) => (p.x - w / 2.0, above - gap - h / 2.0),
-                (true, true, _) => (shape.left() - gap - w, p.y),
-                (false, true, _) => (p.x - r, shape.bottom() + gap + h / 2.0),
-                (false, false, Side::Before) => (shape.left() - gap - w, p.y),
-                (false, false, Side::After) => (shape.right() + gap, p.y),
+            let (x, y) = match (top, orientation, st.side) {
+                (true, Orientation::Vertical, _) => (p.x - w / 2.0, above - gap - h / 2.0),
+                (true, Orientation::Horizontal, _) => (shape.left() - gap - w, p.y),
+                (false, Orientation::Horizontal, _) => (p.x - r, shape.bottom() + gap + h / 2.0),
+                (false, Orientation::Vertical, Side::Before) => (shape.left() - gap - w, p.y),
+                (false, Orientation::Vertical, Side::After) => (shape.right() + gap, p.y),
             };
             pt.line(&shaped, x, y, size);
-            let before = !horizontal && !top && st.side == Side::Before;
+            let before = orientation == Orientation::Vertical && !top && st.side == Side::Before;
             let mask = self.states.tags(st.node);
             // After the name (before it, for names standing left of their station): the tags, then the count.
             let mut end = if before { x } else { x + w };

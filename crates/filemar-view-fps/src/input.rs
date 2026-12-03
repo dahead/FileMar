@@ -6,6 +6,7 @@
 //! bar's breadcrumbs and on open panels work with the free pointer.
 
 use super::{Fps, Overlay};
+use crate::model::Task;
 use crate::theme as tf;
 use filemar_ui_base::geom::V2;
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -73,9 +74,8 @@ impl ViewMouse for Fps {
         if !self.steer.look.locked && e.button == MouseButton::Left && self.screen.hud_click(vcx, p) {
             return;
         }
-        let second = second_task(e.modifiers);
         match e.button {
-            MouseButton::Left if self.steer.look.locked => self.fire_weapon(vcx, second, cx),
+            MouseButton::Left if self.steer.look.locked => self.fire_weapon(vcx, task_of(e.modifiers), cx),
             MouseButton::Left if e.click_count == 2 => self.use_aimed(vcx, cx),
             MouseButton::Left => {
                 self.screen.captured_once = true;
@@ -125,7 +125,7 @@ impl ViewMouse for Fps {
             && let Some((_, moved)) = self.steer.look.drag.take()
             && moved < CLICK_SLOP
         {
-            self.fire_weapon(vcx, second_task(e.modifiers), cx);
+            self.fire_weapon(vcx, task_of(e.modifiers), cx);
         }
         false
     }
@@ -145,7 +145,7 @@ impl ViewMouse for Fps {
     }
 }
 
-/// Whether a click fires the weapon's second task: Shift, Ctrl or Alt is held.
-fn second_task(m: gpui::Modifiers) -> bool {
-    m.shift || m.control || m.alt
+/// The task a click fires: the weapon's second one while Shift, Ctrl or Alt is held.
+fn task_of(m: gpui::Modifiers) -> Task {
+    if m.shift || m.control || m.alt { Task::Second } else { Task::Primary }
 }

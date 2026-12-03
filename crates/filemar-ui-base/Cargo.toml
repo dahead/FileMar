@@ -1,6 +1,6 @@
 [package]
 name = "filemar-ui-base"
-description = "filemar's UI base below every view and widget: animation, theme core, keys, formatting, workers, trace, notices, geometry, text painting"
+description = "filemar's UI base below every view and widget: animation, screen directions, theme core, keys, formatting, workers, trace, notices, geometry, text painting"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,6 +15,7 @@ filemar-platform.workspace = true
 gpui.workspace = true
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 futures = "0.3"
+serde = "1.0.229"
 
 [lints]
 workspace = true

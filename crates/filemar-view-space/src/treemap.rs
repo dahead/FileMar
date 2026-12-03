@@ -16,15 +16,22 @@ use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::mix;
 use filemar_view::view_cx::ViewMut;
 
-/// The zoom from the old focus to a new one: into a folder below it (it grows out of where it was drawn) or out to
-/// one above it (the old focus shrinks into its place in the new layout).
+/// The zoom from the old focus `old` to a new one, started at `start`.
 #[derive(Clone, Copy)]
 struct Zoom {
-    inward: bool,
-    /// Where the new focus (or its nearest folder drawn) was on screen (inward).
-    from: Rect,
+    way: ZoomWay,
     old: u32,
     start: f64,
+}
+
+/// Which way a [`Zoom`] goes.
+#[derive(Clone, Copy)]
+enum ZoomWay {
+    /// Into a folder below the old focus: it grows out of `from`, where it (or its nearest folder drawn) was on
+    /// screen.
+    In { from: Rect },
+    /// Out to a folder above the old focus: the old focus shrinks into its place in the new layout.
+    Out,
 }
 
 impl Zoom {
@@ -34,7 +41,7 @@ impl Zoom {
             return None;
         }
         if is_below(tree, old, new) {
-            return Some(Zoom { inward: false, from: Rect::default(), old, start: now });
+            return Some(Zoom { way: ZoomWay::Out, old, start: now });
         }
         if !is_below(tree, new, old) {
             return None;
@@ -50,7 +57,7 @@ impl Zoom {
             }
             n = tree.nodes[n as usize].parent;
         };
-        Some(Zoom { inward: true, from, old, start: now })
+        Some(Zoom { way: ZoomWay::In { from }, old, start: now })
     }
 }
 
@@ -115,26 +122,29 @@ impl Space {
         if let Some(z) = self.tiles.zoom {
             let e = 1.0 - (1.0 - t).powi(3);
             let ratio = |a: V2, b: V2| v2(a.x / b.x.max(1e-3), a.y / b.y.max(1e-3));
-            if z.inward {
-                let r = lerp_rect(z.from, area, e);
-                (origin, scale) = (r.min, ratio(r.size(), area.size()));
-            } else {
-                // The old focus (or its nearest folder drawn) in the new layout: it fills the view at first.
-                let mut n = z.old;
-                let cell = loop {
-                    if let Some(c) = self.tiles.cells.iter().find(|c| c.node == n) {
-                        break Some(c.rect);
+            match z.way {
+                ZoomWay::In { from } => {
+                    let r = lerp_rect(from, area, e);
+                    (origin, scale) = (r.min, ratio(r.size(), area.size()));
+                }
+                ZoomWay::Out => {
+                    // The old focus (or its nearest folder drawn) in the new layout: it fills the view at first.
+                    let mut n = z.old;
+                    let cell = loop {
+                        if let Some(c) = self.tiles.cells.iter().find(|c| c.node == n) {
+                            break Some(c.rect);
+                        }
+                        if n == self.framing.focus() || n == 0 {
+                            break None;
+                        }
+                        n = tree.nodes[n as usize].parent;
+                    };
+                    if let Some([x, y, w, h]) = cell {
+                        let d = Rect::from_min_size(area.min + v2(x, y), v2(w, h));
+                        let c = lerp_rect(d, area, e);
+                        scale = ratio(area.size(), c.size());
+                        origin = area.min + v2((area.left() - c.left()) * scale.x, (area.top() - c.top()) * scale.y);
                     }
-                    if n == self.framing.focus() || n == 0 {
-                        break None;
-                    }
-                    n = tree.nodes[n as usize].parent;
-                };
-                if let Some([x, y, w, h]) = cell {
-                    let d = Rect::from_min_size(area.min + v2(x, y), v2(w, h));
-                    let c = lerp_rect(d, area, e);
-                    scale = ratio(area.size(), c.size());
-                    origin = area.min + v2((area.left() - c.left()) * scale.x, (area.top() - c.top()) * scale.y);
                 }
             }
         }

@@ -1,6 +1,7 @@
 //! The icicle, treemap and sunburst behind [`ListView`].
 
 use super::Space;
+use filemar_core::zoom::ZoomStep;
 use filemar_fs::path::Item;
 use filemar_ui_base::geom::V2;
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -47,12 +48,12 @@ impl ViewDrop for Space {
 
 impl ViewCommands for Space {
     /// The icicle zooms; the treemap and the sunburst own zoom without any.
-    fn zoom(&mut self, vcx: &mut ViewMut<'_>, larger: bool, _: &mut App) -> bool {
-        self.zoom_step(vcx, larger);
+    fn zoom(&mut self, vcx: &mut ViewMut<'_>, step: ZoomStep, _: &mut App) -> bool {
+        self.zoom_step(vcx, step);
         true
     }
 
-    fn can_zoom(&self, vcx: &ViewRead<'_>, _: bool) -> Option<bool> {
+    fn can_zoom(&self, vcx: &ViewRead<'_>, _: ZoomStep) -> Option<bool> {
         Some(vcx.core.mode() == crate::ICICLE)
     }
 }

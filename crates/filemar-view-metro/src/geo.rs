@@ -5,9 +5,10 @@
 use super::camera::Camera;
 use super::plan::Plan;
 use super::travel::Travel;
-use crate::model::{Orientation, StationKind};
+use crate::model::StationKind;
 use crate::theme as tm;
 use filemar_fs::tree::NONE;
+use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, V2, v2};
 
 #[derive(Clone, Copy)]
@@ -27,8 +28,8 @@ impl Geo<'_> {
     /// World point of layout point `(d, b)`.
     pub(super) fn world(&self, d: f32, b: f32) -> V2 {
         match self.orientation() {
-            Orientation::TopDown => v2(b, d),
-            Orientation::LeftRight => v2(d, b),
+            Orientation::Vertical => v2(b, d),
+            Orientation::Horizontal => v2(d, b),
         }
     }
 
@@ -58,11 +59,12 @@ impl Geo<'_> {
     /// The map's extent in world coordinates (names and the "YOU" halo included).
     pub(super) fn bounds(&self) -> Rect {
         let m = self.plan.map();
-        let horizontal = self.orientation() == Orientation::LeftRight;
         // Before the top: its name (left to right: beside it, else above it and the "YOU" tag); after the deepest
         // level: the names standing below their stations (left to right) or the halo of "YOU".
-        let before = if horizontal { tm::TOP_RADIUS + tm::LABEL_GAP + tm::LABEL_MAX } else { tm::TOP_ROOM };
-        let after = if horizontal { tm::LABEL_MAX_HORIZONTAL } else { tm::STOP_RADIUS * tm::YOU_HALO };
+        let (before, after) = match self.orientation() {
+            Orientation::Horizontal => (tm::TOP_RADIUS + tm::LABEL_GAP + tm::LABEL_MAX, tm::LABEL_MAX_HORIZONTAL),
+            Orientation::Vertical => (tm::TOP_ROOM, tm::STOP_RADIUS * tm::YOU_HALO),
+        };
         let (b0, b1) = m.breadth;
         let pad = tm::STOP_RADIUS * tm::YOU_HALO;
         let (a, b) = (self.world(-before, b0 - pad), self.world(m.depth() + after, b1 + pad));

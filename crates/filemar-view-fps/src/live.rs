@@ -9,7 +9,7 @@ use crate::theme as tf;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::tree::{Limits, NodeKind, Tree, scan};
-use filemar_view::scan_job::ScanJob;
+use filemar_view::scan_job::{Feed, ScanJob};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -164,7 +164,7 @@ impl Counts {
         job.restart();
         job.set_source(Some(generation));
         *self = Counts { job, ..Default::default() };
-        if vcx.in_search() || !vcx.core.place().kind().items_local() {
+        if vcx.feed() == Feed::List {
             return;
         }
         let tops: Vec<OsString> = vcx

@@ -25,6 +25,7 @@ use filemar_fs::path::LocalPath;
 use filemar_ui_base::geom::Rect;
 use filemar_view::built::{Built, ViewStamp};
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::scan_job::Feed;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewId;
 use filemar_view::view_parts::{DropState, HitMap, Hover, Picks};
@@ -135,7 +136,7 @@ pub(crate) struct Shelved {
 impl Library {
     /// Whether subfolders get shelves of their own (a folder on this computer, not search results).
     pub(crate) fn local(&self, vcx: &ViewRead<'_>) -> bool {
-        !vcx.in_search() && vcx.core.place().kind().items_local()
+        vcx.feed() == Feed::Disk
     }
 
     /// The tooltip to show: the hovered piece on screen and a key of what it shows. None once the list changed

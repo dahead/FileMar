@@ -46,6 +46,7 @@ use filemar_core::settings::ModeId;
 use filemar_fs::listing::SortKey;
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_fs::tree::Tree;
+use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_view::built::{Built, ViewStamp};
 use filemar_view::core::ListCore;
@@ -75,8 +76,9 @@ struct TimelineLook {
 #[derive(Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 struct TimelinePrefs {
-    /// It runs from top to bottom instead of from left to right.
-    vertical: bool,
+    /// How it lies: running from left to right, or from top to bottom; stored as the bool `vertical`.
+    #[serde(rename = "vertical", with = "filemar_ui_base::axis::vertical_flag")]
+    orientation: Orientation,
 }
 
 /// The view's mode.

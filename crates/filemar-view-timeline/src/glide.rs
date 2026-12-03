@@ -6,6 +6,7 @@
 
 use super::Timeline;
 use crate::theme as tm;
+use filemar_core::step::Step;
 use filemar_view::view_cx::ViewMut;
 
 /// A glide of the scroll offset along the axis.
@@ -50,7 +51,8 @@ impl Timeline {
         let now = filemar_ui_base::anim::now();
         self.motion.glide = Some(Glide { from, to, start: now, duration });
         if !filemar_ui_base::anim::transitions_off(settings) {
-            self.scenery.fx.rush(to - from, tm::GLIDE_STREAKS, now);
+            let toward = if to < from { Step::Previous } else { Step::Next };
+            self.scenery.fx.rush(toward, tm::GLIDE_STREAKS, now);
         }
         true
     }

@@ -8,37 +8,72 @@
 use super::Frame;
 use super::Timeline;
 use crate::theme::{self as tm, SkyColors};
+use filemar_core::step::Step;
 use filemar_ui_base::anim::Anim;
 use filemar_ui_base::text::{Painter, faded};
 use filemar_ui_base::theme::mix;
 use filemar_view::view_cx::ViewMut;
 use gpui::Rgba;
 
+/// What a time travel brings in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Travel {
+    /// A new folder (or the view coming in): with the full flash and streaks.
+    NewFolder,
+    /// Another unit, or the view turned.
+    NewUnit,
+}
+
+impl Travel {
+    /// How strong its streaks are.
+    fn strength(self) -> f32 {
+        match self {
+            Travel::NewFolder => 1.0,
+            Travel::NewUnit => 0.6,
+        }
+    }
+
+    /// How bright its flash gets at the most.
+    fn flash_peak(self, c: &SkyColors) -> f32 {
+        match self {
+            Travel::NewFolder => c.flash_strong,
+            Travel::NewUnit => 0.22,
+        }
+    }
+
+    /// The travel when this one and `other` wait together: a new folder wins.
+    fn with(self, other: Travel) -> Travel {
+        match (self, other) {
+            (Travel::NewUnit, Travel::NewUnit) => Travel::NewUnit,
+            _ => Travel::NewFolder,
+        }
+    }
+}
+
 /// The time travel under way.
 #[derive(Clone, Copy)]
-struct Travel {
+struct Trip {
     start: f64,
     /// Screen position along the axis where it lands.
     at: f32,
-    /// A new folder: with the full flash and streaks.
-    strong: bool,
+    travel: Travel,
 }
 
-/// Light streaks rushing along the axis: when they started, the way they rush (+1 towards the newer side) and how
-/// strong they are.
+/// Light streaks rushing along the axis: when they started, the way they rush ([`Step::Next`]: towards the newer
+/// side) and how strong they are.
 #[derive(Clone, Copy)]
 struct Streaks {
     start: f64,
-    dir: f32,
+    toward: Step,
     strength: f32,
 }
 
 #[derive(Default)]
 pub(super) struct Effects {
-    travel: Option<Travel>,
+    trip: Option<Trip>,
     streaks: Option<Streaks>,
     /// A travel waiting for the first towers (the folder is still being read).
-    pending: Option<bool>,
+    pending: Option<Travel>,
     /// The hovered tower and its glow.
     pub(crate) glow_tower: Option<usize>,
     pub(crate) glow: Anim,
@@ -47,7 +82,7 @@ pub(super) struct Effects {
 impl Effects {
     /// How far a tower at screen position `along` has grown out of the horizon (0…1).
     pub(super) fn grow(&self, along: f32, frame: &Frame, now: f64) -> f32 {
-        let Some(t) = self.travel else { return 1.0 };
+        let Some(t) = self.trip else { return 1.0 };
         let dist = ((along - t.at).abs() / frame.length().max(1.0)).min(1.0);
         let k = (((now - t.start) as f32 - tm::GROW_STAGGER * dist) / tm::GROW).clamp(0.0, 1.0);
         1.0 - (1.0 - k).powi(3)
@@ -55,19 +90,19 @@ impl Effects {
 
     /// Whether something still moves (another frame is needed); a travel that is over is dropped.
     pub(super) fn moving(&mut self, now: f64, glow_duration: f32) -> bool {
-        if self.travel.is_some_and(|t| (now - t.start) as f32 > tm::TRAVEL.max(tm::FLASH)) {
-            self.travel = None;
+        if self.trip.is_some_and(|t| (now - t.start) as f32 > tm::TRAVEL.max(tm::FLASH)) {
+            self.trip = None;
         }
         if self.streaks.is_some_and(|s| (now - s.start) as f32 > tm::STREAKS) {
             self.streaks = None;
         }
-        self.travel.is_some() || self.streaks.is_some() || self.glow.is_moving(now, glow_duration)
+        self.trip.is_some() || self.streaks.is_some() || self.glow.is_moving(now, glow_duration)
     }
 
-    /// Light streaks rush along the axis, towards the newer side for `dir` > 0, `strength` strong (a time travel's
-    /// are 1).
-    pub(super) fn rush(&mut self, dir: f32, strength: f32, now: f64) {
-        self.streaks = Some(Streaks { start: now, dir: dir.signum(), strength });
+    /// Light streaks rush along the axis `toward` the newer ([`Step::Next`]) or the older side, `strength` strong (a
+    /// new folder's are 1).
+    pub(super) fn rush(&mut self, toward: Step, strength: f32, now: f64) {
+        self.streaks = Some(Streaks { start: now, toward, strength });
     }
 
     /// The pointer moved onto another tower (or off the towers).
@@ -84,16 +119,16 @@ impl Effects {
 }
 
 impl Timeline {
-    /// Starts the time travel (`new_folder`: with the full flash), landing at screen position `landing` along the
-    /// axis, else on the cursor item's tower or the newest one. Waits while there are no towers yet.
-    pub(super) fn travel(&mut self, vcx: &mut ViewMut<'_>, new_folder: bool, landing: Option<f32>, cx: &gpui::App) {
+    /// Starts the time `travel`, landing at screen position `landing` along the axis, else on the cursor item's
+    /// tower or the newest one. Waits while there are no towers yet.
+    pub(super) fn travel(&mut self, vcx: &mut ViewMut<'_>, travel: Travel, landing: Option<f32>, cx: &gpui::App) {
         let fx = &mut self.scenery.fx;
         if filemar_ui_base::anim::transitions_off(vcx.host().settings(cx)) {
-            (fx.travel, fx.pending, fx.streaks) = (None, None, None);
+            (fx.trip, fx.pending, fx.streaks) = (None, None, None);
             return;
         }
         if self.sky.is_empty() {
-            fx.pending = Some(new_folder || fx.pending == Some(true));
+            fx.pending = Some(fx.pending.map_or(travel, |p| p.with(travel)));
             return;
         }
         fx.pending = None;
@@ -111,12 +146,12 @@ impl Timeline {
             .clamp(f.start(), f.end());
         let now = filemar_ui_base::anim::now();
         let fx = &mut self.scenery.fx;
-        fx.travel = Some(Travel { start: now, at, strong: new_folder });
-        fx.rush(1.0, if new_folder { 1.0 } else { 0.6 }, now);
+        fx.trip = Some(Trip { start: now, at, travel });
+        fx.rush(Step::Next, travel.strength(), now);
     }
 
     /// A travel that waited for the first towers.
-    pub(super) fn pending_travel(&self) -> Option<bool> {
+    pub(super) fn pending_travel(&self) -> Option<Travel> {
         self.scenery.fx.pending
     }
 }
@@ -191,12 +226,15 @@ pub(super) fn paint_streaks(pt: &mut Painter, f: &Frame, c: &SkyColors, fx: &Eff
     for j in 0..tm::STREAK_COUNT as u32 {
         let v = hash(j, 6) * f.sky;
         let speed = 0.5 + hash(j, 7);
-        let along = f.start() + hash(j, 8) * f.length() + s.dir * k * f.length() * 0.5 * speed;
+        let along = f.start() + hash(j, 8) * f.length() + s.toward.sign() * k * f.length() * 0.5 * speed;
         let len = (1.0 - k) * (1.0 - k) * (60.0 + hash(j, 9) * 220.0) * strength;
         let width = if hash(j, 10) < 0.3 { 1.5 } else { 1.0 };
         let u = along - f.zero;
         // The tail trails behind the head.
-        let (a, b) = if s.dir < 0.0 { (u, u + len) } else { (u - len, u) };
+        let (a, b) = match s.toward {
+            Step::Previous => (u, u + len),
+            Step::Next => (u - len, u),
+        };
         let r = f.rect(a, b, v - width / 2.0, v + width / 2.0);
         pt.rect(r, 0.0, faded(color, (1.0 - k) * 0.6 * strength));
     }
@@ -204,12 +242,12 @@ pub(super) fn paint_streaks(pt: &mut Painter, f: &Frame, c: &SkyColors, fx: &Eff
 
 /// The flash over the whole view (stronger for a new folder).
 pub(super) fn paint_flash(pt: &mut Painter, f: &Frame, c: &SkyColors, fx: &Effects, now: f64) {
-    let Some(t) = fx.travel else { return };
+    let Some(t) = fx.trip else { return };
     let e = (now - t.start) as f32;
     if e < tm::FLASH {
         let rise = 0.05;
         let a = if e < rise { e / rise } else { (1.0 - (e - rise) / (tm::FLASH - rise)).powi(2) };
-        let peak = if t.strong { c.flash_strong } else { 0.22 };
+        let peak = t.travel.flash_peak(c);
         pt.rect(f.area, 0.0, faded(c.flash, a * peak));
     }
 }

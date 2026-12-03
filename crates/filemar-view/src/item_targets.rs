@@ -57,8 +57,14 @@ impl Targets {
 /// An operation on targets that a holder may run its own way.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ItemOp {
-    /// Delete or move to the trash.
-    Delete { permanent: bool },
+    Delete(DeleteMode),
+}
+
+/// Where deleted items go: to the trash (undoable) or away for good.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum DeleteMode {
+    Trash,
+    Permanent,
 }
 
 /// Whether the holder ran an operation itself.

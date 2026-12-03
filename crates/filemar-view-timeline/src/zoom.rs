@@ -4,6 +4,7 @@
 use super::Timeline;
 use crate::model::{self, Shape, TimeUnit};
 use crate::theme as tm;
+use filemar_core::zoom::ZoomStep;
 use filemar_view::view_cx::{ListRequest, ViewMut};
 use gpui::App;
 
@@ -94,8 +95,11 @@ impl Timeline {
     }
 
     /// One zoom step around the middle of the view (Ctrl+Plus, Ctrl+Minus).
-    pub(crate) fn zoom_step(&mut self, vcx: &mut ViewMut<'_>, larger: bool, cx: &mut App) {
-        let factor = if larger { tm::ZOOM_STEP } else { 1.0 / tm::ZOOM_STEP };
+    pub(crate) fn zoom_step(&mut self, vcx: &mut ViewMut<'_>, step: ZoomStep, cx: &mut App) {
+        let factor = match step {
+            ZoomStep::In => tm::ZOOM_STEP,
+            ZoomStep::Out => 1.0 / tm::ZOOM_STEP,
+        };
         let f = self.frame;
         self.zoom_at(vcx, factor, (f.start() + f.end()) / 2.0, cx);
     }

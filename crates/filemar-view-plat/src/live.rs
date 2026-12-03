@@ -14,7 +14,7 @@ use filemar_fs::time::Timestamp;
 use filemar_fs::tree::{Limits, Node, NodeKind, Tree, scan};
 use filemar_view::core::IndexStamp;
 use filemar_view::core::ListCore;
-use filemar_view::scan_job::ScanJob;
+use filemar_view::scan_job::{Feed, ScanJob};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
@@ -229,7 +229,7 @@ impl FolderWatch {
         job.restart();
         job.set_source(Some(generation));
         self.scan = Scan { job, ..Default::default() };
-        if vcx.in_search() || !vcx.core.place().kind().items_local() {
+        if vcx.feed() == Feed::List {
             return;
         }
         let (mut tops, mut links) = (Vec::new(), Vec::new());

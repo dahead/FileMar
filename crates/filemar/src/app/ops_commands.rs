@@ -15,6 +15,7 @@ use filemar_core::undo::HistoryStep;
 use filemar_fs::archive::{self, ArchiveFormat};
 use filemar_fs::transfer::{ConflictPolicy, OpKind};
 use filemar_i18n::tf;
+use filemar_view::item_targets::DeleteMode;
 use gpui::{App, Context};
 use std::path::PathBuf;
 
@@ -142,7 +143,8 @@ impl CommandTarget for Transfers {
             Cmd::FolderColor(index) => set_folder_color(wcx.read, index, wcx.cx),
             Cmd::Undo => self.undo_or_redo(HistoryStep::Undo, wcx),
             Cmd::Redo => self.undo_or_redo(HistoryStep::Redo, wcx),
-            Cmd::Delete | Cmd::DeletePermanently => super::delete::delete(cmd == Cmd::DeletePermanently, wcx),
+            Cmd::Delete => super::delete::delete(DeleteMode::Trash, wcx),
+            Cmd::DeletePermanently => super::delete::delete(DeleteMode::Permanent, wcx),
             Cmd::Paste | Cmd::PasteIntoFolder => self.paste_command(cmd == Cmd::PasteIntoFolder, wcx),
             Cmd::ExtractTo => self.dialogs.open_extract_to(wcx),
             Cmd::CopyTo => self.dialogs.open_transfer_to(OpKind::Copy, wcx),

@@ -18,7 +18,7 @@ mod settings;
 mod sign;
 mod terrain;
 pub(crate) use bell::{RISE as BELL_RISE, SIZE as BELL_SIZE, rung as bell_rung};
-pub(crate) use body::{Body, HALF_W, Input};
+pub(crate) use body::{Body, Facing, HALF_W, Input};
 pub(crate) use house::{HOUSE_W, height as house_height, lit as house_lit};
 pub(crate) use kind::{Content, Family, classify};
 pub(crate) use level::{Entry, FILE_W, GROUND, Level, PART_ITEMS, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X};

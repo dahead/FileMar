@@ -12,6 +12,7 @@ use super::spot::Light;
 use super::{Frame, Hit, Stand, fx, scenery};
 use crate::theme::{self as tm, SkyColors};
 use filemar_fs::listing::ItemIx;
+use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, faded};
 use filemar_ui_base::theme::mix;
@@ -36,17 +37,19 @@ impl Timeline {
         if let Some(to) = vcx.core.viewport_mut().scroll_mut().reset_to.take() {
             vcx.core.viewport_mut().scroll_mut().offset = to;
         }
-        let vertical = super::PREFS.get(&vcx.host().settings(cx).views).vertical;
         let bar = filemar_view::scroll::BAR;
         // The labels keep their room; a view too small for it gives up some of it rather than all of the sky.
-        let frame = if vertical {
-            let axis = area.left() + tm::LABEL_ROOM_VERTICAL.min(area.width() * 0.5);
-            let sky = (area.right() - bar - tm::MARGIN - axis).max(1.0);
-            Frame { area, vertical, axis, zero: 0.0, sky, unit: 1.0 }
-        } else {
-            let axis = area.bottom() - (tm::LABEL_ROOM + bar).min(area.height() * 0.5);
-            let sky = (axis - area.top() - tm::TOP_PAD).max(1.0);
-            Frame { area, vertical, axis, zero: 0.0, sky, unit: 1.0 }
+        let frame = match super::PREFS.get(&vcx.host().settings(cx).views).orientation {
+            Orientation::Vertical => {
+                let axis = area.left() + tm::LABEL_ROOM_VERTICAL.min(area.width() * 0.5);
+                let sky = (area.right() - bar - tm::MARGIN - axis).max(1.0);
+                Frame { area, vertical: true, axis, zero: 0.0, sky, unit: 1.0 }
+            }
+            Orientation::Horizontal => {
+                let axis = area.bottom() - (tm::LABEL_ROOM + bar).min(area.height() * 0.5);
+                let sky = (axis - area.top() - tm::TOP_PAD).max(1.0);
+                Frame { area, vertical: false, axis, zero: 0.0, sky, unit: 1.0 }
+            }
         };
         let mut moving = self.sync(vcx, frame, cx);
         let pointer = V2::from_point(window.mouse_position());

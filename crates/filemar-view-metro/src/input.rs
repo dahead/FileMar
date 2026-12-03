@@ -4,8 +4,10 @@
 //! middle click opens it in a new tab, a right click opens the context menu of the station (selected first) or of
 //! the shown folder. What happens over the departures board and its divider goes to the board first.
 
+use super::board::{BoardMove, BoardRelease};
 use super::{Metro, node_path};
 use crate::theme as tm;
+use filemar_fs::listing::SelectGesture;
 use filemar_ui_base::geom::V2;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut};
@@ -48,7 +50,12 @@ impl Metro {
             }
             (MouseButton::Left, _) => {
                 if let Some(s) = station {
-                    self.stations.select(&self.plan, &mut self.picks, vcx, (s, command, mods.shift));
+                    let gesture = match (command, mods.shift) {
+                        (true, _) => SelectGesture::Toggle,
+                        (false, true) => SelectGesture::Add,
+                        (false, false) => SelectGesture::Only,
+                    };
+                    self.stations.select(&self.plan, &mut self.picks, vcx, s, gesture);
                 }
                 let clears = station.is_none() && !command;
                 self.drops.set_press(Some(Press { last: p, moved: 0.0, clears }));
@@ -60,7 +67,7 @@ impl Metro {
             }
             (MouseButton::Right, Some(s)) => {
                 if !self.stations.selected(&self.plan, vcx.core, s) {
-                    self.stations.select(&self.plan, &mut self.picks, vcx, (s, false, false));
+                    self.stations.select(&self.plan, &mut self.picks, vcx, s, SelectGesture::Only);
                 }
                 self.picks.set_cursor(Some(self.plan.map().stations[s as usize].node));
                 vcx.emit(ViewEvent::ContextMenu(p.to_point()));
@@ -124,8 +131,10 @@ impl ViewMouse for Metro {
     }
 
     fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, cx: &mut App) -> Option<RowsMove> {
-        if let Some(rows) = self.board.mouse_move(vcx, e, over, &mut self.hover, cx) {
-            return rows;
+        match self.board.mouse_move(vcx, e, over, &mut self.hover, cx) {
+            BoardMove::Kept => return None,
+            BoardMove::Rows(rows) => return Some(rows),
+            BoardMove::Map => {}
         }
         self.map_move(vcx, e, over);
         None
@@ -137,8 +146,10 @@ impl ViewMouse for Metro {
         if e.button != MouseButton::Left {
             return false;
         }
-        if let Some(rows) = self.board.release(vcx, cx) {
-            return rows;
+        match self.board.release(vcx, cx) {
+            BoardRelease::Kept => return false,
+            BoardRelease::Rows => return true,
+            BoardRelease::Map => {}
         }
         if let Some(press) = self.drops.take_press()
             && press.clears

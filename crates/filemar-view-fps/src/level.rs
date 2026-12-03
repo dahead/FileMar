@@ -44,8 +44,15 @@ pub(crate) enum Placement {
 
 /// What [`Level::sync`] changed: whether the folder is another one, and where the player stands.
 pub(crate) struct Synced {
-    pub(crate) new_folder: bool,
+    pub(crate) folder: FolderVisit,
     pub(crate) place: Placement,
+}
+
+/// Whether a rebuilt room shows the folder it showed before.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FolderVisit {
+    Same,
+    New,
 }
 
 /// The class of file `item`.
@@ -61,14 +68,14 @@ impl Level {
         if self.built.is_some_and(|b| (b.0, b.1) == key && b.2 == self.wing) {
             return None;
         }
-        let new_folder = self.folder != vcx.core.folder();
+        let folder = if self.folder != vcx.core.folder() { FolderVisit::New } else { FolderVisit::Same };
         // Spots go to the same files again: by their item indices while those still mean the same files, by their
         // names after a refresh that renumbered the items.
-        let same_wing =
-            self.built.is_some_and(|b| b.2 == self.wing && vcx.core.content().same_load(b.0.index)) && !new_folder;
+        let same_wing = self.built.is_some_and(|b| b.2 == self.wing && vcx.core.content().same_load(b.0.index))
+            && folder == FolderVisit::Same;
         let renumbered = self.built.map(|b| b.0.index).filter(|&s| same_wing && !vcx.core.content().accepts(s));
         self.plan = model::plan(vcx.core.shown().view().len());
-        if new_folder {
+        if folder == FolderVisit::New {
             self.folder = vcx.core.folder().to_path_buf();
             self.wing = 0;
         } else if self.wing as usize >= self.plan.wings.len() {
@@ -86,10 +93,10 @@ impl Level {
         self.built = Some((key.0, key.1, self.wing));
         let place = match arrival {
             Some((_, door)) => Placement::Arrive(door),
-            None if new_folder || !same_wing => Placement::Spawn,
+            None if folder == FolderVisit::New || !same_wing => Placement::Spawn,
             None => Placement::Keep,
         };
-        Some(Synced { new_folder, place })
+        Some(Synced { folder, place })
     }
 
     /// Shows wing `w`, entered from the wing shown now: the player arrives at the door back to it.

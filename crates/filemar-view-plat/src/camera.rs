@@ -25,7 +25,7 @@ impl PlatCamera {
     /// bell and the houses fit above it (the vertical budget of `model::terrain`); only where the view is too
     /// low for that does it follow the character up.
     pub(crate) fn follow(&mut self, (w, h): (f32, f32), px: f32, b: Body, width: f32, now: f64, reduce: bool) -> bool {
-        let ahead = if b.vx().abs() > 0.5 { b.facing() * tp::LOOK_AHEAD * T } else { 0.0 };
+        let ahead = if b.vx().abs() > 0.5 { b.facing().sign() * tp::LOOK_AHEAD * T } else { 0.0 };
         let mut tx = b.x() * T + ahead - w / 2.0;
         tx = if width <= w { (width - w) / 2.0 } else { tx.clamp(0.0, width - w) };
         let px = px.max(0.01);

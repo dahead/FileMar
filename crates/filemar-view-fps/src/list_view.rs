@@ -2,6 +2,7 @@
 
 use super::{Fps, Overlay};
 use filemar_core::settings::ModeId;
+use filemar_fs::transfer::TransferMode;
 use filemar_ui_base::geom::V2;
 use filemar_view::view_cmd::{ContextSlot, ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -31,7 +32,7 @@ impl ViewCommands for Fps {
                 let aimed = self.level.aimed_item(&vcx.read(), self.arms.aim);
                 self.pack.take_selection(vcx, aimed, &mut self.screen);
             }
-            c if c.is(DROP) => self.pack.drop(vcx, c.arg != 0, &mut self.screen),
+            c if c.is(DROP) => self.pack.drop(vcx, c.transfer(), &mut self.screen),
             EMPTY => self.pack.empty(vcx, &mut self.screen),
             _ => return false,
         }
@@ -62,12 +63,20 @@ pub(super) const COMMANDS: &[ViewCmdSpec] = &[
     ViewCmdSpec::new(PICK_UP, "FpsPickUp", filemar_i18n::tr_mark!("cmd.fps_pick_up"))
         .on_items()
         .context(&[ContextSlot::Items]),
-    ViewCmdSpec::new(DROP, "FpsDrop(false)", filemar_i18n::tr_mark!("cmd.fps_drop_copy"))
-        .on_items()
-        .context(&[ContextSlot::Paste]),
-    ViewCmdSpec::new(DROP.with(1), "FpsDrop(true)", filemar_i18n::tr_mark!("cmd.fps_drop_move"))
-        .on_items()
-        .context(&[ContextSlot::Paste]),
+    ViewCmdSpec::new(
+        DROP.transferring(TransferMode::Copy),
+        "FpsDrop(false)",
+        filemar_i18n::tr_mark!("cmd.fps_drop_copy"),
+    )
+    .on_items()
+    .context(&[ContextSlot::Paste]),
+    ViewCmdSpec::new(
+        DROP.transferring(TransferMode::Move),
+        "FpsDrop(true)",
+        filemar_i18n::tr_mark!("cmd.fps_drop_move"),
+    )
+    .on_items()
+    .context(&[ContextSlot::Paste]),
     ViewCmdSpec::new(EMPTY, "FpsEmptyInventory", filemar_i18n::tr_mark!("cmd.fps_empty_inventory"))
         .context(&[ContextSlot::Paste]),
 ];

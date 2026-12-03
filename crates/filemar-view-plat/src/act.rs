@@ -8,7 +8,7 @@
 
 use super::render::Pic;
 use super::{Overlay, Plat, Then};
-use crate::model::Action;
+use crate::model::{Action, Facing};
 use crate::model::{FILE_W, GROUND, WAY_REACH, WAY_UP_X};
 use crate::theme as tp;
 use filemar_fs::listing::ItemIx;
@@ -166,7 +166,7 @@ impl Plat {
         }
         let dt = self.player.last.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
         let mut input = self.player.key_input();
-        if input.dir != 0.0 || input.jump_pressed {
+        if input.dir.is_some() || input.jump_pressed {
             self.player.auto = None;
             self.screen.moved_once = true;
         } else if let Some(auto) = self.player.auto_input(vcx, &self.course, now) {
@@ -183,10 +183,10 @@ impl Plat {
             self.use_aimed(vcx, item, cx);
         }
         let part = self.course.part;
-        if ev.edge > 0 && part + 1 < super::parts(&vcx.read()) {
-            self.show_part(vcx, part + 1, false, cx);
-        } else if ev.edge < 0 && part > 0 {
-            self.show_part(vcx, part - 1, true, cx);
+        match ev.edge {
+            Some(Facing::Right) if part + 1 < super::parts(&vcx.read()) => self.show_part(vcx, part + 1, false, cx),
+            Some(Facing::Left) if part > 0 => self.show_part(vcx, part - 1, true, cx),
+            _ => {}
         }
         // The fanned stack gathers again once the character is a slot away from its files.
         if let Some((x0, x1)) = self.course.fanned_range() {

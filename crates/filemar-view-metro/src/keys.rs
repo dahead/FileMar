@@ -8,8 +8,9 @@
 
 use super::plan::Plan;
 use super::{Metro, top_name};
-use crate::model::Orientation;
+use filemar_fs::listing::SelectGesture;
 use filemar_fs::tree::NONE;
+use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::keys::Key;
 use filemar_view::view_cx::ViewMut;
 use gpui::{Keystroke, Modifiers};
@@ -58,18 +59,18 @@ impl Metro {
         self.stations.sync(&self.plan, self.slot.get(), vcx.core);
         if Key::of(ks) == Some(Key::Space) && command {
             if let Some(s) = self.plan.station(self.picks.cursor()) {
-                self.stations.select(&self.plan, &mut self.picks, vcx, (s, true, false));
+                self.stations.select(&self.plan, &mut self.picks, vcx, s, SelectGesture::Toggle);
                 vcx.core.viewport_mut().set_keyboard_focus(true);
                 vcx.notify();
             }
             return true;
         }
-        let top_down = self.plan.orientation() == Orientation::TopDown;
-        let step = match (Key::of(ks), top_down) {
-            (Some(Key::ArrowDown), true) | (Some(Key::ArrowRight), false) => Step::Deeper,
-            (Some(Key::ArrowUp), true) | (Some(Key::ArrowLeft), false) => Step::Up,
-            (Some(Key::ArrowLeft), true) | (Some(Key::ArrowUp), false) => Step::Previous,
-            (Some(Key::ArrowRight), true) | (Some(Key::ArrowDown), false) => Step::Next,
+        use Orientation::{Horizontal, Vertical};
+        let step = match (Key::of(ks), self.plan.orientation()) {
+            (Some(Key::ArrowDown), Vertical) | (Some(Key::ArrowRight), Horizontal) => Step::Deeper,
+            (Some(Key::ArrowUp), Vertical) | (Some(Key::ArrowLeft), Horizontal) => Step::Up,
+            (Some(Key::ArrowLeft), Vertical) | (Some(Key::ArrowUp), Horizontal) => Step::Previous,
+            (Some(Key::ArrowRight), Vertical) | (Some(Key::ArrowDown), Horizontal) => Step::Next,
             (Some(Key::PageDown | Key::End), _) => Step::Terminus,
             (Some(Key::PageUp | Key::Home), _) => Step::Top,
             _ => return false,
@@ -89,7 +90,8 @@ impl Metro {
         if m.control || m.platform {
             self.picks.set_cursor(Some(node));
         } else {
-            self.stations.select(&self.plan, &mut self.picks, vcx, (s, false, m.shift));
+            let gesture = if m.shift { SelectGesture::Add } else { SelectGesture::Only };
+            self.stations.select(&self.plan, &mut self.picks, vcx, s, gesture);
         }
         vcx.core.viewport_mut().set_keyboard_focus(true);
         let geo = self.geo();

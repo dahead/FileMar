@@ -14,7 +14,7 @@ mod sort;
 pub use extensions::{ExtId, ExtTable, Extensions};
 pub use file_type::{Ext, FileType};
 pub use ix::{ItemIx, ItemVec};
-pub use shown::{Hidden, SelectMode, Selection, row_of, shown_order};
+pub use shown::{Hidden, SelectGesture, SelectMode, Selection, row_of, shown_order};
 mod items;
 
 pub use attrs::{Attr, Attrs, CloudState, ItemKind};

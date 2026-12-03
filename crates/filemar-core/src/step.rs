@@ -16,6 +16,14 @@ impl Step {
         }
     }
 
+    /// The step as a sign along an axis that grows toward the next place: 1 or -1.
+    pub fn sign(self) -> f32 {
+        match self {
+            Step::Previous => -1.0,
+            Step::Next => 1.0,
+        }
+    }
+
     /// The position one step from `from` in a ring of `len` entries (`len` above 0): past either end it wraps around.
     pub fn wrapping(self, from: usize, len: usize) -> usize {
         match self {

@@ -2,6 +2,7 @@
 //! thin overlay scroll bars that can be dragged or clicked.
 
 use filemar_fs::listing::ItemIx;
+use filemar_ui_base::axis::Axis;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
 use filemar_ui_base::theme::{Palette, mix};
@@ -24,10 +25,42 @@ pub struct ScrollState {
     /// Content and viewport size of the last paint.
     content: V2,
     viewport: V2,
-    /// Thumb drag: (vertical, pointer coordinate at the start, offset at the start).
-    drag: Option<(bool, f32, f32)>,
-    /// Bars of the last paint (window coordinates): vertical, horizontal.
-    bars: [Option<Rect>; 2],
+    drag: Option<ThumbDrag>,
+    /// Bars of the last paint (window coordinates).
+    bars: Bars,
+}
+
+/// A scroll bar's thumb held by the pointer.
+#[derive(Clone, Copy)]
+struct ThumbDrag {
+    axis: Axis,
+    /// The pointer's coordinate along the axis when the drag started.
+    from: f32,
+    /// The offset along the axis when the drag started.
+    start: f32,
+}
+
+/// The scroll bars of the last paint, one per axis (`None`: no bar, the content fits).
+#[derive(Default)]
+struct Bars {
+    horizontal: Option<Rect>,
+    vertical: Option<Rect>,
+}
+
+impl Bars {
+    fn get(&self, axis: Axis) -> Option<Rect> {
+        match axis {
+            Axis::Horizontal => self.horizontal,
+            Axis::Vertical => self.vertical,
+        }
+    }
+
+    fn set(&mut self, axis: Axis, bar: Option<Rect>) {
+        match axis {
+            Axis::Horizontal => self.horizontal = bar,
+            Axis::Vertical => self.vertical = bar,
+        }
+    }
 }
 
 impl ScrollState {
@@ -82,36 +115,37 @@ impl ScrollState {
 
     /// Whether `p` lies on a scroll bar.
     pub fn on_bar(&self, p: V2) -> bool {
-        self.bars.iter().flatten().any(|b| b.contains(p))
+        Axis::BOTH.iter().filter_map(|&a| self.bars.get(a)).any(|b| b.contains(p))
     }
 
     /// Paints the scroll bars along the right and bottom edge of `area` (window coordinates).
     pub fn paint(&mut self, painter: &mut Painter, area: Rect, pointer: V2, p: &Palette) {
         let max = self.max();
-        self.bars = [None, None];
-        for vertical in [true, false] {
-            let (len, content, offset, limit) = if vertical {
-                (area.height(), self.content.y, self.offset.y, max.y)
-            } else {
-                (area.width(), self.content.x, self.offset.x, max.x)
-            };
+        self.bars = Bars::default();
+        for axis in Axis::BOTH {
+            let (len, content, offset, limit) =
+                (axis.len(area), axis.of(self.content), axis.of(self.offset), axis.of(max));
             if limit <= 0.0 || content <= 0.0 {
                 continue;
             }
-            let bar = if vertical {
-                Rect::from_min_max(v2(area.right() - BAR, area.top()), area.max)
-            } else {
-                Rect::from_min_max(v2(area.left(), area.bottom() - BAR), v2(area.right() - BAR, area.bottom()))
+            let bar = match axis {
+                Axis::Vertical => Rect::from_min_max(v2(area.right() - BAR, area.top()), area.max),
+                Axis::Horizontal => {
+                    Rect::from_min_max(v2(area.left(), area.bottom() - BAR), v2(area.right() - BAR, area.bottom()))
+                }
             };
-            self.bars[!vertical as usize] = Some(bar);
+            self.bars.set(axis, Some(bar));
             let thumb_len = (len * len / content).clamp(MIN_THUMB.min(len), len);
             let pos = (len - thumb_len) * (offset / limit);
-            let hot = bar.contains(pointer) || self.drag.is_some_and(|(v, ..)| v == vertical);
+            let hot = bar.contains(pointer) || self.drag.is_some_and(|d| d.axis == axis);
             let inset = if hot { 2.0 } else { 3.0 };
-            let thumb = if vertical {
-                Rect::from_min_size(v2(bar.left() + inset, area.top() + pos), v2(BAR - 2.0 * inset, thumb_len))
-            } else {
-                Rect::from_min_size(v2(area.left() + pos, bar.top() + inset), v2(thumb_len, BAR - 2.0 * inset))
+            let thumb = match axis {
+                Axis::Vertical => {
+                    Rect::from_min_size(v2(bar.left() + inset, area.top() + pos), v2(BAR - 2.0 * inset, thumb_len))
+                }
+                Axis::Horizontal => {
+                    Rect::from_min_size(v2(area.left() + pos, bar.top() + inset), v2(thumb_len, BAR - 2.0 * inset))
+                }
             };
             let alpha = if hot { 0.45 } else { 0.28 };
             painter.rect(thumb, (BAR - 2.0 * inset) / 2.0, mix(p.content, p.text, alpha));
@@ -120,28 +154,18 @@ impl ScrollState {
 
     /// Primary press at `p`: on a bar, the thumb jumps there (if missed) and follows the pointer.
     pub fn press(&mut self, p: V2) -> bool {
-        for (i, bar) in self.bars.iter().enumerate() {
-            let Some(bar) = bar else { continue };
-            if !bar.contains(p) {
-                continue;
-            }
-            let vertical = i == 0;
-            let (len, content, at, start) = if vertical {
-                (bar.height(), self.content.y, p.y, bar.top())
-            } else {
-                (bar.width(), self.content.x, p.x, bar.left())
-            };
-            let limit = if vertical { self.max().y } else { self.max().x };
+        for axis in Axis::BOTH {
+            let Some(bar) = self.bars.get(axis).filter(|b| b.contains(p)) else { continue };
+            let (len, content, at, start) = (axis.len(bar), axis.of(self.content), axis.of(p), axis.start(bar));
+            let limit = axis.of(self.max());
             let thumb_len = (len * len / content).clamp(MIN_THUMB.min(len), len);
-            let offset = if vertical { self.offset.y } else { self.offset.x };
-            let thumb_start = start + (len - thumb_len) * (offset / limit.max(1.0));
+            let thumb_start = start + (len - thumb_len) * (axis.of(self.offset) / limit.max(1.0));
             if at < thumb_start || at > thumb_start + thumb_len {
                 // A click beside the thumb centers it there.
                 let target = ((at - start - thumb_len / 2.0) / (len - thumb_len).max(1.0)) * limit;
-                self.set_axis(vertical, target);
+                self.set_axis(axis, target);
             }
-            let offset = if vertical { self.offset.y } else { self.offset.x };
-            self.drag = Some((vertical, at, offset));
+            self.drag = Some(ThumbDrag { axis, from: at, start: axis.of(self.offset) });
             return true;
         }
         false
@@ -149,13 +173,12 @@ impl ScrollState {
 
     /// The pointer moved while a thumb is dragged.
     pub fn drag_to(&mut self, p: V2) -> bool {
-        let Some((vertical, from, start)) = self.drag else { return false };
-        let (len, content, at) =
-            if vertical { (self.viewport.y, self.content.y, p.y) } else { (self.viewport.x, self.content.x, p.x) };
-        let limit = if vertical { self.max().y } else { self.max().x };
+        let Some(ThumbDrag { axis, from, start }) = self.drag else { return false };
+        let (len, content, at) = (axis.of(self.viewport), axis.of(self.content), axis.of(p));
+        let limit = axis.of(self.max());
         let thumb_len = (len * len / content.max(1.0)).clamp(MIN_THUMB.min(len), len);
         let per_px = limit / (len - thumb_len).max(1.0);
-        self.set_axis(vertical, start + (at - from) * per_px);
+        self.set_axis(axis, start + (at - from) * per_px);
         true
     }
 
@@ -163,12 +186,8 @@ impl ScrollState {
         self.drag.take().is_some()
     }
 
-    fn set_axis(&mut self, vertical: bool, value: f32) {
-        if vertical {
-            self.offset.y = value;
-        } else {
-            self.offset.x = value;
-        }
+    fn set_axis(&mut self, axis: Axis, value: f32) {
+        axis.set(&mut self.offset, value);
         self.clamp();
     }
 }

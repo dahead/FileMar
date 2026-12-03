@@ -25,7 +25,7 @@ use crate::model::{DateKind, DaySpan, Table};
 use filemar_core::settings::ModeId;
 use filemar_ui_base::geom::Rect;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
-use filemar_view::scan_job::Source;
+use filemar_view::scan_job::{Feed, Source};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewId;
 use filemar_view::view_parts::{Hover, Picks, ScanSlot};
@@ -137,7 +137,7 @@ impl Calendar {
             self.kind = kind;
             self.picked.forget();
         }
-        let local = !vcx.in_search() && vcx.core.place().kind().items_local();
+        let feed = vcx.feed();
         let refreshes = vcx.core.content().refresh_generation();
         if !self.slot.is_root(vcx.core.folder()) {
             self.slot.set_root(vcx.core.folder().to_path_buf());
@@ -147,11 +147,11 @@ impl Calendar {
             self.hover.clear();
             self.years.reset_scroll();
             self.rows.reset_scroll();
-            self.scan(vcx, local);
-        } else if !self.slot.job().job.fits(Source::of(local, vcx.built_stamp(), refreshes)) {
+            self.scan(vcx, feed);
+        } else if !self.slot.job().job.fits(Source::of(feed, vcx.built_stamp(), refreshes)) {
             self.slot.set_stale(false);
-            self.scan(vcx, local);
-        } else if self.slot.is_stale() && !self.slot.job().job.running() && local && !vcx.is_loading() {
+            self.scan(vcx, feed);
+        } else if self.slot.is_stale() && !self.slot.job().job.running() && feed == Feed::Disk && !vcx.is_loading() {
             self.slot.set_stale(false);
             self.patch(vcx);
         }

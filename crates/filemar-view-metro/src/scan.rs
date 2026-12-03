@@ -6,10 +6,11 @@
 
 use super::{Metro, Slot, node_of};
 use crate::theme as tm;
+use filemar_fs::listing::Hidden;
 use filemar_fs::tree::{Limits, Tree, scan};
 use filemar_view::core::BuiltStamp;
 use filemar_view::node_tags::NodeTags;
-use filemar_view::scan_job::ScanJob;
+use filemar_view::scan_job::{Feed, ScanJob};
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_host::ViewHost;
 use std::ffi::OsStr;
@@ -28,7 +29,7 @@ pub(super) struct Scanned {
 /// `List` holds `FileList::built_stamp`: a refresh that brings other items changes it, and so do a search's hits.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Source {
-    Disk { hidden: bool, refreshes: u64 },
+    Disk { hidden: Hidden, refreshes: u64 },
     List { generation: BuiltStamp },
 }
 
@@ -46,8 +47,11 @@ fn node_tags(host: &dyn ViewHost, tree: &Tree, anchor: &Path) -> NodeTags {
 pub(crate) type ScanState = ScanJob<Source>;
 
 /// Whether the tree (being) made by `job` fits the list's state.
-pub(super) fn fits_list(job: &ScanState, local: bool, hidden: bool, generation: BuiltStamp, refreshes: u64) -> bool {
-    job.fits(if local { Source::Disk { hidden, refreshes } } else { Source::List { generation } })
+pub(super) fn fits_list(job: &ScanState, feed: Feed, hidden: Hidden, generation: BuiltStamp, refreshes: u64) -> bool {
+    job.fits(match feed {
+        Feed::Disk => Source::Disk { hidden, refreshes },
+        Feed::List => Source::List { generation },
+    })
 }
 
 /// Whether the tree of `job` was read from disk (its folders have entries, sizes and dates).
@@ -55,17 +59,17 @@ pub(super) fn read_from_disk(job: &ScanState) -> bool {
     matches!(job.source(), Some(Source::Disk { .. }))
 }
 
-/// Starts reading the tree below the anchor of `slot`. A folder that is not scanned (`local` false) gets its tree
+/// Starts reading the tree below the anchor of `slot`. A folder that is not scanned (fed by the list) gets its tree
 /// from the list at once: returned as (run, anchor, tree) to be received; `None` otherwise.
 pub(super) fn start(
     slot: &mut Slot,
     vcx: &mut ViewMut<'_>,
-    local: bool,
-    hidden: bool,
+    feed: Feed,
+    hidden: Hidden,
 ) -> Option<(u64, PathBuf, Arc<Tree>)> {
     slot.job_mut().restart();
     let anchor = slot.root().map(Path::to_path_buf)?;
-    if !local {
+    if feed == Feed::List {
         if vcx.is_loading() {
             slot.job_mut().set_source(None);
             return None;
@@ -86,7 +90,7 @@ pub(super) fn start(
         files_per_dir: 0,
         dirs_per_dir: tm::SCAN_PER_FOLDER,
         max_nodes: tm::SCAN_FOLDERS,
-        show_hidden: hidden,
+        show_hidden: hidden == Hidden::Show,
         mounted_tops: true,
     };
     // The anchor is the one top node of a scan of its parent (a drive's root: of itself, by an empty name).

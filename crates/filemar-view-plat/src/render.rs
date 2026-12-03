@@ -6,7 +6,7 @@
 //! Nothing here allocates once the image has its size.
 
 use super::art::{self, CRITTER_KEY, DOOR_H, DOOR_W, Theme, Tiles};
-use crate::model::{GROUND, Level, TILE_PX, WAY_UP_X};
+use crate::model::{Facing, GROUND, Level, TILE_PX, WAY_UP_X};
 use filemar_fs::listing::ItemIx;
 use filemar_view::art::{ACCENT_KEY, Tex, mix, noise, scale};
 
@@ -110,10 +110,10 @@ pub(super) struct Scene<'a> {
     pub(crate) fanned: Option<(f32, f32)>,
     /// The paintings' pictures by item (`thumbs`).
     pub(crate) thumbs: &'a std::collections::HashMap<ItemIx, Vec<u32>>,
-    /// The character: feet (level pixels), frame, facing (-1 left), carrying.
+    /// The character: feet (level pixels), frame, the way it faces, carrying.
     pub(crate) player: (f32, f32),
     pub(crate) frame: usize,
-    pub(crate) facing: f32,
+    pub(crate) facing: Facing,
     pub(crate) carrying: bool,
     pub(crate) way_on: WayOn,
     /// The door transition's circle (1: open, 0: closed), around the character.
@@ -340,7 +340,8 @@ fn player(c: &mut Canvas, s: &Scene, (cx, cy): (f32, f32)) {
     let tex = &a.frames[s.frame.min(a.frames.len() - 1)];
     let (x, y) = ((s.player.0 - cx - 8.0).round(), (s.player.1 - cy - 16.0).round());
     let mut ink = Ink::new(s.accent);
-    ink.flip = s.facing < 0.0;
+    // The art faces right.
+    ink.flip = s.facing == Facing::Left;
     if s.carrying {
         let px = if ink.flip { x + 12.0 } else { x - 1.0 };
         blit(c, &a.pack, px, y + 6.0, 1.0, ink);

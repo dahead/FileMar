@@ -19,4 +19,4 @@ pub(crate) use ray::{March, Side};
 pub(crate) use room::{Cell, Opening, Room};
 pub(crate) use settings::{Action, CrosshairColor, CrosshairSize, FOVS, FpsSettings, PixelSize};
 pub(crate) use walk::{Glide, Player};
-pub(crate) use weapon::Weapon;
+pub(crate) use weapon::{Task, Weapon};

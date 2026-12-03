@@ -10,6 +10,7 @@ use super::{Fps, Overlay, Target};
 use crate::model::Action;
 use crate::theme as tf;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::transfer::TransferMode;
 use filemar_i18n::t;
 use filemar_i18n::tn;
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -57,7 +58,8 @@ impl Fps {
                 Some(Action::Inventory) => self.screen.overlay = Overlay::None,
                 Some(Action::PickUp) => {
                     self.screen.overlay = Overlay::None;
-                    self.pack.drop(vcx, m.shift, &mut self.screen);
+                    let mode = if m.shift { TransferMode::Move } else { TransferMode::Copy };
+                    self.pack.drop(vcx, mode, &mut self.screen);
                 }
                 _ if key == Some(Key::Delete) => self.pack.empty(vcx, &mut self.screen),
                 _ => {}
@@ -90,8 +92,8 @@ impl Fps {
         match (hit, &self.screen.overlay) {
             (None, _) if self.screen.hud.panel.contains(p) => {}
             (None, _) => self.screen.overlay = Overlay::None,
-            (Some(DROP_COPY), _) => self.pack.drop(vcx, false, &mut self.screen),
-            (Some(DROP_MOVE), _) => self.pack.drop(vcx, true, &mut self.screen),
+            (Some(DROP_COPY), _) => self.pack.drop(vcx, TransferMode::Copy, &mut self.screen),
+            (Some(DROP_MOVE), _) => self.pack.drop(vcx, TransferMode::Move, &mut self.screen),
             (Some(LET_GO), _) => self.pack.empty(vcx, &mut self.screen),
             (Some(row), Overlay::List(_)) if button == MouseButton::Left => {
                 if let Some(item) = self.screen.choose(vcx, Some(row)) {
@@ -108,11 +110,9 @@ impl FpsHud {
     /// Opens a panel over the world (the pointer goes free, the walking keys let go: `held`); the same panel again
     /// closes it.
     pub(crate) fn open(&mut self, vcx: &mut ViewMut<'_>, overlay: Overlay, held: &mut u32, cx: &App) {
-        let same = std::mem::discriminant(&overlay) == std::mem::discriminant(&self.overlay)
-            && !matches!(overlay, Overlay::List(_));
         // The next frame frees the pointer (a panel is used with it).
         *held = 0;
-        self.overlay = if same { Overlay::None } else { overlay };
+        self.overlay = if self.overlay.closed_by(&overlay) { Overlay::None } else { overlay };
         self.refresh_list(vcx, cx);
         vcx.notify();
     }
