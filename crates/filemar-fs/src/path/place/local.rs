@@ -54,6 +54,11 @@ impl LocalPath {
         LocalPath(self.0.join(part))
     }
 
+    /// The folder this item lies in; `None` at a root.
+    pub fn folder(&self) -> Option<LocalPath> {
+        self.0.parent().map(|p| LocalPath(p.to_path_buf()))
+    }
+
     pub fn as_path(&self) -> &Path {
         &self.0
     }

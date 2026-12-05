@@ -59,7 +59,14 @@ pub fn create(hub: &dyn RemoteHub, folder: &Path, name: &str, new: &NewItem) -> 
         NewItem::Folder => fs.make_dir(&item.path)?,
         NewItem::File(content) => {
             let mut file = fs.create(&item.path)?;
-            let written = file.write_all(content).and_then(|()| file.finish());
+            let written = match file.write_all(content) {
+                Ok(()) => file.finish(),
+                Err(e) => {
+                    // The upload ends before its file is removed.
+                    drop(file);
+                    Err(e)
+                }
+            };
             if let Err(e) = written {
                 let _ = fs.remove_file(&item.path);
                 return Err(e);

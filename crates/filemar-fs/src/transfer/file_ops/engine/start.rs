@@ -1,35 +1,76 @@
 //! Starting a copy or move: the file systems of the target and of each source, the count of the sources (on a
-//! thread of its own on this computer, first where a server is involved), then the [`Engine`] source by source.
+//! thread of its own on this computer, first where a server is involved), then the [`Engine`] source by source on
+//! the [`Route`] from the source's file system to the target's.
 
-use super::pair::Pair;
+use super::route::{Across, DstPath, Local, OneServer, Route, SrcPath};
 use super::transfer::Engine;
 use crate::control::Control;
 use crate::path::{ItemPath, LocalPath};
-use crate::server::FolderReads;
 use crate::transfer::file_ops::count::{Counting, counted};
 use crate::transfer::file_ops::op::{OpContext, OpError, OpOutcome, OpRequest, TransferMode};
 use crate::transfer::file_ops::progress::{Phase, Progress};
-use crate::transfer::file_ops::sides::Sides;
+use crate::transfer::file_ops::sides::{Side, Sides};
 use crate::transfer::file_ops::totals::{Totals, totals};
-use crate::vfs::{LocalFs, Vfs, same_fs};
-use std::path::{Path, PathBuf};
+use crate::vfs::{FolderReads, LocalFs};
 use std::sync::Arc;
-
-/// A path of the operation on its file system (`None`: it could not be reached; the error is reported).
-pub(super) type Resolved = Option<(Arc<dyn Vfs>, PathBuf)>;
 
 /// The file systems of an operation that reads each server folder as often as `reads` says.
 pub(super) fn sides(ctx: &OpContext, reads: FolderReads) -> Sides {
-    Sides::new(Arc::new(LocalFs::new(ctx.files.clone(), ctx.case)), ctx.hub, reads)
+    Sides::new(LocalFs::new(ctx.files.clone(), ctx.case), ctx.hub, reads)
 }
 
-pub(super) fn resolve(sides: &mut Sides, path: &ItemPath, outcome: &mut OpOutcome) -> Resolved {
+/// `path` on its file system; `None` (reported) when that cannot be reached.
+pub(super) fn resolve(sides: &mut Sides, path: &ItemPath, outcome: &mut OpOutcome) -> Option<Side> {
     match sides.resolve(path) {
-        Ok(resolved) => Some(resolved),
+        Ok(side) => Some(side),
         Err(e) => {
-            outcome.errors.push(OpError::at(&path.to_path_buf(), e.to_string()));
+            outcome.errors.push(OpError::new(path.to_path_buf(), e.to_string()));
             None
         }
+    }
+}
+
+/// Work on the route of one source, whichever route it is.
+trait OnRoute {
+    type Out;
+    fn on<R: Route>(self, route: R, src: &SrcPath<R>, target: &DstPath<R>) -> Self::Out;
+}
+
+/// Runs `work` on the route from `src` to `target`.
+fn on_route<W: OnRoute>(local: &LocalFs, src: &Side, target: &Side, work: W) -> W::Out {
+    match (src, target) {
+        (Side::Local(src), Side::Local(target)) => work.on(Local(local), src, target),
+        (Side::Local(src), Side::Server(dst, target)) => work.on(Across { src: local, dst: &**dst }, src, target),
+        (Side::Server(fs, src), Side::Local(target)) => work.on(Across { src: &**fs, dst: local }, src, target),
+        (Side::Server(fs, src), Side::Server(dst, target)) if Arc::ptr_eq(fs, dst) => {
+            work.on(OneServer(fs), src, target)
+        }
+        (Side::Server(fs, src), Side::Server(dst, target)) => work.on(Across { src: &**fs, dst: &**dst }, src, target),
+    }
+}
+
+/// Whether a move of the source into the target will be a rename ([`Route::will_rename`]).
+struct WillRename;
+
+impl OnRoute for WillRename {
+    type Out = bool;
+
+    fn on<R: Route>(self, route: R, src: &SrcPath<R>, target: &DstPath<R>) -> bool {
+        route.will_rename(src, target)
+    }
+}
+
+/// The top-level source `index` into the target.
+struct TopLevel<'e, 'a> {
+    engine: &'e mut Engine<'a>,
+    index: usize,
+}
+
+impl OnRoute for TopLevel<'_, '_> {
+    type Out = ();
+
+    fn on<R: Route>(self, route: R, src: &SrcPath<R>, target: &DstPath<R>) {
+        self.engine.top_level(route, src, target, self.index);
     }
 }
 
@@ -46,37 +87,30 @@ pub(crate) fn run(
 ) {
     let counting = if request.involves_server() { Counting::First } else { Counting::Alongside };
     let mut sides = sides(ctx, counting.folder_reads());
-    let Some((dst, target)) = resolve(&mut sides, target, outcome) else { return };
-    let sources: Vec<Resolved> = request.sources.iter().map(|s| resolve(&mut sides, s, outcome)).collect();
+    let Some(dst) = resolve(&mut sides, target, outcome) else { return };
+    let sources: Vec<Option<Side>> = request.sources.iter().map(|s| resolve(&mut sides, s, outcome)).collect();
+    let (sides, local) = (&sides, sides.local());
     progress.set_totals(0, 0);
     progress.set_phase(Phase::Running);
     // Counted first, a move that will be a rename is not counted: it copies nothing.
-    let needs_count = |fs: &dyn Vfs, src: &Path| match (counting, mode) {
+    let needs_count = |src: &Side| match (counting, mode) {
         (Counting::Alongside, _) | (Counting::First, TransferMode::Copy) => true,
-        (Counting::First, TransferMode::Move) => !renames(fs, src, &*dst, &target),
+        (Counting::First, TransferMode::Move) => !on_route(local, src, &dst, WillRename),
     };
     let count = |i: usize, stop: &Control| match &sources[i] {
-        Some((fs, src)) if needs_count(&**fs, src) => totals(&**fs, src, stop),
+        Some(src) if needs_count(src) => sides.totals(src, stop),
         _ => Totals::default(),
     };
     counted(sources.len(), &count, counting, control, progress, |counts| {
-        let pair = Pair { src: &*dst, dst: &*dst };
-        let mut engine = Engine::new(mode, ctx, control, progress, outcome, counts, pair);
-        for (i, source) in sources.iter().enumerate() {
+        let mut engine = Engine::new(mode, ctx, control, progress, outcome, counts);
+        for (index, source) in sources.iter().enumerate() {
             if control.checkpoint().is_err() {
                 break;
             }
-            let Some((fs, src)) = source else { continue };
-            engine.set_pair(Pair { src: &**fs, dst: &*dst });
-            engine.top_level(src, &target, i);
+            let Some(src) = source else { continue };
+            on_route(local, src, &dst, TopLevel { engine: &mut engine, index });
         }
     });
-}
-
-/// A move of `src` into `target` on one file system that will be a rename: nothing in the way (or its own folder).
-fn renames(fs: &dyn Vfs, src: &Path, dst: &dyn Vfs, target: &Path) -> bool {
-    let (Some(parent), Some(name)) = (fs.parent(src), src.file_name()) else { return false };
-    same_fs(fs, dst) && (dst.same_path(parent, target) || matches!(dst.stat(&dst.join(target, name)), Ok(None)))
 }
 
 /// Moves every `(source, destination)` pair on this computer (undo's): the destination is the new full path
@@ -89,13 +123,12 @@ pub fn move_as(pairs: &[(LocalPath, LocalPath)], ctx: &OpContext, control: &Cont
     progress.set_phase(Phase::Running);
     let count = |i: usize, stop: &Control| totals(&fs, &pairs[i].0, stop);
     counted(pairs.len(), &count, Counting::Alongside, control, progress, |counts| {
-        let pair = Pair { src: &fs, dst: &fs };
-        let mut engine = Engine::new(TransferMode::Move, ctx, control, progress, &mut outcome, counts, pair);
+        let mut engine = Engine::new(TransferMode::Move, ctx, control, progress, &mut outcome, counts);
         for (i, (src, dest)) in pairs.iter().enumerate() {
             if control.checkpoint().is_err() {
                 break;
             }
-            engine.top_level_as(src, dest, i);
+            engine.top_level_as(Local(&fs), src, dest, i);
         }
     });
     outcome

@@ -7,7 +7,7 @@
 use super::progress::Progress;
 use super::totals::Totals;
 use crate::control::Control;
-use crate::server::FolderReads;
+use crate::vfs::FolderReads;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 #[derive(Clone, Copy)]

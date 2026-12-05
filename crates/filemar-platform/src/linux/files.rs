@@ -28,7 +28,7 @@ pub(crate) struct LinuxFiles;
 impl Files for LinuxFiles {
     fn identity(&self, path: &Path) -> Option<FileIdentity> {
         let meta = fs::metadata(path).ok()?;
-        Some((meta.dev(), u128::from(meta.ino())))
+        Some(FileIdentity { volume: meta.dev(), file: u128::from(meta.ino()) })
     }
 
     fn copy_file(

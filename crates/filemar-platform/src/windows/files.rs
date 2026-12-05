@@ -194,7 +194,7 @@ fn handle_identity(handle: HANDLE) -> Option<FileIdentity> {
         let index = (u128::from(info.nFileIndexHigh) << 32) | u128::from(info.nFileIndexLow);
         (u64::from(info.dwVolumeSerialNumber), index)
     };
-    (file != 0).then_some((volume, file))
+    (file != 0).then_some(FileIdentity { volume, file })
 }
 
 /// Sets times on a file or folder; works on read-only items too (`FILE_WRITE_ATTRIBUTES`). Best effort.

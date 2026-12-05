@@ -14,4 +14,4 @@ pub use address::{AddressError, MountKey, ServerAddress};
 pub use items::{NewItem, create, rename};
 pub use port::{RemoteFs, RemoteHub, RemoteMeta, RemoteWriter, bad_address};
 pub use ssh_config::{HostConfig, for_host as ssh_config_for_host};
-pub use vfs::{FolderReads, RemoteVfs};
+pub use vfs::RemoteVfs;

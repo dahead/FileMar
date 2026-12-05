@@ -30,10 +30,18 @@ impl ItemPath {
         }
     }
 
+    /// [`ItemPath::to_path_buf`] without a copy of a local path.
+    pub fn into_path_buf(self) -> PathBuf {
+        match self {
+            ItemPath::Local(path) => path.into_path_buf(),
+            ItemPath::Remote(at) => at.to_path(),
+        }
+    }
+
     /// The folder the item lies in, on the same side (a server's root is `sftp://host/`).
     pub fn parent(&self) -> Option<ItemPath> {
         match self {
-            ItemPath::Local(path) => path.parent().map(|p| ItemPath::Local(LocalPath::parsed(p.to_path_buf()))),
+            ItemPath::Local(path) => path.folder().map(ItemPath::Local),
             ItemPath::Remote(at) => at.parent().map(ItemPath::Remote),
         }
     }

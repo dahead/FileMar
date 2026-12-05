@@ -1,42 +1,31 @@
 //! After a move by copying: the source's removal. Only what was copied goes (never what appeared in the source
 //! meanwhile; a folder that is not empty then stays), and the move is recorded once the source is gone.
 
-use crate::transfer::file_ops::op::{OpError, OpOutcome};
-use crate::vfs::{Entry, EntryKind, Vfs};
-use std::path::{Path, PathBuf};
+use super::copier::Copied;
+use super::paths::{error_at, exists, shown};
+use crate::transfer::file_ops::op::OpOutcome;
+use crate::vfs::Vfs;
+use std::path::PathBuf;
 
-/// Removes `copied` (files before their folders; `kinds`: what each is, for a source on a server) from `fs` and
-/// records the move of `src` to `dest` when `src` is gone.
-pub(super) fn remove_copied(
-    fs: &dyn Vfs,
-    copied: Vec<PathBuf>,
-    kinds: Vec<EntryKind>,
-    src: &Path,
-    dest: &Path,
+/// Removes `copied` (files before their folders) from `fs` and records the move of `src` to `dest` (as the outcome
+/// names it) when `src` is gone.
+pub(super) fn remove_copied<F: Vfs>(
+    fs: &F,
+    copied: Vec<Copied<F::Path>>,
+    src: &F::Path,
+    dest: PathBuf,
     outcome: &mut OpOutcome,
 ) {
     let mut first_error = None;
-    let mut kinds = kinds.into_iter();
-    for path in copied {
-        let removed = match fs.local() {
-            Some(local) => {
-                let Ok(meta) = path.symlink_metadata() else { continue };
-                local.files().unlock(&path, &meta);
-                fs.remove(&path, Entry::local(meta).kind())
-            }
-            None => {
-                let Some(kind) = kinds.next() else { break };
-                fs.remove(&path, kind)
-            }
-        };
-        if let Err(e) = removed {
-            first_error.get_or_insert(e.to_string());
+    for item in &copied {
+        if let Err(e) = fs.remove_copied(&item.path, item.kind) {
+            first_error.get_or_insert(e);
         }
     }
-    if let Some(detail) = first_error {
-        outcome.errors.push(OpError::at(src, filemar_i18n::tf!("ops.copied_but_source_not", detail)));
+    if let Some(e) = first_error {
+        outcome.errors.push(error_at(fs, src, filemar_i18n::tf!("ops.copied_but_source_not", e.to_string())));
     }
-    if !matches!(fs.stat(src), Ok(Some(_))) {
-        outcome.moved.push((src.to_path_buf(), dest.to_path_buf()));
+    if !exists(fs, src) {
+        outcome.moved.push((shown(fs, src), dest));
     }
 }

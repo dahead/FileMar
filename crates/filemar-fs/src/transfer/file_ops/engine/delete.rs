@@ -1,17 +1,22 @@
 //! Permanent delete on any file system. Links are removed as links; their targets are never touched. On this
-//! computer a read-only flag in the way is taken off through [`Files::unlock`](crate::vfs::Files), which
-//! opens nothing to other users. Servers have no trash: their items always go for good.
+//! computer a read-only flag in the way is taken off ([`Vfs::unlock`]), which opens nothing to other users. Servers
+//! have no trash: their items always go for good.
 
+use super::paths::{error_at, shown};
 use super::start::{resolve, sides};
 use crate::control::{Cancelled, Control};
 use crate::path::ItemPath;
-use crate::server::FolderReads;
-use crate::transfer::file_ops::op::{OpContext, OpError, OpOutcome};
+use crate::transfer::file_ops::op::{OpContext, OpOutcome};
 use crate::transfer::file_ops::progress::{Phase, Progress};
-use crate::transfer::file_ops::totals::totals;
-use crate::vfs::{EntryKind, Vfs};
+use crate::transfer::file_ops::sides::Side;
+use crate::vfs::{EntryKind, FolderReads, Vfs};
 use filemar_i18n::t;
-use std::path::{Path, PathBuf};
+
+/// An item of a walk that removes a tree, and what it is where the listing said so.
+struct Pending<P> {
+    path: P,
+    kind: Option<EntryKind>,
+}
 
 /// Deletes `sources` with everything below them, counted first (items).
 pub(crate) fn delete(
@@ -23,78 +28,67 @@ pub(crate) fn delete(
 ) {
     // Counted first: a server folder is read twice.
     let mut sides = sides(ctx, FolderReads::Twice);
-    let resolved: Vec<_> = sources.iter().filter_map(|s| resolve(&mut sides, s, outcome)).collect();
+    let resolved: Vec<Side> = sources.iter().filter_map(|s| resolve(&mut sides, s, outcome)).collect();
     // Cancelled while counting: the partial count only feeds the progress of an operation that stops.
-    let total: u64 = resolved.iter().map(|(fs, src)| totals(&**fs, src, control).items).sum();
+    let total: u64 = resolved.iter().map(|side| sides.totals(side, control).items).sum();
     progress.set_totals(0, total);
     progress.set_phase(Phase::Running);
-    for (fs, src) in &resolved {
+    for side in &resolved {
         if control.checkpoint().is_err() {
             break;
         }
-        let entry = match fs.stat(src) {
-            Ok(Some(entry)) => entry,
-            Err(e) if fs.local().is_none() => {
-                outcome.errors.push(OpError::at(src, e.to_string()));
-                continue;
-            }
-            _ => {
-                outcome.errors.push(OpError::at(src, t("common.not_found")));
-                continue;
-            }
-        };
-        if remove_tree(&**fs, src, entry.kind(), control, progress, outcome) {
-            outcome.deleted.push(src.clone());
+        match side {
+            Side::Local(path) => delete_one(sides.local(), path, control, progress, outcome),
+            Side::Server(fs, path) => delete_one(&**fs, path, control, progress, outcome),
         }
+    }
+}
+
+/// Deletes the top-level source `src` of `fs` with everything below it.
+fn delete_one<F: Vfs>(fs: &F, src: &F::Path, control: &Control, progress: &Progress, outcome: &mut OpOutcome) {
+    let entry = match fs.stat(src) {
+        Ok(Some(entry)) => entry,
+        Ok(None) => return outcome.errors.push(error_at(fs, src, t("common.not_found"))),
+        Err(e) => return outcome.errors.push(error_at(fs, src, e.to_string())),
+    };
+    fs.unlock(src, &entry);
+    if remove_tree(fs, src, entry.kind(), control, progress, outcome) {
+        outcome.deleted.push(shown(fs, src));
     }
 }
 
 /// Deletes `path` (`kind`) with everything below it: files first, then folders deepest first. Links are removed
 /// without entering them. Continues after errors; returns true if everything was removed.
-fn remove_tree(
-    fs: &dyn Vfs,
-    path: &Path,
+fn remove_tree<F: Vfs>(
+    fs: &F,
+    path: &F::Path,
     kind: EntryKind,
     control: &Control,
     progress: &Progress,
     outcome: &mut OpOutcome,
 ) -> bool {
-    let local = fs.local();
     let mut ok = true;
-    let mut folders: Vec<PathBuf> = Vec::new();
-    let mut stack: Vec<PathBuf> = vec![path.to_path_buf()];
-    // What each of `stack` is, on a server; this computer looks at each item at its turn (unlocking needs that).
-    let mut kinds: Vec<EntryKind> = if local.is_some() { Vec::new() } else { vec![kind] };
-    while let Some(p) = stack.pop() {
+    let mut folders: Vec<F::Path> = Vec::new();
+    let mut stack = vec![Pending { path: path.clone(), kind: Some(kind) }];
+    while let Some(Pending { path: p, kind }) = stack.pop() {
         if control.checkpoint().is_err() {
             return false;
         }
-        let kind = match local {
-            Some(local) => {
+        // An item the listing did not describe is looked at in its turn (and unlocked: its removal needs that).
+        let kind = match kind {
+            Some(kind) => kind,
+            None => {
                 let Ok(Some(entry)) = fs.stat(&p) else { continue };
-                if let Some(meta) = entry.std() {
-                    local.files().unlock(&p, meta);
-                }
+                fs.unlock(&p, &entry);
                 entry.kind()
             }
-            None => match kinds.pop() {
-                Some(kind) => kind,
-                None => break,
-            },
         };
         if kind == EntryKind::Dir {
-            let listed = fs.list_paths(
-                &p,
-                &mut |child, kind| {
-                    stack.push(child);
-                    kinds.extend(kind);
-                },
-                control,
-            );
+            let listed = fs.list_paths(&p, &mut |path, kind| stack.push(Pending { path, kind }), control);
             match listed {
                 Err(e) if Cancelled::is(&e) => return false,
                 Err(e) => {
-                    outcome.errors.push(OpError::at(&p, e.to_string()));
+                    outcome.errors.push(error_at(fs, &p, e.to_string()));
                     ok = false;
                 }
                 Ok(()) => {}
@@ -102,9 +96,9 @@ fn remove_tree(
             folders.push(p);
             continue;
         }
-        progress.set_current(&p);
+        progress.set_current(&shown(fs, &p));
         if let Err(e) = fs.remove(&p, kind) {
-            outcome.errors.push(OpError::at(&p, e.to_string()));
+            outcome.errors.push(error_at(fs, &p, e.to_string()));
             ok = false;
         }
         progress.add_items(1);
@@ -114,7 +108,7 @@ fn remove_tree(
         if let Err(e) = fs.remove(dir, EntryKind::Dir) {
             // A folder that still has failed children: its error was reported already.
             if ok {
-                outcome.errors.push(OpError::at(dir, e.to_string()));
+                outcome.errors.push(error_at(fs, dir, e.to_string()));
             }
             ok = false;
         }

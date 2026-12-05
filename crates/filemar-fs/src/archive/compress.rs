@@ -10,8 +10,8 @@ use super::meter::Meter;
 use super::source::{Shortfall, Source};
 use super::walk::{Item, Skipped, Walk};
 use crate::control::Control;
-use crate::path::ArchiveFormat;
 use crate::path::NameShape;
+use crate::path::{ArchiveFormat, LocalPath};
 use crate::time::Timestamp;
 use crate::transfer::totals;
 use crate::transfer::{OpError, OpOutcome, Phase, Progress};
@@ -64,7 +64,8 @@ pub(crate) fn compress(
         return Err(io::Error::new(io::ErrorKind::Unsupported, filemar_i18n::t("archive.7z_archives_cannot_created")));
     }
     let (bytes, items) =
-        sources.iter().map(|s| totals(s, control).0).fold((0, 0), |a, t| (a.0 + t.bytes, a.1 + t.items));
+        // An archive is only made of items of a local folder.
+        sources.iter().map(|s| totals(&LocalPath::from_system(s.clone()), control).0).fold((0, 0), |a, t| (a.0 + t.bytes, a.1 + t.items));
     progress.set_totals(bytes, items);
     progress.set_phase(Phase::Running);
     let file = File::options().write(true).create_new(true).open(target)?;

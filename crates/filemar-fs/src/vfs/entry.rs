@@ -73,6 +73,15 @@ impl Entry {
         }
     }
 
+    /// The bytes a copy of the item moves: a file's length; none for a folder, and none for a link on this computer
+    /// (copied as a link); a link on a server is copied as its target, whose length the server reports for it.
+    pub fn bytes(&self) -> u64 {
+        match (self.kind(), &self.0) {
+            (EntryKind::Dir, _) | (EntryKind::Link, Repr::Local(_)) => 0,
+            (EntryKind::File | EntryKind::Special, _) | (EntryKind::Link, Repr::Remote(_)) => self.size(),
+        }
+    }
+
     /// Last modified.
     pub fn modified(&self) -> Option<Timestamp> {
         match &self.0 {

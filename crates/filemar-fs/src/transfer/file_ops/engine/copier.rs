@@ -4,60 +4,72 @@
 //! removed from the source afterwards.
 
 use super::cx::Cx;
-use crate::control::{Cancelled, Control};
-use crate::transfer::file_ops::op::{OpError, OpOutcome, TransferMode};
+use super::paths::{dest_in, error_at, folder_of, shown};
+use super::route::{DstPath, Route, SrcPath};
+use crate::control::Cancelled;
+use crate::transfer::file_ops::op::{OpOutcome, TransferMode};
 use crate::transfer::file_ops::scan::is_link;
-use crate::vfs::{Entry, EntryKind, LocalFs};
-use crate::vfs::{temp_name, temp_sibling};
+use crate::vfs::{Entry, EntryKind, LocalFs, Vfs, VfsPath, VfsWriter, temp_name};
 use filemar_i18n::t;
 use std::ffi::OsStr;
 use std::fs::Metadata;
-use std::io::{self, Read, Write};
-use std::path::{Path, PathBuf};
+use std::io::{self, Read};
+use std::path::Path;
 
 /// Bytes per read and write of a streamed copy.
 const CHUNK: usize = 256 * 1024;
 
-#[derive(Default)]
-pub(super) struct Copier {
-    /// What a move by copying copied of the current item (files before their folders): all that may be removed from
-    /// the source afterwards, so items that appeared in the source meanwhile stay.
-    copied: Vec<PathBuf>,
-    /// What each of `copied` is, for a source on a server (this computer looks at each item when it removes it).
-    copied_kinds: Vec<EntryKind>,
+/// An item a move copied, and what it was then.
+pub(super) struct Copied<P> {
+    pub(super) path: P,
+    pub(super) kind: EntryKind,
 }
 
-impl Copier {
+pub(super) struct Copier<R: Route> {
+    route: R,
+    /// What a move by copying copied of the current item (files before their folders): all that may be removed from
+    /// the source afterwards, so items that appeared in the source meanwhile stay.
+    copied: Vec<Copied<SrcPath<R>>>,
+}
+
+impl<R: Route> Copier<R> {
+    pub(super) fn new(route: R) -> Self {
+        Copier { route, copied: Vec::new() }
+    }
+
     /// Copies `src` over the existing `dest` (`old`): to a temporary name next to it, which then takes its place.
     /// Until then – an error, a cancelled copy – `dest` is untouched.
     pub(super) fn replace(
         &mut self,
         cx: Cx<'_>,
         outcome: &mut OpOutcome,
-        src: &Path,
-        dest: &Path,
+        src: &SrcPath<R>,
+        dest: &DstPath<R>,
         meta: &Entry,
         old: &Entry,
     ) -> bool {
-        let dst = cx.pair.dst;
-        let temp = match dst.local() {
-            Some(_) => temp_sibling(dest),
-            None => dst.join(dst.parent(dest).unwrap_or(dest), OsStr::new(&temp_name())),
+        let route = self.route;
+        let dst = route.dst();
+        let temp = match folder_of(dest).and_then(|folder| folder.child(OsStr::new(&temp_name()))) {
+            Ok(temp) => temp,
+            Err(e) => {
+                outcome.errors.push(error_at(dst, dest, e.to_string()));
+                return false;
+            }
         };
         if !self.copy_one(cx, outcome, src, &temp, meta) {
             return false;
         }
-        if let (Some(local), Some(old)) = (dst.local(), old.std()) {
-            local.files().unlock(dest, old);
-        }
+        dst.unlock(dest, old);
         let Err(e) = dst.replace(&temp, dest) else { return true };
-        if dst.local().is_some() || matches!(dst.stat(dest), Ok(Some(_))) {
-            let _ = dst.remove(&temp, EntryKind::Link); // a file or a link
-            outcome.errors.push(OpError::at(dest, e.to_string()));
+        if matches!(dst.stat(dest), Ok(Some(_))) {
+            // The temporary copy is what `src` is: a file, or on this computer a link.
+            let _ = dst.remove(&temp, meta.kind());
+            outcome.errors.push(error_at(dst, dest, e.to_string()));
         } else {
             // The old file is gone: the new content under its temporary name is now the only copy, so it stays,
             // named in the error.
-            outcome.errors.push(OpError::at(dest, format!("{e} ({})", temp.display())));
+            outcome.errors.push(error_at(dst, dest, format!("{e} ({})", shown(dst, &temp).display())));
         }
         false
     }
@@ -68,15 +80,11 @@ impl Copier {
         &mut self,
         cx: Cx<'_>,
         outcome: &mut OpOutcome,
-        src: &Path,
-        dest: &Path,
+        src: &SrcPath<R>,
+        dest: &DstPath<R>,
         meta: &Entry,
     ) -> bool {
-        let result = match (cx.pair.local(), meta.std()) {
-            (Some(local), Some(std)) => copy_local(cx, local, src, dest, std),
-            _ => copy_across(cx, src, dest, meta),
-        };
-        match result {
+        match self.route.copy_item(cx, src, dest, meta) {
             Ok(()) => {
                 cx.progress.add_items(1);
                 self.note(cx, src, meta.kind());
@@ -84,7 +92,7 @@ impl Copier {
             }
             Err(e) if Cancelled::is(&e) => false,
             Err(e) => {
-                outcome.errors.push(OpError::at(src, e.to_string()));
+                outcome.errors.push(error_at(self.route.src(), src, e.to_string()));
                 false
             }
         }
@@ -95,89 +103,72 @@ impl Copier {
         &mut self,
         cx: Cx<'_>,
         outcome: &mut OpOutcome,
-        src: &Path,
-        dest: &Path,
+        src: &SrcPath<R>,
+        dest: &DstPath<R>,
         meta: &Entry,
     ) -> bool {
         if cx.control.is_cancelled() {
             return false;
         }
-        cx.progress.set_current(src);
+        let route = self.route;
+        let src_fs = route.src();
+        cx.progress.set_current(&shown(src_fs, src));
         if !meta.is_dir() {
             return self.copy_one(cx, outcome, src, dest, meta);
         }
-        let made = match cx.pair.local() {
-            Some(local) => local.files().create_folder(dest),
-            None => cx.pair.dst.make_dir(dest),
-        };
-        if let Err(e) = made {
-            outcome.errors.push(OpError::at(dest, e.to_string()));
+        if let Err(e) = route.make_folder(dest) {
+            outcome.errors.push(error_at(route.dst(), dest, e.to_string()));
             return false;
         }
         cx.progress.add_items(1);
-        let (src_fs, dst_fs, control) = (cx.pair.src, cx.pair.dst, cx.control);
-        // On this computer a cancel stops each remaining item at its start (above), not the listing, so an item
-        // that cannot be read is still reported.
-        let list_control = if cx.pair.local().is_some() { Control::never() } else { control };
         let mut all = true;
         let listed = src_fs.list(
             src,
             &mut |path, entry| {
-                all &= match entry {
-                    Ok(m) => {
-                        let dest = dst_fs.join(dest, path.file_name().unwrap_or_default());
-                        self.copy_tree(cx, outcome, path, &dest, &m)
-                    }
+                all &= match entry.and_then(|m| Ok((dest_in(path, dest)?, m))) {
+                    Ok((dest, m)) => self.copy_tree(cx, outcome, path, &dest, &m),
                     Err(e) => {
-                        outcome.errors.push(OpError::at(path, e.to_string()));
+                        outcome.errors.push(error_at(src_fs, path, e.to_string()));
                         false
                     }
                 };
             },
-            list_control,
+            route.listing_control(cx.control),
         );
         if let Err(e) = listed {
             if !Cancelled::is(&e) {
-                outcome.errors.push(OpError::at(src, e.to_string()));
+                outcome.errors.push(error_at(src_fs, src, e.to_string()));
             }
             all = false;
         }
-        all &= !control.is_cancelled();
-        if let (Some(local), Some(std)) = (cx.pair.local(), meta.std()) {
-            local.files().finish_folder(src, dest, std);
-        }
+        all &= !cx.control.is_cancelled();
+        route.finish_folder(src, dest, meta);
         self.note(cx, src, EntryKind::Dir);
         all
     }
 
     /// Notes `src` (`kind`) as copied by a move, for the source's removal ([`Copier::take`]).
-    fn note(&mut self, cx: Cx<'_>, src: &Path, kind: EntryKind) {
+    fn note(&mut self, cx: Cx<'_>, src: &SrcPath<R>, kind: EntryKind) {
         match cx.mode {
             TransferMode::Copy => {}
-            TransferMode::Move => {
-                self.copied.push(src.to_path_buf());
-                if cx.pair.src.local().is_none() {
-                    self.copied_kinds.push(kind);
-                }
-            }
+            TransferMode::Move => self.copied.push(Copied { path: src.clone(), kind }),
         }
     }
 
     /// Forgets what was copied (a new item starts).
     pub(super) fn clear(&mut self) {
         self.copied.clear();
-        self.copied_kinds.clear();
     }
 
-    /// What a move copied of the current item, and (server sources) what each one is; the record starts empty.
-    pub(super) fn take(&mut self) -> (Vec<PathBuf>, Vec<EntryKind>) {
-        (std::mem::take(&mut self.copied), std::mem::take(&mut self.copied_kinds))
+    /// What a move copied of the current item; the record starts empty.
+    pub(super) fn take(&mut self) -> Vec<Copied<SrcPath<R>>> {
+        std::mem::take(&mut self.copied)
     }
 }
 
 /// One item on this computer through the platform's copy: a link as a link, a file with what the file system
 /// keeps with it.
-fn copy_local(cx: Cx<'_>, local: &LocalFs, src: &Path, dest: &Path, meta: &Metadata) -> io::Result<()> {
+pub(super) fn copy_local(cx: Cx<'_>, local: &LocalFs, src: &Path, dest: &Path, meta: &Metadata) -> io::Result<()> {
     let files = local.files();
     if is_link(meta) {
         files.copy_link(src, dest, meta).map_err(|e| match e.kind() {
@@ -196,11 +187,18 @@ fn copy_local(cx: Cx<'_>, local: &LocalFs, src: &Path, dest: &Path, meta: &Metad
     }
 }
 
-/// One item to another file system: a link's target streamed (a link to a folder is left out: it could lead
+/// One item from `src_fs` to `dst_fs` as a stream: a link's target (a link to a folder is left out: it could lead
 /// in circles).
-fn copy_across(cx: Cx<'_>, src: &Path, dest: &Path, meta: &Entry) -> io::Result<()> {
+pub(super) fn copy_streamed<S: Vfs, D: Vfs>(
+    cx: Cx<'_>,
+    src_fs: &S,
+    dst_fs: &D,
+    src: &S::Path,
+    dest: &D::Path,
+    meta: &Entry,
+) -> io::Result<()> {
     match meta.kind() {
-        EntryKind::Link if cx.pair.src.link_to_dir(src, meta) => {
+        EntryKind::Link if src_fs.link_to_dir(src, meta) => {
             cx.progress.add_items(1);
             Err(io::Error::other(t("remote.folder_link_skipped")))
         }
@@ -208,20 +206,31 @@ fn copy_across(cx: Cx<'_>, src: &Path, dest: &Path, meta: &Entry) -> io::Result<
             cx.progress.add_items(1);
             Err(io::Error::other(t("ops.special_file_pipe_socket")))
         }
-        _ => stream(cx, src, dest, meta),
+        EntryKind::File | EntryKind::Link | EntryKind::Dir => {
+            let mut input = src_fs.open_read(src)?;
+            let mut output = dst_fs.create(dest)?;
+            match stream(cx, &mut *input, &mut *output) {
+                Ok(()) => output.finish()?,
+                Err(e) => {
+                    output.abort();
+                    return Err(e);
+                }
+            }
+            if let Some(modified) = meta.modified() {
+                dst_fs.set_modified(dest, modified);
+            }
+            Ok(())
+        }
     }
 }
 
-/// The content of `src` into the new file `dest` with its modification time, with progress, pause and cancel;
-/// nothing stays at `dest` after an error.
-fn stream(cx: Cx<'_>, src: &Path, dest: &Path, meta: &Entry) -> io::Result<()> {
-    let mut input = cx.pair.src.open_read(src)?;
-    let mut output = cx.pair.dst.create(dest)?;
+/// The content of `input` into `output`, with progress, pause and cancel.
+fn stream(cx: Cx<'_>, input: &mut (dyn Read + Send), output: &mut dyn VfsWriter) -> io::Result<()> {
     let mut buf = vec![0u8; CHUNK];
     loop {
         cx.control.checkpoint()?;
         let n = match input.read(&mut buf) {
-            Ok(0) => break,
+            Ok(0) => return Ok(()),
             Ok(n) => n,
             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
             Err(e) => return Err(e),
@@ -229,9 +238,4 @@ fn stream(cx: Cx<'_>, src: &Path, dest: &Path, meta: &Entry) -> io::Result<()> {
         output.write_all(&buf[..n])?;
         cx.progress.add_bytes(n as u64);
     }
-    output.finish()?;
-    if let Some(modified) = meta.modified() {
-        cx.pair.dst.set_modified(dest, modified);
-    }
-    Ok(())
 }

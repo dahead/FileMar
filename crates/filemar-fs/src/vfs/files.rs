@@ -10,8 +10,15 @@ use std::fs::{self, Metadata};
 use std::io;
 use std::path::Path;
 
-/// Volume and file number: equal for two paths that lead to one file (hard links, through links, other spelling).
-pub type FileIdentity = (u64, u128);
+/// What a path leads to, as its volume tells files apart: equal for two paths that lead to one file (hard links,
+/// through links, another spelling).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct FileIdentity {
+    /// The volume (Linux: the device number; Windows: the volume serial).
+    pub volume: u64,
+    /// The file on its volume (Linux: the inode; Windows: the file id).
+    pub file: u128,
+}
 
 pub trait Files: Send + Sync {
     /// The identity of what `path` leads to (links are followed); `None` when it is missing or unknown.

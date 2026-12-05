@@ -1,21 +1,18 @@
-//! One file system interface for copying, moving and deleting: this computer ([`LocalFs`]) and a server
-//! ([`RemoteVfs`](crate::server::RemoteVfs)). Paths are `&Path` in filemar's own text form, read by the file
-//! system they belong to: a local path byte for byte, a server path as `sftp://user@host:port/a/b`; the transfer
-//! engine picks the file system of a path. Links are never followed, except where a method says so.
+//! One file system interface for copying, moving and deleting ([`Vfs`]): this computer ([`LocalFs`], paths are
+//! [`LocalPath`](crate::path::LocalPath)s) and a server ([`RemoteVfs`](crate::server::RemoteVfs), paths are
+//! [`ServerPath`](crate::path::ServerPath)s). Each file system has its own path type, so a path of one never reaches
+//! another; the transfer engine pairs the file systems of a source and its target. Links are never followed, except
+//! where a method says so.
 
 mod copy;
 mod entry;
 mod files;
 mod local;
+mod port;
 
 pub use copy::{Tick, copy_data};
 pub(crate) use copy::{remove_entry, temp_name, temp_sibling};
 pub use entry::{Entry, EntryKind};
 pub use files::{FileIdentity, Files};
 pub use local::LocalFs;
-pub use local::{Vfs, VfsWriter};
-
-/// Both are one file system (one instance per file system and operation).
-pub fn same_fs(a: &dyn Vfs, b: &dyn Vfs) -> bool {
-    std::ptr::addr_eq(a as *const dyn Vfs, b as *const dyn Vfs)
-}
+pub use port::{FolderReads, Vfs, VfsPath, VfsWriter};
