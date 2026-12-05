@@ -20,7 +20,6 @@ use crate::tabs::{list_menu, paint};
 use crate::widgets::Tooltip;
 use crate::widgets::menu::MenuEntry;
 use crate::window_list::Windows;
-use filemar_fs::path::Place;
 use filemar_ui_base::anim;
 use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::place_label::PlaceLabel as _;
@@ -279,10 +278,10 @@ fn tab_element(
 ) -> AnyElement {
     let (height, p) = (look.height, look.p);
     let folder = paint::folder_color(&tabs.strip().tabs()[i], SettingsStore::read(cx));
-    let path = tabs.strip().tabs()[i].place().to_path();
+    let place = tabs.strip().tabs()[i].place();
     let icon = match tabs.strip().tabs()[i].glyph().is_some() {
         true => None,
-        false => super::sidebar::cached_path_icon(&path, folder, m::ICON_SMALL, window, cx).1,
+        false => super::sidebar::cached_shown_icon(place, folder, m::ICON_SMALL, window, cx).1,
     };
     let tab = &tabs.strip().tabs()[i];
     let id = tab.id();
@@ -395,7 +394,7 @@ fn tab_element(
                 root.with_part(workspace::at, window, cx, |w, wcx| spring_over(w, id, inside, wcx));
             },
         ));
-    let folder = tab.drop_folder().map(Place::to_path);
+    let folder = tab.drop_folder().cloned();
     crate::drop::target(el, folder, filemar_ui_base::theme::mix(p.window, p.accent, 0.25)).into_any_element()
 }
 

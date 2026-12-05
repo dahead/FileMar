@@ -10,6 +10,7 @@ use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::network::NetworkMonitor;
 use crate::sidebar::SideAction;
+use filemar_fs::path::Place;
 
 impl NavPane {
     /// Carries out an action of the pane (a row's click, its menu); connecting and the sync pairs go to the item
@@ -23,23 +24,16 @@ impl NavPane {
         match action {
             SideAction::ForgetServer(address) => settings(wcx.cx, &|s| s.tools.cloud.forget_server(&address)),
             // A location the network monitor knows to be unreachable shows a message instead of waiting for it.
-            SideAction::Go(path) if NetworkMonitor::get(wcx.cx).unreachable(&path) => {
-                let name = path.to_string_lossy().into_owned();
+            SideAction::Go(Place::Folder(path)) if NetworkMonitor::get(wcx.cx).unreachable(&path) => {
+                let name = path.display().to_string();
                 wcx.request(WindowRequest::Message(filemar_i18n::tf!("nav.not_reachable_right_now", name), true));
                 NetworkMonitor::get(wcx.cx).check_now();
             }
-            // The rows keep their places as paths: read here, once.
-            SideAction::Go(path) => {
-                if let Some(place) = crate::archive::place_of(&path) {
-                    wcx.later(workspace::at, move |w, wcx| w.go(place, wcx));
-                }
+            SideAction::Go(place) => {
+                wcx.later(workspace::at, move |w, wcx| w.go(place, wcx));
                 wcx.request(WindowRequest::FocusList);
             }
-            SideAction::GoNewTab(path) => {
-                if let Some(place) = crate::archive::place_of(&path) {
-                    wcx.later(workspace::at, move |w, wcx| w.open_in_new_tab(place, wcx));
-                }
-            }
+            SideAction::GoNewTab(place) => wcx.later(workspace::at, move |w, wcx| w.open_in_new_tab(place, wcx)),
             // Among the sections the pane shows (empty ones are not there).
             SideAction::MoveSection(section, step) => {
                 let present: Vec<_> =
@@ -59,22 +53,22 @@ impl NavPane {
             // Opened like a double click in a list (on a worker; errors in the status bar).
             SideAction::OpenFile(path) => {
                 if let Some(list) = wcx.read.active_list() {
-                    list.read(wcx.cx).open_files(vec![path]);
+                    list.read(wcx.cx).open_files(vec![path.into_path_buf()]);
                 }
             }
             SideAction::ShowInFolder(path) => {
-                if let (Some(folder), Some(name)) = (path.parent().and_then(crate::archive::place_of), path.file_name())
-                {
-                    wcx.later(workspace::at, move |w, wcx| w.go(folder, wcx));
+                if let (Some(folder), Some(name)) = (path.parent(), path.file_name()) {
                     let names = vec![name.to_os_string()];
+                    wcx.later(workspace::at, move |w, wcx| w.go(Place::from(folder), wcx));
                     wcx.later(workspace::at, move |w, wcx| w.select_names(names, wcx));
                     wcx.request(WindowRequest::FocusList);
                 }
             }
             // On a worker, then the monitor checks again; an error goes to the status bar.
-            SideAction::Reconnect(path, source) => NetworkMonitor::get(wcx.cx).reconnect(path, source),
-            SideAction::Disconnect(path) if crate::remote_files::disconnect(&path) => {}
-            SideAction::Disconnect(path) => NetworkMonitor::get(wcx.cx).disconnect(path),
+            SideAction::Reconnect(path, source) => NetworkMonitor::get(wcx.cx).reconnect(path.into_path_buf(), source),
+            SideAction::Disconnect(Place::Remote(at)) => filemar_remote::hub().disconnect(&at.server),
+            SideAction::Disconnect(Place::Folder(path)) => NetworkMonitor::get(wcx.cx).disconnect(path.into_path_buf()),
+            SideAction::Disconnect(_) => {}
             SideAction::HideCloud(id) => settings(wcx.cx, &|s| s.tools.cloud.set_account_hidden(&id, true)),
             SideAction::RefreshCloud => NetworkMonitor::get(wcx.cx).refresh_cloud(),
             // A volume that is not mounted is mounted, then shown.

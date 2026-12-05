@@ -458,22 +458,15 @@ fn folder_color_menu(id: TabId, send: &Send, cx: &App) -> MenuEntry {
 }
 
 /// "Tabs ▸" of a folder's context menu: `entries` (the menu's own "Open in new tab", "Open in new tab group"), then
-/// "Open in tab group ▸" with every group of the window, in bar order, that opens `paths` in it.
-pub(crate) fn folder_tabs_menu(
-    tabs: &Tabs,
-    paths: &[std::path::PathBuf],
-    mut entries: Vec<MenuEntry>,
-    send: &Send,
-) -> MenuEntry {
-    // The folders come as paths from the list: their places are read here, once.
-    let places: Vec<Place> = paths.iter().filter_map(|p| crate::archive::place_of(p)).collect();
+/// "Open in tab group ▸" with every group of the window, in bar order, that opens `places` in it.
+pub(crate) fn folder_tabs_menu(tabs: &Tabs, places: Vec<Place>, mut entries: Vec<MenuEntry>, send: &Send) -> MenuEntry {
     let groups: Vec<MenuEntry> = (tabs.places().group_order().iter().filter_map(|id| tabs.strip().groups().get(id)))
         .map(|g| {
             let cmd = TabCmd::OpenInGroup(places.clone(), GroupTarget::Existing(g.id));
             let send = send.clone();
             MenuEntry::item(group_label(g.name.as_ref()), move |window, cx| send(cmd.clone(), window, cx))
                 .dot(g.color.to_rgba())
-                .enabled(!paths.is_empty())
+                .enabled(!places.is_empty())
         })
         .collect();
     if !groups.is_empty() {

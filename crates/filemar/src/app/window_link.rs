@@ -142,8 +142,7 @@ impl CommandTarget for WindowLink {
             }
             // The selected folders each in a new window, else the shown folder.
             Cmd::OpenInNewWindow => {
-                let mut folders: Vec<Place> =
-                    wcx.read.target_folders(wcx.cx).iter().filter_map(|f| crate::archive::place_of(f)).collect();
+                let mut folders: Vec<Place> = wcx.read.target_folders(wcx.cx);
                 if folders.is_empty() && wcx.read.pane_row().is_none() {
                     folders.push(wcx.read.tabs().strip().active_tab().place().clone());
                 }

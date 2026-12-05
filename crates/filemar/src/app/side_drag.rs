@@ -10,7 +10,6 @@ use crate::sidebar::{Entry, Row, Section, Sidebar};
 use crate::widgets::drag::DragLabel;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::navigation::move_entry;
-use filemar_fs::listing::ItemKind;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::theme::Palette;
@@ -52,8 +51,7 @@ pub(super) fn reorder_index(row: &Row, cx: &App) -> Option<usize> {
     let settings = SettingsStore::read(cx);
     match row.section {
         Section::Favorites => {
-            let kind = if row.file { ItemKind::File } else { ItemKind::Folder };
-            let target = crate::archive::favorite_target(&row.path, kind)?;
+            let target = row.favorite()?;
             settings.navigation.favorites.position(&target, filemar_platform::current().path_case())
         }
         Section::Tags if row.tag.is_some() => settings.list.tags.as_deref()?.iter().position(|d| d.name == *row.name),

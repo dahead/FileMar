@@ -159,8 +159,8 @@ pub(super) fn ghost(tabs: &Tabs, p: &'static Palette, window: &Window, cx: &App)
                 let px = (m::ICON_SMALL * scale).round() as u32;
                 // The icon the tab shows in the bar (a drive's, Documents'), already in the cache.
                 let color = paint::folder_color(tab, settings);
+                let place = super::sidebar::place_icon(tab.place(), color, cx);
                 let path = tab.place().to_path();
-                let place = super::sidebar::path_place(&path, color, cx);
                 let icon = cx
                     .try_global::<crate::icons::Icons>()
                     .and_then(|icons| icons.ready_path_icon(place, &path, color, px));

@@ -8,6 +8,7 @@ use super::file_ops::Transfers;
 use super::part::WinCx;
 use crate::list::{ListPane, ShownList};
 use crate::ops::{self, clip::CutMark};
+use crate::sidebar::Row;
 use filemar_core::session::WindowId;
 use filemar_fs::transfer::OpKind;
 use filemar_i18n::t;
@@ -65,7 +66,7 @@ impl Transfers {
     /// Paste (into the shown folder, or the pane's folder Paste acts on) and Paste into folder (the selected folder,
     /// or the pane's).
     pub(super) fn paste_command(&mut self, into_folder: bool, wcx: &mut WinCx<'_, '_>) {
-        let row = wcx.read.pane_row().map(|row| row.path.clone());
+        let row = wcx.read.pane_row().and_then(Row::command_path);
         if !into_folder {
             return self.paste(row, wcx);
         }

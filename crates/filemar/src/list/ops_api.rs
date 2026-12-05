@@ -77,7 +77,8 @@ impl FileList {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let folder = self.drop_target(views, pos, d.paths(), cx);
+        // The views hand out the folder as a path until they hand out places.
+        let folder = self.drop_target(views, pos, d.paths(), cx).and_then(|f| crate::archive::place_of(&f));
         if let Some(folder) = &folder {
             crate::drop::hover_folder(d, folder, window, cx);
         }
@@ -85,7 +86,7 @@ impl FileList {
     }
 
     /// Something was dropped on the list: the folder it goes to, if there is one; the drag's marks go.
-    pub(in crate::list) fn take_drop(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) -> Option<PathBuf> {
+    pub(in crate::list) fn take_drop(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) -> Option<Place> {
         let folder = self.interaction.take_drop_folder();
         self.drag_left(views, cx);
         folder

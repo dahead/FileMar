@@ -297,8 +297,7 @@ impl CommandTarget for Workspace {
             Cmd::ListAllTabs => self.tab_list(wcx),
             Cmd::TabSessions => self.open_tab_sessions(wcx),
             Cmd::OpenInNewTabGroup => {
-                let folders = super::items::target_folders(wcx.read.pane_row(), self.active_pane(), wcx.cx);
-                let places = folders.iter().filter_map(|f| crate::archive::place_of(f)).collect();
+                let places = super::items::target_folders(wcx.read.pane_row(), self.active_pane(), wcx.cx);
                 self.tab_cmd(TabCmd::OpenInGroup(places, crate::tabs::GroupTarget::New), wcx);
             }
             Cmd::FocusOtherHalf => {

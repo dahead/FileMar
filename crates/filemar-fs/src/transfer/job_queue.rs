@@ -15,7 +15,7 @@
 use crate::control::{Cancelled, Control};
 use crate::path::LocalPath;
 use crate::path::Server;
-use crate::path::{PathCase, PathKey};
+use crate::path::{MountPoints, PathKey};
 use crate::server::RemotePath;
 use crate::transfer::file_ops::scan::{Totals, add_totals};
 use std::path::{Component, Path, PathBuf};
@@ -101,24 +101,24 @@ pub enum DriveKey {
     Volume(PathKey),
 }
 
-/// The drive `path` is on: the server for a server path, the longest of `mounts` (mount points of drives and
-/// network locations) the path is under, else its root. `case` decides how mount points compare.
-pub fn drive_key(path: &Path, mounts: &[PathBuf], case: PathCase) -> DriveKey {
+/// The drive `path` is on: the server for a server path, the volume of `mounts` (mount points of drives and
+/// network locations) the path lies on, else its root.
+pub fn drive_key(path: &Path, mounts: &MountPoints) -> DriveKey {
     if let Some(remote) = RemotePath::parse(path) {
         return DriveKey::Server(remote.server);
     }
-    let longest = mounts.iter().filter(|m| case.is_under(path, m)).max_by_key(|m| m.as_os_str().len());
-    DriveKey::Volume(match longest {
+    let case = mounts.case();
+    DriveKey::Volume(match mounts.volume_of(path) {
         Some(mount) => case.path_key(mount),
         None => case.path_key(&root_of(path)),
     })
 }
 
 /// The drives of `paths`, each once, in the order first met.
-pub fn drives<'a>(paths: impl IntoIterator<Item = &'a Path>, mounts: &[PathBuf], case: PathCase) -> Vec<DriveKey> {
+pub fn drives<'a>(paths: impl IntoIterator<Item = &'a Path>, mounts: &MountPoints) -> Vec<DriveKey> {
     let mut found: Vec<DriveKey> = Vec::new();
     for path in paths {
-        let key = drive_key(path, mounts, case);
+        let key = drive_key(path, mounts);
         if !found.contains(&key) {
             found.push(key);
         }

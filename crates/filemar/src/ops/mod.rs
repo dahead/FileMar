@@ -120,6 +120,6 @@ pub(crate) fn start_transfer(
 
 /// Starts `spec` on the undo stack of window `origin`; `conflict` answers its conflicts.
 pub(crate) fn start_job(spec: JobSpec, conflict: ConflictPolicy, origin: &WindowId, cx: &mut App) {
-    let mounts = crate::app_state::discovery::current_volumes(cx);
+    let mounts = crate::app_state::discovery::current_mounts(cx);
     cx.update_global::<Operations, _>(|ops, _| ops.start(spec, conflict, origin, &mounts));
 }

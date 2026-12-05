@@ -4,17 +4,21 @@
 //! folders gets a row of its own when its folders share a parent folder (that row opens it), else its folders stand
 //! side by side. The account is in each row's tooltip.
 
-use super::row::{CloudTag, PairState, Row, Sources, plain_row};
+use super::row::{CloudTag, PairState, Row, RowAction, RowTarget, Sources, plain_row};
 use filemar_core::cloud::{CloudId, CloudProvider};
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::settings::Settings;
-use std::path::{Path, PathBuf};
+use filemar_fs::path::{LocalPath, Place};
+use std::path::Path;
 
-/// One row per rsync pair (local folder missing: dimmed).
+/// One row per rsync pair (local folder missing: dimmed; not entered yet: a click edits the pair).
 pub(super) fn pair_rows(settings: &Settings, sources: &Sources) -> Vec<Row> {
     let missing = &sources.net.missing_folders;
     let row = |pair: &filemar_core::cloud::SyncPair| {
-        let path = pair.local.as_ref().map(|p| p.to_path_buf()).unwrap_or_default();
+        let target = match &pair.local {
+            Some(local) => RowTarget::Place(Place::Folder(local.clone())),
+            None => RowTarget::Action(RowAction::EditPair(pair.id)),
+        };
         let (from, to) = pair.route();
         let state = PairState {
             id: pair.id,
@@ -22,9 +26,9 @@ pub(super) fn pair_rows(settings: &Settings, sources: &Sources) -> Vec<Row> {
             last: sources.runs.get(&pair.id).cloned(),
             sides: format!("{from} → {to}"),
         };
-        let mut row = plain_row(Section::Cloud, pair.title().into(), path);
-        row.state.dim = missing.contains(&row.path);
-        row.place = Some(filemar_platform::PlaceIcon::Cloud(CloudProvider::Rsync));
+        let mut row = plain_row(Section::Cloud, pair.title().into(), target);
+        row.state.dim = pair.local.as_ref().is_some_and(|local| missing.iter().any(|m| m == local.as_path()));
+        row.icon = Some(filemar_platform::PlaceIcon::Cloud(CloudProvider::Rsync));
         row.cloud = Some(Box::new(CloudTag {
             provider: CloudProvider::Rsync,
             id: CloudId::Rsync(pair.id),
@@ -83,15 +87,17 @@ fn group_accounts(blocks: Vec<Vec<Row>>, home: Option<&Path>) -> Vec<Vec<Row>> {
                 members.push(j);
             }
         }
-        let parent = common_parent(members.iter().map(|&j| blocks[j][0].path.as_path()));
-        let usable = parent.as_deref().is_some_and(|p| p.parent().is_some() && home != Some(p));
-        if members.len() < 2 || !usable {
+        let folders: Option<Vec<&LocalPath>> = members.iter().map(|&j| blocks[j][0].local_folder()).collect();
+        let parent = folders.and_then(|folders| common_parent(folders.into_iter()));
+        let parent = parent.filter(|p| p.parent().is_some() && home != Some(p.as_path()));
+        let (Some(parent), true) = (parent, members.len() >= 2) else {
             out.push(blocks[i].clone());
             continue;
-        }
+        };
         let first = &blocks[i][0];
         let account = first.cloud.as_ref().and_then(|c| c.account.clone()).unwrap_or_default();
-        let head = Row { name: account.into(), path: parent.unwrap_or_default(), indent: 0, ..first.clone() };
+        let target = RowTarget::Place(Place::Folder(parent));
+        let head = Row { name: account.into(), target, indent: 0, ..first.clone() };
         let mut block = vec![head];
         let mut children: Vec<Row> = members
             .iter()
@@ -108,11 +114,11 @@ fn group_accounts(blocks: Vec<Vec<Row>>, home: Option<&Path>) -> Vec<Vec<Row>> {
 }
 
 /// The deepest folder holding all `paths` (none of them itself).
-fn common_parent<'a>(mut paths: impl Iterator<Item = &'a Path>) -> Option<PathBuf> {
-    let mut common = paths.next()?.parent()?.to_path_buf();
+fn common_parent<'a>(mut paths: impl Iterator<Item = &'a LocalPath>) -> Option<LocalPath> {
+    let mut common = paths.next()?.folder()?;
     for path in paths {
-        while !path.starts_with(&common) || path == common {
-            common = common.parent()?.to_path_buf();
+        while !path.starts_with(&common) || *path == common {
+            common = common.folder()?;
         }
     }
     Some(common)

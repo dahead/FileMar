@@ -98,7 +98,7 @@ impl<'a> WinRead<'a> {
     }
 
     /// The folders that open in new tabs or windows: the row's folder, or the list's target folders.
-    pub(super) fn target_folders(&self, cx: &App) -> Vec<PathBuf> {
+    pub(super) fn target_folders(&self, cx: &App) -> Vec<filemar_fs::path::Place> {
         super::items::target_folders(self.pane, self.active_pane(), cx)
     }
 

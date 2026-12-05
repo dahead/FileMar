@@ -10,7 +10,8 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::shelf_view::{Mode, ShelfView, ShelfWindow};
 use crate::toolbar::{self, Glyph, Item};
-use filemar_fs::transfer::OpKind;
+use filemar_fs::path::Place;
+use filemar_fs::transfer::TransferMode;
 use filemar_i18n::t;
 use filemar_i18n::tn;
 use filemar_ui_base::anim::Anim;
@@ -21,7 +22,7 @@ use gpui::{
     prelude::FluentBuilder as _, px,
 };
 use std::cell::Cell;
-use std::path::PathBuf;
+use std::ffi::OsString;
 use std::rc::Rc;
 
 // A child module, so the flights see the shelf's fields.
@@ -75,7 +76,7 @@ impl ShelfWindow for ShelfHost {
         }
     }
 
-    fn reveal(&self, folder: PathBuf, name: Option<String>, window: &mut Window, cx: &mut App) {
+    fn reveal(&self, folder: Place, name: Option<OsString>, window: &mut Window, cx: &mut App) {
         if let Some(root) = self.0.upgrade() {
             root.update(cx, |root, cx| {
                 root.with_part(shelf::at, window, cx, |s, wcx| s.reveal(folder, name, wcx));
@@ -83,7 +84,7 @@ impl ShelfWindow for ShelfHost {
         }
     }
 
-    fn target(&self, cx: &App) -> Option<PathBuf> {
+    fn target(&self, cx: &App) -> Option<Place> {
         self.0.upgrade().and_then(|r| ShelfPart::target(r.read(cx).win_read(), cx))
     }
 }
@@ -268,21 +269,19 @@ fn pinned(cx: &gpui::App) -> bool {
 
 impl ShelfPart {
     /// The folder the shelf's items go to: the active list's, when it takes files.
-    fn target(read: WinRead<'_>, cx: &App) -> Option<PathBuf> {
+    fn target(read: WinRead<'_>, cx: &App) -> Option<Place> {
         let tab = read.tabs().strip().active_tab();
         if tab.is_jobs() || tab.terms().shell_tab() {
             return None;
         }
         let pane = read.active_pane()?;
-        let list = pane.read(cx).shown(cx);
-        let folder = list.folder();
-        (list.place_kind().takes_items() && crate::shelf::accepts(folder)).then(|| folder.to_path_buf())
+        pane.read(cx).shown(cx).place().filter(|p| p.takes_items()).cloned()
     }
 
     /// Shows `folder` in the active tab, with the item `select` selected.
-    fn reveal(&mut self, folder: PathBuf, select: Option<String>, wcx: &mut WinCx<'_, '_>) {
-        let (Some(pane), Some(folder)) = (wcx.read.active_pane(), crate::archive::place_of(&folder)) else { return };
-        pane.update(wcx.cx, |p, cx| p.show_from_outside(folder, select.map(Into::into), cx));
+    fn reveal(&mut self, folder: Place, select: Option<OsString>, wcx: &mut WinCx<'_, '_>) {
+        let Some(pane) = wcx.read.active_pane() else { return };
+        pane.update(wcx.cx, |p, cx| p.show_from_outside(folder, select, cx));
         self.open = false;
         wcx.request(WindowRequest::FocusList);
         wcx.request(WindowRequest::Notify);
@@ -311,10 +310,10 @@ impl ShelfPart {
     }
 
     /// "Copy here" / "Move here": the shelf into the active list's folder, as one operation.
-    fn transfer(&mut self, kind: OpKind, wcx: &mut WinCx<'_, '_>) {
+    fn transfer(&mut self, mode: TransferMode, wcx: &mut WinCx<'_, '_>) {
         let Some(target) = Self::target(wcx.read, wcx.cx) else { return };
         let id = wcx.read.id().to_owned();
-        match crate::shelf::transfer(kind, target, &id, wcx.cx) {
+        match crate::shelf::transfer(mode, &target, &id, wcx.cx) {
             crate::shelf::Started::Ok => {
                 self.open = false;
                 wcx.request(WindowRequest::FocusList);
@@ -331,8 +330,8 @@ impl CommandTarget for ShelfPart {
     fn run(&mut self, cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
         match cmd {
             Cmd::AddToShelf => self.add_selection(wcx),
-            Cmd::ShelfCopyHere => self.transfer(OpKind::Copy, wcx),
-            Cmd::ShelfMoveHere => self.transfer(OpKind::Move, wcx),
+            Cmd::ShelfCopyHere => self.transfer(TransferMode::Copy, wcx),
+            Cmd::ShelfMoveHere => self.transfer(TransferMode::Move, wcx),
             Cmd::ClearShelf => crate::shelf::clear(wcx.cx),
             // Pinned, the shelf shows as a panel: Show shelf unpins it.
             Cmd::ShowShelf if pinned(wcx.cx) => toggle_pinned(wcx.cx),

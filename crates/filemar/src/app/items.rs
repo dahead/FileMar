@@ -8,12 +8,12 @@ use super::part::WinRead;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::list::{ListPane, ShownList};
-use crate::sidebar::Row;
+use crate::sidebar::{Row, RowTarget};
 use filemar_fs::listing::ItemKind;
-use filemar_fs::path::Item;
+use filemar_fs::path::{Item, ItemPath, Place};
 use filemar_view::item_targets::{TargetSource, Targets};
 use gpui::{App, Entity};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// What an item command acts on, for its rules. The list's facts are read only when a rule asks for them (most
 /// are cached per selection; the few that collect paths are asked by one command each).
@@ -41,7 +41,7 @@ impl Source<'_> {
         match self {
             Source::List(l) if l.has_view_targets() => l.targets().folder_count(),
             Source::List(l) => l.selection_summary().folders,
-            Source::Row(r) => usize::from(Self::real(r) && !r.file),
+            Source::Row(r) => usize::from(Self::real(r) && !r.is_file()),
         }
     }
 
@@ -49,7 +49,7 @@ impl Source<'_> {
     fn open_folders(&self) -> usize {
         match self {
             Source::List(_) => self.folders(),
-            Source::Row(r) => usize::from(!r.file),
+            Source::Row(r) => usize::from(r.place().is_some()),
         }
     }
 
@@ -74,7 +74,14 @@ impl Source<'_> {
     fn local(&self) -> bool {
         match self {
             Source::List(l) => l.place_kind().items_local(),
-            Source::Row(r) => !r.state.dim && crate::archive::kind_of(&r.path).items_local(),
+            Source::Row(r) => {
+                !r.state.dim
+                    && match &r.target {
+                        RowTarget::Place(place) => place.items_local(),
+                        RowTarget::File(path) => path.is_local(),
+                        RowTarget::Action(_) => false,
+                    }
+            }
         }
     }
 
@@ -82,7 +89,14 @@ impl Source<'_> {
     fn writable(&self) -> bool {
         match self {
             Source::List(l) => l.place_kind().takes_items(),
-            Source::Row(r) => !r.state.dim && crate::archive::kind_of(&r.path).takes_items(),
+            Source::Row(r) => {
+                !r.state.dim
+                    && match &r.target {
+                        RowTarget::Place(place) => place.takes_items(),
+                        RowTarget::File(_) => true,
+                        RowTarget::Action(_) => false,
+                    }
+            }
         }
     }
 
@@ -90,7 +104,7 @@ impl Source<'_> {
     fn takes_paste(&self) -> bool {
         match self {
             Source::List(l) => l.place_kind().takes_items(),
-            Source::Row(r) => !r.file && self.writable(),
+            Source::Row(r) => !r.is_file() && self.writable(),
         }
     }
 
@@ -115,8 +129,8 @@ impl Source<'_> {
                 (targets.len(), targets.items.iter().filter(|t| favorite(&t.path, t.kind)).count())
             }
             Source::Row(r) if Self::real(r) => {
-                let kind = if r.file { ItemKind::File } else { ItemKind::Folder };
-                (1, usize::from(favorite(&r.path, kind)))
+                let favorite = r.favorite().is_some_and(|t| s.navigation.favorites.contains(&t, case));
+                (1, usize::from(favorite))
             }
             Source::Row(_) => (0, 0),
         }
@@ -165,13 +179,15 @@ pub(super) fn list_item_rule(cmd: Cmd, list: ShownList<'_>, cx: &App) -> Option<
 /// selection, or what its view picked).
 pub(super) fn targets(row: Option<&Row>, list: Option<Entity<ListPane>>, cx: &App) -> Option<Targets> {
     if let Some(row) = row {
-        let kind = if row.file { ItemKind::File } else { ItemKind::Folder };
-        let items = if Source::real(row) { vec![Item::new(row.path.clone(), kind)] } else { Vec::new() };
-        let folder = if row.file {
-            row.path.parent().map_or_else(|| row.path.clone(), Path::to_path_buf)
-        } else {
-            row.path.clone()
+        // The targets name their items by path: the row's place or file is written as one here.
+        let path = row.command_path().unwrap_or_default();
+        let (folder, kind) = match &row.target {
+            RowTarget::File(file) => {
+                (file.parent().map_or_else(|| path.clone(), ItemPath::into_path_buf), ItemKind::File)
+            }
+            RowTarget::Place(_) | RowTarget::Action(_) => (path.clone(), ItemKind::Folder),
         };
+        let items = if Source::real(row) { vec![Item::new(path, kind)] } else { Vec::new() };
         return Some(Targets { items, folder, source: TargetSource::Row });
     }
     Some(list?.read(cx).shown(cx).targets())
@@ -179,11 +195,14 @@ pub(super) fn targets(row: Option<&Row>, list: Option<Entity<ListPane>>, cx: &Ap
 
 /// The folders that open in new tabs or windows: the pane's `row` when it is a folder, else the `list`'s target
 /// folders.
-pub(super) fn target_folders(row: Option<&Row>, list: Option<Entity<ListPane>>, cx: &App) -> Vec<PathBuf> {
+pub(super) fn target_folders(row: Option<&Row>, list: Option<Entity<ListPane>>, cx: &App) -> Vec<Place> {
     match row {
-        Some(row) if !row.file => vec![row.path.clone()],
-        Some(_) => Vec::new(),
-        None => list.map(|p| p.read(cx).shown(cx).selected_folder_paths()).unwrap_or_default(),
+        Some(row) => row.place().cloned().into_iter().collect(),
+        None => {
+            // The list hands out its selected folders as paths: their places are read here, once.
+            let paths = list.map(|p| p.read(cx).shown(cx).selected_folder_paths()).unwrap_or_default();
+            paths.iter().filter_map(|p| crate::archive::place_of(p)).collect()
+        }
     }
 }
 

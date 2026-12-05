@@ -2,14 +2,13 @@
 //! where it was, so the rows around it slide instead of jumping (`filemar-ui` §4). The shelf only appends items and
 //! takes items off without reordering the rest, so the shown order is the old rows, then the new items.
 
-use filemar_fs::path::Item;
-use filemar_fs::path::PathCase;
+use filemar_core::shelf::ShelfItem;
+use filemar_fs::path::{ItemPath, PathCase};
 use filemar_ui_base::anim::Anim;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 
 pub(super) struct Row {
-    pub(crate) item: Item,
+    pub(crate) item: ShelfItem,
     /// 1 = full height, 0 = gone.
     pub(crate) size: Anim,
     /// Taken off the shelf: shrinking away, then dropped.
@@ -26,16 +25,16 @@ pub(super) struct Rows {
 /// The rows of one folder: the folder and indexes into [`Rows::shown`].
 pub(super) struct Group {
     /// `None` for the roots (`/`, a drive) on the shelf.
-    pub(crate) folder: Option<PathBuf>,
+    pub(crate) folder: Option<ItemPath>,
     pub(crate) rows: Vec<usize>,
 }
 
 impl Rows {
     /// Follows the shelf's `items` at time `now`; `duration` 0 (reduced motion) jumps.
-    pub(super) fn sync(&mut self, items: &[Item], now: f64, duration: f32) {
+    pub(super) fn sync(&mut self, items: &[ShelfItem], now: f64, duration: f32) {
         let duration = if self.synced { duration } else { 0.0 };
         self.synced = true;
-        let mut wanted: HashMap<&PathBuf, &Item> = items.iter().map(|i| (&i.path, i)).collect();
+        let mut wanted: HashMap<&ItemPath, &ShelfItem> = items.iter().map(|i| (&i.path, i)).collect();
         for row in &mut self.shown {
             match wanted.remove(&row.item.path) {
                 Some(item) => {
@@ -77,15 +76,18 @@ impl Rows {
 
     /// The rows by folder, the folders in the order their first row stands.
     pub(super) fn groups(&self, case: PathCase) -> Vec<Group> {
-        let mut groups: Vec<(Option<filemar_fs::path::PathKey>, Group)> = Vec::new();
+        let mut groups: Vec<Group> = Vec::new();
+        let same = |a: Option<&ItemPath>, b: Option<&ItemPath>| match (a, b) {
+            (Some(a), Some(b)) => a.same(b, case),
+            (a, b) => a.is_none() && b.is_none(),
+        };
         for (index, row) in self.shown.iter().enumerate() {
-            let folder = row.item.path.parent().filter(|p| !p.as_os_str().is_empty());
-            let key = folder.map(|f| case.path_key(f));
-            match groups.iter_mut().find(|(k, _)| *k == key) {
-                Some((_, group)) => group.rows.push(index),
-                None => groups.push((key, Group { folder: folder.map(Path::to_path_buf), rows: vec![index] })),
+            let folder = row.item.folder();
+            match groups.iter_mut().find(|g| same(g.folder.as_ref(), folder.as_ref())) {
+                Some(group) => group.rows.push(index),
+                None => groups.push(Group { folder, rows: vec![index] }),
             }
         }
-        groups.into_iter().map(|(_, g)| g).collect()
+        groups
     }
 }

@@ -38,7 +38,7 @@ impl Annotations {
         self.places.sync_cloud(inputs.core.local_folder());
         let colors = &inputs.settings.list.folder_colors;
         if self.colors().outdated(colors.version(), inputs.places.1) {
-            self.colors_mut().take(inputs.core, inputs.results.is_some(), colors, inputs.places);
+            self.take_colors(inputs.core, inputs.results.is_some(), colors, inputs.places);
         }
         let list = inputs.settings.list.tags.as_deref().unwrap_or_default();
         let changed = self.tags.sync_list(inputs.settings_version, list, |t| t.color.to_rgba());

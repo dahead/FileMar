@@ -5,10 +5,11 @@
 //! `crate::watch`): what changes in one is merged into its rows ([`Tree::folder_changed`]), so a created, renamed
 //! or deleted subfolder shows without expanding again.
 
-use super::row::{Row, RowState};
+use super::row::{Row, RowState, RowTarget};
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_fs::listing::{Attr, DirReader, ItemMeta};
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::{LocalPath, Place};
+use gpui::SharedString;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -173,48 +174,32 @@ impl Tree {
     }
 
     /// Appends `row` and, while it is expanded, its subfolder rows (recursively) to `out`.
+    /// Only a folder on this computer expands.
     pub(crate) fn push_rows(&self, row: Row, out: &mut Vec<Row>) {
-        let expanded = !row.file && self.is_expanded(row.section, &row.path);
-        let (section, indent, path) = (row.section, row.indent, row.path.clone());
+        let folder = row.local_folder().filter(|f| self.is_expanded(row.section, f)).cloned();
+        let (section, indent) = (row.section, row.indent);
         out.push(row);
-        if !expanded || indent >= MAX_DEPTH {
-            return;
-        }
-        let Some(Some(names)) = self.children.get(&path) else { return };
+        let Some(folder) = folder.filter(|_| indent < MAX_DEPTH) else { return };
+        let Some(Some(names)) = self.children.get(folder.as_path()) else { return };
+        let sub = |name: SharedString, folder: LocalPath, state: RowState| Row {
+            section,
+            name,
+            target: RowTarget::Place(Place::Folder(folder)),
+            indent: indent + 1,
+            state,
+            sub: true,
+            tag: None,
+            saved_search: false,
+            icon: None,
+            cloud: None,
+        };
         for name in names.iter().take(MAX_CHILDREN) {
-            let child = Row {
-                section,
-                name: name.to_string_lossy().into_owned().into(),
-                path: path.join(name),
-                indent: indent + 1,
-                state: RowState::default(),
-                file: false,
-                sub: true,
-                tag: None,
-                saved_search: false,
-                place: None,
-                cloud: None,
-                action: None,
-            };
+            let child = sub(name.to_string_lossy().into_owned().into(), folder.join(name), RowState::default());
             self.push_rows(child, out);
         }
         if names.len() > MAX_CHILDREN {
             let more = filemar_i18n::tf!("sidebar.more", names.len() - MAX_CHILDREN);
-            let row = Row {
-                section,
-                name: more.into(),
-                path,
-                indent: indent + 1,
-                state: RowState { dim: true, ..RowState::default() },
-                file: false,
-                sub: true,
-                tag: None,
-                saved_search: false,
-                place: None,
-                cloud: None,
-                action: None,
-            };
-            out.push(row);
+            out.push(sub(more.into(), folder, RowState { dim: true, ..RowState::default() }));
         }
     }
 }

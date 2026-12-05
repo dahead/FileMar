@@ -2,7 +2,7 @@
 //! keyboard focus, the folder tree and the width being dragged.
 
 use super::cloud;
-use super::row::{CloudTag, Entry, Row, RowAction, RowState, Sources, action_row, plain_row};
+use super::row::{CloudTag, Entry, Row, RowAction, RowState, RowTarget, Sources, action_row, plain_row};
 use super::servers;
 use super::tree::Tree;
 use filemar_core::navigation::FavoriteTarget;
@@ -203,8 +203,8 @@ fn tag_rows(settings: &Settings) -> Vec<Row> {
     let defs = settings.list.tags.as_deref().unwrap_or_default();
     // A tag whose stored name is no valid tag name has no view.
     let row = |d: &filemar_core::tags::TagDef| {
-        let path = Place::Tag(TagName::parse(&d.name).ok()?.into()).to_path();
-        Some(Row { tag: Some(d.color), ..plain_row(Section::Tags, d.name.clone().into(), path) })
+        let place = RowTarget::Place(Place::Tag(TagName::parse(&d.name).ok()?.into()));
+        Some(Row { tag: Some(d.color), ..plain_row(Section::Tags, d.name.clone().into(), place) })
     };
     defs.iter().filter_map(row).collect()
 }
@@ -212,8 +212,8 @@ fn tag_rows(settings: &Settings) -> Vec<Row> {
 /// One row per saved search, in their order.
 fn saved_search_rows(settings: &Settings) -> Vec<Row> {
     let row = |s: &filemar_fs::search::SavedSearch| {
-        let path = Place::SavedSearch(s.id).to_path();
-        Row { saved_search: true, ..plain_row(Section::SavedSearches, s.name.clone().into(), path) }
+        let place = RowTarget::Place(Place::SavedSearch(s.id));
+        Row { saved_search: true, ..plain_row(Section::SavedSearches, s.name.clone().into(), place) }
     };
     settings.search.saved_searches.iter().map(row).collect()
 }
@@ -222,13 +222,12 @@ fn saved_search_rows(settings: &Settings) -> Vec<Row> {
 fn favorite_rows(settings: &Settings, case: PathCase) -> Vec<Row> {
     let row = |f: &filemar_core::navigation::Favorite| match f.target() {
         FavoriteTarget::Folder(place) => {
-            let path = place.to_path();
             let name = filemar_ui_base::place_label::PlaceLabel::label(place, &settings.search.saved_searches);
-            plain_row(Section::Favorites, name.into_owned().into(), path.clone())
+            plain_row(Section::Favorites, name.into_owned().into(), RowTarget::Place(place.clone()))
         }
         FavoriteTarget::File(path) => {
             let name = path.name().map_or_else(|| path.to_string(), |n| n.into_owned());
-            Row { file: true, ..plain_row(Section::Favorites, name.into(), path.to_path_buf()) }
+            plain_row(Section::Favorites, name.into(), RowTarget::File(path.clone()))
         }
     };
     settings.navigation.favorites.shown(case).map(row).collect()
@@ -244,13 +243,13 @@ fn location_rows(
     let drives = group == LocationGroup::Drives;
     // "This PC" leads the drives: all drives and mounted volumes as one folder.
     let this_pc = drives.then(|| Row {
-        place: Some(PlaceIcon::ThisPc),
-        ..plain_row(section, t("common.this_pc").into(), Place::ThisPc.to_path())
+        icon: Some(PlaceIcon::ThisPc),
+        ..plain_row(section, t("common.this_pc").into(), RowTarget::Place(Place::ThisPc))
     });
     // The trash follows This PC (Nautilus and Dolphin list it with the places; Explorer's is on the desktop).
     let trash = drives.then(|| {
         let name = t(filemar_platform::current().capabilities().trash_name).into();
-        Row { place: Some(PlaceIcon::Trash), ..plain_row(section, name, Place::Trash.to_path()) }
+        Row { icon: Some(PlaceIcon::Trash), ..plain_row(section, name, RowTarget::Place(Place::Trash)) }
     });
     // Network locations and drives come from the monitor once it has looked (drives mapped or plugged in later
     // included).
@@ -268,19 +267,18 @@ fn location_rows(
         Row {
             section,
             name: l.name.clone().into(),
-            path: l.path.to_path_buf(),
+            target: RowTarget::Place(Place::Folder(l.path.clone())),
             indent: l.indent,
             state: RowState {
                 dim: !connected || unreachable,
                 unreachable,
                 network: (group == LocationGroup::Network).then(|| (connected, l.network.clone().map(Box::new))),
             },
-            file: false,
             sub: false,
             tag: None,
             saved_search: false,
             // A remembered drive the monitor found connected shows as connected.
-            place: PlaceIcon::of(match l.kind {
+            icon: PlaceIcon::of(match l.kind {
                 LocationKind::NetworkDrive { .. } => LocationKind::NetworkDrive { connected },
                 kind => kind,
             }),
@@ -293,7 +291,6 @@ fn location_rows(
                 })),
                 _ => None,
             },
-            action: None,
         }
     }));
     let mut rows: Vec<Row> = rows.collect();
@@ -301,7 +298,7 @@ fn location_rows(
     if drives {
         rows.extend(net.volumes.iter().map(|v| {
             let row = action_row(section, v.name.clone().into(), RowAction::Mount(v.device.clone()));
-            Row { place: Some(PlaceIcon::FixedDrive), ..row }
+            Row { icon: Some(PlaceIcon::FixedDrive), ..row }
         }));
     }
     rows

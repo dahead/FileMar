@@ -335,14 +335,16 @@ impl MenuBuilder<'_> {
     /// "Tabs ▸" for the selected folders: new tab, new tab group, one of the window's groups.
     fn tabs_submenu(&mut self, group: u8) {
         let Some(pane) = self.states.read().active_pane() else { return };
+        // The list hands out the selected folders as paths: their places are read here, once.
         let paths = pane.read(self.cx).shown(self.cx).selected_folder_paths();
+        let places = paths.iter().filter_map(|p| crate::archive::place_of(p)).collect();
         let own = [Cmd::OpenInNewTab, Cmd::OpenInNewTabGroup].map(Command::get);
         let entries = own.iter().filter(|c| c.shown()).map(|c| self.command_entry(c)).collect();
         let entity = self.states.entity().clone();
         let send: crate::tabs::menu::Send = std::rc::Rc::new(move |cmd, window, cx| {
             entity.update(cx, |root, cx| root.with_part(workspace::at, window, cx, |w, wcx| w.tab_cmd(cmd, wcx)))
         });
-        let entry = crate::tabs::menu::folder_tabs_menu(self.states.read().tabs(), &paths, entries, &send);
+        let entry = crate::tabs::menu::folder_tabs_menu(self.states.read().tabs(), places, entries, &send);
         self.push(group, entry);
     }
 

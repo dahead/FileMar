@@ -55,12 +55,12 @@ impl ActiveList {
     /// list's selection (the shown folder while nothing is selected).
     fn item_properties(wcx: &mut WinCx<'_, '_>) {
         if let Some(row) = wcx.read.pane_row() {
+            let root = row.local_folder().is_some_and(|folder| folder.parent().is_none());
             let volume = !row.sub
-                && !crate::archive::kind_of(&row.path).is_remote()
-                && (row.section == crate::sidebar::Section::Drives
-                    || row.state.network.is_some()
-                    || row.path.parent().is_none());
-            return Self::open_properties(vec![row.path.clone()], volume, wcx);
+                && row.place().is_some_and(|place| !place.is_remote())
+                && (row.section == crate::sidebar::Section::Drives || row.state.network.is_some() || root);
+            let paths = row.command_path().into_iter().collect();
+            return Self::open_properties(paths, volume, wcx);
         }
         let Some(pane) = wcx.read.active_pane() else { return };
         let list = pane.read(wcx.cx).shown(wcx.cx);
@@ -135,9 +135,11 @@ impl ActiveList {
     /// Copy path / Copy name: the pane's row's path, or the list's selection (its folder while nothing is selected).
     fn copy_item_paths(format: PathFormat, wcx: &mut WinCx<'_, '_>) {
         let text = match wcx.read.pane_row() {
-            // A row that mounts or connects something has no path yet.
-            Some(row) if row.action.is_some() => return,
-            Some(row) => format_paths([row.path.as_path()], format),
+            Some(row) => match row.command_path() {
+                Some(path) => format_paths([path.as_path()], format),
+                // A row that mounts or connects something has no path yet.
+                None => return,
+            },
             None => match wcx.read.active_pane() {
                 Some(pane) => pane.read(wcx.cx).shown(wcx.cx).target_paths_as(format),
                 None => return,
@@ -194,7 +196,7 @@ impl CommandTarget for ActiveList {
         let pane = wcx.read.active_pane();
         match cmd {
             Cmd::OpenInNewTab if wcx.read.pane_row().is_some() => {
-                for folder in wcx.read.target_folders(wcx.cx).iter().filter_map(|f| crate::archive::place_of(f)) {
+                for folder in wcx.read.target_folders(wcx.cx) {
                     wcx.later(workspace::at, move |w, wcx| w.open_in_new_tab(folder, wcx));
                 }
             }

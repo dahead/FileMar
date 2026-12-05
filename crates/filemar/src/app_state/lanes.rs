@@ -3,7 +3,7 @@
 //! the folder sizes. A drive that hangs holds up only its own lanes: going to another drive goes on at once, and
 //! no threads pile up behind the hanging one.
 
-use crate::app_state::discovery::current_volumes;
+use crate::app_state::discovery::current_mounts;
 use filemar_fs::control::Control;
 use filemar_fs::listing::{Change, DirReader};
 use filemar_fs::path::LocalPath;
@@ -105,7 +105,7 @@ impl WorkerLanes {
 
     /// The drive `path` is on, by the mount points known now. No I/O.
     pub(crate) fn drive(path: &Path, cx: &App) -> DriveKey {
-        drive_key(path, &current_volumes(cx), filemar_platform::current().path_case())
+        drive_key(path, &current_mounts(cx))
     }
 }
 

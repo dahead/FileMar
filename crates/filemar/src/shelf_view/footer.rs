@@ -4,15 +4,16 @@
 use super::window::ShelfWindow;
 use crate::commands::{Cmd, Command};
 use crate::widgets::{Tooltip, button, primary_button};
+use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
+use filemar_ui_base::place_label::PlaceLabel as _;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, StatefulInteractiveElement as _,
     Styled as _, div, prelude::FluentBuilder as _, px,
 };
-use std::path::Path;
 use std::rc::Rc;
 
 /// Height of a line of small text in the footer, and the gap between footer lines.
@@ -128,7 +129,8 @@ pub(super) fn footer<V: 'static>(
         .into_any_element()
 }
 
-/// The folder's name for a caption: its last part, or the whole path for a root.
-pub(super) fn folder_name(folder: &Path) -> String {
-    filemar_ui_base::format::path_title(folder).into_owned()
+/// The folder's name for a caption: its last part, the whole path for a root, This PC by its name.
+pub(super) fn folder_name(folder: &Place) -> String {
+    // The shelf's folders lie on this computer or a server: no saved search names one.
+    folder.label(&[]).into_owned()
 }

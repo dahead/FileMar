@@ -5,6 +5,7 @@ use crate::network::{NetSnapshot, NetworkMonitor};
 use crate::places::Places;
 use filemar_core::launch::CustomShell;
 use filemar_core::launch::ShellInfo;
+use filemar_fs::path::MountPoints;
 use filemar_platform::{Location, LocationGroup, Platform};
 use gpui::{App, Global};
 use std::cell::RefCell;
@@ -98,28 +99,15 @@ impl Discovery {
     }
 }
 
-/// The volumes as they are now, read when a drag starts: a stick mounted a minute ago is a volume of its own
-/// (a drop there copies), one that is gone is none any more. The drives come from the network monitor, which
-/// follows mounts; the locations read at the start only add what it does not list.
-pub(crate) fn current_volumes(cx: &App) -> Arc<Vec<PathBuf>> {
+/// The mount points as they are now, read when a drag or an operation starts: a stick mounted a minute ago is a
+/// volume of its own (a drop there copies), one that is gone is none any more. The drives come from the network
+/// monitor, which follows mounts; the locations read at the start only add what it does not list.
+pub(crate) fn current_mounts(cx: &App) -> Arc<MountPoints> {
     let net = NetworkMonitor::get(cx).snapshot();
-    let mut found = volumes(&net.drives);
-    found.extend(volumes(&net.locations));
-    if !net.ready {
-        found.extend(volumes(Discovery::get(cx).locations.get().map(Vec::as_slice).unwrap_or_default()));
-    }
-    found.sort_by_key(|p| std::cmp::Reverse(p.as_os_str().len()));
-    found.dedup();
-    Arc::new(found)
-}
-
-/// Mount points of drives and network locations, longest first, so the first prefix match is the volume.
-fn volumes(locations: &[Location]) -> Vec<PathBuf> {
-    let mut v: Vec<PathBuf> = locations
-        .iter()
-        .filter(|l| matches!(l.group, LocationGroup::Drives | LocationGroup::Network))
-        .map(|l| l.path.to_path_buf())
-        .collect();
-    v.sort_by_key(|p| std::cmp::Reverse(p.as_os_str().len()));
-    v
+    let at_start =
+        if net.ready { &[][..] } else { Discovery::get(cx).locations.get().map(Vec::as_slice).unwrap_or_default() };
+    let volumes = net.drives.iter().chain(&net.locations).chain(at_start);
+    let points =
+        volumes.filter(|l| matches!(l.group, LocationGroup::Drives | LocationGroup::Network)).map(|l| l.path.clone());
+    Arc::new(MountPoints::new(points, filemar_platform::current().path_case()))
 }

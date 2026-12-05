@@ -5,11 +5,12 @@ use super::RemotePath;
 use super::{LocalPath, PlaceRules};
 use crate::path::PathCase;
 use std::borrow::Cow;
+use std::ffi::OsStr;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ItemPath {
     Local(LocalPath),
     Remote(RemotePath),
@@ -54,6 +55,15 @@ impl ItemPath {
         match self {
             ItemPath::Local(path) => path.file_name().map(|n| n.to_string_lossy()),
             ItemPath::Remote(at) => Some(Cow::Borrowed(at.name())),
+        }
+    }
+
+    /// The item's name as its folder lists it: a local item's file name (exact, also where it is no valid
+    /// Unicode; a root has none), a server item's name (a server's root: its host).
+    pub fn file_name(&self) -> Option<&OsStr> {
+        match self {
+            ItemPath::Local(path) => path.file_name(),
+            ItemPath::Remote(at) => Some(OsStr::new(at.name())),
         }
     }
 

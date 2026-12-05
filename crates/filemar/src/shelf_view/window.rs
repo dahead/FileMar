@@ -1,8 +1,9 @@
 //! What a shelf view needs from its window, and the two ways a window shows it.
 
 use crate::commands::Cmd;
+use filemar_fs::path::Place;
 use gpui::{App, EntityId, Window};
-use std::path::PathBuf;
+use std::ffi::OsString;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Mode {
@@ -17,7 +18,7 @@ pub(crate) trait ShelfWindow {
     fn id(&self) -> EntityId;
     fn command(&self, cmd: Cmd, window: &mut Window, cx: &mut App);
     /// Shows `folder` (with item `name` selected).
-    fn reveal(&self, folder: PathBuf, name: Option<String>, window: &mut Window, cx: &mut App);
+    fn reveal(&self, folder: Place, name: Option<OsString>, window: &mut Window, cx: &mut App);
     /// Where the shelf's items would go (the folder shown in the window), if they can go there.
-    fn target(&self, cx: &App) -> Option<PathBuf>;
+    fn target(&self, cx: &App) -> Option<Place>;
 }

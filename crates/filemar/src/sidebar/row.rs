@@ -1,9 +1,10 @@
 //! The pane's rows: what a row shows and does, the headers and the actions of the pane's rows and menus.
 
 use filemar_core::cloud::{CloudId, CloudProvider, SyncPairId};
+use filemar_core::navigation::FavoriteTarget;
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::step::Step;
-use filemar_fs::path::PathCase;
+use filemar_fs::path::{ItemPath, LocalPath, PathCase, Place};
 use filemar_fs::server::{ServerAddress, UserName};
 use filemar_platform::{DevicePath, Location, NetworkSource, PlaceIcon};
 use gpui::SharedString;
@@ -11,11 +12,11 @@ use std::path::PathBuf;
 
 #[derive(Clone, Debug)]
 pub(crate) enum SideAction {
-    Go(PathBuf),
-    GoNewTab(PathBuf),
+    Go(Place),
+    GoNewTab(Place),
     /// A favorite file: open it, show it in its folder.
-    OpenFile(PathBuf),
-    ShowInFolder(PathBuf),
+    OpenFile(ItemPath),
+    ShowInFolder(ItemPath),
     /// Move a section up or down among the shown ones.
     MoveSection(Section, Step),
     /// Show (false) or hide (true) a section.
@@ -23,9 +24,10 @@ pub(crate) enum SideAction {
     /// Open the settings page that manages the section's list (Favorites).
     Manage(Section),
     /// Connect a remembered network drive (path, share).
-    Reconnect(PathBuf, NetworkSource),
-    /// Disconnect a network drive or unmount a network mount.
-    Disconnect(PathBuf),
+    Reconnect(LocalPath, NetworkSource),
+    /// Disconnect a network drive, unmount a network mount (a folder on this computer) or end a server's
+    /// connection (a server's folder).
+    Disconnect(Place),
     /// Leave a cloud account or entry out of the navigation pane.
     HideCloud(filemar_core::cloud::CloudId),
     /// Read the sync clients' folders again.
@@ -61,12 +63,11 @@ pub(crate) struct RowState {
 pub(crate) struct Row {
     pub(crate) section: Section,
     pub(crate) name: SharedString,
-    pub(crate) path: PathBuf,
+    /// What a click on the row leads to.
+    pub(crate) target: RowTarget,
     pub(crate) indent: u8,
     /// Whether the place can be reached.
     pub(crate) state: RowState,
-    /// A favorite file (opens with its application; no drop target).
-    pub(crate) file: bool,
     /// A subfolder shown by expanding a row (the folder tree), not an entry of the section itself.
     pub(crate) sub: bool,
     /// A tag (the Tags section): its color; the row shows the items carrying it.
@@ -74,12 +75,21 @@ pub(crate) struct Row {
     /// A saved search (its section): the row shows its results.
     pub(crate) saved_search: bool,
     /// The kind of place, which picks the icon (`None`: a plain folder or a file).
-    pub(crate) place: Option<PlaceIcon>,
+    pub(crate) icon: Option<PlaceIcon>,
     /// A cloud folder or rsync pair: provider, account.
     pub(crate) cloud: Option<Box<CloudTag>>,
-    /// What a click does instead of showing a place (a volume to mount, a server to connect); the row has no path
-    /// then.
-    pub(crate) action: Option<RowAction>,
+}
+
+/// What a row leads to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum RowTarget {
+    /// A place shown on a click: a folder, a drive, a server's folder, This PC, the trash, a tag's items, a saved
+    /// search's results.
+    Place(Place),
+    /// A favorite file: opened with its application; no drop target.
+    File(ItemPath),
+    /// An action instead of a place (a volume to mount, a server to connect).
+    Action(RowAction),
 }
 
 /// A row that stands for an action instead of a place.
@@ -89,21 +99,65 @@ pub(crate) enum RowAction {
     Mount(DevicePath),
     /// A remembered server that is not connected (its address): connect it.
     Connect(ServerAddress),
+    /// An rsync pair whose folder on this computer is not entered yet: edit it.
+    EditPair(SyncPairId),
 }
 
 impl Row {
+    /// The place the row shows; none for a favorite file and an action.
+    pub(crate) fn place(&self) -> Option<&Place> {
+        match &self.target {
+            RowTarget::Place(place) => Some(place),
+            RowTarget::File(_) | RowTarget::Action(_) => None,
+        }
+    }
+
+    /// The folder on this computer the row shows (a drive, a user folder, a folder of the tree).
+    pub(crate) fn local_folder(&self) -> Option<&LocalPath> {
+        self.place().and_then(Place::local_folder)
+    }
+
+    /// A favorite file.
+    pub(crate) fn is_file(&self) -> bool {
+        matches!(self.target, RowTarget::File(_))
+    }
+
     /// No folder of the file system: a virtual folder (This PC, the trash, a tag, a saved search) or an action.
     pub(crate) fn is_virtual(&self) -> bool {
-        self.action.is_some() || crate::archive::kind_of(&self.path).is_virtual()
+        match &self.target {
+            RowTarget::Place(place) => place.is_virtual(),
+            RowTarget::File(_) => false,
+            RowTarget::Action(_) => true,
+        }
+    }
+
+    /// The row's place or file written as a path, for the item commands that take paths (their targets,
+    /// Properties, Copy path, Paste); none for an action.
+    pub(crate) fn command_path(&self) -> Option<PathBuf> {
+        match &self.target {
+            RowTarget::Place(place) => Some(place.to_path()),
+            RowTarget::File(path) => Some(path.to_path_buf()),
+            RowTarget::Action(_) => None,
+        }
+    }
+
+    /// The favorite the row stands for: its place or file; none for an action.
+    pub(crate) fn favorite(&self) -> Option<FavoriteTarget> {
+        match &self.target {
+            RowTarget::Place(place) => Some(FavoriteTarget::Folder(place.clone())),
+            RowTarget::File(path) => Some(FavoriteTarget::File(path.clone())),
+            RowTarget::Action(_) => None,
+        }
     }
 
     /// What a click (or Open) on the row does: its action, open its file, or show its folder.
     pub(crate) fn open_action(&self) -> SideAction {
-        match &self.action {
-            Some(RowAction::Mount(device)) => SideAction::Mount(device.clone()),
-            Some(RowAction::Connect(address)) => SideAction::ConnectRemembered(address.clone()),
-            None if self.file => SideAction::OpenFile(self.path.clone()),
-            None => SideAction::Go(self.path.clone()),
+        match &self.target {
+            RowTarget::Action(RowAction::Mount(device)) => SideAction::Mount(device.clone()),
+            RowTarget::Action(RowAction::Connect(address)) => SideAction::ConnectRemembered(address.clone()),
+            RowTarget::Action(RowAction::EditPair(id)) => SideAction::EditPair(*id),
+            RowTarget::File(path) => SideAction::OpenFile(path.clone()),
+            RowTarget::Place(place) => SideAction::Go(place.clone()),
         }
     }
 }
@@ -134,23 +188,21 @@ pub(crate) struct Sources<'a> {
 /// A grayed row that stands for `action` instead of a place.
 pub(crate) fn action_row(section: Section, name: SharedString, action: RowAction) -> Row {
     let state = RowState { dim: true, ..RowState::default() };
-    Row { state, action: Some(action), ..plain_row(section, name, PathBuf::new()) }
+    Row { state, ..plain_row(section, name, RowTarget::Action(action)) }
 }
 
-pub(crate) fn plain_row(section: Section, name: SharedString, path: PathBuf) -> Row {
+pub(crate) fn plain_row(section: Section, name: SharedString, target: RowTarget) -> Row {
     Row {
         section,
         name,
-        path,
+        target,
         indent: 0,
         state: RowState::default(),
-        file: false,
         sub: false,
         tag: None,
         saved_search: false,
-        place: None,
+        icon: None,
         cloud: None,
-        action: None,
     }
 }
 

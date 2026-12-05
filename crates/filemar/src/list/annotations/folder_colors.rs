@@ -1,9 +1,11 @@
 //! The folder colors and place icons of the shown folder's subfolders, taken once per change of the colors (settings),
 //! the places or the items.
 
+use super::item_source::{ItemSource, SourceItem};
 use crate::places::Places;
 use filemar_core::folder_colors::{FolderColors as ColorSettings, Rgb};
 use filemar_fs::listing::ItemIx;
+use filemar_fs::path::Place;
 use filemar_platform::PlaceIcon;
 use filemar_view::core::{IndexStamp, ListCore};
 use std::collections::HashMap;
@@ -46,10 +48,11 @@ impl FolderColors {
     }
 
     /// Takes the colors and places of the core's subfolders (none of them among search hits, which come from
-    /// anywhere below).
+    /// anywhere below); `source`: where the items lie (This PC's drives).
     pub(in crate::list) fn take(
         &mut self,
         core: &ListCore,
+        source: &ItemSource,
         in_search: bool,
         colors: &ColorSettings,
         (places, places_version): (&Places, u64),
@@ -60,17 +63,27 @@ impl FolderColors {
             return;
         }
         let listing = core.listing();
-        let here = places.children(core.folder());
-        if !here.is_empty() {
-            let case = filemar_platform::current().path_case();
-            for i in listing.ixs() {
-                let name = listing.os_name(i);
-                if listing.item(i).is_dir()
-                    && let Some((_, place)) = here.iter().find(|(n, _)| case.os_eq(n, name))
-                {
-                    self.places.insert(i, *place);
+        match core.place() {
+            Some(Place::ThisPc) => {
+                for i in listing.ixs() {
+                    if let SourceItem::Drive(drive) = source.item(i)
+                        && let Some(icon) = places.drive(&drive.root)
+                    {
+                        self.places.insert(i, icon);
+                    }
                 }
             }
+            Some(Place::Folder(folder)) => {
+                let here = places.subfolders(folder);
+                let case = filemar_platform::current().path_case();
+                for i in listing.ixs().filter(|&i| !here.is_empty() && listing.item(i).is_dir()) {
+                    let name = listing.os_name(i);
+                    if let Some((_, icon)) = here.iter().find(|(n, _)| case.os_eq(n, name)) {
+                        self.places.insert(i, *icon);
+                    }
+                }
+            }
+            _ => {}
         }
         if colors.is_empty() {
             return;

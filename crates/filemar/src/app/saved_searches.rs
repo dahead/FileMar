@@ -242,8 +242,7 @@ pub(super) fn row_menu(row: &Row, moves: Vec<MenuEntry>, cx: &mut Context<Root>)
         let (entity, name) = (entity.clone(), name.clone());
         move |window: &mut Window, cx: &mut App| entity.update(cx, |root, cx| f(root, &name, window, cx))
     };
-    // The row keeps its place as a path: read here, once.
-    let Some(place) = crate::archive::place_of(&row.path) else { return Vec::new() };
+    let Some(place) = row.place().cloned() else { return Vec::new() };
     let (here, tab) = (place.clone(), place);
     let (go, new_tab, rename) = (entity.clone(), entity.clone(), entity.clone());
     let renamed = row.clone();

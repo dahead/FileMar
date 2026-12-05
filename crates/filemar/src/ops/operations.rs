@@ -10,7 +10,7 @@ use super::task_list::TaskList;
 use super::{JobSpec, Task};
 use filemar_core::session::WindowId;
 use filemar_core::step::Step;
-use filemar_fs::path::PathCase;
+use filemar_fs::path::{MountPoints, PathCase};
 use filemar_fs::transfer::JobId;
 use filemar_fs::transfer::{self, ConflictPolicy, FixedDecision, OpContext, QueueEntry, Verdict};
 use filemar_i18n::tf;
@@ -86,8 +86,8 @@ impl Operations {
         &self.wake
     }
 
-    /// `mounts`: mount points of the drives, longest first (the job's drives are found among them).
-    pub(super) fn start(&mut self, spec: JobSpec, conflict: ConflictPolicy, origin: &WindowId, mounts: &[PathBuf]) {
+    /// `mounts`: mount points of the drives (the job's drives are found among them).
+    pub(super) fn start(&mut self, spec: JobSpec, conflict: ConflictPolicy, origin: &WindowId, mounts: &MountPoints) {
         if spec.is_empty() {
             return;
         }
@@ -109,7 +109,7 @@ impl Operations {
         let ctx = OpContext { case: self.case, trash, files, conflicts, hub: Some(filemar_remote::hub()) };
         let text = spec.text(filemar_platform::current().capabilities().trash_name);
         let paths = spec.drive_paths();
-        let drives = transfer::queue_drives(paths.iter().map(PathBuf::as_path), mounts, self.case);
+        let drives = transfer::queue_drives(paths.iter().map(PathBuf::as_path), mounts);
         let mut task = Task::new(JobId::new(), origin.to_owned(), text, drives, receiver);
         if task.text().kind.queues(task.drives()) {
             *task.waiting_mut() = Some(Waiting::new(spec, ctx));

@@ -199,7 +199,7 @@ impl Navigator {
         let icon = if let Some(icon) = crate::ops::look::Icon::of_place(place) {
             icon.element(m::ICON_SMALL, p.text_secondary).into_any_element()
         } else {
-            match super::sidebar::cached_path_icon(&folder, color, m::ICON_SMALL, window, cx) {
+            match super::sidebar::cached_shown_icon(place, color, m::ICON_SMALL, window, cx) {
                 (_, Some(icon)) => gpui::img(icon.image).size(px(m::ICON_SMALL)).into_any_element(),
                 (Some(place), None) => {
                     crate::icons::place_glyph::glyph(place, m::ICON_SMALL, folder_color, p.text_secondary)
@@ -298,7 +298,7 @@ impl Navigator {
             let (go, tab) = (crumb.place.clone(), crumb.place.clone());
             let color: Rgba = if i == last { p.text } else { p.text_secondary };
             // A file drag over a crumb drops into that folder.
-            let drop_folder = crumb.takes_drops().then(|| crumb.place.to_path());
+            let drop_folder = crumb.takes_drops().then(|| crumb.place.clone());
             let crumb_el = crumb_box(("crumb", i), hover);
             out.push(
                 crate::drop::target(crumb_el, drop_folder, mix(p.content, p.accent, 0.25))

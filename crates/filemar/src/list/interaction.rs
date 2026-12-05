@@ -2,8 +2,8 @@
 //! GPUI drag of the list's selection, and the folder a drop over the list would go to.
 
 use crate::drop::FileDrag;
+use filemar_fs::path::Place;
 use filemar_ui_base::theme::metrics as m;
-use std::path::PathBuf;
 use std::time::Instant;
 
 /// The type-ahead text and when it was last typed.
@@ -51,7 +51,7 @@ pub(super) struct Interaction {
     /// The GPUI drag of this list's selection (`crate::drop`).
     file_drag: FileDrag,
     /// Folder a drop would go to (found while the drag moves over the list).
-    drop_folder: Option<PathBuf>,
+    drop_folder: Option<Place>,
 }
 
 impl Interaction {
@@ -71,11 +71,11 @@ impl Interaction {
         &self.file_drag
     }
 
-    pub(super) fn set_drop_folder(&mut self, folder: Option<PathBuf>) {
+    pub(super) fn set_drop_folder(&mut self, folder: Option<Place>) {
         self.drop_folder = folder;
     }
 
-    pub(super) fn take_drop_folder(&mut self) -> Option<PathBuf> {
+    pub(super) fn take_drop_folder(&mut self) -> Option<Place> {
         self.drop_folder.take()
     }
 }

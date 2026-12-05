@@ -13,9 +13,11 @@ use super::tag_masks::TagMasks;
 use crate::list::shaping::TagStage;
 use crate::list::{Cleared, Lifecycle};
 use crate::network::NetHandle;
+use crate::places::Places;
+use filemar_core::folder_colors::FolderColors as ColorSettings;
 use filemar_fs::listing::Listing;
 use filemar_platform::Location;
-use filemar_view::core::{Content, IndexStamp};
+use filemar_view::core::{Content, IndexStamp, ListCore};
 use std::sync::{Arc, OnceLock};
 
 /// The annotation parts of one list; no state of its own. The parts only the annotation modules reach are their
@@ -151,8 +153,16 @@ impl Annotations {
         &self.colors
     }
 
-    pub(in crate::list) fn colors_mut(&mut self) -> &mut FolderColors {
-        &mut self.colors
+    /// Takes the folder colors and place icons of the core's subfolders again (none among search hits:
+    /// `in_search`), from the settings' `colors` and the shared `places` with their version.
+    pub(in crate::list) fn take_colors(
+        &mut self,
+        core: &ListCore,
+        in_search: bool,
+        colors: &ColorSettings,
+        places: (&Places, u64),
+    ) {
+        self.colors.take(core, &self.source, in_search, colors, places);
     }
 
     /// A read replaced the items `old` by the content's: the calculated folder sizes go over to the same names.

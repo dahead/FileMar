@@ -10,11 +10,11 @@ use super::nav_pane;
 use super::nav_pane::NavPane;
 use super::part::{WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
-use crate::sidebar::{Row, Section};
+use crate::sidebar::{Row, RowTarget, Section};
 use crate::widgets::{self, InputEvent, TextInput};
 use filemar_core::tags;
 use filemar_core::undo::UndoEntry;
-use filemar_fs::path::NameShape;
+use filemar_fs::path::{ItemPath, LocalPath, NameShape, Place};
 use filemar_fs::search::{self, SavedSearch, SavedSearchId};
 use filemar_i18n::t;
 use filemar_ui_base::theme::{Palette, metrics as m};
@@ -22,13 +22,13 @@ use gpui::{
     AnyElement, App, AppContext as _, Entity, Focusable as _, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription, Window, deferred, div, px,
 };
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// What a rename in the pane changes.
 #[derive(Clone)]
 enum Target {
     /// A folder or file on disk.
-    Item(PathBuf),
+    Item(LocalPath),
     /// A tag (its name).
     Tag(String),
     /// A saved search (its id).
@@ -37,9 +37,9 @@ enum Target {
 
 /// A row being renamed in place.
 pub(super) struct SideRename {
-    /// The row: its section and path.
+    /// The row: its section and what it leads to.
     section: Section,
-    path: PathBuf,
+    row: RowTarget,
     target: Target,
     original: String,
     input: Entity<TextInput>,
@@ -57,7 +57,14 @@ pub(super) fn side_item_movable(row: &Row) -> bool {
         return false;
     }
     let fixed = matches!(row.section, Section::Drives | Section::QuickAccess | Section::Cloud);
-    row.file || (row.path.parent().is_some() && (row.sub || (row.state.network.is_none() && !fixed)))
+    // A root (`/`, a drive, a share, a server's root) is never moved.
+    let root = match &row.target {
+        RowTarget::Place(Place::Folder(path)) => path.parent().is_none(),
+        RowTarget::Place(Place::Remote(at)) => at.is_root(),
+        RowTarget::Place(_) | RowTarget::Action(_) => false,
+        RowTarget::File(_) => return true,
+    };
+    !root && (row.sub || (row.state.network.is_none() && !fixed))
 }
 
 /// What renaming `row` would change and its current name; `None` for rows that cannot be renamed.
@@ -69,10 +76,13 @@ fn rename_target(row: &Row, cx: &App) -> Option<(Target, String)> {
     if row.tag.is_some() {
         return Some((Target::Tag(row.name.to_string()), row.name.to_string()));
     }
-    let kind = crate::archive::kind_of(&row.path);
-    let local = !kind.is_remote() && !kind.in_archive();
-    let name = row.path.file_name()?.to_string_lossy().into_owned();
-    (local && side_item_movable(row)).then(|| (Target::Item(row.path.clone()), name))
+    // Only a folder or file on this computer is renamed from here.
+    let path = match &row.target {
+        RowTarget::Place(Place::Folder(path)) | RowTarget::File(ItemPath::Local(path)) => path,
+        RowTarget::Place(_) | RowTarget::File(ItemPath::Remote(_)) | RowTarget::Action(_) => return None,
+    };
+    let name = path.file_name()?.to_string_lossy().into_owned();
+    side_item_movable(row).then(|| (Target::Item(path.clone()), name))
 }
 
 /// Whether `row` can be renamed in place.
@@ -95,7 +105,7 @@ impl NavPane {
 
     /// `row` is being renamed.
     pub(super) fn renaming(&self, row: &Row) -> bool {
-        self.side_rename.as_ref().is_some_and(|r| r.section == row.section && r.path == row.path)
+        self.side_rename.as_ref().is_some_and(|r| r.section == row.section && r.row == row.target)
     }
 
     /// Rename on `row`: the next part of the name while it is renamed, else its name turns into a text field.
@@ -109,7 +119,7 @@ impl NavPane {
     pub(super) fn start_rename(&mut self, row: &Row, wcx: &mut WinCx<'_, '_>) {
         let Some((target, original)) = rename_target(row, wcx.cx) else { return };
         // A file's name is selected without its extension, like in the list; tags and searches have none.
-        let shape = if matches!(target, Target::Item(_)) && row.file { NameShape::File } else { NameShape::Whole };
+        let shape = if matches!(target, Target::Item(_)) && row.is_file() { NameShape::File } else { NameShape::Whole };
         let window = &mut *wcx.window;
         let input = wcx.cx.new(|cx| {
             let mut input = TextInput::new(window, cx);
@@ -145,7 +155,7 @@ impl NavPane {
         });
         self.side_rename = Some(SideRename {
             section: row.section,
-            path: row.path.clone(),
+            row: row.target.clone(),
             target,
             original,
             input,

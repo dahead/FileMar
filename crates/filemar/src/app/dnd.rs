@@ -11,7 +11,8 @@ use super::item_actions;
 use super::part::WinCx;
 use crate::drop::{Drag, DropHost, FileDrag};
 use filemar_core::tags::TagChange;
-use filemar_fs::transfer::OpKind;
+use filemar_fs::path::{ItemPath, LocalPath};
+use filemar_fs::transfer::{OpKind, TransferMode};
 use filemar_platform::dnd::{DropEffect, DropEffects};
 use gpui::{App, Bounds, Context, DragMoveEvent, ExternalPaths, Pixels, Point, SharedString, Window};
 use std::path::PathBuf;
@@ -43,18 +44,19 @@ impl DropHost for WindowDrops {
         }
     }
 
-    fn link(&self, drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App) {
+    fn link(&self, drag: &Drag, folder: LocalPath, window: &mut Window, cx: &mut App) {
         let Some(root) = window.root::<Root>().flatten() else { return };
         let paths = drag.paths().to_vec();
         let origin = root.read(cx).id;
-        super::clipboard::make_links(paths, folder, &origin, cx);
+        super::clipboard::make_links(paths, folder.into_path_buf(), &origin, cx);
     }
 
-    fn transfer(&self, kind: OpKind, drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App) {
+    fn transfer(&self, mode: TransferMode, drag: &Drag, folder: ItemPath, window: &mut Window, cx: &mut App) {
         let Some(root) = window.root::<Root>().flatten() else { return };
         let origin = root.read(cx).id;
+        let folder = folder.into_path_buf();
         let Some(prepared) = drag.prepared().cloned() else {
-            crate::ops::start(kind, drag.paths().to_vec(), Some(folder), &origin, cx);
+            crate::ops::start(mode.into(), drag.paths().to_vec(), Some(folder), &origin, cx);
             return;
         };
         prepared.keep();
@@ -86,7 +88,7 @@ impl Transfers {
             return;
         }
         // Items on a server stay inside filemar: other programs could not read their paths.
-        if drag.paths().iter().any(|p| crate::archive::kind_of(p).is_remote()) {
+        if drag.sources().iter().any(|source| !source.is_local()) {
             self.set_drag_out_tried(key);
             return;
         }
@@ -120,7 +122,7 @@ impl Transfers {
                 // A target that moved the files: the lists showing their folder read it again.
                 let folders: Vec<_> = paths.iter().filter_map(|p| p.parent().map(|f| f.to_path_buf())).collect();
                 // Items dragged out of the shelf leave it once another program took them.
-                let shelf_items = drag.is_from_shelf().then(|| drag.paths().to_vec());
+                let shelf_items = drag.is_from_shelf().then(|| drag.sources().to_vec());
                 cx.spawn_in(window, async move |root, cx| {
                     let effect = rx.await;
                     if let (Some(items), Ok(DropEffect::Copy | DropEffect::Move)) = (&shelf_items, &effect) {

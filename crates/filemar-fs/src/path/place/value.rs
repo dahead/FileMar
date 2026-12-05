@@ -194,6 +194,23 @@ impl Place {
         matches!(self, Place::Folder(_))
     }
 
+    /// The folder as the path of an item a file operation works on: a folder on this computer or on a server (the
+    /// places that take items); `None` for every other place.
+    pub fn item_path(&self) -> Option<ItemPath> {
+        match self {
+            Place::Folder(path) => Some(ItemPath::Local(path.clone())),
+            Place::Remote(at) => Some(ItemPath::Remote(at.clone())),
+            Place::Archive(_)
+            | Place::ThisPc
+            | Place::Trash
+            | Place::Jobs
+            | Place::Shares(_)
+            | Place::Tag(_)
+            | Place::SavedSearch(_)
+            | Place::Compare(_) => None,
+        }
+    }
+
     /// The folder on this computer that the system can open and watch.
     pub fn local_folder(&self) -> Option<&LocalPath> {
         match self {
@@ -258,6 +275,16 @@ impl Place {
             | Place::Tag(_)
             | Place::SavedSearch(_)
             | Place::Compare(_) => None,
+        }
+    }
+}
+
+impl From<ItemPath> for Place {
+    /// The folder at an item's path: on this computer or on a server.
+    fn from(path: ItemPath) -> Place {
+        match path {
+            ItemPath::Local(path) => Place::Folder(path),
+            ItemPath::Remote(at) => Place::Remote(at),
         }
     }
 }

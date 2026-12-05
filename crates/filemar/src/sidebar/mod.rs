@@ -13,7 +13,7 @@ mod servers;
 mod tree;
 
 pub(crate) use pane::Sidebar;
-pub(crate) use row::{CloudTag, Entry, Row, RowAction, SideAction, Sources};
+pub(crate) use row::{CloudTag, Entry, Row, RowAction, RowTarget, SideAction, Sources};
 
 /// A section of the pane (order and visibility are settings).
 pub(crate) use filemar_core::navigation::SidebarSection as Section;

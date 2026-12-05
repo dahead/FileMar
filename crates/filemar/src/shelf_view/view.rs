@@ -22,7 +22,6 @@ use gpui::{
     ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
     img, prelude::FluentBuilder as _, px,
 };
-use std::path::Path;
 use std::rc::Rc;
 
 pub(crate) struct ShelfView {
@@ -88,8 +87,8 @@ impl ShelfView {
                     view.drag_items = shelf
                         .items()
                         .iter()
-                        .map(ShelfItem::item)
                         .filter(|i| !crate::shelf::is_missing(&i.path, cx))
+                        .map(ShelfItem::item)
                         .collect();
                 }),
             )
@@ -152,12 +151,11 @@ impl ShelfView {
     ) -> AnyElement {
         let size = group.rows.iter().map(|&r| self.rows.row(r).size.get(now, duration)).fold(0.0, f32::max);
         // The roots on the shelf lie in This PC.
-        let (folder, name) = match &group.folder {
-            Some(folder) => (folder.clone(), folder_name(folder)),
-            None => (Place::ThisPc.to_path(), t("common.this_pc").to_owned()),
-        };
+        let folder = group.folder.clone().map_or(Place::ThisPc, Place::from);
+        let name = folder_name(&folder);
+        let tip = group.folder.as_ref().map_or_else(|| name.clone(), ToString::to_string);
         let header = div()
-            .id(SharedString::from(format!("shelf-folder-{}", folder.to_string_lossy())))
+            .id(SharedString::from(format!("shelf-folder-{tip}")))
             .flex()
             .items_center()
             .h(px(m::SHELF_GROUP_HEIGHT * size))
@@ -167,7 +165,7 @@ impl ShelfView {
             .text_color(p.text_secondary)
             .cursor_pointer()
             .hover(|s| s.underline())
-            .tooltip(Tooltip::text(folder.to_string_lossy().into_owned()))
+            .tooltip(Tooltip::text(tip))
             .on_click(cx.listener(move |view, _, window, cx| {
                 view.window.reveal(folder.clone(), None, window, cx);
             }))
@@ -192,12 +190,8 @@ impl ShelfView {
         let size = row.size.get(now, duration);
         let item = row.item.clone();
         let missing = crate::shelf::is_missing(&item.path, cx);
-        let icon = self.icon(&item, window, cx);
-        let tip = if missing {
-            tf!("shelf.missing_tip", item.path.to_string_lossy())
-        } else {
-            item.path.to_string_lossy().into_owned()
-        };
+        let icon = self.icon(&item.item(), window, cx);
+        let tip = if missing { tf!("shelf.missing_tip", item.path) } else { item.path.to_string() };
         let hover = mix(p.popup, p.text, 0.07);
         let remove = {
             let path = item.path.clone();
@@ -218,10 +212,10 @@ impl ShelfView {
                 .on_click(move |_, _, cx| crate::shelf::remove(std::slice::from_ref(&path), cx))
                 .child("×")
         };
-        let pressed = item.clone();
+        let pressed = item.item();
         let opened = item.clone();
         div()
-            .id(SharedString::from(format!("shelf-row-{}", item.path.to_string_lossy())))
+            .id(SharedString::from(format!("shelf-row-{}", item.path)))
             .group("shelf-row")
             .flex()
             .flex_none()
@@ -246,9 +240,13 @@ impl ShelfView {
             })
             .on_click(cx.listener(move |view, e: &ClickEvent, window, cx| {
                 if e.click_count() == 2 {
-                    let folder = opened.path.parent().map_or_else(|| Place::ThisPc.to_path(), Path::to_path_buf);
-                    let name = opened.name().into_owned();
-                    view.window.reveal(folder, Some(name), window, cx);
+                    // A root on the shelf lies in This PC, named by its whole path there.
+                    let folder = opened.folder().map_or(Place::ThisPc, Place::from);
+                    let name = match (opened.path.file_name(), opened.path.local()) {
+                        (Some(name), _) => Some(name.to_os_string()),
+                        (None, root) => root.map(|root| root.as_os_str().to_os_string()),
+                    };
+                    view.window.reveal(folder, name, window, cx);
                 }
             }))
             .child(div().flex_none().size(px(m::ICON_SMALL)).when_some(icon, |d, icon| d.child(icon)))
@@ -259,7 +257,7 @@ impl ShelfView {
                     .whitespace_nowrap()
                     .text_ellipsis_middle()
                     .when(missing, |d| d.line_through().text_color(p.text_tertiary))
-                    .child(item.name().into_owned()),
+                    .child(item.item().name().into_owned()),
             )
             .child(remove)
             .into_any_element()
@@ -305,12 +303,12 @@ impl Render for ShelfView {
         let duration = filemar_ui_base::anim::duration(m::MOTION_MOVE, settings);
         let case = filemar_platform::current().path_case();
         let now = filemar_ui_base::anim::now();
-        let items: Vec<Item> = crate::shelf::get(cx).items().iter().map(ShelfItem::item).collect();
-        self.rows.sync(&items, now, duration);
+        let items = crate::shelf::get(cx).items();
+        let count = items.len();
+        self.rows.sync(items, now, duration);
         if self.rows.moving(now, duration) {
             filemar_ui_base::anim::request_frame(window, cx);
         }
-        let count = items.len();
         let mut body: Vec<AnyElement> = Vec::new();
         for group in self.rows.groups(case) {
             body.push(self.group(&group, now, duration, p, window, cx));

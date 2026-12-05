@@ -16,14 +16,14 @@ use super::volumes;
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
-use crate::sidebar::{Row, RowAction, SideAction};
+use crate::sidebar::{Row, RowAction, RowTarget, SideAction};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::PaletteColor;
+use filemar_fs::path::{ItemPath, Place};
 use filemar_fs::server::ServerAddress;
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt as _;
 use gpui::{App, Context, WeakEntity};
-use std::path::Path;
 
 /// Builds a row menu: entries grouped, a separator between groups.
 struct Entries {
@@ -96,28 +96,34 @@ impl Entries {
     }
 
     /// A favorite file: open, show in its folder, clipboard, rename, delete, remove from the favorites, move.
-    fn file_entries(&mut self, row: &Row, moves: Vec<MenuEntry>, cx: &App) {
+    fn file_entries(&mut self, file: &ItemPath, moves: Vec<MenuEntry>, cx: &App) {
         if let Some(open) = self.cmd_entry(Cmd::Open, cx) {
             self.push(0, open.bold());
         }
-        self.action(0, t("common.open_file_location"), SideAction::ShowInFolder(row.path.clone()));
+        self.action(0, t("common.open_file_location"), SideAction::ShowInFolder(file.clone()));
         self.item_entries(cx);
         self.cmd(4, Cmd::RemoveFromFavorites, cx);
         moves.into_iter().for_each(|e| self.push(4, e));
     }
 
     /// A folder, drive or location (`moves`: its Move up / Move down).
-    fn folder_entries(&mut self, pane: &NavPane, row: &Row, moves: Vec<MenuEntry>, read: WinRead<'_>, cx: &App) {
-        let path = &row.path;
+    fn folder_entries(
+        &mut self,
+        pane: &NavPane,
+        (row, place): (&Row, &Place),
+        moves: Vec<MenuEntry>,
+        read: WinRead<'_>,
+        cx: &App,
+    ) {
         if let Some(open) = self.cmd_entry(Cmd::Open, cx) {
             self.push(0, open.bold());
         }
         self.cmd(0, Cmd::OpenInNewWindow, cx);
-        let tabs = self.tabs_submenu(path, read, cx);
+        let tabs = self.tabs_submenu(place, read, cx);
         self.push(0, tabs);
-        if pane.expandable(row) {
-            let open = pane.sidebar.tree().is_expanded(row.section, path);
-            let (section, tree_path) = (row.section, path.clone());
+        if let Some(folder) = row.local_folder().filter(|_| pane.expandable(row)) {
+            let open = pane.sidebar.tree().is_expanded(row.section, folder);
+            let (section, tree_path) = (row.section, folder.to_path_buf());
             self.label(0, if open { t("sidebar.collapse") } else { t("sidebar.expand") }, move |root, window, cx| {
                 root.with_part(nav_pane::at, window, cx, |pane, wcx| {
                     pane.sidebar.tree_mut().toggle(section, &tree_path);
@@ -125,7 +131,7 @@ impl Entries {
                 });
             });
         }
-        if crate::archive::kind_of(path).is_trash() {
+        if *place == Place::Trash {
             self.label(1, Command::get(Cmd::EmptyTrash).text(), |root, window, cx| {
                 root.with_part(file_ops::at, window, cx, |_, wcx| super::trash::confirm_purge(None, wcx))
             });
@@ -154,8 +160,7 @@ impl Entries {
     }
 
     /// "Tabs ▸" for the row's folder: new tab, new tab group, one of the window's groups.
-    fn tabs_submenu(&self, path: &Path, read: WinRead<'_>, cx: &App) -> MenuEntry {
-        let paths = vec![path.to_path_buf()];
+    fn tabs_submenu(&self, place: &Place, read: WinRead<'_>, cx: &App) -> MenuEntry {
         let send: crate::tabs::menu::Send = {
             let root = self.root.clone();
             std::rc::Rc::new(move |cmd, window, cx| {
@@ -164,7 +169,7 @@ impl Entries {
             })
         };
         let own = [Cmd::OpenInNewTab, Cmd::OpenInNewTabGroup].into_iter().filter_map(|c| self.cmd_entry(c, cx));
-        crate::tabs::menu::folder_tabs_menu(read.tabs(), &paths, own.collect(), &send)
+        crate::tabs::menu::folder_tabs_menu(read.tabs(), vec![place.clone()], own.collect(), &send)
     }
 
     /// Folder color ▸ with the palette and "No color", when the row's folder can have a color.
@@ -184,27 +189,24 @@ pub(super) fn row_menu(pane: &NavPane, row: &Row, read: WinRead<'_>, cx: &mut Co
     if row.saved_search {
         return super::saved_searches::row_menu(row, moves, cx);
     }
-    match &row.action {
-        Some(RowAction::Mount(device)) => return volumes::mount_entries(device, &cx.weak_entity()),
-        Some(RowAction::Connect(address)) => return server_menu(address, cx),
-        None => {}
-    }
-    let path = row.path.clone();
-    let volume = volumes::volume_entries(&path, &cx.weak_entity(), cx);
     let mut m = Entries::new(cx.weak_entity(), Some(row.clone()));
-    if row.file {
-        m.file_entries(row, moves, cx);
-    } else {
-        m.folder_entries(pane, row, moves, read, cx);
+    match &row.target {
+        RowTarget::Action(RowAction::Mount(device)) => return volumes::mount_entries(device, &cx.weak_entity()),
+        RowTarget::Action(RowAction::Connect(address)) => return server_menu(address, cx),
+        // A sync pair whose folder is not entered yet has only the pair's entries.
+        RowTarget::Action(RowAction::EditPair(_)) => {}
+        RowTarget::File(file) => m.file_entries(file, moves, cx),
+        RowTarget::Place(place) => m.folder_entries(pane, (row, place), moves, read, cx),
     }
     // Network locations: reconnect a remembered drive, or disconnect.
-    match &row.state.network {
-        Some((false, Some(source))) => {
-            m.action(6, t("common.reconnect"), SideAction::Reconnect(path, (**source).clone()))
+    match (&row.state.network, row.place()) {
+        (Some((false, Some(source))), Some(Place::Folder(path))) => {
+            m.action(6, t("common.reconnect"), SideAction::Reconnect(path.clone(), (**source).clone()))
         }
-        Some((true, _)) => m.action(6, t("common.disconnect"), SideAction::Disconnect(path.clone())),
+        (Some((true, _)), Some(place)) => m.action(6, t("common.disconnect"), SideAction::Disconnect(place.clone())),
         _ => {}
     }
+    let volume = row.local_folder().map(|f| volumes::volume_entries(f, &cx.weak_entity(), cx)).unwrap_or_default();
     for entry in volume {
         m.push(6, entry);
     }
@@ -239,8 +241,10 @@ pub(super) fn row_menu(pane: &NavPane, row: &Row, read: WinRead<'_>, cx: &mut Co
 /// (`moves`), delete it.
 fn tag_menu(row: &Row, moves: Vec<MenuEntry>, cx: &mut Context<Root>) -> Vec<MenuEntry> {
     let mut m = Entries::new(cx.weak_entity(), Some(row.clone()));
-    m.action(0, Command::get(Cmd::Open).text(), SideAction::Go(row.path.clone()));
-    m.action(0, Command::get(Cmd::OpenInNewTab).text(), SideAction::GoNewTab(row.path.clone()));
+    if let Some(place) = row.place() {
+        m.action(0, Command::get(Cmd::Open).text(), SideAction::Go(place.clone()));
+        m.action(0, Command::get(Cmd::OpenInNewTab).text(), SideAction::GoNewTab(place.clone()));
+    }
     let edit = row.name.to_string();
     m.cmd(1, Cmd::Rename, cx);
     m.label(1, t("tags.edit_tag_menu"), move |root, window, cx| {

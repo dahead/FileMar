@@ -1,11 +1,12 @@
 //! Paths and names: how paths compare on this system ([`PathCase`], [`PathKey`]), one checked path part
-//! ([`FileName`]), valid and free names ([`NameRules`], [`NameShape`], [`unique_name`]), an item by its path and kind
-//! ([`Item`]), the place a list or tab shows ([`Place`], [`LocalPath`], [`ItemPath`], [`RemotePath`],
+//! ([`FileName`]), the volumes paths lie on ([`MountPoints`]), valid and free names ([`NameRules`], [`NameShape`],
+//! [`unique_name`]), an item by its path and kind ([`Item`]), the place a list or tab shows ([`Place`], [`LocalPath`], [`ItemPath`], [`RemotePath`],
 //! [`ArchivePath`]), and the roots of Windows paths ([`DriveLetter`], [`UncPath`]).
 
 mod drive;
 mod file_name;
 mod item;
+mod mounts;
 mod naming;
 mod paths;
 mod place;
@@ -13,6 +14,7 @@ mod place;
 pub use drive::{DriveLetter, UncPath};
 pub use file_name::FileName;
 pub use item::{Item, name_of};
+pub use mounts::MountPoints;
 pub use naming::{CopyMark, NameParts, NameProblem, NameRules, NameShape, free_name, rename_selection, unique_name};
 pub use paths::{PathCase, PathKey, normalize, trim_trailing_separator};
 pub use place::{

@@ -29,7 +29,7 @@ impl ListPane {
                 let views = &mut pane.views;
                 let folder = pane.list.update(cx, |l, cx| l.take_drop(views, cx));
                 if let (Some(d), Some(folder)) = (drag.current(), folder) {
-                    crate::drop::drop_into(&d, folder, window, cx);
+                    crate::drop::drop_into(&d, &folder, window, cx);
                 }
             }))
             .on_drop::<ExternalPaths>(cx.listener(|pane, paths: &ExternalPaths, window, cx| {
@@ -37,7 +37,7 @@ impl ListPane {
                 let folder = pane.list.update(cx, |l, cx| l.take_drop(views, cx));
                 if let Some(folder) = folder {
                     let d = Drag::external(paths, cx);
-                    crate::drop::drop_into(&d, folder, window, cx);
+                    crate::drop::drop_into(&d, &folder, window, cx);
                 }
             }))
     }
