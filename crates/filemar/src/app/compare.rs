@@ -16,11 +16,11 @@ use crate::list::{FileList, ListPane, ListingStamp};
 use crate::tabs::{Half, SplitPair, TabId};
 use filemar_fs::compare::{CompareOptions, Comparison};
 use filemar_fs::control::Control;
+use filemar_fs::path::Place;
 use filemar_fs::transfer::OpKind;
 use filemar_ui_base::theme::metrics as m;
 use futures::future::Either;
 use gpui::{App, Context, Entity, Task, Window};
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -47,7 +47,7 @@ pub(super) struct CompareSession {
     /// How far the compare bar is open (0 … 1, animated).
     bar: filemar_ui_base::anim::Anim,
     /// Where navigating together just sent the other list (its navigation event is not followed back).
-    echo: Option<std::path::PathBuf>,
+    echo: Option<Place>,
 }
 
 struct Running {
@@ -240,8 +240,8 @@ impl CompareSession {
 
     /// Navigate together: half `moved` went from `from` to `to`; while comparing, the other half opens its subfolder
     /// of the same name, or its parent when both went up. Its own navigation event is not followed back.
-    pub(super) fn follow(&mut self, moved: Half, from: &Path, to: &Path, read: WinRead<'_>, cx: &mut Context<Root>) {
-        if self.echo.as_deref() == Some(to) {
+    pub(super) fn follow(&mut self, moved: Half, from: &Place, to: &Place, read: WinRead<'_>, cx: &mut Context<Root>) {
+        if self.echo.as_ref() == Some(to) {
             self.echo = None;
             return;
         }
@@ -254,14 +254,14 @@ impl CompareSession {
         let (_, other) = moved.split(lists);
         let other_id = ids.tab(moved.other());
         let case = filemar_platform::current().path_case();
-        let same = |a: &Path, b: &Path| case.same_path(a, b);
         let target = {
             let o = other.read(cx);
-            let name = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned());
-            if to.parent().is_some_and(|p| same(p, from)) {
-                name(to).and_then(|n| o.subfolder_named(&n, case))
-            } else if from.parent().is_some_and(|p| same(p, to)) && name(o.folder()) == name(from) {
-                o.folder().parent().map(Path::to_path_buf)
+            if to.parent(false).is_some_and(|p| p.same(from, case)) {
+                to.name().and_then(|n| o.subfolder_named(n, case))
+            } else if from.parent(false).is_some_and(|p| p.same(to, case))
+                && o.place().and_then(Place::name) == from.name()
+            {
+                o.place().and_then(|p| p.parent(false))
             } else {
                 None
             }

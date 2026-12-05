@@ -243,7 +243,7 @@ impl FolderWatch {
                 tops.push(name);
             }
         }
-        let Some(root) = vcx.core.place().local_folder().cloned() else { return };
+        let Some(root) = vcx.core.local_folder().cloned() else { return };
         let (_, control) = self.scan.job.start();
         let limits = Limits {
             levels: 1,

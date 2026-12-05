@@ -1,26 +1,17 @@
-//! Listing "This PC" (`Places::this_pc`): the drives and mounted volumes as folder items named by their absolute
-//! root path, so the list's `folder.join(name)` is the drive itself.
+//! Listing "This PC" (`Places::this_pc`): the drives and mounted volumes with their display names.
 
-use crate::types::{Location, LocationGroup};
-use filemar_fs::listing::{ItemKind, ItemMeta};
-use std::ffi::OsStr;
+use crate::types::{Location, LocationGroup, ThisPcDrive};
 
-/// Visits the drive and network locations of `locations` as folders (each root once), and `label` with each one's
-/// display name.
-pub(crate) fn list_drives(
-    locations: &[Location],
-    visit: &mut dyn FnMut(&OsStr, ItemMeta),
-    label: &mut dyn FnMut(&OsStr, &str),
-) {
-    let mut seen: Vec<&std::path::Path> = Vec::new();
+/// The drive and network locations of `locations`, each root once, with their display names.
+pub(crate) fn list_drives(locations: &[Location]) -> Vec<ThisPcDrive> {
+    let mut drives: Vec<ThisPcDrive> = Vec::new();
     for loc in locations.iter().filter(|l| matches!(l.group, LocationGroup::Drives | LocationGroup::Network)) {
-        if seen.contains(&loc.path.as_path()) {
+        if drives.iter().any(|d| d.root == loc.path) {
             continue;
         }
-        seen.push(&loc.path);
-        visit(loc.path.as_os_str(), ItemMeta { kind: ItemKind::Folder, ..Default::default() });
-        label(loc.path.as_os_str(), &drive_label(loc));
+        drives.push(ThisPcDrive { root: loc.path.clone(), label: drive_label(loc) });
     }
+    drives
 }
 
 /// Display name of a drive in This PC: its name, with its device where the system names one – "Data (/dev/sda1)"

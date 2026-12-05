@@ -51,14 +51,26 @@ impl FileList {
                     self.rebuild_view();
                     changed = true;
                 }
-                Msg::Labels(labels) => self.annotations.set_labels(labels),
+                Msg::Settled(place) => {
+                    // The read found out whether `backup.zip` is an archive or a real folder (watched then).
+                    self.core.set_place(Some(place.clone()));
+                    cx.emit(ListEvent::Shown(place));
+                    if !self.finding.in_search() {
+                        self.watch_folder(cx);
+                    }
+                    self.fetch_disk_space(cx);
+                }
                 // A re-read keeps the old items on screen until its listing comes: what belongs to the new items
                 // waits for it.
                 Msg::Note(note) => match held(&mut self.browsing) {
                     Some(loader) => loader.hold(note),
                     None => self.annotations.take_note(note),
                 },
-                Msg::NeedsLogin => cx.emit(ListEvent::NeedsLogin(self.core.folder().to_path_buf())),
+                Msg::NeedsLogin => {
+                    if let Some(place) = self.core.place() {
+                        cx.emit(ListEvent::NeedsLogin(place.clone()));
+                    }
+                }
                 Msg::Done(result) => {
                     done = Some(result);
                     break;
@@ -69,16 +81,6 @@ impl FileList {
             filemar_ui_base::trace::end("refresh");
             let sort_again = self.browsing.finish(result);
             super::budget::check(cx);
-            if crate::archive::looks_archived(self.core.folder()) {
-                // The read found out whether `backup.zip` is an archive or a real folder (watched then); the tab
-                // parses its path again when told.
-                if self.core.reparse_folder(&crate::archive::LearnedFolders) {
-                    cx.emit(ListEvent::Shown(self.core.folder().to_path_buf()));
-                }
-                if !self.finding.in_search() {
-                    self.watch_folder(cx);
-                }
-            }
             if sort_again {
                 self.resort();
             }

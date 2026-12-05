@@ -120,7 +120,7 @@ impl Plat {
                 vcx.notify();
             }
             Act::Parent => {
-                if vcx.core.place().parent(true).is_none() {
+                if vcx.core.parent_path(true).is_none() {
                     self.screen.toast(vcx, t("plat.top_level").to_owned());
                     return vcx.notify();
                 }
@@ -314,11 +314,11 @@ impl Plat {
             Pic::Door | Pic::Portal => self.go(vcx, Then::Enter(path), cx),
             Pic::File(_) | Pic::Critter(_) => {
                 let archive =
-                    vcx.host().is_archive_name(vcx.core.listing().name(item)) && !vcx.core.place().kind().is_remote();
+                    vcx.host().is_archive_name(vcx.core.listing().name(item)) && !vcx.core.place_kind().is_remote();
                 if archive {
                     return self.go(vcx, Then::Enter(path), cx);
                 }
-                if vcx.core.place().kind().items_local() {
+                if vcx.core.place_kind().items_local() {
                     vcx.emit(ViewEvent::Opened(vec![path.clone()]));
                 }
                 vcx.request(ListRequest::OpenFiles(vec![path]));

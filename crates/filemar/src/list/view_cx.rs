@@ -75,9 +75,9 @@ impl FileList {
         for request in requests {
             match request {
                 ListRequest::Navigate { path, reselect } => {
-                    self.navigate(views, path, cx);
+                    self.navigate_path(views, &path, cx);
                     if let Some(names) = reselect {
-                        self.browsing.reselect(names);
+                        self.browsing.reselect(names.into_iter().map(Into::into).collect());
                     }
                 }
                 ListRequest::GoUp => self.go_up(views, cx),

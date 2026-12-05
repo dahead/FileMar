@@ -2,7 +2,9 @@
 //! them are operations' tasks; the list reads the trash again when one ends).
 
 use super::FileList;
+use super::annotations::SourceItem;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::path::Place;
 use filemar_platform::TrashEntry;
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -10,12 +12,15 @@ use std::path::PathBuf;
 impl FileList {
     /// The list shows the trash.
     pub(crate) fn in_trash(&self) -> bool {
-        self.core.place().kind().is_trash()
+        matches!(self.core.place(), Some(Place::Trash))
     }
 
     /// The trash entry of item `i` (only while the trash is shown).
     pub(super) fn trash_entry(&self, i: ItemIx) -> Option<&TrashEntry> {
-        self.info().trash_entry(&self.core, i)
+        match self.annotations.source().item(i) {
+            SourceItem::Trash(entry) => Some(entry),
+            SourceItem::InPlace | SourceItem::Drive(_) | SourceItem::Real(_) => None,
+        }
     }
 
     /// The ids of the selected trash items.

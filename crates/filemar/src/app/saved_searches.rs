@@ -173,7 +173,7 @@ fn draft(list: Option<Entity<FileList>>, cx: &App) -> SavedSearch {
         return SavedSearch { id: SavedSearchId::new(), name: String::new(), ..shown.clone() };
     }
     let folder = l.folder();
-    let real = l.place().kind().items_local();
+    let real = l.place().is_some_and(filemar_fs::path::Place::items_local);
     draft.folder = if real { folder.to_string_lossy().into_owned() } else { home() };
     let find = l.find();
     let text = find.text().trim().to_owned();

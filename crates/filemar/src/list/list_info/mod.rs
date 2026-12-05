@@ -2,9 +2,10 @@
 //! filter, messages. [`ListInfo`] borrows these parts of [`FileList`] for one view call; its fields are private, so a
 //! view reads them only through the named methods, never as whole structs.
 
-use super::annotations::Annotations;
+use super::annotations::{Annotations, SourceItem};
 use super::browsing::Browsing;
 use super::finding::Finding;
+use super::finding::Results;
 use super::{FileList, Scope, interaction};
 use crate::icons::{ItemAt, LocalItem};
 use filemar_core::folder_colors::Rgb;
@@ -14,7 +15,7 @@ use filemar_fs::compare::CompareMark;
 use filemar_fs::compare::CompareResult;
 use filemar_fs::listing::FileItem;
 use filemar_fs::listing::{DuplicateGroup, ItemIx, ItemVec};
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::search::SavedSearch;
 use filemar_i18n::t;
 use filemar_platform::{DiskSpace, TrashEntry};
@@ -29,6 +30,19 @@ use gpui::Rgba;
 use std::path::PathBuf;
 
 mod row_facts;
+
+/// Where an item lies ([`ListInfo::spot`]).
+#[derive(Clone, Copy)]
+enum Spot<'a> {
+    /// In the trash: the entry's real path and where it was deleted from.
+    Trash(&'a TrashEntry),
+    /// At a real path of its own (a tag or compare view's item).
+    Real(&'a LocalPath),
+    /// A search hit in its folder below the searched one.
+    Hit(&'a Results),
+    /// In the shown place under its name (also a drive of This PC, named by its root path).
+    InPlace,
+}
 
 #[derive(Clone, Copy)]
 pub(super) struct ListInfo<'a> {
@@ -92,42 +106,42 @@ impl<'a> ListInfo<'a> {
     where
         'a: 'b,
     {
-        self.annotations.places().display_name(core, item)
+        match self.annotations.source().item(item) {
+            SourceItem::Drive(drive) => &drive.label,
+            SourceItem::InPlace | SourceItem::Trash(_) | SourceItem::Real(_) => core.listing().name(item),
+        }
     }
 
-    /// The trash entry of item `i` (only while the trash is shown).
-    pub(super) fn trash_entry(&self, core: &ListCore, i: ItemIx) -> Option<&'a TrashEntry> {
-        self.annotations.virtual_items().trash_entry(core, i)
-    }
-
-    /// The real path of item `i` of a tag view or a compare view.
-    pub(super) fn tagged_path(&self, core: &ListCore, i: ItemIx) -> Option<&'a LocalPath> {
-        self.annotations.virtual_items().tagged_path(core, i)
+    /// Where item `i` lies: at a path of its own (the trash's entries, This PC's drives, the items of tag and compare
+    /// views, as their read said), below the searched folder (a search hit) or in the shown place.
+    fn spot(&self, i: ItemIx) -> Spot<'a> {
+        match (self.annotations.source().item(i), self.finding.results()) {
+            (SourceItem::Trash(entry), _) => Spot::Trash(entry),
+            (SourceItem::Drive(_), _) => Spot::InPlace,
+            (SourceItem::Real(path), _) => Spot::Real(path),
+            (SourceItem::InPlace, Some(results)) => Spot::Hit(results),
+            (SourceItem::InPlace, None) => Spot::InPlace,
+        }
     }
 
     /// Full path of item `i`: search hits lie in subfolders.
     pub(super) fn item_path(&self, core: &ListCore, i: ItemIx) -> PathBuf {
-        if let Some(entry) = self.trash_entry(core, i) {
-            return entry.real.to_path_buf();
+        match self.spot(i) {
+            Spot::Trash(entry) => entry.real.to_path_buf(),
+            Spot::Real(path) => path.to_path_buf(),
+            Spot::Hit(_) | Spot::InPlace => self.item_at(core, i).path(),
         }
-        if let Some(path) = self.tagged_path(core, i) {
-            return path.to_path_buf();
-        }
-        self.item_at(core, i).path()
     }
 
     /// Folder of item `i`.
     pub(super) fn item_folder(&self, core: &ListCore, i: ItemIx) -> PathBuf {
-        if let Some(parent) = self.trash_entry(core, i).and_then(|e| e.real.parent()) {
-            return parent.to_path_buf();
-        }
-        if let Some(parent) = self.tagged_path(core, i).and_then(|p| p.as_path().parent()) {
-            return parent.to_path_buf();
-        }
-        match self.finding.results() {
-            Some(r) => r.root().path().join(r.folder_of(i)),
-            None => core.folder().to_path_buf(),
-        }
+        let parent = match self.spot(i) {
+            Spot::Trash(entry) => entry.real.parent(),
+            Spot::Real(path) => path.as_path().parent(),
+            Spot::Hit(r) => return r.root_path().join(r.folder_of(i)),
+            Spot::InPlace => None,
+        };
+        parent.unwrap_or(core.folder()).to_path_buf()
     }
 
     /// Where item `i` lies, without building its path: search hits in subfolders, the items of the trash and of tag
@@ -136,16 +150,12 @@ impl<'a> ListInfo<'a> {
     where
         'a: 'c,
     {
-        if let Some(entry) = self.trash_entry(core, i) {
-            return ItemAt::of(&entry.real);
-        }
-        if let Some(path) = self.tagged_path(core, i) {
-            return ItemAt::of(path);
-        }
         let name = core.listing().os_name(i);
-        match self.finding.results() {
-            Some(r) => ItemAt::Below(r.root().path(), r.folder_of(i), name),
-            None => ItemAt::In(core.folder(), name),
+        match self.spot(i) {
+            Spot::Trash(entry) => ItemAt::of(&entry.real),
+            Spot::Real(path) => ItemAt::of(path),
+            Spot::Hit(r) => ItemAt::Below(r.root_path(), r.folder_of(i), name),
+            Spot::InPlace => ItemAt::In(core.folder(), name),
         }
     }
 
@@ -156,16 +166,53 @@ impl<'a> ListInfo<'a> {
     where
         'a: 'c,
     {
-        if let Some(entry) = self.trash_entry(core, i) {
-            return Some(LocalItem::At(&entry.real));
-        }
-        if let Some(path) = self.tagged_path(core, i) {
-            return Some(LocalItem::At(path));
-        }
         let name = core.listing().os_name(i);
-        match self.finding.results() {
-            Some(r) => Some(LocalItem::Below(r.root().local_folder()?, r.folder_of(i), name)),
-            None => Some(LocalItem::In(core.place().local_folder()?, name)),
+        match self.spot(i) {
+            Spot::Trash(entry) => Some(LocalItem::At(&entry.real)),
+            Spot::Real(path) => Some(LocalItem::At(path)),
+            Spot::Hit(r) => Some(LocalItem::Below(r.root().local_folder()?, r.folder_of(i), name)),
+            Spot::InPlace => Some(LocalItem::In(core.local_folder()?, name)),
+        }
+    }
+
+    /// The place item `i` opens as when it is entered: a folder, or an archive file that opens as a folder (told from
+    /// a real folder named like one by what the folder readers learned); a trash item at its real path; `None` for
+    /// an item of a place without subfolders.
+    pub(super) fn item_place(&self, core: &ListCore, i: ItemIx) -> Option<Place> {
+        let name = core.listing().os_name(i);
+        let place = match self.spot(i) {
+            Spot::Trash(entry) => Place::Folder(entry.real.clone()),
+            Spot::Real(path) => Place::Folder(path.clone()),
+            Spot::Hit(r) => Place::Folder(r.root().local_folder()?.join(r.folder_of(i)).join(name)),
+            Spot::InPlace => core.place()?.child(name)?,
+        };
+        Some(crate::archive::settle(place))
+    }
+
+    /// The text of the "Folder" column for item `i`: the folder it lies in (where a trash item was deleted from),
+    /// for the items of the places over many folders; empty elsewhere.
+    pub(super) fn folder_label(&self, i: ItemIx, out: &mut String) {
+        out.clear();
+        match self.spot(i) {
+            Spot::Trash(entry) => {
+                if let Some(parent) = entry.original.parent() {
+                    out.push_str(&parent.to_string_lossy());
+                }
+            }
+            Spot::Real(path) => {
+                if let Some(parent) = path.as_path().parent() {
+                    out.push_str(&parent.to_string_lossy());
+                }
+            }
+            Spot::Hit(r) => {
+                out.push_str(&filemar_ui_base::format::path_title(r.root_path()));
+                let dir = r.folder_of(i);
+                if !dir.is_empty() {
+                    out.push(std::path::MAIN_SEPARATOR);
+                    out.push_str(dir);
+                }
+            }
+            Spot::InPlace => {}
         }
     }
 
@@ -217,7 +264,7 @@ impl<'a> ListInfo<'a> {
 
     /// The shown comparison's result as it stands now.
     pub(super) fn compare_result(&self, core: &ListCore) -> Option<&'a CompareResult> {
-        if !core.place().kind().compare_job().is_some() {
+        if !matches!(core.place(), Some(Place::Compare(_))) {
             return None;
         }
         self.annotations.compared().result()
@@ -298,7 +345,7 @@ impl<'a> ListInfo<'a> {
         // A load runs, or the listing was dropped for the memory budget.
         b.is_reading()
             || b.is_unloaded()
-            || (core.place().kind() == filemar_fs::path::PlaceKind::Search && self.is_search_running())
+            || (matches!(core.place(), Some(Place::SavedSearch(_))) && self.is_search_running())
     }
 
     /// What a view built once from the items (treemap, calendar or metro map of server folders and search hits)
@@ -356,7 +403,7 @@ impl<'a> ListInfo<'a> {
             None if self.shown_saved_search().is_some() && !self.is_filtered() => t("saved_search.no_results"),
             None if self.finding.in_search() => t("list.no_results_try_shorter"),
             None if self.is_filtered() => t("list.no_items_match_filter"),
-            None if core.place().kind().compare_job().is_some() => t("compare.no_duplicates_left"),
+            None if matches!(core.place(), Some(Place::Compare(_))) => t("compare.no_duplicates_left"),
             None => t("common.folder_empty"),
         };
         let p = core.palette();

@@ -6,15 +6,14 @@
 use super::loader::{Loader, Wake};
 use filemar_core::session::WindowSession;
 use filemar_core::settings::LearnedFolders;
-use filemar_fs::path::{PathCase, Place};
-use std::path::{Path, PathBuf};
+use filemar_fs::path::{LocalPath, PathCase, Place};
 use std::sync::{Arc, Mutex};
 
 /// The waker a read calls: none until a list takes the read over.
 type WakeSlot = Arc<Mutex<Option<Wake>>>;
 
 struct Prefetch {
-    folder: PathBuf,
+    folder: LocalPath,
     loader: Loader,
     wake: WakeSlot,
 }
@@ -35,8 +34,8 @@ pub(crate) fn start(windows: &[WindowSession], learned: LearnedFolders) {
             _ => active.checked_sub(1).filter(|&left| window.tabs[left].split),
         };
         for tab in [Some(active), partner].into_iter().flatten().filter_map(|i| window.tabs.get(i)) {
-            let Some(folder) = tab.place.as_ref().map(Place::to_path) else { continue };
-            if tab.shell_tab || !worth_reading(&folder) || prefetched.iter().any(|p| p.folder == folder) {
+            let Some(Place::Folder(folder)) = &tab.place else { continue };
+            if tab.shell_tab || !worth_reading(folder) || prefetched.iter().any(|p| p.folder == *folder) {
                 continue;
             }
             let wake = WakeSlot::default();
@@ -49,23 +48,22 @@ pub(crate) fn start(windows: &[WindowSession], learned: LearnedFolders) {
             });
             // Before the app's lanes exist: a thread of its own (at most two reads per start window).
             let own = |job| filemar_ui_base::worker::start("list-folder", job).map(drop);
-            let place = crate::archive::place(folder.clone());
+            let place = Place::Folder(folder.clone());
             let loader = Loader::start(place, platform.dir_reader(), call, None, learned, own);
-            prefetched.push(Prefetch { folder, loader, wake });
+            prefetched.push(Prefetch { folder: folder.clone(), loader, wake });
         }
     }
 }
 
-fn worth_reading(folder: &Path) -> bool {
-    // Not even a real folder named like an archive (`backup.zip/`): every such name counts as an archive here.
-    let kind = filemar_fs::path::PlaceKind::of(folder, &filemar_platform::place_rules());
-    folder.is_absolute() && kind == filemar_fs::path::PlaceKind::Local
+fn worth_reading(folder: &LocalPath) -> bool {
+    // Not even a real folder named like an archive (`backup.zip/`): only the read tells it from an archive.
+    folder.is_absolute() && !Place::Folder(folder.clone()).named_like_archive()
 }
 
 /// The running read of `folder`, now waking the list through `wake`; `None` if it was not read ahead.
-pub(crate) fn take(folder: &Path, case: PathCase, wake: Wake) -> Option<Loader> {
+pub(crate) fn take(folder: &LocalPath, case: PathCase, wake: Wake) -> Option<Loader> {
     let mut prefetched = PREFETCHED.lock().ok()?;
-    let index = prefetched.iter().position(|p| case.same_path(&p.folder, folder))?;
+    let index = prefetched.iter().position(|p| p.folder.same(folder, case))?;
     let prefetch = prefetched.swap_remove(index);
     if let Ok(mut slot) = prefetch.wake.lock() {
         *slot = Some(wake.clone());

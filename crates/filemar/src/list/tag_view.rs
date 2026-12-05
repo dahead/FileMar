@@ -5,20 +5,22 @@
 
 use super::FileList;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::path::Place;
 
 impl FileList {
     /// The list shows the items carrying a tag.
     pub(crate) fn in_tag_view(&self) -> bool {
-        self.core.place().kind() == filemar_fs::path::PlaceKind::Tag
+        matches!(self.core.place(), Some(Place::Tag(_)))
     }
 
-    /// The selected items' tags can be changed: in a real folder, and in a tag view (its items' paths are real).
+    /// The selected items' tags can be changed: in a real folder, and in a tag view or a saved search's results
+    /// (their items' paths are real).
     pub(crate) fn tags_writable(&self) -> bool {
-        self.place_kind().items_local() || self.in_tag_view() || self.in_saved_search()
+        self.core.place().is_some_and(Place::tags_writable)
     }
 
-    /// The real paths of every item of a tag view (its tags are read from them).
+    /// Every item of a tag view at its real path (its tags are read from them).
     pub(super) fn all_tagged_items(&self) -> Vec<ItemIx> {
-        self.core.listing().ixs().take(self.annotations.virtual_items().path_count()).collect()
+        self.core.listing().ixs().take(self.annotations.source().real_path_count()).collect()
     }
 }

@@ -38,7 +38,7 @@ impl Backpack {
                 taken += 1;
             }
         }
-        if !vcx.core.place().kind().items_removable() {
+        if !vcx.core.place_kind().items_removable() {
             self.from_read_only = true;
         }
         taken
@@ -57,7 +57,7 @@ impl Backpack {
         if self.carried.is_empty() {
             return Err(t("plat.backpack_empty").to_owned());
         }
-        if !vcx.core.place().kind().takes_items() {
+        if !vcx.core.place_kind().takes_items() {
             return Err(t("plat.cannot_drop_here").to_owned());
         }
         let (target, into): (PathBuf, Option<String>) = match house {

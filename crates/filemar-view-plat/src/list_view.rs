@@ -86,7 +86,7 @@ impl ViewCommands for Plat {
                 vcx.core.mode() == crate::MODE && (vcx.core.sel().count() > 0 || self.course.focus_item(vcx).is_some())
             }
             // The backpack is not empty.
-            c if c.is(DROP) => self.pack.carries(vcx) && vcx.core.place().kind().takes_items(),
+            c if c.is(DROP) => self.pack.carries(vcx) && vcx.core.place_kind().takes_items(),
             EMPTY => self.pack.carries(vcx),
             THROW_AWAY => self.pack.can_discard(vcx, self.course.focus_item(vcx).is_some()),
             _ => return None,

@@ -97,7 +97,7 @@ impl Root {
             ListEvent::NeedsLogin(folder)
                 if !self.dialogs.is_open() && self.workspace.active_list().as_ref() == Some(&list) =>
             {
-                let address = folder.to_string_lossy().into_owned();
+                let address = folder.to_string();
                 let server = Some((address, String::new()));
                 self.with_part(item_actions::at, window, cx, |i, wcx| i.connect_server(server, wcx));
             }

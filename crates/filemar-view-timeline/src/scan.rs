@@ -61,7 +61,7 @@ impl Timeline {
             return;
         }
         let tops: Vec<OsString> = items.iter().map(|&i| vcx.core.listing().os_name(i).to_owned()).collect();
-        let Some(root) = vcx.core.place().local_folder().cloned() else { return };
+        let Some(root) = vcx.core.local_folder().cloned() else { return };
         let (_, control) = self.weights.scan.job.start();
         let limits = Limits {
             levels: 1,

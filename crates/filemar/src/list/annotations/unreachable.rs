@@ -1,6 +1,7 @@
 //! Network drives and mounts in This PC that do not answer: grayed out with a red cross on the icon, like the
 //! navigation pane shows them (the network monitor checks them, `crate::network`).
 
+use super::item_source::ItemSource;
 use crate::network::NetSnapshot;
 use filemar_fs::listing::ItemIx;
 use filemar_view::core::ListCore;
@@ -18,12 +19,13 @@ impl Unreachable {
         !self.items.is_empty() && self.items.contains(&item)
     }
 
-    /// Follows the network monitor's last check (only in This PC; work only when the check or the items changed).
-    pub(super) fn sync(&mut self, core: &ListCore, snapshot: &NetSnapshot) {
-        if !core.place().kind().is_this_pc() {
+    /// Follows the network monitor's last check (only for This PC's drives; work only when the check or the items
+    /// changed).
+    pub(super) fn sync(&mut self, core: &ListCore, source: &ItemSource, snapshot: &NetSnapshot) {
+        let ItemSource::Drives(drives) = source else {
             self.items.clear();
             return;
-        }
+        };
         let key = (
             snapshot.version,
             core.content().index_stamp().load,
@@ -39,9 +41,9 @@ impl Unreachable {
             return;
         }
         for i in core.listing().ixs() {
-            // A drive's item is named by its whole root path, so the join is that path.
-            let path = core.folder().join(core.listing().os_name(i));
-            if snapshot.states.get(&path).is_some_and(|s| !s.reachable) {
+            if let Some(drive) = drives.get(i)
+                && snapshot.states.get(drive.root.as_path()).is_some_and(|s| !s.reachable)
+            {
                 self.items.push(i);
             }
         }

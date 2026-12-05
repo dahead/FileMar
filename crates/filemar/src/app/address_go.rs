@@ -19,6 +19,7 @@ use filemar_fs::path::{LocalPath, Place};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use gpui::App;
+use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
 /// What "Paste and go" found on the clipboard.
@@ -26,7 +27,7 @@ enum Clip {
     /// One copied folder: shown.
     Folder(Place),
     /// Copied items: their folder, with those in it selected.
-    Select(Place, Vec<String>),
+    Select(Place, Vec<OsString>),
     /// No files: the text is used as an address.
     Text,
 }
@@ -234,7 +235,7 @@ fn select_in_folder(paths: &[PathBuf]) -> Clip {
     let names = paths
         .iter()
         .filter(|p| p.parent() == Some(folder))
-        .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+        .filter_map(|p| p.file_name().map(OsStr::to_os_string))
         .collect();
     Clip::Select(place, names)
 }

@@ -88,7 +88,7 @@ fn read(folder: &Place, hidden: Hidden, reader: &dyn DirReader) -> Subfolders {
         Place::Folder(local) => reader.read_subfolders(local, hidden, &mut add),
         Place::Remote(remote) => remote_subfolders(remote, hidden, &mut add),
         Place::ThisPc => {
-            platform.places().this_pc(&mut |name, _| add(name), &mut |_, _| {});
+            platform.places().this_pc().iter().for_each(|drive| add(drive.root.as_os_str()));
             Ok(())
         }
         Place::Shares(server) => platform.network().shares(server, &mut |name, _| add(name)),

@@ -21,7 +21,7 @@ use filemar_core::copy_path::{PathFormat, format_paths};
 use filemar_core::navigation::{Favorite, FavoriteTarget};
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::{GroupBy, NamePatterns, SortOrder};
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::rename::{RenameOptions, RenameResult};
 use filemar_view::view_cmd::CmdKind;
 use gpui::{App, AppContext as _, Context, Entity};
@@ -66,7 +66,7 @@ impl ActiveList {
         let list = pane.read(wcx.cx).shown(wcx.cx);
         let mut paths = list.targets().paths();
         // The items of This PC are drives.
-        let volumes = !paths.is_empty() && list.place().kind().is_this_pc();
+        let volumes = !paths.is_empty() && matches!(list.place(), Some(Place::ThisPc));
         if paths.is_empty() {
             paths.push(list.folder().to_path_buf());
         }
@@ -103,8 +103,10 @@ impl ActiveList {
     fn open_disk_usage(folder: LocalPath, wcx: &mut WinCx<'_, '_>) {
         let dialog = wcx.cx.new(|cx| DiskUsage::new(folder, cx));
         let answer = |_: &mut ActiveList, e: &UsageAction, wcx: &mut WinCx<'_, '_>| {
-            if let (UsageAction::Go(path), Some(pane)) = (e, wcx.read.active_pane()) {
-                pane.update(wcx.cx, |p, cx| p.navigate(path.clone(), cx));
+            if let (UsageAction::Go(path), Some(pane)) = (e, wcx.read.active_pane())
+                && let Some(place) = crate::archive::place_of(path)
+            {
+                pane.update(wcx.cx, |p, cx| p.navigate(place, cx));
             }
             wcx.request(WindowRequest::CloseDialog);
         };
@@ -222,7 +224,7 @@ impl CommandTarget for ActiveList {
                     let items = list.targets().items;
                     let folder = match items.as_slice() {
                         [one] if one.is_folder() => crate::archive::local_path(&one.path),
-                        _ => list.place().local_folder().cloned(),
+                        _ => list.place().and_then(Place::local_folder).cloned(),
                     };
                     // Only a folder on this computer is scanned.
                     if let Some(folder) = folder {

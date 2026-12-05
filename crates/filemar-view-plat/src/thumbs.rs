@@ -26,7 +26,7 @@ impl Exhibits {
             self.thumbs_for = Some(stamp);
         }
         let wanted = draws.iter().any(|d| d.pic == Pic::File(IMAGE) && !self.thumbs.contains_key(&d.item));
-        let local = vcx.core.place().local_folder().is_some();
+        let local = vcx.core.local_folder().is_some();
         if !wanted || !vcx.host().settings(cx).list.show_thumbnails || !local || vcx.in_search() {
             return false;
         }
@@ -34,7 +34,7 @@ impl Exhibits {
         let mut more = false;
         with_icons(vcx.host(), cx, |icons, _| {
             let generation = vcx.core.content_mut().icon_generation(icons);
-            let Some(folder) = vcx.core.place().local_folder() else { return };
+            let Some(folder) = vcx.core.local_folder() else { return };
             let mut budget = tp::THUMBS_PER_FRAME;
             for d in draws.iter().filter(|d| d.pic == Pic::File(IMAGE)) {
                 if self.thumbs.contains_key(&d.item) {

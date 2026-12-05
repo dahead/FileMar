@@ -84,6 +84,11 @@ impl Place {
         }
     }
 
+    /// [`Place::parent`] of the place a text names, as text.
+    pub fn parent_of(path: &Path, drives_in_this_pc: bool, rules: &dyn PlaceRules) -> Option<PathBuf> {
+        Place::from_path(path, rules).ok()?.parent(drives_in_this_pc).map(|p| p.to_path())
+    }
+
     /// Whether `path` is This PC's text (no parsing, no allocation).
     pub fn is_this_pc_path(path: &Path) -> bool {
         path.as_os_str() == THIS_PC
@@ -159,9 +164,8 @@ fn share_list(text: &str, slash: bool) -> Option<ServerName> {
 /// The folder inside an archive `path` names: the archive is the outermost component named like one that is not
 /// known to be a real folder ([`PlaceRules`]). Only the folder reader finds out on the disk (it may learn that
 /// `backup.zip` is a real folder; the text is read again then).
-fn archive_of(path: &Path, rules: &dyn PlaceRules) -> Option<ArchiveLocation> {
-    let format = |c: Component| c.as_os_str().to_str().and_then(ArchiveFormat::browsable);
-    if !path.components().any(|c| format(c).is_some()) {
+pub(super) fn archive_of(path: &Path, rules: &dyn PlaceRules) -> Option<ArchiveLocation> {
+    if !archive_named(path) {
         return None;
     }
     let mut file = PathBuf::with_capacity(path.as_os_str().len());
@@ -176,4 +180,14 @@ fn archive_of(path: &Path, rules: &dyn PlaceRules) -> Option<ArchiveLocation> {
         }
     }
     None
+}
+
+/// The browsable archive format a path component's name has.
+fn format(c: Component) -> Option<ArchiveFormat> {
+    c.as_os_str().to_str().and_then(ArchiveFormat::browsable)
+}
+
+/// Whether a part of `path` is named like an archive that opens as a folder.
+pub(super) fn archive_named(path: &Path) -> bool {
+    path.components().any(|c| format(c).is_some())
 }

@@ -15,6 +15,7 @@ use filemar_fs::compare::CompareResult;
 use filemar_fs::listing::GroupBy;
 use filemar_fs::listing::{DuplicateGroup, ItemVec};
 use filemar_fs::listing::{SortDirection, SortKey, SortOrder};
+use filemar_fs::path::Place;
 use filemar_fs::usage::HashAlgorithm;
 use gpui::Context;
 use std::path::PathBuf;
@@ -39,14 +40,13 @@ pub(in crate::list) fn preset() -> Look {
 impl FileList {
     /// The list shows the result of a comparison.
     pub(crate) fn in_compare_view(&self) -> bool {
-        self.core.place().kind().compare_job().is_some()
+        matches!(self.core.place(), Some(Place::Compare(_)))
     }
 
     /// "Compare files" can run: the items lie on this computer (also in a tag view or a compare result, whose
     /// items have real paths) and something is selected, or nothing is and the list shows a folder of this computer.
     pub(crate) fn can_compare_files(&self) -> bool {
-        let real =
-            self.place_kind().items_local() || self.in_tag_view() || self.in_compare_view() || self.in_saved_search();
+        let real = self.core.place().is_some_and(Place::items_have_real_paths);
         real && (self.has_selection() || self.plain_folder().is_some())
     }
 

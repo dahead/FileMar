@@ -4,6 +4,7 @@ use super::inputs::Inputs;
 use super::plan::RenamePlan;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
+use filemar_fs::path::PathKey;
 use filemar_fs::rename::{self, RenameOptions, RenameResult, RenameSource};
 use filemar_i18n::t;
 use gpui::{App, AppContext as _, Context, EventEmitter, FocusHandle, Focusable, Subscription, Window};
@@ -51,7 +52,7 @@ impl BatchRename {
     pub(crate) fn new(
         folder: PathBuf,
         sources: Vec<RenameSource>,
-        existing: HashSet<String>,
+        existing: HashSet<PathKey>,
         options: RenameOptions,
         window: &mut Window,
         cx: &mut Context<Self>,

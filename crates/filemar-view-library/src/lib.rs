@@ -237,7 +237,7 @@ impl Library {
     /// The folder of shelf `s` on this computer (for the e-books' covers); `None` where the shown folder is not one.
     fn local_shelf<'v>(&self, vcx: &'v ViewRead<'_>, s: u32) -> Option<std::borrow::Cow<'v, LocalPath>> {
         if s == 0 {
-            return vcx.core.place().local_folder().map(std::borrow::Cow::Borrowed);
+            return vcx.core.local_folder().map(std::borrow::Cow::Borrowed);
         }
         let &item = self.shelved(vcx)?.dirs.get(s as usize - 1)?;
         vcx.local_item(item).map(|i| std::borrow::Cow::Owned(i.path()))

@@ -195,7 +195,7 @@ fn follow_drives(pane: &mut NavPane, tabs: &Tabs, cx: &mut Context<Root>) {
     }
     for list in tabs.strip().tabs().iter().filter_map(|tab| tab.content().list().cloned()) {
         list.update(cx, |l, cx| {
-            if l.place().kind().is_this_pc() {
+            if matches!(l.place(), Some(filemar_fs::path::Place::ThisPc)) {
                 l.refresh(cx);
             }
         });

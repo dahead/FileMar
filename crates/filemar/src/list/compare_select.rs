@@ -6,13 +6,14 @@
 use super::FileList;
 use filemar_fs::compare::{Candidate, Keep, LinkPair, kept};
 use filemar_fs::listing::{ItemIx, ItemVec};
+use filemar_fs::path::Place;
 use gpui::Context;
 
 impl FileList {
     /// The selected items can be deleted, cut and moved: they lie in a writable folder, or in a compare view (whose
     /// items are files with real paths).
     pub(crate) fn items_removable(&self) -> bool {
-        self.core.place().kind().items_removable()
+        self.core.place().is_some_and(Place::items_removable)
     }
 
     /// The shown compare view has a duplicate group.

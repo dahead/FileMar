@@ -24,14 +24,14 @@ use std::path::{Path, PathBuf};
 /// computer (no virtual, server or archive folder).
 pub(super) fn new_pair(wcx: &mut WinCx<'_, '_>) {
     let pane = wcx.read.active_pane();
-    let local = pane.map(|p| {
+    let local = pane.and_then(|p| {
         let l = p.read(wcx.cx).shown(wcx.cx);
-        match &l.targets().items[..] {
-            [one] if one.is_folder() => one.path.clone(),
-            _ => l.folder().to_path_buf(),
-        }
+        let place = match &l.targets().items[..] {
+            [one] if one.is_folder() => crate::archive::place_of(&one.path),
+            _ => l.place().cloned(),
+        };
+        place?.local_folder().map(|f| f.to_path_buf())
     });
-    let local = local.and_then(|l| crate::archive::place(l).local_folder().map(|f| f.to_path_buf()));
     edit_pair(None, local, false, wcx);
 }
 

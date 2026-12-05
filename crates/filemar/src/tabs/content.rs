@@ -5,6 +5,7 @@
 
 use crate::list::{FileList, ListPane};
 use gpui::Entity;
+use std::ffi::OsString;
 
 #[derive(Default)]
 pub(crate) struct TabContent {
@@ -17,7 +18,7 @@ pub(crate) struct TabContent {
     /// only when the tab is first shown, and the result may have no other holder by then.
     compared: Option<crate::compared::SharedResult>,
     /// Item to select once the list exists and has read the folder (`/select` from the command line).
-    pending_select: Option<String>,
+    pending_select: Option<OsString>,
 }
 
 impl TabContent {
@@ -54,11 +55,11 @@ impl TabContent {
         self.compared = result;
     }
 
-    pub(crate) fn set_pending_select(&mut self, name: Option<String>) {
+    pub(crate) fn set_pending_select(&mut self, name: Option<OsString>) {
         self.pending_select = name;
     }
 
-    pub(crate) fn take_pending_select(&mut self) -> Option<String> {
+    pub(crate) fn take_pending_select(&mut self) -> Option<OsString> {
         self.pending_select.take()
     }
 }

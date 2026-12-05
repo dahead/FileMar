@@ -5,19 +5,17 @@ use super::compared::ComparedView;
 use super::cut::CutMarks;
 use super::facts::ItemFacts;
 use super::folder_colors::FolderColors;
+use super::item_source::ItemSource;
 use super::notes::{AnnotationMsg, ReadNote};
 use super::places::PlaceItems;
 use super::summaries::Summaries;
 use super::tag_masks::TagMasks;
-use super::virtual_items::VirtualItems;
 use crate::list::shaping::TagStage;
 use crate::list::{Cleared, Lifecycle};
 use crate::network::NetHandle;
-use filemar_fs::listing::{ItemVec, Listing};
-use filemar_fs::path::LocalPath;
+use filemar_fs::listing::Listing;
 use filemar_platform::Location;
 use filemar_view::core::{Content, IndexStamp};
-use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 /// The annotation parts of one list; no state of its own. The parts only the annotation modules reach are their
@@ -31,10 +29,10 @@ pub(in crate::list) struct Annotations {
     compare: CompareMarks,
     /// The result a compare view shows and its checksums.
     compared: ComparedView,
-    /// The place's labels, the unreachable drives and the cloud state.
+    /// The unreachable drives and the cloud state.
     pub(super) places: PlaceItems,
-    /// The trash's entries and the real paths of the views over many folders.
-    virtual_items: VirtualItems,
+    /// Where the items lie: in the place, or at the paths the virtual places' read gave them.
+    pub(super) source: ItemSource,
     /// The items' tags.
     pub(super) tags: TagMasks,
     /// The last totals of the selection and the compare marks.
@@ -48,15 +46,14 @@ pub(in crate::list) struct Annotations {
 pub(in crate::list) struct Stashed {
     /// A compare view's result and checksums (the loader finds the same result again on the re-read).
     compared: ComparedView,
-    /// A tag or compare view's real paths by item index, kept with the listing they belong to.
-    tagged: ItemVec<LocalPath>,
+    /// Where the items lie, kept with the listing it belongs to.
+    source: ItemSource,
 }
 
 impl Stashed {
     /// Heap bytes it keeps (for the memory budget).
     pub(in crate::list) fn heap_bytes(&self) -> usize {
-        let paths = self.tagged.capacity() * size_of::<PathBuf>();
-        paths + self.tagged.iter().map(|p| p.as_os_str().len()).sum::<usize>()
+        self.source.heap_bytes()
     }
 }
 
@@ -68,7 +65,7 @@ impl Annotations {
             compare: CompareMarks::default(),
             compared: ComparedView::default(),
             places: PlaceItems::new(locations, net),
-            virtual_items: VirtualItems::new(),
+            source: ItemSource::Place,
             tags: TagMasks::default(),
             summaries: Summaries::default(),
             colors: FolderColors::default(),
@@ -111,15 +108,11 @@ impl Annotations {
     /// Takes what the read said about its items, once they are the ones shown.
     pub(in crate::list) fn take_note(&mut self, note: ReadNote) {
         match note {
-            ReadNote::Trash(entries) => self.virtual_items.set_trash(entries),
-            ReadNote::Tagged(paths) => self.virtual_items.set_paths(paths),
+            ReadNote::Trash(entries) => self.source = ItemSource::Trash(entries),
+            ReadNote::Drives(drives) => self.source = ItemSource::Drives(drives),
+            ReadNote::RealPaths(paths) => self.source = ItemSource::RealPaths(paths),
             ReadNote::Compared(result, shown) => self.compared.set(result, shown),
         }
-    }
-
-    /// Display names of the items of a virtual folder by item name (drive labels in This PC).
-    pub(in crate::list) fn set_labels(&mut self, labels: Vec<(String, String)>) {
-        self.places.set_labels(labels);
     }
 
     /// Takes a worker's result for the items of `content`.
@@ -136,8 +129,9 @@ impl Annotations {
         &self.places
     }
 
-    pub(in crate::list) fn virtual_items(&self) -> &VirtualItems {
-        &self.virtual_items
+    /// Where the items lie.
+    pub(in crate::list) fn source(&self) -> &ItemSource {
+        &self.source
     }
 
     pub(in crate::list) fn tags(&self) -> &TagMasks {
@@ -169,13 +163,13 @@ impl Annotations {
 
     /// The folder goes into the cache: what is worth keeping goes with it.
     pub(in crate::list) fn stash(&mut self) -> Stashed {
-        Stashed { compared: self.compared.take(), tagged: self.virtual_items.take_paths() }
+        Stashed { compared: self.compared.take(), source: std::mem::take(&mut self.source) }
     }
 
     /// A cached folder is shown again.
     pub(in crate::list) fn restore(&mut self, stashed: Stashed) {
         self.compared = stashed.compared;
-        self.virtual_items.set_paths(stashed.tagged);
+        self.source = stashed.source;
     }
 
     /// Resets the parts `ev` makes outdated.
@@ -186,9 +180,12 @@ impl Annotations {
                 drop(self.stash());
                 self.places.leave();
             }
-            // Keyed by the indices of the old items.
-            Lifecycle::ItemsCleared(Cleared::Read | Cleared::Search) => self.colors.clear(),
-            Lifecycle::ItemsCleared(Cleared::Gone) => {}
+            // Keyed by the indices of the old items; the next read or the search hits say where the new ones lie.
+            Lifecycle::ItemsCleared(Cleared::Read | Cleared::Search) => {
+                self.colors.clear();
+                self.source = ItemSource::Place;
+            }
+            Lifecycle::ItemsCleared(Cleared::Gone) => self.source = ItemSource::Place,
             // Work on the items stops, the compare marks go.
             Lifecycle::Unloaded => {
                 self.facts.stop_sizes();

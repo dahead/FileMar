@@ -4,7 +4,8 @@
 //! instead of looking at a text; the text form is written and read only where a place leaves or enters filemar's
 //! types.
 
-use super::{ArchiveFormat, ArchivePath, ItemPath, LocalPath, RemotePath, ServerName};
+use super::text_form::{archive_named, archive_of};
+use super::{ArchiveFormat, ArchivePath, ItemPath, LocalPath, PlaceRules, RemotePath, ServerName};
 use crate::path::{FileName, PathCase, UncPath};
 use crate::search::SavedSearchId;
 use crate::tags::TagId;
@@ -107,6 +108,84 @@ impl Place {
     /// The items can be deleted, cut and moved: also a compare view's (files with real paths).
     pub fn items_removable(&self) -> bool {
         self.items_renamable() || matches!(self, Place::Compare(_))
+    }
+
+    /// The items are files on this computer at paths of their own: a local folder's, and those of the views over
+    /// many folders (a tag's items, a saved search's results, a comparison's files), which can be compared.
+    pub fn items_have_real_paths(&self) -> bool {
+        match self {
+            Place::Folder(_) | Place::Tag(_) | Place::SavedSearch(_) | Place::Compare(_) => true,
+            Place::Archive(_) | Place::Remote(_) | Place::ThisPc | Place::Trash | Place::Jobs | Place::Shares(_) => {
+                false
+            }
+        }
+    }
+
+    /// The items' tags can be changed: a local folder's, a tag view's and a saved search's (their paths are real).
+    pub fn tags_writable(&self) -> bool {
+        match self {
+            Place::Folder(_) | Place::Tag(_) | Place::SavedSearch(_) => true,
+            Place::Archive(_)
+            | Place::Remote(_)
+            | Place::ThisPc
+            | Place::Trash
+            | Place::Jobs
+            | Place::Shares(_)
+            | Place::Compare(_) => false,
+        }
+    }
+
+    /// The last part of a folder's path: a local folder's name (a drive's root path has none), the folder inside an
+    /// archive or the archive file at its root, a server folder's name; `None` for the virtual places.
+    pub fn name(&self) -> Option<&OsStr> {
+        match self {
+            Place::Folder(path) => path.file_name(),
+            Place::Archive(at) => at.inner.name().map(OsStr::new).or_else(|| at.file.file_name()),
+            Place::Remote(at) => at.path.name().map(OsStr::new),
+            Place::ThisPc
+            | Place::Trash
+            | Place::Jobs
+            | Place::Shares(_)
+            | Place::Tag(_)
+            | Place::SavedSearch(_)
+            | Place::Compare(_) => None,
+        }
+    }
+
+    /// Whether a folder on this computer or inside an archive has a part named like an archive (`backup.zip`): only
+    /// the disk tells whether that part is an archive file or a real folder ([`Place::settled`]).
+    pub fn named_like_archive(&self) -> bool {
+        match self {
+            Place::Folder(path) => archive_named(path),
+            Place::Archive(_) => true,
+            Place::Remote(_)
+            | Place::ThisPc
+            | Place::Trash
+            | Place::Jobs
+            | Place::Shares(_)
+            | Place::Tag(_)
+            | Place::SavedSearch(_)
+            | Place::Compare(_) => false,
+        }
+    }
+
+    /// This place decided again with what `rules` know now of the real folders named like archives: a folder whose
+    /// part turned out to be an archive file lies inside that archive, a folder inside an "archive" that turned out
+    /// to be a real folder is a folder. Every other place stays as it is.
+    pub fn settled(self, rules: &dyn PlaceRules) -> Place {
+        let path = match self {
+            Place::Folder(path) => path,
+            Place::Archive(at) => {
+                let mut path = at.file.into_path_buf();
+                path.extend(at.inner.parts());
+                LocalPath::parsed(path)
+            }
+            other => return other,
+        };
+        match archive_of(&path, rules) {
+            Some(at) => Place::Archive(at),
+            None => Place::Folder(path),
+        }
     }
 
     /// The items are files on this computer in this folder, to be read and changed in place (thumbnails, media

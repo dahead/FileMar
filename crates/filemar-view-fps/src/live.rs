@@ -179,7 +179,7 @@ impl Counts {
         if tops.is_empty() {
             return;
         }
-        let Some(root) = vcx.core.place().local_folder().cloned() else { return };
+        let Some(root) = vcx.core.local_folder().cloned() else { return };
         let (_, control) = self.job.start();
         let limits = Limits {
             levels: 1,

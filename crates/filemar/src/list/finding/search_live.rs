@@ -7,25 +7,26 @@ use crate::list::FileList;
 use crate::list::receive::Async;
 use filemar_fs::listing::ItemIx;
 use filemar_view::core::IndexStamp;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 impl FileList {
     /// A hit of the results was renamed from `old` to `new` in `folder`: it changes in place and stays selected.
     /// Returns false when the list shows no results (the caller reloads the folder instead).
-    pub(in crate::list) fn rename_in_results(&mut self, folder: &Path, old: &str, new: &str) -> bool {
+    pub(in crate::list) fn rename_in_results(&mut self, folder: &Path, old: &OsStr, new: &OsStr) -> bool {
         if !self.finding.in_search() {
             return false;
         }
         let found = self.core.listing().ixs().find(|&i| {
             !self.core.listing().item(i).is_removed()
-                && self.core.listing().name(i) == old
+                && self.core.listing().os_name(i) == old
                 && self.item_folder(i) == folder
         });
         let Some(i) = found else { return true };
         let meta = self.core.listing().meta(i);
         let listing = self.listing_mut();
         listing.mark_removed(i);
-        let new_i = listing.push_str(new, meta);
+        let new_i = listing.push_os(new, meta);
         if let Some(r) = self.finding.results_mut() {
             r.copy_hit(i);
         }

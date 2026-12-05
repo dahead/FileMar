@@ -6,9 +6,13 @@ use crate::list::Lifecycle;
 use crate::widgets::TextInput;
 use filemar_fs::listing::{ItemIx, Listing, row_of};
 use gpui::{Entity, Subscription};
+use std::ffi::{OsStr, OsString};
 
 struct Edit {
     item: ItemIx,
+    /// The item's name when the rename began.
+    name: OsString,
+    /// That name as the field's first text.
     original: String,
     /// Created on the next render (it needs the window); until then only the request exists.
     input: Option<(Entity<TextInput>, Subscription)>,
@@ -42,9 +46,10 @@ impl RenameEditor {
         std::hash::Hash::hash(&self.is_open(), h);
     }
 
-    /// Opens a rename of `item`, named `original` now.
-    pub(super) fn begin(&mut self, item: ItemIx, original: String) {
-        self.edit = Some(Edit { item, original, input: None, problem: None, focused: false });
+    /// Opens a rename of `item`, named `name` now.
+    pub(super) fn begin(&mut self, item: ItemIx, name: OsString) {
+        let original = name.to_string_lossy().into_owned();
+        self.edit = Some(Edit { item, name, original, input: None, problem: None, focused: false });
     }
 
     /// Ends the rename without renaming.
@@ -62,8 +67,8 @@ impl RenameEditor {
     }
 
     /// Ends the rename: its item and its name when it began.
-    pub(super) fn take(&mut self) -> Option<(ItemIx, String)> {
-        self.edit.take().map(|e| (e.item, e.original))
+    pub(super) fn take(&mut self) -> Option<(ItemIx, OsString)> {
+        self.edit.take().map(|e| (e.item, e.name))
     }
 
     /// The renamed item.
@@ -112,9 +117,9 @@ impl RenameEditor {
     /// A reload replaced the listing (other item numbers): the rename follows its item by name; a renamed item that
     /// is gone ends it.
     pub(super) fn follow(&mut self, listing: &Listing) {
-        let find = |name: &str| listing.ixs().find(|&i| listing.name(i) == name && !listing[i].is_removed());
+        let find = |name: &OsStr| listing.ixs().find(|&i| listing.os_name(i) == name && !listing[i].is_removed());
         if let Some(e) = &mut self.edit {
-            match find(&e.original) {
+            match find(&e.name) {
                 Some(item) => e.item = item,
                 None => self.edit = None,
             }

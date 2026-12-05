@@ -8,7 +8,9 @@ use crate::list::view_states::ViewStates;
 use filemar_core::undo::UndoEntry;
 use filemar_fs::listing::Change;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::path::{LocalPath, Place};
 use gpui::Context;
+use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
 /// Results of background work started by the list.
@@ -18,13 +20,13 @@ pub(super) enum Async {
     /// A result for the annotations alone (media facts, checksums).
     Annotations(super::annotations::AnnotationMsg),
     /// Show `folder` with the item `name` selected (a link's target).
-    ShowItem(PathBuf, String),
+    ShowItem(LocalPath, OsString),
     /// An opened shortcut points to this folder: show it (`true`: in a new tab, several files were opened).
-    OpenFolder(PathBuf, bool),
+    OpenFolder(LocalPath, bool),
     Renamed {
         folder: PathBuf,
-        old: String,
-        new: String,
+        old: OsString,
+        new: OsString,
     },
     /// A new folder or file was created at this path (it is selected and renamed next, while its folder is shown).
     Created(PathBuf),
@@ -76,12 +78,14 @@ impl FileList {
 
     fn receive_async(&mut self, views: &mut ViewStates, msg: Async, cx: &mut Context<Self>) {
         match msg {
-            Async::Browsing(m) => self.browsing.receive(m, self.core.folder()),
+            Async::Browsing(m) => self.browsing.receive(m, self.core.local_folder()),
             Async::Annotations(m) => self.annotations.receive(m, self.core.content()),
-            Async::OpenFolder(folder, true) => cx.emit(ListEvent::OpenInNewTab(folder)),
-            Async::OpenFolder(folder, false) => self.navigate(views, folder, cx),
+            Async::OpenFolder(folder, true) => cx.emit(ListEvent::OpenInNewTab(folder.into_path_buf())),
+            Async::OpenFolder(folder, false) => {
+                self.navigate(views, crate::archive::settle(Place::Folder(folder)), cx);
+            }
             Async::ShowItem(folder, name) => {
-                self.navigate(views, folder, cx);
+                self.navigate(views, crate::archive::settle(Place::Folder(folder)), cx);
                 self.browsing.reselect(vec![name]);
             }
             Async::Renamed { folder, old, new } => {
@@ -92,7 +96,7 @@ impl FileList {
                 }
                 // Nothing on a server can be undone (the undo steps work on this computer's files).
                 if let Some(folder) = crate::archive::local_path(&folder) {
-                    cx.emit(ListEvent::Undo(UndoEntry::Rename { folder, pairs: vec![(old.into(), new.into())] }));
+                    cx.emit(ListEvent::Undo(UndoEntry::Rename { folder, pairs: vec![(old, new)] }));
                 }
             }
             Async::RemoteEdited(local, remote) => cx.emit(ListEvent::RemoteEdited { local, remote }),
@@ -100,7 +104,7 @@ impl FileList {
                 // The undo entry names the item that was made; select and rename it only while its folder is shown.
                 if path.parent() == Some(self.core.folder()) {
                     self.refresh(cx);
-                    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    let name = path.file_name().map(OsStr::to_os_string).unwrap_or_default();
                     self.browsing.reselect(vec![name]);
                     self.rename.begin_after_reselect();
                 }

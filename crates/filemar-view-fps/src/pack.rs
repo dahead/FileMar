@@ -56,7 +56,7 @@ impl Pack {
                 taken += 1;
             }
         }
-        if !vcx.core.place().kind().items_removable() {
+        if !vcx.core.place_kind().items_removable() {
             self.from_read_only = true;
         }
         hud.toast(vcx, tn!("fps.picked_up", taken, taken));
@@ -67,7 +67,7 @@ impl Pack {
         if self.inventory.is_empty() {
             return;
         }
-        if !vcx.core.place().kind().takes_items() {
+        if !vcx.core.place_kind().takes_items() {
             hud.toast(vcx, t("fps.cannot_drop_here").to_owned());
             return vcx.notify();
         }

@@ -60,11 +60,11 @@ impl Fps {
             Target::File(item) => {
                 let path = vcx.item_path(item);
                 let archive =
-                    vcx.host().is_archive_name(vcx.core.listing().name(item)) && !vcx.core.place().kind().is_remote();
+                    vcx.host().is_archive_name(vcx.core.listing().name(item)) && !vcx.core.place_kind().is_remote();
                 if archive {
                     return vcx.request(ListRequest::Navigate { path, reselect: None });
                 }
-                if vcx.core.place().kind().items_local() {
+                if vcx.core.place_kind().items_local() {
                     vcx.emit(ViewEvent::Opened(vec![path.clone()]));
                 }
                 vcx.request(ListRequest::OpenFiles(vec![path]));
@@ -75,7 +75,7 @@ impl Fps {
 
     /// Walks out through the exit to the parent folder.
     pub(crate) fn parent(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
-        if vcx.core.place().parent(true).is_none() {
+        if vcx.core.parent_path(true).is_none() {
             self.screen.toast(vcx, t("fps.top_level").to_owned());
             return vcx.notify();
         }

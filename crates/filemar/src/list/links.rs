@@ -5,8 +5,9 @@ use super::FileList;
 use super::receive::Async;
 use crate::list::view_states::ViewStates;
 
-use filemar_fs::path::{Item, NameShape, unique_name};
+use filemar_fs::path::{Item, LocalPath, NameShape, Place, unique_name};
 use gpui::Context;
+use std::ffi::OsString;
 use std::path::PathBuf;
 
 impl FileList {
@@ -22,8 +23,8 @@ impl FileList {
             return self.open_view_target_location(views, cx);
         }
         let Some(i) = self.core.sel().in_order(self.core.shown().view()).next() else { return };
-        let (folder, name) = (self.item_folder(i), self.core.listing().name(i).to_owned());
-        self.navigate(views, folder, cx);
+        let (folder, name) = (self.item_folder(i), self.core.listing().os_name(i).to_os_string());
+        self.navigate_path(views, &folder, cx);
         self.browsing.reselect(vec![name]);
     }
 
@@ -32,11 +33,11 @@ impl FileList {
     pub(in crate::list) fn show_from_outside(
         &mut self,
         views: &mut ViewStates,
-        folder: PathBuf,
-        select: Option<String>,
+        folder: Place,
+        select: Option<OsString>,
         cx: &mut Context<Self>,
     ) {
-        if self.finding.in_search() || folder != self.core.folder() {
+        if self.finding.in_search() || self.core.place() != Some(&folder) {
             self.navigate(views, folder, cx);
         } else {
             self.finding.reset();
@@ -66,13 +67,13 @@ impl FileList {
             };
             let (Some(folder), Some(name)) = (target.parent(), target.file_name()) else {
                 // A link to a root: show the root itself.
-                return send(Async::OpenFolder(target, false));
+                return send(Async::OpenFolder(LocalPath::from_system(target), false));
             };
             if std::fs::symlink_metadata(&target).is_err() {
                 let shown = target.to_string_lossy().into_owned();
                 return send(Async::error(filemar_i18n::tf!("list.link_target_does_not", shown)));
             }
-            send(Async::ShowItem(folder.to_path_buf(), name.to_string_lossy().into_owned()));
+            send(Async::ShowItem(LocalPath::from_system(folder), name.to_os_string()));
         });
     }
 
@@ -80,7 +81,7 @@ impl FileList {
     /// symbolic link "Link to name") on a worker; the watcher shows them.
     pub(in crate::list) fn create_shortcuts(&mut self, views: &mut ViewStates) {
         let targets = self.targets(views).items;
-        let Some(dir) = self.core.place().local_folder().filter(|_| !targets.is_empty()).cloned() else { return };
+        let Some(dir) = self.core.local_folder().filter(|_| !targets.is_empty()).cloned() else { return };
         let (platform, send) = (filemar_platform::current(), self.sender());
         let lnk = platform.capabilities().shell_links;
         filemar_ui_base::worker::spawn("create-link", move || {

@@ -66,7 +66,7 @@ impl Survey {
         if tops.is_empty() && !parent {
             return;
         }
-        let Some(root) = vcx.core.place().local_folder().cloned() else { return };
+        let Some(root) = vcx.core.local_folder().cloned() else { return };
         let (_, control) = self.scan.job.start();
         let limits = Limits {
             show_hidden: vcx.core.shown().show_hidden(),

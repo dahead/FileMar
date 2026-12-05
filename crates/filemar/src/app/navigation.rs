@@ -66,7 +66,7 @@ impl NavPane {
                 if let (Some(folder), Some(name)) = (path.parent().and_then(crate::archive::place_of), path.file_name())
                 {
                     wcx.later(workspace::at, move |w, wcx| w.go(folder, wcx));
-                    let names = vec![name.to_string_lossy().into_owned()];
+                    let names = vec![name.to_os_string()];
                     wcx.later(workspace::at, move |w, wcx| w.select_names(names, wcx));
                     wcx.request(WindowRequest::FocusList);
                 }

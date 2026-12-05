@@ -6,7 +6,7 @@ use super::search_worker::Msg;
 use crate::ops::clip::CutMark;
 use filemar_fs::control::Control;
 use filemar_fs::listing::{ItemIx, ItemVec, Listing};
-use filemar_fs::path::PlaceText;
+use filemar_fs::path::Place;
 use filemar_fs::search::SavedSearch;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -40,7 +40,9 @@ pub(in crate::list) struct Results {
     query: String,
     /// The folder searched below (the shown folder, or a saved search's folder): a local folder lends the hits'
     /// paths to the system.
-    root: PlaceText,
+    root: Place,
+    /// The searched folder's text form, which the hits' folders are relative to.
+    root_path: PathBuf,
     /// The saved search these are the results of, as it was when the search started.
     saved: Option<Box<SavedSearch>>,
     /// The folder the running search is in.
@@ -68,7 +70,7 @@ impl Results {
     pub(super) fn new(
         scope: Scope,
         query: &str,
-        root: PlaceText,
+        root: Place,
         saved: Option<Box<SavedSearch>>,
         rx: Receiver<Msg>,
         control: Control,
@@ -76,6 +78,7 @@ impl Results {
         Results {
             scope,
             query: query.to_owned(),
+            root_path: root.to_path(),
             root,
             saved,
             current: None,
@@ -98,8 +101,13 @@ impl Results {
     }
 
     /// The folder searched below.
-    pub(in crate::list) fn root(&self) -> &PlaceText {
+    pub(in crate::list) fn root(&self) -> &Place {
         &self.root
+    }
+
+    /// The searched folder's path, which the hits' folders are relative to.
+    pub(in crate::list) fn root_path(&self) -> &Path {
+        &self.root_path
     }
 
     /// The saved search these are the results of, as it was when the search started.
@@ -130,7 +138,7 @@ impl Results {
     /// to it (its own name for the folder itself).
     pub(in crate::list) fn location(&self) -> Option<String> {
         let current = self.current.as_deref()?;
-        let shown = match current.strip_prefix(self.root.path()) {
+        let shown = match current.strip_prefix(&self.root_path) {
             Ok(rel) if !rel.as_os_str().is_empty() => rel.to_string_lossy(),
             _ => filemar_ui_base::format::path_title(current),
         };
@@ -200,7 +208,7 @@ impl Results {
             .iter()
             .map(|d| {
                 // The searched folder is `root`, not the shown folder (a saved search's tab shows `::Search:<id>`).
-                let folder = if d.is_empty() { self.root.path().to_path_buf() } else { self.root.path().join(d) };
+                let folder = if d.is_empty() { self.root_path.clone() } else { self.root_path.join(d) };
                 changed.iter().any(|c| case.is_under(&folder, c))
             })
             .collect()
@@ -214,7 +222,7 @@ impl Results {
     /// The hit folder that is the cut items' folder.
     pub(in crate::list) fn cut_dir(&self, cut: &CutMark) -> Option<usize> {
         let case = filemar_platform::current().path_case();
-        let (cut_key, folder_key) = (case.path_key(&cut.folder), case.path_key(self.root.path()));
+        let (cut_key, folder_key) = (case.path_key(&cut.folder), case.path_key(&self.root_path));
         let Ok(rel) = cut_key.as_path().strip_prefix(folder_key.as_path()) else { return None };
         let rel = case.path_key(rel);
         self.dirs.iter().position(|d| case.path_key(Path::new(d)) == rel)

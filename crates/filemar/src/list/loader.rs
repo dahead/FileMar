@@ -10,7 +10,7 @@ use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{self, FolderPlacement, SortOrder};
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_fs::listing::{ItemKind, Listing};
-use filemar_fs::path::{LocalPath, Place, PlaceText};
+use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::transfer::JobId;
 use filemar_i18n::t;
 use filemar_ui_base::worker::LaneJob;
@@ -36,8 +36,9 @@ pub(crate) enum Msg {
         sort: SortOrder,
         folders: FolderPlacement,
     },
-    /// Display names of the items of a virtual folder by item name (drive labels in This PC).
-    Labels(Vec<(String, String)>),
+    /// The place read is another kind than it was shown as: a folder named like an archive (`backup.zip`) is a real
+    /// folder, or an archive file after all (sent before the listing).
+    Settled(Place),
     /// What the read tells the annotations about its items (sent before their listing).
     Note(ReadNote),
     /// The folder is on a server that needs the user (a password, a host key to accept); `Done` follows.
@@ -64,7 +65,7 @@ impl Loader {
     /// `sorted`, the result arrives as one [`Msg::Complete`] instead of batches. `learned` bounds the folders named
     /// like archives the read remembers as real folders.
     pub(crate) fn start(
-        place: PlaceText,
+        place: Place,
         reader: Arc<dyn DirReader>,
         wake: Wake,
         sorted: Option<Sorting>,
@@ -79,22 +80,26 @@ impl Loader {
             if stop.is_cancelled() {
                 return;
             }
-            let place = match crate::archive::looks_archived(place.path()) {
+            let place = match place.named_like_archive() {
                 true => {
-                    // The disk tells archives from folders named like them: the kind is parsed again after that.
-                    crate::archive::learn(place.path(), learned);
-                    place.reparse(&crate::archive::LearnedFolders)
+                    // The disk tells archives from folders named like them: the place is decided again after that.
+                    crate::archive::learn(&place, learned);
+                    let settled = crate::archive::settle(place.clone());
+                    if settled != place {
+                        let _ = tx.send(Msg::Settled(settled.clone()));
+                    }
+                    settled
                 }
                 false => place,
             };
-            let folder = place.path();
             // An archive whose file cannot be found is not read (its folder "does not exist").
-            let zip = match place.place() {
-                Some(Place::Archive(_)) => crate::archive::resolve_nested(folder)
+            let zip = match &place {
+                Place::Archive(_) => crate::archive::resolve_nested(&place.to_path())
                     .ok()
                     .and_then(|real| filemar_fs::archive::split_archive_path(&real)),
                 _ => None,
             };
+            let local = place.local_folder();
             let streamed = sorted.is_none();
             let mut batch = Listing::with_capacity(FIRST_BATCH);
             let mut limit = FIRST_BATCH;
@@ -102,7 +107,9 @@ impl Loader {
                 if stop.is_cancelled() {
                     return;
                 }
-                if meta.kind.is_folder() {
+                if let Some(folder) = local
+                    && meta.kind.is_folder()
+                {
                     // A folder named like an archive (`backup.zip/`) is no archive.
                     crate::archive::note_folder(folder, name, learned);
                 }
@@ -115,45 +122,34 @@ impl Loader {
                     }
                 }
             };
-            let result = match place.place() {
+            let result = match &place {
                 _ if let Some((archive, inner)) = &zip => {
                     read_zip(archive, inner, sorted, &tx, &stop);
                     return wake();
                 }
-                Some(Place::Trash) => {
+                Place::Trash => {
                     read_trash(sorted, &tx);
                     return wake();
                 }
-                Some(Place::Tag(tag)) => {
+                Place::Tag(tag) => {
                     read_tagged(tag.name().as_str(), sorted, &tx);
                     return wake();
                 }
-                Some(Place::Compare(id)) => {
+                Place::Compare(id) => {
                     read_compared(*id, sorted, &tx);
                     return wake();
                 }
-                Some(Place::ThisPc) => {
-                    let mut labels = Vec::new();
-                    let mut label = |name: &std::ffi::OsStr, text: &str| {
-                        labels.push((name.to_string_lossy().into_owned(), text.to_owned()));
-                    };
-                    filemar_platform::current().places().this_pc(&mut visit, &mut label);
-                    let _ = tx.send(Msg::Labels(labels));
-                    Ok(())
+                Place::ThisPc => {
+                    read_drives(sorted, &tx);
+                    return wake();
                 }
-                Some(Place::Shares(server)) => filemar_platform::current().network().shares(server, &mut visit),
-                Some(Place::Remote(remote)) => read_remote(remote, &mut visit, &stop),
+                Place::Shares(server) => filemar_platform::current().network().shares(server, &mut visit),
+                Place::Remote(remote) => read_remote(remote, &mut visit, &stop),
                 // Leaving the folder stops the read itself (no `statx` for the rest of a slow folder).
-                Some(Place::Folder(local)) => reader.read_dir_until(local, &mut visit, &stop),
+                Place::Folder(local) => reader.read_dir_until(local, &mut visit, &stop),
                 // An archive whose file cannot be found; the jobs view and a saved search's results are no folder
                 // to read (the search finds the results).
-                Some(Place::Archive(_) | Place::Jobs | Place::SavedSearch(_)) => {
-                    Err(std::io::ErrorKind::NotFound.into())
-                }
-                None => Err(std::io::Error::new(
-                    std::io::ErrorKind::InvalidInput,
-                    filemar_i18n::tf!("nav.path_invalid", folder.display()),
-                )),
+                Place::Archive(_) | Place::Jobs | Place::SavedSearch(_) => Err(std::io::ErrorKind::NotFound.into()),
             };
             if stop.is_cancelled() {
                 return;
@@ -262,6 +258,20 @@ fn read_trash(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     let _ = tx.send(Msg::Done(Ok(())));
 }
 
+/// Lists This PC's drives, each a folder named by its root path.
+fn read_drives(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
+    let drives = filemar_platform::current().places().this_pc();
+    let mut listing = Listing::with_capacity(drives.len());
+    for drive in &drives {
+        let meta = filemar_fs::listing::ItemMeta { kind: ItemKind::Folder, ..Default::default() };
+        listing.push_os(drive.root.as_os_str(), meta);
+    }
+    // Pushed in the drives' order: drive `k` is item `k`.
+    let _ = tx.send(Msg::Note(ReadNote::Drives(ItemVec::from_vec(drives))));
+    send_listing(listing, sorted, tx);
+    let _ = tx.send(Msg::Done(Ok(())));
+}
+
 /// Lists the items carrying `tag`: the index names them, each one is checked against its file (gone, or without
 /// the tag any more: the index learns it and the item is left out).
 fn read_tagged(tag: &str, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
@@ -288,7 +298,7 @@ fn read_tagged(tag: &str, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
         // The tag index names files on this computer (the tags are stored with them).
         paths.push(LocalPath::from_system(path));
     }
-    let _ = tx.send(Msg::Note(ReadNote::Tagged(paths)));
+    let _ = tx.send(Msg::Note(ReadNote::RealPaths(paths)));
     send_listing(listing, sorted, tx);
     let _ = tx.send(Msg::Done(Ok(())));
 }
@@ -329,7 +339,7 @@ fn read_compared(id: JobId, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sende
         // A compare job compares files on this computer.
         paths.push(LocalPath::from_system(file.path.clone()));
     }
-    let _ = tx.send(Msg::Note(ReadNote::Tagged(paths)));
+    let _ = tx.send(Msg::Note(ReadNote::RealPaths(paths)));
     // One item per file of `now`, in its order: file `k` is item `k`.
     let origin = ItemVec::from_vec(origin);
     let shown = Arc::new(crate::compared::Shown { result: now, origin });

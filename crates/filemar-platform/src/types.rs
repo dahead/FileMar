@@ -250,6 +250,14 @@ impl PlaceIcon {
     }
 }
 
+/// A drive or mounted volume as This PC lists it: its root folder and its display name ("System (C:)", "Data
+/// (/dev/sda1)").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ThisPcDrive {
+    pub root: LocalPath,
+    pub label: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Location {
     /// Display name (already in the user's language where the system provides it).

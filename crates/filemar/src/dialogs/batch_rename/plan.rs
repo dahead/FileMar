@@ -1,6 +1,7 @@
 //! What a batch rename will do: the items, the options and the preview computed from them on the UI thread (names
 //! in memory, no I/O).
 
+use filemar_fs::path::PathKey;
 use filemar_fs::rename::{self, FolderContext, RenameOptions, RenamePreview, RenameSource};
 use filemar_fs::time::Timestamp;
 use std::collections::HashSet;
@@ -11,7 +12,7 @@ pub(super) struct RenamePlan {
     folder: PathBuf,
     sources: Vec<RenameSource>,
     /// Name keys (case rules of the platform) of everything in the folder.
-    existing: HashSet<String>,
+    existing: HashSet<PathKey>,
     options: RenameOptions,
     /// The options the previews were computed for.
     computed: Option<RenameOptions>,
@@ -30,7 +31,7 @@ impl RenamePlan {
     pub(super) fn new(
         folder: PathBuf,
         sources: Vec<RenameSource>,
-        existing: HashSet<String>,
+        existing: HashSet<PathKey>,
         options: RenameOptions,
     ) -> Self {
         let mut plan = RenamePlan { folder, sources, existing, options, computed: None, previews: Vec::new() };
@@ -49,7 +50,7 @@ impl RenamePlan {
             return;
         }
         let case = filemar_platform::current().path_case();
-        let exists = |name: &str| self.existing.contains(&case.key(name).into_owned());
+        let exists = |name: &str| self.existing.contains(&case.path_key(Path::new(name)));
         let ctx = FolderContext {
             rules: filemar_platform::current().name_rules(),
             case,

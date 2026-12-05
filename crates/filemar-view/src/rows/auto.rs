@@ -177,6 +177,6 @@ impl RowsCx<'_, '_> {
 
     /// The trash is shown (its columns say what they hold there).
     fn in_trash(&self) -> bool {
-        self.vcx.core.place().kind().is_trash()
+        self.vcx.core.place_kind().is_trash()
     }
 }

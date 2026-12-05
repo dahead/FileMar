@@ -5,7 +5,7 @@ use crate::list::FileList;
 use filemar_fs::control::Control;
 use filemar_fs::listing::TextFilter;
 use filemar_fs::listing::{ItemVec, Listing};
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::search::SavedSearch;
 use filemar_fs::search::{self, SearchOptions};
 use std::collections::HashMap;
@@ -122,13 +122,15 @@ fn on_new_folder(mut f: impl FnMut(&Path)) -> impl FnMut(&Path) {
 /// Starts the search thread for `job` below `root`.
 pub(super) fn spawn(
     list: &FileList,
-    root: PathBuf,
+    root: &Place,
     job: Job,
     options: SearchOptions,
     control: Control,
     tx: Sender<Msg>,
 ) {
     let reader = filemar_platform::current().dir_reader();
+    // Names and contents are searched in a folder on this computer only (not inside an archive).
+    let (local, root) = (root.local_folder().cloned(), root.to_path());
     let wake = list.link.wake();
     let (failed, wake_failed) = (tx.clone(), wake.clone());
     let started = filemar_ui_base::worker::spawn("search", move || {
@@ -143,8 +145,6 @@ pub(super) fn spawn(
         }));
         let lock = || collector.lock().unwrap_or_else(|e| e.into_inner());
         let mut entered = on_new_folder(|dir| lock().entered(dir));
-        // Names and contents are searched in a folder on this computer only (not inside an archive).
-        let local = crate::archive::local_path(&root);
         match job {
             Job::Names(query) => {
                 if let (Some(filter), Some(local)) = (TextFilter::new(&query), &local) {

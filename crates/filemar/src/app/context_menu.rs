@@ -307,7 +307,7 @@ impl MenuBuilder<'_> {
     fn network_entry(&mut self, group: u8) {
         let Some(pane) = self.states.read().active_pane() else { return };
         let list = pane.read(self.cx).shown(self.cx);
-        if !list.place().kind().is_this_pc() {
+        if !matches!(list.place(), Some(filemar_fs::path::Place::ThisPc)) {
             return;
         }
         let [one] = &list.targets().items[..] else { return };

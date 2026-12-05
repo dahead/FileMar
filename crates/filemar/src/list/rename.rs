@@ -9,10 +9,11 @@ use crate::widgets::{InputEvent, TextInput};
 use filemar_core::settings::{Column, ModeId};
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::row_of;
-use filemar_fs::path::NameShape;
+use filemar_fs::path::{NameShape, Place};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::theme::metrics as m;
 use gpui::{AppContext as _, Context, Focusable as _, Window};
+use std::ffi::OsString;
 
 impl FileList {
     /// An inline rename is open.
@@ -32,7 +33,7 @@ impl FileList {
             .filter(|&c| self.core.sel().is_selected(c))
             .or_else(|| self.core.sel().in_order(self.core.shown().view()).next());
         let Some(item) = item else { return };
-        let name = self.core.listing().name(item).to_owned();
+        let name = self.core.listing().os_name(item).to_os_string();
         self.rename.begin(item, name);
         self.core.viewport_mut().scroll_mut().to_item = Some(item);
         cx.notify();
@@ -123,7 +124,8 @@ impl FileList {
         cx.notify();
     }
 
-    fn commit_rename(&mut self, item: ItemIx, original: String, text: &str) {
+    fn commit_rename(&mut self, item: ItemIx, name: OsString, text: &str) {
+        let original = name.to_string_lossy().into_owned();
         let rules = filemar_platform::current().name_rules();
         let new = rules.clean(text).to_owned();
         if new == original || rules.problem(&new).is_some() {
@@ -132,11 +134,11 @@ impl FileList {
         let folder = self.item_folder(item);
         let from = self.item_path(item);
         let case_only = filemar_platform::current().path_case().eq(&new, &original);
-        let (send, on_server) = (self.sender(), self.place_kind().is_remote());
+        let (send, on_server) = (self.sender(), self.core.place().is_some_and(Place::is_remote));
         filemar_ui_base::worker::spawn("rename", move || {
             let result = crate::ops::rename::rename_item(&folder, &from, &original, &new, case_only, on_server);
             send(match result {
-                Ok(()) => Async::Renamed { folder, old: original, new },
+                Ok(()) => Async::Renamed { folder, old: name, new: new.into() },
                 Err(e) => Async::error(e.to_string()),
             });
         });

@@ -5,7 +5,7 @@ use crate::compared::{SharedResult, Shown};
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_fs::path::LocalPath;
 use filemar_fs::usage::MediaInfo;
-use filemar_platform::TrashEntry;
+use filemar_platform::{ThisPcDrive, TrashEntry};
 use filemar_view::core::IndexStamp;
 use std::sync::Arc;
 
@@ -13,8 +13,10 @@ use std::sync::Arc;
 pub(crate) enum ReadNote {
     /// The items of the trash, by item index.
     Trash(ItemVec<TrashEntry>),
+    /// This PC's drives, by item index.
+    Drives(ItemVec<ThisPcDrive>),
     /// The real paths of a tag view's or compare view's items, by item index.
-    Tagged(ItemVec<LocalPath>),
+    RealPaths(ItemVec<LocalPath>),
     /// The result a compare view shows and the result as it stands now, whose files are the items.
     Compared(SharedResult, Arc<Shown>),
 }

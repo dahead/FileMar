@@ -115,7 +115,7 @@ impl FileList {
             .core
             .sel()
             .in_order(self.core.shown().view())
-            .map(|i| self.core.listing().name(i).to_owned())
+            .map(|i| self.core.listing().os_name(i).to_os_string())
             .collect();
         // Marks the list stale too: it reads its folder when shown.
         self.browsing.unload(self.core.viewport().scroll().offset, selected);

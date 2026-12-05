@@ -11,35 +11,45 @@ use crate::list::view_states::ViewStates;
 use crate::list::{Cleared, FileList, Lifecycle, ListEvent};
 use crate::watch::{Changed, FolderWatch, Listener};
 use filemar_fs::listing::Change;
-use filemar_fs::path::PlaceText;
+use filemar_fs::path::Place;
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::worker::LaneJob;
 use filemar_view::view_roles::ListChange;
 use gpui::{App, Context};
-use std::path::PathBuf;
+use std::ffi::OsString;
+use std::path::Path;
 
 impl FileList {
-    /// Shows `folder` (from the cache at once, else read in the background) and records the navigation for the
+    /// Shows `place` (from the cache at once, else read in the background) and records the navigation for the
     /// tab's history ([`ListEvent::Navigated`]).
-    pub(in crate::list) fn navigate(&mut self, views: &mut ViewStates, folder: PathBuf, cx: &mut Context<Self>) {
-        let from = self.core.folder().to_path_buf();
-        self.show_folder(views, folder, cx);
-        if !from.as_os_str().is_empty() {
-            cx.emit(ListEvent::Navigated { from, to: self.core.folder().to_path_buf() });
+    pub(in crate::list) fn navigate(&mut self, views: &mut ViewStates, place: Place, cx: &mut Context<Self>) {
+        let from = self.core.place().cloned();
+        self.show_folder(views, place, cx);
+        if let (Some(from), Some(to)) = (from, self.core.place()) {
+            cx.emit(ListEvent::Navigated { from, to: to.clone() });
         }
     }
 
-    /// Shows `folder` without recording it in the history (back / forward, first show).
-    pub(in crate::list) fn show_folder(&mut self, views: &mut ViewStates, folder: PathBuf, cx: &mut Context<Self>) {
+    /// Shows the place `path` names, as [`Self::navigate`] does: a path a view or an item's folder hands out, read
+    /// once here (nothing for a text that names no place).
+    pub(in crate::list) fn navigate_path(&mut self, views: &mut ViewStates, path: &Path, cx: &mut Context<Self>) {
+        if let Some(place) = crate::archive::place_of(path) {
+            self.navigate(views, place, cx);
+        }
+    }
+
+    /// Shows `place` without recording it in the history (back / forward, first show).
+    pub(in crate::list) fn show_folder(&mut self, views: &mut ViewStates, place: Place, cx: &mut Context<Self>) {
         filemar_ui_base::trace::begin("show folder");
         // While the landscape still shows the folder being left: where its camera flies from.
-        self.broadcast(views, ListChange::Leaving(&folder), cx);
+        self.broadcast(views, ListChange::Leaving(&place.to_path()), cx);
         if self.finding.in_search() {
             // Search results are not cached (the folder's own items already are): no stash below.
-            self.core.set_folder(PlaceText::default());
+            self.core.set_place(None);
         }
+        let case = filemar_platform::current().path_case();
         // Browsing elsewhere lets the books selected below the folder go.
-        if !filemar_platform::current().path_case().same_path(self.core.folder(), &folder) {
+        if !self.core.place().is_some_and(|shown| shown.same(&place, case)) {
             self.deep_clear();
         }
         // An unloaded list stops being so with the rest of the browsing state below (`Lifecycle::FolderLeft`).
@@ -56,9 +66,8 @@ impl FileList {
         // shown so far (a first load the stash skipped, or a reload) belongs to that folder: it stops here, so none of
         // its batches reach the next folder's items.
         self.lifecycle(Lifecycle::FolderLeft);
-        let case = filemar_platform::current().path_case();
-        if let Some(Snapshot { core, annotations, .. }) = self.browsing.take_cached(&folder, case) {
-            self.core.set_folder(crate::archive::place(core.folder));
+        if let Some(Snapshot { core, annotations, .. }) = self.browsing.take_cached(&place, case) {
+            self.core.set_place(Some(core.place));
             self.load_look(views, cx);
             self.set_listing(core.listing);
             self.core.content_mut().reset_names();
@@ -76,11 +85,12 @@ impl FileList {
             self.core.content_mut().new_load();
             self.refresh(cx);
         } else {
-            self.core.set_folder(crate::archive::place(folder));
+            let saved_search = matches!(place, Place::SavedSearch(_));
+            self.core.set_place(Some(place));
             self.load_look(views, cx);
             self.browsing.set_disk(None);
             self.core.viewport_mut().scroll_mut().reset_to = Some(V2::ZERO);
-            if self.core.place().kind() == filemar_fs::path::PlaceKind::Search {
+            if saved_search {
                 // A saved search's view is searched again whenever it is shown.
                 self.open_saved_search(cx);
             } else {
@@ -92,7 +102,9 @@ impl FileList {
             }
         }
         self.watch_folder(cx);
-        cx.emit(ListEvent::Shown(self.core.folder().to_path_buf()));
+        if let Some(place) = self.core.place() {
+            cx.emit(ListEvent::Shown(place.clone()));
+        }
         cx.notify();
     }
 
@@ -105,12 +117,13 @@ impl FileList {
     /// Moves the shown folder into the cache (only a complete listing is worth keeping).
     pub(in crate::list) fn stash(&mut self) {
         let b = &self.browsing;
-        if self.core.folder().as_os_str().is_empty() || b.is_reading() || b.error().is_some() {
+        if self.core.place().is_none() || b.is_reading() || b.error().is_some() {
             return;
         }
+        let Some(place) = self.core.take_place() else { return };
         let core = CoreStash {
             listing: self.take_listing(),
-            folder: self.core.take_folder(),
+            place,
             order: std::mem::take(self.core.shown_mut().order_mut()),
             sort: self.core.shown().sort(),
             folders: self.core.shown().folders(),
@@ -139,11 +152,11 @@ impl FileList {
             cx.notify();
             return;
         }
-        let names: Vec<String> = self
+        let names: Vec<OsString> = self
             .core
             .sel()
             .in_order(self.core.shown().view())
-            .map(|i| self.core.listing().name(i).to_owned())
+            .map(|i| self.core.listing().os_name(i).to_os_string())
             .collect();
         self.start_loading(true, cx);
         filemar_ui_base::trace::begin("refresh");
@@ -169,7 +182,7 @@ impl FileList {
             }
         };
         // Only a folder on this computer is watched.
-        let Some(folder) = self.core.place().local_folder().cloned() else { return };
+        let Some(folder) = self.core.local_folder().cloned() else { return };
         let (reader, send) = (filemar_platform::current().dir_reader(), self.sender());
         let send: StatSend = Box::new(move |folder, changes| send(Async::Changes(folder, changes)));
         // Per drive and folder: names that change while a stat waits for its drive are read with it.
@@ -202,8 +215,10 @@ impl FileList {
         let len = self.core.listing().len();
         self.core.sel_mut().resize(len);
         let learned = SettingsStore::read(cx).list.max_learned_folders;
-        for &i in applied.added.iter().filter(|&&i| self.core.listing().item(i).is_dir()) {
-            crate::archive::note_folder(self.core.folder(), self.core.listing().os_name(i), learned);
+        if let Some(folder) = self.core.local_folder() {
+            for &i in applied.added.iter().filter(|&&i| self.core.listing().item(i).is_dir()) {
+                crate::archive::note_folder(folder, self.core.listing().os_name(i), learned);
+            }
         }
         for &i in &applied.removed {
             self.core.sel_mut().set(i, false);
@@ -251,22 +266,21 @@ impl FileList {
         }
         let ahead = match keep {
             true => None,
-            false => crate::list::prefetch::take(
-                self.core.folder(),
-                filemar_platform::current().path_case(),
-                self.link.wake(),
-            ),
+            false => self.core.local_folder().and_then(|folder| {
+                crate::list::prefetch::take(folder, filemar_platform::current().path_case(), self.link.wake())
+            }),
         };
         let took = ahead.is_some();
         let list = &SettingsStore::read(cx).list;
         let (learned, patience) = (list.max_learned_folders, list.drive_timeout_secs.get());
+        let Some(place) = self.core.place().cloned() else { return false };
         let mut loader = ahead.unwrap_or_else(|| {
             let reader = filemar_platform::current().dir_reader();
             // One read at a time per drive and list: a drive that hangs gets no further threads.
             let lane = (WorkerLanes::drive(self.core.folder(), cx), cx.entity_id());
             let lanes = WorkerLanes::get(cx).list.clone();
             Loader::start(
-                self.core.place().clone(),
+                place,
                 reader,
                 self.link.wake(),
                 keep.then_some((self.core.shown().sort(), self.core.shown().folders())),
@@ -286,17 +300,15 @@ impl FileList {
     }
 
     /// Free space of the folder's volume for the status bar (may block on network paths: worker thread).
-    fn fetch_disk_space(&self, cx: &App) {
-        if self.place_kind().is_remote() {
-            return; // servers do not tell (SFTP's statvfs is an OpenSSH extension; not worth a round trip)
-        }
-        let (platform, folder, send) = (filemar_platform::current(), self.core.folder().to_path_buf(), self.sender());
-        // Only a folder on this computer lies on a volume the system can measure.
-        let local = self.core.place().local_folder().cloned();
+    pub(in crate::list) fn fetch_disk_space(&self, cx: &App) {
+        // Only a folder on this computer lies on a volume the system can measure (servers do not tell: SFTP's
+        // statvfs is an OpenSSH extension, not worth a round trip).
+        let Some(folder) = self.core.local_folder().cloned() else { return };
+        let (platform, send) = (filemar_platform::current(), self.sender());
         // The newest request of a drive wins: an older one waiting behind a slow answer is worthless.
         let drive = WorkerLanes::drive(&folder, cx);
         let job: LaneJob = Box::new(move || {
-            let space = local.and_then(|local| platform.places().disk_space(&local));
+            let space = platform.places().disk_space(&folder);
             send(Async::Browsing(super::BrowsingMsg::Disk(folder, space)));
         });
         log_failed("disk-space", WorkerLanes::get(cx).disk.submit(drive, job));

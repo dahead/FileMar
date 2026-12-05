@@ -7,12 +7,12 @@ use crate::list::annotations::Stashed;
 use crate::list::loader::{Loader, Msg};
 use crate::list::{Cleared, Lifecycle};
 use filemar_fs::listing::{FolderPlacement, ItemIx, Listing, Selection, SortOrder};
-use filemar_fs::path::PathCase;
+use filemar_fs::path::{LocalPath, PathCase, Place};
 use filemar_platform::DiskSpace;
 use filemar_ui_base::geom::V2;
 use std::collections::VecDeque;
+use std::ffi::OsString;
 use std::hash::{Hash, Hasher};
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -21,15 +21,15 @@ pub(in crate::list) enum BrowsingMsg {
     /// A message for the status bar, in the error color.
     Error(String),
     /// Free space of the drive of a folder.
-    Disk(PathBuf, Option<DiskSpace>),
+    Disk(LocalPath, Option<DiskSpace>),
 }
 
 /// Folders kept per list.
 const CACHED_FOLDERS: usize = 8;
 
-/// What the list itself puts into the cache and sets again: the folder, its items and how they were shown.
+/// What the list itself puts into the cache and sets again: the place, its items and how they were shown.
 pub(super) struct CoreStash {
-    pub(super) folder: PathBuf,
+    pub(super) place: Place,
     pub(super) listing: Arc<Listing>,
     pub(super) order: Vec<ItemIx>,
     pub(super) sort: SortOrder,
@@ -60,7 +60,7 @@ impl Snapshot {
 /// A background tab's listing that was dropped: what it showed comes back with the next read.
 struct Unloaded {
     scroll: V2,
-    selected: Vec<String>,
+    selected: Vec<OsString>,
 }
 
 /// The state of showing the list's folder (see the module comment).
@@ -78,7 +78,7 @@ pub(in crate::list) struct Browsing {
     /// The listing was dropped for the memory budget; read again when shown.
     unloaded: Option<Unloaded>,
     /// After a read: select these names again (refresh keeps the selection, rename selects the new name).
-    reselect: Option<Vec<String>>,
+    reselect: Option<Vec<OsString>>,
     /// Last paint: when the list was last on screen (the memory budget drops the oldest first).
     shown_at: Instant,
     disk: Option<DiskSpace>,
@@ -224,11 +224,11 @@ impl Browsing {
         self.message = Some((text, error));
     }
 
-    /// Takes a worker's result while `shown` is the list's folder.
-    pub(in crate::list) fn receive(&mut self, msg: BrowsingMsg, shown: &Path) {
+    /// Takes a worker's result while `shown` is the list's folder on this computer.
+    pub(in crate::list) fn receive(&mut self, msg: BrowsingMsg, shown: Option<&LocalPath>) {
         match msg {
             BrowsingMsg::Error(e) => self.set_message(e, true),
-            BrowsingMsg::Disk(folder, space) if folder == shown => self.disk = space,
+            BrowsingMsg::Disk(folder, space) if Some(&folder) == shown => self.disk = space,
             BrowsingMsg::Disk(..) => {}
         }
     }
@@ -256,9 +256,9 @@ impl Browsing {
         self.cache.push_back(snapshot);
     }
 
-    /// Takes `folder` out of the cache, the newest if it is there twice; its free space is shown again.
-    pub(super) fn take_cached(&mut self, folder: &Path, case: PathCase) -> Option<Snapshot> {
-        let at = self.cache.iter().rposition(|s| case.same_path(&s.core.folder, folder))?;
+    /// Takes `place` out of the cache, the newest if it is there twice; its free space is shown again.
+    pub(super) fn take_cached(&mut self, place: &Place, case: PathCase) -> Option<Snapshot> {
+        let at = self.cache.iter().rposition(|s| s.core.place.same(place, case))?;
         let snapshot = self.cache.remove(at)?;
         self.disk = snapshot.disk;
         Some(snapshot)
@@ -273,7 +273,7 @@ impl Browsing {
 
     /// The listing was dropped for the memory budget: the folder is read again when shown, scrolled to `scroll` with
     /// the `selected` names selected.
-    pub(in crate::list) fn unload(&mut self, scroll: V2, selected: Vec<String>) {
+    pub(in crate::list) fn unload(&mut self, scroll: V2, selected: Vec<OsString>) {
         self.unloaded = Some(Unloaded { scroll, selected });
         self.stale = true;
     }
@@ -290,11 +290,11 @@ impl Browsing {
     }
 
     /// Selects `names` once the running read is done.
-    pub(in crate::list) fn reselect(&mut self, names: Vec<String>) {
+    pub(in crate::list) fn reselect(&mut self, names: Vec<OsString>) {
         self.reselect = Some(names);
     }
 
-    pub(in crate::list) fn take_reselect(&mut self) -> Option<Vec<String>> {
+    pub(in crate::list) fn take_reselect(&mut self) -> Option<Vec<OsString>> {
         self.reselect.take()
     }
 

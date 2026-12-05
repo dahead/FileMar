@@ -68,6 +68,7 @@ use filemar_fs::listing::SortOrder;
 use filemar_fs::listing::{Hidden, ItemIx, ItemVec};
 use gpui::{Context, FocusHandle};
 use std::collections::{HashMap, HashSet};
+use std::ffi::{OsStr, OsString};
 use std::path::Path;
 
 pub(crate) struct FileList {
@@ -148,12 +149,13 @@ impl FileList {
         self.core.focus()
     }
 
+    /// The shown place's text form as a path (empty without a place), for the window code that still takes paths.
     pub(crate) fn folder(&self) -> &Path {
         self.core.folder()
     }
 
-    /// The shown folder with its kind.
-    pub(crate) fn place(&self) -> &filemar_fs::path::PlaceText {
+    /// The shown place; none before the first one and while search results stand for no place.
+    pub(crate) fn place(&self) -> Option<&filemar_fs::path::Place> {
         self.core.place()
     }
 
@@ -234,7 +236,7 @@ impl FileList {
     }
 
     /// Selects these names once the running reload is done (new items from extract or compress).
-    pub(crate) fn reselect_names(&mut self, names: Vec<String>) {
+    pub(crate) fn reselect_names(&mut self, names: Vec<OsString>) {
         if !names.is_empty() {
             self.browsing.reselect(names);
         }
@@ -249,10 +251,10 @@ impl FileList {
         let p = self.core.parts();
         p.sel.clear();
         let listing = p.content.listing();
-        let by_name: HashMap<&str, ItemIx> = p.shown.view().iter().map(|&i| (listing.name(i), i)).collect();
+        let by_name: HashMap<&OsStr, ItemIx> = p.shown.view().iter().map(|&i| (listing.os_name(i), i)).collect();
         let mut first = None;
         for name in &names {
-            if let Some(&item) = by_name.get(name.as_str()) {
+            if let Some(&item) = by_name.get(name.as_os_str()) {
                 p.sel.set(item, true);
                 first.get_or_insert(item);
             }

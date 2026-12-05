@@ -4,7 +4,7 @@
 
 use crate::list::FileList;
 use filemar_fs::compare::{self, CompareCounts};
-use filemar_fs::path::PlaceKind;
+use filemar_fs::path::Place;
 
 /// What the selection holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -20,8 +20,8 @@ pub(crate) struct SelectionSummary {
 impl SelectionSummary {
     /// Extract here / to can run in `place`: archives are selected, on this computer and not inside another
     /// archive (an archive in an archive is not unpacked from there; it ended in an error card).
-    pub(crate) fn can_extract(&self, place: &PlaceKind) -> bool {
-        self.archives > 0 && !place.is_remote() && !place.in_archive()
+    pub(crate) fn can_extract(&self, place: Option<&Place>) -> bool {
+        self.archives > 0 && place.is_some_and(|p| !p.is_remote() && !matches!(p, Place::Archive(_)))
     }
 }
 

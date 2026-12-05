@@ -8,6 +8,7 @@ use filemar_fs::listing::{Ext, ItemIx, ItemMeta, Listing};
 use filemar_fs::usage::{self, MediaInfo};
 use filemar_view::core::{Content, IndexStamp};
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
 use std::path::PathBuf;
 use std::sync::mpsc::{Sender, channel};
 
@@ -145,13 +146,13 @@ fn start_media_worker(send: impl Fn(Async) + Send + 'static) -> Option<Sender<Me
 
 /// Sets the sizes of the folders `sized` of `old` on the folders of the same name in `new`; returns their items there.
 fn carry_sizes(old: &Listing, sized: &HashSet<ItemIx>, new: &mut Listing) -> HashSet<ItemIx> {
-    let sizes: HashMap<&str, u64> = sized.iter().map(|&i| (old.name(i), old.meta(i).size)).collect();
+    let sizes: HashMap<&OsStr, u64> = sized.iter().map(|&i| (old.os_name(i), old.meta(i).size)).collect();
     let mut items = HashSet::with_capacity(sizes.len());
     for i in new.ixs() {
         if !new[i].is_dir() {
             continue;
         }
-        if let Some(&size) = sizes.get(new.name(i)) {
+        if let Some(&size) = sizes.get(new.os_name(i)) {
             new.set_meta(i, ItemMeta { size, ..new.meta(i) });
             items.insert(i);
         }

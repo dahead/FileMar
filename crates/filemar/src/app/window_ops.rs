@@ -17,6 +17,7 @@ use crate::window_list::{self, TabBundle, Windows};
 use crate::window_ref::WindowRef;
 use filemar_fs::path::Place;
 use gpui::{Context, Pixels, Point, Window, point, px};
+use std::ffi::OsString;
 
 /// Tabs leaving and arriving, over the workspace's tabs, their views and the splitter (a tab dropped on an edge of
 /// the list area pairs).
@@ -38,7 +39,7 @@ impl<'a> TabMoves<'a> {
 
     /// A folder opened from outside (command line, another instance): activates the tab showing it, or opens one
     /// at the end, and selects `select` once the folder is read (a filter in that tab is cleared, so it shows).
-    pub(super) fn show_from_outside(&mut self, folder: Place, select: Option<String>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn show_from_outside(&mut self, folder: Place, select: Option<OsString>, wcx: &mut WinCx<'_, '_>) {
         let case = filemar_platform::current().path_case();
         let showing = self.tabs.strip().tabs().iter().position(|t| t.shows_folder() && t.place().same(&folder, case));
         let Some(index) = showing else {
@@ -49,7 +50,7 @@ impl<'a> TabMoves<'a> {
         };
         let pane = self.tabs.strip().tabs()[index].content().pane().cloned();
         match pane {
-            Some(pane) => pane.update(wcx.cx, |p, cx| p.show_from_outside(folder.to_path(), select, cx)),
+            Some(pane) => pane.update(wcx.cx, |p, cx| p.show_from_outside(folder, select, cx)),
             None => self.tabs.strip_mut().tab_mut(index).content_mut().set_pending_select(select),
         }
         self.activate(index, wcx);
@@ -254,7 +255,7 @@ impl Root {
     pub(crate) fn show_from_outside(
         &mut self,
         folder: Place,
-        select: Option<String>,
+        select: Option<OsString>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {

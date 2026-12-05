@@ -6,7 +6,7 @@ use filemar_core::settings::LearnedFolders as Bound;
 use filemar_fs::archive::{self, ArchiveFormat, Existing, split_archive_path};
 use filemar_fs::control::Control;
 use filemar_fs::path::ArchivePath;
-use filemar_fs::path::{ItemPath, LocalPath, Place, PlaceKind, PlaceText};
+use filemar_fs::path::{ItemPath, LocalPath, Place, PlaceKind};
 use filemar_i18n::t;
 use std::collections::{HashSet, VecDeque};
 use std::ffi::OsStr;
@@ -72,13 +72,6 @@ fn archive_named(c: Component) -> bool {
     c.as_os_str().to_str().is_some_and(is_archive_name)
 }
 
-/// The path has a component with an archive ending (`.zip`): it may be (or lead into) an archive; never on a
-/// server. No I/O.
-pub(crate) fn looks_archived(path: &Path) -> bool {
-    // An archive on a server is a file there (opened through a temporary copy).
-    !kind_of(path).is_remote() && path.components().any(archive_named)
-}
-
 /// The system's rules for places with the folders named like archives that the folder readers found to be real
 /// ([`learn`], [`note_folder`]), for telling archives from folders when a path's kind is parsed.
 pub(crate) struct LearnedFolders;
@@ -93,9 +86,11 @@ impl filemar_fs::path::PlaceRules for LearnedFolders {
     }
 }
 
-/// The place `path` names, archives told from real folders by what the folder readers learned. No I/O.
-pub(crate) fn place(path: PathBuf) -> PlaceText {
-    PlaceText::parse(path, &LearnedFolders)
+/// `place` with archives told from real folders by what the folder readers learned so far ([`Place::settled`]):
+/// how an item of a folder becomes the place it opens as, and how a read corrects the place it was asked for. No
+/// I/O.
+pub(crate) fn settle(place: Place) -> Place {
+    place.settled(&LearnedFolders)
 }
 
 /// `path` as a path on this computer the system can open: a local folder or an item in one (also an archive file
@@ -148,10 +143,21 @@ pub(crate) fn takes_items(folder: &Path) -> bool {
     !folder.as_os_str().is_empty() && kind_of(folder).takes_items()
 }
 
-/// Checks the components of `path` with an archive ending on disk: real folders are remembered, an archive file ends
-/// the check (and is forgotten as a folder); at most `bound` folders are remembered. Blocking; the folder loader calls
-/// it on its worker.
-pub(crate) fn learn(path: &Path, bound: Bound) {
+/// Checks the parts of `place`'s path with an archive ending on disk (a folder on this computer or inside an
+/// archive; other places have none): real folders are remembered, an archive file ends the check (and is forgotten as
+/// a folder); at most `bound` folders are remembered. Blocking; the folder loader calls it on its worker.
+pub(crate) fn learn(place: &Place, bound: Bound) {
+    let path = match place {
+        Place::Folder(_) | Place::Archive(_) => place.to_path(),
+        Place::Remote(_)
+        | Place::ThisPc
+        | Place::Trash
+        | Place::Jobs
+        | Place::Shares(_)
+        | Place::Tag(_)
+        | Place::SavedSearch(_)
+        | Place::Compare(_) => return,
+    };
     let mut prefix = PathBuf::with_capacity(path.as_os_str().len());
     for c in path.components() {
         prefix.push(c);

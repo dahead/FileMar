@@ -4,6 +4,7 @@
 
 use super::FileList;
 use crate::list::view_states::ViewStates;
+use filemar_fs::path::Place;
 use filemar_ui_base::geom::V2;
 use filemar_view::view_roles::DragOver;
 use gpui::Context;
@@ -23,7 +24,7 @@ impl FileList {
     ) -> Option<PathBuf> {
         let p = V2::from_point(pos);
         let row = self.core.viewport_mut().take_drop_row();
-        let over = match self.place_kind().takes_items() {
+        let over = match self.core.place().is_some_and(Place::takes_items) {
             true => self.with_view(views, cx, |v, vcx, cx| v.drag_over(vcx, p, dragged, cx)),
             false => DragOver { target: None, changed: self.with_view(views, cx, |v, vcx, cx| v.drag_left(vcx, cx)) },
         };

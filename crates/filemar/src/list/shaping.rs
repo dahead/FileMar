@@ -8,13 +8,14 @@ use filemar_fs::compare::{self, CompareCounts, CompareMark};
 use filemar_fs::listing::{Filter, Hidden, ItemIx, ItemVec, Listing};
 use filemar_view::core::IndexStamp;
 use std::collections::HashSet;
+use std::ffi::OsString;
 
 /// What the stages after the sort need, handed over by the parts that own it.
 pub(in crate::list) struct ShapeInputs<'a> {
     pub(in crate::list) hidden: Hidden,
     pub(in crate::list) filter: Option<Filter>,
     /// Subfolders kept while filtering (a view's matches below them); empty without a filter.
-    pub(in crate::list) deep: HashSet<String>,
+    pub(in crate::list) deep: HashSet<OsString>,
     /// The compare chips with valid marks; `None` while they hide nothing.
     pub(in crate::list) compare: Option<CompareStage<'a>>,
     /// The tag chip; `None` without one.
@@ -42,7 +43,7 @@ pub(in crate::list) fn shape(
     i: &ShapeInputs<'_>,
     view: &mut Vec<ItemIx>,
 ) -> Option<CompareCounts> {
-    let kept = |ix: ItemIx| !i.deep.is_empty() && listing[ix].is_dir() && i.deep.contains(listing.name(ix));
+    let kept = |ix: ItemIx| !i.deep.is_empty() && listing[ix].is_dir() && i.deep.contains(listing.os_name(ix));
     filemar_fs::listing::shown_order(listing, order, i.hidden, i.filter.as_ref(), kept, view);
     let counts = i.compare.as_ref().map(|c| {
         let counts = compare::counts(c.marks, view);

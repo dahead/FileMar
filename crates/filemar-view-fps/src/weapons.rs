@@ -78,7 +78,7 @@ impl Fps {
     fn beam(&mut self, vcx: &mut ViewMut<'_>, task: Task, cx: &mut App) {
         let then = match task {
             Task::Second => {
-                if vcx.core.place().parent(true).is_none() {
+                if vcx.core.parent_path(true).is_none() {
                     self.screen.toast(vcx, t("fps.top_level").to_owned());
                     return vcx.notify();
                 }

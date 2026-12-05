@@ -51,7 +51,7 @@ impl TabViews {
         if tab.content().list().is_some() || tab.terms().shell_tab() {
             return;
         }
-        let path = tab.place().to_path();
+        let place = tab.place().clone();
         let id = tab.id();
         // An item to select once the folder is read (a folder opened from outside with `/select,`).
         let select = tab.content_mut().take_pending_select();
@@ -61,7 +61,7 @@ impl TabViews {
             if let Some(look) = look {
                 pane.set_tab_look(look, cx);
             }
-            pane.show_folder(path, cx);
+            pane.show_folder(place, cx);
             pane.list().update(cx, |l, _| l.reselect_names(select.into_iter().collect()));
         });
         let list = pane.read(wcx.cx).list().clone();

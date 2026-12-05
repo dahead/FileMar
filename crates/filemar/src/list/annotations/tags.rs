@@ -9,6 +9,7 @@ use crate::list::{Effects, FileList};
 use crate::tag_index::TagIndexService;
 use filemar_core::tags::TagMask;
 use filemar_fs::listing::{ItemIx, ItemVec};
+use filemar_fs::path::Place;
 use filemar_fs::tags::TagSet;
 use gpui::Context;
 use std::path::PathBuf;
@@ -16,7 +17,7 @@ use std::path::PathBuf;
 impl FileList {
     /// Tags are read in real folders and tag views (not in search results, archives, This PC or the trash).
     fn reads_tags(&self) -> bool {
-        (!self.finding.in_search() && self.place_kind().items_local()) || self.in_tag_view()
+        (!self.finding.in_search() && self.core.place().is_some_and(Place::items_local)) || self.in_tag_view()
     }
 
     /// The folder was read completely: reads the tags of all its items.

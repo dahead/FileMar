@@ -50,7 +50,7 @@ impl FileList {
     /// The shown folder when its files can be read directly (not in an archive, a virtual folder or search
     /// results): what the folder watcher and the byte comparison work on.
     pub(crate) fn plain_folder(&self) -> Option<&filemar_fs::path::LocalPath> {
-        self.core.place().local_folder().filter(|_| !self.finding.in_search())
+        self.core.local_folder().filter(|_| !self.finding.in_search())
     }
 
     /// The marks, while their item indices still mean the shown items.
@@ -81,11 +81,16 @@ impl FileList {
         }
     }
 
-    /// This folder's subfolder called `name` (the case as the platform's paths compare), for navigating together.
-    pub(crate) fn subfolder_named(&self, name: &str, case: filemar_fs::path::PathCase) -> Option<std::path::PathBuf> {
+    /// This place's subfolder called `name` (the case as the platform's paths compare), for navigating together.
+    pub(crate) fn subfolder_named(
+        &self,
+        name: &std::ffi::OsStr,
+        case: filemar_fs::path::PathCase,
+    ) -> Option<filemar_fs::path::Place> {
         let l = self.core.listing();
-        let i = l.ixs().find(|&i| l[i].is_dir() && !l[i].is_removed() && case.eq(l.name(i), name))?;
-        Some(self.core.folder().join(l.os_name(i)))
+        let name = name.to_string_lossy();
+        let i = l.ixs().find(|&i| l[i].is_dir() && !l[i].is_removed() && case.eq(l.name(i), &name))?;
+        self.info().item_place(&self.core, i)
     }
 
     /// Paths of the shown items worth copying to the other side (only here, newer, different).

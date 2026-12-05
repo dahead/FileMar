@@ -117,7 +117,7 @@ impl FpsCanvas {
             buf.clear();
             let (title, color): (Cow<'_, str>, Rgba) = match door.opening {
                 Opening::Exit => {
-                    let parent = vcx.core.place().parent(true);
+                    let parent = vcx.core.parent_path(true);
                     let name = parent.as_deref().map(|p| view_parts::place_name(p).into_owned()).unwrap_or_default();
                     let title =
                         if name.is_empty() { Cow::Borrowed(t("fps.exit")) } else { tf!("fps.exit_to", name).into() };
@@ -238,7 +238,7 @@ pub(crate) fn paint_aimed(
         }
         (Target::Door(d), None) => match level.room.doors()[d as usize].opening {
             Opening::Exit => {
-                let parent = vcx.core.place().parent(true);
+                let parent = vcx.core.parent_path(true);
                 let path = parent.as_deref().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
                 (t("fps.exit").to_owned(), t("fps.exit_hint").to_owned(), path)
             }

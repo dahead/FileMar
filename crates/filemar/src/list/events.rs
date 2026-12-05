@@ -3,15 +3,16 @@
 use super::FileList;
 use super::Scope;
 use filemar_core::undo::UndoEntry;
+use filemar_fs::path::Place;
 use gpui::{EventEmitter, Pixels, Point};
 use std::path::PathBuf;
 
 /// What the list tells its tab or window.
 pub(crate) enum ListEvent {
-    /// The list opened another folder by itself (double click, Backspace, Enter): record it in the history.
-    Navigated { from: PathBuf, to: PathBuf },
-    /// The list shows this folder (any reason).
-    Shown(PathBuf),
+    /// The list opened another place by itself (double click, Backspace, Enter): record it in the history.
+    Navigated { from: Place, to: Place },
+    /// The list shows this place (any reason; also when its read found it to be another kind of place).
+    Shown(Place),
     /// The list's look changed (view, zoom, sort order, grouping, columns): its tab keeps it.
     LookChanged,
     /// Right click (or the Menu key) at this window position: the window shows the item context menu.
@@ -28,7 +29,7 @@ pub(crate) enum ListEvent {
     /// [`FileList::open_selected_confirmed`].
     ConfirmOpen(usize),
     /// The shown server folder needs a login the user gives (a password, a host key to accept).
-    NeedsLogin(PathBuf),
+    NeedsLogin(Place),
     /// The local copy of an opened server file was saved with changes: offer to upload it.
     RemoteEdited { local: PathBuf, remote: PathBuf },
     /// A search should show its results in a new tab of this folder (setting "Search results in a new tab").

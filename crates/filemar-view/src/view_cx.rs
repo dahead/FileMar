@@ -23,6 +23,7 @@ use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::text::Painter;
 use gpui::{Pixels, Point, Rgba};
 use std::collections::HashSet;
+use std::ffi::OsString;
 use std::ops::Deref;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -55,7 +56,7 @@ pub enum ListRequest {
 /// list asks it with its filter's text while it builds the shown items.
 pub trait FolderKeep {
     /// The names of the shown folder's subfolders with a match of `text` somewhere below them.
-    fn kept(&self, text: &str) -> HashSet<String>;
+    fn kept(&self, text: &str) -> HashSet<OsString>;
 }
 
 /// A [`FolderKeep`] and the mode it applies in.
@@ -300,7 +301,7 @@ impl<'a, C: Deref<Target = ListCore>> ViewCx<'a, C> {
     /// Where a drawn view gets the tree below the shown folder: from disk for a local folder's own items, else
     /// from the list.
     pub fn feed(&self) -> Feed {
-        if !self.in_search() && self.core.place().kind().items_local() { Feed::Disk } else { Feed::List }
+        if !self.in_search() && self.core.place_kind().items_local() { Feed::Disk } else { Feed::List }
     }
 
     /// The items are being read, or will be when the list is shown; a running saved search counts too.

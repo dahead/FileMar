@@ -9,7 +9,7 @@ use crate::list::view_states::ViewStates;
 use crate::list::{Cleared, FileList};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::path::PlaceText;
+use filemar_fs::path::Place;
 use filemar_fs::search::SavedSearch;
 use filemar_fs::search::SearchOptions;
 use gpui::Context;
@@ -56,16 +56,16 @@ impl FileList {
 
     /// Starts a search for a non-empty query (hidden items as shown in the list).
     pub(in crate::list) fn run_search(&mut self, scope: Scope, query: &str) {
-        if self.place_kind().is_remote() {
+        let Some(root) = self.core.place().cloned() else { return };
+        if root.is_remote() {
             // Searching reads every folder and file below: not over a server connection (the filter works there).
             self.browsing.set_message(filemar_i18n::t("list.search_not_on_server").into(), true);
             return;
         }
         if !self.finding.in_search() {
             // Keep the folder's items in the cache, so leaving the search shows them at once.
-            let folder = self.core.folder().to_path_buf();
             self.stash();
-            self.core.set_folder(crate::archive::place(folder));
+            self.core.set_place(Some(root.clone()));
         }
         // Names below the folder are always searched recursively (this folder alone is filtered instead).
         let recursive = scope != Scope::Contents || self.finding.find().recursive();
@@ -75,15 +75,13 @@ impl FileList {
             Scope::Contents => Job::Contents(query.to_owned()),
             _ => Job::Names(query.to_owned()),
         };
-        let root = self.core.place().clone();
         self.begin_results(scope, query, root, None, job, options);
     }
 
-    /// Starts the search of the saved search `saved` (the list shows its view).
-    pub(in crate::list) fn run_saved(&mut self, saved: SavedSearch) {
+    /// Starts the search of the saved search `saved` below its folder `root` (the list shows its view).
+    pub(in crate::list) fn run_saved(&mut self, saved: SavedSearch, root: Place) {
         let scope = if saved.content.trim().is_empty() { Scope::Subfolders } else { Scope::Contents };
         let options = SearchOptions { include_hidden: saved.hidden, recursive: saved.subfolders, ..Default::default() };
-        let root = crate::archive::place(PathBuf::from(&saved.folder));
         let saved = Box::new(saved);
         let job = Job::Saved(saved.clone());
         self.begin_results(scope, "", root, Some(saved), job, options);
@@ -94,7 +92,7 @@ impl FileList {
         &mut self,
         scope: Scope,
         query: &str,
-        root: PlaceText,
+        root: Place,
         saved: Option<Box<SavedSearch>>,
         job: Job,
         options: SearchOptions,
@@ -105,7 +103,7 @@ impl FileList {
         self.core.viewport_mut().scroll_mut().reset_to = Some(filemar_ui_base::geom::V2::ZERO);
         let control = Control::new();
         let (tx, rx) = channel();
-        search_worker::spawn(self, root.path().to_path_buf(), job, options, control.clone(), tx);
+        search_worker::spawn(self, &root, job, options, control.clone(), tx);
         self.finding.set_results(Results::new(scope, query, root, saved, rx, control));
     }
 
@@ -115,9 +113,9 @@ impl FileList {
         if !self.finding.in_search() || self.in_saved_search() {
             return;
         }
+        let Some(place) = self.core.place().cloned() else { return };
         let find = self.finding.take_find();
-        let folder = self.core.folder().to_path_buf();
-        self.show_folder(views, folder, cx);
+        self.show_folder(views, place, cx);
         self.finding.put_find(find);
         self.rebuild_view();
     }

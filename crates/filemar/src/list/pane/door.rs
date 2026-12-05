@@ -14,11 +14,13 @@ use filemar_core::folder_view::Look;
 use filemar_core::settings::{Column, ModeId};
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::{GroupBy, SortOrder};
+use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_view::item_targets::{ItemOp, Targets};
 use filemar_view::rows;
 use filemar_view::view_cmd::ViewCmd;
 use gpui::{App, Context, Entity, Pixels, Point};
+use std::ffi::OsString;
 use std::ops::Deref;
 use std::path::PathBuf;
 
@@ -82,9 +84,9 @@ impl ListPane {
         ShownList { list: self.list.read(cx), views: &self.views }
     }
 
-    forward!(navigate(folder: PathBuf));
-    forward!(show_folder(folder: PathBuf));
-    forward!(show_from_outside(folder: PathBuf, select: Option<String>));
+    forward!(navigate(place: Place));
+    forward!(show_folder(place: Place));
+    forward!(show_from_outside(folder: Place, select: Option<OsString>));
     forward!(go_up());
     forward!(files_changed(folders: &[PathBuf]));
     forward!(open_selected());

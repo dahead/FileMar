@@ -8,6 +8,7 @@ use crate::list::Scope;
 use filemar_core::folder_view::Look;
 use filemar_core::navigation::HistoryDirection;
 use filemar_fs::path::Place;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 impl Workspace {
@@ -40,12 +41,12 @@ impl Workspace {
             return;
         }
         if let Some(pane) = self.active_pane() {
-            pane.update(wcx.cx, |p, cx| p.navigate(place.to_path(), cx));
+            pane.update(wcx.cx, |p, cx| p.navigate(place, cx));
         }
     }
 
     /// Selects the items named `names` in the active list (once it shows them).
-    pub(super) fn select_names(&mut self, names: Vec<String>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn select_names(&mut self, names: Vec<OsString>, wcx: &mut WinCx<'_, '_>) {
         if let Some(list) = self.active_list() {
             list.update(wcx.cx, |l, _| l.reselect_names(names));
         }
@@ -81,10 +82,10 @@ impl Workspace {
             wcx.request(WindowRequest::Notify);
             return;
         }
-        let (path, pane) = (target.to_path(), tab.content().pane().cloned());
-        tab.set_place(target);
+        let pane = tab.content().pane().cloned();
+        tab.set_place(target.clone());
         if let Some(pane) = pane {
-            pane.update(wcx.cx, |p, cx| p.show_folder(path, cx));
+            pane.update(wcx.cx, |p, cx| p.show_folder(target, cx));
         }
         self.tabs.mark_changed();
         wcx.request(WindowRequest::Notify);
@@ -111,7 +112,6 @@ impl Workspace {
     /// background and the other halves of split views.
     pub(super) fn leave_volume(&mut self, volume: &Path, wcx: &mut WinCx<'_, '_>) {
         let case = filemar_platform::current().path_case();
-        let this_pc = || Place::ThisPc.to_path();
         let active = self.tabs.strip().active();
         let mut changed = false;
         for (index, tab) in self.tabs.strip_mut().tabs_mut().enumerate() {
@@ -121,8 +121,8 @@ impl Workspace {
             }
             match tab.content().pane().cloned() {
                 // The active tab navigates (history, terminal); the others only show another folder.
-                Some(pane) if index == active => pane.update(wcx.cx, |p, cx| p.navigate(this_pc(), cx)),
-                Some(pane) => pane.update(wcx.cx, |p, cx| p.show_folder(this_pc(), cx)),
+                Some(pane) if index == active => pane.update(wcx.cx, |p, cx| p.navigate(Place::ThisPc, cx)),
+                Some(pane) => pane.update(wcx.cx, |p, cx| p.show_folder(Place::ThisPc, cx)),
                 // Its list does not exist yet: it starts in This PC.
                 None => {}
             }

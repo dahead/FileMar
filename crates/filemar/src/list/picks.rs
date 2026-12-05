@@ -21,7 +21,7 @@ impl FileList {
         if let [one] = &targets.items[..]
             && one.is_folder()
         {
-            return self.navigate(views, one.path.clone(), cx);
+            return self.navigate_path(views, &one.path, cx);
         }
         let files: Vec<PathBuf> = targets.items.into_iter().filter(|t| !t.is_folder()).map(|t| t.path).collect();
         if files.is_empty() {
@@ -39,8 +39,8 @@ impl FileList {
         let targets = self.targets(views);
         let [one] = &targets.items[..] else { return };
         let (Some(folder), Some(name)) = (one.path.parent(), one.path.file_name()) else { return };
-        let name = name.to_string_lossy().into_owned();
-        self.navigate(views, folder.to_path_buf(), cx);
+        let name = name.to_os_string();
+        self.navigate_path(views, folder, cx);
         self.browsing.reselect(vec![name]);
     }
 }

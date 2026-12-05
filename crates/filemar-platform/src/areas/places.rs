@@ -1,7 +1,5 @@
-use crate::types::{DevicePath, DiskSpace, Location, Volume};
-use filemar_fs::listing::ItemMeta;
+use crate::types::{DevicePath, DiskSpace, Location, ThisPcDrive, Volume};
 use filemar_fs::path::LocalPath;
-use std::ffi::OsStr;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -20,10 +18,10 @@ pub trait Places: Send + Sync {
     /// Only the drives / mounts and the network locations of [`Places::locations`]: what the network monitor
     /// reads every round, without reading the user folders, cloud folders and bookmarks again. Fast as well.
     fn drive_locations(&self) -> Vec<Location>;
-    /// The items of "This PC": the drives and mounted volumes of [`Places::drive_locations`] as folders named by
-    /// their root path (each root once), and `label` with each one's display name ("System (C:)"). Fast as well.
-    fn this_pc(&self, visit: &mut dyn FnMut(&OsStr, ItemMeta), label: &mut dyn FnMut(&OsStr, &str)) {
-        crate::common::virtual_folders::list_drives(&self.drive_locations(), visit, label);
+    /// The items of "This PC": the drives and mounted volumes of [`Places::drive_locations`], each root once, with
+    /// its display name ("System (C:)"). Fast as well.
+    fn this_pc(&self) -> Vec<ThisPcDrive> {
+        crate::common::virtual_folders::list_drives(&self.drive_locations())
     }
     /// The cloud folders of [`Places::locations`] (sync clients: OneDrive, Nextcloud, Dropbox, the Cloud Files
     /// API's sync roots, …), read anew: what the network monitor reads when [`Places::cloud_stamp`] changed.

@@ -18,7 +18,8 @@ pub(super) fn on_args(args: Vec<String>, cx: &mut App) {
 /// waiting in the tray come back first.
 pub(super) fn on_launch(target: Target, new_window: bool, cx: &mut App) {
     let (folder, select) = match target {
-        Target::Folder { folder, select } => (folder, select),
+        // The forwarded name, as text, becomes a name to select once.
+        Target::Folder { folder, select } => (folder, select.map(std::ffi::OsString::from)),
         Target::File(path) => {
             let platform = filemar_platform::current();
             filemar_ui_base::worker::spawn("open-file", move || {

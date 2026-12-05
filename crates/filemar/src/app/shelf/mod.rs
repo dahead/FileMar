@@ -281,8 +281,8 @@ impl ShelfPart {
 
     /// Shows `folder` in the active tab, with the item `select` selected.
     fn reveal(&mut self, folder: PathBuf, select: Option<String>, wcx: &mut WinCx<'_, '_>) {
-        let Some(pane) = wcx.read.active_pane() else { return };
-        pane.update(wcx.cx, |p, cx| p.show_from_outside(folder, select, cx));
+        let (Some(pane), Some(folder)) = (wcx.read.active_pane(), crate::archive::place_of(&folder)) else { return };
+        pane.update(wcx.cx, |p, cx| p.show_from_outside(folder, select.map(Into::into), cx));
         self.open = false;
         wcx.request(WindowRequest::FocusList);
         wcx.request(WindowRequest::Notify);
@@ -351,8 +351,11 @@ impl CommandTarget for ShelfPart {
         Some(match cmd {
             Cmd::AddToShelf => read.active_list().is_some_and(|l| {
                 let l = l.read(cx);
-                let kind = l.place().kind();
-                l.has_selection() && !kind.is_trash() && !kind.is_this_pc() && !kind.in_archive()
+                let from = l.place().is_some_and(|p| {
+                    !matches!(p, filemar_fs::path::Place::Trash | filemar_fs::path::Place::ThisPc)
+                        && !matches!(p, filemar_fs::path::Place::Archive(_))
+                });
+                l.has_selection() && from
             }),
             Cmd::ShelfCopyHere | Cmd::ShelfMoveHere => !shelf.is_empty() && Self::target(read, cx).is_some(),
             Cmd::ClearShelf => !shelf.is_empty(),

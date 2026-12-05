@@ -47,7 +47,7 @@ impl ViewCommands for Fps {
             // A selection or an aimed item.
             PICK_UP => shown && (vcx.core.sel().count() > 0 || self.level.aimed_item(vcx, self.arms.aim).is_some()),
             // The inventory is not empty.
-            c if c.is(DROP) => carries && vcx.core.place().kind().takes_items(),
+            c if c.is(DROP) => carries && vcx.core.place_kind().takes_items(),
             EMPTY => carries,
             _ => return None,
         })

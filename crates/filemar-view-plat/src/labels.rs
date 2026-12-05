@@ -73,7 +73,7 @@ pub(super) fn sign_text(vcx: &ViewRead<'_>, sign: Sign) -> Cow<'static, str> {
 
 /// The parent folder's name, for the way up.
 pub(super) fn parent_name(vcx: &ViewRead<'_>) -> String {
-    let parent = vcx.core.place().parent(true);
+    let parent = vcx.core.parent_path(true);
     parent.as_deref().map(|p| view_parts::place_name(p).into_owned()).unwrap_or_default()
 }
 

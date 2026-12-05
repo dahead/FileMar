@@ -9,6 +9,7 @@ use filemar_fs::listing::QuickFilter;
 use filemar_view::view_cx::KeptFolders;
 use gpui::Task;
 use std::collections::HashSet;
+use std::ffi::OsString;
 use std::time::{Duration, Instant};
 
 /// Delay after the last keystroke before a search starts (a filter applies at once).
@@ -97,7 +98,7 @@ impl Finding {
 
     /// The names of the subfolders kept among the shown items while the filter's text applies in `mode` (a quick
     /// filter keeps none).
-    pub(in crate::list) fn kept_while_filtering(&self, mode: ModeId) -> HashSet<String> {
+    pub(in crate::list) fn kept_while_filtering(&self, mode: ModeId) -> HashSet<OsString> {
         let find = &self.find;
         match &self.kept {
             Some(k) if k.mode == mode && find.scope() == Scope::Folder && find.quick().is_empty() => {

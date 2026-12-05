@@ -2,9 +2,9 @@
 //! answering itself whether it is outdated: the facts read per item on workers (`ItemFacts`: calculated folder sizes,
 //! media dimensions and durations), the clipboard's cut items (`CutMarks`), the marks of "Compare the two lists"
 //! (`CompareMarks`), the result a compare view shows with its checksums (`ComparedView`), and what the place and the
-//! network say about the items (`PlaceItems`: the drives' labels in This PC, unreachable network drives, whether the
-//! folder lies in a cloud folder with sync attributes), and the items' facts of the virtual places read with them
-//! (`VirtualItems`: the trash's entries, the real paths of a tag view's or a compare view's items), the items' tags as
+//! network say about the items (`PlaceItems`: unreachable network drives, whether the folder lies in a cloud folder
+//! with sync attributes), where the items lie (`ItemSource`: in the place, or the trash's entries, This PC's drives,
+//! the real paths of a tag view's or a compare view's items, read with them), the items' tags as
 //! masks by tag list position (`TagMasks`), the last totals of the selection and the compare marks (`Summaries`), the
 //! folder colors and place icons of the subfolders (`FolderColors`). [`Annotations`] holds the parts, brings them up to
 //! date at the start of each paint ([`SyncInputs`]) and routes the changes that concern several of them (a read
@@ -20,6 +20,7 @@ mod cut;
 mod facts;
 mod folder_colors;
 mod folder_sizes;
+mod item_source;
 pub(in crate::list) mod media;
 mod notes;
 mod places;
@@ -30,12 +31,12 @@ mod sync;
 mod tag_masks;
 mod tags;
 mod unreachable;
-mod virtual_items;
 
 pub(crate) use compare_marks::{CompareShow, FILTER_MARKS};
 pub(in crate::list) use compare_view::preset;
 pub(crate) use filemar_view::marks::mark_color;
 pub(in crate::list) use folder_sizes::FolderSize;
+pub(in crate::list) use item_source::SourceItem;
 pub(in crate::list) use notes::AnnotationMsg;
 pub(crate) use notes::ReadNote;
 pub(in crate::list) use state::{Annotations, Stashed};

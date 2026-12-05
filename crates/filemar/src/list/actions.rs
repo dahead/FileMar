@@ -4,13 +4,13 @@ use super::receive::Async;
 use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::path::{Item, PlaceKind, unique_name};
+use filemar_fs::path::{Item, LocalPath, PathKey, Place, PlaceKind, unique_name};
 use filemar_fs::rename::RenameSource;
 use filemar_fs::server::NewItem;
 use filemar_i18n::tr_mark;
 use gpui::Context;
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Opening more files at once than this asks first.
 pub(super) const MAX_OPEN_AT_ONCE: usize = 16;
@@ -27,7 +27,7 @@ impl FileList {
 
     /// What kind of place the list shows (on this computer, in an archive, on a server, virtual).
     pub(crate) fn place_kind(&self) -> PlaceKind {
-        self.core.place().kind()
+        self.core.place_kind()
     }
 
     /// Enter / double-click: a single folder (or ZIP file) is opened in the list, files with their default
@@ -50,12 +50,12 @@ impl FileList {
             return self.open_with_deep(views, confirmed, cx);
         }
         let items: Vec<ItemIx> = self.core.sel().in_order(self.core.shown().view()).collect();
+        // A folder, or an archive file that opens as one (not on a server: a file there).
+        let enters = |place: &Place| self.core.listing().item(items[0]).is_dir() || matches!(place, Place::Archive(_));
         if let [item] = items[..]
-            && (self.core.listing().item(item).is_dir()
-                || (crate::archive::is_archive_name(self.core.listing().name(item)) && !self.place_kind().is_remote()))
+            && let Some(place) = self.info().item_place(&self.core, item).filter(enters)
         {
-            let path = self.item_path(item);
-            self.navigate(views, path, cx);
+            self.navigate(views, place, cx);
             return;
         }
         let files: Vec<_> =
@@ -67,7 +67,7 @@ impl FileList {
             cx.emit(ListEvent::ConfirmOpen(files.len()));
             return;
         }
-        if self.place_kind().items_local() {
+        if self.core.place().is_some_and(Place::items_local) {
             // Files inside a ZIP file or on a server have no lasting local path: they are not remembered.
             cx.emit(ListEvent::Opened(files.clone()));
         }
@@ -81,7 +81,7 @@ impl FileList {
         if let [one] = &items[..]
             && one.is_folder()
         {
-            return self.navigate(views, one.path.clone(), cx);
+            return self.navigate_path(views, &one.path, cx);
         }
         let files: Vec<PathBuf> = items.into_iter().filter(|i| !i.is_folder()).map(|i| i.path).collect();
         if files.is_empty() {
@@ -99,7 +99,7 @@ impl FileList {
     pub(crate) fn open_files(&self, files: Vec<PathBuf>) {
         let (platform, send) = (filemar_platform::current(), self.link.sender());
         // Files on a server open as local copies; saving one offers to upload it again.
-        let notify = self.place_kind().is_remote().then(|| self.link.remote_edit_notify());
+        let notify = self.core.place().is_some_and(Place::is_remote).then(|| self.link.remote_edit_notify());
         filemar_ui_base::worker::spawn("open", move || {
             let copies = match &notify {
                 Some(notify) => files.iter().map(|f| crate::remote_files::open_path(f, Some(notify))).collect(),
@@ -113,7 +113,7 @@ impl FileList {
             for path in files {
                 // A shortcut to a folder opens the folder here, not in the system's file manager.
                 if let Some(target) = platform.items().shortcut_target(&path).filter(|t| t.is_dir()) {
-                    send(Async::OpenFolder(target, !single));
+                    send(Async::OpenFolder(LocalPath::from_system(target), !single));
                     continue;
                 }
                 if let Err(e) = platform.launcher().open(&path, None) {
@@ -143,7 +143,7 @@ impl FileList {
 
     /// What batch rename needs: the folder, the selected items in view order and the name keys of the folder's
     /// items. `None` when the selection spans several folders (search results).
-    pub(crate) fn rename_sources(&self) -> Option<(PathBuf, Vec<RenameSource>, HashSet<String>)> {
+    pub(crate) fn rename_sources(&self) -> Option<(PathBuf, Vec<RenameSource>, HashSet<PathKey>)> {
         let items: Vec<ItemIx> = self.core.sel().in_order(self.core.shown().view()).collect();
         let folder = self.item_folder(*items.first()?);
         if self.finding.in_search() && items.iter().any(|&i| self.item_folder(i) != folder) {
@@ -165,7 +165,7 @@ impl FileList {
                 !self.core.listing().item(i).is_removed()
                     && (!self.finding.in_search() || self.item_folder(i) == folder)
             })
-            .map(|i| case.key(self.core.listing().name(i)).into_owned())
+            .map(|i| case.path_key(Path::new(self.core.listing().os_name(i))))
             .collect();
         Some((folder, sources, existing))
     }
@@ -194,7 +194,8 @@ impl FileList {
 
     /// Creates `new` named like `name` (first free variant) on a worker; it is then selected and renamed.
     fn create_item(&mut self, name: &'static str, new: NewItem) {
-        let (dir, remote, send) = (self.core.folder().to_path_buf(), self.place_kind().is_remote(), self.sender());
+        let remote = self.core.place().is_some_and(Place::is_remote);
+        let (dir, send) = (self.core.folder().to_path_buf(), self.sender());
         filemar_ui_base::worker::spawn("create", move || {
             use std::io::Write as _;
             if remote {
@@ -219,11 +220,12 @@ impl FileList {
 
     /// Shows the parent folder with the folder we came from selected.
     pub(in crate::list) fn go_up(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) {
-        let Some(parent) = self.core.place().parent(true) else { return };
+        let Some(place) = self.core.place() else { return };
+        let Some(parent) = place.parent(true) else { return };
         // In "This PC" a drive's item is named by its whole root path.
-        let child = match self.core.folder().file_name() {
-            Some(name) if !crate::archive::kind_of(&parent).is_this_pc() => name.to_string_lossy().into_owned(),
-            _ => self.core.folder().to_string_lossy().into_owned(),
+        let child = match place.name() {
+            Some(name) if parent != Place::ThisPc => name.to_os_string(),
+            _ => self.core.folder().as_os_str().to_os_string(),
         };
         self.navigate(views, parent, cx);
         self.browsing.reselect(vec![child]);

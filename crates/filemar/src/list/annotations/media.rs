@@ -4,6 +4,7 @@
 
 use crate::list::FileList;
 use filemar_core::settings::Column;
+use filemar_fs::path::Place;
 use filemar_fs::usage;
 use std::ops::Range;
 
@@ -11,7 +12,7 @@ impl FileList {
     /// Asks the worker for the media facts of the painted `rows` that have none yet, while the details view shows
     /// a column of them ([`shows_media`]).
     pub(in crate::list) fn request_media(&mut self, rows: Range<usize>) {
-        if !self.place_kind().items_local() {
+        if !self.core.place().is_some_and(Place::items_local) {
             return;
         }
         let key = self.core.content().index_stamp();

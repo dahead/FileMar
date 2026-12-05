@@ -9,24 +9,8 @@ use filemar_view::rows::{RowFacts, type_fallback};
 use filemar_view::view_host::ItemIcons;
 
 impl RowFacts for ListInfo<'_> {
-    fn result_folder(&self, core: &ListCore, i: ItemIx, out: &mut String) {
-        out.clear();
-        if let Some(parent) = self.trash_entry(core, i).and_then(|e| e.original.parent()) {
-            out.push_str(&parent.to_string_lossy());
-            return;
-        }
-        if let Some(parent) = self.tagged_path(core, i).and_then(|p| p.as_path().parent()) {
-            out.push_str(&parent.to_string_lossy());
-            return;
-        }
-        let Some(r) = self.finding.results() else { return };
-        let root = r.root().path();
-        out.push_str(&filemar_ui_base::format::path_title(root));
-        let dir = r.folder_of(i);
-        if !dir.is_empty() {
-            out.push(std::path::MAIN_SEPARATOR);
-            out.push_str(dir);
-        }
+    fn result_folder(&self, _core: &ListCore, i: ItemIx, out: &mut String) {
+        self.folder_label(i, out);
     }
 
     fn result_match(&self, i: ItemIx) -> &str {

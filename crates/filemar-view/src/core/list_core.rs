@@ -12,16 +12,18 @@ use crate::pointer::PointerState;
 use crate::view_link::{ViewId, ViewLink, ViewSender};
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::{FolderPlacement, Listing, Selection, SortOrder};
-use filemar_fs::path::{PlaceRules, PlaceText};
+use filemar_fs::path::{LocalPath, Place, PlaceKind};
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::theme::Palette;
 use gpui::{EntityId, FocusHandle};
 use std::path::{Path, PathBuf};
 
 pub struct ListCore {
-    /// The shown place: read through [`Self::folder`] / [`Self::place`], set only through [`Self::set_folder`], so
-    /// the path and its kind stay in step.
-    folder: PlaceText,
+    /// The shown place: none before the first one and while search results stand for no place. Set only through
+    /// [`Self::set_place`], so its text ([`Self::folder`]) stays in step.
+    place: Option<Place>,
+    /// The place's text form, empty without a place: what the views still read as the shown folder's path.
+    folder: PathBuf,
     /// Changed only by the app's `FileList::switch_mode`, through [`Self::replace_mode`].
     mode: ModeId,
     content: Content,
@@ -58,7 +60,8 @@ impl ListCore {
         list: EntityId,
     ) -> Self {
         ListCore {
-            folder: PlaceText::default(),
+            place: None,
+            folder: PathBuf::new(),
             mode,
             content: Content::default(),
             shown: Shown::new(sort, show_hidden, folders),
@@ -154,33 +157,41 @@ impl ListCore {
         self.palette = palette;
     }
 
-    /// The shown folder's path.
+    /// The shown place's text form as a path (empty without a place), for the views that join item names to it.
     pub fn folder(&self) -> &Path {
-        self.folder.path()
-    }
-
-    /// The shown folder with its kind.
-    pub fn place(&self) -> &PlaceText {
         &self.folder
     }
 
-    /// Shows `folder` from now on: the only place the folder changes.
-    pub fn set_folder(&mut self, folder: PlaceText) {
-        self.folder = folder;
+    /// The shown place; none before the first one and while search results stand for no place.
+    pub fn place(&self) -> Option<&Place> {
+        self.place.as_ref()
     }
 
-    /// The shown folder, leaving none (the list's items go to the cache).
-    pub fn take_folder(&mut self) -> PathBuf {
-        std::mem::take(&mut self.folder).into_path()
+    /// The shown place's kind, for the views that ask it.
+    pub fn place_kind(&self) -> PlaceKind {
+        PlaceKind::of_place(self.place.as_ref())
     }
 
-    /// Parses the folder again: the folder reader learned whether a name like `backup.zip` is an archive or a real
-    /// folder. Returns whether its kind changed.
-    pub fn reparse_folder(&mut self, rules: &dyn PlaceRules) -> bool {
-        let folder = std::mem::take(&mut self.folder);
-        let before = folder.kind();
-        self.folder = folder.reparse(rules);
-        self.folder.kind() != before
+    /// The shown folder on this computer ([`Place::local_folder`]).
+    pub fn local_folder(&self) -> Option<&LocalPath> {
+        self.place.as_ref()?.local_folder()
+    }
+
+    /// The text of the place "Up" leads to ([`Place::parent`]), for the views that name it.
+    pub fn parent_path(&self, drives_in_this_pc: bool) -> Option<PathBuf> {
+        Some(self.place.as_ref()?.parent(drives_in_this_pc)?.to_path())
+    }
+
+    /// Shows `place` from now on: the only place the shown place changes.
+    pub fn set_place(&mut self, place: Option<Place>) {
+        self.folder = place.as_ref().map(Place::to_path).unwrap_or_default();
+        self.place = place;
+    }
+
+    /// The shown place, leaving none (the list's items go to the cache).
+    pub fn take_place(&mut self) -> Option<Place> {
+        self.folder = PathBuf::new();
+        self.place.take()
     }
 
     pub fn mode(&self) -> ModeId {

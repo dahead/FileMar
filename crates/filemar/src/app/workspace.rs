@@ -92,7 +92,6 @@ impl Workspace {
     /// not shown yet reads it there, and Back / Forward follow it.
     pub(super) fn lists_follow(&mut self, moved: &[(PathBuf, PathBuf)], wcx: &mut WinCx<'_, '_>) {
         let case = filemar_platform::current().path_case();
-        let rebase = |path: &std::path::Path| moved.iter().find_map(|(from, to)| case.rebase(path, from, to));
         let moved_items: Vec<(ItemPath, ItemPath)> = moved
             .iter()
             .filter_map(|(from, to)| Some((crate::archive::item_path(from)?, crate::archive::item_path(to)?)))
@@ -113,7 +112,11 @@ impl Workspace {
         let panes: Vec<Entity<ListPane>> =
             self.tabs.strip().tabs().iter().filter_map(|t| t.content().pane().cloned()).collect();
         for pane in panes {
-            let Some(new) = rebase(pane.read(wcx.cx).list().read(wcx.cx).folder()) else { continue };
+            let shown = pane.read(wcx.cx).list().read(wcx.cx).place();
+            let Some(new) = shown.and_then(|p| moved_items.iter().find_map(|(from, to)| p.rebased(from, to, case)))
+            else {
+                continue;
+            };
             pane.update(wcx.cx, |p, cx| p.show_folder(new, cx));
         }
     }
@@ -207,21 +210,16 @@ impl Workspace {
         match event {
             ListEvent::Navigated { from, to } => {
                 let case = filemar_platform::current().path_case();
-                // A text that names no place (the list's own adapter): the tab keeps what it shows.
-                if let Some(place) = crate::archive::place_of(to) {
-                    tab.history_mut().navigated(crate::archive::place_of(from).as_ref(), &place, case);
-                    SessionStore::visited(place.clone(), wcx.cx);
-                    tab.set_place(place);
-                }
+                tab.history_mut().navigated(Some(from), to, case);
+                SessionStore::visited(to.clone(), wcx.cx);
+                tab.set_place(to.clone());
                 if let Some(half) = half {
                     let (from, to) = (from.clone(), to.clone());
                     wcx.later(compare::at, move |c, wcx| c.follow(half, &from, &to, wcx.read, wcx.cx));
                 }
             }
-            ListEvent::Shown(folder) => {
-                if let Some(place) = crate::archive::place_of(folder) {
-                    tab.set_place(place);
-                }
+            ListEvent::Shown(place) => {
+                tab.set_place(place.clone());
                 tab.saved_mut().look = Some(list.read(wcx.cx).own_look());
             }
             ListEvent::LookChanged => tab.saved_mut().look = Some(list.read(wcx.cx).own_look()),

@@ -22,6 +22,7 @@ use filemar_fs::tree::Tree;
 use filemar_view::view_cx::{FolderKeep, ViewMut, ViewRead};
 use gpui::Window;
 use std::collections::HashSet;
+use std::ffi::OsString;
 use std::sync::Arc;
 
 #[derive(Default)]
@@ -138,7 +139,7 @@ impl Beams {
 pub(crate) struct TreeKeep(pub(crate) Arc<Tree>);
 
 impl FolderKeep for TreeKeep {
-    fn kept(&self, text: &str) -> HashSet<String> {
+    fn kept(&self, text: &str) -> HashSet<OsString> {
         let mut kept = HashSet::new();
         let tree = &self.0;
         let Some(filter) = TextFilter::new(text) else { return kept };
@@ -156,7 +157,7 @@ impl FolderKeep for TreeKeep {
             }
             hit[top as usize] = true;
         }
-        kept.extend((0..tree.tops()).filter(|&t| hit[t as usize]).map(|t| tree.name(t).to_owned()));
+        kept.extend((0..tree.tops()).filter(|&t| hit[t as usize]).map(|t| OsString::from(tree.name(t))));
         kept
     }
 }

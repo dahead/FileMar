@@ -39,7 +39,7 @@ impl Backpack {
             items = focus;
         }
         let paths = items.iter().map(|&i| vcx.item_path(i)).collect();
-        let from_archive = !vcx.core.place().kind().items_removable();
+        let from_archive = !vcx.core.place_kind().items_removable();
         self.throw_away(vcx, paths, false, from_archive)
     }
 

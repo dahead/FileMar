@@ -10,6 +10,7 @@ use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::ItemMeta;
 use filemar_fs::path::LocalPath;
+use filemar_fs::path::Place;
 use filemar_fs::usage;
 use filemar_ui_base::worker::LaneJob;
 use filemar_view::core::ListingStamp;
@@ -23,7 +24,7 @@ impl FileList {
 
     /// Starts computing the sizes of the shown folders.
     pub(crate) fn calculate_folder_sizes(&mut self, cx: &gpui::App) {
-        if !self.place_kind().items_local() {
+        if !self.core.place().is_some_and(Place::items_local) {
             return;
         }
         // A search's results lie in subfolders: each item's own path.

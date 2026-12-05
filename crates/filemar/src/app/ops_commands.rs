@@ -172,7 +172,7 @@ impl CommandTarget for Transfers {
         Some(match cmd {
             Cmd::CopyToOtherHalf => l.has_selection() && read.other_half_folder().is_some(),
             Cmd::MoveToOtherHalf => l.has_selection() && l.items_removable() && read.other_half_folder().is_some(),
-            Cmd::ExtractHere | Cmd::ExtractTo => l.selection_summary().can_extract(&l.place_kind()),
+            Cmd::ExtractHere | Cmd::ExtractTo => l.selection_summary().can_extract(l.place()),
             // On a server: no tools that need the files on this computer.
             Cmd::CompressToZip => l.has_selection() && l.place_kind().items_local(),
             _ => return None,

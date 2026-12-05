@@ -6,7 +6,7 @@ use super::FileList;
 use crate::drop::{Drag, FileDrag};
 use crate::list::view_states::ViewStates;
 use filemar_fs::listing::FileType;
-use filemar_fs::path::Item;
+use filemar_fs::path::{Item, Place};
 use gpui::{Context, Pixels, Point, Window};
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -44,8 +44,8 @@ impl FileList {
         self.recheck_compared(folders, cx);
         self.broadcast(views, filemar_view::view_roles::ListChange::FoldersChanged(folders), cx);
         self.deep_recheck(folders);
-        let kind = crate::archive::kind_of(self.core.folder());
-        if kind.is_remote() || kind.is_trash() {
+        // A place without a watcher: a server folder, the trash.
+        if matches!(self.core.place(), Some(Place::Remote(_) | Place::Trash)) {
             let case = filemar_platform::current().path_case();
             let shown = case.path_key(self.core.folder());
             if folders.iter().any(|f| case.path_key(f) == shown) {
@@ -58,7 +58,7 @@ impl FileList {
     pub(crate) fn refresh_selecting(&mut self, select: Option<OsString>, cx: &mut Context<Self>) {
         self.refresh(cx);
         if let Some(name) = select {
-            self.reselect_names(vec![name.to_string_lossy().into_owned()]);
+            self.reselect_names(vec![name]);
         }
     }
 
@@ -102,6 +102,6 @@ impl FileList {
             return (self.targets(views).items, false);
         }
         // Read-only views of real files (tags, compare results) drag the files themselves.
-        (self.selected_items(), self.core.place().kind().in_archive())
+        (self.selected_items(), matches!(self.core.place(), Some(Place::Archive(_))))
     }
 }
