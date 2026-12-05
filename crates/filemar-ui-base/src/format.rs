@@ -5,10 +5,13 @@
 
 use filemar_core::settings::Settings;
 use filemar_fs::listing::{Attr, DateFormat, FileItem};
+use filemar_fs::path::Place;
 use filemar_fs::search::SavedSearch;
 use filemar_fs::time::Timestamp;
 use filemar_i18n::{Language, language, t};
+use std::borrow::Cow;
 use std::fmt::Write;
+use std::path::Path;
 use std::sync::{Arc, RwLock};
 
 /// The date format in effect, set only by [`apply_locale`]. Process-wide like the UI language: worker threads and
@@ -170,32 +173,26 @@ pub fn elide_middle(name: &str, max_width: f32, mut width: impl FnMut(char) -> f
     Some(out)
 }
 
-/// Display name of a folder: its last component, or the path itself for roots; a virtual place by its name (a saved
-/// search's from `saved`).
-pub fn folder_title<'a>(path: &'a std::path::Path, saved: &[SavedSearch]) -> std::borrow::Cow<'a, str> {
-    let place = filemar_fs::path::Place::from_path(path, &filemar_platform::place_rules()).ok();
-    place_title(path, place.as_ref(), saved)
+/// Display name of a place (tab and window titles, favorites, history): a folder by its last name, a root (`/`,
+/// `C:\`) by its whole path, the root of an archive by the archive's file name, a server's root by its host, a
+/// share list by its server, a virtual place by its name (a saved search's from `saved`).
+pub fn place_title<'a>(place: &'a Place, saved: &[SavedSearch]) -> Cow<'a, str> {
+    match place {
+        Place::Folder(path) => path_title(path),
+        Place::Archive(at) => at.inner.name().map_or_else(|| path_title(&at.file), Cow::Borrowed),
+        Place::Remote(at) => Cow::Borrowed(at.name()),
+        Place::Shares(server) => Cow::Borrowed(server.as_str()),
+        Place::ThisPc => Cow::Borrowed(filemar_i18n::t("common.this_pc")),
+        Place::Trash => Cow::Borrowed(filemar_i18n::t(filemar_platform::current().capabilities().trash_name)),
+        Place::Jobs => Cow::Borrowed(filemar_i18n::t("jobs.title")),
+        Place::Tag(tag) => Cow::Owned(tag.to_string()),
+        Place::SavedSearch(id) => Cow::Owned(saved_search_name(*id, saved)),
+        Place::Compare(id) => Cow::Owned(filemar_i18n::tf!("compare.tab_title", id)),
+    }
 }
 
-/// [`folder_title`] of a path whose place is known.
-pub fn place_title<'a>(
-    path: &'a std::path::Path,
-    place: Option<&filemar_fs::path::Place>,
-    saved: &[SavedSearch],
-) -> std::borrow::Cow<'a, str> {
-    use filemar_fs::path::Place;
-    use std::borrow::Cow;
-    match place {
-        Some(Place::ThisPc) => return Cow::Borrowed(filemar_i18n::t("common.this_pc")),
-        Some(Place::Trash) => {
-            return Cow::Borrowed(filemar_i18n::t(filemar_platform::current().capabilities().trash_name));
-        }
-        Some(Place::Jobs) => return Cow::Borrowed(filemar_i18n::t("jobs.title")),
-        Some(Place::Tag(tag)) => return Cow::Owned(tag.to_string()),
-        Some(Place::SavedSearch(id)) => return Cow::Owned(saved_search_name(*id, saved)),
-        Some(Place::Compare(id)) => return Cow::Owned(filemar_i18n::tf!("compare.tab_title", id)),
-        _ => {}
-    }
+/// The last name of `path`, the whole path for a root.
+pub fn path_title(path: &Path) -> Cow<'_, str> {
     match path.file_name() {
         Some(name) => name.to_string_lossy(),
         None => path.to_string_lossy(),

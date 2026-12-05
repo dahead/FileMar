@@ -8,7 +8,7 @@ use super::rows::Rows;
 use crate::widgets::controls::{busy_indicator, help_text, progress_bar};
 use crate::widgets::{InputEvent, TextInput, button, primary_button, text_field};
 use filemar_core::settings::Settings;
-use filemar_core::update::{RELEASES_PAGE, Release};
+use filemar_core::update::{Release, releases_page};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::theme::Tone;
@@ -106,12 +106,9 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
                 block = block.child(help_text(t("prefs.copy_filemar_was_installed"), p)).child(div().flex().child(
                     button("download-page", t("prefs.open_download_page"), p).on_click(move |_, _, _| {
                         filemar_ui_base::worker::spawn("open-releases", move || {
-                            if let Err(e) = platform.launcher().open_url(RELEASES_PAGE) {
-                                filemar_ui_base::notice::error(filemar_i18n::tf!(
-                                    "common.cannot_open",
-                                    RELEASES_PAGE,
-                                    e
-                                ));
+                            let page = releases_page();
+                            if let Err(e) = platform.launcher().open_url(&page) {
+                                filemar_ui_base::notice::error(filemar_i18n::tf!("common.cannot_open", page, e));
                             }
                         });
                     }),

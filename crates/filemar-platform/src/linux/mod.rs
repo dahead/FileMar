@@ -35,6 +35,7 @@ mod trash_room;
 mod tray;
 mod udisks;
 mod update;
+mod user_dirs;
 mod xdg;
 
 use crate::areas::Platform;

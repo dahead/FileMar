@@ -1,4 +1,5 @@
 use crate::types::{AppInfo, AppsFor, FolderProgram, LaunchRequest, ParentWindow, Started};
+use filemar_core::update::HttpsUrl;
 use filemar_fs::path::LocalPath;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -8,8 +9,8 @@ pub trait Launcher: Send + Sync {
     /// Opens a file with its default application (or a folder in the system file manager); `parent` owns the
     /// dialogs the system shows on the way.
     fn open(&self, path: &LocalPath, parent: Option<ParentWindow>) -> io::Result<()>;
-    /// Opens the web address `url` (`https://…`) in the default browser.
-    fn open_url(&self, url: &str) -> io::Result<()>;
+    /// Opens the web address `url` in the default browser.
+    fn open_url(&self, url: &HttpsUrl) -> io::Result<()>;
     /// Applications that can open `file`, also a file on a server (it opens as a local copy). Empty where the
     /// system offers its own chooser ([`crate::Capabilities::open_with_dialog`]).
     fn apps_for(&self, file: AppsFor<'_>) -> Vec<AppInfo>;

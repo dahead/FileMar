@@ -1,43 +1,19 @@
 //! Sidebar locations: home and XDG user folders, GTK bookmarks, mounted volumes (`/proc/self/mountinfo`) and
 //! network shares mounted by GVFS. Nothing here touches a network server.
 
+use super::user_dirs::{self, XdgUserDir};
 use super::xdg;
 use crate::types::{DiskSpace, Location, LocationGroup, LocationKind};
 use std::path::{Path, PathBuf};
 
-/// `XDG_<NAME>_DIR="$HOME/Folder"` lines of `user-dirs.dirs`.
-pub(crate) fn parse_user_dirs(text: &str, home: &Path) -> Vec<(String, PathBuf)> {
-    let mut result = Vec::new();
-    for line in text.lines().map(str::trim).filter(|l| !l.starts_with('#')) {
-        let Some((key, value)) = line.split_once('=') else { continue };
-        let Some(name) = key.strip_prefix("XDG_").and_then(|k| k.strip_suffix("_DIR")) else { continue };
-        let value = value.trim().trim_matches('"');
-        let path = match value.strip_prefix("$HOME") {
-            Some(rest) => home.join(rest.trim_start_matches('/')),
-            None => PathBuf::from(value),
-        };
-        if path.is_absolute() {
-            result.push((name.to_owned(), path));
-        }
-    }
-    result
-}
-
+/// The home folder and the XDG user folders the sidebar shows (those that exist and are not the home itself).
 pub(crate) fn user_folders() -> Vec<Location> {
     let home = xdg::home();
-    let text = std::fs::read_to_string(xdg::config_home().join("user-dirs.dirs")).unwrap_or_default();
-    let dirs = parse_user_dirs(&text, &home);
+    let dirs = user_dirs::read(&home);
     let mut result = vec![Location::new(folder_name(&home), &home, LocationGroup::User, LocationKind::Home)];
-    for (key, kind) in [
-        ("DESKTOP", LocationKind::Desktop),
-        ("DOWNLOAD", LocationKind::Downloads),
-        ("DOCUMENTS", LocationKind::Documents),
-        ("PICTURES", LocationKind::Pictures),
-        ("MUSIC", LocationKind::Music),
-        ("VIDEOS", LocationKind::Videos),
-    ] {
-        if let Some((_, path)) = dirs.iter().find(|(k, p)| k == key && *p != home && p.is_dir()) {
-            result.push(Location::new(folder_name(path), path, LocationGroup::User, kind));
+    for dir in XdgUserDir::SIDEBAR {
+        if let Some((_, path)) = dirs.iter().find(|(d, p)| *d == dir && *p != home && p.is_dir()) {
+            result.push(Location::new(folder_name(path), path, LocationGroup::User, dir.location_kind()));
         }
     }
     result

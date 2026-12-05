@@ -122,6 +122,14 @@ pub(super) fn open(path: &Path, parent: Option<ParentWindow>) -> io::Result<()> 
     }
 }
 
+/// Opens the web address `url` in the default browser.
+pub(super) fn open_url(url: &filemar_core::update::HttpsUrl) -> io::Result<()> {
+    match execute_in(Path::new(url.as_str()), None, None, None, None) {
+        Err(e) if !cancelled(&e) => Err(win32_error(&e)),
+        _ => Ok(()),
+    }
+}
+
 pub(super) fn run_as_admin(path: &Path, parent: Option<ParentWindow>) -> io::Result<()> {
     match execute(path, Some("runas"), parent) {
         Err(e) if !cancelled(&e) => Err(win32_error(&e)),

@@ -3,6 +3,7 @@
 use super::desktop_entry::command_line;
 use super::spawn::spawn_detached;
 use crate::types::AppInfo;
+use filemar_core::update::HttpsUrl;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::Path;
@@ -13,31 +14,39 @@ use std::time::{Duration, Instant};
 /// until the application it started ends, and that application's own end is not ours to report.
 const OPEN_FAILURE_TIME: Duration = Duration::from_secs(10);
 
+/// Opens the file or folder `path` with its default application.
 pub(super) fn open(path: &Path) -> io::Result<()> {
-    // An address (`https://…`) is no path to look for.
-    let address = path.to_str().is_some_and(|text| text.contains("://"));
-    if !address && path.symlink_metadata().is_err() {
+    if path.symlink_metadata().is_err() {
         return Err(io::Error::new(io::ErrorKind::NotFound, format!("{} does not exist", path.display())));
     }
     // The path's own bytes, so a name that is no UTF-8 still opens.
-    open_with_tool("xdg-open", &[path.as_os_str()], path)
-        .or_else(|_| open_with_tool("gio", &[OsStr::new("open"), path.as_os_str()], path))
+    let dir = path.parent().filter(|d| d.is_dir());
+    open_with_tool(path.as_os_str(), dir)
 }
 
-/// Starts `xdg-open` or `gio open` for `path`. Whether they found an application shows only in their exit code,
-/// after this call returned: a failure goes to [`crate::failure`].
-fn open_with_tool(tool: &str, args: &[&OsStr], path: &Path) -> io::Result<()> {
+/// Opens the web address `url` in the default browser.
+pub(super) fn open_url(url: &HttpsUrl) -> io::Result<()> {
+    open_with_tool(OsStr::new(url.as_str()), None)
+}
+
+/// Starts `xdg-open`, else `gio open`, for `what` (a path or an address) in `dir`. Whether they found an
+/// application shows only in their exit code, after this call returned: a failure goes to [`crate::failure`].
+fn open_with_tool(what: &OsStr, dir: Option<&Path>) -> io::Result<()> {
+    start_tool("xdg-open", &[what], what, dir).or_else(|_| start_tool("gio", &[OsStr::new("open"), what], what, dir))
+}
+
+fn start_tool(tool: &str, args: &[&OsStr], what: &OsStr, dir: Option<&Path>) -> io::Result<()> {
     let mut cmd = Command::new(tool);
     cmd.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    if let Some(dir) = path.parent().filter(|d| d.is_dir()) {
+    if let Some(dir) = dir {
         cmd.current_dir(dir);
     }
     let mut child = cmd.spawn()?;
-    let (started, path) = (Instant::now(), path.to_path_buf());
+    let (started, what) = (Instant::now(), what.to_owned());
     std::thread::Builder::new().name("reap-child".into()).spawn(move || {
         let Ok(status) = child.wait() else { return };
         if let Some(reason) = open_failure(status.code()).filter(|_| started.elapsed() < OPEN_FAILURE_TIME) {
-            crate::common::report(filemar_i18n::tf!("common.cannot_open", path.display(), reason));
+            crate::common::report(filemar_i18n::tf!("common.cannot_open", what.display(), reason));
         }
     })?;
     Ok(())

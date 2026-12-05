@@ -27,9 +27,7 @@ use gpui::{Context, ParentElement as _, StatefulInteractiveElement as _, Styled 
 fn name(favorite: &Favorite, saved: &[SavedSearch]) -> String {
     match favorite.target() {
         FavoriteTarget::File(path) => path.name().map_or_else(|| path.to_string(), |n| n.into_owned()),
-        FavoriteTarget::Folder(place) => {
-            filemar_ui_base::format::place_title(&place.to_path(), Some(place), saved).into_owned()
-        }
+        FavoriteTarget::Folder(place) => filemar_ui_base::format::place_title(place, saved).into_owned(),
     }
 }
 

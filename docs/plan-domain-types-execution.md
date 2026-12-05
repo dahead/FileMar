@@ -118,7 +118,7 @@ commit makes are named in its "What" column.
 | D7c1 **done** | stored and remembered places in core, `FavoriteList`, `ColoredFolder` | C1, C2, C3, C6, C12, C17 (paths), C21, C33, C38 (addresses), C52, C53, A5 |
 | D7c2 **done** | one address parser | C7, C8, A34, A53, A76 |
 | D7d1 **done** | folder readers take a `LocalPath`; This PC and share lists through ports of their own | P1 |
-| D7d2 | web addresses, XDG user folders and window titles typed | P2, P11, U1 |
+| D7d2 **done** | web addresses, XDG user folders and window titles typed | P2, P11, U1 |
 | D7d3 | drive letters and UNC paths (Windows), typed `Location` fields, `DevicePath` | P6, P7 |
 | D7e1 | navigation, tabs, address bar, one `Place::label()` | A40, A42, A45, TB2, TB6 (places), TB14, NV1, NV2, NV3, TL2 |
 | D7e2 | the file list and its loader | A33, L1, L2, L3, L8, L9, L19 |

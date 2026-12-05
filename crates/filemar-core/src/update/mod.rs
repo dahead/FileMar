@@ -30,8 +30,8 @@ use std::time::Duration;
 
 /// Built-in update source: the latest release on Codeberg (Forgejo API), read with [`codeberg_latest`].
 const CODEBERG_LATEST: &str = "https://codeberg.org/api/v1/repos/dahead/FileMar/releases/latest";
-/// Web page of the releases (for installs a package manager updates).
-pub const RELEASES_PAGE: &str = "https://codeberg.org/dahead/FileMar/releases";
+/// Web page of the releases (for installs a package manager updates), read with [`releases_page`].
+const RELEASES_PAGE: &str = "https://codeberg.org/dahead/FileMar/releases";
 /// How long after the start the first automatic check runs, and how often it repeats.
 pub const FIRST_CHECK_DELAY: Duration = Duration::from_secs(20);
 pub const CHECK_INTERVAL: Duration = Duration::from_secs(4 * 60 * 60);
@@ -61,6 +61,11 @@ pub(crate) struct Manifest {
     pub notes: String,
     #[serde(default)]
     pub packages: BTreeMap<String, Package>,
+}
+
+/// The web page of the releases (for installs a package manager updates).
+pub fn releases_page() -> HttpsUrl {
+    HttpsUrl::parse(RELEASES_PAGE).expect("an https address")
 }
 
 /// Where the description of the latest release on Codeberg is.

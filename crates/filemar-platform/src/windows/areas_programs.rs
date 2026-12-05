@@ -6,6 +6,7 @@ use super::{
 use crate::areas::{Launcher, Shells, System};
 use crate::types::{AppInfo, LaunchRequest, ParentWindow, RunAs, Started, TrayCallback, TrayHandle, TraySpec};
 use filemar_core::machine::FontFace;
+use filemar_core::update::HttpsUrl;
 use filemar_fs::path::LocalPath;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -15,8 +16,8 @@ impl Launcher for WindowsPlatform {
         shell::open(path, parent)
     }
 
-    fn open_url(&self, url: &str) -> io::Result<()> {
-        shell::open(Path::new(url), None)
+    fn open_url(&self, url: &HttpsUrl) -> io::Result<()> {
+        shell::open_url(url)
     }
 
     fn apps_for(&self, _file: crate::types::AppsFor<'_>) -> Vec<AppInfo> {

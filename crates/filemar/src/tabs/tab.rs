@@ -226,7 +226,11 @@ impl Tab {
     /// The folder's display name (the title of a folder tab), without the shell's title.
     pub(crate) fn folder_title(&self, cx: &App) -> Cow<'_, str> {
         let saved = SettingsStore::try_read(cx).map_or(&[][..], |s| &s.search.saved_searches);
-        filemar_ui_base::format::place_title(self.path(), self.place.place(), saved)
+        match self.place.place() {
+            Some(place) => filemar_ui_base::format::place_title(place, saved),
+            // A text that names no place, by its own last name.
+            None => filemar_ui_base::format::path_title(self.path()),
+        }
     }
 
     /// Shows the jobs view instead of a folder.

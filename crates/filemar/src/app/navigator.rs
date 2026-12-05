@@ -161,8 +161,7 @@ impl Navigator {
             .enumerate()
             .map(|(k, place)| {
                 let weak = weak.clone();
-                let path = place.to_path();
-                let label = filemar_ui_base::format::place_title(&path, Some(place), saved).into_owned();
+                let label = filemar_ui_base::format::place_title(place, saved).into_owned();
                 MenuEntry::item(label, move |window, cx| {
                     let _ =
                         weak.update(cx, |root, cx| Self::act(root, NavAction::History(direction, k + 1), window, cx));
