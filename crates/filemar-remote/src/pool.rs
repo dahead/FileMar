@@ -5,9 +5,9 @@
 
 use crate::agent::AgentSocket;
 use crate::common::Env;
-use crate::login::Login;
+use crate::login::{Login, Secret};
 use crate::{ftp, sftp};
-use filemar_fs::server::{Protocol, RemoteFs, RemoteHub, Server};
+use filemar_fs::server::{Protocol, RemoteFs, RemoteHub, Server, ServerPath};
 use std::collections::HashMap;
 use std::io;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
@@ -99,7 +99,7 @@ struct Entry {
 #[derive(Default)]
 struct State {
     conns: HashMap<Server, Entry>,
-    passwords: HashMap<Server, String>,
+    passwords: HashMap<Server, Secret>,
     /// One lock per server, so two tabs do not connect the same server twice at once.
     connecting: HashMap<Server, Arc<Mutex<()>>>,
     reaper: bool,
@@ -148,15 +148,17 @@ impl Hub {
 
     fn open(&self, server: &Server, login: &Login) -> io::Result<Arc<dyn RemoteFs>> {
         let password = login.password.clone().or_else(|| self.state().passwords.get(server).cloned());
-        let conn = match server.protocol {
+        let ftp = |security| ftp::FtpFs::connect(server, security, password.as_ref()).map(|c| Conn::Ftp(Arc::new(c)));
+        let conn = match server.scheme {
             Protocol::Sftp => Conn::Sftp(Arc::new(sftp::connect(
                 server,
                 &self.env,
                 self.agent.as_deref(),
-                password.as_deref(),
+                password.as_ref(),
                 login.accept_host_key.as_deref(),
             )?)),
-            Protocol::Ftp | Protocol::Ftps => Conn::Ftp(Arc::new(ftp::FtpFs::connect(server, password.as_deref())?)),
+            Protocol::Ftp => ftp(ftp::Security::Plain)?,
+            Protocol::Ftps => ftp(ftp::Security::ExplicitTls)?,
         };
         let fs = conn.fs();
         {
@@ -201,7 +203,7 @@ impl Hub {
     }
 
     /// The folder the login of a connected server starts in (no I/O: `None` when it is not connected).
-    pub fn home(&self, server: &Server) -> Option<String> {
+    pub fn home(&self, server: &Server) -> Option<ServerPath> {
         let fs = self.state().conns.get(server)?.conn.fs();
         fs.home().ok()
     }

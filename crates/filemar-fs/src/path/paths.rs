@@ -1,8 +1,11 @@
 //! Path comparison rules. Windows compares paths case-insensitively, Linux exactly; the platform layer
-//! says which rule applies ([`PathCase`]), so core code stays free of `#[cfg(target_os)]`.
+//! says which rule applies ([`PathCase`]), so core code stays free of `#[cfg(target_os)]`. A path's comparison key
+//! ([`PathKey`]) is what maps keyed by path use.
 
+use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::ffi::OsStr;
+use std::fmt;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -39,8 +42,8 @@ impl PathCase {
     }
 
     /// Key of a path with trailing separators removed (except at the root), used for maps keyed by path.
-    pub fn path_key(self, path: &Path) -> String {
-        self.key(&trim_trailing_separator(path).to_string_lossy()).into_owned()
+    pub fn path_key(self, path: &Path) -> PathKey {
+        PathKey(self.key(&trim_trailing_separator(path).to_string_lossy()).into_owned())
     }
 
     /// True if `a` and `b` name the same place: compared component by component with [`PathCase::os_eq`], so
@@ -67,6 +70,29 @@ impl PathCase {
     pub fn rebase(self, path: &Path, from: &Path, to: &Path) -> Option<PathBuf> {
         let rest = || path.components().skip(from.components().count()).collect::<PathBuf>();
         self.is_under(path, from).then(|| to.join(rest()))
+    }
+}
+
+/// The comparison key of a path ([`PathCase::path_key`]): two paths of one place have one key. Stored as its text
+/// where a map keyed by path is saved; such a map is keyed again after loading, when the path case is known.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct PathKey(String);
+
+impl PathKey {
+    /// The key as a path (lowercase where the path case ignores case), to compare its parts.
+    pub fn as_path(&self) -> &Path {
+        Path::new(&self.0)
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for PathKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
     }
 }
 

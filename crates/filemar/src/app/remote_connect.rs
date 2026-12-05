@@ -10,14 +10,14 @@ use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::connect_server::{ConnectEvent, ConnectServer};
 use crate::network::NetworkMonitor;
-use filemar_fs::server::ServerAddress;
+use filemar_fs::server::{ServerAddress, UserName};
 use gpui::AppContext as _;
 
 impl ItemActions {
     /// A remembered server's entry: connects SFTP / FTP servers directly (on a worker); the others, and a server that
     /// needs the user, through the dialog.
     pub(super) fn connect_remembered(&mut self, address: String, user: String, wcx: &mut WinCx<'_, '_>) {
-        let Some(remote) = ServerAddress::parse(&address).ok().and_then(|a| a.remote(&user)) else {
+        let Some(remote) = ServerAddress::parse(&address).ok().and_then(|a| a.remote(UserName::new(&user))) else {
             return self.connect_server(Some((address, user)), wcx);
         };
         let work = move || crate::remote_files::start_folder(remote).map_err(|e| e.to_string());

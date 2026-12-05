@@ -3,6 +3,7 @@
 //! extraction did.
 
 use super::meter::Meter;
+use crate::path::ArchivePath;
 use crate::time::Timestamp;
 use crate::vfs::{Files, remove_entry, temp_sibling};
 use filetime::FileTime;
@@ -17,8 +18,8 @@ pub struct ExtractResult {
     pub created: Vec<PathBuf>,
     pub files: usize,
     /// Files not written because they exist (no overwrite) or point outside the target.
-    pub skipped: Vec<String>,
-    pub errors: Vec<(String, String)>,
+    pub skipped: Vec<ArchivePath>,
+    pub errors: Vec<(ArchivePath, String)>,
     pub cancelled: bool,
 }
 
@@ -26,7 +27,7 @@ pub struct ExtractResult {
 pub(super) struct Job {
     pub index: usize,
     pub dest: PathBuf,
-    pub path: String,
+    pub path: ArchivePath,
     pub modified: Option<Timestamp>,
     /// The archive marks the file as executable.
     pub executable: bool,
@@ -108,7 +109,7 @@ pub(super) fn place(
 }
 
 /// Records in `result` how making the link at `path` went.
-pub(super) fn record_one(result: &mut ExtractResult, path: String, made: io::Result<bool>) {
+pub(super) fn record_one(result: &mut ExtractResult, path: ArchivePath, made: io::Result<bool>) {
     match made {
         Ok(true) => result.files += 1,
         Ok(false) => result.skipped.push(path),
@@ -117,7 +118,7 @@ pub(super) fn record_one(result: &mut ExtractResult, path: String, made: io::Res
 }
 
 /// Records in `result` how writing the file at `path` went; false once the work is cancelled.
-pub(super) fn record(result: &mut ExtractResult, path: String, written: io::Result<bool>, meter: Meter) -> bool {
+pub(super) fn record(result: &mut ExtractResult, path: ArchivePath, written: io::Result<bool>, meter: Meter) -> bool {
     meter.progress.add_items(1);
     match written {
         Ok(true) => result.files += 1,

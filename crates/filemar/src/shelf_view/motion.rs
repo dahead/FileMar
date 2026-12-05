@@ -77,7 +77,7 @@ impl Rows {
 
     /// The rows by folder, the folders in the order their first row stands.
     pub(super) fn groups(&self, case: PathCase) -> Vec<Group> {
-        let mut groups: Vec<(String, Group)> = Vec::new();
+        let mut groups: Vec<(filemar_fs::path::PathKey, Group)> = Vec::new();
         for (index, row) in self.shown.iter().enumerate() {
             let folder = folder_of(&row.item);
             let key = case.path_key(folder);

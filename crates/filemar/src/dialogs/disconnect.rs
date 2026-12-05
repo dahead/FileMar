@@ -65,9 +65,9 @@ impl Disconnect {
             })
             .collect();
         entries.extend(filemar_remote::hub().connected().into_iter().map(|server| Entry {
-            name: server.key(),
+            name: server.to_string(),
             detail: t("connect.connected_by_filemar").to_owned(),
-            action: DisconnectEvent::Disconnect(filemar_fs::server::RemotePath { server, path: "/".into() }.to_path()),
+            action: DisconnectEvent::Disconnect(filemar_fs::server::RemotePath::root(server).to_path()),
         }));
         entries.extend(settings.tools.cloud.servers.iter().map(|s| Entry {
             name: s.address.clone(),

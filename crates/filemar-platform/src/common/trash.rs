@@ -57,7 +57,7 @@ impl Trash for SystemTrash {
             }
         };
         // Each original under its own and its canonical key; items match against these (one pass over the trash).
-        let mut wanted: HashMap<String, usize> = HashMap::with_capacity(originals.len() * 2);
+        let mut wanted: HashMap<filemar_fs::path::PathKey, usize> = HashMap::with_capacity(originals.len() * 2);
         let mut parents = Canonical::default();
         for (i, original) in originals.iter().enumerate() {
             wanted.entry(self.case.path_key(original)).or_insert(i);

@@ -14,8 +14,8 @@
 
 use crate::control::{Cancelled, Control};
 use crate::path::LocalPath;
-use crate::path::PathCase;
 use crate::path::Server;
+use crate::path::{PathCase, PathKey};
 use crate::server::RemotePath;
 use crate::transfer::file_ops::scan::{Totals, add_totals};
 use std::path::{Component, Path, PathBuf};
@@ -98,7 +98,7 @@ pub enum DriveKey {
     /// Every path on one server is on one drive.
     Server(Server),
     /// A mount point or a root, as the file system's case rules compare it.
-    Volume(String),
+    Volume(PathKey),
 }
 
 /// The drive `path` is on: the server for a server path, the longest of `mounts` (mount points of drives and

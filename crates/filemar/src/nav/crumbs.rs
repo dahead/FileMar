@@ -62,12 +62,13 @@ impl Crumbs {
         }
         // A server: its address, then its folders.
         if let Some(remote) = kind.remote_path() {
-            let mut at = filemar_fs::server::RemotePath { server: remote.server.clone(), path: "/".into() };
-            let label = remote.server.key();
+            let mut at = filemar_fs::server::RemotePath::root(remote.server.clone());
+            let label = remote.server.to_string();
             self.list.push(Crumb { path: at.to_path(), width: measure(&label), label, drop: true });
-            for part in remote.path.split('/').filter(|p| !p.is_empty()) {
-                at = at.join(part);
-                self.list.push(Crumb { path: at.to_path(), label: part.to_owned(), width: measure(part), drop: true });
+            for part in remote.path.parts().filter_map(filemar_fs::path::FileName::new) {
+                at = at.join(&part);
+                let label = part.to_string();
+                self.list.push(Crumb { path: at.to_path(), width: measure(&label), label, drop: true });
             }
             return;
         }

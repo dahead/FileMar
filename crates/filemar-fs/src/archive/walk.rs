@@ -2,6 +2,7 @@
 //! order, with what had to be left out.
 
 use super::meter::Meter;
+use crate::path::ArchivePath;
 use crate::transfer::OpError;
 use std::fs::{self, File};
 use std::io;
@@ -23,11 +24,11 @@ pub(super) struct Walk<'a> {
 
 /// One item to write: its path on disk, its name in the archive and its metadata.
 pub(super) enum Item {
-    Dir(String, fs::Metadata),
+    Dir(ArchivePath, fs::Metadata),
     /// An opened file and its path: an item that cannot be read never starts an entry.
-    File(File, PathBuf, String, fs::Metadata),
+    File(File, PathBuf, ArchivePath, fs::Metadata),
     /// A symbolic link and its target text.
-    Link(PathBuf, String, fs::Metadata),
+    Link(PathBuf, ArchivePath, fs::Metadata),
 }
 
 impl<'a> Walk<'a> {
@@ -55,7 +56,8 @@ impl<'a> Walk<'a> {
     /// the walk (the archive cannot be written); an item that cannot be read is skipped.
     pub(super) fn each(&self, mut visit: impl FnMut(Item) -> io::Result<()>) -> io::Result<()> {
         // (path on disk, name in the archive)
-        let mut stack: Vec<(PathBuf, String)> = self.sources.iter().map(|p| (p.clone(), source_name(p))).collect();
+        let mut stack: Vec<(PathBuf, ArchivePath)> =
+            self.sources.iter().map(|p| (p.clone(), ArchivePath::of_name(&source_name(p)))).collect();
         stack.reverse();
         while let Some((path, name)) = stack.pop() {
             self.meter.control.checkpoint()?;
@@ -82,7 +84,7 @@ impl<'a> Walk<'a> {
                 };
                 children.sort();
                 for child in children.into_iter().rev() {
-                    let child_name = format!("{name}/{}", child.to_string_lossy());
+                    let child_name = name.join(&child.to_string_lossy());
                     stack.push((path.join(child), child_name));
                 }
                 visit(Item::Dir(name, meta))?;

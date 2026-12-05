@@ -2201,6 +2201,7 @@ dependencies = [
  "rustls-native-certs",
  "suppaftp",
  "tokio",
+ "zeroize",
 ]
 
 [[package]]

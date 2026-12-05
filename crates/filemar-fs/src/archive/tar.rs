@@ -4,9 +4,8 @@
 
 use super::entry::{ArchiveEntry, Link};
 use super::meter::Meter;
-use super::path::normalize;
 use super::write::{DiskLinks, Existing, ExtractResult, Job, record, safe_join, write_from};
-use crate::path::ArchiveFormat;
+use crate::path::{ArchiveFormat, ArchivePath};
 use crate::time::Timestamp;
 use std::collections::HashMap;
 use std::fs::{self, File};
@@ -33,15 +32,19 @@ pub(super) fn entries(
             let Some(target) = entry.link_name_bytes() else { continue };
             let target = String::from_utf8_lossy(&target).into_owned();
             // Another name of a file of this archive: its path, like every path here.
-            Some(if kind.is_hard_link() { Link::Hard(normalize(&target)) } else { Link::Symbolic(target) })
+            Some(if kind.is_hard_link() {
+                Link::Hard(ArchivePath::normalized(&target))
+            } else {
+                Link::Symbolic(target)
+            })
         } else if kind.is_file() || kind.is_dir() || kind.is_contiguous() {
             None
         } else {
             continue;
         };
-        let path = normalize(&String::from_utf8_lossy(&entry.path_bytes()));
+        let path = ArchivePath::normalized(&String::from_utf8_lossy(&entry.path_bytes()));
         // Unsafe names (`../x`, absolute paths) are neither shown nor extracted.
-        if path.is_empty() || path.split('/').any(|p| p == "..") {
+        if path.is_root() || path.parts().any(|p| p == "..") {
             continue;
         }
         let modified = header.mtime().ok().and_then(|t| i64::try_from(t).ok()).and_then(Timestamp::from_unix);
@@ -95,12 +98,12 @@ pub(super) fn extract_7z(archive: &Path, root: &Path, existing: Existing, meter:
             result.cancelled = true;
             return Ok(Stop);
         }
-        let path = normalize(entry.name());
-        let Some(dest) = safe_join(root, &path).filter(|dest| !path.is_empty() && !on_disk.below(dest)) else {
+        let path = ArchivePath::normalized(entry.name());
+        let Some(dest) = safe_join(root, path.as_str()).filter(|dest| !path.is_root() && !on_disk.below(dest)) else {
             result.skipped.push(path);
             return Ok(Continue);
         };
-        let top = root.join(path.split('/').next().unwrap_or(&path));
+        let top = root.join(path.top().unwrap_or_default());
         if !result.created.contains(&top) && top.symlink_metadata().is_err() {
             result.created.push(top);
         }

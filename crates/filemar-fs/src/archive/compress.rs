@@ -119,7 +119,7 @@ fn write_zip(walk: &Walk, file: File, level: u32) -> io::Result<()> {
         match item {
             Item::Dir(name, _) => zip.add_directory(format!("{name}/"), options).map_err(io::Error::other),
             Item::File(file, path, name, meta) => {
-                zip.start_file(name, options).map_err(io::Error::other)?;
+                zip.start_file(name.as_str(), options).map_err(io::Error::other)?;
                 let failed = Cell::new(None);
                 let copied = io::copy(
                     &mut walk.meter().reader(Source::new(file, meta.len(), Shortfall::Stop, &failed)),
@@ -137,7 +137,9 @@ fn write_zip(walk: &Walk, file: File, level: u32) -> io::Result<()> {
                 }
             }
             Item::Link(path, name, _) => match fs::read_link(&path) {
-                Ok(target) => zip.add_symlink(name, target.to_string_lossy(), options).map_err(io::Error::other),
+                Ok(target) => {
+                    zip.add_symlink(name.as_str(), target.to_string_lossy(), options).map_err(io::Error::other)
+                }
                 Err(e) => {
                     walk.skip(&path, e);
                     Ok(())

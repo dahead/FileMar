@@ -1,10 +1,9 @@
 //! The table of contents of an archive, read once: ZIP's central directory, or a whole compressed tar.
 
 use super::entry::{ArchiveEntry, Link};
-use super::path::normalize;
 use super::tar;
 use crate::listing::{ItemKind, ItemMeta, Listing};
-use crate::path::ArchiveFormat;
+use crate::path::{ArchiveFormat, ArchivePath};
 use crate::time::Timestamp;
 use std::collections::HashSet;
 use std::fs::File;
@@ -43,7 +42,7 @@ impl ArchiveIndex {
                     break;
                 }
                 implicit.push(ArchiveEntry {
-                    path: parent.to_owned(),
+                    path: ArchivePath::normalized(parent),
                     is_dir: true,
                     modified: e.modified,
                     ..Default::default()
@@ -57,39 +56,38 @@ impl ArchiveIndex {
     /// `path` as the archive spells it. Names in an archive differ by case (`Readme` and `README` are two files,
     /// whatever the file system of the archive is), so the exact spelling wins; only a path that matches nothing
     /// that way – typed into the address bar – is taken in another case, if that names one entry only.
-    pub(super) fn spelled<'a>(&'a self, path: &'a str, among: Among) -> Option<&'a str> {
+    pub(super) fn spelled<'a>(&'a self, path: &'a ArchivePath, among: Among) -> Option<&'a ArchivePath> {
         let fits = |e: &&ArchiveEntry| match among {
             Among::Entries => true,
             Among::Folders => e.is_dir,
         };
-        if self.entries.iter().filter(fits).any(|e| e.path == path) {
+        if self.entries.iter().filter(fits).any(|e| e.path == *path) {
             return Some(path);
         }
-        let lower = path.to_lowercase();
-        let mut other = self.entries.iter().filter(fits).filter(|e| e.path.to_lowercase() == lower);
+        let lower = path.as_str().to_lowercase();
+        let mut other = self.entries.iter().filter(fits).filter(|e| e.path.as_str().to_lowercase() == lower);
         let found = other.next()?;
         // The same folder may be listed twice; two spellings are two folders.
-        other.all(|e| e.path == found.path).then_some(found.path.as_str())
+        other.all(|e| e.path == found.path).then_some(&found.path)
     }
 
-    /// Entries directly inside `folder` ("" = archive root).
-    pub fn children(&self, folder: &str) -> io::Result<Vec<&ArchiveEntry>> {
-        let folder = normalize(folder);
-        let folder = match folder.as_str() {
-            "" => "",
-            typed => self.spelled(typed, Among::Folders).ok_or_else(|| {
-                io::Error::new(io::ErrorKind::NotFound, filemar_i18n::tf!("archive.not_found_archive", typed))
+    /// Entries directly inside `folder`.
+    pub fn children(&self, folder: &ArchivePath) -> io::Result<Vec<&ArchiveEntry>> {
+        let folder = match folder.is_root() {
+            true => folder,
+            false => self.spelled(folder, Among::Folders).ok_or_else(|| {
+                io::Error::new(io::ErrorKind::NotFound, filemar_i18n::tf!("archive.not_found_archive", folder))
             })?,
         };
-        Ok(self.entries.iter().filter(|e| below(&e.path, folder).is_some_and(|rest| !rest.contains('/'))).collect())
+        Ok(self.entries.iter().filter(|e| e.path.below(folder).is_some_and(|rest| !rest.contains('/'))).collect())
     }
 
     /// `folder` as a listing for the file list.
-    pub fn listing(&self, folder: &str) -> io::Result<Listing> {
+    pub fn listing(&self, folder: &ArchivePath) -> io::Result<Listing> {
         let children = self.children(folder)?;
         let mut l = Listing::with_capacity(children.len());
         for e in children {
-            let name = e.path.rsplit('/').next().unwrap_or(&e.path);
+            let name = e.path.name().unwrap_or_default();
             let kind = if e.is_dir { ItemKind::Folder } else { ItemKind::File };
             l.push_str(name, ItemMeta { kind, size: e.size, modified: e.modified, ..Default::default() });
         }
@@ -97,17 +95,10 @@ impl ArchiveIndex {
     }
 
     /// The entry at `path` and, for folders, every entry below it.
-    pub(crate) fn subtree(&self, path: &str) -> Vec<&ArchiveEntry> {
-        let path = normalize(path);
-        let Some(path) = self.spelled(&path, Among::Entries) else { return Vec::new() };
-        self.entries.iter().filter(|e| e.path == path || below(&e.path, path).is_some()).collect()
+    pub(crate) fn subtree(&self, path: &ArchivePath) -> Vec<&ArchiveEntry> {
+        let Some(path) = self.spelled(path, Among::Entries) else { return Vec::new() };
+        self.entries.iter().filter(|e| e.path == *path || e.path.below(path).is_some()).collect()
     }
-}
-
-/// What follows `folder/` in `path` (all of `path` for the root); `None` if `path` is not below `folder`.
-fn below<'a>(path: &'a str, folder: &str) -> Option<&'a str> {
-    let rest = if folder.is_empty() { path } else { path.strip_prefix(folder)?.strip_prefix('/')? };
-    (!rest.is_empty()).then_some(rest)
 }
 
 /// The files and folders of a ZIP archive (`index` = position in the central directory).
@@ -117,9 +108,9 @@ fn zip_entries(archive: &Path) -> io::Result<Vec<ArchiveEntry>> {
     let mut links = Vec::new();
     for i in 0..zip.len() {
         let file = zip.by_index_raw(i).map_err(io::Error::other)?;
-        let path = normalize(&file.name().map_err(io::Error::other)?);
+        let path = ArchivePath::normalized(&file.name().map_err(io::Error::other)?);
         // Unsafe names (`../x`, absolute paths) are neither shown nor extracted (zip slip).
-        if path.is_empty() || file.enclosed_name().is_none() {
+        if path.is_root() || file.enclosed_name().is_none() {
             continue;
         }
         let modified = file.last_modified().and_then(|t| dos_time(&t));

@@ -215,8 +215,8 @@ impl Results {
     pub(in crate::list) fn cut_dir(&self, cut: &CutMark) -> Option<usize> {
         let case = filemar_platform::current().path_case();
         let (cut_key, folder_key) = (case.path_key(&cut.folder), case.path_key(self.root.path()));
-        let Ok(rel) = Path::new(&cut_key).strip_prefix(&folder_key) else { return None };
-        let rel = rel.to_string_lossy();
+        let Ok(rel) = cut_key.as_path().strip_prefix(folder_key.as_path()) else { return None };
+        let rel = case.path_key(rel);
         self.dirs.iter().position(|d| case.path_key(Path::new(d)) == rel)
     }
 

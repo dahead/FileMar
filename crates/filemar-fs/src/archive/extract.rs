@@ -11,10 +11,9 @@ use super::cache::open_cached;
 use super::entry::{ArchiveEntry, Link};
 use super::index::Among;
 use super::meter::Meter;
-use super::path::normalize;
 use super::write::{DiskLinks, Existing, ExtractResult, Job, place, record, record_one, safe_join, write_from};
 use crate::control::Control;
-use crate::path::ArchiveFormat;
+use crate::path::{ArchiveFormat, ArchivePath};
 use crate::path::{NameShape, unique_name};
 use crate::transfer::Progress;
 use crate::vfs::Files;
@@ -23,12 +22,12 @@ use std::fs::{self, File};
 use std::io::{self, BufReader};
 use std::path::{Path, PathBuf};
 
-/// Extracts `items` (paths inside the archive, files or folders; empty = everything) into `target`.
+/// Extracts `items` (files or folders inside the archive; empty = everything) into `target`.
 /// An item `docs/a.txt` lands as `target/a.txt`: items keep their path relative to their parent. A 7z archive is
 /// always extracted whole.
 pub fn extract(
     archive: &Path,
-    items: &[String],
+    items: &[ArchivePath],
     target: &Path,
     existing: Existing,
     control: &Control,
@@ -40,7 +39,7 @@ pub fn extract(
 /// [`extract`], adding the bytes and files written to `progress` (the totals are the caller's).
 pub fn extract_with(
     archive: &Path,
-    items: &[String],
+    items: &[ArchivePath],
     target: &Path,
     existing: Existing,
     control: &Control,
@@ -58,16 +57,16 @@ pub fn extract_with(
     }
     let index = open_cached(archive, control)?;
     let mut result = ExtractResult::default();
-    let selected: Vec<(&ArchiveEntry, usize)> = if items.is_empty() {
-        index.entries.iter().map(|e| (e, 0)).collect()
+    // Each entry with the folder its path is written relative to: the parent of the item it was selected by.
+    let selected: Vec<(&ArchiveEntry, ArchivePath)> = if items.is_empty() {
+        index.entries.iter().map(|e| (e, ArchivePath::root())).collect()
     } else {
         items
             .iter()
             .flat_map(|item| {
-                // `base` from the archive's spelling: a path typed in another case can differ in length (`ẞ`, `ß`).
-                let item = normalize(item);
-                let base = index.spelled(&item, Among::Entries).map_or(0, |s| s.rfind('/').map_or(0, |p| p + 1));
-                index.subtree(&item).into_iter().map(move |e| (e, base))
+                // The parent in the archive's spelling: a path typed in another case can differ in length (`ẞ`, `ß`).
+                let base = index.spelled(item, Among::Entries).and_then(ArchivePath::parent).unwrap_or_default();
+                index.subtree(item).into_iter().map(move |e| (e, base.clone()))
             })
             .collect()
     };
@@ -75,7 +74,7 @@ pub fn extract_with(
     let link_paths: HashSet<PathBuf> = selected
         .iter()
         .filter(|(entry, _)| matches!(entry.link, Some(Link::Symbolic(_))))
-        .filter_map(|(entry, base)| safe_join(&root, &entry.path[*base..]))
+        .filter_map(|(entry, base)| safe_join(&root, entry.path.below(base)?))
         .collect();
     let through_link =
         |path: &Path| !link_paths.is_empty() && path.ancestors().any(|p| p != root && link_paths.contains(p));
@@ -85,7 +84,7 @@ pub fn extract_with(
     let mut hard_links = Vec::new();
     let mut symlinks = Vec::new();
     for (entry, base) in selected {
-        let relative = &entry.path[base..];
+        let Some(relative) = entry.path.below(&base) else { continue };
         let dest = safe_join(&root, relative).filter(|dest| match entry.link {
             Some(Link::Symbolic(_)) => !dest.parent().is_some_and(through_link),
             _ => !through_link(dest) && !on_disk.below(dest),
@@ -104,7 +103,7 @@ pub fn extract_with(
             // The file it names is written first.
             // (Only one that is extracted too: it lies below the same folder of the archive.)
             Some(Link::Hard(target)) => {
-                let source = target.strip_prefix(&entry.path[..base]).and_then(|inner| safe_join(&root, inner));
+                let source = target.below(&base).and_then(|inner| safe_join(&root, inner));
                 let inside = |source: &PathBuf| *source != root && !through_link(source) && !on_disk.below(source);
                 match source.filter(inside) {
                     Some(source) => hard_links.push((source, dest, entry.path.clone())),
@@ -207,10 +206,7 @@ pub fn extract_here(
 ) -> io::Result<(PathBuf, ExtractResult)> {
     let parent = archive.parent().ok_or_else(|| io::Error::other(filemar_i18n::t("common.no_parent_folder")))?;
     let name = archive.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let stem = match ArchiveFormat::stem(&name) {
-        "" => "Archive",
-        stem => stem,
-    };
+    let stem = ArchiveFormat::stem(&name).unwrap_or("Archive");
     let folder = unique_name(parent, stem, NameShape::Whole, None);
     let mut result = match extract_with(archive, &[], &folder, Existing::Keep, control, progress, files) {
         Ok(result) => result,

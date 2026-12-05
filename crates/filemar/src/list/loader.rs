@@ -213,7 +213,7 @@ impl Drop for Loader {
 /// Lists a folder inside an archive (the index is cached per archive; no streaming).
 fn read_zip(
     archive: &std::path::Path,
-    inner: &str,
+    inner: &filemar_fs::path::ArchivePath,
     sorted: Option<Sorting>,
     tx: &std::sync::mpsc::Sender<Msg>,
     stop: &Control,
@@ -339,7 +339,7 @@ fn read_remote(
 ) -> std::io::Result<()> {
     use filemar_fs::server::RemoteHub as _;
     let fs = filemar_remote::hub().connect(&remote.server)?;
-    fs.list(&remote.path, &mut |name, meta| visit(std::ffi::OsStr::new(name), meta), stop)
+    fs.list(&remote.path, &mut |name, meta| visit(name.as_ref(), meta), stop)
 }
 
 /// Sends a read's `listing`: with `sorted`, as one [`Msg::Complete`] with its order; else as a batch (none when

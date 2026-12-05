@@ -3,11 +3,13 @@
 
 use crate::agent::AgentSocket;
 use crate::common::{Env, other, timed_out};
+use crate::login::Secret;
 use crate::runtime;
 use crate::sftp_auth::{self, Client, Target};
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::{Attrs, ItemKind, ItemMeta};
-use filemar_fs::server::{RemoteFs, RemoteMeta, RemoteWriter, Server};
+use filemar_fs::path::FileName;
+use filemar_fs::server::{RemoteFs, RemoteMeta, RemoteWriter, Server, ServerPath};
 use filemar_fs::time::Timestamp;
 use russh::client::Handle;
 use russh_sftp::client::SftpSession;
@@ -21,7 +23,7 @@ pub(crate) struct SftpFs {
     session: SftpSession,
     /// `None` only while dropping.
     handle: Option<Handle<Client>>,
-    home: String,
+    home: ServerPath,
 }
 
 /// Connects and opens the SFTP channel; `agent`: where the user's SSH agent is, if the app said so.
@@ -29,7 +31,7 @@ pub(crate) fn connect(
     server: &Server,
     env: &Env,
     agent: Option<&dyn AgentSocket>,
-    password: Option<&str>,
+    password: Option<&Secret>,
     accept: Option<&str>,
 ) -> io::Result<SftpFs> {
     let target = Target::of(server, env);
@@ -38,7 +40,8 @@ pub(crate) fn connect(
         let channel = handle.channel_open_session().await.map_err(other)?;
         channel.request_subsystem(true, "sftp").await.map_err(other)?;
         let session = SftpSession::new(channel.into_stream()).await.map_err(sftp_error)?;
-        let home = session.canonicalize(".").await.unwrap_or_else(|_| "/".into());
+        let home =
+            session.canonicalize(".").await.map_or_else(|_| ServerPath::root(), |at| ServerPath::normalized(&at));
         Ok(SftpFs { session, handle: Some(handle), home })
     })
 }
@@ -91,26 +94,23 @@ fn item_meta(name: &str, m: &Metadata) -> ItemMeta {
 }
 
 impl RemoteFs for SftpFs {
-    fn home(&self) -> io::Result<String> {
+    fn home(&self) -> io::Result<ServerPath> {
         Ok(self.home.clone())
     }
 
-    fn list(&self, dir: &str, visit: &mut dyn FnMut(&str, ItemMeta), control: &Control) -> io::Result<()> {
-        let entries = runtime::block_on(self.session.read_dir(dir)).map_err(sftp_error)?;
+    fn list(&self, dir: &ServerPath, visit: &mut dyn FnMut(&FileName, ItemMeta), control: &Control) -> io::Result<()> {
+        let entries = runtime::block_on(self.session.read_dir(dir.as_str())).map_err(sftp_error)?;
         for entry in entries {
             if control.is_cancelled() {
                 return Err(Cancelled.into());
             }
-            let name = entry.file_name();
-            if !filemar_fs::server::is_plain_name(&name) {
-                continue;
-            }
-            let mut meta = item_meta(&name, &entry.metadata());
+            let Some(name) = FileName::new(&entry.file_name()) else { continue };
+            let mut meta = item_meta(name.as_str(), &entry.metadata());
             if meta.kind.is_link() {
                 // A link to a folder opens like a folder.
-                let path = if dir.ends_with('/') { format!("{dir}{name}") } else { format!("{dir}/{name}") };
-                if let Ok(target) = runtime::block_on(self.session.metadata(path)) {
-                    let target = item_meta(&name, &target);
+                let path = dir.join(&name);
+                if let Ok(target) = runtime::block_on(self.session.metadata(path.as_str())) {
+                    let target = item_meta(name.as_str(), &target);
                     meta = ItemMeta { kind: ItemKind::link_to(target.kind), ..target };
                 }
             }
@@ -119,14 +119,13 @@ impl RemoteFs for SftpFs {
         Ok(())
     }
 
-    fn stat(&self, path: &str) -> io::Result<RemoteMeta> {
+    fn stat(&self, path: &ServerPath) -> io::Result<RemoteMeta> {
         // A link stays a link, as in `list`: a link to a folder is never walked into (deleting it must not empty its
         // target). A broken link describes itself.
-        let link = runtime::block_on(self.session.symlink_metadata(path)).map_err(sftp_error)?;
+        let link = runtime::block_on(self.session.symlink_metadata(path.as_str())).map_err(sftp_error)?;
         let is_link = link.is_symlink();
-        let m = if is_link { runtime::block_on(self.session.metadata(path)).unwrap_or(link) } else { link };
-        let name = path.rsplit('/').next().unwrap_or_default();
-        let mut meta = item_meta(name, &m);
+        let m = if is_link { runtime::block_on(self.session.metadata(path.as_str())).unwrap_or(link) } else { link };
+        let mut meta = item_meta(path.name().unwrap_or_default(), &m);
         if is_link {
             meta.kind = ItemKind::link_to(meta.kind);
         }
@@ -138,42 +137,42 @@ impl RemoteFs for SftpFs {
         })
     }
 
-    fn open_read(&self, path: &str) -> io::Result<Box<dyn Read + Send>> {
-        let file = runtime::block_on(self.session.open(path)).map_err(sftp_error)?;
+    fn open_read(&self, path: &ServerPath) -> io::Result<Box<dyn Read + Send>> {
+        let file = runtime::block_on(self.session.open(path.as_str())).map_err(sftp_error)?;
         Ok(Box::new(Reader(file)))
     }
 
-    fn create(&self, path: &str) -> io::Result<Box<dyn RemoteWriter>> {
-        let file = runtime::block_on(self.session.create(path)).map_err(sftp_error)?;
+    fn create(&self, path: &ServerPath) -> io::Result<Box<dyn RemoteWriter>> {
+        let file = runtime::block_on(self.session.create(path.as_str())).map_err(sftp_error)?;
         Ok(Box::new(Writer(Some(file))))
     }
 
-    fn make_dir(&self, path: &str) -> io::Result<()> {
-        runtime::block_on(self.session.create_dir(path)).map_err(sftp_error)
+    fn make_dir(&self, path: &ServerPath) -> io::Result<()> {
+        runtime::block_on(self.session.create_dir(path.as_str())).map_err(sftp_error)
     }
 
-    fn rename(&self, from: &str, to: &str) -> io::Result<()> {
-        runtime::block_on(self.session.rename(from, to)).map_err(sftp_error)
+    fn rename(&self, from: &ServerPath, to: &ServerPath) -> io::Result<()> {
+        runtime::block_on(self.session.rename(from.as_str(), to.as_str())).map_err(sftp_error)
     }
 
-    fn remove_file(&self, path: &str) -> io::Result<()> {
-        runtime::block_on(self.session.remove_file(path)).map_err(sftp_error)
+    fn remove_file(&self, path: &ServerPath) -> io::Result<()> {
+        runtime::block_on(self.session.remove_file(path.as_str())).map_err(sftp_error)
     }
 
-    fn remove_dir(&self, path: &str) -> io::Result<()> {
-        runtime::block_on(self.session.remove_dir(path)).map_err(sftp_error)
+    fn remove_dir(&self, path: &ServerPath) -> io::Result<()> {
+        runtime::block_on(self.session.remove_dir(path.as_str())).map_err(sftp_error)
     }
 
-    fn set_modified(&self, path: &str, time: Timestamp) -> io::Result<()> {
+    fn set_modified(&self, path: &ServerPath, time: Timestamp) -> io::Result<()> {
         // SFTP version 3 carries unsigned 32-bit seconds: 1970 to 2106.
         let t = u32::try_from(time.unix()).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
         let attrs = Metadata { atime: Some(t), mtime: Some(t), ..Metadata::empty() };
-        runtime::block_on(self.session.set_metadata(path, attrs)).map_err(sftp_error)
+        runtime::block_on(self.session.set_metadata(path.as_str(), attrs)).map_err(sftp_error)
     }
 
-    fn set_mode(&self, path: &str, mode: u32) -> io::Result<()> {
+    fn set_mode(&self, path: &ServerPath, mode: u32) -> io::Result<()> {
         let attrs = Metadata { permissions: Some(mode), ..Metadata::empty() };
-        runtime::block_on(self.session.set_metadata(path, attrs)).map_err(sftp_error)
+        runtime::block_on(self.session.set_metadata(path.as_str(), attrs)).map_err(sftp_error)
     }
 }
 

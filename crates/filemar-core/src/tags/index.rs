@@ -4,7 +4,7 @@
 //! are not valid Unicode are not indexed.
 
 use super::tag::{has, names};
-use filemar_fs::path::PathCase;
+use filemar_fs::path::{PathCase, PathKey};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -16,7 +16,7 @@ pub const INDEX_FILE: &str = "tags.json";
 /// case after loading.
 #[derive(Clone, Debug, Default)]
 pub struct TagIndex {
-    items: BTreeMap<String, (String, String)>,
+    items: BTreeMap<PathKey, (String, String)>,
     case: PathCase,
     /// Counts changes, so views and the saving know when to look again (not saved).
     version: u64,
@@ -80,9 +80,9 @@ impl TagIndex {
             seen.push(self.case.path_key(&path));
         }
         let folder_key = self.case.path_key(folder);
-        let gone: Vec<String> = self
+        let gone: Vec<PathKey> = self
             .children_of(&folder_key)
-            .filter(|k| !seen.contains(k) && Path::new(k.as_str()).parent() == Some(Path::new(&folder_key)))
+            .filter(|k| !seen.contains(k) && k.as_path().parent() == Some(folder_key.as_path()))
             .collect();
         changed |= !gone.is_empty();
         for key in gone {
@@ -93,22 +93,22 @@ impl TagIndex {
     }
 
     /// Keys of the items below the folder with key `folder_key` (all depths).
-    fn children_of<'a>(&'a self, folder_key: &'a str) -> impl Iterator<Item = String> + 'a {
+    fn children_of<'a>(&'a self, folder_key: &'a PathKey) -> impl Iterator<Item = PathKey> + 'a {
         self.items
-            .range::<str, _>((std::ops::Bound::Excluded(folder_key), std::ops::Bound::Unbounded))
-            .take_while(move |(k, _)| k.starts_with(folder_key))
-            .filter(move |(k, _)| self.case.is_under(Path::new(k.as_str()), Path::new(folder_key)))
+            .range::<PathKey, _>((std::ops::Bound::Excluded(folder_key), std::ops::Bound::Unbounded))
+            .take_while(move |(k, _)| k.as_str().starts_with(folder_key.as_str()))
+            .filter(move |(k, _)| self.case.is_under(k.as_path(), folder_key.as_path()))
             .map(|(k, _)| k.clone())
     }
 
     /// `from` (an item, or a folder with everything below it) was moved or renamed to `to`.
     pub fn move_path(&mut self, from: &Path, to: &Path) {
         let from_key = self.case.path_key(from);
-        let mut keys: Vec<String> = self.children_of(&from_key).collect();
+        let mut keys: Vec<PathKey> = self.children_of(&from_key).collect();
         if self.items.contains_key(&from_key) {
             keys.push(from_key.clone());
         }
-        let depth = Path::new(&from_key).components().count();
+        let depth = from_key.as_path().components().count();
         for key in keys {
             let (path, value) = self.items.remove(&key).expect("key listed above");
             let rest: PathBuf = Path::new(&path).components().skip(depth).collect();
@@ -121,7 +121,7 @@ impl TagIndex {
     /// `path` (and everything below it) is gone.
     pub fn remove(&mut self, path: &Path) {
         let key = self.case.path_key(path);
-        let keys: Vec<String> = self.children_of(&key).chain(std::iter::once(key.clone())).collect();
+        let keys: Vec<PathKey> = self.children_of(&key).chain(std::iter::once(key.clone())).collect();
         for key in keys {
             self.items.remove(&key);
         }
@@ -136,7 +136,7 @@ impl TagIndex {
     /// The items below `folder` (all depths) with their stored values.
     pub fn under(&self, folder: &Path) -> Vec<(PathBuf, String)> {
         let key = self.case.path_key(folder);
-        let found: Vec<String> = self.children_of(&key).collect();
+        let found: Vec<PathKey> = self.children_of(&key).collect();
         found.iter().filter_map(|k| self.items.get(k)).map(|(p, v)| (PathBuf::from(p), v.clone())).collect()
     }
 

@@ -5,6 +5,7 @@ use super::registry::Key;
 use super::util::{from_wide_string, wide, wide_shell};
 use crate::types::{CloudId, CloudProvider, Location, LocationGroup, LocationKind};
 use filemar_fs::path::PathCase;
+use filemar_fs::path::PathKey;
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use windows::Win32::Storage::FileSystem::{FILE_FLAGS_AND_ATTRIBUTES, GetDriveTypeW};
@@ -160,9 +161,9 @@ pub(crate) fn cloud_folders() -> Vec<Location> {
 
 /// Libraries in the same organization folder ("C:\Users\x\Contoso Ltd\Team - Documents") are listed below that
 /// folder, together with libraries that exist only on disk.
-fn group_libraries(libraries: &[(PathBuf, CloudId)], seen: &mut HashSet<String>, result: &mut Vec<Location>) {
+fn group_libraries(libraries: &[(PathBuf, CloudId)], seen: &mut HashSet<PathKey>, result: &mut Vec<Location>) {
     let case = PathCase::Insensitive;
-    let mut groups: BTreeMap<String, (PathBuf, Vec<&PathBuf>)> = BTreeMap::new();
+    let mut groups: BTreeMap<PathKey, (PathBuf, Vec<&PathBuf>)> = BTreeMap::new();
     let id_of = |lib: &Path| libraries.iter().find(|(l, _)| l == lib).map(|(_, id)| id.clone());
     for (lib, _) in libraries {
         let parent = lib.parent().map_or_else(|| lib.clone(), Path::to_path_buf);
@@ -173,7 +174,7 @@ fn group_libraries(libraries: &[(PathBuf, CloudId)], seen: &mut HashSet<String>,
         let id = id_of(libs[0]).unwrap_or_else(|| onedrive(""));
         if parent_is_container && seen.insert(parent_key) {
             result.push(cloud(file_name(&parent, ""), &parent, 0, &id));
-            let mut all: BTreeMap<String, PathBuf> = libs.iter().map(|l| (case.path_key(l), (*l).clone())).collect();
+            let mut all: BTreeMap<PathKey, PathBuf> = libs.iter().map(|l| (case.path_key(l), (*l).clone())).collect();
             if let Ok(entries) = std::fs::read_dir(&parent) {
                 for entry in entries.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())) {
                     all.entry(case.path_key(&entry.path())).or_insert_with(|| entry.path());

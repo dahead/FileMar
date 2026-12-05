@@ -1,5 +1,6 @@
 //! One entry of an archive's table of contents, a plain value.
 
+use crate::path::ArchivePath;
 use crate::time::Timestamp;
 
 /// What a link entry of an archive (tar, or a ZIP made with links) points to, as the archive says it.
@@ -8,13 +9,12 @@ pub enum Link {
     /// A symbolic link with this target text.
     Symbolic(String),
     /// Another name for the file stored at this path of the archive.
-    Hard(String),
+    Hard(ArchivePath),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ArchiveEntry {
-    /// Full path inside the archive, `/`-separated, without trailing `/`.
-    pub path: String,
+    pub path: ArchivePath,
     pub is_dir: bool,
     pub size: u64,
     /// Last modified (ZIP stores local time); `None` where the archive has no time.

@@ -3,7 +3,7 @@
 
 use crate::agent::{AgentPipe, AgentSocket};
 use crate::common::{Env, other, timed_out};
-use crate::login::Problem;
+use crate::login::{Problem, Secret};
 use filemar_fs::server::Server;
 use filemar_fs::server::{self, HostConfig};
 use russh::client::{self, AuthResult, Handle, KeyboardInteractiveAuthResponse};
@@ -51,7 +51,8 @@ impl client::Handler for Client {
     }
 }
 
-/// The connection's address, user and settings after `~/.ssh/config`.
+/// The connection's address, user and settings after `~/.ssh/config`. The user is the server's, else the one
+/// `~/.ssh/config` names, else the local user; empty only when none of them is known (the server refuses it then).
 pub(crate) struct Target {
     pub host: String,
     pub port: u16,
@@ -61,13 +62,16 @@ pub(crate) struct Target {
 
 impl Target {
     pub(crate) fn of(server: &Server, env: &Env) -> Target {
-        let config = server::ssh_config_for_host(&env.ssh_dir(), env.home(), &server.host);
-        let host = config.host_name.clone().unwrap_or_else(|| server.host.clone());
+        let config = server::ssh_config_for_host(&env.ssh_dir(), env.home(), server.host.as_str());
+        let host = config.host_name.clone().unwrap_or_else(|| server.host.to_string());
         let port = server.port.or(config.port).unwrap_or(22);
-        let user = Some(server.user.clone())
-            .filter(|u| !u.is_empty())
+        let user = server
+            .user
+            .as_ref()
+            .map(|u| u.as_str().to_owned())
             .or_else(|| config.user.clone())
-            .unwrap_or_else(Env::user_name);
+            .or_else(|| Env::user_name().map(|u| u.as_str().to_owned()))
+            .unwrap_or_default();
         Target { host, port, user, config }
     }
 }
@@ -77,7 +81,7 @@ pub(crate) async fn connect(
     target: &Target,
     env: &Env,
     agent: Option<&dyn AgentSocket>,
-    password: Option<&str>,
+    password: Option<&Secret>,
     accept: Option<&str>,
 ) -> io::Result<Handle<Client>> {
     let problem = Arc::new(Mutex::new(None));
@@ -126,7 +130,7 @@ async fn login(
     target: &Target,
     env: &Env,
     agent: Option<&dyn AgentSocket>,
-    password: Option<&str>,
+    password: Option<&Secret>,
 ) -> io::Result<bool> {
     let user = target.user.as_str();
     let rsa_hash = handle.best_supported_rsa_hash().await.ok().flatten().flatten();
@@ -144,7 +148,7 @@ async fn login(
             return Ok(true);
         }
     }
-    let Some(password) = password else { return Ok(false) };
+    let Some(password) = password.map(Secret::expose) else { return Ok(false) };
     if handle.authenticate_password(user, password).await.is_ok_and(success) {
         return Ok(true);
     }

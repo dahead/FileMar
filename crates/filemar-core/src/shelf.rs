@@ -4,7 +4,7 @@
 //! item twice); adding a folder takes the items below it off.
 
 use filemar_fs::listing::ItemKind;
-use filemar_fs::path::{Item, PathCase};
+use filemar_fs::path::{Item, PathCase, PathKey};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -93,7 +93,7 @@ impl Shelf {
 
     /// Takes `paths` off the shelf; returns how many were on it.
     pub fn remove(&mut self, paths: &[PathBuf], case: PathCase) -> usize {
-        let keys: Vec<String> = paths.iter().map(|p| case.path_key(p)).collect();
+        let keys: Vec<PathKey> = paths.iter().map(|p| case.path_key(p)).collect();
         let before = self.items.len();
         self.items.retain(|i| !keys.contains(&case.path_key(&i.path)));
         before - self.items.len()
@@ -105,7 +105,7 @@ impl Shelf {
 
     /// The items by folder: the folders in the order their first item was added.
     pub fn groups(&self, case: PathCase) -> Vec<Group> {
-        let mut groups: Vec<(String, Group)> = Vec::new();
+        let mut groups: Vec<(PathKey, Group)> = Vec::new();
         for (index, item) in self.items.iter().enumerate() {
             let key = case.path_key(folder_of(item));
             match groups.iter_mut().find(|(k, _)| *k == key) {

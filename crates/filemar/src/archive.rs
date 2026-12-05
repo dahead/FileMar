@@ -5,6 +5,7 @@
 use filemar_core::settings::LearnedFolders as Bound;
 use filemar_fs::archive::{self, ArchiveFormat, Existing, split_archive_path};
 use filemar_fs::control::Control;
+use filemar_fs::path::ArchivePath;
 use filemar_fs::path::LocalPath;
 use filemar_i18n::t;
 use std::collections::{HashSet, VecDeque};
@@ -158,16 +159,17 @@ pub(crate) fn resolve_nested(path: &Path) -> io::Result<PathBuf> {
     // Each round removes one archive level; the bound only guards against surprises.
     for _ in 0..32 {
         let Some((archive, inner)) = split_archive_path(&current) else { return Ok(current) };
-        let parts: Vec<&str> = inner.split('/').filter(|p| !p.is_empty()).collect();
+        let parts: Vec<&str> = inner.parts().collect();
         let Some(k) = parts.iter().position(|p| is_archive_name(p)) else { return Ok(current) };
-        let cache = nested_cache(&archive, &parts[..=k].join("/"))?;
+        let nested = ArchivePath::normalized(&parts[..=k].join("/"));
+        let cache = nested_cache(&archive, nested.as_str())?;
         let file = cache.join(parts[k]);
         if !file.is_file() {
             let control = Control::new();
             let files = filemar_platform::current().files();
             let result = archive::extract(
                 &archive,
-                &[parts[..=k].join("/")],
+                std::slice::from_ref(&nested),
                 &cache,
                 Existing::Replace,
                 &control,

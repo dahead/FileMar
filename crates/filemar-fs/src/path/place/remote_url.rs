@@ -3,89 +3,16 @@
 //! separator must keep them valid: [`RemotePath::parse`] reads `\` as `/` where `\` is the separator (Windows). The
 //! path on the server is absolute (`/` is the server's root); an address without a path is the root.
 
+use super::server::{HostName, Protocol, Server, UserName};
+use super::server_path::ServerPath;
+use crate::path::FileName;
 use std::path::{MAIN_SEPARATOR, Path, PathBuf};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Protocol {
-    Sftp,
-    Ftp,
-    /// FTP with explicit TLS (`AUTH TLS` on the FTP port).
-    Ftps,
-}
-
-impl Protocol {
-    pub const ALL: [Protocol; 3] = [Protocol::Sftp, Protocol::Ftp, Protocol::Ftps];
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Protocol::Sftp => "sftp",
-            Protocol::Ftp => "ftp",
-            Protocol::Ftps => "ftps",
-        }
-    }
-
-    pub(crate) fn default_port(self) -> u16 {
-        match self {
-            Protocol::Sftp => 22,
-            Protocol::Ftp | Protocol::Ftps => 21,
-        }
-    }
-
-    /// The protocol of a scheme name (any case; also `ssh`, `scp` and `ftpes`). No allocation.
-    pub fn from_name(name: &str) -> Option<Protocol> {
-        const NAMES: [(&str, Protocol); 6] = [
-            ("sftp", Protocol::Sftp),
-            ("ssh", Protocol::Sftp),
-            ("scp", Protocol::Sftp),
-            ("ftp", Protocol::Ftp),
-            ("ftps", Protocol::Ftps),
-            ("ftpes", Protocol::Ftps),
-        ];
-        NAMES.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|&(_, p)| p)
-    }
-}
-
-/// One server login: protocol, user (empty: the default, for SFTP from `~/.ssh/config` or the local user name),
-/// host (or a `Host` alias of `~/.ssh/config`) and port (`None`: the default or the one `~/.ssh/config` names).
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct Server {
-    pub protocol: Protocol,
-    pub user: String,
-    pub host: String,
-    pub port: Option<u16>,
-}
-
-impl Server {
-    /// `sftp://user@host:port` (user and port only when given), the start of every path on this server. Host names
-    /// are lowercase, so one server has one key.
-    pub fn key(&self) -> String {
-        let mut s = String::with_capacity(16 + self.user.len() + self.host.len());
-        s.push_str(self.protocol.name());
-        s.push_str("://");
-        if !self.user.is_empty() {
-            s.push_str(&self.user);
-            s.push('@');
-        }
-        s.push_str(&self.host);
-        if let Some(port) = self.port {
-            s.push(':');
-            s.push_str(&port.to_string());
-        }
-        s
-    }
-
-    /// The port to connect to when nothing else names one.
-    pub fn port_or_default(&self) -> u16 {
-        self.port.unwrap_or(self.protocol.default_port())
-    }
-}
 
 /// A folder or file on a server.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct RemotePath {
     pub server: Server,
-    /// Absolute on the server, `/` separated, without a trailing `/` (except the root `/`).
-    pub path: String,
+    pub path: ServerPath,
 }
 
 /// Whether `path` is a remote path (by its scheme; no allocation).
@@ -127,66 +54,39 @@ impl RemotePath {
             }
             _ => (host_port, None),
         };
-        if host.is_empty() || host.contains(['[', ']', ' ']) {
+        if host.contains(['[', ']', ' ']) {
             return None;
         }
-        let server = Server { protocol, user: user.to_owned(), host: host.to_ascii_lowercase(), port };
-        Some(RemotePath { server, path: normalize(path) })
+        let server = Server { scheme: protocol, user: UserName::new(user), host: HostName::new(host)?, port };
+        Some(RemotePath { server, path: ServerPath::normalized(path) })
+    }
+
+    /// The root folder of `server`.
+    pub fn root(server: Server) -> RemotePath {
+        RemotePath { server, path: ServerPath::root() }
     }
 
     /// The path as filemar keeps it (`sftp://user@host/home/user`).
     pub fn to_path(&self) -> PathBuf {
-        let mut s = self.server.key();
-        s.push_str(&self.path);
-        PathBuf::from(s)
+        PathBuf::from(format!("{}{}", self.server, self.path))
     }
 
     pub fn is_root(&self) -> bool {
-        self.path == "/"
+        self.path.is_root()
     }
 
     /// The item `name` in this folder.
-    pub fn join(&self, name: &str) -> RemotePath {
-        let mut path = String::with_capacity(self.path.len() + 1 + name.len());
-        path.push_str(&self.path);
-        if !self.is_root() {
-            path.push('/');
-        }
-        path.push_str(name.trim_matches('/'));
-        RemotePath { server: self.server.clone(), path }
+    pub fn join(&self, name: &FileName) -> RemotePath {
+        RemotePath { server: self.server.clone(), path: self.path.join(name) }
     }
 
     /// The folder this item is in; `None` for the root.
     pub fn parent(&self) -> Option<RemotePath> {
-        if self.is_root() {
-            return None;
-        }
-        let cut = self.path.rfind('/').unwrap_or(0);
-        let path = if cut == 0 { "/".to_owned() } else { self.path[..cut].to_owned() };
-        Some(RemotePath { server: self.server.clone(), path })
+        Some(RemotePath { server: self.server.clone(), path: self.path.parent()? })
     }
 
     /// The last part of the path (the host for the root).
     pub fn name(&self) -> &str {
-        if self.is_root() { &self.server.host } else { self.path.rsplit('/').next().unwrap_or_default() }
+        self.path.name().unwrap_or(self.server.host.as_str())
     }
-}
-
-/// `/a//b/./c/` → `/a/b/c`; `..` steps up (never above the root).
-fn normalize(path: &str) -> String {
-    let mut out = String::with_capacity(path.len() + 1);
-    for part in path.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => out.truncate(out.rfind('/').unwrap_or(0)),
-            part => {
-                out.push('/');
-                out.push_str(part);
-            }
-        }
-    }
-    if out.is_empty() {
-        out.push('/');
-    }
-    out
 }

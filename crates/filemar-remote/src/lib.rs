@@ -20,5 +20,5 @@ mod sftp_auth;
 
 pub use agent::{AgentSocket, AgentStream};
 pub use common::Env;
-pub use login::{Login, Problem, problem};
+pub use login::{Login, Problem, Secret, problem};
 pub use pool::{Hub, HubConfig, hub, install};

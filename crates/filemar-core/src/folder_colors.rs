@@ -1,6 +1,6 @@
 //! Folder colors: a color per folder path, inherited by all subfolders. Tabs show the inherited color.
 
-use filemar_fs::path::PathCase;
+use filemar_fs::path::{PathCase, PathKey};
 use filemar_i18n::tr_mark;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
@@ -110,7 +110,7 @@ impl PaletteColor {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct FolderColors {
-    colors: BTreeMap<String, Rgb>,
+    colors: BTreeMap<PathKey, Rgb>,
     #[serde(skip)]
     case: PathCase,
     /// Counts changes, so views showing colors know when to look again (not saved, not compared).
@@ -140,7 +140,7 @@ impl FolderColors {
     pub fn set_case(&mut self, case: PathCase) {
         self.case = case;
         let old = std::mem::take(&mut self.colors);
-        self.colors = old.into_iter().map(|(k, v)| (case.path_key(Path::new(&k)), v)).collect();
+        self.colors = old.into_iter().map(|(k, v)| (case.path_key(k.as_path()), v)).collect();
         self.version += 1;
     }
 
@@ -172,7 +172,7 @@ impl FolderColors {
         self.colors
             .iter()
             .filter_map(|(key, color)| {
-                let path = Path::new(key.as_str());
+                let path = key.as_path();
                 let name = path.file_name()?.to_str()?;
                 (self.case.path_key(path.parent()?) == parent).then(|| (name.to_owned(), *color))
             })
@@ -189,8 +189,8 @@ impl FolderColors {
         let top = self.case.path_key(folder);
         self.colors
             .iter()
-            .map(|(key, color)| (Path::new(key.as_str()), *color))
-            .filter(|(path, _)| *path != Path::new(&top) && self.case.is_under(path, Path::new(&top)))
+            .map(|(key, color)| (key.as_path(), *color))
+            .filter(|(path, _)| *path != top.as_path() && self.case.is_under(path, top.as_path()))
             .map(|(path, color)| (path.to_path_buf(), color))
             .collect()
     }
@@ -207,16 +207,11 @@ impl FolderColors {
 
     /// A folder was renamed or moved: its color and the colors of its subfolders move along.
     pub fn move_path(&mut self, from: &Path, to: &Path) {
-        let moved: Vec<String> =
-            self.colors.keys().filter(|k| self.case.is_under(Path::new(k.as_str()), from)).cloned().collect();
-        let from_len = self.case.path_key(from).len();
-        let to_key = self.case.path_key(to);
-        for key in moved {
+        let moved: Vec<(PathKey, std::path::PathBuf)> =
+            self.colors.keys().filter_map(|k| Some((k.clone(), self.case.rebase(k.as_path(), from, to)?))).collect();
+        for (key, path) in moved {
             let color = self.colors.remove(&key).expect("key listed above");
-            let rest = key[from_len..].trim_start_matches(['/', '\\']);
-            let new_key =
-                if rest.is_empty() { to_key.clone() } else { self.case.path_key(&Path::new(&to_key).join(rest)) };
-            self.colors.insert(new_key, color);
+            self.colors.insert(self.case.path_key(&path), color);
         }
         self.version += 1;
     }

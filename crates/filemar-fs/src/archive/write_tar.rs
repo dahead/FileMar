@@ -56,7 +56,7 @@ fn tar_into<W: Write>(walk: &Walk, out: W) -> io::Result<W> {
             // to read is filled with zeros (and reported), so the archive stays readable.
             let failed = Cell::new(None);
             let data = walk.meter().reader(Source::new(file, meta.len(), Shortfall::PadWithZeros, &failed));
-            tar.append_data(&mut header, name, data)?;
+            tar.append_data(&mut header, name.as_str(), data)?;
             if let Some(e) = failed.take() {
                 walk.skip(&path, filemar_i18n::tf!("archive.stored_incomplete_rest_filled", e));
             }
@@ -68,7 +68,7 @@ fn tar_into<W: Write>(walk: &Walk, out: W) -> io::Result<W> {
                 let mut header = tar::Header::new_gnu();
                 header.set_metadata(&meta);
                 header.set_size(0);
-                tar.append_link(&mut header, name, target)
+                tar.append_link(&mut header, name.as_str(), target)
             }
             Err(e) => {
                 walk.skip(&path, e);

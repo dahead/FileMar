@@ -5,24 +5,24 @@
 use super::row::{Row, RowAction, RowState, action_row, plain_row};
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::settings::Settings;
-use filemar_fs::server::ServerAddress;
-use filemar_fs::server::{RemotePath, Server};
+use filemar_fs::server::{MountKey, RemotePath, Server, ServerAddress, UserName};
 use filemar_platform::PlaceIcon;
 
 pub(super) fn rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Vec<Row> {
     let mounted = |a: &ServerAddress| {
-        let (key, unc) = (a.mount_key(), a.unc().map(|u| u.to_lowercase()));
-        net.locations.iter().filter_map(|l| l.remote.as_deref()).any(|r| {
-            let r = r.to_lowercase();
-            r == key || Some(&r) == unc.as_ref()
-        })
+        let (key, unc) = (a.mount_key(), a.unc_mount_key());
+        net.locations
+            .iter()
+            .filter_map(|l| l.remote.as_deref())
+            .map(MountKey::of_mount)
+            .any(|r| r == key || Some(&r) == unc.as_ref())
     };
     let hub = filemar_remote::hub();
     let mut rows = Vec::new();
     let mut shown: Vec<Server> = Vec::new();
     for server in &settings.tools.cloud.servers {
         let Ok(address) = ServerAddress::parse(&server.address) else { continue };
-        match address.remote(&server.user) {
+        match address.remote(UserName::new(&server.user)) {
             Some(remote) if hub.is_connected(&remote.server) => {
                 shown.push(remote.server.clone());
                 rows.push(connected(address.title(), remote));
@@ -37,8 +37,8 @@ pub(super) fn rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Ve
     }
     // Servers connected without "Remember", while they are connected.
     for server in hub.connected().into_iter().filter(|s| !shown.contains(s)) {
-        let title = server.key();
-        rows.push(connected(title, RemotePath { server, path: "/".into() }));
+        let title = server.to_string();
+        rows.push(connected(title, RemotePath::root(server)));
     }
     rows
 }

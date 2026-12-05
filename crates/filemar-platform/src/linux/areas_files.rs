@@ -160,11 +160,8 @@ impl Network for LinuxPlatform {
 
     fn connect_server(&self, request: &crate::types::ConnectRequest) -> io::Result<PathBuf> {
         // A user typed into the address (`sftp://alice@host`) counts when the user field is empty.
-        let user = match (&request.user, &request.address.user) {
-            (u, Some(from_address)) if u.is_empty() => from_address.clone(),
-            (u, _) => u.clone(),
-        };
-        connect::connect(&request.address.uri(), &user, &request.password)
+        let user = request.user.as_ref().or(request.address.server.user.as_ref()).map_or("", |u| u.as_str());
+        connect::connect(&request.address.uri(), user, &request.password)
     }
 
     fn ssh_agent(&self) -> io::Result<Box<dyn crate::types::Duplex>> {

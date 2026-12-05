@@ -39,8 +39,9 @@ pub(super) fn connect(request: &crate::types::ConnectRequest) -> io::Result<Path
         lpRemoteName: PWSTR(remote.as_mut_ptr()),
         ..Default::default()
     };
-    let (user, password) = (wide(&request.user), wide(&request.password));
-    let user = if request.user.is_empty() { PCWSTR::null() } else { PCWSTR(user.as_ptr()) };
+    let user = request.user.as_ref().map(|u| wide(u.as_str()));
+    let password = wide(&request.password);
+    let user = user.as_ref().map_or(PCWSTR::null(), |u| PCWSTR(u.as_ptr()));
     let password = if request.password.is_empty() { PCWSTR::null() } else { PCWSTR(password.as_ptr()) };
     let flags = if request.remember && request.drive.is_some() { CONNECT_UPDATE_PROFILE } else { CONNECT_TEMPORARY };
     // SAFETY: the strings outlive the call.

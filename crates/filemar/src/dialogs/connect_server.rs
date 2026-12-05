@@ -10,7 +10,7 @@
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::dropdown::{DropdownSlot, choice_entries, dropdown};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
-use filemar_fs::server::ServerAddress;
+use filemar_fs::server::{ServerAddress, UserName};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_platform::ConnectRequest;
@@ -108,10 +108,11 @@ impl ConnectServer {
 
     /// The parsed address, or why it cannot be connected here (a message).
     fn parsed(&self, cx: &App) -> Result<ServerAddress, String> {
-        let address = ServerAddress::parse(self.address.read(cx).text()).map_err(|id| t(id).to_owned())?;
+        let address = ServerAddress::parse(self.address.read(cx).text()).map_err(|e| e.to_string())?;
+        let scheme = address.server.scheme;
         let schemes = filemar_platform::current().network().server_schemes();
-        if address.remote("").is_none() && !schemes.contains(&address.scheme) {
-            return Err(filemar_i18n::tf!("connect.scheme_not_here", address.scheme.name(), supported(schemes)));
+        if scheme.protocol().is_none() && !schemes.contains(&scheme) {
+            return Err(filemar_i18n::tf!("connect.scheme_not_here", scheme.name(), supported(schemes)));
         }
         Ok(address)
     }
@@ -123,7 +124,7 @@ impl ConnectServer {
         let Ok(address) = self.parsed(cx) else { return };
         self.busy = true;
         self.error = None;
-        if let Some(remote) = address.remote(self.user.read(cx).text().trim()) {
+        if let Some(remote) = address.remote(self.typed_user(cx)) {
             self.connect_remote(remote, cx);
             return;
         }
@@ -131,13 +132,14 @@ impl ConnectServer {
         let typed = self.address.read(cx).text().trim().to_owned();
         let request = ConnectRequest {
             address,
-            user: self.user.read(cx).text().trim().to_owned(),
+            user: self.typed_user(cx),
             password: self.password.read(cx).text().to_owned(),
             drive: self.drive,
             remember: self.remember,
         };
         // A persistent drive mapping is remembered by Windows itself; everything else in the settings.
-        let remember = (self.remember && self.drive.is_none()).then(|| (typed, request.user.clone()));
+        let remember =
+            (self.remember && self.drive.is_none()).then(|| (typed, self.user.read(cx).text().trim().to_owned()));
         let work = move || platform.network().connect_server(&request);
         filemar_ui_base::worker::run(cx, "connect-server", work, move |this, result, cx| {
             let Some(result) = result else { return };
@@ -156,7 +158,7 @@ impl ConnectServer {
     fn connect_remote(&mut self, remote: filemar_fs::server::RemotePath, cx: &mut Context<Self>) {
         let password = self.password.read(cx).text().to_owned();
         let login = filemar_remote::Login {
-            password: (!password.is_empty()).then_some(password),
+            password: (!password.is_empty()).then(|| filemar_remote::Secret::new(password)),
             accept_host_key: self.host_key.take().map(|(_, fingerprint)| fingerprint),
         };
         let typed = self.address.read(cx).text().trim().to_owned();
@@ -179,6 +181,11 @@ impl ConnectServer {
             cx.notify();
         });
         cx.notify();
+    }
+
+    /// The user typed apart from the address (`None`: the field is empty).
+    fn typed_user(&self, cx: &App) -> Option<UserName> {
+        UserName::new(self.user.read(cx).text().trim())
     }
 
     /// The address entered (remembered by the window for next time).

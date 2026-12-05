@@ -1,5 +1,6 @@
 //! Helpers every protocol shares: where the SSH files are, and errors as the user reads them.
 
+use filemar_fs::server::UserName;
 use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -24,9 +25,9 @@ impl Env {
         self.home.join(".ssh")
     }
 
-    /// The local user name (the SSH default user).
-    pub(crate) fn user_name() -> String {
-        std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_default()
+    /// The local user name (the SSH default user), if the environment names one.
+    pub(crate) fn user_name() -> Option<UserName> {
+        std::env::var("USER").or_else(|_| std::env::var("USERNAME")).ok().and_then(|name| UserName::new(&name))
     }
 }
 

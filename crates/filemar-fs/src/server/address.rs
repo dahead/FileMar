@@ -3,72 +3,73 @@
 //! (`\\server\share`, `\\host@SSL@443\path`), Linux mounts the URI through GVfs; both come from the parsed
 //! [`ServerAddress`]. SFTP, FTP and FTPS filemar speaks itself on both systems ([`ServerAddress::remote`]).
 
-use super::{Protocol, RemotePath, Server};
+use super::{RemotePath, Scheme, Server, ServerPath, UserName};
+use crate::path::HostName;
+use std::fmt;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Scheme {
-    Smb,
-    Dav,
-    Davs,
-    Sftp,
-    Ftp,
-    Ftps,
-}
-
-impl Scheme {
-    pub fn name(self) -> &'static str {
-        match self {
-            Scheme::Smb => "smb",
-            Scheme::Dav => "dav",
-            Scheme::Davs => "davs",
-            Scheme::Sftp => "sftp",
-            Scheme::Ftp => "ftp",
-            Scheme::Ftps => "ftps",
-        }
-    }
-
-    fn parse(name: &str) -> Option<Scheme> {
-        Some(match name.to_ascii_lowercase().as_str() {
-            "smb" | "cifs" => Scheme::Smb,
-            "dav" | "webdav" | "http" => Scheme::Dav,
-            "davs" | "webdavs" | "https" => Scheme::Davs,
-            "sftp" | "ssh" => Scheme::Sftp,
-            "ftp" => Scheme::Ftp,
-            "ftps" | "ftpes" => Scheme::Ftps,
-            _ => return None,
-        })
-    }
-}
-
+/// A server and a folder on it, as the user typed them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ServerAddress {
-    pub scheme: Scheme,
-    pub host: String,
-    pub port: Option<u16>,
-    /// The path on the server without leading or trailing `/` (`share/folder`).
-    pub path: String,
-    /// A user named in the address (`sftp://alice@host`).
-    pub user: Option<String>,
+    pub server: Server<Scheme>,
+    pub path: ServerPath,
 }
 
-/// Why an address cannot be used (message ids).
-pub(crate) const NEEDS_SCHEME: &str = filemar_i18n::tr_mark!("connect.address_needs_scheme");
-pub(crate) const UNKNOWN_SCHEME: &str = filemar_i18n::tr_mark!("connect.unknown_scheme");
-pub(crate) const NEEDS_SHARE: &str = filemar_i18n::tr_mark!("connect.smb_needs_share");
+/// Why typed text is no server address.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AddressError {
+    /// No `scheme://` and no `\\server`.
+    NeedsScheme,
+    UnknownScheme,
+    /// No server name (`sftp:///x`).
+    NeedsHost,
+    /// An SMB address without a share (`smb://server`).
+    NeedsShare,
+}
+
+impl AddressError {
+    fn message_id(self) -> &'static str {
+        match self {
+            AddressError::NeedsScheme => filemar_i18n::tr_mark!("connect.address_needs_scheme"),
+            AddressError::UnknownScheme => filemar_i18n::tr_mark!("connect.unknown_scheme"),
+            AddressError::NeedsHost => filemar_i18n::tr_mark!("connect.address_needs_server"),
+            AddressError::NeedsShare => filemar_i18n::tr_mark!("connect.smb_needs_share"),
+        }
+    }
+}
+
+impl fmt::Display for AddressError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(filemar_i18n::t(self.message_id()))
+    }
+}
+
+impl std::error::Error for AddressError {}
+
+/// The scheme and host of a mount, as GVfs names its mounts (`smb://server`) or Windows a connected share
+/// (`\\server\share`), compared without case: tells a remembered server is connected.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct MountKey(String);
+
+impl MountKey {
+    /// The key of a mount the system lists (its URI or UNC path).
+    pub fn of_mount(text: &str) -> MountKey {
+        MountKey(text.to_lowercase())
+    }
+}
 
 impl ServerAddress {
-    /// Parses what the user typed; the error is a message id.
-    pub fn parse(text: &str) -> Result<ServerAddress, &'static str> {
+    /// Parses what the user typed.
+    pub fn parse(text: &str) -> Result<ServerAddress, AddressError> {
         let text = text.trim();
         let (scheme, rest) = if let Some(unc) = text.strip_prefix(r"\\").or_else(|| text.strip_prefix("//")) {
             (Scheme::Smb, unc.replace('\\', "/"))
         } else {
-            let (name, rest) = text.split_once("://").ok_or(NEEDS_SCHEME)?;
-            (Scheme::parse(name).ok_or(UNKNOWN_SCHEME)?, rest.to_owned())
+            let (name, rest) = text.split_once("://").ok_or(AddressError::NeedsScheme)?;
+            (Scheme::parse(name).ok_or(AddressError::UnknownScheme)?, rest.to_owned())
         };
         let (authority, path) = rest.split_once('/').unwrap_or((&rest, ""));
         let (user, host_port) = match authority.rsplit_once('@') {
-            Some((user, host)) => (Some(user.to_owned()).filter(|u| !u.is_empty()), host),
+            Some((user, host)) => (UserName::new(user), host),
             None => (None, authority),
         };
         let (host, port) = match host_port.rsplit_once(':') {
@@ -77,63 +78,65 @@ impl ServerAddress {
             }
             _ => (host_port, None),
         };
-        if host.is_empty() {
-            return Err(super::NEEDS_HOST);
+        let host = HostName::new(host).ok_or(AddressError::NeedsHost)?;
+        let path = ServerPath::normalized(path);
+        if scheme == Scheme::Smb && path.is_root() {
+            return Err(AddressError::NeedsShare);
         }
-        let path = path.trim_matches('/').to_owned();
-        if scheme == Scheme::Smb && path.is_empty() {
-            return Err(NEEDS_SHARE);
-        }
-        Ok(ServerAddress { scheme, host: host.to_owned(), port, path, user })
+        Ok(ServerAddress { server: Server { scheme, user, host, port }, path })
     }
 
     /// The URI GVfs mounts (`smb://server/share/folder`).
     pub fn uri(&self) -> String {
-        let user = self.user.as_deref().map(|u| format!("{u}@")).unwrap_or_default();
-        let port = self.port.map(|p| format!(":{p}")).unwrap_or_default();
-        let path = if self.path.is_empty() { String::new() } else { format!("/{}", self.path) };
-        format!("{}://{user}{}{port}{path}", self.scheme.name(), self.host)
+        match self.path.is_root() {
+            true => self.server.to_string(),
+            false => format!("{}{}", self.server, self.path),
+        }
     }
 
     /// The UNC path Windows connects (SMB and WebDAV only): `\\server\share\folder`, `\\host@8080\path`,
     /// `\\host@SSL\path` (WebDAV's root is `DavWWWRoot`).
     pub fn unc(&self) -> Option<String> {
-        let host = match (self.scheme, self.port) {
-            (Scheme::Smb, _) => self.host.clone(),
-            (Scheme::Dav, None) => self.host.clone() + "@80",
-            (Scheme::Dav, Some(p)) => format!("{}@{p}", self.host),
-            (Scheme::Davs, None | Some(443)) => self.host.clone() + "@SSL",
-            (Scheme::Davs, Some(p)) => format!("{}@SSL@{p}", self.host),
+        let host = self.server.host.as_str();
+        let host = match (self.server.scheme, self.server.port) {
+            (Scheme::Smb, _) => host.to_owned(),
+            (Scheme::Dav, None) => format!("{host}@80"),
+            (Scheme::Dav, Some(p)) => format!("{host}@{p}"),
+            (Scheme::Davs, None | Some(443)) => format!("{host}@SSL"),
+            (Scheme::Davs, Some(p)) => format!("{host}@SSL@{p}"),
             (Scheme::Sftp | Scheme::Ftp | Scheme::Ftps, _) => return None,
         };
-        let path = if self.path.is_empty() { "DavWWWRoot".to_owned() } else { self.path.replace('/', "\\") };
+        let path = match self.path.is_root() {
+            true => "DavWWWRoot".to_owned(),
+            false => self.path.parts().collect::<Vec<_>>().join("\\"),
+        };
         Some(format!(r"\\{host}\{path}"))
     }
 
     /// The folder filemar opens itself for an SFTP, FTP or FTPS address (`user` replaces the address's user when
-    /// not empty); `None` for the protocols the system connects.
-    pub fn remote(&self, user: &str) -> Option<RemotePath> {
-        let protocol = match self.scheme {
-            Scheme::Sftp => Protocol::Sftp,
-            Scheme::Ftp => Protocol::Ftp,
-            Scheme::Ftps => Protocol::Ftps,
-            _ => return None,
-        };
-        let user = if user.is_empty() { self.user.clone().unwrap_or_default() } else { user.to_owned() };
-        let server = Server { protocol, user, host: self.host.to_ascii_lowercase(), port: self.port };
-        Some(RemotePath { server, path: format!("/{}", self.path) })
+    /// given); `None` for the schemes the system connects.
+    pub fn remote(&self, user: Option<UserName>) -> Option<RemotePath> {
+        let Server { scheme, user: typed, host, port } = &self.server;
+        let user = user.or_else(|| typed.clone());
+        let server = Server { scheme: scheme.protocol()?, user, host: host.clone(), port: *port };
+        Some(RemotePath { server, path: self.path.clone() })
     }
 
     /// `server` or `share on server`, for lists.
     pub fn title(&self) -> String {
-        match self.path.split('/').next().filter(|s| !s.is_empty()) {
-            Some(share) => filemar_i18n::tf!("connect.share_on_server", share, self.host),
-            None => self.host.clone(),
+        match self.path.parts().next() {
+            Some(share) => filemar_i18n::tf!("connect.share_on_server", share, self.server.host),
+            None => self.server.host.to_string(),
         }
     }
 
-    /// The scheme and host as GVfs names its mounts (`smb://server`), to tell a remembered server is connected.
-    pub fn mount_key(&self) -> String {
-        format!("{}://{}", self.scheme.name(), self.host.to_lowercase())
+    /// The mount this address's server is, once the system connected it (`smb://server`).
+    pub fn mount_key(&self) -> MountKey {
+        MountKey::of_mount(&format!("{}://{}", self.server.scheme.name(), self.server.host))
+    }
+
+    /// The mount of the UNC path Windows connects for this address.
+    pub fn unc_mount_key(&self) -> Option<MountKey> {
+        self.unc().as_deref().map(MountKey::of_mount)
     }
 }

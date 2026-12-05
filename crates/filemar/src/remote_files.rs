@@ -6,6 +6,7 @@
 
 use filemar_fs::archive::{Existing, split_archive_path};
 use filemar_fs::control::Control;
+use filemar_fs::path::ArchivePath;
 use filemar_fs::path::{ItemPath, LocalPath, PlaceKind};
 use filemar_fs::server::{RemoteHub as _, RemotePath};
 use filemar_fs::transfer::{self, FixedDecision, OpContext, OpKind, OpRequest, Progress, Resolution};
@@ -230,12 +231,12 @@ pub(crate) fn materialize_with(
         // Files on a server (one folder's selection): fresh local copies.
         return open_copies(paths);
     }
-    let mut by_archive: BTreeMap<PathBuf, Vec<String>> = BTreeMap::new();
+    let mut by_archive: BTreeMap<PathBuf, Vec<ArchivePath>> = BTreeMap::new();
     let mut out = Vec::with_capacity(paths.len());
     for path in paths {
         let path = &crate::archive::resolve_nested(path)?;
         match split_archive_path(path) {
-            Some((archive, inner)) if !inner.is_empty() => by_archive.entry(archive).or_default().push(inner),
+            Some((archive, inner)) if !inner.is_root() => by_archive.entry(archive).or_default().push(inner),
             _ => out.push(crate::archive::require_local(path)?),
         }
     }

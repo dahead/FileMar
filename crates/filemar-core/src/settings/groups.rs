@@ -6,7 +6,7 @@ use crate::folder_colors::FolderColors;
 use crate::folder_view::{CLASSIC, Look, SavedView};
 use crate::kinds::*;
 use filemar_fs::listing::SortOrder;
-use filemar_fs::path::PathCase;
+use filemar_fs::path::{PathCase, PathKey};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -66,7 +66,7 @@ pub struct ListPrefs {
     pub show_thumbnails: bool,
     /// The looks the user saved for folders (path key -> entry, `crate::folder_view`); every other folder shows the
     /// look of the tab browsing into it.
-    pub saved_views: BTreeMap<String, SavedView>,
+    pub saved_views: BTreeMap<PathKey, SavedView>,
     /// Folders with a saved look at most (the ones saved longest ago go first).
     pub max_folder_views: usize,
     pub folder_colors: FolderColors,
@@ -121,7 +121,7 @@ impl ListPrefs {
     /// a view that is gone) becomes the one `known` gives instead. Called on every settings value read from a file.
     pub fn map_modes(&mut self, known: impl Fn(ModeId) -> ModeId) {
         self.default_view = known(self.default_view);
-        let unknown: Vec<String> = self
+        let unknown: Vec<PathKey> = self
             .saved_views
             .iter()
             .filter(|(_, v)| known(v.look.view) != v.look.view)

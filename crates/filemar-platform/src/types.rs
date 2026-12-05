@@ -132,8 +132,9 @@ pub struct ClipboardFiles {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConnectRequest {
     pub address: filemar_fs::server::ServerAddress,
-    /// Both empty: anonymously (Linux) or with the signed-in user's credentials (Windows).
-    pub user: String,
+    /// A user given apart from the address (it wins over the address's own). No user and an empty password:
+    /// anonymously (Linux) or with the signed-in user's credentials (Windows).
+    pub user: Option<filemar_fs::server::UserName>,
     pub password: String,
     /// Windows: the drive letter the share gets (`None`: none, the UNC path is shown).
     pub drive: Option<char>,

@@ -70,10 +70,10 @@ pub fn extract_job(
 fn add(outcome: &mut OpOutcome, archive: &Path, result: ExtractResult) {
     outcome.created.extend(result.created);
     for (path, message) in result.errors {
-        outcome.errors.push(OpError::at(&archive.join(path), message));
+        outcome.errors.push(OpError::at(&archive.join(path.as_str()), message));
     }
     for path in result.skipped {
         let message = filemar_i18n::t("archive.not_extracted_exists_would");
-        outcome.errors.push(OpError::at(&archive.join(path), message));
+        outcome.errors.push(OpError::at(&archive.join(path.as_str()), message));
     }
 }

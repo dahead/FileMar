@@ -57,8 +57,10 @@ impl ArchiveFormat {
         }
     }
 
-    /// The name without its archive ending (`photos.tar.gz` -> `photos`): the folder "Extract here" creates.
-    pub fn stem(name: &str) -> &str {
-        Self::of_name(name).map_or(name, |(_, n)| &name[..name.len() - n])
+    /// The name without its archive ending (`photos.tar.gz` -> `photos`): the folder "Extract here" creates;
+    /// `None` when nothing is left.
+    pub fn stem(name: &str) -> Option<&str> {
+        let stem = Self::of_name(name).map_or(name, |(_, n)| &name[..name.len() - n]);
+        (!stem.is_empty()).then_some(stem)
     }
 }
