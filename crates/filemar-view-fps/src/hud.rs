@@ -10,6 +10,7 @@ use super::pack::Pack;
 use super::weapons::Arms;
 use crate::model::Action;
 use crate::theme as tf;
+use filemar_fs::path::ItemLocation;
 use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
@@ -18,7 +19,6 @@ use filemar_ui_base::text::{Align, Painter, Size};
 use filemar_view::view_cx::{ListRequest, ViewMut, ViewRead};
 use filemar_view::view_host::ViewHost;
 use filemar_view::view_parts;
-use std::path::PathBuf;
 
 /// What lies over the world: the overlay, the folders walked through (for the automap), the toast, the overlays'
 /// hit areas, and whether the mouse was captured once (the controls hint is gone).
@@ -240,7 +240,7 @@ fn paint_note(vcx: &ViewRead<'_>, pt: &mut Painter, area: Rect) {
 }
 
 /// The carried files as chips above the status bar.
-fn paint_carried(host: &dyn ViewHost, pt: &mut Painter, bar: Rect, inventory: &[PathBuf]) {
+fn paint_carried(host: &dyn ViewHost, pt: &mut Painter, bar: Rect, inventory: &[ItemLocation]) {
     if inventory.is_empty() {
         return;
     }
@@ -253,8 +253,8 @@ fn paint_carried(host: &dyn ViewHost, pt: &mut Painter, bar: Rect, inventory: &[
     pt.text(v2(x, y), Align::Left, label, Size::Small, dim);
     x += w + 8.0 + tf::SLOT_GAP;
     const SHOWN: usize = 6;
-    for path in inventory.iter().take(SHOWN) {
-        let name = path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
+    for file in inventory.iter().take(SHOWN) {
+        let name = file.name();
         let (line, _) = pt.name_line_in(&name, Size::Small, color, tf::LABEL_MAX / 1.5);
         let w = f32::from(line.width());
         let chip = Rect::from_min_size(v2(x, y - tf::SLOT / 2.0), v2(w + 2.0 * tf::PLATE_PAD, tf::SLOT));

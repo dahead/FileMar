@@ -10,11 +10,10 @@ use super::view_mouse::ViewMouse;
 use filemar_core::settings::ModeId;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::{Applied, ItemIx};
-use filemar_fs::path::{Item, Place};
+use filemar_fs::path::{Item, ItemPath, LocalPath, Place};
 use filemar_ui_base::geom::{Rect, V2};
 use gpui::{App, Bounds, Hitbox, KeyDownEvent, Keystroke, Modifiers, Pixels, Point, SharedString, Window};
 use std::hash::Hasher;
-use std::path::PathBuf;
 
 /// What a view did with a key.
 pub enum KeyUse {
@@ -29,7 +28,7 @@ pub enum KeyUse {
 /// What a drag over the list found.
 pub struct DragOver {
     /// The folder a drop goes to; `None` refuses it.
-    pub target: Option<PathBuf>,
+    pub target: Option<Place>,
     /// The view's own drop highlight changed (the list's drop row is compared by the list).
     pub changed: bool,
 }
@@ -59,7 +58,7 @@ pub enum ListChange<'a> {
     Applied(&'a Applied),
     /// File operations (or tagging, or another window) changed these folders: the views' scanned subfolders among
     /// them are read again (the watcher sees only the shown folder).
-    FoldersChanged(&'a [PathBuf]),
+    FoldersChanged(&'a [LocalPath]),
 }
 
 /// A view's frame: what moves before the paint, and the paint.
@@ -113,7 +112,7 @@ pub trait ViewKeys {
 /// A file drag over the shown view.
 pub trait ViewDrop {
     /// A file drag is over window point `p` of a list that takes drops: the view marks its drop target.
-    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[PathBuf], _cx: &mut App) -> DragOver {
+    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath], _cx: &mut App) -> DragOver {
         DragOver {
             target: vcx
                 .grid_drop_target(p, dragged, |vcx, p| vcx.core.viewport().grid_hit(p, vcx.core.shown().view().len())),

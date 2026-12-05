@@ -3,9 +3,11 @@
 use super::FileList;
 use super::Scope;
 use filemar_core::undo::UndoEntry;
+use filemar_fs::path::ItemLocation;
+use filemar_fs::path::ItemPath;
+use filemar_fs::path::LocalPath;
 use filemar_fs::path::Place;
 use gpui::{EventEmitter, Pixels, Point};
-use std::path::PathBuf;
 
 /// What the list tells its tab or window.
 pub(crate) enum ListEvent {
@@ -22,7 +24,7 @@ pub(crate) enum ListEvent {
     /// Open this place in a new tab (middle click, Ctrl+Enter).
     OpenInNewTab(Place),
     /// These files were opened (recent files).
-    Opened(Vec<PathBuf>),
+    Opened(Vec<ItemPath>),
     /// Something the user can undo happened (rename, new folder).
     Undo(UndoEntry),
     /// Opening this many files at once waits for confirmation: ask, then call
@@ -36,10 +38,10 @@ pub(crate) enum ListEvent {
     SearchInNewTab { scope: Scope, recursive: bool, query: String },
     /// Copy or move these files into `target` (the first-person view's inventory dropped); `read_only`: some come
     /// from a folder they cannot be moved out of (an archive).
-    Transfer { kind: filemar_fs::transfer::OpKind, paths: Vec<PathBuf>, read_only: bool, target: PathBuf },
+    Transfer { kind: filemar_fs::transfer::OpKind, sources: Vec<ItemLocation>, read_only: bool, target: Place },
     /// Move these files to the trash (the platformer view threw them away); `ask`: first ask, telling how many files
     /// and bytes they are.
-    Trash { paths: Vec<PathBuf>, ask: Option<filemar_fs::transfer::Measured> },
+    Trash { paths: Vec<LocalPath>, ask: Option<filemar_fs::transfer::Measured> },
     /// Alt was held for something in the list (the timeline's spotlight): released, it is no Alt alone that gives
     /// the menu bar the keyboard.
     AltUsed,

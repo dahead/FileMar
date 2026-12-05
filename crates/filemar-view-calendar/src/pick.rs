@@ -188,7 +188,7 @@ impl Calendar {
             Spot::Row(k) | Spot::Folder(k) => {
                 let Some(items) = self.row_items(vcx) else { return String::new() };
                 if let Some(&Some(item)) = items.get(k) {
-                    return vcx.item_path(item).to_string_lossy().into_owned();
+                    return vcx.item_location(item).map(|f| f.to_string()).unwrap_or_default();
                 }
                 let table = self.list_table();
                 let path = table.zip(self.days.files().get(k)).map(|(t, &f)| t.path(f));

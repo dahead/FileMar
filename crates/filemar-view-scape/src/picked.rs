@@ -9,9 +9,10 @@ use super::Sight;
 use crate::model::{Owner, Scene};
 use filemar_fs::listing::ItemKind;
 use filemar_fs::path::Item;
+use filemar_fs::path::ItemPath;
+use filemar_fs::path::Place;
 use filemar_fs::tree::Tree;
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use std::path::PathBuf;
 
 /// The picked scanned items (scan nodes), in the order they were picked.
 #[derive(Default)]
@@ -95,30 +96,30 @@ pub(super) fn drop_target(
     vcx: &mut ViewMut<'_>,
     sight: Sight<'_>,
     b: Option<u32>,
-    dragged: &[PathBuf],
-) -> (Option<PathBuf>, Option<u32>) {
-    let Some(b) = b else { return (Some(vcx.core.folder().to_path_buf()), None) };
+    dragged: &[ItemPath],
+) -> (Option<Place>, Option<u32>) {
+    let Some(b) = b else { return (vcx.core.place().cloned(), None) };
     let scene = &sight.stage.scene;
     let platform = if scene.blocks()[b as usize].is_platform() { b } else { scene.group_of(b).map_or(0, |g| g.first) };
-    let path = match scene.blocks()[platform as usize].owner {
-        Owner::Root => return (Some(vcx.core.folder().to_path_buf()), None),
+    let place = match scene.blocks()[platform as usize].owner {
+        Owner::Root => return (vcx.core.place().cloned(), None),
         Owner::Row(row) => {
             let Some(&item) = vcx.core.shown().view().get(row as usize) else { return (None, None) };
             vcx.core.viewport_mut().set_drop_row(Some(row as usize));
-            vcx.item_path(item)
+            vcx.item_place(item)
         }
         Owner::Node(n) => {
             let Some(tree) = sight.survey.tree.as_deref() else { return (None, None) };
-            tree.path(vcx.core.folder(), n)
+            vcx.place_at(&tree.path(vcx.core.folder(), n))
         }
         Owner::Behind(i) => {
             let Some(path) = sight.survey.behind_drop(i) else { return (None, None) };
-            path
+            vcx.place_at(&path)
         }
     };
-    if dragged.iter().any(|d| path.starts_with(d)) {
+    if place.as_ref().is_none_or(|place| filemar_view::view_parts::into_itself(place, dragged)) {
         vcx.core.viewport_mut().set_drop_row(None);
         return (None, None);
     }
-    (Some(path), Some(platform))
+    (place, Some(platform))
 }

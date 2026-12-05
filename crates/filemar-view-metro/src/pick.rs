@@ -8,6 +8,8 @@
 use super::plan::Plan;
 use super::{Metro, Slot, node_path};
 use filemar_fs::listing::{ItemIx, SelectGesture};
+use filemar_fs::path::ItemPath;
+use filemar_fs::path::Place;
 use filemar_fs::tree::{NONE, Node, NodeKind, Tree};
 use filemar_ui_base::format::{size_human, thousands};
 use filemar_ui_base::geom::V2;
@@ -17,7 +19,6 @@ use filemar_view::view_cx::ViewMut;
 use filemar_view::view_parts::Picks;
 use std::collections::HashMap;
 use std::ffi::OsStr;
-use std::path::PathBuf;
 
 /// The picked stations' folders (tree nodes), and the list item of every station (`None`: not one of the list's
 /// items) for the layout (counted) and the list's items.
@@ -211,20 +212,23 @@ pub(super) fn tip_text(slot: &Slot, node: u32) -> String {
 impl Metro {
     /// A drag is over window point `p` outside the board's rows: a station's folder takes a drop (not a dragged one
     /// itself, nor one without access), the ground and the board's title the tab's folder.
-    pub(crate) fn drop_target(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[PathBuf]) -> Option<PathBuf> {
+    pub(crate) fn drop_target(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath]) -> Option<Place> {
         if self.board.rect.is_some_and(|r| r.contains(p)) {
-            return Some(vcx.core.folder().to_path_buf());
+            return vcx.core.place().cloned();
         }
         if !self.counts.area().contains(p) {
             return None;
         }
-        let Some(s) = self.geo().station_at(p) else { return Some(vcx.core.folder().to_path_buf()) };
+        let Some(s) = self.geo().station_at(p) else { return vcx.core.place().cloned() };
         let node = self.plan.map().stations[s as usize].node;
         if super::states::flag(self.slot.get(), node, Node::DENIED) {
             return None;
         }
-        let path = node_path(&self.slot, node).filter(|path| !dragged.contains(path))?;
+        let place = node_path(&self.slot, node).and_then(|path| vcx.place_at(&path))?;
+        if filemar_view::view_parts::into_itself(&place, dragged) {
+            return None;
+        }
         self.drops.set_drop(Some(s));
-        Some(path)
+        Some(place)
     }
 }

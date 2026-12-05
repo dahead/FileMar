@@ -5,6 +5,7 @@ use super::{Metro, node_path};
 use filemar_core::settings::ModeId;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::path::Item;
+use filemar_fs::path::ItemPath;
 use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_view::view_cmd::{ViewCmd, ViewCmdSpec};
@@ -17,7 +18,6 @@ use filemar_view::view_roles::{
 use gpui::App;
 use gpui::Modifiers;
 use gpui::{Bounds, Hitbox, KeyDownEvent, Pixels, Point, SharedString, Window};
-use std::path::PathBuf;
 
 impl ViewPaint for Metro {
     /// Paints the map beside the board's place and leaves what the board needs in the board.
@@ -55,7 +55,7 @@ impl ViewKeys for Metro {
 
 impl ViewDrop for Metro {
     /// The map's stations take drops; the board's rows are the list's own.
-    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[PathBuf], _: &mut App) -> DragOver {
+    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath], _: &mut App) -> DragOver {
         let before = self.drops.drop();
         self.drops.take_drop();
         let target = match self.board.holds(p) {

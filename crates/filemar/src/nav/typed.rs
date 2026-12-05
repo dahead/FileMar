@@ -5,11 +5,12 @@
 
 use filemar_core::address::{self, Address, AddressProblem, AddressRules};
 use filemar_core::copy_path::PathStyle;
+use filemar_fs::path::ItemLocation;
 use filemar_fs::path::{LocalPath, Place, RemotePath};
 use filemar_i18n::{t, tf};
 use std::ffi::OsString;
 use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// What an address leads to.
 #[derive(Clone, Debug)]
@@ -18,7 +19,7 @@ pub(crate) enum Target {
     File {
         folder: Place,
         name: OsString,
-        path: PathBuf,
+        path: ItemLocation,
     },
     /// Nothing there: the message for the address bar.
     Missing(String),
@@ -103,7 +104,7 @@ fn probe_local(path: LocalPath) -> Target {
 fn local(path: LocalPath, is_dir: bool) -> Target {
     let parts = (!is_dir).then(|| Some((path.folder()?, path.file_name()?.to_os_string())));
     match parts.flatten() {
-        Some((folder, name)) => Target::File { folder: Place::Folder(folder), name, path: path.into_path_buf() },
+        Some((folder, name)) => Target::File { folder: Place::Folder(folder), name, path: ItemLocation::Local(path) },
         None => Target::Folder(Place::Folder(path)),
     }
 }
@@ -115,8 +116,8 @@ fn probe_remote(remote: RemotePath) -> Target {
     match fs.stat(&remote.path) {
         Ok(meta) if !meta.is_dir() => match remote.parent() {
             Some(parent) => {
-                let (name, path) = (remote.name().into(), remote.to_path());
-                Target::File { folder: Place::Remote(parent), name, path }
+                let name = remote.name().into();
+                Target::File { folder: Place::Remote(parent), name, path: ItemLocation::Remote(remote) }
             }
             None => Target::Folder(Place::Remote(remote)),
         },

@@ -10,12 +10,11 @@ use filemar_core::tags::TagMask;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::compare::CompareMark;
 use filemar_fs::listing::{DuplicateGroup, FileItem, ItemIx, ItemVec};
-use filemar_fs::path::Place;
+use filemar_fs::path::{ItemLocation, Place};
 use filemar_platform::{DiskSpace, PlaceIcon};
 use filemar_ui_base::geom::Rect;
 use filemar_ui_base::text::Painter;
 use gpui::Rgba;
-use std::path::PathBuf;
 
 /// The list's facts beside the core, read-only; `core` is the core of the same list. The rows' cells read theirs
 /// through [`RowFacts`].
@@ -23,9 +22,10 @@ pub trait ListFacts: RowFacts {
     /// The name shown for `item`: a drive's label in This PC, else its name.
     fn display_name<'c>(&'c self, core: &'c ListCore, item: ItemIx) -> &'c str;
 
-    /// Full path of item `i`: search hits lie in subfolders, the items of the trash and of tag and compare views
-    /// elsewhere.
-    fn item_path(&self, core: &ListCore, i: ItemIx) -> PathBuf;
+    /// Where item `i` lies as the source of a file operation: on this computer, on a server or inside an archive
+    /// (search hits in subfolders, the items of the trash and of tag and compare views elsewhere); `None` in a place
+    /// whose items lie nowhere.
+    fn item_location(&self, core: &ListCore, i: ItemIx) -> Option<ItemLocation>;
 
     /// The place the items lie at or below: the folder a search looks in while its hits are shown, else the shown
     /// place.

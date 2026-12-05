@@ -230,12 +230,12 @@ impl CompareSession {
         }
         let Some(lists) = self.compared_lists(wcx.read) else { return };
         let (to, from) = to.split(lists);
-        let Some(target) = to.read(wcx.cx).plain_folder().map(|f| f.to_path_buf()) else { return };
-        let (paths, read_only) = {
+        let Some(target) = to.read(wcx.cx).plain_folder().cloned().map(Place::Folder) else { return };
+        let (sources, read_only) = {
             let from = from.read(wcx.cx);
-            (from.difference_paths(), !from.place_is(Place::takes_items))
+            (from.difference_items(), !from.place_is(Place::takes_items))
         };
-        wcx.later(file_ops::at, move |t, wcx| t.transfer_paths_to(OpKind::Copy, paths, read_only, target, wcx));
+        wcx.later(file_ops::at, move |t, wcx| t.transfer_items_to(OpKind::Copy, sources, read_only, target, wcx));
     }
 
     /// Navigate together: half `moved` went from `from` to `to`; while comparing, the other half opens its subfolder

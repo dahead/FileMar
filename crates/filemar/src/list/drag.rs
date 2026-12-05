@@ -4,11 +4,10 @@
 
 use super::FileList;
 use crate::list::view_states::ViewStates;
-use filemar_fs::path::Place;
+use filemar_fs::path::{ItemPath, Place};
 use filemar_ui_base::geom::V2;
 use filemar_view::view_roles::DragOver;
 use gpui::Context;
-use std::path::PathBuf;
 
 impl FileList {
     /// A file drag is over the window at `pos` (window coordinates): returns the folder a drop would go to – a
@@ -19,9 +18,9 @@ impl FileList {
         &mut self,
         views: &mut ViewStates,
         pos: gpui::Point<gpui::Pixels>,
-        dragged: &[PathBuf],
+        dragged: &[ItemPath],
         cx: &mut Context<Self>,
-    ) -> Option<PathBuf> {
+    ) -> Option<Place> {
         let p = V2::from_point(pos);
         let row = self.core.viewport_mut().take_drop_row();
         let over = match self.core.place().is_some_and(Place::takes_items) {

@@ -62,7 +62,12 @@ pub(super) fn delete(mode: DeleteMode, wcx: &mut WinCx<'_, '_>) {
 
 /// Files the platformer view threw away go to the trash (undoable); `ask` tells how many files and bytes they
 /// are when there are so many that the user is asked first.
-pub(super) fn trash_thrown(paths: Vec<PathBuf>, ask: Option<filemar_fs::transfer::Measured>, wcx: &mut WinCx<'_, '_>) {
+pub(super) fn trash_thrown(
+    paths: Vec<filemar_fs::path::LocalPath>,
+    ask: Option<filemar_fs::transfer::Measured>,
+    wcx: &mut WinCx<'_, '_>,
+) {
+    let paths = paths.into_iter().map(PathBuf::from).collect();
     let Some(m) = ask else { return ops::start(OpKind::Trash, paths, None, wcx.read.id(), wcx.cx) };
     let mut size = String::new();
     filemar_ui_base::format::size_human(m.bytes, &mut size);

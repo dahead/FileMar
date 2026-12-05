@@ -3,6 +3,7 @@
 use super::Calendar;
 use crate::model::DateKind;
 use filemar_fs::path::Item;
+use filemar_fs::path::ItemPath;
 use filemar_ui_base::geom::V2;
 use filemar_view::view_cmd::{ContextSlot, ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -14,7 +15,6 @@ use filemar_view::view_roles::{
 };
 use gpui::App;
 use gpui::{Bounds, Hitbox, KeyDownEvent, Pixels, Point, SharedString, Window};
-use std::path::PathBuf;
 
 impl ViewPaint for Calendar {
     fn paint(
@@ -38,7 +38,7 @@ impl ViewKeys for Calendar {
 
 impl ViewDrop for Calendar {
     /// The whole calendar takes drops into its folder.
-    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, _: &[PathBuf], _: &mut App) -> DragOver {
+    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, _: &[ItemPath], _: &mut App) -> DragOver {
         view_parts::drop_into_shown(vcx, p)
     }
 }

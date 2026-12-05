@@ -8,6 +8,7 @@ use super::{FSN, Scape, Sight, is_landscape};
 use filemar_core::step::Step;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::path::Item;
+use filemar_fs::path::ItemPath;
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::keys::{Key, KeyboardShortcut as Ks, Modifiers};
 use filemar_view::view_cmd::ViewCmd;
@@ -20,7 +21,6 @@ use filemar_view::view_roles::{
 };
 use gpui::App;
 use gpui::{Bounds, Hitbox, KeyDownEvent, Keystroke, Pixels, Window};
-use std::path::PathBuf;
 
 impl ViewPaint for Scape {
     fn paint(
@@ -49,7 +49,7 @@ impl ViewKeys for Scape {
 impl ViewDrop for Scape {
     /// The platforms in the 3D scene take drops: the platform under the pointer, or the one the file under it
     /// stands on, else the shown folder; a folder dropped onto itself or into a folder below it is refused.
-    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[PathBuf], _: &mut App) -> DragOver {
+    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath], _: &mut App) -> DragOver {
         let before = self.drops.drop();
         if !vcx.core.viewport().body().contains(p) {
             return DragOver { target: None, changed: false };

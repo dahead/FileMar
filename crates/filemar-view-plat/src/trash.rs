@@ -9,17 +9,17 @@ use super::backpack::{Backpack, with_undo};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
+use filemar_fs::path::{ItemLocation, LocalPath};
 use filemar_fs::transfer::{self, Measured, TrashRoom};
 use filemar_i18n::t;
 use filemar_i18n::tn;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::App;
-use std::path::PathBuf;
 
 /// What the worker found out about files to throw away.
 pub(crate) struct Checked {
-    paths: Vec<PathBuf>,
+    paths: Vec<LocalPath>,
     /// The least room the trash has for them.
     room: TrashRoom,
     measured: Measured,
@@ -39,7 +39,7 @@ impl Backpack {
         if items.is_empty() {
             items = focus;
         }
-        let paths = items.iter().map(|&i| vcx.item_path(i)).collect();
+        let paths = items.iter().filter_map(|&i| vcx.item_location(i)).collect();
         let from_archive = !vcx.core.place_is(Place::items_removable);
         self.throw_away(vcx, paths, false, from_archive)
     }
@@ -49,34 +49,30 @@ impl Backpack {
         vcx.core.mode() == crate::MODE && (!self.carried.is_empty() || vcx.core.sel().count() > 0 || focus)
     }
 
-    /// Throws `paths` away once a worker checked them (`from_archive`: some lie in a folder nothing can be removed
+    /// Throws `files` away once a worker checked them (`from_archive`: some lie in a folder nothing can be removed
     /// from); returns why nothing happens, if nothing does.
     fn throw_away(
         &mut self,
         vcx: &mut ViewMut<'_>,
-        paths: Vec<PathBuf>,
+        files: Vec<ItemLocation>,
         from_backpack: bool,
         from_archive: bool,
     ) -> Option<String> {
-        if paths.is_empty() {
+        if files.is_empty() {
             return Some(t("plat.nothing_to_throw_away").to_owned());
         }
-        let elsewhere = |p: &PathBuf| {
-            let kind = vcx.host().place_kind(p);
-            kind.is_remote() || kind.is_virtual()
-        };
-        if from_archive || paths.iter().any(elsewhere) {
+        // Only files on this computer go to its trash (not those on a server or inside an archive).
+        let paths: Vec<LocalPath> = files.iter().filter_map(|f| f.local().cloned()).collect();
+        if from_archive || paths.len() < files.len() {
             return Some(t("plat.no_trash_here").to_owned());
         }
         if let Some(old) = self.discarding.replace(Control::new()) {
             old.cancel();
         }
         let control = self.discarding.clone().unwrap_or_default();
-        let (send, platform, host) = (vcx.core.view_sender(super::ID), filemar_platform::current(), vcx.host());
+        let (send, platform) = (vcx.core.view_sender(super::ID), filemar_platform::current());
         let started = filemar_ui_base::worker::spawn("plat-trash", move || {
-            let room = transfer::discard_room(&paths, |p| {
-                host.local_path(p).map_or(TrashRoom::NoTrash, |p| platform.trash_bin().trash_room(&p))
-            });
+            let room = transfer::discard_room(&paths, |p| platform.trash_bin().trash_room(p));
             let measured = match room {
                 TrashRoom::NoTrash => Measured::default(),
                 room => transfer::measure_discard(&paths, room, &control),
@@ -108,7 +104,7 @@ impl Backpack {
             return Err(t("plat.too_large_for_trash").to_owned());
         }
         if c.from_backpack {
-            self.carried.retain(|p| !c.paths.contains(p));
+            self.carried.retain(|f| f.local().is_none_or(|p| !c.paths.contains(p)));
             if self.carried.is_empty() {
                 self.from_read_only = false;
             }

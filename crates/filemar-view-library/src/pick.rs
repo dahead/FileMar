@@ -11,6 +11,7 @@ use super::Spot;
 use crate::theme as ts;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Item;
+use filemar_fs::path::ItemPath;
 use filemar_fs::path::Place;
 use filemar_fs::time::Timestamp;
 use filemar_ui_base::format::size_human;
@@ -46,7 +47,7 @@ impl Library {
     /// What `spot` stands for (the end piece: its shelf's folder).
     pub(crate) fn path(&self, vcx: &ViewRead<'_>, spot: Spot) -> Option<Item> {
         if let Some(item) = self.item(vcx, spot) {
-            return Some(Item::new(vcx.item_path(item), vcx.core.listing().item(item).kind()));
+            return Some(Item::new(vcx.item_location(item)?.to_path_buf(), vcx.core.listing().item(item).kind()));
         }
         match spot {
             Spot::Plate(s) | Spot::More(s) => Some(Item::folder(self.shelf_path(vcx, s)?)),
@@ -305,20 +306,20 @@ impl DropView for Library {
 
     /// The folder a drop at `p` goes into: a box's or a folder plate's folder, else the shelf's under the pointer,
     /// else the shown folder; `None` refuses a folder dropped onto itself or into a folder below it.
-    fn drop_target(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[PathBuf]) -> Option<PathBuf> {
+    fn drop_target(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath]) -> Option<Place> {
         let spot = self.spot(p);
         let target = match spot {
             Some(s @ Spot::Book(..)) if self.path(&vcx.read(), s).is_some_and(|i| i.is_folder()) => s,
             Some(s) => Spot::Plate(s.shelf()),
             None => Spot::Plate(self.board_at(p).map_or(0, |b| self.board(b).shelf)),
         };
-        let path = self.path(&vcx.read(), target).map_or_else(|| vcx.core.folder().to_path_buf(), |i| i.path);
-        if dragged.iter().any(|d| path.starts_with(d)) {
+        let place = self.place(&vcx.read(), target).or_else(|| vcx.core.place().cloned())?;
+        if filemar_view::view_parts::into_itself(&place, dragged) {
             self.drops.set_drop(None);
             return None;
         }
         self.drops.set_drop(Some(target));
-        Some(path)
+        Some(place)
     }
 
     /// The drag left: no shelf lights up; returns whether one did.

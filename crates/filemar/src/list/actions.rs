@@ -58,8 +58,12 @@ impl FileList {
             self.navigate(views, place, cx);
             return;
         }
-        let files: Vec<_> =
-            items.iter().filter(|&&i| !self.core.listing().item(i).is_dir()).map(|&i| self.item_path(i)).collect();
+        let info = self.info();
+        let files: Vec<ItemLocation> = items
+            .iter()
+            .filter(|&&i| !self.core.listing().item(i).is_dir())
+            .filter_map(|&i| info.item_location(&self.core, i))
+            .collect();
         if files.is_empty() {
             return;
         }
@@ -69,7 +73,7 @@ impl FileList {
         }
         if self.core.place().is_some_and(Place::items_local) {
             // Files inside a ZIP file or on a server have no lasting local path: they are not remembered.
-            cx.emit(ListEvent::Opened(files.clone()));
+            cx.emit(ListEvent::Opened(files.iter().filter_map(ItemLocation::item_path).collect()));
         }
         self.open_files(files);
     }
@@ -83,24 +87,24 @@ impl FileList {
         {
             return self.navigate_path(views, &one.path, cx);
         }
-        let files: Vec<PathBuf> = items.into_iter().filter(|i| !i.is_folder()).map(|i| i.path).collect();
+        let files: Vec<ItemLocation> =
+            items.iter().filter(|i| !i.is_folder()).filter_map(|i| crate::archive::item_location(&i.path)).collect();
         if files.is_empty() {
             return;
         }
         if files.len() > MAX_OPEN_AT_ONCE && !confirmed {
             return cx.emit(ListEvent::ConfirmOpen(files.len()));
         }
-        cx.emit(ListEvent::Opened(files.clone()));
+        cx.emit(ListEvent::Opened(files.iter().filter_map(ItemLocation::item_path).collect()));
         self.open_files(files);
     }
 
     /// Opens `files` with their default applications on a worker (items of a ZIP file are extracted first);
     /// errors show in the status bar.
-    pub(crate) fn open_files(&self, files: Vec<PathBuf>) {
+    pub(crate) fn open_files(&self, files: Vec<ItemLocation>) {
         let (platform, send) = (filemar_platform::current(), self.link.sender());
         // Files on a server open as local copies; saving one offers to upload it again.
         let notify = self.core.place().is_some_and(Place::is_remote).then(|| self.link.remote_edit_notify());
-        let files: Vec<ItemLocation> = files.iter().filter_map(|f| crate::archive::item_location(f)).collect();
         filemar_ui_base::worker::spawn("open", move || {
             let copies = match &notify {
                 Some(notify) => files.iter().map(|f| crate::remote_files::open_path(f, Some(notify))).collect(),

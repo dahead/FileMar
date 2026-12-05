@@ -3,8 +3,8 @@
 
 use crate::view_cx::ViewMut;
 use crate::view_roles::DragOver;
+use filemar_fs::path::{ItemPath, Place};
 use filemar_ui_base::geom::V2;
-use std::path::PathBuf;
 
 pub struct DropState<S, P> {
     drop: Option<S>,
@@ -67,12 +67,18 @@ pub trait DropView {
     fn forget_drop(&mut self) -> bool;
 
     /// Marks the target of a drop at window point `p` and returns its folder; `None` refuses the drop.
-    fn drop_target(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[PathBuf]) -> Option<PathBuf>;
+    fn drop_target(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath]) -> Option<Place>;
+}
+
+/// Whether a drop into `target` would put a dragged folder into itself or into a folder below it.
+pub fn into_itself(target: &Place, dragged: &[ItemPath]) -> bool {
+    let case = filemar_platform::current().path_case();
+    target.item_path().is_some_and(|target| dragged.iter().any(|d| target.is_under(d, case)))
 }
 
 /// [`ListView::drag_over`](crate::view_roles::ListView::drag_over) of a view that marks its target inside its body:
 /// the last target is forgotten, a new one marked while `p` is in the body.
-pub fn track<V: DropView>(view: &mut V, vcx: &mut ViewMut<'_>, p: V2, dragged: &[PathBuf]) -> DragOver {
+pub fn track<V: DropView>(view: &mut V, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath]) -> DragOver {
     let before = view.drop_key();
     view.forget_drop();
     let target = if vcx.core.viewport().body().contains(p) { view.drop_target(vcx, p, dragged) } else { None };

@@ -4,6 +4,7 @@ use super::Timeline;
 use filemar_core::settings::ModeId;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::path::ItemPath;
 use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::V2;
 use filemar_view::view_cmd::{ViewCmd, ViewCmdSpec};
@@ -15,7 +16,6 @@ use filemar_view::view_roles::{
 };
 use gpui::App;
 use gpui::{Bounds, Hitbox, KeyDownEvent, Modifiers, Pixels, SharedString, Window};
-use std::path::PathBuf;
 
 impl ViewPaint for Timeline {
     fn paint(
@@ -44,7 +44,7 @@ impl ViewKeys for Timeline {
 }
 
 impl ViewDrop for Timeline {
-    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[PathBuf], _: &mut App) -> DragOver {
+    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath], _: &mut App) -> DragOver {
         let target = vcx.grid_drop_target(p, dragged, |vcx, p| self.row_under(vcx, p));
         let row = vcx.core.viewport().drop_row();
         self.note_drop(vcx, row);

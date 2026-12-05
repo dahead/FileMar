@@ -82,7 +82,7 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
         let mut items: Vec<Item> = core
             .sel()
             .in_order(core.shown().view())
-            .map(|i| Item::new(self.item_path(i), core.listing().item(i).kind()))
+            .filter_map(|i| Some(Item::new(self.item_location(i)?.to_path_buf(), core.listing().item(i).kind())))
             .collect();
         items.extend(core.deep().items());
         Targets { items, folder: core.folder().to_path_buf(), source: TargetSource::List }

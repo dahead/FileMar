@@ -93,10 +93,11 @@ impl FileList {
         self.info().item_place(&self.core, i)
     }
 
-    /// Paths of the shown items worth copying to the other side (only here, newer, different).
-    pub(crate) fn difference_paths(&self) -> Vec<std::path::PathBuf> {
-        let now = self.core.content().index_stamp();
-        self.annotations.compare().differences(now, self.core.shown().view()).map(|i| self.item_path(i)).collect()
+    /// Where the shown items worth copying to the other side lie (only here, newer, different).
+    pub(crate) fn difference_items(&self) -> Vec<filemar_fs::path::ItemLocation> {
+        let (now, info) = (self.core.content().index_stamp(), self.info());
+        let differences = self.annotations.compare().differences(now, self.core.shown().view());
+        differences.filter_map(|i| info.item_location(&self.core, i)).collect()
     }
 
     /// Selects the items that are only here, newer or different (the ones to copy to the other list).

@@ -7,9 +7,10 @@ use super::workspace::Workspace;
 use crate::list::Scope;
 use filemar_core::folder_view::Look;
 use filemar_core::navigation::HistoryDirection;
+use filemar_fs::path::ItemLocation;
 use filemar_fs::path::Place;
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 impl Workspace {
     /// Shows `place` in the active tab (recorded in its history).
@@ -53,11 +54,11 @@ impl Workspace {
     }
 
     /// Opens `paths` in the active list as a double click would.
-    pub(super) fn open_files(&mut self, paths: Vec<PathBuf>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn open_files(&mut self, paths: Vec<ItemLocation>, wcx: &mut WinCx<'_, '_>) {
         if let Some(list) = self.active_list() {
             list.update(wcx.cx, |l, cx| {
                 if l.place_is(Place::takes_items) {
-                    cx.emit(crate::list::ListEvent::Opened(paths.clone()));
+                    cx.emit(crate::list::ListEvent::Opened(paths.iter().filter_map(ItemLocation::item_path).collect()));
                 }
                 l.open_files(paths);
             });

@@ -149,11 +149,13 @@ impl OpsDialogs {
                     }
                 };
                 // A compare view's items are real files: moved like any others.
-                let (paths, read_only) = (list.targets().paths(), !list.items_removable());
+                let (sources, read_only) =
+                    (crate::archive::item_locations(&list.targets().items), !list.items_removable());
                 self.last_target = Some(target.clone());
                 self.close(wcx);
-                let target = target.to_path();
-                wcx.later(file_ops::at, move |t, wcx| t.transfer_paths_to(mode.into(), paths, read_only, target, wcx));
+                wcx.later(file_ops::at, move |t, wcx| {
+                    t.transfer_items_to(mode.into(), sources, read_only, target, wcx)
+                });
             }
             None => {}
         }

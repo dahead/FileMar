@@ -6,6 +6,7 @@ use super::FileList;
 use crate::drop::{Drag, FileDrag};
 use crate::list::view_states::ViewStates;
 use filemar_fs::listing::FileType;
+use filemar_fs::path::LocalPath;
 use filemar_fs::path::{Item, Place};
 use gpui::{Context, Pixels, Point, Window};
 use std::ffi::OsString;
@@ -42,7 +43,9 @@ impl FileList {
     ) {
         self.recheck_results(folders);
         self.recheck_compared(folders, cx);
-        self.broadcast(views, filemar_view::view_roles::ListChange::FoldersChanged(folders), cx);
+        // File operations name their folders as paths (any folder of theirs on this computer is a local one).
+        let local: Vec<LocalPath> = folders.iter().filter_map(|f| crate::archive::local_path(f)).collect();
+        self.broadcast(views, filemar_view::view_roles::ListChange::FoldersChanged(&local), cx);
         self.deep_recheck(folders);
         // A place without a watcher: a server folder, the trash.
         if matches!(self.core.place(), Some(Place::Remote(_) | Place::Trash)) {
@@ -77,8 +80,7 @@ impl FileList {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // The views hand out the folder as a path until they hand out places.
-        let folder = self.drop_target(views, pos, d.paths(), cx).and_then(|f| crate::archive::place_of(&f));
+        let folder = self.drop_target(views, pos, d.sources(), cx).map(crate::archive::settle);
         if let Some(folder) = &folder {
             crate::drop::hover_folder(d, folder, window, cx);
         }

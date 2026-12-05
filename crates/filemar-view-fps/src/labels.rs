@@ -233,7 +233,7 @@ pub(crate) fn paint_aimed(
                 detail.push_str("  ·  ");
                 detail.push_str(&date);
             }
-            let path = vcx.item_path(item).to_string_lossy().into_owned();
+            let path = vcx.item_location(item).map(|f| f.to_string()).unwrap_or_default();
             (vcx.display_name(item).to_owned(), detail, path)
         }
         (Target::Door(d), None) => match level.room.doors()[d as usize].opening {

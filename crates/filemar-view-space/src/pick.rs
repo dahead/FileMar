@@ -9,6 +9,8 @@ use super::Space;
 use crate::theme as ts;
 use filemar_fs::listing::{ItemIx, ItemKind, ItemVec};
 use filemar_fs::path::Item;
+use filemar_fs::path::ItemPath;
+use filemar_fs::path::Place;
 use filemar_fs::usage::{NodeKind, UsageTree};
 use filemar_ui_base::format::{size_human, thousands};
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -20,7 +22,6 @@ use filemar_view::view_parts::DropView;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ffi::OsStr;
-use std::path::PathBuf;
 
 /// What the nodes stand for in the list: the list item of every node below the root of a flat tree (node `k`:
 /// `flat[k - 1]`) and the items it was taken from (not built for a scanned tree), the list item of every node
@@ -335,7 +336,7 @@ impl DropView for Space {
 
     /// The folder a drop at `p` goes into: a folder bar's folder (not one being dragged), else the folder holding
     /// the file or the smaller files under the pointer, else the tab's folder.
-    fn drop_target(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[PathBuf]) -> Option<PathBuf> {
+    fn drop_target(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath]) -> Option<Place> {
         let hit = self.hit(p);
         let node = match hit {
             Some(h) if h.node != NONE && self.is_folder(h.node) => h.node,
@@ -343,12 +344,12 @@ impl DropView for Space {
             Some(h) => h.parent,
             None => self.framing.focus(),
         };
-        let path = self.path(&vcx.read(), node).unwrap_or_else(|| vcx.core.folder().to_path_buf());
-        if dragged.contains(&path) {
+        let place = self.place(&vcx.read(), node).or_else(|| vcx.core.place().cloned())?;
+        if filemar_view::view_parts::into_itself(&place, dragged) {
             return None;
         }
         self.drops.set_drop(Some(node));
-        Some(path)
+        Some(place)
     }
 
     /// The drag left: no drop highlight; returns whether there was one.

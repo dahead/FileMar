@@ -3,17 +3,17 @@
 
 use super::hud::FpsHud;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::path::ItemLocation;
 use filemar_fs::path::Place;
 use filemar_fs::transfer::{OpKind, TransferMode};
 use filemar_i18n::{t, tn};
 use filemar_view::view_cx::{ViewEvent, ViewMut};
-use std::path::PathBuf;
 
 /// The carried files, and whether some come from a folder they cannot be moved out of (an archive): those are only
 /// copied.
 #[derive(Default)]
 pub(crate) struct Pack {
-    pub(crate) inventory: Vec<PathBuf>,
+    pub(crate) inventory: Vec<ItemLocation>,
     from_read_only: bool,
 }
 
@@ -50,10 +50,9 @@ impl Pack {
 
     fn take(&mut self, vcx: &mut ViewMut<'_>, items: Vec<ItemIx>, hud: &mut FpsHud) {
         let mut taken = 0;
-        for item in items {
-            let path = vcx.item_path(item);
-            if !self.inventory.contains(&path) {
-                self.inventory.push(path);
+        for file in items.into_iter().filter_map(|item| vcx.item_location(item)) {
+            if !self.inventory.contains(&file) {
+                self.inventory.push(file);
                 taken += 1;
             }
         }
@@ -68,15 +67,15 @@ impl Pack {
         if self.inventory.is_empty() {
             return;
         }
-        if !vcx.core.place_is(Place::takes_items) {
+        let Some(target) = vcx.core.place().filter(|p| p.takes_items()).cloned() else {
             hud.toast(vcx, t("fps.cannot_drop_here").to_owned());
             return vcx.notify();
-        }
-        let paths = std::mem::take(&mut self.inventory);
-        let n = paths.len();
+        };
+        let sources = std::mem::take(&mut self.inventory);
+        let n = sources.len();
         let read_only = std::mem::take(&mut self.from_read_only);
         let kind = OpKind::from(mode);
-        vcx.emit(ViewEvent::Transfer { kind, paths, read_only, target: vcx.core.folder().to_path_buf() });
+        vcx.emit(ViewEvent::Transfer { kind, sources, read_only, target });
         hud.toast(
             vcx,
             match mode {

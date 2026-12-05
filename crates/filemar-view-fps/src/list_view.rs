@@ -2,6 +2,7 @@
 
 use super::{Fps, Overlay};
 use filemar_core::settings::ModeId;
+use filemar_fs::path::ItemPath;
 use filemar_fs::path::Place;
 use filemar_fs::transfer::TransferMode;
 use filemar_ui_base::geom::V2;
@@ -13,11 +14,10 @@ use filemar_view::view_roles::{DragOver, ListChange};
 use filemar_view::view_roles::{ItemTargets, ViewCommands, ViewDrop, ViewLife, ViewQueries, ViewRename};
 use gpui::App;
 use gpui::{Pixels, Point, Window};
-use std::path::PathBuf;
 
 impl ViewDrop for Fps {
     /// The whole room takes drops into its folder.
-    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, _: &[PathBuf], _: &mut App) -> DragOver {
+    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, _: &[ItemPath], _: &mut App) -> DragOver {
         view_parts::drop_into_shown(vcx, p)
     }
 }

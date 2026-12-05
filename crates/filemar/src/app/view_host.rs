@@ -13,12 +13,11 @@ use filemar_core::session::Session;
 use filemar_core::settings::Settings;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind};
-use filemar_fs::path::{LocalPath, PlaceKind};
 use filemar_platform::{Location, PlaceIcon};
 use filemar_view::view_cmd::ViewCmd;
 use filemar_view::view_host::{CutMarks, IconGeneration, ItemIcons, ThumbStamp, ViewHost};
 use gpui::{App, BorrowAppContext as _, EntityId, Window};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// The one host every list hands its views.
 pub(crate) static HOST: AppViewHost = AppViewHost;
@@ -56,18 +55,6 @@ impl ViewHost for AppViewHost {
 
     fn tags_under(&self, folder: PathBuf) -> Vec<(PathBuf, String)> {
         crate::tag_index::items_under(folder)
-    }
-
-    fn is_archive_name(&self, name: &str) -> bool {
-        crate::archive::is_archive_name(name)
-    }
-
-    fn place_kind(&self, path: &Path) -> PlaceKind {
-        crate::archive::kind_of(path)
-    }
-
-    fn local_path(&self, path: &Path) -> Option<LocalPath> {
-        crate::archive::local_path(path)
     }
 
     fn icons(&self, cx: &mut App, f: &mut dyn FnMut(&mut (dyn ItemIcons + 'static), &mut App)) {

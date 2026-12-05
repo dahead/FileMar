@@ -6,6 +6,7 @@
 
 use super::Survey;
 use crate::model::{BehindKind, Owner};
+use filemar_fs::path::Place;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut, ViewRead};
 use std::path::PathBuf;
@@ -51,8 +52,11 @@ impl Survey {
                 }
             }
             BehindKind::File(_) => {
-                vcx.emit(ViewEvent::Opened(vec![path.clone()]));
-                vcx.request(ListRequest::OpenFiles(vec![path]));
+                let Some(file) = vcx.place_at(&path).and_then(Place::into_item_location) else { return };
+                if let Some(path) = file.item_path() {
+                    vcx.emit(ViewEvent::Opened(vec![path]));
+                }
+                vcx.request(ListRequest::OpenFiles(vec![file]));
             }
         }
     }

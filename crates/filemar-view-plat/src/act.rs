@@ -302,7 +302,7 @@ impl Plat {
             let n = self.exhibits.stacks_now(&vcx.read()).and_then(|s| s.stacks.get(&item)).map_or(0, Vec::len);
             return self.screen.toast(vcx, tn!("plat.fanned_out", n, n));
         }
-        let (path, place) = (vcx.item_path(item), vcx.item_place(item));
+        let (file, place) = (vcx.item_location(item), vcx.item_place(item));
         let name = vcx.display_name(item).to_owned();
         let pic = stage!(self).pic(&vcx.read(), item);
         match (pic, place) {
@@ -316,10 +316,13 @@ impl Plat {
             // An archive is looked into like a folder (a file on a server is no place).
             (Pic::File(_) | Pic::Critter(_), Some(place @ Place::Archive(_))) => self.go(vcx, Then::Enter(place), cx),
             (Pic::File(_) | Pic::Critter(_), _) => {
-                if vcx.core.place_is(Place::items_local) {
-                    vcx.emit(ViewEvent::Opened(vec![path.clone()]));
+                let Some(file) = file else { return };
+                if vcx.core.place_is(Place::items_local)
+                    && let Some(path) = file.item_path()
+                {
+                    vcx.emit(ViewEvent::Opened(vec![path]));
                 }
-                vcx.request(ListRequest::OpenFiles(vec![path]));
+                vcx.request(ListRequest::OpenFiles(vec![file]));
                 self.screen.toast(vcx, tf!("plat.opening", name));
             }
         }

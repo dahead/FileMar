@@ -11,6 +11,7 @@ use crate::model::{self, Dates, Table};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::{Attr, Attrs};
+use filemar_fs::path::Place;
 use filemar_fs::usage::ScanProgress;
 use filemar_view::scan_job::{Feed, ScanJob, Source};
 use filemar_view::view_cx::ViewMut;
@@ -98,7 +99,7 @@ impl Calendar {
             self.days.set_flat((self.slot.arrivals(), stamp.index), files);
             return;
         }
-        let Some(root) = vcx.host().local_path(&root) else { return };
+        let Some(root) = vcx.place_at(&root).and_then(Place::into_local_folder) else { return };
         sc.job.set_source(Some(Source::Disk { refreshes }));
         let (id, control) = sc.job.start();
         let (send, reader) = (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
@@ -120,7 +121,7 @@ impl Calendar {
         let Some(table) = self.slot.model().cloned().filter(|t| t.complete() && t.root() == vcx.core.folder()) else {
             return self.scan(vcx, Feed::Disk);
         };
-        let Some(root) = vcx.host().local_path(table.root()) else { return };
+        let Some(root) = vcx.place_at(table.root()).and_then(Place::into_local_folder) else { return };
         let (id, control) = self.slot.job_mut().job.start_patch();
         let (send, listing, reader) =
             (vcx.core.view_sender(super::ID), vcx.core.content().shared(), filemar_platform::current().dir_reader());
@@ -158,7 +159,7 @@ impl Calendar {
         sc.range = Some((key, control.clone()));
         let (id, send, reader) =
             (sc.job.run(), vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
-        let local = vcx.host().local_path(&root);
+        let local = vcx.place_at(&root).and_then(Place::into_local_folder);
         let started = local.is_some_and(|local| {
             filemar_ui_base::worker::spawn("calendar-days", move || {
                 let (_, kind, days) = key;

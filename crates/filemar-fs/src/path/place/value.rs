@@ -228,6 +228,14 @@ impl Place {
         }
     }
 
+    /// [`Place::local_folder`], taking the place.
+    pub fn into_local_folder(self) -> Option<LocalPath> {
+        match self {
+            Place::Folder(path) => Some(path),
+            _ => None,
+        }
+    }
+
     /// The folder a shell can change into for this place: a local folder itself, for a folder inside an archive the
     /// folder the archive lies in; `None` for every other place.
     pub fn shell_folder(&self) -> Option<LocalPath> {

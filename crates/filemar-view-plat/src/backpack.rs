@@ -4,6 +4,7 @@
 //! carried files away is in [`super::trash`].
 
 use filemar_fs::listing::ItemIx;
+use filemar_fs::path::ItemLocation;
 use filemar_fs::path::Place;
 use filemar_fs::transfer::OpKind;
 use filemar_i18n::t;
@@ -12,13 +13,12 @@ use filemar_view::view_cmd::UNDO;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::App;
-use std::path::PathBuf;
 
 /// The carried files (references, not copies), whether some come from a folder they cannot be moved out of (an
 /// archive: they are only copied), and the worker checking files to throw away.
 #[derive(Default)]
 pub(crate) struct Backpack {
-    pub(crate) carried: Vec<PathBuf>,
+    pub(crate) carried: Vec<ItemLocation>,
     pub(crate) from_read_only: bool,
     pub(crate) discarding: Option<filemar_fs::control::Control>,
 }
@@ -32,10 +32,9 @@ impl Backpack {
     /// Puts `items` into the backpack; returns how many were not in it yet.
     pub(crate) fn take(&mut self, vcx: &ViewMut<'_>, items: Vec<ItemIx>) -> usize {
         let mut taken = 0;
-        for item in items {
-            let path = vcx.item_path(item);
-            if !self.carried.contains(&path) {
-                self.carried.push(path);
+        for file in items.into_iter().filter_map(|item| vcx.item_location(item)) {
+            if !self.carried.contains(&file) {
+                self.carried.push(file);
                 taken += 1;
             }
         }
@@ -61,16 +60,17 @@ impl Backpack {
         if !vcx.core.place_is(Place::takes_items) {
             return Err(t("plat.cannot_drop_here").to_owned());
         }
-        let (target, into): (PathBuf, Option<String>) = match house {
+        let (target, into): (Option<Place>, Option<String>) = match house {
             Some((item, true)) => return Err(tf!("plat.locked_gate", vcx.display_name(item))),
-            Some((item, false)) => (vcx.item_path(item), Some(vcx.display_name(item).to_owned())),
-            None => (vcx.core.folder().to_path_buf(), None),
+            Some((item, false)) => (vcx.item_place(item), Some(vcx.display_name(item).to_owned())),
+            None => (vcx.core.place().cloned(), None),
         };
-        let paths = std::mem::take(&mut self.carried);
-        let n = paths.len();
+        let Some(target) = target else { return Err(t("plat.cannot_drop_here").to_owned()) };
+        let sources = std::mem::take(&mut self.carried);
+        let n = sources.len();
         let kind = if moving { OpKind::Move } else { OpKind::Copy };
         let read_only = std::mem::take(&mut self.from_read_only);
-        vcx.emit(ViewEvent::Transfer { kind, paths, read_only, target });
+        vcx.emit(ViewEvent::Transfer { kind, sources, read_only, target });
         let done = match (into, moving) {
             (Some(name), false) => tn!("plat.dropped_into_copy", n, n, name),
             (Some(name), true) => tn!("plat.dropped_into_move", n, n, name),

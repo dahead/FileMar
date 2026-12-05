@@ -30,7 +30,9 @@ impl Sight<'_> {
     pub(super) fn block_path(self, vcx: &ViewRead<'_>, b: u32) -> Option<PathBuf> {
         match self.stage.scene.blocks().get(b as usize)?.owner {
             Owner::Root => Some(vcx.core.folder().to_path_buf()),
-            Owner::Row(row) => vcx.core.shown().view().get(row as usize).map(|&i| vcx.item_path(i)),
+            Owner::Row(row) => {
+                vcx.core.shown().view().get(row as usize).and_then(|&i| vcx.item_location(i)).map(|f| f.to_path_buf())
+            }
             Owner::Node(n) => self.survey.tree.as_deref().map(|t| t.path(vcx.core.folder(), n)),
             Owner::Behind(_) => None,
         }

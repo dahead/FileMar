@@ -21,19 +21,7 @@ impl ItemLocation {
     /// Where the item at `path` lies; `None` for a virtual place, a server's share list, a server address that does
     /// not parse and an empty path. No I/O.
     pub fn of(path: &Path, rules: &dyn PlaceRules) -> Option<ItemLocation> {
-        match Place::from_path(path, rules).ok()? {
-            Place::Folder(path) => Some(ItemLocation::Local(path)),
-            Place::Remote(at) => Some(ItemLocation::Remote(at)),
-            Place::Archive(at) if at.inner.is_root() => Some(ItemLocation::Local(at.file)),
-            Place::Archive(at) => Some(ItemLocation::InArchive(at)),
-            Place::ThisPc
-            | Place::Trash
-            | Place::Jobs
-            | Place::Shares(_)
-            | Place::Tag(_)
-            | Place::SavedSearch(_)
-            | Place::Compare(_) => None,
-        }
+        Place::from_path(path, rules).ok()?.into_item_location()
     }
 
     /// The path as filemar keeps it (a server path as its address, an archive item below its archive file).
@@ -86,6 +74,26 @@ impl ItemLocation {
             ItemLocation::Local(path) => Some(ItemPath::Local(path.clone())),
             ItemLocation::Remote(at) => Some(ItemPath::Remote(at.clone())),
             ItemLocation::InArchive(_) => None,
+        }
+    }
+}
+
+impl Place {
+    /// Where the item this place names lies (a folder, or a file a place's child names): on this computer, on a
+    /// server or inside an archive; `None` for a virtual place and a server's share list.
+    pub fn into_item_location(self) -> Option<ItemLocation> {
+        match self {
+            Place::Folder(path) => Some(ItemLocation::Local(path)),
+            Place::Remote(at) => Some(ItemLocation::Remote(at)),
+            Place::Archive(at) if at.inner.is_root() => Some(ItemLocation::Local(at.file)),
+            Place::Archive(at) => Some(ItemLocation::InArchive(at)),
+            Place::ThisPc
+            | Place::Trash
+            | Place::Jobs
+            | Place::Shares(_)
+            | Place::Tag(_)
+            | Place::SavedSearch(_)
+            | Place::Compare(_) => None,
         }
     }
 }

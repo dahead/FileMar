@@ -3,6 +3,7 @@
 use super::Space;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::path::Item;
+use filemar_fs::path::ItemPath;
 use filemar_ui_base::geom::V2;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
@@ -14,7 +15,6 @@ use filemar_view::view_roles::{
 };
 use gpui::App;
 use gpui::{Bounds, Hitbox, KeyDownEvent, Pixels, Point, SharedString, Window};
-use std::path::PathBuf;
 
 impl ViewPaint for Space {
     fn paint(
@@ -37,7 +37,7 @@ impl ViewKeys for Space {
 }
 
 impl ViewDrop for Space {
-    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[PathBuf], _: &mut App) -> DragOver {
+    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath], _: &mut App) -> DragOver {
         view_parts::track(self, vcx, p, dragged)
     }
 

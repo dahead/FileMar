@@ -111,6 +111,12 @@ pub(crate) fn item_location(path: &Path) -> Option<ItemLocation> {
     ItemLocation::of(path, &LearnedFolders)
 }
 
+/// Where `items` lie (an item's path, kept as text by its [`Item`]), each read as [`item_location`] does; an item
+/// whose path names none is left out.
+pub(crate) fn item_locations(items: &[filemar_fs::path::Item]) -> Vec<ItemLocation> {
+    items.iter().filter_map(|item| item_location(&item.path)).collect()
+}
+
 /// The favorite an item at `path` of kind `kind` makes: a folder (or a link to one) by its place, a file by its path;
 /// `None` when `path` names neither (an item inside an archive is no favorite). No I/O.
 pub(crate) fn favorite_target(
@@ -140,13 +146,6 @@ pub(crate) fn kind_of(path: &Path) -> PlaceKind {
 /// readers learned; `None` for a text that names no place. No I/O.
 pub(crate) fn place_of(path: &Path) -> Option<Place> {
     Place::from_path(path, &LearnedFolders).ok()
-}
-
-/// Whether `folder` can take new items: not virtual (This PC, the trash, a tag, search or compare view), not inside an
-/// archive; a server's folder can. A virtual folder's text is a relative path: files sent there would land in a
-/// folder of that name in the working directory.
-pub(crate) fn takes_items(folder: &Path) -> bool {
-    !folder.as_os_str().is_empty() && kind_of(folder).takes_items()
 }
 
 /// Checks the parts of `place`'s path with an archive ending on disk (a folder on this computer or inside an

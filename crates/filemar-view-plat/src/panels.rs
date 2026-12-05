@@ -10,6 +10,7 @@ use super::labels::label_colors;
 use super::{Overlay, Stage};
 use crate::model::Action;
 use crate::theme as tp;
+use filemar_fs::path::ItemLocation;
 use filemar_i18n::t;
 use filemar_i18n::tn;
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -20,7 +21,6 @@ use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::ViewHost;
 use filemar_view::view_parts::{FinderKey, FinderStyle, Found, Source};
 use gpui::{App, Keystroke, MouseButton};
-use std::path::PathBuf;
 
 /// The look of the list panel's rows.
 const STYLE: FinderStyle = FinderStyle {
@@ -152,7 +152,7 @@ impl PlatHud {
         stage: &Stage<'_>,
         vcx: &ViewRead<'_>,
         pt: &mut Painter,
-        carried: &[PathBuf],
+        carried: &[ItemLocation],
     ) {
         let a = stage.paint.area;
         match &self.overlay {
@@ -201,7 +201,7 @@ impl PlatHud {
         self.hits.rows = rows;
     }
 
-    fn paint_backpack(&mut self, a: Rect, carried: &[PathBuf], vcx: &ViewRead<'_>, pt: &mut Painter) {
+    fn paint_backpack(&mut self, a: Rect, carried: &[ItemLocation], vcx: &ViewRead<'_>, pt: &mut Painter) {
         let n = carried.len();
         let shown = n.clamp(1, tp::LIST_ROWS - 2);
         let r = self.panel_frame(a, vcx.host(), pt, (shown + 2, &tn!("plat.backpack_title", n, n)), tp::LIST_W);
@@ -210,8 +210,8 @@ impl PlatHud {
         if n == 0 {
             pt.text(v2(r.center().x, y), Align::Center, t("plat.backpack_empty"), Size::Body, dim);
         }
-        for path in carried.iter().take(shown) {
-            let (line, _) = pt.name_line_in(&path.to_string_lossy(), Size::Body, text, r.width() - 24.0);
+        for file in carried.iter().take(shown) {
+            let (line, _) = pt.name_line_in(&file.to_string(), Size::Body, text, r.width() - 24.0);
             pt.line(&line, r.left() + 12.0, y, Size::Body);
             y += tp::LIST_ROW;
         }

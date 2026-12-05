@@ -9,6 +9,7 @@
 use super::Space;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::{Attr, Attrs};
+use filemar_fs::path::Place;
 use filemar_fs::usage::{self, ScanProgress, UsageTree};
 use filemar_view::core::IndexStamp;
 use filemar_view::scan_job::{Feed, Source};
@@ -48,7 +49,7 @@ impl Space {
             let tree = crate::model::flat(root, items);
             return self.swap_tree(vcx, Arc::new(tree), Some((stamp.index, order)));
         }
-        let Some(root) = vcx.host().local_path(&root) else { return };
+        let Some(root) = vcx.place_at(&root).and_then(Place::into_local_folder) else { return };
         sc.set_source(Some(Source::Disk { refreshes }));
         let (id, control) = sc.start();
         let (send, reader) = (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
@@ -71,8 +72,8 @@ impl Space {
         else {
             return self.scan(vcx, Feed::Disk);
         };
-        let host = vcx.host();
-        let (Some(dir), Some(root)) = (host.local_path(&tree.path(folder)), host.local_path(&tree.root)) else {
+        let local = |path: &std::path::Path| vcx.place_at(path).and_then(Place::into_local_folder);
+        let (Some(dir), Some(root)) = (local(&tree.path(folder)), local(&tree.root)) else {
             return self.scan(vcx, Feed::Disk);
         };
         let (id, control) = self.slot.job_mut().start_patch();

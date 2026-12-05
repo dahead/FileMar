@@ -108,15 +108,14 @@ fn compress_selected(read: WinRead<'_>, cx: &mut Context<Root>) {
 /// Copies or moves the selection into the other half's folder. Items inside a ZIP file can only be copied.
 fn transfer_to_other_half(kind: OpKind, wcx: &mut WinCx<'_, '_>) {
     let tabs = wcx.read.tabs();
-    let Some(target) = tabs.other_half().and_then(|other| tabs.strip().tabs()[other].drop_folder().map(Place::to_path))
-    else {
+    let Some(target) = tabs.other_half().and_then(|other| tabs.strip().tabs()[other].drop_folder().cloned()) else {
         return;
     };
     let Some(pane) = wcx.read.active_pane() else { return };
     let list = pane.read(wcx.cx).shown(wcx.cx);
     // A compare view's items are real files: moved like any others.
-    let (paths, read_only) = (list.targets().paths(), !list.items_removable());
-    wcx.later(file_ops::at, move |t, wcx| t.transfer_paths_to(kind, paths, read_only, target, wcx));
+    let (sources, read_only) = (crate::archive::item_locations(&list.targets().items), !list.items_removable());
+    wcx.later(file_ops::at, move |t, wcx| t.transfer_items_to(kind, sources, read_only, target, wcx));
 }
 
 /// Sets (or with `None` removes) the color of the folders an item command acts on.

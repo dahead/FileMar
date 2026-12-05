@@ -164,7 +164,7 @@ impl Library {
     }
 
     /// File operations changed `folders`: the shelves of those that are subfolders here are read again.
-    pub(crate) fn folders_changed(&mut self, vcx: &mut ViewMut<'_>, folders: &[PathBuf]) {
+    pub(crate) fn folders_changed(&mut self, vcx: &mut ViewMut<'_>, folders: &[LocalPath]) {
         let Some(root) = self.shelves.root().map(PathBuf::from) else { return };
         let case = filemar_platform::current().path_case();
         let mut any = false;
@@ -231,7 +231,7 @@ impl Library {
             return Some(vcx.core.folder().to_path_buf());
         }
         let &item = self.shelved(vcx)?.dirs.get(s as usize - 1)?;
-        Some(vcx.item_path(item))
+        Some(vcx.item_location(item)?.to_path_buf())
     }
 
     /// The folder of shelf `s` on this computer (for the e-books' covers); `None` where the shown folder is not one.

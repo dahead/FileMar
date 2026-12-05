@@ -8,7 +8,6 @@ use filemar_core::session::Session;
 use filemar_core::settings::Settings;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind};
-use filemar_fs::path::{LocalPath, PlaceKind};
 use filemar_platform::{Location, PlaceIcon};
 use gpui::{App, EntityId, Window};
 use std::collections::HashSet;
@@ -42,15 +41,6 @@ pub trait ViewHost: Sync {
     /// The tagged items below `folder` as the tag index knows them (path, stored value). Blocking: worker threads
     /// only.
     fn tags_under(&self, folder: PathBuf) -> Vec<(PathBuf, String)>;
-
-    /// Whether filemar browses a file of this name as a folder (an archive).
-    fn is_archive_name(&self, name: &str) -> bool;
-
-    /// What kind of place `path` is (local, inside an archive, on a server, virtual).
-    fn place_kind(&self, path: &Path) -> PlaceKind;
-
-    /// `path` as a file on this computer; `None` on a server, inside an archive and in virtual places.
-    fn local_path(&self, path: &Path) -> Option<LocalPath>;
 
     /// Calls `f` with the icon cache (made on first use).
     fn icons(&self, cx: &mut App, f: &mut dyn FnMut(&mut (dyn ItemIcons + 'static), &mut App));

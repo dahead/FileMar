@@ -191,8 +191,8 @@ impl FpsHud {
         if n == 0 {
             pt.text(v2(r.center().x, y), Align::Center, t("fps.inventory_empty"), Size::Body, dim);
         }
-        for path in pack.inventory.iter().take(shown) {
-            let (line, _) = pt.name_line_in(&path.to_string_lossy(), Size::Body, text, r.width() - 24.0);
+        for file in pack.inventory.iter().take(shown) {
+            let (line, _) = pt.name_line_in(&file.to_string(), Size::Body, text, r.width() - 24.0);
             pt.line(&line, r.left() + 12.0, y, Size::Body);
             y += tf::LIST_ROW;
         }

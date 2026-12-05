@@ -16,7 +16,7 @@ use filemar_fs::compare::CompareMark;
 use filemar_fs::compare::CompareResult;
 use filemar_fs::listing::FileItem;
 use filemar_fs::listing::{DuplicateGroup, ItemIx, ItemVec};
-use filemar_fs::path::{LocalPath, Place};
+use filemar_fs::path::{ItemLocation, LocalPath, Place};
 use filemar_fs::search::SavedSearch;
 use filemar_i18n::t;
 use filemar_platform::{DiskSpace, TrashEntry};
@@ -192,6 +192,20 @@ impl<'a> ListInfo<'a> {
             Spot::InPlace => core.place()?.child(name)?,
         };
         Some(crate::archive::settle(place))
+    }
+
+    /// Where item `i` lies as the source of a file operation: a trash item and the items of tag and compare views at
+    /// their real paths, a search hit in its folder below the searched one, any other item in the shown place (a
+    /// drive of This PC and a share of a share list on this computer); `None` in a place whose items lie nowhere.
+    pub(super) fn item_location(&self, core: &ListCore, i: ItemIx) -> Option<ItemLocation> {
+        let name = core.listing().os_name(i);
+        let place = match self.spot(i) {
+            Spot::Trash(entry) => return Some(ItemLocation::Local(entry.real.clone())),
+            Spot::Real(path) => return Some(ItemLocation::Local(path.clone())),
+            Spot::Hit(r) => r.root().below(std::path::Path::new(r.folder_of(i)))?.child(name)?,
+            Spot::InPlace => core.place()?.child(name)?,
+        };
+        place.into_item_location()
     }
 
     /// The text of the "Folder" column for item `i`: the folder it lies in (where a trash item was deleted from),
@@ -428,8 +442,8 @@ impl ListFacts for ListInfo<'_> {
         ListInfo::display_name(self, core, item)
     }
 
-    fn item_path(&self, core: &ListCore, i: ItemIx) -> PathBuf {
-        ListInfo::item_path(self, core, i)
+    fn item_location(&self, core: &ListCore, i: ItemIx) -> Option<ItemLocation> {
+        ListInfo::item_location(self, core, i)
     }
 
     fn items_root<'c>(&'c self, core: &'c ListCore) -> Option<&'c Place> {

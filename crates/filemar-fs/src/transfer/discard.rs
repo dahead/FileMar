@@ -4,7 +4,8 @@
 //! on that drive, or more than it holds) nothing happens and the view says to use the classic view instead.
 
 use crate::control::Control;
-use std::path::{Path, PathBuf};
+use crate::path::LocalPath;
+use std::path::PathBuf;
 
 /// Above this many files or bytes, throwing away asks first.
 pub(crate) const ASK_FILES: u64 = 50;
@@ -61,10 +62,10 @@ impl TrashRoom {
 
 /// Counts the files (a link as one, folders by their contents) and bytes of `paths`; stops early once they are
 /// more than the limits and more than `room` takes, as nothing more changes the answer then.
-pub fn measure(paths: &[PathBuf], room: TrashRoom, control: &Control) -> Measured {
+pub fn measure(paths: &[LocalPath], room: TrashRoom, control: &Control) -> Measured {
     let mut m = Measured { complete: true, ..Default::default() };
     let enough = |m: &Measured| m.files > ASK_FILES && m.bytes > ASK_BYTES && !room.takes(m.bytes);
-    let mut stack: Vec<PathBuf> = paths.to_vec();
+    let mut stack: Vec<PathBuf> = paths.iter().map(|p| p.to_path_buf()).collect();
     while let Some(p) = stack.pop() {
         if control.is_cancelled() || enough(&m) {
             m.complete = false;
@@ -87,7 +88,7 @@ pub fn measure(paths: &[PathBuf], room: TrashRoom, control: &Control) -> Measure
 
 /// The least room the trash has for `paths` ([`TrashRoom::NoTrash`]: one of them cannot go to the trash at all),
 /// from `room_of` (the platform's answer for one path).
-pub fn room(paths: &[PathBuf], room_of: impl Fn(&Path) -> TrashRoom) -> TrashRoom {
+pub fn room(paths: &[LocalPath], room_of: impl Fn(&LocalPath) -> TrashRoom) -> TrashRoom {
     let mut least = TrashRoom::Unlimited;
     for p in paths {
         least = least.least(room_of(p));

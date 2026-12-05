@@ -63,11 +63,13 @@ impl Fps {
                 if let Some(place @ Place::Archive(_)) = vcx.item_place(item) {
                     return vcx.request(ListRequest::Navigate { place, reselect: None });
                 }
-                let path = vcx.item_path(item);
-                if vcx.core.place_is(Place::items_local) {
-                    vcx.emit(ViewEvent::Opened(vec![path.clone()]));
+                let Some(file) = vcx.item_location(item) else { return };
+                if vcx.core.place_is(Place::items_local)
+                    && let Some(path) = file.item_path()
+                {
+                    vcx.emit(ViewEvent::Opened(vec![path]));
                 }
-                vcx.request(ListRequest::OpenFiles(vec![path]));
+                vcx.request(ListRequest::OpenFiles(vec![file]));
                 self.screen.toast(vcx, tf!("fps.opening", vcx.display_name(item)));
             }
         }

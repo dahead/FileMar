@@ -10,6 +10,7 @@ use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::network::NetworkMonitor;
 use crate::sidebar::SideAction;
+use filemar_fs::path::ItemLocation;
 use filemar_fs::path::Place;
 
 impl NavPane {
@@ -53,7 +54,7 @@ impl NavPane {
             // Opened like a double click in a list (on a worker; errors in the status bar).
             SideAction::OpenFile(path) => {
                 if let Some(list) = wcx.read.active_list() {
-                    list.read(wcx.cx).open_files(vec![path.into_path_buf()]);
+                    list.read(wcx.cx).open_files(vec![ItemLocation::from(path)]);
                 }
             }
             SideAction::ShowInFolder(path) => {

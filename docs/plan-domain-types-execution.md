@@ -125,7 +125,7 @@ commit makes are named in its "What" column.
 | D7e3 **done** | place table, mount points, sidebar, shelf, drag and drop | A2, A4, SB7 (places), SH2, DR3, DR4 |
 | D7e4 **done** | process services and dialogs | SV7, SV8, SY3, DL1, DL2 (places), PV2 (places), DL13 (paths) |
 | D7f1 **done** | views navigate by `Place` (`Navigate`, `OpenInNewTab`, `Leaving`, `Found::Place`, `item_place`, `place_at`); fixes files inside an archive opening as folders | V3 (places) |
-| D7f2 | items at the view ports: item locations, drop targets, transfer and trash events, the host's path questions | V3 (items), V4 (place part) |
+| D7f2 **done** | items at the view ports: `item_location`, drop targets as `Place`, transfer, trash and open events typed, `ViewHost::place_kind`/`local_path`/`is_archive_name` gone | V3 (items), V4 (place part) |
 | D7f3 | **removal of the adapter and of everything D7a lists as removed**, `ItemAt::nowhere` | V12 (`ItemAt`) |
 
 After D7f: smoke run in the headless sway (navigation, address bar, tabs restored from a reference `session.json`,

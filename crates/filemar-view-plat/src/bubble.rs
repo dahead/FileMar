@@ -57,7 +57,7 @@ impl Stage<'_> {
         let mut behind = String::new();
         let (title, detail, hint, top) = if let Some(o) = self.course.at.and_then(|k| self.course.level.objects.get(k))
         {
-            let archive = vcx.host().is_archive_name(vcx.core.listing().name(o.item));
+            let archive = matches!(vcx.item_place(o.item), Some(filemar_fs::path::Place::Archive(_)));
             let hint = match self.pic(vcx, o.item) {
                 _ if o.count > 1 => tf!("plat.stack_hint", k(Action::Interact), k(Action::Tag), k(Action::PickUp)),
                 Pic::Critter(_) => tf!("plat.critter_hint", k(Action::Tag)),

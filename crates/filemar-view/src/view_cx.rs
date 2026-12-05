@@ -16,7 +16,7 @@ use filemar_core::view_sections::ViewSections;
 use filemar_fs::compare::CompareMark;
 use filemar_fs::listing::FileItem;
 use filemar_fs::listing::{DuplicateGroup, ItemIx, ItemVec};
-use filemar_fs::path::Place;
+use filemar_fs::path::{ItemLocation, ItemPath, LocalPath, Place};
 use filemar_fs::transfer::Measured;
 use filemar_fs::transfer::OpKind;
 use filemar_platform::DiskSpace;
@@ -26,7 +26,6 @@ use gpui::{Pixels, Point, Rgba};
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::ops::Deref;
-use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -40,7 +39,7 @@ pub enum ListRequest {
     GoUp,
     OpenSelected,
     /// Open these files with their default applications.
-    OpenFiles(Vec<PathBuf>),
+    OpenFiles(Vec<ItemLocation>),
     SetMode(ModeId),
     /// Change the views' sections of the list's look (a view changes its own through its `Section`).
     EditLook(Box<dyn FnOnce(&mut ViewSections)>),
@@ -74,11 +73,12 @@ pub enum ViewEvent {
     /// Open this place in a new tab.
     OpenInNewTab(Place),
     /// These files were opened (recent files).
-    Opened(Vec<PathBuf>),
-    /// Copy or move these files into `target`.
-    Transfer { kind: OpKind, paths: Vec<PathBuf>, read_only: bool, target: PathBuf },
+    Opened(Vec<ItemPath>),
+    /// Copy or move these items into `target` (`read_only`: some lie where nothing can be removed from, they are
+    /// only copied).
+    Transfer { kind: OpKind, sources: Vec<ItemLocation>, read_only: bool, target: Place },
     /// Move these files to the trash, first asking when `ask`.
-    Trash { paths: Vec<PathBuf>, ask: Option<Measured> },
+    Trash { paths: Vec<LocalPath>, ask: Option<Measured> },
     /// Alt was held for something in the view (the window's menu bar does not open on its release).
     AltUsed,
 }
@@ -161,30 +161,31 @@ impl<'a> ViewMut<'a> {
     }
 
     /// The drop target in a grid of rows (`row_at` finds the row under a window point, after the edge scroll): a
-    /// folder row under the pointer (marked as the drop row), else the shown folder; `None` outside the list and
+    /// folder row under the pointer (marked as the drop row), else the shown place; `None` outside the list and
     /// for a folder dropped onto itself.
     pub fn grid_drop_target(
         &mut self,
         p: V2,
-        dragged: &[PathBuf],
+        dragged: &[ItemPath],
         row_at: impl FnOnce(&ViewRead<'_>, V2) -> Option<usize>,
-    ) -> Option<PathBuf> {
+    ) -> Option<Place> {
         if !self.core.viewport().body().contains(p) {
             return None;
         }
         self.core.viewport_mut().drag_scroll(p);
         if let Some(row) = row_at(&self.read(), p) {
             let item = self.core.shown().view()[row];
-            if self.core.listing().item(item).is_dir() {
-                let path = self.item_path(item);
-                if dragged.contains(&path) {
+            if self.core.listing().item(item).is_dir()
+                && let Some(place) = self.item_place(item)
+            {
+                if crate::view_parts::into_itself(&place, dragged) {
                     return None;
                 }
                 self.core.viewport_mut().set_drop_row(Some(row));
-                return Some(path);
+                return Some(place);
             }
         }
-        Some(self.core.folder().to_path_buf())
+        self.core.place().cloned()
     }
 }
 
@@ -210,9 +211,10 @@ impl<'a, C: Deref<Target = ListCore>> ViewCx<'a, C> {
         self.facts.display_name(&self.core, item)
     }
 
-    /// Full path of item `i`: search hits lie in subfolders.
-    pub fn item_path(&self, i: ItemIx) -> PathBuf {
-        self.facts.item_path(&self.core, i)
+    /// Where item `i` lies as the source of a file operation: on this computer, on a server or inside an archive;
+    /// `None` in a place whose items lie nowhere.
+    pub fn item_location(&self, i: ItemIx) -> Option<ItemLocation> {
+        self.facts.item_location(&self.core, i)
     }
 
     /// The place of a folder a view's own model names by its path: the place the items lie at or below (the shown

@@ -3,6 +3,7 @@
 use super::act::Act;
 use super::{Overlay, Plat};
 use filemar_core::settings::ModeId;
+use filemar_fs::path::ItemPath;
 use filemar_fs::path::Place;
 use filemar_ui_base::geom::V2;
 use filemar_view::item_targets::{ItemOp, OpUse, Targets};
@@ -16,7 +17,6 @@ use filemar_view::view_roles::{
 };
 use gpui::App;
 use gpui::{Bounds, Hitbox, KeyDownEvent, Keystroke, Pixels, Point, Window};
-use std::path::PathBuf;
 
 impl ViewPaint for Plat {
     /// Follows the list and moves the character, so a door taken has led to its folder when the frame is painted.
@@ -51,11 +51,8 @@ impl ViewKeys for Plat {
 
 impl ViewDrop for Plat {
     /// The whole level takes drops into its folder.
-    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, _: &[PathBuf], _: &mut App) -> DragOver {
-        DragOver {
-            target: vcx.core.viewport().body().contains(p).then(|| vcx.core.folder().to_path_buf()),
-            changed: false,
-        }
+    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, _: &[ItemPath], _: &mut App) -> DragOver {
+        filemar_view::view_parts::drop_into_shown(vcx, p)
     }
 }
 

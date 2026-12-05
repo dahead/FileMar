@@ -61,18 +61,18 @@ impl Root {
             ListEvent::Opened(files) => {
                 SessionStore::change(cx, |s| {
                     let case = filemar_platform::current().path_case();
-                    for file in files.iter().filter_map(|f| crate::archive::item_path(f)) {
-                        s.recent_files.visit(file, case);
+                    for file in files {
+                        s.recent_files.visit(file.clone(), case);
                     }
                 });
             }
             ListEvent::Undo(entry) => {
                 self.with_part(file_ops::at, window, cx, |t, wcx| t.record_undo(entry.clone(), wcx))
             }
-            ListEvent::Transfer { kind, paths, read_only, target } => {
-                let (kind, paths, read_only, target) = (*kind, paths.clone(), *read_only, target.clone());
+            ListEvent::Transfer { kind, sources, read_only, target } => {
+                let (kind, sources, read_only, target) = (*kind, sources.clone(), *read_only, target.clone());
                 self.with_part(file_ops::at, window, cx, |t, wcx| {
-                    t.transfer_paths_to(kind, paths, read_only, target, wcx)
+                    t.transfer_items_to(kind, sources, read_only, target, wcx)
                 });
             }
             ListEvent::Trash { paths, ask } => {

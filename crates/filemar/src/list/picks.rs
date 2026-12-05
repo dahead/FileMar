@@ -3,9 +3,9 @@
 
 use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
+use filemar_fs::path::ItemLocation;
 use filemar_view::item_targets::{TargetSource, Targets};
 use gpui::Context;
-use std::path::PathBuf;
 
 impl FileList {
     /// Opens the view's targets: one folder in the list, files with their default applications (many only after
@@ -23,14 +23,19 @@ impl FileList {
         {
             return self.navigate_path(views, &one.path, cx);
         }
-        let files: Vec<PathBuf> = targets.items.into_iter().filter(|t| !t.is_folder()).map(|t| t.path).collect();
+        let files: Vec<ItemLocation> = targets
+            .items
+            .iter()
+            .filter(|t| !t.is_folder())
+            .filter_map(|t| crate::archive::item_location(&t.path))
+            .collect();
         if files.is_empty() {
             return;
         }
         if files.len() > super::actions::MAX_OPEN_AT_ONCE && !confirmed {
             return cx.emit(ListEvent::ConfirmOpen(files.len()));
         }
-        cx.emit(ListEvent::Opened(files.clone()));
+        cx.emit(ListEvent::Opened(files.iter().filter_map(ItemLocation::item_path).collect()));
         self.open_files(files);
     }
 

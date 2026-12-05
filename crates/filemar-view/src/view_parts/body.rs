@@ -13,5 +13,6 @@ pub fn body_origin(vcx: &ViewRead<'_>) -> (f32, f32) {
 /// [`ListView::drag_over`](crate::view_roles::ListView::drag_over) of a view without its own drop targets: a drop
 /// inside the body goes to the shown folder.
 pub fn drop_into_shown(vcx: &ViewMut<'_>, p: V2) -> DragOver {
-    DragOver { target: vcx.core.viewport().body().contains(p).then(|| vcx.core.folder().to_path_buf()), changed: false }
+    let target = vcx.core.place().filter(|_| vcx.core.viewport().body().contains(p)).cloned();
+    DragOver { target, changed: false }
 }
