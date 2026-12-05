@@ -12,7 +12,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::glyphs::{self, Glyph};
 use crate::tabs::TabId;
-use crate::tabs::group_name::GroupName;
+use crate::tabs::group_name::GroupNameDialog;
 use crate::widgets::Tooltip;
 use crate::window_list;
 use filemar_core::session::GroupId;
@@ -29,7 +29,10 @@ use gpui::{
 
 /// A small dialog of the tab bar over the window.
 pub(super) enum Overlay {
-    GroupName(Entity<GroupName>, #[expect(dead_code, reason = "held to keep the subscription alive")] Subscription),
+    GroupName(
+        Entity<GroupNameDialog>,
+        #[expect(dead_code, reason = "held to keep the subscription alive")] Subscription,
+    ),
     /// "Close 5 tabs?" (and the group closed with them)
     ConfirmClose(Vec<TabId>, Option<GroupId>),
 }
@@ -49,8 +52,8 @@ pub(super) struct Frame {
     title_move: bool,
     /// The caption button under the pointer (the close glyph turns white on red).
     caption_hover: Option<Caption>,
-    /// The OS window title last set.
-    title: String,
+    /// The name the OS window title last showed (the title is "{name} – filemar"); `None` before it was set.
+    shown_name: Option<String>,
     /// The window under a detached tab drag, which shows a gap for the tabs.
     hover_target: Option<WindowHandle<Root>>,
     /// The border color last given to the system (Windows 11 draws the border; `None` = nothing sent yet).
@@ -68,7 +71,7 @@ impl Frame {
             overlay_focus: cx.focus_handle(),
             title_move: false,
             caption_hover: None,
-            title: String::new(),
+            shown_name: None,
             hover_target: None,
             border_sent: None,
             font: font.map(SharedString::from),
@@ -108,13 +111,10 @@ impl Frame {
         if self.tab_only && !window.is_fullscreen() {
             self.tab_only = false;
         }
-        // Compared in place: this runs for every frame of the window.
-        let shown = self.title.strip_suffix(filemar_core::APP_NAME).and_then(|t| t.strip_suffix(" – "));
-        let title_changed = shown != Some(name);
+        let title_changed = self.shown_name.as_deref() != Some(name);
         if title_changed {
-            let title = format!("{name} – {}", filemar_core::APP_NAME);
-            window.set_window_title(&title);
-            self.title = title;
+            window.set_window_title(&format!("{name} – {}", filemar_core::APP_NAME));
+            self.shown_name = Some(name.to_owned());
         }
         title_changed
     }
@@ -283,7 +283,7 @@ impl Frame {
         let color = if settings.list.folder_colors.is_empty() {
             None
         } else {
-            settings.list.folder_colors.inherited(wcx.read.tabs().strip().active_tab().path())
+            settings.list.folder_colors.inherited(&wcx.read.tabs().strip().active_tab().place().to_path())
         };
         if filemar_platform::current().capabilities().system_border {
             let wanted = if wcx.window.is_fullscreen() { None } else { color.map(|c| [c.0, c.1, c.2]) };

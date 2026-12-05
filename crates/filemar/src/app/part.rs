@@ -112,7 +112,7 @@ impl<'a> WinRead<'a> {
     pub(super) fn other_half_folder(&self) -> Option<PathBuf> {
         let tabs = self.tabs?;
         let other = tabs.other_half()?;
-        tabs.strip().tabs()[other].drop_folder()
+        tabs.strip().tabs()[other].drop_folder().map(filemar_fs::path::Place::to_path)
     }
 
     /// The items an item command acts on: the pane's row while the command runs from the pane, else the active

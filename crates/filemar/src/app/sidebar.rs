@@ -55,7 +55,7 @@ impl NavPane {
         }
         let case = filemar_platform::current().path_case();
         self.read_tree_folders(wcx.window, wcx.cx);
-        let current = wcx.read.tabs().strip().active_tab().path().to_path_buf();
+        let current = wcx.read.tabs().strip().active_tab().place().to_path();
         let focused = self.sidebar_focus().is_focused(wcx.window);
         let zoom = SettingsStore::read(wcx.cx).layout.sidebar_zoom.get();
         let root = wcx.cx.weak_entity();

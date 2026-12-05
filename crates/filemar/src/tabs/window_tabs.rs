@@ -17,7 +17,7 @@ use super::tab::{PinState, Tab, TabId};
 use crate::window_list::TabBundle;
 use filemar_core::session::GroupId;
 use filemar_core::session::{SplitRatio, TabGroup};
-use std::path::PathBuf;
+use filemar_fs::path::Place;
 
 pub(crate) struct Tabs {
     strip: TabStrip,
@@ -121,9 +121,9 @@ impl Tabs {
         std::mem::take(&mut self.changed) | strip
     }
 
-    /// Opens a tab for `path` (`TabStrip::open`); returns its index.
-    pub(crate) fn open(&mut self, path: PathBuf, at: Option<usize>, group: Option<GroupId>, activate: bool) -> usize {
-        self.strip.open(path, at, group, activate, &self.splits)
+    /// Opens a tab for `place` (`TabStrip::open`); returns its index.
+    pub(crate) fn open(&mut self, place: Place, at: Option<usize>, group: Option<GroupId>, activate: bool) -> usize {
+        self.strip.open(place, at, group, activate, &self.splits)
     }
 
     /// Closes tab `index` and remembers it for "Reopen closed tab"; returns false if it was the last tab (the window
@@ -153,7 +153,7 @@ impl Tabs {
     /// Reopens the most recently closed tab where it was, in its group (recreated if it is gone).
     pub(crate) fn reopen_closed(&mut self) {
         let Some(closed) = self.closed.reopen() else { return };
-        let tab = records::tab_from_state(closed.state);
+        let Some(tab) = records::tab_from_state(closed.state) else { return };
         self.strip.reopen(tab, closed.index, closed.group.map(Group::from), &self.splits);
     }
 
@@ -163,9 +163,9 @@ impl Tabs {
         self.splits.prune(self.strip.tabs());
     }
 
-    /// Splits tab `index`: a new tab for `path` opens right of it as the other half (focused); a pinned tab is
+    /// Splits tab `index`: a new tab for `place` opens right of it as the other half (focused); a pinned tab is
     /// unpinned first. Returns the new tab's index (`None`: already split).
-    pub(crate) fn split(&mut self, index: usize, path: PathBuf) -> Option<usize> {
+    pub(crate) fn split(&mut self, index: usize, place: Place) -> Option<usize> {
         let id = self.strip.tabs().get(index)?.id();
         if self.splits.partner(self.strip.tabs(), index).is_some() {
             return None;
@@ -173,7 +173,7 @@ impl Tabs {
         self.strip.set_pin(index, PinState::Unpinned, &self.splits);
         let left = self.strip.position_of(id)?;
         let group = self.strip.tabs()[left].group().cloned();
-        let new = self.strip.open(path, Some(left + 1), group, false, &self.splits);
+        let new = self.strip.open(place, Some(left + 1), group, false, &self.splits);
         let new_id = self.strip.tabs()[new].id();
         self.splits.link(id, new_id, SplitRatio::default());
         self.strip.normalize(&self.splits);
@@ -315,14 +315,15 @@ impl Tabs {
         for group in bundle.groups {
             let mut group = Group::from(group);
             // A group without tabs keeps its place among the inserted tabs.
-            group.at = group.at.min(bundle.tabs.len()) + at;
+            let inserted = group.slot.map_or(bundle.tabs.len(), |s| s.at.min(bundle.tabs.len()));
+            group.slot = Some(super::group::GroupSlot { at: inserted + at, after: None });
             self.strip.groups_mut().add(group);
         }
-        let (tabs, splits, active) = records::tabs_from_states(bundle.tabs, &bundle.here, bundle.active);
-        let shown = tabs.get(active).map(Tab::id);
-        let ids = tabs.iter().map(Tab::id).collect();
-        self.splits.extend(splits);
-        self.strip.insert(at, tabs, shown, &self.splits);
+        let restored = records::tabs_from_states(bundle.tabs, &bundle.here, bundle.active);
+        let shown = restored.tabs.get(restored.active).map(Tab::id);
+        let ids = restored.tabs.iter().map(Tab::id).collect();
+        self.splits.extend(restored.splits);
+        self.strip.insert(at, restored.tabs, shown, &self.splits);
         ids
     }
 }

@@ -6,7 +6,6 @@ use crate::windows;
 use filemar_core::launch::{self, Target};
 use filemar_core::session::WindowId;
 use gpui::{App, WindowHandle};
-use std::path::PathBuf;
 
 /// Command line of a later instance (already resolved there, see [`filemar_core::launch`]).
 pub(super) fn on_args(args: Vec<String>, cx: &mut App) {
@@ -19,7 +18,7 @@ pub(super) fn on_args(args: Vec<String>, cx: &mut App) {
 /// waiting in the tray come back first.
 pub(super) fn on_launch(target: Target, new_window: bool, cx: &mut App) {
     let (folder, select) = match target {
-        Target::Folder { folder, select } => (folder.to_path(), select),
+        Target::Folder { folder, select } => (folder, select),
         Target::File(path) => {
             let platform = filemar_platform::current();
             filemar_ui_base::worker::spawn("open-file", move || {
@@ -40,7 +39,7 @@ pub(super) fn on_launch(target: Target, new_window: bool, cx: &mut App) {
     let existing = recent_id.as_ref().filter(|_| !new_window).and_then(|id| Windows::get(cx).handle_of(id));
     let existing = existing.and_then(windows::root);
     let handle: Option<WindowHandle<crate::app::Root>> = existing.or_else(|| {
-        let bundle = TabBundle::single(&folder);
+        let bundle = TabBundle::single(folder.clone());
         let windows = Windows::get(cx);
         let near = recent_id.as_ref().and_then(|id| windows.list.iter().find(|w| &w.id == id));
         let session = windows::open::near_session(bundle, near.map(|w| w.bounds), None, windows.positions_known);
@@ -62,5 +61,5 @@ fn recent(cx: &App) -> Option<WindowId> {
 }
 
 pub(super) fn home_bundle() -> TabBundle {
-    TabBundle::single(&std::env::home_dir().unwrap_or_else(|| PathBuf::from("/")))
+    TabBundle::single(filemar_fs::path::Place::home_or_this_pc())
 }

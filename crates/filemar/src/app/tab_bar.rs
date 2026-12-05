@@ -20,8 +20,10 @@ use crate::tabs::{list_menu, paint};
 use crate::widgets::Tooltip;
 use crate::widgets::menu::MenuEntry;
 use crate::window_list::Windows;
+use filemar_fs::path::Place;
 use filemar_ui_base::anim;
 use filemar_ui_base::color::RgbExt as _;
+use filemar_ui_base::place_label::PlaceLabel as _;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, Context, DragMoveEvent, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
@@ -277,7 +279,7 @@ fn tab_element(
 ) -> AnyElement {
     let (height, p) = (look.height, look.p);
     let folder = paint::folder_color(&tabs.strip().tabs()[i], SettingsStore::read(cx));
-    let path = tabs.strip().tabs()[i].path().to_path_buf();
+    let path = tabs.strip().tabs()[i].place().to_path();
     let icon = match tabs.strip().tabs()[i].glyph().is_some() {
         true => None,
         false => super::sidebar::cached_path_icon(&path, folder, m::ICON_SMALL, window, cx).1,
@@ -373,7 +375,8 @@ fn tab_element(
         el = el.tooltip(move |window, cx| {
             let path = root.upgrade().and_then(|root| {
                 let tab = root.read(cx).workspace.tabs.strip().tabs().iter().find(|t| t.id() == id)?;
-                Some(tab.path().to_string_lossy().into_owned())
+                let saved = &SettingsStore::read(cx).search.saved_searches;
+                Some(tab.place().address(saved).into_owned())
             });
             Tooltip::text(path.unwrap_or_default())(window, cx)
         });
@@ -392,7 +395,7 @@ fn tab_element(
                 root.with_part(workspace::at, window, cx, |w, wcx| spring_over(w, id, inside, wcx));
             },
         ));
-    let folder = tab.drop_folder();
+    let folder = tab.drop_folder().map(Place::to_path);
     crate::drop::target(el, folder, filemar_ui_base::theme::mix(p.window, p.accent, 0.25)).into_any_element()
 }
 
@@ -410,7 +413,7 @@ fn chip_element(
     let dragging = tabs.bar().drag().is_some();
     let key = item.key;
     let hovered = !dragging && tabs.bar().hovered() == Some(key);
-    let name = group_label(&group.name);
+    let name = group_label(group.name.as_ref());
     let tip = filemar_i18n::tn!("tabs.group_tab_count", count, name, count);
     let width = item.w
         + if group.collapsed {

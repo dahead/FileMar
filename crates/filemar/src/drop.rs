@@ -539,7 +539,7 @@ impl Render for DragBadge {
 
 /// Text for the drag badge: "Move to Documents" / "Copy to Documents".
 pub(crate) fn effect_label(effect: DropEffect, folder: &Path) -> Option<String> {
-    let name = folder.file_name().map_or_else(|| folder.to_string_lossy(), |n| n.to_string_lossy());
+    let name = filemar_ui_base::format::path_title(folder);
     match effect {
         DropEffect::Copy => Some(filemar_i18n::tf!("ops.copy_to_x", name)),
         DropEffect::Move => Some(filemar_i18n::tf!("ops.move_to_x", name)),

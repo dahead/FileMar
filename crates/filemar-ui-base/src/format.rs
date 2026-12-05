@@ -5,8 +5,6 @@
 
 use filemar_core::settings::Settings;
 use filemar_fs::listing::{Attr, DateFormat, FileItem};
-use filemar_fs::path::Place;
-use filemar_fs::search::SavedSearch;
 use filemar_fs::time::Timestamp;
 use filemar_i18n::{Language, language, t};
 use std::borrow::Cow;
@@ -173,36 +171,11 @@ pub fn elide_middle(name: &str, max_width: f32, mut width: impl FnMut(char) -> f
     Some(out)
 }
 
-/// Display name of a place (tab and window titles, favorites, history): a folder by its last name, a root (`/`,
-/// `C:\`) by its whole path, the root of an archive by the archive's file name, a server's root by its host, a
-/// share list by its server, a virtual place by its name (a saved search's from `saved`).
-pub fn place_title<'a>(place: &'a Place, saved: &[SavedSearch]) -> Cow<'a, str> {
-    match place {
-        Place::Folder(path) => path_title(path),
-        Place::Archive(at) => at.inner.name().map_or_else(|| path_title(&at.file), Cow::Borrowed),
-        Place::Remote(at) => Cow::Borrowed(at.name()),
-        Place::Shares(server) => Cow::Borrowed(server.as_str()),
-        Place::ThisPc => Cow::Borrowed(filemar_i18n::t("common.this_pc")),
-        Place::Trash => Cow::Borrowed(filemar_i18n::t(filemar_platform::current().capabilities().trash_name)),
-        Place::Jobs => Cow::Borrowed(filemar_i18n::t("jobs.title")),
-        Place::Tag(tag) => Cow::Owned(tag.to_string()),
-        Place::SavedSearch(id) => Cow::Owned(saved_search_name(*id, saved)),
-        Place::Compare(id) => Cow::Owned(filemar_i18n::tf!("compare.tab_title", id)),
-    }
-}
-
-/// The last name of `path`, the whole path for a root.
+/// The last name of `path`, the whole path for a root: the caption of an item or folder known only by its path
+/// (a place has [`crate::place_label::PlaceLabel::label`]).
 pub fn path_title(path: &Path) -> Cow<'_, str> {
     match path.file_name() {
         Some(name) => name.to_string_lossy(),
         None => path.to_string_lossy(),
-    }
-}
-
-/// The name of the saved search `id` among `saved`; a search that is gone by the default name of a new one.
-pub fn saved_search_name(id: filemar_fs::search::SavedSearchId, saved: &[SavedSearch]) -> String {
-    match filemar_fs::search::saved_by_id(saved, id) {
-        Some(search) => search.name.clone(),
-        None => filemar_i18n::t("saved_search.default_name").to_owned(),
     }
 }

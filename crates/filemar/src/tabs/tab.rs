@@ -9,10 +9,10 @@ use crate::terminal::tab::TabTerminals;
 use filemar_core::navigation::History;
 use filemar_core::session::GroupId;
 use filemar_core::session::TabState;
-use filemar_fs::path::{PlaceKind, PlaceText};
+use filemar_fs::path::Place;
+use filemar_ui_base::place_label::PlaceLabel as _;
 use gpui::App;
 use std::borrow::Cow;
-use std::path::{Path, PathBuf};
 
 /// Whether a tab is pinned: first in the bar, icon only, never in a group.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,8 +73,8 @@ impl TabScope<'_> {
 
 pub(crate) struct Tab {
     id: TabId,
-    /// The shown place, set only through [`Self::set_path`], so the path and its kind stay in step.
-    place: PlaceText,
+    /// The shown place.
+    place: Place,
     history: History,
     group: Option<GroupId>,
     pin: PinState,
@@ -90,13 +90,13 @@ pub(crate) struct Tab {
 }
 
 impl Tab {
-    pub(crate) fn new(path: PathBuf) -> Self {
-        Self::restored(path, History::default(), None, PinState::Unpinned, TabState::default())
+    pub(crate) fn new(place: Place) -> Self {
+        Self::restored(place, History::default(), None, PinState::Unpinned, TabState::default())
     }
 
     /// A tab from saved parts (a new id; its folder is read when it is first shown).
     pub(super) fn restored(
-        path: PathBuf,
+        place: Place,
         history: History,
         group: Option<GroupId>,
         pin: PinState,
@@ -104,7 +104,7 @@ impl Tab {
     ) -> Self {
         Self {
             id: TabId::new(),
-            place: crate::archive::place(path),
+            place,
             history,
             group,
             pin,
@@ -119,19 +119,14 @@ impl Tab {
         self.id
     }
 
-    /// The shown folder's path.
-    pub(crate) fn path(&self) -> &Path {
-        self.place.path()
-    }
-
-    /// The shown folder with its kind.
-    pub(crate) fn place(&self) -> &PlaceText {
+    /// The shown place.
+    pub(crate) fn place(&self) -> &Place {
         &self.place
     }
 
-    /// Shows `path` from now on (its kind is parsed here).
-    pub(crate) fn set_path(&mut self, path: PathBuf) {
-        self.place = crate::archive::place(path);
+    /// Shows `place` from now on.
+    pub(crate) fn set_place(&mut self, place: Place) {
+        self.place = place;
     }
 
     pub(crate) fn history(&self) -> &History {
@@ -205,7 +200,7 @@ impl Tab {
     pub(crate) fn title(&self, cx: &App) -> Cow<'_, str> {
         match self.terms.active_session() {
             Some(session) if self.terms.shell_tab() => Cow::Owned(session.read(cx).shell().title()),
-            _ if self.shows_full_path(cx) => self.path().to_string_lossy(),
+            _ if self.shows_full_path(cx) => self.place.address(&[]),
             _ => self.folder_title(cx),
         }
     }
@@ -214,7 +209,7 @@ impl Tab {
     pub(crate) fn shows_full_path(&self, cx: &App) -> bool {
         !self.terms.shell_tab()
             && SettingsStore::try_read(cx).is_some_and(|s| s.windows.tab_title_full_path)
-            && !self.place.kind().is_virtual()
+            && !self.place.is_virtual()
     }
 
     /// The title next to the full path (command palette): [`Self::title`] but the folder name where
@@ -226,28 +221,24 @@ impl Tab {
     /// The folder's display name (the title of a folder tab), without the shell's title.
     pub(crate) fn folder_title(&self, cx: &App) -> Cow<'_, str> {
         let saved = SettingsStore::try_read(cx).map_or(&[][..], |s| &s.search.saved_searches);
-        match self.place.place() {
-            Some(place) => filemar_ui_base::format::place_title(place, saved),
-            // A text that names no place, by its own last name.
-            None => filemar_ui_base::format::path_title(self.path()),
-        }
+        self.place.label(saved)
     }
 
     /// Shows the jobs view instead of a folder.
     pub(crate) fn is_jobs(&self) -> bool {
-        !self.terms.shell_tab() && self.place.kind().is_jobs()
+        !self.terms.shell_tab() && self.place == Place::Jobs
     }
 
     /// The line icon the tab shows instead of a folder icon (the jobs view, a saved search, a compare result).
     pub(crate) fn glyph(&self) -> Option<crate::ops::look::Icon> {
-        if self.terms.shell_tab() {
-            None
-        } else if self.is_jobs() {
-            Some(crate::ops::look::Icon::Jobs)
-        } else if self.place.kind() == PlaceKind::Search {
-            Some(crate::ops::look::Icon::Search)
-        } else {
-            self.place.kind().compare_job().map(|_| crate::ops::look::Icon::Compare)
+        if self.terms.shell_tab() { None } else { crate::ops::look::Icon::of_place(&self.place) }
+    }
+
+    /// The comparison whose result the tab shows.
+    pub(crate) fn compare_job(&self) -> Option<filemar_fs::transfer::JobId> {
+        match self.place {
+            Place::Compare(id) => Some(id),
+            _ => None,
         }
     }
 
@@ -256,10 +247,10 @@ impl Tab {
         !self.terms.shell_tab() && !self.is_jobs()
     }
 
-    /// The folder files can be dropped, copied or moved into (`None`: a shell tab, the jobs view, or a folder that
-    /// cannot take items, [`crate::archive::takes_items`]).
-    pub(crate) fn drop_folder(&self) -> Option<PathBuf> {
-        (self.shows_folder() && crate::archive::takes_items(self.path())).then(|| self.path().to_path_buf())
+    /// The folder files can be dropped, copied or moved into (`None`: a shell tab, the jobs view, or a place that
+    /// cannot take items).
+    pub(crate) fn drop_folder(&self) -> Option<&Place> {
+        (self.shows_folder() && self.place.takes_items()).then_some(&self.place)
     }
 
     pub(crate) fn is_loading(&self, cx: &App) -> bool {

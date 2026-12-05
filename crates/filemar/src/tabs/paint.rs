@@ -41,7 +41,7 @@ pub(crate) fn folder_color(tab: &Tab, settings: &Settings) -> Option<Rgb> {
     if settings.list.folder_colors.is_empty() {
         return None;
     }
-    settings.list.folder_colors.inherited(tab.path())
+    settings.list.folder_colors.inherited(&tab.place().to_path())
 }
 
 fn with_alpha(c: Rgba, a: f32) -> Rgba {
@@ -160,11 +160,11 @@ pub(crate) fn pair_handle(w: f32, h: f32, focused: Option<Half>, hovered: bool, 
 
 /// The label of a group chip: the name, the member count while collapsed, nothing for an unnamed open group.
 pub(crate) fn chip_label(group: &Group, count: usize) -> String {
-    match (group.name.is_empty(), group.collapsed) {
-        (true, false) => String::new(),
-        (true, true) => count.to_string(),
-        (false, false) => group.name.clone(),
-        (false, true) => format!("{}  {count}", group.name),
+    match (&group.name, group.collapsed) {
+        (None, false) => String::new(),
+        (None, true) => count.to_string(),
+        (Some(name), false) => name.to_string(),
+        (Some(name), true) => format!("{name}  {count}"),
     }
 }
 

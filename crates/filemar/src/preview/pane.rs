@@ -89,10 +89,7 @@ impl Render for PreviewPane {
         self.preview.set_zoom(zoom);
         // Images zoom themselves (Ctrl+wheel over the image); a system preview draws itself.
         let zoomable = self.preview.zoomable();
-        let name = self
-            .preview
-            .target()
-            .map(|path| path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy()).into_owned());
+        let name = self.preview.target().map(|path| filemar_ui_base::format::path_title(path).into_owned());
         let caption = self.preview.caption();
         let body = self.preview.body(t("preview.select_file_preview"), p, window, cx);
         if let Some(native) = self.native.as_mut() {

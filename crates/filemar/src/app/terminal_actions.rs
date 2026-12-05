@@ -17,7 +17,7 @@ use crate::terminal::{TermEvent, TermSession, input};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::launch::ShellId;
 use filemar_core::settings::TerminalPlacement;
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::{LocalPath, Place};
 use filemar_i18n::t;
 use filemar_platform::{LaunchRequest, RunAs};
 use filemar_ui_base::keys::{Key, KeyboardShortcut, Modifiers};
@@ -109,7 +109,7 @@ impl<'a> Shells<'a> {
         if let Some(s) = tab.terms().active_session().cloned() {
             s.update(cx, |s, _| s.shell_mut().follow(&path));
         }
-        tab.set_path(path.into_path_buf());
+        tab.set_place(Place::Folder(path));
         self.tabs.mark_changed();
         true
     }
@@ -161,7 +161,7 @@ impl<'a> Shells<'a> {
     /// A new shell tab right of the active tab (in its group; behind its split view and the pinned tabs), showing
     /// `session`.
     fn insert_shell_tab(&mut self, session: Entity<TermSession>, wcx: &mut WinCx<'_, '_>) {
-        let dir = session.read(wcx.cx).shell().folder().into_path_buf();
+        let dir = Place::Folder(session.read(wcx.cx).shell().folder());
         let group = self.tabs.strip().active_tab().group().cloned();
         let at = self.tabs.open(dir, Some(self.tabs.strip().active() + 1), group, false);
         let terms = self.tabs.strip_mut().tab_mut(at).terms_mut();
@@ -360,12 +360,12 @@ impl<'a> Shells<'a> {
 
     /// The folder tab a shell from a shell tab moves to: the one showing `folder`, else the nearest folder tab to the
     /// left (then right) of the active tab, else a new folder tab for `folder` next to it.
-    fn folder_tab_for(&mut self, folder: &std::path::Path) -> usize {
+    fn folder_tab_for(&mut self, folder: &LocalPath) -> usize {
         let case = filemar_platform::current().path_case();
-        let key = case.path_key(folder);
         let tabs = self.tabs.strip().tabs();
         let is_folder_tab = |i: usize| !tabs[i].terms().shell_tab();
-        if let Some(i) = (0..tabs.len()).find(|&i| is_folder_tab(i) && case.path_key(tabs[i].path()) == key) {
+        let shows = |i: usize| tabs[i].place().local_folder().is_some_and(|f| f.same(folder, case));
+        if let Some(i) = (0..tabs.len()).find(|&i| is_folder_tab(i) && shows(i)) {
             return i;
         }
         let active = self.tabs.strip().active();
@@ -373,7 +373,7 @@ impl<'a> Shells<'a> {
         if let Some(i) = left.or_else(|| (active + 1..tabs.len()).find(|&i| is_folder_tab(i))) {
             return i;
         }
-        self.tabs.open(folder.to_path_buf(), Some(active + 1), None, false)
+        self.tabs.open(Place::Folder(folder.clone()), Some(active + 1), None, false)
     }
 
     /// Shell tabs whose last shell is gone close (the window's last tab becomes a folder tab instead).

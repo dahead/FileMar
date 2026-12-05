@@ -16,6 +16,7 @@ use crate::widgets::{InputEvent, TextInput};
 use filemar_core::navigation::HistoryDirection;
 use filemar_fs::path::Place;
 use filemar_i18n::t;
+use filemar_ui_base::place_label::PlaceLabel as _;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, AppContext as _, Context, Pixels, Point, Window};
 
@@ -40,8 +41,7 @@ impl Navigator {
         if wcx.read.tab_only() {
             return;
         }
-        let place = wcx.read.tabs().strip().active_tab().place();
-        let path = crate::nav::address_text(place, true, &[]).into_owned();
+        let path = wcx.read.tabs().strip().active_tab().place().typed_text().into_owned();
         let window = &mut *wcx.window;
         let input = wcx.cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder(t("nav.type_path_e_g"));
@@ -90,10 +90,11 @@ impl Navigator {
     /// a new tab.
     pub(super) fn recent_menu(at: Point<Pixels>, wcx: &mut WinCx<'_, '_>) {
         let case = filemar_platform::current().path_case();
-        let current = wcx.read.tabs().strip().active_tab().place().place().cloned();
+        let current = wcx.read.tabs().strip().active_tab().place();
         let recent: Vec<Place> =
-            SessionStore::read(wcx.cx).recent_folders.menu(current.as_ref(), MENU_FOLDERS, case).cloned().collect();
+            SessionStore::read(wcx.cx).recent_folders.menu(Some(current), MENU_FOLDERS, case).cloned().collect();
         let weak = wcx.cx.weak_entity();
+        let saved = &crate::app_state::settings_store::SettingsStore::read(wcx.cx).search.saved_searches;
         let mut entries = vec![MenuEntry::note(t("common.recent_folders"))];
         if recent.is_empty() {
             entries.push(MenuEntry::note(t("nav.no_other_folders_visited")));
@@ -101,9 +102,10 @@ impl Navigator {
         entries.push(MenuEntry::Separator);
         for place in recent {
             let (go, new_tab) = (weak.clone(), weak.clone());
-            let (a, b) = (place.to_path(), place.to_path());
+            let label = place.address(saved).into_owned();
+            let (a, b) = (place.clone(), place);
             entries.push(
-                MenuEntry::item(place.to_string(), move |window, cx| {
+                MenuEntry::item(label, move |window, cx| {
                     let _ = go.update(cx, |root, cx| Self::act(root, NavAction::Go(a.clone()), window, cx));
                 })
                 .on_middle(move |window, cx| {
@@ -132,8 +134,8 @@ impl Navigator {
                     list.update(wcx.cx, |l, cx| l.refresh(cx));
                 }
             }
-            NavAction::Go(path) => wcx.later(workspace::at, move |w, wcx| w.go(path, wcx)),
-            NavAction::GoNewTab(path) => wcx.later(workspace::at, move |w, wcx| w.open_in_new_tab(path, wcx)),
+            NavAction::Go(place) => wcx.later(workspace::at, move |w, wcx| w.go(place, wcx)),
+            NavAction::GoNewTab(place) => wcx.later(workspace::at, move |w, wcx| w.open_in_new_tab(place, wcx)),
         }
         wcx.request(WindowRequest::FocusList);
         wcx.request(WindowRequest::Notify);
@@ -161,12 +163,12 @@ impl Navigator {
             .enumerate()
             .map(|(k, place)| {
                 let weak = weak.clone();
-                let label = filemar_ui_base::format::place_title(place, saved).into_owned();
+                let label = place.label(saved).into_owned();
                 MenuEntry::item(label, move |window, cx| {
                     let _ =
                         weak.update(cx, |root, cx| Self::act(root, NavAction::History(direction, k + 1), window, cx));
                 })
-                .shortcut(Some(place.to_string()))
+                .shortcut(Some(place.address(saved).into_owned()))
             })
             .collect();
         if entries.is_empty() {

@@ -21,7 +21,7 @@ impl RowFacts for ListInfo<'_> {
         }
         let Some(r) = self.finding.results() else { return };
         let root = r.root().path();
-        out.push_str(&root.file_name().map_or_else(|| root.to_string_lossy(), |n| n.to_string_lossy()));
+        out.push_str(&filemar_ui_base::format::path_title(root));
         let dir = r.folder_of(i);
         if !dir.is_empty() {
             out.push(std::path::MAIN_SEPARATOR);

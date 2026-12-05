@@ -171,6 +171,24 @@ pub(crate) enum Icon {
 }
 
 impl Icon {
+    /// The line icon a place shows instead of a folder icon (tabs, the address bar): the jobs view, a saved search,
+    /// a compare result; every other place has the system's icon.
+    pub(crate) fn of_place(place: &filemar_fs::path::Place) -> Option<Icon> {
+        use filemar_fs::path::Place;
+        match place {
+            Place::Jobs => Some(Icon::Jobs),
+            Place::SavedSearch(_) => Some(Icon::Search),
+            Place::Compare(_) => Some(Icon::Compare),
+            Place::Folder(_)
+            | Place::Archive(_)
+            | Place::Remote(_)
+            | Place::ThisPc
+            | Place::Trash
+            | Place::Shares(_)
+            | Place::Tag(_) => None,
+        }
+    }
+
     /// The icon in `color`, `size` points square (drawn on a 16-point grid).
     pub(crate) fn element(self, size: f32, color: Rgba) -> impl IntoElement {
         pen::icon(size, color, move |pen| self.draw(pen))

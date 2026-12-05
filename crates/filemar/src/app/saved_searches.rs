@@ -96,7 +96,7 @@ fn search_dialog(search: SavedSearch, mode: DialogMode, back: ReturnTo, wcx: &mu
 /// Stores a new or edited search (undoable); a new one is shown in the active tab, the views of an edited one
 /// follow by themselves.
 pub(super) fn store_search(search: SavedSearch, mode: DialogMode, wcx: &mut WinCx<'_, '_>) {
-    let path = Place::SavedSearch(search.id).to_path();
+    let place = Place::SavedSearch(search.id);
     let (mut before, mut index) = (None, 0);
     SettingsStore::change(wcx.cx, |s| {
         let list = &mut s.search.saved_searches;
@@ -107,7 +107,7 @@ pub(super) fn store_search(search: SavedSearch, mode: DialogMode, wcx: &mut WinC
     wcx.later(file_ops::at, move |t, wcx| t.record_undo(entry, wcx));
     wcx.cx.refresh_windows();
     if mode == DialogMode::New {
-        wcx.later(workspace::at, move |w, wcx| w.go(path, wcx));
+        wcx.later(workspace::at, move |w, wcx| w.go(place, wcx));
     }
 }
 
@@ -138,7 +138,7 @@ fn shown_name(read: WinRead<'_>, cx: &App) -> Option<String> {
 
 /// The saved search the active tab shows.
 fn shown_id(read: WinRead<'_>) -> Option<SavedSearchId> {
-    match read.tabs().strip().active_tab().place().place()? {
+    match read.tabs().strip().active_tab().place() {
         Place::SavedSearch(id) => Some(*id),
         _ => None,
     }
@@ -222,10 +222,10 @@ pub(super) fn go_menu(read: WinRead<'_>, cx: &mut Context<Root>) -> Vec<MenuEntr
     let entries = list
         .iter()
         .map(|s| {
-            let (entity, path) = (entity.clone(), Place::SavedSearch(s.id).to_path());
+            let (entity, place) = (entity.clone(), Place::SavedSearch(s.id));
             MenuEntry::item(s.name.clone(), move |window, cx| {
                 entity
-                    .update(cx, |root, cx| root.with_part(workspace::at, window, cx, |w, wcx| w.go(path.clone(), wcx)))
+                    .update(cx, |root, cx| root.with_part(workspace::at, window, cx, |w, wcx| w.go(place.clone(), wcx)))
             })
             .checked(shown == Some(s.id))
         })
@@ -242,8 +242,9 @@ pub(super) fn row_menu(row: &Row, moves: Vec<MenuEntry>, cx: &mut Context<Root>)
         let (entity, name) = (entity.clone(), name.clone());
         move |window: &mut Window, cx: &mut App| entity.update(cx, |root, cx| f(root, &name, window, cx))
     };
-    let path = row.path.clone();
-    let (here, tab) = (path.clone(), path);
+    // The row keeps its place as a path: read here, once.
+    let Some(place) = crate::archive::place_of(&row.path) else { return Vec::new() };
+    let (here, tab) = (place.clone(), place);
     let (go, new_tab, rename) = (entity.clone(), entity.clone(), entity.clone());
     let renamed = row.clone();
     let mut entries = vec![

@@ -13,7 +13,7 @@ use super::window_link::WindowLink;
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::DialogMode;
-use crate::tabs::group_name::{GroupName, GroupNameEvent};
+use crate::tabs::group_name::{GroupNameDialog, GroupNameEvent};
 use crate::tabs::menu::BarAction;
 use filemar_core::session::GroupId;
 use gpui::{AppContext as _, Context, Window};
@@ -88,11 +88,11 @@ impl Frame {
         let Some(g) = wcx.read.tabs().strip().groups().get(&group) else { return };
         let (name, color) = (g.name.clone(), g.color);
         let window = &mut *wcx.window;
-        let dialog = wcx.cx.new(|cx| GroupName::new(group, name, color, mode, window, cx));
+        let dialog = wcx.cx.new(|cx| GroupNameDialog::new(group, name.as_ref(), color, mode, window, cx));
         let sub = wcx.cx.subscribe_in(&dialog, wcx.window, |root, _, e: &GroupNameEvent, window, cx| {
             if let GroupNameEvent::Done { group, name, color } = e {
                 root.with_part(workspace::at, window, cx, |w, _| {
-                    w.tabs.strip_mut().groups_mut().rename(group, name);
+                    w.tabs.strip_mut().groups_mut().rename(group, name.clone());
                     w.tabs.strip_mut().groups_mut().recolor(group, *color);
                 });
             }

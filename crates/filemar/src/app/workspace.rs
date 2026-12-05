@@ -21,7 +21,7 @@ use crate::tabs::menu::{self, TabCmd};
 use crate::tabs::{Half, Tabs};
 use crate::tabs::{TabId, TabScope};
 use filemar_core::session::GroupId;
-use filemar_fs::path::ItemPath;
+use filemar_fs::path::{ItemPath, Place};
 use filemar_fs::transfer::JobId;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, Context, Entity, Window};
@@ -83,9 +83,9 @@ impl Workspace {
         self.views.before_frame(&mut self.tabs, wcx);
     }
 
-    /// Tab `index` shows `path` from scratch (see [`TabViews::show_in_tab`]).
-    pub(super) fn show_in_tab(&mut self, index: usize, path: PathBuf) {
-        self.views.show_in_tab(&mut self.tabs, index, path);
+    /// Tab `index` shows `place` from scratch (see [`TabViews::show_in_tab`]).
+    pub(super) fn show_in_tab(&mut self, index: usize, place: Place) {
+        self.views.show_in_tab(&mut self.tabs, index, place);
     }
 
     /// The tabs showing a renamed or moved folder (`(from, to)`) or one below it show it under its new path, a tab
@@ -101,11 +101,12 @@ impl Workspace {
             for (from, to) in &moved_items {
                 tab.history_mut().moved(from, to, case);
             }
+            let moved_to = moved_items.iter().find_map(|(from, to)| tab.place().rebased(from, to, case));
             if tab.content().list().is_none()
                 && !tab.terms().shell_tab()
-                && let Some(new) = rebase(tab.path())
+                && let Some(new) = moved_to
             {
-                tab.set_path(new);
+                tab.set_place(new);
             }
         }
         self.tabs.mark_changed();
@@ -132,13 +133,13 @@ impl Workspace {
 
     /// Shows the result of comparison `id`: the tab that shows it, else a new one next to the current tab.
     pub(super) fn show_compare_result(&mut self, id: JobId, wcx: &mut WinCx<'_, '_>) {
-        let path = filemar_fs::path::Place::Compare(id).to_path();
+        let place = Place::Compare(id);
         let strip = self.tabs.strip();
-        let index = match strip.tabs().iter().position(|t| t.path() == path && !t.terms().shell_tab()) {
+        let index = match strip.tabs().iter().position(|t| *t.place() == place && !t.terms().shell_tab()) {
             Some(index) => index,
             None => {
                 let group = strip.active_tab().group().cloned();
-                self.tabs.open(path, None, group, true)
+                self.tabs.open(place, None, group, true)
             }
         };
         self.activate(index, wcx);
@@ -206,18 +207,21 @@ impl Workspace {
         match event {
             ListEvent::Navigated { from, to } => {
                 let case = filemar_platform::current().path_case();
+                // A text that names no place (the list's own adapter): the tab keeps what it shows.
                 if let Some(place) = crate::archive::place_of(to) {
                     tab.history_mut().navigated(crate::archive::place_of(from).as_ref(), &place, case);
-                    SessionStore::visited(place, wcx.cx);
+                    SessionStore::visited(place.clone(), wcx.cx);
+                    tab.set_place(place);
                 }
-                tab.set_path(to.clone());
                 if let Some(half) = half {
                     let (from, to) = (from.clone(), to.clone());
                     wcx.later(compare::at, move |c, wcx| c.follow(half, &from, &to, wcx.read, wcx.cx));
                 }
             }
             ListEvent::Shown(folder) => {
-                tab.set_path(folder.clone());
+                if let Some(place) = crate::archive::place_of(folder) {
+                    tab.set_place(place);
+                }
                 tab.saved_mut().look = Some(list.read(wcx.cx).own_look());
             }
             ListEvent::LookChanged => tab.saved_mut().look = Some(list.read(wcx.cx).own_look()),
@@ -233,8 +237,8 @@ impl Workspace {
         if self.tabs.splits().partner(self.tabs.strip().tabs(), active).is_some() {
             self.tabs.separate(active);
         } else {
-            let folder = self.tabs.strip().active_tab().path().to_path_buf();
-            self.tabs.split(active, folder);
+            let place = self.tabs.strip().active_tab().place().clone();
+            self.tabs.split(active, place);
         }
         self.activate(self.tabs.strip().active(), wcx);
         crate::window_list::schedule_save(wcx.cx);
@@ -296,7 +300,8 @@ impl CommandTarget for Workspace {
             Cmd::TabSessions => self.open_tab_sessions(wcx),
             Cmd::OpenInNewTabGroup => {
                 let folders = super::items::target_folders(wcx.read.pane_row(), self.active_pane(), wcx.cx);
-                self.tab_cmd(TabCmd::OpenInGroup(folders, crate::tabs::GroupTarget::New), wcx);
+                let places = folders.iter().filter_map(|f| crate::archive::place_of(f)).collect();
+                self.tab_cmd(TabCmd::OpenInGroup(places, crate::tabs::GroupTarget::New), wcx);
             }
             Cmd::FocusOtherHalf => {
                 if let Some(other) = self.tabs.other_half() {

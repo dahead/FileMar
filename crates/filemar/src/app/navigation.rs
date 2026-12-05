@@ -28,11 +28,18 @@ impl NavPane {
                 wcx.request(WindowRequest::Message(filemar_i18n::tf!("nav.not_reachable_right_now", name), true));
                 NetworkMonitor::get(wcx.cx).check_now();
             }
+            // The rows keep their places as paths: read here, once.
             SideAction::Go(path) => {
-                wcx.later(workspace::at, move |w, wcx| w.go(path, wcx));
+                if let Some(place) = crate::archive::place_of(&path) {
+                    wcx.later(workspace::at, move |w, wcx| w.go(place, wcx));
+                }
                 wcx.request(WindowRequest::FocusList);
             }
-            SideAction::GoNewTab(path) => wcx.later(workspace::at, move |w, wcx| w.open_in_new_tab(path, wcx)),
+            SideAction::GoNewTab(path) => {
+                if let Some(place) = crate::archive::place_of(&path) {
+                    wcx.later(workspace::at, move |w, wcx| w.open_in_new_tab(place, wcx));
+                }
+            }
             // Among the sections the pane shows (empty ones are not there).
             SideAction::MoveSection(section, step) => {
                 let present: Vec<_> =
@@ -56,8 +63,8 @@ impl NavPane {
                 }
             }
             SideAction::ShowInFolder(path) => {
-                if let (Some(folder), Some(name)) = (path.parent(), path.file_name()) {
-                    let folder = folder.to_path_buf();
+                if let (Some(folder), Some(name)) = (path.parent().and_then(crate::archive::place_of), path.file_name())
+                {
                     wcx.later(workspace::at, move |w, wcx| w.go(folder, wcx));
                     let names = vec![name.to_string_lossy().into_owned()];
                     wcx.later(workspace::at, move |w, wcx| w.select_names(names, wcx));

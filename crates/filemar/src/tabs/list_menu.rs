@@ -23,7 +23,7 @@ pub(crate) fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry
             }
             if let Some(group) = group {
                 let name =
-                    if group.name.is_empty() { filemar_i18n::t("common.group").to_owned() } else { group.name.clone() };
+                    group.name.as_ref().map_or_else(|| filemar_i18n::t("common.group").to_owned(), |n| n.to_string());
                 entries.push(MenuEntry::Header { label: name.into(), color: Some(group.color.to_rgba()) });
             }
             open_group = id_of_group;
@@ -32,7 +32,7 @@ pub(crate) fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry
         let entry =
             MenuEntry::item(tab.title(cx).into_owned(), move |window, cx| activate(TabCmd::Activate(id), window, cx))
                 .current(i == tabs.strip().active())
-                .tooltip(tab.path().to_string_lossy().into_owned())
+                .tooltip(tab.place().to_string())
                 .on_middle(move |window, cx| close(TabCmd::Close(id), window, cx));
         entries.push(if group.is_some() { entry.indented() } else { entry });
     }

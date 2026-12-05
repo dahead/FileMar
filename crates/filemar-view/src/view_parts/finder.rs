@@ -220,5 +220,5 @@ pub fn place_name(path: &Path) -> Cow<'_, str> {
     if Place::is_this_pc_path(path) {
         return Cow::Borrowed(filemar_i18n::t("common.this_pc"));
     }
-    path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy())
+    filemar_ui_base::format::path_title(path)
 }

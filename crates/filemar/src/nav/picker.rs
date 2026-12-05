@@ -1,5 +1,5 @@
-//! Subfolders of a folder for the breadcrumb's picker and the address completion, read on a thread of their own
-//! (never on the UI thread, nor on GPUI's shared background pool) and sorted naturally. The last result is kept,
+//! Subfolders of a place for the breadcrumb's picker and the address completion, each with the place it leads to,
+//! read on a thread of their own (never on the UI thread, nor on GPUI's shared background pool) and sorted naturally. The last result is kept,
 //! so opening the same picker again shows it at once – and reads the folder again, since nothing tells the picker
 //! that a folder changed.
 
@@ -7,46 +7,58 @@ use filemar_fs::listing::natural_cmp;
 use filemar_fs::listing::{DirReader, Hidden};
 use filemar_fs::path::Place;
 use std::ffi::OsStr;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Subfolders {
-    Ready(Arc<Vec<String>>),
+    Ready(Arc<Vec<Subfolder>>),
     Failed(String),
+}
+
+/// A subfolder as the picker and the completion show it: its name and the place it leads to.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Subfolder {
+    pub(crate) name: String,
+    pub(crate) place: Place,
+}
+
+/// The chevron whose picker is open: the index of its crumb and the place whose subfolders it lists.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct OpenPicker {
+    pub(crate) crumb: usize,
+    pub(crate) folder: Place,
 }
 
 #[derive(Default)]
 pub(crate) struct Picker {
-    last: Option<(PathBuf, Hidden, Subfolders)>,
-    /// The chevron whose picker is open (index of its crumb) and its folder.
-    open: Option<(usize, PathBuf)>,
+    last: Option<(Place, Hidden, Subfolders)>,
+    open: Option<OpenPicker>,
 }
 
 impl Picker {
-    /// The chevron whose picker is open (index of its crumb) and its folder.
-    pub(crate) fn open(&self) -> Option<&(usize, PathBuf)> {
+    /// The chevron whose picker is open.
+    pub(crate) fn open(&self) -> Option<&OpenPicker> {
         self.open.as_ref()
     }
 
-    pub(crate) fn set_open(&mut self, open: Option<(usize, PathBuf)>) {
+    pub(crate) fn set_open(&mut self, open: Option<OpenPicker>) {
         self.open = open;
     }
 
     /// The cached subfolders of `folder`, if they were read last.
-    pub(crate) fn cached(&self, folder: &Path, hidden: Hidden) -> Option<Subfolders> {
+    pub(crate) fn cached(&self, folder: &Place, hidden: Hidden) -> Option<Subfolders> {
         self.last.as_ref().filter(|(f, h, _)| f == folder && *h == hidden).map(|(_, _, s)| s.clone())
     }
 
-    pub(crate) fn store(&mut self, folder: PathBuf, hidden: Hidden, result: Subfolders) {
+    pub(crate) fn store(&mut self, folder: Place, hidden: Hidden, result: Subfolders) {
         self.last = Some((folder, hidden, result));
     }
 }
 
-/// Reads the subfolder names of `folder` on a thread of its own: an unreachable server blocks only that thread,
-/// not GPUI's shared background pool.
+/// Reads the subfolders of `folder` on a thread of its own: an unreachable server blocks only that thread, not
+/// GPUI's shared background pool.
 pub(crate) fn read_in_thread(
-    folder: PathBuf,
+    folder: Place,
     hidden: Hidden,
     reader: Arc<dyn DirReader>,
 ) -> impl Future<Output = Subfolders> + Send + 'static {
@@ -63,30 +75,32 @@ pub(crate) fn read_in_thread(
     }
 }
 
-/// Reads the subfolder names of `folder` (blocking), names only: no metadata of every entry.
-fn read(folder: &Path, hidden: Hidden, reader: &dyn DirReader) -> Subfolders {
-    let mut dirs: Vec<(String, String)> = Vec::new();
+/// Reads the subfolders of `folder` (blocking), names only: no metadata of every entry.
+fn read(folder: &Place, hidden: Hidden, reader: &dyn DirReader) -> Subfolders {
+    let mut dirs: Vec<(String, Subfolder)> = Vec::new();
     let mut add = |name: &OsStr| {
+        let Some(place) = folder.child(name) else { return };
         let name = name.to_string_lossy().into_owned();
-        dirs.push((name.to_lowercase(), name));
+        dirs.push((name.to_lowercase(), Subfolder { name, place }));
     };
-    let place = crate::archive::place(folder.to_path_buf());
     let platform = filemar_platform::current();
-    let read = match place.place() {
-        Some(Place::Folder(local)) => reader.read_subfolders(local, hidden, &mut add),
-        Some(Place::Remote(remote)) => remote_subfolders(remote, hidden, &mut add),
-        Some(Place::ThisPc) => {
+    let read = match folder {
+        Place::Folder(local) => reader.read_subfolders(local, hidden, &mut add),
+        Place::Remote(remote) => remote_subfolders(remote, hidden, &mut add),
+        Place::ThisPc => {
             platform.places().this_pc(&mut |name, _| add(name), &mut |_, _| {});
             Ok(())
         }
-        Some(Place::Shares(server)) => platform.network().shares(server, &mut |name, _| add(name)),
-        // Inside an archive, or a place without folders.
-        _ => Err(std::io::ErrorKind::NotFound.into()),
+        Place::Shares(server) => platform.network().shares(server, &mut |name, _| add(name)),
+        // Inside an archive (the list reads it), or a place without folders.
+        Place::Archive(_) | Place::Trash | Place::Jobs | Place::Tag(_) | Place::SavedSearch(_) | Place::Compare(_) => {
+            Err(std::io::ErrorKind::NotFound.into())
+        }
     };
     match read {
         Ok(()) => {
             dirs.sort_by(|a, b| natural_cmp(&a.0, &b.0));
-            Subfolders::Ready(Arc::new(dirs.into_iter().map(|(_, name)| name).collect()))
+            Subfolders::Ready(Arc::new(dirs.into_iter().map(|(_, dir)| dir).collect()))
         }
         Err(e) => failed(&e),
     }

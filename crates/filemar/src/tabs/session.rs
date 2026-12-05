@@ -9,8 +9,9 @@ use filemar_core::session::TabGroup;
 
 /// Tabs from a saved window or a bundle moved from another window.
 pub(crate) fn tabs_from_bundle(bundle: TabBundle) -> Tabs {
-    let (tabs, splits, active) = tabs_from_states(bundle.tabs, &bundle.here, bundle.active);
-    Tabs::new(tabs, bundle.groups.into_iter().map(Group::from).collect(), active, splits)
+    let restored = tabs_from_states(bundle.tabs, &bundle.here, bundle.active);
+    let groups = bundle.groups.into_iter().map(Group::from).collect();
+    Tabs::new(restored.tabs, groups, restored.active, restored.splits)
 }
 
 /// All tabs as a bundle (session saving, a window merging into another one).

@@ -12,9 +12,9 @@ use crate::app_state::session_store::SessionStore;
 use crate::commands::Cmd;
 use crate::window_list::{self, TabBundle, WindowInfo, Windows};
 use filemar_core::session::{WindowId, WindowSession};
+use filemar_fs::path::Place;
 use filemar_fs::time::Timestamp;
 use gpui::{App, AppContext as _, Context, Subscription, Window};
-use std::path::{Path, PathBuf};
 
 pub(super) struct WindowLink {
     /// Drops the popups when the window closes (`Root::window_closed`).
@@ -36,9 +36,9 @@ impl WindowLink {
         self.observers = observers;
     }
 
-    /// Opens a new window showing `path`, placed after this one (`id`).
-    fn open_new_window(path: &Path, id: WindowId, cx: &mut App) {
-        let bundle = TabBundle::single(path);
+    /// Opens a new window showing `place`, placed after this one (`id`).
+    fn open_new_window(place: Place, id: WindowId, cx: &mut App) {
+        let bundle = TabBundle::single(place);
         cx.defer(move |cx| window_list::process(cx).open_bundle(bundle, Some(&id), None, cx));
     }
 
@@ -137,17 +137,18 @@ impl CommandTarget for WindowLink {
     fn run(&mut self, cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
         match cmd {
             Cmd::NewWindow => {
-                let path = wcx.read.tabs().strip().active_tab().path().to_path_buf();
-                Self::open_new_window(&path, *wcx.read.id(), wcx.cx);
+                let place = wcx.read.tabs().strip().active_tab().place().clone();
+                Self::open_new_window(place, *wcx.read.id(), wcx.cx);
             }
             // The selected folders each in a new window, else the shown folder.
             Cmd::OpenInNewWindow => {
-                let mut folders = wcx.read.target_folders(wcx.cx);
+                let mut folders: Vec<Place> =
+                    wcx.read.target_folders(wcx.cx).iter().filter_map(|f| crate::archive::place_of(f)).collect();
                 if folders.is_empty() && wcx.read.pane_row().is_none() {
-                    folders.push(PathBuf::from(wcx.read.tabs().strip().active_tab().path()));
+                    folders.push(wcx.read.tabs().strip().active_tab().place().clone());
                 }
                 for folder in folders {
-                    Self::open_new_window(&folder, *wcx.read.id(), wcx.cx);
+                    Self::open_new_window(folder, *wcx.read.id(), wcx.cx);
                 }
             }
             Cmd::ReopenClosedWindow => wcx.cx.defer(|cx| window_list::process(cx).reopen_closed(cx)),

@@ -132,7 +132,7 @@ impl Results {
         let current = self.current.as_deref()?;
         let shown = match current.strip_prefix(self.root.path()) {
             Ok(rel) if !rel.as_os_str().is_empty() => rel.to_string_lossy(),
-            _ => current.file_name().map_or_else(|| current.to_string_lossy(), |n| n.to_string_lossy()),
+            _ => filemar_ui_base::format::path_title(current),
         };
         Some(shown.into_owned())
     }

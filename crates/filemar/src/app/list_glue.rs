@@ -45,7 +45,8 @@ impl Root {
                 self.ask(WindowRequest::Menu(MenuRequest::Entries(entries, *at, None)), window, cx);
             }
             ListEvent::SearchInNewTab { scope, recursive, query } => {
-                let folder = list.read(cx).folder().to_path_buf();
+                let Some(folder) = self.workspace.tabs.strip().tabs().iter().find(|t| t.id() == tab_id) else { return };
+                let folder = folder.place().clone();
                 let (scope, recursive) = (*scope, *recursive);
                 self.with_part(workspace::at, window, cx, |w, wcx| {
                     w.search_in_new_tab(folder, scope, recursive, query, wcx)
@@ -53,9 +54,12 @@ impl Root {
                 // Typing goes on in the search box, now for the new tab.
                 self.with_part(search_ui::at, window, cx, |s, wcx| s.focus_search_box(wcx.window, wcx.cx));
             }
+            // The list hands out paths: the place is read here, once.
             ListEvent::OpenInNewTab(path) => {
                 let look = list.read(cx).own_look();
-                self.with_part(workspace::at, window, cx, |w, _| w.open_behind(path.clone(), look));
+                if let Some(place) = crate::archive::place_of(path) {
+                    self.with_part(workspace::at, window, cx, |w, _| w.open_behind(place, look));
+                }
             }
             ListEvent::Opened(files) => {
                 SessionStore::change(cx, |s| {

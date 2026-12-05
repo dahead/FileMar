@@ -380,7 +380,7 @@ fn local_path(path: &Path) -> Option<LocalPath> {
 }
 
 fn file_name(path: &Path) -> String {
-    path.file_name().map_or_else(|| path.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned())
+    filemar_ui_base::format::path_title(path).into_owned()
 }
 
 /// "3 items" or "“name”".

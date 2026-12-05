@@ -14,8 +14,10 @@ use crate::nav::{NavAction, tooltip};
 use crate::widgets::{Tooltip, menu::MenuEntry};
 use filemar_core::navigation::HistoryDirection;
 use filemar_core::settings::AddressBar;
+use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt;
+use filemar_ui_base::place_label::PlaceLabel as _;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
@@ -155,14 +157,14 @@ impl Navigator {
 
     fn address_bar(
         &mut self,
-        place: &filemar_fs::path::PlaceText,
+        place: &Place,
         width: f32,
         font: Option<SharedString>,
         p: &'static Palette,
         wcx: &mut WinCx<'_, '_>,
     ) -> AnyElement {
         let (window, cx) = (&mut *wcx.window, &mut *wcx.cx);
-        let folder = place.path();
+        let folder = place.to_path();
         let editing = self.bar.editing();
         let frame = div()
             .id("address")
@@ -191,18 +193,13 @@ impl Navigator {
         // The folder's icon in its folder color (inherited from a colored parent).
         let color = {
             let colors = &SettingsStore::read(cx).list.folder_colors;
-            if colors.is_empty() { None } else { colors.inherited(folder) }
+            if colors.is_empty() { None } else { colors.inherited(&folder) }
         };
         let folder_color = color.map_or_else(glyphs::folder_color, RgbExt::to_rgba);
-        let kind = place.kind();
-        let icon = if kind.is_jobs() {
-            crate::ops::look::Icon::Jobs.element(m::ICON_SMALL, p.text_secondary).into_any_element()
-        } else if kind.compare_job().is_some() {
-            crate::ops::look::Icon::Compare.element(m::ICON_SMALL, p.text_secondary).into_any_element()
-        } else if kind == filemar_fs::path::PlaceKind::Search {
-            crate::ops::look::Icon::Search.element(m::ICON_SMALL, p.text_secondary).into_any_element()
+        let icon = if let Some(icon) = crate::ops::look::Icon::of_place(place) {
+            icon.element(m::ICON_SMALL, p.text_secondary).into_any_element()
         } else {
-            match super::sidebar::cached_path_icon(folder, color, m::ICON_SMALL, window, cx) {
+            match super::sidebar::cached_path_icon(&folder, color, m::ICON_SMALL, window, cx) {
                 (_, Some(icon)) => gpui::img(icon.image).size(px(m::ICON_SMALL)).into_any_element(),
                 (Some(place), None) => {
                     crate::icons::place_glyph::glyph(place, m::ICON_SMALL, folder_color, p.text_secondary)
@@ -264,12 +261,12 @@ impl Navigator {
         let crumbs = nav.crumbs();
         let first = crumbs.first_shown(width);
         let last = crumbs.list().len().saturating_sub(1);
-        let open = nav.picker().open().map(|(i, _)| *i).filter(|_| menu_open);
+        let open = nav.picker().open().map(|o| o.crumb).filter(|_| menu_open);
         let mut out = Vec::with_capacity(crumbs.list().len() * 2 + 1);
         let hover = mix(p.content, p.text, 0.09);
         if first > 0 {
-            let hidden: Vec<(String, std::path::PathBuf)> =
-                crumbs.list()[..first].iter().rev().map(|c| (c.label.clone(), c.path.clone())).collect();
+            let hidden: Vec<(String, Place)> =
+                crumbs.list()[..first].iter().rev().map(|c| (c.label.clone(), c.place.clone())).collect();
             out.push(
                 crumb_box("crumb_overflow", hover)
                     .w(px(OVERFLOW_WIDTH))
@@ -279,11 +276,11 @@ impl Navigator {
                         let weak = cx.weak_entity();
                         let entries = hidden
                             .iter()
-                            .map(|(label, path)| {
-                                let (weak, path) = (weak.clone(), path.clone());
+                            .map(|(label, place)| {
+                                let (weak, place) = (weak.clone(), place.clone());
                                 MenuEntry::item(label.clone(), move |window, cx| {
                                     let _ = weak.update(cx, |root, cx| {
-                                        Navigator::act(root, NavAction::Go(path.clone()), window, cx)
+                                        Navigator::act(root, NavAction::Go(place.clone()), window, cx)
                                     });
                                 })
                             })
@@ -298,10 +295,10 @@ impl Navigator {
         for (i, crumb) in crumbs.list().iter().enumerate().skip(first) {
             let w = (crumb.width + 2.0 * CRUMB_PAD).min(width - used - m::CRUMB_CHEVRON).max(0.0);
             used += w + m::CRUMB_CHEVRON;
-            let (go, tab) = (crumb.path.clone(), crumb.path.clone());
+            let (go, tab) = (crumb.place.clone(), crumb.place.clone());
             let color: Rgba = if i == last { p.text } else { p.text_secondary };
             // A file drag over a crumb drops into that folder.
-            let drop_folder = crumb.drop.then(|| crumb.path.clone());
+            let drop_folder = crumb.takes_drops().then(|| crumb.place.to_path());
             let crumb_el = crumb_box(("crumb", i), hover);
             out.push(
                 crate::drop::target(crumb_el, drop_folder, mix(p.content, p.accent, 0.25))
@@ -324,7 +321,7 @@ impl Navigator {
                     .child(div().overflow_hidden().whitespace_nowrap().text_ellipsis().child(crumb.label.clone()))
                     .into_any_element(),
             );
-            let folder = crumb.path.clone();
+            let folder = crumb.place.clone();
             let glyph = if open == Some(i) { Glyph::Down } else { Glyph::Right };
             out.push(
                 crumb_box(("crumb_chevron", i), hover)
@@ -346,14 +343,14 @@ impl Navigator {
 
 /// The folder's path as text (address bar style "Path as text"), shortened in the middle when it does not fit.
 fn address_path(
-    folder: &filemar_fs::path::PlaceText,
+    folder: &Place,
     saved: &[filemar_fs::search::SavedSearch],
     width: f32,
     font: Option<&gpui::SharedString>,
     p: &Palette,
     window: &Window,
 ) -> AnyElement {
-    let text = crate::nav::address_text(folder, false, saved);
+    let text = folder.address(saved);
     let max = (width - 2.0 * CRUMB_PAD).max(0.0);
     let shown = crate::tabs::title::fit_path(window, font, &text, max).unwrap_or_else(|| text.into_owned());
     div()

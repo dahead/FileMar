@@ -130,5 +130,5 @@ pub(super) fn footer<V: 'static>(
 
 /// The folder's name for a caption: its last part, or the whole path for a root.
 pub(super) fn folder_name(folder: &Path) -> String {
-    folder.file_name().map_or_else(|| folder.to_string_lossy(), |n| n.to_string_lossy()).into_owned()
+    filemar_ui_base::format::path_title(folder).into_owned()
 }

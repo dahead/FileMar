@@ -2,8 +2,7 @@
 //! `GroupPlaces::group_order`). A group outlives its tabs: without tabs it stays (settings, session, "Add tab to
 //! group") but has no chip in the tab bar. Which tabs a group has is the strip's order data.
 
-use super::group::Group;
-use super::tab::TabId;
+use super::group::{Group, GroupName, GroupPlace, GroupSlot};
 use filemar_core::folder_colors::{Rgb, next_group_color};
 use filemar_core::session::GroupId;
 
@@ -35,7 +34,7 @@ impl TabGroups {
         let used: Vec<Rgb> = self.groups.iter().map(|g| g.color).collect();
         let color = next_group_color(&used, tabs);
         let id = GroupId::new();
-        self.groups.push(Group::new(id, String::new(), color));
+        self.groups.push(Group::new(id, None, color));
         id
     }
 
@@ -53,9 +52,9 @@ impl TabGroups {
         self.groups.retain(keep);
     }
 
-    /// Renames group `id` (trimmed); returns whether it exists.
-    pub(crate) fn rename(&mut self, id: &GroupId, name: &str) -> bool {
-        self.edit(id, |g| g.name = name.trim().to_owned())
+    /// Renames group `id` (`None`: unnamed); returns whether it exists.
+    pub(crate) fn rename(&mut self, id: &GroupId, name: Option<GroupName>) -> bool {
+        self.edit(id, |g| g.name = name)
     }
 
     /// Gives group `id` the color `color`; returns whether it exists.
@@ -67,18 +66,16 @@ impl TabGroups {
         self.edit(id, |g| g.collapsed = collapsed)
     }
 
-    /// Puts group `id` before tab `at`, behind tab `after` (`None`: first after the pinned tabs).
-    pub(super) fn set_place(&mut self, id: &GroupId, at: usize, after: Option<TabId>) {
-        self.edit(id, |g| (g.at, g.after) = (at, after));
+    /// Puts group `id` at `slot`.
+    pub(super) fn set_slot(&mut self, id: &GroupId, slot: GroupSlot) {
+        self.edit(id, |g| g.slot = Some(slot));
     }
 
-    /// Records the places of all groups (`places[k]` for group `k`: its slot, the tab before it, and whether it has
-    /// no tabs, which also expands it).
-    pub(super) fn record_places(&mut self, places: &[(usize, Option<TabId>, bool)]) {
-        for (group, &(at, after, empty)) in self.groups.iter_mut().zip(places) {
-            group.at = at;
-            group.after = after;
-            group.collapsed &= !empty;
+    /// Records the places of all groups (`places[k]` for group `k`); a group without tabs is expanded.
+    pub(super) fn record_places(&mut self, places: &[GroupPlace]) {
+        for (group, place) in self.groups.iter_mut().zip(places) {
+            group.slot = Some(place.slot);
+            group.collapsed &= !place.empty;
         }
     }
 

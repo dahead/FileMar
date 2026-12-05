@@ -1,15 +1,13 @@
 //! The navigation bar's state: the address being typed, the breadcrumbs, the subfolder pickers and back / forward
-//! held down; with the address as text and the buttons' tooltips.
+//! held down; with the buttons' tooltips.
 
 use super::complete;
 use super::crumbs::Crumbs;
 use super::picker::Picker;
 use crate::widgets::TextInput;
 use filemar_core::navigation::HistoryDirection;
-use filemar_fs::path::{Place, PlaceText};
-use filemar_fs::search::SavedSearch;
+use filemar_fs::path::Place;
 use gpui::{Entity, Subscription};
-use std::path::PathBuf;
 
 /// What the bar asks of the window.
 #[derive(Clone, Debug)]
@@ -18,8 +16,8 @@ pub(crate) enum NavAction {
     History(HistoryDirection, usize),
     Up,
     Refresh,
-    Go(PathBuf),
-    GoNewTab(PathBuf),
+    Go(Place),
+    GoNewTab(Place),
 }
 
 /// The address being typed.
@@ -128,20 +126,6 @@ impl NavBar {
     /// Whether the press opened its history menu (asked once: its click is swallowed).
     pub(crate) fn take_held(&mut self) -> bool {
         std::mem::take(&mut self.held)
-    }
-}
-
-/// The folder as text in the address bar: "This PC" by its name (typed back, it is the virtual folder again) and
-/// the trash, the jobs view, a comparison and a saved search (from `saved`) by their names when only shown (`typed`:
-/// the text a click starts editing), other paths as they are.
-pub(crate) fn address_text<'a>(folder: &'a PlaceText, typed: bool, saved: &[SavedSearch]) -> std::borrow::Cow<'a, str> {
-    match folder.place() {
-        Some(Place::ThisPc) => filemar_i18n::t("common.this_pc").into(),
-        Some(Place::Trash) if !typed => filemar_i18n::t(filemar_platform::current().capabilities().trash_name).into(),
-        Some(Place::Jobs) if !typed => filemar_i18n::t("jobs.title").into(),
-        Some(Place::Compare(id)) if !typed => filemar_i18n::tf!("compare.tab_title", id).into(),
-        Some(Place::SavedSearch(id)) if !typed => filemar_ui_base::format::saved_search_name(*id, saved).into(),
-        _ => folder.path().to_string_lossy(),
     }
 }
 

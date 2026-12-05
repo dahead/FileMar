@@ -28,7 +28,7 @@ impl Render for Properties {
         let title = match self.page() {
             Some(page) => {
                 let path = items.path(page.index());
-                path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy()).into_owned()
+                filemar_ui_base::format::path_title(path).into_owned()
             }
             None => filemar_i18n::tf!("common.x_items", items.len()),
         };

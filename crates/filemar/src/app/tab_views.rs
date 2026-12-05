@@ -7,8 +7,8 @@ use super::part::{WinCx, WindowRequest};
 use crate::list::{ListEvent, ListPane};
 use crate::tabs::TabId;
 use crate::tabs::Tabs;
+use filemar_fs::path::Place;
 use gpui::{AppContext as _, Subscription};
-use std::path::PathBuf;
 
 #[derive(Default)]
 pub(super) struct TabViews {
@@ -51,7 +51,7 @@ impl TabViews {
         if tab.content().list().is_some() || tab.terms().shell_tab() {
             return;
         }
-        let path = tab.path().to_path_buf();
+        let path = tab.place().to_path();
         let id = tab.id();
         // An item to select once the folder is read (a folder opened from outside with `/select,`).
         let select = tab.content_mut().take_pending_select();
@@ -81,12 +81,12 @@ impl TabViews {
         self.list_subs.retain(|(id, _)| open.iter().any(|t| t.id() == *id));
     }
 
-    /// Tab `index` shows `path` from scratch: its list or jobs view goes, the right one is made before the next
+    /// Tab `index` shows `place` from scratch: its list or jobs view goes, the right one is made before the next
     /// frame ([`TabViews::ensure`]).
-    pub(super) fn show_in_tab(&mut self, tabs: &mut Tabs, index: usize, path: PathBuf) {
+    pub(super) fn show_in_tab(&mut self, tabs: &mut Tabs, index: usize, place: Place) {
         let tab = tabs.strip_mut().tab_mut(index);
         let id = tab.id();
-        tab.set_path(path);
+        tab.set_place(place);
         tab.content_mut().clear_views();
         self.list_subs.retain(|(tab, _)| *tab != id);
         self.refocus |= index == tabs.strip().active();

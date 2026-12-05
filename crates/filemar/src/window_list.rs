@@ -44,8 +44,8 @@ pub(crate) struct TabBundle {
 
 impl TabBundle {
     /// One tab showing `path`.
-    pub(crate) fn single(path: &std::path::Path) -> TabBundle {
-        let tab = TabState { place: crate::archive::place_of(path), ..Default::default() };
+    pub(crate) fn single(place: filemar_fs::path::Place) -> TabBundle {
+        let tab = TabState { place: Some(place), ..Default::default() };
         TabBundle { tabs: vec![tab], ..Default::default() }
     }
 }
@@ -65,7 +65,8 @@ pub(crate) struct TabHere {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct GroupInfo {
     pub(crate) id: GroupId,
-    pub(crate) name: String,
+    #[serde(with = "crate::tabs::group_name_text")]
+    pub(crate) name: Option<crate::tabs::GroupName>,
     pub(crate) color: Rgb,
     pub(crate) tabs: usize,
 }

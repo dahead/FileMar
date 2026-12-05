@@ -95,10 +95,7 @@ impl QuickLook {
     }
 
     fn header(&self, p: &'static theme::Palette, cx: &mut Context<Self>) -> AnyElement {
-        let name = self
-            .preview
-            .target()
-            .map(|path| path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy()).into_owned());
+        let name = self.preview.target().map(|path| filemar_ui_base::format::path_title(path).into_owned());
         let caption = self.preview.caption();
         let mut left = div().flex().flex_1().min_w_0().items_center().gap(px(12.0)).pl(px(16.0));
         if let Some(name) = name {

@@ -7,7 +7,7 @@
 use filemar_fs::archive::{Existing, split_archive_path};
 use filemar_fs::control::Control;
 use filemar_fs::path::ArchivePath;
-use filemar_fs::path::{ItemPath, LocalPath};
+use filemar_fs::path::{ItemPath, LocalPath, Place};
 use filemar_fs::server::{RemoteHub as _, RemotePath};
 use filemar_fs::transfer::{self, FixedDecision, OpContext, OpKind, OpRequest, Progress, Resolution};
 use filemar_i18n::t;
@@ -110,12 +110,12 @@ pub(crate) fn start(ask: fn(PathBuf, PathBuf, &mut gpui::App), cx: &mut gpui::Ap
 
 /// Connects (without the user) and returns the folder to show for `remote`: its folder, or where the login starts.
 /// Blocking.
-pub(crate) fn start_folder(mut remote: RemotePath) -> io::Result<PathBuf> {
+pub(crate) fn start_folder(mut remote: RemotePath) -> io::Result<Place> {
     let fs = filemar_remote::hub().connect(&remote.server)?;
     if remote.is_root() {
         remote.path = fs.home()?;
     }
-    Ok(remote.to_path())
+    Ok(Place::Remote(remote))
 }
 
 /// "Disconnect" of a server's entry: closes its connection (true when `path` is on a server).

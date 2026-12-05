@@ -72,31 +72,30 @@ impl SplitPair {
     }
 }
 
+/// A split view: its left and right half and the share of the pair's width its left half takes.
 #[derive(Clone, Copy, Debug)]
-struct Pair {
-    a: TabId,
-    b: TabId,
-    /// Share of the pair's width its left half takes.
-    ratio: SplitRatio,
+pub(super) struct SplitLink {
+    pub(super) left: TabId,
+    pub(super) right: TabId,
+    pub(super) ratio: SplitRatio,
 }
 
-impl Pair {
+impl SplitLink {
     fn has(&self, id: TabId) -> bool {
-        self.a == id || self.b == id
+        self.left == id || self.right == id
     }
 }
 
 #[derive(Default)]
 pub(crate) struct SplitViews {
-    pairs: Vec<Pair>,
+    pairs: Vec<SplitLink>,
 }
 
 impl SplitViews {
-    /// Pairs of tab ids with the share of the left half.
-    pub(super) fn new(links: impl IntoIterator<Item = (TabId, TabId, SplitRatio)>) -> Self {
+    pub(super) fn new(links: impl IntoIterator<Item = SplitLink>) -> Self {
         let mut views = Self::default();
-        for (a, b, ratio) in links {
-            views.link(a, b, ratio);
+        for SplitLink { left, right, ratio } in links {
+            views.link(left, right, ratio);
         }
         views
     }
@@ -104,7 +103,7 @@ impl SplitViews {
     /// The id of the tab paired with tab `id`.
     pub(crate) fn partner_id(&self, id: TabId) -> Option<TabId> {
         let pair = self.pairs.iter().find(|p| p.has(id))?;
-        Some(if pair.a == id { pair.b } else { pair.a })
+        Some(if pair.left == id { pair.right } else { pair.left })
     }
 
     /// The other half of tab `index`'s split view (it stands beside it; neither half is pinned).
@@ -156,7 +155,7 @@ impl SplitViews {
     pub(super) fn link(&mut self, a: TabId, b: TabId, ratio: SplitRatio) {
         self.pairs.retain(|p| !p.has(a) && !p.has(b));
         if a != b {
-            self.pairs.push(Pair { a, b, ratio });
+            self.pairs.push(SplitLink { left: a, right: b, ratio });
         }
     }
 
@@ -175,6 +174,6 @@ impl SplitViews {
     /// Ends the pairs that lost a half: a tab that is gone or pinned.
     pub(super) fn prune(&mut self, tabs: &[Tab]) {
         let valid = |id: TabId| order::position_of(tabs, id).is_some_and(|i| !tabs[i].pinned());
-        self.pairs.retain(|p| valid(p.a) && valid(p.b));
+        self.pairs.retain(|p| valid(p.left) && valid(p.right));
     }
 }

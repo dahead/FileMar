@@ -4,7 +4,7 @@
 //! never among the pinned tabs. A tab added to it opens there, and the settings list the groups in this order. Also
 //! the units tabs and groups move as: a split view moves as a whole.
 
-use super::group::Group;
+use super::group::{Group, GroupPlace, GroupSlot};
 use super::groups::TabGroups;
 use super::order;
 use super::split::SplitViews;
@@ -27,7 +27,10 @@ impl<'a> GroupPlaces<'a> {
     /// Index of the tab the group `group` without tabs stands before (`tabs.len()`: at the end).
     pub(crate) fn empty_slot(&self, group: &Group) -> usize {
         let tabs = self.tabs;
-        let at = group.after.and_then(|id| order::position_of(tabs, id)).map_or(group.at, |i| i + 1);
+        let at = match group.slot {
+            Some(GroupSlot { at, after }) => after.and_then(|id| order::position_of(tabs, id)).map_or(at, |i| i + 1),
+            None => tabs.len(),
+        };
         let at = at.clamp(order::pinned_count(tabs), tabs.len());
         // Not between two members of one group: behind that group.
         if let Some(left) = at.checked_sub(1).and_then(|i| tabs.get(i))
@@ -96,24 +99,23 @@ impl<'a> GroupPlaces<'a> {
     }
 
     /// Where every group stands now, for the strip to record (so a group that loses its last tab keeps its place):
-    /// per group its slot, the tab before it, and whether it has no tabs.
-    pub(super) fn record(&self) -> Vec<(usize, Option<TabId>, bool)> {
-        let pinned = order::pinned_count(self.tabs);
+    /// per group its slot and whether it has no tabs.
+    pub(super) fn record(&self) -> Vec<GroupPlace> {
         (self.groups.all().iter())
             .map(|g| {
                 let span = order::group_span(self.tabs, &g.id);
                 let empty = span.is_empty();
-                let at = if empty { self.empty_slot(g) } else { span.start };
-                (at, (at > pinned).then(|| self.tabs[at - 1].id()), empty)
+                let slot = self.slot(if empty { self.empty_slot(g) } else { span.start });
+                GroupPlace { slot, empty }
             })
             .collect()
     }
 
-    /// The slot `at` clamped to the order and the tab right before it (`None`: first after the pinned tabs), for
-    /// putting a group without tabs there.
-    pub(super) fn slot(&self, at: usize) -> (usize, Option<TabId>) {
+    /// The slot before tab `at`, clamped to the order, with the tab right before it, for putting a group without
+    /// tabs there.
+    pub(super) fn slot(&self, at: usize) -> GroupSlot {
         let pinned = order::pinned_count(self.tabs);
         let at = at.clamp(pinned, self.tabs.len());
-        (at, (at > pinned).then(|| self.tabs[at - 1].id()))
+        GroupSlot { at, after: (at > pinned).then(|| self.tabs[at - 1].id()) }
     }
 }

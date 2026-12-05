@@ -19,6 +19,7 @@ use filemar_fs::path::Place;
 use filemar_fs::search::SavedSearchId;
 use filemar_i18n::tr_mark;
 use filemar_i18n::{Language, t};
+use filemar_ui_base::place_label::PlaceLabel as _;
 use filemar_ui_base::theme::{self, metrics as m, mix};
 use gpui::{
     AppContext as _, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement, ParentElement as _, Render,
@@ -37,7 +38,9 @@ enum Entry {
         path: String,
     },
     Folder {
-        path: String,
+        place: Place,
+        /// Its address as the palette shows and searches it.
+        address: String,
         kind: &'static str,
     },
     File {
@@ -63,7 +66,7 @@ pub(super) enum PaletteAction {
     Run(Cmd),
     /// Show the tab with this id (when it is still open).
     Tab(TabId),
-    Folder(PathBuf),
+    Folder(Place),
     /// Open a recent file.
     File(PathBuf),
     /// Run this custom command.
@@ -83,8 +86,8 @@ pub(super) enum PaletteEvent {
 pub(super) struct JumpSources {
     /// (tab id, title, path); the id, not the index, so tabs closing or arriving meanwhile do not matter.
     pub(crate) tabs: Vec<(TabId, String, String)>,
-    /// (path, "Favorite" / "Recent")
-    pub(crate) folders: Vec<(String, &'static str)>,
+    /// (place, its address, "Favorite" / "Recent")
+    pub(crate) folders: Vec<(Place, String, &'static str)>,
     /// Recently opened files, newest first.
     pub(crate) files: Vec<String>,
     /// Custom commands: (id, name).
@@ -141,9 +144,9 @@ impl CommandPalette {
             let text = format!("tab {title} {path}").to_lowercase();
             self.haystack.push((text, Entry::Tab { id, title, path }));
         }
-        for (path, kind) in sources.folders {
-            let text = format!("{} {} {path}", Language::ENGLISH.text(kind), t(kind)).to_lowercase();
-            self.haystack.push((text, Entry::Folder { path, kind }));
+        for (place, address, kind) in sources.folders {
+            let text = format!("{} {} {address}", Language::ENGLISH.text(kind), t(kind)).to_lowercase();
+            self.haystack.push((text, Entry::Folder { place, address, kind }));
         }
         let kind = t("palette.recent_file");
         for path in sources.files {
@@ -239,7 +242,7 @@ impl CommandPalette {
     fn run_selected(&mut self, cx: &mut Context<Self>) {
         let action = match self.matches.get(self.selected) {
             Some(&i) => Some(action(&self.haystack[i].1)),
-            None => self.typed_place(cx).map(|place| PaletteAction::Folder(place.to_path())),
+            None => self.typed_place(cx).map(PaletteAction::Folder),
         };
         if let Some(action) = action {
             cx.emit(PaletteEvent::Action(action));
@@ -257,7 +260,7 @@ impl CommandPalette {
                 (path, cmd.text().to_owned(), crate::commands::keymap::shortcut_label(cmd.id, cx))
             }
             Entry::Tab { title, path, .. } => (format!("{} › ", t("palette.tab")), title.clone(), Some(path.clone())),
-            Entry::Folder { path, kind } => (format!("{} › ", t(kind)), path.clone(), None),
+            Entry::Folder { address, kind, .. } => (format!("{} › ", t(kind)), address.clone(), None),
             Entry::Custom { name, .. } => (format!("{} › ", t("palette.custom_command")), name.clone(), None),
             Entry::Tag { name } => (format!("{} › {} › ", Menu::Edit.label(), t("common.tags")), name.clone(), None),
             Entry::Search { name, .. } => {
@@ -329,11 +332,11 @@ fn action(entry: &Entry) -> PaletteAction {
     match entry {
         Entry::Command(c) => PaletteAction::Run(c.id),
         Entry::Tab { id, .. } => PaletteAction::Tab(*id),
-        Entry::Folder { path, .. } => PaletteAction::Folder(PathBuf::from(path)),
+        Entry::Folder { place, .. } => PaletteAction::Folder(place.clone()),
         Entry::File { path } => PaletteAction::File(PathBuf::from(path)),
         Entry::Custom { id, .. } => PaletteAction::Custom(*id),
         Entry::Tag { name } => PaletteAction::Tag(name.clone()),
-        Entry::Search { id, .. } => PaletteAction::Folder(filemar_fs::path::Place::SavedSearch(*id).to_path()),
+        Entry::Search { id, .. } => PaletteAction::Folder(Place::SavedSearch(*id)),
     }
 }
 
@@ -454,23 +457,25 @@ impl CommandTarget for PalettePart {
 fn jump_sources(read: WinRead<'_>, cx: &gpui::App) -> JumpSources {
     let mut sources = JumpSources::default();
     let tabs = read.tabs();
-    for tab in tabs.strip().tabs() {
-        sources.tabs.push((tab.id(), tab.short_title(cx).into_owned(), tab.path().to_string_lossy().into_owned()));
-    }
     let s = SettingsStore::read(cx);
+    let saved = &s.search.saved_searches;
+    for tab in tabs.strip().tabs() {
+        sources.tabs.push((tab.id(), tab.short_title(cx).into_owned(), tab.place().address(saved).into_owned()));
+    }
     // Favorite files are jumped to through Recent files and their folder.
     let folders = s.navigation.favorites.iter().filter_map(|f| match f.target() {
         FavoriteTarget::Folder(place) => Some(place),
         FavoriteTarget::File(_) => None,
     });
-    sources.folders.extend(folders.map(|place| (place.to_string(), tr_mark!("common.favorite"))));
-    let current = tabs.strip().active_tab().place().place();
+    let entry = |place: &Place, kind| (place.clone(), place.address(saved).into_owned(), kind);
+    sources.folders.extend(folders.map(|place| entry(place, tr_mark!("common.favorite"))));
+    let current = Some(tabs.strip().active_tab().place());
     let case = filemar_platform::current().path_case();
     sources.folders.extend(
         SessionStore::read(cx)
             .recent_folders
             .menu(current, 30, case)
-            .map(|place| (place.to_string(), tr_mark!("palette.recent"))),
+            .map(|place| entry(place, tr_mark!("palette.recent"))),
     );
     sources.files.extend(SessionStore::read(cx).recent_files.iter().take(30).map(ToString::to_string));
     sources.custom = custom_names(cx);

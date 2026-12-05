@@ -52,7 +52,8 @@ fn volume_done(op: VolumeOp, tab: TabId, result: std::io::Result<Option<PathBuf>
             // The mounted volume is shown in the tab it was mounted from; when another tab is shown by now, it
             // stays where it is (the volume is in the navigation pane).
             if wcx.read.tabs().strip().active_tab().id() == tab {
-                wcx.later(workspace::at, move |w, wcx| w.go(folder, wcx));
+                let place = filemar_fs::path::Place::Folder(filemar_fs::path::LocalPath::from_system(folder));
+                wcx.later(workspace::at, move |w, wcx| w.go(place, wcx));
             }
             return;
         }

@@ -223,7 +223,7 @@ fn favorite_rows(settings: &Settings, case: PathCase) -> Vec<Row> {
     let row = |f: &filemar_core::navigation::Favorite| match f.target() {
         FavoriteTarget::Folder(place) => {
             let path = place.to_path();
-            let name = filemar_ui_base::format::place_title(place, &settings.search.saved_searches);
+            let name = filemar_ui_base::place_label::PlaceLabel::label(place, &settings.search.saved_searches);
             plain_row(Section::Favorites, name.into_owned().into(), path.clone())
         }
         FavoriteTarget::File(path) => {

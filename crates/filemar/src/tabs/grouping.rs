@@ -10,7 +10,7 @@ use super::strip::TabStrip;
 use super::tab::{PinState, TabId};
 use filemar_core::session::GroupId;
 use filemar_core::step::Step;
-use std::path::PathBuf;
+use filemar_fs::path::Place;
 
 /// The group tabs are opened in.
 #[derive(Clone, Debug)]
@@ -129,8 +129,8 @@ impl<'a> Grouping<'a> {
 
     /// Opens `paths` as new tabs in the background at the end of group `target`; a new group stands right behind
     /// the active tab (behind its group, if it has one). Returns the group's id.
-    pub(crate) fn open_in_group(&mut self, paths: &[PathBuf], target: &GroupTarget) -> Option<GroupId> {
-        if paths.is_empty() {
+    pub(crate) fn open_in_group(&mut self, places: &[Place], target: &GroupTarget) -> Option<GroupId> {
+        if places.is_empty() {
             return None;
         }
         let id = match target {
@@ -144,17 +144,17 @@ impl<'a> Grouping<'a> {
                 id
             }
         };
-        for path in paths {
+        for place in places {
             let at = self.group_end(&id);
-            self.strip.open(path.clone(), Some(at), Some(id), false, self.pairs);
+            self.strip.open(place.clone(), Some(at), Some(id), false, self.pairs);
         }
         Some(id)
     }
 
-    /// Opens a new tab for `path` at the end of group `id` and shows it; returns its index.
-    pub(crate) fn new_tab_in_group(&mut self, id: &GroupId, path: PathBuf) -> usize {
+    /// Opens a new tab for `place` at the end of group `id` and shows it; returns its index.
+    pub(crate) fn new_tab_in_group(&mut self, id: &GroupId, place: Place) -> usize {
         let at = self.group_end(id);
-        self.strip.open(path, Some(at), Some(*id), true, self.pairs)
+        self.strip.open(place, Some(at), Some(*id), true, self.pairs)
     }
 
     /// Where a new tab of group `id` opens: behind its last tab, or where a group without tabs stands.
@@ -268,8 +268,8 @@ impl<'a> Grouping<'a> {
 
     /// Puts group `id` without tabs before tab `at`.
     fn set_empty_slot(&mut self, id: &GroupId, at: usize) {
-        let (at, after) = self.places().slot(at);
-        self.strip.groups_mut().set_place(id, at, after);
+        let slot = self.places().slot(at);
+        self.strip.groups_mut().set_slot(id, slot);
     }
 
     /// Moves group `id` without tabs one place to the right (next) or left (previous): past a tab, a split view or

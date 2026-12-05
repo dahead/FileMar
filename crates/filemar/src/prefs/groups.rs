@@ -46,7 +46,7 @@ pub(crate) fn rows(
         r.add(div().text_color(p.text_secondary).child(t("prefs.no_tab_groups_yet")));
     }
     for (k, group) in w.groups.iter().enumerate() {
-        if !r.visible(&[&group.name, t("common.group")]) {
+        if !r.visible(&[crate::tabs::GroupName::text(group.name.as_ref()), t("common.group")]) {
             continue;
         }
         let name = name_field(d, group, &w.id, host.clone(), window, cx);
@@ -197,7 +197,7 @@ fn name_field(
         return field;
     }
     let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("common.name")));
-    field.update(cx, |f, cx| f.set_text(group.name.clone(), cx));
+    field.update(cx, |f, cx| f.set_text(crate::tabs::GroupName::text(group.name.as_ref()).to_owned(), cx));
     let (gid, wid) = (group.id, window_id.clone());
     let sub = cx.subscribe(&field, move |_, field, e: &InputEvent, cx| match e {
         InputEvent::Changed => {

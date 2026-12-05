@@ -4,7 +4,7 @@
 
 use super::GroupTarget;
 use super::tab::PinState;
-use super::{Half, Tabs};
+use super::{GroupName, Half, Tabs};
 use crate::commands::Cmd;
 use crate::dialogs::DialogMode;
 use crate::widgets::menu::MenuEntry;
@@ -12,6 +12,7 @@ use crate::window_ref::WindowRef;
 use filemar_core::folder_colors::{PaletteColor, Rgb};
 use filemar_core::session::GroupId;
 use filemar_core::step::Step;
+use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::color::RgbExt as _;
@@ -41,7 +42,7 @@ pub(crate) enum TabCmd {
     RemoveFromGroup(TabId),
     ToggleGroup(GroupId),
     StartRename(GroupId),
-    Rename(GroupId, String),
+    Rename(GroupId, Option<GroupName>),
     Recolor(GroupId, Rgb),
     NewTabInGroup(GroupId),
     Ungroup(GroupId),
@@ -64,7 +65,7 @@ pub(crate) enum TabCmd {
     /// Folder color of tab `TabId`'s folder (`None` removes it).
     FolderColor(TabId, Option<Rgb>),
     /// Open these folders as new tabs in the background in a group (folder context menus).
-    OpenInGroup(Vec<std::path::PathBuf>, GroupTarget),
+    OpenInGroup(Vec<Place>, GroupTarget),
 }
 
 /// What the tab bar asks of its window.
@@ -124,9 +125,9 @@ pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         TabCmd::Duplicate(id) => {
             let Some(i) = at(tabs, id) else { return };
             let tab = &tabs.strip().tabs()[i];
-            let (path, history, group) = (tab.path().to_path_buf(), tab.history().clone(), tab.group().cloned());
+            let (place, history, group) = (tab.place().clone(), tab.history().clone(), tab.group().cloned());
             let look = tab.saved().look.clone();
-            let new = tabs.open(path, Some(i + 1), group, true);
+            let new = tabs.open(place, Some(i + 1), group, true);
             *tabs.strip_mut().tab_mut(new).history_mut() = history;
             tabs.strip_mut().tab_mut(new).saved_mut().look = look;
         }
@@ -143,8 +144,8 @@ pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         TabCmd::NewTab => {
             // Where the setting says; next to the current tab it joins the current tab's group.
             let active = tabs.strip().active_tab();
-            let (path, group) = (active.path().to_path_buf(), active.group().cloned());
-            tabs.open(path, None, group, true);
+            let (place, group) = (active.place().clone(), active.group().cloned());
+            tabs.open(place, None, group, true);
             out.push(BarAction::FocusAddress);
         }
         TabCmd::ReopenClosed => tabs.reopen_closed(),
@@ -175,8 +176,8 @@ pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         }
         TabCmd::Split(id) => {
             if let Some(i) = at(tabs, id) {
-                let path = tabs.strip().tabs()[i].path().to_path_buf();
-                tabs.split(i, path);
+                let place = tabs.strip().tabs()[i].place().clone();
+                tabs.split(i, place);
             }
         }
         TabCmd::SplitWith(id, other) => {
@@ -194,18 +195,18 @@ pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         TabCmd::MoveGroup(g, step) => tabs.grouping().move_group(&g, step),
         TabCmd::FolderColor(id, color) => {
             if let Some(i) = at(tabs, id) {
-                out.push(BarAction::FolderColor { path: tabs.strip().tabs()[i].path().to_path_buf(), color });
+                out.push(BarAction::FolderColor { path: tabs.strip().tabs()[i].place().to_path(), color });
             }
         }
         TabCmd::Rename(g, name) => {
-            tabs.strip_mut().groups_mut().rename(&g, &name);
+            tabs.strip_mut().groups_mut().rename(&g, name);
         }
         TabCmd::Recolor(g, color) => {
             tabs.strip_mut().groups_mut().recolor(&g, color);
         }
         TabCmd::NewTabInGroup(g) => {
-            let path = tabs.strip().active_tab().path().to_path_buf();
-            tabs.grouping().new_tab_in_group(&g, path);
+            let place = tabs.strip().active_tab().place().clone();
+            tabs.grouping().new_tab_in_group(&g, place);
             out.push(BarAction::FocusAddress);
         }
         TabCmd::Ungroup(g) => tabs.grouping().ungroup(&g),
@@ -311,8 +312,10 @@ pub(crate) fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send
         .map(|g| {
             let send = send.clone();
             let gid = g.id;
-            MenuEntry::item(group_label(&g.name), move |window, cx| send(TabCmd::AddToGroup(id, gid), window, cx))
-                .dot(g.color.to_rgba())
+            MenuEntry::item(group_label(g.name.as_ref()), move |window, cx| {
+                send(TabCmd::AddToGroup(id, gid), window, cx)
+            })
+            .dot(g.color.to_rgba())
         })
         .collect();
     if !others_groups.is_empty() {
@@ -462,11 +465,13 @@ pub(crate) fn folder_tabs_menu(
     mut entries: Vec<MenuEntry>,
     send: &Send,
 ) -> MenuEntry {
+    // The folders come as paths from the list: their places are read here, once.
+    let places: Vec<Place> = paths.iter().filter_map(|p| crate::archive::place_of(p)).collect();
     let groups: Vec<MenuEntry> = (tabs.places().group_order().iter().filter_map(|id| tabs.strip().groups().get(id)))
         .map(|g| {
-            let cmd = TabCmd::OpenInGroup(paths.to_vec(), GroupTarget::Existing(g.id));
+            let cmd = TabCmd::OpenInGroup(places.clone(), GroupTarget::Existing(g.id));
             let send = send.clone();
-            MenuEntry::item(group_label(&g.name), move |window, cx| send(cmd.clone(), window, cx))
+            MenuEntry::item(group_label(g.name.as_ref()), move |window, cx| send(cmd.clone(), window, cx))
                 .dot(g.color.to_rgba())
                 .enabled(!paths.is_empty())
         })
@@ -478,6 +483,6 @@ pub(crate) fn folder_tabs_menu(
 }
 
 /// "Work", or "Unnamed group" for a group without a name.
-pub(crate) fn group_label(name: &str) -> String {
-    if name.is_empty() { t("tabs.unnamed_group").to_owned() } else { name.to_owned() }
+pub(crate) fn group_label(name: Option<&GroupName>) -> String {
+    name.map_or_else(|| t("tabs.unnamed_group").to_owned(), GroupName::to_string)
 }

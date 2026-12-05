@@ -9,18 +9,20 @@ use super::navigator::Navigator;
 use super::part::{MenuRequest, WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
 use crate::nav::NavAction;
-use crate::nav::picker::{self, Subfolders};
+use crate::nav::picker::{self, OpenPicker, Subfolders};
 use crate::widgets::InputEvent;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::step::Step;
 use filemar_fs::listing::Hidden;
+use filemar_fs::path::Place;
 use filemar_i18n::t;
+use filemar_ui_base::place_label::PlaceLabel as _;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point, Styled as _,
     deferred, div, prelude::FluentBuilder as _, px,
 };
-use std::path::{MAIN_SEPARATOR, PathBuf};
+use std::path::MAIN_SEPARATOR;
 
 impl Navigator {
     /// What the address field reports: typing, choosing a suggestion, Tab, a paste, Enter, Esc, losing the keyboard.
@@ -34,8 +36,8 @@ impl Navigator {
             InputEvent::Key(filemar_ui_base::keys::Key::Tab) => {
                 // Takes the chosen folder and goes on with its subfolders; without a suggestion Tab moves on to
                 // the next pane.
-                if let Some(chosen) = edit.completion.chosen().cloned() {
-                    let mut text = chosen.to_string_lossy().into_owned();
+                if let Some(chosen) = edit.completion.chosen() {
+                    let mut text = chosen.place.typed_text().into_owned();
                     text.push(MAIN_SEPARATOR);
                     edit.input.update(wcx.cx, |input, cx| input.set_text(text, cx));
                     self.update_completion(wcx);
@@ -60,10 +62,10 @@ impl Navigator {
 
     /// Recomputes the suggestions; reads the typed folder's subfolders on a thread of their own when needed.
     fn update_completion(&mut self, wcx: &mut WinCx<'_, '_>) {
-        let folder = crate::archive::place_of(wcx.read.tabs().strip().active_tab().path());
+        let folder = wcx.read.tabs().strip().active_tab().place().clone();
         let Some(edit) = self.bar.edit_mut() else { return };
         let text = edit.input.read(wcx.cx).text().to_owned();
-        let Some(dir) = edit.completion.update(&text, folder.as_ref()) else { return };
+        let Some(dir) = edit.completion.update(&text, Some(&folder)) else { return };
         let settings = SettingsStore::read(wcx.cx);
         let hidden = Hidden::from_show_hidden(settings.list.show_hidden);
         let task = picker::read_in_thread(dir.clone(), hidden, filemar_platform::current().dir_reader());
@@ -73,11 +75,11 @@ impl Navigator {
                 let _ = root.update_in(cx, |root, window, cx| {
                     root.with_part(navigator::at, window, cx, |n, wcx| {
                         let Some(edit) = n.bar.edit_mut() else { return };
-                        let names = match result {
-                            Subfolders::Ready(names) => names,
+                        let subfolders = match result {
+                            Subfolders::Ready(subfolders) => subfolders,
                             Subfolders::Failed(_) => Default::default(),
                         };
-                        edit.completion.arrived(dir, names);
+                        edit.completion.arrived(dir, subfolders);
                         n.update_completion(wcx);
                         wcx.request(WindowRequest::Notify);
                     });
@@ -120,8 +122,8 @@ impl Navigator {
                     list.child(line(filemar_i18n::tn!("nav.more_paths_new_tabs", edit.more.len()), p.text_secondary));
                 list = list.children(edit.more.iter().take(5).map(|m| line(m.clone(), p.text_tertiary)));
             }
-            for (i, path) in completion.items().iter().enumerate() {
-                let target = path.clone();
+            for (i, item) in completion.items().iter().enumerate() {
+                let target = item.place.clone();
                 let selected = completion.selected() == Some(i);
                 list = list.child(
                     div()
@@ -144,7 +146,7 @@ impl Navigator {
                                 });
                             }),
                         )
-                        .child(path.to_string_lossy().into_owned()),
+                        .child(item.place.typed_text().into_owned()),
                 );
             }
             field = field.child(deferred(list).with_priority(1));
@@ -152,10 +154,11 @@ impl Navigator {
         field.into_any_element()
     }
 
-    /// Opens the subfolder picker of crumb `index` (folder `folder`) at `at`.
-    pub(super) fn open_picker(&mut self, index: usize, folder: PathBuf, at: Point<Pixels>, wcx: &mut WinCx<'_, '_>) {
+    /// Opens the subfolder picker of crumb `index` (place `folder`) at `at`.
+    pub(super) fn open_picker(&mut self, index: usize, folder: Place, at: Point<Pixels>, wcx: &mut WinCx<'_, '_>) {
         let hidden = Hidden::from_show_hidden(SettingsStore::read(wcx.cx).list.show_hidden);
-        self.bar.picker_mut().set_open(Some((index, folder.clone())));
+        let open = OpenPicker { crumb: index, folder: folder.clone() };
+        self.bar.picker_mut().set_open(Some(open.clone()));
         // What was read last shows at once; the folder is read again all the same, and the menu follows when
         // its subfolders are others by now.
         let cached = self.bar.picker().cached(&folder, hidden);
@@ -174,8 +177,8 @@ impl Navigator {
                     root.with_part(navigator::at, window, cx, |n, wcx| {
                         n.bar.picker_mut().store(folder.clone(), hidden, result.clone());
                         // Only while the menu of this chevron is still open.
-                        let open = n.bar.picker().open().is_some_and(|(i, f)| *i == index && *f == folder);
-                        if open && wcx.read.popup_open() && cached.as_ref() != Some(&result) {
+                        let still_open = n.bar.picker().open() == Some(&open);
+                        if still_open && wcx.read.popup_open() && cached.as_ref() != Some(&result) {
                             n.show_picker(index, &folder, result, at, wcx);
                         }
                     });
@@ -187,25 +190,28 @@ impl Navigator {
     fn show_picker(
         &mut self,
         index: usize,
-        folder: &std::path::Path,
+        folder: &Place,
         result: Subfolders,
         at: Point<Pixels>,
         wcx: &mut WinCx<'_, '_>,
     ) {
-        let next = self.bar.crumbs().list().get(index + 1).map(|c| c.label.clone());
+        // The folder the path goes on to below this crumb is highlighted.
+        let next = self.bar.crumbs().list().get(index + 1).map(|c| &c.place);
+        let mut selected = None;
         let entries: Vec<MenuEntry> = match result {
             Subfolders::Failed(e) => vec![MenuEntry::note(e)],
-            Subfolders::Ready(names) if names.is_empty() => {
+            Subfolders::Ready(subfolders) if subfolders.is_empty() => {
                 vec![MenuEntry::note(t("nav.no_subfolders"))]
             }
-            Subfolders::Ready(names) => {
+            Subfolders::Ready(subfolders) => {
                 let weak = wcx.cx.weak_entity();
-                names
+                selected = next.and_then(|next| subfolders.iter().position(|s| s.place == *next));
+                subfolders
                     .iter()
-                    .map(|name| {
+                    .map(|sub| {
                         let (go, tab) = (weak.clone(), weak.clone());
-                        let (a, b) = (folder.join(name), folder.join(name));
-                        MenuEntry::item(name.clone(), move |window, cx| {
+                        let (a, b) = (sub.place.clone(), sub.place.clone());
+                        MenuEntry::item(sub.name.clone(), move |window, cx| {
                             let _ =
                                 go.update(cx, |root, cx| Navigator::act(root, NavAction::Go(a.clone()), window, cx));
                         })
@@ -218,10 +224,7 @@ impl Navigator {
                     .collect()
             }
         };
-        let selected = next.and_then(|n| {
-            entries.iter().position(|e| matches!(e, MenuEntry::Item { label, .. } if label.as_ref() == n))
-        });
-        self.bar.picker_mut().set_open(Some((index, folder.to_path_buf())));
+        self.bar.picker_mut().set_open(Some(OpenPicker { crumb: index, folder: folder.clone() }));
         wcx.request(WindowRequest::Menu(MenuRequest::Entries(
             entries,
             at,

@@ -1,6 +1,7 @@
 //! "Name this group": asked when a tab group is created and from "Rename group …" – the name (with the field
 //! focused, Enter confirms) and the group color in one step.
 
+use super::GroupName;
 use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::DialogMode;
 use crate::widgets::{self, InputEvent, TextInput};
@@ -17,10 +18,10 @@ use gpui::{
 
 pub(crate) enum GroupNameEvent {
     Cancel,
-    Done { group: GroupId, name: String, color: Rgb },
+    Done { group: GroupId, name: Option<GroupName>, color: Rgb },
 }
 
-pub(crate) struct GroupName {
+pub(crate) struct GroupNameDialog {
     group: GroupId,
     color: Rgb,
     /// New: the group was just created (the title says so; cancelling keeps it unnamed).
@@ -28,12 +29,12 @@ pub(crate) struct GroupName {
     input: Entity<TextInput>,
 }
 
-impl EventEmitter<GroupNameEvent> for GroupName {}
+impl EventEmitter<GroupNameEvent> for GroupNameDialog {}
 
-impl GroupName {
+impl GroupNameDialog {
     pub(crate) fn new(
         group: GroupId,
-        name: String,
+        name: Option<&GroupName>,
         color: Rgb,
         mode: DialogMode,
         window: &mut Window,
@@ -41,7 +42,7 @@ impl GroupName {
     ) -> Self {
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder(t("tabs.e_g_work"));
-            input.set_text(name, cx);
+            input.set_text(GroupName::text(name).to_owned(), cx);
             input.select_all(cx);
             input
         });
@@ -57,7 +58,7 @@ impl GroupName {
     }
 
     fn done(&mut self, cx: &mut Context<Self>) {
-        let name = self.input.read(cx).text().trim().to_owned();
+        let name = GroupName::new(self.input.read(cx).text());
         cx.emit(GroupNameEvent::Done { group: self.group, name, color: self.color });
     }
 
@@ -79,7 +80,7 @@ impl GroupName {
     }
 }
 
-impl Render for GroupName {
+impl Render for GroupNameDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = SettingsStore::try_read(cx).map(|s| s.appearance.theme).unwrap_or_default();
         let p = filemar_ui_base::theme::palette(theme, window, cx);

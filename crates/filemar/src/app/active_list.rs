@@ -192,7 +192,7 @@ impl CommandTarget for ActiveList {
         let pane = wcx.read.active_pane();
         match cmd {
             Cmd::OpenInNewTab if wcx.read.pane_row().is_some() => {
-                for folder in wcx.read.target_folders(wcx.cx) {
+                for folder in wcx.read.target_folders(wcx.cx).iter().filter_map(|f| crate::archive::place_of(f)) {
                     wcx.later(workspace::at, move |w, wcx| w.open_in_new_tab(folder, wcx));
                 }
             }
@@ -200,8 +200,7 @@ impl CommandTarget for ActiveList {
             Cmd::CopyName => Self::copy_item_paths(PathFormat::Name, wcx),
             Cmd::AddToFavorites | Cmd::RemoveFromFavorites => Self::favorite_selection(cmd == Cmd::AddToFavorites, wcx),
             Cmd::ToggleFavorite => {
-                let Some(place) = wcx.read.tabs().strip().active_tab().place().place().cloned() else { return };
-                let target = FavoriteTarget::Folder(place);
+                let target = FavoriteTarget::Folder(wcx.read.tabs().strip().active_tab().place().clone());
                 SettingsStore::change(wcx.cx, |s| {
                     let case = filemar_platform::current().path_case();
                     if !s.navigation.favorites.remove(&target, case) {
@@ -259,9 +258,9 @@ impl CommandTarget for ActiveList {
             Cmd::View(mode) => list.map(|l| l.read(cx).mode() == mode),
             Cmd::CompareMode(mode) => Some(s.search.compare.mode == mode),
             Cmd::ToggleFavorite => {
-                let place = read.tabs().strip().active_tab().place().place().cloned();
+                let place = read.tabs().strip().active_tab().place().clone();
                 let case = filemar_platform::current().path_case();
-                Some(place.is_some_and(|p| s.navigation.favorites.contains(&FavoriteTarget::Folder(p), case)))
+                Some(s.navigation.favorites.contains(&FavoriteTarget::Folder(place), case))
             }
             _ => None,
         }

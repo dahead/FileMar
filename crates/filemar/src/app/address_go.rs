@@ -15,7 +15,7 @@ use crate::nav::typed::{self, Target};
 use crate::tabs::TabId;
 use filemar_core::address::{self, Replaced};
 use filemar_core::copy_path::PathStyle;
-use filemar_fs::path::Place;
+use filemar_fs::path::{LocalPath, Place};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use gpui::App;
@@ -24,9 +24,9 @@ use std::path::PathBuf;
 /// What "Paste and go" found on the clipboard.
 enum Clip {
     /// One copied folder: shown.
-    Folder(PathBuf),
+    Folder(Place),
     /// Copied items: their folder, with those in it selected.
-    Select(PathBuf, Vec<String>),
+    Select(Place, Vec<String>),
     /// No files: the text is used as an address.
     Text,
 }
@@ -41,7 +41,7 @@ impl Navigator {
         let platform = filemar_platform::current();
         let work = move || match platform.clipboard().clipboard_files() {
             Ok(Some(files)) if files.paths.len() == 1 && files.paths[0].is_dir() => {
-                Clip::Folder(files.paths[0].clone())
+                Clip::Folder(Place::Folder(LocalPath::from_system(files.paths[0].clone())))
             }
             Ok(Some(files)) if !files.paths.is_empty() => select_in_folder(&files.paths),
             _ => Clip::Text,
@@ -103,14 +103,14 @@ impl Navigator {
 
     /// Enter in the address field: the chosen suggestion, else the typed address and the further pasted ones.
     pub(super) fn address_submit(&mut self, wcx: &mut WinCx<'_, '_>) {
-        let folder = crate::archive::place_of(wcx.read.tabs().strip().active_tab().path());
+        let folder = Some(wcx.read.tabs().strip().active_tab().place().clone());
         let Some(edit) = self.bar.edit_mut() else { return };
         if edit.checking {
             return;
         }
-        if let Some(path) = edit.completion.chosen().cloned() {
+        if let Some(place) = edit.completion.chosen_place() {
             self.bar.end_edit();
-            Self::nav_action(crate::nav::NavAction::Go(path), wcx);
+            Self::nav_action(crate::nav::NavAction::Go(place), wcx);
             return;
         }
         let text = edit.input.read(wcx.cx).text().trim().to_owned();
@@ -159,15 +159,15 @@ impl Navigator {
                     missing.push(typed);
                     messages.push(message);
                 }
-                Target::Folder(place) if i == 0 => wcx.later(workspace::at, move |w, wcx| w.go(place.to_path(), wcx)),
+                Target::Folder(place) if i == 0 => wcx.later(workspace::at, move |w, wcx| w.go(place, wcx)),
                 // The file's folder with the file selected; the file opens, like Explorer does for a typed file path.
                 Target::File { folder, name, path } if i == 0 => {
-                    wcx.later(workspace::at, move |w, wcx| w.go(folder.to_path(), wcx));
+                    wcx.later(workspace::at, move |w, wcx| w.go(folder, wcx));
                     wcx.later(workspace::at, move |w, wcx| w.select_names(vec![name], wcx));
                     wcx.later(workspace::at, move |w, wcx| w.open_files(vec![path], wcx));
                 }
                 Target::Folder(place) | Target::File { folder: place, .. } => {
-                    wcx.later(workspace::at, move |w, wcx| w.open_in_new_tab(place.to_path(), wcx))
+                    wcx.later(workspace::at, move |w, wcx| w.open_in_new_tab(place, wcx))
                 }
             }
         }
@@ -209,7 +209,7 @@ impl Navigator {
             return;
         }
         // No address bar (full screen with the tab only): straight to the places, problems in the status bar.
-        let folder = crate::archive::place_of(wcx.read.tabs().strip().active_tab().path());
+        let folder = Some(wcx.read.tabs().strip().active_tab().place().clone());
         let mut replaced = Vec::new();
         let typed = paths.iter().map(|p| expand_into(p, &mut replaced)).collect();
         Self::go_typed(typed, folder, wcx);
@@ -230,10 +230,11 @@ fn expand_into(path: &str, replaced: &mut Vec<Replaced>) -> String {
 /// The folder of the first of `paths` with the names of those of `paths` in it.
 fn select_in_folder(paths: &[PathBuf]) -> Clip {
     let Some(folder) = paths.first().and_then(|p| p.parent()) else { return Clip::Text };
+    let Some(place) = crate::archive::place_of(folder) else { return Clip::Text };
     let names = paths
         .iter()
         .filter(|p| p.parent() == Some(folder))
         .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
         .collect();
-    Clip::Select(folder.to_path_buf(), names)
+    Clip::Select(place, names)
 }

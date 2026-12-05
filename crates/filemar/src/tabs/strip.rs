@@ -11,7 +11,7 @@ use super::split::SplitViews;
 use super::tab::{PinState, Tab, TabId};
 use filemar_core::session::GroupId;
 use filemar_core::settings::NewTabPosition;
-use std::path::PathBuf;
+use filemar_fs::path::Place;
 
 pub(crate) struct TabStrip {
     tabs: Vec<Tab>,
@@ -28,7 +28,7 @@ impl TabStrip {
         let groups = TabGroups::new(groups);
         let mut s = Self { tabs, active, groups, new_tab_position: NewTabPosition::default(), changed: false };
         if s.tabs.is_empty() {
-            s.tabs.push(Tab::new(std::env::home_dir().unwrap_or_else(|| PathBuf::from("/"))));
+            s.tabs.push(Tab::new(Place::home_or_this_pc()));
         }
         s.active = s.active.min(s.tabs.len() - 1);
         s.normalize(pairs);
@@ -114,11 +114,11 @@ impl TabStrip {
         self.new_tab_position = position;
     }
 
-    /// Opens a tab for `path` at `at` (default: where the new-tab position says), in `group`, and optionally shows
+    /// Opens a tab for `place` at `at` (default: where the new-tab position says), in `group`, and optionally shows
     /// it; returns its index. At the left or right end the tab stays out of `group`: a group stays in one piece.
     pub(crate) fn open(
         &mut self,
-        path: PathBuf,
+        place: Place,
         at: Option<usize>,
         mut group: Option<GroupId>,
         activate: bool,
@@ -137,7 +137,7 @@ impl TabStrip {
             }
         }
         .min(self.tabs.len());
-        let mut tab = Tab::new(path);
+        let mut tab = Tab::new(place);
         tab.set_group(group);
         let id = tab.id();
         self.tabs.insert(at, tab);

@@ -10,7 +10,7 @@
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::dropdown::{DropdownSlot, choice_entries, dropdown};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
-use filemar_fs::path::DriveLetter;
+use filemar_fs::path::{DriveLetter, Place};
 use filemar_fs::server::{ServerAddress, UserName};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
@@ -23,13 +23,12 @@ use gpui::{
     KeyDownEvent, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
     px,
 };
-use std::path::PathBuf;
 
 pub(crate) enum ConnectEvent {
     Cancel,
     /// Connected: the share's folder; `remember` holds the address and user to keep in the settings.
     Connected {
-        folder: PathBuf,
+        folder: Place,
         remember: Option<(ServerAddress, Option<UserName>)>,
     },
 }
@@ -146,7 +145,7 @@ impl ConnectServer {
             this.busy = false;
             match result {
                 Ok(folder) => {
-                    cx.emit(ConnectEvent::Connected { folder: folder.into_path_buf(), remember: remember.clone() })
+                    cx.emit(ConnectEvent::Connected { folder: Place::Folder(folder), remember: remember.clone() })
                 }
                 Err(e) => this.error = Some(e.to_string()),
             }

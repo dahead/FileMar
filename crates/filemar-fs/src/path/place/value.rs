@@ -5,10 +5,11 @@
 //! types.
 
 use super::{ArchiveFormat, ArchivePath, ItemPath, LocalPath, RemotePath, ServerName};
-use crate::path::PathCase;
+use crate::path::{FileName, PathCase, UncPath};
 use crate::search::SavedSearchId;
 use crate::tags::TagId;
 use crate::transfer::JobId;
+use std::ffi::OsStr;
 use std::path::Path;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -46,6 +47,31 @@ pub struct ArchiveLocation {
 }
 
 impl Place {
+    /// Where a window without tabs starts: the home folder, or This PC on a system without one.
+    pub fn home_or_this_pc() -> Place {
+        std::env::home_dir().map_or(Place::ThisPc, |home| Place::Folder(LocalPath::from_system(home)))
+    }
+
+    /// The subfolder `name` of this place as its folder reader lists it: a folder below a folder, inside an archive
+    /// or on a server; a drive of This PC (named by its root path); a share of a share list. `None` for a place
+    /// without subfolders and a name that is no plain name.
+    pub fn child(&self, name: &OsStr) -> Option<Place> {
+        let plain = || name.to_str().and_then(FileName::new);
+        match self {
+            Place::Folder(path) => Some(Place::Folder(path.join(plain()?.as_str()))),
+            Place::Archive(at) => {
+                let inner = at.inner.join(plain()?.as_str());
+                Some(Place::Archive(ArchiveLocation { inner, ..at.clone() }))
+            }
+            Place::Remote(at) => Some(Place::Remote(at.join(&plain()?))),
+            Place::ThisPc => Some(Place::Folder(LocalPath::from_system(name))),
+            Place::Shares(server) => {
+                Some(Place::Folder(UncPath::new(server.clone(), plain()?.as_str(), [])?.local_path()))
+            }
+            Place::Trash | Place::Jobs | Place::Tag(_) | Place::SavedSearch(_) | Place::Compare(_) => None,
+        }
+    }
+
     /// No folder of the file system (This PC, the trash, a share list, a tag, search or compare view, the jobs
     /// view): read-only, not watched, no folder sizes.
     pub fn is_virtual(&self) -> bool {
