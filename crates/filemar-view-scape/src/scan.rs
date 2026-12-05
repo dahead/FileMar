@@ -66,17 +66,14 @@ impl Survey {
         if tops.is_empty() && !parent {
             return;
         }
+        let Some(root) = vcx.core.place().local_folder().cloned() else { return };
         let (_, control) = self.scan.job.start();
         let limits = Limits {
             show_hidden: vcx.core.shown().show_hidden(),
             ..if fsn { model::LIMITS } else { Limits::default() }
         };
-        let (send, reader, root, host) = (
-            vcx.core.view_sender(super::ID),
-            filemar_platform::current().dir_reader(),
-            vcx.core.folder().to_path_buf(),
-            vcx.host(),
-        );
+        let (send, reader, host) =
+            (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader(), vcx.host());
         let started = filemar_ui_base::worker::spawn("scape-scan", move || {
             if parent && let Ok(Some(h)) = model::read_hinterland(&root, reader.as_ref(), limits.show_hidden, &control)
             {

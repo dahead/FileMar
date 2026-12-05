@@ -61,7 +61,7 @@ impl Platform for LinuxPlatform {
             shell_links: false,
             system_border: false,
             system_caption: false,
-            slash_share_lists: dir_reader::PLACE_RULES.slash_share_lists,
+            slash_share_lists: false,
         }
     }
 

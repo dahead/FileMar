@@ -8,9 +8,9 @@ use super::table::{Builder, DateKind, Dates, Table};
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::Attr;
 use filemar_fs::listing::DirReader;
+use filemar_fs::path::LocalPath;
 use filemar_fs::usage::ScanProgress;
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// Files kept in the table at most (about 80 MB); past it the days are still counted.
@@ -27,7 +27,7 @@ enum Mode {
 
 /// Reads every file below `root`; `progress` gets running totals about five times a second.
 pub(crate) fn scan(
-    root: &Path,
+    root: &LocalPath,
     reader: &dyn DirReader,
     control: &Control,
     progress: &mut dyn FnMut(ScanProgress),
@@ -38,7 +38,7 @@ pub(crate) fn scan(
 /// Reads only the files below `root` whose date of `kind` lies on the days `from..=to` (for a table that could not
 /// keep every file).
 pub(crate) fn scan_range(
-    root: &Path,
+    root: &LocalPath,
     reader: &dyn DirReader,
     control: &Control,
     kind: DateKind,
@@ -49,7 +49,7 @@ pub(crate) fn scan_range(
 }
 
 fn walk(
-    root: &Path,
+    root: &LocalPath,
     reader: &dyn DirReader,
     control: &Control,
     mode: Mode,
@@ -58,7 +58,7 @@ fn walk(
     let keep = if matches!(mode, Mode::All) { KEEP } else { usize::MAX };
     let mut b = Builder::new(root.to_path_buf(), keep);
     let volumes = reader.volumes(root);
-    let mut stack: Vec<(u32, PathBuf)> = vec![(0, root.to_path_buf())];
+    let mut stack: Vec<(u32, LocalPath)> = vec![(0, root.clone())];
     let mut totals = ScanProgress::default();
     let mut last = Instant::now();
     let mut folders: Vec<OsString> = Vec::new();

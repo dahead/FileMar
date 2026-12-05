@@ -1,5 +1,5 @@
 //! A place together with the text it was read from: the form the code that still passes places as paths (tabs,
-//! lists, history, the platform's folder readers) keeps, until it holds a [`Place`] itself.
+//! lists, history) keeps, until it holds a [`Place`] itself.
 
 use super::kind::PlaceKind;
 use super::local::LocalPath;

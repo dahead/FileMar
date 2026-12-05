@@ -226,6 +226,8 @@ impl JobSpec {
             JobSpec::Compare { files, folders, hidden, result } => {
                 let identity = ctx.files;
                 let reader = platform.dir_reader();
+                // Only folders on this computer are walked.
+                let folders: Vec<LocalPath> = folders.iter().filter_map(|f| local_path(f)).collect();
                 Job::spawn(tr_mark!("cmd.compare_files"), move |c, p| {
                     let search =
                         filemar_fs::compare::CompareSearch { files: &files, folders: &folders, include_hidden: hidden };

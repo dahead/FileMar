@@ -249,8 +249,9 @@ impl Shelves {
 
     /// Reads the shelf of subfolder `name` on a worker (a stale shelf stays shown until it arrives).
     fn start_reading(&mut self, vcx: &mut ViewMut<'_>, name: OsString) {
+        // Only a folder on this computer has shelves of its subfolders.
+        let Some(path) = vcx.core.place().local_folder().map(|folder| folder.join(&name)) else { return };
         let control = Control::new();
-        let path: PathBuf = vcx.core.folder().join(&name);
         let (id, send, reader, sort) = (
             self.generation,
             vcx.core.view_sender(super::ID),

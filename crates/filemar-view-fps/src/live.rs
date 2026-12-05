@@ -179,6 +179,7 @@ impl Counts {
         if tops.is_empty() {
             return;
         }
+        let Some(root) = vcx.core.place().local_folder().cloned() else { return };
         let (_, control) = self.job.start();
         let limits = Limits {
             levels: 1,
@@ -188,11 +189,7 @@ impl Counts {
             show_hidden: vcx.core.shown().show_hidden(),
             mounted_tops: true,
         };
-        let (send, reader, root) = (
-            vcx.core.view_sender(super::ID),
-            filemar_platform::current().dir_reader(),
-            vcx.core.folder().to_path_buf(),
-        );
+        let (send, reader) = (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
         let started = filemar_ui_base::worker::spawn("fps-count", move || {
             if let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control) {
                 send.send(generation, Counted { tree: Arc::new(tree), names: tops });

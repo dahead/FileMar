@@ -8,6 +8,7 @@
 use super::row::{Row, RowState};
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_fs::listing::{Attr, DirReader, ItemMeta};
+use filemar_fs::path::LocalPath;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -52,11 +53,13 @@ impl Wanted {
         Wanted { folder, changed: None }
     }
 
-    /// The subfolders as they are now. Blocking: call it from a worker.
+    /// The subfolders as they are now (none for a folder that is not on this computer: only those expand).
+    /// Blocking: call it from a worker.
     pub(crate) fn read(&self, reader: &dyn DirReader, show_hidden: bool) -> Vec<OsString> {
+        let Some(folder) = crate::archive::local_path(&self.folder) else { return Vec::new() };
         match &self.changed {
-            None => read_subfolders(reader, &self.folder, show_hidden),
-            Some((changed, known)) => merge_subfolders(reader, &self.folder, known, changed, show_hidden),
+            None => read_subfolders(reader, &folder, show_hidden),
+            Some((changed, known)) => merge_subfolders(reader, &folder, known, changed, show_hidden),
         }
     }
 }
@@ -218,7 +221,7 @@ impl Tree {
 
 /// The subfolders of `folder` (links to folders included), naturally sorted; hidden ones only with
 /// `show_hidden`. Blocking: call it from a worker.
-pub(super) fn read_subfolders(reader: &dyn DirReader, folder: &Path, show_hidden: bool) -> Vec<OsString> {
+pub(super) fn read_subfolders(reader: &dyn DirReader, folder: &LocalPath, show_hidden: bool) -> Vec<OsString> {
     let mut names: Vec<(String, OsString)> = Vec::new();
     let mut links: Vec<OsString> = Vec::new();
     let keep = |name: &std::ffi::OsStr, meta: ItemMeta, names: &mut Vec<(String, OsString)>| {
@@ -250,7 +253,7 @@ pub(super) fn read_subfolders(reader: &dyn DirReader, folder: &Path, show_hidden
 /// entries are looked at, so a folder with many files that keeps changing is not read again and again.
 fn merge_subfolders(
     reader: &dyn DirReader,
-    folder: &Path,
+    folder: &LocalPath,
     known: &[OsString],
     changed: &[OsString],
     show_hidden: bool,

@@ -9,11 +9,10 @@ use super::listings::{self, CompareMode, CompareOptions};
 use crate::control::{Cancelled, Control};
 use crate::listing::{Attrs, DirReader, Volumes};
 use crate::listing::{ItemIx, ItemVec, Listing};
-use crate::path::PathCase;
+use crate::path::{LocalPath, PathCase};
 use crate::time::Timestamp;
 use std::cmp::Ordering;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 
 /// What a byte comparison result was read at: the size, and the modification and change times of both files (the
 /// change time also moves when a tool writes a file and puts its old modification time back).
@@ -21,8 +20,8 @@ pub type FileStamp = (u64, [Option<Timestamp>; 4]);
 
 /// Two files of equal size below the compared folders whose bytes decide (content mode).
 pub struct BytePair<'a> {
-    pub a: &'a Path,
-    pub b: &'a Path,
+    pub a: &'a LocalPath,
+    pub b: &'a LocalPath,
     /// Where they lie below the compared folders: the matched names joined with `/` (a cache key).
     pub key: &'a str,
     pub stamp: FileStamp,
@@ -46,17 +45,22 @@ pub struct TreeCompare<'a> {
 }
 
 /// A pair of folders still to read: both paths and the key of the pair.
-type Level = (PathBuf, PathBuf, String);
+type Level = (LocalPath, LocalPath, String);
 
 impl<'a> TreeCompare<'a> {
     /// Learns which file systems are mounted below `roots` (once per comparison).
-    pub fn new(reader: &'a dyn DirReader, roots: (&Path, &Path), case: PathCase, options: CompareOptions) -> Self {
+    pub fn new(
+        reader: &'a dyn DirReader,
+        roots: (&LocalPath, &LocalPath),
+        case: PathCase,
+        options: CompareOptions,
+    ) -> Self {
         Self { reader, volumes: (reader.volumes(roots.0), reader.volumes(roots.1)), case, options }
     }
 
     /// Whether the folders `a` and `b` (their entries' attributes `attrs`) are entered: neither is a link (unless
     /// the platform enters it, a cloud folder) or another file system.
-    pub fn enters(&self, a: &Path, b: &Path, attrs: (Attrs, Attrs)) -> bool {
+    pub fn enters(&self, a: &LocalPath, b: &LocalPath, attrs: (Attrs, Attrs)) -> bool {
         self.volumes.0.enters(self.reader, a, attrs.0) && self.volumes.1.enters(self.reader, b, attrs.1)
     }
 
@@ -65,13 +69,13 @@ impl<'a> TreeCompare<'a> {
     /// "same" verdict, or a "different" one from that pair, says [`Verdict::unread`]).
     pub fn same(
         &self,
-        a: &Path,
-        b: &Path,
+        a: &LocalPath,
+        b: &LocalPath,
         key: &str,
         control: &Control,
         bytes: &mut dyn FnMut(&BytePair) -> Option<bool>,
     ) -> Result<Verdict, Cancelled> {
-        let mut levels: Vec<Level> = vec![(a.to_path_buf(), b.to_path_buf(), key.to_owned())];
+        let mut levels: Vec<Level> = vec![(a.clone(), b.clone(), key.to_owned())];
         let mut by_bytes: Vec<FileStampedPair> = Vec::new();
         let mut unread = false;
         while let Some(level) = levels.pop() {
@@ -154,10 +158,10 @@ impl<'a> TreeCompare<'a> {
 }
 
 /// Two files whose bytes decide, with their key and stamp (see [`BytePair`]).
-type FileStampedPair = (PathBuf, PathBuf, String, FileStamp);
+type FileStampedPair = (LocalPath, LocalPath, String, FileStamp);
 
 /// Every entry of `dir`, hidden ones included; `None` when it cannot be read.
-fn read(reader: &dyn DirReader, dir: &Path) -> Option<Listing> {
+fn read(reader: &dyn DirReader, dir: &LocalPath) -> Option<Listing> {
     let mut listing = Listing::with_capacity(32);
     reader
         .read_dir(dir, &mut |name, meta| {

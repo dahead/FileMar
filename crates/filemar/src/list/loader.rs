@@ -88,7 +88,7 @@ impl Loader {
                 false => place,
             };
             let folder = place.path();
-            // An archive whose file cannot be found is read like a folder (which fails and says why).
+            // An archive whose file cannot be found is not read (its folder "does not exist").
             let zip = match place.place() {
                 Some(Place::Archive(_)) => crate::archive::resolve_nested(folder)
                     .ok()
@@ -137,18 +137,23 @@ impl Loader {
                     let mut label = |name: &std::ffi::OsStr, text: &str| {
                         labels.push((name.to_string_lossy().into_owned(), text.to_owned()));
                     };
-                    let result = reader.read_dir_labeled(folder, &mut visit, &mut label);
+                    filemar_platform::current().places().this_pc(&mut visit, &mut label);
                     let _ = tx.send(Msg::Labels(labels));
-                    result
+                    Ok(())
                 }
+                Some(Place::Shares(server)) => filemar_platform::current().network().shares(server, &mut visit),
                 Some(Place::Remote(remote)) => read_remote(remote, &mut visit, &stop),
+                // Leaving the folder stops the read itself (no `statx` for the rest of a slow folder).
+                Some(Place::Folder(local)) => reader.read_dir_until(local, &mut visit, &stop),
+                // An archive whose file cannot be found; the jobs view and a saved search's results are no folder
+                // to read (the search finds the results).
+                Some(Place::Archive(_) | Place::Jobs | Place::SavedSearch(_)) => {
+                    Err(std::io::ErrorKind::NotFound.into())
+                }
                 None => Err(std::io::Error::new(
                     std::io::ErrorKind::InvalidInput,
                     filemar_i18n::tf!("nav.path_invalid", folder.display()),
                 )),
-                // A local folder or a share list (the platform's reader lists the shares). Leaving the folder stops
-                // the read itself (no `statx` for the rest of a slow folder).
-                _ => reader.read_dir_until(folder, &mut visit, &stop),
             };
             if stop.is_cancelled() {
                 return;

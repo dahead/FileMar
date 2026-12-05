@@ -8,6 +8,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{self, link};
 use crate::widgets::{button, modal, primary_button};
 use filemar_fs::control::Control;
+use filemar_fs::path::LocalPath;
 use filemar_fs::usage::{self, NodeKind, ScanProgress, UsageTree};
 use filemar_i18n::t;
 use filemar_i18n::tf;
@@ -35,7 +36,7 @@ pub(crate) enum UsageAction {
 }
 
 pub(crate) struct DiskUsage {
-    root: PathBuf,
+    root: LocalPath,
     progress: ScanProgress,
     tree: Option<Rc<UsageTree>>,
     /// Node shown (zoomed into).
@@ -62,7 +63,7 @@ impl Drop for DiskUsage {
 }
 
 impl DiskUsage {
-    pub(crate) fn new(root: PathBuf, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(root: LocalPath, cx: &mut Context<Self>) -> Self {
         let platform = filemar_platform::current();
         let (tx, task) = pump(cx, |this: &mut Self, msg, cx| {
             match msg {

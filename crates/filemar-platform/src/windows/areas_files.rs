@@ -146,6 +146,14 @@ impl Places for WindowsPlatform {
 }
 
 impl Network for WindowsPlatform {
+    fn shares(
+        &self,
+        server: &filemar_fs::path::ServerName,
+        visit: &mut dyn FnMut(&std::ffi::OsStr, filemar_fs::listing::ItemMeta),
+    ) -> io::Result<()> {
+        network::list_shares(server, visit)
+    }
+
     fn connect_server(&self, request: &crate::types::ConnectRequest) -> io::Result<PathBuf> {
         network::connect(request)
     }

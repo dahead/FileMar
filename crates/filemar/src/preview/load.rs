@@ -99,7 +99,14 @@ pub(super) fn load(item: &Item, native: bool) -> Loaded {
         };
     }
     if item.is_folder() {
-        return super::formats::folder(path);
+        return match crate::archive::local_path(path) {
+            Some(folder) => super::formats::folder(&folder),
+            // Inside an archive: no folder the system can read.
+            None => Loaded::Message(filemar_i18n::tf!(
+                "preview.cannot_read_folder",
+                std::io::Error::from(std::io::ErrorKind::NotFound)
+            )),
+        };
     }
     match crate::archive::local_path(path) {
         Some(path) => load_file(&path, native),

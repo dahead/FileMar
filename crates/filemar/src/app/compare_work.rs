@@ -10,10 +10,10 @@ use filemar_fs::compare::{BytePair, FileStamp, TreeCompare};
 use filemar_fs::control::Control;
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::Listing;
-use filemar_fs::path::PathCase;
+use filemar_fs::path::{LocalPath, PathCase};
 use filemar_fs::time::Timestamp;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -38,7 +38,7 @@ type FolderStamp = [Option<Timestamp>; 4];
 /// Results of one pair of folders (the two lists').
 #[derive(Default)]
 pub(super) struct ContentCache {
-    folders: (PathBuf, PathBuf),
+    folders: (LocalPath, LocalPath),
     /// Byte comparisons: key → (what they were read at, same).
     files: HashMap<String, (FileStamp, bool)>,
     /// Subfolder comparisons: name key → (what they were read at, same); valid for `trees_for` only.
@@ -62,7 +62,7 @@ impl ContentCache {
 pub(super) struct Job {
     pub(crate) a: Arc<Listing>,
     pub(crate) b: Arc<Listing>,
-    pub(crate) folders: Option<(PathBuf, PathBuf)>,
+    pub(crate) folders: Option<(LocalPath, LocalPath)>,
     /// The lists' reads (the `load` of `ListingStamp::index`): folder results are kept while they stay.
     pub(crate) loads: (u64, u64),
     pub(crate) reader: Arc<dyn DirReader>,

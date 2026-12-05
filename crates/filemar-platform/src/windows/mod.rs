@@ -71,7 +71,7 @@ impl Platform for WindowsPlatform {
             shell_links: true,
             system_border: true,
             system_caption: true,
-            slash_share_lists: dir_reader::PLACE_RULES.slash_share_lists,
+            slash_share_lists: true,
         }
     }
 

@@ -117,7 +117,9 @@ commit makes are named in its "What" column.
 | D7b **done** | typed paths in the VFS and the engine; K3 (writers end with `finish` or `abort`), K6 (`LocalFs::list`, `list_paths` callers) | F40, F41, F52 |
 | D7c1 **done** | stored and remembered places in core, `FavoriteList`, `ColoredFolder` | C1, C2, C3, C6, C12, C17 (paths), C21, C33, C38 (addresses), C52, C53, A5 |
 | D7c2 **done** | one address parser | C7, C8, A34, A53, A76 |
-| D7d | places at the platform ports, `DevicePath` | P1, P2, P6, P7, P11, U1 |
+| D7d1 **done** | folder readers take a `LocalPath`; This PC and share lists through ports of their own | P1 |
+| D7d2 | web addresses, XDG user folders and window titles typed | P2, P11, U1 |
+| D7d3 | drive letters and UNC paths (Windows), typed `Location` fields, `DevicePath` | P6, P7 |
 | D7e1 | navigation, tabs, address bar, one `Place::label()` | A40, A42, A45, TB2, TB6 (places), TB14, NV1, NV2, NV3, TL2 |
 | D7e2 | the file list and its loader | A33, L1, L2, L3, L8, L9, L19 |
 | D7e3 | place table, mount points, sidebar, shelf, drag and drop | A2, A4, SB7 (places), SH2, DR3, DR4 |

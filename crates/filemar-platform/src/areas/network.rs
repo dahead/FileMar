@@ -1,5 +1,8 @@
 use crate::common::unsupported;
 use crate::types::{ConnectRequest, Duplex};
+use filemar_fs::listing::ItemMeta;
+use filemar_fs::path::ServerName;
+use std::ffi::OsStr;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -11,6 +14,11 @@ pub trait Network: Send + Sync {
     fn disconnect_network(&self, path: &Path) -> io::Result<()>;
     /// Connects the server share of `request` and returns the folder it appears in. Blocking: workers only.
     fn connect_server(&self, request: &ConnectRequest) -> io::Result<PathBuf>;
+    /// The disk shares of `server` (its share list) as folders named by the share; fails where the system lists no
+    /// shares. Blocking: workers only.
+    fn shares(&self, _server: &ServerName, _visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()> {
+        Err(unsupported())
+    }
     /// The protocols [`Network::connect_server`] connects here (SMB and WebDAV everywhere).
     fn server_schemes(&self) -> &'static [filemar_fs::server::Scheme];
     /// A connection to the user's SSH agent (Linux `SSH_AUTH_SOCK`, Windows the OpenSSH agent's pipe);

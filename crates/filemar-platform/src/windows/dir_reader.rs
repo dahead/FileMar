@@ -6,7 +6,7 @@ use crate::windows::util::{WinIo, win32_error};
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{Attrs, ItemKind, ItemMeta};
-use filemar_fs::path::{Place, PlaceKind, Rules};
+use filemar_fs::path::LocalPath;
 use filemar_fs::time::Timestamp;
 use std::ffi::{OsStr, OsString};
 use std::io;
@@ -55,9 +55,6 @@ const FILE_NAME_LENGTH: usize = 60;
 const EA_SIZE: usize = 64;
 const FILE_NAME: usize = 68;
 
-/// How this system writes places (`Capabilities::slash_share_lists` is taken from it), for telling This PC.
-pub(crate) const PLACE_RULES: Rules = Rules { slash_share_lists: true };
-
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct WindowsDirReader;
 
@@ -92,33 +89,17 @@ fn open(path: &Path, access: u32, flags: u32) -> io::Result<OwnedHandle> {
 }
 
 impl DirReader for WindowsDirReader {
-    fn read_dir_labeled(
-        &self,
-        dir: &Path,
-        visit: &mut dyn FnMut(&OsStr, ItemMeta),
-        label: &mut dyn FnMut(&OsStr, &str),
-    ) -> io::Result<()> {
-        if PlaceKind::of(dir, &PLACE_RULES).is_this_pc() {
-            crate::common::virtual_folders::list_drives(&super::drives::drives(), visit, label);
-            return Ok(());
-        }
-        self.read_dir(dir, visit)
-    }
-
-    fn read_dir(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()> {
+    fn read_dir(&self, dir: &LocalPath, visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()> {
         self.read_dir_until(dir, visit, Control::never())
     }
 
     /// Stops between buffers of entries (each one call to the file system, the slow part on a network share).
-    fn read_dir_until(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta), control: &Control) -> io::Result<()> {
-        match Place::from_path(dir, &PLACE_RULES) {
-            Ok(Place::ThisPc) => {
-                crate::common::virtual_folders::list_drives(&super::drives::drives(), visit, &mut |_, _| {});
-                return Ok(());
-            }
-            Ok(Place::Shares(server)) => return super::network::list_shares(server.as_str(), visit),
-            _ => {}
-        }
+    fn read_dir_until(
+        &self,
+        dir: &LocalPath,
+        visit: &mut dyn FnMut(&OsStr, ItemMeta),
+        control: &Control,
+    ) -> io::Result<()> {
         let handle = open(dir, FILE_LIST_DIRECTORY.0, FILE_FLAG_BACKUP_SEMANTICS.0)?;
         // u64 storage keeps the buffer 8-byte aligned as the API requires.
         let mut storage = vec![0u64; DIR_BUFFER_BYTES / 8];
@@ -189,7 +170,7 @@ impl DirReader for WindowsDirReader {
         }
     }
 
-    fn stat_names(&self, dir: &Path, names: &[OsString], out: &mut dyn FnMut(&OsStr, Option<ItemMeta>)) {
+    fn stat_names(&self, dir: &LocalPath, names: &[OsString], out: &mut dyn FnMut(&OsStr, Option<ItemMeta>)) {
         use std::os::windows::fs::MetadataExt;
         for name in names {
             let meta = dir.join(name).symlink_metadata().ok().map(|m| {
@@ -217,7 +198,7 @@ impl DirReader for WindowsDirReader {
 
     /// Enters cloud folders (OneDrive / cloud-files placeholders are reparse points), but not symbolic links or
     /// junctions.
-    fn enter_link(&self, path: &Path) -> bool {
+    fn enter_link(&self, path: &LocalPath) -> bool {
         reparse_tag(path).is_some_and(is_cloud_tag)
     }
 }

@@ -3,6 +3,7 @@
 
 use super::loaded::{Loaded, Syntax, build};
 use filemar_fs::listing::Attr;
+use filemar_fs::path::LocalPath;
 use filemar_ui_base::format;
 use std::fmt::Write;
 use std::io::Read;
@@ -23,7 +24,7 @@ fn text(text: String, syntax: Syntax, truncated: bool, caption: String) -> Loade
 }
 
 /// The folder's items, folders first, with a summary as the caption.
-pub(super) fn folder(path: &Path) -> Loaded {
+pub(super) fn folder(path: &LocalPath) -> Loaded {
     let platform = filemar_platform::current();
     let mut entries: Vec<(bool, String, u64)> = Vec::new();
     let (mut files, mut folders, mut bytes) = (0u64, 0u64, 0u64);

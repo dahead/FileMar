@@ -1,8 +1,10 @@
-//! Reading folders for recursive work (folder sizes, searches, file operations). The platform layer provides
-//! a fast native [`DirReader`] with full attributes; [`StdDirReader`] is the portable fallback.
+//! Reading folders on this computer for lists and recursive work (folder sizes, searches, file operations): the
+//! platform layer provides a fast native [`DirReader`] with full attributes. It reads only folders of the file
+//! system ([`LocalPath`]); the virtual places (This PC, a server's share list) are listed by ports of their own.
 
 use crate::control::{Cancelled, Control};
 use crate::listing::{Attr, Attrs, Hidden, ItemKind, ItemMeta};
+use crate::path::LocalPath;
 use crate::time::Timestamp;
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
@@ -25,29 +27,34 @@ pub struct Volumes {
 impl Volumes {
     /// Whether a walk enters the folder `path` whose entry has `attrs`: not a mount point, and a link only where
     /// the platform says so (cloud folders).
-    pub fn enters(&self, reader: &dyn DirReader, path: &Path, attrs: Attrs) -> bool {
+    pub fn enters(&self, reader: &dyn DirReader, path: &LocalPath, attrs: Attrs) -> bool {
         if attrs.has(Attr::Reparse) {
             return reader.enter_link(path);
         }
-        !self.mount_points.contains(path)
+        !self.mount_points.contains(path.as_path())
     }
 }
 
 pub trait DirReader: Send + Sync {
     /// The file systems at and below `root`, read once before a walk that adds up sizes. Default: nothing known,
     /// everything is entered and counted.
-    fn volumes(&self, _root: &Path) -> Volumes {
+    fn volumes(&self, _root: &LocalPath) -> Volumes {
         Volumes::default()
     }
 
     /// Calls `visit` for every entry of `dir` (without `.` and `..`). Links are reported, not followed:
     /// a link to a folder is a [`ItemKind::Link`] to a folder with [`Attr::Reparse`].
-    fn read_dir(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()>;
+    fn read_dir(&self, dir: &LocalPath, visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()>;
 
     /// Like [`DirReader::read_dir`], but ends early once `control` is cancelled, so a list that leaves a slow folder
     /// (a network share) does not read it to its end. Stopped, it fails with [`Cancelled`]: what `visit` got is
     /// partial. Default: `visit` is no longer called once cancelled, the folder is still read to its end.
-    fn read_dir_until(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta), control: &Control) -> io::Result<()> {
+    fn read_dir_until(
+        &self,
+        dir: &LocalPath,
+        visit: &mut dyn FnMut(&OsStr, ItemMeta),
+        control: &Control,
+    ) -> io::Result<()> {
         let mut stopped = false;
         self.read_dir(dir, &mut |name, meta| {
             stopped = stopped || control.is_cancelled();
@@ -58,33 +65,22 @@ pub trait DirReader: Send + Sync {
         if stopped { Err(Cancelled.into()) } else { Ok(()) }
     }
 
-    /// Like [`DirReader::read_dir`], and for a virtual folder also calls `label` with an item's display name
-    /// ("System (C:)" for `C:\` in This PC). Real folders have no labels.
-    fn read_dir_labeled(
-        &self,
-        dir: &Path,
-        visit: &mut dyn FnMut(&OsStr, ItemMeta),
-        _label: &mut dyn FnMut(&OsStr, &str),
-    ) -> io::Result<()> {
-        self.read_dir(dir, visit)
-    }
-
     /// Calls `visit` with the name of every subfolder of `dir` that `hidden` lets through, without reading the
     /// metadata of every entry (subfolder picker, address completion). A link to a folder counts as a folder.
     /// Default: [`subfolders_of`] (a full [`DirReader::read_dir`]).
-    fn read_subfolders(&self, dir: &Path, hidden: Hidden, visit: &mut dyn FnMut(&OsStr)) -> io::Result<()> {
+    fn read_subfolders(&self, dir: &LocalPath, hidden: Hidden, visit: &mut dyn FnMut(&OsStr)) -> io::Result<()> {
         subfolders_of(self, dir, hidden, visit)
     }
 
     /// Should a recursive walk enter this linked folder? Default: never (avoids cycles and double counting).
     /// The Windows layer enters cloud folders (OneDrive roots are reparse points).
-    fn enter_link(&self, _path: &Path) -> bool {
+    fn enter_link(&self, _path: &LocalPath) -> bool {
         false
     }
 
     /// Metadata of the entries `names` of `dir` (`None`: the entry does not exist). Used for watcher changes, so
     /// a few changed entries never re-read the whole folder.
-    fn stat_names(&self, dir: &Path, names: &[OsString], out: &mut dyn FnMut(&OsStr, Option<ItemMeta>)) {
+    fn stat_names(&self, dir: &LocalPath, names: &[OsString], out: &mut dyn FnMut(&OsStr, Option<ItemMeta>)) {
         for name in names {
             out(name, stat_std(&dir.join(name)));
         }
@@ -92,10 +88,10 @@ pub trait DirReader: Send + Sync {
 }
 
 /// [`DirReader::read_subfolders`] through a full [`DirReader::read_dir`] (readers whose enumeration delivers the
-/// attributes anyway, and virtual folders).
+/// attributes anyway).
 pub fn subfolders_of<R: DirReader + ?Sized>(
     reader: &R,
-    dir: &Path,
+    dir: &LocalPath,
     hidden: Hidden,
     visit: &mut dyn FnMut(&OsStr),
 ) -> io::Result<()> {

@@ -9,13 +9,14 @@ use super::result::{CompareResult, Search, fail};
 use crate::control::Control;
 use crate::listing::DirReader;
 use crate::listing::{Attr, HardLinkId, ItemMeta};
+use crate::path::LocalPath;
 use crate::time::Timestamp;
 use crate::transfer::Progress;
 use crate::vfs::{FileIdentity, Files};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry as Slot;
 use std::ffi::OsStr;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// A walk leaves these files out: links, and cloud files whose reading would download them.
 fn skipped(meta: &ItemMeta) -> bool {
@@ -51,7 +52,7 @@ enum Origin {
 #[derive(Default)]
 pub(super) struct Candidates<'a> {
     given: &'a [PathBuf],
-    dirs: Vec<PathBuf>,
+    dirs: Vec<LocalPath>,
     names: Vec<u8>,
     entries: Vec<Entry>,
     /// The entry of each given file (`None`: it could not be read).
@@ -84,7 +85,7 @@ impl Candidates<'_> {
                 let bytes = &self.names[name as usize..(name + len) as usize];
                 // SAFETY: the bytes are one whole name taken with `as_encoded_bytes` in this process.
                 let name = unsafe { OsStr::from_encoded_bytes_unchecked(bytes) };
-                self.dirs[dir as usize].join(name)
+                self.dirs[dir as usize].join(name).into_path_buf()
             }
         }
     }
@@ -167,10 +168,10 @@ pub(super) fn collect<'a>(
 }
 
 /// The folders that do not lie inside another given folder (a folder inside another is searched with it).
-fn outermost(folders: &[PathBuf]) -> Vec<&Path> {
-    let mut out: Vec<&Path> = Vec::with_capacity(folders.len());
+fn outermost(folders: &[LocalPath]) -> Vec<&LocalPath> {
+    let mut out: Vec<&LocalPath> = Vec::with_capacity(folders.len());
     for f in folders {
-        if folders.iter().any(|other| other != f && f.starts_with(other)) || out.contains(&f.as_path()) {
+        if folders.iter().any(|other| other != f && f.starts_with(other)) || out.contains(&f) {
             continue;
         }
         out.push(f);
@@ -181,7 +182,7 @@ fn outermost(folders: &[PathBuf]) -> Vec<&Path> {
 /// Walks `root` into `c`.
 #[allow(clippy::too_many_arguments, reason = "the recursion carries its whole state as arguments")]
 fn walk(
-    root: &Path,
+    root: &LocalPath,
     hidden: bool,
     reader: &dyn DirReader,
     files: &dyn Files,
@@ -196,7 +197,7 @@ fn walk(
         // Invented sizes (`/proc`) say nothing about contents.
         return Ok(());
     }
-    let mut stack: Vec<PathBuf> = vec![root.to_path_buf()];
+    let mut stack: Vec<LocalPath> = vec![root.clone()];
     // Entries of files with several names, registered once their identity is known.
     let mut linked: Vec<u32> = Vec::new();
     while let Some(dir) = stack.pop() {

@@ -5,6 +5,7 @@
 
 use filemar_fs::listing::natural_cmp;
 use filemar_fs::listing::{DirReader, Hidden};
+use filemar_fs::path::Place;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -69,9 +70,18 @@ fn read(folder: &Path, hidden: Hidden, reader: &dyn DirReader) -> Subfolders {
         let name = name.to_string_lossy().into_owned();
         dirs.push((name.to_lowercase(), name));
     };
-    let read = match crate::archive::kind_of(folder).remote_path() {
-        Some(remote) => remote_subfolders(remote, hidden, &mut add),
-        None => reader.read_subfolders(folder, hidden, &mut add),
+    let place = crate::archive::place(folder.to_path_buf());
+    let platform = filemar_platform::current();
+    let read = match place.place() {
+        Some(Place::Folder(local)) => reader.read_subfolders(local, hidden, &mut add),
+        Some(Place::Remote(remote)) => remote_subfolders(remote, hidden, &mut add),
+        Some(Place::ThisPc) => {
+            platform.places().this_pc(&mut |name, _| add(name), &mut |_, _| {});
+            Ok(())
+        }
+        Some(Place::Shares(server)) => platform.network().shares(server, &mut |name, _| add(name)),
+        // Inside an archive, or a place without folders.
+        _ => Err(std::io::ErrorKind::NotFound.into()),
     };
     match read {
         Ok(()) => {

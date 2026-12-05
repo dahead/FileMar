@@ -1,6 +1,7 @@
 //! What a comparison of files is asked and what it found: plain values.
 
 use super::read::Hash;
+use crate::path::LocalPath;
 use crate::time::Timestamp;
 use crate::transfer::OpError;
 use std::path::{Path, PathBuf};
@@ -9,7 +10,7 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Search<'a> {
     pub files: &'a [PathBuf],
-    pub folders: &'a [PathBuf],
+    pub folders: &'a [LocalPath],
     /// Hidden files below the folders count too.
     pub include_hidden: bool,
 }

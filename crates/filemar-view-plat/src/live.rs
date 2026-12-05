@@ -10,6 +10,7 @@ use crate::model::{Sign, Signer, TILE_PX};
 use crate::theme as tp;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::path::LocalPath;
 use filemar_fs::time::Timestamp;
 use filemar_fs::tree::{Limits, Node, NodeKind, Tree, scan};
 use filemar_view::core::IndexStamp;
@@ -18,7 +19,7 @@ use filemar_view::scan_job::{Feed, ScanJob};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Colors of the critters of the cleanup mode: an empty file, a broken link, a duplicate of a comparison.
@@ -242,6 +243,7 @@ impl FolderWatch {
                 tops.push(name);
             }
         }
+        let Some(root) = vcx.core.place().local_folder().cloned() else { return };
         let (_, control) = self.scan.job.start();
         let limits = Limits {
             levels: 1,
@@ -251,12 +253,8 @@ impl FolderWatch {
             show_hidden: vcx.core.shown().show_hidden(),
             mounted_tops: true,
         };
-        let (send, reader, root, hidden) = (
-            vcx.core.view_sender(super::ID),
-            filemar_platform::current().dir_reader(),
-            vcx.core.folder().to_path_buf(),
-            vcx.core.shown().show_hidden(),
-        );
+        let (send, reader, hidden) =
+            (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader(), vcx.core.shown().show_hidden());
         let started = filemar_ui_base::worker::spawn("plat-scan", move || {
             let mut found = Found::default();
             if !tops.is_empty() {
@@ -300,10 +298,10 @@ impl FolderWatch {
 }
 
 /// The folder after `folder` among its parent's folders, by name (hidden ones only when shown).
-fn next_beside(folder: &Path, reader: &dyn filemar_fs::listing::DirReader, hidden: bool) -> Option<PathBuf> {
-    let (parent, own) = (folder.parent()?, folder.file_name()?.to_string_lossy().into_owned());
+fn next_beside(folder: &LocalPath, reader: &dyn filemar_fs::listing::DirReader, hidden: bool) -> Option<PathBuf> {
+    let (parent, own) = (folder.folder()?, folder.file_name()?.to_string_lossy().into_owned());
     let mut names = Vec::new();
-    let _ = reader.read_dir(parent, &mut |name, meta| {
+    let _ = reader.read_dir(&parent, &mut |name, meta| {
         let is_hidden = meta.attrs.has(filemar_fs::listing::Attr::Hidden);
         if meta.kind.is_folder() && (hidden || !is_hidden) {
             names.push(name.to_string_lossy().into_owned());
@@ -312,5 +310,5 @@ fn next_beside(folder: &Path, reader: &dyn filemar_fs::listing::DirReader, hidde
     names.sort_by(|a, b| filemar_fs::listing::natural_cmp(&a.to_lowercase(), &b.to_lowercase()));
     let lower = own.to_lowercase();
     let next = names.iter().find(|n| filemar_fs::listing::natural_cmp(&n.to_lowercase(), &lower).is_gt())?;
-    Some(parent.join(next))
+    Some(parent.join(next).into_path_buf())
 }

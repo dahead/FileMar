@@ -7,7 +7,7 @@
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::{Attr, Attrs, HardLinkId, ItemKind, ItemMeta};
 use filemar_fs::listing::{DirReader, Hidden};
-use filemar_fs::path::{PlaceKind, Rules};
+use filemar_fs::path::LocalPath;
 use filemar_fs::time::Timestamp;
 use rayon::prelude::*;
 use rustix::fd::{AsFd, OwnedFd};
@@ -17,7 +17,6 @@ use std::ffi::{CStr, OsStr, OsString};
 use std::io;
 use std::mem::MaybeUninit;
 use std::os::unix::ffi::OsStrExt;
-use std::path::Path;
 use std::sync::OnceLock;
 
 /// Buffer for getdents64. Larger buffers mean fewer kernel round trips, but the first call fills the whole buffer
@@ -47,9 +46,6 @@ fn stat_pool() -> Option<&'static rayon::ThreadPool> {
     .as_ref()
 }
 
-/// How this system writes places (`Capabilities::slash_share_lists` is taken from it), for telling This PC.
-pub(crate) const PLACE_RULES: Rules = Rules { slash_share_lists: false };
-
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct LinuxDirReader;
 
@@ -67,33 +63,22 @@ struct Chunk {
 }
 
 impl DirReader for LinuxDirReader {
-    fn volumes(&self, root: &Path) -> filemar_fs::listing::Volumes {
+    fn volumes(&self, root: &LocalPath) -> filemar_fs::listing::Volumes {
         super::locations::volumes(root)
     }
 
-    fn read_dir_labeled(
-        &self,
-        dir: &Path,
-        visit: &mut dyn FnMut(&OsStr, ItemMeta),
-        label: &mut dyn FnMut(&OsStr, &str),
-    ) -> io::Result<()> {
-        if PlaceKind::of(dir, &PLACE_RULES).is_this_pc() {
-            crate::common::virtual_folders::list_drives(&super::locations::mounts(), visit, label);
-            return Ok(());
-        }
-        self.read_dir(dir, visit)
-    }
-
-    fn read_dir(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()> {
+    fn read_dir(&self, dir: &LocalPath, visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()> {
         self.read_dir_until(dir, visit, Control::never())
     }
 
-    fn read_dir_until(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta), control: &Control) -> io::Result<()> {
-        if PlaceKind::of(dir, &PLACE_RULES).is_this_pc() {
-            crate::common::virtual_folders::list_drives(&super::locations::mounts(), visit, &mut |_, _| {});
-            return Ok(());
-        }
-        let fd: OwnedFd = openat(CWD, dir, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;
+    fn read_dir_until(
+        &self,
+        dir: &LocalPath,
+        visit: &mut dyn FnMut(&OsStr, ItemMeta),
+        control: &Control,
+    ) -> io::Result<()> {
+        let fd: OwnedFd =
+            openat(CWD, dir.as_path(), OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;
         let mut buf = DIR_BUFFER
             .with_borrow_mut(Option::take)
             .unwrap_or_else(|| vec![MaybeUninit::<u8>::uninit(); DIR_BUFFER_BYTES].into_boxed_slice());
@@ -104,11 +89,9 @@ impl DirReader for LinuxDirReader {
 
     /// getdents64 delivers the type of each entry, so only links (and entries of file systems that do not report
     /// types) cost a `statx`.
-    fn read_subfolders(&self, dir: &Path, hidden: Hidden, visit: &mut dyn FnMut(&OsStr)) -> io::Result<()> {
-        if PlaceKind::of(dir, &PLACE_RULES).is_this_pc() {
-            return filemar_fs::listing::subfolders_of(self, dir, hidden, visit);
-        }
-        let fd: OwnedFd = openat(CWD, dir, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;
+    fn read_subfolders(&self, dir: &LocalPath, hidden: Hidden, visit: &mut dyn FnMut(&OsStr)) -> io::Result<()> {
+        let fd: OwnedFd =
+            openat(CWD, dir.as_path(), OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;
         let mut buf = DIR_BUFFER
             .with_borrow_mut(Option::take)
             .unwrap_or_else(|| vec![MaybeUninit::<u8>::uninit(); DIR_BUFFER_BYTES].into_boxed_slice());
@@ -117,8 +100,9 @@ impl DirReader for LinuxDirReader {
         result
     }
 
-    fn stat_names(&self, dir: &Path, names: &[OsString], out: &mut dyn FnMut(&OsStr, Option<ItemMeta>)) {
-        let Ok(fd) = openat(CWD, dir, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty()) else {
+    fn stat_names(&self, dir: &LocalPath, names: &[OsString], out: &mut dyn FnMut(&OsStr, Option<ItemMeta>)) {
+        let Ok(fd) = openat(CWD, dir.as_path(), OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())
+        else {
             for name in names {
                 out(name, None);
             }

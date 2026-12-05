@@ -15,6 +15,7 @@ use filemar_fs::listing::Attr;
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::Ext;
 use filemar_fs::listing::natural_cmp;
+use filemar_fs::path::LocalPath;
 use filemar_fs::time::Timestamp;
 use filemar_fs::tree::FileClass;
 use std::cmp::Ordering;
@@ -180,19 +181,19 @@ impl Hinterland {
 
 /// Reads the parent of `folder` (`None`: it has none, or it cannot be read).
 pub(crate) fn read(
-    folder: &Path,
+    folder: &LocalPath,
     reader: &dyn DirReader,
     show_hidden: bool,
     control: &Control,
 ) -> Result<Option<Hinterland>, Cancelled> {
-    let (Some(parent), Some(shown)) = (folder.parent(), folder.file_name()) else { return Ok(None) };
+    let (Some(parent), Some(shown)) = (folder.folder(), folder.file_name()) else { return Ok(None) };
     if parent.as_os_str().is_empty() {
         return Ok(None);
     }
     control.checkpoint()?;
     let shown = shown.to_string_lossy();
     let (mut dirs, mut files, mut hidden) = (Vec::new(), Vec::new(), 0u32);
-    let read = reader.read_dir(parent, &mut |name, meta| {
+    let read = reader.read_dir(&parent, &mut |name, meta| {
         if !show_hidden && meta.attrs.has(Attr::Hidden) {
             hidden += 1;
             return;

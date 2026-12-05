@@ -5,8 +5,9 @@
 use crate::control::{Cancelled, Control};
 use crate::listing::DirReader;
 use crate::listing::{Attr, HardLinkId};
+use crate::path::LocalPath;
 use std::ffi::{OsStr, OsString};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 /// Files kept per folder (the largest ones).
@@ -68,7 +69,7 @@ pub struct ScanProgress {
 
 /// Scans `root`; `progress` gets running totals about five times a second.
 pub fn scan(
-    root: &Path,
+    root: &LocalPath,
     reader: &dyn DirReader,
     control: &Control,
     progress: &mut dyn FnMut(ScanProgress),
@@ -84,7 +85,7 @@ pub fn scan(
         children: Vec::new(),
     });
     let volumes = reader.volumes(root);
-    let mut stack: Vec<(u32, PathBuf)> = vec![(0, root.to_path_buf())];
+    let mut stack: Vec<(u32, LocalPath)> = vec![(0, root.clone())];
     let mut totals = ScanProgress::default();
     let mut last = Instant::now();
     let mut files: Vec<(OsString, u64)> = Vec::new();

@@ -3,8 +3,8 @@
 use crate::control::Control;
 use crate::listing::DirReader;
 use crate::listing::{Attr, ItemMeta};
+use crate::path::LocalPath;
 use std::ffi::OsStr;
-use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SearchOptions {
@@ -23,13 +23,13 @@ impl Default for SearchOptions {
 /// Visits every entry below `root` (not `root` itself), folders before their contents. `visit` gets the
 /// folder, the name and the metadata, and returns `false` to stop. Unreadable folders are skipped.
 pub fn walk(
-    root: &Path,
+    root: &LocalPath,
     reader: &dyn DirReader,
     options: &SearchOptions,
     control: &Control,
-    visit: &mut dyn FnMut(&Path, &OsStr, &ItemMeta) -> bool,
+    visit: &mut dyn FnMut(&LocalPath, &OsStr, &ItemMeta) -> bool,
 ) {
-    let mut stack: Vec<PathBuf> = vec![root.to_path_buf()];
+    let mut stack: Vec<LocalPath> = vec![root.clone()];
     while let Some(dir) = stack.pop() {
         if control.checkpoint().is_err() {
             return;

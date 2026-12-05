@@ -84,7 +84,7 @@ pub(super) fn disconnect(path: &Path) -> io::Result<()> {
 
 /// The disk shares of `server` (`\\server`), as folders named by the share (hidden `$` shares left out).
 pub(crate) fn list_shares(
-    server: &str,
+    server: &filemar_fs::path::ServerName,
     visit: &mut dyn FnMut(&std::ffi::OsStr, filemar_fs::listing::ItemMeta),
 ) -> io::Result<()> {
     use filemar_fs::listing::{ItemKind, ItemMeta};

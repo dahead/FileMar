@@ -61,6 +61,7 @@ impl Timeline {
             return;
         }
         let tops: Vec<OsString> = items.iter().map(|&i| vcx.core.listing().os_name(i).to_owned()).collect();
+        let Some(root) = vcx.core.place().local_folder().cloned() else { return };
         let (_, control) = self.weights.scan.job.start();
         let limits = Limits {
             levels: 1,
@@ -70,11 +71,7 @@ impl Timeline {
             show_hidden: vcx.core.shown().show_hidden(),
             mounted_tops: true,
         };
-        let (send, reader, root) = (
-            vcx.core.view_sender(super::ID),
-            filemar_platform::current().dir_reader(),
-            vcx.core.folder().to_path_buf(),
-        );
+        let (send, reader) = (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
         let started = filemar_ui_base::worker::spawn("timeline-scan", move || {
             if let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control) {
                 send.send(key.0, Scanned { refresh: key.1, tree: Arc::new(tree), names: tops });

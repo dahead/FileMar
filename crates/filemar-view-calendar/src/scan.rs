@@ -98,6 +98,7 @@ impl Calendar {
             self.days.set_flat((self.slot.arrivals(), stamp.index), files);
             return;
         }
+        let Some(root) = vcx.host().local_path(&root) else { return };
         sc.job.set_source(Some(Source::Disk { refreshes }));
         let (id, control) = sc.job.start();
         let (send, reader) = (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
@@ -119,15 +120,16 @@ impl Calendar {
         let Some(table) = self.slot.model().cloned().filter(|t| t.complete() && t.root() == vcx.core.folder()) else {
             return self.scan(vcx, Feed::Disk);
         };
+        let Some(root) = vcx.host().local_path(table.root()) else { return };
         let (id, control) = self.slot.job_mut().job.start_patch();
         let (send, listing, reader) =
             (vcx.core.view_sender(super::ID), vcx.core.content().shared(), filemar_platform::current().dir_reader());
         let started = filemar_ui_base::worker::spawn("calendar-patch", move || {
-            let volumes = reader.volumes(table.root());
+            let volumes = reader.volumes(&root);
             let items =
                 listing.ixs().filter(|&i| !listing[i].is_removed()).map(|i| (listing.os_name(i), listing.meta(i)));
             let mut scan_new = |name: &std::ffi::OsStr, attrs: Attrs| {
-                let path = table.root().join(name);
+                let path = root.join(name);
                 let enters = (!attrs.has(Attr::Reparse) && volumes.mount_points.is_empty())
                     || volumes.enters(reader.as_ref(), &path, attrs);
                 enters.then(|| model::scan(&path, reader.as_ref(), &control, &mut |_| {}).ok()).flatten()
@@ -156,17 +158,19 @@ impl Calendar {
         sc.range = Some((key, control.clone()));
         let (id, send, reader) =
             (sc.job.run(), vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
-        let empty = root.clone();
-        let started = filemar_ui_base::worker::spawn("calendar-days", move || {
-            let (_, kind, days) = key;
-            if let Ok(table) = model::scan_range(&root, reader.as_ref(), &control, kind, days) {
-                send.send(id, CalendarMsg::Range(key, Arc::new(table)));
-            }
+        let local = vcx.host().local_path(&root);
+        let started = local.is_some_and(|local| {
+            filemar_ui_base::worker::spawn("calendar-days", move || {
+                let (_, kind, days) = key;
+                if let Ok(table) = model::scan_range(&local, reader.as_ref(), &control, kind, days) {
+                    send.send(id, CalendarMsg::Range(key, Arc::new(table)));
+                }
+            })
         });
         // Without the reading the selected days show no files instead of reading for ever.
         if !started {
             self.slot.job_mut().range = None;
-            self.days.set_own_table(key, Arc::new(Table::flat(empty, std::iter::empty())));
+            self.days.set_own_table(key, Arc::new(Table::flat(root, std::iter::empty())));
         }
     }
 

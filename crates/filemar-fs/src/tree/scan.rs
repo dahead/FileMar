@@ -13,6 +13,7 @@ use crate::listing::DirReader;
 use crate::listing::Ext;
 use crate::listing::natural_cmp;
 use crate::listing::{Attr, Attrs, ItemKind};
+use crate::path::LocalPath;
 use crate::time::Timestamp;
 use rayon::prelude::*;
 use rayon::{ThreadPool, ThreadPoolBuilder};
@@ -302,7 +303,7 @@ impl Folder {
         &self.text[e.name.0 as usize..(e.name.0 + e.name.1) as usize]
     }
 
-    fn read(reader: &dyn DirReader, path: &Path, show_hidden: bool) -> std::io::Result<Folder> {
+    fn read(reader: &dyn DirReader, path: &LocalPath, show_hidden: bool) -> std::io::Result<Folder> {
         let mut f = Folder::default();
         let Folder { text, files, dirs, entries, hidden } = &mut f;
         reader.read_dir(path, &mut |name, meta| {
@@ -341,12 +342,12 @@ fn read_pool() -> Option<&'static ThreadPool> {
 /// Reads the folders of `batch` (in parallel where possible), in its order; after a cancel the rest is left
 /// unread.
 fn read_batch(
-    batch: &[(u32, PathBuf, u8)],
+    batch: &[(u32, LocalPath, u8)],
     reader: &dyn DirReader,
     show_hidden: bool,
     control: &Control,
 ) -> Vec<std::io::Result<Folder>> {
-    let read = |(_, path, _): &(u32, PathBuf, u8)| {
+    let read = |(_, path, _): &(u32, LocalPath, u8)| {
         if control.is_cancelled() {
             return Ok(Folder::default());
         }
@@ -360,7 +361,7 @@ fn read_batch(
 
 /// Reads the subfolders `tops` of `root` (names of folders in `root`, as on disk) up to `limits`.
 pub fn scan(
-    root: &Path,
+    root: &LocalPath,
     tops: &[impl AsRef<OsStr>],
     reader: &dyn DirReader,
     limits: Limits,
@@ -374,10 +375,10 @@ pub fn scan(
         tree.push(&name.to_string_lossy(), raw, NONE, NodeKind::Folder { read: false }, 0, None);
     }
     tree.tops = tops.len() as u32;
-    let mut queue = VecDeque::<(u32, PathBuf, u8)>::new();
+    let mut queue = VecDeque::<(u32, LocalPath, u8)>::new();
     for (i, name) in tops.iter().enumerate() {
         let path = root.join(name.as_ref());
-        if !limits.mounted_tops && volumes.mount_points.contains(&path) {
+        if !limits.mounted_tops && volumes.mount_points.contains(path.as_path()) {
             tree.nodes[i].flags = Node::FOREIGN;
         } else {
             queue.push_back((i as u32, path, 1));
@@ -390,7 +391,7 @@ pub fn scan(
         }
         // A batch of the queue is read in parallel, then taken in in queue order: the same tree as reading one
         // folder after the other, and at most one batch read beyond the node budget.
-        let batch: Vec<(u32, PathBuf, u8)> = queue.drain(..queue.len().min(BATCH)).collect();
+        let batch: Vec<(u32, LocalPath, u8)> = queue.drain(..queue.len().min(BATCH)).collect();
         let reads = read_batch(&batch, reader, limits.show_hidden, control);
         for ((node, path, level), read) in batch.into_iter().zip(reads) {
             control.checkpoint()?;

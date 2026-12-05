@@ -1,5 +1,5 @@
-//! Listing "This PC" (the virtual folder `::ThisPC`): the drives and mounted volumes as folder items named by their
-//! absolute root path, so the list's `folder.join(name)` is the drive itself.
+//! Listing "This PC" (`Places::this_pc`): the drives and mounted volumes as folder items named by their absolute
+//! root path, so the list's `folder.join(name)` is the drive itself.
 
 use crate::types::{Location, LocationGroup};
 use filemar_fs::listing::{ItemKind, ItemMeta};

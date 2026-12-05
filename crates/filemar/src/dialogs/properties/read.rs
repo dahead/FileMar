@@ -3,23 +3,29 @@
 use super::msg::{Msg, PageMsg};
 use filemar_fs::control::Control;
 use filemar_fs::listing::{Ext, FileType, ItemMeta};
+use filemar_fs::path::LocalPath;
 use filemar_fs::usage::{self, FolderSize};
 use futures::channel::mpsc::UnboundedSender;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// Metadata of one item (`None`: it does not exist). A drive root (`/`, `C:\`) has no parent folder to read it
-/// from and is read directly.
+/// Metadata of one item on this computer or a server (`None`: it does not exist, or it lies inside an archive or is
+/// a virtual place).
 fn stat(path: &Path) -> Option<ItemMeta> {
-    let platform = filemar_platform::current();
     if let Some(remote) = filemar_fs::server::RemotePath::parse(path) {
         return remote_fs(&remote).and_then(|fs| fs.stat(&remote.path)).ok().map(|m| m.meta);
     }
-    let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+    stat_local(&crate::archive::local_path(path)?)
+}
+
+/// Metadata of one item on this computer (`None`: it does not exist). A drive root (`/`, `C:\`) has no parent
+/// folder to read it from and is read directly.
+fn stat_local(path: &LocalPath) -> Option<ItemMeta> {
+    let (Some(dir), Some(name)) = (path.folder(), path.file_name()) else {
         return filemar_fs::listing::stat_std(path);
     };
     let mut meta = None;
-    platform.dir_reader().stat_names(dir, &[OsString::from(name)], &mut |_, m| meta = m);
+    filemar_platform::current().dir_reader().stat_names(&dir, &[OsString::from(name)], &mut |_, m| meta = m);
     meta
 }
 
@@ -49,11 +55,11 @@ pub(super) fn read_all(paths: Vec<PathBuf>, volumes: bool, control: Control, tx:
         }
         return;
     }
-    let dirs: Vec<PathBuf> = paths
+    let dirs: Vec<LocalPath> = paths
         .iter()
         .zip(&metas)
         .filter(|(_, m)| m.is_some_and(|m| m.kind.is_folder()))
-        .map(|(p, _)| p.clone())
+        .filter_map(|(p, _)| crate::archive::local_path(p))
         .collect();
     let _ = tx.unbounded_send(Msg::Meta(metas));
     if paths.len() == 1 || dirs.is_empty() {
@@ -83,7 +89,7 @@ pub(super) fn read_page(path: &Path, volume: bool, generation: u64, control: &Co
     }
     // An item inside an archive has nothing the system can read.
     let Some(path) = crate::archive::local_path(path) else { return };
-    let Some(meta) = stat(&path) else { return };
+    let Some(meta) = stat_local(&path) else { return };
     let is_dir = meta.kind.is_folder();
     if let Some(name) = platform.icons().type_name(&FileType::of_path(meta.kind, &path)) {
         send(PageMsg::TypeName(name));

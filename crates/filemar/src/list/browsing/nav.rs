@@ -168,11 +168,12 @@ impl FileList {
                 return;
             }
         };
-        let (reader, folder, send) =
-            (filemar_platform::current().dir_reader(), self.core.folder().to_path_buf(), self.sender());
+        // Only a folder on this computer is watched.
+        let Some(folder) = self.core.place().local_folder().cloned() else { return };
+        let (reader, send) = (filemar_platform::current().dir_reader(), self.sender());
         let send: StatSend = Box::new(move |folder, changes| send(Async::Changes(folder, changes)));
         // Per drive and folder: names that change while a stat waits for its drive are read with it.
-        let lane = (WorkerLanes::drive(&folder, cx), folder.clone());
+        let lane = (WorkerLanes::drive(&folder, cx), folder.to_path_buf());
         let task = StatTask { folder, names, reader, sends: vec![(cx.entity_id(), send)] };
         log_failed("watch-stat", WorkerLanes::get(cx).stat.submit(lane, task));
     }

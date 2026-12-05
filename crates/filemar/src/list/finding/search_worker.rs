@@ -5,6 +5,7 @@ use crate::list::FileList;
 use filemar_fs::control::Control;
 use filemar_fs::listing::TextFilter;
 use filemar_fs::listing::{ItemVec, Listing};
+use filemar_fs::path::LocalPath;
 use filemar_fs::search::SavedSearch;
 use filemar_fs::search::{self, SearchOptions};
 use std::collections::HashMap;
@@ -142,11 +143,13 @@ pub(super) fn spawn(
         }));
         let lock = || collector.lock().unwrap_or_else(|e| e.into_inner());
         let mut entered = on_new_folder(|dir| lock().entered(dir));
+        // Names and contents are searched in a folder on this computer only (not inside an archive).
+        let local = crate::archive::local_path(&root);
         match job {
             Job::Names(query) => {
-                if let Some(filter) = TextFilter::new(&query) {
+                if let (Some(filter), Some(local)) = (TextFilter::new(&query), &local) {
                     let (mut hits, mut lower) = (0, String::new());
-                    search::walk(&root, reader.as_ref(), &options, &control, &mut |dir, name, meta| {
+                    search::walk(local, reader.as_ref(), &options, &control, &mut |dir, name, meta| {
                         entered(dir);
                         lower.clear();
                         lower.extend(name.to_string_lossy().chars().flat_map(char::to_lowercase));
@@ -159,17 +162,21 @@ pub(super) fn spawn(
                 }
             }
             Job::Contents(query) => {
-                let mut accept = |dir: &Path, _: &OsStr, _: &filemar_fs::listing::ItemMeta| {
-                    entered(dir);
-                    true
-                };
-                search::content_search_where(&root, &query, reader.as_ref(), &options, &control, &mut accept, &|hit| {
-                    let (Some(parent), Some(name)) = (hit.path.parent(), hit.path.file_name()) else { return };
-                    lock().add(parent, name, hit.meta, Some(format!("{}: {}", hit.line, hit.snippet)));
-                });
+                if let Some(local) = &local {
+                    let mut accept = |dir: &LocalPath, _: &OsStr, _: &filemar_fs::listing::ItemMeta| {
+                        entered(dir);
+                        true
+                    };
+                    let add_hit = |hit: filemar_fs::search::ContentHit| {
+                        let (Some(parent), Some(name)) = (hit.path.parent(), hit.path.file_name()) else { return };
+                        lock().add(parent, name, hit.meta, Some(format!("{}: {}", hit.line, hit.snippet)));
+                    };
+                    let reader = reader.as_ref();
+                    search::content_search_where(local, &query, reader, &options, &control, &mut accept, &add_hit);
+                }
             }
             Job::Saved(saved) => {
-                let mut progress = |dir: &Path| lock().entered(dir);
+                let mut progress = |dir: &LocalPath| lock().entered(dir);
                 filemar_fs::search::run_saved_search(
                     &saved,
                     reader.as_ref(),

@@ -21,6 +21,7 @@ use filemar_core::copy_path::{PathFormat, format_paths};
 use filemar_core::navigation::{Favorite, FavoriteTarget};
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::{GroupBy, NamePatterns, SortOrder};
+use filemar_fs::path::LocalPath;
 use filemar_fs::rename::{RenameOptions, RenameResult};
 use filemar_view::view_cmd::CmdKind;
 use gpui::{App, AppContext as _, Context, Entity};
@@ -99,7 +100,7 @@ impl ActiveList {
     }
 
     /// Disk usage of `folder`; "Show in list" opens the zoomed folder in the active tab.
-    fn open_disk_usage(folder: PathBuf, wcx: &mut WinCx<'_, '_>) {
+    fn open_disk_usage(folder: LocalPath, wcx: &mut WinCx<'_, '_>) {
         let dialog = wcx.cx.new(|cx| DiskUsage::new(folder, cx));
         let answer = |_: &mut ActiveList, e: &UsageAction, wcx: &mut WinCx<'_, '_>| {
             if let (UsageAction::Go(path), Some(pane)) = (e, wcx.read.active_pane()) {
@@ -221,10 +222,13 @@ impl CommandTarget for ActiveList {
                     let list = pane.read(wcx.cx).shown(wcx.cx);
                     let items = list.targets().items;
                     let folder = match items.as_slice() {
-                        [one] if one.is_folder() => one.path.clone(),
-                        _ => list.folder().to_path_buf(),
+                        [one] if one.is_folder() => crate::archive::local_path(&one.path),
+                        _ => list.place().local_folder().cloned(),
                     };
-                    Self::open_disk_usage(folder, wcx);
+                    // Only a folder on this computer is scanned.
+                    if let Some(folder) = folder {
+                        Self::open_disk_usage(folder, wcx);
+                    }
                 }
             }
             Cmd::RenameMultiple => self.batch_rename_selected(wcx),

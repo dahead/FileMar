@@ -8,9 +8,9 @@ use filemar_fs::control::Control;
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{Ext, FileType, ItemIx, ItemVec, Listing};
 use filemar_fs::listing::{FolderPlacement, SortOrder, sort_indices};
+use filemar_fs::path::LocalPath;
 use filemar_fs::tree::FileClass;
 use std::io;
-use std::path::Path;
 
 /// How a file stands on a shelf.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -94,7 +94,12 @@ impl Shelf {
 /// Reads the shelf of the folder `dir`, sorted by `sort`; stops early (an error carrying
 /// [`Cancelled`](filemar_fs::control::Cancelled), from the reader) once `control` is cancelled, so a slow folder that left
 /// the view is not read to its end.
-pub(crate) fn read_shelf(dir: &Path, reader: &dyn DirReader, control: &Control, sort: SortOrder) -> io::Result<Shelf> {
+pub(crate) fn read_shelf(
+    dir: &LocalPath,
+    reader: &dyn DirReader,
+    control: &Control,
+    sort: SortOrder,
+) -> io::Result<Shelf> {
     let mut listing = Listing::default();
     reader.read_dir_until(
         dir,

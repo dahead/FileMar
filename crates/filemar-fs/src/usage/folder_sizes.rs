@@ -8,8 +8,8 @@
 
 use crate::control::{Cancelled, Control};
 use crate::listing::{DirReader, HardLinkId, ItemMeta};
+use crate::path::LocalPath;
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
@@ -58,7 +58,7 @@ impl std::ops::Add for FolderSize {
 
 /// Computes the size of `root`. `progress` receives the running totals about every 250 ms.
 pub fn compute(
-    root: &Path,
+    root: &LocalPath,
     reader: &dyn DirReader,
     control: &Control,
     progress: &mut dyn FnMut(FolderSize),
@@ -67,7 +67,7 @@ pub fn compute(
     let mut total = FolderSize::default();
     // Files with several names seen so far (only those: a set of every file would cost memory for nothing).
     let mut linked: HashSet<HardLinkId> = HashSet::new();
-    let mut stack: Vec<PathBuf> = vec![root.to_path_buf()];
+    let mut stack: Vec<LocalPath> = vec![root.clone()];
     let mut last_report = Instant::now();
     while let Some(dir) = stack.pop() {
         control.checkpoint()?;

@@ -6,17 +6,17 @@ use crate::control::Control;
 use crate::listing::DirReader;
 use crate::listing::ItemMeta;
 use crate::listing::{Kind, TextFilter};
+use crate::path::LocalPath;
 use crate::search::{SearchOptions, content_search_where, walk};
 use crate::time::Timestamp;
 use chrono::{DateTime, Local, Months, NaiveDate};
 use std::ffi::OsStr;
-use std::path::Path;
 
 /// A hit of a saved search: its folder, its name, its metadata and, for a content search, the number and text of
 /// its first matching line.
 #[derive(Clone, Copy, Debug)]
 pub struct Hit<'a> {
-    pub dir: &'a Path,
+    pub dir: &'a LocalPath,
     pub name: &'a OsStr,
     pub meta: ItemMeta,
     pub line: Option<(usize, &'a str)>,
@@ -151,16 +151,16 @@ pub fn run(
     reader: &dyn DirReader,
     max_results: usize,
     control: &Control,
-    progress: &mut dyn FnMut(&Path),
+    progress: &mut dyn FnMut(&LocalPath),
     on_hit: &(dyn Fn(Hit<'_>) + Sync),
 ) -> usize {
     let criteria = Criteria::new(search, Local::now());
-    let root = Path::new(&search.folder);
+    let root = LocalPath::stored(&search.folder);
     let options = SearchOptions { recursive: search.subfolders, include_hidden: search.hidden, max_results };
     let mut lower = String::new();
     // The walk hands every entry of a folder the same path: a new address or length means a new folder.
     let mut last = (0usize, 0usize);
-    let mut entered = move |dir: &Path| {
+    let mut entered = move |dir: &LocalPath| {
         let key = (dir.as_os_str().as_encoded_bytes().as_ptr() as usize, dir.as_os_str().len());
         if key != last {
             last = key;
@@ -169,7 +169,7 @@ pub fn run(
     };
     if search.content.trim().is_empty() {
         let mut hits = 0;
-        walk(root, reader, &options, control, &mut |dir, name, meta| {
+        walk(&root, reader, &options, control, &mut |dir, name, meta| {
             entered(dir);
             if criteria.matches(name, meta, &mut lower) {
                 hits += 1;
@@ -179,12 +179,12 @@ pub fn run(
         });
         return hits;
     }
-    let mut accept = |dir: &Path, name: &OsStr, meta: &ItemMeta| {
+    let mut accept = |dir: &LocalPath, name: &OsStr, meta: &ItemMeta| {
         entered(dir);
         criteria.matches(name, meta, &mut lower)
     };
-    content_search_where(root, &search.content, reader, &options, control, &mut accept, &|hit| {
-        let (Some(dir), Some(name)) = (hit.path.parent(), hit.path.file_name()) else { return };
-        on_hit(Hit { dir, name, meta: hit.meta, line: Some((hit.line, &hit.snippet)) });
+    content_search_where(&root, &search.content, reader, &options, control, &mut accept, &|hit| {
+        let (Some(dir), Some(name)) = (hit.path.folder(), hit.path.file_name()) else { return };
+        on_hit(Hit { dir: &dir, name, meta: hit.meta, line: Some((hit.line, &hit.snippet)) });
     })
 }

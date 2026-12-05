@@ -7,6 +7,7 @@
 use super::{Metro, Slot, node_of};
 use crate::theme as tm;
 use filemar_fs::listing::Hidden;
+use filemar_fs::path::LocalPath;
 use filemar_fs::tree::{Limits, Tree, scan};
 use filemar_view::core::BuiltStamp;
 use filemar_view::node_tags::NodeTags;
@@ -82,6 +83,7 @@ pub(super) fn start(
         let tree = Arc::new(Tree::flat(name, names));
         return Some((slot.job().run(), anchor.clone(), tree));
     }
+    let local = vcx.host().local_path(&anchor)?;
     let refreshes = vcx.core.content().refresh_generation();
     slot.job_mut().set_source(Some(Source::Disk { hidden, refreshes }));
     let (run, control) = slot.job_mut().start();
@@ -94,9 +96,9 @@ pub(super) fn start(
         mounted_tops: true,
     };
     // The anchor is the one top node of a scan of its parent (a drive's root: of itself, by an empty name).
-    let (root, top): (PathBuf, std::ffi::OsString) = match (anchor.parent(), anchor.file_name()) {
-        (Some(parent), Some(name)) => (parent.to_path_buf(), name.to_owned()),
-        _ => (anchor.clone(), Default::default()),
+    let (root, top): (LocalPath, std::ffi::OsString) = match (local.folder(), local.file_name()) {
+        (Some(parent), Some(name)) => (parent, name.to_owned()),
+        _ => (local.clone(), Default::default()),
     };
     let (send, reader, host) = (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader(), vcx.host());
     let started = filemar_ui_base::worker::spawn("metro-scan", move || {

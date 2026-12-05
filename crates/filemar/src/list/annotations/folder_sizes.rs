@@ -9,11 +9,11 @@ use crate::list::{Effects, FileList};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::ItemMeta;
+use filemar_fs::path::LocalPath;
 use filemar_fs::usage;
 use filemar_ui_base::worker::LaneJob;
 use filemar_view::core::ListingStamp;
 use std::ffi::OsString;
-use std::path::PathBuf;
 
 impl FileList {
     /// Whether the view shows a folder (Calculate folder sizes has something to do).
@@ -23,15 +23,22 @@ impl FileList {
 
     /// Starts computing the sizes of the shown folders.
     pub(crate) fn calculate_folder_sizes(&mut self, cx: &gpui::App) {
-        let dirs: Vec<(ItemIx, OsString, PathBuf)> = self
+        if !self.place_kind().items_local() {
+            return;
+        }
+        // A search's results lie in subfolders: each item's own path.
+        let dirs: Vec<(ItemIx, OsString, LocalPath)> = self
             .core
             .shown()
             .view()
             .iter()
             .filter(|&&i| self.core.listing().item(i).is_dir())
-            .map(|&i| (i, self.core.listing().os_name(i).to_owned(), self.item_path(i)))
+            .filter_map(|&i| {
+                let path = crate::archive::local_path(&self.item_path(i))?;
+                Some((i, self.core.listing().os_name(i).to_owned(), path))
+            })
             .collect();
-        if dirs.is_empty() || !self.place_kind().items_local() {
+        if dirs.is_empty() {
             return;
         }
         let control = Control::new();

@@ -6,6 +6,7 @@
 use crate::app_state::discovery::current_volumes;
 use filemar_fs::control::Control;
 use filemar_fs::listing::{Change, DirReader};
+use filemar_fs::path::LocalPath;
 use filemar_fs::transfer::{DriveKey, drive_key};
 use filemar_ui_base::worker::{LaneJob, LaneTask, Lanes};
 use gpui::{App, EntityId, Global};
@@ -19,7 +20,7 @@ pub(crate) type StatSend = Box<dyn Fn(PathBuf, Vec<Change>) + Send>;
 /// Reads the stats of changed entries of `folder` and hands them to the lists showing it. A newer task for the same
 /// folder is folded into a waiting one: its names are added, and so is its list.
 pub(crate) struct StatTask {
-    pub(crate) folder: PathBuf,
+    pub(crate) folder: LocalPath,
     pub(crate) names: Vec<OsString>,
     pub(crate) reader: Arc<dyn DirReader>,
     pub(crate) sends: Vec<(EntityId, StatSend)>,
@@ -33,9 +34,9 @@ impl LaneTask for StatTask {
             .stat_names(folder, &self.names, &mut |name, meta| changes.push(Change { name: name.to_owned(), meta }));
         if let Some(((_, last), rest)) = self.sends.split_last() {
             for (_, send) in rest {
-                send(self.folder.clone(), changes.clone());
+                send(self.folder.to_path_buf(), changes.clone());
             }
-            last(self.folder, changes);
+            last(self.folder.into_path_buf(), changes);
         }
     }
 

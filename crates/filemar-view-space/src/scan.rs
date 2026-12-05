@@ -48,6 +48,7 @@ impl Space {
             let tree = crate::model::flat(root, items);
             return self.swap_tree(vcx, Arc::new(tree), Some((stamp.index, order)));
         }
+        let Some(root) = vcx.host().local_path(&root) else { return };
         sc.set_source(Some(Source::Disk { refreshes }));
         let (id, control) = sc.start();
         let (send, reader) = (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
@@ -70,12 +71,16 @@ impl Space {
         else {
             return self.scan(vcx, Feed::Disk);
         };
+        let host = vcx.host();
+        let (Some(dir), Some(root)) = (host.local_path(&tree.path(folder)), host.local_path(&tree.root)) else {
+            return self.scan(vcx, Feed::Disk);
+        };
         let (id, control) = self.slot.job_mut().start_patch();
         let (send, listing, reader) =
             (vcx.core.view_sender(super::ID), vcx.core.content().shared(), filemar_platform::current().dir_reader());
         let started = filemar_ui_base::worker::spawn("space-patch", move || {
             let mut tree = UsageTree::clone(&tree);
-            let (dir, volumes) = (tree.path(folder), reader.volumes(&tree.root));
+            let volumes = reader.volumes(&root);
             let items =
                 listing.ixs().filter(|&i| !listing[i].is_removed()).map(|i| (listing.os_name(i), listing.meta(i)));
             let mut scan_new = |name: &std::ffi::OsStr, attrs: Attrs| {

@@ -8,10 +8,11 @@ use super::{SearchOptions, walk};
 use crate::control::Control;
 use crate::listing::DirReader;
 use crate::listing::{CloudState, ItemMeta};
+use crate::path::LocalPath;
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, mpsc};
 
@@ -87,7 +88,7 @@ const SKIPPED_EXTENSIONS: &[&str] = &[
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContentHit {
-    pub path: PathBuf,
+    pub path: LocalPath,
     /// Metadata of the file as seen while walking.
     pub meta: ItemMeta,
     /// 1-based number of the first matching line.
@@ -99,7 +100,7 @@ pub struct ContentHit {
 /// Searches the files below `root` for `term` with several worker threads (half the cores, 2..=8). Hits
 /// arrive in `on_hit` from the worker threads; returns the number of hits.
 pub fn content_search(
-    root: &Path,
+    root: &LocalPath,
     term: &str,
     reader: &dyn DirReader,
     options: &SearchOptions,
@@ -112,12 +113,12 @@ pub fn content_search(
 /// [`content_search`] of only the files `accept` takes (folder, name, metadata; called on the walking thread for
 /// every entry, folders included, so it can also report progress).
 pub fn content_search_where(
-    root: &Path,
+    root: &LocalPath,
     term: &str,
     reader: &dyn DirReader,
     options: &SearchOptions,
     control: &Control,
-    accept: &mut dyn FnMut(&Path, &OsStr, &ItemMeta) -> bool,
+    accept: &mut dyn FnMut(&LocalPath, &OsStr, &ItemMeta) -> bool,
     on_hit: &(dyn Fn(ContentHit) + Sync),
 ) -> usize {
     let term = term.trim().to_lowercase();
@@ -127,7 +128,7 @@ pub fn content_search_where(
     let needle = Needle::new(&term);
     let workers = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(2, 8));
     let hits = AtomicUsize::new(0);
-    let (tx, rx) = mpsc::sync_channel::<(PathBuf, ItemMeta)>(1024);
+    let (tx, rx) = mpsc::sync_channel::<(LocalPath, ItemMeta)>(1024);
     let rx = Mutex::new(rx);
     std::thread::scope(|s| {
         for _ in 0..workers {

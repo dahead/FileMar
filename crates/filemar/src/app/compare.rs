@@ -149,7 +149,7 @@ impl CompareSession {
         }
         self.stale = false;
         let folders = match (a.read(cx).plain_folder(), b.read(cx).plain_folder()) {
-            (Some(fa), Some(fb)) => Some((fa.to_path_buf(), fb.to_path_buf())),
+            (Some(fa), Some(fb)) => Some((fa.clone(), fb.clone())),
             _ => None,
         };
         let reads_files = options.mode == filemar_fs::compare::CompareMode::Content || options.subfolders;
