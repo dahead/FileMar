@@ -231,7 +231,7 @@ pub trait ItemTargets {
         if vcx.core.has_selection() || !self.picks() {
             return vcx.selection_targets();
         }
-        Targets { items: self.picked(vcx), folder: vcx.core.folder().to_path_buf(), source: TargetSource::View }
+        Targets { items: self.picked(vcx), folder: vcx.core.place().cloned(), source: TargetSource::View }
     }
 
     /// Runs `op` on `targets` the view's own way; [`OpUse::Unhandled`] leaves it to the window's operation.

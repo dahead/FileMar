@@ -10,7 +10,7 @@ use crate::commands::{Cmd, Command};
 use crate::list::{ListPane, ShownList};
 use crate::sidebar::{Row, RowTarget};
 use filemar_fs::listing::ItemKind;
-use filemar_fs::path::{Item, ItemPath, Place};
+use filemar_fs::path::{Item, Place};
 use filemar_view::item_targets::{TargetSource, Targets};
 use gpui::{App, Entity};
 use std::path::Path;
@@ -182,10 +182,9 @@ pub(super) fn targets(row: Option<&Row>, list: Option<Entity<ListPane>>, cx: &Ap
         // The targets name their items by path: the row's place or file is written as one here.
         let path = row.command_path().unwrap_or_default();
         let (folder, kind) = match &row.target {
-            RowTarget::File(file) => {
-                (file.parent().map_or_else(|| path.clone(), ItemPath::into_path_buf), ItemKind::File)
-            }
-            RowTarget::Place(_) | RowTarget::Action(_) => (path.clone(), ItemKind::Folder),
+            RowTarget::File(file) => (file.parent().map(Place::from), ItemKind::File),
+            RowTarget::Place(place) => (Some(place.clone()), ItemKind::Folder),
+            RowTarget::Action(_) => (None, ItemKind::Folder),
         };
         let items = if Source::real(row) { vec![Item::new(path, kind)] } else { Vec::new() };
         return Some(Targets { items, folder, source: TargetSource::Row });

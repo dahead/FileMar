@@ -5,7 +5,7 @@
 //! (a share list), `::Tag:Red`, `::Search:<id>` (a saved search by its id, so the text stays when it is renamed) and
 //! `::Compare:12` (a comparison by its job's number, which lives only while the app runs).
 
-use super::remote_url::is_remote;
+use super::remote_url::names_server;
 use super::value::ArchiveLocation;
 use super::{ArchiveFormat, ArchivePath, LocalPath, Place, PlaceRules, RemotePath, Rules, ServerName};
 use crate::tags::{TagName, TagNameError};
@@ -58,7 +58,7 @@ impl Place {
             if let Some(place) = virtual_place(text)? {
                 return Ok(place);
             }
-            if is_remote(path) {
+            if names_server(text) {
                 return RemotePath::parse_str(text).map(Place::Remote).ok_or(PlaceError::Server);
             }
             if let Some(server) = share_list(text, rules.slash_share_lists()) {
@@ -82,16 +82,6 @@ impl Place {
             }
             _ => PathBuf::from(self.to_string()),
         }
-    }
-
-    /// [`Place::parent`] of the place a text names, as text.
-    pub fn parent_of(path: &Path, drives_in_this_pc: bool, rules: &dyn PlaceRules) -> Option<PathBuf> {
-        Place::from_path(path, rules).ok()?.parent(drives_in_this_pc).map(|p| p.to_path())
-    }
-
-    /// Whether `path` is This PC's text (no parsing, no allocation).
-    pub fn is_this_pc_path(path: &Path) -> bool {
-        path.as_os_str() == THIS_PC
     }
 }
 

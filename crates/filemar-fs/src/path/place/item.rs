@@ -147,7 +147,7 @@ impl FromStr for ItemPath {
         if text.is_empty() {
             return Err(NoItemPath);
         }
-        if super::remote_url::is_remote(Path::new(text)) {
+        if super::remote_url::names_server(text) {
             return RemotePath::parse_str(text).map(ItemPath::Remote).ok_or(NoItemPath);
         }
         Ok(ItemPath::Local(LocalPath::stored(text)))

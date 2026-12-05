@@ -13,6 +13,7 @@ use crate::ops::{self, JobSpec, clip::CutMark};
 use filemar_core::folder_colors::PaletteColor;
 use filemar_core::undo::HistoryStep;
 use filemar_fs::archive::{self, ArchiveFormat};
+use filemar_fs::path::ItemLocation;
 use filemar_fs::path::Place;
 use filemar_fs::transfer::{ConflictPolicy, OpKind, TransferMode};
 use filemar_i18n::tf;
@@ -38,7 +39,8 @@ impl Transfers {
         }
         let count = paths.len();
         let names = paths.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).collect();
-        let folder = paths[0].parent().map_or(targets.folder, |p| p.to_path_buf());
+        let folder = paths[0].parent().map(PathBuf::from).or_else(|| targets.folder.map(|f| f.to_path()));
+        let folder = folder.unwrap_or_default();
         CutMark::set((intent == ClipboardIntent::Cut).then_some((folder, names)), wcx.cx);
         let what = filemar_i18n::tn!("common.items", count);
         let message = match (intent, crate::commands::keymap::shortcut_label(Cmd::Paste, wcx.cx)) {
@@ -50,12 +52,12 @@ impl Transfers {
         self.show_message(message, false, wcx.cx);
         // The clipboard ports keep the intent as the bool "cut".
         let cut = intent == ClipboardIntent::Cut;
-        if paths.iter().any(|p| crate::archive::kind_of(p).is_remote()) {
+        let items = crate::archive::item_locations(&targets.items);
+        if items.iter().any(ItemLocation::is_remote) {
             super::remote_clip::put(paths, cut, wcx.cx);
             return;
         }
         let platform = filemar_platform::current();
-        let items: Vec<_> = paths.iter().filter_map(|p| crate::archive::item_location(p)).collect();
         let work = move || {
             let paths: Vec<PathBuf> = match crate::remote_files::materialize(&items) {
                 Ok(paths) => paths.into_iter().map(PathBuf::from).collect(),

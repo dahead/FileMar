@@ -10,6 +10,7 @@ use super::part::{WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::confirm::Confirm;
 use crate::ops;
+use filemar_fs::path::Place;
 use filemar_fs::transfer::OpKind;
 use filemar_i18n::t;
 use filemar_view::item_targets::{DeleteMode, ItemOp};
@@ -36,7 +37,7 @@ pub(super) fn delete(mode: DeleteMode, wcx: &mut WinCx<'_, '_>) {
     if paths.is_empty() {
         return;
     }
-    let remote = crate::archive::kind_of(&targets.folder).is_remote();
+    let remote = targets.folder.as_ref().is_some_and(Place::is_remote);
     if mode == DeleteMode::Trash && !remote {
         ops::start(OpKind::Trash, paths, None, wcx.read.id(), wcx.cx);
     } else if !SettingsStore::read(wcx.cx).windows.confirm_delete_permanently && !remote {

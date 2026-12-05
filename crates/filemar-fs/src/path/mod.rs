@@ -19,6 +19,6 @@ pub use naming::{CopyMark, NameParts, NameProblem, NameRules, NameShape, free_na
 pub use paths::{PathCase, PathKey, normalize, trim_trailing_separator};
 pub use place::{
     ArchiveFormat, ArchiveLocation, ArchivePath, Connector, HostName, ItemLocation, ItemPath, LocalPath, NoItemPath,
-    Place, PlaceError, PlaceKind, PlaceRules, Protocol, RemotePath, Rules, Scheme, Server, ServerName, ServerPath,
-    ServerScheme, UserName,
+    Place, PlaceError, PlaceRules, Protocol, RemotePath, Rules, Scheme, Server, ServerName, ServerPath, ServerScheme,
+    UserName,
 };

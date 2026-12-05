@@ -49,11 +49,6 @@ pub enum ItemAt<'a> {
 }
 
 impl<'a> ItemAt<'a> {
-    /// No item: the key of an icon that does not depend on a path (its path is empty).
-    pub fn nowhere() -> Self {
-        ItemAt::In(Path::new(""), OsStr::new(""))
-    }
-
     /// An item known by its full path (the trash, tag and compare views): the same key as in its folder's view.
     pub fn of(path: &'a Path) -> Self {
         match (path.parent(), path.file_name()) {

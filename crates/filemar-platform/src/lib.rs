@@ -66,8 +66,8 @@ pub fn ui_thread() -> &'static dyn WindowChrome {
     &Native
 }
 
-/// How this system writes places, for reading a path's kind (fs's `path::PlaceKind`), without the folders the app
-/// learned.
+/// How this system writes places, for reading the place a path names (fs's `path::Place::from_path`), without the
+/// folders the app learned.
 pub fn place_rules() -> filemar_fs::path::Rules {
     filemar_fs::path::Rules { slash_share_lists: current().capabilities().slash_share_lists }
 }

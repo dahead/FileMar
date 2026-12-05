@@ -39,7 +39,7 @@ fn display_name(path: &Path) -> Option<String> {
 
 /// A folder on another computer (a UNC path or a mapped network drive): looking at it may wait for an
 /// unreachable server for a long time. Asking for the drive type does not contact the server.
-fn is_remote(path: &Path) -> bool {
+fn on_network(path: &Path) -> bool {
     if UncPath::of(path).is_some() {
         return true;
     }
@@ -75,7 +75,7 @@ pub(crate) fn user_folders() -> Vec<Location> {
             let path = known_folder(id)?;
             // A folder redirected to a server is listed without a look at it (an unreachable server held up the
             // whole first read of the locations); opening it tells whether it is there.
-            let name = if is_remote(&path) {
+            let name = if on_network(&path) {
                 localized_name(id).unwrap_or_else(|| file_name(&path, fallback))
             } else if path.is_dir() {
                 display_name(&path).unwrap_or_else(|| file_name(&path, fallback))

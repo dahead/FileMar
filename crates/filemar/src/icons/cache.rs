@@ -173,9 +173,10 @@ impl Icons {
     /// The icon of a place (drive, user folder, This PC, …); valid for the whole session like type icons. `path`
     /// only counts where the platform's icon depends on it ([`PlaceIcon::per_path`]).
     pub(crate) fn place_icon(&mut self, place: PlaceIcon, at: ItemAt, px: u32) -> Option<Icon> {
-        let at = if place.per_path() { at } else { ItemAt::nowhere() };
+        let at = place.per_path().then_some(at);
         let key = CacheKey::new(KeyKind::Place, |h| (place, at, px).hash(h));
-        self.lookup(key, Scope::Session, || Job::Place { place, path: at.path(), px })
+        // The platform reads the path only where the icon depends on it.
+        self.lookup(key, Scope::Session, || Job::Place { place, path: at.map(|at| at.path()).unwrap_or_default(), px })
     }
 
     /// The icon of a folder shown by its path if it is ready – without asking for it: the icon of `place` (as
@@ -189,7 +190,7 @@ impl Icons {
     ) -> Option<Icon> {
         let key = match (place, color) {
             (Some(place), _) => {
-                let at = if place.per_path() { ItemAt::of(path) } else { ItemAt::nowhere() };
+                let at = place.per_path().then(|| ItemAt::of(path));
                 CacheKey::new(KeyKind::Place, |h| (place, at, px).hash(h))
             }
             (None, Some(color)) => CacheKey::new(KeyKind::Folder, |h| (color, px).hash(h)),

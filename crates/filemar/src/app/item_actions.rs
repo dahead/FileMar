@@ -122,11 +122,12 @@ impl ItemActions {
 
     /// Opens the picked folder with the system's file manager.
     fn open_in_system_file_manager(read: WinRead<'_>, cx: &mut Context<Root>) {
-        let Some(folder) = read.targets(cx).map(|t| t.folder) else { return };
+        let Some(folder) = read.targets(cx).and_then(|t| t.folder) else { return };
         let platform = filemar_platform::current();
         on_worker("open-external", cx, move || {
-            let result = require_local(&folder).and_then(|local| platform.launcher().open(&local, None));
-            result.err().map(|e| tf!("common.cannot_open", folder.display(), e))
+            let local = crate::archive::require_local_folder(Some(&folder));
+            let result = local.and_then(|local| platform.launcher().open(&local, None));
+            result.err().map(|e| tf!("common.cannot_open", folder, e))
         });
     }
 
@@ -134,12 +135,12 @@ impl ItemActions {
     fn open_in_terminal(read: WinRead<'_>, cx: &mut Context<Root>) {
         let Some(targets) = read.targets(cx) else { return };
         let dir = match targets.items.as_slice() {
-            [one] if one.is_folder() => one.path.clone(),
-            _ => targets.folder,
+            [one] if one.is_folder() => require_local(&one.path),
+            _ => crate::archive::require_local_folder(targets.folder.as_ref()),
         };
         let platform = filemar_platform::current();
         on_worker("open-terminal", cx, move || {
-            let result = require_local(&dir).and_then(|local| platform.launcher().open_terminal(&local));
+            let result = dir.and_then(|local| platform.launcher().open_terminal(&local));
             result.err().map(|e| tf!("common.cannot_open_terminal", e))
         });
     }
@@ -194,7 +195,7 @@ impl ItemActions {
         let Some(targets) = wcx.read.targets(wcx.cx) else { return };
         let mut paths = targets.paths();
         if paths.is_empty() {
-            paths.push(targets.folder);
+            paths.extend(targets.folder.map(|f| f.to_path()));
         }
         if let Some(error) = native_menu_for(&paths, wcx.window) {
             wcx.request(WindowRequest::Message(error, true));

@@ -6,7 +6,7 @@
 
 use super::core::ListCore;
 use super::view_cx::ViewCx;
-use filemar_fs::path::Item;
+use filemar_fs::path::{Item, Place};
 use std::ops::Deref;
 use std::path::PathBuf;
 
@@ -21,11 +21,11 @@ pub enum TargetSource {
     Row,
 }
 
-/// The items a command acts on, and the folder it acts on when it needs one (the list's folder, the row's folder).
+/// The items a command acts on, and the place it acts on when it needs one (the list's place, the row's folder).
 #[derive(Clone, Debug)]
 pub struct Targets {
     pub items: Vec<Item>,
-    pub folder: PathBuf,
+    pub folder: Option<Place>,
     pub source: TargetSource,
 }
 
@@ -85,6 +85,6 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
             .filter_map(|i| Some(Item::new(self.item_location(i)?.to_path_buf(), core.listing().item(i).kind())))
             .collect();
         items.extend(core.deep().items());
-        Targets { items, folder: core.folder().to_path_buf(), source: TargetSource::List }
+        Targets { items, folder: core.place().cloned(), source: TargetSource::List }
     }
 }

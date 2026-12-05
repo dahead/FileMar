@@ -6,7 +6,7 @@ use filemar_core::settings::LearnedFolders as Bound;
 use filemar_fs::archive::{self, ArchiveFormat, Existing};
 use filemar_fs::control::Control;
 use filemar_fs::path::ArchivePath;
-use filemar_fs::path::{ArchiveLocation, ItemLocation, ItemPath, LocalPath, Place, PlaceKind};
+use filemar_fs::path::{ArchiveLocation, ItemLocation, ItemPath, LocalPath, Place};
 use filemar_i18n::t;
 use std::collections::{HashSet, VecDeque};
 use std::ffi::OsStr;
@@ -136,16 +136,17 @@ pub(crate) fn require_local(path: &Path) -> io::Result<LocalPath> {
     local_path(path).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, t("common.not_on_this_computer")))
 }
 
-/// The kind of place `path` names (an item's or a row's path, not kept), archives told from real folders by what the
-/// folder readers learned. No I/O.
-pub(crate) fn kind_of(path: &Path) -> PlaceKind {
-    PlaceKind::of(path, &LearnedFolders)
-}
-
 /// The place `path` names (an item's or a row's path, not kept), archives told from real folders by what the folder
 /// readers learned; `None` for a text that names no place. No I/O.
 pub(crate) fn place_of(path: &Path) -> Option<Place> {
     Place::from_path(path, &LearnedFolders).ok()
+}
+
+/// The folder on this computer a terminal or the system's file manager opens for `place` ([`Place::shell_folder`]:
+/// for a folder inside an archive the archive's folder), or the error [`require_local`] gives where there is none.
+pub(crate) fn require_local_folder(place: Option<&Place>) -> io::Result<LocalPath> {
+    let local = place.and_then(Place::shell_folder);
+    local.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, t("common.not_on_this_computer")))
 }
 
 /// Checks the parts of `place`'s path with an archive ending on disk (a folder on this computer or inside an

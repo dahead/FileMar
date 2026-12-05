@@ -247,8 +247,8 @@ impl JobSpec {
 
     /// The card's texts; `trash` is the platform's name of the trash.
     pub(crate) fn text(&self, trash: &'static str) -> TaskText {
-        // A server path's folder as the lists show it (the server's root is `sftp://host/`).
-        let parent = |p: &PathBuf| Place::parent_of(p, false, &ItemRules);
+        // Archives to extract and duplicates to link lie on this computer.
+        let parent = |p: &PathBuf| Some(local_path(p)?.folder()?.into_path_buf());
         let (running, done, detail, folders) = match self {
             JobSpec::Transfer { kind, sources, target } => {
                 let paths: Vec<PathBuf> = sources.iter().map(ItemPath::to_path_buf).collect();

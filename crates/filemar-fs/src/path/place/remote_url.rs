@@ -16,16 +16,16 @@ pub struct RemotePath {
     pub path: ServerPath,
 }
 
-/// Whether `path` starts with a server's scheme (no allocation): the place parser's first look.
-pub(super) fn is_remote(path: &Path) -> bool {
-    path.to_str().is_some_and(|s| scheme_len(s).is_some())
+/// Whether `text` starts with a server's scheme (no allocation): the place parser's first look.
+pub(super) fn names_server(text: &str) -> bool {
+    split_scheme(text).is_some()
 }
 
-/// Length of `sftp://` (etc.) at the start of `s`.
-fn scheme_len(s: &str) -> Option<usize> {
-    let head = &s.as_bytes()[..s.len().min(8)];
+/// The protocol of the scheme `text` starts with (`sftp://`, …) and the text after it; `None` for any other text.
+fn split_scheme(text: &str) -> Option<(Protocol, &str)> {
+    let head = &text.as_bytes()[..text.len().min(8)];
     let end = head.windows(3).position(|w| w == b"://")?;
-    Protocol::from_name(&s[..end]).map(|_| end + 3)
+    Some((Protocol::from_name(&text[..end])?, &text[end + 3..]))
 }
 
 impl RemotePath {
@@ -36,10 +36,7 @@ impl RemotePath {
 
     /// Like [`RemotePath::parse`] for typed text (also `ssh://`, `scp://`, `ftpes://`).
     pub fn parse_str(text: &str) -> Option<RemotePath> {
-        let text = text.trim();
-        let start = scheme_len(text)?;
-        let protocol = Protocol::from_name(&text[..start - 3])?;
-        let rest = &text[start..];
+        let (protocol, rest) = split_scheme(text.trim())?;
         let rest = if MAIN_SEPARATOR == '\\' { rest.replace('\\', "/") } else { rest.to_owned() };
         let (authority, path) = match rest.find('/') {
             Some(i) => (&rest[..i], &rest[i..]),

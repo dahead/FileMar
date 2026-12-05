@@ -178,7 +178,7 @@ Made 2026-12-03.
 The core of review item 7. A place is one sum type from the parser to the session; text exists only in the address
 bar, at the stored form and in display.
 
-#### D7a The `Place` type in `filemar-fs`
+#### D7a The `Place` type in `filemar-fs` **done**
 
 - `enum Place { Folder(LocalPath), Archive(ArchiveLocation), Remote(RemotePath), ThisPc, Trash, Jobs,
   Shares(ServerName), Tag(TagId), SavedSearch(SavedSearchId), Compare(CompareId) }` with `parent() -> Option<Place>`,
@@ -196,7 +196,7 @@ bar, at the stored form and in display.
 - Small fixes: K7 (passwords as `Secret`, together with R3's login types).
 - Findings: F1, F2, F3, F4, F5, F7, F10, F25, R3 (user), R4 (path text).
 
-#### D7b Typed paths in the VFS and the engine
+#### D7b Typed paths in the VFS and the engine **done**
 
 - `Vfs` with an associated path type (`LocalPath` for `LocalFs`, `ServerPath` for `RemoteVfs`) or one `VfsPath`
   enum; no stripping of server keys from path text, no string joins.
@@ -207,7 +207,7 @@ bar, at the stored form and in display.
   (unreadable entries reported) and its `list_paths` callers.
 - Findings: F40, F41, F52.
 
-#### D7c Stored and remembered places in `filemar-core`
+#### D7c Stored and remembered places in `filemar-core` **done**
 
 - `Place`/`LocalPath` in session tabs and terminals, navigation history, recent folders, favorites, hidden favorites,
   folder colors (keyed by `PathKey`), cloud sync pairs, font paths, shelf items, remembered servers, update sources
@@ -221,7 +221,7 @@ bar, at the stored form and in display.
   address (decision 6); a check against an existing `session.json` and `settings.toml` before the commit.
 - Findings: C1, C2, C3, C6, C7, C8, C12, C21, C33, C38 (addresses), C17 (paths), C52, C53, A5, A34, A53, A76.
 
-#### D7d Places at the platform ports
+#### D7d Places at the platform ports **done**
 
 - `DirReader` implementations receive a `LocalPath` (virtual places never reach them), `Launcher::open_url(&Url)`,
   drive letters and UNC paths as typed values on Windows, `Location::remote` split into its three meanings, XDG user
@@ -229,7 +229,7 @@ bar, at the stored form and in display.
 - `DevicePath` (P16) is made here for P7's typed fields; D21 uses it.
 - Findings: P1, P2, P6, P7, P11, U1.
 
-#### D7e Places in the app
+#### D7e Places in the app **done**
 
 - Navigation takes a `Place` (no `PathBuf` that is asked for its kind again); the list, the tabs, the address bar,
   drag and drop, the shelf, the sidebar, rsync, the preview loader and Properties keep the `Place`/`Item` they got.
@@ -239,7 +239,7 @@ bar, at the stored form and in display.
 - Findings: A2, A4, A33, A40, A42, A45, L1, L2, L3, L8, L9, L19, TB2, TB6 (places), TB14, NV1, NV2, NV3, DR3, DR4,
   SB7 (places), SH2, SV7, SV8, SY3, DL1, DL2 (places), PV2 (places), DL13 (paths), TL2.
 
-#### D7f Places at the view ports
+#### D7f Places at the view ports **done**
 
 - `ViewHost` hands out typed places and items (`ViewHost::place_kind`, `local_path`, `is_archive_name` disappear),
   `DragOver::target: Option<Place>`, `ListChange` and `ViewEvent` with places and items, `Found::Place(Place)`,
