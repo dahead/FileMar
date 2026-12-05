@@ -162,9 +162,8 @@ impl FolderColors {
         path.ancestors().find_map(|p| self.get(p))
     }
 
-    /// Colors set directly on subfolders of `folder`, as (name key, color). Name keys follow the path case rule
-    /// ([`PathCase::key`] of the folder name).
-    pub fn children_of(&self, folder: &Path) -> Vec<(String, Rgb)> {
+    /// Colors set directly on subfolders of `folder`.
+    pub fn children_of(&self, folder: &Path) -> Vec<ColoredChild> {
         if self.colors.is_empty() {
             return Vec::new();
         }
@@ -174,7 +173,8 @@ impl FolderColors {
             .filter_map(|(key, color)| {
                 let path = key.as_path();
                 let name = path.file_name()?.to_str()?;
-                (self.case.path_key(path.parent()?) == parent).then(|| (name.to_owned(), *color))
+                (self.case.path_key(path.parent()?) == parent)
+                    .then(|| ColoredChild { name_key: name.to_owned(), color: *color })
             })
             .collect()
     }
@@ -183,15 +183,13 @@ impl FolderColors {
         self.case
     }
 
-    /// The colored folders strictly below `folder`, as (path key, color): paths in the form of the path case rule
-    /// ([`PathCase::path_key`]), so compare their parts with [`PathCase::os_eq`].
-    pub fn below(&self, folder: &Path) -> Vec<(std::path::PathBuf, Rgb)> {
+    /// The colored folders strictly below `folder`.
+    pub fn below(&self, folder: &Path) -> Vec<ColoredFolder> {
         let top = self.case.path_key(folder);
         self.colors
             .iter()
-            .map(|(key, color)| (key.as_path(), *color))
-            .filter(|(path, _)| *path != top.as_path() && self.case.is_under(path, top.as_path()))
-            .map(|(path, color)| (path.to_path_buf(), color))
+            .filter(|(key, _)| **key != top && self.case.is_under(key.as_path(), top.as_path()))
+            .map(|(key, color)| ColoredFolder { key: key.clone(), color: *color })
             .collect()
     }
 
@@ -215,6 +213,30 @@ impl FolderColors {
         }
         self.version += 1;
     }
+}
+
+/// A subfolder with a color set on it ([`FolderColors::children_of`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ColoredChild {
+    /// The folder's name in the form of the path case rule ([`PathCase::key`]).
+    pub name_key: String,
+    pub color: Rgb,
+}
+
+impl ColoredChild {
+    /// Whether this is the subfolder named `name`.
+    pub fn is_named(&self, name: &str, case: PathCase) -> bool {
+        case.key(name) == self.name_key
+    }
+}
+
+/// A folder with a color set on it ([`FolderColors::below`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ColoredFolder {
+    /// The folder's path key: its path in the form of the path case rule, so compare its parts with
+    /// [`PathCase::os_eq`].
+    pub key: PathKey,
+    pub color: Rgb,
 }
 
 /// Color for a new tab group: the first palette color no tab uses, otherwise cycling by tab count.

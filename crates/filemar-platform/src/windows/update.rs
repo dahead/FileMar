@@ -29,11 +29,9 @@ fn os_error(e: windows::core::Error) -> io::Error {
     io::Error::other(e.message())
 }
 
-pub(super) fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result<()> {
-    // WinHTTP follows redirects from https to https only (its default policy), so this covers them too.
-    if !filemar_core::update::is_https(url) {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("platform.https_only")));
-    }
+pub(super) fn download(url: &filemar_core::update::HttpsUrl, out: &mut dyn Write, control: &Control) -> io::Result<()> {
+    // WinHTTP follows redirects from https to https only (its default policy), so the address stays https.
+    let url = url.as_str();
     let url_wide: Vec<u16> = url.encode_utf16().collect();
     // Null pointers with a non-zero length: WinHttpCrackUrl points into `url_wide`.
     let mut parts = URL_COMPONENTS {

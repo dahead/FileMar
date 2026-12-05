@@ -16,7 +16,8 @@ impl NodeColors {
         let key = (tree_key, colors.version());
         if self.key != Some(key) {
             let below = colors.below(&tree.root);
-            self.colors = model::folder_colors(tree, colors.inherited(&tree.root), &below, colors.case());
+            let below = below.iter().map(|f| (f.key.as_path(), f.color));
+            self.colors = model::folder_colors(tree, colors.inherited(&tree.root), below, colors.case());
             self.key = Some(key);
         }
     }

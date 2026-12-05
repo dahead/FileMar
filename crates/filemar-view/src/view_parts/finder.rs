@@ -4,6 +4,7 @@
 
 use crate::core::{IndexStamp, ListCore};
 use crate::view_cx::ViewRead;
+use filemar_core::navigation::FavoriteTarget;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
 use filemar_ui_base::geom::{Rect, v2};
@@ -102,13 +103,15 @@ impl Finder {
             }
             Source::Places => {
                 let host = vcx.host();
-                let favorites =
-                    host.settings(cx).navigation.favorites.iter().filter(|x| !x.is_file()).map(|x| x.path());
+                let favorites = host.settings(cx).navigation.favorites.iter().filter_map(|x| match x.target() {
+                    FavoriteTarget::Folder(place) => Some(place),
+                    FavoriteTarget::File(_) => None,
+                });
                 let recent = host.session(cx).recent_folders.iter();
-                for path in favorites.chain(recent) {
-                    let p = PathBuf::from(path);
+                for place in favorites.chain(recent) {
+                    let p = place.to_path();
                     let known = self.hits.iter().any(|h| matches!(h, Found::Place(x) if *x == p));
-                    if !known && (q.is_empty() || path.to_lowercase().contains(&q)) {
+                    if !known && (q.is_empty() || place.to_string().to_lowercase().contains(&q)) {
                         self.hits.push(Found::Place(p));
                     }
                 }

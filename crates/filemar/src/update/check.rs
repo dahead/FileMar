@@ -4,7 +4,7 @@
 
 use super::fetch::{self, MAX_TEXT};
 use super::inner::InFlight;
-use filemar_core::update::{self, PackageKind, PublicKey, Release, UpdateError, Version};
+use filemar_core::update::{self, PackageKind, PublicKey, Release, UpdateError, UpdateLocation, UpdateSource, Version};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -20,11 +20,11 @@ impl Probe {
     fn start(source: &Source, in_flight: &InFlight) -> Option<Probe> {
         let mut busy = in_flight.lock().unwrap_or_else(|e| e.into_inner());
         let label = source.label();
-        if busy.iter().any(|b| b == label) {
+        if busy.contains(&label) {
             return None;
         }
-        busy.push(label.to_owned());
-        Some(Probe(label.to_owned(), in_flight.clone()))
+        busy.push(label.clone());
+        Some(Probe(label, in_flight.clone()))
     }
 }
 
@@ -37,20 +37,21 @@ impl Drop for Probe {
 #[derive(Clone)]
 enum Source {
     Codeberg,
-    User(String),
+    User(UpdateSource),
 }
 
 impl Source {
-    fn label(&self) -> &str {
+    /// The source as the messages and the probes in flight name it.
+    fn label(&self) -> String {
         match self {
-            Source::Codeberg => "Codeberg",
-            Source::User(s) => s,
+            Source::Codeberg => "Codeberg".to_owned(),
+            Source::User(source) => source.to_string(),
         }
     }
 }
 
 pub(super) fn run(
-    user_sources: &[String],
+    user_sources: &[UpdateSource],
     kind: PackageKind,
     in_flight: &InFlight,
 ) -> Result<Option<Release>, UpdateError> {
@@ -62,13 +63,13 @@ pub(super) fn run(
     let (mut releases, mut errors, mut reached, mut asked) = (Vec::new(), Vec::new(), 0, 0);
     for source in &sources {
         let Some(probe) = Probe::start(source, in_flight) else {
-            errors.push(UpdateError::Source(source.label().to_owned(), Box::new(UpdateError::StillProbing)));
+            errors.push(UpdateError::Source(source.label(), Box::new(UpdateError::StillProbing)));
             continue;
         };
         let (tx, source, keys) = (tx.clone(), source.clone(), keys.clone());
         let spawned = filemar_ui_base::worker::start("update-source", move || {
             let result = fetch(&source, &update::target(), kind, current, &keys)
-                .map_err(|e| UpdateError::Source(source.label().to_owned(), Box::new(e)));
+                .map_err(|e| UpdateError::Source(source.label(), Box::new(e)));
             drop(probe);
             let _ = tx.send(result);
         });
@@ -103,7 +104,7 @@ fn fetch(
 ) -> Result<Option<Release>, UpdateError> {
     let (location, signed) = match source {
         Source::Codeberg => {
-            let release = match fetch::read_text(update::CODEBERG_LATEST, MAX_TEXT) {
+            let release = match fetch::read_text(&update::codeberg_latest(), MAX_TEXT) {
                 Ok(text) => text,
                 // No release published yet (HTTP 404).
                 Err(UpdateError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -117,14 +118,14 @@ fn fetch(
             }
         }
         Source::User(source) => {
-            let location = update::manifest_location(source, target);
-            let signed = fetch::signature_location(&location);
+            let location: UpdateLocation = source.manifest(target)?;
+            let signed = location.signature();
             (location, Some(signed))
         }
     };
     let text = fetch::read_text(&location, MAX_TEXT)?;
     // Reading the version needs no trust; everything else in the manifest counts only once it is verified.
     let Some(release) = update::parse_manifest(&text, &location, target, kind, current)? else { return Ok(None) };
-    fetch::verify_signed(&text, signed.as_deref(), keys)?;
+    fetch::verify_signed(&text, signed.as_ref(), keys)?;
     Ok(Some(release))
 }

@@ -10,7 +10,7 @@ pub(super) fn ui_font() -> Option<FontFace> {
         .map(|(name, family)| (fonts.join(name), family))
         .find(|(path, _)| path.is_file())
         .map(|(path, family)| FontFace {
-            path: path.to_string_lossy().into_owned(),
+            path: filemar_fs::path::LocalPath::from_system(path),
             index: 0,
             family: (*family).to_owned(),
         })

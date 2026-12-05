@@ -6,7 +6,7 @@
 use super::loader::{Loader, Wake};
 use filemar_core::session::WindowSession;
 use filemar_core::settings::LearnedFolders;
-use filemar_fs::path::PathCase;
+use filemar_fs::path::{PathCase, Place};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -35,7 +35,7 @@ pub(crate) fn start(windows: &[WindowSession], learned: LearnedFolders) {
             _ => active.checked_sub(1).filter(|&left| window.tabs[left].split),
         };
         for tab in [Some(active), partner].into_iter().flatten().filter_map(|i| window.tabs.get(i)) {
-            let folder = PathBuf::from(&tab.path);
+            let Some(folder) = tab.place.as_ref().map(Place::to_path) else { continue };
             if tab.shell_tab || !worth_reading(&folder) || prefetched.iter().any(|p| p.folder == folder) {
                 continue;
             }

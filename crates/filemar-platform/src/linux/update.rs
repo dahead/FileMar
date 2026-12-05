@@ -2,7 +2,7 @@
 //! proxy settings and certificate store, and keep a TLS stack with C code out of filemar.
 
 use crate::types::Installation;
-use filemar_core::update::PackageKind;
+use filemar_core::update::{HttpsUrl, PackageKind};
 use filemar_fs::control::Control;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -21,10 +21,8 @@ pub(super) fn installation() -> Option<Installation> {
     (!managed).then_some(Installation { exe, kind: PackageKind::Tarball })
 }
 
-pub(super) fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result<()> {
-    if !filemar_core::update::is_https(url) {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("platform.https_only")));
-    }
+pub(super) fn download(url: &HttpsUrl, out: &mut dyn Write, control: &Control) -> io::Result<()> {
+    let url = url.as_str();
     let agent = format!("filemar/{}", filemar_core::VERSION);
     let curl = Command::new("curl")
         // https only, also after a redirect (curl would follow one to http, ftp or a file otherwise).

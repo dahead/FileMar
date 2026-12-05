@@ -52,19 +52,19 @@ impl Env<'_> {
             UndoEntry::Rename { folder, pairs } => Some(self.rename(folder, pairs)),
             UndoEntry::Move { pairs } => Some(self.moves(pairs)),
             UndoEntry::Created { paths } => {
-                let existing: Vec<PathBuf> = paths.iter().filter(|p| p.symlink_metadata().is_ok()).cloned().collect();
-                let failed = self.trash.trash(&existing);
+                let existing: Vec<LocalPath> = paths.iter().filter(|p| p.symlink_metadata().is_ok()).cloned().collect();
+                let failed = self.trash.trash(&system_paths(&existing));
                 let trashed = without(existing, &failed);
                 self.errors.extend(failed);
                 Some(UndoEntry::Trashed { paths: trashed })
             }
             UndoEntry::Trashed { paths } => {
-                let (taken, free): (Vec<&PathBuf>, Vec<&PathBuf>) =
+                let (taken, free): (Vec<&LocalPath>, Vec<&LocalPath>) =
                     paths.iter().partition(|p| p.symlink_metadata().is_ok());
                 let already = filemar_i18n::t("common.already_exists");
-                self.errors.extend(taken.into_iter().map(|p| OpError::new(p.clone(), already)));
-                let free: Vec<PathBuf> = free.into_iter().cloned().collect();
-                let failed = self.trash.restore(&free);
+                self.errors.extend(taken.into_iter().map(|p| OpError::new(p.to_path_buf(), already)));
+                let free: Vec<LocalPath> = free.into_iter().cloned().collect();
+                let failed = self.trash.restore(&system_paths(&free));
                 let restored = without(free, &failed);
                 self.errors.extend(failed);
                 Some(UndoEntry::Created { paths: restored })
@@ -83,7 +83,7 @@ impl Env<'_> {
                         self.tags.read(path).and_then(|now| self.tags.write(path, value.as_deref()).map(|()| now));
                     match written {
                         Ok(now) => inverse.push((path.clone(), now)),
-                        Err(e) => self.errors.push(OpError::new(path.clone(), e.to_string())),
+                        Err(e) => self.errors.push(OpError::new(path.to_path_buf(), e.to_string())),
                     }
                 }
                 Some(UndoEntry::Tags { previous: inverse })
@@ -106,7 +106,7 @@ impl Env<'_> {
         }
     }
 
-    fn rename(&mut self, folder: &Path, pairs: &[(OsString, OsString)]) -> UndoEntry {
+    fn rename(&mut self, folder: &LocalPath, pairs: &[(OsString, OsString)]) -> UndoEntry {
         let reversed: Vec<(OsString, OsString)> =
             pairs.iter().rev().map(|(old, new)| (new.clone(), old.clone())).collect();
         let result = filemar_fs::rename::execute(folder, &reversed, self.case);
@@ -116,10 +116,10 @@ impl Env<'_> {
                 colors.move_path(&folder.join(from), &folder.join(to));
             }
         }
-        UndoEntry::Rename { folder: folder.to_path_buf(), pairs: result.done }
+        UndoEntry::Rename { folder: folder.clone(), pairs: result.done }
     }
 
-    fn moves(&mut self, pairs: &[(PathBuf, PathBuf)]) -> UndoEntry {
+    fn moves(&mut self, pairs: &[(LocalPath, LocalPath)]) -> UndoEntry {
         let mut back = Vec::new();
         for (from, to) in pairs.iter().rev() {
             match move_back(to, from, self.case, self.trash, self.files) {
@@ -129,7 +129,7 @@ impl Env<'_> {
                     }
                     back.push((to.clone(), from.clone()));
                 }
-                Err(e) => self.errors.push(OpError::new(to.clone(), e.to_string())),
+                Err(e) => self.errors.push(OpError::new(to.to_path_buf(), e.to_string())),
             }
         }
         UndoEntry::Move { pairs: back }
@@ -137,18 +137,23 @@ impl Env<'_> {
 }
 
 /// `paths` without those `failed` names (a set, so a large undo stays linear).
-fn without(paths: Vec<PathBuf>, failed: &[OpError]) -> Vec<PathBuf> {
+fn without(paths: Vec<LocalPath>, failed: &[OpError]) -> Vec<LocalPath> {
     if failed.is_empty() {
         return paths;
     }
-    let failed: std::collections::HashSet<&PathBuf> = failed.iter().map(|e| &e.path).collect();
-    paths.into_iter().filter(|p| !failed.contains(p)).collect()
+    let failed: std::collections::HashSet<&Path> = failed.iter().map(|e| e.path.as_path()).collect();
+    paths.into_iter().filter(|p| !failed.contains(p.as_path())).collect()
+}
+
+/// The paths as the trash takes them.
+fn system_paths(paths: &[LocalPath]) -> Vec<PathBuf> {
+    paths.iter().map(|p| p.to_path_buf()).collect()
 }
 
 /// Moves `current` back to `original` (rename, or copy + delete across volumes). Never overwrites.
 fn move_back(
-    current: &Path,
-    original: &Path,
+    current: &LocalPath,
+    original: &LocalPath,
     case: PathCase,
     trash: &Arc<dyn Trash>,
     files: &Arc<dyn Files>,
@@ -169,14 +174,13 @@ fn move_back(
     // unrelated item of that name may meanwhile sit in the original folder).
     let conflicts = Arc::new(FixedDecision(Resolution::Skip));
     let ctx = OpContext { case, trash: trash.clone(), files: files.clone(), conflicts, hub: None };
-    // Undo entries come only from operations on this computer.
-    let pair = [(LocalPath::from_system(current), LocalPath::from_system(original))];
+    let pair = [(current.clone(), original.clone())];
     let outcome = transfer::move_as(&pair, &ctx, &Control::new(), &Progress::default());
     if let Some(e) = outcome.errors.first() {
         return Err(io::Error::other(e.message.clone()));
     }
     // Skipped: the original name was taken meanwhile.
-    if !outcome.moved.iter().any(|(src, _)| src == current) {
+    if !outcome.moved.iter().any(|(src, _)| src == current.as_path()) {
         return Err(io::Error::new(io::ErrorKind::AlreadyExists, filemar_i18n::t("ops.original_name_taken")));
     }
     Ok(())

@@ -14,6 +14,7 @@ use crate::tabs::TabId;
 use crate::widgets::cursor::{Move, Rows};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::custom_commands::CustomCommandId;
+use filemar_core::navigation::FavoriteTarget;
 use filemar_fs::search::SavedSearchId;
 use filemar_i18n::tr_mark;
 use filemar_i18n::{Language, t};
@@ -372,7 +373,7 @@ impl PalettePart {
                 JumpSources { custom, tags, searches, ..Default::default() }
             }
             PaletteMode::Files => {
-                let files = SessionStore::read(cx).recent_files.iter().take(30).map(str::to_owned).collect();
+                let files = SessionStore::read(cx).recent_files.iter().take(30).map(ToString::to_string).collect();
                 JumpSources { files, ..Default::default() }
             }
             PaletteMode::Jump => jump_sources(wcx.read, cx),
@@ -459,17 +460,20 @@ fn jump_sources(read: WinRead<'_>, cx: &gpui::App) -> JumpSources {
     }
     let s = SettingsStore::read(cx);
     // Favorite files are jumped to through Recent files and their folder.
-    let folders = s.navigation.favorites.iter().filter(|f| !f.is_file());
-    sources.folders.extend(folders.map(|f| (f.path().to_owned(), tr_mark!("common.favorite"))));
-    let current = tabs.strip().active_tab().path().to_string_lossy();
+    let folders = s.navigation.favorites.iter().filter_map(|f| match f.target() {
+        FavoriteTarget::Folder(place) => Some(place),
+        FavoriteTarget::File(_) => None,
+    });
+    sources.folders.extend(folders.map(|place| (place.to_string(), tr_mark!("common.favorite"))));
+    let current = tabs.strip().active_tab().place().place();
     let case = filemar_platform::current().path_case();
     sources.folders.extend(
         SessionStore::read(cx)
             .recent_folders
-            .menu(&current, 30, case)
-            .map(|f| (f.to_owned(), tr_mark!("palette.recent"))),
+            .menu(current, 30, case)
+            .map(|place| (place.to_string(), tr_mark!("palette.recent"))),
     );
-    sources.files.extend(SessionStore::read(cx).recent_files.iter().take(30).map(str::to_owned));
+    sources.files.extend(SessionStore::read(cx).recent_files.iter().take(30).map(ToString::to_string));
     sources.custom = custom_names(cx);
     sources.tags = tag_names(cx);
     sources.searches = search_names(cx);

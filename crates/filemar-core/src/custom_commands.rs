@@ -8,9 +8,8 @@
 
 use crate::copy_path::PathStyle;
 use filemar_fs::listing::{Ext, FileType};
-use filemar_fs::path::{Item, NameParts};
+use filemar_fs::path::{Item, LocalPath, NameParts};
 use serde::{Deserialize, Serialize};
-use std::path::Path;
 
 /// Which items a command applies to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,7 +71,7 @@ impl Default for CustomCommand {
 pub struct Launch {
     pub program: String,
     pub args: Vec<String>,
-    pub working_dir: String,
+    pub working_dir: LocalPath,
 }
 
 impl CustomCommand {
@@ -103,16 +102,15 @@ impl CustomCommand {
     pub fn launches(
         &self,
         items: &[Item],
-        folder: &Path,
+        folder: &LocalPath,
         style: PathStyle,
         env: &dyn Fn(&str) -> Option<String>,
     ) -> Vec<Launch> {
-        let folder_item = [Item::folder(folder)];
+        let folder_item = [Item::folder(folder.as_path())];
         let items = if items.is_empty() { &folder_item[..] } else { items };
         let groups: Vec<&[Item]> = if self.per_item { items.chunks(1).collect() } else { vec![items] };
         let program = expand_env(self.program.trim(), style, env);
         let templates = split_args(&self.arguments, style);
-        let folder_text = folder.to_string_lossy();
         groups
             .into_iter()
             .map(|group| {
@@ -127,9 +125,9 @@ impl CustomCommand {
                 }
                 let dir = self.working_dir.trim();
                 let working_dir = if dir.is_empty() {
-                    folder_text.to_string()
+                    folder.clone()
                 } else {
-                    fill(&expand_env(dir, style, env), group, &folder_item[0])
+                    LocalPath::stored(fill(&expand_env(dir, style, env), group, &folder_item[0]))
                 };
                 Launch { program: program.clone(), args, working_dir }
             })

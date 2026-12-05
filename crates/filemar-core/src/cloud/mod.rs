@@ -11,6 +11,6 @@ mod server;
 pub use clients::ClientConfig;
 pub use model::{CloudFolder, CloudId, CloudProvider, CloudSettings, DropboxAccount, RsyncSettings, merge};
 pub use rsync::{
-    Direction, DryRun, RsyncPathFlavor, RunMode, SyncPair, SyncPairId, SyncRun, is_remote as is_rsync_remote,
+    Direction, DryRun, RsyncPathFlavor, RunMode, SyncPair, SyncPairId, SyncRemote, SyncRemoteError, SyncRun,
     parse_dry_run as parse_rsync_dry_run, parse_progress as parse_rsync_progress,
 };

@@ -91,7 +91,7 @@ impl FileList {
                     self.browsing.reselect(vec![new.clone()]);
                 }
                 // Nothing on a server can be undone (the undo steps work on this computer's files).
-                if !crate::archive::kind_of(&folder).is_remote() {
+                if let Some(folder) = crate::archive::local_path(&folder) {
                     cx.emit(ListEvent::Undo(UndoEntry::Rename { folder, pairs: vec![(old.into(), new.into())] }));
                 }
             }
@@ -104,7 +104,7 @@ impl FileList {
                     self.browsing.reselect(vec![name]);
                     self.rename.begin_after_reselect();
                 }
-                if !crate::archive::kind_of(&path).is_remote() {
+                if let Some(path) = crate::archive::local_path(&path) {
                     cx.emit(ListEvent::Undo(UndoEntry::Created { paths: vec![path] }));
                 }
             }

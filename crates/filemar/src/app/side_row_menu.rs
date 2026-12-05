@@ -19,6 +19,7 @@ use crate::commands::{Cmd, Command};
 use crate::sidebar::{Row, RowAction, SideAction};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::PaletteColor;
+use filemar_fs::server::ServerAddress;
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt as _;
 use gpui::{App, Context, WeakEntity};
@@ -257,11 +258,10 @@ fn tag_menu(row: &Row, moves: Vec<MenuEntry>, cx: &mut Context<Root>) -> Vec<Men
 }
 
 /// A remembered server that is not connected: connect it, forget it.
-fn server_menu(address: &str, cx: &mut Context<Root>) -> Vec<MenuEntry> {
+fn server_menu(address: &ServerAddress, cx: &mut Context<Root>) -> Vec<MenuEntry> {
     let mut m = Entries::new(cx.weak_entity(), None);
-    let servers = &SettingsStore::read(cx).tools.cloud.servers;
-    let user = servers.iter().find(|s| s.address == address).map(|s| s.user.clone()).unwrap_or_default();
-    m.action(0, t("common.reconnect"), SideAction::ConnectServer(address.to_owned(), user));
-    m.action(1, t("connect.forget"), SideAction::ForgetServer(address.to_owned()));
+    let user = SettingsStore::read(cx).tools.cloud.remembered_server(address).and_then(|s| s.user.clone());
+    m.action(0, t("common.reconnect"), SideAction::ConnectServer(address.clone(), user));
+    m.action(1, t("connect.forget"), SideAction::ForgetServer(address.clone()));
     m.out
 }

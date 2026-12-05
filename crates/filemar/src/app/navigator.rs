@@ -14,10 +14,10 @@ use crate::nav::{Edit, NavAction, NavBar};
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::navigation::HistoryDirection;
+use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, AppContext as _, Context, Pixels, Point, Window};
-use std::path::PathBuf;
 
 /// Entries shown in the history and recent folders menus.
 const MENU_FOLDERS: usize = 15;
@@ -90,20 +90,20 @@ impl Navigator {
     /// a new tab.
     pub(super) fn recent_menu(at: Point<Pixels>, wcx: &mut WinCx<'_, '_>) {
         let case = filemar_platform::current().path_case();
-        let current = wcx.read.tabs().strip().active_tab().path().to_string_lossy().into_owned();
-        let recent: Vec<String> =
-            SessionStore::read(wcx.cx).recent_folders.menu(&current, MENU_FOLDERS, case).map(str::to_owned).collect();
+        let current = wcx.read.tabs().strip().active_tab().place().place().cloned();
+        let recent: Vec<Place> =
+            SessionStore::read(wcx.cx).recent_folders.menu(current.as_ref(), MENU_FOLDERS, case).cloned().collect();
         let weak = wcx.cx.weak_entity();
         let mut entries = vec![MenuEntry::note(t("common.recent_folders"))];
         if recent.is_empty() {
             entries.push(MenuEntry::note(t("nav.no_other_folders_visited")));
         }
         entries.push(MenuEntry::Separator);
-        for path in recent {
+        for place in recent {
             let (go, new_tab) = (weak.clone(), weak.clone());
-            let (a, b) = (PathBuf::from(&path), PathBuf::from(&path));
+            let (a, b) = (place.to_path(), place.to_path());
             entries.push(
-                MenuEntry::item(path, move |window, cx| {
+                MenuEntry::item(place.to_string(), move |window, cx| {
                     let _ = go.update(cx, |root, cx| Self::act(root, NavAction::Go(a.clone()), window, cx));
                 })
                 .on_middle(move |window, cx| {
@@ -159,14 +159,15 @@ impl Navigator {
             .nearest(direction)
             .take(MENU_FOLDERS)
             .enumerate()
-            .map(|(k, path)| {
+            .map(|(k, place)| {
                 let weak = weak.clone();
-                let label = filemar_ui_base::format::folder_title(path, saved).into_owned();
+                let path = place.to_path();
+                let label = filemar_ui_base::format::place_title(&path, Some(place), saved).into_owned();
                 MenuEntry::item(label, move |window, cx| {
                     let _ =
                         weak.update(cx, |root, cx| Self::act(root, NavAction::History(direction, k + 1), window, cx));
                 })
-                .shortcut(Some(path.to_string_lossy().into_owned()))
+                .shortcut(Some(place.to_string()))
             })
             .collect();
         if entries.is_empty() {

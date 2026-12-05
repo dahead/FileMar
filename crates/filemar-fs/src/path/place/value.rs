@@ -4,7 +4,8 @@
 //! instead of looking at a text; the text form is written and read only where a place leaves or enters filemar's
 //! types.
 
-use super::{ArchiveFormat, ArchivePath, LocalPath, RemotePath, ServerName};
+use super::{ArchiveFormat, ArchivePath, ItemPath, LocalPath, RemotePath, ServerName};
+use crate::path::PathCase;
 use crate::search::SavedSearchId;
 use crate::tags::TagId;
 use crate::transfer::JobId;
@@ -102,6 +103,34 @@ impl Place {
         match self {
             Place::Folder(path) => Some(path.clone()),
             Place::Archive(at) => parent_folder(&at.file).map(LocalPath::parsed),
+            _ => None,
+        }
+    }
+
+    /// Whether this is the same place as `other`: a folder on this computer (and an archive file) compared under
+    /// `case`, every other place exactly.
+    pub fn same(&self, other: &Place, case: PathCase) -> bool {
+        match (self, other) {
+            (Place::Folder(a), Place::Folder(b)) => a.same(b, case),
+            (Place::Archive(a), Place::Archive(b)) => a.file.same(&b.file, case) && a.inner == b.inner,
+            _ => self == other,
+        }
+    }
+
+    /// Where this place is after the item `from` was renamed or moved to `to`: a folder at or below it, a folder
+    /// inside an archive at or below it, or a server folder at or below it; `None` for every other place.
+    pub fn rebased(&self, from: &ItemPath, to: &ItemPath, case: PathCase) -> Option<Place> {
+        match (self, from, to) {
+            (Place::Folder(path), ItemPath::Local(from), ItemPath::Local(to)) => {
+                path.rebased(from, to, case).map(Place::Folder)
+            }
+            (Place::Archive(at), ItemPath::Local(from), ItemPath::Local(to)) => {
+                let file = at.file.rebased(from, to, case)?;
+                Some(Place::Archive(ArchiveLocation { file, ..at.clone() }))
+            }
+            (Place::Remote(path), ItemPath::Remote(from), ItemPath::Remote(to)) => {
+                path.rebased(from, to).map(Place::Remote)
+            }
             _ => None,
         }
     }

@@ -21,6 +21,7 @@ use crate::tabs::menu::{self, TabCmd};
 use crate::tabs::{Half, Tabs};
 use crate::tabs::{TabId, TabScope};
 use filemar_core::session::GroupId;
+use filemar_fs::path::ItemPath;
 use filemar_fs::transfer::JobId;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, Context, Entity, Window};
@@ -92,8 +93,12 @@ impl Workspace {
     pub(super) fn lists_follow(&mut self, moved: &[(PathBuf, PathBuf)], wcx: &mut WinCx<'_, '_>) {
         let case = filemar_platform::current().path_case();
         let rebase = |path: &std::path::Path| moved.iter().find_map(|(from, to)| case.rebase(path, from, to));
+        let moved_items: Vec<(ItemPath, ItemPath)> = moved
+            .iter()
+            .filter_map(|(from, to)| Some((crate::archive::item_path(from)?, crate::archive::item_path(to)?)))
+            .collect();
         for tab in self.tabs.strip_mut().tabs_mut() {
-            for (from, to) in moved {
+            for (from, to) in &moved_items {
                 tab.history_mut().moved(from, to, case);
             }
             if tab.content().list().is_none()
@@ -201,9 +206,11 @@ impl Workspace {
         match event {
             ListEvent::Navigated { from, to } => {
                 let case = filemar_platform::current().path_case();
-                tab.history_mut().navigated(from, to, case);
+                if let Some(place) = crate::archive::place_of(to) {
+                    tab.history_mut().navigated(crate::archive::place_of(from).as_ref(), &place, case);
+                    SessionStore::visited(place, wcx.cx);
+                }
                 tab.set_path(to.clone());
-                SessionStore::visited(to, wcx.cx);
                 if let Some(half) = half {
                     let (from, to) = (from.clone(), to.clone());
                     wcx.later(compare::at, move |c, wcx| c.follow(half, &from, &to, wcx.read, wcx.cx));

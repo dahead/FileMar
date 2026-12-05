@@ -3,6 +3,7 @@
 
 use super::rules::PlaceRules;
 use super::value::Place;
+use crate::path::PathCase;
 use std::ffi::OsStr;
 use std::ops::Deref;
 use std::path::{Component, Path, PathBuf};
@@ -10,8 +11,8 @@ use std::path::{Component, Path, PathBuf};
 /// A path on this computer (a file or folder of the file system, also on a share), never a virtual place
 /// (`::Trash`), a server path (`sftp://…`) or a path inside an archive. Made only from a local folder's place
 /// ([`Place::local_folder`], [`Place::shell_folder`]), by joining plain names to one, by reading a
-/// path's kind ([`LocalPath::of`]), or with [`LocalPath::from_system`] for a path the system or a local copy hands
-/// out.
+/// path's kind ([`LocalPath::of`]), with [`LocalPath::from_system`] for a path the system or a local copy hands
+/// out, or with [`LocalPath::stored`] for one filemar wrote to its own files.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct LocalPath(PathBuf);
 
@@ -39,6 +40,23 @@ impl LocalPath {
             Ok(Place::Folder(folder)) => Some(folder.join(name)),
             _ => None,
         }
+    }
+
+    /// A path filemar's own files hold (the session, the settings, the machine cache) or that a setting from them
+    /// makes for a program start on this computer (a custom command's working folder): on this computer by where it
+    /// comes from, read exactly as it is written.
+    pub fn stored(path: impl Into<PathBuf>) -> LocalPath {
+        LocalPath(path.into())
+    }
+
+    /// Whether this path names the same item as `other` under `case` ([`PathCase::same_path`]).
+    pub fn same(&self, other: &LocalPath, case: PathCase) -> bool {
+        case.same_path(&self.0, &other.0)
+    }
+
+    /// Where this path is after `from` was renamed or moved to `to`; `None` when it is neither `from` nor below it.
+    pub fn rebased(&self, from: &LocalPath, to: &LocalPath, case: PathCase) -> Option<LocalPath> {
+        case.rebase(&self.0, from, to).map(LocalPath)
     }
 
     /// A path the place module has parsed as local.
@@ -85,6 +103,20 @@ impl AsRef<Path> for LocalPath {
 impl AsRef<OsStr> for LocalPath {
     fn as_ref(&self) -> &OsStr {
         self.0.as_os_str()
+    }
+}
+
+/// The stored form: the path as text (a name that is no valid Unicode is written lossily, as everywhere else in
+/// filemar's files).
+impl serde::Serialize for LocalPath {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&self.0.to_string_lossy())
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for LocalPath {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<LocalPath, D::Error> {
+        String::deserialize(d).map(LocalPath::stored)
     }
 }
 

@@ -60,8 +60,8 @@ impl Root {
             ListEvent::Opened(files) => {
                 SessionStore::change(cx, |s| {
                     let case = filemar_platform::current().path_case();
-                    for file in files {
-                        s.recent_files.visit(&file.to_string_lossy(), case);
+                    for file in files.iter().filter_map(|f| crate::archive::item_path(f)) {
+                        s.recent_files.visit(file, case);
                     }
                 });
             }

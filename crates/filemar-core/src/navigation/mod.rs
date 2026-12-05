@@ -6,7 +6,7 @@ mod history;
 mod sidebar;
 
 pub use favorites::{
-    Favorite, FavoriteId, Favorites, follow_move, format_path_list, is_hidden, parse_path_list, set_hidden,
+    Favorite, FavoriteId, FavoriteList, FavoriteTarget, Removed as RemovedFavorite, format_path_list, parse_path_list,
 };
-pub use history::{History, HistoryDirection, RecentPlaces};
+pub use history::{History, HistoryDirection, Recent, RecentEntry, RecentFiles, RecentPlaces};
 pub use sidebar::{SectionLayout, SidebarSection, move_entry};

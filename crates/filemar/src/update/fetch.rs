@@ -1,7 +1,7 @@
 //! Reading update files (the manifest of a release) and their signatures from the web or a share, and the size
 //! limit of downloads.
 
-use filemar_core::update::{self, PublicKey, UpdateError};
+use filemar_core::update::{self, PublicKey, UpdateError, UpdateLocation};
 use filemar_fs::control::Control;
 use filemar_i18n::t;
 use std::io::{self, Read, Write};
@@ -12,18 +12,20 @@ pub(crate) const MAX_TEXT: u64 = 4 << 20;
 const MAX_SIGNATURE: u64 = 1 << 16;
 
 /// The text at `location`: a https address or a file path. At most `limit` bytes.
-pub(crate) fn read_text(location: &str, limit: u64) -> Result<String, UpdateError> {
+pub(crate) fn read_text(location: &UpdateLocation, limit: u64) -> Result<String, UpdateError> {
     let platform = filemar_platform::current();
-    update::check_address(location)?;
     let mut bytes = Vec::new();
-    if update::is_web(location) {
-        let mut out = Limited::new(&mut bytes, limit);
-        platform.system().download(location, &mut out, &Control::new())?;
-    } else {
-        let file = std::fs::File::open(location)?;
-        file.take(limit + 1).read_to_end(&mut bytes)?;
-        if bytes.len() as u64 > limit {
-            return Err(UpdateError::Io(too_large()));
+    match location {
+        UpdateLocation::Web(url) => {
+            let mut out = Limited::new(&mut bytes, limit);
+            platform.system().download(url, &mut out, &Control::new())?;
+        }
+        UpdateLocation::File(path) => {
+            let file = std::fs::File::open(path)?;
+            file.take(limit + 1).read_to_end(&mut bytes)?;
+            if bytes.len() as u64 > limit {
+                return Err(UpdateError::Io(too_large()));
+            }
         }
     }
     String::from_utf8(bytes).map_err(UpdateError::NotText)
@@ -33,7 +35,7 @@ pub(crate) fn read_text(location: &str, limit: u64) -> Result<String, UpdateErro
 /// Call it before anything in `text` is trusted (package addresses, checksums).
 pub(crate) fn verify_signed(
     text: &str,
-    signature_location: Option<&str>,
+    signature_location: Option<&UpdateLocation>,
     keys: &[PublicKey],
 ) -> Result<(), UpdateError> {
     if keys.is_empty() {
@@ -42,14 +44,6 @@ pub(crate) fn verify_signed(
     let location = signature_location.ok_or(UpdateError::Unsigned(None))?;
     let signature = read_text(location, MAX_SIGNATURE).map_err(|e| UpdateError::Unsigned(Some(Box::new(e))))?;
     Ok(update::verify_signature(text.as_bytes(), &signature, keys)?)
-}
-
-/// Where the signature of the file at `location` lies: the same address with `.sig`.
-pub(crate) fn signature_location(location: &str) -> String {
-    match location.split_once(['?', '#']) {
-        Some((address, _)) => format!("{address}{}", update::SIGNATURE_SUFFIX),
-        None => format!("{location}{}", update::SIGNATURE_SUFFIX),
-    }
 }
 
 fn too_large() -> io::Error {

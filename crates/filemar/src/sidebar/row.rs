@@ -4,6 +4,7 @@ use filemar_core::cloud::{CloudId, CloudProvider, SyncPairId};
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::step::Step;
 use filemar_fs::path::PathCase;
+use filemar_fs::server::{ServerAddress, UserName};
 use filemar_platform::{Location, PlaceIcon};
 use gpui::SharedString;
 use std::path::PathBuf;
@@ -33,11 +34,11 @@ pub(crate) enum SideAction {
     Mount(String),
     /// Connect a remembered server's row (its address): at once with a known login, else through "Connect to
     /// server".
-    ConnectRemembered(String),
+    ConnectRemembered(ServerAddress),
     /// Open "Connect to server" for a remembered server (address, user).
-    ConnectServer(String, String),
+    ConnectServer(ServerAddress, Option<UserName>),
     /// Forget a remembered server (its address).
-    ForgetServer(String),
+    ForgetServer(ServerAddress),
     /// rsync pairs (by id): run, edit, remove (asks first); a new one.
     SyncPair(SyncPairId),
     EditPair(SyncPairId),
@@ -87,7 +88,7 @@ pub(crate) enum RowAction {
     /// A volume that is not mounted (its device): mount it.
     Mount(String),
     /// A remembered server that is not connected (its address): connect it.
-    Connect(String),
+    Connect(ServerAddress),
 }
 
 impl Row {

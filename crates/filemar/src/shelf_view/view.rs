@@ -12,8 +12,8 @@ use crate::commands::Cmd;
 use crate::drop::{DragSource, FileDrag};
 use crate::toolbar::{self, Glyph};
 use crate::widgets::Tooltip;
-use filemar_core::shelf::folder_of;
-use filemar_fs::path::Item;
+use filemar_core::shelf::ShelfItem;
+use filemar_fs::path::{Item, Place};
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use filemar_ui_base::theme::{self, Palette, metrics as m, mix};
@@ -22,6 +22,7 @@ use gpui::{
     ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
     img, prelude::FluentBuilder as _, px,
 };
+use std::path::Path;
 use std::rc::Rc;
 
 pub(crate) struct ShelfView {
@@ -84,8 +85,12 @@ impl ShelfView {
                 MouseButton::Left,
                 cx.listener(|view, _, _, cx| {
                     let shelf = crate::shelf::get(cx);
-                    view.drag_items =
-                        shelf.items().iter().filter(|i| !crate::shelf::is_missing(i, cx)).cloned().collect();
+                    view.drag_items = shelf
+                        .items()
+                        .iter()
+                        .map(ShelfItem::item)
+                        .filter(|i| !crate::shelf::is_missing(&i.path, cx))
+                        .collect();
                 }),
             )
             .when(count > 0, |d| {
@@ -146,8 +151,11 @@ impl ShelfView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let size = group.rows.iter().map(|&r| self.rows.row(r).size.get(now, duration)).fold(0.0, f32::max);
-        let folder = group.folder.clone();
-        let name = folder_name(&folder);
+        // The roots on the shelf lie in This PC.
+        let (folder, name) = match &group.folder {
+            Some(folder) => (folder.clone(), folder_name(folder)),
+            None => (Place::ThisPc.to_path(), t("common.this_pc").to_owned()),
+        };
         let header = div()
             .id(SharedString::from(format!("shelf-folder-{}", folder.to_string_lossy())))
             .flex()
@@ -183,7 +191,7 @@ impl ShelfView {
         let row = self.rows.row(index);
         let size = row.size.get(now, duration);
         let item = row.item.clone();
-        let missing = crate::shelf::is_missing(&item, cx);
+        let missing = crate::shelf::is_missing(&item.path, cx);
         let icon = self.icon(&item, window, cx);
         let tip = if missing {
             tf!("shelf.missing_tip", item.path.to_string_lossy())
@@ -238,7 +246,8 @@ impl ShelfView {
             })
             .on_click(cx.listener(move |view, e: &ClickEvent, window, cx| {
                 if e.click_count() == 2 {
-                    let (folder, name) = (folder_of(&opened).to_path_buf(), opened.name().into_owned());
+                    let folder = opened.path.parent().map_or_else(|| Place::ThisPc.to_path(), Path::to_path_buf);
+                    let name = opened.name().into_owned();
                     view.window.reveal(folder, Some(name), window, cx);
                 }
             }))
@@ -296,7 +305,7 @@ impl Render for ShelfView {
         let duration = filemar_ui_base::anim::duration(m::MOTION_MOVE, settings);
         let case = filemar_platform::current().path_case();
         let now = filemar_ui_base::anim::now();
-        let items = crate::shelf::get(cx).items().to_vec();
+        let items: Vec<Item> = crate::shelf::get(cx).items().iter().map(ShelfItem::item).collect();
         self.rows.sync(&items, now, duration);
         if self.rows.moving(now, duration) {
             filemar_ui_base::anim::request_frame(window, cx);

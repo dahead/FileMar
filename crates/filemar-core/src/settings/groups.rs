@@ -254,10 +254,10 @@ impl Default for Layout {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct NavPrefs {
-    /// The favorite folders and files, in the navigation pane's order.
-    pub favorites: Vec<crate::navigation::Favorite>,
-    /// Favorites the navigation pane leaves out (kept in the list; Settings → Favorites).
-    pub hidden_favorites: Vec<String>,
+    /// The favorite folders and files, in the navigation pane's order, and the ones the pane leaves out (kept in
+    /// the list; Settings → Favorites): the keys `favorites` and `hidden_favorites`.
+    #[serde(flatten)]
+    pub favorites: crate::navigation::FavoriteList,
     /// Order and visibility of the navigation pane's sections.
     pub sidebar_sections: crate::navigation::SectionLayout,
 }
@@ -361,19 +361,19 @@ impl Default for UpdatePrefs {
 /// file, the sources separated by `; `.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "String", into = "String")]
-pub struct UpdateSources(Vec<String>);
+pub struct UpdateSources(Vec<crate::update::UpdateSource>);
 
 impl UpdateSources {
     /// The sources as one text, separated by `; ` (as the file and the settings dialog show them).
     pub fn text(&self) -> String {
-        self.0.join("; ")
+        self.0.iter().map(ToString::to_string).collect::<Vec<_>>().join("; ")
     }
 }
 
 impl std::ops::Deref for UpdateSources {
-    type Target = [String];
+    type Target = [crate::update::UpdateSource];
 
-    fn deref(&self) -> &[String] {
+    fn deref(&self) -> &[crate::update::UpdateSource] {
         &self.0
     }
 }
@@ -381,13 +381,13 @@ impl std::ops::Deref for UpdateSources {
 /// Splits a text at `;` and line breaks.
 impl From<String> for UpdateSources {
     fn from(text: String) -> Self {
-        let mut sources: Vec<String> = Vec::new();
+        let mut texts: Vec<&str> = Vec::new();
         for source in text.split([';', '\n', '\r']).map(str::trim).filter(|s| !s.is_empty()) {
-            if !sources.iter().any(|s| s.eq_ignore_ascii_case(source)) {
-                sources.push(source.to_owned());
+            if !texts.iter().any(|s| s.eq_ignore_ascii_case(source)) {
+                texts.push(source);
             }
         }
-        UpdateSources(sources)
+        UpdateSources(texts.into_iter().map(crate::update::UpdateSource::parse).collect())
     }
 }
 

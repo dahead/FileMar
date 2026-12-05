@@ -4,7 +4,8 @@
 use super::super::msg::FavoritesDone as Done;
 use crate::app_state::settings_store::SettingsStore;
 
-use filemar_core::navigation::{Favorite, FavoriteId, Favorites as _, set_hidden};
+pub(crate) use filemar_core::navigation::RemovedFavorite as Removed;
+use filemar_core::navigation::{Favorite, FavoriteId};
 use filemar_i18n::{t, tf};
 use gpui::App;
 
@@ -71,38 +72,20 @@ impl FavoritesPage {
     }
 }
 
-/// An entry the user removed, for "Undo".
-pub(crate) struct Removed {
-    pub(crate) favorite: Favorite,
-    pub(crate) index: usize,
-    pub(crate) hidden: bool,
-}
-
 /// Removes favorite `id` (and forgets that it was hidden, so adding it again shows it).
 pub(crate) fn remove(id: FavoriteId, cx: &mut App) -> Option<Removed> {
     let case = filemar_platform::current().path_case();
-    let settings = SettingsStore::read(cx);
-    let index = settings.navigation.favorites.iter().position(|f| f.id() == id)?;
-    let favorite = settings.navigation.favorites[index].clone();
-    let hidden = filemar_core::navigation::is_hidden(&settings.navigation.hidden_favorites, favorite.path(), case);
-    let path = favorite.path().to_owned();
-    SettingsStore::update(cx, |s| {
-        s.navigation.favorites.remove_path(&path, case);
-        set_hidden(&mut s.navigation.hidden_favorites, &path, false, case);
-    });
-    Some(Removed { favorite, index, hidden })
+    SettingsStore::read(cx).navigation.favorites.get(id)?;
+    let mut removed = None;
+    SettingsStore::update(cx, |s| removed = s.navigation.favorites.take(id, case));
+    removed
 }
 
 /// Puts a removed entry back where it was.
 pub(crate) fn restore(removed: &Removed, cx: &mut App) {
     let case = filemar_platform::current().path_case();
-    let (favorite, index, hidden) = (removed.favorite.clone(), removed.index, removed.hidden);
-    SettingsStore::update(cx, move |s| {
-        if !s.navigation.favorites.contains_path(favorite.path(), case) {
-            set_hidden(&mut s.navigation.hidden_favorites, favorite.path(), hidden, case);
-            s.navigation.favorites.insert(index.min(s.navigation.favorites.len()), favorite);
-        }
-    });
+    let removed = removed.clone();
+    SettingsStore::update(cx, move |s| s.navigation.favorites.restore(removed, case));
 }
 
 /// Adds the favorites that are missing; returns how many were added.

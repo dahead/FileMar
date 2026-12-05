@@ -3346,9 +3346,6 @@ msgstr "{} GB volume"
 msgid "platform.http_status"
 msgstr "The server answered with HTTP {}"
 
-msgid "platform.https_only"
-msgstr "Only https addresses are downloaded"
-
 msgid "platform.mb_volume"
 msgstr "{} MB volume"
 

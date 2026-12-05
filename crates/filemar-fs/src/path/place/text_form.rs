@@ -117,6 +117,19 @@ impl FromStr for Place {
     }
 }
 
+/// The stored form: the text form ([`Place`]'s `Display`), read back with `FromStr`.
+impl serde::Serialize for Place {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_str(self)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Place {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Place, D::Error> {
+        String::deserialize(d)?.parse().map_err(serde::de::Error::custom)
+    }
+}
+
 /// The virtual place `text` names by its own text; `None` for any other text.
 fn virtual_place(text: &str) -> Result<Option<Place>, PlaceError> {
     let place = match text {

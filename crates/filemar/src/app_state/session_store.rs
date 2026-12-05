@@ -3,8 +3,9 @@
 
 use crate::persist::{self, Saver};
 use filemar_core::session::Session;
+use filemar_fs::path::Place;
 use gpui::{App, BorrowAppContext as _, Global};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 pub(crate) struct SessionStore {
     /// Closed windows, recent folders and tab sessions; `windows` is filled when the session is saved.
@@ -41,10 +42,10 @@ impl SessionStore {
         cx.update_global::<Self, _>(|s, _| f(&mut s.session))
     }
 
-    /// Records a visited folder for the recent folders list.
-    pub(crate) fn visited(folder: &Path, cx: &mut App) {
+    /// Records a visited place for the recent folders list.
+    pub(crate) fn visited(place: Place, cx: &mut App) {
         let case = filemar_platform::current().path_case();
-        Self::change(cx, |s| s.recent_folders.visit(&folder.to_string_lossy(), case));
+        Self::change(cx, |s| s.recent_folders.visit(place, case));
     }
 
     /// Writes the session in the background.

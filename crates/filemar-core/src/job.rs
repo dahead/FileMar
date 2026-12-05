@@ -22,7 +22,8 @@ impl JobResult {
     /// A result whose undo entry is built from `outcome`'s created items (links, archives, extracted files: undone
     /// by moving them to the trash).
     pub fn created(outcome: OpOutcome) -> JobResult {
-        let undo = (!outcome.created.is_empty()).then(|| UndoEntry::Created { paths: outcome.created.clone() });
+        let paths = || outcome.created.iter().map(filemar_fs::path::LocalPath::from_system).collect();
+        let undo = (!outcome.created.is_empty()).then(|| UndoEntry::Created { paths: paths() });
         JobResult { outcome, undo }
     }
 }

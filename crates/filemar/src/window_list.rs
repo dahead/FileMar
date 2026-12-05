@@ -45,7 +45,7 @@ pub(crate) struct TabBundle {
 impl TabBundle {
     /// One tab showing `path`.
     pub(crate) fn single(path: &std::path::Path) -> TabBundle {
-        let tab = TabState { path: path.to_string_lossy().into_owned(), ..Default::default() };
+        let tab = TabState { place: crate::archive::place_of(path), ..Default::default() };
         TabBundle { tabs: vec![tab], ..Default::default() }
     }
 }

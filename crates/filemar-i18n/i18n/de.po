@@ -3346,9 +3346,6 @@ msgstr "{}-GB-Datenträger"
 msgid "platform.http_status"
 msgstr "Der Server antwortete mit HTTP {}"
 
-msgid "platform.https_only"
-msgstr "Es werden nur https-Adressen heruntergeladen"
-
 msgid "platform.mb_volume"
 msgstr "{}-MB-Datenträger"
 

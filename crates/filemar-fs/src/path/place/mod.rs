@@ -19,7 +19,7 @@ mod value;
 
 pub use archive_name::ArchiveFormat;
 pub use archive_path::ArchivePath;
-pub use item::ItemPath;
+pub use item::{ItemPath, NoItemPath};
 pub use kind::PlaceKind;
 pub use local::LocalPath;
 pub use place_text::PlaceText;

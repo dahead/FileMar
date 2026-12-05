@@ -6,13 +6,13 @@ use super::split::SplitViews;
 use super::tab::{PinState, Tab, TabId};
 use crate::window_list::TabHere;
 use filemar_core::session::TabState;
-use std::path::PathBuf;
+use filemar_fs::path::Place;
 
 /// The saved state of a tab (its split ratio from `splits`; a tab outside a split view has the default). Fields this
 /// port does not model yet (terminals) come from the restored state.
 pub(super) fn tab_state(tab: &Tab, splits: &SplitViews) -> TabState {
     TabState {
-        path: tab.path().to_string_lossy().into_owned(),
+        place: tab.place().place().cloned(),
         group_id: tab.group().cloned(),
         pinned: tab.pinned(),
         history: tab.history().clone(),
@@ -77,7 +77,8 @@ pub(super) fn tabs_from_states(
 
 /// A tab from its saved state; its folder is read when the tab is first shown.
 pub(super) fn tab_from_state(state: TabState) -> Tab {
-    let (path, history) = (PathBuf::from(&state.path), state.history.clone());
+    let path = state.place.as_ref().map(Place::to_path).unwrap_or_default();
+    let history = state.history.clone();
     let (group, pinned) = (state.group_id, state.pinned);
     Tab::restored(path, history, group, PinState::of(pinned), TabState { history: Default::default(), ..state })
 }
@@ -85,8 +86,9 @@ pub(super) fn tab_from_state(state: TabState) -> Tab {
 /// The results of the compare views among `tabs`: the bundle holds them while the tabs move (the views that held
 /// them go with the tabs they leave).
 pub(super) fn compare_results(tabs: &[TabState]) -> Vec<crate::compared::SharedResult> {
-    use filemar_fs::path::PlaceKind;
-    let rules = filemar_platform::place_rules();
-    let job = |t: &TabState| PlaceKind::of(std::path::Path::new(&t.path), &rules).compare_job();
+    let job = |t: &TabState| match t.place {
+        Some(Place::Compare(job)) => Some(job),
+        _ => None,
+    };
     tabs.iter().filter_map(job).filter_map(crate::compared::get).collect()
 }

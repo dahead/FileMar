@@ -57,6 +57,35 @@ impl MountKey {
     }
 }
 
+impl fmt::Display for ServerAddress {
+    /// The address in its canonical spelling (`smb://server/share`, `sftp://user@host:2222/path`): what a typed
+    /// address is stored as, read back by [`ServerAddress::parse`].
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.uri())
+    }
+}
+
+impl std::str::FromStr for ServerAddress {
+    type Err = AddressError;
+
+    fn from_str(text: &str) -> Result<ServerAddress, AddressError> {
+        ServerAddress::parse(text)
+    }
+}
+
+impl serde::Serialize for ServerAddress {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_str(self)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for ServerAddress {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<ServerAddress, D::Error> {
+        let text = <String as serde::Deserialize>::deserialize(d)?;
+        ServerAddress::parse(&text).map_err(|e| serde::de::Error::custom(format!("{e:?}")))
+    }
+}
+
 impl ServerAddress {
     /// Parses what the user typed.
     pub fn parse(text: &str) -> Result<ServerAddress, AddressError> {

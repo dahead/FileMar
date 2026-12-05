@@ -2,6 +2,7 @@
 //! cached in the machine cache by the app).
 
 use filemar_core::machine::FontFace;
+use filemar_fs::path::LocalPath;
 use std::process::Command;
 
 /// Iosevka if installed, otherwise the desktop's default sans-serif font.
@@ -24,10 +25,10 @@ fn match_font(pattern: &str) -> Option<(FontFace, String)> {
     }
     let text = String::from_utf8(out.stdout).ok()?;
     let mut parts = text.splitn(3, '\t');
-    let path = parts.next()?.to_owned();
+    let path = parts.next().filter(|p| !p.is_empty())?;
     let index = parts.next()?.parse().ok()?;
     let family = parts.next().unwrap_or_default().to_owned();
-    (!path.is_empty()).then_some((FontFace { path, index, family: String::new() }, family))
+    Some((FontFace { path: LocalPath::from_system(path), index, family: String::new() }, family))
 }
 
 /// The message language from the environment (`LC_ALL`, `LC_MESSAGES`, `LANGUAGE`, `LANG`), e.g. "de_DE.UTF-8".

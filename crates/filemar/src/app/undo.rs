@@ -10,6 +10,7 @@ use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::tag_index::TagIndexService;
 use filemar_core::undo::{self, HistoryStep, UndoEntry, UndoStack};
+use filemar_fs::path::Place;
 use filemar_fs::transfer::JobId;
 use filemar_fs::transfer::OpError;
 use filemar_i18n::t;
@@ -134,11 +135,11 @@ impl Transfers {
         }
         if let UndoEntry::Tags { previous } = &entry {
             let index = &TagIndexService::get(wcx.cx);
-            for (path, value) in previous.iter().filter(|(p, _)| !errors.iter().any(|e| e.path == *p)) {
-                index.send(crate::tag_index::Msg::Set(path.clone(), value.clone()));
+            for (path, value) in previous.iter().filter(|(p, _)| !errors.iter().any(|e| e.path == p.as_path())) {
+                index.send(crate::tag_index::Msg::Set(path.to_path_buf(), value.clone()));
             }
         }
-        let folders = entry.folders();
+        let folders: Vec<PathBuf> = entry.folders().iter().map(Place::to_path).collect();
         wcx.later(file_ops::at, move |t, wcx| t.refresh_folders(&folders, wcx));
         let text = match (step, &errors[..]) {
             (HistoryStep::Undo, []) => tf!("ops.undone", undo_what(&entry)),
@@ -161,11 +162,14 @@ fn moved_back(entry: &UndoEntry, errors: &[OpError], out: &mut Vec<(PathBuf, Pat
     let failed = |p: &Path| errors.iter().any(|e| e.path == p);
     match entry {
         UndoEntry::Rename { folder, pairs } => {
-            let back = pairs.iter().map(|(old, new)| (folder.join(new), folder.join(old)));
+            let back =
+                pairs.iter().map(|(old, new)| (folder.join(new).into_path_buf(), folder.join(old).into_path_buf()));
             out.extend(back.filter(|(now, _)| !failed(now)));
         }
         UndoEntry::Move { pairs } => {
-            out.extend(pairs.iter().filter(|(_, to)| !failed(to)).map(|(from, to)| (to.clone(), from.clone())));
+            out.extend(
+                pairs.iter().filter(|(_, to)| !failed(to)).map(|(from, to)| (to.to_path_buf(), from.to_path_buf())),
+            );
         }
         UndoEntry::Batch(entries) => {
             for e in entries.iter().rev() {

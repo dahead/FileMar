@@ -19,7 +19,7 @@ pub(crate) type InFlight = Arc<Mutex<Vec<String>>>;
 pub(crate) struct Config {
     pub(crate) enabled: bool,
     /// The user's update sources.
-    pub(crate) sources: Vec<String>,
+    pub(crate) sources: Vec<filemar_core::update::UpdateSource>,
     pub(crate) skipped: String,
     /// "Check now" was asked for.
     pub(crate) manual: bool,

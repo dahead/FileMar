@@ -60,7 +60,8 @@ pub(crate) fn rows(
             .on_click(move |_, window, cx| edit_host.edit(Some(id), window, cx));
         let remove = small_button(("pair-remove", i), t("cloud.remove"), true, p)
             .on_click(move |_, window, cx| remove_host.remove(id, window, cx));
-        let sides = format!("{} → {}", pair.local, pair.remote);
+        let (from, to) = pair.route();
+        let sides = format!("{from} → {to}");
         r.setting(&pair.title(), &sides, div().flex().gap(px(8.0)).child(edit).child(remove));
     }
     if s.tools.cloud.rsync.pairs.is_empty() {

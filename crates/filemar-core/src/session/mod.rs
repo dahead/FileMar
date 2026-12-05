@@ -3,7 +3,8 @@
 
 use crate::folder_colors::Rgb;
 use crate::kinds::TerminalPlacement;
-use crate::navigation::{History, RecentPlaces};
+use crate::navigation::{History, RecentFiles, RecentPlaces};
+use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::time::{self, Timestamp};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -23,7 +24,7 @@ pub struct Session {
     pub tab_sessions: Vec<SavedTabSession>,
     pub recent_folders: RecentPlaces,
     /// Files opened from filemar, newest first.
-    pub recent_files: RecentPlaces,
+    pub recent_files: RecentFiles,
     /// The last run of each rsync pair.
     pub sync_runs: std::collections::BTreeMap<crate::cloud::SyncPairId, crate::cloud::SyncRun>,
     /// Files and folders collected on the shelf (one for all windows).
@@ -66,7 +67,9 @@ impl Default for WindowGeometry {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TabState {
-    pub path: String,
+    /// The place the tab shows; `None` when the file names none (empty, or a saved search stored by its name).
+    #[serde(rename = "path", with = "crate::store::text::optional")]
+    pub place: Option<Place>,
     pub group_id: Option<GroupId>,
     /// Pinned tabs stand first, show only their icon and are never in a group.
     pub pinned: bool,
@@ -132,7 +135,7 @@ impl From<SplitRatio> for f32 {
 impl Default for TabState {
     fn default() -> Self {
         Self {
-            path: String::new(),
+            place: None,
             group_id: None,
             pinned: false,
             recursive: false,
@@ -156,7 +159,9 @@ pub struct TerminalState {
     /// `None`: the default shell; stored as `""`.
     #[serde(with = "crate::launch::shell_choice")]
     pub shell: Option<crate::launch::ShellId>,
-    pub directory: String,
+    /// The folder the shell started in; `None` (stored as `""`): the home folder.
+    #[serde(with = "crate::store::text::optional_path")]
+    pub directory: Option<LocalPath>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -259,7 +264,7 @@ impl Session {
 
 impl SavedTabSession {
     /// Copy for opening: every group gets a fresh id (loading twice never merges groups), tabs without a
-    /// path are dropped and the active tab is clamped.
+    /// place are dropped and the active tab is clamped.
     pub fn instantiate(&self) -> (Vec<TabState>, Vec<TabGroup>, usize) {
         let mut groups = self.groups.clone();
         let ids: Vec<(GroupId, GroupId)> = groups
@@ -272,7 +277,7 @@ impl SavedTabSession {
         let tabs: Vec<TabState> = self
             .tabs
             .iter()
-            .filter(|t| !t.path.trim().is_empty())
+            .filter(|t| t.place.is_some())
             .map(|t| {
                 let mut t = t.clone();
                 t.group_id = t.group_id.and_then(|old| ids.iter().find(|(o, _)| *o == old).map(|&(_, n)| n));

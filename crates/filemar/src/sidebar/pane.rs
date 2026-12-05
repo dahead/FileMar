@@ -5,6 +5,7 @@ use super::cloud;
 use super::row::{CloudTag, Entry, Row, RowAction, RowState, Sources, action_row, plain_row};
 use super::servers;
 use super::tree::Tree;
+use filemar_core::navigation::FavoriteTarget;
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::settings::Settings;
 use filemar_fs::path::{PathCase, Place};
@@ -217,24 +218,20 @@ fn saved_search_rows(settings: &Settings) -> Vec<Row> {
     settings.search.saved_searches.iter().map(row).collect()
 }
 
-fn folder_row(section: Section, path: PathBuf, settings: &Settings) -> Row {
-    let name = filemar_ui_base::format::folder_title(&path, &settings.search.saved_searches).into_owned().into();
-    plain_row(section, name, path)
-}
-
 /// The favorite folders and files in their order (without the ones hidden in the navigation pane).
 fn favorite_rows(settings: &Settings, case: PathCase) -> Vec<Row> {
-    let hidden = &settings.navigation.hidden_favorites;
-    let shown = |f: &&filemar_core::navigation::Favorite| !filemar_core::navigation::is_hidden(hidden, f.path(), case);
-    let row = |f: &filemar_core::navigation::Favorite| {
-        let path = PathBuf::from(f.path());
-        if !f.is_file() {
-            return folder_row(Section::Favorites, path, settings);
+    let row = |f: &filemar_core::navigation::Favorite| match f.target() {
+        FavoriteTarget::Folder(place) => {
+            let path = place.to_path();
+            let name = filemar_ui_base::format::place_title(&path, Some(place), &settings.search.saved_searches);
+            plain_row(Section::Favorites, name.into_owned().into(), path.clone())
         }
-        let name = path.file_name().map_or_else(|| f.path().to_owned(), |n| n.to_string_lossy().into_owned());
-        Row { file: true, ..plain_row(Section::Favorites, name.into(), path) }
+        FavoriteTarget::File(path) => {
+            let name = path.name().map_or_else(|| path.to_string(), |n| n.into_owned());
+            Row { file: true, ..plain_row(Section::Favorites, name.into(), path.to_path_buf()) }
+        }
     };
-    settings.navigation.favorites.iter().filter(shown).map(row).collect()
+    settings.navigation.favorites.shown(case).map(row).collect()
 }
 
 /// The platform's locations of `group`.

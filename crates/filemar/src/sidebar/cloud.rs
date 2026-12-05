@@ -14,11 +14,8 @@ use std::path::{Path, PathBuf};
 pub(super) fn pair_rows(settings: &Settings, sources: &Sources) -> Vec<Row> {
     let missing = &sources.net.missing_folders;
     let row = |pair: &filemar_core::cloud::SyncPair| {
-        let path = PathBuf::from(&pair.local);
-        let (from, to) = match pair.direction {
-            filemar_core::cloud::Direction::Upload => (&pair.local, &pair.remote),
-            filemar_core::cloud::Direction::Download => (&pair.remote, &pair.local),
-        };
+        let path = pair.local.as_ref().map(|p| p.to_path_buf()).unwrap_or_default();
+        let (from, to) = pair.route();
         let state = PairState {
             id: pair.id,
             busy: sources.running.contains(&pair.id),
@@ -31,7 +28,7 @@ pub(super) fn pair_rows(settings: &Settings, sources: &Sources) -> Vec<Row> {
         row.cloud = Some(Box::new(CloudTag {
             provider: CloudProvider::Rsync,
             id: CloudId::Rsync(pair.id),
-            account: Some(pair.remote.clone()),
+            account: pair.remote.as_ref().map(ToString::to_string),
             pair: Some(state),
         }));
         row

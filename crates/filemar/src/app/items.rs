@@ -9,7 +9,6 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::list::{ListPane, ShownList};
 use crate::sidebar::Row;
-use filemar_core::navigation::Favorites as _;
 use filemar_fs::listing::ItemKind;
 use filemar_fs::path::Item;
 use filemar_view::item_targets::{TargetSource, Targets};
@@ -107,13 +106,18 @@ impl Source<'_> {
     fn favorites(&self, cx: &App) -> (usize, usize) {
         let settings = SettingsStore::read(cx);
         let (s, case) = (&settings, filemar_platform::current().path_case());
-        let favorite = |path: &Path| s.navigation.favorites.contains_path(&path.to_string_lossy(), case);
+        let favorite = |path: &Path, kind: ItemKind| {
+            crate::archive::favorite_target(path, kind).is_some_and(|t| s.navigation.favorites.contains(&t, case))
+        };
         match self {
             Source::List(l) => {
                 let targets = l.targets();
-                (targets.len(), targets.items.iter().filter(|t| favorite(&t.path)).count())
+                (targets.len(), targets.items.iter().filter(|t| favorite(&t.path, t.kind)).count())
             }
-            Source::Row(r) if Self::real(r) => (1, usize::from(favorite(&r.path))),
+            Source::Row(r) if Self::real(r) => {
+                let kind = if r.file { ItemKind::File } else { ItemKind::Folder };
+                (1, usize::from(favorite(&r.path, kind)))
+            }
             Source::Row(_) => (0, 0),
         }
     }

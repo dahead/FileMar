@@ -3346,9 +3346,6 @@ msgstr ""
 msgid "platform.http_status"
 msgstr ""
 
-msgid "platform.https_only"
-msgstr ""
-
 msgid "platform.mb_volume"
 msgstr ""
 

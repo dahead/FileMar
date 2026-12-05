@@ -2,7 +2,7 @@
 //! [`Progress`], Cancel ends the process, rsync's (or ssh's) error text goes into the card. The dry run of the
 //! sync pair dialog's preview runs the same way without progress and counts what would happen.
 
-use filemar_core::cloud::{self, Direction, DryRun, RsyncPathFlavor, RunMode, SyncPair, SyncRun};
+use filemar_core::cloud::{self, DryRun, RsyncPathFlavor, RunMode, SyncPair, SyncRun};
 use filemar_core::job::JobResult;
 use filemar_fs::control::Control;
 use filemar_fs::time::Timestamp;
@@ -31,7 +31,7 @@ fn command(program: &Path, pair: &SyncPair, mode: RunMode, flavor: RsyncPathFlav
         }
     }
     command
-        .args(pair.arguments(mode, flavor))
+        .args(pair.arguments(mode, flavor).unwrap_or_default())
         .env("LC_ALL", "C")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -75,8 +75,9 @@ fn read_output(child: &mut Child, lines: mpsc::Sender<String>) -> std::io::Resul
 /// What the run said when it failed: ssh's refused login as "needs an SSH key", else rsync's last error lines.
 fn failure(pair: &SyncPair, code: Option<i32>, stderr: &str) -> String {
     let refused = ["Permission denied", "Host key verification failed", "Too many authentication failures"];
-    if cloud::is_rsync_remote(&pair.remote) && refused.iter().any(|r| stderr.contains(r)) {
-        let host = pair.remote.split(':').next().unwrap_or_default();
+    if let Some(host) = pair.remote.as_ref().and_then(|r| r.host())
+        && refused.iter().any(|r| stderr.contains(r))
+    {
         return filemar_i18n::tf!("cloud.needs_ssh_key", host);
     }
     // rsync's own follow-up lines ("connection unexpectedly closed", "rsync error: … (code 255)") only repeat that
@@ -99,7 +100,8 @@ pub(crate) fn run(
     control: &Control,
     progress: &Progress,
 ) -> (JobResult, SyncRun) {
-    let target = PathBuf::from(if pair.direction == Direction::Upload { &pair.remote } else { &pair.local });
+    let (_, target) = pair.route();
+    let target = PathBuf::from(target);
     let mut outcome = OpOutcome::default();
     let result = run_process(program, pair, flavor, control, progress);
     let message = match &result {
@@ -126,7 +128,9 @@ fn run_process(
         command(program, pair, RunMode::Run, flavor).spawn().map_err(|e| format!("{}: {e}", program.display()))?;
     progress.set_phase(Phase::Running);
     progress.set_counting(true);
-    progress.set_current(Path::new(&pair.local));
+    if let Some(local) = &pair.local {
+        progress.set_current(local);
+    }
     let (tx, rx) = mpsc::channel();
     let stderr = match read_output(&mut child, tx) {
         Ok(stderr) => stderr,

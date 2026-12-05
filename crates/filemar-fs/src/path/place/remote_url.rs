@@ -86,6 +86,15 @@ impl RemotePath {
         Some(RemotePath { server: self.server.clone(), path: self.path.parent()? })
     }
 
+    /// Where this path is after `from` (on the same server) was renamed or moved to `to`; `None` when it is
+    /// neither `from` nor below it, or on another server.
+    pub fn rebased(&self, from: &RemotePath, to: &RemotePath) -> Option<RemotePath> {
+        if self.server != from.server || from.server != to.server {
+            return None;
+        }
+        Some(RemotePath { server: self.server.clone(), path: self.path.rebased(&from.path, &to.path)? })
+    }
+
     /// The last part of the path (the host for the root).
     pub fn name(&self) -> &str {
         self.path.name().unwrap_or(self.server.host.as_str())

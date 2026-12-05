@@ -22,7 +22,7 @@ pub(crate) enum DisconnectEvent {
     /// Disconnect the drive or mount at this path.
     Disconnect(PathBuf),
     /// Forget a remembered server (its address).
-    Forget(String),
+    Forget(filemar_fs::server::ServerAddress),
 }
 
 pub(crate) struct Disconnect {
@@ -70,8 +70,8 @@ impl Disconnect {
             action: DisconnectEvent::Disconnect(filemar_fs::server::RemotePath::root(server).to_path()),
         }));
         entries.extend(settings.tools.cloud.servers.iter().map(|s| Entry {
-            name: s.address.clone(),
-            detail: if s.user.is_empty() { t("connect.remembered").to_owned() } else { s.user.clone() },
+            name: s.address.to_string(),
+            detail: s.user.as_ref().map_or_else(|| t("connect.remembered").to_owned(), ToString::to_string),
             action: DisconnectEvent::Forget(s.address.clone()),
         }));
         entries

@@ -203,7 +203,11 @@ impl Transfers {
         fn renames(entry: &UndoEntry, out: &mut Vec<(PathBuf, PathBuf)>) {
             match entry {
                 UndoEntry::Rename { folder, pairs } => {
-                    out.extend(pairs.iter().map(|(old, new)| (folder.join(old), folder.join(new))));
+                    out.extend(
+                        pairs
+                            .iter()
+                            .map(|(old, new)| (folder.join(old).into_path_buf(), folder.join(new).into_path_buf())),
+                    );
                 }
                 UndoEntry::Batch(entries) => entries.iter().for_each(|e| renames(e, out)),
                 _ => {}
@@ -232,7 +236,7 @@ impl Transfers {
 /// Selects what a finished copy or move (paste, drop) created, in the lists showing the target folder.
 fn select_results(entry: &UndoEntry, wcx: &mut WinCx<'_, '_>) -> Option<PathBuf> {
     let targets: Vec<&Path> = match entry {
-        UndoEntry::Created { paths } => paths.iter().map(PathBuf::as_path).collect(),
+        UndoEntry::Created { paths } => paths.iter().map(|p| p.as_path()).collect(),
         UndoEntry::Move { pairs } => pairs.iter().map(|(_, to)| to.as_path()).collect(),
         UndoEntry::Rename { .. }
         | UndoEntry::Trashed { .. }
@@ -273,13 +277,8 @@ pub(super) fn favorites_follow(settings: &mut filemar_core::settings::Settings, 
     let case = filemar_platform::current().path_case();
     let mut changed = false;
     for (from, to) in moved {
-        changed |= filemar_core::navigation::follow_move(
-            &mut settings.navigation.favorites,
-            &mut settings.navigation.hidden_favorites,
-            from,
-            to,
-            case,
-        );
+        let (Some(from), Some(to)) = (crate::archive::item_path(from), crate::archive::item_path(to)) else { continue };
+        changed |= settings.navigation.favorites.follow_move(&from, &to, case);
     }
     changed
 }

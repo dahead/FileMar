@@ -69,7 +69,9 @@ impl PathCase {
     /// neither `from` nor below it.
     pub fn rebase(self, path: &Path, from: &Path, to: &Path) -> Option<PathBuf> {
         let rest = || path.components().skip(from.components().count()).collect::<PathBuf>();
-        self.is_under(path, from).then(|| to.join(rest()))
+        // `to` itself without a trailing separator (joining an empty rest would add one).
+        let moved = |rest: PathBuf| if rest.as_os_str().is_empty() { to.to_path_buf() } else { to.join(rest) };
+        self.is_under(path, from).then(|| moved(rest()))
     }
 }
 

@@ -85,9 +85,9 @@ impl FolderColors {
             if !listing.item(i).is_dir() {
                 continue;
             }
-            let key = case.key(listing.name(i));
-            if let Some((_, color)) = children.iter().find(|(name, _)| *name == key) {
-                self.items.insert(i, *color);
+            let name = listing.name(i);
+            if let Some(child) = children.iter().find(|c| c.is_named(name, case)) {
+                self.items.insert(i, child.color);
             }
         }
     }

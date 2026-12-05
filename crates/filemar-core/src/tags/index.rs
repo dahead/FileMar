@@ -4,22 +4,28 @@
 //! are not valid Unicode are not indexed.
 
 use super::tag::{has, names};
-use filemar_fs::path::{PathCase, PathKey};
+use filemar_fs::path::{LocalPath, PathCase, PathKey};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// File name of the index in the config folder.
 pub const INDEX_FILE: &str = "tags.json";
 
-/// Tagged items by path key ([`PathCase::path_key`]): the item's path as given and its stored value. Set the path
-/// case after loading.
+/// Tagged items by path key ([`PathCase::path_key`]). Set the path case after loading.
 #[derive(Clone, Debug, Default)]
 pub struct TagIndex {
-    items: BTreeMap<PathKey, (String, String)>,
+    items: BTreeMap<PathKey, Tagged>,
     case: PathCase,
     /// Counts changes, so views and the saving know when to look again (not saved).
     version: u64,
+}
+
+/// An indexed item: its path as given (valid Unicode) and its stored value.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Tagged {
+    path: LocalPath,
+    value: String,
 }
 
 impl TagIndex {
@@ -31,7 +37,7 @@ impl TagIndex {
     pub fn set_case(&mut self, case: PathCase) {
         self.case = case;
         let old = std::mem::take(&mut self.items);
-        self.items = old.into_values().map(|(path, value)| (case.path_key(Path::new(&path)), (path, value))).collect();
+        self.items = old.into_values().map(|item| (case.path_key(&item.path), item)).collect();
         self.version += 1;
     }
 
@@ -50,17 +56,19 @@ impl TagIndex {
 
     /// The stored value of `path`, as far as the index knows.
     pub fn get(&self, path: &Path) -> Option<&str> {
-        self.items.get(&self.case.path_key(path)).map(|(_, v)| v.as_str())
+        self.items.get(&self.case.path_key(path)).map(|item| item.value.as_str())
     }
 
     /// Records `path`'s stored value (`None` or empty: no tags); returns whether the index changed.
     pub fn set(&mut self, path: &Path, value: Option<&str>) -> bool {
-        let Some(text) = path.to_str() else { return false };
+        if path.to_str().is_none() {
+            return false;
+        }
         let key = self.case.path_key(path);
         let changed = match value.filter(|v| names(v).next().is_some()) {
-            Some(v) if self.items.get(&key).is_some_and(|(p, old)| old == v && p == text) => false,
+            Some(v) if self.items.get(&key).is_some_and(|old| old.value == v && old.path.as_path() == path) => false,
             Some(v) => {
-                self.items.insert(key, (text.to_owned(), v.to_owned()));
+                self.items.insert(key, Tagged { path: LocalPath::from_system(path), value: v.to_owned() });
                 true
             }
             None => self.items.remove(&key).is_some(),
@@ -102,18 +110,17 @@ impl TagIndex {
     }
 
     /// `from` (an item, or a folder with everything below it) was moved or renamed to `to`.
-    pub fn move_path(&mut self, from: &Path, to: &Path) {
+    pub fn move_path(&mut self, from: &LocalPath, to: &LocalPath) {
         let from_key = self.case.path_key(from);
         let mut keys: Vec<PathKey> = self.children_of(&from_key).collect();
         if self.items.contains_key(&from_key) {
             keys.push(from_key.clone());
         }
-        let depth = from_key.as_path().components().count();
         for key in keys {
-            let (path, value) = self.items.remove(&key).expect("key listed above");
-            let rest: PathBuf = Path::new(&path).components().skip(depth).collect();
-            let new = if rest.as_os_str().is_empty() { to.to_owned() } else { to.join(rest) };
-            self.set(&new, Some(&value));
+            let item = self.items.remove(&key).expect("key listed above");
+            if let Some(new) = item.path.rebased(from, to, self.case) {
+                self.set(&new, Some(&item.value));
+            }
         }
         self.version += 1;
     }
@@ -129,26 +136,26 @@ impl TagIndex {
     }
 
     /// The items carrying the tag `name`, in path order.
-    pub fn paths_with(&self, name: &str) -> Vec<PathBuf> {
-        self.items.values().filter(|(_, v)| has(v, name)).map(|(p, _)| PathBuf::from(p)).collect()
+    pub fn paths_with(&self, name: &str) -> Vec<LocalPath> {
+        self.items.values().filter(|item| has(&item.value, name)).map(|item| item.path.clone()).collect()
     }
 
     /// The items below `folder` (all depths) with their stored values.
-    pub fn under(&self, folder: &Path) -> Vec<(PathBuf, String)> {
+    pub fn under(&self, folder: &Path) -> Vec<(LocalPath, String)> {
         let key = self.case.path_key(folder);
         let found: Vec<PathKey> = self.children_of(&key).collect();
-        found.iter().filter_map(|k| self.items.get(k)).map(|(p, v)| (PathBuf::from(p), v.clone())).collect()
+        found.iter().filter_map(|k| self.items.get(k)).map(|item| (item.path.clone(), item.value.clone())).collect()
     }
 
     /// Every indexed item with its stored value.
-    pub fn iter(&self) -> impl Iterator<Item = (&Path, &str)> {
-        self.items.values().map(|(p, v)| (Path::new(p.as_str()), v.as_str()))
+    pub fn iter(&self) -> impl Iterator<Item = (&LocalPath, &str)> {
+        self.items.values().map(|item| (&item.path, item.value.as_str()))
     }
 }
 
 impl Serialize for TagIndex {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        s.collect_map(self.items.values().map(|(p, v)| (p, v)))
+        s.collect_map(self.items.values().map(|item| (&item.path, &item.value)))
     }
 }
 
@@ -156,7 +163,10 @@ impl<'de> Deserialize<'de> for TagIndex {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let saved = BTreeMap::<String, String>::deserialize(d)?;
         let case = PathCase::default();
-        let items = saved.into_iter().map(|(p, v)| (case.path_key(Path::new(&p)), (p, v))).collect();
+        let items = saved
+            .into_iter()
+            .map(|(path, value)| (case.path_key(Path::new(&path)), Tagged { path: LocalPath::stored(path), value }))
+            .collect();
         Ok(Self { items, case, version: 0 })
     }
 }

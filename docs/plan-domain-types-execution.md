@@ -115,7 +115,7 @@ commit makes are named in its "What" column.
 | D7a1 **done** | `ServerPath`, one `ServerAddress`, `ArchivePath`, `PathKey`, `FileName`; K7 (`Secret` in the login types) | F2, F3, F4, F7, F10, F25, R3 (user), R4 (path text) |
 | D7a2 **done** | `Place` as a sum type with `Display`/`FromStr` (`::Search:<id>`); text adapter for the later sub-steps | F1, F5 |
 | D7b **done** | typed paths in the VFS and the engine; K3 (writers end with `finish` or `abort`), K6 (`LocalFs::list`, `list_paths` callers) | F40, F41, F52 |
-| D7c1 | stored and remembered places in core, `FavoriteList`, `ColoredFolder` | C1, C2, C3, C6, C12, C17 (paths), C21, C33, C38 (addresses), C52, C53, A5 |
+| D7c1 **done** | stored and remembered places in core, `FavoriteList`, `ColoredFolder` | C1, C2, C3, C6, C12, C17 (paths), C21, C33, C38 (addresses), C52, C53, A5 |
 | D7c2 | one address parser | C7, C8, A34, A53, A76 |
 | D7d | places at the platform ports, `DevicePath` | P1, P2, P6, P7, P11, U1 |
 | D7e1 | navigation, tabs, address bar, one `Place::label()` | A40, A42, A45, TB2, TB6 (places), TB14, NV1, NV2, NV3, TL2 |

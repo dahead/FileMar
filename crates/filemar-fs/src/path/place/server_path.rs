@@ -79,6 +79,15 @@ impl ServerPath {
         folder.is_root() || self.0.strip_prefix(&folder.0).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
     }
 
+    /// Where this path is after `from` was renamed or moved to `to`; `None` when it is neither `from` nor below it.
+    pub fn rebased(&self, from: &ServerPath, to: &ServerPath) -> Option<ServerPath> {
+        if !self.is_under(from) {
+            return None;
+        }
+        let rest = if from.is_root() { &self.0[..] } else { &self.0[from.0.len()..] };
+        Some(ServerPath::normalized(&format!("{}{rest}", to.0)))
+    }
+
     /// The text a protocol sends.
     pub fn as_str(&self) -> &str {
         &self.0

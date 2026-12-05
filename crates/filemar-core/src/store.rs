@@ -8,6 +8,7 @@
 //!   be copied) and the report says so.
 
 pub(crate) mod lenient;
+pub(crate) mod text;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;

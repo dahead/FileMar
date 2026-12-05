@@ -5,7 +5,7 @@
 use crate::app_state::notices::{Store, StoreNotice, StoreNotices};
 use filemar_core::store;
 use filemar_core::tags::{INDEX_FILE, TagIndex};
-use filemar_fs::path::PathCase;
+use filemar_fs::path::{LocalPath, PathCase};
 use futures::channel::oneshot;
 use gpui::{App, BorrowAppContext as _, Global};
 use std::path::PathBuf;
@@ -160,17 +160,18 @@ fn handle(index: &mut TagIndex, msg: Msg) {
         Msg::Set(path, value) => {
             index.set(&path, value.as_deref());
         }
-        Msg::Move(from, to) => index.move_path(&from, &to),
+        // Tags are kept only for items on this computer: a move reported here is one of them.
+        Msg::Move(from, to) => index.move_path(&LocalPath::from_system(from), &LocalPath::from_system(to)),
         Msg::Remove(path) => index.remove(&path),
         Msg::With(tag, reply) => {
             let found = index.paths_with(&tag).into_iter().map(|p| {
                 let value = index.get(&p).unwrap_or_default().to_owned();
-                (p, value)
+                (p.into_path_buf(), value)
             });
             let _ = reply.send(found.collect());
         }
         Msg::Under(folder, reply) => {
-            let _ = reply.send(index.under(&folder));
+            let _ = reply.send(index.under(&folder).into_iter().map(|(p, v)| (p.into_path_buf(), v)).collect());
         }
         Msg::Stop => {}
     }

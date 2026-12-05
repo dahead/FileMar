@@ -5,9 +5,9 @@
 
 use crate::app_state::session_store::SessionStore;
 use filemar_core::session::WindowId;
-use filemar_core::shelf::{Added, Shelf};
+use filemar_core::shelf::{Added, Shelf, ShelfItem};
 use filemar_fs::listing::{ItemKind, stat_std};
-use filemar_fs::path::Item;
+use filemar_fs::path::{Item, ItemPath, LocalPath};
 use filemar_fs::transfer::OpKind;
 use gpui::{App, BorrowAppContext as _, Global};
 use std::collections::HashSet;
@@ -30,18 +30,22 @@ pub(crate) fn get(cx: &App) -> &Shelf {
     &SessionStore::read(cx).shelf
 }
 
-pub(crate) fn is_missing(item: &Item, cx: &App) -> bool {
-    cx.try_global::<Status>().is_some_and(|s| s.missing.contains(&item.path))
+/// Whether the shelf item at `path` no longer exists.
+pub(crate) fn is_missing(path: &Path, cx: &App) -> bool {
+    cx.try_global::<Status>().is_some_and(|s| s.missing.contains(path))
 }
 
 /// How many items no longer exist.
 pub(crate) fn missing_count(cx: &App) -> usize {
     let Some(status) = cx.try_global::<Status>() else { return 0 };
-    get(cx).items().iter().filter(|i| status.missing.contains(&i.path)).count()
+    get(cx).items().iter().filter(|i| status.missing.contains(&i.path.to_path_buf())).count()
 }
 
-/// Adds `items`; every window shows it at once and the session is saved soon.
+/// Adds `items` (those on this computer or a server; an item inside an archive cannot go on the shelf); every window
+/// shows it at once and the session is saved soon.
 pub(crate) fn add(items: Vec<Item>, cx: &mut App) -> Added {
+    let items: Vec<ShelfItem> =
+        items.into_iter().filter_map(|i| Some(ShelfItem::new(crate::archive::item_path(&i.path)?, i.kind))).collect();
     let added = SessionStore::change(cx, |s| {
         let case = filemar_platform::current().path_case();
         s.shelf.add(items, case)
@@ -65,9 +69,10 @@ pub(crate) fn add_unknown(paths: Vec<PathBuf>, cx: &mut App) {
 
 /// Takes `paths` off the shelf.
 pub(crate) fn remove(paths: &[PathBuf], cx: &mut App) {
+    let paths: Vec<ItemPath> = paths.iter().filter_map(|p| crate::archive::item_path(p)).collect();
     let removed = SessionStore::change(cx, |s| {
         let case = filemar_platform::current().path_case();
-        s.shelf.remove(paths, case)
+        s.shelf.remove(&paths, case)
     });
     if removed > 0 {
         changed(cx);
@@ -113,7 +118,8 @@ pub(crate) enum Started {
 /// server, which have their own engine). The shelf empties, except for folders the target lies in.
 pub(crate) fn transfer(kind: OpKind, target: PathBuf, origin: &WindowId, cx: &mut App) -> Started {
     let case = filemar_platform::current().path_case();
-    let plan = get(cx).plan(&target, case, |i| !is_missing(i, cx));
+    let Some(target_path) = crate::archive::item_path(&target) else { return Started::Nothing };
+    let plan = get(cx).plan(&target_path, case, |i| !is_missing(&i.path.to_path_buf(), cx));
     if plan.sources.is_empty() {
         return if plan.already_there > 0 && plan.refused.is_empty() {
             Started::AlreadyThere
@@ -121,18 +127,18 @@ pub(crate) fn transfer(kind: OpKind, target: PathBuf, origin: &WindowId, cx: &mu
             Started::Nothing
         };
     }
-    let (remote, local): (Vec<PathBuf>, Vec<PathBuf>) =
-        plan.sources.into_iter().partition(|p| crate::archive::kind_of(p).is_remote());
-    for sources in [local, remote].into_iter().filter(|s| !s.is_empty()) {
+    let (local, remote): (Vec<ItemPath>, Vec<ItemPath>) = plan.sources.into_iter().partition(ItemPath::is_local);
+    let paths = |items: Vec<ItemPath>| items.into_iter().map(ItemPath::into_path_buf).collect::<Vec<PathBuf>>();
+    for sources in [paths(local), paths(remote)].into_iter().filter(|s| !s.is_empty()) {
         crate::ops::start(kind, sources, Some(target.clone()), origin, cx);
     }
     let keep = plan.refused;
     SessionStore::change(cx, |s| {
-        let gone: Vec<PathBuf> = s
+        let gone: Vec<ItemPath> = s
             .shelf
             .items()
             .iter()
-            .filter(|i| !keep.iter().any(|k| case.path_key(k) == case.path_key(&i.path)))
+            .filter(|i| !keep.iter().any(|k| k.same(&i.path, case)))
             .map(|i| i.path.clone())
             .collect();
         s.shelf.remove(&gone, case);
@@ -171,11 +177,12 @@ pub(crate) fn check(cx: &mut App) {
     if busy {
         return;
     }
-    let paths: Vec<PathBuf> = get(cx).items().iter().map(|i| i.path.clone()).collect();
+    let paths: Vec<LocalPath> = get(cx).items().iter().filter_map(|i| i.path.local().cloned()).collect();
     let work = move || {
         paths
             .into_iter()
-            .filter(|p| !crate::archive::kind_of(p).is_remote() && std::fs::symlink_metadata(p).is_err())
+            .filter(|p| std::fs::symlink_metadata(p).is_err())
+            .map(LocalPath::into_path_buf)
             .collect::<HashSet<PathBuf>>()
     };
     filemar_ui_base::worker::run_app(cx, "shelf-check", work, |missing, cx| {

@@ -17,6 +17,7 @@ use gpui::{
     KeyDownEvent, ParentElement as _, PathPromptOptions, Render, StatefulInteractiveElement as _, Styled as _, Window,
     div, px,
 };
+use std::path::Path;
 
 /// Lines of the exclude field shown without scrolling.
 const EXCLUDE_ROWS: usize = 4;
@@ -82,6 +83,8 @@ impl SyncPairDialog {
             input
         };
         let excludes = pair.excludes.join("\n");
+        let local_text = pair.local.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
+        let remote_text = pair.remote.as_ref().map(ToString::to_string).unwrap_or_default();
         let example_local = if filemar_platform::current().network().free_drive_letters().is_some() {
             r"C:\Users\me\site"
         } else {
@@ -90,8 +93,8 @@ impl SyncPairDialog {
         Self {
             id: pair.id,
             name: field(&pair.name, t("cloud.pair_name_placeholder"), 1, window, cx),
-            local: field(&pair.local, example_local, 1, window, cx),
-            remote: field(&pair.remote, "user@host:/srv/site", 1, window, cx),
+            local: field(&local_text, example_local, 1, window, cx),
+            remote: field(&remote_text, "user@host:/srv/site", 1, window, cx),
             excludes: field(&excludes, "*.tmp\nnode_modules/\n.git/", EXCLUDE_ROWS, window, cx),
             direction: pair.direction,
             delete: pair.delete,
@@ -107,8 +110,10 @@ impl SyncPairDialog {
         SyncPair {
             id: self.id,
             name: text(&self.name),
-            local: text(&self.local),
-            remote: text(&self.remote),
+            local: Some(text(&self.local))
+                .filter(|t| !t.is_empty())
+                .and_then(|t| crate::archive::local_path(Path::new(&t))),
+            remote: text(&self.remote).parse().ok(),
             direction: self.direction,
             delete: self.delete,
             excludes: text(&self.excludes)

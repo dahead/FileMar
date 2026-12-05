@@ -18,9 +18,9 @@ use crate::dialogs::pattern_select::{PatternEvent, PatternSelect};
 use crate::dialogs::{DialogEvent, Properties};
 use crate::list::{FileList, FolderViewState, ListPane};
 use filemar_core::copy_path::{PathFormat, format_paths};
-use filemar_core::navigation::{Favorite, Favorites as _};
+use filemar_core::navigation::{Favorite, FavoriteTarget};
 use filemar_core::settings::ModeId;
-use filemar_fs::listing::{GroupBy, ItemKind, NamePatterns, SortOrder};
+use filemar_fs::listing::{GroupBy, NamePatterns, SortOrder};
 use filemar_fs::rename::{RenameOptions, RenameResult};
 use filemar_view::view_cmd::CmdKind;
 use gpui::{App, AppContext as _, Context, Entity};
@@ -149,11 +149,12 @@ impl ActiveList {
         SettingsStore::change(wcx.cx, |s| {
             let case = filemar_platform::current().path_case();
             for target in &targets.items {
-                let (list, path) = (&mut s.navigation.favorites, target.path.to_string_lossy());
+                let Some(favorite) = crate::archive::favorite_target(&target.path, target.kind) else { continue };
+                let list = &mut s.navigation.favorites;
                 if add {
-                    list.add(Favorite::new(&path, target.kind), case);
+                    list.add(Favorite::new(favorite), case);
                 } else {
-                    list.remove_path(&path, case);
+                    list.remove(&favorite, case);
                 }
             }
         });
@@ -163,8 +164,11 @@ impl ActiveList {
 /// After a batch rename: the renames go on the undo stack, the list reads the folder again and the status bar says
 /// what happened.
 fn renamed(folder: &Path, result: &RenameResult, wcx: &mut WinCx<'_, '_>) {
-    if !result.done.is_empty() {
-        let entry = filemar_core::undo::UndoEntry::Rename { folder: folder.to_path_buf(), pairs: result.done.clone() };
+    // Undo works on this computer's files only.
+    if !result.done.is_empty()
+        && let Some(folder) = crate::archive::local_path(folder)
+    {
+        let entry = filemar_core::undo::UndoEntry::Rename { folder, pairs: result.done.clone() };
         wcx.later(file_ops::at, move |t, wcx| t.record_undo(entry, wcx));
     }
     let message = match result.errors.first() {
@@ -195,11 +199,12 @@ impl CommandTarget for ActiveList {
             Cmd::CopyName => Self::copy_item_paths(PathFormat::Name, wcx),
             Cmd::AddToFavorites | Cmd::RemoveFromFavorites => Self::favorite_selection(cmd == Cmd::AddToFavorites, wcx),
             Cmd::ToggleFavorite => {
-                let path = wcx.read.tabs().strip().active_tab().path().to_string_lossy().into_owned();
+                let Some(place) = wcx.read.tabs().strip().active_tab().place().place().cloned() else { return };
+                let target = FavoriteTarget::Folder(place);
                 SettingsStore::change(wcx.cx, |s| {
                     let case = filemar_platform::current().path_case();
-                    if !s.navigation.favorites.remove_path(&path, case) {
-                        s.navigation.favorites.add(Favorite::new(&path, ItemKind::Folder), case);
+                    if !s.navigation.favorites.remove(&target, case) {
+                        s.navigation.favorites.add(Favorite::new(target), case);
                     }
                 });
             }
@@ -250,9 +255,9 @@ impl CommandTarget for ActiveList {
             Cmd::View(mode) => list.map(|l| l.read(cx).mode() == mode),
             Cmd::CompareMode(mode) => Some(s.search.compare.mode == mode),
             Cmd::ToggleFavorite => {
-                let path = read.tabs().strip().active_tab().path().to_string_lossy();
+                let place = read.tabs().strip().active_tab().place().place().cloned();
                 let case = filemar_platform::current().path_case();
-                Some(s.navigation.favorites.contains_path(&path, case))
+                Some(place.is_some_and(|p| s.navigation.favorites.contains(&FavoriteTarget::Folder(p), case)))
             }
             _ => None,
         }

@@ -74,8 +74,8 @@ impl NavPane {
             SideAction::Mount(device) => super::volumes::volume_op(super::volumes::VolumeOp::Mount(device), wcx),
             // A remembered server that is not connected: "Connect to server" with its address and user.
             SideAction::ConnectRemembered(address) => {
-                let servers = &SettingsStore::read(wcx.cx).tools.cloud.servers;
-                let user = servers.iter().find(|s| s.address == address).map(|s| s.user.clone()).unwrap_or_default();
+                let remembered = SettingsStore::read(wcx.cx).tools.cloud.remembered_server(&address);
+                let user = remembered.and_then(|s| s.user.clone());
                 items(wcx, move |i, wcx| i.connect_remembered(address, user, wcx));
             }
             SideAction::ConnectServer(address, user) => {

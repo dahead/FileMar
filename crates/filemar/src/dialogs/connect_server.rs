@@ -29,7 +29,7 @@ pub(crate) enum ConnectEvent {
     /// Connected: the share's folder; `remember` holds the address and user to keep in the settings.
     Connected {
         folder: PathBuf,
-        remember: Option<(String, String)>,
+        remember: Option<(ServerAddress, Option<UserName>)>,
     },
 }
 
@@ -129,7 +129,7 @@ impl ConnectServer {
             return;
         }
         let platform = filemar_platform::current();
-        let typed = self.address.read(cx).text().trim().to_owned();
+        let remembered = address.clone();
         let request = ConnectRequest {
             address,
             user: self.typed_user(cx),
@@ -138,8 +138,7 @@ impl ConnectServer {
             remember: self.remember,
         };
         // A persistent drive mapping is remembered by Windows itself; everything else in the settings.
-        let remember =
-            (self.remember && self.drive.is_none()).then(|| (typed, self.user.read(cx).text().trim().to_owned()));
+        let remember = (self.remember && self.drive.is_none()).then(|| (remembered, self.typed_user(cx)));
         let work = move || platform.network().connect_server(&request);
         filemar_ui_base::worker::run(cx, "connect-server", work, move |this, result, cx| {
             let Some(result) = result else { return };
@@ -161,8 +160,7 @@ impl ConnectServer {
             password: (!password.is_empty()).then(|| filemar_remote::Secret::new(password)),
             accept_host_key: self.host_key.take().map(|(_, fingerprint)| fingerprint),
         };
-        let typed = self.address.read(cx).text().trim().to_owned();
-        let remember = self.remember.then(|| (typed, self.user.read(cx).text().trim().to_owned()));
+        let remember = self.remember.then(|| self.parsed(cx).ok().map(|a| (a, self.typed_user(cx)))).flatten();
         let work = move || {
             filemar_remote::hub().login(&remote.server, &login).and_then(|_| crate::remote_files::start_folder(remote))
         };

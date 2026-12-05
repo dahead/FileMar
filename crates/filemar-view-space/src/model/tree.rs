@@ -129,14 +129,14 @@ pub(crate) fn common_ancestor(tree: &UsageTree, spans: &Spans, mut a: u32, mut b
 /// caller hands the colors in as data: `at_root` is the root's own or inherited color, `below` the colored folders
 /// strictly below the root as (path key, color) in the form of the path case rule `case`, whose parts are compared by
 /// it. `C` is whatever the caller colors with; the scene does not know where colors come from.
-pub(crate) fn folder_colors<C: Copy>(
+pub(crate) fn folder_colors<'a, C: Copy>(
     tree: &UsageTree,
     at_root: Option<C>,
-    below: &[(PathBuf, C)],
+    below: impl IntoIterator<Item = (&'a Path, C)>,
     case: PathCase,
 ) -> Vec<Option<C>> {
     let mut out = vec![None; tree.nodes.len()];
-    if (at_root.is_none() && below.is_empty()) || out.is_empty() {
+    if out.is_empty() {
         return out;
     }
     out[0] = at_root;
@@ -144,7 +144,7 @@ pub(crate) fn folder_colors<C: Copy>(
     for (path, color) in below {
         let rest: PathBuf = path.components().skip(skip).collect();
         if let Some(node) = node_with(tree, &rest, |a, b| case.os_eq(a, b)) {
-            out[node as usize] = Some(*color);
+            out[node as usize] = Some(color);
         }
     }
     // Parents come before their children: one pass hands every color down.

@@ -14,7 +14,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::button;
 use crate::widgets::controls::{disabled_button, help_text, link};
 use entries::{Entry, ListSpec};
-use filemar_core::navigation::{Favorite, is_hidden};
+use filemar_core::navigation::{Favorite, FavoriteTarget};
 use filemar_core::settings::Settings;
 use filemar_fs::search::SavedSearch;
 use filemar_i18n::t;
@@ -22,15 +22,14 @@ use filemar_i18n::tf;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px};
-use std::path::Path;
 
 /// The name an entry shows: a folder's title (a saved search's from `saved`), a file's name.
 fn name(favorite: &Favorite, saved: &[SavedSearch]) -> String {
-    let path = Path::new(favorite.path());
-    if favorite.is_file() {
-        path.file_name().map_or_else(|| favorite.path().to_owned(), |n| n.to_string_lossy().into_owned())
-    } else {
-        filemar_ui_base::format::folder_title(path, saved).into_owned()
+    match favorite.target() {
+        FavoriteTarget::File(path) => path.name().map_or_else(|| path.to_string(), |n| n.into_owned()),
+        FavoriteTarget::Folder(place) => {
+            filemar_ui_base::format::place_title(&place.to_path(), Some(place), saved).into_owned()
+        }
     }
 }
 
@@ -49,9 +48,9 @@ pub(crate) fn favorites(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: 
         .iter()
         .map(|f| Entry {
             key: f.id(),
-            path: f.path().to_owned(),
+            path: f.target().to_string(),
             name: name(f, &s.search.saved_searches).into(),
-            hidden: is_hidden(&s.navigation.hidden_favorites, f.path(), case),
+            hidden: !s.navigation.favorites.is_shown(f.target(), case),
         })
         .collect();
     let paths: Vec<String> = shown.iter().map(|e| e.path.clone()).collect();

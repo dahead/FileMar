@@ -111,5 +111,5 @@ impl filemar_remote::AgentSocket for SystemAgent {
 /// The rsync pairs' local folders (the network monitor tells which are missing).
 fn pair_folders(settings: &Settings) -> Vec<PathBuf> {
     let pairs = &settings.tools.cloud.rsync.pairs;
-    pairs.iter().filter(|p| !p.local.is_empty()).map(|p| PathBuf::from(&p.local)).collect()
+    pairs.iter().filter_map(|p| p.local.as_ref()).map(|p| p.to_path_buf()).collect()
 }

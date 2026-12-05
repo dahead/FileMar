@@ -147,7 +147,9 @@ fn tagged((before, now, errors): Tagged, wcx: &mut WinCx<'_, '_>) {
         index.send(crate::tag_index::Msg::Set(path, value));
     }
     follow_tags(&paths, wcx);
-    wcx.later(file_ops::at, move |t, wcx| t.record_undo(UndoEntry::Tags { previous: before }, wcx));
+    // Tags are written only on this computer's items.
+    let previous = before.into_iter().filter_map(|(p, v)| Some((crate::archive::local_path(&p)?, v))).collect();
+    wcx.later(file_ops::at, move |t, wcx| t.record_undo(UndoEntry::Tags { previous }, wcx));
     match &errors[..] {
         [] => {}
         [(path, e)] => {

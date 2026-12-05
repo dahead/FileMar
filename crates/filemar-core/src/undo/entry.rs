@@ -1,25 +1,25 @@
 //! One undoable step: what a finished operation or change can be reverted by.
 
 use filemar_fs::compare::LinkPair;
+use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::search::SavedSearch;
 use filemar_fs::transfer::{OpKind, OpOutcome};
 use std::ffi::OsString;
-use std::path::PathBuf;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UndoEntry {
     /// Renames inside one folder (single or batch): (old name, new name).
-    Rename { folder: PathBuf, pairs: Vec<(OsString, OsString)> },
+    Rename { folder: LocalPath, pairs: Vec<(OsString, OsString)> },
     /// (from, to) of moved items.
-    Move { pairs: Vec<(PathBuf, PathBuf)> },
+    Move { pairs: Vec<(LocalPath, LocalPath)> },
     /// Items created by copy, new folder, links, extract or compress; undo moves them to the trash.
-    Created { paths: Vec<PathBuf> },
+    Created { paths: Vec<LocalPath> },
     /// Items moved to the trash; undo restores them.
-    Trashed { paths: Vec<PathBuf> },
+    Trashed { paths: Vec<LocalPath> },
     /// Steps that are undone together, the last one first (renames in several folders).
     Batch(Vec<UndoEntry>),
     /// Changed tags: per item, its stored tags before (`None`: none).
-    Tags { previous: Vec<(PathBuf, Option<String>)> },
+    Tags { previous: Vec<(LocalPath, Option<String>)> },
     /// Duplicates replaced with hard links to the kept files; undo restores them from the trash.
     Linked { pairs: Vec<LinkPair> },
     /// Duplicates restored after their replacement with hard links; undo (that is, redo) links them again.
@@ -30,12 +30,18 @@ pub enum UndoEntry {
 }
 
 impl UndoEntry {
-    /// The entry for a finished file operation, if it can be undone and changed anything.
+    /// The entry for a finished file operation on this computer, if it can be undone and changed anything.
     pub(crate) fn from_outcome(kind: OpKind, outcome: &OpOutcome) -> Option<UndoEntry> {
         let entry = match kind {
-            OpKind::Copy => UndoEntry::Created { paths: outcome.created.clone() },
-            OpKind::Move => UndoEntry::Move { pairs: outcome.moved.clone() },
-            OpKind::Trash => UndoEntry::Trashed { paths: outcome.trashed.clone() },
+            OpKind::Copy => UndoEntry::Created { paths: local_paths(&outcome.created) },
+            OpKind::Move => UndoEntry::Move {
+                pairs: outcome
+                    .moved
+                    .iter()
+                    .map(|(from, to)| (LocalPath::from_system(from), LocalPath::from_system(to)))
+                    .collect(),
+            },
+            OpKind::Trash => UndoEntry::Trashed { paths: local_paths(&outcome.trashed) },
             OpKind::Delete => return None,
         };
         (!entry.is_empty()).then_some(entry)
@@ -68,24 +74,28 @@ impl UndoEntry {
         }
     }
 
-    /// Every folder the step changes (lists showing them reload after undo or redo).
-    pub fn folders(&self) -> Vec<PathBuf> {
-        let parent = |p: &PathBuf| p.parent().map(std::path::Path::to_path_buf);
+    /// Every place the step changes (lists showing them reload after undo or redo).
+    pub fn folders(&self) -> Vec<Place> {
+        let parent = |p: &LocalPath| p.folder().map(Place::Folder);
         match self {
-            UndoEntry::Rename { folder, .. } => vec![folder.clone()],
+            UndoEntry::Rename { folder, .. } => vec![Place::Folder(folder.clone())],
             UndoEntry::Move { pairs } => pairs.iter().flat_map(|(a, b)| [parent(a), parent(b)]).flatten().collect(),
             UndoEntry::Created { paths } => paths.iter().filter_map(parent).collect(),
             // Undo takes the items out of the trash, redo puts them back: a list showing the trash reads it again.
-            UndoEntry::Trashed { paths } => {
-                let trash = filemar_fs::path::Place::Trash.to_path();
-                paths.iter().filter_map(parent).chain(std::iter::once(trash)).collect()
-            }
+            UndoEntry::Trashed { paths } => paths.iter().filter_map(parent).chain([Place::Trash]).collect(),
             UndoEntry::Batch(entries) => entries.iter().flat_map(UndoEntry::folders).collect(),
             UndoEntry::Tags { previous } => previous.iter().filter_map(|(p, _)| parent(p)).collect(),
-            UndoEntry::Linked { pairs } | UndoEntry::Unlinked { pairs } => {
-                pairs.iter().filter_map(|p| parent(&p.duplicate)).collect()
-            }
+            UndoEntry::Linked { pairs } | UndoEntry::Unlinked { pairs } => pairs
+                .iter()
+                .filter_map(|p| p.duplicate.parent())
+                .map(|p| Place::Folder(LocalPath::from_system(p)))
+                .collect(),
             UndoEntry::SavedSearch { .. } => Vec::new(),
         }
     }
+}
+
+/// The paths a finished operation on this computer reports.
+fn local_paths(paths: &[std::path::PathBuf]) -> Vec<LocalPath> {
+    paths.iter().map(LocalPath::from_system).collect()
 }

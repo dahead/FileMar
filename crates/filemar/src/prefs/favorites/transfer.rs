@@ -72,7 +72,10 @@ pub(crate) fn import(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
                 Ok(text) => Done::Imported(
                     parse_path_list(&text)
                         .iter()
-                        .map(|p| Favorite::new(p, stat_std(Path::new(p)).map_or(ItemKind::Folder, |m| m.kind)))
+                        .filter_map(|p| {
+                            let kind = stat_std(Path::new(p)).map_or(ItemKind::Folder, |m| m.kind);
+                            crate::archive::favorite_target(Path::new(p), kind).map(Favorite::new)
+                        })
                         .collect(),
                 ),
                 Err(e) => Done::Failed(e.to_string()),
@@ -90,7 +93,11 @@ pub(crate) fn import_system(d: &mut SettingsDialog, cx: &mut Context<SettingsDia
     let (platform, tx) = (filemar_platform::current(), d.sender());
     filemar_ui_base::worker::spawn("favorites-system", move || {
         let found = platform.places().system_pinned_folders();
-        let favorites = found.iter().map(|p| Favorite::new(&p.to_string_lossy(), ItemKind::Folder)).collect();
+        let favorites = found
+            .iter()
+            .filter_map(|p| crate::archive::favorite_target(p, ItemKind::Folder))
+            .map(Favorite::new)
+            .collect();
         let _ = tx.unbounded_send(Msg::Favorites(Done::Imported(favorites)));
     });
     cx.notify();

@@ -4,7 +4,7 @@
 use super::fetch::Limited;
 use super::inner::Inner;
 use super::state::Phase;
-use filemar_core::update::{self, Release, UpdateError};
+use filemar_core::update::{self, Release, UpdateError, UpdateLocation};
 use filemar_fs::control::Control;
 use filemar_platform::Installation;
 use std::fs::File;
@@ -47,11 +47,9 @@ fn fetch(inner: &Inner, id: u64, release: &Release, download: &Path, control: &C
         Progress { file: BufWriter::with_capacity(1 << 16, file), inner, id, done: 0, shown: Instant::now() };
     // The manifest is signed and names the size: a server cannot send more than that.
     let mut out = Limited::new(progress, update::size_limit(release.package.size));
-    let url = &release.package.url;
-    let result = if update::is_web(url) {
-        filemar_platform::current().system().download(url, &mut out, control)
-    } else {
-        copy_file(Path::new(url), &mut out, control)
+    let result = match &release.location {
+        UpdateLocation::Web(url) => filemar_platform::current().system().download(url, &mut out, control),
+        UpdateLocation::File(path) => copy_file(path, &mut out, control),
     };
     let result = result.and_then(|()| out.flush());
     match result {

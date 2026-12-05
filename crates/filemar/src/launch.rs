@@ -163,7 +163,7 @@ pub(crate) fn start_windows(
     folder: Option<PathBuf>,
     restart: bool,
 ) -> Vec<WindowSession> {
-    let tab = |path: PathBuf| TabState { path: path.to_string_lossy().into_owned(), ..Default::default() };
+    let tab = |path: PathBuf| TabState { place: crate::archive::place_of(&path), ..Default::default() };
     let mut windows = if settings.windows.restore_tabs || restart { session.windows.clone() } else { Vec::new() };
     windows.retain(|w| !w.tabs.is_empty());
     match (windows.last_mut(), folder) {

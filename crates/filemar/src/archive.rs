@@ -6,7 +6,7 @@ use filemar_core::settings::LearnedFolders as Bound;
 use filemar_fs::archive::{self, ArchiveFormat, Existing, split_archive_path};
 use filemar_fs::control::Control;
 use filemar_fs::path::ArchivePath;
-use filemar_fs::path::{LocalPath, Place, PlaceKind, PlaceText};
+use filemar_fs::path::{ItemPath, LocalPath, Place, PlaceKind, PlaceText};
 use filemar_i18n::t;
 use std::collections::{HashSet, VecDeque};
 use std::ffi::OsStr;
@@ -102,6 +102,25 @@ pub(crate) fn place(path: PathBuf) -> PlaceText {
 /// itself); `None` for a virtual place, a server path or a path inside an archive. No I/O.
 pub(crate) fn local_path(path: &Path) -> Option<LocalPath> {
     LocalPath::of(path, &LearnedFolders)
+}
+
+/// `path` as an item's path on this computer or on a server; `None` for a virtual place, a path inside an archive
+/// or a server address that does not parse. No I/O.
+pub(crate) fn item_path(path: &Path) -> Option<ItemPath> {
+    ItemPath::of(path, &LearnedFolders)
+}
+
+/// The favorite an item at `path` of kind `kind` makes: a folder (or a link to one) by its place, a file by its path;
+/// `None` when `path` names neither (an item inside an archive is no favorite). No I/O.
+pub(crate) fn favorite_target(
+    path: &Path,
+    kind: filemar_fs::listing::ItemKind,
+) -> Option<filemar_core::navigation::FavoriteTarget> {
+    use filemar_core::navigation::FavoriteTarget;
+    match kind.is_folder() {
+        true => place_of(path).map(FavoriteTarget::Folder),
+        false => item_path(path).map(FavoriteTarget::File),
+    }
 }
 
 /// [`local_path`], or an error saying the item is not on this computer (translated, not the system's English

@@ -5,7 +5,7 @@
 use super::row::{Row, RowAction, RowState, action_row, plain_row};
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::settings::Settings;
-use filemar_fs::server::{MountKey, RemotePath, Server, ServerAddress, UserName};
+use filemar_fs::server::{MountKey, RemotePath, Server, ServerAddress};
 use filemar_platform::PlaceIcon;
 
 pub(super) fn rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Vec<Row> {
@@ -21,18 +21,18 @@ pub(super) fn rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Ve
     let mut rows = Vec::new();
     let mut shown: Vec<Server> = Vec::new();
     for server in &settings.tools.cloud.servers {
-        let Ok(address) = ServerAddress::parse(&server.address) else { continue };
-        match address.remote(UserName::new(&server.user)) {
+        let address = &server.address;
+        match address.remote(server.user.clone()) {
             Some(remote) if hub.is_connected(&remote.server) => {
                 shown.push(remote.server.clone());
                 rows.push(connected(address.title(), remote));
             }
             Some(remote) => {
                 shown.push(remote.server);
-                rows.push(dimmed(address.title(), &server.address));
+                rows.push(dimmed(address.title(), address));
             }
-            None if mounted(&address) => {}
-            None => rows.push(dimmed(address.title(), &server.address)),
+            None if mounted(address) => {}
+            None => rows.push(dimmed(address.title(), address)),
         }
     }
     // Servers connected without "Remember", while they are connected.
@@ -43,8 +43,8 @@ pub(super) fn rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Ve
     rows
 }
 
-fn dimmed(title: String, address: &str) -> Row {
-    let row = action_row(Section::Network, title.into(), RowAction::Connect(address.to_owned()));
+fn dimmed(title: String, address: &ServerAddress) -> Row {
+    let row = action_row(Section::Network, title.into(), RowAction::Connect(address.clone()));
     Row { place: Some(PlaceIcon::NetworkDriveOff), ..row }
 }
 

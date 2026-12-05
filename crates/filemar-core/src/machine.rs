@@ -21,7 +21,7 @@ pub enum GpuProbe {
 /// A font file and the face index inside it (collections like `.ttc` hold several faces).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FontFace {
-    pub path: String,
+    pub path: filemar_fs::path::LocalPath,
     pub index: u32,
     /// The font's family name ("Iosevka", "Segoe UI Variable"): GPUI selects fonts by family, not by file.
     #[serde(default)]

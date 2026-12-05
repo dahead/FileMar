@@ -358,12 +358,18 @@ pub(super) fn folder_open_with_menu(folder: &Path, cx: &mut Context<Root>) -> Me
 fn open_folder_with(index: usize, folder: &Path, cx: &mut Context<Root>) {
     let Some(app) = SettingsStore::read(cx).tools.folder_apps.get(index).cloned() else { return };
     let env = |var: &str| std::env::var(var).ok();
-    let Some(launch) = app.launch(folder, PathStyle::native(), &env) else { return };
     let platform = filemar_platform::current();
-    let name = app.name;
+    let name = app.name.clone();
+    let launch = require_local(folder).map(|folder| app.launch(&folder, PathStyle::native(), &env));
     on_worker("open-folder-with", cx, move || {
-        let result = require_local(Path::new(&launch.working_dir))
-            .and_then(|dir| platform.launcher().launch(&launch_request(launch, dir, RunAs::Normal)));
+        let result = match launch {
+            Ok(Some(launch)) => {
+                let dir = launch.working_dir.clone();
+                platform.launcher().launch(&launch_request(launch, dir, RunAs::Normal))
+            }
+            Ok(None) => return None,
+            Err(e) => Err(e),
+        };
         result.err().map(|e| tf!("app.cannot_run", name, e))
     });
 }
@@ -417,14 +423,16 @@ fn run_custom(read: WinRead<'_>, id: CustomCommandId, cx: &mut Context<Root>) ->
         (list.targets().items, list.folder().to_path_buf())
     };
     let env = |var: &str| std::env::var(var).ok();
+    // A custom command applies only to items on this computer (`custom_applies`).
+    let folder = crate::archive::local_path(&folder)?;
     let launches = command.launches(&items, &folder, PathStyle::native(), &env);
     let platform = filemar_platform::current();
     let name = command.name.clone();
     let run_as = if command.run_as_admin { RunAs::Admin } else { RunAs::Normal };
     on_worker("custom-command", cx, move || {
         for launch in launches {
-            let result = require_local(Path::new(&launch.working_dir))
-                .and_then(|dir| platform.launcher().launch(&launch_request(launch, dir, run_as)));
+            let dir = launch.working_dir.clone();
+            let result = platform.launcher().launch(&launch_request(launch, dir, run_as));
             if let Err(e) = result {
                 return Some(tf!("app.cannot_run", name, e));
             }

@@ -311,8 +311,10 @@ fn rename_item(path: &Path, original: &str, text: &str, wcx: &mut WinCx<'_, '_>)
     filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "rename", work, |root, result, window, cx| match result {
         None => {}
         Some(Ok(())) => {
-            let entry = UndoEntry::Rename { folder: folder.clone(), pairs: vec![(old.into(), new.into())] };
-            root.with_part(file_ops::at, window, cx, |t, wcx| t.record_undo(entry, wcx));
+            if let Some(local) = crate::archive::local_path(&folder) {
+                let entry = UndoEntry::Rename { folder: local, pairs: vec![(old.into(), new.into())] };
+                root.with_part(file_ops::at, window, cx, |t, wcx| t.record_undo(entry, wcx));
+            }
             root.with_part(file_ops::at, window, cx, |t, wcx| t.refresh_folders(&[folder], wcx));
             cx.refresh_windows();
         }

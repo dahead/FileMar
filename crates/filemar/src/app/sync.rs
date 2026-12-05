@@ -41,7 +41,7 @@ pub(super) fn edit_pair(id: Option<SyncPairId>, local: Option<PathBuf>, from_set
     let stored = id.and_then(|id| SettingsStore::read(wcx.cx).tools.cloud.pair(id).cloned());
     let editing = stored.is_some();
     let pair = stored.unwrap_or_else(|| SyncPair {
-        local: local.map(|l| l.to_string_lossy().into_owned()).unwrap_or_default(),
+        local: local.as_deref().and_then(crate::archive::local_path),
         ..Default::default()
     });
     let window = &mut *wcx.window;

@@ -2,161 +2,278 @@
 //! Favorites manages it). Entries can be left out of the pane (kept in the list), and the list is exported to and
 //! imported from a plain text file (one path per line).
 
+use super::sidebar::move_entry;
 use filemar_fs::listing::ItemKind;
-use filemar_fs::path::PathCase;
+use filemar_fs::path::{ItemPath, PathCase, Place};
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::fmt;
 
 filemar_fs::serial_type!(
     /// A favorite while the app runs (not stored: made when the settings are read).
     pub FavoriteId
 );
 
-/// One favorite: a folder is stored as its path, a file as `{ file = "path" }`, so the navigation pane knows the
-/// kind without asking the file system.
+/// What a favorite points to: a folder (any place a tab can show) or a file (on this computer or a server).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FavoriteTarget {
+    Folder(Place),
+    File(ItemPath),
+}
+
+impl FavoriteTarget {
+    pub fn kind(&self) -> ItemKind {
+        match self {
+            FavoriteTarget::Folder(_) => ItemKind::Folder,
+            FavoriteTarget::File(_) => ItemKind::File,
+        }
+    }
+
+    /// Whether both name the same item (a file and a folder at one path are one item).
+    pub fn same(&self, other: &FavoriteTarget, case: PathCase) -> bool {
+        match (self, other) {
+            (FavoriteTarget::Folder(a), FavoriteTarget::Folder(b)) => a.same(b, case),
+            (FavoriteTarget::File(a), FavoriteTarget::File(b)) => a.same(b, case),
+            (FavoriteTarget::Folder(place), FavoriteTarget::File(path))
+            | (FavoriteTarget::File(path), FavoriteTarget::Folder(place)) => match (place, path) {
+                (Place::Folder(a), ItemPath::Local(b)) => a.same(b, case),
+                (Place::Remote(a), ItemPath::Remote(b)) => a == b,
+                _ => false,
+            },
+        }
+    }
+
+    /// Where the target is after the item `from` was renamed or moved to `to`; `None` when it is neither `from` nor
+    /// below it.
+    fn rebased(&self, from: &ItemPath, to: &ItemPath, case: PathCase) -> Option<FavoriteTarget> {
+        match self {
+            FavoriteTarget::Folder(place) => place.rebased(from, to, case).map(FavoriteTarget::Folder),
+            FavoriteTarget::File(path) => path.rebased(from, to, case).map(FavoriteTarget::File),
+        }
+    }
+}
+
+impl fmt::Display for FavoriteTarget {
+    /// The path as the favorites file and the export write it.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            FavoriteTarget::Folder(place) => place.fmt(f),
+            FavoriteTarget::File(path) => path.fmt(f),
+        }
+    }
+}
+
+/// One favorite: a folder is stored as its place's text, a file as `{ file = "path" }`, so the navigation pane
+/// knows the kind without asking the file system.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "Target", into = "Target")]
+#[serde(from = "Stored", into = "Stored")]
 pub struct Favorite {
     id: FavoriteId,
-    target: Target,
+    target: FavoriteTarget,
 }
 
-/// What a favorite points to, in its stored form.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// A favorite's stored form.
+#[derive(Serialize, Deserialize)]
 #[serde(untagged)]
-enum Target {
-    Folder(String),
-    File { file: String },
+enum Stored {
+    Folder(Place),
+    File { file: ItemPath },
 }
 
-impl Target {
-    fn new(path: &str, kind: ItemKind) -> Target {
-        if kind.is_folder() { Target::Folder(path.to_owned()) } else { Target::File { file: path.to_owned() } }
+impl From<Stored> for Favorite {
+    fn from(stored: Stored) -> Favorite {
+        Favorite::new(match stored {
+            Stored::Folder(place) => FavoriteTarget::Folder(place),
+            Stored::File { file } => FavoriteTarget::File(file),
+        })
     }
 }
 
-impl From<Target> for Favorite {
-    fn from(target: Target) -> Favorite {
-        Favorite { id: FavoriteId::new(), target }
-    }
-}
-
-impl From<Favorite> for Target {
-    fn from(favorite: Favorite) -> Target {
-        favorite.target
+impl From<Favorite> for Stored {
+    fn from(favorite: Favorite) -> Stored {
+        match favorite.target {
+            FavoriteTarget::Folder(place) => Stored::Folder(place),
+            FavoriteTarget::File(file) => Stored::File { file },
+        }
     }
 }
 
 impl Favorite {
-    /// The favorite for an item of kind `kind` at `path`: a folder or a link to one is a folder, the rest a file.
-    pub fn new(path: &str, kind: ItemKind) -> Self {
-        Target::new(path, kind).into()
+    pub fn new(target: FavoriteTarget) -> Self {
+        Favorite { id: FavoriteId::new(), target }
     }
 
     pub fn id(&self) -> FavoriteId {
         self.id
     }
 
-    pub fn kind(&self) -> ItemKind {
-        match self.target {
-            Target::Folder(_) => ItemKind::Folder,
-            Target::File { .. } => ItemKind::File,
-        }
+    pub fn target(&self) -> &FavoriteTarget {
+        &self.target
     }
 
-    pub fn path(&self) -> &str {
-        match &self.target {
-            Target::Folder(path) | Target::File { file: path } => path,
-        }
+    pub fn kind(&self) -> ItemKind {
+        self.target.kind()
     }
 
     pub fn is_file(&self) -> bool {
-        matches!(self.target, Target::File { .. })
-    }
-
-    /// The same favorite (same id and kind) at `path`.
-    fn moved_to(&mut self, path: &str) {
-        self.target = Target::new(path, self.kind());
+        matches!(self.target, FavoriteTarget::File(_))
     }
 }
 
-/// The ordered list of favorites: no path twice, can be reordered.
-pub trait Favorites {
-    fn contains_path(&self, path: &str, case: PathCase) -> bool;
-    /// Adds `favorite` at the end unless its path is in the list already; returns whether it was added.
-    fn add(&mut self, favorite: Favorite, case: PathCase) -> bool;
-    /// Removes the entry of `path`; returns whether there was one.
-    fn remove_path(&mut self, path: &str, case: PathCase) -> bool;
-    /// Moves the entry at `from` to position `to` (the entries between shift by one, drag and drop); false when
+/// The ordered list of favorites (no item twice, can be reordered) and the ones the navigation pane leaves out. In
+/// the settings file two keys: `favorites` and `hidden_favorites` (the left-out ones' paths, in the order they were
+/// left out).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "StoredList", into = "StoredList")]
+pub struct FavoriteList {
+    entries: Vec<Favorite>,
+    /// Kept in the order they were hidden; an entry stays hidden while it is in the list.
+    hidden: Vec<FavoriteTarget>,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct StoredList {
+    favorites: Vec<Favorite>,
+    hidden_favorites: Vec<String>,
+}
+
+impl From<StoredList> for FavoriteList {
+    /// A hidden path names the favorite with that text; one that names none is read as a folder's place (and
+    /// left out when it names no place).
+    fn from(stored: StoredList) -> FavoriteList {
+        let hidden = stored
+            .hidden_favorites
+            .iter()
+            .filter_map(|text| match stored.favorites.iter().find(|f| f.target.to_string() == *text) {
+                Some(favorite) => Some(favorite.target.clone()),
+                None => text.parse().ok().map(FavoriteTarget::Folder),
+            })
+            .collect();
+        FavoriteList { entries: stored.favorites, hidden }
+    }
+}
+
+impl From<FavoriteList> for StoredList {
+    fn from(list: FavoriteList) -> StoredList {
+        StoredList { hidden_favorites: list.hidden.iter().map(ToString::to_string).collect(), favorites: list.entries }
+    }
+}
+
+impl FavoriteList {
+    /// The favorites in the navigation pane's order.
+    pub fn iter(&self) -> impl Iterator<Item = &Favorite> {
+        self.entries.iter()
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// The favorites the navigation pane shows.
+    pub fn shown(&self, case: PathCase) -> impl Iterator<Item = &Favorite> {
+        self.entries.iter().filter(move |f| self.is_shown(&f.target, case))
+    }
+
+    pub fn get(&self, id: FavoriteId) -> Option<&Favorite> {
+        self.entries.iter().find(|f| f.id == id)
+    }
+
+    /// Where `target` stands in the list.
+    pub fn position(&self, target: &FavoriteTarget, case: PathCase) -> Option<usize> {
+        self.entries.iter().position(|f| f.target.same(target, case))
+    }
+
+    pub fn contains(&self, target: &FavoriteTarget, case: PathCase) -> bool {
+        self.position(target, case).is_some()
+    }
+
+    /// Whether the navigation pane shows `target`.
+    pub fn is_shown(&self, target: &FavoriteTarget, case: PathCase) -> bool {
+        !self.hidden.iter().any(|h| h.same(target, case))
+    }
+
+    /// Adds `favorite` at the end unless its item is in the list already; returns whether it was added.
+    pub fn add(&mut self, favorite: Favorite, case: PathCase) -> bool {
+        if self.contains(&favorite.target, case) {
+            return false;
+        }
+        self.entries.push(favorite);
+        true
+    }
+
+    /// Removes the entry of `target` (and forgets that it was hidden, so adding it again shows it); returns whether
+    /// there was one.
+    pub fn remove(&mut self, target: &FavoriteTarget, case: PathCase) -> bool {
+        let before = self.entries.len();
+        self.entries.retain(|f| !f.target.same(target, case));
+        self.hidden.retain(|h| !h.same(target, case));
+        self.entries.len() != before
+    }
+
+    /// Removes favorite `id`; returns it with its position and whether it was hidden, for [`FavoriteList::restore`].
+    pub fn take(&mut self, id: FavoriteId, case: PathCase) -> Option<Removed> {
+        let index = self.entries.iter().position(|f| f.id == id)?;
+        let hidden = !self.is_shown(&self.entries[index].target, case);
+        let favorite = self.entries.remove(index);
+        self.hidden.retain(|h| !h.same(&favorite.target, case));
+        Some(Removed { favorite, index, hidden })
+    }
+
+    /// Puts a removed favorite back where it was, unless its item is in the list again.
+    pub fn restore(&mut self, removed: Removed, case: PathCase) {
+        if self.contains(&removed.favorite.target, case) {
+            return;
+        }
+        if removed.hidden {
+            self.hidden.push(removed.favorite.target.clone());
+        }
+        self.entries.insert(removed.index.min(self.entries.len()), removed.favorite);
+    }
+
+    /// Leaves favorite `id` out of the navigation pane (`shown` false) or shows it again.
+    pub fn set_shown(&mut self, id: FavoriteId, shown: bool, case: PathCase) {
+        let Some(target) = self.get(id).map(|f| f.target.clone()) else { return };
+        self.hidden.retain(|h| !h.same(&target, case));
+        if !shown {
+            self.hidden.push(target);
+        }
+    }
+
+    /// Where favorite `id` stands in the list.
+    pub fn index_of(&self, id: FavoriteId) -> Option<usize> {
+        self.entries.iter().position(|f| f.id == id)
+    }
+
+    /// Moves the favorite at `from` to position `to` (the entries between shift by one, drag and drop); false when
     /// either is out of range or they are the same.
-    fn move_to(&mut self, from: usize, to: usize) -> bool;
-}
-
-impl Favorites for Vec<Favorite> {
-    fn contains_path(&self, path: &str, case: PathCase) -> bool {
-        self.iter().any(|f| case.eq(f.path(), path))
+    pub fn move_to(&mut self, from: usize, to: usize) -> bool {
+        move_entry(&mut self.entries, from, to)
     }
 
-    fn add(&mut self, favorite: Favorite, case: PathCase) -> bool {
-        if self.contains_path(favorite.path(), case) {
-            return false;
+    /// The item `from` was renamed or moved to `to`: the favorites at or below it (and the hidden ones) follow it.
+    /// Returns whether any changed.
+    pub fn follow_move(&mut self, from: &ItemPath, to: &ItemPath, case: PathCase) -> bool {
+        let mut changed = false;
+        for target in self.entries.iter_mut().map(|f| &mut f.target).chain(&mut self.hidden) {
+            if let Some(new) = target.rebased(from, to, case) {
+                *target = new;
+                changed = true;
+            }
         }
-        self.push(favorite);
-        true
-    }
-
-    fn remove_path(&mut self, path: &str, case: PathCase) -> bool {
-        let before = self.len();
-        self.retain(|f| !case.eq(f.path(), path));
-        self.len() != before
-    }
-
-    fn move_to(&mut self, from: usize, to: usize) -> bool {
-        if from >= self.len() || to >= self.len() || from == to {
-            return false;
-        }
-        let item = self.remove(from);
-        self.insert(to, item);
-        true
+        changed
     }
 }
 
-/// Whether `path` is among the favorites the navigation pane leaves out (`hidden`: their paths as stored).
-pub fn is_hidden(hidden: &[String], path: &str, case: PathCase) -> bool {
-    hidden.iter().any(|p| case.eq(p, path))
-}
-
-/// Leaves `path` out of the navigation pane or shows it again (also when it leaves the list, so a later entry with
-/// the same path shows).
-pub fn set_hidden(hidden: &mut Vec<String>, path: &str, hide: bool, case: PathCase) {
-    hidden.retain(|p| !case.eq(p, path));
-    if hide {
-        hidden.push(path.to_owned());
-    }
-}
-
-/// A folder or file was renamed or moved from `from` to `to`: the favorites at or below `from` (and their entries
-/// left out of the navigation pane) follow it. Returns whether any changed.
-pub fn follow_move(favorites: &mut [Favorite], hidden: &mut [String], from: &Path, to: &Path, case: PathCase) -> bool {
-    let depth = from.components().count();
-    let moved = |path: &str| {
-        let path = Path::new(path);
-        case.is_under(path, from).then(|| to.join(path.components().skip(depth).collect::<PathBuf>()))
-    };
-    let mut changed = false;
-    for favorite in favorites.iter_mut() {
-        if let Some(new) = moved(favorite.path()) {
-            favorite.moved_to(&new.to_string_lossy());
-            changed = true;
-        }
-    }
-    for path in hidden.iter_mut() {
-        if let Some(new) = moved(path) {
-            *path = new.to_string_lossy().into_owned();
-            changed = true;
-        }
-    }
-    changed
+/// A favorite [`FavoriteList::take`] removed, with what [`FavoriteList::restore`] needs to put it back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Removed {
+    pub favorite: Favorite,
+    pub index: usize,
+    pub hidden: bool,
 }
 
 /// The paths of an exported list: one per line; blank lines and lines starting with `#` are skipped, surrounding

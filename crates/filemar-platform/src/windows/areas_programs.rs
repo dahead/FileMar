@@ -135,7 +135,12 @@ impl System for WindowsPlatform {
         Some(crate::types::Installation { exe, kind: filemar_core::update::PackageKind::Zip })
     }
 
-    fn download(&self, url: &str, out: &mut dyn io::Write, control: &filemar_fs::control::Control) -> io::Result<()> {
+    fn download(
+        &self,
+        url: &filemar_core::update::HttpsUrl,
+        out: &mut dyn io::Write,
+        control: &filemar_fs::control::Control,
+    ) -> io::Result<()> {
         update::download(url, out, control)
     }
 

@@ -2,12 +2,11 @@
 //! where it was, so the rows around it slide instead of jumping (`filemar-ui` §4). The shelf only appends items and
 //! takes items off without reordering the rest, so the shown order is the old rows, then the new items.
 
-use filemar_core::shelf::folder_of;
 use filemar_fs::path::Item;
 use filemar_fs::path::PathCase;
 use filemar_ui_base::anim::Anim;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub(super) struct Row {
     pub(crate) item: Item,
@@ -26,7 +25,8 @@ pub(super) struct Rows {
 
 /// The rows of one folder: the folder and indexes into [`Rows::shown`].
 pub(super) struct Group {
-    pub(crate) folder: PathBuf,
+    /// `None` for the roots (`/`, a drive) on the shelf.
+    pub(crate) folder: Option<PathBuf>,
     pub(crate) rows: Vec<usize>,
 }
 
@@ -77,13 +77,13 @@ impl Rows {
 
     /// The rows by folder, the folders in the order their first row stands.
     pub(super) fn groups(&self, case: PathCase) -> Vec<Group> {
-        let mut groups: Vec<(filemar_fs::path::PathKey, Group)> = Vec::new();
+        let mut groups: Vec<(Option<filemar_fs::path::PathKey>, Group)> = Vec::new();
         for (index, row) in self.shown.iter().enumerate() {
-            let folder = folder_of(&row.item);
-            let key = case.path_key(folder);
+            let folder = row.item.path.parent().filter(|p| !p.as_os_str().is_empty());
+            let key = folder.map(|f| case.path_key(f));
             match groups.iter_mut().find(|(k, _)| *k == key) {
                 Some((_, group)) => group.rows.push(index),
-                None => groups.push((key, Group { folder: folder.to_path_buf(), rows: vec![index] })),
+                None => groups.push((key, Group { folder: folder.map(Path::to_path_buf), rows: vec![index] })),
             }
         }
         groups.into_iter().map(|(_, g)| g).collect()

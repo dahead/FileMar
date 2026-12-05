@@ -1,9 +1,11 @@
 //! rsync sync pairs: the pair as stored in the settings, the arguments of a run, and the parsers of rsync's output
 //! (`--info=progress2` lines while it runs, `--itemize-changes` lines of a dry run for the preview).
 
+use filemar_fs::path::{HostName, LocalPath, UserName};
 use filemar_fs::time::{self, Timestamp};
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::fmt;
+use std::str::FromStr;
 
 /// Which way a pair copies.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,10 +29,12 @@ pub struct SyncPair {
     /// A pair read without one gets a new id.
     pub id: SyncPairId,
     pub name: String,
-    /// The local folder.
-    pub local: String,
-    /// `user@host:/path` (over ssh) or another local folder.
-    pub remote: String,
+    /// The local folder; `None` (stored as `""`): not chosen yet.
+    #[serde(with = "crate::store::text::optional_path")]
+    pub local: Option<LocalPath>,
+    /// Where the copies go or come from; `None` (stored as `""`): not entered yet.
+    #[serde(with = "crate::store::text::optional")]
+    pub remote: Option<SyncRemote>,
     pub direction: Direction,
     /// `--delete`: what is gone on the source is deleted on the target.
     pub delete: bool,
@@ -44,8 +48,8 @@ impl Default for SyncPair {
         Self {
             id: SyncPairId::new(),
             name: String::new(),
-            local: String::new(),
-            remote: String::new(),
+            local: None,
+            remote: None,
             direction: Direction::Upload,
             delete: false,
             excludes: Vec::new(),
@@ -83,8 +87,11 @@ pub enum RsyncPathFlavor {
 }
 
 impl RsyncPathFlavor {
-    /// `C:\data\x` -> `/cygdrive/c/data/x` (Cygwin) or `/c/data/x` (MSYS); other paths unchanged.
-    pub fn local(self, path: &str) -> String {
+    /// `C:\data\x` -> `/cygdrive/c/data/x` (Cygwin) or `/c/data/x` (MSYS); other paths unchanged: the text rsync
+    /// gets for a local folder.
+    pub fn local(self, path: &LocalPath) -> String {
+        let path = path.to_string_lossy();
+        let path = path.as_ref();
         let bytes = path.as_bytes();
         let drive = bytes.len() >= 2 && bytes[1] == b':' && bytes[0].is_ascii_alphabetic();
         if self == RsyncPathFlavor::Native || !drive {
@@ -98,14 +105,130 @@ impl RsyncPathFlavor {
     }
 }
 
-/// Whether `remote` names a folder on another computer (`host:path`, `user@host:path`, `rsync://`), not a local
-/// one (a Windows drive letter `C:\x` is local).
-pub fn is_remote(remote: &str) -> bool {
-    if remote.starts_with("rsync://") {
-        return true;
+/// The other side of a pair: a folder on another computer (over ssh or from an rsync daemon) or another local
+/// folder. Stored as rsync writes it: `[user@]host:path`, `rsync://[user@]host[:port]/module/path` or the path.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SyncRemote {
+    /// `[user@]host:path` over ssh; the path as the server's shell reads it (relative to the home folder unless it
+    /// starts with `/`).
+    Ssh { user: Option<UserName>, host: HostName, path: String },
+    /// `rsync://[user@]host[:port]/module/path` from an rsync daemon.
+    Daemon { user: Option<UserName>, host: HostName, port: Option<u16>, path: String },
+    /// Another folder on this computer (a second disk, a mounted share).
+    Local(LocalPath),
+}
+
+/// Why typed text names no other side of a pair.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SyncRemoteError {
+    Empty,
+    /// `host:` or `rsync://` without a server name.
+    NoHost,
+}
+
+impl fmt::Display for SyncRemoteError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            SyncRemoteError::Empty => "no folder given",
+            SyncRemoteError::NoHost => "no server name",
+        })
     }
-    let Some((host, _)) = remote.split_once(':') else { return false };
-    !(host.len() == 1 && host.as_bytes()[0].is_ascii_alphabetic()) && !host.contains(['/', '\\'])
+}
+
+impl std::error::Error for SyncRemoteError {}
+
+const DAEMON_SCHEME: &str = "rsync://";
+
+impl SyncRemote {
+    /// Whether the other side is on another computer (rsync reaches it over ssh or the daemon protocol).
+    pub fn is_remote(&self) -> bool {
+        match self {
+            SyncRemote::Ssh { .. } | SyncRemote::Daemon { .. } => true,
+            SyncRemote::Local(_) => false,
+        }
+    }
+
+    /// The server; `None` for a local folder.
+    pub fn host(&self) -> Option<&HostName> {
+        match self {
+            SyncRemote::Ssh { host, .. } | SyncRemote::Daemon { host, .. } => Some(host),
+            SyncRemote::Local(_) => None,
+        }
+    }
+
+    /// The text rsync gets for this side.
+    fn argument(&self, flavor: RsyncPathFlavor) -> String {
+        match self {
+            SyncRemote::Ssh { .. } | SyncRemote::Daemon { .. } => self.to_string(),
+            SyncRemote::Local(path) => flavor.local(path),
+        }
+    }
+}
+
+/// `user@host` (or `host`) split into its parts; `None` without a host.
+fn user_host(text: &str) -> Option<(Option<UserName>, HostName)> {
+    match text.rsplit_once('@') {
+        Some((user, host)) => Some((UserName::new(user), HostName::new(host)?)),
+        None => Some((None, HostName::new(text)?)),
+    }
+}
+
+impl FromStr for SyncRemote {
+    type Err = SyncRemoteError;
+
+    /// The other side as typed or stored, read as rsync reads it: `rsync://…` from a daemon, `host:path` (not a
+    /// drive letter, no `/` or `\` before the `:`) over ssh, anything else a local folder.
+    fn from_str(text: &str) -> Result<SyncRemote, SyncRemoteError> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Err(SyncRemoteError::Empty);
+        }
+        if let Some(rest) = text.get(..DAEMON_SCHEME.len()).filter(|s| s.eq_ignore_ascii_case(DAEMON_SCHEME)) {
+            let rest = &text[rest.len()..];
+            let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
+            let (authority, port) = match authority.rsplit_once(':') {
+                Some((a, port)) if !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) => {
+                    (a, port.parse().ok())
+                }
+                _ => (authority, None),
+            };
+            let (user, host) = user_host(authority).ok_or(SyncRemoteError::NoHost)?;
+            return Ok(SyncRemote::Daemon { user, host, port, path: path.to_owned() });
+        }
+        if let Some((authority, path)) = text.split_once(':') {
+            let drive = authority.len() == 1 && authority.as_bytes()[0].is_ascii_alphabetic();
+            if !drive && !authority.contains(['/', '\\']) {
+                let (user, host) = user_host(authority).ok_or(SyncRemoteError::NoHost)?;
+                return Ok(SyncRemote::Ssh { user, host, path: path.to_owned() });
+            }
+        }
+        Ok(SyncRemote::Local(LocalPath::stored(text)))
+    }
+}
+
+impl fmt::Display for SyncRemote {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let user = |f: &mut fmt::Formatter<'_>, user: &Option<UserName>| match user {
+            Some(user) => write!(f, "{user}@"),
+            None => Ok(()),
+        };
+        match self {
+            SyncRemote::Ssh { user: u, host, path } => {
+                user(f, u)?;
+                write!(f, "{host}:{path}")
+            }
+            SyncRemote::Daemon { user: u, host, port, path } => {
+                f.write_str(DAEMON_SCHEME)?;
+                user(f, u)?;
+                write!(f, "{host}")?;
+                if let Some(port) = port {
+                    write!(f, ":{port}")?;
+                }
+                write!(f, "/{path}")
+            }
+            SyncRemote::Local(path) => write!(f, "{}", path.display()),
+        }
+    }
 }
 
 impl SyncPair {
@@ -114,12 +237,23 @@ impl SyncPair {
         if !self.name.trim().is_empty() {
             return self.name.trim().to_owned();
         }
-        filemar_fs::path::name_of(Path::new(&self.local)).into_owned()
+        self.local.as_deref().map(|p| filemar_fs::path::name_of(p).into_owned()).unwrap_or_default()
     }
 
-    /// The arguments of a run. Folders end with `/` so their contents are copied, not the folder into itself. ssh
-    /// never asks for a password (`BatchMode=yes`).
-    pub fn arguments(&self, mode: RunMode, flavor: RsyncPathFlavor) -> Vec<String> {
+    /// The two sides as they are shown, in the order the copies go (from, to); a missing side is empty.
+    pub fn route(&self) -> (String, String) {
+        let local = self.local.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
+        let remote = self.remote.as_ref().map(ToString::to_string).unwrap_or_default();
+        match self.direction {
+            Direction::Upload => (local, remote),
+            Direction::Download => (remote, local),
+        }
+    }
+
+    /// The arguments of a run; `None` while a side is missing ([`SyncPair::problem`]). Folders end with `/` so their
+    /// contents are copied, not the folder into itself. ssh never asks for a password (`BatchMode=yes`).
+    pub fn arguments(&self, mode: RunMode, flavor: RsyncPathFlavor) -> Option<Vec<String>> {
+        let (local, remote) = (self.local.as_ref()?, self.remote.as_ref()?);
         let mut args: Vec<String> = vec!["-a".into(), "--partial".into(), "--no-human-readable".into()];
         match mode {
             RunMode::Preview => args.extend(["--dry-run".into(), "--itemize-changes".into()]),
@@ -131,26 +265,25 @@ impl SyncPair {
         for pattern in self.excludes.iter().map(|e| e.trim()).filter(|e| !e.is_empty()) {
             args.push(format!("--exclude={pattern}"));
         }
-        if is_remote(&self.remote) {
+        if remote.is_remote() {
             // A connection that stalls ends after 45 s: rsync's ssh holds the job (and a cancel) until then.
             let ssh = "ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3";
             args.extend(["-e".into(), ssh.into()]);
         }
-        let local = with_slash(&flavor.local(&self.local));
-        let remote = if is_remote(&self.remote) { self.remote.clone() } else { flavor.local(&self.remote) };
-        let remote = with_slash(&remote);
+        let local = with_slash(&flavor.local(local));
+        let remote = with_slash(&remote.argument(flavor));
         match self.direction {
             Direction::Upload => args.extend([local, remote]),
             Direction::Download => args.extend([remote, local]),
         }
-        args
+        Some(args)
     }
 
     /// What is missing before the pair can run (message id), `None` when it is complete.
     pub fn problem(&self) -> Option<&'static str> {
-        if self.local.trim().is_empty() {
+        if self.local.is_none() {
             Some(filemar_i18n::tr_mark!("cloud.pair_needs_local"))
-        } else if self.remote.trim().is_empty() {
+        } else if self.remote.is_none() {
             Some(filemar_i18n::tr_mark!("cloud.pair_needs_remote"))
         } else {
             None

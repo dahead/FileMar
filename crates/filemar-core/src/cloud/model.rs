@@ -3,6 +3,7 @@
 use super::rsync::{SyncPair, SyncPairId};
 use super::server;
 use filemar_fs::path::PathCase;
+use filemar_fs::server::{ServerAddress, UserName};
 use filemar_i18n::tr_mark;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -240,16 +241,21 @@ impl CloudSettings {
     }
 
     /// Remembers a server (once per address).
-    pub fn remember_server(&mut self, address: &str, user: &str) {
-        let entry = server::RememberedServer { address: address.trim().to_owned(), user: user.trim().to_owned() };
+    pub fn remember_server(&mut self, address: ServerAddress, user: Option<UserName>) {
+        let entry = server::RememberedServer { address, user };
         match self.servers.iter_mut().find(|s| s.address == entry.address) {
             Some(old) => *old = entry,
             None => self.servers.push(entry),
         }
     }
 
-    pub fn forget_server(&mut self, address: &str) {
-        self.servers.retain(|s| s.address != address);
+    pub fn forget_server(&mut self, address: &ServerAddress) {
+        self.servers.retain(|s| s.address != *address);
+    }
+
+    /// The remembered server at `address`.
+    pub fn remembered_server(&self, address: &ServerAddress) -> Option<&server::RememberedServer> {
+        self.servers.iter().find(|s| s.address == *address)
     }
 
     pub fn pair(&self, id: SyncPairId) -> Option<&SyncPair> {
@@ -274,7 +280,8 @@ impl CloudSettings {
         self.rsync
             .pairs
             .iter()
-            .filter(|p| !p.local.is_empty() && case.is_under(folder, std::path::Path::new(&p.local)))
-            .max_by_key(|p| p.local.len())
+            .filter_map(|p| Some((p, p.local.as_ref().filter(|local| case.is_under(folder, local))?)))
+            .max_by_key(|(_, local)| local.as_os_str().len())
+            .map(|(p, _)| p)
     }
 }

@@ -2,6 +2,7 @@
 //! title while it runs and when it is done, where it works, its icon, and which folders it changes.
 
 use super::look::Icon;
+use filemar_core::cloud::SyncRemote;
 use filemar_core::job::{self, Job, JobResult};
 use filemar_fs::archive::{self, ArchiveFormat};
 use filemar_fs::control::Control;
@@ -149,7 +150,13 @@ impl JobSpec {
             JobSpec::Compare { files, folders, .. } => [&files[..], folders].concat(),
             // The trash of the home folder's drive (other drives keep their own, emptied in the same pass).
             JobSpec::Purge { .. } => std::env::home_dir().into_iter().collect(),
-            JobSpec::Rsync { pair, .. } => vec![PathBuf::from(&pair.local), PathBuf::from(&pair.remote)],
+            JobSpec::Rsync { pair, .. } => {
+                let other = match &pair.remote {
+                    Some(SyncRemote::Local(path)) => Some(path),
+                    Some(SyncRemote::Ssh { .. } | SyncRemote::Daemon { .. }) | None => None,
+                };
+                pair.local.iter().chain(other).map(|p| p.to_path_buf()).collect()
+            }
             JobSpec::Restore { .. } => Vec::new(),
             JobSpec::HardLinks { pairs } => pairs.iter().map(|p| p.duplicate.clone()).collect(),
         };
@@ -305,17 +312,15 @@ impl JobSpec {
             }
             JobSpec::Rsync { pair, .. } => {
                 let title = pair.title();
-                let (from, to) = match pair.direction {
-                    filemar_core::cloud::Direction::Upload => (&pair.local, &pair.remote),
-                    filemar_core::cloud::Direction::Download => (&pair.remote, &pair.local),
-                };
-                // A download changes the local folder: lists showing it reload.
-                let folders = match pair.direction {
-                    filemar_core::cloud::Direction::Download => vec![PathBuf::from(&pair.local)],
-                    filemar_core::cloud::Direction::Upload if !filemar_core::cloud::is_rsync_remote(&pair.remote) => {
-                        vec![PathBuf::from(&pair.remote)]
+                let (from, to) = pair.route();
+                // A download changes the local folder, an upload to another local folder that one: lists showing it
+                // reload.
+                let folders = match (pair.direction, &pair.remote) {
+                    (filemar_core::cloud::Direction::Download, _) => {
+                        pair.local.iter().map(|p| p.to_path_buf()).collect()
                     }
-                    filemar_core::cloud::Direction::Upload => Vec::new(),
+                    (filemar_core::cloud::Direction::Upload, Some(SyncRemote::Local(path))) => vec![path.to_path_buf()],
+                    (filemar_core::cloud::Direction::Upload, _) => Vec::new(),
                 };
                 (tf!("cloud.syncing", title), tf!("cloud.synced", title), tf!("ops.from_to", from, to), folders)
             }

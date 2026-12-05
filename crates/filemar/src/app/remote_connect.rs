@@ -16,10 +16,17 @@ use gpui::AppContext as _;
 impl ItemActions {
     /// A remembered server's entry: connects SFTP / FTP servers directly (on a worker); the others, and a server that
     /// needs the user, through the dialog.
-    pub(super) fn connect_remembered(&mut self, address: String, user: String, wcx: &mut WinCx<'_, '_>) {
-        let Some(remote) = ServerAddress::parse(&address).ok().and_then(|a| a.remote(UserName::new(&user))) else {
-            return self.connect_server(Some((address, user)), wcx);
+    pub(super) fn connect_remembered(
+        &mut self,
+        address: ServerAddress,
+        user: Option<UserName>,
+        wcx: &mut WinCx<'_, '_>,
+    ) {
+        let typed = (address.to_string(), user.as_ref().map(UserName::to_string).unwrap_or_default());
+        let Some(remote) = address.remote(user) else {
+            return self.connect_server(Some(typed), wcx);
         };
+        let (address, user) = typed;
         let work = move || crate::remote_files::start_folder(remote).map_err(|e| e.to_string());
         filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "connect-server", work, |root, result, window, cx| {
             root.with_part(item_actions::at, window, cx, |items, wcx| match result {
@@ -42,7 +49,7 @@ impl ItemActions {
             if let ConnectEvent::Connected { folder, remember } = e {
                 if let Some((address, user)) = remember {
                     SettingsStore::change(wcx.cx, |s| {
-                        s.tools.cloud.remember_server(address, user);
+                        s.tools.cloud.remember_server(address.clone(), user.clone());
                     });
                 }
                 NetworkMonitor::get(wcx.cx).check_now();

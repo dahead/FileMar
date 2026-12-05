@@ -7,6 +7,7 @@ use super::workspace::Workspace;
 use crate::list::Scope;
 use filemar_core::folder_view::Look;
 use filemar_core::navigation::HistoryDirection;
+use filemar_fs::path::Place;
 use std::path::{Path, PathBuf};
 
 impl Workspace {
@@ -32,8 +33,10 @@ impl Workspace {
         if self.tabs.strip().active_tab().is_jobs() || crate::archive::kind_of(&path).is_jobs() {
             let case = filemar_platform::current().path_case();
             let tab = self.tabs.strip_mut().active_tab_mut();
-            let from = tab.path().to_path_buf();
-            tab.history_mut().navigated(&from, &path, case);
+            let from = tab.place().place().cloned();
+            if let Some(to) = crate::archive::place_of(&path) {
+                tab.history_mut().navigated(from.as_ref(), &to, case);
+            }
             self.show_in_tab(self.tabs.strip().active(), path);
             wcx.request(WindowRequest::Notify);
             return;
@@ -65,17 +68,18 @@ impl Workspace {
     /// `steps` steps back or forward in the active tab's history.
     pub(super) fn history_jump(&mut self, direction: HistoryDirection, steps: usize, wcx: &mut WinCx<'_, '_>) {
         let tab = self.tabs.strip_mut().active_tab_mut();
-        let mut current = tab.path().to_path_buf();
+        let Some(mut current) = tab.place().place().cloned() else { return };
         let mut target = None;
         for _ in 0..steps.max(1) {
-            let next = tab.history_mut().go(direction, &current);
-            let Some(next) = next else { break };
+            let Some(next) = tab.history_mut().go(direction, current) else { break };
             current = next.clone();
             target = Some(next);
         }
         let Some(target) = target else { return };
+        let jobs = target == Place::Jobs;
+        let target = target.to_path();
         // Into or out of the jobs view: the tab swaps its list for the view or back.
-        if tab.is_jobs() || crate::archive::kind_of(&target).is_jobs() {
+        if tab.is_jobs() || jobs {
             self.show_in_tab(self.tabs.strip().active(), target);
             self.tabs.mark_changed();
             wcx.request(WindowRequest::Notify);
