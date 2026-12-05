@@ -298,7 +298,7 @@ impl<'a> ListInfo<'a> {
         // A load runs, or the listing was dropped for the memory budget.
         b.is_reading()
             || b.is_unloaded()
-            || (*core.place().kind() == filemar_fs::path::PlaceKind::Search && self.is_search_running())
+            || (core.place().kind() == filemar_fs::path::PlaceKind::Search && self.is_search_running())
     }
 
     /// What a view built once from the items (treemap, calendar or metro map of server folders and search hits)

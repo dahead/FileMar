@@ -41,7 +41,7 @@ impl Navigator {
             return;
         }
         let place = wcx.read.tabs().strip().active_tab().place();
-        let path = crate::nav::address_text(place, true).into_owned();
+        let path = crate::nav::address_text(place, true, &[]).into_owned();
         let window = &mut *wcx.window;
         let input = wcx.cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder(t("nav.type_path_e_g"));
@@ -154,13 +154,14 @@ impl Navigator {
     ) {
         let history = wcx.read.tabs().strip().active_tab().history();
         let weak = wcx.cx.weak_entity();
+        let saved = &crate::app_state::settings_store::SettingsStore::read(wcx.cx).search.saved_searches;
         let entries: Vec<MenuEntry> = history
             .nearest(direction)
             .take(MENU_FOLDERS)
             .enumerate()
             .map(|(k, path)| {
                 let weak = weak.clone();
-                let label = filemar_ui_base::format::folder_title(path).into_owned();
+                let label = filemar_ui_base::format::folder_title(path, saved).into_owned();
                 MenuEntry::item(label, move |window, cx| {
                     let _ =
                         weak.update(cx, |root, cx| Self::act(root, NavAction::History(direction, k + 1), window, cx));

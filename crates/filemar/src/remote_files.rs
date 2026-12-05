@@ -7,7 +7,7 @@
 use filemar_fs::archive::{Existing, split_archive_path};
 use filemar_fs::control::Control;
 use filemar_fs::path::ArchivePath;
-use filemar_fs::path::{ItemPath, LocalPath, PlaceKind};
+use filemar_fs::path::{ItemPath, LocalPath};
 use filemar_fs::server::{RemoteHub as _, RemotePath};
 use filemar_fs::transfer::{self, FixedDecision, OpContext, OpKind, OpRequest, Progress, Resolution};
 use filemar_i18n::t;
@@ -151,9 +151,8 @@ fn stamp(path: &Path) -> Option<(u64, std::time::SystemTime)> {
 /// The local path to open for `path`: a fresh copy of a server file, watched for saved changes (`notify`), or
 /// `path` itself on this computer (an error for any other place). Blocking.
 pub(crate) fn open_path(path: &Path, notify: Option<&Notify>) -> io::Result<LocalPath> {
-    match crate::archive::kind_of(path) {
-        PlaceKind::Remote(_) | PlaceKind::BadRemote => {}
-        _ => return crate::archive::require_local(path),
+    if !crate::archive::kind_of(path).is_remote() {
+        return crate::archive::require_local(path);
     }
     // No copy without a name: the server's root is no file.
     let not_file = || io::Error::new(io::ErrorKind::InvalidInput, t("common.not_regular_file"));
@@ -227,7 +226,7 @@ pub(crate) fn materialize_with(
     control: &Control,
     made: &mut dyn FnMut(&Path),
 ) -> io::Result<Vec<LocalPath>> {
-    if paths.iter().any(|p| filemar_fs::server::is_remote(p)) {
+    if paths.iter().any(|p| crate::archive::kind_of(p).is_remote()) {
         // Files on a server (one folder's selection): fresh local copies.
         return open_copies(paths);
     }

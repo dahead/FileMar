@@ -14,6 +14,7 @@ use crate::tabs::TabId;
 use crate::widgets::cursor::{Move, Rows};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::custom_commands::CustomCommandId;
+use filemar_fs::search::SavedSearchId;
 use filemar_i18n::tr_mark;
 use filemar_i18n::{Language, t};
 use filemar_ui_base::theme::{self, metrics as m, mix};
@@ -50,6 +51,7 @@ enum Entry {
     },
     /// A saved search: shows its results.
     Search {
+        id: SavedSearchId,
         name: String,
     },
 }
@@ -87,8 +89,8 @@ pub(super) struct JumpSources {
     pub(crate) custom: Vec<(CustomCommandId, String)>,
     /// Names of the tags.
     pub(crate) tags: Vec<String>,
-    /// Names of the saved searches.
-    pub(crate) searches: Vec<String>,
+    /// The saved searches: (id, name).
+    pub(crate) searches: Vec<(SavedSearchId, String)>,
 }
 
 /// Which list the palette shows.
@@ -157,9 +159,9 @@ impl CommandPalette {
             self.haystack.push((text, Entry::Tag { name }));
         }
         let kind = t("common.saved_searches");
-        for name in sources.searches {
+        for (id, name) in sources.searches {
             let text = format!("go saved searches saved search {kind} {name}").to_lowercase();
-            self.haystack.push((text, Entry::Search { name }));
+            self.haystack.push((text, Entry::Search { id, name }));
         }
         if self.mode == PaletteMode::Files {
             return;
@@ -258,7 +260,7 @@ impl CommandPalette {
             Entry::Folder { path, kind } => (format!("{} › ", t(kind)), path.clone(), None),
             Entry::Custom { name, .. } => (format!("{} › ", t("palette.custom_command")), name.clone(), None),
             Entry::Tag { name } => (format!("{} › {} › ", Menu::Edit.label(), t("common.tags")), name.clone(), None),
-            Entry::Search { name } => {
+            Entry::Search { name, .. } => {
                 (format!("{} › {} › ", Menu::Go.label(), t("common.saved_searches")), name.clone(), None)
             }
             Entry::File { path } => {
@@ -331,7 +333,7 @@ fn action(entry: &Entry) -> PaletteAction {
         Entry::File { path } => PaletteAction::File(PathBuf::from(path)),
         Entry::Custom { id, .. } => PaletteAction::Custom(*id),
         Entry::Tag { name } => PaletteAction::Tag(name.clone()),
-        Entry::Search { name } => PaletteAction::Folder(filemar_fs::path::Place::saved_search(name).into_path()),
+        Entry::Search { id, .. } => PaletteAction::Folder(filemar_fs::path::Place::SavedSearch(*id).to_path()),
     }
 }
 
@@ -486,8 +488,8 @@ fn tag_names(cx: &gpui::App) -> Vec<String> {
 }
 
 /// Names of the saved searches, in their order.
-fn search_names(cx: &gpui::App) -> Vec<String> {
-    SettingsStore::read(cx).search.saved_searches.iter().map(|s| s.name.clone()).collect()
+fn search_names(cx: &gpui::App) -> Vec<(SavedSearchId, String)> {
+    SettingsStore::read(cx).search.saved_searches.iter().map(|s| (s.id, s.name.clone())).collect()
 }
 
 /// Shows the palette centered below the title bar.

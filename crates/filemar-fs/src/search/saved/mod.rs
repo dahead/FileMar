@@ -1,5 +1,5 @@
 //! Saved searches: a folder plus criteria (name, file types, content, kind, size, date modified) that the user keeps
-//! and opens as a virtual tab (`::Search:<name>`). Each opening searches live below the folder again (no index);
+//! and opens as a virtual tab (`::Search:<id>`). Each opening searches live below the folder again (no index);
 //! the criteria are checked while walking, so the result limit counts matches only. The quick filters of the list
 //! are separate from the criteria: they only narrow what a finished search shows.
 

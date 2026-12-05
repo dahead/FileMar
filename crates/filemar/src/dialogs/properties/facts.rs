@@ -37,7 +37,7 @@ pub(super) fn summary(dialog: &Properties, p: &Palette, cx: &App) -> Div {
     }
     let nfolders = counted.folders;
     // A server's folders are not walked for their totals: no size that would stay "counting" for good.
-    if nfolders > 0 && items.paths().iter().any(|p| filemar_fs::server::is_remote(p)) {
+    if nfolders > 0 && items.paths().iter().any(|p| crate::archive::kind_of(p).is_remote()) {
         return grid;
     }
     let total = items.total().or((nfolders == 0).then_some((FolderSize::default(), true)));
@@ -72,7 +72,7 @@ pub(super) fn item(dialog: &Properties, index: usize, p: &Palette, cx: &App) -> 
     }
     let contents = if dir { page.and_then(|p| p.contents) } else { Some((FolderSize::default(), true)) };
     // A folder on a server is not walked for its total (see the summary).
-    if !(dir && filemar_fs::server::is_remote(items.path(index))) {
+    if !(dir && crate::archive::kind_of(items.path(index)).is_remote()) {
         grid = size_rows(selection, grid, counted, contents, dir, p, cx);
     }
     grid = dates(grid, &meta, selection, p, cx);

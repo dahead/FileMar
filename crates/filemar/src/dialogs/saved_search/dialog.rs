@@ -150,7 +150,7 @@ impl SavedSearchDialog {
         // The placeholder follows the folder while no name of its own is typed.
         let suggestion = self.suggested_name(cx);
         self.inputs.name.update(cx, |i, _| i.set_placeholder(suggestion));
-        if text.is_empty() || filemar_fs::server::is_remote(std::path::Path::new(&text)) {
+        if text.is_empty() || crate::archive::kind_of(std::path::Path::new(&text)).is_remote() {
             return;
         }
         let path = PathBuf::from(&text);
@@ -217,7 +217,7 @@ impl SavedSearchDialog {
         if folder.is_empty() {
             return Some(tr_mark!("saved_search.folder_needed"));
         }
-        if filemar_fs::server::is_remote(std::path::Path::new(folder)) {
+        if crate::archive::kind_of(std::path::Path::new(folder)).is_remote() {
             return Some(tr_mark!("list.search_not_on_server"));
         }
         if self.folder_check.missing() {

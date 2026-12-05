@@ -9,7 +9,7 @@ use crate::terminal::tab::TabTerminals;
 use filemar_core::navigation::History;
 use filemar_core::session::GroupId;
 use filemar_core::session::TabState;
-use filemar_fs::path::{Place, PlaceKind};
+use filemar_fs::path::{PlaceKind, PlaceText};
 use gpui::App;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
@@ -74,7 +74,7 @@ impl TabScope<'_> {
 pub(crate) struct Tab {
     id: TabId,
     /// The shown place, set only through [`Self::set_path`], so the path and its kind stay in step.
-    place: Place,
+    place: PlaceText,
     history: History,
     group: Option<GroupId>,
     pin: PinState,
@@ -125,7 +125,7 @@ impl Tab {
     }
 
     /// The shown folder with its kind.
-    pub(crate) fn place(&self) -> &Place {
+    pub(crate) fn place(&self) -> &PlaceText {
         &self.place
     }
 
@@ -206,7 +206,7 @@ impl Tab {
         match self.terms.active_session() {
             Some(session) if self.terms.shell_tab() => Cow::Owned(session.read(cx).shell().title()),
             _ if self.shows_full_path(cx) => self.path().to_string_lossy(),
-            _ => filemar_ui_base::format::place_title(self.path(), self.place.kind()),
+            _ => self.folder_title(cx),
         }
     }
 
@@ -220,12 +220,13 @@ impl Tab {
     /// The title next to the full path (command palette): [`Self::title`] but the folder name where
     /// that is the path.
     pub(crate) fn short_title(&self, cx: &App) -> Cow<'_, str> {
-        if self.shows_full_path(cx) { self.folder_title() } else { self.title(cx) }
+        if self.shows_full_path(cx) { self.folder_title(cx) } else { self.title(cx) }
     }
 
     /// The folder's display name (the title of a folder tab), without the shell's title.
-    pub(crate) fn folder_title(&self) -> Cow<'_, str> {
-        filemar_ui_base::format::place_title(self.path(), self.place.kind())
+    pub(crate) fn folder_title(&self, cx: &App) -> Cow<'_, str> {
+        let saved = SettingsStore::try_read(cx).map_or(&[][..], |s| &s.search.saved_searches);
+        filemar_ui_base::format::place_title(self.path(), self.place.place(), saved)
     }
 
     /// Shows the jobs view instead of a folder.
@@ -239,7 +240,7 @@ impl Tab {
             None
         } else if self.is_jobs() {
             Some(crate::ops::look::Icon::Jobs)
-        } else if *self.place.kind() == PlaceKind::Search {
+        } else if self.place.kind() == PlaceKind::Search {
             Some(crate::ops::look::Icon::Search)
         } else {
             self.place.kind().compare_job().map(|_| crate::ops::look::Icon::Compare)

@@ -159,7 +159,7 @@ impl Properties {
     /// True when the shown page is a file on this computer (the hash section is shown).
     pub(super) fn page_is_file(&self) -> bool {
         let Some(page) = &self.page else { return false };
-        !filemar_fs::server::is_remote(self.items.path(page.index()))
+        !crate::archive::kind_of(self.items.path(page.index())).is_remote()
             && self.items.meta(page.index()).is_some_and(|m| !m.kind.is_folder())
     }
 

@@ -18,7 +18,7 @@ use crate::sidebar::{Entry, Row, Section, SideAction};
 use crate::widgets::Tooltip;
 use crate::widgets::cursor::Move;
 use filemar_fs::listing::{Ext, FileType};
-use filemar_fs::path::PlaceKind;
+use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::keys::Key;
@@ -390,10 +390,11 @@ fn side_row(
         .child(label);
     let el = super::side_drag::draggable_row(el, row, renaming, p, cx);
     let highlight = mix(p.content, p.accent, 0.28);
-    let kind = crate::archive::kind_of(&row.path);
-    match kind.name_in(&row.path).filter(|_| kind == PlaceKind::Tag) {
+    match crate::archive::place_of(&row.path) {
         // Items dropped on a tag get it.
-        Some(tag) if row.tag.is_some() => crate::drop::tag_target(el, tag.to_owned(), highlight).into_any_element(),
+        Some(Place::Tag(tag)) if row.tag.is_some() => {
+            crate::drop::tag_target(el, tag.to_string(), highlight).into_any_element()
+        }
         _ => crate::drop::target(el, drop_folder, highlight).into_any_element(),
     }
 }

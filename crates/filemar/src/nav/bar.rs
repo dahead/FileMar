@@ -6,7 +6,8 @@ use super::crumbs::Crumbs;
 use super::picker::Picker;
 use crate::widgets::TextInput;
 use filemar_core::navigation::HistoryDirection;
-use filemar_fs::path::{Place, PlaceKind};
+use filemar_fs::path::{Place, PlaceText};
+use filemar_fs::search::SavedSearch;
 use gpui::{Entity, Subscription};
 use std::path::PathBuf;
 
@@ -131,13 +132,15 @@ impl NavBar {
 }
 
 /// The folder as text in the address bar: "This PC" by its name (typed back, it is the virtual folder again) and
-/// the trash by its name when only shown (`typed`: the text a click starts editing), other paths as they are.
-pub(crate) fn address_text(folder: &Place, typed: bool) -> std::borrow::Cow<'_, str> {
-    match folder.kind() {
-        PlaceKind::ThisPc => filemar_i18n::t("common.this_pc").into(),
-        PlaceKind::Trash if !typed => filemar_i18n::t(filemar_platform::current().capabilities().trash_name).into(),
-        PlaceKind::Jobs if !typed => filemar_i18n::t("jobs.title").into(),
-        PlaceKind::Compare(id) if !typed => filemar_i18n::tf!("compare.tab_title", id).into(),
+/// the trash, the jobs view, a comparison and a saved search (from `saved`) by their names when only shown (`typed`:
+/// the text a click starts editing), other paths as they are.
+pub(crate) fn address_text<'a>(folder: &'a PlaceText, typed: bool, saved: &[SavedSearch]) -> std::borrow::Cow<'a, str> {
+    match folder.place() {
+        Some(Place::ThisPc) => filemar_i18n::t("common.this_pc").into(),
+        Some(Place::Trash) if !typed => filemar_i18n::t(filemar_platform::current().capabilities().trash_name).into(),
+        Some(Place::Jobs) if !typed => filemar_i18n::t("jobs.title").into(),
+        Some(Place::Compare(id)) if !typed => filemar_i18n::tf!("compare.tab_title", id).into(),
+        Some(Place::SavedSearch(id)) if !typed => filemar_ui_base::format::saved_search_name(*id, saved).into(),
         _ => folder.path().to_string_lossy(),
     }
 }

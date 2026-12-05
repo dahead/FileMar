@@ -122,7 +122,7 @@ pub(crate) fn transfer(kind: OpKind, target: PathBuf, origin: &WindowId, cx: &mu
         };
     }
     let (remote, local): (Vec<PathBuf>, Vec<PathBuf>) =
-        plan.sources.into_iter().partition(|p| filemar_fs::server::is_remote(p));
+        plan.sources.into_iter().partition(|p| crate::archive::kind_of(p).is_remote());
     for sources in [local, remote].into_iter().filter(|s| !s.is_empty()) {
         crate::ops::start(kind, sources, Some(target.clone()), origin, cx);
     }
@@ -175,7 +175,7 @@ pub(crate) fn check(cx: &mut App) {
     let work = move || {
         paths
             .into_iter()
-            .filter(|p| !filemar_fs::server::is_remote(p) && std::fs::symlink_metadata(p).is_err())
+            .filter(|p| !crate::archive::kind_of(p).is_remote() && std::fs::symlink_metadata(p).is_err())
             .collect::<HashSet<PathBuf>>()
     };
     filemar_ui_base::worker::run_app(cx, "shelf-check", work, |missing, cx| {

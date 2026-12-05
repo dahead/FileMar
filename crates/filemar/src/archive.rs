@@ -6,7 +6,7 @@ use filemar_core::settings::LearnedFolders as Bound;
 use filemar_fs::archive::{self, ArchiveFormat, Existing, split_archive_path};
 use filemar_fs::control::Control;
 use filemar_fs::path::ArchivePath;
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::{LocalPath, Place, PlaceKind, PlaceText};
 use filemar_i18n::t;
 use std::collections::{HashSet, VecDeque};
 use std::ffi::OsStr;
@@ -76,7 +76,7 @@ fn archive_named(c: Component) -> bool {
 /// server. No I/O.
 pub(crate) fn looks_archived(path: &Path) -> bool {
     // An archive on a server is a file there (opened through a temporary copy).
-    !filemar_fs::server::is_remote(path) && path.components().any(archive_named)
+    !kind_of(path).is_remote() && path.components().any(archive_named)
 }
 
 /// The system's rules for places with the folders named like archives that the folder readers found to be real
@@ -94,8 +94,8 @@ impl filemar_fs::path::PlaceRules for LearnedFolders {
 }
 
 /// The place `path` names, archives told from real folders by what the folder readers learned. No I/O.
-pub(crate) fn place(path: PathBuf) -> filemar_fs::path::Place {
-    filemar_fs::path::Place::parse(path, &LearnedFolders)
+pub(crate) fn place(path: PathBuf) -> PlaceText {
+    PlaceText::parse(path, &LearnedFolders)
 }
 
 /// `path` as a path on this computer the system can open: a local folder or an item in one (also an archive file
@@ -112,8 +112,14 @@ pub(crate) fn require_local(path: &Path) -> io::Result<LocalPath> {
 
 /// The kind of place `path` names (an item's or a row's path, not kept), archives told from real folders by what the
 /// folder readers learned. No I/O.
-pub(crate) fn kind_of(path: &Path) -> filemar_fs::path::PlaceKind {
-    filemar_fs::path::PlaceKind::of(path, &LearnedFolders)
+pub(crate) fn kind_of(path: &Path) -> PlaceKind {
+    PlaceKind::of(path, &LearnedFolders)
+}
+
+/// The place `path` names (an item's or a row's path, not kept), archives told from real folders by what the folder
+/// readers learned; `None` for a text that names no place. No I/O.
+pub(crate) fn place_of(path: &Path) -> Option<Place> {
+    Place::from_path(path, &LearnedFolders).ok()
 }
 
 /// Whether `folder` can take new items: not virtual (This PC, the trash, a tag, search or compare view), not inside an

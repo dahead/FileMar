@@ -9,7 +9,7 @@ use filemar_fs::listing::ItemIx;
 impl FileList {
     /// The list shows the items carrying a tag.
     pub(crate) fn in_tag_view(&self) -> bool {
-        *self.core.place().kind() == filemar_fs::path::PlaceKind::Tag
+        self.core.place().kind() == filemar_fs::path::PlaceKind::Tag
     }
 
     /// The selected items' tags can be changed: in a real folder, and in a tag view (its items' paths are real).

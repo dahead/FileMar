@@ -86,7 +86,7 @@ impl Transfers {
             return;
         }
         // Items on a server stay inside filemar: other programs could not read their paths.
-        if drag.paths().iter().any(|p| filemar_fs::server::is_remote(p)) {
+        if drag.paths().iter().any(|p| crate::archive::kind_of(p).is_remote()) {
             self.set_drag_out_tried(key);
             return;
         }

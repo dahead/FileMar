@@ -8,6 +8,7 @@ use super::tree::Tree;
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::settings::Settings;
 use filemar_fs::path::{PathCase, Place};
+use filemar_fs::tags::TagName;
 use filemar_i18n::t;
 use filemar_platform::{Location, LocationGroup, LocationKind, PlaceIcon};
 
@@ -199,24 +200,25 @@ impl Sidebar {
 /// One row per tag, in tag list order.
 fn tag_rows(settings: &Settings) -> Vec<Row> {
     let defs = settings.list.tags.as_deref().unwrap_or_default();
+    // A tag whose stored name is no valid tag name has no view.
     let row = |d: &filemar_core::tags::TagDef| {
-        let path = Place::tag(&d.name).into_path();
-        Row { tag: Some(d.color), ..plain_row(Section::Tags, d.name.clone().into(), path) }
+        let path = Place::Tag(TagName::parse(&d.name).ok()?.into()).to_path();
+        Some(Row { tag: Some(d.color), ..plain_row(Section::Tags, d.name.clone().into(), path) })
     };
-    defs.iter().map(row).collect()
+    defs.iter().filter_map(row).collect()
 }
 
 /// One row per saved search, in their order.
 fn saved_search_rows(settings: &Settings) -> Vec<Row> {
     let row = |s: &filemar_fs::search::SavedSearch| {
-        let path = Place::saved_search(&s.name).into_path();
+        let path = Place::SavedSearch(s.id).to_path();
         Row { saved_search: true, ..plain_row(Section::SavedSearches, s.name.clone().into(), path) }
     };
     settings.search.saved_searches.iter().map(row).collect()
 }
 
-fn folder_row(section: Section, path: PathBuf) -> Row {
-    let name = filemar_ui_base::format::folder_title(&path).into_owned().into();
+fn folder_row(section: Section, path: PathBuf, settings: &Settings) -> Row {
+    let name = filemar_ui_base::format::folder_title(&path, &settings.search.saved_searches).into_owned().into();
     plain_row(section, name, path)
 }
 
@@ -227,7 +229,7 @@ fn favorite_rows(settings: &Settings, case: PathCase) -> Vec<Row> {
     let row = |f: &filemar_core::navigation::Favorite| {
         let path = PathBuf::from(f.path());
         if !f.is_file() {
-            return folder_row(Section::Favorites, path);
+            return folder_row(Section::Favorites, path, settings);
         }
         let name = path.file_name().map_or_else(|| f.path().to_owned(), |n| n.to_string_lossy().into_owned());
         Row { file: true, ..plain_row(Section::Favorites, name.into(), path) }
@@ -246,12 +248,12 @@ fn location_rows(
     // "This PC" leads the drives: all drives and mounted volumes as one folder.
     let this_pc = drives.then(|| Row {
         place: Some(PlaceIcon::ThisPc),
-        ..plain_row(section, t("common.this_pc").into(), Place::this_pc().into_path())
+        ..plain_row(section, t("common.this_pc").into(), Place::ThisPc.to_path())
     });
     // The trash follows This PC (Nautilus and Dolphin list it with the places; Explorer's is on the desktop).
     let trash = drives.then(|| {
         let name = t(filemar_platform::current().capabilities().trash_name).into();
-        Row { place: Some(PlaceIcon::Trash), ..plain_row(section, name, Place::trash().into_path()) }
+        Row { place: Some(PlaceIcon::Trash), ..plain_row(section, name, Place::Trash.to_path()) }
     });
     // Network locations and drives come from the monitor once it has looked (drives mapped or plugged in later
     // included).

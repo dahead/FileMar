@@ -360,7 +360,7 @@ fn split_entries(entries: &mut Vec<MenuEntry>, tabs: &Tabs, i: usize, send: &Sen
         .filter(|&(j, _)| j != i)
         .map(|(_, tab)| {
             let (send, other) = (send.clone(), tab.id());
-            let label = tab.folder_title().into_owned();
+            let label = tab.folder_title(cx).into_owned();
             MenuEntry::item(label, move |window, cx| send(TabCmd::SplitWith(id, other), window, cx))
         })
         .collect();

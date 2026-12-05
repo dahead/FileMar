@@ -96,7 +96,7 @@ fn search_dialog(search: SavedSearch, mode: DialogMode, back: ReturnTo, wcx: &mu
 /// Stores a new or edited search (undoable); a new one is shown in the active tab, the views of an edited one
 /// follow by themselves.
 pub(super) fn store_search(search: SavedSearch, mode: DialogMode, wcx: &mut WinCx<'_, '_>) {
-    let path = Place::saved_search(&search.name).into_path();
+    let path = Place::SavedSearch(search.id).to_path();
     let (mut before, mut index) = (None, 0);
     SettingsStore::change(wcx.cx, |s| {
         let list = &mut s.search.saved_searches;
@@ -132,8 +132,16 @@ pub(super) fn delete_search(name: &str, wcx: &mut WinCx<'_, '_>) {
 
 /// The name of the saved search the active tab shows, while it exists.
 fn shown_name(read: WinRead<'_>, cx: &App) -> Option<String> {
-    let name = read.tabs().strip().active_tab().place().search_name()?;
-    search::saved_by_name(&SettingsStore::read(cx).search.saved_searches, name).map(|s| s.name.clone())
+    let id = shown_id(read)?;
+    search::saved_by_id(&SettingsStore::read(cx).search.saved_searches, id).map(|s| s.name.clone())
+}
+
+/// The saved search the active tab shows.
+fn shown_id(read: WinRead<'_>) -> Option<SavedSearchId> {
+    match read.tabs().strip().active_tab().place().place()? {
+        Place::SavedSearch(id) => Some(*id),
+        _ => None,
+    }
 }
 
 /// Undo or redo of a saved search step: `after` leaves the list, `before` comes back where it stood.
@@ -209,17 +217,17 @@ pub(super) fn go_menu(read: WinRead<'_>, cx: &mut Context<Root>) -> Vec<MenuEntr
     if list.is_empty() {
         return Vec::new();
     }
-    let shown = read.tabs().strip().active_tab().place().search_name().map(str::to_owned);
+    let shown = shown_id(read);
     let entity = cx.entity();
     let entries = list
         .iter()
         .map(|s| {
-            let (entity, path) = (entity.clone(), Place::saved_search(&s.name).into_path());
+            let (entity, path) = (entity.clone(), Place::SavedSearch(s.id).to_path());
             MenuEntry::item(s.name.clone(), move |window, cx| {
                 entity
                     .update(cx, |root, cx| root.with_part(workspace::at, window, cx, |w, wcx| w.go(path.clone(), wcx)))
             })
-            .checked(shown.as_deref() == Some(s.name.as_str()))
+            .checked(shown == Some(s.id))
         })
         .collect();
     vec![MenuEntry::Separator, MenuEntry::submenu(t("common.saved_searches"), entries)]

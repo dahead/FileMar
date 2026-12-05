@@ -6,7 +6,7 @@ use super::search_worker::Msg;
 use crate::ops::clip::CutMark;
 use filemar_fs::control::Control;
 use filemar_fs::listing::{ItemIx, ItemVec, Listing};
-use filemar_fs::path::Place;
+use filemar_fs::path::PlaceText;
 use filemar_fs::search::SavedSearch;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -40,7 +40,7 @@ pub(in crate::list) struct Results {
     query: String,
     /// The folder searched below (the shown folder, or a saved search's folder): a local folder lends the hits'
     /// paths to the system.
-    root: Place,
+    root: PlaceText,
     /// The saved search these are the results of, as it was when the search started.
     saved: Option<Box<SavedSearch>>,
     /// The folder the running search is in.
@@ -68,7 +68,7 @@ impl Results {
     pub(super) fn new(
         scope: Scope,
         query: &str,
-        root: Place,
+        root: PlaceText,
         saved: Option<Box<SavedSearch>>,
         rx: Receiver<Msg>,
         control: Control,
@@ -98,7 +98,7 @@ impl Results {
     }
 
     /// The folder searched below.
-    pub(in crate::list) fn root(&self) -> &Place {
+    pub(in crate::list) fn root(&self) -> &PlaceText {
         &self.root
     }
 
@@ -199,7 +199,7 @@ impl Results {
         self.dirs
             .iter()
             .map(|d| {
-                // The searched folder is `root`, not the shown folder (a saved search's tab shows `::Search:<name>`).
+                // The searched folder is `root`, not the shown folder (a saved search's tab shows `::Search:<id>`).
                 let folder = if d.is_empty() { self.root.path().to_path_buf() } else { self.root.path().join(d) };
                 changed.iter().any(|c| case.is_under(&folder, c))
             })

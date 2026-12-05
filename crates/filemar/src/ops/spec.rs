@@ -252,7 +252,7 @@ impl JobSpec {
                 }
                 // The trash has no watcher: a list showing it reads it again.
                 if *kind == OpKind::Trash {
-                    folders.push(Place::trash().into_path());
+                    folders.push(Place::Trash.to_path());
                 }
                 (running, done, detail(&paths, target.as_deref()), folders)
             }
@@ -291,7 +291,7 @@ impl JobSpec {
             JobSpec::Restore { ids } => {
                 let n = ids.len();
                 let (running, done) = (tf!("ops.restoring_items", n), tf!("ops.restored_items", n));
-                (running, done, String::new(), vec![Place::trash().into_path()])
+                (running, done, String::new(), vec![Place::Trash.to_path()])
             }
             JobSpec::Purge { ids, names } => {
                 let (running, done) = match ids {
@@ -301,7 +301,7 @@ impl JobSpec {
                         (tf!("ops.deleting", what), tf!("ops.deleted", what))
                     }
                 };
-                (running, done, String::new(), vec![Place::trash().into_path()])
+                (running, done, String::new(), vec![Place::Trash.to_path()])
             }
             JobSpec::Rsync { pair, .. } => {
                 let title = pair.title();

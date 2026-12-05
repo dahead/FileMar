@@ -11,7 +11,7 @@ use crate::list::view_states::ViewStates;
 use crate::list::{Cleared, FileList, Lifecycle, ListEvent};
 use crate::watch::{Changed, FolderWatch, Listener};
 use filemar_fs::listing::Change;
-use filemar_fs::path::Place;
+use filemar_fs::path::PlaceText;
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::worker::LaneJob;
 use filemar_view::view_roles::ListChange;
@@ -36,7 +36,7 @@ impl FileList {
         self.broadcast(views, ListChange::Leaving(&folder), cx);
         if self.finding.in_search() {
             // Search results are not cached (the folder's own items already are): no stash below.
-            self.core.set_folder(Place::default());
+            self.core.set_folder(PlaceText::default());
         }
         // Browsing elsewhere lets the books selected below the folder go.
         if !filemar_platform::current().path_case().same_path(self.core.folder(), &folder) {
@@ -80,7 +80,7 @@ impl FileList {
             self.load_look(views, cx);
             self.browsing.set_disk(None);
             self.core.viewport_mut().scroll_mut().reset_to = Some(V2::ZERO);
-            if *self.core.place().kind() == filemar_fs::path::PlaceKind::Search {
+            if self.core.place().kind() == filemar_fs::path::PlaceKind::Search {
                 // A saved search's view is searched again whenever it is shown.
                 self.open_saved_search(cx);
             } else {

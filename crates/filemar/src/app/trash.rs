@@ -20,7 +20,7 @@ pub(super) fn run(cmd: Cmd, wcx: &mut WinCx<'_, '_>) -> bool {
     match cmd {
         Cmd::OpenTrash => {
             if let Some(pane) = wcx.read.active_pane() {
-                let trash = filemar_fs::path::Place::trash().into_path();
+                let trash = filemar_fs::path::Place::Trash.to_path();
                 pane.update(cx, |p, cx| p.navigate(trash, cx));
             }
         }

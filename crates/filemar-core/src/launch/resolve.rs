@@ -72,7 +72,7 @@ fn select_target(item: &Path, rules: &dyn PlaceRules) -> Target {
 /// A path for `input`; `None` for a shell location that is no file system folder.
 fn resolve_path(input: &str, lookup: &dyn LaunchLookup) -> Option<PathBuf> {
     if input.eq_ignore_ascii_case(THIS_PC_CLSID) || input.eq_ignore_ascii_case("shell:MyComputerFolder") {
-        return Some(Place::this_pc().into_path());
+        return Some(Place::ThisPc.to_path());
     }
     if let Some(remote) = filemar_fs::server::RemotePath::parse_str(input) {
         return Some(remote.to_path());

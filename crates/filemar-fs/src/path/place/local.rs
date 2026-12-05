@@ -1,15 +1,15 @@
 //! A path the system can open: what the functions that hand a path to the OS take, so a virtual place, a server
 //! path or a path inside an archive cannot reach them.
 
-use super::kind::PlaceKind;
 use super::rules::PlaceRules;
+use super::value::Place;
 use std::ffi::OsStr;
 use std::ops::Deref;
 use std::path::{Component, Path, PathBuf};
 
 /// A path on this computer (a file or folder of the file system, also on a share), never a virtual place
 /// (`::Trash`), a server path (`sftp://…`) or a path inside an archive. Made only from a local folder's place
-/// ([`super::Place::local_folder`], [`super::Place::shell_folder`]), by joining plain names to one, by reading a
+/// ([`Place::local_folder`], [`Place::shell_folder`]), by joining plain names to one, by reading a
 /// path's kind ([`LocalPath::of`]), or with [`LocalPath::from_system`] for a path the system or a local copy hands
 /// out.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -27,19 +27,18 @@ impl LocalPath {
     /// only what lies inside it is not). `None` for a virtual place, a server path, a path inside an archive and an
     /// empty path. No I/O.
     pub fn of(path: &Path, rules: &dyn PlaceRules) -> Option<LocalPath> {
-        if path.as_os_str().is_empty() {
-            return None;
-        }
-        match PlaceKind::of(path, rules) {
-            PlaceKind::Local => return Some(LocalPath(path.to_path_buf())),
+        match Place::from_path(path, rules) {
+            Ok(Place::Folder(local)) => return Some(local),
             // An archive file itself, if its folder is local.
-            PlaceKind::Archive { .. } => {}
+            Ok(Place::Archive(_)) => {}
             // A server's root (`sftp://host/`) has the folder `sftp:`, which reads as local.
             _ => return None,
         }
         let (folder, name) = (path.parent()?, path.file_name()?);
-        let local = !folder.as_os_str().is_empty() && PlaceKind::of(folder, rules) == PlaceKind::Local;
-        local.then(|| LocalPath(folder.join(name)))
+        match Place::from_path(folder, rules) {
+            Ok(Place::Folder(folder)) => Some(folder.join(name)),
+            _ => None,
+        }
     }
 
     /// A path the place module has parsed as local.

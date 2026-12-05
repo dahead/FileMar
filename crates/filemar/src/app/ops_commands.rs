@@ -49,7 +49,7 @@ impl Transfers {
         self.show_message(message, false, wcx.cx);
         // The clipboard ports keep the intent as the bool "cut".
         let cut = intent == ClipboardIntent::Cut;
-        if paths.iter().any(|p| filemar_fs::server::is_remote(p)) {
+        if paths.iter().any(|p| crate::archive::kind_of(p).is_remote()) {
             super::remote_clip::put(paths, cut, wcx.cx);
             return;
         }
@@ -170,7 +170,7 @@ impl CommandTarget for Transfers {
         Some(match cmd {
             Cmd::CopyToOtherHalf => l.has_selection() && read.other_half_folder().is_some(),
             Cmd::MoveToOtherHalf => l.has_selection() && l.items_removable() && read.other_half_folder().is_some(),
-            Cmd::ExtractHere | Cmd::ExtractTo => l.selection_summary().can_extract(l.place_kind()),
+            Cmd::ExtractHere | Cmd::ExtractTo => l.selection_summary().can_extract(&l.place_kind()),
             // On a server: no tools that need the files on this computer.
             Cmd::CompressToZip => l.has_selection() && l.place_kind().items_local(),
             _ => return None,

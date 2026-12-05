@@ -1,11 +1,11 @@
-//! The view of a saved search (`::Search:<name>`): the list shows the search's results, searched again below its
+//! The view of a saved search (`::Search:<id>`): the list shows the search's results, searched again below its
 //! folder whenever the view is shown or refreshed. The search box and the quick filters only filter the results
 //! there (the box's scope comes back when the tab leaves the view). The results are real files: they can be
 //! opened, renamed, deleted, cut, copied and tagged like the hits of any search. A renamed or edited saved search
 //! updates the views showing it.
 
 use crate::app_state::settings_store::SettingsStore;
-use crate::list::{Cleared, FileList, ListEvent};
+use crate::list::{Cleared, FileList};
 use filemar_fs::path::Place;
 use filemar_fs::search::{self, SavedSearch};
 use filemar_i18n::t;
@@ -16,7 +16,7 @@ use std::path::Path;
 impl FileList {
     /// The list shows a saved search's view.
     pub(crate) fn in_saved_search(&self) -> bool {
-        *self.core.place().kind() == filemar_fs::path::PlaceKind::Search
+        self.core.place().kind() == filemar_fs::path::PlaceKind::Search
     }
 
     /// The saved search whose results the list shows, as it was when they were searched.
@@ -34,13 +34,13 @@ impl FileList {
         self.core.place().kind().items_renamable()
     }
 
-    /// Searches the saved search the list's path names (again); a saved search that is gone leaves a note.
+    /// Searches the saved search the list's place names (again); a saved search that is gone leaves a note.
     pub(in crate::list) fn open_saved_search(&mut self, cx: &mut Context<Self>) {
-        let Some(name) = self.core.place().search_name() else { return };
-        let found = search::saved_by_name(&SettingsStore::read(cx).search.saved_searches, name).cloned();
+        let Some(Place::SavedSearch(id)) = self.core.place().place() else { return };
+        let found = search::saved_by_id(&SettingsStore::read(cx).search.saved_searches, *id).cloned();
         self.finding.only_filter();
         match found {
-            Some(saved) if !filemar_fs::server::is_remote(Path::new(&saved.folder)) => self.run_saved(saved),
+            Some(saved) if !crate::archive::kind_of(Path::new(&saved.folder)).is_remote() => self.run_saved(saved),
             other => {
                 drop(self.finding.take_results());
                 let note =
@@ -52,19 +52,15 @@ impl FileList {
         cx.notify();
     }
 
-    /// The saved search shown was renamed or edited (here, in another window or by undo): the view follows its new
-    /// name, and new criteria search again.
+    /// The saved search shown was renamed or edited (here, in another window or by undo): new criteria search again
+    /// (the place stays: it names the search by its id).
     pub(in crate::list) fn sync_saved_search(&mut self, cx: &mut Context<Self>) {
         let Some(shown) = self.shown_saved_search() else { return };
         let list = &SettingsStore::read(cx).search.saved_searches;
         // A deleted search's results stay until the view is shown again.
         let Some(now) = search::saved_by_id(list, shown.id).filter(|now| *now != shown) else { return };
-        let (renamed, changed) = (now.name != shown.name, !now.same_criteria(shown));
+        let changed = !now.same_criteria(shown);
         let now = now.clone();
-        if renamed {
-            self.core.set_folder(crate::archive::place(Place::saved_search(&now.name).into_path()));
-            cx.emit(ListEvent::Shown(self.core.folder().to_path_buf()));
-        }
         if changed {
             self.run_saved(now);
         } else if let Some(r) = self.finding.results_mut() {

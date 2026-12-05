@@ -12,7 +12,7 @@ use crate::pointer::PointerState;
 use crate::view_link::{ViewId, ViewLink, ViewSender};
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::{FolderPlacement, Listing, Selection, SortOrder};
-use filemar_fs::path::{Place, PlaceRules};
+use filemar_fs::path::{PlaceRules, PlaceText};
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::theme::Palette;
 use gpui::{EntityId, FocusHandle};
@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 pub struct ListCore {
     /// The shown place: read through [`Self::folder`] / [`Self::place`], set only through [`Self::set_folder`], so
     /// the path and its kind stay in step.
-    folder: Place,
+    folder: PlaceText,
     /// Changed only by the app's `FileList::switch_mode`, through [`Self::replace_mode`].
     mode: ModeId,
     content: Content,
@@ -58,7 +58,7 @@ impl ListCore {
         list: EntityId,
     ) -> Self {
         ListCore {
-            folder: Place::default(),
+            folder: PlaceText::default(),
             mode,
             content: Content::default(),
             shown: Shown::new(sort, show_hidden, folders),
@@ -160,12 +160,12 @@ impl ListCore {
     }
 
     /// The shown folder with its kind.
-    pub fn place(&self) -> &Place {
+    pub fn place(&self) -> &PlaceText {
         &self.folder
     }
 
     /// Shows `folder` from now on: the only place the folder changes.
-    pub fn set_folder(&mut self, folder: Place) {
+    pub fn set_folder(&mut self, folder: PlaceText) {
         self.folder = folder;
     }
 
@@ -178,9 +178,9 @@ impl ListCore {
     /// folder. Returns whether its kind changed.
     pub fn reparse_folder(&mut self, rules: &dyn PlaceRules) -> bool {
         let folder = std::mem::take(&mut self.folder);
-        let before = folder.kind().clone();
+        let before = folder.kind();
         self.folder = folder.reparse(rules);
-        *self.folder.kind() != before
+        self.folder.kind() != before
     }
 
     pub fn mode(&self) -> ModeId {

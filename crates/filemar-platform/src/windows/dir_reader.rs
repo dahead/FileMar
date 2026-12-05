@@ -6,7 +6,7 @@ use crate::windows::util::{WinIo, win32_error};
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{Attrs, ItemKind, ItemMeta};
-use filemar_fs::path::{PlaceKind, Rules};
+use filemar_fs::path::{Place, PlaceKind, Rules};
 use filemar_fs::time::Timestamp;
 use std::ffi::{OsStr, OsString};
 use std::io;
@@ -111,13 +111,13 @@ impl DirReader for WindowsDirReader {
 
     /// Stops between buffers of entries (each one call to the file system, the slow part on a network share).
     fn read_dir_until(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta), control: &Control) -> io::Result<()> {
-        let kind = PlaceKind::of(dir, &PLACE_RULES);
-        if kind.is_this_pc() {
-            crate::common::virtual_folders::list_drives(&super::drives::drives(), visit, &mut |_, _| {});
-            return Ok(());
-        }
-        if let Some(server) = kind.name_in(dir).filter(|_| kind == PlaceKind::Shares) {
-            return super::network::list_shares(server, visit);
+        match Place::from_path(dir, &PLACE_RULES) {
+            Ok(Place::ThisPc) => {
+                crate::common::virtual_folders::list_drives(&super::drives::drives(), visit, &mut |_, _| {});
+                return Ok(());
+            }
+            Ok(Place::Shares(server)) => return super::network::list_shares(server.as_str(), visit),
+            _ => {}
         }
         let handle = open(dir, FILE_LIST_DIRECTORY.0, FILE_FLAG_BACKUP_SEMANTICS.0)?;
         // u64 storage keeps the buffer 8-byte aligned as the API requires.

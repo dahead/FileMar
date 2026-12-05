@@ -26,7 +26,7 @@ impl FileList {
     }
 
     /// What kind of place the list shows (on this computer, in an archive, on a server, virtual).
-    pub(crate) fn place_kind(&self) -> &PlaceKind {
+    pub(crate) fn place_kind(&self) -> PlaceKind {
         self.core.place().kind()
     }
 

@@ -35,7 +35,7 @@ pub(super) fn read_all(paths: Vec<PathBuf>, volumes: bool, control: Control, tx:
         }
         metas.push(stat(path));
     }
-    if paths.iter().any(|p| filemar_fs::server::is_remote(p)) {
+    if paths.iter().any(|p| crate::archive::kind_of(p).is_remote()) {
         // A server's folders are not walked for their totals (one listing per folder over the network).
         let _ = tx.unbounded_send(Msg::Meta(metas));
         return;

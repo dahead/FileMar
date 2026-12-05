@@ -5,6 +5,7 @@
 
 use filemar_core::settings::Settings;
 use filemar_fs::listing::{Attr, DateFormat, FileItem};
+use filemar_fs::search::SavedSearch;
 use filemar_fs::time::Timestamp;
 use filemar_i18n::{Language, language, t};
 use std::fmt::Write;
@@ -169,31 +170,42 @@ pub fn elide_middle(name: &str, max_width: f32, mut width: impl FnMut(char) -> f
     Some(out)
 }
 
-/// Display name of a folder: its last component, or the path itself for roots.
-pub fn folder_title(path: &std::path::Path) -> std::borrow::Cow<'_, str> {
-    place_title(path, &filemar_fs::path::PlaceKind::of(path, &filemar_platform::place_rules()))
+/// Display name of a folder: its last component, or the path itself for roots; a virtual place by its name (a saved
+/// search's from `saved`).
+pub fn folder_title<'a>(path: &'a std::path::Path, saved: &[SavedSearch]) -> std::borrow::Cow<'a, str> {
+    let place = filemar_fs::path::Place::from_path(path, &filemar_platform::place_rules()).ok();
+    place_title(path, place.as_ref(), saved)
 }
 
-/// [`folder_title`] of a path whose kind is known: virtual folders by their names.
-pub fn place_title<'a>(path: &'a std::path::Path, kind: &filemar_fs::path::PlaceKind) -> std::borrow::Cow<'a, str> {
-    match kind {
-        filemar_fs::path::PlaceKind::ThisPc => return std::borrow::Cow::Borrowed(filemar_i18n::t("common.this_pc")),
-        filemar_fs::path::PlaceKind::Trash => {
-            return std::borrow::Cow::Borrowed(filemar_i18n::t(filemar_platform::current().capabilities().trash_name));
+/// [`folder_title`] of a path whose place is known.
+pub fn place_title<'a>(
+    path: &'a std::path::Path,
+    place: Option<&filemar_fs::path::Place>,
+    saved: &[SavedSearch],
+) -> std::borrow::Cow<'a, str> {
+    use filemar_fs::path::Place;
+    use std::borrow::Cow;
+    match place {
+        Some(Place::ThisPc) => return Cow::Borrowed(filemar_i18n::t("common.this_pc")),
+        Some(Place::Trash) => {
+            return Cow::Borrowed(filemar_i18n::t(filemar_platform::current().capabilities().trash_name));
         }
-        filemar_fs::path::PlaceKind::Jobs => return std::borrow::Cow::Borrowed(filemar_i18n::t("jobs.title")),
-        filemar_fs::path::PlaceKind::Tag | filemar_fs::path::PlaceKind::Search => {
-            if let Some(name) = kind.name_in(path) {
-                return std::borrow::Cow::Borrowed(name);
-            }
-        }
-        filemar_fs::path::PlaceKind::Compare(id) => {
-            return std::borrow::Cow::Owned(filemar_i18n::tf!("compare.tab_title", id));
-        }
+        Some(Place::Jobs) => return Cow::Borrowed(filemar_i18n::t("jobs.title")),
+        Some(Place::Tag(tag)) => return Cow::Owned(tag.to_string()),
+        Some(Place::SavedSearch(id)) => return Cow::Owned(saved_search_name(*id, saved)),
+        Some(Place::Compare(id)) => return Cow::Owned(filemar_i18n::tf!("compare.tab_title", id)),
         _ => {}
     }
     match path.file_name() {
         Some(name) => name.to_string_lossy(),
         None => path.to_string_lossy(),
+    }
+}
+
+/// The name of the saved search `id` among `saved`; a search that is gone by the default name of a new one.
+pub fn saved_search_name(id: filemar_fs::search::SavedSearchId, saved: &[SavedSearch]) -> String {
+    match filemar_fs::search::saved_by_id(saved, id) {
+        Some(search) => search.name.clone(),
+        None => filemar_i18n::t("saved_search.default_name").to_owned(),
     }
 }

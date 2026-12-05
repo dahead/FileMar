@@ -38,8 +38,8 @@ pub(super) fn tab_states(tabs: &[Tab], splits: &SplitViews) -> Vec<TabState> {
 }
 
 /// Tabs from saved states with what only this process has of them (`here`, by index; a missing entry counts as
-/// empty), the split views they form and the index of the active one (`active` among `states`). Tabs with an empty
-/// folder are left out: a split view loses its pairing with such a half, and when the active tab is one of them, the
+/// empty), the split views they form and the index of the active one (`active` among `states`). Tabs whose folder
+/// text names no place (empty, a saved search stored by its name before searches had ids) are left out: a split view loses its pairing with such a half, and when the active tab is one of them, the
 /// next tab kept (else the one before) is active.
 pub(super) fn tabs_from_states(
     states: Vec<TabState>,
@@ -65,7 +65,7 @@ pub(super) fn tabs_from_states(
         tab.set_parked(here.parked.clone());
     }
     let gone_result = |t: &Tab| t.place().kind().compare_job().is_some() && t.content().compared().is_none();
-    let empty = |t: &Tab| t.path().to_string_lossy().trim().is_empty() || gone_result(t);
+    let empty = |t: &Tab| t.path().to_string_lossy().trim().is_empty() || t.place().place().is_none() || gone_result(t);
     let active = active.min(tabs.len().saturating_sub(1));
     let kept_before = tabs.iter().take(active).filter(|t| !empty(t)).count();
     let dropped: Vec<TabId> = tabs.iter().filter(|t| empty(t)).map(Tab::id).collect();

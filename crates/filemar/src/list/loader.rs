@@ -10,7 +10,7 @@ use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{self, FolderPlacement, SortOrder};
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_fs::listing::{ItemKind, Listing};
-use filemar_fs::path::{LocalPath, Place, PlaceKind};
+use filemar_fs::path::{LocalPath, Place, PlaceText};
 use filemar_fs::transfer::JobId;
 use filemar_i18n::t;
 use filemar_ui_base::worker::LaneJob;
@@ -64,7 +64,7 @@ impl Loader {
     /// `sorted`, the result arrives as one [`Msg::Complete`] instead of batches. `learned` bounds the folders named
     /// like archives the read remembers as real folders.
     pub(crate) fn start(
-        place: Place,
+        place: PlaceText,
         reader: Arc<dyn DirReader>,
         wake: Wake,
         sorted: Option<Sorting>,
@@ -89,8 +89,8 @@ impl Loader {
             };
             let folder = place.path();
             // An archive whose file cannot be found is read like a folder (which fails and says why).
-            let zip = match place.kind() {
-                PlaceKind::Archive { .. } => crate::archive::resolve_nested(folder)
+            let zip = match place.place() {
+                Some(Place::Archive(_)) => crate::archive::resolve_nested(folder)
                     .ok()
                     .and_then(|real| filemar_fs::archive::split_archive_path(&real)),
                 _ => None,
@@ -115,24 +115,24 @@ impl Loader {
                     }
                 }
             };
-            let result = match place.kind() {
+            let result = match place.place() {
                 _ if let Some((archive, inner)) = &zip => {
                     read_zip(archive, inner, sorted, &tx, &stop);
                     return wake();
                 }
-                PlaceKind::Trash => {
+                Some(Place::Trash) => {
                     read_trash(sorted, &tx);
                     return wake();
                 }
-                PlaceKind::Tag => {
-                    read_tagged(place.tag_name().unwrap_or_default(), sorted, &tx);
+                Some(Place::Tag(tag)) => {
+                    read_tagged(tag.name().as_str(), sorted, &tx);
                     return wake();
                 }
-                PlaceKind::Compare(id) => {
+                Some(Place::Compare(id)) => {
                     read_compared(*id, sorted, &tx);
                     return wake();
                 }
-                PlaceKind::ThisPc => {
+                Some(Place::ThisPc) => {
                     let mut labels = Vec::new();
                     let mut label = |name: &std::ffi::OsStr, text: &str| {
                         labels.push((name.to_string_lossy().into_owned(), text.to_owned()));
@@ -141,8 +141,11 @@ impl Loader {
                     let _ = tx.send(Msg::Labels(labels));
                     result
                 }
-                PlaceKind::Remote(remote) => read_remote(remote, &mut visit, &stop),
-                PlaceKind::BadRemote => Err(filemar_fs::server::bad_address()),
+                Some(Place::Remote(remote)) => read_remote(remote, &mut visit, &stop),
+                None => Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    filemar_i18n::tf!("nav.path_invalid", folder.display()),
+                )),
                 // A local folder or a share list (the platform's reader lists the shares). Leaving the folder stops
                 // the read itself (no `statx` for the rest of a slow folder).
                 _ => reader.read_dir_until(folder, &mut visit, &stop),

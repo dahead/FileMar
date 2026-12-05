@@ -95,7 +95,7 @@ pub(crate) fn expand(text: &str, folder: &Path) -> PathBuf {
     let text = text.trim().trim_matches('"');
     let this_pc = filemar_i18n::t("common.this_pc");
     if text.eq_ignore_ascii_case("This PC") || text.to_lowercase() == this_pc.to_lowercase() {
-        return Place::this_pc().into_path();
+        return Place::ThisPc.to_path();
     }
     if crate::archive::kind_of(Path::new(text)).is_virtual() {
         return PathBuf::from(text);

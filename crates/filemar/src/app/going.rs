@@ -95,7 +95,7 @@ impl Workspace {
         let index = match self.tabs.strip().tabs().iter().position(|t| t.is_jobs()) {
             Some(index) => index,
             None => {
-                let path = filemar_fs::path::Place::jobs().into_path();
+                let path = filemar_fs::path::Place::Jobs.to_path();
                 self.tabs.open(path, None, None, true)
             }
         };
@@ -114,7 +114,7 @@ impl Workspace {
     /// background and the other halves of split views.
     pub(super) fn leave_volume(&mut self, volume: &Path, wcx: &mut WinCx<'_, '_>) {
         let case = filemar_platform::current().path_case();
-        let this_pc = || filemar_fs::path::Place::this_pc().into_path();
+        let this_pc = || filemar_fs::path::Place::ThisPc.to_path();
         let active = self.tabs.strip().active();
         let mut changed = false;
         for (index, tab) in self.tabs.strip_mut().tabs_mut().enumerate() {

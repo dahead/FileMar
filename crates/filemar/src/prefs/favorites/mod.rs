@@ -10,11 +10,13 @@ mod transfer;
 use super::dialog::SettingsDialog;
 use super::parts::favorites::restore;
 use super::rows::Rows;
+use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::button;
 use crate::widgets::controls::{disabled_button, help_text, link};
 use entries::{Entry, ListSpec};
 use filemar_core::navigation::{Favorite, is_hidden};
 use filemar_core::settings::Settings;
+use filemar_fs::search::SavedSearch;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::theme::Tone;
@@ -22,13 +24,13 @@ use filemar_ui_base::theme::metrics as m;
 use gpui::{Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px};
 use std::path::Path;
 
-/// The name an entry shows: a folder's title, a file's name.
-fn name(favorite: &Favorite) -> String {
+/// The name an entry shows: a folder's title (a saved search's from `saved`), a file's name.
+fn name(favorite: &Favorite, saved: &[SavedSearch]) -> String {
     let path = Path::new(favorite.path());
     if favorite.is_file() {
         path.file_name().map_or_else(|| favorite.path().to_owned(), |n| n.to_string_lossy().into_owned())
     } else {
-        filemar_ui_base::format::folder_title(path).into_owned()
+        filemar_ui_base::format::folder_title(path, saved).into_owned()
     }
 }
 
@@ -48,7 +50,7 @@ pub(crate) fn favorites(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: 
         .map(|f| Entry {
             key: f.id(),
             path: f.path().to_owned(),
-            name: name(f).into(),
+            name: name(f, &s.search.saved_searches).into(),
             hidden: is_hidden(&s.navigation.hidden_favorites, f.path(), case),
         })
         .collect();
@@ -84,7 +86,7 @@ fn status_rows(d: &mut SettingsDialog, r: &mut Rows, cx: &mut Context<SettingsDi
             }
             cx.notify();
         }));
-        let text = tf!("prefs.removed", name(&removed.favorite));
+        let text = tf!("prefs.removed", name(&removed.favorite, &SettingsStore::read(cx).search.saved_searches));
         r.add(div().flex().items_center().gap(px(m::SETTINGS_SPACE_M)).child(help_text(text, p)).child(undo));
     }
     if let Some((text, is_error)) = d.parts().favorites.message() {

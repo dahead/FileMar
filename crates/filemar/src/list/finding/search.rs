@@ -9,7 +9,7 @@ use crate::list::view_states::ViewStates;
 use crate::list::{Cleared, FileList};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::path::Place;
+use filemar_fs::path::PlaceText;
 use filemar_fs::search::SavedSearch;
 use filemar_fs::search::SearchOptions;
 use gpui::Context;
@@ -94,7 +94,7 @@ impl FileList {
         &mut self,
         scope: Scope,
         query: &str,
-        root: Place,
+        root: PlaceText,
         saved: Option<Box<SavedSearch>>,
         job: Job,
         options: SearchOptions,

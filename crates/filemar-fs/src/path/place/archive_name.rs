@@ -2,7 +2,7 @@
 //! extracted; 7z can be extracted (its solid blocks make browsing slow, so it is not opened as a folder). Names only:
 //! a place inside an archive is told by them; reading an archive is `archive`'s job.
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ArchiveFormat {
     Zip,
     Tar,

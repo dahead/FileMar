@@ -127,7 +127,7 @@ impl Workspace {
 
     /// Shows the result of comparison `id`: the tab that shows it, else a new one next to the current tab.
     pub(super) fn show_compare_result(&mut self, id: JobId, wcx: &mut WinCx<'_, '_>) {
-        let path = filemar_fs::path::Place::compare(id).into_path();
+        let path = filemar_fs::path::Place::Compare(id).to_path();
         let strip = self.tabs.strip();
         let index = match strip.tabs().iter().position(|t| t.path() == path && !t.terms().shell_tab()) {
             Some(index) => index,

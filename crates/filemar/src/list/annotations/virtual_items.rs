@@ -46,7 +46,7 @@ impl VirtualItems {
 
     /// The real path of item `i` of a tag view or a compare view.
     pub(in crate::list) fn tagged_path(&self, core: &ListCore, i: ItemIx) -> Option<&LocalPath> {
-        let many_folders = *core.place().kind() == PlaceKind::Tag || core.place().kind().compare_job().is_some();
+        let many_folders = core.place().kind() == PlaceKind::Tag || core.place().kind().compare_job().is_some();
         if self.paths.is_empty() || !many_folders { None } else { self.paths.get(i) }
     }
 }

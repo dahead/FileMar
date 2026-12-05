@@ -155,7 +155,7 @@ impl Navigator {
 
     fn address_bar(
         &mut self,
-        place: &filemar_fs::path::Place,
+        place: &filemar_fs::path::PlaceText,
         width: f32,
         font: Option<SharedString>,
         p: &'static Palette,
@@ -178,12 +178,14 @@ impl Navigator {
             return frame.child(self.address_edit(p, cx)).into_any_element();
         }
         let area = width - 4.0 - ADDRESS_ICON - REFRESH_WIDTH - RECENT_WIDTH - 4.0;
-        let body = if SettingsStore::read(cx).appearance.address_bar == AddressBar::Path {
-            vec![address_path(place, area, font.as_ref(), p, window)]
+        let settings = SettingsStore::read(cx);
+        let saved = &settings.search.saved_searches;
+        let body = if settings.appearance.address_bar == AddressBar::Path {
+            vec![address_path(place, saved, area, font.as_ref(), p, window)]
         } else {
             self.bar
                 .crumbs_mut()
-                .rebuild(place, &mut |s| super::tab_bar::text_width(window, font.as_ref(), s, m::FONT_BODY));
+                .rebuild(place, saved, &mut |s| super::tab_bar::text_width(window, font.as_ref(), s, m::FONT_BODY));
             self.crumbs(area, wcx.read.popup_open(), p, cx)
         };
         // The folder's icon in its folder color (inherited from a colored parent).
@@ -197,7 +199,7 @@ impl Navigator {
             crate::ops::look::Icon::Jobs.element(m::ICON_SMALL, p.text_secondary).into_any_element()
         } else if kind.compare_job().is_some() {
             crate::ops::look::Icon::Compare.element(m::ICON_SMALL, p.text_secondary).into_any_element()
-        } else if *kind == filemar_fs::path::PlaceKind::Search {
+        } else if kind == filemar_fs::path::PlaceKind::Search {
             crate::ops::look::Icon::Search.element(m::ICON_SMALL, p.text_secondary).into_any_element()
         } else {
             match super::sidebar::cached_path_icon(folder, color, m::ICON_SMALL, window, cx) {
@@ -344,13 +346,14 @@ impl Navigator {
 
 /// The folder's path as text (address bar style "Path as text"), shortened in the middle when it does not fit.
 fn address_path(
-    folder: &filemar_fs::path::Place,
+    folder: &filemar_fs::path::PlaceText,
+    saved: &[filemar_fs::search::SavedSearch],
     width: f32,
     font: Option<&gpui::SharedString>,
     p: &Palette,
     window: &Window,
 ) -> AnyElement {
-    let text = crate::nav::address_text(folder, false);
+    let text = crate::nav::address_text(folder, false, saved);
     let max = (width - 2.0 * CRUMB_PAD).max(0.0);
     let shown = crate::tabs::title::fit_path(window, font, &text, max).unwrap_or_else(|| text.into_owned());
     div()

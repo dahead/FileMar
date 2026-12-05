@@ -153,7 +153,7 @@ impl FileList {
     }
 
     /// The shown folder with its kind.
-    pub(crate) fn place(&self) -> &filemar_fs::path::Place {
+    pub(crate) fn place(&self) -> &filemar_fs::path::PlaceText {
         self.core.place()
     }
 
