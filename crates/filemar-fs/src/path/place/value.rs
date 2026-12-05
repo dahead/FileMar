@@ -73,6 +73,15 @@ impl Place {
         }
     }
 
+    /// The folder `rel` names below this place, one subfolder per part ([`Place::child`]); this place for an empty
+    /// `rel`. `None` for a part that is no plain name and below a place without subfolders.
+    pub fn below(&self, rel: &Path) -> Option<Place> {
+        rel.components().try_fold(self.clone(), |place, c| match c {
+            std::path::Component::Normal(name) => place.child(name),
+            _ => None,
+        })
+    }
+
     /// No folder of the file system (This PC, the trash, a share list, a tag, search or compare view, the jobs
     /// view): read-only, not watched, no folder sizes.
     pub fn is_virtual(&self) -> bool {

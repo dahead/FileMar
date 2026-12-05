@@ -98,8 +98,9 @@ impl ViewMouse for Plat {
             MouseButton::Middle => {
                 if let Some(item) = hit
                     && vcx.core.listing().item(item).is_dir()
+                    && let Some(place) = vcx.item_place(item)
                 {
-                    vcx.emit(ViewEvent::OpenInNewTab(vcx.item_path(item)));
+                    vcx.emit(ViewEvent::OpenInNewTab(place));
                 }
             }
             _ => {}

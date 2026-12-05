@@ -41,11 +41,11 @@ mod world;
 
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::path::Place;
 use filemar_view::core::ItemRef;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_link::ViewId;
-use std::path::PathBuf;
 
 /// The view's id, the address of its worker messages.
 pub(crate) const ID: ViewId = ViewId("fps");
@@ -87,7 +87,7 @@ pub(crate) enum Target {
 /// What happens when a glide ends.
 #[derive(Clone, Debug)]
 pub(crate) enum Then {
-    Enter(PathBuf),
+    Enter(Place),
     Wing(u16),
     Parent,
     /// In front of a file (its item).
@@ -134,7 +134,9 @@ impl Fps {
     fn sync(&mut self, vcx: &mut ViewMut<'_>) {
         let Some(synced) = self.level.sync(vcx) else { return };
         if synced.folder == level::FolderVisit::New {
-            self.screen.visit(vcx.core.folder());
+            if let Some(place) = vcx.core.place() {
+                self.screen.visit(place);
+            }
             self.watch.live = Default::default();
             self.steer.glide = None;
             self.arms.beam = None;

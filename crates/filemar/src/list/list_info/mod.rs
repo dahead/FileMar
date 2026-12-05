@@ -11,6 +11,7 @@ use crate::icons::{ItemAt, LocalItem};
 use filemar_core::folder_colors::Rgb;
 use filemar_core::tags::TagMask;
 use filemar_core::view_sections::ViewSections;
+use filemar_fs::archive::ArchiveFormat;
 use filemar_fs::compare::CompareMark;
 use filemar_fs::compare::CompareResult;
 use filemar_fs::listing::FileItem;
@@ -177,9 +178,13 @@ impl<'a> ListInfo<'a> {
 
     /// The place item `i` opens as when it is entered: a folder, or an archive file that opens as a folder (told from
     /// a real folder named like one by what the folder readers learned); a trash item at its real path; `None` for
-    /// an item of a place without subfolders.
+    /// any other file and for an item of a place without subfolders.
     pub(super) fn item_place(&self, core: &ListCore, i: ItemIx) -> Option<Place> {
         let name = core.listing().os_name(i);
+        // A file inside an archive would otherwise read as a folder of that archive.
+        if !core.listing().item(i).is_dir() && name.to_str().and_then(ArchiveFormat::browsable).is_none() {
+            return None;
+        }
         let place = match self.spot(i) {
             Spot::Trash(entry) => Place::Folder(entry.real.clone()),
             Spot::Real(path) => Place::Folder(path.clone()),
@@ -425,6 +430,17 @@ impl ListFacts for ListInfo<'_> {
 
     fn item_path(&self, core: &ListCore, i: ItemIx) -> PathBuf {
         ListInfo::item_path(self, core, i)
+    }
+
+    fn items_root<'c>(&'c self, core: &'c ListCore) -> Option<&'c Place> {
+        match self.finding.results() {
+            Some(results) => Some(results.root()),
+            None => core.place(),
+        }
+    }
+
+    fn item_place(&self, core: &ListCore, i: ItemIx) -> Option<Place> {
+        ListInfo::item_place(self, core, i)
     }
 
     fn item_at<'c>(&'c self, core: &'c ListCore, i: ItemIx) -> ItemAt<'c> {

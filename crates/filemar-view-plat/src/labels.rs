@@ -10,9 +10,9 @@ use crate::theme as tp;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::geom::{Rect, V2, v2};
+use filemar_ui_base::place_label::PlaceLabel;
 use filemar_ui_base::text::{Painter, Size};
 use filemar_view::view_cx::ViewRead;
-use filemar_view::view_parts;
 use gpui::Rgba;
 use std::borrow::Cow;
 
@@ -71,10 +71,10 @@ pub(super) fn sign_text(vcx: &ViewRead<'_>, sign: Sign) -> Cow<'static, str> {
     }
 }
 
-/// The parent folder's name, for the way up.
+/// The parent folder's name, for the way up (a parent is never a saved search, which alone needs the settings to be
+/// named).
 pub(super) fn parent_name(vcx: &ViewRead<'_>) -> String {
-    let parent = vcx.core.parent_path(true);
-    parent.as_deref().map(|p| view_parts::place_name(p).into_owned()).unwrap_or_default()
+    vcx.core.parent(true).map(|p| p.label(&[]).into_owned()).unwrap_or_default()
 }
 
 impl Stage<'_> {
@@ -84,7 +84,7 @@ impl Stage<'_> {
         if part + 1 < parts {
             return Some(tf!("plat.part_of", part + 2, parts));
         }
-        self.watch.next_folder().map(|p| view_parts::place_name(&p).into_owned())
+        self.watch.next_folder().map(|p| p.label(&[]).into_owned())
     }
 
     /// The names over the files and houses, the signposts' groups, the ways' signs and the level's note.

@@ -134,8 +134,8 @@ impl FpsHud {
         match hit {
             // A hit removed meanwhile takes the player nowhere.
             Some(Found::Item(i)) => Some(i),
-            Some(Found::Place(p)) if p != vcx.core.folder() => {
-                vcx.request(ListRequest::Navigate { path: p, reselect: None });
+            Some(Found::Place(place)) if Some(&place) != vcx.core.place() => {
+                vcx.request(ListRequest::Navigate { place, reselect: None });
                 None
             }
             Some(Found::Place(_)) | None => None,

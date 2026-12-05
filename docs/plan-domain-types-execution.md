@@ -124,7 +124,9 @@ commit makes are named in its "What" column.
 | D7e2 **done** | the file list and its loader | A33, L1, L2, L3, L8, L9, L19 |
 | D7e3 **done** | place table, mount points, sidebar, shelf, drag and drop | A2, A4, SB7 (places), SH2, DR3, DR4 |
 | D7e4 **done** | process services and dialogs | SV7, SV8, SY3, DL1, DL2 (places), PV2 (places), DL13 (paths) |
-| D7f | places at the view ports; **removal of the adapter and of everything D7a lists as removed** | V3, V4 (place part), V12 (`ItemAt`) |
+| D7f1 **done** | views navigate by `Place` (`Navigate`, `OpenInNewTab`, `Leaving`, `Found::Place`, `item_place`, `place_at`); fixes files inside an archive opening as folders | V3 (places) |
+| D7f2 | items at the view ports: item locations, drop targets, transfer and trash events, the host's path questions | V3 (items), V4 (place part) |
+| D7f3 | **removal of the adapter and of everything D7a lists as removed**, `ItemAt::nowhere` | V12 (`ItemAt`) |
 
 After D7f: smoke run in the headless sway (navigation, address bar, tabs restored from a reference `session.json`,
 This PC, trash, a tag, a saved search, an archive, a server folder, drag and drop, split view). Review item 7 is closed.

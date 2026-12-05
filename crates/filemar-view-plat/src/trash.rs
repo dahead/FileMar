@@ -8,6 +8,7 @@
 use super::backpack::{Backpack, with_undo};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::path::Place;
 use filemar_fs::transfer::{self, Measured, TrashRoom};
 use filemar_i18n::t;
 use filemar_i18n::tn;
@@ -39,7 +40,7 @@ impl Backpack {
             items = focus;
         }
         let paths = items.iter().map(|&i| vcx.item_path(i)).collect();
-        let from_archive = !vcx.core.place_kind().items_removable();
+        let from_archive = !vcx.core.place_is(Place::items_removable);
         self.throw_away(vcx, paths, false, from_archive)
     }
 

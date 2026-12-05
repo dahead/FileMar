@@ -44,8 +44,9 @@ fn texts(w: Weapon) -> (&'static str, &'static str) {
 pub(crate) fn open_in_new_tab(vcx: &mut ViewMut<'_>, aimed: Option<ItemIx>) {
     if let Some(item) = aimed
         && vcx.core.listing().item(item).is_dir()
+        && let Some(place) = vcx.item_place(item)
     {
-        vcx.emit(ViewEvent::OpenInNewTab(vcx.item_path(item)));
+        vcx.emit(ViewEvent::OpenInNewTab(place));
     }
 }
 
@@ -78,7 +79,7 @@ impl Fps {
     fn beam(&mut self, vcx: &mut ViewMut<'_>, task: Task, cx: &mut App) {
         let then = match task {
             Task::Second => {
-                if vcx.core.parent_path(true).is_none() {
+                if vcx.core.parent(true).is_none() {
                     self.screen.toast(vcx, t("fps.top_level").to_owned());
                     return vcx.notify();
                 }

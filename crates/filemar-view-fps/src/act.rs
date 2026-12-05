@@ -10,6 +10,7 @@ use crate::model::{Opening, Task};
 use crate::theme as tf;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use filemar_view::view_cx::ViewEvent;
@@ -21,9 +22,9 @@ impl Fps {
     /// What a glide ends with.
     pub(crate) fn then(&mut self, vcx: &mut ViewMut<'_>, then: Then) {
         match then {
-            Then::Enter(path) => vcx.request(ListRequest::Navigate { path, reselect: None }),
+            Then::Enter(place) => vcx.request(ListRequest::Navigate { place, reselect: None }),
             Then::Parent => {
-                self.level.came_from = Some(vcx.core.folder().to_path_buf());
+                self.level.came_from = vcx.core.place().cloned();
                 vcx.request(ListRequest::GoUp);
             }
             Then::Teleport(r) => {
@@ -58,13 +59,12 @@ impl Fps {
                 self.steer.walk_to(vcx, (x, y, door.facing()), tf::ENTER, then, cx);
             }
             Target::File(item) => {
-                let path = vcx.item_path(item);
-                let archive =
-                    vcx.host().is_archive_name(vcx.core.listing().name(item)) && !vcx.core.place_kind().is_remote();
-                if archive {
-                    return vcx.request(ListRequest::Navigate { path, reselect: None });
+                // An archive opens like a folder (a file on a server is no place).
+                if let Some(place @ Place::Archive(_)) = vcx.item_place(item) {
+                    return vcx.request(ListRequest::Navigate { place, reselect: None });
                 }
-                if vcx.core.place_kind().items_local() {
+                let path = vcx.item_path(item);
+                if vcx.core.place_is(Place::items_local) {
                     vcx.emit(ViewEvent::Opened(vec![path.clone()]));
                 }
                 vcx.request(ListRequest::OpenFiles(vec![path]));
@@ -75,7 +75,7 @@ impl Fps {
 
     /// Walks out through the exit to the parent folder.
     pub(crate) fn parent(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
-        if vcx.core.parent_path(true).is_none() {
+        if vcx.core.parent(true).is_none() {
             self.screen.toast(vcx, t("fps.top_level").to_owned());
             return vcx.notify();
         }

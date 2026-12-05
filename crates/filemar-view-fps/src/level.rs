@@ -6,12 +6,12 @@ use super::art::{self, DoorKind};
 use super::{Target, Then};
 use crate::model::{self, Opening, Plan, Room, Style};
 use filemar_fs::listing::ItemIx;
+use filemar_fs::path::Place;
 use filemar_fs::time::Timestamp;
 use filemar_fs::tree::FileClass;
 use filemar_view::built::ViewStamp;
 use filemar_view::core::IndexStamp;
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use std::path::PathBuf;
 
 /// The room and what it was built for: the folder's plan, the wing shown, the room, the hash of each spot's file
 /// name ([`filemar_view::core::Content::name_key`], so a refresh that renumbers the items finds the files again), the
@@ -25,8 +25,8 @@ pub(crate) struct Level {
     pub(crate) room: Room,
     spot_names: Vec<u64>,
     pub(crate) built: Option<(ViewStamp, u64, u16)>,
-    pub(crate) folder: PathBuf,
-    pub(crate) came_from: Option<PathBuf>,
+    pub(crate) folder: Option<Place>,
+    pub(crate) came_from: Option<Place>,
     pub(crate) theme: usize,
     pub(crate) light: f32,
 }
@@ -68,7 +68,7 @@ impl Level {
         if self.built.is_some_and(|b| (b.0, b.1) == key && b.2 == self.wing) {
             return None;
         }
-        let folder = if self.folder != vcx.core.folder() { FolderVisit::New } else { FolderVisit::Same };
+        let folder = if self.folder.as_ref() != vcx.core.place() { FolderVisit::New } else { FolderVisit::Same };
         // Spots go to the same files again: by their item indices while those still mean the same files, by their
         // names after a refresh that renumbered the items.
         let same_wing = self.built.is_some_and(|b| b.2 == self.wing && vcx.core.content().same_load(b.0.index))
@@ -76,7 +76,7 @@ impl Level {
         let renumbered = self.built.map(|b| b.0.index).filter(|&s| same_wing && !vcx.core.content().accepts(s));
         self.plan = model::plan(vcx.core.shown().view().len());
         if folder == FolderVisit::New {
-            self.folder = vcx.core.folder().to_path_buf();
+            self.folder = vcx.core.place().cloned();
             self.wing = 0;
         } else if self.wing as usize >= self.plan.wings.len() {
             self.wing = 0;
@@ -130,7 +130,7 @@ impl Level {
             return None;
         }
         let from = self.came_from.take()?;
-        let name = from.file_name()?;
+        let name = from.name()?;
         let pos = vcx.core.shown().view().iter().position(|&i| vcx.core.listing().os_name(i) == name)?;
         let item = vcx.core.shown().view()[pos];
         let wing = self.plan.leaf_of(pos);
@@ -161,7 +161,7 @@ impl Level {
             counts[zone as usize] += 1;
         }
         let top = FileClass::ALL.into_iter().max_by_key(|&c| counts[art::class_index(c)]);
-        let this_pc = vcx.core.place_kind().is_this_pc();
+        let this_pc = matches!(vcx.core.place(), Some(Place::ThisPc));
         self.theme = if this_pc { art::TECH } else { art::theme_of(top.filter(|_| !files.is_empty())) };
     }
 
@@ -194,7 +194,7 @@ impl Level {
             Opening::Exit => DoorKind::Exit,
             Opening::Back => DoorKind::Back,
             Opening::Wing(_) => DoorKind::Wing,
-            Opening::Folder(_) if vcx.core.place_kind().is_this_pc() => DoorKind::Elevator,
+            Opening::Folder(_) if matches!(vcx.core.place(), Some(Place::ThisPc)) => DoorKind::Elevator,
             Opening::Folder(i) => {
                 let it = vcx.core.listing().item(i);
                 if it.is_link() {
@@ -237,7 +237,7 @@ impl Level {
             Opening::Exit => Then::Parent,
             Opening::Back => Then::Wing(self.plan.wings[self.wing as usize].parent?),
             Opening::Wing(w) => Then::Wing(w),
-            Opening::Folder(i) => Then::Enter(vcx.item_path(i)),
+            Opening::Folder(i) => Then::Enter(vcx.item_place(i)?),
         })
     }
 

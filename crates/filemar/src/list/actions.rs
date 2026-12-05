@@ -4,7 +4,7 @@ use super::receive::Async;
 use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::path::{Item, ItemLocation, LocalPath, PathKey, Place, PlaceKind, unique_name};
+use filemar_fs::path::{Item, ItemLocation, LocalPath, PathKey, Place, unique_name};
 use filemar_fs::rename::RenameSource;
 use filemar_fs::server::NewItem;
 use filemar_i18n::tr_mark;
@@ -25,9 +25,9 @@ impl FileList {
         self.core.sel().count() + self.core.deep().count()
     }
 
-    /// What kind of place the list shows (on this computer, in an archive, on a server, virtual).
-    pub(crate) fn place_kind(&self) -> PlaceKind {
-        self.core.place_kind()
+    /// Whether the list shows a place and `test` holds for it (`Place::takes_items`, `Place::items_local`, …).
+    pub(crate) fn place_is(&self, test: impl FnOnce(&Place) -> bool) -> bool {
+        self.core.place_is(test)
     }
 
     /// Enter / double-click: a single folder (or ZIP file) is opened in the list, files with their default
@@ -214,8 +214,8 @@ impl FileList {
 
     /// Ctrl+Enter: the selected folders open in new tabs ([`ListEvent::OpenInNewTab`] each).
     pub(in crate::list) fn open_selected_in_new_tabs(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) {
-        for path in self.selected_folder_paths(views) {
-            cx.emit(ListEvent::OpenInNewTab(path));
+        for place in self.selected_folder_paths(views).iter().filter_map(|p| crate::archive::place_of(p)) {
+            cx.emit(ListEvent::OpenInNewTab(place));
         }
     }
 

@@ -14,7 +14,7 @@ impl From<ViewEvent> for ListEvent {
     fn from(event: ViewEvent) -> Self {
         match event {
             ViewEvent::ContextMenu(p) => Self::ContextMenu(p),
-            ViewEvent::OpenInNewTab(path) => Self::OpenInNewTab(path),
+            ViewEvent::OpenInNewTab(place) => Self::OpenInNewTab(place),
             ViewEvent::Opened(paths) => Self::Opened(paths),
             ViewEvent::Transfer { kind, paths, read_only, target } => Self::Transfer { kind, paths, read_only, target },
             ViewEvent::Trash { paths, ask } => Self::Trash { paths, ask },
@@ -74,10 +74,10 @@ impl FileList {
     fn run_requests(&mut self, views: &mut ViewStates, requests: Vec<ListRequest>, cx: &mut Context<Self>) {
         for request in requests {
             match request {
-                ListRequest::Navigate { path, reselect } => {
-                    self.navigate_path(views, &path, cx);
+                ListRequest::Navigate { place, reselect } => {
+                    self.navigate(views, crate::archive::settle(place), cx);
                     if let Some(names) = reselect {
-                        self.browsing.reselect(names.into_iter().map(Into::into).collect());
+                        self.browsing.reselect(names);
                     }
                 }
                 ListRequest::GoUp => self.go_up(views, cx),

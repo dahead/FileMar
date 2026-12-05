@@ -9,6 +9,7 @@ use super::labels::{label_colors, plate, sign_text};
 use super::{Overlay, Stage};
 use crate::model::Action;
 use crate::theme as tp;
+use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -17,12 +18,11 @@ use filemar_view::core::ItemRef;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::ViewHost;
 use filemar_view::view_parts;
-use std::path::{Path, PathBuf};
 
 /// The clickable parts of the last frame's overlays.
 #[derive(Default)]
 pub(super) struct Hits {
-    pub(crate) crumbs: Vec<(Rect, PathBuf)>,
+    pub(crate) crumbs: Vec<(Rect, Place)>,
     /// The progress strip and the list length it stands for.
     pub(crate) strip: Rect,
     /// Rows and buttons of an open panel: their rectangle and what they stand for.
@@ -30,17 +30,14 @@ pub(super) struct Hits {
     /// The open panel's frame (a click inside it keeps it open).
     pub(crate) panel: Rect,
     /// The world map's folders.
-    pub(crate) places: Vec<(Rect, PathBuf)>,
+    pub(crate) places: Vec<(Rect, Place)>,
 }
 
-/// The folders from the top down to `folder`.
-pub(super) fn chain(folder: &Path) -> Vec<PathBuf> {
-    let mut out = vec![folder.to_path_buf()];
+/// The places from the top down to `place`.
+pub(super) fn chain(place: &Place) -> Vec<Place> {
+    let mut out = vec![place.clone()];
     while out.len() < 64 {
-        let last = out.last().map_or(folder, |p| p.as_path());
-        let Some(parent) = filemar_fs::path::Place::parent_of(last, true, &filemar_platform::place_rules()) else {
-            break;
-        };
+        let Some(parent) = out.last().and_then(|p| p.parent(true)) else { break };
         out.push(parent);
     }
     out.reverse();
@@ -66,7 +63,7 @@ pub(crate) struct PlatHud {
     pub(crate) hits: Hits,
     toast: Option<(String, f64)>,
     pub(crate) overlay: Overlay,
-    pub(crate) visited: Vec<PathBuf>,
+    pub(crate) visited: Vec<Place>,
     pub(crate) rang: Option<(ItemRef, f64)>,
     pub(crate) moved_once: bool,
 }
@@ -79,10 +76,10 @@ impl PlatHud {
     }
 
     /// Remembers `folder` as walked through (for the world map).
-    pub(crate) fn visit(&mut self, folder: &Path) {
+    pub(crate) fn visit(&mut self, folder: &Place) {
         let v = &mut self.visited;
         if !v.iter().any(|p| p == folder) {
-            v.push(folder.to_path_buf());
+            v.push(folder.clone());
             if v.len() > tp::VISITED_MAX {
                 v.remove(0);
             }
@@ -159,8 +156,9 @@ impl PlatHud {
     /// The path as breadcrumbs from the left, the front ones dropped when they do not fit before `right`.
     fn paint_crumbs(&mut self, vcx: &ViewRead<'_>, pt: &mut Painter, bar: Rect, right: f32) {
         let y = bar.center().y;
-        let chain = chain(vcx.core.folder());
-        let names: Vec<String> = chain.iter().map(|p| view_parts::place_name(p).into_owned()).collect();
+        let chain = vcx.core.place().map(chain).unwrap_or_default();
+        let names: Vec<String> =
+            chain.iter().map(|p| view_parts::place_name(p, vcx.host(), pt.cx).into_owned()).collect();
         let sep = " › ";
         let sep_w = f32::from(pt.shape(sep, Size::Body, tp::PLATE_DIM).width());
         let widths: Vec<f32> =
@@ -232,8 +230,8 @@ impl PlatHud {
 
     /// A click on the bars of a view over `area` (`None`: not on them): a breadcrumb goes there, the strip warps to that position.
     pub(crate) fn hud_click(&mut self, vcx: &ViewRead<'_>, p: V2, area: Rect) -> Option<Act> {
-        if let Some((_, path)) = self.hits.crumbs.iter().find(|(r, _)| r.contains(p)).cloned() {
-            return Some(if path != vcx.core.folder() { Act::Navigate(path) } else { Act::None });
+        if let Some((_, place)) = self.hits.crumbs.iter().find(|(r, _)| r.contains(p)).cloned() {
+            return Some(if Some(&place) != vcx.core.place() { Act::Navigate(place) } else { Act::None });
         }
         let strip = self.hits.strip;
         if strip.contains(p) {

@@ -78,11 +78,11 @@ pub(crate) enum PlatMsg {
 use crate::model::Body;
 use crate::model::{GROUND, PART_ITEMS, WAY_UP_X};
 use filemar_core::settings::ModeId;
+use filemar_fs::path::Place;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewId;
 use std::hash::{Hash, Hasher};
-use std::path::PathBuf;
 
 /// The view's id, the address of its worker messages.
 pub(crate) const ID: ViewId = ViewId("plat");
@@ -116,7 +116,7 @@ pub const SPEC: ViewSpec = ViewSpec {
 /// What happens when a door's transition has closed.
 #[derive(Clone, Debug)]
 enum Then {
-    Enter(PathBuf),
+    Enter(Place),
     Parent,
 }
 
@@ -167,17 +167,19 @@ impl Plat {
         if self.course.built == Some(key) {
             return;
         }
-        let new_folder = self.course.folder != vcx.core.folder();
+        let new_folder = self.course.folder.as_ref() != vcx.core.place();
         if new_folder {
-            self.course.folder = vcx.core.folder().to_path_buf();
-            self.screen.visit(vcx.core.folder());
+            self.course.folder = vcx.core.place().cloned();
+            if let Some(place) = vcx.core.place() {
+                self.screen.visit(place);
+            }
             self.course.part = 0;
             self.watch.live = Default::default();
             self.player.auto = None;
             self.exhibits.fanned = None;
             self.course.seed = hash_of(vcx.core.folder()) as u32;
             self.paint.theme_for = None;
-            self.course.cave = hud::chain(vcx.core.folder()).len() > crate::theme::UNDERGROUND;
+            self.course.cave = vcx.core.place().map_or(0, |p| hud::chain(p).len()) > crate::theme::UNDERGROUND;
         }
         self.course.part = self.course.part.min(parts(&vcx.read()) - 1);
         let arrival = self.course.arrival(vcx);

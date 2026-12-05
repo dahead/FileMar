@@ -12,7 +12,7 @@ use crate::pointer::PointerState;
 use crate::view_link::{ViewId, ViewLink, ViewSender};
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::{FolderPlacement, Listing, Selection, SortOrder};
-use filemar_fs::path::{LocalPath, Place, PlaceKind};
+use filemar_fs::path::{LocalPath, Place};
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::theme::Palette;
 use gpui::{EntityId, FocusHandle};
@@ -167,9 +167,9 @@ impl ListCore {
         self.place.as_ref()
     }
 
-    /// The shown place's kind, for the views that ask it.
-    pub fn place_kind(&self) -> PlaceKind {
-        PlaceKind::of_place(self.place.as_ref())
+    /// Whether there is a shown place and `test` holds for it (`Place::takes_items`, `Place::items_local`, …).
+    pub fn place_is(&self, test: impl FnOnce(&Place) -> bool) -> bool {
+        self.place.as_ref().is_some_and(test)
     }
 
     /// The shown folder on this computer ([`Place::local_folder`]).
@@ -177,9 +177,9 @@ impl ListCore {
         self.place.as_ref()?.local_folder()
     }
 
-    /// The text of the place "Up" leads to ([`Place::parent`]), for the views that name it.
-    pub fn parent_path(&self, drives_in_this_pc: bool) -> Option<PathBuf> {
-        Some(self.place.as_ref()?.parent(drives_in_this_pc)?.to_path())
+    /// The place "Up" leads to ([`Place::parent`]).
+    pub fn parent(&self, drives_in_this_pc: bool) -> Option<Place> {
+        self.place.as_ref()?.parent(drives_in_this_pc)
     }
 
     /// Shows `place` from now on: the only place the shown place changes.

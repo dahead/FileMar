@@ -4,6 +4,7 @@
 //! carried files away is in [`super::trash`].
 
 use filemar_fs::listing::ItemIx;
+use filemar_fs::path::Place;
 use filemar_fs::transfer::OpKind;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
@@ -38,7 +39,7 @@ impl Backpack {
                 taken += 1;
             }
         }
-        if !vcx.core.place_kind().items_removable() {
+        if !vcx.core.place_is(Place::items_removable) {
             self.from_read_only = true;
         }
         taken
@@ -57,7 +58,7 @@ impl Backpack {
         if self.carried.is_empty() {
             return Err(t("plat.backpack_empty").to_owned());
         }
-        if !vcx.core.place_kind().takes_items() {
+        if !vcx.core.place_is(Place::takes_items) {
             return Err(t("plat.cannot_drop_here").to_owned());
         }
         let (target, into): (PathBuf, Option<String>) = match house {

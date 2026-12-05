@@ -4,16 +4,17 @@
 
 use crate::core::{IndexStamp, ListCore};
 use crate::view_cx::ViewRead;
+use crate::view_host::ViewHost;
 use filemar_core::navigation::FavoriteTarget;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::keys::Key;
+use filemar_ui_base::place_label::PlaceLabel;
 use filemar_ui_base::text::{Align, Painter, Size};
 use filemar_ui_base::theme::mix;
 use gpui::{Keystroke, Rgba};
 use std::borrow::Cow;
-use std::path::{Path, PathBuf};
 
 /// What the panel lists.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -27,7 +28,7 @@ pub enum Source {
 /// A hit; an item's index means what it meant at the last fill.
 pub enum Found {
     Item(ItemIx),
-    Place(PathBuf),
+    Place(Place),
 }
 
 /// The look of the panel's rows (the view's theme).
@@ -109,10 +110,9 @@ impl Finder {
                 });
                 let recent = host.session(cx).recent_folders.iter();
                 for place in favorites.chain(recent) {
-                    let p = place.to_path();
-                    let known = self.hits.iter().any(|h| matches!(h, Found::Place(x) if *x == p));
+                    let known = self.hits.iter().any(|h| matches!(h, Found::Place(x) if x == place));
                     if !known && (q.is_empty() || place.to_string().to_lowercase().contains(&q)) {
-                        self.hits.push(Found::Place(p));
+                        self.hits.push(Found::Place(place.clone()));
                     }
                 }
             }
@@ -197,7 +197,10 @@ impl Finder {
             }
             let (name, detail) = match hit {
                 Found::Item(i) => (vcx.display_name(*i).to_owned(), String::new()),
-                Found::Place(p) => (place_name(p).into_owned(), p.to_string_lossy().into_owned()),
+                Found::Place(p) => {
+                    let saved = &vcx.host().settings(pt.cx).search.saved_searches;
+                    (p.label(saved).into_owned(), p.address(saved).into_owned())
+                }
             };
             let (line, _) = pt.name_line_in(&name, Size::Body, text, row.width() * 0.45);
             pt.line(&line, row.left() + 6.0, y, Size::Body);
@@ -215,10 +218,7 @@ impl Finder {
     }
 }
 
-/// A folder's name as the panels show it ("This PC" for the root of all drives).
-pub fn place_name(path: &Path) -> Cow<'_, str> {
-    if Place::is_this_pc_path(path) {
-        return Cow::Borrowed(filemar_i18n::t("common.this_pc"));
-    }
-    filemar_ui_base::format::path_title(path)
+/// A place's name as the panels show it (its caption: a folder's name, "This PC", a saved search's name).
+pub fn place_name<'a>(place: &'a Place, host: &dyn ViewHost, cx: &gpui::App) -> Cow<'a, str> {
+    place.label(&host.settings(cx).search.saved_searches)
 }

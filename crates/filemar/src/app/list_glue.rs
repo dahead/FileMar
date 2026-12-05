@@ -54,12 +54,9 @@ impl Root {
                 // Typing goes on in the search box, now for the new tab.
                 self.with_part(search_ui::at, window, cx, |s, wcx| s.focus_search_box(wcx.window, wcx.cx));
             }
-            // The list hands out paths: the place is read here, once.
-            ListEvent::OpenInNewTab(path) => {
-                let look = list.read(cx).own_look();
-                if let Some(place) = crate::archive::place_of(path) {
-                    self.with_part(workspace::at, window, cx, |w, _| w.open_behind(place, look));
-                }
+            ListEvent::OpenInNewTab(place) => {
+                let (place, look) = (place.clone(), list.read(cx).own_look());
+                self.with_part(workspace::at, window, cx, |w, _| w.open_behind(place, look));
             }
             ListEvent::Opened(files) => {
                 SessionStore::change(cx, |s| {

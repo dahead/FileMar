@@ -12,13 +12,13 @@ use crate::model::{Action, Facing};
 use crate::model::{FILE_W, GROUND, WAY_REACH, WAY_UP_X};
 use crate::theme as tp;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use filemar_ui_base::geom::V2;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut};
 use gpui::App;
-use std::path::PathBuf;
 
 /// What the user asked the view to do (a key, a click, a panel's row or button, a command).
 pub(crate) enum Act {
@@ -53,7 +53,7 @@ pub(crate) enum Act {
     WarpTo(ItemIx),
     WarpPos(usize),
     /// Goes to another folder.
-    Navigate(PathBuf),
+    Navigate(Place),
     /// The context menu at a point: of an item (selected first), or of the folder.
     Context(Option<ItemIx>, V2),
     /// Nothing (a click that only closed a panel).
@@ -120,7 +120,7 @@ impl Plat {
                 vcx.notify();
             }
             Act::Parent => {
-                if vcx.core.parent_path(true).is_none() {
+                if vcx.core.parent(true).is_none() {
                     self.screen.toast(vcx, t("plat.top_level").to_owned());
                     return vcx.notify();
                 }
@@ -138,7 +138,7 @@ impl Plat {
                 }
             }
             Act::WarpPos(pos) => self.warp_to_pos(vcx, pos, cx),
-            Act::Navigate(path) => vcx.request(ListRequest::Navigate { path, reselect: None }),
+            Act::Navigate(place) => vcx.request(ListRequest::Navigate { place, reselect: None }),
             Act::Context(item, at) => {
                 match item {
                     Some(item) if vcx.core.sel().is_selected(item) => vcx.core.sel_mut().set_cursor(Some(item)),
@@ -214,9 +214,9 @@ impl Plat {
     /// What a closed door transition leads to.
     pub(super) fn then(&mut self, vcx: &mut ViewMut<'_>, then: Then) {
         match then {
-            Then::Enter(path) => vcx.request(ListRequest::Navigate { path, reselect: None }),
+            Then::Enter(place) => vcx.request(ListRequest::Navigate { place, reselect: None }),
             Then::Parent => {
-                self.course.came_from = Some(vcx.core.folder().to_path_buf());
+                self.course.came_from = vcx.core.place().cloned();
                 vcx.request(ListRequest::GoUp);
             }
         }
@@ -302,23 +302,21 @@ impl Plat {
             let n = self.exhibits.stacks_now(&vcx.read()).and_then(|s| s.stacks.get(&item)).map_or(0, Vec::len);
             return self.screen.toast(vcx, tn!("plat.fanned_out", n, n));
         }
-        let path = vcx.item_path(item);
+        let (path, place) = (vcx.item_path(item), vcx.item_place(item));
         let name = vcx.display_name(item).to_owned();
         let pic = stage!(self).pic(&vcx.read(), item);
-        match pic {
-            Pic::Gate => self.screen.toast(vcx, tf!("plat.locked_gate", name)),
-            Pic::Loop => {
+        match (pic, place) {
+            (Pic::Gate, _) => self.screen.toast(vcx, tf!("plat.locked_gate", name)),
+            (Pic::Loop, Some(place)) => {
                 self.screen.toast(vcx, tf!("plat.loop_portal", name));
-                self.go(vcx, Then::Enter(path), cx);
+                self.go(vcx, Then::Enter(place), cx);
             }
-            Pic::Door | Pic::Portal => self.go(vcx, Then::Enter(path), cx),
-            Pic::File(_) | Pic::Critter(_) => {
-                let archive =
-                    vcx.host().is_archive_name(vcx.core.listing().name(item)) && !vcx.core.place_kind().is_remote();
-                if archive {
-                    return self.go(vcx, Then::Enter(path), cx);
-                }
-                if vcx.core.place_kind().items_local() {
+            (Pic::Door | Pic::Portal, Some(place)) => self.go(vcx, Then::Enter(place), cx),
+            (Pic::Loop | Pic::Door | Pic::Portal, None) => {}
+            // An archive is looked into like a folder (a file on a server is no place).
+            (Pic::File(_) | Pic::Critter(_), Some(place @ Place::Archive(_))) => self.go(vcx, Then::Enter(place), cx),
+            (Pic::File(_) | Pic::Critter(_), _) => {
+                if vcx.core.place_is(Place::items_local) {
                     vcx.emit(ViewEvent::Opened(vec![path.clone()]));
                 }
                 vcx.request(ListRequest::OpenFiles(vec![path]));

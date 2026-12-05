@@ -80,7 +80,9 @@ impl FileList {
         match msg {
             Async::Browsing(m) => self.browsing.receive(m, self.core.local_folder()),
             Async::Annotations(m) => self.annotations.receive(m, self.core.content()),
-            Async::OpenFolder(folder, true) => cx.emit(ListEvent::OpenInNewTab(folder.into_path_buf())),
+            Async::OpenFolder(folder, true) => {
+                cx.emit(ListEvent::OpenInNewTab(crate::archive::settle(Place::Folder(folder))));
+            }
             Async::OpenFolder(folder, false) => {
                 self.navigate(views, crate::archive::settle(Place::Folder(folder)), cx);
             }

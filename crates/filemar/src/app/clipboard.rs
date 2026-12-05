@@ -10,6 +10,7 @@ use crate::list::{ListPane, ShownList};
 use crate::ops::{self, clip::CutMark};
 use crate::sidebar::Row;
 use filemar_core::session::WindowId;
+use filemar_fs::path::Place;
 use filemar_fs::transfer::OpKind;
 use filemar_i18n::t;
 use filemar_i18n::tf;
@@ -25,7 +26,7 @@ impl Transfers {
             return;
         }
         let Some(list) = wcx.read.active_list() else { return };
-        if into.is_none() && !list.read(wcx.cx).place_kind().takes_items() {
+        if into.is_none() && !list.read(wcx.cx).place_is(Place::takes_items) {
             return;
         }
         let paste_into = into.is_some();

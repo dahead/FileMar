@@ -11,6 +11,7 @@ use super::Spot;
 use crate::theme as ts;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Item;
+use filemar_fs::path::Place;
 use filemar_fs::time::Timestamp;
 use filemar_ui_base::format::size_human;
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -54,6 +55,14 @@ impl Library {
                 let listing = &self.shelf(vcx, s)?.shelf().listing;
                 Some(Item::new(folder.join(listing.os_name(i)), listing.item(i).kind()))
             }
+        }
+    }
+
+    /// The place a folder `spot` opens as: a list item's, else the one its path below the shown place names.
+    fn place(&self, vcx: &ViewRead<'_>, spot: Spot) -> Option<Place> {
+        match self.item(vcx, spot) {
+            Some(item) => vcx.item_place(item),
+            None => vcx.place_at(&self.path(vcx, spot)?.path),
         }
     }
 
@@ -170,7 +179,10 @@ impl Library {
             return;
         }
         if item.is_folder() {
-            return vcx.request(ListRequest::Navigate { path: item.path, reselect: None });
+            if let Some(place) = self.place(&vcx.read(), spot) {
+                vcx.request(ListRequest::Navigate { place, reselect: None });
+            }
+            return;
         }
         self.select(vcx, spot, false, false);
         vcx.request(ListRequest::OpenSelected);
@@ -178,8 +190,9 @@ impl Library {
 
     /// A middle click on a folder's piece opens it in a new tab.
     pub(crate) fn open_in_new_tab(&mut self, vcx: &mut ViewMut<'_>, spot: Spot) {
-        if let Some(item) = self.path(&vcx.read(), spot).filter(|i| i.is_folder() && spot != Spot::Plate(0)) {
-            vcx.emit(ViewEvent::OpenInNewTab(item.path));
+        let folder = self.path(&vcx.read(), spot).is_some_and(|i| i.is_folder() && spot != Spot::Plate(0));
+        if let Some(place) = self.place(&vcx.read(), spot).filter(|_| folder) {
+            vcx.emit(ViewEvent::OpenInNewTab(place));
         }
     }
 

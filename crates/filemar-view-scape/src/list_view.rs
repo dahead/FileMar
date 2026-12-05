@@ -161,7 +161,7 @@ const MATCH: ViewCmd = ViewCmd::new("fsn_match");
 impl ViewLife for Scape {
     fn on_change(&mut self, vcx: &mut ViewMut<'_>, change: &ListChange<'_>, _: &mut App) {
         match change {
-            ListChange::Leaving(to) => self.leaving(vcx, to),
+            ListChange::Leaving(to) => self.leaving(vcx, &to.to_path()),
             ListChange::Applied(applied) => {
                 let (key, pr) = (self.key(&vcx.read()), self.paint.projector(&self.rig.camera));
                 let sight = Sight { stage: &self.stage, survey: &self.survey };

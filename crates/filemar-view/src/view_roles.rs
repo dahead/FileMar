@@ -10,11 +10,11 @@ use super::view_mouse::ViewMouse;
 use filemar_core::settings::ModeId;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::{Applied, ItemIx};
-use filemar_fs::path::Item;
+use filemar_fs::path::{Item, Place};
 use filemar_ui_base::geom::{Rect, V2};
 use gpui::{App, Bounds, Hitbox, KeyDownEvent, Keystroke, Modifiers, Pixels, Point, SharedString, Window};
 use std::hash::Hasher;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// What a view did with a key.
 pub enum KeyUse {
@@ -52,8 +52,8 @@ pub struct FrameInfo {
 
 /// What happened to the list, told to every view that was made (the app's list broadcasts it).
 pub enum ListChange<'a> {
-    /// The shown folder is left for this one (before the list changes).
-    Leaving(&'a Path),
+    /// The shown place is left for this one (before the list changes).
+    Leaving(&'a Place),
     /// Watcher changes were merged into the items (the removed ones still in the listing), before the shown order
     /// is rebuilt: a view still knows where the gone items stood.
     Applied(&'a Applied),

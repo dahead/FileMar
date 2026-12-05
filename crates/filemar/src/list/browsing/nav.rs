@@ -42,7 +42,7 @@ impl FileList {
     pub(in crate::list) fn show_folder(&mut self, views: &mut ViewStates, place: Place, cx: &mut Context<Self>) {
         filemar_ui_base::trace::begin("show folder");
         // While the landscape still shows the folder being left: where its camera flies from.
-        self.broadcast(views, ListChange::Leaving(&place.to_path()), cx);
+        self.broadcast(views, ListChange::Leaving(&place), cx);
         if self.finding.in_search() {
             // Search results are not cached (the folder's own items already are): no stash below.
             self.core.set_place(None);

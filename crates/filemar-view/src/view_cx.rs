@@ -16,6 +16,7 @@ use filemar_core::view_sections::ViewSections;
 use filemar_fs::compare::CompareMark;
 use filemar_fs::listing::FileItem;
 use filemar_fs::listing::{DuplicateGroup, ItemIx, ItemVec};
+use filemar_fs::path::Place;
 use filemar_fs::transfer::Measured;
 use filemar_fs::transfer::OpKind;
 use filemar_platform::DiskSpace;
@@ -31,10 +32,10 @@ use std::time::Duration;
 
 /// What a view asks the whole list to do; runs after the view's call returned, in the order asked.
 pub enum ListRequest {
-    /// Show `path`; then select the items named `reselect` once it is read.
+    /// Show `place`; then select the items named `reselect` once it is read.
     Navigate {
-        path: PathBuf,
-        reselect: Option<Vec<String>>,
+        place: Place,
+        reselect: Option<Vec<OsString>>,
     },
     GoUp,
     OpenSelected,
@@ -70,8 +71,8 @@ pub struct KeptFolders {
 pub enum ViewEvent {
     /// Show the item context menu at this window position.
     ContextMenu(Point<Pixels>),
-    /// Open this folder in a new tab.
-    OpenInNewTab(PathBuf),
+    /// Open this place in a new tab.
+    OpenInNewTab(Place),
     /// These files were opened (recent files).
     Opened(Vec<PathBuf>),
     /// Copy or move these files into `target`.
@@ -214,6 +215,26 @@ impl<'a, C: Deref<Target = ListCore>> ViewCx<'a, C> {
         self.facts.item_path(&self.core, i)
     }
 
+    /// The place of a folder a view's own model names by its path: the place the items lie at or below (the shown
+    /// place, a search's folder), a folder below it, or one below a folder above it (a scan's tree, a walked chain);
+    /// `None` for a path outside them. The models' paths are made from these places' text forms
+    /// ([`Place::to_path`]), so they are compared in that form and the rest is gone down by name.
+    pub fn place_at(&self, path: &std::path::Path) -> Option<Place> {
+        let mut base = self.facts.items_root(&self.core)?.clone();
+        loop {
+            if let Ok(rest) = path.strip_prefix(base.to_path()) {
+                return base.below(rest);
+            }
+            base = base.parent(true)?;
+        }
+    }
+
+    /// The place item `i` opens as when it is entered: a folder, or an archive file that opens as one (its kind
+    /// tells which); `None` in a place without subfolders.
+    pub fn item_place(&self, i: ItemIx) -> Option<Place> {
+        self.facts.item_place(&self.core, i)
+    }
+
     /// Where item `i` lies, without building its path (for the icon cache).
     pub fn item_at(&self, i: ItemIx) -> ItemAt<'_> {
         self.facts.item_at(&self.core, i)
@@ -301,7 +322,7 @@ impl<'a, C: Deref<Target = ListCore>> ViewCx<'a, C> {
     /// Where a drawn view gets the tree below the shown folder: from disk for a local folder's own items, else
     /// from the list.
     pub fn feed(&self) -> Feed {
-        if !self.in_search() && self.core.place_kind().items_local() { Feed::Disk } else { Feed::List }
+        if !self.in_search() && self.core.place_is(Place::items_local) { Feed::Disk } else { Feed::List }
     }
 
     /// The items are being read, or will be when the list is shown; a running saved search counts too.

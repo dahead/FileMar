@@ -3,6 +3,7 @@
 
 use super::hud::FpsHud;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::path::Place;
 use filemar_fs::transfer::{OpKind, TransferMode};
 use filemar_i18n::{t, tn};
 use filemar_view::view_cx::{ViewEvent, ViewMut};
@@ -56,7 +57,7 @@ impl Pack {
                 taken += 1;
             }
         }
-        if !vcx.core.place_kind().items_removable() {
+        if !vcx.core.place_is(Place::items_removable) {
             self.from_read_only = true;
         }
         hud.toast(vcx, tn!("fps.picked_up", taken, taken));
@@ -67,7 +68,7 @@ impl Pack {
         if self.inventory.is_empty() {
             return;
         }
-        if !vcx.core.place_kind().takes_items() {
+        if !vcx.core.place_is(Place::takes_items) {
             hud.toast(vcx, t("fps.cannot_drop_here").to_owned());
             return vcx.notify();
         }

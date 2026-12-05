@@ -10,6 +10,7 @@ use filemar_core::tags::TagMask;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::compare::CompareMark;
 use filemar_fs::listing::{DuplicateGroup, FileItem, ItemIx, ItemVec};
+use filemar_fs::path::Place;
 use filemar_platform::{DiskSpace, PlaceIcon};
 use filemar_ui_base::geom::Rect;
 use filemar_ui_base::text::Painter;
@@ -25,6 +26,14 @@ pub trait ListFacts: RowFacts {
     /// Full path of item `i`: search hits lie in subfolders, the items of the trash and of tag and compare views
     /// elsewhere.
     fn item_path(&self, core: &ListCore, i: ItemIx) -> PathBuf;
+
+    /// The place the items lie at or below: the folder a search looks in while its hits are shown, else the shown
+    /// place.
+    fn items_root<'c>(&'c self, core: &'c ListCore) -> Option<&'c Place>;
+
+    /// The place item `i` opens as when it is entered, for an item that is a folder or an archive file (told from a
+    /// real folder named like one by what the folder readers learned); `None` in a place without subfolders.
+    fn item_place(&self, core: &ListCore, i: ItemIx) -> Option<Place>;
 
     /// Where item `i` lies, without building its path (for the icon cache).
     fn item_at<'c>(&'c self, core: &'c ListCore, i: ItemIx) -> ItemAt<'c>;

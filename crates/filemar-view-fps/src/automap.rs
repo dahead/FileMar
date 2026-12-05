@@ -10,6 +10,7 @@ use super::labels::label_colors;
 use super::level::Level;
 use crate::model::{Cell, Opening, Player, Room};
 use crate::theme as tf;
+use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
@@ -122,19 +123,20 @@ impl FpsHud {
         let col = Rect::from_min_max(v2(a.right() - tf::MAP_TREE_W, a.top()), a.max);
         let (_, text, dim) = label_colors(vcx.host().settings(pt.cx));
         pt.text(v2(col.left(), col.top() + tf::MAP_ROW / 2.0), Align::Left, t("fps.visited"), Size::Map, text);
-        let mut visited = self.visited.clone();
-        visited.sort();
+        // In the order of their text forms, indented by how deep that lies.
+        let mut visited: Vec<(std::path::PathBuf, &Place)> = self.visited.iter().map(|p| (p.to_path(), p)).collect();
+        visited.sort_by(|a, b| a.0.cmp(&b.0));
         let depth = |p: &std::path::Path| p.components().count();
-        let base = visited.iter().map(|p| depth(p)).min().unwrap_or(0);
+        let base = visited.iter().map(|(p, _)| depth(p)).min().unwrap_or(0);
         let fit = ((col.height() / tf::MAP_ROW) as usize).saturating_sub(1).max(1);
-        let here = visited.iter().position(|p| *p == vcx.core.folder()).unwrap_or(0);
+        let here = visited.iter().position(|(_, p)| Some(*p) == vcx.core.place()).unwrap_or(0);
         let first = here.saturating_sub(fit / 2).min(visited.len().saturating_sub(fit));
         let mut places = Vec::new();
         let mut y = col.top() + tf::MAP_ROW * 1.5;
-        for p in visited.iter().skip(first).take(fit) {
-            let indent = (depth(p) - base).min(12) as f32 * 12.0;
+        for (path, p) in visited.iter().skip(first).take(fit) {
+            let indent = (depth(path) - base).min(12) as f32 * 12.0;
             let row = Rect::from_min_size(v2(col.left(), y - tf::MAP_ROW / 2.0), v2(col.width(), tf::MAP_ROW));
-            let current = *p == vcx.core.folder();
+            let current = Some(*p) == vcx.core.place();
             if current {
                 pt.rect(
                     row,
@@ -142,11 +144,11 @@ impl FpsHud {
                     filemar_ui_base::theme::mix(vcx.core.palette().accent, tf::PLATE_SOLID, 0.45),
                 );
             }
-            let name = view_parts::place_name(p);
+            let name = view_parts::place_name(p, vcx.host(), pt.cx);
             let (line, _) =
                 pt.name_line_in(&name, Size::Body, if current { text } else { dim }, col.width() - indent - 8.0);
             pt.line(&line, row.left() + 4.0 + indent, y, Size::Body);
-            places.push((row, p.clone()));
+            places.push((row, (*p).clone()));
             y += tf::MAP_ROW;
         }
         self.hud.places = places;
@@ -156,9 +158,9 @@ impl FpsHud {
     /// through by the caller).
     pub(crate) fn automap_click(&mut self, vcx: &mut ViewMut<'_>, p: V2) -> Option<u16> {
         self.overlay = Overlay::None;
-        if let Some((_, path)) = self.hud.places.iter().find(|(r, _)| r.contains(p)).cloned() {
-            if path != vcx.core.folder() {
-                vcx.request(ListRequest::Navigate { path, reselect: None });
+        if let Some((_, place)) = self.hud.places.iter().find(|(r, _)| r.contains(p)).cloned() {
+            if Some(&place) != vcx.core.place() {
+                vcx.request(ListRequest::Navigate { place, reselect: None });
             }
             return None;
         }

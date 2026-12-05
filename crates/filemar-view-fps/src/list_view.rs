@@ -2,6 +2,7 @@
 
 use super::{Fps, Overlay};
 use filemar_core::settings::ModeId;
+use filemar_fs::path::Place;
 use filemar_fs::transfer::TransferMode;
 use filemar_ui_base::geom::V2;
 use filemar_view::view_cmd::{ContextSlot, ViewCmd, ViewCmdSpec};
@@ -47,7 +48,7 @@ impl ViewCommands for Fps {
             // A selection or an aimed item.
             PICK_UP => shown && (vcx.core.sel().count() > 0 || self.level.aimed_item(vcx, self.arms.aim).is_some()),
             // The inventory is not empty.
-            c if c.is(DROP) => carries && vcx.core.place_kind().takes_items(),
+            c if c.is(DROP) => carries && vcx.core.place_is(Place::takes_items),
             EMPTY => carries,
             _ => return None,
         })
@@ -103,7 +104,7 @@ impl ViewLife for Fps {
     fn enter(&mut self, _: &mut ViewMut<'_>, from: ModeId) {
         self.back_to = Some(from);
         self.level.built = None;
-        self.level.folder = PathBuf::new();
+        self.level.folder = None;
         self.screen.overlay = Overlay::None;
         self.steer.held = 0;
     }

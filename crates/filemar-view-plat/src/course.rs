@@ -5,10 +5,10 @@
 use super::stacks::Stacks;
 use crate::model::Level;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::path::Place;
 use filemar_view::built::ViewStamp;
 use filemar_view::core::ItemRef;
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use std::path::PathBuf;
 
 /// What the level was built for: load generation, view version, content version, part, cleanup mode.
 pub(crate) type BuiltFor = (ViewStamp, u64, usize, bool);
@@ -22,8 +22,8 @@ pub(crate) struct Course {
     pub(crate) level: Level,
     pub(crate) part: usize,
     pub(crate) built: Option<BuiltFor>,
-    pub(crate) folder: PathBuf,
-    pub(crate) came_from: Option<PathBuf>,
+    pub(crate) folder: Option<Place>,
+    pub(crate) came_from: Option<Place>,
     pub(crate) start_at: Option<ItemRef>,
     pub(crate) seed: u32,
     pub(crate) cave: bool,
@@ -62,7 +62,7 @@ impl Course {
             return vcx.core.shown().view().iter().position(|&i| i == item);
         }
         let from = self.came_from.take()?;
-        let name = from.file_name()?;
+        let name = from.name()?;
         vcx.core.shown().view().iter().position(|&i| vcx.core.listing().os_name(i) == name)
     }
 

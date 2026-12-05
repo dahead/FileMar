@@ -3,6 +3,7 @@
 use super::act::Act;
 use super::{Overlay, Plat};
 use filemar_core::settings::ModeId;
+use filemar_fs::path::Place;
 use filemar_ui_base::geom::V2;
 use filemar_view::item_targets::{ItemOp, OpUse, Targets};
 use filemar_view::view_cmd::{ContextSlot, ViewCmd, ViewCmdSpec};
@@ -86,7 +87,7 @@ impl ViewCommands for Plat {
                 vcx.core.mode() == crate::MODE && (vcx.core.sel().count() > 0 || self.course.focus_item(vcx).is_some())
             }
             // The backpack is not empty.
-            c if c.is(DROP) => self.pack.carries(vcx) && vcx.core.place_kind().takes_items(),
+            c if c.is(DROP) => self.pack.carries(vcx) && vcx.core.place_is(Place::takes_items),
             EMPTY => self.pack.carries(vcx),
             THROW_AWAY => self.pack.can_discard(vcx, self.course.focus_item(vcx).is_some()),
             _ => return None,
@@ -150,7 +151,7 @@ impl ViewLife for Plat {
     fn enter(&mut self, vcx: &mut ViewMut<'_>, from: ModeId) {
         self.back_to = Some(from);
         self.course.built = None;
-        self.course.folder = PathBuf::new();
+        self.course.folder = None;
         self.screen.overlay = Overlay::None;
         self.player.release_keys();
         self.course.start_at = vcx.core.sel().cursor().map(|c| vcx.core.content().item_ref(c));

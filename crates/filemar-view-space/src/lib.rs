@@ -24,6 +24,7 @@ use crate::model::{NONE, Spans};
 use crate::theme as ts;
 use filemar_core::settings::ModeId;
 use filemar_core::zoom::ZoomStep;
+use filemar_fs::path::Place;
 use filemar_fs::usage::UsageTree;
 use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::geom::Rect;
@@ -199,6 +200,14 @@ impl Space {
         let x = self.map.area().center().x;
         self.zoom_at(factor, x);
         vcx.notify();
+    }
+
+    /// The place a folder `node` opens as: a list item's, else the one its path in the tree names.
+    fn place(&self, vcx: &ViewRead<'_>, node: u32) -> Option<Place> {
+        match self.item(vcx, node) {
+            Some(item) => vcx.item_place(item),
+            None => vcx.place_at(&self.path(vcx, node)?),
+        }
     }
 
     /// The path of `node` (in a flat tree its list item's, which may lie in a subfolder of search results).

@@ -14,9 +14,9 @@ use crate::theme as tf;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn, tr_mark};
 use filemar_ui_base::geom::{Rect, V2, v2};
+use filemar_ui_base::place_label::PlaceLabel;
 use filemar_ui_base::text::{Painter, Size};
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use filemar_view::view_parts;
 use gpui::Rgba;
 use std::borrow::Cow;
 
@@ -117,8 +117,8 @@ impl FpsCanvas {
             buf.clear();
             let (title, color): (Cow<'_, str>, Rgba) = match door.opening {
                 Opening::Exit => {
-                    let parent = vcx.core.parent_path(true);
-                    let name = parent.as_deref().map(|p| view_parts::place_name(p).into_owned()).unwrap_or_default();
+                    // A parent is never a saved search, which alone needs the settings to be named.
+                    let name = vcx.core.parent(true).map(|p| p.label(&[]).into_owned()).unwrap_or_default();
                     let title =
                         if name.is_empty() { Cow::Borrowed(t("fps.exit")) } else { tf!("fps.exit_to", name).into() };
                     (title, tf::EXIT_SIGN)
@@ -238,8 +238,7 @@ pub(crate) fn paint_aimed(
         }
         (Target::Door(d), None) => match level.room.doors()[d as usize].opening {
             Opening::Exit => {
-                let parent = vcx.core.parent_path(true);
-                let path = parent.as_deref().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+                let path = vcx.core.parent(true).map(|p| p.address(&[]).into_owned()).unwrap_or_default();
                 (t("fps.exit").to_owned(), t("fps.exit_hint").to_owned(), path)
             }
             Opening::Back => (t("fps.back_to_hall").to_owned(), String::new(), String::new()),

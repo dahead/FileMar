@@ -45,7 +45,11 @@ impl Survey {
         let (Some(kind), Some(path)) = (self.behind_kind(i), self.behind_path(i)) else { return };
         match kind {
             BehindKind::Parent => vcx.request(ListRequest::GoUp),
-            BehindKind::Folder => vcx.request(ListRequest::Navigate { path, reselect: None }),
+            BehindKind::Folder => {
+                if let Some(place) = vcx.place_at(&path) {
+                    vcx.request(ListRequest::Navigate { place, reselect: None });
+                }
+            }
             BehindKind::File(_) => {
                 vcx.emit(ViewEvent::Opened(vec![path.clone()]));
                 vcx.request(ListRequest::OpenFiles(vec![path]));
@@ -56,9 +60,9 @@ impl Survey {
     /// A middle click on hinterland entry `i`: a folder opens in a new tab.
     pub(super) fn behind_new_tab(&self, vcx: &mut ViewMut<'_>, i: u32) {
         if matches!(self.behind_kind(i), Some(BehindKind::Parent | BehindKind::Folder))
-            && let Some(path) = self.behind_path(i)
+            && let Some(place) = self.behind_path(i).and_then(|path| vcx.place_at(&path))
         {
-            vcx.emit(ViewEvent::OpenInNewTab(path));
+            vcx.emit(ViewEvent::OpenInNewTab(place));
         }
     }
 

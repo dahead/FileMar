@@ -40,9 +40,9 @@ impl Space {
         let Some(items) = self.items_now(&vcx.read()) else { return };
         if items.get(node as usize).is_none_or(Option::is_none)
             && self.is_folder(node)
-            && let Some(path) = self.path(&vcx.read(), node)
+            && let Some(place) = self.place(&vcx.read(), node)
         {
-            return vcx.request(ListRequest::Navigate { path, reselect: None });
+            return vcx.request(ListRequest::Navigate { place, reselect: None });
         }
         self.select(vcx, node, false, false);
         vcx.request(ListRequest::OpenSelected);
@@ -132,12 +132,8 @@ impl ViewMouse for Space {
             }
             (MouseButton::Left, None) => self.drops.set_press(Some(Press { clears: !command })),
             (MouseButton::Middle, Some(n)) => {
-                let path = match self.item(&vcx.read(), n) {
-                    Some(item) => Some(vcx.item_path(item)),
-                    None => self.path(&vcx.read(), n),
-                };
-                if let Some(path) = path.filter(|_| self.is_folder(n)) {
-                    vcx.emit(ViewEvent::OpenInNewTab(path));
+                if let Some(place) = self.place(&vcx.read(), n).filter(|_| self.is_folder(n)) {
+                    vcx.emit(ViewEvent::OpenInNewTab(place));
                 }
             }
             (MouseButton::Right, Some(n)) => {

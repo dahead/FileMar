@@ -123,11 +123,11 @@ impl Calendar {
 
     /// A double click on row `k`'s folder line: the tab browses there; a middle click opens it in a new tab.
     pub(super) fn open_folder(&mut self, vcx: &mut ViewMut<'_>, k: usize, new_tab: bool) {
-        let Some(folder) = self.row_folder(k) else { return };
+        let Some(place) = self.row_folder(k).and_then(|folder| vcx.place_at(&folder)) else { return };
         if new_tab {
-            vcx.emit(ViewEvent::OpenInNewTab(folder));
+            vcx.emit(ViewEvent::OpenInNewTab(place));
         } else {
-            vcx.request(ListRequest::Navigate { path: folder, reselect: None });
+            vcx.request(ListRequest::Navigate { place, reselect: None });
         }
     }
 

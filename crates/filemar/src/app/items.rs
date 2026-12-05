@@ -73,7 +73,7 @@ impl Source<'_> {
     /// The items are on this computer (not on a server, in an archive or a virtual folder).
     fn local(&self) -> bool {
         match self {
-            Source::List(l) => l.place_kind().items_local(),
+            Source::List(l) => l.place_is(Place::items_local),
             Source::Row(r) => {
                 !r.state.dim
                     && match &r.target {
@@ -88,7 +88,7 @@ impl Source<'_> {
     /// The folder may take new items and the items may be marked (favorites).
     fn writable(&self) -> bool {
         match self {
-            Source::List(l) => l.place_kind().takes_items(),
+            Source::List(l) => l.place_is(Place::takes_items),
             Source::Row(r) => {
                 !r.state.dim
                     && match &r.target {
@@ -103,7 +103,7 @@ impl Source<'_> {
     /// Paste lands here: the list's folder, the row's folder.
     fn takes_paste(&self) -> bool {
         match self {
-            Source::List(l) => l.place_kind().takes_items(),
+            Source::List(l) => l.place_is(Place::takes_items),
             Source::Row(r) => !r.is_file() && self.writable(),
         }
     }
@@ -111,7 +111,7 @@ impl Source<'_> {
     /// Paste into folder has its folder: the one selected folder of the list, the row's folder.
     fn paste_folder(&self) -> bool {
         match self {
-            Source::List(l) => l.place_kind().takes_items() && super::clipboard::single_folder_of(l).is_some(),
+            Source::List(l) => l.place_is(Place::takes_items) && super::clipboard::single_folder_of(l).is_some(),
             Source::Row(_) => self.takes_paste(),
         }
     }

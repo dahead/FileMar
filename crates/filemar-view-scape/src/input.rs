@@ -220,8 +220,10 @@ impl ViewMouse for Scape {
                 match owner {
                     Some(Owner::Row(row)) => {
                         let item = vcx.core.shown().view()[row as usize];
-                        if vcx.core.listing()[item].is_dir() {
-                            vcx.emit(ViewEvent::OpenInNewTab(vcx.item_path(item)));
+                        if vcx.core.listing()[item].is_dir()
+                            && let Some(place) = vcx.item_place(item)
+                        {
+                            vcx.emit(ViewEvent::OpenInNewTab(place));
                         }
                     }
                     Some(Owner::Behind(i)) => self.survey.behind_new_tab(vcx, i),

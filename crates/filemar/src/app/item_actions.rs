@@ -19,6 +19,7 @@ use filemar_core::copy_path::PathStyle;
 use filemar_core::custom_commands::CustomCommand;
 use filemar_core::custom_commands::CustomCommandId;
 use filemar_fs::listing::FileType;
+use filemar_fs::path::Place;
 use filemar_fs::path::{NameShape, unique_name};
 use filemar_i18n::{t, tf};
 use filemar_platform::{AppInfo, AppsFor, LaunchRequest, ParentWindow, RunAs};
@@ -149,7 +150,7 @@ impl ItemActions {
         let Some(pane) = read.active_pane() else { return };
         let list = pane.read(cx).shown(cx);
         let targets = list.targets().items;
-        if targets.is_empty() || !list.place_kind().takes_items() {
+        if targets.is_empty() || !list.place_is(Place::takes_items) {
             return;
         }
         let dir = list.folder().to_path_buf();
@@ -249,8 +250,7 @@ impl CommandTarget for ItemActions {
         let list = read.active_list()?;
         let l = list.read(cx);
         // On a server: no tools that need the files on this computer.
-        let place = l.place_kind();
-        let (ro, local) = (!place.takes_items(), place.items_local());
+        let (ro, local) = (!l.place_is(Place::takes_items), l.place_is(Place::items_local));
         Some(match cmd {
             Cmd::ToggleTag(n) => {
                 let tags = SettingsStore::read(cx).list.tags.as_ref().map_or(0, Vec::len);
@@ -297,7 +297,7 @@ fn extension(path: &Path) -> String {
 fn single_selected_file(read: WinRead<'_>, cx: &App) -> Option<PathBuf> {
     let pane = read.active_pane()?;
     let list = pane.read(cx).shown(cx);
-    if !list.place_kind().takes_items() {
+    if !list.place_is(Place::takes_items) {
         return None;
     }
     match &list.targets().items[..] {
@@ -310,7 +310,7 @@ fn single_selected_file(read: WinRead<'_>, cx: &App) -> Option<PathBuf> {
 pub(super) fn edit_notify(read: WinRead<'_>, cx: &App) -> Option<crate::remote_files::Notify> {
     let pane = read.active_pane()?;
     let list = pane.read(cx).shown(cx);
-    list.place_kind().is_remote().then(|| list.remote_edit_notify())
+    list.place_is(Place::is_remote).then(|| list.remote_edit_notify())
 }
 
 /// The selected folder when exactly one item is selected and it is a folder; the shown folder while nothing is
@@ -318,7 +318,7 @@ pub(super) fn edit_notify(read: WinRead<'_>, cx: &App) -> Option<crate::remote_f
 pub(super) fn open_with_folder(read: WinRead<'_>, cx: &App) -> Option<PathBuf> {
     let pane = read.active_pane()?;
     let list = pane.read(cx).shown(cx);
-    if !list.place_kind().items_local() {
+    if !list.place_is(Place::items_local) {
         return None;
     }
     match &list.targets().items[..] {
@@ -397,7 +397,7 @@ fn native_menu_for(paths: &[PathBuf], window: &mut Window) -> Option<String> {
 pub(super) fn custom_applies(read: WinRead<'_>, command: &CustomCommand, cx: &App) -> bool {
     let Some(list) = read.active_list() else { return false };
     let list = list.read(cx);
-    if !list.place_kind().items_local() {
+    if !list.place_is(Place::items_local) {
         return false;
     }
     let types: Vec<FileType> = list.selected_types().collect();

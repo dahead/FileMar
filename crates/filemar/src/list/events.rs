@@ -19,8 +19,8 @@ pub(crate) enum ListEvent {
     ContextMenu(Point<Pixels>),
     /// Right click on the column header at this window position: show [`FileList::column_menu_entries`].
     ColumnMenu(Point<Pixels>),
-    /// Open this folder in a new tab (middle click, Ctrl+Enter).
-    OpenInNewTab(PathBuf),
+    /// Open this place in a new tab (middle click, Ctrl+Enter).
+    OpenInNewTab(Place),
     /// These files were opened (recent files).
     Opened(Vec<PathBuf>),
     /// Something the user can undo happened (rename, new folder).

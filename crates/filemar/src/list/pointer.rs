@@ -112,8 +112,10 @@ impl FileList {
             MouseButton::Middle => {
                 if let Some(row) = self.row_at(views, p) {
                     let item = self.core.shown().view()[row];
-                    if self.core.listing().item(item).is_dir() {
-                        cx.emit(ListEvent::OpenInNewTab(self.item_path(item)));
+                    if self.core.listing().item(item).is_dir()
+                        && let Some(place) = self.info().item_place(&self.core, item)
+                    {
+                        cx.emit(ListEvent::OpenInNewTab(place));
                     }
                 }
             }

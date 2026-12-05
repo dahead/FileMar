@@ -10,7 +10,7 @@ use crate::model::{Sign, Signer, TILE_PX};
 use crate::theme as tp;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::time::Timestamp;
 use filemar_fs::tree::{Limits, Node, NodeKind, Tree, scan};
 use filemar_view::core::IndexStamp;
@@ -19,7 +19,6 @@ use filemar_view::scan_job::{Feed, ScanJob};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Colors of the critters of the cleanup mode: an empty file, a broken link, a duplicate of a comparison.
@@ -49,7 +48,7 @@ pub(crate) struct Found {
     names: Vec<OsString>,
     broken: Vec<OsString>,
     loops: Vec<OsString>,
-    next: Option<PathBuf>,
+    next: Option<LocalPath>,
 }
 
 /// The worker's findings for the shown folder: the worker for a load generation, the findings and the tree's node by
@@ -216,8 +215,8 @@ impl FolderWatch {
     }
 
     /// The next folder beside the shown one (by name), once found.
-    pub(crate) fn next_folder(&self) -> Option<PathBuf> {
-        self.scan.found.next.clone()
+    pub(crate) fn next_folder(&self) -> Option<Place> {
+        self.scan.found.next.clone().map(Place::Folder)
     }
 
     /// Starts the worker when the shown folder is read.
@@ -298,7 +297,7 @@ impl FolderWatch {
 }
 
 /// The folder after `folder` among its parent's folders, by name (hidden ones only when shown).
-fn next_beside(folder: &LocalPath, reader: &dyn filemar_fs::listing::DirReader, hidden: bool) -> Option<PathBuf> {
+fn next_beside(folder: &LocalPath, reader: &dyn filemar_fs::listing::DirReader, hidden: bool) -> Option<LocalPath> {
     let (parent, own) = (folder.folder()?, folder.file_name()?.to_string_lossy().into_owned());
     let mut names = Vec::new();
     let _ = reader.read_dir(&parent, &mut |name, meta| {
@@ -310,5 +309,5 @@ fn next_beside(folder: &LocalPath, reader: &dyn filemar_fs::listing::DirReader, 
     names.sort_by(|a, b| filemar_fs::listing::natural_cmp(&a.to_lowercase(), &b.to_lowercase()));
     let lower = own.to_lowercase();
     let next = names.iter().find(|n| filemar_fs::listing::natural_cmp(&n.to_lowercase(), &lower).is_gt())?;
-    Some(parent.join(next).into_path_buf())
+    Some(parent.join(next))
 }

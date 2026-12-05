@@ -41,11 +41,13 @@ impl Metro {
             return vcx.notify();
         }
         let station = self.geo().station_at(p);
-        let path = station.and_then(|s| node_path(&self.slot, self.plan.map().stations[s as usize].node));
+        let place = station
+            .and_then(|s| node_path(&self.slot, self.plan.map().stations[s as usize].node))
+            .and_then(|path| vcx.place_at(&path));
         match (e.button, station) {
             (MouseButton::Left, _) if e.click_count == 2 => {
-                if let Some(path) = path.filter(|_| !command && !mods.shift) {
-                    vcx.request(ListRequest::Navigate { path, reselect: None });
+                if let Some(place) = place.filter(|_| !command && !mods.shift) {
+                    vcx.request(ListRequest::Navigate { place, reselect: None });
                 }
             }
             (MouseButton::Left, _) => {
@@ -61,8 +63,8 @@ impl Metro {
                 self.drops.set_press(Some(Press { last: p, moved: 0.0, clears }));
             }
             (MouseButton::Middle, _) => {
-                if let Some(path) = path {
-                    vcx.emit(ViewEvent::OpenInNewTab(path));
+                if let Some(place) = place {
+                    vcx.emit(ViewEvent::OpenInNewTab(place));
                 }
             }
             (MouseButton::Right, Some(s)) => {

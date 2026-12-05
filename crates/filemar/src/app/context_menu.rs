@@ -14,6 +14,7 @@ use crate::command_menu as fold;
 use crate::commands::{COMMANDS, Cmd, Command};
 use crate::network::NetworkMonitor;
 use crate::widgets::menu::MenuEntry;
+use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::color::RgbExt as _;
@@ -155,7 +156,7 @@ pub(super) fn list_menu(
 ) -> Option<ListMenu> {
     let read = states.read();
     let list = read.active_list()?;
-    let (has_selection, read_only) = (list.read(cx).has_selection(), !list.read(cx).place_kind().takes_items());
+    let (has_selection, read_only) = (list.read(cx).has_selection(), !list.read(cx).place_is(Place::takes_items));
     if has_selection && kind == ItemMenu::System && !read_only && filemar_platform::ui_thread().native_menu().is_some()
     {
         return Some(ListMenu::Native);

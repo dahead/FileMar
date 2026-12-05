@@ -107,7 +107,7 @@ impl PlatHud {
         match hit {
             // A hit removed meanwhile takes the player nowhere.
             Some(Found::Item(i)) => Act::WarpTo(i),
-            Some(Found::Place(p)) if p != vcx.core.folder() => Act::Navigate(p),
+            Some(Found::Place(p)) if Some(&p) != vcx.core.place() => Act::Navigate(p),
             Some(Found::Place(_)) | None => Act::None,
         }
     }

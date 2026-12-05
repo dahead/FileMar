@@ -10,6 +10,7 @@ use super::pack::Pack;
 use super::weapons::Arms;
 use crate::model::Action;
 use crate::theme as tf;
+use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -17,14 +18,14 @@ use filemar_ui_base::text::{Align, Painter, Size};
 use filemar_view::view_cx::{ListRequest, ViewMut, ViewRead};
 use filemar_view::view_host::ViewHost;
 use filemar_view::view_parts;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// What lies over the world: the overlay, the folders walked through (for the automap), the toast, the overlays'
 /// hit areas, and whether the mouse was captured once (the controls hint is gone).
 #[derive(Default)]
 pub(crate) struct FpsHud {
     pub(crate) overlay: Overlay,
-    pub(crate) visited: Vec<PathBuf>,
+    pub(crate) visited: Vec<Place>,
     toast: Option<(String, f64)>,
     pub(crate) hud: Hits,
     pub(crate) captured_once: bool,
@@ -33,26 +34,20 @@ pub(crate) struct FpsHud {
 /// The clickable parts of the last frame's overlays.
 #[derive(Default)]
 pub(crate) struct Hits {
-    pub(crate) crumbs: Vec<(Rect, PathBuf)>,
+    pub(crate) crumbs: Vec<(Rect, Place)>,
     /// Rows and buttons of an open panel: their rectangle and what they stand for.
     pub(crate) rows: Vec<(Rect, usize)>,
     /// The open panel's frame (a click inside it keeps it open).
     pub(crate) panel: Rect,
     /// The automap's visited folders.
-    pub(crate) places: Vec<(Rect, PathBuf)>,
+    pub(crate) places: Vec<(Rect, Place)>,
 }
 
-/// The folders from the top down to `folder`.
-fn chain(folder: &std::path::Path) -> Vec<PathBuf> {
-    let mut out = vec![folder.to_path_buf()];
+/// The places from the top down to `place`.
+fn chain(place: &Place) -> Vec<Place> {
+    let mut out = vec![place.clone()];
     while out.len() < 32 {
-        let Some(parent) = filemar_fs::path::Place::parent_of(
-            out.last().map_or(folder, |p| p.as_path()),
-            true,
-            &filemar_platform::place_rules(),
-        ) else {
-            break;
-        };
+        let Some(parent) = out.last().and_then(|p| p.parent(true)) else { break };
         out.push(parent);
     }
     out.reverse();
@@ -80,10 +75,10 @@ impl FpsHud {
     }
 
     /// Remembers `folder` as walked through (for the automap).
-    pub(crate) fn visit(&mut self, folder: &Path) {
+    pub(crate) fn visit(&mut self, folder: &Place) {
         let v = &mut self.visited;
         if !v.iter().any(|p| p == folder) {
-            v.push(folder.to_path_buf());
+            v.push(folder.clone());
             if v.len() > tf::VISITED_MAX {
                 v.remove(0);
             }
@@ -130,7 +125,7 @@ impl FpsHud {
         let mut size = String::new();
         filemar_ui_base::format::size_human(bytes, &mut size);
         let n = vcx.core.shown().view().len();
-        let depth = chain(vcx.core.folder()).len().saturating_sub(1);
+        let depth = vcx.core.place().map_or(0, |p| chain(p).len().saturating_sub(1));
         let stats = [
             tf!("fps.level", -(depth as i64)),
             tn!("common.items", n, n),
@@ -157,8 +152,9 @@ impl FpsHud {
     /// The path as breadcrumbs from the left, the front ones dropped when they do not fit before `right`.
     fn paint_crumbs(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, bar: Rect, right: f32, level: &Level) {
         let y = bar.center().y;
-        let chain = chain(vcx.core.folder());
-        let names: Vec<String> = chain.iter().map(|p| view_parts::place_name(p).into_owned()).collect();
+        let chain = vcx.core.place().map(chain).unwrap_or_default();
+        let names: Vec<String> =
+            chain.iter().map(|p| view_parts::place_name(p, vcx.host(), pt.cx).into_owned()).collect();
         let sep = " › ";
         let sep_w = f32::from(pt.shape(sep, Size::Body, tf::PLATE_DIM).width());
         let widths: Vec<f32> =
@@ -216,11 +212,11 @@ impl FpsHud {
 
     /// A click on the status bar's breadcrumbs; returns whether it hit one.
     pub(crate) fn hud_click(&mut self, vcx: &mut ViewMut<'_>, p: V2) -> bool {
-        let Some((_, path)) = self.hud.crumbs.iter().find(|(r, _)| r.contains(p)).cloned() else {
+        let Some((_, place)) = self.hud.crumbs.iter().find(|(r, _)| r.contains(p)).cloned() else {
             return false;
         };
-        if path != vcx.core.folder() {
-            vcx.request(ListRequest::Navigate { path, reselect: None });
+        if Some(&place) != vcx.core.place() {
+            vcx.request(ListRequest::Navigate { place, reselect: None });
         }
         true
     }
