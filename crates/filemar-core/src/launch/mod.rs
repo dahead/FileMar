@@ -14,7 +14,6 @@ mod args;
 mod resolve;
 mod shell;
 mod tokens;
-mod url;
 
 pub use args::{Args, FROM_PID_SWITCH, NEW_WINDOW_SWITCH};
 pub use resolve::{LaunchLookup, Target, resolve};
@@ -23,4 +22,3 @@ pub use shell::{
     with_custom as with_custom_shells,
 };
 pub use tokens::{from_argv, from_raw, parse};
-pub(crate) use url::file_url_to_path;

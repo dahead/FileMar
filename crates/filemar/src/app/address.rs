@@ -60,10 +60,10 @@ impl Navigator {
 
     /// Recomputes the suggestions; reads the typed folder's subfolders on a thread of their own when needed.
     fn update_completion(&mut self, wcx: &mut WinCx<'_, '_>) {
-        let folder = wcx.read.tabs().strip().active_tab().path().to_path_buf();
+        let folder = crate::archive::place_of(wcx.read.tabs().strip().active_tab().path());
         let Some(edit) = self.bar.edit_mut() else { return };
         let text = edit.input.read(wcx.cx).text().to_owned();
-        let Some(dir) = edit.completion.update(&text, &folder) else { return };
+        let Some(dir) = edit.completion.update(&text, folder.as_ref()) else { return };
         let settings = SettingsStore::read(wcx.cx);
         let hidden = Hidden::from_show_hidden(settings.list.show_hidden);
         let task = picker::read_in_thread(dir.clone(), hidden, filemar_platform::current().dir_reader());

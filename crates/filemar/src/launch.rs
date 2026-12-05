@@ -29,7 +29,7 @@ impl CommandLine {
     /// The folder the command line asks for (it opens as a tab in the most recent window).
     pub(crate) fn folder(&self) -> Option<PathBuf> {
         match &self.target {
-            Target::Folder { folder, .. } => Some(folder.clone()),
+            Target::Folder { folder, .. } => Some(folder.to_path()),
             _ => None,
         }
     }
@@ -188,11 +188,11 @@ impl<R: filemar_fs::path::PlaceRules> launch::LaunchLookup for SystemLookup<R> {
         filemar_core::copy_path::PathStyle::native()
     }
 
-    fn shell_folder(&self, name: &str) -> Option<PathBuf> {
-        filemar_platform::current().places().shell_folder(name)
+    fn shell_folder(&self, name: &str) -> Option<filemar_fs::path::LocalPath> {
+        filemar_platform::current().places().shell_folder(name).map(filemar_fs::path::LocalPath::from_system)
     }
 
-    fn is_file(&self, path: &Path) -> bool {
+    fn is_file(&self, path: &filemar_fs::path::LocalPath) -> bool {
         path.is_file()
     }
 

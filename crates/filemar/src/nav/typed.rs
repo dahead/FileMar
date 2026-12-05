@@ -1,18 +1,21 @@
-//! Where a typed or pasted address leads, found out on a worker before the tab goes anywhere: a folder, a file
-//! (its folder is shown with it selected) or nothing, in which case the address bar stays open and says why, so a
-//! mistyped or mangled path never changes the tab.
+//! Where a typed or pasted address leads: read into a place by core's address parser with this system's rules,
+//! then found out on a worker before the tab goes anywhere: a folder, a file (its folder is shown with it selected)
+//! or nothing, in which case the address bar stays open and says why, so a mistyped or mangled path never changes the
+//! tab.
 
-use filemar_fs::path::Place;
-use filemar_i18n::tf;
+use filemar_core::address::{self, Address, AddressProblem, AddressRules};
+use filemar_core::copy_path::PathStyle;
+use filemar_fs::path::{LocalPath, Place, RemotePath};
+use filemar_i18n::{t, tf};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 /// What an address leads to.
 #[derive(Clone, Debug)]
 pub(crate) enum Target {
-    Folder(PathBuf),
+    Folder(Place),
     File {
-        folder: PathBuf,
+        folder: Place,
         name: String,
         path: PathBuf,
     },
@@ -20,25 +23,72 @@ pub(crate) enum Target {
     Missing(String),
 }
 
-/// Where `path` leads. Blocking (the path may be on a slow drive or a server): call it from a worker.
-pub(crate) fn probe(path: PathBuf) -> Target {
-    let kind = crate::archive::kind_of(&path);
-    if kind.is_virtual() {
-        return Target::Folder(path);
+/// The place `text` leads to from `folder`, the shown place (`None` where a relative path means nothing, as in the
+/// command palette). No I/O.
+pub(crate) fn place(text: &str, folder: Option<&Place>) -> Result<Place, AddressProblem> {
+    with_rules(|rules| address::place_of(text, folder, rules))
+}
+
+/// The text names a place of its own rather than continuing the field's text (a pasted `C:\x`, `~`, `sftp://…`).
+pub(crate) fn starts_new_place(text: &str) -> bool {
+    match with_rules(|rules| Address::parse(text, rules)) {
+        Ok(address) => address.starts_new_place(),
+        Err(AddressProblem::Empty) => false,
+        Err(AddressProblem::NoHome | AddressProblem::NoFolder | AddressProblem::Place(_)) => true,
     }
-    if let Some(remote) = kind.remote_path() {
-        return probe_remote(remote, path);
+}
+
+/// This system's rules for addresses: the home folder, "This PC" in English and in the shown language, the learned
+/// real folders named like archives.
+fn with_rules<R>(read: impl FnOnce(&AddressRules) -> R) -> R {
+    let home = std::env::home_dir();
+    let this_pc = ["This PC", t("common.this_pc")];
+    let places = crate::archive::LearnedFolders;
+    read(&AddressRules { home: home.as_deref(), this_pc: &this_pc, style: PathStyle::native(), places: &places })
+}
+
+/// The address bar's message for `text`, which names no place for `problem`.
+pub(crate) fn problem_text(text: &str, problem: AddressProblem) -> String {
+    match problem {
+        AddressProblem::Empty => tf!("nav.path_not_found", text),
+        AddressProblem::NoHome => t("nav.no_home_folder").to_owned(),
+        AddressProblem::NoFolder => tf!("nav.path_needs_folder", text),
+        AddressProblem::Place(_) => tf!("nav.path_invalid", text),
     }
+}
+
+/// Where `place` leads. Blocking (the place may be on a slow drive or a server): call it from a worker.
+pub(crate) fn probe(place: Place) -> Target {
+    match place {
+        Place::Folder(path) => probe_local(path),
+        // The archive file itself, typed: selected and opened like any file.
+        Place::Archive(at) if at.inner.is_root() => match std::fs::metadata(&at.file) {
+            Ok(meta) if meta.is_file() => local(at.file, false),
+            _ => Target::Folder(Place::Archive(at)),
+        },
+        // A folder inside an archive (`backup.zip/docs`) is not on the disk; the list reads it from the archive.
+        Place::Archive(_) => Target::Folder(place),
+        Place::Remote(remote) => probe_remote(remote),
+        Place::ThisPc
+        | Place::Trash
+        | Place::Jobs
+        | Place::Shares(_)
+        | Place::Tag(_)
+        | Place::SavedSearch(_)
+        | Place::Compare(_) => Target::Folder(place),
+    }
+}
+
+fn probe_local(path: LocalPath) -> Target {
     match std::fs::metadata(&path) {
         Ok(meta) => local(path, meta.is_dir()),
         // The folder itself says what is wrong when the list reads it.
-        Err(e) if e.kind() == ErrorKind::PermissionDenied => Target::Folder(path),
-        // A folder inside an archive (`backup.zip/docs`) is not on the disk; the list reads it from the archive.
-        Err(_) if crate::archive::looks_archived(&path) => Target::Folder(path),
+        Err(e) if e.kind() == ErrorKind::PermissionDenied => Target::Folder(Place::Folder(path)),
         Err(e) => {
             let text = path.to_string_lossy();
             // `src/main.rs:42:7` from a compiler or grep: the file without the position.
-            let short = filemar_core::address::strip_position(&text).map(PathBuf::from);
+            let short =
+                filemar_core::address::strip_position(&text).and_then(|s| crate::archive::local_path(Path::new(s)));
             if let Some(short) = short
                 && let Ok(meta) = std::fs::metadata(&short)
             {
@@ -49,26 +99,28 @@ pub(crate) fn probe(path: PathBuf) -> Target {
     }
 }
 
-fn local(path: PathBuf, is_dir: bool) -> Target {
-    let parts =
-        (!is_dir).then(|| Some((path.parent()?.to_path_buf(), path.file_name()?.to_string_lossy().into_owned())));
+fn local(path: LocalPath, is_dir: bool) -> Target {
+    let parts = (!is_dir).then(|| Some((path.folder()?, path.file_name()?.to_string_lossy().into_owned())));
     match parts.flatten() {
-        Some((folder, name)) => Target::File { folder, name, path },
-        None => Target::Folder(path),
+        Some((folder, name)) => Target::File { folder: Place::Folder(folder), name, path: path.into_path_buf() },
+        None => Target::Folder(Place::Folder(path)),
     }
 }
 
-fn probe_remote(remote: &filemar_fs::server::RemotePath, path: PathBuf) -> Target {
+fn probe_remote(remote: RemotePath) -> Target {
     use filemar_fs::server::RemoteHub as _;
     // Not connected (a password is missing): the list asks for the login when it reads the folder.
-    let Ok(fs) = filemar_remote::hub().connect(&remote.server) else { return Target::Folder(path) };
+    let Ok(fs) = filemar_remote::hub().connect(&remote.server) else { return Target::Folder(Place::Remote(remote)) };
     match fs.stat(&remote.path) {
         Ok(meta) if !meta.is_dir() => match remote.parent() {
-            Some(parent) => Target::File { folder: parent.to_path(), name: remote.name().to_owned(), path },
-            None => Target::Folder(path),
+            Some(parent) => {
+                let (name, path) = (remote.name().to_owned(), remote.to_path());
+                Target::File { folder: Place::Remote(parent), name, path }
+            }
+            None => Target::Folder(Place::Remote(remote)),
         },
-        Err(e) if e.kind() == ErrorKind::NotFound => Target::Missing(describe(&path.to_string_lossy(), &e)),
-        _ => Target::Folder(path),
+        Err(e) if e.kind() == ErrorKind::NotFound => Target::Missing(describe(&remote.to_string(), &e)),
+        _ => Target::Folder(Place::Remote(remote)),
     }
 }
 
@@ -87,28 +139,4 @@ pub(crate) fn missing_note(messages: &[String]) -> Vec<String> {
         lines.push(filemar_i18n::tn!("nav.more_paths_not_found", messages.len() - 3));
     }
     lines
-}
-
-/// A typed path: `~` is the home folder, a relative path is relative to the shown folder, quotes are dropped.
-/// "This PC" (also translated) is the virtual folder of the drives; virtual folder paths (`::Trash`) stay as typed.
-pub(crate) fn expand(text: &str, folder: &Path) -> PathBuf {
-    let text = text.trim().trim_matches('"');
-    let this_pc = filemar_i18n::t("common.this_pc");
-    if text.eq_ignore_ascii_case("This PC") || text.to_lowercase() == this_pc.to_lowercase() {
-        return Place::ThisPc.to_path();
-    }
-    if crate::archive::kind_of(Path::new(text)).is_virtual() {
-        return PathBuf::from(text);
-    }
-    if let Some(remote) = filemar_fs::server::RemotePath::parse_str(text) {
-        return remote.to_path();
-    }
-    let path = match text.strip_prefix('~') {
-        Some(rest) if rest.is_empty() || rest.starts_with(['/', '\\']) => {
-            let home = std::env::home_dir().unwrap_or_default();
-            home.join(rest.trim_start_matches(['/', '\\']))
-        }
-        _ => PathBuf::from(text),
-    };
-    if path.is_absolute() { path } else { folder.join(path) }
 }

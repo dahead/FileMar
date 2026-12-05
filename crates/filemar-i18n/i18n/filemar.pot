@@ -2446,6 +2446,9 @@ msgid_plural "nav.more_paths_not_found"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "nav.no_home_folder"
+msgstr ""
+
 msgid "nav.no_other_folders_visited"
 msgstr ""
 
@@ -2456,6 +2459,9 @@ msgid "nav.not_reachable_right_now"
 msgstr ""
 
 msgid "nav.path_invalid"
+msgstr ""
+
+msgid "nav.path_needs_folder"
 msgstr ""
 
 msgid "nav.path_not_found"

@@ -1,11 +1,12 @@
 //! `file:` URLs as paths, and percent-decoding.
 
 use crate::copy_path::PathStyle;
+use std::path::PathBuf;
 
 /// The path of a `file:` URL, percent-decoded: `file:///C:/a%20b` → `C:\a b`, `file://server/share/x` →
 /// `\\server\share\x` (Windows); `file:///home/me` → `/home/me` (Unix, a host other than `localhost` is kept as
 /// `//host/…`). `None` for other URLs or text that does not decode to UTF-8.
-pub(crate) fn file_url_to_path(url: &str, style: PathStyle) -> Option<String> {
+pub(super) fn file_url_path(url: &str, style: PathStyle) -> Option<PathBuf> {
     let scheme = url.get(..5)?;
     if !scheme.eq_ignore_ascii_case("file:") {
         return None;
@@ -21,7 +22,7 @@ pub(crate) fn file_url_to_path(url: &str, style: PathStyle) -> Option<String> {
     };
     let path = String::from_utf8(percent_decode(path.as_bytes())).ok()?;
     let host = if host.eq_ignore_ascii_case("localhost") { "" } else { host };
-    Some(match style {
+    Some(PathBuf::from(match style {
         PathStyle::Windows => {
             let path = path.replace('/', "\\");
             let drive = path.trim_start_matches('\\');
@@ -35,7 +36,7 @@ pub(crate) fn file_url_to_path(url: &str, style: PathStyle) -> Option<String> {
         }
         PathStyle::Unix if host.is_empty() => path,
         PathStyle::Unix => format!("//{host}{path}"),
-    })
+    }))
 }
 
 /// `%xx` escapes replaced by their bytes; anything else (also a malformed escape) stays as it is.

@@ -1,10 +1,17 @@
-//! Text pasted into the address bar, made into paths: invisible characters, blanks and quotes around it go,
-//! `file:` URLs become paths, shell escapes (`a\ b`) are undone on Unix and separators are evened out on Windows
-//! (`C:/a//b` → `C:\a\b`). Variables (`$HOME`, `${HOME}`, `%USERPROFILE%`) are replaced separately, so the
-//! address bar can say so. Pure string work; the platform's path flavor comes in as [`PathStyle`].
+//! Addresses as they are typed or pasted. Pasted text is cleaned up into the lines the address field shows:
+//! invisible characters, blanks and quotes around it go, `file:` URLs become paths, shell escapes (`a\ b`) are undone
+//! on Unix and separators are evened out on Windows (`C:/a//b` → `C:\a\b`). Variables (`$HOME`, `${HOME}`,
+//! `%USERPROFILE%`) are replaced separately, so the address bar can say so. [`Address`] reads a typed text into a
+//! place, the one parser every input of an address uses. No I/O; the platform's path flavor comes in as
+//! [`PathStyle`].
+
+mod file_url;
+mod typed;
+
+pub use typed::{Address, AddressProblem, AddressRules, place_of};
 
 use crate::copy_path::PathStyle;
-use crate::launch::file_url_to_path;
+use file_url::file_url_path;
 use std::borrow::Cow;
 
 /// The paths in pasted text: one per line that holds anything, each cleaned up by [`clean_line`].
@@ -13,7 +20,7 @@ pub fn clean_pasted(text: &str, style: PathStyle) -> Vec<String> {
 }
 
 /// One pasted line as a path (see the module description); variables stay as they are.
-pub(crate) fn clean_line(line: &str, style: PathStyle) -> String {
+fn clean_line(line: &str, style: PathStyle) -> String {
     let visible: String = line.chars().filter(|&c| !invisible(c)).collect();
     let mut text = visible.as_str();
     loop {
@@ -25,10 +32,12 @@ pub(crate) fn clean_line(line: &str, style: PathStyle) -> String {
         }
         text = inner;
     }
-    if let Some(path) = file_url_to_path(text, style) {
+    if let Some(path) = file_url_path(text, style) {
+        // Decoded from UTF-8: the text is the path's own.
+        let path = path.to_string_lossy();
         return match style {
             PathStyle::Windows => even_separators(&path),
-            PathStyle::Unix => path,
+            PathStyle::Unix => path.into_owned(),
         };
     }
     // Server addresses (`sftp://host/x`) keep their slashes.
@@ -163,14 +172,6 @@ fn variable_at(text: &str) -> Option<(&str, usize)> {
     // Windows names such as `ProgramFiles(x86)`.
     let len = name_len(name, &['(', ')'])?;
     name[len..].starts_with('%').then(|| (&name[..len], len + 2))
-}
-
-/// The text starts a path of its own rather than continuing the one in the field: it replaces the field's text
-/// when pasted (`C:\x`, `\\server`, `/x`, `~`, `sftp://…`, virtual folders such as `::Trash`).
-pub fn starts_new_path(text: &str, style: PathStyle) -> bool {
-    let b = text.as_bytes();
-    let drive = style == PathStyle::Windows && b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':';
-    drive || text.starts_with(['/', '\\', '~']) || text.starts_with("::") || text.contains("://")
 }
 
 /// The path without a position after it, as compilers and grep write it: `src/a.rs:42`, `src/a.rs:42:7`,

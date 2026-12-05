@@ -11,4 +11,3 @@ pub(crate) mod picker;
 pub(crate) mod typed;
 
 pub(crate) use bar::{Edit, NavAction, NavBar, Note, address_text, tooltip};
-pub(crate) use typed::expand;

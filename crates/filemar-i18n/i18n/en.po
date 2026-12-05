@@ -2446,6 +2446,9 @@ msgid_plural "nav.more_paths_not_found"
 msgstr[0] "… and {} more path that leads nowhere"
 msgstr[1] "… and {} more paths that lead nowhere"
 
+msgid "nav.no_home_folder"
+msgstr "There is no home folder for “~”."
+
 msgid "nav.no_other_folders_visited"
 msgstr "No other folders visited yet"
 
@@ -2457,6 +2460,9 @@ msgstr "{} is not reachable right now."
 
 msgid "nav.path_invalid"
 msgstr "“{}” is not a valid path."
+
+msgid "nav.path_needs_folder"
+msgstr "“{}” is a relative path, but no folder is shown to start from."
 
 msgid "nav.path_not_found"
 msgstr "Cannot find “{}”. Check the spelling and try again."

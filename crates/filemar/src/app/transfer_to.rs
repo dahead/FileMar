@@ -6,9 +6,11 @@
 use super::Root;
 use super::file_ops;
 use super::part::{WinCx, WindowRequest};
+use crate::nav::typed;
 use crate::ops::{self, JobSpec};
 use crate::widgets::{InputEvent, TextInput, button, primary_button, text_field};
-use filemar_fs::transfer::{ConflictPolicy, OpKind};
+use filemar_fs::path::Place;
+use filemar_fs::transfer::{ConflictPolicy, TransferMode};
 use filemar_i18n::t;
 use filemar_ui_base::keys::Key;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
@@ -17,7 +19,7 @@ use gpui::{
     InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, ParentElement as _, PathPromptOptions,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// The modal dialogs of the file operations.
 enum OpsDialog {
@@ -29,7 +31,7 @@ enum OpsDialog {
     ),
     /// "Copy to" / "Move to": the operation, the target folder field and the subscription to its Enter / Esc.
     TransferTo(
-        OpKind,
+        TransferMode,
         Entity<TextInput>,
         #[expect(dead_code, reason = "held to keep the subscription alive")] gpui::Subscription,
     ),
@@ -40,7 +42,7 @@ enum OpsDialog {
 pub(super) struct OpsDialogs {
     dialog: Option<OpsDialog>,
     focus: FocusHandle,
-    last_target: Option<PathBuf>,
+    last_target: Option<Place>,
 }
 
 impl OpsDialogs {
@@ -53,8 +55,8 @@ impl OpsDialogs {
         self.dialog.is_some()
     }
 
-    /// Opens the dialog for the selection of the active list (`kind`: copy or move).
-    pub(super) fn open_transfer_to(&mut self, kind: OpKind, wcx: &mut WinCx<'_, '_>) {
+    /// Opens the dialog for the selection of the active list.
+    pub(super) fn open_transfer_to(&mut self, mode: TransferMode, wcx: &mut WinCx<'_, '_>) {
         let Some(pane) = wcx.read.active_pane() else { return };
         let list = pane.read(wcx.cx).shown(wcx.cx);
         // A compare view is no folder: its first selected file's folder instead.
@@ -63,12 +65,13 @@ impl OpsDialogs {
             None => list.targets().paths().first().and_then(|p| p.parent()).unwrap_or(list.folder()).to_path_buf(),
         };
         // The first folder that can take items (the other half's is checked by `other_half_folder`).
-        let last = self.last_target.clone().filter(|t| crate::archive::takes_items(t));
-        let shown = Some(shown).filter(|s| crate::archive::takes_items(s));
-        let target = wcx.read.other_half_folder().or(last).or(shown).unwrap_or_default();
-        let input = field(target.to_string_lossy().into_owned(), wcx);
+        let other = wcx.read.other_half_folder().and_then(|f| crate::archive::place_of(&f));
+        let last = self.last_target.clone().filter(Place::takes_items);
+        let shown = crate::archive::place_of(&shown).filter(Place::takes_items);
+        let target = other.or(last).or(shown);
+        let input = field(target.map(|t| t.to_string()).unwrap_or_default(), wcx);
         let sub = field_keys(&input, wcx);
-        self.open(OpsDialog::TransferTo(kind, input, sub), wcx);
+        self.open(OpsDialog::TransferTo(mode, input, sub), wcx);
     }
 
     /// "Extract to": asks for the target folder, prefilled next to the archive.
@@ -107,36 +110,50 @@ impl OpsDialogs {
         wcx.request(WindowRequest::Notify);
     }
 
-    /// The dialog's answer: the typed folder (`~` is the home folder, a relative path starts at the archive's or the
-    /// shown folder).
+    /// The dialog's answer: the typed folder, read like an address (a relative path starts at the archive's or the
+    /// shown folder). A text that names no folder keeps the dialog open and the status bar says why.
     pub(super) fn accept(&mut self, wcx: &mut WinCx<'_, '_>) {
         match &self.dialog {
             Some(OpsDialog::ExtractTo(archives, input, _)) => {
-                let target = input.read(wcx.cx).text().trim().to_owned();
-                if target.is_empty() {
+                let text = input.read(wcx.cx).text().trim().to_owned();
+                if text.is_empty() {
                     return;
                 }
                 let archives = archives.clone();
-                let base = archives.first().and_then(|a| a.parent()).map(Path::to_path_buf).unwrap_or_default();
-                let target = crate::nav::expand(&target, &base);
+                let base = archives.first().and_then(|a| a.parent()).and_then(crate::archive::place_of);
+                // Extracted only to a folder on this computer.
+                let target = match typed::place(&text, base.as_ref()) {
+                    Ok(Place::Folder(folder)) => folder,
+                    Ok(_) => return wcx.request(WindowRequest::Message(t("common.not_on_this_computer").into(), true)),
+                    Err(problem) => {
+                        return wcx.request(WindowRequest::Message(typed::problem_text(&text, problem), true));
+                    }
+                };
                 self.close(wcx);
-                let spec = JobSpec::Extract { archives, target: Some(target) };
+                let spec = JobSpec::Extract { archives, target: Some(target.into_path_buf()) };
                 ops::start_job(spec, ConflictPolicy::Ask, wcx.read.id(), wcx.cx);
             }
-            Some(OpsDialog::TransferTo(kind, input, _)) => {
-                let kind = *kind;
+            Some(OpsDialog::TransferTo(mode, input, _)) => {
+                let mode = *mode;
                 let text = input.read(wcx.cx).text().trim().to_owned();
                 let Some(pane) = wcx.read.active_pane() else { return };
                 if text.is_empty() {
                     return;
                 }
                 let list = pane.read(wcx.cx).shown(wcx.cx);
-                let target = crate::nav::expand(&text, list.folder());
+                let base = crate::archive::place_of(list.folder());
+                let target = match typed::place(&text, base.as_ref()) {
+                    Ok(target) => target,
+                    Err(problem) => {
+                        return wcx.request(WindowRequest::Message(typed::problem_text(&text, problem), true));
+                    }
+                };
                 // A compare view's items are real files: moved like any others.
                 let (paths, read_only) = (list.targets().paths(), !list.items_removable());
                 self.last_target = Some(target.clone());
                 self.close(wcx);
-                wcx.later(file_ops::at, move |t, wcx| t.transfer_paths_to(kind, paths, read_only, target, wcx));
+                let target = target.to_path();
+                wcx.later(file_ops::at, move |t, wcx| t.transfer_paths_to(mode.into(), paths, read_only, target, wcx));
             }
             None => {}
         }
@@ -156,7 +173,7 @@ impl OpsDialogs {
                     .child(text_field(input, p, window, cx));
                 (t("ops.extract_to"), body.into_any_element(), t("ops.extract"), t("common.cancel"))
             }
-            OpsDialog::TransferTo(kind, input, _) => {
+            OpsDialog::TransferTo(mode, input, _) => {
                 let browse = {
                     let input = input.clone();
                     button("ops-dialog-browse", t("ops.browse"), p)
@@ -169,9 +186,9 @@ impl OpsDialogs {
                     .child(div().flex_1().min_w_0().child(text_field(input, p, window, cx)))
                     .child(browse);
                 let body = div().flex().flex_col().gap(px(8.0)).child(t("ops.target_folder")).child(field);
-                let (title, action) = match kind {
-                    OpKind::Move => (t("ops.move_to"), t("ops.move")),
-                    _ => (t("ops.copy_to"), t("common.copy")),
+                let (title, action) = match mode {
+                    TransferMode::Move => (t("ops.move_to"), t("ops.move")),
+                    TransferMode::Copy => (t("ops.copy_to"), t("common.copy")),
                 };
                 (title, body.into_any_element(), action, t("common.cancel"))
             }

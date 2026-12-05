@@ -2,8 +2,8 @@
 //! typed part, below the field. Up/Down choose, Tab takes the choice (and goes on with its subfolders), Enter goes
 //! to the chosen folder. The folder's names are read in the background once per folder.
 
-use super::typed::expand;
-use std::path::{Path, PathBuf};
+use filemar_fs::path::Place;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Suggestions shown at most.
@@ -32,14 +32,15 @@ impl Completion {
         self.selected
     }
 
-    /// Recomputes the suggestions for `text`; returns the folder to read when its names are not known yet.
-    pub(crate) fn update(&mut self, text: &str, folder: &Path) -> Option<PathBuf> {
+    /// Recomputes the suggestions for `text` typed in `folder`, the shown place; returns the folder to read when its
+    /// names are not known yet.
+    pub(crate) fn update(&mut self, text: &str, folder: Option<&Place>) -> Option<PathBuf> {
         self.items.clear();
         self.selected = None;
         if text.trim().is_empty() {
             return None;
         }
-        let (dir, prefix) = split(text, folder);
+        let (dir, prefix) = split(text, folder)?;
         if dir != self.dir || self.names.is_none() {
             if self.pending.as_ref() == Some(&dir) {
                 return None;
@@ -82,14 +83,15 @@ impl Completion {
     }
 }
 
-/// The folder the typed text points into and the part typed after its last separator.
-pub(crate) fn split(text: &str, folder: &Path) -> (PathBuf, String) {
+/// The folder the typed text points into and the part typed after its last separator; `None` when the text before
+/// it names no place.
+fn split(text: &str, folder: Option<&Place>) -> Option<(PathBuf, String)> {
     let text = text.trim().trim_matches('"');
     match text.rfind(['/', '\\']) {
         Some(i) => {
-            let dir = &text[..=i];
-            (expand(dir, folder), text[i + 1..].to_owned())
+            let dir = super::typed::place(&text[..=i], folder).ok()?;
+            Some((dir.to_path(), text[i + 1..].to_owned()))
         }
-        None => (folder.to_path_buf(), text.to_owned()),
+        None => Some((folder?.to_path(), text.to_owned())),
     }
 }

@@ -15,6 +15,7 @@ use crate::widgets::cursor::{Move, Rows};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::custom_commands::CustomCommandId;
 use filemar_core::navigation::FavoriteTarget;
+use filemar_fs::path::Place;
 use filemar_fs::search::SavedSearchId;
 use filemar_i18n::tr_mark;
 use filemar_i18n::{Language, t};
@@ -206,15 +207,13 @@ impl CommandPalette {
         self.selected = self.selected.min(self.matches.len().saturating_sub(1));
     }
 
-    /// A typed absolute path or `~/…` (opened as a folder with Enter when nothing else matches).
-    fn typed_path(&self, cx: &Context<Self>) -> Option<PathBuf> {
-        let text = self.input.read(cx).text();
-        let q = text.trim();
-        let path = match q.strip_prefix('~') {
-            Some(rest) => std::env::home_dir()?.join(rest.trim_start_matches(['/', '\\'])),
-            None => PathBuf::from(q),
-        };
-        (self.mode != PaletteMode::Commands && path.is_absolute()).then_some(path)
+    /// A typed address of its own, such as an absolute path, `~/…` or `sftp://…` (opened with Enter when nothing else
+    /// matches); a relative path names nothing here.
+    fn typed_place(&self, cx: &Context<Self>) -> Option<Place> {
+        if self.mode == PaletteMode::Commands {
+            return None;
+        }
+        crate::nav::typed::place(self.input.read(cx).text(), None).ok()
     }
 
     fn input_event(&mut self, _: &Entity<TextInput>, e: &InputEvent, _: &mut Window, cx: &mut Context<Self>) {
@@ -240,7 +239,7 @@ impl CommandPalette {
     fn run_selected(&mut self, cx: &mut Context<Self>) {
         let action = match self.matches.get(self.selected) {
             Some(&i) => Some(action(&self.haystack[i].1)),
-            None => self.typed_path(cx).map(PaletteAction::Folder),
+            None => self.typed_place(cx).map(|place| PaletteAction::Folder(place.to_path())),
         };
         if let Some(action) = action {
             cx.emit(PaletteEvent::Action(action));
@@ -280,8 +279,8 @@ impl Render for CommandPalette {
         let p = theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
         let mut list = div().flex().flex_col().mt(px(4.0));
         if self.matches.is_empty() {
-            let text = match self.typed_path(cx) {
-                Some(path) => filemar_i18n::tf!("palette.enter_opens", path.display()),
+            let text = match self.typed_place(cx) {
+                Some(place) => filemar_i18n::tf!("palette.enter_opens", place),
                 None => t("palette.nothing_found").to_owned(),
             };
             list = list.child(div().px(px(8.0)).py(px(6.0)).text_color(p.text_secondary).child(text));

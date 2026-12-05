@@ -13,7 +13,7 @@ use crate::ops::{self, JobSpec, clip::CutMark};
 use filemar_core::folder_colors::PaletteColor;
 use filemar_core::undo::HistoryStep;
 use filemar_fs::archive::{self, ArchiveFormat};
-use filemar_fs::transfer::{ConflictPolicy, OpKind};
+use filemar_fs::transfer::{ConflictPolicy, OpKind, TransferMode};
 use filemar_i18n::tf;
 use filemar_view::item_targets::DeleteMode;
 use gpui::{App, Context};
@@ -147,8 +147,8 @@ impl CommandTarget for Transfers {
             Cmd::DeletePermanently => super::delete::delete(DeleteMode::Permanent, wcx),
             Cmd::Paste | Cmd::PasteIntoFolder => self.paste_command(cmd == Cmd::PasteIntoFolder, wcx),
             Cmd::ExtractTo => self.dialogs.open_extract_to(wcx),
-            Cmd::CopyTo => self.dialogs.open_transfer_to(OpKind::Copy, wcx),
-            Cmd::MoveTo => self.dialogs.open_transfer_to(OpKind::Move, wcx),
+            Cmd::CopyTo => self.dialogs.open_transfer_to(TransferMode::Copy, wcx),
+            Cmd::MoveTo => self.dialogs.open_transfer_to(TransferMode::Move, wcx),
             _ => return,
         }
         wcx.request(WindowRequest::Notify);

@@ -10,11 +10,12 @@ use super::navigator;
 use super::navigator::Navigator;
 use super::part::{WinCx, WindowRequest};
 use super::workspace;
+use crate::nav::Note;
 use crate::nav::typed::{self, Target};
-use crate::nav::{Note, expand};
 use crate::tabs::TabId;
 use filemar_core::address::{self, Replaced};
 use filemar_core::copy_path::PathStyle;
+use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use gpui::App;
@@ -74,15 +75,14 @@ impl Navigator {
     /// Puts the paths in `text` into the address field; true when variables were replaced (the user should see
     /// the result before it is used).
     fn paste_into_address(&mut self, text: &str, cx: &mut App) -> bool {
-        let style = PathStyle::native();
-        let mut paths = address::clean_pasted(text, style).into_iter();
+        let mut paths = address::clean_pasted(text, PathStyle::native()).into_iter();
         let Some(first) = paths.next() else { return false };
         let Some(edit) = self.bar.edit_mut() else { return false };
         let mut replaced = Vec::new();
         let expanded = expand_into(&first, &mut replaced);
         edit.more = paths.map(|p| expand_into(&p, &mut replaced)).collect();
         let input = edit.input.clone();
-        let whole = !edit.more.is_empty() || address::starts_new_path(&expanded, style);
+        let whole = !edit.more.is_empty() || typed::starts_new_place(&expanded);
         let range = {
             let field = input.read(cx);
             if whole { 0..field.text().len() } else { field.selection() }
@@ -103,7 +103,7 @@ impl Navigator {
 
     /// Enter in the address field: the chosen suggestion, else the typed address and the further pasted ones.
     pub(super) fn address_submit(&mut self, wcx: &mut WinCx<'_, '_>) {
-        let folder = wcx.read.tabs().strip().active_tab().path().to_path_buf();
+        let folder = crate::archive::place_of(wcx.read.tabs().strip().active_tab().path());
         let Some(edit) = self.bar.edit_mut() else { return };
         if edit.checking {
             return;
@@ -114,21 +114,29 @@ impl Navigator {
             return;
         }
         let text = edit.input.read(wcx.cx).text().trim().to_owned();
-        let typed: Vec<PathBuf> =
-            std::iter::once(&text).chain(&edit.more).filter(|t| !t.is_empty()).map(|t| expand(t, &folder)).collect();
+        let typed: Vec<String> = std::iter::once(&text).chain(&edit.more).filter(|t| !t.is_empty()).cloned().collect();
         if typed.is_empty() {
             self.bar.end_edit();
             wcx.request(WindowRequest::FocusList);
             return;
         }
         edit.checking = true;
-        Self::go_typed(typed, wcx);
+        Self::go_typed(typed, folder, wcx);
     }
 
-    /// Goes to typed (or pasted) paths once a worker found out where they lead (they may be on a slow drive): the
-    /// first in this tab, the others in new tabs behind it.
-    fn go_typed(paths: Vec<PathBuf>, wcx: &mut WinCx<'_, '_>) {
-        let work = move || paths.into_iter().map(|p| (p.clone(), typed::probe(p))).collect::<Vec<_>>();
+    /// Goes to typed (or pasted) addresses, read from `folder` (the shown place), once a worker found out where they
+    /// lead (they may be on a slow drive): the first in this tab, the others in new tabs behind it. Each comes back
+    /// with the text the field shows when it leads nowhere: its place's, or the typed one that names no place.
+    fn go_typed(texts: Vec<String>, folder: Option<Place>, wcx: &mut WinCx<'_, '_>) {
+        let read = texts.into_iter().map(|text| match typed::place(&text, folder.as_ref()) {
+            Ok(place) => (place.to_string(), Ok(place)),
+            Err(problem) => (text.clone(), Err(typed::problem_text(&text, problem))),
+        });
+        let read: Vec<_> = read.collect();
+        let work = move || {
+            let target = |read: Result<Place, String>| read.map_or_else(Target::Missing, typed::probe);
+            read.into_iter().map(|(text, read)| (text, target(read))).collect::<Vec<_>>()
+        };
         let tab = wcx.read.tabs().strip().active_tab().id();
         filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "address", work, move |root, targets, window, cx| {
             let Some(targets) = targets else { return };
@@ -136,7 +144,7 @@ impl Navigator {
         });
     }
 
-    fn typed_arrived(&mut self, tab: TabId, targets: Vec<(PathBuf, Target)>, wcx: &mut WinCx<'_, '_>) {
+    fn typed_arrived(&mut self, tab: TabId, targets: Vec<(String, Target)>, wcx: &mut WinCx<'_, '_>) {
         if let Some(edit) = self.bar.edit_mut() {
             edit.checking = false;
         }
@@ -148,18 +156,18 @@ impl Navigator {
         for (i, (typed, target)) in targets.into_iter().enumerate() {
             match target {
                 Target::Missing(message) => {
-                    missing.push(typed.to_string_lossy().into_owned());
+                    missing.push(typed);
                     messages.push(message);
                 }
-                Target::Folder(path) if i == 0 => wcx.later(workspace::at, move |w, wcx| w.go(path, wcx)),
+                Target::Folder(place) if i == 0 => wcx.later(workspace::at, move |w, wcx| w.go(place.to_path(), wcx)),
                 // The file's folder with the file selected; the file opens, like Explorer does for a typed file path.
                 Target::File { folder, name, path } if i == 0 => {
-                    wcx.later(workspace::at, move |w, wcx| w.go(folder, wcx));
+                    wcx.later(workspace::at, move |w, wcx| w.go(folder.to_path(), wcx));
                     wcx.later(workspace::at, move |w, wcx| w.select_names(vec![name], wcx));
                     wcx.later(workspace::at, move |w, wcx| w.open_files(vec![path], wcx));
                 }
-                Target::Folder(path) | Target::File { folder: path, .. } => {
-                    wcx.later(workspace::at, move |w, wcx| w.open_in_new_tab(path, wcx))
+                Target::Folder(place) | Target::File { folder: place, .. } => {
+                    wcx.later(workspace::at, move |w, wcx| w.open_in_new_tab(place.to_path(), wcx))
                 }
             }
         }
@@ -200,11 +208,11 @@ impl Navigator {
             }
             return;
         }
-        // No address bar (full screen with the tab only): straight to the paths, problems in the status bar.
-        let folder = wcx.read.tabs().strip().active_tab().path().to_path_buf();
+        // No address bar (full screen with the tab only): straight to the places, problems in the status bar.
+        let folder = crate::archive::place_of(wcx.read.tabs().strip().active_tab().path());
         let mut replaced = Vec::new();
-        let typed = paths.iter().map(|p| expand(&expand_into(p, &mut replaced), &folder)).collect();
-        Self::go_typed(typed, wcx);
+        let typed = paths.iter().map(|p| expand_into(p, &mut replaced)).collect();
+        Self::go_typed(typed, folder, wcx);
     }
 }
 

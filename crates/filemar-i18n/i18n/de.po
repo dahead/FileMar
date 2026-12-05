@@ -2446,6 +2446,9 @@ msgid_plural "nav.more_paths_not_found"
 msgstr[0] "… und {} weiterer Pfad, der nirgendwohin führt"
 msgstr[1] "… und {} weitere Pfade, die nirgendwohin führen"
 
+msgid "nav.no_home_folder"
+msgstr "Für „~“ gibt es keinen Benutzerordner."
+
 msgid "nav.no_other_folders_visited"
 msgstr "Noch keine anderen Ordner besucht"
 
@@ -2457,6 +2460,9 @@ msgstr "{} ist gerade nicht erreichbar."
 
 msgid "nav.path_invalid"
 msgstr "„{}“ ist kein gültiger Pfad."
+
+msgid "nav.path_needs_folder"
+msgstr "„{}“ ist ein relativer Pfad, aber es wird kein Ordner gezeigt, von dem er ausgehen kann."
 
 msgid "nav.path_not_found"
 msgstr "„{}“ wurde nicht gefunden. Bitte die Schreibweise prüfen."

@@ -116,7 +116,7 @@ commit makes are named in its "What" column.
 | D7a2 **done** | `Place` as a sum type with `Display`/`FromStr` (`::Search:<id>`); text adapter for the later sub-steps | F1, F5 |
 | D7b **done** | typed paths in the VFS and the engine; K3 (writers end with `finish` or `abort`), K6 (`LocalFs::list`, `list_paths` callers) | F40, F41, F52 |
 | D7c1 **done** | stored and remembered places in core, `FavoriteList`, `ColoredFolder` | C1, C2, C3, C6, C12, C17 (paths), C21, C33, C38 (addresses), C52, C53, A5 |
-| D7c2 | one address parser | C7, C8, A34, A53, A76 |
+| D7c2 **done** | one address parser | C7, C8, A34, A53, A76 |
 | D7d | places at the platform ports, `DevicePath` | P1, P2, P6, P7, P11, U1 |
 | D7e1 | navigation, tabs, address bar, one `Place::label()` | A40, A42, A45, TB2, TB6 (places), TB14, NV1, NV2, NV3, TL2 |
 | D7e2 | the file list and its loader | A33, L1, L2, L3, L8, L9, L19 |

@@ -42,9 +42,9 @@ impl LocalPath {
         }
     }
 
-    /// A path filemar's own files hold (the session, the settings, the machine cache) or that a setting from them
-    /// makes for a program start on this computer (a custom command's working folder): on this computer by where it
-    /// comes from, read exactly as it is written.
+    /// A path filemar's own files hold (the session, the settings, the machine cache), that a setting from them
+    /// makes for a program start on this computer (a custom command's working folder) or that another filemar
+    /// process on this computer sent: on this computer by where it comes from, read exactly as it is written.
     pub fn stored(path: impl Into<PathBuf>) -> LocalPath {
         LocalPath(path.into())
     }

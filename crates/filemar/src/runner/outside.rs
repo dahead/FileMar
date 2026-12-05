@@ -19,13 +19,11 @@ pub(super) fn on_args(args: Vec<String>, cx: &mut App) {
 /// waiting in the tray come back first.
 pub(super) fn on_launch(target: Target, new_window: bool, cx: &mut App) {
     let (folder, select) = match target {
-        Target::Folder { folder, select } => (folder, select),
+        Target::Folder { folder, select } => (folder.to_path(), select),
         Target::File(path) => {
             let platform = filemar_platform::current();
             filemar_ui_base::worker::spawn("open-file", move || {
-                let opened =
-                    crate::archive::require_local(&path).and_then(|local| platform.launcher().open(&local, None));
-                if let Err(e) = opened {
+                if let Err(e) = platform.launcher().open(&path, None) {
                     filemar_ui_base::notice::error(filemar_i18n::tf!("common.cannot_open", path.display(), e));
                 }
             });
