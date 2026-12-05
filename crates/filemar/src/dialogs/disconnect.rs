@@ -6,6 +6,7 @@
 use crate::app_state::settings_store::SettingsStore;
 use crate::network::NetworkMonitor;
 use crate::widgets::{self, controls, modal};
+use filemar_fs::path::{LocalPath, Server};
 use filemar_i18n::t;
 use filemar_platform::{LocationGroup, LocationKind};
 use filemar_ui_base::keys::Key;
@@ -14,15 +15,22 @@ use gpui::{
     App, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
     ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
-use std::path::PathBuf;
 
 #[derive(Clone)]
 pub(crate) enum DisconnectEvent {
     Close,
-    /// Disconnect the drive or mount at this path.
-    Disconnect(PathBuf),
+    Disconnect(DisconnectTarget),
     /// Forget a remembered server (its address).
     Forget(filemar_fs::server::ServerAddress),
+}
+
+/// What "Disconnect" ends.
+#[derive(Clone)]
+pub(crate) enum DisconnectTarget {
+    /// The system's network drive or mount at this path.
+    NetworkDrive(LocalPath),
+    /// filemar's own connection to this server.
+    Server(Server),
 }
 
 pub(crate) struct Disconnect {
@@ -61,13 +69,13 @@ impl Disconnect {
             .map(|l| Entry {
                 name: l.name.clone(),
                 detail: l.network.as_ref().map_or_else(|| l.path.to_string_lossy().into_owned(), ToString::to_string),
-                action: DisconnectEvent::Disconnect(l.path.to_path_buf()),
+                action: DisconnectEvent::Disconnect(DisconnectTarget::NetworkDrive(l.path.clone())),
             })
             .collect();
         entries.extend(filemar_remote::hub().connected().into_iter().map(|server| Entry {
             name: server.to_string(),
             detail: t("connect.connected_by_filemar").to_owned(),
-            action: DisconnectEvent::Disconnect(filemar_fs::server::RemotePath::root(server).to_path()),
+            action: DisconnectEvent::Disconnect(DisconnectTarget::Server(server)),
         }));
         entries.extend(settings.tools.cloud.servers.iter().map(|s| Entry {
             name: s.address.to_string(),
@@ -89,7 +97,7 @@ impl Render for Disconnect {
         for (i, entry) in entries.into_iter().enumerate() {
             let label = match entry.action {
                 DisconnectEvent::Forget(_) => t("connect.forget"),
-                _ => t("common.disconnect"),
+                DisconnectEvent::Disconnect(_) | DisconnectEvent::Close => t("common.disconnect"),
             };
             let action = entry.action;
             let button = widgets::button(("disconnect", i), label, p)

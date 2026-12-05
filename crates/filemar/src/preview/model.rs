@@ -5,7 +5,7 @@ use super::image_view::ImageView;
 use super::load;
 use super::loaded::Loaded;
 use super::render::{TextView, message, spinner, text_view};
-use filemar_fs::path::{Item, LocalPath};
+use filemar_fs::path::{Item, ItemLocation, LocalPath};
 use filemar_i18n::t;
 use filemar_platform::preview_host::HostState;
 use filemar_ui_base::theme::Palette;
@@ -34,7 +34,9 @@ pub(crate) enum Content {
 
 struct Request {
     id: u64,
-    item: Item,
+    /// Where the item lies (`None`: a virtual place, nothing to read).
+    at: Option<ItemLocation>,
+    folder: bool,
     native: bool,
 }
 
@@ -140,7 +142,8 @@ impl Preview {
         }
         self.set_content(Content::Loading);
         if let Some(tx) = &self.requests {
-            let _ = tx.send(Request { id: self.request_id, item, native: self.native });
+            let at = crate::archive::item_location(&item.path);
+            let _ = tx.send(Request { id: self.request_id, at, folder: item.is_folder(), native: self.native });
         }
         true
     }
@@ -162,7 +165,7 @@ impl Preview {
                 while let Ok(newer) = req_rx.try_recv() {
                     request = newer;
                 }
-                let loaded = load::load(&request.item, request.native);
+                let loaded = load::load(request.at.as_ref(), request.folder, request.native);
                 if res_tx.send((request.id, loaded)).is_err() {
                     return;
                 }

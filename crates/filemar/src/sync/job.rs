@@ -9,7 +9,7 @@ use filemar_fs::time::Timestamp;
 use filemar_fs::transfer::{OpError, OpOutcome, Phase, Progress};
 use filemar_i18n::t;
 use std::io::Read as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -100,8 +100,8 @@ pub(crate) fn run(
     control: &Control,
     progress: &Progress,
 ) -> (JobResult, SyncRun) {
-    let (_, target) = pair.route();
-    let target = PathBuf::from(target);
+    // The error belongs to the pair; of its sides only the local folder is a path (the other one may be a server).
+    let anchor = pair.local.as_ref().map(|p| p.to_path_buf()).unwrap_or_default();
     let mut outcome = OpOutcome::default();
     let result = run_process(program, pair, flavor, control, progress);
     let message = match &result {
@@ -109,7 +109,7 @@ pub(crate) fn run(
         Err(e) => e.clone(),
     };
     if !message.is_empty() && !control.is_cancelled() {
-        outcome.errors.push(OpError { path: target, message: message.clone() });
+        outcome.errors.push(OpError { path: anchor, message: message.clone() });
     }
     let ok = result.is_ok();
     let at = Some(Timestamp::now());

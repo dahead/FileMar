@@ -31,7 +31,7 @@ pub(crate) enum ListEvent {
     /// The shown server folder needs a login the user gives (a password, a host key to accept).
     NeedsLogin(Place),
     /// The local copy of an opened server file was saved with changes: offer to upload it.
-    RemoteEdited { local: PathBuf, remote: PathBuf },
+    RemoteEdited(crate::remote_files::RemoteCopy),
     /// A search should show its results in a new tab of this folder (setting "Search results in a new tab").
     SearchInNewTab { scope: Scope, recursive: bool, query: String },
     /// Copy or move these files into `target` (the first-person view's inventory dropped); `read_only`: some come

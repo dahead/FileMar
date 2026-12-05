@@ -84,15 +84,46 @@ impl Scheme {
         })
     }
 
-    /// The protocol filemar speaks for this scheme; `None` for the schemes the system connects.
-    pub fn protocol(self) -> Option<Protocol> {
+    /// Every scheme, in the order a list of them shows.
+    pub const ALL: [Scheme; 6] = [Scheme::Smb, Scheme::Dav, Scheme::Davs, Scheme::Sftp, Scheme::Ftp, Scheme::Ftps];
+
+    /// Who connects this scheme's servers: filemar itself (with the protocol it speaks) or the system.
+    pub fn connector(self) -> Connector {
         match self {
-            Scheme::Sftp => Some(Protocol::Sftp),
-            Scheme::Ftp => Some(Protocol::Ftp),
-            Scheme::Ftps => Some(Protocol::Ftps),
-            Scheme::Smb | Scheme::Dav | Scheme::Davs => None,
+            Scheme::Sftp => Connector::Filemar(Protocol::Sftp),
+            Scheme::Ftp => Connector::Filemar(Protocol::Ftp),
+            Scheme::Ftps => Connector::Filemar(Protocol::Ftps),
+            Scheme::Smb | Scheme::Dav | Scheme::Davs => Connector::System,
         }
     }
+
+    /// The protocol filemar speaks for this scheme; `None` for the schemes the system connects.
+    pub fn protocol(self) -> Option<Protocol> {
+        match self.connector() {
+            Connector::Filemar(protocol) => Some(protocol),
+            Connector::System => None,
+        }
+    }
+
+    /// The protocol's name as the user reads it (`SMB`, `WebDAV`): the same for both WebDAV schemes.
+    pub fn protocol_name(self) -> &'static str {
+        match self {
+            Scheme::Smb => "SMB",
+            Scheme::Dav | Scheme::Davs => "WebDAV",
+            Scheme::Sftp => "SFTP",
+            Scheme::Ftp => "FTP",
+            Scheme::Ftps => "FTPS",
+        }
+    }
+}
+
+/// Who connects a server of a [`Scheme`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Connector {
+    /// filemar's own connection, in this protocol.
+    Filemar(Protocol),
+    /// The system (SMB, WebDAV): the share becomes a folder on this computer.
+    System,
 }
 
 impl From<Protocol> for Scheme {

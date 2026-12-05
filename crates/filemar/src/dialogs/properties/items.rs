@@ -1,12 +1,12 @@
 //! The items of a properties dialog and what the first worker read about them all.
 
 use filemar_fs::listing::ItemMeta;
+use filemar_fs::path::ItemLocation;
 use filemar_fs::usage::FolderSize;
 use filemar_platform::DiskSpace;
-use std::path::{Path, PathBuf};
 
 pub(super) struct Items {
-    paths: Vec<PathBuf>,
+    items: Vec<ItemLocation>,
     /// The items are drives (This PC, the navigation pane's drives): capacity and free space instead of a count.
     volumes: bool,
     metas: Option<Vec<Option<ItemMeta>>>,
@@ -16,9 +16,9 @@ pub(super) struct Items {
 }
 
 impl Items {
-    /// `paths` (at least one); `volumes`: they are drives.
-    pub(super) fn new(paths: Vec<PathBuf>, volumes: bool) -> Self {
-        Items { paths, volumes, metas: None, total: None, total_space: None }
+    /// `items` (at least one); `volumes`: they are drives.
+    pub(super) fn new(items: Vec<ItemLocation>, volumes: bool) -> Self {
+        Items { items, volumes, metas: None, total: None, total_space: None }
     }
 
     /// Every item's metadata (`None`: the item does not exist).
@@ -36,16 +36,16 @@ impl Items {
         self.total_space = Some(space);
     }
 
-    pub(super) fn paths(&self) -> &[PathBuf] {
-        &self.paths
+    pub(super) fn all(&self) -> &[ItemLocation] {
+        &self.items
     }
 
-    pub(super) fn path(&self, index: usize) -> &Path {
-        &self.paths[index]
+    pub(super) fn item(&self, index: usize) -> &ItemLocation {
+        &self.items[index]
     }
 
     pub(super) fn len(&self) -> usize {
-        self.paths.len()
+        self.items.len()
     }
 
     pub(super) fn volumes(&self) -> bool {
@@ -54,7 +54,7 @@ impl Items {
 
     /// Several items: the summary and one page per item.
     pub(super) fn paged(&self) -> bool {
-        self.paths.len() > 1
+        self.items.len() > 1
     }
 
     pub(super) fn metas(&self) -> Option<&[Option<ItemMeta>]> {

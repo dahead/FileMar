@@ -40,8 +40,8 @@ impl WorkerLink {
     /// Tells the window (through the list) about saved changes of opened server files.
     pub(in crate::list) fn remote_edit_notify(&self) -> crate::remote_files::Notify {
         let (tx, wake) = (std::sync::Mutex::new(self.async_tx.clone()), self.wake.clone());
-        Arc::new(move |local, remote| {
-            let sent = tx.lock().unwrap_or_else(|e| e.into_inner()).send(Async::RemoteEdited(local, remote)).is_ok();
+        Arc::new(move |copy| {
+            let sent = tx.lock().unwrap_or_else(|e| e.into_inner()).send(Async::RemoteEdited(copy)).is_ok();
             if sent {
                 wake();
             }

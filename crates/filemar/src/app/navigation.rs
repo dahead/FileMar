@@ -65,9 +65,9 @@ impl NavPane {
                 }
             }
             // On a worker, then the monitor checks again; an error goes to the status bar.
-            SideAction::Reconnect(path, source) => NetworkMonitor::get(wcx.cx).reconnect(path.into_path_buf(), source),
+            SideAction::Reconnect(path, source) => NetworkMonitor::get(wcx.cx).reconnect(path, source),
             SideAction::Disconnect(Place::Remote(at)) => filemar_remote::hub().disconnect(&at.server),
-            SideAction::Disconnect(Place::Folder(path)) => NetworkMonitor::get(wcx.cx).disconnect(path.into_path_buf()),
+            SideAction::Disconnect(Place::Folder(path)) => NetworkMonitor::get(wcx.cx).disconnect(path),
             SideAction::Disconnect(_) => {}
             SideAction::HideCloud(id) => settings(wcx.cx, &|s| s.tools.cloud.set_account_hidden(&id, true)),
             SideAction::RefreshCloud => NetworkMonitor::get(wcx.cx).refresh_cloud(),

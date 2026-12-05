@@ -11,7 +11,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::dropdown::{DropdownSlot, choice_entries, dropdown};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_fs::path::{DriveLetter, Place};
-use filemar_fs::server::{ServerAddress, UserName};
+use filemar_fs::server::{AddressError, Connector, Scheme, ServerAddress, UserName};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_platform::ConnectRequest;
@@ -47,6 +47,27 @@ pub(crate) struct ConnectServer {
     error: Option<String>,
     /// An SSH server's unknown host key (algorithm, fingerprint): connecting again accepts it.
     host_key: Option<(String, String)>,
+}
+
+/// Why the address entered cannot be connected here.
+#[derive(Clone, Copy, Debug)]
+enum AddressProblem {
+    Invalid(AddressError),
+    /// A scheme the system connects, but not this one.
+    NotHere(Scheme),
+}
+
+impl AddressProblem {
+    /// The problem as the dialog says it.
+    fn text(self) -> String {
+        match self {
+            AddressProblem::Invalid(e) => e.to_string(),
+            AddressProblem::NotHere(scheme) => {
+                let schemes = filemar_platform::current().network().server_schemes();
+                filemar_i18n::tf!("connect.scheme_not_here", scheme.name(), supported(schemes.iter().copied()))
+            }
+        }
+    }
 }
 
 impl EventEmitter<ConnectEvent> for ConnectServer {}
@@ -106,15 +127,17 @@ impl ConnectServer {
         }
     }
 
-    /// The parsed address, or why it cannot be connected here (a message).
-    fn parsed(&self, cx: &App) -> Result<ServerAddress, String> {
-        let address = ServerAddress::parse(self.address.read(cx).text()).map_err(|e| e.to_string())?;
+    /// The parsed address, or why it cannot be connected here.
+    fn parsed(&self, cx: &App) -> Result<ServerAddress, AddressProblem> {
+        let address = ServerAddress::parse(self.address.read(cx).text()).map_err(AddressProblem::Invalid)?;
         let scheme = address.server.scheme;
-        let schemes = filemar_platform::current().network().server_schemes();
-        if scheme.protocol().is_none() && !schemes.contains(&scheme) {
-            return Err(filemar_i18n::tf!("connect.scheme_not_here", scheme.name(), supported(schemes)));
+        match scheme.connector() {
+            Connector::Filemar(_) => Ok(address),
+            Connector::System if filemar_platform::current().network().server_schemes().contains(&scheme) => {
+                Ok(address)
+            }
+            Connector::System => Err(AddressProblem::NotHere(scheme)),
         }
-        Ok(address)
     }
 
     fn connect(&mut self, cx: &mut Context<Self>) {
@@ -221,17 +244,9 @@ impl ConnectServer {
 }
 
 /// "SMB, WebDAV" as the user reads it.
-fn supported(schemes: &[filemar_fs::server::Scheme]) -> String {
-    use filemar_fs::server::Scheme;
+fn supported(schemes: impl IntoIterator<Item = Scheme>) -> String {
     let mut names: Vec<&str> = Vec::new();
-    for s in schemes {
-        let name = match s {
-            Scheme::Smb => "SMB",
-            Scheme::Dav | Scheme::Davs => "WebDAV",
-            Scheme::Sftp => "SFTP",
-            Scheme::Ftp => "FTP",
-            Scheme::Ftps => "FTPS",
-        };
+    for name in schemes.into_iter().map(Scheme::protocol_name) {
         if !names.contains(&name) {
             names.push(name);
         }
@@ -254,12 +269,9 @@ impl Render for ConnectServer {
         };
         let cancel = widgets::button("connect_cancel", t("common.cancel"), p)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(ConnectEvent::Cancel)));
-        let mut schemes = filemar_platform::current().network().server_schemes().to_vec();
-        {
-            use filemar_fs::server::Scheme;
-            schemes.extend([Scheme::Sftp, Scheme::Ftp, Scheme::Ftps]);
-        }
-        let schemes = supported(&schemes);
+        // The system's schemes, and those filemar connects itself.
+        let own = Scheme::ALL.into_iter().filter(|s| matches!(s.connector(), Connector::Filemar(_)));
+        let schemes = supported(filemar_platform::current().network().server_schemes().iter().copied().chain(own));
         let empty = self.address.read(cx).text().trim().is_empty();
         let (status, color) = match (&self.error, parsed) {
             (_, _) if self.host_key.is_some() => {
@@ -268,7 +280,7 @@ impl Render for ConnectServer {
             }
             (Some(e), _) => (e.clone(), Tone::Error.color(p)),
             (None, Err(_)) if empty => (filemar_i18n::tf!("connect.protocols", schemes), p.text_secondary),
-            (None, Err(why)) => (why, p.text_secondary),
+            (None, Err(why)) => (why.text(), p.text_secondary),
             (None, Ok(_)) => (filemar_i18n::tf!("connect.protocols", schemes), p.text_secondary),
         };
         let remember = widgets::checkbox("connect_remember", self.remember, t("connect.remember"), p).on_click(

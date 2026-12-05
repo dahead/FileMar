@@ -23,11 +23,11 @@ pub(crate) fn show_notice(text: String, error: bool, cx: &mut App) -> bool {
     handle.update(cx, |root, _, cx| root.show_message(text, error, cx)).is_ok()
 }
 
-/// Asks in the window used last whether to upload the saved changes of `local` (a copy of `remote`) that no list
+/// Asks in the window used last whether to upload the saved changes of a server file's local copy that no list
 /// took ([`crate::remote_files`]).
-pub(crate) fn ask_upload(local: std::path::PathBuf, remote: std::path::PathBuf, cx: &mut App) {
+pub(crate) fn ask_upload(copy: crate::remote_files::RemoteCopy, cx: &mut App) {
     if let Some(handle) = Windows::get(cx).last_used().and_then(root) {
-        let _ = handle.update(cx, |root, window, cx| crate::app::ask_upload(root, local, remote, window, cx));
+        let _ = handle.update(cx, |root, window, cx| crate::app::ask_upload(root, copy, window, cx));
     }
 }
 

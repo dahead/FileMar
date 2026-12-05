@@ -10,7 +10,7 @@ mod port;
 mod ssh_config;
 mod vfs;
 
-pub use crate::path::{HostName, Protocol, RemotePath, Scheme, Server, ServerPath, ServerScheme, UserName};
+pub use crate::path::{Connector, HostName, Protocol, RemotePath, Scheme, Server, ServerPath, ServerScheme, UserName};
 pub use address::{AddressError, ServerAddress};
 pub use items::{NewItem, create, rename};
 pub use network_source::NetworkSource;

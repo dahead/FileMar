@@ -102,9 +102,9 @@ impl Root {
                 self.with_part(item_actions::at, window, cx, |i, wcx| i.connect_server(server, wcx));
             }
             ListEvent::NeedsLogin(_) => {}
-            ListEvent::RemoteEdited { local, remote } => {
-                let (local, remote) = (local.clone(), remote.clone());
-                self.with_part(file_ops::at, window, cx, |_, wcx| super::remote_edit::ask(local, remote, wcx));
+            ListEvent::RemoteEdited(copy) => {
+                let copy = copy.clone();
+                self.with_part(file_ops::at, window, cx, |_, wcx| super::remote_edit::ask(copy, wcx));
             }
             // Taken above.
             ListEvent::AltUsed => {}

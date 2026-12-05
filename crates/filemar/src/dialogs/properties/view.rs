@@ -26,10 +26,7 @@ impl Render for Properties {
         let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
         let items = self.items();
         let title = match self.page() {
-            Some(page) => {
-                let path = items.path(page.index());
-                filemar_ui_base::format::path_title(path).into_owned()
-            }
+            Some(page) => items.item(page.index()).name().into_owned(),
             None => filemar_i18n::tf!("common.x_items", items.len()),
         };
         let mut body = div().flex().flex_col().gap(px(m::PROPERTIES_GAP));

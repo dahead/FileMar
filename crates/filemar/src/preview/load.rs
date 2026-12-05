@@ -3,7 +3,7 @@
 //! thread needs is prepared here: styled lines ([`TextDoc`]) and images in GPUI's BGRA format.
 
 use super::loaded::{Loaded, Syntax, build};
-use filemar_fs::path::{Item, LocalPath};
+use filemar_fs::path::{ItemLocation, LocalPath};
 use filemar_platform::Image;
 use filemar_ui_base::theme::metrics as m;
 use gpui::RenderImage;
@@ -83,35 +83,31 @@ fn syntax_of(ext: &str) -> Syntax {
     }
 }
 
-/// Loads the preview of `item` (blocking). `native`: a type with a system preview handler is left to it (after
-/// images and known text types).
-pub(super) fn load(item: &Item, native: bool) -> Loaded {
-    let path = item.path.as_path();
-    if crate::archive::kind_of(path).is_remote() {
-        // A server's file through a local copy (kept while the file stays the same); its folders are not read.
-        if item.is_folder() {
-            return Loaded::Message(filemar_i18n::t("preview.server_folder").into());
+/// Loads the preview of the item at `at` (`None`: a virtual place), a folder or a file (blocking). `native`: a type
+/// with a system preview handler is left to it (after images and known text types).
+pub(super) fn load(at: Option<&ItemLocation>, folder: bool, native: bool) -> Loaded {
+    match (at, folder) {
+        (Some(ItemLocation::Local(path)), true) => super::formats::folder(path),
+        (Some(ItemLocation::Local(path)), false) => load_file(path, native),
+        // A server's folders are not read.
+        (Some(ItemLocation::Remote(_)), true) => Loaded::Message(filemar_i18n::t("preview.server_folder").into()),
+        // A server's file through a local copy (kept while the file stays the same).
+        (Some(ItemLocation::Remote(remote)), false) => {
+            match crate::remote_files::preview_copy(remote, crate::remote_files::PREVIEW_MAX) {
+                Ok(Some(copy)) => load_file(&copy, native),
+                Ok(None) => Loaded::Message(filemar_i18n::t("preview.server_file_too_large").into()),
+                Err(e) => Loaded::Message(filemar_i18n::tf!("common.cannot_read_file", e)),
+            }
         }
-        return match crate::remote_files::preview_copy(path, crate::remote_files::PREVIEW_MAX) {
-            Ok(Some(copy)) => load_file(&copy, native),
-            Ok(None) => Loaded::Message(filemar_i18n::t("preview.server_file_too_large").into()),
-            Err(e) => Loaded::Message(filemar_i18n::tf!("common.cannot_read_file", e)),
-        };
-    }
-    if item.is_folder() {
-        return match crate::archive::local_path(path) {
-            Some(folder) => super::formats::folder(&folder),
-            // Inside an archive: no folder the system can read.
-            None => Loaded::Message(filemar_i18n::tf!(
-                "preview.cannot_read_folder",
-                std::io::Error::from(std::io::ErrorKind::NotFound)
-            )),
-        };
-    }
-    match crate::archive::local_path(path) {
-        Some(path) => load_file(&path, native),
+        // Inside an archive: no folder the system can read.
+        (Some(ItemLocation::InArchive(_)) | None, true) => Loaded::Message(filemar_i18n::tf!(
+            "preview.cannot_read_folder",
+            std::io::Error::from(std::io::ErrorKind::NotFound)
+        )),
         // Inside an archive: no file the system can read.
-        None => Loaded::Message(filemar_i18n::t("preview.archive_item").into()),
+        (Some(ItemLocation::InArchive(_)) | None, false) => {
+            Loaded::Message(filemar_i18n::t("preview.archive_item").into())
+        }
     }
 }
 

@@ -322,11 +322,11 @@ impl MenuBuilder<'_> {
         let (path, source) = (loc.path.clone(), loc.network.clone());
         let entry = match source {
             Some(source) if disconnected => MenuEntry::item(t("common.reconnect"), move |_, cx| {
-                NetworkMonitor::get(cx).reconnect(path.to_path_buf(), source.clone());
+                NetworkMonitor::get(cx).reconnect(path.clone(), source.clone());
             }),
             _ if disconnected => return,
             _ => MenuEntry::item(t("common.disconnect"), move |_, cx| {
-                NetworkMonitor::get(cx).disconnect(path.to_path_buf());
+                NetworkMonitor::get(cx).disconnect(path.clone());
             }),
         };
         self.push(group, entry);

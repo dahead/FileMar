@@ -55,8 +55,9 @@ impl Transfers {
             return;
         }
         let platform = filemar_platform::current();
+        let items: Vec<_> = paths.iter().filter_map(|p| crate::archive::item_location(p)).collect();
         let work = move || {
-            let paths: Vec<PathBuf> = match crate::remote_files::materialize(&paths) {
+            let paths: Vec<PathBuf> = match crate::remote_files::materialize(&items) {
                 Ok(paths) => paths.into_iter().map(PathBuf::from).collect(),
                 Err(e) => return Some(tf!("common.cannot_extract_archive", e)),
             };

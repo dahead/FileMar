@@ -3,10 +3,10 @@
 //! extracting nested archives to a cache folder so one archive level is left.
 
 use filemar_core::settings::LearnedFolders as Bound;
-use filemar_fs::archive::{self, ArchiveFormat, Existing, split_archive_path};
+use filemar_fs::archive::{self, ArchiveFormat, Existing};
 use filemar_fs::control::Control;
 use filemar_fs::path::ArchivePath;
-use filemar_fs::path::{ItemPath, LocalPath, Place, PlaceKind};
+use filemar_fs::path::{ArchiveLocation, ItemLocation, ItemPath, LocalPath, Place, PlaceKind};
 use filemar_i18n::t;
 use std::collections::{HashSet, VecDeque};
 use std::ffi::OsStr;
@@ -105,6 +105,12 @@ pub(crate) fn item_path(path: &Path) -> Option<ItemPath> {
     ItemPath::of(path, &LearnedFolders)
 }
 
+/// Where the item at `path` lies: on this computer, on a server or inside an archive; `None` for a virtual place or a
+/// text that names no item. No I/O.
+pub(crate) fn item_location(path: &Path) -> Option<ItemLocation> {
+    ItemLocation::of(path, &LearnedFolders)
+}
+
 /// The favorite an item at `path` of kind `kind` makes: a folder (or a link to one) by its place, a file by its path;
 /// `None` when `path` names neither (an item inside an archive is no favorite). No I/O.
 pub(crate) fn favorite_target(
@@ -182,24 +188,26 @@ pub(crate) fn note_folder(folder: &Path, name: &OsStr, bound: Bound) {
     }
 }
 
-/// A path through nested archives (`outer.zip/inner.zip/docs`) with every archive but the innermost extracted to a
-/// cache folder, so that only one archive level is left (`<cache>/inner.zip/docs`). Other paths are returned as
-/// they are. Blocking (extracts on first use); call it from a worker.
-pub(crate) fn resolve_nested(path: &Path) -> io::Result<PathBuf> {
-    let mut current = path.to_path_buf();
+/// A folder or item inside nested archives (`outer.zip/inner.zip/docs`) with every archive but the innermost
+/// extracted to a cache folder, so that only one archive level is left (`<cache>/inner.zip/docs`); one archive level
+/// is returned as it is. Blocking (extracts on first use); call it from a worker.
+pub(crate) fn resolve_nested(at: &ArchiveLocation) -> io::Result<ArchiveLocation> {
+    let mut current = at.clone();
     // Each round removes one archive level; the bound only guards against surprises.
     for _ in 0..32 {
-        let Some((archive, inner)) = split_archive_path(&current) else { return Ok(current) };
-        let parts: Vec<&str> = inner.parts().collect();
-        let Some(k) = parts.iter().position(|p| is_archive_name(p)) else { return Ok(current) };
+        let parts: Vec<&str> = current.inner.parts().collect();
+        let Some((k, format)) = parts.iter().enumerate().find_map(|(k, p)| Some((k, ArchiveFormat::browsable(p)?)))
+        else {
+            return Ok(current);
+        };
         let nested = ArchivePath::normalized(&parts[..=k].join("/"));
-        let cache = nested_cache(&archive, nested.as_str())?;
+        let cache = nested_cache(&current.file, nested.as_str())?;
         let file = cache.join(parts[k]);
         if !file.is_file() {
             let control = Control::new();
             let files = filemar_platform::current().files();
             let result = archive::extract(
-                &archive,
+                &current.file,
                 std::slice::from_ref(&nested),
                 &cache,
                 Existing::Replace,
@@ -210,8 +218,9 @@ pub(crate) fn resolve_nested(path: &Path) -> io::Result<PathBuf> {
                 return Err(io::Error::other(format!("{name}: {e}")));
             }
         }
-        current = file;
-        current.extend(&parts[k + 1..]);
+        // Extracted into filemar's own temporary folder.
+        let inner = ArchivePath::normalized(&parts[k + 1..].join("/"));
+        current = ArchiveLocation { file: LocalPath::from_system(file), format, inner };
     }
     Err(io::Error::other(t("archive.nested_too_deeply")))
 }

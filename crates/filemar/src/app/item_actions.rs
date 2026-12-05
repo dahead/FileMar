@@ -90,8 +90,9 @@ impl ItemActions {
         let platform = filemar_platform::current();
         if platform.capabilities().open_with_dialog {
             let notify = edit_notify(wcx.read, wcx.cx);
+            let item = crate::archive::item_location(&path);
             on_worker("open-with", wcx.cx, move || {
-                let result = crate::remote_files::open_path(&path, notify.as_ref())
+                let result = crate::remote_files::open_local(item.as_ref(), notify.as_ref())
                     .and_then(|local| platform.launcher().open_with(&local, None, None));
                 result.err().map(|e| tf!("common.cannot_open", path.display(), e))
             });
@@ -470,9 +471,10 @@ fn app_entries(
             let (path, app, root, notify) = (path.to_path_buf(), app.clone(), root.clone(), notify.clone());
             MenuEntry::item(label, move |_, cx| {
                 let (path, app, notify) = (path.clone(), app.clone(), notify.clone());
+                let item = crate::archive::item_location(&path);
                 root.update(cx, |_, cx| {
                     on_worker("open-with", cx, move || {
-                        let result = crate::remote_files::open_path(&path, notify.as_ref())
+                        let result = crate::remote_files::open_local(item.as_ref(), notify.as_ref())
                             .and_then(|local| platform.launcher().open_with(&local, Some(&app), None));
                         result.err().map(|e| tf!("common.cannot_open", path.display(), e))
                     })

@@ -25,7 +25,7 @@ impl Transfers {
         if read_only {
             if kind == OpKind::Copy {
                 // Extracted first, then copied (like a drop of ZIP items).
-                let items = paths;
+                let items: Vec<_> = paths.iter().filter_map(|p| crate::archive::item_location(p)).collect();
                 let work = move || crate::remote_files::materialize(&items).map_err(|e| e.to_string());
                 filemar_ui_base::worker::run(wcx.cx, "zip-copy", work, |root, result, cx| match result {
                     None => {}

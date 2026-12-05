@@ -15,7 +15,7 @@
 //! one more frame); both live in the GPUI global `DropHover`.
 use crate::app_state::settings_store::SettingsStore;
 use filemar_fs::listing::ItemKind;
-use filemar_fs::path::{Item, ItemPath, LocalPath, MountPoints, Place};
+use filemar_fs::path::{Item, ItemLocation, ItemPath, LocalPath, MountPoints, Place};
 use filemar_fs::transfer::TransferMode;
 use filemar_platform::dnd::{DragKeys, DropEffect};
 use filemar_ui_base::place_label::PlaceLabel as _;
@@ -89,7 +89,7 @@ impl Copies {
 
 impl Extraction {
     /// Starts the worker that extracts `items`.
-    fn start(items: Vec<PathBuf>) -> Arc<Extraction> {
+    fn start(items: Vec<ItemLocation>) -> Arc<Extraction> {
         let extraction = Arc::new(Extraction::default());
         let (copies, control) = (extraction.copies.clone(), extraction.control.clone());
         let spawned = filemar_ui_base::worker::start("zip-drag", move || {
@@ -168,7 +168,8 @@ impl FileDrag {
     /// Fills the drag with the items being dragged (call from the `on_drag` constructor, see [`start_drag`]).
     pub(crate) fn fill(&self, items: Vec<Item>, in_archive: bool, from_shelf: bool, cx: &App) -> Arc<Drag> {
         let (paths, kinds): (Vec<PathBuf>, Vec<ItemKind>) = items.into_iter().map(|i| (i.path, i.kind)).unzip();
-        let extraction = in_archive.then(|| Extraction::start(paths.clone()));
+        let extraction = in_archive
+            .then(|| Extraction::start(paths.iter().filter_map(|p| crate::archive::item_location(p)).collect()));
         let mut drag = Drag::new(paths.into(), cx);
         // Items inside an archive have no path of their own to move, link or take off the shelf.
         if in_archive {

@@ -123,7 +123,7 @@ commit makes are named in its "What" column.
 | D7e1 **done** | navigation, tabs, address bar, one `Place::label()` | A40, A42, A45, TB2, TB6 (places), TB14, NV1, NV2, NV3, TL2 |
 | D7e2 **done** | the file list and its loader | A33, L1, L2, L3, L8, L9, L19 |
 | D7e3 **done** | place table, mount points, sidebar, shelf, drag and drop | A2, A4, SB7 (places), SH2, DR3, DR4 |
-| D7e4 | process services and dialogs | SV7, SV8, SY3, DL1, DL2 (places), PV2 (places), DL13 (paths) |
+| D7e4 **done** | process services and dialogs | SV7, SV8, SY3, DL1, DL2 (places), PV2 (places), DL13 (paths) |
 | D7f | places at the view ports; **removal of the adapter and of everything D7a lists as removed** | V3, V4 (place part), V12 (`ItemAt`) |
 
 After D7f: smoke run in the headless sway (navigation, address bar, tabs restored from a reference `session.json`,

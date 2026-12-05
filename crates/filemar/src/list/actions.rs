@@ -4,7 +4,7 @@ use super::receive::Async;
 use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::path::{Item, LocalPath, PathKey, Place, PlaceKind, unique_name};
+use filemar_fs::path::{Item, ItemLocation, LocalPath, PathKey, Place, PlaceKind, unique_name};
 use filemar_fs::rename::RenameSource;
 use filemar_fs::server::NewItem;
 use filemar_i18n::tr_mark;
@@ -100,6 +100,7 @@ impl FileList {
         let (platform, send) = (filemar_platform::current(), self.link.sender());
         // Files on a server open as local copies; saving one offers to upload it again.
         let notify = self.core.place().is_some_and(Place::is_remote).then(|| self.link.remote_edit_notify());
+        let files: Vec<ItemLocation> = files.iter().filter_map(|f| crate::archive::item_location(f)).collect();
         filemar_ui_base::worker::spawn("open", move || {
             let copies = match &notify {
                 Some(notify) => files.iter().map(|f| crate::remote_files::open_path(f, Some(notify))).collect(),

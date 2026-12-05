@@ -6,6 +6,7 @@
 //! re-reads the local drives and the volumes that can be mounted, so plugged-in sticks appear in the sidebar, and
 //! the cloud folders when the sync clients' configuration changed (`Places::cloud_stamp`).
 
+use filemar_fs::path::LocalPath;
 use filemar_platform::{Interaction, Location, LocationGroup, LocationKind, NetworkSource};
 use gpui::{App, Global};
 use std::collections::{HashMap, HashSet};
@@ -98,13 +99,13 @@ impl NetworkMonitor {
 
     /// Connects the remembered drive at `path` to its `source` again on a worker (the system may ask for a
     /// password), then checks again.
-    pub(crate) fn reconnect(&self, path: PathBuf, source: NetworkSource) {
+    pub(crate) fn reconnect(&self, path: LocalPath, source: NetworkSource) {
         let op = move |network: &dyn filemar_platform::Network| network.reconnect_network(&source, Interaction::MayAsk);
         self.run_op(path, op, |name, e| filemar_i18n::tf!("network.cannot_connect", name, e));
     }
 
     /// Disconnects the drive or unmounts the mount at `path` on a worker, then checks again.
-    pub(crate) fn disconnect(&self, path: PathBuf) {
+    pub(crate) fn disconnect(&self, path: LocalPath) {
         let target = path.clone();
         self.run_op(
             path,
@@ -116,7 +117,7 @@ impl NetworkMonitor {
     /// Runs `op` on a worker; its error, worded by `failed` with the name of `path`, goes to the status bar.
     fn run_op(
         &self,
-        path: PathBuf,
+        path: LocalPath,
         op: impl FnOnce(&dyn filemar_platform::Network) -> std::io::Result<()> + Send + 'static,
         failed: fn(std::borrow::Cow<'_, str>, std::io::Error) -> String,
     ) {

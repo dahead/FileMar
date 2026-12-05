@@ -64,12 +64,14 @@ impl ItemActions {
 
     /// Tools → Disconnect (both systems): network drives, mounts and remembered servers.
     pub(super) fn disconnect(wcx: &mut WinCx<'_, '_>) {
-        use crate::dialogs::disconnect::{Disconnect, DisconnectEvent};
+        use crate::dialogs::disconnect::{Disconnect, DisconnectEvent, DisconnectTarget};
         let dialog = wcx.cx.new(Disconnect::new);
         let answer = |_: &mut ItemActions, e: &DisconnectEvent, wcx: &mut WinCx<'_, '_>| match e {
             DisconnectEvent::Close => wcx.request(WindowRequest::CloseDialog),
-            DisconnectEvent::Disconnect(path) if crate::remote_files::disconnect(path) => {}
-            DisconnectEvent::Disconnect(path) => NetworkMonitor::get(wcx.cx).disconnect(path.clone()),
+            DisconnectEvent::Disconnect(DisconnectTarget::Server(server)) => filemar_remote::hub().disconnect(server),
+            DisconnectEvent::Disconnect(DisconnectTarget::NetworkDrive(path)) => {
+                NetworkMonitor::get(wcx.cx).disconnect(path.clone())
+            }
             DisconnectEvent::Forget(address) => SettingsStore::change(wcx.cx, |s| {
                 s.tools.cloud.forget_server(address);
             }),

@@ -6,6 +6,7 @@ use super::page::Page;
 use super::rows::{dates, row, size_text, space_rows, tag_line};
 use crate::widgets::selectable::{self, Selectable};
 use filemar_fs::listing::Attr;
+use filemar_fs::path::ItemLocation;
 use filemar_fs::usage::FolderSize;
 use filemar_i18n::{t, tr_mark};
 use filemar_ui_base::format;
@@ -17,7 +18,7 @@ use gpui::{App, Div, Entity, ParentElement as _, Styled as _, div, px};
 pub(super) fn summary(dialog: &Properties, p: &Palette, cx: &App) -> Div {
     let (items, selection) = (dialog.items(), dialog.selection());
     let sel = |id: &'static str, text: String| selectable::label(selection, id, text, p, cx);
-    let location = items.path(0).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    let location = items.item(0).folder_path().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     let mut grid = div().flex().flex_col().gap(px(m::PROPERTIES_GAP));
     grid = grid.child(row(t("props.location"), sel("location", location), p));
     if items.volumes() {
@@ -37,7 +38,7 @@ pub(super) fn summary(dialog: &Properties, p: &Palette, cx: &App) -> Div {
     }
     let nfolders = counted.folders;
     // A server's folders are not walked for their totals: no size that would stay "counting" for good.
-    if nfolders > 0 && items.paths().iter().any(|p| crate::archive::kind_of(p).is_remote()) {
+    if nfolders > 0 && items.all().iter().any(ItemLocation::is_remote) {
         return grid;
     }
     let total = items.total().or((nfolders == 0).then_some((FolderSize::default(), true)));
@@ -53,7 +54,7 @@ pub(super) fn item(dialog: &Properties, index: usize, p: &Palette, cx: &App) -> 
     if let Some(name) = page.and_then(|p| p.type_name.clone()) {
         grid = grid.child(row(t("common.type"), sel("type", name), p));
     }
-    let path = items.path(index).to_string_lossy().into_owned();
+    let path = items.item(index).to_string();
     grid = grid.child(row(t("props.path"), sel("path", path), p));
     if let Some(target) = page.and_then(|p| p.link_target.as_ref()) {
         grid = grid.child(row(t("props.link_target"), sel("link_target", target.to_string_lossy().into_owned()), p));
@@ -72,7 +73,7 @@ pub(super) fn item(dialog: &Properties, index: usize, p: &Palette, cx: &App) -> 
     }
     let contents = if dir { page.and_then(|p| p.contents) } else { Some((FolderSize::default(), true)) };
     // A folder on a server is not walked for its total (see the summary).
-    if !(dir && crate::archive::kind_of(items.path(index)).is_remote()) {
+    if !(dir && items.item(index).is_remote()) {
         grid = size_rows(selection, grid, counted, contents, dir, p, cx);
     }
     grid = dates(grid, &meta, selection, p, cx);

@@ -12,10 +12,10 @@ use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::selectable::Selectable;
 use crate::widgets::{InputEvent, TextInput};
 use filemar_fs::control::Control;
+use filemar_fs::path::ItemLocation;
 use filemar_fs::usage::HashAlgorithm;
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Task, Window};
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 pub(crate) struct Properties {
@@ -50,22 +50,22 @@ impl Drop for Properties {
 }
 
 impl Properties {
-    /// Properties of `paths` (at least one); `volumes`: they are drives.
+    /// Properties of `items` (at least one); `volumes`: they are drives.
     pub(crate) fn new(
-        paths: Vec<PathBuf>,
+        items: Vec<ItemLocation>,
         volumes: bool,
         hash_algorithm: HashAlgorithm,
         cx: &mut Context<Self>,
     ) -> Self {
         let (tx, task) = pump(cx, Self::apply);
         let control = Control::new();
-        let (worker_tx, worker_paths, worker_control) = (tx.clone(), paths.clone(), control.clone());
+        let (worker_tx, worker_items, worker_control) = (tx.clone(), items.clone(), control.clone());
         filemar_ui_base::worker::spawn("properties", move || {
-            read_all(worker_paths, volumes, worker_control, worker_tx)
+            read_all(worker_items, volumes, worker_control, worker_tx)
         });
-        let single = paths.len() == 1;
+        let single = items.len() == 1;
         let mut this = Properties {
-            items: Items::new(paths, volumes),
+            items: Items::new(items, volumes),
             page: None,
             generation: 0,
             control,
@@ -133,10 +133,10 @@ impl Properties {
         self.selection = cx.new(Selectable::new);
         self.page = index.map(|index| {
             let control = Control::new();
-            let (tx, path, worker_control) = (self.tx.clone(), self.items.path(index).to_owned(), control.clone());
+            let (tx, item, worker_control) = (self.tx.clone(), self.items.item(index).clone(), control.clone());
             let (generation, volume) = (self.generation, self.items.volumes());
             filemar_ui_base::worker::spawn("properties-item", move || {
-                read_page(&path, volume, generation, &worker_control, &tx)
+                read_page(&item, volume, generation, &worker_control, &tx)
             });
             Page::new(index, control)
         });
@@ -159,15 +159,15 @@ impl Properties {
     /// True when the shown page is a file on this computer (the hash section is shown).
     pub(super) fn page_is_file(&self) -> bool {
         let Some(page) = &self.page else { return false };
-        !crate::archive::kind_of(self.items.path(page.index())).is_remote()
+        self.items.item(page.index()).local().is_some()
             && self.items.meta(page.index()).is_some_and(|m| !m.kind.is_folder())
     }
 
     pub(super) fn start_hash(&mut self, cx: &mut Context<Self>) {
         let Some(page) = &mut self.page else { return };
+        let Some(path) = self.items.item(page.index()).local().cloned() else { return };
         let (run, control) = page.start_hash();
-        let (tx, path, algorithm, generation) =
-            (self.tx.clone(), self.items.path(page.index()).to_owned(), self.hash_algorithm, self.generation);
+        let (tx, algorithm, generation) = (self.tx.clone(), self.hash_algorithm, self.generation);
         filemar_ui_base::worker::spawn("file-hash", move || {
             let mut last = Instant::now();
             let send = |msg| {
@@ -245,13 +245,16 @@ impl Properties {
     /// Sets the shown item's bits to `mode` on a worker; the answer comes as [`PageMsg::Mode`].
     fn send_mode(&self, mode: u32) {
         let Some(page) = &self.page else { return };
-        let (platform, tx, path, generation) =
-            (filemar_platform::current(), self.tx.clone(), self.items.path(page.index()).to_owned(), self.generation);
+        let (platform, tx, item, generation) =
+            (filemar_platform::current(), self.tx.clone(), self.items.item(page.index()).clone(), self.generation);
         filemar_ui_base::worker::spawn("chmod", move || {
-            let result = match filemar_fs::server::RemotePath::parse(&path) {
-                Some(remote) => remote_fs(&remote).and_then(|fs| fs.set_mode(&remote.path, mode)),
-                None => crate::archive::require_local(&path)
-                    .and_then(|local| platform.items().set_permissions(&local, mode)),
+            let result = match &item {
+                ItemLocation::Remote(remote) => remote_fs(remote).and_then(|fs| fs.set_mode(&remote.path, mode)),
+                ItemLocation::Local(local) => platform.items().set_permissions(local, mode),
+                ItemLocation::InArchive(_) => Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    filemar_i18n::t("common.not_on_this_computer"),
+                )),
             };
             let result = result.map(|()| mode).map_err(|e| filemar_i18n::tf!("props.cannot_change_permissions", e));
             let _ = tx.unbounded_send(Msg::Page(generation, PageMsg::Mode(result)));

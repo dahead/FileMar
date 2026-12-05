@@ -3,19 +3,18 @@
 use super::msg::{Msg, PageMsg};
 use filemar_fs::control::Control;
 use filemar_fs::listing::{Ext, FileType, ItemMeta};
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::{ItemLocation, LocalPath};
 use filemar_fs::usage::{self, FolderSize};
 use futures::channel::mpsc::UnboundedSender;
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
 
-/// Metadata of one item on this computer or a server (`None`: it does not exist, or it lies inside an archive or is
-/// a virtual place).
-fn stat(path: &Path) -> Option<ItemMeta> {
-    if let Some(remote) = filemar_fs::server::RemotePath::parse(path) {
-        return remote_fs(&remote).and_then(|fs| fs.stat(&remote.path)).ok().map(|m| m.meta);
+/// Metadata of one item on this computer or a server (`None`: it does not exist, or it lies inside an archive).
+fn stat(item: &ItemLocation) -> Option<ItemMeta> {
+    match item {
+        ItemLocation::Local(path) => stat_local(path),
+        ItemLocation::Remote(remote) => remote_fs(remote).and_then(|fs| fs.stat(&remote.path)).ok().map(|m| m.meta),
+        ItemLocation::InArchive(_) => None,
     }
-    stat_local(&crate::archive::local_path(path)?)
 }
 
 /// Metadata of one item on this computer (`None`: it does not exist). A drive root (`/`, `C:\`) has no parent
@@ -31,38 +30,38 @@ fn stat_local(path: &LocalPath) -> Option<ItemMeta> {
 
 /// The first worker: metadata of every item; with several items the totals of the folders among them (of drives:
 /// their capacity and free space).
-pub(super) fn read_all(paths: Vec<PathBuf>, volumes: bool, control: Control, tx: UnboundedSender<Msg>) {
+pub(super) fn read_all(items: Vec<ItemLocation>, volumes: bool, control: Control, tx: UnboundedSender<Msg>) {
     let platform = filemar_platform::current();
     // One round trip per item on a server: a closed dialog stops it.
-    let mut metas: Vec<Option<ItemMeta>> = Vec::with_capacity(paths.len());
-    for path in &paths {
+    let mut metas: Vec<Option<ItemMeta>> = Vec::with_capacity(items.len());
+    for item in &items {
         if control.is_cancelled() {
             return;
         }
-        metas.push(stat(path));
+        metas.push(stat(item));
     }
-    if paths.iter().any(|p| crate::archive::kind_of(p).is_remote()) {
+    if items.iter().any(ItemLocation::is_remote) {
         // A server's folders are not walked for their totals (one listing per folder over the network).
         let _ = tx.unbounded_send(Msg::Meta(metas));
         return;
     }
     if volumes {
         let _ = tx.unbounded_send(Msg::Meta(metas));
-        if paths.len() > 1 {
-            let drives = paths.iter().filter_map(|p| crate::archive::local_path(p));
-            let total = drives.filter_map(|p| platform.places().disk_space(&p)).sum();
+        if items.len() > 1 {
+            let drives = items.iter().filter_map(ItemLocation::local);
+            let total = drives.filter_map(|p| platform.places().disk_space(p)).sum();
             let _ = tx.unbounded_send(Msg::TotalSpace(total));
         }
         return;
     }
-    let dirs: Vec<LocalPath> = paths
+    let dirs: Vec<LocalPath> = items
         .iter()
         .zip(&metas)
         .filter(|(_, m)| m.is_some_and(|m| m.kind.is_folder()))
-        .filter_map(|(p, _)| crate::archive::local_path(p))
+        .filter_map(|(item, _)| item.local().cloned())
         .collect();
     let _ = tx.unbounded_send(Msg::Meta(metas));
-    if paths.len() == 1 || dirs.is_empty() {
+    if items.len() == 1 || dirs.is_empty() {
         return;
     }
     let reader = platform.dir_reader();
@@ -79,36 +78,43 @@ pub(super) fn read_all(paths: Vec<PathBuf>, volumes: bool, control: Control, tx:
 }
 
 /// The worker of one page: type name, link target, details, then the folder's contents.
-pub(super) fn read_page(path: &Path, volume: bool, generation: u64, control: &Control, tx: &UnboundedSender<Msg>) {
+pub(super) fn read_page(
+    item: &ItemLocation,
+    volume: bool,
+    generation: u64,
+    control: &Control,
+    tx: &UnboundedSender<Msg>,
+) {
     let platform = filemar_platform::current();
     let send = |msg| {
         let _ = tx.unbounded_send(Msg::Page(generation, msg));
     };
-    if let Some(remote) = filemar_fs::server::RemotePath::parse(path) {
-        return read_remote_page(&remote, send);
-    }
-    // An item inside an archive has nothing the system can read.
-    let Some(path) = crate::archive::local_path(path) else { return };
-    let Some(meta) = stat_local(&path) else { return };
+    let path = match item {
+        ItemLocation::Local(path) => path,
+        ItemLocation::Remote(remote) => return read_remote_page(remote, send),
+        // An item inside an archive has nothing the system can read.
+        ItemLocation::InArchive(_) => return,
+    };
+    let Some(meta) = stat_local(path) else { return };
     let is_dir = meta.kind.is_folder();
-    if let Some(name) = platform.icons().type_name(&FileType::of_path(meta.kind, &path)) {
+    if let Some(name) = platform.icons().type_name(&FileType::of_path(meta.kind, path)) {
         send(PageMsg::TypeName(name));
     }
     if meta.kind.is_link()
-        && let Ok(target) = std::fs::read_link(&path)
+        && let Ok(target) = std::fs::read_link(path)
     {
         send(PageMsg::LinkTarget(target));
     }
     if control.is_cancelled() {
         return;
     }
-    send(PageMsg::Details(platform.items().file_details(&path)));
-    if let Ok(Some(value)) = platform.tags().read(&path) {
+    send(PageMsg::Details(platform.items().file_details(path)));
+    if let Ok(Some(value)) = platform.tags().read(path) {
         send(PageMsg::Tags(value));
     }
     if volume {
         // A drive is not counted file by file: its capacity and free space say how full it is.
-        if let Some(space) = platform.places().disk_space(&path) {
+        if let Some(space) = platform.places().disk_space(path) {
             send(PageMsg::Space(space));
         }
         return;
@@ -117,7 +123,7 @@ pub(super) fn read_page(path: &Path, volume: bool, generation: u64, control: &Co
         return;
     }
     let reader = platform.dir_reader();
-    let result = usage::folder_sizes(&path, reader.as_ref(), control, &mut |s| {
+    let result = usage::folder_sizes(path, reader.as_ref(), control, &mut |s| {
         send(PageMsg::Contents(s, false));
     });
     if let Ok(size) = result {

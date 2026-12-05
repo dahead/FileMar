@@ -41,7 +41,7 @@ pub(super) enum Async {
     /// Tags read for items.
     Tags(super::annotations::TagRead),
     /// The local copy (first) of an opened server file (second) was saved with changes.
-    RemoteEdited(PathBuf, PathBuf),
+    RemoteEdited(crate::remote_files::RemoteCopy),
 }
 
 impl Async {
@@ -99,7 +99,7 @@ impl FileList {
                     cx.emit(ListEvent::Undo(UndoEntry::Rename { folder, pairs: vec![(old, new)] }));
                 }
             }
-            Async::RemoteEdited(local, remote) => cx.emit(ListEvent::RemoteEdited { local, remote }),
+            Async::RemoteEdited(copy) => cx.emit(ListEvent::RemoteEdited(copy)),
             Async::Created(path) => {
                 // The undo entry names the item that was made; select and rename it only while its folder is shown.
                 if path.parent() == Some(self.core.folder()) {

@@ -94,9 +94,7 @@ impl Loader {
             };
             // An archive whose file cannot be found is not read (its folder "does not exist").
             let zip = match &place {
-                Place::Archive(_) => crate::archive::resolve_nested(&place.to_path())
-                    .ok()
-                    .and_then(|real| filemar_fs::archive::split_archive_path(&real)),
+                Place::Archive(at) => crate::archive::resolve_nested(at).ok().filter(|real| real.file.is_file()),
                 _ => None,
             };
             let local = place.local_folder();
@@ -123,8 +121,8 @@ impl Loader {
                 }
             };
             let result = match &place {
-                _ if let Some((archive, inner)) = &zip => {
-                    read_zip(archive, inner, sorted, &tx, &stop);
+                _ if let Some(real) = &zip => {
+                    read_zip(&real.file, &real.inner, sorted, &tx, &stop);
                     return wake();
                 }
                 Place::Trash => {

@@ -4,33 +4,31 @@
 //! removed at exit; a copy keeps the file's name, so applications see the right type. Items inside archives are
 //! extracted there the same way when they leave the archive (open, copy: [`materialize`]).
 
-use filemar_fs::archive::{Existing, split_archive_path};
+use filemar_fs::archive::Existing;
 use filemar_fs::control::Control;
-use filemar_fs::path::ArchivePath;
-use filemar_fs::path::{ItemPath, LocalPath, Place};
+use filemar_fs::path::{ArchivePath, ItemLocation, ItemPath, LocalPath, Place};
 use filemar_fs::server::{RemoteHub as _, RemotePath};
 use filemar_fs::transfer::{self, FixedDecision, OpContext, OpKind, OpRequest, Progress, Resolution};
 use filemar_i18n::t;
 use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex, Once, OnceLock};
 
 /// Largest file the preview downloads.
 pub(crate) const PREVIEW_MAX: u64 = 32 * 1024 * 1024;
 
-/// The cached preview copy of the server file `path` (downloaded when missing or changed); `Ok(None)` when the
+/// The cached preview copy of the server file `remote` (downloaded when missing or changed); `Ok(None)` when the
 /// file is larger than `max`. Blocking: workers only.
-pub(crate) fn preview_copy(path: &Path, max: u64) -> io::Result<Option<LocalPath>> {
-    let remote = RemotePath::parse(path).ok_or_else(filemar_fs::server::bad_address)?;
+pub(crate) fn preview_copy(remote: &RemotePath, max: u64) -> io::Result<Option<LocalPath>> {
     let fs = filemar_remote::hub().connect(&remote.server)?;
     let meta = fs.stat(&remote.path)?.meta;
     if meta.size > max {
         return Ok(None);
     }
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    path.hash(&mut h);
+    remote.hash(&mut h);
     (meta.size, meta.modified).hash(&mut h);
     // In filemar's own temporary folder.
     let folder = filemar_platform::temp::dir()?.join("remote-preview").join(format!("{:016x}", h.finish()));
@@ -38,18 +36,19 @@ pub(crate) fn preview_copy(path: &Path, max: u64) -> io::Result<Option<LocalPath
     if copy.is_file() {
         return Ok(Some(copy));
     }
-    download(vec![remote], &folder)?;
+    download(vec![remote.clone()], &folder)?;
     Ok(Some(copy))
 }
 
-/// Fresh copies of the server files `paths` in a new temporary folder, in the order given. Blocking.
-pub(crate) fn open_copies(paths: &[PathBuf]) -> io::Result<Vec<LocalPath>> {
-    let remote = |p: &PathBuf| RemotePath::parse(p).ok_or_else(filemar_fs::server::bad_address);
-    let sources = paths.iter().map(remote).collect::<io::Result<_>>()?;
+/// Fresh copies of the server files `remotes` in a new temporary folder, in the order given (a server's root, no
+/// file, has none). Blocking.
+fn open_copies(remotes: Vec<RemotePath>) -> io::Result<Vec<RemoteCopy>> {
     // In filemar's own temporary folder.
     let folder = LocalPath::from_system(filemar_platform::temp::subfolder("remote")?);
-    download(sources, &folder)?;
-    Ok(paths.iter().filter_map(|p| p.file_name()).map(|n| folder.join(n)).collect())
+    download(remotes.clone(), &folder)?;
+    let copy =
+        |remote: RemotePath| (!remote.is_root()).then(|| RemoteCopy { local: folder.join(remote.name()), remote });
+    Ok(remotes.into_iter().filter_map(copy).collect())
 }
 
 /// Downloads the server items `sources` into `folder` (created) with the transfer engine; a file already there is
@@ -73,16 +72,23 @@ fn download(sources: Vec<RemotePath>, folder: &LocalPath) -> io::Result<()> {
     }
 }
 
-/// Hears that the local copy (first path) of a server file (second path) was saved with changes. Called on the
-/// watch thread.
+/// A local copy of a server file: the file on this computer that applications open, and the file on the server it
+/// was downloaded from (where saved changes are uploaded to).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct RemoteCopy {
+    pub(crate) local: LocalPath,
+    pub(crate) remote: RemotePath,
+}
+
+/// Hears that a local copy of a server file was saved with changes. Called on the watch thread.
 /// Tells the list a file was opened from that its copy changed; false when that list is gone (its tab closed).
-pub(crate) type Notify = Arc<dyn Fn(PathBuf, PathBuf) -> bool + Send + Sync>;
+pub(crate) type Notify = Arc<dyn Fn(RemoteCopy) -> bool + Send + Sync>;
 
 /// The opened copies of server files, checked for saved changes by one thread of their own, and where saved changes
 /// whose list is gone go: the window used last asks about them ([`start`]), so an edit is never left unasked.
 struct Copies {
     watched: Mutex<Vec<Watched>>,
-    orphans: futures::channel::mpsc::UnboundedSender<(PathBuf, PathBuf)>,
+    orphans: futures::channel::mpsc::UnboundedSender<RemoteCopy>,
     /// The checking thread starts with the first watched copy.
     poller: Once,
 }
@@ -93,7 +99,7 @@ static COPIES: OnceLock<Copies> = OnceLock::new();
 
 /// Starts the foreground task that hands saved changes no list took to `ask`, which asks about the upload in the
 /// window used last.
-pub(crate) fn start(ask: fn(PathBuf, PathBuf, &mut gpui::App), cx: &mut gpui::App) {
+pub(crate) fn start(ask: fn(RemoteCopy, &mut gpui::App), cx: &mut gpui::App) {
     use futures::StreamExt as _;
     let (tx, mut rx) = futures::channel::mpsc::unbounded();
     let copies = Copies { watched: Mutex::new(Vec::new()), orphans: tx, poller: Once::new() };
@@ -101,8 +107,8 @@ pub(crate) fn start(ask: fn(PathBuf, PathBuf, &mut gpui::App), cx: &mut gpui::Ap
         return;
     }
     cx.spawn(async move |cx| {
-        while let Some((local, remote)) = rx.next().await {
-            cx.update(|cx| ask(local, remote, cx));
+        while let Some(copy) = rx.next().await {
+            cx.update(|cx| ask(copy, cx));
         }
     })
     .detach();
@@ -118,23 +124,11 @@ pub(crate) fn start_folder(mut remote: RemotePath) -> io::Result<Place> {
     Ok(Place::Remote(remote))
 }
 
-/// "Disconnect" of a server's entry: closes its connection (true when `path` is on a server).
-pub(crate) fn disconnect(path: &Path) -> bool {
-    match RemotePath::parse(path) {
-        Some(remote) => {
-            filemar_remote::hub().disconnect(&remote.server);
-            true
-        }
-        None => false,
-    }
-}
-
 /// How often the opened copies are checked.
 const POLL: std::time::Duration = std::time::Duration::from_secs(2);
 
 struct Watched {
-    local: PathBuf,
-    remote: PathBuf,
+    copy: RemoteCopy,
     /// Size and time of the copy as last uploaded or downloaded.
     stamp: Option<(u64, std::time::SystemTime)>,
     /// A change seen at the last check: reported once it has not changed for one more check (editors write in
@@ -148,32 +142,37 @@ fn stamp(path: &Path) -> Option<(u64, std::time::SystemTime)> {
     Some((meta.len(), meta.modified().ok()?))
 }
 
-/// The local path to open for `path`: a fresh copy of a server file, watched for saved changes (`notify`), or
-/// `path` itself on this computer (an error for any other place). Blocking.
-pub(crate) fn open_path(path: &Path, notify: Option<&Notify>) -> io::Result<LocalPath> {
-    if !crate::archive::kind_of(path).is_remote() {
-        return crate::archive::require_local(path);
-    }
+/// The local path to open for `item`: the item itself on this computer, or a fresh copy of a server file, watched
+/// for saved changes (`notify`); an error inside an archive. Blocking.
+pub(crate) fn open_path(item: &ItemLocation, notify: Option<&Notify>) -> io::Result<LocalPath> {
+    let remote = match item {
+        ItemLocation::Local(path) => return Ok(path.clone()),
+        ItemLocation::Remote(remote) => remote.clone(),
+        ItemLocation::InArchive(_) => {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, t("common.not_on_this_computer")));
+        }
+    };
     // No copy without a name: the server's root is no file.
     let not_file = || io::Error::new(io::ErrorKind::InvalidInput, t("common.not_regular_file"));
-    let copy = open_copies(&[path.to_path_buf()])?.pop().ok_or_else(not_file)?;
+    let copy = open_copies(vec![remote])?.pop().ok_or_else(not_file)?;
+    let local = copy.local.clone();
     if let Some(notify) = notify {
-        watch(copy.to_path_buf(), path.to_path_buf(), notify.clone());
+        watch(copy, notify.clone());
     }
-    Ok(copy)
+    Ok(local)
 }
 
-/// Watches the copy `local` of `remote` (not before [`start`]).
-fn watch(local: PathBuf, remote: PathBuf, notify: Notify) {
+/// [`open_path`] for an item read from a path that may name no item (a virtual place): an error for that.
+pub(crate) fn open_local(item: Option<&ItemLocation>, notify: Option<&Notify>) -> io::Result<LocalPath> {
+    let not_here = || io::Error::new(io::ErrorKind::InvalidInput, t("common.not_on_this_computer"));
+    open_path(item.ok_or_else(not_here)?, notify)
+}
+
+/// Watches `copy` for saved changes (not before [`start`]).
+fn watch(copy: RemoteCopy, notify: Notify) {
     let Some(copies) = COPIES.get() else { return };
-    let stamp = stamp(&local);
-    copies.watched.lock().unwrap_or_else(|e| e.into_inner()).push(Watched {
-        local,
-        remote,
-        stamp,
-        pending: None,
-        notify,
-    });
+    let stamp = stamp(&copy.local);
+    copies.watched.lock().unwrap_or_else(|e| e.into_inner()).push(Watched { copy, stamp, pending: None, notify });
     copies.poller.call_once(|| {
         // Without the thread saved changes to the copies would be lost unnoticed: the user is told.
         if let Err(e) = filemar_ui_base::worker::service("remote-edits", move || poll(copies)) {
@@ -191,53 +190,58 @@ fn poll(copies: &Copies) {
         {
             let mut watched = copies.watched.lock().unwrap_or_else(|e| e.into_inner());
             // A copy that is gone (filemar's temporary folder is removed at exit) is not watched any more.
-            watched.retain(|w| w.local.exists());
+            watched.retain(|w| w.copy.local.exists());
             for w in watched.iter_mut() {
-                let now = stamp(&w.local);
+                let now = stamp(&w.copy.local);
                 if now == w.stamp {
                     w.pending = None;
                 } else if now == w.pending {
                     w.stamp = now;
                     w.pending = None;
-                    changed.push((w.local.clone(), w.remote.clone(), w.notify.clone()));
+                    changed.push((w.copy.clone(), w.notify.clone()));
                 } else {
                     w.pending = now;
                 }
             }
         }
-        for (local, remote, notify) in changed {
-            if !notify(local.clone(), remote.clone()) {
-                let _ = copies.orphans.unbounded_send((local, remote));
+        for (copy, notify) in changed {
+            if !notify(copy.clone()) {
+                let _ = copies.orphans.unbounded_send(copy);
             }
         }
     }
 }
 
-/// Extracts `paths` that lie inside archives into a new temporary folder and returns the real paths (others are
-/// returned unchanged); files on a server are downloaded there. Blocking; call it from a worker.
-pub(crate) fn materialize(paths: &[PathBuf]) -> io::Result<Vec<LocalPath>> {
-    materialize_with(paths, &Control::new(), &mut |_| {})
+/// The items as files on this computer: those inside archives extracted into a new temporary folder, files on a
+/// server downloaded into one, the others as they are (first, in the order given). Blocking; call it from a worker.
+pub(crate) fn materialize(items: &[ItemLocation]) -> io::Result<Vec<LocalPath>> {
+    materialize_with(items, &Control::new(), &mut |_| {})
 }
 
-/// [`materialize`], stopped by `control` (then failing with `Cancelled`); `made` hears of the temporary folder as
-/// soon as it exists (whoever started it removes it when the copies are not needed after all).
+/// [`materialize`], stopped by `control` (then failing with `Cancelled`); `made` hears of the temporary folder of
+/// the extracted items as soon as it exists (whoever started it removes it when the copies are not needed after
+/// all).
 pub(crate) fn materialize_with(
-    paths: &[PathBuf],
+    items: &[ItemLocation],
     control: &Control,
     made: &mut dyn FnMut(&Path),
 ) -> io::Result<Vec<LocalPath>> {
-    if paths.iter().any(|p| crate::archive::kind_of(p).is_remote()) {
-        // Files on a server (one folder's selection): fresh local copies.
-        return open_copies(paths);
-    }
-    let mut by_archive: BTreeMap<PathBuf, Vec<ArchivePath>> = BTreeMap::new();
-    let mut out = Vec::with_capacity(paths.len());
-    for path in paths {
-        let path = &crate::archive::resolve_nested(path)?;
-        match split_archive_path(path) {
-            Some((archive, inner)) if !inner.is_root() => by_archive.entry(archive).or_default().push(inner),
-            _ => out.push(crate::archive::require_local(path)?),
+    let mut by_archive: BTreeMap<LocalPath, Vec<ArchivePath>> = BTreeMap::new();
+    let mut remotes = Vec::new();
+    let mut out = Vec::with_capacity(items.len());
+    for item in items {
+        match item {
+            ItemLocation::Local(path) => out.push(path.clone()),
+            ItemLocation::Remote(remote) => remotes.push(remote.clone()),
+            ItemLocation::InArchive(at) => {
+                let at = crate::archive::resolve_nested(at)?;
+                by_archive.entry(at.file).or_default().push(at.inner);
+            }
         }
+    }
+    if !remotes.is_empty() {
+        // Files on a server: fresh local copies.
+        out.extend(open_copies(remotes)?.into_iter().map(|copy| copy.local));
     }
     if by_archive.is_empty() {
         return Ok(out);

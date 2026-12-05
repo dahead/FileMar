@@ -40,11 +40,13 @@ impl ActiveList {
     /// Properties of `paths` (the selected items, or the shown folder when nothing is selected); `volumes`: they are
     /// drives (capacity and free space instead of counting their files).
     fn open_properties(paths: Vec<PathBuf>, volumes: bool, wcx: &mut WinCx<'_, '_>) {
-        if paths.is_empty() {
+        // A virtual place (This PC, the trash, a tag view) has no properties.
+        let items: Vec<_> = paths.iter().filter_map(|p| crate::archive::item_location(p)).collect();
+        if items.is_empty() {
             return;
         }
         let algorithm = SettingsStore::read(wcx.cx).tools.hash_algorithm;
-        let dialog = wcx.cx.new(|cx| Properties::new(paths, volumes, algorithm, cx));
+        let dialog = wcx.cx.new(|cx| Properties::new(items, volumes, algorithm, cx));
         let close =
             |_: &mut ActiveList, _: &DialogEvent, wcx: &mut WinCx<'_, '_>| wcx.request(WindowRequest::CloseDialog);
         let ask = Ask::new(dialog, Kind::Other, true, |_| Some(DialogEvent::Close), active_list::at, close);
