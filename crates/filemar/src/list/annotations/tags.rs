@@ -1,18 +1,49 @@
 //! Tags of the shown items (core `tags`): read on a worker after the folder is read (the shown order first), never
-//! on the UI thread and never in the listing's hot path; the part `TagMasks` keeps them. A complete read of a folder
-//! updates the tag index; tags found on files but missing in the tag list are added to it (gray). The dots painted
-//! for an item's tags.
+//! on the UI thread and never in the listing's hot path; the part `TagSets` keeps them. A complete read of a folder
+//! updates the tag index; tags found on files but missing in the tag list are added to it (gray). How many selected
+//! items carry each tag (`SelectionTags`).
 
-use super::tag_masks::{TagJob, TagRead};
+use super::tag_sets::{TagJob, TagRead};
 use crate::app_state::settings_store::SettingsStore;
 use crate::list::{Effects, FileList};
 use crate::tag_index::TagIndexService;
-use filemar_core::tags::TagMask;
+use filemar_core::tags::ItemTags;
 use filemar_fs::listing::{ItemIx, ItemVec};
-use filemar_fs::path::Place;
-use filemar_fs::tags::TagSet;
+use filemar_fs::path::{FileName, LocalPath, Place};
+use filemar_fs::tags::{TagBit, TagSet};
 use gpui::Context;
 use std::path::PathBuf;
+
+/// How many items are selected and how many of them carry each tag with a bit (as read so far).
+#[derive(Clone, Debug, Default)]
+pub(crate) struct SelectionTags {
+    total: usize,
+    /// By bit.
+    carrying: Vec<usize>,
+}
+
+/// Whether the selected items carry a tag: the check mark of its menu entry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TagCheck {
+    None,
+    Some,
+    All,
+}
+
+impl SelectionTags {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.total == 0
+    }
+
+    /// Whether the selected items carry the tag with `bit` (`None`: a tag without a bit, which no item shows).
+    pub(crate) fn check(&self, bit: Option<TagBit>) -> TagCheck {
+        match bit.and_then(|b| self.carrying.get(b.position())).copied().unwrap_or(0) {
+            0 => TagCheck::None,
+            n if n == self.total => TagCheck::All,
+            _ => TagCheck::Some,
+        }
+    }
+}
 
 impl FileList {
     /// Tags are read in real folders and tag views (not in search results, archives, This PC or the trash).
@@ -32,8 +63,9 @@ impl FileList {
             self.read_item_tags(self.all_tagged_items());
             return;
         }
+        let Some(folder) = self.core.place().and_then(Place::local_folder).cloned() else { return };
         let order = self.core.shown().order().to_vec();
-        let job = self.annotations.tags().full_read(self.core.content(), self.core.folder().to_path_buf(), order);
+        let job = self.annotations.tags().full_read(self.core.content(), folder, order);
         self.send_tag_job(job);
     }
 
@@ -42,7 +74,9 @@ impl FileList {
         if !self.reads_tags() {
             return;
         }
-        let items: Vec<(ItemIx, PathBuf)> = items.into_iter().map(|i| (i, self.item_path(i))).collect();
+        // Tags are read only for items on this computer.
+        let local = |i| Some((i, crate::archive::local_path(&self.item_path(i))?));
+        let items: Vec<(ItemIx, LocalPath)> = items.into_iter().filter_map(local).collect();
         if !items.is_empty() {
             self.send_tag_job(TagJob::Items { key: self.core.content().index_stamp(), items });
         }
@@ -81,9 +115,12 @@ impl FileList {
     }
 
     /// Tells the tag index which items of the shown folder carry tags.
-    fn sync_index(&self, tagged: Vec<(String, String)>, cx: &gpui::App) {
-        if self.reads_tags() && !self.in_tag_view() && self.browsing.error().is_none() {
-            TagIndexService::get(cx).send(crate::tag_index::Msg::SyncFolder(self.core.folder().to_path_buf(), tagged));
+    fn sync_index(&self, tagged: Vec<(FileName, ItemTags)>, cx: &gpui::App) {
+        let folder = self.core.place().and_then(Place::local_folder);
+        if let Some(folder) =
+            folder.filter(|_| self.reads_tags() && !self.in_tag_view() && self.browsing.error().is_none())
+        {
+            TagIndexService::get(cx).send(crate::tag_index::Msg::SyncFolder(folder.clone(), tagged));
         }
     }
 
@@ -93,26 +130,23 @@ impl FileList {
             || self.grouping.by() == filemar_fs::listing::GroupBy::Tags
     }
 
-    /// The tags of `item` as bits by tag list position (0: none or not read yet).
-    pub(in crate::list) fn tag_mask(&self, item: ItemIx) -> TagMask {
-        self.info().tag_mask(item)
+    /// The tags of `item` read so far.
+    pub(in crate::list) fn tag_set(&self, item: ItemIx) -> TagSet {
+        self.info().tag_set(item)
     }
 
-    /// How many items are selected and, per tag list position, how many of them carry that tag (as read so far).
-    pub(crate) fn selection_tag_counts(&self) -> (usize, Vec<usize>) {
-        let mut counts = vec![0; self.annotations.tags().colors().len()];
-        let mut total = 0;
+    /// How many items are selected and how many of them carry each tag (as read so far).
+    pub(crate) fn selection_tags(&self) -> SelectionTags {
+        let mut counts = SelectionTags { total: 0, carrying: vec![0; self.annotations.tags().colors().len()] };
         for i in self.core.sel().in_order(self.core.shown().view()) {
-            total += 1;
-            let mut rest = self.tag_mask(i);
-            while rest != 0 {
-                if let Some(c) = counts.get_mut(rest.trailing_zeros() as usize) {
+            counts.total += 1;
+            for bit in self.tag_set(i).iter() {
+                if let Some(c) = counts.carrying.get_mut(bit.position()) {
                     *c += 1;
                 }
-                rest &= rest - 1;
             }
         }
-        (total, counts)
+        counts
     }
 
     /// filemar wrote the tags of `paths`: the items among them shown here are read again.
@@ -135,13 +169,13 @@ impl FileList {
         self.read_item_tags(items);
     }
 
-    /// Per item index: the tag masks (grouping by tags); empty when no item has tags.
-    pub(in crate::list) fn tag_masks(&self) -> ItemVec<u64> {
-        self.annotations.tags().masks(self.core.content())
+    /// Per item index: the tag sets (grouping by tags); empty when no item has tags.
+    pub(in crate::list) fn tag_sets(&self) -> ItemVec<TagSet> {
+        self.annotations.tags().sets(self.core.content())
     }
 
     /// Per item index: the sort ranks by tags ([`TagSet::rank`]).
     pub(in crate::list) fn tag_ranks(&self) -> ItemVec<u64> {
-        self.tag_masks().into_iter().map(|mask| TagSet::from_bits(mask).rank()).collect()
+        self.tag_sets().into_iter().map(TagSet::rank).collect()
     }
 }

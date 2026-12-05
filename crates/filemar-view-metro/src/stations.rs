@@ -105,13 +105,13 @@ impl Scene<'_> {
             };
             pt.line(&shaped, x, y, size);
             let before = orientation == Orientation::Vertical && !top && st.side == Side::Before;
-            let mask = self.states.tags(st.node);
+            let tags = self.states.tags(st.node);
             // After the name (before it, for names standing left of their station): the tags, then the count.
             let mut end = if before { x } else { x + w };
-            if mask != 0 {
-                let dots = marks::dots_width(mask);
+            if !tags.is_empty() {
+                let dots = marks::dots_width(tags);
                 let left = if before { end - m::TAG_GAP - dots } else { end + m::TAG_GAP };
-                marks::paint_dots(pt, left, y, mask, vcx.tag_colors(), c.ground);
+                marks::paint_dots(pt, left, y, tags, vcx.tag_colors(), c.ground);
                 end = if before { left } else { left + dots };
             }
             if (top || here) && st.hidden > 0 {

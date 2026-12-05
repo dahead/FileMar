@@ -87,8 +87,8 @@ pub(super) fn item(dialog: &Properties, index: usize, p: &Palette, cx: &App) -> 
     if !attrs.is_empty() {
         grid = grid.child(row(t("common.attributes"), attrs.join(", "), p));
     }
-    if let Some(value) = page.and_then(|p| p.tags.as_deref()) {
-        grid = grid.child(row(t("common.tags"), tag_line(value, cx), p));
+    if let Some(tags) = page.and_then(|p| p.tags.as_ref()) {
+        grid = grid.child(row(t("common.tags"), tag_line(tags, cx), p));
     }
     grid
 }

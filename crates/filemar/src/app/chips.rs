@@ -242,8 +242,8 @@ fn chip_menu(chip: Chip, list: &Entity<FileList>, e: &ClickEvent, wcx: &mut WinC
         Chip::Tag => {
             let mut entries = vec![choice(t("find.any_tag").to_owned(), q.tag.is_none(), Box::new(|q| q.tag = None))];
             for def in SettingsStore::read(cx).list.tags.iter().flatten() {
-                let (name, checked) = (def.name.clone(), q.tag.as_deref() == Some(def.name.as_str()));
-                let entry = choice(def.name.clone(), checked, Box::new(move |q| q.tag = Some(name.clone())));
+                let (tag, checked) = (def.id(), q.tag.as_ref().is_some_and(|t| def.is(t)));
+                let entry = choice(def.name.to_string(), checked, Box::new(move |q| q.tag = Some(tag.clone())));
                 entries.push(entry.dot(def.color.to_rgba()));
             }
             entries

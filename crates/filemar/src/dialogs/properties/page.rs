@@ -4,6 +4,7 @@ use super::hash::{Hash, PageHash};
 use super::mode::{Answered, ModeChange};
 use super::msg::PageMsg;
 use crate::widgets::TextInput;
+use filemar_core::tags::ItemTags;
 use filemar_fs::control::Control;
 use filemar_fs::usage::FolderSize;
 use filemar_platform::{DiskSpace, FileDetails};
@@ -20,8 +21,8 @@ pub(super) struct PageFacts {
     pub(super) contents: Option<(FolderSize, bool)>,
     /// A drive's capacity and free space (drives are not counted file by file).
     pub(super) space: Option<DiskSpace>,
-    /// The item's tags as stored (`None`: none, or not read yet).
-    pub(super) tags: Option<String>,
+    /// The item's tags (`None`: none, or not read yet).
+    pub(super) tags: Option<ItemTags>,
 }
 
 pub(super) struct Page {

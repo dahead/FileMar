@@ -40,9 +40,9 @@ impl Annotations {
         if self.colors().outdated(colors.version(), inputs.places.1) {
             self.take_colors(inputs.core, inputs.results.is_some(), colors, inputs.places);
         }
-        let list = inputs.settings.list.tags.as_deref().unwrap_or_default();
-        let changed = self.tags.sync_list(inputs.settings_version, list, |t| t.color.to_rgba());
-        // The tag list's names, colors or order changed the masks: a sort or grouping by tags follows.
+        let list = inputs.settings.list.tags.clone().unwrap_or_default();
+        let changed = self.tags.sync_list(inputs.settings_version, &list, |t| t.color.to_rgba());
+        // The tag list's names, colors or order changed the tag sets: a sort or grouping by tags follows.
         Effects::when(changed == Some(true) && inputs.tag_order, Effects::RESORT)
     }
 }

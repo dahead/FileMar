@@ -3,7 +3,8 @@
 //! write time, so it is put back afterwards, as tagging on Linux leaves it alone. FAT / exFAT and most network
 //! file systems have no streams.
 
-use filemar_core::tags::{ATTRIBUTE, TagStore, unsupported};
+use filemar_core::tags::{ATTRIBUTE, ItemTags, TagStore, unsupported};
+use filemar_fs::path::LocalPath;
 use std::ffi::OsString;
 use std::fs::{FileTimes, OpenOptions};
 use std::io;
@@ -30,21 +31,17 @@ fn no_streams(e: &io::Error) -> bool {
 }
 
 impl TagStore for StreamTags {
-    fn read(&self, path: &Path) -> io::Result<Option<String>> {
+    fn read(&self, path: &LocalPath) -> io::Result<ItemTags> {
         match std::fs::read(stream(path)) {
-            Ok(bytes) => {
-                let s = String::from_utf8_lossy(&bytes);
-                let s = s.trim_matches(|c: char| c.is_whitespace() || c == '\0');
-                Ok((!s.is_empty()).then(|| s.to_owned()))
-            }
-            Err(e) if e.kind() == io::ErrorKind::NotFound || no_streams(&e) => Ok(None),
+            Ok(bytes) => Ok(ItemTags::parse(String::from_utf8_lossy(&bytes).trim_matches('\0'))),
+            Err(e) if e.kind() == io::ErrorKind::NotFound || no_streams(&e) => Ok(ItemTags::default()),
             Err(e) => Err(e),
         }
     }
 
-    fn write(&self, path: &Path, value: Option<&str>) -> io::Result<()> {
+    fn write(&self, path: &LocalPath, tags: &ItemTags) -> io::Result<()> {
         let modified = std::fs::metadata(path)?.modified().ok();
-        let result = match value.filter(|v| !v.is_empty()) {
+        let result = match tags.stored() {
             Some(v) => std::fs::write(stream(path), v.as_bytes()),
             None => match std::fs::remove_file(stream(path)) {
                 Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),

@@ -3,11 +3,10 @@
 
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
-use filemar_core::folder_colors::{PaletteColor, Rgb};
-use filemar_core::tags::{self, TagDef, TagNameProblem};
-use filemar_fs::tags::{TagName, TagNameError};
+use filemar_core::folder_colors::Rgb;
+use filemar_core::tags::{TagList, TagNameProblem};
+use filemar_fs::tags::{TagId, TagName, TagNameError};
 use filemar_i18n::t;
-use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::keys::Key;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
@@ -20,18 +19,18 @@ pub(crate) enum TagEditEvent {
     Cancel,
     /// The tag `old` (`None`: a new one) is now called `name` and has `color`.
     Done {
-        old: Option<String>,
+        old: Option<TagId>,
         name: TagName,
         color: Rgb,
     },
 }
 
 pub(crate) struct TagEdit {
-    old: Option<String>,
+    old: Option<TagId>,
     color: Rgb,
     input: Entity<TextInput>,
     /// The tag list when the dialog opened (a name may not be taken twice).
-    list: Vec<TagDef>,
+    list: TagList,
 }
 
 impl EventEmitter<TagEditEvent> for TagEdit {}
@@ -43,17 +42,18 @@ impl Focusable for TagEdit {
 }
 
 impl TagEdit {
-    /// Edits the tag `old` (or makes a new one with `old = None`) starting with `name` and `color`.
+    /// Edits the tag `old` of `list` (or makes a new one with `old = None`) starting with `color`.
     pub(crate) fn new(
-        old: Option<String>,
-        name: &str,
+        old: Option<TagId>,
+        list: TagList,
         color: Rgb,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let name = old.as_ref().map(ToString::to_string).unwrap_or_default();
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder(t("tags.e_g_project"));
-            input.set_text(name, cx);
+            input.set_text(&name, cx);
             input.select_all(cx);
             input
         });
@@ -64,13 +64,12 @@ impl TagEdit {
             _ => {}
         })
         .detach();
-        let list = SettingsStore::read(cx).list.tags.clone().unwrap_or_default();
         Self { old, color, input, list }
     }
 
     /// The typed name, or why it cannot be taken.
     fn name(&self, cx: &App) -> Result<TagName, TagNameProblem> {
-        tags::check_name(&self.list, self.old.as_deref(), self.input.read(cx).text())
+        self.list.check_name(self.old.as_ref(), self.input.read(cx).text())
     }
 
     fn done(&mut self, cx: &mut Context<Self>) {
@@ -80,20 +79,13 @@ impl TagEdit {
     }
 
     fn swatches(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut row = div().flex().flex_wrap().gap(px(4.0));
-        for (i, color) in PaletteColor::ALL.into_iter().enumerate() {
-            let (name, color) = (color.message_id(), color.rgb());
-            let selected = self.color == color;
-            row = row.child(
-                controls::swatch(("tag_swatch", i), color.to_rgba(), 20.0, selected, p)
-                    .tooltip(widgets::Tooltip::text(t(name)))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.color = color;
-                        cx.notify();
-                    })),
-            );
-        }
-        row
+        controls::palette_swatches("tag_swatch", self.color, 20.0, p, |color| {
+            cx.listener(move |this, _, _, cx| {
+                this.color = color;
+                cx.notify();
+            })
+        })
+        .gap(px(4.0))
     }
 }
 

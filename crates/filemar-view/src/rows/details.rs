@@ -59,8 +59,8 @@ pub(super) fn paint(
                     painter.clipped(clip, |pt| paint::icon(&vcx.read(), pt, ic, icon, item, icon_size, under));
                     let x0 = icon.right() + m::ICON_GAP;
                     let max = cell.right() - m::CELL_PAD - x0;
-                    let mask = vcx.tag_mask(item);
-                    let dots = if mask == 0 { 0.0 } else { marks::dots_width(mask) + m::TAG_GAP };
+                    let tags = vcx.tag_set(item);
+                    let dots = if tags.is_empty() { 0.0 } else { marks::dots_width(tags) + m::TAG_GAP };
                     let name = vcx.display_name(item);
                     let (line, short) = painter.name_line(name, faded(p.text, fade), (max - dots).max(0.0));
                     if short && st.hovered {
@@ -70,20 +70,20 @@ pub(super) fn paint(
                         vcx.core.pointer_mut().tip = Some((tip, at));
                     }
                     painter.clipped(clip, |pt| pt.line(&line, x0, cy, Size::Body));
-                    if mask != 0 {
+                    if !tags.is_empty() {
                         let left = x0 + f32::from(line.width()) + m::TAG_GAP;
                         let colors = vcx.tag_colors();
-                        painter.clipped(clip, |pt| marks::paint_dots(pt, left, cy, mask, colors, under));
+                        painter.clipped(clip, |pt| marks::paint_dots(pt, left, cy, tags, colors, under));
                     }
                 }
                 Column::Tags => {
-                    let mask = vcx.tag_mask(item);
-                    if mask != 0 {
+                    let tags = vcx.tag_set(item);
+                    if !tags.is_empty() {
                         let left = cell.left() + m::CELL_PAD;
                         let colors = vcx.tag_colors();
-                        let w = painter.clipped(clip, |pt| marks::paint_dots(pt, left, cy, mask, colors, under));
+                        let w = painter.clipped(clip, |pt| marks::paint_dots(pt, left, cy, tags, colors, under));
                         let mut text = vcx.core.viewport_mut().take_scratch();
-                        facts.tag_names_into(mask, &mut text);
+                        facts.tag_names_into(tags, &mut text);
                         let color = faded(p.text_secondary, fade);
                         let pos = v2(left + w + m::TAG_GAP, cy);
                         painter.clipped(clip, |pt| pt.text(pos, Align::Left, &text, Size::Body, color));

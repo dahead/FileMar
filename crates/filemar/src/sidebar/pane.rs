@@ -9,7 +9,6 @@ use filemar_core::navigation::FavoriteTarget;
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::settings::Settings;
 use filemar_fs::path::{PathCase, Place};
-use filemar_fs::tags::TagName;
 use filemar_i18n::t;
 use filemar_platform::{Location, LocationGroup, LocationKind, PlaceIcon};
 
@@ -200,13 +199,11 @@ impl Sidebar {
 
 /// One row per tag, in tag list order.
 fn tag_rows(settings: &Settings) -> Vec<Row> {
-    let defs = settings.list.tags.as_deref().unwrap_or_default();
-    // A tag whose stored name is no valid tag name has no view.
     let row = |d: &filemar_core::tags::TagDef| {
-        let place = RowTarget::Place(Place::Tag(TagName::parse(&d.name).ok()?.into()));
-        Some(Row { tag: Some(d.color), ..plain_row(Section::Tags, d.name.clone().into(), place) })
+        let place = RowTarget::Place(Place::Tag(d.id()));
+        Row { tag_color: Some(d.color), ..plain_row(Section::Tags, d.name.to_string().into(), place) }
     };
-    defs.iter().filter_map(row).collect()
+    settings.list.tags.iter().flatten().map(row).collect()
 }
 
 /// One row per saved search, in their order.
@@ -275,7 +272,7 @@ fn location_rows(
                 network: (group == LocationGroup::Network).then(|| (connected, l.network.clone().map(Box::new))),
             },
             sub: false,
-            tag: None,
+            tag_color: None,
             saved_search: false,
             // A remembered drive the monitor found connected shows as connected.
             icon: PlaceIcon::of(match l.kind {

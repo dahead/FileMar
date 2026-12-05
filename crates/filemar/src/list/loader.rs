@@ -11,6 +11,7 @@ use filemar_fs::listing::{self, FolderPlacement, SortOrder};
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_fs::listing::{ItemKind, Listing};
 use filemar_fs::path::{LocalPath, Place};
+use filemar_fs::tags::TagId;
 use filemar_fs::transfer::JobId;
 use filemar_i18n::t;
 use filemar_ui_base::worker::LaneJob;
@@ -130,7 +131,7 @@ impl Loader {
                     return wake();
                 }
                 Place::Tag(tag) => {
-                    read_tagged(tag.name().as_str(), sorted, &tx);
+                    read_tagged(tag, sorted, &tx);
                     return wake();
                 }
                 Place::Compare(id) => {
@@ -272,29 +273,28 @@ fn read_drives(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
 
 /// Lists the items carrying `tag`: the index names them, each one is checked against its file (gone, or without
 /// the tag any more: the index learns it and the item is left out).
-fn read_tagged(tag: &str, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
+fn read_tagged(tag: &TagId, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     use crate::tag_index::{self, Msg as IndexMsg};
     let store = filemar_platform::current().tags();
     let found = tag_index::items_with(tag);
     let mut listing = Listing::with_capacity(found.len());
     let mut paths = ItemVec::with_capacity(found.len());
-    for (path, _) in found {
-        let (meta, value) = match (std::fs::symlink_metadata(&path), store.read(&path)) {
-            (Ok(meta), Ok(value)) => (meta, value),
+    for path in found {
+        let (meta, tags) = match (std::fs::symlink_metadata(&path), store.read(&path)) {
+            (Ok(meta), Ok(tags)) => (meta, tags),
             (Err(e), _) if e.kind() == std::io::ErrorKind::NotFound => {
                 tag_index::forget(path);
                 continue;
             }
             _ => continue,
         };
-        if !value.as_deref().is_some_and(|v| filemar_core::tags::has(v, tag)) {
-            tag_index::send_from_worker(IndexMsg::Set(path, value));
+        if !tags.contains(tag) {
+            tag_index::send_from_worker(IndexMsg::Set(path, tags));
             continue;
         }
         let Some(name) = path.file_name() else { continue };
         listing.push_os(name, filemar_fs::listing::meta_from_std(&meta));
-        // The tag index names files on this computer (the tags are stored with them).
-        paths.push(LocalPath::from_system(path));
+        paths.push(path);
     }
     let _ = tx.send(Msg::Note(ReadNote::RealPaths(paths)));
     send_listing(listing, sorted, tx);

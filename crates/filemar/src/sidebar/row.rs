@@ -6,6 +6,7 @@ use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::step::Step;
 use filemar_fs::path::{ItemPath, LocalPath, PathCase, Place};
 use filemar_fs::server::{ServerAddress, UserName};
+use filemar_fs::tags::TagId;
 use filemar_platform::{DevicePath, Location, NetworkSource, PlaceIcon};
 use gpui::SharedString;
 use std::path::PathBuf;
@@ -70,8 +71,8 @@ pub(crate) struct Row {
     pub(crate) state: RowState,
     /// A subfolder shown by expanding a row (the folder tree), not an entry of the section itself.
     pub(crate) sub: bool,
-    /// A tag (the Tags section): its color; the row shows the items carrying it.
-    pub(crate) tag: Option<filemar_core::folder_colors::Rgb>,
+    /// A tag of the Tags section (its place is the tag's): its color.
+    pub(crate) tag_color: Option<filemar_core::folder_colors::Rgb>,
     /// A saved search (its section): the row shows its results.
     pub(crate) saved_search: bool,
     /// The kind of place, which picks the icon (`None`: a plain folder or a file).
@@ -109,6 +110,14 @@ impl Row {
         match &self.target {
             RowTarget::Place(place) => Some(place),
             RowTarget::File(_) | RowTarget::Action(_) => None,
+        }
+    }
+
+    /// The tag of a row of the Tags section; the row shows the items carrying it.
+    pub(crate) fn tag(&self) -> Option<&TagId> {
+        match (&self.target, self.tag_color) {
+            (RowTarget::Place(Place::Tag(tag)), Some(_)) => Some(tag),
+            _ => None,
         }
     }
 
@@ -199,7 +208,7 @@ pub(crate) fn plain_row(section: Section, name: SharedString, target: RowTarget)
         indent: 0,
         state: RowState::default(),
         sub: false,
-        tag: None,
+        tag_color: None,
         saved_search: false,
         icon: None,
         cloud: None,

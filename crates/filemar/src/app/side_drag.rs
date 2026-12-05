@@ -54,7 +54,7 @@ pub(super) fn reorder_index(row: &Row, cx: &App) -> Option<usize> {
             let target = row.favorite()?;
             settings.navigation.favorites.position(&target, filemar_platform::current().path_case())
         }
-        Section::Tags if row.tag.is_some() => settings.list.tags.as_deref()?.iter().position(|d| d.name == *row.name),
+        Section::Tags => settings.list.tags.as_ref()?.position(row.tag()?),
         Section::SavedSearches if row.saved_search => {
             settings.search.saved_searches.iter().position(|s| s.name == *row.name)
         }
@@ -106,7 +106,7 @@ pub(super) fn draggable_header(
 fn move_side_row(section: Section, from: usize, to: usize, cx: &mut App) {
     let moved = SettingsStore::change_if(cx, |settings| match section {
         Section::Favorites => settings.navigation.favorites.move_to(from, to),
-        Section::Tags => settings.list.tags.as_mut().is_some_and(|tags| move_entry(tags, from, to)),
+        Section::Tags => settings.list.tags.as_mut().is_some_and(|tags| tags.move_to(from, to)),
         Section::SavedSearches => move_entry(&mut settings.search.saved_searches, from, to),
         Section::QuickAccess | Section::Cloud | Section::Drives | Section::Network => false,
     });

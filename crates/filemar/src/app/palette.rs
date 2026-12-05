@@ -15,8 +15,10 @@ use crate::widgets::cursor::{Move, Rows};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::custom_commands::CustomCommandId;
 use filemar_core::navigation::FavoriteTarget;
+use filemar_core::tags::TagDef;
 use filemar_fs::path::Place;
 use filemar_fs::search::SavedSearchId;
+use filemar_fs::tags::TagId;
 use filemar_i18n::tr_mark;
 use filemar_i18n::{Language, t};
 use filemar_ui_base::place_label::PlaceLabel as _;
@@ -52,7 +54,7 @@ enum Entry {
     },
     /// A tag of the tag list: toggles it on the selection.
     Tag {
-        name: String,
+        tag: TagId,
     },
     /// A saved search: shows its results.
     Search {
@@ -71,8 +73,8 @@ pub(super) enum PaletteAction {
     File(PathBuf),
     /// Run this custom command.
     Custom(CustomCommandId),
-    /// Toggle the tag with this name on the selection.
-    Tag(String),
+    /// Toggle the tag on the selection.
+    Tag(TagId),
 }
 
 /// What the palette tells the window: run something, or it closed.
@@ -92,8 +94,8 @@ pub(super) struct JumpSources {
     pub(crate) files: Vec<String>,
     /// Custom commands: (id, name).
     pub(crate) custom: Vec<(CustomCommandId, String)>,
-    /// Names of the tags.
-    pub(crate) tags: Vec<String>,
+    /// The tags, in tag list order.
+    pub(crate) tags: Vec<TagId>,
     /// The saved searches: (id, name).
     pub(crate) searches: Vec<(SavedSearchId, String)>,
 }
@@ -159,9 +161,9 @@ impl CommandPalette {
             self.haystack.push((text, Entry::Custom { id, name }));
         }
         let kind = t("common.tags");
-        for name in sources.tags {
-            let text = format!("edit tags tag {kind} {name}").to_lowercase();
-            self.haystack.push((text, Entry::Tag { name }));
+        for tag in sources.tags {
+            let text = format!("edit tags tag {kind} {tag}").to_lowercase();
+            self.haystack.push((text, Entry::Tag { tag }));
         }
         let kind = t("common.saved_searches");
         for (id, name) in sources.searches {
@@ -262,7 +264,7 @@ impl CommandPalette {
             Entry::Tab { title, path, .. } => (format!("{} › ", t("palette.tab")), title.clone(), Some(path.clone())),
             Entry::Folder { address, kind, .. } => (format!("{} › ", t(kind)), address.clone(), None),
             Entry::Custom { name, .. } => (format!("{} › ", t("palette.custom_command")), name.clone(), None),
-            Entry::Tag { name } => (format!("{} › {} › ", Menu::Edit.label(), t("common.tags")), name.clone(), None),
+            Entry::Tag { tag } => (format!("{} › {} › ", Menu::Edit.label(), t("common.tags")), tag.to_string(), None),
             Entry::Search { name, .. } => {
                 (format!("{} › {} › ", Menu::Go.label(), t("common.saved_searches")), name.clone(), None)
             }
@@ -335,7 +337,7 @@ fn action(entry: &Entry) -> PaletteAction {
         Entry::Folder { place, .. } => PaletteAction::Folder(place.clone()),
         Entry::File { path } => PaletteAction::File(PathBuf::from(path)),
         Entry::Custom { id, .. } => PaletteAction::Custom(*id),
-        Entry::Tag { name } => PaletteAction::Tag(name.clone()),
+        Entry::Tag { tag } => PaletteAction::Tag(tag.clone()),
         Entry::Search { id, .. } => PaletteAction::Folder(Place::SavedSearch(*id)),
     }
 }
@@ -424,8 +426,8 @@ impl PalettePart {
             PaletteAction::Custom(id) => {
                 return wcx.later(item_actions::at, move |_, wcx| item_actions::run_custom_command(id, wcx));
             }
-            PaletteAction::Tag(name) => {
-                return wcx.later(item_actions::at, move |_, wcx| super::tagging::toggle_tag(&name, wcx));
+            PaletteAction::Tag(tag) => {
+                return wcx.later(item_actions::at, move |_, wcx| super::tagging::toggle_tag(&tag, wcx));
             }
         };
         wcx.request(request);
@@ -490,9 +492,9 @@ fn custom_names(cx: &gpui::App) -> Vec<(CustomCommandId, String)> {
     commands.iter().filter(|c| !c.program.trim().is_empty()).map(|c| (c.id, c.name.clone())).collect()
 }
 
-/// Names of the tags, in tag list order.
-fn tag_names(cx: &gpui::App) -> Vec<String> {
-    SettingsStore::read(cx).list.tags.iter().flatten().map(|d| d.name.clone()).collect()
+/// The tags, in tag list order.
+fn tag_names(cx: &gpui::App) -> Vec<TagId> {
+    SettingsStore::read(cx).list.tags.iter().flatten().map(TagDef::id).collect()
 }
 
 /// Names of the saved searches, in their order.

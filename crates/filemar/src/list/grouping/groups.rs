@@ -1,4 +1,4 @@
-//! The list's side of "Group by": grouping the freshly built shown order with what other parts own (the tag masks,
+//! The list's side of "Group by": grouping the freshly built shown order with what other parts own (the tag sets,
 //! the compare view's duplicate marks). The heads' texts are the rows component's.
 
 use crate::list::FileList;
@@ -14,7 +14,7 @@ impl FileList {
         let (tags, duplicates);
         let marks = match self.grouping.by() {
             GroupBy::Tags => {
-                tags = self.tag_masks();
+                tags = self.tag_sets();
                 GroupMarks::Tags(&tags)
             }
             GroupBy::Duplicates => {

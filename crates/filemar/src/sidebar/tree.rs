@@ -188,7 +188,7 @@ impl Tree {
             indent: indent + 1,
             state,
             sub: true,
-            tag: None,
+            tag_color: None,
             saved_search: false,
             icon: None,
             cloud: None,

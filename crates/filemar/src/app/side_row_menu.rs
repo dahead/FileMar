@@ -21,6 +21,7 @@ use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::PaletteColor;
 use filemar_fs::path::{ItemPath, Place};
 use filemar_fs::server::ServerAddress;
+use filemar_fs::tags::TagId;
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt as _;
 use gpui::{App, Context, WeakEntity};
@@ -183,8 +184,8 @@ impl Entries {
 /// The menu of `row` in `pane` (`read`: the window's tabs, for "Tabs ▸").
 pub(super) fn row_menu(pane: &NavPane, row: &Row, read: WinRead<'_>, cx: &mut Context<Root>) -> Vec<MenuEntry> {
     let moves = move_row_entries(&pane.sidebar, row, cx);
-    if row.tag.is_some() {
-        return tag_menu(row, moves, cx);
+    if let Some(tag) = row.tag() {
+        return tag_menu(row, tag, moves, cx);
     }
     if row.saved_search {
         return super::saved_searches::row_menu(row, moves, cx);
@@ -239,13 +240,13 @@ pub(super) fn row_menu(pane: &NavPane, row: &Row, read: WinRead<'_>, cx: &mut Co
 
 /// A tag's row: show its items (here or in a new tab), rename it in place, edit its name and color, move it
 /// (`moves`), delete it.
-fn tag_menu(row: &Row, moves: Vec<MenuEntry>, cx: &mut Context<Root>) -> Vec<MenuEntry> {
+fn tag_menu(row: &Row, tag: &TagId, moves: Vec<MenuEntry>, cx: &mut Context<Root>) -> Vec<MenuEntry> {
     let mut m = Entries::new(cx.weak_entity(), Some(row.clone()));
     if let Some(place) = row.place() {
         m.action(0, Command::get(Cmd::Open).text(), SideAction::Go(place.clone()));
         m.action(0, Command::get(Cmd::OpenInNewTab).text(), SideAction::GoNewTab(place.clone()));
     }
-    let edit = row.name.to_string();
+    let edit = tag.clone();
     m.cmd(1, Cmd::Rename, cx);
     m.label(1, t("tags.edit_tag_menu"), move |root, window, cx| {
         let edit = edit.clone();

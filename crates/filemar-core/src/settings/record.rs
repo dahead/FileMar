@@ -73,17 +73,13 @@ impl Settings {
         crate::store::save(path, self)
     }
 
-    /// Leaves out the tags and saved searches without a name (only a hand-edited file has them: the dialogs refuse
-    /// empty names, and a view of such a tag or search would have no path of its own); returns the fields that lost
-    /// entries.
+    /// Leaves out the saved searches without a name and names the fields that lost entries, tags without a valid
+    /// name (left out as the list was read) among them (only a hand-edited file has them: the dialogs refuse such
+    /// names, and a view of such a tag or search would have no path of its own).
     fn drop_nameless(&mut self) -> Vec<String> {
         let mut fields = Vec::new();
-        if let Some(tags) = &mut self.list.tags {
-            let before = tags.len();
-            tags.retain(|d| !d.name.is_empty());
-            if tags.len() < before {
-                fields.push("tags".to_owned());
-            }
+        if self.list.tags.as_mut().is_some_and(|tags| tags.take_skipped() > 0) {
+            fields.push("tags".to_owned());
         }
         let searches = &mut self.search.saved_searches;
         let before = searches.len();

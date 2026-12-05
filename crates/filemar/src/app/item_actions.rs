@@ -254,7 +254,7 @@ impl CommandTarget for ItemActions {
         let (ro, local) = (!l.place_is(Place::takes_items), l.place_is(Place::items_local));
         Some(match cmd {
             Cmd::ToggleTag(n) => {
-                let tags = SettingsStore::read(cx).list.tags.as_ref().map_or(0, Vec::len);
+                let tags = SettingsStore::read(cx).list.tags.as_ref().map_or(0, |l| l.len());
                 l.has_selection() && l.tags_writable() && usize::from(n) <= tags
             }
             Cmd::RunAsAdmin => l.selected_count() == 1 && l.selection_summary().folders == 0 && local,

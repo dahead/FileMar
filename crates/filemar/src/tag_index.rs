@@ -4,8 +4,9 @@
 
 use crate::app_state::notices::{Store, StoreNotice, StoreNotices};
 use filemar_core::store;
-use filemar_core::tags::{INDEX_FILE, TagIndex};
-use filemar_fs::path::{LocalPath, PathCase};
+use filemar_core::tags::{INDEX_FILE, ItemTags, TagIndex};
+use filemar_fs::path::{FileName, LocalPath, PathCase};
+use filemar_fs::tags::TagId;
 use futures::channel::oneshot;
 use gpui::{App, BorrowAppContext as _, Global};
 use std::path::PathBuf;
@@ -16,19 +17,20 @@ use std::time::Duration;
 /// Changes are written this long after the last one.
 const SAVE_DELAY: Duration = Duration::from_secs(3);
 
+/// What the index is told or asked. Tags are kept only for items on this computer.
 pub(crate) enum Msg {
-    /// All items of a folder were read: the tagged ones (name, stored value).
-    SyncFolder(PathBuf, Vec<(String, String)>),
-    /// An item's stored value (`None`: no tags any more).
-    Set(PathBuf, Option<String>),
+    /// All items of a folder were read: the tagged ones.
+    SyncFolder(LocalPath, Vec<(FileName, ItemTags)>),
+    /// An item's tags (empty: none any more).
+    Set(LocalPath, ItemTags),
     /// An item or folder was moved or renamed.
-    Move(PathBuf, PathBuf),
+    Move(LocalPath, LocalPath),
     /// An item or folder is gone.
-    Remove(PathBuf),
-    /// The items carrying the tag (path, stored value), sent back on the channel.
-    With(String, Sender<Vec<(PathBuf, String)>>),
-    /// The items below the folder (path, stored value), sent back on the channel.
-    Under(PathBuf, Sender<Vec<(PathBuf, String)>>),
+    Remove(LocalPath),
+    /// The items carrying the tag, sent back on the channel.
+    With(TagId, Sender<Vec<LocalPath>>),
+    /// The items below the folder with their tags, sent back on the channel.
+    Under(LocalPath, Sender<Vec<(LocalPath, ItemTags)>>),
     /// Write what is pending and end (at exit; workers may still hold a sender).
     Stop,
 }
@@ -36,18 +38,18 @@ pub(crate) enum Msg {
 /// A sender for workers ([`items_with`], [`forget`]); set when the service starts.
 static WORKERS: OnceLock<Sender<Msg>> = OnceLock::new();
 
-/// The items carrying `tag` as the index knows them (path, stored value). Blocking: worker threads only.
-pub(crate) fn items_with(tag: &str) -> Vec<(PathBuf, String)> {
+/// The items carrying `tag` as the index knows them. Blocking: worker threads only.
+pub(crate) fn items_with(tag: &TagId) -> Vec<LocalPath> {
     let Some(tx) = WORKERS.get() else { return Vec::new() };
     let (reply, rx) = channel();
-    if tx.send(Msg::With(tag.to_owned(), reply)).is_err() {
+    if tx.send(Msg::With(tag.clone(), reply)).is_err() {
         return Vec::new();
     }
     rx.recv().unwrap_or_default()
 }
 
-/// The tagged items below `folder` as the index knows them (path, stored value). Blocking: worker threads only.
-pub(crate) fn items_under(folder: PathBuf) -> Vec<(PathBuf, String)> {
+/// The tagged items below `folder` as the index knows them. Blocking: worker threads only.
+pub(crate) fn items_under(folder: LocalPath) -> Vec<(LocalPath, ItemTags)> {
     let Some(tx) = WORKERS.get() else { return Vec::new() };
     let (reply, rx) = channel();
     if tx.send(Msg::Under(folder, reply)).is_err() {
@@ -57,7 +59,7 @@ pub(crate) fn items_under(folder: PathBuf) -> Vec<(PathBuf, String)> {
 }
 
 /// Tells the index from a worker that `path` is gone.
-pub(crate) fn forget(path: PathBuf) {
+pub(crate) fn forget(path: LocalPath) {
     send_from_worker(Msg::Remove(path));
 }
 
@@ -155,23 +157,18 @@ pub(crate) fn watch(cx: &mut App) {
 fn handle(index: &mut TagIndex, msg: Msg) {
     match msg {
         Msg::SyncFolder(folder, tagged) => {
-            index.sync_folder(&folder, tagged.iter().map(|(n, v)| (n.as_str(), v.as_str())));
+            index.sync_folder(&folder, tagged.iter().map(|(n, t)| (n, t)));
         }
-        Msg::Set(path, value) => {
-            index.set(&path, value.as_deref());
+        Msg::Set(path, tags) => {
+            index.set(&path, &tags);
         }
-        // Tags are kept only for items on this computer: a move reported here is one of them.
-        Msg::Move(from, to) => index.move_path(&LocalPath::from_system(from), &LocalPath::from_system(to)),
+        Msg::Move(from, to) => index.move_path(&from, &to),
         Msg::Remove(path) => index.remove(&path),
         Msg::With(tag, reply) => {
-            let found = index.paths_with(&tag).into_iter().map(|p| {
-                let value = index.get(&p).unwrap_or_default().to_owned();
-                (p.into_path_buf(), value)
-            });
-            let _ = reply.send(found.collect());
+            let _ = reply.send(index.paths_with(&tag));
         }
         Msg::Under(folder, reply) => {
-            let _ = reply.send(index.under(&folder).into_iter().map(|(p, v)| (p.into_path_buf(), v)).collect());
+            let _ = reply.send(index.under(&folder));
         }
         Msg::Stop => {}
     }

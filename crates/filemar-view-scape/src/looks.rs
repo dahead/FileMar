@@ -9,7 +9,7 @@ use super::paint::{Frame, fill, outline};
 use crate::model::{Aabb, vec3};
 use crate::model::{Poly, Projector, faces};
 use crate::theme::{self as sm, ScapeColors};
-use filemar_core::tags::TagMask;
+use filemar_fs::tags::TagSet;
 use filemar_view::view_cx::ViewRead;
 use gpui::{BorderStyle, Bounds, Edges, Pixels, Rgba, Window, px};
 
@@ -33,13 +33,14 @@ pub(super) struct State {
     pub(super) material: Option<Rgba>,
     /// The color of a pedestal's sides (the folder's color).
     pub(super) sides: Option<Rgba>,
-    pub(super) tags: TagMask,
+    pub(super) tags: TagSet,
     pub(super) denied: bool,
 }
 
 impl State {
     /// The landscape's objects: none of the FSN view's states.
-    pub(super) const PLAIN: State = State { body: Body::Solid, material: None, sides: None, tags: 0, denied: false };
+    pub(super) const PLAIN: State =
+        State { body: Body::Solid, material: None, sides: None, tags: TagSet::EMPTY, denied: false };
 }
 
 impl Frame<'_> {
@@ -56,26 +57,20 @@ impl Frame<'_> {
         pr: &Projector,
         aabb: &Aabb,
         pedestal: bool,
-        mask: TagMask,
+        tags: TagSet,
         dist: f32,
         c: &ScapeColors,
         poly: &mut Poly,
     ) {
-        if mask == 0 || pr.pixels(aabb.radius() * 2.0, dist) < sm::DETAIL_PIXELS {
+        if tags.is_empty() || pr.pixels(aabb.radius() * 2.0, dist) < sm::DETAIL_PIXELS {
             return;
         }
         let (gap, step) =
             if pedestal { (sm::PEDESTAL_RING_GAP, sm::PEDESTAL_RING_STEP) } else { (sm::RING_GAP, sm::RING_STEP) };
         let (lo, hi, y) = (aabb.min, aabb.max, aabb.min.y + sm::RING_LIFT);
         let colors = vcx.tag_colors();
-        let mut rest = mask;
-        for k in 0..sm::MAX_RINGS {
-            if rest == 0 {
-                break;
-            }
-            let pos = rest.trailing_zeros() as usize;
-            rest &= rest - 1;
-            let Some(&color) = colors.get(pos) else { continue };
+        for (k, bit) in tags.iter().take(sm::MAX_RINGS).enumerate() {
+            let Some(&color) = colors.get(bit.position()) else { continue };
             let o = gap + step * k as f32;
             let ring = [
                 vec3(lo.x - o, y, lo.z - o),

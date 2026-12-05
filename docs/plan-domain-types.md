@@ -250,7 +250,7 @@ bar, at the stored form and in display.
 
 ### Phase A3: tags
 
-#### D8 Tags as types
+#### D8 Tags as types **done**
 
 Two sub-steps at different places in the order:
 

@@ -7,12 +7,11 @@
 use super::dialog::{SettingsDialog, SettingsEvent};
 use super::hosts::{GroupCmd, GroupHost, GroupInfo, WindowInfo};
 use super::rows::Rows;
-use crate::widgets::controls::{small_button, swatch};
+use crate::widgets::controls::{palette_swatches, small_button};
 use crate::widgets::dropdown::{choice_entries, dropdown, menu_button};
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, text_field};
 use crate::window_ref::WindowRef;
-use filemar_core::folder_colors::PaletteColor;
 use filemar_core::session::GroupId;
 use filemar_core::step::Step;
 use filemar_i18n::t;
@@ -57,21 +56,10 @@ pub(crate) fn rows(
                 cx.refresh_windows();
             }
         };
-        let mut colors = div().flex().items_center().gap(px(0.0));
-        for (ci, color) in PaletteColor::ALL.into_iter().enumerate() {
-            let (color_name, color) = (color.message_id(), color.rgb());
-            colors = colors.child(
-                swatch(
-                    gpui::SharedString::from(format!("{}-c{ci}", group.id)),
-                    color.to_rgba(),
-                    14.0,
-                    group.color == color,
-                    p,
-                )
-                .tooltip(Tooltip::text(t(color_name)))
-                .on_click(cmd(GroupCmd::Recolor(group.id, color))),
-            );
-        }
+        let colors = palette_swatches(&group.id.to_string(), group.color, 14.0, p, |color| {
+            cmd(GroupCmd::Recolor(group.id, color))
+        })
+        .flex_nowrap();
         r.add(
             div()
                 .flex()

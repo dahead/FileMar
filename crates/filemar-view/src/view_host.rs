@@ -6,12 +6,14 @@ use super::view_cmd::ViewCmd;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
+use filemar_core::tags::ItemTags;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind};
+use filemar_fs::path::LocalPath;
 use filemar_platform::{Location, PlaceIcon};
 use gpui::{App, EntityId, Window};
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub use crate::icon::{Icon, IconGeneration, ItemAt, LocalItem, ThumbStamp};
 
@@ -38,9 +40,8 @@ pub trait ViewHost: Sync {
     /// The items cut to the clipboard, if any were.
     fn cut_marks<'a>(&self, cx: &'a App) -> Option<CutMarks<'a>>;
 
-    /// The tagged items below `folder` as the tag index knows them (path, stored value). Blocking: worker threads
-    /// only.
-    fn tags_under(&self, folder: PathBuf) -> Vec<(PathBuf, String)>;
+    /// The tagged items below `folder` as the tag index knows them. Blocking: worker threads only.
+    fn tags_under(&self, folder: LocalPath) -> Vec<(LocalPath, ItemTags)>;
 
     /// Calls `f` with the icon cache (made on first use).
     fn icons(&self, cx: &mut App, f: &mut dyn FnMut(&mut (dyn ItemIcons + 'static), &mut App));

@@ -44,8 +44,8 @@ pub(super) fn paint(
                 );
                 paint::icon(&list.read(), painter, ic, icon, item, icon_size, under);
                 let x0 = icon.right() + m::ICON_GAP;
-                let mask = list.tag_mask(item);
-                let dots = if mask == 0 { 0.0 } else { marks::dots_width(mask) + m::TAG_GAP };
+                let tags = list.tag_set(item);
+                let dots = if tags.is_empty() { 0.0 } else { marks::dots_width(tags) + m::TAG_GAP };
                 let name = list.display_name(item);
                 let max = (rect.right() - m::CELL_PAD - x0 - dots).max(0.0);
                 let (line, short) = painter.name_line(name, text, max);
@@ -54,9 +54,9 @@ pub(super) fn paint(
                     list.core.pointer_mut().tip = Some((rect, at));
                 }
                 painter.line(&line, x0, cy, Size::Body);
-                if mask != 0 {
+                if !tags.is_empty() {
                     let left = x0 + f32::from(line.width()) + m::TAG_GAP;
-                    marks::paint_dots(painter, left, cy, mask, list.tag_colors(), under);
+                    marks::paint_dots(painter, left, cy, tags, list.tag_colors(), under);
                 }
             }
             ModeId::TILES => {
@@ -66,8 +66,8 @@ pub(super) fn paint(
                 );
                 paint::icon(&list.read(), painter, ic, icon, item, icon_size, under);
                 let x0 = icon.right() + m::ICON_GAP + 2.0;
-                let mask = list.tag_mask(item);
-                let dots = if mask == 0 { 0.0 } else { marks::dots_width(mask) + m::TAG_GAP };
+                let tags = list.tag_set(item);
+                let dots = if tags.is_empty() { 0.0 } else { marks::dots_width(tags) + m::TAG_GAP };
                 let max = (rect.right() - m::CELL_PAD - x0 - dots).max(0.0);
                 let name = list.display_name(item);
                 let (line, short) = painter.name_line(name, text, max);
@@ -79,9 +79,9 @@ pub(super) fn paint(
                 let small = painter.line_height(Size::Small);
                 let mut y = cy - lh * 1.5 + 2.0 + lh / 2.0;
                 painter.line(&line, x0, y, Size::Body);
-                if mask != 0 {
+                if !tags.is_empty() {
                     let left = x0 + f32::from(line.width()) + m::TAG_GAP;
-                    marks::paint_dots(painter, left, y, mask, list.tag_colors(), under);
+                    marks::paint_dots(painter, left, y, tags, list.tag_colors(), under);
                 }
                 y += lh / 2.0 + small / 2.0 + 2.0;
                 let mut buf = list.core.viewport_mut().take_scratch();
@@ -107,13 +107,13 @@ pub(super) fn paint(
                     v2(icon_size, icon_size),
                 );
                 paint::icon(&list.read(), painter, ic, icon, item, icon_size, under);
-                let mask = list.tag_mask(item);
-                if mask != 0 {
+                let tags = list.tag_set(item);
+                if !tags.is_empty() {
                     // Like a badge at the icon's top right corner: the names below keep their place.
-                    let w = marks::dots_width(mask);
+                    let w = marks::dots_width(tags);
                     let left = (icon.right() - w + m::TAG_DOT / 2.0).min(rect.right() - w - 2.0);
                     let top = icon.top() + m::TAG_DOT / 2.0;
-                    marks::paint_dots(painter, left, top, mask, list.tag_colors(), under);
+                    marks::paint_dots(painter, left, top, tags, list.tag_colors(), under);
                 }
                 let name = list.display_name(item);
                 let elided = two_lines(painter, name, text, rect.width() - 8.0, rect.center().x, icon.bottom() + 4.0);

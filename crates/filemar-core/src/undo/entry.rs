@@ -1,5 +1,6 @@
 //! One undoable step: what a finished operation or change can be reverted by.
 
+use crate::tags::ItemTags;
 use filemar_fs::compare::LinkPair;
 use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::search::SavedSearch;
@@ -18,8 +19,8 @@ pub enum UndoEntry {
     Trashed { paths: Vec<LocalPath> },
     /// Steps that are undone together, the last one first (renames in several folders).
     Batch(Vec<UndoEntry>),
-    /// Changed tags: per item, its stored tags before (`None`: none).
-    Tags { previous: Vec<(LocalPath, Option<String>)> },
+    /// Changed tags: per item, its tags before.
+    Tags { previous: Vec<(LocalPath, ItemTags)> },
     /// Duplicates replaced with hard links to the kept files; undo restores them from the trash.
     Linked { pairs: Vec<LinkPair> },
     /// Duplicates restored after their replacement with hard links; undo (that is, redo) links them again.

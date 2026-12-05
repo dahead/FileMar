@@ -4,8 +4,8 @@
 //! (`CompareMarks`), the result a compare view shows with its checksums (`ComparedView`), and what the place and the
 //! network say about the items (`PlaceItems`: unreachable network drives, whether the folder lies in a cloud folder
 //! with sync attributes), where the items lie (`ItemSource`: in the place, or the trash's entries, This PC's drives,
-//! the real paths of a tag view's or a compare view's items, read with them), the items' tags as
-//! masks by tag list position (`TagMasks`), the last totals of the selection and the compare marks (`Summaries`), the
+//! the real paths of a tag view's or a compare view's items, read with them), the items' tags with their sets of
+//! tag bits (`TagSets`), the last totals of the selection and the compare marks (`Summaries`), the
 //! folder colors and place icons of the subfolders (`FolderColors`). [`Annotations`] holds the parts, brings them up to
 //! date at the start of each paint ([`SyncInputs`]) and routes the changes that concern several of them (a read
 //! replaced the items, the memory budget dropped them); the list's operations that need other parts as well (the shown
@@ -28,7 +28,7 @@ mod state;
 mod summaries;
 mod summary;
 mod sync;
-mod tag_masks;
+mod tag_sets;
 mod tags;
 mod unreachable;
 
@@ -42,4 +42,5 @@ pub(crate) use notes::ReadNote;
 pub(in crate::list) use state::{Annotations, Stashed};
 pub(crate) use summary::SelectionSummary;
 pub(in crate::list) use sync::SyncInputs;
-pub(in crate::list) use tag_masks::{TagMasks, TagRead};
+pub(in crate::list) use tag_sets::{TagRead, TagSets};
+pub(crate) use tags::TagCheck;

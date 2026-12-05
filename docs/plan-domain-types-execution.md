@@ -135,7 +135,7 @@ This PC, trash, a tag, a saved search, an archive, a server folder, drag and dro
 
 | Commit | What | Findings |
 |---|---|---|
-| D8b | tags as types everywhere else | F15, F17, C43, C44, L11, A61, A73, DL5, PF9, SV6, SB7 (tags), V4 (tags), MT6 (tags), SC5 (tags), A41 (drops by tag name) |
+| D8b **done** | tags as types everywhere else | F15, F17, C43, C44, L11, A61, A73, DL5, PF9, SV6, SB7 (tags), V4 (tags), MT6 (tags), SC5 (tags), A41 (drops by tag name) |
 
 ### Phase A4 – errors
 

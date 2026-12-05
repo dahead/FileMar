@@ -2,10 +2,10 @@
 //! the compare chips and the tag chip, in this order. No GPUI; the parts hand over what each stage needs. The groups
 //! come after these stages, apart from them: `Grouping` writes its rows for exactly the items that stay.
 
-use crate::list::annotations::{CompareShow, TagMasks};
-use filemar_core::tags::TagMask;
+use crate::list::annotations::{CompareShow, TagSets};
 use filemar_fs::compare::{self, CompareCounts, CompareMark};
 use filemar_fs::listing::{Filter, Hidden, ItemIx, ItemVec, Listing};
+use filemar_fs::tags::TagBit;
 use filemar_view::core::IndexStamp;
 use std::collections::HashSet;
 use std::ffi::OsString;
@@ -30,9 +30,9 @@ pub(in crate::list) struct CompareStage<'a> {
 
 /// The tag chip's stage: only items carrying its tag stay (items whose tags are not read yet neither).
 pub(in crate::list) struct TagStage<'a> {
-    /// The chip's bit; 0 for a tag beyond the shown ones (nothing stays).
-    pub(in crate::list) bit: TagMask,
-    pub(in crate::list) masks: &'a TagMasks,
+    /// The chip's bit; `None` for a tag beyond the shown ones (nothing stays).
+    pub(in crate::list) bit: Option<TagBit>,
+    pub(in crate::list) sets: &'a TagSets,
     pub(in crate::list) stamp: IndexStamp,
 }
 
@@ -51,7 +51,7 @@ pub(in crate::list) fn shape(
         counts
     });
     if let Some(t) = &i.tag {
-        view.retain(|&ix| t.bit != 0 && t.masks.mask_of(ix, t.stamp) & t.bit != 0);
+        view.retain(|&ix| t.bit.is_some_and(|bit| t.sets.set_of(ix, t.stamp).contains(bit)));
     }
     counts
 }

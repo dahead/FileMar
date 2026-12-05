@@ -137,7 +137,7 @@ pub(crate) const PEDESTAL_RING_GAP: f32 = 0.25;
 pub(crate) const PEDESTAL_RING_STEP: f32 = 0.2;
 pub(crate) const RING_LIFT: f32 = 0.02;
 pub(crate) const RING_WIDTH: f32 = 1.5;
-pub(crate) const MAX_RINGS: u32 = 3;
+pub(crate) const MAX_RINGS: usize = 3;
 /// The ragged row at the back of a pedestal with more entries than placed: the distance between its stubs, a
 /// stub's side, its distance from the pedestal's back and sides, the lowest and highest stub, how many stand at most
 /// and how wide (pixels) the pedestal must be on the screen to show them.

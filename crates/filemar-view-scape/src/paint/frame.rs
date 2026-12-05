@@ -8,7 +8,6 @@ use crate::model::{Block, Look, Owner};
 use crate::picked::Picked;
 use crate::theme::{self as sm, ScapeColors};
 use crate::{Effects, FsnState, Rig, ScapeCanvas, SceneKey, Stage, Survey};
-use filemar_core::tags::TagMask;
 use filemar_fs::tree::Node;
 use filemar_ui_base::color::RgbExt;
 use filemar_view::view_cx::ViewRead;
@@ -83,7 +82,7 @@ impl Frame<'_> {
             None
         };
         let sides = if block.is_platform() { states.folder_color(vcx, block.owner).map(RgbExt::to_rgba) } else { None };
-        let tags: TagMask = states.tags(vcx, block.owner);
+        let tags = states.tags(vcx, block.owner);
         State { body, material, sides, tags, denied }
     }
 

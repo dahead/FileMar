@@ -9,7 +9,6 @@ use super::finding::Results;
 use super::{FileList, Scope, interaction};
 use crate::icons::{ItemAt, LocalItem};
 use filemar_core::folder_colors::Rgb;
-use filemar_core::tags::TagMask;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::archive::ArchiveFormat;
 use filemar_fs::compare::CompareMark;
@@ -18,6 +17,7 @@ use filemar_fs::listing::FileItem;
 use filemar_fs::listing::{DuplicateGroup, ItemIx, ItemVec};
 use filemar_fs::path::{ItemLocation, LocalPath, Place};
 use filemar_fs::search::SavedSearch;
+use filemar_fs::tags::TagSet;
 use filemar_i18n::t;
 use filemar_platform::{DiskSpace, TrashEntry};
 use filemar_ui_base::geom::{Rect, v2};
@@ -271,12 +271,12 @@ impl<'a> ListInfo<'a> {
         self.annotations.colors().color_of(core, item)
     }
 
-    /// The tags of `item` as bits by tag list position (0: none or not read yet).
-    pub(super) fn tag_mask(&self, item: ItemIx) -> TagMask {
-        self.annotations.tags().mask_of(item, self.index)
+    /// The tags of `item` read so far.
+    pub(super) fn tag_set(&self, item: ItemIx) -> TagSet {
+        self.annotations.tags().set_of(item, self.index)
     }
 
-    /// Colors of the tag list positions.
+    /// The colors of the tags with a bit, by bit.
     pub(super) fn tag_colors(&self) -> &'a [Rgba] {
         self.annotations.tags().colors()
     }
@@ -489,8 +489,8 @@ impl ListFacts for ListInfo<'_> {
         ListInfo::folder_color(self, core, item)
     }
 
-    fn tag_mask(&self, item: ItemIx) -> TagMask {
-        ListInfo::tag_mask(self, item)
+    fn tag_set(&self, item: ItemIx) -> TagSet {
+        ListInfo::tag_set(self, item)
     }
 
     fn tag_colors(&self) -> &[Rgba] {

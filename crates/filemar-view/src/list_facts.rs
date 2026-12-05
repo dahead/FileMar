@@ -6,11 +6,11 @@ use super::core::{BuiltStamp, ListCore};
 use super::rows::RowFacts;
 use super::view_host::{ItemAt, LocalItem};
 use filemar_core::folder_colors::Rgb;
-use filemar_core::tags::TagMask;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::compare::CompareMark;
 use filemar_fs::listing::{DuplicateGroup, FileItem, ItemIx, ItemVec};
 use filemar_fs::path::{ItemLocation, Place};
+use filemar_fs::tags::TagSet;
 use filemar_platform::{DiskSpace, PlaceIcon};
 use filemar_ui_base::geom::Rect;
 use filemar_ui_base::text::Painter;
@@ -58,10 +58,10 @@ pub trait ListFacts: RowFacts {
 
     fn folder_color(&self, core: &ListCore, item: ItemIx) -> Option<Rgb>;
 
-    /// The tags of `item` as bits by tag list position (0: none or not read yet).
-    fn tag_mask(&self, item: ItemIx) -> TagMask;
+    /// The tags of `item` read so far.
+    fn tag_set(&self, item: ItemIx) -> TagSet;
 
-    /// Colors of the tag list positions.
+    /// The colors of the tags with a bit, by bit.
     fn tag_colors(&self) -> &[Rgba];
 
     /// Per item: its duplicate group (`None`: a unique file).

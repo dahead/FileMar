@@ -73,7 +73,7 @@ pub struct ListPrefs {
     /// The tag list in display order (`tags`); `None` until the UI first starts, which fills in Finder's seven color
     /// tags in the UI language.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub tags: Option<Vec<crate::tags::TagDef>>,
+    pub tags: Option<crate::tags::TagList>,
     /// The bound of the folders named like archives remembered as real folders (only in the file, no dialog).
     pub max_learned_folders: LearnedFolders,
     /// How long a folder read may stay silent before the list says the drive does not respond (only in the file).

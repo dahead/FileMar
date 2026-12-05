@@ -135,8 +135,8 @@ impl Transfers {
         }
         if let UndoEntry::Tags { previous } = &entry {
             let index = &TagIndexService::get(wcx.cx);
-            for (path, value) in previous.iter().filter(|(p, _)| !errors.iter().any(|e| e.path == p.as_path())) {
-                index.send(crate::tag_index::Msg::Set(path.to_path_buf(), value.clone()));
+            for (path, tags) in previous.iter().filter(|(p, _)| !errors.iter().any(|e| e.path == p.as_path())) {
+                index.send(crate::tag_index::Msg::Set(path.clone(), tags.clone()));
             }
         }
         let folders: Vec<PathBuf> = entry.folders().iter().map(Place::to_path).collect();

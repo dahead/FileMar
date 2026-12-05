@@ -5,7 +5,7 @@
 use super::group_ranges::{DateGroup, DateGroups, SizeGroup};
 use super::sort::FolderPlacement;
 use super::{ExtId, ExtTable, ItemIx, ItemVec, Listing};
-use crate::tags::TagSet;
+use crate::tags::{TagBit, TagSet};
 use chrono::NaiveDate;
 use filemar_i18n::tr_mark;
 use serde::{Deserialize, Serialize};
@@ -43,8 +43,8 @@ pub enum GroupLabel {
     Date(DateGroup),
     /// The extension of the group's files (`None`: files without one).
     Extension(Option<ExtId>),
-    /// The tag at this position of the tag list.
-    Tag(u8),
+    /// The tag with this bit of the tag list.
+    Tag(TagBit),
     Duplicate(DuplicateGroup),
 }
 
@@ -66,18 +66,18 @@ impl DuplicateGroup {
 #[derive(Clone, Copy)]
 pub enum GroupMarks<'a> {
     None,
-    /// The tag masks (bits by tag list position), for [`GroupBy::Tags`].
-    Tags(&'a ItemVec<u64>),
+    /// The tags of each item, for [`GroupBy::Tags`].
+    Tags(&'a ItemVec<TagSet>),
     /// The duplicate group of each compared file, for [`GroupBy::Duplicates`].
     Duplicates(&'a ItemVec<Option<DuplicateGroup>>),
 }
 
 impl GroupMarks<'_> {
-    /// The tag mask of item `i` (0: none, or no tag masks).
-    fn tags(self, i: ItemIx) -> u64 {
+    /// The tags of item `i` (none without tag marks).
+    fn tags(self, i: ItemIx) -> TagSet {
         match self {
-            GroupMarks::Tags(masks) => masks.get(i).copied().unwrap_or(0),
-            GroupMarks::None | GroupMarks::Duplicates(_) => 0,
+            GroupMarks::Tags(sets) => sets.get(i).copied().unwrap_or_default(),
+            GroupMarks::None | GroupMarks::Duplicates(_) => TagSet::EMPTY,
         }
     }
 
@@ -132,9 +132,9 @@ pub fn group_tagged(
                 (g as u32, GroupLabel::Date(g))
             }
             GroupBy::Size if it.is_dir() => (SizeGroup::ALL.len() as u32, GroupLabel::Text(tr_mark!("common.folders"))),
-            GroupBy::Tags => match TagSet::from_bits(marks.tags(i)).first() {
-                None => (u64::BITS, GroupLabel::Text(tr_mark!("list.no_tags"))),
-                Some(pos) => (pos.into(), GroupLabel::Tag(pos)),
+            GroupBy::Tags => match marks.tags(i).first() {
+                None => (TagBit::COUNT as u32, GroupLabel::Text(tr_mark!("list.no_tags"))),
+                Some(bit) => (bit.position() as u32, GroupLabel::Tag(bit)),
             },
             GroupBy::Duplicates => match marks.duplicate(i) {
                 None => (u32::MAX - 1, GroupLabel::Text(tr_mark!("compare.unique_files"))),

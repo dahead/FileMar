@@ -12,10 +12,10 @@ use super::part::{WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
 use crate::sidebar::{Row, RowTarget, Section};
 use crate::widgets::{self, InputEvent, TextInput};
-use filemar_core::tags;
 use filemar_core::undo::UndoEntry;
 use filemar_fs::path::{ItemPath, LocalPath, NameShape, Place};
 use filemar_fs::search::{self, SavedSearch, SavedSearchId};
+use filemar_fs::tags::TagId;
 use filemar_i18n::t;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
@@ -29,8 +29,8 @@ use std::path::Path;
 enum Target {
     /// A folder or file on disk.
     Item(LocalPath),
-    /// A tag (its name).
-    Tag(String),
+    /// A tag.
+    Tag(TagId),
     /// A saved search (its id).
     Search(SavedSearchId),
 }
@@ -73,8 +73,8 @@ fn rename_target(row: &Row, cx: &App) -> Option<(Target, String)> {
         let search = search::saved_by_name(&SettingsStore::read(cx).search.saved_searches, &row.name)?;
         return Some((Target::Search(search.id), search.name.clone()));
     }
-    if row.tag.is_some() {
-        return Some((Target::Tag(row.name.to_string()), row.name.to_string()));
+    if let Some(tag) = row.tag() {
+        return Some((Target::Tag(tag.clone()), tag.to_string()));
     }
     // Only a folder or file on this computer is renamed from here.
     let path = match &row.target {
@@ -176,8 +176,8 @@ impl NavPane {
                 rules.problem(rules.clean(text)).map(|p| p.message())
             }
             Target::Tag(old) => {
-                let list = settings.list.tags.as_deref().unwrap_or_default();
-                tags::check_name(list, Some(old), text).err().map(|p| p.message())
+                let list = settings.list.tags.clone().unwrap_or_default();
+                list.check_name(Some(old), text).err().map(|p| p.message())
             }
             Target::Search(id) => {
                 let list = &settings.search.saved_searches;
@@ -221,8 +221,8 @@ impl NavPane {
     pub(super) fn delete_row(&mut self, row: &Row, wcx: &mut WinCx<'_, '_>) {
         if row.saved_search {
             super::saved_searches::delete_search(&row.name, wcx);
-        } else if row.tag.is_some() {
-            super::tagging::ask_delete_tag(&row.name, wcx);
+        } else if let Some(tag) = row.tag() {
+            super::tagging::ask_delete_tag(tag, wcx);
         }
     }
 
@@ -294,10 +294,9 @@ fn apply_rename(target: Target, original: &str, text: &str, wcx: &mut WinCx<'_, 
             }
         }
         Target::Tag(old) => {
-            let list = SettingsStore::read(wcx.cx).list.tags.as_deref().unwrap_or_default();
-            let color = list.iter().find(|d| d.name == old).map_or_else(tags::gray, |d| d.color);
-            if let Ok(name) = tags::check_name(list, Some(&old), name) {
-                super::tagging::tag_edited(Some(&old), &name, color, wcx);
+            let list = SettingsStore::read(wcx.cx).list.tags.clone().unwrap_or_default();
+            if let Ok(name) = list.check_name(Some(&old), name) {
+                super::tagging::tag_edited(Some(&old), &name, list.color_of(&old), wcx);
             }
         }
         Target::Item(path) => rename_item(&path, original, text, wcx),

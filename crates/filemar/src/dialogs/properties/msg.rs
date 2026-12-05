@@ -1,5 +1,6 @@
 //! The messages the properties dialog's workers send to it.
 
+use filemar_core::tags::ItemTags;
 use filemar_fs::listing::ItemMeta;
 use filemar_fs::usage::FolderSize;
 use filemar_platform::{DiskSpace, FileDetails};
@@ -31,6 +32,6 @@ pub(super) enum PageMsg {
     Space(DiskSpace),
     /// The permission bits were changed (new bits) or could not be.
     Mode(Result<u32, String>),
-    /// The item's stored tags.
-    Tags(String),
+    /// The item's tags (it carries some).
+    Tags(ItemTags),
 }

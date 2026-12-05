@@ -1,8 +1,8 @@
 //! The list's facts for the rows' cells ([`RowFacts`]): read from the parts [`ListInfo`] borrows.
 
 use super::ListInfo;
-use filemar_core::tags::TagMask;
 use filemar_fs::listing::{FileType, GroupLabel, ItemIx};
+use filemar_fs::tags::TagSet;
 use filemar_fs::usage::MediaInfo;
 use filemar_view::core::ListCore;
 use filemar_view::rows::{RowFacts, type_fallback};
@@ -36,8 +36,8 @@ impl RowFacts for ListInfo<'_> {
         }
     }
 
-    fn tag_names_into(&self, mask: TagMask, out: &mut String) {
-        self.annotations.tags().names_into(out, mask);
+    fn tag_names_into(&self, set: TagSet, out: &mut String) {
+        self.annotations.tags().names_into(out, set);
     }
 
     fn group_label(&self, core: &ListCore, label: GroupLabel, icons: &mut dyn ItemIcons, out: &mut String) {
@@ -45,7 +45,7 @@ impl RowFacts for ListInfo<'_> {
             GroupLabel::Text(label) => out.push_str(filemar_i18n::t(label)),
             GroupLabel::Size(g) => out.push_str(filemar_i18n::t(g.label())),
             GroupLabel::Date(g) => out.push_str(filemar_i18n::t(g.label())),
-            GroupLabel::Tag(pos) => out.push_str(self.annotations.tags().name(pos.into())),
+            GroupLabel::Tag(bit) => out.push_str(self.annotations.tags().name(bit).map_or("", |n| n.as_str())),
             GroupLabel::Duplicate(g) => {
                 if let Some(group) = self.compare_result(core).and_then(|r| r.groups.get(g.index())) {
                     out.push_str(&crate::compared::group_title(&group.hash, group.files.len(), group.size));

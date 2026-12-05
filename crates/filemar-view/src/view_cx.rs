@@ -11,12 +11,12 @@ use super::scan_job::Feed;
 use super::view_host::{ItemAt, LocalItem, ViewHost};
 use filemar_core::folder_colors::Rgb;
 use filemar_core::settings::ModeId;
-use filemar_core::tags::TagMask;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::compare::CompareMark;
 use filemar_fs::listing::FileItem;
 use filemar_fs::listing::{DuplicateGroup, ItemIx, ItemVec};
 use filemar_fs::path::{ItemLocation, ItemPath, LocalPath, Place};
+use filemar_fs::tags::TagSet;
 use filemar_fs::transfer::Measured;
 use filemar_fs::transfer::OpKind;
 use filemar_platform::DiskSpace;
@@ -276,12 +276,12 @@ impl<'a, C: Deref<Target = ListCore>> ViewCx<'a, C> {
         self.facts.folder_color(&self.core, item)
     }
 
-    /// The tags of `item` as bits by tag list position.
-    pub fn tag_mask(&self, item: ItemIx) -> TagMask {
-        self.facts.tag_mask(item)
+    /// The tags of `item` read so far.
+    pub fn tag_set(&self, item: ItemIx) -> TagSet {
+        self.facts.tag_set(item)
     }
 
-    /// Colors of the tag list positions.
+    /// The colors of the tags with a bit, by bit.
     pub fn tag_colors(&self) -> &[Rgba] {
         self.facts.tag_colors()
     }

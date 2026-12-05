@@ -20,7 +20,7 @@ use std::path::PathBuf;
 
 /// The selection, or the pane's row (a tag or saved search there is deleted as such, by the window).
 pub(super) fn delete(mode: DeleteMode, wcx: &mut WinCx<'_, '_>) {
-    if let Some(row) = wcx.read.pane_row().filter(|r| r.tag.is_some() || r.saved_search) {
+    if let Some(row) = wcx.read.pane_row().filter(|r| r.tag().is_some() || r.saved_search) {
         let row = row.clone();
         return wcx.later(nav_pane::at, move |p, wcx| p.delete_row(&row, wcx));
     }

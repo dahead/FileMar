@@ -297,12 +297,12 @@ fn side_row(
     let opacity = if row.state.dim { 0.45 } else { 1.0 };
     let icon = match cached {
         // A tag: its color as a dot, like the dots in the lists and menus.
-        _ if row.tag.is_some() => div()
+        _ if row.tag_color.is_some() => div()
             .size_full()
             .flex()
             .items_center()
             .justify_center()
-            .child(div().size(px(10.0 * zoom)).rounded_full().when_some(row.tag, |d, c| d.bg(c.to_rgba())))
+            .child(div().size(px(10.0 * zoom)).rounded_full().when_some(row.tag_color, |d, c| d.bg(c.to_rgba())))
             .into_any_element(),
         _ if row.saved_search => crate::ops::look::Icon::Search.element(icon_size, p.text_secondary).into_any_element(),
         Some(icon) => gpui::img(icon.image).size(px(icon_size)).opacity(opacity).into_any_element(),
@@ -397,12 +397,10 @@ fn side_row(
         .child(label);
     let el = super::side_drag::draggable_row(el, row, renaming, p, cx);
     let highlight = mix(p.content, p.accent, 0.28);
-    match row.place() {
+    match row.tag() {
         // Items dropped on a tag get it.
-        Some(Place::Tag(tag)) if row.tag.is_some() => {
-            crate::drop::tag_target(el, tag.to_string(), highlight).into_any_element()
-        }
-        _ => crate::drop::target(el, drop_folder, highlight).into_any_element(),
+        Some(tag) => crate::drop::tag_target(el, tag.clone(), highlight).into_any_element(),
+        None => crate::drop::target(el, drop_folder, highlight).into_any_element(),
     }
 }
 

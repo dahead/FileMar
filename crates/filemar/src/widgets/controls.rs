@@ -1,8 +1,10 @@
 //! Small shared controls in the Fluent 2 look: toggle switch, radio button and radio group, group box (card),
-//! page list entry, link, small icon button, color swatch, progress bar, busy indicator, label column and help
-//! text. Stateless functions: the caller adds `on_click` and keeps the value.
+//! page list entry, link, small icon button, color swatch and the palette's row of them, progress bar, busy
+//! indicator, label column and help text. Stateless functions: the caller adds `on_click` and keeps the value.
 
 use super::focus::{Control, Kind, control};
+use filemar_core::folder_colors::{PaletteColor, Rgb};
+use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Rgba,
@@ -222,6 +224,24 @@ pub(crate) fn swatch(id: impl Into<ElementId>, color: Rgba, size: f32, selected:
         .hover(|s| s.border_color(p.text_tertiary))
         .child(div().size(px(size)).rounded(px(size / 2.0)).bg(color));
     control(id, inner, Kind::Toggle, p)
+}
+
+/// The palette's colors as a row of swatches of `size` with their names as tooltips, `selected` ringed (`id`
+/// names the row's elements); a click on a swatch runs what `pick` makes for its color.
+pub(crate) fn palette_swatches<L>(id: &str, selected: Rgb, size: f32, p: &Palette, pick: impl Fn(Rgb) -> L) -> Div
+where
+    L: Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+{
+    let mut row = div().flex().flex_wrap().items_center();
+    for (i, color) in PaletteColor::ALL.into_iter().enumerate() {
+        let rgb = color.rgb();
+        row = row.child(
+            swatch(SharedString::from(format!("{id}-c{i}")), rgb.to_rgba(), size, selected == rgb, p)
+                .tooltip(super::Tooltip::text(filemar_i18n::t(color.message_id())))
+                .on_click(pick(rgb)),
+        );
+    }
+    row
 }
 
 /// A determinate progress bar (`fraction` 0…1).

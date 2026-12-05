@@ -164,8 +164,8 @@ impl Transfers {
                 }
                 colored
             });
-            for (from, to) in moved {
-                TagIndexService::get(wcx.cx).send(crate::tag_index::Msg::Move(from, to));
+            for (from, to) in &moved {
+                tags_follow(from, to, wcx.cx);
             }
         }
         // A decision is waiting: folded single cards fold out, so its buttons are in reach.
@@ -224,7 +224,7 @@ impl Transfers {
                 favorites_follow(settings, &renamed) || colored
             });
             for (old, new) in &renamed {
-                TagIndexService::get(wcx.cx).send(crate::tag_index::Msg::Move(old.clone(), new.clone()));
+                tags_follow(old, new, wcx.cx);
             }
             wcx.later(workspace::at, move |w, wcx| w.lists_follow(&renamed, wcx));
         }
@@ -287,3 +287,10 @@ super::part::part_at!(
     /// The transfers part, for [`Root::with_part`].
     at: Transfers = transfers
 );
+
+/// The item at `from` is at `to` now: the tag index follows (it keeps only items on this computer).
+fn tags_follow(from: &Path, to: &Path, cx: &App) {
+    if let (Some(from), Some(to)) = (crate::archive::local_path(from), crate::archive::local_path(to)) {
+        TagIndexService::get(cx).send(crate::tag_index::Msg::Move(from, to));
+    }
+}

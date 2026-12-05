@@ -9,13 +9,14 @@ use super::item_source::ItemSource;
 use super::notes::{AnnotationMsg, ReadNote};
 use super::places::PlaceItems;
 use super::summaries::Summaries;
-use super::tag_masks::TagMasks;
+use super::tag_sets::TagSets;
 use crate::list::shaping::TagStage;
 use crate::list::{Cleared, Lifecycle};
 use crate::network::NetHandle;
 use crate::places::Places;
 use filemar_core::folder_colors::FolderColors as ColorSettings;
 use filemar_fs::listing::Listing;
+use filemar_fs::tags::TagId;
 use filemar_platform::Location;
 use filemar_view::core::{Content, IndexStamp, ListCore};
 use std::sync::{Arc, OnceLock};
@@ -36,7 +37,7 @@ pub(in crate::list) struct Annotations {
     /// Where the items lie: in the place, or at the paths the virtual places' read gave them.
     pub(super) source: ItemSource,
     /// The items' tags.
-    pub(super) tags: TagMasks,
+    pub(super) tags: TagSets,
     /// The last totals of the selection and the compare marks.
     pub(super) summaries: Summaries,
     /// The folder colors and place icons of the subfolders.
@@ -68,7 +69,7 @@ impl Annotations {
             compared: ComparedView::default(),
             places: PlaceItems::new(locations, net),
             source: ItemSource::Place,
-            tags: TagMasks::default(),
+            tags: TagSets::default(),
             summaries: Summaries::default(),
             colors: FolderColors::default(),
         }
@@ -136,17 +137,13 @@ impl Annotations {
         &self.source
     }
 
-    pub(in crate::list) fn tags(&self) -> &TagMasks {
+    pub(in crate::list) fn tags(&self) -> &TagSets {
         &self.tags
     }
 
     /// The tag chip's stage of building the shown items, for the chip `tag` and items `stamp` names.
-    pub(in crate::list) fn tag_stage(&self, tag: Option<&str>, stamp: IndexStamp) -> Option<TagStage<'_>> {
-        let bit = match self.tags.position(tag?) {
-            Some(pos) if pos < filemar_core::tags::MAX_SHOWN => 1u64 << pos,
-            _ => 0,
-        };
-        Some(TagStage { bit, masks: &self.tags, stamp })
+    pub(in crate::list) fn tag_stage(&self, tag: Option<&TagId>, stamp: IndexStamp) -> Option<TagStage<'_>> {
+        Some(TagStage { bit: self.tags.bit(tag?), sets: &self.tags, stamp })
     }
 
     pub(in crate::list) fn colors(&self) -> &FolderColors {

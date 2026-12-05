@@ -4,8 +4,8 @@
 
 use super::super::core::ListCore;
 use super::super::view_host::ItemIcons;
-use filemar_core::tags::TagMask;
 use filemar_fs::listing::{GroupLabel, ItemIx};
+use filemar_fs::tags::TagSet;
 use filemar_fs::usage::MediaInfo;
 
 /// The facts of the rows' cells, read-only; `core` is the core of the same list.
@@ -26,8 +26,8 @@ pub trait RowFacts {
     /// The Checksum column of item `i`.
     fn compared_checksum(&self, i: ItemIx, out: &mut String);
 
-    /// Writes the names of the tags in `mask`, in tag list order, into `out` ("Red, Work").
-    fn tag_names_into(&self, mask: TagMask, out: &mut String);
+    /// Writes the names of the tags of `set`, in tag list order, into `out` ("Red, Work").
+    fn tag_names_into(&self, set: TagSet, out: &mut String);
 
     /// Writes the text of a group head into `out`: its fixed name, a tag's name, a duplicate group's title or an
     /// extension's type.

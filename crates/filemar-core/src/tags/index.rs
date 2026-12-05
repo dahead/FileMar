@@ -1,13 +1,13 @@
-//! The tag index: which items carry tags, with their stored value. A cache in the config folder (`tags.json`,
-//! saved as path → value) for the view of all items with a tag, since attributes cannot be searched; the files
-//! stay the truth. It learns from what filemar writes and from every folder whose tags a list reads. Paths that
-//! are not valid Unicode are not indexed.
+//! The tag index: which items carry tags, with their tags. A cache in the config folder (`tags.json`, saved as
+//! path → stored value) for the view of all items with a tag, since attributes cannot be searched; the files stay
+//! the truth. It learns from what filemar writes and from every folder whose tags a list reads. Paths that are not
+//! valid Unicode are not indexed.
 
-use super::tag::{has, names};
-use filemar_fs::path::{LocalPath, PathCase, PathKey};
+use super::item::ItemTags;
+use filemar_fs::path::{FileName, LocalPath, PathCase, PathKey};
+use filemar_fs::tags::TagId;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
-use std::path::Path;
 
 /// File name of the index in the config folder.
 pub const INDEX_FILE: &str = "tags.json";
@@ -21,11 +21,11 @@ pub struct TagIndex {
     version: u64,
 }
 
-/// An indexed item: its path as given (valid Unicode) and its stored value.
+/// An indexed item: its path as given (valid Unicode) and its tags (never empty).
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Tagged {
     path: LocalPath,
-    value: String,
+    tags: ItemTags,
 }
 
 impl TagIndex {
@@ -54,37 +54,36 @@ impl TagIndex {
         self.items.is_empty()
     }
 
-    /// The stored value of `path`, as far as the index knows.
-    pub fn get(&self, path: &Path) -> Option<&str> {
-        self.items.get(&self.case.path_key(path)).map(|item| item.value.as_str())
-    }
-
-    /// Records `path`'s stored value (`None` or empty: no tags); returns whether the index changed.
-    pub fn set(&mut self, path: &Path, value: Option<&str>) -> bool {
+    /// Records `path`'s tags (empty: none); returns whether the index changed.
+    pub fn set(&mut self, path: &LocalPath, tags: &ItemTags) -> bool {
         if path.to_str().is_none() {
             return false;
         }
         let key = self.case.path_key(path);
-        let changed = match value.filter(|v| names(v).next().is_some()) {
-            Some(v) if self.items.get(&key).is_some_and(|old| old.value == v && old.path.as_path() == path) => false,
-            Some(v) => {
-                self.items.insert(key, Tagged { path: LocalPath::from_system(path), value: v.to_owned() });
-                true
-            }
-            None => self.items.remove(&key).is_some(),
+        let changed = if tags.is_empty() {
+            self.items.remove(&key).is_some()
+        } else if self.items.get(&key).is_some_and(|old| old.tags == *tags && old.path == *path) {
+            false
+        } else {
+            self.items.insert(key, Tagged { path: path.clone(), tags: tags.clone() });
+            true
         };
         self.version += u64::from(changed);
         changed
     }
 
-    /// Records the tags read for all items of `folder`: `tagged` holds the items carrying tags (name, value);
-    /// indexed items directly in `folder` that are not among them lost their tags. Returns whether it changed.
-    pub fn sync_folder<'a>(&mut self, folder: &Path, tagged: impl IntoIterator<Item = (&'a str, &'a str)>) -> bool {
+    /// Records the tags read for all items of `folder`: `tagged` holds the items carrying tags; indexed items
+    /// directly in `folder` that are not among them lost their tags. Returns whether it changed.
+    pub fn sync_folder<'a>(
+        &mut self,
+        folder: &LocalPath,
+        tagged: impl IntoIterator<Item = (&'a FileName, &'a ItemTags)>,
+    ) -> bool {
         let mut seen = Vec::new();
         let mut changed = false;
-        for (name, value) in tagged {
-            let path = folder.join(name);
-            changed |= self.set(&path, Some(value));
+        for (name, tags) in tagged {
+            let path = folder.join(name.as_str());
+            changed |= self.set(&path, tags);
             seen.push(self.case.path_key(&path));
         }
         let folder_key = self.case.path_key(folder);
@@ -119,14 +118,14 @@ impl TagIndex {
         for key in keys {
             let item = self.items.remove(&key).expect("key listed above");
             if let Some(new) = item.path.rebased(from, to, self.case) {
-                self.set(&new, Some(&item.value));
+                self.set(&new, &item.tags);
             }
         }
         self.version += 1;
     }
 
     /// `path` (and everything below it) is gone.
-    pub fn remove(&mut self, path: &Path) {
+    pub fn remove(&mut self, path: &LocalPath) {
         let key = self.case.path_key(path);
         let keys: Vec<PathKey> = self.children_of(&key).chain(std::iter::once(key.clone())).collect();
         for key in keys {
@@ -135,27 +134,22 @@ impl TagIndex {
         self.version += 1;
     }
 
-    /// The items carrying the tag `name`, in path order.
-    pub fn paths_with(&self, name: &str) -> Vec<LocalPath> {
-        self.items.values().filter(|item| has(&item.value, name)).map(|item| item.path.clone()).collect()
+    /// The items carrying `tag`, in path order.
+    pub fn paths_with(&self, tag: &TagId) -> Vec<LocalPath> {
+        self.items.values().filter(|item| item.tags.contains(tag)).map(|item| item.path.clone()).collect()
     }
 
-    /// The items below `folder` (all depths) with their stored values.
-    pub fn under(&self, folder: &Path) -> Vec<(LocalPath, String)> {
+    /// The items below `folder` (all depths) with their tags.
+    pub fn under(&self, folder: &LocalPath) -> Vec<(LocalPath, ItemTags)> {
         let key = self.case.path_key(folder);
         let found: Vec<PathKey> = self.children_of(&key).collect();
-        found.iter().filter_map(|k| self.items.get(k)).map(|item| (item.path.clone(), item.value.clone())).collect()
-    }
-
-    /// Every indexed item with its stored value.
-    pub fn iter(&self) -> impl Iterator<Item = (&LocalPath, &str)> {
-        self.items.values().map(|item| (&item.path, item.value.as_str()))
+        found.iter().filter_map(|k| self.items.get(k)).map(|item| (item.path.clone(), item.tags.clone())).collect()
     }
 }
 
 impl Serialize for TagIndex {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        s.collect_map(self.items.values().map(|item| (&item.path, &item.value)))
+        s.collect_map(self.items.values().filter_map(|item| Some((&item.path, item.tags.stored()?))))
     }
 }
 
@@ -165,7 +159,9 @@ impl<'de> Deserialize<'de> for TagIndex {
         let case = PathCase::default();
         let items = saved
             .into_iter()
-            .map(|(path, value)| (case.path_key(Path::new(&path)), Tagged { path: LocalPath::stored(path), value }))
+            .map(|(path, value)| (LocalPath::stored(path), ItemTags::parse(&value)))
+            .filter(|(_, tags)| !tags.is_empty())
+            .map(|(path, tags)| (case.path_key(&path), Tagged { path, tags }))
             .collect();
         Ok(Self { items, case, version: 0 })
     }

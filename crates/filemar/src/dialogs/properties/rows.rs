@@ -3,7 +3,9 @@
 
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::{controls, selectable};
+use filemar_core::tags::ItemTags;
 use filemar_fs::listing::ItemMeta;
+use filemar_fs::tags::TagId;
 use filemar_i18n::{t, tr_mark};
 use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::format;
@@ -82,19 +84,19 @@ pub(super) fn size_text(bytes: u64, out: &mut String) {
     out.push_str(&filemar_i18n::tf!("props.size_bytes", human, exact));
 }
 
-/// The tags of a stored value, each with its color dot (gray for a tag not in the list), like the Tags column.
-pub(super) fn tag_line(value: &str, cx: &gpui::App) -> Div {
-    let defs = SettingsStore::read(cx).list.tags.as_deref().unwrap_or_default();
+/// An item's tags, each with its color dot (gray for a tag not in the list), like the Tags column.
+pub(super) fn tag_line(tags: &ItemTags, cx: &gpui::App) -> Div {
+    let list = SettingsStore::read(cx).list.tags.clone().unwrap_or_default();
     let mut line = div().flex().flex_wrap().items_center().gap(px(10.0));
-    for name in filemar_core::tags::names(value) {
-        let color = defs.iter().find(|d| d.name == name).map_or_else(filemar_core::tags::gray, |d| d.color);
+    for name in tags.names() {
+        let color = list.color_of(&TagId::from(name.clone()));
         line = line.child(
             div()
                 .flex()
                 .items_center()
                 .gap(px(5.0))
                 .child(div().size(px(m::TAG_DOT)).rounded_full().bg(color.to_rgba()))
-                .child(name.to_owned()),
+                .child(name.to_string()),
         );
     }
     line

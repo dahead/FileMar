@@ -2,6 +2,7 @@
 //! all AND-combined. The order of the input index vector is kept.
 
 use super::{Ext, ExtId, ItemIx, Listing};
+use crate::tags::TagId;
 use crate::time::Timestamp;
 use chrono::{Datelike, Local, NaiveDate};
 use serde::{Deserialize, Serialize};
@@ -158,8 +159,8 @@ pub struct QuickFilter {
     pub kind: Kind,
     /// Only files with this extension (folders have none).
     pub extension: Option<Ext>,
-    /// Only items carrying this tag (`crate::tags`). [`Filter`] leaves it to the UI, which knows the items' tags.
-    pub tag: Option<String>,
+    /// Only items carrying this tag. [`Filter`] leaves it to the UI, which knows the items' tags.
+    pub tag: Option<TagId>,
 }
 
 impl QuickFilter {

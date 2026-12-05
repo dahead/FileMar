@@ -1,8 +1,8 @@
 //! The marks painted on items: the compare marks (the compare column's text, the bar at a row's edge, the badge on an
 //! icon), the tag dots, and the red cross of an unreachable drive.
 
-use filemar_core::tags::TagMask;
 use filemar_fs::compare::CompareMark;
+use filemar_fs::tags::TagSet;
 use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
@@ -71,36 +71,29 @@ pub fn badge(painter: &mut Painter, icon: Rect, mark: Option<CompareMark>, p: &P
     }
 }
 
-/// Width of the dots of `mask` (at most [`MAX_DOTS`] dots; 0 without tags).
-pub fn dots_width(mask: TagMask) -> f32 {
-    match mask.count_ones().min(MAX_DOTS) {
+/// Width of the dots of `tags` (at most [`MAX_DOTS`] dots; 0 without tags).
+pub fn dots_width(tags: TagSet) -> f32 {
+    match tags.len().min(MAX_DOTS) {
         0 => 0.0,
         n => m::TAG_DOT + (n - 1) as f32 * m::TAG_DOT_STEP,
     }
 }
 
 /// At most this many dots are drawn for an item (Finder: overlapping, the first tag on top).
-const MAX_DOTS: u32 = 3;
+const MAX_DOTS: usize = 3;
 
-/// Paints the dots of `mask` from `left`, centered on `cy`, each with a ring in `ring` (the background) that
-/// separates the overlapping dots; returns their width.
-pub fn paint_dots(painter: &mut Painter, left: f32, cy: f32, mask: TagMask, colors: &[Rgba], ring: Rgba) -> f32 {
-    let mut shown = [0usize; MAX_DOTS as usize];
-    let mut n = 0;
-    let mut rest = mask;
-    while rest != 0 && n < shown.len() {
-        shown[n] = rest.trailing_zeros() as usize;
-        rest &= rest - 1;
-        n += 1;
-    }
+/// Paints the dots of `tags` from `left`, centered on `cy`, each in the color `colors` holds for its bit, with a ring
+/// in `ring` (the background) that separates the overlapping dots; returns their width.
+pub fn paint_dots(painter: &mut Painter, left: f32, cy: f32, tags: TagSet, colors: &[Rgba], ring: Rgba) -> f32 {
+    let shown: Vec<_> = tags.iter().take(MAX_DOTS).collect();
     let r = m::TAG_DOT / 2.0;
-    for k in (0..n).rev() {
-        let Some(&color) = colors.get(shown[k]) else { continue };
+    for (k, bit) in shown.iter().enumerate().rev() {
+        let Some(&color) = colors.get(bit.position()) else { continue };
         let c = v2(left + r + k as f32 * m::TAG_DOT_STEP, cy);
         painter.circle_filled(c, r + 1.0, ring);
         painter.circle_filled(c, r, color);
     }
-    dots_width(mask)
+    dots_width(tags)
 }
 
 /// A small red cross at the lower right corner of the icon in `icon`.

@@ -5,6 +5,7 @@
 use crate::window_ref::WindowRef;
 use filemar_core::cloud::SyncPairId;
 use filemar_core::update::Release;
+use filemar_fs::tags::TagId;
 use gpui::{App, Window};
 use std::rc::Rc;
 
@@ -79,9 +80,9 @@ pub(crate) trait UpdateHost {
 /// What the tags page needs from the window: changes that reach the files.
 pub(crate) trait TagHost {
     /// The tag `old` is called `new` now, in the list and in every file carrying it.
-    fn rename(&self, old: &str, new: &filemar_fs::tags::TagName, window: &mut Window, cx: &mut App);
-    /// The tag `name` leaves the list and every file carrying it.
-    fn delete(&self, name: &str, window: &mut Window, cx: &mut App);
+    fn rename(&self, old: &TagId, new: &filemar_fs::tags::TagName, window: &mut Window, cx: &mut App);
+    /// The tag leaves the list and every file carrying it.
+    fn delete(&self, tag: &TagId, window: &mut Window, cx: &mut App);
 }
 
 /// What the saved searches' list needs from the window.

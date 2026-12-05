@@ -1,14 +1,14 @@
 //! What the FSN view shows of its objects that changes without a new scene: which items are cut, the folder colors
 //! and the tags. The shown items take them from the list; for the scanned subfolders they are worked out here once
 //! per change of their source or of the scan, never per frame: the cut nodes from the clipboard's cut mark, each
-//! folder node's color (its own or its nearest colored ancestor's), and the tag masks of the nodes the tag index
+//! folder node's color (its own or its nearest colored ancestor's), and the tag sets of the nodes the tag index
 //! knows (read on the scan's worker).
 
 use super::NodeTags;
 
 use crate::model::Owner;
 use filemar_core::folder_colors::{FolderColors, Rgb};
-use filemar_core::tags::{self, TagMask};
+use filemar_fs::tags::TagSet;
 use filemar_fs::tree::{NONE, Tree};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::App;
@@ -25,16 +25,16 @@ pub(super) struct States {
     colors: Vec<Option<Rgb>>,
     root_color: Option<Rgb>,
     colors_key: Option<(u64, u64)>,
-    /// Stored tag values of scan nodes (by node) and a counter of their changes; their tag masks (only nonzero
-    /// ones) and the (settings version, values version) those follow.
+    /// The tags of scan nodes (by node) and a counter of their changes; their tag sets (only of tagged nodes) and
+    /// the (settings version, values version) those follow.
     tag_values: NodeTags,
     values_version: u64,
-    masks: HashMap<u32, TagMask>,
-    masks_key: Option<(u64, u64)>,
+    sets: HashMap<u32, TagSet>,
+    sets_key: Option<(u64, u64)>,
 }
 
 impl States {
-    /// Brings the cut nodes, the folder colors and the tag masks of the scan `tree` (version `version`) up to date
+    /// Brings the cut nodes, the folder colors and the tag sets of the scan `tree` (version `version`) up to date
     /// (only what changed).
     pub(super) fn sync(&mut self, vcx: &mut ViewMut<'_>, tree: Option<&Tree>, version: u64, cx: &App) {
         let settings = vcx.host().settings(cx);
@@ -63,11 +63,11 @@ impl States {
             }
         }
         let key = (vcx.host().settings_version(cx), s.values_version);
-        if s.masks_key != Some(key) {
-            s.masks_key = Some(key);
-            let list = settings.list.tags.as_deref().unwrap_or_default();
-            let masks = s.tag_values.iter().map(|(n, value)| (*n, tags::mask(list, value)));
-            s.masks = masks.filter(|(_, mask)| *mask != 0).collect();
+        if s.sets_key != Some(key) {
+            s.sets_key = Some(key);
+            let list = settings.list.tags.clone().unwrap_or_default();
+            let sets = s.tag_values.iter().map(|(n, tags)| (*n, list.set_of(tags)));
+            s.sets = sets.filter(|(_, set)| !set.is_empty()).collect();
         }
     }
 
@@ -89,13 +89,12 @@ impl States {
         }
     }
 
-    /// The tags of the item `owner` stands for, as bits by tag list position.
-    pub(super) fn tags(&self, vcx: &ViewRead<'_>, owner: Owner) -> TagMask {
+    /// The tags of the item `owner` stands for.
+    pub(super) fn tags(&self, vcx: &ViewRead<'_>, owner: Owner) -> TagSet {
         match owner {
-            Owner::Row(row) => vcx.tag_mask(vcx.core.shown().view()[row as usize]),
-            Owner::Node(_) if self.masks.is_empty() => 0,
-            Owner::Node(n) => self.masks.get(&n).copied().unwrap_or(0),
-            Owner::Root | Owner::Behind(_) => 0,
+            Owner::Row(row) => vcx.tag_set(vcx.core.shown().view()[row as usize]),
+            Owner::Node(n) => self.sets.get(&n).copied().unwrap_or_default(),
+            Owner::Root | Owner::Behind(_) => TagSet::EMPTY,
         }
     }
 

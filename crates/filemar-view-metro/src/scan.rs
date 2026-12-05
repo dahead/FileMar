@@ -36,11 +36,11 @@ pub(crate) enum Source {
 }
 
 /// The tags of `tree`'s folders below `anchor` as the tag index knows them (blocking: on the worker).
-fn node_tags(host: &dyn ViewHost, tree: &Tree, anchor: &Path) -> NodeTags {
+fn node_tags(host: &dyn ViewHost, tree: &Tree, anchor: &LocalPath) -> NodeTags {
     let mut found: NodeTags = host
-        .tags_under(anchor.to_path_buf())
+        .tags_under(anchor.clone())
         .into_iter()
-        .filter_map(|(path, value)| Some((node_of(tree, anchor, &path)?, value.into_boxed_str())))
+        .filter_map(|(path, tags)| Some((node_of(tree, anchor, &path)?, tags)))
         .collect();
     found.sort_unstable_by_key(|(n, _)| *n);
     found
@@ -104,7 +104,7 @@ pub(super) fn start(
     let (send, reader, host) = (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader(), vcx.host());
     let started = filemar_ui_base::worker::spawn("metro-scan", move || {
         if let Ok(tree) = scan(&root, &[top], reader.as_ref(), limits, &control) {
-            let tags = node_tags(host, &tree, &anchor);
+            let tags = node_tags(host, &tree, &local);
             send.send(run, Scanned { anchor, tree: Arc::new(tree), tags });
         }
     });

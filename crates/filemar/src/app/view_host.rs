@@ -11,13 +11,14 @@ use crate::ops::clip::CutMark;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
+use filemar_core::tags::ItemTags;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind};
+use filemar_fs::path::LocalPath;
 use filemar_platform::{Location, PlaceIcon};
 use filemar_view::view_cmd::ViewCmd;
 use filemar_view::view_host::{CutMarks, IconGeneration, ItemIcons, ThumbStamp, ViewHost};
 use gpui::{App, BorrowAppContext as _, EntityId, Window};
-use std::path::PathBuf;
 
 /// The one host every list hands its views.
 pub(crate) static HOST: AppViewHost = AppViewHost;
@@ -53,7 +54,7 @@ impl ViewHost for AppViewHost {
         CutMark::get(cx).map(|c| CutMarks { folder: &c.folder, names: &c.names, version: c.version })
     }
 
-    fn tags_under(&self, folder: PathBuf) -> Vec<(PathBuf, String)> {
+    fn tags_under(&self, folder: LocalPath) -> Vec<(LocalPath, ItemTags)> {
         crate::tag_index::items_under(folder)
     }
 

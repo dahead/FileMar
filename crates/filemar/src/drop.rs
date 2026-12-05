@@ -16,6 +16,7 @@
 use crate::app_state::settings_store::SettingsStore;
 use filemar_fs::listing::ItemKind;
 use filemar_fs::path::{Item, ItemLocation, ItemPath, LocalPath, MountPoints, Place};
+use filemar_fs::tags::TagId;
 use filemar_fs::transfer::TransferMode;
 use filemar_platform::dnd::{DragKeys, DropEffect};
 use filemar_ui_base::place_label::PlaceLabel as _;
@@ -38,7 +39,7 @@ pub(crate) trait DropHost {
     /// A drop of `paths` on `window`: when it carries tabs, they come to the window (true: the drop is handled).
     fn drop_tabs(&self, paths: &ExternalPaths, window: &mut Window, cx: &mut App) -> bool;
     /// The dropped `paths` get the tag `tag`.
-    fn tag(&self, paths: Vec<PathBuf>, tag: &str, window: &mut Window, cx: &mut App);
+    fn tag(&self, paths: Vec<PathBuf>, tag: &TagId, window: &mut Window, cx: &mut App);
     /// Links to the dragged items in `folder`.
     fn link(&self, drag: &Drag, folder: LocalPath, window: &mut Window, cx: &mut App);
     /// Copies or moves the dragged items into `folder` as an operation of `window` (items of an archive from their
@@ -408,8 +409,8 @@ pub(crate) fn target<E: InteractiveElement>(element: E, folder: Option<Place>, h
 }
 
 /// A drop target that gives the dropped items the tag `tag` (the navigation pane's Tags section).
-pub(crate) fn tag_target<E: InteractiveElement>(element: E, tag: String, highlight: Rgba) -> E {
-    let tag: Rc<str> = tag.into();
+pub(crate) fn tag_target<E: InteractiveElement>(element: E, tag: TagId, highlight: Rgba) -> E {
+    let tag = Rc::new(tag);
     let other = tag.clone();
     element
         .drag_over::<FileDrag>(
@@ -465,7 +466,7 @@ pub(crate) fn shelf_target<E: InteractiveElement>(element: E, highlight: Rgba) -
         })
 }
 
-fn tag_dropped(paths: Vec<PathBuf>, tag: &str, window: &mut Window, cx: &mut App) {
+fn tag_dropped(paths: Vec<PathBuf>, tag: &TagId, window: &mut Window, cx: &mut App) {
     if let Some(host) = host(cx) {
         host.tag(paths, tag, window, cx);
     }

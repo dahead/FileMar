@@ -11,8 +11,8 @@ use super::node_of;
 use crate::model::Map;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::step::Step;
-use filemar_core::tags::{self, TagMask};
 use filemar_fs::listing::TextFilter;
+use filemar_fs::tags::TagSet;
 use filemar_fs::tree::{NONE, Node, Tree};
 use filemar_view::node_tags::NodeTags;
 use filemar_view::view_cx::ViewMut;
@@ -31,12 +31,12 @@ pub(super) struct States {
     /// Each node's folder color (empty without colors), and the (colors version, trees) they follow.
     colors: Vec<Option<Rgb>>,
     colors_key: Option<(u64, u64)>,
-    /// Stored tag values of nodes and a counter of their changes; their tag masks (only nonzero ones) and the
-    /// (settings version, values version) those follow.
+    /// The tags of nodes and a counter of their changes; their tag sets (only of tagged nodes) and the (settings
+    /// version, values version) those follow.
     tag_values: NodeTags,
     values_version: u64,
-    masks: HashMap<u32, TagMask>,
-    masks_key: Option<(u64, u64)>,
+    sets: HashMap<u32, TagSet>,
+    sets_key: Option<(u64, u64)>,
 }
 
 #[derive(Default)]
@@ -53,7 +53,7 @@ pub(super) struct Search {
 }
 
 impl States {
-    /// Brings the cut folders, the folder colors and the tag masks of `tree` (below `anchor`, counted `trees` by
+    /// Brings the cut folders, the folder colors and the tag sets of `tree` (below `anchor`, counted `trees` by
     /// arrival) up to date (only what changed).
     pub(super) fn sync(&mut self, vcx: &ViewMut<'_>, cx: &gpui::App, (anchor, tree, trees): (&Path, &Tree, u64)) {
         let settings = vcx.host().settings(cx);
@@ -88,11 +88,11 @@ impl States {
             }
         }
         let key = (vcx.host().settings_version(cx), s.values_version);
-        if s.masks_key != Some(key) {
-            s.masks_key = Some(key);
-            let list = settings.list.tags.as_deref().unwrap_or_default();
-            let masks = s.tag_values.iter().map(|(n, value)| (*n, tags::mask(list, value)));
-            s.masks = masks.filter(|(_, mask)| *mask != 0).collect();
+        if s.sets_key != Some(key) {
+            s.sets_key = Some(key);
+            let list = settings.list.tags.clone().unwrap_or_default();
+            let sets = s.tag_values.iter().map(|(n, tags)| (*n, list.set_of(tags)));
+            s.sets = sets.filter(|(_, set)| !set.is_empty()).collect();
         }
     }
 
@@ -106,13 +106,12 @@ impl States {
         self.colors.get(node as usize).copied().flatten()
     }
 
-    /// The tags of node `node`, as bits by tag list position.
-    pub(super) fn tags(&self, node: u32) -> TagMask {
-        let masks = &self.masks;
-        if masks.is_empty() { 0 } else { masks.get(&node).copied().unwrap_or(0) }
+    /// The tags of node `node`.
+    pub(super) fn tags(&self, node: u32) -> TagSet {
+        self.sets.get(&node).copied().unwrap_or_default()
     }
 
-    /// The stored tag values of the nodes.
+    /// The tags of the nodes.
     pub(super) fn node_tags(&self) -> &NodeTags {
         &self.tag_values
     }

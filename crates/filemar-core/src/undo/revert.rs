@@ -78,9 +78,8 @@ impl Env<'_> {
             }
             UndoEntry::Tags { previous } => {
                 let mut inverse = Vec::new();
-                for (path, value) in previous {
-                    let written =
-                        self.tags.read(path).and_then(|now| self.tags.write(path, value.as_deref()).map(|()| now));
+                for (path, before) in previous {
+                    let written = self.tags.read(path).and_then(|now| self.tags.write(path, before).map(|()| now));
                     match written {
                         Ok(now) => inverse.push((path.clone(), now)),
                         Err(e) => self.errors.push(OpError::new(path.to_path_buf(), e.to_string())),

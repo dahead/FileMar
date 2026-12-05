@@ -109,8 +109,10 @@ pub(super) fn read_page(
         return;
     }
     send(PageMsg::Details(platform.items().file_details(path)));
-    if let Ok(Some(value)) = platform.tags().read(path) {
-        send(PageMsg::Tags(value));
+    if let Ok(tags) = platform.tags().read(path)
+        && !tags.is_empty()
+    {
+        send(PageMsg::Tags(tags));
     }
     if volume {
         // A drive is not counted file by file: its capacity and free space say how full it is.

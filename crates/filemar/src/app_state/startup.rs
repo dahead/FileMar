@@ -45,7 +45,7 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     crate::commands::set_platform();
     filemar_ui_base::format::apply_locale(&settings, discovery.system_language());
     // The first start names Finder's color tags in the UI language; they are saved with the next change.
-    settings.list.tags.get_or_insert_with(filemar_core::tags::defaults);
+    settings.list.tags.get_or_insert_with(filemar_core::tags::TagList::defaults);
     cx.set_global(discovery);
     cx.set_global(Updater::new(&settings));
     connect_remote(repaint.clone());

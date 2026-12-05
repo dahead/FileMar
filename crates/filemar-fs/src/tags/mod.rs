@@ -5,4 +5,4 @@ mod name;
 mod set;
 
 pub use name::{TagId, TagName, TagNameError};
-pub use set::TagSet;
+pub use set::{TagBit, TagSet};

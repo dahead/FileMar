@@ -55,7 +55,7 @@ pub(crate) mod view_states;
 mod worker_link;
 
 // The list's API for the window code (status bar, drag & drop, clipboard, search box).
-pub(crate) use annotations::{CompareShow, FILTER_MARKS, mark_color};
+pub(crate) use annotations::{CompareShow, FILTER_MARKS, TagCheck, mark_color};
 pub(crate) use filemar_view::core::ListingStamp;
 pub(crate) use finding::Scope;
 
@@ -224,7 +224,7 @@ impl FileList {
             deep: if filter.is_some() { self.finding.kept_while_filtering(self.core.mode()) } else { HashSet::new() },
             filter,
             compare: self.annotations.compare().stage(now),
-            tag: self.annotations.tag_stage(self.finding.find().quick().tag.as_deref(), now),
+            tag: self.annotations.tag_stage(self.finding.find().quick().tag.as_ref(), now),
         };
         let counts = shaping::shape(self.core.listing(), self.core.shown().order(), &inputs, &mut view);
         *self.core.shown_mut().view_mut() = view;

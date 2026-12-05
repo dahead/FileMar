@@ -1,14 +1,15 @@
 //! The tags of the shown items as the list keeps them (core `tags`): only tagged items (few in any folder), each with
-//! its stored value and a mask of its tags by tag list position, kept for one index stamp; the tag list's colors and
-//! names as of one settings version; the worker that reads the tags, never on the UI thread.
+//! its tags and their set of tag bits, kept for one index stamp; the tag list and its colors as of one settings
+//! version; the worker that reads the tags, never on the UI thread.
 
 use crate::list::receive::Async;
-use filemar_core::tags::{self, TagDef, TagMask};
+use filemar_core::tags::{ItemTags, TagDef, TagList};
 use filemar_fs::listing::{ItemIx, ItemVec, Listing};
+use filemar_fs::path::{FileName, LocalPath};
+use filemar_fs::tags::{TagBit, TagId, TagName, TagSet};
 use filemar_view::core::{Content, IndexStamp};
 use gpui::Rgba;
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Sender, channel};
@@ -22,16 +23,16 @@ const BATCH_TIME: Duration = Duration::from_millis(80);
 pub(super) enum TagJob {
     /// Every item of the folder, in `order` (sorted: the top rows first). The worker drops it once `id` is not the
     /// newest full read any more.
-    All { key: IndexStamp, id: u64, listing: Arc<Listing>, folder: PathBuf, order: Vec<ItemIx> },
+    All { key: IndexStamp, id: u64, listing: Arc<Listing>, folder: LocalPath, order: Vec<ItemIx> },
     /// These items (watcher changes, tagging).
-    Items { key: IndexStamp, items: Vec<(ItemIx, PathBuf)> },
+    Items { key: IndexStamp, items: Vec<(ItemIx, LocalPath)> },
 }
 
 /// A batch of read tags.
 pub(in crate::list) struct TagRead {
     key: IndexStamp,
-    /// Tagged items (item, stored value).
-    found: Vec<(ItemIx, String)>,
+    /// Tagged items.
+    found: Vec<(ItemIx, ItemTags)>,
     /// Items read without tags.
     untagged: Vec<ItemIx>,
     /// The full read with this id is complete.
@@ -50,13 +51,13 @@ impl TagRead {
 }
 
 struct Tagged {
-    mask: TagMask,
-    value: Box<str>,
+    set: TagSet,
+    tags: ItemTags,
 }
 
 /// What taking a batch of read tags changed.
 pub(super) struct Taken {
-    /// The masks changed.
+    /// The tag sets changed.
     pub(super) changed: bool,
     /// Tags were found that the tag list lacked: they are in `list` now.
     pub(super) missing: bool,
@@ -68,52 +69,49 @@ pub(super) struct Taken {
 
 /// The tags of one list's items.
 #[derive(Default)]
-pub(in crate::list) struct TagMasks {
+pub(in crate::list) struct TagSets {
     key: IndexStamp,
     values: HashMap<ItemIx, Tagged>,
-    /// Settings version the masks and colors follow.
+    /// Settings version the sets, the list and the colors follow.
     settings_version: Option<u64>,
-    /// Color and name of each tag list position.
+    list: TagList,
+    /// The colors of the tags with a bit, by bit.
     colors: Vec<Rgba>,
-    names: Vec<String>,
     worker: Option<Sender<TagJob>>,
     /// Id of the newest full read.
     current: Arc<AtomicU64>,
 }
 
-impl TagMasks {
-    /// The tags of `item` as bits by tag list position (0: none or not read yet); none while the tags were read
-    /// for other items than `stamp` names (another folder, search results).
-    pub(in crate::list) fn mask_of(&self, item: ItemIx, stamp: IndexStamp) -> TagMask {
-        if self.values.is_empty() || self.key != stamp { 0 } else { self.values.get(&item).map_or(0, |t| t.mask) }
+impl TagSets {
+    /// The tags of `item` read so far (none for an item whose tags are not read yet); none while the tags were
+    /// read for other items than `stamp` names (another folder, search results).
+    pub(in crate::list) fn set_of(&self, item: ItemIx, stamp: IndexStamp) -> TagSet {
+        if self.key != stamp { TagSet::EMPTY } else { self.values.get(&item).map_or(TagSet::EMPTY, |t| t.set) }
     }
 
-    /// Colors of the tag list positions.
+    /// The colors of the tags with a bit, by bit.
     pub(in crate::list) fn colors(&self) -> &[Rgba] {
         &self.colors
     }
 
-    /// The list position of the tag `name`.
-    pub(in crate::list) fn position(&self, name: &str) -> Option<usize> {
-        self.names.iter().position(|n| n == name)
+    /// The bit of `tag` in the tag list followed.
+    pub(in crate::list) fn bit(&self, tag: &TagId) -> Option<TagBit> {
+        self.list.bit(tag)
     }
 
-    /// Name of the tag at list position `pos`.
-    pub(in crate::list) fn name(&self, pos: usize) -> &str {
-        self.names.get(pos).map_or("", String::as_str)
+    /// The name of the tag with bit `bit`.
+    pub(in crate::list) fn name(&self, bit: TagBit) -> Option<&TagName> {
+        self.list.at(bit).map(|d| &d.name)
     }
 
-    /// Writes the names of the tags in `mask`, in tag list order, into `buf` ("Red, Work").
-    pub(in crate::list) fn names_into(&self, buf: &mut String, mask: TagMask) {
+    /// Writes the names of the tags of `set`, in tag list order, into `buf` ("Red, Work").
+    pub(in crate::list) fn names_into(&self, buf: &mut String, set: TagSet) {
         buf.clear();
-        let mut rest = mask;
-        while rest != 0 {
-            let pos = rest.trailing_zeros() as usize;
-            rest &= rest - 1;
+        for name in set.iter().filter_map(|bit| self.name(bit)) {
             if !buf.is_empty() {
                 buf.push_str(", ");
             }
-            buf.push_str(self.name(pos));
+            buf.push_str(name.as_str());
         }
     }
 
@@ -126,7 +124,7 @@ impl TagMasks {
     }
 
     /// A job reading every item of the content in `order`, the newest full read from now on.
-    pub(super) fn full_read(&self, content: &Content, folder: PathBuf, order: Vec<ItemIx>) -> TagJob {
+    pub(super) fn full_read(&self, content: &Content, folder: LocalPath, order: Vec<ItemIx>) -> TagJob {
         let id = self.current.fetch_add(1, Ordering::Relaxed) + 1;
         TagJob::All { key: content.index_stamp(), id, listing: content.shared(), folder, order }
     }
@@ -147,7 +145,7 @@ impl TagMasks {
 
     /// Takes a batch read for the content's items (the caller checked its key); tags found that the tag `list`
     /// lacks are added to it.
-    pub(super) fn take(&mut self, read: TagRead, content: &Content, list: &mut Vec<TagDef>) -> Taken {
+    pub(super) fn take(&mut self, read: TagRead, content: &Content, list: &mut TagList) -> Taken {
         self.reset_if_stale(content);
         let changed = !read.found.is_empty() || (!self.values.is_empty() && !read.untagged.is_empty());
         if !self.values.is_empty() {
@@ -156,57 +154,56 @@ impl TagMasks {
             }
         }
         let mut missing = false;
-        for (_, value) in &read.found {
-            missing |= tags::add_missing(list, value);
+        for (_, tags) in &read.found {
+            missing |= list.add_missing(tags);
         }
-        for (i, value) in read.found {
+        for (i, tags) in read.found {
             if !content.listing().contains(i) {
                 continue;
             }
-            let mask = tags::mask(list, &value);
-            self.values.insert(i, Tagged { mask, value: value.into() });
+            self.values.insert(i, Tagged { set: list.set_of(&tags), tags });
         }
         let done = read.done.is_some_and(|id| id == self.current.load(Ordering::Relaxed));
         Taken { changed, missing, done, fresh: done || read.done.is_none() }
     }
 
-    /// The tagged items by name with their stored values (for the tag index).
-    pub(super) fn tagged(&self, listing: &Listing) -> Vec<(String, String)> {
-        self.values.iter().map(|(&i, t)| (listing.name(i).to_owned(), t.value.to_string())).collect()
+    /// The tagged items by name with their tags (for the tag index).
+    pub(super) fn tagged(&self, listing: &Listing) -> Vec<(FileName, ItemTags)> {
+        self.values.iter().filter_map(|(&i, t)| Some((FileName::new(listing.name(i))?, t.tags.clone()))).collect()
     }
 
     /// Follows the tag `list` of settings version `version` (names, colors, order); returns whether the colors,
-    /// names or masks changed, `None` when the version was followed already.
-    pub(super) fn sync_list(&mut self, version: u64, list: &[TagDef], color: impl Fn(&TagDef) -> Rgba) -> Option<bool> {
+    /// the names with a bit or the sets changed, `None` when the version was followed already.
+    pub(super) fn sync_list(&mut self, version: u64, list: &TagList, color: impl Fn(&TagDef) -> Rgba) -> Option<bool> {
         if self.settings_version == Some(version) {
             return None;
         }
         self.settings_version = Some(version);
-        let colors: Vec<Rgba> = list.iter().take(tags::MAX_SHOWN).map(color).collect();
-        let names = list.iter().take(tags::MAX_SHOWN).map(|t| &t.name);
-        let mut changed = colors != self.colors || !names.clone().eq(self.names.iter());
+        let colors: Vec<Rgba> = list.shown().map(|(_, d)| color(d)).collect();
+        let names = |l: &TagList| l.shown().map(|(_, d)| d.name.clone()).collect::<Vec<_>>();
+        let mut changed = colors != self.colors || names(list) != names(&self.list);
         self.colors = colors;
-        self.names = names.cloned().collect();
+        self.list = list.clone();
         for t in self.values.values_mut() {
-            let mask = tags::mask(list, &t.value);
-            changed |= mask != t.mask;
-            t.mask = mask;
+            let set = list.set_of(&t.tags);
+            changed |= set != t.set;
+            t.set = set;
         }
         Some(changed)
     }
 
-    /// Per item index of the content: the tag masks; empty when no item has tags.
-    pub(super) fn masks(&self, content: &Content) -> ItemVec<u64> {
+    /// Per item index of the content: the tag sets; empty when no item has tags.
+    pub(super) fn sets(&self, content: &Content) -> ItemVec<TagSet> {
         if self.values.is_empty() || !content.accepts(self.key) {
             return ItemVec::new();
         }
-        let mut masks = ItemVec::filled(content.listing().len(), 0);
+        let mut sets = ItemVec::filled(content.listing().len(), TagSet::EMPTY);
         for (&i, t) in &self.values {
-            if let Some(m) = masks.get_mut(i) {
-                *m = t.mask;
+            if let Some(s) = sets.get_mut(i) {
+                *s = t.set;
             }
         }
-        masks
+        sets
     }
 }
 
@@ -217,19 +214,16 @@ fn start_worker(send: impl Fn(Async) + Send + 'static, current: Arc<AtomicU64>) 
         for job in rx {
             match job {
                 TagJob::All { key, id, listing, folder, order } => {
-                    let mut path = folder;
                     let mut read = TagRead::new(key);
                     let mut since = Instant::now();
                     for (n, &i) in order.iter().enumerate() {
                         if current.load(Ordering::Relaxed) != id {
                             break;
                         }
-                        path.push(listing.os_name(i));
-                        match store.read(&path) {
-                            Ok(Some(value)) => read.found.push((i, value)),
+                        match store.read(&folder.join(listing.os_name(i))) {
+                            Ok(tags) if !tags.is_empty() => read.found.push((i, tags)),
                             _ => read.untagged.push(i),
                         }
-                        path.pop();
                         let last = n + 1 == order.len();
                         if last {
                             read.done = Some(id);
@@ -244,7 +238,7 @@ fn start_worker(send: impl Fn(Async) + Send + 'static, current: Arc<AtomicU64>) 
                     let mut read = TagRead::new(key);
                     for (i, path) in items {
                         match store.read(&path) {
-                            Ok(Some(value)) => read.found.push((i, value)),
+                            Ok(tags) if !tags.is_empty() => read.found.push((i, tags)),
                             _ => read.untagged.push(i),
                         }
                     }
