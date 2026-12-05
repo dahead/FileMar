@@ -60,8 +60,8 @@ impl Disconnect {
             .filter(|l| l.group == LocationGroup::Network && matches!(l.kind, LocationKind::NetworkDrive { .. }))
             .map(|l| Entry {
                 name: l.name.clone(),
-                detail: l.remote.clone().unwrap_or_else(|| l.path.to_string_lossy().into_owned()),
-                action: DisconnectEvent::Disconnect(l.path.clone()),
+                detail: l.network.as_ref().map_or_else(|| l.path.to_string_lossy().into_owned(), ToString::to_string),
+                action: DisconnectEvent::Disconnect(l.path.to_path_buf()),
             })
             .collect();
         entries.extend(filemar_remote::hub().connected().into_iter().map(|server| Entry {

@@ -1,7 +1,8 @@
 //! Data types exchanged between the platform layer and the app.
 
 pub use filemar_core::cloud::{CloudId, CloudProvider};
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::{DriveLetter, LocalPath};
+pub use filemar_fs::server::NetworkSource;
 use filemar_fs::time::Timestamp;
 use std::ffi::{OsStr, OsString};
 use std::io;
@@ -92,8 +93,8 @@ pub struct Capabilities {
 /// A volume that is present but not mounted (Linux, UDisks2): mounting it gives it a folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Volume {
-    /// Device path, e.g. `/dev/sdb1` (what [`crate::Volumes::mount`] takes).
-    pub device: String,
+    /// What [`crate::Volumes::mount`] takes.
+    pub device: DevicePath,
     /// The file system label, else a size like "16 GB volume".
     pub name: String,
 }
@@ -137,7 +138,7 @@ pub struct ConnectRequest {
     pub user: Option<filemar_fs::server::UserName>,
     pub password: String,
     /// Windows: the drive letter the share gets (`None`: none, the UNC path is shown).
-    pub drive: Option<char>,
+    pub drive: Option<DriveLetter>,
     /// Windows with a drive letter: a persistent connection, restored at sign-in.
     pub remember: bool,
 }
@@ -253,35 +254,76 @@ impl PlaceIcon {
 pub struct Location {
     /// Display name (already in the user's language where the system provides it).
     pub name: String,
-    pub path: PathBuf,
+    pub path: LocalPath,
     pub group: LocationGroup,
     pub kind: LocationKind,
     /// Nesting level (SharePoint libraries below their organization folder).
     pub indent: u8,
-    /// Network source (`\\server\share`, `server:/export`), if any.
-    pub remote: Option<String>,
-    /// Block device of a local volume where the system names one (`/dev/sda1`), shown in This PC.
-    pub device: Option<String>,
-    /// Cloud folders: the account or entry (hiding, actions).
-    pub cloud: Option<CloudId>,
+    /// A network drive's or mount's source.
+    pub network: Option<NetworkSource>,
+    /// The block device of a local volume where the system names one, shown in This PC.
+    pub device: Option<DevicePath>,
+    /// A cloud folder's account (hiding, actions, tooltip).
+    pub cloud: Option<CloudEntry>,
     /// The folder carries sync attributes (Cloud Files API): the Status column is shown in it.
     pub sync_state: bool,
 }
 
 impl Location {
-    pub fn new(name: impl Into<String>, path: impl Into<PathBuf>, group: LocationGroup, kind: LocationKind) -> Self {
+    pub fn new(name: impl Into<String>, path: LocalPath, group: LocationGroup, kind: LocationKind) -> Self {
         Self {
             name: name.into(),
-            path: path.into(),
+            path,
             group,
             kind,
             indent: 0,
-            remote: None,
+            network: None,
             device: None,
             cloud: None,
             sync_state: false,
         }
     }
+}
+
+/// The block device of a volume, as the system names it (`/dev/sda1`).
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct DevicePath(PathBuf);
+
+impl DevicePath {
+    /// A device the system names (UDisks2's `Device`).
+    pub fn from_system(path: impl Into<PathBuf>) -> DevicePath {
+        DevicePath(path.into())
+    }
+
+    /// The device a mount source names (`/dev/sda1`); `None` for another source (`tmpfs`, `server:/export`).
+    pub fn of_mount_source(source: &str) -> Option<DevicePath> {
+        source.starts_with("/dev/").then(|| DevicePath(PathBuf::from(source)))
+    }
+
+    pub fn as_path(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+
+impl std::fmt::Display for DevicePath {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.display().fmt(f)
+    }
+}
+
+/// The sync client's entry of a cloud folder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CloudEntry {
+    pub id: CloudId,
+    /// The account as the user knows it (`alice@cloud.example.com`), where the client names one.
+    pub account: Option<String>,
+}
+
+/// Whether the system may ask the user (for a password) while it connects.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Interaction {
+    MayAsk,
+    Silent,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

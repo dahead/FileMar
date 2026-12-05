@@ -261,19 +261,19 @@ fn location_rows(
         _ => locations,
     };
     let rows = this_pc.into_iter().chain(trash).chain(source.iter().filter(|l| l.group == group).map(|l| {
-        let state = net.states.get(&l.path);
+        let state = net.states.get(l.path.as_path());
         let remembered = l.kind == LocationKind::NetworkDrive { connected: false };
         let connected = state.map_or(!remembered, |s| s.connected);
         let unreachable = state.is_some_and(|s| !s.reachable);
         Row {
             section,
             name: l.name.clone().into(),
-            path: l.path.clone(),
+            path: l.path.to_path_buf(),
             indent: l.indent,
             state: RowState {
                 dim: !connected || unreachable,
                 unreachable,
-                network: (group == LocationGroup::Network).then(|| (connected, l.remote.clone())),
+                network: (group == LocationGroup::Network).then(|| (connected, l.network.clone().map(Box::new))),
             },
             file: false,
             sub: false,
@@ -285,9 +285,12 @@ fn location_rows(
                 kind => kind,
             }),
             cloud: match (l.kind, &l.cloud) {
-                (LocationKind::Cloud(provider), Some(id)) => {
-                    Some(Box::new(CloudTag { provider, id: id.clone(), account: l.remote.clone(), pair: None }))
-                }
+                (LocationKind::Cloud(provider), Some(entry)) => Some(Box::new(CloudTag {
+                    provider,
+                    id: entry.id.clone(),
+                    account: entry.account.clone(),
+                    pair: None,
+                })),
                 _ => None,
             },
             action: None,

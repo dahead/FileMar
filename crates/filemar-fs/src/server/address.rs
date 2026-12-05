@@ -4,7 +4,7 @@
 //! [`ServerAddress`]. SFTP, FTP and FTPS filemar speaks itself on both systems ([`ServerAddress::remote`]).
 
 use super::{RemotePath, Scheme, Server, ServerPath, UserName};
-use crate::path::HostName;
+use crate::path::{HostName, ServerName, UncPath};
 use std::fmt;
 
 /// A server and a folder on it, as the user typed them.
@@ -44,18 +44,6 @@ impl fmt::Display for AddressError {
 }
 
 impl std::error::Error for AddressError {}
-
-/// The scheme and host of a mount, as GVfs names its mounts (`smb://server`) or Windows a connected share
-/// (`\\server\share`), compared without case: tells a remembered server is connected.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct MountKey(String);
-
-impl MountKey {
-    /// The key of a mount the system lists (its URI or UNC path).
-    pub fn of_mount(text: &str) -> MountKey {
-        MountKey(text.to_lowercase())
-    }
-}
 
 impl fmt::Display for ServerAddress {
     /// The address in its canonical spelling (`smb://server/share`, `sftp://user@host:2222/path`): what a typed
@@ -125,7 +113,7 @@ impl ServerAddress {
 
     /// The UNC path Windows connects (SMB and WebDAV only): `\\server\share\folder`, `\\host@8080\path`,
     /// `\\host@SSL\path` (WebDAV's root is `DavWWWRoot`).
-    pub fn unc(&self) -> Option<String> {
+    pub fn unc(&self) -> Option<UncPath> {
         let host = self.server.host.as_str();
         let host = match (self.server.scheme, self.server.port) {
             (Scheme::Smb, _) => host.to_owned(),
@@ -135,11 +123,9 @@ impl ServerAddress {
             (Scheme::Davs, Some(p)) => format!("{host}@SSL@{p}"),
             (Scheme::Sftp | Scheme::Ftp | Scheme::Ftps, _) => return None,
         };
-        let path = match self.path.is_root() {
-            true => "DavWWWRoot".to_owned(),
-            false => self.path.parts().collect::<Vec<_>>().join("\\"),
-        };
-        Some(format!(r"\\{host}\{path}"))
+        let mut parts = self.path.parts();
+        let share = parts.next().unwrap_or("DavWWWRoot");
+        UncPath::new(ServerName::new(&host)?, share, parts)
     }
 
     /// The folder filemar opens itself for an SFTP, FTP or FTPS address (`user` replaces the address's user when
@@ -157,15 +143,5 @@ impl ServerAddress {
             Some(share) => filemar_i18n::tf!("connect.share_on_server", share, self.server.host),
             None => self.server.host.to_string(),
         }
-    }
-
-    /// The mount this address's server is, once the system connected it (`smb://server`).
-    pub fn mount_key(&self) -> MountKey {
-        MountKey::of_mount(&format!("{}://{}", self.server.scheme.name(), self.server.host))
-    }
-
-    /// The mount of the UNC path Windows connects for this address.
-    pub fn unc_mount_key(&self) -> Option<MountKey> {
-        self.unc().as_deref().map(MountKey::of_mount)
     }
 }

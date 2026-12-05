@@ -69,7 +69,7 @@ impl ItemActions {
         let answer = |_: &mut ItemActions, e: &DisconnectEvent, wcx: &mut WinCx<'_, '_>| match e {
             DisconnectEvent::Close => wcx.request(WindowRequest::CloseDialog),
             DisconnectEvent::Disconnect(path) if crate::remote_files::disconnect(path) => {}
-            DisconnectEvent::Disconnect(path) => NetworkMonitor::get(wcx.cx).connect(path.clone(), None),
+            DisconnectEvent::Disconnect(path) => NetworkMonitor::get(wcx.cx).disconnect(path.clone()),
             DisconnectEvent::Forget(address) => SettingsStore::change(wcx.cx, |s| {
                 s.tools.cloud.forget_server(address);
             }),

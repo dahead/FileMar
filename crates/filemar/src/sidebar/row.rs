@@ -5,7 +5,7 @@ use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::step::Step;
 use filemar_fs::path::PathCase;
 use filemar_fs::server::{ServerAddress, UserName};
-use filemar_platform::{Location, PlaceIcon};
+use filemar_platform::{DevicePath, Location, NetworkSource, PlaceIcon};
 use gpui::SharedString;
 use std::path::PathBuf;
 
@@ -23,7 +23,7 @@ pub(crate) enum SideAction {
     /// Open the settings page that manages the section's list (Favorites).
     Manage(Section),
     /// Connect a remembered network drive (path, share).
-    Reconnect(PathBuf, String),
+    Reconnect(PathBuf, NetworkSource),
     /// Disconnect a network drive or unmount a network mount.
     Disconnect(PathBuf),
     /// Leave a cloud account or entry out of the navigation pane.
@@ -31,7 +31,7 @@ pub(crate) enum SideAction {
     /// Read the sync clients' folders again.
     RefreshCloud,
     /// Mount the volume of a row that is not mounted (its device), then show it.
-    Mount(String),
+    Mount(DevicePath),
     /// Connect a remembered server's row (its address): at once with a known login, else through "Connect to
     /// server".
     ConnectRemembered(ServerAddress),
@@ -53,8 +53,8 @@ pub(crate) struct RowState {
     pub(crate) dim: bool,
     /// A network location that did not answer (red mark).
     pub(crate) unreachable: bool,
-    /// Network locations: whether connected, and the share (`\\\\server\\share`).
-    pub(crate) network: Option<(bool, Option<String>)>,
+    /// Network locations: whether connected, and where they come from.
+    pub(crate) network: Option<(bool, Option<Box<NetworkSource>>)>,
 }
 
 #[derive(Clone, Debug)]
@@ -86,7 +86,7 @@ pub(crate) struct Row {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum RowAction {
     /// A volume that is not mounted (its device): mount it.
-    Mount(String),
+    Mount(DevicePath),
     /// A remembered server that is not connected (its address): connect it.
     Connect(ServerAddress),
 }

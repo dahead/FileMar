@@ -118,7 +118,7 @@ fn volumes(locations: &[Location]) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = locations
         .iter()
         .filter(|l| matches!(l.group, LocationGroup::Drives | LocationGroup::Network))
-        .map(|l| l.path.clone())
+        .map(|l| l.path.to_path_buf())
         .collect();
     v.sort_by_key(|p| std::cmp::Reverse(p.as_os_str().len()));
     v

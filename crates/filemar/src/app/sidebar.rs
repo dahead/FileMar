@@ -320,9 +320,9 @@ fn side_row(
     let expander = expander(pane, row, index, zoom, p, cx);
     // Virtual folders have no path worth showing: their name says it.
     let mut tip = if row.is_virtual() { row.name.to_string() } else { row.path.to_string_lossy().into_owned() };
-    if let Some((_, Some(remote))) = &row.state.network {
+    if let Some((_, Some(source))) = &row.state.network {
         tip.push('\n');
-        tip.push_str(remote);
+        tip.push_str(&source.to_string());
     }
     if let Some(tag) = row.cloud.as_ref().filter(|_| !row.sub) {
         super::side_marks::cloud_tip(&mut tip, tag, row.state.dim);

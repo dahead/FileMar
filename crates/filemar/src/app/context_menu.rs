@@ -317,16 +317,16 @@ impl MenuBuilder<'_> {
         }
         let path = &path;
         let snapshot = NetworkMonitor::get(self.cx).snapshot();
-        let Some(loc) = snapshot.locations.iter().find(|l| l.path == *path) else { return };
+        let Some(loc) = snapshot.locations.iter().find(|l| *l.path == **path) else { return };
         let disconnected = loc.kind == filemar_platform::LocationKind::NetworkDrive { connected: false };
-        let (path, remote) = (loc.path.clone(), loc.remote.clone());
-        let entry = match remote {
-            Some(remote) if disconnected => MenuEntry::item(t("common.reconnect"), move |_, cx| {
-                NetworkMonitor::get(cx).connect(path.clone(), Some(remote.clone()));
+        let (path, source) = (loc.path.clone(), loc.network.clone());
+        let entry = match source {
+            Some(source) if disconnected => MenuEntry::item(t("common.reconnect"), move |_, cx| {
+                NetworkMonitor::get(cx).reconnect(path.to_path_buf(), source.clone());
             }),
             _ if disconnected => return,
             _ => MenuEntry::item(t("common.disconnect"), move |_, cx| {
-                NetworkMonitor::get(cx).connect(path.clone(), None);
+                NetworkMonitor::get(cx).disconnect(path.to_path_buf());
             }),
         };
         self.push(group, entry);

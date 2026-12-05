@@ -65,9 +65,9 @@ impl NavPane {
                 }
             }
             // On a worker, then the monitor checks again; an error goes to the status bar.
-            SideAction::Reconnect(path, remote) => NetworkMonitor::get(wcx.cx).connect(path, Some(remote)),
+            SideAction::Reconnect(path, source) => NetworkMonitor::get(wcx.cx).reconnect(path, source),
             SideAction::Disconnect(path) if crate::remote_files::disconnect(&path) => {}
-            SideAction::Disconnect(path) => NetworkMonitor::get(wcx.cx).connect(path, None),
+            SideAction::Disconnect(path) => NetworkMonitor::get(wcx.cx).disconnect(path),
             SideAction::HideCloud(id) => settings(wcx.cx, &|s| s.tools.cloud.set_account_hidden(&id, true)),
             SideAction::RefreshCloud => NetworkMonitor::get(wcx.cx).refresh_cloud(),
             // A volume that is not mounted is mounted, then shown.

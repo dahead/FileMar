@@ -3,20 +3,26 @@
 
 use super::user_dirs::{self, XdgUserDir};
 use super::xdg;
-use crate::types::{DiskSpace, Location, LocationGroup, LocationKind};
+use crate::types::{DevicePath, DiskSpace, Location, LocationGroup, LocationKind, NetworkSource};
+use filemar_fs::path::{HostName, LocalPath};
 use std::path::{Path, PathBuf};
 
 /// The home folder and the XDG user folders the sidebar shows (those that exist and are not the home itself).
 pub(crate) fn user_folders() -> Vec<Location> {
     let home = xdg::home();
     let dirs = user_dirs::read(&home);
-    let mut result = vec![Location::new(folder_name(&home), &home, LocationGroup::User, LocationKind::Home)];
+    let home_location = Location::new(folder_name(&home), local(&home), LocationGroup::User, LocationKind::Home);
+    let mut result = vec![home_location];
     for dir in XdgUserDir::SIDEBAR {
         if let Some((_, path)) = dirs.iter().find(|(d, p)| *d == dir && *p != home && p.is_dir()) {
-            result.push(Location::new(folder_name(path), path, LocationGroup::User, dir.location_kind()));
+            result.push(Location::new(folder_name(path), local(path), LocationGroup::User, dir.location_kind()));
         }
     }
     result
+}
+
+fn local(path: &Path) -> LocalPath {
+    LocalPath::from_system(path)
 }
 
 fn folder_name(path: &Path) -> String {
@@ -30,7 +36,7 @@ pub(crate) fn parse_bookmarks(text: &str) -> Vec<Location> {
             let (uri, label) = line.split_once(' ').map_or((line, None), |(u, l)| (u, Some(l.trim())));
             let path = xdg::uri_to_path(uri.trim())?;
             let name = label.filter(|l| !l.is_empty()).map_or_else(|| folder_name(&path), str::to_owned);
-            Some(Location::new(name, path, LocationGroup::Bookmarks, LocationKind::Folder))
+            Some(Location::new(name, local(&path), LocationGroup::Bookmarks, LocationKind::Folder))
         })
         .collect()
 }
@@ -133,14 +139,16 @@ pub(crate) fn parse_mountinfo(text: &str) -> Vec<Location> {
         let system = ["/proc", "/sys", "/dev", "/run", "/boot", "/snap", "/var", "/tmp", "/usr", "/efi"]
             .iter()
             .any(|p| mount_point == *p || mount_point.starts_with(&format!("{p}/")));
-        let device = source.starts_with("/dev/");
-        let listed = |l: &Location| l.path == Path::new(&mount_point) || device && l.device.as_ref() == Some(&source);
-        let own_volume = device && whole_volume && !system;
+        let device = DevicePath::of_mount_source(&source);
+        let listed = |l: &Location| {
+            *l.path == *Path::new(&mount_point) || device.is_some() && l.device.as_ref() == device.as_ref()
+        };
+        let own_volume = device.is_some() && whole_volume && !system;
         let local = mount_point == "/" || removable || mount_point.starts_with("/mnt/") || own_volume;
         if !(local || network && !system) || result.iter().any(listed) {
             continue;
         }
-        let path = PathBuf::from(&mount_point);
+        let path = LocalPath::from_system(&mount_point);
         let name = if mount_point == "/" { "File System".to_owned() } else { folder_name(&path) };
         let mut loc = if network {
             Location::new(name, path, LocationGroup::Network, LocationKind::NetworkDrive { connected: true })
@@ -152,9 +160,9 @@ pub(crate) fn parse_mountinfo(text: &str) -> Vec<Location> {
             Location::new(name, path, LocationGroup::Drives, LocationKind::FixedDrive)
         };
         if network {
-            loc.remote = Some(source);
-        } else if source.starts_with("/dev/") {
-            loc.device = Some(source);
+            loc.network = Some(NetworkSource::Mount(source));
+        } else {
+            loc.device = device;
         }
         result.push(loc);
     }
@@ -179,7 +187,7 @@ fn name_by_label(locations: &mut [Location]) {
         .filter_map(|e| Some((std::fs::canonicalize(e.path()).ok()?, unescape_udev(&e.file_name().to_string_lossy()))))
         .collect();
     for loc in locations {
-        let Some(device) = loc.device.as_deref().and_then(|d| std::fs::canonicalize(d).ok()) else { continue };
+        let Some(device) = loc.device.as_ref().and_then(|d| std::fs::canonicalize(d.as_path()).ok()) else { continue };
         if let Some((_, label)) = labels.iter().find(|(d, _)| *d == device) {
             loc.name.clone_from(label);
         }
@@ -211,10 +219,10 @@ fn unescape_udev(s: &str) -> String {
 fn gvfs_mounts() -> Vec<Location> {
     let Some(runtime) = std::env::var_os("XDG_RUNTIME_DIR") else { return Vec::new() };
     let Ok(entries) = std::fs::read_dir(Path::new(&runtime).join("gvfs")) else { return Vec::new() };
-    entries.flatten().map(|e| gvfs_location(&e.file_name().to_string_lossy(), e.path())).collect()
+    entries.flatten().map(|e| gvfs_location(&e.file_name().to_string_lossy(), local(&e.path()))).collect()
 }
 
-pub(crate) fn gvfs_location(name: &str, path: PathBuf) -> Location {
+pub(crate) fn gvfs_location(name: &str, path: LocalPath) -> Location {
     let (scheme, params) = name.split_once(':').unwrap_or((name, ""));
     let param = |key: &str| params.split(',').find_map(|p| p.strip_prefix(key)?.strip_prefix('='));
     let display = match (param("share"), param("host").or(param("server"))) {
@@ -223,8 +231,9 @@ pub(crate) fn gvfs_location(name: &str, path: PathBuf) -> Location {
         _ => name.to_owned(),
     };
     let mut loc = Location::new(display, path, LocationGroup::Network, LocationKind::NetworkDrive { connected: true });
-    loc.remote =
-        Some(format!("{}://{}", scheme.trim_end_matches("-share"), param("host").or(param("server")).unwrap_or("")));
+    let host = param("host").or(param("server")).and_then(HostName::new);
+    loc.network =
+        Some(NetworkSource::Gvfs { scheme: scheme.trim_end_matches("-share").to_ascii_lowercase().into(), host });
     loc
 }
 

@@ -103,7 +103,7 @@ impl Places for LinuxPlatform {
     }
 
     fn system_pinned_folders(&self) -> Vec<PathBuf> {
-        locations::bookmarks().into_iter().map(|l| l.path).collect()
+        locations::bookmarks().into_iter().map(|l| l.path.into_path_buf()).collect()
     }
 
     fn locations(&self) -> Vec<Location> {
@@ -144,13 +144,17 @@ impl crate::areas::Volumes for LinuxPlatform {
         udisks::mountable()
     }
 
-    fn mount(&self, device: &str) -> io::Result<PathBuf> {
+    fn mount(&self, device: &crate::types::DevicePath) -> io::Result<PathBuf> {
         udisks::mount(device)
     }
 }
 
 impl Network for LinuxPlatform {
-    fn reconnect_network(&self, _path: &Path, _remote: &str, _interactive: bool) -> io::Result<()> {
+    fn reconnect_network(
+        &self,
+        _source: &crate::types::NetworkSource,
+        _interaction: crate::types::Interaction,
+    ) -> io::Result<()> {
         Err(unsupported(filemar_i18n::tr_mark!("platform.system_reconnects_network")))
     }
 
@@ -158,10 +162,10 @@ impl Network for LinuxPlatform {
         netwatch::watch(changed);
     }
 
-    fn connect_server(&self, request: &crate::types::ConnectRequest) -> io::Result<PathBuf> {
+    fn connect_server(&self, request: &crate::types::ConnectRequest) -> io::Result<LocalPath> {
         // A user typed into the address (`sftp://alice@host`) counts when the user field is empty.
         let user = request.user.as_ref().or(request.address.server.user.as_ref()).map_or("", |u| u.as_str());
-        connect::connect(&request.address.uri(), user, &request.password)
+        connect::connect(&request.address.uri(), user, &request.password).map(LocalPath::from_system)
     }
 
     fn ssh_agent(&self) -> io::Result<Box<dyn crate::types::Duplex>> {
@@ -171,7 +175,7 @@ impl Network for LinuxPlatform {
         Ok(Box::new(std::os::unix::net::UnixStream::connect(socket)?))
     }
 
-    fn free_drive_letters(&self) -> Option<Vec<char>> {
+    fn free_drive_letters(&self) -> Option<Vec<filemar_fs::path::DriveLetter>> {
         None
     }
 

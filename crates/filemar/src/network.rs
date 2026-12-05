@@ -6,7 +6,7 @@
 //! re-reads the local drives and the volumes that can be mounted, so plugged-in sticks appear in the sidebar, and
 //! the cloud folders when the sync clients' configuration changed (`Places::cloud_stamp`).
 
-use filemar_platform::{Location, LocationGroup, LocationKind};
+use filemar_platform::{Interaction, Location, LocationGroup, LocationKind, NetworkSource};
 use gpui::{App, Global};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -96,21 +96,35 @@ impl NetworkMonitor {
         Self { snapshot, wake, repaint, message: Arc::default(), cloud_wanted, pair_folders }
     }
 
-    /// Reconnects (`Some(remote)`) or disconnects the drive or mount at `path` on a worker, then checks again.
-    pub(crate) fn connect(&self, path: PathBuf, remote: Option<String>) {
+    /// Connects the remembered drive at `path` to its `source` again on a worker (the system may ask for a
+    /// password), then checks again.
+    pub(crate) fn reconnect(&self, path: PathBuf, source: NetworkSource) {
+        let op = move |network: &dyn filemar_platform::Network| network.reconnect_network(&source, Interaction::MayAsk);
+        self.run_op(path, op, |name, e| filemar_i18n::tf!("network.cannot_connect", name, e));
+    }
+
+    /// Disconnects the drive or unmounts the mount at `path` on a worker, then checks again.
+    pub(crate) fn disconnect(&self, path: PathBuf) {
+        let target = path.clone();
+        self.run_op(
+            path,
+            move |network| network.disconnect_network(&target),
+            |name, e| filemar_i18n::tf!("network.cannot_disconnect", name, e),
+        );
+    }
+
+    /// Runs `op` on a worker; its error, worded by `failed` with the name of `path`, goes to the status bar.
+    fn run_op(
+        &self,
+        path: PathBuf,
+        op: impl FnOnce(&dyn filemar_platform::Network) -> std::io::Result<()> + Send + 'static,
+        failed: fn(std::borrow::Cow<'_, str>, std::io::Error) -> String,
+    ) {
         let platform = filemar_platform::current();
         let (wake, message, repaint) = (self.wake.clone(), self.message.clone(), self.repaint.clone());
         filemar_ui_base::worker::spawn("network-connect", move || {
-            let result = match &remote {
-                Some(remote) => platform.network().reconnect_network(&path, remote, true),
-                None => platform.network().disconnect_network(&path),
-            };
-            if let Err(e) = result {
-                let name = path.to_string_lossy();
-                *lock(&message) = Some(match remote {
-                    Some(_) => filemar_i18n::tf!("network.cannot_connect", name, e),
-                    None => filemar_i18n::tf!("network.cannot_disconnect", name, e),
-                });
+            if let Err(e) = op(platform.network()) {
+                *lock(&message) = Some(failed(path.to_string_lossy(), e));
                 repaint();
             }
             let _ = wake.send(());
@@ -247,23 +261,24 @@ fn probe_all(locations: &[Location], in_flight: &Arc<Mutex<HashSet<PathBuf>>>) -
     for loc in locations {
         let connected = loc.kind != LocationKind::NetworkDrive { connected: false };
         // A remembered drive has no mount to look at: its share is checked instead.
-        let target = match (&loc.remote, connected) {
-            (Some(remote), false) => PathBuf::from(remote),
+        let target = match (&loc.network, connected) {
+            (Some(source), false) => source.probe_path().unwrap_or_else(|| loc.path.clone()),
             _ => loc.path.clone(),
         };
-        states.insert(loc.path.clone(), NetState { reachable: false, connected });
-        if !lock(in_flight).insert(loc.path.clone()) {
+        let key = loc.path.to_path_buf();
+        states.insert(key.clone(), NetState { reachable: false, connected });
+        if !lock(in_flight).insert(key.clone()) {
             continue;
         }
         pending += 1;
-        let (tx, key, flight) = (tx.clone(), loc.path.clone(), in_flight.clone());
+        let (tx, flight) = (tx.clone(), in_flight.clone());
         let spawned = filemar_ui_base::worker::start("network-probe", move || {
             let ok = std::fs::metadata(&target).is_ok();
             lock(&flight).remove(&key);
             let _ = tx.send((key, ok));
         });
         if spawned.is_err() {
-            lock(in_flight).remove(&loc.path);
+            lock(in_flight).remove(loc.path.as_path());
             pending -= 1;
         }
     }
@@ -278,12 +293,12 @@ fn probe_all(locations: &[Location], in_flight: &Arc<Mutex<HashSet<PathBuf>>>) -
         }
     }
     for loc in locations {
-        let Some(state) = states.get_mut(&loc.path) else { continue };
+        let Some(state) = states.get_mut(loc.path.as_path()) else { continue };
         if !state.connected
             && state.reachable
-            && let Some(remote) = &loc.remote
+            && let Some(source) = &loc.network
         {
-            state.connected = platform.network().reconnect_network(&loc.path, remote, false).is_ok();
+            state.connected = platform.network().reconnect_network(source, Interaction::Silent).is_ok();
         }
     }
     states

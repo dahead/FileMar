@@ -73,12 +73,13 @@ fn found(cx: &Context<SettingsDialog>) -> Vec<(CloudProvider, Vec<Account>)> {
     for provider in CloudProvider::ALL.into_iter().filter(|p| *p != CloudProvider::Rsync) {
         let mut accounts: Vec<Account> = Vec::new();
         for l in locations.iter().filter(|l| l.kind == LocationKind::Cloud(provider)) {
-            let Some(id) = &l.cloud else { continue };
+            let Some(entry) = &l.cloud else { continue };
+            let id = &entry.id;
             let folder = l.path.to_string_lossy().into_owned();
             match accounts.iter_mut().find(|a| a.id == *id) {
                 Some(account) => account.folders.push(folder),
                 None => {
-                    let label = l.remote.clone().filter(|_| l.indent == 0).unwrap_or_else(|| l.name.clone());
+                    let label = entry.account.clone().filter(|_| l.indent == 0).unwrap_or_else(|| l.name.clone());
                     accounts.push(Account { id: id.clone(), label, folders: vec![folder] });
                 }
             }

@@ -5,18 +5,12 @@
 use super::row::{Row, RowAction, RowState, action_row, plain_row};
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::settings::Settings;
-use filemar_fs::server::{MountKey, RemotePath, Server, ServerAddress};
+use filemar_fs::server::{RemotePath, Server, ServerAddress};
 use filemar_platform::PlaceIcon;
 
 pub(super) fn rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Vec<Row> {
-    let mounted = |a: &ServerAddress| {
-        let (key, unc) = (a.mount_key(), a.unc_mount_key());
-        net.locations
-            .iter()
-            .filter_map(|l| l.remote.as_deref())
-            .map(MountKey::of_mount)
-            .any(|r| r == key || Some(&r) == unc.as_ref())
-    };
+    let mounted =
+        |a: &ServerAddress| net.locations.iter().filter_map(|l| l.network.as_ref()).any(|s| a.is_mounted_as(s));
     let hub = filemar_remote::hub();
     let mut rows = Vec::new();
     let mut shown: Vec<Server> = Vec::new();

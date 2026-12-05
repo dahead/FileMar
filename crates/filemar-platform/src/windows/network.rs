@@ -2,8 +2,10 @@
 //! letter, persistent on request), reconnecting a remembered drive and disconnecting a drive or share.
 
 use super::util::wide;
+use crate::types::{Interaction, NetworkSource};
+use filemar_fs::path::{DriveLetter, LocalPath, UncPath};
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use windows::Win32::Foundation::{ERROR_CANCELLED, NO_ERROR, WIN32_ERROR};
 use windows::Win32::NetworkManagement::WNet::{
     CONNECT_INTERACTIVE, CONNECT_TEMPORARY, CONNECT_UPDATE_PROFILE, NET_CONNECT_FLAGS, NETRESOURCEW, RESOURCETYPE_DISK,
@@ -19,20 +21,11 @@ fn check(rc: WIN32_ERROR) -> io::Result<()> {
     }
 }
 
-/// `S:` of a drive root like `S:\`.
-fn device(path: &Path) -> io::Result<Vec<u16>> {
-    let text = path.to_string_lossy();
-    let letter = text.chars().next().filter(|c| c.is_ascii_alphabetic() && text[1..].starts_with(':'));
-    let letter = letter
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("connect.not_drive_letter")))?;
-    Ok(wide(format!("{letter}:")))
-}
-
 /// Connects the share of `request` (SMB or WebDAV) and returns its folder: the drive root or the UNC path.
-pub(super) fn connect(request: &crate::types::ConnectRequest) -> io::Result<PathBuf> {
+pub(super) fn connect(request: &crate::types::ConnectRequest) -> io::Result<LocalPath> {
     let unc = request.address.unc().ok_or_else(crate::common::unsupported)?;
-    let mut remote = wide(&unc);
-    let mut local = request.drive.map(|d| wide(format!("{d}:")));
+    let mut remote = wide(unc.to_string());
+    let mut local = request.drive.map(|d| wide(d.device()));
     let resource = NETRESOURCEW {
         dwType: RESOURCETYPE_DISK,
         lpLocalName: local.as_mut().map_or(PWSTR::null(), |l| PWSTR(l.as_mut_ptr())),
@@ -47,37 +40,46 @@ pub(super) fn connect(request: &crate::types::ConnectRequest) -> io::Result<Path
     // SAFETY: the strings outlive the call.
     check(unsafe { WNetAddConnection2W(&resource, password, user, flags) })?;
     Ok(match request.drive {
-        Some(d) => PathBuf::from(format!("{d}:\\")),
-        None => PathBuf::from(unc),
+        Some(d) => d.root(),
+        None => unc.local_path(),
     })
 }
 
-/// Letters no drive uses, D to Z (A and B are the floppy drives', C the system's).
-pub(super) fn free_drive_letters() -> Vec<char> {
+/// Letters no drive uses, of those a connection may take.
+pub(super) fn free_drive_letters() -> Vec<DriveLetter> {
     // SAFETY: plain call.
     let used = unsafe { GetLogicalDrives() };
-    ('D'..='Z').filter(|&l| used & (1 << (l as u8 - b'A')) == 0).collect()
+    DriveLetter::for_connections().filter(|l| used & l.bit() == 0).collect()
 }
 
-/// Connects the remembered drive `path` (`S:\`) to `remote` again; `interactive` lets the system ask for a
-/// password.
-pub(super) fn reconnect(path: &Path, remote: &str, interactive: bool) -> io::Result<()> {
-    let mut local = device(path)?;
-    let mut remote = wide(remote);
+/// Connects a remembered drive to its share again.
+pub(super) fn reconnect(source: &NetworkSource, interaction: Interaction) -> io::Result<()> {
+    let NetworkSource::Drive { letter, share } = source else { return Err(crate::common::unsupported()) };
+    let mut local = wide(letter.device());
+    let mut remote = wide(share.to_string());
     let resource = NETRESOURCEW {
         dwType: RESOURCETYPE_DISK,
         lpLocalName: PWSTR(local.as_mut_ptr()),
         lpRemoteName: PWSTR(remote.as_mut_ptr()),
         ..Default::default()
     };
-    let flags = if interactive { CONNECT_INTERACTIVE } else { NET_CONNECT_FLAGS(0) };
+    let flags = match interaction {
+        Interaction::MayAsk => CONNECT_INTERACTIVE,
+        Interaction::Silent => NET_CONNECT_FLAGS(0),
+    };
     // SAFETY: the strings outlive the call.
     check(unsafe { WNetAddConnection2W(&resource, PCWSTR::null(), PCWSTR::null(), flags) })
 }
 
 /// Disconnects the drive `path` (`S:\`) or the share `\\server\share` and forgets it.
 pub(super) fn disconnect(path: &Path) -> io::Result<()> {
-    let local = if path.to_string_lossy().starts_with(r"\\") { wide(path.as_os_str()) } else { device(path)? };
+    let local = match (UncPath::of(path), DriveLetter::of(path)) {
+        (Some(share), _) => wide(share.to_string()),
+        (None, Some(letter)) => wide(letter.device()),
+        (None, None) => {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("connect.not_drive_letter")));
+        }
+    };
     // SAFETY: NUL-terminated name.
     check(unsafe { WNetCancelConnection2W(PCWSTR(local.as_ptr()), CONNECT_UPDATE_PROFILE, false) })
 }

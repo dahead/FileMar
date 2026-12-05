@@ -2,7 +2,8 @@
 //! Nothing here contacts a network server, so building the list never hangs.
 
 use super::util::{from_wide_string, wide};
-use crate::types::{DiskSpace, Location, LocationGroup, LocationKind};
+use crate::types::{DiskSpace, Location, LocationGroup, LocationKind, NetworkSource};
+use filemar_fs::path::{DriveLetter, UncPath};
 use std::path::Path;
 use windows::Win32::Foundation::{ERROR_CONNECTION_UNAVAIL, ERROR_MORE_DATA, ERROR_SUCCESS, HANDLE};
 use windows::Win32::NetworkManagement::WNet::{
@@ -22,9 +23,17 @@ const DRIVE_RAMDISK: u32 = 6;
 const RESOURCE_REMEMBERED: NET_RESOURCE_SCOPE = NET_RESOURCE_SCOPE(3);
 const RESOURCETYPE_DISK: NET_RESOURCE_TYPE = NET_RESOURCE_TYPE(1);
 
-/// Remote path of a mapped drive (`\\server\share`) and whether it is connected right now.
-fn remote_path(letter: char) -> Option<(String, bool)> {
-    let device = wide(format!("{letter}:"));
+/// The share a drive is mapped to.
+struct Mapping {
+    /// `None` when the system names no UNC path.
+    share: Option<UncPath>,
+    /// Connected right now (else only remembered).
+    connected: bool,
+}
+
+/// The share of a mapped drive and whether it is connected right now.
+fn mapping(letter: DriveLetter) -> Option<Mapping> {
+    let device = wide(letter.device());
     let mut buf = vec![0u16; 512];
     let mut len = buf.len() as u32;
     let mut rc = unsafe { WNetGetConnectionW(PCWSTR(device.as_ptr()), Some(PWSTR(buf.as_mut_ptr())), &mut len) };
@@ -32,14 +41,15 @@ fn remote_path(letter: char) -> Option<(String, bool)> {
         buf.resize(len as usize, 0);
         rc = unsafe { WNetGetConnectionW(PCWSTR(device.as_ptr()), Some(PWSTR(buf.as_mut_ptr())), &mut len) };
     }
-    (rc == ERROR_SUCCESS || rc == ERROR_CONNECTION_UNAVAIL).then(|| (from_wide_string(&buf), rc == ERROR_SUCCESS))
+    let share = UncPath::parse(&from_wide_string(&buf));
+    (rc == ERROR_SUCCESS || rc == ERROR_CONNECTION_UNAVAIL).then_some(Mapping { share, connected: rc == ERROR_SUCCESS })
 }
 
 /// Display name like Explorer: "share (\\server) (S:)".
-pub(crate) fn network_display_name(remote: &str, letter: char) -> String {
-    match remote.trim_start_matches('\\').split_once('\\') {
-        Some((server, share)) => format!("{share} (\\\\{server}) ({letter}:)"),
-        None => format!("{remote} ({letter}:)"),
+fn network_display_name(share: Option<&UncPath>, letter: DriveLetter) -> String {
+    match share {
+        Some(share) => format!("{} (\\\\{}) ({letter})", share.share(), share.server()),
+        None => letter.to_string(),
     }
 }
 
@@ -49,7 +59,7 @@ fn volume_label(root: &[u16]) -> Option<String> {
     Some(from_wide_string(&label)).filter(|l| !l.is_empty())
 }
 
-fn local_drive(letter: char, kind: u32, root: &[u16]) -> Location {
+fn local_drive(letter: DriveLetter, kind: u32, root: &[u16]) -> Location {
     let (default_name, kind) = match kind {
         DRIVE_REMOVABLE => ("USB Drive", LocationKind::RemovableDrive),
         DRIVE_CDROM => ("DVD Drive", LocationKind::OpticalDrive),
@@ -57,30 +67,28 @@ fn local_drive(letter: char, kind: u32, root: &[u16]) -> Location {
     };
     // Optical drives may spin up for the label: keep the default name.
     let label = if kind == LocationKind::OpticalDrive { None } else { volume_label(root) };
-    let name = format!("{} ({letter}:)", label.as_deref().unwrap_or(default_name));
-    Location::new(name, format!("{letter}:\\"), LocationGroup::Drives, kind)
+    let name = format!("{} ({letter})", label.as_deref().unwrap_or(default_name));
+    Location::new(name, letter.root(), LocationGroup::Drives, kind)
 }
 
-fn network_drive(letter: char, remote: String, connected: bool) -> Location {
+fn network_drive(letter: DriveLetter, Mapping { share, connected }: Mapping) -> Location {
     let kind = LocationKind::NetworkDrive { connected };
-    let mut loc =
-        Location::new(network_display_name(&remote, letter), format!("{letter}:\\"), LocationGroup::Network, kind);
-    loc.remote = Some(remote);
-    loc
+    let name = network_display_name(share.as_ref(), letter);
+    Location {
+        network: share.map(|share| NetworkSource::Drive { letter, share }),
+        ..Location::new(name, letter.root(), LocationGroup::Network, kind)
+    }
 }
 
 pub(super) fn drives() -> Vec<Location> {
     let mask = unsafe { GetLogicalDrives() };
     let mut result = Vec::new();
-    for (bit, letter) in ('A'..='Z').enumerate() {
-        if mask & (1 << bit) == 0 {
-            continue;
-        }
-        let root = wide(format!("{letter}:\\"));
+    for letter in DriveLetter::all().filter(|l| mask & l.bit() != 0) {
+        let root = wide(letter.root());
         match unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) } {
             DRIVE_REMOTE => {
-                let (remote, connected) = remote_path(letter).unwrap_or_default();
-                result.push(network_drive(letter, remote, connected));
+                let mapping = mapping(letter).unwrap_or(Mapping { share: None, connected: false });
+                result.push(network_drive(letter, mapping));
             }
             kind @ (DRIVE_REMOVABLE | DRIVE_FIXED | DRIVE_CDROM | DRIVE_RAMDISK) => {
                 result.push(local_drive(letter, kind, &root));
@@ -88,16 +96,16 @@ pub(super) fn drives() -> Vec<Location> {
             _ => {}
         }
     }
-    for (letter, remote) in remembered_mappings() {
-        if mask & (1 << (letter as u8 - b'A')) == 0 {
-            result.push(network_drive(letter, remote, false));
+    for (letter, share) in remembered_mappings() {
+        if mask & letter.bit() == 0 {
+            result.push(network_drive(letter, Mapping { share, connected: false }));
         }
     }
     result
 }
 
 /// Remembered drive mappings (shown by Explorer with a red X when not connected, e.g. without VPN).
-fn remembered_mappings() -> Vec<(char, String)> {
+fn remembered_mappings() -> Vec<(DriveLetter, Option<UncPath>)> {
     let mut result = Vec::new();
     let mut handle = HANDLE::default();
     let usage = WNET_OPEN_ENUM_USAGE(0);
@@ -117,11 +125,9 @@ fn remembered_mappings() -> Vec<(char, String)> {
         for item in items {
             let local = unsafe { item.lpLocalName.to_string() }.unwrap_or_default();
             let remote = unsafe { item.lpRemoteName.to_string() }.unwrap_or_default();
-            let mut chars = local.chars();
-            if let (Some(letter), Some(':'), None) = (chars.next(), chars.next(), chars.next())
-                && letter.is_ascii_alphabetic()
-            {
-                result.push((letter.to_ascii_uppercase(), remote));
+            // Only drive mappings (`S:`), not connections without a letter.
+            if let Some(letter) = DriveLetter::of(Path::new(&local)).filter(|_| local.len() == 2) {
+                result.push((letter, UncPath::parse(&remote)));
             }
         }
     }

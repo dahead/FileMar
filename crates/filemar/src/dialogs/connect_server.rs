@@ -10,6 +10,7 @@
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::dropdown::{DropdownSlot, choice_entries, dropdown};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
+use filemar_fs::path::DriveLetter;
 use filemar_fs::server::{ServerAddress, UserName};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
@@ -39,9 +40,9 @@ pub(crate) struct ConnectServer {
     password: Entity<TextInput>,
     remember: bool,
     /// Windows: the drive letter chosen (`None`: no letter).
-    drive: Option<char>,
+    drive: Option<DriveLetter>,
     /// Drive letters free for the share; `None` where the system has none.
-    letters: Option<Vec<char>>,
+    letters: Option<Vec<DriveLetter>>,
     menus: DropdownSlot,
     busy: bool,
     error: Option<String>,
@@ -144,7 +145,9 @@ impl ConnectServer {
             let Some(result) = result else { return };
             this.busy = false;
             match result {
-                Ok(folder) => cx.emit(ConnectEvent::Connected { folder, remember: remember.clone() }),
+                Ok(folder) => {
+                    cx.emit(ConnectEvent::Connected { folder: folder.into_path_buf(), remember: remember.clone() })
+                }
                 Err(e) => this.error = Some(e.to_string()),
             }
             cx.notify();
@@ -193,8 +196,8 @@ impl ConnectServer {
 
     /// The drive letter drop-down (Windows).
     fn drive_choice(&self, p: &'static filemar_ui_base::theme::Palette, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let mut options: Vec<(Option<char>, SharedString)> = vec![(None, t("connect.no_drive_letter").into())];
-        options.extend(self.letters.iter().flatten().map(|&l| (Some(l), format!("{l}:").into())));
+        let mut options: Vec<(Option<DriveLetter>, SharedString)> = vec![(None, t("connect.no_drive_letter").into())];
+        options.extend(self.letters.iter().flatten().map(|&l| (Some(l), l.to_string().into())));
         let label = options.iter().find(|(v, _)| *v == self.drive).map(|(_, l)| l.clone()).unwrap_or_default();
         let (current, weak) = (self.drive, cx.weak_entity());
         dropdown(

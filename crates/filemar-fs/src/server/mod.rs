@@ -5,13 +5,15 @@
 
 mod address;
 mod items;
+mod network_source;
 mod port;
 mod ssh_config;
 mod vfs;
 
 pub use crate::path::{HostName, Protocol, RemotePath, Scheme, Server, ServerPath, ServerScheme, UserName};
-pub use address::{AddressError, MountKey, ServerAddress};
+pub use address::{AddressError, ServerAddress};
 pub use items::{NewItem, create, rename};
+pub use network_source::NetworkSource;
 pub use port::{RemoteFs, RemoteHub, RemoteMeta, RemoteWriter, bad_address};
 pub use ssh_config::{HostConfig, for_host as ssh_config_for_host};
 pub use vfs::RemoteVfs;

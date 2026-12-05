@@ -3,9 +3,8 @@
 
 use super::registry::Key;
 use super::util::{from_wide_string, wide, wide_shell};
-use crate::types::{CloudId, CloudProvider, Location, LocationGroup, LocationKind};
-use filemar_fs::path::PathCase;
-use filemar_fs::path::PathKey;
+use crate::types::{CloudEntry, CloudId, CloudProvider, Location, LocationGroup, LocationKind};
+use filemar_fs::path::{DriveLetter, LocalPath, PathCase, PathKey, UncPath};
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use windows::Win32::Storage::FileSystem::{FILE_FLAGS_AND_ATTRIBUTES, GetDriveTypeW};
@@ -41,12 +40,11 @@ fn display_name(path: &Path) -> Option<String> {
 /// A folder on another computer (a UNC path or a mapped network drive): looking at it may wait for an
 /// unreachable server for a long time. Asking for the drive type does not contact the server.
 fn is_remote(path: &Path) -> bool {
-    let text = path.to_string_lossy();
-    if text.starts_with(r"\\") {
+    if UncPath::of(path).is_some() {
         return true;
     }
-    let Some(drive) = text.get(..2).filter(|d| d.ends_with(':')) else { return false };
-    let root = wide(format!("{drive}\\"));
+    let Some(drive) = DriveLetter::of(path) else { return false };
+    let root = wide(drive.root());
     // SAFETY: plain call with a NUL-terminated root path.
     unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) == DRIVE_REMOTE }
 }
@@ -84,7 +82,7 @@ pub(crate) fn user_folders() -> Vec<Location> {
             } else {
                 return None;
             };
-            Some(Location::new(name, path, LocationGroup::User, kind))
+            Some(Location::new(name, LocalPath::from_system(path), LocationGroup::User, kind))
         })
         .collect()
 }
@@ -106,9 +104,9 @@ fn cloud(name: String, path: &Path, indent: u8, id: &CloudId) -> Location {
     let kind = LocationKind::Cloud(CloudProvider::OneDrive);
     Location {
         indent,
-        cloud: Some(id.clone()),
+        cloud: Some(CloudEntry { id: id.clone(), account: None }),
         sync_state: true,
-        ..Location::new(name, path, LocationGroup::Cloud, kind)
+        ..Location::new(name, LocalPath::from_system(path), LocationGroup::Cloud, kind)
     }
 }
 

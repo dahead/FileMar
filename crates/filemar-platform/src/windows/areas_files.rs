@@ -154,7 +154,7 @@ impl Network for WindowsPlatform {
         network::list_shares(server, visit)
     }
 
-    fn connect_server(&self, request: &crate::types::ConnectRequest) -> io::Result<PathBuf> {
+    fn connect_server(&self, request: &crate::types::ConnectRequest) -> io::Result<LocalPath> {
         network::connect(request)
     }
 
@@ -169,12 +169,16 @@ impl Network for WindowsPlatform {
         &[Scheme::Smb, Scheme::Dav, Scheme::Davs]
     }
 
-    fn free_drive_letters(&self) -> Option<Vec<char>> {
+    fn free_drive_letters(&self) -> Option<Vec<filemar_fs::path::DriveLetter>> {
         Some(network::free_drive_letters())
     }
 
-    fn reconnect_network(&self, path: &Path, remote: &str, interactive: bool) -> io::Result<()> {
-        network::reconnect(path, remote, interactive)
+    fn reconnect_network(
+        &self,
+        source: &crate::types::NetworkSource,
+        interaction: crate::types::Interaction,
+    ) -> io::Result<()> {
+        network::reconnect(source, interaction)
     }
 
     fn disconnect_network(&self, path: &Path) -> io::Result<()> {

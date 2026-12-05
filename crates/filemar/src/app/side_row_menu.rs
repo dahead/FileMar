@@ -199,7 +199,9 @@ pub(super) fn row_menu(pane: &NavPane, row: &Row, read: WinRead<'_>, cx: &mut Co
     }
     // Network locations: reconnect a remembered drive, or disconnect.
     match &row.state.network {
-        Some((false, Some(remote))) => m.action(6, t("common.reconnect"), SideAction::Reconnect(path, remote.clone())),
+        Some((false, Some(source))) => {
+            m.action(6, t("common.reconnect"), SideAction::Reconnect(path, (**source).clone()))
+        }
         Some((true, _)) => m.action(6, t("common.disconnect"), SideAction::Disconnect(path.clone())),
         _ => {}
     }

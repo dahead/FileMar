@@ -14,14 +14,14 @@ use crate::widgets::menu::MenuEntry;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_i18n::tr_mark;
-use filemar_platform::LocationKind;
+use filemar_platform::{DevicePath, LocationKind};
 use gpui::{App, WeakEntity};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]
 pub(super) enum VolumeOp {
     /// Mount the device and show it.
-    Mount(String),
+    Mount(DevicePath),
     /// Unmount the volume at this folder.
     Unmount(PathBuf),
     /// Unmount and eject / power off the drive at this folder.
@@ -90,15 +90,15 @@ fn volume_done(op: VolumeOp, tab: TabId, result: std::io::Result<Option<PathBuf>
 }
 
 /// "Mount" for a volume that is not mounted (its device; a row of the navigation pane).
-pub(super) fn mount_entries(device: &str, root: &WeakEntity<Root>) -> Vec<MenuEntry> {
-    vec![volume_entry(tr_mark!("drive.mount"), VolumeOp::Mount(device.to_owned()), root)]
+pub(super) fn mount_entries(device: &DevicePath, root: &WeakEntity<Root>) -> Vec<MenuEntry> {
+    vec![volume_entry(tr_mark!("drive.mount"), VolumeOp::Mount(device.clone()), root)]
 }
 
 /// "Eject" and "Unmount" for the drive at `path` (navigation pane, This PC), as far as they apply.
 pub(super) fn volume_entries(path: &Path, root: &WeakEntity<Root>, cx: &App) -> Vec<MenuEntry> {
     let snapshot = NetworkMonitor::get(cx).snapshot();
     let mut entries = Vec::new();
-    let Some(loc) = snapshot.drives.iter().find(|l| l.path == path) else { return entries };
+    let Some(loc) = snapshot.drives.iter().find(|l| *l.path == *path) else { return entries };
     if matches!(loc.kind, LocationKind::RemovableDrive | LocationKind::OpticalDrive) {
         entries.push(volume_entry(tr_mark!("drive.eject"), VolumeOp::Eject(path.to_path_buf()), root));
     }

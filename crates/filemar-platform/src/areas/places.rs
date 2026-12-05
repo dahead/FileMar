@@ -1,4 +1,4 @@
-use crate::types::{DiskSpace, Location, Volume};
+use crate::types::{DevicePath, DiskSpace, Location, Volume};
 use filemar_fs::listing::ItemMeta;
 use filemar_fs::path::LocalPath;
 use std::ffi::OsStr;
@@ -45,5 +45,5 @@ pub trait Volumes: Send + Sync {
     /// Volumes that are present but not mounted. Blocking: workers only.
     fn mountable_volumes(&self) -> Vec<Volume>;
     /// Mounts the volume `device` and returns where. Blocking: workers only.
-    fn mount(&self, device: &str) -> io::Result<PathBuf>;
+    fn mount(&self, device: &DevicePath) -> io::Result<PathBuf>;
 }

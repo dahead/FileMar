@@ -24,13 +24,13 @@ impl Places {
         let mut entries: Vec<(PathBuf, PlaceIcon)> = Vec::new();
         let mut add = |l: &Location| {
             let Some(place) = PlaceIcon::of(l.kind) else { return };
-            let place = match (place, net.states.get(&l.path)) {
+            let place = match (place, net.states.get(l.path.as_path())) {
                 // A remembered drive the monitor found connected shows as connected (like the navigation pane).
                 (PlaceIcon::NetworkDriveOff, Some(s)) if s.connected => PlaceIcon::NetworkDrive,
                 (place, _) => place,
             };
             if !entries.iter().any(|(p, _)| same_path(case, p, &l.path)) {
-                entries.push((l.path.clone(), place));
+                entries.push((l.path.to_path_buf(), place));
             }
         };
         let drives = |l: &&Location| matches!(l.group, LocationGroup::Drives | LocationGroup::Network);

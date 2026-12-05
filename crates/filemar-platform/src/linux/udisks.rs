@@ -3,7 +3,7 @@
 //! The user's session normally may do all of this without a password (polkit). Mount changes are noticed from
 //! `/proc/self/mountinfo`, which signals a change with `POLLPRI`.
 
-use crate::types::Volume;
+use crate::types::{DevicePath, Volume};
 use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -81,7 +81,7 @@ pub(crate) fn mountable() -> Vec<Volume> {
                 _ => 0,
             };
             let name = if label.is_empty() { size_name(size) } else { label };
-            Some(Volume { device, name })
+            Some(Volume { device: DevicePath::from_system(device), name })
         })
         .collect();
     volumes.sort_by(|a, b| a.device.cmp(&b.device));
@@ -99,12 +99,12 @@ fn size_name(bytes: u64) -> String {
 }
 
 /// The object of the block device named `device`, or of the file system mounted at `mount`.
-fn find(objects: &Objects, device: Option<&str>, mount: Option<&Path>) -> Option<(OwnedObjectPath, Interfaces)> {
+fn find(objects: &Objects, device: Option<&DevicePath>, mount: Option<&Path>) -> Option<(OwnedObjectPath, Interfaces)> {
     objects
         .iter()
         .find(|(_, i)| {
             let dev = prop(i, BLOCK, "Device").and_then(bytes);
-            device.is_some_and(|d| dev.as_deref() == Some(d))
+            device.is_some_and(|d| dev.as_deref().map(Path::new) == Some(d.as_path()))
                 || mount.is_some_and(|m| i.contains_key(FILESYSTEM) && mount_points(i).iter().any(|p| p == m))
         })
         .map(|(path, i)| (path.clone(), i.clone()))
@@ -116,7 +116,7 @@ fn call(conn: &Connection, object: &OwnedObjectPath, iface: &str, method: &str) 
 }
 
 /// Mounts `device` where UDisks2 puts it (`/run/media/<user>/<label>`).
-pub(super) fn mount(device: &str) -> io::Result<PathBuf> {
+pub(super) fn mount(device: &DevicePath) -> io::Result<PathBuf> {
     let conn = Connection::system().map_err(other)?;
     let objects = objects(&conn)?;
     let (object, _) = find(&objects, Some(device), None).ok_or_else(not_found)?;
