@@ -121,8 +121,8 @@ impl OsSwitch {
 
 /// The two settings kept by the OS.
 pub(crate) struct OsSwitches {
-    pub(crate) autostart: OsSwitch,
-    pub(crate) default_fm: OsSwitch,
+    autostart: OsSwitch,
+    default_fm: OsSwitch,
 }
 
 impl OsSwitches {
@@ -134,11 +134,23 @@ impl OsSwitches {
         }
     }
 
+    /// The switch of `setting`.
+    pub(crate) fn get(&self, setting: OsSetting) -> &OsSwitch {
+        match setting {
+            OsSetting::Autostart => &self.autostart,
+            OsSetting::DefaultFileManager => &self.default_fm,
+        }
+    }
+
+    pub(crate) fn get_mut(&mut self, setting: OsSetting) -> &mut OsSwitch {
+        match setting {
+            OsSetting::Autostart => &mut self.autostart,
+            OsSetting::DefaultFileManager => &mut self.default_fm,
+        }
+    }
+
     /// A worker's answer for `setting`.
     pub(crate) fn answer(&mut self, setting: OsSetting, result: io::Result<bool>) {
-        match setting {
-            OsSetting::Autostart => self.autostart.answer(result),
-            OsSetting::DefaultFileManager => self.default_fm.answer(result),
-        }
+        self.get_mut(setting).answer(result);
     }
 }

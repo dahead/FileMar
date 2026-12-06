@@ -6,6 +6,7 @@
 
 use super::{ExtTable, ItemIx, ItemKind, ItemVec, Listing};
 use crate::time::Timestamp;
+use filemar_i18n::{Choice, tr_mark};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -32,6 +33,21 @@ pub enum SortKey {
 }
 
 impl SortKey {
+    /// The key's name (message id), in the settings and the Sort by menu.
+    pub const fn label(self) -> &'static str {
+        match self {
+            SortKey::Name => tr_mark!("common.name"),
+            SortKey::Modified => tr_mark!("common.date_modified"),
+            SortKey::Type => tr_mark!("common.type"),
+            SortKey::Size => tr_mark!("common.size"),
+            SortKey::Created => tr_mark!("common.date_created"),
+            SortKey::Accessed => tr_mark!("common.date_accessed"),
+            SortKey::Changed => tr_mark!("common.date_changed"),
+            SortKey::Compare => tr_mark!("list.compare_column"),
+            SortKey::Tags => tr_mark!("common.tags"),
+        }
+    }
+
     /// Direction used when the user switches to this key: newest and largest first.
     pub fn start_direction(self) -> SortDirection {
         match self {
@@ -52,6 +68,14 @@ pub enum SortDirection {
 }
 
 impl SortDirection {
+    /// The direction's name (message id), in the settings and the Sort by menu.
+    pub const fn label(self) -> &'static str {
+        match self {
+            SortDirection::Ascending => tr_mark!("cmd.ascending"),
+            SortDirection::Descending => tr_mark!("cmd.descending"),
+        }
+    }
+
     /// The other direction.
     pub fn reversed(self) -> SortDirection {
         match self {
@@ -80,6 +104,14 @@ pub enum FolderPlacement {
 }
 
 impl FolderPlacement {
+    /// The placement's name (message id), in the settings and the Sort by menu.
+    pub const fn label(self) -> &'static str {
+        match self {
+            FolderPlacement::First => tr_mark!("cmd.folders_first"),
+            FolderPlacement::Last => tr_mark!("cmd.files_first"),
+        }
+    }
+
     /// Sort group of an item of kind `kind` (smaller first): folders (and links to them) and files apart, not
     /// affected by the sort direction.
     fn group(self, kind: ItemKind) -> u8 {
@@ -88,6 +120,40 @@ impl FolderPlacement {
             FolderPlacement::Last => 1,
         };
         if kind.is_folder() { folder_rank } else { 1 - folder_rank }
+    }
+}
+
+/// Sorting by the compare marks is chosen by the compare column, not offered with the other keys.
+impl Choice for SortKey {
+    const ALL: &'static [SortKey] = &[
+        SortKey::Name,
+        SortKey::Modified,
+        SortKey::Type,
+        SortKey::Size,
+        SortKey::Created,
+        SortKey::Accessed,
+        SortKey::Changed,
+        SortKey::Tags,
+    ];
+
+    fn label(self) -> &'static str {
+        SortKey::label(self)
+    }
+}
+
+impl Choice for SortDirection {
+    const ALL: &'static [SortDirection] = &[SortDirection::Ascending, SortDirection::Descending];
+
+    fn label(self) -> &'static str {
+        SortDirection::label(self)
+    }
+}
+
+impl Choice for FolderPlacement {
+    const ALL: &'static [FolderPlacement] = &[FolderPlacement::First, FolderPlacement::Last];
+
+    fn label(self) -> &'static str {
+        FolderPlacement::label(self)
     }
 }
 

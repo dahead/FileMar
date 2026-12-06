@@ -5,27 +5,40 @@
 //! themselves, just shorter. Rows collect elements; [`Rows::finish`] returns the page column.
 
 use super::dialog::SettingsDialog;
+use super::page::SettingsSection;
+use super::search_text::SearchText;
+use super::setting_id::SettingId;
 use crate::app_state::settings_store::SettingsStore;
 
 use crate::widgets::controls::{group_box, help_text, switch};
-use crate::widgets::dropdown::{OpenMenu, choice_entries, dropdown};
+use crate::widgets::dropdown::{OpenMenu, dropdown};
+use crate::widgets::menu::MenuEntry;
 use filemar_core::settings::Settings;
+use filemar_i18n::{Choice, t};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, Div, FontWeight, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
+use std::rc::Rc;
 
-/// Where the section to scroll to is: its heading's text, and where it landed in the page column.
+/// The section to scroll to, and where its heading landed in the page column.
 #[derive(Default)]
 struct Anchor {
-    heading: Option<&'static str>,
+    section: Option<SettingsSection>,
     at: Option<usize>,
 }
 
+/// One option of a drop-down: its label, whether the setting has its value, and what choosing it stores.
+pub(crate) struct Offer {
+    pub(crate) label: SharedString,
+    pub(crate) chosen: bool,
+    pub(crate) choose: Rc<dyn Fn(&mut Settings)>,
+}
+
 pub(crate) struct Rows<'a> {
-    /// Lowercase search text ("" = not searching).
-    filter: &'a str,
+    /// The search (`None`: not searching).
+    filter: Option<&'a SearchText>,
     p: &'static Palette,
     /// Rows shown so far (searching: matches).
     shown: usize,
@@ -45,7 +58,7 @@ pub(crate) struct Rows<'a> {
 }
 
 impl<'a> Rows<'a> {
-    pub(crate) fn new(filter: &'a str, p: &'static Palette, menus: OpenMenu) -> Self {
+    pub(crate) fn new(filter: Option<&'a SearchText>, p: &'static Palette, menus: OpenMenu) -> Self {
         Rows {
             filter,
             p,
@@ -77,9 +90,9 @@ impl<'a> Rows<'a> {
         &self.menus
     }
 
-    /// The heading (its text) of the section to scroll to.
-    pub(crate) fn set_anchor(&mut self, heading: Option<&'static str>) {
-        self.anchor.heading = heading;
+    /// The section to scroll to.
+    pub(crate) fn set_anchor(&mut self, section: Option<SettingsSection>) {
+        self.anchor.section = section;
     }
 
     /// Where the section to scroll to landed in the page column, once.
@@ -88,11 +101,11 @@ impl<'a> Rows<'a> {
     }
 
     pub(crate) fn searching(&self) -> bool {
-        !self.filter.is_empty()
+        self.filter.is_some()
     }
 
     fn matches(&self, text: &str) -> bool {
-        text.to_lowercase().contains(self.filter)
+        self.filter.is_some_and(|f| f.matches(text))
     }
 
     /// Adds a free element to the open card's current row (or to the page when no card is open). Consecutive
@@ -149,19 +162,28 @@ impl<'a> Rows<'a> {
 
     /// Starts a section with a heading.
     pub(crate) fn section(&mut self, title: &'static str) {
+        self.section_at(title, None);
+    }
+
+    /// Starts one of the sections other windows open the settings at.
+    pub(crate) fn section_of(&mut self, section: SettingsSection) {
+        self.section_at(t(section.title()), Some(section));
+    }
+
+    fn section_at(&mut self, title: &'static str, section: Option<SettingsSection>) {
         if self.searching() {
             self.pending_section = Some(title);
             self.section_matches = self.matches(title);
         } else {
-            self.heading(title);
+            self.heading(title, section);
         }
     }
 
-    fn heading(&mut self, title: &str) {
+    fn heading(&mut self, title: &str, section: Option<SettingsSection>) {
         self.close_card();
         let gap = if self.first_section { m::SETTINGS_SPACE_M } else { m::SETTINGS_SPACE_XL };
         self.first_section = false;
-        if self.anchor.heading == Some(title) {
+        if section.is_some() && self.anchor.section == section {
             self.anchor.at = Some(self.column.len());
         }
         self.column.push(
@@ -208,8 +230,9 @@ impl<'a> Rows<'a> {
             );
             self.first_section = true;
         }
+        // While searching the window scrolls nowhere: no heading is an anchor.
         if let Some(section) = self.pending_section.take() {
-            self.heading(section);
+            self.heading(section, None);
         }
         self.shown += 1;
         true
@@ -264,60 +287,91 @@ impl<'a> Rows<'a> {
         self.push_row(row);
     }
 
-    /// A switch for a setting; `set` stores the new value.
-    pub(crate) fn toggle(&mut self, label: &str, help: &str, value: bool, set: impl Fn(&mut Settings, bool) + 'static) {
-        self.toggle_enabled(label, help, value, true, set);
-    }
-
-    pub(crate) fn toggle_enabled(
+    /// A switch for setting `id`; `set` stores the new value.
+    pub(crate) fn toggle(
         &mut self,
+        id: impl Into<SettingId>,
         label: &str,
         help: &str,
         value: bool,
-        enabled: bool,
         set: impl Fn(&mut Settings, bool) + 'static,
     ) {
-        self.toggle_found_by(label, help, "", value, enabled, set);
+        self.toggle_found_by(id, label, help, "", value, set);
     }
 
-    /// [`Rows::toggle_enabled`] that the search also finds by `words` (not shown: other names users look for).
+    /// [`Rows::toggle`] that the search also finds by `words` (not shown: other names users look for).
     pub(crate) fn toggle_found_by(
         &mut self,
+        id: impl Into<SettingId>,
         label: &str,
         help: &str,
         words: &str,
         value: bool,
-        enabled: bool,
         set: impl Fn(&mut Settings, bool) + 'static,
     ) {
         if !self.visible(&[label, help, words]) {
             return;
         }
-        let id = SharedString::from(format!("toggle-{label}"));
-        let control = switch(id, value, enabled, self.p)
-            .when(enabled, |d| d.on_click(move |_, _, cx| SettingsStore::update(cx, |s| set(s, !value))));
+        let control = switch(id.into(), value, true, self.p)
+            .on_click(move |_, _, cx| SettingsStore::update(cx, |s| set(s, !value)));
         self.setting(label, help, control);
     }
 
-    /// A drop-down with `options`; `set` stores the chosen value.
-    pub(crate) fn choice<T: Copy + PartialEq + 'static>(
+    /// A drop-down of every value of `T` showing `value`; `set` stores the chosen value.
+    pub(crate) fn choice<T: Choice>(
         &mut self,
         label: &str,
         help: &str,
         value: T,
+        set: impl Fn(&mut Settings, T) + 'static,
+        cx: &mut Context<SettingsDialog>,
+    ) {
+        let options: Vec<(T, &str)> = T::ALL.iter().map(|&v| (v, t(v.label()))).collect();
+        self.choice_among(label, help, &value, &options, set, cx);
+    }
+
+    /// A drop-down of `options` (value and label, a list known only while the program runs) showing `value`; `set`
+    /// stores the chosen value.
+    pub(crate) fn choice_among<T: Clone + PartialEq + 'static>(
+        &mut self,
+        label: &str,
+        help: &str,
+        value: &T,
         options: &[(T, &str)],
         set: impl Fn(&mut Settings, T) + 'static,
         cx: &mut Context<SettingsDialog>,
     ) {
+        let set = Rc::new(set);
+        let offers = options
+            .iter()
+            .map(|(v, text)| {
+                let (v, set) = (v.clone(), set.clone());
+                let chosen = v == *value;
+                Offer {
+                    label: SharedString::from(text.to_string()),
+                    chosen,
+                    choose: Rc::new(move |s| set(s, v.clone())),
+                }
+            })
+            .collect();
+        self.choose_from(label, help, offers, cx);
+    }
+
+    /// A drop-down of `offers`, showing the chosen one's label.
+    pub(crate) fn choose_from(
+        &mut self,
+        label: &str,
+        help: &str,
+        offers: Vec<Offer>,
+        cx: &mut Context<SettingsDialog>,
+    ) {
         let mut texts: Vec<&str> = vec![label, help];
-        texts.extend(options.iter().map(|(_, l)| *l));
+        texts.extend(offers.iter().map(|o| o.label.as_ref()));
         if !self.visible(&texts) {
             return;
         }
-        let current = options.iter().find(|(v, _)| *v == value).map_or("", |(_, l)| *l).to_owned();
-        let set = std::rc::Rc::new(set);
-        let options: Vec<(T, SharedString)> =
-            options.iter().map(|(v, l)| (*v, SharedString::from(l.to_string()))).collect();
+        let current = offers.iter().find(|o| o.chosen).map(|o| o.label.clone()).unwrap_or_default();
+        let offers = Rc::new(offers);
         let control = dropdown(
             &self.menus,
             label.to_owned(),
@@ -326,8 +380,13 @@ impl<'a> Rows<'a> {
             self.p,
             SettingsDialog::menus_mut,
             move |_| {
-                let set = set.clone();
-                choice_entries(&options, value, move |v, _, cx| SettingsStore::update(cx, |s| set(s, v)))
+                (offers.iter())
+                    .map(|o| {
+                        let choose = o.choose.clone();
+                        MenuEntry::item(o.label.clone(), move |_, cx| SettingsStore::update(cx, |s| choose(s)))
+                            .checked(o.chosen)
+                    })
+                    .collect()
             },
             cx,
         );

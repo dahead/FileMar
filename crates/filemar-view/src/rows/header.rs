@@ -67,34 +67,12 @@ impl Header {
     }
 }
 
-pub fn label(c: Column) -> &'static str {
-    match c {
-        Column::Name => t("common.name"),
-        Column::Modified => t("common.date_modified"),
-        Column::Type => t("common.type"),
-        Column::Size => t("common.size"),
-        Column::Created => t("common.date_created"),
-        Column::Accessed => t("common.date_accessed"),
-        Column::Changed => t("common.date_changed"),
-        Column::Attributes => t("common.attributes"),
-        Column::Status => t("list.status"),
-        Column::Folder => t("list.folder"),
-        Column::Match => t("list.match"),
-        Column::Dimensions => t("list.dimensions"),
-        Column::Duration => t("list.duration"),
-        Column::Compare => t("list.compare_column"),
-        Column::Tags => t("common.tags"),
-        Column::Hash => t("compare.hash_column"),
-        Column::Checksum => t("compare.checksum_column"),
-    }
-}
-
 /// The header of column `c`; in the trash the folder and date columns say what they hold there.
 pub(super) fn header_label(c: Column, trash: bool) -> &'static str {
     match c {
         Column::Folder if trash => t("list.original_location"),
         Column::Modified if trash => t("list.date_deleted"),
-        _ => label(c),
+        _ => t(c.label()),
     }
 }
 

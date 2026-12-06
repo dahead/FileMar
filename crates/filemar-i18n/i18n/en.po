@@ -2314,6 +2314,9 @@ msgstr "This folder does not exist (any more)."
 msgid "list.free"
 msgstr "{} free"
 
+msgid "list.group_duplicates"
+msgstr "Duplicates"
+
 msgid "list.last_month"
 msgstr "Last month"
 

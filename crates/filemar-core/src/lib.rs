@@ -16,6 +16,7 @@ mod kinds;
 pub mod launch;
 pub mod machine;
 pub mod navigation;
+pub mod records;
 pub mod session;
 pub mod settings;
 pub mod shelf;

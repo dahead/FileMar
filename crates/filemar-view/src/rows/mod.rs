@@ -17,7 +17,7 @@ mod widths;
 pub use band::Band;
 pub use details::{THUMBNAIL_MIN, type_fallback};
 pub use facts::RowFacts;
-pub use header::{Header, label};
+pub use header::Header;
 pub use header_input::{HeaderUse, reorder};
 pub use widths::{Shown, arrange};
 

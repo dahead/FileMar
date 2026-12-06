@@ -1,5 +1,6 @@
-//! The settings window's pages and the sections other windows open it at.
+//! The settings window's pages, the sections other windows open it at, and where it opens: a page or a section.
 
+use filemar_core::navigation::SidebarSection;
 use filemar_i18n::{t, tr_mark};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,20 +72,79 @@ impl Page {
             Page::About => tr_mark!("common.about_filemar"),
         })
     }
+}
 
-    /// The page and its section (heading's message id) that manage the list of a navigation pane section.
-    pub(crate) fn managing(section: filemar_core::navigation::SidebarSection) -> Option<(Page, &'static str)> {
-        use filemar_core::navigation::SidebarSection as S;
+/// A section of a settings page that other windows open the settings at ("Manage …" in a navigation pane section's
+/// header menu, "Edit tags…").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SettingsSection {
+    Favorites,
+    Tags,
+    SavedSearches,
+}
+
+impl SettingsSection {
+    /// The page the section is on.
+    pub(crate) fn page(self) -> Page {
+        match self {
+            SettingsSection::Favorites | SettingsSection::Tags | SettingsSection::SavedSearches => Page::Navigation,
+        }
+    }
+
+    /// Its heading (message id).
+    pub(crate) fn title(self) -> &'static str {
+        match self {
+            SettingsSection::Favorites => tr_mark!("common.favorites"),
+            SettingsSection::Tags => tr_mark!("common.tags"),
+            SettingsSection::SavedSearches => tr_mark!("common.saved_searches"),
+        }
+    }
+
+    /// The section that manages the list of a navigation pane section.
+    pub(crate) fn managing(section: SidebarSection) -> Option<SettingsSection> {
         match section {
-            S::Favorites => Some((Page::Navigation, FAVORITES_SECTION)),
-            S::Tags => Some((Page::Navigation, TAGS_SECTION)),
-            S::SavedSearches => Some((Page::Navigation, SAVED_SEARCHES_SECTION)),
-            S::QuickAccess | S::Cloud | S::Drives | S::Network => None,
+            SidebarSection::Favorites => Some(SettingsSection::Favorites),
+            SidebarSection::Tags => Some(SettingsSection::Tags),
+            SidebarSection::SavedSearches => Some(SettingsSection::SavedSearches),
+            SidebarSection::QuickAccess | SidebarSection::Cloud | SidebarSection::Drives | SidebarSection::Network => {
+                None
+            }
         }
     }
 }
 
-/// Message ids of the headings of the favorites and the tag list (the settings open scrolled to them).
-pub(crate) const FAVORITES_SECTION: &str = tr_mark!("common.favorites");
-pub(crate) const TAGS_SECTION: &str = tr_mark!("common.tags");
-pub(crate) const SAVED_SEARCHES_SECTION: &str = tr_mark!("common.saved_searches");
+/// Where the settings open: at the top of a page, or scrolled to a section of one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SettingsAt {
+    Page(Page),
+    Section(SettingsSection),
+}
+
+impl SettingsAt {
+    pub(crate) fn page(self) -> Page {
+        match self {
+            SettingsAt::Page(page) => page,
+            SettingsAt::Section(section) => section.page(),
+        }
+    }
+
+    /// The section to scroll to.
+    pub(crate) fn section(self) -> Option<SettingsSection> {
+        match self {
+            SettingsAt::Page(_) => None,
+            SettingsAt::Section(section) => Some(section),
+        }
+    }
+}
+
+impl From<Page> for SettingsAt {
+    fn from(page: Page) -> Self {
+        SettingsAt::Page(page)
+    }
+}
+
+impl From<SettingsSection> for SettingsAt {
+    fn from(section: SettingsSection) -> Self {
+        SettingsAt::Section(section)
+    }
+}

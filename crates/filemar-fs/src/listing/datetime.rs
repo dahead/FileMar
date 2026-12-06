@@ -7,7 +7,7 @@ use crate::time::Timestamp;
 use chrono::format::{Fixed, Item, StrftimeItems};
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeDelta, TimeZone, Timelike};
 use filemar_i18n::tr_mark;
-use filemar_i18n::{Language, t};
+use filemar_i18n::{Choice, Language, t};
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
 
@@ -50,12 +50,16 @@ pub enum DateStyleKind {
     Custom,
 }
 
-impl DateStyleKind {
-    pub const ALL: [DateStyleKind; 5] =
-        [DateStyleKind::Iso, DateStyleKind::Short, DateStyleKind::Long, DateStyleKind::Relative, DateStyleKind::Custom];
+impl Choice for DateStyleKind {
+    const ALL: &'static [DateStyleKind] = &[
+        DateStyleKind::Iso,
+        DateStyleKind::Short,
+        DateStyleKind::Long,
+        DateStyleKind::Relative,
+        DateStyleKind::Custom,
+    ];
 
-    /// The name shown in the settings (message id, translated with `t`).
-    pub fn label(self) -> &'static str {
+    fn label(self) -> &'static str {
         match self {
             DateStyleKind::Iso => tr_mark!("date.style_iso"),
             DateStyleKind::Short => tr_mark!("date.style_short"),

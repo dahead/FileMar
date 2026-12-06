@@ -8,6 +8,7 @@ mod ops;
 mod transfer;
 
 use super::dialog::SettingsDialog;
+use super::page::SettingsSection;
 use super::parts::favorites::restore;
 use super::rows::Rows;
 use crate::app_state::settings_store::SettingsStore;
@@ -35,7 +36,7 @@ fn name(favorite: &Favorite, saved: &[SavedSearch]) -> String {
 /// Settings → Favorites.
 pub(crate) fn favorites(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     let p = r.p();
-    r.section(t("common.favorites"));
+    r.section_of(SettingsSection::Favorites);
     let help = t("prefs.add_folders_files_add");
     if r.visible(&[t("common.favorites"), help]) {
         r.add(help_text(help, p));

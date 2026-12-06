@@ -51,8 +51,8 @@ impl NavPane {
                 s.navigation.sidebar_sections.set_hidden(section, hidden);
             }),
             SideAction::Manage(section) => {
-                if let Some((page, heading)) = crate::prefs::Page::managing(section) {
-                    wcx.later(dialog::at, move |d, wcx| d.open_settings(page, Some(heading), wcx));
+                if let Some(at) = crate::prefs::SettingsSection::managing(section) {
+                    wcx.later(dialog::at, move |d, wcx| d.open_settings(at, wcx));
                 }
             }
             // Opened like a double click in a list (on a worker; errors in the status bar).

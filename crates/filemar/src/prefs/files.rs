@@ -4,6 +4,7 @@
 use super::dialog::SettingsDialog;
 use super::parts::fields::Sliders;
 use super::rows::Rows;
+use super::setting_id::AppSetting;
 use crate::app_state::discovery::Discovery;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
@@ -13,8 +14,7 @@ use filemar_core::launch::ShellId;
 use filemar_core::settings::{ClassicMode, Column, ResultsIn, Settings, TerminalPlacement};
 use filemar_fs::listing::GroupBy;
 use filemar_fs::listing::{FolderPlacement, SortDirection, SortKey};
-use filemar_i18n::t;
-use filemar_i18n::{tf, tr_mark};
+use filemar_i18n::{t, tf};
 use filemar_ui_base::theme::metrics as m;
 use gpui::{
     AppContext as _, Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px, relative,
@@ -46,12 +46,14 @@ fn sliders(s: &Settings, cx: &mut Context<SettingsDialog>) -> Sliders {
 pub(crate) fn files(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("prefs.items"));
     r.toggle(
+        AppSetting::ConfirmDeletePermanently,
         t("prefs.confirm_delete_permanently"),
         t("prefs.trash_never_asks"),
         s.windows.confirm_delete_permanently,
         |s, v| s.windows.confirm_delete_permanently = v,
     );
     r.toggle(
+        AppSetting::CloseFinishedCards,
         t("prefs.hide_card_finished_file"),
         t("prefs.cards_disappear_help"),
         s.windows.ops_panel_auto_close,
@@ -60,13 +62,14 @@ pub(crate) fn files(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>
 
     r.section(t("prefs.search_box"));
     r.toggle(
+        AppSetting::SearchSubfolders,
         t("prefs.search_subfolders_too"),
         t("prefs.subfolders_button_switches"),
         s.search.search_recursive,
         |s, v| s.search.search_recursive = v,
     );
-    let places = [(ResultsIn::CurrentTab, t("prefs.current_tab")), (ResultsIn::NewTab, t("common.new_tab"))];
-    r.choice(t("prefs.show_search_results_in"), "", s.search.results_in, &places, |s, v| s.search.results_in = v, cx);
+    let label = t("prefs.show_search_results_in");
+    r.choice(label, "", s.search.results_in, |s, v: ResultsIn| s.search.results_in = v, cx);
 }
 
 /// The View page: the default view, icon size and scrolling, sorting, the details view's columns.
@@ -74,10 +77,10 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
     r.section(t("common.view"));
     let views: Vec<_> =
         crate::app::views::registry().modes().map(|m| (m.mode, Command::get(Cmd::View(m.mode)).text())).collect();
-    r.choice(
+    r.choice_among(
         t("prefs.default_view"),
         t("prefs.default_view_help"),
-        s.list.default_view,
+        &s.list.default_view,
         &views,
         |s, v| s.list.default_view = v,
         cx,
@@ -110,54 +113,25 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
     if r.visible(&[label, help]) {
         r.setting(label, help, lines);
     }
-    let label = Command::get(Cmd::AlternatingRows).text();
-    r.toggle(label, t("prefs.alternating_rows_help"), s.list.alternating_rows, |s, v| s.list.alternating_rows = v);
+    let (label, help) = (Command::get(Cmd::AlternatingRows).text(), t("prefs.alternating_rows_help"));
+    r.toggle(AppSetting::AlternatingRows, label, help, s.list.alternating_rows, |s, v| s.list.alternating_rows = v);
 
     r.section(t("prefs.sorting"));
-    let keys = [
-        SortKey::Name,
-        SortKey::Modified,
-        SortKey::Type,
-        SortKey::Size,
-        SortKey::Created,
-        SortKey::Accessed,
-        SortKey::Changed,
-        SortKey::Tags,
-    ]
-    .map(|k| (k, Command::get(Cmd::SortBy(k)).text()));
-    r.choice(t("common.sort_by"), "", s.list.sort.key, &keys, |s, v| s.list.sort.key = v, cx);
-    let directions = [
-        (SortDirection::Ascending, Command::get(Cmd::SortDirection(SortDirection::Ascending)).text()),
-        (SortDirection::Descending, Command::get(Cmd::SortDirection(SortDirection::Descending)).text()),
-    ];
-    r.choice(t("prefs.sort_direction"), "", s.list.sort.direction, &directions, |s, v| s.list.sort.direction = v, cx);
-    let placements =
-        [FolderPlacement::First, FolderPlacement::Last].map(|f| (f, Command::get(Cmd::FolderPlacement(f)).text()));
+    r.choice(t("common.sort_by"), "", s.list.sort.key, |s, v: SortKey| s.list.sort.key = v, cx);
+    let label = t("prefs.sort_direction");
+    r.choice(label, "", s.list.sort.direction, |s, v: SortDirection| s.list.sort.direction = v, cx);
     r.choice(
         t("prefs.folder_placement"),
         t("prefs.folder_placement_help"),
         s.list.folder_placement,
-        &placements,
-        |s, v| s.list.folder_placement = v,
+        |s, v: FolderPlacement| s.list.folder_placement = v,
         cx,
     );
-    let groups = [
-        GroupBy::None,
-        GroupBy::Type,
-        GroupBy::Modified,
-        GroupBy::Created,
-        GroupBy::Accessed,
-        GroupBy::Changed,
-        GroupBy::Size,
-        GroupBy::Tags,
-    ]
-    .map(|g| (g, Command::get(Cmd::GroupBy(g)).text()));
     r.choice(
         t("common.group_by"),
         t("prefs.group_by_details_view"),
         s.list.group_by,
-        &groups,
-        |s, v| s.list.group_by = v,
+        |s, v: GroupBy| s.list.group_by = v,
         cx,
     );
 
@@ -168,7 +142,7 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
 /// always shown: checked and dimmed.
 fn columns(r: &mut Rows, s: &Settings) {
     r.section(t("prefs.columns_details_view"));
-    let labels: Vec<&str> = Column::ALL.iter().map(|&c| column_label(c)).collect();
+    let labels: Vec<&str> = Column::ALL.iter().map(|&c| t(c.label())).collect();
     let status = t("prefs.status_shown_only_cloud");
     let mut texts = labels.clone();
     texts.push(status);
@@ -202,68 +176,46 @@ fn columns(r: &mut Rows, s: &Settings) {
 /// The Layout page's panes (the navigation pane's sections follow).
 pub(crate) fn panes(r: &mut Rows, s: &Settings) {
     r.section(t("prefs.panes"));
-    r.toggle(Command::get(Cmd::Sidebar).text(), "", s.layout.show_sidebar, |s, v| s.layout.show_sidebar = v);
-    r.toggle(Command::get(Cmd::PreviewPane).text(), "", s.layout.show_preview, |s, v| s.layout.show_preview = v);
+    let label = Command::get(Cmd::Sidebar).text();
+    r.toggle(AppSetting::Sidebar, label, "", s.layout.show_sidebar, |s, v| s.layout.show_sidebar = v);
+    let label = Command::get(Cmd::PreviewPane).text();
+    r.toggle(AppSetting::PreviewPane, label, "", s.layout.show_preview, |s, v| s.layout.show_preview = v);
     if filemar_platform::current().previews().is_some() {
         r.toggle(
+            AppSetting::SystemPreviews,
             t("prefs.use_windows_previews_preview"),
             t("prefs.pdf_office_documents_mail"),
             s.layout.pane_system_previews,
             |s, v| s.layout.pane_system_previews = v,
         );
     }
-    r.toggle(Command::get(Cmd::CommandBar).text(), "", s.layout.show_command_bar, |s, v| s.layout.show_command_bar = v);
-    r.toggle(Command::get(Cmd::StatusBar).text(), "", s.layout.show_status_bar, |s, v| s.layout.show_status_bar = v);
-}
-
-fn column_label(c: Column) -> &'static str {
-    t(match c {
-        Column::Name => tr_mark!("common.name"),
-        Column::Modified => tr_mark!("common.date_modified"),
-        Column::Type => tr_mark!("common.type"),
-        Column::Size => tr_mark!("common.size"),
-        Column::Created => tr_mark!("common.date_created"),
-        Column::Accessed => tr_mark!("common.date_accessed"),
-        Column::Changed => tr_mark!("common.date_changed"),
-        Column::Attributes => tr_mark!("common.attributes"),
-        Column::Status => tr_mark!("list.status"),
-        Column::Folder => tr_mark!("list.folder"),
-        Column::Match => tr_mark!("list.match"),
-        Column::Dimensions => tr_mark!("list.dimensions"),
-        Column::Duration => tr_mark!("list.duration"),
-        Column::Compare => tr_mark!("list.compare_column"),
-        Column::Tags => tr_mark!("common.tags"),
-        Column::Hash => tr_mark!("compare.hash_column"),
-        Column::Checksum => tr_mark!("compare.checksum_column"),
-    })
+    let label = Command::get(Cmd::CommandBar).text();
+    r.toggle(AppSetting::CommandBar, label, "", s.layout.show_command_bar, |s, v| s.layout.show_command_bar = v);
+    let label = Command::get(Cmd::StatusBar).text();
+    r.toggle(AppSetting::StatusBar, label, "", s.layout.show_status_bar, |s, v| s.layout.show_status_bar = v);
 }
 
 pub(crate) fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.default_shell"));
     let shells = Discovery::get(cx).shell_list(&SettingsStore::read(cx).terminal.custom_shells).unwrap_or_default();
-    if shells.is_empty() {
-        if r.visible(&[t("common.default_shell")]) {
-            let p = r.p();
-            r.add(div().text_color(p.text_tertiary).child(t("prefs.looking_installed_shells")));
-        }
-    } else {
-        let current = filemar_core::launch::find_shell(&shells, s.terminal.default_shell.as_ref());
-        let index = current.and_then(|c| shells.iter().position(|x| x.id == c.id)).unwrap_or(0);
-        let options: Vec<(usize, &str)> = shells.iter().enumerate().map(|(i, sh)| (i, sh.name.as_str())).collect();
-        let help = match crate::commands::keymap::shortcut_label(Cmd::ToggleShell, cx) {
-            Some(keys) => tf!("prefs.opened_by_key_and_button", keys),
-            None => t("prefs.opened_button_shell_strip").to_owned(),
-        };
-        let ids: Vec<ShellId> = shells.iter().map(|sh| sh.id.clone()).collect();
-        let set = move |s: &mut Settings, i: usize| {
-            if let Some(id) = ids.get(i) {
-                s.terminal.default_shell = Some(id.clone());
+    // The shell that starts: the chosen one, or the first when it is gone; none while the list is not known.
+    match filemar_core::launch::find_shell(&shells, s.terminal.default_shell.as_ref()) {
+        None => {
+            if r.visible(&[t("common.default_shell")]) {
+                let p = r.p();
+                r.add(div().text_color(p.text_tertiary).child(t("prefs.looking_installed_shells")));
             }
-        };
-        r.choice(t("common.shell"), &help, index, &options, set, cx);
+        }
+        Some(current) => {
+            let options: Vec<(ShellId, &str)> = shells.iter().map(|sh| (sh.id.clone(), sh.name.as_str())).collect();
+            let help = match crate::commands::keymap::shortcut_label(Cmd::ToggleShell, cx) {
+                Some(keys) => tf!("prefs.opened_by_key_and_button", keys),
+                None => t("prefs.opened_button_shell_strip").to_owned(),
+            };
+            let set = |s: &mut Settings, id: ShellId| s.terminal.default_shell = Some(id);
+            r.choice_among(t("common.shell"), &help, &current.id, &options, set, cx);
+        }
     }
     r.section(t("prefs.shells_beside_list"));
-    let places =
-        [(TerminalPlacement::Below, t("common.below_list")), (TerminalPlacement::Beside, t("common.right_list"))];
-    r.choice(t("prefs.place"), "", s.terminal.placement, &places, |s, v| s.terminal.placement = v, cx);
+    r.choice(t("prefs.place"), "", s.terminal.placement, |s, v: TerminalPlacement| s.terminal.placement = v, cx);
 }

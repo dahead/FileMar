@@ -22,9 +22,12 @@ mod msg;
 mod page;
 mod pages;
 mod parts;
+mod record_rows;
 mod rows;
 mod saved_searches;
+mod search_text;
 mod sections;
+mod setting_id;
 mod shortcuts;
 mod tags;
 mod theme_card;
@@ -37,4 +40,4 @@ pub(crate) use dialog::{SettingsDialog, SettingsEvent};
 pub(crate) use hosts::{
     GroupCmd, GroupHost, SavedSearchHost, SyncHost, TagHost, UpdateHost, UpdatePhase, UpdateState, WindowInfo,
 };
-pub(crate) use page::{Page, SAVED_SEARCHES_SECTION, TAGS_SECTION};
+pub(crate) use page::{Page, SettingsAt, SettingsSection};

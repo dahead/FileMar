@@ -189,7 +189,7 @@ impl StatusBar {
             .hover(|s| s.underline())
             .tooltip(Tooltip::text(t("update.show_update_settings")))
             .on_click(wcx.cx.listener(|root, _, window, cx| {
-                root.with_part(dialog::at, window, cx, |d, wcx| d.open_settings(Page::Updates, None, wcx))
+                root.with_part(dialog::at, window, cx, |d, wcx| d.open_settings(Page::Updates, wcx))
             }))
             .child(text);
         Some(entry.into_any_element())

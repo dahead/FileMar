@@ -17,7 +17,6 @@ use filemar_fs::listing::{GroupBy, SortOrder};
 use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_view::item_targets::{ItemOp, Targets};
-use filemar_view::rows;
 use filemar_view::view_cmd::ViewCmd;
 use gpui::{App, Context, Entity, Pixels, Point};
 use std::ffi::OsString;
@@ -136,7 +135,7 @@ impl ListPane {
             }
             let text = match c {
                 Column::Status => t("list.status_cloud_folders"),
-                _ => rows::label(c),
+                _ => t(c.label()),
             };
             let pane = pane.downgrade();
             entries.push(

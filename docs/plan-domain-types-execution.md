@@ -159,7 +159,7 @@ Review item 6 is closed after D9e.
 | D11c **done** | the command table: `Scope`, `Submenu`, `MenuSlot`, typed arguments, one tooltip | A8 (indices), A9, A10, A11, A12, A15, A17, A27, TL1, WG5 |
 | D11d **done** | view commands as enums, `ViewCmd::{Own, Shared}` made by `view_commands!`, `WindowCmd`, `SubmenuPart` | V1, A16, CA5, MT5 (commands) |
 | D12a **done** | settings values typed at the boundary, `DatePattern` | C22, C23, C27, F22, I1, U3, A6 |
-| D12b | settings window: `SettingId`, `SettingsSection`, `Choice`, `ListEditor<T>` over today's records | A29, PF1, PF2, PF3, PF5, PF6, PF12 |
+| D12b **done** | settings window: `SettingId`, `SettingsSection`, `Choice`, `ListEditor<T>` over today's records | A29, PF1, PF2, PF3, PF5, PF6, PF12 |
 | D12c | widgets: `DropdownSlot<K>`, `Selectable<K>`, `Bounded`, `Choice` groups | WG1, WG2, WG11, WG12 |
 
 ### Phase A6 – domain areas

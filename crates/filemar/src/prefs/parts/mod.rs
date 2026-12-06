@@ -2,28 +2,30 @@
 //! the pages (free functions) read and change them through the dialog.
 
 pub(crate) mod backup;
-pub(crate) mod custom;
-pub(crate) mod custom_shells;
 pub(crate) mod favorites;
 pub(crate) mod fields;
 pub(crate) mod folder_apps;
 pub(crate) mod groups;
+pub(crate) mod list_editor;
 pub(crate) mod os_switch;
-pub(crate) mod saved;
 pub(crate) mod shortcuts;
 pub(crate) mod tags;
+
+use filemar_core::custom_commands::CustomCommand;
+use filemar_core::launch::CustomShell;
+use filemar_fs::search::SavedSearch;
+use list_editor::ListEditor;
 
 /// The pages' state (a plain record: each part keeps its own rules).
 pub(crate) struct Parts {
     pub(crate) shortcuts: shortcuts::Editor,
     pub(crate) groups: groups::GroupsPage,
-    pub(crate) custom: custom::CustomPage,
+    pub(crate) custom: ListEditor<CustomCommand>,
     pub(crate) folder_apps: folder_apps::FolderAppsPage,
-    pub(crate) custom_shells: custom_shells::CustomShellsPage,
+    pub(crate) custom_shells: ListEditor<CustomShell>,
     pub(crate) backup: backup::Backup,
     pub(crate) favorites: favorites::FavoritesPage,
-    /// The saved search last removed on the Navigation pane page ("Undo").
-    pub(crate) saved_removed: Option<saved::Removed>,
+    pub(crate) saved_searches: ListEditor<SavedSearch>,
     pub(crate) tags: tags::TagsPage,
     /// "Start with the system" and "Open folders with filemar".
     pub(crate) os: os_switch::OsSwitches,

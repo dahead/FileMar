@@ -43,7 +43,7 @@ pub(super) fn section_menu(sidebar: &Sidebar, section: Section, cx: &mut Context
         let text = crate::commands::Command::get(crate::commands::Cmd::CloudSettings).text();
         entries.push(MenuEntry::item(text, move |window, cx| {
             let _ = weak.update(cx, |root, cx| {
-                root.with_part(dialog::at, window, cx, |d, wcx| d.open_settings(crate::prefs::Page::Cloud, None, wcx))
+                root.with_part(dialog::at, window, cx, |d, wcx| d.open_settings(crate::prefs::Page::Cloud, wcx))
             });
         }));
     }
@@ -56,7 +56,7 @@ pub(super) fn section_menu(sidebar: &Sidebar, section: Section, cx: &mut Context
         }));
     }
     // The favorites are a list the user keeps: its settings page manages it.
-    if crate::prefs::Page::managing(section).is_some() {
+    if crate::prefs::SettingsSection::managing(section).is_some() {
         entries.push(MenuEntry::Separator);
         entries.push(MenuEntry::item(t("sidebar.manage"), run(SideAction::Manage(section))));
     }

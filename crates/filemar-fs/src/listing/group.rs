@@ -7,7 +7,7 @@ use super::sort::FolderPlacement;
 use super::{ExtId, ExtTable, ItemIx, ItemVec, Listing};
 use crate::tags::{TagBit, TagSet};
 use chrono::NaiveDate;
-use filemar_i18n::tr_mark;
+use filemar_i18n::{Choice, tr_mark};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -24,6 +24,41 @@ pub enum GroupBy {
     Tags,
     /// By duplicate group of a compare result (`crate::compare`), unique files last; only that view uses it.
     Duplicates,
+}
+
+impl GroupBy {
+    /// The grouping's name (message id), in the settings and the Group by menu.
+    pub const fn label(self) -> &'static str {
+        match self {
+            GroupBy::None => tr_mark!("cmd.none"),
+            GroupBy::Type => tr_mark!("common.type"),
+            GroupBy::Modified => tr_mark!("common.date_modified"),
+            GroupBy::Size => tr_mark!("common.size"),
+            GroupBy::Created => tr_mark!("common.date_created"),
+            GroupBy::Accessed => tr_mark!("common.date_accessed"),
+            GroupBy::Changed => tr_mark!("common.date_changed"),
+            GroupBy::Tags => tr_mark!("common.tags"),
+            GroupBy::Duplicates => tr_mark!("list.group_duplicates"),
+        }
+    }
+}
+
+/// Grouping by duplicates belongs to the compare result's view and is not offered with the others.
+impl Choice for GroupBy {
+    const ALL: &'static [GroupBy] = &[
+        GroupBy::None,
+        GroupBy::Type,
+        GroupBy::Modified,
+        GroupBy::Created,
+        GroupBy::Accessed,
+        GroupBy::Changed,
+        GroupBy::Size,
+        GroupBy::Tags,
+    ];
+
+    fn label(self) -> &'static str {
+        GroupBy::label(self)
+    }
 }
 
 /// One group of the view: its first row and what its header says.

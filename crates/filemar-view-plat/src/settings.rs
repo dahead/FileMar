@@ -5,8 +5,8 @@ use super::PREFS;
 use crate::model::{Action, PlatPixels};
 use filemar_core::keys::{BINDABLE, Key};
 use filemar_core::view_sections::ViewSections;
-use filemar_i18n::{t, tr_mark};
-use filemar_view::settings_rows::{SettingsRows, SettingsSpec, choice_of};
+use filemar_i18n::{Choice, t, tr_mark};
+use filemar_view::settings_rows::{SettingsRows, SettingsSpec, choice_among, choice_of};
 
 /// The view's rows on the settings pages.
 pub(super) const SETTINGS: SettingsSpec = SettingsSpec { page, keys: Some(keys) };
@@ -37,14 +37,7 @@ fn action_label(a: Action) -> &'static str {
 fn page(r: &mut dyn SettingsRows, views: &ViewSections) {
     r.section(t(super::SPEC.modes[0].label));
     let p = PREFS.get(views);
-    let pixels = [
-        (PlatPixels::Large, t("plat.pixels_large")),
-        (PlatPixels::Medium, t("plat.pixels_medium")),
-        (PlatPixels::Small, t("plat.pixels_small")),
-    ];
-    choice_of(r, t("plat.pixels"), t("plat.pixels_help"), p.pixels, &pixels, |s, v| {
-        _ = PREFS.change(s, |p| p.pixels = v)
-    });
+    choice_of(r, t("plat.pixels"), t("plat.pixels_help"), p.pixels, |s, v| _ = PREFS.change(s, |p| p.pixels = v));
     r.toggle(
         t("plat.high_contrast"),
         t("plat.high_contrast_help"),
@@ -68,10 +61,22 @@ fn keys(r: &mut dyn SettingsRows, views: &ViewSections) {
     for a in Action::ALL {
         // The stored key name becomes a key here, at the settings boundary.
         let current = Key::from_name(p.keys.get(a)).filter(|k| BINDABLE.contains(k));
-        choice_of(r, action_label(a), "", current, &keys, move |s, v| {
+        choice_among(r, action_label(a), "", current, &keys, move |s, v| {
             if let Some(key) = v {
                 _ = PREFS.change(s, |p| p.keys.set(a, key.name()));
             }
         });
+    }
+}
+
+impl Choice for PlatPixels {
+    const ALL: &'static [PlatPixels] = &[PlatPixels::Large, PlatPixels::Medium, PlatPixels::Small];
+
+    fn label(self) -> &'static str {
+        match self {
+            PlatPixels::Large => tr_mark!("plat.pixels_large"),
+            PlatPixels::Medium => tr_mark!("plat.pixels_medium"),
+            PlatPixels::Small => tr_mark!("plat.pixels_small"),
+        }
     }
 }

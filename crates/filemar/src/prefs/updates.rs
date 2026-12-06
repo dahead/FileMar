@@ -5,6 +5,7 @@
 use super::dialog::{SettingsDialog, SettingsEvent};
 use super::hosts::{UpdateHost, UpdatePhase, UpdateState};
 use super::rows::Rows;
+use super::setting_id::AppSetting;
 use crate::action_error::Action;
 use crate::widgets::controls::{busy_indicator, help_text, progress_bar};
 use crate::widgets::{InputEvent, TextInput, button, primary_button, text_field};
@@ -36,6 +37,7 @@ pub(crate) fn rows(
         r.end_row();
     }
     r.toggle(
+        AppSetting::CheckForUpdates,
         t("prefs.check_updates_automatically"),
         t("prefs.update_check_times_help"),
         s.updates.check_for_updates,

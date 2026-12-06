@@ -2314,6 +2314,9 @@ msgstr ""
 msgid "list.free"
 msgstr ""
 
+msgid "list.group_duplicates"
+msgstr ""
+
 msgid "list.last_month"
 msgstr ""
 

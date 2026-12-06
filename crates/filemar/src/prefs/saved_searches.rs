@@ -5,27 +5,47 @@
 
 use super::dialog::SettingsDialog;
 use super::favorites::entries::{self, Entry, ListSpec, Op};
-use super::page::SAVED_SEARCHES_SECTION;
-use super::parts::saved::{remove, restore};
+use super::page::SettingsSection;
+use super::parts::Parts;
+use super::parts::list_editor::ListEditor;
+use super::record_rows::{EditedList, move_to, remove, undo_line};
 use super::rows::Rows;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::widgets::button;
-use crate::widgets::controls::{help_text, link};
+use crate::widgets::controls::help_text;
+use filemar_core::records::RecordList;
 use filemar_core::settings::Settings;
-use filemar_fs::search::SavedSearchId;
+use filemar_fs::search::{SavedSearch, SavedSearchId};
 use filemar_i18n::t;
-use filemar_i18n::tf;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px};
 use std::rc::Rc;
 
+impl EditedList for SavedSearch {
+    fn list(s: &mut Settings) -> &mut Vec<SavedSearch> {
+        &mut s.search.saved_searches
+    }
+
+    fn editor(parts: &Parts) -> &ListEditor<SavedSearch> {
+        &parts.saved_searches
+    }
+
+    fn editor_mut(parts: &mut Parts) -> &mut ListEditor<SavedSearch> {
+        &mut parts.saved_searches
+    }
+
+    fn name(&self) -> &str {
+        &self.name
+    }
+}
+
 /// Settings → Navigation pane → Saved searches.
 pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     let p = r.p();
-    r.section(SAVED_SEARCHES_SECTION);
+    r.section_of(SettingsSection::SavedSearches);
     let help = t("prefs.saved_searches_help");
-    if r.visible(&[t(SAVED_SEARCHES_SECTION), help]) {
+    if r.visible(&[t(SettingsSection::SavedSearches.title()), help]) {
         r.add(help_text(help, p));
     }
     let shown: Vec<Entry<_>> = (s.search.saved_searches.iter())
@@ -40,19 +60,10 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut 
         let host = d.hosts().saved_search.clone();
         let apply: entries::Apply<SavedSearchId> = Rc::new(move |op, d, window, cx| {
             match op {
-                Op::Move(id, to) => SettingsStore::update(cx, |s| {
-                    let list = &mut s.search.saved_searches;
-                    if let Some(from) = list.iter().position(|x| x.id == id)
-                        && to < list.len()
-                    {
-                        let search = list.remove(from);
-                        list.insert(to, search);
-                    }
-                }),
-                Op::Remove(id) => d.parts_mut().saved_removed = remove(id, cx),
+                Op::Move(id, to) => move_to::<SavedSearch>(id, to, cx),
+                Op::Remove(id) => remove::<SavedSearch>(d, id, cx),
                 Op::Edit(id) => {
-                    let searches = &SettingsStore::read(cx).search.saved_searches;
-                    let name = searches.iter().find(|x| x.id == id).map(|x| x.name.clone());
+                    let name = SettingsStore::read(cx).search.saved_searches.by_id(id).map(|x| x.name.clone());
                     if let (Some(host), Some(name)) = (host.clone(), name) {
                         // The host closes the settings: after this update of theirs.
                         window.defer(cx, move |window, cx| host.edit(Some(name), window, cx));
@@ -72,16 +83,7 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut 
         };
         entries::rows(r, spec, apply, cx);
     }
-    if let Some(removed) = &d.parts().saved_removed {
-        let undo = link("saved-searches-undo", t("common.undo"), p).on_click(cx.listener(|this, _, _, cx| {
-            if let Some(removed) = this.parts_mut().saved_removed.take() {
-                restore(removed, cx);
-            }
-            cx.notify();
-        }));
-        let text = tf!("prefs.removed", removed.name());
-        r.add(div().flex().items_center().gap(px(m::SETTINGS_SPACE_M)).child(help_text(text, p)).child(undo));
-    }
+    undo_line::<SavedSearch>(d, r, "saved-searches-undo", cx);
     let Some(host) = d.hosts().saved_search.clone() else { return };
     let label = Command::get(Cmd::NewSavedSearch).text();
     if r.visible(&[label]) {

@@ -18,7 +18,7 @@ use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::launch::ShellId;
 use filemar_core::settings::TerminalPlacement;
 use filemar_fs::path::{LocalPath, Place};
-use filemar_i18n::t;
+use filemar_i18n::{Choice, t};
 use filemar_platform::{LaunchRequest, RunAs};
 use gpui::{App, Context, Entity, KeyDownEvent, Pixels, Point, Window};
 
@@ -445,17 +445,13 @@ impl<'a> Shells<'a> {
             }
             MenuKind::Pill(index) => session_entries(index),
             MenuKind::Place => TerminalPlacement::ALL
-                .into_iter()
+                .iter()
                 .enumerate()
-                .map(|(index, placement)| {
-                    let label = match placement {
-                        TerminalPlacement::Below => t("common.below_list"),
-                        TerminalPlacement::Beside => t("common.right_list"),
-                    };
+                .map(|(index, &placement)| {
                     // `run` takes plain functions: the placement travels as its index in `TerminalPlacement::ALL`.
                     let place =
                         run(|w, i, wcx| w.area_action(AreaAction::Place(TerminalPlacement::ALL[i]), wcx), index);
-                    MenuEntry::item(label, place).checked(terms.placement() == placement)
+                    MenuEntry::item(t(placement.label()), place).checked(terms.placement() == placement)
                 })
                 .collect(),
             MenuKind::Shells => {

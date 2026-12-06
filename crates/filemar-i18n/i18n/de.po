@@ -2314,6 +2314,9 @@ msgstr "Dieser Ordner existiert nicht (mehr)."
 msgid "list.free"
 msgstr "{} frei"
 
+msgid "list.group_duplicates"
+msgstr "Duplikate"
+
 msgid "list.last_month"
 msgstr "Letzter Monat"
 

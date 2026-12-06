@@ -56,7 +56,7 @@ pub(super) fn edit_pair(id: Option<SyncPairId>, local: Option<PathBuf>, from_set
         }
         wcx.request(WindowRequest::CloseDialog);
         if from_settings {
-            wcx.later(dialog::at, move |d, wcx| d.open_settings(Page::Cloud, None, wcx));
+            wcx.later(dialog::at, move |d, wcx| d.open_settings(Page::Cloud, wcx));
         }
     };
     let ask = Ask::new(dialog, Kind::Other, false, |_| Some(SyncPairEvent::Cancel), item_actions::at, answer);
@@ -72,7 +72,7 @@ pub(super) fn remove_pair(id: SyncPairId, from_settings: bool, wcx: &mut WinCx<'
     let confirm = wcx.cx.new(|cx| Confirm::new(question, t("cloud.remove_pair_text"), buttons, cx));
     let answer = move |_: &mut ItemActions, answer, wcx: &mut WinCx<'_, '_>| {
         if from_settings {
-            wcx.later(dialog::at, move |d, wcx| d.open_settings(Page::Cloud, None, wcx));
+            wcx.later(dialog::at, move |d, wcx| d.open_settings(Page::Cloud, wcx));
         }
         if answer == 0 {
             SettingsStore::change(wcx.cx, |s| s.tools.cloud.remove_pair(id));

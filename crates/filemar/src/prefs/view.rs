@@ -6,6 +6,7 @@
 use super::dialog::{SettingsDialog, SettingsEvent};
 use super::page::Page;
 use super::rows::Rows;
+use super::search_text::SearchText;
 use super::{
     about, backup, cloud, cloud_rsync, custom, custom_shells, dates, favorites, files, folder_apps, groups, icons,
     pages, saved_searches, sections, shortcuts, tags, updates, view_rows,
@@ -138,20 +139,19 @@ fn page_column(
     window: &mut Window,
     cx: &mut Context<SettingsDialog>,
 ) -> Vec<AnyElement> {
-    let search = d.search().read(cx).text().trim().to_owned();
-    let filter = search.to_lowercase();
-    let mut rows = Rows::new(&filter, p, d.menus());
+    let search = SearchText::new(d.search().read(cx).text());
+    let mut rows = Rows::new(search.as_ref(), p, d.menus());
     if !rows.searching() {
-        rows.set_anchor(d.anchor().map(t));
+        rows.set_anchor(d.anchor());
     }
     // One copy per render, not one per page (the pages need `cx` while they read the settings).
     let settings = SettingsStore::read(cx).clone();
-    if rows.searching() {
+    if let Some(search) = &search {
         for page in Page::ALL.into_iter() {
             page_rows(d, page, &settings, &mut rows, window, cx);
         }
         if rows.shown() == 0 {
-            let text = filemar_i18n::tf!("prefs.no_settings_match", search);
+            let text = filemar_i18n::tf!("prefs.no_settings_match", search.typed());
             rows.add(div().pt(px(m::SETTINGS_SPACE_XL)).text_color(p.text_secondary).child(text));
         }
     } else {

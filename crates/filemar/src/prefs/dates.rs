@@ -5,6 +5,7 @@
 use super::dialog::{SettingsDialog, SettingsEvent};
 use super::parts::fields::Field;
 use super::rows::Rows;
+use super::setting_id::AppSetting;
 use crate::widgets::controls::help_text;
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::settings::Settings;
@@ -24,9 +25,8 @@ pub(crate) fn rows(
     cx: &mut Context<SettingsDialog>,
 ) {
     r.section(t("prefs.dates_times"));
-    let styles = DateStyleKind::ALL.map(|kind| (kind, t(kind.label())));
     let kind = s.appearance.dates.style().kind();
-    r.choice(t("prefs.date_format"), "", kind, &styles, |s, v| s.appearance.dates.choose(v), cx);
+    r.choice(t("prefs.date_format"), "", kind, |s, v: DateStyleKind| s.appearance.dates.choose(v), cx);
     let p = r.p();
     if kind == DateStyleKind::Custom {
         let label = t("prefs.pattern");
@@ -42,7 +42,8 @@ pub(crate) fn rows(
             r.setting_notes(label, notes, text_field(&field, p, window, cx).w(px(m::SETTINGS_CHOICE_WIDTH)));
         }
     }
-    r.toggle(t("prefs.show_seconds"), "", s.appearance.dates.seconds, |s, v| s.appearance.dates.seconds = v);
+    let label = t("prefs.show_seconds");
+    r.toggle(AppSetting::DateSeconds, label, "", s.appearance.dates.seconds, |s, v| s.appearance.dates.seconds = v);
     let label = t("prefs.example");
     if r.visible(&[label]) {
         // A fixed moment a little earlier today shows what the list will look like.

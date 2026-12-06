@@ -300,13 +300,15 @@ impl Timeline {
     /// created · months"), since the view itself shows neither.
     pub(crate) fn status_line(&self, vcx: &ViewRead<'_>) -> Option<String> {
         use filemar_core::settings::Column;
-        use filemar_view::rows::label;
-        let date = label(match self.source(vcx) {
-            SortKey::Created => Column::Created,
-            SortKey::Accessed => Column::Accessed,
-            SortKey::Changed => Column::Changed,
-            _ => Column::Modified,
-        });
+        let date = filemar_i18n::t(
+            match self.source(vcx) {
+                SortKey::Created => Column::Created,
+                SortKey::Accessed => Column::Accessed,
+                SortKey::Changed => Column::Changed,
+                _ => Column::Modified,
+            }
+            .label(),
+        );
         Some(match self.unit(vcx)? {
             TimeUnit::Years => filemar_i18n::tf!("timeline.status_years", date),
             TimeUnit::Months => filemar_i18n::tf!("timeline.status_months", date),

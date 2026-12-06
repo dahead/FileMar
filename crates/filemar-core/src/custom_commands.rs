@@ -2,13 +2,13 @@
 //! current folder, e.g. "Open in VS Code" = `code {paths}`. Placeholders are filled per argument, so paths with
 //! spaces never need quotes: `{paths}` alone becomes one argument per selected item.
 //!
-//! Placeholders: `{path}` first selected item (the folder if nothing is selected), `{paths}` all selected items,
-//! `{name}`, `{nameNoExt}`, `{ext}` of `{path}`, `{folder}` the current folder. Environment variables are expanded
-//! the platform's way (`%VAR%` on Windows, `$VAR` / `${VAR}` and a leading `~` elsewhere).
+//! The placeholders are the [`Placeholder`] values. Environment variables are expanded the platform's way (`%VAR%` on
+//! Windows, `$VAR` / `${VAR}` and a leading `~` elsewhere).
 
 use crate::copy_path::PathStyle;
 use filemar_fs::listing::{Ext, FileType};
 use filemar_fs::path::{Item, LocalPath, NameParts};
+use filemar_i18n::{Choice, tr_mark};
 use serde::{Deserialize, Serialize};
 
 /// Which items a command applies to.
@@ -18,6 +18,89 @@ pub enum CommandTarget {
     FilesAndFolders,
     Files,
     Folders,
+}
+
+impl Choice for CommandTarget {
+    const ALL: &'static [CommandTarget] =
+        &[CommandTarget::FilesAndFolders, CommandTarget::Files, CommandTarget::Folders];
+
+    fn label(self) -> &'static str {
+        match self {
+            CommandTarget::FilesAndFolders => tr_mark!("prefs.files_folders"),
+            CommandTarget::Files => tr_mark!("prefs.files"),
+            CommandTarget::Folders => tr_mark!("common.folders"),
+        }
+    }
+}
+
+/// A placeholder in a command's arguments or working folder, written `{name}`; each stands for a path or a part of
+/// one when the command starts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Placeholder {
+    /// The first selected item (the folder if nothing is selected).
+    Path,
+    /// All selected items: one argument per item when it stands alone, else joined by spaces.
+    Paths,
+    /// The name of [`Placeholder::Path`].
+    Name,
+    /// That name without its extension.
+    NameNoExt,
+    /// Its extension.
+    Ext,
+    /// The current folder.
+    Folder,
+}
+
+impl Placeholder {
+    pub const ALL: [Placeholder; 6] = [
+        Placeholder::Path,
+        Placeholder::Paths,
+        Placeholder::Name,
+        Placeholder::NameNoExt,
+        Placeholder::Ext,
+        Placeholder::Folder,
+    ];
+
+    /// The name between the braces.
+    fn name(self) -> &'static str {
+        match self {
+            Placeholder::Path => "path",
+            Placeholder::Paths => "paths",
+            Placeholder::Name => "name",
+            Placeholder::NameNoExt => "nameNoExt",
+            Placeholder::Ext => "ext",
+            Placeholder::Folder => "folder",
+        }
+    }
+
+    /// The placeholder as written, `{path}`.
+    pub fn token(self) -> &'static str {
+        match self {
+            Placeholder::Path => "{path}",
+            Placeholder::Paths => "{paths}",
+            Placeholder::Name => "{name}",
+            Placeholder::NameNoExt => "{nameNoExt}",
+            Placeholder::Ext => "{ext}",
+            Placeholder::Folder => "{folder}",
+        }
+    }
+
+    /// What it stands for (message id).
+    pub fn meaning(self) -> &'static str {
+        match self {
+            Placeholder::Path => tr_mark!("prefs.first_selected_item_folder"),
+            Placeholder::Paths => tr_mark!("prefs.all_selected_items"),
+            Placeholder::Name => tr_mark!("prefs.name_first_selected_item"),
+            Placeholder::NameNoExt => tr_mark!("prefs.name_without_extension"),
+            Placeholder::Ext => tr_mark!("common.extension"),
+            Placeholder::Folder => tr_mark!("prefs.current_folder"),
+        }
+    }
+
+    /// The placeholder named `name` (the text between the braces).
+    fn of_name(name: &str) -> Option<Placeholder> {
+        Placeholder::ALL.into_iter().find(|p| p.name() == name)
+    }
 }
 
 filemar_fs::serial_type!(
@@ -54,7 +137,7 @@ impl Default for CustomCommand {
             id: CustomCommandId::new(),
             name: String::new(),
             program: String::new(),
-            arguments: "{paths}".into(),
+            arguments: Placeholder::Paths.token().into(),
             working_dir: String::new(),
             target: CommandTarget::FilesAndFolders,
             extensions: String::new(),
@@ -117,7 +200,7 @@ impl CustomCommand {
                 let mut args = Vec::new();
                 for template in &templates {
                     let template = expand_env(template, style, env);
-                    if template == "{paths}" {
+                    if template == Placeholder::Paths.token() {
                         args.extend(group.iter().map(|i| i.path.to_string_lossy().into_owned()));
                     } else {
                         args.push(fill(&template, group, &folder_item[0]));
@@ -147,18 +230,17 @@ fn fill(template: &str, items: &[Item], folder: &Item) -> String {
         out.push_str(&rest[..start]);
         let tail = &rest[start..];
         let Some(end) = tail.find('}') else { break };
-        let key = &tail[1..end];
-        match key {
-            "path" => out.push_str(&path),
-            "paths" => {
+        match Placeholder::of_name(&tail[1..end]) {
+            Some(Placeholder::Path) => out.push_str(&path),
+            Some(Placeholder::Paths) => {
                 let joined: Vec<_> = items.iter().map(|i| i.path.to_string_lossy()).collect();
                 out.push_str(&joined.join(" "));
             }
-            "name" => out.push_str(&name),
-            "nameNoExt" => out.push_str(stem),
-            "ext" => out.push_str(ext),
-            "folder" => out.push_str(&folder.path.to_string_lossy()),
-            _ => out.push_str(&tail[..=end]),
+            Some(Placeholder::Name) => out.push_str(&name),
+            Some(Placeholder::NameNoExt) => out.push_str(stem),
+            Some(Placeholder::Ext) => out.push_str(ext),
+            Some(Placeholder::Folder) => out.push_str(&folder.path.to_string_lossy()),
+            None => out.push_str(&tail[..=end]),
         }
         rest = &tail[end + 1..];
     }

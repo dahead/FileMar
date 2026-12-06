@@ -2,82 +2,115 @@
 //! context menu, command palette): "Add command" first, then one row per command that opens its details; deleting
 //! can be undone. A short description and the placeholders follow below the list.
 
-use super::dialog::{SettingsDialog, SettingsEvent};
+use super::dialog::SettingsDialog;
+use super::parts::Parts;
+use super::parts::list_editor::ListEditor;
+use super::record_rows::{EditedList, EditedRecord, add, fields, remove, step, undo_line};
 use super::rows::Rows;
 use crate::app_state::settings_store::SettingsStore;
-use crate::widgets::controls::{help_text, label_column, link, radio_group, small_button};
-use crate::widgets::{InputEvent, TextInput, Tooltip, checkbox, primary_button, text_field};
-use filemar_core::custom_commands::{CommandTarget, CustomCommand, CustomCommandId};
+use crate::widgets::controls::{help_text, label_column, radio_group, small_button};
+use crate::widgets::{TextInput, Tooltip, checkbox, primary_button, text_field};
+use filemar_core::custom_commands::{CommandTarget, CustomCommand, CustomCommandId, Placeholder};
+use filemar_core::records::RecordList;
 use filemar_core::settings::Settings;
 use filemar_core::step::Step;
-use filemar_i18n::t;
-use filemar_i18n::tr_mark;
+use filemar_i18n::{Choice, t, tr_mark};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
-    AppContext as _, Context, Div, Entity, FontWeight, InteractiveElement as _, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    Context, Div, Entity, FontWeight, InteractiveElement as _, ParentElement as _, StatefulInteractiveElement as _,
+    Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
-/// Placeholders of the arguments, each with what it stands for (shown as chips with a tooltip).
-const PLACEHOLDERS: [(&str, &str); 6] = [
-    ("{path}", tr_mark!("prefs.first_selected_item_folder")),
-    ("{paths}", tr_mark!("prefs.all_selected_items")),
-    ("{name}", tr_mark!("prefs.name_first_selected_item")),
-    ("{nameNoExt}", tr_mark!("prefs.name_without_extension")),
-    ("{ext}", tr_mark!("common.extension")),
-    ("{folder}", tr_mark!("prefs.current_folder")),
-];
-
-/// Label, placeholder and the field of [`CustomCommand`] of each text field.
-/// The text of one field of a command.
-type FieldAccess = fn(&mut CustomCommand) -> &mut String;
-
-const FIELDS: [(&str, &str, FieldAccess); 5] = [
-    (tr_mark!("common.name"), tr_mark!("prefs.e_g_open_vs"), |c| &mut c.name),
-    (tr_mark!("prefs.program"), tr_mark!("prefs.e_g_code_full"), |c| &mut c.program),
-    (tr_mark!("prefs.arguments"), "{paths}", |c| &mut c.arguments),
-    (tr_mark!("prefs.working_folder"), tr_mark!("prefs.current_folder"), |c| &mut c.working_dir),
-    (tr_mark!("prefs.file_types"), tr_mark!("prefs.e_g_jpg_png"), |c| &mut c.extensions),
-];
-
-/// The custom command `id` in `s`.
-fn command_mut(s: &mut Settings, id: CustomCommandId) -> Option<&mut CustomCommand> {
-    s.tools.custom_commands.iter_mut().find(|c| c.id == id)
+/// A text field of a custom command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CommandField {
+    Name,
+    Program,
+    Arguments,
+    WorkingDir,
+    Extensions,
 }
 
-/// The text fields of command `c` (created when its details open).
-fn fields(
-    d: &mut SettingsDialog,
-    c: &CustomCommand,
-    window: &mut Window,
-    cx: &mut Context<SettingsDialog>,
-) -> Vec<Entity<TextInput>> {
-    let id = c.id;
-    if let Some(fields) = d.parts().custom.fields_of(id) {
-        return fields;
+impl CommandField {
+    /// The field's label (message id).
+    fn label(self) -> &'static str {
+        match self {
+            CommandField::Name => tr_mark!("common.name"),
+            CommandField::Program => tr_mark!("prefs.program"),
+            CommandField::Arguments => tr_mark!("prefs.arguments"),
+            CommandField::WorkingDir => tr_mark!("prefs.working_folder"),
+            CommandField::Extensions => tr_mark!("prefs.file_types"),
+        }
     }
-    let mut c = c.clone();
-    let (mut fields, mut subs) = (Vec::new(), Vec::new());
-    for (k, (_, placeholder, get)) in FIELDS.into_iter().enumerate() {
-        let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t(placeholder)));
-        let text = get(&mut c).clone();
-        field.update(cx, |f, cx| f.set_text(text, cx));
-        subs.push(cx.subscribe(&field, move |d, field, e: &InputEvent, cx| match e {
-            InputEvent::Changed => {
-                let text = field.read(cx).text().to_owned();
-                d.change_typed(cx, move |s| {
-                    if let Some(c) = command_mut(s, id) {
-                        *FIELDS[k].2(c) = text;
-                    }
-                });
-            }
-            InputEvent::Cancel => cx.emit(SettingsEvent::Close),
-            _ => {}
-        }));
-        fields.push(field);
+}
+
+impl EditedList for CustomCommand {
+    fn list(s: &mut Settings) -> &mut Vec<CustomCommand> {
+        &mut s.tools.custom_commands
     }
-    d.parts_mut().custom.set_fields(id, fields.clone(), subs);
-    fields
+
+    fn editor(parts: &Parts) -> &ListEditor<CustomCommand> {
+        &parts.custom
+    }
+
+    fn editor_mut(parts: &mut Parts) -> &mut ListEditor<CustomCommand> {
+        &mut parts.custom
+    }
+
+    fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+impl EditedRecord for CustomCommand {
+    type Field = CommandField;
+
+    const FIELDS: &'static [CommandField] = &[
+        CommandField::Name,
+        CommandField::Program,
+        CommandField::Arguments,
+        CommandField::WorkingDir,
+        CommandField::Extensions,
+    ];
+
+    fn placeholder(field: CommandField) -> &'static str {
+        match field {
+            CommandField::Name => t("prefs.e_g_open_vs"),
+            CommandField::Program => t("prefs.e_g_code_full"),
+            CommandField::Arguments => Placeholder::Paths.token(),
+            CommandField::WorkingDir => t("prefs.current_folder"),
+            CommandField::Extensions => t("prefs.e_g_jpg_png"),
+        }
+    }
+
+    fn text(&self, field: CommandField) -> &str {
+        match field {
+            CommandField::Name => &self.name,
+            CommandField::Program => &self.program,
+            CommandField::Arguments => &self.arguments,
+            CommandField::WorkingDir => &self.working_dir,
+            CommandField::Extensions => &self.extensions,
+        }
+    }
+
+    fn set_text(&mut self, field: CommandField, text: String) {
+        match field {
+            CommandField::Name => self.name = text,
+            CommandField::Program => self.program = text,
+            CommandField::Arguments => self.arguments = text,
+            CommandField::WorkingDir => self.working_dir = text,
+            CommandField::Extensions => self.extensions = text,
+        }
+    }
+}
+
+/// Changes command `id` in the settings.
+fn change(id: CustomCommandId, f: impl FnOnce(&mut CustomCommand), cx: &mut gpui::App) {
+    SettingsStore::update(cx, |s| {
+        if let Some(c) = s.tools.custom_commands.by_id_mut(id) {
+            f(c);
+        }
+    });
 }
 
 pub(crate) fn rows(
@@ -92,27 +125,15 @@ pub(crate) fn rows(
     let run_as_admin = filemar_platform::current().launcher().elevation().is_some();
     let commands = &s.tools.custom_commands;
     if !r.searching() {
-        let add = primary_button("add-command", format!("+  {}", t("prefs.add_command")), p).on_click(cx.listener(
+        let new = primary_button("add-command", format!("+  {}", t("prefs.add_command")), p).on_click(cx.listener(
             |this, _, _, cx| {
                 let command = CustomCommand { name: t("prefs.new_command").to_owned(), ..Default::default() };
-                let id = command.id;
-                SettingsStore::update(cx, |s| s.tools.custom_commands.push(command));
-                this.parts_mut().custom.added(id);
+                this.parts_mut().custom.set_expanded(Some(command.id));
+                add(command, cx);
             },
         ));
-        let mut line = div().flex().items_center().gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S)).child(add);
-        if let Some((_, deleted)) = d.parts().custom.deleted() {
-            line = line
-                .child(div().text_color(p.text_secondary).child(filemar_i18n::tf!("common.deleted", deleted.name)))
-                .child(link("undo-command", t("common.undo"), p).on_click(cx.listener(|this, _, _, cx| {
-                    if let Some((at, command)) = this.parts_mut().custom.take_deleted() {
-                        SettingsStore::update(cx, |s| {
-                            s.tools.custom_commands.insert(at.min(s.tools.custom_commands.len()), command)
-                        });
-                    }
-                })));
-        }
-        r.add(line);
+        r.add(div().flex().child(new));
+        undo_line::<CustomCommand>(d, r, "undo-command", cx);
         if commands.is_empty() {
             r.add(div().text_color(p.text_secondary).child(t("prefs.no_custom_commands_yet")));
         }
@@ -140,7 +161,7 @@ pub(crate) fn rows(
             .items_center()
             .gap(px(m::SETTINGS_SPACE_M))
             .child(help_text(t("prefs.placeholders"), p));
-        for (k, (code, meaning)) in PLACEHOLDERS.into_iter().enumerate() {
+        for (k, placeholder) in Placeholder::ALL.into_iter().enumerate() {
             chips = chips.child(
                 div()
                     .id(("placeholder", k))
@@ -148,8 +169,8 @@ pub(crate) fn rows(
                     .rounded(px(2.0))
                     .bg(mix(p.content, p.text, 0.06))
                     .text_size(px(m::FONT_SMALL))
-                    .child(code)
-                    .tooltip(Tooltip::text(t(meaning))),
+                    .child(placeholder.token())
+                    .tooltip(Tooltip::text(t(placeholder.meaning()))),
             );
         }
         r.add(chips);
@@ -169,36 +190,20 @@ fn row(
     let name = if c.name.trim().is_empty() { t("prefs.new_command").to_owned() } else { c.name.clone() };
     let program = if c.program.is_empty() { t("prefs.no_program_yet").to_owned() } else { c.program.clone() };
     let id = c.id;
-    let step = |step: Step| {
+    let move_by = |by: Step| {
         cx.listener(move |_: &mut SettingsDialog, _: &gpui::ClickEvent, _, cx| {
             cx.stop_propagation();
-            SettingsStore::update(cx, |s| {
-                let list = &mut s.tools.custom_commands;
-                let Some(at) = list.iter().position(|c| c.id == id) else { return };
-                let other = match step {
-                    Step::Previous => at.checked_sub(1),
-                    Step::Next => Some(at + 1).filter(|&b| b < list.len()),
-                };
-                if let Some(other) = other {
-                    list.swap(at, other);
-                }
-            });
+            step::<CustomCommand>(id, by, cx);
         })
     };
     let up = small_button(("cmd-up", i), "↑", i > 0, p).tooltip(Tooltip::text(t("common.move_up")));
-    let up = if i > 0 { up.on_click(step(Step::Previous)) } else { up };
+    let up = if i > 0 { up.on_click(move_by(Step::Previous)) } else { up };
     let down = small_button(("cmd-down", i), "↓", i + 1 < count, p).tooltip(Tooltip::text(t("common.move_down")));
-    let down = if i + 1 < count { down.on_click(step(Step::Next)) } else { down };
+    let down = if i + 1 < count { down.on_click(move_by(Step::Next)) } else { down };
     let delete =
         small_button(("cmd-delete", i), t("common.delete"), true, p).on_click(cx.listener(move |this, _, _, cx| {
             cx.stop_propagation();
-            this.flush_typed(cx);
-            let mut removed = None;
-            SettingsStore::update(cx, |s| {
-                let list = &mut s.tools.custom_commands;
-                removed = list.iter().position(|c| c.id == id).map(|at| (at, list.remove(at)));
-            });
-            this.parts_mut().custom.removed(removed);
+            remove::<CustomCommand>(this, id, cx);
         }));
     div()
         .id(("command", i))
@@ -249,40 +254,28 @@ fn details(
         .pr(px(m::SETTINGS_SPACE_M))
         .pt(px(m::SETTINGS_SPACE_S))
         .pb(px(m::SETTINGS_SPACE_M));
-    for ((label, _, _), field) in FIELDS.iter().zip(fields) {
+    for (&field, input) in CustomCommand::FIELDS.iter().zip(fields) {
         out = out.child(
             div()
                 .flex()
                 .items_center()
-                .child(label_column(t(label), m::SETTINGS_LABEL_WIDTH))
-                .child(text_field(field, p, window, cx).flex_1()),
+                .child(label_column(t(field.label()), m::SETTINGS_LABEL_WIDTH))
+                .child(text_field(input, p, window, cx).flex_1()),
         );
     }
-    let targets = [
-        (CommandTarget::FilesAndFolders, t("prefs.files_folders")),
-        (CommandTarget::Files, t("prefs.files")),
-        (CommandTarget::Folders, t("common.folders")),
-    ];
+    let targets: Vec<(CommandTarget, &str)> = CommandTarget::ALL.iter().map(|&v| (v, t(v.label()))).collect();
     let id = c.id;
     let set = move |f: fn(&mut CustomCommand, bool), on: bool| {
-        move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut gpui::App| {
-            SettingsStore::update(cx, |s| {
-                if let Some(c) = command_mut(s, id) {
-                    f(c, on)
-                }
-            })
-        }
+        move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut gpui::App| change(id, |c| f(c, on), cx)
     };
     out = out
-        .child(div().flex().items_center().child(label_column(t("prefs.applies_to"), m::SETTINGS_LABEL_WIDTH)).child(
-            radio_group("target", c.target, &targets, p, move |v, _, cx| {
-                SettingsStore::update(cx, |s| {
-                    if let Some(c) = command_mut(s, id) {
-                        c.target = v;
-                    }
-                })
-            }),
-        ))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .child(label_column(t("prefs.applies_to"), m::SETTINGS_LABEL_WIDTH))
+                .child(radio_group("target", c.target, &targets, p, move |v, _, cx| change(id, |c| c.target = v, cx))),
+        )
         .child(
             checkbox("ctx", c.in_context_menu, t("prefs.show_context_menu"), p)
                 .on_click(set(|c, v| c.in_context_menu = v, !c.in_context_menu)),

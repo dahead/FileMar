@@ -7,14 +7,14 @@ use crate::app::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use crate::commands::Cmd;
 use crate::update::Updater;
 
-use crate::prefs::{Page, SettingsDialog, SettingsEvent};
+use crate::prefs::{Page, SettingsAt, SettingsDialog, SettingsEvent, SettingsSection};
 use gpui::{App, AppContext as _, Window};
 
 impl DialogHost {
-    /// Opens the settings on `page` scrolled to the section headed by message id `section`, or switches the open
-    /// settings to it.
-    pub(in crate::app) fn open_settings(&mut self, page: Page, section: Option<&'static str>, wcx: &mut WinCx<'_, '_>) {
-        if self.show_settings_page(page, section, wcx.window, wcx.cx) {
+    /// Opens the settings at a page or a section of one, or switches the open settings there.
+    pub(in crate::app) fn open_settings(&mut self, at: impl Into<SettingsAt>, wcx: &mut WinCx<'_, '_>) {
+        let at = at.into();
+        if self.show_settings(at, wcx.window, wcx.cx) {
             return;
         }
         let groups = super::super::group_host::WindowGroups::shared(wcx.read.id());
@@ -26,13 +26,10 @@ impl DialogHost {
         let saved_search_host = super::super::saved_searches::window_saved_searches(weak);
         let window = &mut *wcx.window;
         let dialog = wcx.cx.new(|cx| {
-            let mut d = SettingsDialog::new(page, renderer, groups, updates, window, cx);
+            let mut d = SettingsDialog::new(at, renderer, groups, updates, window, cx);
             d.set_tag_host(tag_host);
             d.set_sync_host(sync_host);
             d.set_saved_search_host(saved_search_host);
-            if let Some(section) = section {
-                d.scroll_to_section(section);
-            }
             d
         });
         let kind = Kind::Settings(dialog.clone());
@@ -44,20 +41,20 @@ impl DialogHost {
 
 impl CommandTarget for DialogHost {
     fn run(&mut self, cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
-        let (page, section) = match cmd {
-            Cmd::Settings => (Page::General, None),
-            Cmd::EditCustomCommands => (Page::Commands, None),
-            Cmd::CloudSettings => (Page::Cloud, None),
-            Cmd::KeyboardShortcuts => (Page::Shortcuts, None),
-            Cmd::About => (Page::About, None),
-            Cmd::EditTags => (Page::Navigation, Some(crate::prefs::TAGS_SECTION)),
+        let at = match cmd {
+            Cmd::Settings => SettingsAt::Page(Page::General),
+            Cmd::EditCustomCommands => SettingsAt::Page(Page::Commands),
+            Cmd::CloudSettings => SettingsAt::Page(Page::Cloud),
+            Cmd::KeyboardShortcuts => SettingsAt::Page(Page::Shortcuts),
+            Cmd::About => SettingsAt::Page(Page::About),
+            Cmd::EditTags => SettingsAt::Section(SettingsSection::Tags),
             Cmd::CheckForUpdates => {
                 Updater::get(wcx.cx).check_now();
-                (Page::Updates, None)
+                SettingsAt::Page(Page::Updates)
             }
             _ => return,
         };
-        self.open_settings(page, section, wcx);
+        self.open_settings(at, wcx);
     }
 
     fn enabled(&self, _: Cmd, _: WinRead<'_>, _: &App) -> Option<bool> {

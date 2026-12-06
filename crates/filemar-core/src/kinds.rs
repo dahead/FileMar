@@ -2,6 +2,7 @@
 //! position and terminal placement.
 //! A leaf below `settings`, `folder_view` and `zoom`; `settings` re-exports it.
 
+use filemar_i18n::{Choice, tr_mark};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
 
@@ -208,6 +209,29 @@ impl Column {
         }
     }
 
+    /// The column's name (message id), in its header, the column menus and the settings.
+    pub fn label(self) -> &'static str {
+        match self {
+            Column::Name => tr_mark!("common.name"),
+            Column::Modified => tr_mark!("common.date_modified"),
+            Column::Type => tr_mark!("common.type"),
+            Column::Size => tr_mark!("common.size"),
+            Column::Created => tr_mark!("common.date_created"),
+            Column::Accessed => tr_mark!("common.date_accessed"),
+            Column::Changed => tr_mark!("common.date_changed"),
+            Column::Attributes => tr_mark!("common.attributes"),
+            Column::Status => tr_mark!("list.status"),
+            Column::Folder => tr_mark!("list.folder"),
+            Column::Match => tr_mark!("list.match"),
+            Column::Dimensions => tr_mark!("list.dimensions"),
+            Column::Duration => tr_mark!("list.duration"),
+            Column::Compare => tr_mark!("list.compare_column"),
+            Column::Tags => tr_mark!("common.tags"),
+            Column::Hash => tr_mark!("compare.hash_column"),
+            Column::Checksum => tr_mark!("compare.checksum_column"),
+        }
+    }
+
     /// Its name in the stored column widths.
     fn stored_name(self) -> &'static str {
         match self {
@@ -327,8 +351,8 @@ pub enum Theme {
     Miami,
 }
 
-impl Theme {
-    pub const ALL: [Theme; 11] = [
+impl Choice for Theme {
+    const ALL: &'static [Theme] = &[
         Theme::System,
         Theme::Light,
         Theme::Dark,
@@ -341,6 +365,22 @@ impl Theme {
         Theme::Neon,
         Theme::Miami,
     ];
+
+    fn label(self) -> &'static str {
+        match self {
+            Theme::System => tr_mark!("theme.use_system_setting"),
+            Theme::Light => tr_mark!("theme.light"),
+            Theme::Dark => tr_mark!("theme.dark"),
+            Theme::Graphite => tr_mark!("theme.graphite_dark"),
+            Theme::Midnight => tr_mark!("theme.midnight_dark"),
+            Theme::Slate => tr_mark!("theme.slate_dark"),
+            Theme::Sand => tr_mark!("theme.sand_light"),
+            Theme::Sage => tr_mark!("theme.sage_light"),
+            Theme::Cyberpunk => tr_mark!("theme.cyberpunk_dark"),
+            Theme::Neon => tr_mark!("theme.neon_dark"),
+            Theme::Miami => tr_mark!("theme.miami_dark"),
+        }
+    }
 }
 
 /// Reduced motion: skip functional animations (tab sliding, collapsing groups) and jump to the end state.
@@ -353,6 +393,18 @@ pub enum ReduceMotion {
     Off,
 }
 
+impl Choice for ReduceMotion {
+    const ALL: &'static [ReduceMotion] = &[ReduceMotion::Automatic, ReduceMotion::On, ReduceMotion::Off];
+
+    fn label(self) -> &'static str {
+        match self {
+            ReduceMotion::Automatic => tr_mark!("prefs.automatic_fewer_frames_without"),
+            ReduceMotion::On => tr_mark!("common.on"),
+            ReduceMotion::Off => tr_mark!("common.off"),
+        }
+    }
+}
+
 /// How the address bar shows the folder; a click on it turns it into a text field in both styles.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AddressBar {
@@ -361,6 +413,17 @@ pub enum AddressBar {
     Breadcrumbs,
     /// The path as text, like a classic address bar.
     Path,
+}
+
+impl Choice for AddressBar {
+    const ALL: &'static [AddressBar] = &[AddressBar::Breadcrumbs, AddressBar::Path];
+
+    fn label(self) -> &'static str {
+        match self {
+            AddressBar::Breadcrumbs => tr_mark!("prefs.breadcrumbs_folder_menus"),
+            AddressBar::Path => tr_mark!("prefs.path_as_text"),
+        }
+    }
 }
 
 /// Where a new tab opens (Ctrl+T, the "+" button, "Open in new tab", middle click). Pinned tabs stay in front;
@@ -376,6 +439,19 @@ pub enum NewTabPosition {
     Right,
 }
 
+impl Choice for NewTabPosition {
+    const ALL: &'static [NewTabPosition] =
+        &[NewTabPosition::NextToCurrent, NewTabPosition::Left, NewTabPosition::Right];
+
+    fn label(self) -> &'static str {
+        match self {
+            NewTabPosition::NextToCurrent => tr_mark!("prefs.next_current_tab"),
+            NewTabPosition::Left => tr_mark!("prefs.at_left_end"),
+            NewTabPosition::Right => tr_mark!("prefs.at_right_end"),
+        }
+    }
+}
+
 /// Where a tab's terminals stand next to its file list.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TerminalPlacement {
@@ -384,10 +460,18 @@ pub enum TerminalPlacement {
     Beside,
 }
 
-impl TerminalPlacement {
-    /// Both, in menu order.
-    pub const ALL: [TerminalPlacement; 2] = [TerminalPlacement::Below, TerminalPlacement::Beside];
+impl Choice for TerminalPlacement {
+    const ALL: &'static [TerminalPlacement] = &[TerminalPlacement::Below, TerminalPlacement::Beside];
 
+    fn label(self) -> &'static str {
+        match self {
+            TerminalPlacement::Below => tr_mark!("common.below_list"),
+            TerminalPlacement::Beside => tr_mark!("common.right_list"),
+        }
+    }
+}
+
+impl TerminalPlacement {
     /// The other placement.
     pub fn other(self) -> TerminalPlacement {
         match self {
@@ -403,6 +487,17 @@ pub enum ResultsIn {
     #[default]
     CurrentTab,
     NewTab,
+}
+
+impl Choice for ResultsIn {
+    const ALL: &'static [ResultsIn] = &[ResultsIn::CurrentTab, ResultsIn::NewTab];
+
+    fn label(self) -> &'static str {
+        match self {
+            ResultsIn::CurrentTab => tr_mark!("prefs.current_tab"),
+            ResultsIn::NewTab => tr_mark!("common.new_tab"),
+        }
+    }
 }
 
 /// [`ResultsIn`] in its stored form, a bool that is true for [`ResultsIn::NewTab`].

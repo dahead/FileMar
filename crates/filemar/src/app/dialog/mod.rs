@@ -9,7 +9,7 @@ use super::Root;
 use super::part::{PartAt, WinCx, WindowRequest};
 use crate::app::dialog;
 use crate::dialogs::confirm::{Chosen, Confirm};
-use crate::prefs::{Page, SettingsDialog};
+use crate::prefs::{SettingsAt, SettingsDialog};
 use filemar_ui_base::theme::Palette;
 use gpui::{
     AnyView, App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Subscription, Window,
@@ -84,15 +84,10 @@ impl DialogHost {
         closes
     }
 
-    /// Switches open settings to `page` (scrolled to `section`); false when the settings are not open.
-    fn show_settings_page(&self, page: Page, section: Option<&'static str>, window: &mut Window, cx: &mut App) -> bool {
+    /// Switches open settings to `at`; false when the settings are not open.
+    fn show_settings(&self, at: SettingsAt, window: &mut Window, cx: &mut App) -> bool {
         let Some(Slot { kind: Kind::Settings(settings), .. }) = &self.slot else { return false };
-        settings.update(cx, |s, cx| {
-            s.show_page(page, window, cx);
-            if let Some(section) = section {
-                s.scroll_to_section(section);
-            }
-        });
+        settings.update(cx, |s, cx| s.show(at, window, cx));
         true
     }
 

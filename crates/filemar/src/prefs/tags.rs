@@ -5,6 +5,7 @@
 
 use super::dialog::{SettingsDialog, SettingsEvent};
 use super::hosts::TagHost;
+use super::page::SettingsSection;
 use super::rows::Rows;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{help_text, palette_swatches, small_button};
@@ -64,7 +65,7 @@ pub(crate) fn rows(
     cx: &mut Context<SettingsDialog>,
 ) {
     let p = r.p();
-    r.section(t("common.tags"));
+    r.section_of(SettingsSection::Tags);
     if r.visible(&[t("common.tags"), t("tags.page_help")]) {
         r.add(help_text(t("tags.page_help"), p));
     }

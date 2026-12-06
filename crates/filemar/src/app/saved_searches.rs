@@ -85,8 +85,8 @@ fn search_dialog(search: SavedSearch, mode: DialogMode, back: ReturnTo, wcx: &mu
             store_search((**search).clone(), mode, wcx);
         }
         if back == ReturnTo::Settings {
-            let section = Some(crate::prefs::SAVED_SEARCHES_SECTION);
-            wcx.later(dialog::at, move |d, wcx| d.open_settings(crate::prefs::Page::Navigation, section, wcx));
+            let at = crate::prefs::SettingsSection::SavedSearches;
+            wcx.later(dialog::at, move |d, wcx| d.open_settings(at, wcx));
         }
     };
     let cancel = |_: &SavedSearchDialog| Some(SavedSearchEvent::Cancel);

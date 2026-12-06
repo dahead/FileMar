@@ -1,9 +1,9 @@
 //! "Open with ▸" for folders (Settings → Files and folders): the file managers, terminals and editors the user chose.
-//! Each starts in the folder; `{path}` in its arguments stands for the folder (one argument, so spaces need no
-//! quotes), environment variables are expanded like in custom commands.
+//! Each starts in the folder; [`Placeholder::Path`] in its arguments stands for the folder (one argument, so spaces
+//! need no quotes), environment variables are expanded like in custom commands.
 
 use crate::copy_path::PathStyle;
-use crate::custom_commands::{CommandTarget, CustomCommand, Launch};
+use crate::custom_commands::{CommandTarget, CustomCommand, Launch, Placeholder};
 use filemar_fs::path::{Item, LocalPath};
 use serde::{Deserialize, Serialize};
 
@@ -25,7 +25,12 @@ pub struct FolderApp {
 
 impl Default for FolderApp {
     fn default() -> Self {
-        Self { id: FolderAppId::new(), name: String::new(), program: String::new(), arguments: "{path}".into() }
+        Self {
+            id: FolderAppId::new(),
+            name: String::new(),
+            program: String::new(),
+            arguments: Placeholder::Path.token().into(),
+        }
     }
 }
 

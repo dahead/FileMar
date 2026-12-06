@@ -3,7 +3,7 @@
 
 use super::hosts::{GroupHost, Hosts, SavedSearchHost, SyncHost, TagHost, UpdateHost};
 use super::msg::{Msg, Pump};
-use super::page::Page;
+use super::page::{Page, SettingsAt, SettingsSection};
 use super::parts::Parts;
 use super::parts::os_switch::OsSwitches;
 use super::typed::{TYPING_PAUSE, TypedEdits};
@@ -25,8 +25,8 @@ pub(crate) enum SettingsEvent {
 
 pub(crate) struct SettingsDialog {
     page: Page,
-    /// A section (heading's message id) of the page to scroll to at the next drawing.
-    anchor: Option<&'static str>,
+    /// A section of the page to scroll to at the next drawing.
+    anchor: Option<SettingsSection>,
     search: Entity<TextInput>,
     focus: FocusHandle,
     /// The page list's one Tab stop, on the shown page's entry (Up / Down choose the page).
@@ -51,9 +51,10 @@ impl Focusable for SettingsDialog {
 }
 
 impl SettingsDialog {
-    /// The settings on `page`. `group_host` gives the tab groups of all windows, `update_host` the update state.
+    /// The settings opened `at` a page or section. `group_host` gives the tab groups of all windows, `update_host` the
+    /// update state.
     pub(crate) fn new(
-        page: Page,
+        at: SettingsAt,
         renderer: String,
         group_host: Rc<dyn GroupHost>,
         update_host: Rc<dyn UpdateHost>,
@@ -89,15 +90,15 @@ impl SettingsDialog {
             custom_shells: Default::default(),
             backup: Default::default(),
             favorites: Default::default(),
-            saved_removed: None,
+            saved_searches: Default::default(),
             tags: Default::default(),
             os: OsSwitches::new(&tx),
             fields: Default::default(),
             renderer,
         };
         SettingsDialog {
-            page,
-            anchor: None,
+            page: at.page(),
+            anchor: at.section(),
             search,
             focus: cx.focus_handle(),
             nav_focus: cx.focus_handle().tab_stop(true),
@@ -116,9 +117,10 @@ impl SettingsDialog {
     fn forget_edits(&mut self) {
         self.typed.clear();
         self.parts.fields = Default::default();
-        self.parts.custom.forget_fields();
-        self.parts.custom_shells.forget_fields();
-        self.parts.folder_apps.forget_fields();
+        self.parts.custom.forget();
+        self.parts.custom_shells.forget();
+        self.parts.folder_apps.editor_mut().forget();
+        self.parts.saved_searches.forget();
     }
 
     /// What renames and deletes tags in the files of this window.
@@ -150,13 +152,8 @@ impl SettingsDialog {
         cx.notify();
     }
 
-    /// Scrolls the shown page to its section headed by message id `section` at the next drawing.
-    pub(crate) fn scroll_to_section(&mut self, section: &'static str) {
-        self.anchor = Some(section);
-    }
-
     /// The section to scroll to at the next drawing.
-    pub(crate) fn anchor(&self) -> Option<&'static str> {
+    pub(crate) fn anchor(&self) -> Option<SettingsSection> {
         self.anchor
     }
 
@@ -164,6 +161,12 @@ impl SettingsDialog {
     pub(crate) fn anchor_reached(&mut self, ix: usize) {
         self.scroll.scroll_to_top_of_item(ix);
         self.anchor = None;
+    }
+
+    /// Shows the page `at` is on, scrolled to its section (the window is already open).
+    pub(crate) fn show(&mut self, at: SettingsAt, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_page(at.page(), window, cx);
+        self.anchor = at.section();
     }
 
     /// Shows `page` (the window is already open).

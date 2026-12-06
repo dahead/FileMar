@@ -356,9 +356,8 @@ pub(super) fn folder_open_with_menu(folder: &Path, cx: &mut Context<Root>) -> Me
         entries.push(MenuEntry::Separator);
     }
     entries.push(MenuEntry::item(t("app.choose_programs"), move |window, cx| {
-        entity.update(cx, |root, cx| {
-            root.with_part(dialog::at, window, cx, |d, wcx| d.open_settings(Page::Files, None, wcx))
-        });
+        entity
+            .update(cx, |root, cx| root.with_part(dialog::at, window, cx, |d, wcx| d.open_settings(Page::Files, wcx)));
     }));
     MenuEntry::submenu(t("app.open_with"), entries)
 }

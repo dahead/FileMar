@@ -167,10 +167,8 @@ impl SearchUi {
         let manage = weak.clone();
         entries.push(MenuEntry::item(t("find.manage_saved_searches"), move |window, cx| {
             let _ = manage.update(cx, |root, cx| {
-                let section = Some(crate::prefs::SAVED_SEARCHES_SECTION);
-                root.with_part(dialog::at, window, cx, |d, wcx| {
-                    d.open_settings(crate::prefs::Page::Navigation, section, wcx)
-                });
+                let at = crate::prefs::SettingsSection::SavedSearches;
+                root.with_part(dialog::at, window, cx, |d, wcx| d.open_settings(at, wcx));
             });
         }));
         entries.extend(super::saved_searches::go_menu(wcx.read, cx));
