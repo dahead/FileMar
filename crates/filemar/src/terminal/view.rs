@@ -58,6 +58,13 @@ pub(super) enum Drag {
     Unchanged,
 }
 
+/// Which way a page through the history goes: up to older lines or down to newer ones.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum PageDirection {
+    Up,
+    Down,
+}
+
 #[derive(Default)]
 pub(crate) struct TermView {
     /// Lines scrolled back into the history (0 = following the output).
@@ -109,10 +116,13 @@ impl TermView {
     }
 
     /// One page up or down through the history (Shift+PageUp/PageDown).
-    pub(super) fn page(&mut self, up: bool, term: &Term) {
+    pub(super) fn page(&mut self, direction: PageDirection, term: &Term) {
         let page = term.lines().saturating_sub(1).max(1);
         let history = term.history_len();
-        self.scroll = if up { (self.scroll + page).min(history) } else { self.scroll.saturating_sub(page) };
+        self.scroll = match direction {
+            PageDirection::Up => (self.scroll + page).min(history),
+            PageDirection::Down => self.scroll.saturating_sub(page),
+        };
     }
 
     /// Where the grid is on screen; called when laying out.

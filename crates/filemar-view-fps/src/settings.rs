@@ -5,7 +5,7 @@ use super::PREFS;
 use crate::model::{Action, CrosshairColor, CrosshairSize, FOVS, PixelSize};
 use filemar_core::view_sections::ViewSections;
 use filemar_i18n::{t, tf, tr_mark};
-use filemar_ui_base::keys::BINDABLE;
+use filemar_ui_base::keys::{BINDABLE, Key};
 use filemar_view::settings_rows::{SettingsRows, SettingsSpec, choice_of};
 
 /// The view's rows on the settings pages.
@@ -83,9 +83,14 @@ fn keys(r: &mut dyn SettingsRows, views: &ViewSections) {
     let f = PREFS.get(views);
     r.section(t("fps.keys"));
     r.help(t("fps.keys_help"));
-    let keys: Vec<(&'static str, &str)> = BINDABLE.iter().map(|&k| (k, k)).collect();
+    let keys: Vec<(Option<Key>, &str)> = BINDABLE.iter().map(|&k| (Some(k), k.label())).collect();
     for a in Action::ALL {
-        let current = BINDABLE.iter().copied().find(|k| *k == f.keys.get(a)).unwrap_or("");
-        choice_of(r, action_label(a), "", current, &keys, move |s, v| _ = PREFS.change(s, |p| p.keys.set(a, v)));
+        // The stored key name becomes a key here, at the settings boundary.
+        let current = Key::from_name(f.keys.get(a)).filter(|k| BINDABLE.contains(k));
+        choice_of(r, action_label(a), "", current, &keys, move |s, v| {
+            if let Some(key) = v {
+                _ = PREFS.change(s, |p| p.keys.set(a, key.name()));
+            }
+        });
     }
 }

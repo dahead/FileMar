@@ -147,7 +147,7 @@ impl TermSession {
             KeyAction::Pass => return, // a window shortcut bubbles up; text arrives through the input handler
             KeyAction::Copy => self.copy(cx),
             KeyAction::Paste => self.paste(cx),
-            KeyAction::Page(up) => self.view.page(up, &self.shell.term()),
+            KeyAction::Page(direction) => self.view.page(direction, &self.shell.term()),
             KeyAction::Send(bytes) => self.typed(bytes),
         }
         cx.stop_propagation();

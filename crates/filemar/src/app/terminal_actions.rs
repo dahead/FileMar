@@ -8,7 +8,6 @@ use super::workspace;
 use crate::app_state::discovery::Discovery;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
-use crate::commands::keymap;
 use crate::tabs::Tabs;
 use crate::tabs::{TabId, TabScope};
 use crate::terminal::area::{AreaAction, MenuKind};
@@ -433,10 +432,8 @@ impl<'a> Shells<'a> {
                 let copy = run(|w, i, wcx| w.with_session(i, wcx.cx, |s, cx| s.copy(cx)), index);
                 let paste = run(|w, i, wcx| w.with_session(i, wcx.cx, |s, cx| s.paste(cx)), index);
                 let mut entries = vec![
-                    MenuEntry::item(t("common.copy"), copy)
-                        .shortcut(Some(keymap::label(COPY_KEY)))
-                        .enabled(has_selection),
-                    MenuEntry::item(t("common.paste"), paste).shortcut(Some(keymap::label(PASTE_KEY))),
+                    MenuEntry::item(t("common.copy"), copy).shortcut(Some(COPY_KEY.label())).enabled(has_selection),
+                    MenuEntry::item(t("common.paste"), paste).shortcut(Some(PASTE_KEY.label())),
                     MenuEntry::Separator,
                 ];
                 entries.extend(session_entries(index));

@@ -3,6 +3,7 @@
 //! Ctrl+Shift+V and Shift+Insert paste; Shift+PageUp/PageDown page through the history; everything else goes to the
 //! shell). Printable text arrives through the input handler (`ime`), so input methods and dead keys work.
 
+use super::view::PageDirection;
 use filemar_term::{self as terminal, Modes, Mods, MouseButton};
 use filemar_ui_base::keys::Key;
 use gpui::Keystroke;
@@ -14,9 +15,7 @@ pub(crate) fn reserved(ks: &Keystroke) -> bool {
     let key = Key::of(ks);
     m.platform
         || (m.control && m.shift && !matches!(key, Some(Key::C | Key::V | Key::PageUp | Key::PageDown)))
-        || (m.control
-            && (matches!(key, Some(Key::Tab | Key::Backtick))
-                || matches!(ks.key.as_str(), "~" | "^" | "°" | "dead_circumflex")))
+        || (m.control && key.is_some_and(|k| k == Key::Tab || k.is_left_of_one()))
         || (m.alt && key == Some(Key::F4))
 }
 
@@ -24,8 +23,8 @@ pub(crate) fn reserved(ks: &Keystroke) -> bool {
 pub(super) enum KeyAction {
     Copy,
     Paste,
-    /// A page through the history, up or down.
-    Page(bool),
+    /// A page through the history.
+    Page(PageDirection),
     /// Input for the shell.
     Send(Vec<u8>),
     /// Not the terminal's: a window shortcut (it bubbles up) or text that arrives through the input handler.
@@ -45,7 +44,7 @@ pub(super) fn key_action(ks: &Keystroke, has_selection: bool, modes: &Modes) -> 
         Some(Key::V) if m.control && !m.alt => KeyAction::Paste,
         Some(Key::Insert) if m.shift && !m.control => KeyAction::Paste,
         Some(Key::PageUp | Key::PageDown) if m.shift && !m.control && !m.alt => {
-            KeyAction::Page(key == Some(Key::PageUp))
+            KeyAction::Page(if key == Some(Key::PageUp) { PageDirection::Up } else { PageDirection::Down })
         }
         _ => {
             let mut out = Vec::new();
@@ -89,7 +88,7 @@ fn map_key(ks: &Keystroke, m: gpui::Modifiers) -> Option<terminal::Key> {
         Some(Key::PageDown) => K::PageDown,
         Some(Key::Insert) => K::Insert,
         Some(Key::Delete) => K::Delete,
-        Some(f) if f.is_function_key() => K::F(f.name()[1..].parse().ok()?),
+        Some(f) if f.is_function_key() => K::F(f.function_number()?),
         // Plain and Alt characters arrive as text; Ctrl+Alt is AltGr on Windows (text as well).
         _ if !m.control || m.alt => return None,
         Some(Key::Space) => K::Char(' '),

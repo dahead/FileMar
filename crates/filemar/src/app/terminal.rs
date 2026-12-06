@@ -19,19 +19,14 @@ use std::rc::Rc;
 /// Ctrl+` / Ctrl+Shift+` also as the shifted character and by the key left of 1 on layouts without a backtick
 /// key (German: ^ and °), while the commands keep their default shortcuts.
 pub(super) fn backtick_command(e: &KeyDownEvent, cx: &gpui::App) -> Option<crate::commands::Cmd> {
-    use crate::commands::{Cmd, Command, keymap};
+    use crate::commands::{Cmd, keymap};
     use filemar_ui_base::keys::Key;
     let m = e.keystroke.modifiers;
-    if !m.control
-        || m.alt
-        || m.platform
-        || !(Key::of(&e.keystroke) == Some(Key::Backtick)
-            || matches!(e.keystroke.key.as_str(), "~" | "^" | "°" | "dead_circumflex"))
-    {
+    if !m.control || m.alt || m.platform || !Key::of(&e.keystroke).is_some_and(Key::is_left_of_one) {
         return None;
     }
     let cmd = if m.shift { Cmd::NewShellTab } else { Cmd::ToggleShell };
-    (keymap::shortcut(cmd, cx) == Command::get(cmd).default_shortcut).then_some(cmd)
+    keymap::keeps_default(cmd, cx).then_some(cmd)
 }
 
 /// Tab `index`'s content (the active tab or its other half): file list and terminals, or only terminals in a
@@ -54,7 +49,7 @@ pub(super) fn tab_area(
     let hide_tip = filemar_i18n::tf!(
         "terminal.hide_shells",
         crate::commands::keymap::shortcut(crate::commands::Cmd::ToggleShell, cx)
-            .map(crate::commands::keymap::label)
+            .map(filemar_ui_base::keys::KeyboardShortcut::label)
             .unwrap_or_default()
     );
     let terms = tabs.strip().tabs()[index].terms();

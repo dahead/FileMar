@@ -5,7 +5,7 @@ use super::PREFS;
 use crate::model::{Action, PlatPixels};
 use filemar_core::view_sections::ViewSections;
 use filemar_i18n::{t, tr_mark};
-use filemar_ui_base::keys::BINDABLE;
+use filemar_ui_base::keys::{BINDABLE, Key};
 use filemar_view::settings_rows::{SettingsRows, SettingsSpec, choice_of};
 
 /// The view's rows on the settings pages.
@@ -64,9 +64,14 @@ fn keys(r: &mut dyn SettingsRows, views: &ViewSections) {
     let p = PREFS.get(views);
     r.section(t("plat.keys"));
     r.help(t("plat.keys_help"));
-    let keys: Vec<(&'static str, &str)> = BINDABLE.iter().map(|&k| (k, k)).collect();
+    let keys: Vec<(Option<Key>, &str)> = BINDABLE.iter().map(|&k| (Some(k), k.label())).collect();
     for a in Action::ALL {
-        let current = BINDABLE.iter().copied().find(|k| *k == p.keys.get(a)).unwrap_or("");
-        choice_of(r, action_label(a), "", current, &keys, move |s, v| _ = PREFS.change(s, |p| p.keys.set(a, v)));
+        // The stored key name becomes a key here, at the settings boundary.
+        let current = Key::from_name(p.keys.get(a)).filter(|k| BINDABLE.contains(k));
+        choice_of(r, action_label(a), "", current, &keys, move |s, v| {
+            if let Some(key) = v {
+                _ = PREFS.change(s, |p| p.keys.set(a, key.name()));
+            }
+        });
     }
 }

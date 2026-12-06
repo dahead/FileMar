@@ -18,7 +18,6 @@ use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::color::RgbExt as _;
-use filemar_ui_base::keys::Key;
 use filemar_view::view_cmd::ContextSlot;
 use gpui::{App, Context, Pixels, Point, Window};
 
@@ -181,21 +180,11 @@ pub(super) fn list_menu(
     Some(ListMenu::Entries(menu.entries))
 }
 
-/// The Menu key or Shift+F10 opens the list's context menu under the cursor row (near the top left of the list when
-/// the cursor row is not shown): where, or `None` when the key is not that (or the file operations' dialog or a text
-/// field has the keyboard).
-pub(super) fn key_anchor(
-    e: &gpui::KeyDownEvent,
-    ops_dialog: bool,
-    read: WinRead<'_>,
-    window: &Window,
-    cx: &App,
-) -> Option<Point<Pixels>> {
-    let k = &e.keystroke;
-    let m = k.modifiers;
-    let menu_key = k.key == "menu" && !m.shift && !m.control && !m.alt;
-    let shift_f10 = Key::of(k) == Some(Key::F10) && m.shift && !m.control && !m.alt;
-    if !(menu_key || shift_f10) || ops_dialog || super::keyboard::typing(window) {
+/// The context menu key (the Menu key or Shift+F10) opens the list's context menu under the cursor row (near the top
+/// left of the list when the cursor row is not shown): where, or `None` while the file operations' dialog or a text
+/// field has the keyboard.
+pub(super) fn key_anchor(ops_dialog: bool, read: WinRead<'_>, window: &Window, cx: &App) -> Option<Point<Pixels>> {
+    if ops_dialog || super::keyboard::typing(window) {
         return None;
     }
     use filemar_ui_base::theme::metrics as mt;

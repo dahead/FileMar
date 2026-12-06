@@ -8,7 +8,7 @@ use filemar_core::folder_colors::PaletteColor;
 use filemar_core::step::Step;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::SortDirection;
-use filemar_ui_base::keys::{Key, KeyboardShortcut};
+use filemar_ui_base::keys::KeyboardShortcut;
 use gpui::{App, Global};
 use std::collections::{BTreeMap, HashMap};
 
@@ -116,6 +116,11 @@ pub(crate) fn shortcut(cmd: Cmd, cx: &App) -> Option<KeyboardShortcut> {
     index(cmd).and_then(|i| table(cx).by_command[i])
 }
 
+/// Whether `cmd` keeps its default shortcut (its second shortcuts apply only then).
+pub(crate) fn keeps_default(cmd: Cmd, cx: &App) -> bool {
+    shortcut(cmd, cx) == Command::get(cmd).default_shortcut
+}
+
 /// The ready commands using `shortcut`, in table order.
 fn with_using<R>(
     shortcut: KeyboardShortcut,
@@ -142,60 +147,7 @@ pub(crate) fn applying(cmd: Cmd, cx: &App) -> Option<KeyboardShortcut> {
     shortcut(cmd, cx).filter(|&s| command_for(s, cx).is_some_and(|c| c.id == cmd))
 }
 
-/// The shortcut as the user reads it, in the UI language ("Strg+Umschalt+T" in German).
-pub(crate) fn label(s: KeyboardShortcut) -> String {
-    use filemar_i18n::t;
-    let mut out = String::new();
-    if s.modifiers.ctrl {
-        out.push_str(t("cmd.ctrl"));
-        out.push('+');
-    }
-    if s.modifiers.alt {
-        out.push_str(t("cmd.alt"));
-        out.push('+');
-    }
-    if s.modifiers.shift {
-        out.push_str(t("cmd.shift"));
-        out.push('+');
-    }
-    out.push_str(key_label(s.key));
-    out
-}
-
-/// A key's name for people: symbols for punctuation and arrows, words for the rest.
-pub(crate) fn key_label(key: Key) -> &'static str {
-    use filemar_i18n::t;
-    match key {
-        Key::Delete => t("cmd.del"),
-        Key::Insert => t("cmd.ins"),
-        Key::Space => t("cmd.space"),
-        Key::Enter => t("cmd.enter"),
-        Key::Backspace => t("cmd.backspace"),
-        Key::PageUp => t("cmd.page_up"),
-        Key::PageDown => t("cmd.page_down"),
-        Key::Home => t("cmd.home"),
-        Key::End => t("cmd.end"),
-        other => other.label(),
-    }
-}
-
-/// What the window does with `shortcut` before it looks at the keymap, so a command given these keys would never
-/// run: the menu bar (F10), the context menu (Shift+F10), the panes (Tab, Shift+Tab) and, while Zoom in keeps its
-/// default shortcut (`zoom_default`), Ctrl+= as a second Zoom in. `None`: free for commands. The window's
-/// `key_down` checks the same keys in the same order.
-pub(crate) fn fixed_use(shortcut: KeyboardShortcut, zoom_default: bool) -> Option<&'static str> {
-    use filemar_i18n::t;
-    let m = shortcut.modifiers;
-    match shortcut.key {
-        Key::F10 if !m.ctrl && !m.alt && !m.shift => Some(t("app.f10_gives_menu_bar")),
-        Key::F10 if !m.ctrl && !m.alt => Some(t("app.shift_f10_opens_context")),
-        Key::Tab if !m.ctrl && !m.alt => Some(t("app.tab_moves_between_panes")),
-        Key::Equals if m.ctrl && !m.alt && !m.shift && zoom_default => Some(t("app.ctrl_zooms")),
-        _ => None,
-    }
-}
-
 /// The shortcut in effect for `cmd`, as the user reads it.
 pub(crate) fn shortcut_label(cmd: Cmd, cx: &App) -> Option<String> {
-    applying(cmd, cx).map(label)
+    applying(cmd, cx).map(KeyboardShortcut::label)
 }

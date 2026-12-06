@@ -685,6 +685,9 @@ msgstr "List"
 msgid "cmd.medium_icons"
 msgstr "Medium icons"
 
+msgid "cmd.menu_key"
+msgstr "Menu"
+
 msgid "cmd.metro"
 msgstr "Metro map"
 

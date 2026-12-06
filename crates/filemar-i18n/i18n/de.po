@@ -685,6 +685,9 @@ msgstr "Liste"
 msgid "cmd.medium_icons"
 msgstr "Mittelgroße Symbole"
 
+msgid "cmd.menu_key"
+msgstr "Menü"
+
 msgid "cmd.metro"
 msgstr "Liniennetz"
 

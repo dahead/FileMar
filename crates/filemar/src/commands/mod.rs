@@ -4,12 +4,14 @@
 //! What a command *does* lives in the app (`app::commands`); this module only describes it.
 
 mod cmd;
+mod fixed_key;
 pub(crate) mod keymap;
 mod owner;
 mod table;
 mod view_cmds;
 
 pub(crate) use cmd::{Cmd, Menu};
+pub(crate) use fixed_key::FixedKey;
 pub(crate) use owner::{Owner, owner};
 pub(crate) use table::{ALIASES, COMMANDS, Command, Kind, set_platform};
 

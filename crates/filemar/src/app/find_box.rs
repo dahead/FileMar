@@ -15,6 +15,7 @@ use crate::list::Scope;
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{Tooltip, pen};
 use filemar_i18n::t;
+use filemar_ui_base::keys::Key;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, ClickEvent, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
@@ -102,7 +103,7 @@ impl SearchUi {
                 .rounded(px(m::RADIUS_CONTROL as f32))
                 .hover(move |s| s.bg(hover))
                 .active(move |s| s.bg(pressed))
-                .tooltip(Tooltip::text(format!("{}  Esc", t("find.clear"))))
+                .tooltip(Tooltip::text(format!("{}  {}", t("find.clear"), Key::Escape.label())))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |_, _, _, cx| {
                     pane.update(cx, |p, cx| p.clear_find(cx));

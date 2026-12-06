@@ -1,12 +1,14 @@
 //! Keys and keyboard shortcuts as values: the keys the app reacts to, their modifiers, and shortcuts in GPUI's
 //! keystroke notation ("ctrl-shift-t", the form the settings file stores them in). Key names are GPUI's
-//! (`Keystroke::key`). A value type below the widgets and the command registry, so both match keys the same way.
-//! [`BINDABLE`] lists the keys a view's settings offer for its actions.
+//! (`Keystroke::key`). A value type below the widgets and the command registry, so both match keys the same way, and
+//! the one place where keys get their names for people. [`BINDABLE`] lists the keys a view's settings offer for its
+//! actions.
 
+use filemar_i18n::{t, tr_mark};
 use gpui::Keystroke;
 
 macro_rules! keys {
-    ($($variant:ident $name:literal $label:literal),* $(,)?) => {
+    ($($variant:ident $name:literal $symbol:literal),* $(,)?) => {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         pub enum Key { $($variant),* }
 
@@ -18,10 +20,9 @@ macro_rules! keys {
                 match self { $(Key::$variant => $name),* }
             }
 
-            /// The key's name for people where it needs no translation (keys such as Del or Page Up get a translated
-            /// name from the command registry's labels).
-            pub fn label(self) -> &'static str {
-                match self { $(Key::$variant => $label),* }
+            /// What the key cap shows, for keys whose name needs no translation.
+            fn symbol(self) -> &'static str {
+                match self { $(Key::$variant => $symbol),* }
             }
         }
     };
@@ -31,9 +32,10 @@ keys! {
     ArrowDown "down" "↓", ArrowLeft "left" "←", ArrowRight "right" "→", ArrowUp "up" "↑",
     Escape "escape" "Esc", Tab "tab" "Tab", Backspace "backspace" "Backspace", Enter "enter" "Enter",
     Space "space" "Space", Insert "insert" "Ins", Delete "delete" "Del", Home "home" "Home", End "end" "End",
-    PageUp "pageup" "Page Up", PageDown "pagedown" "Page Down",
+    PageUp "pageup" "Page Up", PageDown "pagedown" "Page Down", Menu "menu" "Menu",
     Comma "," ",", Backslash "\\" "\\", Slash "/" "/", Backtick "`" "`", Minus "-" "-", Period "." ".",
     Plus "+" "+", Equals "=" "=", Semicolon ";" ";", Quote "'" "'", OpenBracket "[" "[", CloseBracket "]" "]",
+    Tilde "~" "~", Caret "^" "^", Degree "°" "°", DeadCircumflex "dead_circumflex" "^",
     Num0 "0" "0", Num1 "1" "1", Num2 "2" "2", Num3 "3" "3", Num4 "4" "4", Num5 "5" "5", Num6 "6" "6", Num7 "7" "7",
     Num8 "8" "8", Num9 "9" "9",
     A "a" "A", B "b" "B", C "c" "C", D "d" "D", E "e" "E", F "f" "F", G "g" "G", H "h" "H", I "i" "I", J "j" "J",
@@ -45,33 +47,118 @@ keys! {
 }
 
 impl Key {
-    /// The key GPUI calls `name` (`None` for keys commands never use).
+    /// The key GPUI calls `name` (`None` for keys the app never reacts to).
     pub fn from_name(name: &str) -> Option<Key> {
         Key::ALL.iter().copied().find(|k| k.name() == name)
     }
 
-    /// The key of a GPUI keystroke (`None` for keys commands never use).
+    /// The key of a GPUI keystroke (`None` for keys the app never reacts to).
     pub fn of(keystroke: &Keystroke) -> Option<Key> {
         Key::from_name(&keystroke.key)
     }
 
+    /// The key's name for people, in the UI language: symbols for punctuation and arrows, words for the rest
+    /// ("Entf" for Delete in German).
+    pub fn label(self) -> &'static str {
+        match self {
+            Key::Delete => t("cmd.del"),
+            Key::Insert => t("cmd.ins"),
+            Key::Space => t("cmd.space"),
+            Key::Enter => t("cmd.enter"),
+            Key::Backspace => t("cmd.backspace"),
+            Key::PageUp => t("cmd.page_up"),
+            Key::PageDown => t("cmd.page_down"),
+            Key::Home => t("cmd.home"),
+            Key::End => t("cmd.end"),
+            Key::Menu => t("cmd.menu_key"),
+            other => other.symbol(),
+        }
+    }
+
+    /// The number of a function key (5 for F5); `None` for every other key.
+    pub fn function_number(self) -> Option<u8> {
+        Some(match self {
+            Key::F1 => 1,
+            Key::F2 => 2,
+            Key::F3 => 3,
+            Key::F4 => 4,
+            Key::F5 => 5,
+            Key::F6 => 6,
+            Key::F7 => 7,
+            Key::F8 => 8,
+            Key::F9 => 9,
+            Key::F10 => 10,
+            Key::F11 => 11,
+            Key::F12 => 12,
+            _ => return None,
+        })
+    }
+
     /// F1 … F12: shortcuts that act even while a text field has the focus.
     pub fn is_function_key(self) -> bool {
+        self.function_number().is_some()
+    }
+
+    /// The digit of a digit key (3 for the key 3); `None` for every other key.
+    pub fn digit(self) -> Option<u8> {
+        Some(match self {
+            Key::Num0 => 0,
+            Key::Num1 => 1,
+            Key::Num2 => 2,
+            Key::Num3 => 3,
+            Key::Num4 => 4,
+            Key::Num5 => 5,
+            Key::Num6 => 6,
+            Key::Num7 => 7,
+            Key::Num8 => 8,
+            Key::Num9 => 9,
+            _ => return None,
+        })
+    }
+
+    /// A … Z.
+    pub fn is_letter(self) -> bool {
         matches!(
             self,
-            Key::F1
-                | Key::F2
-                | Key::F3
-                | Key::F4
-                | Key::F5
-                | Key::F6
-                | Key::F7
-                | Key::F8
-                | Key::F9
-                | Key::F10
-                | Key::F11
-                | Key::F12
+            Key::A
+                | Key::B
+                | Key::C
+                | Key::D
+                | Key::E
+                | Key::F
+                | Key::G
+                | Key::H
+                | Key::I
+                | Key::J
+                | Key::K
+                | Key::L
+                | Key::M
+                | Key::N
+                | Key::O
+                | Key::P
+                | Key::Q
+                | Key::R
+                | Key::S
+                | Key::T
+                | Key::U
+                | Key::V
+                | Key::W
+                | Key::X
+                | Key::Y
+                | Key::Z
         )
+    }
+
+    /// Letters and digits: keys that type text when pressed without Ctrl or Alt (type-ahead in the list, text
+    /// fields).
+    pub fn types_text(self) -> bool {
+        self.is_letter() || self.digit().is_some()
+    }
+
+    /// The key left of 1, by what it reports on the common layouts: ` on US layouts (~ shifted), ^ and ° on German
+    /// ones (also as a dead key).
+    pub fn is_left_of_one(self) -> bool {
+        matches!(self, Key::Backtick | Key::Tilde | Key::Caret | Key::Degree | Key::DeadCircumflex)
     }
 }
 
@@ -141,6 +228,23 @@ impl KeyboardShortcut {
         out
     }
 
+    /// The shortcut as the user reads it, in the UI language ("Strg+Umschalt+T" in German).
+    pub fn label(self) -> String {
+        let mut out = String::new();
+        for (on, id) in [
+            (self.modifiers.ctrl, tr_mark!("cmd.ctrl")),
+            (self.modifiers.alt, tr_mark!("cmd.alt")),
+            (self.modifiers.shift, tr_mark!("cmd.shift")),
+        ] {
+            if on {
+                out.push_str(t(id));
+                out.push('+');
+            }
+        }
+        out.push_str(self.key.label());
+        out
+    }
+
     /// Parses [`KeyboardShortcut::notation`]'s text; `None` for "" or anything unknown.
     pub fn parse(text: &str) -> Option<KeyboardShortcut> {
         let mut modifiers = Modifiers::NONE;
@@ -158,61 +262,61 @@ impl KeyboardShortcut {
     }
 }
 
-/// GPUI's names of the keys a view's settings offer for binding an action to (first person, platformer).
-pub const BINDABLE: &[&str] = &[
-    "a",
-    "b",
-    "c",
-    "d",
-    "e",
-    "f",
-    "g",
-    "h",
-    "i",
-    "j",
-    "k",
-    "l",
-    "m",
-    "n",
-    "o",
-    "p",
-    "q",
-    "r",
-    "s",
-    "t",
-    "u",
-    "v",
-    "w",
-    "x",
-    "y",
-    "z",
-    "0",
-    "1",
-    "2",
-    "3",
-    "4",
-    "5",
-    "6",
-    "7",
-    "8",
-    "9",
-    "tab",
-    "space",
-    "backspace",
-    "escape",
-    "enter",
-    "/",
-    ".",
-    ",",
-    ";",
-    "-",
-    "=",
-    "[",
-    "]",
-    "home",
-    "end",
-    "pageup",
-    "pagedown",
-    "insert",
-    "delete",
+/// The keys a view's settings offer for binding an action to (first person, platformer).
+pub const BINDABLE: &[Key] = &[
+    Key::A,
+    Key::B,
+    Key::C,
+    Key::D,
+    Key::E,
+    Key::F,
+    Key::G,
+    Key::H,
+    Key::I,
+    Key::J,
+    Key::K,
+    Key::L,
+    Key::M,
+    Key::N,
+    Key::O,
+    Key::P,
+    Key::Q,
+    Key::R,
+    Key::S,
+    Key::T,
+    Key::U,
+    Key::V,
+    Key::W,
+    Key::X,
+    Key::Y,
+    Key::Z,
+    Key::Num0,
+    Key::Num1,
+    Key::Num2,
+    Key::Num3,
+    Key::Num4,
+    Key::Num5,
+    Key::Num6,
+    Key::Num7,
+    Key::Num8,
+    Key::Num9,
+    Key::Tab,
+    Key::Space,
+    Key::Backspace,
+    Key::Escape,
+    Key::Enter,
+    Key::Slash,
+    Key::Period,
+    Key::Comma,
+    Key::Semicolon,
+    Key::Minus,
+    Key::Equals,
+    Key::OpenBracket,
+    Key::CloseBracket,
+    Key::Home,
+    Key::End,
+    Key::PageUp,
+    Key::PageDown,
+    Key::Insert,
+    Key::Delete,
 ];

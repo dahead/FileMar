@@ -2,10 +2,9 @@
 //! already has (taken over or kept), and why the last keys were refused.
 
 use crate::app_state::settings_store::SettingsStore;
-use crate::commands::{Cmd, Command, keymap};
+use crate::commands::{Cmd, Command, FixedKey, keymap};
 
 use filemar_core::zoom::ZoomStep;
-use filemar_i18n::{t, tf};
 use filemar_ui_base::keys::{Key, KeyboardShortcut};
 use gpui::{App, Keystroke};
 
@@ -17,12 +16,29 @@ pub(crate) struct Conflict {
     pub(crate) other: Cmd,
 }
 
+/// Why recorded keys were not given to a command.
+#[derive(Clone, Copy)]
+pub(crate) enum Refusal {
+    /// A letter or digit without Ctrl or Alt: such keys type text.
+    TypingKey,
+    /// Keys the window keeps for itself.
+    Fixed(FixedKey),
+}
+
+/// Keys recorded for `cmd` and refused.
+#[derive(Clone, Copy)]
+pub(crate) struct Refused {
+    pub(crate) cmd: Cmd,
+    pub(crate) shortcut: KeyboardShortcut,
+    pub(crate) why: Refusal,
+}
+
 #[derive(Default)]
 pub(crate) struct Editor {
     recording: Option<Cmd>,
     conflict: Option<Conflict>,
     /// Why the last recorded keys were refused.
-    refused: Option<(Cmd, String)>,
+    refused: Option<Refused>,
 }
 
 impl Editor {
@@ -41,8 +57,8 @@ impl Editor {
     }
 
     /// Why the keys last recorded for `cmd` were refused.
-    pub(crate) fn refused_for(&self, cmd: Cmd) -> Option<&str> {
-        self.refused.as_ref().filter(|(c, _)| *c == cmd).map(|(_, why)| why.as_str())
+    pub(crate) fn refused_for(&self, cmd: Cmd) -> Option<Refused> {
+        self.refused.filter(|r| r.cmd == cmd)
     }
 
     /// `cmd` records its keys (`None`: none does); a conflict and a refusal shown go.
@@ -75,15 +91,14 @@ impl Editor {
         let Some(shortcut) = KeyboardShortcut::from_keystroke(ks) else { return false };
         self.recording = None;
         let mods = shortcut.modifiers;
-        if !mods.ctrl && !mods.alt && is_typing_key(shortcut.key) {
-            self.refused = Some((cmd, t("prefs.letters_digits_shift_alone").into()));
+        if !mods.ctrl && !mods.alt && shortcut.key.types_text() {
+            self.refused = Some(Refused { cmd, shortcut, why: Refusal::TypingKey });
             return true;
         }
         // Keys the window handles before the keymap would never run the command.
         let zoom_in = Cmd::Zoom(ZoomStep::In);
-        let zoom_default = keymap::shortcut(zoom_in, cx) == Command::get(zoom_in).default_shortcut;
-        if let Some(why) = keymap::fixed_use(shortcut, zoom_default && cmd != zoom_in) {
-            self.refused = Some((cmd, tf!("prefs.filemar_keeps_itself", keymap::label(shortcut), why)));
+        if let Some(fixed) = FixedKey::of(shortcut, keymap::keeps_default(zoom_in, cx) && cmd != zoom_in) {
+            self.refused = Some(Refused { cmd, shortcut, why: Refusal::Fixed(fixed) });
             return true;
         }
         match keymap::rival(cmd, shortcut, cx) {
@@ -117,10 +132,4 @@ pub(crate) fn assign(cx: &mut App, cmd: Cmd, shortcut: Option<KeyboardShortcut>)
             s.shortcuts.insert(id, shortcut.map(KeyboardShortcut::notation).unwrap_or_default());
         }
     });
-}
-
-/// Keys that type text when pressed without Ctrl/Alt (type-ahead in the list, text fields).
-fn is_typing_key(key: Key) -> bool {
-    let name = key.name();
-    name.len() == 1 && name.chars().all(|c| c.is_ascii_alphanumeric())
 }

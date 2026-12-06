@@ -6,9 +6,10 @@ use super::menus;
 use super::menus::Menus;
 use super::part::{MenuRequest, WindowRequest};
 use super::terminal_actions::Shells;
-use crate::commands::Cmd;
 use crate::commands::keymap;
-use filemar_ui_base::keys::{Key, KeyboardShortcut};
+use crate::commands::{Cmd, FixedKey};
+use filemar_core::zoom::ZoomStep;
+use filemar_ui_base::keys::{Key, KeyboardShortcut, Modifiers};
 use gpui::{App, Context, KeyDownEvent, Window};
 
 impl Root {
@@ -36,50 +37,44 @@ impl Root {
             return;
         }
         self.with_part(menus::at, window, cx, |m, _| m.bar_mut().alt_used());
-        let ks = &e.keystroke;
-        let m = ks.modifiers;
-        let exact = |key: Key| Key::of(ks) == Some(key) && !m.control && !m.alt && !m.shift && !m.platform;
-        // Exactly F10 gives the menu bar the keyboard (Shift+F10 opens the context menu).
-        if exact(Key::F10) {
-            cx.stop_propagation();
-            self.with_part(menus::at, window, cx, Menus::toggle_bar_keyboard);
-            return;
-        }
-        if exact(Key::Escape) && !typing(window) && self.with_part(menus::at, window, cx, |m, _| m.bar_mut().hide()) {
+        let Some(shortcut) = KeyboardShortcut::from_keystroke(&e.keystroke) else { return };
+        if shortcut == KeyboardShortcut::new(Modifiers::NONE, Key::Escape)
+            && !typing(window)
+            && self.with_part(menus::at, window, cx, |m, _| m.bar_mut().hide())
+        {
             cx.stop_propagation();
             cx.notify();
             return;
         }
-        // Ctrl+= zooms in as well (US layouts have "+" on Shift+=), while Zoom in keeps its default shortcut.
-        let zoom_in = crate::commands::Cmd::Zoom(filemar_core::zoom::ZoomStep::In);
-        if Key::of(ks) == Some(Key::Equals)
-            && m.control
-            && !m.shift
-            && !m.alt
-            && keymap::shortcut(zoom_in, cx) == crate::commands::Command::get(zoom_in).default_shortcut
-        {
-            cx.stop_propagation();
-            self.run_command(zoom_in, window, cx);
-            return;
+        let zoom_in = Cmd::Zoom(ZoomStep::In);
+        match FixedKey::of(shortcut, keymap::keeps_default(zoom_in, cx)) {
+            Some(FixedKey::MenuBar) => {
+                cx.stop_propagation();
+                self.with_part(menus::at, window, cx, Menus::toggle_bar_keyboard);
+                return;
+            }
+            Some(FixedKey::ZoomAlias) => {
+                cx.stop_propagation();
+                self.run_command(zoom_in, window, cx);
+                return;
+            }
+            Some(FixedKey::ContextMenu) => {
+                let ops_dialog = self.transfers.dialogs.is_open();
+                if let Some(at) = super::context_menu::key_anchor(ops_dialog, self.win_read(), window, cx) {
+                    let menu = MenuRequest::List(at, super::context_menu::ItemMenu::Own);
+                    self.ask(WindowRequest::Menu(menu), window, cx);
+                    cx.stop_propagation();
+                    return;
+                }
+            }
+            // Not while renaming (the shell keeps its Tab).
+            Some(FixedKey::PaneSwitch) if !self.shown_lists().any(|l| l.read(cx).is_renaming()) => {
+                cx.stop_propagation();
+                self.cycle_focus(crate::widgets::focus::tab_step(e.keystroke.modifiers), window, cx);
+                return;
+            }
+            Some(FixedKey::PaneSwitch) | None => {}
         }
-        let ops_dialog = self.transfers.dialogs.is_open();
-        if let Some(at) = super::context_menu::key_anchor(e, ops_dialog, self.win_read(), window, cx) {
-            self.ask(WindowRequest::Menu(MenuRequest::List(at, super::context_menu::ItemMenu::Own)), window, cx);
-            cx.stop_propagation();
-            return;
-        }
-        // Tab / Shift+Tab move between the panes like F6; not while renaming (the shell keeps its Tab).
-        if Key::of(ks) == Some(Key::Tab)
-            && !m.control
-            && !m.alt
-            && !m.platform
-            && !self.shown_lists().any(|l| l.read(cx).is_renaming())
-        {
-            cx.stop_propagation();
-            self.cycle_focus(crate::widgets::focus::tab_step(m), window, cx);
-            return;
-        }
-        let Some(shortcut) = KeyboardShortcut::from_keystroke(&e.keystroke) else { return };
         let text_input = typing(window) && field_key(shortcut, e.prefer_character_input);
         let command = keymap::command_for(shortcut, cx)
             .or_else(|| crate::commands::alias_command(shortcut, |cmd| self.command_enabled(cmd, cx), cx));
