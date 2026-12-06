@@ -8,6 +8,7 @@
 //! manifest names its target too, and a manifest of another target is refused: a validly signed manifest of another
 //! architecture would install a program that cannot run here.
 
+mod download;
 mod error;
 mod install;
 mod location;
@@ -15,6 +16,7 @@ mod release;
 mod signature;
 mod tar;
 
+pub use download::DownloadError;
 pub use error::UpdateError;
 pub use install::{
     Leftovers, START_MARKER_ENV, cleanup, confirm_start, download_file, new_program, prepare, rollback, sibling,

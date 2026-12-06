@@ -1,6 +1,7 @@
 //! Updates on Windows: downloads over WinHTTP (system proxy settings, automatic logon on intranet servers).
 
 use super::util::wide;
+use filemar_core::update::{DownloadError, HttpsUrl};
 use filemar_fs::control::Control;
 use std::ffi::c_void;
 use std::io::{self, Write};
@@ -29,7 +30,7 @@ fn os_error(e: windows::core::Error) -> io::Error {
     io::Error::other(e.message())
 }
 
-pub(super) fn download(url: &filemar_core::update::HttpsUrl, out: &mut dyn Write, control: &Control) -> io::Result<()> {
+pub(super) fn download(url: &HttpsUrl, out: &mut dyn Write, control: &Control) -> Result<(), DownloadError> {
     // WinHTTP follows redirects from https to https only (its default policy), so the address stays https.
     let url = url.as_str();
     let url_wide: Vec<u16> = url.encode_utf16().collect();
@@ -97,15 +98,18 @@ pub(super) fn download(url: &filemar_core::update::HttpsUrl, out: &mut dyn Write
             std::ptr::null_mut(),
         )
         .map_err(os_error)?;
-        if !(200..300).contains(&status) {
-            // 404 as NotFound: the update check reads it as "no release published yet".
-            let kind = if status == 404 { io::ErrorKind::NotFound } else { io::ErrorKind::Other };
-            return Err(io::Error::new(kind, filemar_i18n::tf!("platform.http_status", status)));
+        match status {
+            200..300 => {}
+            404 => return Err(DownloadError::NotFound),
+            status => {
+                let odd = || DownloadError::Io(io::ErrorKind::InvalidData.into());
+                return Err(u16::try_from(status).map_or_else(|_| odd(), DownloadError::Http));
+            }
         }
         let mut buf = vec![0u8; 1 << 16];
         loop {
             if control.is_cancelled() {
-                return Err(filemar_fs::control::Cancelled.into());
+                return Err(DownloadError::Cancelled);
             }
             let mut read = 0u32;
             WinHttpReadData(request.0, buf.as_mut_ptr().cast(), buf.len() as u32, &mut read).map_err(os_error)?;

@@ -141,7 +141,7 @@ impl System for WindowsPlatform {
         url: &filemar_core::update::HttpsUrl,
         out: &mut dyn io::Write,
         control: &filemar_fs::control::Control,
-    ) -> io::Result<()> {
+    ) -> Result<(), filemar_core::update::DownloadError> {
         update::download(url, out, control)
     }
 

@@ -43,7 +43,7 @@ impl Files for LinuxFiles {
         let flags = (OFlags::NOFOLLOW | OFlags::NONBLOCK).bits() as i32;
         let mut input = OpenOptions::new().read(true).custom_flags(flags).open(src)?;
         if !input.metadata()?.is_file() {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("common.not_regular_file")));
+            return Err(crate::PlatformError::NotRegularFile.into());
         }
         // The owner's write bit is needed for the extended attributes; the real mode follows (also undoing the
         // umask), after the owner: changing it clears the set-id bits.

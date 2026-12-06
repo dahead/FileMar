@@ -3,6 +3,7 @@
 //! sync clients' folders, "This PC" and finding programs.
 
 pub(crate) mod cloud_clients;
+mod error;
 mod failure;
 pub(crate) mod image_util;
 mod process;
@@ -13,7 +14,8 @@ pub(crate) mod trash;
 pub(crate) mod trash_folder;
 pub(crate) mod virtual_folders;
 
-pub use failure::{DiagnosticSink, log_to, on_failure, unsupported};
+pub use error::PlatformError;
+pub use failure::{DiagnosticSink, Offered, OpenFailure, PlatformFailure, Unwritten, log_to, on_failure, unsupported};
 pub(crate) use failure::{diagnostic, report};
 pub use image_util::decode as decode_image;
 pub(crate) use process::capture;

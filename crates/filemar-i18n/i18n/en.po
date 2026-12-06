@@ -4362,6 +4362,11 @@ msgstr "A link to a folder is not copied to or from a server"
 msgid "remote.host_key_changed"
 msgstr "The server's host key has changed since the last connect (line {} of {} does not match). This can be an attack: filemar does not connect. If the server was set up again, remove that line."
 
+msgid "remote.keys_need_passphrase"
+msgid_plural "remote.keys_need_passphrase"
+msgstr[0] "The key {} is protected by a passphrase: add it to the SSH agent (ssh-add)."
+msgstr[1] "The keys {} are protected by a passphrase: add them to the SSH agent (ssh-add)."
+
 msgid "remote.needs_password"
 msgstr "The server asks for a password"
 

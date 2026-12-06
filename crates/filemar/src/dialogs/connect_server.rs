@@ -11,7 +11,9 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::dropdown::{DropdownSlot, choice_entries, dropdown};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_fs::path::{DriveLetter, Place};
-use filemar_fs::server::{AddressError, Connector, Scheme, ServerAddress, UserName};
+use filemar_fs::server::{AddressError, ConnectError, ConnectProblem, Connector, HostKeyFingerprint};
+use filemar_fs::server::{Scheme, ServerAddress, UserName};
+use filemar_fs::transfer::IoFailure;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_platform::ConnectRequest;
@@ -44,9 +46,26 @@ pub(crate) struct ConnectServer {
     letters: Option<Vec<DriveLetter>>,
     menus: DropdownSlot,
     busy: bool,
-    error: Option<String>,
-    /// An SSH server's unknown host key (algorithm, fingerprint): connecting again accepts it.
-    host_key: Option<(String, String)>,
+    error: Option<ConnectFailed>,
+    /// An SSH server's unknown host key: connecting again accepts it.
+    host_key: Option<HostKeyFingerprint>,
+}
+
+/// Why the last connect failed.
+enum ConnectFailed {
+    /// filemar's own connection (SFTP, FTP).
+    Remote(ConnectError),
+    /// The system's connection (SMB, WebDAV).
+    System(IoFailure),
+}
+
+impl std::fmt::Display for ConnectFailed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ConnectFailed::Remote(e) => e.fmt(f),
+            ConnectFailed::System(e) => e.fmt(f),
+        }
+    }
 }
 
 /// Why the address entered cannot be connected here.
@@ -170,7 +189,7 @@ impl ConnectServer {
                 Ok(folder) => {
                     cx.emit(ConnectEvent::Connected { folder: Place::Folder(folder), remember: remember.clone() })
                 }
-                Err(e) => this.error = Some(e.to_string()),
+                Err(e) => this.error = Some(ConnectFailed::System(e.into())),
             }
             cx.notify();
         });
@@ -183,23 +202,20 @@ impl ConnectServer {
         let password = self.password.read(cx).text().to_owned();
         let login = filemar_remote::Login {
             password: (!password.is_empty()).then(|| filemar_remote::Secret::new(password)),
-            accept_host_key: self.host_key.take().map(|(_, fingerprint)| fingerprint),
+            accept_host_key: self.host_key.take(),
         };
         let remember = self.remember.then(|| self.parsed(cx).ok().map(|a| (a, self.typed_user(cx)))).flatten();
-        let work = move || {
-            filemar_remote::hub().login(&remote.server, &login).and_then(|_| crate::remote_files::start_folder(remote))
+        let work = move || -> Result<Place, ConnectError> {
+            filemar_remote::hub().login(&remote.server, &login)?;
+            Ok(crate::remote_files::start_folder(remote)?)
         };
         filemar_ui_base::worker::run(cx, "connect-server", work, move |this, result, cx| {
             let Some(result) = result else { return };
             this.busy = false;
             match result {
                 Ok(folder) => cx.emit(ConnectEvent::Connected { folder, remember: remember.clone() }),
-                Err(e) => match filemar_remote::problem(&e) {
-                    Some(filemar_remote::Problem::UnknownHostKey { algorithm, fingerprint }) => {
-                        this.host_key = Some((algorithm.clone(), fingerprint.clone()));
-                    }
-                    _ => this.error = Some(e.to_string()),
-                },
+                Err(ConnectError::NeedsUser(ConnectProblem::UnknownHostKey(key))) => this.host_key = Some(key),
+                Err(e) => this.error = Some(ConnectFailed::Remote(e)),
             }
             cx.notify();
         });
@@ -273,15 +289,12 @@ impl Render for ConnectServer {
         let own = Scheme::ALL.into_iter().filter(|s| matches!(s.connector(), Connector::Filemar(_)));
         let schemes = supported(filemar_platform::current().network().server_schemes().iter().copied().chain(own));
         let empty = self.address.read(cx).text().trim().is_empty();
-        let (status, color) = match (&self.error, parsed) {
-            (_, _) if self.host_key.is_some() => {
-                let (algorithm, fingerprint) = self.host_key.clone().unwrap_or_default();
-                (filemar_i18n::tf!("connect.unknown_host_key", algorithm, fingerprint), p.text)
-            }
-            (Some(e), _) => (e.clone(), Tone::Error.color(p)),
-            (None, Err(_)) if empty => (filemar_i18n::tf!("connect.protocols", schemes), p.text_secondary),
-            (None, Err(why)) => (why.text(), p.text_secondary),
-            (None, Ok(_)) => (filemar_i18n::tf!("connect.protocols", schemes), p.text_secondary),
+        let (status, color) = match (&self.host_key, &self.error, parsed) {
+            (Some(key), _, _) => (filemar_i18n::tf!("connect.unknown_host_key", key.algorithm(), key), p.text),
+            (None, Some(e), _) => (e.to_string(), Tone::Error.color(p)),
+            (None, None, Err(_)) if empty => (filemar_i18n::tf!("connect.protocols", schemes), p.text_secondary),
+            (None, None, Err(why)) => (why.text(), p.text_secondary),
+            (None, None, Ok(_)) => (filemar_i18n::tf!("connect.protocols", schemes), p.text_secondary),
         };
         let remember = widgets::checkbox("connect_remember", self.remember, t("connect.remember"), p).on_click(
             cx.listener(|this, _, _, cx| {

@@ -3,12 +3,13 @@
 //! back when done; a download or upload keeps its connection until it ends. FTPS is explicit TLS (`AUTH TLS`) with
 //! the system's root certificates. Without a user the login is anonymous.
 
-use crate::common::other;
+use crate::error::RemoteError;
 use crate::ftp_list::{self, ListCommand};
-use crate::login::{Problem, Secret};
+use crate::login::Secret;
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::ItemMeta;
 use filemar_fs::path::FileName;
+use filemar_fs::server::{ConnectError, ConnectProblem, PasswordAttempt};
 use filemar_fs::server::{HostName, RemoteFs, RemoteMeta, RemoteWriter, Server, ServerPath, UserName};
 use filemar_fs::time::Timestamp;
 use std::io::{self, Read, Write};
@@ -53,11 +54,11 @@ impl Account {
         }
     }
 
-    /// A refusal of this login means a wrong password, not a missing one.
-    fn has_password(&self) -> bool {
+    /// What a refusal of this login means: a wrong password, or a missing one.
+    fn attempt(&self) -> PasswordAttempt {
         match self {
-            Account::Anonymous => true,
-            Account::User { password, .. } => password.is_some(),
+            Account::Anonymous | Account::User { password: Some(_), .. } => PasswordAttempt::Refused,
+            Account::User { password: None, .. } => PasswordAttempt::NoneGiven,
         }
     }
 }
@@ -77,13 +78,17 @@ pub(crate) struct FtpFs {
 }
 
 impl FtpFs {
-    pub(crate) fn connect(server: &Server, security: Security, password: Option<&Secret>) -> io::Result<FtpFs> {
+    pub(crate) fn connect(
+        server: &Server,
+        security: Security,
+        password: Option<&Secret>,
+    ) -> Result<FtpFs, ConnectError> {
         let account = match &server.user {
             None => Account::Anonymous,
             Some(name) => Account::User { name: name.clone(), password: password.cloned() },
         };
         let login = Login { host: server.host.clone(), port: server.port_or_default(), account, security };
-        let mut first = open(&login, login.account.has_password())?;
+        let mut first = open(&login, login.account.attempt())?;
         let home = first.pwd().map_or_else(|_| ServerPath::root(), |pwd| ServerPath::normalized(&pwd));
         let listing = match first.feat().is_ok_and(|f| f.keys().any(|k| k.eq_ignore_ascii_case("MLST"))) {
             true => ListCommand::Mlsd,
@@ -98,9 +103,9 @@ impl FtpFs {
             // A connection the server closed meanwhile is replaced.
             Some(mut s) => match s.noop() {
                 Ok(()) => Ok(s),
-                Err(_) => open(&self.login, true),
+                Err(_) => Ok(open(&self.login, PasswordAttempt::Refused)?),
             },
-            None => open(&self.login, true),
+            None => Ok(open(&self.login, PasswordAttempt::Refused)?),
         }
     }
 
@@ -114,9 +119,9 @@ impl FtpFs {
             }
             Err(e @ FtpError::UnexpectedResponse(_)) => {
                 give(&self.idle, stream);
-                Err(ftp_error(e))
+                Err(RemoteError::ftp(e))
             }
-            Err(e) => Err(ftp_error(e)),
+            Err(e) => Err(RemoteError::ftp(e)),
         }
     }
 }
@@ -128,10 +133,10 @@ fn give(idle: &Mutex<Vec<Stream>>, stream: Stream) {
     }
 }
 
-/// A new logged-in connection in binary mode. `has_password`: a refused login is a wrong password, not a missing one.
-fn open(login: &Login, has_password: bool) -> io::Result<Stream> {
+/// A new logged-in connection in binary mode. `attempt`: what a refused login means.
+fn open(login: &Login, attempt: PasswordAttempt) -> Result<Stream, ConnectError> {
     // Every address the name has, in turn (`localhost` is `::1` first, a server may listen on IPv4 alone).
-    let mut last = io::Error::new(io::ErrorKind::NotFound, filemar_i18n::t("remote.address_not_resolved"));
+    let mut last = io::Error::from(RemoteError::NoAddress);
     let mut tcp = None;
     for address in (login.host.as_str(), login.port).to_socket_addrs()? {
         match TcpStream::connect_timeout(&address, CONNECT_TIMEOUT) {
@@ -147,7 +152,7 @@ fn open(login: &Login, has_password: bool) -> io::Result<Stream> {
     // Data connections go to the control connection's server whatever address PASV names (a server behind NAT
     // names its private one, a hostile one any machine on the network), with time limits like the control
     // connection: a stalled transfer ends instead of holding its job for good.
-    let mut stream = Stream::connect_with_stream(tcp).map_err(ftp_error)?.passive_stream_builder(|address| {
+    let mut stream = Stream::connect_with_stream(tcp).map_err(RemoteError::ftp)?.passive_stream_builder(|address| {
         let data = TcpStream::connect_timeout(&address, CONNECT_TIMEOUT).map_err(FtpError::ConnectionError)?;
         let _ = data.set_read_timeout(Some(DATA_TIMEOUT));
         let _ = data.set_write_timeout(Some(DATA_TIMEOUT));
@@ -157,24 +162,24 @@ fn open(login: &Login, has_password: bool) -> io::Result<Stream> {
     match login.security {
         Security::Plain => {}
         Security::ExplicitTls => {
-            stream = stream.into_secure(tls_connector()?, login.host.as_str()).map_err(ftp_error)?
+            stream = stream.into_secure(tls_connector()?, login.host.as_str()).map_err(RemoteError::ftp)?
         }
     }
     let (user, password) = login.account.credentials();
     match stream.login(user, password) {
         Ok(()) => {}
         Err(FtpError::UnexpectedResponse(r)) if r.status == Status::NotLoggedIn => {
-            return Err(Problem::NeedsPassword { wrong: has_password }.into_error());
+            return Err(ConnectProblem::NeedsPassword { attempt, locked_keys: Vec::new() }.into());
         }
-        Err(e) => return Err(ftp_error(e)),
+        Err(e) => return Err(RemoteError::ftp(e).into()),
     }
-    stream.transfer_type(FileType::Binary).map_err(ftp_error)?;
+    stream.transfer_type(FileType::Binary).map_err(RemoteError::ftp)?;
     // Names in UTF-8 where the server can (most servers already use it).
     let _ = stream.opts("UTF8", Some("ON"));
     Ok(stream)
 }
 
-fn tls_connector() -> io::Result<RustlsConnector> {
+fn tls_connector() -> Result<RustlsConnector, RemoteError> {
     let mut roots = suppaftp::rustls::RootCertStore::empty();
     for cert in rustls_native_certs::load_native_certs().certs {
         let _ = roots.add(cert);
@@ -182,26 +187,10 @@ fn tls_connector() -> io::Result<RustlsConnector> {
     let provider = Arc::new(suppaftp::rustls::crypto::ring::default_provider());
     let config = suppaftp::rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
-        .map_err(other)?
+        .map_err(RemoteError::Tls)?
         .with_root_certificates(roots)
         .with_no_client_auth();
     Ok(RustlsConnector::from(Arc::new(config)))
-}
-
-fn ftp_error(e: FtpError) -> io::Error {
-    match e {
-        FtpError::ConnectionError(e) => e,
-        FtpError::UnexpectedResponse(r) => {
-            let kind = match r.status {
-                Status::FileUnavailable => io::ErrorKind::NotFound,
-                Status::NotLoggedIn => io::ErrorKind::PermissionDenied,
-                _ => io::ErrorKind::Other,
-            };
-            let text = String::from_utf8_lossy(&r.body).trim().to_owned();
-            io::Error::new(kind, if text.is_empty() { format!("FTP {}", r.status.code()) } else { text })
-        }
-        e => other(e),
-    }
 }
 
 impl RemoteFs for FtpFs {
@@ -257,13 +246,13 @@ impl RemoteFs for FtpFs {
 
     fn open_read(&self, path: &ServerPath) -> io::Result<Box<dyn Read + Send>> {
         let mut stream = self.take()?;
-        let transfer = stream.retr_as_stream(path.as_str()).map_err(ftp_error)?;
+        let transfer = stream.retr_as_stream(path.as_str()).map_err(RemoteError::ftp)?;
         Ok(Box::new(Transfer { transfer: Some(transfer), stream: Some(stream), idle: self.idle.clone() }))
     }
 
     fn create(&self, path: &ServerPath) -> io::Result<Box<dyn RemoteWriter>> {
         let mut stream = self.take()?;
-        let transfer = stream.put_with_stream(path.as_str()).map_err(ftp_error)?;
+        let transfer = stream.put_with_stream(path.as_str()).map_err(RemoteError::ftp)?;
         Ok(Box::new(Transfer { transfer: Some(transfer), stream: Some(stream), idle: self.idle.clone() }))
     }
 
@@ -318,7 +307,7 @@ struct Transfer<S: Finish> {
 impl<S: Finish> Transfer<S> {
     fn end(&mut self) -> io::Result<()> {
         if let Some(transfer) = self.transfer.take() {
-            transfer.finish().map_err(ftp_error)?;
+            transfer.finish().map_err(RemoteError::ftp)?;
             if let Some(stream) = self.stream.take() {
                 give(&self.idle, stream);
             }
@@ -355,5 +344,5 @@ impl<S: Finish> RemoteWriter for Transfer<S> {
 }
 
 fn not_found() -> io::Error {
-    io::Error::new(io::ErrorKind::NotFound, filemar_i18n::t("common.not_found"))
+    RemoteError::NotFound.into()
 }

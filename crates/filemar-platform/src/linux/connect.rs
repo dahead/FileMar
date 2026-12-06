@@ -67,8 +67,8 @@ pub(super) fn connect(address: &str, user: &str, password: &str) -> io::Result<P
     }
     // Mounting a mounted address fails with "already mounted": the share is there all the same.
     if !status.success() && !errors.contains("already mounted") {
-        let message = errors.lines().last().unwrap_or(filemar_i18n::t("platform.mount_failed")).trim();
-        return Err(io::Error::other(message.trim_start_matches("gio: ").to_owned()));
+        let said = errors.lines().last().map(|line| line.trim().trim_start_matches("gio: ").to_owned());
+        return Err(crate::PlatformError::MountFailed(said.filter(|s| !s.is_empty())).into());
     }
     local_path(address)
 }
@@ -95,10 +95,7 @@ fn answer_questions(child: &mut Child, user: &str, password: &str) -> io::Result
             Ok(chunk) => output.push_str(&String::from_utf8_lossy(&chunk)),
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
             Err(mpsc::RecvTimeoutError::Timeout) => {
-                return Err(io::Error::new(
-                    io::ErrorKind::TimedOut,
-                    filemar_i18n::t("platform.server_does_not_answer"),
-                ));
+                return Err(crate::PlatformError::ServerNoAnswer.into());
             }
         }
         let answer = match question(&output) {
@@ -111,10 +108,7 @@ fn answer_questions(child: &mut Child, user: &str, password: &str) -> io::Result
                 return Err(io::Error::other(text.join(" ")));
             }
             Some(Question::Password) if asked_password => {
-                return Err(io::Error::new(
-                    io::ErrorKind::PermissionDenied,
-                    filemar_i18n::t("platform.wrong_user_name_password"),
-                ));
+                return Err(crate::PlatformError::WrongLogin.into());
             }
             Some(Question::Password) => {
                 asked_password = true;
@@ -147,5 +141,5 @@ fn local_path(address: &str) -> io::Result<PathBuf> {
         .lines()
         .find_map(|l| l.strip_prefix("local path: "))
         .map(|p| PathBuf::from(p.trim()))
-        .ok_or_else(|| io::Error::other(filemar_i18n::t("platform.share_has_no_local")))
+        .ok_or_else(|| crate::PlatformError::ShareNotLocal.into())
 }

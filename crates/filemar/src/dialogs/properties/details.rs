@@ -6,7 +6,7 @@ use crate::widgets::controls;
 use crate::widgets::selectable::{self, Selectable};
 use crate::widgets::{Tooltip, checkbox};
 use filemar_i18n::t;
-use filemar_platform::{FileDetails, Signature};
+use filemar_platform::{Ace, FileDetails, Signature};
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
@@ -35,8 +35,8 @@ pub(super) fn view(
         if let Some(group) = &details.group {
             out = out.child(row(t("common.group"), sel("group".into(), group.clone()), p));
         }
-        for (label, value) in &details.version {
-            out = out.child(row(t(label), sel(format!("v:{label}").into(), value.clone()), p));
+        for (i, (field, value)) in details.version.iter().enumerate() {
+            out = out.child(row(field.label(), sel(format!("v:{i}").into(), value.clone()), p));
         }
         let signature = match &details.signature {
             Some(Signature::Valid(signer)) if signer.is_empty() => {
@@ -65,20 +65,19 @@ pub(super) fn view(
         out = out.child(div().mt(px(4.0)).text_color(p.text_secondary).child(t("props.access")));
         let mut list = div().id("access").flex().flex_col().gap(px(4.0)).max_h(px(140.0)).overflow_y_scroll();
         for (i, entry) in details.access.iter().enumerate() {
-            let rights = div().w(px(130.0)).flex_none().child(t(entry.rights));
-            let rights = if entry.allow {
-                rights.into_any_element()
-            } else {
-                rights
+            let rights = div().w(px(130.0)).flex_none().child(entry.rights.label());
+            let rights = match entry.ace {
+                Ace::Allow => rights.into_any_element(),
+                Ace::Deny => rights
                     .id(("deny", i))
                     .text_color(Tone::Error.color(p))
                     .tooltip(Tooltip::text(t("props.denied")))
-                    .into_any_element()
+                    .into_any_element(),
             };
-            let note = match (entry.allow, entry.inherited) {
-                (false, _) => t("props.deny"),
-                (true, true) => t("props.inherited"),
-                (true, false) => "",
+            let note = match (entry.ace, entry.inherited) {
+                (Ace::Deny, _) => t("props.deny"),
+                (Ace::Allow, true) => t("props.inherited"),
+                (Ace::Allow, false) => "",
             };
             list = list.child(
                 div()

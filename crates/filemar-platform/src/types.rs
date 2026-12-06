@@ -4,6 +4,7 @@ pub use filemar_core::cloud::{CloudId, CloudProvider};
 use filemar_fs::path::{DriveLetter, LocalPath};
 pub use filemar_fs::server::NetworkSource;
 use filemar_fs::time::Timestamp;
+use filemar_i18n::t;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::PathBuf;
@@ -447,22 +448,77 @@ pub struct FileDetails {
     pub mode: Option<u32>,
     /// Access control entries (Windows), in the order of the list.
     pub access: Vec<AccessEntry>,
-    /// Version resource of a program or library: (label as a message id, value), e.g.
-    /// ("platform.file_version", "1.2.3.4").
-    pub version: Vec<(&'static str, String)>,
+    /// Version resource of a program or library: each field with its value, e.g. the file version "1.2.3.4".
+    pub version: Vec<(VersionField, String)>,
     /// Authenticode signature, for file types that can carry one (Windows).
     pub signature: Option<Signature>,
+}
+
+/// A field of a program's version resource (Windows).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VersionField {
+    FileDescription,
+    Product,
+    Company,
+    Copyright,
+    FileVersion,
+    ProductVersion,
+}
+
+impl VersionField {
+    /// The field's name, as the properties dialog shows it.
+    pub fn label(self) -> &'static str {
+        match self {
+            VersionField::FileDescription => t("platform.file_description"),
+            VersionField::Product => t("platform.product"),
+            VersionField::Company => t("platform.company"),
+            VersionField::Copyright => t("platform.copyright"),
+            VersionField::FileVersion => t("platform.file_version"),
+            VersionField::ProductVersion => t("platform.product_version"),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccessEntry {
     pub account: String,
-    /// Name of the rights as a message id ("platform.full_control", "common.read", "platform.special").
-    pub rights: &'static str,
-    /// Allows (else denies) the rights.
-    pub allow: bool,
+    pub rights: AccessRights,
+    pub ace: Ace,
     /// Inherited from the parent folder.
     pub inherited: bool,
+}
+
+/// The rights of an access entry, under the usual names of Explorer's security tab.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AccessRights {
+    FullControl,
+    Modify,
+    ReadExecute,
+    Read,
+    Write,
+    /// Any other combination.
+    Special,
+}
+
+impl AccessRights {
+    /// The rights' name, as the properties dialog shows it.
+    pub fn label(self) -> &'static str {
+        match self {
+            AccessRights::FullControl => t("platform.full_control"),
+            AccessRights::Modify => t("platform.modify"),
+            AccessRights::ReadExecute => t("platform.read_execute"),
+            AccessRights::Read => t("common.read"),
+            AccessRights::Write => t("common.write"),
+            AccessRights::Special => t("platform.special"),
+        }
+    }
+}
+
+/// Whether an access entry allows or denies its rights.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ace {
+    Allow,
+    Deny,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

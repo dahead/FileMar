@@ -70,7 +70,7 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     crate::icons::Icons::start(cx);
     // Where the services' news goes: the windows' notices and dialogs.
     filemar_ui_base::notice::start(crate::windows::show_notice, cx);
-    filemar_platform::on_failure(filemar_ui_base::notice::error);
+    filemar_platform::on_failure(|failure| filemar_ui_base::notice::error(failure.to_string()));
     crate::remote_files::start(crate::windows::ask_upload, cx);
     crate::ops::card::on_details(crate::app::compare_files::show_compare_result, cx);
     crate::watch::on_every_change(crate::windows::folder_changed, cx);

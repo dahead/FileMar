@@ -43,7 +43,6 @@ use crate::types::Capabilities;
 use filemar_fs::listing::DirReader;
 use filemar_fs::path::NameRules;
 use filemar_fs::path::PathCase;
-use std::io;
 use std::sync::Arc;
 
 pub(crate) use dir_reader::LinuxDirReader;
@@ -139,9 +138,4 @@ impl crate::areas::WindowChrome for LinuxPlatform {
     fn preview_host(&self) -> Option<&dyn crate::areas::PreviewHost> {
         None
     }
-}
-
-/// An "unsupported" error with the translated text of message id `id`.
-fn unsupported(id: &'static str) -> io::Error {
-    io::Error::new(io::ErrorKind::Unsupported, filemar_i18n::t(id))
 }

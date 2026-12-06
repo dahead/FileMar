@@ -4,7 +4,7 @@
 use super::fetch::Limited;
 use super::inner::Inner;
 use super::state::Phase;
-use filemar_core::update::{self, Release, UpdateError, UpdateLocation};
+use filemar_core::update::{self, DownloadError, Release, UpdateError, UpdateLocation};
 use filemar_fs::control::Control;
 use filemar_platform::Installation;
 use std::fs::File;
@@ -49,9 +49,9 @@ fn fetch(inner: &Inner, id: u64, release: &Release, download: &Path, control: &C
     let mut out = Limited::new(progress, update::size_limit(release.package.size));
     let result = match &release.location {
         UpdateLocation::Web(url) => filemar_platform::current().system().download(url, &mut out, control),
-        UpdateLocation::File(path) => copy_file(path, &mut out, control),
+        UpdateLocation::File(path) => copy_file(path, &mut out, control).map_err(DownloadError::from),
     };
-    let result = result.and_then(|()| out.flush());
+    let result = result.and_then(|()| Ok(out.flush()?));
     match result {
         Ok(()) => Ok(()),
         Err(_) if control.is_cancelled() => Err(UpdateError::Cancelled),

@@ -138,7 +138,7 @@ pub(super) fn remote_fs(
     remote: &filemar_fs::server::RemotePath,
 ) -> std::io::Result<std::sync::Arc<dyn filemar_fs::server::RemoteFs>> {
     use filemar_fs::server::RemoteHub as _;
-    filemar_remote::hub().connect(&remote.server)
+    Ok(filemar_remote::hub().connect(&remote.server)?)
 }
 
 /// The page of an item on a server: its type, owner, group and permissions as the server reports them.

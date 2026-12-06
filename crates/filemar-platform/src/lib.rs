@@ -45,6 +45,7 @@ use windows::WindowsPlatform as Native;
 
 pub use areas::*;
 pub use common::{DiagnosticSink, decode_image, image_thumbnail, is_image_ext, log_to, on_failure, unsupported};
+pub use common::{Offered, OpenFailure, PlatformError, PlatformFailure, Unwritten};
 pub use types::*;
 pub use window::{NativeWindow, Repaint, WindowDrag};
 

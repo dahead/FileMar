@@ -74,7 +74,7 @@ pub(super) fn create(spec: TraySpec, on_event: TrayCallback) -> io::Result<Box<d
             let _ = thread.join();
             Err(e)
         }
-        Err(_) => Err(io::Error::other(filemar_i18n::t("platform.tray_thread_ended"))),
+        Err(_) => Err(crate::PlatformError::TrayThreadEnded.into()),
     }
 }
 
@@ -98,7 +98,7 @@ fn run(spec: TraySpec, tooltip: Arc<Mutex<String>>, on_event: TrayCallback, read
         return;
     }
     let Some(icon) = create_icon(&spec.icon) else {
-        let _ = ready.send(Err(io::Error::other(filemar_i18n::t("platform.tray_icon_cannot_created"))));
+        let _ = ready.send(Err(crate::PlatformError::TrayIconFailed.into()));
         return;
     };
     let taskbar_created = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };

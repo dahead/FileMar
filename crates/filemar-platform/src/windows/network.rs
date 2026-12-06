@@ -77,7 +77,7 @@ pub(super) fn disconnect(path: &Path) -> io::Result<()> {
         (Some(share), _) => wide(share.to_string()),
         (None, Some(letter)) => wide(letter.device()),
         (None, None) => {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("connect.not_drive_letter")));
+            return Err(crate::PlatformError::NotDriveLetter.into());
         }
     };
     // SAFETY: NUL-terminated name.

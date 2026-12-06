@@ -1,6 +1,7 @@
 //! The servers' file system as core sees it: the ports the remote crate implements and their values.
 
 use super::address::AddressError;
+use super::connect::ConnectError;
 use crate::listing::ItemMeta;
 use crate::path::{FileName, Server, ServerPath};
 use crate::time::Timestamp;
@@ -87,5 +88,5 @@ pub trait RemoteFs: Send + Sync {
 
 /// Hands out the connection of a server (connected on first use, shared by every tab and job).
 pub trait RemoteHub: Send + Sync {
-    fn connect(&self, server: &Server) -> io::Result<Arc<dyn RemoteFs>>;
+    fn connect(&self, server: &Server) -> Result<Arc<dyn RemoteFs>, ConnectError>;
 }

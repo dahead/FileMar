@@ -1,6 +1,7 @@
 //! Why one item of an operation failed: one variant per cause, so the UI can tell them apart, worded by `Display`
 //! where the error is shown.
 
+use crate::server::ConnectError;
 use filemar_i18n::{t, tf};
 use std::ffi::OsString;
 use std::fmt;
@@ -73,6 +74,10 @@ pub enum OpCause {
     /// A pipe, socket or device was left out.
     SpecialFile,
     NoTrashOnServer,
+    /// The item's server could not be connected.
+    Connect(ConnectError),
+    /// A server path where servers cannot be reached.
+    NotOnThisComputer,
     /// The item is still there after it was moved to the trash.
     StillExists,
     /// Copied, but the source could not be removed.
@@ -118,6 +123,12 @@ impl From<io::Error> for OpCause {
     }
 }
 
+impl From<ConnectError> for OpCause {
+    fn from(e: ConnectError) -> Self {
+        OpCause::Connect(e)
+    }
+}
+
 impl From<IoFailure> for OpCause {
     fn from(e: IoFailure) -> Self {
         OpCause::Io(e)
@@ -144,6 +155,8 @@ impl fmt::Display for OpCause {
             OpCause::FolderLinkSkipped => t("remote.folder_link_skipped"),
             OpCause::SpecialFile => t("ops.special_file_pipe_socket"),
             OpCause::NoTrashOnServer => t("remote.no_trash"),
+            OpCause::Connect(e) => return e.fmt(f),
+            OpCause::NotOnThisComputer => t("common.not_on_this_computer"),
             OpCause::StillExists => t("ops.still_exists_after_moving"),
             OpCause::SourceKept(e) => return f.write_str(&tf!("ops.copied_but_source_not", e)),
             OpCause::TempKept { error, temp } => return write!(f, "{error} ({})", temp.display()),

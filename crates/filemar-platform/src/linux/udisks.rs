@@ -166,5 +166,5 @@ pub(super) fn watch(changed: Box<dyn Fn() + Send>) {
 }
 
 fn not_found() -> io::Error {
-    io::Error::new(io::ErrorKind::NotFound, filemar_i18n::t("platform.device_not_found"))
+    crate::PlatformError::DeviceNotFound.into()
 }

@@ -1,5 +1,6 @@
 //! Why checking for, downloading or preparing an update failed.
 
+use super::download::DownloadError;
 use super::release::Version;
 use super::signature::SignatureError;
 use super::tar::TarError;
@@ -44,7 +45,7 @@ pub enum UpdateError {
     Unsigned(Option<Box<UpdateError>>),
     /// The program's folder cannot be written.
     NoWritePermission(PathBuf),
-    Download(io::Error),
+    Download(DownloadError),
     /// The previous check of this source has not returned yet.
     StillProbing,
     /// A source's error, with the source's name.
@@ -56,6 +57,15 @@ pub enum UpdateError {
 impl From<io::Error> for UpdateError {
     fn from(e: io::Error) -> Self {
         if Cancelled::is(&e) { UpdateError::Cancelled } else { UpdateError::Io(e) }
+    }
+}
+
+impl From<DownloadError> for UpdateError {
+    fn from(e: DownloadError) -> Self {
+        match e {
+            DownloadError::Cancelled => UpdateError::Cancelled,
+            e => UpdateError::Download(e),
+        }
     }
 }
 
@@ -108,7 +118,8 @@ impl fmt::Display for UpdateError {
 impl std::error::Error for UpdateError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            UpdateError::Io(e) | UpdateError::Download(e) => Some(e),
+            UpdateError::Io(e) => Some(e),
+            UpdateError::Download(e) => Some(e),
             UpdateError::Damaged(e) | UpdateError::ReleaseJson(e) => Some(e),
             UpdateError::Archive(e) => Some(e),
             UpdateError::Tar(e) => Some(e),

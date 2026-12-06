@@ -2,7 +2,7 @@
 
 use super::{
     LinuxPlatform, clipboard, connect, details, icons, locations, netwatch, shell_folders, thumbnails, trash_room,
-    udisks, unsupported,
+    udisks,
 };
 use crate::areas::{Clipboard, Icons, Items, Launcher, Network, Places, Platform, TrashBin};
 use crate::common::trash::SystemTrash;
@@ -155,7 +155,7 @@ impl Network for LinuxPlatform {
         _source: &crate::types::NetworkSource,
         _interaction: crate::types::Interaction,
     ) -> io::Result<()> {
-        Err(unsupported(filemar_i18n::tr_mark!("platform.system_reconnects_network")))
+        Err(crate::PlatformError::SystemReconnects.into())
     }
 
     fn watch_network(&self, changed: Box<dyn Fn() + Send>) {
@@ -171,7 +171,7 @@ impl Network for LinuxPlatform {
     fn ssh_agent(&self) -> io::Result<Box<dyn crate::types::Duplex>> {
         let socket = std::env::var_os("SSH_AUTH_SOCK")
             .filter(|s| !s.is_empty())
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, filemar_i18n::t("platform.no_ssh_agent")))?;
+            .ok_or_else(|| io::Error::from(crate::PlatformError::NoSshAgent))?;
         Ok(Box::new(std::os::unix::net::UnixStream::connect(socket)?))
     }
 

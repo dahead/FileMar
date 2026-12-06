@@ -4,7 +4,8 @@
 
 use super::fetch::{self, MAX_TEXT};
 use super::inner::InFlight;
-use filemar_core::update::{self, PackageKind, PublicKey, Release, UpdateError, UpdateLocation, UpdateSource, Version};
+use filemar_core::update::{self, DownloadError, PackageKind, PublicKey, Release, UpdateError, UpdateLocation};
+use filemar_core::update::{UpdateSource, Version};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -107,7 +108,7 @@ fn fetch(
             let release = match fetch::read_text(&update::codeberg_latest(), MAX_TEXT) {
                 Ok(text) => text,
                 // No release published yet (HTTP 404).
-                Err(UpdateError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+                Err(UpdateError::Download(DownloadError::NotFound)) => return Ok(None),
                 Err(e) => return Err(e),
             };
             let name = update::manifest_name(target);

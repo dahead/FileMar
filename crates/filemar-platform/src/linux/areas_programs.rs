@@ -2,7 +2,7 @@
 
 use super::{
     LinuxPlatform, accent, autostart, default_fm, desktop_entry, folder_programs, fonts, pty, shell, terminal, tray,
-    unsupported, update,
+    update,
 };
 use crate::areas::{Launcher, Shells, System};
 use crate::types::{AppInfo, AppsFor, LaunchRequest, ParentWindow, RunAs, Started, TrayCallback, TrayHandle, TraySpec};
@@ -35,7 +35,7 @@ impl Launcher for LinuxPlatform {
     fn open_with(&self, path: &LocalPath, app: Option<&AppInfo>, _parent: Option<ParentWindow>) -> io::Result<()> {
         match app {
             Some(app) => shell::open_with(path, app),
-            None => Err(unsupported(filemar_i18n::tr_mark!("platform.no_open_with_dialog"))),
+            None => Err(crate::PlatformError::NoOpenWithDialog.into()),
         }
     }
 
@@ -57,7 +57,7 @@ impl Launcher for LinuxPlatform {
 
     fn launch(&self, request: &LaunchRequest) -> io::Result<Started> {
         if request.run_as != RunAs::Normal {
-            return Err(unsupported(filemar_i18n::tr_mark!("common.not_supported_system")));
+            return Err(crate::common::unsupported());
         }
         shell::launch(&request.program, &request.args, request.dir.as_deref()).map(|()| Started::Running)
     }
@@ -101,7 +101,7 @@ impl System for LinuxPlatform {
         url: &filemar_core::update::HttpsUrl,
         out: &mut dyn io::Write,
         control: &filemar_fs::control::Control,
-    ) -> io::Result<()> {
+    ) -> Result<(), filemar_core::update::DownloadError> {
         update::download(url, out, control)
     }
 
@@ -115,7 +115,7 @@ impl System for LinuxPlatform {
     }
 
     fn hand_off_command_line(&self, _raw: &str) -> io::Result<()> {
-        Err(unsupported(filemar_i18n::tr_mark!("platform.no_file_manager_hand_off")))
+        Err(crate::PlatformError::NoFileManagerHandOff.into())
     }
 
     fn ui_language(&self) -> String {

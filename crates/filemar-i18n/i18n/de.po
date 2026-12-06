@@ -4362,6 +4362,11 @@ msgstr "Eine Verknüpfung auf einen Ordner wird nicht zu oder von einem Server k
 msgid "remote.host_key_changed"
 msgstr "Der Hostschlüssel des Servers hat sich seit der letzten Verbindung geändert (Zeile {} von {} passt nicht). Das kann ein Angriff sein: filemar verbindet nicht. Wurde der Server neu eingerichtet, diese Zeile entfernen."
 
+msgid "remote.keys_need_passphrase"
+msgid_plural "remote.keys_need_passphrase"
+msgstr[0] "Der Schlüssel {} ist mit einer Passphrase geschützt: fügen Sie ihn dem SSH-Agent hinzu (ssh-add)."
+msgstr[1] "Die Schlüssel {} sind mit einer Passphrase geschützt: fügen Sie sie dem SSH-Agent hinzu (ssh-add)."
+
 msgid "remote.needs_password"
 msgstr "Der Server verlangt ein Passwort"
 

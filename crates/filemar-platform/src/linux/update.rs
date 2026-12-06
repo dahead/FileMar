@@ -2,7 +2,7 @@
 //! proxy settings and certificate store, and keep a TLS stack with C code out of filemar.
 
 use crate::types::Installation;
-use filemar_core::update::{HttpsUrl, PackageKind};
+use filemar_core::update::{DownloadError, HttpsUrl, PackageKind};
 use filemar_fs::control::Control;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -21,7 +21,7 @@ pub(super) fn installation() -> Option<Installation> {
     (!managed).then_some(Installation { exe, kind: PackageKind::Tarball })
 }
 
-pub(super) fn download(url: &HttpsUrl, out: &mut dyn Write, control: &Control) -> io::Result<()> {
+pub(super) fn download(url: &HttpsUrl, out: &mut dyn Write, control: &Control) -> Result<(), DownloadError> {
     let url = url.as_str();
     let agent = format!("filemar/{}", filemar_core::VERSION);
     let curl = Command::new("curl")
@@ -42,21 +42,14 @@ pub(super) fn download(url: &HttpsUrl, out: &mut dyn Write, control: &Control) -
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|e| {
-                if e.kind() == io::ErrorKind::NotFound {
-                    io::Error::new(io::ErrorKind::NotFound, filemar_i18n::t("platform.no_curl_wget"))
-                } else {
-                    e
-                }
-            })?,
-        Err(e) => return Err(e),
+            .map_err(|e| if e.kind() == io::ErrorKind::NotFound { DownloadError::NoTool } else { e.into() })?,
+        Err(e) => return Err(e.into()),
     };
     copy_output(child, out, control)
 }
 
-fn copy_output(mut child: Child, out: &mut dyn Write, control: &Control) -> io::Result<()> {
-    let mut stdout =
-        child.stdout.take().ok_or_else(|| io::Error::other(filemar_i18n::t("platform.download_no_output")))?;
+fn copy_output(mut child: Child, out: &mut dyn Write, control: &Control) -> Result<(), DownloadError> {
+    let mut stdout = child.stdout.take().ok_or(DownloadError::NoOutput)?;
     // Read stderr on its own thread, so a chatty tool cannot block on a full pipe.
     let mut stderr = child.stderr.take();
     let errors = std::thread::spawn(move || {
@@ -70,34 +63,39 @@ fn copy_output(mut child: Child, out: &mut dyn Write, control: &Control) -> io::
     let copied = loop {
         if control.is_cancelled() {
             let _ = child.kill();
-            break Err(filemar_fs::control::Cancelled.into());
+            break Err(DownloadError::Cancelled);
         }
         match stdout.read(&mut buf) {
             Ok(0) => break Ok(()),
             Ok(n) => {
                 if let Err(e) = out.write_all(&buf[..n]) {
                     let _ = child.kill();
-                    break Err(e);
+                    break Err(e.into());
                 }
             }
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
-            Err(e) => break Err(e),
+            Err(e) => break Err(e.into()),
         }
     };
     let status = child.wait()?;
     let errors = errors.join().unwrap_or_default();
     copied?;
     if status.success() {
-        Ok(())
-    } else {
-        let text = errors.trim();
-        if text.is_empty() {
-            let code = status.code().map_or_else(|| status.to_string(), |code| code.to_string());
-            return Err(io::Error::other(filemar_i18n::tf!("platform.download_program_failed", code)));
-        }
-        // curl's "--fail" says "The requested URL returned error: 404"; 404 as NotFound: the update check reads it
-        // as "no release published yet".
-        let kind = if text.contains(" 404") { io::ErrorKind::NotFound } else { io::ErrorKind::Other };
-        Err(io::Error::new(kind, text.to_owned()))
+        return Ok(());
     }
+    let text = errors.trim();
+    Err(match http_status(text) {
+        Some(404) => DownloadError::NotFound,
+        Some(status) => DownloadError::Http(status),
+        None if text.is_empty() => DownloadError::ToolExited(status),
+        None => DownloadError::ToolSaid(text.to_owned()),
+    })
+}
+
+/// The HTTP error status a download program names in its message: curl's "returned error: 404" (with `--fail`),
+/// wget's "ERROR 404: Not Found".
+fn http_status(text: &str) -> Option<u16> {
+    let (_, rest) = text.split_once("returned error: ").or_else(|| text.split_once("ERROR "))?;
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().ok().filter(|status| (400..600).contains(status))
 }

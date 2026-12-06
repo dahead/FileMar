@@ -120,12 +120,14 @@ impl IDropTarget_Impl for Wrapper_Impl {
         };
         // The files must exist before the toolkit hands their paths to the app; the window stays responsive.
         let written = write_in_background(&drag.original, &drag.files.dir);
-        let failed = match written {
-            Ok(failed) => failed.iter().map(|(path, e)| format!("{} ({e})", path.display())).collect(),
-            Err(e) => vec![e.to_string()],
+        let unwritten = match written {
+            Ok(failed) if failed.is_empty() => None,
+            Ok(failed) => Some(crate::Unwritten::Files(failed)),
+            Err(e) => Some(crate::Unwritten::All(e)),
         };
-        if !failed.is_empty() {
-            crate::common::report(filemar_i18n::tf!("platform.dropped_files_cannot_written", failed.join(", ")));
+        if let Some(unwritten) = unwritten {
+            let how = crate::Offered::Dropped;
+            crate::common::report(crate::PlatformFailure::VirtualFilesNotWritten { how, unwritten });
         }
         // What was written still drops (one item the source cannot deliver does not cancel the others).
         let paths: Vec<_> = drag.files.paths.iter().filter(|p| p.symlink_metadata().is_ok()).cloned().collect();
@@ -165,7 +167,7 @@ fn write_in_background(original: &IDataObject, dir: &Path) -> io::Result<Vec<(Pa
             break; // `join` still waits for the end
         }
     }
-    worker.join().unwrap_or_else(|_| Err(io::Error::other(filemar_i18n::t("platform.dropped_files_write_crashed"))))
+    worker.join().unwrap_or_else(|_| Err(crate::PlatformError::DroppedFilesWriteCrashed.into()))
 }
 
 /// The source's data object plus `CF_HDROP` with the virtual files' future paths; everything else is the

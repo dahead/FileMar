@@ -4,6 +4,7 @@
 //! it is complete and the whole answer is read right after it; nothing reads and writes at the same time (which a
 //! synchronous Windows pipe could not do).
 
+use crate::error::RemoteError;
 use std::io::{self, Read, Write};
 use std::pin::Pin;
 use std::task::{Context, Poll};
@@ -50,7 +51,7 @@ impl AgentPipe {
         self.stream.read_exact(&mut len)?;
         let n = u32::from_be_bytes(len) as usize;
         if n > MAX_FRAME {
-            return Err(io::Error::other(filemar_i18n::t("remote.agent_answer_too_long")));
+            return Err(RemoteError::AgentAnswerTooLong.into());
         }
         self.answer.clear();
         self.answer.extend_from_slice(&len);

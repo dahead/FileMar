@@ -5,8 +5,8 @@ use super::totals::{Totals, totals};
 use crate::control::Control;
 use crate::path::{ItemPath, LocalPath, ServerPath};
 use crate::server::{RemoteHub, RemoteVfs};
+use crate::transfer::OpCause;
 use crate::vfs::{FolderReads, LocalFs};
-use std::io;
 use std::sync::Arc;
 
 /// A path of an operation on its file system.
@@ -35,7 +35,7 @@ impl Sides {
     }
 
     /// The file system of `path`, connected on first use.
-    pub(crate) fn resolve(&mut self, path: &ItemPath) -> io::Result<Side> {
+    pub(crate) fn resolve(&mut self, path: &ItemPath) -> Result<Side, OpCause> {
         let remote = match path {
             ItemPath::Local(path) => return Ok(Side::Local(path.clone())),
             ItemPath::Remote(remote) => remote,
@@ -43,8 +43,7 @@ impl Sides {
         if let Some(fs) = self.servers.iter().find(|fs| *fs.server() == remote.server) {
             return Ok(Side::Server(fs.clone(), remote.path.clone()));
         }
-        let not_here = || io::Error::new(io::ErrorKind::Unsupported, filemar_i18n::t("common.not_on_this_computer"));
-        let hub = self.hub.ok_or_else(not_here)?;
+        let hub = self.hub.ok_or(OpCause::NotOnThisComputer)?;
         let fs = Arc::new(RemoteVfs::new(hub.connect(&remote.server)?, &remote.server, self.reads));
         self.servers.push(fs.clone());
         Ok(Side::Server(fs, remote.path.clone()))

@@ -2,7 +2,7 @@
 //! libraries, and the Authenticode signature (checked offline: no revocation lookups, cached URLs only).
 
 use super::util::{wide, wide_path};
-use crate::types::{AccessEntry, FileDetails, Signature};
+use crate::types::{AccessEntry, AccessRights, Ace, FileDetails, Signature, VersionField};
 use std::path::Path;
 use windows::Win32::Foundation::{HLOCAL, HWND, LocalFree, TRUST_E_NOSIGNATURE, TRUST_E_PROVIDER_UNKNOWN};
 use windows::Win32::Security::Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT};
@@ -84,9 +84,9 @@ fn access_entries(dacl: *const ACL) -> Vec<AccessEntry> {
         }
         // SAFETY: every ACE starts with an ACE_HEADER.
         let header = unsafe { &*(ace as *const ACE_HEADER) };
-        let allow = match header.AceType {
-            0 => true,  // ACCESS_ALLOWED_ACE_TYPE
-            1 => false, // ACCESS_DENIED_ACE_TYPE
+        let ace_kind = match header.AceType {
+            0 => Ace::Allow, // ACCESS_ALLOWED_ACE_TYPE
+            1 => Ace::Deny,  // ACCESS_DENIED_ACE_TYPE
             _ => continue,
         };
         // SAFETY: allowed and denied ACEs share the ACCESS_ALLOWED_ACE layout; the SID starts at SidStart.
@@ -96,13 +96,13 @@ fn access_entries(dacl: *const ACL) -> Vec<AccessEntry> {
         };
         let Some(account) = account_name(sid) else { continue };
         let inherited = u32::from(header.AceFlags) & INHERITED_ACE.0 != 0;
-        entries.push(AccessEntry { account, rights: rights_name(mask), allow, inherited });
+        entries.push(AccessEntry { account, rights: rights_of(mask), ace: ace_kind, inherited });
     }
     entries
 }
 
-/// The usual names of the access masks shown by Explorer's security tab.
-fn rights_name(mask: u32) -> &'static str {
+/// The rights of an access mask, as Explorer's security tab groups them.
+fn rights_of(mask: u32) -> AccessRights {
     const FULL: u32 = 0x001F_01FF;
     const MODIFY: u32 = 0x0013_01BF;
     const READ_EXECUTE: u32 = 0x0012_00A9;
@@ -110,12 +110,12 @@ fn rights_name(mask: u32) -> &'static str {
     const WRITE: u32 = 0x0010_0116;
     const GENERIC_ALL: u32 = 0x1000_0000;
     match mask {
-        m if m & FULL == FULL || m & GENERIC_ALL != 0 => filemar_i18n::tr_mark!("platform.full_control"),
-        m if m & MODIFY == MODIFY => filemar_i18n::tr_mark!("platform.modify"),
-        m if m & READ_EXECUTE == READ_EXECUTE => filemar_i18n::tr_mark!("platform.read_execute"),
-        m if m & READ == READ => filemar_i18n::tr_mark!("common.read"),
-        m if m & WRITE == WRITE => filemar_i18n::tr_mark!("common.write"),
-        _ => filemar_i18n::tr_mark!("platform.special"),
+        m if m & FULL == FULL || m & GENERIC_ALL != 0 => AccessRights::FullControl,
+        m if m & MODIFY == MODIFY => AccessRights::Modify,
+        m if m & READ_EXECUTE == READ_EXECUTE => AccessRights::ReadExecute,
+        m if m & READ == READ => AccessRights::Read,
+        m if m & WRITE == WRITE => AccessRights::Write,
+        _ => AccessRights::Special,
     }
 }
 
@@ -152,7 +152,7 @@ fn account_name(sid: PSID) -> Option<String> {
 
 // ---- Version resource ----------------------------------------------------------------------------------------
 
-fn version(path: &Path) -> Vec<(&'static str, String)> {
+fn version(path: &Path) -> Vec<(VersionField, String)> {
     let name = wide_path(path);
     // SAFETY: plain call with a NUL-terminated name.
     let size = unsafe { GetFileVersionInfoSizeW(PCWSTR(name.as_ptr()), None) };
@@ -166,10 +166,10 @@ fn version(path: &Path) -> Vec<(&'static str, String)> {
     }
     let mut out = Vec::new();
     let strings = [
-        (filemar_i18n::tr_mark!("platform.file_description"), "FileDescription"),
-        (filemar_i18n::tr_mark!("platform.product"), "ProductName"),
-        (filemar_i18n::tr_mark!("platform.company"), "CompanyName"),
-        (filemar_i18n::tr_mark!("platform.copyright"), "LegalCopyright"),
+        (VersionField::FileDescription, "FileDescription"),
+        (VersionField::Product, "ProductName"),
+        (VersionField::Company, "CompanyName"),
+        (VersionField::Copyright, "LegalCopyright"),
     ];
     let translation = query(&data, "\\VarFileInfo\\Translation")
         .filter(|b| b.len() >= 4)
@@ -179,11 +179,8 @@ fn version(path: &Path) -> Vec<(&'static str, String)> {
         // SAFETY: the root block is a VS_FIXEDFILEINFO (length checked); read unaligned.
         let info = unsafe { std::ptr::read_unaligned(fixed.as_ptr() as *const VS_FIXEDFILEINFO) };
         let v = |ms: u32, ls: u32| format!("{}.{}.{}.{}", ms >> 16, ms & 0xFFFF, ls >> 16, ls & 0xFFFF);
-        out.push((filemar_i18n::tr_mark!("platform.file_version"), v(info.dwFileVersionMS, info.dwFileVersionLS)));
-        out.push((
-            filemar_i18n::tr_mark!("platform.product_version"),
-            v(info.dwProductVersionMS, info.dwProductVersionLS),
-        ));
+        out.push((VersionField::FileVersion, v(info.dwFileVersionMS, info.dwFileVersionLS)));
+        out.push((VersionField::ProductVersion, v(info.dwProductVersionMS, info.dwProductVersionLS)));
     }
     for (label, key) in strings {
         let block = format!("\\StringFileInfo\\{:04x}{:04x}\\{key}", translation.0, translation.1);

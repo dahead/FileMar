@@ -37,10 +37,10 @@ pub(super) fn start(
     ended: &DragEnded,
 ) -> io::Result<()> {
     if paths.is_empty() {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("platform.nothing_to_drag")));
+        return Err(crate::PlatformError::NothingToDrag.into());
     }
     if dragging.swap(true, Ordering::AcqRel) {
-        return Err(io::Error::new(io::ErrorKind::ResourceBusy, filemar_i18n::t("platform.drag_running")));
+        return Err(crate::PlatformError::DragRunning.into());
     }
     // SAFETY: no preconditions.
     let ui_thread = unsafe { GetCurrentThreadId() };
@@ -48,7 +48,7 @@ pub(super) fn start(
     let (flag, ended) = (dragging.clone(), ended.clone());
     let spawned = std::thread::Builder::new().name("drag-source".into()).spawn(move || {
         let effect = run(&paths, allowed, ui_thread).unwrap_or_else(|e| {
-            crate::common::report(filemar_i18n::tf!("common.files_cannot_dragged_other", e));
+            crate::common::report(crate::PlatformFailure::DragFailed(e));
             DropEffect::None
         });
         flag.store(false, Ordering::Release);

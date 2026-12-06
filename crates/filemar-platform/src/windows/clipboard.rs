@@ -132,12 +132,14 @@ fn virtual_files() -> io::Result<Option<ClipboardFiles>> {
     // learns which items failed and why, instead of a "not found" for each of them when they are copied.
     let paths: Vec<PathBuf> = found.paths.into_iter().filter(|p| p.symlink_metadata().is_ok()).collect();
     if !failed.is_empty() {
-        let list: Vec<String> = failed.iter().map(|(path, e)| format!("{} ({e})", path.display())).collect();
-        let list = list.join(", ");
+        let unwritten = crate::Unwritten::Files(failed);
         if paths.is_empty() {
-            return Err(io::Error::other(list));
+            return Err(io::Error::other(unwritten));
         }
-        crate::common::report(filemar_i18n::tf!("platform.pasted_files_cannot_written", list));
+        crate::common::report(crate::PlatformFailure::VirtualFilesNotWritten {
+            how: crate::Offered::Pasted,
+            unwritten,
+        });
     }
     Ok(Some(ClipboardFiles { paths, cut: false }))
 }

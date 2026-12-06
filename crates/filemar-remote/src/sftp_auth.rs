@@ -2,10 +2,11 @@
 //! (also through keyboard-interactive, which servers using PAM ask passwords with).
 
 use crate::agent::{AgentPipe, AgentSocket};
-use crate::common::{Env, other, timed_out};
-use crate::login::{Problem, Secret};
-use filemar_fs::server::Server;
-use filemar_fs::server::{self, HostConfig};
+use crate::common::Env;
+use crate::error::RemoteError;
+use crate::login::Secret;
+use filemar_fs::server::{self, HostConfig, Server};
+use filemar_fs::server::{ConnectError, ConnectProblem, HostKeyFingerprint, PasswordAttempt};
 use russh::client::{self, AuthResult, Handle, KeyboardInteractiveAuthResponse};
 use russh::keys::agent::client::AgentClient;
 use russh::keys::{HashAlg, PrivateKeyWithHashAlg, PublicKey, PublicKeyOrCertificate, known_hosts};
@@ -21,8 +22,8 @@ pub(crate) struct Client {
     host: String,
     port: u16,
     known_hosts: PathBuf,
-    accept: Option<String>,
-    problem: Arc<Mutex<Option<Problem>>>,
+    accept: Option<HostKeyFingerprint>,
+    problem: Arc<Mutex<Option<ConnectProblem>>>,
 }
 
 impl client::Handler for Client {
@@ -30,21 +31,21 @@ impl client::Handler for Client {
 
     async fn check_server_key(&mut self, key: &PublicKeyOrCertificate) -> Result<bool, Self::Error> {
         let PublicKeyOrCertificate::PublicKey { key, .. } = key else { return Ok(false) };
-        let fingerprint = key.fingerprint(HashAlg::Sha256).to_string();
+        let Some(sha256) = key.fingerprint(HashAlg::Sha256).sha256() else { return Ok(false) };
+        let fingerprint = HostKeyFingerprint::new(key.algorithm().to_string(), sha256);
         let problem = match known_hosts::check_known_hosts_path(&self.host, self.port, key, &self.known_hosts) {
             Ok(true) => return Ok(true),
-            Ok(false) if self.accept.as_deref() == Some(fingerprint.as_str()) => {
+            Ok(false) if self.accept.as_ref() == Some(&fingerprint) => {
                 if let Some(folder) = self.known_hosts.parent() {
                     let _ = std::fs::create_dir_all(folder);
                 }
                 let _ = known_hosts::learn_known_hosts_path(&self.host, self.port, key, &self.known_hosts);
                 return Ok(true);
             }
-            Ok(false) => Problem::UnknownHostKey { algorithm: key.algorithm().to_string(), fingerprint },
             Err(russh::keys::Error::KeyChanged { line }) => {
-                Problem::ChangedHostKey { fingerprint, file: self.known_hosts.clone(), line }
+                ConnectProblem::ChangedHostKey { key: fingerprint, file: self.known_hosts.clone(), line }
             }
-            Err(_) => Problem::UnknownHostKey { algorithm: key.algorithm().to_string(), fingerprint },
+            Ok(false) | Err(_) => ConnectProblem::UnknownHostKey(fingerprint),
         };
         *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = Some(problem);
         Ok(false)
@@ -82,14 +83,14 @@ pub(crate) async fn connect(
     env: &Env,
     agent: Option<&dyn AgentSocket>,
     password: Option<&Secret>,
-    accept: Option<&str>,
-) -> io::Result<Handle<Client>> {
+    accept: Option<&HostKeyFingerprint>,
+) -> Result<Handle<Client>, ConnectError> {
     let problem = Arc::new(Mutex::new(None));
     let handler = Client {
         host: target.host.clone(),
         port: target.port,
         known_hosts: env.ssh_dir().join("known_hosts"),
-        accept: accept.map(str::to_owned),
+        accept: accept.cloned(),
         problem: problem.clone(),
     };
     let config = Arc::new(client::Config {
@@ -99,26 +100,16 @@ pub(crate) async fn connect(
         ..Default::default()
     });
     let connecting = client::connect(config, (target.host.as_str(), target.port), handler);
-    let connected = tokio::time::timeout(CONNECT_TIMEOUT, connecting).await.map_err(|_| timed_out())?;
+    let connected = tokio::time::timeout(CONNECT_TIMEOUT, connecting).await.map_err(|_| RemoteError::TimedOut)?;
     let mut handle = match connected {
         Ok(handle) => handle,
         Err(e) => {
             let found = problem.lock().unwrap_or_else(|e| e.into_inner()).take();
-            return Err(found.map_or_else(|| ssh_error(e), Problem::into_error));
+            return Err(found.map_or_else(|| RemoteError::ssh(e).into(), ConnectError::NeedsUser));
         }
     };
-    if login(&mut handle, target, env, agent, password).await? {
-        Ok(handle)
-    } else {
-        Err(Problem::NeedsPassword { wrong: password.is_some() }.into_error())
-    }
-}
-
-fn ssh_error(e: russh::Error) -> io::Error {
-    match e {
-        russh::Error::IO(e) => e,
-        e => other(e),
-    }
+    login(&mut handle, target, env, agent, password).await?;
+    Ok(handle)
 }
 
 fn success(result: AuthResult) -> bool {
@@ -131,28 +122,40 @@ async fn login(
     env: &Env,
     agent: Option<&dyn AgentSocket>,
     password: Option<&Secret>,
-) -> io::Result<bool> {
+) -> Result<(), ConnectError> {
     let user = target.user.as_str();
     let rsa_hash = handle.best_supported_rsa_hash().await.ok().flatten().flatten();
     let files = key_files(target, env);
     if let Some(agent) = agent
         && agent_login(handle, agent, user, &files, target.config.identities_only, rsa_hash).await
     {
-        return Ok(true);
+        return Ok(());
     }
+    // Keys with a passphrase are left to the agent, and named if the login fails; other keys that do not load are
+    // passed over silently.
+    let mut locked_keys = Vec::new();
     for file in &files {
-        // Keys with a passphrase are left to the agent.
-        let Ok(key) = russh::keys::load_secret_key(file, None) else { continue };
+        let key = match russh::keys::load_secret_key(file, None) {
+            Ok(key) => key,
+            Err(russh::keys::Error::KeyIsEncrypted) => {
+                locked_keys.push(file.clone());
+                continue;
+            }
+            Err(_) => continue,
+        };
         let key = PrivateKeyWithHashAlg::new(Arc::new(key), rsa_hash);
         if handle.authenticate_publickey(user, key).await.is_ok_and(success) {
-            return Ok(true);
+            return Ok(());
         }
     }
-    let Some(password) = password.map(Secret::expose) else { return Ok(false) };
-    if handle.authenticate_password(user, password).await.is_ok_and(success) {
-        return Ok(true);
+    let refused = |attempt| Err(ConnectProblem::NeedsPassword { attempt, locked_keys }.into());
+    let Some(password) = password.map(Secret::expose) else { return refused(PasswordAttempt::NoneGiven) };
+    if handle.authenticate_password(user, password).await.is_ok_and(success)
+        || keyboard_interactive(handle, user, password).await?
+    {
+        return Ok(());
     }
-    keyboard_interactive(handle, user, password).await
+    refused(PasswordAttempt::Refused)
 }
 
 /// The key files to try: those `~/.ssh/config` names, else the usual ones.
@@ -195,7 +198,7 @@ async fn agent_login(
 
 /// Answers every prompt that hides its answer with the password, the others with nothing.
 async fn keyboard_interactive(handle: &mut Handle<Client>, user: &str, password: &str) -> io::Result<bool> {
-    let mut reply = handle.authenticate_keyboard_interactive_start(user, None).await.map_err(other)?;
+    let mut reply = handle.authenticate_keyboard_interactive_start(user, None).await.map_err(RemoteError::ssh)?;
     for _ in 0..4 {
         match reply {
             KeyboardInteractiveAuthResponse::Success => return Ok(true),
@@ -203,7 +206,7 @@ async fn keyboard_interactive(handle: &mut Handle<Client>, user: &str, password:
             KeyboardInteractiveAuthResponse::InfoRequest { prompts, .. } => {
                 let answers =
                     prompts.iter().map(|p| if p.echo { String::new() } else { password.to_owned() }).collect();
-                reply = handle.authenticate_keyboard_interactive_respond(answers).await.map_err(other)?;
+                reply = handle.authenticate_keyboard_interactive_respond(answers).await.map_err(RemoteError::ssh)?;
             }
         }
     }

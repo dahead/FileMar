@@ -7,9 +7,8 @@ use crate::agent::AgentSocket;
 use crate::common::Env;
 use crate::login::{Login, Secret};
 use crate::{ftp, sftp};
-use filemar_fs::server::{Protocol, RemoteFs, RemoteHub, Server, ServerPath};
+use filemar_fs::server::{ConnectError, Protocol, RemoteFs, RemoteHub, Server, ServerPath};
 use std::collections::HashMap;
-use std::io;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -140,13 +139,13 @@ impl Hub {
 
     /// Connects `server` with what the user gave (a new connection, also when one exists). A password that worked
     /// is kept in memory for this session.
-    pub fn login(&self, server: &Server, login: &Login) -> io::Result<Arc<dyn RemoteFs>> {
+    pub fn login(&self, server: &Server, login: &Login) -> Result<Arc<dyn RemoteFs>, ConnectError> {
         let lock = self.state().connecting.entry(server.clone()).or_default().clone();
         let _connecting = lock.lock().unwrap_or_else(|e| e.into_inner());
         self.open(server, login)
     }
 
-    fn open(&self, server: &Server, login: &Login) -> io::Result<Arc<dyn RemoteFs>> {
+    fn open(&self, server: &Server, login: &Login) -> Result<Arc<dyn RemoteFs>, ConnectError> {
         let password = login.password.clone().or_else(|| self.state().passwords.get(server).cloned());
         let ftp = |security| ftp::FtpFs::connect(server, security, password.as_ref()).map(|c| Conn::Ftp(Arc::new(c)));
         let conn = match server.scheme {
@@ -155,7 +154,7 @@ impl Hub {
                 &self.env,
                 self.agent.as_deref(),
                 password.as_ref(),
-                login.accept_host_key.as_deref(),
+                login.accept_host_key.as_ref(),
             )?)),
             Protocol::Ftp => ftp(ftp::Security::Plain)?,
             Protocol::Ftps => ftp(ftp::Security::ExplicitTls)?,
@@ -217,7 +216,7 @@ impl Hub {
 }
 
 impl RemoteHub for Hub {
-    fn connect(&self, server: &Server) -> io::Result<Arc<dyn RemoteFs>> {
+    fn connect(&self, server: &Server) -> Result<Arc<dyn RemoteFs>, ConnectError> {
         {
             let mut state = self.state();
             if let Some(entry) = state.conns.get_mut(server).filter(|e| e.conn.alive()) {

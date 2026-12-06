@@ -2,20 +2,19 @@
 //! thread on the SSH runtime. Reads are pipelined by `russh-sftp`.
 
 use crate::agent::AgentSocket;
-use crate::common::{Env, other, timed_out};
+use crate::common::Env;
+use crate::error::RemoteError;
 use crate::login::Secret;
 use crate::runtime;
 use crate::sftp_auth::{self, Client, Target};
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::{Attrs, ItemKind, ItemMeta};
 use filemar_fs::path::FileName;
-use filemar_fs::server::{RemoteFs, RemoteMeta, RemoteWriter, Server, ServerPath};
+use filemar_fs::server::{ConnectError, HostKeyFingerprint, RemoteFs, RemoteMeta, RemoteWriter, Server, ServerPath};
 use filemar_fs::time::Timestamp;
 use russh::client::Handle;
 use russh_sftp::client::SftpSession;
-use russh_sftp::client::error::Error as SftpError;
 use russh_sftp::client::fs::{File, Metadata};
-use russh_sftp::protocol::StatusCode;
 use std::io::{self, Read, Write};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
@@ -32,14 +31,14 @@ pub(crate) fn connect(
     env: &Env,
     agent: Option<&dyn AgentSocket>,
     password: Option<&Secret>,
-    accept: Option<&str>,
-) -> io::Result<SftpFs> {
+    accept: Option<&HostKeyFingerprint>,
+) -> Result<SftpFs, ConnectError> {
     let target = Target::of(server, env);
     runtime::block_on(async {
         let handle = sftp_auth::connect(&target, env, agent, password, accept).await?;
-        let channel = handle.channel_open_session().await.map_err(other)?;
-        channel.request_subsystem(true, "sftp").await.map_err(other)?;
-        let session = SftpSession::new(channel.into_stream()).await.map_err(sftp_error)?;
+        let channel = handle.channel_open_session().await.map_err(RemoteError::ssh)?;
+        channel.request_subsystem(true, "sftp").await.map_err(RemoteError::ssh)?;
+        let session = SftpSession::new(channel.into_stream()).await.map_err(RemoteError::sftp)?;
         let home =
             session.canonicalize(".").await.map_or_else(|_| ServerPath::root(), |at| ServerPath::normalized(&at));
         Ok(SftpFs { session, handle: Some(handle), home })
@@ -63,24 +62,6 @@ impl Drop for SftpFs {
     }
 }
 
-fn sftp_error(e: SftpError) -> io::Error {
-    match e {
-        SftpError::Status(status) => {
-            let kind = match status.status_code {
-                StatusCode::NoSuchFile => io::ErrorKind::NotFound,
-                StatusCode::PermissionDenied => io::ErrorKind::PermissionDenied,
-                StatusCode::OpUnsupported => io::ErrorKind::Unsupported,
-                _ => io::ErrorKind::Other,
-            };
-            let text =
-                if status.error_message.is_empty() { status.status_code.to_string() } else { status.error_message };
-            io::Error::new(kind, text)
-        }
-        SftpError::Timeout => timed_out(),
-        e => other(e),
-    }
-}
-
 fn item_meta(name: &str, m: &Metadata) -> ItemMeta {
     let target = if m.is_dir() { ItemKind::Folder } else { ItemKind::File };
     ItemMeta {
@@ -99,7 +80,7 @@ impl RemoteFs for SftpFs {
     }
 
     fn list(&self, dir: &ServerPath, visit: &mut dyn FnMut(&FileName, ItemMeta), control: &Control) -> io::Result<()> {
-        let entries = runtime::block_on(self.session.read_dir(dir.as_str())).map_err(sftp_error)?;
+        let entries = runtime::block_on(self.session.read_dir(dir.as_str())).map_err(RemoteError::sftp)?;
         for entry in entries {
             if control.is_cancelled() {
                 return Err(Cancelled.into());
@@ -122,7 +103,7 @@ impl RemoteFs for SftpFs {
     fn stat(&self, path: &ServerPath) -> io::Result<RemoteMeta> {
         // A link stays a link, as in `list`: a link to a folder is never walked into (deleting it must not empty its
         // target). A broken link describes itself.
-        let link = runtime::block_on(self.session.symlink_metadata(path.as_str())).map_err(sftp_error)?;
+        let link = runtime::block_on(self.session.symlink_metadata(path.as_str())).map_err(RemoteError::sftp)?;
         let is_link = link.is_symlink();
         let m = if is_link { runtime::block_on(self.session.metadata(path.as_str())).unwrap_or(link) } else { link };
         let mut meta = item_meta(path.name().unwrap_or_default(), &m);
@@ -138,41 +119,41 @@ impl RemoteFs for SftpFs {
     }
 
     fn open_read(&self, path: &ServerPath) -> io::Result<Box<dyn Read + Send>> {
-        let file = runtime::block_on(self.session.open(path.as_str())).map_err(sftp_error)?;
+        let file = runtime::block_on(self.session.open(path.as_str())).map_err(RemoteError::sftp)?;
         Ok(Box::new(Reader(file)))
     }
 
     fn create(&self, path: &ServerPath) -> io::Result<Box<dyn RemoteWriter>> {
-        let file = runtime::block_on(self.session.create(path.as_str())).map_err(sftp_error)?;
+        let file = runtime::block_on(self.session.create(path.as_str())).map_err(RemoteError::sftp)?;
         Ok(Box::new(Writer(Some(file))))
     }
 
     fn make_dir(&self, path: &ServerPath) -> io::Result<()> {
-        runtime::block_on(self.session.create_dir(path.as_str())).map_err(sftp_error)
+        runtime::block_on(self.session.create_dir(path.as_str())).map_err(RemoteError::sftp)
     }
 
     fn rename(&self, from: &ServerPath, to: &ServerPath) -> io::Result<()> {
-        runtime::block_on(self.session.rename(from.as_str(), to.as_str())).map_err(sftp_error)
+        runtime::block_on(self.session.rename(from.as_str(), to.as_str())).map_err(RemoteError::sftp)
     }
 
     fn remove_file(&self, path: &ServerPath) -> io::Result<()> {
-        runtime::block_on(self.session.remove_file(path.as_str())).map_err(sftp_error)
+        runtime::block_on(self.session.remove_file(path.as_str())).map_err(RemoteError::sftp)
     }
 
     fn remove_dir(&self, path: &ServerPath) -> io::Result<()> {
-        runtime::block_on(self.session.remove_dir(path.as_str())).map_err(sftp_error)
+        runtime::block_on(self.session.remove_dir(path.as_str())).map_err(RemoteError::sftp)
     }
 
     fn set_modified(&self, path: &ServerPath, time: Timestamp) -> io::Result<()> {
         // SFTP version 3 carries unsigned 32-bit seconds: 1970 to 2106.
         let t = u32::try_from(time.unix()).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
         let attrs = Metadata { atime: Some(t), mtime: Some(t), ..Metadata::empty() };
-        runtime::block_on(self.session.set_metadata(path.as_str(), attrs)).map_err(sftp_error)
+        runtime::block_on(self.session.set_metadata(path.as_str(), attrs)).map_err(RemoteError::sftp)
     }
 
     fn set_mode(&self, path: &ServerPath, mode: u32) -> io::Result<()> {
         let attrs = Metadata { permissions: Some(mode), ..Metadata::empty() };
-        runtime::block_on(self.session.set_metadata(path.as_str(), attrs)).map_err(sftp_error)
+        runtime::block_on(self.session.set_metadata(path.as_str(), attrs)).map_err(RemoteError::sftp)
     }
 }
 

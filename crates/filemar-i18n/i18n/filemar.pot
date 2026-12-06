@@ -4362,6 +4362,11 @@ msgstr ""
 msgid "remote.host_key_changed"
 msgstr ""
 
+msgid "remote.keys_need_passphrase"
+msgid_plural "remote.keys_need_passphrase"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "remote.needs_password"
 msgstr ""
 

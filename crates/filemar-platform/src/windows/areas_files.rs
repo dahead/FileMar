@@ -78,7 +78,7 @@ impl Items for WindowsPlatform {
     }
 
     fn set_permissions(&self, _path: &LocalPath, _mode: u32) -> io::Result<()> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, filemar_i18n::t("platform.no_unix_permissions")))
+        Err(crate::PlatformError::NoUnixPermissions.into())
     }
 
     fn create_link(&self, target: &Path, link: &LocalPath) -> io::Result<()> {
