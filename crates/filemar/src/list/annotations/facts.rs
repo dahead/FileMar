@@ -4,8 +4,8 @@
 
 use crate::list::receive::Async;
 use filemar_fs::control::Control;
-use filemar_fs::listing::{Ext, ItemIx, ItemMeta, Listing};
-use filemar_fs::usage::{self, MediaInfo};
+use filemar_fs::listing::{ItemIx, ItemMeta, Listing};
+use filemar_fs::usage::{self, MediaFormat, MediaInfo};
 use filemar_view::core::{Content, IndexStamp};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
@@ -14,7 +14,7 @@ use std::sync::mpsc::{Sender, channel};
 
 /// A batch for the media worker: what its item indices mean and (item, path, extension). A refresh that
 /// renumbers the items changes the stamp, so facts read for the old numbers are dropped.
-type MediaJob = (IndexStamp, Vec<(ItemIx, PathBuf, Ext)>);
+type MediaJob = (IndexStamp, Vec<(ItemIx, PathBuf, MediaFormat)>);
 
 /// Calculated folder sizes and media facts of one list's items.
 #[derive(Default)]
@@ -136,7 +136,7 @@ fn start_media_worker(send: impl Fn(Async) + Send + 'static) -> Option<Sender<Me
     let (tx, rx) = channel::<MediaJob>();
     filemar_ui_base::worker::service("media-info", move || {
         for (key, items) in rx {
-            let read = items.into_iter().map(|(item, path, ext)| (item, usage::read_media(&path, &ext))).collect();
+            let read = items.into_iter().map(|(item, path, format)| (item, usage::read_media(&path, format))).collect();
             send(Async::Annotations(super::AnnotationMsg::Media(key, read)));
         }
     })

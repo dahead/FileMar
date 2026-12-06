@@ -2,6 +2,7 @@
 //! an aligned table, and a hex dump of the beginning of other binary files.
 
 use super::loaded::{Loaded, NoPreview, Syntax, build};
+use filemar_fs::archive::FolderFormat;
 use filemar_fs::listing::Attr;
 use filemar_fs::path::LocalPath;
 use filemar_ui_base::format;
@@ -64,21 +65,30 @@ pub(super) fn folder(path: &LocalPath) -> Loaded {
 
 /// The paths inside a ZIP file with their sizes.
 pub(super) fn zip(path: &Path) -> Loaded {
-    let index = match filemar_fs::archive::ArchiveIndex::open(path, filemar_fs::control::Control::never()) {
-        Ok(index) => index,
-        Err(e) => return Loaded::Nothing(NoPreview::ZipUnreadable(e)),
-    };
+    let index =
+        match filemar_fs::archive::ArchiveIndex::open(path, FolderFormat::Zip, filemar_fs::control::Control::never()) {
+            Ok(index) => index,
+            Err(e) => return Loaded::Nothing(NoPreview::ZipUnreadable(e)),
+        };
     let mut entries: Vec<_> = index.entries.iter().collect();
     entries.sort_by(|a, b| a.path.cmp(&b.path));
-    let (files, bytes) = entries.iter().filter(|e| !e.is_dir).fold((0u64, 0u64), |(n, b), e| (n + 1, b + e.size));
+    let (files, bytes) =
+        entries.iter().filter_map(|e| e.file_size()).fold((0u64, 0u64), |(n, b), size| (n + 1, b + size));
     let mut out = String::new();
     let mut size = String::new();
     for e in entries.iter().take(MAX_ENTRIES) {
-        if e.is_dir {
-            let _ = writeln!(out, "{}/", e.path);
-        } else {
-            format::size_human(e.size, &mut size);
-            let _ = writeln!(out, "{}  ·  {size}", e.path);
+        match e.file_size() {
+            None if e.is_folder() => {
+                let _ = writeln!(out, "{}/", e.path);
+            }
+            // A link has no content of its own.
+            None => {
+                let _ = writeln!(out, "{}", e.path);
+            }
+            Some(bytes) => {
+                format::size_human(bytes, &mut size);
+                let _ = writeln!(out, "{}  ·  {size}", e.path);
+            }
         }
     }
     format::size_human(bytes, &mut size);

@@ -7,7 +7,7 @@
 
 use super::remote_url::names_server;
 use super::value::ArchiveLocation;
-use super::{ArchiveFormat, ArchivePath, LocalPath, Place, PlaceRules, RemotePath, Rules, ServerName};
+use super::{ArchivePath, FolderFormat, LocalPath, Place, PlaceRules, RemotePath, Rules, ServerName};
 use crate::tags::{TagName, TagNameError};
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
@@ -173,8 +173,8 @@ pub(super) fn archive_of(path: &Path, rules: &dyn PlaceRules) -> Option<ArchiveL
 }
 
 /// The browsable archive format a path component's name has.
-fn format(c: Component) -> Option<ArchiveFormat> {
-    c.as_os_str().to_str().and_then(ArchiveFormat::browsable)
+fn format(c: Component) -> Option<FolderFormat> {
+    c.as_os_str().to_str().and_then(FolderFormat::from_name)
 }
 
 /// Whether a part of `path` is named like an archive that opens as a folder.

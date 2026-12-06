@@ -3,30 +3,36 @@
 //! trash.
 
 use super::cache::open_cached;
+use super::entry::ArchiveEntry;
 use super::extract::{extract_here, extract_with};
 use super::write::{Existing, ExtractResult};
 use crate::control::Control;
-use crate::path::ArchiveFormat;
+use crate::path::{ArchiveFile, ArchiveFormat};
 use crate::transfer::{OpCause, OpError, OpOutcome, Phase, Progress};
 use crate::vfs::Files;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// The bytes extracting all of `archive` writes.
-pub(crate) fn extracted_size(archive: &Path, control: &Control) -> io::Result<u64> {
-    let name = archive.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
-    if ArchiveFormat::from_name(&name) == Some(ArchiveFormat::SevenZ) {
-        let reader = sevenz_rust2::ArchiveReader::new(std::fs::File::open(archive)?, sevenz_rust2::Password::empty())
-            .map_err(io::Error::other)?;
-        return Ok(reader.archive().files.iter().filter(|f| !f.is_directory()).map(|f| f.size()).sum());
+pub(crate) fn extracted_size(archive: &ArchiveFile, control: &Control) -> io::Result<u64> {
+    let path = archive.path.as_path();
+    match archive.format {
+        ArchiveFormat::SevenZ => {
+            let file = std::fs::File::open(path)?;
+            let reader =
+                sevenz_rust2::ArchiveReader::new(file, sevenz_rust2::Password::empty()).map_err(io::Error::other)?;
+            Ok(reader.archive().files.iter().filter(|f| !f.is_directory()).map(|f| f.size()).sum())
+        }
+        ArchiveFormat::Folder(format) => {
+            let index = open_cached(path, format, control)?;
+            Ok(index.entries.iter().filter_map(ArchiveEntry::file_size).sum())
+        }
     }
-    let index = open_cached(archive, control)?;
-    Ok(index.entries.iter().filter(|e| !e.is_dir).map(|e| e.size).sum())
 }
 
 /// Extracts every archive into `target`, or (`None`) each into a new folder next to it named after it.
 pub fn extract_job(
-    archives: &[PathBuf],
+    archives: &[ArchiveFile],
     target: Option<&Path>,
     control: &Control,
     progress: &Progress,
@@ -37,7 +43,7 @@ pub fn extract_job(
         if control.is_cancelled() {
             break;
         }
-        progress.set_current(archive);
+        progress.set_current(archive.path.as_path());
         total += extracted_size(archive, control).unwrap_or(0);
     }
     progress.set_totals(total, 0);
@@ -47,7 +53,7 @@ pub fn extract_job(
         if control.checkpoint().is_err() {
             break;
         }
-        progress.set_current(archive);
+        progress.set_current(archive.path.as_path());
         let result = match target {
             Some(target) => extract_with(archive, &[], target, Existing::Keep, control, progress, files),
             None => extract_here(archive, control, progress, files).map(|(_, result)| result),
@@ -55,13 +61,13 @@ pub fn extract_job(
         match result {
             Ok(result) => {
                 let cancelled = result.cancelled;
-                add(&mut outcome, archive, result);
+                add(&mut outcome, archive.path.as_path(), result);
                 if cancelled {
                     break;
                 }
             }
             Err(_) if control.is_cancelled() => break,
-            Err(e) => outcome.errors.push(OpError::at(archive, e)),
+            Err(e) => outcome.errors.push(OpError::at(archive.path.as_path(), e)),
         }
     }
     outcome

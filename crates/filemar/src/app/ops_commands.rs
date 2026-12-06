@@ -13,7 +13,7 @@ use crate::commands::Cmd;
 use crate::ops::{self, JobSpec, clip::CutMark};
 use filemar_core::folder_colors::PaletteColor;
 use filemar_core::undo::HistoryStep;
-use filemar_fs::archive::{self, ArchiveFormat};
+use filemar_fs::archive::{self, FolderFormat};
 use filemar_fs::path::ItemLocation;
 use filemar_fs::path::Place;
 use filemar_fs::transfer::{ConflictPolicy, OpKind, TransferMode};
@@ -94,12 +94,12 @@ fn compress_selected(read: WinRead<'_>, cx: &mut Context<Root>) {
         return;
     }
     let work = move || {
-        let target = archive::archive_name(&dir, &sources, ArchiveFormat::Zip);
+        let target = archive::archive_name(&dir, &sources, FolderFormat::Zip);
         (sources, target)
     };
     filemar_ui_base::worker::run(cx, "archive name", work, |root, result, cx| {
         let Some((sources, target)) = result else { return };
-        let spec = JobSpec::Compress { sources, target, format: ArchiveFormat::Zip, level: None };
+        let spec = JobSpec::Compress { sources, target, format: FolderFormat::Zip, level: None };
         ops::start_job(spec, ConflictPolicy::Ask, &root.id, cx);
     });
 }

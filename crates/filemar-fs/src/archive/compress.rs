@@ -11,7 +11,7 @@ use super::source::{Shortfall, Source};
 use super::walk::{Item, Skipped, Walk};
 use crate::control::Control;
 use crate::path::NameShape;
-use crate::path::{ArchiveFormat, LocalPath};
+use crate::path::{FolderFormat, LocalPath};
 use crate::time::Timestamp;
 use crate::transfer::totals;
 use crate::transfer::{OpError, OpOutcome, Phase, Progress};
@@ -27,7 +27,7 @@ pub(crate) const DEFAULT_LEVEL: u32 = 6;
 
 /// Name for a new archive of `format` in `dir`: `folder.zip` for one folder, `stem.zip` for one file, otherwise
 /// `<current folder>.zip`; "Archive.zip" as fallback; then "name (2).zip", "name (2).tar.gz", ...
-pub fn archive_name(dir: &Path, sources: &[PathBuf], format: ArchiveFormat) -> PathBuf {
+pub fn archive_name(dir: &Path, sources: &[PathBuf], format: FolderFormat) -> PathBuf {
     let base = match sources {
         [one] => {
             let name = one.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -49,20 +49,16 @@ pub fn archive_name(dir: &Path, sources: &[PathBuf], format: ArchiveFormat) -> P
 const TAR_ITEM_OVERHEAD: u64 = 1024;
 
 /// Writes `sources` into the new archive `target` (`level` 0–9, `None`: [`DEFAULT_LEVEL`]), reporting bytes read to
-/// `progress`. Returns what had to be left out. A partial archive is deleted on error or cancellation. 7z cannot
-/// be written.
+/// `progress`. Returns what had to be left out. A partial archive is deleted on error or cancellation.
 pub(crate) fn compress(
     sources: &[PathBuf],
     target: &Path,
-    format: ArchiveFormat,
+    format: FolderFormat,
     level: Option<u32>,
     control: &Control,
     progress: &Progress,
     files: &dyn Files,
 ) -> io::Result<Skipped> {
-    if format == ArchiveFormat::SevenZ {
-        return Err(io::Error::new(io::ErrorKind::Unsupported, filemar_i18n::t("archive.7z_archives_cannot_created")));
-    }
     let (bytes, items) =
         // An archive is only made of items of a local folder.
         sources.iter().map(|s| totals(&LocalPath::from_system(s.clone()), control).0).fold((0, 0), |a, t| (a.0 + t.bytes, a.1 + t.items));
@@ -73,8 +69,10 @@ pub(crate) fn compress(
     let meter = Meter { control, progress, files };
     let walk = Walk::new(sources, target, meter);
     let result = match format {
-        ArchiveFormat::Zip => write_zip(&walk, file, level),
-        _ => super::write_tar::write(format, &walk, file, level, bytes + items * TAR_ITEM_OVERHEAD),
+        FolderFormat::Zip => write_zip(&walk, file, level),
+        FolderFormat::Tar(compression) => {
+            super::write_tar::write(compression, &walk, file, level, bytes + items * TAR_ITEM_OVERHEAD)
+        }
     };
     if let Err(e) = result {
         let _ = fs::remove_file(target);
@@ -87,7 +85,7 @@ pub(crate) fn compress(
 pub fn compress_job(
     sources: &[PathBuf],
     target: &Path,
-    format: ArchiveFormat,
+    format: FolderFormat,
     level: Option<u32>,
     control: &Control,
     progress: &Progress,

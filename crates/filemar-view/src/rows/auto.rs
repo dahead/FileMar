@@ -119,7 +119,7 @@ impl RowsCx<'_, '_> {
                 Column::Attributes => measure("RHSAL"),
                 Column::Dimensions => measure("8888 × 8888"),
                 Column::Duration => {
-                    filemar_fs::usage::format_duration(35_999.0, &mut text);
+                    filemar_fs::usage::format_duration(std::time::Duration::from_secs(35_999), &mut text);
                     measure(&text)
                 }
                 _ => STATUS_WIDTH - 2.0 * m::CELL_PAD,

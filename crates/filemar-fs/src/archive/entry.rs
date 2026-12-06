@@ -12,17 +12,44 @@ pub enum Link {
     Hard(ArchivePath),
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// Where a file's data is stored in its archive: its position in ZIP's central directory or in a tar's stream.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct EntryIndex(pub(super) usize);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArchiveEntry {
     pub path: ArchivePath,
-    pub is_dir: bool,
-    pub size: u64,
     /// Last modified (ZIP stores local time); `None` where the archive has no time.
     pub modified: Option<Timestamp>,
-    /// Index in the archive; `None` for folders that only exist implicitly through their contents.
-    pub index: Option<usize>,
-    /// The archive marks the file as executable (Unix mode bits).
-    pub executable: bool,
-    /// A link, not a file with content (tar).
-    pub link: Option<Link>,
+    pub kind: EntryKind,
+}
+
+/// What an archive entry is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EntryKind {
+    /// A folder, stored in the archive or only there through the paths of its contents.
+    Folder,
+    /// A file with content.
+    File {
+        index: EntryIndex,
+        size: u64,
+        /// The archive marks the file as executable (Unix mode bits).
+        executable: bool,
+    },
+    /// A link, not a file with content.
+    Link(Link),
+}
+
+impl ArchiveEntry {
+    pub fn is_folder(&self) -> bool {
+        matches!(self.kind, EntryKind::Folder)
+    }
+
+    /// The size of a file's content; `None` for a folder or a link.
+    pub fn file_size(&self) -> Option<u64> {
+        match self.kind {
+            EntryKind::File { size, .. } => Some(size),
+            EntryKind::Folder | EntryKind::Link(_) => None,
+        }
+    }
 }

@@ -15,7 +15,7 @@ mod server_path;
 mod text_form;
 mod value;
 
-pub use archive_name::ArchiveFormat;
+pub use archive_name::{ArchiveFile, ArchiveFormat, FolderFormat, TarCompression};
 pub use archive_path::ArchivePath;
 pub use item::{ItemPath, NoItemPath};
 pub use local::LocalPath;

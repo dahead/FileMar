@@ -4,7 +4,7 @@
 
 use crate::remote_files::MaterializeError;
 use filemar_core::settings::LearnedFolders as Bound;
-use filemar_fs::archive::{self, ArchiveFormat, Existing};
+use filemar_fs::archive::{self, ArchiveFormat, Existing, FolderFormat};
 use filemar_fs::control::Control;
 use filemar_fs::path::ArchivePath;
 use filemar_fs::path::{ArchiveLocation, ItemLocation, ItemPath, LocalPath, Place};
@@ -61,7 +61,7 @@ fn real_folders() -> std::sync::MutexGuard<'static, Learned> {
 
 /// An archive that opens as a folder (ZIP, tar, tar.gz/xz/zst).
 pub(crate) fn is_archive_name(name: &str) -> bool {
-    ArchiveFormat::browsable(name).is_some()
+    FolderFormat::from_name(name).is_some()
 }
 
 /// An archive filemar can extract (also 7z).
@@ -216,7 +216,7 @@ pub(crate) fn resolve_nested(at: &ArchiveLocation) -> Result<ArchiveLocation, Ma
     // Each round removes one archive level; the bound only guards against surprises.
     for _ in 0..32 {
         let parts: Vec<&str> = current.inner.parts().collect();
-        let Some((k, format)) = parts.iter().enumerate().find_map(|(k, p)| Some((k, ArchiveFormat::browsable(p)?)))
+        let Some((k, format)) = parts.iter().enumerate().find_map(|(k, p)| Some((k, FolderFormat::from_name(p)?)))
         else {
             return Ok(current);
         };
@@ -227,7 +227,7 @@ pub(crate) fn resolve_nested(at: &ArchiveLocation) -> Result<ArchiveLocation, Ma
             let control = Control::new();
             let files = filemar_platform::current().files();
             let result = archive::extract(
-                &current.file,
+                &current.archive(),
                 std::slice::from_ref(&nested),
                 &cache,
                 Existing::Replace,

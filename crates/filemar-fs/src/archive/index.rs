@@ -1,9 +1,9 @@
 //! The table of contents of an archive, read once: ZIP's central directory, or a whole compressed tar.
 
-use super::entry::{ArchiveEntry, Link};
+use super::entry::{ArchiveEntry, EntryIndex, EntryKind, Link};
 use super::tar;
 use crate::listing::{ItemKind, ItemMeta, Listing};
-use crate::path::{ArchiveFormat, ArchivePath};
+use crate::path::{ArchivePath, FolderFormat};
 use crate::time::Timestamp;
 use std::collections::HashSet;
 use std::fs::File;
@@ -25,11 +25,10 @@ pub struct ArchiveIndex {
 impl ArchiveIndex {
     /// Reads the table of contents. A compressed tar has none: the whole archive is read, and `control` is asked
     /// between its entries whether to give up (the error then carries [`Cancelled`](crate::control::Cancelled)).
-    pub fn open(archive: &Path, control: &crate::control::Control) -> io::Result<ArchiveIndex> {
-        let name = archive.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
-        let mut entries = match ArchiveFormat::browsable(&name) {
-            Some(ArchiveFormat::Zip) | None => zip_entries(archive)?,
-            Some(format) => tar::entries(format, archive, control)?,
+    pub fn open(archive: &Path, format: FolderFormat, control: &crate::control::Control) -> io::Result<ArchiveIndex> {
+        let mut entries = match format {
+            FolderFormat::Zip => zip_entries(archive)?,
+            FolderFormat::Tar(compression) => tar::entries(compression, archive, control)?,
         };
         // Add folders that only exist as prefixes of other entries, dated from their first entry.
         let mut known: HashSet<&str> = entries.iter().map(|e| e.path.as_str()).collect();
@@ -43,9 +42,8 @@ impl ArchiveIndex {
                 }
                 implicit.push(ArchiveEntry {
                     path: ArchivePath::normalized(parent),
-                    is_dir: true,
                     modified: e.modified,
-                    ..Default::default()
+                    kind: EntryKind::Folder,
                 });
             }
         }
@@ -59,7 +57,7 @@ impl ArchiveIndex {
     pub(super) fn spelled<'a>(&'a self, path: &'a ArchivePath, among: Among) -> Option<&'a ArchivePath> {
         let fits = |e: &&ArchiveEntry| match among {
             Among::Entries => true,
-            Among::Folders => e.is_dir,
+            Among::Folders => e.is_folder(),
         };
         if self.entries.iter().filter(fits).any(|e| e.path == *path) {
             return Some(path);
@@ -88,8 +86,10 @@ impl ArchiveIndex {
         let mut l = Listing::with_capacity(children.len());
         for e in children {
             let name = e.path.name().unwrap_or_default();
-            let kind = if e.is_dir { ItemKind::Folder } else { ItemKind::File };
-            l.push_str(name, ItemMeta { kind, size: e.size, modified: e.modified, ..Default::default() });
+            // A link shows as a file: what it leads to is not looked up inside the archive.
+            let kind = if e.is_folder() { ItemKind::Folder } else { ItemKind::File };
+            let size = e.file_size().unwrap_or(0);
+            l.push_str(name, ItemMeta { kind, size, modified: e.modified, ..Default::default() });
         }
         Ok(l)
     }
@@ -114,29 +114,25 @@ fn zip_entries(archive: &Path) -> io::Result<Vec<ArchiveEntry>> {
             continue;
         }
         let modified = file.last_modified().and_then(|t| dos_time(&t));
-        let executable = file.unix_mode().is_some_and(|mode| mode & 0o111 != 0) && !file.is_dir();
-        if file.unix_mode().is_some_and(|mode| mode & 0o170000 == 0o120000) {
-            links.push(entries.len());
-        }
-        entries.push(ArchiveEntry {
-            path,
-            is_dir: file.is_dir(),
-            size: file.size(),
-            modified,
-            index: Some(i),
-            executable,
-            link: None,
-        });
+        let kind = if file.is_dir() {
+            EntryKind::Folder
+        } else {
+            if file.unix_mode().is_some_and(|mode| mode & 0o170000 == 0o120000) {
+                links.push(entries.len());
+            }
+            let executable = file.unix_mode().is_some_and(|mode| mode & 0o111 != 0);
+            EntryKind::File { index: EntryIndex(i), size: file.size(), executable }
+        };
+        entries.push(ArchiveEntry { path, modified, kind });
     }
     // A symbolic link (Info-ZIP): its content is the target text.
     for at in links {
         let entry = &mut entries[at];
-        let Some(i) = entry.index else { continue };
+        let EntryKind::File { index, .. } = entry.kind else { continue };
         let mut target = String::new();
-        let file = zip.by_index(i).map_err(io::Error::other)?;
+        let file = zip.by_index(index.0).map_err(io::Error::other)?;
         if file.take(MAX_LINK_TARGET).read_to_string(&mut target).is_ok() && !target.is_empty() {
-            entry.link = Some(Link::Symbolic(target));
-            entry.executable = false;
+            entry.kind = EntryKind::Link(Link::Symbolic(target));
         }
     }
     Ok(entries)

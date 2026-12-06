@@ -2,6 +2,7 @@
 //! another, never through a link (on disk before, or one the archive brings), never outside the target; and what an
 //! extraction did.
 
+use super::entry::EntryIndex;
 use super::meter::Meter;
 use crate::path::ArchivePath;
 use crate::time::Timestamp;
@@ -31,9 +32,14 @@ pub struct ExtractError {
     pub error: IoFailure,
 }
 
-/// One file to write: its position in the archive, where it goes, its path inside the archive and its date.
+/// One file of a ZIP or tar to write: where its data is in the archive and what to write.
 pub(super) struct Job {
-    pub index: usize,
+    pub index: EntryIndex,
+    pub out: Output,
+}
+
+/// One file to write: where it goes, its path inside the archive and its date.
+pub(super) struct Output {
     pub dest: PathBuf,
     pub path: ArchivePath,
     pub modified: Option<Timestamp>,
@@ -160,22 +166,22 @@ pub(super) fn safe_join(root: &Path, relative: &str) -> Option<PathBuf> {
     out.starts_with(root).then_some(out)
 }
 
-/// Writes `data` to the file of `job` (dated unless its time is 0, executable if the archive says so);
+/// Writes `data` to the file `out` (dated if the archive has a time, executable if it says so);
 /// `Ok(false)` if something is there and stays ([`Existing::Keep`], or it is a folder). A partly written file is
 /// removed, and a file it replaces stays until the new one is complete (see [`place`]).
-pub(super) fn write_from(data: &mut dyn Read, job: &Job, existing: Existing, meter: Meter) -> io::Result<bool> {
-    place(&job.dest, existing, meter.files, |path| {
-        let mut out = OpenOptions::new().write(true).create_new(true).open(path)?;
-        if let Err(e) = io::copy(&mut meter.reader(data), &mut out) {
-            drop(out);
+pub(super) fn write_from(data: &mut dyn Read, out: &Output, existing: Existing, meter: Meter) -> io::Result<bool> {
+    place(&out.dest, existing, meter.files, |path| {
+        let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
+        if let Err(e) = io::copy(&mut meter.reader(data), &mut file) {
+            drop(file);
             let _ = fs::remove_file(path);
             return Err(e);
         }
-        drop(out);
-        if job.executable {
+        drop(file);
+        if out.executable {
             meter.files.set_executable(path);
         }
-        if let Some(modified) = job.modified {
+        if let Some(modified) = out.modified {
             let _ = filetime::set_file_mtime(path, FileTime::from_unix_time(modified.unix(), 0));
         }
         Ok(())

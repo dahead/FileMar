@@ -8,14 +8,14 @@
 //! out as links, files the archive marks as executable stay so (through the platform's [`Files`]).
 
 use super::cache::open_cached;
-use super::entry::{ArchiveEntry, Link};
+use super::entry::{ArchiveEntry, EntryKind, Link};
 use super::index::Among;
 use super::meter::Meter;
 use super::write::{
-    DiskLinks, Existing, ExtractError, ExtractResult, Job, place, record, record_one, safe_join, write_from,
+    DiskLinks, Existing, ExtractError, ExtractResult, Job, Output, place, record, record_one, safe_join, write_from,
 };
 use crate::control::Control;
-use crate::path::{ArchiveFormat, ArchivePath};
+use crate::path::{ArchiveFile, ArchiveFormat, ArchivePath, FolderFormat};
 use crate::path::{NameShape, unique_name};
 use crate::transfer::Progress;
 use crate::vfs::Files;
@@ -28,7 +28,7 @@ use std::path::{Path, PathBuf};
 /// An item `docs/a.txt` lands as `target/a.txt`: items keep their path relative to their parent. A 7z archive is
 /// always extracted whole.
 pub fn extract(
-    archive: &Path,
+    archive: &ArchiveFile,
     items: &[ArchivePath],
     target: &Path,
     existing: Existing,
@@ -40,7 +40,7 @@ pub fn extract(
 
 /// [`extract`], adding the bytes and files written to `progress` (the totals are the caller's).
 pub fn extract_with(
-    archive: &Path,
+    archive: &ArchiveFile,
     items: &[ArchivePath],
     target: &Path,
     existing: Existing,
@@ -49,15 +49,15 @@ pub fn extract_with(
     files: &dyn Files,
 ) -> io::Result<ExtractResult> {
     let meter = Meter { control, progress, files };
-    let name = archive.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
-    let format = ArchiveFormat::from_name(&name).unwrap_or(ArchiveFormat::Zip);
     fs::create_dir_all(target)?;
     // Lexical, not canonicalize (\\?\ and long names on Windows): the created paths go back to the caller.
     let root = std::path::absolute(target)?;
-    if format == ArchiveFormat::SevenZ {
-        return super::tar::extract_7z(archive, &root, existing, meter);
-    }
-    let index = open_cached(archive, control)?;
+    let path = archive.path.as_path();
+    let format = match archive.format {
+        ArchiveFormat::Folder(format) => format,
+        ArchiveFormat::SevenZ => return super::tar::extract_7z(path, &root, existing, meter),
+    };
+    let index = open_cached(path, format, control)?;
     let mut result = ExtractResult::default();
     // Each entry with the folder its path is written relative to: the parent of the item it was selected by.
     let selected: Vec<(&ArchiveEntry, ArchivePath)> = if items.is_empty() {
@@ -75,7 +75,7 @@ pub fn extract_with(
     // Where the links of this archive go: nothing else of it is written at or below one of them.
     let link_paths: HashSet<PathBuf> = selected
         .iter()
-        .filter(|(entry, _)| matches!(entry.link, Some(Link::Symbolic(_))))
+        .filter(|(entry, _)| matches!(entry.kind, EntryKind::Link(Link::Symbolic(_))))
         .filter_map(|(entry, base)| safe_join(&root, entry.path.below(base)?))
         .collect();
     let through_link =
@@ -87,8 +87,8 @@ pub fn extract_with(
     let mut symlinks = Vec::new();
     for (entry, base) in selected {
         let Some(relative) = entry.path.below(&base) else { continue };
-        let dest = safe_join(&root, relative).filter(|dest| match entry.link {
-            Some(Link::Symbolic(_)) => !dest.parent().is_some_and(through_link),
+        let dest = safe_join(&root, relative).filter(|dest| match entry.kind {
+            EntryKind::Link(Link::Symbolic(_)) => !dest.parent().is_some_and(through_link),
             _ => !through_link(dest) && !on_disk.below(dest),
         });
         let Some(dest) = dest else {
@@ -100,11 +100,11 @@ pub fn extract_with(
             result.created.push(top.clone());
         }
         tops.insert(top);
-        match &entry.link {
-            Some(Link::Symbolic(target)) => symlinks.push((PathBuf::from(target), dest, entry.path.clone())),
+        match &entry.kind {
+            EntryKind::Link(Link::Symbolic(target)) => symlinks.push((PathBuf::from(target), dest, entry.path.clone())),
             // The file it names is written first.
             // (Only one that is extracted too: it lies below the same folder of the archive.)
-            Some(Link::Hard(target)) => {
+            EntryKind::Link(Link::Hard(target)) => {
                 let source = target.below(&base).and_then(|inner| safe_join(&root, inner));
                 let inside = |source: &PathBuf| *source != root && !through_link(source) && !on_disk.below(source);
                 match source.filter(inside) {
@@ -112,23 +112,22 @@ pub fn extract_with(
                     None => result.skipped.push(entry.path.clone()),
                 }
             }
-            None if entry.is_dir => {
+            EntryKind::Folder => {
                 if let Err(e) = fs::create_dir_all(&dest) {
                     result.errors.push(ExtractError { path: entry.path.clone(), error: e.into() });
                 }
             }
-            None => {
-                if let Some(index) = entry.index {
-                    let (path, modified, executable) = (entry.path.clone(), entry.modified, entry.executable);
-                    jobs.push(Job { index, dest, path, modified, executable });
-                }
+            &EntryKind::File { index, executable, .. } => {
+                let out = Output { dest, path: entry.path.clone(), modified: entry.modified, executable };
+                jobs.push(Job { index, out });
             }
         }
     }
-    if format == ArchiveFormat::Zip {
-        extract_zip(archive, jobs, existing, meter, &mut result)?;
-    } else {
-        super::tar::extract_jobs(format, archive, jobs, existing, meter, &mut result)?;
+    match format {
+        FolderFormat::Zip => extract_zip(path, jobs, existing, meter, &mut result)?,
+        FolderFormat::Tar(compression) => {
+            super::tar::extract_jobs(compression, path, jobs, existing, meter, &mut result)?;
+        }
     }
     for (source, dest, path) in hard_links {
         if result.cancelled {
@@ -188,10 +187,10 @@ fn extract_zip(
             break;
         }
         let written = zip
-            .by_index(job.index)
+            .by_index(job.index.0)
             .map_err(io::Error::other)
-            .and_then(|mut entry| write_from(&mut entry, &job, existing, meter));
-        if !record(result, job.path, written, meter) {
+            .and_then(|mut entry| write_from(&mut entry, &job.out, existing, meter));
+        if !record(result, job.out.path, written, meter) {
             break;
         }
     }
@@ -201,13 +200,14 @@ fn extract_zip(
 /// Extracts the whole archive into a new folder next to it, named after it (`a`, `a (2)`, ...). An archive that
 /// cannot be read leaves no folder behind.
 pub fn extract_here(
-    archive: &Path,
+    archive: &ArchiveFile,
     control: &Control,
     progress: &Progress,
     files: &dyn Files,
 ) -> io::Result<(PathBuf, ExtractResult)> {
-    let parent = archive.parent().ok_or_else(|| io::Error::other(filemar_i18n::t("common.no_parent_folder")))?;
-    let name = archive.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let path = archive.path.as_path();
+    let parent = path.parent().ok_or_else(|| io::Error::other(filemar_i18n::t("common.no_parent_folder")))?;
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let stem = ArchiveFormat::stem(&name).unwrap_or("Archive");
     let folder = unique_name(parent, stem, NameShape::Whole, None);
     let mut result = match extract_with(archive, &[], &folder, Existing::Keep, control, progress, files) {

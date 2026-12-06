@@ -14,6 +14,7 @@ pub mod path;
 pub mod rename;
 pub mod search;
 pub mod server;
+pub mod stamp;
 pub mod tags;
 pub mod time;
 pub mod transfer;

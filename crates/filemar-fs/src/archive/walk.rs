@@ -74,9 +74,18 @@ impl<'a> Walk<'a> {
                 }
             };
             if meta.is_dir() {
-                // A folder that cannot be read is stored empty.
+                // A folder that cannot be read is stored empty; an entry of it that cannot be read is left out
+                // (named by its folder: its own name is not known).
                 let mut children: Vec<_> = match fs::read_dir(&path) {
-                    Ok(entries) => entries.filter_map(Result::ok).map(|e| e.file_name()).collect(),
+                    Ok(entries) => entries
+                        .filter_map(|entry| match entry {
+                            Ok(entry) => Some(entry.file_name()),
+                            Err(e) => {
+                                self.skip(&path, e);
+                                None
+                            }
+                        })
+                        .collect(),
                     Err(e) => {
                         self.skip(&path, e);
                         Vec::new()

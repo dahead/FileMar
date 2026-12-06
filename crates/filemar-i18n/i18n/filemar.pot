@@ -142,9 +142,6 @@ msgstr ""
 msgid "app.update_install_stopped"
 msgstr ""
 
-msgid "archive.7z_archives_cannot_created"
-msgstr ""
-
 msgid "archive.file_got_shorter"
 msgstr ""
 
@@ -161,9 +158,6 @@ msgid "archive.not_file_folder_not"
 msgstr ""
 
 msgid "archive.not_found_archive"
-msgstr ""
-
-msgid "archive.not_tar"
 msgstr ""
 
 msgid "archive.read_error"

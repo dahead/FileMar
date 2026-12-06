@@ -12,4 +12,4 @@ pub use disk_usage::{
 pub use folder_sizes::{FolderSize, compute as folder_sizes};
 pub(crate) use hash::open_regular;
 pub use hash::{Digest, HashAlgorithm, file_hash, sha256_file, to_hex};
-pub use media::{MediaInfo, format_duration, has_media_info, read as read_media};
+pub use media::{Dimensions, MediaFormat, MediaInfo, format_duration, read as read_media};

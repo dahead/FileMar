@@ -142,9 +142,6 @@ msgstr "Das Symbol im Infobereich kann nicht angezeigt werden: {}"
 msgid "app.update_install_stopped"
 msgstr "Das Update wurde nicht installiert: der Vorgang brach unerwartet ab."
 
-msgid "archive.7z_archives_cannot_created"
-msgstr "7z-Archive können nicht erstellt werden"
-
 msgid "archive.file_got_shorter"
 msgstr "Datei wurde kürzer"
 
@@ -162,9 +159,6 @@ msgstr "Keine Datei und kein Ordner – nicht gespeichert"
 
 msgid "archive.not_found_archive"
 msgstr "{} wurde im Archiv nicht gefunden"
-
-msgid "archive.not_tar"
-msgstr "Kein tar-Archiv"
 
 msgid "archive.read_error"
 msgstr "Lesefehler"

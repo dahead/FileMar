@@ -4,7 +4,7 @@
 use super::look::Icon;
 use filemar_core::cloud::SyncRemote;
 use filemar_core::job::{self, Job, JobResult};
-use filemar_fs::archive::{self, ArchiveFormat};
+use filemar_fs::archive::{self, ArchiveFile, FolderFormat};
 use filemar_fs::control::Control;
 use filemar_fs::path::PathCase;
 use filemar_fs::path::{ItemPath, LocalPath, Place, PlaceRules};
@@ -24,7 +24,7 @@ pub(crate) enum JobSpec {
     /// Copy, move, trash or delete (`target`: the folder copy and move go to); made by [`JobSpec::transfer`].
     Transfer { kind: OpKind, sources: Vec<ItemPath>, target: Option<ItemPath> },
     /// A new archive `target` of `format` (`level` 0–9, `None`: the default).
-    Compress { sources: Vec<PathBuf>, target: PathBuf, format: ArchiveFormat, level: Option<u32> },
+    Compress { sources: Vec<PathBuf>, target: PathBuf, format: FolderFormat, level: Option<u32> },
     /// The archives into `target`, or (`None`) each into a new folder next to it.
     Extract { archives: Vec<PathBuf>, target: Option<PathBuf> },
     /// Symbolic links to `sources` in `target`, named `names[i]` (empty: the sources' names).
@@ -197,6 +197,9 @@ impl JobSpec {
             }
             JobSpec::Extract { archives, target } => {
                 let files = ctx.files;
+                // The selection holds only files with an archive's name.
+                let archives: Vec<ArchiveFile> =
+                    archives.into_iter().filter_map(|path| ArchiveFile::of(LocalPath::from_system(path))).collect();
                 Job::spawn(tr_mark!("ops.extract"), move |c, p| {
                     JobResult::created(archive::extract_job(&archives, target.as_deref(), c, p, files.as_ref()))
                 })

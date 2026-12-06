@@ -4,27 +4,26 @@
 
 use super::source::{Shortfall, Source};
 use super::walk::{Item, Walk};
-use crate::path::ArchiveFormat;
+use crate::path::TarCompression;
 use crate::transfer::OpCause;
 use std::cell::Cell;
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
 
 /// `input`: about how many bytes the tar stream has (the files' sizes plus the tar overhead).
-pub(super) fn write(format: ArchiveFormat, walk: &Walk, file: File, level: u32, input: u64) -> io::Result<()> {
+pub(super) fn write(compression: TarCompression, walk: &Walk, file: File, level: u32, input: u64) -> io::Result<()> {
     let out = BufWriter::with_capacity(256 * 1024, file);
-    match format {
-        ArchiveFormat::Tar => tar_into(walk, out)?.flush(),
-        ArchiveFormat::TarGz => {
+    match compression {
+        TarCompression::Plain => tar_into(walk, out)?.flush(),
+        TarCompression::Gz => {
             let gz = flate2::write::GzEncoder::new(out, flate2::Compression::new(level));
             tar_into(walk, gz)?.finish()?.flush()
         }
-        ArchiveFormat::TarXz => {
+        TarCompression::Xz => {
             let xz = lzma_rust2::XzWriter::new(out, xz_options(level, input))?;
             tar_into(walk, xz)?.finish()?.flush()
         }
-        ArchiveFormat::TarZst => zstd(walk, out, level),
-        ArchiveFormat::Zip | ArchiveFormat::SevenZ => Err(io::Error::other(filemar_i18n::t("archive.not_tar"))),
+        TarCompression::Zst => zstd(walk, out, level),
     }
 }
 

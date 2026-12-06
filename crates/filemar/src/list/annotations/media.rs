@@ -5,7 +5,7 @@
 use crate::list::FileList;
 use filemar_core::settings::Column;
 use filemar_fs::path::Place;
-use filemar_fs::usage;
+use filemar_fs::usage::MediaFormat;
 use std::ops::Range;
 
 impl FileList {
@@ -20,15 +20,11 @@ impl FileList {
         let mut batch = Vec::new();
         for &item in &self.core.shown().view()[rows] {
             let it = self.core.listing().item(item);
-            let Some(ext) = self.core.listing().ext(item) else { continue };
-            if it.is_dir()
-                || it.is_cloud_only()
-                || !usage::has_media_info(ext)
-                || !self.annotations.facts_mut().wants_media(item)
-            {
+            let Some(format) = self.core.listing().ext(item).and_then(MediaFormat::of) else { continue };
+            if it.is_dir() || it.is_cloud_only() || !self.annotations.facts_mut().wants_media(item) {
                 continue;
             }
-            batch.push((item, self.item_path(item), ext.clone()));
+            batch.push((item, self.item_path(item), format));
         }
         if batch.is_empty() {
             return;

@@ -5,7 +5,7 @@
 //! extracted there the same way when they leave the archive (open, copy: [`materialize`]); what keeps them from
 //! becoming files here is a [`MaterializeError`].
 
-use filemar_fs::archive::{Existing, ExtractError};
+use filemar_fs::archive::{ArchiveFile, Existing, ExtractError};
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::path::{ArchivePath, ItemLocation, ItemPath, LocalPath, Place};
 use filemar_fs::server::{RemoteHub as _, RemotePath};
@@ -267,7 +267,7 @@ pub(crate) fn materialize_with(
     control: &Control,
     made: &mut dyn FnMut(&Path),
 ) -> Result<Vec<LocalPath>, MaterializeError> {
-    let mut by_archive: BTreeMap<LocalPath, Vec<ArchivePath>> = BTreeMap::new();
+    let mut by_archive: BTreeMap<ArchiveFile, Vec<ArchivePath>> = BTreeMap::new();
     let mut remotes = Vec::new();
     let mut out = Vec::with_capacity(items.len());
     for item in items {
@@ -276,7 +276,7 @@ pub(crate) fn materialize_with(
             ItemLocation::Remote(remote) => remotes.push(remote.clone()),
             ItemLocation::InArchive(at) => {
                 let at = crate::archive::resolve_nested(at)?;
-                by_archive.entry(at.file).or_default().push(at.inner);
+                by_archive.entry(at.archive()).or_default().push(at.inner);
             }
         }
     }

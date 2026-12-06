@@ -124,7 +124,7 @@ impl Loader {
             };
             let result = match &place {
                 _ if let Some(real) = &zip => {
-                    read_zip(&real.file, &real.inner, sorted, &tx, &stop);
+                    read_zip(real, sorted, &tx, &stop);
                     return wake();
                 }
                 Place::Trash => {
@@ -219,14 +219,14 @@ impl Drop for Loader {
 
 /// Lists a folder inside an archive (the index is cached per archive; no streaming).
 fn read_zip(
-    archive: &std::path::Path,
-    inner: &filemar_fs::path::ArchivePath,
+    at: &filemar_fs::path::ArchiveLocation,
     sorted: Option<Sorting>,
     tx: &std::sync::mpsc::Sender<Msg>,
     stop: &Control,
 ) {
     // A compressed tar is read to its end for its list: leaving the folder meanwhile stops that.
-    let result = filemar_fs::archive::open_cached(archive, stop).and_then(|index| index.listing(inner));
+    let result =
+        filemar_fs::archive::open_cached(at.file.as_path(), at.format, stop).and_then(|index| index.listing(&at.inner));
     match result {
         Ok(listing) => {
             send_listing(listing, sorted, tx);

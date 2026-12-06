@@ -5,7 +5,7 @@
 //! types.
 
 use super::text_form::{archive_named, archive_of};
-use super::{ArchiveFormat, ArchivePath, ItemPath, LocalPath, PlaceRules, RemotePath, ServerName};
+use super::{ArchiveFile, ArchivePath, FolderFormat, ItemPath, LocalPath, PlaceRules, RemotePath, ServerName};
 use crate::path::{FileName, PathCase, UncPath};
 use crate::search::SavedSearchId;
 use crate::tags::TagId;
@@ -43,8 +43,15 @@ pub enum Place {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ArchiveLocation {
     pub file: LocalPath,
-    pub format: ArchiveFormat,
+    pub format: FolderFormat,
     pub inner: ArchivePath,
+}
+
+impl ArchiveLocation {
+    /// The archive file this folder lies in.
+    pub fn archive(&self) -> ArchiveFile {
+        ArchiveFile { path: self.file.clone(), format: self.format.into() }
+    }
 }
 
 impl Place {

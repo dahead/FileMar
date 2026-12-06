@@ -18,7 +18,7 @@ pub use mounts::MountPoints;
 pub use naming::{CopyMark, NameParts, NameProblem, NameRules, NameShape, free_name, rename_selection, unique_name};
 pub use paths::{PathCase, PathKey, normalize, trim_trailing_separator};
 pub use place::{
-    ArchiveFormat, ArchiveLocation, ArchivePath, Connector, HostName, ItemLocation, ItemPath, LocalPath, NoItemPath,
-    Place, PlaceError, PlaceRules, Protocol, RemotePath, Rules, Scheme, Server, ServerName, ServerPath, ServerScheme,
-    UserName,
+    ArchiveFile, ArchiveFormat, ArchiveLocation, ArchivePath, Connector, FolderFormat, HostName, ItemLocation,
+    ItemPath, LocalPath, NoItemPath, Place, PlaceError, PlaceRules, Protocol, RemotePath, Rules, Scheme, Server,
+    ServerName, ServerPath, ServerScheme, TarCompression, UserName,
 };

@@ -142,9 +142,6 @@ msgstr "The tray icon cannot be shown: {}"
 msgid "app.update_install_stopped"
 msgstr "The update was not installed: its work stopped unexpectedly."
 
-msgid "archive.7z_archives_cannot_created"
-msgstr "7z archives cannot be created"
-
 msgid "archive.file_got_shorter"
 msgstr "File got shorter"
 
@@ -162,9 +159,6 @@ msgstr "Not a file or folder – not stored"
 
 msgid "archive.not_found_archive"
 msgstr "{} not found in the archive"
-
-msgid "archive.not_tar"
-msgstr "Not a tar archive"
 
 msgid "archive.read_error"
 msgstr "Read error"

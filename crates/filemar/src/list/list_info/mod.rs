@@ -10,7 +10,7 @@ use super::{FileList, Scope, interaction};
 use crate::icons::{ItemAt, LocalItem};
 use filemar_core::folder_colors::Rgb;
 use filemar_core::view_sections::ViewSections;
-use filemar_fs::archive::ArchiveFormat;
+use filemar_fs::archive::FolderFormat;
 use filemar_fs::compare::CompareMark;
 use filemar_fs::compare::CompareResult;
 use filemar_fs::listing::FileItem;
@@ -182,7 +182,7 @@ impl<'a> ListInfo<'a> {
     pub(super) fn item_place(&self, core: &ListCore, i: ItemIx) -> Option<Place> {
         let name = core.listing().os_name(i);
         // A file inside an archive would otherwise read as a folder of that archive.
-        if !core.listing().item(i).is_dir() && name.to_str().and_then(ArchiveFormat::browsable).is_none() {
+        if !core.listing().item(i).is_dir() && name.to_str().and_then(FolderFormat::from_name).is_none() {
             return None;
         }
         let place = match self.spot(i) {

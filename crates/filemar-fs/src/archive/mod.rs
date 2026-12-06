@@ -17,10 +17,10 @@ mod walk;
 mod write;
 mod write_tar;
 
-pub use crate::path::ArchiveFormat;
+pub use crate::path::{ArchiveFile, ArchiveFormat, FolderFormat, TarCompression};
 pub use cache::open_cached;
 pub use compress::{archive_name, compress_job};
-pub use entry::{ArchiveEntry, Link};
+pub use entry::{ArchiveEntry, EntryIndex, EntryKind, Link};
 pub use extract::{extract, extract_here, extract_with};
 pub use extract_job::extract_job;
 pub use index::ArchiveIndex;

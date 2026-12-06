@@ -157,15 +157,15 @@ fn cell_text(
         }
         Column::Dimensions => {
             buf.clear();
-            if let Some((w, h)) = facts.media(item).and_then(|m| m.dimensions) {
+            if let Some(size) = facts.media(item).and_then(|m| m.dimensions) {
                 use std::fmt::Write as _;
-                let _ = write!(buf, "{w} × {h}");
+                let _ = write!(buf, "{} × {}", size.width, size.height);
             }
         }
         Column::Duration => {
             buf.clear();
-            if let Some(seconds) = facts.media(item).and_then(|m| m.duration) {
-                filemar_fs::usage::format_duration(seconds, buf);
+            if let Some(duration) = facts.media(item).and_then(|m| m.duration) {
+                filemar_fs::usage::format_duration(duration, buf);
             }
             return true;
         }

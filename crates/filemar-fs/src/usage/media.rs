@@ -7,47 +7,70 @@ use crate::listing::Ext;
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
+use std::time::Duration;
+
+/// A kind of file whose header says its pixel size or its playing time, told by the extension once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum MediaFormat {
+    /// A picture: its pixel size.
+    Image,
+    /// MP4, MOV, M4A, 3GP: the playing time and, for a video, the pixel size.
+    Mp4,
+    Wav,
+    Flac,
+    Mp3,
+}
+
+impl MediaFormat {
+    /// The format of files with the extension `ext`; `None` for files without media facts.
+    pub fn of(ext: &Ext) -> Option<MediaFormat> {
+        Some(match ext.as_str() {
+            "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "tif" | "tiff" | "ico" | "heic" | "heif" | "avif"
+            | "psd" | "tga" | "exr" => MediaFormat::Image,
+            "mp4" | "m4v" | "m4a" | "mov" | "3gp" => MediaFormat::Mp4,
+            "wav" => MediaFormat::Wav,
+            "flac" => MediaFormat::Flac,
+            "mp3" => MediaFormat::Mp3,
+            _ => return None,
+        })
+    }
+}
+
+/// A pixel size.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Dimensions {
+    pub width: u32,
+    pub height: u32,
+}
 
 /// What the header of a media file says.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct MediaInfo {
-    pub dimensions: Option<(u32, u32)>,
-    /// Seconds.
-    pub duration: Option<f64>,
+    pub dimensions: Option<Dimensions>,
+    pub duration: Option<Duration>,
 }
 
-const IMAGE_EXTENSIONS: &[&str] =
-    &["png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff", "ico", "heic", "heif", "avif", "psd", "tga", "exr"];
-const DURATION_EXTENSIONS: &[&str] = &["mp4", "m4v", "m4a", "mov", "3gp", "wav", "flac", "mp3"];
-
-/// Whether files with the extension `ext` have dimensions or a duration.
-pub fn has_media_info(ext: &Ext) -> bool {
-    IMAGE_EXTENSIONS.contains(&ext.as_str()) || DURATION_EXTENSIONS.contains(&ext.as_str())
-}
-
-/// The facts of `path` (by its extension `ext`); empty when the header cannot be read.
-pub fn read(path: &Path, ext: &Ext) -> MediaInfo {
-    let ext = ext.as_str();
-    if IMAGE_EXTENSIONS.contains(&ext) {
-        let dimensions = imagesize::size(path).ok().map(|s| (s.width as u32, s.height as u32));
-        return MediaInfo { dimensions, duration: None };
-    }
-    let Ok(file) = File::open(path) else { return MediaInfo::default() };
-    let mut r = BufReader::with_capacity(16 * 1024, file);
-    let (duration, dimensions) = match ext {
-        "mp4" | "m4v" | "m4a" | "mov" | "3gp" => mp4(&mut r),
-        "wav" => (wav(&mut r), None),
-        "flac" => (flac(&mut r), None),
-        "mp3" => (mp3(&mut r), None),
-        _ => (None, None),
+/// The facts of the file `path` of `format`; empty when the header cannot be read.
+pub fn read(path: &Path, format: MediaFormat) -> MediaInfo {
+    let open = || File::open(path).ok().map(|file| BufReader::with_capacity(16 * 1024, file));
+    let (seconds, dimensions) = match format {
+        MediaFormat::Image => {
+            let size = imagesize::size(path).ok();
+            (None, size.map(|s| Dimensions { width: s.width as u32, height: s.height as u32 }))
+        }
+        MediaFormat::Mp4 => open().map_or((None, None), |mut r| mp4(&mut r)),
+        MediaFormat::Wav => (open().and_then(|mut r| wav(&mut r)), None),
+        MediaFormat::Flac => (open().and_then(|mut r| flac(&mut r)), None),
+        MediaFormat::Mp3 => (open().and_then(|mut r| mp3(&mut r)), None),
     };
-    MediaInfo { dimensions, duration: duration.filter(|d| d.is_finite() && *d > 0.0) }
+    let duration = seconds.filter(|s| *s > 0.0).and_then(|s| Duration::try_from_secs_f64(s).ok());
+    MediaInfo { dimensions, duration }
 }
 
 /// "1:02:03" or "2:03".
-pub fn format_duration(seconds: f64, out: &mut String) {
+pub fn format_duration(duration: Duration, out: &mut String) {
     use std::fmt::Write as _;
-    let s = seconds.round() as u64;
+    let s = duration.as_secs_f64().round() as u64;
     let _ = if s >= 3600 {
         write!(out, "{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
     } else {
@@ -71,7 +94,7 @@ fn read_n<const N: usize>(r: &mut impl Read) -> io::Result<[u8; N]> {
 
 /// The movie header's duration (`moov/mvhd`) and the size of the first video track (`moov/trak/tkhd`): boxes
 /// are walked by their sizes, so the media data in between is skipped, not read.
-fn mp4(r: &mut (impl Read + Seek)) -> (Option<f64>, Option<(u32, u32)>) {
+fn mp4(r: &mut (impl Read + Seek)) -> (Option<f64>, Option<Dimensions>) {
     let (mut duration, mut size) = (None, None);
     let mut end = u64::MAX;
     for _ in 0..4096 {
@@ -94,7 +117,7 @@ fn mp4(r: &mut (impl Read + Seek)) -> (Option<f64>, Option<(u32, u32)>) {
                 continue;
             }
             b"mvhd" => duration = mvhd(r),
-            b"tkhd" if size.is_none() => size = tkhd(r).filter(|&(w, h)| w > 0 && h > 0),
+            b"tkhd" if size.is_none() => size = tkhd(r).filter(|d| d.width > 0 && d.height > 0),
             _ => {}
         }
         if len != 0 && len < header {
@@ -120,13 +143,13 @@ fn mvhd(r: &mut impl Read) -> Option<f64> {
 }
 
 /// Width and height of a track (16.16 fixed point at the end of `tkhd`; 0 × 0 for sound tracks).
-fn tkhd(r: &mut impl Read) -> Option<(u32, u32)> {
+fn tkhd(r: &mut impl Read) -> Option<Dimensions> {
     let version = read_n::<4>(r).ok()?[0];
     // After version and flags: 80 bytes, or 92 with the 64-bit times of version 1; width and height end it.
     let mut b = [0u8; 92];
     let n = if version == 1 { 92 } else { 80 };
     r.read_exact(&mut b[..n]).ok()?;
-    Some((u32_be(&b[n - 8..n - 4]) >> 16, u32_be(&b[n - 4..n]) >> 16))
+    Some(Dimensions { width: u32_be(&b[n - 8..n - 4]) >> 16, height: u32_be(&b[n - 4..n]) >> 16 })
 }
 
 /// Data bytes divided by the byte rate of the `fmt ` chunk.
