@@ -2,6 +2,7 @@
 //! changes. Core stores them without knowing their types; a view reads its section typed with
 //! [`ViewSections::get`], parsed once per change, so paint code pays a lookup and a downcast.
 
+use crate::kinds::ViewId;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::any::Any;
@@ -18,9 +19,9 @@ impl<T: Default + Clone + PartialEq + Serialize + DeserializeOwned + Send + Sync
 type Typed = Arc<dyn Any + Send + Sync>;
 
 /// A view's section as a typed handle: a view names it once (`const PREFS: Section<TimelinePrefs> =
-/// Section::new("timeline")`) and reads and changes it through it.
+/// Section::new(ID)`) and reads and changes it through it.
 pub struct Section<T> {
-    view: &'static str,
+    view: ViewId,
     of: PhantomData<fn() -> T>,
 }
 
@@ -33,7 +34,7 @@ impl<T> Clone for Section<T> {
 impl<T> Copy for Section<T> {}
 
 impl<T: ViewSection> Section<T> {
-    pub const fn new(view: &'static str) -> Self {
+    pub const fn new(view: ViewId) -> Self {
         Section { view, of: PhantomData }
     }
 
@@ -51,15 +52,16 @@ impl<T: ViewSection> Section<T> {
 /// The sections by view id. Equality, cloning and the stored form are the tables'; the parsed values are a cache.
 #[derive(Default)]
 pub struct ViewSections {
+    /// The stored form: by the view id's text, as sections of views this version does not have are kept too.
     raw: BTreeMap<String, toml::Table>,
     /// The sections read so far (a handful): `get` fills it behind `&self`, so it is behind a lock.
-    typed: Mutex<Vec<(&'static str, Typed)>>,
+    typed: Mutex<Vec<(ViewId, Typed)>>,
 }
 
 impl ViewSections {
     /// The section of `view` as `T`; a missing section, or one `T` cannot read (another version wrote it), is
     /// `T::default()`.
-    pub fn get<T: ViewSection>(&self, view: &'static str) -> Arc<T> {
+    pub fn get<T: ViewSection>(&self, view: ViewId) -> Arc<T> {
         let mut typed = self.typed.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(value) = typed.iter().find(|(v, _)| *v == view).and_then(|(_, t)| t.clone().downcast::<T>().ok()) {
             return value;
@@ -72,7 +74,7 @@ impl ViewSections {
 
     /// Changes the section of `view`; false when `change` left it as it was. A section back at its defaults is left
     /// out of the stored form.
-    pub fn change<T: ViewSection>(&mut self, view: &'static str, change: impl FnOnce(&mut T)) -> bool {
+    pub fn change<T: ViewSection>(&mut self, view: ViewId, change: impl FnOnce(&mut T)) -> bool {
         let before = self.get::<T>(view);
         let mut after = T::clone(&before);
         change(&mut after);
@@ -80,9 +82,9 @@ impl ViewSections {
             return false;
         }
         if after == T::default() {
-            self.raw.remove(view);
+            self.raw.remove(view.as_str());
         } else if let Ok(table) = toml::Table::try_from(&after) {
-            self.raw.insert(view.to_owned(), table);
+            self.raw.insert(view.as_str().to_owned(), table);
         }
         let typed = self.typed.get_mut().unwrap_or_else(PoisonError::into_inner);
         typed.retain(|(v, _)| *v != view);
@@ -91,13 +93,13 @@ impl ViewSections {
     }
 
     /// Drops the section of `view`; false when it had none.
-    pub fn remove(&mut self, view: &str) -> bool {
+    pub fn remove(&mut self, view: ViewId) -> bool {
         self.typed.get_mut().unwrap_or_else(PoisonError::into_inner).retain(|(v, _)| *v != view);
-        self.raw.remove(view).is_some()
+        self.raw.remove(view.as_str()).is_some()
     }
 
-    fn parse<T: ViewSection>(&self, view: &str) -> T {
-        self.raw.get(view).and_then(|t| toml::Value::Table(t.clone()).try_into().ok()).unwrap_or_default()
+    fn parse<T: ViewSection>(&self, view: ViewId) -> T {
+        self.raw.get(view.as_str()).and_then(|t| toml::Value::Table(t.clone()).try_into().ok()).unwrap_or_default()
     }
 
     /// Whether no view has a section (left out of the stored form then).

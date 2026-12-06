@@ -11,7 +11,7 @@ use crate::compared::Checksum;
 use crate::list::FileList;
 use crate::list::receive::Async;
 use filemar_core::folder_view::Look;
-use filemar_core::settings::{Column, ModeId};
+use filemar_core::settings::{ClassicMode, Column};
 use filemar_fs::compare::CompareResult;
 use filemar_fs::listing::GroupBy;
 use filemar_fs::listing::{DuplicateGroup, ItemVec};
@@ -25,7 +25,7 @@ use std::sync::atomic::Ordering;
 /// The look of every compare view: details grouped by duplicate group, sorted by name, with the hash.
 pub(in crate::list) fn preset() -> Look {
     let mut look = Look {
-        view: ModeId::DETAILS,
+        view: ClassicMode::Details.id(),
         sort: SortOrder { key: SortKey::Name, direction: SortDirection::Ascending },
         group_by: GroupBy::Duplicates,
         ..Look::default()

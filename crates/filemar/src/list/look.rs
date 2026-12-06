@@ -146,7 +146,7 @@ impl FileList {
             }
             None => {
                 for spec in registry().specs().iter().filter(|s| s.folder_look) {
-                    self.look.views.remove(spec.id.0);
+                    self.look.views.remove(spec.id);
                 }
             }
         }
@@ -213,8 +213,10 @@ impl FileList {
         let before = self.current_look();
         let mut look = before.clone();
         change(&mut look);
-        if look.view != before.view && CLASSIC.get(&look.views).zoom == CLASSIC.get(&before.views).zoom {
-            let zoom = SettingsStore::read(cx).list.icon_size(look.view);
+        if look.view != before.view
+            && CLASSIC.get(&look.views).zoom == CLASSIC.get(&before.views).zoom
+            && let Some(zoom) = SettingsStore::read(cx).list.icon_size(look.view)
+        {
             CLASSIC.change(&mut look.views, |c| c.zoom = zoom);
         }
         if look == before {
@@ -301,7 +303,7 @@ impl FileList {
             return;
         }
         let mode = self.core.mode();
-        let Some(size) = filemar_core::zoom::step(mode, self.classic_look().zoom, step) else {
+        let Some(size) = mode.classic().and_then(|c| c.zoom_step(self.classic_look().zoom, step)) else {
             return;
         };
         self.edit_look(views, cx, |l| {
@@ -316,7 +318,7 @@ impl FileList {
         if let Some(can) = self.read_view(views, |v, vcx| v.can_zoom(vcx, step)) {
             return can;
         }
-        filemar_core::zoom::step(self.core.mode(), self.classic_look().zoom, step).is_some()
+        self.core.mode().classic().and_then(|c| c.zoom_step(self.classic_look().zoom, step)).is_some()
     }
 
     /// The icon size of the current view.

@@ -153,7 +153,7 @@ Review item 6 is closed after D9e.
 
 | Commit | What | Findings |
 |---|---|---|
-| D10 | `ClassicMode`, one `ViewId` in core; K2 (`ModeId::intern` capped at 64) | C24, C25 (sidebar part), C32, V2, V8, L16 |
+| D10 **done** | `ClassicMode`, one `ViewId` in core; K2 (`ModeId::intern` capped at 64) | C24, C25 (sidebar part), C32, V2, V8, L16 |
 | D11a | `Key` everywhere a key is bound or shown, `FixedKey` | U4, A14, A26, TM5, PF8 |
 | D11b | `CommandId` (core) and `Binding` in `Settings::shortcuts` | C25 (keymap), C26, A13 |
 | D11c | the command table: `Scope`, `Submenu`, `MenuSlot`, typed arguments, one tooltip | A8 (indices), A9, A10, A11, A12, A15, A17, A27, TL1, WG5 |

@@ -294,7 +294,7 @@ Two sub-steps at different places in the order:
 
 ### Phase A5: modes, commands, keys and settings
 
-#### D10 Classic modes and view ids
+#### D10 Classic modes and view ids **done**
 
 - `ClassicMode` enum with `ModeId::classic() -> Option<ClassicMode>`, zoom steps and one `IconSizes` map over it;
   the list, the rows painter and the viewport match `ClassicMode` exhaustively.

@@ -78,17 +78,17 @@ pub(crate) enum PlatMsg {
 use crate::model::Body;
 use crate::model::{GROUND, PART_ITEMS, WAY_UP_X};
 use filemar_core::settings::ModeId;
+use filemar_core::settings::ViewId;
 use filemar_fs::path::Place;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use filemar_view::view_link::ViewId;
 use std::hash::{Hash, Hasher};
 
 /// The view's id, the address of its worker messages.
-pub(crate) const ID: ViewId = ViewId("plat");
+pub(crate) const ID: ViewId = ViewId::new("plat");
 /// Its preferences: its section of the settings (its settings rows change it too).
 const PREFS: filemar_core::view_sections::Section<crate::model::PlatSettings> =
-    filemar_core::view_sections::Section::new(ID.0);
+    filemar_core::view_sections::Section::new(ID);
 
 /// The view's mode.
 pub(crate) const MODE: ModeId = ModeId::new("Platformer");

@@ -2,7 +2,7 @@
 //! icon size (rows and cells grow with the icon). The view itself never changes. The landscape has no icons: zoom
 //! moves its camera instead; the timeline scales its lane and cards smoothly. The navigation pane and the preview pane zoom by a factor of their own.
 
-use crate::kinds::ModeId;
+use crate::kinds::ClassicMode;
 
 /// Which way a zoom step goes: larger (in) or smaller (out).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -12,53 +12,48 @@ pub enum ZoomStep {
 }
 
 /// Icon sizes of the details and list views, one zoom step apart.
-pub(crate) const SMALL_SIZES: [u32; 7] = [16, 20, 24, 32, 48, 64, 96];
+const SMALL_SIZES: [u32; 7] = [16, 20, 24, 32, 48, 64, 96];
 /// Icon sizes of the tiles view.
-pub(crate) const TILE_SIZES: [u32; 8] = [32, 48, 64, 96, 128, 160, 192, 256];
+const TILE_SIZES: [u32; 8] = [32, 48, 64, 96, 128, 160, 192, 256];
 /// Icon sizes of the medium icons view.
-pub(crate) const MEDIUM_SIZES: [u32; 7] = [32, 40, 48, 56, 64, 96, 128];
+const MEDIUM_SIZES: [u32; 7] = [32, 40, 48, 56, 64, 96, 128];
 /// Icon sizes of the large icons view.
-pub(crate) const LARGE_SIZES: [u32; 10] = [64, 80, 96, 128, 160, 192, 256, 320, 384, 512];
+const LARGE_SIZES: [u32; 10] = [64, 80, 96, 128, 160, 192, 256, 320, 384, 512];
 
-/// The zoom steps of `view`.
-pub fn sizes(view: ModeId) -> &'static [u32] {
-    match view {
-        ModeId::DETAILS | ModeId::LIST => &SMALL_SIZES,
-        ModeId::TILES => &TILE_SIZES,
-        ModeId::MEDIUM_ICONS => &MEDIUM_SIZES,
-        ModeId::LARGE_ICONS => &LARGE_SIZES,
-        _ => &[],
-    }
-}
-
-/// One zoom step of `view` from icon size `size`: the new size, or `None` at the end of the range.
-pub fn step(view: ModeId, size: u32, zoom: ZoomStep) -> Option<u32> {
-    let steps = sizes(view);
-    if steps.is_empty() {
-        return None;
-    }
-    // The step at or above the current size (an older setting may lie between two steps).
-    let i = steps.iter().position(|&s| s >= size).unwrap_or(steps.len() - 1);
-    match zoom {
-        ZoomStep::In => {
-            let next = if steps[i] > size { i } else { i + 1 };
-            steps.get(next).copied()
-        }
-        ZoomStep::Out => {
-            // Below the smallest step a smaller size still moves up to it only when growing.
-            let prev = if steps[i] < size { i } else { i.checked_sub(1)? };
-            steps.get(prev).copied()
+impl ClassicMode {
+    /// Its zoom steps (icon sizes).
+    pub fn zoom_steps(self) -> &'static [u32] {
+        match self {
+            ClassicMode::Details | ClassicMode::List => &SMALL_SIZES,
+            ClassicMode::Tiles => &TILE_SIZES,
+            ClassicMode::MediumIcons => &MEDIUM_SIZES,
+            ClassicMode::LargeIcons => &LARGE_SIZES,
         }
     }
-}
 
-/// `size` limited to the range of `view`.
-pub fn clamp(view: ModeId, size: u32) -> u32 {
-    let steps = sizes(view);
-    if steps.is_empty() {
-        return size;
+    /// One zoom step from icon size `size`: the new size, or `None` at the end of the range.
+    pub fn zoom_step(self, size: u32, zoom: ZoomStep) -> Option<u32> {
+        let steps = self.zoom_steps();
+        // The step at or above the current size (an older setting may lie between two steps).
+        let i = steps.iter().position(|&s| s >= size).unwrap_or(steps.len() - 1);
+        match zoom {
+            ZoomStep::In => {
+                let next = if steps[i] > size { i } else { i + 1 };
+                steps.get(next).copied()
+            }
+            ZoomStep::Out => {
+                // Below the smallest step a smaller size still moves up to it only when growing.
+                let prev = if steps[i] < size { i } else { i.checked_sub(1)? };
+                steps.get(prev).copied()
+            }
+        }
     }
-    size.clamp(steps[0], steps[steps.len() - 1])
+
+    /// `size` limited to its zoom range.
+    pub fn clamp_zoom(self, size: u32) -> u32 {
+        let steps = self.zoom_steps();
+        size.clamp(steps[0], steps[steps.len() - 1])
+    }
 }
 
 /// Zoom factors of the navigation pane and the preview pane (Ctrl+mouse wheel over them), one step apart.

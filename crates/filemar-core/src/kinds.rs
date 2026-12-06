@@ -1,32 +1,17 @@
-//! The enumerations the settings choose from: views, columns, theme, motion, address bar, tab position and terminal
-//! placement.
+//! The enumerations the settings choose from: views and their modes, columns, theme, motion, address bar, tab
+//! position and terminal placement.
 //! A leaf below `settings`, `folder_view` and `zoom`; `settings` re-exports it.
 
 use serde::{Deserialize, Serialize};
 
 /// A view mode's stable id, stored by this name in the settings and the folders' looks ("Details", "Landscape"). The
-/// views register their modes (`filemar-view`'s registry); core names only the classic views' five, which its icon
-/// sizes and zoom steps belong to. An id read from a file is interned: one copy per distinct id for the process.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+/// views register their modes (`filemar-view`'s registry); core names only the classic views' five
+/// ([`ClassicMode`]), which its icon sizes and zoom steps belong to. An id read from a file is interned: one copy per
+/// distinct id for the process.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ModeId(&'static str);
 
-/// The bare name, as the enum it replaced printed it: the keymap stores a command's shortcut under its debug text
-/// (`View(Details)`).
-impl std::fmt::Debug for ModeId {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.0)
-    }
-}
-
 impl ModeId {
-    pub const DETAILS: ModeId = ModeId("Details");
-    pub const LIST: ModeId = ModeId("List");
-    pub const TILES: ModeId = ModeId("Tiles");
-    pub const MEDIUM_ICONS: ModeId = ModeId("MediumIcons");
-    pub const LARGE_ICONS: ModeId = ModeId("LargeIcons");
-    /// The classic views' modes, in menu order.
-    pub const CLASSIC: [ModeId; 5] = [Self::DETAILS, Self::LIST, Self::TILES, Self::MEDIUM_ICONS, Self::LARGE_ICONS];
-
     /// A view's mode named `id` (its stored name).
     pub const fn new(id: &'static str) -> Self {
         Self(id)
@@ -36,33 +21,44 @@ impl ModeId {
         self.0
     }
 
-    /// One of the classic views' modes (details, list, tiles, icons).
-    pub fn is_classic(self) -> bool {
-        Self::CLASSIC.contains(&self)
+    /// The classic view this mode is, if it is one.
+    pub fn classic(self) -> Option<ClassicMode> {
+        ClassicMode::ALL.into_iter().find(|m| m.id() == self)
     }
 
-    /// `id` as a mode: the classic ones without a copy, any other interned.
+    /// At most this many distinct ids that are no classic mode are interned; any further one reads as the details
+    /// view, which is what a mode no view shows becomes anyway.
+    const MAX_INTERNED: usize = 64;
+
+    /// `id` as a mode: the classic ones without a copy, any other interned up to [`Self::MAX_INTERNED`]. The copies
+    /// are leaked, as a mode is `Copy` and compared as `&'static str` with the views' constants.
     pub fn intern(id: &str) -> Self {
-        if let Some(&mode) = Self::CLASSIC.iter().find(|m| m.0 == id) {
-            return mode;
+        if let Some(mode) = ClassicMode::ALL.into_iter().find(|m| m.id().0 == id) {
+            return mode.id();
         }
-        // Read from files only (a handful of distinct ids per process), so the leaked copies stay few.
         static IDS: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
         let mut ids = IDS.lock().unwrap_or_else(|e| e.into_inner());
-        match ids.iter().find(|known| **known == id) {
-            Some(known) => Self(known),
-            None => {
-                let leaked: &'static str = Box::leak(id.to_owned().into_boxed_str());
-                ids.push(leaked);
-                Self(leaked)
-            }
+        if let Some(known) = ids.iter().find(|known| **known == id) {
+            return Self(known);
         }
+        if ids.len() >= Self::MAX_INTERNED {
+            return ClassicMode::Details.id();
+        }
+        let leaked: &'static str = Box::leak(id.to_owned().into_boxed_str());
+        ids.push(leaked);
+        Self(leaked)
     }
 }
 
 impl Default for ModeId {
     fn default() -> Self {
-        Self::DETAILS
+        ClassicMode::default().id()
+    }
+}
+
+impl From<ClassicMode> for ModeId {
+    fn from(mode: ClassicMode) -> Self {
+        mode.id()
     }
 }
 
@@ -76,6 +72,68 @@ impl<'de> Deserialize<'de> for ModeId {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let id = std::borrow::Cow::<'de, str>::deserialize(d)?;
         Ok(Self::intern(&id))
+    }
+}
+
+/// The classic views' modes, which the list paints itself: details, list, tiles and two icon sizes. The details
+/// view is the default and what a mode no view shows becomes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ClassicMode {
+    #[default]
+    Details,
+    List,
+    Tiles,
+    MediumIcons,
+    LargeIcons,
+}
+
+impl ClassicMode {
+    /// In menu order.
+    pub const ALL: [ClassicMode; 5] = [
+        ClassicMode::Details,
+        ClassicMode::List,
+        ClassicMode::Tiles,
+        ClassicMode::MediumIcons,
+        ClassicMode::LargeIcons,
+    ];
+
+    /// Its mode id, the name it is stored by.
+    pub const fn id(self) -> ModeId {
+        ModeId(match self {
+            ClassicMode::Details => "Details",
+            ClassicMode::List => "List",
+            ClassicMode::Tiles => "Tiles",
+            ClassicMode::MediumIcons => "MediumIcons",
+            ClassicMode::LargeIcons => "LargeIcons",
+        })
+    }
+
+    /// Whether items are rows with columns under a header (the details view): only such a view is grouped
+    /// ("Group by") and has its columns sized to fit.
+    pub fn shows_columns(self) -> bool {
+        match self {
+            ClassicMode::Details => true,
+            ClassicMode::List | ClassicMode::Tiles | ClassicMode::MediumIcons | ClassicMode::LargeIcons => false,
+        }
+    }
+}
+
+/// A view's stable id ("timeline", "classic"): the address of its worker messages, the key of its sections of the
+/// settings and of a folder's look, and its id in the view registry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ViewId(&'static str);
+
+impl ViewId {
+    /// The classic views ([`ClassicMode`]), whose section of a look holds zoom, columns and widths.
+    pub const CLASSIC: ViewId = ViewId("classic");
+
+    pub const fn new(id: &'static str) -> Self {
+        Self(id)
+    }
+
+    /// The name its sections are stored under.
+    pub fn as_str(self) -> &'static str {
+        self.0
     }
 }
 

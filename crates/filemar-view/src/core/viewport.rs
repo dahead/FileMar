@@ -130,7 +130,8 @@ impl Viewport {
 
     /// Window position of the grid's top left corner (with the details' header) in the last paint.
     pub fn grid_origin(&self, mode: ModeId) -> (f32, f32) {
-        let top = if mode == ModeId::DETAILS { m::LIST_HEADER_HEIGHT } else { 0.0 };
+        let header = mode.classic().is_some_and(|c| c.shows_columns());
+        let top = if header { m::LIST_HEADER_HEIGHT } else { 0.0 };
         (self.body.left(), self.body.top() - top)
     }
 

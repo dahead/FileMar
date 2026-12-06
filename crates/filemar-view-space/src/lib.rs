@@ -23,6 +23,7 @@ mod treemap;
 use crate::model::{NONE, Spans};
 use crate::theme as ts;
 use filemar_core::settings::ModeId;
+use filemar_core::settings::ViewId;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::path::Place;
 use filemar_fs::usage::UsageTree;
@@ -31,14 +32,13 @@ use filemar_ui_base::geom::Rect;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::{Feed, ScanJob, Source};
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use filemar_view::view_link::ViewId;
 use filemar_view::view_parts::{DropState, HitMap, Hover, Picks, ScanSlot};
 use std::path::PathBuf;
 
 pub(crate) use scan::SpaceMsg;
 
 /// The view's id, the address of its worker messages.
-pub(crate) const ID: ViewId = ViewId("space");
+pub(crate) const ID: ViewId = ViewId::new("space");
 
 /// The sizes as rows of bars, one row per level.
 pub(crate) const ICICLE: ModeId = ModeId::new("Icicle");

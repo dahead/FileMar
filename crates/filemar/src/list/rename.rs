@@ -6,7 +6,7 @@ use super::FileList;
 use super::receive::Async;
 use crate::list::view_states::ViewStates;
 use crate::widgets::{InputEvent, TextInput};
-use filemar_core::settings::{Column, ModeId};
+use filemar_core::settings::{ClassicMode, Column};
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::row_of;
 use filemar_fs::path::{FileName, NameShape, Place};
@@ -158,22 +158,22 @@ impl FileList {
         let text_left = m::CELL_PAD + icon + m::ICON_GAP - 4.0;
         let h = m::LIST_ROW_HEIGHT - 4.0;
         let cy = item.center().y;
-        Some(match self.core.mode() {
-            ModeId::DETAILS => {
+        Some(match self.classic_mode() {
+            ClassicMode::Details => {
                 let name = views.classic.header.cols.iter().find(|c| c.0 == Column::Name);
                 let (x, w) = name.map_or((0.0, 200.0), |c| (c.1, c.2));
                 let left = item.left() + x + text_left;
                 Rect::from_min_max(v2(left, cy - h / 2.0), v2(item.left() + x + w - 4.0, cy + h / 2.0))
             }
-            ModeId::LIST => {
+            ClassicMode::List => {
                 Rect::from_min_max(v2(item.left() + text_left, cy - h / 2.0), v2(item.right() - 2.0, cy + h / 2.0))
             }
-            ModeId::TILES => {
+            ClassicMode::Tiles => {
                 let left = item.left() + m::CELL_PAD + icon + m::ICON_GAP - 2.0;
                 let top = (cy - h * 1.5).max(item.top() + 4.0);
                 Rect::from_min_max(v2(left, top), v2(item.right() - 4.0, top + h))
             }
-            _ => {
+            ClassicMode::MediumIcons | ClassicMode::LargeIcons => {
                 let top = item.top() + 6.0 + icon + 2.0;
                 Rect::from_min_max(v2(item.left() + 2.0, top), v2(item.right() - 2.0, top + h))
             }

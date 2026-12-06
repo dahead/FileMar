@@ -23,20 +23,20 @@ mod theme;
 use crate::model::Day;
 use crate::model::{DateKind, DaySpan, Table};
 use filemar_core::settings::ModeId;
+use filemar_core::settings::ViewId;
 use filemar_ui_base::geom::Rect;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::{Feed, Source};
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use filemar_view::view_link::ViewId;
 use filemar_view::view_parts::{Hover, Picks, ScanSlot};
 use std::sync::Arc;
 
 pub(crate) use scan::CalendarMsg;
 
 /// The view's id, the address of its worker messages.
-pub(crate) const ID: ViewId = ViewId("calendar");
+pub(crate) const ID: ViewId = ViewId::new("calendar");
 /// Its preferences: its section of the settings.
-const PREFS: filemar_core::view_sections::Section<CalendarPrefs> = filemar_core::view_sections::Section::new(ID.0);
+const PREFS: filemar_core::view_sections::Section<CalendarPrefs> = filemar_core::view_sections::Section::new(ID);
 
 #[derive(Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]

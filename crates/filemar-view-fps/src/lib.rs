@@ -40,17 +40,17 @@ mod weapons;
 mod world;
 
 use filemar_core::settings::ModeId;
+use filemar_core::settings::ViewId;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
 use filemar_view::core::ItemRef;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::view_cx::ViewMut;
-use filemar_view::view_link::ViewId;
 
 /// The view's id, the address of its worker messages.
-pub(crate) const ID: ViewId = ViewId("fps");
+pub(crate) const ID: ViewId = ViewId::new("fps");
 /// Its preferences: its section of the settings (its settings rows change it too).
-const PREFS: filemar_core::view_sections::Section<model::FpsSettings> = filemar_core::view_sections::Section::new(ID.0);
+const PREFS: filemar_core::view_sections::Section<model::FpsSettings> = filemar_core::view_sections::Section::new(ID);
 
 /// The view's mode.
 pub(crate) const MODE: ModeId = ModeId::new("Fps");

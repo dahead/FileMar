@@ -4,7 +4,7 @@
 //! kept in the settings' `saved_views`. A saved look is whole: it does not follow later changes of the defaults.
 //! Hidden items and thumbnails are no part of it: they decide what filemar shows at all.
 
-use crate::kinds::{Column, ModeId};
+use crate::kinds::{ClassicMode, Column, ModeId, ViewId};
 use crate::settings::IconSizes;
 use crate::view_sections::{Section, ViewSections};
 use filemar_fs::listing::GroupBy;
@@ -30,7 +30,7 @@ pub struct Look {
 
 /// The classic views' section of a look. Core still knows the classic views (their modes, icon sizes and columns);
 /// it moves into the classic view's crate with E4.
-pub const CLASSIC: Section<ClassicLook> = Section::new("classic");
+pub const CLASSIC: Section<ClassicLook> = Section::new(ViewId::CLASSIC);
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -47,7 +47,7 @@ impl Default for ClassicLook {
     /// The look of fresh settings (only for values missing in a saved file).
     fn default() -> Self {
         ClassicLook {
-            zoom: IconSizes::default().get(ModeId::DETAILS),
+            zoom: IconSizes::default().get(ClassicMode::Details),
             columns: Column::DEFAULT.to_vec(),
             widths: BTreeMap::new(),
         }

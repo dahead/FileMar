@@ -52,9 +52,9 @@ impl Grouping {
         self.by = by;
     }
 
-    /// Only the details view shows groups.
+    /// Only a view with columns (the details view) shows groups.
     fn wants(&self, mode: ModeId) -> bool {
-        self.by != GroupBy::None && mode == ModeId::DETAILS
+        self.by != GroupBy::None && mode.classic().is_some_and(|c| c.shows_columns())
     }
 
     /// The view changed to or from details since the shown order was built: it has to be built again.

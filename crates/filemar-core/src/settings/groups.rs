@@ -57,9 +57,9 @@ pub struct ListPrefs {
     /// Visible columns of the details view, in display order.
     pub columns: Columns,
     pub column_widths: BTreeMap<String, f32>,
-    /// Icon sizes (zoom) of the other views; large icons use `large_icon_size`.
+    /// Icon sizes (zoom) of the classic views; stored as the settings `icon_sizes` and `large_icon_size`.
+    #[serde(flatten)]
     pub icon_sizes: IconSizes,
-    pub large_icon_size: LargeIconSize,
     /// Rows scrolled per mouse wheel notch.
     pub scroll_lines: ScrollLines,
     pub show_hidden: bool,
@@ -83,7 +83,7 @@ pub struct ListPrefs {
 impl Default for ListPrefs {
     fn default() -> Self {
         Self {
-            default_view: ModeId::DETAILS,
+            default_view: ClassicMode::Details.id(),
             sort: SortOrder::default(),
             folder_placement: Default::default(),
             group_by: Default::default(),
@@ -91,7 +91,6 @@ impl Default for ListPrefs {
             columns: Columns::default(),
             column_widths: BTreeMap::new(),
             icon_sizes: IconSizes::default(),
-            large_icon_size: LargeIconSize::default(),
             scroll_lines: ScrollLines::new(3),
             show_hidden: false,
             show_thumbnails: false,
@@ -110,7 +109,9 @@ impl ListPrefs {
     pub fn default_look(&self) -> Look {
         let mut look = Look { view: self.default_view, sort: self.sort, group_by: self.group_by, ..Look::default() };
         CLASSIC.change(&mut look.views, |c| {
-            c.zoom = self.icon_size(self.default_view);
+            if let Some(zoom) = self.icon_size(self.default_view) {
+                c.zoom = zoom;
+            }
             c.columns = self.columns.to_vec();
             c.widths.clone_from(&self.column_widths);
         });
@@ -133,7 +134,9 @@ impl ListPrefs {
             let zoom = self.icon_size(view);
             if let Some(saved) = self.saved_views.get_mut(&key) {
                 saved.look.view = view;
-                CLASSIC.change(&mut saved.look.views, |c| c.zoom = zoom);
+                if let Some(zoom) = zoom {
+                    CLASSIC.change(&mut saved.look.views, |c| c.zoom = zoom);
+                }
             }
         }
     }
@@ -169,12 +172,9 @@ impl ListPrefs {
         }
     }
 
-    /// Icon size of `view` in points (its zoom; 0 for a view without icon sizes).
-    pub fn icon_size(&self, view: ModeId) -> u32 {
-        match view {
-            ModeId::LARGE_ICONS => self.large_icon_size.get(),
-            _ => self.icon_sizes.get(view),
-        }
+    /// Icon size of `view` in points (its zoom); `None` for a view without icon sizes (not a classic one).
+    pub fn icon_size(&self, view: ModeId) -> Option<u32> {
+        view.classic().map(|mode| self.icon_sizes.get(mode))
     }
 }
 

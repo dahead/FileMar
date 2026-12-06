@@ -42,9 +42,9 @@ mod states;
 mod theme;
 mod trail;
 
+use filemar_core::settings::ViewId;
 pub(crate) use filemar_view::node_tags::NodeTags;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
-use filemar_view::view_link::ViewId;
 use scene::Shown;
 use sight::Sight;
 
@@ -67,9 +67,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// The view's id, the address of its worker messages.
-pub(crate) const ID: ViewId = ViewId("scape");
+pub(crate) const ID: ViewId = ViewId::new("scape");
 /// Its preferences: its section of the settings.
-const PREFS: filemar_core::view_sections::Section<ScapePrefs> = filemar_core::view_sections::Section::new(ID.0);
+const PREFS: filemar_core::view_sections::Section<ScapePrefs> = filemar_core::view_sections::Section::new(ID);
 
 #[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]

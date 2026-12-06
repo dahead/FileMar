@@ -34,8 +34,8 @@ mod theme;
 mod tips;
 mod zoom;
 
+use filemar_core::settings::ViewId;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
-use filemar_view::view_link::ViewId;
 use frame::{Frame, Hit, Stand};
 use zoom::Zoom;
 
@@ -59,12 +59,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// The view's id, the address of its worker messages.
-pub(crate) const ID: ViewId = ViewId("timeline");
+pub(crate) const ID: ViewId = ViewId::new("timeline");
 /// Its preferences: its section of the settings.
-const PREFS: filemar_core::view_sections::Section<TimelinePrefs> = filemar_core::view_sections::Section::new(ID.0);
+const PREFS: filemar_core::view_sections::Section<TimelinePrefs> = filemar_core::view_sections::Section::new(ID);
 
 /// Its section of a folder's look (`ViewSpec::folder_look`: a tab browsing on drops it).
-const LOOK: filemar_core::view_sections::Section<TimelineLook> = filemar_core::view_sections::Section::new(ID.0);
+const LOOK: filemar_core::view_sections::Section<TimelineLook> = filemar_core::view_sections::Section::new(ID);
 
 #[derive(Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]

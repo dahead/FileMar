@@ -19,7 +19,6 @@ use crate::dialogs::{DialogEvent, Properties};
 use crate::list::{FileList, FolderViewState, ListPane};
 use filemar_core::copy_path::{PathFormat, format_paths};
 use filemar_core::navigation::{Favorite, FavoriteTarget};
-use filemar_core::settings::ModeId;
 use filemar_fs::listing::{GroupBy, NamePatterns, SortOrder};
 use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::rename::{RenameOptions, RenameResult};
@@ -346,11 +345,11 @@ fn list_command_enabled(cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
         Cmd::NewFolder | Cmd::NewTextDocument => !ro,
         Cmd::DiskUsage => local,
         // Gray while every column already has its auto width.
-        Cmd::SizeColumnsToFit => l.mode() == ModeId::DETAILS && l.has_column_widths(),
+        Cmd::SizeColumnsToFit => l.shows_columns() && l.has_column_widths(),
         Cmd::CalculateFolderSizes => local && l.shows_folders(),
         Cmd::SelectNone => l.has_selection(),
         // Groups are drawn by the details view only; a zoom step at the end of the range changes nothing.
-        Cmd::GroupBy(_) => l.mode() == ModeId::DETAILS,
+        Cmd::GroupBy(_) => l.shows_columns(),
         Cmd::Zoom(step) => l.can_zoom(step),
         Cmd::Open => l.has_targets(),
         Cmd::SelectDuplicates(_) => l.has_duplicate_groups(),

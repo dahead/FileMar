@@ -3,7 +3,7 @@
 use super::{Frame, RowsCx, details};
 use crate::marks;
 use crate::paint::{self, IconCtx, ItemState};
-use filemar_core::settings::ModeId;
+use filemar_core::settings::ClassicMode;
 use filemar_ui_base::format;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
@@ -21,7 +21,8 @@ pub(super) fn paint(
 ) -> Range<usize> {
     let list = &mut *rcx.vcx;
     let p = ic.palette;
-    let mode = list.core.mode();
+    // The list paints this for the classic views only; a mode no view shows is the details view's.
+    let mode = list.core.mode().classic().unwrap_or_default();
     let rows = frame.layout.visible(frame.viewport, list.core.shown().view().len());
     for row in rows.clone() {
         let item = list.core.shown().view()[row];
@@ -37,7 +38,7 @@ pub(super) fn paint(
         let text = faded(p.text, fade);
         let cy = rect.center().y;
         match mode {
-            ModeId::LIST | ModeId::DETAILS => {
+            ClassicMode::List | ClassicMode::Details => {
                 let icon = Rect::from_center_size(
                     v2(rect.left() + m::CELL_PAD + icon_size / 2.0, cy),
                     v2(icon_size, icon_size),
@@ -59,7 +60,7 @@ pub(super) fn paint(
                     marks::paint_dots(painter, left, cy, tags, list.tag_colors(), under);
                 }
             }
-            ModeId::TILES => {
+            ClassicMode::Tiles => {
                 let icon = Rect::from_center_size(
                     v2(rect.left() + m::CELL_PAD + icon_size / 2.0, cy),
                     v2(icon_size, icon_size),
@@ -101,7 +102,7 @@ pub(super) fn paint(
                 }
                 list.core.viewport_mut().put_scratch(buf);
             }
-            _ => {
+            ClassicMode::MediumIcons | ClassicMode::LargeIcons => {
                 let icon = Rect::from_min_size(
                     v2(rect.center().x - icon_size / 2.0, rect.top() + 6.0),
                     v2(icon_size, icon_size),

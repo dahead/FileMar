@@ -31,20 +31,20 @@ mod theme;
 mod travel;
 
 use filemar_core::settings::ModeId;
+use filemar_core::settings::ViewId;
 use filemar_fs::listing::Hidden;
 use filemar_fs::tree::{NONE, Tree};
 use filemar_ui_base::geom::Rect;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::Feed;
 use filemar_view::view_cx::ViewMut;
-use filemar_view::view_link::ViewId;
 use filemar_view::view_parts::{DropState, HitMap, Hover, Picks, ScanSlot};
 use std::path::{Path, PathBuf};
 
 /// The view's id, the address of its worker messages.
-pub(crate) const ID: ViewId = ViewId("metro");
+pub(crate) const ID: ViewId = ViewId::new("metro");
 /// Its preferences: its section of the settings.
-const PREFS: filemar_core::view_sections::Section<MetroPrefs> = filemar_core::view_sections::Section::new(ID.0);
+const PREFS: filemar_core::view_sections::Section<MetroPrefs> = filemar_core::view_sections::Section::new(ID);
 
 #[derive(Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]

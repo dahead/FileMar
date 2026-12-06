@@ -5,9 +5,9 @@
 
 use crate::settings_rows::SettingsSpec;
 use crate::view_cmd::{ViewCmd, ViewCmdSpec};
-use crate::view_link::ViewId;
 use crate::view_roles::ListView;
-use filemar_core::settings::ModeId;
+use filemar_core::settings::ViewId;
+use filemar_core::settings::{ClassicMode, ModeId};
 use std::any::TypeId;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -104,7 +104,7 @@ impl ViewRegistry {
 
     /// `mode` if a view shows it, else the details view (an id from a file of a later version, or of a view gone).
     pub fn known(&self, mode: ModeId) -> ModeId {
-        if self.index_of(mode).is_some() { mode } else { ModeId::DETAILS }
+        if self.index_of(mode).is_some() { mode } else { ClassicMode::Details.id() }
     }
 
     /// The view of `mode`'s treatment of the deep selection (a mode no view shows drops it).

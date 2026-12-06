@@ -164,6 +164,17 @@ impl FileList {
         self.core.mode()
     }
 
+    /// Whether the shown view has columns under a header (the details view): only it is grouped and has its columns
+    /// sized to fit.
+    pub(crate) fn shows_columns(&self) -> bool {
+        self.core.mode().classic().is_some_and(|c| c.shows_columns())
+    }
+
+    /// The classic view the list paints itself; a mode no view shows is the details view's.
+    pub(in crate::list) fn classic_mode(&self) -> filemar_core::settings::ClassicMode {
+        self.core.mode().classic().unwrap_or_default()
+    }
+
     /// The items are being read, or will be when the list is shown (dropped for the memory budget).
     pub(crate) fn is_loading(&self) -> bool {
         self.info().is_loading(&self.core)

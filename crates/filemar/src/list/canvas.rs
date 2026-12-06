@@ -14,7 +14,7 @@ use crate::icons::Icons;
 use crate::list::view_states::ViewStates;
 use crate::network::NetworkMonitor;
 use crate::ops::clip::CutMark;
-use filemar_core::settings::ModeId;
+use filemar_core::settings::ClassicMode;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
 use filemar_ui_base::theme::metrics as m;
@@ -71,9 +71,9 @@ impl FileList {
         self.rename.drop_if_lost(self.core.shown().view());
     }
 
-    /// Groups by type once the icon names came (details only).
+    /// Groups by type once the icon names came (only a view with columns is grouped).
     fn sync_group_types(&mut self, cx: &mut Context<Self>) -> Effects {
-        if self.core.mode() != ModeId::DETAILS {
+        if !self.shows_columns() {
             return Effects::NONE;
         }
         let (stamp, exts) = (self.core.content().index_stamp(), self.core.listing().extensions().len());
@@ -97,8 +97,9 @@ impl FileList {
         let (icon, thumbnails_on, stripes) = (self.icon_size(), s.list.show_thumbnails, s.list.alternating_rows);
         let area = Rect::from_bounds(bounds);
         let mut cloud = false;
-        let layout = match self.core.mode() {
-            ModeId::DETAILS => {
+        let mode = self.classic_mode();
+        let layout = match mode {
+            ClassicMode::Details => {
                 cloud = self.annotations.places().is_cloud();
                 let shown = rows::Shown {
                     cloud,
@@ -120,13 +121,13 @@ impl FileList {
                 rows::arrange(&mut views.classic.header, &classic.columns, &classic.widths, shown, avail);
                 Layout::details(views.classic.header.total_width(), icon, self.grouping.rows())
             }
-            ModeId::LIST => Layout::list(area.size(), icon),
-            ModeId::TILES => Layout::tiles(area.size(), icon),
-            _ => Layout::grid(rows::icon_cell(icon), area.size()),
+            ClassicMode::List => Layout::list(area.size(), icon),
+            ClassicMode::Tiles => Layout::tiles(area.size(), icon),
+            ClassicMode::MediumIcons | ClassicMode::LargeIcons => Layout::grid(rows::icon_cell(icon), area.size()),
         };
         self.core.viewport_mut().set_layout(layout.clone());
-        let details_view = self.core.mode() == ModeId::DETAILS;
-        let top = if details_view { m::LIST_HEADER_HEIGHT } else { 0.0 };
+        let header = mode.shows_columns();
+        let top = if header { m::LIST_HEADER_HEIGHT } else { 0.0 };
         let before = self.core.viewport().scroll().offset;
         let n = self.core.shown().view().len();
         self.core.viewport_mut().scroll_mut().update(layout.content_size(n, area.size()), area.size());
@@ -167,14 +168,18 @@ impl FileList {
             self.core.content_mut().icon_generation(icons);
             icons.drop_evicted(window, cx);
             let mut painter = Painter::new(window, cx);
+            // In the rows of small icons only a large enough zoom shows thumbnails.
             let thumbnails = thumbnails_on
-                && (!matches!(self.core.mode(), ModeId::DETAILS | ModeId::LIST) || icon >= rows::THUMBNAIL_MIN);
+                && match mode {
+                    ClassicMode::Details | ClassicMode::List => icon >= rows::THUMBNAIL_MIN,
+                    ClassicMode::Tiles | ClassicMode::MediumIcons | ClassicMode::LargeIcons => true,
+                };
             let mut ic = IconCtx { icons, scale, thumbnails, palette: self.core.palette() };
             let shown_rows = painter.clipped(area, |pt| {
                 self.with_rows(views, |r| {
                     let shown_rows = pt.clipped(frame.clip, |pt| r.paint_items(pt, &frame, &mut ic, style));
                     r.paint_band(pt, &frame);
-                    if details_view {
+                    if header {
                         let bar = Rect::from_min_max(area.min, v2(area.right(), area.top() + m::LIST_HEADER_HEIGHT));
                         r.paint_header(pt, bar, frame.origin.x + m::LIST_MARGIN, pointer);
                     }
@@ -189,7 +194,7 @@ impl FileList {
             shown_rows
         });
         // The media facts (dimensions, duration) of the rows the details view shows.
-        if details_view && shows_media(views.classic.header.cols.iter().map(|&(c, ..)| c)) {
+        if header && shows_media(views.classic.header.cols.iter().map(|&(c, ..)| c)) {
             self.request_media(shown_rows);
         }
         if self.core.pointer().tip.map(|t| t.1) != old_tip {

@@ -8,7 +8,7 @@ use super::level::Level;
 use super::{Fps, Overlay, Target, Then};
 use crate::model::{Opening, Task};
 use crate::theme as tf;
-use filemar_core::settings::ModeId;
+use filemar_core::settings::ClassicMode;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
 use filemar_i18n::t;
@@ -95,7 +95,7 @@ impl Fps {
     pub(crate) fn leave_view(&mut self, vcx: &mut ViewMut<'_>, window: &mut Window) {
         self.steer.look.unlock(window);
         self.screen.overlay = Overlay::None;
-        let mode = self.back_to.filter(|&m| m != crate::MODE).unwrap_or(ModeId::DETAILS);
+        let mode = self.back_to.filter(|&m| m != crate::MODE).unwrap_or(ClassicMode::Details.id());
         vcx.request(ListRequest::SetMode(mode));
     }
 }

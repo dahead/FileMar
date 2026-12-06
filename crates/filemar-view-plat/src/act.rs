@@ -129,8 +129,10 @@ impl Plat {
             }
             Act::Leave => {
                 self.screen.overlay = Overlay::None;
-                let mode =
-                    self.back_to.filter(|&m| m != crate::MODE).unwrap_or(filemar_core::settings::ModeId::DETAILS);
+                let mode = self
+                    .back_to
+                    .filter(|&m| m != crate::MODE)
+                    .unwrap_or(filemar_core::settings::ClassicMode::Details.id());
                 vcx.request(ListRequest::SetMode(mode));
             }
             Act::WarpTo(item) => {

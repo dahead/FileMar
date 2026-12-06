@@ -57,10 +57,23 @@ pub struct SectionLayout {
     pub hidden: Vec<SidebarSection>,
 }
 
-/// The stored section names this version knows (an older or newer version may have others).
+/// The stored sections this version knows, read by their serde names (an older or newer version may have others).
 fn known_sections<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<SidebarSection>, D::Error> {
-    let names = Vec::<String>::deserialize(d)?;
-    Ok(names.iter().filter_map(|n| SidebarSection::ALL.into_iter().find(|s| format!("{s:?}") == *n)).collect())
+    /// One stored entry: a section of this version, or anything else, skipped.
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Entry {
+        Known(SidebarSection),
+        Other(serde::de::IgnoredAny),
+    }
+    let entries = Vec::<Entry>::deserialize(d)?;
+    Ok(entries
+        .into_iter()
+        .filter_map(|e| match e {
+            Entry::Known(section) => Some(section),
+            Entry::Other(_) => None,
+        })
+        .collect())
 }
 
 impl Default for SectionLayout {

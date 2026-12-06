@@ -1,10 +1,10 @@
 //! The states of a list's views: the classic views' state, always there, and the other views' states by registry
 //! position (`filemar_view::registry::ViewSlots`), made on first use.
 
-use filemar_core::settings::ModeId;
+use filemar_core::settings::ClassicMode;
+use filemar_core::settings::ViewId;
 use filemar_i18n::tr_mark;
 use filemar_view::registry::{ModeSpec, ViewRegistry, ViewSlots, ViewSpec, empty_of, make_of};
-use filemar_view::view_link::ViewId;
 use filemar_view::view_roles::ListView;
 
 /// The state of the details, list, tiles and icon views: always there, as they are the usual views.
@@ -17,13 +17,13 @@ pub(super) struct ClassicState {
 /// The classic views; the list paints them itself and keeps their state ([`ViewStates::classic`]) until they are a
 /// view of their own.
 pub(crate) const CLASSIC: ViewSpec = ViewSpec {
-    id: ViewId("classic"),
+    id: ViewId::CLASSIC,
     modes: &[
-        classic(ModeId::DETAILS, tr_mark!("cmd.details")),
-        classic(ModeId::LIST, tr_mark!("cmd.list")),
-        classic(ModeId::TILES, tr_mark!("cmd.tiles")),
-        classic(ModeId::MEDIUM_ICONS, tr_mark!("cmd.medium_icons")),
-        classic(ModeId::LARGE_ICONS, tr_mark!("cmd.large_icons")),
+        classic(ClassicMode::Details),
+        classic(ClassicMode::List),
+        classic(ClassicMode::Tiles),
+        classic(ClassicMode::MediumIcons),
+        classic(ClassicMode::LargeIcons),
     ],
     commands: &[],
     make: make_of::<ClassicState>,
@@ -36,8 +36,15 @@ pub(crate) const CLASSIC: ViewSpec = ViewSpec {
     settings: None,
 };
 
-const fn classic(mode: ModeId, label: &'static str) -> ModeSpec {
-    ModeSpec { mode, label, submenu: None, part: 0 }
+const fn classic(mode: ClassicMode) -> ModeSpec {
+    let label = match mode {
+        ClassicMode::Details => tr_mark!("cmd.details"),
+        ClassicMode::List => tr_mark!("cmd.list"),
+        ClassicMode::Tiles => tr_mark!("cmd.tiles"),
+        ClassicMode::MediumIcons => tr_mark!("cmd.medium_icons"),
+        ClassicMode::LargeIcons => tr_mark!("cmd.large_icons"),
+    };
+    ModeSpec { mode: mode.id(), label, submenu: None, part: 0 }
 }
 
 pub(super) struct ViewStates {

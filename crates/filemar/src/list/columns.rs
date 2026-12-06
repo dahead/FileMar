@@ -4,7 +4,6 @@
 
 use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
-use filemar_core::settings::ModeId;
 use filemar_ui_base::geom::V2;
 use filemar_view::rows::{self, Header, HeaderUse};
 use gpui::Context;
@@ -43,7 +42,7 @@ impl FileList {
 
     /// The details view's header while it is shown (in the other views its last bar is stale).
     pub(super) fn header_shown<'v>(&self, views: &'v mut ViewStates) -> Option<&'v mut Header> {
-        (self.core.mode() == ModeId::DETAILS).then_some(&mut views.classic.header)
+        self.shows_columns().then_some(&mut views.classic.header)
     }
 
     /// Runs what the header answered; returns whether it took the pointer event.

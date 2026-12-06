@@ -71,7 +71,8 @@ pub(crate) fn id(cmd: Cmd) -> String {
 }
 
 /// The id of a command whose argument the settings file keeps in another form: a bool (`Zoom(true)` for zooming
-/// in) or a palette position (`FolderColor(0)` for red, `FolderColor(255)` for no color).
+/// in), a palette position (`FolderColor(0)` for red, `FolderColor(255)` for no color) or a mode's stored name
+/// (`View(Details)`).
 fn stored_argument_id(cmd: Cmd) -> Option<String> {
     let (name, argument) = match cmd {
         Cmd::GoToDifference(step) => ("GoToDifference", (step == Step::Next).to_string()),
@@ -79,6 +80,7 @@ fn stored_argument_id(cmd: Cmd) -> Option<String> {
         Cmd::Zoom(zoom) => ("Zoom", (zoom == ZoomStep::In).to_string()),
         Cmd::SortDirection(direction) => ("SortDescending", (direction == SortDirection::Descending).to_string()),
         Cmd::FolderColor(color) => ("FolderColor", stored_color_position(color).to_string()),
+        Cmd::View(mode) => ("View", mode.as_str().to_owned()),
         _ => return None,
     };
     Some(format!("{name}({argument})"))

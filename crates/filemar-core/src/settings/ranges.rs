@@ -1,7 +1,7 @@
 //! Settings values with a range: each type keeps its value inside the range when it is read from a file and on every
 //! change, so no code can store a value outside it. The file holds the plain number or list.
 
-use crate::kinds::{Column, ModeId};
+use crate::kinds::{ClassicMode, Column};
 use serde::{Deserialize, Serialize};
 
 /// Rows scrolled per mouse wheel notch (1–10).
@@ -221,88 +221,95 @@ impl From<Columns> for Vec<Column> {
     }
 }
 
-/// Zoomed icon size of the details, list, tiles and medium icons views (the rows and cells of a view grow with its
-/// icons), each inside its view's zoom range.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// Zoomed icon size of each classic view (the rows and cells of a view grow with its icons), each inside its view's
+/// zoom range. The file holds two settings: `icon_sizes` for four views and `large_icon_size` for the large icons.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "IconSizesFile", into = "IconSizesFile")]
-pub struct IconSizes(IconSizesFile);
+pub struct IconSizes {
+    details: u32,
+    list: u32,
+    tiles: u32,
+    medium: u32,
+    large: u32,
+}
 
-/// The icon sizes as the file holds them, unchecked.
+impl IconSizes {
+    /// The icon size of `mode`.
+    pub fn get(&self, mode: ClassicMode) -> u32 {
+        match mode {
+            ClassicMode::Details => self.details,
+            ClassicMode::List => self.list,
+            ClassicMode::Tiles => self.tiles,
+            ClassicMode::MediumIcons => self.medium,
+            ClassicMode::LargeIcons => self.large,
+        }
+    }
+
+    /// Sets the icon size of `mode`, limited to its zoom range.
+    pub fn set(&mut self, mode: ClassicMode, size: u32) {
+        let slot = match mode {
+            ClassicMode::Details => &mut self.details,
+            ClassicMode::List => &mut self.list,
+            ClassicMode::Tiles => &mut self.tiles,
+            ClassicMode::MediumIcons => &mut self.medium,
+            ClassicMode::LargeIcons => &mut self.large,
+        };
+        *slot = mode.clamp_zoom(size);
+    }
+}
+
+impl Default for IconSizes {
+    fn default() -> Self {
+        IconSizesFile::default().into()
+    }
+}
+
+/// The icon sizes as the file holds them, unchecked: two settings of the list's preferences, which flatten this.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 struct IconSizesFile {
+    icon_sizes: FourIconSizes,
+    large_icon_size: u32,
+}
+
+/// The `icon_sizes` setting: the classic views but the large icons.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+struct FourIconSizes {
     details: u32,
     list: u32,
     tiles: u32,
     medium: u32,
 }
 
-impl IconSizes {
-    /// The icon size of `view`; 0 for a view without one here (large icons have their own setting).
-    pub fn get(&self, view: ModeId) -> u32 {
-        match view {
-            ModeId::DETAILS => self.0.details,
-            ModeId::LIST => self.0.list,
-            ModeId::TILES => self.0.tiles,
-            ModeId::MEDIUM_ICONS => self.0.medium,
-            _ => 0,
-        }
+impl Default for IconSizesFile {
+    fn default() -> Self {
+        IconSizesFile { icon_sizes: FourIconSizes::default(), large_icon_size: 96 }
     }
 }
 
-impl Default for IconSizesFile {
+impl Default for FourIconSizes {
     fn default() -> Self {
-        IconSizesFile { details: 16, list: 16, tiles: 48, medium: 48 }
+        FourIconSizes { details: 16, list: 16, tiles: 48, medium: 48 }
     }
 }
 
 impl From<IconSizesFile> for IconSizes {
     fn from(f: IconSizesFile) -> Self {
-        use crate::zoom::clamp;
-        IconSizes(IconSizesFile {
-            details: clamp(ModeId::DETAILS, f.details),
-            list: clamp(ModeId::LIST, f.list),
-            tiles: clamp(ModeId::TILES, f.tiles),
-            medium: clamp(ModeId::MEDIUM_ICONS, f.medium),
-        })
+        let four = f.icon_sizes;
+        IconSizes {
+            details: ClassicMode::Details.clamp_zoom(four.details),
+            list: ClassicMode::List.clamp_zoom(four.list),
+            tiles: ClassicMode::Tiles.clamp_zoom(four.tiles),
+            medium: ClassicMode::MediumIcons.clamp_zoom(four.medium),
+            large: ClassicMode::LargeIcons.clamp_zoom(f.large_icon_size),
+        }
     }
 }
 
 impl From<IconSizes> for IconSizesFile {
     fn from(sizes: IconSizes) -> Self {
-        sizes.0
-    }
-}
-
-/// Icon size of the large icons view, inside its zoom range.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "u32", into = "u32")]
-pub struct LargeIconSize(u32);
-
-impl LargeIconSize {
-    pub fn new(size: u32) -> Self {
-        LargeIconSize(crate::zoom::clamp(ModeId::LARGE_ICONS, size))
-    }
-
-    pub fn get(self) -> u32 {
-        self.0
-    }
-}
-
-impl Default for LargeIconSize {
-    fn default() -> Self {
-        LargeIconSize(96)
-    }
-}
-
-impl From<u32> for LargeIconSize {
-    fn from(size: u32) -> Self {
-        Self::new(size)
-    }
-}
-
-impl From<LargeIconSize> for u32 {
-    fn from(size: LargeIconSize) -> Self {
-        size.0
+        let IconSizes { details, list, tiles, medium, large } = sizes;
+        IconSizesFile { icon_sizes: FourIconSizes { details, list, tiles, medium }, large_icon_size: large }
     }
 }
