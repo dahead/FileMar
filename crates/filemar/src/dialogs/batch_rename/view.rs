@@ -167,7 +167,7 @@ fn preview_rows(dialog: &BatchRename, range: Range<usize>, p: &Palette) -> Vec<A
         .map(|r| {
             let (text, color) = match r.problem {
                 Some(problem) => (format!("{}  –  {}", r.new, problem.message()), Tone::Error.color(p)),
-                None if r.new == r.old => (r.new.clone(), p.text_tertiary),
+                None if r.new == r.old.as_str() => (r.new.clone(), p.text_tertiary),
                 None => (r.new.clone(), p.text),
             };
             div()
@@ -176,7 +176,7 @@ fn preview_rows(dialog: &BatchRename, range: Range<usize>, p: &Palette) -> Vec<A
                 .items_center()
                 .gap(px(12.0))
                 .h(px(m::LIST_ITEM_HEIGHT))
-                .child(cell().child(r.old.clone()))
+                .child(cell().child(r.old.to_string()))
                 .child(cell().text_color(color).child(text))
                 .into_any_element()
         })

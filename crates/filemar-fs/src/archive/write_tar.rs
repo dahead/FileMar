@@ -5,6 +5,7 @@
 use super::source::{Shortfall, Source};
 use super::walk::{Item, Walk};
 use crate::path::ArchiveFormat;
+use crate::transfer::OpCause;
 use std::cell::Cell;
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
@@ -58,7 +59,7 @@ fn tar_into<W: Write>(walk: &Walk, out: W) -> io::Result<W> {
             let data = walk.meter().reader(Source::new(file, meta.len(), Shortfall::PadWithZeros, &failed));
             tar.append_data(&mut header, name.as_str(), data)?;
             if let Some(e) = failed.take() {
-                walk.skip(&path, filemar_i18n::tf!("archive.stored_incomplete_rest_filled", e));
+                walk.skip(&path, OpCause::StoredIncomplete(e.into()));
             }
             Ok(())
         }

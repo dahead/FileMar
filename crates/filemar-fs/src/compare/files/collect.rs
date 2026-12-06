@@ -11,11 +11,12 @@ use crate::listing::DirReader;
 use crate::listing::{Attr, HardLinkId, ItemMeta};
 use crate::path::LocalPath;
 use crate::time::Timestamp;
-use crate::transfer::Progress;
+use crate::transfer::{OpCause, Progress};
 use crate::vfs::{FileIdentity, Files};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry as Slot;
 use std::ffi::OsStr;
+use std::io;
 use std::path::PathBuf;
 
 /// A walk leaves these files out: links, and cloud files whose reading would download them.
@@ -143,12 +144,12 @@ pub(super) fn collect<'a>(
         let meta = match std::fs::metadata(path) {
             Ok(meta) if meta.is_file() => crate::listing::meta_from_std(&meta),
             Ok(_) => {
-                fail(result, Some(i as u32), path, filemar_i18n::t("common.not_regular_file"));
+                fail(result, Some(i as u32), path, OpCause::NotRegularFile);
                 c.given_entry.push(None);
                 continue;
             }
             Err(e) => {
-                fail(result, Some(i as u32), path, &e.to_string());
+                fail(result, Some(i as u32), path, e);
                 c.given_entry.push(None);
                 continue;
             }
@@ -226,7 +227,7 @@ fn walk(
             found.push((Entry { size: meta.size, modified: meta.modified, origin }, meta.hard_link_id));
         });
         if let Err(e) = read {
-            fail(result, None, &dir, &e.to_string());
+            fail(result, None, &dir, e);
         }
         if found.is_empty() {
             continue;
@@ -251,6 +252,6 @@ fn walk(
 }
 
 /// Notes in `result` that the file of entry `e` could not be read.
-pub(super) fn fail_entry(result: &mut CompareResult, c: &Candidates<'_>, e: u32, message: &str) {
-    fail(result, c.given_index(e), &c.path(e), message);
+pub(super) fn fail_entry(result: &mut CompareResult, c: &Candidates<'_>, e: u32, error: io::Error) {
+    fail(result, c.given_index(e), &c.path(e), error);
 }

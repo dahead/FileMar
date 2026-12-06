@@ -24,7 +24,7 @@ pub(super) fn resolve(sides: &mut Sides, path: &ItemPath, outcome: &mut OpOutcom
     match sides.resolve(path) {
         Ok(side) => Some(side),
         Err(e) => {
-            outcome.errors.push(OpError::new(path.to_path_buf(), e.to_string()));
+            outcome.errors.push(OpError::new(path.to_path_buf(), e));
             None
         }
     }

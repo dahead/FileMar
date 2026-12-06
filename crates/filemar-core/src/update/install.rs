@@ -45,7 +45,7 @@ fn prepare_inner(
     let io = |e: io::Error| if control.is_cancelled() { UpdateError::Cancelled } else { UpdateError::from(e) };
     let hash = |path: &Path| sha256_file(path, control, &mut |_| {});
     let got = hash(download).map_err(io)?;
-    if !got.eq_ignore_ascii_case(package.sha256.trim()) {
+    if !got.matches_hex(&package.sha256) {
         return Err(UpdateError::PackageDamaged);
     }
     let _ = fs::remove_file(new_exe);
@@ -58,7 +58,7 @@ fn prepare_inner(
         return Err(UpdateError::Cancelled);
     }
     let got = hash(new_exe).map_err(io)?;
-    if !got.eq_ignore_ascii_case(package.exe_sha256.trim()) {
+    if !got.matches_hex(&package.exe_sha256) {
         return Err(UpdateError::ProgramMismatch);
     }
     Ok(())

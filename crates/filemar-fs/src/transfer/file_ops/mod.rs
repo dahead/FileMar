@@ -8,7 +8,7 @@
 //! computer has a trash and undo.
 //!
 //! Rules:
-//! - The operation always continues after an error; errors are collected as (path, message).
+//! - The operation always continues after an error; errors are collected as (path, cause).
 //! - Copying into the same folder creates "name - Copy.ext"; moving into the same folder does nothing.
 //! - A folder is never copied or moved into itself or a subfolder of itself.
 //! - Moving tries a rename first within one file system and falls back to copy + delete across volumes.
@@ -19,6 +19,7 @@
 //!   file under a temporary name first, so a cancelled or failed copy leaves the old file as it was.
 //! - What the file system keeps with a file travels with it through the platform's [`Files`].
 
+mod cause;
 mod conflict;
 mod count;
 mod engine;
@@ -31,6 +32,7 @@ mod sides;
 mod totals;
 mod trash;
 
+pub use cause::{IoFailure, OpCause};
 pub use conflict::{
     Conflict, ConflictHandler, ConflictPlace, ConflictPolicy, ConflictRequest, Decision, FixedDecision, Resolution,
     channel_handler, same_content,

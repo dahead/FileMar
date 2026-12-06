@@ -1,5 +1,6 @@
 //! Move to the recycle bin / trash through the platform's [`Trash`](super::op::Trash), in batches.
 
+use super::cause::OpCause;
 use super::op::{OpContext, OpError, OpOutcome};
 use super::progress::{Phase, Progress};
 use crate::control::Control;
@@ -29,9 +30,9 @@ pub(super) fn trash(
         let failed = ctx.trash.trash(&paths);
         for path in paths {
             match failed.iter().find(|e| e.path == path) {
-                Some(e) => outcome.errors.push(OpError::at(&path, e.message.clone())),
+                Some(e) => outcome.errors.push(OpError::at(&path, e.cause.clone())),
                 None if path.symlink_metadata().is_ok() => {
-                    outcome.errors.push(OpError::at(&path, filemar_i18n::t("ops.still_exists_after_moving")))
+                    outcome.errors.push(OpError::at(&path, OpCause::StillExists))
                 }
                 None => outcome.trashed.push(path),
             }

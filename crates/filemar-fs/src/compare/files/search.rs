@@ -1,7 +1,7 @@
 //! Finding duplicate files: the candidates by size, then by a prefix hash, then by content.
 
 use super::collect::{Candidates, fail_entry};
-use super::read::{Hash, Pair, compare_pair, hash_file};
+use super::read::{ContentHash, Hashed, Pair, Side, compare_pair, hash_file};
 use super::result::{CompareResult, File, Group, Pairing, Search};
 use crate::control::Control;
 use crate::listing::DirReader;
@@ -32,7 +32,7 @@ pub fn compare(
     progress.set_phase(Phase::Running);
 
     // Each distinct file ends up unique, failed, or in a group keyed by its hash.
-    let mut found: Vec<(Hash, u64, Vec<u32>)> = Vec::new();
+    let mut found: Vec<(ContentHash, u64, Vec<u32>)> = Vec::new();
     let mut unique: Vec<u32> = Vec::new();
     for run in runs() {
         if result.cancelled {
@@ -61,7 +61,7 @@ fn split(
     c: &Candidates<'_>,
     size: u64,
     group: &[u32],
-    found: &mut Vec<(Hash, u64, Vec<u32>)>,
+    found: &mut Vec<(ContentHash, u64, Vec<u32>)>,
     unique: &mut Vec<u32>,
     control: &Control,
     progress: &Progress,
@@ -74,9 +74,12 @@ fn split(
                 unique.extend([a, b]);
             }
             Ok(Pair::Cancelled) => result.cancelled = true,
-            Err((which, e)) => {
-                let (bad, good) = if which == 0 { (a, b) } else { (b, a) };
-                fail_entry(result, c, bad, &e.to_string());
+            Err((side, e)) => {
+                let (bad, good) = match side {
+                    Side::A => (a, b),
+                    Side::B => (b, a),
+                };
+                fail_entry(result, c, bad, e);
                 unique.push(good);
             }
         }
@@ -113,19 +116,19 @@ fn hash_all(
     count_from: u64,
     control: &Control,
     progress: &Progress,
-) -> Option<Vec<(Hash, Vec<u32>)>> {
-    let mut by_hash: Vec<(Hash, Vec<u32>)> = Vec::new();
+) -> Option<Vec<(ContentHash, Vec<u32>)>> {
+    let mut by_hash: Vec<(ContentHash, Vec<u32>)> = Vec::new();
     for &e in group {
         match hash_file(&c.path(e), limit, count_from, control, progress) {
-            Ok(Some(hash)) => match by_hash.iter_mut().find(|(h, _)| *h == hash) {
+            Ok(Hashed::Done(hash)) => match by_hash.iter_mut().find(|(h, _)| *h == hash) {
                 Some((_, members)) => members.push(e),
                 None => by_hash.push((hash, vec![e])),
             },
-            Ok(None) => {
+            Ok(Hashed::Cancelled) => {
                 result.cancelled = true;
                 return None;
             }
-            Err(err) => fail_entry(result, c, e, &err.to_string()),
+            Err(err) => fail_entry(result, c, e, err),
         }
     }
     Some(by_hash)
@@ -136,7 +139,7 @@ fn finish(
     result: &mut CompareResult,
     c: &Candidates<'_>,
     search: &Search<'_>,
-    found: Vec<(Hash, u64, Vec<u32>)>,
+    found: Vec<(ContentHash, u64, Vec<u32>)>,
     unique: &[u32],
 ) {
     let listed = search.folders.is_empty();
@@ -147,7 +150,7 @@ fn finish(
     let mut found = found;
     // Largest first; then in the order given or found.
     found.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.2.iter().min().cmp(&b.2.iter().min())));
-    let file = |e: u32, hash: Option<Hash>| {
+    let file = |e: u32, hash: Option<ContentHash>| {
         let entry = c.entries()[e as usize];
         File { path: c.path(e), size: entry.size(), modified: entry.modified(), hash }
     };

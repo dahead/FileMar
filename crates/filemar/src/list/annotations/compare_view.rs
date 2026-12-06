@@ -102,7 +102,7 @@ impl FileList {
                     return;
                 }
                 done.fetch_add(1, Ordering::Relaxed);
-                let value = value.unwrap_or_else(|e| filemar_i18n::tf!("compare.checksum_failed", e));
+                let value = value.map_or_else(|e| filemar_i18n::tf!("compare.checksum_failed", e), |d| d.to_hex());
                 send(Async::Annotations(super::AnnotationMsg::Checksum(run, i, value)));
             }
         });

@@ -24,4 +24,4 @@ pub use entry::{ArchiveEntry, Link};
 pub use extract::{extract, extract_here, extract_with};
 pub use extract_job::extract_job;
 pub use index::ArchiveIndex;
-pub use write::{Existing, ExtractResult};
+pub use write::{Existing, ExtractError, ExtractResult};

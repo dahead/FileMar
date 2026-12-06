@@ -4,7 +4,7 @@
 
 use super::entry::{ArchiveEntry, Link};
 use super::meter::Meter;
-use super::write::{DiskLinks, Existing, ExtractResult, Job, record, safe_join, write_from};
+use super::write::{DiskLinks, Existing, ExtractError, ExtractResult, Job, record, safe_join, write_from};
 use crate::path::{ArchiveFormat, ArchivePath};
 use crate::time::Timestamp;
 use std::collections::HashMap;
@@ -109,7 +109,7 @@ pub(super) fn extract_7z(archive: &Path, root: &Path, existing: Existing, meter:
         }
         if entry.is_directory() {
             if let Err(e) = fs::create_dir_all(&dest) {
-                result.errors.push((path, e.to_string()));
+                result.errors.push(ExtractError { path, error: e.into() });
             }
             return Ok(Continue);
         }

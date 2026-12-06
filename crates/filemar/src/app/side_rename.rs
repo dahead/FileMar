@@ -13,7 +13,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::sidebar::{Row, RowTarget, Section};
 use crate::widgets::{self, InputEvent, TextInput};
 use filemar_core::undo::UndoEntry;
-use filemar_fs::path::{ItemPath, LocalPath, NameShape, Place};
+use filemar_fs::path::{FileName, ItemPath, LocalPath, NameShape, Place};
 use filemar_fs::search::{self, SavedSearch, SavedSearchId};
 use filemar_fs::tags::TagId;
 use filemar_i18n::t;
@@ -22,6 +22,7 @@ use gpui::{
     AnyElement, App, AppContext as _, Entity, Focusable as _, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription, Window, deferred, div, px,
 };
+use std::ffi::OsString;
 use std::path::Path;
 
 /// What a rename in the pane changes.
@@ -312,8 +313,9 @@ fn rename_item(path: &Path, original: &str, text: &str, wcx: &mut WinCx<'_, '_>)
     if new == original || rules.problem(&new).is_some() {
         return;
     }
+    let Some(to) = FileName::new(&new) else { return };
     let case_only = platform.path_case().eq(&new, original);
-    let (at, from, old, to) = (folder.clone(), path.to_path_buf(), original.to_owned(), new.clone());
+    let (at, from, old) = (folder.clone(), path.to_path_buf(), OsString::from(original));
     // The navigation pane renames only items on this computer.
     let work = move || crate::ops::rename::rename_item(&at, &from, &old, &to, case_only, false);
     let old = original.to_owned();

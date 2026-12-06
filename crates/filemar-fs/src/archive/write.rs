@@ -5,6 +5,7 @@
 use super::meter::Meter;
 use crate::path::ArchivePath;
 use crate::time::Timestamp;
+use crate::transfer::IoFailure;
 use crate::vfs::{Files, remove_entry, temp_sibling};
 use filetime::FileTime;
 use std::collections::HashMap;
@@ -19,8 +20,15 @@ pub struct ExtractResult {
     pub files: usize,
     /// Files not written because they exist (no overwrite) or point outside the target.
     pub skipped: Vec<ArchivePath>,
-    pub errors: Vec<(ArchivePath, String)>,
+    pub errors: Vec<ExtractError>,
     pub cancelled: bool,
+}
+
+/// An entry that could not be extracted, and why.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExtractError {
+    pub path: ArchivePath,
+    pub error: IoFailure,
 }
 
 /// One file to write: its position in the archive, where it goes, its path inside the archive and its date.
@@ -113,7 +121,7 @@ pub(super) fn record_one(result: &mut ExtractResult, path: ArchivePath, made: io
     match made {
         Ok(true) => result.files += 1,
         Ok(false) => result.skipped.push(path),
-        Err(e) => result.errors.push((path, e.to_string())),
+        Err(e) => result.errors.push(ExtractError { path, error: e.into() }),
     }
 }
 
@@ -127,7 +135,7 @@ pub(super) fn record(result: &mut ExtractResult, path: ArchivePath, written: io:
             result.cancelled = true;
             return false;
         }
-        Err(e) => result.errors.push((path, e.to_string())),
+        Err(e) => result.errors.push(ExtractError { path, error: e.into() }),
     }
     true
 }

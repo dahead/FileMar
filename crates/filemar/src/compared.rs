@@ -4,7 +4,7 @@
 //! record goes and no open compare view keeps it. Also the result's texts: the one-line summary of the card and
 //! the bar, and the plain text of Copy and "Export as .txt…".
 
-use filemar_fs::compare::{CompareResult, Pairing};
+use filemar_fs::compare::{CompareResult, ContentHash, Pairing};
 use filemar_fs::listing::ItemVec;
 use filemar_fs::transfer::JobId;
 use filemar_i18n::t;
@@ -87,16 +87,16 @@ pub(crate) fn export_text(result: &CompareResult, checksums: Option<(&str, &[Opt
         }
     }
     for e in &result.errors {
-        out.push_str(&format!("\n{}: {}", e.path.display(), e.message));
+        out.push_str(&format!("\n{e}"));
     }
     out
 }
 
 /// A duplicate group's header: "BLAKE3 1f3a… · 3 files · 12.5 MB".
-pub(crate) fn group_title(hash: &[u8; 32], files: usize, size: u64) -> String {
+pub(crate) fn group_title(hash: &ContentHash, files: usize, size: u64) -> String {
     let mut bytes = String::new();
     filemar_ui_base::format::size_human(size, &mut bytes);
-    tf!("compare.group_title", filemar_fs::usage::to_hex(hash), tn!("compare.n_files", files), bytes)
+    tf!("compare.group_title", hash.to_hex(), tn!("compare.n_files", files), bytes)
 }
 
 fn number(n: u64) -> String {

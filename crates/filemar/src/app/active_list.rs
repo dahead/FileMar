@@ -181,7 +181,7 @@ fn renamed(folder: &Path, result: &RenameResult, wcx: &mut WinCx<'_, '_>) {
     let message = match result.errors.first() {
         Some(e) => {
             let (n, name) = (result.errors.len(), e.path.file_name().unwrap_or_default().to_string_lossy());
-            (filemar_i18n::tn!("app.not_renamed", n, n, name, e.message), true)
+            (filemar_i18n::tn!("app.not_renamed", n, n, name, e.cause), true)
         }
         None => (filemar_i18n::tn!("app.items_renamed", result.done.len()), false),
     };

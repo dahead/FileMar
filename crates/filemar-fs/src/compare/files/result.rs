@@ -1,9 +1,9 @@
 //! What a comparison of files is asked and what it found: plain values.
 
-use super::read::Hash;
+use super::read::ContentHash;
 use crate::path::LocalPath;
 use crate::time::Timestamp;
-use crate::transfer::OpError;
+use crate::transfer::{OpCause, OpError};
 use std::path::{Path, PathBuf};
 
 /// What to compare: files given one by one and folders searched with everything below them.
@@ -23,13 +23,13 @@ pub struct File {
     /// Last modified, as read for the comparison.
     pub modified: Option<Timestamp>,
     /// Its BLAKE3 hash where it was computed (duplicates; files of a size group that had to be hashed).
-    pub hash: Option<Hash>,
+    pub hash: Option<ContentHash>,
 }
 
 /// Files with the same contents.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Group {
-    pub hash: Hash,
+    pub hash: ContentHash,
     pub size: u64,
     /// Indices into [`CompareResult::files`], in the order they were given or found.
     pub files: Vec<u32>,
@@ -75,7 +75,7 @@ impl CompareResult {
 }
 
 /// Notes in `result` a file or folder that could not be read; `given` is its index among the given files.
-pub(super) fn fail(result: &mut CompareResult, given: Option<u32>, path: &Path, message: &str) {
+pub(super) fn fail(result: &mut CompareResult, given: Option<u32>, path: &Path, cause: impl Into<OpCause>) {
     result.failed.extend(given);
-    result.errors.push(OpError { path: path.to_path_buf(), message: message.to_owned() });
+    result.errors.push(OpError::new(path.to_path_buf(), cause));
 }

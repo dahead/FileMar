@@ -6,6 +6,7 @@ use crate::vfs::Files;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use super::cause::OpCause;
 use super::conflict::ConflictHandler;
 
 /// Whether items going to another place stay where they were (a copy) or leave it (a move).
@@ -70,29 +71,31 @@ pub struct OpContext {
     pub hub: Option<&'static dyn crate::server::RemoteHub>,
 }
 
-/// What went wrong with one item: its path and the text the user reads (translated where it is made).
+/// What went wrong with one item: its path and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpError {
     pub path: PathBuf,
-    pub message: String,
+    pub cause: OpCause,
 }
 
 impl OpError {
-    pub fn new(path: PathBuf, message: impl Into<String>) -> Self {
-        Self { path, message: message.into() }
+    pub fn new(path: PathBuf, cause: impl Into<OpCause>) -> Self {
+        Self { path, cause: cause.into() }
     }
 
-    /// The error `message` at `path`.
-    pub(crate) fn at(path: &Path, message: impl Into<String>) -> Self {
-        Self::new(path.to_path_buf(), message)
+    /// The error `cause` at `path`.
+    pub(crate) fn at(path: &Path, cause: impl Into<OpCause>) -> Self {
+        Self::new(path.to_path_buf(), cause)
     }
 }
 
 impl std::fmt::Display for OpError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}: {}", self.path.display(), self.message)
+        write!(f, "{}: {}", self.path.display(), self.cause)
     }
 }
+
+impl std::error::Error for OpError {}
 
 /// What actually happened; the basis for the undo entry.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

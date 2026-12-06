@@ -143,14 +143,14 @@ impl Transfers {
         wcx.later(file_ops::at, move |t, wcx| t.refresh_folders(&folders, wcx));
         let text = match (step, &errors[..]) {
             (HistoryStep::Undo, []) => tf!("ops.undone", undo_what(&entry)),
-            (HistoryStep::Undo, [e]) => tf!("ops.could_not_undo", undo_what(&entry), e.path.display(), e.message),
+            (HistoryStep::Undo, [e]) => tf!("ops.could_not_undo", undo_what(&entry), e.path.display(), e.cause),
             (HistoryStep::Undo, [e, ..]) => {
-                tn!("ops.could_not_undo_items", errors.len(), undo_what(&entry), errors.len(), e.message)
+                tn!("ops.could_not_undo_items", errors.len(), undo_what(&entry), errors.len(), e.cause)
             }
             (HistoryStep::Redo, []) => tf!("ops.redone", redo_what(&entry)),
-            (HistoryStep::Redo, [e]) => tf!("ops.could_not_redo", redo_what(&entry), e.path.display(), e.message),
+            (HistoryStep::Redo, [e]) => tf!("ops.could_not_redo", redo_what(&entry), e.path.display(), e.cause),
             (HistoryStep::Redo, [e, ..]) => {
-                tn!("ops.could_not_redo_items", errors.len(), redo_what(&entry), errors.len(), e.message)
+                tn!("ops.could_not_redo_items", errors.len(), redo_what(&entry), errors.len(), e.cause)
             }
         };
         self.show_message(text, !errors.is_empty(), wcx.cx);

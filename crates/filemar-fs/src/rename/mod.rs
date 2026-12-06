@@ -8,7 +8,7 @@ pub use execute::{RenameError, RenameResult, execute, rename_one};
 
 use crate::listing::ItemKind;
 use crate::path::PathCase;
-use crate::path::{NameParts, NameRules, NameShape};
+use crate::path::{FileName, NameParts, NameRules, NameShape};
 use crate::time::Timestamp;
 use regex::{NoExpand, Regex, RegexBuilder};
 use std::collections::HashMap;
@@ -68,7 +68,7 @@ impl Default for RenameOptions {
 /// An item to rename, in display order (the counter follows this order).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RenameSource {
-    pub name: String,
+    pub name: FileName,
     pub kind: ItemKind,
     /// Last write time.
     pub modified: Option<Timestamp>,
@@ -99,9 +99,22 @@ impl RenameProblem {
     }
 }
 
+/// A search text that is no valid regular expression, and why.
+#[derive(Clone, Debug)]
+pub struct RegexError(regex::Error);
+
+impl std::fmt::Display for RegexError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl std::error::Error for RegexError {}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RenamePreview {
-    pub old: String,
+    pub old: FileName,
+    /// The name it would get; not a valid name where `problem` says so.
     pub new: String,
     pub problem: Option<RenameProblem>,
 }
@@ -109,7 +122,7 @@ pub struct RenamePreview {
 impl RenamePreview {
     /// Will this item be renamed?
     pub fn is_change(&self) -> bool {
-        self.problem.is_none() && self.new != self.old
+        self.problem.is_none() && self.new != self.old.as_str()
     }
 }
 
@@ -128,11 +141,11 @@ pub struct FolderContext<'a> {
 pub fn preview(sources: &[RenameSource], options: &RenameOptions, ctx: &FolderContext) -> Vec<RenamePreview> {
     let search = match compile(options) {
         Ok(search) => search,
-        Err(()) => {
+        Err(_) => {
             let problem = Some(RenameProblem::InvalidRegex);
             return sources
                 .iter()
-                .map(|s| RenamePreview { old: s.name.clone(), new: s.name.clone(), problem })
+                .map(|s| RenamePreview { old: s.name.clone(), new: s.name.to_string(), problem })
                 .collect();
         }
     };
@@ -153,12 +166,12 @@ pub fn preview(sources: &[RenameSource], options: &RenameOptions, ctx: &FolderCo
     previews
 }
 
-fn compile(options: &RenameOptions) -> Result<Option<Regex>, ()> {
+fn compile(options: &RenameOptions) -> Result<Option<Regex>, RegexError> {
     if options.search.is_empty() {
         return Ok(None);
     }
     let source = if options.use_regex { options.search.clone() } else { regex::escape(&options.search) };
-    RegexBuilder::new(&source).case_insensitive(!options.match_case).build().map(Some).map_err(|_| ())
+    RegexBuilder::new(&source).case_insensitive(!options.match_case).build().map(Some).map_err(RegexError)
 }
 
 fn replace(text: &str, re: &Regex, options: &RenameOptions) -> String {
@@ -172,7 +185,7 @@ fn replace(text: &str, re: &Regex, options: &RenameOptions) -> String {
 
 fn new_name(src: &RenameSource, index: usize, o: &RenameOptions, re: Option<&Regex>, ctx: &FolderContext) -> String {
     let shape = NameShape::of(src.kind);
-    let NameParts { stem, ext } = shape.split(&src.name);
+    let NameParts { stem, ext } = shape.split(src.name.as_str());
     let ext = ext.strip_prefix('.').unwrap_or(ext);
     let (mut stem, mut ext) = (stem.to_owned(), ext.to_owned());
     if let Some(re) = re {
@@ -180,7 +193,7 @@ fn new_name(src: &RenameSource, index: usize, o: &RenameOptions, re: Option<&Reg
             Scope::NameOnly => stem = replace(&stem, re, o),
             Scope::ExtensionOnly => ext = replace(&ext, re, o),
             Scope::NameAndExtension => {
-                let full = replace(&src.name, re, o);
+                let full = replace(src.name.as_str(), re, o);
                 let NameParts { stem: s, ext: e } = shape.split(&full);
                 (stem, ext) = (s.to_owned(), e.strip_prefix('.').unwrap_or(e).to_owned());
             }
@@ -229,18 +242,21 @@ pub(crate) fn change_case(s: &str, case: CaseChange) -> String {
 /// until nothing changes (the folder is asked about a name once).
 fn mark_collisions(previews: &mut [RenamePreview], ctx: &FolderContext) {
     let sources: std::collections::HashSet<String> =
-        previews.iter().map(|p| ctx.case.key(&p.old).into_owned()).collect();
+        previews.iter().map(|p| ctx.case.key(p.old.as_str()).into_owned()).collect();
     let mut first = true;
     loop {
         // The names that stay: of items that are skipped.
-        let staying: std::collections::HashSet<String> =
-            previews.iter().filter(|p| p.problem.is_some()).map(|p| ctx.case.key(&p.old).into_owned()).collect();
+        let staying: std::collections::HashSet<String> = previews
+            .iter()
+            .filter(|p| p.problem.is_some())
+            .map(|p| ctx.case.key(p.old.as_str()).into_owned())
+            .collect();
         let mut counts: HashMap<String, usize> = HashMap::new();
         for p in previews.iter().filter(|p| p.problem.is_none()) {
             *counts.entry(ctx.case.key(&p.new).into_owned()).or_default() += 1;
         }
         let mut changed = false;
-        for p in previews.iter_mut().filter(|p| p.problem.is_none() && p.new != p.old) {
+        for p in previews.iter_mut().filter(|p| p.problem.is_none() && p.new != p.old.as_str()) {
             let key = ctx.case.key(&p.new).into_owned();
             p.problem = if counts[&key] > 1 {
                 Some(RenameProblem::Duplicate)

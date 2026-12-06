@@ -67,7 +67,7 @@ fn download(sources: Vec<RemotePath>, folder: &LocalPath) -> io::Result<()> {
     };
     let outcome = transfer::run(&request, &ctx, &Control::new(), &Progress::default());
     match outcome.errors.first() {
-        Some(e) => Err(io::Error::other(format!("{}: {}", e.path.display(), e.message))),
+        Some(e) => Err(io::Error::other(e.clone())),
         None => Ok(()),
     }
 }
@@ -256,8 +256,8 @@ pub(crate) fn materialize_with(
         if result.cancelled {
             return Err(filemar_fs::control::Cancelled.into());
         }
-        if let Some((name, e)) = result.errors.first() {
-            return Err(io::Error::other(format!("{name}: {e}")));
+        if let Some(e) = result.errors.first() {
+            return Err(io::Error::other(format!("{}: {}", e.path, e.error)));
         }
         // Extracted into filemar's own temporary folder.
         out.extend(result.created.into_iter().map(LocalPath::from_system));

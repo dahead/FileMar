@@ -3,14 +3,13 @@
 
 use filemar_core::job::JobResult;
 use filemar_fs::control::Control;
-use filemar_fs::transfer::{OpError, OpOutcome, Phase, Progress};
-use filemar_i18n::t;
+use filemar_fs::transfer::{OpCause, OpError, OpOutcome, Phase, Progress};
 use filemar_platform::{TrashPurged, TrashRestored};
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-fn error(outcome: &mut OpOutcome, path: PathBuf, message: impl Into<String>) {
-    outcome.errors.push(OpError { path, message: message.into() });
+fn error(outcome: &mut OpOutcome, path: PathBuf, cause: impl Into<OpCause>) {
+    outcome.errors.push(OpError::new(path, cause));
 }
 
 /// Restores the trash items whose ids are in `ids`, one by one, so each failure is reported for its item, with one
@@ -33,7 +32,7 @@ pub(super) fn restore(ids: &[OsString], control: &Control, progress: &Progress) 
                 progress.set_current(&e.path);
                 outcome.errors.push(e);
             }
-            TrashRestored::NotFound => error(&mut outcome, PathBuf::from(&ids[i]), t("ops.not_trash")),
+            TrashRestored::NotFound => error(&mut outcome, PathBuf::from(&ids[i]), OpCause::NotInTrash),
         }
         progress.add_items(1);
         control.checkpoint().is_ok()
@@ -63,7 +62,7 @@ pub(super) fn purge(ids: Option<&[OsString]>, control: &Control, progress: &Prog
         control.checkpoint().is_ok()
     });
     if let Err(e) = listed {
-        error(&mut outcome, PathBuf::new(), e.to_string());
+        error(&mut outcome, PathBuf::new(), e);
     }
     JobResult { outcome, undo: None }
 }

@@ -91,6 +91,6 @@ impl RenamePlan {
 
     /// The old and new names of every change, for the worker.
     pub(super) fn pairs(&self) -> Vec<(OsString, OsString)> {
-        self.previews.iter().filter(|r| r.is_change()).map(|r| (r.old.clone().into(), r.new.clone().into())).collect()
+        self.previews.iter().filter(|r| r.is_change()).map(|r| (r.old.as_str().into(), r.new.clone().into())).collect()
     }
 }

@@ -24,7 +24,7 @@ impl RowFacts for ListInfo<'_> {
     fn compared_hash(&self, core: &ListCore, i: ItemIx, out: &mut String) {
         out.clear();
         if let Some(hash) = self.compare_result(core).and_then(|r| r.files.get(i.as_usize())).and_then(|f| f.hash) {
-            out.push_str(&filemar_fs::usage::to_hex(&hash[..8]));
+            out.push_str(&hash.short_hex(8));
             out.push('…');
         }
     }

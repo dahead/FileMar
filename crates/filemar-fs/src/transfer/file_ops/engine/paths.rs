@@ -2,6 +2,7 @@
 //! way there, free names, and the path as the outcome and the errors name it.
 
 use crate::path::{CopyMark, NameShape, free_name};
+use crate::transfer::file_ops::cause::OpCause;
 use crate::transfer::file_ops::op::OpError;
 use crate::vfs::{EntryKind, Vfs, VfsPath};
 use std::ffi::OsStr;
@@ -13,9 +14,9 @@ pub(super) fn shown<F: Vfs>(fs: &F, path: &F::Path) -> PathBuf {
     fs.item_path(path).into_path_buf()
 }
 
-/// The error `message` at `path` of `fs`.
-pub(super) fn error_at<F: Vfs>(fs: &F, path: &F::Path, message: impl Into<String>) -> OpError {
-    OpError::new(shown(fs, path), message)
+/// The error `cause` at `path` of `fs`.
+pub(super) fn error_at<F: Vfs>(fs: &F, path: &F::Path, cause: impl Into<OpCause>) -> OpError {
+    OpError::new(shown(fs, path), cause)
 }
 
 /// The path the item `src` (of any file system) gets in `folder`.

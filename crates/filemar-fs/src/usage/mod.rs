@@ -9,5 +9,5 @@ mod media;
 pub use disk_usage::{FILES_PER_FOLDER, Node, NodeKind, Rect, ScanProgress, UsageTree, scan as scan_usage, squarify};
 pub use folder_sizes::{FolderSize, compute as folder_sizes};
 pub(crate) use hash::open_regular;
-pub use hash::{HashAlgorithm, Sha256, file_hash, sha256_file, to_hex};
+pub use hash::{Digest, HashAlgorithm, file_hash, sha256_file, to_hex};
 pub use media::{MediaInfo, format_duration, has_media_info, read as read_media};

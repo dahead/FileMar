@@ -3,9 +3,10 @@
 //! path of its content inside the trash (from [`crate::TrashBin::trash_content`]), so it can be opened, previewed
 //! and copied out like any file.
 
+use super::trash::cause;
 use crate::types::{TrashEntry, TrashPurged, TrashRestored};
 use filemar_fs::time::Timestamp;
-use filemar_fs::transfer::OpError;
+use filemar_fs::transfer::{OpCause, OpError};
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::io;
@@ -48,7 +49,7 @@ pub(crate) fn purge_each(ids: Option<&[OsString]>, each: &mut dyn FnMut(TrashPur
         }
         let what = match trash::os_limited::purge_all([item]) {
             Ok(()) => TrashPurged::Done(original),
-            Err(e) => TrashPurged::Failed(OpError::new(original, message(&e))),
+            Err(e) => TrashPurged::Failed(OpError::new(original, cause(&e))),
         };
         if !each(what) {
             break;
@@ -66,9 +67,9 @@ pub(crate) fn restore_each(ids: &[OsString], each: &mut dyn FnMut(usize, TrashRe
             items.into_iter().filter(|i| wanted.contains(&i.id)).map(|i| (i.id.clone(), i)).collect()
         }
         Err(e) => {
-            let text = message(&e);
+            let cause = cause(&e);
             for i in 0..ids.len() {
-                if !each(i, TrashRestored::Failed(OpError::new(std::path::PathBuf::new(), text.clone()))) {
+                if !each(i, TrashRestored::Failed(OpError::new(std::path::PathBuf::new(), cause.clone()))) {
                     return;
                 }
             }
@@ -81,11 +82,11 @@ pub(crate) fn restore_each(ids: &[OsString], each: &mut dyn FnMut(usize, TrashRe
             Some(item) => {
                 let original = item.original_path();
                 if original.symlink_metadata().is_ok() {
-                    TrashRestored::Failed(OpError::new(original, filemar_i18n::t("common.already_exists")))
+                    TrashRestored::Failed(OpError::new(original, OpCause::AlreadyExists))
                 } else {
                     match trash::os_limited::restore_all([item]) {
                         Ok(()) => TrashRestored::Done(original),
-                        Err(e) => TrashRestored::Failed(OpError::new(original, message(&e))),
+                        Err(e) => TrashRestored::Failed(OpError::new(original, cause(&e))),
                     }
                 }
             }
@@ -97,7 +98,7 @@ pub(crate) fn restore_each(ids: &[OsString], each: &mut dyn FnMut(usize, TrashRe
 }
 
 fn matching(ids: Option<&[OsString]>) -> io::Result<Vec<trash::TrashItem>> {
-    let items = trash::os_limited::list().map_err(|e| io::Error::other(message(&e)))?;
+    let items = trash::os_limited::list().map_err(|e| io::Error::other(cause(&e)))?;
     Ok(match ids {
         Some(ids) => {
             let wanted: HashSet<&OsString> = ids.iter().collect();
@@ -105,14 +106,4 @@ fn matching(ids: Option<&[OsString]>) -> io::Result<Vec<trash::TrashItem>> {
         }
         None => items,
     })
-}
-
-fn message(e: &trash::Error) -> String {
-    match e {
-        trash::Error::Os { description, .. } => description.clone(),
-        trash::Error::RestoreCollision { path, .. } => {
-            filemar_i18n::tf!("platform.already_exists_move_away", path.display())
-        }
-        other => other.to_string(),
-    }
 }

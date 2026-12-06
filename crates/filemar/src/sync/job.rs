@@ -6,7 +6,7 @@ use filemar_core::cloud::{self, DryRun, RsyncPathFlavor, RunMode, SyncPair, Sync
 use filemar_core::job::JobResult;
 use filemar_fs::control::Control;
 use filemar_fs::time::Timestamp;
-use filemar_fs::transfer::{OpError, OpOutcome, Phase, Progress};
+use filemar_fs::transfer::{OpCause, OpError, OpOutcome, Phase, Progress};
 use filemar_i18n::t;
 use std::io::Read as _;
 use std::path::Path;
@@ -109,7 +109,7 @@ pub(crate) fn run(
         Err(e) => e.clone(),
     };
     if !message.is_empty() && !control.is_cancelled() {
-        outcome.errors.push(OpError { path: anchor, message: message.clone() });
+        outcome.errors.push(OpError::new(anchor, OpCause::Reported(message.clone())));
     }
     let ok = result.is_ok();
     let at = Some(Timestamp::now());

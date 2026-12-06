@@ -214,8 +214,8 @@ pub(crate) fn resolve_nested(at: &ArchiveLocation) -> io::Result<ArchiveLocation
                 &control,
                 files.as_ref(),
             )?;
-            if let Some((name, e)) = result.errors.first() {
-                return Err(io::Error::other(format!("{name}: {e}")));
+            if let Some(e) = result.errors.first() {
+                return Err(io::Error::other(format!("{}: {}", e.path, e.error)));
             }
         }
         // Extracted into filemar's own temporary folder.

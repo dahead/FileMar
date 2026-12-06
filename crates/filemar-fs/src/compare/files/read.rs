@@ -6,8 +6,40 @@ use crate::transfer::Progress;
 use std::io::{self, Read};
 use std::path::Path;
 
-/// A BLAKE3 hash.
-pub type Hash = [u8; 32];
+/// The BLAKE3 hash of a file's content (or of its start).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ContentHash([u8; 32]);
+
+impl ContentHash {
+    /// Lowercase hex of the whole hash.
+    pub fn to_hex(&self) -> String {
+        crate::usage::to_hex(&self.0)
+    }
+
+    /// Lowercase hex of the hash's first `bytes` bytes, a short tag for display.
+    pub fn short_hex(&self, bytes: usize) -> String {
+        crate::usage::to_hex(&self.0[..bytes.min(self.0.len())])
+    }
+}
+
+impl From<blake3::Hash> for ContentHash {
+    fn from(hash: blake3::Hash) -> Self {
+        ContentHash(*hash.as_bytes())
+    }
+}
+
+/// One of the two files of a pair.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Side {
+    A,
+    B,
+}
+
+/// Hashing a file ran to its end or was cancelled.
+pub(super) enum Hashed {
+    Done(ContentHash),
+    Cancelled,
+}
 
 /// Bytes read per file and step.
 const BLOCK: usize = 1 << 20;
@@ -15,23 +47,23 @@ const BLOCK: usize = 1 << 20;
 /// The outcome of comparing two files of one size.
 pub(super) enum Pair {
     /// Equal; the first file's hash.
-    Same(Hash),
+    Same(ContentHash),
     /// Different from this offset on.
     DifferentAt(u64),
     Cancelled,
 }
 
 /// Compares `a` and `b` (both `size` bytes by their metadata) block by block, hashing `a` on the way. An error
-/// names the file (0 = `a`, 1 = `b`).
+/// names the file it came from.
 pub(super) fn compare_pair(
     a: &Path,
     b: &Path,
     size: u64,
     control: &Control,
     progress: &Progress,
-) -> Result<Pair, (u8, io::Error)> {
-    let mut fa = crate::usage::open_regular(a).map_err(|e| (0, e))?;
-    let mut fb = crate::usage::open_regular(b).map_err(|e| (1, e))?;
+) -> Result<Pair, (Side, io::Error)> {
+    let mut fa = crate::usage::open_regular(a).map_err(|e| (Side::A, e))?;
+    let mut fb = crate::usage::open_regular(b).map_err(|e| (Side::B, e))?;
     let block = BLOCK.min(usize::try_from(size).unwrap_or(BLOCK)).max(1);
     let (mut ba, mut bb) = (vec![0u8; block], vec![0u8; block]);
     let mut hasher = blake3::Hasher::new();
@@ -40,8 +72,8 @@ pub(super) fn compare_pair(
         if control.checkpoint().is_err() {
             return Ok(Pair::Cancelled);
         }
-        let na = fill(&mut fa, &mut ba).map_err(|e| (0, e))?;
-        let nb = fill(&mut fb, &mut bb).map_err(|e| (1, e))?;
+        let na = fill(&mut fa, &mut ba).map_err(|e| (Side::A, e))?;
+        let nb = fill(&mut fb, &mut bb).map_err(|e| (Side::B, e))?;
         progress.add_bytes((na + nb) as u64);
         let n = na.min(nb);
         if let Some(i) = first_difference(&ba[..n], &bb[..n]) {
@@ -52,14 +84,14 @@ pub(super) fn compare_pair(
             return Ok(Pair::DifferentAt(offset + n as u64));
         }
         if na == 0 {
-            return Ok(Pair::Same(*hasher.finalize().as_bytes()));
+            return Ok(Pair::Same(hasher.finalize().into()));
         }
         hasher.update(&ba[..na]);
         offset += na as u64;
     }
 }
 
-/// The BLAKE3 hash of the first `limit` bytes of `path` (`None`: cancelled). Bytes before `count_from` are not
+/// The BLAKE3 hash of the first `limit` bytes of `path`. Bytes before `count_from` are not
 /// reported to `progress` (an earlier pass counted them).
 pub(super) fn hash_file(
     path: &Path,
@@ -67,18 +99,18 @@ pub(super) fn hash_file(
     count_from: u64,
     control: &Control,
     progress: &Progress,
-) -> io::Result<Option<Hash>> {
+) -> io::Result<Hashed> {
     let mut file = crate::usage::open_regular(path)?.take(limit);
     let mut buf = vec![0u8; BLOCK.min(usize::try_from(limit).unwrap_or(BLOCK)).max(1)];
     let mut hasher = blake3::Hasher::new();
     let mut offset = 0u64;
     loop {
         if control.checkpoint().is_err() {
-            return Ok(None);
+            return Ok(Hashed::Cancelled);
         }
         let n = fill(&mut file, &mut buf)?;
         if n == 0 {
-            return Ok(Some(*hasher.finalize().as_bytes()));
+            return Ok(Hashed::Done(hasher.finalize().into()));
         }
         hasher.update(&buf[..n]);
         let end = offset + n as u64;

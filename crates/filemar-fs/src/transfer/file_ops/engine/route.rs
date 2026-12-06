@@ -4,7 +4,7 @@
 //! work, and file identities find the same item and folders reached through links. Between two file systems the
 //! content is streamed.
 
-use super::copier::{copy_local, copy_streamed};
+use super::copier::{CopyError, copy_local, copy_streamed};
 use super::cx::Cx;
 use super::planner::Planner;
 use crate::control::Control;
@@ -58,7 +58,7 @@ pub(super) trait Route: Copy {
     fn inside_itself(&self, planner: &mut Planner, src: &SrcPath<Self>, meta: &Entry, folder: &DstPath<Self>) -> bool;
 
     /// Copies the file or link `src` (`meta`) to the new path `dest`.
-    fn copy_item(&self, cx: Cx<'_>, src: &SrcPath<Self>, dest: &DstPath<Self>, meta: &Entry) -> io::Result<()>;
+    fn copy_item(&self, cx: Cx<'_>, src: &SrcPath<Self>, dest: &DstPath<Self>, meta: &Entry) -> Result<(), CopyError>;
 
     /// Creates the folder `dest` for a copy.
     fn make_folder(&self, dest: &DstPath<Self>) -> io::Result<()>;
@@ -127,7 +127,7 @@ impl Route for Local<'_> {
         meta.is_dir() && (self.0.is_under(folder, src) || planner.leads_into(self.0, folder, src))
     }
 
-    fn copy_item(&self, cx: Cx<'_>, src: &LocalPath, dest: &LocalPath, meta: &Entry) -> io::Result<()> {
+    fn copy_item(&self, cx: Cx<'_>, src: &LocalPath, dest: &LocalPath, meta: &Entry) -> Result<(), CopyError> {
         match meta.std() {
             Some(std) => copy_local(cx, self.0, src, dest, std),
             None => copy_streamed(cx, self.0, self.0, src, dest, meta),
@@ -199,7 +199,7 @@ impl Route for OneServer<'_> {
         meta.is_dir() && self.0.is_under(folder, src)
     }
 
-    fn copy_item(&self, cx: Cx<'_>, src: &ServerPath, dest: &ServerPath, meta: &Entry) -> io::Result<()> {
+    fn copy_item(&self, cx: Cx<'_>, src: &ServerPath, dest: &ServerPath, meta: &Entry) -> Result<(), CopyError> {
         copy_streamed(cx, self.0, self.0, src, dest, meta)
     }
 
@@ -272,7 +272,7 @@ impl<S: Vfs, D: Vfs> Route for Across<'_, S, D> {
         false
     }
 
-    fn copy_item(&self, cx: Cx<'_>, src: &S::Path, dest: &D::Path, meta: &Entry) -> io::Result<()> {
+    fn copy_item(&self, cx: Cx<'_>, src: &S::Path, dest: &D::Path, meta: &Entry) -> Result<(), CopyError> {
         copy_streamed(cx, self.src, self.dst, src, dest, meta)
     }
 

@@ -4,7 +4,7 @@ use super::receive::Async;
 use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::path::{Item, ItemLocation, LocalPath, PathKey, Place, unique_name};
+use filemar_fs::path::{FileName, Item, ItemLocation, LocalPath, PathKey, Place, unique_name};
 use filemar_fs::rename::RenameSource;
 use filemar_fs::server::NewItem;
 use filemar_i18n::tr_mark;
@@ -156,9 +156,10 @@ impl FileList {
         }
         let sources = items
             .iter()
-            .map(|&i| {
+            .filter_map(|&i| {
                 let it = self.core.listing().item(i);
-                RenameSource { name: self.core.listing().name(i).to_owned(), kind: it.kind(), modified: it.modified }
+                let name = FileName::new(self.core.listing().name(i))?;
+                Some(RenameSource { name, kind: it.kind(), modified: it.modified })
             })
             .collect();
         let case = filemar_platform::current().path_case();

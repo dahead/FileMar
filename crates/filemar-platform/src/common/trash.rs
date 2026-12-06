@@ -3,7 +3,7 @@
 //! this crate use the same model.
 
 use filemar_fs::path::PathCase;
-use filemar_fs::transfer::{OpError, Trash};
+use filemar_fs::transfer::{OpCause, OpError, Trash};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -41,7 +41,7 @@ impl Trash for SystemTrash {
         paths
             .iter()
             .filter(|p| p.symlink_metadata().is_ok())
-            .filter_map(|p| trash::delete(p).err().map(|e| OpError::new(p.clone(), message(&e))))
+            .filter_map(|p| trash::delete(p).err().map(|e| OpError::new(p.clone(), cause(&e))))
             .collect()
     }
 
@@ -52,8 +52,8 @@ impl Trash for SystemTrash {
         let items = match trash::os_limited::list() {
             Ok(items) => items,
             Err(e) => {
-                let text = message(&e);
-                return originals.iter().map(|p| OpError::new(p.clone(), text.clone())).collect();
+                let cause = cause(&e);
+                return originals.iter().map(|p| OpError::new(p.clone(), cause.clone())).collect();
             }
         };
         // Each original under its own and its canonical key; items match against these (one pass over the trash).
@@ -73,14 +73,12 @@ impl Trash for SystemTrash {
         let mut errors = Vec::new();
         for (original, item) in originals.iter().zip(newest) {
             let result = match item {
-                _ if original.symlink_metadata().is_ok() => {
-                    Err(filemar_i18n::t("platform.original_location_taken").to_owned())
-                }
-                None => Err(filemar_i18n::t("platform.not_found_trash").to_owned()),
-                Some(item) => trash::os_limited::restore_all([item]).map_err(|e| message(&e)),
+                _ if original.symlink_metadata().is_ok() => Err(OpCause::OriginalPlaceTaken),
+                None => Err(OpCause::NotFoundInTrash),
+                Some(item) => trash::os_limited::restore_all([item]).map_err(|e| cause(&e)),
             };
-            if let Err(text) = result {
-                errors.push(OpError::new(original.clone(), text));
+            if let Err(cause) = result {
+                errors.push(OpError::new(original.clone(), cause));
             }
         }
         errors
@@ -124,10 +122,11 @@ pub(crate) fn canonical(original: &Path) -> PathBuf {
     plain.join(name)
 }
 
-fn message(e: &trash::Error) -> String {
+/// Why the trash crate failed, in the system's words where it has them.
+pub(crate) fn cause(e: &trash::Error) -> OpCause {
     match e {
-        trash::Error::Os { description, .. } => description.clone(),
-        trash::Error::RestoreCollision { path, .. } => filemar_i18n::tf!("common.x_already_exists", path.display()),
-        other => other.to_string(),
+        trash::Error::Os { description, .. } => OpCause::Reported(description.clone()),
+        trash::Error::RestoreCollision { path, .. } => OpCause::Collision(path.clone()),
+        other => OpCause::Reported(other.to_string()),
     }
 }

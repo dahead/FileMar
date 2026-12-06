@@ -1,8 +1,8 @@
 //! Executing renames in one folder, including swaps (A -> B, B -> A) and case-only changes: every target
 //! that is also a source name first goes to a temporary name, then to its target.
 
-use crate::path::PathCase;
-use crate::transfer::OpError;
+use crate::path::{FileName, PathCase};
+use crate::transfer::{OpCause, OpError};
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::Path;
@@ -20,8 +20,8 @@ pub struct RenameResult {
 pub fn execute(folder: &Path, pairs: &[(OsString, OsString)], case: PathCase) -> RenameResult {
     let mut result = RenameResult::default();
     let is_source = |name: &OsStr| pairs.iter().any(|(old, _)| case.os_eq(old, name));
-    let failed = |old: &OsStr, message: String| OpError::new(folder.join(old), message);
-    let failed_io = |old: &OsStr, e: io::Error| failed(old, e.to_string());
+    let failed = |old: &OsStr, cause: OpCause| OpError::new(folder.join(old), cause);
+    let failed_io = |old: &OsStr, e: io::Error| failed(old, e.into());
     let mut parked: Vec<(OsString, OsString, OsString)> = Vec::new(); // (old, temp, new)
     for (old, new) in pairs.iter().filter(|(old, new)| old != new) {
         if is_source(new) {
@@ -43,9 +43,8 @@ pub fn execute(folder: &Path, pairs: &[(OsString, OsString)], case: PathCase) ->
             Err(e) => {
                 // Put it back under its old name if that is still free.
                 if let Err(back) = rename(folder, &temp, &old) {
-                    result
-                        .errors
-                        .push(failed(&old, filemar_i18n::tf!("rename.left_as", e, temp.to_string_lossy(), back)));
+                    let cause = OpCause::LeftAs { error: e.into(), temp, back: back.into() };
+                    result.errors.push(failed(&old, cause));
                 } else {
                     result.errors.push(failed_io(&old, e));
                 }
@@ -94,16 +93,18 @@ pub(crate) fn rename_case(folder: &Path, old: &str, new: &str) -> io::Result<()>
 #[derive(Debug)]
 pub enum RenameError {
     /// An item named `new` already exists in the folder.
-    Exists { new: String },
+    Exists { new: FileName },
     /// Renaming the item `old` failed.
-    Failed { old: String, source: io::Error },
+    Failed { old: OsString, source: io::Error },
 }
 
 impl std::fmt::Display for RenameError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             RenameError::Exists { new } => f.write_str(&filemar_i18n::tf!("list.cannot_rename_already_exists", new)),
-            RenameError::Failed { old, source } => f.write_str(&filemar_i18n::tf!("list.cannot_rename", old, source)),
+            RenameError::Failed { old, source } => {
+                f.write_str(&filemar_i18n::tf!("list.cannot_rename", old.to_string_lossy(), source))
+            }
         }
     }
 }
@@ -119,15 +120,16 @@ impl std::error::Error for RenameError {
 
 /// Renames the item `old` in `folder` to `new` (an inline rename: list, navigation pane). `case_only`: `new` is
 /// `old` in other letter case on a file system that ignores case.
-pub fn rename_one(folder: &Path, old: &str, new: &str, case_only: bool) -> Result<(), RenameError> {
-    let (from, to) = (folder.join(old), folder.join(new));
+pub fn rename_one(folder: &Path, old: &OsStr, new: &FileName, case_only: bool) -> Result<(), RenameError> {
+    let (from, to) = (folder.join(old), folder.join(new.as_str()));
     let failed = |source| RenameError::Failed { old: old.to_owned(), source };
     if !case_only && to.symlink_metadata().is_ok() {
-        if !is_case_alias(folder, old, new) {
-            return Err(RenameError::Exists { new: new.to_owned() });
-        }
+        // Only Unicode names differ by letter case alone.
+        let Some(old) = old.to_str().filter(|old| is_case_alias(folder, old, new.as_str())) else {
+            return Err(RenameError::Exists { new: new.clone() });
+        };
         // A file system that ignores case, mounted on Linux: the "existing" item is this one.
-        return rename_case(folder, old, new).map_err(failed);
+        return rename_case(folder, old, new.as_str()).map_err(failed);
     }
     std::fs::rename(&from, &to).map_err(failed)
 }

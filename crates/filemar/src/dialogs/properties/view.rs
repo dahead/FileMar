@@ -146,8 +146,9 @@ fn hash_row(dialog: &mut Properties, p: &Palette, window: &mut Window, cx: &mut 
             content = content.child(controls::progress_bar(fraction, m::PROPERTIES_HASH_BAR, p));
         }
         Hash::Failed(e) => content = content.child(div().text_color(Tone::Error.color(p)).child(e.clone())),
-        Hash::Done(hex) => {
-            let hex = hex.clone();
+        Hash::Done(digest) => {
+            let digest = digest.clone();
+            let hex = digest.to_hex();
             let Some(field) = dialog.compare_field(window, cx) else { return div() };
             let wanted = field.read(cx).text().trim().to_owned();
             let copy = hex.clone();
@@ -170,7 +171,7 @@ fn hash_row(dialog: &mut Properties, p: &Palette, window: &mut Window, cx: &mut 
                 );
             content = content.child(line).child(text_field(&field, p, window, cx));
             if !wanted.is_empty() {
-                let (text, color) = if wanted.eq_ignore_ascii_case(&hex) {
+                let (text, color) = if digest.matches_hex(&wanted) {
                     (t("props.hashes_match"), Tone::Success.color(p))
                 } else {
                     (t("props.hashes_differ"), Tone::Error.color(p))

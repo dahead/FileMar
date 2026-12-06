@@ -4,7 +4,7 @@
 
 use crate::control::Control;
 use serde::{Deserialize, Serialize};
-use sha2::Digest;
+use sha2::Digest as _;
 use std::io::{self, Read};
 use std::path::Path;
 
@@ -64,28 +64,38 @@ impl Hasher {
         }
     }
 
-    fn finish_hex(self) -> String {
-        match self {
-            Hasher::Sha256(h) => to_hex(&h.finalize()),
-            Hasher::Sha1(h) => to_hex(&h.digest().bytes()),
-            Hasher::Md5(h) => to_hex(&h.finalize()),
-            Hasher::Sha384(h) => to_hex(&h.finalize()),
-            Hasher::Sha512(h) => to_hex(&h.finalize()),
-        }
+    fn finish(self) -> Digest {
+        let (algorithm, bytes): (HashAlgorithm, Box<[u8]>) = match self {
+            Hasher::Sha256(h) => (HashAlgorithm::Sha256, h.finalize().to_vec().into()),
+            Hasher::Sha1(h) => (HashAlgorithm::Sha1, h.digest().bytes().into()),
+            Hasher::Md5(h) => (HashAlgorithm::Md5, h.finalize().to_vec().into()),
+            Hasher::Sha384(h) => (HashAlgorithm::Sha384, h.finalize().to_vec().into()),
+            Hasher::Sha512(h) => (HashAlgorithm::Sha512, h.finalize().to_vec().into()),
+        };
+        Digest { algorithm, bytes }
     }
 }
 
-/// Incremental SHA-256 (update packages).
-#[derive(Default)]
-pub struct Sha256(sha2::Sha256);
+/// The hash of a file's content, with the algorithm that made it; shown and copied as hex.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Digest {
+    algorithm: HashAlgorithm,
+    bytes: Box<[u8]>,
+}
 
-impl Sha256 {
-    pub fn update(&mut self, data: &[u8]) {
-        self.0.update(data);
+impl Digest {
+    pub fn algorithm(&self) -> HashAlgorithm {
+        self.algorithm
     }
 
-    pub fn finish(self) -> [u8; 32] {
-        self.0.finalize().into()
+    /// Lowercase hex, as tools print it.
+    pub fn to_hex(&self) -> String {
+        to_hex(&self.bytes)
+    }
+
+    /// Whether `hex` (as a manifest or a user gives it, any letter case, surrounding blanks) spells this digest.
+    pub fn matches_hex(&self, hex: &str) -> bool {
+        self.to_hex().eq_ignore_ascii_case(hex.trim())
     }
 }
 
@@ -109,18 +119,18 @@ pub fn to_hex(bytes: &[u8]) -> String {
     s
 }
 
-/// SHA-256 of a file as lowercase hex; `progress` gets the bytes read so far.
-pub fn sha256_file(path: &Path, control: &Control, progress: &mut dyn FnMut(u64)) -> io::Result<String> {
+/// SHA-256 of a file; `progress` gets the bytes read so far.
+pub fn sha256_file(path: &Path, control: &Control, progress: &mut dyn FnMut(u64)) -> io::Result<Digest> {
     file_hash(path, HashAlgorithm::Sha256, control, progress)
 }
 
-/// Hash of a file with `algorithm` as lowercase hex; `progress` gets the bytes read so far.
+/// Hash of a file with `algorithm`; `progress` gets the bytes read so far.
 pub fn file_hash(
     path: &Path,
     algorithm: HashAlgorithm,
     control: &Control,
     progress: &mut dyn FnMut(u64),
-) -> io::Result<String> {
+) -> io::Result<Digest> {
     let mut file = open_regular(path)?;
     let mut buf = vec![0u8; 1 << 20];
     let mut hasher = algorithm.hasher();
@@ -137,5 +147,5 @@ pub fn file_hash(
         done += n as u64;
         progress(done);
     }
-    Ok(hasher.finish_hex())
+    Ok(hasher.finish())
 }

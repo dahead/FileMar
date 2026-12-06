@@ -5,7 +5,7 @@
 
 use crate::undo::UndoEntry;
 use filemar_fs::control::Control;
-use filemar_fs::transfer::{self, OpContext, OpError, OpOutcome, OpRequest, Phase, Progress};
+use filemar_fs::transfer::{self, OpCause, OpContext, OpError, OpOutcome, OpRequest, Phase, Progress};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -135,13 +135,7 @@ impl Job {
             let _ = thread.join();
         }
         self.lock().result.take().unwrap_or_else(|| JobResult {
-            outcome: OpOutcome {
-                errors: vec![OpError {
-                    path: PathBuf::new(),
-                    message: filemar_i18n::t("ops.operation_crashed").into(),
-                }],
-                ..Default::default()
-            },
+            outcome: OpOutcome { errors: vec![OpError::new(PathBuf::new(), OpCause::Crashed)], ..Default::default() },
             undo: None,
         })
     }

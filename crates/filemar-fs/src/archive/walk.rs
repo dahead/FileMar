@@ -3,7 +3,7 @@
 
 use super::meter::Meter;
 use crate::path::ArchivePath;
-use crate::transfer::OpError;
+use crate::transfer::{OpCause, OpError};
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -47,9 +47,9 @@ impl<'a> Walk<'a> {
     }
 
     /// Leaves `path` out of the archive and remembers why.
-    pub(super) fn skip(&self, path: &Path, reason: impl ToString) {
+    pub(super) fn skip(&self, path: &Path, reason: impl Into<OpCause>) {
         let mut skipped = self.skipped.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        skipped.push(OpError::new(path.to_path_buf(), reason.to_string()));
+        skipped.push(OpError::new(path.to_path_buf(), reason));
     }
 
     /// Visits every folder, file and link below the sources, depth first in name order. An error of `visit` ends
@@ -97,7 +97,7 @@ impl<'a> Walk<'a> {
                 visit(Item::Link(path, name, meta))?;
             } else {
                 // A pipe, a socket, a device: reading one would never end.
-                self.skip(&path, filemar_i18n::t("archive.not_file_folder_not"));
+                self.skip(&path, OpCause::NotStored);
             }
         }
         Ok(())

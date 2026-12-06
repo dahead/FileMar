@@ -1,6 +1,7 @@
 //! Link drops: a symbolic link to each source in a target folder. Links are made with the source's name or a given
 //! one (a free variant when it is taken, e.g. dropping into the source's own folder).
 
+use super::cause::IoFailure;
 use super::op::{OpError, OpOutcome};
 use super::progress::{Phase, Progress};
 use crate::path::{NameShape, unique_name};
@@ -8,11 +9,11 @@ use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 
-/// What [`create_links`] did: the links made, and (name, message) for each source that failed.
+/// What [`create_links`] did: the links made, and (name, error) for each source that failed.
 #[derive(Debug, Default)]
 pub(crate) struct LinkOutcome {
     pub created: Vec<PathBuf>,
-    pub errors: Vec<(OsString, String)>,
+    pub errors: Vec<(OsString, IoFailure)>,
 }
 
 /// Creates a symbolic link to every source in `target`, named `names[i]` (the source's name where `names` has none);
@@ -33,7 +34,7 @@ pub(crate) fn create_links(
         let link = unique_name(target, &name, shape, None);
         match symlink(source, &link) {
             Ok(()) => out.created.push(link),
-            Err(e) => out.errors.push((name, e.to_string())),
+            Err(e) => out.errors.push((name, e.into())),
         }
     }
     out
@@ -53,8 +54,8 @@ pub fn links_job(
     let links = create_links(sources, target, names, symlink);
     progress.add_items(sources.len() as u64);
     let mut outcome = OpOutcome { created: links.created, ..Default::default() };
-    for (name, message) in links.errors {
-        outcome.errors.push(OpError::at(&target.join(name), message));
+    for (name, error) in links.errors {
+        outcome.errors.push(OpError::at(&target.join(name), error));
     }
     outcome
 }

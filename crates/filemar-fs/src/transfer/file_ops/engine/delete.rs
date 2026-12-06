@@ -6,11 +6,11 @@ use super::paths::{error_at, shown};
 use super::start::{resolve, sides};
 use crate::control::{Cancelled, Control};
 use crate::path::ItemPath;
+use crate::transfer::file_ops::cause::OpCause;
 use crate::transfer::file_ops::op::{OpContext, OpOutcome};
 use crate::transfer::file_ops::progress::{Phase, Progress};
 use crate::transfer::file_ops::sides::Side;
 use crate::vfs::{EntryKind, FolderReads, Vfs};
-use filemar_i18n::t;
 
 /// An item of a walk that removes a tree, and what it is where the listing said so.
 struct Pending<P> {
@@ -48,8 +48,8 @@ pub(crate) fn delete(
 fn delete_one<F: Vfs>(fs: &F, src: &F::Path, control: &Control, progress: &Progress, outcome: &mut OpOutcome) {
     let entry = match fs.stat(src) {
         Ok(Some(entry)) => entry,
-        Ok(None) => return outcome.errors.push(error_at(fs, src, t("common.not_found"))),
-        Err(e) => return outcome.errors.push(error_at(fs, src, e.to_string())),
+        Ok(None) => return outcome.errors.push(error_at(fs, src, OpCause::NotFound)),
+        Err(e) => return outcome.errors.push(error_at(fs, src, e)),
     };
     fs.unlock(src, &entry);
     if remove_tree(fs, src, entry.kind(), control, progress, outcome) {
@@ -88,7 +88,7 @@ fn remove_tree<F: Vfs>(
             match listed {
                 Err(e) if Cancelled::is(&e) => return false,
                 Err(e) => {
-                    outcome.errors.push(error_at(fs, &p, e.to_string()));
+                    outcome.errors.push(error_at(fs, &p, e));
                     ok = false;
                 }
                 Ok(()) => {}
@@ -98,7 +98,7 @@ fn remove_tree<F: Vfs>(
         }
         progress.set_current(&shown(fs, &p));
         if let Err(e) = fs.remove(&p, kind) {
-            outcome.errors.push(error_at(fs, &p, e.to_string()));
+            outcome.errors.push(error_at(fs, &p, e));
             ok = false;
         }
         progress.add_items(1);
@@ -108,7 +108,7 @@ fn remove_tree<F: Vfs>(
         if let Err(e) = fs.remove(dir, EntryKind::Dir) {
             // A folder that still has failed children: its error was reported already.
             if ok {
-                outcome.errors.push(error_at(fs, dir, e.to_string()));
+                outcome.errors.push(error_at(fs, dir, e));
             }
             ok = false;
         }

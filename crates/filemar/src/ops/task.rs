@@ -13,7 +13,7 @@ use filemar_core::undo::UndoEntry;
 use filemar_fs::control::Control;
 use filemar_fs::transfer::DriveKey;
 use filemar_fs::transfer::JobId;
-use filemar_fs::transfer::{ConflictRequest, JobKind, OpOutcome, QueueState, Resolution};
+use filemar_fs::transfer::{ConflictRequest, JobKind, OpCause, OpError, OpOutcome, QueueState, Resolution};
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
@@ -132,8 +132,7 @@ impl Task {
                 self.job = Some(job);
             }
             Err(e) => {
-                let message = filemar_i18n::tf!("ops.cannot_start_operation", e);
-                let error = filemar_fs::transfer::OpError { path: PathBuf::new(), message };
+                let error = OpError::new(PathBuf::new(), OpCause::CannotStart(e.into()));
                 self.end(OpOutcome { errors: vec![error], ..OpOutcome::default() }, Instant::now());
             }
         }
@@ -304,7 +303,7 @@ fn shown_errors(outcome: &OpOutcome) -> String {
             None => out.push_str(&e.path.to_string_lossy()),
         }
         out.push_str(" · ");
-        out.push_str(&e.message);
+        out.push_str(&e.cause.to_string());
     }
     out
 }

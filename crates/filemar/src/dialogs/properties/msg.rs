@@ -22,7 +22,7 @@ pub(super) enum PageMsg {
     /// Bytes hashed so far by hash run `.0` of the page.
     HashProgress(u64, u64),
     /// The result of hash run `.0`: the hex digest, or why there is none (a cancel carries `Cancelled`).
-    Hash(u64, std::io::Result<String>),
+    Hash(u64, std::io::Result<filemar_fs::usage::Digest>),
     /// Owner, permissions, version and signature.
     Details(FileDetails),
     /// Where a symbolic link or junction points.

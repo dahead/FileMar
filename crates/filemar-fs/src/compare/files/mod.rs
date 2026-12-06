@@ -19,6 +19,6 @@ pub use link::{LinkPair, link};
 mod result;
 mod search;
 
-pub use read::Hash;
+pub use read::ContentHash;
 pub use result::{CompareResult, File, Group, Pairing, Search};
 pub use search::compare;

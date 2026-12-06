@@ -7,7 +7,7 @@ use super::extract::{extract_here, extract_with};
 use super::write::{Existing, ExtractResult};
 use crate::control::Control;
 use crate::path::ArchiveFormat;
-use crate::transfer::{OpError, OpOutcome, Phase, Progress};
+use crate::transfer::{OpCause, OpError, OpOutcome, Phase, Progress};
 use crate::vfs::Files;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -61,7 +61,7 @@ pub fn extract_job(
                 }
             }
             Err(_) if control.is_cancelled() => break,
-            Err(e) => outcome.errors.push(OpError::at(archive, e.to_string())),
+            Err(e) => outcome.errors.push(OpError::at(archive, e)),
         }
     }
     outcome
@@ -69,11 +69,10 @@ pub fn extract_job(
 
 fn add(outcome: &mut OpOutcome, archive: &Path, result: ExtractResult) {
     outcome.created.extend(result.created);
-    for (path, message) in result.errors {
-        outcome.errors.push(OpError::at(&archive.join(path.as_str()), message));
+    for e in result.errors {
+        outcome.errors.push(OpError::at(&archive.join(e.path.as_str()), e.error));
     }
     for path in result.skipped {
-        let message = filemar_i18n::t("archive.not_extracted_exists_would");
-        outcome.errors.push(OpError::at(&archive.join(path.as_str()), message));
+        outcome.errors.push(OpError::at(&archive.join(path.as_str()), OpCause::NotExtracted));
     }
 }

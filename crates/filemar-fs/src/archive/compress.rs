@@ -100,7 +100,7 @@ pub fn compress_job(
             outcome.errors.extend(skipped);
         }
         Err(_) if control.is_cancelled() => outcome.cancelled = true,
-        Err(e) => outcome.errors.push(OpError::at(target, e.to_string())),
+        Err(e) => outcome.errors.push(OpError::at(target, e)),
     }
     outcome
 }

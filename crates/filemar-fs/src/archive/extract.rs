@@ -11,7 +11,9 @@ use super::cache::open_cached;
 use super::entry::{ArchiveEntry, Link};
 use super::index::Among;
 use super::meter::Meter;
-use super::write::{DiskLinks, Existing, ExtractResult, Job, place, record, record_one, safe_join, write_from};
+use super::write::{
+    DiskLinks, Existing, ExtractError, ExtractResult, Job, place, record, record_one, safe_join, write_from,
+};
 use crate::control::Control;
 use crate::path::{ArchiveFormat, ArchivePath};
 use crate::path::{NameShape, unique_name};
@@ -112,7 +114,7 @@ pub fn extract_with(
             }
             None if entry.is_dir => {
                 if let Err(e) = fs::create_dir_all(&dest) {
-                    result.errors.push((entry.path.clone(), e.to_string()));
+                    result.errors.push(ExtractError { path: entry.path.clone(), error: e.into() });
                 }
             }
             None => {

@@ -1,5 +1,6 @@
 //! Runs one file operation on the calling thread: copy and move through the engine, delete, trash.
 
+use super::cause::OpCause;
 use super::engine;
 use super::op::{OpContext, OpError, OpKind, OpOutcome, OpRequest, TransferMode};
 use super::progress::{Phase, Progress};
@@ -20,7 +21,7 @@ pub fn run(request: &OpRequest, ctx: &OpContext, control: &Control, progress: &P
         // Servers have no trash.
         OpKind::Trash if server => {
             for source in &request.sources {
-                outcome.errors.push(OpError::at(&source.to_path_buf(), filemar_i18n::t("remote.no_trash")));
+                outcome.errors.push(OpError::at(&source.to_path_buf(), OpCause::NoTrashOnServer));
             }
         }
         OpKind::Trash => {
@@ -44,6 +45,6 @@ fn transfer(
 ) {
     match &request.target {
         Some(target) => engine::run(request, mode, target, ctx, control, progress, outcome),
-        None => outcome.errors.push(OpError::at(Path::new(""), filemar_i18n::t("ops.no_target_folder"))),
+        None => outcome.errors.push(OpError::at(Path::new(""), OpCause::NoTargetFolder)),
     }
 }

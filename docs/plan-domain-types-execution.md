@@ -141,7 +141,7 @@ This PC, trash, a tag, a saved search, an archive, a server folder, drag and dro
 
 | Commit | What | Findings |
 |---|---|---|
-| D9a | `OpError { path, cause: OpCause }`, typed archive, rename, compare errors, `Digest`, `RegexError` | F30, F34, F45, F65, F67, F68 (errors) |
+| D9a **done** | `OpError { path, cause: OpCause }`, typed archive, rename, compare errors, `Digest`, `RegexError` | F30, F34, F45, F65, F67, F68 (errors) |
 | D9b | problems and reports in core and the i18n tool | C18 (problems), C19 (outcome), C31, C48, I6, I12 |
 | D9c | `ConnectProblem`, `HostKeyFingerprint`, `RemoteError`, `PlatformFailure`, `DownloadError`; K8 (keys that need a passphrase) | R1, R2, R7, P9, P18, DL2 (host key, error) |
 | D9d | `Notice { kind, severity }` for status line, address bar, notice channel | U5, A18, A49, A63, NV6, PF7 |

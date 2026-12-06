@@ -9,7 +9,7 @@ use crate::widgets::{InputEvent, TextInput};
 use filemar_core::settings::{Column, ModeId};
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::row_of;
-use filemar_fs::path::{NameShape, Place};
+use filemar_fs::path::{FileName, NameShape, Place};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::theme::metrics as m;
 use gpui::{AppContext as _, Context, Focusable as _, Window};
@@ -131,14 +131,15 @@ impl FileList {
         if new == original || rules.problem(&new).is_some() {
             return;
         }
+        let Some(new) = FileName::new(&new) else { return };
         let folder = self.item_folder(item);
         let from = self.item_path(item);
-        let case_only = filemar_platform::current().path_case().eq(&new, &original);
+        let case_only = filemar_platform::current().path_case().eq(new.as_str(), &original);
         let (send, on_server) = (self.sender(), self.core.place().is_some_and(Place::is_remote));
         filemar_ui_base::worker::spawn("rename", move || {
-            let result = crate::ops::rename::rename_item(&folder, &from, &original, &new, case_only, on_server);
+            let result = crate::ops::rename::rename_item(&folder, &from, &name, &new, case_only, on_server);
             send(match result {
-                Ok(()) => Async::Renamed { folder, old: name, new: new.into() },
+                Ok(()) => Async::Renamed { folder, old: name, new: new.as_str().into() },
                 Err(e) => Async::error(e.to_string()),
             });
         });

@@ -13,13 +13,13 @@ use super::remove;
 use super::route::{DstPath, Local, Moves, Route, SrcPath};
 use crate::control::{Cancelled, Control};
 use crate::path::{CopyMark, LocalPath, NameShape};
+use crate::transfer::file_ops::cause::OpCause;
 use crate::transfer::file_ops::conflict::{Conflict, Resolution};
 use crate::transfer::file_ops::count::Counts;
 use crate::transfer::file_ops::op::{OpContext, OpOutcome, TransferMode};
 use crate::transfer::file_ops::progress::Progress;
 use crate::transfer::file_ops::totals::{Totals, totals};
 use crate::vfs::{Entry, EntryKind, FolderReads, Vfs, VfsPath};
-use filemar_i18n::t;
 use std::ffi::OsStr;
 use std::io;
 
@@ -85,20 +85,20 @@ struct Source<'e, 'a, R: Route> {
 }
 
 impl<R: Route> Source<'_, '_, R> {
-    fn src_error(&mut self, path: &SrcPath<R>, message: impl Into<String>) {
-        self.outcome.errors.push(error_at(self.route.src(), path, message));
+    fn src_error(&mut self, path: &SrcPath<R>, cause: impl Into<OpCause>) {
+        self.outcome.errors.push(error_at(self.route.src(), path, cause));
     }
 
-    fn dst_error(&mut self, path: &DstPath<R>, message: impl Into<String>) {
-        self.outcome.errors.push(error_at(self.route.dst(), path, message));
+    fn dst_error(&mut self, path: &DstPath<R>, cause: impl Into<OpCause>) {
+        self.outcome.errors.push(error_at(self.route.dst(), path, cause));
     }
 
     /// What the source `src` is; `None` (reported) when it cannot be found.
     fn source_entry(&mut self, src: &SrcPath<R>) -> Option<Entry> {
         match self.route.src().stat(src) {
             Ok(Some(entry)) => return Some(entry),
-            Ok(None) => self.src_error(src, t("common.not_found")),
-            Err(e) => self.src_error(src, e.to_string()),
+            Ok(None) => self.src_error(src, OpCause::NotFound),
+            Err(e) => self.src_error(src, e),
         }
         None
     }
@@ -107,11 +107,11 @@ impl<R: Route> Source<'_, '_, R> {
         let Some(meta) = self.source_entry(src) else { return };
         let (Some(_), Some(name)) = (src.folder(), src.leaf()) else {
             self.done_uncopied(Some(i), Totals::default);
-            return self.src_error(src, t("ops.cannot_copy_move_root"));
+            return self.src_error(src, OpCause::CannotCopyRoot);
         };
         if self.route.inside_itself(self.planner, src, &meta, target) {
             self.done_uncopied(Some(i), Totals::default);
-            return self.src_error(src, t("ops.cannot_copy_move_folder"));
+            return self.src_error(src, OpCause::IntoItself);
         }
         if self.route.same_folder(self.planner, src, target) {
             match self.cx.mode {
@@ -124,7 +124,7 @@ impl<R: Route> Source<'_, '_, R> {
             Ok(dest) => self.item(src, &dest, &meta, Some(i)),
             Err(e) => {
                 self.done_uncopied(Some(i), Totals::default);
-                self.src_error(src, e.to_string());
+                self.src_error(src, e);
             }
         }
     }
@@ -134,7 +134,7 @@ impl<R: Route> Source<'_, '_, R> {
         let dst = self.route.dst();
         let dest = match free_dest(dst, folder, name, meta.kind().name_shape(), Some(CopyMark::current())) {
             Ok(dest) => dest,
-            Err(e) => return self.src_error(src, e.to_string()),
+            Err(e) => return self.src_error(src, e),
         };
         if self.copier.copy_tree(self.cx, self.outcome, src, &dest, meta) || exists(dst, &dest) {
             self.outcome.created.push(shown(dst, &dest));
@@ -149,19 +149,19 @@ impl<R: Route> Source<'_, '_, R> {
         let dest_meta = match dst.stat(dest) {
             Ok(Some(found)) => found,
             Ok(None) => return self.transfer_new(src, dest, meta, top),
-            Err(e) => return self.dst_error(dest, e.to_string()),
+            Err(e) => return self.dst_error(dest, e),
         };
         if route.same_item(src, dest) {
             // Replacing would destroy the only copy; merging would walk the folder into itself.
             self.done_uncopied(top, || self.source_totals(src));
-            return self.src_error(src, t("ops.source_target_same_item"));
+            return self.src_error(src, OpCause::SameItem);
         }
         if meta.is_dir() && dst.takes_folder(dest, &dest_meta) {
             return self.merge(src, dest);
         }
         if meta.is_dir() != dest_meta.is_dir() {
             self.done_uncopied(top, || self.source_totals(src));
-            return self.src_error(src, t("ops.file_folder_have_same"));
+            return self.src_error(src, OpCause::FileFolderClash);
         }
         let conflict = Conflict {
             source: shown(route.src(), src),
@@ -181,7 +181,7 @@ impl<R: Route> Source<'_, '_, R> {
                 };
                 let free = match free {
                     Ok(free) => free,
-                    Err(e) => return self.dst_error(dest, e.to_string()),
+                    Err(e) => return self.dst_error(dest, e),
                 };
                 self.file(src, &free, meta, None);
                 if self.cx.mode == TransferMode::Copy && exists(dst, &free) {
@@ -206,7 +206,7 @@ impl<R: Route> Source<'_, '_, R> {
                     self.outcome.moved.push((shown(route.src(), src), shown(route.dst(), dest)));
                     return;
                 }
-                Err(e) if e.kind() != io::ErrorKind::CrossesDevices => return self.src_error(src, e.to_string()),
+                Err(e) if e.kind() != io::ErrorKind::CrossesDevices => return self.src_error(src, e),
                 Err(_) => {} // other volume: copy, then delete
             }
         }
@@ -236,13 +236,13 @@ impl<R: Route> Source<'_, '_, R> {
                 }
                 match entry.and_then(|meta| Ok((dest_in(path, dest)?, meta))) {
                     Ok((child, meta)) => self.item(path, &child, &meta, None),
-                    Err(e) => self.src_error(path, e.to_string()),
+                    Err(e) => self.src_error(path, e),
                 }
             },
             control,
         );
         match listed {
-            Err(e) if !Cancelled::is(&e) => return self.src_error(src, e.to_string()),
+            Err(e) if !Cancelled::is(&e) => return self.src_error(src, e),
             Err(_) => return,
             Ok(()) if stopped => return,
             Ok(()) => {}
@@ -270,7 +270,7 @@ impl<R: Route> Source<'_, '_, R> {
                     self.outcome.moved.push((shown(route.src(), src), shown(route.dst(), dest)));
                     return;
                 }
-                Err(e) if e.kind() != io::ErrorKind::CrossesDevices => return self.src_error(src, e.to_string()),
+                Err(e) if e.kind() != io::ErrorKind::CrossesDevices => return self.src_error(src, e),
                 Err(_) => {}
             }
         }
@@ -321,14 +321,14 @@ impl Source<'_, '_, Local<'_>> {
         let local = self.route.0;
         let (Some(folder), Some(name)) = (dest.folder().filter(|f| is_folder(local, f)), dest.leaf()) else {
             self.done_uncopied(Some(i), Totals::default);
-            return self.src_error(src, t("ops.target_folder_not_found"));
+            return self.src_error(src, OpCause::TargetFolderNotFound);
         };
         if local.same_path(src, dest) {
             return self.copy_beside(src, &folder, name, &meta);
         }
         if self.route.inside_itself(self.planner, src, &meta, &folder) {
             self.done_uncopied(Some(i), Totals::default);
-            return self.src_error(src, t("ops.cannot_copy_move_folder"));
+            return self.src_error(src, OpCause::IntoItself);
         }
         self.item(src, dest, &meta, Some(i));
     }

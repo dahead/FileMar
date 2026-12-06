@@ -6,9 +6,8 @@
 
 use crate::control::Control;
 use crate::time::Timestamp;
-use crate::transfer::{OpError, Progress, Trash};
+use crate::transfer::{OpCause, OpError, Progress, Trash};
 use crate::vfs::Files;
-use filemar_i18n::t;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -43,7 +42,7 @@ pub fn link(
         match link_one(pair, files, trash) {
             Ok(true) => done.push(pair.clone()),
             Ok(false) => {}
-            Err(e) => errors.push(OpError::new(pair.duplicate.clone(), e.to_string())),
+            Err(cause) => errors.push(OpError::new(pair.duplicate.clone(), cause)),
         }
         progress.add_items(1);
     }
@@ -58,7 +57,7 @@ pub fn unlink(pairs: &[LinkPair], files: &dyn Files, trash: &dyn Trash) -> (Vec<
     for pair in pairs.iter().rev() {
         match unlink_one(pair, files, trash) {
             Ok(()) => done.push(pair.clone()),
-            Err(e) => errors.push(OpError::new(pair.duplicate.clone(), e.to_string())),
+            Err(cause) => errors.push(OpError::new(pair.duplicate.clone(), cause)),
         }
     }
     done.reverse();
@@ -66,53 +65,53 @@ pub fn unlink(pairs: &[LinkPair], files: &dyn Files, trash: &dyn Trash) -> (Vec<
 }
 
 /// `Ok(false)`: the duplicate already is a name of the kept file.
-fn link_one(pair: &LinkPair, files: &dyn Files, trash: &dyn Trash) -> Result<bool, LinkError> {
+fn link_one(pair: &LinkPair, files: &dyn Files, trash: &dyn Trash) -> Result<bool, OpCause> {
     let as_compared = |path: &Path, modified: Option<Timestamp>| {
         fs::symlink_metadata(path).is_ok_and(|m| {
             m.is_file() && m.len() == pair.size && crate::listing::meta_from_std(&m).modified == modified
         })
     };
     if !as_compared(&pair.duplicate, pair.modified[0]) || !as_compared(&pair.kept, pair.modified[1]) {
-        return Err(LinkError::ChangedSince);
+        return Err(OpCause::ChangedSince);
     }
     if same_file(files, &pair.duplicate, &pair.kept) == Some(true) {
         return Ok(false);
     }
     let (Some(dir), Some(name)) = (pair.duplicate.parent(), pair.duplicate.file_name()) else {
-        return Err(LinkError::NotRegularFile);
+        return Err(OpCause::NotRegularFile);
     };
     let mut hidden = std::ffi::OsString::from(".");
     hidden.push(name);
     hidden.push(".filemar-link");
     let temp = crate::path::unique_name(dir, &hidden, crate::path::NameShape::File, None);
-    fs::hard_link(&pair.kept, &temp)?;
+    fs::hard_link(&pair.kept, &temp).map_err(link_failure)?;
     if let Some(e) = trash.trash(std::slice::from_ref(&pair.duplicate)).pop() {
         let _ = fs::remove_file(&temp);
-        return Err(LinkError::Trash(e));
+        return Err(e.cause);
     }
     if let Err(e) = fs::rename(&temp, &pair.duplicate) {
         // The duplicate comes back; the link goes.
         let _ = fs::remove_file(&temp);
         let _ = trash.restore(std::slice::from_ref(&pair.duplicate));
-        return Err(e.into());
+        return Err(link_failure(e));
     }
     Ok(true)
 }
 
-fn unlink_one(pair: &LinkPair, files: &dyn Files, trash: &dyn Trash) -> Result<(), LinkError> {
+fn unlink_one(pair: &LinkPair, files: &dyn Files, trash: &dyn Trash) -> Result<(), OpCause> {
     // Only a name of the kept file goes (an unknown identity: a file of the kept file's size).
     let linked = match same_file(files, &pair.duplicate, &pair.kept) {
         Some(same) => same,
         None => fs::symlink_metadata(&pair.duplicate).is_ok_and(|m| m.is_file() && m.len() == pair.size),
     };
     if !linked {
-        return Err(LinkError::NoLongerLinked);
+        return Err(OpCause::NoLongerLinked);
     }
     fs::remove_file(&pair.duplicate)?;
     if let Some(e) = trash.restore(std::slice::from_ref(&pair.duplicate)).pop() {
         // No hole where the duplicate was: the link comes back.
         let _ = fs::hard_link(&pair.kept, &pair.duplicate);
-        return Err(LinkError::Trash(e));
+        return Err(e.cause);
     }
     Ok(())
 }
@@ -122,35 +121,7 @@ fn same_file(files: &dyn Files, a: &Path, b: &Path) -> Option<bool> {
     Some(files.identity(a)? == files.identity(b)?)
 }
 
-/// Why one pair could not be linked or taken back.
-#[derive(Debug)]
-enum LinkError {
-    /// A file is no longer as it was compared.
-    ChangedSince,
-    NotRegularFile,
-    /// The duplicate is no longer a name of the kept file.
-    NoLongerLinked,
-    /// Moving the duplicate to or from the trash failed.
-    Trash(OpError),
-    Io(io::Error),
-}
-
-impl From<io::Error> for LinkError {
-    fn from(e: io::Error) -> Self {
-        LinkError::Io(e)
-    }
-}
-
-impl std::fmt::Display for LinkError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            LinkError::ChangedSince => f.write_str(t("compare.changed_since")),
-            LinkError::NotRegularFile => f.write_str(t("common.not_regular_file")),
-            LinkError::NoLongerLinked => f.write_str(t("compare.no_longer_linked")),
-            LinkError::Trash(e) => f.write_str(&e.message),
-            // In plain words: a link across drives cannot be made.
-            LinkError::Io(e) if e.kind() == io::ErrorKind::CrossesDevices => f.write_str(t("compare.link_other_drive")),
-            LinkError::Io(e) => e.fmt(f),
-        }
-    }
+/// A failed link step in plain words: a link across drives cannot be made.
+fn link_failure(e: io::Error) -> OpCause {
+    if e.kind() == io::ErrorKind::CrossesDevices { OpCause::LinkAcrossDrives } else { e.into() }
 }
