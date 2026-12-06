@@ -7,10 +7,10 @@ use super::navigator;
 use super::navigator::{MenuOpened, Navigator};
 use super::part::{MenuRequest, WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
-use crate::commands::Cmd;
+use crate::commands::{Cmd, Command};
 use crate::glyphs::{self, Glyph};
+use crate::nav::NavAction;
 use crate::nav::crumbs::{CRUMB_PAD, OVERFLOW_WIDTH};
-use crate::nav::{NavAction, tooltip};
 use crate::widgets::{Tooltip, menu::MenuEntry};
 use filemar_core::navigation::HistoryDirection;
 use filemar_core::settings::AddressBar;
@@ -65,8 +65,7 @@ impl Navigator {
         // In a split view: which half has the focus; a click focuses the other one.
         let cx = &mut *wcx.cx;
         let half = tabs.splits().half_of(tabs.strip().tabs(), tabs.strip().active()).map(|focused| {
-            let tip =
-                crate::nav::tooltip(crate::commands::Command::get(Cmd::FocusOtherHalf).text(), Cmd::FocusOtherHalf, cx);
+            let tip = Command::get(Cmd::FocusOtherHalf).tooltip(cx);
             let icon = crate::tabs::paint::pair_handle(m::NAV_BUTTON, m::NAV_BUTTON, Some(focused), true, p);
             button_frame("nav_half", true, p)
                 .tooltip(Tooltip::text(tip))
@@ -129,7 +128,7 @@ impl Navigator {
                 "nav_back",
                 Glyph::Back,
                 can_back,
-                tooltip(t("common.back"), Cmd::Back, cx),
+                Command::get(Cmd::Back).tooltip_as(t("common.back"), cx),
                 NavAction::History(HistoryDirection::Back, 1),
                 cx,
             ))
@@ -137,7 +136,7 @@ impl Navigator {
                 "nav_forward",
                 Glyph::Forward,
                 can_forward,
-                tooltip(t("common.forward"), Cmd::Forward, cx),
+                Command::get(Cmd::Forward).tooltip_as(t("common.forward"), cx),
                 NavAction::History(HistoryDirection::Forward, 1),
                 cx,
             ))
@@ -145,7 +144,7 @@ impl Navigator {
                 "nav_up",
                 Glyph::Up,
                 can_up,
-                tooltip(t("nav.up_parent_folder"), Cmd::ParentFolder, cx),
+                Command::get(Cmd::ParentFolder).tooltip_as(t("nav.up_parent_folder"), cx),
                 NavAction::Up,
                 cx,
             ))
@@ -218,7 +217,7 @@ impl Navigator {
             .h_full()
             .rounded(px(m::RADIUS_CONTROL as f32))
             .hover(|s| s.bg(mix(p.content, p.text, 0.09)))
-            .tooltip(Tooltip::text(tooltip(t("common.recent_folders"), Cmd::RecentFolders, cx)))
+            .tooltip(Tooltip::text(Command::get(Cmd::RecentFolders).tooltip_as(t("common.recent_folders"), cx)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|root, e: &gpui::ClickEvent, window, cx| {
                 let at = point(e.position().x - px(300.0), px(m::TITLE_BAR_HEIGHT + m::NAV_BAR_HEIGHT - 4.0));
@@ -237,7 +236,7 @@ impl Navigator {
             .cursor(CursorStyle::Arrow)
             .hover(|s| s.bg(mix(p.content, p.text, 0.09)))
             .active(|s| s.bg(mix(p.content, p.text, 0.05)))
-            .tooltip(Tooltip::text(crate::nav::tooltip(t("common.refresh"), Cmd::Refresh, cx)))
+            .tooltip(Tooltip::text(Command::get(Cmd::Refresh).tooltip_as(t("common.refresh"), cx)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |root, _, window, cx| Navigator::act(root, NavAction::Refresh, window, cx)))
             .child(glyphs::glyph(Glyph::Refresh, 14.0, p.text));

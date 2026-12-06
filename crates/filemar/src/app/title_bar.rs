@@ -8,7 +8,7 @@ use super::frame::{Frame, system_caption, toggle_maximized};
 use super::part::WinCx;
 use super::window_link;
 use super::window_link::WindowLink;
-use crate::commands::{Cmd, with_shortcut};
+use crate::commands::{Cmd, Command};
 use crate::glyphs::{self, Glyph};
 use crate::tabs::geometry::Strip;
 use crate::widgets::Tooltip;
@@ -112,9 +112,11 @@ impl Frame {
                 (Glyph::Restore, WindowControlArea::Max, t("window.restore_down").to_owned())
             }
             Caption::Maximize => (Glyph::Maximize, WindowControlArea::Max, t("window.maximize").to_owned()),
-            Caption::Close => {
-                (Glyph::Close, WindowControlArea::Close, with_shortcut(t("common.close"), Cmd::CloseWindow, cx))
-            }
+            Caption::Close => (
+                Glyph::Close,
+                WindowControlArea::Close,
+                Command::get(Cmd::CloseWindow).tooltip_as(t("common.close"), cx),
+            ),
         };
         div()
             .id(("caption", caption as usize))

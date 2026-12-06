@@ -96,13 +96,13 @@ pub const SPEC: ViewSpec = ViewSpec {
         ModeSpec {
             mode: FSN,
             label: filemar_i18n::tr_mark!("cmd.fsn"),
-            submenu: Some(filemar_i18n::tr_mark!("cmd.explore_views")),
+            submenu: Some(filemar_view::view_submenu::ViewSubmenu::ExploreViews),
             part: 0,
         },
         ModeSpec {
             mode: LANDSCAPE,
             label: filemar_i18n::tr_mark!("cmd.landscape"),
-            submenu: Some(filemar_i18n::tr_mark!("cmd.explore_views")),
+            submenu: Some(filemar_view::view_submenu::ViewSubmenu::ExploreViews),
             part: 0,
         },
     ],

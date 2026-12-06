@@ -24,7 +24,7 @@ use filemar_fs::server::ServerAddress;
 use filemar_fs::tags::TagId;
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt as _;
-use gpui::{App, Context, WeakEntity};
+use gpui::{App, Context, WeakEntity, Window};
 
 /// Builds a row menu: entries grouped, a separator between groups.
 struct Entries {
@@ -57,10 +57,10 @@ impl Entries {
             return None;
         }
         let weak = self.root.clone();
-        let mut entry = MenuEntry::item(command.text(), move |window, cx| {
+        let run = move |window: &mut Window, cx: &mut App| {
             let _ = weak.update(cx, |root, cx| root.ask(WindowRequest::RunOnRow(cmd, row.clone()), window, cx));
-        })
-        .shortcut(crate::commands::keymap::shortcut_label(command.id, cx));
+        };
+        let mut entry = crate::command_menu::item(command, run, cx);
         if let Some(color) = cmd.folder_color() {
             entry = entry.dot(color.to_rgba());
         }
@@ -259,7 +259,7 @@ fn tag_menu(row: &Row, tag: &TagId, moves: Vec<MenuEntry>, cx: &mut Context<Root
             let _ = root.update(cx, |root, cx| root.ask(WindowRequest::RunOnRow(Cmd::Delete, row.clone()), window, cx));
         }
     })
-    .shortcut(crate::commands::keymap::shortcut_label(Cmd::Delete, cx));
+    .shortcut(crate::commands::keymap::applying(Cmd::Delete, cx));
     m.push(3, delete);
     m.out
 }

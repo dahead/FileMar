@@ -168,7 +168,7 @@ impl Navigator {
                     let _ =
                         weak.update(cx, |root, cx| Self::act(root, NavAction::History(direction, k + 1), window, cx));
                 })
-                .shortcut(Some(place.address(saved).into_owned()))
+                .detail(place.address(saved).into_owned())
             })
             .collect();
         if entries.is_empty() {

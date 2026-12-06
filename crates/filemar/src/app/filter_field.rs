@@ -8,11 +8,11 @@ use super::Root;
 use super::part::WinCx;
 use super::search_ui;
 use super::search_ui::SearchUi;
-use crate::commands::Cmd;
+use crate::commands::{Cmd, Command};
 use crate::list::Scope;
 use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::Tooltip;
-use filemar_core::keys::Key;
+use filemar_core::keys::{Key, KeyboardShortcut};
 use filemar_i18n::t;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -31,7 +31,7 @@ impl SearchUi {
         let Some(list) = open else {
             let item = Item::icon("filter", Glyph::Filter)
                 .enabled(wcx.read.active_list().is_some())
-                .tooltip(toolbar::tooltip(t("toolbar.filter_folder"), Some(Cmd::Filter), cx));
+                .tooltip(Command::get(Cmd::Filter).tooltip_as(t("toolbar.filter_folder"), cx));
             let button = toolbar::button(item, p).on_click(
                 cx.listener(|root, _, window, cx| root.with_part(search_ui::at, window, cx, SearchUi::focus_filter)),
             );
@@ -127,6 +127,6 @@ impl SearchUi {
 
 /// The shortcut shown for the search box's scope "This folder": Ctrl+F belongs to the command bar's filter while
 /// that is shown.
-pub(super) fn folder_scope_shortcut(command_bar: bool, cx: &gpui::App) -> Option<String> {
-    if command_bar { None } else { crate::commands::keymap::shortcut_label(Cmd::Filter, cx) }
+pub(super) fn folder_scope_shortcut(command_bar: bool, cx: &gpui::App) -> Option<KeyboardShortcut> {
+    if command_bar { None } else { crate::commands::keymap::applying(Cmd::Filter, cx) }
 }

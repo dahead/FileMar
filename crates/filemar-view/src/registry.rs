@@ -6,6 +6,7 @@
 use crate::settings_rows::SettingsSpec;
 use crate::view_cmd::{ViewCmd, ViewCmdSpec};
 use crate::view_roles::ListView;
+use crate::view_submenu::ViewSubmenu;
 use filemar_core::settings::ViewId;
 use filemar_core::settings::{ClassicMode, ModeId};
 use std::any::TypeId;
@@ -17,8 +18,8 @@ pub struct ModeSpec {
     pub mode: ModeId,
     /// Its name, a message id.
     pub label: &'static str,
-    /// The View menu's submenu it stands in (a message id); `None`: in the menu itself.
-    pub submenu: Option<&'static str>,
+    /// The View menu's submenu it stands in; `None`: in the menu itself.
+    pub submenu: Option<ViewSubmenu>,
     /// The part of the submenu (a separator divides the parts).
     pub part: u8,
 }

@@ -432,8 +432,8 @@ impl<'a> Shells<'a> {
                 let copy = run(|w, i, wcx| w.with_session(i, wcx.cx, |s, cx| s.copy(cx)), index);
                 let paste = run(|w, i, wcx| w.with_session(i, wcx.cx, |s, cx| s.paste(cx)), index);
                 let mut entries = vec![
-                    MenuEntry::item(t("common.copy"), copy).shortcut(Some(COPY_KEY.label())).enabled(has_selection),
-                    MenuEntry::item(t("common.paste"), paste).shortcut(Some(PASTE_KEY.label())),
+                    MenuEntry::item(t("common.copy"), copy).shortcut(Some(COPY_KEY)).enabled(has_selection),
+                    MenuEntry::item(t("common.paste"), paste).shortcut(Some(PASTE_KEY)),
                     MenuEntry::Separator,
                 ];
                 entries.extend(session_entries(index));

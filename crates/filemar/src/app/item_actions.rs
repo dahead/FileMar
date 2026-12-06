@@ -231,7 +231,7 @@ impl CommandTarget for ItemActions {
             Cmd::CreateShortcut => Self::create_shortcuts(wcx.read, wcx.cx),
             Cmd::NewSyncPair => super::sync::new_pair(wcx),
             Cmd::SyncNow => super::sync::sync_shown(wcx),
-            Cmd::ToggleTag(n) => super::tagging::toggle_tag_at(n, wcx),
+            Cmd::ToggleTag(slot) => super::tagging::toggle_tag_at(slot, wcx),
             Cmd::NewTag => super::tagging::edit_tag(None, wcx),
             Cmd::NewSavedSearch | Cmd::EditSavedSearch | Cmd::DeleteSavedSearch => {
                 super::saved_searches::run_saved_search(cmd, wcx)
@@ -256,9 +256,9 @@ impl CommandTarget for ItemActions {
         // On a server: no tools that need the files on this computer.
         let (ro, local) = (!l.place_is(Place::takes_items), l.place_is(Place::items_local));
         Some(match cmd {
-            Cmd::ToggleTag(n) => {
+            Cmd::ToggleTag(slot) => {
                 let tags = SettingsStore::read(cx).list.tags.as_ref().map_or(0, |l| l.len());
-                l.has_selection() && l.tags_writable() && usize::from(n) <= tags
+                l.has_selection() && l.tags_writable() && slot.index() < tags
             }
             Cmd::RunAsAdmin => l.selected_count() == 1 && l.selection_summary().folders == 0 && local,
             // A file, or a folder: the selected one or the shown one.

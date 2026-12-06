@@ -1,5 +1,6 @@
 //! The command ids ([`Cmd`]), the menus of the menu bar and the shortcut helpers the command table is written with.
 
+use super::slots::{TabSlot, TagSlot};
 use crate::tabs::Half;
 use filemar_core::folder_colors::{PaletteColor, Rgb};
 use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
@@ -95,9 +96,9 @@ pub(crate) enum Cmd {
     CopyName,
     /// Color of the selected folders; `None` removes it.
     FolderColor(Option<PaletteColor>),
-    /// Adds the tag at this position of the tag list (1–9) to the selection, or removes it when every selected item
-    /// carries it.
-    ToggleTag(u8),
+    /// Adds the tag at this place of the tag list to the selection, or removes it when every selected item carries
+    /// it.
+    ToggleTag(TagSlot),
     /// A new tag (name and color), given to the selection.
     NewTag,
     /// The settings page of the tag list.
@@ -184,7 +185,7 @@ pub(crate) enum Cmd {
     NextTab,
     PreviousTab,
     /// Ctrl+1 … Ctrl+8 show that tab, Ctrl+9 the last one.
-    SwitchTab(u8),
+    SwitchTab(TabSlot),
     ListAllTabs,
     /// Save and open tab sessions.
     TabSessions,

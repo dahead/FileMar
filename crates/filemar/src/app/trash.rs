@@ -63,7 +63,7 @@ pub(super) fn confirm_purge(n: Option<usize>, wcx: &mut WinCx<'_, '_>) {
         purge(n, wcx.read, wcx.cx);
         return;
     }
-    let trash = t(filemar_platform::current().capabilities().trash_name);
+    let trash = t(filemar_platform::current().capabilities().trash_name.label());
     let (title, button) = match n {
         Some(1) => (t("ops.delete_item_permanently").to_owned(), t("common.delete").to_owned()),
         Some(n) => (tn!("ops.delete_these_items_permanently", n), tn!("ops.delete_items", n)),

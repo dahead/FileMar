@@ -149,7 +149,7 @@ impl SearchUi {
                 .checked(s == scope)
                 .shortcut(match s {
                     Scope::Folder => super::filter_field::folder_scope_shortcut(command_bar, cx),
-                    _ => crate::commands::keymap::shortcut_label(find::scope_command(s), cx),
+                    _ => crate::commands::keymap::applying(find::scope_command(s), cx),
                 }),
             );
         }
@@ -157,12 +157,13 @@ impl SearchUi {
         entries.push(MenuEntry::Separator);
         let new = Command::get(Cmd::NewSavedSearch);
         let run = weak.clone();
-        entries.push(
-            MenuEntry::item(new.text(), move |window, cx| {
+        entries.push(crate::command_menu::item(
+            new,
+            move |window, cx| {
                 let _ = run.update(cx, |root, cx| root.run_command(Cmd::NewSavedSearch, window, cx));
-            })
-            .shortcut(crate::commands::keymap::shortcut_label(new.id, cx)),
-        );
+            },
+            cx,
+        ));
         let manage = weak.clone();
         entries.push(MenuEntry::item(t("find.manage_saved_searches"), move |window, cx| {
             let _ = manage.update(cx, |root, cx| {

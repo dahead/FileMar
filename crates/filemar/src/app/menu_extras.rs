@@ -45,7 +45,7 @@ pub(super) fn new_shell_submenu(target: ShellTarget, entity: &Entity<Root>, cx: 
     };
     let mut entries = Vec::with_capacity(shells.len() + 1);
     let first = default.unwrap_or(&shells[0]);
-    entries.push(entry(first).shortcut(crate::commands::keymap::shortcut_label(command.id, cx)));
+    entries.push(entry(first).shortcut(crate::commands::keymap::applying(command.id, cx)));
     let others: Vec<MenuEntry> = shells.iter().filter(|s| s.id != first.id).map(entry).collect();
     if !others.is_empty() {
         entries.push(MenuEntry::Separator);

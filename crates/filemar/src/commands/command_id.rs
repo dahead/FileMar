@@ -20,7 +20,7 @@ impl Cmd {
             Cmd::GoToDifference(step) => CommandId::with_argument("GoToDifference", step == Step::Next),
             Cmd::CopyDifferences(to) => CommandId::with_argument("CopyDifferences", to == Half::Right),
             Cmd::FolderColor(color) => CommandId::with_argument("FolderColor", color_position(color)),
-            Cmd::ToggleTag(slot) => CommandId::with_argument("ToggleTag", slot),
+            Cmd::ToggleTag(slot) => CommandId::with_argument("ToggleTag", slot.number()),
             Cmd::View(mode) => CommandId::with_argument("View", mode.as_str()),
             Cmd::Zoom(zoom) => CommandId::with_argument("Zoom", zoom == ZoomStep::In),
             Cmd::ForView(cmd) => return crate::app::views::registry().command(cmd).map(|spec| spec.key.clone()),
@@ -31,7 +31,7 @@ impl Cmd {
             }
             Cmd::FolderPlacement(placement) => CommandId::with_argument("FolderPlacement", placement_name(placement)),
             Cmd::GroupBy(group) => CommandId::with_argument("GroupBy", group_name(group)),
-            Cmd::SwitchTab(slot) => CommandId::with_argument("SwitchTab", slot),
+            Cmd::SwitchTab(slot) => CommandId::with_argument("SwitchTab", slot.number()),
             Cmd::NewWindow => CommandId::new("NewWindow"),
             Cmd::NewTab => CommandId::new("NewTab"),
             Cmd::ReopenClosedWindow => CommandId::new("ReopenClosedWindow"),

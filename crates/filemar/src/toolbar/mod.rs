@@ -107,11 +107,3 @@ pub(crate) fn button(item: Item, p: &Palette) -> Stateful<Div> {
 pub(crate) fn divider(p: &Palette) -> impl IntoElement {
     div().w(px(1.0)).h(px(20.0)).mx(px(6.0)).bg(p.divider).flex_none()
 }
-
-/// "Copy  Ctrl+C" from the command registry.
-pub(crate) fn tooltip(label: &str, cmd: Option<crate::commands::Cmd>, cx: &gpui::App) -> String {
-    match cmd.and_then(|c| crate::commands::keymap::shortcut_label(c, cx)) {
-        Some(s) => format!("{label}  {s}"),
-        None => label.to_owned(),
-    }
-}

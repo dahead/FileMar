@@ -276,8 +276,7 @@ impl Workspace {
             Cmd::PinTab => TabCmd::Pin(active_id, self.tabs.strip().active_tab().pin().toggled()),
             Cmd::NextTab => TabCmd::Activate(id((active + 1) % n)),
             Cmd::PreviousTab => TabCmd::Activate(id((active + n - 1) % n)),
-            Cmd::SwitchTab(9) => TabCmd::Activate(id(n - 1)),
-            Cmd::SwitchTab(k) => TabCmd::Activate(id((k as usize).saturating_sub(1).min(n - 1))),
+            Cmd::SwitchTab(slot) => TabCmd::Activate(id(slot.tab(n)?)),
             Cmd::MoveTabToNewWindow => TabCmd::MoveToNewWindow(active_id),
             Cmd::CloseOtherTabs => TabCmd::CloseOthers(active_id),
             Cmd::CloseTabsToRight => TabCmd::CloseRight(active_id),
@@ -334,7 +333,7 @@ impl CommandTarget for Workspace {
             Cmd::MoveTabToNewWindow | Cmd::CloseOtherTabs => n > 1,
             Cmd::CloseTabsToRight => tabs.active() + 1 < n,
             Cmd::NextTab | Cmd::PreviousTab => n > 1,
-            Cmd::SwitchTab(k) => k == 9 || (k as usize) <= n,
+            Cmd::SwitchTab(slot) => slot.tab(n).is_some(),
             _ => return Shells::command_enabled(&self.tabs, cmd),
         })
     }
@@ -344,8 +343,7 @@ impl CommandTarget for Workspace {
         match cmd {
             Cmd::SplitView => Some(self.tabs.other_half().is_some()),
             Cmd::PinTab => Some(tabs.active_tab().pinned()),
-            Cmd::SwitchTab(9) => Some(tabs.active() + 1 == tabs.tabs().len()),
-            Cmd::SwitchTab(k) => Some(tabs.active() + 1 == k as usize),
+            Cmd::SwitchTab(slot) => Some(slot.tab(tabs.tabs().len()) == Some(tabs.active())),
             _ => Shells::command_checked(&self.tabs, cmd, cx),
         }
     }

@@ -15,6 +15,7 @@ use filemar_fs::transfer::{self, OpContext, OpKind, OpRequest};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_i18n::tr_mark;
+use filemar_platform::TrashName;
 use std::path::{Path, PathBuf};
 
 /// One file operation.
@@ -246,7 +247,7 @@ impl JobSpec {
     }
 
     /// The card's texts; `trash` is the platform's name of the trash.
-    pub(crate) fn text(&self, trash: &'static str) -> TaskText {
+    pub(crate) fn text(&self, trash: TrashName) -> TaskText {
         // Archives to extract and duplicates to link lie on this computer.
         let parent = |p: &PathBuf| Some(local_path(p)?.folder()?.into_path_buf());
         let (running, done, detail, folders) = match self {
@@ -304,7 +305,7 @@ impl JobSpec {
             }
             JobSpec::Purge { ids, names } => {
                 let (running, done) = match ids {
-                    None => (tf!("ops.emptying", t(trash)), tf!("ops.emptied", t(trash))),
+                    None => (tf!("ops.emptying", t(trash.label())), tf!("ops.emptied", t(trash.label()))),
                     Some(_) => {
                         let what = what(names);
                         (tf!("ops.deleting", what), tf!("ops.deleted", what))
@@ -391,13 +392,15 @@ fn what(sources: &[PathBuf]) -> String {
     }
 }
 
-fn transfer_titles(kind: OpKind, sources: &[PathBuf], target: Option<&Path>, trash: &'static str) -> (String, String) {
+fn transfer_titles(kind: OpKind, sources: &[PathBuf], target: Option<&Path>, trash: TrashName) -> (String, String) {
     let what = what(sources);
     let to = target.map(file_name).unwrap_or_default();
     match kind {
         OpKind::Copy => (tf!("ops.copying", what, to), tf!("ops.copied", what, to)),
         OpKind::Move => (tf!("ops.moving", what, to), tf!("ops.moved", what, to)),
-        OpKind::Trash => (tf!("ops.moving_trash", what, t(trash)), tf!("ops.moved_trash", what, t(trash))),
+        OpKind::Trash => {
+            (tf!("ops.moving_trash", what, t(trash.label())), tf!("ops.moved_trash", what, t(trash.label())))
+        }
         OpKind::Delete => (tf!("ops.deleting", what), tf!("ops.deleted", what)),
     }
 }

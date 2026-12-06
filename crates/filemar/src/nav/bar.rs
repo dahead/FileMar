@@ -130,11 +130,3 @@ impl NavBar {
         std::mem::take(&mut self.held)
     }
 }
-
-/// "Back  Alt+Left" from the command registry.
-pub(crate) fn tooltip(label: &str, cmd: crate::commands::Cmd, cx: &gpui::App) -> String {
-    match crate::commands::keymap::shortcut_label(cmd, cx) {
-        Some(s) => format!("{label}  {s}"),
-        None => label.to_owned(),
-    }
-}

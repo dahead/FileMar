@@ -6,7 +6,7 @@
 use super::model::{HasPreview, Preview};
 use super::native::NativeSlot;
 use crate::app_state::settings_store::SettingsStore;
-use crate::commands::{Cmd, with_shortcut};
+use crate::commands::{Cmd, Command};
 use crate::widgets::Tooltip;
 use filemar_fs::path::Item;
 use filemar_i18n::t;
@@ -116,7 +116,7 @@ impl QuickLook {
             .bg(mix(p.popup, p.text, 0.06))
             .hover(|s| s.bg(mix(p.popup, p.text, 0.12)))
             .child(t("common.open"))
-            .tooltip(Tooltip::text(with_shortcut(t("common.open"), Cmd::Open, cx)))
+            .tooltip(Tooltip::text(Command::get(Cmd::Open).tooltip_as(t("common.open"), cx)))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(QuickLookEvent::Open)));
         let close = div()
             .id("ql_close")
@@ -127,7 +127,7 @@ impl QuickLook {
             .rounded(px(m::RADIUS_CONTROL as f32))
             .hover(|s| s.bg(mix(p.popup, p.text, 0.08)))
             .child("✕")
-            .tooltip(Tooltip::text(with_shortcut(t("common.close"), Cmd::QuickLook, cx)))
+            .tooltip(Tooltip::text(Command::get(Cmd::QuickLook).tooltip_as(t("common.close"), cx)))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(QuickLookEvent::Close)));
         div()
             .flex()

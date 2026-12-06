@@ -145,8 +145,8 @@ impl NavPane {
             .into_any_element()
     }
 
-    /// A key while the pane has the keyboard; true when it was taken. Commands on items (`Cmd::acts_on_items`) act on
-    /// the highlighted row (asked with `WindowRequest::RunOnRow`: Rename, Delete, Cut, Copy, Paste, Copy path,
+    /// A key while the pane has the keyboard; true when it was taken. Commands on items (`Command::acts_on_items`)
+    /// act on the highlighted row (asked with `WindowRequest::RunOnRow`: Rename, Delete, Cut, Copy, Paste, Copy path,
     /// Properties … what can run on it) and never reach the list's selection; while a row is renamed, the field keeps
     /// its text keys, Rename selects the next part of the name and every other such command does nothing. The pane's
     /// own keys: moving the highlight, Right / Left expanding and collapsing, Enter / Space opening, Esc giving the

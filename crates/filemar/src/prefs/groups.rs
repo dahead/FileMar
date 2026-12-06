@@ -236,7 +236,7 @@ fn move_menu(
             for (id, label, title) in &others {
                 entries.push(
                     MenuEntry::item(label.clone(), apply(GroupCmd::MoveToWindow(gid, id.clone())))
-                        .shortcut(Some(title.clone())),
+                        .detail(title.clone()),
                 );
             }
             entries

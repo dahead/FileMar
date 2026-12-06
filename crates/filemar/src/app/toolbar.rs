@@ -12,6 +12,7 @@ use super::menus::Menus;
 use super::part::{MenuRequest, WinCx, WinRead, WindowRequest};
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
+use crate::command_menu::MenuSlot::{self, Command as Run, Separator};
 use crate::commands::{Cmd, Command, Menu};
 use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
@@ -38,68 +39,68 @@ pub(super) enum Cycle {
     View,
 }
 
-const NEW_MENU: &[Option<Cmd>] =
-    &[Some(Cmd::NewFolder), Some(Cmd::NewTextDocument), None, Some(Cmd::NewTab), Some(Cmd::NewWindow)];
-pub(super) const SORT_MENU: &[Option<Cmd>] = &[
-    Some(Cmd::SortDirection(SortDirection::Ascending)),
-    Some(Cmd::SortDirection(SortDirection::Descending)),
-    None,
-    Some(Cmd::FolderPlacement(FolderPlacement::First)),
-    Some(Cmd::FolderPlacement(FolderPlacement::Last)),
-    None,
-    Some(Cmd::SortBy(SortKey::Name)),
-    Some(Cmd::SortBy(SortKey::Modified)),
-    Some(Cmd::SortBy(SortKey::Type)),
-    Some(Cmd::SortBy(SortKey::Size)),
-    Some(Cmd::SortBy(SortKey::Created)),
-    Some(Cmd::SortBy(SortKey::Accessed)),
-    Some(Cmd::SortBy(SortKey::Changed)),
-    Some(Cmd::SortBy(SortKey::Tags)),
-    Some(Cmd::SortBy(SortKey::Compare)),
-    None,
-    Some(Cmd::CalculateFolderSizes),
+const NEW_MENU: &[MenuSlot<Cmd>] =
+    &[Run(Cmd::NewFolder), Run(Cmd::NewTextDocument), Separator, Run(Cmd::NewTab), Run(Cmd::NewWindow)];
+pub(super) const SORT_MENU: &[MenuSlot<Cmd>] = &[
+    Run(Cmd::SortDirection(SortDirection::Ascending)),
+    Run(Cmd::SortDirection(SortDirection::Descending)),
+    Separator,
+    Run(Cmd::FolderPlacement(FolderPlacement::First)),
+    Run(Cmd::FolderPlacement(FolderPlacement::Last)),
+    Separator,
+    Run(Cmd::SortBy(SortKey::Name)),
+    Run(Cmd::SortBy(SortKey::Modified)),
+    Run(Cmd::SortBy(SortKey::Type)),
+    Run(Cmd::SortBy(SortKey::Size)),
+    Run(Cmd::SortBy(SortKey::Created)),
+    Run(Cmd::SortBy(SortKey::Accessed)),
+    Run(Cmd::SortBy(SortKey::Changed)),
+    Run(Cmd::SortBy(SortKey::Tags)),
+    Run(Cmd::SortBy(SortKey::Compare)),
+    Separator,
+    Run(Cmd::CalculateFolderSizes),
 ];
 /// The Group by button: the groupings of the menu bar's View → Group by.
-pub(super) const GROUP_MENU: &[Option<Cmd>] = &[
-    Some(Cmd::GroupBy(GroupBy::None)),
-    None,
-    Some(Cmd::GroupBy(GroupBy::Type)),
-    Some(Cmd::GroupBy(GroupBy::Modified)),
-    Some(Cmd::GroupBy(GroupBy::Created)),
-    Some(Cmd::GroupBy(GroupBy::Accessed)),
-    Some(Cmd::GroupBy(GroupBy::Changed)),
-    Some(Cmd::GroupBy(GroupBy::Size)),
-    Some(Cmd::GroupBy(GroupBy::Tags)),
+pub(super) const GROUP_MENU: &[MenuSlot<Cmd>] = &[
+    Run(Cmd::GroupBy(GroupBy::None)),
+    Separator,
+    Run(Cmd::GroupBy(GroupBy::Type)),
+    Run(Cmd::GroupBy(GroupBy::Modified)),
+    Run(Cmd::GroupBy(GroupBy::Created)),
+    Run(Cmd::GroupBy(GroupBy::Accessed)),
+    Run(Cmd::GroupBy(GroupBy::Changed)),
+    Run(Cmd::GroupBy(GroupBy::Size)),
+    Run(Cmd::GroupBy(GroupBy::Tags)),
 ];
 /// The View button: exactly the start of the menu bar's View menu (the views' modes from the registry, then
 /// [`VIEW_MENU_REST`]), whose further entries only the menu has.
-pub(super) static VIEW_MENU: LazyLock<Vec<Option<Cmd>>> = LazyLock::new(|| {
-    let modes = crate::app::views::registry().modes().map(|m| Some(Cmd::View(m.mode)));
+pub(super) static VIEW_MENU: LazyLock<Vec<MenuSlot<Cmd>>> = LazyLock::new(|| {
+    let modes = crate::app::views::registry().modes().map(|m| Run(Cmd::View(m.mode)));
     modes.chain(VIEW_MENU_REST.iter().copied()).collect()
 });
 /// The View button after the views' modes.
-const VIEW_MENU_REST: &[Option<Cmd>] = &[
-    None,
-    Some(Cmd::HiddenItems),
-    Some(Cmd::ShowThumbnails),
-    Some(Cmd::AlternatingRows),
-    None,
-    Some(Cmd::Sidebar),
-    Some(Cmd::CommandBar),
-    Some(Cmd::StatusBar),
-    Some(Cmd::PreviewPane),
-    Some(Cmd::ShowShelf),
-    Some(Cmd::PinShelf),
-    Some(Cmd::SplitView),
-    Some(Cmd::FocusOtherHalf),
-    Some(Cmd::ShowJobs),
-    Some(Cmd::CompareLists),
-    Some(Cmd::CompareMode(CompareMode::Fast)),
-    Some(Cmd::CompareMode(CompareMode::Content)),
-    Some(Cmd::CompareMode(CompareMode::Size)),
-    Some(Cmd::CompareIgnoreHour),
-    Some(Cmd::CompareSubfolders),
-    Some(Cmd::CompareNavigateTogether),
+const VIEW_MENU_REST: &[MenuSlot<Cmd>] = &[
+    Separator,
+    Run(Cmd::HiddenItems),
+    Run(Cmd::ShowThumbnails),
+    Run(Cmd::AlternatingRows),
+    Separator,
+    Run(Cmd::Sidebar),
+    Run(Cmd::CommandBar),
+    Run(Cmd::StatusBar),
+    Run(Cmd::PreviewPane),
+    Run(Cmd::ShowShelf),
+    Run(Cmd::PinShelf),
+    Run(Cmd::SplitView),
+    Run(Cmd::FocusOtherHalf),
+    Run(Cmd::ShowJobs),
+    Run(Cmd::CompareLists),
+    Run(Cmd::CompareMode(CompareMode::Fast)),
+    Run(Cmd::CompareMode(CompareMode::Content)),
+    Run(Cmd::CompareMode(CompareMode::Size)),
+    Run(Cmd::CompareIgnoreHour),
+    Run(Cmd::CompareSubfolders),
+    Run(Cmd::CompareNavigateTogether),
 ];
 
 /// The toggle buttons on the right (`None`: a divider): id, glyph, command, tooltip.
@@ -149,10 +150,10 @@ impl ToolMenu {
 /// Which drop-down a button opens.
 #[derive(Clone, Copy)]
 pub(super) enum DropDown {
-    /// Commands; those of one registry submenu in a row become that submenu, as in the menu bar.
-    Commands(&'static [Option<Cmd>]),
+    /// Commands; those of one submenu in a row become that submenu, as in the menu bar.
+    Commands(&'static [MenuSlot<Cmd>]),
     /// Commands as they are, without submenus (the button already names what they choose).
-    Flat(&'static [Option<Cmd>]),
+    Flat(&'static [MenuSlot<Cmd>]),
     Menu(Menu),
 }
 
@@ -193,11 +194,7 @@ impl Menus {
             ("rename", Glyph::Rename, Cmd::Rename),
             ("delete", Glyph::Delete, Cmd::Delete),
         ] {
-            let item = Item::icon(id, glyph).enabled(states.enabled(cmd, cx)).tooltip(toolbar::tooltip(
-                Command::get(cmd).text(),
-                Some(cmd),
-                cx,
-            ));
+            let item = Item::icon(id, glyph).enabled(states.enabled(cmd, cx)).tooltip(Command::get(cmd).tooltip(cx));
             left = left.child(run_button(item, cmd, p, cx));
         }
         left = left.child(toolbar::divider(p));
@@ -248,7 +245,7 @@ impl Menus {
             let item = Item::icon(id, glyph)
                 .checked(checked)
                 .enabled(states.enabled(cmd, cx))
-                .tooltip(toolbar::tooltip(t(tip), Some(cmd), cx));
+                .tooltip(Command::get(cmd).tooltip_as(t(tip), cx));
             if cmd == Cmd::ToggleShell {
                 // The click took the keyboard from the shell, so Ctrl+`'s "hide when focused" does not apply here.
                 right = right.child(toolbar::button(item, p).on_click(cx.listener(|root, _, window, cx| {
@@ -266,11 +263,8 @@ impl Menus {
                 .min_w(px(m::TOOL_CHEVRON + 8.0)),
         );
         right = right.child(toolbar::divider(p)).child(inputs.shelf);
-        let gear = Item::icon("settings", Glyph::Gear).tooltip(toolbar::tooltip(
-            t("toolbar.settings"),
-            Some(Cmd::Settings),
-            cx,
-        ));
+        let gear = Item::icon("settings", Glyph::Gear)
+            .tooltip(Command::get(Cmd::Settings).tooltip_as(t("toolbar.settings"), cx));
         right = right.child(run_button(gear, Cmd::Settings, p, cx));
 
         div()
@@ -387,7 +381,7 @@ fn folder_view_button(read: WinRead<'_>, p: &Palette, cx: &mut Context<Root>) ->
     let item = Item::icon("folder_view", glyph)
         .checked(state == State::Saved)
         .enabled(state != State::Unavailable)
-        .tooltip(toolbar::tooltip(t(tip), Some(cmd), cx));
+        .tooltip(Command::get(cmd).tooltip_as(t(tip), cx));
     run_button(item, cmd, p, cx)
 }
 
@@ -419,13 +413,25 @@ pub(super) fn drop_down_entries(menu: DropDown, states: &CommandStates<'_>, cx: 
         DropDown::Menu(menu) => return super::menu_bar::menu_entries(menu, states, cx),
         DropDown::Commands(cmds) | DropDown::Flat(cmds) => cmds,
     };
-    // Commands of one registry submenu in a row become that submenu, as in the menu bar (not for `Flat`).
-    let cmds: Vec<Option<&Command>> =
-        cmds.iter().map(|c| c.map(Command::get)).filter(|c| c.is_none_or(Command::shown)).collect();
+    // Commands of one submenu in a row become that submenu, as in the menu bar (not for `Flat`).
+    let slots: Vec<MenuSlot<&Command>> = cmds
+        .iter()
+        .map(|slot| match *slot {
+            Run(cmd) => Run(Command::get(cmd)),
+            Separator => Separator,
+        })
+        .filter(|slot| slot.command().is_none_or(|c| c.shown()))
+        .collect();
     if matches!(menu, DropDown::Commands(_)) {
-        return crate::command_menu::fold(&cmds, |c| states.entry(c.id, cx));
+        return crate::command_menu::fold(&slots, |c| states.entry(c.id, cx));
     }
-    cmds.into_iter().map(|c| c.map_or(MenuEntry::Separator, |c| states.entry(c.id, cx))).collect()
+    slots
+        .into_iter()
+        .map(|slot| match slot {
+            Run(c) => states.entry(c.id, cx),
+            Separator => MenuEntry::Separator,
+        })
+        .collect()
 }
 
 /// The icon of a custom command's program from the icon cache (`Icons::program_icon`); `None` while it is being

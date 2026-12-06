@@ -69,7 +69,7 @@ impl PlaceLabel for Place {
 fn virtual_name<'a>(place: &Place, saved: &[SavedSearch]) -> Cow<'a, str> {
     match place {
         Place::ThisPc => Cow::Borrowed(t("common.this_pc")),
-        Place::Trash => Cow::Borrowed(t(filemar_platform::current().capabilities().trash_name)),
+        Place::Trash => Cow::Borrowed(t(filemar_platform::current().capabilities().trash_name.label())),
         Place::Jobs => Cow::Borrowed(t("jobs.title")),
         Place::Tag(tag) => Cow::Owned(tag.to_string()),
         Place::SavedSearch(id) => Cow::Owned(saved_search_name(*id, saved)),

@@ -15,8 +15,8 @@ use crate::tabs::TabId;
 use crate::tabs::drag::Pending;
 use crate::tabs::geometry::{BarItemKey, Item, Kind, Strip};
 use crate::tabs::menu::{OtherWindows, Send, TabCmd, group_label};
+use crate::tabs::paint;
 use crate::tabs::{Half, Tabs};
-use crate::tabs::{list_menu, paint};
 use crate::widgets::Tooltip;
 use crate::widgets::menu::MenuEntry;
 use crate::window_list::Windows;
@@ -151,11 +151,7 @@ pub(super) fn render(
         .absolute()
         .left(px(new_x))
         .top(px(button_top))
-        .tooltip(Tooltip::text(crate::nav::tooltip(
-            filemar_i18n::t("common.new_tab"),
-            crate::commands::Cmd::NewTab,
-            cx,
-        )))
+        .tooltip(Tooltip::text(crate::commands::Command::get(crate::commands::Cmd::NewTab).tooltip(cx)))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(|root, _, window, cx| {
             root.with_part(workspace::at, window, cx, |w, wcx| w.tab_cmd(TabCmd::NewTab, wcx))
@@ -165,7 +161,7 @@ pub(super) fn render(
         .absolute()
         .left(px(area.right - m::NEW_TAB_BUTTON))
         .top(px(button_top))
-        .tooltip(Tooltip::text(list_menu::tooltip(cx)))
+        .tooltip(Tooltip::text(crate::commands::Command::get(crate::commands::Cmd::ListAllTabs).tooltip(cx)))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(|root, _, window, cx| root.with_part(workspace::at, window, cx, Workspace::tab_list)))
         .child(glyphs::glyph(Glyph::Down, 12.0, p.text_secondary));

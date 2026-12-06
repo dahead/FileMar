@@ -10,7 +10,7 @@ use super::workspace;
 use crate::action_error::Action;
 use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
-use crate::commands::{COMMANDS, Cmd, Command, Menu};
+use crate::commands::{COMMANDS, Cmd, Command, Menu, Submenu};
 use crate::tabs::TabId;
 use crate::widgets::cursor::{Move, Rows};
 use crate::widgets::{InputEvent, TextInput, text_field};
@@ -191,7 +191,7 @@ impl CommandPalette {
                 c.menu.label(),
                 c.submenu_text().unwrap_or(""),
                 c.text(),
-                c.submenu.unwrap_or(""),
+                c.submenu.map_or("", Submenu::label),
                 c.label
             )
             .to_lowercase();

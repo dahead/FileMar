@@ -245,7 +245,7 @@ fn location_rows(
     });
     // The trash follows This PC (Nautilus and Dolphin list it with the places; Explorer's is on the desktop).
     let trash = drives.then(|| {
-        let name = t(filemar_platform::current().capabilities().trash_name).into();
+        let name = t(filemar_platform::current().capabilities().trash_name.label()).into();
         Row { icon: Some(PlaceIcon::Trash), ..plain_row(section, name, RowTarget::Place(Place::Trash)) }
     });
     // Network locations and drives come from the monitor once it has looked (drives mapped or plugged in later

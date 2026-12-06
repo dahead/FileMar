@@ -16,7 +16,7 @@ use super::part::{MenuRequest, WinCx, WindowRequest};
 use super::terminal_actions::ShellTarget;
 use crate::app_state::settings_store::SettingsStore;
 use crate::command_menu as fold;
-use crate::commands::{COMMANDS, Cmd, Command, Menu};
+use crate::commands::{COMMANDS, Cmd, Command, Menu, Submenu};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
 use filemar_core::keys::Key;
 use filemar_core::step::Step;
@@ -290,12 +290,12 @@ pub(super) fn menu_entries(menu: Menu, states: &CommandStates<'_>, cx: &mut Cont
         if let Some(submenu) = item.submenu {
             let end = i + items[i..].iter().take_while(|c| c.submenu == Some(submenu)).count();
             // The tags are the user's: their submenu is built from the tag list.
-            if submenu == filemar_i18n::tr_mark!("common.tags") {
+            if submenu == Submenu::Tags {
                 out.push(super::tagging::tags_menu(states.read(), states.entity(), cx));
                 i = end;
                 continue;
             }
-            let entry = fold::submenu(submenu, &items[i..end], |c| states.entry(c.id, cx));
+            let entry = fold::submenu(submenu.text(), &items[i..end], |c| states.entry(c.id, cx));
             out.push(entry);
             i = end;
             continue;

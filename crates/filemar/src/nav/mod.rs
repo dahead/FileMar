@@ -10,4 +10,4 @@ pub(crate) mod crumbs;
 pub(crate) mod picker;
 pub(crate) mod typed;
 
-pub(crate) use bar::{Edit, NavAction, NavBar, Note, tooltip};
+pub(crate) use bar::{Edit, NavAction, NavBar, Note};

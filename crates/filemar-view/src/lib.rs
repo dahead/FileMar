@@ -36,3 +36,4 @@ pub mod view_link;
 pub mod view_mouse;
 pub mod view_parts;
 pub mod view_roles;
+pub mod view_submenu;

@@ -262,7 +262,7 @@ pub(super) fn row_menu(row: &Row, moves: Vec<MenuEntry>, cx: &mut Context<Root>)
                 root.with_part(nav_pane::at, window, cx, |p, wcx| p.start_rename(&renamed, wcx))
             });
         })
-        .shortcut(crate::commands::keymap::shortcut_label(Cmd::Rename, cx)),
+        .shortcut(crate::commands::keymap::applying(Cmd::Rename, cx)),
         MenuEntry::item(
             Command::get(Cmd::EditSavedSearch).text(),
             run(|root, name, window, cx| {
@@ -279,7 +279,7 @@ pub(super) fn row_menu(row: &Row, moves: Vec<MenuEntry>, cx: &mut Context<Root>)
                 root.with_part(item_actions::at, window, cx, |_, wcx| delete_search(name, wcx));
             }),
         )
-        .shortcut(crate::commands::keymap::shortcut_label(Cmd::Delete, cx)),
+        .shortcut(crate::commands::keymap::applying(Cmd::Delete, cx)),
     );
     entries
 }

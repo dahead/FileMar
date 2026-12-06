@@ -90,7 +90,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     modes: &[ModeSpec {
         mode: MODE,
         label: filemar_i18n::tr_mark!("cmd.timeline"),
-        submenu: Some(filemar_i18n::tr_mark!("cmd.data_views")),
+        submenu: Some(filemar_view::view_submenu::ViewSubmenu::DataViews),
         part: 1,
     }],
     commands: list_view::COMMANDS,

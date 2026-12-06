@@ -72,12 +72,32 @@ pub enum Started {
     Declined,
 }
 
+/// What the user knows the trash as, which also words the commands on it ("Empty Recycle Bin").
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TrashName {
+    /// "Trash" (Linux desktops).
+    #[default]
+    Trash,
+    /// "Recycle Bin" (Windows).
+    RecycleBin,
+}
+
+impl TrashName {
+    /// The name, a message id.
+    pub fn label(self) -> &'static str {
+        match self {
+            TrashName::Trash => filemar_i18n::tr_mark!("common.trash"),
+            TrashName::RecycleBin => filemar_i18n::tr_mark!("common.recycle_bin"),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Capabilities {
     /// The system has its own "Open with" dialog (Windows); otherwise the app lists [`AppInfo`]s.
     pub open_with_dialog: bool,
-    /// What the user knows the trash as: "Recycle Bin" (Windows), "Trash" (Linux desktops).
-    pub trash_name: &'static str,
+    /// What the user knows the trash as.
+    pub trash_name: TrashName,
     /// "Create shortcut" writes shell links (`.lnk`, Windows); otherwise symbolic links.
     pub shell_links: bool,
     /// The system draws a thin border around the window whose color can be set (Windows 11,

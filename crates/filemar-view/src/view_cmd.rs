@@ -1,6 +1,7 @@
 //! A view's own command as the views name it: a stable id and a small argument (a direction, a date kind). The
 //! window's command table maps its commands onto these ids, so no view names the app's command type.
 
+use crate::view_submenu::ViewSubmenu;
 use filemar_core::keys::KeyboardShortcut;
 use filemar_core::shortcuts::CommandId;
 use filemar_core::step::Step;
@@ -99,8 +100,8 @@ pub struct ViewCmdSpec {
     pub key: CommandId,
     /// Its name, a message id.
     pub label: &'static str,
-    /// The View menu's submenu it stands in (a message id), if any.
-    pub submenu: Option<&'static str>,
+    /// The View menu's submenu it stands in, if any.
+    pub submenu: Option<ViewSubmenu>,
     pub shortcut: Option<KeyboardShortcut>,
     /// Second shortcuts that reach it while its own is the default and it can run (F3 for the next match).
     pub aliases: &'static [KeyboardShortcut],
@@ -138,7 +139,7 @@ impl ViewCmdSpec {
         self
     }
 
-    pub const fn submenu(mut self, submenu: &'static str) -> Self {
+    pub const fn submenu(mut self, submenu: ViewSubmenu) -> Self {
         self.submenu = Some(submenu);
         self
     }

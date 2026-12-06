@@ -273,11 +273,7 @@ pub(crate) type Send = Rc<dyn Fn(TabCmd, &mut Window, &mut App)>;
 pub(crate) use crate::window_list::OtherWindows;
 
 fn item(send: &Send, label: &'static str, shortcut: Option<Cmd>, enabled: bool, cmd: TabCmd, cx: &App) -> MenuEntry {
-    item_with(send, label, shortcut.and_then(|c| crate::commands::keymap::shortcut_label(c, cx)), enabled, cmd)
-}
-
-fn item_with(send: &Send, label: &'static str, keys: Option<String>, enabled: bool, cmd: TabCmd) -> MenuEntry {
-    let send = send.clone();
+    let (send, keys) = (send.clone(), shortcut.and_then(|c| crate::commands::keymap::applying(c, cx)));
     MenuEntry::item(t(label), move |window, cx| send(cmd.clone(), window, cx)).shortcut(keys).enabled(enabled)
 }
 
@@ -381,7 +377,7 @@ fn other_windows(entries: &mut Vec<MenuEntry>, others: &OtherWindows, send: &Sen
         let send = send.clone();
         let cmd = cmd(id.clone());
         let entry = MenuEntry::item(label.clone(), move |window, cx| send(cmd.clone(), window, cx));
-        entries.push(entry.shortcut(Some(title.clone())));
+        entries.push(entry.detail(title.clone()));
     }
 }
 

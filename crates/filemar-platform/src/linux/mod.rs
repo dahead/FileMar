@@ -57,7 +57,7 @@ impl Platform for LinuxPlatform {
     fn capabilities(&self) -> Capabilities {
         Capabilities {
             open_with_dialog: false,
-            trash_name: filemar_i18n::tr_mark!("common.trash"),
+            trash_name: crate::types::TrashName::Trash,
             shell_links: false,
             system_border: false,
             system_caption: false,

@@ -1,7 +1,7 @@
 //! Drawing of a [`PopupMenu`]: rows with check mark, dot, label and shortcut, separators, the open submenu beside its
 //! entry. A menu never grows taller than the window: beyond that (or its own limit) it scrolls.
 
-use super::entry::MenuEntry;
+use super::entry::{MenuEntry, MenuHint};
 use super::popup::{MenuEvent, MenuLook, PopupMenu};
 use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
@@ -114,22 +114,11 @@ fn row_of(
         MenuEntry::Separator => div().h(px(1.0)).my(px(4.0)).mx(px(4.0)).bg(p.divider).into_any_element(),
         MenuEntry::Header { label, color } => header(label.clone(), *color, i > 0, p),
         MenuEntry::Item {
-            label,
-            shortcut,
-            checked,
-            partial,
-            enabled,
-            dot,
-            middle,
-            bold,
-            tooltip,
-            indent,
-            current,
-            ..
+            label, hint, checked, partial, enabled, dot, middle, bold, tooltip, indent, current, ..
         } => {
             let (middle, tooltip) = (middle.clone(), tooltip.clone());
             let flags = (*bold, *indent, *current, *partial);
-            row(label.clone(), shortcut.clone(), *checked, *enabled, *dot, flags)
+            row(label.clone(), hint.as_ref().map(MenuHint::text), *checked, *enabled, *dot, flags)
                 .on_hover(cx.listener(move |this, over: &bool, window, cx| {
                     if *over {
                         this.hover(i, window, cx);

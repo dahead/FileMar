@@ -2,7 +2,7 @@
 //! the whole process, the [`Keymap`] GPUI global, set at the start before any window exists.
 
 use super::cmd::Cmd;
-use super::table::{Command, CommandIx};
+use super::command::{Command, CommandIx};
 use filemar_core::keys::KeyboardShortcut;
 use filemar_core::shortcuts::{Binding, Shortcuts};
 use gpui::{App, Global};

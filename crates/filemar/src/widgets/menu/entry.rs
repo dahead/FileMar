@@ -1,15 +1,36 @@
-//! Menu entries: items with label, shortcut, check mark, colored dot and tooltip, submenus, headers and separators.
+//! Menu entries: items with label, a hint on the right (shortcut or note), check mark, colored dot and tooltip,
+//! submenus, headers and separators.
 
+use filemar_core::keys::KeyboardShortcut;
 use gpui::{App, Rgba, SharedString, Window};
 use std::rc::Rc;
 
 /// What an entry does when chosen.
 pub(super) type MenuAction = Rc<dyn Fn(&mut Window, &mut App)>;
 
+/// The right column of a menu row.
+#[derive(Clone)]
+pub(crate) enum MenuHint {
+    /// The keys that run the entry's command, worded when the row is drawn.
+    Shortcut(KeyboardShortcut),
+    /// What the entry leads to or names, already worded: a folder's address, a window's title.
+    Note(SharedString),
+}
+
+impl MenuHint {
+    /// The text in the row.
+    pub(super) fn text(&self) -> SharedString {
+        match self {
+            MenuHint::Shortcut(shortcut) => shortcut.label().into(),
+            MenuHint::Note(text) => text.clone(),
+        }
+    }
+}
+
 pub(crate) enum MenuEntry {
     Item {
         label: SharedString,
-        shortcut: Option<SharedString>,
+        hint: Option<MenuHint>,
         /// `Some` shows a check mark column (toggles, radio choices).
         checked: Option<bool>,
         /// Neither on nor off: true for some of the selected items only (a dash instead of the check mark).
@@ -50,7 +71,7 @@ impl MenuEntry {
         let action: MenuAction = Rc::new(action);
         MenuEntry::Item {
             label: label.into(),
-            shortcut: None,
+            hint: None,
             checked: None,
             partial: false,
             enabled: true,
@@ -132,9 +153,18 @@ impl MenuEntry {
         self
     }
 
-    pub(crate) fn shortcut(mut self, text: Option<String>) -> Self {
-        if let MenuEntry::Item { shortcut, .. } = &mut self {
-            *shortcut = text.map(SharedString::from);
+    /// Shows `shortcut` on the right: the keys that run what the entry does.
+    pub(crate) fn shortcut(mut self, shortcut: Option<KeyboardShortcut>) -> Self {
+        if let MenuEntry::Item { hint, .. } = &mut self {
+            *hint = shortcut.map(MenuHint::Shortcut);
+        }
+        self
+    }
+
+    /// Shows `text` on the right: what the entry leads to or names (a folder's address, a window's title).
+    pub(crate) fn detail(mut self, text: impl Into<SharedString>) -> Self {
+        if let MenuEntry::Item { hint, .. } = &mut self {
+            *hint = Some(MenuHint::Note(text.into()));
         }
         self
     }
@@ -210,7 +240,7 @@ pub(super) fn shallow_copy(e: &MenuEntry) -> MenuEntry {
     match e {
         MenuEntry::Item {
             label,
-            shortcut,
+            hint,
             checked,
             partial,
             enabled,
@@ -224,7 +254,7 @@ pub(super) fn shallow_copy(e: &MenuEntry) -> MenuEntry {
             current,
         } => MenuEntry::Item {
             label: label.clone(),
-            shortcut: shortcut.clone(),
+            hint: hint.clone(),
             checked: *checked,
             partial: *partial,
             enabled: *enabled,

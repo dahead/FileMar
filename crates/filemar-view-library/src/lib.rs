@@ -46,7 +46,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     modes: &[ModeSpec {
         mode: MODE,
         label: filemar_i18n::tr_mark!("cmd.library"),
-        submenu: Some(filemar_i18n::tr_mark!("cmd.explore_views")),
+        submenu: Some(filemar_view::view_submenu::ViewSubmenu::ExploreViews),
         part: 0,
     }],
     commands: &[],

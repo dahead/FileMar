@@ -89,11 +89,7 @@ impl CompareSession {
             if id == "compare_copy_right" {
                 row = row.child(toolbar::divider(p));
             }
-            let item = Item::icon(id, glyph).enabled(enabled).tooltip(toolbar::tooltip(
-                Command::get(cmd).text(),
-                Some(cmd),
-                cx,
-            ));
+            let item = Item::icon(id, glyph).enabled(enabled).tooltip(Command::get(cmd).tooltip(cx));
             row = row.child(super::toolbar::run_button(item, cmd, p, cx));
         }
         row = row.child(div().flex_1());

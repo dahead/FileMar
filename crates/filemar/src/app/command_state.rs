@@ -48,12 +48,10 @@ impl<'a> CommandStates<'a> {
     /// A menu entry that runs `cmd`, with its shortcut, check mark and enabled state.
     pub(super) fn entry(&self, cmd: Cmd, cx: &App) -> MenuEntry {
         let entity = self.entity.clone();
-        let command = Command::get(cmd);
-        let mut entry = MenuEntry::item(command.text(), move |window, cx| {
+        let run = move |window: &mut Window, cx: &mut App| {
             entity.update(cx, |root, cx| root.run_command(cmd, window, cx));
-        })
-        .shortcut(crate::commands::keymap::shortcut_label(command.id, cx))
-        .enabled(self.enabled(cmd, cx));
+        };
+        let mut entry = crate::command_menu::item(Command::get(cmd), run, cx).enabled(self.enabled(cmd, cx));
         if let Some(on) = self.checked(cmd, cx) {
             entry = entry.checked(on);
         }
@@ -65,21 +63,20 @@ impl<'a> CommandStates<'a> {
 }
 
 impl Root {
-    /// Whether `cmd` can run now: the window's rules first (the navigation pane's row, no list shown), then the
-    /// part that owns it, then the item rules over the active list's selection; without a list, item commands are
-    /// off.
+    /// Whether `cmd` can run now: the window's rules first (the navigation pane's row, a command needing a list while
+    /// the tab shows none), then the part that owns it, then the item rules over the active list's selection.
     pub(crate) fn command_enabled(&self, cmd: Cmd, cx: &App) -> bool {
         // An item command started from the navigation pane acts on its row, whatever the tab shows.
         if let Some(on) = self.panes.pane().pane_target().and_then(|row| super::items::row_rule(cmd, row, cx)) {
             return on;
         }
-        if let Some(on) = listless_enabled(&self.workspace.tabs, cmd) {
-            return on;
+        if Command::get(cmd).scope.needs_list() && !shows_list(&self.workspace.tabs) {
+            return false;
         }
         let (part, read) = super::commands::target(self, crate::commands::owner(cmd));
         part.enabled(cmd, read, cx)
             .or_else(|| read.active_pane().and_then(|p| super::items::list_item_rule(cmd, p.read(cx).shown(cx), cx)))
-            .unwrap_or(!acts_on_items(cmd))
+            .unwrap_or(true)
     }
 
     /// `Some(state)` for toggles and choices, shown as a check mark: a setting's toggle shows the setting, else
@@ -96,55 +93,8 @@ impl Root {
     }
 }
 
-/// Item and folder commands: off when nobody answered them (no list is shown; a list answers them through their
-/// owners and the item rules).
-fn acts_on_items(cmd: Cmd) -> bool {
-    matches!(
-        cmd,
-        Cmd::Rename
-            | Cmd::Delete
-            | Cmd::DeletePermanently
-            | Cmd::Cut
-            | Cmd::Copy
-            | Cmd::Paste
-            | Cmd::PasteIntoFolder
-            | Cmd::NewFolder
-            | Cmd::NewTextDocument
-            | Cmd::FolderColor(_)
-            | Cmd::ExtractHere
-            | Cmd::ExtractTo
-            | Cmd::RunAsAdmin
-            | Cmd::OpenWith
-            | Cmd::OpenInSystemFileManager
-            | Cmd::OpenInTerminal
-            | Cmd::ShowMoreOptions
-            | Cmd::CompressToZip
-            | Cmd::CreateShortcut
-            | Cmd::Open
-            | Cmd::CopyTo
-            | Cmd::MoveTo
-            | Cmd::CopyToOtherHalf
-            | Cmd::MoveToOtherHalf
-            | Cmd::OpenInNewTab
-            | Cmd::OpenInNewTabGroup
-    )
-}
-
-/// While the active tab shows no file list (the jobs view, a shell tab): `Some(false)` for what needs a folder
-/// or items (new items, the items' commands, clipboard, selection, views, zoom, sorting, filter and search,
-/// the trash, the tools working on the folder, favorites, refresh).
-fn listless_enabled(tabs: &Tabs, cmd: Cmd) -> Option<bool> {
-    use crate::commands::{Command, Menu};
-    if !tabs.strip().active_tab().is_jobs() && tabs.strip().active_tab().content().list().is_some() {
-        return None;
-    }
-    let c = Command::get(cmd);
-    let off = match (c.menu, c.group) {
-        (Menu::File, 0) => matches!(cmd, Cmd::NewFolder | Cmd::NewTextDocument | Cmd::CreateShortcut),
-        (Menu::File, 1..=3) => cmd != Cmd::RestartAsAdmin,
-        (Menu::Edit, 1..=4) => cmd != Cmd::ClearShelf,
-        (Menu::View, 0 | 3 | 4) | (Menu::Go, 2) | (Menu::Favorites, _) => true,
-        _ => matches!(cmd, Cmd::Refresh | Cmd::ParentFolder | Cmd::OpenTrash | Cmd::DiskUsage | Cmd::CompareFiles),
-    };
-    off.then_some(false)
+/// The active tab shows a file list (not the jobs view or a shell tab).
+fn shows_list(tabs: &Tabs) -> bool {
+    let tab = tabs.strip().active_tab();
+    !tab.is_jobs() && tab.content().list().is_some()
 }

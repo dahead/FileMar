@@ -152,11 +152,9 @@ impl ShelfPart {
     pub(super) fn button(&self, p: &'static Palette, window: &mut Window, cx: &mut Context<Root>) -> AnyElement {
         let count = crate::shelf::get(cx).len();
         let checked = self.open || pinned(cx);
-        let item = Item::icon("shelf", Glyph::Shelf).checked(checked).tooltip(toolbar::tooltip(
-            t("shelf.title"),
-            Some(Cmd::ShowShelf),
-            cx,
-        ));
+        let item = Item::icon("shelf", Glyph::Shelf)
+            .checked(checked)
+            .tooltip(crate::commands::Command::get(Cmd::ShowShelf).tooltip_as(t("shelf.title"), cx));
         let spot = self.button.clone();
         let scale = self.badge_scale(window, cx);
         let badge = (count > 0).then(|| {

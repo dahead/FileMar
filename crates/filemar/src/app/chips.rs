@@ -130,11 +130,7 @@ pub(super) fn add_summary(
         _ => None,
     };
     if let Some((cmd, label)) = action {
-        let tip = crate::commands::Command::get(cmd);
-        let tip = match crate::commands::keymap::shortcut_label(tip.id, cx) {
-            Some(keys) => format!("{}  {keys}", tip.text()),
-            None => tip.text().to_owned(),
-        };
+        let tip = crate::commands::Command::get(cmd).tooltip(cx);
         row = row.child(
             chip_frame("saved_search_action", false, p)
                 .px(px(10.0))

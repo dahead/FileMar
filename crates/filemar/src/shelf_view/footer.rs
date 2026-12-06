@@ -38,11 +38,7 @@ pub(super) fn footer<V: 'static>(
     let enabled = target.is_some() && usable > 0;
     let copy = primary_button("shelf-copy", tf!("shelf.copy_here_n", usable), p)
         .flex_1()
-        .tooltip(Tooltip::text(crate::commands::with_shortcut(
-            Command::get(Cmd::ShelfCopyHere).text(),
-            Cmd::ShelfCopyHere,
-            cx,
-        )))
+        .tooltip(Tooltip::text(Command::get(Cmd::ShelfCopyHere).tooltip(cx)))
         .on_click(cx.listener({
             let shelf_window = shelf_window.clone();
             move |_, _, window, cx| {
@@ -53,11 +49,7 @@ pub(super) fn footer<V: 'static>(
         }));
     let moving = button("shelf-move", tf!("shelf.move_here_n", usable), p)
         .flex_1()
-        .tooltip(Tooltip::text(crate::commands::with_shortcut(
-            Command::get(Cmd::ShelfMoveHere).text(),
-            Cmd::ShelfMoveHere,
-            cx,
-        )))
+        .tooltip(Tooltip::text(Command::get(Cmd::ShelfMoveHere).tooltip(cx)))
         .on_click(cx.listener({
             let shelf_window = shelf_window.clone();
             move |_, _, window, cx| {

@@ -72,7 +72,7 @@ pub(super) const COMMANDS: &[ViewCmdSpec] = &[
 
 const fn date(kind: u8, key: &'static str, label: &'static str) -> ViewCmdSpec {
     ViewCmdSpec::new(DATE.with(kind), key, label)
-        .submenu(filemar_i18n::tr_mark!("cmd.calendar_date"))
+        .submenu(filemar_view::view_submenu::ViewSubmenu::CalendarDate)
         .check()
         .context(&[ContextSlot::Look])
 }

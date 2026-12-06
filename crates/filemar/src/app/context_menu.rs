@@ -10,15 +10,15 @@ use super::item_actions::{self, ItemActions};
 use super::part::WinRead;
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
-use crate::command_menu as fold;
-use crate::commands::{COMMANDS, Cmd, Command};
+use crate::command_menu::{self as fold, MenuSlot};
+use crate::commands::{COMMANDS, Cmd, Command, Submenu};
 use crate::network::NetworkMonitor;
 use crate::widgets::menu::MenuEntry;
 use filemar_fs::path::Place;
 use filemar_i18n::t;
-use filemar_i18n::tr_mark;
 use filemar_ui_base::color::RgbExt as _;
 use filemar_view::view_cmd::ContextSlot;
+use filemar_view::view_submenu::ViewSubmenu;
 use gpui::{App, Context, Pixels, Point, Window};
 
 /// Builds the menu: entries grouped, a separator between groups.
@@ -40,11 +40,10 @@ impl MenuBuilder<'_> {
     /// One command with its shortcut, enabled state and check mark (sort, view, favorite).
     fn command_entry(&self, command: &Command) -> MenuEntry {
         let (entity, cmd) = (self.states.entity().clone(), command.id);
-        let mut entry = MenuEntry::item(command.text(), move |window, cx| {
+        let run = move |window: &mut Window, cx: &mut App| {
             entity.update(cx, |root, cx| root.run_command(cmd, window, cx));
-        })
-        .shortcut(crate::commands::keymap::shortcut_label(command.id, self.cx))
-        .enabled(self.states.enabled(cmd, self.cx));
+        };
+        let mut entry = fold::item(command, run, self.cx).enabled(self.states.enabled(cmd, self.cx));
         if self.states.checked(cmd, self.cx) == Some(true) {
             entry = entry.checked(true);
         }
@@ -70,15 +69,14 @@ impl MenuBuilder<'_> {
         self.entries.push(entry);
     }
 
-    /// A registry submenu (all ready commands with `submenu == name`).
     /// The views' commands for context menu place `slot`, in registry order; those of one submenu as that submenu.
     fn view_entries(&mut self, group: u8, slot: ContextSlot) {
-        let mut submenus: Vec<&'static str> = Vec::new();
+        let mut submenus: Vec<ViewSubmenu> = Vec::new();
         for spec in crate::app::views::registry().commands().filter(|c| c.context.contains(&slot)) {
             match spec.submenu {
-                Some(name) if !submenus.contains(&name) => {
-                    submenus.push(name);
-                    self.submenu(group, name);
+                Some(submenu) if !submenus.contains(&submenu) => {
+                    submenus.push(submenu);
+                    self.submenu(group, Submenu::View(submenu));
                 }
                 Some(_) => {}
                 None => self.entry(group, Cmd::ForView(spec.cmd)),
@@ -86,14 +84,16 @@ impl MenuBuilder<'_> {
         }
     }
 
-    fn submenu(&mut self, group: u8, name: &'static str) {
-        self.submenu_of(group, name, |c| c.submenu == Some(name));
+    /// The table's `submenu`, with every shown command in it.
+    fn submenu(&mut self, group: u8, submenu: Submenu) {
+        self.submenu_of(group, submenu.text(), |c| c.submenu == Some(submenu));
     }
 
-    fn submenu_of(&mut self, group: u8, label: &'static str, filter: impl Fn(&Command) -> bool) {
+    /// A submenu named `text` (in the UI language) of the shown commands `filter` picks, in table order.
+    fn submenu_of(&mut self, group: u8, text: &str, filter: impl Fn(&Command) -> bool) {
         let cmds: Vec<&Command> = COMMANDS.iter().filter(|c| c.shown() && filter(c)).collect();
         if !cmds.is_empty() {
-            let entry = fold::submenu(label, &cmds, |c| self.command_entry(c));
+            let entry = fold::submenu(text, &cmds, |c| self.command_entry(c));
             self.push(group, entry);
         }
     }
@@ -101,8 +101,8 @@ impl MenuBuilder<'_> {
     /// "View ▸": the views as in the menu bar, the data views and the views to explore a folder in submenus of their
     /// own.
     fn view_submenu(&mut self, group: u8) {
-        let cmds: Vec<Option<&Command>> =
-            COMMANDS.iter().filter(|c| c.shown() && matches!(c.id, Cmd::View(_))).map(Some).collect();
+        let cmds: Vec<MenuSlot<&Command>> =
+            COMMANDS.iter().filter(|c| c.shown() && matches!(c.id, Cmd::View(_))).map(MenuSlot::Command).collect();
         let entries = fold::fold(&cmds, |c| self.command_entry(c));
         self.push(group, MenuEntry::submenu(t("common.view"), entries));
     }
@@ -251,7 +251,7 @@ impl MenuBuilder<'_> {
         self.entry(3, Cmd::CompressToZip);
         self.entry(3, Cmd::CompareFiles);
         // In a compare view (left out elsewhere: nothing in it can run).
-        self.submenu(3, tr_mark!("cmd.select_duplicates"));
+        self.submenu(3, Submenu::SelectDuplicates);
         // A folder can become an rsync pair's local folder.
         if super::clipboard::selected_single_folder(self.states.read().active_pane(), self.cx).is_some() {
             self.entry(3, Cmd::NewSyncPair);
@@ -263,7 +263,7 @@ impl MenuBuilder<'_> {
         } else {
             self.entry(4, Cmd::AddToFavorites);
         }
-        self.submenu(4, tr_mark!("common.folder_color"));
+        self.submenu(4, Submenu::FolderColor);
         if list.tags_writable() {
             self.push(4, super::tagging::tags_menu(self.states.read(), self.states.entity(), self.cx));
         }
@@ -343,8 +343,8 @@ impl MenuBuilder<'_> {
     fn background_menu(&mut self, open_with: Option<MenuEntry>) {
         let in_trash = self.states.read().active_list().is_some_and(|l| l.read(self.cx).in_trash());
         self.view_submenu(0);
-        self.submenu(0, tr_mark!("common.sort_by"));
-        self.submenu(0, tr_mark!("common.group_by"));
+        self.submenu(0, Submenu::SortBy);
+        self.submenu(0, Submenu::GroupBy);
         // The views' commands on their look (the calendar's date, left out in the other views: nothing in it can
         // run; the FSN view's unprune).
         self.view_entries(0, ContextSlot::Look);
@@ -367,9 +367,9 @@ impl MenuBuilder<'_> {
         self.view_entries(2, ContextSlot::Paste);
         self.entry(2, Cmd::CopyPath);
         self.entry(2, Cmd::CopyName);
-        self.submenu_of(3, tr_mark!("common.new"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
+        self.submenu_of(3, t("common.new"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
         self.entry(3, Cmd::SelectAll);
-        self.submenu(3, tr_mark!("cmd.select_duplicates"));
+        self.submenu(3, Submenu::SelectDuplicates);
         // Inside an rsync pair's folder.
         if super::sync::shown_pair(self.states.read(), self.cx).is_some() {
             self.entry(3, Cmd::SyncNow);
@@ -377,8 +377,8 @@ impl MenuBuilder<'_> {
         // Comparing with the other list: on / off, then what it offers (left out while not comparing).
         self.entry(4, Cmd::CompareLists);
         self.entry(4, Cmd::SelectDifferences);
-        let options = |c: &Command| c.submenu == Some(tr_mark!("cmd.compare")) && c.part > 0;
-        self.submenu_of(4, tr_mark!("cmd.compare_by"), options);
+        let options = |c: &Command| c.submenu == Some(Submenu::Compare) && c.id != Cmd::CompareLists;
+        self.submenu_of(4, t("cmd.compare_by"), options);
         self.entry(5, Cmd::ToggleFavorite);
         self.custom_submenu(6);
         self.entry(7, Cmd::Properties);

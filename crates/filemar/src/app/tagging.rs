@@ -11,7 +11,7 @@ use super::item_actions;
 use super::item_actions::ItemActions;
 use super::part::{WinCx, WinRead, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
-use crate::commands::{Cmd, Command};
+use crate::commands::{Cmd, Command, TagSlot};
 use crate::list::TagCheck;
 use crate::prefs::TagHost;
 use crate::tag_index::TagIndexService;
@@ -51,10 +51,8 @@ pub(super) fn tags_menu(read: WinRead<'_>, entity: &Entity<Root>, cx: &App) -> M
             TagCheck::All => entry.checked(true),
             TagCheck::Some => entry.partly_checked(),
         };
-        if let Ok(n) = u8::try_from(pos + 1)
-            && n <= 9
-        {
-            entry = entry.shortcut(crate::commands::keymap::shortcut_label(Cmd::ToggleTag(n), cx));
+        if let Some(&slot) = TagSlot::ALL.get(pos) {
+            entry = entry.shortcut(crate::commands::keymap::applying(Cmd::ToggleTag(slot), cx));
         }
         entries.push(entry);
     }
@@ -62,21 +60,18 @@ pub(super) fn tags_menu(read: WinRead<'_>, entity: &Entity<Root>, cx: &App) -> M
         entries.push(MenuEntry::Separator);
     }
     for cmd in [Cmd::NewTag, Cmd::EditTags] {
-        let (command, entity) = (Command::get(cmd), entity.clone());
-        entries.push(
-            MenuEntry::item(command.text(), move |window, cx| {
-                entity.update(cx, |root, cx| root.run_command(cmd, window, cx))
-            })
-            .shortcut(crate::commands::keymap::shortcut_label(command.id, cx)),
-        );
+        let entity = entity.clone();
+        let run =
+            move |window: &mut Window, cx: &mut App| entity.update(cx, |root, cx| root.run_command(cmd, window, cx));
+        entries.push(crate::command_menu::item(Command::get(cmd), run, cx));
     }
     MenuEntry::submenu(t("common.tags"), entries)
 }
 
-/// Ctrl+Alt+`n`: the tag at list position `n` (1–9).
-pub(super) fn toggle_tag_at(n: u8, wcx: &mut WinCx<'_, '_>) {
+/// Ctrl+Alt+1 … 9: the tag at `slot` of the tag list.
+pub(super) fn toggle_tag_at(slot: TagSlot, wcx: &mut WinCx<'_, '_>) {
     let list = SettingsStore::read(wcx.cx).list.tags.as_ref();
-    if let Some(tag) = list.and_then(|l| l.nth(usize::from(n).wrapping_sub(1))).map(TagDef::id) {
+    if let Some(tag) = list.and_then(|l| l.nth(slot.index())).map(TagDef::id) {
         toggle_tag(&tag, wcx);
     }
 }

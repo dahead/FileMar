@@ -54,19 +54,19 @@ pub const SPEC: ViewSpec = ViewSpec {
         ModeSpec {
             mode: ICICLE,
             label: filemar_i18n::tr_mark!("cmd.icicle"),
-            submenu: Some(filemar_i18n::tr_mark!("cmd.data_views")),
+            submenu: Some(filemar_view::view_submenu::ViewSubmenu::DataViews),
             part: 0,
         },
         ModeSpec {
             mode: TREEMAP,
             label: filemar_i18n::tr_mark!("cmd.treemap"),
-            submenu: Some(filemar_i18n::tr_mark!("cmd.data_views")),
+            submenu: Some(filemar_view::view_submenu::ViewSubmenu::DataViews),
             part: 0,
         },
         ModeSpec {
             mode: SUNBURST,
             label: filemar_i18n::tr_mark!("cmd.sunburst"),
-            submenu: Some(filemar_i18n::tr_mark!("cmd.data_views")),
+            submenu: Some(filemar_view::view_submenu::ViewSubmenu::DataViews),
             part: 0,
         },
     ],

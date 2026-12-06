@@ -4,6 +4,7 @@
 
 use super::command_state::CommandStates;
 use super::toolbar::Cycle;
+use crate::command_menu::MenuSlot;
 use crate::commands::{Cmd, Command};
 use filemar_core::step::Step;
 use gpui::App;
@@ -25,7 +26,7 @@ pub(super) fn next(what: Cycle, step: Step, states: &CommandStates<'_>, cx: &App
     // Disabled choices ("Compare" while not comparing) are stepped over: the cycle would stop at them.
     let enabled: Vec<Cmd> = menu
         .iter()
-        .flatten()
+        .filter_map(MenuSlot::command)
         .copied()
         .filter(|&c| same_kind(c, current) && Command::get(c).shown() && states.enabled(c, cx))
         .collect();
