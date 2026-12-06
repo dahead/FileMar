@@ -102,6 +102,7 @@ impl DiskUsage {
         format::size_human(self.progress.bytes, &mut size);
         let mut files = String::new();
         format::thousands(self.progress.files, &mut files);
+        let unreadable = unreadable_folders(self.progress.unreadable, p);
         div()
             .flex()
             .flex_col()
@@ -119,6 +120,7 @@ impl DiskUsage {
                         cx.emit(UsageAction::Close);
                     }))),
             )
+            .children(unreadable)
     }
 
     /// The zoomed folder's path (each part goes back up) and its totals.
@@ -154,6 +156,7 @@ impl DiskUsage {
             .mb(px(6.0))
             .child(path)
             .child(div().text_color(p.text_secondary).child(tf!("disk.size_in_files", size, files)))
+            .children(unreadable_folders(tree.unreadable, p))
     }
 
     fn map(
@@ -164,7 +167,8 @@ impl DiskUsage {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let hit = treemap::hit(&self.layout.borrow(), &tree, self.pointer);
-        let tooltip = hit.zip(self.pointer).map(|((node, _), at)| {
+        let tooltip = hit.zip(self.pointer).map(|(hit, at)| {
+            let node = hit.node;
             let n = &tree[node];
             let mut size = String::new();
             format::size_human(n.size, &mut size);
@@ -200,7 +204,9 @@ impl DiskUsage {
                 MouseButton::Left,
                 cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| {
                     let Some(tree) = this.tree.clone() else { return };
-                    if let Some((_, Some(folder))) = treemap::hit(&this.layout.borrow(), &tree, Some(e.position)) {
+                    if let Some(folder) =
+                        treemap::hit(&this.layout.borrow(), &tree, Some(e.position)).and_then(|h| h.folder)
+                    {
                         this.current = folder;
                         cx.notify();
                     }
@@ -223,6 +229,15 @@ impl DiskUsage {
             )
             .when_some(tooltip, |d, (text, at)| d.child(tooltip_box(text, at, p)))
     }
+}
+
+/// The line that says how many folders could not be read (their contents count as empty), if any.
+fn unreadable_folders(count: u64, p: &Palette) -> Option<Div> {
+    (count > 0).then(|| {
+        let mut number = String::new();
+        format::thousands(count, &mut number);
+        div().text_color(p.text_secondary).child(filemar_i18n::tn!("props.unreadable_folders", count, number))
+    })
 }
 
 /// The hover text of the map, next to the pointer.

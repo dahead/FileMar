@@ -1,6 +1,7 @@
 //! The details part of the properties dialog for one item: owner and group, Unix permissions (changeable with
 //! check boxes), the Windows access list, the version resource and the Authenticode signature.
 
+use super::mode::ModeError;
 use super::rows::{PropertyField, row};
 use crate::widgets::controls;
 use crate::widgets::selectable::{self, Selectable};
@@ -20,7 +21,7 @@ use std::rc::Rc;
 /// the drawn ones: a second click before the first change is done keeps both).
 pub(super) fn view(
     details: &FileDetails,
-    error: Option<&str>,
+    error: Option<&ModeError>,
     (selection, cx): (&Entity<Selectable<PropertyField>>, &App),
     p: &Palette,
     on_mode: impl Fn(Who, Right, &mut App) + 'static,
@@ -63,7 +64,7 @@ pub(super) fn view(
     if let Some(mode) = details.mode {
         out = out.child(row(t("props.permissions"), permissions(mode, p, Rc::new(on_mode)), p).mt(px(4.0)));
         if let Some(e) = error {
-            out = out.child(div().text_color(Tone::Error.color(p)).child(e.to_owned()));
+            out = out.child(div().text_color(Tone::Error.color(p)).child(e.to_string()));
         }
     }
     if !details.access.is_empty() {

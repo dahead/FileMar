@@ -117,18 +117,23 @@ fn node(
     scratch[depth as usize] = (sizes, rects);
 }
 
-/// The deepest cell under `pointer` and the folder a click there zooms into (the deepest folder on the way).
-pub(super) fn hit(
-    l: &MapLayout,
-    tree: &UsageTree,
-    pointer: Option<Point<Pixels>>,
-) -> Option<(UsageId, Option<UsageId>)> {
+/// What the pointer is over in the map.
+#[derive(Clone, Copy)]
+pub(super) struct Hit {
+    /// The deepest cell's node.
+    pub(super) node: UsageId,
+    /// The folder a click zooms into: the deepest folder on the way (none over a file at the top level).
+    pub(super) folder: Option<UsageId>,
+}
+
+/// What `pointer` is over.
+pub(super) fn hit(l: &MapLayout, tree: &UsageTree, pointer: Option<Point<Pixels>>) -> Option<Hit> {
     let pointer = pointer?;
-    let mut found: Option<(UsageId, Option<UsageId>)> = None;
+    let mut found: Option<Hit> = None;
     // Cells are stored parent before children: the last match is the deepest.
     for cell in l.cells.iter().filter(|c| c.bounds.contains(&pointer)) {
-        let zoom = tree[cell.node].kind.is_folder().then_some(cell.node).or(found.and_then(|(_, z)| z));
-        found = Some((cell.node, zoom));
+        let folder = tree[cell.node].kind.is_folder().then_some(cell.node).or(found.and_then(|h| h.folder));
+        found = Some(Hit { node: cell.node, folder });
     }
     found
 }

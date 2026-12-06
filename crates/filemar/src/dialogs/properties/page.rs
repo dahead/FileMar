@@ -1,7 +1,7 @@
 //! One item's page of the properties dialog: what its worker read, the permission changes and the hash.
 
 use super::hash::{Hash, PageHash};
-use super::mode::{Answered, ModeChange};
+use super::mode::{Answered, ModeChange, ModeError};
 use super::msg::PageMsg;
 use crate::widgets::TextInput;
 use filemar_core::tags::ItemTags;
@@ -30,7 +30,7 @@ pub(super) struct Page {
     /// Index into the dialog's items.
     index: usize,
     facts: PageFacts,
-    mode_error: Option<String>,
+    mode_error: Option<ModeError>,
     /// Permission changes on their way to the item.
     mode_change: ModeChange,
     hash: PageHash,
@@ -69,8 +69,8 @@ impl Page {
     }
 
     /// Why the last permission change failed.
-    pub(super) fn mode_error(&self) -> Option<&str> {
-        self.mode_error.as_deref()
+    pub(super) fn mode_error(&self) -> Option<&ModeError> {
+        self.mode_error.as_ref()
     }
 
     pub(super) fn hash(&self) -> &Hash {
@@ -114,9 +114,12 @@ impl Page {
 
     /// The item answered the running change (`Ok`: the bits it has now); the bits to send next, if any. An error
     /// puts back the bits the item last had.
-    pub(super) fn mode_answered(&mut self, result: Result<UnixMode, String>) -> Option<UnixMode> {
-        let error = result.as_ref().err().cloned();
-        match self.mode_change.answer(result.map_err(drop)) {
+    pub(super) fn mode_answered(&mut self, result: Result<UnixMode, ModeError>) -> Option<UnixMode> {
+        let (now, error) = match result {
+            Ok(mode) => (Some(mode), None),
+            Err(e) => (None, Some(e)),
+        };
+        match self.mode_change.answer(now) {
             Answered::Done => None,
             Answered::Send(next) => Some(next),
             Answered::PutBack(known) => {

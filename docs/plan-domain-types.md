@@ -394,7 +394,7 @@ Two sub-steps at different places in the order:
 - Small fixes: K6 for the search (the count of unreadable folders in the search list's status).
 - Findings: F54, F55, F56, F57 (rest), A39, A54, A55, A74, L6, L7, DL4, FN1, FN2.
 
-#### D18 Folder trees and disk usage
+#### D18 Folder trees and disk usage **done**
 
 - `NodeId` (D5) with `Option<NodeId>` instead of `NONE`/`0`, `NodeFlags` set with named queries, node kinds as an enum
   (folder-only fields on the folder variant), `geom::Rect` instead of `[f32; 4]`; the Properties' usage nodes and

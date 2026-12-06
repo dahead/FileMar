@@ -3,6 +3,7 @@
 
 use super::hash::Hash;
 use super::items::Items;
+use super::mode::ModeError;
 use super::msg::{Msg, PageMsg};
 use super::page::Page;
 use super::read::{read_all, read_page, remote_fs};
@@ -251,7 +252,7 @@ impl Properties {
     }
 
     /// The item answered the running change (`Ok`: the bits it has now).
-    fn mode_answered(&mut self, result: Result<UnixMode, String>) {
+    fn mode_answered(&mut self, result: Result<UnixMode, ModeError>) {
         let Some(page) = &mut self.page else { return };
         if let Some(next) = page.mode_answered(result) {
             self.send_mode(next);
@@ -265,14 +266,13 @@ impl Properties {
             (filemar_platform::current(), self.tx.clone(), self.items.item(page.index()).clone(), self.generation);
         filemar_ui_base::worker::spawn("chmod", move || {
             let result = match &item {
-                ItemLocation::Remote(remote) => remote_fs(remote).and_then(|fs| fs.set_mode(&remote.path, mode)),
-                ItemLocation::Local(local) => platform.items().set_permissions(local, mode),
-                ItemLocation::InArchive(_) => Err(std::io::Error::new(
-                    std::io::ErrorKind::InvalidInput,
-                    filemar_i18n::t("common.not_on_this_computer"),
-                )),
+                ItemLocation::Remote(remote) => {
+                    remote_fs(remote).and_then(|fs| fs.set_mode(&remote.path, mode)).map_err(ModeError::Failed)
+                }
+                ItemLocation::Local(local) => platform.items().set_permissions(local, mode).map_err(ModeError::Failed),
+                ItemLocation::InArchive(_) => Err(ModeError::InArchive),
             };
-            let result = result.map(|()| mode).map_err(|e| filemar_i18n::tf!("props.cannot_change_permissions", e));
+            let result = result.map(|()| mode);
             let _ = tx.unbounded_send(Msg::Page(generation, PageMsg::Mode(result)));
         });
     }
