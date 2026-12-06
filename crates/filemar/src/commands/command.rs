@@ -12,6 +12,7 @@ use filemar_core::keys::KeyboardShortcut;
 use filemar_core::settings::Settings;
 use filemar_i18n::tr_mark;
 use filemar_platform::TrashName;
+use filemar_view::view_submenu::SubmenuPart;
 use std::collections::HashMap;
 use std::sync::{LazyLock, OnceLock};
 
@@ -28,7 +29,7 @@ pub(crate) struct Command {
     /// Shown in this submenu of [`Self::menu`] instead of directly in it.
     pub(crate) submenu: Option<Submenu>,
     /// Commands of one part of a submenu stand together; a separator divides its parts. Only the submenu's layout.
-    pub(crate) part: u8,
+    pub(crate) part: SubmenuPart,
     /// Implemented. Commands of later phases are registered (ids, shortcuts reserved) but hidden until then.
     pub(crate) ready: bool,
     /// The part of the window that runs it and answers its state.
@@ -67,7 +68,7 @@ impl Draft {
     }
 
     /// The entry in part `part` of its submenu (a separator divides the parts).
-    pub(super) const fn part(mut self, part: u8) -> Self {
+    pub(super) const fn part(mut self, part: SubmenuPart) -> Self {
         self.0.part = part;
         self
     }
@@ -107,7 +108,7 @@ pub(super) const fn command(
         menu,
         group,
         submenu,
-        part: 0,
+        part: SubmenuPart::First,
         ready,
         owner: Owner::List,
         scope: Scope::Window,

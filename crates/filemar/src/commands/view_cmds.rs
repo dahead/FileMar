@@ -2,7 +2,7 @@
 //! (`filemar_view::view_cmd::ViewCmdSpec`), the shown view runs and answers them.
 
 use super::cmd::Cmd;
-use filemar_view::view_cmd::{UNDO, ViewCmd};
+use filemar_view::view_cmd::ViewCmd;
 
 impl Cmd {
     /// The view command this command is; `None`: not a command of a view.
@@ -11,10 +11,5 @@ impl Cmd {
             Cmd::ForView(cmd) => Some(cmd),
             _ => None,
         }
-    }
-
-    /// The window's command a view names (for its shortcut label).
-    pub(crate) fn of_view(cmd: ViewCmd) -> Cmd {
-        if cmd == UNDO { Cmd::Undo } else { Cmd::ForView(cmd) }
     }
 }

@@ -62,7 +62,7 @@ pub const SPEC: ViewSpec = ViewSpec {
         mode: MODE,
         label: filemar_i18n::tr_mark!("cmd.fps"),
         submenu: Some(filemar_view::view_submenu::ViewSubmenu::ExploreViews),
-        part: 1,
+        part: filemar_view::view_submenu::SubmenuPart::Second,
     }],
     commands: list_view::COMMANDS,
     make: make_of::<Fps>,

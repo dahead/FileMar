@@ -11,8 +11,7 @@ use filemar_core::zoom::ZoomStep;
 use filemar_fs::path::Item;
 use filemar_fs::path::ItemPath;
 use filemar_ui_base::geom::V2;
-use filemar_view::view_cmd::ViewCmd;
-use filemar_view::view_cmd::{ContextSlot, ViewCmdSpec};
+use filemar_view::view_cmd::{ContextSlot, SharedCmd, ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
 use filemar_view::view_roles::{DragOver, FrameInfo, KeyUse, ListChange};
@@ -90,73 +89,85 @@ impl ViewCommands for Scape {
     }
 
     fn command(&mut self, vcx: &mut ViewMut<'_>, cmd: ViewCmd, cx: &mut App) -> bool {
+        let sight = Sight { stage: &self.stage, survey: &self.survey };
         match cmd {
-            // Flies to the bird's-eye view, or back to the overview when the camera is already there.
-            BIRDS_EYE => {
-                if is_landscape(&vcx.read()) {
-                    let overview = overview_pose(&self.stage.scene, self.paint.area, vcx.core.mode() == FSN);
-                    self.rig.toggle_birds_eye(&self.stage.scene, overview, vcx.host().settings(cx));
-                    vcx.notify();
-                }
-            }
-            PRUNE => self.fsn.prune(vcx, Sight { stage: &self.stage, survey: &self.survey }, &self.picked),
-            UNPRUNE => self.fsn.unprune(vcx, Sight { stage: &self.stage, survey: &self.survey }, &self.picked),
-            c if c.is(MATCH) => {
+            ViewCmd::Shared(SharedCmd::Prune) => self.fsn.prune(vcx, sight, &self.picked),
+            ViewCmd::Shared(SharedCmd::Unprune) => self.fsn.unprune(vcx, sight, &self.picked),
+            ViewCmd::Shared(SharedCmd::Match(step)) => {
                 let fsn = vcx.core.mode() == FSN;
-                self.jump(vcx, cx, |_, beams, current| fsn.then(|| beams.next_match(current, c.step())).flatten());
+                self.jump(vcx, cx, |_, beams, current| fsn.then(|| beams.next_match(current, step)).flatten());
             }
-            _ => return false,
+            ViewCmd::Own(_) => match ScapeCmd::of(cmd) {
+                // Flies to the bird's-eye view, or back to the overview when the camera is already there.
+                Some(ScapeCmd::BirdsEye) => {
+                    if is_landscape(&vcx.read()) {
+                        let overview = overview_pose(&self.stage.scene, self.paint.area, vcx.core.mode() == FSN);
+                        self.rig.toggle_birds_eye(&self.stage.scene, overview, vcx.host().settings(cx));
+                        vcx.notify();
+                    }
+                }
+                // The map is a setting the window flips.
+                Some(ScapeCmd::Map) | None => return false,
+            },
         }
         true
     }
 
     fn command_state(&self, vcx: &ViewRead<'_>, cmd: ViewCmd) -> Option<bool> {
         Some(match cmd {
-            BIRDS_EYE => true,
-            MAP => vcx.core.mode() == FSN,
-            PRUNE => can_prune(&self.stage, &self.picked, vcx),
-            UNPRUNE => self.fsn.can_unprune(vcx),
-            c if c.is(MATCH) => self.fx.beams.has_matches(vcx),
-            _ => return None,
+            ViewCmd::Shared(SharedCmd::Prune) => can_prune(&self.stage, &self.picked, vcx),
+            ViewCmd::Shared(SharedCmd::Unprune) => self.fsn.can_unprune(vcx),
+            ViewCmd::Shared(SharedCmd::Match(_)) => self.fx.beams.has_matches(vcx),
+            ViewCmd::Own(_) => match ScapeCmd::of(cmd)? {
+                ScapeCmd::BirdsEye => true,
+                ScapeCmd::Map => vcx.core.mode() == FSN,
+            },
         })
     }
 
     fn checked(&self, vcx: &ViewRead<'_>, cmd: ViewCmd) -> Option<bool> {
-        (cmd == BIRDS_EYE).then(|| is_landscape(vcx) && self.rig.in_birds_eye())
+        (ScapeCmd::of(cmd) == Some(ScapeCmd::BirdsEye)).then(|| is_landscape(vcx) && self.rig.in_birds_eye())
     }
 }
 
+/// The landscape's and the FSN view's own commands.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum ScapeCmd {
+    BirdsEye,
+    /// The FSN view's map (a setting the window flips).
+    Map,
+}
+
+filemar_view::view_commands!(ScapeCmd in crate::ID {
+    [BirdsEye] = 0, "LandscapeBirdsEye", filemar_i18n::tr_mark!("cmd.landscape_birds_eye");
+    [Map] = 1, "FsnMap", filemar_i18n::tr_mark!("cmd.fsn_map");
+});
+
 const CTRL_SHIFT: Modifiers = Modifiers::CTRL.plus(Modifiers::SHIFT);
 
-/// The landscape's and the FSN view's commands (metro answers the FSN view's prune, unprune and match too).
+/// The landscape's and the FSN view's commands in View menu order, with the FSN view's prune, unprune and match that
+/// metro answers too.
 pub(super) const COMMANDS: &[ViewCmdSpec] = &[
-    ViewCmdSpec::new(BIRDS_EYE, "LandscapeBirdsEye", filemar_i18n::tr_mark!("cmd.landscape_birds_eye"))
-        .shortcut(Ks::new(CTRL_SHIFT, Key::E))
-        .check(),
-    ViewCmdSpec::new(PRUNE, "FsnPrune", filemar_i18n::tr_mark!("cmd.fsn_prune"))
-        .shortcut(Ks::new(CTRL_SHIFT, Key::K))
-        .context(&[ContextSlot::Items, ContextSlot::Picked]),
-    ViewCmdSpec::new(UNPRUNE, "FsnUnprune", filemar_i18n::tr_mark!("cmd.fsn_unprune"))
-        .shortcut(Ks::new(CTRL_SHIFT, Key::L))
-        .context(&[ContextSlot::Items, ContextSlot::Picked, ContextSlot::Look]),
-    ViewCmdSpec::new(MAP, "FsnMap", filemar_i18n::tr_mark!("cmd.fsn_map"))
+    ScapeCmd::BirdsEye.spec().shortcut(Ks::new(CTRL_SHIFT, Key::E)).check(),
+    SharedCmd::Prune.spec().shortcut(Ks::new(CTRL_SHIFT, Key::K)).context(&[ContextSlot::Items, ContextSlot::Picked]),
+    SharedCmd::Unprune.spec().shortcut(Ks::new(CTRL_SHIFT, Key::L)).context(&[
+        ContextSlot::Items,
+        ContextSlot::Picked,
+        ContextSlot::Look,
+    ]),
+    ScapeCmd::Map
+        .spec()
         .shortcut(Ks::new(CTRL_SHIFT, Key::U))
         .toggles(filemar_view::setting_toggle!(super::PREFS, map)),
-    ViewCmdSpec::new(MATCH.toward(Step::Next), "FsnMatch(true)", filemar_i18n::tr_mark!("cmd.fsn_next_match"))
+    SharedCmd::Match(Step::Next)
+        .spec()
         .shortcut(Ks::new(Modifiers::CTRL, Key::G))
         .aliases(&[Ks::new(Modifiers::NONE, Key::F3)]),
-    ViewCmdSpec::new(MATCH.toward(Step::Previous), "FsnMatch(false)", filemar_i18n::tr_mark!("cmd.fsn_previous_match"))
+    SharedCmd::Match(Step::Previous)
+        .spec()
         .shortcut(Ks::new(CTRL_SHIFT, Key::G))
         .aliases(&[Ks::new(Modifiers::SHIFT, Key::F3)]),
 ];
-
-const BIRDS_EYE: ViewCmd = ViewCmd::new("landscape_birds_eye");
-/// The FSN view's map (a setting the window flips).
-const MAP: ViewCmd = ViewCmd::new("fsn_map");
-const PRUNE: ViewCmd = ViewCmd::new("fsn_prune");
-const UNPRUNE: ViewCmd = ViewCmd::new("fsn_unprune");
-/// The next or previous match (made by `ViewCmd::toward`).
-const MATCH: ViewCmd = ViewCmd::new("fsn_match");
 
 impl ViewLife for Scape {
     fn on_change(&mut self, vcx: &mut ViewMut<'_>, change: &ListChange<'_>, _: &mut App) {

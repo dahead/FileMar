@@ -1,5 +1,5 @@
 //! The View menu's submenus the views put their modes and commands in ([`ViewSubmenu`]): named by the views, worded
-//! by the menus.
+//! by the menus; the parts of a submenu ([`SubmenuPart`]).
 
 use filemar_i18n::tr_mark;
 
@@ -23,4 +23,13 @@ impl ViewSubmenu {
             ViewSubmenu::CalendarDate => tr_mark!("cmd.calendar_date"),
         }
     }
+}
+
+/// The part of a submenu an entry stands in: the parts follow one another in this order, a separator between them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SubmenuPart {
+    #[default]
+    First,
+    Second,
+    Third,
 }

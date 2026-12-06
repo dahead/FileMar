@@ -66,7 +66,7 @@ pub const SPEC: ViewSpec = ViewSpec {
         mode: MODE,
         label: filemar_i18n::tr_mark!("cmd.metro"),
         submenu: Some(filemar_view::view_submenu::ViewSubmenu::ExploreViews),
-        part: 0,
+        part: filemar_view::view_submenu::SubmenuPart::First,
     }],
     commands: list_view::COMMANDS,
     make: make_of::<Metro>,

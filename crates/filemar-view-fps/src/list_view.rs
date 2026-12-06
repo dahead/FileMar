@@ -24,72 +24,75 @@ impl ViewDrop for Fps {
 
 impl ViewCommands for Fps {
     fn command(&mut self, vcx: &mut ViewMut<'_>, cmd: ViewCmd, cx: &mut App) -> bool {
+        let Some(cmd) = FpsCmd::of(cmd) else { return false };
+        let held = &mut self.steer.held;
         match cmd {
-            AUTOMAP => self.screen.open(vcx, Overlay::Automap, &mut self.steer.held, cx),
-            INVENTORY => self.screen.open(vcx, Overlay::Inventory, &mut self.steer.held, cx),
-            FIND => self.screen.open(vcx, Overlay::List(Finder::new(Source::Items)), &mut self.steer.held, cx),
-            TELEPORT => self.screen.open(vcx, Overlay::List(Finder::new(Source::Places)), &mut self.steer.held, cx),
-            PICK_UP => {
+            FpsCmd::Automap => self.screen.open(vcx, Overlay::Automap, held, cx),
+            FpsCmd::Inventory => self.screen.open(vcx, Overlay::Inventory, held, cx),
+            FpsCmd::Find => self.screen.open(vcx, Overlay::List(Finder::new(Source::Items)), held, cx),
+            FpsCmd::Teleport => self.screen.open(vcx, Overlay::List(Finder::new(Source::Places)), held, cx),
+            FpsCmd::PickUp => {
                 let aimed = self.level.aimed_item(&vcx.read(), self.arms.aim);
                 self.pack.take_selection(vcx, aimed, &mut self.screen);
             }
-            c if c.is(DROP) => self.pack.drop(vcx, c.transfer(), &mut self.screen),
-            EMPTY => self.pack.empty(vcx, &mut self.screen),
-            _ => return false,
+            FpsCmd::Drop(mode) => self.pack.drop(vcx, mode, &mut self.screen),
+            FpsCmd::EmptyInventory => self.pack.empty(vcx, &mut self.screen),
         }
         true
     }
 
     fn command_state(&self, vcx: &ViewRead<'_>, cmd: ViewCmd) -> Option<bool> {
+        let cmd = FpsCmd::of(cmd)?;
         let shown = vcx.core.mode() == crate::MODE;
         let carries = shown && !self.pack.inventory.is_empty();
         Some(match cmd {
-            AUTOMAP | FIND | TELEPORT | INVENTORY => true,
+            FpsCmd::Automap | FpsCmd::Find | FpsCmd::Teleport | FpsCmd::Inventory => true,
             // A selection or an aimed item.
-            PICK_UP => shown && (vcx.core.sel().count() > 0 || self.level.aimed_item(vcx, self.arms.aim).is_some()),
+            FpsCmd::PickUp => {
+                shown && (vcx.core.sel().count() > 0 || self.level.aimed_item(vcx, self.arms.aim).is_some())
+            }
             // The inventory is not empty.
-            c if c.is(DROP) => carries && vcx.core.place_is(Place::takes_items),
-            EMPTY => carries,
-            _ => return None,
+            FpsCmd::Drop(_) => carries && vcx.core.place_is(Place::takes_items),
+            FpsCmd::EmptyInventory => carries,
         })
     }
 }
 
 /// The first-person view's commands.
-pub(super) const COMMANDS: &[ViewCmdSpec] = &[
-    ViewCmdSpec::new(AUTOMAP, "FpsAutomap", filemar_i18n::tr_mark!("cmd.fps_automap")),
-    ViewCmdSpec::new(FIND, "FpsFind", filemar_i18n::tr_mark!("cmd.fps_find")),
-    ViewCmdSpec::new(TELEPORT, "FpsTeleport", filemar_i18n::tr_mark!("cmd.fps_teleport")),
-    ViewCmdSpec::new(INVENTORY, "FpsInventory", filemar_i18n::tr_mark!("cmd.fps_inventory")),
-    ViewCmdSpec::new(PICK_UP, "FpsPickUp", filemar_i18n::tr_mark!("cmd.fps_pick_up"))
-        .on_items()
-        .context(&[ContextSlot::Items]),
-    ViewCmdSpec::new(
-        DROP.transferring(TransferMode::Copy),
-        "FpsDrop(false)",
-        filemar_i18n::tr_mark!("cmd.fps_drop_copy"),
-    )
-    .on_items()
-    .context(&[ContextSlot::Paste]),
-    ViewCmdSpec::new(
-        DROP.transferring(TransferMode::Move),
-        "FpsDrop(true)",
-        filemar_i18n::tr_mark!("cmd.fps_drop_move"),
-    )
-    .on_items()
-    .context(&[ContextSlot::Paste]),
-    ViewCmdSpec::new(EMPTY, "FpsEmptyInventory", filemar_i18n::tr_mark!("cmd.fps_empty_inventory"))
-        .context(&[ContextSlot::Paste]),
-];
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum FpsCmd {
+    Automap,
+    Find,
+    Teleport,
+    Inventory,
+    PickUp,
+    /// Drops what is carried here.
+    Drop(TransferMode),
+    EmptyInventory,
+}
 
-const AUTOMAP: ViewCmd = ViewCmd::new("fps_automap");
-const INVENTORY: ViewCmd = ViewCmd::new("fps_inventory");
-const FIND: ViewCmd = ViewCmd::new("fps_find");
-const TELEPORT: ViewCmd = ViewCmd::new("fps_teleport");
-const PICK_UP: ViewCmd = ViewCmd::new("fps_pick_up");
-/// Drops what is carried here (argument 1: moving it).
-const DROP: ViewCmd = ViewCmd::new("fps_drop");
-const EMPTY: ViewCmd = ViewCmd::new("fps_empty_inventory");
+filemar_view::view_commands!(FpsCmd in crate::ID {
+    [Automap] = 0, "FpsAutomap", filemar_i18n::tr_mark!("cmd.fps_automap");
+    [Find] = 1, "FpsFind", filemar_i18n::tr_mark!("cmd.fps_find");
+    [Teleport] = 2, "FpsTeleport", filemar_i18n::tr_mark!("cmd.fps_teleport");
+    [Inventory] = 3, "FpsInventory", filemar_i18n::tr_mark!("cmd.fps_inventory");
+    [PickUp] = 4, "FpsPickUp", filemar_i18n::tr_mark!("cmd.fps_pick_up");
+    [Drop(TransferMode::Copy)] = 5, "FpsDrop(false)", filemar_i18n::tr_mark!("cmd.fps_drop_copy");
+    [Drop(TransferMode::Move)] = 6, "FpsDrop(true)", filemar_i18n::tr_mark!("cmd.fps_drop_move");
+    [EmptyInventory] = 7, "FpsEmptyInventory", filemar_i18n::tr_mark!("cmd.fps_empty_inventory");
+});
+
+/// The first-person view's commands in View menu order.
+pub(super) const COMMANDS: &[ViewCmdSpec] = &[
+    FpsCmd::Automap.spec(),
+    FpsCmd::Find.spec(),
+    FpsCmd::Teleport.spec(),
+    FpsCmd::Inventory.spec(),
+    FpsCmd::PickUp.spec().on_items().context(&[ContextSlot::Items]),
+    FpsCmd::Drop(TransferMode::Copy).spec().on_items().context(&[ContextSlot::Paste]),
+    FpsCmd::Drop(TransferMode::Move).spec().on_items().context(&[ContextSlot::Paste]),
+    FpsCmd::EmptyInventory.spec().context(&[ContextSlot::Paste]),
+];
 
 impl ViewLife for Fps {
     fn on_change(&mut self, vcx: &mut ViewMut<'_>, change: &ListChange<'_>, cx: &mut App) {

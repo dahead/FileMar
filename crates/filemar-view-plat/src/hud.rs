@@ -19,7 +19,7 @@ use filemar_i18n::{tf, tn};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
 use filemar_view::core::ItemRef;
-use filemar_view::view_cmd::UNDO;
+use filemar_view::view_cmd::WindowCmd;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::ViewHost;
 use filemar_view::view_parts;
@@ -84,7 +84,7 @@ impl PlatHud {
 
     /// Shows `done` as a short message, with the shortcut that undoes it.
     pub(crate) fn toast_undoable(&mut self, vcx: &mut ViewMut<'_>, done: &dyn std::fmt::Display, cx: &App) {
-        let text = match vcx.host().shortcut_label(UNDO, cx) {
+        let text = match vcx.host().shortcut_label(WindowCmd::Undo, cx) {
             Some(keys) => format!("{done}  ·  {}", tf!("plat.undo_with", keys)),
             None => done.to_string(),
         };

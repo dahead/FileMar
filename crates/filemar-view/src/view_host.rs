@@ -2,7 +2,7 @@
 //! shortcut labels, the cut items, the tag index, where paths lie, the icon cache – it asks a [`ViewHost`], which the
 //! app implements once and hands to every list. The views name no app module; the app adapts.
 
-use super::view_cmd::ViewCmd;
+use super::view_cmd::WindowCmd;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
@@ -35,7 +35,7 @@ pub trait ViewHost: Sync {
     fn locations<'a>(&self, cx: &'a App) -> &'a [Location];
 
     /// The shortcut of `cmd` as the user reads it (the user's own binding first), if it has one.
-    fn shortcut_label(&self, cmd: ViewCmd, cx: &App) -> Option<String>;
+    fn shortcut_label(&self, cmd: WindowCmd, cx: &App) -> Option<String>;
 
     /// The items cut to the clipboard, if any were.
     fn cut_marks<'a>(&self, cx: &'a App) -> Option<CutMarks<'a>>;

@@ -5,6 +5,7 @@ use super::{Overlay, Plat};
 use filemar_core::settings::ModeId;
 use filemar_fs::path::ItemPath;
 use filemar_fs::path::Place;
+use filemar_fs::transfer::TransferMode;
 use filemar_ui_base::geom::V2;
 use filemar_view::item_targets::{ItemOp, OpUse, Targets};
 use filemar_view::view_cmd::{ContextSlot, ViewCmd, ViewCmdSpec};
@@ -58,78 +59,86 @@ impl ViewDrop for Plat {
 
 impl ViewCommands for Plat {
     fn command(&mut self, vcx: &mut ViewMut<'_>, cmd: ViewCmd, cx: &mut App) -> bool {
+        let Some(cmd) = PlatCmd::of(cmd) else { return false };
         let act = match cmd {
-            MAP => Act::Open(Overlay::Map),
-            OVERVIEW => Act::Open(Overlay::Overview),
-            FIND => Act::Open(Overlay::List(Finder::new(Source::Items))),
-            TRAVEL => Act::Open(Overlay::List(Finder::new(Source::Places))),
-            BACKPACK => Act::Open(Overlay::Backpack),
-            PICK_UP => Act::Take,
-            c if c.is(DROP) => Act::Drop { moving: c.arg != 0 },
-            EMPTY => Act::LetGo,
+            PlatCmd::Map => Act::Open(Overlay::Map),
+            PlatCmd::Overview => Act::Open(Overlay::Overview),
+            PlatCmd::Find => Act::Open(Overlay::List(Finder::new(Source::Items))),
+            PlatCmd::Travel => Act::Open(Overlay::List(Finder::new(Source::Places))),
+            PlatCmd::Backpack => Act::Open(Overlay::Backpack),
+            PlatCmd::PickUp => Act::Take,
+            PlatCmd::Drop(mode) => Act::Drop { moving: mode == TransferMode::Move },
+            PlatCmd::EmptyBackpack => Act::LetGo,
             // Throws the selected or carried files into the trash.
-            THROW_AWAY => Act::Discard,
-            _ => return false,
+            PlatCmd::ThrowAway => Act::Discard,
+            // A setting the window flips.
+            PlatCmd::Cleanup => return false,
         };
         self.act(vcx, act, cx);
         true
     }
 
     fn command_state(&self, vcx: &ViewRead<'_>, cmd: ViewCmd) -> Option<bool> {
-        Some(match cmd {
-            MAP | OVERVIEW | FIND | TRAVEL | BACKPACK => true,
-            CLEANUP => true,
+        Some(match PlatCmd::of(cmd)? {
+            PlatCmd::Map | PlatCmd::Overview | PlatCmd::Find | PlatCmd::Travel | PlatCmd::Backpack => true,
+            PlatCmd::Cleanup => true,
             // A selection or the item the character stands at.
-            PICK_UP => {
+            PlatCmd::PickUp => {
                 vcx.core.mode() == crate::MODE && (vcx.core.sel().count() > 0 || self.course.focus_item(vcx).is_some())
             }
             // The backpack is not empty.
-            c if c.is(DROP) => self.pack.carries(vcx) && vcx.core.place_is(Place::takes_items),
-            EMPTY => self.pack.carries(vcx),
-            THROW_AWAY => self.pack.can_discard(vcx, self.course.focus_item(vcx).is_some()),
-            _ => return None,
+            PlatCmd::Drop(_) => self.pack.carries(vcx) && vcx.core.place_is(Place::takes_items),
+            PlatCmd::EmptyBackpack => self.pack.carries(vcx),
+            PlatCmd::ThrowAway => self.pack.can_discard(vcx, self.course.focus_item(vcx).is_some()),
         })
     }
 }
 
 /// The platformer's commands.
-pub(super) const COMMANDS: &[ViewCmdSpec] = &[
-    ViewCmdSpec::new(MAP, "PlatMap", filemar_i18n::tr_mark!("cmd.plat_map")),
-    ViewCmdSpec::new(OVERVIEW, "PlatOverview", filemar_i18n::tr_mark!("cmd.plat_overview")),
-    ViewCmdSpec::new(FIND, "PlatFind", filemar_i18n::tr_mark!("cmd.plat_find")),
-    ViewCmdSpec::new(TRAVEL, "PlatTravel", filemar_i18n::tr_mark!("cmd.plat_travel")),
-    ViewCmdSpec::new(BACKPACK, "PlatBackpack", filemar_i18n::tr_mark!("cmd.plat_backpack")),
-    ViewCmdSpec::new(PICK_UP, "PlatPickUp", filemar_i18n::tr_mark!("cmd.plat_pick_up"))
-        .on_items()
-        .context(&[ContextSlot::Items]),
-    ViewCmdSpec::new(DROP, "PlatDrop(false)", filemar_i18n::tr_mark!("cmd.plat_drop_copy"))
-        .on_items()
-        .context(&[ContextSlot::Paste]),
-    ViewCmdSpec::new(DROP.with(1), "PlatDrop(true)", filemar_i18n::tr_mark!("cmd.plat_drop_move"))
-        .on_items()
-        .context(&[ContextSlot::Paste]),
-    ViewCmdSpec::new(EMPTY, "PlatEmptyBackpack", filemar_i18n::tr_mark!("cmd.plat_empty_backpack"))
-        .context(&[ContextSlot::Paste]),
-    ViewCmdSpec::new(THROW_AWAY, "PlatThrowAway", filemar_i18n::tr_mark!("cmd.plat_throw_away"))
-        .on_items()
-        .context(&[ContextSlot::Paste]),
-    ViewCmdSpec::new(CLEANUP, "PlatCleanup", filemar_i18n::tr_mark!("cmd.plat_cleanup"))
-        .toggles(filemar_view::setting_toggle!(super::PREFS, cleanup))
-        .on_items(),
-];
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum PlatCmd {
+    Map,
+    Overview,
+    Find,
+    Travel,
+    Backpack,
+    PickUp,
+    /// Drops what is carried here.
+    Drop(TransferMode),
+    EmptyBackpack,
+    ThrowAway,
+    /// Cleaning up (a setting the window flips, answered here).
+    Cleanup,
+}
 
-const MAP: ViewCmd = ViewCmd::new("plat_map");
-const OVERVIEW: ViewCmd = ViewCmd::new("plat_overview");
-const FIND: ViewCmd = ViewCmd::new("plat_find");
-const TRAVEL: ViewCmd = ViewCmd::new("plat_travel");
-const BACKPACK: ViewCmd = ViewCmd::new("plat_backpack");
-/// Cleaning up (run by the window, answered here).
-const CLEANUP: ViewCmd = ViewCmd::new("plat_cleanup");
-const PICK_UP: ViewCmd = ViewCmd::new("plat_pick_up");
-/// Drops what is carried here (argument 1: moving it).
-const DROP: ViewCmd = ViewCmd::new("plat_drop");
-const EMPTY: ViewCmd = ViewCmd::new("plat_empty_backpack");
-const THROW_AWAY: ViewCmd = ViewCmd::new("plat_throw_away");
+filemar_view::view_commands!(PlatCmd in crate::ID {
+    [Map] = 0, "PlatMap", filemar_i18n::tr_mark!("cmd.plat_map");
+    [Overview] = 1, "PlatOverview", filemar_i18n::tr_mark!("cmd.plat_overview");
+    [Find] = 2, "PlatFind", filemar_i18n::tr_mark!("cmd.plat_find");
+    [Travel] = 3, "PlatTravel", filemar_i18n::tr_mark!("cmd.plat_travel");
+    [Backpack] = 4, "PlatBackpack", filemar_i18n::tr_mark!("cmd.plat_backpack");
+    [PickUp] = 5, "PlatPickUp", filemar_i18n::tr_mark!("cmd.plat_pick_up");
+    [Drop(TransferMode::Copy)] = 6, "PlatDrop(false)", filemar_i18n::tr_mark!("cmd.plat_drop_copy");
+    [Drop(TransferMode::Move)] = 7, "PlatDrop(true)", filemar_i18n::tr_mark!("cmd.plat_drop_move");
+    [EmptyBackpack] = 8, "PlatEmptyBackpack", filemar_i18n::tr_mark!("cmd.plat_empty_backpack");
+    [ThrowAway] = 9, "PlatThrowAway", filemar_i18n::tr_mark!("cmd.plat_throw_away");
+    [Cleanup] = 10, "PlatCleanup", filemar_i18n::tr_mark!("cmd.plat_cleanup");
+});
+
+/// The platformer's commands in View menu order.
+pub(super) const COMMANDS: &[ViewCmdSpec] = &[
+    PlatCmd::Map.spec(),
+    PlatCmd::Overview.spec(),
+    PlatCmd::Find.spec(),
+    PlatCmd::Travel.spec(),
+    PlatCmd::Backpack.spec(),
+    PlatCmd::PickUp.spec().on_items().context(&[ContextSlot::Items]),
+    PlatCmd::Drop(TransferMode::Copy).spec().on_items().context(&[ContextSlot::Paste]),
+    PlatCmd::Drop(TransferMode::Move).spec().on_items().context(&[ContextSlot::Paste]),
+    PlatCmd::EmptyBackpack.spec().context(&[ContextSlot::Paste]),
+    PlatCmd::ThrowAway.spec().on_items().context(&[ContextSlot::Paste]),
+    PlatCmd::Cleanup.spec().toggles(filemar_view::setting_toggle!(super::PREFS, cleanup)).on_items(),
+];
 
 impl ViewLife for Plat {
     fn on_change(&mut self, vcx: &mut ViewMut<'_>, change: &ListChange<'_>, cx: &mut App) {

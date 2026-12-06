@@ -1,65 +1,108 @@
-//! A view's own command as the views name it: a stable id and a small argument (a direction, a date kind). The
-//! window's command table maps its commands onto these ids, so no view names the app's command type.
+//! A view's own commands as the views name them ([`ViewCmd`]): each view owns an enum of its commands, with the
+//! argument (a direction, a date kind) in the variant, and declares it with [`view_commands!`]; the commands several
+//! views answer are [`SharedCmd`]. The window's command table maps its commands onto these, so no view names the app's
+//! command type; the one window command a view names is a [`WindowCmd`].
 
 use crate::view_submenu::ViewSubmenu;
 use filemar_core::keys::KeyboardShortcut;
-use filemar_core::shortcuts::CommandId;
+use filemar_core::settings::ViewId;
+pub use filemar_core::shortcuts::CommandId;
 use filemar_core::step::Step;
-use filemar_fs::transfer::TransferMode;
+use filemar_i18n::tr_mark;
 
-/// A view's command: `id` names it ("fsn_prune"), `arg` tells variants of one command apart (0 when it has none).
+/// A view's command as the window's command table carries it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct ViewCmd {
-    pub id: &'static str,
-    pub arg: u8,
+pub enum ViewCmd {
+    /// One of a view's own commands, made by the view's command enum ([`view_commands!`]).
+    Own(OwnCmd),
+    /// A command several views answer.
+    Shared(SharedCmd),
 }
 
-impl ViewCmd {
-    pub const fn new(id: &'static str) -> Self {
-        Self { id, arg: 0 }
+/// One of a view's own commands: the view and which of its commands. Made and read by [`view_commands!`] only.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct OwnCmd {
+    view: ViewId,
+    code: u16,
+}
+
+impl OwnCmd {
+    #[doc(hidden)]
+    pub const fn new(view: ViewId, code: u16) -> Self {
+        Self { view, code }
     }
 
-    /// The same command with argument `arg`.
-    pub const fn with(self, arg: u8) -> Self {
-        Self { id: self.id, arg }
-    }
-
-    /// Whether this is command `other`, whatever its argument.
-    pub fn is(self, other: ViewCmd) -> bool {
-        self.id == other.id
-    }
-
-    /// The same command going `step` (a next or previous match): argument 1 for [`Step::Next`], 0 for
-    /// [`Step::Previous`].
-    pub const fn toward(self, step: Step) -> Self {
-        self.with(match step {
-            Step::Previous => 0,
-            Step::Next => 1,
-        })
-    }
-
-    /// The step a command made by [`Self::toward`] goes.
-    pub fn step(self) -> Step {
-        if self.arg == 0 { Step::Previous } else { Step::Next }
-    }
-
-    /// The same command copying or moving (a drop): argument 1 for [`TransferMode::Move`], 0 for
-    /// [`TransferMode::Copy`].
-    pub const fn transferring(self, mode: TransferMode) -> Self {
-        self.with(match mode {
-            TransferMode::Copy => 0,
-            TransferMode::Move => 1,
-        })
-    }
-
-    /// The transfer a command made by [`Self::transferring`] asks for.
-    pub fn transfer(self) -> TransferMode {
-        if self.arg == 0 { TransferMode::Copy } else { TransferMode::Move }
+    #[doc(hidden)]
+    pub fn code_in(self, view: ViewId) -> Option<u16> {
+        (self.view == view).then_some(self.code)
     }
 }
 
-/// The window's Undo, which a view names for its shortcut.
-pub const UNDO: ViewCmd = ViewCmd::new("undo");
+/// The commands several views answer: the FSN view declares them in its menu, metro answers them too.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum SharedCmd {
+    /// Hides the chosen branches.
+    Prune,
+    /// Shows the hidden branches again.
+    Unprune,
+    /// Goes to the next or previous match of type-ahead.
+    Match(Step),
+}
+
+impl SharedCmd {
+    /// Its declaration, without shortcut or context menu place.
+    pub const fn spec(self) -> ViewCmdSpec {
+        let (key, label) = match self {
+            SharedCmd::Prune => ("FsnPrune", tr_mark!("cmd.fsn_prune")),
+            SharedCmd::Unprune => ("FsnUnprune", tr_mark!("cmd.fsn_unprune")),
+            SharedCmd::Match(Step::Next) => ("FsnMatch(true)", tr_mark!("cmd.fsn_next_match")),
+            SharedCmd::Match(Step::Previous) => ("FsnMatch(false)", tr_mark!("cmd.fsn_previous_match")),
+        };
+        ViewCmdSpec::new(ViewCmd::Shared(self), CommandId::new(key), label)
+    }
+}
+
+/// A command of the window a view names (to show its shortcut).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum WindowCmd {
+    Undo,
+}
+
+/// Declares the view command enum `$ty` as the commands of view `$view`. Each variant, with its argument written out
+/// (`[Drop(TransferMode::Move)]`), gets a code that tells it apart at run time, its id in the settings (stable: the
+/// user's shortcuts are stored under it) and its name (a message id). Makes `$ty::cmd` (the [`ViewCmd`]), `$ty::of`
+/// (back from a [`ViewCmd`]) and `$ty::spec` (its [`ViewCmdSpec`]).
+#[macro_export]
+macro_rules! view_commands {
+    ($ty:ident in $view:path { $([$($variant:tt)+] = $code:literal, $key:literal, $label:expr;)+ }) => {
+        impl $ty {
+            /// The command as the window carries it.
+            pub(crate) const fn cmd(self) -> $crate::view_cmd::ViewCmd {
+                let code = match self {
+                    $($ty::$($variant)+ => $code,)+
+                };
+                $crate::view_cmd::ViewCmd::Own($crate::view_cmd::OwnCmd::new($view, code))
+            }
+
+            /// The command `cmd` is, if it is one of this view's.
+            pub(crate) fn of(cmd: $crate::view_cmd::ViewCmd) -> Option<Self> {
+                let $crate::view_cmd::ViewCmd::Own(own) = cmd else { return None };
+                match own.code_in($view)? {
+                    $($code => Some($ty::$($variant)+),)+
+                    _ => None,
+                }
+            }
+
+            /// Its declaration, without shortcut, submenu or context menu place.
+            pub(crate) const fn spec(self) -> $crate::view_cmd::ViewCmdSpec {
+                let (key, label) = match self {
+                    $($ty::$($variant)+ => ($key, $label),)+
+                };
+                $crate::view_cmd::ViewCmdSpec::new(self.cmd(), $crate::view_cmd::CommandId::new(key), label)
+            }
+        }
+    };
+}
 
 /// A setting a command flips (the window flips it and shows its check mark).
 #[derive(Clone, Copy)]
@@ -113,12 +156,12 @@ pub struct ViewCmdSpec {
 }
 
 impl ViewCmdSpec {
-    /// An action of the view without shortcut, submenu or context menu place; `key` is its id in the settings
-    /// ([`CommandId::new`]).
-    pub const fn new(cmd: ViewCmd, key: &'static str, label: &'static str) -> Self {
+    /// An action of the view without shortcut, submenu or context menu place (made by a view's command enum or a
+    /// [`SharedCmd`]).
+    pub const fn new(cmd: ViewCmd, key: CommandId, label: &'static str) -> Self {
         Self {
             cmd,
-            key: CommandId::new(key),
+            key,
             label,
             submenu: None,
             shortcut: None,

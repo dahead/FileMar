@@ -65,7 +65,7 @@ impl ViewCommands for Timeline {
 
     /// Its toggle (a setting, flipped by the window) applies while it is shown.
     fn command_state(&self, _: &ViewRead<'_>, cmd: ViewCmd) -> Option<bool> {
-        (cmd == VERTICAL).then_some(true)
+        TimelineCmd::of(cmd).map(|TimelineCmd::Vertical| true)
     }
 }
 
@@ -126,10 +126,18 @@ impl ViewRename for Timeline {
 
 impl ItemTargets for Timeline {}
 
-/// The vertical timeline (a setting the window flips).
-const VERTICAL: ViewCmd = ViewCmd::new("timeline_vertical");
-
 /// The timeline's commands.
-pub(super) const COMMANDS: &[ViewCmdSpec] =
-    &[ViewCmdSpec::new(VERTICAL, "TimelineVertical", filemar_i18n::tr_mark!("cmd.timeline_vertical"))
-        .toggles(filemar_view::setting_toggle!(super::PREFS, orientation is Orientation::Vertical))];
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum TimelineCmd {
+    /// The vertical timeline (a setting the window flips).
+    Vertical,
+}
+
+filemar_view::view_commands!(TimelineCmd in crate::ID {
+    [Vertical] = 0, "TimelineVertical", filemar_i18n::tr_mark!("cmd.timeline_vertical");
+});
+
+/// The timeline's commands in View menu order.
+pub(super) const COMMANDS: &[ViewCmdSpec] = &[TimelineCmd::Vertical
+    .spec()
+    .toggles(filemar_view::setting_toggle!(super::PREFS, orientation is Orientation::Vertical))];

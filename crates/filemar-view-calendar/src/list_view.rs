@@ -46,40 +46,44 @@ impl ViewDrop for Calendar {
 impl ViewCommands for Calendar {
     /// The date the calendar counts by (a setting every calendar follows at its next paint).
     fn command(&mut self, vcx: &mut ViewMut<'_>, cmd: ViewCmd, cx: &mut App) -> bool {
-        let Some(kind) = date_kind(cmd) else { return false };
+        let Some(CalendarCmd::Date(kind)) = CalendarCmd::of(cmd) else { return false };
         vcx.host().change_views(cx, &mut |views| super::PREFS.change(views, |p| p.date = kind));
         true
     }
 
     fn command_state(&self, _: &ViewRead<'_>, cmd: ViewCmd) -> Option<bool> {
-        cmd.is(DATE).then_some(true)
+        CalendarCmd::of(cmd).map(|_| true)
     }
 
     fn checked(&self, _: &ViewRead<'_>, cmd: ViewCmd) -> Option<bool> {
-        date_kind(cmd).map(|kind| self.date_kind() == kind)
+        let CalendarCmd::Date(kind) = CalendarCmd::of(cmd)?;
+        Some(self.date_kind() == kind)
     }
 }
 
-/// The date the calendar counts by (its argument: the index in [`DateKind::ALL`]).
-const DATE: ViewCmd = ViewCmd::new("calendar_date");
+/// The calendar's commands.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum CalendarCmd {
+    /// The date the calendar counts by.
+    Date(DateKind),
+}
+
+filemar_view::view_commands!(CalendarCmd in crate::ID {
+    [Date(DateKind::Modified)] = 0, "CalendarDate(Modified)", filemar_i18n::tr_mark!("common.date_modified");
+    [Date(DateKind::Created)] = 1, "CalendarDate(Created)", filemar_i18n::tr_mark!("common.date_created");
+    [Date(DateKind::Accessed)] = 2, "CalendarDate(Accessed)", filemar_i18n::tr_mark!("common.date_accessed");
+});
 
 /// The calendar's commands: the date it counts by, in a submenu.
-pub(super) const COMMANDS: &[ViewCmdSpec] = &[
-    date(0, "CalendarDate(Modified)", filemar_i18n::tr_mark!("common.date_modified")),
-    date(1, "CalendarDate(Created)", filemar_i18n::tr_mark!("common.date_created")),
-    date(2, "CalendarDate(Accessed)", filemar_i18n::tr_mark!("common.date_accessed")),
-];
+pub(super) const COMMANDS: &[ViewCmdSpec] =
+    &[date(DateKind::Modified), date(DateKind::Created), date(DateKind::Accessed)];
 
-const fn date(kind: u8, key: &'static str, label: &'static str) -> ViewCmdSpec {
-    ViewCmdSpec::new(DATE.with(kind), key, label)
+const fn date(kind: DateKind) -> ViewCmdSpec {
+    CalendarCmd::Date(kind)
+        .spec()
         .submenu(filemar_view::view_submenu::ViewSubmenu::CalendarDate)
         .check()
         .context(&[ContextSlot::Look])
-}
-
-/// The date kind command `cmd` chooses, if it is [`DATE`].
-fn date_kind(cmd: ViewCmd) -> Option<DateKind> {
-    cmd.is(DATE).then(|| DateKind::ALL.get(usize::from(cmd.arg)).copied()).flatten()
 }
 
 impl ViewLife for Calendar {

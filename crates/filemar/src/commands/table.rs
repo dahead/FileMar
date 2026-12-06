@@ -19,6 +19,7 @@ use filemar_fs::listing::GroupBy;
 use filemar_fs::listing::{FolderPlacement, SortDirection, SortKey};
 use filemar_i18n::tr_mark;
 use filemar_view::view_cmd::{CmdKind, ViewCmdSpec};
+use filemar_view::view_submenu::SubmenuPart::{Second, Third};
 use std::sync::LazyLock;
 
 /// The [`Toggle`] of the setting at `$($field).+` (`setting!(compare.subfolders)`).
@@ -198,19 +199,19 @@ static AFTER_VIEWS: &[Command] = &[
     sub_key(Cmd::CommandBar, View, 2, Submenu::Panes, tr_mark!("common.command_bar"), ctrl_shift(Key::B)).toggles(setting!(layout.show_command_bar)).by(Owner::Frame).on(Window),
     sub(Cmd::StatusBar, View, 2, Submenu::Panes, tr_mark!("cmd.status_bar"), true).toggles(setting!(layout.show_status_bar)).by(Owner::StatusBar).on(Window),
     sub_key(Cmd::PreviewPane, View, 2, Submenu::Panes, tr_mark!("common.preview_pane"), alt(Key::P)).toggles(setting!(layout.show_preview)).by(Owner::Preview).on(Window),
-    sub_key(Cmd::ShowShelf, View, 2, Submenu::Panes, tr_mark!("cmd.show_shelf"), ctrl_shift(Key::Y)).part(1).by(Owner::Shelf).on(Window),
-    sub(Cmd::PinShelf, View, 2, Submenu::Panes, tr_mark!("cmd.pin_shelf"), true).part(1).by(Owner::Shelf).on(Window),
+    sub_key(Cmd::ShowShelf, View, 2, Submenu::Panes, tr_mark!("cmd.show_shelf"), ctrl_shift(Key::Y)).part(Second).by(Owner::Shelf).on(Window),
+    sub(Cmd::PinShelf, View, 2, Submenu::Panes, tr_mark!("cmd.pin_shelf"), true).part(Second).by(Owner::Shelf).on(Window),
     c(Cmd::SplitView, View, 2, tr_mark!("cmd.split_view"), ctrl_shift(Key::D), true).by(Owner::Workspace).on(Window),
     c(Cmd::FocusOtherHalf, View, 2, tr_mark!("cmd.focus_other_half"), None, true).by(Owner::Workspace).on(Window),
     c(Cmd::ShowJobs, View, 2, tr_mark!("cmd.show_jobs"), ctrl(Key::J), true).by(Owner::Workspace).on(Window),
     // Comparing on / off, then how and its options (the context menu offers those as "Compare by").
     sub(Cmd::CompareLists, View, 2, Submenu::Compare, tr_mark!("cmd.compare_two_lists"), true).by(Owner::Compare).on(Window),
-    sub(Cmd::CompareMode(CompareMode::Fast), View, 2, Submenu::Compare, tr_mark!("cmd.compare_time_size"), true).part(1).by(Owner::List).on(Window),
-    sub(Cmd::CompareMode(CompareMode::Content), View, 2, Submenu::Compare, tr_mark!("cmd.compare_content"), true).part(1).by(Owner::List).on(Window),
-    sub(Cmd::CompareMode(CompareMode::Size), View, 2, Submenu::Compare, tr_mark!("cmd.compare_size"), true).part(1).by(Owner::List).on(Window),
-    sub(Cmd::CompareIgnoreHour, View, 2, Submenu::Compare, tr_mark!("cmd.compare_ignore_hour"), true).part(2).toggles(setting!(search.compare.ignore_hour)).by(Owner::List).on(Window),
-    sub(Cmd::CompareSubfolders, View, 2, Submenu::Compare, tr_mark!("cmd.compare_subfolders"), true).part(2).toggles(setting!(search.compare.subfolders)).by(Owner::List).on(Window),
-    sub(Cmd::CompareNavigateTogether, View, 2, Submenu::Compare, tr_mark!("cmd.compare_navigate_together"), true).part(2).toggles(setting!(search.compare_navigate_together)).by(Owner::List).on(Window),
+    sub(Cmd::CompareMode(CompareMode::Fast), View, 2, Submenu::Compare, tr_mark!("cmd.compare_time_size"), true).part(Second).by(Owner::List).on(Window),
+    sub(Cmd::CompareMode(CompareMode::Content), View, 2, Submenu::Compare, tr_mark!("cmd.compare_content"), true).part(Second).by(Owner::List).on(Window),
+    sub(Cmd::CompareMode(CompareMode::Size), View, 2, Submenu::Compare, tr_mark!("cmd.compare_size"), true).part(Second).by(Owner::List).on(Window),
+    sub(Cmd::CompareIgnoreHour, View, 2, Submenu::Compare, tr_mark!("cmd.compare_ignore_hour"), true).part(Third).toggles(setting!(search.compare.ignore_hour)).by(Owner::List).on(Window),
+    sub(Cmd::CompareSubfolders, View, 2, Submenu::Compare, tr_mark!("cmd.compare_subfolders"), true).part(Third).toggles(setting!(search.compare.subfolders)).by(Owner::List).on(Window),
+    sub(Cmd::CompareNavigateTogether, View, 2, Submenu::Compare, tr_mark!("cmd.compare_navigate_together"), true).part(Third).toggles(setting!(search.compare_navigate_together)).by(Owner::List).on(Window),
     c(Cmd::Zoom(ZoomStep::In), View, 3, tr_mark!("cmd.zoom_in"), ctrl(Key::Plus), true).by(Owner::List).on(Folder),
     c(Cmd::Zoom(ZoomStep::Out), View, 3, tr_mark!("cmd.zoom_out"), ctrl(Key::Minus), true).by(Owner::List).on(Folder),
 ];

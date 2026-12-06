@@ -16,7 +16,7 @@ use filemar_core::view_sections::ViewSections;
 use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind};
 use filemar_fs::path::LocalPath;
 use filemar_platform::{Location, PlaceIcon};
-use filemar_view::view_cmd::ViewCmd;
+use filemar_view::view_cmd::WindowCmd;
 use filemar_view::view_host::{CutMarks, IconGeneration, ItemIcons, ThumbStamp, ViewHost};
 use gpui::{App, BorrowAppContext as _, EntityId, Window};
 
@@ -46,8 +46,11 @@ impl ViewHost for AppViewHost {
         Discovery::get(cx).locations().get().map_or(&[], Vec::as_slice)
     }
 
-    fn shortcut_label(&self, cmd: ViewCmd, cx: &App) -> Option<String> {
-        crate::commands::keymap::shortcut_label(Cmd::of_view(cmd), cx)
+    fn shortcut_label(&self, cmd: WindowCmd, cx: &App) -> Option<String> {
+        let cmd = match cmd {
+            WindowCmd::Undo => Cmd::Undo,
+        };
+        crate::commands::keymap::shortcut_label(cmd, cx)
     }
 
     fn cut_marks<'a>(&self, cx: &'a App) -> Option<CutMarks<'a>> {

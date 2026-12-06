@@ -8,7 +8,7 @@ use filemar_fs::path::Item;
 use filemar_fs::path::ItemPath;
 use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, V2};
-use filemar_view::view_cmd::{ViewCmd, ViewCmdSpec};
+use filemar_view::view_cmd::{SharedCmd, ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
 use filemar_view::view_roles::{DragOver, FrameInfo, KeyUse, ListChange, ViewTip};
@@ -84,29 +84,29 @@ impl ViewCommands for Metro {
         Some(true)
     }
 
-    /// The FSN view's prune and unprune fold and unfold stations here.
+    /// The FSN view's prune and unprune fold and unfold stations here, its next or previous match goes to a station.
     fn command(&mut self, vcx: &mut ViewMut<'_>, cmd: ViewCmd, _: &mut App) -> bool {
+        let ViewCmd::Shared(cmd) = cmd else { return false };
         match cmd {
-            PRUNE => {
+            SharedCmd::Prune => {
                 let nodes = self.stations.fold_targets(&self.plan, vcx.core);
                 self.plan.fold(&nodes);
             }
-            UNPRUNE => {
+            SharedCmd::Unprune => {
                 for s in self.stations.unfold_targets(&self.plan, vcx.core) {
                     self.plan.unfold(self.plan.map().stations[s as usize].node);
                 }
             }
-            c if c.is(MATCH) => {
+            SharedCmd::Match(step) => {
                 // After the focused station (else "YOU", else the top): it is selected and scrolled into view.
                 let current = self.plan.station(self.picks.cursor()).or(self.plan.here()).unwrap_or(0);
                 let stations = self.plan.map().stations.len();
-                if let Some(s) = self.search.next_match(stations, current, c.step()) {
+                if let Some(s) = self.search.next_match(stations, current, step) {
                     self.board.focus = false;
                     self.key_go(vcx, s, Modifiers::none());
                 }
                 return true;
             }
-            _ => return false,
         }
         vcx.notify();
         true
@@ -115,29 +115,31 @@ impl ViewCommands for Metro {
     fn command_state(&self, vcx: &ViewRead<'_>, cmd: ViewCmd) -> Option<bool> {
         Some(match cmd {
             // A station is unfolded.
-            PRUNE => !self.plan.unfolded().is_empty(),
+            ViewCmd::Shared(SharedCmd::Prune) => !self.plan.unfolded().is_empty(),
             // A station to unfold leaves out subfolders.
-            UNPRUNE => !self.stations.unfold_targets(&self.plan, vcx.core).is_empty(),
-            c if c.is(MATCH) => vcx.core.mode() == crate::MODE && self.search.has_matches(),
+            ViewCmd::Shared(SharedCmd::Unprune) => !self.stations.unfold_targets(&self.plan, vcx.core).is_empty(),
+            ViewCmd::Shared(SharedCmd::Match(_)) => vcx.core.mode() == crate::MODE && self.search.has_matches(),
             // Its toggle (a setting, flipped by the window) applies while it is shown.
-            VERTICAL => true,
-            _ => return None,
+            ViewCmd::Own(_) => MetroCmd::of(cmd).map(|MetroCmd::Vertical| true)?,
         })
     }
 }
 
-/// The FSN view's prune and unprune, and its next or previous match (made by `ViewCmd::toward`), which metro answers
-/// too.
-const PRUNE: ViewCmd = ViewCmd::new("fsn_prune");
-const UNPRUNE: ViewCmd = ViewCmd::new("fsn_unprune");
-const MATCH: ViewCmd = ViewCmd::new("fsn_match");
-/// The vertical map (a setting the window flips).
-const VERTICAL: ViewCmd = ViewCmd::new("metro_vertical");
-
 /// The metro map's own commands (it answers the FSN view's prune, unprune and match, which that view declares).
-pub(super) const COMMANDS: &[ViewCmdSpec] =
-    &[ViewCmdSpec::new(VERTICAL, "MetroVertical", filemar_i18n::tr_mark!("cmd.metro_vertical"))
-        .toggles(filemar_view::setting_toggle!(super::PREFS, orientation is Orientation::Vertical))];
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum MetroCmd {
+    /// The vertical map (a setting the window flips).
+    Vertical,
+}
+
+filemar_view::view_commands!(MetroCmd in crate::ID {
+    [Vertical] = 0, "MetroVertical", filemar_i18n::tr_mark!("cmd.metro_vertical");
+});
+
+/// The metro map's own commands in View menu order.
+pub(super) const COMMANDS: &[ViewCmdSpec] = &[MetroCmd::Vertical
+    .spec()
+    .toggles(filemar_view::setting_toggle!(super::PREFS, orientation is Orientation::Vertical))];
 
 impl ViewLife for Metro {
     fn on_change(&mut self, vcx: &mut ViewMut<'_>, change: &ListChange<'_>, _cx: &mut App) {

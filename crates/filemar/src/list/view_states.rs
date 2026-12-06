@@ -6,6 +6,7 @@ use filemar_core::settings::ViewId;
 use filemar_i18n::tr_mark;
 use filemar_view::registry::{ModeSpec, ViewRegistry, ViewSlots, ViewSpec, empty_of, make_of};
 use filemar_view::view_roles::ListView;
+use filemar_view::view_submenu::SubmenuPart;
 
 /// The state of the details, list, tiles and icon views: always there, as they are the usual views.
 #[derive(Default)]
@@ -44,7 +45,7 @@ const fn classic(mode: ClassicMode) -> ModeSpec {
         ClassicMode::MediumIcons => tr_mark!("cmd.medium_icons"),
         ClassicMode::LargeIcons => tr_mark!("cmd.large_icons"),
     };
-    ModeSpec { mode: mode.id(), label, submenu: None, part: 0 }
+    ModeSpec { mode: mode.id(), label, submenu: None, part: SubmenuPart::First }
 }
 
 pub(super) struct ViewStates {

@@ -157,7 +157,7 @@ Review item 6 is closed after D9e.
 | D11a **done** | `Key` everywhere a key is bound or shown, `FixedKey` | U4, A14, A26, TM5, PF8 |
 | D11b **done** | `CommandId` (core) and `Binding` in `Settings::shortcuts` | C25 (keymap), C26, A13 |
 | D11c **done** | the command table: `Scope`, `Submenu`, `MenuSlot`, typed arguments, one tooltip | A8 (indices), A9, A10, A11, A12, A15, A17, A27, TL1, WG5 |
-| D11d | view commands as enums, `ViewCmd { view, cmd }` | V1, A16, CA5, MT5 |
+| D11d **done** | view commands as enums, `ViewCmd::{Own, Shared}` made by `view_commands!`, `WindowCmd`, `SubmenuPart` | V1, A16, CA5, MT5 (commands) |
 | D12a | settings values typed at the boundary, `DatePattern` | C22, C23, C27, F22, I1, U3, A6 |
 | D12b | settings window: `SettingId`, `SettingsSection`, `Choice`, `ListEditor<T>` over today's records | A29, PF1, PF2, PF3, PF5, PF6, PF12 |
 | D12c | widgets: `DropdownSlot<K>`, `Selectable<K>`, `Bounded`, `Choice` groups | WG1, WG2, WG11, WG12 |
@@ -208,7 +208,7 @@ Review item 6 is closed after D9e.
 
 | Commit | What | Findings |
 |---|---|---|
-| D29 | the view framework; K2 (`ViewSlots::left`, `registry::empty_of` comment) | V5, V6, V7, V9 (rest), V10, V12 (rest), V13 (rest), V14 (rest) |
+| D29 | the view framework; K2 (`ViewSlots::left`, `registry::empty_of` comment) | V5, V6, V7, V9 (rest), V10, V12 (rest), V13 (rest), V14 (rest), MT5 (tip id) |
 | D30a | `SubfolderCounts`, `ItemFingerprint`, `FileAge` in `filemar-view` | FP13, TI12 (fingerprint), SC6 (fingerprint) |
 | D30b | the `explore` module | PL1 |
 | D31 | library | LB1, LB4, LB5 |
@@ -297,4 +297,4 @@ DL13: D2, D7e · TI11: D2, D35 · PL6: D2, D6, D37 · PL11: D2, D37 · SC7: D2, 
 WG6: D3, D28 · V9: D3, D29 · V13: D3, D29 · TI4: D3, D35 · PL7: D3, D37 · SC8: D3, D38 · FP11: D3, D36 · A9: D4, D11 ·
 TI13: D4, D35 · FP14: D4, D36 · SC9: D4, D38 · C13: D5, D13 · C17: D5, D7c · A41: D5, D8 · RN3: D5, D19 ·
 DL6: D5, D27 · PF5: D5, D12 · F57: D6, D17 · V12: D6, D7f, D29 · DL2: D7e, D9 · SB7: D7e, D8 · PV2: D7e, D9 ·
-V4: D7f, D8 · C18: D8, D9 · F68: D9, D14 · PL10: D9, D37 · C25: D10, D11 · TI12: D30, D35 · SC6: D30, D38
+V4: D7f, D8 · C18: D8, D9 · F68: D9, D14 · PL10: D9, D37 · C25: D10, D11 · MT5: D11, D29 · TI12: D30, D35 · SC6: D30, D38

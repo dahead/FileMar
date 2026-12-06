@@ -304,7 +304,7 @@ Two sub-steps at different places in the order:
 - Small fixes: K2 for `ModeId::intern` (at most 64 unknown ids interned, then `Details`).
 - Findings: C24, C25 (sidebar part), C32, V2, V8, L16.
 
-#### D11 Commands and keys
+#### D11 Commands and keys **done**
 
 - `CommandId` with a per-command stored key (decision 3) instead of `Debug` text; commands with typed arguments
   (`Step`, `Half`, `ZoomStep`, `TagSlot(1..=9)`, `TabSlot::{Nth, Last}`, `Option<PaletteColor>`); views own a command
