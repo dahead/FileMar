@@ -1,6 +1,8 @@
 //! A view's own command as the views name it: a stable id and a small argument (a direction, a date kind). The
 //! window's command table maps its commands onto these ids, so no view names the app's command type.
 
+use filemar_core::keys::KeyboardShortcut;
+use filemar_core::shortcuts::CommandId;
 use filemar_core::step::Step;
 use filemar_fs::transfer::TransferMode;
 
@@ -90,18 +92,18 @@ pub enum ContextSlot {
 }
 
 /// One of a view's commands as the View menu, the palette, the keymap and the context menus show it.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct ViewCmdSpec {
     pub cmd: ViewCmd,
-    /// The command's id in the keymap file (stable: the user's shortcuts are stored under it).
-    pub key: &'static str,
+    /// The command's id in the settings (stable: the user's shortcuts are stored under it).
+    pub key: CommandId,
     /// Its name, a message id.
     pub label: &'static str,
     /// The View menu's submenu it stands in (a message id), if any.
     pub submenu: Option<&'static str>,
-    pub shortcut: Option<filemar_ui_base::keys::KeyboardShortcut>,
+    pub shortcut: Option<KeyboardShortcut>,
     /// Second shortcuts that reach it while its own is the default and it can run (F3 for the next match).
-    pub aliases: &'static [filemar_ui_base::keys::KeyboardShortcut],
+    pub aliases: &'static [KeyboardShortcut],
     pub kind: CmdKind,
     /// It works on the list's items, so its key never reaches the list while another pane has the keyboard.
     pub on_items: bool,
@@ -110,11 +112,12 @@ pub struct ViewCmdSpec {
 }
 
 impl ViewCmdSpec {
-    /// An action of the view without shortcut, submenu or context menu place.
+    /// An action of the view without shortcut, submenu or context menu place; `key` is its id in the settings
+    /// ([`CommandId::new`]).
     pub const fn new(cmd: ViewCmd, key: &'static str, label: &'static str) -> Self {
         Self {
             cmd,
-            key,
+            key: CommandId::new(key),
             label,
             submenu: None,
             shortcut: None,
@@ -125,12 +128,12 @@ impl ViewCmdSpec {
         }
     }
 
-    pub const fn shortcut(mut self, shortcut: filemar_ui_base::keys::KeyboardShortcut) -> Self {
+    pub const fn shortcut(mut self, shortcut: KeyboardShortcut) -> Self {
         self.shortcut = Some(shortcut);
         self
     }
 
-    pub const fn aliases(mut self, aliases: &'static [filemar_ui_base::keys::KeyboardShortcut]) -> Self {
+    pub const fn aliases(mut self, aliases: &'static [KeyboardShortcut]) -> Self {
         self.aliases = aliases;
         self
     }

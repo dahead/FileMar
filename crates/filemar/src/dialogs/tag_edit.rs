@@ -4,10 +4,11 @@
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::folder_colors::Rgb;
+use filemar_core::keys::Key;
 use filemar_core::tags::{TagList, TagNameProblem};
 use filemar_fs::tags::{TagId, TagName, TagNameError};
 use filemar_i18n::t;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{

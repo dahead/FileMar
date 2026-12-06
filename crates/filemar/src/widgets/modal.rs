@@ -99,7 +99,7 @@ fn close_button(p: &Palette, on_close: impl Fn(&mut Window, &mut App) + 'static)
         .tooltip(super::Tooltip::text(format!(
             "{}  {}",
             filemar_i18n::t("common.close"),
-            filemar_ui_base::keys::Key::Escape.label()
+            filemar_core::keys::Key::Escape.label()
         )))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(move |_, window, cx| on_close(window, cx))

@@ -7,9 +7,10 @@ use super::frame::{Frame, Overlay};
 use super::tab_actions::CloseAnswer;
 use crate::tabs::group_name::dialog_card;
 use crate::widgets;
+use filemar_core::keys::Key;
 use filemar_i18n::t;
 use filemar_i18n::tf;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Rgba,

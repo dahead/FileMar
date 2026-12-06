@@ -6,8 +6,9 @@
 //! leave it. A control or text field that gets the focus by keyboard inside a scroll area is scrolled into view
 //! ([`reveal_listener`]).
 
+use filemar_core::keys::Key;
 use filemar_core::step::Step;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, BorderStyle, Bounds, Div, ElementId, FocusHandle, GlobalElementId, Hsla, InspectorElementId,

@@ -11,9 +11,10 @@ use crate::widgets::controls;
 use crate::widgets::dropdown::{choice_entries, dropdown};
 use crate::widgets::selectable;
 use crate::widgets::{Tooltip, button, modal, text_field};
+use filemar_core::keys::Key;
 use filemar_fs::usage::HashAlgorithm;
 use filemar_i18n::t;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{

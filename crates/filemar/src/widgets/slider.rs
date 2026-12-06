@@ -3,7 +3,8 @@
 //! [`SliderEvent::Changed`] while dragging and [`SliderEvent::Committed`] when the value is final (release, click,
 //! key), so expensive work (saving the settings) waits for the end.
 
-use filemar_ui_base::keys::Key;
+use filemar_core::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     App, Bounds, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,

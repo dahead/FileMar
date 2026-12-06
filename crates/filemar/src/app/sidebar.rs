@@ -17,11 +17,12 @@ use crate::network::NetworkMonitor;
 use crate::sidebar::{Entry, Row, RowTarget, Section, SideAction};
 use crate::widgets::Tooltip;
 use crate::widgets::cursor::Move;
+use filemar_core::keys::Key;
 use filemar_fs::listing::{Ext, FileType};
 use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::place_label::PlaceLabel as _;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{

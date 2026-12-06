@@ -4,8 +4,9 @@
 //! shell). Printable text arrives through the input handler (`ime`), so input methods and dead keys work.
 
 use super::view::PageDirection;
+use filemar_core::keys::Key;
 use filemar_term::{self as terminal, Modes, Mods, MouseButton};
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use gpui::Keystroke;
 
 /// Shortcuts that stay with the app while a terminal has the keyboard: Ctrl+Shift combinations (except copy, paste

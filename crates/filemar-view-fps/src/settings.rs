@@ -3,9 +3,9 @@
 
 use super::PREFS;
 use crate::model::{Action, CrosshairColor, CrosshairSize, FOVS, PixelSize};
+use filemar_core::keys::{BINDABLE, Key};
 use filemar_core::view_sections::ViewSections;
 use filemar_i18n::{t, tf, tr_mark};
-use filemar_ui_base::keys::{BINDABLE, Key};
 use filemar_view::settings_rows::{SettingsRows, SettingsSpec, choice_of};
 
 /// The view's rows on the settings pages.

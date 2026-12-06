@@ -3,10 +3,11 @@
 use crate::app_state::settings_store::SettingsStore;
 use crate::ops::{Operations, Task};
 use crate::widgets::selectable::Selectable;
+use filemar_core::keys::Key;
 use filemar_core::step::Step;
 use filemar_fs::transfer::JobId;
 use filemar_i18n::t;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     App, AppContext as _, BorrowAppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement as _,

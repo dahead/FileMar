@@ -5,8 +5,9 @@
 
 use super::FileList;
 use crate::list::view_states::ViewStates;
+use filemar_core::keys::Key;
 use filemar_fs::listing::{SelectMode, row_of};
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::metrics as m;
 use filemar_view::layout::Nav;
 use filemar_view::view_roles::KeyUse;

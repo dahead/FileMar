@@ -10,6 +10,7 @@
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::dropdown::{DropdownSlot, choice_entries, dropdown};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
+use filemar_core::keys::Key;
 use filemar_fs::path::{DriveLetter, Place};
 use filemar_fs::server::{AddressError, ConnectError, ConnectProblem, Connector, HostKeyFingerprint};
 use filemar_fs::server::{Scheme, ServerAddress, UserName};
@@ -17,7 +18,7 @@ use filemar_fs::transfer::IoFailure;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_platform::ConnectRequest;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{

@@ -6,10 +6,11 @@
 use crate::app_state::settings_store::SettingsStore;
 use crate::network::NetworkMonitor;
 use crate::widgets::{self, controls, modal};
+use filemar_core::keys::Key;
 use filemar_fs::path::{LocalPath, Server};
 use filemar_i18n::t;
 use filemar_platform::{LocationGroup, LocationKind};
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{
     App, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,

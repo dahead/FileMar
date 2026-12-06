@@ -13,9 +13,10 @@ use super::{
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{help_text, nav_item};
 use crate::widgets::{button, cursor, modal, scroll, text_field};
+use filemar_core::keys::Key;
 use filemar_core::settings::Settings;
 use filemar_i18n::t;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, Div, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render,

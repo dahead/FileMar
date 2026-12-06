@@ -20,7 +20,8 @@ use std::rc::Rc;
 /// key (German: ^ and °), while the commands keep their default shortcuts.
 pub(super) fn backtick_command(e: &KeyDownEvent, cx: &gpui::App) -> Option<crate::commands::Cmd> {
     use crate::commands::{Cmd, keymap};
-    use filemar_ui_base::keys::Key;
+    use filemar_core::keys::Key;
+    use filemar_ui_base::keys::Pressed;
     let m = e.keystroke.modifiers;
     if !m.control || m.alt || m.platform || !Key::of(&e.keystroke).is_some_and(Key::is_left_of_one) {
         return None;
@@ -49,7 +50,7 @@ pub(super) fn tab_area(
     let hide_tip = filemar_i18n::tf!(
         "terminal.hide_shells",
         crate::commands::keymap::shortcut(crate::commands::Cmd::ToggleShell, cx)
-            .map(filemar_ui_base::keys::KeyboardShortcut::label)
+            .map(filemar_core::keys::KeyboardShortcut::label)
             .unwrap_or_default()
     );
     let terms = tabs.strip().tabs()[index].terms();

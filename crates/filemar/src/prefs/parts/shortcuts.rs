@@ -4,8 +4,9 @@
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command, FixedKey, keymap};
 
+use filemar_core::keys::{Key, KeyboardShortcut};
 use filemar_core::zoom::ZoomStep;
-use filemar_ui_base::keys::{Key, KeyboardShortcut};
+use filemar_ui_base::keys::Pressed;
 use gpui::{App, Keystroke};
 
 /// A shortcut recorded for `cmd` that `other` has.
@@ -88,7 +89,7 @@ impl Editor {
             return true;
         }
         // Keys commands never use (and the platform key) keep the recorder waiting.
-        let Some(shortcut) = KeyboardShortcut::from_keystroke(ks) else { return false };
+        let Some(shortcut) = KeyboardShortcut::of(ks) else { return false };
         self.recording = None;
         let mods = shortcut.modifiers;
         if !mods.ctrl && !mods.alt && shortcut.key.types_text() {
@@ -121,15 +122,16 @@ impl Editor {
     }
 }
 
-/// Sets the shortcut of `cmd` (`None` = none); a value equal to the default removes the override. Saving applies
+/// Sets the shortcut of `cmd` (`None` = none); a value equal to the default removes the user's entry. Saving applies
 /// the keymap, so the next recording already checks against the change.
 pub(crate) fn assign(cx: &mut App, cmd: Cmd, shortcut: Option<KeyboardShortcut>) {
-    let id = keymap::id(cmd);
-    SettingsStore::update(cx, |s| {
-        if shortcut == Command::get(cmd).default_shortcut {
+    let Some(id) = cmd.command_id() else { return };
+    SettingsStore::update(cx, |s| match keymap::binding(cmd, shortcut) {
+        Some(binding) => {
+            s.shortcuts.insert(id, binding);
+        }
+        None => {
             s.shortcuts.remove(&id);
-        } else {
-            s.shortcuts.insert(id, shortcut.map(KeyboardShortcut::notation).unwrap_or_default());
         }
     });
 }

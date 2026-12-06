@@ -14,12 +14,12 @@ use crate::terminal::area::{AreaAction, MenuKind};
 use crate::terminal::tab::TabTerminals;
 use crate::terminal::{TermEvent, TermSession, input};
 use crate::widgets::menu::MenuEntry;
+use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::launch::ShellId;
 use filemar_core::settings::TerminalPlacement;
 use filemar_fs::path::{LocalPath, Place};
 use filemar_i18n::t;
 use filemar_platform::{LaunchRequest, RunAs};
-use filemar_ui_base::keys::{Key, KeyboardShortcut, Modifiers};
 use gpui::{App, Context, Entity, KeyDownEvent, Pixels, Point, Window};
 
 /// The terminal's own copy and paste keys (fixed, not commands), shown in its context menu in the UI language.

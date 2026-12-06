@@ -2,40 +2,38 @@
 //! the whole process, the [`Keymap`] GPUI global, set at the start before any window exists.
 
 use super::cmd::Cmd;
-use super::table::{COMMANDS, Command, index};
-use crate::tabs::Half;
-use filemar_core::folder_colors::PaletteColor;
-use filemar_core::step::Step;
-use filemar_core::zoom::ZoomStep;
-use filemar_fs::listing::SortDirection;
-use filemar_ui_base::keys::KeyboardShortcut;
+use super::table::{Command, CommandIx};
+use filemar_core::keys::KeyboardShortcut;
+use filemar_core::shortcuts::{Binding, Shortcuts};
 use gpui::{App, Global};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
-/// The shortcuts in effect both ways: per entry of [`COMMANDS`] (same order) and the commands per shortcut (in
-/// table order). Built from the defaults, rebuilt by [`apply`] when the user's shortcuts change.
+/// The shortcuts in effect both ways: per entry of the command table (in its order) and the commands per shortcut
+/// (in table order). Built from the defaults, rebuilt by [`apply`] when the user's shortcuts change.
 struct Table {
     by_command: Vec<Option<KeyboardShortcut>>,
-    by_shortcut: HashMap<KeyboardShortcut, Vec<u16>>,
-    /// The overrides this table was built from.
-    overrides: BTreeMap<String, String>,
+    by_shortcut: HashMap<KeyboardShortcut, Vec<CommandIx>>,
+    /// The user's shortcuts this table was built from.
+    overrides: Shortcuts,
 }
 
 impl Table {
-    fn build(overrides: &BTreeMap<String, String>) -> Self {
-        let by_command: Vec<Option<KeyboardShortcut>> = COMMANDS
-            .iter()
-            .map(|c| match overrides.get(&id(c.id)) {
-                Some(text) => KeyboardShortcut::parse(text),
-                None => c.default_shortcut,
+    fn build(overrides: &Shortcuts) -> Self {
+        let by_command: Vec<Option<KeyboardShortcut>> = CommandIx::all()
+            .map(|i| {
+                let command = i.command();
+                match command.id.command_id().and_then(|id| overrides.get(&id)) {
+                    Some(binding) => binding.shortcut(),
+                    None => command.default_shortcut,
+                }
             })
             .collect();
-        let mut by_shortcut: HashMap<KeyboardShortcut, Vec<u16>> = HashMap::new();
-        for (i, s) in by_command.iter().enumerate() {
-            if let Some(s) = s
-                && COMMANDS[i].ready
+        let mut by_shortcut: HashMap<KeyboardShortcut, Vec<CommandIx>> = HashMap::new();
+        for i in CommandIx::all() {
+            if let Some(s) = by_command[i.get()]
+                && i.command().ready
             {
-                by_shortcut.entry(*s).or_default().push(i as u16);
+                by_shortcut.entry(s).or_default().push(i);
             }
         }
         Table { by_command, by_shortcut, overrides: overrides.clone() }
@@ -48,8 +46,8 @@ pub(crate) struct Keymap(Table);
 impl Global for Keymap {}
 
 impl Keymap {
-    /// The keymap of the defaults with `overrides` applied.
-    pub(crate) fn new(overrides: &BTreeMap<String, String>) -> Self {
+    /// The keymap of the defaults with the user's `overrides` applied.
+    pub(crate) fn new(overrides: &Shortcuts) -> Self {
         Keymap(Table::build(overrides))
     }
 }
@@ -58,62 +56,22 @@ fn table(cx: &App) -> &Table {
     &cx.global::<Keymap>().0
 }
 
-/// Stable id of a command for the settings file, e.g. `NewTab`, `View(Details)`, `SwitchTab(3)`; a view's command
-/// is stored under the key its spec gives (`FsnPrune`, `PlatDrop(true)`).
-pub(crate) fn id(cmd: Cmd) -> String {
-    match cmd {
-        Cmd::ForView(vc) => match crate::app::views::registry().command(vc) {
-            Some(spec) => spec.key.to_owned(),
-            None => format!("{cmd:?}"),
-        },
-        _ => stored_argument_id(cmd).unwrap_or_else(|| format!("{cmd:?}")),
-    }
-}
-
-/// The id of a command whose argument the settings file keeps in another form: a bool (`Zoom(true)` for zooming
-/// in), a palette position (`FolderColor(0)` for red, `FolderColor(255)` for no color) or a mode's stored name
-/// (`View(Details)`).
-fn stored_argument_id(cmd: Cmd) -> Option<String> {
-    let (name, argument) = match cmd {
-        Cmd::GoToDifference(step) => ("GoToDifference", (step == Step::Next).to_string()),
-        Cmd::CopyDifferences(to) => ("CopyDifferences", (to == Half::Right).to_string()),
-        Cmd::Zoom(zoom) => ("Zoom", (zoom == ZoomStep::In).to_string()),
-        Cmd::SortDirection(direction) => ("SortDescending", (direction == SortDirection::Descending).to_string()),
-        Cmd::FolderColor(color) => ("FolderColor", stored_color_position(color).to_string()),
-        Cmd::View(mode) => ("View", mode.as_str().to_owned()),
-        _ => return None,
-    };
-    Some(format!("{name}({argument})"))
-}
-
-/// The palette position a folder color command is stored with.
-fn stored_color_position(color: Option<PaletteColor>) -> u8 {
-    match color {
-        Some(PaletteColor::Red) => 0,
-        Some(PaletteColor::Orange) => 1,
-        Some(PaletteColor::Yellow) => 2,
-        Some(PaletteColor::Green) => 3,
-        Some(PaletteColor::Teal) => 4,
-        Some(PaletteColor::Blue) => 5,
-        Some(PaletteColor::Purple) => 6,
-        Some(PaletteColor::Pink) => 7,
-        Some(PaletteColor::Gray) => 8,
-        None => u8::MAX,
-    }
-}
-
-/// Builds the keymap from the defaults and `overrides` (command id -> shortcut text, "" = none); nothing to do
-/// when they did not change.
-pub(crate) fn apply(overrides: &BTreeMap<String, String>, cx: &mut App) {
+/// Builds the keymap from the defaults and the user's `overrides`; nothing to do when they did not change.
+pub(crate) fn apply(overrides: &Shortcuts, cx: &mut App) {
     if table(cx).overrides == *overrides {
         return;
     }
     cx.set_global(Keymap::new(overrides));
 }
 
+/// The binding that gives `cmd` `shortcut`, `None` when that is its default (the settings keep no entry then).
+pub(crate) fn binding(cmd: Cmd, shortcut: Option<KeyboardShortcut>) -> Option<Binding> {
+    (shortcut != Command::get(cmd).default_shortcut).then(|| Binding::of(shortcut))
+}
+
 /// The shortcut of `cmd` in effect.
 pub(crate) fn shortcut(cmd: Cmd, cx: &App) -> Option<KeyboardShortcut> {
-    index(cmd).and_then(|i| table(cx).by_command[i])
+    CommandIx::of(cmd).and_then(|i| table(cx).by_command[i.get()])
 }
 
 /// Whether `cmd` keeps its default shortcut (its second shortcuts apply only then).
@@ -129,7 +87,7 @@ fn with_using<R>(
 ) -> R {
     let table = table(cx);
     let found = table.by_shortcut.get(&shortcut).map_or(&[][..], Vec::as_slice);
-    f(&mut found.iter().map(|&i| &COMMANDS[i as usize]).filter(|c| c.shown()))
+    f(&mut found.iter().map(|i| i.command()).filter(|c| c.shown()))
 }
 
 /// The ready command `shortcut` runs (the first in table order, should two share it).

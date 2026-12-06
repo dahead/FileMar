@@ -18,8 +18,9 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::command_menu as fold;
 use crate::commands::{COMMANDS, Cmd, Command, Menu};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
+use filemar_core::keys::Key;
 use filemar_core::step::Step;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, Modifiers, MouseButton,

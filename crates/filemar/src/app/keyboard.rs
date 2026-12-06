@@ -8,8 +8,9 @@ use super::part::{MenuRequest, WindowRequest};
 use super::terminal_actions::Shells;
 use crate::commands::keymap;
 use crate::commands::{Cmd, FixedKey};
+use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::zoom::ZoomStep;
-use filemar_ui_base::keys::{Key, KeyboardShortcut, Modifiers};
+use filemar_ui_base::keys::Pressed;
 use gpui::{App, Context, KeyDownEvent, Window};
 
 impl Root {
@@ -37,7 +38,7 @@ impl Root {
             return;
         }
         self.with_part(menus::at, window, cx, |m, _| m.bar_mut().alt_used());
-        let Some(shortcut) = KeyboardShortcut::from_keystroke(&e.keystroke) else { return };
+        let Some(shortcut) = KeyboardShortcut::of(&e.keystroke) else { return };
         if shortcut == KeyboardShortcut::new(Modifiers::NONE, Key::Escape)
             && !typing(window)
             && self.with_part(menus::at, window, cx, |m, _| m.bar_mut().hide())
@@ -94,7 +95,7 @@ impl Root {
 /// The item command `e` runs on the navigation pane's row (`Some(None)`: the key is taken and does nothing; `None`:
 /// not an item command's key); `renaming`: a row is being renamed.
 pub(super) fn item_command_key(renaming: bool, e: &KeyDownEvent, cx: &App) -> Option<Option<Cmd>> {
-    let shortcut = KeyboardShortcut::from_keystroke(&e.keystroke)?;
+    let shortcut = KeyboardShortcut::of(&e.keystroke)?;
     // Text keys go on to the field's input handler (stopping them here would swallow the character).
     if renaming && field_key(shortcut, e.prefer_character_input) {
         return None;

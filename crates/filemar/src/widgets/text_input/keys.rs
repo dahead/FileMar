@@ -7,8 +7,9 @@ use super::event::InputEvent;
 use super::history::Edit;
 use super::lines::line_at;
 use super::options::FieldOptions;
+use filemar_core::keys::Key;
 use filemar_core::undo::HistoryStep;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use gpui::{KeyDownEvent, Modifiers};
 
 pub(super) enum KeyAction {

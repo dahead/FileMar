@@ -4,6 +4,7 @@
 //! What a command *does* lives in the app (`app::commands`); this module only describes it.
 
 mod cmd;
+mod command_id;
 mod fixed_key;
 pub(crate) mod keymap;
 mod owner;
@@ -15,7 +16,7 @@ pub(crate) use fixed_key::FixedKey;
 pub(crate) use owner::{Owner, owner};
 pub(crate) use table::{ALIASES, COMMANDS, Command, Kind, set_platform};
 
-use filemar_ui_base::keys::KeyboardShortcut;
+use filemar_core::keys::KeyboardShortcut;
 
 /// `text` and the shortcut that runs `cmd` now, from the keymap (a tooltip: "Open  Enter"); `text` alone when the
 /// command has no shortcut.

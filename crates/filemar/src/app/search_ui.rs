@@ -11,7 +11,7 @@ use crate::commands::Cmd;
 use crate::find::FindUi;
 use crate::list::Scope;
 use crate::widgets::InputEvent;
-use filemar_ui_base::keys::Key;
+use filemar_core::keys::Key;
 use gpui::{App, Context, Window};
 use std::ops::{Deref, DerefMut};
 

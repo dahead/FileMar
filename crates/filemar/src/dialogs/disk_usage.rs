@@ -7,13 +7,14 @@ use super::treemap::{self, MapLayout};
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{self, link};
 use crate::widgets::{button, modal, primary_button};
+use filemar_core::keys::Key;
 use filemar_fs::control::Control;
 use filemar_fs::path::LocalPath;
 use filemar_fs::usage::{self, NodeKind, ScanProgress, UsageTree};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::format;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     App, Context, Div, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,

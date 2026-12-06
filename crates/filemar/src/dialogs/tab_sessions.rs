@@ -9,10 +9,11 @@ use crate::widgets::controls::{self, link, small_button};
 use crate::widgets::dropdown::{DropdownSlot, menu_button};
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, modal, primary_button, text_field};
+use filemar_core::keys::Key;
 use filemar_core::session::{SavedTabSession, TabSessionId};
 use filemar_i18n::t;
 use filemar_i18n::tf;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{

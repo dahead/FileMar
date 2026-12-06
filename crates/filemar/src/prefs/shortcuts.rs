@@ -9,10 +9,11 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{COMMANDS, Cmd, Command, FixedKey, Menu, keymap};
 use crate::widgets::controls::{label_column, small_button};
 use crate::widgets::{Tooltip, button};
+use filemar_core::keys::{Key, KeyboardShortcut};
 use filemar_core::settings::Settings;
+use filemar_core::shortcuts::CommandId;
 use filemar_i18n::t;
 use filemar_i18n::tf;
-use filemar_ui_base::keys::{Key, KeyboardShortcut};
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -71,10 +72,11 @@ fn row(
     if !r.visible(&[&label, command.label, current_label.as_deref().unwrap_or("")]) {
         return;
     }
-    let editor = &d.parts().shortcuts;
     let cmd = command.id;
+    // The settings key names the row's controls; every command of the table has one.
+    let Some(key) = cmd.command_id() else { return };
+    let editor = &d.parts().shortcuts;
     let recording = editor.records(cmd);
-    let key = keymap::id(cmd);
     let mut line = div()
         .flex()
         .items_center()
@@ -135,7 +137,7 @@ fn row(
 }
 
 /// The shortcut as a key cap (a Tab stop: Enter or Space starts recording); while recording it asks for the keys.
-fn keycap(key: &str, label: Option<&str>, recording: bool, p: &Palette) -> crate::widgets::Control {
+fn keycap(key: &CommandId, label: Option<&str>, recording: bool, p: &Palette) -> crate::widgets::Control {
     let (text, color) = match (recording, label) {
         (true, _) => (t("prefs.press_keys").to_owned(), p.accent),
         (false, Some(l)) => (l.to_owned(), p.text),

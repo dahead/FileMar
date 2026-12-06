@@ -3,8 +3,9 @@
 
 use super::entry::{MenuEntry, shallow_copy};
 use crate::widgets::cursor::{Move, Rows, page_rows};
+use filemar_core::keys::Key;
 use filemar_core::step::Step;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, Pixels, ScrollHandle,

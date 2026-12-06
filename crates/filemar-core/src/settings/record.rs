@@ -3,10 +3,10 @@
 
 use super::groups::*;
 use super::store::{ImportError, LeftOut, NamelessList};
+use crate::shortcuts::Shortcuts;
 use crate::view_sections::ViewSections;
 use filemar_fs::path::PathCase;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 use std::path::Path;
 
 /// Every preference, grouped by the area of the app that reads it. The groups are flattened: the settings file is
@@ -35,9 +35,8 @@ pub struct Settings {
     /// The views' own preferences, one section per view id that only that view reads (`view_sections`).
     #[serde(skip_serializing_if = "ViewSections::is_empty")]
     pub views: ViewSections,
-    /// Changed shortcuts: command id -> shortcut in GPUI's keystroke notation ("ctrl-shift-t"; "" = none). Others keep
-    /// their default.
-    pub shortcuts: BTreeMap<String, String>,
+    /// Changed shortcuts by command; the others keep their default.
+    pub shortcuts: Shortcuts,
 }
 
 impl Settings {

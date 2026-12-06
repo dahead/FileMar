@@ -2,8 +2,8 @@
 //! would never run. One answer for the window's key handling and for the shortcut settings, which refuse them and
 //! list them as fixed keys.
 
+use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_i18n::t;
-use filemar_ui_base::keys::{Key, KeyboardShortcut, Modifiers};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FixedKey {

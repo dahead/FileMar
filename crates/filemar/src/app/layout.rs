@@ -19,7 +19,8 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::network::NetworkMonitor;
 use crate::tabs::Tabs;
-use filemar_ui_base::keys::Key;
+use filemar_core::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::notice::Notice;
 use filemar_ui_base::theme::{self, metrics as m};
 use gpui::{

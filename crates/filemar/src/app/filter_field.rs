@@ -12,8 +12,8 @@ use crate::commands::Cmd;
 use crate::list::Scope;
 use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::Tooltip;
+use filemar_core::keys::Key;
 use filemar_i18n::t;
-use filemar_ui_base::keys::Key;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, Context, Entity, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,

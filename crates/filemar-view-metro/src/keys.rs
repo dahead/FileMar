@@ -8,10 +8,11 @@
 
 use super::plan::Plan;
 use super::{Metro, top_name};
+use filemar_core::keys::Key;
 use filemar_fs::listing::SelectGesture;
 use filemar_fs::tree::NONE;
 use filemar_ui_base::axis::Orientation;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_view::view_cx::ViewMut;
 use gpui::{Keystroke, Modifiers};
 

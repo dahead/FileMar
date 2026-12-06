@@ -9,10 +9,11 @@ use super::part::{WinCx, WindowRequest};
 use crate::nav::typed;
 use crate::ops::{self, JobSpec};
 use crate::widgets::{InputEvent, TextInput, button, primary_button, text_field};
+use filemar_core::keys::Key;
 use filemar_fs::path::Place;
 use filemar_fs::transfer::{ConflictPolicy, TransferMode};
 use filemar_i18n::t;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::notice::Notice;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{

@@ -7,9 +7,10 @@
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::{button, modal, primary_button};
 use crate::widgets::{controls, focus};
+use filemar_core::keys::Key;
 use filemar_i18n::t;
 use filemar_i18n::tf;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{
     App, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,

@@ -8,10 +8,11 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls;
 use crate::widgets::cursor::{Move, Rows, page_rows};
 use crate::widgets::{button, modal, primary_button};
+use filemar_core::keys::Key;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_platform::{AppInfo, AppsFor};
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::{metrics as m, mix};
 use gpui::{
     App, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,

@@ -31,10 +31,10 @@ impl Navigator {
         let Some(edit) = self.bar.edit_mut() else { return };
         match e {
             InputEvent::Changed => self.update_completion(wcx),
-            InputEvent::Key(filemar_ui_base::keys::Key::ArrowDown | filemar_ui_base::keys::Key::ArrowUp) => {
-                edit.completion.step(matches!(e, InputEvent::Key(filemar_ui_base::keys::Key::ArrowDown)))
+            InputEvent::Key(filemar_core::keys::Key::ArrowDown | filemar_core::keys::Key::ArrowUp) => {
+                edit.completion.step(matches!(e, InputEvent::Key(filemar_core::keys::Key::ArrowDown)))
             }
-            InputEvent::Key(filemar_ui_base::keys::Key::Tab) => {
+            InputEvent::Key(filemar_core::keys::Key::Tab) => {
                 // Takes the chosen folder and goes on with its subfolders; without a suggestion Tab moves on to
                 // the next pane.
                 if let Some(chosen) = edit.completion.chosen() {

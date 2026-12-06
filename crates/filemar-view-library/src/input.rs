@@ -10,8 +10,9 @@
 use super::Library;
 use super::{Hit, Spot};
 use crate::theme as ts;
+use filemar_core::keys::Key;
 use filemar_ui_base::geom::V2;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut, ViewRead};
 use filemar_view::view_mouse::{PressTo, RowsMove, ViewMouse};

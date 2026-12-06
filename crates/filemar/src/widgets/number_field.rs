@@ -57,8 +57,8 @@ impl NumberField {
                 }
                 cx.notify();
             }
-            InputEvent::Key(filemar_ui_base::keys::Key::ArrowUp) => this.step(1, cx),
-            InputEvent::Key(filemar_ui_base::keys::Key::ArrowDown) => this.step(-1, cx),
+            InputEvent::Key(filemar_core::keys::Key::ArrowUp) => this.step(1, cx),
+            InputEvent::Key(filemar_core::keys::Key::ArrowDown) => this.step(-1, cx),
             InputEvent::Submit => cx.emit(NumberEvent::Submit),
             InputEvent::Cancel => cx.emit(NumberEvent::Cancel),
             InputEvent::Blur => {

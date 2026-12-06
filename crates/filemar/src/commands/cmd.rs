@@ -2,12 +2,12 @@
 
 use crate::tabs::Half;
 use filemar_core::folder_colors::{PaletteColor, Rgb};
+use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::settings::ModeId;
 use filemar_core::step::Step;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::{FolderPlacement, SortDirection, SortKey};
 use filemar_i18n::tr_mark;
-use filemar_ui_base::keys::{Key, KeyboardShortcut, Modifiers};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Cmd {

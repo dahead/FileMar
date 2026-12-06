@@ -6,9 +6,10 @@ use super::dialog::{BatchRename, RenameOutcome};
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{self, chip_group, label_column};
 use crate::widgets::{Tooltip, button, checkbox, modal, primary_button, text_field};
+use filemar_core::keys::Key;
 use filemar_fs::rename::{CaseChange, Scope};
 use filemar_i18n::t;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{

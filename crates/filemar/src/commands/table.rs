@@ -7,6 +7,7 @@ use super::cmd::{Cmd, Menu, alt, ctrl, ctrl_alt, ctrl_shift, key, shift};
 use super::owner::Owner;
 use crate::tabs::Half;
 use filemar_core::folder_colors::PaletteColor;
+use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::settings::Settings;
 use filemar_core::step::Step;
 use filemar_core::zoom::ZoomStep;
@@ -15,7 +16,6 @@ use filemar_fs::compare::Keep;
 use filemar_fs::listing::GroupBy;
 use filemar_fs::listing::{FolderPlacement, SortDirection, SortKey};
 use filemar_i18n::tr_mark;
-use filemar_ui_base::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_view::view_cmd::{CmdKind, ViewCmdSpec};
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -121,12 +121,32 @@ use Menu::*;
 use PaletteColor::{Blue, Gray, Green, Orange, Pink, Purple, Red, Teal, Yellow};
 
 /// Position of every command in [`COMMANDS`].
-static INDEX: LazyLock<HashMap<Cmd, u16>> =
-    LazyLock::new(|| COMMANDS.iter().enumerate().map(|(i, c)| (c.id, i as u16)).collect());
+static INDEX: LazyLock<HashMap<Cmd, CommandIx>> =
+    LazyLock::new(|| CommandIx::all().map(|i| (i.command().id, i)).collect());
 
-/// The position of `cmd` in [`COMMANDS`].
-pub(super) fn index(cmd: Cmd) -> Option<usize> {
-    INDEX.get(&cmd).map(|&i| i as usize)
+/// A position in [`COMMANDS`].
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct CommandIx(u16);
+
+impl CommandIx {
+    /// The position of `cmd`.
+    pub(super) fn of(cmd: Cmd) -> Option<CommandIx> {
+        INDEX.get(&cmd).copied()
+    }
+
+    /// Every position, in table order.
+    pub(super) fn all() -> impl Iterator<Item = CommandIx> {
+        (0..COMMANDS.len()).map(|i| CommandIx(i as u16))
+    }
+
+    pub(super) fn command(self) -> &'static Command {
+        &COMMANDS[self.0 as usize]
+    }
+
+    /// The position as an index of a list in table order.
+    pub(super) fn get(self) -> usize {
+        self.0 as usize
+    }
 }
 
 /// Commands this platform (or this process) cannot run, set once at start.
@@ -192,8 +212,8 @@ impl Command {
     /// `every_parametrized_command_is_in_the_table` walks them) gets a hidden placeholder instead of a panic: no
     /// label, no shortcut, never shown.
     pub(crate) fn get(id: Cmd) -> &'static Command {
-        match index(id) {
-            Some(i) => &COMMANDS[i],
+        match CommandIx::of(id) {
+            Some(i) => i.command(),
             None => {
                 debug_assert!(false, "{id:?} is not in the command table");
                 &MISSING

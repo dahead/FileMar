@@ -9,9 +9,10 @@
 use super::NONE;
 use super::Space;
 use crate::theme as ts;
+use filemar_core::keys::Key;
 use filemar_fs::usage::NodeKind;
 use filemar_ui_base::geom::V2;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut};
 use filemar_view::view_mouse::{RowsMove, ViewMouse};

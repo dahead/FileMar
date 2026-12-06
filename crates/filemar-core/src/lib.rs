@@ -1,6 +1,6 @@
-//! filemar's application model: settings, session, navigation (favorites, history, recent folders), tags, undo,
-//! jobs, launching, cloud folders and update, over the file system domain of `filemar-fs`. No UI and no
-//! platform-specific code.
+//! filemar's application model: settings (keys and shortcuts among them), session, navigation (favorites, history,
+//! recent folders), tags, undo, jobs, launching, cloud folders and update, over the file system domain of
+//! `filemar-fs`. No UI and no platform-specific code.
 
 pub mod address;
 pub mod cloud;
@@ -11,6 +11,7 @@ pub mod folder_apps;
 pub mod folder_colors;
 pub mod folder_view;
 pub mod job;
+pub mod keys;
 mod kinds;
 pub mod launch;
 pub mod machine;
@@ -18,6 +19,7 @@ pub mod navigation;
 pub mod session;
 pub mod settings;
 pub mod shelf;
+pub mod shortcuts;
 pub mod step;
 pub mod store;
 pub mod tags;

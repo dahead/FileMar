@@ -1,6 +1,6 @@
 //! What a field tells its owner.
 
-use filemar_ui_base::keys::Key;
+use filemar_core::keys::Key;
 
 #[derive(Clone, Debug)]
 pub(crate) enum InputEvent {

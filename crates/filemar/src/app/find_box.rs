@@ -14,8 +14,8 @@ use crate::find;
 use crate::list::Scope;
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{Tooltip, pen};
+use filemar_core::keys::Key;
 use filemar_i18n::t;
-use filemar_ui_base::keys::Key;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, ClickEvent, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,

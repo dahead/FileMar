@@ -8,8 +8,9 @@ use super::preview;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::preview::{PreviewPane, QuickLook, QuickLookEvent};
+use filemar_core::keys::Key;
 use filemar_fs::path::Item;
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use gpui::{AnyElement, App, AppContext as _, Context, Entity, IntoElement, KeyDownEvent, Subscription, Window};
 
 pub(super) struct PreviewPart {

@@ -5,11 +5,12 @@
 use crate::core::{IndexStamp, ListCore};
 use crate::view_cx::ViewRead;
 use crate::view_host::ViewHost;
+use filemar_core::keys::Key;
 use filemar_core::navigation::FavoriteTarget;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
 use filemar_ui_base::geom::{Rect, v2};
-use filemar_ui_base::keys::Key;
+use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::place_label::PlaceLabel;
 use filemar_ui_base::text::{Align, Painter, Size};
 use filemar_ui_base::theme::mix;
