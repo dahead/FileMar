@@ -33,8 +33,8 @@ mod dir_reader;
 mod stack;
 
 pub use datetime::{
-    DateFormat, DateSettings, DateStyle, PATTERN_EXAMPLE as DATE_PATTERN_EXAMPLE, day_start, local_day_start,
-    pattern_valid as date_pattern_valid,
+    DateFormat, DatePattern, DateSettings, DateStyle, DateStyleKind, PATTERN_EXAMPLE as DATE_PATTERN_EXAMPLE,
+    day_start, local_day_start,
 };
 pub use dir_reader::{DirReader, Volumes, meta_from_std, stat_std, subfolders_of};
 pub use stack::{Stack, key as stack_key, stacks};

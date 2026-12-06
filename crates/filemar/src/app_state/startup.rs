@@ -13,6 +13,7 @@ use crate::commands::keymap;
 use crate::network::NetworkMonitor;
 use crate::tag_index::TagIndexService;
 use crate::update::Updater;
+use filemar_core::machine::FontFamily;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
 use filemar_ui_base::worker::Repaint;
@@ -30,7 +31,7 @@ pub(crate) struct Start {
     /// Wakes the UI thread from the services' threads.
     pub(crate) repaint: Repaint,
     /// The UI font's family (`None`: GPUI's default).
-    pub(crate) font: Option<String>,
+    pub(crate) font: Option<FontFamily>,
     /// Leftovers of an update this process may remove.
     pub(crate) leftovers: Option<filemar_core::update::Leftovers>,
 }
@@ -63,7 +64,7 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     SettingsStore::follow(cx, |s, cx| Updater::get(cx).configure(s));
     filemar_ui_base::theme::read_settings_with(SettingsStore::try_read, cx);
     filemar_ui_base::theme::load_system_accent(cx);
-    filemar_ui_base::theme::set_ui_font(font.clone());
+    filemar_ui_base::theme::set_ui_font(font.as_ref());
     crate::window_list::init(font, cx);
     crate::window_list::set_process(&crate::runner::link::ThisProcess, cx);
     crate::ops::install(cx);

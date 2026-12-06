@@ -20,7 +20,8 @@ pub(crate) struct Config {
     pub(crate) enabled: bool,
     /// The user's update sources.
     pub(crate) sources: Vec<filemar_core::update::UpdateSource>,
-    pub(crate) skipped: String,
+    /// The version automatic checks do not offer.
+    pub(crate) skipped: Option<filemar_core::update::Version>,
     /// "Check now" was asked for.
     pub(crate) manual: bool,
 }

@@ -52,15 +52,12 @@ impl FileList {
             HeaderUse::Taken => {}
             HeaderUse::Repaint => cx.notify(),
             HeaderUse::ResetWidth(c) => {
-                self.edit_classic_look(views, cx, |l| _ = l.widths.remove(c.id()));
+                self.edit_classic_look(views, cx, |l| l.widths.remove(c));
                 cx.notify();
             }
             HeaderUse::SaveWidths(changed) => self.edit_classic_look(views, cx, |l| {
                 for (c, w) in changed {
-                    match l.widths.get_mut(c.id()) {
-                        Some(saved) => *saved = w,
-                        None => _ = l.widths.insert(c.id().to_owned(), w),
-                    }
+                    l.widths.set(c, w);
                 }
             }),
             HeaderUse::Sort(key) => self.sort_by_user(views, self.core.shown().sort().clicked(key), cx),

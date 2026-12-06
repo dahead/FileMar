@@ -1,6 +1,6 @@
 //! UI font: Segoe UI Variable (Windows 11), Segoe UI on older systems.
 
-use filemar_core::machine::FontFace;
+use filemar_core::machine::{FontFace, FontFamily};
 use std::path::PathBuf;
 
 pub(super) fn ui_font() -> Option<FontFace> {
@@ -12,7 +12,7 @@ pub(super) fn ui_font() -> Option<FontFace> {
         .map(|(path, family)| FontFace {
             path: filemar_fs::path::LocalPath::from_system(path),
             index: 0,
-            family: (*family).to_owned(),
+            family: FontFamily::new(family),
         })
 }
 

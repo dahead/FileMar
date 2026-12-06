@@ -15,6 +15,7 @@ use crate::tabs::TabId;
 use crate::tabs::group_name::GroupNameDialog;
 use crate::widgets::Tooltip;
 use crate::window_list;
+use filemar_core::machine::FontFamily;
 use filemar_core::session::GroupId;
 use filemar_core::session::{WindowGeometry, WindowSession};
 use filemar_core::step::Step;
@@ -63,7 +64,7 @@ pub(super) struct Frame {
 }
 
 impl Frame {
-    pub(super) fn new(session: &WindowSession, font: Option<String>, cx: &mut Context<Root>) -> Self {
+    pub(super) fn new(session: &WindowSession, font: Option<FontFamily>, cx: &mut Context<Root>) -> Self {
         Frame {
             geometry: session.geometry,
             tab_only: false,
@@ -74,7 +75,7 @@ impl Frame {
             shown_name: None,
             hover_target: None,
             border_sent: None,
-            font: font.map(SharedString::from),
+            font: font.map(|f| SharedString::from(f.as_str().to_owned())),
         }
     }
 

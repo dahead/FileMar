@@ -1,7 +1,7 @@
 //! UI font lookup through fontconfig's `fc-match` (respects the user's font configuration; ~10 ms, the result is
 //! cached in the machine cache by the app).
 
-use filemar_core::machine::FontFace;
+use filemar_core::machine::{FontFace, FontFamily};
 use filemar_fs::path::LocalPath;
 use std::process::Command;
 
@@ -12,7 +12,7 @@ pub(super) fn ui_font() -> Option<FontFace> {
         .or_else(|| match_font("sans-serif"))
         .map(|(mut face, family)| {
             // fontconfig lists every name of the family ("Iosevka,Iosevka Extended"); the first one is canonical.
-            face.family = family.split(',').next().unwrap_or_default().to_owned();
+            face.family = FontFamily::new(family.split(',').next().unwrap_or_default());
             face
         })
 }
@@ -28,7 +28,7 @@ fn match_font(pattern: &str) -> Option<(FontFace, String)> {
     let path = parts.next().filter(|p| !p.is_empty())?;
     let index = parts.next()?.parse().ok()?;
     let family = parts.next().unwrap_or_default().to_owned();
-    Some((FontFace { path: LocalPath::from_system(path), index, family: String::new() }, family))
+    Some((FontFace { path: LocalPath::from_system(path), index, family: None }, family))
 }
 
 /// The message language from the environment (`LC_ALL`, `LC_MESSAGES`, `LANGUAGE`, `LANG`), e.g. "de_DE.UTF-8".

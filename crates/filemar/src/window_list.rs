@@ -7,6 +7,7 @@
 use crate::tabs::TabId;
 use crate::window_ref::WindowRef;
 use filemar_core::folder_colors::Rgb;
+use filemar_core::machine::FontFamily;
 use filemar_core::session::{GroupId, TabGroup, TabState, WindowId, WindowSession};
 use filemar_core::step::Step;
 use filemar_fs::ids::Pid;
@@ -143,7 +144,7 @@ pub(crate) struct Windows {
     /// Session ids, most recently focused last (the session keeps this order; the last one gets new folders).
     pub(crate) focus_order: Vec<WindowId>,
     /// UI font family of new windows.
-    pub(crate) font: Option<String>,
+    pub(crate) font: Option<FontFamily>,
     /// A session save is scheduled.
     save_pending: bool,
     /// Window positions are known: not on Wayland, which tells no client where its windows are. A window at the
@@ -265,7 +266,7 @@ pub(crate) fn process(cx: &App) -> &'static dyn Process {
 }
 
 /// Creates the registry (once, before the first window).
-pub(crate) fn init(font: Option<String>, cx: &mut App) {
+pub(crate) fn init(font: Option<FontFamily>, cx: &mut App) {
     let positions_known = cx.compositor_name() != "Wayland";
     cx.set_global(Windows { font, positions_known, ..Default::default() });
 }

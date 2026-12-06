@@ -4,9 +4,8 @@
 //! border moves width between its two neighbors.
 
 use super::header::Header;
-use filemar_core::settings::Column;
+use filemar_core::settings::{Column, ColumnWidths};
 use filemar_ui_base::theme::metrics as m;
-use std::collections::BTreeMap;
 
 /// What decides which columns are shown besides the folder's look.
 pub struct Shown {
@@ -26,14 +25,14 @@ pub struct Shown {
 /// Lays out the visible columns into `avail` points (the status column only in cloud folders; search
 /// results get "Folder" and, for a full-text search, "Match" right after the name; the trash
 /// gets the original location; comparing the two lists the compare mark). While a border is dragged the list shows the dragged widths.
-pub fn arrange(h: &mut Header, columns: &[Column], widths: &BTreeMap<String, f32>, shown: Shown, avail: f32) {
+pub fn arrange(h: &mut Header, columns: &[Column], widths: &ColumnWidths, shown: Shown, avail: f32) {
     let Shown { cloud, search, full_text, trash, tagged, compare, checksums } = shown;
     h.cols.clear();
     h.trash = trash;
     h.avail = avail;
     let push = |c: Column, h: &mut Header| {
         let live = h.live.iter().find(|e| e.0 == c).map(|e| e.1);
-        let saved = || widths.get(c.id()).copied();
+        let saved = || widths.get(c);
         let w = live.or_else(saved).unwrap_or_else(|| h.auto.width(c).unwrap_or_else(|| default_width(c)));
         h.cols.push((c, 0.0, w));
     };

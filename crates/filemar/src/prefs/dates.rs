@@ -1,6 +1,6 @@
 //! "Dates and times" on the files page: the format (presets, relative, own pattern), seconds on or off, and an
-//! example of the result. The pattern field checks its input while typing; an invalid pattern is kept but shows
-//! ISO until it is fixed.
+//! example of the result. The pattern field checks its input while typing; only a valid pattern reaches the
+//! settings, so the dates keep the last valid one until the input is fixed.
 
 use super::dialog::{SettingsDialog, SettingsEvent};
 use super::parts::fields::Field;
@@ -8,7 +8,7 @@ use super::rows::Rows;
 use crate::widgets::controls::help_text;
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::settings::Settings;
-use filemar_fs::listing::{self, DATE_PATTERN_EXAMPLE, DateFormat, DateStyle};
+use filemar_fs::listing::{DATE_PATTERN_EXAMPLE, DateFormat, DatePattern, DateStyleKind};
 use filemar_fs::time::Timestamp;
 use filemar_i18n::{language, t};
 use filemar_ui_base::theme::Tone;
@@ -24,17 +24,18 @@ pub(crate) fn rows(
     cx: &mut Context<SettingsDialog>,
 ) {
     r.section(t("prefs.dates_times"));
-    let styles = DateStyle::ALL.map(|style| (style, t(style.label())));
-    r.choice(t("prefs.date_format"), "", s.appearance.dates.style, &styles, |s, v| s.appearance.dates.style = v, cx);
+    let styles = DateStyleKind::ALL.map(|kind| (kind, t(kind.label())));
+    let kind = s.appearance.dates.style().kind();
+    r.choice(t("prefs.date_format"), "", kind, &styles, |s, v| s.appearance.dates.choose(v), cx);
     let p = r.p();
-    if s.appearance.dates.style == DateStyle::Custom {
+    if kind == DateStyleKind::Custom {
         let label = t("prefs.pattern");
         let help = t("prefs.chrono_strftime_codes_y");
         if r.visible(&[label, help]) {
             let field = pattern_field(&mut d.parts_mut().fields.date_pattern, s, window, cx);
             let mut notes = Vec::new();
-            if !s.appearance.dates.pattern.is_empty() && !listing::date_pattern_valid(&s.appearance.dates.pattern) {
-                let error = t("prefs.pattern_not_valid_iso");
+            if DatePattern::new(field.read(cx).text()).is_none() {
+                let error = t("prefs.pattern_not_valid_kept");
                 notes.push(help_text(error, p).text_color(Tone::Error.color(p)).into_any_element());
             }
             notes.push(help_text(help, p).into_any_element());
@@ -63,11 +64,15 @@ fn pattern_field(
         return field.clone();
     }
     let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(DATE_PATTERN_EXAMPLE));
-    field.update(cx, |f, cx| f.set_text(s.appearance.dates.pattern.clone(), cx));
+    let text = s.appearance.dates.pattern().map_or_else(String::new, |p| p.as_str().to_owned());
+    field.update(cx, |f, cx| f.set_text(text, cx));
     let sub = cx.subscribe(&field, |d, field, e: &InputEvent, cx| match e {
         InputEvent::Changed => {
-            let text = field.read(cx).text().to_owned();
-            d.change_typed(cx, |s| s.appearance.dates.pattern = text);
+            if let Some(pattern) = DatePattern::new(field.read(cx).text()) {
+                d.change_typed(cx, |s| s.appearance.dates.set_pattern(pattern));
+            }
+            // The note under the field follows the input.
+            cx.notify();
         }
         InputEvent::Cancel => cx.emit(SettingsEvent::Close),
         _ => {}

@@ -99,6 +99,7 @@ pub(crate) use remote_edit::ask_upload;
 
 use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
+use filemar_core::machine::FontFamily;
 use filemar_core::session::{WindowId, WindowSession};
 use gpui::{BorrowAppContext as _, Context, FocusHandle, Focusable as _, Window};
 
@@ -129,7 +130,7 @@ impl Root {
     pub(crate) fn new(
         session: WindowSession,
         here: Vec<crate::window_list::TabHere>,
-        font: Option<String>,
+        font: Option<FontFamily>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {

@@ -52,6 +52,7 @@ mod windows;
 
 use crate::app_state::settings_store::SettingsStore;
 use app_state::notices::{Store, StoreNotice, StoreNotices};
+use filemar_core::machine::FontFamily;
 use filemar_core::machine::MachineCache;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
@@ -152,15 +153,15 @@ fn main() {
 }
 
 /// The UI font's family from the machine cache, or looked up (~10 ms, first start only) and cached.
-fn ui_font_family(config_dir: &Path) -> Option<String> {
+fn ui_font_family(config_dir: &Path) -> Option<FontFamily> {
     let platform = filemar_platform::current();
     let (mut machine, report) = MachineCache::load(config_dir);
     filemar_ui_base::trace::load_report("machine cache", &report);
-    if let Some(face) = machine.ui_font.as_ref().filter(|f| !f.family.is_empty()) {
-        return Some(face.family.clone());
+    if let Some(family) = machine.ui_font.as_ref().and_then(|f| f.family.clone()) {
+        return Some(family);
     }
     let face = platform.system().ui_font();
-    let family = face.as_ref().map(|f| f.family.clone()).filter(|f| !f.is_empty());
+    let family = face.as_ref().and_then(|f| f.family.clone());
     if machine.ui_font != face {
         machine.ui_font = face;
         if let Err(e) = machine.save(config_dir) {

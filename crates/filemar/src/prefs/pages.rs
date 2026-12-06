@@ -12,7 +12,7 @@ use crate::commands::{Cmd, Command};
 use crate::widgets::controls::switch;
 use filemar_core::settings::{AddressBar, NewTabPosition, ReduceMotion, Settings, Theme};
 use filemar_i18n::tr_mark;
-use filemar_i18n::{Language, t};
+use filemar_i18n::{Language, LanguageChoice, t};
 use filemar_ui_base::theme::metrics as m;
 use gpui::{
     Context, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, div,
@@ -46,12 +46,13 @@ pub(crate) fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &m
     os_switch(r, state, label, help, t("prefs.could_not_change_folder"), |d| &mut d.parts_mut().os.default_fm, cx);
 
     r.section(t("prefs.language"));
-    let system = Language::from_code(Discovery::get(cx).system_language()).native_name();
+    let system = Discovery::get(cx).system_language().native_name();
     let follow = filemar_i18n::tf!("prefs.use_system_setting", system);
-    let code = Language::all().map(Language::code).find(|&c| c == s.appearance.language).unwrap_or("");
-    let options: Vec<(&str, &str)> =
-        std::iter::once(("", follow.as_str())).chain(Language::all().map(|l| (l.code(), l.native_name()))).collect();
-    r.choice(t("prefs.language_filemar"), "", code, &options, |s, code| s.appearance.language = code.to_owned(), cx);
+    let options: Vec<(LanguageChoice, &str)> = std::iter::once((LanguageChoice::System, follow.as_str()))
+        .chain(Language::all().map(|l| (LanguageChoice::Fixed(l), l.native_name())))
+        .collect();
+    let choice = s.appearance.language;
+    r.choice(t("prefs.language_filemar"), "", choice, &options, |s, choice| s.appearance.language = choice, cx);
 }
 
 /// The name of `theme` on its card.

@@ -16,8 +16,8 @@ use std::path::Path;
 #[serde(default)]
 pub struct Appearance {
     pub theme: Theme,
-    /// "" = follow the operating system.
-    pub language: String,
+    #[serde(with = "language_choice")]
+    pub language: filemar_i18n::LanguageChoice,
     pub reduce_motion: ReduceMotion,
     /// How dates and times are shown.
     pub dates: filemar_fs::listing::DateSettings,
@@ -31,13 +31,27 @@ impl Default for Appearance {
     fn default() -> Self {
         Self {
             theme: Theme::System,
-            language: String::new(),
+            language: filemar_i18n::LanguageChoice::System,
             reduce_motion: ReduceMotion::Automatic,
             dates: Default::default(),
             always_show_menu: false,
             address_bar: AddressBar::Breadcrumbs,
             fullscreen_show_tabs: true,
         }
+    }
+}
+
+/// The language choice stored as its code, `""` for the operating system's language.
+mod language_choice {
+    use filemar_i18n::LanguageChoice;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(choice: &LanguageChoice, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(choice.code())
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<LanguageChoice, D::Error> {
+        Ok(LanguageChoice::from_code(&String::deserialize(d)?))
     }
 }
 
@@ -56,7 +70,7 @@ pub struct ListPrefs {
     pub alternating_rows: bool,
     /// Visible columns of the details view, in display order.
     pub columns: Columns,
-    pub column_widths: BTreeMap<String, f32>,
+    pub column_widths: ColumnWidths,
     /// Icon sizes (zoom) of the classic views; stored as the settings `icon_sizes` and `large_icon_size`.
     #[serde(flatten)]
     pub icon_sizes: IconSizes,
@@ -89,7 +103,7 @@ impl Default for ListPrefs {
             group_by: Default::default(),
             alternating_rows: false,
             columns: Columns::default(),
-            column_widths: BTreeMap::new(),
+            column_widths: ColumnWidths::default(),
             icon_sizes: IconSizes::default(),
             scroll_lines: ScrollLines::new(3),
             show_hidden: false,
@@ -348,12 +362,14 @@ pub struct UpdatePrefs {
     /// The user's update sources (shares or web folders holding a manifest), checked besides Codeberg.
     #[serde(rename = "update_url")]
     pub sources: UpdateSources,
-    pub skipped_update: String,
+    /// The version the user chose to skip (automatic checks do not offer it); stored as its text, `""` for none.
+    #[serde(with = "crate::store::text::optional")]
+    pub skipped_update: Option<crate::update::Version>,
 }
 
 impl Default for UpdatePrefs {
     fn default() -> Self {
-        Self { check_for_updates: true, sources: UpdateSources::default(), skipped_update: String::new() }
+        Self { check_for_updates: true, sources: UpdateSources::default(), skipped_update: None }
     }
 }
 

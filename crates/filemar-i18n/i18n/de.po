@@ -3903,8 +3903,8 @@ msgstr "Pfade brauchen keine Anführungszeichen; Umgebungsvariablen werden erset
 msgid "prefs.pattern"
 msgstr "Muster"
 
-msgid "prefs.pattern_not_valid_iso"
-msgstr "Dieses Muster ist ungültig; Datumsangaben erscheinen in ISO."
+msgid "prefs.pattern_not_valid_kept"
+msgstr "Dieses Muster ist ungültig; Datumsangaben behalten das letzte gültige Muster."
 
 msgid "prefs.pdf_office_documents_mail"
 msgstr "PDF, Office-Dokumente und E-Mails wie im Explorer. Jede Vorschau startet ein Programm, das kostet Zeit und Speicher; die Schnellvorschau verwendet sie immer."

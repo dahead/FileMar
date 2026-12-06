@@ -23,7 +23,7 @@ pub use install::{
     started_marker, swap,
 };
 pub use location::{HttpsUrl, UpdateLocation, UpdateSource, WebAddress};
-pub use release::{Package, PackageKind, Version};
+pub use release::{NotAVersion, Package, PackageKind, Version};
 pub use tar::TarError;
 
 use chrono::NaiveDate;

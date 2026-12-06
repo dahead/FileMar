@@ -60,7 +60,7 @@ impl Updater {
         let mut config = self.inner.config();
         config.enabled = settings.updates.check_for_updates;
         config.sources = settings.updates.sources.to_vec();
-        config.skipped.clone_from(&settings.updates.skipped_update);
+        config.skipped = settings.updates.skipped_update;
         self.inner.trigger();
     }
 
@@ -114,7 +114,7 @@ impl Updater {
     pub(crate) fn skip(&self, settings: &mut Settings) {
         let mut state = self.state();
         if let Phase::Available(release) = state.phase() {
-            settings.updates.skipped_update = release.version.to_string();
+            settings.updates.skipped_update = Some(release.version);
             state.set_phase(Phase::UpToDate);
         }
     }
@@ -154,7 +154,7 @@ fn check_loop(inner: &Inner) {
                 config = inner.wait(config, wait);
             }
             let manual = std::mem::take(&mut config.manual);
-            (manual, config.sources.clone(), config.skipped.clone())
+            (manual, config.sources.clone(), config.skipped)
         };
         due = Instant::now() + interval;
         // An automatic check leaves a found, running or finished update alone.
@@ -168,7 +168,7 @@ fn check_loop(inner: &Inner) {
         inner.set_phase(Phase::Checking);
         let result = check::run(&sources, inner.package_kind(), inner.in_flight());
         let phase = match result {
-            Ok(Some(release)) if manual || release.version.to_string() != skipped => Phase::Available(release),
+            Ok(Some(release)) if manual || Some(release.version) != skipped => Phase::Available(release),
             Ok(_) => Phase::UpToDate,
             Err(e) => Phase::Failed { failure: Arc::new(UpdateFailure::Update(e)), release: None },
         };

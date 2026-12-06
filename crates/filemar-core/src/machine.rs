@@ -2,7 +2,9 @@
 //! apart from the settings and can be deleted at any time (they are detected again).
 
 use serde::{Deserialize, Serialize};
+use std::fmt;
 use std::path::Path;
+use std::str::FromStr;
 
 pub const MACHINE_FILE: &str = "machine.toml";
 
@@ -23,9 +25,43 @@ pub enum GpuProbe {
 pub struct FontFace {
     pub path: filemar_fs::path::LocalPath,
     pub index: u32,
-    /// The font's family name ("Iosevka", "Segoe UI Variable"): GPUI selects fonts by family, not by file.
-    #[serde(default)]
-    pub family: String,
+    /// The font's family (GPUI selects fonts by family, not by file); stored as its name, `""` when unknown.
+    #[serde(default, with = "crate::store::text::optional")]
+    pub family: Option<FontFamily>,
+}
+
+/// A font's family name ("Iosevka", "Segoe UI Variable"), never empty.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FontFamily(String);
+
+impl FontFamily {
+    /// The family named `name` (trimmed); `None` for an empty name.
+    pub fn new(name: &str) -> Option<FontFamily> {
+        let name = name.trim();
+        (!name.is_empty()).then(|| FontFamily(name.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for FontFamily {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// An empty font family name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoFontFamily;
+
+impl FromStr for FontFamily {
+    type Err = NoFontFamily;
+
+    fn from_str(name: &str) -> Result<FontFamily, NoFontFamily> {
+        FontFamily::new(name).ok_or(NoFontFamily)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -6,6 +6,7 @@ use crate::places::Places;
 use filemar_core::launch::CustomShell;
 use filemar_core::launch::ShellInfo;
 use filemar_fs::path::MountPoints;
+use filemar_i18n::Language;
 use filemar_platform::{Location, LocationGroup, Platform};
 use gpui::{App, Global};
 use std::cell::RefCell;
@@ -17,8 +18,8 @@ pub(crate) struct Discovery {
     locations: Arc<OnceLock<Vec<Location>>>,
     /// Installed shells (default first), detected once in the background.
     shells: Arc<OnceLock<Vec<ShellInfo>>>,
-    /// The OS UI language ("de-DE"), used while the language setting follows the system.
-    system_language: String,
+    /// The OS UI language, used while the language setting follows the system.
+    system_language: Language,
     /// Folder of the settings and session files.
     config_dir: PathBuf,
     /// Which paths are places with their own icon ([`Self::places_for`]).
@@ -48,7 +49,7 @@ impl Discovery {
         filemar_ui_base::worker::detach("shells", move || {
             let _ = cell.set(platform.shells().shells());
         });
-        let system_language = platform.system().ui_language();
+        let system_language = Language::from_code(&platform.system().ui_language());
         Self { locations, shells, system_language, config_dir, places: RefCell::default() }
     }
 
@@ -61,9 +62,9 @@ impl Discovery {
         &self.locations
     }
 
-    /// The OS UI language ("de-DE").
-    pub(crate) fn system_language(&self) -> &str {
-        &self.system_language
+    /// The OS UI language.
+    pub(crate) fn system_language(&self) -> Language {
+        self.system_language
     }
 
     /// Folder of the settings and session files.

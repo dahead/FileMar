@@ -4,13 +4,12 @@
 //! kept in the settings' `saved_views`. A saved look is whole: it does not follow later changes of the defaults.
 //! Hidden items and thumbnails are no part of it: they decide what filemar shows at all.
 
-use crate::kinds::{ClassicMode, Column, ModeId, ViewId};
+use crate::kinds::{ClassicMode, Column, ColumnWidths, ModeId, ViewId};
 use crate::settings::IconSizes;
 use crate::view_sections::{Section, ViewSections};
 use filemar_fs::listing::GroupBy;
 use filemar_fs::listing::SortOrder;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 /// Folders whose look is saved at most by default (setting `max_folder_views`, Expert page).
 pub(crate) const DEFAULT_MAX_FOLDER_VIEWS: usize = 2000;
@@ -39,8 +38,8 @@ pub struct ClassicLook {
     pub zoom: u32,
     /// Visible columns of the details view in display order (Name among them).
     pub columns: Vec<Column>,
-    /// Column widths the user gave (column id -> points); others have their auto width.
-    pub widths: BTreeMap<String, f32>,
+    /// Column widths the user gave; others have their auto width.
+    pub widths: ColumnWidths,
 }
 
 impl Default for ClassicLook {
@@ -49,7 +48,7 @@ impl Default for ClassicLook {
         ClassicLook {
             zoom: IconSizes::default().get(ClassicMode::Details),
             columns: Column::DEFAULT.to_vec(),
-            widths: BTreeMap::new(),
+            widths: ColumnWidths::default(),
         }
     }
 }

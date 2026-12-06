@@ -11,7 +11,8 @@ use filemar_i18n::{Language, t};
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// How dates are shown: a preset or the user's own pattern.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum DateStyle {
     /// "2026-11-06 14:33"
     #[default]
@@ -22,43 +23,156 @@ pub enum DateStyle {
     Long,
     /// "Just now", "5 min ago", "Today 14:33", "Yesterday 14:33", else the short format.
     Relative,
-    /// The user's chrono/strftime pattern ([`DateSettings::pattern`]).
-    Custom,
+    /// The user's pattern.
+    Custom(DatePattern),
 }
 
 impl DateStyle {
-    pub const ALL: [DateStyle; 5] =
-        [DateStyle::Iso, DateStyle::Short, DateStyle::Long, DateStyle::Relative, DateStyle::Custom];
-
-    /// The name shown in the settings (message id, translated with `t`).
-    pub fn label(self) -> &'static str {
+    pub fn kind(&self) -> DateStyleKind {
         match self {
-            DateStyle::Iso => tr_mark!("date.style_iso"),
-            DateStyle::Short => tr_mark!("date.style_short"),
-            DateStyle::Long => tr_mark!("date.style_long"),
-            DateStyle::Relative => tr_mark!("date.style_relative"),
-            DateStyle::Custom => tr_mark!("date.custom_pattern"),
+            DateStyle::Iso => DateStyleKind::Iso,
+            DateStyle::Short => DateStyleKind::Short,
+            DateStyle::Long => DateStyleKind::Long,
+            DateStyle::Relative => DateStyleKind::Relative,
+            DateStyle::Custom(_) => DateStyleKind::Custom,
         }
     }
 }
 
-/// The date settings as stored in `settings.toml`.
+/// The kinds of [`DateStyle`] the settings offer; stored by these names.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DateStyleKind {
+    #[default]
+    Iso,
+    Short,
+    Long,
+    Relative,
+    Custom,
+}
+
+impl DateStyleKind {
+    pub const ALL: [DateStyleKind; 5] =
+        [DateStyleKind::Iso, DateStyleKind::Short, DateStyleKind::Long, DateStyleKind::Relative, DateStyleKind::Custom];
+
+    /// The name shown in the settings (message id, translated with `t`).
+    pub fn label(self) -> &'static str {
+        match self {
+            DateStyleKind::Iso => tr_mark!("date.style_iso"),
+            DateStyleKind::Short => tr_mark!("date.style_short"),
+            DateStyleKind::Long => tr_mark!("date.style_long"),
+            DateStyleKind::Relative => tr_mark!("date.style_relative"),
+            DateStyleKind::Custom => tr_mark!("date.custom_pattern"),
+        }
+    }
+}
+
+/// A valid, non-empty chrono/strftime pattern ("%d.%m.%Y %H:%M"), checked where it is typed or read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DatePattern(String);
+
+impl DatePattern {
+    /// `text` as a pattern; `None` when it is empty or not a valid pattern.
+    pub fn new(text: &str) -> Option<DatePattern> {
+        let valid = !text.trim().is_empty() && StrftimeItems::new(text).all(|i| !matches!(i, Item::Error));
+        valid.then(|| DatePattern(text.to_owned()))
+    }
+
+    /// The pattern a custom style starts with ([`PATTERN_EXAMPLE`]).
+    pub fn example() -> DatePattern {
+        DatePattern(PATTERN_EXAMPLE.to_owned())
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    fn items(&self) -> Vec<Item<'static>> {
+        StrftimeItems::new(&self.0).parse_to_owned().unwrap_or_default()
+    }
+}
+
+/// The date settings. Stored as `style` (the kind's name), `pattern` (the custom pattern, also while a preset is
+/// chosen; `""` for none) and `seconds`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(from = "StoredDates", into = "StoredDates")]
 pub struct DateSettings {
-    pub style: DateStyle,
-    /// chrono/strftime pattern for [`DateStyle::Custom`] ("%d.%m.%Y %H:%M").
-    pub pattern: String,
+    style: DateStyle,
+    /// The custom pattern last used while a preset is chosen (chosen again with the custom style).
+    kept_pattern: Option<DatePattern>,
     pub seconds: bool,
+}
+
+impl DateSettings {
+    pub fn style(&self) -> &DateStyle {
+        &self.style
+    }
+
+    /// The custom pattern: the one in use, else the one kept while a preset is chosen.
+    pub fn pattern(&self) -> Option<&DatePattern> {
+        match &self.style {
+            DateStyle::Custom(pattern) => Some(pattern),
+            _ => self.kept_pattern.as_ref(),
+        }
+    }
+
+    /// Chooses the style of `kind`: the custom style with the kept pattern (else the example); a preset keeps the
+    /// custom pattern for later.
+    pub fn choose(&mut self, kind: DateStyleKind) {
+        if kind == self.style.kind() {
+            return;
+        }
+        let pattern = self.pattern().cloned();
+        self.style = match kind {
+            DateStyleKind::Iso => DateStyle::Iso,
+            DateStyleKind::Short => DateStyle::Short,
+            DateStyleKind::Long => DateStyle::Long,
+            DateStyleKind::Relative => DateStyle::Relative,
+            DateStyleKind::Custom => DateStyle::Custom(pattern.clone().unwrap_or_else(DatePattern::example)),
+        };
+        self.kept_pattern = if kind == DateStyleKind::Custom { None } else { pattern };
+    }
+
+    /// Uses the custom style with `pattern`.
+    pub fn set_pattern(&mut self, pattern: DatePattern) {
+        self.style = DateStyle::Custom(pattern);
+        self.kept_pattern = None;
+    }
+}
+
+/// [`DateSettings`] as `settings.toml` holds them; a custom style without a valid pattern reads as ISO, which is what
+/// it showed.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct StoredDates {
+    style: DateStyleKind,
+    pattern: String,
+    seconds: bool,
+}
+
+impl From<StoredDates> for DateSettings {
+    fn from(stored: StoredDates) -> DateSettings {
+        let pattern = DatePattern::new(&stored.pattern);
+        let style = match (stored.style, pattern.clone()) {
+            (DateStyleKind::Iso, _) | (DateStyleKind::Custom, None) => DateStyle::Iso,
+            (DateStyleKind::Short, _) => DateStyle::Short,
+            (DateStyleKind::Long, _) => DateStyle::Long,
+            (DateStyleKind::Relative, _) => DateStyle::Relative,
+            (DateStyleKind::Custom, Some(pattern)) => DateStyle::Custom(pattern),
+        };
+        let kept_pattern = if matches!(style, DateStyle::Custom(_)) { None } else { pattern };
+        DateSettings { style, kept_pattern, seconds: stored.seconds }
+    }
+}
+
+impl From<DateSettings> for StoredDates {
+    fn from(dates: DateSettings) -> StoredDates {
+        let pattern = dates.pattern().map_or_else(String::new, |p| p.as_str().to_owned());
+        StoredDates { style: dates.style.kind(), pattern, seconds: dates.seconds }
+    }
 }
 
 /// The example shown in an empty pattern field.
 pub const PATTERN_EXAMPLE: &str = "%Y-%m-%d %H:%M";
-
-/// Whether `pattern` is a valid, non-empty chrono/strftime pattern.
-pub fn pattern_valid(pattern: &str) -> bool {
-    !pattern.trim().is_empty() && StrftimeItems::new(pattern).all(|i| !matches!(i, Item::Error))
-}
 
 // The language's formats are strftime patterns in the translation catalogs.
 // TRANSLATORS: strftime pattern of a short date: %d day, %m month, %Y year, %-d / %-m without a leading zero.
@@ -87,7 +201,7 @@ const MONTHS: [&str; 12] = [
 /// A compiled date format.
 #[derive(Clone, Debug)]
 pub struct DateFormat {
-    style: DateStyle,
+    style: DateStyleKind,
     seconds: bool,
     /// The language's short and long date and its time (with seconds when they are on).
     short: Vec<Item<'static>>,
@@ -95,7 +209,7 @@ pub struct DateFormat {
     time: Vec<Item<'static>>,
     /// The month names of the language (`%B`).
     months: [&'static str; 12],
-    /// The custom pattern's items (empty for the presets or an invalid pattern, which falls back to ISO).
+    /// The custom pattern's items (empty for the presets).
     custom: Vec<Item<'static>>,
 }
 
@@ -105,29 +219,21 @@ impl Default for DateFormat {
     }
 }
 
-/// The items of `pattern`; empty when it is not valid.
-fn items(pattern: &str) -> Vec<Item<'static>> {
-    pattern_valid(pattern).then(|| StrftimeItems::new(pattern).parse_to_owned().ok()).flatten().unwrap_or_default()
-}
-
 /// The items of the pattern `id` in the language, or in English when the language's pattern is not valid.
 fn language_items(lang: Language, id: &'static str) -> Vec<Item<'static>> {
-    let translated = items(lang.text(id));
-    if translated.is_empty() { items(Language::ENGLISH.text(id)) } else { translated }
+    DatePattern::new(lang.text(id))
+        .or_else(|| DatePattern::new(Language::ENGLISH.text(id)))
+        .map_or_else(Vec::new, |p| p.items())
 }
 
 impl DateFormat {
     pub fn new(settings: &DateSettings, lang: Language) -> Self {
-        let mut style = settings.style;
-        let mut custom = Vec::new();
-        if style == DateStyle::Custom {
-            custom = items(&settings.pattern);
-            if custom.is_empty() {
-                style = DateStyle::Iso;
-            }
-        }
+        let custom = match &settings.style {
+            DateStyle::Custom(pattern) => pattern.items(),
+            _ => Vec::new(),
+        };
         Self {
-            style,
+            style: settings.style.kind(),
             seconds: settings.seconds,
             short: language_items(lang, SHORT_DATE),
             long: language_items(lang, LONG_DATE),
@@ -155,11 +261,11 @@ impl DateFormat {
         let Some(time) = time else { return };
         let Some(at) = time.local() else { return };
         match self.style {
-            DateStyle::Iso => self.iso(&at, out),
-            DateStyle::Short => self.short(&at, out),
-            DateStyle::Long => self.long(&at, out),
-            DateStyle::Custom => self.write_items(&at, &self.custom, out),
-            DateStyle::Relative => self.relative(&at, time, now, out),
+            DateStyleKind::Iso => self.iso(&at, out),
+            DateStyleKind::Short => self.short(&at, out),
+            DateStyleKind::Long => self.long(&at, out),
+            DateStyleKind::Custom => self.write_items(&at, &self.custom, out),
+            DateStyleKind::Relative => self.relative(&at, time, now, out),
         }
     }
 
@@ -175,12 +281,12 @@ impl DateFormat {
         out.clear();
         let Some(at) = time.and_then(Timestamp::local) else { return };
         match self.style {
-            DateStyle::Iso => {
+            DateStyleKind::Iso => {
                 let _ = write!(out, "{:04}-{:02}-{:02}", at.year(), at.month(), at.day());
             }
-            DateStyle::Short | DateStyle::Relative => self.write_items(&at, &self.short, out),
-            DateStyle::Long => self.write_items(&at, &self.long, out),
-            DateStyle::Custom => self.write_items(&at, &self.custom, out),
+            DateStyleKind::Short | DateStyleKind::Relative => self.write_items(&at, &self.short, out),
+            DateStyleKind::Long => self.write_items(&at, &self.long, out),
+            DateStyleKind::Custom => self.write_items(&at, &self.custom, out),
         }
         if out.contains(['/', '\\', ':']) {
             *out = out.replace(['/', '\\', ':'], "-");

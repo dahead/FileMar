@@ -2,7 +2,8 @@
 //! position and terminal placement.
 //! A leaf below `settings`, `folder_view` and `zoom`; `settings` re-exports it.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::collections::BTreeMap;
 
 /// A view mode's stable id, stored by this name in the settings and the folders' looks ("Details", "Landscape"). The
 /// views register their modes (`filemar-view`'s registry); core names only the classic views' five
@@ -138,7 +139,7 @@ impl ViewId {
 }
 
 /// A column of the details view.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Column {
     Name,
     Modified,
@@ -188,10 +189,8 @@ impl Column {
     pub(crate) const DEFAULT: [Column; 5] =
         [Column::Name, Column::Modified, Column::Type, Column::Size, Column::Status];
 
-    /// The kind of column, by which menus and the settings group them in [`Column::ALL`]'s order: 0 the file's own
-    /// columns (name, type, size, attributes, tags; the search columns too), 1 the dates, 2 media (read from the
-    /// file's contents), 3 the cloud sync state.
-    pub fn group(self) -> u8 {
+    /// The kind of column, by which menus and the settings group them in [`Column::ALL`]'s order.
+    pub fn group(self) -> ColumnGroup {
         match self {
             Column::Name
             | Column::Type
@@ -202,15 +201,15 @@ impl Column {
             | Column::Match
             | Column::Compare
             | Column::Hash
-            | Column::Checksum => 0,
-            Column::Modified | Column::Created | Column::Accessed | Column::Changed => 1,
-            Column::Dimensions | Column::Duration => 2,
-            Column::Status => 3,
+            | Column::Checksum => ColumnGroup::Item,
+            Column::Modified | Column::Created | Column::Accessed | Column::Changed => ColumnGroup::Dates,
+            Column::Dimensions | Column::Duration => ColumnGroup::Media,
+            Column::Status => ColumnGroup::Cloud,
         }
     }
 
-    /// Key in `ListPrefs::column_widths`.
-    pub fn id(self) -> &'static str {
+    /// Its name in the stored column widths.
+    fn stored_name(self) -> &'static str {
         match self {
             Column::Name => "name",
             Column::Modified => "modified",
@@ -230,6 +229,85 @@ impl Column {
             Column::Hash => "hash",
             Column::Checksum => "checksum",
         }
+    }
+
+    /// The column stored under `name` in the column widths.
+    fn of_stored_name(name: &str) -> Option<Column> {
+        const EVERY: [Column; 17] = [
+            Column::Name,
+            Column::Modified,
+            Column::Type,
+            Column::Size,
+            Column::Created,
+            Column::Accessed,
+            Column::Changed,
+            Column::Attributes,
+            Column::Status,
+            Column::Folder,
+            Column::Match,
+            Column::Dimensions,
+            Column::Duration,
+            Column::Compare,
+            Column::Tags,
+            Column::Hash,
+            Column::Checksum,
+        ];
+        EVERY.into_iter().find(|c| c.stored_name() == name)
+    }
+}
+
+/// The kinds of columns, in the order menus and the settings show them (a separator between two kinds).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ColumnGroup {
+    /// The file's own columns: name, type, size, attributes, tags; the search and compare columns too.
+    Item,
+    Dates,
+    /// Read from the file's contents (dimensions, duration).
+    Media,
+    /// The cloud sync state.
+    Cloud,
+}
+
+/// The column widths the user gave (in points); the other columns have their auto width. Stored as a table of the
+/// columns' lowercase names (`name = 240.0`) in the order of those names; a name this version does not know is left
+/// out.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ColumnWidths(BTreeMap<Column, f32>);
+
+impl ColumnWidths {
+    pub fn get(&self, column: Column) -> Option<f32> {
+        self.0.get(&column).copied()
+    }
+
+    pub fn set(&mut self, column: Column, width: f32) {
+        self.0.insert(column, width);
+    }
+
+    /// Gives `column` its auto width again.
+    pub fn remove(&mut self, column: Column) {
+        self.0.remove(&column);
+    }
+
+    pub fn clear(&mut self) {
+        self.0.clear();
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl Serialize for ColumnWidths {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let by_name: BTreeMap<&str, f32> = self.0.iter().map(|(c, w)| (c.stored_name(), *w)).collect();
+        by_name.serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for ColumnWidths {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<ColumnWidths, D::Error> {
+        let by_name = BTreeMap::<String, f32>::deserialize(d)?;
+        Ok(ColumnWidths(by_name.iter().filter_map(|(name, w)| Some((Column::of_stored_name(name)?, *w))).collect()))
     }
 }
 

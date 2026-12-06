@@ -18,8 +18,8 @@ static DATE_FORMAT: RwLock<Option<Arc<DateFormat>>> = RwLock::new(None);
 
 /// Sets the UI language and the date format from `settings` (`system_language` stands in for "same as the
 /// system"); at the start and after every change of the settings.
-pub fn apply_locale(settings: &Settings, system_language: &str) {
-    let language = Language::resolve(&settings.appearance.language, system_language);
+pub fn apply_locale(settings: &Settings, system_language: Language) {
+    let language = Language::resolve(settings.appearance.language, system_language);
     filemar_i18n::set_language(language);
     let format = Arc::new(DateFormat::new(&settings.appearance.dates, language));
     if let Ok(mut current) = DATE_FORMAT.write() {

@@ -46,6 +46,30 @@ macro_rules! tr_mark {
 // TRANSLATORS: the number 1234.5 written with your language's thousands separator and decimal mark (German: 1.234,5).
 const NUMBER: &str = tr_mark!("number.marks");
 
+/// The UI language the user chose: the operating system's, or one of the catalogs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum LanguageChoice {
+    /// Follows the operating system's language.
+    #[default]
+    System,
+    Fixed(Language),
+}
+
+impl LanguageChoice {
+    /// The text the settings store it as: `""` for [`LanguageChoice::System`], else the language's code ("de").
+    pub fn code(self) -> &'static str {
+        match self {
+            LanguageChoice::System => "",
+            LanguageChoice::Fixed(language) => language.code(),
+        }
+    }
+
+    /// The choice the settings text `code` stores (a code no catalog has picks the nearest one, else English).
+    pub fn from_code(code: &str) -> LanguageChoice {
+        if code.is_empty() { LanguageChoice::System } else { LanguageChoice::Fixed(Language::from_code(code)) }
+    }
+}
+
 /// A UI language: one of the catalogs (English is the first).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Language(u8);
@@ -87,9 +111,12 @@ impl Language {
         find(locale).or_else(|| find(language)).unwrap_or_default()
     }
 
-    /// The language to use: `setting` ("" = follow the OS) or the OS language `system`.
-    pub fn resolve(setting: &str, system: &str) -> Language {
-        Language::from_code(if setting.is_empty() { system } else { setting })
+    /// The language to use: the one `choice` names, or the OS language `system`.
+    pub fn resolve(choice: LanguageChoice, system: Language) -> Language {
+        match choice {
+            LanguageChoice::System => system,
+            LanguageChoice::Fixed(language) => language,
+        }
     }
 
     /// The forms of `id` in this language's catalog.

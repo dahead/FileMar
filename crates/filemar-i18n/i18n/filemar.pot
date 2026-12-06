@@ -3903,7 +3903,7 @@ msgstr ""
 msgid "prefs.pattern"
 msgstr ""
 
-msgid "prefs.pattern_not_valid_iso"
+msgid "prefs.pattern_not_valid_kept"
 msgstr ""
 
 msgid "prefs.pdf_office_documents_mail"

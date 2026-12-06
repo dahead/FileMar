@@ -3903,8 +3903,8 @@ msgstr "Paths need no quotes; environment variables are expanded."
 msgid "prefs.pattern"
 msgstr "Pattern"
 
-msgid "prefs.pattern_not_valid_iso"
-msgstr "This pattern is not valid; ISO dates are shown."
+msgid "prefs.pattern_not_valid_kept"
+msgstr "This pattern is not valid; dates keep the last valid pattern."
 
 msgid "prefs.pdf_office_documents_mail"
 msgstr "PDF, Office documents and mail as in Explorer. Each preview starts a program, which costs time and memory; quick look always uses them."
