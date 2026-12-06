@@ -79,7 +79,8 @@ impl FileList {
                     duplicate: file.path.clone(),
                     kept: kept.path.clone(),
                     size: group.size,
-                    modified: [file.modified, kept.modified],
+                    duplicate_modified: file.modified,
+                    kept_modified: kept.modified,
                 }
             }));
         }

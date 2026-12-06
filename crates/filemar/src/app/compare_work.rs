@@ -5,13 +5,12 @@
 //! window's own file operations below the folders drop them: changes deep inside leave a folder's own times as
 //! they were).
 
-use filemar_fs::compare::{self, CompareOptions, Comparison};
-use filemar_fs::compare::{BytePair, ByteVerdict, FileStamp, TreeCompare};
+use filemar_fs::compare::{self, CompareOptions, Comparison, FolderVerdict, Verdict};
+use filemar_fs::compare::{BytePair, ByteVerdict, PairStamp, RelPath, Sides, Times, TreeCompare};
 use filemar_fs::control::Control;
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::Listing;
 use filemar_fs::path::{LocalPath, PathCase};
-use filemar_fs::time::Timestamp;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -33,16 +32,16 @@ impl Progress {
 }
 
 /// What a folder result was read at: the modification and change times of both folders.
-type FolderStamp = [Option<Timestamp>; 4];
+type FolderStamp = Sides<Times>;
 
 /// Results of one pair of folders (the two lists').
 #[derive(Default)]
 pub(super) struct ContentCache {
     folders: (LocalPath, LocalPath),
-    /// Byte comparisons: key → (what they were read at, same).
-    files: HashMap<String, (FileStamp, bool)>,
-    /// Subfolder comparisons: name key → (what they were read at, same); valid for `trees_for` only.
-    trees: HashMap<String, (FolderStamp, bool)>,
+    /// Byte comparisons: key → (what they were read at, verdict).
+    files: HashMap<RelPath, (PairStamp, Verdict)>,
+    /// Subfolder comparisons: name key → (what they were read at, verdict); valid for `trees_for` only.
+    trees: HashMap<RelPath, (FolderStamp, Verdict)>,
     /// The lists' reads and the options the folder results belong to.
     trees_for: Option<((u64, u64), CompareOptions)>,
     /// Counts up whenever the folder results are dropped: a worker started before stores none of its own.
@@ -77,12 +76,12 @@ fn lock(cache: &Mutex<ContentCache>) -> std::sync::MutexGuard<'_, ContentCache> 
 /// Runs on a worker thread.
 pub(super) fn run(job: Job, control: &Control, progress: &Progress, cache: &Mutex<ContentCache>) -> Comparison {
     let mut result = compare::compare(&job.a, &job.b, job.case, job.options);
-    let compare::Pending { files: pending, folders } = result.take_pending();
+    let pending = result.take_pending();
     let Some((dir_a, dir_b)) = job.folders.as_ref() else { return result };
-    if pending.is_empty() && folders.is_empty() {
+    if pending.is_empty() {
         return result;
     }
-    progress.total.store(pending.len() + folders.len(), Ordering::Relaxed);
+    progress.total.store(pending.len(), Ordering::Relaxed);
     let generation = {
         let mut cache = lock(cache);
         if cache.folders != (dir_a.clone(), dir_b.clone()) {
@@ -95,52 +94,54 @@ pub(super) fn run(job: Job, control: &Control, progress: &Progress, cache: &Mute
         }
         cache.generation
     };
+    let listings = Sides::new(job.a.as_ref(), job.b.as_ref());
+    let dirs = Sides::new(dir_a, dir_b);
+    let paths = |pair: Sides<_>| dirs.zip(listings.zip(pair)).map(|(dir, (l, i))| dir.join(l.os_name(i)));
+    let key = |pair: Sides<_>| RelPath::top(job.case.key(job.a.name(pair.a)));
     let mut done = 0;
-    for &(i, j) in &pending {
+    for &pair in &pending.files {
         // Stopped (the × of the progress chip, or no longer wanted): the times decide for the pairs left.
         if control.is_cancelled() {
             return result;
         }
-        let (ia, ib) = (job.a.item(i), job.b.item(j));
-        let key = job.case.key(job.a.name(i));
-        let times = [ia.modified, job.a.changed(i), ib.modified, job.b.changed(j)];
-        let (path_a, path_b) = (dir_a.join(job.a.os_name(i)), dir_b.join(job.b.os_name(j)));
-        let pair = BytePair { a: &path_a, b: &path_b, key: &key, stamp: (ia.size, times) };
-        match same_bytes(&pair, control, cache) {
-            Some(same) => result.settle((i, j), same),
-            None if control.is_cancelled() => return result,
+        let bytes = BytePair { paths: paths(pair), key: key(pair), stamp: PairStamp::of(listings, pair) };
+        match same_bytes(&bytes, control, cache) {
+            ByteVerdict::Stopped => return result,
             // Unreadable (locked, no access): the times decide, as in fast mode.
-            None => {}
+            verdict => verdict.verdict().into_iter().for_each(|v| result.settle(pair, v)),
         }
         done += 1;
         progress.done.store(done, Ordering::Relaxed);
     }
-    let walk = TreeCompare::new(job.reader.as_ref(), (dir_a, dir_b), job.case, job.options);
-    for &(i, j) in &folders {
+    let walk = TreeCompare::new(job.reader.as_ref(), dirs, job.case, job.options);
+    for &pair in &pending.folders {
         if control.is_cancelled() {
             break;
         }
-        let (ia, ib) = (job.a.item(i), job.b.item(j));
-        let (path_a, path_b) = (dir_a.join(job.a.os_name(i)), dir_b.join(job.b.os_name(j)));
-        if walk.enters(&path_a, &path_b, (ia.attrs(), ib.attrs())) {
-            let key = job.case.key(job.a.name(i)).into_owned();
-            let stamp = [ia.modified, job.a.changed(i), ib.modified, job.b.changed(j)];
+        let inner = paths(pair);
+        let attrs = listings.zip(pair).map(|(l, i)| l.item(i).attrs());
+        if walk.enters(inner.as_ref(), attrs) {
+            let key = key(pair);
+            let stamp = listings.zip(pair).map(|(l, i)| Times::of(l, i));
             let known = lock(cache).trees.get(&key).copied();
-            let same = match known {
-                Some((read_at, same)) if read_at == stamp => same,
+            let verdict = match known {
+                Some((read_at, verdict)) if read_at == stamp => verdict,
                 _ => {
                     let mut bytes = |pair: &BytePair| same_bytes(pair, control, cache);
-                    let Ok(verdict) = walk.same(&path_a, &path_b, &key, control, &mut bytes) else { break };
+                    let Ok(found) = walk.same(inner, key.clone(), control, &mut bytes) else { break };
                     let mut cache = lock(cache);
                     // A verdict that rests on what could not be read (a file whose times stood in for its bytes, a
                     // folder left out, a stopped compare) is not kept: comparing again reads it again.
-                    if cache.generation == generation && !verdict.unread && !control.is_cancelled() {
-                        cache.trees.insert(key, (stamp, verdict.same));
+                    if let FolderVerdict::Read(verdict) = found
+                        && cache.generation == generation
+                        && !control.is_cancelled()
+                    {
+                        cache.trees.insert(key, (stamp, verdict));
                     }
-                    verdict.same
+                    found.verdict()
                 }
             };
-            result.settle((i, j), same);
+            result.settle(pair, verdict);
         }
         done += 1;
         progress.done.store(done, Ordering::Relaxed);
@@ -149,20 +150,18 @@ pub(super) fn run(job: Job, control: &Control, progress: &Progress, cache: &Mute
 }
 
 /// Whether two files of equal size hold the same bytes, from the cache while they did not change since they were
-/// read. `None`: unreadable, or stopped.
-fn same_bytes(pair: &BytePair, control: &Control, cache: &Mutex<ContentCache>) -> Option<bool> {
-    if let Some(&(read_at, same)) = lock(cache).files.get(pair.key)
+/// read.
+fn same_bytes(pair: &BytePair, control: &Control, cache: &Mutex<ContentCache>) -> ByteVerdict {
+    if let Some(&(read_at, verdict)) = lock(cache).files.get(&pair.key)
         && read_at == pair.stamp
     {
-        return Some(same);
+        return verdict.into();
     }
-    let same = match compare::compare_bytes(pair.a, pair.b, control) {
-        ByteVerdict::Same => true,
-        ByteVerdict::Differs => false,
-        ByteVerdict::Unreadable(_) | ByteVerdict::Stopped => return None,
-    };
-    lock(cache).files.insert(pair.key.to_owned(), (pair.stamp, same));
-    Some(same)
+    let found = compare::compare_bytes(&pair.paths.a, &pair.paths.b, control);
+    if let Some(verdict) = found.verdict() {
+        lock(cache).files.insert(pair.key.clone(), (pair.stamp, verdict));
+    }
+    found
 }
 
 /// Whether `changed` (a folder a file operation changed) lies in one of the compared folders or below.

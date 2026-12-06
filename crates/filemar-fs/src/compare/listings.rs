@@ -1,5 +1,6 @@
 //! Comparing the listings of two folders: a mark per item on each side, by name, then by size, time or content.
 
+use super::Sides;
 use crate::listing::{ItemIx, ItemVec, Listing};
 use crate::path::PathCase;
 use crate::time::Timestamp;
@@ -90,54 +91,67 @@ pub struct CompareCounts {
     pub different: usize,
 }
 
+/// What a comparison of a pair decided: the same, or not.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Verdict {
+    Same,
+    Differs,
+}
+
 /// Marks for every item of both listings (indexed like them; removed items stay `Same`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Comparison {
-    a: ItemVec<CompareMark>,
-    b: ItemVec<CompareMark>,
-    /// Content mode: pairs of files of equal size (index in `a`, index in `b`) whose bytes decide; their marks say
-    /// what the times say until [`Comparison::settle`] is called with the result.
-    pending: Vec<(ItemIx, ItemIx)>,
-    /// With [`CompareOptions::subfolders`]: pairs of folders whose contents decide ([`tree::TreeCompare`]); they are
-    /// the same until [`Comparison::settle`] says otherwise.
-    pending_folders: Vec<(ItemIx, ItemIx)>,
+    marks: Sides<ItemVec<CompareMark>>,
+    /// The pairs whose bytes or contents decide; their marks say what the listings say until
+    /// [`Comparison::settle`] is called with the verdict.
+    pending: Pending,
     options: CompareOptions,
 }
 
-/// The pairs of a comparison still to decide (index in `a`, index in `b`).
-#[derive(Debug, Default)]
+/// The pairs of a comparison still to decide (an item of `a` with the item of `b` of its name).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pending {
-    /// Files of equal size, decided by their bytes.
-    pub files: Vec<(ItemIx, ItemIx)>,
-    /// Folders, decided by their contents.
-    pub folders: Vec<(ItemIx, ItemIx)>,
+    /// Content mode: files of equal size, decided by their bytes (their marks say what the times say).
+    pub files: Vec<Sides<ItemIx>>,
+    /// With [`CompareOptions::subfolders`]: folders, decided by everything below them ([`super::TreeCompare`]; they
+    /// are the same until settled otherwise).
+    pub folders: Vec<Sides<ItemIx>>,
+}
+
+impl Pending {
+    pub fn is_empty(&self) -> bool {
+        self.files.is_empty() && self.folders.is_empty()
+    }
+
+    /// Pairs in all.
+    pub fn len(&self) -> usize {
+        self.files.len() + self.folders.len()
+    }
 }
 
 impl Comparison {
-    /// The pairs still to decide (their marks say "same" until settled).
+    /// The pairs still to decide.
     pub fn take_pending(&mut self) -> Pending {
-        Pending { files: std::mem::take(&mut self.pending), folders: std::mem::take(&mut self.pending_folders) }
+        std::mem::take(&mut self.pending)
     }
 
     /// The marks of the two sides.
-    pub fn into_marks(self) -> (ItemVec<CompareMark>, ItemVec<CompareMark>) {
-        (self.a, self.b)
+    pub fn into_marks(self) -> Sides<ItemVec<CompareMark>> {
+        self.marks
     }
 
-    /// The byte comparison of the pending pair `(i, j)` is done: equal files are the same whatever their times;
-    /// different ones keep their newer / older marks, or are different when their times are equal. For a pair of
-    /// [`Comparison::pending_folders`]: whether everything below them is the same.
-    pub fn settle(&mut self, (i, j): (ItemIx, ItemIx), same: bool) {
-        let (here, there) = if same {
-            (CompareMark::Same, CompareMark::Same)
-        } else {
-            match (self.a[i], self.b[j]) {
+    /// The pending pair `pair` is decided: equal files (or folders) are the same whatever their times; different
+    /// ones keep their newer / older marks, or are different when their times are equal.
+    pub fn settle(&mut self, pair: Sides<ItemIx>, verdict: Verdict) {
+        let (here, there) = match verdict {
+            Verdict::Same => (CompareMark::Same, CompareMark::Same),
+            Verdict::Differs => match (self.marks.a[pair.a], self.marks.b[pair.b]) {
                 (CompareMark::Same, _) => (CompareMark::Different, CompareMark::Different),
                 marks => marks,
-            }
+            },
         };
-        self.a[i] = here;
-        self.b[j] = there;
+        self.marks.a[pair.a] = here;
+        self.marks.b[pair.b] = there;
     }
 
     pub fn options(&self) -> CompareOptions {
@@ -164,7 +178,7 @@ pub fn compare(a: &Listing, b: &Listing, case: PathCase, options: CompareOptions
     }
     let mut marks_a = ItemVec::filled(a.len(), CompareMark::Same);
     let mut marks_b = ItemVec::filled(b.len(), CompareMark::OnlyHere);
-    let (mut pending, mut pending_folders) = (Vec::new(), Vec::new());
+    let mut pending = Pending::default();
     for (i, mark) in a.ixs().zip(marks_a.iter_mut()) {
         let item = &a[i];
         if item.is_removed() {
@@ -178,7 +192,7 @@ pub fn compare(a: &Listing, b: &Listing, case: PathCase, options: CompareOptions
         let (here, there) = if item.is_dir() || other.is_dir() {
             if item.is_dir() == other.is_dir() {
                 if options.subfolders {
-                    pending_folders.push((i, j));
+                    pending.folders.push(Sides::new(i, j));
                 }
                 (CompareMark::Same, CompareMark::Same)
             } else {
@@ -193,7 +207,7 @@ pub fn compare(a: &Listing, b: &Listing, case: PathCase, options: CompareOptions
             }
         } else {
             if options.mode == CompareMode::Content && item.size == other.size {
-                pending.push((i, j));
+                pending.files.push(Sides::new(i, j));
             }
             match options.time_order(item.modified, other.modified) {
                 Ordering::Greater => (CompareMark::Newer, CompareMark::Older),
@@ -210,7 +224,7 @@ pub fn compare(a: &Listing, b: &Listing, case: PathCase, options: CompareOptions
             *mark = CompareMark::Same;
         }
     }
-    Comparison { a: marks_a, b: marks_b, pending, pending_folders, options }
+    Comparison { marks: Sides::new(marks_a, marks_b), pending, options }
 }
 
 /// Totals of `marks`, counting only the items in `shown`.

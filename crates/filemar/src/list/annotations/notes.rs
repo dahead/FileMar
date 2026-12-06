@@ -26,5 +26,5 @@ pub(in crate::list) enum AnnotationMsg {
     /// Media facts of items (what the indices mean, (item, facts)).
     Media(IndexStamp, Vec<(ItemIx, MediaInfo)>),
     /// A checksum of file `.1` from the compare view's checksum computation `.0`.
-    Checksum(u64, usize, Checksum),
+    Checksum(u64, filemar_fs::compare::FileIx, Checksum),
 }

@@ -335,7 +335,8 @@ fn read_compared(id: JobId, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sende
     let mut listing = Listing::with_capacity(now.files.len());
     let mut paths = ItemVec::with_capacity(now.files.len());
     for (file, &i) in now.files.iter().zip(&origin) {
-        let meta = metas[i as usize].unwrap_or(filemar_fs::listing::ItemMeta { size: file.size, ..Default::default() });
+        let meta =
+            metas[i.as_usize()].unwrap_or(filemar_fs::listing::ItemMeta { size: file.size, ..Default::default() });
         let name = file.path.file_name().unwrap_or(file.path.as_os_str());
         listing.push_os(name, meta);
         // A compare job compares files on this computer.

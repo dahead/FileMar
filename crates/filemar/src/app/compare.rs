@@ -14,7 +14,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::list::{FileList, ListPane, ListingStamp};
 use crate::tabs::{Half, SplitPair, TabId};
-use filemar_fs::compare::{CompareOptions, Comparison};
+use filemar_fs::compare::{CompareOptions, Comparison, Sides};
 use filemar_fs::control::Control;
 use filemar_fs::path::Place;
 use filemar_fs::transfer::OpKind;
@@ -283,7 +283,7 @@ impl CompareSession {
         show_progress(read, None, cx);
         let Some(result) = result else { return };
         let (tab_id, stamp_a, stamp_b, _) = key;
-        let (marks_a, marks_b) = result.into_marks();
+        let Sides { a: marks_a, b: marks_b } = result.into_marks();
         if let Some(shown) = self.pair.filter(|p| p.left == tab_id)
             && let (Some(a), Some(b)) = (list_of(read, shown.left), list_of(read, shown.right))
         {

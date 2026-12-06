@@ -3,7 +3,7 @@
 //! computation.
 
 use crate::compared::{Checksum, SharedResult, Shown};
-use filemar_fs::compare::CompareResult;
+use filemar_fs::compare::{CompareResult, FileIx};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::usage::HashAlgorithm;
@@ -47,7 +47,7 @@ impl Drop for Running {
 
 /// A checksum computation to start on a worker: its number, its control, its counter of values done, and (file index
 /// of the job's result, path) of each file.
-pub(super) type ChecksumRun = (u64, Control, Arc<AtomicUsize>, Vec<(usize, PathBuf)>);
+pub(super) type ChecksumRun = (u64, Control, Arc<AtomicUsize>, Vec<(FileIx, PathBuf)>);
 
 impl ComparedView {
     /// The shown comparison's result as it stands now.
@@ -68,7 +68,7 @@ impl ComparedView {
     /// The checksum of file `i` of the shown result.
     pub(in crate::list) fn checksum_of(&self, i: ItemIx) -> Option<&Checksum> {
         let origin = *self.shown.as_ref()?.origin.get(i)?;
-        self.checksums.get(origin as usize)?.as_ref()
+        self.checksums.get(origin.as_usize())?.as_ref()
     }
 
     /// The algorithm of the computed checksums (none computed: `None`).
@@ -85,7 +85,7 @@ impl ComparedView {
     /// The computed checksums by file of the shown result (through its place in the job's result).
     pub(super) fn checksums_by_file(&self) -> Option<Vec<Option<Checksum>>> {
         let origin = &self.shown.as_ref()?.origin;
-        Some(origin.iter().map(|&o| self.checksums.get(o as usize).cloned().flatten()).collect())
+        Some(origin.iter().map(|&o| self.checksums.get(o.as_usize()).cloned().flatten()).collect())
     }
 
     /// Starts a computation of every shown file's checksum with `algorithm` (an earlier one stops); `None` without
@@ -96,8 +96,8 @@ impl ComparedView {
         };
         let all = all.files.len();
         // By file index of the job's result.
-        let paths: Vec<(usize, PathBuf)> =
-            shown.result.files.iter().zip(&shown.origin).map(|(f, &i)| (i as usize, f.path.clone())).collect();
+        let paths: Vec<(FileIx, PathBuf)> =
+            shown.result.files.iter().zip(&shown.origin).map(|(f, &i)| (i, f.path.clone())).collect();
         self.stop();
         self.checksums = vec![None; all];
         self.algorithm = Some(algorithm);
@@ -109,9 +109,9 @@ impl ComparedView {
     }
 
     /// A checksum of computation `run` arrived from the worker.
-    pub(in crate::list) fn set_checksum(&mut self, run: u64, i: usize, value: Checksum) {
+    pub(in crate::list) fn set_checksum(&mut self, run: u64, i: FileIx, value: Checksum) {
         let Some(running) = self.running.as_mut().filter(|r| r.run == run) else { return };
-        let Some(slot) = self.checksums.get_mut(i) else { return };
+        let Some(slot) = self.checksums.get_mut(i.as_usize()) else { return };
         if slot.replace(value).is_none() {
             running.left -= 1;
         }

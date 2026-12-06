@@ -15,7 +15,10 @@ pub use drive::{DriveLetter, UncPath};
 pub use file_name::FileName;
 pub use item::{Item, name_of};
 pub use mounts::MountPoints;
-pub use naming::{CopyMark, NameParts, NameProblem, NameRules, NameShape, free_name, rename_selection, unique_name};
+pub use naming::{
+    CopyMark, FOREIGN_COPY_PREFIXES, FOREIGN_COPY_WORDS, NameParts, NameProblem, NameRules, NameShape, free_name,
+    rename_selection, unique_name,
+};
 pub use paths::{PathCase, PathKey, normalize, trim_trailing_separator};
 pub use place::{
     ArchiveFile, ArchiveFormat, ArchiveLocation, ArchivePath, Connector, FolderFormat, HostName, ItemLocation,

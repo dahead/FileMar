@@ -5,23 +5,68 @@
 //! content on the disk and other file systems are left out; hidden items only with
 //! [`Search::include_hidden`].
 
-use super::result::{CompareResult, Search, fail};
+use super::result::{FileIx, Search};
 use crate::control::Control;
 use crate::listing::DirReader;
 use crate::listing::{Attr, HardLinkId, ItemMeta};
 use crate::path::LocalPath;
 use crate::time::Timestamp;
-use crate::transfer::{OpCause, Progress};
+use crate::transfer::{OpCause, OpError, Progress};
 use crate::vfs::{FileIdentity, Files};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry as Slot;
 use std::ffi::OsStr;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// A walk leaves these files out: links, and cloud files whose reading would download them.
 fn skipped(meta: &ItemMeta) -> bool {
     meta.kind.is_link() || meta.attrs.cloud_state().needs_download()
+}
+
+/// What a comparison found wrong on its way, before its result is built.
+#[derive(Debug, Default)]
+pub(super) struct Run {
+    pub(super) errors: Vec<OpError>,
+    /// Given files that could not be read.
+    pub(super) failed: Vec<FileIx>,
+    pub(super) cancelled: bool,
+    /// Where the first pair of two files read side by side differed.
+    pub(super) difference: Option<u64>,
+}
+
+impl Run {
+    /// Notes a file or folder that could not be read; `given`: the given file it is.
+    pub(super) fn fail(&mut self, given: Option<FileIx>, path: &Path, cause: impl Into<OpCause>) {
+        self.failed.extend(given);
+        self.errors.push(OpError::new(path.to_path_buf(), cause));
+    }
+
+    /// Notes that the file of entry `e` could not be read.
+    pub(super) fn fail_entry(&mut self, c: &Candidates<'_>, e: EntryIx, error: io::Error) {
+        self.fail(c.given_index(e), &c.path(e), error);
+    }
+}
+
+/// Index of an entry in [`Candidates::entries`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(super) struct EntryIx(u32);
+
+impl EntryIx {
+    fn of_len(entries: &[Entry]) -> EntryIx {
+        EntryIx(entries.len() as u32)
+    }
+}
+
+/// Index of a folder in [`Candidates::dirs`].
+#[derive(Clone, Copy, Debug)]
+struct DirIx(u32);
+
+/// Where a name lies in [`Candidates::names`].
+#[derive(Clone, Copy, Debug)]
+struct NameSpan {
+    start: u32,
+    len: u32,
 }
 
 /// One file to compare.
@@ -44,10 +89,10 @@ impl Entry {
 
 #[derive(Clone, Copy, Debug)]
 enum Origin {
-    /// The given file of this index.
-    Given(u32),
-    /// Found by a walk: its folder in [`Candidates::dirs`], its name in the arena.
-    Found { dir: u32, name: u32, len: u32 },
+    /// The given file at this position (and file index of the result).
+    Given(FileIx),
+    /// Found by a walk: its folder and its name in the arena.
+    Found { dir: DirIx, name: NameSpan },
 }
 
 #[derive(Default)]
@@ -57,60 +102,61 @@ pub(super) struct Candidates<'a> {
     names: Vec<u8>,
     entries: Vec<Entry>,
     /// The entry of each given file (`None`: it could not be read).
-    given_entry: Vec<Option<u32>>,
+    given_entry: Vec<Option<EntryIx>>,
     /// One entry per distinct file, in the order found.
-    distinct: Vec<u32>,
+    distinct: Vec<EntryIx>,
     /// Other entries that lead to the file of a distinct entry (hard links).
-    aliases: HashMap<u32, Vec<u32>>,
+    aliases: HashMap<EntryIx, Vec<EntryIx>>,
 }
 
 impl Candidates<'_> {
-    pub(super) fn entries(&self) -> &[Entry] {
-        &self.entries
+    pub(super) fn entry(&self, e: EntryIx) -> &Entry {
+        &self.entries[e.0 as usize]
     }
 
     /// The entry of each given file (`None`: it could not be read).
-    pub(super) fn given_entry(&self) -> &[Option<u32>] {
+    pub(super) fn given_entry(&self) -> &[Option<EntryIx>] {
         &self.given_entry
     }
 
     /// One entry per distinct file, in the order found.
-    pub(super) fn distinct(&self) -> &[u32] {
+    pub(super) fn distinct(&self) -> &[EntryIx] {
         &self.distinct
     }
 
-    pub(super) fn path(&self, e: u32) -> PathBuf {
-        match self.entries[e as usize].origin {
-            Origin::Given(i) => self.given[i as usize].clone(),
-            Origin::Found { dir, name, len } => {
-                let bytes = &self.names[name as usize..(name + len) as usize];
+    pub(super) fn path(&self, e: EntryIx) -> PathBuf {
+        match self.entry(e).origin {
+            Origin::Given(i) => self.given[i.as_usize()].clone(),
+            Origin::Found { dir, name } => {
+                let bytes = &self.names[name.start as usize..(name.start + name.len) as usize];
                 // SAFETY: the bytes are one whole name taken with `as_encoded_bytes` in this process.
                 let name = unsafe { OsStr::from_encoded_bytes_unchecked(bytes) };
-                self.dirs[dir as usize].join(name).into_path_buf()
+                self.dirs[dir.0 as usize].join(name).into_path_buf()
             }
         }
     }
 
     /// The given file an entry stands for.
-    pub(crate) fn given_index(&self, e: u32) -> Option<u32> {
-        match self.entries[e as usize].origin {
+    pub(super) fn given_index(&self, e: EntryIx) -> Option<FileIx> {
+        match self.entry(e).origin {
             Origin::Given(i) => Some(i),
             Origin::Found { .. } => None,
         }
     }
 
     /// The paths a distinct entry stands for: itself and its aliases.
-    pub(crate) fn with_aliases(&self, e: u32) -> impl Iterator<Item = u32> + '_ {
+    pub(super) fn with_aliases(&self, e: EntryIx) -> impl Iterator<Item = EntryIx> + '_ {
         std::iter::once(e).chain(self.aliases.get(&e).into_iter().flatten().copied())
     }
 
-    fn push(&mut self, entry: Entry, identity: Option<FileIdentity>, seen: &mut HashMap<FileIdentity, u32>) {
+    fn push(&mut self, entry: Entry, identity: Option<FileIdentity>, seen: &mut HashMap<FileIdentity, EntryIx>) {
+        let e = EntryIx::of_len(&self.entries);
         self.entries.push(entry);
-        self.register(self.entries.len() as u32 - 1, identity, seen);
+        self.register(e, identity, seen);
     }
 
     /// Makes the stored entry `e` a distinct file, or an alias of the first entry with its identity.
-    fn register(&mut self, e: u32, identity: Option<FileIdentity>, seen: &mut HashMap<FileIdentity, u32>) {
+    fn register(&mut self, e: EntryIx, identity: Option<FileIdentity>, seen: &mut HashMap<FileIdentity, EntryIx>) {
         match identity.map(|id| seen.entry(id)) {
             Some(Slot::Occupied(first)) => self.aliases.entry(*first.get()).or_default().push(e),
             Some(Slot::Vacant(slot)) => {
@@ -122,20 +168,21 @@ impl Candidates<'_> {
     }
 }
 
-/// Collects what `search` names. Unreadable files and folders go into `result` (given files as failed); a
-/// cancelled walk sets [`CompareResult::cancelled`].
+/// Collects what `search` names. Unreadable files and folders go into `run` (given files as failed); a cancelled
+/// walk sets [`Run::cancelled`].
 pub(super) fn collect<'a>(
     search: &Search<'a>,
     reader: &dyn DirReader,
     files: &dyn Files,
     control: &Control,
     progress: &Progress,
-    result: &mut CompareResult,
+    run: &mut Run,
 ) -> Candidates<'a> {
     let mut c = Candidates { given: search.files, ..Default::default() };
-    let mut seen: HashMap<FileIdentity, u32> = HashMap::new();
+    let mut seen: HashMap<FileIdentity, EntryIx> = HashMap::new();
     let folders = outermost(search.folders);
     for (i, path) in search.files.iter().enumerate() {
+        let i = FileIx::from_usize(i);
         // A file inside a searched folder is found there.
         if folders.iter().any(|f| path.starts_with(f)) {
             c.given_entry.push(None);
@@ -144,24 +191,24 @@ pub(super) fn collect<'a>(
         let meta = match std::fs::metadata(path) {
             Ok(meta) if meta.is_file() => crate::listing::meta_from_std(&meta),
             Ok(_) => {
-                fail(result, Some(i as u32), path, OpCause::NotRegularFile);
+                run.fail(Some(i), path, OpCause::NotRegularFile);
                 c.given_entry.push(None);
                 continue;
             }
             Err(e) => {
-                fail(result, Some(i as u32), path, e);
+                run.fail(Some(i), path, e);
                 c.given_entry.push(None);
                 continue;
             }
         };
-        c.given_entry.push(Some(c.entries.len() as u32));
-        let entry = Entry { size: meta.size, modified: meta.modified, origin: Origin::Given(i as u32) };
+        c.given_entry.push(Some(EntryIx::of_len(&c.entries)));
+        let entry = Entry { size: meta.size, modified: meta.modified, origin: Origin::Given(i) };
         c.push(entry, files.identity(path), &mut seen);
         progress.add_totals(0, 1);
     }
     for folder in folders {
-        if walk(folder, search.include_hidden, reader, files, control, progress, &mut c, &mut seen, result).is_err() {
-            result.cancelled = true;
+        if walk(folder, search.include_hidden, reader, files, control, progress, &mut c, &mut seen, run).is_err() {
+            run.cancelled = true;
             break;
         }
     }
@@ -190,8 +237,8 @@ fn walk(
     control: &Control,
     progress: &Progress,
     c: &mut Candidates<'_>,
-    seen: &mut HashMap<FileIdentity, u32>,
-    result: &mut CompareResult,
+    seen: &mut HashMap<FileIdentity, EntryIx>,
+    run: &mut Run,
 ) -> Result<(), crate::control::Cancelled> {
     let volumes = reader.volumes(root);
     if volumes.no_sizes {
@@ -200,11 +247,11 @@ fn walk(
     }
     let mut stack: Vec<LocalPath> = vec![root.clone()];
     // Entries of files with several names, registered once their identity is known.
-    let mut linked: Vec<u32> = Vec::new();
+    let mut linked: Vec<EntryIx> = Vec::new();
     while let Some(dir) = stack.pop() {
         control.checkpoint()?;
         progress.set_current(&dir);
-        let d = c.dirs.len() as u32;
+        let d = DirIx(c.dirs.len() as u32);
         let names = &mut c.names;
         let mut found: Vec<(Entry, Option<HardLinkId>)> = Vec::new();
         let read = reader.read_dir(&dir, &mut |name, meta: ItemMeta| {
@@ -222,12 +269,13 @@ fn walk(
                 return;
             }
             let bytes = name.as_encoded_bytes();
-            let origin = Origin::Found { dir: d, name: names.len() as u32, len: bytes.len() as u32 };
+            let span = NameSpan { start: names.len() as u32, len: bytes.len() as u32 };
+            let origin = Origin::Found { dir: d, name: span };
             names.extend_from_slice(bytes);
             found.push((Entry { size: meta.size, modified: meta.modified, origin }, meta.hard_link_id));
         });
         if let Err(e) = read {
-            fail(result, None, &dir, e);
+            run.fail(None, &dir, e);
         }
         if found.is_empty() {
             continue;
@@ -238,7 +286,7 @@ fn walk(
             if link.is_none() {
                 c.push(entry, None, seen);
             } else {
-                linked.push(c.entries.len() as u32);
+                linked.push(EntryIx::of_len(&c.entries));
                 c.entries.push(entry);
             }
         }
@@ -249,9 +297,4 @@ fn walk(
         c.register(e, identity, seen);
     }
     Ok(())
-}
-
-/// Notes in `result` that the file of entry `e` could not be read.
-pub(super) fn fail_entry(result: &mut CompareResult, c: &Candidates<'_>, e: u32, error: io::Error) {
-    fail(result, c.given_index(e), &c.path(e), error);
 }

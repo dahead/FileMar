@@ -5,8 +5,11 @@
 //! one such as a language code) and without version marks at its end. Numbers alone are no version mark, so a
 //! series such as `IMG_0001.jpg`, `IMG_0002.jpg` stays apart.
 
-/// Words that mark a version when they end a name (optionally followed by a number).
-const MARKS: [&str; 11] = ["final", "draft", "copy", "kopie", "old", "new", "backup", "bak", "orig", "edit", "edited"];
+use crate::path::FOREIGN_COPY_WORDS;
+
+/// Words that mark a version when they end a name (optionally followed by a number), besides the words other
+/// programs use to name copies.
+const MARKS: [&str; 9] = ["final", "draft", "old", "new", "backup", "bak", "orig", "edit", "edited"];
 /// Characters that separate a version mark from the name.
 const SEPARATORS: [char; 4] = [' ', '_', '-', '.'];
 
@@ -70,7 +73,7 @@ fn is_mark(token: &str) -> bool {
         return true;
     }
     let word = token.trim_end_matches(|c: char| c.is_ascii_digit());
-    MARKS.contains(&word)
+    MARKS.contains(&word) || FOREIGN_COPY_WORDS.contains(&word)
 }
 
 /// Names that belong together: their positions in the names given to [`stacks`], in that order.

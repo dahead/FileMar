@@ -20,5 +20,5 @@ mod result;
 mod search;
 
 pub use read::ContentHash;
-pub use result::{CompareResult, File, Group, Pairing, Search};
+pub use result::{CompareResult, File, FileIx, GivenFiles, Group, Pairing, Scope, Search};
 pub use search::compare;

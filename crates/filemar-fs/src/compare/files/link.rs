@@ -18,8 +18,10 @@ pub struct LinkPair {
     pub duplicate: PathBuf,
     pub kept: PathBuf,
     pub size: u64,
-    /// Last modified of the duplicate and of the kept file.
-    pub modified: [Option<Timestamp>; 2],
+    /// Last modified of the duplicate.
+    pub duplicate_modified: Option<Timestamp>,
+    /// Last modified of the kept file.
+    pub kept_modified: Option<Timestamp>,
 }
 
 /// Replaces each pair's duplicate with a hard link to its kept file; returns the pairs done and the errors. A
@@ -71,7 +73,7 @@ fn link_one(pair: &LinkPair, files: &dyn Files, trash: &dyn Trash) -> Result<boo
             m.is_file() && m.len() == pair.size && crate::listing::meta_from_std(&m).modified == modified
         })
     };
-    if !as_compared(&pair.duplicate, pair.modified[0]) || !as_compared(&pair.kept, pair.modified[1]) {
+    if !as_compared(&pair.duplicate, pair.duplicate_modified) || !as_compared(&pair.kept, pair.kept_modified) {
         return Err(OpCause::ChangedSince);
     }
     if same_file(files, &pair.duplicate, &pair.kept) == Some(true) {

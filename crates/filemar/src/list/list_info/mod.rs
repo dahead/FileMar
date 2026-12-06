@@ -12,7 +12,7 @@ use filemar_core::folder_colors::Rgb;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::archive::FolderFormat;
 use filemar_fs::compare::CompareMark;
-use filemar_fs::compare::CompareResult;
+use filemar_fs::compare::{CompareResult, FileIx};
 use filemar_fs::listing::FileItem;
 use filemar_fs::listing::{DuplicateGroup, ItemIx, ItemVec};
 use filemar_fs::path::{ItemLocation, LocalPath, Place};
@@ -290,16 +290,16 @@ impl<'a> ListInfo<'a> {
     }
 
     /// The item of file `f` of the shown compare result (a duplicate group's file).
-    pub(super) fn compared_item(&self, core: &ListCore, f: u32) -> ItemIx {
+    pub(super) fn compared_item(&self, core: &ListCore, f: FileIx) -> ItemIx {
         // `read_compared` pushes one item per file of the result, in its order, so file `f` is item `f`.
-        let i = ItemIx::new(f);
+        let i = ItemIx::from_usize(f.as_usize());
         debug_assert!(
             self.compare_result(core).is_none_or(|r| {
-                let path = &r.files[f as usize].path;
+                let path = &r.file(f).path;
                 // Items still loading are not there yet.
                 !core.listing().contains(i) || core.listing().os_name(i) == path.file_name().unwrap_or(path.as_os_str())
             }),
-            "file {f} of the compare result is not item {f}"
+            "file {f:?} of the compare result is not item {i:?}"
         );
         i
     }

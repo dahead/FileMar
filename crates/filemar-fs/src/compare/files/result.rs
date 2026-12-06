@@ -3,8 +3,8 @@
 use super::read::ContentHash;
 use crate::path::LocalPath;
 use crate::time::Timestamp;
-use crate::transfer::{OpCause, OpError};
-use std::path::{Path, PathBuf};
+use crate::transfer::OpError;
+use std::path::PathBuf;
 
 /// What to compare: files given one by one and folders searched with everything below them.
 #[derive(Clone, Copy, Debug, Default)]
@@ -13,6 +13,22 @@ pub struct Search<'a> {
     pub folders: &'a [LocalPath],
     /// Hidden files below the folders count too.
     pub include_hidden: bool,
+}
+
+/// Index of a file in [`CompareResult::files`]. With given files only ([`Scope::Given`]) it is also the given
+/// file's position in [`Search::files`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct FileIx(u32);
+
+impl FileIx {
+    /// From a position in the files (a comparison never holds more than `u32::MAX` files).
+    pub const fn from_usize(i: usize) -> Self {
+        Self(i as u32)
+    }
+
+    pub const fn as_usize(self) -> usize {
+        self.0 as usize
+    }
 }
 
 /// One compared file.
@@ -31,8 +47,8 @@ pub struct File {
 pub struct Group {
     pub hash: ContentHash,
     pub size: u64,
-    /// Indices into [`CompareResult::files`], in the order they were given or found.
-    pub files: Vec<u32>,
+    /// Its files, in the order they were given or found.
+    pub files: Vec<FileIx>,
 }
 
 /// The answer for exactly two files.
@@ -45,37 +61,79 @@ pub enum Pairing {
     DifferentSizes,
 }
 
+/// What a comparison found beyond the duplicate groups, by what it was asked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Scope {
+    /// Only files given one by one: [`CompareResult::files`] holds every given file, in the given order.
+    Given(GivenFiles),
+    /// Folders were searched: [`CompareResult::files`] holds only the files of the duplicate groups, and the others
+    /// are counted.
+    Searched {
+        /// Files without a duplicate.
+        unique: usize,
+    },
+}
+
+impl Default for Scope {
+    fn default() -> Self {
+        Scope::Given(GivenFiles::default())
+    }
+}
+
+/// The answer for files given one by one.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GivenFiles {
+    /// Files without a duplicate, in the given order.
+    pub unique: Vec<FileIx>,
+    /// Files that could not be read ([`CompareResult::errors`] says why).
+    pub failed: Vec<FileIx>,
+    /// Exactly two files were given and both could be read.
+    pub pairing: Option<Pairing>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CompareResult {
-    /// Without folders: every given file, in the given order. With folders: the files of the duplicate groups.
     pub files: Vec<File>,
     /// Duplicate groups, largest files first.
     pub groups: Vec<Group>,
-    /// Files without a duplicate, in the order they were given (without folders only).
-    pub unique: Vec<u32>,
     /// Files compared (every path, also a file's other names).
     pub compared: usize,
-    /// Files without a duplicate (also when they are not listed).
-    pub unique_count: usize,
-    /// Unique files are listed in [`CompareResult::unique`] (no folder was searched).
-    pub lists_unique: bool,
-    /// Given files that could not be read (without folders only; [`CompareResult::errors`] has them all).
-    pub failed: Vec<u32>,
+    pub scope: Scope,
     pub errors: Vec<OpError>,
-    /// Exactly two files were given and both could be read.
-    pub pairing: Option<Pairing>,
     pub cancelled: bool,
 }
 
 impl CompareResult {
+    pub fn file(&self, i: FileIx) -> &File {
+        &self.files[i.as_usize()]
+    }
+
     /// Files in duplicate groups.
     pub fn duplicate_files(&self) -> usize {
         self.groups.iter().map(|g| g.files.len()).sum()
     }
-}
 
-/// Notes in `result` a file or folder that could not be read; `given` is its index among the given files.
-pub(super) fn fail(result: &mut CompareResult, given: Option<u32>, path: &Path, cause: impl Into<OpCause>) {
-    result.failed.extend(given);
-    result.errors.push(OpError::new(path.to_path_buf(), cause));
+    /// Files without a duplicate (also when they are not listed).
+    pub fn unique_count(&self) -> usize {
+        match &self.scope {
+            Scope::Given(given) => given.unique.len(),
+            Scope::Searched { unique } => *unique,
+        }
+    }
+
+    /// The listed files without a duplicate (none when folders were searched).
+    pub fn unique(&self) -> &[FileIx] {
+        match &self.scope {
+            Scope::Given(given) => &given.unique,
+            Scope::Searched { .. } => &[],
+        }
+    }
+
+    /// The answer for exactly two given files.
+    pub fn pairing(&self) -> Option<Pairing> {
+        match &self.scope {
+            Scope::Given(given) => given.pairing,
+            Scope::Searched { .. } => None,
+        }
+    }
 }

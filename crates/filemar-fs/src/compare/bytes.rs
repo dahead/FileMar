@@ -1,6 +1,7 @@
 //! Comparing two files byte by byte ([`compare_bytes`]), with the answer as a [`ByteVerdict`]: the same, different,
 //! not readable, or stopped before an answer.
 
+use super::listings::Verdict;
 use crate::control::{Cancelled, Control};
 use crate::transfer::IoFailure;
 use std::fs::File;
@@ -16,6 +17,26 @@ pub enum ByteVerdict {
     Unreadable(IoFailure),
     /// Stopped before it knew.
     Stopped,
+}
+
+impl ByteVerdict {
+    /// What it decided (`None`: unreadable or stopped, nothing decided).
+    pub fn verdict(&self) -> Option<Verdict> {
+        match self {
+            ByteVerdict::Same => Some(Verdict::Same),
+            ByteVerdict::Differs => Some(Verdict::Differs),
+            ByteVerdict::Unreadable(_) | ByteVerdict::Stopped => None,
+        }
+    }
+}
+
+impl From<Verdict> for ByteVerdict {
+    fn from(verdict: Verdict) -> Self {
+        match verdict {
+            Verdict::Same => ByteVerdict::Same,
+            Verdict::Differs => ByteVerdict::Differs,
+        }
+    }
 }
 
 /// Byte-by-byte comparison of two files (stops at the first difference; cancellable). Regular files only: opening

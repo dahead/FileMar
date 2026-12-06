@@ -4,7 +4,7 @@
 //! record goes and no open compare view keeps it. Also the result's texts: the one-line summary of the card and
 //! the bar, and the plain text of Copy and "Export as .txt…", with the [`Checksum`]s computed for the files.
 
-use filemar_fs::compare::{CompareResult, ContentHash, Pairing};
+use filemar_fs::compare::{CompareResult, ContentHash, FileIx, Pairing};
 use filemar_fs::listing::ItemVec;
 use filemar_fs::transfer::{IoFailure, JobId};
 use filemar_fs::usage::{Digest, HashAlgorithm};
@@ -20,7 +20,7 @@ pub(crate) type SharedResult = Arc<OnceLock<CompareResult>>;
 #[derive(Debug, Default)]
 pub(crate) struct Shown {
     pub(crate) result: CompareResult,
-    pub(crate) origin: ItemVec<u32>,
+    pub(crate) origin: ItemVec<FileIx>,
 }
 
 /// A checksum computed on demand for a compared file: its value, or why the file could not be hashed.
@@ -59,7 +59,7 @@ pub(crate) fn get(id: JobId) -> Option<SharedResult> {
 
 /// "Identical", "Different from byte 1,235", "12 files: 2 duplicate groups (5 files), 7 unique".
 pub(crate) fn summary(result: &CompareResult) -> String {
-    match result.pairing {
+    match result.pairing() {
         Some(Pairing::Identical) => return t("compare.identical").to_owned(),
         Some(Pairing::DifferentSizes) => return t("compare.different_sizes").to_owned(),
         // Byte offsets count from 1 for people.
@@ -68,7 +68,7 @@ pub(crate) fn summary(result: &CompareResult) -> String {
     }
     let files = tn!("compare.n_files", result.compared);
     let groups = tn!("compare.n_duplicate_groups", result.groups.len(), result.groups.len(), result.duplicate_files());
-    let unique = tn!("compare.n_unique", result.unique_count);
+    let unique = tn!("compare.n_unique", result.unique_count());
     tf!("compare.summary", files, groups, unique)
 }
 
@@ -78,10 +78,10 @@ pub(crate) fn summary(result: &CompareResult) -> String {
 pub(crate) fn export_text(result: &CompareResult, checksums: Option<(HashAlgorithm, &[Option<Checksum>])>) -> String {
     let mut out = summary(result);
     out.push('\n');
-    let line = |out: &mut String, i: u32| {
-        out.push_str(&result.files[i as usize].path.to_string_lossy());
+    let line = |out: &mut String, i: FileIx| {
+        out.push_str(&result.file(i).path.to_string_lossy());
         if let Some((algorithm, values)) = checksums
-            && let Some(Some(value)) = values.get(i as usize)
+            && let Some(Some(value)) = values.get(i.as_usize())
         {
             out.push_str(&format!("  {} {value}", algorithm.name()));
         }
@@ -95,11 +95,11 @@ pub(crate) fn export_text(result: &CompareResult, checksums: Option<(HashAlgorit
             line(&mut out, i);
         }
     }
-    if !result.unique.is_empty() {
+    if !result.unique().is_empty() {
         out.push('\n');
-        out.push_str(&tn!("compare.n_unique", result.unique.len()));
+        out.push_str(&tn!("compare.n_unique", result.unique().len()));
         out.push('\n');
-        for &i in &result.unique {
+        for &i in result.unique() {
             line(&mut out, i);
         }
     }

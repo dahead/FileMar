@@ -74,15 +74,34 @@ pub struct CopyMark {
 }
 
 impl CopyMark {
-    /// The mark of the current language (a text without `{}` goes after the stem).
+    /// The mark of the current language.
     pub fn current() -> CopyMark {
-        let text = filemar_i18n::t("ops.copy_name");
+        CopyMark::parse(filemar_i18n::t("ops.copy_name"))
+    }
+
+    /// The marks of every embedded language, English first: a copy made in any of them is recognized.
+    pub fn all() -> impl Iterator<Item = CopyMark> {
+        filemar_i18n::Language::all().map(|language| CopyMark::parse(language.text("ops.copy_name")))
+    }
+
+    /// The mark of the text `text` of `ops.copy_name` (a text without `{}` goes after the stem).
+    fn parse(text: &'static str) -> CopyMark {
         match text.split_once("{}") {
             Some((before, after)) => CopyMark { before, after },
             None => CopyMark { before: "", after: text },
         }
     }
 }
+
+/// Words other programs put before an original name to name a copy, lower case ("Copy of a.txt", "Kopie von
+/// a.txt"). With [`FOREIGN_COPY_WORDS`] this is how Windows, macOS and the file managers on Linux name copies in
+/// English and German, and filemar recognizes them whatever its own language.
+pub const FOREIGN_COPY_PREFIXES: [&str; 2] = ["copy of", "kopie von"];
+
+/// Words other programs put after an original name to name a copy, lower case ("a - Copy.txt", "a copy 2.txt", "a
+/// (Kopie).txt"): how Windows, macOS and the file managers on Linux name copies in English and German, recognized
+/// whatever filemar's own language.
+pub const FOREIGN_COPY_WORDS: [&str; 2] = ["copy", "kopie"];
 
 /// First free name for `name` (`exists` tells whether one is taken): without `mark` the name itself, else
 /// `stem (2)ext`, `stem (3)ext`, ...; with `mark` `{before}stem{after}ext`, then `{before}stem{after} (2)ext`, ...
