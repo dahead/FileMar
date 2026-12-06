@@ -133,11 +133,11 @@ impl Render for Root {
             } else {
                 root = root.children(self.with_part(search_ui::at, window, cx, |s, wcx| s.chips_bar(p, wcx)));
             }
-            let enabled = {
+            let buttons = {
                 let states = super::command_state::CommandStates::of(self, window, cx);
-                super::compare_bar::BUTTONS.map(|(_, _, cmd)| states.enabled(cmd, cx))
+                super::compare_bar::BUTTONS.map(|button| button.ready(states.enabled(button.cmd, cx)))
             };
-            root = root.children(self.with_part(compare::at, window, cx, |c, wcx| c.bar(enabled, p, wcx)));
+            root = root.children(self.with_part(compare::at, window, cx, |c, wcx| c.bar(buttons, p, wcx)));
             root = root.children(self.with_part(compare::at, window, cx, |c, wcx| c.result_bar(p, wcx)));
         }
         let mut row = div().flex().flex_row().flex_1().min_h_0();

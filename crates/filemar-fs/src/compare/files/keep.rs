@@ -21,6 +21,11 @@ pub enum Keep {
     FirstInList,
 }
 
+impl Keep {
+    /// Every rule, in the order the menus offer them.
+    pub const ALL: [Keep; 5] = [Keep::FirstInList, Keep::Oldest, Keep::Newest, Keep::ShortestPath, Keep::OriginalName];
+}
+
 /// One file of a group as the list shows it.
 #[derive(Clone, Copy, Debug)]
 pub struct Candidate<'a> {

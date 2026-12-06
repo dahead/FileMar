@@ -3,16 +3,20 @@
 //! told apart is [`CompareOptions`]: by time and size (fast), by size alone, or by content, where pairs of equal size
 //! are left to a byte comparison ([`Pending::files`], settled with [`Comparison::settle`]). Folders compare by
 //! existence, or with [`CompareOptions::subfolders`] by everything below them ([`TreeCompare`]; the pairs wait in
-//! [`Pending::folders`]). The two sides of a comparison are [`Sides`].
+//! [`Pending::folders`]). [`compare_lists`] does all of it and keeps what it read in a [`PairCache`]. The two sides of
+//! a comparison are [`Sides`].
 
 mod bytes;
+mod cache;
 mod listings;
 mod sides;
 mod tree;
 
 pub use bytes::{ByteVerdict, compare_bytes};
+pub use cache::{ListsJob, PairCache, Progress, ProgressCount, ReadId, compare_lists, inside};
 pub use listings::{
-    CompareCounts, CompareMark, CompareMode, CompareOptions, Comparison, Pending, Verdict, compare, counts,
+    CompareCounts, CompareMark, CompareMode, CompareOptions, Comparison, FilterMark, FilterMarks, Pending, Verdict,
+    compare, counts,
 };
 pub use sides::Sides;
 pub use tree::{BytePair, FolderVerdict, PairStamp, RelPath, Times, TreeCompare};

@@ -17,7 +17,6 @@ mod compare;
 mod compare_bar;
 pub(crate) mod compare_files;
 mod compare_result_bar;
-mod compare_work;
 mod context_menu;
 mod delete;
 mod dialog;

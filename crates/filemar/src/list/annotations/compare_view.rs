@@ -80,7 +80,7 @@ impl FileList {
     }
 
     /// While checksums are computed: how many are done of how many.
-    pub(crate) fn checksum_progress(&self) -> Option<(usize, usize)> {
+    pub(crate) fn checksum_progress(&self) -> Option<filemar_fs::compare::Progress> {
         self.annotations.compared().progress()
     }
 

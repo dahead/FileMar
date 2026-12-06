@@ -172,7 +172,7 @@ Review item 6 is closed after D9e.
 | D15a **done** | archive entries, formats, `FileStamp`, media formats in fs; K6 (`archive::walk`) | F24, F26, F27, F31, F63 |
 | D15b **done** | the app's archive facade (also `JobSpec::Extract` and the extract dialog carrying `ArchiveFile`s), previews, icons | SV1, SV2, SV9, IC3, PV1, DL11 |
 | D16a **done** | compare types in fs, copy-mark table; K10 | F32, F33, F35, F36, F37, F38, F39 |
-| D16b | compare cache into fs (on `ByteVerdict`; already keyed by `RelPath` with `PairStamp`/`Times` and `Verdict` values), compare bar | A21, A22, A23, A24, L5 |
+| D16b **done** | compare cache into fs (on `ByteVerdict`; already keyed by `RelPath` with `PairStamp`/`Times` and `Verdict` values), compare bar | A21, A22, A23, A24, L5 |
 | D17a | `SavedSearch` typed; K6 (`search::walk` counts unreadable folders) | F54, F55, F56, F57 (rest) |
 | D17b | saved searches by id in the app, `SearchScope`, chips; K6 (the count in the search status) | A39, A54, A55, A74, L6, L7, DL4, FN1, FN2 |
 | D13a | `ProgramCall`, `ArgTemplate`, `Placeholder`, `ShellId`, switches | C9, C10, C11, C13, C14, C15 |

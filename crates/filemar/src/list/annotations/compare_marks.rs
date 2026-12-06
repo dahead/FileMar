@@ -5,7 +5,7 @@
 use crate::list::Effects;
 use crate::list::shaping::CompareStage;
 use filemar_core::step::Step;
-use filemar_fs::compare::{CompareCounts, CompareMark};
+use filemar_fs::compare::{CompareCounts, CompareMark, FilterMark, FilterMarks, Progress};
 use filemar_fs::listing::{ItemIx, ItemVec, SortKey, row_of};
 use filemar_view::core::{IndexStamp, ListingStamp};
 
@@ -14,7 +14,7 @@ use filemar_view::core::{IndexStamp, ListingStamp};
 pub(in crate::list) struct CompareMarks {
     marks: Option<(ListingStamp, ItemVec<CompareMark>)>,
     /// Content mode: files compared byte by byte so far, of how many.
-    progress: Option<(usize, usize)>,
+    progress: Option<Progress>,
     /// Which marked items are shown (the compare chips).
     show: CompareShow,
     /// Totals before `show` hid items (`None` while it hides nothing).
@@ -23,31 +23,38 @@ pub(in crate::list) struct CompareMarks {
     version: u64,
 }
 
-/// The marks the compare chips filter by, in chip order.
-pub(crate) const FILTER_MARKS: [CompareMark; 4] =
-    [CompareMark::OnlyHere, CompareMark::Newer, CompareMark::Older, CompareMark::Different];
-
 /// Which items a list shows while comparing: with marks chosen only those, and without same items when asked.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct CompareShow {
-    /// Chosen marks, by index in [`FILTER_MARKS`] (none chosen: every mark).
-    pub(crate) only: [bool; 4],
+    /// Chosen marks (none chosen: every mark).
+    pub(crate) only: FilterMarks,
     pub(crate) hide_same: bool,
 }
 
 impl CompareShow {
     pub(crate) fn is_active(self) -> bool {
-        self.hide_same || self.only.contains(&true)
+        self.hide_same || !self.only.is_empty()
     }
 
     /// Items without a mark (added after the comparison) stay shown until the next one.
     pub(in crate::list) fn keeps(self, mark: Option<CompareMark>) -> bool {
-        let chosen = self.only.contains(&true);
-        match mark {
+        match mark.map(FilterMark::of) {
             None => true,
-            Some(CompareMark::Same) => !self.hide_same && !chosen,
-            Some(m) => !chosen || FILTER_MARKS.iter().zip(self.only).any(|(&k, on)| on && k == m),
+            // The same on both sides.
+            Some(None) => !self.hide_same && self.only.is_empty(),
+            Some(Some(mark)) => self.only.is_empty() || self.only.contains(mark),
         }
+    }
+}
+
+/// The chip and status bar text of `count` items carrying `mark` ("3 newer").
+pub(crate) fn filter_mark_label(mark: FilterMark, count: usize) -> String {
+    use filemar_i18n::tf;
+    match mark {
+        FilterMark::OnlyHere => tf!("list.only_here", count),
+        FilterMark::Newer => tf!("list.newer", count),
+        FilterMark::Older => tf!("list.older", count),
+        FilterMark::Different => tf!("list.different", count),
     }
 }
 
@@ -117,13 +124,13 @@ impl CompareMarks {
         Effects::REBUILD | Effects::NOTIFY
     }
 
-    /// `(done, total)` of a running byte comparison.
-    pub(in crate::list) fn progress(&self) -> Option<(usize, usize)> {
+    /// How far a running byte comparison is.
+    pub(in crate::list) fn progress(&self) -> Option<Progress> {
         self.progress
     }
 
     /// How far the byte comparison is (`None` when it is not running); returns whether that changed.
-    pub(super) fn set_progress(&mut self, progress: Option<(usize, usize)>) -> Effects {
+    pub(super) fn set_progress(&mut self, progress: Option<Progress>) -> Effects {
         if self.progress == progress {
             return Effects::NONE;
         }

@@ -4,8 +4,8 @@
 //! record goes and no open compare view keeps it. Also the result's texts: the one-line summary of the card and
 //! the bar, and the plain text of Copy and "Export as .txt…", with the [`Checksum`]s computed for the files.
 
-use filemar_fs::compare::{CompareResult, ContentHash, FileIx, Pairing};
-use filemar_fs::listing::ItemVec;
+use filemar_fs::compare::{CompareFile, CompareResult, ContentHash, FileIx, Pairing};
+use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_fs::transfer::{IoFailure, JobId};
 use filemar_fs::usage::{Digest, HashAlgorithm};
 use filemar_i18n::t;
@@ -15,12 +15,48 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 /// A comparison's result, set once when its job ends.
 pub(crate) type SharedResult = Arc<OnceLock<CompareResult>>;
 
-/// A result as a compare view shows it now (fs's `compare::current_presence`): `origin[i]` is the index in the job's
-/// result of item `i`, which is file `i` of `result`.
+/// A result as a compare view shows it now (fs's `compare::current_presence`), and which item of the view each of its
+/// files is: the view lists one item per file, in the order of [`Shown::files`]. Only this type converts between
+/// the result's files and the view's items.
 #[derive(Debug, Default)]
 pub(crate) struct Shown {
-    pub(crate) result: CompareResult,
-    pub(crate) origin: ItemVec<FileIx>,
+    result: CompareResult,
+    /// Per item, the index its file has in the job's result.
+    origin: ItemVec<FileIx>,
+}
+
+/// One file of a [`Shown`] result.
+pub(crate) struct ShownFile<'a> {
+    pub(crate) file: &'a CompareFile,
+    /// Its index in the job's result (what was computed for the job's files is kept by it).
+    pub(crate) origin: FileIx,
+}
+
+impl Shown {
+    /// `result` as it stands now, with the index in the job's result of each of its files.
+    pub(crate) fn new(result: CompareResult, origin: Vec<FileIx>) -> Shown {
+        debug_assert_eq!(result.files.len(), origin.len());
+        Shown { result, origin: ItemVec::from_vec(origin) }
+    }
+
+    pub(crate) fn result(&self) -> &CompareResult {
+        &self.result
+    }
+
+    /// The files in the order of the view's items: the view lists exactly these, one item each.
+    pub(crate) fn files(&self) -> impl Iterator<Item = ShownFile<'_>> {
+        self.result.files.iter().zip(self.origin.iter()).map(|(file, &origin)| ShownFile { file, origin })
+    }
+
+    /// The view's item of file `f` of the result.
+    pub(crate) fn item_of(&self, f: FileIx) -> ItemIx {
+        ItemIx::from_usize(f.as_usize())
+    }
+
+    /// The index in the job's result of the file item `i` shows.
+    pub(crate) fn origin_of(&self, i: ItemIx) -> Option<FileIx> {
+        self.origin.get(i).copied()
+    }
 }
 
 /// A checksum computed on demand for a compared file: its value, or why the file could not be hashed.

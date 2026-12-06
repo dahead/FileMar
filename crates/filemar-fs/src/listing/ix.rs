@@ -61,6 +61,11 @@ impl<T> ItemVec<T> {
         self.0.len()
     }
 
+    /// The index of every entry, in order.
+    pub fn ixs(&self) -> impl Iterator<Item = ItemIx> + use<T> {
+        (0..self.0.len()).map(ItemIx::from_usize)
+    }
+
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }

@@ -2,10 +2,10 @@
 //! item that differs from the other list's folder, items that are the same faded, totals in the status bar, and
 //! "Select differences".
 
-use super::compare_marks::CompareShow;
+use super::compare_marks::{CompareShow, filter_mark_label};
 use crate::list::{Effects, FileList};
 use filemar_core::step::Step;
-use filemar_fs::compare::{CompareCounts, CompareMark};
+use filemar_fs::compare::{CompareCounts, CompareMark, FilterMark, Progress};
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_ui_base::notice::Notice;
 use filemar_view::core::ListingStamp;
@@ -37,13 +37,13 @@ impl FileList {
         self.compare_counts()
     }
 
-    /// `(done, total)` of a running byte comparison.
-    pub(crate) fn compare_progress(&self) -> Option<(usize, usize)> {
+    /// How far a running byte comparison is.
+    pub(crate) fn compare_progress(&self) -> Option<Progress> {
         self.annotations.compare().progress()
     }
 
     /// Shows how far the byte comparison is (`None` when it is not running).
-    pub(crate) fn set_compare_progress(&mut self, progress: Option<(usize, usize)>, cx: &mut gpui::Context<Self>) {
+    pub(crate) fn set_compare_progress(&mut self, progress: Option<Progress>, cx: &mut gpui::Context<Self>) {
         let fx = self.annotations.compare_mut().set_progress(progress);
         self.apply(fx, cx);
     }
@@ -118,20 +118,16 @@ impl FileList {
             .annotations
             .compare()
             .progress()
-            .map(|(done, total)| filemar_i18n::tf!("list.compare_contents", done, total));
+            .map(|Progress { done, total }| filemar_i18n::tf!("list.compare_contents", done, total));
         let Some(c) = self.compare_counts() else {
             if let Some(progress) = progress {
                 out.push_str(&filemar_i18n::tf!("list.compare", progress));
             }
             return;
         };
-        let parts = [
-            (c.only_here, filemar_i18n::tf!("list.only_here", c.only_here)),
-            (c.newer, filemar_i18n::tf!("list.newer", c.newer)),
-            (c.older, filemar_i18n::tf!("list.older", c.older)),
-            (c.different, filemar_i18n::tf!("list.different", c.different)),
-        ];
-        let mut shown: Vec<&str> = parts.iter().filter(|(n, _)| *n > 0).map(|(_, s)| s.as_str()).collect();
+        let marked = FilterMark::ALL.into_iter().filter(|&mark| c.of(mark) > 0);
+        let parts: Vec<String> = marked.map(|mark| filter_mark_label(mark, c.of(mark))).collect();
+        let mut shown: Vec<&str> = parts.iter().map(String::as_str).collect();
         shown.extend(progress.as_deref());
         if shown.is_empty() {
             out.push_str(filemar_i18n::t("list.compare_same_contents"));

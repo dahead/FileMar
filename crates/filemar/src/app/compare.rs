@@ -6,7 +6,6 @@
 
 use super::Root;
 use super::compare;
-use super::compare_work::{ContentCache, Job, Progress};
 use super::file_ops;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use super::workspace::{self, Workspace};
@@ -14,18 +13,24 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::list::{FileList, ListPane, ListingStamp};
 use crate::tabs::{Half, SplitPair, TabId};
-use filemar_fs::compare::{CompareOptions, Comparison, Sides};
+use filemar_fs::compare::{CompareOptions, Comparison, ListsJob, PairCache, Progress, ProgressCount, ReadId, Sides};
 use filemar_fs::control::Control;
 use filemar_fs::path::Place;
 use filemar_fs::transfer::OpKind;
 use filemar_ui_base::theme::metrics as m;
 use futures::future::Either;
 use gpui::{App, Context, Entity, Task, Window};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
-/// What marks are computed from: the split view (its left half), the items of both lists and the options.
-type CompareKey = (TabId, ListingStamp, ListingStamp, CompareOptions);
+/// What marks are computed from: the split view (its left half), the items of both lists (`a` the left one) and the
+/// options.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct CompareKey {
+    split: TabId,
+    stamps: Sides<ListingStamp>,
+    options: CompareOptions,
+}
 
 /// How often the status bar shows the byte comparison's progress.
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
@@ -40,7 +45,7 @@ pub(super) struct CompareSession {
     /// The split view whose lists have marks.
     pair: Option<SplitPair>,
     /// Byte and subfolder comparison results, kept between comparisons of the same two folders.
-    contents: Arc<Mutex<ContentCache>>,
+    contents: Arc<PairCache>,
     /// Files below the compared folders changed (a file operation of this window): compare again even if the
     /// lists look the same.
     stale: bool,
@@ -53,7 +58,7 @@ pub(super) struct CompareSession {
 struct Running {
     key: CompareKey,
     control: Control,
-    progress: Arc<Progress>,
+    progress: Arc<ProgressCount>,
     _task: Task<()>,
 }
 
@@ -130,12 +135,11 @@ impl CompareSession {
             return;
         };
         let (Some(a), Some(b)) = (list_of(read, shown.left), list_of(read, shown.right)) else { return };
-        let tab_id = shown.left;
         self.pair = Some(shown);
         let options = SettingsStore::read(cx).search.compare;
         // Other options make a running comparison (maybe a long byte comparison) pointless; changed items wait for
         // it to end.
-        if self.running.as_ref().is_some_and(|r| r.key.3 != options) {
+        if self.running.as_ref().is_some_and(|r| r.key.options != options) {
             self.running = None;
             show_progress(read, None, cx);
         }
@@ -143,30 +147,29 @@ impl CompareSession {
         if self.running.is_some() || a.read(cx).is_loading() || b.read(cx).is_loading() {
             return;
         }
-        let key = (tab_id, a.read(cx).listing_stamp(), b.read(cx).listing_stamp(), options);
+        let stamps = Sides::new(a.read(cx).listing_stamp(), b.read(cx).listing_stamp());
+        let key = CompareKey { split: shown.left, stamps, options };
         if self.done == Some(key) && !self.stale {
             return;
         }
         self.stale = false;
         let folders = match (a.read(cx).plain_folder(), b.read(cx).plain_folder()) {
-            (Some(fa), Some(fb)) => Some((fa.clone(), fb.clone())),
+            (Some(fa), Some(fb)) => Some(Sides::new(fa.clone(), fb.clone())),
             _ => None,
         };
-        let reads_files = options.mode == filemar_fs::compare::CompareMode::Content || options.subfolders;
-        let job = Job {
-            a: a.read(cx).listing_handle().0,
-            b: b.read(cx).listing_handle().0,
-            folders: folders.filter(|_| reads_files),
-            loads: (key.1.index.load, key.2.index.load),
+        let job = ListsJob {
+            listings: Sides::new(a.read(cx).listing_handle().0, b.read(cx).listing_handle().0),
+            folders,
+            reads: stamps.map(|stamp| ReadId::new(stamp.index.load)),
             reader: filemar_platform::current().dir_reader(),
             case: filemar_platform::current().path_case(),
             options,
         };
-        let (control, progress, cache) = (Control::new(), Arc::new(Progress::default()), self.contents.clone());
+        let (control, progress, cache) = (Control::new(), Arc::new(ProgressCount::default()), self.contents.clone());
         let (tx, rx) = futures::channel::oneshot::channel();
         let (worker_control, worker_progress) = (control.clone(), progress.clone());
         filemar_ui_base::worker::spawn("compare", move || {
-            let _ = tx.send(super::compare_work::run(job, &worker_control, &worker_progress, &cache));
+            let _ = tx.send(filemar_fs::compare::compare_lists(&job, &worker_control, &worker_progress, &cache));
         });
         let task = cx.spawn(async move |root, cx| {
             let mut rx = rx;
@@ -205,10 +208,10 @@ impl CompareSession {
         }
         let Some((a, b)) = self.compared_lists(read) else { return };
         let (a, b) = (a.read(cx).folder().to_path_buf(), b.read(cx).folder().to_path_buf());
-        if !folders.iter().any(|f| super::compare_work::inside(f, (&a, &b))) {
+        if !folders.iter().any(|f| filemar_fs::compare::inside(f, Sides::new(a.as_path(), b.as_path()))) {
             return;
         }
-        self.contents.lock().unwrap_or_else(|e| e.into_inner()).forget_trees();
+        self.contents.forget_trees();
         self.running = None;
         self.stale = true;
         show_progress(read, None, cx);
@@ -276,15 +279,15 @@ impl CompareSession {
     /// A comparison is done (`None`: its worker ended without a result): its marks go to every list whose item
     /// indices still mean the same items (they may be a little out of date; `sync` compares again then).
     fn finished(&mut self, key: CompareKey, result: Option<Comparison>, read: WinRead<'_>, cx: &mut Context<Root>) {
-        if self.running.as_ref().map(|r| r.key) != Some(key) {
+        if self.running.as_ref().is_none_or(|r| r.key != key) {
             return;
         }
         self.running = None;
         show_progress(read, None, cx);
         let Some(result) = result else { return };
-        let (tab_id, stamp_a, stamp_b, _) = key;
+        let Sides { a: stamp_a, b: stamp_b } = key.stamps;
         let Sides { a: marks_a, b: marks_b } = result.into_marks();
-        if let Some(shown) = self.pair.filter(|p| p.left == tab_id)
+        if let Some(shown) = self.pair.filter(|p| p.left == key.split)
             && let (Some(a), Some(b)) = (list_of(read, shown.left), list_of(read, shown.right))
         {
             if a.read(cx).accepts(stamp_a) {
@@ -353,7 +356,7 @@ fn pane_of(read: WinRead<'_>, id: TabId) -> Option<Entity<ListPane>> {
 }
 
 /// Shows the byte comparison's progress in the status bar of both shown lists.
-fn show_progress(read: WinRead<'_>, progress: Option<(usize, usize)>, cx: &mut Context<Root>) {
+fn show_progress(read: WinRead<'_>, progress: Option<Progress>, cx: &mut Context<Root>) {
     for list in read.shown_lists() {
         list.update(cx, |l, cx| l.set_compare_progress(progress, cx));
     }

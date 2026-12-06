@@ -7,12 +7,13 @@ use super::browsing::Browsing;
 use super::finding::Finding;
 use super::finding::Results;
 use super::{FileList, Scope, interaction};
+use crate::compared::Shown;
 use crate::icons::{ItemAt, LocalItem};
 use filemar_core::folder_colors::Rgb;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::archive::FolderFormat;
 use filemar_fs::compare::CompareMark;
-use filemar_fs::compare::{CompareResult, FileIx};
+use filemar_fs::compare::CompareResult;
 use filemar_fs::listing::FileItem;
 use filemar_fs::listing::{DuplicateGroup, ItemIx, ItemVec};
 use filemar_fs::path::{ItemLocation, LocalPath, Place};
@@ -281,36 +282,27 @@ impl<'a> ListInfo<'a> {
         self.annotations.tags().colors()
     }
 
-    /// The shown comparison's result as it stands now.
-    pub(super) fn compare_result(&self, core: &ListCore) -> Option<&'a CompareResult> {
+    /// The shown comparison's result as it stands now, with which item each of its files is.
+    pub(super) fn compared(&self, core: &ListCore) -> Option<&'a Shown> {
         if !matches!(core.place(), Some(Place::Compare(_))) {
             return None;
         }
-        self.annotations.compared().result()
+        self.annotations.compared().shown()
     }
 
-    /// The item of file `f` of the shown compare result (a duplicate group's file).
-    pub(super) fn compared_item(&self, core: &ListCore, f: FileIx) -> ItemIx {
-        // `read_compared` pushes one item per file of the result, in its order, so file `f` is item `f`.
-        let i = ItemIx::from_usize(f.as_usize());
-        debug_assert!(
-            self.compare_result(core).is_none_or(|r| {
-                let path = &r.file(f).path;
-                // Items still loading are not there yet.
-                !core.listing().contains(i) || core.listing().os_name(i) == path.file_name().unwrap_or(path.as_os_str())
-            }),
-            "file {f:?} of the compare result is not item {i:?}"
-        );
-        i
+    /// The shown comparison's result as it stands now.
+    pub(super) fn compare_result(&self, core: &ListCore) -> Option<&'a CompareResult> {
+        self.compared(core).map(Shown::result)
     }
 
     /// Per item: its duplicate group (`None`: a unique file), for "Group by".
     pub(super) fn duplicate_marks(&self, core: &ListCore) -> ItemVec<Option<DuplicateGroup>> {
-        let Some(r) = self.compare_result(core) else { return ItemVec::new() };
+        let Some(shown) = self.compared(core) else { return ItemVec::new() };
+        let r = shown.result();
         let mut marks = ItemVec::filled(r.files.len(), None);
         for (g, group) in r.groups.iter().enumerate() {
             for &f in &group.files {
-                marks[self.compared_item(core, f)] = Some(DuplicateGroup::new(g));
+                marks[shown.item_of(f)] = Some(DuplicateGroup::new(g));
             }
         }
         marks

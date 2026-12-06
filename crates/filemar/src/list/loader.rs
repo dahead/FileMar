@@ -240,6 +240,19 @@ fn read_zip(
     }
 }
 
+/// A listing with one item per entry of `entries` (its name and facts from `item`), and the entries by their items.
+fn listed<T>(
+    entries: Vec<T>,
+    item: impl Fn(&T) -> (&std::ffi::OsStr, filemar_fs::listing::ItemMeta),
+) -> (Listing, ItemVec<T>) {
+    let mut listing = Listing::with_capacity(entries.len());
+    for entry in &entries {
+        let (name, meta) = item(entry);
+        listing.push_os(name, meta);
+    }
+    (listing, ItemVec::from_vec(entries))
+}
+
 /// Lists the trash: items named as they were, dated when they were deleted (the "Date deleted" column).
 fn read_trash(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     let entries = match filemar_platform::current().trash_bin().trash_items() {
@@ -249,14 +262,12 @@ fn read_trash(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
             return;
         }
     };
-    let mut listing = Listing::with_capacity(entries.len());
-    for e in &entries {
+    let (listing, entries) = listed(entries, |e| {
         let kind = if e.is_dir { ItemKind::Folder } else { ItemKind::File };
         let meta = filemar_fs::listing::ItemMeta { kind, size: e.size, modified: e.deleted, ..Default::default() };
-        listing.push_os(&e.name, meta);
-    }
-    // Pushed in the entries' order: entry `k` is item `k`.
-    let _ = tx.send(Msg::Note(ReadNote::Trash(ItemVec::from_vec(entries))));
+        (e.name.as_ref(), meta)
+    });
+    let _ = tx.send(Msg::Note(ReadNote::Trash(entries)));
     send_listing(listing, sorted, tx);
     let _ = tx.send(Msg::Done(Ok(())));
 }
@@ -264,13 +275,10 @@ fn read_trash(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
 /// Lists This PC's drives, each a folder named by its root path.
 fn read_drives(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     let drives = filemar_platform::current().places().this_pc();
-    let mut listing = Listing::with_capacity(drives.len());
-    for drive in &drives {
-        let meta = filemar_fs::listing::ItemMeta { kind: ItemKind::Folder, ..Default::default() };
-        listing.push_os(drive.root.as_os_str(), meta);
-    }
-    // Pushed in the drives' order: drive `k` is item `k`.
-    let _ = tx.send(Msg::Note(ReadNote::Drives(ItemVec::from_vec(drives))));
+    let (listing, drives) = listed(drives, |drive| {
+        (drive.root.as_os_str(), filemar_fs::listing::ItemMeta { kind: ItemKind::Folder, ..Default::default() })
+    });
+    let _ = tx.send(Msg::Note(ReadNote::Drives(drives)));
     send_listing(listing, sorted, tx);
     let _ = tx.send(Msg::Done(Ok(())));
 }
@@ -306,7 +314,7 @@ fn read_tagged(tag: &TagId, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sende
 }
 
 /// Lists the files of the result of compare job `id` as it stands now (fs's `compare::current_presence`: files that
-/// are gone and groups left with one file leave it): item `i` is file `i` of that result.
+/// are gone and groups left with one file leave it), one item per file in the order the shown result gives them.
 fn read_compared(id: JobId, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     use filemar_fs::compare::Presence;
     let Some(result) = crate::compared::get(id).filter(|r| r.get().is_some()) else {
@@ -332,20 +340,18 @@ fn read_compared(id: JobId, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sende
         })
         .collect();
     let (now, origin) = filemar_fs::compare::current_presence(compared, &presence);
-    let mut listing = Listing::with_capacity(now.files.len());
-    let mut paths = ItemVec::with_capacity(now.files.len());
-    for (file, &i) in now.files.iter().zip(&origin) {
+    let shown = Arc::new(crate::compared::Shown::new(now, origin));
+    let mut listing = Listing::with_capacity(shown.result().files.len());
+    let mut paths = ItemVec::with_capacity(shown.result().files.len());
+    for crate::compared::ShownFile { file, origin } in shown.files() {
         let meta =
-            metas[i.as_usize()].unwrap_or(filemar_fs::listing::ItemMeta { size: file.size, ..Default::default() });
+            metas[origin.as_usize()].unwrap_or(filemar_fs::listing::ItemMeta { size: file.size, ..Default::default() });
         let name = file.path.file_name().unwrap_or(file.path.as_os_str());
         listing.push_os(name, meta);
         // A compare job compares files on this computer.
         paths.push(LocalPath::from_system(file.path.clone()));
     }
     let _ = tx.send(Msg::Note(ReadNote::RealPaths(paths)));
-    // One item per file of `now`, in its order: file `k` is item `k`.
-    let origin = ItemVec::from_vec(origin);
-    let shown = Arc::new(crate::compared::Shown { result: now, origin });
     let _ = tx.send(Msg::Note(ReadNote::Compared(result.clone(), shown)));
     send_listing(listing, sorted, tx);
     let _ = tx.send(Msg::Done(Ok(())));

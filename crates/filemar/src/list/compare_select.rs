@@ -4,7 +4,7 @@
 //! (each selected file becomes a name of its group's first unselected file in the list's order).
 
 use super::FileList;
-use filemar_fs::compare::{Candidate, Keep, LinkPair, kept};
+use filemar_fs::compare::{Candidate, FileIx, Keep, LinkPair, kept};
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_fs::path::Place;
 use filemar_ui_base::notice::Notice;
@@ -24,25 +24,23 @@ impl FileList {
 
     /// Selects every duplicate but the one `rule` keeps per group; the cursor goes to the first selected item.
     pub(crate) fn select_duplicates(&mut self, rule: Keep, cx: &mut Context<Self>) {
-        let Some(result) = self.compare_result() else { return };
-        let info = self.info();
+        let Some(compared) = self.info().compared(&self.core) else { return };
+        let result = compared.result();
         let rank = self.ranks();
         let mut selected: Vec<ItemIx> = Vec::new();
-        let mut members: Vec<ItemIx> = Vec::new();
+        // Each shown file of a group, with its item.
+        let mut members: Vec<(ItemIx, FileIx)> = Vec::new();
         for group in &result.groups {
             members.clear();
-            let files = group.files.iter().map(|&f| info.compared_item(&self.core, f));
-            members.extend(files.filter(|&i| shown(&rank, i)));
-            members.sort_unstable_by_key(|&i| rank[i]);
+            let files = group.files.iter().map(|&f| (compared.item_of(f), f));
+            members.extend(files.filter(|&(i, _)| shown(&rank, i)));
+            members.sort_unstable_by_key(|&(i, _)| rank[i]);
             let candidates: Vec<Candidate<'_>> = members
                 .iter()
-                .map(|&i| Candidate {
-                    path: &result.files[i.as_usize()].path,
-                    modified: self.core.listing().item(i).modified,
-                })
+                .map(|&(i, f)| Candidate { path: &result.file(f).path, modified: self.core.listing().item(i).modified })
                 .collect();
             if let Some(keep) = kept(rule, &candidates) {
-                selected.extend(members.iter().enumerate().filter(|&(k, _)| k != keep).map(|(_, &i)| i));
+                selected.extend(members.iter().enumerate().filter(|&(k, _)| k != keep).map(|(_, &(i, _))| i));
             }
         }
         self.core.sel_mut().select_exactly(selected.iter().copied());
@@ -58,23 +56,26 @@ impl FileList {
     /// as the one it becomes a name of, and both as they were compared; and how many selected files have no such
     /// file (their whole group is selected).
     pub(crate) fn hard_link_pairs(&self) -> (Vec<LinkPair>, usize) {
-        let Some(result) = self.compare_result() else { return (Vec::new(), 0) };
-        let info = self.info();
+        let Some(compared) = self.info().compared(&self.core) else { return (Vec::new(), 0) };
+        let result = compared.result();
         let rank = self.ranks();
         let (mut pairs, mut alone) = (Vec::new(), 0);
         for group in &result.groups {
-            let files = group.files.iter().map(|&f| info.compared_item(&self.core, f));
-            let mut members: Vec<ItemIx> = files.filter(|&i| shown(&rank, i)).collect();
-            members.sort_unstable_by_key(|&i| rank[i]);
-            let (chosen, rest): (Vec<ItemIx>, Vec<ItemIx>) =
-                members.iter().partition(|&&i| self.core.sel().is_selected(i));
+            let files = group.files.iter().map(|&f| (compared.item_of(f), f));
+            let mut members: Vec<(ItemIx, FileIx)> = files.filter(|&(i, _)| shown(&rank, i)).collect();
+            members.sort_unstable_by_key(|&(i, _)| rank[i]);
+            let (chosen, rest): (Vec<FileIx>, Vec<FileIx>) = {
+                let (chosen, rest): (Vec<_>, Vec<_>) =
+                    members.iter().partition(|&&(i, _)| self.core.sel().is_selected(i));
+                (chosen.into_iter().map(|(_, f)| f).collect(), rest.into_iter().map(|(_, f)| f).collect())
+            };
             let Some(&keep) = rest.first() else {
                 alone += chosen.len();
                 continue;
             };
-            let kept = &result.files[keep.as_usize()];
-            pairs.extend(chosen.iter().map(|&i| {
-                let file = &result.files[i.as_usize()];
+            let kept = result.file(keep);
+            pairs.extend(chosen.iter().map(|&f| {
+                let file = result.file(f);
                 LinkPair {
                     duplicate: file.path.clone(),
                     kept: kept.path.clone(),

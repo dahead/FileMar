@@ -44,6 +44,64 @@ impl CompareMark {
     }
 }
 
+/// A mark the shown items can be narrowed to: every mark but [`CompareMark::Same`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum FilterMark {
+    OnlyHere,
+    Newer,
+    Older,
+    Different,
+}
+
+impl FilterMark {
+    /// Every filter mark, in the order they are offered.
+    pub const ALL: [FilterMark; 4] =
+        [FilterMark::OnlyHere, FilterMark::Newer, FilterMark::Older, FilterMark::Different];
+
+    pub fn mark(self) -> CompareMark {
+        match self {
+            FilterMark::OnlyHere => CompareMark::OnlyHere,
+            FilterMark::Newer => CompareMark::Newer,
+            FilterMark::Older => CompareMark::Older,
+            FilterMark::Different => CompareMark::Different,
+        }
+    }
+
+    /// The filter mark of `mark` (`None`: the same on both sides, which no filter mark stands for).
+    pub fn of(mark: CompareMark) -> Option<FilterMark> {
+        match mark {
+            CompareMark::Same => None,
+            CompareMark::OnlyHere => Some(FilterMark::OnlyHere),
+            CompareMark::Newer => Some(FilterMark::Newer),
+            CompareMark::Older => Some(FilterMark::Older),
+            CompareMark::Different => Some(FilterMark::Different),
+        }
+    }
+
+    fn bit(self) -> u8 {
+        1 << self as u8
+    }
+}
+
+/// A set of [`FilterMark`]s.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct FilterMarks(u8);
+
+impl FilterMarks {
+    pub fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+
+    pub fn contains(self, mark: FilterMark) -> bool {
+        self.0 & mark.bit() != 0
+    }
+
+    /// The set with `mark` put in when it is not in it, taken out when it is.
+    pub fn toggled(self, mark: FilterMark) -> FilterMarks {
+        FilterMarks(self.0 ^ mark.bit())
+    }
+}
+
 /// How files of the same name are told apart.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum CompareMode {
@@ -68,6 +126,11 @@ pub struct CompareOptions {
 }
 
 impl CompareOptions {
+    /// Whether these are the options a comparison starts with (time and size, nothing else).
+    pub fn is_default(self) -> bool {
+        self == CompareOptions::default()
+    }
+
     /// How the time of `a` relates to the time of `b`: `Less` = older, `Equal` within the tolerance; an unknown
     /// time is older than every known one.
     pub(super) fn time_order(self, a: Option<Timestamp>, b: Option<Timestamp>) -> std::cmp::Ordering {
@@ -89,6 +152,18 @@ pub struct CompareCounts {
     pub newer: usize,
     pub older: usize,
     pub different: usize,
+}
+
+impl CompareCounts {
+    /// How many items carry `mark`.
+    pub fn of(self, mark: FilterMark) -> usize {
+        match mark {
+            FilterMark::OnlyHere => self.only_here,
+            FilterMark::Newer => self.newer,
+            FilterMark::Older => self.older,
+            FilterMark::Different => self.different,
+        }
+    }
 }
 
 /// What a comparison of a pair decided: the same, or not.

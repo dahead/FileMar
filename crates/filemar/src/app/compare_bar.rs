@@ -10,12 +10,12 @@ use super::compare::CompareSession;
 use super::part::{MenuRequest, WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
-use crate::list::{CompareShow, FILTER_MARKS};
+use crate::list::{CompareShow, filter_mark_label};
 use crate::tabs::Half;
 use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::Tooltip;
 use filemar_core::step::Step;
-use filemar_fs::compare::{CompareCounts, CompareMark, CompareMode};
+use filemar_fs::compare::{CompareMode, FilterMark, Progress};
 use filemar_i18n::t;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -23,20 +23,52 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, div, point, prelude::FluentBuilder as _, px,
 };
 
+/// A button of the bar that runs a command.
+#[derive(Clone, Copy)]
+pub(super) struct BarButton {
+    id: &'static str,
+    glyph: Glyph,
+    pub(super) cmd: Cmd,
+    /// A divider stands before it: it starts a group of buttons.
+    divider_before: bool,
+}
+
+impl BarButton {
+    const fn new(id: &'static str, glyph: Glyph, cmd: Cmd) -> Self {
+        BarButton { id, glyph, cmd, divider_before: false }
+    }
+
+    const fn after_divider(self) -> Self {
+        BarButton { divider_before: true, ..self }
+    }
+
+    /// The button with whether its command can run now.
+    pub(super) fn ready(self, enabled: bool) -> ReadyButton {
+        ReadyButton { button: self, enabled }
+    }
+}
+
+/// A [`BarButton`] and whether its command can run now.
+#[derive(Clone, Copy)]
+pub(super) struct ReadyButton {
+    button: BarButton,
+    enabled: bool,
+}
+
 /// The bar's buttons: previous / next difference, copy the differences to the right / left list.
-pub(super) const BUTTONS: [(&str, Glyph, Cmd); 4] = [
-    ("compare_prev", Glyph::ArrowUp, Cmd::GoToDifference(Step::Previous)),
-    ("compare_next", Glyph::ArrowDown, Cmd::GoToDifference(Step::Next)),
-    ("compare_copy_right", Glyph::ArrowRight, Cmd::CopyDifferences(Half::Right)),
-    ("compare_copy_left", Glyph::ArrowLeft, Cmd::CopyDifferences(Half::Left)),
+pub(super) const BUTTONS: [BarButton; 4] = [
+    BarButton::new("compare_prev", Glyph::ArrowUp, Cmd::GoToDifference(Step::Previous)),
+    BarButton::new("compare_next", Glyph::ArrowDown, Cmd::GoToDifference(Step::Next)),
+    BarButton::new("compare_copy_right", Glyph::ArrowRight, Cmd::CopyDifferences(Half::Right)).after_divider(),
+    BarButton::new("compare_copy_left", Glyph::ArrowLeft, Cmd::CopyDifferences(Half::Left)),
 ];
 
 impl CompareSession {
-    /// The compare bar at its animated height (`enabled`: whether each of [`BUTTONS`] can run); `None` while it is
-    /// closed.
+    /// The compare bar at its animated height (`buttons`: [`BUTTONS`] with whether each can run); `None` while it
+    /// is closed.
     pub(super) fn bar(
         &mut self,
-        enabled: [bool; 4],
+        buttons: [ReadyButton; 4],
         p: &'static Palette,
         wcx: &mut WinCx<'_, '_>,
     ) -> Option<AnyElement> {
@@ -60,19 +92,20 @@ impl CompareSession {
             .h(px(m::CHIPS_BAR_HEIGHT))
             .px(px(12.0))
             .child(div().flex_none().mr(px(4.0)).text_color(p.text_secondary).child(t("list.compare_bar")));
-        for (k, mark) in FILTER_MARKS.into_iter().enumerate() {
-            let (count, label) = mark_label(mark, &c);
-            let toggled = CompareShow { only: toggle(show.only, k), ..show };
+        for (k, mark) in FilterMark::ALL.into_iter().enumerate() {
+            let count = c.of(mark);
+            let chosen = show.only.contains(mark);
+            let toggled = CompareShow { only: show.only.toggled(mark), ..show };
             let target = list.clone();
-            let chip = super::chips::chip_frame(("compare_chip", k), show.only[k], p)
+            let chip = super::chips::chip_frame(("compare_chip", k), chosen, p)
                 .px(px(10.0))
                 .gap(px(6.0))
-                .when(count == 0 && !show.only[k], |d| d.text_color(p.text_tertiary))
+                .when(count == 0 && !chosen, |d| d.text_color(p.text_tertiary))
                 .tooltip(Tooltip::text(t("list.compare_chip_tip")))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(move |_, _, cx| target.update(cx, |l, cx| l.set_compare_show(toggled, cx)))
-                .child(dot(crate::list::mark_color(mark, p)))
-                .child(div().whitespace_nowrap().child(label));
+                .child(dot(crate::list::mark_color(mark.mark(), p)))
+                .child(div().whitespace_nowrap().child(filter_mark_label(mark, count)));
             row = row.child(chip);
         }
         let target = list.clone();
@@ -85,16 +118,17 @@ impl CompareSession {
                 .on_click(move |_, _, cx| target.update(cx, |l, cx| l.set_compare_show(hide, cx)))
                 .child(filemar_i18n::tf!("list.compare_hide_same", c.same)),
         );
-        for ((id, glyph, cmd), enabled) in BUTTONS.into_iter().zip(enabled) {
-            if id == "compare_copy_right" {
+        for ReadyButton { button, enabled } in buttons {
+            if button.divider_before {
                 row = row.child(toolbar::divider(p));
             }
-            let item = Item::icon(id, glyph).enabled(enabled).tooltip(Command::get(cmd).tooltip(cx));
-            row = row.child(super::toolbar::run_button(item, cmd, p, cx));
+            let tooltip = Command::get(button.cmd).tooltip(cx);
+            let item = Item::icon(button.id, button.glyph).enabled(enabled).tooltip(tooltip);
+            row = row.child(super::toolbar::run_button(item, button.cmd, p, cx));
         }
         row = row.child(div().flex_1());
-        if let Some((done, total)) = progress {
-            row = row.child(progress_chip(done, total, p, cx));
+        if let Some(progress) = progress {
+            row = row.child(progress_chip(progress, p, cx));
         }
         row = row.child(mode_chip(p, cx)).child(close_button(p, cx));
         let bar = div()
@@ -115,17 +149,13 @@ impl CompareSession {
 fn mode_chip(p: &'static Palette, cx: &mut Context<Root>) -> impl IntoElement {
     let options = SettingsStore::read(cx).search.compare;
     let mode = crate::commands::Command::get(Cmd::CompareMode(options.mode)).text();
-    super::chips::chip_frame(
-        "compare_mode",
-        options.mode != CompareMode::Fast || options.ignore_hour || options.subfolders,
-        p,
-    )
-    .pl(px(10.0))
-    .tooltip(Tooltip::text(t("cmd.compare_by")))
-    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-    .on_click(cx.listener(|root, e: &ClickEvent, window, cx| root.ask(mode_menu(e), window, cx)))
-    .child(div().whitespace_nowrap().child(mode))
-    .child(div().flex().items_center().justify_center().w(px(22.0)).child(crate::find::chevron(p.text_secondary)))
+    super::chips::chip_frame("compare_mode", !options.is_default(), p)
+        .pl(px(10.0))
+        .tooltip(Tooltip::text(t("cmd.compare_by")))
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_click(cx.listener(|root, e: &ClickEvent, window, cx| root.ask(mode_menu(e), window, cx)))
+        .child(div().whitespace_nowrap().child(mode))
+        .child(div().flex().items_center().justify_center().w(px(22.0)).child(crate::find::chevron(p.text_secondary)))
 }
 
 /// The options of View → Compare ▸ as a menu below the pointer.
@@ -144,13 +174,13 @@ fn mode_menu(e: &ClickEvent) -> WindowRequest {
 }
 
 /// "Contents 3 of 40" with an × that stops the byte comparison (the times decide for the rest).
-fn progress_chip(done: usize, total: usize, p: &'static Palette, cx: &mut Context<Root>) -> impl IntoElement {
+fn progress_chip(progress: Progress, p: &'static Palette, cx: &mut Context<Root>) -> impl IntoElement {
     super::chips::chip_frame("compare_progress", true, p)
         .pl(px(10.0))
         .child(div().whitespace_nowrap().text_color(p.accent).child(filemar_i18n::tf!(
             "list.compare_contents",
-            done,
-            total
+            progress.done,
+            progress.total
         )))
         .child(
             div()
@@ -168,22 +198,6 @@ fn progress_chip(done: usize, total: usize, p: &'static Palette, cx: &mut Contex
                 }))
                 .child(crate::find::cross(p.accent)),
         )
-}
-
-/// The count of `mark` and its chip text ("3 newer").
-fn mark_label(mark: CompareMark, c: &CompareCounts) -> (usize, String) {
-    use filemar_i18n::tf;
-    match mark {
-        CompareMark::OnlyHere => (c.only_here, tf!("list.only_here", c.only_here)),
-        CompareMark::Newer => (c.newer, tf!("list.newer", c.newer)),
-        CompareMark::Older => (c.older, tf!("list.older", c.older)),
-        CompareMark::Different | CompareMark::Same => (c.different, tf!("list.different", c.different)),
-    }
-}
-
-fn toggle(mut only: [bool; 4], k: usize) -> [bool; 4] {
-    only[k] = !only[k];
-    only
 }
 
 /// Ends comparing (View → Compare the two lists).

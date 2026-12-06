@@ -3,7 +3,7 @@
 //! computation.
 
 use crate::compared::{Checksum, SharedResult, Shown};
-use filemar_fs::compare::{CompareResult, FileIx};
+use filemar_fs::compare::{FileIx, Progress};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::usage::HashAlgorithm;
@@ -50,11 +50,6 @@ impl Drop for Running {
 pub(super) type ChecksumRun = (u64, Control, Arc<AtomicUsize>, Vec<(FileIx, PathBuf)>);
 
 impl ComparedView {
-    /// The shown comparison's result as it stands now.
-    pub(in crate::list) fn result(&self) -> Option<&CompareResult> {
-        self.shown.as_ref().map(|s| &s.result)
-    }
-
     /// The loader read the result; checksums computed for its files stay unless it is another result.
     pub(in crate::list) fn set(&mut self, result: SharedResult, shown: Arc<Shown>) {
         let same = self.result.as_ref().is_some_and(|r| Arc::ptr_eq(r, &result));
@@ -65,9 +60,14 @@ impl ComparedView {
         self.shown = Some(shown);
     }
 
-    /// The checksum of file `i` of the shown result.
+    /// The shown result with which item each of its files is.
+    pub(in crate::list) fn shown(&self) -> Option<&Shown> {
+        self.shown.as_deref()
+    }
+
+    /// The checksum of the file item `i` shows.
     pub(in crate::list) fn checksum_of(&self, i: ItemIx) -> Option<&Checksum> {
-        let origin = *self.shown.as_ref()?.origin.get(i)?;
+        let origin = self.shown.as_ref()?.origin_of(i)?;
         self.checksums.get(origin.as_usize())?.as_ref()
     }
 
@@ -77,15 +77,15 @@ impl ComparedView {
     }
 
     /// While checksums are computed: how many are done of how many.
-    pub(super) fn progress(&self) -> Option<(usize, usize)> {
+    pub(super) fn progress(&self) -> Option<Progress> {
         let running = self.running.as_ref()?;
-        Some((running.done.load(Ordering::Relaxed), running.total))
+        Some(Progress { done: running.done.load(Ordering::Relaxed), total: running.total })
     }
 
     /// The computed checksums by file of the shown result (through its place in the job's result).
     pub(super) fn checksums_by_file(&self) -> Option<Vec<Option<Checksum>>> {
-        let origin = &self.shown.as_ref()?.origin;
-        Some(origin.iter().map(|&o| self.checksums.get(o.as_usize()).cloned().flatten()).collect())
+        let files = self.shown.as_ref()?.files();
+        Some(files.map(|f| self.checksums.get(f.origin.as_usize()).cloned().flatten()).collect())
     }
 
     /// Starts a computation of every shown file's checksum with `algorithm` (an earlier one stops); `None` without
@@ -96,8 +96,7 @@ impl ComparedView {
         };
         let all = all.files.len();
         // By file index of the job's result.
-        let paths: Vec<(FileIx, PathBuf)> =
-            shown.result.files.iter().zip(&shown.origin).map(|(f, &i)| (i, f.path.clone())).collect();
+        let paths: Vec<(FileIx, PathBuf)> = shown.files().map(|f| (f.origin, f.file.path.clone())).collect();
         self.stop();
         self.checksums = vec![None; all];
         self.algorithm = Some(algorithm);

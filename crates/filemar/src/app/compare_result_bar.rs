@@ -11,7 +11,7 @@ use crate::action_error::Action;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::widgets::Tooltip;
-use filemar_fs::compare::Keep;
+use filemar_fs::compare::{Keep, Progress};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::notice::Notice;
@@ -20,9 +20,6 @@ use gpui::{
     AnyElement, ClickEvent, ClipboardItem, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, div, point, prelude::FluentBuilder as _, px,
 };
-
-/// The keep rules of "Select duplicates", in the menus' order.
-const KEEP_RULES: [Keep; 5] = [Keep::FirstInList, Keep::Oldest, Keep::Newest, Keep::ShortestPath, Keep::OriginalName];
 
 impl CompareSession {
     /// The bar while the active tab shows a compare view; `None` otherwise.
@@ -36,7 +33,7 @@ impl CompareSession {
         let summary = l.compare_result().map(crate::compared::summary)?;
         let algorithm = SettingsStore::read(cx).tools.hash_algorithm;
         let checksum_text = match l.checksum_progress() {
-            Some((done, total)) => tf!("compare.checksums_progress", algorithm.name(), done, total),
+            Some(Progress { done, total }) => tf!("compare.checksums_progress", algorithm.name(), done, total),
             None => tf!("compare.compute_checksums", algorithm.name()),
         };
         let computing = l.checksum_progress().is_some();
@@ -102,7 +99,7 @@ impl CompareSession {
 
 /// "Select duplicates ▾": the keep rules (the chip is grayed and opens nothing while there is no duplicate group).
 fn select_duplicates_menu(e: &ClickEvent) -> WindowRequest {
-    let cmds = KEEP_RULES.iter().map(|&rule| Some(Cmd::SelectDuplicates(rule))).collect();
+    let cmds = Keep::ALL.iter().map(|&rule| Some(Cmd::SelectDuplicates(rule))).collect();
     WindowRequest::Menu(MenuRequest::Commands(cmds, point(e.position().x - px(16.0), e.position().y + px(16.0))))
 }
 

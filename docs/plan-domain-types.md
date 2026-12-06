@@ -374,7 +374,7 @@ Two sub-steps at different places in the order:
 - Small fixes: K6 for `archive::walk` (an entry that cannot be read goes into the skipped paths).
 - Findings: F24, F26, F27, F31, F63, SV1, SV2, SV9, IC3, PV1, DL11 (hashes).
 
-#### D16 Compare
+#### D16 Compare **done**
 
 - Index newtypes for candidates and entries, `CompareResult` as two variants, `Side::{A, B}` instead of `0`/`1`,
   `FileStamp` and named verdicts instead of tuples and bool pairs; the compare cache moves from the app to the compare

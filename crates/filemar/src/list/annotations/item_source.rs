@@ -42,12 +42,13 @@ impl ItemSource {
         item.unwrap_or(SourceItem::InPlace)
     }
 
-    /// How many items lie at real paths of their own (a tag or compare view's).
-    pub(in crate::list) fn real_path_count(&self) -> usize {
-        match self {
-            ItemSource::RealPaths(paths) => paths.len(),
-            ItemSource::Place | ItemSource::Trash(_) | ItemSource::Drives(_) => 0,
-        }
+    /// The items that lie at real paths of their own (a tag or compare view's).
+    pub(in crate::list) fn real_items(&self) -> impl Iterator<Item = ItemIx> + use<> {
+        let paths = match self {
+            ItemSource::RealPaths(paths) => Some(paths.ixs()),
+            ItemSource::Place | ItemSource::Trash(_) | ItemSource::Drives(_) => None,
+        };
+        paths.into_iter().flatten()
     }
 
     /// Heap bytes it keeps (for the memory budget).
