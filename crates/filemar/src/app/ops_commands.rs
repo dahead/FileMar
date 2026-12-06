@@ -7,6 +7,7 @@ use super::Root;
 use super::file_ops;
 use super::file_ops::Transfers;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
+use crate::action_error::Action;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::ops::{self, JobSpec, clip::CutMark};
@@ -17,6 +18,7 @@ use filemar_fs::path::ItemLocation;
 use filemar_fs::path::Place;
 use filemar_fs::transfer::{ConflictPolicy, OpKind, TransferMode};
 use filemar_i18n::tf;
+use filemar_ui_base::notice::Notice;
 use filemar_view::item_targets::DeleteMode;
 use gpui::{App, Context};
 use std::path::PathBuf;
@@ -49,7 +51,7 @@ impl Transfers {
             (ClipboardIntent::Cut, None) => tf!("clipboard.cut", what),
             (ClipboardIntent::Copy, None) => tf!("clipboard.copied", what),
         };
-        self.show_message(message, false, wcx.cx);
+        self.show_message(Notice::info(message), wcx.cx);
         // The clipboard ports keep the intent as the bool "cut".
         let cut = intent == ClipboardIntent::Cut;
         let items = crate::archive::item_locations(&targets.items);
@@ -61,18 +63,13 @@ impl Transfers {
         let work = move || {
             let paths: Vec<PathBuf> = match crate::remote_files::materialize(&items) {
                 Ok(paths) => paths.into_iter().map(PathBuf::from).collect(),
-                Err(e) => return Some(tf!("common.cannot_extract_archive", e)),
+                Err(e) => return Err(Action::Extract.failed(e)),
             };
-            platform
-                .clipboard()
-                .set_clipboard_files(&paths, cut)
-                .err()
-                .map(|e| tf!("clipboard.could_not_use_clipboard", e))
+            platform.clipboard().set_clipboard_files(&paths, cut).map_err(|e| Action::UseClipboard.failed(e))
         };
-        filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "clipboard", work, |root, error, _, cx| {
-            // `None` when it worked.
-            if let Some(error) = error.flatten() {
-                root.show_message(error, true, cx);
+        filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "clipboard", work, |root, result, _, cx| {
+            if let Some(Err(error)) = result {
+                root.show_message(Notice::failure(error), cx);
             }
         });
     }

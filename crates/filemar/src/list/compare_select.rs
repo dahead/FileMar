@@ -7,6 +7,7 @@ use super::FileList;
 use filemar_fs::compare::{Candidate, Keep, LinkPair, kept};
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_fs::path::Place;
+use filemar_ui_base::notice::Notice;
 use gpui::Context;
 
 impl FileList {
@@ -50,7 +51,7 @@ impl FileList {
             self.core.viewport_mut().scroll_mut().to_item = Some(first);
         }
         // Feedback where the user looks: how many were selected.
-        self.show_message(filemar_i18n::tn!("compare.n_duplicates_selected", selected.len()), false, cx);
+        self.show_message(Notice::info(filemar_i18n::tn!("compare.n_duplicates_selected", selected.len())), cx);
     }
 
     /// "Replace with hard links": each selected file the list shows, with its group's first unselected shown file

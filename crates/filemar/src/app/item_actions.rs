@@ -9,6 +9,7 @@ use super::dialog;
 use super::dialog::{Ask, Kind};
 use super::item_actions;
 use super::part::{CommandTarget, MenuRequest, WinCx, WinRead, WindowRequest};
+use crate::action_error::{Action, ActionError};
 use crate::app_state::settings_store::SettingsStore;
 use crate::archive::require_local;
 use crate::commands::Cmd;
@@ -23,6 +24,7 @@ use filemar_fs::path::Place;
 use filemar_fs::path::{NameShape, unique_name};
 use filemar_i18n::{t, tf};
 use filemar_platform::{AppInfo, AppsFor, LaunchRequest, ParentWindow, RunAs};
+use filemar_ui_base::notice::Notice;
 use gpui::{App, AppContext as _, Context, Window};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -95,7 +97,7 @@ impl ItemActions {
             on_worker("open-with", wcx.cx, move || {
                 let result = crate::remote_files::open_local(item.as_ref(), notify.as_ref())
                     .and_then(|local| platform.launcher().open_with(&local, None, None));
-                result.err().map(|e| tf!("common.cannot_open", path.display(), e))
+                result.map_err(|e| Action::Open(path).failed(e))
             });
             return;
         }
@@ -116,7 +118,7 @@ impl ItemActions {
                 Some(elevation) => elevation.run_as_admin(&local, None),
                 None => Err(filemar_platform::unsupported()),
             });
-            result.err().map(|e| tf!("common.cannot_open", path.display(), e))
+            result.map_err(|e| Action::Open(path).failed(e))
         });
     }
 
@@ -127,7 +129,7 @@ impl ItemActions {
         on_worker("open-external", cx, move || {
             let local = crate::archive::require_local_folder(Some(&folder));
             let result = local.and_then(|local| platform.launcher().open(&local, None));
-            result.err().map(|e| tf!("common.cannot_open", folder, e))
+            result.map_err(|e| Action::OpenFolder(folder).failed(e))
         });
     }
 
@@ -141,7 +143,7 @@ impl ItemActions {
         let platform = filemar_platform::current();
         on_worker("open-terminal", cx, move || {
             let result = dir.and_then(|local| platform.launcher().open_terminal(&local));
-            result.err().map(|e| tf!("common.cannot_open_terminal", e))
+            result.map_err(|e| Action::OpenTerminal.failed(e))
         });
     }
 
@@ -170,7 +172,7 @@ impl ItemActions {
                 match require_local(&link).and_then(|local| platform.items().create_link(&target.path, &local)) {
                     Ok(()) => created.push(link),
                     Err(e) => {
-                        error = Some(tf!("common.cannot_create_shortcut", name, e));
+                        error = Some(Action::CreateShortcut(name).failed(e));
                         break;
                     }
                 }
@@ -183,7 +185,7 @@ impl ItemActions {
             let lists = root.win_read().all_lists();
             super::file_ops::reload_selecting(&paths, &lists, cx);
             if let Some(error) = error {
-                root.show_message(error, true, cx);
+                root.show_message(Notice::failure(error), cx);
             }
         });
     }
@@ -197,8 +199,8 @@ impl ItemActions {
         if paths.is_empty() {
             paths.extend(targets.folder.map(|f| f.to_path()));
         }
-        if let Some(error) = native_menu_for(&paths, wcx.window) {
-            wcx.request(WindowRequest::Message(error, true));
+        if let Err(error) = native_menu_for(&paths, wcx.window) {
+            wcx.request(WindowRequest::Message(Notice::failure(error)));
         }
     }
 }
@@ -271,11 +273,15 @@ impl CommandTarget for ItemActions {
     }
 }
 
-/// Runs `work` on a worker; an error text it returns is shown in the window's status bar.
-pub(super) fn on_worker(name: &str, cx: &mut Context<Root>, work: impl FnOnce() -> Option<String> + Send + 'static) {
-    filemar_ui_base::worker::run(cx, name, work, |root, error, cx| {
-        if let Some(error) = error.flatten() {
-            root.show_message(error, true, cx);
+/// Runs `work` on a worker; an error it returns is shown in the window's status bar.
+pub(super) fn on_worker(
+    name: &str,
+    cx: &mut Context<Root>,
+    work: impl FnOnce() -> Result<(), ActionError> + Send + 'static,
+) {
+    filemar_ui_base::worker::run(cx, name, work, |root, result, cx| {
+        if let Some(Err(error)) = result {
+            root.show_message(Notice::failure(error), cx);
         }
     });
 }
@@ -367,18 +373,18 @@ fn open_folder_with(index: usize, folder: &Path, cx: &mut Context<Root>) {
         let result = match launch {
             Ok(Some(launch)) => {
                 let dir = launch.working_dir.clone();
-                platform.launcher().launch(&launch_request(launch, dir, RunAs::Normal))
+                platform.launcher().launch(&launch_request(launch, dir, RunAs::Normal)).map(drop)
             }
-            Ok(None) => return None,
+            Ok(None) => Ok(()),
             Err(e) => Err(e),
         };
-        result.err().map(|e| tf!("app.cannot_run", name, e))
+        result.map_err(|e| Action::Run(name).failed(e))
     });
 }
 
-/// The system's context menu for `paths` at the pointer (Windows only); the error text when it cannot be shown. It
-/// runs on a thread of its own; the window is the owner of what a chosen verb shows (Properties, confirmations).
-fn native_menu_for(paths: &[PathBuf], window: &mut Window) -> Option<String> {
+/// The system's context menu for `paths` at the pointer (Windows only). It runs on a thread of its own; the window is
+/// the owner of what a chosen verb shows (Properties, confirmations).
+fn native_menu_for(paths: &[PathBuf], window: &mut Window) -> Result<(), ActionError> {
     let scale = window.scale_factor();
     let at = window.bounds().origin + window.mouse_position();
     let at = ((f32::from(at.x) * scale).round() as i32, (f32::from(at.y) * scale).round() as i32);
@@ -390,7 +396,7 @@ fn native_menu_for(paths: &[PathBuf], window: &mut Window) -> Option<String> {
         Some(menu) => menu.show_native_menu(paths, parent, at),
         None => Err(filemar_platform::unsupported()),
     };
-    shown.err().map(|e| tf!("app.cannot_show_system_menu", e))
+    shown.map_err(|e| Action::ShowSystemMenu.failed(e))
 }
 
 /// Whether `command` can run on the selection (or the shown folder). Asked for every custom button whenever the
@@ -409,7 +415,7 @@ pub(super) fn custom_applies(read: WinRead<'_>, command: &CustomCommand, cx: &Ap
 /// meanwhile does nothing.
 pub(super) fn run_custom_command(id: CustomCommandId, wcx: &mut WinCx<'_, '_>) {
     if let Some(error) = run_custom(wcx.read, id, wcx.cx) {
-        wcx.request(WindowRequest::Message(error, true));
+        wcx.request(WindowRequest::Message(Notice::error(error)));
     }
 }
 
@@ -434,12 +440,11 @@ fn run_custom(read: WinRead<'_>, id: CustomCommandId, cx: &mut Context<Root>) ->
     on_worker("custom-command", cx, move || {
         for launch in launches {
             let dir = launch.working_dir.clone();
-            let result = platform.launcher().launch(&launch_request(launch, dir, run_as));
-            if let Err(e) = result {
-                return Some(tf!("app.cannot_run", name, e));
+            if let Err(e) = platform.launcher().launch(&launch_request(launch, dir, run_as)) {
+                return Err(Action::Run(name).failed(e));
             }
         }
-        None
+        Ok(())
     });
     None
 }
@@ -477,7 +482,7 @@ fn app_entries(
                     on_worker("open-with", cx, move || {
                         let result = crate::remote_files::open_local(item.as_ref(), notify.as_ref())
                             .and_then(|local| platform.launcher().open_with(&local, Some(&app), None));
-                        result.err().map(|e| tf!("common.cannot_open", path.display(), e))
+                        result.map_err(|e| Action::Open(path).failed(e))
                     })
                 });
             })

@@ -15,6 +15,7 @@ use filemar_fs::transfer::JobId;
 use filemar_fs::transfer::OpError;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
+use filemar_ui_base::notice::{Notice, Severity};
 use std::path::{Path, PathBuf};
 
 /// The window's undo stack: the steps to undo and to redo, whether one is being reverted, and which operation made
@@ -141,6 +142,7 @@ impl Transfers {
         }
         let folders: Vec<PathBuf> = entry.folders().iter().map(Place::to_path).collect();
         wcx.later(file_ops::at, move |t, wcx| t.refresh_folders(&folders, wcx));
+        let severity = if errors.is_empty() { Severity::Info } else { Severity::Error };
         let text = match (step, &errors[..]) {
             (HistoryStep::Undo, []) => tf!("ops.undone", undo_what(&entry)),
             (HistoryStep::Undo, [e]) => tf!("ops.could_not_undo", undo_what(&entry), e.path.display(), e.cause),
@@ -153,7 +155,7 @@ impl Transfers {
                 tn!("ops.could_not_redo_items", errors.len(), redo_what(&entry), errors.len(), e.cause)
             }
         };
-        self.show_message(text, !errors.is_empty(), wcx.cx);
+        self.show_message(Notice::new(severity, text), wcx.cx);
     }
 }
 

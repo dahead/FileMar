@@ -15,6 +15,7 @@ use filemar_fs::transfer::JobId;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::format;
+use filemar_ui_base::notice::Notice;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
@@ -140,7 +141,7 @@ pub(crate) fn notice_hidden(running: usize, cx: &App) {
         (_, true) => t("ops.hidden_go_on_status"),
         (_, false) => t("ops.hidden_go_on_menu"),
     };
-    filemar_ui_base::notice::post(text.to_owned(), false);
+    filemar_ui_base::notice::post(Notice::info(text));
 }
 
 /// The secondary line: progress in numbers, the waiting decision, its place in the queue, or how it ended.

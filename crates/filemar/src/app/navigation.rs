@@ -12,6 +12,7 @@ use crate::network::NetworkMonitor;
 use crate::sidebar::SideAction;
 use filemar_fs::path::ItemLocation;
 use filemar_fs::path::Place;
+use filemar_ui_base::notice::Notice;
 
 impl NavPane {
     /// Carries out an action of the pane (a row's click, its menu); connecting and the sync pairs go to the item
@@ -27,7 +28,10 @@ impl NavPane {
             // A location the network monitor knows to be unreachable shows a message instead of waiting for it.
             SideAction::Go(Place::Folder(path)) if NetworkMonitor::get(wcx.cx).unreachable(&path) => {
                 let name = path.display().to_string();
-                wcx.request(WindowRequest::Message(filemar_i18n::tf!("nav.not_reachable_right_now", name), true));
+                wcx.request(WindowRequest::Message(Notice::error(filemar_i18n::tf!(
+                    "nav.not_reachable_right_now",
+                    name
+                ))));
                 NetworkMonitor::get(wcx.cx).check_now();
             }
             SideAction::Go(place) => {

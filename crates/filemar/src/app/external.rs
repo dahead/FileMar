@@ -3,10 +3,12 @@
 
 use super::file_ops::Transfers;
 use super::part::WinCx;
+use crate::action_error::Action;
 use crate::ops;
 use filemar_fs::path::{ItemLocation, ItemPath, Place};
 use filemar_fs::transfer::OpKind;
 use filemar_i18n::{t, tf};
+use filemar_ui_base::notice::Notice;
 use std::path::PathBuf;
 
 impl Transfers {
@@ -26,21 +28,21 @@ impl Transfers {
         if read_only {
             if kind == OpKind::Copy {
                 // Extracted first, then copied (like a drop of ZIP items).
-                let work = move || crate::remote_files::materialize(&sources).map_err(|e| e.to_string());
+                let work = move || crate::remote_files::materialize(&sources);
                 filemar_ui_base::worker::run(wcx.cx, "zip-copy", work, |root, result, cx| match result {
                     None => {}
                     Some(Ok(paths)) => {
                         let paths = paths.into_iter().map(PathBuf::from).collect();
                         ops::start(OpKind::Copy, paths, Some(target), &root.id, cx);
                     }
-                    Some(Err(e)) => root.show_message(tf!("common.cannot_extract_archive", e), true, cx),
+                    Some(Err(e)) => root.show_message(Notice::failure(Action::Extract.failed(e)), cx),
                 });
             } else {
                 let text = match crate::commands::keymap::shortcut_label(crate::commands::Cmd::Copy, wcx.cx) {
                     Some(keys) => tf!("app.archive_items_copy_key", keys),
                     None => t("app.archive_items_copy").to_owned(),
                 };
-                self.show_message(text, false, wcx.cx);
+                self.show_message(Notice::info(text), wcx.cx);
             }
             return;
         }

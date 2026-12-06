@@ -23,6 +23,7 @@ use filemar_fs::path::LocalPath;
 use filemar_fs::tags::{TagId, TagName};
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt as _;
+use filemar_ui_base::notice::Notice;
 use gpui::{App, AppContext as _, Entity, WeakEntity, Window};
 use std::path::PathBuf;
 
@@ -145,7 +146,7 @@ fn tagged(done: TagWriteResult, undo: Undo, wcx: &mut WinCx<'_, '_>) {
             1 => filemar_i18n::tf!("tags.could_not_tag", path.display(), e),
             n => filemar_i18n::tn!("tags.could_not_tag_items", n, n, e),
         };
-        wcx.request(WindowRequest::Message(text, true));
+        wcx.request(WindowRequest::Message(Notice::error(text)));
     }
     wcx.request(WindowRequest::Notify);
 }

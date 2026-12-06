@@ -12,11 +12,13 @@ use super::part::{WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
 use crate::sidebar::{Row, RowTarget, Section};
 use crate::widgets::{self, InputEvent, TextInput};
+use filemar_core::tags::TagNameProblem;
 use filemar_core::undo::UndoEntry;
-use filemar_fs::path::{FileName, ItemPath, LocalPath, NameShape, Place};
+use filemar_fs::path::{FileName, ItemPath, LocalPath, NameProblem, NameShape, Place};
 use filemar_fs::search::{self, SavedSearch, SavedSearchId};
 use filemar_fs::tags::TagId;
 use filemar_i18n::t;
+use filemar_ui_base::notice::Notice;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, AppContext as _, Entity, Focusable as _, InteractiveElement as _, IntoElement, MouseButton,
@@ -36,6 +38,27 @@ enum Target {
     Search(SavedSearchId),
 }
 
+/// Why the name typed into a row cannot be used.
+#[derive(Clone, Copy)]
+enum RenameProblem {
+    /// Not a name for a file or folder on this system.
+    Name(NameProblem),
+    Tag(TagNameProblem),
+    /// Another saved search has the name.
+    SearchTaken,
+}
+
+impl RenameProblem {
+    /// The problem in the UI language.
+    fn message(self) -> &'static str {
+        match self {
+            RenameProblem::Name(problem) => problem.message(),
+            RenameProblem::Tag(problem) => problem.message(),
+            RenameProblem::SearchTaken => t("saved_search.name_taken"),
+        }
+    }
+}
+
 /// A row being renamed in place.
 pub(super) struct SideRename {
     /// The row: its section and what it leads to.
@@ -44,8 +67,8 @@ pub(super) struct SideRename {
     target: Target,
     original: String,
     input: Entity<TextInput>,
-    /// Why the typed name cannot be used (translated).
-    problem: Option<&'static str>,
+    /// Why the typed name cannot be used.
+    problem: Option<RenameProblem>,
     /// The field had the keyboard (losing it afterwards renames).
     focused: bool,
     _sub: Subscription,
@@ -174,16 +197,15 @@ impl NavPane {
         let problem = match &r.target {
             Target::Item(_) => {
                 let rules = filemar_platform::current().name_rules();
-                rules.problem(rules.clean(text)).map(|p| p.message())
+                rules.problem(rules.clean(text)).map(RenameProblem::Name)
             }
             Target::Tag(old) => {
                 let list = settings.list.tags.clone().unwrap_or_default();
-                list.check_name(Some(old), text).err().map(|p| p.message())
+                list.check_name(Some(old), text).err().map(RenameProblem::Tag)
             }
             Target::Search(id) => {
                 let list = &settings.search.saved_searches;
-                let taken = search::saved_name_taken(list, text, *id);
-                taken.then(|| t("saved_search.name_taken"))
+                search::saved_name_taken(list, text, *id).then_some(RenameProblem::SearchTaken)
             }
         };
         if let Some(r) = &mut self.side_rename {
@@ -257,7 +279,7 @@ impl NavPane {
                 .border_color(p.divider)
                 .text_size(px(m::FONT_SMALL))
                 .text_color(crate::list::ERROR)
-                .child(problem);
+                .child(problem.message());
             // Over the rows below.
             deferred(tip).with_priority(1)
         });
@@ -329,6 +351,6 @@ fn rename_item(path: &Path, original: &str, text: &str, wcx: &mut WinCx<'_, '_>)
             root.with_part(file_ops::at, window, cx, |t, wcx| t.refresh_folders(&[folder], wcx));
             cx.refresh_windows();
         }
-        Some(Err(e)) => root.ask(WindowRequest::Message(e.to_string(), true), window, cx),
+        Some(Err(e)) => root.ask(WindowRequest::Message(Notice::failure(e)), window, cx),
     });
 }

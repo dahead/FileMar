@@ -10,6 +10,7 @@ use filemar_core::cloud::{Direction, DryRun, SyncFailure, SyncPair, SyncPairId};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::keys::Key;
+use filemar_ui_base::notice::{Notice, Severity, Shown};
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{
@@ -173,15 +174,16 @@ impl SyncPairDialog {
         .detach();
     }
 
-    /// What the preview line says, and whether it is an error.
-    fn preview_text(&self) -> Option<(String, bool)> {
-        match &self.preview {
-            Preview::None => None,
-            Preview::Running(_) => Some((t("cloud.preview_running").to_owned(), false)),
-            Preview::Done(Ok(run)) => Some((filemar_i18n::tf!("cloud.preview_counts", run.send, run.delete), false)),
-            Preview::NoProgram => Some((t("cloud.rsync_missing").to_owned(), true)),
-            Preview::Done(Err(e)) => Some((e.to_string(), true)),
-        }
+    /// What the preview line says.
+    fn preview_text(&self) -> Option<Shown> {
+        let notice = match &self.preview {
+            Preview::None => return None,
+            Preview::Running(_) => Notice::info(t("cloud.preview_running")),
+            Preview::Done(Ok(run)) => Notice::info(filemar_i18n::tf!("cloud.preview_counts", run.send, run.delete)),
+            Preview::NoProgram => Notice::error(t("cloud.rsync_missing")),
+            Preview::Done(Err(e)) => Notice::error(e.to_string()),
+        };
+        Some(notice.shown())
     }
 }
 
@@ -230,8 +232,12 @@ impl Render for SyncPairDialog {
         let small = |text: String, color| div().text_size(px(m::FONT_SMALL)).text_color(color).child(text);
         let mut status = match (problem, self.preview_text()) {
             (Some(problem), _) => Some(small(problem.to_string(), p.text_secondary)),
-            (None, Some((text, error))) => {
-                Some(small(text, if error { Tone::Error.color(p) } else { p.text_secondary }))
+            (None, Some(shown)) => {
+                let color = match shown.severity {
+                    Severity::Error => Tone::Error.color(p),
+                    Severity::Info => p.text_secondary,
+                };
+                Some(small(shown.text.to_string(), color))
             }
             (None, None) => None,
         };

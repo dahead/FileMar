@@ -382,10 +382,7 @@ impl<'a> ListInfo<'a> {
 
     /// The status bar's message, if it is an error (the first-person and platformer views show it in their HUD).
     pub(super) fn error_message(&self) -> Option<&'a str> {
-        match self.browsing.message() {
-            Some((msg, true)) => Some(msg.as_str()),
-            _ => None,
-        }
+        self.browsing.message().filter(|m| m.is_error()).map(|m| m.text.as_ref())
     }
 
     /// Space on the shown folder's drive, if known.

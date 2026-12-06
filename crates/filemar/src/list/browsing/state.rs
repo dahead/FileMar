@@ -10,6 +10,7 @@ use filemar_fs::listing::{FolderPlacement, ItemIx, Listing, Selection, SortOrder
 use filemar_fs::path::{LocalPath, PathCase, Place};
 use filemar_platform::DiskSpace;
 use filemar_ui_base::geom::V2;
+use filemar_ui_base::notice::{Notice, Shown};
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::hash::{Hash, Hasher};
@@ -72,7 +73,7 @@ pub(in crate::list) struct Browsing {
     stale: bool,
     error: Option<String>,
     /// Message for the status bar (e.g. a file that could not be opened) and whether it is an error.
-    message: Option<(String, bool)>,
+    message: Option<Shown>,
     /// Recently shown folders of this list, newest last.
     cache: VecDeque<Snapshot>,
     /// The listing was dropped for the memory budget; read again when shown.
@@ -141,9 +142,9 @@ impl Browsing {
         self.error.as_deref()
     }
 
-    /// The status bar's message and whether it is an error.
-    pub(in crate::list) fn message(&self) -> &Option<(String, bool)> {
-        &self.message
+    /// The status bar's message.
+    pub(in crate::list) fn message(&self) -> Option<&Shown> {
+        self.message.as_ref()
     }
 
     /// Space on the shown folder's drive, if known.
@@ -219,15 +220,15 @@ impl Browsing {
         self.unloaded = None;
     }
 
-    /// Shows a message in the status bar (`error`: in the error color).
-    pub(in crate::list) fn set_message(&mut self, text: String, error: bool) {
-        self.message = Some((text, error));
+    /// Shows `notice` in the status bar.
+    pub(in crate::list) fn set_message(&mut self, notice: Notice) {
+        self.message = Some(notice.shown());
     }
 
     /// Takes a worker's result while `shown` is the list's folder on this computer.
     pub(in crate::list) fn receive(&mut self, msg: BrowsingMsg, shown: Option<&LocalPath>) {
         match msg {
-            BrowsingMsg::Error(e) => self.set_message(e, true),
+            BrowsingMsg::Error(e) => self.set_message(Notice::error(e)),
             BrowsingMsg::Disk(folder, space) if Some(&folder) == shown => self.disk = space,
             BrowsingMsg::Disk(..) => {}
         }

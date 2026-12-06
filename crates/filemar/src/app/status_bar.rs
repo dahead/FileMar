@@ -110,8 +110,14 @@ impl StatusBar {
         parts.extend(below.map(IntoElement::into_any_element));
         parts.extend(compare.map(IntoElement::into_any_element));
         parts.extend(text.view.map(|text| div().flex_none().child(text).into_any_element()));
-        parts.extend(text.message.map(|(text, error)| {
-            div().min_w_0().truncate().when(error, |d| d.text_color(crate::list::ERROR)).child(text).into_any_element()
+        parts.extend(text.message.map(|shown| {
+            let error = shown.is_error();
+            div()
+                .min_w_0()
+                .truncate()
+                .when(error, |d| d.text_color(crate::list::ERROR))
+                .child(shown.text)
+                .into_any_element()
         }));
         parts
     }

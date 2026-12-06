@@ -2,7 +2,7 @@
 //! decides the queue again whenever something changes, and routes to its parts: the operations ([`TaskList`]), the
 //! finished ones the jobs view lists ([`OpHistory`]) and what they leave for the windows ([`Handover`]).
 
-use super::handover::Handover;
+use super::handover::{Handover, Refusal};
 use super::history::OpHistory;
 use super::poll::Wake;
 use super::queue::Waiting;
@@ -13,7 +13,6 @@ use filemar_core::step::Step;
 use filemar_fs::path::{MountPoints, PathCase};
 use filemar_fs::transfer::JobId;
 use filemar_fs::transfer::{self, ConflictPolicy, FixedDecision, OpContext, QueueEntry, Verdict};
-use filemar_i18n::tf;
 use futures::channel::mpsc::{UnboundedReceiver, unbounded};
 use gpui::{App, Global};
 use std::path::PathBuf;
@@ -94,7 +93,7 @@ impl Operations {
         // A folder into itself is refused before anything happens (the job would only collect errors).
         if let Some(source) = spec.folder_into_itself(self.case) {
             let name = source.name().map_or_else(|| source.to_path_buf().to_string_lossy().into_owned(), Into::into);
-            return self.refuse(origin, tf!("common.cannot_copied_moved_into", name));
+            return self.refuse(origin, Refusal::IntoItself(name));
         }
         let (conflicts, receiver) = match conflict {
             ConflictPolicy::Ask => {
@@ -117,7 +116,7 @@ impl Operations {
             match spawn(&self.wake, spec, ctx) {
                 Ok(job) => task.launch(Ok(job)),
                 // Reported like a refused operation: in the window's status bar (a release build has no console).
-                Err(e) => return self.refuse(origin, tf!("ops.cannot_start_operation", e)),
+                Err(e) => return self.refuse(origin, Refusal::NotStarted(e)),
             }
         }
         self.tasks.push(task);
@@ -126,8 +125,8 @@ impl Operations {
     }
 
     /// Tells window `origin` in its status bar that an operation did not start.
-    pub(super) fn refuse(&mut self, origin: &WindowId, text: String) {
-        self.handover.refuse(origin, text);
+    pub(super) fn refuse(&mut self, origin: &WindowId, refusal: Refusal) {
+        self.handover.refuse(origin, refusal);
         let _ = self.wake.unbounded_send(());
     }
 

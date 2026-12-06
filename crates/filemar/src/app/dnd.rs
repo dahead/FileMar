@@ -9,12 +9,14 @@ use super::file_ops;
 use super::file_ops::Transfers;
 use super::item_actions;
 use super::part::WinCx;
+use crate::action_error::Action;
 use crate::drop::{Drag, DropHost, FileDrag};
 use filemar_core::tags::TagChange;
 use filemar_fs::path::{ItemPath, LocalPath};
 use filemar_fs::tags::TagId;
 use filemar_fs::transfer::{OpKind, TransferMode};
 use filemar_platform::dnd::{DropEffect, DropEffects};
+use filemar_ui_base::notice::Notice;
 use gpui::{App, Bounds, Context, DragMoveEvent, ExternalPaths, Pixels, Point, SharedString, Window};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -70,7 +72,7 @@ impl DropHost for WindowDrops {
                     None => {}
                     Some(Ok(paths)) => crate::ops::start(OpKind::Copy, paths, Some(folder), &origin, cx),
                     Some(Err(e)) => {
-                        root.show_message(filemar_i18n::tf!("common.cannot_extract_archive", e), true, cx);
+                        root.show_message(Notice::error(filemar_i18n::tf!("common.cannot_extract_archive", e)), cx);
                     }
                 },
             );
@@ -138,7 +140,7 @@ impl Transfers {
                 .detach();
             }
             Err(e) if e.kind() == std::io::ErrorKind::Unsupported => {}
-            Err(e) => self.show_message(filemar_i18n::tf!("common.files_cannot_dragged_other", e), true, cx),
+            Err(e) => self.show_message(Notice::failure(Action::DragOut.failed(e)), cx),
         }
     }
 }

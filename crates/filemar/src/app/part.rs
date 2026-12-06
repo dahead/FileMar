@@ -25,6 +25,7 @@ use crate::window_list::TabBundle;
 use filemar_core::session::WindowGeometry;
 use filemar_core::session::WindowId;
 use filemar_core::step::Step;
+use filemar_ui_base::notice::Notice;
 use filemar_view::item_targets::Targets;
 use gpui::{App, Context, Entity, Window};
 use std::path::PathBuf;
@@ -204,8 +205,8 @@ pub(super) enum WindowRequest {
     RunOnRow(Cmd, Row),
     /// Call into a part once the calling part returned ([`WinCx::later`]).
     Call(Deferred),
-    /// Show a message in the status bar for a few seconds (`true`: an error).
-    Message(String, bool),
+    /// Show a message in the status bar for a few seconds.
+    Message(Notice),
     /// One step through the choices of the command bar's Sort, Group by or View button.
     Cycle(Cycle, Step),
     /// Give the window's own focus handle the keyboard (the menu bar's keys arrive at the window's key handler).
@@ -319,7 +320,7 @@ impl Root {
                         self.focus_list(window, cx);
                     }
                 }
-                WindowRequest::Message(text, error) => self.show_message(text, error, cx),
+                WindowRequest::Message(notice) => self.show_message(notice, cx),
                 WindowRequest::Cycle(what, step) => {
                     if let Some(cmd) = tool_cycle::next(what, step, &CommandStates::of(self, window, cx), cx) {
                         self.run_command(cmd, window, cx);

@@ -15,6 +15,7 @@ use filemar_core::session::WindowId;
 use filemar_fs::transfer::JobId;
 use filemar_fs::transfer::{ConflictPolicy, Resolution};
 use filemar_i18n::t;
+use filemar_ui_base::notice::{Notice, Severity};
 use gpui::{App, PathPromptOptions, Window};
 use std::path::PathBuf;
 
@@ -62,7 +63,9 @@ impl CompareSession {
         let (pairs, alone) = list.read(wcx.cx).hard_link_pairs();
         if alone > 0 {
             let text = filemar_i18n::tn!("compare.n_whole_group_selected", alone);
-            wcx.request(WindowRequest::Message(text, pairs.is_empty()));
+            // Nothing at all to replace is an error; some files left out is worth knowing.
+            let severity = if pairs.is_empty() { Severity::Error } else { Severity::Info };
+            wcx.request(WindowRequest::Message(Notice::new(severity, text)));
         }
         if !pairs.is_empty() {
             let id = wcx.read.id();

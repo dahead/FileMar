@@ -5,6 +5,7 @@
 use super::dialog::{SettingsDialog, SettingsEvent};
 use super::hosts::{UpdateHost, UpdatePhase, UpdateState};
 use super::rows::Rows;
+use crate::action_error::Action;
 use crate::widgets::controls::{busy_indicator, help_text, progress_bar};
 use crate::widgets::{InputEvent, TextInput, button, primary_button, text_field};
 use filemar_core::settings::Settings;
@@ -108,7 +109,7 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
                         filemar_ui_base::worker::spawn("open-releases", move || {
                             let page = releases_page();
                             if let Err(e) = platform.launcher().open_url(&page) {
-                                filemar_ui_base::notice::error(filemar_i18n::tf!("common.cannot_open", page, e));
+                                filemar_ui_base::notice::failure(Action::OpenPage(page).failed(e));
                             }
                         });
                     }),

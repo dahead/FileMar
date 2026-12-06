@@ -6,6 +6,7 @@
 use super::file_ops;
 use super::file_ops::Transfers;
 use super::part::WinCx;
+use crate::action_error::Action;
 use crate::list::{ListPane, ShownList};
 use crate::ops::{self, clip::CutMark};
 use crate::sidebar::Row;
@@ -13,9 +14,9 @@ use filemar_core::session::WindowId;
 use filemar_fs::path::Place;
 use filemar_fs::transfer::OpKind;
 use filemar_i18n::t;
-use filemar_i18n::tf;
 use filemar_i18n::tr_mark;
 use filemar_platform::ClipboardFiles;
+use filemar_ui_base::notice::Notice;
 use gpui::{App, Entity};
 use std::path::PathBuf;
 
@@ -40,7 +41,7 @@ impl Transfers {
         }
         self.set_clip_reading(true);
         let platform = filemar_platform::current();
-        let work = move || platform.clipboard().clipboard_files().map_err(|e| e.to_string());
+        let work = move || platform.clipboard().clipboard_files();
         filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "clipboard", work, move |root, files, window, cx| {
             root.with_part(file_ops::at, window, cx, |t, wcx| t.clipboard_read(files, target, paste_into, wcx));
         });
@@ -49,18 +50,19 @@ impl Transfers {
     /// The clipboard was read for a paste into `target` (`paste_into`: into a selected folder or the pane's).
     fn clipboard_read(
         &mut self,
-        files: Option<Result<Option<ClipboardFiles>, String>>,
+        files: Option<std::io::Result<Option<ClipboardFiles>>>,
         target: PathBuf,
         paste_into: bool,
         wcx: &mut WinCx<'_, '_>,
     ) {
-        let files = files.unwrap_or_else(|| Err(t("clipboard.read_failed").to_owned()));
         self.set_clip_reading(false);
         match files {
-            Ok(Some(files)) if !files.paths.is_empty() => paste_files(files, target, wcx),
-            Ok(_) if !paste_into && paste_content(wcx) => {}
-            Ok(_) => self.show_message(t("clipboard.there_no_files_clipboard").to_owned(), true, wcx.cx),
-            Err(e) => self.show_message(tf!("clipboard.read_failed_error", e), true, wcx.cx),
+            Some(Ok(Some(files))) if !files.paths.is_empty() => paste_files(files, target, wcx),
+            Some(Ok(_)) if !paste_into && paste_content(wcx) => {}
+            Some(Ok(_)) => self.show_message(Notice::error(t("clipboard.there_no_files_clipboard")), wcx.cx),
+            Some(Err(e)) => self.show_message(Notice::failure(Action::ReadClipboard.failed(e)), wcx.cx),
+            // The worker ended without an answer.
+            None => self.show_message(Notice::error(t("clipboard.read_failed")), wcx.cx),
         }
     }
 

@@ -6,6 +6,8 @@ use super::Task;
 use filemar_core::session::WindowId;
 use filemar_core::undo::UndoEntry;
 use filemar_fs::transfer::JobId;
+use filemar_i18n::{t, tf};
+use std::fmt;
 use std::path::PathBuf;
 
 /// Changed folders kept for windows that look later.
@@ -15,8 +17,8 @@ const MAX_CHANGED: usize = 64;
 pub(crate) struct Handover {
     /// Undo entries of finished operations with the window that started them and the operation's id.
     undo: Vec<(WindowId, UndoEntry, JobId)>,
-    /// Operations refused before they started, as (window, message) for the window's status bar.
-    refused: Vec<(WindowId, String)>,
+    /// Operations refused before they started, with the window whose status bar says so.
+    refused: Vec<(WindowId, Refusal)>,
     /// (from, to) of moved items.
     moved: Vec<(PathBuf, PathBuf)>,
     /// Bumped whenever an operation finishes (search results check their hits then).
@@ -46,22 +48,15 @@ impl Handover {
     }
 
     /// Tells window `origin` in its status bar that an operation did not start.
-    pub(super) fn refuse(&mut self, origin: &WindowId, text: String) {
-        self.refused.push((origin.to_owned(), text));
+    pub(super) fn refuse(&mut self, origin: &WindowId, refusal: Refusal) {
+        self.refused.push((origin.to_owned(), refusal));
     }
 
-    /// Messages of operations `window` started that were refused before they began.
-    pub(crate) fn take_refused(&mut self, window: &WindowId) -> Vec<String> {
-        let mut taken = Vec::new();
-        self.refused.retain(|(origin, text)| {
-            if origin == window {
-                taken.push(text.clone());
-                false
-            } else {
-                true
-            }
-        });
-        taken
+    /// Why operations `window` started were refused before they began.
+    pub(crate) fn take_refused(&mut self, window: &WindowId) -> Vec<Refusal> {
+        let (taken, kept) = std::mem::take(&mut self.refused).into_iter().partition(|(origin, _)| origin == window);
+        self.refused = kept;
+        taken.into_iter().map(|(_, refusal)| refusal).collect()
     }
 
     pub(crate) fn has_refused_for(&self, window: &WindowId) -> bool {
@@ -112,3 +107,26 @@ impl Handover {
         self.refused.retain(|(origin, _)| origin != window);
     }
 }
+
+/// Why an operation did not start.
+#[derive(Debug)]
+pub(crate) enum Refusal {
+    /// A path is neither on this computer nor on a server.
+    NotHere,
+    /// A folder (its name) was to be copied or moved into itself.
+    IntoItself(String),
+    /// The operation's thread could not start.
+    NotStarted(std::io::Error),
+}
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Refusal::NotHere => f.write_str(t("common.not_on_this_computer")),
+            Refusal::IntoItself(name) => f.write_str(&tf!("common.cannot_copied_moved_into", name)),
+            Refusal::NotStarted(e) => f.write_str(&tf!("ops.cannot_start_operation", e)),
+        }
+    }
+}
+
+impl std::error::Error for Refusal {}

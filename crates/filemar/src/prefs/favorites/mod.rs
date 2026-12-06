@@ -19,6 +19,7 @@ use filemar_core::settings::Settings;
 use filemar_fs::search::SavedSearch;
 use filemar_i18n::t;
 use filemar_i18n::tf;
+use filemar_ui_base::notice::Severity;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px};
@@ -86,8 +87,12 @@ fn status_rows(d: &mut SettingsDialog, r: &mut Rows, cx: &mut Context<SettingsDi
         let text = tf!("prefs.removed", name(&removed.favorite, &SettingsStore::read(cx).search.saved_searches));
         r.add(div().flex().items_center().gap(px(m::SETTINGS_SPACE_M)).child(help_text(text, p)).child(undo));
     }
-    if let Some((text, is_error)) = d.parts().favorites.message() {
-        r.add(help_text(text.to_owned(), p).text_color(if is_error { Tone::Error.color(p) } else { p.text_secondary }));
+    if let Some(shown) = d.parts().favorites.message() {
+        let color = match shown.severity {
+            Severity::Error => Tone::Error.color(p),
+            Severity::Info => p.text_secondary,
+        };
+        r.add(help_text(shown.text.to_string(), p).text_color(color));
     }
 }
 

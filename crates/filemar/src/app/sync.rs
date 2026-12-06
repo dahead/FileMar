@@ -17,6 +17,7 @@ use crate::network::NetworkMonitor;
 use crate::prefs::Page;
 use filemar_core::cloud::{SyncPair, SyncPairId};
 use filemar_i18n::t;
+use filemar_ui_base::notice::Notice;
 use gpui::{App, AppContext as _, Window};
 use std::path::{Path, PathBuf};
 
@@ -86,7 +87,7 @@ pub(super) fn remove_pair(id: SyncPairId, from_settings: bool, wcx: &mut WinCx<'
 pub(super) fn sync_now(id: SyncPairId, wcx: &mut WinCx<'_, '_>) {
     let Some(pair) = SettingsStore::read(wcx.cx).tools.cloud.pair(id).cloned() else { return };
     if let Err(e) = crate::sync::start(&pair, wcx.read.id(), wcx.cx) {
-        wcx.request(WindowRequest::Message(e, true));
+        wcx.request(WindowRequest::Message(Notice::error(e)));
     }
 }
 

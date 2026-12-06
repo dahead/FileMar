@@ -144,7 +144,7 @@ This PC, trash, a tag, a saved search, an archive, a server folder, drag and dro
 | D9a **done** | `OpError { path, cause: OpCause }`, typed archive, rename, compare errors, `Digest`, `RegexError` | F30, F34, F45, F65, F67, F68 (errors) |
 | D9b **done** | problems and reports in core and the i18n tool | C18 (problems), C19 (outcome), C31, C48, I6, I12 |
 | D9c **done** | `ConnectProblem`, `HostKeyFingerprint`, `ConnectError` (in fs, the hub port is there), `RemoteError`, `PlatformFailure`, `PlatformError`, `DownloadError` (in core); K8 (keys that need a passphrase) | R1, R2, R7, P9, P18, DL2 (host key, error) |
-| D9d | `Notice { kind, severity }` for status line, address bar, notice channel | U5, A18, A49, A63, NV6, PF7 |
+| D9d **done** | `Notice { kind, severity }` for status line, address bar, notice channel | U5, A18, A49, A63, NV6, PF7 |
 | D9e | typed worker answers, worded where shown; `ByteVerdict` in fs | L4, L13, OP9, OP15, SY2, RN2, DR5, SV4, SV11, PV2 (answers), NV4, LB2, PL10 |
 
 Review item 6 is closed after D9e.

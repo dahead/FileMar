@@ -13,6 +13,7 @@ use filemar_fs::path::Place;
 use filemar_fs::transfer::{ConflictPolicy, TransferMode};
 use filemar_i18n::t;
 use filemar_ui_base::keys::Key;
+use filemar_ui_base::notice::Notice;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, FocusHandle, Focusable as _, FontWeight,
@@ -124,9 +125,11 @@ impl OpsDialogs {
                 // Extracted only to a folder on this computer.
                 let target = match typed::place(&text, base.as_ref()) {
                     Ok(Place::Folder(folder)) => folder,
-                    Ok(_) => return wcx.request(WindowRequest::Message(t("common.not_on_this_computer").into(), true)),
+                    Ok(_) => {
+                        return wcx.request(WindowRequest::Message(Notice::error(t("common.not_on_this_computer"))));
+                    }
                     Err(problem) => {
-                        return wcx.request(WindowRequest::Message(typed::problem_text(&text, problem), true));
+                        return wcx.request(WindowRequest::Message(Notice::error(typed::problem_text(&text, problem))));
                     }
                 };
                 self.close(wcx);
@@ -145,7 +148,7 @@ impl OpsDialogs {
                 let target = match typed::place(&text, base.as_ref()) {
                     Ok(target) => target,
                     Err(problem) => {
-                        return wcx.request(WindowRequest::Message(typed::problem_text(&text, problem), true));
+                        return wcx.request(WindowRequest::Message(Notice::error(typed::problem_text(&text, problem))));
                     }
                 };
                 // A compare view's items are real files: moved like any others.

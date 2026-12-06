@@ -23,6 +23,7 @@ use filemar_core::settings::ModeId;
 use filemar_fs::listing::{GroupBy, NamePatterns, SortOrder};
 use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::rename::{RenameOptions, RenameResult};
+use filemar_ui_base::notice::Notice;
 use filemar_view::view_cmd::CmdKind;
 use gpui::{App, AppContext as _, Context, Entity};
 use std::path::{Path, PathBuf};
@@ -83,7 +84,7 @@ impl ActiveList {
         }
         let Some((folder, sources, existing)) = list.read(wcx.cx).rename_sources() else {
             let text = filemar_i18n::t("app.items_several_folders_cannot").to_string();
-            list.update(wcx.cx, |l, cx| l.show_message(text, true, cx));
+            list.update(wcx.cx, |l, cx| l.show_message(Notice::error(text), cx));
             return;
         };
         let options = self.rename_options.clone();
@@ -178,17 +179,17 @@ fn renamed(folder: &Path, result: &RenameResult, wcx: &mut WinCx<'_, '_>) {
         let entry = filemar_core::undo::UndoEntry::Rename { folder, pairs: result.done.clone() };
         wcx.later(file_ops::at, move |t, wcx| t.record_undo(entry, wcx));
     }
-    let message = match result.errors.first() {
+    let notice = match result.errors.first() {
         Some(e) => {
             let (n, name) = (result.errors.len(), e.path.file_name().unwrap_or_default().to_string_lossy());
-            (filemar_i18n::tn!("app.not_renamed", n, n, name, e.cause), true)
+            Notice::error(filemar_i18n::tn!("app.not_renamed", n, n, name, e.cause))
         }
-        None => (filemar_i18n::tn!("app.items_renamed", result.done.len()), false),
+        None => Notice::info(filemar_i18n::tn!("app.items_renamed", result.done.len())),
     };
     if let Some(list) = wcx.read.active_list() {
         list.update(wcx.cx, |l, cx| {
             l.refresh(cx);
-            l.show_message(message.0, message.1, cx);
+            l.show_message(notice, cx);
         });
     }
 }

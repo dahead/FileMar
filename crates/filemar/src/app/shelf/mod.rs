@@ -15,6 +15,7 @@ use filemar_fs::transfer::TransferMode;
 use filemar_i18n::t;
 use filemar_i18n::tn;
 use filemar_ui_base::anim::Anim;
+use filemar_ui_base::notice::Notice;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, AppContext as _, Bounds, Context, Entity, EntityId, InteractiveElement as _, IntoElement,
@@ -302,10 +303,10 @@ impl ShelfPart {
         if added.added > 0 {
             let flying = self.fly(from, first, added.added, wcx);
             if !flying {
-                wcx.request(WindowRequest::Message(tn!("shelf.added_n", added.added, added.added), false));
+                wcx.request(WindowRequest::Message(Notice::info(tn!("shelf.added_n", added.added, added.added))));
             }
         } else {
-            wcx.request(WindowRequest::Message(tn!("shelf.already_n", added.present, added.present), false));
+            wcx.request(WindowRequest::Message(Notice::info(tn!("shelf.already_n", added.present, added.present))));
         }
     }
 
@@ -319,9 +320,9 @@ impl ShelfPart {
                 wcx.request(WindowRequest::FocusList);
             }
             crate::shelf::Started::AlreadyThere => {
-                wcx.request(WindowRequest::Message(t("shelf.all_here").to_owned(), false));
+                wcx.request(WindowRequest::Message(Notice::info(t("shelf.all_here"))));
             }
-            crate::shelf::Started::Nothing => wcx.request(WindowRequest::Message(t("shelf.nothing").to_owned(), true)),
+            crate::shelf::Started::Nothing => wcx.request(WindowRequest::Message(Notice::error(t("shelf.nothing")))),
         }
     }
 }

@@ -7,6 +7,7 @@ use super::item_actions;
 use super::palette;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use super::workspace;
+use crate::action_error::Action;
 use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{COMMANDS, Cmd, Command, Menu};
@@ -418,7 +419,7 @@ impl PalettePart {
                     let opened =
                         crate::archive::require_local(&path).and_then(|local| platform.launcher().open(&local, None));
                     if let Err(e) = opened {
-                        filemar_ui_base::notice::error(filemar_i18n::tf!("common.cannot_open", path.display(), e));
+                        filemar_ui_base::notice::failure(Action::Open(path).failed(e));
                     }
                 });
                 return;

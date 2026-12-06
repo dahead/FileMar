@@ -8,6 +8,7 @@ pub(crate) mod session;
 
 use crate::app::Root;
 use crate::window_list::Windows;
+use filemar_ui_base::notice::Notice;
 use gpui::{AnyWindowHandle, App, WindowHandle};
 
 pub(crate) use open::{open_bundle, open_window, reopen_closed};
@@ -17,10 +18,13 @@ pub(crate) fn root(handle: AnyWindowHandle) -> Option<WindowHandle<Root>> {
     handle.downcast::<Root>()
 }
 
-/// Shows a message of [`filemar_ui_base::notice`] in the window used last; false while there is no window to show it.
-pub(crate) fn show_notice(text: String, error: bool, cx: &mut App) -> bool {
-    let Some(handle) = Windows::get(cx).last_used().and_then(root) else { return false };
-    handle.update(cx, |root, _, cx| root.show_message(text, error, cx)).is_ok()
+/// Shows a message of [`filemar_ui_base::notice`] in the window used last; hands it back while there is no window to
+/// show it.
+pub(crate) fn show_notice(notice: Notice, cx: &mut App) -> Option<Notice> {
+    let Some(handle) = Windows::get(cx).last_used().and_then(root) else { return Some(notice) };
+    let shown = notice.shown();
+    let taken = handle.update(cx, |root, _, cx| root.show_shown(shown.clone(), cx)).is_ok();
+    (!taken).then(|| Notice::new(shown.severity, shown.text))
 }
 
 /// Asks in the window used last whether to upload the saved changes of a server file's local copy that no list

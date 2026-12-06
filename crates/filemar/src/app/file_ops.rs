@@ -16,6 +16,7 @@ use crate::list::FileList;
 use crate::ops::{self, Operations};
 use crate::tag_index::TagIndexService;
 use filemar_core::undo::UndoEntry;
+use filemar_ui_base::notice::{Notice, Severity, Shown};
 use filemar_ui_base::theme::Palette;
 use filemar_ui_base::theme::Tone;
 use gpui::{
@@ -44,10 +45,10 @@ pub(super) struct Transfers {
     drag_out_tried: usize,
 }
 
-/// The status bar message (text, error) and its number (a newer one replaces it).
+/// The status bar message and its number (a newer one replaces it).
 #[derive(Default)]
 struct StatusMessage {
-    shown: Option<(String, bool)>,
+    shown: Option<Shown>,
     seq: u64,
 }
 
@@ -98,11 +99,16 @@ impl Transfers {
         (finished != self.finished_seen).then(|| std::mem::replace(&mut self.finished_seen, finished))
     }
 
-    /// Shows `text` in the status bar for a few seconds (`error`: in the error color).
-    pub(super) fn show_message(&mut self, text: String, error: bool, cx: &mut Context<Root>) {
+    /// Shows `notice` in the status bar for a few seconds.
+    pub(super) fn show_message(&mut self, notice: Notice, cx: &mut Context<Root>) {
+        self.show_shown(notice.shown(), cx);
+    }
+
+    /// Shows a worded notice in the status bar for a few seconds.
+    pub(super) fn show_shown(&mut self, shown: Shown, cx: &mut Context<Root>) {
         self.message.seq += 1;
         let seq = self.message.seq;
-        self.message.shown = Some((text, error));
+        self.message.shown = Some(shown);
         cx.spawn(async move |root, cx| {
             cx.background_executor().timer(MESSAGE_TIME).await;
             let _ = root.update(cx, |root, cx| {
@@ -119,9 +125,12 @@ impl Transfers {
 
     /// The message in the status bar (left, after the list's text).
     pub(super) fn message_element(&self, p: &Palette) -> Option<AnyElement> {
-        let (text, error) = self.message.shown.as_ref()?;
-        let color = if *error { Tone::Warning.color(p) } else { p.text_secondary };
-        Some(div().min_w_0().truncate().text_color(color).child(text.clone()).into_any_element())
+        let shown = self.message.shown.as_ref()?;
+        let color = match shown.severity {
+            Severity::Error => Tone::Warning.color(p),
+            Severity::Info => p.text_secondary,
+        };
+        Some(div().min_w_0().truncate().text_color(color).child(shown.text.clone()).into_any_element())
     }
 }
 
@@ -173,8 +182,8 @@ impl Transfers {
             self.cards.open();
         }
         if refused {
-            for text in wcx.cx.update_global::<Operations, _>(|ops, _| ops.handover_mut().take_refused(&id)) {
-                self.show_message(text, true, wcx.cx);
+            for refusal in wcx.cx.update_global::<Operations, _>(|ops, _| ops.handover_mut().take_refused(&id)) {
+                self.show_message(Notice::failure(refusal), wcx.cx);
             }
         }
         wcx.request(WindowRequest::Notify);
@@ -265,10 +274,15 @@ pub(super) fn reload_selecting(created: &[&Path], lists: &[Entity<FileList>], cx
 }
 
 impl Root {
-    /// Shows a message in the status bar for a few seconds (`error`: in the error color): the window's entry for the
-    /// process (`windows::show_message`) and for workers' results, which have no window to call a part with.
-    pub(crate) fn show_message(&mut self, text: String, error: bool, cx: &mut Context<Self>) {
-        self.transfers.show_message(text, error, cx);
+    /// Shows `notice` in the status bar for a few seconds: the window's entry for workers' results, which have no
+    /// window to call a part with.
+    pub(crate) fn show_message(&mut self, notice: Notice, cx: &mut Context<Self>) {
+        self.transfers.show_message(notice, cx);
+    }
+
+    /// The same for a notice worded already: the window's entry for the process (`windows::show_notice`).
+    pub(crate) fn show_shown(&mut self, shown: Shown, cx: &mut Context<Self>) {
+        self.transfers.show_shown(shown, cx);
     }
 }
 

@@ -172,7 +172,7 @@ fn os_switch(
         }))
     });
     let note = match state.error() {
-        Some(e) => error.replacen("{}", e, 1),
+        Some(e) => error.replacen("{}", &e.to_string(), 1),
         None if known => help.to_owned(),
         None => t("prefs.checking").to_owned(),
     };

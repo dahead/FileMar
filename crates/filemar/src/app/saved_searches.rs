@@ -25,6 +25,7 @@ use filemar_fs::listing::{Age, MinSize};
 use filemar_fs::path::Place;
 use filemar_fs::search::{self, Modified, Period, SavedSearch, SavedSearchId, SizeLimit, SizeUnit};
 use filemar_i18n::t;
+use filemar_ui_base::notice::Notice;
 use gpui::{App, AppContext as _, Context, Entity, WeakEntity, Window};
 use std::rc::Rc;
 
@@ -127,7 +128,7 @@ pub(super) fn delete_search(name: &str, wcx: &mut WinCx<'_, '_>) {
     wcx.cx.refresh_windows();
     let undo = crate::commands::keymap::shortcut_label(Cmd::Undo, wcx.cx)
         .unwrap_or_else(|| Command::get(Cmd::Undo).text().into());
-    wcx.request(WindowRequest::Message(filemar_i18n::tf!("saved_search.deleted", name, undo), false));
+    wcx.request(WindowRequest::Message(Notice::info(filemar_i18n::tf!("saved_search.deleted", name, undo))));
 }
 
 /// The name of the saved search the active tab shows, while it exists.

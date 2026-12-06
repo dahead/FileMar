@@ -16,6 +16,7 @@ use filemar_core::step::Step;
 use filemar_fs::listing::Hidden;
 use filemar_fs::path::Place;
 use filemar_i18n::t;
+use filemar_ui_base::notice::Severity;
 use filemar_ui_base::place_label::PlaceLabel as _;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -114,7 +115,10 @@ impl Navigator {
                 div().flex().items_center().min_h(px(m::MENU_ITEM_HEIGHT)).px(px(8.0)).text_color(color).child(text)
             };
             if let Some(note) = note {
-                let color = if note.error { crate::list::ERROR } else { p.text_secondary };
+                let color = match note.severity {
+                    Severity::Error => crate::list::ERROR,
+                    Severity::Info => p.text_secondary,
+                };
                 list = list.children(note.lines.iter().map(|l| line(l.clone(), color)));
             }
             if !edit.more.is_empty() {

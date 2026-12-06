@@ -7,6 +7,7 @@ use crate::widgets::TextInput;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::geom::Rect;
+use filemar_ui_base::notice::Shown;
 use filemar_ui_base::theme::Palette;
 use filemar_view::view_roles::ViewTip;
 use gpui::{Context, Entity, FocusHandle, SharedString, Window};
@@ -15,8 +16,8 @@ use gpui::{Context, Entity, FocusHandle, SharedString, Window};
 pub(crate) struct StatusText {
     /// "1,234 items  ·  3 selected  ·  2.1 MB  ·  12 GB free".
     pub(crate) main: String,
-    /// The last message (an error in the error color).
-    pub(crate) message: Option<(String, bool)>,
+    /// The last message.
+    pub(crate) message: Option<Shown>,
     /// "Compare: 2 only here · 1 newer" while comparing (a click selects the differences).
     pub(crate) compare: Option<String>,
     /// "5 selected in subfolders" while the library's books below the folder are selected (a click shows the
@@ -103,7 +104,7 @@ impl FileList {
         self.compare_summary(&mut compare);
         StatusText {
             main: text,
-            message: self.browsing.message().clone(),
+            message: self.browsing.message().cloned(),
             compare: (!compare.is_empty()).then_some(compare),
             below: self.deep_status(),
             view: self.read_view(views, |v, vcx| v.status(vcx)),

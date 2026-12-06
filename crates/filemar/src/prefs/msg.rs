@@ -1,15 +1,19 @@
 //! The settings window's worker answers and the channel that brings them to the window.
 
+use super::parts::os_switch::OsSetting;
 use filemar_core::navigation::Favorite;
-use filemar_core::settings::{LeftOut, Settings};
+use filemar_core::settings::{ImportError, LeftOut, Settings};
+use filemar_i18n::tf;
 use futures::channel::mpsc::UnboundedSender;
 use gpui::Task;
+use std::fmt;
+use std::io;
 use std::path::PathBuf;
 
 /// Results of the settings window's workers.
 pub(crate) enum Msg {
-    Autostart(Result<bool, String>),
-    DefaultFm(Result<bool, String>),
+    /// A setting kept by the OS was read or changed: whether it is on now, or why that failed.
+    Os(OsSetting, io::Result<bool>),
     Backup(BackupDone),
     Favorites(FavoritesDone),
     /// The programs found for "Open with for folders".
@@ -20,10 +24,18 @@ pub(crate) enum Msg {
 pub(crate) enum BackupDone {
     Exported(PathBuf),
     /// The file was read: its settings and the values this version could not read.
-    Read(Box<Settings>, PathBuf, LeftOut),
-    /// The current settings are saved as the second path; the first one's settings replace them.
-    Imported(Box<Settings>, PathBuf, PathBuf),
-    Failed(String),
+    Read {
+        settings: Box<Settings>,
+        from: PathBuf,
+        left_out: LeftOut,
+    },
+    /// The current settings are kept as `kept_copy`; the settings of file `from` replace them.
+    Imported {
+        settings: Box<Settings>,
+        from: PathBuf,
+        kept_copy: PathBuf,
+    },
+    Failed(TransferFailure),
     /// The file dialog was closed without a choice.
     Canceled,
 }
@@ -31,13 +43,39 @@ pub(crate) enum BackupDone {
 /// The result of an import or export of the favorites.
 pub(crate) enum FavoritesDone {
     /// The file was written: where and how many entries.
-    Exported(PathBuf, usize),
+    Exported {
+        to: PathBuf,
+        entries: usize,
+    },
     /// The favorites a file (or the system) lists.
     Imported(Vec<Favorite>),
-    Failed(String),
+    Failed(TransferFailure),
     /// The file dialog was closed without a choice.
     Canceled,
 }
+
+/// Why an import or export of the settings window failed.
+#[derive(Debug)]
+pub(crate) enum TransferFailure {
+    /// The system's file dialog did not open.
+    FileDialog(Box<dyn std::error::Error + Send + Sync>),
+    /// The file could not be read or written.
+    File(io::Error),
+    /// The file holds no settings this version can read.
+    Import(ImportError),
+}
+
+impl fmt::Display for TransferFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            TransferFailure::FileDialog(e) => f.write_str(&tf!("prefs.file_dialog_could_not", e)),
+            TransferFailure::File(e) => e.fmt(f),
+            TransferFailure::Import(e) => e.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for TransferFailure {}
 
 /// The sender workers answer through, with the foreground task that hands each answer to the window.
 pub(crate) struct Pump {

@@ -20,6 +20,7 @@ use crate::commands::Cmd;
 use crate::network::NetworkMonitor;
 use crate::tabs::Tabs;
 use filemar_ui_base::keys::Key;
+use filemar_ui_base::notice::Notice;
 use filemar_ui_base::theme::{self, metrics as m};
 use gpui::{
     Context, DragMoveEvent, ExternalPaths, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
@@ -41,8 +42,8 @@ impl Render for Root {
         // Full screen (F11) shows the tab bar unless the setting turns it off.
         let tab_bar = bars && (settings.appearance.fullscreen_show_tabs || !window.is_fullscreen());
         self.with_part(compare::at, window, cx, |c, wcx| c.sync(wcx.read, wcx.cx));
-        if let Some(message) = NetworkMonitor::get(cx).take_message() {
-            self.show_message(message, true, cx);
+        if let Some(failure) = NetworkMonitor::get(cx).take_failure() {
+            self.show_message(Notice::failure(failure), cx);
         }
         self.with_part(nav_pane::at, window, cx, |p, wcx| follow_drives(p, wcx.read.tabs(), wcx.cx));
         self.with_part(shelf::at, window, cx, |s, wcx| s.sync(wcx.cx));

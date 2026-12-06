@@ -8,6 +8,7 @@ use filemar_fs::path::{FileName, Item, ItemLocation, LocalPath, PathKey, Place, 
 use filemar_fs::rename::RenameSource;
 use filemar_fs::server::NewItem;
 use filemar_i18n::tr_mark;
+use filemar_ui_base::notice::Notice;
 use gpui::Context;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -176,9 +177,9 @@ impl FileList {
         Some((folder, sources, existing))
     }
 
-    /// Shows a message in the status bar (`error`: in the error color).
-    pub(crate) fn show_message(&mut self, text: String, error: bool, cx: &mut Context<Self>) {
-        self.browsing.set_message(text, error);
+    /// Shows `notice` in the status bar.
+    pub(crate) fn show_message(&mut self, notice: Notice, cx: &mut Context<Self>) {
+        self.browsing.set_message(notice);
         cx.notify();
     }
 

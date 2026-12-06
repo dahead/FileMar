@@ -138,8 +138,7 @@ impl SettingsDialog {
 
     fn apply(&mut self, msg: Msg, cx: &mut Context<Self>) {
         match msg {
-            Msg::Autostart(result) => self.parts.os.autostart.answer(result),
-            Msg::DefaultFm(result) => self.parts.os.default_fm.answer(result),
+            Msg::Os(setting, result) => self.parts.os.answer(setting, result),
             Msg::Backup(done) => {
                 if self.parts.backup.done(done, cx) {
                     self.forget_edits();

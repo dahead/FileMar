@@ -12,6 +12,7 @@ use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
 use filemar_fs::search::SavedSearch;
 use filemar_fs::search::SearchOptions;
+use filemar_ui_base::notice::Notice;
 use gpui::Context;
 use std::path::PathBuf;
 use std::sync::mpsc::channel;
@@ -59,7 +60,7 @@ impl FileList {
         let Some(root) = self.core.place().cloned() else { return };
         if root.is_remote() {
             // Searching reads every folder and file below: not over a server connection (the filter works there).
-            self.browsing.set_message(filemar_i18n::t("list.search_not_on_server").into(), true);
+            self.browsing.set_message(Notice::error(filemar_i18n::t("list.search_not_on_server")));
             return;
         }
         if !self.finding.in_search() {

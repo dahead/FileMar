@@ -7,98 +7,114 @@ use futures::channel::mpsc::UnboundedSender;
 use std::io;
 use std::path::Path;
 
-type Get = fn(&Path) -> bool;
-type Set = fn(Option<&Path>) -> io::Result<()>;
+/// A setting kept by the OS.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum OsSetting {
+    /// "Start filemar when you sign in".
+    Autostart,
+    /// "Open folders with filemar".
+    DefaultFileManager,
+}
+
+impl OsSetting {
+    /// Whether the setting is on for the executable `exe`.
+    fn read(self, exe: &Path) -> bool {
+        let system = filemar_platform::current().system();
+        match self {
+            OsSetting::Autostart => system.autostart_enabled(),
+            OsSetting::DefaultFileManager => system.default_file_manager(exe),
+        }
+    }
+
+    /// Turns the setting on for `exe`, or off with `None`.
+    fn write(self, exe: Option<&Path>) -> io::Result<()> {
+        let system = filemar_platform::current().system();
+        match self {
+            OsSetting::Autostart => system.set_autostart(exe),
+            OsSetting::DefaultFileManager => system.set_default_file_manager(exe),
+        }
+    }
+}
+
+/// What is known of a setting kept by the OS.
+#[derive(Debug)]
+enum OsSwitchState {
+    /// Read for the first time.
+    Reading,
+    Known(bool),
+    /// Being turned on or off.
+    Changing,
+    /// The last change or read failed; the state read since then, if any. After a failed change the state is read
+    /// again once; the reason stays until the next try.
+    Failed {
+        known: Option<bool>,
+        error: io::Error,
+    },
+}
 
 pub(crate) struct OsSwitch {
-    get: Get,
-    set: Set,
-    /// Wraps a worker's answer into the settings window's message.
-    wrap: fn(Result<bool, String>) -> Msg,
+    setting: OsSetting,
     tx: UnboundedSender<Msg>,
-    /// `None` until the OS answered (or while a change is running).
-    enabled: Option<bool>,
-    error: Option<String>,
-    /// The last change failed and the state is being read again.
-    failed: bool,
+    state: OsSwitchState,
 }
 
 impl OsSwitch {
-    /// "Start filemar when you sign in".
-    pub(crate) fn autostart(tx: UnboundedSender<Msg>) -> Self {
-        Self::start(
-            tx,
-            |_| filemar_platform::current().system().autostart_enabled(),
-            |exe| filemar_platform::current().system().set_autostart(exe),
-            Msg::Autostart,
-        )
-    }
-
-    /// "Open folders with filemar".
-    pub(crate) fn default_file_manager(tx: UnboundedSender<Msg>) -> Self {
-        Self::start(
-            tx,
-            |exe| filemar_platform::current().system().default_file_manager(exe),
-            |exe| filemar_platform::current().system().set_default_file_manager(exe),
-            Msg::DefaultFm,
-        )
-    }
-
-    fn start(tx: UnboundedSender<Msg>, get: Get, set: Set, wrap: fn(Result<bool, String>) -> Msg) -> Self {
-        let this = OsSwitch { get, set, wrap, tx, enabled: None, error: None, failed: false };
-        this.run(move |exe| Ok(get(exe)));
+    fn start(setting: OsSetting, tx: UnboundedSender<Msg>) -> Self {
+        let this = OsSwitch { setting, tx, state: OsSwitchState::Reading };
+        this.run(move |exe| Ok(setting.read(exe)));
         this
     }
 
     /// The state, `None` until the OS answered (or while a change is running).
     pub(crate) fn enabled(&self) -> Option<bool> {
-        self.enabled
+        match &self.state {
+            OsSwitchState::Known(on) => Some(*on),
+            OsSwitchState::Failed { known, .. } => *known,
+            OsSwitchState::Reading | OsSwitchState::Changing => None,
+        }
     }
 
     /// Why the last change or read failed.
-    pub(crate) fn error(&self) -> Option<&str> {
-        self.error.as_deref()
+    pub(crate) fn error(&self) -> Option<&io::Error> {
+        match &self.state {
+            OsSwitchState::Failed { error, .. } => Some(error),
+            _ => None,
+        }
     }
 
-    fn run(&self, job: impl FnOnce(&Path) -> Result<bool, String> + Send + 'static) {
-        let (tx, wrap) = (self.tx.clone(), self.wrap);
+    fn run(&self, job: impl FnOnce(&Path) -> io::Result<bool> + Send + 'static) {
+        let (tx, setting) = (self.tx.clone(), self.setting);
         filemar_ui_base::worker::spawn("os-setting", move || {
-            let result = std::env::current_exe().map_err(|e| e.to_string()).and_then(|exe| job(&exe));
-            let _ = tx.unbounded_send(wrap(result));
+            let result = std::env::current_exe().and_then(|exe| job(&exe));
+            let _ = tx.unbounded_send(Msg::Os(setting, result));
         });
     }
 
-    /// The worker's answer: the state, or an error (then the state is read again).
-    pub(crate) fn answer(&mut self, result: Result<bool, String>) {
-        match result {
-            Ok(enabled) => {
-                self.enabled = Some(enabled);
-                // The state read again after a failure: the reason stays until the next try.
-                if !std::mem::take(&mut self.failed) {
-                    self.error = None;
-                }
+    /// The worker's answer: the state, or an error (then the state is read again, once).
+    fn answer(&mut self, result: io::Result<bool>) {
+        let state = std::mem::replace(&mut self.state, OsSwitchState::Reading);
+        self.state = match (state, result) {
+            // The state read again after a failure: the reason stays.
+            (OsSwitchState::Failed { error, .. }, Ok(on)) => OsSwitchState::Failed { known: Some(on), error },
+            // A failed read again is not repeated (it would fail the same way, in a loop: the program's own path
+            // not found).
+            (OsSwitchState::Failed { .. }, Err(error)) => OsSwitchState::Failed { known: None, error },
+            (_, Ok(on)) => OsSwitchState::Known(on),
+            (_, Err(error)) => {
+                let setting = self.setting;
+                self.run(move |exe| Ok(setting.read(exe)));
+                OsSwitchState::Failed { known: None, error }
             }
-            // After a failed change the state is read again; a failed read is not repeated (it would fail the same
-            // way, in a loop: the program's own path not found).
-            Err(e) if self.failed => self.error = Some(e),
-            Err(e) => {
-                self.error = Some(e);
-                self.failed = true;
-                let get = self.get;
-                self.run(move |exe| Ok(get(exe)));
-            }
-        }
+        };
     }
 
     /// Turns the setting on or off for the running executable.
     pub(crate) fn set(&mut self, on: bool) {
-        self.enabled = None;
-        self.error = None;
-        self.failed = false;
-        let (get, set) = (self.get, self.set);
+        self.state = OsSwitchState::Changing;
+        let setting = self.setting;
         self.run(move |exe| {
-            set(on.then_some(exe)).map_err(|e| e.to_string())?;
-            Ok(get(exe))
+            setting.write(on.then_some(exe))?;
+            Ok(setting.read(exe))
         });
     }
 }
@@ -113,8 +129,16 @@ impl OsSwitches {
     /// Both switches, each reading its state on a worker that answers through `tx`.
     pub(crate) fn new(tx: &UnboundedSender<Msg>) -> Self {
         OsSwitches {
-            autostart: OsSwitch::autostart(tx.clone()),
-            default_fm: OsSwitch::default_file_manager(tx.clone()),
+            autostart: OsSwitch::start(OsSetting::Autostart, tx.clone()),
+            default_fm: OsSwitch::start(OsSetting::DefaultFileManager, tx.clone()),
+        }
+    }
+
+    /// A worker's answer for `setting`.
+    pub(crate) fn answer(&mut self, setting: OsSetting, result: io::Result<bool>) {
+        match setting {
+            OsSetting::Autostart => self.autostart.answer(result),
+            OsSetting::DefaultFileManager => self.default_fm.answer(result),
         }
     }
 }

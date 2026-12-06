@@ -7,6 +7,7 @@ use super::picker::Picker;
 use crate::widgets::TextInput;
 use filemar_core::navigation::HistoryDirection;
 use filemar_fs::path::Place;
+use filemar_ui_base::notice::Severity;
 use gpui::{Entity, Subscription};
 
 /// What the bar asks of the window.
@@ -42,15 +43,16 @@ impl Edit {
 
     /// The note to show for the field's text `text`.
     pub(crate) fn note_for(&self, text: &str) -> Option<&Note> {
-        self.note.as_ref().filter(|n| n.text == text)
+        self.note.as_ref().filter(|n| n.field == text)
     }
 }
 
-/// Lines under the address field, shown while the field holds `text`.
+/// Lines under the address field, shown while the field holds the text they were written for.
 pub(crate) struct Note {
-    pub(crate) text: String,
+    /// The field's text the lines belong to.
+    pub(crate) field: String,
     pub(crate) lines: Vec<String>,
-    pub(crate) error: bool,
+    pub(crate) severity: Severity,
 }
 
 #[derive(Default)]

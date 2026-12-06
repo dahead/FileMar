@@ -1,6 +1,7 @@
 //! Command lines from outside: the start's own and those later instances hand over (single instance). A folder
 //! opens as a tab in the most recently used window (or activates the tab showing it); no folder opens a new window.
 
+use crate::action_error::Action;
 use crate::window_list::{TabBundle, Windows};
 use crate::windows;
 use filemar_core::launch::{self, Target};
@@ -24,7 +25,7 @@ pub(super) fn on_launch(target: Target, new_window: bool, cx: &mut App) {
             let platform = filemar_platform::current();
             filemar_ui_base::worker::spawn("open-file", move || {
                 if let Err(e) = platform.launcher().open(&path, None) {
-                    filemar_ui_base::notice::error(filemar_i18n::tf!("common.cannot_open", path.display(), e));
+                    filemar_ui_base::notice::failure(Action::Open(path.into_path_buf()).failed(e));
                 }
             });
             return;

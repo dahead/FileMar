@@ -8,6 +8,7 @@ use super::Root;
 use super::nav_pane;
 use super::part::{WinCx, WindowRequest};
 use super::workspace;
+use crate::action_error::Action;
 use crate::network::NetworkMonitor;
 use crate::tabs::TabId;
 use crate::widgets::menu::MenuEntry;
@@ -15,6 +16,7 @@ use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_i18n::tr_mark;
 use filemar_platform::{DevicePath, LocationKind};
+use filemar_ui_base::notice::Notice;
 use gpui::{App, WeakEntity};
 use std::path::{Path, PathBuf};
 
@@ -47,7 +49,7 @@ pub(super) fn volume_op(op: VolumeOp, wcx: &mut WinCx<'_, '_>) {
 /// `tab`: the tab that was active when the operation started.
 fn volume_done(op: VolumeOp, tab: TabId, result: std::io::Result<Option<PathBuf>>, wcx: &mut WinCx<'_, '_>) {
     NetworkMonitor::get(wcx.cx).check_now();
-    let message = match (&op, result) {
+    let notice = match (&op, result) {
         (VolumeOp::Mount(_), Ok(Some(folder))) => {
             // The mounted volume is shown in the tab it was mounted from; when another tab is shown by now, it
             // stays where it is (the volume is in the navigation pane).
@@ -57,7 +59,7 @@ fn volume_done(op: VolumeOp, tab: TabId, result: std::io::Result<Option<PathBuf>
             }
             return;
         }
-        (VolumeOp::Mount(device), Err(e)) => (tf!("drive.cannot_mount", device, e), true),
+        (VolumeOp::Mount(device), Err(e)) => Notice::failure(Action::Mount(device.clone()).failed(e)),
         (VolumeOp::Unmount(path) | VolumeOp::Eject(path), Ok(_)) => {
             let volume = path.clone();
             wcx.later(workspace::at, move |w, wcx| w.leave_volume(&volume, wcx));
@@ -78,16 +80,16 @@ fn volume_done(op: VolumeOp, tab: TabId, result: std::io::Result<Option<PathBuf>
             }
             let name = path.to_string_lossy().into_owned();
             match op {
-                VolumeOp::Eject(_) => (tf!("drive.can_removed_safely_now", name), false),
-                _ => (tf!("drive.was_unmounted", name), false),
+                VolumeOp::Eject(_) => Notice::info(tf!("drive.can_removed_safely_now", name)),
+                _ => Notice::info(tf!("drive.was_unmounted", name)),
             }
         }
         (VolumeOp::Unmount(path) | VolumeOp::Eject(path), Err(e)) => {
-            (tf!("drive.cannot_remove", path.to_string_lossy(), e), true)
+            Notice::failure(Action::Remove(path.clone()).failed(e))
         }
         (VolumeOp::Mount(_), Ok(None)) => return,
     };
-    wcx.request(WindowRequest::Message(message.0, message.1));
+    wcx.request(WindowRequest::Message(notice));
 }
 
 /// "Mount" for a volume that is not mounted (its device; a row of the navigation pane).

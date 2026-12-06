@@ -6,12 +6,14 @@
 use super::dialog::SettingsDialog;
 use super::parts::backup::BEFORE_IMPORT;
 use super::rows::Rows;
+use crate::action_error::Action;
 use crate::app_state::discovery::Discovery;
 use crate::widgets::controls::{disabled_button, help_text};
 use crate::widgets::{button, primary_button};
 use filemar_core::settings::Settings;
 use filemar_i18n::t;
 use filemar_i18n::tf;
+use filemar_ui_base::notice::Severity;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px};
@@ -68,8 +70,12 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, settings: &Settings, cx
                 }))),
         );
     }
-    if let Some((text, error)) = backup.message() {
-        r.add(help_text(text.to_owned(), p).text_color(if error { Tone::Error.color(p) } else { p.text_secondary }));
+    if let Some(shown) = backup.message() {
+        let color = match shown.severity {
+            Severity::Error => Tone::Error.color(p),
+            Severity::Info => p.text_secondary,
+        };
+        r.add(help_text(shown.text.to_string(), p).text_color(color));
     }
 }
 
@@ -87,7 +93,7 @@ pub(crate) fn folder_rows(r: &mut Rows, cx: &mut Context<SettingsDialog>) {
             // Opening may start another program: keep it off the UI thread.
             filemar_ui_base::worker::spawn("open-config", move || {
                 if let Err(e) = platform.launcher().open(&dir, None) {
-                    filemar_ui_base::notice::error(tf!("common.cannot_open", dir.display(), e));
+                    filemar_ui_base::notice::failure(Action::Open(dir.into_path_buf()).failed(e));
                 }
             });
         });

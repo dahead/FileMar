@@ -18,6 +18,7 @@ use filemar_core::copy_path::PathStyle;
 use filemar_fs::path::{LocalPath, Place};
 use filemar_i18n::t;
 use filemar_i18n::tf;
+use filemar_ui_base::notice::{Notice, Severity};
 use gpui::App;
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
@@ -98,7 +99,7 @@ impl Navigator {
         let mut lines: Vec<String> =
             replaced.iter().map(|r| tf!("nav.variable_replaced", r.written, r.value)).collect();
         lines.push(t("nav.undo_restores_pasted").to_owned());
-        edit.note = Some(Note { text: input.read(cx).text().to_owned(), lines, error: false });
+        edit.note = Some(Note { field: input.read(cx).text().to_owned(), lines, severity: Severity::Info });
         true
     }
 
@@ -181,7 +182,7 @@ impl Navigator {
         let lines = typed::missing_note(&messages);
         let Some(edit) = self.bar.edit_mut() else {
             // The field was left while the paths were checked: the status bar says it.
-            wcx.request(WindowRequest::Message(lines.join("  "), true));
+            wcx.request(WindowRequest::Message(Notice::error(lines.join("  "))));
             return;
         };
         let first = missing.remove(0);
@@ -189,7 +190,7 @@ impl Navigator {
         if edit.input.read(wcx.cx).text().trim() != first {
             edit.input.update(wcx.cx, |i, cx| i.set_text(first.clone(), cx));
         }
-        edit.note = Some(Note { text: edit.input.read(wcx.cx).text().to_owned(), lines, error: true });
+        edit.note = Some(Note { field: edit.input.read(wcx.cx).text().to_owned(), lines, severity: Severity::Error });
         wcx.request(WindowRequest::Notify);
     }
 
@@ -199,7 +200,7 @@ impl Navigator {
         let text = wcx.cx.read_from_clipboard().and_then(|item| item.text()).unwrap_or_default();
         let paths = address::clean_pasted(&text, PathStyle::native());
         if paths.is_empty() {
-            wcx.request(WindowRequest::Message(t("nav.clipboard_holds_no_path").to_owned(), true));
+            wcx.request(WindowRequest::Message(Notice::error(t("nav.clipboard_holds_no_path"))));
             return;
         }
         self.begin_edit(wcx);

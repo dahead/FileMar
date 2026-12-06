@@ -7,6 +7,7 @@ use crate::list::{Effects, FileList};
 use filemar_core::step::Step;
 use filemar_fs::compare::{CompareCounts, CompareMark};
 use filemar_fs::listing::{ItemIx, ItemVec};
+use filemar_ui_base::notice::Notice;
 use filemar_view::core::ListingStamp;
 
 impl FileList {
@@ -77,7 +78,7 @@ impl FileList {
                 self.core.viewport_mut().set_keyboard_focus(true);
                 cx.notify();
             }
-            None => self.show_message(filemar_i18n::t("list.no_more_differences").to_owned(), false, cx),
+            None => self.show_message(Notice::info(filemar_i18n::t("list.no_more_differences").to_owned()), cx),
         }
     }
 

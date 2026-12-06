@@ -10,6 +10,7 @@
 // Release builds are GUI programs without a console window; debug builds keep the console for logs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod action_error;
 mod allocator;
 mod app;
 mod app_state;

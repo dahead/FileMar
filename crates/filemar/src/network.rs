@@ -6,6 +6,7 @@
 //! re-reads the local drives and the volumes that can be mounted, so plugged-in sticks appear in the sidebar, and
 //! the cloud folders when the sync clients' configuration changed (`Places::cloud_stamp`).
 
+use crate::action_error::{Action, ActionError};
 use filemar_fs::path::LocalPath;
 use filemar_platform::{Interaction, Location, LocationGroup, LocationKind, NetworkSource};
 use gpui::{App, Global};
@@ -56,7 +57,7 @@ pub(crate) struct NetworkMonitor {
     wake: Sender<()>,
     repaint: filemar_ui_base::worker::Repaint,
     /// An error of a reconnect / disconnect for the status bar.
-    message: Arc<Mutex<Option<String>>>,
+    failure: Arc<Mutex<Option<ActionError>>>,
     /// The next round reads the cloud folders even when their configuration did not change.
     cloud_wanted: Arc<std::sync::atomic::AtomicBool>,
     /// The rsync pairs' local folders, looked at each round.
@@ -94,47 +95,43 @@ impl NetworkMonitor {
         if let Err(e) = monitor {
             filemar_ui_base::trace::log(&format!("filemar: cannot start the network-monitor thread: {e}"));
         }
-        Self { snapshot, wake, repaint, message: Arc::default(), cloud_wanted, pair_folders }
+        Self { snapshot, wake, repaint, failure: Arc::default(), cloud_wanted, pair_folders }
     }
 
     /// Connects the remembered drive at `path` to its `source` again on a worker (the system may ask for a
     /// password), then checks again.
     pub(crate) fn reconnect(&self, path: LocalPath, source: NetworkSource) {
         let op = move |network: &dyn filemar_platform::Network| network.reconnect_network(&source, Interaction::MayAsk);
-        self.run_op(path, op, |name, e| filemar_i18n::tf!("network.cannot_connect", name, e));
+        self.run_op(path, op, Action::Connect);
     }
 
     /// Disconnects the drive or unmounts the mount at `path` on a worker, then checks again.
     pub(crate) fn disconnect(&self, path: LocalPath) {
         let target = path.clone();
-        self.run_op(
-            path,
-            move |network| network.disconnect_network(&target),
-            |name, e| filemar_i18n::tf!("network.cannot_disconnect", name, e),
-        );
+        self.run_op(path, move |network| network.disconnect_network(&target), Action::Disconnect);
     }
 
-    /// Runs `op` on a worker; its error, worded by `failed` with the name of `path`, goes to the status bar.
+    /// Runs `op` on a worker; its error, as the `action` on `path`, goes to the status bar.
     fn run_op(
         &self,
         path: LocalPath,
         op: impl FnOnce(&dyn filemar_platform::Network) -> std::io::Result<()> + Send + 'static,
-        failed: fn(std::borrow::Cow<'_, str>, std::io::Error) -> String,
+        action: fn(LocalPath) -> Action,
     ) {
         let platform = filemar_platform::current();
-        let (wake, message, repaint) = (self.wake.clone(), self.message.clone(), self.repaint.clone());
+        let (wake, failure, repaint) = (self.wake.clone(), self.failure.clone(), self.repaint.clone());
         filemar_ui_base::worker::spawn("network-connect", move || {
             if let Err(e) = op(platform.network()) {
-                *lock(&message) = Some(failed(path.to_string_lossy(), e));
+                *lock(&failure) = Some(action(path).failed(e));
                 repaint();
             }
             let _ = wake.send(());
         });
     }
 
-    /// A message for the status bar, once.
-    pub(crate) fn take_message(&self) -> Option<String> {
-        lock(&self.message).take()
+    /// A failed reconnect or disconnect for the status bar, once.
+    pub(crate) fn take_failure(&self) -> Option<ActionError> {
+        lock(&self.failure).take()
     }
 
     pub(crate) fn snapshot(&self) -> Arc<NetSnapshot> {

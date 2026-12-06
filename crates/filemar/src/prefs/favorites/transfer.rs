@@ -4,16 +4,15 @@
 //! a path that is not there yet) a folder.
 
 use super::super::dialog::SettingsDialog;
-use super::super::msg::{FavoritesDone as Done, Msg};
+use super::super::msg::{FavoritesDone as Done, Msg, TransferFailure};
 use filemar_core::navigation::{Favorite, format_path_list, parse_path_list};
 use filemar_fs::listing::{ItemKind, stat_std};
 use filemar_i18n::t;
-use filemar_i18n::tf;
 use gpui::{Context, PathPromptOptions};
 use std::path::Path;
 
-fn dialog_failed(e: impl std::fmt::Display) -> Done {
-    Done::Failed(tf!("prefs.file_dialog_could_not", e))
+fn dialog_failed(e: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Done {
+    Done::Failed(TransferFailure::FileDialog(e.into()))
 }
 
 /// Asks where to save `paths` and writes them there.
@@ -37,8 +36,8 @@ pub(crate) fn export(d: &mut SettingsDialog, paths: Vec<String>, cx: &mut Contex
         filemar_ui_base::worker::spawn("favorites-export", move || {
             let text = format_path_list(paths.iter().map(String::as_str));
             let done = match std::fs::write(&path, text) {
-                Ok(()) => Done::Exported(path, paths.len()),
-                Err(e) => Done::Failed(e.to_string()),
+                Ok(()) => Done::Exported { to: path, entries: paths.len() },
+                Err(e) => Done::Failed(TransferFailure::File(e)),
             };
             let _ = tx.unbounded_send(Msg::Favorites(done));
         });
@@ -78,7 +77,7 @@ pub(crate) fn import(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
                         })
                         .collect(),
                 ),
-                Err(e) => Done::Failed(e.to_string()),
+                Err(e) => Done::Failed(TransferFailure::File(e)),
             };
             let _ = tx.unbounded_send(Msg::Favorites(done));
         });

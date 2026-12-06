@@ -13,6 +13,7 @@ pub(crate) mod card;
 pub(crate) mod clip;
 pub(crate) mod conflict;
 mod handover;
+use handover::Refusal;
 pub(crate) mod history;
 pub(crate) mod look;
 mod operations;
@@ -39,7 +40,6 @@ use task_list::DONE_SHOWN;
 pub(crate) use task_list::TaskList;
 
 use filemar_fs::transfer::{ConflictPolicy, OpKind};
-use filemar_i18n::t;
 use futures::StreamExt as _;
 use gpui::{App, BorrowAppContext as _};
 use std::path::PathBuf;
@@ -111,10 +111,7 @@ pub(crate) fn start_transfer(
     }
     match JobSpec::transfer(kind, sources, target) {
         Some(spec) => start_job(spec, conflict, origin, cx),
-        None => {
-            let text = t("common.not_on_this_computer").to_owned();
-            cx.update_global::<Operations, _>(|ops, _| ops.refuse(origin, text));
-        }
+        None => cx.update_global::<Operations, _>(|ops, _| ops.refuse(origin, Refusal::NotHere)),
     }
 }
 

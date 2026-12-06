@@ -7,14 +7,15 @@ use crate::app_state::settings_store::SettingsStore;
 pub(crate) use filemar_core::navigation::RemovedFavorite as Removed;
 use filemar_core::navigation::{Favorite, FavoriteId};
 use filemar_i18n::{t, tf};
+use filemar_ui_base::notice::{Notice, Shown};
 use gpui::App;
 
 #[derive(Default)]
 pub(crate) struct FavoritesPage {
     /// An import or export is running.
     busy: bool,
-    /// The last result: text, whether it is an error.
-    message: Option<(String, bool)>,
+    /// The last result.
+    message: Option<Shown>,
     /// The last removed entry ("Undo").
     removed: Option<Removed>,
 }
@@ -30,9 +31,9 @@ impl FavoritesPage {
         self.busy
     }
 
-    /// The last result: text, whether it is an error.
-    pub(crate) fn message(&self) -> Option<(&str, bool)> {
-        self.message.as_ref().map(|(text, error)| (text.as_str(), *error))
+    /// The last result.
+    pub(crate) fn message(&self) -> Option<&Shown> {
+        self.message.as_ref()
     }
 
     /// The entry removed last ("Undo").
@@ -54,8 +55,8 @@ impl FavoritesPage {
     /// An import or export finished.
     pub(crate) fn done(&mut self, done: Done, cx: &mut App) {
         self.busy = false;
-        self.message = match done {
-            Done::Exported(path, n) => Some((tf!("prefs.entries_saved", n, path.display()), false)),
+        let notice = match done {
+            Done::Exported { to, entries } => Some(Notice::info(tf!("prefs.entries_saved", entries, to.display()))),
             Done::Imported(favorites) => {
                 let total = favorites.len();
                 let text = match (total, add(favorites, cx)) {
@@ -64,11 +65,12 @@ impl FavoritesPage {
                     (total, added) if added == total => tf!("prefs.entries_added", added),
                     (total, added) => tf!("prefs.entries_added_were_list", added, total - added),
                 };
-                Some((text, false))
+                Some(Notice::info(text))
             }
-            Done::Failed(e) => Some((tf!("common.did_not_work", e), true)),
+            Done::Failed(e) => Some(Notice::error(tf!("common.did_not_work", e))),
             Done::Canceled => None,
         };
+        self.message = notice.as_ref().map(Notice::shown);
     }
 }
 
