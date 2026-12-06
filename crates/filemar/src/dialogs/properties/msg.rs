@@ -1,7 +1,7 @@
 //! The messages the properties dialog's workers send to it.
 
 use filemar_core::tags::ItemTags;
-use filemar_fs::listing::ItemMeta;
+use filemar_fs::listing::{ItemMeta, UnixMode};
 use filemar_fs::usage::FolderSize;
 use filemar_platform::{DiskSpace, FileDetails};
 use std::path::PathBuf;
@@ -31,7 +31,7 @@ pub(super) enum PageMsg {
     /// Capacity and free space of a drive.
     Space(DiskSpace),
     /// The permission bits were changed (new bits) or could not be.
-    Mode(Result<u32, String>),
+    Mode(Result<UnixMode, String>),
     /// The item's tags (it carries some).
     Tags(ItemTags),
 }

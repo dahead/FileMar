@@ -2,6 +2,7 @@
 //! `/etc/passwd` and `/etc/group`; accounts only known to a directory service show their number.
 
 use crate::types::FileDetails;
+use filemar_fs::listing::{Owner, UnixMode};
 use std::io;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::Path;
@@ -11,21 +12,21 @@ use std::path::Path;
 pub(super) fn file_details(path: &Path) -> FileDetails {
     let Ok(meta) = std::fs::metadata(path) else { return FileDetails::default() };
     FileDetails {
-        owner: Some(name_of("/etc/passwd", meta.uid())),
-        group: Some(name_of("/etc/group", meta.gid())),
-        mode: Some(meta.mode() & 0o7777),
+        owner: Some(owner_of("/etc/passwd", meta.uid())),
+        group: Some(owner_of("/etc/group", meta.gid())),
+        mode: Some(UnixMode::from_bits(meta.mode())),
         ..Default::default()
     }
 }
 
-pub(super) fn set_permissions(path: &Path, mode: u32) -> io::Result<()> {
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode & 0o7777))
+pub(super) fn set_permissions(path: &Path, mode: UnixMode) -> io::Result<()> {
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode.bits()))
 }
 
-/// The name for `id` in a passwd/group style file (`name:x:id:…`), or the number.
-fn name_of(file: &str, id: u32) -> String {
+/// The user or group `id` by its name in a passwd/group style file (`name:x:id:…`), or by number.
+fn owner_of(file: &str, id: u32) -> Owner {
     let text = std::fs::read_to_string(file).unwrap_or_default();
-    find_name(&text, id).map_or_else(|| id.to_string(), str::to_owned)
+    find_name(&text, id).map_or(Owner::Id(id), |name| Owner::Name(name.to_owned()))
 }
 
 fn find_name(text: &str, id: u32) -> Option<&str> {

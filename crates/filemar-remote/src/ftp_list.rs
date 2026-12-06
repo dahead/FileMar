@@ -1,6 +1,6 @@
 //! FTP listing lines (`MLSD` / `MLST` facts, Unix `ls -l` and DOS `LIST` lines) to filemar's item data.
 
-use filemar_fs::listing::{Attrs, ItemKind, ItemMeta};
+use filemar_fs::listing::{Attrs, ItemKind, ItemMeta, Owner, Right, UnixMode, Who};
 use filemar_fs::server::RemoteMeta;
 use filemar_fs::time::Timestamp;
 use suppaftp::list::{File, ListParser, PosixPexQuery};
@@ -14,14 +14,19 @@ fn meta(file: &File) -> ItemMeta {
     ItemMeta { kind, attrs, size, modified, ..Default::default() }
 }
 
-fn mode(file: &File) -> u32 {
-    let mut mode = 0;
-    for (shift, who) in [(6, PosixPexQuery::Owner), (3, PosixPexQuery::Group), (0, PosixPexQuery::Others)] {
-        let bits =
-            u32::from(file.can_read(who)) << 2 | u32::from(file.can_write(who)) << 1 | u32::from(file.can_execute(who));
-        mode |= bits << shift;
-    }
-    mode
+fn mode(file: &File) -> UnixMode {
+    UnixMode::from_rights(|who, right| {
+        let query = match who {
+            Who::Owner => PosixPexQuery::Owner,
+            Who::Group => PosixPexQuery::Group,
+            Who::Others => PosixPexQuery::Others,
+        };
+        match right {
+            Right::Read => file.can_read(query),
+            Right::Write => file.can_write(query),
+            Right::Execute => file.can_execute(query),
+        }
+    })
 }
 
 /// The command a server lists folders with.
@@ -68,8 +73,8 @@ pub(crate) fn parse_mlst(line: &str) -> Option<RemoteMeta> {
     Some(RemoteMeta {
         meta: meta(&file),
         mode: Some(mode(&file)),
-        owner: file.uid().map(|u| u.to_string()),
-        group: file.gid().map(|g| g.to_string()),
+        owner: file.uid().map(Owner::Id),
+        group: file.gid().map(Owner::Id),
     })
 }
 

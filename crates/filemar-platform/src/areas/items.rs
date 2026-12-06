@@ -1,4 +1,5 @@
 use crate::types::FileDetails;
+use filemar_fs::listing::UnixMode;
 use filemar_fs::path::LocalPath;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -8,7 +9,7 @@ pub trait Items: Send + Sync {
     /// Owner, permissions, version resource and signature of `path` (blocking: call from a worker).
     fn file_details(&self, path: &LocalPath) -> FileDetails;
     /// Sets the Unix permission bits of `path` (where [`FileDetails::mode`] is known).
-    fn set_permissions(&self, path: &LocalPath, mode: u32) -> io::Result<()>;
+    fn set_permissions(&self, path: &LocalPath, mode: UnixMode) -> io::Result<()>;
     /// Creates `link` pointing to `target`: a shell link (`.lnk`) where [`crate::Capabilities::shell_links`], else a
     /// symbolic link. Blocking: call it from a worker.
     fn create_link(&self, target: &Path, link: &LocalPath) -> io::Result<()>;

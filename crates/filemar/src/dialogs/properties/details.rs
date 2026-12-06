@@ -5,6 +5,7 @@ use super::rows::{PropertyField, row};
 use crate::widgets::controls;
 use crate::widgets::selectable::{self, Selectable};
 use crate::widgets::{Tooltip, checkbox};
+use filemar_fs::listing::{Right, UnixMode, Who};
 use filemar_i18n::t;
 use filemar_platform::{Ace, FileDetails, Signature};
 use filemar_ui_base::theme::Tone;
@@ -15,14 +16,14 @@ use gpui::{
 };
 use std::rc::Rc;
 
-/// The details; `on_mode` gets the permission bit the user flips (applied to the bits the item has by then, not to
+/// The details; `on_mode` gets the permission the user flips (applied to the bits the item has by then, not to
 /// the drawn ones: a second click before the first change is done keeps both).
 pub(super) fn view(
     details: &FileDetails,
     error: Option<&str>,
     (selection, cx): (&Entity<Selectable<PropertyField>>, &App),
     p: &Palette,
-    on_mode: impl Fn(u32, &mut App) + 'static,
+    on_mode: impl Fn(Who, Right, &mut App) + 'static,
 ) -> Div {
     let sel = |id: PropertyField, text: String| selectable::label(selection, id, text, p, cx);
     let mut out = div().flex().flex_col().gap(px(m::PROPERTIES_GAP));
@@ -30,10 +31,10 @@ pub(super) fn view(
     if has_rows {
         out = out.child(controls::separator(p).my(px(4.0)));
         if let Some(owner) = &details.owner {
-            out = out.child(row(t("props.owner"), sel(PropertyField::Owner, owner.clone()), p));
+            out = out.child(row(t("props.owner"), sel(PropertyField::Owner, owner.to_string()), p));
         }
         if let Some(group) = &details.group {
-            out = out.child(row(t("common.group"), sel(PropertyField::Group, group.clone()), p));
+            out = out.child(row(t("common.group"), sel(PropertyField::Group, group.to_string()), p));
         }
         for (i, (field, value)) in details.version.iter().enumerate() {
             out = out.child(row(field.label(), sel(PropertyField::Version(i), value.clone()), p));
@@ -106,34 +107,44 @@ pub(super) fn view(
 }
 
 /// Read / write / execute check boxes for owner, group and others, with `rwxr-xr-x (755)` below.
-/// Called with the bit to flip.
-type OnMode = Rc<dyn Fn(u32, &mut App)>;
+/// Called with the permission to flip.
+type OnMode = Rc<dyn Fn(Who, Right, &mut App)>;
 
-fn permissions(mode: u32, p: &Palette, on_mode: OnMode) -> Div {
+fn permissions(mode: UnixMode, p: &Palette, on_mode: OnMode) -> Div {
     // A compact grid beside the "Permissions" label: one narrow column for the class, one per right.
     let cell = |d: Div| d.w(px(m::PERMISSION_CELL)).flex_none();
     let mut head = div().flex().text_size(px(m::FONT_SMALL)).child(cell(div()));
-    for title in [t("common.read"), t("common.write"), t("props.execute")] {
-        head = head.child(cell(div()).text_color(p.text_secondary).child(title));
+    for right in Right::ALL {
+        head = head.child(cell(div()).text_color(p.text_secondary).child(right_name(right)));
     }
     let mut grid = div().flex().flex_col().child(head);
-    for (who, shift) in [(t("props.owner"), 6u32), (t("common.group"), 3), (t("props.others"), 0)] {
-        let mut line = div().flex().items_center().h(px(m::PROPERTIES_ROW + 2.0)).child(cell(div()).child(who));
-        for bit in [4u32, 2, 1] {
-            let mask = bit << shift;
-            let on = mode & mask != 0;
+    for who in Who::ALL {
+        let mut line =
+            div().flex().items_center().h(px(m::PROPERTIES_ROW + 2.0)).child(cell(div()).child(who_name(who)));
+        for right in Right::ALL {
             let on_mode = on_mode.clone();
-            let id = SharedString::from(format!("mode-{mask:o}"));
-            line = line.child(cell(div()).child(checkbox(id, on, "", p).on_click(move |_, _, cx| on_mode(mask, cx))));
+            let id = SharedString::from(format!("mode-{who:?}-{right:?}"));
+            let check = checkbox(id, mode.has(who, right), "", p).on_click(move |_, _, cx| on_mode(who, right, cx));
+            line = line.child(cell(div()).child(check));
         }
         grid = grid.child(line);
     }
-    let mut text = String::with_capacity(16);
-    for shift in [6, 3, 0] {
-        for (bit, c) in [(4, 'r'), (2, 'w'), (1, 'x')] {
-            text.push(if mode & (bit << shift) != 0 { c } else { '-' });
-        }
-    }
-    text.push_str(&format!("  ({:o})", mode & 0o7777));
+    let text = format!("{mode}  ({mode:o})");
     grid.child(div().text_size(px(m::FONT_MONO)).text_color(p.text_secondary).child(text))
+}
+
+fn who_name(who: Who) -> &'static str {
+    match who {
+        Who::Owner => t("props.owner"),
+        Who::Group => t("common.group"),
+        Who::Others => t("props.others"),
+    }
+}
+
+fn right_name(right: Right) -> &'static str {
+    match right {
+        Right::Read => t("common.read"),
+        Right::Write => t("common.write"),
+        Right::Execute => t("props.execute"),
+    }
 }

@@ -7,7 +7,7 @@ use super::{
 use crate::areas::{Clipboard, Icons, Items, Launcher, Network, Places, Platform, TrashBin};
 use crate::common::trash::SystemTrash;
 use crate::types::{ClipboardFiles, DiskSpace, Image, LaunchRequest, Location, PlaceIcon, RunAs};
-use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind};
+use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind, UnixMode};
 use filemar_fs::path::LocalPath;
 use filemar_fs::path::PathCase;
 use filemar_fs::transfer::{Trash, TrashRoom};
@@ -80,7 +80,7 @@ impl Items for LinuxPlatform {
         details::file_details(path)
     }
 
-    fn set_permissions(&self, path: &LocalPath, mode: u32) -> io::Result<()> {
+    fn set_permissions(&self, path: &LocalPath, mode: UnixMode) -> io::Result<()> {
         details::set_permissions(path, mode)
     }
 

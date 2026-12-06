@@ -13,6 +13,7 @@ use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::selectable::Selectable;
 use crate::widgets::{InputEvent, TextInput};
 use filemar_fs::control::Control;
+use filemar_fs::listing::{Right, UnixMode, Who};
 use filemar_fs::path::ItemLocation;
 use filemar_fs::usage::HashAlgorithm;
 use futures::channel::mpsc::UnboundedSender;
@@ -237,20 +238,20 @@ impl Properties {
         Some(field)
     }
 
-    /// Flips the permission bits `mask` of the shown item.
-    pub(super) fn toggle_mode(&mut self, mask: u32, cx: &mut Context<Self>) {
+    /// Flips `right` of `who` in the shown item's permission bits.
+    pub(super) fn toggle_mode(&mut self, who: Who, right: Right, cx: &mut Context<Self>) {
         let Some(page) = &mut self.page else { return };
         if !page.has_mode() {
             return;
         }
-        if let Some(send) = page.toggle_mode(mask) {
+        if let Some(send) = page.toggle_mode(who, right) {
             self.send_mode(send);
         }
         cx.notify();
     }
 
     /// The item answered the running change (`Ok`: the bits it has now).
-    fn mode_answered(&mut self, result: Result<u32, String>) {
+    fn mode_answered(&mut self, result: Result<UnixMode, String>) {
         let Some(page) = &mut self.page else { return };
         if let Some(next) = page.mode_answered(result) {
             self.send_mode(next);
@@ -258,7 +259,7 @@ impl Properties {
     }
 
     /// Sets the shown item's bits to `mode` on a worker; the answer comes as [`PageMsg::Mode`].
-    fn send_mode(&self, mode: u32) {
+    fn send_mode(&self, mode: UnixMode) {
         let Some(page) = &self.page else { return };
         let (platform, tx, item, generation) =
             (filemar_platform::current(), self.tx.clone(), self.items.item(page.index()).clone(), self.generation);

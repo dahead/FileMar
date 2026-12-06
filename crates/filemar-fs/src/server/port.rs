@@ -2,7 +2,7 @@
 
 use super::address::AddressError;
 use super::connect::ConnectError;
-use crate::listing::ItemMeta;
+use crate::listing::{ItemMeta, Owner, UnixMode};
 use crate::path::{FileName, Server, ServerPath};
 use crate::time::Timestamp;
 use std::io::{self, Read, Write};
@@ -12,11 +12,11 @@ use std::sync::Arc;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RemoteMeta {
     pub meta: ItemMeta,
-    /// Unix permission bits (`0o755`), where the server reports them.
-    pub mode: Option<u32>,
+    /// Unix permission bits, where the server reports them.
+    pub mode: Option<UnixMode>,
     /// Owner and group, by name where the server reports names, else by number.
-    pub owner: Option<String>,
-    pub group: Option<String>,
+    pub owner: Option<Owner>,
+    pub group: Option<Owner>,
 }
 
 impl RemoteMeta {
@@ -81,7 +81,7 @@ pub trait RemoteFs: Send + Sync {
     }
 
     /// Sets the Unix permission bits. Best effort.
-    fn set_mode(&self, _path: &ServerPath, _mode: u32) -> io::Result<()> {
+    fn set_mode(&self, _path: &ServerPath, _mode: UnixMode) -> io::Result<()> {
         Ok(())
     }
 }

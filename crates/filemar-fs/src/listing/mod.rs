@@ -17,6 +17,7 @@ pub use file_type::{Ext, FileType};
 pub use ix::{ItemIx, ItemVec};
 pub use shown::{Hidden, SelectGesture, SelectMode, Selection, row_of, shown_order};
 mod items;
+mod unix;
 
 pub use attrs::{Attr, Attrs, CloudState, ItemKind};
 pub use changes::{Applied, Change, NameIndex, apply as apply_changes, name_hash};
@@ -27,6 +28,7 @@ pub use items::{FileItem, HardLinkId, ItemMeta, Listing};
 pub use sort::{
     FolderPlacement, SortDirection, SortKey, SortOrder, merge_sorted, natural_cmp, sort_indices, sort_indices_ranked,
 };
+pub use unix::{Owner, Right, UnixMode, Who};
 
 mod datetime;
 mod dir_reader;

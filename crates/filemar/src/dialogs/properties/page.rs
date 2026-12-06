@@ -6,6 +6,7 @@ use super::msg::PageMsg;
 use crate::widgets::TextInput;
 use filemar_core::tags::ItemTags;
 use filemar_fs::control::Control;
+use filemar_fs::listing::{Right, UnixMode, Who};
 use filemar_fs::usage::FolderSize;
 use filemar_platform::{DiskSpace, FileDetails};
 use gpui::{Entity, Subscription};
@@ -102,18 +103,18 @@ impl Page {
         self.facts.details.as_ref().is_some_and(|d| d.mode.is_some())
     }
 
-    /// Flips the permission bits `mask` of the shown bits; the bits to send now, or `None` while a change is on its
-    /// way (they follow its answer).
-    pub(super) fn toggle_mode(&mut self, mask: u32) -> Option<u32> {
+    /// Flips `right` of `who` in the shown bits; the bits to send now, or `None` while a change is on its way (they
+    /// follow its answer).
+    pub(super) fn toggle_mode(&mut self, who: Who, right: Right) -> Option<UnixMode> {
         let mode = self.facts.details.as_mut().and_then(|d| d.mode.as_mut())?;
-        *mode ^= mask;
+        *mode = mode.toggled(who, right);
         self.mode_error = None;
         self.mode_change.want(*mode)
     }
 
     /// The item answered the running change (`Ok`: the bits it has now); the bits to send next, if any. An error
     /// puts back the bits the item last had.
-    pub(super) fn mode_answered(&mut self, result: Result<u32, String>) -> Option<u32> {
+    pub(super) fn mode_answered(&mut self, result: Result<UnixMode, String>) -> Option<UnixMode> {
         let error = result.as_ref().err().cloned();
         match self.mode_change.answer(result.map_err(drop)) {
             Answered::Done => None,

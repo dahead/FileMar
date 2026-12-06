@@ -1,6 +1,7 @@
 //! Data types exchanged between the platform layer and the app.
 
 pub use filemar_core::cloud::{CloudId, CloudProvider};
+use filemar_fs::listing::{Owner, UnixMode};
 use filemar_fs::path::{DriveLetter, LocalPath};
 pub use filemar_fs::server::NetworkSource;
 use filemar_fs::time::Timestamp;
@@ -460,12 +461,13 @@ pub enum TrashPurged {
 /// Extra facts about one file or folder for the properties dialog (read on a worker).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FileDetails {
-    pub owner: Option<String>,
+    /// Owning user (Windows: the account, `DOMAIN\name`).
+    pub owner: Option<Owner>,
     /// Owning group (Unix).
-    pub group: Option<String>,
-    /// Unix permission bits (`0o7777`) where the file system has them; they can be changed with
+    pub group: Option<Owner>,
+    /// Unix permission bits where the file system has them; they can be changed with
     /// [`crate::Items::set_permissions`].
-    pub mode: Option<u32>,
+    pub mode: Option<UnixMode>,
     /// Access control entries (Windows), in the order of the list.
     pub access: Vec<AccessEntry>,
     /// Version resource of a program or library: each field with its value, e.g. the file version "1.2.3.4".

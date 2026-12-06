@@ -166,7 +166,7 @@ Review item 6 is closed after D9e.
 
 | Commit | What | Findings |
 |---|---|---|
-| D24 | `UnixMode`, `Owner`, FTP listing format | R6 |
+| D24 **done** | `UnixMode`, `Owner`, FTP listing format | R6 |
 | D18a | `NodeId`, `NodeFlags`, node kinds, `Rect` in fs; K6 (disk usage scan counts unreadable folders) | F58, F59, F60, F61, F62 |
 | D18b | usage dialog and permissions; K6 (the dialog shows the count) | DL9, DL10 |
 | D15a | archive entries, formats, `FileStamp`, media formats in fs; K6 (`archive::walk`) | F24, F26, F27, F31, F63 |

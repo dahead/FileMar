@@ -39,7 +39,8 @@ impl Render for Properties {
             && let Some(details) = &page.facts().details
         {
             let entity = cx.entity();
-            let on_mode = move |mask, cx: &mut gpui::App| entity.update(cx, |d, cx| d.toggle_mode(mask, cx));
+            let on_mode =
+                move |who, right, cx: &mut gpui::App| entity.update(cx, |d, cx| d.toggle_mode(who, right, cx));
             body = body.child(super::details::view(details, page.mode_error(), (self.selection(), cx), p, on_mode));
         }
         if self.page_is_file() {

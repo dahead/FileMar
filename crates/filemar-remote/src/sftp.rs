@@ -8,7 +8,7 @@ use crate::login::Secret;
 use crate::runtime;
 use crate::sftp_auth::{self, Client, Target};
 use filemar_fs::control::{Cancelled, Control};
-use filemar_fs::listing::{Attrs, ItemKind, ItemMeta};
+use filemar_fs::listing::{Attrs, ItemKind, ItemMeta, Owner, UnixMode};
 use filemar_fs::path::FileName;
 use filemar_fs::server::{ConnectError, HostKeyFingerprint, RemoteFs, RemoteMeta, RemoteWriter, Server, ServerPath};
 use filemar_fs::time::Timestamp;
@@ -112,9 +112,9 @@ impl RemoteFs for SftpFs {
         }
         Ok(RemoteMeta {
             meta,
-            mode: m.permissions.map(|p| p & 0o7777),
-            owner: m.user.clone().or_else(|| m.uid.map(|u| u.to_string())),
-            group: m.group.clone().or_else(|| m.gid.map(|g| g.to_string())),
+            mode: m.permissions.map(UnixMode::from_bits),
+            owner: Owner::named_or(m.user.clone(), m.uid),
+            group: Owner::named_or(m.group.clone(), m.gid),
         })
     }
 
@@ -151,8 +151,8 @@ impl RemoteFs for SftpFs {
         runtime::block_on(self.session.set_metadata(path.as_str(), attrs)).map_err(RemoteError::sftp)
     }
 
-    fn set_mode(&self, path: &ServerPath, mode: u32) -> io::Result<()> {
-        let attrs = Metadata { permissions: Some(mode), ..Metadata::empty() };
+    fn set_mode(&self, path: &ServerPath, mode: UnixMode) -> io::Result<()> {
+        let attrs = Metadata { permissions: Some(mode.bits()), ..Metadata::empty() };
         runtime::block_on(self.session.set_metadata(path.as_str(), attrs)).map_err(RemoteError::sftp)
     }
 }

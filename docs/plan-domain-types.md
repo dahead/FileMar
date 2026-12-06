@@ -442,7 +442,7 @@ Two sub-steps at different places in the order:
   a palette by value, a shell's end as one enum, cell attributes via the type in the painter.
 - Findings: T1, T2, T3, T4, T5, T6, T7, T8, T10, T11, TM4, TM6, TM7, TM8.
 
-#### D24 Remote leftovers
+#### D24 Remote leftovers **done**
 
 - Unix mode and owner as typed values (`UnixMode`, `Owner`), the FTP listing format as an enum. Runs before D18,
   whose permission dialog (DL10) uses `UnixMode`.

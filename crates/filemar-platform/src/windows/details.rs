@@ -3,6 +3,7 @@
 
 use super::util::{wide, wide_path};
 use crate::types::{AccessEntry, AccessRights, Ace, FileDetails, Signature, VersionField};
+use filemar_fs::listing::Owner;
 use std::path::Path;
 use windows::Win32::Foundation::{HLOCAL, HWND, LocalFree, TRUST_E_NOSIGNATURE, TRUST_E_PROVIDER_UNKNOWN};
 use windows::Win32::Security::Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT};
@@ -60,7 +61,7 @@ fn security(path: &Path, details: &mut FileDetails) {
     if error.is_err() {
         return;
     }
-    details.owner = account_name(owner);
+    details.owner = account_name(owner).map(Owner::Name);
     if !dacl.is_null() {
         details.access = access_entries(dacl);
     }
