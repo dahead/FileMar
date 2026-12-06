@@ -4168,17 +4168,20 @@ msgstr "Windows and tabs come back after the restart."
 msgid "prefs.working_folder"
 msgstr "Working folder"
 
+msgid "preview.archive_files_unpacked"
+msgstr "Archive: {} files, {} unpacked"
+
 msgid "preview.archive_item"
 msgstr "No preview for files inside an archive"
 
 msgid "preview.binary_file"
 msgstr "Binary file, {}"
 
+msgid "preview.cannot_read_archive"
+msgstr "Cannot read the archive: {}"
+
 msgid "preview.cannot_read_folder"
 msgstr "Cannot read the folder: {}"
-
-msgid "preview.cannot_read_zip_file"
-msgstr "Cannot read the ZIP file: {}"
 
 msgid "preview.folders_files"
 msgstr "{} folders, {} files ({})"
@@ -4206,9 +4209,6 @@ msgstr "This file on the server is too large to preview (more than 32 MB)."
 
 msgid "preview.server_folder"
 msgstr "Folders on a server are not previewed."
-
-msgid "preview.zip_file_files_unpacked"
-msgstr "ZIP file: {} files, {} unpacked"
 
 msgid "props.access"
 msgstr "Access"

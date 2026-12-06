@@ -3,6 +3,7 @@
 //! everything selected in a 100,000 item folder each count walked the whole view.
 
 use crate::list::FileList;
+use filemar_fs::archive::ArchiveFormat;
 use filemar_fs::compare::{self, CompareCounts};
 use filemar_fs::path::Place;
 
@@ -43,7 +44,7 @@ impl FileList {
                 } else {
                     s.files += 1;
                     s.bytes += it.size;
-                    if crate::archive::is_extractable(self.core.listing().name(i)) {
+                    if ArchiveFormat::from_name(self.core.listing().name(i)).is_some() {
                         s.archives += 1;
                     }
                 }

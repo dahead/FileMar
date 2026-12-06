@@ -37,6 +37,15 @@ impl Timestamp {
         Self::from_system(SystemTime::now()).unwrap_or(Timestamp(ONE))
     }
 
+    /// The time as the system clock counts it.
+    pub fn to_system(self) -> SystemTime {
+        let secs = self.0.get();
+        match u64::try_from(secs) {
+            Ok(after) => UNIX_EPOCH + Duration::from_secs(after),
+            Err(_) => UNIX_EPOCH - Duration::from_secs(secs.unsigned_abs()),
+        }
+    }
+
     /// Seconds since the epoch, for stored formats, protocols and the OS.
     pub fn unix(self) -> i64 {
         self.0.get()

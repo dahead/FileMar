@@ -26,7 +26,7 @@ pub(crate) enum JobSpec {
     /// A new archive `target` of `format` (`level` 0–9, `None`: the default).
     Compress { sources: Vec<PathBuf>, target: PathBuf, format: FolderFormat, level: Option<u32> },
     /// The archives into `target`, or (`None`) each into a new folder next to it.
-    Extract { archives: Vec<PathBuf>, target: Option<PathBuf> },
+    Extract { archives: Vec<ArchiveFile>, target: Option<LocalPath> },
     /// Symbolic links to `sources` in `target`, named `names[i]` (empty: the sources' names).
     Links { sources: Vec<PathBuf>, target: PathBuf, names: Vec<String> },
     /// Restores the trash items with these ids.
@@ -147,7 +147,7 @@ impl JobSpec {
         let mut paths = match self {
             JobSpec::Transfer { sources, .. } => sources.iter().map(ItemPath::to_path_buf).collect(),
             JobSpec::Compress { sources, .. } | JobSpec::Links { sources, .. } => sources.clone(),
-            JobSpec::Extract { archives, .. } => archives.clone(),
+            JobSpec::Extract { archives, .. } => archives.iter().map(|a| a.path.to_path_buf()).collect(),
             JobSpec::Compare { files, folders, .. } => [&files[..], folders].concat(),
             // The trash of the home folder's drive (other drives keep their own, emptied in the same pass).
             JobSpec::Purge { .. } => std::env::home_dir().into_iter().collect(),
@@ -163,9 +163,8 @@ impl JobSpec {
         };
         match self {
             JobSpec::Transfer { target: Some(target), .. } => paths.push(target.to_path_buf()),
-            JobSpec::Extract { target: Some(target), .. }
-            | JobSpec::Compress { target, .. }
-            | JobSpec::Links { target, .. } => paths.push(target.clone()),
+            JobSpec::Extract { target: Some(target), .. } => paths.push(target.to_path_buf()),
+            JobSpec::Compress { target, .. } | JobSpec::Links { target, .. } => paths.push(target.clone()),
             _ => {}
         }
         paths
@@ -177,7 +176,7 @@ impl JobSpec {
         let local: Option<Vec<LocalPath>> = match self {
             JobSpec::Transfer { sources, .. } => sources.iter().map(|s| s.local().cloned()).collect(),
             JobSpec::Compress { sources, .. } => sources.iter().map(|p| local_path(p)).collect(),
-            JobSpec::Extract { archives, .. } => archives.iter().map(|p| local_path(p)).collect(),
+            JobSpec::Extract { archives, .. } => Some(archives.iter().map(|a| a.path.clone()).collect()),
             JobSpec::Compare { files, folders, .. } => files.iter().chain(folders).map(|p| local_path(p)).collect(),
             _ => return None,
         };
@@ -197,11 +196,9 @@ impl JobSpec {
             }
             JobSpec::Extract { archives, target } => {
                 let files = ctx.files;
-                // The selection holds only files with an archive's name.
-                let archives: Vec<ArchiveFile> =
-                    archives.into_iter().filter_map(|path| ArchiveFile::of(LocalPath::from_system(path))).collect();
                 Job::spawn(tr_mark!("ops.extract"), move |c, p| {
-                    JobResult::created(archive::extract_job(&archives, target.as_deref(), c, p, files.as_ref()))
+                    let target = target.as_ref().map(LocalPath::as_path);
+                    JobResult::created(archive::extract_job(&archives, target, c, p, files.as_ref()))
                 })
             }
             JobSpec::Links { sources, target, names } => Job::spawn("Links", move |_, p| {
@@ -251,7 +248,7 @@ impl JobSpec {
 
     /// The card's texts; `trash` is the platform's name of the trash.
     pub(crate) fn text(&self, trash: TrashName) -> TaskText {
-        // Archives to extract and duplicates to link lie on this computer.
+        // Duplicates to link lie on this computer.
         let parent = |p: &PathBuf| Some(local_path(p)?.folder()?.into_path_buf());
         let (running, done, detail, folders) = match self {
             JobSpec::Transfer { kind, sources, target } => {
@@ -281,12 +278,14 @@ impl JobSpec {
                 )
             }
             JobSpec::Extract { archives, target } => {
-                let what = what(archives);
+                let paths: Vec<PathBuf> = archives.iter().map(|a| a.path.to_path_buf()).collect();
+                let what = what(&paths);
                 let folders = match target {
-                    Some(target) => vec![target.clone()],
-                    None => archives.iter().filter_map(parent).collect(),
+                    Some(target) => vec![target.to_path_buf()],
+                    None => archives.iter().filter_map(|a| Some(a.path.folder()?.into_path_buf())).collect(),
                 };
-                (tf!("ops.extracting", what), tf!("ops.extracted", what), detail(archives, target.as_deref()), folders)
+                let detail = detail(&paths, target.as_ref().map(LocalPath::as_path));
+                (tf!("ops.extracting", what), tf!("ops.extracted", what), detail, folders)
             }
             JobSpec::Links { sources, target, .. } => {
                 let (what, to) = (what(sources), file_name(target));

@@ -7,6 +7,7 @@
 
 use crate::common::image_util::from_dynamic;
 use crate::types::Image;
+use filemar_fs::listing::Ext;
 use std::io::BufReader;
 use std::path::Path;
 use std::sync::{Condvar, Mutex};
@@ -20,12 +21,9 @@ pub(crate) const DECODE_BUDGET: u64 = 128 * 1024 * 1024;
 /// against files whose header promises less than the decoder then allocates.
 const DECODER_SLACK: u64 = 16 * 1024 * 1024;
 
-/// Extensions (lowercase) the own decoder handles.
-pub(crate) const IMAGE_EXTENSIONS: &[&str] =
-    &["png", "jpg", "jpeg", "jfif", "gif", "bmp", "webp", "ico", "tif", "tiff"];
-
-pub fn is_image_ext(ext: &str) -> bool {
-    IMAGE_EXTENSIONS.iter().any(|e| e.eq_ignore_ascii_case(ext))
+/// Whether the own decoder reads images of files with the extension `ext`.
+pub fn decodes_image(ext: &Ext) -> bool {
+    matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "jfif" | "gif" | "bmp" | "webp" | "ico" | "tif" | "tiff")
 }
 
 static GATE: Gate = Gate::new(DECODE_BUDGET);
@@ -37,8 +35,7 @@ pub fn image_thumbnail(path: &Path, size: u32) -> Option<Image> {
 }
 
 fn decode_file(path: &Path, size: u32, gate: &Gate) -> Option<Image> {
-    let ext = path.extension()?.to_str()?;
-    if !is_image_ext(ext) {
+    if !decodes_image(&Ext::of_path(path)?) {
         return None;
     }
     // A named pipe called `x.png` would block the worker until something writes to it.

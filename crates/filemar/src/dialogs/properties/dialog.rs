@@ -190,13 +190,13 @@ impl Properties {
             let send = |msg| {
                 let _ = tx.unbounded_send(Msg::Page(generation, msg));
             };
-            let result = filemar_fs::usage::file_hash(&path, algorithm, &control, &mut |done| {
+            let result = filemar_fs::usage::file_hash(&path, algorithm, &control, &mut |read| {
                 if last.elapsed() >= Duration::from_millis(100) {
                     last = Instant::now();
-                    send(PageMsg::HashProgress(run, done));
+                    send(PageMsg::HashProgress { run, read });
                 }
             });
-            send(PageMsg::Hash(run, result));
+            send(PageMsg::Hash { run, result });
         });
         cx.notify();
     }

@@ -52,6 +52,23 @@ impl ArchiveLocation {
     pub fn archive(&self) -> ArchiveFile {
         ArchiveFile { path: self.file.clone(), format: self.format.into() }
     }
+
+    /// The first archive inside the archive file on the way to `inner` (`b.zip` of `a.zip/b.zip/docs`); `None`
+    /// when the way leads through none.
+    pub fn nested(&self) -> Option<NestedArchive> {
+        let (entry, format, inner) = self.inner.split_at(FolderFormat::from_name)?;
+        Some(NestedArchive { entry, format, inner })
+    }
+}
+
+/// An archive that lies inside an archive file, on the way to a folder in it ([`ArchiveLocation::nested`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NestedArchive {
+    /// Where the archive lies in the archive file.
+    pub entry: ArchivePath,
+    pub format: FolderFormat,
+    /// The folder inside it.
+    pub inner: ArchivePath,
 }
 
 impl Place {

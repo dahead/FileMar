@@ -2,7 +2,8 @@
 //! text is read up to a limit and recognized as plain text, JSON (pretty-printed) or Markdown. Everything the UI
 //! thread needs is prepared here: styled lines ([`TextDoc`]) and images in GPUI's BGRA format.
 
-use super::loaded::{Loaded, NoPreview, Syntax, build};
+use super::format::{PreviewFormat, TextFormat};
+use super::loaded::{Loaded, NoPreview, build};
 use filemar_fs::path::{ItemLocation, LocalPath};
 use filemar_platform::Image;
 use filemar_ui_base::theme::metrics as m;
@@ -15,73 +16,6 @@ use std::sync::Arc;
 const IMAGE_MAX: u32 = 2048;
 /// Text previews show at most this many lines.
 const MAX_LINES: usize = 3000;
-
-const TEXT_EXTENSIONS: &[&str] = &[
-    "txt",
-    "log",
-    "md",
-    "markdown",
-    "json",
-    "jsonc",
-    "toml",
-    "yaml",
-    "yml",
-    "ini",
-    "cfg",
-    "conf",
-    "xml",
-    "html",
-    "htm",
-    "css",
-    "js",
-    "ts",
-    "tsx",
-    "jsx",
-    "rs",
-    "c",
-    "h",
-    "cpp",
-    "hpp",
-    "cs",
-    "java",
-    "kt",
-    "go",
-    "py",
-    "rb",
-    "php",
-    "sh",
-    "bash",
-    "zsh",
-    "fish",
-    "ps1",
-    "psm1",
-    "bat",
-    "cmd",
-    "sql",
-    "csv",
-    "tsv",
-    "lua",
-    "swift",
-    "gradle",
-    "properties",
-    "env",
-    "gitignore",
-    "gitattributes",
-    "editorconfig",
-    "lock",
-    "svg",
-    "desktop",
-    "service",
-    "srt",
-];
-
-fn syntax_of(ext: &str) -> Syntax {
-    match ext {
-        "json" | "jsonc" => Syntax::Json,
-        "md" | "markdown" => Syntax::Markdown,
-        _ => super::highlight::style_of(ext).map_or(Syntax::Plain, Syntax::Code),
-    }
-}
 
 /// Loads the preview of the item at `at` (`None`: a virtual place), a folder or a file (blocking). `native`: a type
 /// with a system preview handler is left to it (after images and known text types).
@@ -119,36 +53,49 @@ fn load_file(path: &LocalPath, native: bool) -> Loaded {
         Err(e) => return Loaded::Nothing(NoPreview::Unreadable(e)),
         Ok(_) => {}
     }
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-    if ext == "zip" {
-        return super::formats::zip(path);
-    }
-    if filemar_platform::is_image_ext(&ext) {
-        let original = image_dimensions(path);
-        if let Some(image) = filemar_platform::image_thumbnail(path, IMAGE_MAX) {
-            return image_loaded(image, original);
+    let name = path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
+    let format = PreviewFormat::of_name(&name);
+    match format {
+        PreviewFormat::Archive(archive) => return super::formats::archive(path, archive),
+        PreviewFormat::Image => {
+            let original = image_dimensions(path);
+            if let Some(image) = filemar_platform::image_thumbnail(path, IMAGE_MAX) {
+                return image_loaded(image, original);
+            }
         }
+        PreviewFormat::Table(_) | PreviewFormat::Text(_) | PreviewFormat::Other => {}
     }
-    let known_text = TEXT_EXTENSIONS.contains(&ext.as_str()) || ext.is_empty();
-    if native && !known_text && platform.previews().is_some_and(|p| p.has_preview_handler(path)) {
+    if native && !format.is_known_text() && platform.previews().is_some_and(|p| p.has_preview_handler(path)) {
         return Loaded::Native(path.clone());
     }
     match read_text(path, m::PREVIEW_MAX_TEXT) {
-        Ok(Some((text, truncated))) if matches!(ext.as_str(), "csv" | "tsv") => {
-            super::formats::table(&text, if ext == "tsv" { '\t' } else { ',' }, truncated)
-        }
-        Ok(Some((text, truncated))) if known_text || !text.is_empty() => {
-            let syntax = syntax_of(&ext);
-            let text = if syntax == Syntax::Json && !truncated { pretty_json(&text).unwrap_or(text) } else { text };
-            let (text, cut) = limit_lines(text);
-            Loaded::Text { doc: build(&text, syntax), truncated: truncated || cut, caption: None }
-        }
-        Ok(_) => match platform.icons().thumbnail(path, 512) {
-            // Documents with a system thumbnail (PDF, Office, video).
-            Some(image) => image_loaded(image, None),
-            None => super::formats::hex(path),
+        Ok(Some((text, truncated))) => match format {
+            PreviewFormat::Table(separator) => super::formats::table(&text, separator, truncated),
+            PreviewFormat::Text(kind) => text_loaded(text, kind, truncated),
+            PreviewFormat::Image | PreviewFormat::Archive(_) | PreviewFormat::Other if text.is_empty() => {
+                thumbnail_or_hex(path)
+            }
+            PreviewFormat::Image | PreviewFormat::Archive(_) | PreviewFormat::Other => {
+                text_loaded(text, TextFormat::Plain, truncated)
+            }
         },
+        Ok(None) => thumbnail_or_hex(path),
         Err(e) => Loaded::Nothing(NoPreview::Unreadable(e)),
+    }
+}
+
+/// `text` (read up to the limit; `truncated` when there is more) styled as `kind`.
+fn text_loaded(text: String, kind: TextFormat, truncated: bool) -> Loaded {
+    let text = if kind == TextFormat::Json && !truncated { pretty_json(&text).unwrap_or(text) } else { text };
+    let (text, cut) = limit_lines(text);
+    Loaded::Text { doc: build(&text, kind.into()), truncated: truncated || cut, caption: None }
+}
+
+/// A file that is no text: the system's thumbnail (PDF, Office, video), else a hex dump.
+fn thumbnail_or_hex(path: &LocalPath) -> Loaded {
+    match filemar_platform::current().icons().thumbnail(path, 512) {
+        Some(image) => image_loaded(image, None),
+        None => super::formats::hex(path),
     }
 }
 

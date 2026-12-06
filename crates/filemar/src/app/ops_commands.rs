@@ -76,7 +76,7 @@ impl Transfers {
 }
 
 fn extract_here(read: WinRead<'_>, cx: &mut Context<Root>) {
-    let archives = super::archive::selected_zip_paths(read.active_pane(), cx);
+    let archives = super::archive::selected_archives(read.active_pane(), cx);
     let spec = JobSpec::Extract { archives, target: None };
     ops::start_job(spec, ConflictPolicy::Ask, read.id(), cx);
 }

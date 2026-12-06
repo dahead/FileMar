@@ -10,6 +10,7 @@ use crate::nav::typed;
 use crate::ops::{self, JobSpec};
 use crate::widgets::{InputEvent, TextInput, button, primary_button, text_field};
 use filemar_core::keys::Key;
+use filemar_fs::archive::ArchiveFile;
 use filemar_fs::path::Place;
 use filemar_fs::transfer::{ConflictPolicy, TransferMode};
 use filemar_i18n::t;
@@ -21,13 +22,12 @@ use gpui::{
     InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, ParentElement as _, PathPromptOptions,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
-use std::path::PathBuf;
 
 /// The modal dialogs of the file operations.
 enum OpsDialog {
     /// "Extract to": the archives, the target folder field and the subscription to its Enter / Esc.
     ExtractTo(
-        Vec<PathBuf>,
+        Vec<ArchiveFile>,
         Entity<TextInput>,
         #[expect(dead_code, reason = "held to keep the subscription alive")] gpui::Subscription,
     ),
@@ -78,10 +78,10 @@ impl OpsDialogs {
 
     /// "Extract to": asks for the target folder, prefilled next to the archive.
     pub(super) fn open_extract_to(&mut self, wcx: &mut WinCx<'_, '_>) {
-        let archives = super::archive::selected_zip_paths(wcx.read.active_pane(), wcx.cx);
+        let archives = super::archive::selected_archives(wcx.read.active_pane(), wcx.cx);
         let Some(first) = archives.first() else { return };
-        let stem = first.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-        let input = field(first.with_file_name(stem).to_string_lossy().into_owned(), wcx);
+        let target = first.path.folder().zip(first.stem()).map(|(folder, stem)| folder.join(stem));
+        let input = field(target.map(|t| t.as_path().to_string_lossy().into_owned()).unwrap_or_default(), wcx);
         let sub = field_keys(&input, wcx);
         self.open(OpsDialog::ExtractTo(archives, input, sub), wcx);
     }
@@ -122,7 +122,7 @@ impl OpsDialogs {
                     return;
                 }
                 let archives = archives.clone();
-                let base = archives.first().and_then(|a| a.parent()).and_then(crate::archive::place_of);
+                let base = archives.first().and_then(|a| a.path.folder()).map(Place::Folder);
                 // Extracted only to a folder on this computer.
                 let target = match typed::place(&text, base.as_ref()) {
                     Ok(Place::Folder(folder)) => folder,
@@ -134,7 +134,7 @@ impl OpsDialogs {
                     }
                 };
                 self.close(wcx);
-                let spec = JobSpec::Extract { archives, target: Some(target.into_path_buf()) };
+                let spec = JobSpec::Extract { archives, target: Some(target) };
                 ops::start_job(spec, ConflictPolicy::Ask, wcx.read.id(), wcx.cx);
             }
             Some(OpsDialog::TransferTo(mode, input, _)) => {

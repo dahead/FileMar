@@ -1,6 +1,6 @@
 //! One item's page of the properties dialog: what its worker read, the permission changes and the hash.
 
-use super::hash::{Hash, PageHash};
+use super::hash::{Hash, HashRun, PageHash};
 use super::mode::{Answered, ModeChange, ModeError};
 use super::msg::PageMsg;
 use crate::widgets::TextInput;
@@ -83,8 +83,8 @@ impl Page {
         let facts = &mut self.facts;
         match msg {
             PageMsg::Contents(size, done) => facts.contents = Some((size, done)),
-            PageMsg::HashProgress(run, done) => return self.hash.progress(run, done),
-            PageMsg::Hash(run, result) => return self.hash.finish(run, result),
+            PageMsg::HashProgress { run, read } => return self.hash.progress(run, read),
+            PageMsg::Hash { run, result } => return self.hash.finish(run, result),
             PageMsg::Details(details) => {
                 self.mode_change.read(details.mode);
                 facts.details = Some(details);
@@ -132,8 +132,8 @@ impl Page {
         }
     }
 
-    /// Starts a hash run; its number and cancel switch.
-    pub(super) fn start_hash(&mut self) -> (u64, Control) {
+    /// Starts a hash run; the run and its cancel switch.
+    pub(super) fn start_hash(&mut self) -> (HashRun, Control) {
         self.hash.start()
     }
 

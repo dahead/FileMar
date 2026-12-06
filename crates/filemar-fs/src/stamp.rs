@@ -1,6 +1,7 @@
 //! Whether a file changed since it was looked at: [`FileStamp`], its size and modification time, the key of what is
 //! kept from a file's content (an archive's index, a local copy).
 
+use crate::listing::ItemMeta;
 use std::fs::Metadata;
 use std::io;
 use std::path::Path;
@@ -19,6 +20,11 @@ impl FileStamp {
     /// The stamp of the file `meta` describes.
     pub fn of(meta: &Metadata) -> FileStamp {
         FileStamp { size: meta.len(), modified: meta.modified().ok() }
+    }
+
+    /// The stamp of an item as a listing describes it (a server's: its times have whole seconds).
+    pub fn listed(meta: &ItemMeta) -> FileStamp {
+        FileStamp { size: meta.size, modified: meta.modified.map(|t| t.to_system()) }
     }
 
     /// The stamp of the file at `path` (a link is followed). Blocking.

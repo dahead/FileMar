@@ -1,6 +1,7 @@
-//! More preview formats, read on the preview worker: folder contents, the table of contents of ZIP files, CSV/TSV as
+//! More preview formats, read on the preview worker: folder contents, the table of contents of archives, CSV/TSV as
 //! an aligned table, and a hex dump of the beginning of other binary files.
 
+use super::format::Separator;
 use super::loaded::{Loaded, NoPreview, Syntax, build};
 use filemar_fs::archive::FolderFormat;
 use filemar_fs::listing::Attr;
@@ -63,13 +64,12 @@ pub(super) fn folder(path: &LocalPath) -> Loaded {
     text(out, Syntax::Listing, files + folders > entries.len() as u64, caption)
 }
 
-/// The paths inside a ZIP file with their sizes.
-pub(super) fn zip(path: &Path) -> Loaded {
-    let index =
-        match filemar_fs::archive::ArchiveIndex::open(path, FolderFormat::Zip, filemar_fs::control::Control::never()) {
-            Ok(index) => index,
-            Err(e) => return Loaded::Nothing(NoPreview::ZipUnreadable(e)),
-        };
+/// The paths inside an archive of `format` with their sizes.
+pub(super) fn archive(path: &Path, format: FolderFormat) -> Loaded {
+    let index = match filemar_fs::archive::ArchiveIndex::open(path, format, filemar_fs::control::Control::never()) {
+        Ok(index) => index,
+        Err(e) => return Loaded::Nothing(NoPreview::ArchiveUnreadable(e)),
+    };
     let mut entries: Vec<_> = index.entries.iter().collect();
     entries.sort_by(|a, b| a.path.cmp(&b.path));
     let (files, bytes) =
@@ -92,13 +92,13 @@ pub(super) fn zip(path: &Path) -> Loaded {
         }
     }
     format::size_human(bytes, &mut size);
-    let caption = filemar_i18n::tf!("preview.zip_file_files_unpacked", files, size);
+    let caption = filemar_i18n::tf!("preview.archive_files_unpacked", files, size);
     text(out, Syntax::Listing, entries.len() > MAX_ENTRIES, caption)
 }
 
 /// CSV / TSV as a table with aligned columns (the first row is the header).
-pub(super) fn table(content: &str, separator: char, truncated: bool) -> Loaded {
-    let rows: Vec<Vec<String>> = content.lines().take(MAX_ROWS).map(|line| split_row(line, separator)).collect();
+pub(super) fn table(content: &str, separator: Separator, truncated: bool) -> Loaded {
+    let rows: Vec<Vec<String>> = content.lines().take(MAX_ROWS).map(|line| split_row(line, separator.char())).collect();
     let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
     let mut widths = vec![0usize; columns.min(MAX_COLUMNS)];
     for row in &rows {

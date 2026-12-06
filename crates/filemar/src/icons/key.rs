@@ -6,8 +6,10 @@ use std::hash::{DefaultHasher, Hasher};
 /// What a cache entry is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum KeyKind {
-    /// A file type's icon (also a program's).
+    /// A file type's icon.
     Type,
+    /// The icon of a custom command's program.
+    Program,
     /// The icon of one file (programs, shortcuts, folders with an icon of their own).
     Item,
     Thumb,
@@ -28,6 +30,7 @@ impl KeyKind {
             KeyKind::Folder => 4,
             KeyKind::Name => 5,
             KeyKind::Place => 6,
+            KeyKind::Program => 7,
         }
     }
 }

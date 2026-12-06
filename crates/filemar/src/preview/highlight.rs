@@ -16,20 +16,6 @@ pub(super) enum CommentStyle {
     Markup,
 }
 
-/// The comment style for a file extension, if it is source code.
-pub(super) fn style_of(ext: &str) -> Option<CommentStyle> {
-    Some(match ext {
-        "rs" | "c" | "h" | "cpp" | "hpp" | "cc" | "cs" | "java" | "kt" | "go" | "js" | "ts" | "tsx" | "jsx"
-        | "swift" | "gradle" | "css" | "jsonc" | "dart" | "scala" => CommentStyle::Slashes,
-        "sh" | "bash" | "zsh" | "fish" | "py" | "rb" | "toml" | "yaml" | "yml" | "ps1" | "psm1" | "conf" | "cfg"
-        | "ini" | "properties" | "env" | "gitignore" | "gitattributes" | "editorconfig" | "desktop" | "service"
-        | "r" | "pl" | "nix" | "mk" | "cmake" => CommentStyle::Hash,
-        "sql" | "lua" | "hs" => CommentStyle::Dashes,
-        "xml" | "html" | "htm" | "svg" | "xaml" | "csproj" | "props" | "vue" => CommentStyle::Markup,
-        _ => return None,
-    })
-}
-
 const KEYWORDS: &[&str] = &[
     "and",
     "as",

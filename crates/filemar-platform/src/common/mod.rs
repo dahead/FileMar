@@ -19,4 +19,4 @@ pub use failure::{DiagnosticSink, Offered, OpenFailure, PlatformFailure, Unwritt
 pub(crate) use failure::{diagnostic, report};
 pub use image_util::decode as decode_image;
 pub(crate) use process::capture;
-pub use thumbnail::{image_thumbnail, is_image_ext};
+pub use thumbnail::{decodes_image, image_thumbnail};

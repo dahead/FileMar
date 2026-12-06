@@ -7,7 +7,7 @@ use super::release::{Package, PackageKind};
 use super::tar::TarError;
 use filemar_fs::control::Control;
 use filemar_fs::ids::Pid;
-use filemar_fs::usage::sha256_file;
+use filemar_fs::usage::{Digest, HashAlgorithm, sha256_file};
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -46,7 +46,7 @@ fn prepare_inner(
     let io = |e: io::Error| if control.is_cancelled() { UpdateError::Cancelled } else { UpdateError::from(e) };
     let hash = |path: &Path| sha256_file(path, control, &mut |_| {});
     let got = hash(download).map_err(io)?;
-    if !got.matches_hex(&package.sha256) {
+    if Digest::from_hex(HashAlgorithm::Sha256, &package.sha256) != Some(got) {
         return Err(UpdateError::PackageDamaged);
     }
     let _ = fs::remove_file(new_exe);
@@ -59,7 +59,7 @@ fn prepare_inner(
         return Err(UpdateError::Cancelled);
     }
     let got = hash(new_exe).map_err(io)?;
-    if !got.matches_hex(&package.exe_sha256) {
+    if Digest::from_hex(HashAlgorithm::Sha256, &package.exe_sha256) != Some(got) {
         return Err(UpdateError::ProgramMismatch);
     }
     Ok(())

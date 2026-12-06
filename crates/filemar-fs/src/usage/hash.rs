@@ -34,6 +34,17 @@ impl HashAlgorithm {
         }
     }
 
+    /// Bytes of a digest.
+    fn len(self) -> usize {
+        match self {
+            HashAlgorithm::Sha256 => 32,
+            HashAlgorithm::Sha1 => 20,
+            HashAlgorithm::Md5 => 16,
+            HashAlgorithm::Sha384 => 48,
+            HashAlgorithm::Sha512 => 64,
+        }
+    }
+
     fn hasher(self) -> Hasher {
         match self {
             HashAlgorithm::Sha256 => Hasher::Sha256(Box::default()),
@@ -88,9 +99,16 @@ impl Digest {
         self.algorithm
     }
 
-    /// Whether `hex` (as a manifest or a user gives it, any letter case, surrounding blanks) spells this digest.
-    pub fn matches_hex(&self, hex: &str) -> bool {
-        to_hex(&self.bytes).eq_ignore_ascii_case(hex.trim())
+    /// A digest of `algorithm` as a manifest or a user writes it: hex digits in any letter case, blanks around them;
+    /// `None` for text that is no digest of that algorithm (other characters, a wrong length).
+    pub fn from_hex(algorithm: HashAlgorithm, hex: &str) -> Option<Digest> {
+        let hex = hex.trim().as_bytes();
+        if hex.len() != algorithm.len() * 2 {
+            return None;
+        }
+        let digit = |c: u8| char::from(c).to_digit(16).map(|d| d as u8);
+        let bytes = hex.chunks(2).map(|pair| Some(digit(pair[0])? << 4 | digit(pair[1])?)).collect::<Option<_>>()?;
+        Some(Digest { algorithm, bytes })
     }
 }
 

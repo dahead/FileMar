@@ -4,15 +4,15 @@
 
 use crate::remote_files::MaterializeError;
 use filemar_core::settings::LearnedFolders as Bound;
-use filemar_fs::archive::{self, ArchiveFormat, Existing, FolderFormat};
+use filemar_fs::archive::{self, ArchiveFile, Existing, FolderFormat};
 use filemar_fs::control::Control;
-use filemar_fs::path::ArchivePath;
-use filemar_fs::path::{ArchiveLocation, ItemLocation, ItemPath, LocalPath, Place};
+use filemar_fs::path::{ArchiveLocation, ArchivePath, ItemLocation, ItemPath, LocalPath, Place};
+use filemar_fs::stamp::FileStamp;
 use filemar_i18n::t;
 use std::collections::{HashSet, VecDeque};
 use std::ffi::OsStr;
 use std::io;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
 /// Real folders whose name has an archive ending (`backup.zip/`), as the folder readers found them. A static, not a
@@ -59,18 +59,9 @@ fn real_folders() -> std::sync::MutexGuard<'static, Learned> {
     REAL_FOLDERS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// An archive that opens as a folder (ZIP, tar, tar.gz/xz/zst).
-pub(crate) fn is_archive_name(name: &str) -> bool {
-    FolderFormat::from_name(name).is_some()
-}
-
-/// An archive filemar can extract (also 7z).
-pub(crate) fn is_extractable(name: &str) -> bool {
-    ArchiveFormat::from_name(name).is_some()
-}
-
-fn archive_named(c: Component) -> bool {
-    c.as_os_str().to_str().is_some_and(is_archive_name)
+/// A name ending like an archive that opens as a folder (ZIP, tar, tar.gz/xz/zst).
+fn archive_named(name: &OsStr) -> bool {
+    name.to_str().and_then(FolderFormat::from_name).is_some()
 }
 
 /// The system's rules for places with the folders named like archives that the folder readers found to be real
@@ -187,7 +178,7 @@ pub(crate) fn learn(place: &Place, bound: Bound) {
     let mut prefix = PathBuf::with_capacity(path.as_os_str().len());
     for c in path.components() {
         prefix.push(c);
-        if !archive_named(c) {
+        if !archive_named(c.as_os_str()) {
             continue;
         }
         let is_dir = std::fs::metadata(&prefix).is_ok_and(|m| m.is_dir());
@@ -203,7 +194,7 @@ pub(crate) fn learn(place: &Place, bound: Bound) {
 /// A folder reader listed the folder `name` in `folder`: if it has an archive ending, it is a real folder (at most
 /// `bound` are remembered).
 pub(crate) fn note_folder(folder: &Path, name: &OsStr, bound: Bound) {
-    if name.to_str().is_some_and(is_archive_name) {
+    if archive_named(name) {
         real_folders().insert(folder.join(name), bound);
     }
 }
@@ -215,46 +206,31 @@ pub(crate) fn resolve_nested(at: &ArchiveLocation) -> Result<ArchiveLocation, Ma
     let mut current = at.clone();
     // Each round removes one archive level; the bound only guards against surprises.
     for _ in 0..32 {
-        let parts: Vec<&str> = current.inner.parts().collect();
-        let Some((k, format)) = parts.iter().enumerate().find_map(|(k, p)| Some((k, FolderFormat::from_name(p)?)))
-        else {
-            return Ok(current);
-        };
-        let nested = ArchivePath::normalized(&parts[..=k].join("/"));
-        let cache = nested_cache(&current.file, nested.as_str())?;
-        let file = cache.join(parts[k]);
+        let Some(nested) = current.nested() else { return Ok(current) };
+        let archive = current.archive();
+        let cache = nested_cache(&archive, &nested.entry)?;
+        // The entry has a name: an archive's name made it nested.
+        let file = cache.join(nested.entry.name().unwrap_or_default());
         if !file.is_file() {
             let control = Control::new();
             let files = filemar_platform::current().files();
-            let result = archive::extract(
-                &current.archive(),
-                std::slice::from_ref(&nested),
-                &cache,
-                Existing::Replace,
-                &control,
-                files.as_ref(),
-            )?;
+            let entries = std::slice::from_ref(&nested.entry);
+            let result = archive::extract(&archive, entries, &cache, Existing::Replace, &control, files.as_ref())?;
             if let Some(e) = result.errors.into_iter().next() {
                 return Err(MaterializeError::Extract(Box::new(e)));
             }
         }
         // Extracted into filemar's own temporary folder.
-        let inner = ArchivePath::normalized(&parts[k + 1..].join("/"));
-        current = ArchiveLocation { file: LocalPath::from_system(file), format, inner };
+        current = ArchiveLocation { file: LocalPath::from_system(file), format: nested.format, inner: nested.inner };
     }
     Err(MaterializeError::TooDeep)
 }
 
-/// Cache folder of an archive inside `archive`: keyed by the outer archive's path, size and time, so a changed
+/// Cache folder of the archive at `entry` inside `archive`: keyed by the outer archive's path and stamp, so a changed
 /// archive gets a fresh copy. It lies in filemar's own temporary folder (closed to other users, removed at exit).
-fn nested_cache(archive: &Path, inner: &str) -> io::Result<PathBuf> {
+fn nested_cache(archive: &ArchiveFile, entry: &ArchivePath) -> io::Result<PathBuf> {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    archive.hash(&mut h);
-    inner.hash(&mut h);
-    if let Ok(meta) = std::fs::metadata(archive) {
-        meta.len().hash(&mut h);
-        meta.modified().ok().hash(&mut h);
-    }
+    (&archive.path, entry, FileStamp::read(archive.path.as_path()).ok()).hash(&mut h);
     Ok(filemar_platform::temp::dir()?.join("nested").join(format!("{:016x}", h.finish())))
 }

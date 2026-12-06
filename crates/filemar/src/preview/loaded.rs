@@ -59,7 +59,7 @@ pub(crate) enum NoPreview {
     InArchive,
     FolderUnreadable(io::Error),
     FolderEmpty,
-    ZipUnreadable(io::Error),
+    ArchiveUnreadable(io::Error),
     /// No regular file (a named pipe, a device): reading it would block.
     NotAFile,
     Unreadable(io::Error),
@@ -76,7 +76,7 @@ impl fmt::Display for NoPreview {
             NoPreview::InArchive => t("preview.archive_item").to_owned(),
             NoPreview::FolderUnreadable(e) => tf!("preview.cannot_read_folder", e),
             NoPreview::FolderEmpty => t("common.folder_empty").to_owned(),
-            NoPreview::ZipUnreadable(e) => tf!("preview.cannot_read_zip_file", e),
+            NoPreview::ArchiveUnreadable(e) => tf!("preview.cannot_read_archive", e),
             NoPreview::NotAFile => t("common.not_regular_file").to_owned(),
             NoPreview::Unreadable(e) => tf!("common.cannot_read_file", e),
             NoPreview::NotShowable => t("preview.no_preview_available").to_owned(),

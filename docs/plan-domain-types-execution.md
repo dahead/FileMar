@@ -170,7 +170,7 @@ Review item 6 is closed after D9e.
 | D18a **done** | `NodeId`, `NodeFlags`, node kinds, `Rect` in fs; K6 (disk usage scan counts unreadable folders) | F58, F59, F60, F61, F62 |
 | D18b **done** | usage dialog and permissions; K6 (the dialog shows the count) | DL9, DL10 |
 | D15a **done** | archive entries, formats, `FileStamp`, media formats in fs; K6 (`archive::walk`) | F24, F26, F27, F31, F63 |
-| D15b | the app's archive facade (also `JobSpec::Extract` and the extract dialog carrying `ArchiveFile`s), previews, icons | SV1, SV2, SV9, IC3, PV1, DL11 |
+| D15b **done** | the app's archive facade (also `JobSpec::Extract` and the extract dialog carrying `ArchiveFile`s), previews, icons | SV1, SV2, SV9, IC3, PV1, DL11 |
 | D16a | compare types in fs, copy-mark table; K10 | F32, F33, F35, F36, F37, F38, F39 |
 | D16b | compare cache into fs (on `ByteVerdict`), compare bar | A21, A22, A23, A24, L5 |
 | D17a | `SavedSearch` typed; K6 (`search::walk` counts unreadable folders) | F54, F55, F56, F57 (rest) |

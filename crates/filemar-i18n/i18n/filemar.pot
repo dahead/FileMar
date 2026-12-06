@@ -4168,16 +4168,19 @@ msgstr ""
 msgid "prefs.working_folder"
 msgstr ""
 
+msgid "preview.archive_files_unpacked"
+msgstr ""
+
 msgid "preview.archive_item"
 msgstr ""
 
 msgid "preview.binary_file"
 msgstr ""
 
-msgid "preview.cannot_read_folder"
+msgid "preview.cannot_read_archive"
 msgstr ""
 
-msgid "preview.cannot_read_zip_file"
+msgid "preview.cannot_read_folder"
 msgstr ""
 
 msgid "preview.folders_files"
@@ -4205,9 +4208,6 @@ msgid "preview.server_file_too_large"
 msgstr ""
 
 msgid "preview.server_folder"
-msgstr ""
-
-msgid "preview.zip_file_files_unpacked"
 msgstr ""
 
 msgid "props.access"

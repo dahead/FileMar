@@ -147,7 +147,7 @@ impl Icons {
 
     /// The icon of a custom command's program (valid everywhere, like type icons).
     pub(crate) fn program_icon(&mut self, program: &str, px: u32) -> Option<Icon> {
-        let key = CacheKey::new(KeyKind::Type, |h| ("program", program, px).hash(h));
+        let key = CacheKey::new(KeyKind::Program, |h| (program, px).hash(h));
         self.lookup(key, Scope::Session, || Job::Program { program: program.to_owned(), px })
     }
 

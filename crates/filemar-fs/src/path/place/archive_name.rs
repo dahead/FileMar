@@ -69,13 +69,6 @@ impl ArchiveFormat {
             ArchiveFormat::SevenZ => None,
         }
     }
-
-    /// The name without its archive ending (`photos.tar.gz` -> `photos`): the folder "Extract here" creates;
-    /// `None` when nothing is left.
-    pub fn stem(name: &str) -> Option<&str> {
-        let stem = Self::of_name(name).map_or(name, |(_, n)| &name[..name.len() - n]);
-        (!stem.is_empty()).then_some(stem)
-    }
 }
 
 impl From<FolderFormat> for ArchiveFormat {
@@ -114,5 +107,14 @@ impl ArchiveFile {
     pub fn of(path: LocalPath) -> Option<ArchiveFile> {
         let format = ArchiveFormat::from_name(&path.as_path().file_name()?.to_string_lossy())?;
         Some(ArchiveFile { path, format })
+    }
+
+    /// The name without its archive ending (`photos.tar.gz` -> `photos`): the name of the folder it is extracted
+    /// into; `None` when nothing is left.
+    pub fn stem(&self) -> Option<String> {
+        let name = self.path.as_path().file_name()?.to_string_lossy();
+        let (_, ending) = ArchiveFormat::of_name(&name)?;
+        let stem = &name[..name.len() - ending];
+        (!stem.is_empty()).then(|| stem.to_owned())
     }
 }

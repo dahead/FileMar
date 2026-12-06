@@ -4,6 +4,7 @@
 use super::FileList;
 use super::annotations::SelectionSummary;
 use super::receive::Async;
+use filemar_fs::archive::ArchiveFormat;
 use filemar_view::deep::DeepSelection;
 use std::path::PathBuf;
 
@@ -16,7 +17,7 @@ pub(super) fn summary(deep: &DeepSelection) -> SelectionSummary {
         } else {
             s.files += 1;
             s.bytes += item.size;
-            if crate::archive::is_extractable(&name.to_string_lossy()) {
+            if ArchiveFormat::from_name(&name.to_string_lossy()).is_some() {
                 s.archives += 1;
             }
         }

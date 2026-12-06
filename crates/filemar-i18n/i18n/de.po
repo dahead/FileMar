@@ -4168,17 +4168,20 @@ msgstr "Fenster und Tabs sind nach dem Neustart wieder da."
 msgid "prefs.working_folder"
 msgstr "Arbeitsordner"
 
+msgid "preview.archive_files_unpacked"
+msgstr "Archiv: {} Dateien, {} entpackt"
+
 msgid "preview.archive_item"
 msgstr "Keine Vorschau für Dateien in einem Archiv"
 
 msgid "preview.binary_file"
 msgstr "Binärdatei, {}"
 
+msgid "preview.cannot_read_archive"
+msgstr "Das Archiv kann nicht gelesen werden: {}"
+
 msgid "preview.cannot_read_folder"
 msgstr "Der Ordner kann nicht gelesen werden: {}"
-
-msgid "preview.cannot_read_zip_file"
-msgstr "Die ZIP-Datei kann nicht gelesen werden: {}"
 
 msgid "preview.folders_files"
 msgstr "{} Ordner, {} Dateien ({})"
@@ -4206,9 +4209,6 @@ msgstr "Diese Datei auf dem Server ist für die Vorschau zu groß (über 32 MB).
 
 msgid "preview.server_folder"
 msgstr "Ordner auf einem Server werden nicht in der Vorschau gezeigt."
-
-msgid "preview.zip_file_files_unpacked"
-msgstr "ZIP-Datei: {} Dateien, {} entpackt"
 
 msgid "props.access"
 msgstr "Zugriff"

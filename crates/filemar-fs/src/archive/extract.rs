@@ -207,9 +207,8 @@ pub fn extract_here(
 ) -> io::Result<(PathBuf, ExtractResult)> {
     let path = archive.path.as_path();
     let parent = path.parent().ok_or_else(|| io::Error::other(filemar_i18n::t("common.no_parent_folder")))?;
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let stem = ArchiveFormat::stem(&name).unwrap_or("Archive");
-    let folder = unique_name(parent, stem, NameShape::Whole, None);
+    let stem = archive.stem().unwrap_or_else(|| "Archive".to_owned());
+    let folder = unique_name(parent, &stem, NameShape::Whole, None);
     let mut result = match extract_with(archive, &[], &folder, Existing::Keep, control, progress, files) {
         Ok(result) => result,
         Err(e) => {

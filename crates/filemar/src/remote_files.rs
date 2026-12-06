@@ -9,6 +9,7 @@ use filemar_fs::archive::{ArchiveFile, Existing, ExtractError};
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::path::{ArchivePath, ItemLocation, ItemPath, LocalPath, Place};
 use filemar_fs::server::{RemoteHub as _, RemotePath};
+use filemar_fs::stamp::FileStamp;
 use filemar_fs::transfer::{
     self, FixedDecision, IoFailure, OpContext, OpError, OpKind, OpRequest, Progress, Resolution,
 };
@@ -73,8 +74,7 @@ pub(crate) fn preview_copy(remote: &RemotePath, max: u64) -> Result<Option<Local
         return Ok(None);
     }
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    remote.hash(&mut h);
-    (meta.size, meta.modified).hash(&mut h);
+    (remote, FileStamp::listed(&meta)).hash(&mut h);
     // In filemar's own temporary folder.
     let folder = filemar_platform::temp::dir()?.join("remote-preview").join(format!("{:016x}", h.finish()));
     let (copy, folder) = (LocalPath::from_system(folder.join(remote.name())), LocalPath::from_system(folder));
@@ -174,17 +174,17 @@ const POLL: std::time::Duration = std::time::Duration::from_secs(2);
 
 struct Watched {
     copy: RemoteCopy,
-    /// Size and time of the copy as last uploaded or downloaded.
-    stamp: Option<(u64, std::time::SystemTime)>,
+    /// The copy as last uploaded or downloaded (`None`: it could not be read).
+    stamp: Option<FileStamp>,
     /// A change seen at the last check: reported once it has not changed for one more check (editors write in
     /// several steps).
-    pending: Option<(u64, std::time::SystemTime)>,
+    pending: Option<FileStamp>,
     notify: Notify,
 }
 
-fn stamp(path: &Path) -> Option<(u64, std::time::SystemTime)> {
-    let meta = std::fs::metadata(path).ok()?;
-    Some((meta.len(), meta.modified().ok()?))
+/// The stamp of the copy at `path`; `None` when it cannot be read.
+fn stamp(path: &Path) -> Option<FileStamp> {
+    FileStamp::read(path).ok()
 }
 
 /// The local path to open for `item`: the item itself on this computer, or a fresh copy of a server file, watched

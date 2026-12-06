@@ -12,8 +12,8 @@ use crate::widgets::dropdown::{dropdown, value_entries};
 use crate::widgets::selectable;
 use crate::widgets::{Tooltip, button, modal, text_field};
 use filemar_core::keys::Key;
-use filemar_fs::usage::HashAlgorithm;
-use filemar_i18n::t;
+use filemar_fs::usage::{Digest, HashAlgorithm};
+use filemar_i18n::{t, tf};
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
@@ -131,7 +131,7 @@ fn hash_row(dialog: &mut Properties, p: &Palette, window: &mut Window, cx: &mut 
     let Some(page) = dialog.page() else { return div() };
     let size = dialog.items().meta(page.index()).map_or(0, |m| m.size);
     let action: AnyElement = match page.hash() {
-        Hash::Running(..) => button("cancel-hash", t("common.cancel"), p)
+        Hash::Running { .. } => button("cancel-hash", t("common.cancel"), p)
             .on_click(cx.listener(|this, _, _, cx| this.cancel_hash(cx)))
             .into_any_element(),
         Hash::Done(_) => div().into_any_element(),
@@ -146,11 +146,14 @@ fn hash_row(dialog: &mut Properties, p: &Palette, window: &mut Window, cx: &mut 
         .child(div().flex().items_center().gap(px(8.0)).child(algorithm).child(action));
     match page.hash() {
         Hash::Idle => {}
-        Hash::Running(done, _) => {
-            let fraction = if size > 0 { *done as f32 / size as f32 } else { 0.0 };
+        Hash::Running { read, .. } => {
+            let fraction = if size > 0 { *read as f32 / size as f32 } else { 0.0 };
             content = content.child(controls::progress_bar(fraction, m::PROPERTIES_HASH_BAR, p));
         }
-        Hash::Failed(e) => content = content.child(div().text_color(Tone::Error.color(p)).child(e.clone())),
+        Hash::Failed(e) => {
+            let text = tf!("common.cannot_read_file", e);
+            content = content.child(div().text_color(Tone::Error.color(p)).child(text));
+        }
         Hash::Done(digest) => {
             let digest = digest.clone();
             let hex = digest.to_string();
@@ -176,7 +179,7 @@ fn hash_row(dialog: &mut Properties, p: &Palette, window: &mut Window, cx: &mut 
                 );
             content = content.child(line).child(text_field(&field, p, window, cx));
             if !wanted.is_empty() {
-                let (text, color) = if digest.matches_hex(&wanted) {
+                let (text, color) = if Digest::from_hex(digest.algorithm(), &wanted).as_ref() == Some(&digest) {
                     (t("props.hashes_match"), Tone::Success.color(p))
                 } else {
                     (t("props.hashes_differ"), Tone::Error.color(p))
