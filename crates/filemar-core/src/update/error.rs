@@ -2,6 +2,7 @@
 
 use super::release::Version;
 use super::signature::SignatureError;
+use super::tar::TarError;
 use filemar_fs::control::Cancelled;
 use filemar_i18n::t;
 use filemar_i18n::tf;
@@ -36,6 +37,8 @@ pub enum UpdateError {
     /// The package does not contain the program of this name.
     Missing(String),
     Archive(zip::result::ZipError),
+    /// The `.tar.gz` package cannot be read.
+    Tar(TarError),
     Signature(SignatureError),
     /// The update file has no signature, or it could not be read (why).
     Unsigned(Option<Box<UpdateError>>),
@@ -81,6 +84,7 @@ impl fmt::Display for UpdateError {
             UpdateError::ProgramMismatch => t("update.program_package_does_not").to_owned(),
             UpdateError::Missing(exe) => tf!("update.package_does_not_contain", exe),
             UpdateError::Archive(e) => e.to_string(),
+            UpdateError::Tar(e) => e.to_string(),
             UpdateError::Signature(e) => e.to_string(),
             UpdateError::Unsigned(None) => t("update.update_has_no_signature").to_owned(),
             // Unreachable is not the same as unsigned, but the update is refused either way: say why.
@@ -107,6 +111,7 @@ impl std::error::Error for UpdateError {
             UpdateError::Io(e) | UpdateError::Download(e) => Some(e),
             UpdateError::Damaged(e) | UpdateError::ReleaseJson(e) => Some(e),
             UpdateError::Archive(e) => Some(e),
+            UpdateError::Tar(e) => Some(e),
             UpdateError::Signature(e) => Some(e),
             UpdateError::Unsigned(Some(e)) | UpdateError::Source(_, e) => Some(e.as_ref()),
             _ => None,

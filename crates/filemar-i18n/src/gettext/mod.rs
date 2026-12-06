@@ -5,5 +5,7 @@
 mod checks;
 mod po;
 
-pub(crate) use checks::{ENGLISH, catalogs_in, first_texts, placeholders, problems, read};
+pub(crate) use checks::{
+    CatalogError, CatalogProblem, ENGLISH, catalogs_in, first_texts, placeholders, problems, read,
+};
 pub(crate) use po::{Catalog, Entry};

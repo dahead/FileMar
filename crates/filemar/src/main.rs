@@ -68,11 +68,11 @@ fn main() {
     platform.system().limit_memory();
     let config_dir = filemar_core::store::config_dir();
     // Small files read once before the window exists; everything later stays off the UI thread.
-    let (mut settings, settings_report) = Settings::load(&config_dir, platform.path_case());
+    let (mut settings, settings_report, nameless) = Settings::load(&config_dir, platform.path_case());
     settings.list.map_modes(|mode| crate::app::views::registry().known(mode));
     filemar_ui_base::trace::load_report("settings", &settings_report);
-    for field in &settings_report.unusable {
-        filemar_ui_base::trace::mark(&format!("settings: entries without a name left out of {field}"));
+    for list in nameless {
+        filemar_ui_base::trace::mark(&format!("settings: entries without a name left out of {}", list.key()));
     }
     let Some(command_line) = launch::command_line() else { return };
     let instance = match settings.windows.single_instance {
@@ -136,7 +136,7 @@ fn main() {
             // Values left out are saved away right after the start (the file as it was stays as `settings.bad`), so the next start
             // reads a clean file instead of reporting them again. An unreadable file is left for the user to repair:
             // saving would replace it with the defaults.
-            if !settings_report.unreadable {
+            if settings_report.state != filemar_core::store::LoadState::Unreadable {
                 SettingsStore::change(cx, |_| ());
             }
         }

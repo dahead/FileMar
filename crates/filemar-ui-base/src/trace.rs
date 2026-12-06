@@ -97,17 +97,15 @@ impl filemar_platform::DiagnosticSink for PlatformLog {
 /// Records what reading the stored file `what` ("settings", "session", "tag index", …) had to leave out and where
 /// the file as it was is kept (`<file>.bad`), or that no copy could be made (nothing when it was read cleanly).
 pub fn load_report(what: &str, report: &filemar_core::store::Report) {
-    if report.is_clean() {
-        return;
-    }
-    let kept = match &report.copy {
+    use filemar_core::store::{FieldPath, LoadState};
+    let kept = || match &report.copy {
         Some(copy) => format!("kept as {}", copy.display()),
         None => "no copy could be made".to_owned(),
     };
-    if report.unreadable {
-        mark(&format!("{what}: cannot read, defaults in use, {kept}"));
-    } else {
-        mark(&format!("{what}: left out: {}, {kept}", report.dropped.join(", ")));
+    match &report.state {
+        LoadState::Clean => {}
+        LoadState::Unreadable => mark(&format!("{what}: cannot read, defaults in use, {}", kept())),
+        LoadState::Pruned(fields) => mark(&format!("{what}: left out: {}, {}", FieldPath::list(fields), kept())),
     }
 }
 

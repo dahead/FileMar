@@ -6,7 +6,7 @@
 use crate::app_state::settings_store::SettingsStore;
 use crate::network::NetworkMonitor;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
-use filemar_core::cloud::{Direction, DryRun, SyncPair, SyncPairId};
+use filemar_core::cloud::{Direction, DryRun, SyncFailure, SyncPair, SyncPairId};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::keys::Key;
@@ -32,7 +32,9 @@ enum Preview {
     None,
     /// The dry run with this number runs (a newer one replaces it: its result is not shown).
     Running(u64),
-    Done(Result<DryRun, String>),
+    /// No rsync program was found.
+    NoProgram,
+    Done(Result<DryRun, SyncFailure>),
 }
 
 pub(crate) struct SyncPairDialog {
@@ -139,7 +141,7 @@ impl SyncPairDialog {
         let repaint = NetworkMonitor::get(cx).repaint();
         let Some(rsync) = crate::sync::rsync(&settings.tools.cloud.rsync.program, &repaint, cx) else { return };
         let Some(program) = rsync.program else {
-            self.preview = Preview::Done(Err(t("cloud.rsync_missing").to_owned()));
+            self.preview = Preview::NoProgram;
             cx.notify();
             return;
         };
@@ -177,7 +179,8 @@ impl SyncPairDialog {
             Preview::None => None,
             Preview::Running(_) => Some((t("cloud.preview_running").to_owned(), false)),
             Preview::Done(Ok(run)) => Some((filemar_i18n::tf!("cloud.preview_counts", run.send, run.delete), false)),
-            Preview::Done(Err(e)) => Some((e.clone(), true)),
+            Preview::NoProgram => Some((t("cloud.rsync_missing").to_owned(), true)),
+            Preview::Done(Err(e)) => Some((e.to_string(), true)),
         }
     }
 }
@@ -226,7 +229,7 @@ impl Render for SyncPairDialog {
         );
         let small = |text: String, color| div().text_size(px(m::FONT_SMALL)).text_color(color).child(text);
         let mut status = match (problem, self.preview_text()) {
-            (Some(id), _) => Some(small(t(id).to_owned(), p.text_secondary)),
+            (Some(problem), _) => Some(small(problem.to_string(), p.text_secondary)),
             (None, Some((text, error))) => {
                 Some(small(text, if error { Tone::Error.color(p) } else { p.text_secondary }))
             }

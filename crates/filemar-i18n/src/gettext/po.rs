@@ -41,16 +41,50 @@ pub(crate) struct Catalog {
 
 /// A syntax error, with its 1-based line.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Error {
+pub(crate) struct SyntaxError {
     pub(crate) line: usize,
-    pub(crate) message: String,
+    pub(crate) kind: Syntax,
 }
 
-impl std::fmt::Display for Error {
+/// What is wrong at the line of a [`SyntaxError`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Syntax {
+    BrokenString,
+    StringWithoutKeyword,
+    KeywordWithoutString,
+    BadPluralIndex,
+    UnknownKeyword(String),
+    MsgidTwice,
+    PluralFormsOutOfOrder,
+    /// The entry of this id has no `msgstr`.
+    NoMsgstr(String),
+    /// The entry of this id has `msgstr[N]` but no `msgid_plural`.
+    PluralStringsWithoutPlural(String),
+    SecondHeader,
+    /// The file ends inside an entry.
+    UnfinishedEntry,
+}
+
+impl std::fmt::Display for SyntaxError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "line {}: {}", self.line, self.message)
+        write!(f, "line {}: ", self.line)?;
+        match &self.kind {
+            Syntax::BrokenString => f.write_str("broken string"),
+            Syntax::StringWithoutKeyword => f.write_str("string without a keyword"),
+            Syntax::KeywordWithoutString => f.write_str("keyword without a string"),
+            Syntax::BadPluralIndex => f.write_str("bad plural index"),
+            Syntax::UnknownKeyword(word) => write!(f, "unknown keyword {word}"),
+            Syntax::MsgidTwice => f.write_str("msgid twice"),
+            Syntax::PluralFormsOutOfOrder => f.write_str("plural forms out of order"),
+            Syntax::NoMsgstr(id) => write!(f, "no msgstr for \"{id}\""),
+            Syntax::PluralStringsWithoutPlural(id) => write!(f, "msgstr[N] without msgid_plural for \"{id}\""),
+            Syntax::SecondHeader => f.write_str("a second header"),
+            Syntax::UnfinishedEntry => f.write_str("entry without msgstr at the end"),
+        }
     }
 }
+
+impl std::error::Error for SyntaxError {}
 
 impl Catalog {
     /// The value of header field `name` (case-insensitive name).
@@ -67,7 +101,7 @@ impl Catalog {
     }
 
     /// Parses the text of a `.po` / `.pot` file.
-    pub(crate) fn parse(text: &str) -> Result<Catalog, Error> {
+    pub(crate) fn parse(text: &str) -> Result<Catalog, SyntaxError> {
         let mut parser = Parser::default();
         for (i, line) in text.lines().enumerate() {
             parser.line(line.trim(), i + 1)?;
@@ -165,8 +199,8 @@ struct Parser {
 }
 
 impl Parser {
-    fn line(&mut self, line: &str, n: usize) -> Result<(), Error> {
-        let err = |message: &str| Error { line: n, message: message.to_owned() };
+    fn line(&mut self, line: &str, n: usize) -> Result<(), SyntaxError> {
+        let err = |kind: Syntax| SyntaxError { line: n, kind };
         if line.is_empty() {
             return Ok(());
         }
@@ -184,33 +218,33 @@ impl Parser {
             return Ok(());
         }
         if line.starts_with('"') {
-            let value = unquote(line).ok_or_else(|| err("broken string"))?;
-            let field = self.field.ok_or_else(|| err("string without a keyword"))?;
+            let value = unquote(line).ok_or_else(|| err(Syntax::BrokenString))?;
+            let field = self.field.ok_or_else(|| err(Syntax::StringWithoutKeyword))?;
             self.target(field).push_str(&value);
             return Ok(());
         }
-        let (word, rest) = line.split_once(char::is_whitespace).ok_or_else(|| err("keyword without a string"))?;
-        let value = unquote(rest.trim()).ok_or_else(|| err("broken string"))?;
+        let (word, rest) = line.split_once(char::is_whitespace).ok_or_else(|| err(Syntax::KeywordWithoutString))?;
+        let value = unquote(rest.trim()).ok_or_else(|| err(Syntax::BrokenString))?;
         let field = match word {
             "msgctxt" => Field::Context,
             "msgid" => Field::Id,
             "msgid_plural" => Field::Plural,
             "msgstr" => Field::Str(0),
             _ => match word.strip_prefix("msgstr[").and_then(|w| w.strip_suffix(']')) {
-                Some(i) => Field::Str(i.parse().map_err(|_| err("bad plural index"))?),
-                None => return Err(err(&format!("unknown keyword {word}"))),
+                Some(i) => Field::Str(i.parse().map_err(|_| err(Syntax::BadPluralIndex))?),
+                None => return Err(err(Syntax::UnknownKeyword(word.to_owned()))),
             },
         };
         if matches!(field, Field::Context | Field::Id) && self.after_strings() {
             self.flush(n)?;
         }
         if field == Field::Id && self.started && self.field != Some(Field::Context) {
-            return Err(err("msgid twice"));
+            return Err(err(Syntax::MsgidTwice));
         }
         if let Field::Str(i) = field
             && i != self.entry.strings.len()
         {
-            return Err(err("plural forms out of order"));
+            return Err(err(Syntax::PluralFormsOutOfOrder));
         }
         if let Field::Str(_) = field {
             self.entry.strings.push(String::new());
@@ -240,7 +274,7 @@ impl Parser {
     }
 
     /// Ends the current entry (the header when it is the first one with an empty id).
-    fn flush(&mut self, n: usize) -> Result<(), Error> {
+    fn flush(&mut self, n: usize) -> Result<(), SyntaxError> {
         let entry = std::mem::take(&mut self.entry);
         let started = std::mem::take(&mut self.started);
         self.field = None;
@@ -249,14 +283,14 @@ impl Parser {
             return Ok(());
         }
         if entry.strings.is_empty() {
-            return Err(Error { line: n, message: format!("no msgstr for \"{}\"", entry.id) });
+            return Err(SyntaxError { line: n, kind: Syntax::NoMsgstr(entry.id) });
         }
         if entry.plural.is_none() && entry.strings.len() != 1 {
-            return Err(Error { line: n, message: format!("msgstr[N] without msgid_plural for \"{}\"", entry.id) });
+            return Err(SyntaxError { line: n, kind: Syntax::PluralStringsWithoutPlural(entry.id) });
         }
         if entry.id.is_empty() && entry.context.is_none() {
             if self.has_header || !self.catalog.entries.is_empty() {
-                return Err(Error { line: n, message: "a second header".to_owned() });
+                return Err(SyntaxError { line: n, kind: Syntax::SecondHeader });
             }
             self.has_header = true;
             self.catalog.notes = entry.notes;
@@ -271,9 +305,9 @@ impl Parser {
         Ok(())
     }
 
-    fn finish(&mut self, lines: usize) -> Result<(), Error> {
+    fn finish(&mut self, lines: usize) -> Result<(), SyntaxError> {
         if self.started && !self.after_strings() {
-            return Err(Error { line: lines, message: "entry without msgstr at the end".to_owned() });
+            return Err(SyntaxError { line: lines, kind: Syntax::UnfinishedEntry });
         }
         self.flush(lines)
     }

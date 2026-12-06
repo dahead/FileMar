@@ -10,4 +10,4 @@ pub use crate::kinds::*;
 pub use groups::*;
 pub use ranges::*;
 pub use record::Settings;
-pub use store::ImportError;
+pub use store::{ImportError, LeftOut, NamelessList};

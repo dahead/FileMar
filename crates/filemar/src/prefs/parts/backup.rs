@@ -6,7 +6,7 @@
 use super::super::msg::{BackupDone as Done, Msg};
 use crate::app_state::discovery::Discovery;
 use crate::app_state::settings_store::SettingsStore;
-use filemar_core::settings::Settings;
+use filemar_core::settings::{LeftOut, Settings};
 use filemar_i18n::{t, tf};
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{App, PathPromptOptions};
@@ -19,7 +19,7 @@ pub(crate) const BEFORE_IMPORT: &str = "settings.before-import.toml";
 const EXPORT_NAME: &str = "filemar-settings.toml";
 
 /// An import that waits for the user's answer: the file's settings, the file, the values that could not be read.
-struct Replace(Box<Settings>, PathBuf, Vec<String>);
+struct Replace(Box<Settings>, PathBuf, LeftOut);
 
 #[derive(Default)]
 pub(crate) struct Backup {
@@ -37,8 +37,8 @@ impl Backup {
     }
 
     /// The import waiting for the question's answer: the file and the values this version could not read.
-    pub(crate) fn question(&self) -> Option<(&Path, &[String])> {
-        self.question.as_ref().map(|Replace(_, path, dropped)| (path.as_path(), dropped.as_slice()))
+    pub(crate) fn question(&self) -> Option<(&Path, &LeftOut)> {
+        self.question.as_ref().map(|Replace(_, path, left_out)| (path.as_path(), left_out))
     }
 
     /// The last result: text and whether it is an error.

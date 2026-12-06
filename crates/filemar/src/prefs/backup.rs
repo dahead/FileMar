@@ -43,12 +43,12 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, settings: &Settings, cx
         })))
     };
     r.add(line);
-    if let Some((path, dropped)) = backup.question() {
+    if let Some((path, left_out)) = backup.question() {
         let copy = Discovery::get(cx).config_dir().join(BEFORE_IMPORT);
         let mut text = tf!("prefs.replace_all_current_settings", path.display(), copy.display());
-        if !dropped.is_empty() {
+        if !left_out.is_empty() {
             text.push(' ');
-            text.push_str(&tf!("prefs.version_cannot_read", dropped.join(", ")));
+            text.push_str(&tf!("prefs.version_cannot_read", left_out));
         }
         let current = settings.clone();
         r.add(help_text(text, p).text_color(p.text));

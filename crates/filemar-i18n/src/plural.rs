@@ -2,6 +2,41 @@
 //! parsed once into a small expression tree and evaluated per count. The expression is C: `?:`, `||`, `&&`,
 //! comparisons, `+ - * / %`, `!`, parentheses, `n` and integer literals; a comparison is 1 or 0.
 
+use std::fmt;
+
+/// Why a `Plural-Forms` header does not parse.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PluralRuleError {
+    /// `nplurals` is no number.
+    BadCount,
+    /// `nplurals` is not 1 to 6.
+    CountOutOfRange(usize),
+    /// `nplurals` or `plural` is missing.
+    Incomplete,
+    MissingColon,
+    MissingParenthesis,
+    /// The expression cannot go on at this byte.
+    UnexpectedAt(usize),
+    /// Text after the end of the expression.
+    TrailingText(String),
+}
+
+impl fmt::Display for PluralRuleError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            PluralRuleError::BadCount => f.write_str("bad nplurals"),
+            PluralRuleError::CountOutOfRange(count) => write!(f, "nplurals must be 1 to 6, not {count}"),
+            PluralRuleError::Incomplete => f.write_str("Plural-Forms needs nplurals and plural"),
+            PluralRuleError::MissingColon => f.write_str("missing : in the plural rule"),
+            PluralRuleError::MissingParenthesis => f.write_str("missing ) in the plural rule"),
+            PluralRuleError::UnexpectedAt(at) => write!(f, "unexpected text in the plural rule at {at}"),
+            PluralRuleError::TrailingText(text) => write!(f, "unexpected text in the plural rule: {text}"),
+        }
+    }
+}
+
+impl std::error::Error for PluralRuleError {}
+
 /// The plural rule of a language.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PluralRule {
@@ -52,19 +87,19 @@ impl PluralRule {
     }
 
     /// Parses a `Plural-Forms` header value.
-    pub fn parse(header: &str) -> Result<PluralRule, String> {
+    pub fn parse(header: &str) -> Result<PluralRule, PluralRuleError> {
         let mut count = None;
         let mut expr = None;
         for part in header.split(';') {
             let Some((key, value)) = part.split_once('=') else { continue };
             match key.trim() {
-                "nplurals" => count = Some(value.trim().parse::<usize>().map_err(|_| "bad nplurals".to_owned())?),
+                "nplurals" => count = Some(value.trim().parse::<usize>().map_err(|_| PluralRuleError::BadCount)?),
                 "plural" => {
                     let mut p = ExprParser { s: value.as_bytes(), at: 0 };
                     let e = p.choice()?;
                     p.skip_space();
                     if p.at != p.s.len() {
-                        return Err(format!("unexpected text in the plural rule: {}", &value[p.at..]));
+                        return Err(PluralRuleError::TrailingText(value[p.at..].to_owned()));
                     }
                     expr = Some(e);
                 }
@@ -73,8 +108,8 @@ impl PluralRule {
         }
         match (count, expr) {
             (Some(count), Some(expr)) if (1..=6).contains(&count) => Ok(PluralRule { count, expr }),
-            (Some(_), Some(_)) => Err("nplurals must be 1 to 6".to_owned()),
-            _ => Err("Plural-Forms needs nplurals and plural".to_owned()),
+            (Some(count), Some(_)) => Err(PluralRuleError::CountOutOfRange(count)),
+            _ => Err(PluralRuleError::Incomplete),
         }
     }
 
@@ -151,20 +186,20 @@ impl ExprParser<'_> {
         found && !split
     }
 
-    fn choice(&mut self) -> Result<Expr, String> {
+    fn choice(&mut self) -> Result<Expr, PluralRuleError> {
         let cond = self.binary(0)?;
         if !self.eat("?") {
             return Ok(cond);
         }
         let yes = self.choice()?;
         if !self.eat(":") {
-            return Err("missing : in the plural rule".to_owned());
+            return Err(PluralRuleError::MissingColon);
         }
         let no = self.choice()?;
         Ok(Expr::Choice(Box::new(cond), Box::new(yes), Box::new(no)))
     }
 
-    fn binary(&mut self, level: usize) -> Result<Expr, String> {
+    fn binary(&mut self, level: usize) -> Result<Expr, PluralRuleError> {
         let Some(ops) = LEVELS.get(level) else { return self.unary() };
         let mut left = self.binary(level + 1)?;
         while let Some(&(_, op)) = ops.iter().find(|(token, _)| self.eat(token)) {
@@ -174,13 +209,13 @@ impl ExprParser<'_> {
         Ok(left)
     }
 
-    fn unary(&mut self) -> Result<Expr, String> {
+    fn unary(&mut self) -> Result<Expr, PluralRuleError> {
         if self.eat("!") {
             return Ok(Expr::Not(Box::new(self.unary()?)));
         }
         if self.eat("(") {
             let e = self.choice()?;
-            return if self.eat(")") { Ok(e) } else { Err("missing ) in the plural rule".to_owned()) };
+            return if self.eat(")") { Ok(e) } else { Err(PluralRuleError::MissingParenthesis) };
         }
         if self.eat("n") {
             return Ok(Expr::N);
@@ -193,6 +228,6 @@ impl ExprParser<'_> {
             .ok()
             .and_then(|digits| digits.parse().ok())
             .map(Expr::Num)
-            .ok_or_else(|| format!("unexpected text in the plural rule at {}", start))
+            .ok_or(PluralRuleError::UnexpectedAt(start))
     }
 }

@@ -19,6 +19,18 @@ pub(crate) struct Found {
     pub(crate) line: usize,
 }
 
+/// A string literal that does not end, at its 1-based line: the source cannot be read further.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct UnterminatedString {
+    pub(crate) line: usize,
+}
+
+impl std::fmt::Display for UnterminatedString {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "line {}: unterminated string", self.line)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Token {
     Ident(String),
@@ -29,7 +41,7 @@ enum Token {
 }
 
 /// The texts of `source`, in source order.
-pub(crate) fn extract(source: &str) -> Result<Vec<Found>, String> {
+pub(crate) fn extract(source: &str) -> Result<Vec<Found>, UnterminatedString> {
     let (tokens, comments) = lex(source)?;
     let mut out = Vec::new();
     for i in 0..tokens.len() {
@@ -100,7 +112,7 @@ fn comment_for(line: usize, comments: &[(usize, String)]) -> Option<String> {
 type Lexed = (Vec<(Token, usize)>, Vec<(usize, String)>);
 
 /// The tokens with their lines, and the comments with the line they end on.
-fn lex(source: &str) -> Result<Lexed, String> {
+fn lex(source: &str) -> Result<Lexed, UnterminatedString> {
     let chars: Vec<char> = source.chars().collect();
     let mut tokens = Vec::new();
     let mut comments = Vec::new();
@@ -139,7 +151,7 @@ fn lex(source: &str) -> Result<Lexed, String> {
             line += count_lines(start, i);
             comments.push((line, chars[start + 2..i.saturating_sub(2).max(start + 2)].iter().collect()));
         } else if c == '"' {
-            let (text, end) = string(&chars, i + 1).ok_or_else(|| format!("line {line}: unterminated string"))?;
+            let (text, end) = string(&chars, i + 1).ok_or(UnterminatedString { line })?;
             tokens.push((Token::Str(text), line));
             line += count_lines(start, end);
             i = end;

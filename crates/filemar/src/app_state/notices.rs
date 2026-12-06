@@ -1,7 +1,7 @@
 //! Cards for stored files (settings, session, tag index) that could not be read in full at the start: one per
 //! file, in every window, until it is closed.
 
-use filemar_core::store::Report;
+use filemar_core::store::{FieldPath, LoadState, Report};
 use gpui::{App, BorrowAppContext as _, Global};
 
 /// A stored file whose reading at the start can leave a notice card.
@@ -23,17 +23,26 @@ impl StoreNotice {
     /// The card for `store` after reading it gave `report`; `None` when it was read cleanly.
     pub(crate) fn of(store: Store, report: &Report) -> Option<Self> {
         use filemar_i18n::{t, tf};
-        if report.is_clean() {
-            return None;
-        }
-        let dropped = report.dropped.join(", ");
-        let (title, what) = match (store, report.unreadable) {
-            (Store::Settings, true) => (t("app.default_settings_loaded"), t("app.settings_unreadable").to_owned()),
-            (Store::Settings, false) => (t("app.some_default_settings"), tf!("app.settings_partial", dropped)),
-            (Store::Session, true) => (t("app.session_not_restored"), t("app.session_unreadable").to_owned()),
-            (Store::Session, false) => (t("app.session_partly_restored"), tf!("app.session_partial", dropped)),
-            (Store::TagIndex, true) => (t("app.tag_index_reset"), t("app.tag_index_unreadable").to_owned()),
-            (Store::TagIndex, false) => (t("app.tag_index_partly_read"), tf!("app.tag_index_partial", dropped)),
+        let (title, what) = match (store, &report.state) {
+            (_, LoadState::Clean) => return None,
+            (Store::Settings, LoadState::Unreadable) => {
+                (t("app.default_settings_loaded"), t("app.settings_unreadable").to_owned())
+            }
+            (Store::Session, LoadState::Unreadable) => {
+                (t("app.session_not_restored"), t("app.session_unreadable").to_owned())
+            }
+            (Store::TagIndex, LoadState::Unreadable) => {
+                (t("app.tag_index_reset"), t("app.tag_index_unreadable").to_owned())
+            }
+            (Store::Settings, LoadState::Pruned(fields)) => {
+                (t("app.some_default_settings"), tf!("app.settings_partial", FieldPath::list(fields)))
+            }
+            (Store::Session, LoadState::Pruned(fields)) => {
+                (t("app.session_partly_restored"), tf!("app.session_partial", FieldPath::list(fields)))
+            }
+            (Store::TagIndex, LoadState::Pruned(fields)) => {
+                (t("app.tag_index_partly_read"), tf!("app.tag_index_partial", FieldPath::list(fields)))
+            }
         };
         let kept = match &report.copy {
             Some(copy) => tf!("app.store_file_kept", copy.display()),

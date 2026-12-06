@@ -2,7 +2,7 @@
 //! an rsync pair that runs (sync arrows in the accent color) or whose last run failed (amber "!").
 
 use crate::sidebar::{CloudTag, Row};
-use filemar_core::cloud::CloudProvider;
+use filemar_core::cloud::{CloudProvider, SyncOutcome};
 use filemar_fs::time::Timestamp;
 use filemar_i18n::t;
 use filemar_ui_base::theme::Palette;
@@ -33,7 +33,7 @@ pub(super) fn pair_mark(row: &Row, p: &Palette) -> Option<AnyElement> {
         });
         return Some(dot(p.accent).child(mark).into_any_element());
     }
-    if state.last.as_ref().is_some_and(|r| !r.ok) {
+    if state.last.as_ref().is_some_and(|r| matches!(r.outcome, SyncOutcome::Failed(_))) {
         let amber = Tone::Warning.color(p);
         let mark = crate::widgets::pen::icon(9.0, gpui::black(), |p| {
             p.set_width(1.3);
@@ -64,10 +64,12 @@ pub(super) fn cloud_tip(tip: &mut String, tag: &CloudTag, dim: bool) {
                     Some(run) => {
                         let mut when = String::new();
                         filemar_ui_base::format::date_format().write(run.at, Timestamp::now(), &mut when);
-                        let line = if run.ok {
-                            filemar_i18n::tf!("cloud.last_sync_ok", when)
-                        } else {
-                            filemar_i18n::tf!("cloud.last_sync_failed", when, run.message)
+                        let line = match &run.outcome {
+                            SyncOutcome::Done => filemar_i18n::tf!("cloud.last_sync_ok", when),
+                            SyncOutcome::Cancelled => {
+                                filemar_i18n::tf!("cloud.last_sync_failed", when, t("cloud.sync_cancelled"))
+                            }
+                            SyncOutcome::Failed(failure) => filemar_i18n::tf!("cloud.last_sync_failed", when, failure),
                         };
                         tip.push_str(&line);
                     }

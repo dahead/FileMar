@@ -2,7 +2,7 @@
 //! clean-up every read settings get.
 
 use super::groups::*;
-use super::store::ImportError;
+use super::store::{ImportError, LeftOut, NamelessList};
 use crate::view_sections::ViewSections;
 use filemar_fs::path::PathCase;
 use serde::{Deserialize, Serialize};
@@ -43,29 +43,30 @@ pub struct Settings {
 impl Settings {
     // Loading, importing, exporting and saving the settings file, and the clean-up every read settings get.
 
-    /// newer version, a typo – costs its own field only; the report names those.
-    pub fn load(dir: &Path, case: PathCase) -> (Settings, crate::store::Report) {
-        let (mut s, mut report) = crate::store::load::<Settings>(&dir.join(crate::store::SETTINGS_FILE));
-        report.unusable = s.drop_nameless();
-        (s.normalized(case), report)
+    /// Loads `settings.toml` from `dir` (defaults if missing or broken). A value that cannot be read – one of a
+    /// newer version, a typo – costs its own field only; the report names those. The lists that lost entries without a name (third part) are not shown to the user; the app writes them to
+    /// its trace log.
+    pub fn load(dir: &Path, case: PathCase) -> (Settings, crate::store::Report, Vec<NamelessList>) {
+        let (mut s, report) = crate::store::load::<Settings>(&dir.join(crate::store::SETTINGS_FILE));
+        let nameless = s.drop_nameless();
+        (s.normalized(case), report, nameless)
     }
 
     /// Settings exported with [`Settings::export`]. Unlike [`Settings::load`] a file that is no TOML is an error;
     /// values that cannot be read are left out and named (second part).
-    pub fn import(path: &Path, case: PathCase) -> Result<(Settings, Vec<String>), ImportError> {
+    pub fn import(path: &Path, case: PathCase) -> Result<(Settings, LeftOut), ImportError> {
+        use crate::store::LoadState;
         let text = std::fs::read_to_string(path).map_err(ImportError::Read)?;
         // The exact reason comes from the TOML reader; the value-by-value reader only says "unreadable".
         toml::from_str::<toml::Table>(&text).map_err(ImportError::Toml)?;
-        let (mut s, mut report) = crate::store::parse::<Settings>(&text, crate::store::Format::Toml);
-        if report.unreadable {
-            return Err(ImportError::NotSettings);
-        }
-        // The question names them in words; the other fields it lists by their names in the file.
-        report.dropped.extend(s.drop_nameless().iter().map(|field| match field.as_str() {
-            "tags" => filemar_i18n::t("prefs.tags_without_name").to_owned(),
-            _ => filemar_i18n::t("prefs.searches_without_name").to_owned(),
-        }));
-        Ok((s.normalized(case), report.dropped))
+        let (mut s, report) = crate::store::parse::<Settings>(&text, crate::store::Format::Toml);
+        let fields = match report.state {
+            LoadState::Clean => Vec::new(),
+            LoadState::Pruned(fields) => fields,
+            LoadState::Unreadable => return Err(ImportError::NotSettings),
+        };
+        let nameless = s.drop_nameless();
+        Ok((s.normalized(case), LeftOut { fields, nameless }))
     }
 
     /// Writes the settings to `path` (a backup the user keeps).
@@ -76,18 +77,18 @@ impl Settings {
     /// Leaves out the saved searches without a name and names the fields that lost entries, tags without a valid
     /// name (left out as the list was read) among them (only a hand-edited file has them: the dialogs refuse such
     /// names, and a view of such a tag or search would have no path of its own).
-    fn drop_nameless(&mut self) -> Vec<String> {
-        let mut fields = Vec::new();
+    fn drop_nameless(&mut self) -> Vec<NamelessList> {
+        let mut lists = Vec::new();
         if self.list.tags.as_mut().is_some_and(|tags| tags.take_skipped() > 0) {
-            fields.push("tags".to_owned());
+            lists.push(NamelessList::Tags);
         }
         let searches = &mut self.search.saved_searches;
         let before = searches.len();
         searches.retain(|s| !s.name.is_empty());
         if searches.len() < before {
-            fields.push("saved_searches".to_owned());
+            lists.push(NamelessList::SavedSearches);
         }
-        fields
+        lists
     }
 
     /// The clean-up that depends on more than one value: folder colors follow the file system's case rules, and the

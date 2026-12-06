@@ -3,6 +3,7 @@
 
 use super::item::{ItemTags, TagChange};
 use filemar_fs::path::LocalPath;
+use std::fmt;
 use std::io;
 
 /// Name of the extended attribute (Linux) and of the alternate data stream (Windows) holding an item's tags.
@@ -10,7 +11,7 @@ pub const ATTRIBUTE: &str = "user.xdg.tags";
 
 /// Reads and writes an item's stored tags (the platform: Linux extended attribute, Windows alternate data stream),
 /// converting the stored value with [`ItemTags::parse`] and [`ItemTags::stored`]. A file system that cannot hold
-/// them fails with `ErrorKind::Unsupported` and [`unsupported`]'s message.
+/// them fails with [`unsupported`]'s error.
 pub trait TagStore: Send + Sync {
     /// The item's tags; empty when it carries none.
     fn read(&self, path: &LocalPath) -> io::Result<ItemTags>;
@@ -18,9 +19,21 @@ pub trait TagStore: Send + Sync {
     fn write(&self, path: &LocalPath, tags: &ItemTags) -> io::Result<()>;
 }
 
-/// The error of a file system that cannot hold tags.
+/// The file system cannot hold tags: the error inside the `io::Error` of [`unsupported`].
+#[derive(Debug)]
+pub struct TagsUnsupported;
+
+impl fmt::Display for TagsUnsupported {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(filemar_i18n::t("tags.not_supported"))
+    }
+}
+
+impl std::error::Error for TagsUnsupported {}
+
+/// The error of a file system that cannot hold tags (`ErrorKind::Unsupported`).
 pub fn unsupported() -> io::Error {
-    io::Error::new(io::ErrorKind::Unsupported, filemar_i18n::t("tags.not_supported"))
+    io::Error::new(io::ErrorKind::Unsupported, TagsUnsupported)
 }
 
 /// An item whose tags a change rewrote.

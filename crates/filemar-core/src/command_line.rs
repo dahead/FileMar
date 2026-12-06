@@ -4,8 +4,22 @@
 //! argument quoted for the first is not safe for the second: a path like `C:\R&D\x.txt` has no space, stays
 //! unquoted, and cmd.exe runs what follows the `&` as a command.
 
+use std::fmt;
 use std::io;
 use std::path::Path;
+
+/// An argument a batch file cannot be given: it holds a line break, which `cmd.exe` cannot pass on. The error
+/// inside the `io::Error` of [`windows_line`].
+#[derive(Debug)]
+pub struct LineBreakForBatch;
+
+impl fmt::Display for LineBreakForBatch {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(filemar_i18n::t("common.batch_file_no_line_break"))
+    }
+}
+
+impl std::error::Error for LineBreakForBatch {}
 
 /// Is `program` a batch file, run by `cmd.exe`?
 pub(crate) fn is_batch_file(program: &Path) -> bool {
@@ -65,7 +79,7 @@ fn program_arg(out: &mut String, arg: &str) {
 /// expanded – an expansion could yield a quote and end the quoting. Line breaks cannot be passed at all.
 fn batch_arg(out: &mut String, arg: &str) -> io::Result<()> {
     if arg.contains(['\r', '\n', '\0']) {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("common.batch_file_no_line_break")));
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, LineBreakForBatch));
     }
     out.push('"');
     let mut backslashes = 0;

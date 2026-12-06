@@ -22,6 +22,7 @@ pub use install::{
 };
 pub use location::{HttpsUrl, UpdateLocation, UpdateSource, WebAddress};
 pub use release::{Package, PackageKind, Version};
+pub use tar::TarError;
 
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};

@@ -4,7 +4,8 @@
 //! it.
 
 use super::extract::{Found, extract};
-use crate::gettext::{Catalog, ENGLISH, Entry, catalogs_in, first_texts, placeholders, read};
+use super::problem::{Problem, ToolError};
+use crate::gettext::{Catalog, CatalogError, ENGLISH, Entry, catalogs_in, first_texts, placeholders, read};
 use filemar_i18n::PluralRule;
 use std::collections::BTreeMap;
 use std::fs;
@@ -53,13 +54,14 @@ pub(crate) struct Use {
 }
 
 /// Every translation call in the source below `root`, in file order.
-pub(crate) fn uses(root: &Path) -> Result<Vec<Use>, String> {
+pub(crate) fn uses(root: &Path) -> Result<Vec<Use>, ToolError> {
     let mut out = Vec::new();
     for file in source_files(root) {
-        let source = fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        let shown = file.strip_prefix(root).unwrap_or(&file).display().to_string();
-        for found in extract(&source).map_err(|e| format!("{shown}: {e}"))? {
-            let at = format!("{shown}:{}", found.line);
+        let shown = file.strip_prefix(root).unwrap_or(&file).to_path_buf();
+        let source = fs::read_to_string(&file).map_err(|error| ToolError::Source { file: shown.clone(), error })?;
+        let found = extract(&source).map_err(|error| ToolError::Extract { file: shown.clone(), error })?;
+        for found in found {
+            let at = format!("{}:{}", shown.display(), found.line);
             out.push(Use { found, at });
         }
     }
@@ -80,11 +82,11 @@ struct Collected {
 }
 
 /// The template of the calls `uses`.
-pub(crate) fn template_of(uses: &[Use]) -> Result<Catalog, String> {
+pub(crate) fn template_of(uses: &[Use]) -> Result<Catalog, ToolError> {
     let mut ids: BTreeMap<&str, Collected> = BTreeMap::new();
     for Use { found, at } in uses {
         if !valid_id(&found.id) {
-            return Err(format!("{at}: \"{}\" is not a message id (lowercase words with dots: area.name)", found.id));
+            return Err(ToolError::NotAnId { at: at.clone(), id: found.id.clone() });
         }
         let known = ids.entry(&found.id).or_insert_with(|| Collected {
             plural: found.plural,
@@ -92,7 +94,8 @@ pub(crate) fn template_of(uses: &[Use]) -> Result<Catalog, String> {
             first: at.clone(),
         });
         if known.plural != found.plural {
-            return Err(format!("\"{}\" is used with and without plural forms ({} and {at})", found.id, known.first));
+            let (id, first, at) = (found.id.clone(), known.first.clone(), at.clone());
+            return Err(ToolError::PluralMismatch { id, first, at });
         }
         if let Some(comment) = &found.comment
             && !known.comments.contains(comment)
@@ -123,14 +126,14 @@ pub(crate) fn template_of(uses: &[Use]) -> Result<Catalog, String> {
 
 /// What is wrong with the calls `uses`: a `tf!` / `tn!` that fills another number of placeholders than its English
 /// text has.
-pub(crate) fn call_problems(uses: &[Use], english: &Catalog) -> Vec<String> {
+pub(crate) fn call_problems(uses: &[Use], english: &Catalog) -> Vec<Problem> {
     let texts = first_texts(english);
     let mut out = Vec::new();
     for Use { found, at } in uses {
         if let (Some(args), Some(text)) = (found.args, texts.get(found.id.as_str())) {
             let wanted = placeholders(text);
             if args != wanted {
-                out.push(format!("{at}: \"{}\" gets {args} value(s), its English text has {wanted} {{}}", found.id));
+                out.push(Problem::CallArguments { at: at.clone(), id: found.id.clone(), args, wanted });
             }
         }
     }
@@ -139,7 +142,7 @@ pub(crate) fn call_problems(uses: &[Use], english: &Catalog) -> Vec<String> {
 
 /// Every id `uses` calls that has no English text in `english` (missing, empty or fuzzy): it would show as its raw
 /// id. One line per id, at its first call.
-pub(crate) fn missing_ids(uses: &[Use], english: &Catalog) -> Vec<String> {
+pub(crate) fn missing_ids(uses: &[Use], english: &Catalog) -> Vec<Problem> {
     let texts: BTreeMap<&str, &Entry> = english.entries.iter().map(|e| (e.id.as_str(), e)).collect();
     let mut seen = std::collections::BTreeSet::new();
     let mut out = Vec::new();
@@ -147,11 +150,10 @@ pub(crate) fn missing_ids(uses: &[Use], english: &Catalog) -> Vec<String> {
         if !seen.insert(found.id.as_str()) {
             continue;
         }
+        let (at, id) = (at.clone(), found.id.clone());
         match texts.get(found.id.as_str()) {
-            None => out.push(format!("{at}: \"{}\" is not in {ENGLISH}.po", found.id)),
-            Some(e) if !e.translated() => {
-                out.push(format!("{at}: \"{}\" has no English text in {ENGLISH}.po", found.id))
-            }
+            None => out.push(Problem::MissingId { at, id }),
+            Some(e) if !e.translated() => out.push(Problem::UntranslatedEnglish { at, id }),
             Some(_) => {}
         }
     }
@@ -196,7 +198,7 @@ pub(crate) fn languages(root: &Path) -> Vec<(String, PathBuf)> {
 }
 
 /// The template and every catalog as their files should read after the calls `uses`: `(path, text)`.
-pub(crate) fn wanted(root: &Path, uses: &[Use]) -> Result<Vec<(PathBuf, String)>, String> {
+pub(crate) fn wanted(root: &Path, uses: &[Use]) -> Result<Vec<(PathBuf, String)>, ToolError> {
     let template = template_of(uses)?;
     let mut out = vec![(root.join(CATALOGS).join(TEMPLATE), template.write())];
     for (_, path) in languages(root) {
@@ -207,7 +209,7 @@ pub(crate) fn wanted(root: &Path, uses: &[Use]) -> Result<Vec<(PathBuf, String)>
 }
 
 /// The English catalog of the repository.
-pub(crate) fn english(root: &Path) -> Result<Catalog, String> {
+pub(crate) fn english(root: &Path) -> Result<Catalog, CatalogError> {
     read(&root.join(CATALOGS).join(format!("{ENGLISH}.po")))
 }
 

@@ -168,7 +168,7 @@ pub(crate) fn is_running(pair: SyncPairId, cx: &App) -> bool {
 pub(crate) fn start(pair: &SyncPair, origin: &WindowId, cx: &mut App) -> Result<(), String> {
     init(cx);
     if let Some(problem) = pair.problem() {
-        return Err(filemar_i18n::t(problem).to_owned());
+        return Err(problem.to_string());
     }
     let repaint = NetworkMonitor::get(cx).repaint();
     let Some(rsync) = rsync(&SettingsStore::read(cx).tools.cloud.rsync.program, &repaint, cx) else {

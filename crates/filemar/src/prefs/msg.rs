@@ -1,7 +1,7 @@
 //! The settings window's worker answers and the channel that brings them to the window.
 
 use filemar_core::navigation::Favorite;
-use filemar_core::settings::Settings;
+use filemar_core::settings::{LeftOut, Settings};
 use futures::channel::mpsc::UnboundedSender;
 use gpui::Task;
 use std::path::PathBuf;
@@ -20,7 +20,7 @@ pub(crate) enum Msg {
 pub(crate) enum BackupDone {
     Exported(PathBuf),
     /// The file was read: its settings and the values this version could not read.
-    Read(Box<Settings>, PathBuf, Vec<String>),
+    Read(Box<Settings>, PathBuf, LeftOut),
     /// The current settings are saved as the second path; the first one's settings replace them.
     Imported(Box<Settings>, PathBuf, PathBuf),
     Failed(String),

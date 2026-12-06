@@ -13,11 +13,12 @@
 mod gettext;
 mod tool;
 
-use filemar_i18n::PluralRule;
-use gettext::{Catalog, ENGLISH};
+// The catalog checks name the plural rules by the crate root, as in the build script, which includes them by path.
+use filemar_i18n::{PluralRule, PluralRuleError};
+use gettext::Catalog;
 use std::path::Path;
 use std::process::ExitCode;
-use tool::{CATALOGS, GERMAN};
+use tool::{CATALOGS, GERMAN, Problem, ToolError, Warning};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -27,7 +28,7 @@ fn main() -> ExitCode {
         ["check"] => check(&root),
         ["status"] => status(&root),
         ["new", code, name, plural] => new_language(&root, code, name, plural),
-        _ => Err("usage: filemar-i18n update | check | status | new <code> <native name> <plural forms>".to_owned()),
+        _ => Err(ToolError::Usage),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -38,22 +39,17 @@ fn main() -> ExitCode {
     }
 }
 
-/// The number of plural forms a `Plural-Forms` header declares (an error when its rule does not parse).
-fn plural_forms(header: &str) -> Result<usize, String> {
-    PluralRule::parse(header).map(|rule| rule.count())
-}
-
-fn update(root: &Path) -> Result<(), String> {
+fn update(root: &Path) -> Result<(), ToolError> {
     for (path, text) in tool::wanted(root, &tool::uses(root)?)? {
         if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
-            std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+            std::fs::write(&path, text).map_err(|error| ToolError::Write { path: path.clone(), error })?;
             println!("updated {}", path.strip_prefix(root).unwrap_or(&path).display());
         }
     }
     status(root)
 }
 
-fn check(root: &Path) -> Result<(), String> {
+fn check(root: &Path) -> Result<(), ToolError> {
     let uses = tool::uses(root)?;
     let english = tool::english(root)?;
     // Errors: what shows a raw id or a wrong text at run time.
@@ -61,22 +57,19 @@ fn check(root: &Path) -> Result<(), String> {
     failures.extend(tool::call_problems(&uses, &english));
     for (code, path) in tool::languages(root) {
         let catalog = gettext::read(&path)?;
-        failures.extend(
-            gettext::problems(&catalog, &code, &english, plural_forms).into_iter().map(|p| format!("{code}.po: {p}")),
-        );
+        let problems = gettext::problems(&catalog, &code, &english);
+        failures.extend(problems.into_iter().map(|problem| Problem::Catalog { code: code.clone(), problem }));
     }
     // Warnings: leftovers that cost nothing at run time; `update` removes or rewrites them.
-    let mut warnings: Vec<String> = tool::unused_ids(&uses, &english)
-        .into_iter()
-        .map(|id| format!("\"{id}\" is in {ENGLISH}.po but no code uses it"))
-        .collect();
+    let mut warnings: Vec<Warning> =
+        tool::unused_ids(&uses, &english).into_iter().map(|id| Warning::UnusedId(id.to_owned())).collect();
     let german = gettext::read(&root.join(CATALOGS).join(format!("{GERMAN}.po")))?;
     for id in tool::untranslated(&german, &english) {
-        warnings.push(format!("\"{id}\" has no German text in {GERMAN}.po"));
+        warnings.push(Warning::NoGermanText(id.to_owned()));
     }
     for (path, text) in tool::wanted(root, &uses)? {
         if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
-            warnings.push(format!("{} is out of date", path.strip_prefix(root).unwrap_or(&path).display()));
+            warnings.push(Warning::OutOfDate(path.strip_prefix(root).unwrap_or(&path).to_path_buf()));
         }
     }
     for w in &warnings {
@@ -86,12 +79,11 @@ fn check(root: &Path) -> Result<(), String> {
         println!("every id the code uses has its English text");
         Ok(())
     } else {
-        failures.push("run `cargo run -p filemar-i18n -- update` and give the new ids their texts".to_owned());
-        Err(failures.join("\n"))
+        Err(ToolError::Failed(failures))
     }
 }
 
-fn status(root: &Path) -> Result<(), String> {
+fn status(root: &Path) -> Result<(), ToolError> {
     for (code, path) in tool::languages(root) {
         let (done, all) = tool::progress(&gettext::read(&path)?);
         println!("{code}: {done} of {all} texts translated");
@@ -99,13 +91,13 @@ fn status(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn new_language(root: &Path, code: &str, name: &str, plural: &str) -> Result<(), String> {
+fn new_language(root: &Path, code: &str, name: &str, plural: &str) -> Result<(), ToolError> {
     let dir = root.join(CATALOGS);
     let path = dir.join(format!("{code}.po"));
     if path.exists() {
-        return Err(format!("{} exists already", path.display()));
+        return Err(ToolError::Exists(path));
     }
-    let forms = PluralRule::parse(plural)?.count();
+    let forms = PluralRule::parse(plural).map_err(ToolError::PluralRule)?.count();
     let mut catalog = Catalog { notes: vec![format!("{name} texts of filemar.")], ..Catalog::default() };
     catalog.set_field("Language", code);
     catalog.set_field("X-Native-Name", name);
@@ -120,7 +112,7 @@ fn new_language(root: &Path, code: &str, name: &str, plural: &str) -> Result<(),
         }
         e.fuzzy = true;
     }
-    std::fs::write(&path, catalog.write()).map_err(|e| format!("{}: {e}", path.display()))?;
+    std::fs::write(&path, catalog.write()).map_err(|error| ToolError::Write { path: path.clone(), error })?;
     println!("created {} with {} texts to translate (English, marked fuzzy)", path.display(), catalog.entries.len());
     Ok(())
 }

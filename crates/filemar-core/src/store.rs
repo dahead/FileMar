@@ -43,23 +43,71 @@ impl Format {
     }
 }
 
+/// One step of the way to a stored value: a field's key or an entry's index in a list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Segment {
+    Key(String),
+    Index(usize),
+}
+
+/// Where a value sits in a stored file; shown as `theme`, `saved_views./data`, `custom_commands[2]`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FieldPath(Vec<Segment>);
+
+impl FieldPath {
+    /// The path one step further down.
+    pub fn child(&self, segment: Segment) -> FieldPath {
+        let mut segments = self.0.clone();
+        segments.push(segment);
+        FieldPath(segments)
+    }
+
+    /// `paths` shown one after the other, separated by commas.
+    pub fn list(paths: &[FieldPath]) -> String {
+        paths.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")
+    }
+}
+
+impl std::fmt::Display for FieldPath {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for (i, segment) in self.0.iter().enumerate() {
+            match segment {
+                Segment::Key(key) if i == 0 => f.write_str(key)?,
+                Segment::Key(key) => write!(f, ".{key}")?,
+                Segment::Index(index) => write!(f, "[{index}]")?,
+            }
+        }
+        Ok(())
+    }
+}
+
+/// How much of a stored file could be read.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum LoadState {
+    /// All of it (or there was no file).
+    #[default]
+    Clean,
+    /// All but these values; their fields have the defaults.
+    Pruned(Vec<FieldPath>),
+    /// Nothing (not TOML / JSON, not UTF-8, locked, no permission): everything has the defaults.
+    Unreadable,
+}
+
 /// What [`load`] had to leave out.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Report {
-    /// Values that could not be read; their fields have the defaults ("theme", "saved_views./data").
-    pub dropped: Vec<String>,
-    /// The file could not be read at all (not TOML / JSON): everything has the defaults.
-    pub unreadable: bool,
+    pub state: LoadState,
     /// The copy of the file as it was (`<file>.bad`), when something was left out.
     pub copy: Option<PathBuf>,
-    /// Entries that were read but cannot be used, left out after reading ("tags": a tag without a name, which only
-    /// a hand-edited file has). Not shown to the user; the app writes them to its trace log.
-    pub unusable: Vec<String>,
 }
 
 impl Report {
     pub fn is_clean(&self) -> bool {
-        self.dropped.is_empty() && !self.unreadable
+        self.state == LoadState::Clean
+    }
+
+    fn of(state: LoadState) -> Report {
+        Report { state, copy: None }
     }
 }
 
@@ -73,7 +121,7 @@ pub fn load<T: DeserializeOwned + Default>(path: &Path) -> (T, Report) {
         // Only a missing file means "nothing saved yet". A file that is there but cannot be read (not UTF-8, locked
         // by another program, no permission) is unreadable: the next save would replace it with the defaults.
         Err(e) if e.kind() == io::ErrorKind::NotFound => return (T::default(), Report::default()),
-        Err(_) => (T::default(), Report { unreadable: true, ..Report::default() }),
+        Err(_) => (T::default(), Report::of(LoadState::Unreadable)),
     };
     if !report.is_clean() {
         let copy = path.with_extension("bad");
@@ -96,11 +144,11 @@ pub fn parse<T: DeserializeOwned + Default>(text: &str, format: Format) -> (T, R
         Format::Toml => toml::from_str::<serde_json::Value>(text).ok(),
         Format::Json => serde_json::from_str::<serde_json::Value>(text).ok(),
     };
-    let unreadable = || (T::default(), Report { unreadable: true, ..Report::default() });
+    let unreadable = || (T::default(), Report::of(LoadState::Unreadable));
     let Some(mut tree) = tree.filter(serde_json::Value::is_object) else { return unreadable() };
-    let dropped = lenient::prune::<T>(&mut tree);
+    let Some(dropped) = lenient::prune::<T>(&mut tree) else { return unreadable() };
     match serde_json::from_value::<T>(tree) {
-        Ok(value) => (value, Report { dropped, ..Report::default() }),
+        Ok(value) => (value, Report::of(LoadState::Pruned(dropped))),
         Err(_) => unreadable(),
     }
 }

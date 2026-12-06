@@ -10,5 +10,5 @@
 mod plural;
 mod runtime;
 
-pub use plural::PluralRule;
+pub use plural::{PluralRule, PluralRuleError};
 pub use runtime::{Language, fill, language, set_language, t, tn};

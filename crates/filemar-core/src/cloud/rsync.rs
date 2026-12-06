@@ -1,8 +1,8 @@
 //! rsync sync pairs: the pair as stored in the settings, the arguments of a run, and the parsers of rsync's output
 //! (`--info=progress2` lines while it runs, `--itemize-changes` lines of a dry run for the preview).
 
+use super::outcome::PairProblem;
 use filemar_fs::path::{HostName, LocalPath, UserName};
-use filemar_fs::time::{self, Timestamp};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::str::FromStr;
@@ -55,18 +55,6 @@ impl Default for SyncPair {
             excludes: Vec::new(),
         }
     }
-}
-
-/// The last run of a pair (session state, `Session.sync_runs`).
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct SyncRun {
-    /// When the run ended; unknown when the file does not say.
-    #[serde(with = "time::zero_unknown")]
-    pub at: Option<Timestamp>,
-    pub ok: bool,
-    /// rsync's error text when it failed.
-    pub message: String,
 }
 
 /// Whether a run only previews what it would change (`--dry-run --itemize-changes`) or copies.
@@ -279,12 +267,12 @@ impl SyncPair {
         Some(args)
     }
 
-    /// What is missing before the pair can run (message id), `None` when it is complete.
-    pub fn problem(&self) -> Option<&'static str> {
+    /// What is missing before the pair can run, `None` when it is complete.
+    pub fn problem(&self) -> Option<PairProblem> {
         if self.local.is_none() {
-            Some(filemar_i18n::tr_mark!("cloud.pair_needs_local"))
+            Some(PairProblem::NoLocalFolder)
         } else if self.remote.is_none() {
-            Some(filemar_i18n::tr_mark!("cloud.pair_needs_remote"))
+            Some(PairProblem::NoRemote)
         } else {
             None
         }

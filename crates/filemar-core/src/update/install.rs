@@ -4,6 +4,7 @@
 
 use super::UpdateError;
 use super::release::{Package, PackageKind};
+use super::tar::TarError;
 use filemar_fs::control::Control;
 use filemar_fs::ids::Pid;
 use filemar_fs::usage::sha256_file;
@@ -72,7 +73,7 @@ fn extract_zip(download: &Path, exe: &str, new_exe: &Path) -> Result<(), UpdateE
         Err(zip::result::ZipError::FileNotFound) => return Err(UpdateError::Missing(exe.to_owned())),
         Err(e) => return Err(UpdateError::Archive(e)),
     };
-    write_new(new_exe, |out| io::copy(&mut entry, out).map(|_| ()))
+    write_new(new_exe, |out| io::copy(&mut entry, out).map(|_| ()).map_err(UpdateError::Io))
 }
 
 fn extract_tarball(download: &Path, exe: &str, new_exe: &Path) -> Result<(), UpdateError> {
@@ -80,16 +81,20 @@ fn extract_tarball(download: &Path, exe: &str, new_exe: &Path) -> Result<(), Upd
     let mut gz = flate2::read::GzDecoder::new(BufReader::new(file));
     let mut found = false;
     write_new(new_exe, |out| {
-        found = super::tar::extract_one(&mut gz, exe, out)?;
+        found = super::tar::extract_one(&mut gz, exe, out).map_err(|e| match e {
+            TarError::Io(e) => UpdateError::Io(e),
+            e => UpdateError::Tar(e),
+        })?;
         Ok(())
     })?;
     if found { Ok(()) } else { Err(UpdateError::Missing(exe.to_owned())) }
 }
 
-fn write_new(path: &Path, fill: impl FnOnce(&mut dyn Write) -> io::Result<()>) -> Result<(), UpdateError> {
+fn write_new(path: &Path, fill: impl FnOnce(&mut dyn Write) -> Result<(), UpdateError>) -> Result<(), UpdateError> {
     let file = File::create_new(path).map_err(UpdateError::Io)?;
     let mut out = BufWriter::with_capacity(1 << 16, file);
-    fill(&mut out).and_then(|()| out.flush()).map_err(UpdateError::Io)?;
+    fill(&mut out)?;
+    out.flush().map_err(UpdateError::Io)?;
     out.into_inner().map_err(|e| UpdateError::Io(e.into_error()))?.sync_all().map_err(UpdateError::Io)
 }
 

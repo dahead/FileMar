@@ -13,4 +13,4 @@ mod store;
 pub use index::{INDEX_FILE, TagIndex};
 pub use item::{ItemTags, TagChange};
 pub use list::{TagDef, TagList, TagNameProblem, gray};
-pub use store::{ATTRIBUTE, Retagged, TagStore, TagWriteResult, unsupported, write_change};
+pub use store::{ATTRIBUTE, Retagged, TagStore, TagWriteResult, TagsUnsupported, unsupported, write_change};

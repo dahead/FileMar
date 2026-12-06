@@ -15,14 +15,10 @@ mod gettext;
 mod plural;
 
 use gettext::ENGLISH;
-use plural::PluralRule;
+// The catalog checks name the plural rules by the crate root, as in the tool, which takes them from the library.
+use plural::{PluralRule, PluralRuleError};
 use std::fmt::Write;
 use std::path::Path;
-
-/// The number of plural forms a `Plural-Forms` header declares (an error when its rule does not parse).
-fn plural_forms(header: &str) -> Result<usize, String> {
-    PluralRule::parse(header).map(|rule| rule.count())
-}
 
 fn main() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("i18n");
@@ -39,7 +35,8 @@ fn main() {
     for (code, path) in &catalogs {
         println!("cargo:rerun-if-changed={}", path.display());
         let catalog = gettext::read(path).unwrap_or_else(|e| panic!("{e}"));
-        let problems = gettext::problems(&catalog, code, &english, plural_forms);
+        let problems: Vec<String> =
+            gettext::problems(&catalog, code, &english).iter().map(ToString::to_string).collect();
         assert!(problems.is_empty(), "{}:\n{}", path.display(), problems.join("\n"));
         let name = catalog.field("X-Native-Name").filter(|n| !n.is_empty());
         let name = name.unwrap_or_else(|| panic!("{}: no X-Native-Name in the header", path.display()));
