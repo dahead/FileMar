@@ -7,7 +7,7 @@
 //! of the folder's old files are reused; gone subfolders stay in the node list unreachable, until the next scan.
 
 use filemar_fs::listing::{Attrs, ItemMeta};
-use filemar_fs::usage::{FILES_PER_FOLDER, Node, NodeKind, UsageTree};
+use filemar_fs::usage::{FILES_PER_FOLDER, Node, NodeKind, NodeName, UsageId, UsageTree};
 use std::collections::HashMap;
 use std::ffi::OsStr;
 
@@ -15,19 +15,19 @@ use std::ffi::OsStr;
 /// not in the tree yet (name, attributes), `None` where it is not entered.
 pub(crate) fn patch_level<'a>(
     tree: &mut UsageTree,
-    folder: u32,
+    folder: UsageId,
     items: impl Iterator<Item = (&'a OsStr, ItemMeta)>,
     scan_new: &mut dyn FnMut(&OsStr, Attrs) -> Option<UsageTree>,
 ) {
-    let Some(old) = tree.nodes.get(folder as usize) else { return };
+    let Some(old) = tree.get(folder) else { return };
     let (old_size, old_files) = (old.size, old.files);
-    let old_children = std::mem::take(&mut tree.nodes[folder as usize].children);
-    let mut folders: HashMap<Box<OsStr>, u32> = HashMap::new();
+    let old_children = std::mem::take(&mut tree[folder].children);
+    let mut folders: HashMap<Box<OsStr>, UsageId> = HashMap::new();
     let mut free = Vec::new();
     for &c in &old_children {
-        match tree.nodes[c as usize].kind {
-            NodeKind::Folder => _ = folders.insert(super::os_name(tree, c).into(), c),
-            NodeKind::File | NodeKind::SmallerFiles => free.push(c),
+        match &tree[c].kind {
+            NodeKind::Root | NodeKind::Folder(_) => _ = folders.insert(super::os_name(tree, c).into(), c),
+            NodeKind::File(_) | NodeKind::SmallerFiles => free.push(c),
         }
     }
     let mut children = Vec::new();
@@ -47,40 +47,29 @@ pub(crate) fn patch_level<'a>(
     files.sort_unstable_by_key(|f| std::cmp::Reverse(f.1));
     let keep = files.len().min(FILES_PER_FOLDER);
     for &(name, size) in &files[..keep] {
-        let (name, raw) = node_name(name);
-        let n = Node { name, raw, kind: NodeKind::File, size, files: 1, parent: folder, children: Vec::new() };
+        let n = Node::leaf(NodeKind::File(NodeName::new(name)), size, 1, Some(folder));
         children.push(put(tree, &mut free, n));
     }
     if files.len() > keep {
         let rest = &files[keep..];
-        let n = Node {
-            name: String::new(),
-            raw: None,
-            kind: NodeKind::SmallerFiles,
-            size: rest.iter().map(|f| f.1).sum(),
-            files: rest.len() as u64,
-            parent: folder,
-            children: Vec::new(),
-        };
+        let size = rest.iter().map(|f| f.1).sum();
+        let n = Node::leaf(NodeKind::SmallerFiles, size, rest.len() as u64, Some(folder));
         children.push(put(tree, &mut free, n));
     }
-    let size = children.iter().map(|&c| tree.nodes[c as usize].size).sum::<u64>();
-    let count = children.iter().map(|&c| tree.nodes[c as usize].files).sum::<u64>();
-    let f = &mut tree.nodes[folder as usize];
+    let size = children.iter().map(|&c| tree[c].size).sum::<u64>();
+    let count = children.iter().map(|&c| tree[c].files).sum::<u64>();
+    let f = &mut tree[folder];
     (f.size, f.files, f.children) = (size, count, children);
     // The folder and every folder above it: the difference added, the children sorted again.
-    let mut at = folder;
-    loop {
-        let mut kids = std::mem::take(&mut tree.nodes[at as usize].children);
-        kids.sort_by(|&a, &b| tree.nodes[b as usize].size.cmp(&tree.nodes[a as usize].size));
-        let n = &mut tree.nodes[at as usize];
+    let mut at = Some(folder);
+    while let Some(id) = at {
+        let mut kids = std::mem::take(&mut tree[id].children);
+        kids.sort_by(|&a, &b| tree[b].size.cmp(&tree[a].size));
+        let n = &mut tree[id];
         n.children = kids;
-        if at != folder {
+        if id != folder {
             n.size = (n.size + size).saturating_sub(old_size);
             n.files = (n.files + count).saturating_sub(old_files);
-        }
-        if at == 0 {
-            break;
         }
         at = n.parent;
     }
@@ -88,18 +77,23 @@ pub(crate) fn patch_level<'a>(
 
 /// Hangs the scanned tree `sub` of the subfolder `name` into `folder`; returns the subfolder's node. Its nodes go
 /// after every other, so parents still come before their children.
-fn graft(tree: &mut UsageTree, free: &mut Vec<u32>, folder: u32, name: &OsStr, sub: UsageTree) -> Option<u32> {
+fn graft(
+    tree: &mut UsageTree,
+    free: &mut Vec<UsageId>,
+    folder: UsageId,
+    name: &OsStr,
+    sub: UsageTree,
+) -> Option<UsageId> {
     let mut nodes = sub.nodes.into_iter();
     let top = nodes.next()?;
-    let (name, raw) = node_name(name);
-    let head = Node { name, raw, parent: folder, children: Vec::new(), ..top };
+    let head = Node::leaf(NodeKind::Folder(NodeName::new(name)), top.size, top.files, Some(folder));
     let at = put(tree, free, head);
-    // Sub node `k` (from 1) lands at `base + k - 1`; sub node 0 is `at`.
+    // Sub node `k` (from 1) lands at `base + k - 1`; the sub root is `at`.
     let base = tree.nodes.len() as u32;
-    let map = |k: u32| if k == 0 { at } else { base + k - 1 };
-    tree.nodes[at as usize].children = top.children.iter().map(|&c| map(c)).collect();
+    let map = |k: UsageId| if k == UsageId::ROOT { at } else { UsageId::new(base + k.as_u32() - 1) };
+    tree[at].children = top.children.iter().map(|&c| map(c)).collect();
     for mut n in nodes {
-        n.parent = map(n.parent);
+        n.parent = n.parent.map(map);
         for c in &mut n.children {
             *c = map(*c);
         }
@@ -109,22 +103,15 @@ fn graft(tree: &mut UsageTree, free: &mut Vec<u32>, folder: u32, name: &OsStr, s
 }
 
 /// Puts `node` into a free slot (a node of the folder's old files), else at the end; returns its index.
-fn put(tree: &mut UsageTree, free: &mut Vec<u32>, node: Node) -> u32 {
+fn put(tree: &mut UsageTree, free: &mut Vec<UsageId>, node: Node) -> UsageId {
     match free.pop() {
         Some(slot) => {
-            tree.nodes[slot as usize] = node;
+            tree[slot] = node;
             slot
         }
         None => {
             tree.nodes.push(node);
-            (tree.nodes.len() - 1) as u32
+            UsageId::from_usize(tree.nodes.len() - 1)
         }
-    }
-}
-
-fn node_name(name: &OsStr) -> (String, Option<Box<OsStr>>) {
-    match name.to_str() {
-        Some(name) => (name.to_owned(), None),
-        None => (name.to_string_lossy().into_owned(), Some(name.into())),
     }
 }

@@ -2,7 +2,7 @@
 
 use crate::model;
 use filemar_core::folder_colors::{FolderColors, Rgb};
-use filemar_fs::usage::UsageTree;
+use filemar_fs::usage::{UsageId, UsageTree};
 
 #[derive(Default)]
 pub(super) struct NodeColors {
@@ -28,7 +28,7 @@ impl NodeColors {
     }
 
     /// The folder color of `node`.
-    pub(super) fn get(&self, node: u32) -> Option<Rgb> {
-        self.colors.get(node as usize).copied().flatten()
+    pub(super) fn get(&self, node: UsageId) -> Option<Rgb> {
+        self.colors.get(node.index()).copied().flatten()
     }
 }

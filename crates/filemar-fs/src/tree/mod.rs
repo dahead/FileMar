@@ -8,4 +8,4 @@ mod graft;
 mod scan;
 pub use class::FileClass;
 pub use graft::{remap, with_changes};
-pub use scan::{Limits, NONE, Node, NodeKind, Tree, scan};
+pub use scan::{Contents, Limits, Node, NodeFlag, NodeFlags, NodeId, NodeKind, NodeRange, Tree, scan};

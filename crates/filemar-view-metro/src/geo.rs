@@ -7,7 +7,6 @@ use super::plan::Plan;
 use super::travel::Travel;
 use crate::model::StationKind;
 use crate::theme as tm;
-use filemar_fs::tree::NONE;
 use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, V2, v2};
 
@@ -75,7 +74,7 @@ impl Geo<'_> {
     pub(super) fn station_at(&self, p: V2) -> Option<u32> {
         let stations = &self.plan.map().stations;
         // A station whose folder is gone stays drawn until the next paint builds the map again: no target.
-        (0..stations.len() as u32).filter(|&s| stations[s as usize].node != NONE).find(|&s| {
+        (0..stations.len() as u32).filter(|&s| stations[s as usize].node.is_some()).find(|&s| {
             let r = self.station_radius(s) + tm::HIT_SLACK;
             let d = self.station_screen(s) - p;
             d.x * d.x + d.y * d.y <= r * r
@@ -85,7 +84,7 @@ impl Geo<'_> {
     /// The station whose "+n" count is under screen point `p` (`counts`: the counts on screen with their stations).
     pub(super) fn count_at(&self, counts: &[(Rect, u32)], p: V2) -> Option<u32> {
         let slack = v2(-tm::COUNT_SLACK, -tm::COUNT_SLACK);
-        let here = |s: u32| self.plan.map().stations.get(s as usize).is_some_and(|st| st.node != NONE);
+        let here = |s: u32| self.plan.map().stations.get(s as usize).is_some_and(|st| st.node.is_some());
         counts.iter().find(|(r, s)| here(*s) && r.shrink2(slack).contains(p)).map(|&(_, s)| s)
     }
 

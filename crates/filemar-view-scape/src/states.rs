@@ -9,7 +9,7 @@ use super::NodeTags;
 use crate::model::Owner;
 use filemar_core::folder_colors::{FolderColors, Rgb};
 use filemar_fs::tags::TagSet;
-use filemar_fs::tree::{NONE, Tree};
+use filemar_fs::tree::{NodeId, Tree};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::App;
 use std::collections::{HashMap, HashSet};
@@ -18,7 +18,7 @@ use std::path::Path;
 #[derive(Default)]
 pub(super) struct States {
     /// Cut scan nodes, and the (cut version, scan version) they were found for.
-    cut: HashSet<u32>,
+    cut: HashSet<NodeId>,
     cut_key: Option<(u64, u64)>,
     /// The folder color of each scan node (empty without colors), the shown folder's own, and the (colors version,
     /// scan version) they follow.
@@ -29,7 +29,7 @@ pub(super) struct States {
     /// the (settings version, values version) those follow.
     tag_values: NodeTags,
     values_version: u64,
-    sets: HashMap<u32, TagSet>,
+    sets: HashMap<NodeId, TagSet>,
     sets_key: Option<(u64, u64)>,
 }
 
@@ -103,7 +103,7 @@ impl States {
         match owner {
             Owner::Root => self.root_color,
             Owner::Row(row) => vcx.folder_color(vcx.core.shown().view()[row as usize]),
-            Owner::Node(n) => self.colors.get(n as usize).copied().flatten(),
+            Owner::Node(n) => self.colors.get(n.index()).copied().flatten(),
             Owner::Behind(_) => None,
         }
     }
@@ -113,9 +113,13 @@ impl States {
 /// folders); a parent always comes before its children.
 fn node_colors(tree: &Tree, root: &Path, colors: &FolderColors, inherited: Option<Rgb>) -> Vec<Option<Rgb>> {
     let mut out: Vec<Option<Rgb>> = Vec::with_capacity(tree.nodes().len());
-    for (i, n) in tree.nodes().iter().enumerate() {
-        let parent = if n.parent == NONE { inherited } else { out[n.parent as usize] };
-        let own = if n.is_folder() { colors.get(&tree.path(root, i as u32)) } else { None };
+    for i in tree.ids() {
+        let n = &tree[i];
+        let parent = match n.parent {
+            None => inherited,
+            Some(p) => out[p.index()],
+        };
+        let own = if n.is_folder() { colors.get(&tree.path(root, i)) } else { None };
         out.push(own.or(parent));
     }
     out

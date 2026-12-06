@@ -11,5 +11,5 @@
 mod layout;
 mod metrics;
 
-pub(crate) use layout::{Map, NO_LINE, Side, StationKind, layout};
+pub(crate) use layout::{Map, NO_LINE, NO_STATION, Side, StationKind, TOP_NODE, layout};
 pub(crate) use metrics::Metrics;

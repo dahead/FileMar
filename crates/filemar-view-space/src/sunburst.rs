@@ -173,7 +173,7 @@ impl Space {
             let name = super::pick::node_name(&tree, h.node);
             if arc.r0 <= 0.0 && arc.whole() {
                 size.clear();
-                size_human(tree.nodes[h.node as usize].size, &mut size);
+                size_human(tree[h.node].size, &mut size);
                 center_label(pt, center, arc.r1, &name, &size, ink);
             } else {
                 arc_label(pt, center, shape, &name, ink);

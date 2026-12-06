@@ -3,7 +3,7 @@
 //! A folder's children share its base color from the folder color palette, deeper levels are lighter.
 
 use filemar_core::folder_colors::PaletteColor;
-use filemar_fs::usage::{self, NodeKind, UsageTree};
+use filemar_fs::usage::{self, NodeKind, UsageId, UsageTree};
 use filemar_i18n::tf;
 use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::format;
@@ -40,21 +40,20 @@ pub(super) struct Cell {
     /// Window coordinates.
     pub(crate) bounds: Bounds<Pixels>,
     pub(crate) fill: Rgba,
-    pub(crate) node: u32,
-    pub(crate) kind: NodeKind,
+    pub(crate) node: UsageId,
     pub(crate) label: LabelAt,
 }
 
 /// Lays out `current` of `tree` into `l.bounds`, replacing `l.cells`.
-pub(super) fn layout(tree: &UsageTree, current: u32, l: &mut MapLayout, p: &Palette) {
+pub(super) fn layout(tree: &UsageTree, current: UsageId, l: &mut MapLayout, p: &Palette) {
     l.cells.clear();
     let b = l.bounds;
-    let area = [
-        f32::from(b.origin.x) + 2.0,
-        f32::from(b.origin.y) + 2.0,
-        f32::from(b.size.width) - 4.0,
-        f32::from(b.size.height) - 4.0,
-    ];
+    let area = usage::Rect {
+        x: f32::from(b.origin.x) + 2.0,
+        y: f32::from(b.origin.y) + 2.0,
+        width: f32::from(b.size.width) - 4.0,
+        height: f32::from(b.size.height) - 4.0,
+    };
     let MapLayout { cells, scratch, .. } = l;
     node(tree, current, area, 0, None, p, cells, scratch);
 }
@@ -65,16 +64,16 @@ pub(super) fn layout(tree: &UsageTree, current: u32, l: &mut MapLayout, p: &Pale
 )]
 fn node(
     tree: &UsageTree,
-    index: u32,
-    area: [f32; 4],
+    index: UsageId,
+    area: usage::Rect,
     depth: u32,
     base: Option<Rgba>,
     p: &Palette,
     cells: &mut Vec<Cell>,
     scratch: &mut Vec<(Vec<u64>, Vec<usage::Rect>)>,
 ) {
-    let children = &tree.nodes[index as usize].children;
-    if children.is_empty() || area[2] < 2.0 || area[3] < 2.0 {
+    let children = &tree[index].children;
+    if children.is_empty() || area.width < 2.0 || area.height < 2.0 {
         return;
     }
     if scratch.len() <= depth as usize {
@@ -82,31 +81,36 @@ fn node(
     }
     let (mut sizes, mut rects) = std::mem::take(&mut scratch[depth as usize]);
     sizes.clear();
-    sizes.extend(children.iter().map(|&c| tree.nodes[c as usize].size));
+    sizes.extend(children.iter().map(|&c| tree[c].size));
     usage::squarify(&sizes, area, &mut rects);
     for (k, (&child, r)) in children.iter().zip(rects.iter()).enumerate() {
-        if r[2] < 1.0 || r[3] < 1.0 {
+        if r.width < 1.0 || r.height < 1.0 {
             continue;
         }
         let base = base.unwrap_or_else(|| PaletteColor::cycled(k).rgb().to_rgba());
-        let n = &tree.nodes[child as usize];
+        let n = &tree[child];
         let fill = match n.kind {
             NodeKind::SmallerFiles => mix(p.layer, p.text, 0.18),
-            NodeKind::File => mix(base, p.content, 0.35),
-            NodeKind::Folder => mix(base, p.content, 0.55 - 0.12 * depth as f32),
+            NodeKind::File(_) => mix(base, p.content, 0.35),
+            NodeKind::Root | NodeKind::Folder(_) => mix(base, p.content, 0.55 - 0.12 * depth as f32),
         };
-        let bounds = Bounds::new(point(px(r[0]), px(r[1])), size(px(r[2]), px(r[3])));
-        let nested = n.kind == NodeKind::Folder && depth + 1 < DEPTH && r[2] > 40.0 && r[3] > LABEL + 24.0;
+        let bounds = Bounds::new(point(px(r.x), px(r.y)), size(px(r.width), px(r.height)));
+        let nested = n.kind.is_folder() && depth + 1 < DEPTH && r.width > 40.0 && r.height > LABEL + 24.0;
         let label = if nested {
             LabelAt::Top
-        } else if r[2] > 48.0 && r[3] > LABEL + 2.0 {
+        } else if r.width > 48.0 && r.height > LABEL + 2.0 {
             LabelAt::Center
         } else {
             LabelAt::None
         };
-        cells.push(Cell { bounds, fill, node: child, kind: n.kind, label });
+        cells.push(Cell { bounds, fill, node: child, label });
         if nested {
-            let inner = [r[0] + 2.0, r[1] + LABEL + 1.0, r[2] - 4.0, r[3] - LABEL - 3.0];
+            let inner = usage::Rect {
+                x: r.x + 2.0,
+                y: r.y + LABEL + 1.0,
+                width: r.width - 4.0,
+                height: r.height - LABEL - 3.0,
+            };
             node(tree, child, inner, depth + 1, Some(base), p, cells, scratch);
         }
     }
@@ -114,12 +118,16 @@ fn node(
 }
 
 /// The deepest cell under `pointer` and the folder a click there zooms into (the deepest folder on the way).
-pub(super) fn hit(l: &MapLayout, pointer: Option<Point<Pixels>>) -> Option<(u32, Option<u32>)> {
+pub(super) fn hit(
+    l: &MapLayout,
+    tree: &UsageTree,
+    pointer: Option<Point<Pixels>>,
+) -> Option<(UsageId, Option<UsageId>)> {
     let pointer = pointer?;
-    let mut found: Option<(u32, Option<u32>)> = None;
+    let mut found: Option<(UsageId, Option<UsageId>)> = None;
     // Cells are stored parent before children: the last match is the deepest.
     for cell in l.cells.iter().filter(|c| c.bounds.contains(&pointer)) {
-        let zoom = (cell.kind == NodeKind::Folder).then_some(cell.node).or(found.and_then(|(_, z)| z));
+        let zoom = tree[cell.node].kind.is_folder().then_some(cell.node).or(found.and_then(|(_, z)| z));
         found = Some((cell.node, zoom));
     }
     found
@@ -145,7 +153,7 @@ pub(super) fn paint(
     let (mut text, mut size_text) = (String::new(), String::new());
     for cell in &l.cells {
         let hovered = pointer.is_some_and(|pt| cell.bounds.contains(&pt));
-        let fill_color = if hovered && cell.kind != NodeKind::Folder {
+        let fill_color = if hovered && !tree[cell.node].kind.is_folder() {
             mix(cell.fill, gpui::white().into(), 0.15)
         } else {
             cell.fill
@@ -157,10 +165,11 @@ pub(super) fn paint(
         }
         let max_width = f32::from(cell.bounds.size.width) - 8.0;
         text.clear();
-        let n = &tree.nodes[cell.node as usize];
-        match n.kind {
+        let n = &tree[cell.node];
+        match &n.kind {
             NodeKind::SmallerFiles => text.push_str(&tf!("disk.smaller_files", n.files)),
-            _ => text.push_str(&n.name),
+            NodeKind::Folder(name) | NodeKind::File(name) => text.push_str(name.as_str()),
+            NodeKind::Root => text.push_str(&tree.root.to_string_lossy()),
         }
         text.push_str("  ");
         // `size_human` clears its buffer: it writes into its own.

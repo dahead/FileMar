@@ -5,7 +5,7 @@
 use super::Timeline;
 use crate::theme as tm;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::tree::{Limits, NodeKind, Tree, scan};
+use filemar_fs::tree::{Limits, Tree, scan};
 use filemar_view::scan_job::{Feed, ScanJob};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use std::ffi::OsString;
@@ -104,6 +104,6 @@ impl Timeline {
     pub(super) fn folder_count(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<u32> {
         let node = *self.weights.folder_nodes.get(vcx.core.listing().os_name(item))?;
         let n = &self.weights.folders.as_deref()?.nodes()[node as usize];
-        (n.kind == NodeKind::Folder { read: true }).then_some(n.entries)
+        n.contents().map(|c| c.entries)
     }
 }

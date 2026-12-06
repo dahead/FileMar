@@ -10,7 +10,7 @@ use crate::model::{EntryKind, Owner, RootEntries, RootEntry};
 use crate::theme as sm;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::time::Timestamp;
-use filemar_fs::tree::Node;
+use filemar_fs::tree::{NodeFlags, NodeId};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_view::core::ListCore;
 use filemar_view::layout::Layout;
@@ -39,8 +39,7 @@ impl RootEntries for Shown<'_, '_> {
             false => EntryKind::File(it.size),
             true => EntryKind::Folder(self.list.folder_size_known(i).then_some(it.size)),
         };
-        let hidden = if it.is_hidden() { Node::HIDDEN } else { 0 };
-        let flags = hidden | if it.is_link() { Node::LINK } else { 0 };
+        let flags = NodeFlags::of_item(it.is_hidden(), it.is_link());
         let name = self.list.core.listing().name(i);
         RootEntry { name, kind, modified: it.modified, flags }
     }
@@ -53,8 +52,8 @@ impl Stage {
     }
 
     /// The block of scan node `node`.
-    pub(super) fn block_of_node(&self, node: u32) -> Option<u32> {
-        self.node_blocks.get(node as usize).copied().filter(|&b| b != NO_BLOCK)
+    pub(super) fn block_of_node(&self, node: NodeId) -> Option<u32> {
+        self.node_blocks.get(node.index()).copied().filter(|&b| b != NO_BLOCK)
     }
 
     /// The block of the shown item `item`, while the scene is the one of the list as it is now (`key`).
@@ -129,7 +128,7 @@ impl Stage {
                     }
                 }
                 Owner::Node(n) => {
-                    let n = n as usize;
+                    let n = n.index();
                     if self.node_blocks.len() <= n {
                         self.node_blocks.resize(n + 1, NO_BLOCK);
                     }

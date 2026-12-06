@@ -12,7 +12,7 @@ use super::states::{self, Search, States};
 use super::{Metro, Slot, node_of};
 use crate::model::layout;
 use crate::theme::{self as tm, MetroColors};
-use filemar_fs::tree::Node;
+use filemar_fs::tree::{NodeFlag, NodeId};
 use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
@@ -33,7 +33,7 @@ pub(crate) struct MapFrame {
     /// The map glides into a new layout: more frames follow.
     pub(crate) moving: bool,
     /// The station whose tooltip shows, and the list's tooltip (a shortened name on the board), before this frame.
-    pub(crate) old_tip: Option<u32>,
+    pub(crate) old_tip: Option<NodeId>,
     pub(crate) old_list_tip: Option<ItemRef>,
 }
 
@@ -45,7 +45,7 @@ pub(super) struct Scene<'a> {
     pub(super) states: &'a States,
     pub(super) search: &'a Search,
     pub(super) stations: &'a StationItems,
-    pub(super) hover: &'a Hover<u32>,
+    pub(super) hover: &'a Hover<u32, NodeId>,
     pub(super) drops: &'a DropState<u32, Press>,
     /// The station with the keyboard focus, while the keyboard is on the map.
     pub(super) focus: Option<u32>,
@@ -111,10 +111,10 @@ impl Metro {
             let geo = self.geo();
             let free = over && self.drops.press().is_none() && !self.board.busy();
             let hovered = if free && area.contains(pointer) { geo.station_at(pointer) } else { None };
-            let tip = hovered.filter(|_| !moving).map(|s| {
+            let tip = hovered.filter(|_| !moving).and_then(|s| {
                 let r = geo.station_radius(s);
                 let shape = Rect::from_center_size(geo.station_screen(s), v2(2.0 * r, 2.0 * r));
-                (shape, self.plan.map().stations[s as usize].node)
+                Some((shape, self.plan.map().stations[s as usize].node?))
             });
             self.hover.set(hovered, tip);
             let mut counts = self.counts.take_hits();
@@ -164,8 +164,7 @@ impl Metro {
             let labels = self.plan.labels_mut();
             labels.clear();
             labels.extend(
-                (0..tree.nodes().len() as u32)
-                    .map(|n| tree.name(n).chars().map(|c| pt.glyph_width(c, Size::Map)).sum::<f32>().min(max)),
+                tree.ids().map(|n| tree.name(n).chars().map(|c| pt.glyph_width(c, Size::Map)).sum::<f32>().min(max)),
             );
         }
         let m = tm::metrics(orientation, pt.line_height(Size::Map));
@@ -212,12 +211,12 @@ impl Scene<'_> {
     }
 
     /// Whether node `node` carries the scan's flag `flag`.
-    pub(super) fn flag(&self, node: u32, flag: u8) -> bool {
+    pub(super) fn flag(&self, node: NodeId, flag: NodeFlag) -> bool {
         states::flag(self.slot.get(), node, flag)
     }
 
     /// The opacity of station `s`'s node and of the line to it: a hidden folder and one the search leaves out fade.
-    pub(super) fn alpha(&self, node: u32) -> f32 {
+    pub(super) fn alpha(&self, node: NodeId) -> f32 {
         let hidden = if states::hidden(self.slot.get(), node) { m::HIDDEN_OPACITY } else { 1.0 };
         hidden * if self.search.faded(node) { tm::SEARCH_FADE } else { 1.0 }
     }
@@ -230,13 +229,13 @@ impl Scene<'_> {
         let view = geo.area.shrink2(v2(-CULL, -CULL));
         for (s, st) in geo.plan.map().stations.iter().enumerate().skip(1) {
             let (a, b) = (geo.station_screen(st.parent), geo.station_screen(s as u32));
-            if !view.intersects(Rect::from_two_pos(a, b)) {
+            let Some(node) = st.node.filter(|_| view.intersects(Rect::from_two_pos(a, b))) else {
                 continue;
-            }
-            let foreign = self.flag(st.node, Node::FOREIGN);
-            let color = if foreign { c.foreign } else { c.line_in(st.line, self.states.color(st.node)) };
-            let color = faded(color, self.alpha(st.node));
-            if foreign || self.flag(st.node, Node::LINK) {
+            };
+            let foreign = self.flag(node, NodeFlag::Foreign);
+            let color = if foreign { c.foreign } else { c.line_in(st.line, self.states.color(node)) };
+            let color = faded(color, self.alpha(node));
+            if foreign || self.flag(node, NodeFlag::Link) {
                 dashed(pt, a, b, width, color, z);
             } else {
                 pt.polyline(&[a, b], width, color);

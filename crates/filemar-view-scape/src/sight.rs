@@ -55,11 +55,10 @@ impl Sight<'_> {
                 as u32;
         let mut depth = 1;
         let Some(tree) = self.survey.tree.as_deref() else { return Some((found, depth)) };
-        let mut node = (0..tree.tops()).find(|&n| tree.os_name(n) == first.as_os_str());
+        let mut node = tree.tops().find(|&n| tree.os_name(n) == first.as_os_str());
         for name in rest {
-            let child = node.and_then(|n| {
-                tree.children(n).find(|&c| tree.nodes()[c as usize].is_folder() && tree.os_name(c) == name.as_os_str())
-            });
+            let child = node
+                .and_then(|n| tree.children(n).find(|&c| tree[c].is_folder() && tree.os_name(c) == name.as_os_str()));
             match child.and_then(|c| self.stage.block_of_node(c)) {
                 Some(b) => (found, node, depth) = (b, child, depth + 1),
                 None => break,

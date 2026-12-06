@@ -9,6 +9,7 @@ use crate::model;
 use crate::model::Projector;
 use crate::model::{Owner, Scene};
 use crate::theme::{self as sm, ScapeColors};
+use filemar_fs::tree::NodeId;
 use filemar_ui_base::geom::{V2, v2};
 use filemar_ui_base::text::Painter;
 use filemar_view::core::NamedRef;
@@ -23,7 +24,7 @@ enum RoadStart {
     Item(NamedRef),
     /// A scan node of this scan version.
     Node {
-        node: u32,
+        node: NodeId,
         tree: u64,
     },
     /// The parent folder in the hinterland.

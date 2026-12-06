@@ -12,7 +12,7 @@ use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::time::Timestamp;
-use filemar_fs::tree::{Limits, Node, NodeKind, Tree, scan};
+use filemar_fs::tree::{Limits, NodeFlag, Tree, scan};
 use filemar_view::core::IndexStamp;
 use filemar_view::core::ListCore;
 use filemar_view::scan_job::{Feed, ScanJob};
@@ -195,12 +195,12 @@ impl FolderWatch {
 
     /// Whether folder `item` denied reading it.
     fn denied(&self, vcx: &ViewRead<'_>, item: ItemIx) -> bool {
-        self.node(vcx, item).is_some_and(|n| n.flags & Node::DENIED != 0)
+        self.node(vcx, item).is_some_and(|n| n.flags.has(NodeFlag::Denied))
     }
 
     /// The entry count of folder `item`, once read.
     pub(crate) fn count(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<u32> {
-        self.node(vcx, item).filter(|n| n.kind == NodeKind::Folder { read: true }).map(|n| n.entries)
+        self.node(vcx, item).and_then(|n| n.contents()).map(|c| c.entries)
     }
 
     /// The newest change in folder `item`: of everything the worker read in it, else of the folder itself.

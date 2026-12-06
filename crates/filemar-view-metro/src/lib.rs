@@ -33,7 +33,7 @@ mod travel;
 use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
 use filemar_fs::listing::Hidden;
-use filemar_fs::tree::{NONE, Tree};
+use filemar_fs::tree::{Contents, NodeId, Tree};
 use filemar_ui_base::geom::Rect;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::Feed;
@@ -90,9 +90,9 @@ pub(crate) struct Metro {
     travel: travel::Travel,
     stations: pick::StationItems,
     /// The keyboard focus's folder (a tree node).
-    picks: Picks<u32>,
-    /// The station under the pointer, and the one whose tooltip shows with its circle on screen.
-    hover: Hover<u32>,
+    picks: Picks<NodeId>,
+    /// The station under the pointer, and the node of the one whose tooltip shows with its circle on screen.
+    hover: Hover<u32, NodeId>,
     /// The map's area and the "+n" counts on screen (the last frame's), with their stations.
     counts: HitMap<(Rect, u32)>,
     /// The station a drag is over (a drop goes into its folder), and the left button held on the map.
@@ -139,14 +139,9 @@ impl Metro {
 }
 
 /// The path of tree node `node` below the anchor of `slot`.
-fn node_path(slot: &Slot, node: u32) -> Option<PathBuf> {
+fn node_path(slot: &Slot, node: NodeId) -> Option<PathBuf> {
     let (anchor, tree) = (slot.root()?, slot.get()?);
-    let mut chain = Vec::new();
-    let mut n = node;
-    while n != 0 && n != NONE {
-        chain.push(n);
-        n = tree.nodes()[n as usize].parent;
-    }
+    let chain: Vec<NodeId> = tree.ancestry(node).take_while(|&n| n != model::TOP_NODE).collect();
     let mut path = anchor.to_path_buf();
     for &n in chain.iter().rev() {
         path.push(tree.os_name(n));
@@ -155,12 +150,11 @@ fn node_path(slot: &Slot, node: u32) -> Option<PathBuf> {
 }
 
 /// The tree node of `path` (the anchor or a folder below it), if read.
-fn node_of(tree: &Tree, anchor: &Path, path: &Path) -> Option<u32> {
-    let mut node = 0;
+fn node_of(tree: &Tree, anchor: &Path, path: &Path) -> Option<NodeId> {
+    let mut node = model::TOP_NODE;
     for part in path.strip_prefix(anchor).ok()?.iter() {
-        let n = &tree.nodes()[node as usize];
-        let dirs = n.first + n.files..n.first + n.files + n.dirs;
-        node = dirs.into_iter().find(|&c| tree.os_name(c) == part)?;
+        let mut dirs = tree[node].contents().map(Contents::folders).unwrap_or_default();
+        node = dirs.find(|&c| tree.os_name(c) == part)?;
     }
     Some(node)
 }

@@ -10,7 +10,7 @@ use super::Space;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::{Attr, Attrs};
 use filemar_fs::path::Place;
-use filemar_fs::usage::{self, ScanProgress, UsageTree};
+use filemar_fs::usage::{self, ScanProgress, UsageId, UsageTree};
 use filemar_view::core::IndexStamp;
 use filemar_view::scan_job::{Feed, Source};
 use filemar_view::view_cx::ViewMut;
@@ -132,7 +132,7 @@ impl Space {
         self.picks.set_cursor(None);
         self.hover.clear();
         self.framing.reset();
-        self.side.show(0);
+        self.side.show(UsageId::ROOT);
         self.map.clear_hits();
     }
 
@@ -143,8 +143,7 @@ impl Space {
     fn swap_tree(&mut self, vcx: &mut ViewMut<'_>, tree: Arc<UsageTree>, flat: Option<(IndexStamp, Vec<ItemIx>)>) {
         let old = self.slot.model().cloned();
         self.slot.drop_model();
-        let path =
-            |n: u32| old.as_deref().filter(|t| n != super::NONE && (n as usize) < t.nodes.len()).map(|t| t.path(n));
+        let path = |n: UsageId| old.as_deref().filter(|t| n != super::NONE && t.get(n).is_some()).map(|t| t.path(n));
         let picked: Vec<_> = self.nodes.picked().iter().filter_map(|&n| path(n)).collect();
         let cursor = self.picks.cursor().and_then(path);
         let listed = path(self.side.listed());
@@ -152,8 +151,8 @@ impl Space {
         self.nodes.set_picked(picked.iter().filter_map(|p| find(p)).collect());
         self.picks.set_cursor(cursor.as_deref().and_then(find));
         self.spans = crate::model::Spans::new(&tree);
-        let focus = crate::model::node_of(&tree, vcx.core.folder()).unwrap_or(0);
-        let below = |n: &u32| crate::model::is_below(&tree, *n, focus);
+        let focus = crate::model::node_of(&tree, vcx.core.folder()).unwrap_or(UsageId::ROOT);
+        let below = |n: &UsageId| crate::model::is_below(&tree, *n, focus);
         self.side.set_listed(listed.as_deref().and_then(find).filter(below).unwrap_or(focus));
         self.framing.jump(focus, &self.spans);
         self.hover.clear();

@@ -12,6 +12,7 @@ use crate::theme::{self as tm, MetroColors};
 use filemar_core::settings::Column;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::row_of;
+use filemar_fs::tree::NodeId;
 use filemar_i18n::t;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
@@ -110,7 +111,7 @@ impl Board {
     pub(super) fn paint(
         &mut self,
         vcx: &mut ViewMut<'_>,
-        (frame, tip): (MapFrame, Option<u32>),
+        (frame, tip): (MapFrame, Option<NodeId>),
         hitbox: &Hitbox,
         window: &mut Window,
         cx: &mut App,
@@ -270,7 +271,7 @@ impl Board {
         vcx: &mut ViewMut<'_>,
         e: &MouseMoveEvent,
         over: bool,
-        hover: &mut Hover<u32>,
+        hover: &mut Hover<u32, NodeId>,
         cx: &mut App,
     ) -> BoardMove {
         let p = V2::from_point(e.position);

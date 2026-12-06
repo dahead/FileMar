@@ -94,7 +94,9 @@ impl ViewCommands for Metro {
             }
             SharedCmd::Unprune => {
                 for s in self.stations.unfold_targets(&self.plan, vcx.core) {
-                    self.plan.unfold(self.plan.map().stations[s as usize].node);
+                    if let Some(node) = self.plan.map().stations[s as usize].node {
+                        self.plan.unfold(node);
+                    }
                 }
             }
             SharedCmd::Match(step) => {
@@ -190,7 +192,7 @@ impl ViewQueries for Metro {
         let (rect, node) = self.hover.tip()?;
         Some(ViewTip {
             rect,
-            id: ("metro_tip", node as usize),
+            id: ("metro_tip", node.index()),
             text: SharedString::from(super::pick::tip_text(&self.slot, node)),
         })
     }

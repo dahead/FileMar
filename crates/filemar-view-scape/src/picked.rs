@@ -11,13 +11,13 @@ use filemar_fs::listing::ItemKind;
 use filemar_fs::path::Item;
 use filemar_fs::path::ItemPath;
 use filemar_fs::path::Place;
-use filemar_fs::tree::Tree;
+use filemar_fs::tree::{NodeId, Tree};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 
 /// The picked scanned items (scan nodes), in the order they were picked.
 #[derive(Default)]
 pub(super) struct Picked {
-    nodes: Vec<u32>,
+    nodes: Vec<NodeId>,
 }
 
 impl Picked {
@@ -25,12 +25,12 @@ impl Picked {
         self.nodes.is_empty()
     }
 
-    pub(super) fn contains(&self, node: &u32) -> bool {
+    pub(super) fn contains(&self, node: &NodeId) -> bool {
         self.nodes.contains(node)
     }
 
     /// The last picked node.
-    pub(super) fn last(&self) -> Option<u32> {
+    pub(super) fn last(&self) -> Option<NodeId> {
         self.nodes.last().copied()
     }
 
@@ -41,12 +41,12 @@ impl Picked {
     /// The picked items of `tree` (below the shown folder).
     pub(super) fn items(&self, vcx: &ViewRead<'_>, tree: Option<&Tree>) -> Vec<Item> {
         let Some(tree) = tree else { return Vec::new() };
-        let kind = |n: u32| if tree.nodes()[n as usize].is_folder() { ItemKind::Folder } else { ItemKind::File };
+        let kind = |n: NodeId| if tree[n].is_folder() { ItemKind::Folder } else { ItemKind::File };
         self.nodes.iter().map(|&n| Item::new(tree.path(vcx.core.folder(), n), kind(n))).collect()
     }
 
     /// Picks the scanned item `node` alone, or (`toggle`) adds or removes it; the list's selection goes.
-    pub(super) fn pick_node(&mut self, vcx: &mut ViewMut<'_>, node: u32, toggle: bool) {
+    pub(super) fn pick_node(&mut self, vcx: &mut ViewMut<'_>, node: NodeId, toggle: bool) {
         vcx.core.sel_mut().clear();
         let picked = &mut self.nodes;
         match (toggle, picked.iter().position(|&n| n == node)) {

@@ -9,7 +9,7 @@ use super::{Hit, NONE};
 use crate::model::{self, is_below};
 use crate::theme::{self as ts, SpaceColors};
 use filemar_fs::tree::FileClass;
-use filemar_fs::usage::{NodeKind, UsageTree};
+use filemar_fs::usage::{self, NodeKind, UsageId, UsageTree};
 use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::format::size_human;
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -21,7 +21,7 @@ use filemar_view::view_cx::ViewMut;
 #[derive(Clone, Copy)]
 struct Zoom {
     way: ZoomWay,
-    old: u32,
+    old: UsageId,
     start: f64,
 }
 
@@ -37,7 +37,7 @@ enum ZoomWay {
 
 impl Zoom {
     /// The zoom from `old` to `new`, if one is below the other and there is something to glide from.
-    fn begin(tree: &UsageTree, hits: &[Hit], old: u32, new: u32, now: f64, duration: f32) -> Option<Zoom> {
+    fn begin(tree: &UsageTree, hits: &[Hit], old: UsageId, new: UsageId, now: f64, duration: f32) -> Option<Zoom> {
         if duration <= 0.0 || old == new || hits.is_empty() {
             return None;
         }
@@ -53,10 +53,10 @@ impl Zoom {
             if let Some(h) = hits.iter().find(|h| h.node == n) {
                 break h.rect;
             }
-            if n == old || n == 0 {
-                return None;
+            match tree[n].parent {
+                Some(parent) if n != old => n = parent,
+                _ => return None,
             }
-            n = tree.nodes[n as usize].parent;
         };
         Some(Zoom { way: ZoomWay::In { from }, old, start: now })
     }
@@ -75,13 +75,21 @@ fn lerp_rect(a: Rect, b: Rect, t: f32) -> Rect {
 #[derive(Default)]
 pub(super) struct Tiles {
     cells: Vec<crate::model::TreemapCell>,
-    key: Option<(u64, u32, u32, u32)>,
+    key: Option<(u64, UsageId, u32, u32)>,
     zoom: Option<Zoom>,
 }
 
 impl Tiles {
     /// The focus moves from `old` to `new`: the zoom between them begins, if there is one.
-    pub(super) fn begin_zoom(&mut self, tree: &UsageTree, hits: &[Hit], old: u32, new: u32, now: f64, duration: f32) {
+    pub(super) fn begin_zoom(
+        &mut self,
+        tree: &UsageTree,
+        hits: &[Hit],
+        old: UsageId,
+        new: UsageId,
+        now: f64,
+        duration: f32,
+    ) {
         self.zoom = Zoom::begin(tree, hits, old, new, now, duration);
     }
 }
@@ -105,7 +113,7 @@ impl Space {
             model::treemap_layout(
                 &tree,
                 self.framing.focus(),
-                [0.0, 0.0, area.width(), area.height()],
+                usage::Rect { x: 0.0, y: 0.0, width: area.width(), height: area.height() },
                 frame,
                 &mut self.tiles.cells,
             );
@@ -135,12 +143,12 @@ impl Space {
                         if let Some(c) = self.tiles.cells.iter().find(|c| c.node == n) {
                             break Some(c.rect);
                         }
-                        if n == self.framing.focus() || n == 0 {
-                            break None;
+                        match tree[n].parent {
+                            Some(parent) if n != self.framing.focus() => n = parent,
+                            _ => break None,
                         }
-                        n = tree.nodes[n as usize].parent;
                     };
-                    if let Some([x, y, w, h]) = cell {
+                    if let Some(usage::Rect { x, y, width: w, height: h }) = cell {
                         let d = Rect::from_min_size(area.min + v2(x, y), v2(w, h));
                         let c = lerp_rect(d, area, e);
                         scale = ratio(area.size(), c.size());
@@ -150,10 +158,10 @@ impl Space {
             }
         }
         for c in &self.tiles.cells {
-            let [x, y, w, h] = c.rect;
+            let usage::Rect { x, y, width: w, height: h } = c.rect;
             let rect = Rect::from_min_size(origin + v2(x * scale.x, y * scale.y), v2(w * scale.x, h * scale.y));
             if rect.intersects(area) && rect.width() >= 0.5 && rect.height() >= 0.5 {
-                let parent = tree.nodes[c.node as usize].parent;
+                let parent = tree[c.node].parent.unwrap_or(NONE);
                 self.map.push(Hit { rect, node: c.node, parent, level: c.depth, opened: c.opened, tail: 0, arc: None });
             }
         }
@@ -172,10 +180,10 @@ impl Space {
             if h.node == NONE {
                 continue;
             }
-            let n = &tree.nodes[h.node as usize];
-            let mut fill = match n.kind {
-                NodeKind::File => colors.file(crate::model::class(&tree, h.node).unwrap_or(FileClass::Other)),
-                NodeKind::Folder => colors.folder(h.level, self.color(h.node)),
+            let n = &tree[h.node];
+            let mut fill = match &n.kind {
+                NodeKind::File(_) => colors.file(crate::model::class(&tree, h.node).unwrap_or(FileClass::Other)),
+                NodeKind::Root | NodeKind::Folder(_) => colors.folder(h.level, self.color(h.node)),
                 NodeKind::SmallerFiles => colors.smaller,
             };
             let selected = self.selected(&vcx.read(), h.node);
@@ -183,7 +191,7 @@ impl Space {
                 fill = mix(fill, colors.selected, 0.6);
             }
             let head = Rect::from_min_size(h.rect.min, v2(h.rect.width(), strip.min(h.rect.height())));
-            if n.kind == NodeKind::Folder {
+            if n.kind.is_folder() {
                 pt.rect(h.rect, 0.0, fill);
                 if h.opened {
                     pt.rect(head, 0.0, mix(fill, black, 0.12));

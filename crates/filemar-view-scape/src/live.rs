@@ -17,7 +17,7 @@ use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::LocalPath;
 use filemar_fs::time::Timestamp;
-use filemar_fs::tree::Tree;
+use filemar_fs::tree::{NodeId, Tree};
 use filemar_ui_base::geom::Rect;
 use filemar_view::core::ItemRef;
 use filemar_view::view_cx::ViewRead;
@@ -34,7 +34,7 @@ pub(super) const LIVE_BASE: u32 = u32::MAX - 4 * sm::LIVE_MAX as u32;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Grown {
     Item(ItemRef),
-    Node(u32, u64),
+    Node(NodeId, u64),
 }
 
 /// A block on its way: sinking into its platform, or gliding along `path` into a folder.
@@ -50,7 +50,7 @@ pub(super) struct Moving {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum DropHint {
     Item(ItemRef),
-    Node(u32, u64),
+    Node(NodeId, u64),
     Behind(u32),
 }
 
@@ -69,13 +69,11 @@ pub(super) struct Live {
 }
 
 /// The node of `tree` that the folder names `down` lead to below the shown folder.
-pub(super) fn find_node(tree: &Tree, down: &[OsString]) -> Option<u32> {
+pub(super) fn find_node(tree: &Tree, down: &[OsString]) -> Option<NodeId> {
     let (first, rest) = down.split_first()?;
-    let mut node = (0..tree.tops()).find(|&n| tree.os_name(n) == first.as_os_str())?;
+    let mut node = tree.tops().find(|&n| tree.os_name(n) == first.as_os_str())?;
     for name in rest {
-        node = tree
-            .children(node)
-            .find(|&c| tree.nodes()[c as usize].is_folder() && tree.os_name(c) == name.as_os_str())?;
+        node = tree.children(node).find(|&c| tree[c].is_folder() && tree.os_name(c) == name.as_os_str())?;
     }
     Some(node)
 }

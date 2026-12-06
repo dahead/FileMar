@@ -16,7 +16,7 @@ use super::scene::{
 };
 use filemar_fs::time::Timestamp;
 use filemar_fs::tree::Tree;
-use filemar_fs::tree::{Limits, Node, NodeKind};
+use filemar_fs::tree::{Limits, NodeFlag};
 use std::collections::HashSet;
 
 /// The scan of the FSN view: the whole tree below the shown folder, nearest levels first, up to a node budget (the
@@ -134,7 +134,8 @@ fn place<E: RootEntries + ?Sized>(scene: &mut Scene, ctx: &Ctx<E>, dir: Dir, m: 
             let child_cx = x + cm.sub_w / 2.0;
             let front = vec3(child_cx, LINK_Y, row_near);
             // The wire to a link or to another file system is dashed.
-            lines.push(([fan, front], ctx.flags(*child) & (Node::LINK | Node::FOREIGN) != 0));
+            let flags = ctx.flags(*child);
+            lines.push(([fan, front], flags.has(NodeFlag::Link) || flags.has(NodeFlag::Foreign)));
             let mut way = vec![origin];
             if k > 0 {
                 way.extend([vec3(spine, LINK_Y, back), fan]);
@@ -222,6 +223,5 @@ fn own_size<E: RootEntries + ?Sized>(ctx: &Ctx<E>, dir: Dir) -> Option<u64> {
         let e = ctx.entries();
         return Some((0..e.count()).filter(|&r| !e.is_folder(r)).filter_map(|r| e.entry(r).kind.bytes()).sum());
     }
-    let node = &ctx.tree()?.nodes()[dir.node? as usize];
-    (node.kind == NodeKind::Folder { read: true }).then_some(node.own)
+    ctx.tree()?[dir.node?].contents().map(|c| c.own)
 }

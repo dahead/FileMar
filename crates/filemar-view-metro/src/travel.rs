@@ -6,8 +6,8 @@
 //! Nothing moves while idle.
 
 use super::geo::Geo;
-use crate::model::Map;
-use filemar_fs::tree::{NONE, Tree};
+use crate::model::{Map, NO_STATION};
+use filemar_fs::tree::{NodeId, Tree};
 use filemar_ui_base::geom::V2;
 
 /// A point of the way "YOU" travels: a station of the new map, or the place (layout coordinates) of a folder the
@@ -45,7 +45,7 @@ impl Glide {
         old: &Map,
         new: &Map,
         tree: &Tree,
-        here: (Option<u32>, Option<u32>),
+        here: (Option<NodeId>, Option<NodeId>),
         start: f64,
         duration: f32,
     ) -> Option<Glide> {
@@ -54,31 +54,39 @@ impl Glide {
         }
         let n = tree.nodes().len();
         let mut was: Vec<Option<(f32, f32)>> = vec![None; n];
-        for st in old.stations.iter().filter(|st| (st.node as usize) < n) {
-            was[st.node as usize] = Some((st.d, st.b));
+        let known = |node: Option<NodeId>| node.filter(|id| id.index() < n);
+        for st in &old.stations {
+            if let Some(node) = known(st.node) {
+                was[node.index()] = Some((st.d, st.b));
+            }
         }
-        let parent = |node: u32| tree.nodes()[node as usize].parent;
-        let place = |mut node: u32| {
-            while node != NONE && (node as usize) < n {
-                if let Some(p) = was[node as usize] {
+        let place = |mut node: Option<NodeId>| {
+            while let Some(id) = node.filter(|id| id.index() < n) {
+                if let Some(p) = was[id.index()] {
                     return Some(p);
                 }
-                node = parent(node);
+                node = tree[id].parent;
             }
             None
         };
         let from = new.stations.iter().map(|st| place(st.node).unwrap_or((st.d, st.b))).collect();
-        let grows = new.stations.iter().map(|st| was.get(st.node as usize).is_none_or(Option::is_none)).collect();
+        let grows = new
+            .stations
+            .iter()
+            .map(|st| st.node.and_then(|id| was.get(id.index())).is_none_or(Option::is_none))
+            .collect();
         // The station of each node on the new map.
-        let mut now = vec![NONE; n];
-        for (s, st) in new.stations.iter().enumerate().filter(|(_, st)| (st.node as usize) < n) {
-            now[st.node as usize] = s as u32;
+        let mut now: Vec<Option<u32>> = vec![None; n];
+        for (s, st) in new.stations.iter().enumerate() {
+            if let Some(node) = known(st.node) {
+                now[node.index()] = Some(s as u32);
+            }
         }
-        let on_new = |node: u32| now.get(node as usize).copied().filter(|&s| s != NONE);
+        let on_new = |node: Option<NodeId>| node.and_then(|id| now.get(id.index()).copied().flatten());
         let ghosts = old
             .stations
             .iter()
-            .filter(|st| st.parent != NONE && on_new(st.node).is_none())
+            .filter(|st| st.parent != NO_STATION && on_new(st.node).is_none())
             .map(|st| {
                 let p = old.stations[st.parent as usize];
                 let from = on_new(p.node).map_or(Waypoint::Gone(p.d, p.b), Waypoint::Station);
@@ -88,24 +96,17 @@ impl Glide {
         let mut way = Vec::new();
         if let (Some(a), Some(b)) = here
             && a != b
-            && (a as usize) < n
-            && (b as usize) < n
+            && a.index() < n
+            && b.index() < n
         {
-            let chain = |mut node: u32| {
-                let mut nodes = Vec::new();
-                while node != NONE {
-                    nodes.push(node);
-                    node = parent(node);
-                }
-                nodes
-            };
+            let chain = |node: NodeId| tree.ancestry(node).collect::<Vec<_>>();
             let (up, down) = (chain(a), chain(b));
             // Up to the first folder both lie below, then down to the new station.
             if let Some((i, k)) =
                 up.iter().enumerate().find_map(|(i, x)| down.iter().position(|y| y == x).map(|k| (i, k)))
             {
                 for &node in up[..=i].iter().chain(down[..k].iter().rev()) {
-                    match (on_new(node), was[node as usize]) {
+                    match (on_new(Some(node)), was[node.index()]) {
                         (Some(s), _) => way.push(Waypoint::Station(s)),
                         (None, Some((d, b))) => way.push(Waypoint::Gone(d, b)),
                         (None, None) => {}

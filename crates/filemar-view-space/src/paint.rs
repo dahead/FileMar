@@ -7,7 +7,7 @@ use super::NONE;
 use super::Space;
 use crate::theme::{self as ts, SpaceColors};
 use filemar_fs::tree::FileClass;
-use filemar_fs::usage::{NodeKind, UsageTree};
+use filemar_fs::usage::{NodeKind, UsageId, UsageTree};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
 use filemar_ui_base::theme::mix;
@@ -79,16 +79,16 @@ impl Space {
         &self,
         vcx: &ViewRead<'_>,
         tree: &UsageTree,
-        node: u32,
-        parent: u32,
+        node: UsageId,
+        parent: UsageId,
         colors: &SpaceColors,
     ) -> (Rgba, bool) {
         let depth = self.depth(if node == NONE { parent } else { node });
         let depth = depth.saturating_sub(self.depth(self.framing.focus()));
-        let kind = (node != NONE).then(|| tree.nodes[node as usize].kind);
+        let kind = (node != NONE).then(|| &tree[node].kind);
         let fill = match kind {
-            Some(NodeKind::File) => colors.file(crate::model::class(tree, node).unwrap_or(FileClass::Other)),
-            Some(NodeKind::Folder) => colors.folder(depth, self.color(node)),
+            Some(NodeKind::File(_)) => colors.file(crate::model::class(tree, node).unwrap_or(FileClass::Other)),
+            Some(NodeKind::Root | NodeKind::Folder(_)) => colors.folder(depth, self.color(node)),
             Some(NodeKind::SmallerFiles) | None => colors.smaller,
         };
         let selected = node != NONE && self.selected(vcx, node);

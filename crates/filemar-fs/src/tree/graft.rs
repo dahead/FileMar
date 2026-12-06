@@ -3,7 +3,7 @@
 //! read yet, in the scan's order by name), and the nodes of an old tree found again in a new one by their names
 //! ([`remap`]), so a view keeps what it unfolded, picked and focused and glides from the old layout to the new one.
 
-use super::scan::{NONE, NodeKind, Tree};
+use super::scan::{Contents, NodeId, NodeKind, Tree};
 use crate::listing::natural_cmp;
 use std::borrow::Cow;
 use std::collections::VecDeque;
@@ -12,30 +12,30 @@ use std::ffi::OsStr;
 /// A subfolder of the changed folder in the new tree: one of the old tree's nodes, or a new name.
 #[derive(Clone, Copy)]
 enum Kid<'a> {
-    Old(u32),
+    Old(NodeId),
     New(&'a OsStr),
 }
 
-/// Copies node `old` of `tree` into `out` below `parent` (its children are added by the caller).
-fn copy(tree: &Tree, out: &mut Tree, old: u32, parent: u32) -> u32 {
-    let n = tree.nodes()[old as usize];
+/// Copies node `old` of `tree` into `out` below `parent` (its children are added by the caller, who also sets where
+/// they are).
+fn copy(tree: &Tree, out: &mut Tree, old: NodeId, parent: Option<NodeId>) -> NodeId {
+    let n = tree[old];
     let (name, os) = (tree.name(old), tree.os_name(old));
     let raw = (os != OsStr::new(name)).then_some(os);
     let new = out.push(name, raw, parent, n.kind, n.size, n.modified);
-    let m = out.node_mut(new);
-    (m.own, m.complete, m.entries, m.flags) = (n.own, n.complete, n.entries, n.flags);
+    out.node_mut(new).flags = n.flags;
     new
 }
 
 /// `tree` with the subfolders `removed` of folder `node` taken out and the subfolders `added` put in (a name in both
 /// comes again as a new folder). Nodes keep their order: breadth first, a folder's files before its folders.
-pub fn with_changes(tree: &Tree, node: u32, removed: &[&OsStr], added: &[&OsStr]) -> Tree {
+pub fn with_changes(tree: &Tree, node: NodeId, removed: &[&OsStr], added: &[&OsStr]) -> Tree {
     let mut out = Tree::default();
-    let len = tree.nodes().len() as u32;
-    out.set_tops(tree.tops().min(len));
+    let len = tree.nodes().len();
+    out.set_tops(tree.tops().len().min(len) as u32);
     let mut queue = VecDeque::new();
-    for top in 0..out.tops() {
-        let new = copy(tree, &mut out, top, NONE);
+    for top in out.tops() {
+        let new = copy(tree, &mut out, top, None);
         queue.push_back((top, new));
     }
     let mut kids: Vec<Kid> = Vec::new();
@@ -46,12 +46,12 @@ pub fn with_changes(tree: &Tree, node: u32, removed: &[&OsStr], added: &[&OsStr]
         }
     }
     while let Some((old, new)) = queue.pop_front() {
-        let o = tree.nodes()[old as usize];
-        let first = out.nodes().len() as u32;
-        for c in o.first..o.first + o.files {
-            copy(tree, &mut out, c, new);
+        let o = tree[old].contents().copied();
+        let first = NodeId::from_usize(out.nodes().len());
+        for c in o.map(|o| o.files()).unwrap_or_default() {
+            copy(tree, &mut out, c, Some(new));
         }
-        let dirs = o.first + o.files..o.first + o.files + o.dirs;
+        let dirs = o.map(|o| o.folders()).unwrap_or_default();
         kids.clear();
         if old == node {
             kids.extend(dirs.filter(|&c| !removed.contains(&tree.os_name(c))).map(Kid::Old));
@@ -68,38 +68,47 @@ pub fn with_changes(tree: &Tree, node: u32, removed: &[&OsStr], added: &[&OsStr]
         for k in &kids {
             match *k {
                 Kid::Old(c) => {
-                    let n = copy(tree, &mut out, c, new);
+                    let n = copy(tree, &mut out, c, Some(new));
                     queue.push_back((c, n));
                 }
                 Kid::New(os) => {
                     let lossy = os.to_string_lossy();
                     let raw = os.to_str().is_none().then_some(os);
-                    out.push(&lossy, raw, new, NodeKind::Folder { read: false }, 0, None);
+                    out.push(&lossy, raw, Some(new), NodeKind::Folder(None), 0, None);
                 }
             }
         }
-        let m = out.node_mut(new);
-        (m.first, m.files, m.dirs) = (first, o.files, kids.len() as u32);
-        if old == node {
-            m.entries = (m.entries + m.dirs).saturating_sub(o.dirs);
+        let dirs = kids.len() as u32;
+        let contents = match o {
+            Some(o) => {
+                let entries = if old == node { (o.entries + dirs).saturating_sub(o.dirs) } else { o.entries };
+                Some(Contents { first, dirs, entries, ..o })
+            }
+            // A folder not read that got subfolders: what the watcher saw is all that is known of it.
+            None if dirs > 0 => Some(Contents { first, files: 0, dirs, entries: dirs, own: 0, complete: false }),
+            None => None,
+        };
+        if let NodeKind::Folder(c) = &mut out.node_mut(new).kind {
+            *c = contents;
         }
     }
     out
 }
 
-/// The node of `new` that stands for each node of `old` (found by its names from the top; `NONE`: gone).
-pub fn remap(old: &Tree, new: &Tree) -> Vec<u32> {
-    let mut map = vec![NONE; old.nodes().len()];
-    let tops = 0..new.tops().min(new.nodes().len() as u32);
-    for i in 0..old.nodes().len() {
-        let parent = old.nodes()[i].parent;
-        let mut among = match parent {
-            NONE => tops.clone(),
-            p if map[p as usize] == NONE => continue,
-            p => new.children(map[p as usize]),
+/// The node of `new` that stands for each node of `old`, by the old node's position (found by its names from the
+/// top; `None`: gone).
+pub fn remap(old: &Tree, new: &Tree) -> Vec<Option<NodeId>> {
+    let mut map: Vec<Option<NodeId>> = vec![None; old.nodes().len()];
+    for i in old.ids() {
+        let mut among = match old[i].parent {
+            None => new.tops(),
+            Some(p) => match map[p.index()] {
+                Some(p) => new.children(p),
+                None => continue,
+            },
         };
-        let name = old.os_name(i as u32);
-        map[i] = among.find(|&c| new.os_name(c) == name).unwrap_or(NONE);
+        let name = old.os_name(i);
+        map[i.index()] = among.find(|&c| new.os_name(c) == name);
     }
     map
 }

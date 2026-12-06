@@ -10,7 +10,7 @@ use super::NONE;
 use super::Space;
 use crate::theme as ts;
 use filemar_core::keys::Key;
-use filemar_fs::usage::NodeKind;
+use filemar_fs::usage::{NodeKind, UsageId};
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::keys::Pressed;
 use filemar_view::view_cx::ViewEvent;
@@ -34,12 +34,12 @@ pub(super) struct Press {
 impl Space {
     /// A double click on `node`: the top row goes up, a folder is browsed to, a file opened (one of the list's
     /// items as the list opens it, a deeper one as a picked item).
-    fn open(&mut self, vcx: &mut ViewMut<'_>, node: u32) {
+    fn open(&mut self, vcx: &mut ViewMut<'_>, node: UsageId) {
         if node == self.framing.focus() {
             return vcx.request(ListRequest::GoUp);
         }
         let Some(items) = self.items_now(&vcx.read()) else { return };
-        if items.get(node as usize).is_none_or(Option::is_none)
+        if items.get(node.index()).is_none_or(Option::is_none)
             && self.is_folder(node)
             && let Some(place) = self.place(&vcx.read(), node)
         {
@@ -59,20 +59,20 @@ impl Space {
         self.sync_items(vcx);
         let focus = self.framing.focus();
         let cur = self.picks.cursor().filter(|&n| crate::model::is_below(&tree, n, focus)).unwrap_or(focus);
-        let selectable = |n: &u32| tree.nodes[*n as usize].kind != NodeKind::SmallerFiles;
+        let selectable = |n: &UsageId| !matches!(tree[*n].kind, NodeKind::SmallerFiles);
         let next = match Key::of(ks) {
             Some(Key::ArrowLeft | Key::ArrowRight) if cur != focus => {
-                let siblings = &tree.nodes[tree.nodes[cur as usize].parent as usize].children;
+                let siblings = &tree[tree[cur].parent.unwrap_or(UsageId::ROOT)].children;
                 let at = siblings.iter().position(|&c| c == cur).unwrap_or(0);
-                let mut it: Box<dyn Iterator<Item = &u32>> = if Key::of(ks) == Some(Key::ArrowRight) {
+                let mut it: Box<dyn Iterator<Item = &UsageId>> = if Key::of(ks) == Some(Key::ArrowRight) {
                     Box::new(siblings[at + 1..].iter())
                 } else {
                     Box::new(siblings[..at].iter().rev())
                 };
                 it.find(|n| selectable(n)).copied()
             }
-            Some(Key::ArrowUp) if cur != focus => Some(tree.nodes[cur as usize].parent),
-            Some(Key::ArrowDown) => tree.nodes[cur as usize].children.iter().copied().find(|n| selectable(n)),
+            Some(Key::ArrowUp) if cur != focus => tree[cur].parent,
+            Some(Key::ArrowDown) => tree[cur].children.iter().copied().find(|n| selectable(n)),
             Some(Key::Escape) => {
                 if self.drop_picks() {
                     vcx.notify();
@@ -85,7 +85,7 @@ impl Space {
         if let Some(n) = next {
             self.select(vcx, n, false, mods.shift);
             if vcx.core.mode() == crate::SUNBURST {
-                self.sun_list_follow(n, tree.nodes[n as usize].parent);
+                self.sun_list_follow(n, tree[n].parent.unwrap_or(NONE));
             }
             self.reveal(n);
             vcx.core.viewport_mut().set_keyboard_focus(true);
@@ -95,7 +95,7 @@ impl Space {
     }
 
     /// Zooms out along the rows where `node` lies outside the zoomed part.
-    fn reveal(&mut self, node: u32) {
+    fn reveal(&mut self, node: UsageId) {
         let (a, b) = self.framing.window();
         let (start, end) = crate::model::icicle_window_of(&self.spans, node);
         if start < a || end > b {

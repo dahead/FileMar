@@ -37,12 +37,15 @@ impl Metro {
         if e.button == MouseButton::Left
             && let Some(s) = self.geo().count_at(self.counts.hits(), p)
         {
-            self.plan.unfold(self.plan.map().stations[s as usize].node);
+            if let Some(node) = self.plan.map().stations[s as usize].node {
+                self.plan.unfold(node);
+            }
             return vcx.notify();
         }
         let station = self.geo().station_at(p);
         let place = station
-            .and_then(|s| node_path(&self.slot, self.plan.map().stations[s as usize].node))
+            .and_then(|s| self.plan.map().stations[s as usize].node)
+            .and_then(|node| node_path(&self.slot, node))
             .and_then(|path| vcx.place_at(&path));
         match (e.button, station) {
             (MouseButton::Left, _) if e.click_count == 2 => {
@@ -71,7 +74,7 @@ impl Metro {
                 if !self.stations.selected(&self.plan, vcx.core, s) {
                     self.stations.select(&self.plan, &mut self.picks, vcx, s, SelectGesture::Only);
                 }
-                self.picks.set_cursor(Some(self.plan.map().stations[s as usize].node));
+                self.picks.set_cursor(self.plan.map().stations[s as usize].node);
                 vcx.emit(ViewEvent::ContextMenu(p.to_point()));
             }
             (MouseButton::Right, None) => {

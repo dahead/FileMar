@@ -11,7 +11,7 @@ use filemar_fs::listing::{ItemIx, ItemKind, ItemVec};
 use filemar_fs::path::Item;
 use filemar_fs::path::ItemPath;
 use filemar_fs::path::Place;
-use filemar_fs::usage::{NodeKind, UsageTree};
+use filemar_fs::usage::{NodeKind, UsageId, UsageTree};
 use filemar_ui_base::format::{size_human, thousands};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::theme::metrics as m;
@@ -30,8 +30,8 @@ use std::ffi::OsStr;
 #[derive(Default)]
 pub(super) struct NodeItems {
     flat: Built<IndexStamp, Vec<ItemIx>>,
-    items: Built<(u64, u32, ViewStamp), Vec<Option<ItemIx>>>,
-    picked: Vec<u32>,
+    items: Built<(u64, UsageId, ViewStamp), Vec<Option<ItemIx>>>,
+    picked: Vec<UsageId>,
 }
 
 impl NodeItems {
@@ -45,12 +45,12 @@ impl NodeItems {
         self.flat.get(stamp)
     }
 
-    pub(super) fn picked(&self) -> &[u32] {
+    pub(super) fn picked(&self) -> &[UsageId] {
         &self.picked
     }
 
     /// The nodes found again in a new tree are picked.
-    pub(super) fn set_picked(&mut self, picked: Vec<u32>) {
+    pub(super) fn set_picked(&mut self, picked: Vec<UsageId>) {
         self.picked = picked;
     }
 
@@ -98,21 +98,21 @@ impl Space {
             }
             return;
         }
-        let children = &tree.nodes[self.framing.focus() as usize].children;
-        let names: HashMap<&OsStr, u32> = children
+        let children = &tree[self.framing.focus()].children;
+        let names: HashMap<&OsStr, UsageId> = children
             .iter()
-            .filter(|&&c| tree.nodes[c as usize].kind != NodeKind::SmallerFiles)
+            .filter(|&&c| !matches!(tree[c].kind, NodeKind::SmallerFiles))
             .map(|&c| (crate::model::os_name(tree, c), c))
             .collect();
         for &i in vcx.core.shown().view() {
             if let Some(&c) = names.get(vcx.core.listing().os_name(i)) {
-                items[c as usize] = Some(i);
+                items[c.index()] = Some(i);
             }
         }
     }
 
     /// What the nodes' list items are found for: the tree, the focus and the list's items as they are now.
-    fn items_key(&self, vcx: &ViewRead<'_>) -> (u64, u32, ViewStamp) {
+    fn items_key(&self, vcx: &ViewRead<'_>) -> (u64, UsageId, ViewStamp) {
         (self.slot.arrivals(), self.framing.focus(), vcx.core.view_stamp())
     }
 
@@ -123,18 +123,14 @@ impl Space {
     }
 
     /// The list item `node` stands for.
-    pub(super) fn item(&self, vcx: &ViewRead<'_>, node: u32) -> Option<ItemIx> {
-        self.items_now(vcx)?.get(node as usize).copied().flatten()
+    pub(super) fn item(&self, vcx: &ViewRead<'_>, node: UsageId) -> Option<ItemIx> {
+        self.items_now(vcx)?.get(node.index()).copied().flatten()
     }
 
     /// The node of list item `item` (a child of the focus).
-    fn node_of_item(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<u32> {
+    fn node_of_item(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<UsageId> {
         let (tree, items) = (self.slot.get()?, self.items_now(vcx)?);
-        tree.nodes[self.framing.focus() as usize]
-            .children
-            .iter()
-            .copied()
-            .find(|&c| items.get(c as usize) == Some(&Some(item)))
+        tree[self.framing.focus()].children.iter().copied().find(|&c| items.get(c.index()) == Some(&Some(item)))
     }
 
     /// The keyboard focus follows the list's cursor where it moved without the view (type-ahead, select all).
@@ -147,20 +143,18 @@ impl Space {
     }
 
     /// Whether `node` can be selected (a folder or a file, not the summed-up smaller files or a tail).
-    pub(super) fn selectable(&self, node: u32) -> bool {
+    pub(super) fn selectable(&self, node: UsageId) -> bool {
         let tree = self.slot.get();
-        tree.is_some_and(|t| {
-            node != NONE && t.nodes.get(node as usize).is_some_and(|n| n.kind != NodeKind::SmallerFiles)
-        })
+        tree.is_some_and(|t| node != NONE && t.get(node).is_some_and(|n| !matches!(n.kind, NodeKind::SmallerFiles)))
     }
 
-    pub(super) fn is_folder(&self, node: u32) -> bool {
+    pub(super) fn is_folder(&self, node: UsageId) -> bool {
         let tree = self.slot.get();
-        tree.is_some_and(|t| t.nodes.get(node as usize).is_some_and(|n| n.kind == NodeKind::Folder))
+        tree.is_some_and(|t| t.get(node).is_some_and(|n| n.kind.is_folder()))
     }
 
     /// Whether `node` is selected (its list item, or picked).
-    pub(super) fn selected(&self, vcx: &ViewRead<'_>, node: u32) -> bool {
+    pub(super) fn selected(&self, vcx: &ViewRead<'_>, node: UsageId) -> bool {
         match self.item(vcx, node) {
             Some(item) => vcx.core.sel().is_selected(item),
             None => !vcx.core.has_selection() && self.nodes.picked.contains(&node),
@@ -169,9 +163,9 @@ impl Space {
 
     /// Selects `node` and puts the keyboard focus on it: alone, or (`toggle`, Ctrl) added or removed, or (`add`,
     /// Shift) added.
-    pub(super) fn select(&mut self, vcx: &mut ViewMut<'_>, node: u32, toggle: bool, add: bool) {
+    pub(super) fn select(&mut self, vcx: &mut ViewMut<'_>, node: UsageId, toggle: bool, add: bool) {
         let Some(items) = self.items_now(&vcx.read()) else { return };
-        let item = items.get(node as usize).copied().flatten();
+        let item = items.get(node.index()).copied().flatten();
         self.picks.set_cursor(Some(node));
         if let Some(item) = item {
             self.nodes.picked.clear();
@@ -250,17 +244,17 @@ impl Space {
         if node == NONE {
             return self.tail_text(parent, tail);
         }
-        let Some(tree) = self.slot.get().filter(|t| (node as usize) < t.nodes.len()) else {
+        let Some(tree) = self.slot.get().filter(|t| t.get(node).is_some()) else {
             return String::new();
         };
-        let n = &tree.nodes[node as usize];
+        let n = &tree[node];
         let mut buf = String::new();
         let mut text = self.name(node).into_owned();
         size_human(n.size, &mut buf);
         text.push_str("  ·  ");
         text.push_str(&buf);
-        let mut share = |of: u32| {
-            let total = tree.nodes[of as usize].size;
+        let mut share = |of: UsageId| {
+            let total = tree[of].size;
             if of != node && total > 0 {
                 let mut percent = String::new();
                 filemar_ui_base::format::decimal(n.size as f64 * 100.0 / total as f64, 1, &mut percent);
@@ -268,11 +262,11 @@ impl Space {
                 text.push_str(&filemar_i18n::tf!("space.share_of", percent, self.name(of)));
             }
         };
-        if node != 0 && n.parent != self.framing.focus() {
-            share(n.parent);
+        if let Some(parent) = n.parent.filter(|&p| p != self.framing.focus()) {
+            share(parent);
         }
         share(self.framing.focus());
-        if n.kind == NodeKind::Folder {
+        if n.kind.is_folder() {
             buf.clear();
             thousands(n.files, &mut buf);
             text.push_str("  ·  ");
@@ -283,13 +277,13 @@ impl Space {
 
     /// The tooltip of the tail of `parent`'s children from the `tail`-th on: "37 more items  ·  1.2 MB" and their
     /// files where they hold more.
-    fn tail_text(&self, parent: u32, tail: u32) -> String {
-        let Some(tree) = self.slot.get().filter(|t| (parent as usize) < t.nodes.len()) else {
+    fn tail_text(&self, parent: UsageId, tail: u32) -> String {
+        let Some(tree) = self.slot.get().filter(|t| t.get(parent).is_some()) else {
             return String::new();
         };
-        let rest = tree.nodes[parent as usize].children.get(tail as usize..).unwrap_or_default();
+        let rest = tree[parent].children.get(tail as usize..).unwrap_or_default();
         let (size, files) = rest.iter().fold((0, 0), |(s, f), &c| {
-            let n = &tree.nodes[c as usize];
+            let n = &tree[c];
             (s + n.size, f + n.files)
         });
         let mut buf = String::new();
@@ -309,7 +303,7 @@ impl Space {
     }
 
     /// The name shown for `node`: the root's folder name, "123 smaller files", else its name.
-    pub(super) fn name(&self, node: u32) -> Cow<'_, str> {
+    pub(super) fn name(&self, node: UsageId) -> Cow<'_, str> {
         match self.slot.get() {
             Some(tree) => node_name(tree, node),
             None => Cow::Borrowed(""),
@@ -318,21 +312,21 @@ impl Space {
 }
 
 /// The name shown for `node` of `tree`: the root's folder name, "123 smaller files", else its name.
-pub(super) fn node_name(tree: &UsageTree, node: u32) -> Cow<'_, str> {
-    let n = &tree.nodes[node as usize];
-    match n.kind {
+pub(super) fn node_name(tree: &UsageTree, node: UsageId) -> Cow<'_, str> {
+    let n = &tree[node];
+    match &n.kind {
         NodeKind::SmallerFiles => {
             let mut count = String::new();
             thousands(n.files, &mut count);
             Cow::Owned(filemar_i18n::tf!("disk.smaller_files", count))
         }
-        _ if node == 0 => tree.root.file_name().unwrap_or(tree.root.as_os_str()).to_string_lossy(),
-        _ => Cow::Borrowed(&n.name),
+        NodeKind::Root => tree.root.file_name().unwrap_or(tree.root.as_os_str()).to_string_lossy(),
+        NodeKind::Folder(name) | NodeKind::File(name) => Cow::Borrowed(name.as_str()),
     }
 }
 
 impl DropView for Space {
-    type Key = u32;
+    type Key = UsageId;
 
     /// The folder a drop at `p` goes into: a folder bar's folder (not one being dragged), else the folder holding
     /// the file or the smaller files under the pointer, else the tab's folder.
@@ -340,7 +334,7 @@ impl DropView for Space {
         let hit = self.hit(p);
         let node = match hit {
             Some(h) if h.node != NONE && self.is_folder(h.node) => h.node,
-            Some(h) if h.node != NONE => self.slot.get().map_or(NONE, |t| t.nodes[h.node as usize].parent),
+            Some(h) if h.node != NONE => self.slot.get().and_then(|t| t[h.node].parent).unwrap_or(NONE),
             Some(h) => h.parent,
             None => self.framing.focus(),
         };
@@ -357,7 +351,7 @@ impl DropView for Space {
         self.drops.take_drop()
     }
 
-    fn drop_key(&self) -> Option<u32> {
+    fn drop_key(&self) -> Option<UsageId> {
         self.drops.drop()
     }
 }

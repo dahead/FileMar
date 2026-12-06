@@ -10,7 +10,7 @@ use super::paint::{CULL, Scene};
 use super::top_name;
 use crate::model::{Side, StationKind};
 use crate::theme::{self as tm, MetroColors};
-use filemar_fs::tree::Node;
+use filemar_fs::tree::{NodeFlag, NodeId};
 use filemar_i18n::t;
 use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -55,6 +55,8 @@ impl Scene<'_> {
             }
         }
         for (s, st) in geo.plan.map().stations.iter().enumerate() {
+            // The map is laid out again before it is painted, so no station's folder is gone here.
+            let Some(node) = st.node else { continue };
             let s = s as u32;
             let p = geo.station_screen(s);
             if !view.contains(p) {
@@ -65,9 +67,9 @@ impl Scene<'_> {
             let here = geo.plan.here() == Some(s) && !travelling;
             let grown = geo.travel.growth(s);
             let r = geo.station_radius(s) * grown;
-            let alpha = (if top { 1.0 } else { self.alpha(st.node) }) * grown;
+            let alpha = (if top { 1.0 } else { self.alpha(node) }) * grown;
             let shape = Rect::from_center_size(p, v2(2.0 * r, 2.0 * r));
-            let ring = if top { c.ink } else { c.line_in(st.line, self.states.color(st.node)) };
+            let ring = if top { c.ink } else { c.line_in(st.line, self.states.color(node)) };
             if self.drops.is_drop(s) {
                 pt.circle_filled(p, r * tm::HOVER_HALO, faded(c.selected, DROP_ALPHA));
             } else if self.hover.is_hovered(s) && !here {
@@ -78,19 +80,19 @@ impl Scene<'_> {
                 self.paint_you(pt, c, p, r, selected);
             } else {
                 let width = (if top { tm::TOP_RING } else { tm::STOP_RING }) * z * grown;
-                self.paint_station(pt, c, st.node, shape, (ring, width), selected, alpha);
+                self.paint_station(pt, c, node, shape, (ring, width), selected, alpha);
             }
-            if self.search.matches(st.node) {
+            if self.search.matches(node) {
                 pt.circle_stroke(p, r + tm::FOCUS_GAP, tm::MATCH_RING * z, c.matched);
             }
             if focus == Some(s) {
                 pt.circle_stroke(p, r + tm::FOCUS_GAP, tm::FOCUS_WIDTH, c.ink);
             }
-            if !names || (!top && self.search.faded(st.node)) {
+            if !names || (!top && self.search.faded(node)) {
                 continue;
             }
             let size = if top { Size::MapTitle } else { Size::Map };
-            let name = if top { top_name(self.slot) } else { tree.map_or("", |t| t.name(st.node)) };
+            let name = if top { top_name(self.slot) } else { tree.map_or("", |t| t.name(node)) };
             let (shaped, _) = pt.name_line_in(name, size, faded(c.label, alpha), max);
             let w = f32::from(shaped.width());
             let (gap, h) = (tm::LABEL_GAP, pt.line_height(size));
@@ -105,7 +107,7 @@ impl Scene<'_> {
             };
             pt.line(&shaped, x, y, size);
             let before = orientation == Orientation::Vertical && !top && st.side == Side::Before;
-            let tags = self.states.tags(st.node);
+            let tags = self.states.tags(node);
             // After the name (before it, for names standing left of their station): the tags, then the count.
             let mut end = if before { x } else { x + w };
             if !tags.is_empty() {
@@ -142,7 +144,7 @@ impl Scene<'_> {
         &self,
         pt: &mut Painter,
         c: &MetroColors,
-        node: u32,
+        node: NodeId,
         shape: Rect,
         ring: (gpui::Rgba, f32),
         selected: bool,
@@ -150,11 +152,11 @@ impl Scene<'_> {
     ) {
         let z = self.geo.camera.zoom;
         let (p, r) = (shape.center(), shape.width() / 2.0);
-        let denied = self.flag(node, Node::DENIED);
+        let denied = self.flag(node, NodeFlag::Denied);
         let (fill, rim) = match () {
             _ if selected => (c.selected, ring.0),
             _ if denied => (c.denied_fill, c.denied),
-            _ if self.flag(node, Node::LINK) => (c.ground, ring.0),
+            _ if self.flag(node, NodeFlag::Link) => (c.ground, ring.0),
             _ => (c.station, ring.0),
         };
         let width = ring.1;

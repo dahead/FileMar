@@ -4,8 +4,8 @@
 //! folder's children are consecutive nodes, its files (largest first) before its folders (by name). Every folder also
 //! sums the sizes and the newest change of everything read below it, so a view can show how big and how fresh it
 //! is. Each name is stored a second time in lowercase, so searching the tree converts nothing per keystroke. Every node
-//! keeps [`flags`] for what the FSN view shows beyond size and age: hidden, a link, a folder without access, another
-//! file system.
+//! keeps [`NodeFlags`] for what the FSN view shows beyond size and age: hidden, a link, a folder without access,
+//! another file system.
 
 use super::class::FileClass;
 use crate::control::{Cancelled, Control};
@@ -19,11 +19,155 @@ use rayon::prelude::*;
 use rayon::{ThreadPool, ThreadPoolBuilder};
 use std::collections::VecDeque;
 use std::ffi::{OsStr, OsString};
+use std::ops::Index;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// No node (the parent of a top folder).
-pub const NONE: u32 = u32::MAX;
+/// A node of a [`Tree`]: its position in [`Tree::nodes`]. It means nothing for another tree ([`super::remap`] finds
+/// the nodes of an old tree in a new one).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct NodeId(u32);
+
+impl NodeId {
+    pub const fn new(i: u32) -> NodeId {
+        NodeId(i)
+    }
+
+    /// From a position in [`Tree::nodes`] (trees never hold more than `u32::MAX` nodes).
+    pub const fn from_usize(i: usize) -> NodeId {
+        NodeId(i as u32)
+    }
+
+    pub const fn as_u32(self) -> u32 {
+        self.0
+    }
+
+    /// The position in [`Tree::nodes`], also used for side tables kept by node.
+    pub const fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+/// Consecutive nodes of a [`Tree`] (a folder's children, the tops), iterated in order.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NodeRange {
+    start: u32,
+    end: u32,
+}
+
+impl NodeRange {
+    const EMPTY: NodeRange = NodeRange { start: 0, end: 0 };
+
+    pub fn len(&self) -> usize {
+        (self.end - self.start) as usize
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.start == self.end
+    }
+
+    pub fn contains(&self, node: NodeId) -> bool {
+        (self.start..self.end).contains(&node.0)
+    }
+
+    /// The `k`-th node of the range.
+    pub fn nth_node(&self, k: usize) -> Option<NodeId> {
+        let i = self.start.checked_add(u32::try_from(k).ok()?)?;
+        (i < self.end).then_some(NodeId(i))
+    }
+
+    /// Where `node` is in the range.
+    pub fn position(&self, node: NodeId) -> Option<usize> {
+        self.contains(node).then(|| (node.0 - self.start) as usize)
+    }
+}
+
+impl Iterator for NodeRange {
+    type Item = NodeId;
+
+    fn next(&mut self) -> Option<NodeId> {
+        (self.start < self.end).then(|| {
+            self.start += 1;
+            NodeId(self.start - 1)
+        })
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (self.len(), Some(self.len()))
+    }
+}
+
+impl DoubleEndedIterator for NodeRange {
+    fn next_back(&mut self) -> Option<NodeId> {
+        (self.start < self.end).then(|| {
+            self.end -= 1;
+            NodeId(self.end)
+        })
+    }
+}
+
+impl ExactSizeIterator for NodeRange {}
+
+/// One thing a node is beyond its kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum NodeFlag {
+    /// A hidden item (only in the tree when hidden items are shown).
+    Hidden,
+    /// A symbolic link or junction (a folder one is not entered).
+    Link,
+    /// A folder that could not be read for lack of permission.
+    Denied,
+    /// A folder where another file system is mounted (another disk, a network share): not entered.
+    Foreign,
+}
+
+impl NodeFlag {
+    const fn bit(self) -> u8 {
+        match self {
+            NodeFlag::Hidden => 1,
+            NodeFlag::Link => 2,
+            NodeFlag::Denied => 4,
+            NodeFlag::Foreign => 8,
+        }
+    }
+}
+
+/// The [`NodeFlag`]s of a node (and of a scene block, which adds those of the shown item).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct NodeFlags(u8);
+
+impl NodeFlags {
+    pub const NONE: NodeFlags = NodeFlags(0);
+
+    /// The flags of an item: hidden, a link.
+    pub fn of_item(hidden: bool, link: bool) -> NodeFlags {
+        NodeFlags::NONE.with_if(NodeFlag::Hidden, hidden).with_if(NodeFlag::Link, link)
+    }
+
+    #[must_use]
+    pub const fn with(self, flag: NodeFlag) -> NodeFlags {
+        NodeFlags(self.0 | flag.bit())
+    }
+
+    #[must_use]
+    pub const fn with_if(self, flag: NodeFlag, on: bool) -> NodeFlags {
+        if on { self.with(flag) } else { self }
+    }
+
+    pub fn insert(&mut self, flag: NodeFlag) {
+        *self = self.with(flag);
+    }
+
+    pub const fn has(self, flag: NodeFlag) -> bool {
+        self.0 & flag.bit() != 0
+    }
+
+    /// The flags of both.
+    #[must_use]
+    pub const fn union(self, other: NodeFlags) -> NodeFlags {
+        NodeFlags(self.0 | other.0)
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
@@ -55,36 +199,54 @@ impl Default for Limits {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NodeKind {
     File(FileClass),
-    /// `read`: its entries are in the tree (false: below the levels read, or not entered).
-    Folder {
-        read: bool,
-    },
+    /// A folder; `None` while its entries are not in the tree (below the levels read, not entered, unreadable).
+    Folder(Option<Contents>),
+}
+
+/// What was read of a folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Contents {
+    /// First child; then `files` files and `dirs` folders.
+    pub first: NodeId,
+    pub files: u32,
+    pub dirs: u32,
+    /// All its entries (the placed ones and those left out).
+    pub entries: u32,
+    /// Bytes of all its own files (also those not placed).
+    pub own: u64,
+    /// Its `size` is exact: it and every folder below were read whole, nothing hidden left out. Otherwise the size
+    /// is a lower bound.
+    pub complete: bool,
+}
+
+impl Contents {
+    /// The children: files, then folders.
+    pub fn children(&self) -> NodeRange {
+        NodeRange { start: self.first.0, end: self.first.0 + self.files + self.dirs }
+    }
+
+    pub fn files(&self) -> NodeRange {
+        NodeRange { start: self.first.0, end: self.first.0 + self.files }
+    }
+
+    pub fn folders(&self) -> NodeRange {
+        NodeRange { start: self.first.0 + self.files, end: self.first.0 + self.files + self.dirs }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct Node {
     /// Where its names are in [`Tree::names`].
     pub name: NameSpan,
-    pub parent: u32,
+    /// The folder it is in; `None` for a top (a subfolder of the shown folder).
+    pub parent: Option<NodeId>,
     pub kind: NodeKind,
     /// Bytes of a file; of a folder, the sum of all files read in it and below (also those not placed).
     pub size: u64,
-    /// Bytes of all of a read folder's own files (also those not placed); 0 for a file.
-    pub own: u64,
     /// Last write time of a file; of a folder, the newest of its own and of everything read below it (an unknown
     /// time is older than every known one).
     pub modified: Option<Timestamp>,
-    /// A folder's `size` is exact: it and every folder below were read whole, nothing hidden left out. Otherwise
-    /// the size is a lower bound.
-    pub complete: bool,
-    /// First child; then `files` files and `dirs` folders.
-    pub first: u32,
-    pub files: u32,
-    pub dirs: u32,
-    /// Entries of a folder that was read (the shown ones and those left out).
-    pub entries: u32,
-    /// What it is beyond its kind ([`Node::HIDDEN`] …).
-    pub flags: u8,
+    pub flags: NodeFlags,
 }
 
 /// A node's name in the tree's name arena: the name, then its lowercase form.
@@ -97,18 +259,33 @@ pub struct NameSpan {
 }
 
 impl Node {
-    // Bits of `flags` (and of a scene block's flags, which add those of the shown items).
-    /// A hidden item (only in the tree when hidden items are shown).
-    pub const HIDDEN: u8 = 1;
-    /// A symbolic link or junction (a folder one is not entered).
-    pub const LINK: u8 = 2;
-    /// A folder that could not be read for lack of permission.
-    pub const DENIED: u8 = 4;
-    /// A folder where another file system is mounted (another disk, a network share): not entered.
-    pub const FOREIGN: u8 = 8;
-
     pub fn is_folder(&self) -> bool {
-        matches!(self.kind, NodeKind::Folder { .. })
+        matches!(self.kind, NodeKind::Folder(_))
+    }
+
+    /// What was read of a folder.
+    pub fn contents(&self) -> Option<&Contents> {
+        match &self.kind {
+            NodeKind::Folder(contents) => contents.as_ref(),
+            NodeKind::File(_) => None,
+        }
+    }
+
+    fn contents_mut(&mut self) -> Option<&mut Contents> {
+        match &mut self.kind {
+            NodeKind::Folder(contents) => contents.as_mut(),
+            NodeKind::File(_) => None,
+        }
+    }
+
+    /// A read folder's entries are in the tree.
+    pub fn is_read(&self) -> bool {
+        self.contents().is_some()
+    }
+
+    /// A read folder whose size is exact (see [`Contents::complete`]).
+    pub fn is_complete(&self) -> bool {
+        self.contents().is_some_and(|c| c.complete)
     }
 }
 
@@ -129,55 +306,63 @@ impl Tree {
         &self.nodes
     }
 
-    /// The shown folder's subfolders: nodes `0..tops`.
-    pub fn tops(&self) -> u32 {
-        self.tops
+    /// Every node, in the order of [`Tree::nodes`].
+    pub fn ids(&self) -> NodeRange {
+        NodeRange { start: 0, end: self.nodes.len() as u32 }
     }
 
-    /// Node `i`, to change its values (a tree built from another one).
-    pub(crate) fn node_mut(&mut self, i: u32) -> &mut Node {
-        &mut self.nodes[i as usize]
+    pub fn get(&self, node: NodeId) -> Option<&Node> {
+        self.nodes.get(node.index())
+    }
+
+    /// The shown folder's subfolders: the first nodes.
+    pub fn tops(&self) -> NodeRange {
+        NodeRange { start: 0, end: self.tops }
+    }
+
+    /// Node `node`, to change its values (a tree built from another one).
+    pub(crate) fn node_mut(&mut self, node: NodeId) -> &mut Node {
+        &mut self.nodes[node.index()]
     }
 
     pub(crate) fn set_tops(&mut self, tops: u32) {
         self.tops = tops;
     }
 
-    pub fn name(&self, node: u32) -> &str {
-        let n = &self.nodes[node as usize].name;
+    pub fn name(&self, node: NodeId) -> &str {
+        let n = &self[node].name;
         &self.names[n.start as usize..(n.start + n.len) as usize]
     }
 
     /// The name of `node` in lowercase (per character, as the listing lowercases names, so the filter's text
     /// matches it alike).
-    pub fn lower(&self, node: u32) -> &str {
-        let n = &self.nodes[node as usize].name;
+    pub fn lower(&self, node: NodeId) -> &str {
+        let n = &self[node].name;
         let start = (n.start + n.len) as usize;
         &self.names[start..start + n.lower as usize]
     }
 
     /// The name of `node` on disk (differs from [`Tree::name`] only for names that are not valid Unicode).
-    pub fn os_name(&self, node: u32) -> &OsStr {
-        match self.raw_names.binary_search_by_key(&node, |(n, _)| *n) {
+    pub fn os_name(&self, node: NodeId) -> &OsStr {
+        match self.raw_names.binary_search_by_key(&node.0, |(n, _)| *n) {
             Ok(pos) => &self.raw_names[pos].1,
             Err(_) => OsStr::new(self.name(node)),
         }
     }
 
-    /// The children of `node`: files, then folders.
-    pub fn children(&self, node: u32) -> std::ops::Range<u32> {
-        let n = &self.nodes[node as usize];
-        n.first..n.first + n.files + n.dirs
+    /// The children of `node`: files, then folders (none for a file or a folder not read).
+    pub fn children(&self, node: NodeId) -> NodeRange {
+        self[node].contents().map_or(NodeRange::EMPTY, Contents::children)
+    }
+
+    /// `node` and the folders above it, up to its top.
+    pub fn ancestry(&self, node: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+        std::iter::successors(Some(node), |&n| self[n].parent)
     }
 
     /// The path of `node` below `root` (the shown folder).
-    pub fn path(&self, root: &Path, node: u32) -> PathBuf {
-        let mut chain = Vec::new();
-        let mut n = node;
-        while n != NONE {
-            chain.push(n);
-            n = self.nodes[n as usize].parent;
-        }
+    pub fn path(&self, root: &Path, node: NodeId) -> PathBuf {
+        let chain: Vec<NodeId> = self.ancestry(node).collect();
         let mut path = root.to_path_buf();
         for &n in chain.iter().rev() {
             path.push(self.os_name(n));
@@ -186,11 +371,11 @@ impl Tree {
     }
 
     /// The node at `path` (below `root`, the shown folder), found by its names.
-    pub fn find(&self, root: &Path, path: &Path) -> Option<u32> {
+    pub fn find(&self, root: &Path, path: &Path) -> Option<NodeId> {
         let mut found = None;
         for part in path.strip_prefix(root).ok()?.iter() {
             let mut among = match found {
-                None => 0..self.tops,
+                None => self.tops(),
                 Some(n) => self.children(n),
             };
             found = Some(among.find(|&c| self.os_name(c) == part)?);
@@ -204,16 +389,15 @@ impl Tree {
         let mut tree = Tree::default();
         let lossy = |name: &OsStr| (name.to_string_lossy().into_owned(), name.to_str().is_none());
         let (name, raw) = lossy(top);
-        tree.push(&name, raw.then_some(top), NONE, NodeKind::Folder { read: true }, 0, None);
+        let top_id = tree.push(&name, raw.then_some(top), None, NodeKind::Folder(None), 0, None);
         tree.tops = 1;
         for child in children {
             let (name, raw) = lossy(child);
-            tree.push(&name, raw.then_some(child), 0, NodeKind::Folder { read: false }, 0, None);
+            tree.push(&name, raw.then_some(child), Some(top_id), NodeKind::Folder(None), 0, None);
         }
         let dirs = tree.nodes.len() as u32 - 1;
-        let n = &mut tree.nodes[0];
-        (n.first, n.dirs) = (1, dirs);
-        n.entries = n.dirs;
+        let contents = Contents { first: NodeId(1), files: 0, dirs, entries: dirs, own: 0, complete: false };
+        tree.nodes[0].kind = NodeKind::Folder(Some(contents));
         tree
     }
 
@@ -222,11 +406,11 @@ impl Tree {
         &mut self,
         name: &str,
         raw: Option<&OsStr>,
-        parent: u32,
+        parent: Option<NodeId>,
         kind: NodeKind,
         size: u64,
         modified: Option<Timestamp>,
-    ) -> u32 {
+    ) -> NodeId {
         let name_start = self.names.len() as u32;
         self.names.push_str(name);
         if name.is_ascii() {
@@ -238,36 +422,32 @@ impl Tree {
         if let Some(raw) = raw {
             self.raw_names.push((self.nodes.len() as u32, raw.to_owned()));
         }
-        self.nodes.push(Node {
-            name: NameSpan { start: name_start, len: name.len() as u32, lower: lower_len },
-            parent,
-            kind,
-            size,
-            own: 0,
-            modified,
-            complete: false,
-            first: 0,
-            files: 0,
-            dirs: 0,
-            entries: 0,
-            flags: 0,
-        });
-        (self.nodes.len() - 1) as u32
+        let name = NameSpan { start: name_start, len: name.len() as u32, lower: lower_len };
+        self.nodes.push(Node { name, parent, kind, size, modified, flags: NodeFlags::NONE });
+        NodeId::from_usize(self.nodes.len() - 1)
     }
 
     /// Adds each folder's size and newest change to its parent's, deepest first (a child always comes after its
     /// parent), so a folder holds the totals of everything read below it.
     fn sum_up(&mut self) {
-        for i in (0..self.nodes.len()).rev() {
-            let n = self.nodes[i];
-            if !n.is_folder() || n.parent == NONE {
-                continue;
-            }
-            let p = &mut self.nodes[n.parent as usize];
+        for i in self.ids().rev() {
+            let n = self[i];
+            let Some(parent) = n.parent.filter(|_| n.is_folder()) else { continue };
+            let p = &mut self.nodes[parent.index()];
             p.size += n.size;
             p.modified = p.modified.max(n.modified);
-            p.complete &= n.complete;
+            if let Some(contents) = p.contents_mut() {
+                contents.complete &= n.is_complete();
+            }
         }
+    }
+}
+
+impl Index<NodeId> for Tree {
+    type Output = Node;
+
+    fn index(&self, node: NodeId) -> &Node {
+        &self.nodes[node.index()]
     }
 }
 
@@ -342,12 +522,12 @@ fn read_pool() -> Option<&'static ThreadPool> {
 /// Reads the folders of `batch` (in parallel where possible), in its order; after a cancel the rest is left
 /// unread.
 fn read_batch(
-    batch: &[(u32, LocalPath, u8)],
+    batch: &[(NodeId, LocalPath, u8)],
     reader: &dyn DirReader,
     show_hidden: bool,
     control: &Control,
 ) -> Vec<std::io::Result<Folder>> {
-    let read = |(_, path, _): &(u32, LocalPath, u8)| {
+    let read = |(_, path, _): &(NodeId, LocalPath, u8)| {
         if control.is_cancelled() {
             return Ok(Folder::default());
         }
@@ -372,16 +552,16 @@ pub fn scan(
     for name in tops {
         let name = name.as_ref();
         let raw = name.to_str().is_none().then_some(name);
-        tree.push(&name.to_string_lossy(), raw, NONE, NodeKind::Folder { read: false }, 0, None);
+        tree.push(&name.to_string_lossy(), raw, None, NodeKind::Folder(None), 0, None);
     }
     tree.tops = tops.len() as u32;
-    let mut queue = VecDeque::<(u32, LocalPath, u8)>::new();
-    for (i, name) in tops.iter().enumerate() {
+    let mut queue = VecDeque::<(NodeId, LocalPath, u8)>::new();
+    for (i, name) in tree.tops().zip(tops) {
         let path = root.join(name.as_ref());
         if !limits.mounted_tops && volumes.mount_points.contains(path.as_path()) {
-            tree.nodes[i].flags = Node::FOREIGN;
+            tree.nodes[i.index()].flags = NodeFlags::NONE.with(NodeFlag::Foreign);
         } else {
-            queue.push_back((i as u32, path, 1));
+            queue.push_back((i, path, 1));
         }
     }
     while !queue.is_empty() {
@@ -391,7 +571,7 @@ pub fn scan(
         }
         // A batch of the queue is read in parallel, then taken in in queue order: the same tree as reading one
         // folder after the other, and at most one batch read beyond the node budget.
-        let batch: Vec<(u32, LocalPath, u8)> = queue.drain(..queue.len().min(BATCH)).collect();
+        let batch: Vec<(NodeId, LocalPath, u8)> = queue.drain(..queue.len().min(BATCH)).collect();
         let reads = read_batch(&batch, reader, limits.show_hidden, control);
         for ((node, path, level), read) in batch.into_iter().zip(reads) {
             control.checkpoint()?;
@@ -402,7 +582,7 @@ pub fn scan(
                 Ok(folder) => folder,
                 Err(e) => {
                     if e.kind() == std::io::ErrorKind::PermissionDenied {
-                        tree.nodes[node as usize].flags |= Node::DENIED;
+                        tree.nodes[node.index()].flags.insert(NodeFlag::Denied);
                     }
                     continue;
                 }
@@ -411,44 +591,44 @@ pub fn scan(
             let room = limits.max_nodes.saturating_sub(tree.nodes.len() as u32);
             let file_take = (files.len() as u32).min(limits.files_per_dir).min(room);
             let dir_take = (dirs.len() as u32).min(limits.dirs_per_dir).min(room - file_take);
-            let first = tree.nodes.len() as u32;
+            let first = NodeId::from_usize(tree.nodes.len());
             for e in &files[..file_take as usize] {
                 let name = folder.name(e);
                 let kind = NodeKind::File(FileClass::of(Ext::of_name(name).as_ref()));
-                let child = tree.push(name, e.raw.as_deref(), node, kind, e.size, e.modified);
-                tree.nodes[child as usize].flags = entry_flags(e);
+                let child = tree.push(name, e.raw.as_deref(), Some(node), kind, e.size, e.modified);
+                tree.nodes[child.index()].flags = entry_flags(e);
             }
             for e in &dirs[..dir_take as usize] {
                 let name = folder.name(e);
-                let child = tree.push(name, e.raw.as_deref(), node, NodeKind::Folder { read: false }, 0, e.modified);
-                let mut bits = entry_flags(e);
+                let child = tree.push(name, e.raw.as_deref(), Some(node), NodeKind::Folder(None), 0, e.modified);
+                let mut flags = entry_flags(e);
                 if level < limits.levels {
                     let child_path = path.join(e.raw.as_deref().unwrap_or(OsStr::new(name)));
                     if !e.attrs.has(Attr::Reparse) && volumes.enters(reader, &child_path, e.attrs) {
                         queue.push_back((child, child_path, level + 1));
-                    } else if bits & Node::LINK == 0 {
+                    } else if !flags.has(NodeFlag::Link) {
                         // Not a link, yet not entered: a mount point (or a volume mounted in a folder on Windows).
-                        bits |= Node::FOREIGN;
+                        flags.insert(NodeFlag::Foreign);
                     }
                 }
-                tree.nodes[child as usize].flags = bits;
+                tree.nodes[child.index()].flags = flags;
             }
             // Every file counts towards the folder's size, also those not placed.
             let bytes = files.iter().map(|e| e.size).sum::<u64>();
             let newest = files.iter().chain(dirs).map(|e| e.modified).max().flatten();
-            let n = &mut tree.nodes[node as usize];
-            n.kind = NodeKind::Folder { read: true };
-            (n.first, n.files, n.dirs, n.entries) = (first, file_take, dir_take, *entries);
-            (n.size, n.own, n.modified) = (bytes, bytes, n.modified.max(newest));
-            n.complete = !hidden && dir_take as usize == dirs.len();
+            let complete = !hidden && dir_take as usize == dirs.len();
+            let contents =
+                Contents { first, files: file_take, dirs: dir_take, entries: *entries, own: bytes, complete };
+            let n = &mut tree.nodes[node.index()];
+            n.kind = NodeKind::Folder(Some(contents));
+            (n.size, n.modified) = (bytes, n.modified.max(newest));
         }
     }
     tree.sum_up();
     Ok(tree)
 }
 
-/// The flags (`Node::HIDDEN` …) an entry's kind and attributes give.
-fn entry_flags(e: &Entry) -> u8 {
-    let hidden = if e.attrs.has(Attr::Hidden) { Node::HIDDEN } else { 0 };
-    hidden | if e.kind.is_link() { Node::LINK } else { 0 }
+/// The flags an entry's kind and attributes give.
+fn entry_flags(e: &Entry) -> NodeFlags {
+    NodeFlags::of_item(e.attrs.has(Attr::Hidden), e.kind.is_link())
 }

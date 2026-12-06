@@ -7,7 +7,7 @@
 
 use super::math::{Aabb, Vec3, vec3};
 use filemar_fs::time::Timestamp;
-use filemar_fs::tree::FileClass;
+use filemar_fs::tree::{FileClass, NodeFlags, NodeId};
 
 /// A typical platform's thickness (the camera poses look a little above it).
 pub(crate) const PLATFORM_HEIGHT: f32 = 0.4;
@@ -38,7 +38,7 @@ pub(crate) enum Owner {
     /// The item in this row of the shown items (a file block or a subfolder platform).
     Row(u32),
     /// A node of the subfolder scan.
-    Node(u32),
+    Node(NodeId),
     /// An entry of the hinterland behind the shown folder (`behind::Hinterland`): 0 is the parent folder.
     Behind(u32),
 }
@@ -59,8 +59,8 @@ pub(crate) struct Block {
     pub look: Look,
     /// How old it looks: 0 (changed just now) to 1 (years ago), see [`patina`].
     pub patina: f32,
-    /// Hidden, link, no access, another file system (`scan::Node::HIDDEN` …).
-    pub flags: u8,
+    /// Hidden, link, no access, another file system.
+    pub flags: NodeFlags,
 }
 
 impl Block {
@@ -135,8 +135,8 @@ pub(crate) struct RootEntry<'a> {
     pub kind: EntryKind,
     /// Last write time, if known.
     pub modified: Option<Timestamp>,
-    /// Hidden or a link (`scan::Node::HIDDEN` …).
-    pub flags: u8,
+    /// Hidden or a link.
+    pub flags: NodeFlags,
 }
 
 /// What an item of the shown folder is, with what is known of its size.

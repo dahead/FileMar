@@ -7,6 +7,7 @@ use crate::listing::DirReader;
 use crate::listing::{Attr, HardLinkId};
 use crate::path::LocalPath;
 use std::ffi::{OsStr, OsString};
+use std::ops::{Index, IndexMut};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -14,48 +15,175 @@ use std::time::{Duration, Instant};
 pub const FILES_PER_FOLDER: usize = 24;
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(200);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// A node of a [`UsageTree`]: its position in [`UsageTree::nodes`]. It means nothing for another tree.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct UsageId(u32);
+
+impl UsageId {
+    /// The scanned folder itself.
+    pub const ROOT: UsageId = UsageId(0);
+
+    pub const fn new(i: u32) -> UsageId {
+        UsageId(i)
+    }
+
+    /// From a position in [`UsageTree::nodes`] (trees never hold more than `u32::MAX` nodes).
+    pub const fn from_usize(i: usize) -> UsageId {
+        UsageId(i as u32)
+    }
+
+    pub const fn as_u32(self) -> u32 {
+        self.0
+    }
+
+    /// The position in [`UsageTree::nodes`], also used for side tables kept by node.
+    pub const fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+/// The name of a file or folder in a usage tree: shown as text, and the name on disk where the text is not it (a
+/// name that is not valid Unicode, shown with replacement characters).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NodeName {
+    shown: String,
+    raw: Option<Box<OsStr>>,
+}
+
+impl NodeName {
+    pub fn new(name: &OsStr) -> NodeName {
+        match name.to_str() {
+            Some(text) => NodeName { shown: text.to_owned(), raw: None },
+            None => NodeName { shown: name.to_string_lossy().into_owned(), raw: Some(name.into()) },
+        }
+    }
+
+    pub fn from_os_string(name: OsString) -> NodeName {
+        match name.into_string() {
+            Ok(shown) => NodeName { shown, raw: None },
+            Err(raw) => NodeName { shown: raw.to_string_lossy().into_owned(), raw: Some(raw.into_boxed_os_str()) },
+        }
+    }
+
+    /// The name to show.
+    pub fn as_str(&self) -> &str {
+        &self.shown
+    }
+
+    /// The name on disk.
+    pub fn os_name(&self) -> &OsStr {
+        self.raw.as_deref().unwrap_or(OsStr::new(&self.shown))
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NodeKind {
-    Folder,
-    File,
-    /// The files of a folder that were not kept, summed up (`files` of them).
+    /// The scanned folder, named by [`UsageTree::root`].
+    Root,
+    Folder(NodeName),
+    File(NodeName),
+    /// The files of a folder that were not kept, summed up (the node's `files` of them).
     SmallerFiles,
+}
+
+impl NodeKind {
+    /// The root or a folder below it.
+    pub fn is_folder(&self) -> bool {
+        match self {
+            NodeKind::Root | NodeKind::Folder(_) => true,
+            NodeKind::File(_) | NodeKind::SmallerFiles => false,
+        }
+    }
+
+    /// The name of a folder or file below the root.
+    pub fn name(&self) -> Option<&NodeName> {
+        match self {
+            NodeKind::Folder(name) | NodeKind::File(name) => Some(name),
+            NodeKind::Root | NodeKind::SmallerFiles => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
 pub struct Node {
-    pub name: String,
-    /// The name on disk where `name` is not it (a name that is not valid Unicode, shown with replacement characters).
-    pub raw: Option<Box<OsStr>>,
     pub kind: NodeKind,
     /// Bytes of the node and everything below it.
     pub size: u64,
     /// Files below it (1 for a file).
     pub files: u64,
-    pub parent: u32,
+    /// The folder it is in; `None` for the root.
+    pub parent: Option<UsageId>,
     /// Children, largest first.
-    pub children: Vec<u32>,
+    pub children: Vec<UsageId>,
 }
 
-/// The scanned tree; node 0 is the root folder.
+impl Node {
+    /// A node without children.
+    pub fn leaf(kind: NodeKind, size: u64, files: u64, parent: Option<UsageId>) -> Node {
+        Node { kind, size, files, parent, children: Vec::new() }
+    }
+}
+
+/// The scanned tree; node [`UsageId::ROOT`] is the root folder, and every parent comes before its children.
 #[derive(Clone, Debug, Default)]
 pub struct UsageTree {
     pub root: PathBuf,
     pub nodes: Vec<Node>,
+    /// Folders whose contents could not be read (they stand in the tree as empty).
+    pub unreadable: u64,
 }
 
 impl UsageTree {
-    /// The path of node `i`.
-    pub fn path(&self, mut i: u32) -> PathBuf {
-        let mut parts = Vec::new();
-        while i != 0 {
-            let node = &self.nodes[i as usize];
-            parts.push(node.raw.as_deref().unwrap_or(OsStr::new(&node.name)));
-            i = node.parent;
-        }
+    /// A tree of the folder `root` with nothing in it yet.
+    pub fn empty(root: PathBuf) -> UsageTree {
+        UsageTree { root, nodes: vec![Node::leaf(NodeKind::Root, 0, 0, None)], unreadable: 0 }
+    }
+
+    /// Every node, in the order of [`UsageTree::nodes`].
+    pub fn ids(&self) -> impl DoubleEndedIterator<Item = UsageId> + ExactSizeIterator + use<> {
+        (0..self.nodes.len() as u32).map(UsageId)
+    }
+
+    pub fn get(&self, node: UsageId) -> Option<&Node> {
+        self.nodes.get(node.index())
+    }
+
+    /// The path of `node`.
+    pub fn path(&self, node: UsageId) -> PathBuf {
+        let parts: Vec<&OsStr> =
+            self.ancestry(node).filter_map(|n| self[n].kind.name()).map(NodeName::os_name).collect();
         let mut path = self.root.clone();
         path.extend(parts.iter().rev());
         path
+    }
+
+    /// `node` and the folders above it, up to the root.
+    pub fn ancestry(&self, node: UsageId) -> impl Iterator<Item = UsageId> + '_ {
+        std::iter::successors(Some(node), |&n| self[n].parent)
+    }
+
+    /// Adds `node` as the last child of its parent (or as the root); returns its id.
+    pub fn push(&mut self, node: Node) -> UsageId {
+        let id = UsageId::from_usize(self.nodes.len());
+        if let Some(parent) = node.parent {
+            self[parent].children.push(id);
+        }
+        self.nodes.push(node);
+        id
+    }
+}
+
+impl Index<UsageId> for UsageTree {
+    type Output = Node;
+
+    fn index(&self, node: UsageId) -> &Node {
+        &self.nodes[node.index()]
+    }
+}
+
+impl IndexMut<UsageId> for UsageTree {
+    fn index_mut(&mut self, node: UsageId) -> &mut Node {
+        &mut self.nodes[node.index()]
     }
 }
 
@@ -65,6 +193,8 @@ pub struct ScanProgress {
     pub bytes: u64,
     pub files: u64,
     pub folders: u64,
+    /// Folders whose contents could not be read: the other totals leave them out.
+    pub unreadable: u64,
 }
 
 /// Scans `root`; `progress` gets running totals about five times a second.
@@ -74,18 +204,9 @@ pub fn scan(
     control: &Control,
     progress: &mut dyn FnMut(ScanProgress),
 ) -> Result<UsageTree, Cancelled> {
-    let mut tree = UsageTree { root: root.to_path_buf(), nodes: Vec::new() };
-    tree.nodes.push(Node {
-        name: String::new(),
-        raw: None,
-        kind: NodeKind::Folder,
-        size: 0,
-        files: 0,
-        parent: 0,
-        children: Vec::new(),
-    });
+    let mut tree = UsageTree::empty(root.to_path_buf());
     let volumes = reader.volumes(root);
-    let mut stack: Vec<(u32, LocalPath)> = vec![(0, root.clone())];
+    let mut stack: Vec<(UsageId, LocalPath)> = vec![(UsageId::ROOT, root.clone())];
     let mut totals = ScanProgress::default();
     let mut last = Instant::now();
     let mut files: Vec<(OsString, u64)> = Vec::new();
@@ -96,8 +217,9 @@ pub fn scan(
         files.clear();
         let (mut rest_size, mut rest_files) = (0u64, 0u64);
         let mut folders = Vec::new();
-        // Unreadable folders count as empty. Only folders and the largest files get a name (an allocation).
-        let _ = reader.read_dir(&dir, &mut |name, meta| {
+        // Unreadable folders count as empty (and are counted). Only folders and the largest files get a name (an
+        // allocation).
+        let read = reader.read_dir(&dir, &mut |name, meta| {
             if meta.kind.is_folder() {
                 totals.folders += 1;
                 // Links only where the platform enters them (cloud folders), never another file system.
@@ -122,31 +244,21 @@ pub fn scan(
             rest_size += dropped;
             rest_files += 1;
         });
+        if read.is_err() {
+            totals.unreadable += 1;
+        }
         for (name, size) in files.drain(..) {
-            let (name, raw) = node_name(name);
-            let node = Node { name, raw, kind: NodeKind::File, size, files: 1, parent: index, children: Vec::new() };
-            let child = push(&mut tree, index, node);
+            let node = Node::leaf(NodeKind::File(NodeName::from_os_string(name)), size, 1, Some(index));
+            let child = tree.push(node);
             add_up(&mut tree, child);
         }
         if rest_files > 0 {
-            let node = Node {
-                name: String::new(),
-                raw: None,
-                kind: NodeKind::SmallerFiles,
-                size: rest_size,
-                files: rest_files,
-                parent: index,
-                children: Vec::new(),
-            };
-            let child = push(&mut tree, index, node);
+            let child = tree.push(Node::leaf(NodeKind::SmallerFiles, rest_size, rest_files, Some(index)));
             add_up(&mut tree, child);
         }
         for name in folders {
             let path = dir.join(&name);
-            let (name, raw) = node_name(name);
-            let node =
-                Node { name, raw, kind: NodeKind::Folder, size: 0, files: 0, parent: index, children: Vec::new() };
-            let child = push(&mut tree, index, node);
+            let child = tree.push(Node::leaf(NodeKind::Folder(NodeName::from_os_string(name)), 0, 0, Some(index)));
             stack.push((child, path));
         }
         if last.elapsed() >= PROGRESS_INTERVAL {
@@ -155,58 +267,48 @@ pub fn scan(
         }
     }
     // Largest first everywhere.
-    for i in 0..tree.nodes.len() {
-        let mut children = std::mem::take(&mut tree.nodes[i].children);
-        children.sort_unstable_by(|&a, &b| tree.nodes[b as usize].size.cmp(&tree.nodes[a as usize].size));
-        tree.nodes[i].children = children;
+    for i in tree.ids() {
+        let mut children = std::mem::take(&mut tree[i].children);
+        children.sort_unstable_by(|&a, &b| tree[b].size.cmp(&tree[a].size));
+        tree[i].children = children;
     }
+    tree.unreadable = totals.unreadable;
     Ok(tree)
 }
 
-/// The shown name of an item and, for a name that is not valid Unicode, the name on disk (kept for its path).
-fn node_name(name: OsString) -> (String, Option<Box<OsStr>>) {
-    match name.into_string() {
-        Ok(name) => (name, None),
-        Err(raw) => (raw.to_string_lossy().into_owned(), Some(raw.into_boxed_os_str())),
-    }
-}
-
-fn push(tree: &mut UsageTree, parent: u32, node: Node) -> u32 {
-    let index = tree.nodes.len() as u32;
-    tree.nodes.push(node);
-    tree.nodes[parent as usize].children.push(index);
-    index
-}
-
-/// Adds the size and file count of leaf `i` to all its ancestors.
-fn add_up(tree: &mut UsageTree, i: u32) {
-    let (size, files) = (tree.nodes[i as usize].size, tree.nodes[i as usize].files);
-    let mut p = tree.nodes[i as usize].parent;
-    loop {
-        let node = &mut tree.nodes[p as usize];
+/// Adds the size and file count of leaf `leaf` to all its ancestors.
+fn add_up(tree: &mut UsageTree, leaf: UsageId) {
+    let (size, files) = (tree[leaf].size, tree[leaf].files);
+    let mut at = tree[leaf].parent;
+    while let Some(p) = at {
+        let node = &mut tree[p];
         node.size += size;
         node.files += files;
-        if p == 0 {
-            break;
-        }
-        p = node.parent;
+        at = node.parent;
     }
 }
 
-/// A rectangle (x, y, width, height).
-pub type Rect = [f32; 4];
+/// A rectangle of a treemap.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Rect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
 
 /// Squarified treemap (Bruls, Huizing, van Wijk): places `sizes` (largest first) into `area`, as close to squares
 /// as possible. Returns one rectangle per size, in the same order; zero sizes get empty rectangles.
 pub fn squarify(sizes: &[u64], area: Rect, out: &mut Vec<Rect>) {
     out.clear();
-    out.resize(sizes.len(), [area[0], area[1], 0.0, 0.0]);
+    out.resize(sizes.len(), Rect { width: 0.0, height: 0.0, ..area });
     let total: f64 = sizes.iter().map(|&s| s as f64).sum();
-    if total <= 0.0 || area[2] <= 0.0 || area[3] <= 0.0 {
+    if total <= 0.0 || area.width <= 0.0 || area.height <= 0.0 {
         return;
     }
-    let scale = (area[2] as f64 * area[3] as f64) / total;
-    let [mut x, mut y, mut w, mut h] = area.map(f64::from);
+    let scale = (area.width as f64 * area.height as f64) / total;
+    let (mut x, mut y, mut w, mut h) =
+        (f64::from(area.x), f64::from(area.y), f64::from(area.width), f64::from(area.height));
     let mut start = 0;
     while start < sizes.len() {
         let side = w.min(h);
@@ -229,10 +331,11 @@ pub fn squarify(sizes: &[u64], area: Rect, out: &mut Vec<Rect>) {
         let mut offset = 0.0;
         for (i, &s) in sizes.iter().enumerate().take(end).skip(start) {
             let length = if thickness > 0.0 { s as f64 * scale / thickness } else { 0.0 };
+            let (along, across) = (length as f32, thickness as f32);
             out[i] = if w >= h {
-                [x as f32, (y + offset) as f32, thickness as f32, length as f32]
+                Rect { x: x as f32, y: (y + offset) as f32, width: across, height: along }
             } else {
-                [(x + offset) as f32, y as f32, length as f32, thickness as f32]
+                Rect { x: (x + offset) as f32, y: y as f32, width: along, height: across }
             };
             offset += length;
         }

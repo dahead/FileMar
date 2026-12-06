@@ -8,7 +8,7 @@
 use super::{Metro, Slot, node_of};
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::tree::{NONE, Tree, remap, with_changes};
+use filemar_fs::tree::{NodeId, Tree, remap, with_changes};
 use filemar_view::node_tags::NodeTags;
 use filemar_view::view_cx::ViewMut;
 use std::ffi::OsStr;
@@ -46,17 +46,16 @@ impl Metro {
             return;
         };
         let map = remap(&old, &tree);
-        let node = |n: u32| map.get(n as usize).copied().unwrap_or(NONE);
+        let node = |n: NodeId| map.get(n.index()).copied().flatten();
         self.plan.remap(node);
         self.stations.remap_picked(node);
-        self.picks.set_cursor(self.picks.cursor().map(node).filter(|&n| n != NONE));
-        let tip = self.hover.tip().map(|(r, n)| (r, node(n))).filter(|t| t.1 != NONE);
+        self.picks.set_cursor(self.picks.cursor().and_then(node));
+        let tip = self.hover.tip().and_then(|(r, n)| Some((r, node(n)?)));
         self.hover.set(self.hover.hovered(), tip);
         self.travel.set_carried(true);
         let tags = tags.unwrap_or_else(|| {
             let old = self.states.node_tags();
-            let mut tags: NodeTags =
-                old.iter().filter(|(n, _)| node(*n) != NONE).map(|(n, v)| (node(*n), v.clone())).collect();
+            let mut tags: NodeTags = old.iter().filter_map(|(n, v)| Some((node(*n)?, v.clone()))).collect();
             tags.sort_unstable_by_key(|(n, _)| *n);
             tags
         });

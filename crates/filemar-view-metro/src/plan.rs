@@ -4,11 +4,11 @@
 //! folders (tree nodes) that show all their subfolders with a count of their changes.
 
 use crate::model::Map;
-use filemar_fs::tree::NONE;
+use filemar_fs::tree::NodeId;
 use filemar_ui_base::axis::Orientation;
 
 /// What a layout was made for: the tree's arrival, the orientation, the node of "YOU" and the count of folds.
-pub(super) type PlanKey = (u64, Orientation, Option<u32>, u64);
+pub(super) type PlanKey = (u64, Orientation, Option<NodeId>, u64);
 
 #[derive(Default)]
 pub(super) struct Plan {
@@ -17,7 +17,7 @@ pub(super) struct Plan {
     layouts: u64,
     labels: Vec<f32>,
     here: Option<u32>,
-    unfolded: Vec<u32>,
+    unfolded: Vec<NodeId>,
     folds: u64,
 }
 
@@ -31,7 +31,7 @@ impl Plan {
     }
 
     /// The key of a layout of tree arrival `trees` in `orientation` with "YOU" at `node`.
-    pub(super) fn key(&self, trees: u64, orientation: Orientation, node: Option<u32>) -> PlanKey {
+    pub(super) fn key(&self, trees: u64, orientation: Orientation, node: Option<NodeId>) -> PlanKey {
         (trees, orientation, node, self.folds)
     }
 
@@ -48,7 +48,7 @@ impl Plan {
     }
 
     /// The station of tree node `node` on the map (the keyboard focus's station, if on the map).
-    pub(super) fn station(&self, node: Option<u32>) -> Option<u32> {
+    pub(super) fn station(&self, node: Option<NodeId>) -> Option<u32> {
         node.and_then(|n| self.map.station_of(n))
     }
 
@@ -61,7 +61,7 @@ impl Plan {
         &mut self.labels
     }
 
-    pub(super) fn unfolded(&self) -> &[u32] {
+    pub(super) fn unfolded(&self) -> &[NodeId] {
         &self.unfolded
     }
 
@@ -81,20 +81,19 @@ impl Plan {
     }
 
     /// A new tree of the same anchor: the stations, the unfolded folders and "YOU" name its nodes (`node` maps an
-    /// old node to the new one, gone ones to [`NONE`]).
-    pub(super) fn remap(&mut self, node: impl Fn(u32) -> u32) {
+    /// old node to the new one, gone ones to `None`).
+    pub(super) fn remap(&mut self, node: impl Fn(NodeId) -> Option<NodeId>) {
         for st in &mut self.map.stations {
-            st.node = node(st.node);
+            st.node = st.node.and_then(&node);
         }
-        self.unfolded.iter_mut().for_each(|n| *n = node(*n));
-        self.unfolded.retain(|&n| n != NONE);
+        self.unfolded = self.unfolded.iter().filter_map(|&n| node(n)).collect();
         if let Some(built) = &mut self.built {
-            built.2 = built.2.map(&node).filter(|&n| n != NONE);
+            built.2 = built.2.and_then(&node);
         }
     }
 
     /// Shows all of folder `node`'s subfolders.
-    pub(super) fn unfold(&mut self, node: u32) {
+    pub(super) fn unfold(&mut self, node: NodeId) {
         if !self.unfolded.contains(&node) {
             self.unfolded.push(node);
             self.folds += 1;
@@ -102,7 +101,7 @@ impl Plan {
     }
 
     /// Prunes the subfolders of `nodes` again.
-    pub(super) fn fold(&mut self, nodes: &[u32]) {
+    pub(super) fn fold(&mut self, nodes: &[NodeId]) {
         self.unfolded.retain(|n| !nodes.contains(n));
         self.folds += 1;
     }

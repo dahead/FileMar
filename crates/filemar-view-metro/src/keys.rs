@@ -8,9 +8,9 @@
 
 use super::plan::Plan;
 use super::{Metro, top_name};
+use crate::model::{NO_STATION, TOP_NODE};
 use filemar_core::keys::Key;
 use filemar_fs::listing::SelectGesture;
-use filemar_fs::tree::NONE;
 use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::keys::Pressed;
 use filemar_view::view_cx::ViewMut;
@@ -84,10 +84,9 @@ impl Metro {
 
     /// Moves the focus to station `s` from the keyboard: it alone is selected, Shift adds it, Ctrl only focuses it.
     pub(super) fn key_go(&mut self, vcx: &mut ViewMut<'_>, s: u32, m: Modifiers) {
-        let node = self.plan.map().stations[s as usize].node;
-        if node == NONE {
+        let Some(node) = self.plan.map().stations[s as usize].node else {
             return; // its folder is gone, the next paint builds the map without it
-        }
+        };
         if m.control || m.platform {
             self.picks.set_cursor(Some(node));
         } else {
@@ -112,15 +111,10 @@ impl Metro {
             return;
         }
         let start = self.plan.station(self.picks.cursor()).map_or(0, |s| s + skip_current as u32);
-        let found = (0..n).map(|k| (start + k) % n).find(|&s| {
-            let node = map.stations[s as usize].node;
-            if node == NONE {
-                false
-            } else if node == 0 {
-                top_name(&self.slot).to_lowercase().starts_with(prefix)
-            } else {
-                tree.lower(node).starts_with(prefix)
-            }
+        let found = (0..n).map(|k| (start + k) % n).find(|&s| match map.stations[s as usize].node {
+            None => false,
+            Some(TOP_NODE) => top_name(&self.slot).to_lowercase().starts_with(prefix),
+            Some(node) => tree.lower(node).starts_with(prefix),
         });
         if let Some(s) = found {
             self.key_go(vcx, s, Modifiers::none());
@@ -143,15 +137,15 @@ fn step_from(plan: &Plan, cursor: Option<u32>, step: Step) -> Option<u32> {
         Step::Up => st.parent,
         Step::Previous if cur > siblings.start => cur - 1,
         Step::Next if cur + 1 < siblings.end => cur + 1,
-        Step::Previous | Step::Next => NONE,
+        Step::Previous | Step::Next => NO_STATION,
         Step::Terminus => {
             let mut s = cur;
-            while map.stations[s as usize].main != NONE {
+            while map.stations[s as usize].main != NO_STATION {
                 s = map.stations[s as usize].main;
             }
             s
         }
         Step::Top => 0,
     };
-    (found != NONE && found != cur).then_some(found)
+    (found != NO_STATION && found != cur).then_some(found)
 }

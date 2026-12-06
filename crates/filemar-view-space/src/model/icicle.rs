@@ -5,13 +5,14 @@
 //! at the end of their parent. Only bars that reach into the width are laid out.
 
 use super::tree::{NONE, Spans};
-use filemar_fs::usage::UsageTree;
+use filemar_fs::usage::{UsageId, UsageTree};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Bar {
     /// The node, or [`NONE`] for the tail of the smallest children of `parent`.
-    pub node: u32,
-    pub parent: u32,
+    pub node: UsageId,
+    /// The folder `node` is in ([`NONE`] for the root).
+    pub parent: UsageId,
     /// Rows below the base node (the base: 0).
     pub level: u16,
     /// Left and right edge (pixels from the left of the width; may lie outside it).
@@ -25,7 +26,7 @@ pub(crate) struct Bar {
 /// pixels, and the least width of a bar.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Frame {
-    pub base: u32,
+    pub base: UsageId,
     pub levels: u16,
     pub window: (f64, f64),
     pub width: f32,
@@ -43,15 +44,15 @@ pub(crate) fn layout(tree: &UsageTree, spans: &Spans, frame: Frame, out: &mut Ve
     let x = |t: f64| ((t - va) * scale) as f32;
     let mut stack = vec![(frame.base, 0u16)];
     while let Some((node, level)) = stack.pop() {
-        let (x0, x1) = (x(spans.start[node as usize]), x(spans.end(node)));
-        out.push(Bar { node, parent: tree.nodes[node as usize].parent, level, x0, x1, tail: 0 });
+        let (x0, x1) = (x(spans.start[node.index()]), x(spans.end(node)));
+        out.push(Bar { node, parent: tree[node].parent.unwrap_or(NONE), level, x0, x1, tail: 0 });
         if level + 1 >= frame.levels {
             continue;
         }
         // Pushed in reverse below, so the stack hands out the largest child first.
         let first = stack.len();
-        for (k, &c) in tree.nodes[node as usize].children.iter().enumerate() {
-            let (c0, c1) = (x(spans.start[c as usize]), x(spans.end(c)));
+        for (k, &c) in tree[node].children.iter().enumerate() {
+            let (c0, c1) = (x(spans.start[c.index()]), x(spans.end(c)));
             if c0 > frame.width {
                 break;
             }
@@ -70,7 +71,7 @@ pub(crate) fn layout(tree: &UsageTree, spans: &Spans, frame: Frame, out: &mut Ve
 }
 
 /// The window that shows `node` whole.
-pub(crate) fn window_of(spans: &Spans, node: u32) -> (f64, f64) {
-    let start = spans.start[node as usize];
-    (start, start + spans.share[node as usize].max(f64::MIN_POSITIVE))
+pub(crate) fn window_of(spans: &Spans, node: UsageId) -> (f64, f64) {
+    let start = spans.start[node.index()];
+    (start, start + spans.share[node.index()].max(f64::MIN_POSITIVE))
 }

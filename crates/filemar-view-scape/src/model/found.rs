@@ -4,7 +4,6 @@
 //! match, each platform walked through once, so a keystroke costs about one pass over the scene.
 
 use super::scene::Scene;
-use filemar_fs::tree::NONE;
 
 /// What a search found in a scene.
 #[derive(Default, Debug)]
@@ -38,10 +37,10 @@ impl Found {
         self.bright.resize(scene.blocks().len(), false);
         self.wires.clear();
         // Per platform: the member whose wire arrives at it and the platform that wire comes from.
-        let mut arrival = vec![(NONE, NONE); scene.blocks().len()];
+        let mut arrival: Vec<Option<(u32, u32)>> = vec![None; scene.blocks().len()];
         for road in scene.roads() {
             for i in road.members.0..road.members.1 {
-                arrival[scene.members()[i as usize].block as usize] = (i, road.parent);
+                arrival[scene.members()[i as usize].block as usize] = Some((i, road.parent));
             }
         }
         let mut lit = vec![false; scene.members().len()];
@@ -51,8 +50,8 @@ impl Found {
             let mut platform = group.first;
             loop {
                 self.bright[platform as usize] = true;
-                let (member, from) = arrival[platform as usize];
-                if member == NONE || std::mem::replace(&mut lit[member as usize], true) {
+                let Some((member, from)) = arrival[platform as usize] else { break };
+                if std::mem::replace(&mut lit[member as usize], true) {
                     break;
                 }
                 self.wires.push(member);

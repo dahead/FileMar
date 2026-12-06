@@ -8,7 +8,7 @@ use super::render::SpriteDraw;
 use crate::theme as tf;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::tree::{Limits, NodeKind, Tree, scan};
+use filemar_fs::tree::{Limits, Tree, scan};
 use filemar_view::scan_job::{Feed, ScanJob};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use std::collections::HashMap;
@@ -135,7 +135,7 @@ impl Counts {
         let c = self;
         let node = *c.nodes.get(vcx.core.listing().os_name(item))?;
         let n = &c.tree.as_deref()?.nodes()[node as usize];
-        (n.kind == NodeKind::Folder { read: true }).then_some(n.entries)
+        n.contents().map(|c| c.entries)
     }
 
     /// Whether the counts of the shown folder are still being read.

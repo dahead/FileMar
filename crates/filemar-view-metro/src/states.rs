@@ -13,7 +13,7 @@ use filemar_core::folder_colors::Rgb;
 use filemar_core::step::Step;
 use filemar_fs::listing::TextFilter;
 use filemar_fs::tags::TagSet;
-use filemar_fs::tree::{NONE, Node, Tree};
+use filemar_fs::tree::{NodeFlag, NodeId, Tree};
 use filemar_view::node_tags::NodeTags;
 use filemar_view::view_cx::ViewMut;
 use std::collections::{HashMap, HashSet};
@@ -26,7 +26,7 @@ const LEADS: u8 = 1;
 #[derive(Default)]
 pub(super) struct States {
     /// Cut folders (nodes), and the (cut version, trees) they were found for.
-    cut: HashSet<u32>,
+    cut: HashSet<NodeId>,
     cut_key: Option<(u64, u64)>,
     /// Each node's folder color (empty without colors), and the (colors version, trees) they follow.
     colors: Vec<Option<Rgb>>,
@@ -35,7 +35,7 @@ pub(super) struct States {
     /// version, values version) those follow.
     tag_values: NodeTags,
     values_version: u64,
-    sets: HashMap<u32, TagSet>,
+    sets: HashMap<NodeId, TagSet>,
     sets_key: Option<(u64, u64)>,
 }
 
@@ -77,12 +77,12 @@ impl States {
             if !colors.is_empty() {
                 // A parent always comes before its children, so its path and color are there when they come.
                 let mut paths: Vec<std::path::PathBuf> = Vec::with_capacity(tree.nodes().len());
-                for (i, n) in tree.nodes().iter().enumerate() {
-                    let (path, parent) = match n.parent {
-                        NONE => (anchor.to_path_buf(), colors.inherited(anchor)),
-                        p => (paths[p as usize].join(tree.os_name(i as u32)), s.colors[p as usize]),
+                for id in tree.ids() {
+                    let (path, parent) = match tree[id].parent {
+                        None => (anchor.to_path_buf(), colors.inherited(anchor)),
+                        Some(p) => (paths[p.index()].join(tree.os_name(id)), s.colors[p.index()]),
                     };
-                    s.colors.push(if n.parent == NONE { parent } else { colors.get(&path).or(parent) });
+                    s.colors.push(if tree[id].parent.is_none() { parent } else { colors.get(&path).or(parent) });
                     paths.push(path);
                 }
             }
@@ -97,17 +97,17 @@ impl States {
     }
 
     /// Whether node `node` is cut.
-    pub(super) fn cut(&self, node: u32) -> bool {
+    pub(super) fn cut(&self, node: NodeId) -> bool {
         !self.cut.is_empty() && self.cut.contains(&node)
     }
 
     /// The color the user gave the folder of node `node` (or its nearest colored ancestor).
-    pub(super) fn color(&self, node: u32) -> Option<Rgb> {
-        self.colors.get(node as usize).copied().flatten()
+    pub(super) fn color(&self, node: NodeId) -> Option<Rgb> {
+        self.colors.get(node.index()).copied().flatten()
     }
 
     /// The tags of node `node`.
-    pub(super) fn tags(&self, node: u32) -> TagSet {
+    pub(super) fn tags(&self, node: NodeId) -> TagSet {
         self.sets.get(&node).copied().unwrap_or_default()
     }
 
@@ -150,13 +150,15 @@ impl Search {
             };
             sr.marks.resize(tree.nodes().len(), 0);
             // Children come after their parents: one pass from the end carries "leads to a match" up.
-            for i in (1..tree.nodes().len()).rev() {
-                if matches(tree.lower(i as u32)) {
+            for id in tree.ids().skip(1).rev() {
+                let i = id.index();
+                if matches(tree.lower(id)) {
                     sr.marks[i] |= MATCHES | LEADS;
                 }
-                let parent = tree.nodes()[i].parent;
-                if sr.marks[i] != 0 && parent != NONE {
-                    sr.marks[parent as usize] |= LEADS;
+                if sr.marks[i] != 0
+                    && let Some(parent) = tree[id].parent
+                {
+                    sr.marks[parent.index()] |= LEADS;
                 }
             }
             sr.rank_matches(map);
@@ -174,7 +176,7 @@ impl Search {
             let Some(st) = stations.get(s as usize) else { continue };
             self.rank[s as usize] = next;
             next += 1;
-            if self.marks.get(st.node as usize).is_some_and(|&m| m & MATCHES != 0) {
+            if st.node.and_then(|n| self.marks.get(n.index())).is_some_and(|&m| m & MATCHES != 0) {
                 self.stations.push(s);
             }
             stack.extend(st.children().rev());
@@ -182,13 +184,13 @@ impl Search {
     }
 
     /// The search leaves node `node` out: it neither matches nor leads to a match.
-    pub(super) fn faded(&self, node: u32) -> bool {
-        self.marks.get(node as usize).is_some_and(|&m| m == 0)
+    pub(super) fn faded(&self, node: NodeId) -> bool {
+        self.marks.get(node.index()).is_some_and(|&m| m == 0)
     }
 
     /// Node `node` matches the search.
-    pub(super) fn matches(&self, node: u32) -> bool {
-        self.marks.get(node as usize).is_some_and(|&m| m & MATCHES != 0)
+    pub(super) fn matches(&self, node: NodeId) -> bool {
+        self.marks.get(node.index()).is_some_and(|&m| m & MATCHES != 0)
     }
 
     /// Whether the search has a station to go to.
@@ -215,11 +217,11 @@ impl Search {
 }
 
 /// Whether node `node` of `tree` carries the scan's flag `flag`.
-pub(super) fn flag(tree: Option<&Tree>, node: u32, flag: u8) -> bool {
-    tree.and_then(|t| t.nodes().get(node as usize)).is_some_and(|n| n.flags & flag != 0)
+pub(super) fn flag(tree: Option<&Tree>, node: NodeId, flag: NodeFlag) -> bool {
+    tree.and_then(|t| t.get(node)).is_some_and(|n| n.flags.has(flag))
 }
 
 /// Whether node `node` of `tree` is hidden.
-pub(super) fn hidden(tree: Option<&Tree>, node: u32) -> bool {
-    flag(tree, node, Node::HIDDEN)
+pub(super) fn hidden(tree: Option<&Tree>, node: NodeId) -> bool {
+    flag(tree, node, NodeFlag::Hidden)
 }

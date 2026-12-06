@@ -55,7 +55,7 @@ impl Space {
         let hovered = self.hover.hovered();
         let mut size = String::new();
         for h in &hits {
-            let node = (h.node != NONE).then(|| &tree.nodes[h.node as usize]);
+            let node = (h.node != NONE).then(|| &tree[h.node]);
             let (fill, selected) = self.fill(&vcx.read(), &tree, h.node, h.parent, colors);
             pt.rect(h.rect, ts::RADIUS, fill);
             let lit = hovered.is_some_and(|n| h.node != NONE && crate::model::is_below(&tree, n, h.node));

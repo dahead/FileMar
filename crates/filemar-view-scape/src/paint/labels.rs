@@ -147,11 +147,12 @@ impl Frame<'_> {
             }
             Owner::Node(n) => {
                 let Some(tree) = &self.survey.tree else { return };
-                let node = &tree.nodes()[n as usize];
+                let node = &tree[n];
                 match block.look {
                     Look::File(_) => format::size_human(node.size, &mut out[0]),
                     Look::Platform { read: true } => {
-                        out[0] = filemar_i18n::tn!("common.items", node.entries as usize, node.entries)
+                        let entries = node.contents().map_or(0, |c| c.entries);
+                        out[0] = filemar_i18n::tn!("common.items", entries as usize, entries)
                     }
                     Look::Platform { read: false } => out[0] = t("scape.not_read").to_owned(),
                 }

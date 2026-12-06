@@ -26,7 +26,7 @@ use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::path::Place;
-use filemar_fs::usage::UsageTree;
+use filemar_fs::usage::{UsageId, UsageTree};
 use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::geom::Rect;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
@@ -87,8 +87,9 @@ pub const SPEC: ViewSpec = ViewSpec {
 struct Hit {
     /// The node's rectangle, or (sunburst) the bounding box of its arc.
     rect: Rect,
-    node: u32,
-    parent: u32,
+    node: UsageId,
+    /// The folder `node` is in ([`NONE`] for the root).
+    parent: UsageId,
     /// Levels below the focus, and (treemap) whether its children are laid out inside it.
     level: u16,
     opened: bool,
@@ -108,21 +109,21 @@ pub(crate) struct Space {
     colors: colors::NodeColors,
     framing: framing::Framing,
     /// The hovered node, and its tooltip: its rectangle, the node and (for a tail) the parent and where it starts.
-    hover: Hover<u32, (u32, u32, u32)>,
+    hover: Hover<UsageId, (UsageId, UsageId, u32)>,
     /// The keyboard focus, and the list's cursor item it last followed.
-    picks: Picks<u32>,
+    picks: Picks<UsageId>,
     /// The chart's area and what the last frame drew.
     map: HitMap<Hit>,
     /// The folder node a drag is over, and the press waiting for its release.
-    drops: DropState<u32, input::Press>,
+    drops: DropState<UsageId, input::Press>,
     tiles: treemap::Tiles,
     rings: sunburst::Rings,
     side: sun_list::SideList,
 }
 
 impl Space {
-    fn depth(&self, node: u32) -> u16 {
-        self.spans.depth.get(node as usize).copied().unwrap_or(0)
+    fn depth(&self, node: UsageId) -> u16 {
+        self.spans.depth.get(node.index()).copied().unwrap_or(0)
     }
 
     /// The window and the top row (a depth below the root) in this frame, and whether a glide still runs.
@@ -131,7 +132,7 @@ impl Space {
     }
 
     /// Moves the focus to `node`, gliding from where the chart is now.
-    fn set_focus(&mut self, node: u32, now: f64, duration: f32) {
+    fn set_focus(&mut self, node: UsageId, now: f64, duration: f32) {
         let Some(tree) = self.slot.model().cloned() else { return };
         let (from, from_top, gliding) = self.current(now, duration);
         let base = model::common_ancestor(&tree, &self.spans, self.framing.base(gliding), node);
@@ -141,7 +142,7 @@ impl Space {
     }
 
     /// The node the rows are laid out from in this frame.
-    fn base(&self, gliding: bool) -> u32 {
+    fn base(&self, gliding: bool) -> UsageId {
         self.framing.base(gliding)
     }
 
@@ -168,7 +169,7 @@ impl Space {
 
     /// The bar of `node` drawn in the last frame (in the sunburst its side list row where it has one, else the
     /// bounding box of its arc).
-    fn rect_of(&self, node: u32) -> Option<Rect> {
+    fn rect_of(&self, node: UsageId) -> Option<Rect> {
         let row = self.map.hits().iter().find(|h| h.node == node && h.arc.is_none());
         row.or_else(|| self.map.hits().iter().find(|h| h.node == node)).map(|h| h.rect)
     }
@@ -179,7 +180,7 @@ impl Space {
     pub(crate) fn tip_spot(&self, vcx: &ViewRead<'_>) -> Option<(Rect, usize)> {
         let (rect, (node, parent, _)) =
             self.hover.tip().filter(|_| matches!(vcx.core.mode(), crate::ICICLE | crate::TREEMAP | crate::SUNBURST))?;
-        Some((rect, if node == NONE { (1 << 32) | parent as usize } else { node as usize }))
+        Some((rect, if node == NONE { (1 << 32) | parent.index() } else { node.index() }))
     }
 
     /// The watcher changed the shown folder: the space views patch its level once their scan is done.
@@ -203,7 +204,7 @@ impl Space {
     }
 
     /// The place a folder `node` opens as: a list item's, else the one its path in the tree names.
-    fn place(&self, vcx: &ViewRead<'_>, node: u32) -> Option<Place> {
+    fn place(&self, vcx: &ViewRead<'_>, node: UsageId) -> Option<Place> {
         match self.item(vcx, node) {
             Some(item) => vcx.item_place(item),
             None => vcx.place_at(&self.path(vcx, node)?),
@@ -211,17 +212,17 @@ impl Space {
     }
 
     /// The path of `node` (in a flat tree its list item's, which may lie in a subfolder of search results).
-    fn path(&self, vcx: &ViewRead<'_>, node: u32) -> Option<PathBuf> {
+    fn path(&self, vcx: &ViewRead<'_>, node: UsageId) -> Option<PathBuf> {
         let tree = self.slot.get()?;
-        if node == NONE || node as usize >= tree.nodes.len() {
+        if node == NONE || tree.get(node).is_none() {
             return None;
         }
-        if node == 0 || !self.nodes.is_flat() {
+        if node == UsageId::ROOT || !self.nodes.is_flat() {
             return Some(tree.path(node));
         }
         // Taken from the list's items: an older list's items stand for nothing now.
         let flat = self.nodes.flat(vcx.core.content().index_stamp())?;
-        match flat.get(node as usize - 1) {
+        match flat.get(node.index() - 1) {
             Some(&item) if vcx.core.listing().contains(item) => vcx.item_location(item).map(|f| f.to_path_buf()),
             _ => Some(tree.path(node)),
         }
@@ -245,7 +246,7 @@ impl Space {
             self.picks.set_cursor(None);
             self.hover.set(None, self.hover.tip());
             self.framing.reset();
-            self.side.show(0);
+            self.side.show(UsageId::ROOT);
             self.scan(vcx, feed);
         } else if !self.slot.job().fits(Source::of(feed, vcx.built_stamp(), vcx.core.content().refresh_generation())) {
             self.slot.set_stale(false);
@@ -255,7 +256,7 @@ impl Space {
             self.patch(vcx);
         }
         if let Some(tree) = self.slot.model().cloned() {
-            let focus = model::node_of(&tree, vcx.core.folder()).unwrap_or(0);
+            let focus = model::node_of(&tree, vcx.core.folder()).unwrap_or(UsageId::ROOT);
             if focus != self.framing.focus() {
                 self.set_focus(focus, now, duration);
             }
@@ -264,7 +265,7 @@ impl Space {
     }
 
     /// The folder color of `node`.
-    fn color(&self, node: u32) -> Option<gpui::Rgba> {
+    fn color(&self, node: UsageId) -> Option<gpui::Rgba> {
         let c = self.colors.get(node)?;
         Some(c.to_rgba())
     }
@@ -282,7 +283,7 @@ impl Space {
             return Some(filemar_i18n::tf!("disk.scanning_files", size, files));
         }
         let tree = self.slot.get()?;
-        let n = tree.nodes.get(self.framing.focus() as usize)?;
+        let n = tree.get(self.framing.focus())?;
         size_human(n.size, &mut size);
         thousands(n.files, &mut files);
         Some(filemar_i18n::tf!("disk.size_in_files", size, files))

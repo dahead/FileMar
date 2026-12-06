@@ -8,7 +8,7 @@ use crate::model::{Block, Look, Owner};
 use crate::picked::Picked;
 use crate::theme::{self as sm, ScapeColors};
 use crate::{Effects, FsnState, Rig, ScapeCanvas, SceneKey, Stage, Survey};
-use filemar_fs::tree::Node;
+use filemar_fs::tree::NodeFlag;
 use filemar_ui_base::color::RgbExt;
 use filemar_view::view_cx::ViewRead;
 use filemar_view::view_parts::{DropState, Hover};
@@ -66,17 +66,17 @@ impl Frame<'_> {
         let states = &self.fsn.states;
         let body = if states.cut(vcx, block.owner) {
             Body::Wire
-        } else if f & Node::LINK != 0 {
+        } else if f.has(NodeFlag::Link) {
             Body::Shell
-        } else if f & Node::HIDDEN != 0 {
+        } else if f.has(NodeFlag::Hidden) {
             Body::Glass
         } else {
             Body::Solid
         };
-        let denied = f & Node::DENIED != 0;
+        let denied = f.has(NodeFlag::Denied);
         let material = if denied {
             Some(c.denied)
-        } else if f & Node::FOREIGN != 0 {
+        } else if f.has(NodeFlag::Foreign) {
             Some(c.foreign)
         } else {
             None

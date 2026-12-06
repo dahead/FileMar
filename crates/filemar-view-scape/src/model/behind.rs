@@ -17,7 +17,7 @@ use filemar_fs::listing::Ext;
 use filemar_fs::listing::natural_cmp;
 use filemar_fs::path::LocalPath;
 use filemar_fs::time::Timestamp;
-use filemar_fs::tree::FileClass;
+use filemar_fs::tree::{FileClass, NodeFlags};
 use std::cmp::Ordering;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -120,7 +120,7 @@ impl Hinterland {
             owner: Owner::Behind(0),
             look: Look::Platform { read: true },
             patina: aged(0),
-            flags: 0,
+            flags: NodeFlags::NONE,
         });
         let mut bounds = platform;
         let first_file = 1 + self.before + self.after;
@@ -136,7 +136,7 @@ impl Hinterland {
             };
             bounds = bounds.union(&aabb);
             let (owner, look) = (Owner::Behind(i as u32), Look::File(class));
-            scene.add_block(Block { aabb, owner, look, patina: aged(i), flags: 0 });
+            scene.add_block(Block { aabb, owner, look, patina: aged(i), flags: NodeFlags::NONE });
         }
         let more = self.more;
         let size = KnownSize::AtLeast(self.files_size);
@@ -166,7 +166,13 @@ impl Hinterland {
             };
             let b = scene.blocks().len() as u32;
             let look = Look::Platform { read: false };
-            scene.add_block(Block { aabb, owner: Owner::Behind(i as u32), look, patina: aged(i), flags: 0 });
+            scene.add_block(Block {
+                aabb,
+                owner: Owner::Behind(i as u32),
+                look,
+                patina: aged(i),
+                flags: NodeFlags::NONE,
+            });
             scene.add_group(Group { bounds: aabb, first: b, end: b + 1, more: 0, size: KnownSize::Unknown });
             let way = way(scene, x);
             members.push(Member { block: b, sign: vec3(x, LINK_Y, sign_z), way });

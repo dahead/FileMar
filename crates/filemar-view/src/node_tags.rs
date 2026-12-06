@@ -3,10 +3,10 @@
 use crate::view_host::ViewHost;
 use filemar_core::tags::ItemTags;
 use filemar_fs::path::LocalPath;
-use filemar_fs::tree::Tree;
+use filemar_fs::tree::{NodeId, Tree};
 
 /// The tags of scan nodes, by node.
-pub type NodeTags = Vec<(u32, ItemTags)>;
+pub type NodeTags = Vec<(NodeId, ItemTags)>;
 
 /// The tags of `tree`'s nodes below `root` as the tag index knows them (blocking: on the worker).
 pub fn node_tags(host: &dyn ViewHost, tree: &Tree, root: &LocalPath) -> NodeTags {

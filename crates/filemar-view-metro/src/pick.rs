@@ -7,10 +7,11 @@
 
 use super::plan::Plan;
 use super::{Metro, Slot, node_path};
+use crate::model::TOP_NODE;
 use filemar_fs::listing::{ItemIx, SelectGesture};
 use filemar_fs::path::ItemPath;
 use filemar_fs::path::Place;
-use filemar_fs::tree::{NONE, Node, NodeKind, Tree};
+use filemar_fs::tree::{NodeFlag, NodeId, Tree};
 use filemar_ui_base::format::{size_human, thousands};
 use filemar_ui_base::geom::V2;
 use filemar_view::built::{Built, ViewStamp};
@@ -24,7 +25,7 @@ use std::ffi::OsStr;
 /// items) for the layout (counted) and the list's items.
 #[derive(Default)]
 pub(super) struct StationItems {
-    picked: Vec<u32>,
+    picked: Vec<NodeId>,
     items: Built<(u64, ViewStamp), Vec<Option<ItemIx>>>,
 }
 
@@ -33,14 +34,13 @@ impl StationItems {
         self.picked.clear();
     }
 
-    /// A new tree of the same anchor: the picks name its nodes (`node` maps an old one, gone ones to [`NONE`]).
-    pub(super) fn remap_picked(&mut self, node: impl Fn(u32) -> u32) {
-        self.picked.iter_mut().for_each(|n| *n = node(*n));
-        self.picked.retain(|&n| n != NONE);
+    /// A new tree of the same anchor: the picks name its nodes (`node` maps an old one, gone ones to `None`).
+    pub(super) fn remap_picked(&mut self, node: impl Fn(NodeId) -> Option<NodeId>) {
+        self.picked = self.picked.iter().filter_map(|&n| node(n)).collect();
     }
 
     /// The picked stations' folders (tree nodes).
-    pub(super) fn picked(&self) -> &[u32] {
+    pub(super) fn picked(&self) -> &[NodeId] {
         &self.picked
     }
 
@@ -64,10 +64,8 @@ impl StationItems {
             return;
         }
         // A station whose folder the watcher removed has no node until the map is built again.
-        let names: HashMap<&OsStr, u32> = below
-            .filter(|&c| stations[c as usize].node != NONE)
-            .map(|c| (tree.os_name(stations[c as usize].node), c))
-            .collect();
+        let names: HashMap<&OsStr, u32> =
+            below.filter_map(|c| Some((tree.os_name(stations[c as usize].node?), c))).collect();
         for &i in core.shown().view() {
             if core.listing().item(i).is_dir()
                 && let Some(&c) = names.get(core.listing().os_name(i))
@@ -87,7 +85,9 @@ impl StationItems {
     pub(super) fn selected(&self, plan: &Plan, core: &ListCore, s: u32) -> bool {
         match self.items_now(plan, core).and_then(|items| items.get(s as usize).copied().flatten()) {
             Some(item) => core.sel().is_selected(item),
-            None => !core.has_selection() && self.picked.contains(&plan.map().stations[s as usize].node),
+            None => {
+                !core.has_selection() && plan.map().stations[s as usize].node.is_some_and(|n| self.picked.contains(&n))
+            }
         }
     }
 
@@ -95,14 +95,14 @@ impl StationItems {
     pub(super) fn select(
         &mut self,
         plan: &Plan,
-        picks: &mut Picks<u32>,
+        picks: &mut Picks<NodeId>,
         vcx: &mut ViewMut<'_>,
         s: u32,
         gesture: SelectGesture,
     ) {
         let Some(items) = self.items_now(plan, vcx.core) else { return };
         let item = items.get(s as usize).copied().flatten();
-        let node = plan.map().stations[s as usize].node;
+        let Some(node) = plan.map().stations[s as usize].node else { return };
         picks.set_cursor(Some(node));
         if let Some(item) = item {
             self.picked.clear();
@@ -154,12 +154,12 @@ impl StationItems {
     }
 
     /// The folders "Prune subfolders" folds again: the selected unfolded ones, else all.
-    pub(super) fn fold_targets(&self, plan: &Plan, core: &ListCore) -> Vec<u32> {
+    pub(super) fn fold_targets(&self, plan: &Plan, core: &ListCore) -> Vec<NodeId> {
         let unfolded = plan.unfolded();
         let stations = &plan.map().stations;
-        let mut nodes: Vec<u32> = self
+        let mut nodes: Vec<NodeId> = self
             .selected_stations(plan, core)
-            .map(|s| stations[s as usize].node)
+            .filter_map(|s| stations[s as usize].node)
             .filter(|n| unfolded.contains(n))
             .collect();
         if nodes.is_empty() {
@@ -171,26 +171,26 @@ impl StationItems {
 
 /// The tooltip of the station of tree node `node`: its name, whether it is a link, without access or another file
 /// system, and of a read folder its entries, size and newest change.
-pub(super) fn tip_text(slot: &Slot, node: u32) -> String {
-    let Some(tree) = slot.get().filter(|t| (node as usize) < t.nodes().len()) else {
+pub(super) fn tip_text(slot: &Slot, node: NodeId) -> String {
+    let Some(tree) = slot.get().filter(|t| node.index() < t.nodes().len()) else {
         return String::new();
     };
-    let mut text = if node == 0 { super::top_name(slot).to_owned() } else { tree.name(node).to_owned() };
-    let n = tree.nodes()[node as usize];
+    let mut text = if node == TOP_NODE { super::top_name(slot).to_owned() } else { tree.name(node).to_owned() };
+    let n = &tree[node];
     let states = [
-        (Node::LINK, filemar_i18n::tr_mark!("metro.link")),
-        (Node::DENIED, filemar_i18n::tr_mark!("metro.denied")),
-        (Node::FOREIGN, filemar_i18n::tr_mark!("metro.foreign")),
+        (NodeFlag::Link, filemar_i18n::tr_mark!("metro.link")),
+        (NodeFlag::Denied, filemar_i18n::tr_mark!("metro.denied")),
+        (NodeFlag::Foreign, filemar_i18n::tr_mark!("metro.foreign")),
     ];
     for (flag, id) in states {
-        if n.flags & flag != 0 {
+        if n.flags.has(flag) {
             text.push_str("  ·  ");
             text.push_str(filemar_i18n::t(id));
         }
     }
-    if !super::scan::read_from_disk(slot.job()) || !matches!(n.kind, NodeKind::Folder { read: true }) {
+    let Some(contents) = n.contents().filter(|_| super::scan::read_from_disk(slot.job())) else {
         return text;
-    }
+    };
     let mut buf = String::new();
     let mut add = |part: &str| {
         if !part.is_empty() {
@@ -198,8 +198,8 @@ pub(super) fn tip_text(slot: &Slot, node: u32) -> String {
             text.push_str(part);
         }
     };
-    thousands(u64::from(n.entries), &mut buf);
-    add(&filemar_i18n::tn!("common.items", n.entries as usize, buf));
+    thousands(u64::from(contents.entries), &mut buf);
+    add(&filemar_i18n::tn!("common.items", contents.entries as usize, buf));
     buf.clear();
     size_human(n.size, &mut buf);
     add(&buf);
@@ -220,8 +220,8 @@ impl Metro {
             return None;
         }
         let Some(s) = self.geo().station_at(p) else { return vcx.core.place().cloned() };
-        let node = self.plan.map().stations[s as usize].node;
-        if super::states::flag(self.slot.get(), node, Node::DENIED) {
+        let node = self.plan.map().stations[s as usize].node?;
+        if super::states::flag(self.slot.get(), node, NodeFlag::Denied) {
             return None;
         }
         let place = node_path(&self.slot, node).and_then(|path| vcx.place_at(&path))?;

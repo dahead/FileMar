@@ -10,7 +10,7 @@ use crate::widgets::{button, modal, primary_button};
 use filemar_core::keys::Key;
 use filemar_fs::control::Control;
 use filemar_fs::path::LocalPath;
-use filemar_fs::usage::{self, NodeKind, ScanProgress, UsageTree};
+use filemar_fs::usage::{self, NodeKind, ScanProgress, UsageId, UsageTree};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::format;
@@ -41,7 +41,7 @@ pub(crate) struct DiskUsage {
     progress: ScanProgress,
     tree: Option<Rc<UsageTree>>,
     /// Node shown (zoomed into).
-    current: u32,
+    current: UsageId,
     control: Control,
     _pump: Task<()>,
     focus: FocusHandle,
@@ -88,7 +88,7 @@ impl DiskUsage {
             root,
             progress: ScanProgress::default(),
             tree: None,
-            current: 0,
+            current: UsageId::ROOT,
             control,
             _pump: task,
             focus: cx.focus_handle(),
@@ -123,30 +123,26 @@ impl DiskUsage {
 
     /// The zoomed folder's path (each part goes back up) and its totals.
     fn header(&self, tree: &UsageTree, p: &Palette, cx: &mut Context<Self>) -> Div {
-        let mut chain = vec![self.current];
-        while let Some(&last) = chain.last().filter(|&&i| i != 0) {
-            chain.push(tree.nodes[last as usize].parent);
-        }
+        let mut chain: Vec<UsageId> = tree.ancestry(self.current).collect();
         chain.reverse();
         let mut path = div().flex().flex_wrap().items_center().gap(px(6.0));
         for (k, &node) in chain.iter().enumerate() {
-            let name = if node == 0 {
-                tree.root.to_string_lossy().into_owned()
-            } else {
-                tree.nodes[node as usize].name.clone()
+            let name = match tree[node].kind.name() {
+                Some(name) => name.as_str().to_owned(),
+                None => tree.root.to_string_lossy().into_owned(),
             };
             if k + 1 == chain.len() {
                 path = path.child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(name));
             } else {
                 path = path
-                    .child(link(("crumb", node as usize), name, p).on_click(cx.listener(move |this, _, _, cx| {
+                    .child(link(("crumb", node.index()), name, p).on_click(cx.listener(move |this, _, _, cx| {
                         this.current = node;
                         cx.notify();
                     })))
                     .child(div().text_color(p.text_tertiary).child("›"));
             }
         }
-        let n = &tree.nodes[self.current as usize];
+        let n = &tree[self.current];
         let mut size = String::new();
         format::size_human(n.size, &mut size);
         let mut files = String::new();
@@ -167,14 +163,16 @@ impl DiskUsage {
         p: &'static Palette,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let hit = treemap::hit(&self.layout.borrow(), self.pointer);
+        let hit = treemap::hit(&self.layout.borrow(), &tree, self.pointer);
         let tooltip = hit.zip(self.pointer).map(|((node, _), at)| {
-            let n = &tree.nodes[node as usize];
+            let n = &tree[node];
             let mut size = String::new();
             format::size_human(n.size, &mut size);
             let name = match n.kind {
                 NodeKind::SmallerFiles => tf!("disk.smaller_files", n.files),
-                _ => tree.path(node).to_string_lossy().into_owned(),
+                NodeKind::Root | NodeKind::Folder(_) | NodeKind::File(_) => {
+                    tree.path(node).to_string_lossy().into_owned()
+                }
             };
             let origin = self.layout.borrow().bounds.origin;
             (format!("{name}\n{size}"), at - origin)
@@ -201,7 +199,8 @@ impl DiskUsage {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| {
-                    if let Some((_, Some(folder))) = treemap::hit(&this.layout.borrow(), Some(e.position)) {
+                    let Some(tree) = this.tree.clone() else { return };
+                    if let Some((_, Some(folder))) = treemap::hit(&this.layout.borrow(), &tree, Some(e.position)) {
                         this.current = folder;
                         cx.notify();
                     }

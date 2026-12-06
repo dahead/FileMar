@@ -17,7 +17,6 @@ use crate::model::{Vec3, vec3};
 use crate::theme::{self as sm, ScapeColors};
 use filemar_core::step::Step;
 use filemar_fs::listing::TextFilter;
-use filemar_fs::tree::NONE;
 use filemar_fs::tree::Tree;
 use filemar_view::view_cx::{FolderKeep, ViewMut, ViewRead};
 use gpui::Window;
@@ -143,21 +142,19 @@ impl FolderKeep for TreeKeep {
         let mut kept = HashSet::new();
         let tree = &self.0;
         let Some(filter) = TextFilter::new(text) else { return kept };
-        let mut hit = vec![false; tree.tops() as usize];
+        let tops = tree.tops();
+        let mut hit = vec![false; tops.len()];
         let mut lower = String::new();
-        for n in tree.tops()..tree.nodes().len() as u32 {
+        for n in tree.ids().skip(tops.len()) {
             lower.clear();
             lower.extend(tree.name(n).chars().flat_map(char::to_lowercase));
             if !filter.matches(&lower) {
                 continue;
             }
-            let mut top = n;
-            while tree.nodes()[top as usize].parent != NONE {
-                top = tree.nodes()[top as usize].parent;
-            }
-            hit[top as usize] = true;
+            let top = tree.ancestry(n).last().unwrap_or(n);
+            hit[top.index()] = true;
         }
-        kept.extend((0..tree.tops()).filter(|&t| hit[t as usize]).map(|t| OsString::from(tree.name(t))));
+        kept.extend(tops.filter(|t| hit[t.index()]).map(|t| OsString::from(tree.name(t))));
         kept
     }
 }

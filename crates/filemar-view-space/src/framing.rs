@@ -4,28 +4,40 @@
 
 use crate::model::{self, Bar, Spans};
 use crate::theme as ts;
+use filemar_fs::usage::UsageId;
 
 /// The glide from one focus to another: where the window and the top row were when it started, and when.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 struct Glide {
     from: (f64, f64),
     from_top: f32,
     start: f64,
     /// The node the rows are laid out from while gliding (above both foci).
-    base: u32,
+    base: UsageId,
     active: bool,
 }
 
-#[derive(Default)]
+impl Default for Glide {
+    fn default() -> Glide {
+        Glide { from: (0.0, 0.0), from_top: 0.0, start: 0.0, base: UsageId::ROOT, active: false }
+    }
+}
+
 pub(super) struct Framing {
-    focus: u32,
+    focus: UsageId,
     glide: Glide,
     window: (f64, f64),
     bars: Vec<Bar>,
 }
 
+impl Default for Framing {
+    fn default() -> Framing {
+        Framing { focus: UsageId::ROOT, glide: Glide::default(), window: (0.0, 0.0), bars: Vec::new() }
+    }
+}
+
 impl Framing {
-    pub(super) fn focus(&self) -> u32 {
+    pub(super) fn focus(&self) -> UsageId {
         self.focus
     }
 
@@ -60,7 +72,7 @@ impl Framing {
     }
 
     /// The node the rows are laid out from in this frame.
-    pub(super) fn base(&self, gliding: bool) -> u32 {
+    pub(super) fn base(&self, gliding: bool) -> UsageId {
         if gliding { self.glide.base } else { self.focus }
     }
 
@@ -68,11 +80,11 @@ impl Framing {
     /// `base` meanwhile; the window becomes `node`'s span.
     pub(super) fn glide_to(
         &mut self,
-        node: u32,
+        node: UsageId,
         from: ((f64, f64), f32),
         now: f64,
         duration: f32,
-        base: u32,
+        base: UsageId,
         spans: &Spans,
     ) {
         self.glide = Glide { from: from.0, from_top: from.1, start: now, base, active: duration > 0.0 };
@@ -81,7 +93,7 @@ impl Framing {
     }
 
     /// Shows `node` whole at once (a new tree, or the sunburst, which shows the focus's span).
-    pub(super) fn jump(&mut self, node: u32, spans: &Spans) {
+    pub(super) fn jump(&mut self, node: UsageId, spans: &Spans) {
         self.focus = node;
         self.window = model::icicle_window_of(spans, node);
         self.glide.active = false;
@@ -94,7 +106,7 @@ impl Framing {
 
     /// Another root or a tree that goes: the focus is the root, no glide.
     pub(super) fn reset(&mut self) {
-        (self.focus, self.glide.active) = (0, false);
+        (self.focus, self.glide.active) = (UsageId::ROOT, false);
     }
 
     /// Keeps the window inside the focus's span, `ts::ZOOM_MAX` times narrower at most.

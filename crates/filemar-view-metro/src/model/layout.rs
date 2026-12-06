@@ -12,12 +12,16 @@
 //! sides in their order. Since subtrees keep their order on every level, no two lines cross.
 
 use super::metrics::Metrics;
-use filemar_fs::tree::{NONE, Tree};
+use filemar_fs::tree::{Contents, NodeId, Tree};
 use filemar_ui_base::axis::Orientation;
 use std::ops::Range;
 
 /// No line color: the top station, and the "+n" station of the top.
 pub(crate) const NO_LINE: u32 = u32::MAX;
+/// No station: the top's parent, the main child of a station without children.
+pub(crate) const NO_STATION: u32 = u32::MAX;
+/// The tree node of the map's top folder.
+pub(crate) const TOP_NODE: NodeId = NodeId::new(0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum StationKind {
@@ -36,9 +40,9 @@ pub(crate) enum Side {
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Station {
-    /// The folder's node in the tree.
-    pub node: u32,
-    /// The parent station (`NONE`: the top).
+    /// The folder's node in the tree (`None`: its folder is gone from a new tree, until the map is laid out again).
+    pub node: Option<NodeId>,
+    /// The parent station ([`NO_STATION`]: the top).
     pub parent: u32,
     pub level: u8,
     pub d: f32,
@@ -47,7 +51,7 @@ pub(crate) struct Station {
     pub line: u32,
     pub kind: StationKind,
     pub side: Side,
-    /// The child stations, consecutive; the main child among them (`NONE`: no children).
+    /// The child stations, consecutive; the main child among them ([`NO_STATION`]: no children).
     pub first: u32,
     pub count: u32,
     pub main: u32,
@@ -84,8 +88,8 @@ impl Map {
     }
 
     /// The station of tree node `node`, if shown.
-    pub(crate) fn station_of(&self, node: u32) -> Option<u32> {
-        self.stations.iter().position(|s| s.node == node).map(|s| s as u32)
+    pub(crate) fn station_of(&self, node: NodeId) -> Option<u32> {
+        self.stations.iter().position(|s| s.node == Some(node)).map(|s| s as u32)
     }
 }
 
@@ -95,8 +99,8 @@ impl Map {
 pub(crate) fn layout(
     tree: &Tree,
     labels: &[f32],
-    here: Option<u32>,
-    unfolded: &[u32],
+    here: Option<NodeId>,
+    unfolded: &[NodeId],
     orientation: Orientation,
     m: &Metrics,
 ) -> Map {
@@ -109,16 +113,18 @@ pub(crate) fn layout(
     let mut below = vec![0u32; n];
     for i in (1..n).rev() {
         let node = &tree.nodes()[i];
-        if node.is_folder() && node.parent != NONE {
-            below[node.parent as usize] += below[i] + 1;
+        if node.is_folder()
+            && let Some(parent) = node.parent
+        {
+            below[parent.index()] += below[i] + 1;
         }
     }
     // The way from the top to "YOU".
     let mut way = vec![false; n];
-    let mut w = here.unwrap_or(NONE);
-    while w != NONE && (w as usize) < n {
-        way[w as usize] = true;
-        w = tree.nodes()[w as usize].parent;
+    let mut w = here;
+    while let Some(node) = w.filter(|w| w.index() < n) {
+        way[node.index()] = true;
+        w = tree[node].parent;
     }
     let pick = Pick { tree, below: &below, way: &way, here, unfolded, orientation, m };
     pick.stations(&mut map);
@@ -129,7 +135,7 @@ pub(crate) fn layout(
     map.levels = (0..levels).map(|l| if l == 0 { 0.0 } else { m.top_gap + (l - 1) as f32 * m.level_gap }).collect();
     for (s, &off) in offsets.iter().enumerate() {
         let st = map.stations[s];
-        let b = if st.parent == NONE { 0.0 } else { map.stations[st.parent as usize].b + off };
+        let b = if st.parent == NO_STATION { 0.0 } else { map.stations[st.parent as usize].b + off };
         let st = &mut map.stations[s];
         (st.d, st.b) = (map.levels[st.level as usize], b);
     }
@@ -142,16 +148,16 @@ struct Pick<'a> {
     /// Folders below each node, and whether a node is on the way to "YOU".
     below: &'a [u32],
     way: &'a [bool],
-    here: Option<u32>,
-    unfolded: &'a [u32],
+    here: Option<NodeId>,
+    unfolded: &'a [NodeId],
     orientation: Orientation,
     m: &'a Metrics,
 }
 
 impl Pick<'_> {
     /// Sorts the bigger subtree first (ties: the first in order).
-    fn bigger(&self, c: u32) -> (std::cmp::Reverse<u32>, u32) {
-        (std::cmp::Reverse(self.below[c as usize]), c)
+    fn bigger(&self, c: NodeId) -> (std::cmp::Reverse<u32>, NodeId) {
+        (std::cmp::Reverse(self.below[c.index()]), c)
     }
 
     /// Builds the stations breadth first: of each folder the subfolders the map shows and its main child.
@@ -167,38 +173,35 @@ impl Pick<'_> {
             side,
             first: 0,
             count: 0,
-            main: NONE,
+            main: NO_STATION,
             hidden: 0,
         };
-        map.stations.push(station(0, NONE, 0, NO_LINE, Side::After, StationKind::Top));
-        let mut dirs: Vec<u32> = Vec::new();
-        let mut shown: Vec<u32> = Vec::new();
+        map.stations.push(station(Some(TOP_NODE), NO_STATION, 0, NO_LINE, Side::After, StationKind::Top));
+        let mut dirs: Vec<NodeId> = Vec::new();
+        let mut shown: Vec<NodeId> = Vec::new();
         let mut i = 0;
         while i < map.stations.len() {
             let st = map.stations[i];
             i += 1;
-            if st.node == NONE {
-                continue;
-            }
-            let node = self.tree.nodes()[st.node as usize];
-            let range = node.first + node.files..node.first + node.files + node.dirs;
+            let Some(folder) = st.node else { continue };
+            let range = self.tree[folder].contents().map(Contents::folders).unwrap_or_default();
             dirs.clear();
-            dirs.extend(range.filter(|&c| self.tree.nodes()[c as usize].is_folder()));
+            dirs.extend(range.filter(|&c| self.tree[c].is_folder()));
             let Some(&main) = dirs.iter().min_by_key(|&&c| self.bigger(c)) else { continue };
-            let all = self.unfolded.contains(&st.node);
-            let open = all || st.level == 0 || Some(st.node) == self.here;
+            let all = self.unfolded.contains(&folder);
+            let open = all || st.level == 0 || Some(folder) == self.here;
             shown.clear();
             if open {
                 // All subfolders up to the fold, the biggest first, always with the way to "YOU".
                 shown.extend_from_slice(&dirs);
                 if !all && shown.len() > self.m.fold {
-                    shown.sort_unstable_by_key(|&c| (!self.way[c as usize], self.bigger(c)));
+                    shown.sort_unstable_by_key(|&c| (!self.way[c.index()], self.bigger(c)));
                     shown.truncate(self.m.fold);
                     shown.sort_unstable();
                 }
             } else {
                 shown.push(main);
-                if let Some(t) = dirs.iter().copied().find(|&c| self.way[c as usize] && c != main) {
+                if let Some(t) = dirs.iter().copied().find(|&c| self.way[c.index()] && c != main) {
                     shown.push(t);
                     shown.sort_unstable();
                 }
@@ -219,7 +222,7 @@ impl Pick<'_> {
                     Orientation::Vertical if st.level == 0 => Side::After,
                     Orientation::Vertical => st.side,
                 };
-                map.stations.push(station(c, i as u32 - 1, st.level + 1, line, side, StationKind::Stop));
+                map.stations.push(station(Some(c), i as u32 - 1, st.level + 1, line, side, StationKind::Stop));
             }
             let count = map.stations.len() as u32 - first;
             let p = &mut map.stations[i - 1];
@@ -232,7 +235,7 @@ impl Pick<'_> {
 fn extent(st: &Station, labels: &[f32], orientation: Orientation, m: &Metrics) -> (f32, f32) {
     let r = st.radius(m);
     let (mut lo, mut hi) = (-r, r);
-    let w = labels.get(st.node as usize).copied().unwrap_or(0.0);
+    let w = st.node.and_then(|n| labels.get(n.index())).copied().unwrap_or(0.0);
     match (orientation, st.kind) {
         (_, StationKind::Top) => {}
         (Orientation::Vertical, _) if st.side == Side::Before => lo -= m.label_gap + w,
