@@ -7,6 +7,7 @@
 //! stored. Checksums for checking published values are computed on demand (the algorithm of "Copy hash") and
 //! shown in a Checksum column. Nothing can be created or pasted in the view.
 
+use crate::compared::Checksum;
 use crate::list::FileList;
 use crate::list::receive::Async;
 use filemar_core::folder_view::Look;
@@ -87,7 +88,7 @@ impl FileList {
     pub(crate) fn compare_text(&self) -> Option<String> {
         let result = self.compare_result()?;
         let values = self.annotations.compared().checksums_by_file()?;
-        let checksums = self.annotations.compared().algorithm().map(|a| (a.name(), &values[..]));
+        let checksums = self.annotations.compared().algorithm().map(|a| (a, &values[..]));
         Some(crate::compared::export_text(result, checksums))
     }
 
@@ -102,7 +103,7 @@ impl FileList {
                     return;
                 }
                 done.fetch_add(1, Ordering::Relaxed);
-                let value = value.map_or_else(|e| filemar_i18n::tf!("compare.checksum_failed", e), |d| d.to_hex());
+                let value = value.map_or_else(|e| Checksum::Failed(e.into()), Checksum::Value);
                 send(Async::Annotations(super::AnnotationMsg::Checksum(run, i, value)));
             }
         });

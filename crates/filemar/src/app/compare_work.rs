@@ -6,7 +6,7 @@
 //! they were).
 
 use filemar_fs::compare::{self, CompareOptions, Comparison};
-use filemar_fs::compare::{BytePair, FileStamp, TreeCompare};
+use filemar_fs::compare::{BytePair, ByteVerdict, FileStamp, TreeCompare};
 use filemar_fs::control::Control;
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::Listing;
@@ -156,7 +156,11 @@ fn same_bytes(pair: &BytePair, control: &Control, cache: &Mutex<ContentCache>) -
     {
         return Some(same);
     }
-    let same = filemar_fs::transfer::same_content(pair.a, pair.b, control).ok()?;
+    let same = match compare::compare_bytes(pair.a, pair.b, control) {
+        ByteVerdict::Same => true,
+        ByteVerdict::Differs => false,
+        ByteVerdict::Unreadable(_) | ByteVerdict::Stopped => return None,
+    };
     lock(cache).files.insert(pair.key.to_owned(), (pair.stamp, same));
     Some(same)
 }

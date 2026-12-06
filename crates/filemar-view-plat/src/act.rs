@@ -6,6 +6,7 @@
 //! clicks, panels and commands all end in an [`Act`]. Entering closes a short circle around the character before
 //! the next level, skipped with reduced motion.
 
+use super::backpack::HouseKind;
 use super::render::Pic;
 use super::{Overlay, Plat, Then};
 use crate::model::{Action, Facing};
@@ -351,14 +352,15 @@ impl Plat {
     fn drop(&mut self, vcx: &mut ViewMut<'_>, moving: bool, cx: &mut App) {
         let house = {
             let r = vcx.read();
-            self.course.house_item(&r).map(|h| (h, stage!(self).pic(&r, h) == Pic::Gate))
+            let kind = |h| if stage!(self).pic(&r, h) == Pic::Gate { HouseKind::Locked } else { HouseKind::Open };
+            self.course.house_item(&r).map(|h| (h, kind(h)))
         };
-        match self.pack.drop(vcx, house, moving, cx) {
-            Ok(text) => {
+        match self.pack.drop(vcx, house, moving) {
+            Ok(dropped) => {
                 self.player.pose(false);
-                self.screen.toast(vcx, text);
+                self.screen.toast_undoable(vcx, &dropped, cx);
             }
-            Err(text) => self.screen.toast(vcx, text),
+            Err(refusal) => self.screen.toast(vcx, refusal.to_string()),
         }
         vcx.notify();
     }
@@ -369,8 +371,8 @@ impl Plat {
             let r = vcx.read();
             self.course.focus_item(&r).map(|i| self.exhibits.members(&r, i)).unwrap_or_default()
         };
-        if let Some(text) = self.pack.discard(vcx, focus) {
-            self.screen.toast(vcx, text);
+        if let Some(refusal) = self.pack.discard(vcx, focus) {
+            self.screen.toast(vcx, refusal.to_string());
             vcx.notify();
         }
     }

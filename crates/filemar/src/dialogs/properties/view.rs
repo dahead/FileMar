@@ -148,7 +148,7 @@ fn hash_row(dialog: &mut Properties, p: &Palette, window: &mut Window, cx: &mut 
         Hash::Failed(e) => content = content.child(div().text_color(Tone::Error.color(p)).child(e.clone())),
         Hash::Done(digest) => {
             let digest = digest.clone();
-            let hex = digest.to_hex();
+            let hex = digest.to_string();
             let Some(field) = dialog.compare_field(window, cx) else { return div() };
             let wanted = field.read(cx).text().trim().to_owned();
             let copy = hex.clone();

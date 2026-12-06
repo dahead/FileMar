@@ -5,7 +5,7 @@
 use super::Task;
 use super::look::Icon;
 use filemar_fs::time::Timestamp;
-use filemar_fs::transfer::JobId;
+use filemar_fs::transfer::{JobId, OpError};
 use filemar_i18n::t;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
@@ -40,8 +40,8 @@ pub(crate) struct JobRecord {
     pub(crate) took: Duration,
     /// The bytes it moved (`None`: none, as for a deletion).
     pub(crate) bytes: Option<u64>,
-    /// Its errors as "path: message" lines (`None`: none failed).
-    pub(crate) errors_text: Option<String>,
+    /// The items that failed and why (empty: none failed).
+    pub(crate) errors: Vec<OpError>,
     /// What a comparison found.
     pub(crate) compare: Option<CompareOutcome>,
 }
@@ -105,7 +105,7 @@ impl JobRecord {
             ended: ended_at(task.progress().finished_at().unwrap_or(now), now),
             took: task.progress().elapsed(),
             bytes: (done_bytes > 0).then_some(done_bytes),
-            errors_text: task.ended().filter(|e| !e.outcome.errors.is_empty()).map(|e| e.errors_text.clone()),
+            errors: task.ended().map(|e| e.outcome.errors.clone()).unwrap_or_default(),
             compare,
         }
     }

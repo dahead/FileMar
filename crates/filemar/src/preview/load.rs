@@ -2,7 +2,7 @@
 //! text is read up to a limit and recognized as plain text, JSON (pretty-printed) or Markdown. Everything the UI
 //! thread needs is prepared here: styled lines ([`TextDoc`]) and images in GPUI's BGRA format.
 
-use super::loaded::{Loaded, Syntax, build};
+use super::loaded::{Loaded, NoPreview, Syntax, build};
 use filemar_fs::path::{ItemLocation, LocalPath};
 use filemar_platform::Image;
 use filemar_ui_base::theme::metrics as m;
@@ -90,24 +90,21 @@ pub(super) fn load(at: Option<&ItemLocation>, folder: bool, native: bool) -> Loa
         (Some(ItemLocation::Local(path)), true) => super::formats::folder(path),
         (Some(ItemLocation::Local(path)), false) => load_file(path, native),
         // A server's folders are not read.
-        (Some(ItemLocation::Remote(_)), true) => Loaded::Message(filemar_i18n::t("preview.server_folder").into()),
+        (Some(ItemLocation::Remote(_)), true) => Loaded::Nothing(NoPreview::ServerFolder),
         // A server's file through a local copy (kept while the file stays the same).
         (Some(ItemLocation::Remote(remote)), false) => {
             match crate::remote_files::preview_copy(remote, crate::remote_files::PREVIEW_MAX) {
                 Ok(Some(copy)) => load_file(&copy, native),
-                Ok(None) => Loaded::Message(filemar_i18n::t("preview.server_file_too_large").into()),
-                Err(e) => Loaded::Message(filemar_i18n::tf!("common.cannot_read_file", e)),
+                Ok(None) => Loaded::Nothing(NoPreview::ServerFileTooLarge),
+                Err(e) => Loaded::Nothing(NoPreview::ServerCopy(e)),
             }
         }
         // Inside an archive: no folder the system can read.
-        (Some(ItemLocation::InArchive(_)) | None, true) => Loaded::Message(filemar_i18n::tf!(
-            "preview.cannot_read_folder",
-            std::io::Error::from(std::io::ErrorKind::NotFound)
-        )),
-        // Inside an archive: no file the system can read.
-        (Some(ItemLocation::InArchive(_)) | None, false) => {
-            Loaded::Message(filemar_i18n::t("preview.archive_item").into())
+        (Some(ItemLocation::InArchive(_)) | None, true) => {
+            Loaded::Nothing(NoPreview::FolderUnreadable(std::io::ErrorKind::NotFound.into()))
         }
+        // Inside an archive: no file the system can read.
+        (Some(ItemLocation::InArchive(_)) | None, false) => Loaded::Nothing(NoPreview::InArchive),
     }
 }
 
@@ -117,9 +114,9 @@ fn load_file(path: &LocalPath, native: bool) -> Loaded {
     // A named pipe or a device would block every reader (thumbnailers too) until something writes.
     match std::fs::metadata(path) {
         Ok(meta) if !meta.is_file() => {
-            return Loaded::Message(filemar_i18n::t("common.not_regular_file").into());
+            return Loaded::Nothing(NoPreview::NotAFile);
         }
-        Err(e) => return Loaded::Message(filemar_i18n::tf!("common.cannot_read_file", e)),
+        Err(e) => return Loaded::Nothing(NoPreview::Unreadable(e)),
         Ok(_) => {}
     }
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
@@ -151,7 +148,7 @@ fn load_file(path: &LocalPath, native: bool) -> Loaded {
             Some(image) => image_loaded(image, None),
             None => super::formats::hex(path),
         },
-        Err(e) => Loaded::Message(filemar_i18n::tf!("common.cannot_read_file", e)),
+        Err(e) => Loaded::Nothing(NoPreview::Unreadable(e)),
     }
 }
 
@@ -162,7 +159,7 @@ fn image_loaded(image: Image, original: Option<(u32, u32)>) -> Loaded {
         px.swap(0, 2);
     }
     let Some(buffer) = image::RgbaImage::from_raw(width, height, rgba) else {
-        return Loaded::Message(filemar_i18n::t("preview.no_preview_available").into());
+        return Loaded::Nothing(NoPreview::NotShowable);
     };
     let frame = image::Frame::new(buffer);
     let image = Arc::new(RenderImage::new(smallvec::smallvec![frame]));

@@ -3,6 +3,7 @@
 
 use super::FileList;
 use super::receive::Async;
+use crate::action_error::Action;
 use crate::list::view_states::ViewStates;
 
 use filemar_fs::path::{Item, LocalPath, NameShape, Place, unique_name};
@@ -63,15 +64,14 @@ impl FileList {
         filemar_ui_base::worker::detach("link-target", move || {
             let target = match std::fs::read_link(&link) {
                 Ok(target) => filemar_fs::path::normalize(&link.parent().map_or(target.clone(), |d| d.join(&target))),
-                Err(e) => return send(Async::error(e.to_string())),
+                Err(e) => return send(Async::failed(Action::Open(link).failed(e))),
             };
             let (Some(folder), Some(name)) = (target.parent(), target.file_name()) else {
                 // A link to a root: show the root itself.
                 return send(Async::OpenFolder(LocalPath::from_system(target), false));
             };
             if std::fs::symlink_metadata(&target).is_err() {
-                let shown = target.to_string_lossy().into_owned();
-                return send(Async::error(filemar_i18n::tf!("list.link_target_does_not", shown)));
+                return send(Async::failed(TargetMissing(target)));
             }
             send(Async::ShowItem(LocalPath::from_system(folder), name.to_os_string()));
         });
@@ -94,7 +94,7 @@ impl FileList {
                 };
                 let link = dir.join(free.file_name().unwrap_or_default());
                 if let Err(e) = platform.items().create_link(&target.path, &link) {
-                    return send(Async::error(filemar_i18n::tf!("common.cannot_create_shortcut", name, e)));
+                    return send(Async::failed(Action::CreateShortcut(name).failed(e)));
                 }
             }
         });
@@ -120,8 +120,20 @@ impl FileList {
         filemar_ui_base::worker::spawn("open-terminal", move || {
             let opened = crate::archive::require_local(&dir).and_then(|dir| platform.launcher().open_terminal(&dir));
             if let Err(e) = opened {
-                send(Async::error(filemar_i18n::tf!("common.cannot_open_terminal", e)));
+                send(Async::failed(Action::OpenTerminal.failed(e)));
             }
         });
     }
 }
+
+/// The selected link's target (its resolved path) is not there.
+#[derive(Debug)]
+struct TargetMissing(PathBuf);
+
+impl std::fmt::Display for TargetMissing {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&filemar_i18n::tf!("list.link_target_does_not", self.0.display()))
+    }
+}
+
+impl std::error::Error for TargetMissing {}

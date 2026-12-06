@@ -71,16 +71,22 @@ pub struct OpContext {
     pub hub: Option<&'static dyn crate::server::RemoteHub>,
 }
 
-/// What went wrong with one item: its path and why.
+/// What went wrong: the item it went wrong with (`None`: the operation as a whole, as when it could not start) and
+/// why.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpError {
-    pub path: PathBuf,
+    pub path: Option<PathBuf>,
     pub cause: OpCause,
 }
 
 impl OpError {
     pub fn new(path: PathBuf, cause: impl Into<OpCause>) -> Self {
-        Self { path, cause: cause.into() }
+        Self { path: Some(path), cause: cause.into() }
+    }
+
+    /// An error of the operation as a whole, not of one item.
+    pub fn whole(cause: impl Into<OpCause>) -> Self {
+        Self { path: None, cause: cause.into() }
     }
 
     /// The error `cause` at `path`.
@@ -91,7 +97,10 @@ impl OpError {
 
 impl std::fmt::Display for OpError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}: {}", self.path.display(), self.cause)
+        match &self.path {
+            Some(path) => write!(f, "{}: {}", path.display(), self.cause),
+            None => self.cause.fmt(f),
+        }
     }
 }
 
@@ -108,13 +117,6 @@ pub struct OpOutcome {
     pub deleted: Vec<PathBuf>,
     pub errors: Vec<OpError>,
     pub cancelled: bool,
-}
-
-impl OpOutcome {
-    /// Errors as "path: message" lines, for copying to the clipboard.
-    pub fn errors_text(&self) -> String {
-        self.errors.iter().map(OpError::to_string).collect::<Vec<_>>().join("\n")
-    }
 }
 
 /// The first of `sources` that `target` is or lies in, by the paths' text on the same side (no disk access, so the

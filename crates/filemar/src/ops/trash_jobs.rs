@@ -6,11 +6,6 @@ use filemar_fs::control::Control;
 use filemar_fs::transfer::{OpCause, OpError, OpOutcome, Phase, Progress};
 use filemar_platform::{TrashPurged, TrashRestored};
 use std::ffi::OsString;
-use std::path::PathBuf;
-
-fn error(outcome: &mut OpOutcome, path: PathBuf, cause: impl Into<OpCause>) {
-    outcome.errors.push(OpError::new(path, cause));
-}
 
 /// Restores the trash items whose ids are in `ids`, one by one, so each failure is reported for its item, with one
 /// listing of the trash for all of them. An item whose original place is taken stays in the trash.
@@ -22,17 +17,20 @@ pub(super) fn restore(ids: &[OsString], control: &Control, progress: &Progress) 
     if control.checkpoint().is_err() {
         return JobResult::created(outcome);
     }
-    platform.trash_bin().trash_restore_each(ids, &mut |i, what| {
+    platform.trash_bin().trash_restore_each(ids, &mut |_, what| {
         match what {
             TrashRestored::Done(path) => {
                 progress.set_current(&path);
                 outcome.created.push(path);
             }
             TrashRestored::Failed(e) => {
-                progress.set_current(&e.path);
+                if let Some(path) = &e.path {
+                    progress.set_current(path);
+                }
                 outcome.errors.push(e);
             }
-            TrashRestored::NotFound => error(&mut outcome, PathBuf::from(&ids[i]), OpCause::NotInTrash),
+            // The id names no item of the trash (any more): there is no path to name.
+            TrashRestored::NotFound => outcome.errors.push(OpError::whole(OpCause::NotInTrash)),
         }
         progress.add_items(1);
         control.checkpoint().is_ok()
@@ -62,7 +60,7 @@ pub(super) fn purge(ids: Option<&[OsString]>, control: &Control, progress: &Prog
         control.checkpoint().is_ok()
     });
     if let Err(e) = listed {
-        error(&mut outcome, PathBuf::new(), e);
+        outcome.errors.push(OpError::whole(e));
     }
     JobResult { outcome, undo: None }
 }

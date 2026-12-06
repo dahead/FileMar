@@ -193,7 +193,7 @@ impl Preview {
                 Content::Text(TextView::new(doc, truncated, caption, self.zoom))
             }
             Loaded::Image { image, size, original } => Content::Image(ImageView::new(image, size, original)),
-            Loaded::Message(text) => Content::Message(text.into()),
+            Loaded::Nothing(why) => Content::Message(why.to_string().into()),
             Loaded::Native(path) => Content::Native(path),
         };
         self.set_content(content);

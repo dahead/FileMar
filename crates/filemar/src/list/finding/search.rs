@@ -5,6 +5,7 @@
 
 use super::search_worker::{self, Job};
 use super::{Results, Scope};
+use crate::list::read_error::ReadError;
 use crate::list::view_states::ViewStates;
 use crate::list::{Cleared, FileList};
 use filemar_fs::control::Control;
@@ -60,7 +61,7 @@ impl FileList {
         let Some(root) = self.core.place().cloned() else { return };
         if root.is_remote() {
             // Searching reads every folder and file below: not over a server connection (the filter works there).
-            self.browsing.set_message(Notice::error(filemar_i18n::t("list.search_not_on_server")));
+            self.browsing.set_message(Notice::failure(ReadError::SearchOnServer));
             return;
         }
         if !self.finding.in_search() {

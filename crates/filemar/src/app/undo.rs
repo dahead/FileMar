@@ -136,7 +136,9 @@ impl Transfers {
         }
         if let UndoEntry::Tags { previous } = &entry {
             let index = &TagIndexService::get(wcx.cx);
-            for (path, tags) in previous.iter().filter(|(p, _)| !errors.iter().any(|e| e.path == p.as_path())) {
+            for (path, tags) in
+                previous.iter().filter(|(p, _)| !errors.iter().any(|e| e.path.as_deref() == Some(p.as_path())))
+            {
                 index.send(crate::tag_index::Msg::Set(path.clone(), tags.clone()));
             }
         }
@@ -145,12 +147,16 @@ impl Transfers {
         let severity = if errors.is_empty() { Severity::Info } else { Severity::Error };
         let text = match (step, &errors[..]) {
             (HistoryStep::Undo, []) => tf!("ops.undone", undo_what(&entry)),
-            (HistoryStep::Undo, [e]) => tf!("ops.could_not_undo", undo_what(&entry), e.path.display(), e.cause),
+            (HistoryStep::Undo, [OpError { path: Some(path), cause }]) => {
+                tf!("ops.could_not_undo", undo_what(&entry), path.display(), cause)
+            }
             (HistoryStep::Undo, [e, ..]) => {
                 tn!("ops.could_not_undo_items", errors.len(), undo_what(&entry), errors.len(), e.cause)
             }
             (HistoryStep::Redo, []) => tf!("ops.redone", redo_what(&entry)),
-            (HistoryStep::Redo, [e]) => tf!("ops.could_not_redo", redo_what(&entry), e.path.display(), e.cause),
+            (HistoryStep::Redo, [OpError { path: Some(path), cause }]) => {
+                tf!("ops.could_not_redo", redo_what(&entry), path.display(), cause)
+            }
             (HistoryStep::Redo, [e, ..]) => {
                 tn!("ops.could_not_redo_items", errors.len(), redo_what(&entry), errors.len(), e.cause)
             }
@@ -161,7 +167,7 @@ impl Transfers {
 
 /// The (from, to) moves of the items `entry` renamed or moved that were put back (not those in `errors`).
 fn moved_back(entry: &UndoEntry, errors: &[OpError], out: &mut Vec<(PathBuf, PathBuf)>) {
-    let failed = |p: &Path| errors.iter().any(|e| e.path == p);
+    let failed = |p: &Path| errors.iter().any(|e| e.path.as_deref() == Some(p));
     match entry {
         UndoEntry::Rename { folder, pairs } => {
             let back =

@@ -2,22 +2,29 @@
 //! there), the part of a large folder, the folder's items and size, the tagged and the carried count and the
 //! drive's free space as a gauge; along the bottom the progress strip, the sort groups of the whole folder spread
 //! by their position with a marker where the character is (a click warps there). Above the strip the last message,
-//! in the middle the controls until the character moved once. The panels over the level are in [`super::panels`].
+//! in the middle the controls until the character moved once. The messages word the backpack's answers (what was
+//! dropped or thrown away, or why not). The panels over the level are in [`super::panels`].
 
 use super::act::Act;
+use super::backpack::{DropRefusal, Dropped};
 use super::labels::{label_colors, plate, sign_text};
+use super::trash::{DiscardRefusal, Thrown};
 use super::{Overlay, Stage};
 use crate::model::Action;
 use crate::theme as tp;
 use filemar_fs::path::Place;
+use filemar_fs::transfer::TransferMode;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
 use filemar_view::core::ItemRef;
+use filemar_view::view_cmd::UNDO;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::ViewHost;
 use filemar_view::view_parts;
+use gpui::App;
+use std::fmt;
 
 /// The clickable parts of the last frame's overlays.
 #[derive(Default)]
@@ -73,6 +80,15 @@ impl PlatHud {
     pub(crate) fn toast(&mut self, vcx: &mut ViewMut<'_>, text: String) {
         self.toast = Some((text, filemar_ui_base::anim::now()));
         vcx.repaint_after(std::time::Duration::from_secs_f64(tp::TOAST));
+    }
+
+    /// Shows `done` as a short message, with the shortcut that undoes it.
+    pub(crate) fn toast_undoable(&mut self, vcx: &mut ViewMut<'_>, done: &dyn std::fmt::Display, cx: &App) {
+        let text = match vcx.host().shortcut_label(UNDO, cx) {
+            Some(keys) => format!("{done}  ·  {}", tf!("plat.undo_with", keys)),
+            None => done.to_string(),
+        };
+        self.toast(vcx, text);
     }
 
     /// Remembers `folder` as walked through (for the world map).
@@ -302,4 +318,43 @@ fn paint_hint(a: Rect, host: &dyn ViewHost, pt: &mut Painter) {
         .map(|(i, l)| (l.as_str(), if i == 0 { Size::Body } else { Size::Small }, if i == 0 { color } else { dim }))
         .collect();
     plate(pt, v2(a.center().x, a.top() + tp::HUD_HEIGHT + 16.0), &refs, fill, false, tp::LIST_W);
+}
+
+impl fmt::Display for Dropped {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let n = self.count;
+        let text = match (&self.into, self.mode) {
+            (Some(name), TransferMode::Copy) => tn!("plat.dropped_into_copy", n, n, name),
+            (Some(name), TransferMode::Move) => tn!("plat.dropped_into_move", n, n, name),
+            (None, TransferMode::Copy) => tn!("plat.dropped_copy", n, n),
+            (None, TransferMode::Move) => tn!("plat.dropped_move", n, n),
+        };
+        f.write_str(&text)
+    }
+}
+
+impl fmt::Display for DropRefusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            DropRefusal::Empty => f.write_str(t("plat.backpack_empty")),
+            DropRefusal::NotHere => f.write_str(t("plat.cannot_drop_here")),
+            DropRefusal::Locked(name) => f.write_str(&tf!("plat.locked_gate", name)),
+        }
+    }
+}
+
+impl fmt::Display for Thrown {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&tn!("plat.thrown_away", self.count, self.count))
+    }
+}
+
+impl fmt::Display for DiscardRefusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            DiscardRefusal::Nothing => t("plat.nothing_to_throw_away"),
+            DiscardRefusal::NoTrash | DiscardRefusal::Archive => t("plat.no_trash_here"),
+            DiscardRefusal::TooLarge => t("plat.too_large_for_trash"),
+        })
+    }
 }

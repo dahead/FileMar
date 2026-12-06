@@ -1,6 +1,7 @@
 //! Downloading an update next to the program (`<program>.download-<pid>`, so the final rename stays on one file
 //! system), checking it against the manifest and taking the new program out (`<program>.new-<pid>`).
 
+use super::UpdateFailure;
 use super::fetch::Limited;
 use super::inner::Inner;
 use super::state::Phase;
@@ -10,6 +11,7 @@ use filemar_platform::Installation;
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
 use std::path::Path;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// The UI follows the progress at most this often.
@@ -25,7 +27,7 @@ pub(super) fn run(inner: &Inner, id: u64, release: Release, inst: Installation, 
     let _ = std::fs::remove_file(&download);
     let phase = match result {
         Ok(()) => Phase::Ready { release, new_exe: new_exe.clone() },
-        Err(e) => Phase::Failed { message: e.to_string(), release: Some(release) },
+        Err(e) => Phase::Failed { failure: Arc::new(UpdateFailure::Update(e)), release: Some(release) },
     };
     // A cancelled or replaced download leaves the state to the newer action.
     if !inner.lock().finish_download(id, phase) {

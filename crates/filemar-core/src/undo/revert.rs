@@ -139,7 +139,7 @@ fn without(paths: Vec<LocalPath>, failed: &[OpError]) -> Vec<LocalPath> {
     if failed.is_empty() {
         return paths;
     }
-    let failed: std::collections::HashSet<&Path> = failed.iter().map(|e| e.path.as_path()).collect();
+    let failed: std::collections::HashSet<&Path> = failed.iter().filter_map(|e| e.path.as_deref()).collect();
     paths.into_iter().filter(|p| !failed.contains(p.as_path())).collect()
 }
 

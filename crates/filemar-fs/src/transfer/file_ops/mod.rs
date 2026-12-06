@@ -35,7 +35,7 @@ mod trash;
 pub use cause::{IoFailure, OpCause};
 pub use conflict::{
     Conflict, ConflictHandler, ConflictPlace, ConflictPolicy, ConflictRequest, Decision, FixedDecision, Resolution,
-    channel_handler, same_content,
+    channel_handler,
 };
 pub use engine::move_as;
 pub use links::links_job;

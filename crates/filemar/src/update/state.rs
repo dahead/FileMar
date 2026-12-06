@@ -1,9 +1,11 @@
 //! Where the update stands: the phase the windows show, the time of the last check, and the running download (its id
 //! and control), which only the newest download may change.
 
+use super::UpdateFailure;
 use filemar_core::update::Release;
 use filemar_fs::control::Control;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) enum Phase {
@@ -25,7 +27,7 @@ pub(crate) enum Phase {
     },
     /// The last check or download failed; `release` is the update that was being downloaded, if any.
     Failed {
-        message: String,
+        failure: Arc<UpdateFailure>,
         release: Option<Release>,
     },
 }

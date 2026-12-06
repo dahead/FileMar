@@ -6,13 +6,22 @@
 use filemar_fs::listing::natural_cmp;
 use filemar_fs::listing::{DirReader, Hidden};
 use filemar_fs::path::Place;
+use filemar_fs::transfer::IoFailure;
 use std::ffi::OsStr;
 use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Subfolders {
     Ready(Arc<Vec<Subfolder>>),
-    Failed(String),
+    /// The folder could not be read: the system's reason.
+    Failed(IoFailure),
+}
+
+impl Subfolders {
+    /// The picker's line for a folder that could not be read.
+    pub(crate) fn failure_text(e: &IoFailure) -> String {
+        filemar_i18n::tf!("nav.cannot_read_folder", e)
+    }
 }
 
 /// A subfolder as the picker and the completion show it: its name and the place it leads to.
@@ -66,11 +75,12 @@ pub(crate) fn read_in_thread(
     let spawned = filemar_ui_base::worker::start("subfolders", move || {
         let _ = tx.send(read(&folder, hidden, &*reader));
     });
-    let not_started = spawned.err().map(|e| failed(&e));
+    let not_started = spawned.err().map(|e| Subfolders::Failed(e.into()));
     async move {
         match not_started {
             Some(result) => result,
-            None => rx.await.unwrap_or_else(|e| failed(&e)),
+            // The reading thread ended without its answer.
+            None => rx.await.unwrap_or_else(|e| Subfolders::Failed(std::io::Error::other(e).into())),
         }
     }
 }
@@ -102,7 +112,7 @@ fn read(folder: &Place, hidden: Hidden, reader: &dyn DirReader) -> Subfolders {
             dirs.sort_by(|a, b| natural_cmp(&a.0, &b.0));
             Subfolders::Ready(Arc::new(dirs.into_iter().map(|(_, dir)| dir).collect()))
         }
-        Err(e) => failed(&e),
+        Err(e) => Subfolders::Failed(e.into()),
     }
 }
 
@@ -124,8 +134,4 @@ fn remote_subfolders(
         },
         filemar_fs::control::Control::never(),
     )
-}
-
-fn failed(e: &dyn std::fmt::Display) -> Subfolders {
-    Subfolders::Failed(filemar_i18n::tf!("nav.cannot_read_folder", e))
 }

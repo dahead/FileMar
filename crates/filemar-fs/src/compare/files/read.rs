@@ -10,12 +10,14 @@ use std::path::Path;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ContentHash([u8; 32]);
 
-impl ContentHash {
-    /// Lowercase hex of the whole hash.
-    pub fn to_hex(&self) -> String {
-        crate::usage::to_hex(&self.0)
+/// Shown as lowercase hex of the whole hash.
+impl std::fmt::Display for ContentHash {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&crate::usage::to_hex(&self.0))
     }
+}
 
+impl ContentHash {
     /// Lowercase hex of the hash's first `bytes` bytes, a short tag for display.
     pub fn short_hex(&self, bytes: usize) -> String {
         crate::usage::to_hex(&self.0[..bytes.min(self.0.len())])

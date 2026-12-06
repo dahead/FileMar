@@ -12,6 +12,7 @@
 pub(crate) mod card;
 pub(crate) mod clip;
 pub(crate) mod conflict;
+pub(crate) mod error_lines;
 mod handover;
 use handover::Refusal;
 pub(crate) mod history;

@@ -412,9 +412,12 @@ impl<'a> ListInfo<'a> {
         if !core.shown().view().is_empty() || (self.is_loading(core) && !self.is_search_running() && !silent) {
             return;
         }
-        let error = if silent { Some(t("list.drive_not_responding")) } else { self.browsing.error() };
-        let text = match error {
-            Some(e) => e,
+        let error = match self.browsing.error() {
+            _ if silent => Some(t("list.drive_not_responding").to_owned()),
+            error => error.map(ToString::to_string),
+        };
+        let text = match &error {
+            Some(e) => e.as_str(),
             None if self.is_search_running() => t("list.searching"),
             None if self.shown_saved_search().is_some() && !self.is_filtered() => t("saved_search.no_results"),
             None if self.finding.in_search() => t("list.no_results_try_shorter"),

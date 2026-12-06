@@ -172,12 +172,12 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
                 )
                 .into_any_element()
         }
-        UpdatePhase::Failed { message, release } => {
+        UpdatePhase::Failed { failure, release } => {
             let mut block = div()
                 .flex()
                 .flex_col()
                 .gap(px(m::SETTINGS_SPACE_M))
-                .child(div().text_color(Tone::Error.color(p)).child(message.clone()));
+                .child(div().text_color(Tone::Error.color(p)).child(failure.to_string()));
             if release.is_some() && !managed {
                 block = block.child(
                     div().flex().child(button("retry", t("prefs.try_again"), p).on_click(act(|h, cx| h.download(cx)))),

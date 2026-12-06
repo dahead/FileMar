@@ -9,6 +9,7 @@ use filemar_core::undo::UndoEntry;
 use filemar_fs::listing::Change;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::{LocalPath, Place};
+use filemar_ui_base::notice::Notice;
 use gpui::Context;
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
@@ -45,9 +46,9 @@ pub(super) enum Async {
 }
 
 impl Async {
-    /// A message for the status bar, in the error color.
-    pub(super) fn error(text: String) -> Async {
-        Async::Browsing(super::browsing::BrowsingMsg::Error(text))
+    /// A failure for the status bar, worded there.
+    pub(super) fn failed(failure: impl std::error::Error + Send + Sync + 'static) -> Async {
+        Async::Browsing(super::browsing::BrowsingMsg::Notice(Notice::failure(failure)))
     }
 }
 

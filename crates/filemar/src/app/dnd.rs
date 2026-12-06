@@ -70,10 +70,11 @@ impl DropHost for WindowDrops {
                 move || prepared.take(),
                 move |root, result, cx| match result {
                     None => {}
-                    Some(Ok(paths)) => crate::ops::start(OpKind::Copy, paths, Some(folder), &origin, cx),
-                    Some(Err(e)) => {
-                        root.show_message(Notice::error(filemar_i18n::tf!("common.cannot_extract_archive", e)), cx);
+                    Some(Ok(paths)) => {
+                        let paths = paths.into_iter().map(LocalPath::into_path_buf).collect();
+                        crate::ops::start(OpKind::Copy, paths, Some(folder), &origin, cx);
                     }
+                    Some(Err(e)) => root.show_message(Notice::failure(Action::Extract.failed(e)), cx),
                 },
             );
         });
@@ -102,7 +103,8 @@ impl Transfers {
                 if let Some(p) = drag.prepared() {
                     p.keep();
                 }
-                (paths.clone(), DropEffects { copy: true, move_: false, link: false })
+                let paths = paths.iter().map(|p| p.to_path_buf()).collect();
+                (paths, DropEffects { copy: true, move_: false, link: false })
             }
             Some(Some(Err(_))) => {
                 self.set_drag_out_tried(key);

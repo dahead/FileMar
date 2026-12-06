@@ -2,9 +2,9 @@
 //! optional comparison of both files' contents on a worker.
 
 use super::poll::Wake;
+use filemar_fs::compare::{ByteVerdict, compare_bytes};
 use filemar_fs::control::Control;
-use filemar_fs::transfer::{Conflict, ConflictRequest, Decision, Resolution, same_content};
-use filemar_i18n::t;
+use filemar_fs::transfer::{Conflict, ConflictRequest, Decision, Resolution};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 
 pub(crate) struct TaskConflicts {
@@ -25,8 +25,10 @@ pub(crate) struct PendingConflict {
 /// Content comparison of two files with the same size.
 pub(crate) enum Compare {
     None,
-    Running(Control, Receiver<Result<bool, String>>),
-    Done(Result<bool, String>),
+    Running(Control, Receiver<ByteVerdict>),
+    Done(ByteVerdict),
+    /// The comparison's worker ended without an answer.
+    Lost,
 }
 
 impl TaskConflicts {
@@ -116,12 +118,12 @@ impl PendingConflict {
         let (a, b, c, wake) =
             (self.conflict.source.clone(), self.conflict.target.clone(), control.clone(), wake.clone());
         let spawned = filemar_ui_base::worker::start("compare", move || {
-            let _ = tx.send(same_content(&a, &b, &c).map_err(|e| e.to_string()));
+            let _ = tx.send(compare_bytes(&a, &b, &c));
             let _ = wake.unbounded_send(());
         });
         self.compare = match spawned {
             Ok(_) => Compare::Running(control, rx),
-            Err(e) => Compare::Done(Err(e.to_string())),
+            Err(e) => Compare::Done(ByteVerdict::Unreadable(e.into())),
         };
     }
 
@@ -129,7 +131,7 @@ impl PendingConflict {
         if let Compare::Running(_, rx) = &self.compare {
             match rx.try_recv() {
                 Ok(result) => self.compare = Compare::Done(result),
-                Err(TryRecvError::Disconnected) => self.compare = Compare::Done(Err(t("ops.comparison_failed").into())),
+                Err(TryRecvError::Disconnected) => self.compare = Compare::Lost,
                 Err(TryRecvError::Empty) => {}
             }
         }

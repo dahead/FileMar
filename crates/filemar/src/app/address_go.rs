@@ -11,9 +11,9 @@ use super::navigator::Navigator;
 use super::part::{WinCx, WindowRequest};
 use super::workspace;
 use crate::nav::Note;
-use crate::nav::typed::{self, Target};
+use crate::nav::typed::{self, Nowhere, Target};
 use crate::tabs::TabId;
-use filemar_core::address::{self, Replaced};
+use filemar_core::address::{self, AddressProblem, Replaced};
 use filemar_core::copy_path::PathStyle;
 use filemar_fs::path::{LocalPath, Place};
 use filemar_i18n::t;
@@ -132,11 +132,13 @@ impl Navigator {
     fn go_typed(texts: Vec<String>, folder: Option<Place>, wcx: &mut WinCx<'_, '_>) {
         let read = texts.into_iter().map(|text| match typed::place(&text, folder.as_ref()) {
             Ok(place) => (place.to_string(), Ok(place)),
-            Err(problem) => (text.clone(), Err(typed::problem_text(&text, problem))),
+            Err(problem) => (text, Err(problem)),
         });
         let read: Vec<_> = read.collect();
         let work = move || {
-            let target = |read: Result<Place, String>| read.map_or_else(Target::Missing, typed::probe);
+            let target = |read: Result<Place, AddressProblem>| {
+                read.map_or_else(|problem| Target::Missing(Nowhere::Unnamed(problem)), typed::probe)
+            };
             read.into_iter().map(|(text, read)| (text, target(read))).collect::<Vec<_>>()
         };
         let tab = wcx.read.tabs().strip().active_tab().id();
@@ -154,12 +156,12 @@ impl Navigator {
         if wcx.read.tabs().strip().active_tab().id() != tab {
             return;
         }
-        let (mut missing, mut messages) = (Vec::new(), Vec::new());
+        let (mut missing, mut nowhere) = (Vec::new(), Vec::new());
         for (i, (typed, target)) in targets.into_iter().enumerate() {
             match target {
-                Target::Missing(message) => {
+                Target::Missing(why) => {
+                    nowhere.push((typed.clone(), why));
                     missing.push(typed);
-                    messages.push(message);
                 }
                 Target::Folder(place) if i == 0 => wcx.later(workspace::at, move |w, wcx| w.go(place, wcx)),
                 // The file's folder with the file selected; the file opens, like Explorer does for a typed file path.
@@ -179,7 +181,7 @@ impl Navigator {
             wcx.request(WindowRequest::Notify);
             return;
         }
-        let lines = typed::missing_note(&messages);
+        let lines = typed::missing_note(&nowhere);
         let Some(edit) = self.bar.edit_mut() else {
             // The field was left while the paths were checked: the status bar says it.
             wcx.request(WindowRequest::Message(Notice::error(lines.join("  "))));

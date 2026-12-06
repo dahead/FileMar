@@ -29,7 +29,7 @@ pub(super) fn trash(
         let paths: Vec<PathBuf> = batch.iter().map(|p| p.to_path_buf()).collect();
         let failed = ctx.trash.trash(&paths);
         for path in paths {
-            match failed.iter().find(|e| e.path == path) {
+            match failed.iter().find(|e| e.path.as_ref() == Some(&path)) {
                 Some(e) => outcome.errors.push(OpError::at(&path, e.cause.clone())),
                 None if path.symlink_metadata().is_ok() => {
                     outcome.errors.push(OpError::at(&path, OpCause::StillExists))

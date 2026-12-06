@@ -20,14 +20,32 @@ use std::sync::Arc;
 /// What a reading sends back: the shelf of subfolder `name` and the sort order it was read with, or why it could
 /// not be read.
 pub(crate) enum LibraryMsg {
-    Shelf(OsString, SortOrder, Result<Arc<Shelf>, String>),
+    Shelf(OsString, SortOrder, Result<Arc<Shelf>, ShelfError>),
+}
+
+/// Why a shelf stays empty; worded where the view names the shelf.
+#[derive(Debug)]
+pub(crate) enum ShelfError {
+    /// Its reading could not start.
+    NotStarted,
+    /// Its folder could not be read: the system's reason.
+    Unreadable(std::io::Error),
+}
+
+impl std::fmt::Display for ShelfError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ShelfError::NotStarted => f.write_str(filemar_i18n::t("library.cannot_start_reading")),
+            ShelfError::Unreadable(e) => e.fmt(f),
+        }
+    }
 }
 
 /// A subfolder's shelf.
 pub(crate) enum ShelfState {
     Reading { control: Control, seen: u64 },
     Read(ReadShelf),
-    Failed { error: String, seen: u64 },
+    Failed { error: ShelfError, seen: u64 },
 }
 
 /// A shelf that was read: its items, the shown ones in shelf order (hidden ones left out unless shown), the
@@ -273,13 +291,12 @@ impl Shelves {
             if control.is_cancelled() {
                 return;
             }
-            let result = result.map(Arc::new).map_err(|e| e.to_string());
+            let result = result.map(Arc::new).map_err(ShelfError::Unreadable);
             send.send(id, LibraryMsg::Shelf(name, sort, result));
         });
         // The shelf shows why it stays empty instead of reading for ever.
         if !started {
-            let why = filemar_i18n::t("library.cannot_start_reading").to_owned();
-            failed.send(id, LibraryMsg::Shelf(unread, sort, Err(why)));
+            failed.send(id, LibraryMsg::Shelf(unread, sort, Err(ShelfError::NotStarted)));
         }
     }
 

@@ -5,17 +5,32 @@
 //! take them (a server, an archive, a drive without a trash, more than the trash holds) nothing happens and a message
 //! points to the classic view.
 
-use super::backpack::{Backpack, with_undo};
+use super::backpack::Backpack;
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
 use filemar_fs::path::{ItemLocation, LocalPath};
 use filemar_fs::transfer::{self, Measured, TrashRoom};
-use filemar_i18n::t;
-use filemar_i18n::tn;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use gpui::App;
+
+/// Files that went to the trash: how many, and whether the user is asked first (the window asks; nothing went yet).
+/// Worded by the HUD.
+pub(crate) struct Thrown {
+    pub(crate) count: usize,
+    pub(crate) asked: bool,
+}
+
+/// Why nothing is thrown away. Worded by the HUD.
+pub(crate) enum DiscardRefusal {
+    Nothing,
+    /// The files' drive (or server) has no trash.
+    NoTrash,
+    /// More than the trash holds.
+    TooLarge,
+    /// Some files lie in an archive (or on a server): nothing can be removed from there.
+    Archive,
+}
 
 /// What the worker found out about files to throw away.
 pub(crate) struct Checked {
@@ -29,7 +44,7 @@ pub(crate) struct Checked {
 impl Backpack {
     /// The throw-away key and command: the backpack's files, else the selection, else `focus` (the files of the item
     /// stood at). Returns why nothing happens, if nothing does.
-    pub(crate) fn discard(&mut self, vcx: &mut ViewMut<'_>, focus: Vec<ItemIx>) -> Option<String> {
+    pub(crate) fn discard(&mut self, vcx: &mut ViewMut<'_>, focus: Vec<ItemIx>) -> Option<DiscardRefusal> {
         if !self.carried.is_empty() {
             let paths = self.carried.clone();
             let from_archive = self.from_read_only;
@@ -57,14 +72,14 @@ impl Backpack {
         files: Vec<ItemLocation>,
         from_backpack: bool,
         from_archive: bool,
-    ) -> Option<String> {
+    ) -> Option<DiscardRefusal> {
         if files.is_empty() {
-            return Some(t("plat.nothing_to_throw_away").to_owned());
+            return Some(DiscardRefusal::Nothing);
         }
         // Only files on this computer go to its trash (not those on a server or inside an archive).
         let paths: Vec<LocalPath> = files.iter().filter_map(|f| f.local().cloned()).collect();
         if from_archive || paths.len() < files.len() {
-            return Some(t("plat.no_trash_here").to_owned());
+            return Some(DiscardRefusal::Archive);
         }
         if let Some(old) = self.discarding.replace(Control::new()) {
             old.cancel();
@@ -88,20 +103,14 @@ impl Backpack {
         None
     }
 
-    /// The worker's answer: the files go to the trash (after a question for many), or why not (`Err`). `Ok` holds
-    /// the message when they went without a question.
-    pub(crate) fn trash_checked(
-        &mut self,
-        vcx: &mut ViewMut<'_>,
-        c: Checked,
-        cx: &mut App,
-    ) -> Result<Option<String>, String> {
+    /// The worker's answer: the files go to the trash (after a question for many), or why not.
+    pub(crate) fn trash_checked(&mut self, vcx: &mut ViewMut<'_>, c: Checked) -> Result<Thrown, DiscardRefusal> {
         self.discarding = None;
         if c.room == TrashRoom::NoTrash {
-            return Err(t("plat.no_trash_here").to_owned());
+            return Err(DiscardRefusal::NoTrash);
         }
         if !c.room.takes(c.measured.bytes) {
-            return Err(t("plat.too_large_for_trash").to_owned());
+            return Err(DiscardRefusal::TooLarge);
         }
         if c.from_backpack {
             self.carried.retain(|f| f.local().is_none_or(|p| !c.paths.contains(p)));
@@ -109,9 +118,9 @@ impl Backpack {
                 self.from_read_only = false;
             }
         }
-        let n = c.paths.len();
+        let count = c.paths.len();
         let ask = c.measured.ask().then_some(c.measured);
         vcx.emit(ViewEvent::Trash { paths: c.paths, ask });
-        Ok(ask.is_none().then(|| with_undo(tn!("plat.thrown_away", n, n), vcx, cx)))
+        Ok(Thrown { count, asked: ask.is_some() })
     }
 }

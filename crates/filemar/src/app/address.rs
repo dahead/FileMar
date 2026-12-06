@@ -203,7 +203,7 @@ impl Navigator {
         let next = self.bar.crumbs().list().get(index + 1).map(|c| &c.place);
         let mut selected = None;
         let entries: Vec<MenuEntry> = match result {
-            Subfolders::Failed(e) => vec![MenuEntry::note(e)],
+            Subfolders::Failed(e) => vec![MenuEntry::note(Subfolders::failure_text(&e))],
             Subfolders::Ready(subfolders) if subfolders.is_empty() => {
                 vec![MenuEntry::note(t("nav.no_subfolders"))]
             }

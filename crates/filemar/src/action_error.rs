@@ -1,6 +1,8 @@
 //! A request handed to the system that failed: what was asked ([`Action`]) and the system's answer, carried from the
-//! worker that noticed it to the status bar and worded there.
+//! worker that noticed it to the status bar and worded there. Where the items first had to become files on this
+//! computer, the answer is a [`Cause`].
 
+use crate::remote_files::MaterializeError;
 use filemar_core::update::HttpsUrl;
 use filemar_fs::path::{LocalPath, Place};
 use filemar_i18n::tf;
@@ -31,6 +33,8 @@ pub(crate) enum Action {
     ShowSystemMenu,
     /// Extracting items of an archive (or a server's items) to hand them on.
     Extract,
+    /// Creating a new item of this name.
+    Create(String),
     ReadClipboard,
     /// Putting items on the clipboard.
     UseClipboard,
@@ -47,21 +51,22 @@ pub(crate) enum Action {
     ExportCompare,
 }
 
-/// A request that failed: what was asked and why it failed.
+/// A request that failed: what was asked and why it failed (the system's answer, or a failure of filemar's own,
+/// as when items of an archive could not be extracted).
 #[derive(Debug)]
-pub(crate) struct ActionError {
+pub(crate) struct ActionError<E = io::Error> {
     pub(crate) action: Action,
-    pub(crate) cause: io::Error,
+    pub(crate) cause: E,
 }
 
 impl Action {
     /// This action failed with `cause`.
-    pub(crate) fn failed(self, cause: io::Error) -> ActionError {
+    pub(crate) fn failed<E>(self, cause: E) -> ActionError<E> {
         ActionError { action: self, cause }
     }
 }
 
-impl fmt::Display for ActionError {
+impl<E: fmt::Display> fmt::Display for ActionError<E> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let e = &self.cause;
         let text = match &self.action {
@@ -74,6 +79,7 @@ impl fmt::Display for ActionError {
             Action::CreateShortcut(name) => tf!("common.cannot_create_shortcut", name, e),
             Action::ShowSystemMenu => tf!("app.cannot_show_system_menu", e),
             Action::Extract => tf!("common.cannot_extract_archive", e),
+            Action::Create(name) => tf!("list.cannot_create", name, e),
             Action::ReadClipboard => tf!("clipboard.read_failed_error", e),
             Action::UseClipboard => tf!("clipboard.could_not_use_clipboard", e),
             Action::DragOut => tf!("common.files_cannot_dragged_other", e),
@@ -87,8 +93,39 @@ impl fmt::Display for ActionError {
     }
 }
 
-impl std::error::Error for ActionError {
+impl<E: std::error::Error + 'static> std::error::Error for ActionError<E> {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         Some(&self.cause)
     }
 }
+
+/// Why an action on items failed where they first had to become files on this computer (extracted from an archive,
+/// downloaded from a server): that failed, or the system refused what was asked of it afterwards.
+#[derive(Debug)]
+pub(crate) enum Cause {
+    Copies(MaterializeError),
+    System(io::Error),
+}
+
+impl From<MaterializeError> for Cause {
+    fn from(e: MaterializeError) -> Self {
+        Cause::Copies(e)
+    }
+}
+
+impl From<io::Error> for Cause {
+    fn from(e: io::Error) -> Self {
+        Cause::System(e)
+    }
+}
+
+impl fmt::Display for Cause {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Cause::Copies(e) => e.fmt(f),
+            Cause::System(e) => e.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for Cause {}

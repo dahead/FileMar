@@ -2,13 +2,16 @@
 //! the file on the server stays the same) and opening a file (a fresh copy per open, watched for saved changes,
 //! which the window offers to upload). They live in filemar's own temporary folder, closed to other users and
 //! removed at exit; a copy keeps the file's name, so applications see the right type. Items inside archives are
-//! extracted there the same way when they leave the archive (open, copy: [`materialize`]).
+//! extracted there the same way when they leave the archive (open, copy: [`materialize`]); what keeps them from
+//! becoming files here is a [`MaterializeError`].
 
-use filemar_fs::archive::Existing;
-use filemar_fs::control::Control;
+use filemar_fs::archive::{Existing, ExtractError};
+use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::path::{ArchivePath, ItemLocation, ItemPath, LocalPath, Place};
 use filemar_fs::server::{RemoteHub as _, RemotePath};
-use filemar_fs::transfer::{self, FixedDecision, OpContext, OpKind, OpRequest, Progress, Resolution};
+use filemar_fs::transfer::{
+    self, FixedDecision, IoFailure, OpContext, OpError, OpKind, OpRequest, Progress, Resolution,
+};
 use filemar_i18n::t;
 use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
@@ -16,13 +19,55 @@ use std::io;
 use std::path::Path;
 use std::sync::{Arc, Mutex, Once, OnceLock};
 
+/// Why items could not be made files on this computer ([`materialize`], [`open_path`]); worded where it is shown.
+#[derive(Clone, Debug)]
+pub(crate) enum MaterializeError {
+    /// An item of an archive could not be extracted: the item and the system's reason.
+    Extract(Box<ExtractError>),
+    /// A file on a server could not be downloaded.
+    Download(Box<OpError>),
+    /// Archives nested deeper than filemar unpacks.
+    TooDeep,
+    /// The item lies nowhere a file can be made from (a virtual place's item; inside an archive, where only
+    /// [`materialize`] extracts).
+    NotHere,
+    /// The item is no file (a server's root).
+    NotAFile,
+    /// Stopped before the copies were whole.
+    Stopped,
+    /// The system failed (the temporary folder, the archive, the connection).
+    Io(IoFailure),
+}
+
+impl From<io::Error> for MaterializeError {
+    fn from(e: io::Error) -> Self {
+        if Cancelled::is(&e) { MaterializeError::Stopped } else { MaterializeError::Io(e.into()) }
+    }
+}
+
+impl std::fmt::Display for MaterializeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            MaterializeError::Extract(e) => write!(f, "{}: {}", e.path, e.error),
+            MaterializeError::Download(e) => e.fmt(f),
+            MaterializeError::TooDeep => f.write_str(t("archive.nested_too_deeply")),
+            MaterializeError::NotHere => crate::archive::NotOnThisComputer.fmt(f),
+            MaterializeError::NotAFile => f.write_str(t("common.not_regular_file")),
+            MaterializeError::Stopped => Cancelled.fmt(f),
+            MaterializeError::Io(e) => e.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for MaterializeError {}
+
 /// Largest file the preview downloads.
 pub(crate) const PREVIEW_MAX: u64 = 32 * 1024 * 1024;
 
 /// The cached preview copy of the server file `remote` (downloaded when missing or changed); `Ok(None)` when the
 /// file is larger than `max`. Blocking: workers only.
-pub(crate) fn preview_copy(remote: &RemotePath, max: u64) -> io::Result<Option<LocalPath>> {
-    let fs = filemar_remote::hub().connect(&remote.server)?;
+pub(crate) fn preview_copy(remote: &RemotePath, max: u64) -> Result<Option<LocalPath>, MaterializeError> {
+    let fs = filemar_remote::hub().connect(&remote.server).map_err(io::Error::from)?;
     let meta = fs.stat(&remote.path)?.meta;
     if meta.size > max {
         return Ok(None);
@@ -42,7 +87,7 @@ pub(crate) fn preview_copy(remote: &RemotePath, max: u64) -> io::Result<Option<L
 
 /// Fresh copies of the server files `remotes` in a new temporary folder, in the order given (a server's root, no
 /// file, has none). Blocking.
-fn open_copies(remotes: Vec<RemotePath>) -> io::Result<Vec<RemoteCopy>> {
+fn open_copies(remotes: Vec<RemotePath>) -> Result<Vec<RemoteCopy>, MaterializeError> {
     // In filemar's own temporary folder.
     let folder = LocalPath::from_system(filemar_platform::temp::subfolder("remote")?);
     download(remotes.clone(), &folder)?;
@@ -53,7 +98,7 @@ fn open_copies(remotes: Vec<RemotePath>) -> io::Result<Vec<RemoteCopy>> {
 
 /// Downloads the server items `sources` into `folder` (created) with the transfer engine; a file already there is
 /// replaced.
-fn download(sources: Vec<RemotePath>, folder: &LocalPath) -> io::Result<()> {
+fn download(sources: Vec<RemotePath>, folder: &LocalPath) -> Result<(), MaterializeError> {
     std::fs::create_dir_all(folder)?;
     let platform = filemar_platform::current();
     let sources = sources.into_iter().map(ItemPath::Remote).collect();
@@ -66,8 +111,8 @@ fn download(sources: Vec<RemotePath>, folder: &LocalPath) -> io::Result<()> {
         hub: Some(filemar_remote::hub()),
     };
     let outcome = transfer::run(&request, &ctx, &Control::new(), &Progress::default());
-    match outcome.errors.first() {
-        Some(e) => Err(io::Error::other(e.clone())),
+    match outcome.errors.into_iter().next() {
+        Some(e) => Err(MaterializeError::Download(Box::new(e))),
         None => Ok(()),
     }
 }
@@ -144,17 +189,14 @@ fn stamp(path: &Path) -> Option<(u64, std::time::SystemTime)> {
 
 /// The local path to open for `item`: the item itself on this computer, or a fresh copy of a server file, watched
 /// for saved changes (`notify`); an error inside an archive. Blocking.
-pub(crate) fn open_path(item: &ItemLocation, notify: Option<&Notify>) -> io::Result<LocalPath> {
+pub(crate) fn open_path(item: &ItemLocation, notify: Option<&Notify>) -> Result<LocalPath, MaterializeError> {
     let remote = match item {
         ItemLocation::Local(path) => return Ok(path.clone()),
         ItemLocation::Remote(remote) => remote.clone(),
-        ItemLocation::InArchive(_) => {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, t("common.not_on_this_computer")));
-        }
+        ItemLocation::InArchive(_) => return Err(MaterializeError::NotHere),
     };
     // No copy without a name: the server's root is no file.
-    let not_file = || io::Error::new(io::ErrorKind::InvalidInput, t("common.not_regular_file"));
-    let copy = open_copies(vec![remote])?.pop().ok_or_else(not_file)?;
+    let copy = open_copies(vec![remote])?.pop().ok_or(MaterializeError::NotAFile)?;
     let local = copy.local.clone();
     if let Some(notify) = notify {
         watch(copy, notify.clone());
@@ -163,9 +205,8 @@ pub(crate) fn open_path(item: &ItemLocation, notify: Option<&Notify>) -> io::Res
 }
 
 /// [`open_path`] for an item read from a path that may name no item (a virtual place): an error for that.
-pub(crate) fn open_local(item: Option<&ItemLocation>, notify: Option<&Notify>) -> io::Result<LocalPath> {
-    let not_here = || io::Error::new(io::ErrorKind::InvalidInput, t("common.not_on_this_computer"));
-    open_path(item.ok_or_else(not_here)?, notify)
+pub(crate) fn open_local(item: Option<&ItemLocation>, notify: Option<&Notify>) -> Result<LocalPath, MaterializeError> {
+    open_path(item.ok_or(MaterializeError::NotHere)?, notify)
 }
 
 /// Watches `copy` for saved changes (not before [`start`]).
@@ -214,18 +255,18 @@ fn poll(copies: &Copies) {
 
 /// The items as files on this computer: those inside archives extracted into a new temporary folder, files on a
 /// server downloaded into one, the others as they are (first, in the order given). Blocking; call it from a worker.
-pub(crate) fn materialize(items: &[ItemLocation]) -> io::Result<Vec<LocalPath>> {
+pub(crate) fn materialize(items: &[ItemLocation]) -> Result<Vec<LocalPath>, MaterializeError> {
     materialize_with(items, &Control::new(), &mut |_| {})
 }
 
-/// [`materialize`], stopped by `control` (then failing with `Cancelled`); `made` hears of the temporary folder of
+/// [`materialize`], stopped by `control` (then failing with [`MaterializeError::Stopped`]); `made` hears of the temporary folder of
 /// the extracted items as soon as it exists (whoever started it removes it when the copies are not needed after
 /// all).
 pub(crate) fn materialize_with(
     items: &[ItemLocation],
     control: &Control,
     made: &mut dyn FnMut(&Path),
-) -> io::Result<Vec<LocalPath>> {
+) -> Result<Vec<LocalPath>, MaterializeError> {
     let mut by_archive: BTreeMap<LocalPath, Vec<ArchivePath>> = BTreeMap::new();
     let mut remotes = Vec::new();
     let mut out = Vec::with_capacity(items.len());
@@ -254,10 +295,10 @@ pub(crate) fn materialize_with(
         let result = filemar_fs::archive::extract(&archive, &items, &temp, Existing::Keep, control, files.as_ref())?;
         // Stopped, the copies are partial: no result rather than one that looks whole.
         if result.cancelled {
-            return Err(filemar_fs::control::Cancelled.into());
+            return Err(MaterializeError::Stopped);
         }
-        if let Some(e) = result.errors.first() {
-            return Err(io::Error::other(format!("{}: {}", e.path, e.error)));
+        if let Some(e) = result.errors.into_iter().next() {
+            return Err(MaterializeError::Extract(Box::new(e)));
         }
         // Extracted into filemar's own temporary folder.
         out.extend(result.created.into_iter().map(LocalPath::from_system));

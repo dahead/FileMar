@@ -2,11 +2,12 @@
 //! record in the jobs view) and is found by the job's id, also from worker threads (the list's loader reads a
 //! compare view `::Compare:<id>` from it). The registry holds weak references only: a result goes when its job
 //! record goes and no open compare view keeps it. Also the result's texts: the one-line summary of the card and
-//! the bar, and the plain text of Copy and "Export as .txt…".
+//! the bar, and the plain text of Copy and "Export as .txt…", with the [`Checksum`]s computed for the files.
 
 use filemar_fs::compare::{CompareResult, ContentHash, Pairing};
 use filemar_fs::listing::ItemVec;
-use filemar_fs::transfer::JobId;
+use filemar_fs::transfer::{IoFailure, JobId};
+use filemar_fs::usage::{Digest, HashAlgorithm};
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
@@ -20,6 +21,22 @@ pub(crate) type SharedResult = Arc<OnceLock<CompareResult>>;
 pub(crate) struct Shown {
     pub(crate) result: CompareResult,
     pub(crate) origin: ItemVec<u32>,
+}
+
+/// A checksum computed on demand for a compared file: its value, or why the file could not be hashed.
+#[derive(Clone, Debug)]
+pub(crate) enum Checksum {
+    Value(Digest),
+    Failed(IoFailure),
+}
+
+impl std::fmt::Display for Checksum {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Checksum::Value(digest) => digest.fmt(f),
+            Checksum::Failed(e) => f.write_str(&tf!("compare.checksum_failed", e)),
+        }
+    }
 }
 
 /// A static, not a GPUI global: the list loader reads compare views from it on its worker thread, and the tab records
@@ -57,16 +74,16 @@ pub(crate) fn summary(result: &CompareResult) -> String {
 
 /// The result as plain text: the summary, then each duplicate group (its hash, count and size) with its files'
 /// paths, the unique files and the files that could not be read; `checksums` adds a computed checksum per file
-/// (algorithm name, value by file index).
-pub(crate) fn export_text(result: &CompareResult, checksums: Option<(&str, &[Option<String>])>) -> String {
+/// (their algorithm, the checksums by file index).
+pub(crate) fn export_text(result: &CompareResult, checksums: Option<(HashAlgorithm, &[Option<Checksum>])>) -> String {
     let mut out = summary(result);
     out.push('\n');
     let line = |out: &mut String, i: u32| {
         out.push_str(&result.files[i as usize].path.to_string_lossy());
-        if let Some((name, values)) = checksums
+        if let Some((algorithm, values)) = checksums
             && let Some(Some(value)) = values.get(i as usize)
         {
-            out.push_str(&format!("  {name} {value}"));
+            out.push_str(&format!("  {} {value}", algorithm.name()));
         }
         out.push('\n');
     };
@@ -96,7 +113,7 @@ pub(crate) fn export_text(result: &CompareResult, checksums: Option<(&str, &[Opt
 pub(crate) fn group_title(hash: &ContentHash, files: usize, size: u64) -> String {
     let mut bytes = String::new();
     filemar_ui_base::format::size_human(size, &mut bytes);
-    tf!("compare.group_title", hash.to_hex(), tn!("compare.n_files", files), bytes)
+    tf!("compare.group_title", hash, tn!("compare.n_files", files), bytes)
 }
 
 fn number(n: u64) -> String {

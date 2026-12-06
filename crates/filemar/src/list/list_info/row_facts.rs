@@ -7,6 +7,7 @@ use filemar_fs::usage::MediaInfo;
 use filemar_view::core::ListCore;
 use filemar_view::rows::{RowFacts, type_fallback};
 use filemar_view::view_host::ItemIcons;
+use std::fmt::Write as _;
 
 impl RowFacts for ListInfo<'_> {
     fn result_folder(&self, _core: &ListCore, i: ItemIx, out: &mut String) {
@@ -32,7 +33,7 @@ impl RowFacts for ListInfo<'_> {
     fn compared_checksum(&self, i: ItemIx, out: &mut String) {
         out.clear();
         if let Some(value) = self.annotations.compared().checksum_of(i) {
-            out.push_str(value);
+            let _ = write!(out, "{value}");
         }
     }
 

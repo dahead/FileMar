@@ -5,6 +5,7 @@
 
 use crate::list::annotations::Stashed;
 use crate::list::loader::{Loader, Msg};
+use crate::list::read_error::ReadError;
 use crate::list::{Cleared, Lifecycle};
 use filemar_fs::listing::{FolderPlacement, ItemIx, Listing, Selection, SortOrder};
 use filemar_fs::path::{LocalPath, PathCase, Place};
@@ -19,8 +20,8 @@ use std::time::Instant;
 
 /// Results of the workers for [`Browsing`] alone.
 pub(in crate::list) enum BrowsingMsg {
-    /// A message for the status bar, in the error color.
-    Error(String),
+    /// A message for the status bar.
+    Notice(Notice),
     /// Free space of the drive of a folder.
     Disk(LocalPath, Option<DiskSpace>),
 }
@@ -71,7 +72,8 @@ pub(in crate::list) struct Browsing {
     reloading: bool,
     /// The folder changed while the list could not merge it: reload when it is shown.
     stale: bool,
-    error: Option<String>,
+    /// Why the folder could not be read (or searched).
+    error: Option<ReadError>,
     /// Message for the status bar (e.g. a file that could not be opened) and whether it is an error.
     message: Option<Shown>,
     /// Recently shown folders of this list, newest last.
@@ -123,7 +125,8 @@ impl Browsing {
 
     /// What the window's bars read of it.
     pub(in crate::list) fn stamp(&self, h: &mut impl Hasher) {
-        (self.reloading, self.stale, &self.error, &self.message).hash(h);
+        let error = self.error.as_ref().map(std::mem::discriminant);
+        (self.reloading, self.stale, error, &self.message).hash(h);
         self.disk.map(|d| (d.total, d.free)).hash(h);
     }
 
@@ -138,8 +141,8 @@ impl Browsing {
     }
 
     /// Why the folder could not be read.
-    pub(in crate::list) fn error(&self) -> Option<&str> {
-        self.error.as_deref()
+    pub(in crate::list) fn error(&self) -> Option<&ReadError> {
+        self.error.as_ref()
     }
 
     /// The status bar's message.
@@ -183,7 +186,7 @@ impl Browsing {
 
     /// The read is done with `result`; returns whether the order is to be sorted again (a first read, or one that
     /// failed).
-    pub(in crate::list) fn finish(&mut self, result: Result<(), String>) -> bool {
+    pub(in crate::list) fn finish(&mut self, result: Result<(), ReadError>) -> bool {
         self.loader = None;
         self.error = result.err();
         !std::mem::take(&mut self.reloading) || self.error.is_some()
@@ -197,7 +200,7 @@ impl Browsing {
     }
 
     /// There is nothing to read (a saved search that is gone): the read stops and `error` says why.
-    pub(in crate::list) fn fail(&mut self, error: String) {
+    pub(in crate::list) fn fail(&mut self, error: ReadError) {
         self.loader = None;
         self.error = Some(error);
     }
@@ -228,7 +231,7 @@ impl Browsing {
     /// Takes a worker's result while `shown` is the list's folder on this computer.
     pub(in crate::list) fn receive(&mut self, msg: BrowsingMsg, shown: Option<&LocalPath>) {
         match msg {
-            BrowsingMsg::Error(e) => self.set_message(Notice::error(e)),
+            BrowsingMsg::Notice(notice) => self.set_message(notice),
             BrowsingMsg::Disk(folder, space) if Some(&folder) == shown => self.disk = space,
             BrowsingMsg::Disk(..) => {}
         }

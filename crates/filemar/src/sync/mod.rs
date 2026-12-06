@@ -9,7 +9,7 @@ use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
 use crate::network::NetworkMonitor;
 use filemar_core::cloud::SyncRun;
-use filemar_core::cloud::{RsyncPathFlavor, SyncPair, SyncPairId};
+use filemar_core::cloud::{PairProblem, RsyncPathFlavor, SyncPair, SyncPairId};
 use filemar_core::session::WindowId;
 use futures::StreamExt as _;
 use futures::channel::mpsc::UnboundedSender;
@@ -164,17 +164,40 @@ pub(crate) fn is_running(pair: SyncPairId, cx: &App) -> bool {
     cx.try_global::<Syncs>().is_some_and(|s| s.shared.lock().running.contains(&pair))
 }
 
-/// Starts a run of `pair` in the operations panel (nothing when it already runs or rsync is missing).
-pub(crate) fn start(pair: &SyncPair, origin: &WindowId, cx: &mut App) -> Result<(), String> {
+/// Why a pair did not start.
+#[derive(Debug)]
+pub(crate) enum StartRefusal {
+    /// The pair is incomplete.
+    Pair(PairProblem),
+    /// The rsync program is still being looked for.
+    Looking,
+    /// No rsync program was found.
+    Missing,
+}
+
+impl std::fmt::Display for StartRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            StartRefusal::Pair(problem) => problem.fmt(f),
+            StartRefusal::Looking => f.write_str(filemar_i18n::t("cloud.rsync_looking")),
+            StartRefusal::Missing => f.write_str(filemar_i18n::t("cloud.rsync_missing")),
+        }
+    }
+}
+
+impl std::error::Error for StartRefusal {}
+
+/// Starts a run of `pair` in the operations panel (nothing when it already runs).
+pub(crate) fn start(pair: &SyncPair, origin: &WindowId, cx: &mut App) -> Result<(), StartRefusal> {
     init(cx);
     if let Some(problem) = pair.problem() {
-        return Err(problem.to_string());
+        return Err(StartRefusal::Pair(problem));
     }
     let repaint = NetworkMonitor::get(cx).repaint();
     let Some(rsync) = rsync(&SettingsStore::read(cx).tools.cloud.rsync.program, &repaint, cx) else {
-        return Err(filemar_i18n::t("cloud.rsync_looking").to_owned());
+        return Err(StartRefusal::Looking);
     };
-    let Some(program) = rsync.program else { return Err(filemar_i18n::t("cloud.rsync_missing").to_owned()) };
+    let Some(program) = rsync.program else { return Err(StartRefusal::Missing) };
     let syncs = syncs(cx);
     let (state, done) = (syncs.shared.clone(), syncs.done.clone());
     {

@@ -4,9 +4,10 @@
 //! conflict is decided inside the card ([`super::conflict`]). When it ends: a check, what was done and how long it
 //! took, Undo while it is the window's newest step; failed items as a warning with a list that folds out.
 
+use super::error_lines::{self, MAX_ERROR_LINES};
 use super::look::{self, Icon};
 use super::queue::Waiting;
-use super::task::{MAX_ERROR_LINES, Task};
+use super::task::Task;
 use super::{Operations, TaskList, progress};
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::Tooltip;
@@ -179,7 +180,7 @@ pub(crate) fn sub_line(task: &Task, p: &Palette, cx: &App) -> gpui::Div {
                 let text = Operations::get(cx)
                     .tasks()
                     .find(id)
-                    .and_then(|task| task.ended().map(|e| format!("{}\n{}", task.title(), e.errors_text)));
+                    .and_then(|task| task.ended().map(|e| error_lines::copied(task.title(), &e.outcome.errors)));
                 if let Some(text) = text {
                     cx.write_to_clipboard(ClipboardItem::new_string(text));
                 }
@@ -300,7 +301,7 @@ pub(crate) fn summary_line(ops: &TaskList) -> String {
 /// The failed items, "name · reason" per line (selectable; Copy takes them all with full paths).
 pub(crate) fn error_list(task: &Task, p: &Palette, selection: &Entity<Selectable>, cx: &App) -> impl IntoElement {
     let id = task.id();
-    let shown = task.ended().map(|e| e.errors_shown.clone()).unwrap_or_default();
+    let shown = task.ended().map(|e| error_lines::shown(&e.outcome.errors)).unwrap_or_default();
     div()
         .id(("op-error-list", id.get()))
         .max_h(px(m::OPS_ERRORS_HEIGHT))

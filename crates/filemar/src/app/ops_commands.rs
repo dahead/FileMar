@@ -7,7 +7,7 @@ use super::Root;
 use super::file_ops;
 use super::file_ops::Transfers;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
-use crate::action_error::Action;
+use crate::action_error::{Action, Cause};
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::ops::{self, JobSpec, clip::CutMark};
@@ -63,9 +63,9 @@ impl Transfers {
         let work = move || {
             let paths: Vec<PathBuf> = match crate::remote_files::materialize(&items) {
                 Ok(paths) => paths.into_iter().map(PathBuf::from).collect(),
-                Err(e) => return Err(Action::Extract.failed(e)),
+                Err(e) => return Err(Action::Extract.failed(Cause::from(e))),
             };
-            platform.clipboard().set_clipboard_files(&paths, cut).map_err(|e| Action::UseClipboard.failed(e))
+            platform.clipboard().set_clipboard_files(&paths, cut).map_err(|e| Action::UseClipboard.failed(e.into()))
         };
         filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "clipboard", work, |root, result, _, cx| {
             if let Some(Err(error)) = result {

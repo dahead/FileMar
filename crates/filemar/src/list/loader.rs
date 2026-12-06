@@ -4,6 +4,7 @@
 //! Dropping the [`Loader`] cancels the read: the folder reader stops at its next chunk of entries.
 
 use crate::list::annotations::ReadNote;
+use crate::list::read_error::ReadError;
 use filemar_core::settings::LearnedFolders;
 use filemar_fs::control::Control;
 use filemar_fs::listing::DirReader;
@@ -11,10 +12,9 @@ use filemar_fs::listing::{self, FolderPlacement, SortOrder};
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_fs::listing::{ItemKind, Listing};
 use filemar_fs::path::{LocalPath, Place};
-use filemar_fs::server::{ConnectError, ConnectProblem};
+use filemar_fs::server::ConnectError;
 use filemar_fs::tags::TagId;
-use filemar_fs::transfer::{IoFailure, JobId};
-use filemar_i18n::t;
+use filemar_fs::transfer::JobId;
 use filemar_ui_base::worker::LaneJob;
 use std::cell::Cell;
 use std::sync::Arc;
@@ -45,8 +45,8 @@ pub(crate) enum Msg {
     Note(ReadNote),
     /// The folder is on a server that needs the user (a password, a host key to accept); `Done` follows.
     NeedsLogin,
-    /// The read finished; `Err` holds a message for the user.
-    Done(Result<(), String>),
+    /// The read finished, or why it could not.
+    Done(Result<(), ReadError>),
 }
 
 pub(crate) struct Loader {
@@ -143,31 +143,32 @@ impl Loader {
                     read_drives(sorted, &tx);
                     return wake();
                 }
-                Place::Shares(server) => {
-                    filemar_platform::current().network().shares(server, &mut visit).map_err(ReadFailure::from)
-                }
+                Place::Shares(server) => filemar_platform::current()
+                    .network()
+                    .shares(server, &mut visit)
+                    .map_err(|e| ReadError::of_folder(e.into())),
                 Place::Remote(remote) => read_remote(remote, &mut visit, &stop),
                 // Leaving the folder stops the read itself (no `statx` for the rest of a slow folder).
-                Place::Folder(local) => reader.read_dir_until(local, &mut visit, &stop).map_err(ReadFailure::from),
+                Place::Folder(local) => {
+                    reader.read_dir_until(local, &mut visit, &stop).map_err(|e| ReadError::of_folder(e.into()))
+                }
                 // An archive whose file cannot be found; the jobs view and a saved search's results are no folder
                 // to read (the search finds the results).
-                Place::Archive(_) | Place::Jobs | Place::SavedSearch(_) => {
-                    Err(ReadFailure::from(std::io::Error::from(std::io::ErrorKind::NotFound)))
-                }
+                Place::Archive(_) | Place::Jobs | Place::SavedSearch(_) => Err(ReadError::NotFound),
             };
             if stop.is_cancelled() {
                 return;
             }
             send_listing(batch, sorted.filter(|_| result.is_ok()), &tx);
-            if let Err(ReadFailure::NeedsUser(_)) = &result {
+            if let Err(ReadError::NeedsLogin(_)) = &result {
                 let _ = tx.send(Msg::NeedsLogin);
             }
-            let _ = tx.send(Msg::Done(result.map_err(|e| e.describe())));
+            let _ = tx.send(Msg::Done(result));
             wake();
         }));
         if let Err(e) = spawned {
             let (tx, rx2) = channel();
-            let _ = tx.send(Msg::Done(Err(filemar_i18n::tf!("list.cannot_start_reading_folder", e))));
+            let _ = tx.send(Msg::Done(Err(ReadError::NotStarted(e))));
             return Loader::new(rx2, control);
         }
         Loader::new(rx, control)
@@ -205,9 +206,7 @@ impl Loader {
                 Some(msg)
             }
             Err(TryRecvError::Empty) => None,
-            Err(TryRecvError::Disconnected) => {
-                Some(Msg::Done(Err(t("list.reading_folder_stopped_unexpectedly").into())))
-            }
+            Err(TryRecvError::Disconnected) => Some(Msg::Done(Err(ReadError::Stopped))),
         }
     }
 }
@@ -236,7 +235,7 @@ fn read_zip(
         // Left while the index was read: the list that wanted it is gone.
         Err(e) if filemar_fs::control::Cancelled::is(&e) => {}
         Err(e) => {
-            let _ = tx.send(Msg::Done(Err(filemar_i18n::tf!("list.archive_cannot_read", e))));
+            let _ = tx.send(Msg::Done(Err(ReadError::Archive(e))));
         }
     }
 }
@@ -246,7 +245,7 @@ fn read_trash(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     let entries = match filemar_platform::current().trash_bin().trash_items() {
         Ok(entries) => entries,
         Err(e) => {
-            let _ = tx.send(Msg::Done(Err(filemar_i18n::tf!("list.trash_cannot_read", e))));
+            let _ = tx.send(Msg::Done(Err(ReadError::Trash(e))));
             return;
         }
     };
@@ -311,7 +310,7 @@ fn read_tagged(tag: &TagId, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sende
 fn read_compared(id: JobId, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     use filemar_fs::compare::Presence;
     let Some(result) = crate::compared::get(id).filter(|r| r.get().is_some()) else {
-        let _ = tx.send(Msg::Done(Err(t("compare.result_gone").to_owned())));
+        let _ = tx.send(Msg::Done(Err(ReadError::CompareGone)));
         return;
     };
     let Some(compared) = result.get() else { return };
@@ -356,47 +355,14 @@ fn read_remote(
     remote: &filemar_fs::server::RemotePath,
     visit: &mut dyn FnMut(&std::ffi::OsStr, filemar_fs::listing::ItemMeta),
     stop: &Control,
-) -> Result<(), ReadFailure> {
+) -> Result<(), ReadError> {
     use filemar_fs::server::RemoteHub as _;
-    let fs = filemar_remote::hub().connect(&remote.server)?;
-    Ok(fs.list(&remote.path, &mut |name, meta| visit(name.as_ref(), meta), stop)?)
-}
-
-/// Why a folder read failed.
-enum ReadFailure {
-    /// The folder's server needs the user first (a password, a host key to accept).
-    NeedsUser(ConnectProblem),
-    Io(IoFailure),
-}
-
-impl From<std::io::Error> for ReadFailure {
-    fn from(e: std::io::Error) -> Self {
-        ReadFailure::Io(e.into())
-    }
-}
-
-impl From<ConnectError> for ReadFailure {
-    fn from(e: ConnectError) -> Self {
-        match e {
-            ConnectError::NeedsUser(problem) => ReadFailure::NeedsUser(problem),
-            ConnectError::Failed(e) => ReadFailure::Io(e),
-        }
-    }
-}
-
-impl ReadFailure {
-    /// What happened, in plain words for the user.
-    fn describe(&self) -> String {
-        let e = match self {
-            ReadFailure::NeedsUser(problem) => return problem.to_string(),
-            ReadFailure::Io(e) => e,
-        };
-        match e.kind() {
-            std::io::ErrorKind::NotFound => t("list.folder_does_not_exist").into(),
-            std::io::ErrorKind::PermissionDenied => t("list.do_not_have_permission").into(),
-            _ => filemar_i18n::tf!("list.folder_cannot_read", e),
-        }
-    }
+    let fs = filemar_remote::hub().connect(&remote.server).map_err(|e| match e {
+        ConnectError::NeedsUser(problem) => ReadError::NeedsLogin(problem),
+        ConnectError::Failed(e) => ReadError::of_folder(e),
+    })?;
+    fs.list(&remote.path, &mut |name, meta| visit(name.as_ref(), meta), stop)
+        .map_err(|e| ReadError::of_folder(e.into()))
 }
 
 /// Sends a read's `listing`: with `sorted`, as one [`Msg::Complete`] with its order; else as a batch (none when

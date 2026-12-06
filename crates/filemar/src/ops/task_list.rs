@@ -176,9 +176,7 @@ impl TaskList {
             if !text.is_empty() {
                 text.push('\n');
             }
-            text.push_str(t.title());
-            text.push('\n');
-            text.push_str(&ended.errors_text);
+            text.push_str(&super::error_lines::copied(t.title(), &ended.outcome.errors));
             text.push('\n');
         }
         text

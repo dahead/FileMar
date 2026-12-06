@@ -229,14 +229,14 @@ pub(super) fn record_row(record: &JobRecord, ctx: &RowCtx) -> AnyElement {
             line = line.child("·").child(card::details_link(id, p));
         }
     }
-    if record.errors_text.is_some() {
+    if !record.errors.is_empty() {
         // The text (can be megabytes) is put together on the click, not copied into the link on every render.
         let copy = look::link(("job-copy-errors", id.get()), t("common.copy"), p)
             .tooltip(Tooltip::text(t("ops.copy_errors_clipboard")))
             .on_click(move |_, _, cx| {
                 let history = &Operations::get(cx).history();
                 let record = history.iter().find(|r| r.id == id);
-                let text = record.and_then(|r| r.errors_text.as_ref().map(|e| format!("{}\n{e}", r.title)));
+                let text = record.map(|r| crate::ops::error_lines::copied(&r.title, &r.errors));
                 if let Some(text) = text {
                     cx.write_to_clipboard(ClipboardItem::new_string(text));
                 }

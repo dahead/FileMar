@@ -3,7 +3,7 @@
 
 use super::inner::{Inner, Waker};
 use super::state::{Phase, State};
-use super::{check, download};
+use super::{InstallError, UpdateFailure, check, download};
 use filemar_core::settings::Settings;
 use filemar_core::update;
 use filemar_platform::Installation;
@@ -129,13 +129,13 @@ impl Updater {
     }
 
     /// Installing failed; the update can be downloaded again.
-    pub(crate) fn install_failed(&self, message: String) {
+    pub(crate) fn install_failed(&self, error: InstallError) {
         let mut state = self.state();
         let release = match state.phase() {
             Phase::Ready { release, .. } => Some(release.clone()),
             _ => None,
         };
-        state.set_phase(Phase::Failed { message, release });
+        state.set_phase(Phase::Failed { failure: Arc::new(UpdateFailure::Install(error)), release });
     }
 }
 
@@ -170,7 +170,7 @@ fn check_loop(inner: &Inner) {
         let phase = match result {
             Ok(Some(release)) if manual || release.version.to_string() != skipped => Phase::Available(release),
             Ok(_) => Phase::UpToDate,
-            Err(e) => Phase::Failed { message: e.to_string(), release: None },
+            Err(e) => Phase::Failed { failure: Arc::new(UpdateFailure::Update(e)), release: None },
         };
         let mut state = inner.lock();
         state.checked(chrono::Local::now().format("%H:%M").to_string(), phase);

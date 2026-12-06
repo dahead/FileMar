@@ -9,7 +9,7 @@ use super::dialog;
 use super::dialog::{Ask, Kind};
 use super::item_actions;
 use super::part::{CommandTarget, MenuRequest, WinCx, WinRead, WindowRequest};
-use crate::action_error::{Action, ActionError};
+use crate::action_error::{Action, ActionError, Cause};
 use crate::app_state::settings_store::SettingsStore;
 use crate::archive::require_local;
 use crate::commands::Cmd;
@@ -96,7 +96,8 @@ impl ItemActions {
             let item = crate::archive::item_location(&path);
             on_worker("open-with", wcx.cx, move || {
                 let result = crate::remote_files::open_local(item.as_ref(), notify.as_ref())
-                    .and_then(|local| platform.launcher().open_with(&local, None, None));
+                    .map_err(Cause::from)
+                    .and_then(|local| Ok(platform.launcher().open_with(&local, None, None)?));
                 result.map_err(|e| Action::Open(path).failed(e))
             });
             return;
@@ -274,10 +275,10 @@ impl CommandTarget for ItemActions {
 }
 
 /// Runs `work` on a worker; an error it returns is shown in the window's status bar.
-pub(super) fn on_worker(
+pub(super) fn on_worker<E: std::error::Error + Send + Sync + 'static>(
     name: &str,
     cx: &mut Context<Root>,
-    work: impl FnOnce() -> Result<(), ActionError> + Send + 'static,
+    work: impl FnOnce() -> Result<(), E> + Send + 'static,
 ) {
     filemar_ui_base::worker::run(cx, name, work, |root, result, cx| {
         if let Some(Err(error)) = result {
@@ -481,7 +482,8 @@ fn app_entries(
                 root.update(cx, |_, cx| {
                     on_worker("open-with", cx, move || {
                         let result = crate::remote_files::open_local(item.as_ref(), notify.as_ref())
-                            .and_then(|local| platform.launcher().open_with(&local, Some(&app), None));
+                            .map_err(Cause::from)
+                            .and_then(|local| Ok(platform.launcher().open_with(&local, Some(&app), None)?));
                         result.map_err(|e| Action::Open(path).failed(e))
                     })
                 });

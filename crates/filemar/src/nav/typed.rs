@@ -7,6 +7,7 @@ use filemar_core::address::{self, Address, AddressProblem, AddressRules};
 use filemar_core::copy_path::PathStyle;
 use filemar_fs::path::ItemLocation;
 use filemar_fs::path::{LocalPath, Place, RemotePath};
+use filemar_fs::transfer::IoFailure;
 use filemar_i18n::{t, tf};
 use std::ffi::OsString;
 use std::io::ErrorKind;
@@ -21,8 +22,41 @@ pub(crate) enum Target {
         name: OsString,
         path: ItemLocation,
     },
-    /// Nothing there: the message for the address bar.
-    Missing(String),
+    /// Nothing there, and why.
+    Missing(Nowhere),
+}
+
+/// Why an address leads nowhere; worded with its text under the address bar ([`missing_note`]).
+#[derive(Clone, Debug)]
+pub(crate) enum Nowhere {
+    /// The text names no place.
+    Unnamed(AddressProblem),
+    /// Nothing is at the place.
+    NotFound,
+    /// The name is no valid name on this system.
+    Invalid,
+    /// The system refused it for another reason.
+    Unusable(IoFailure),
+}
+
+impl Nowhere {
+    fn of(e: std::io::Error) -> Nowhere {
+        match e.kind() {
+            ErrorKind::NotFound | ErrorKind::NotADirectory => Nowhere::NotFound,
+            ErrorKind::InvalidFilename | ErrorKind::InvalidInput => Nowhere::Invalid,
+            _ => Nowhere::Unusable(e.into()),
+        }
+    }
+
+    /// The message for the address `text` that leads nowhere for this reason.
+    fn describe(&self, text: &str) -> String {
+        match self {
+            Nowhere::Unnamed(problem) => problem_text(text, *problem),
+            Nowhere::NotFound => tf!("nav.path_not_found", text),
+            Nowhere::Invalid => tf!("nav.path_invalid", text),
+            Nowhere::Unusable(e) => tf!("nav.path_unusable", text, e),
+        }
+    }
 }
 
 /// The place `text` leads to from `folder`, the shown place (`None` where a relative path means nothing, as in the
@@ -96,7 +130,7 @@ fn probe_local(path: LocalPath) -> Target {
             {
                 return local(short, meta.is_dir());
             }
-            Target::Missing(describe(&text, &e))
+            Target::Missing(Nowhere::of(e))
         }
     }
 }
@@ -121,24 +155,17 @@ fn probe_remote(remote: RemotePath) -> Target {
             }
             None => Target::Folder(Place::Remote(remote)),
         },
-        Err(e) if e.kind() == ErrorKind::NotFound => Target::Missing(describe(&remote.to_string(), &e)),
+        Err(e) if e.kind() == ErrorKind::NotFound => Target::Missing(Nowhere::of(e)),
         _ => Target::Folder(Place::Remote(remote)),
     }
 }
 
-fn describe(path: &str, e: &std::io::Error) -> String {
-    match e.kind() {
-        ErrorKind::NotFound | ErrorKind::NotADirectory => tf!("nav.path_not_found", path),
-        ErrorKind::InvalidFilename | ErrorKind::InvalidInput => tf!("nav.path_invalid", path),
-        _ => tf!("nav.path_unusable", path, e),
-    }
-}
-
-/// The lines under the address bar for addresses that lead nowhere: up to three messages, then how many more.
-pub(crate) fn missing_note(messages: &[String]) -> Vec<String> {
-    let mut lines: Vec<String> = messages.iter().take(3).cloned().collect();
-    if messages.len() > 3 {
-        lines.push(filemar_i18n::tn!("nav.more_paths_not_found", messages.len() - 3));
+/// The lines under the address bar for addresses (their text) that lead nowhere: up to three messages, then how many
+/// more.
+pub(crate) fn missing_note(missing: &[(String, Nowhere)]) -> Vec<String> {
+    let mut lines: Vec<String> = missing.iter().take(3).map(|(text, why)| why.describe(text)).collect();
+    if missing.len() > 3 {
+        lines.push(filemar_i18n::tn!("nav.more_paths_not_found", missing.len() - 3));
     }
     lines
 }

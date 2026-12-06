@@ -88,14 +88,16 @@ impl Digest {
         self.algorithm
     }
 
-    /// Lowercase hex, as tools print it.
-    pub fn to_hex(&self) -> String {
-        to_hex(&self.bytes)
-    }
-
     /// Whether `hex` (as a manifest or a user gives it, any letter case, surrounding blanks) spells this digest.
     pub fn matches_hex(&self, hex: &str) -> bool {
-        self.to_hex().eq_ignore_ascii_case(hex.trim())
+        to_hex(&self.bytes).eq_ignore_ascii_case(hex.trim())
+    }
+}
+
+/// Shown as lowercase hex, as tools print it.
+impl std::fmt::Display for Digest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&to_hex(&self.bytes))
     }
 }
 

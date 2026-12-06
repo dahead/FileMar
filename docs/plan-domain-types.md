@@ -267,7 +267,7 @@ Two sub-steps at different places in the order:
 
 ### Phase A4: errors and outcomes
 
-#### D9 Typed errors, problems and notices
+#### D9 Typed errors, problems and notices **done**
 
 - `filemar-fs`: `OpError { path, cause: OpCause }` with one variant per cause (review item 6); rename, links, trash,
   archive extraction (`ExtractResult` with typed skips and errors) and compare return typed errors; `Digest` instead

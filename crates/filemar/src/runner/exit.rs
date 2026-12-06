@@ -7,7 +7,7 @@ use super::state::{self, Runner};
 use crate::app::Root;
 use crate::app_state::discovery::Discovery;
 use crate::app_state::session_store::SessionStore;
-use crate::update::Updater;
+use crate::update::{InstallError, StartFailure, Updater};
 use crate::window_list::Windows;
 use crate::windows;
 use filemar_fs::ids::Pid;
@@ -238,18 +238,15 @@ fn install_update_now(cx: &mut App) {
     let (old, new) = (exe.clone(), new_exe.clone());
     // The session and the program file are written on a worker, never on the UI thread.
     let work = move || {
-        handoff.write().map_err(|e| filemar_i18n::tf!("app.cannot_save_open_tabs", e))?;
-        update::swap(&old, &new).map_err(|e| filemar_i18n::tf!("app.cannot_replace_program", e))
+        handoff.write().map_err(InstallError::SaveTabs)?;
+        update::swap(&old, &new).map_err(InstallError::Replace)
     };
     filemar_ui_base::worker::run_app(cx, "update-install", work, move |result, cx| match result {
         Some(Ok(())) => start_update(exe, new_exe, cx),
         failed => {
             set_installing(false, cx);
             remove_handoff(Discovery::get(cx).config_dir());
-            let text = failed
-                .and_then(Result::err)
-                .unwrap_or_else(|| filemar_i18n::t("app.update_install_stopped").to_owned());
-            Updater::get(cx).install_failed(text);
+            Updater::get(cx).install_failed(failed.and_then(Result::err).unwrap_or(InstallError::Stopped));
         }
     });
 }
@@ -273,7 +270,7 @@ fn start_update(exe: PathBuf, new_exe: PathBuf, cx: &mut App) {
             set_installing(false, cx);
             let _ = update::rollback(&exe, &new_exe);
             remove_handoff(Discovery::get(cx).config_dir());
-            Updater::get(cx).install_failed(filemar_i18n::tf!("app.cannot_start_new_version", e));
+            Updater::get(cx).install_failed(InstallError::Start(e));
         }
     }
 }
@@ -288,7 +285,7 @@ const START_WAIT: Duration = Duration::from_secs(15);
 fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, cx: &mut App) {
     use filemar_core::update;
     set_installing(true, cx);
-    let work = move || -> Option<String> {
+    let work = move || -> Option<StartFailure> {
         let (marker, old) = (update::started_marker(&exe), update::sibling(&exe, ".old"));
         let until = Instant::now() + START_WAIT;
         let failure = loop {
@@ -297,12 +294,12 @@ fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, c
                 break None;
             }
             match child.try_wait() {
-                Ok(Some(status)) => break Some(status.to_string()),
-                Err(e) => break Some(e.to_string()),
+                Ok(Some(status)) => break Some(StartFailure::Exited(status)),
+                Err(e) => break Some(StartFailure::Io(e)),
                 Ok(None) if Instant::now() >= until => {
                     let _ = child.kill();
                     let _ = child.wait();
-                    break Some(filemar_i18n::t("app.new_version_no_answer").to_owned());
+                    break Some(StartFailure::NoAnswer);
                 }
                 Ok(None) => std::thread::sleep(Duration::from_millis(50)),
             }
@@ -319,8 +316,7 @@ fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, c
         Some(reason) => {
             set_installing(false, cx);
             remove_handoff(Discovery::get(cx).config_dir());
-            let message = filemar_i18n::tf!("app.new_version_did_not_start", reason);
-            Updater::get(cx).install_failed(message);
+            Updater::get(cx).install_failed(InstallError::DidNotStart(reason));
             cx.refresh_windows();
         }
     });

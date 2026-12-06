@@ -2,6 +2,7 @@
 
 use super::receive::Async;
 use super::{FileList, ListEvent};
+use crate::action_error::Action;
 use crate::list::view_states::ViewStates;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::{FileName, Item, ItemLocation, LocalPath, PathKey, Place, unique_name};
@@ -113,7 +114,7 @@ impl FileList {
             };
             let files = match copies {
                 Ok(files) => files,
-                Err(e) => return send(Async::error(filemar_i18n::tf!("common.cannot_extract_archive", e))),
+                Err(e) => return send(Async::failed(Action::Extract.failed(e))),
             };
             let single = files.len() == 1;
             for path in files {
@@ -123,8 +124,7 @@ impl FileList {
                     continue;
                 }
                 if let Err(e) = platform.launcher().open(&path, None) {
-                    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    send(Async::error(filemar_i18n::tf!("common.cannot_open", name, e)));
+                    send(Async::failed(Action::Open(path.into_path_buf()).failed(e)));
                 }
             }
         });
@@ -319,7 +319,7 @@ fn created_result(path: PathBuf, result: std::io::Result<()>) -> Async {
         Ok(()) => Async::Created(path),
         Err(e) => {
             let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            Async::error(filemar_i18n::tf!("list.cannot_create", name, e))
+            Async::failed(Action::Create(name).failed(e))
         }
     }
 }

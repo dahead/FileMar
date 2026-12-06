@@ -2,7 +2,7 @@
 //! shows it), the result as it stands now, and the checksums computed on demand for its files with their running
 //! computation.
 
-use crate::compared::{SharedResult, Shown};
+use crate::compared::{Checksum, SharedResult, Shown};
 use filemar_fs::compare::CompareResult;
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
@@ -22,7 +22,7 @@ pub(in crate::list) struct ComparedView {
     result: Option<SharedResult>,
     shown: Option<Arc<Shown>>,
     /// Computed checksums by file index of the job's result, their algorithm, and the running computation.
-    checksums: Vec<Option<String>>,
+    checksums: Vec<Option<Checksum>>,
     algorithm: Option<HashAlgorithm>,
     running: Option<Running>,
 }
@@ -66,7 +66,7 @@ impl ComparedView {
     }
 
     /// The checksum of file `i` of the shown result.
-    pub(in crate::list) fn checksum_of(&self, i: ItemIx) -> Option<&String> {
+    pub(in crate::list) fn checksum_of(&self, i: ItemIx) -> Option<&Checksum> {
         let origin = *self.shown.as_ref()?.origin.get(i)?;
         self.checksums.get(origin as usize)?.as_ref()
     }
@@ -83,7 +83,7 @@ impl ComparedView {
     }
 
     /// The computed checksums by file of the shown result (through its place in the job's result).
-    pub(super) fn checksums_by_file(&self) -> Option<Vec<Option<String>>> {
+    pub(super) fn checksums_by_file(&self) -> Option<Vec<Option<Checksum>>> {
         let origin = &self.shown.as_ref()?.origin;
         Some(origin.iter().map(|&o| self.checksums.get(o as usize).cloned().flatten()).collect())
     }
@@ -109,7 +109,7 @@ impl ComparedView {
     }
 
     /// A checksum of computation `run` arrived from the worker.
-    pub(in crate::list) fn set_checksum(&mut self, run: u64, i: usize, value: String) {
+    pub(in crate::list) fn set_checksum(&mut self, run: u64, i: usize, value: Checksum) {
         let Some(running) = self.running.as_mut().filter(|r| r.run == run) else { return };
         let Some(slot) = self.checksums.get_mut(i) else { return };
         if slot.replace(value).is_none() {

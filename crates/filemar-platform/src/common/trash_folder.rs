@@ -69,7 +69,7 @@ pub(crate) fn restore_each(ids: &[OsString], each: &mut dyn FnMut(usize, TrashRe
         Err(e) => {
             let cause = cause(&e);
             for i in 0..ids.len() {
-                if !each(i, TrashRestored::Failed(OpError::new(std::path::PathBuf::new(), cause.clone()))) {
+                if !each(i, TrashRestored::Failed(OpError::whole(cause.clone()))) {
                     return;
                 }
             }

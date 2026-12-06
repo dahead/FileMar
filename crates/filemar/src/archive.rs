@@ -2,6 +2,7 @@
 //! the UI thread does no I/O, corrected by the real folders with an archive ending the folder readers have seen), and
 //! extracting nested archives to a cache folder so one archive level is left.
 
+use crate::remote_files::MaterializeError;
 use filemar_core::settings::LearnedFolders as Bound;
 use filemar_fs::archive::{self, ArchiveFormat, Existing};
 use filemar_fs::control::Control;
@@ -130,10 +131,29 @@ pub(crate) fn favorite_target(
     }
 }
 
-/// [`local_path`], or an error saying the item is not on this computer (translated, not the system's English
-/// text for "invalid input").
+/// An item that is not on this computer where something needs it there (a program to start in it, a link to make):
+/// worded when shown, in the shown language rather than the system's English text for "invalid input".
+#[derive(Debug)]
+pub(crate) struct NotOnThisComputer;
+
+impl std::fmt::Display for NotOnThisComputer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(t("common.not_on_this_computer"))
+    }
+}
+
+impl std::error::Error for NotOnThisComputer {}
+
+impl From<NotOnThisComputer> for io::Error {
+    fn from(e: NotOnThisComputer) -> Self {
+        io::Error::new(io::ErrorKind::InvalidInput, e)
+    }
+}
+
+/// [`local_path`], or the error [`NotOnThisComputer`] (carried by an `io::Error`, so it passes through the system
+/// calls that follow).
 pub(crate) fn require_local(path: &Path) -> io::Result<LocalPath> {
-    local_path(path).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, t("common.not_on_this_computer")))
+    local_path(path).ok_or_else(|| NotOnThisComputer.into())
 }
 
 /// The place `path` names (an item's or a row's path, not kept), archives told from real folders by what the folder
@@ -146,7 +166,7 @@ pub(crate) fn place_of(path: &Path) -> Option<Place> {
 /// for a folder inside an archive the archive's folder), or the error [`require_local`] gives where there is none.
 pub(crate) fn require_local_folder(place: Option<&Place>) -> io::Result<LocalPath> {
     let local = place.and_then(Place::shell_folder);
-    local.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, t("common.not_on_this_computer")))
+    local.ok_or_else(|| NotOnThisComputer.into())
 }
 
 /// Checks the parts of `place`'s path with an archive ending on disk (a folder on this computer or inside an
@@ -191,7 +211,7 @@ pub(crate) fn note_folder(folder: &Path, name: &OsStr, bound: Bound) {
 /// A folder or item inside nested archives (`outer.zip/inner.zip/docs`) with every archive but the innermost
 /// extracted to a cache folder, so that only one archive level is left (`<cache>/inner.zip/docs`); one archive level
 /// is returned as it is. Blocking (extracts on first use); call it from a worker.
-pub(crate) fn resolve_nested(at: &ArchiveLocation) -> io::Result<ArchiveLocation> {
+pub(crate) fn resolve_nested(at: &ArchiveLocation) -> Result<ArchiveLocation, MaterializeError> {
     let mut current = at.clone();
     // Each round removes one archive level; the bound only guards against surprises.
     for _ in 0..32 {
@@ -214,15 +234,15 @@ pub(crate) fn resolve_nested(at: &ArchiveLocation) -> io::Result<ArchiveLocation
                 &control,
                 files.as_ref(),
             )?;
-            if let Some(e) = result.errors.first() {
-                return Err(io::Error::other(format!("{}: {}", e.path, e.error)));
+            if let Some(e) = result.errors.into_iter().next() {
+                return Err(MaterializeError::Extract(Box::new(e)));
             }
         }
         // Extracted into filemar's own temporary folder.
         let inner = ArchivePath::normalized(&parts[k + 1..].join("/"));
         current = ArchiveLocation { file: LocalPath::from_system(file), format, inner };
     }
-    Err(io::Error::other(t("archive.nested_too_deeply")))
+    Err(MaterializeError::TooDeep)
 }
 
 /// Cache folder of an archive inside `archive`: keyed by the outer archive's path, size and time, so a changed

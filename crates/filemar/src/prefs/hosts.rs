@@ -48,7 +48,7 @@ pub(crate) enum UpdatePhase {
         release: Release,
     },
     Failed {
-        message: String,
+        failure: std::sync::Arc<crate::update::UpdateFailure>,
         release: Option<Release>,
     },
 }

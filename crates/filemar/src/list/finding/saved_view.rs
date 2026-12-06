@@ -5,21 +5,20 @@
 //! updates the views showing it.
 
 use crate::app_state::settings_store::SettingsStore;
+use crate::list::read_error::ReadError;
 use crate::list::{Cleared, FileList};
 use filemar_fs::path::Place;
 use filemar_fs::search::{self, SavedSearch};
-use filemar_i18n::t;
-use filemar_i18n::tr_mark;
 use gpui::Context;
 use std::path::Path;
 
 /// The folder `saved` searches below, read from its text once; else the message id saying why it cannot run (no
 /// folder, or one on a server).
-fn saved_root(saved: &SavedSearch) -> Result<Place, &'static str> {
+fn saved_root(saved: &SavedSearch) -> Result<Place, ReadError> {
     match crate::archive::place_of(Path::new(&saved.folder)) {
-        Some(root) if root.is_remote() => Err(tr_mark!("list.search_not_on_server")),
+        Some(root) if root.is_remote() => Err(ReadError::SearchOnServer),
         Some(root) => Ok(root),
-        None => Err(tr_mark!("saved_search.folder_needed")),
+        None => Err(ReadError::SavedSearchNoFolder),
     }
 }
 
@@ -50,12 +49,12 @@ impl FileList {
         let Some(Place::SavedSearch(id)) = self.core.place() else { return };
         let found = search::saved_by_id(&SettingsStore::read(cx).search.saved_searches, *id).cloned();
         self.finding.only_filter();
-        let run = found.ok_or(tr_mark!("saved_search.gone")).and_then(|saved| Ok((saved_root(&saved)?, saved)));
+        let run = found.ok_or(ReadError::SavedSearchGone).and_then(|saved| Ok((saved_root(&saved)?, saved)));
         match run {
             Ok((root, saved)) => self.run_saved(saved, root),
-            Err(note) => {
+            Err(error) => {
                 drop(self.finding.take_results());
-                self.browsing.fail(t(note).to_owned());
+                self.browsing.fail(error);
                 self.clear_items(Cleared::Gone);
             }
         }

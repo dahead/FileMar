@@ -5,10 +5,12 @@
 
 mod check;
 mod download;
+mod failure;
 mod fetch;
 mod inner;
 mod state;
 mod updater;
 
+pub(crate) use failure::{InstallError, StartFailure, UpdateFailure};
 pub(crate) use state::Phase;
 pub(crate) use updater::Updater;

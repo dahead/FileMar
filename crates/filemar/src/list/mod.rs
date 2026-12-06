@@ -40,6 +40,7 @@ pub(crate) use filemar_view::paint::ERROR;
 mod pointer;
 pub(crate) mod prefetch;
 mod pump;
+mod read_error;
 mod receive;
 mod rename;
 mod rename_editor;

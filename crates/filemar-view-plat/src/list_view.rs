@@ -164,11 +164,12 @@ impl ViewLife for Plat {
         match msg.downcast::<super::PlatMsg>().map(|m| *m) {
             Ok(super::PlatMsg::Found(found)) => self.watch.set_found(vcx, run, *found),
             Ok(super::PlatMsg::Trash(checked)) => {
-                match self.pack.trash_checked(vcx, *checked, cx) {
-                    Err(text) => self.screen.toast(vcx, text),
-                    Ok(done) => {
-                        if let Some(text) = done {
-                            self.screen.toast(vcx, text);
+                match self.pack.trash_checked(vcx, *checked) {
+                    Err(refusal) => self.screen.toast(vcx, refusal.to_string()),
+                    Ok(thrown) => {
+                        // Asked about first: the window's question says what happens.
+                        if !thrown.asked {
+                            self.screen.toast_undoable(vcx, &thrown, cx);
                         }
                         self.player.pose(false);
                     }

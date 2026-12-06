@@ -265,7 +265,7 @@ impl Library {
                 }
                 if let Some(error) = self.shelf_error(vcx, s) {
                     text.push_str("  ·  ");
-                    text.push_str(error);
+                    text.push_str(&error.to_string());
                 }
                 text
             }
@@ -278,7 +278,7 @@ impl Library {
     }
 
     /// Why subfolder shelf `s` could not be read.
-    fn shelf_error(&self, vcx: &ViewRead<'_>, s: u32) -> Option<&str> {
+    fn shelf_error(&self, vcx: &ViewRead<'_>, s: u32) -> Option<&super::ShelfError> {
         let &item = self.shelved(vcx)?.dirs.get((s as usize).checked_sub(1)?)?;
         match self.shelves.get(vcx.core.listing().os_name(item))? {
             super::ShelfState::Failed { error, .. } => Some(error),

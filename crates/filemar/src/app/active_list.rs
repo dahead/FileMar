@@ -181,7 +181,8 @@ fn renamed(folder: &Path, result: &RenameResult, wcx: &mut WinCx<'_, '_>) {
     }
     let notice = match result.errors.first() {
         Some(e) => {
-            let (n, name) = (result.errors.len(), e.path.file_name().unwrap_or_default().to_string_lossy());
+            let name = e.path.as_deref().and_then(std::path::Path::file_name).unwrap_or_default().to_string_lossy();
+            let n = result.errors.len();
             Notice::error(filemar_i18n::tn!("app.not_renamed", n, n, name, e.cause))
         }
         None => Notice::info(filemar_i18n::tn!("app.items_renamed", result.done.len())),

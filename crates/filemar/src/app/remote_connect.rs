@@ -27,12 +27,13 @@ impl ItemActions {
             return self.connect_server(Some(typed), wcx);
         };
         let (address, user) = typed;
-        let work = move || crate::remote_files::start_folder(remote).map_err(|e| e.to_string());
+        // Whatever keeps it from connecting, the dialog asks for the rest and says why.
+        let work = move || crate::remote_files::start_folder(remote).ok();
         filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "connect-server", work, |root, result, window, cx| {
             root.with_part(item_actions::at, window, cx, |items, wcx| match result {
                 None => {}
-                Some(Ok(folder)) => wcx.later(workspace::at, move |w, wcx| w.go(folder, wcx)),
-                Some(Err(_)) => items.connect_server(Some((address, user)), wcx),
+                Some(Some(folder)) => wcx.later(workspace::at, move |w, wcx| w.go(folder, wcx)),
+                Some(None) => items.connect_server(Some((address, user)), wcx),
             });
         });
     }

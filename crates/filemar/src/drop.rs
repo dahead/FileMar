@@ -14,6 +14,7 @@
 //! target found while painting the previous frame ([`begin_frame`] hands it over, a changed target asks for
 //! one more frame); both live in the GPUI global `DropHover`.
 use crate::app_state::settings_store::SettingsStore;
+use crate::remote_files::MaterializeError;
 use filemar_fs::listing::ItemKind;
 use filemar_fs::path::{Item, ItemLocation, ItemPath, LocalPath, MountPoints, Place};
 use filemar_fs::tags::TagId;
@@ -76,7 +77,7 @@ pub(crate) struct Extraction {
 /// What the worker fills in.
 #[derive(Default)]
 struct Copies {
-    result: OnceLock<Result<Vec<PathBuf>, String>>,
+    result: OnceLock<Result<Vec<LocalPath>, MaterializeError>>,
     temp: std::sync::Mutex<Option<PathBuf>>,
 }
 
@@ -95,27 +96,25 @@ impl Extraction {
         let (copies, control) = (extraction.copies.clone(), extraction.control.clone());
         let spawned = filemar_ui_base::worker::start("zip-drag", move || {
             let mut made = |temp: &Path| *copies.temp.lock().unwrap_or_else(|e| e.into_inner()) = Some(temp.into());
-            let result = crate::remote_files::materialize_with(&items, &control, &mut made);
-            let result = result.map(|paths| paths.into_iter().map(PathBuf::from).collect());
-            let _ = copies.result.set(result.map_err(|e| e.to_string()));
+            let _ = copies.result.set(crate::remote_files::materialize_with(&items, &control, &mut made));
             // The drag ended unused while this ran (see `Drop`): the copies go.
             if control.is_cancelled() {
                 copies.remove_temp();
             }
         });
         if let Err(e) = spawned {
-            let _ = extraction.copies.result.set(Err(e.to_string()));
+            let _ = extraction.copies.result.set(Err(e.into()));
         }
         extraction
     }
 
     /// The copies once they are ready.
-    pub(crate) fn get(&self) -> Option<&Result<Vec<PathBuf>, String>> {
+    pub(crate) fn get(&self) -> Option<&Result<Vec<LocalPath>, MaterializeError>> {
         self.copies.result.get()
     }
 
     /// Waits for the copies (blocking; from a worker) and keeps them: a copy job reads them.
-    pub(crate) fn take(&self) -> Result<Vec<PathBuf>, String> {
+    pub(crate) fn take(&self) -> Result<Vec<LocalPath>, MaterializeError> {
         self.keep();
         self.copies.result.wait().clone()
     }
@@ -518,7 +517,7 @@ pub(crate) fn external_payload(drag: &FileDrag, _: &mut Window, _: &mut App) -> 
             if let Some(p) = &drag.prepared {
                 p.keep();
             }
-            paths.iter().map(|p| (p.clone(), p.is_dir())).collect()
+            paths.iter().map(|p| (p.to_path_buf(), p.is_dir())).collect()
         }
         Some(_) => return None,
     };

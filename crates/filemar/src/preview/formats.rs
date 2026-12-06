@@ -1,7 +1,7 @@
 //! More preview formats, read on the preview worker: folder contents, the table of contents of ZIP files, CSV/TSV as
 //! an aligned table, and a hex dump of the beginning of other binary files.
 
-use super::loaded::{Loaded, Syntax, build};
+use super::loaded::{Loaded, NoPreview, Syntax, build};
 use filemar_fs::listing::Attr;
 use filemar_fs::path::LocalPath;
 use filemar_ui_base::format;
@@ -41,10 +41,10 @@ pub(super) fn folder(path: &LocalPath) -> Loaded {
         }
     });
     if let Err(e) = result {
-        return Loaded::Message(filemar_i18n::tf!("preview.cannot_read_folder", e));
+        return Loaded::Nothing(NoPreview::FolderUnreadable(e));
     }
     if entries.is_empty() && files + folders == 0 {
-        return Loaded::Message(filemar_i18n::t("common.folder_empty").into());
+        return Loaded::Nothing(NoPreview::FolderEmpty);
     }
     entries.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| filemar_fs::listing::natural_cmp(&a.1, &b.1)));
     let mut out = String::new();
@@ -66,7 +66,7 @@ pub(super) fn folder(path: &LocalPath) -> Loaded {
 pub(super) fn zip(path: &Path) -> Loaded {
     let index = match filemar_fs::archive::ArchiveIndex::open(path, filemar_fs::control::Control::never()) {
         Ok(index) => index,
-        Err(e) => return Loaded::Message(filemar_i18n::tf!("preview.cannot_read_zip_file", e)),
+        Err(e) => return Loaded::Nothing(NoPreview::ZipUnreadable(e)),
     };
     let mut entries: Vec<_> = index.entries.iter().collect();
     entries.sort_by(|a, b| a.path.cmp(&b.path));
@@ -148,7 +148,7 @@ pub(super) fn hex(path: &Path) -> Loaded {
         Ok(len)
     }) {
         Ok(len) => len,
-        Err(e) => return Loaded::Message(filemar_i18n::tf!("common.cannot_read_file", e)),
+        Err(e) => return Loaded::Nothing(NoPreview::Unreadable(e)),
     };
     let mut out = String::with_capacity(bytes.len() * 4 + bytes.len() / 16 * 12);
     for (row, chunk) in bytes.chunks(16).enumerate() {

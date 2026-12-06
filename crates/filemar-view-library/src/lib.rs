@@ -31,7 +31,7 @@ use filemar_view::view_link::ViewId;
 use filemar_view::view_parts::{DropState, HitMap, Hover, Picks};
 use std::path::PathBuf;
 
-pub(crate) use shelves::LibraryMsg;
+pub(crate) use shelves::{LibraryMsg, ShelfError};
 use shelves::{ReadShelf, ShelfState, Shelves};
 
 /// The view's id, the address of its worker messages.

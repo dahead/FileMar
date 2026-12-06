@@ -27,8 +27,8 @@ impl UpdateHost for SharedUpdates {
                 UpdatePhase::Downloading { release: release.clone(), done: *done, total: *total }
             }
             Phase::Ready { release, .. } => UpdatePhase::Ready { release: release.clone() },
-            Phase::Failed { message, release } => {
-                UpdatePhase::Failed { message: message.clone(), release: release.clone() }
+            Phase::Failed { failure, release } => {
+                UpdatePhase::Failed { failure: failure.clone(), release: release.clone() }
             }
         };
         UpdateState { phase, checked_at: state.checked_at().map(str::to_owned) }

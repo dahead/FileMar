@@ -3,7 +3,7 @@
 //! click opens, Esc cancels.
 
 use super::base::DialogEvent;
-use crate::action_error::Action;
+use crate::action_error::{Action, Cause};
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls;
 use crate::widgets::cursor::{Move, Rows, page_rows};
@@ -68,7 +68,8 @@ impl OpenWith {
         let item = crate::archive::item_location(&path);
         filemar_ui_base::worker::spawn("open-with", move || {
             let opened = crate::remote_files::open_local(item.as_ref(), notify.as_ref())
-                .and_then(|local| platform.launcher().open_with(&local, Some(&app), None));
+                .map_err(Cause::from)
+                .and_then(|local| Ok(platform.launcher().open_with(&local, Some(&app), None)?));
             if let Err(e) = opened {
                 filemar_ui_base::notice::failure(Action::OpenWith { path, app: app.name }.failed(e));
             }

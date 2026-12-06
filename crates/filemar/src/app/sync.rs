@@ -87,7 +87,7 @@ pub(super) fn remove_pair(id: SyncPairId, from_settings: bool, wcx: &mut WinCx<'
 pub(super) fn sync_now(id: SyncPairId, wcx: &mut WinCx<'_, '_>) {
     let Some(pair) = SettingsStore::read(wcx.cx).tools.cloud.pair(id).cloned() else { return };
     if let Err(e) = crate::sync::start(&pair, wcx.read.id(), wcx.cx) {
-        wcx.request(WindowRequest::Message(Notice::error(e)));
+        wcx.request(WindowRequest::Message(Notice::failure(e)));
     }
 }
 

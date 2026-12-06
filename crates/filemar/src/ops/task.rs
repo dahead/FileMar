@@ -14,7 +14,6 @@ use filemar_fs::control::Control;
 use filemar_fs::transfer::DriveKey;
 use filemar_fs::transfer::JobId;
 use filemar_fs::transfer::{ConflictRequest, JobKind, OpCause, OpError, OpOutcome, QueueState, Resolution};
-use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
@@ -41,10 +40,6 @@ pub(crate) struct Task {
 /// How a finished operation ended.
 pub(crate) struct Ended {
     pub(crate) outcome: OpOutcome,
-    /// Errors as "path: message" lines (copied).
-    pub(crate) errors_text: String,
-    /// Errors as "name · message" lines (the list in the card, selectable).
-    pub(crate) errors_shown: String,
 }
 
 impl Task {
@@ -132,7 +127,7 @@ impl Task {
                 self.job = Some(job);
             }
             Err(e) => {
-                let error = OpError::new(PathBuf::new(), OpCause::CannotStart(e.into()));
+                let error = OpError::whole(OpCause::CannotStart(e.into()));
                 self.end(OpOutcome { errors: vec![error], ..OpOutcome::default() }, Instant::now());
             }
         }
@@ -251,14 +246,13 @@ impl Task {
 
     /// Takes `outcome` as the end of the task.
     fn end(&mut self, outcome: OpOutcome, now: Instant) {
-        let (errors_text, errors_shown) = (outcome.errors_text(), shown_errors(&outcome));
         self.conflicts.clear();
         self.progress.finish(now);
         // Failed items are shown even when the operation was quick or its card was hidden, and so is the answer of
         // a comparison.
         let show = !outcome.errors.is_empty() || self.text.kind == JobKind::Compare;
         self.card.want((!outcome.cancelled && show).then_some(now));
-        self.ended = Some(Ended { outcome, errors_text, errors_shown });
+        self.ended = Some(Ended { outcome });
     }
 
     /// Pauses or resumes it; a waiting task is held or let go (the queue decides again, `Operations::toggle_pause`).
@@ -286,24 +280,4 @@ impl Task {
     pub(super) fn decide(&mut self, resolution: Resolution) {
         self.conflicts.decide(resolution);
     }
-}
-
-/// Error lines shown in a card (Copy takes all of them).
-pub(super) const MAX_ERROR_LINES: usize = 200;
-
-/// The first [`MAX_ERROR_LINES`] errors as "name · message" lines.
-fn shown_errors(outcome: &OpOutcome) -> String {
-    let mut out = String::new();
-    for e in outcome.errors.iter().take(MAX_ERROR_LINES) {
-        if !out.is_empty() {
-            out.push('\n');
-        }
-        match e.path.file_name() {
-            Some(name) => out.push_str(&name.to_string_lossy()),
-            None => out.push_str(&e.path.to_string_lossy()),
-        }
-        out.push_str(" · ");
-        out.push_str(&e.cause.to_string());
-    }
-    out
 }

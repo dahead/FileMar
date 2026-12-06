@@ -7,6 +7,7 @@ use super::look;
 use super::task_conflicts::{Compare, PendingConflict};
 use super::{Operations, Task};
 use crate::widgets::{Tooltip, checkbox};
+use filemar_fs::compare::ByteVerdict;
 use filemar_fs::listing::ItemMeta;
 use filemar_fs::transfer::JobId;
 use filemar_fs::transfer::Resolution;
@@ -158,9 +159,11 @@ fn same_size(id: JobId, pending: &PendingConflict, p: &Palette) -> impl IntoElem
                     })
                 }),
         ),
-        Compare::Running(..) => row.child(t("ops.comparing")),
-        Compare::Done(Ok(true)) => row.child(div().text_color(p.text).child(t("ops.identical_content"))),
-        Compare::Done(Ok(false)) => row.child(div().text_color(p.text).child(t("ops.different_content"))),
-        Compare::Done(Err(e)) => row.child(tf!("ops.cannot_compare", e)),
+        // Stopped only when the conflict was answered: no longer shown.
+        Compare::Running(..) | Compare::Done(ByteVerdict::Stopped) => row.child(t("ops.comparing")),
+        Compare::Done(ByteVerdict::Same) => row.child(div().text_color(p.text).child(t("ops.identical_content"))),
+        Compare::Done(ByteVerdict::Differs) => row.child(div().text_color(p.text).child(t("ops.different_content"))),
+        Compare::Done(ByteVerdict::Unreadable(e)) => row.child(tf!("ops.cannot_compare", e)),
+        Compare::Lost => row.child(t("ops.comparison_failed")),
     }
 }

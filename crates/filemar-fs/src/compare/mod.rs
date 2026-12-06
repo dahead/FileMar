@@ -5,9 +5,11 @@
 //! existence, or with [`CompareOptions::subfolders`] by everything below them ([`tree`]; the pairs wait in
 //! [`Comparison::pending_folders`]).
 
+mod bytes;
 mod listings;
 mod tree;
 
+pub use bytes::{ByteVerdict, compare_bytes};
 pub use listings::{CompareCounts, CompareMark, CompareMode, CompareOptions, Comparison, Pending, compare, counts};
 pub use tree::{BytePair, FileStamp, TreeCompare};
 

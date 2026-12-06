@@ -1,7 +1,7 @@
 //! What reaches the annotations from outside the list's own code: what a read tells about its items before their
 //! listing ([`ReadNote`]), and the results of the annotation workers ([`AnnotationMsg`]).
 
-use crate::compared::{SharedResult, Shown};
+use crate::compared::{Checksum, SharedResult, Shown};
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_fs::path::LocalPath;
 use filemar_fs::usage::MediaInfo;
@@ -26,5 +26,5 @@ pub(in crate::list) enum AnnotationMsg {
     /// Media facts of items (what the indices mean, (item, facts)).
     Media(IndexStamp, Vec<(ItemIx, MediaInfo)>),
     /// A checksum of file `.1` from the compare view's checksum computation `.0`.
-    Checksum(u64, usize, String),
+    Checksum(u64, usize, Checksum),
 }
