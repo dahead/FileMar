@@ -6,6 +6,7 @@ use super::msg::{Msg, Pump};
 use super::page::{Page, SettingsAt, SettingsSection};
 use super::parts::Parts;
 use super::parts::os_switch::OsSwitches;
+use super::setting_id::SettingsMenu;
 use super::typed::{TYPING_PAUSE, TypedEdits};
 use crate::app_state::settings_store::SettingsStore;
 
@@ -31,7 +32,7 @@ pub(crate) struct SettingsDialog {
     focus: FocusHandle,
     /// The page list's one Tab stop, on the shown page's entry (Up / Down choose the page).
     nav_focus: FocusHandle,
-    menus: DropdownSlot,
+    menus: DropdownSlot<SettingsMenu>,
     scroll: ScrollHandle,
     parts: Parts,
     hosts: Hosts,
@@ -224,12 +225,12 @@ impl SettingsDialog {
     }
 
     /// The open drop-down, for drawing.
-    pub(crate) fn menus(&self) -> OpenMenu {
+    pub(crate) fn menus(&self) -> OpenMenu<SettingsMenu> {
         self.menus.view()
     }
 
     /// The drop-down slot (handed to the drop-downs, which open their menu in it).
-    pub(crate) fn menus_mut(&mut self) -> &mut DropdownSlot {
+    pub(crate) fn menus_mut(&mut self) -> &mut DropdownSlot<SettingsMenu> {
         &mut self.menus
     }
 

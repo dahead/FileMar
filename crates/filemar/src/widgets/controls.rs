@@ -4,6 +4,7 @@
 
 use super::focus::{Control, Kind, control};
 use filemar_core::folder_colors::{PaletteColor, Rgb};
+use filemar_i18n::{Choice, t};
 use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -12,6 +13,7 @@ use gpui::{
     relative,
 };
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// A radio button with its label; the caller adds `on_click`. A Tab stop that Space chooses.
 pub(crate) fn radio(id: impl Into<ElementId>, selected: bool, label: impl Into<SharedString>, p: &Palette) -> Control {
@@ -37,39 +39,41 @@ pub(crate) fn radio(id: impl Into<ElementId>, selected: bool, label: impl Into<S
     control(id, inner, Kind::Toggle, p)
 }
 
-/// A row of radio buttons for `options`; `on_pick` gets the chosen value.
-pub(crate) fn radio_group<T: Copy + PartialEq + 'static>(
-    id: &str,
+/// The element id of value `v` in the group `group`: from the value's message id, the same in every language.
+fn choice_id<T: Choice>(group: &ElementId, v: T) -> ElementId {
+    ElementId::NamedChild(Arc::new(group.clone()), SharedString::new_static(v.label()))
+}
+
+/// A row of radio buttons, one for every value of `T`, with `value` chosen; `on_pick` gets the chosen value.
+pub(crate) fn radio_group<T: Choice>(
+    id: impl Into<ElementId>,
     value: T,
-    options: &[(T, &str)],
     p: &Palette,
     on_pick: impl Fn(T, &mut Window, &mut App) + 'static,
 ) -> Div {
-    let on_pick = Rc::new(on_pick);
+    let (group, on_pick) = (id.into(), Rc::new(on_pick));
     let mut row = div().flex().flex_wrap().items_center().gap_x(px(16.0));
-    for (i, &(v, label)) in options.iter().enumerate() {
+    for &v in T::ALL {
         let on_pick = on_pick.clone();
-        let id = SharedString::from(format!("{id}-{i}"));
-        row =
-            row.child(radio(id, v == value, label.to_owned(), p).on_click(move |_, window, cx| on_pick(v, window, cx)));
+        let radio = radio(choice_id(&group, v), v == value, t(v.label()), p);
+        row = row.child(radio.on_click(move |_, window, cx| on_pick(v, window, cx)));
     }
     row
 }
 
-/// A row of selectable chips: the chosen one is filled.
-pub(crate) fn chip_group<T: Copy + PartialEq + 'static>(
-    id: &str,
+/// A row of selectable chips, one for every value of `T`: the chosen one is filled.
+pub(crate) fn chip_group<T: Choice>(
+    id: impl Into<ElementId>,
     value: T,
-    options: &[(T, &str)],
     p: &Palette,
     on_pick: impl Fn(T, &mut Window, &mut App) + 'static,
 ) -> Div {
-    let on_pick = Rc::new(on_pick);
+    let (group, on_pick) = (id.into(), Rc::new(on_pick));
     let mut row = div().flex().flex_wrap().items_center().gap(px(4.0));
-    for (i, &(v, label)) in options.iter().enumerate() {
+    for &v in T::ALL {
         let on_pick = on_pick.clone();
         let selected = v == value;
-        let chip_id = ElementId::from(SharedString::from(format!("{id}-{i}")));
+        let chip_id = choice_id(&group, v);
         let chip = div()
             .id(chip_id.clone())
             .flex()
@@ -81,7 +85,7 @@ pub(crate) fn chip_group<T: Copy + PartialEq + 'static>(
             .border_color(if selected { p.accent } else { mix(p.divider, p.text, 0.12) })
             .when(selected, |d| d.bg(mix(p.content, p.accent, 0.18)).font_weight(FontWeight::MEDIUM))
             .when(!selected, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.06))))
-            .child(label.to_owned());
+            .child(t(v.label()));
         row = row.child(control(chip_id, chip, Kind::Toggle, p).on_click(move |_, window, cx| on_pick(v, window, cx)));
     }
     row

@@ -6,6 +6,7 @@ use super::items::Items;
 use super::msg::{Msg, PageMsg};
 use super::page::Page;
 use super::read::{read_all, read_page, remote_fs};
+use super::rows::PropertyField;
 use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::base::{DialogEvent, pump};
 use crate::widgets::dropdown::DropdownSlot;
@@ -28,11 +29,25 @@ pub(crate) struct Properties {
     _pump: Task<()>,
     focus: FocusHandle,
     /// Selection of the values (they can be selected and copied); new for every page.
-    selection: Entity<Selectable>,
+    selection: Entity<Selectable<PropertyField>>,
     /// Algorithm of the hash, chosen next to it (remembered in the settings).
     hash_algorithm: HashAlgorithm,
-    /// The open drop-down (hash algorithm).
-    menus: DropdownSlot,
+    /// The open drop-down.
+    menus: DropdownSlot<PropertiesMenu>,
+}
+
+/// The drop-downs of the properties dialog.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum PropertiesMenu {
+    HashAlgorithm,
+}
+
+impl From<PropertiesMenu> for gpui::ElementId {
+    fn from(menu: PropertiesMenu) -> Self {
+        match menu {
+            PropertiesMenu::HashAlgorithm => "hash-algorithm".into(),
+        }
+    }
 }
 
 impl EventEmitter<DialogEvent> for Properties {}
@@ -110,7 +125,7 @@ impl Properties {
         &self.focus
     }
 
-    pub(super) fn selection(&self) -> &Entity<Selectable> {
+    pub(super) fn selection(&self) -> &Entity<Selectable<PropertyField>> {
         &self.selection
     }
 
@@ -118,12 +133,12 @@ impl Properties {
         self.hash_algorithm
     }
 
-    pub(super) fn menus(&self) -> &DropdownSlot {
+    pub(super) fn menus(&self) -> &DropdownSlot<PropertiesMenu> {
         &self.menus
     }
 
     /// The drop-down's slot, for the drop-down widget.
-    pub(super) fn menus_mut(&mut self) -> &mut DropdownSlot {
+    pub(super) fn menus_mut(&mut self) -> &mut DropdownSlot<PropertiesMenu> {
         &mut self.menus
     }
 

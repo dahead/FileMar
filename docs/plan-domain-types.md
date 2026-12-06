@@ -321,7 +321,7 @@ Two sub-steps at different places in the order:
 - Findings: C25 (keymap), C26, A8 (indices), A9, A10, A11, A12, A13, A14, A15, A16, A17, A26, A27, TL1, TM5, U4, PF8,
   V1, WG5, CA5, MT5.
 
-#### D12 Settings values and the settings window
+#### D12 Settings values and the settings window **done**
 
 - Typed at the boundary: column widths keyed by `Column`, `ColumnGroup` enum, `LanguageChoice::{System, Fixed}`,
   `Option<FontFamily>`, sizes as `Option<…>`, placements (D3), reports (D9), `DateStyle::Custom(DatePattern)` with the

@@ -7,7 +7,6 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{self, chip_group, label_column};
 use crate::widgets::{Tooltip, button, checkbox, modal, primary_button, text_field};
 use filemar_core::keys::Key;
-use filemar_fs::rename::{CaseChange, Scope};
 use filemar_i18n::t;
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::Tone;
@@ -77,30 +76,11 @@ fn fields(dialog: &BatchRename, p: &Palette, window: &mut Window, cx: &mut Conte
     let all = checkbox("all", o.replace_all, t("rename.replace_all_matches"), p)
         .on_click(set(|o, v| o.replace_all = v, !o.replace_all));
     let entity = cx.entity();
-    let scope = chip_group(
-        "scope",
-        o.scope,
-        &[
-            (Scope::NameOnly, t("common.name")),
-            (Scope::ExtensionOnly, t("common.extension")),
-            (Scope::NameAndExtension, t("rename.name_extension")),
-        ],
-        p,
-        move |v, _, cx| entity.update(cx, |d, cx| d.change(|o| o.scope = v, cx)),
-    );
+    let scope =
+        chip_group("scope", o.scope, p, move |v, _, cx| entity.update(cx, |d, cx| d.change(|o| o.scope = v, cx)));
     let entity = cx.entity();
-    let cases = chip_group(
-        "casechange",
-        o.case,
-        &[
-            (CaseChange::Unchanged, t("rename.unchanged")),
-            (CaseChange::Lower, t("rename.lowercase")),
-            (CaseChange::Upper, t("rename.uppercase")),
-            (CaseChange::Title, t("rename.title_case")),
-        ],
-        p,
-        move |v, _, cx| entity.update(cx, |d, cx| d.change(|o| o.case = v, cx)),
-    );
+    let cases =
+        chip_group("casechange", o.case, p, move |v, _, cx| entity.update(cx, |d, cx| d.change(|o| o.case = v, cx)));
     div()
         .flex()
         .flex_col()

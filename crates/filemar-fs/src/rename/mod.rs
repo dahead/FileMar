@@ -10,6 +10,7 @@ use crate::listing::ItemKind;
 use crate::path::PathCase;
 use crate::path::{FileName, NameParts, NameRules, NameShape};
 use crate::time::Timestamp;
+use filemar_i18n::{Choice, tr_mark};
 use regex::{NoExpand, Regex, RegexBuilder};
 use std::collections::HashMap;
 
@@ -21,6 +22,18 @@ pub enum Scope {
     NameAndExtension,
 }
 
+impl Choice for Scope {
+    const ALL: &'static [Self] = &[Scope::NameOnly, Scope::ExtensionOnly, Scope::NameAndExtension];
+
+    fn label(self) -> &'static str {
+        match self {
+            Scope::NameOnly => tr_mark!("common.name"),
+            Scope::ExtensionOnly => tr_mark!("common.extension"),
+            Scope::NameAndExtension => tr_mark!("rename.name_extension"),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CaseChange {
     #[default]
@@ -28,6 +41,19 @@ pub enum CaseChange {
     Lower,
     Upper,
     Title,
+}
+
+impl Choice for CaseChange {
+    const ALL: &'static [Self] = &[CaseChange::Unchanged, CaseChange::Lower, CaseChange::Upper, CaseChange::Title];
+
+    fn label(self) -> &'static str {
+        match self {
+            CaseChange::Unchanged => tr_mark!("rename.unchanged"),
+            CaseChange::Lower => tr_mark!("rename.lowercase"),
+            CaseChange::Upper => tr_mark!("rename.uppercase"),
+            CaseChange::Title => tr_mark!("rename.title_case"),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

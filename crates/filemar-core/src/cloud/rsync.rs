@@ -3,6 +3,7 @@
 
 use super::outcome::PairProblem;
 use filemar_fs::path::{HostName, LocalPath, UserName};
+use filemar_i18n::{Choice, tr_mark};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::str::FromStr;
@@ -15,6 +16,17 @@ pub enum Direction {
     Upload,
     /// Remote -> local folder.
     Download,
+}
+
+impl Choice for Direction {
+    const ALL: &'static [Self] = &[Direction::Upload, Direction::Download];
+
+    fn label(self) -> &'static str {
+        match self {
+            Direction::Upload => tr_mark!("cloud.upload"),
+            Direction::Download => tr_mark!("cloud.download"),
+        }
+    }
 }
 
 filemar_fs::uid_type!(

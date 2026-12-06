@@ -1,7 +1,9 @@
 //! A number field (Fluent NumberBox): a text field for whole numbers in a range with − / + buttons; Up/Down step
 //! the value while it has the focus. Typing something that is not a number in the range keeps the last valid value
-//! and marks the field. Emits [`NumberEvent::Changed`] with every valid change.
+//! and marks the field. It edits a [`Bounded`] value, which brings its range; emits [`NumberEvent::Changed`] with
+//! every valid change.
 
+use super::bounded::Bounded;
 use super::{InputEvent, TextInput};
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{metrics as m, mix};
@@ -11,45 +13,42 @@ use gpui::{
     prelude::FluentBuilder as _, px,
 };
 
-pub(crate) enum NumberEvent {
-    Changed(i64),
+pub(crate) enum NumberEvent<T> {
+    Changed(T),
     /// Enter / Esc in the field (the owner may treat them like in the rest of the dialog).
     Submit,
     Cancel,
 }
 
-pub(crate) struct NumberField {
+pub(crate) struct NumberField<T> {
     input: Entity<TextInput>,
-    value: i64,
-    min: i64,
-    max: i64,
+    value: T,
     invalid: bool,
     width: f32,
     _sub: Subscription,
 }
 
-impl EventEmitter<NumberEvent> for NumberField {}
+impl<T: Bounded> EventEmitter<NumberEvent<T>> for NumberField<T> {}
 
-impl Focusable for NumberField {
+impl<T: Bounded> Focusable for NumberField<T> {
     fn focus_handle(&self, cx: &App) -> FocusHandle {
         self.input.read(cx).focus_handle(cx)
     }
 }
 
-impl NumberField {
-    pub(crate) fn new(value: i64, min: i64, max: i64, window: &mut Window, cx: &mut Context<Self>) -> Self {
+impl<T: Bounded> NumberField<T> {
+    pub(crate) fn new(value: T, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx);
             input.options_mut().forward_keys = true;
             input
         });
-        input.update(cx, |i, cx| i.set_text(value.to_string(), cx));
+        input.update(cx, |i, cx| i.set_text(value.number().to_string(), cx));
         let sub = cx.subscribe(&input, |this, input, e: &InputEvent, cx| match e {
             InputEvent::Changed => {
-                let parsed =
-                    input.read(cx).text().trim().parse::<i64>().ok().filter(|v| (this.min..=this.max).contains(v));
+                let parsed = input.read(cx).text().trim().parse::<i64>().ok().filter(|&n| T::holds(n));
                 this.invalid = parsed.is_none();
-                if let Some(v) = parsed
+                if let Some(v) = parsed.map(T::from_number)
                     && v != this.value
                 {
                     this.value = v;
@@ -64,34 +63,34 @@ impl NumberField {
             InputEvent::Blur => {
                 // A field left with an invalid text shows the value in effect again.
                 if this.invalid {
-                    let text = this.value.to_string();
+                    let text = this.value.number().to_string();
                     this.invalid = false;
                     this.input.update(cx, |i, cx| i.set_text(text, cx));
                 }
             }
             InputEvent::Key(_) | InputEvent::BackTab | InputEvent::Paste => {}
         });
-        NumberField { input, value: value.clamp(min, max), min, max, invalid: false, width: 120.0, _sub: sub }
+        NumberField { input, value, invalid: false, width: 120.0, _sub: sub }
     }
 
     /// The value in effect (the last valid one typed or stepped to).
-    pub(crate) fn value(&self) -> i64 {
+    pub(crate) fn value(&self) -> T {
         self.value
     }
 
     fn step(&mut self, delta: i64, cx: &mut Context<Self>) {
-        let v = (self.value + delta).clamp(self.min, self.max);
+        let v = self.value.stepped(delta);
         self.invalid = false;
         if v != self.value {
             self.value = v;
             cx.emit(NumberEvent::Changed(v));
         }
-        self.input.update(cx, |i, cx| i.set_text(v.to_string(), cx));
+        self.input.update(cx, |i, cx| i.set_text(v.number().to_string(), cx));
         cx.notify();
     }
 }
 
-impl Render for NumberField {
+impl<T: Bounded> Render for NumberField<T> {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = filemar_ui_base::theme::chosen(cx);
         let p = filemar_ui_base::theme::palette(theme, window, cx);
@@ -125,7 +124,7 @@ impl Render for NumberField {
             .border_color(if self.invalid { Tone::Error.color(p) } else { mix(p.divider, p.text, 0.15) })
             .when(focused && !self.invalid, |d| d.border_b_2().border_color(p.accent))
             .child(div().flex_1().min_w_0().child(self.input.clone()))
-            .child(stepper("minus", "−", -1, self.value > self.min))
-            .child(stepper("plus", "+", 1, self.value < self.max))
+            .child(stepper("minus", "−", -1, self.value.number() > T::MIN))
+            .child(stepper("plus", "+", 1, self.value.number() < T::MAX))
     }
 }

@@ -2,16 +2,17 @@
 //! Layout page and the Shell page.
 
 use super::dialog::SettingsDialog;
-use super::parts::fields::Sliders;
+use super::parts::fields::{LargeIconSize, Sliders};
 use super::rows::Rows;
 use super::setting_id::AppSetting;
 use crate::app_state::discovery::Discovery;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
+use crate::widgets::bounded::Bounded as _;
 use crate::widgets::slider::{Slider, SliderEvent};
 use crate::widgets::{Tooltip, button, checkbox};
 use filemar_core::launch::ShellId;
-use filemar_core::settings::{ClassicMode, Column, ResultsIn, Settings, TerminalPlacement};
+use filemar_core::settings::{ClassicMode, Column, ResultsIn, ScrollLines, Settings, TerminalPlacement};
 use filemar_fs::listing::GroupBy;
 use filemar_fs::listing::{FolderPlacement, SortDirection, SortKey};
 use filemar_i18n::{t, tf};
@@ -22,23 +23,24 @@ use gpui::{
 
 /// The two sliders of the View page; they save when released (not on every step of a drag).
 fn sliders(s: &Settings, cx: &mut Context<SettingsDialog>) -> Sliders {
-    let large = i64::from(s.list.icon_sizes.get(ClassicMode::LargeIcons));
-    let large_icons = cx.new(|cx| Slider::new(large, 64, 512, 16, " px", cx));
-    let scroll_lines =
-        cx.new(|cx| Slider::new(i64::from(s.list.scroll_lines.get()), 1, 10, 1, t("prefs.rows_suffix"), cx));
-    let a = cx.subscribe(&large_icons, |_, _, e: &SliderEvent, cx| {
-        if let SliderEvent::Committed(v) = e {
-            let v = *v as u32;
-            SettingsStore::update(cx, |s| s.list.icon_sizes.set(ClassicMode::LargeIcons, v));
+    let large_icons = cx.new(|cx| Slider::new(large_icon_size(s), cx));
+    let scroll_lines = cx.new(|cx| Slider::new(s.list.scroll_lines, cx));
+    let a = cx.subscribe(&large_icons, |_, _, e: &SliderEvent<LargeIconSize>, cx| {
+        if let SliderEvent::Committed(LargeIconSize(size)) = *e {
+            SettingsStore::update(cx, |s| s.list.icon_sizes.set(ClassicMode::LargeIcons, size));
         }
     });
-    let b = cx.subscribe(&scroll_lines, |_, _, e: &SliderEvent, cx| {
-        if let SliderEvent::Committed(v) = e {
-            let v = *v as u32;
-            SettingsStore::update(cx, |s| s.list.scroll_lines = v.into());
+    let b = cx.subscribe(&scroll_lines, |_, _, e: &SliderEvent<ScrollLines>, cx| {
+        if let SliderEvent::Committed(lines) = *e {
+            SettingsStore::update(cx, |s| s.list.scroll_lines = lines);
         }
     });
     Sliders::new(large_icons, scroll_lines, [a, b])
+}
+
+/// The large icons' size as its slider shows it.
+fn large_icon_size(s: &Settings) -> LargeIconSize {
+    LargeIconSize::snapped(i64::from(s.list.icon_sizes.get(ClassicMode::LargeIcons)))
 }
 
 /// The Files and folders page: deleting, the operation cards, the search box. Hidden items and thumbnails are
@@ -69,7 +71,14 @@ pub(crate) fn files(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>
         |s, v| s.search.search_recursive = v,
     );
     let label = t("prefs.show_search_results_in");
-    r.choice(label, "", s.search.results_in, |s, v: ResultsIn| s.search.results_in = v, cx);
+    r.choice(
+        AppSetting::SearchResultsIn,
+        label,
+        "",
+        s.search.results_in,
+        |s, v: ResultsIn| s.search.results_in = v,
+        cx,
+    );
 }
 
 /// The View page: the default view, icon size and scrolling, sorting, the details view's columns.
@@ -78,6 +87,7 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
     let views: Vec<_> =
         crate::app::views::registry().modes().map(|m| (m.mode, Command::get(Cmd::View(m.mode)).text())).collect();
     r.choice_among(
+        AppSetting::DefaultView,
         t("prefs.default_view"),
         t("prefs.default_view_help"),
         &s.list.default_view,
@@ -100,11 +110,8 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
     }
     let sliders = d.parts_mut().fields.sliders.get_or_insert_with(|| sliders(s, cx));
     let (large, lines) = (sliders.large_icons().clone(), sliders.scroll_lines().clone());
-    large.update(cx, |sl, cx| sl.set_value(i64::from(s.list.icon_sizes.get(ClassicMode::LargeIcons)), cx));
-    lines.update(cx, |sl, cx| {
-        sl.set_suffixes(t("prefs.row_suffix"), t("prefs.rows_suffix"));
-        sl.set_value(i64::from(s.list.scroll_lines.get()), cx)
-    });
+    large.update(cx, |sl, cx| sl.set_value(large_icon_size(s), cx));
+    lines.update(cx, |sl, cx| sl.set_value(s.list.scroll_lines, cx));
     let label = t("prefs.size_large_icons");
     if r.visible(&[label]) {
         r.setting(label, "", large);
@@ -117,10 +124,18 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
     r.toggle(AppSetting::AlternatingRows, label, help, s.list.alternating_rows, |s, v| s.list.alternating_rows = v);
 
     r.section(t("prefs.sorting"));
-    r.choice(t("common.sort_by"), "", s.list.sort.key, |s, v: SortKey| s.list.sort.key = v, cx);
+    r.choice(AppSetting::SortKey, t("common.sort_by"), "", s.list.sort.key, |s, v: SortKey| s.list.sort.key = v, cx);
     let label = t("prefs.sort_direction");
-    r.choice(label, "", s.list.sort.direction, |s, v: SortDirection| s.list.sort.direction = v, cx);
     r.choice(
+        AppSetting::SortDirection,
+        label,
+        "",
+        s.list.sort.direction,
+        |s, v: SortDirection| s.list.sort.direction = v,
+        cx,
+    );
+    r.choice(
+        AppSetting::FolderPlacement,
         t("prefs.folder_placement"),
         t("prefs.folder_placement_help"),
         s.list.folder_placement,
@@ -128,6 +143,7 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
         cx,
     );
     r.choice(
+        AppSetting::GroupBy,
         t("common.group_by"),
         t("prefs.group_by_details_view"),
         s.list.group_by,
@@ -213,9 +229,16 @@ pub(crate) fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>
                 None => t("prefs.opened_button_shell_strip").to_owned(),
             };
             let set = |s: &mut Settings, id: ShellId| s.terminal.default_shell = Some(id);
-            r.choice_among(t("common.shell"), &help, &current.id, &options, set, cx);
+            r.choice_among(AppSetting::DefaultShell, t("common.shell"), &help, &current.id, &options, set, cx);
         }
     }
     r.section(t("prefs.shells_beside_list"));
-    r.choice(t("prefs.place"), "", s.terminal.placement, |s, v: TerminalPlacement| s.terminal.placement = v, cx);
+    r.choice(
+        AppSetting::TerminalPlacement,
+        t("prefs.place"),
+        "",
+        s.terminal.placement,
+        |s, v: TerminalPlacement| s.terminal.placement = v,
+        cx,
+    );
 }

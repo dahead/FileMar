@@ -8,7 +8,7 @@ use filemar_fs::listing::ItemIx;
 use filemar_fs::path::{FileName, Item, ItemLocation, LocalPath, PathKey, Place, unique_name};
 use filemar_fs::rename::RenameSource;
 use filemar_fs::server::NewItem;
-use filemar_i18n::tr_mark;
+use filemar_i18n::{Choice, tr_mark};
 use filemar_ui_base::notice::Notice;
 use gpui::Context;
 use std::collections::HashSet;
@@ -16,6 +16,24 @@ use std::path::{Path, PathBuf};
 
 /// Opening more files at once than this asks first.
 pub(super) const MAX_OPEN_AT_ONCE: usize = 16;
+
+/// What "Select by pattern" does with the matching items.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PatternAction {
+    Select,
+    Deselect,
+}
+
+impl Choice for PatternAction {
+    const ALL: &'static [Self] = &[PatternAction::Select, PatternAction::Deselect];
+
+    fn label(self) -> &'static str {
+        match self {
+            PatternAction::Select => tr_mark!("select.select"),
+            PatternAction::Deselect => tr_mark!("select.deselect"),
+        }
+    }
+}
 
 impl FileList {
     /// Whether items are selected: the list's own, or (the library) below the shown folder.
@@ -266,13 +284,15 @@ impl FileList {
         self.core.shown().view().iter().filter(|&&i| patterns.matches(self.core.listing().lower(i))).count()
     }
 
-    /// Selects (or with `select = false` deselects) the shown items whose names match `patterns`. The cursor moves to the first match, so it is in view.
+    /// Selects or deselects the shown items whose names match `patterns`. Selecting moves the cursor to the first
+    /// match, so it is in view.
     pub(crate) fn select_by_pattern(
         &mut self,
         patterns: &filemar_fs::listing::NamePatterns,
-        select: bool,
+        action: PatternAction,
         cx: &mut Context<Self>,
     ) {
+        let select = action == PatternAction::Select;
         let mut first = None;
         let listing = self.core.content().shared();
         let p = self.core.parts();

@@ -1,6 +1,7 @@
 //! A saved search's definition: where, what (name, kinds, extensions, size, date) and how it is shown.
 
 use crate::listing::Kind;
+use filemar_i18n::{Choice, tr_mark};
 use serde::{Deserialize, Serialize};
 
 /// A size limit as entered: a number and its unit.
@@ -55,8 +56,17 @@ pub enum Period {
     Years,
 }
 
-impl Period {
-    pub const ALL: [Period; 4] = [Period::Days, Period::Weeks, Period::Months, Period::Years];
+impl Choice for Period {
+    const ALL: &'static [Self] = &[Period::Days, Period::Weeks, Period::Months, Period::Years];
+
+    fn label(self) -> &'static str {
+        match self {
+            Period::Days => tr_mark!("saved_search.days"),
+            Period::Weeks => tr_mark!("saved_search.weeks"),
+            Period::Months => tr_mark!("saved_search.months"),
+            Period::Years => tr_mark!("saved_search.years"),
+        }
+    }
 }
 
 /// Which modification dates match. Relative ranges count back from the moment the search runs.

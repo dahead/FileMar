@@ -10,8 +10,11 @@ use serde::{Deserialize, Serialize};
 pub struct ScrollLines(u32);
 
 impl ScrollLines {
+    pub const MIN: u32 = 1;
+    pub const MAX: u32 = 10;
+
     pub fn new(lines: u32) -> Self {
-        ScrollLines(lines.clamp(1, 10))
+        ScrollLines(lines.clamp(Self::MIN, Self::MAX))
     }
 
     pub fn get(self) -> u32 {

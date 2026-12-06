@@ -1,11 +1,13 @@
-//! The settings window's rows by the setting they change: a switch's element id comes from its setting, not from its
-//! translated label, so it stays the same in every language and while searching.
+//! The settings window's rows by the setting they change: a switch's or drop-down's element id, and the key of its
+//! open menu, come from its setting, not from its translated label, so they stay the same in every language and
+//! while searching, and two settings with the same label stay apart.
 
+use filemar_core::session::GroupId;
 use filemar_core::settings::ViewId;
 use gpui::{ElementId, SharedString};
 use std::sync::Arc;
 
-/// A setting of filemar's own pages that is switched on and off.
+/// A setting of filemar's own pages: a switch or a drop-down.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AppSetting {
     RestoreTabs,
@@ -28,6 +30,22 @@ pub(crate) enum AppSetting {
     StatusBar,
     DateSeconds,
     CheckForUpdates,
+    SearchResultsIn,
+    DefaultView,
+    SortKey,
+    SortDirection,
+    FolderPlacement,
+    GroupBy,
+    DefaultShell,
+    TerminalPlacement,
+    DateFormat,
+    Language,
+    AddressBar,
+    ReduceMotion,
+    MaxFolderViews,
+    NewTabPosition,
+    /// The window whose tab groups the Tab groups page shows.
+    GroupsWindow,
 }
 
 /// Which of a view's settings rows: its section of the Special views page or its keys.
@@ -70,6 +88,24 @@ impl From<SettingId> for ElementId {
                 let row = ElementId::NamedInteger(SharedString::new_static(view.as_str()), u64::from(row));
                 ElementId::NamedChild(Arc::new(row), part.into())
             }
+        }
+    }
+}
+
+/// The drop-downs and menu buttons of the settings window, one of them open at a time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SettingsMenu {
+    /// The drop-down of a setting row.
+    Setting(SettingId),
+    /// The "Move to window" menu of a tab group.
+    MoveGroup(GroupId),
+}
+
+impl From<SettingsMenu> for ElementId {
+    fn from(menu: SettingsMenu) -> Self {
+        match menu {
+            SettingsMenu::Setting(id) => id.into(),
+            SettingsMenu::MoveGroup(group) => ElementId::Name(format!("move-{group}").into()),
         }
     }
 }

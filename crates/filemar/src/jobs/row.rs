@@ -2,6 +2,7 @@
 //! under them its progress bar, a pending conflict or its failed items – the pieces of an operation's card
 //! (`ops::card`), laid out as a list. Records of finished jobs show how they ended and when.
 
+use crate::ops::card::ErrorsOf;
 use crate::ops::card::{self, size};
 use crate::ops::history::{Ending, JobRecord};
 use crate::ops::look::{self, Icon};
@@ -31,7 +32,7 @@ pub(super) struct RowCtx<'a> {
     /// The view has the keyboard focus (the selection is drawn in the accent color).
     pub(crate) focused: bool,
     pub(crate) selected: Option<JobId>,
-    pub(crate) selection: &'a Entity<Selectable>,
+    pub(crate) selection: &'a Entity<Selectable<ErrorsOf>>,
     /// A press on a row: select its job and give the view the focus.
     pub(crate) select: Select,
 }

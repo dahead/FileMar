@@ -8,6 +8,7 @@ use super::Root;
 use super::file_ops;
 use super::part::{MenuRequest, WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
+use crate::ops::card::ErrorsOf;
 use crate::ops::card::{self, CardCtx};
 use crate::ops::look::{self, Icon};
 use crate::ops::{Operations, progress};
@@ -37,7 +38,7 @@ pub(super) struct OpCards {
     anim: anim::Anim,
     height: Rc<Cell<f32>>,
     /// Selected error text in an operation's card (Ctrl+C copies it; any click elsewhere drops it).
-    selection: Entity<Selectable>,
+    selection: Entity<Selectable<ErrorsOf>>,
 }
 
 impl OpCards {
@@ -46,7 +47,7 @@ impl OpCards {
     }
 
     /// The selected error text in a card.
-    pub(super) fn selection(&self) -> &Entity<Selectable> {
+    pub(super) fn selection(&self) -> &Entity<Selectable<ErrorsOf>> {
         &self.selection
     }
 

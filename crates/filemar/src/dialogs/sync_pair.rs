@@ -212,8 +212,7 @@ impl Render for SyncPairDialog {
         };
         let browse = widgets::button("pair_browse", t("cloud.browse"), p)
             .on_click(cx.listener(|this, _, window, cx| this.browse(window, cx)));
-        let directions = [(Direction::Upload, t("cloud.upload")), (Direction::Download, t("cloud.download"))];
-        let direction = controls::radio_group("pair_direction", self.direction, &directions, p, {
+        let direction = controls::radio_group("pair_direction", self.direction, p, {
             let weak = cx.weak_entity();
             move |d, _, cx| {
                 let _ = weak.update(cx, |this, cx| {

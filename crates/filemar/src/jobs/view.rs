@@ -1,6 +1,7 @@
 //! The jobs view as an entity: the selected job, the shown order for the keyboard, the drawing.
 
 use crate::app_state::settings_store::SettingsStore;
+use crate::ops::card::ErrorsOf;
 use crate::ops::{Operations, Task};
 use crate::widgets::selectable::Selectable;
 use filemar_core::keys::Key;
@@ -30,7 +31,7 @@ pub(crate) struct JobsView {
     /// The rows in the order shown (for the keyboard).
     order: Vec<RowSlot>,
     /// Error texts can be selected through it.
-    selection: Entity<Selectable>,
+    selection: Entity<Selectable<ErrorsOf>>,
 }
 
 impl JobsView {

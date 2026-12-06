@@ -1,33 +1,29 @@
 //! A horizontal slider (Fluent): track with the filled part in the accent color, a round thumb and the value with
-//! its unit on the right. Drag or click to change it, arrow keys step it while it has the focus. Emits
-//! [`SliderEvent::Changed`] while dragging and [`SliderEvent::Committed`] when the value is final (release, click,
-//! key), so expensive work (saving the settings) waits for the end.
+//! its unit on the right. It edits a [`Bounded`] value, which brings its range, step and unit. Drag or click to
+//! change it, arrow keys step it while it has the focus. Emits [`SliderEvent::Changed`] while dragging and
+//! [`SliderEvent::Committed`] when the value is final (release, click, key), so expensive work (saving the settings)
+//! waits for the end.
 
+use super::bounded::Bounded;
 use filemar_core::keys::Key;
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     App, Bounds, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
-    MouseButton, MouseDownEvent, ParentElement as _, Pixels, Point, Render, SharedString, Styled as _, Window, canvas,
-    div, prelude::FluentBuilder as _, px,
+    MouseButton, MouseDownEvent, ParentElement as _, Pixels, Point, Render, Styled as _, Window, canvas, div,
+    prelude::FluentBuilder as _, px,
 };
 use std::cell::Cell;
 use std::rc::Rc;
 
-pub(crate) enum SliderEvent {
+pub(crate) enum SliderEvent<T> {
     /// While dragging (the value is read when it is committed).
     Changed,
-    Committed(i64),
+    Committed(T),
 }
 
-pub(crate) struct Slider {
-    value: i64,
-    min: i64,
-    max: i64,
-    step: i64,
-    suffix: SharedString,
-    /// The suffix after the value 1 (" row" instead of " rows").
-    suffix_one: SharedString,
+pub(crate) struct Slider<T> {
+    value: T,
     width: f32,
     dragging: bool,
     focus: FocusHandle,
@@ -35,31 +31,18 @@ pub(crate) struct Slider {
     track: Rc<Cell<Bounds<Pixels>>>,
 }
 
-impl EventEmitter<SliderEvent> for Slider {}
+impl<T: Bounded> EventEmitter<SliderEvent<T>> for Slider<T> {}
 
-impl Focusable for Slider {
+impl<T: Bounded> Focusable for Slider<T> {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
     }
 }
 
-impl Slider {
-    pub(crate) fn new(
-        value: i64,
-        min: i64,
-        max: i64,
-        step: i64,
-        suffix: impl Into<SharedString>,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        let suffix = suffix.into();
+impl<T: Bounded> Slider<T> {
+    pub(crate) fn new(value: T, cx: &mut Context<Self>) -> Self {
         Slider {
-            value: value.clamp(min, max),
-            min,
-            max,
-            step: step.max(1),
-            suffix_one: suffix.clone(),
-            suffix,
+            value,
             width: m::SETTINGS_CHOICE_WIDTH - 70.0,
             dragging: false,
             focus: cx.focus_handle().tab_stop(true),
@@ -68,36 +51,20 @@ impl Slider {
     }
 
     /// Follows a value changed elsewhere (no event).
-    pub(crate) fn set_value(&mut self, value: i64, cx: &mut Context<Self>) {
+    pub(crate) fn set_value(&mut self, value: T, cx: &mut Context<Self>) {
         if !self.dragging && self.value != value {
-            self.value = value.clamp(self.min, self.max);
+            self.value = value;
             cx.notify();
         }
     }
 
-    /// The unit after the value: `one` after 1, `other` after every other value.
-    pub(crate) fn set_suffixes(&mut self, one: impl Into<SharedString>, other: impl Into<SharedString>) {
-        self.suffix_one = one.into();
-        self.suffix = other.into();
-    }
-
-    fn suffix_for(&self, value: i64) -> &str {
-        if value == 1 { &self.suffix_one } else { &self.suffix }
-    }
-
-    fn snap(&self, v: i64) -> i64 {
-        let steps = ((v - self.min) as f64 / self.step as f64).round() as i64;
-        (self.min + steps * self.step).clamp(self.min, self.max)
-    }
-
-    fn value_at(&self, x: Pixels) -> i64 {
+    fn value_at(&self, x: Pixels) -> T {
         let b = self.track.get();
         let w = f32::from(b.size.width).max(1.0);
-        let t = (f32::from(x - b.origin.x) / w).clamp(0.0, 1.0);
-        self.snap(self.min + ((self.max - self.min) as f32 * t).round() as i64)
+        T::at_fraction(f32::from(x - b.origin.x) / w)
     }
 
-    fn set(&mut self, v: i64, commit: bool, cx: &mut Context<Self>) {
+    fn set(&mut self, v: T, commit: bool, cx: &mut Context<Self>) {
         let changed = v != self.value;
         self.value = v;
         if changed {
@@ -133,21 +100,20 @@ impl Slider {
 
     fn key_down(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let v = match Key::of(&e.keystroke) {
-            Some(Key::ArrowLeft | Key::ArrowDown) => self.value - self.step,
-            Some(Key::ArrowRight | Key::ArrowUp) => self.value + self.step,
-            Some(Key::Home) => self.min,
-            Some(Key::End) => self.max,
-            Some(Key::PageUp) => self.value + self.step * 4,
-            Some(Key::PageDown) => self.value - self.step * 4,
+            Some(Key::ArrowLeft | Key::ArrowDown) => self.value.stepped(-1),
+            Some(Key::ArrowRight | Key::ArrowUp) => self.value.stepped(1),
+            Some(Key::Home) => T::snapped(T::MIN),
+            Some(Key::End) => T::snapped(T::MAX),
+            Some(Key::PageUp) => self.value.stepped(4),
+            Some(Key::PageDown) => self.value.stepped(-4),
             _ => return,
         };
         cx.stop_propagation();
-        let v = self.snap(v);
         self.set(v, true, cx);
     }
 
     fn paint_track(&self, p: &Palette) -> impl IntoElement {
-        let t = if self.max > self.min { (self.value - self.min) as f32 / (self.max - self.min) as f32 } else { 0.0 };
+        let t = self.value.fraction();
         let track = self.track.clone();
         div()
             .relative()
@@ -186,7 +152,7 @@ impl Slider {
     }
 }
 
-impl Render for Slider {
+impl<T: Bounded> Render for Slider<T> {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = filemar_ui_base::theme::chosen(cx);
         let p = filemar_ui_base::theme::palette(theme, window, cx);
@@ -206,6 +172,6 @@ impl Render for Slider {
             .border_1()
             .border_color(if focused { mix(p.accent, p.content, 0.4) } else { gpui::transparent_black().into() })
             .child(self.paint_track(p))
-            .child(div().min_w(px(56.0)).child(format!("{}{}", self.value, self.suffix_for(self.value))))
+            .child(div().min_w(px(56.0)).child(self.value.text()))
     }
 }

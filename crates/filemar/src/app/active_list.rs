@@ -124,11 +124,11 @@ impl ActiveList {
         let dialog = wcx.cx.new(|cx| PatternSelect::new(list, &last, window, cx));
         let answer = |part: &mut ActiveList, e: &PatternEvent, wcx: &mut WinCx<'_, '_>| {
             wcx.request(WindowRequest::CloseDialog);
-            let PatternEvent::Apply { pattern, select } = e else { return };
+            let PatternEvent::Apply { pattern, action } = e else { return };
             part.pattern = pattern.clone();
             let (Some(list), Some(patterns)) = (wcx.read.active_list(), NamePatterns::new(pattern)) else { return };
             // The status bar shows the new selection count.
-            list.update(wcx.cx, |l, cx| l.select_by_pattern(&patterns, *select, cx));
+            list.update(wcx.cx, |l, cx| l.select_by_pattern(&patterns, *action, cx));
         };
         let ask = Ask::new(dialog, Kind::Other, true, |_| Some(PatternEvent::Cancel), active_list::at, answer);
         wcx.request(WindowRequest::Dialog(ask));

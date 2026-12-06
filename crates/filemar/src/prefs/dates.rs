@@ -26,7 +26,14 @@ pub(crate) fn rows(
 ) {
     r.section(t("prefs.dates_times"));
     let kind = s.appearance.dates.style().kind();
-    r.choice(t("prefs.date_format"), "", kind, |s, v: DateStyleKind| s.appearance.dates.choose(v), cx);
+    r.choice(
+        AppSetting::DateFormat,
+        t("prefs.date_format"),
+        "",
+        kind,
+        |s, v: DateStyleKind| s.appearance.dates.choose(v),
+        cx,
+    );
     let p = r.p();
     if kind == DateStyleKind::Custom {
         let label = t("prefs.pattern");

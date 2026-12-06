@@ -3,11 +3,11 @@
 //! the count, and stays disabled (with the reason next to the field) while nothing matches.
 
 use crate::app_state::settings_store::SettingsStore;
-use crate::list::FileList;
+use crate::list::{FileList, PatternAction};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::keys::Key;
 use filemar_fs::listing::NamePatterns;
-use filemar_i18n::t;
+use filemar_i18n::{Choice as _, t};
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::metrics as m;
@@ -19,16 +19,16 @@ use gpui::{
 /// The dialog's answer.
 pub(crate) enum PatternEvent {
     Cancel,
-    /// Apply `pattern` (select, or deselect with `select = false`).
+    /// Select or deselect the items matching `pattern`.
     Apply {
         pattern: String,
-        select: bool,
+        action: PatternAction,
     },
 }
 
 pub(crate) struct PatternSelect {
     list: Entity<FileList>,
-    select: bool,
+    action: PatternAction,
     input: Entity<TextInput>,
     /// Shown items matching the current text (`None`: no pattern typed).
     matches: Option<usize>,
@@ -59,7 +59,7 @@ impl PatternSelect {
             _ => {}
         })
         .detach();
-        let mut this = Self { list, select: true, input, matches: None };
+        let mut this = Self { list, action: PatternAction::Select, input, matches: None };
         this.count(cx);
         this
     }
@@ -72,7 +72,7 @@ impl PatternSelect {
     fn apply(&mut self, cx: &mut Context<Self>) {
         if self.matches.is_some_and(|n| n > 0) {
             let pattern = self.input.read(cx).text().trim().to_owned();
-            cx.emit(PatternEvent::Apply { pattern, select: self.select });
+            cx.emit(PatternEvent::Apply { pattern, action: self.action });
         }
     }
 
@@ -88,7 +88,7 @@ impl PatternSelect {
 impl Render for PatternSelect {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
-        let action = if self.select { t("select.select") } else { t("select.deselect") };
+        let action = t(self.action.label());
         let label = match self.matches {
             Some(n) if n > 0 => format!("{action} ({n})"),
             _ => action.to_owned(),
@@ -101,18 +101,12 @@ impl Render for PatternSelect {
         let cancel = widgets::button("pattern_cancel", t("common.cancel"), p)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(PatternEvent::Cancel)));
         let this = cx.entity().downgrade();
-        let mode = controls::radio_group(
-            "pattern_mode",
-            self.select,
-            &[(true, t("select.select")), (false, t("select.deselect"))],
-            p,
-            move |select, _, cx| {
-                let _ = this.update(cx, |d, cx| {
-                    d.select = select;
-                    cx.notify();
-                });
-            },
-        );
+        let mode = controls::radio_group("pattern_mode", self.action, p, move |action, _, cx| {
+            let _ = this.update(cx, |d, cx| {
+                d.action = action;
+                cx.notify();
+            });
+        });
         let status_color = if self.matches == Some(0) { Tone::Error.color(p) } else { p.text_secondary };
         modal::dialog_frame(m::CONFIRM_WIDTH, p)
             .id("pattern_select")

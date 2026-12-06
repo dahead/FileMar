@@ -7,8 +7,9 @@
 use super::dialog::{SettingsDialog, SettingsEvent};
 use super::hosts::{GroupCmd, GroupHost, GroupInfo, WindowInfo};
 use super::rows::Rows;
+use super::setting_id::{AppSetting, SettingsMenu};
 use crate::widgets::controls::{palette_swatches, small_button};
-use crate::widgets::dropdown::{choice_entries, dropdown, menu_button};
+use crate::widgets::dropdown::{dropdown, menu_button, value_entries};
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, text_field};
 use crate::window_ref::WindowRef;
@@ -137,35 +138,46 @@ pub(crate) fn rows(
     d.parts_mut().groups.keep_only(&known);
 }
 
+/// A window as the window picker offers it.
+#[derive(Clone, PartialEq)]
+struct WindowChoice {
+    id: WindowRef,
+    label: gpui::SharedString,
+}
+
 /// The window whose groups the page shows: every open filemar window, also of other filemar processes.
 fn window_picker(r: &mut Rows, windows: &[WindowInfo], shown: usize, cx: &mut Context<SettingsDialog>) {
-    let labels: Vec<String> = windows.iter().enumerate().map(|(n, w)| window_label(n, w)).collect();
+    let choices: Vec<WindowChoice> = (windows.iter().enumerate())
+        .map(|(n, w)| WindowChoice { id: w.id.clone(), label: window_label(n, w).into() })
+        .collect();
     let (label, help) = (t("common.window_noun"), t("prefs.all_filemar_windows"));
     let mut texts: Vec<&str> = vec![label, help];
-    texts.extend(labels.iter().map(String::as_str));
+    texts.extend(choices.iter().map(|c| c.label.as_ref()));
     if !r.visible(&texts) {
         return;
     }
-    let ids: Vec<WindowRef> = windows.iter().map(|w| w.id.clone()).collect();
-    let options: Vec<(usize, gpui::SharedString)> = labels.into_iter().map(Into::into).enumerate().collect();
-    let current = options[shown].1.clone();
+    let current = choices[shown].clone();
     let this = cx.entity().downgrade();
     let control = dropdown(
         r.menus(),
-        "groups-window",
-        current,
+        SettingsMenu::Setting(AppSetting::GroupsWindow.into()),
+        current.label.clone(),
         m::SETTINGS_CHOICE_WIDTH,
         r.p(),
         SettingsDialog::menus_mut,
         move |_| {
-            let (this, ids) = (this.clone(), ids.clone());
-            choice_entries(&options, shown, move |i, _, cx| {
-                let id = ids[i].clone();
-                let _ = this.update(cx, |d, cx| {
-                    d.parts_mut().groups.show(id);
-                    cx.notify();
-                });
-            })
+            let this = this.clone();
+            value_entries(
+                choices.iter().cloned(),
+                |c| c.label.clone(),
+                &current,
+                move |c, _, cx| {
+                    let _ = this.update(cx, |d, cx| {
+                        d.parts_mut().groups.show(c.id);
+                        cx.notify();
+                    });
+                },
+            )
         },
         cx,
     );
@@ -219,7 +231,7 @@ fn move_menu(
         .collect();
     menu_button(
         r.menus(),
-        format!("move-{gid}"),
+        SettingsMenu::MoveGroup(gid),
         small_button(gpui::SharedString::from(format!("{gid}-move")), t("prefs.move_to_window"), true, r.p()),
         24.0,
         SettingsDialog::menus_mut,

@@ -1,15 +1,33 @@
 //! The batch rename dialog's entity: its plan, its fields and the worker that renames.
 
-use super::inputs::Inputs;
+use super::inputs::{CounterDigits, CounterStart, Inputs};
 use super::plan::RenamePlan;
+use crate::widgets::bounded::Bounded;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
 use filemar_fs::path::PathKey;
 use filemar_fs::rename::{self, RenameOptions, RenameResult, RenameSource};
 use filemar_i18n::t;
-use gpui::{App, AppContext as _, Context, EventEmitter, FocusHandle, Focusable, Subscription, Window};
+use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Window};
 use std::collections::HashSet;
 use std::path::PathBuf;
+
+/// Follows a number field of the dialog: `apply` stores its value in the options.
+fn follow<T: Bounded>(
+    field: &Entity<NumberField<T>>,
+    apply: fn(&mut RenameOptions, T),
+    cx: &mut Context<BatchRename>,
+) -> Subscription {
+    cx.subscribe(field, move |this, _, e: &NumberEvent<T>, cx| match e {
+        NumberEvent::Changed(v) => {
+            let v = *v;
+            this.plan.change(|o| apply(o, v));
+            cx.notify();
+        }
+        NumberEvent::Submit => this.start(cx),
+        NumberEvent::Cancel => cx.emit(RenameOutcome::Cancelled),
+    })
+}
 
 pub(crate) enum RenameOutcome {
     Cancelled,
@@ -81,24 +99,12 @@ impl BatchRename {
         let search = input(&options.search, t("rename.e_g_img"), Field::Search, cx);
         let replace = input(&options.replace, t("rename.e_g_holiday"), Field::Replace, cx);
         let pattern = input(&options.pattern, "{name}_{n}", Field::Pattern, cx);
-        let start = cx.new(|cx| NumberField::new(i64::from(options.start), 0, 1_000_000, window, cx));
-        let digits = cx.new(|cx| NumberField::new(i64::from(options.digits), 1, 10, window, cx));
-        for (field, is_start) in [(&start, true), (&digits, false)] {
-            subs.push(cx.subscribe(field, move |this, _, e: &NumberEvent, cx| match e {
-                NumberEvent::Changed(v) => {
-                    this.plan.change(|o| {
-                        if is_start {
-                            o.start = *v as u32;
-                        } else {
-                            o.digits = *v as u8;
-                        }
-                    });
-                    cx.notify();
-                }
-                NumberEvent::Submit => this.start(cx),
-                NumberEvent::Cancel => cx.emit(RenameOutcome::Cancelled),
-            }));
-        }
+        let start = CounterStart::snapped(i64::from(options.start));
+        let start = cx.new(|cx| NumberField::new(start, window, cx));
+        let digits = CounterDigits::snapped(i64::from(options.digits));
+        let digits = cx.new(|cx| NumberField::new(digits, window, cx));
+        subs.push(follow(&start, |o, v| o.start = v.0, cx));
+        subs.push(follow(&digits, |o, v| o.digits = v.0, cx));
         BatchRename {
             plan: RenamePlan::new(folder, sources, existing, options),
             running: false,

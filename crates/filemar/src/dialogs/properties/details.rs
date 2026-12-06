@@ -1,7 +1,7 @@
 //! The details part of the properties dialog for one item: owner and group, Unix permissions (changeable with
 //! check boxes), the Windows access list, the version resource and the Authenticode signature.
 
-use super::rows::row;
+use super::rows::{PropertyField, row};
 use crate::widgets::controls;
 use crate::widgets::selectable::{self, Selectable};
 use crate::widgets::{Tooltip, checkbox};
@@ -20,23 +20,23 @@ use std::rc::Rc;
 pub(super) fn view(
     details: &FileDetails,
     error: Option<&str>,
-    (selection, cx): (&Entity<Selectable>, &App),
+    (selection, cx): (&Entity<Selectable<PropertyField>>, &App),
     p: &Palette,
     on_mode: impl Fn(u32, &mut App) + 'static,
 ) -> Div {
-    let sel = |id: SharedString, text: String| selectable::label(selection, id, text, p, cx);
+    let sel = |id: PropertyField, text: String| selectable::label(selection, id, text, p, cx);
     let mut out = div().flex().flex_col().gap(px(m::PROPERTIES_GAP));
     let has_rows = details.owner.is_some() || !details.version.is_empty() || details.signature.is_some();
     if has_rows {
         out = out.child(controls::separator(p).my(px(4.0)));
         if let Some(owner) = &details.owner {
-            out = out.child(row(t("props.owner"), sel("owner".into(), owner.clone()), p));
+            out = out.child(row(t("props.owner"), sel(PropertyField::Owner, owner.clone()), p));
         }
         if let Some(group) = &details.group {
-            out = out.child(row(t("common.group"), sel("group".into(), group.clone()), p));
+            out = out.child(row(t("common.group"), sel(PropertyField::Group, group.clone()), p));
         }
         for (i, (field, value)) in details.version.iter().enumerate() {
-            out = out.child(row(field.label(), sel(format!("v:{i}").into(), value.clone()), p));
+            out = out.child(row(field.label(), sel(PropertyField::Version(i), value.clone()), p));
         }
         let signature = match &details.signature {
             Some(Signature::Valid(signer)) if signer.is_empty() => {
@@ -52,7 +52,11 @@ pub(super) fn view(
             None => None,
         };
         if let Some((text, color)) = signature {
-            out = out.child(row(t("props.signature"), div().text_color(color).child(sel("signature".into(), text)), p));
+            out = out.child(row(
+                t("props.signature"),
+                div().text_color(color).child(sel(PropertyField::Signature, text)),
+                p,
+            ));
         }
     }
     if let Some(mode) = details.mode {

@@ -1,6 +1,6 @@
 //! The saved search dialog's entity: the fields, the choices, the folder lookup, the checks and Save.
 
-use super::choices::{self, Choices, DateMode};
+use super::choices::{self, Choices, DateMode, PeriodCount};
 use super::folder_check::FolderCheck;
 use super::inputs::Inputs;
 use crate::app_state::settings_store::SettingsStore;
@@ -14,12 +14,24 @@ use filemar_i18n::tr_mark;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, PathPromptOptions, Window};
 use std::path::PathBuf;
 
-/// Largest count of a relative date range.
-const MAX_COUNT: i64 = 9999;
-
 pub(crate) enum SavedSearchEvent {
     Cancel,
     Save(Box<SavedSearch>),
+}
+
+/// The drop-downs of the saved search dialog.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SavedSearchMenu {
+    MinUnit,
+    MaxUnit,
+    DateMode,
+    Period,
+}
+
+impl From<SavedSearchMenu> for gpui::ElementId {
+    fn from(menu: SavedSearchMenu) -> Self {
+        gpui::ElementId::NamedInteger("saved-search-menu".into(), menu as u64)
+    }
 }
 
 pub(crate) struct SavedSearchDialog {
@@ -30,7 +42,7 @@ pub(crate) struct SavedSearchDialog {
     others: Vec<SavedSearch>,
     inputs: Inputs,
     choices: Choices,
-    menus: DropdownSlot,
+    menus: DropdownSlot<SavedSearchMenu>,
     folder_check: FolderCheck,
 }
 
@@ -62,8 +74,8 @@ impl SavedSearchDialog {
         };
         let size_text = |limit: Option<SizeLimit>| limit.map(|l| l.value.to_string()).unwrap_or_default();
         let (date_mode, count, period, from, to) = choices::date_range(&search.modified);
-        let count = cx.new(|cx| NumberField::new(i64::from(count.max(1)), 1, MAX_COUNT, window, cx));
-        cx.subscribe(&count, |this, _, e: &NumberEvent, cx| match e {
+        let count = cx.new(|cx| NumberField::new(PeriodCount::new(count), window, cx));
+        cx.subscribe(&count, |this, _, e: &NumberEvent<PeriodCount>, cx| match e {
             NumberEvent::Submit => this.save(cx),
             NumberEvent::Cancel => cx.emit(SavedSearchEvent::Cancel),
             NumberEvent::Changed(_) => cx.notify(),
@@ -120,12 +132,12 @@ impl SavedSearchDialog {
         &self.choices
     }
 
-    pub(super) fn menus(&self) -> &DropdownSlot {
+    pub(super) fn menus(&self) -> &DropdownSlot<SavedSearchMenu> {
         &self.menus
     }
 
     /// The drop-downs' slot, for the drop-down widget.
-    pub(super) fn menus_mut(&mut self) -> &mut DropdownSlot {
+    pub(super) fn menus_mut(&mut self) -> &mut DropdownSlot<SavedSearchMenu> {
         &mut self.menus
     }
 
@@ -180,7 +192,7 @@ impl SavedSearchDialog {
             n if n.is_empty() => self.suggested_name(cx),
             n => n,
         };
-        let count = inputs.count.read(cx).value() as u32;
+        let count = inputs.count.read(cx).value().get();
         let modified = match choices.date_mode {
             DateMode::Any => Modified::Any,
             DateMode::Within => Modified::Within { count, unit: choices.period },

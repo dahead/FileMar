@@ -34,7 +34,7 @@ pub(crate) fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &m
         .collect();
     let choice = &s.appearance.language;
     let label = t("prefs.language_filemar");
-    r.choice_among(label, "", choice, &options, |s, choice| s.appearance.language = choice, cx);
+    r.choice_among(AppSetting::Language, label, "", choice, &options, |s, choice| s.appearance.language = choice, cx);
 }
 
 pub(crate) fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
@@ -64,6 +64,7 @@ pub(crate) fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDi
 
     r.section(t("prefs.address_bar"));
     r.choice(
+        AppSetting::AddressBar,
         t("prefs.show_address_as"),
         t("prefs.click_address_types_path"),
         s.appearance.address_bar,
@@ -76,6 +77,7 @@ pub(crate) fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDi
 pub(crate) fn motion(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("prefs.motion_rendering"));
     r.choice(
+        AppSetting::ReduceMotion,
         t("prefs.reduce_motion"),
         t("prefs.skips_animations_such_tabs"),
         s.appearance.reduce_motion,
@@ -95,6 +97,7 @@ pub(crate) fn folder_views(r: &mut Rows, s: &Settings, cx: &mut Context<Settings
     });
     let choices: Vec<(usize, &str)> = labels.iter().map(|(n, text)| (*n, text.as_str())).collect();
     r.choice_among(
+        AppSetting::MaxFolderViews,
         t("prefs.most_folders_remembered"),
         t("prefs.most_folders_help"),
         &s.list.max_folder_views,
@@ -152,6 +155,7 @@ fn background(r: &mut Rows, s: &Settings) {
 pub(crate) fn windows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.tabs"));
     r.choice(
+        AppSetting::NewTabPosition,
         t("prefs.open_new_tabs"),
         t("prefs.new_tab_open_new"),
         s.windows.new_tab_position,

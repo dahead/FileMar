@@ -8,7 +8,7 @@
 //! call; "Remember" keeps the address and user (Windows with a drive letter: a persistent connection).
 
 use crate::app_state::settings_store::SettingsStore;
-use crate::widgets::dropdown::{DropdownSlot, choice_entries, dropdown};
+use crate::widgets::dropdown::{DropdownSlot, dropdown, value_entries};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::keys::Key;
 use filemar_fs::path::{DriveLetter, Place};
@@ -45,7 +45,7 @@ pub(crate) struct ConnectServer {
     drive: Option<DriveLetter>,
     /// Drive letters free for the share; `None` where the system has none.
     letters: Option<Vec<DriveLetter>>,
-    menus: DropdownSlot,
+    menus: DropdownSlot<ConnectMenu>,
     busy: bool,
     error: Option<ConnectFailed>,
     /// An SSH server's unknown host key: connecting again accepts it.
@@ -235,28 +235,54 @@ impl ConnectServer {
 
     /// The drive letter drop-down (Windows).
     fn drive_choice(&self, p: &'static filemar_ui_base::theme::Palette, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let mut options: Vec<(Option<DriveLetter>, SharedString)> = vec![(None, t("connect.no_drive_letter").into())];
-        options.extend(self.letters.iter().flatten().map(|&l| (Some(l), l.to_string().into())));
-        let label = options.iter().find(|(v, _)| *v == self.drive).map(|(_, l)| l.clone()).unwrap_or_default();
+        let letters: Vec<Option<DriveLetter>> =
+            std::iter::once(None).chain(self.letters.iter().flatten().copied().map(Some)).collect();
         let (current, weak) = (self.drive, cx.weak_entity());
         dropdown(
             &self.menus.view(),
-            "drive",
-            label,
+            ConnectMenu::Drive,
+            drive_label(current),
             160.0,
             p,
             |this: &mut Self| &mut this.menus,
             move |_| {
                 let weak = weak.clone();
-                choice_entries(&options, current, move |v, _, cx| {
-                    let _ = weak.update(cx, |this, cx| {
-                        this.drive = v;
-                        cx.notify();
-                    });
-                })
+                value_entries(
+                    letters.iter().copied(),
+                    |&l| drive_label(l),
+                    &current,
+                    move |v, _, cx| {
+                        let _ = weak.update(cx, |this, cx| {
+                            this.drive = v;
+                            cx.notify();
+                        });
+                    },
+                )
             },
             cx,
         )
+    }
+}
+
+/// The drop-downs of the connect dialog.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ConnectMenu {
+    Drive,
+}
+
+impl From<ConnectMenu> for gpui::ElementId {
+    fn from(menu: ConnectMenu) -> Self {
+        match menu {
+            ConnectMenu::Drive => "drive".into(),
+        }
+    }
+}
+
+/// A drive letter as the drop-down shows it (`None`: no letter).
+fn drive_label(letter: Option<DriveLetter>) -> SharedString {
+    match letter {
+        Some(l) => l.to_string().into(),
+        None => t("connect.no_drive_letter").into(),
     }
 }
 

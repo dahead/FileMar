@@ -1,29 +1,43 @@
 //! Drop-down (combo box): a button showing the current choice with a chevron; a click opens a [`PopupMenu`] with
 //! the options (check mark on the current one) right below the button. The owner keeps one [`DropdownSlot`] for
-//! all its drop-downs (only one menu is open at a time) and passes its [`DropdownSlot::view`] to [`dropdown`].
+//! all its drop-downs (only one menu is open at a time), keyed by its own enum of drop-downs, and passes its
+//! [`DropdownSlot::view`] to [`dropdown`]. A drop-down's element id comes from its key.
 
 use super::menu::{MenuEntry, MenuEvent, PopupMenu};
+use filemar_i18n::{Choice, t};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
-    AnyElement, App, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored, deferred, div,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, Context, ElementId, Entity, Focusable as _, InteractiveElement as _, IntoElement,
+    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored,
+    deferred, div, prelude::FluentBuilder as _, px,
 };
 use std::rc::Rc;
+use std::sync::Arc;
+
+/// What tells an owner's drop-downs apart: its own enum of them. The element id of a drop-down's button comes from
+/// its key, so two keys must give two ids.
+pub(crate) trait MenuKey: Clone + PartialEq + Into<ElementId> + 'static {}
+
+impl<K: Clone + PartialEq + Into<ElementId> + 'static> MenuKey for K {}
 
 /// The open drop-down menu of a view: which drop-down (by key) and its menu.
-#[derive(Default)]
-pub(crate) struct DropdownSlot {
-    open: Option<(SharedString, Entity<PopupMenu>, Subscription)>,
+pub(crate) struct DropdownSlot<K> {
+    open: Option<(K, Entity<PopupMenu>, Subscription)>,
 }
 
-impl DropdownSlot {
+impl<K> Default for DropdownSlot<K> {
+    fn default() -> Self {
+        DropdownSlot { open: None }
+    }
+}
+
+impl<K: MenuKey> DropdownSlot<K> {
     /// Opens the menu of drop-down `key` with `entries`; `slot` finds this slot in the owner `V`.
     pub(crate) fn open<V: 'static>(
         this: &mut V,
-        key: SharedString,
+        key: K,
         entries: Vec<MenuEntry>,
-        slot: fn(&mut V) -> &mut DropdownSlot,
+        slot: fn(&mut V) -> &mut DropdownSlot<K>,
         window: &mut Window,
         cx: &mut Context<V>,
     ) {
@@ -45,33 +59,44 @@ impl DropdownSlot {
     }
 
     /// Which menu is open, for building drop-downs while the slot's owner is borrowed elsewhere.
-    pub(crate) fn view(&self) -> OpenMenu {
+    pub(crate) fn view(&self) -> OpenMenu<K> {
         OpenMenu(self.open.as_ref().map(|(k, menu, _)| (k.clone(), menu.clone())))
     }
 }
 
 /// The open drop-down of a [`DropdownSlot`] (key and menu), cheap to clone.
-#[derive(Clone, Default)]
-pub(crate) struct OpenMenu(Option<(SharedString, Entity<PopupMenu>)>);
+#[derive(Clone)]
+pub(crate) struct OpenMenu<K>(Option<(K, Entity<PopupMenu>)>);
 
-impl OpenMenu {
-    fn menu_for(&self, key: &str) -> Option<Entity<PopupMenu>> {
-        self.0.as_ref().filter(|(k, _)| k.as_ref() == key).map(|(_, menu)| menu.clone())
+impl<K: MenuKey> OpenMenu<K> {
+    fn menu_for(&self, key: &K) -> Option<Entity<PopupMenu>> {
+        self.0.as_ref().filter(|(k, _)| k == key).map(|(_, menu)| menu.clone())
     }
 }
 
-/// Menu entries for `options` with a check mark on `current`; `on_pick` gets the chosen value.
-pub(crate) fn choice_entries<T: Copy + PartialEq + 'static>(
-    options: &[(T, SharedString)],
+/// Menu entries for every value of `T`, worded by its label, with a check mark on `current`; `on_pick` gets the
+/// chosen value.
+pub(crate) fn choice_entries<T: Choice>(
     current: T,
     on_pick: impl Fn(T, &mut Window, &mut App) + 'static,
 ) -> Vec<MenuEntry> {
+    value_entries(T::ALL.iter().copied(), |v| t(v.label()).into(), &current, on_pick)
+}
+
+/// Menu entries for `values` (a set known only while the program runs, or named the same in every language), each
+/// worded by `label`, with a check mark on `current`; `on_pick` gets the chosen value.
+pub(crate) fn value_entries<T: Clone + PartialEq + 'static>(
+    values: impl IntoIterator<Item = T>,
+    label: impl Fn(&T) -> SharedString,
+    current: &T,
+    on_pick: impl Fn(T, &mut Window, &mut App) + 'static,
+) -> Vec<MenuEntry> {
     let on_pick = Rc::new(on_pick);
-    options
-        .iter()
-        .map(|(v, label)| {
-            let (v, on_pick) = (*v, on_pick.clone());
-            MenuEntry::item(label.clone(), move |window, cx| on_pick(v, window, cx)).checked(v == current)
+    values
+        .into_iter()
+        .map(|v| {
+            let (checked, on_pick) = (v == *current, on_pick.clone());
+            MenuEntry::item(label(&v), move |window, cx| on_pick(v.clone(), window, cx)).checked(checked)
         })
         .collect()
 }
@@ -83,21 +108,20 @@ pub(crate) fn choice_entries<T: Copy + PartialEq + 'static>(
     clippy::too_many_arguments,
     reason = "a paint helper gets each value it draws with; a struct for one call site would add nothing"
 )]
-pub(crate) fn dropdown<V: 'static>(
-    slot: &OpenMenu,
-    key: impl Into<SharedString>,
+pub(crate) fn dropdown<V: 'static, K: MenuKey>(
+    slot: &OpenMenu<K>,
+    key: K,
     label: impl Into<SharedString>,
     width: f32,
     p: &Palette,
-    accessor: fn(&mut V) -> &mut DropdownSlot,
+    accessor: fn(&mut V) -> &mut DropdownSlot<K>,
     entries: impl Fn(&mut App) -> Vec<MenuEntry> + 'static,
     cx: &mut Context<V>,
 ) -> AnyElement {
-    let key = key.into();
     let menu = slot.menu_for(&key);
     let open = menu.is_some();
     let click_key = key.clone();
-    let id = gpui::ElementId::from(SharedString::from(format!("dropdown-{key}")));
+    let id = ElementId::NamedChild(Arc::new(key.into()), "dropdown".into());
     let button = div()
         .id(id.clone())
         .flex()
@@ -124,16 +148,15 @@ pub(crate) fn dropdown<V: 'static>(
 
 /// A button (`button`, already styled, with its id) that opens a menu below itself, like a drop-down: the "…"
 /// buttons of list rows and "Move to window".
-pub(crate) fn menu_button<V: 'static>(
-    slot: &OpenMenu,
-    key: impl Into<SharedString>,
+pub(crate) fn menu_button<V: 'static, K: MenuKey>(
+    slot: &OpenMenu<K>,
+    key: K,
     button: super::Control,
     height: f32,
-    accessor: fn(&mut V) -> &mut DropdownSlot,
+    accessor: fn(&mut V) -> &mut DropdownSlot<K>,
     entries: impl Fn(&mut App) -> Vec<MenuEntry> + 'static,
     cx: &mut Context<V>,
 ) -> AnyElement {
-    let key = key.into();
     let menu = slot.menu_for(&key);
     let button = button.on_click(cx.listener(move |this, _, window, cx| {
         let entries = entries(cx);

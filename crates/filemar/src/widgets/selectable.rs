@@ -1,7 +1,8 @@
 //! Selectable read-only text (values in Properties, error texts): drag to select, double click selects all.
 //! The text wraps like plain text. One [`Selectable`] entity per dialog or panel holds the selection; only one of
-//! its labels has a selection at a time. The owner passes its key presses to [`handle_key`] (Ctrl+C / Ctrl+Insert
-//! copy, Ctrl+A selects all of the label), so the keyboard focus stays where it is.
+//! its labels has a selection at a time, and the owner tells its labels apart by a key type of its own. The owner
+//! passes its key presses to [`handle_key`] (Ctrl+C / Ctrl+Insert copy, Ctrl+A selects all of the label), so the
+//! keyboard focus stays where it is.
 
 use filemar_core::keys::Key;
 use filemar_ui_base::keys::Pressed;
@@ -13,35 +14,50 @@ use gpui::{
 };
 use std::ops::Range;
 
-/// The selection of a group of labels.
-pub(crate) struct Selectable {
-    /// The label with the selection, its text and the selected byte range.
-    active: Option<(SharedString, SharedString, Range<usize>)>,
+/// The selection in one label of `K`.
+struct Selection<K> {
+    label: K,
+    /// The label's text when the selection was made (a changed text drops the selection).
+    text: SharedString,
+    /// The selected bytes.
+    range: Range<usize>,
     /// Where the drag started (byte offset) while the button is down.
     anchor: Option<usize>,
 }
 
-impl Selectable {
+/// The selection of a group of labels, told apart by keys of type `K`.
+pub(crate) struct Selectable<K> {
+    selection: Option<Selection<K>>,
+}
+
+impl<K: Clone + PartialEq + 'static> Selectable<K> {
     pub(crate) fn new(_: &mut Context<Self>) -> Self {
-        Selectable { active: None, anchor: None }
+        Selectable { selection: None }
     }
 
     /// Drops the selection.
     pub(crate) fn clear(&mut self, cx: &mut Context<Self>) {
-        if self.active.take().is_some() {
+        if self.selection.take().is_some() {
             cx.notify();
         }
     }
 
-    fn select(&mut self, id: &SharedString, text: &SharedString, range: Range<usize>, cx: &mut Context<Self>) {
-        self.active = Some((id.clone(), text.clone(), range));
+    fn select(
+        &mut self,
+        label: &K,
+        text: &SharedString,
+        range: Range<usize>,
+        anchor: Option<usize>,
+        cx: &mut Context<Self>,
+    ) {
+        self.selection = Some(Selection { label: label.clone(), text: text.clone(), range, anchor });
         cx.notify();
     }
 
     /// The selected text, if any.
     fn selected_text(&self) -> Option<String> {
-        match &self.active {
-            Some((_, text, range)) if !range.is_empty() => Some(text[range.clone()].to_owned()),
+        match &self.selection {
+            Some(s) if !s.range.is_empty() => Some(s.text[s.range.clone()].to_owned()),
             _ => None,
         }
     }
@@ -56,18 +72,18 @@ fn offset_at(layout: &TextLayout, text: &str, position: gpui::Point<gpui::Pixels
     i
 }
 
-/// A selectable label showing `text`; `id` tells the labels of one [`Selectable`] apart (stable across frames).
-pub(crate) fn label(
-    selection: &Entity<Selectable>,
-    id: impl Into<SharedString>,
+/// A selectable label showing `text`; `id` tells the labels of one [`Selectable`] apart.
+pub(crate) fn label<K: Clone + PartialEq + 'static>(
+    selection: &Entity<Selectable<K>>,
+    id: K,
     text: impl Into<SharedString>,
     p: &Palette,
     cx: &App,
 ) -> gpui::Div {
-    let (id, text): (SharedString, SharedString) = (id.into(), text.into());
+    let text: SharedString = text.into();
     let state = selection.read(cx);
-    let range = match &state.active {
-        Some((active, shown, range)) if *active == id && *shown == text && !range.is_empty() => Some(range.clone()),
+    let range = match &state.selection {
+        Some(s) if s.label == id && s.text == text && !s.range.is_empty() => Some(s.range.clone()),
         _ => None,
     };
     let highlight = HighlightStyle { background_color: Some(p.selection_tint().into()), ..Default::default() };
@@ -83,11 +99,9 @@ pub(crate) fn label(
             let at = offset_at(&down_layout, &down_text, e.position);
             down_sel.update(cx, |s, cx| {
                 if e.click_count >= 2 {
-                    s.anchor = None;
-                    s.select(&down_id, &down_text, 0..down_text.len(), cx);
+                    s.select(&down_id, &down_text, 0..down_text.len(), None, cx);
                 } else {
-                    s.anchor = Some(at);
-                    s.select(&down_id, &down_text, at..at, cx);
+                    s.select(&down_id, &down_text, at..at, Some(at), cx);
                 }
             });
         })
@@ -97,18 +111,28 @@ pub(crate) fn label(
             }
             let at = offset_at(&move_layout, &move_text, e.position);
             move_sel.update(cx, |s, cx| {
-                let Some(anchor) = s.anchor else { return };
-                if s.active.as_ref().is_some_and(|(active, ..)| *active == move_id) {
-                    s.select(&move_id, &move_text, anchor.min(at)..anchor.max(at), cx);
-                }
+                let Some(anchor) = s.selection.as_ref().filter(|s| s.label == move_id).and_then(|s| s.anchor) else {
+                    return;
+                };
+                s.select(&move_id, &move_text, anchor.min(at)..anchor.max(at), Some(anchor), cx);
             });
         })
-        .on_mouse_up(MouseButton::Left, move |_, _, cx: &mut App| up_sel.update(cx, |s, _| s.anchor = None))
+        .on_mouse_up(MouseButton::Left, move |_, _, cx: &mut App| {
+            up_sel.update(cx, |s, _| {
+                if let Some(s) = &mut s.selection {
+                    s.anchor = None;
+                }
+            })
+        })
 }
 
 /// Ctrl+C / Ctrl+Insert copies the selected text, Ctrl+A selects all of the label with the selection; returns
 /// whether the key was used (the caller then stops its propagation).
-pub(crate) fn handle_key(selection: &Entity<Selectable>, e: &KeyDownEvent, cx: &mut App) -> bool {
+pub(crate) fn handle_key<K: Clone + PartialEq + 'static>(
+    selection: &Entity<Selectable<K>>,
+    e: &KeyDownEvent,
+    cx: &mut App,
+) -> bool {
     let m = e.keystroke.modifiers;
     if !m.control || m.alt || m.shift {
         return false;
@@ -121,9 +145,9 @@ pub(crate) fn handle_key(selection: &Entity<Selectable>, e: &KeyDownEvent, cx: &
             }
             None => false,
         },
-        Some(Key::A) => selection.update(cx, |s, cx| match s.active.clone() {
-            Some((id, text, _)) => {
-                s.select(&id, &text, 0..text.len(), cx);
+        Some(Key::A) => selection.update(cx, |s, cx| match s.selection.take() {
+            Some(Selection { label, text, .. }) => {
+                s.select(&label, &text, 0..text.len(), None, cx);
                 true
             }
             None => false,

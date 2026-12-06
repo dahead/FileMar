@@ -4,6 +4,7 @@
 //! the keyboard cursor of list widgets ([`cursor`]).
 //! Every size comes from `theme::metrics`, every color from the palette.
 
+pub(crate) mod bounded;
 pub(crate) mod controls;
 pub(crate) mod cursor;
 pub(crate) mod drag;

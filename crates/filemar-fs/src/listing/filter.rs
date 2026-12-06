@@ -5,6 +5,7 @@ use super::{Ext, ExtId, ItemIx, Listing};
 use crate::tags::TagId;
 use crate::time::Timestamp;
 use chrono::{Datelike, Local, NaiveDate};
+use filemar_i18n::{Choice, tr_mark};
 use serde::{Deserialize, Serialize};
 
 /// The typed filter text: with `*` or `?` it is a wildcard pattern matched against the whole name,
@@ -149,6 +150,19 @@ pub enum Kind {
     Any,
     Files,
     Folders,
+}
+
+/// Worded for a choice of its own; the quick filter chip words "any kind" in its own way.
+impl Choice for Kind {
+    const ALL: &'static [Self] = &[Kind::Any, Kind::Files, Kind::Folders];
+
+    fn label(self) -> &'static str {
+        match self {
+            Kind::Any => tr_mark!("saved_search.kind_any"),
+            Kind::Files => tr_mark!("find.files_only"),
+            Kind::Folders => tr_mark!("find.folders_only"),
+        }
+    }
 }
 
 /// Quick filter chips. Reset when the folder changes.

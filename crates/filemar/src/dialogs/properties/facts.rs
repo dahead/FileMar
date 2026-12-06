@@ -3,7 +3,7 @@
 
 use super::dialog::Properties;
 use super::page::Page;
-use super::rows::{dates, row, size_text, space_rows, tag_line};
+use super::rows::{PropertyField, dates, row, size_text, space_rows, tag_line};
 use crate::widgets::selectable::{self, Selectable};
 use filemar_fs::listing::Attr;
 use filemar_fs::path::ItemLocation;
@@ -17,10 +17,10 @@ use gpui::{App, Div, Entity, ParentElement as _, Styled as _, div, px};
 /// Several items: their location, total size and contents.
 pub(super) fn summary(dialog: &Properties, p: &Palette, cx: &App) -> Div {
     let (items, selection) = (dialog.items(), dialog.selection());
-    let sel = |id: &'static str, text: String| selectable::label(selection, id, text, p, cx);
+    let sel = |id: PropertyField, text: String| selectable::label(selection, id, text, p, cx);
     let location = items.item(0).folder_path().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     let mut grid = div().flex().flex_col().gap(px(m::PROPERTIES_GAP));
-    grid = grid.child(row(t("props.location"), sel("location", location), p));
+    grid = grid.child(row(t("props.location"), sel(PropertyField::Location, location), p));
     if items.volumes() {
         return space_rows(grid, items.total_space(), selection, p, cx);
     }
@@ -48,16 +48,20 @@ pub(super) fn summary(dialog: &Properties, p: &Palette, cx: &App) -> Div {
 /// One item: type, full path, link target, size, contents, the four times and attributes.
 pub(super) fn item(dialog: &Properties, index: usize, p: &Palette, cx: &App) -> Div {
     let (items, selection) = (dialog.items(), dialog.selection());
-    let sel = |id: &'static str, text: String| selectable::label(selection, id, text, p, cx);
+    let sel = |id: PropertyField, text: String| selectable::label(selection, id, text, p, cx);
     let page = dialog.page().map(Page::facts);
     let mut grid = div().flex().flex_col().gap(px(m::PROPERTIES_GAP));
     if let Some(name) = page.and_then(|p| p.type_name.clone()) {
-        grid = grid.child(row(t("common.type"), sel("type", name), p));
+        grid = grid.child(row(t("common.type"), sel(PropertyField::Type, name), p));
     }
     let path = items.item(index).to_string();
-    grid = grid.child(row(t("props.path"), sel("path", path), p));
+    grid = grid.child(row(t("props.path"), sel(PropertyField::Path, path), p));
     if let Some(target) = page.and_then(|p| p.link_target.as_ref()) {
-        grid = grid.child(row(t("props.link_target"), sel("link_target", target.to_string_lossy().into_owned()), p));
+        grid = grid.child(row(
+            t("props.link_target"),
+            sel(PropertyField::LinkTarget, target.to_string_lossy().into_owned()),
+            p,
+        ));
     }
     let Some(meta) = items.meta(index) else {
         return grid.child(row(t("common.size"), "…", p));
@@ -96,7 +100,7 @@ pub(super) fn item(dialog: &Properties, index: usize, p: &Palette, cx: &App) -> 
 /// Size (counting while `contents` is not final, a minimum while folders could not be read) and, with `contains`,
 /// the number of files and folders and of those that could not be read.
 fn size_rows(
-    selection: &Entity<Selectable>,
+    selection: &Entity<Selectable<PropertyField>>,
     grid: Div,
     counted: FolderSize,
     contents: Option<(FolderSize, bool)>,
@@ -104,7 +108,7 @@ fn size_rows(
     p: &Palette,
     cx: &App,
 ) -> Div {
-    let sel = |id: &'static str, text: String| selectable::label(selection, id, text, p, cx);
+    let sel = |id: PropertyField, text: String| selectable::label(selection, id, text, p, cx);
     let (size, done) = contents.unwrap_or_default();
     let total = counted + size;
     let size_line = |bytes: u64| {
@@ -118,10 +122,10 @@ fn size_rows(
         }
         buf
     };
-    let mut grid = grid.child(row(t("common.size"), sel("size", size_line(total.bytes)), p));
+    let mut grid = grid.child(row(t("common.size"), sel(PropertyField::Size, size_line(total.bytes)), p));
     // Only where the drive told it for every file.
     if let Some(allocated) = total.allocated {
-        grid = grid.child(row(t("props.size_disk"), sel("size_on_disk", size_line(allocated)), p));
+        grid = grid.child(row(t("props.size_disk"), sel(PropertyField::SizeOnDisk, size_line(allocated)), p));
     }
     if contains {
         let (mut files, mut folders) = (String::new(), String::new());
@@ -130,13 +134,13 @@ fn size_rows(
         let mut contains = filemar_i18n::tn!("props.files", total.files, files);
         contains.push_str(", ");
         contains.push_str(&filemar_i18n::tn!("props.folders", total.folders, folders));
-        grid = grid.child(row(t("props.contains"), sel("contains", contains), p));
+        grid = grid.child(row(t("props.contains"), sel(PropertyField::Contains, contains), p));
     }
     if total.unreadable > 0 {
         let mut count = String::new();
         format::thousands(total.unreadable, &mut count);
         let text = filemar_i18n::tn!("props.unreadable_folders", total.unreadable, count);
-        grid = grid.child(row("", sel("unreadable", text), p));
+        grid = grid.child(row("", sel(PropertyField::Unreadable, text), p));
     }
     grid
 }

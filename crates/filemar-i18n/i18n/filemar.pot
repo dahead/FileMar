@@ -3912,6 +3912,11 @@ msgstr ""
 msgid "prefs.pdf_office_documents_mail"
 msgstr ""
 
+msgid "prefs.pixels"
+msgid_plural "prefs.pixels"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "prefs.place"
 msgstr ""
 
@@ -3981,13 +3986,12 @@ msgstr ""
 msgid "prefs.right_click_section_header"
 msgstr ""
 
-msgid "prefs.row_suffix"
-msgstr ""
+msgid "prefs.rows"
+msgid_plural "prefs.rows"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "prefs.rows_per_mouse_wheel"
-msgstr ""
-
-msgid "prefs.rows_suffix"
 msgstr ""
 
 msgid "prefs.rsync"

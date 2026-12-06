@@ -1,14 +1,14 @@
 //! Drawing of the properties dialog: the title, the grid of facts (summary or one item), the details, the hash row
 //! and the footer with the pager (several items) and Close. Esc and Enter close it, PgUp / PgDn page.
 
-use super::dialog::Properties;
+use super::dialog::{Properties, PropertiesMenu};
 use super::facts;
 use super::hash::Hash;
-use super::rows::row;
+use super::rows::{PropertyField, row};
 use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::base::DialogEvent;
 use crate::widgets::controls;
-use crate::widgets::dropdown::{choice_entries, dropdown};
+use crate::widgets::dropdown::{dropdown, value_entries};
 use crate::widgets::selectable;
 use crate::widgets::{Tooltip, button, modal, text_field};
 use filemar_core::keys::Key;
@@ -19,7 +19,7 @@ use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, ClipboardItem, Context, Div, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
 impl Render for Properties {
@@ -105,22 +105,25 @@ fn footer(dialog: &Properties, p: &Palette, cx: &mut Context<Properties>) -> Div
 /// The hash of the shown file: the algorithm (a drop-down, remembered) with Calculate or Cancel, below it the
 /// progress, or the hash with Copy and a compare field.
 fn hash_row(dialog: &mut Properties, p: &Palette, window: &mut Window, cx: &mut Context<Properties>) -> Div {
-    let options: Vec<(HashAlgorithm, SharedString)> =
-        HashAlgorithm::ALL.iter().map(|&a| (a, SharedString::from(a.name()))).collect();
     let current = dialog.hash_algorithm();
     let entity = cx.entity();
     let algorithm = dropdown(
         &dialog.menus().view(),
-        "hash-algorithm",
+        PropertiesMenu::HashAlgorithm,
         current.name(),
         m::PROPERTIES_HASH_CHOICE,
         p,
         Properties::menus_mut,
         move |_| {
             let entity = entity.clone();
-            choice_entries(&options, current, move |a, _, cx| {
-                entity.update(cx, |d, cx| d.set_hash_algorithm(a, cx));
-            })
+            value_entries(
+                HashAlgorithm::ALL,
+                |a| a.name().into(),
+                &current,
+                move |a, _, cx| {
+                    entity.update(cx, |d, cx| d.set_hash_algorithm(a, cx));
+                },
+            )
         },
         cx,
     );
@@ -163,7 +166,7 @@ fn hash_row(dialog: &mut Properties, p: &Palette, window: &mut Window, cx: &mut 
                         .min_w_0()
                         .text_size(px(m::FONT_MONO))
                         .font_weight(FontWeight::MEDIUM)
-                        .child(selectable::label(dialog.selection(), "hash", hex.clone(), p, cx)),
+                        .child(selectable::label(dialog.selection(), PropertyField::Hash, hex.clone(), p, cx)),
                 )
                 .child(
                     controls::small_button("copy-hash", t("common.copy"), true, p)

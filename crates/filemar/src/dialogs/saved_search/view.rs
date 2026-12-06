@@ -2,22 +2,20 @@
 //! name's problem right below its field, the reason Save is disabled beside the buttons.
 
 use super::choices::DateMode;
-use super::dialog::{SavedSearchDialog, SavedSearchEvent};
+use super::dialog::{SavedSearchDialog, SavedSearchEvent, SavedSearchMenu};
 use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::DialogMode;
-use crate::widgets::dropdown::{choice_entries, dropdown};
+use crate::widgets::dropdown::{choice_entries, dropdown, value_entries};
 use crate::widgets::{self, TextInput, controls, modal};
 use filemar_core::keys::Key;
-use filemar_fs::listing::Kind;
-use filemar_fs::search::{Period, SizeUnit};
-use filemar_i18n::t;
-use filemar_i18n::tr_mark;
+use filemar_fs::search::SizeUnit;
+use filemar_i18n::{Choice as _, t, tr_mark};
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, Div, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
 /// A form row: the label in its column, then the controls.
@@ -30,24 +28,6 @@ fn row(label: &'static str, content: impl IntoElement) -> Div {
         .child(div().flex_1().min_w_0().flex().items_center().gap(px(8.0)).child(content))
 }
 
-fn period_label(period: Period) -> &'static str {
-    t(match period {
-        Period::Days => tr_mark!("saved_search.days"),
-        Period::Weeks => tr_mark!("saved_search.weeks"),
-        Period::Months => tr_mark!("saved_search.months"),
-        Period::Years => tr_mark!("saved_search.years"),
-    })
-}
-
-fn date_mode_label(mode: DateMode) -> &'static str {
-    t(match mode {
-        DateMode::Any => tr_mark!("saved_search.any_time"),
-        DateMode::Within => tr_mark!("saved_search.within"),
-        DateMode::OlderThan => tr_mark!("saved_search.older_than"),
-        DateMode::Between => tr_mark!("saved_search.between"),
-    })
-}
-
 fn field(input: &Entity<TextInput>, width: f32, p: &Palette, window: &Window, cx: &Context<SavedSearchDialog>) -> Div {
     div().flex_none().w(px(width)).child(widgets::text_field(input, p, window, cx))
 }
@@ -56,31 +36,35 @@ fn field(input: &Entity<TextInput>, width: f32, p: &Palette, window: &Window, cx
 fn unit_menu(dialog: &SavedSearchDialog, max: bool, p: &Palette, cx: &mut Context<SavedSearchDialog>) -> AnyElement {
     let choices = dialog.choices();
     let current = if max { choices.max_unit } else { choices.min_unit };
-    let options: Vec<(SizeUnit, SharedString)> = SizeUnit::ALL.iter().map(|u| (*u, u.symbol().into())).collect();
     let weak = cx.weak_entity();
     dropdown(
         &dialog.menus().view(),
-        if max { "max_unit" } else { "min_unit" },
+        if max { SavedSearchMenu::MaxUnit } else { SavedSearchMenu::MinUnit },
         current.symbol(),
         m::SAVED_SEARCH_UNIT,
         p,
         SavedSearchDialog::menus_mut,
         move |_| {
             let weak = weak.clone();
-            choice_entries(&options, current, move |unit, _, cx| {
-                let _ = weak.update(cx, |this, cx| {
-                    this.choose(
-                        |c| {
-                            if max {
-                                c.max_unit = unit;
-                            } else {
-                                c.min_unit = unit;
-                            }
-                        },
-                        cx,
-                    );
-                });
-            })
+            value_entries(
+                SizeUnit::ALL,
+                |u| u.symbol().into(),
+                &current,
+                move |unit, _, cx| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.choose(
+                            |c| {
+                                if max {
+                                    c.max_unit = unit;
+                                } else {
+                                    c.min_unit = unit;
+                                }
+                            },
+                            cx,
+                        );
+                    });
+                },
+            )
         },
         cx,
     )
@@ -89,19 +73,17 @@ fn unit_menu(dialog: &SavedSearchDialog, max: bool, p: &Palette, cx: &mut Contex
 /// The date range: its kind, then the count and unit or the two dates.
 fn date_controls(dialog: &SavedSearchDialog, p: &Palette, window: &Window, cx: &mut Context<SavedSearchDialog>) -> Div {
     let (choices, inputs) = (dialog.choices(), dialog.inputs());
-    let modes = [DateMode::Any, DateMode::Within, DateMode::OlderThan, DateMode::Between];
-    let options: Vec<(DateMode, SharedString)> = modes.iter().map(|d| (*d, date_mode_label(*d).into())).collect();
     let (current, weak) = (choices.date_mode, cx.weak_entity());
     let mode = dropdown(
         &dialog.menus().view(),
-        "date_mode",
-        date_mode_label(current),
+        SavedSearchMenu::DateMode,
+        t(current.label()),
         m::SAVED_SEARCH_DATE_MODE,
         p,
         SavedSearchDialog::menus_mut,
         move |_| {
             let weak = weak.clone();
-            choice_entries(&options, current, move |mode, _, cx| {
+            choice_entries(current, move |mode, _, cx| {
                 let _ = weak.update(cx, |this, cx| this.choose(|c| c.date_mode = mode, cx));
             })
         },
@@ -111,19 +93,17 @@ fn date_controls(dialog: &SavedSearchDialog, p: &Palette, window: &Window, cx: &
     match choices.date_mode {
         DateMode::Any => out,
         DateMode::Within | DateMode::OlderThan => {
-            let options: Vec<(Period, SharedString)> =
-                Period::ALL.iter().map(|u| (*u, period_label(*u).into())).collect();
             let (period, weak) = (choices.period, cx.weak_entity());
             let unit = dropdown(
                 &dialog.menus().view(),
-                "period",
-                period_label(period),
+                SavedSearchMenu::Period,
+                t(period.label()),
                 m::SAVED_SEARCH_UNIT + 16.0,
                 p,
                 SavedSearchDialog::menus_mut,
                 move |_| {
                     let weak = weak.clone();
-                    choice_entries(&options, period, move |unit, _, cx| {
+                    choice_entries(period, move |unit, _, cx| {
                         let _ = weak.update(cx, |this, cx| this.choose(|c| c.period = unit, cx));
                     })
                 },
@@ -161,12 +141,7 @@ impl Render for SavedSearchDialog {
             .on_click(cx.listener(|this, _, _, cx| this.choose(|c| c.subfolders = !c.subfolders, cx)));
         let hidden = widgets::checkbox("ss_hidden", choices.hidden, t("cmd.hidden_items"), p)
             .on_click(cx.listener(|this, _, _, cx| this.choose(|c| c.hidden = !c.hidden, cx)));
-        let kinds = [
-            (Kind::Any, t("saved_search.kind_any")),
-            (Kind::Files, t("find.files_only")),
-            (Kind::Folders, t("find.folders_only")),
-        ];
-        let kind = controls::radio_group("ss_kind", choices.kind, &kinds, p, {
+        let kind = controls::radio_group("ss_kind", choices.kind, p, {
             let weak = cx.weak_entity();
             move |kind, _, cx| {
                 let _ = weak.update(cx, |this, cx| this.choose(|c| c.kind = kind, cx));

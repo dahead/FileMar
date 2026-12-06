@@ -50,6 +50,20 @@ pub(crate) enum SessionAction {
     Close,
 }
 
+/// The drop-downs of the sessions dialog: a session's "…" menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SessionMenu {
+    More(TabSessionId),
+}
+
+impl From<SessionMenu> for gpui::ElementId {
+    fn from(menu: SessionMenu) -> Self {
+        match menu {
+            SessionMenu::More(id) => gpui::ElementId::Name(format!("session-{id}").into()),
+        }
+    }
+}
+
 pub(crate) struct TabSessions {
     name: Entity<TextInput>,
     /// The session being renamed and its field.
@@ -59,7 +73,7 @@ pub(crate) struct TabSessions {
     tab_count: usize,
     /// "Replace tabs" of a session waits for confirmation: the session and the question.
     confirm_replace: Option<(TabSessionId, String)>,
-    menus: DropdownSlot,
+    menus: DropdownSlot<SessionMenu>,
     focus: FocusHandle,
     _sub: Subscription,
 }
@@ -159,7 +173,7 @@ impl TabSessions {
         let name = session.name.clone();
         let more = menu_button(
             &self.menus.view(),
-            format!("session-{i}"),
+            SessionMenu::More(id),
             small_button(("more", i), "…", true, p),
             24.0,
             |this: &mut Self| &mut this.menus,

@@ -3912,6 +3912,11 @@ msgstr "This pattern is not valid; dates keep the last valid pattern."
 msgid "prefs.pdf_office_documents_mail"
 msgstr "PDF, Office documents and mail as in Explorer. Each preview starts a program, which costs time and memory; quick look always uses them."
 
+msgid "prefs.pixels"
+msgid_plural "prefs.pixels"
+msgstr[0] "{} px"
+msgstr[1] "{} px"
+
 msgid "prefs.place"
 msgstr "Place"
 
@@ -3981,14 +3986,13 @@ msgstr "Restore open windows and tabs"
 msgid "prefs.right_click_section_header"
 msgstr "Right-click a section header in the navigation pane for the same choices."
 
-msgid "prefs.row_suffix"
-msgstr " row"
+msgid "prefs.rows"
+msgid_plural "prefs.rows"
+msgstr[0] "{} row"
+msgstr[1] "{} rows"
 
 msgid "prefs.rows_per_mouse_wheel"
 msgstr "Rows per mouse wheel notch"
-
-msgid "prefs.rows_suffix"
-msgstr " rows"
 
 msgid "prefs.rsync"
 msgstr "rsync"

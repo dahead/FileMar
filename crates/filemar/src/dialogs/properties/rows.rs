@@ -2,7 +2,8 @@
 //! summary and the item pages share (drive space, times, sizes, tags).
 
 use crate::app_state::settings_store::SettingsStore;
-use crate::widgets::{controls, selectable};
+use crate::widgets::controls;
+use crate::widgets::selectable::{self, Selectable};
 use filemar_core::tags::ItemTags;
 use filemar_fs::listing::ItemMeta;
 use filemar_fs::tags::TagId;
@@ -11,6 +12,32 @@ use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::format;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{Div, IntoElement, ParentElement as _, Styled as _, div, px};
+
+/// The values of the properties dialog that can be selected and copied: each label of its [`Selectable`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum PropertyField {
+    Location,
+    Type,
+    Path,
+    LinkTarget,
+    Size,
+    SizeOnDisk,
+    Contains,
+    Unreadable,
+    Capacity,
+    Used,
+    Free,
+    Created,
+    Modified,
+    Accessed,
+    Changed,
+    Owner,
+    Group,
+    /// The `n`th field of the version resource.
+    Version(usize),
+    Signature,
+    Hash,
+}
 
 /// One row of a properties grid: secondary label in a fixed column, the value beside it.
 pub(super) fn row(label: &str, value: impl IntoElement, p: &Palette) -> Div {
@@ -27,7 +54,7 @@ pub(super) fn row(label: &str, value: impl IntoElement, p: &Palette) -> Div {
 pub(super) fn space_rows(
     grid: Div,
     space: Option<filemar_platform::DiskSpace>,
-    selection: &gpui::Entity<selectable::Selectable>,
+    selection: &gpui::Entity<Selectable<PropertyField>>,
     p: &Palette,
     cx: &gpui::App,
 ) -> Div {
@@ -38,9 +65,9 @@ pub(super) fn space_rows(
     let mut text = String::new();
     let mut grid = grid;
     for (id, label, bytes) in [
-        ("capacity", tr_mark!("props.capacity"), space.total),
-        ("used", tr_mark!("props.used_space"), used),
-        ("free", tr_mark!("props.free_space"), space.free),
+        (PropertyField::Capacity, tr_mark!("props.capacity"), space.total),
+        (PropertyField::Used, tr_mark!("props.used_space"), used),
+        (PropertyField::Free, tr_mark!("props.free_space"), space.free),
     ] {
         size_text(bytes, &mut text);
         grid = grid.child(row(t(label), selectable::label(selection, id, text.clone(), p, cx), p));
@@ -56,16 +83,16 @@ pub(super) fn space_rows(
 pub(super) fn dates(
     mut grid: Div,
     meta: &ItemMeta,
-    selection: &gpui::Entity<selectable::Selectable>,
+    selection: &gpui::Entity<Selectable<PropertyField>>,
     p: &Palette,
     cx: &gpui::App,
 ) -> Div {
     let mut text = String::new();
     for (id, label, time) in [
-        ("created", tr_mark!("props.created"), meta.created),
-        ("modified", tr_mark!("props.modified"), meta.modified),
-        ("accessed", tr_mark!("props.accessed"), meta.accessed),
-        ("changed", tr_mark!("props.changed"), meta.changed),
+        (PropertyField::Created, tr_mark!("props.created"), meta.created),
+        (PropertyField::Modified, tr_mark!("props.modified"), meta.modified),
+        (PropertyField::Accessed, tr_mark!("props.accessed"), meta.accessed),
+        (PropertyField::Changed, tr_mark!("props.changed"), meta.changed),
     ] {
         format::date(time, &mut text);
         if !text.is_empty() {

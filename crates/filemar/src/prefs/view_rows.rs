@@ -44,7 +44,7 @@ impl SettingsRows for ViewRows<'_, '_, '_, '_> {
     }
 
     fn choice(&mut self, label: &str, help: &str, options: Vec<ChoiceOption>) {
-        self.next_id();
+        let id = self.next_id();
         let offers = options
             .into_iter()
             .map(|o| {
@@ -56,7 +56,7 @@ impl SettingsRows for ViewRows<'_, '_, '_, '_> {
                 }
             })
             .collect();
-        self.rows.choose_from(label, help, offers, self.cx);
+        self.rows.choose_from(id, label, help, offers, self.cx);
     }
 }
 

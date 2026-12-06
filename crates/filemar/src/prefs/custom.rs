@@ -10,11 +10,11 @@ use super::rows::Rows;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{help_text, label_column, radio_group, small_button};
 use crate::widgets::{TextInput, Tooltip, checkbox, primary_button, text_field};
-use filemar_core::custom_commands::{CommandTarget, CustomCommand, CustomCommandId, Placeholder};
+use filemar_core::custom_commands::{CustomCommand, CustomCommandId, Placeholder};
 use filemar_core::records::RecordList;
 use filemar_core::settings::Settings;
 use filemar_core::step::Step;
-use filemar_i18n::{Choice, t, tr_mark};
+use filemar_i18n::{t, tr_mark};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     Context, Div, Entity, FontWeight, InteractiveElement as _, ParentElement as _, StatefulInteractiveElement as _,
@@ -263,7 +263,6 @@ fn details(
                 .child(text_field(input, p, window, cx).flex_1()),
         );
     }
-    let targets: Vec<(CommandTarget, &str)> = CommandTarget::ALL.iter().map(|&v| (v, t(v.label()))).collect();
     let id = c.id;
     let set = move |f: fn(&mut CustomCommand, bool), on: bool| {
         move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut gpui::App| change(id, |c| f(c, on), cx)
@@ -274,7 +273,7 @@ fn details(
                 .flex()
                 .items_center()
                 .child(label_column(t("prefs.applies_to"), m::SETTINGS_LABEL_WIDTH))
-                .child(radio_group("target", c.target, &targets, p, move |v, _, cx| change(id, |c| c.target = v, cx))),
+                .child(radio_group("target", c.target, p, move |v, _, cx| change(id, |c| c.target = v, cx))),
         )
         .child(
             checkbox("ctx", c.in_context_menu, t("prefs.show_context_menu"), p)

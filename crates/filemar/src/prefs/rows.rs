@@ -7,7 +7,7 @@
 use super::dialog::SettingsDialog;
 use super::page::SettingsSection;
 use super::search_text::SearchText;
-use super::setting_id::SettingId;
+use super::setting_id::{SettingId, SettingsMenu};
 use crate::app_state::settings_store::SettingsStore;
 
 use crate::widgets::controls::{group_box, help_text, switch};
@@ -53,12 +53,12 @@ pub(crate) struct Rows<'a> {
     /// Free elements of the card's row being built by [`Rows::add`] (lists, buttons, notes).
     block: Vec<AnyElement>,
     /// The open drop-down of the settings window.
-    menus: OpenMenu,
+    menus: OpenMenu<SettingsMenu>,
     anchor: Anchor,
 }
 
 impl<'a> Rows<'a> {
-    pub(crate) fn new(filter: Option<&'a SearchText>, p: &'static Palette, menus: OpenMenu) -> Self {
+    pub(crate) fn new(filter: Option<&'a SearchText>, p: &'static Palette, menus: OpenMenu<SettingsMenu>) -> Self {
         Rows {
             filter,
             p,
@@ -86,7 +86,7 @@ impl<'a> Rows<'a> {
     }
 
     /// The open drop-down of the settings window.
-    pub(crate) fn menus(&self) -> &OpenMenu {
+    pub(crate) fn menus(&self) -> &OpenMenu<SettingsMenu> {
         &self.menus
     }
 
@@ -317,9 +317,10 @@ impl<'a> Rows<'a> {
         self.setting(label, help, control);
     }
 
-    /// A drop-down of every value of `T` showing `value`; `set` stores the chosen value.
+    /// A drop-down for setting `id` of every value of `T` showing `value`; `set` stores the chosen value.
     pub(crate) fn choice<T: Choice>(
         &mut self,
+        id: impl Into<SettingId>,
         label: &str,
         help: &str,
         value: T,
@@ -327,13 +328,18 @@ impl<'a> Rows<'a> {
         cx: &mut Context<SettingsDialog>,
     ) {
         let options: Vec<(T, &str)> = T::ALL.iter().map(|&v| (v, t(v.label()))).collect();
-        self.choice_among(label, help, &value, &options, set, cx);
+        self.choice_among(id, label, help, &value, &options, set, cx);
     }
 
-    /// A drop-down of `options` (value and label, a list known only while the program runs) showing `value`; `set`
-    /// stores the chosen value.
+    /// A drop-down for setting `id` of `options` (value and label, a list known only while the program runs) showing
+    /// `value`; `set` stores the chosen value.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a setting row gets its id, texts, value, options and setter; a struct per call would add nothing"
+    )]
     pub(crate) fn choice_among<T: Clone + PartialEq + 'static>(
         &mut self,
+        id: impl Into<SettingId>,
         label: &str,
         help: &str,
         value: &T,
@@ -354,12 +360,13 @@ impl<'a> Rows<'a> {
                 }
             })
             .collect();
-        self.choose_from(label, help, offers, cx);
+        self.choose_from(id.into(), label, help, offers, cx);
     }
 
-    /// A drop-down of `offers`, showing the chosen one's label.
+    /// A drop-down for setting `id` of `offers`, showing the chosen one's label.
     pub(crate) fn choose_from(
         &mut self,
+        id: SettingId,
         label: &str,
         help: &str,
         offers: Vec<Offer>,
@@ -374,7 +381,7 @@ impl<'a> Rows<'a> {
         let offers = Rc::new(offers);
         let control = dropdown(
             &self.menus,
-            label.to_owned(),
+            SettingsMenu::Setting(id),
             current,
             m::SETTINGS_CHOICE_WIDTH,
             self.p,

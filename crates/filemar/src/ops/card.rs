@@ -28,12 +28,16 @@ use std::rc::Rc;
 /// Undoes an operation (the window's Undo).
 pub(crate) type Undo = Rc<dyn Fn(&mut Window, &mut App)>;
 
+/// The selectable label of a job's failed items: one per job in the operation cards and in the jobs view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ErrorsOf(pub(crate) JobId);
+
 /// What every card of a window needs.
 pub(crate) struct CardCtx<'a> {
     pub(crate) p: &'a Palette,
     pub(crate) reduced: bool,
     /// Error texts can be selected through it.
-    pub(crate) selection: &'a Entity<Selectable>,
+    pub(crate) selection: &'a Entity<Selectable<ErrorsOf>>,
     /// The operation whose undo step is the newest of the window, and how to undo it.
     pub(crate) undo: Option<(JobId, Undo)>,
 }
@@ -299,7 +303,12 @@ pub(crate) fn summary_line(ops: &TaskList) -> String {
 }
 
 /// The failed items, "name · reason" per line (selectable; Copy takes them all with full paths).
-pub(crate) fn error_list(task: &Task, p: &Palette, selection: &Entity<Selectable>, cx: &App) -> impl IntoElement {
+pub(crate) fn error_list(
+    task: &Task,
+    p: &Palette,
+    selection: &Entity<Selectable<ErrorsOf>>,
+    cx: &App,
+) -> impl IntoElement {
     let id = task.id();
     let shown = task.ended().map(|e| error_lines::shown(&e.outcome.errors)).unwrap_or_default();
     div()
@@ -311,7 +320,7 @@ pub(crate) fn error_list(task: &Task, p: &Palette, selection: &Entity<Selectable
         .rounded(px(6.0))
         .bg(p.content)
         .text_size(px(m::FONT_SMALL))
-        .child(selectable::label(selection, format!("op-errors-{id}"), shown, p, cx))
+        .child(selectable::label(selection, ErrorsOf(id), shown, p, cx))
         .when(task.error_count() > MAX_ERROR_LINES, |d| {
             let more = tf!("ops.more_copy_shows_all", task.error_count() - MAX_ERROR_LINES);
             d.child(div().text_color(p.text_secondary).child(more))

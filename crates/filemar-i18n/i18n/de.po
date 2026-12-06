@@ -3912,6 +3912,11 @@ msgstr "Dieses Muster ist ungültig; Datumsangaben behalten das letzte gültige 
 msgid "prefs.pdf_office_documents_mail"
 msgstr "PDF, Office-Dokumente und E-Mails wie im Explorer. Jede Vorschau startet ein Programm, das kostet Zeit und Speicher; die Schnellvorschau verwendet sie immer."
 
+msgid "prefs.pixels"
+msgid_plural "prefs.pixels"
+msgstr[0] "{} px"
+msgstr[1] "{} px"
+
 msgid "prefs.place"
 msgstr "Position"
 
@@ -3981,14 +3986,13 @@ msgstr "Geöffnete Fenster und Tabs wiederherstellen"
 msgid "prefs.right_click_section_header"
 msgstr "Dieselben Optionen gibt es per Rechtsklick auf eine Abschnittsüberschrift im Navigationsbereich."
 
-msgid "prefs.row_suffix"
-msgstr " Zeile"
+msgid "prefs.rows"
+msgid_plural "prefs.rows"
+msgstr[0] "{} Zeile"
+msgstr[1] "{} Zeilen"
 
 msgid "prefs.rows_per_mouse_wheel"
 msgstr "Zeilen pro Mausrad-Raste"
-
-msgid "prefs.rows_suffix"
-msgstr " Zeilen"
 
 msgid "prefs.rsync"
 msgstr "rsync"
