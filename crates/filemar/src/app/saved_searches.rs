@@ -20,7 +20,7 @@ use crate::list::FileList;
 use crate::prefs::SavedSearchHost;
 use crate::sidebar::Row;
 use crate::widgets::menu::MenuEntry;
-use filemar_core::undo::UndoEntry;
+use filemar_core::undo::{SavedSearchChange, UndoEntry};
 use filemar_fs::listing::ExtList;
 use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::search::{self, SavedSearch, SavedSearchId};
@@ -104,7 +104,12 @@ pub(super) fn store_search(search: SavedSearch, mode: DialogMode, wcx: &mut WinC
         before = search::saved_by_id(list, search.id).cloned().map(Box::new);
         index = search::upsert_saved(list, search.clone());
     });
-    let entry = UndoEntry::SavedSearch { before, after: Some(Box::new(search)), index };
+    let after = Box::new(search);
+    let change = match before {
+        Some(before) => SavedSearchChange::Edited { before, after },
+        None => SavedSearchChange::Added(after),
+    };
+    let entry = UndoEntry::SavedSearch { change, index };
     wcx.later(file_ops::at, move |t, wcx| t.record_undo(entry, wcx));
     wcx.cx.refresh_windows();
     if mode == DialogMode::New {
@@ -124,7 +129,7 @@ pub(super) fn delete_search(id: SavedSearchId, wcx: &mut WinCx<'_, '_>) {
     let Some((index, search)) = removed else { return };
     let search_name = search.name.clone();
     wcx.later(file_ops::at, move |t, wcx| {
-        t.record_undo(UndoEntry::SavedSearch { before: Some(Box::new(search)), after: None, index }, wcx)
+        t.record_undo(UndoEntry::SavedSearch { change: SavedSearchChange::Deleted(Box::new(search)), index }, wcx)
     });
     wcx.cx.refresh_windows();
     let undo = crate::commands::keymap::shortcut_label(Cmd::Undo, wcx.cx)
@@ -146,8 +151,10 @@ fn shown_id(read: WinRead<'_>) -> Option<SavedSearchId> {
     }
 }
 
-/// Undo or redo of a saved search step: `after` leaves the list, `before` comes back where it stood.
-pub(super) fn put_back(before: Option<&SavedSearch>, after: Option<&SavedSearch>, index: usize, cx: &mut App) {
+/// Undo or redo of a saved search step: the search after the change leaves the list, the one before comes back
+/// where it stood.
+pub(super) fn put_back(change: &SavedSearchChange, index: usize, cx: &mut App) {
+    let (before, after) = (change.before(), change.after());
     SettingsStore::change(cx, |s| {
         let list = &mut s.search.saved_searches;
         let at = after.and_then(|a| list.iter().position(|x| x.id == a.id));

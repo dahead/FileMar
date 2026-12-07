@@ -53,6 +53,22 @@ pub enum JobKind {
 }
 
 impl JobKind {
+    /// A short name for the job's thread (not shown in the UI).
+    pub fn name(self) -> &'static str {
+        match self {
+            JobKind::Op(OpKind::Copy) => "copy",
+            JobKind::Op(OpKind::Move) => "move",
+            JobKind::Op(OpKind::Delete) => "delete",
+            JobKind::Op(OpKind::Trash) => "trash",
+            JobKind::Pack => "pack",
+            JobKind::Unpack => "unpack",
+            JobKind::Compare => "compare",
+            JobKind::Sync => "sync",
+            JobKind::EmptyTrash => "empty trash",
+            JobKind::Other => "job",
+        }
+    }
+
     /// Whether a job of this kind on `drives` waits for other jobs on its drives (see the module rules).
     pub fn queues(self, drives: &[DriveKey]) -> bool {
         match self {

@@ -25,9 +25,50 @@ pub enum UndoEntry {
     Linked { pairs: Vec<LinkPair> },
     /// Duplicates restored after their replacement with hard links; undo (that is, redo) links them again.
     Unlinked { pairs: Vec<LinkPair> },
-    /// A saved search added (`before` none), edited or deleted (`after` none) at `index` of the list; undo puts
-    /// `before` back. No file changes: the window applies it to the settings.
-    SavedSearch { before: Option<Box<SavedSearch>>, after: Option<Box<SavedSearch>>, index: usize },
+    /// A saved search changed at `index` of the list. No file changes: the window applies it to the settings.
+    SavedSearch { change: SavedSearchChange, index: usize },
+}
+
+/// How a saved search changed; undo puts the search as it was before back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SavedSearchChange {
+    Added(Box<SavedSearch>),
+    Edited { before: Box<SavedSearch>, after: Box<SavedSearch> },
+    Deleted(Box<SavedSearch>),
+}
+
+impl SavedSearchChange {
+    /// The search before the change (`None`: it was added).
+    pub fn before(&self) -> Option<&SavedSearch> {
+        match self {
+            SavedSearchChange::Added(_) => None,
+            SavedSearchChange::Edited { before, .. } | SavedSearchChange::Deleted(before) => Some(before),
+        }
+    }
+
+    /// The search after the change (`None`: it was deleted).
+    pub fn after(&self) -> Option<&SavedSearch> {
+        match self {
+            SavedSearchChange::Deleted(_) => None,
+            SavedSearchChange::Edited { after, .. } | SavedSearchChange::Added(after) => Some(after),
+        }
+    }
+
+    /// The change that undoes this one.
+    pub fn reversed(&self) -> SavedSearchChange {
+        match self {
+            SavedSearchChange::Added(s) => SavedSearchChange::Deleted(s.clone()),
+            SavedSearchChange::Edited { before, after } => {
+                SavedSearchChange::Edited { before: after.clone(), after: before.clone() }
+            }
+            SavedSearchChange::Deleted(s) => SavedSearchChange::Added(s.clone()),
+        }
+    }
+
+    /// Whether the search is the same before and after.
+    fn is_empty(&self) -> bool {
+        matches!(self, SavedSearchChange::Edited { before, after } if before == after)
+    }
 }
 
 impl UndoEntry {
@@ -57,7 +98,7 @@ impl UndoEntry {
             UndoEntry::Batch(entries) => entries.iter().all(UndoEntry::is_empty),
             UndoEntry::Tags { previous } => previous.is_empty(),
             UndoEntry::Linked { pairs } | UndoEntry::Unlinked { pairs } => pairs.is_empty(),
-            UndoEntry::SavedSearch { before, after, .. } => before == after,
+            UndoEntry::SavedSearch { change, .. } => change.is_empty(),
         }
     }
 

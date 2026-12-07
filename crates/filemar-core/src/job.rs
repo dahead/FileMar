@@ -5,7 +5,7 @@
 
 use crate::undo::UndoEntry;
 use filemar_fs::control::Control;
-use filemar_fs::transfer::{self, OpCause, OpContext, OpError, OpOutcome, OpRequest, Phase, Progress};
+use filemar_fs::transfer::{self, JobKind, OpCause, OpContext, OpError, OpOutcome, OpRequest, Phase, Progress};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
@@ -31,8 +31,7 @@ impl JobResult {
 /// when a server is involved (nothing on a server can be restored).
 pub fn start(request: OpRequest, ctx: OpContext) -> std::io::Result<Job> {
     let server = request.involves_server();
-    let name = if server { "Remote".to_owned() } else { format!("{:?}", request.kind()) };
-    Job::spawn(&name, move |control, progress| {
+    Job::spawn(JobKind::Op(request.kind()), move |control, progress| {
         let outcome = transfer::run(&request, &ctx, control, progress);
         let undo = if server { None } else { UndoEntry::from_outcome(request.kind(), &outcome) };
         JobResult { outcome, undo }
@@ -47,44 +46,46 @@ pub struct Job {
     thread: Option<JoinHandle<()>>,
 }
 
-/// The end of a job: its result once the work returned (`None` after a crash), and who hears of it.
-#[derive(Default)]
-struct End {
-    finished: bool,
-    result: Option<JobResult>,
-    notify: Option<Box<dyn FnOnce() + Send>>,
+/// Where a job is: running (with whoever hears of its end), done with its result, or crashed (its worker
+/// panicked).
+enum End {
+    Running { notify: Option<Box<dyn FnOnce() + Send>> },
+    Done(JobResult),
+    Crashed,
 }
 
-/// Ends the job when the worker leaves its closure, also by a panic (then without a result).
+impl End {
+    fn is_over(&self) -> bool {
+        !matches!(self, End::Running { .. })
+    }
+}
+
+/// Ends the job when the worker leaves its closure, also by a panic (then as crashed).
 struct EndGuard(Arc<Mutex<End>>, Option<JobResult>);
 
 impl Drop for EndGuard {
     fn drop(&mut self) {
-        let notify = {
-            let mut end = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            end.finished = true;
-            end.result = self.1.take();
-            end.notify.take()
-        };
-        if let Some(notify) = notify {
+        let over = self.1.take().map_or(End::Crashed, End::Done);
+        let before = std::mem::replace(&mut *self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner), over);
+        if let End::Running { notify: Some(notify) } = before {
             notify();
         }
     }
 }
 
 impl Job {
-    /// Runs `work` on a new thread named `name`. The phase starts as [`Phase::Scanning`]; when `work` returns, the
+    /// Runs `work` on a new thread named after `kind`. The phase starts as [`Phase::Scanning`]; when `work` returns, the
     /// outcome's `cancelled` flag and the final phase are set from the control.
     pub fn spawn(
-        name: &str,
+        kind: JobKind,
         work: impl FnOnce(&Control, &Progress) -> JobResult + Send + 'static,
     ) -> std::io::Result<Job> {
         let control = Control::new();
         let progress = Arc::new(Progress::default());
-        let end = Arc::new(Mutex::new(End::default()));
+        let end = Arc::new(Mutex::new(End::Running { notify: None }));
         let thread = {
             let (control, progress, end) = (control.clone(), progress.clone(), end.clone());
-            std::thread::Builder::new().name(format!("filemar {name}")).spawn(move || {
+            std::thread::Builder::new().name(format!("filemar {}", kind.name())).spawn(move || {
                 let mut guard = EndGuard(end, None);
                 progress.set_phase(Phase::Scanning);
                 let mut result = work(&control, &progress);
@@ -100,11 +101,12 @@ impl Job {
     /// [`Job::is_finished`] is true by then, so whoever `notify` wakes finds the result. Replaces an earlier one.
     pub fn on_end(&self, notify: impl FnOnce() + Send + 'static) {
         let mut end = self.lock();
-        if end.finished {
-            drop(end);
-            notify();
-        } else {
-            end.notify = Some(Box::new(notify));
+        match &mut *end {
+            End::Running { notify: slot } => *slot = Some(Box::new(notify)),
+            End::Done(_) | End::Crashed => {
+                drop(end);
+                notify();
+            }
         }
     }
 
@@ -119,7 +121,7 @@ impl Job {
     }
 
     pub fn is_finished(&self) -> bool {
-        self.lock().finished
+        self.lock().is_over()
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, End> {
@@ -133,9 +135,12 @@ impl Job {
         {
             let _ = thread.join();
         }
-        self.lock().result.take().unwrap_or_else(|| JobResult {
-            outcome: OpOutcome { errors: vec![OpError::whole(OpCause::Crashed)], ..Default::default() },
-            undo: None,
-        })
+        match std::mem::replace(&mut *self.lock(), End::Crashed) {
+            End::Done(result) => result,
+            End::Running { .. } | End::Crashed => JobResult {
+                outcome: OpOutcome { errors: vec![OpError::whole(OpCause::Crashed)], ..Default::default() },
+                undo: None,
+            },
+        }
     }
 }

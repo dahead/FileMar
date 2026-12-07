@@ -13,7 +13,6 @@ use filemar_fs::transfer::Progress;
 use filemar_fs::transfer::{self, NewLink, OpContext, OpKind, OpRequest, Removal, TransferMode, links_job};
 use filemar_i18n::t;
 use filemar_i18n::tf;
-use filemar_i18n::tr_mark;
 use filemar_platform::TrashName;
 use std::path::{Path, PathBuf};
 
@@ -183,37 +182,34 @@ impl JobSpec {
     /// Starts the job on its own thread. `ctx` answers the conflicts of copies and moves.
     pub(crate) fn start(self, ctx: OpContext) -> std::io::Result<Job> {
         let platform = filemar_platform::current();
+        let kind = self.kind();
         match self {
             JobSpec::Op(request) => job::start(request, ctx),
             JobSpec::Compress { sources, target, format, level } => {
                 let files = ctx.files;
-                Job::spawn("Compress", move |c, p| {
+                Job::spawn(kind, move |c, p| {
                     JobResult::created(archive::compress_job(&sources, &target, format, level, c, p, files.as_ref()))
                 })
             }
             JobSpec::Extract { archives, target } => {
                 let files = ctx.files;
-                Job::spawn(tr_mark!("ops.extract"), move |c, p| {
+                Job::spawn(kind, move |c, p| {
                     let target = target.as_ref().map(LocalPath::as_path);
                     JobResult::created(archive::extract_job(&archives, target, c, p, files.as_ref()))
                 })
             }
-            JobSpec::Links { links, target } => Job::spawn("Links", move |_, p| {
+            JobSpec::Links { links, target } => Job::spawn(kind, move |_, p| {
                 let symlink = |source: &Path, link: &Path| {
                     crate::archive::require_local(link).and_then(|link| platform.items().create_symlink(source, &link))
                 };
                 JobResult::created(links_job(&links, &target, &symlink, p))
             }),
-            JobSpec::Restore { ids } => {
-                Job::spawn(tr_mark!("common.restore"), move |c, p| super::trash_jobs::restore(&ids, c, p))
-            }
-            JobSpec::Purge { ids, .. } => {
-                Job::spawn(tr_mark!("common.empty_trash"), move |c, p| super::trash_jobs::purge(ids.as_deref(), c, p))
-            }
-            JobSpec::Rsync { run, .. } => Job::spawn("rsync", move |c, p| (run.0)(c, p)),
+            JobSpec::Restore { ids } => Job::spawn(kind, move |c, p| super::trash_jobs::restore(&ids, c, p)),
+            JobSpec::Purge { ids, .. } => Job::spawn(kind, move |c, p| super::trash_jobs::purge(ids.as_deref(), c, p)),
+            JobSpec::Rsync { run, .. } => Job::spawn(kind, move |c, p| (run.0)(c, p)),
             JobSpec::HardLinks { pairs } => {
                 let (files, trash) = (ctx.files, ctx.trash);
-                Job::spawn(tr_mark!("cmd.replace_with_hard_links"), move |c, p| {
+                Job::spawn(kind, move |c, p| {
                     let (done, errors) = filemar_fs::compare::link(&pairs, files.as_ref(), trash.as_ref(), c, p);
                     let outcome = transfer::OpOutcome { errors, cancelled: c.is_cancelled(), ..Default::default() };
                     // Undo restores the duplicates from the trash.
@@ -226,7 +222,7 @@ impl JobSpec {
                 let reader = platform.dir_reader();
                 // Only folders on this computer are walked.
                 let folders: Vec<LocalPath> = folders.iter().filter_map(|f| local_path(f)).collect();
-                Job::spawn(tr_mark!("cmd.compare_files"), move |c, p| {
+                Job::spawn(kind, move |c, p| {
                     let search =
                         filemar_fs::compare::CompareSearch { files: &files, folders: &folders, include_hidden: hidden };
                     let compared =

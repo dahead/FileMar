@@ -131,8 +131,8 @@ impl Transfers {
             });
             wcx.later(workspace::at, move |w, wcx| w.lists_follow(&back, wcx));
         }
-        if let UndoEntry::SavedSearch { before, after, index } = &entry {
-            super::saved_searches::put_back(before.as_deref(), after.as_deref(), *index, wcx.cx);
+        if let UndoEntry::SavedSearch { change, index } = &entry {
+            super::saved_searches::put_back(change, *index, wcx.cx);
         }
         if let UndoEntry::Tags { previous } = &entry {
             let index = &TagIndexService::get(wcx.cx);

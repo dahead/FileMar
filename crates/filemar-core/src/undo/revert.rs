@@ -9,7 +9,7 @@ use filemar_fs::path::LocalPath;
 use filemar_fs::path::PathCase;
 use filemar_fs::rename::Rename;
 use filemar_fs::transfer::{self, FixedDecision, Move, OpCause, OpContext, OpError, Progress, Resolution, Trash};
-use filemar_fs::vfs::Files;
+use filemar_fs::vfs::{Files, LocalFs, Vfs};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -27,6 +27,8 @@ struct Env<'a> {
     case: PathCase,
     trash: &'a Arc<dyn Trash>,
     files: &'a Arc<dyn Files>,
+    /// The file system questions and moves of the undo, through the same port as the operations.
+    local: LocalFs,
     tags: &'a dyn TagStore,
     colors: Option<&'a mut FolderColors>,
     errors: Vec<OpError>,
@@ -41,7 +43,8 @@ pub fn undo(
     tags: &dyn TagStore,
     colors: Option<&mut FolderColors>,
 ) -> Reverted {
-    let mut env = Env { case, trash, files, tags, colors, errors: Vec::new() };
+    let local = LocalFs::new(files.clone(), case);
+    let mut env = Env { case, trash, files, local, tags, colors, errors: Vec::new() };
     let redo = env.revert(entry).filter(|e| !e.is_empty());
     Reverted { errors: env.errors, redo }
 }
@@ -52,15 +55,14 @@ impl Env<'_> {
             UndoEntry::Rename { folder, renames } => Some(self.rename(folder, renames)),
             UndoEntry::Move { moves } => Some(self.moves(moves)),
             UndoEntry::Created { paths } => {
-                let existing: Vec<LocalPath> = paths.iter().filter(|p| p.symlink_metadata().is_ok()).cloned().collect();
+                let existing: Vec<LocalPath> = paths.iter().filter(|p| self.exists(p)).cloned().collect();
                 let failed = self.trash.trash(&system_paths(&existing));
                 let trashed = without(existing, &failed);
                 self.errors.extend(failed);
                 Some(UndoEntry::Trashed { paths: trashed })
             }
             UndoEntry::Trashed { paths } => {
-                let (taken, free): (Vec<&LocalPath>, Vec<&LocalPath>) =
-                    paths.iter().partition(|p| p.symlink_metadata().is_ok());
+                let (taken, free): (Vec<&LocalPath>, Vec<&LocalPath>) = paths.iter().partition(|p| self.exists(p));
                 self.errors.extend(taken.into_iter().map(|p| OpError::new(p.to_path_buf(), OpCause::AlreadyExists)));
                 let free: Vec<LocalPath> = free.into_iter().cloned().collect();
                 let failed = self.trash.restore(&system_paths(&free));
@@ -98,8 +100,8 @@ impl Env<'_> {
                 self.errors.extend(errors);
                 Some(UndoEntry::Linked { pairs: done })
             }
-            UndoEntry::SavedSearch { before, after, index } => {
-                Some(UndoEntry::SavedSearch { before: after.clone(), after: before.clone(), index: *index })
+            UndoEntry::SavedSearch { change, index } => {
+                Some(UndoEntry::SavedSearch { change: change.reversed(), index: *index })
             }
         }
     }
@@ -119,7 +121,7 @@ impl Env<'_> {
     fn moves(&mut self, moves: &[Move<LocalPath>]) -> UndoEntry {
         let mut back = Vec::new();
         for Move { from, to } in moves.iter().rev() {
-            match move_back(to, from, self.case, self.trash, self.files) {
+            match self.move_back(to, from) {
                 Ok(()) => {
                     if let Some(c) = self.colors.as_deref_mut() {
                         c.move_path(to, from);
@@ -130,6 +132,56 @@ impl Env<'_> {
             }
         }
         UndoEntry::Move { moves: back }
+    }
+
+    /// Moves `current` back to `original` (rename, or copy + delete across volumes). Never overwrites.
+    fn move_back(&self, current: &LocalPath, original: &LocalPath) -> Result<(), OpCause> {
+        if self.exists(original) {
+            return Err(OpCause::OriginalNameTaken);
+        }
+        if !self.exists(current) {
+            return Err(OpCause::NotFound);
+        }
+        let parent = original.folder().ok_or(OpCause::NoParentFolder)?;
+        self.make_folders(&parent)?;
+        match self.local.rename(current, original) {
+            Err(e) if e.kind() == io::ErrorKind::CrossesDevices => {}
+            other => return other.map_err(OpCause::from),
+        }
+        // Straight to the original name (its current one may be a "keep both" name such as `x (2).txt`, and an
+        // unrelated item of that name may meanwhile sit in the original folder).
+        let conflicts = Arc::new(FixedDecision(Resolution::Skip));
+        let (trash, files) = (self.trash.clone(), self.files.clone());
+        let ctx = OpContext { case: self.case, trash, files, conflicts, hub: None };
+        let one = [Move { from: current.clone(), to: original.clone() }];
+        let outcome = transfer::move_as(&one, &ctx, &Control::new(), &Progress::default());
+        if let Some(e) = outcome.errors.into_iter().next() {
+            return Err(e.cause);
+        }
+        // Skipped: the original name was taken meanwhile.
+        if !outcome.moved.iter().any(|m| m.from == current.as_path()) {
+            return Err(OpCause::OriginalNameTaken);
+        }
+        Ok(())
+    }
+
+    /// Whether there is an item at `path` (a link counts, wherever it leads).
+    fn exists(&self, path: &LocalPath) -> bool {
+        matches!(self.local.stat(path), Ok(Some(_)))
+    }
+
+    /// Creates `folder` and the folders above it that are missing.
+    fn make_folders(&self, folder: &LocalPath) -> io::Result<()> {
+        if self.exists(folder) {
+            return Ok(());
+        }
+        if let Some(parent) = folder.folder() {
+            self.make_folders(&parent)?;
+        }
+        match self.local.make_dir(folder) {
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+            other => other,
+        }
     }
 }
 
@@ -145,40 +197,4 @@ fn without(paths: Vec<LocalPath>, failed: &[OpError]) -> Vec<LocalPath> {
 /// The paths as the trash takes them.
 fn system_paths(paths: &[LocalPath]) -> Vec<PathBuf> {
     paths.iter().map(|p| p.to_path_buf()).collect()
-}
-
-/// Moves `current` back to `original` (rename, or copy + delete across volumes). Never overwrites.
-fn move_back(
-    current: &LocalPath,
-    original: &LocalPath,
-    case: PathCase,
-    trash: &Arc<dyn Trash>,
-    files: &Arc<dyn Files>,
-) -> Result<(), OpCause> {
-    if original.symlink_metadata().is_ok() {
-        return Err(OpCause::OriginalNameTaken);
-    }
-    if current.symlink_metadata().is_err() {
-        return Err(OpCause::NotFound);
-    }
-    let parent = original.parent().ok_or(OpCause::NoParentFolder)?;
-    std::fs::create_dir_all(parent)?;
-    match std::fs::rename(current, original) {
-        Err(e) if e.kind() == io::ErrorKind::CrossesDevices => {}
-        other => return other.map_err(OpCause::from),
-    }
-    // Straight to the original name (its current one may be a "keep both" name such as `x (2).txt`, and an
-    // unrelated item of that name may meanwhile sit in the original folder).
-    let conflicts = Arc::new(FixedDecision(Resolution::Skip));
-    let ctx = OpContext { case, trash: trash.clone(), files: files.clone(), conflicts, hub: None };
-    let one = [Move { from: current.clone(), to: original.clone() }];
-    let outcome = transfer::move_as(&one, &ctx, &Control::new(), &Progress::default());
-    if let Some(e) = outcome.errors.into_iter().next() {
-        return Err(e.cause);
-    }
-    // Skipped: the original name was taken meanwhile.
-    if !outcome.moved.iter().any(|m| m.from == current.as_path()) {
-        return Err(OpCause::OriginalNameTaken);
-    }
-    Ok(())
 }
