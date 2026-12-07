@@ -116,7 +116,7 @@ fn main() {
     let font = ui_font_family(&config_dir);
     filemar_ui_base::trace::mark("session and fonts loaded");
     // Started at sign-in while filemar runs in the background: the windows wait in the tray.
-    let autostart = command_line.has_switch(filemar_platform::AUTOSTART_SWITCH);
+    let autostart = command_line.args.has(&filemar_core::launch::Switch::Autostart);
     let visible = !(autostart && settings.windows.run_in_background);
     let windows = launch::start_windows(&settings, &session, command_line.folder(), command_line.restart());
     if visible {

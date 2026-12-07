@@ -4,17 +4,10 @@ use filemar_core::machine::FontFace;
 use std::io;
 use std::path::Path;
 
-/// Command line switch added to the autostart entry, so the app knows it was started at login.
-pub const AUTOSTART_SWITCH: &str = "--autostart";
-
-/// Command line switch of a restart (e.g. with administrator rights): wait for the running instance to quit and take
-/// its place instead of handing the arguments to it.
-pub const RESTART_SWITCH: &str = "--wait-instance";
-
 /// filemar's place in the system ([`crate::Platform::system`]).
 pub trait System: Send + Sync {
     /// Asks the system to start filemar again with its windows after a system restart ("Restart apps after
-    /// signing in", Windows; the new process gets [`crate::RESTART_SWITCH`]). Nothing where the system has no such
+    /// signing in", Windows; the new process gets `Switch::Restart`). Nothing where the system has no such
     /// thing.
     fn register_restart(&self) {}
     /// The command line after the program name, unsplit, where the system keeps it (Windows: Explorer's arguments
@@ -25,7 +18,7 @@ pub trait System: Send + Sync {
     fn hand_off_command_line(&self, raw: &str) -> io::Result<()>;
     /// Is filemar started at login?
     fn autostart_enabled(&self) -> bool;
-    /// Starts `exe` (with [`crate::AUTOSTART_SWITCH`]) at login, or removes the entry when `exe` is `None`.
+    /// Starts `exe` (with `Switch::Autostart`) at login, or removes the entry when `exe` is `None`.
     fn set_autostart(&self, exe: Option<&Path>) -> io::Result<()>;
     /// Folders open with `exe` by default (Windows: folders, drives and This PC; Linux: the `inode/directory` default).
     /// Reads the registry or `mimeapps.list`: call it from a worker.

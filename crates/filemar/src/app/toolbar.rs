@@ -390,8 +390,11 @@ fn custom_buttons(read: WinRead<'_>, cx: &gpui::App) -> Vec<(CustomCommandId, St
     let commands = &SettingsStore::read(cx).tools.custom_commands;
     commands
         .iter()
-        .filter(|c| c.on_toolbar && !c.program.trim().is_empty())
-        .map(|c| (c.id, c.name.clone(), c.program.trim().to_owned(), super::item_actions::custom_applies(read, c, cx)))
+        .filter(|c| c.on_toolbar)
+        .filter_map(|c| {
+            let program = c.call.program.as_ref()?.to_string();
+            Some((c.id, c.name.clone(), program, super::item_actions::custom_applies(read, c, cx)))
+        })
         .collect()
 }
 

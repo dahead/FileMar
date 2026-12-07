@@ -103,7 +103,7 @@ impl crate::areas::Elevation for WindowsPlatform {
 impl System for WindowsPlatform {
     fn register_restart(&self) {
         use windows::Win32::System::Recovery::{RESTART_NO_CRASH, RESTART_NO_HANG, RegisterApplicationRestart};
-        let args = windows::core::HSTRING::from(crate::areas::RESTART_SWITCH);
+        let args = windows::core::HSTRING::from(filemar_core::launch::Switch::Restart.to_string());
         // SAFETY: a valid NUL-terminated string; only restarts after a system restart or update, not after a
         // crash or hang.
         if let Err(e) = unsafe { RegisterApplicationRestart(&args, RESTART_NO_CRASH | RESTART_NO_HANG) } {

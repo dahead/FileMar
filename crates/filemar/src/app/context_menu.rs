@@ -113,7 +113,7 @@ impl MenuBuilder<'_> {
         let commands = &SettingsStore::read(self.cx).tools.custom_commands;
         let entries: Vec<MenuEntry> = commands
             .iter()
-            .filter(|c| c.in_context_menu && !c.program.trim().is_empty())
+            .filter(|c| c.in_context_menu && c.call.program.is_some())
             .map(|command| {
                 let (entity, id) = (self.states.entity().clone(), command.id);
                 MenuEntry::item(command.name.clone(), move |window, cx| {

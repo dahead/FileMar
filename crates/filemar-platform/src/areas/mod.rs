@@ -20,6 +20,6 @@ pub use places::{Places, Volumes};
 pub use platform::Platform;
 pub use previews::{PreviewHost, Previews};
 pub use shells::Shells;
-pub use system::{AUTOSTART_SWITCH, RESTART_SWITCH, System};
+pub use system::System;
 pub use trash_bin::TrashBin;
 pub use window_chrome::{NativeMenu, WindowChrome};

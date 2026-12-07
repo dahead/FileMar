@@ -2,7 +2,7 @@
 //! "Startup apps", where the user can also disable it). The registry is the only source of truth.
 
 use super::registry;
-use crate::areas::AUTOSTART_SWITCH;
+use filemar_core::launch::Switch;
 use std::io;
 use std::path::Path;
 
@@ -10,7 +10,7 @@ const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const VALUE_NAME: &str = "filemar";
 
 fn command(exe: &Path) -> String {
-    format!("\"{}\" {AUTOSTART_SWITCH}", exe.display())
+    format!("\"{}\" {}", exe.display(), Switch::Autostart)
 }
 
 pub(crate) fn is_enabled() -> bool {

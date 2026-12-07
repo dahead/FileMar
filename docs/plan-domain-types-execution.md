@@ -175,7 +175,7 @@ Review item 6 is closed after D9e.
 | D16b **done** | compare cache into fs (on `ByteVerdict`; already keyed by `RelPath` with `PairStamp`/`Times` and `Verdict` values), compare bar | A21, A22, A23, A24, L5 |
 | D17a **done** | `SavedSearch` typed; K6 (`search::walk` counts unreadable folders) | F54, F55, F56, F57 (rest) |
 | D17b **done** | saved searches by id in the app, `SearchScope`, chips; K6 (the count in the search status) | A39, A54, A55, A74, L6, L7, DL4, FN1, FN2 |
-| D13a | `ProgramCall`, `ArgTemplate`, `Placeholder`, `ShellId`, switches | C9, C10, C11, C13, C14, C15 |
+| D13a **done** | `ProgramCall`, `ArgTemplate`, `Placeholder`, `ShellId`, switches | C9, C10, C11, C13, C14, C15 |
 | D13b | MIME types and `Exec` lines (Linux), one owner per shared rule; K1 (MIME comment cache) | P10, P12 |
 | D13c | the app's launches and shells; settings fields switch to `ProgramCall` | A48, A51, A65, TM1 |
 | D20a | update types in core | C39, C40, C41 |

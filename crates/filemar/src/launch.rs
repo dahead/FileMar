@@ -1,7 +1,7 @@
 //! The start of the process before GPUI runs: the command line read like Explorer's (`filemar_core::launch`), the
 //! single instance (later instances hand their command line to the first one and quit) and the windows to open.
 
-use filemar_core::launch::{self, Target};
+use filemar_core::launch::{self, Forwarded, Switch, Target};
 use filemar_core::session::{Session, TabState, WindowSession};
 use filemar_core::settings::Settings;
 use filemar_platform::instance::{self, Primary, Role};
@@ -17,13 +17,9 @@ pub(crate) struct CommandLine {
 }
 
 impl CommandLine {
-    pub(crate) fn has_switch(&self, switch: &str) -> bool {
-        self.args.has_switch(switch)
-    }
-
     /// A restart (update, administrator rights): wait for the old process, bring back its tabs.
     pub(crate) fn restart(&self) -> bool {
-        self.has_switch(filemar_platform::RESTART_SWITCH)
+        self.args.has(&Switch::Restart)
     }
 
     /// The folder the command line asks for (it opens as a tab in the most recent window).
@@ -35,13 +31,8 @@ impl CommandLine {
     }
 
     /// What a running instance needs: the resolved target and the switches.
-    fn forward(&self) -> Vec<String> {
-        let mut forward = self.target.to_forward();
-        forward.extend(self.args.switches.iter().cloned());
-        if self.args.new_window {
-            forward.push(launch::NEW_WINDOW_SWITCH.to_owned());
-        }
-        forward
+    fn forward(&self) -> Forwarded {
+        Forwarded { target: self.target.clone(), switches: self.args.switches.clone() }
     }
 }
 
@@ -87,7 +78,7 @@ pub(crate) fn single_instance(command_line: &CommandLine, config_dir: &Path) -> 
     let role = if command_line.restart() {
         instance::acquire_after_exit(&name, RESTART_WAIT)
     } else {
-        instance::acquire(&name, &command_line.forward())
+        instance::acquire(&name, &command_line.forward().to_args())
     };
     match role {
         Ok(Role::Secondary) => Instance::Handed,

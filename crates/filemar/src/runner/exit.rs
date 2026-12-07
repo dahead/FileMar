@@ -173,8 +173,8 @@ fn remove_handoff(config_dir: &std::path::Path) {
 
 /// The switches of the restarted process: it waits for this one (named by its process id) to quit.
 fn restart_args() -> [String; 2] {
-    let pid = format!("{}={}", filemar_core::launch::FROM_PID_SWITCH, Pid::current());
-    [filemar_platform::RESTART_SWITCH.to_owned(), pid]
+    use filemar_core::launch::Switch;
+    [Switch::Restart.to_string(), Switch::FromPid(Pid::current()).to_string()]
 }
 
 /// Starts filemar again with administrator rights (the new process waits for this one to quit, then restores the

@@ -1,7 +1,7 @@
 //! Shells: what the platform layer detects ([`ShellInfo`]), the user's own shells from the settings
 //! ([`CustomShell`]) and the command that changes a shell's folder (used when the shell follows the tab's folder).
 
-use crate::copy_path::PathStyle;
+use crate::program::{ArgTemplate, Program, ProgramCall, WorkingDir};
 use filemar_fs::path::LocalPath;
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -89,32 +89,28 @@ filemar_fs::serial_type!(
 );
 
 /// A shell the user added (Settings › Shell): any program with its arguments, e.g. `nu`, `ssh server`,
-/// `wsl -d Debian`.
+/// `wsl -d Debian`. Its arguments name no items: placeholders in them are passed as written. Stored as its name,
+/// program and arguments (see [`StoredShell`]).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(from = "StoredShell", into = "StoredShell")]
 pub struct CustomShell {
-    #[serde(skip, default = "CustomShellId::new")]
     pub id: CustomShellId,
     pub name: String,
-    /// A full path or a program on the `PATH`.
-    pub program: String,
-    pub arguments: String,
+    /// A full path or a program on the `PATH`, and its arguments.
+    pub call: ProgramCall,
 }
 
 impl Default for CustomShell {
     /// No program yet, with a new id.
     fn default() -> Self {
-        Self { id: CustomShellId::new(), name: String::new(), program: String::new(), arguments: String::new() }
+        Self { id: CustomShellId::new(), name: String::new(), call: ProgramCall::default() }
     }
 }
 
 impl CustomShell {
     /// The shell to start (its name falls back to the program's); `None` without a program.
-    pub fn info(&self, style: PathStyle) -> Option<ShellInfo> {
-        let program = self.program.trim();
-        if program.is_empty() {
-            return None;
-        }
+    pub fn info(&self) -> Option<ShellInfo> {
+        let program = self.call.program.as_ref()?.as_str();
         let name = match self.name.trim() {
             "" => Path::new(program).file_stem().map_or(program, |s| s.to_str().unwrap_or(program)),
             name => name,
@@ -123,9 +119,38 @@ impl CustomShell {
             id: ShellId::Custom(name.to_owned()),
             name: name.to_owned(),
             program: PathBuf::from(program),
-            args: crate::custom_commands::split_args(&self.arguments, style),
+            args: self.call.args.written(),
             family: family_of(program),
         })
+    }
+}
+
+/// A user's shell as `settings.toml` keeps it.
+#[derive(Serialize, Deserialize)]
+#[serde(default)]
+struct StoredShell {
+    name: String,
+    #[serde(with = "crate::program::program_text")]
+    program: Option<Program>,
+    arguments: ArgTemplate,
+}
+
+impl Default for StoredShell {
+    fn default() -> Self {
+        CustomShell::default().into()
+    }
+}
+
+impl From<StoredShell> for CustomShell {
+    fn from(s: StoredShell) -> Self {
+        let call = ProgramCall { program: s.program, args: s.arguments, working_dir: WorkingDir::Folder };
+        CustomShell { id: CustomShellId::new(), name: s.name, call }
+    }
+}
+
+impl From<CustomShell> for StoredShell {
+    fn from(c: CustomShell) -> Self {
+        StoredShell { name: c.name, program: c.call.program, arguments: c.call.args }
     }
 }
 
@@ -142,10 +167,10 @@ pub(crate) fn family_of(program: &str) -> ShellFamily {
 }
 
 /// The detected shells followed by the user's own ones (those without a program are left out).
-pub fn with_custom(detected: &[ShellInfo], custom: &[CustomShell], style: PathStyle) -> Vec<ShellInfo> {
+pub fn with_custom(detected: &[ShellInfo], custom: &[CustomShell]) -> Vec<ShellInfo> {
     let mut all = Vec::with_capacity(detected.len() + custom.len());
     all.extend_from_slice(detected);
-    all.extend(custom.iter().filter_map(|c| c.info(style)));
+    all.extend(custom.iter().filter_map(CustomShell::info));
     all
 }
 

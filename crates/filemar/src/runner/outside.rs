@@ -4,14 +4,15 @@
 use crate::action_error::Action;
 use crate::window_list::{TabBundle, Windows};
 use crate::windows;
-use filemar_core::launch::{self, Target};
+use filemar_core::launch::{Forwarded, Target};
 use filemar_core::session::WindowId;
 use gpui::{App, WindowHandle};
 
 /// Command line of a later instance (already resolved there, see [`filemar_core::launch`]).
 pub(super) fn on_args(args: Vec<String>, cx: &mut App) {
-    let new_window = args.iter().any(|a| a == launch::NEW_WINDOW_SWITCH);
-    on_launch(Target::from_forward(&args), new_window, cx);
+    let forwarded = Forwarded::from_args(&args);
+    let new_window = forwarded.new_window();
+    on_launch(forwarded.target, new_window, cx);
 }
 
 /// What a command line asks for: a folder opens as a tab in the most recently used window (or activates the tab
@@ -19,8 +20,8 @@ pub(super) fn on_args(args: Vec<String>, cx: &mut App) {
 /// waiting in the tray come back first.
 pub(super) fn on_launch(target: Target, new_window: bool, cx: &mut App) {
     let (folder, select) = match target {
-        // The forwarded name, as text, becomes a name to select once.
-        Target::Folder { folder, select } => (folder, select.map(std::ffi::OsString::from)),
+        // The item becomes a name to select once.
+        Target::Folder { folder, select } => (folder, select.map(|s| s.into_os_string())),
         Target::File(path) => {
             let platform = filemar_platform::current();
             filemar_ui_base::worker::spawn("open-file", move || {

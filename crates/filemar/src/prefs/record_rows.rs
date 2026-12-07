@@ -9,9 +9,10 @@ use super::rows::Rows;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{help_text, link, small_button};
 use crate::widgets::{InputEvent, TextInput, text_field};
-use filemar_core::custom_commands::Placeholder;
+use filemar_core::copy_path::PathStyle;
 use filemar_core::folder_apps::FolderApp;
 use filemar_core::launch::CustomShell;
+use filemar_core::program::{ArgTemplate, Placeholder, Program, ProgramCall};
 use filemar_core::records::{Identified, RecordList};
 use filemar_core::settings::Settings;
 use filemar_core::step::Step;
@@ -21,6 +22,7 @@ use gpui::{
     App, AppContext as _, Context, Entity, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window,
     div, px,
 };
+use std::borrow::Cow;
 
 /// A list of records edited on a settings page, by the settings list it is and the page's state of it.
 pub(crate) trait EditedList: Identified + Clone + 'static {
@@ -47,7 +49,8 @@ pub(crate) trait EditedRecord: EditedList {
     /// What an empty field shows.
     fn placeholder(field: Self::Field) -> &'static str;
 
-    fn text(&self, field: Self::Field) -> &str;
+    /// The field's text: the typed value in its canonical spelling.
+    fn text(&self, field: Self::Field) -> Cow<'_, str>;
 
     fn set_text(&mut self, field: Self::Field, text: String);
 }
@@ -67,7 +70,7 @@ pub(super) fn fields<T: EditedRecord>(
     let (mut inputs, mut subs) = (Vec::new(), Vec::new());
     for &field in T::FIELDS {
         let input = cx.new(|cx| TextInput::new(window, cx).with_placeholder(T::placeholder(field)));
-        let text = record.text(field).to_owned();
+        let text = record.text(field).into_owned();
         input.update(cx, |f, cx| f.set_text(text, cx));
         subs.push(cx.subscribe(&input, move |d, input, e: &InputEvent, cx| match e {
             InputEvent::Changed => {
@@ -173,20 +176,12 @@ impl EditedRecord for CustomShell {
         }
     }
 
-    fn text(&self, field: ProgramField) -> &str {
-        match field {
-            ProgramField::Name => &self.name,
-            ProgramField::Program => &self.program,
-            ProgramField::Arguments => &self.arguments,
-        }
+    fn text(&self, field: ProgramField) -> Cow<'_, str> {
+        program_text(&self.name, &self.call, field)
     }
 
     fn set_text(&mut self, field: ProgramField, text: String) {
-        match field {
-            ProgramField::Name => self.name = text,
-            ProgramField::Program => self.program = text,
-            ProgramField::Arguments => self.arguments = text,
-        }
+        set_program_text(&mut self.name, &mut self.call, field, text);
     }
 }
 
@@ -221,20 +216,30 @@ impl EditedRecord for FolderApp {
         }
     }
 
-    fn text(&self, field: ProgramField) -> &str {
-        match field {
-            ProgramField::Name => &self.name,
-            ProgramField::Program => &self.program,
-            ProgramField::Arguments => &self.arguments,
-        }
+    fn text(&self, field: ProgramField) -> Cow<'_, str> {
+        program_text(&self.name, &self.call, field)
     }
 
     fn set_text(&mut self, field: ProgramField, text: String) {
-        match field {
-            ProgramField::Name => self.name = text,
-            ProgramField::Program => self.program = text,
-            ProgramField::Arguments => self.arguments = text,
-        }
+        set_program_text(&mut self.name, &mut self.call, field, text);
+    }
+}
+
+/// A text field of a program list's record.
+fn program_text<'a>(name: &'a str, call: &ProgramCall, field: ProgramField) -> Cow<'a, str> {
+    match field {
+        ProgramField::Name => Cow::Borrowed(name),
+        ProgramField::Program => Cow::Owned(call.program.as_ref().map(Program::to_string).unwrap_or_default()),
+        ProgramField::Arguments => Cow::Owned(call.args.to_string()),
+    }
+}
+
+/// Reads what was typed into a program list's record.
+fn set_program_text(name: &mut String, call: &mut ProgramCall, field: ProgramField, text: String) {
+    match field {
+        ProgramField::Name => *name = text,
+        ProgramField::Program => call.program = Program::new(&text),
+        ProgramField::Arguments => call.args = ArgTemplate::parse(&text, PathStyle::native()),
     }
 }
 

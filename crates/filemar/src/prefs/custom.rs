@@ -10,16 +10,20 @@ use super::rows::Rows;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{help_text, label_column, radio_group, small_button};
 use crate::widgets::{TextInput, Tooltip, checkbox, primary_button, text_field};
-use filemar_core::custom_commands::{CustomCommand, CustomCommandId, Placeholder};
+use filemar_core::copy_path::PathStyle;
+use filemar_core::custom_commands::{CustomCommand, CustomCommandId};
+use filemar_core::program::{ArgTemplate, Placeholder, Program, WorkingDir};
 use filemar_core::records::RecordList;
 use filemar_core::settings::Settings;
 use filemar_core::step::Step;
+use filemar_fs::listing::ExtList;
 use filemar_i18n::{t, tr_mark};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     Context, Div, Entity, FontWeight, InteractiveElement as _, ParentElement as _, StatefulInteractiveElement as _,
     Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
+use std::borrow::Cow;
 
 /// A text field of a custom command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,23 +87,23 @@ impl EditedRecord for CustomCommand {
         }
     }
 
-    fn text(&self, field: CommandField) -> &str {
+    fn text(&self, field: CommandField) -> Cow<'_, str> {
         match field {
-            CommandField::Name => &self.name,
-            CommandField::Program => &self.program,
-            CommandField::Arguments => &self.arguments,
-            CommandField::WorkingDir => &self.working_dir,
-            CommandField::Extensions => &self.extensions,
+            CommandField::Name => Cow::Borrowed(&self.name),
+            CommandField::Program => Cow::Owned(self.call.program.as_ref().map(Program::to_string).unwrap_or_default()),
+            CommandField::Arguments => Cow::Owned(self.call.args.to_string()),
+            CommandField::WorkingDir => Cow::Owned(self.call.working_dir.to_string()),
+            CommandField::Extensions => Cow::Owned(self.extensions.to_string()),
         }
     }
 
     fn set_text(&mut self, field: CommandField, text: String) {
         match field {
             CommandField::Name => self.name = text,
-            CommandField::Program => self.program = text,
-            CommandField::Arguments => self.arguments = text,
-            CommandField::WorkingDir => self.working_dir = text,
-            CommandField::Extensions => self.extensions = text,
+            CommandField::Program => self.call.program = Program::new(&text),
+            CommandField::Arguments => self.call.args = ArgTemplate::parse(&text, PathStyle::native()),
+            CommandField::WorkingDir => self.call.working_dir = WorkingDir::parse(&text),
+            CommandField::Extensions => self.extensions = ExtList::parse(&text),
         }
     }
 }
@@ -140,7 +144,8 @@ pub(crate) fn rows(
     }
     let count = commands.len();
     for (i, command) in commands.iter().enumerate() {
-        if !r.visible(&[&command.name, &command.program, t("common.custom_commands")]) {
+        let program = command.call.program.as_ref().map_or("", Program::as_str);
+        if !r.visible(&[&command.name, program, t("common.custom_commands")]) {
             continue;
         }
         let open = d.parts().custom.expanded() == Some(command.id);
@@ -188,7 +193,7 @@ fn row(
     cx: &mut Context<SettingsDialog>,
 ) -> impl gpui::IntoElement {
     let name = if c.name.trim().is_empty() { t("prefs.new_command").to_owned() } else { c.name.clone() };
-    let program = if c.program.is_empty() { t("prefs.no_program_yet").to_owned() } else { c.program.clone() };
+    let program = c.call.program.as_ref().map_or_else(|| t("prefs.no_program_yet").to_owned(), Program::to_string);
     let id = c.id;
     let move_by = |by: Step| {
         cx.listener(move |_: &mut SettingsDialog, _: &gpui::ClickEvent, _, cx| {

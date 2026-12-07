@@ -1,14 +1,15 @@
 //! Resolving a parsed command line into what filemar shows, and carrying the result to the running instance.
 
-use super::args::Args;
+use super::args::{Args, Switch};
 use crate::address::{self, AddressRules};
 use crate::copy_path::PathStyle;
-use filemar_fs::path::{LocalPath, Place, PlaceRules};
+use filemar_fs::path::{FileName, LocalPath, Place, PlaceRules};
+use std::ffi::OsString;
 
 /// Explorer's name for "This PC".
 const THIS_PC_CLSID: &str = "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
 
-/// Forwarded to the running instance: open a folder (`--open <folder> <name to select or "">`) or a file.
+/// The markers of a [`Forwarded`] target: a folder or a file.
 const FORWARD_FOLDER: &str = "--open";
 const FORWARD_FILE: &str = "--open-file";
 
@@ -18,11 +19,47 @@ pub enum Target {
     /// Nothing given.
     None,
     /// Show `folder` (open a tab or activate the tab showing it), with the item `select` selected.
-    Folder { folder: Place, select: Option<String> },
+    Folder { folder: Place, select: Option<Selection> },
     /// A file: open it with its default application.
     File(LocalPath),
     /// filemar cannot show it: hand the unchanged command line to the system's file manager.
     HandOff,
+}
+
+/// The item to select in the folder a command line shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Selection {
+    /// An item of a folder, by its name.
+    Name(FileName),
+    /// A drive or file system root in "This PC", by its whole path.
+    Root(LocalPath),
+}
+
+impl Selection {
+    /// The name the item has in its folder's listing.
+    pub fn into_os_string(self) -> OsString {
+        match self {
+            Selection::Name(name) => OsString::from(name.as_str()),
+            Selection::Root(path) => path.into_path_buf().into_os_string(),
+        }
+    }
+
+    /// The selection written `text` in a forwarded target of `folder`; `None` for the empty text.
+    fn parse(folder: &Place, text: &str) -> Option<Selection> {
+        match folder {
+            Place::ThisPc if !text.is_empty() => Some(Selection::Root(LocalPath::stored(text))),
+            _ => FileName::new(text).map(Selection::Name),
+        }
+    }
+}
+
+impl std::fmt::Display for Selection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Selection::Name(name) => name.fmt(f),
+            Selection::Root(path) => f.write_str(&path.to_string_lossy()),
+        }
+    }
 }
 
 /// What resolving a command line needs from the platform and the disk (a port: the app implements it).
@@ -59,21 +96,21 @@ fn select_target(item: Place) -> Target {
     let Some(folder) = item.parent(true) else { return Target::Folder { folder: item, select: None } };
     let select = match (&folder, &item) {
         // Items of "This PC" are named by their whole root path.
-        (Place::ThisPc, Place::Folder(root)) => Some(root.to_string_lossy().into_owned()),
-        _ => item_name(&item),
+        (Place::ThisPc, Place::Folder(root)) => Some(Selection::Root(root.clone())),
+        _ => item_name(&item).map(Selection::Name),
     };
     Target::Folder { folder, select }
 }
 
 /// The name `item` has in its folder; a share by its last part.
-fn item_name(item: &Place) -> Option<String> {
+fn item_name(item: &Place) -> Option<FileName> {
     match item {
-        Place::Folder(path) => Some(filemar_fs::path::name_of(path).into_owned()),
+        Place::Folder(path) => FileName::new(&filemar_fs::path::name_of(path)),
         Place::Archive(at) => match at.inner.name() {
-            Some(name) => Some(name.to_owned()),
-            None => Some(filemar_fs::path::name_of(&at.file).into_owned()),
+            Some(name) => FileName::new(name),
+            None => FileName::new(&filemar_fs::path::name_of(&at.file)),
         },
-        Place::Remote(at) => Some(at.name().to_owned()),
+        Place::Remote(at) => FileName::new(at.name()),
         Place::ThisPc
         | Place::Trash
         | Place::Jobs
@@ -99,29 +136,53 @@ fn resolve_place(input: &str, lookup: &dyn LaunchLookup) -> Option<Place> {
     address::place_of(input, working.as_ref(), &rules).ok()
 }
 
-impl Target {
-    /// The arguments that carry this target to the running instance (nothing for [`Target::None`] and
-    /// [`Target::HandOff`] – a hand-off is done by the process that got it).
-    pub fn to_forward(&self) -> Vec<String> {
-        match self {
+/// What a later instance hands to the running one (single instance): the target, already resolved, so the running
+/// instance never resolves relative paths against its own working folder or looks at the disk, and the switches.
+///
+/// On the wire it is a list of arguments: `--open <folder> <name to select or "">` or `--open-file <file>`, then the
+/// switches, [`Switch::NewWindow`] last.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Forwarded {
+    pub target: Target,
+    pub switches: Vec<Switch>,
+}
+
+impl Forwarded {
+    /// Whether the target opens in a new window.
+    pub fn new_window(&self) -> bool {
+        self.switches.contains(&Switch::NewWindow)
+    }
+
+    /// The arguments that carry the message (a hand-off is done by the process that got it, so
+    /// [`Target::HandOff`] carries no target, like [`Target::None`]).
+    pub fn to_args(&self) -> Vec<String> {
+        let mut args = match &self.target {
             Target::Folder { folder, select } => {
-                let select = select.clone().unwrap_or_default();
+                let select = select.as_ref().map(Selection::to_string).unwrap_or_default();
                 vec![FORWARD_FOLDER.to_owned(), folder.to_string(), select]
             }
             Target::File(path) => vec![FORWARD_FILE.to_owned(), path.to_string_lossy().into_owned()],
             Target::None | Target::HandOff => Vec::new(),
-        }
+        };
+        let (new_window, others): (Vec<&Switch>, Vec<&Switch>) =
+            self.switches.iter().partition(|s| **s == Switch::NewWindow);
+        args.extend(others.into_iter().chain(new_window.into_iter().take(1)).map(Switch::to_string));
+        args
     }
 
-    /// The target in arguments made by [`Target::to_forward`] (other arguments are skipped).
-    pub fn from_forward(args: &[String]) -> Target {
-        let Some(at) = args.iter().position(|a| a == FORWARD_FOLDER || a == FORWARD_FILE) else { return Target::None };
-        let Some(text) = args.get(at + 1) else { return Target::None };
-        if args[at] == FORWARD_FILE {
-            return Target::File(LocalPath::stored(text));
-        }
-        let Ok(folder) = text.parse() else { return Target::None };
-        let select = args.get(at + 2).filter(|a| !a.is_empty()).cloned();
-        Target::Folder { folder, select }
+    /// The message in arguments made by [`Forwarded::to_args`].
+    pub fn from_args(args: &[String]) -> Forwarded {
+        let (target, rest) = match args.first().map(String::as_str) {
+            Some(FORWARD_FILE) if args.len() > 1 => (Target::File(LocalPath::stored(&args[1])), &args[2..]),
+            Some(FORWARD_FOLDER) if args.len() > 2 => match args[1].parse::<Place>() {
+                Ok(folder) => {
+                    let select = Selection::parse(&folder, &args[2]);
+                    (Target::Folder { folder, select }, &args[3..])
+                }
+                Err(_) => (Target::None, &args[3..]),
+            },
+            _ => (Target::None, args),
+        };
+        Forwarded { target, switches: rest.iter().filter_map(|a| Switch::parse(a)).collect() }
     }
 }

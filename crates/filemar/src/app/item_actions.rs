@@ -289,7 +289,7 @@ pub(super) fn on_worker<E: std::error::Error + Send + Sync + 'static>(
 
 /// The start of a custom command's or folder program's `launch` in `dir`.
 pub(super) fn launch_request(
-    launch: filemar_core::custom_commands::Launch,
+    launch: filemar_core::program::Launch,
     dir: filemar_fs::path::LocalPath,
     run_as: RunAs,
 ) -> LaunchRequest {
@@ -345,10 +345,10 @@ pub(super) fn folder_open_with_menu(folder: &Path, cx: &mut Context<Root>) -> Me
         .folder_apps
         .iter()
         .enumerate()
-        .filter(|(_, app)| !app.program.trim().is_empty())
-        .map(|(i, app)| {
+        .filter_map(|(i, app)| Some((i, app, app.call.program.as_ref()?)))
+        .map(|(i, app, program)| {
             let (entity, folder) = (entity.clone(), folder.to_path_buf());
-            let name = if app.name.trim().is_empty() { app.program.clone() } else { app.name.clone() };
+            let name = if app.name.trim().is_empty() { program.to_string() } else { app.name.clone() };
             MenuEntry::item(name, move |_, cx| entity.update(cx, |_, cx| open_folder_with(i, &folder, cx)))
         })
         .collect();

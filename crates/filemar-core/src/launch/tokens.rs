@@ -5,11 +5,7 @@
 //! the system already split (Linux `argv`) are tokens of their own; only an Explorer switch glued to its value
 //! (`/select,/home/me/a.txt`) is split at its comma.
 
-use super::args::Args;
-
-/// Explorer's switches. `/root` and `/e` simply show the folder that follows; `/idlist` takes a shell item handle
-/// (`:1234:5678`) that filemar cannot read and skips.
-const SWITCHES: [&str; 6] = ["/select", "/e", "/root", "/n", "/separate", "/idlist"];
+use super::args::{Args, ExplorerSwitch, Switch};
 
 /// Tokens of a raw command line (the part after the program name), split like Explorer does.
 pub fn from_raw(raw: &str) -> Vec<String> {
@@ -46,9 +42,19 @@ pub fn from_argv(args: impl IntoIterator<Item = String>) -> Vec<String> {
     tokens
 }
 
-/// Explorer switch (any case) or a filemar switch (`--name`).
+/// A switch on the command line.
+enum Token {
+    Explorer(ExplorerSwitch),
+    Own(Switch),
+}
+
+/// The switch `token` is: an Explorer switch (any case) or a filemar switch (`--name`).
+fn switch_of(token: &str) -> Option<Token> {
+    ExplorerSwitch::parse(token).map(Token::Explorer).or_else(|| Switch::parse(token).map(Token::Own))
+}
+
 fn is_switch(token: &str) -> bool {
-    token.starts_with("--") || SWITCHES.iter().any(|s| s.eq_ignore_ascii_case(token))
+    switch_of(token).is_some()
 }
 
 /// Reads the tokens: the last plain token is the folder, the token after `/select` the item to select.
@@ -68,18 +74,18 @@ pub fn parse(tokens: impl IntoIterator<Item = String>) -> Args {
             Some(at) if is_switch(&token[..at]) => (&token[..at], Some(token[at..].to_owned())),
             _ => (token, None),
         };
-        if is_switch(head) {
+        if let Some(switch) = switch_of(head) {
             if let Some(tail) = tail {
                 queue.push_front(tail);
             }
-            let lower = head.to_ascii_lowercase();
-            match lower.as_str() {
-                "/select" => select_next = true,
-                "/idlist" => skip_next = true,
-                super::args::NEW_WINDOW_SWITCH => args.new_window = true,
-                s if s.starts_with("--") => args.switches.push(lower),
-                // "/n", "/e", "/root", "/separate": filemar shows the folder in its own window.
-                _ => {}
+            match switch {
+                Token::Explorer(ExplorerSwitch::Select) => select_next = true,
+                Token::Explorer(ExplorerSwitch::IdList) => skip_next = true,
+                // filemar shows the folder in its own window.
+                Token::Explorer(
+                    ExplorerSwitch::E | ExplorerSwitch::Root | ExplorerSwitch::N | ExplorerSwitch::Separate,
+                ) => {}
+                Token::Own(switch) => args.switches.push(switch),
             }
             continue;
         }

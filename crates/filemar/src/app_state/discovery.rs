@@ -76,8 +76,7 @@ impl Discovery {
     /// settings); `None` while the installed ones are still being looked for.
     pub(crate) fn shell_list(&self, custom: &[CustomShell]) -> Option<Vec<ShellInfo>> {
         let detected = self.shells.get()?;
-        let style = filemar_core::copy_path::PathStyle::native();
-        Some(filemar_core::launch::with_custom_shells(detected, custom, style))
+        Some(filemar_core::launch::with_custom_shells(detected, custom))
     }
 
     /// Which paths are places with their own icon for the network monitor's check `net`, and a version that changes

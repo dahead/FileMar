@@ -1,7 +1,7 @@
 //! Start at login: `~/.config/autostart/filemar.desktop` (freedesktop autostart specification).
 
 use super::xdg;
-use crate::areas::AUTOSTART_SWITCH;
+use filemar_core::launch::Switch;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -33,7 +33,7 @@ fn set_at(file: &Path, exe: Option<&Path>) -> io::Result<()> {
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let exec = format!("{} {AUTOSTART_SWITCH}", super::desktop_entry::exec_arg(&exe.to_string_lossy()));
+    let exec = format!("{} {}", super::desktop_entry::exec_arg(&exe.to_string_lossy()), Switch::Autostart);
     let text = format!(
         "[Desktop Entry]\nType=Application\nName=filemar\nComment=File manager\nExec={exec}\nIcon=filemar\n\
          Terminal=false\nX-GNOME-Autostart-enabled=true\n"

@@ -490,7 +490,7 @@ fn jump_sources(read: WinRead<'_>, cx: &gpui::App) -> JumpSources {
 /// Custom commands with a program: (id, name).
 fn custom_names(cx: &gpui::App) -> Vec<(CustomCommandId, String)> {
     let commands = &SettingsStore::read(cx).tools.custom_commands;
-    commands.iter().filter(|c| !c.program.trim().is_empty()).map(|c| (c.id, c.name.clone())).collect()
+    commands.iter().filter(|c| c.call.program.is_some()).map(|c| (c.id, c.name.clone())).collect()
 }
 
 /// The tags, in tag list order.
