@@ -1,6 +1,7 @@
 //! The values the saved search dialog's check boxes, radio buttons and drop-downs hold.
 
 use crate::widgets::bounded::Bounded;
+use chrono::NaiveDate;
 use filemar_fs::listing::Kind;
 use filemar_fs::search::{Modified, Period, SizeUnit};
 use filemar_i18n::{Choice, tr_mark};
@@ -67,11 +68,11 @@ pub(super) struct Choices {
 
 /// A date range as the dialog shows it: its kind, the count and unit of a relative range (a week when it has none)
 /// and the two dates of a fixed one.
-pub(super) fn date_range(modified: &Modified) -> (DateMode, u32, Period, &str, &str) {
+pub(super) fn date_range(modified: &Modified) -> (DateMode, u32, Period, Option<NaiveDate>, Option<NaiveDate>) {
     match modified {
-        Modified::Any => (DateMode::Any, 7, Period::Days, "", ""),
-        Modified::Within { count, unit } => (DateMode::Within, *count, *unit, "", ""),
-        Modified::OlderThan { count, unit } => (DateMode::OlderThan, *count, *unit, "", ""),
-        Modified::Between { from, to } => (DateMode::Between, 7, Period::Days, from.as_str(), to.as_str()),
+        Modified::Any => (DateMode::Any, 7, Period::Days, None, None),
+        Modified::Within { count, unit } => (DateMode::Within, *count, *unit, None, None),
+        Modified::OlderThan { count, unit } => (DateMode::OlderThan, *count, *unit, None, None),
+        Modified::Between { from, to } => (DateMode::Between, 7, Period::Days, *from, *to),
     }
 }

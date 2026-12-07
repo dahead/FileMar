@@ -3,7 +3,9 @@
 //! end of a piece stays in the buffer for the next one, so a match across the cut is still found. UTF-16 files are
 //! turned into UTF-8 on the way ([`Utf16Reader`]), piece by piece as well.
 
+use super::LineMatch;
 use std::io::{self, BufRead};
+use std::num::NonZeroUsize;
 
 const SNIPPET_CHARS: usize = 200;
 const SNIPPET_LEAD: usize = 60;
@@ -54,14 +56,15 @@ pub(crate) struct Scanner {
 }
 
 impl Scanner {
-    /// The first line of `file` containing the needle, as (1-based line number, snippet).
-    pub(super) fn find(&mut self, file: &mut impl BufRead, needle: &Needle) -> io::Result<Option<(usize, String)>> {
+    /// The first line of `file` containing the needle.
+    pub(super) fn find(&mut self, file: &mut impl BufRead, needle: &Needle) -> io::Result<Option<LineMatch>> {
         // Room for a piece and the overlap, so the buffers never grow past it by doubling.
         self.line.reserve(PIECE + needle.overlap);
         if needle.ascii {
             self.lower.reserve(PIECE + needle.overlap);
         }
-        let mut number = 0;
+        // The line the buffer holds (a piece of).
+        let mut number = NonZeroUsize::MIN;
         // The buffer goes on with a line whose start was searched already.
         let mut continued = false;
         loop {
@@ -79,7 +82,6 @@ impl Scanner {
             if self.line.len() == before {
                 return Ok(None);
             }
-            number += (!continued) as usize;
             if self.contains(needle) {
                 let text = String::from_utf8_lossy(&self.line);
                 let mut snippet = snippet(text.trim(), &needle.lower);
@@ -89,7 +91,10 @@ impl Scanner {
                 if !ended && !snippet.ends_with('…') {
                     snippet.push('…');
                 }
-                return Ok(Some((number, snippet)));
+                return Ok(Some(LineMatch { line: number, snippet }));
+            }
+            if ended {
+                number = number.saturating_add(1);
             }
             continued = !ended;
         }

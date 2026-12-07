@@ -1,6 +1,8 @@
 //! A saved search's definition: where, what (name, kinds, extensions, size, date) and how it is shown.
 
-use crate::listing::Kind;
+use crate::listing::{ExtList, Kind};
+use crate::path::LocalPath;
+use chrono::NaiveDate;
 use filemar_i18n::{Choice, tr_mark};
 use serde::{Deserialize, Serialize};
 
@@ -78,9 +80,57 @@ pub enum Modified {
     Within { count: u32, unit: Period },
     /// Modified more than `count` periods ago.
     OlderThan { count: u32, unit: Period },
-    /// Modified on one of the days from `from` to `to` (local dates `YYYY-MM-DD`, both included; an empty end is
-    /// open).
-    Between { from: String, to: String },
+    /// Modified on one of the days from `from` to `to` (local dates, both included; an end left out is open).
+    Between {
+        #[serde(with = "date_text")]
+        from: Option<NaiveDate>,
+        #[serde(with = "date_text")]
+        to: Option<NaiveDate>,
+    },
+}
+
+/// A typed date: `YYYY-MM-DD` or `DD.MM.YYYY`.
+pub fn parse_date(text: &str) -> Option<NaiveDate> {
+    let text = text.trim();
+    NaiveDate::parse_from_str(text, "%Y-%m-%d").or_else(|_| NaiveDate::parse_from_str(text, "%d.%m.%Y")).ok()
+}
+
+/// The written spelling of a date: `YYYY-MM-DD`.
+pub fn date_text(date: NaiveDate) -> String {
+    date.format("%Y-%m-%d").to_string()
+}
+
+/// An `Option<NaiveDate>` stored as [`date_text`], `""` for `None`; read with [`parse_date`], so a date written
+/// as `DD.MM.YYYY` still reads.
+mod date_text {
+    use super::{NaiveDate, parse_date};
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(date: &Option<NaiveDate>, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&date.map(super::date_text).unwrap_or_default())
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<NaiveDate>, D::Error> {
+        Ok(parse_date(&String::deserialize(d)?))
+    }
+}
+
+/// An `Option<LocalPath>` stored as the path's text, `""` for `None`.
+mod folder_text {
+    use crate::path::LocalPath;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(folder: &Option<LocalPath>, s: S) -> Result<S::Ok, S::Error> {
+        match folder {
+            Some(folder) => folder.serialize(s),
+            None => s.serialize_str(""),
+        }
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<LocalPath>, D::Error> {
+        let text = String::deserialize(d)?;
+        Ok((!text.is_empty()).then(|| LocalPath::stored(text)))
+    }
 }
 
 crate::uid_type!(
@@ -95,14 +145,15 @@ pub struct SavedSearch {
     /// A search read without one gets a new id.
     pub id: SavedSearchId,
     pub name: String,
-    /// The folder searched below.
-    pub folder: String,
+    /// The folder searched below; a search without one finds nothing.
+    #[serde(with = "folder_text")]
+    pub folder: Option<LocalPath>,
     pub subfolders: bool,
     pub hidden: bool,
     /// Part of the name, or a wildcard pattern matched against the whole name (`bericht*`); case-insensitive.
     pub name_pattern: String,
-    /// File types as typed (`jpg; png, pdf`); see [`parse_extensions`].
-    pub extensions: String,
+    /// The file types that match; empty: every type.
+    pub extensions: ExtList,
     /// Text the files contain (full-text search; empty: names only).
     pub content: String,
     pub kind: Kind,
@@ -117,11 +168,11 @@ impl Default for SavedSearch {
         Self {
             id: SavedSearchId::new(),
             name: String::new(),
-            folder: String::new(),
+            folder: None,
             subfolders: true,
             hidden: false,
             name_pattern: String::new(),
-            extensions: String::new(),
+            extensions: ExtList::default(),
             content: String::new(),
             kind: Kind::Any,
             min_size: None,
@@ -137,21 +188,4 @@ impl SavedSearch {
         let strip = |s: &SavedSearch| SavedSearch { id: self.id, name: String::new(), ..s.clone() };
         strip(self) == strip(other)
     }
-}
-
-/// The extensions of a typed list (`*.jpg; .png, pdf` → `jpg`, `png`, `pdf`): lowercase, without dots or
-/// wildcards, each once.
-pub(crate) fn parse_extensions(text: &str) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for part in text.split([';', ',', ' ', '\t']) {
-        let ext = part.trim().trim_start_matches('*').trim_start_matches('.');
-        if ext.is_empty() {
-            continue;
-        }
-        let ext: String = ext.chars().flat_map(char::to_lowercase).collect();
-        if !out.contains(&ext) {
-            out.push(ext);
-        }
-    }
-    out
 }

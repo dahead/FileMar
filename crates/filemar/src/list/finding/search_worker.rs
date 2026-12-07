@@ -169,7 +169,7 @@ pub(super) fn spawn(
                     };
                     let add_hit = |hit: filemar_fs::search::ContentHit| {
                         let (Some(parent), Some(name)) = (hit.path.parent(), hit.path.file_name()) else { return };
-                        lock().add(parent, name, hit.meta, Some(format!("{}: {}", hit.line, hit.snippet)));
+                        lock().add(parent, name, hit.meta, Some(hit.found.to_string()));
                     };
                     let reader = reader.as_ref();
                     search::content_search_where(local, &query, reader, &options, &control, &mut accept, &add_hit);
@@ -184,7 +184,7 @@ pub(super) fn spawn(
                     &control,
                     &mut progress,
                     &|hit| {
-                        let matched = hit.line.map(|(line, text)| format!("{line}: {text}"));
+                        let matched = hit.found.map(ToString::to_string);
                         lock().add(hit.dir, hit.name, hit.meta, matched);
                     },
                 );

@@ -6,8 +6,10 @@
 mod criteria;
 mod definition;
 
-pub use criteria::{Hit, parse_date, run};
-pub use definition::{Modified, Period, SavedSearch, SavedSearchId, SizeLimit, SizeUnit};
+use std::path::Path;
+
+pub use criteria::{Hit, run};
+pub use definition::{Modified, Period, SavedSearch, SavedSearchId, SizeLimit, SizeUnit, date_text, parse_date};
 
 /// The search called `name`.
 pub fn by_name<'a>(list: &'a [SavedSearch], name: &str) -> Option<&'a SavedSearch> {
@@ -25,15 +27,11 @@ pub fn name_taken(list: &[SavedSearch], name: &str, except: SavedSearchId) -> bo
     list.iter().any(|s| s.id != except && s.name.to_lowercase() == name)
 }
 
-/// The name a search of `folder` gets when the user gives none: the folder's name, or with `-1`, `-2` … behind it
-/// when another search has it already.
-pub fn suggest_name(list: &[SavedSearch], folder: &str, except: SavedSearchId, fallback: &str) -> String {
-    let trimmed = folder.trim().trim_end_matches(['/', '\\']);
-    // A root (`/`) has no name of its own.
-    let base = match trimmed.rsplit(['/', '\\']).next() {
-        Some(last) if !last.is_empty() => last,
-        _ => fallback,
-    };
+/// The name a search of `folder` gets when the user gives none: the folder's name (`fallback` for a root, which
+/// has none), or with `-1`, `-2` … behind it when another search has it already.
+pub fn suggest_name(list: &[SavedSearch], folder: &Path, except: SavedSearchId, fallback: &str) -> String {
+    let name = folder.file_name().map(|name| name.to_string_lossy());
+    let base = name.as_deref().unwrap_or(fallback);
     if !name_taken(list, base, except) {
         return base.to_owned();
     }

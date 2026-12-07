@@ -5,27 +5,26 @@ use super::definition::{Modified, Period, SavedSearch, SizeLimit};
 use crate::control::Control;
 use crate::listing::DirReader;
 use crate::listing::ItemMeta;
-use crate::listing::{Kind, TextFilter};
+use crate::listing::{Ext, ExtList, Kind, TextFilter};
 use crate::path::LocalPath;
-use crate::search::{SearchOptions, content_search_where, walk};
+use crate::search::{LineMatch, SearchOptions, Searched, content_search_where, walk};
 use crate::time::Timestamp;
-use chrono::{DateTime, Local, Months, NaiveDate};
+use chrono::{DateTime, Local, Months};
 use std::ffi::OsStr;
 
-/// A hit of a saved search: its folder, its name, its metadata and, for a content search, the number and text of
-/// its first matching line.
+/// A hit of a saved search: its folder, its name, its metadata and, for a content search, its first matching line.
 #[derive(Clone, Copy, Debug)]
 pub struct Hit<'a> {
     pub dir: &'a LocalPath,
     pub name: &'a OsStr,
     pub meta: ItemMeta,
-    pub line: Option<(usize, &'a str)>,
+    pub found: Option<&'a LineMatch>,
 }
 
 /// The criteria of a [`SavedSearch`], ready to test entries.
-pub(crate) struct Criteria {
+pub(crate) struct Criteria<'a> {
     name: Option<TextFilter>,
-    extensions: Vec<String>,
+    extensions: &'a ExtList,
     /// The file sizes that match; with one set, folders (whose size is not known while walking) do not match.
     size: Option<SizeRange>,
     modified: TimeRange,
@@ -68,12 +67,12 @@ impl TimeRange {
     }
 }
 
-impl Criteria {
+impl<'a> Criteria<'a> {
     /// Compiles `search`'s criteria; relative date ranges count back from `now`.
-    pub(super) fn new(search: &SavedSearch, now: DateTime<Local>) -> Self {
+    pub(super) fn new(search: &'a SavedSearch, now: DateTime<Local>) -> Self {
         Self {
             name: TextFilter::new(&search.name_pattern),
-            extensions: super::definition::parse_extensions(&search.extensions),
+            extensions: &search.extensions,
             size: SizeRange::between(search.min_size, search.max_size),
             modified: date_range(&search.modified, now),
             kind: search.kind,
@@ -102,23 +101,11 @@ impl Criteria {
         }
         lower.clear();
         lower.extend(name.to_string_lossy().chars().flat_map(char::to_lowercase));
-        if !self.extensions.is_empty() {
-            let ext = match lower.rfind('.') {
-                Some(p) if p > 0 => &lower[p + 1..],
-                _ => return false,
-            };
-            if !self.extensions.iter().any(|e| e == ext) {
-                return false;
-            }
+        if !self.extensions.is_empty() && !Ext::of_name(lower).is_some_and(|ext| self.extensions.contains(&ext)) {
+            return false;
         }
         self.name.as_ref().is_none_or(|f| f.matches(lower))
     }
-}
-
-/// A typed date: `YYYY-MM-DD` or `DD.MM.YYYY`.
-pub fn parse_date(text: &str) -> Option<NaiveDate> {
-    let text = text.trim();
-    NaiveDate::parse_from_str(text, "%Y-%m-%d").or_else(|_| NaiveDate::parse_from_str(text, "%d.%m.%Y")).ok()
 }
 
 /// The modification time range of `modified`; a limit before the earliest time chrono knows is no limit.
@@ -137,15 +124,16 @@ fn date_range(modified: &Modified, now: DateTime<Local>) -> TimeRange {
         Modified::Within { count, unit } => TimeRange { since: back(*count, *unit), until: None },
         Modified::OlderThan { count, unit } => TimeRange { since: None, until: back(*count, *unit) },
         Modified::Between { from, to } => TimeRange {
-            since: parse_date(from).and_then(crate::listing::local_day_start),
-            until: parse_date(to).and_then(|d| d.succ_opt()).and_then(crate::listing::local_day_start),
+            since: from.and_then(crate::listing::local_day_start),
+            until: to.and_then(|d| d.succ_opt()).and_then(crate::listing::local_day_start),
         },
     }
 }
 
 /// Searches below `search.folder` for entries matching its criteria (and containing its content text). Hits arrive
 /// in `on_hit`, from worker threads for a content search; `progress` gets each folder as the walk enters it. Stops
-/// after `max_results` hits; returns their number.
+/// after `max_results` hits; returns their number and the folders that could not be read. A search without a
+/// folder finds nothing.
 pub fn run(
     search: &SavedSearch,
     reader: &dyn DirReader,
@@ -153,9 +141,9 @@ pub fn run(
     control: &Control,
     progress: &mut dyn FnMut(&LocalPath),
     on_hit: &(dyn Fn(Hit<'_>) + Sync),
-) -> usize {
+) -> Searched {
+    let Some(root) = &search.folder else { return Searched::default() };
     let criteria = Criteria::new(search, Local::now());
-    let root = LocalPath::stored(&search.folder);
     let options = SearchOptions { recursive: search.subfolders, include_hidden: search.hidden, max_results };
     let mut lower = String::new();
     // The walk hands every entry of a folder the same path: a new address or length means a new folder.
@@ -169,22 +157,22 @@ pub fn run(
     };
     if search.content.trim().is_empty() {
         let mut hits = 0;
-        walk(&root, reader, &options, control, &mut |dir, name, meta| {
+        let unreadable = walk(root, reader, &options, control, &mut |dir, name, meta| {
             entered(dir);
             if criteria.matches(name, meta, &mut lower) {
                 hits += 1;
-                on_hit(Hit { dir, name, meta: *meta, line: None });
+                on_hit(Hit { dir, name, meta: *meta, found: None });
             }
             hits < max_results
         });
-        return hits;
+        return Searched { hits, unreadable };
     }
     let mut accept = |dir: &LocalPath, name: &OsStr, meta: &ItemMeta| {
         entered(dir);
         criteria.matches(name, meta, &mut lower)
     };
-    content_search_where(&root, &search.content, reader, &options, control, &mut accept, &|hit| {
+    content_search_where(root, &search.content, reader, &options, control, &mut accept, &|hit| {
         let (Some(dir), Some(name)) = (hit.path.folder(), hit.path.file_name()) else { return };
-        on_hit(Hit { dir: &dir, name, meta: hit.meta, line: Some((hit.line, &hit.snippet)) });
+        on_hit(Hit { dir: &dir, name, meta: hit.meta, found: Some(&hit.found) });
     })
 }

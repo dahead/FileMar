@@ -10,12 +10,12 @@ use crate::list::{Cleared, FileList};
 use filemar_fs::path::Place;
 use filemar_fs::search::{self, SavedSearch};
 use gpui::Context;
-use std::path::Path;
 
 /// The folder `saved` searches below, read from its text once; else the message id saying why it cannot run (no
 /// folder, or one on a server).
 fn saved_root(saved: &SavedSearch) -> Result<Place, ReadError> {
-    match crate::archive::place_of(Path::new(&saved.folder)) {
+    // Read as a place again: a hand-edited file may name a server.
+    match saved.folder.as_deref().and_then(crate::archive::place_of) {
         Some(root) if root.is_remote() => Err(ReadError::SearchOnServer),
         Some(root) => Ok(root),
         None => Err(ReadError::SavedSearchNoFolder),

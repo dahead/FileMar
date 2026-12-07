@@ -8,11 +8,13 @@ use crate::dialogs::DialogMode;
 use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
+use filemar_fs::listing::ExtList;
+use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::search::{self, Modified, SavedSearch, SavedSearchId, SizeLimit, SizeUnit};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, PathPromptOptions, Window};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub(crate) enum SavedSearchEvent {
     Cancel,
@@ -86,18 +88,20 @@ impl SavedSearchDialog {
         } else {
             "/home/me"
         };
-        let folder = field(&search.folder, example_folder, window, cx);
+        let folder_text = search.folder.as_ref().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+        let folder = field(&folder_text, example_folder, window, cx);
         cx.observe(&folder, |this, _, cx| this.check_folder(cx)).detach();
         let others =
             SettingsStore::read(cx).search.saved_searches.iter().filter(|s| s.id != search.id).cloned().collect();
         let name = field(&search.name, "", window, cx);
         let name_pattern = field(&search.name_pattern, t("saved_search.name_pattern_placeholder"), window, cx);
-        let extensions = field(&search.extensions, "jpg; png; pdf", window, cx);
+        let extensions = field(&search.extensions.to_string(), "jpg; png; pdf", window, cx);
         let content = field(&search.content, t("saved_search.content_placeholder"), window, cx);
         let min_size = field(&size_text(search.min_size), "10", window, cx);
         let max_size = field(&size_text(search.max_size), "500", window, cx);
-        let from = field(from, "2026-01-31", window, cx);
-        let to = field(to, "2026-12-31", window, cx);
+        let date = |date: Option<chrono::NaiveDate>| date.map(search::date_text).unwrap_or_default();
+        let from = field(&date(from), "2026-01-31", window, cx);
+        let to = field(&date(to), "2026-12-31", window, cx);
         let mut this = Self {
             id: search.id,
             mode,
@@ -149,7 +153,7 @@ impl SavedSearchDialog {
 
     /// The name a search without a name of its own gets (the name field's placeholder).
     pub(super) fn suggested_name(&self, cx: &App) -> String {
-        let folder = self.inputs.folder.read(cx).text();
+        let folder = Path::new(self.inputs.folder.read(cx).text().trim());
         search::suggest_saved_name(&self.others, folder, self.id, t("saved_search.default_name"))
     }
 
@@ -188,6 +192,7 @@ impl SavedSearchDialog {
     pub(super) fn search(&self, cx: &App) -> SavedSearch {
         let (inputs, choices) = (&self.inputs, &self.choices);
         let text = |e: &Entity<TextInput>| e.read(cx).text().trim().to_owned();
+        let date = |e: &Entity<TextInput>| search::parse_date(e.read(cx).text());
         let name = match text(&inputs.name) {
             n if n.is_empty() => self.suggested_name(cx),
             n => n,
@@ -197,16 +202,16 @@ impl SavedSearchDialog {
             DateMode::Any => Modified::Any,
             DateMode::Within => Modified::Within { count, unit: choices.period },
             DateMode::OlderThan => Modified::OlderThan { count, unit: choices.period },
-            DateMode::Between => Modified::Between { from: text(&inputs.from), to: text(&inputs.to) },
+            DateMode::Between => Modified::Between { from: date(&inputs.from), to: date(&inputs.to) },
         };
         SavedSearch {
             id: self.id,
             name,
-            folder: text(&inputs.folder),
+            folder: local_folder(inputs.folder.read(cx).text()),
             subfolders: choices.subfolders,
             hidden: choices.hidden,
             name_pattern: text(&inputs.name_pattern),
-            extensions: text(&inputs.extensions),
+            extensions: ExtList::parse(inputs.extensions.read(cx).text()),
             content: text(&inputs.content),
             kind: choices.kind,
             min_size: Self::size(&inputs.min_size, choices.min_unit, cx).ok().flatten(),
@@ -232,7 +237,7 @@ impl SavedSearchDialog {
         if on_server(folder) {
             return Some(tr_mark!("list.search_not_on_server"));
         }
-        if self.folder_check.missing() {
+        if self.folder_check.missing() || local_folder(folder).is_none() {
             return Some(tr_mark!("saved_search.folder_not_found"));
         }
         if let Some(problem) = self.name_problem(cx) {
@@ -286,4 +291,9 @@ impl SavedSearchDialog {
 /// Whether the typed folder is a server's (a saved search runs only on this computer).
 fn on_server(text: &str) -> bool {
     crate::nav::typed::place(text, None).is_ok_and(|place| place.is_remote())
+}
+
+/// The folder on this computer the typed text names; `None` for any other place and for no text.
+fn local_folder(text: &str) -> Option<LocalPath> {
+    crate::nav::typed::place(text.trim(), None).ok().and_then(Place::into_local_folder)
 }

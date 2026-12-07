@@ -49,7 +49,12 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut 
         r.add(help_text(help, p));
     }
     let shown: Vec<Entry<_>> = (s.search.saved_searches.iter())
-        .map(|x| Entry { key: x.id, path: x.folder.clone(), name: x.name.clone().into(), hidden: false })
+        .map(|x| Entry {
+            key: x.id,
+            path: x.folder.as_ref().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default(),
+            name: x.name.clone().into(),
+            hidden: false,
+        })
         .collect();
     if shown.is_empty() {
         let empty = t("prefs.no_saved_searches");

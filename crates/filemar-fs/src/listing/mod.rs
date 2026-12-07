@@ -3,6 +3,7 @@
 
 mod attrs;
 mod changes;
+mod ext_list;
 mod extensions;
 mod file_type;
 mod filter;
@@ -12,6 +13,7 @@ mod ix;
 mod natural;
 mod shown;
 mod sort;
+pub use ext_list::ExtList;
 pub use extensions::{ExtId, ExtTable, Extensions};
 pub use file_type::{Ext, FileType};
 pub use ix::{ItemIx, ItemVec};

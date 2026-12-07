@@ -21,8 +21,8 @@ use crate::prefs::SavedSearchHost;
 use crate::sidebar::Row;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::undo::UndoEntry;
-use filemar_fs::listing::{Age, MinSize};
-use filemar_fs::path::Place;
+use filemar_fs::listing::{Age, ExtList, MinSize};
+use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::search::{self, Modified, Period, SavedSearch, SavedSearchId, SizeLimit, SizeUnit};
 use filemar_i18n::t;
 use filemar_ui_base::notice::Notice;
@@ -163,7 +163,7 @@ pub(super) fn put_back(before: Option<&SavedSearch>, after: Option<&SavedSearch>
 /// A new search from what the active tab shows: its folder (a saved search's view: a copy of that search), its
 /// search text and quick filters, hidden items as shown.
 fn draft(list: Option<Entity<FileList>>, cx: &App) -> SavedSearch {
-    let home = || std::env::home_dir().map(|h| h.to_string_lossy().into_owned()).unwrap_or_default();
+    let home = || std::env::home_dir().map(LocalPath::from_system);
     let mut draft = SavedSearch { hidden: SettingsStore::read(cx).list.show_hidden, ..SavedSearch::default() };
     let Some(list) = list else {
         draft.folder = home();
@@ -173,9 +173,7 @@ fn draft(list: Option<Entity<FileList>>, cx: &App) -> SavedSearch {
     if let Some(shown) = l.shown_saved_search() {
         return SavedSearch { id: SavedSearchId::new(), name: String::new(), ..shown.clone() };
     }
-    let folder = l.folder();
-    let real = l.place().is_some_and(filemar_fs::path::Place::items_local);
-    draft.folder = if real { folder.to_string_lossy().into_owned() } else { home() };
+    draft.folder = l.place().and_then(Place::local_folder).cloned().or_else(home);
     let find = l.find();
     let text = find.text().trim().to_owned();
     match l.search_scope() {
@@ -193,7 +191,7 @@ fn draft(list: Option<Entity<FileList>>, cx: &App) -> SavedSearch {
     }
     let quick = find.quick();
     draft.kind = quick.kind;
-    draft.extensions = quick.extension.as_ref().map(ToString::to_string).unwrap_or_default();
+    draft.extensions = quick.extension.clone().map(ExtList::one).unwrap_or_default();
     let size = |value, unit| Some(SizeLimit { value, unit });
     draft.min_size = match quick.min_size {
         MinSize::Any => None,

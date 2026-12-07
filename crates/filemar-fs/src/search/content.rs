@@ -4,14 +4,16 @@
 //! 64 KB, so a search thread holds a few hundred KB however long a file's lines are.
 
 use super::scan::{Needle, Scanner, Utf16Reader};
-use super::{SearchOptions, walk};
+use super::{SearchOptions, Searched, walk};
 use crate::control::Control;
 use crate::listing::DirReader;
 use crate::listing::{CloudState, ItemMeta};
 use crate::path::LocalPath;
 use std::ffi::OsStr;
+use std::fmt;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader};
+use std::num::NonZeroUsize;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, mpsc};
@@ -86,19 +88,32 @@ const SKIPPED_EXTENSIONS: &[&str] = &[
     "bz2",
 ];
 
+/// The first line of a file that contains the searched text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LineMatch {
+    /// 1-based line number.
+    pub line: NonZeroUsize,
+    /// The trimmed line, shortened to a window around the match if it is long.
+    pub snippet: String,
+}
+
+/// As shown in the search results: `12: the line`.
+impl fmt::Display for LineMatch {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.line, self.snippet)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContentHit {
     pub path: LocalPath,
     /// Metadata of the file as seen while walking.
     pub meta: ItemMeta,
-    /// 1-based number of the first matching line.
-    pub line: usize,
-    /// The trimmed line, shortened to a window around the match if it is long.
-    pub snippet: String,
+    pub found: LineMatch,
 }
 
 /// Searches the files below `root` for `term` with several worker threads (half the cores, 2..=8). Hits
-/// arrive in `on_hit` from the worker threads; returns the number of hits.
+/// arrive in `on_hit` from the worker threads; returns their number and the folders that could not be read.
 pub fn content_search(
     root: &LocalPath,
     term: &str,
@@ -106,7 +121,7 @@ pub fn content_search(
     options: &SearchOptions,
     control: &Control,
     on_hit: &(dyn Fn(ContentHit) + Sync),
-) -> usize {
+) -> Searched {
     content_search_where(root, term, reader, options, control, &mut |_, _, _| true, on_hit)
 }
 
@@ -120,17 +135,17 @@ pub fn content_search_where(
     control: &Control,
     accept: &mut dyn FnMut(&LocalPath, &OsStr, &ItemMeta) -> bool,
     on_hit: &(dyn Fn(ContentHit) + Sync),
-) -> usize {
+) -> Searched {
     let term = term.trim().to_lowercase();
     if term.is_empty() {
-        return 0;
+        return Searched::default();
     }
     let needle = Needle::new(&term);
     let workers = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(2, 8));
     let hits = AtomicUsize::new(0);
     let (tx, rx) = mpsc::sync_channel::<(LocalPath, ItemMeta)>(1024);
     let rx = Mutex::new(rx);
-    std::thread::scope(|s| {
+    let unreadable = std::thread::scope(|s| {
         for _ in 0..workers {
             s.spawn(|| {
                 let mut scanner = Scanner::default();
@@ -139,15 +154,15 @@ pub fn content_search_where(
                     if control.is_cancelled() || hits.load(Ordering::Relaxed) >= options.max_results {
                         continue; // drain the queue so the walker can finish
                     }
-                    if let Ok(Some((line, snippet))) = find_with(&path, &needle, &mut scanner)
+                    if let Ok(Some(found)) = find_with(&path, &needle, &mut scanner)
                         && hits.fetch_add(1, Ordering::Relaxed) < options.max_results
                     {
-                        on_hit(ContentHit { path, meta, line, snippet });
+                        on_hit(ContentHit { path, meta, found });
                     }
                 }
             });
         }
-        walk(root, reader, options, control, &mut |dir, name, meta| {
+        let unreadable = walk(root, reader, options, control, &mut |dir, name, meta| {
             let accepted = accept(dir, name, meta);
             let candidate = accepted
                 && !meta.kind.is_folder()
@@ -161,8 +176,9 @@ pub fn content_search_where(
             hits.load(Ordering::Relaxed) < options.max_results
         });
         drop(tx);
+        unreadable
     });
-    hits.load(Ordering::Relaxed).min(options.max_results)
+    Searched { hits: hits.load(Ordering::Relaxed).min(options.max_results), unreadable }
 }
 
 fn has_skipped_extension(name: &str) -> bool {
@@ -175,14 +191,13 @@ fn has_skipped_extension(name: &str) -> bool {
     }
 }
 
-/// First line of `path` containing `term_lower` (lowercase), as (1-based line number, snippet).
-/// `Ok(None)` for binary files and files without a match.
-pub fn find_in_file(path: &Path, term_lower: &str) -> io::Result<Option<(usize, String)>> {
+/// First line of `path` containing `term_lower` (lowercase). `Ok(None)` for binary files and files without a match.
+pub fn find_in_file(path: &Path, term_lower: &str) -> io::Result<Option<LineMatch>> {
     find_with(path, &Needle::new(term_lower), &mut Scanner::default())
 }
 
 /// [`find_in_file`] with a prepared needle and the buffers of the calling thread.
-fn find_with(path: &Path, needle: &Needle, scanner: &mut Scanner) -> io::Result<Option<(usize, String)>> {
+fn find_with(path: &Path, needle: &Needle, scanner: &mut Scanner) -> io::Result<Option<LineMatch>> {
     let mut file = BufReader::with_capacity(64 * 1024, File::open(path)?);
     let head = file.fill_buf()?;
     if head.starts_with(&[0xFF, 0xFE]) || head.starts_with(&[0xFE, 0xFF]) {
