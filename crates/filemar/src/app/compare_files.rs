@@ -12,6 +12,7 @@ use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::ops::{self, JobSpec};
 use filemar_core::session::WindowId;
+use filemar_fs::listing::Hidden;
 use filemar_fs::transfer::JobId;
 use filemar_fs::transfer::{ConflictPolicy, Resolution};
 use filemar_i18n::t;
@@ -87,8 +88,11 @@ fn other_half_file(tabs: &crate::tabs::Tabs, cx: &App) -> Option<PathBuf> {
 
 /// Starts the comparison job for window `id`.
 fn start_compare(files: Vec<PathBuf>, folders: Vec<PathBuf>, id: &WindowId, cx: &mut App) {
+    // Only items on this computer are compared (the lists that offer it show them; a chosen file is one).
+    let local = |paths: Vec<PathBuf>| paths.iter().filter_map(|p| crate::archive::local_path(p)).collect();
+    let (files, folders) = (local(files), local(folders));
     // Hidden files below the folders as the lists show them.
-    let hidden = SettingsStore::read(cx).list.show_hidden;
+    let hidden = Hidden::from_show_hidden(SettingsStore::read(cx).list.show_hidden);
     let spec = JobSpec::Compare { files, folders, hidden, result: Default::default() };
     // A comparison has no conflicts to decide.
     ops::start_job(spec, ConflictPolicy::Fixed(Resolution::Skip), id, cx);

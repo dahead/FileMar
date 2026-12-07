@@ -54,7 +54,9 @@ impl ViewHost for AppViewHost {
     }
 
     fn cut_marks<'a>(&self, cx: &'a App) -> Option<CutMarks<'a>> {
-        CutMark::get(cx).map(|c| CutMarks { folder: &c.folder, names: &c.names, version: c.version })
+        let mark = CutMark::get(cx)?;
+        let items = mark.items.as_ref()?;
+        Some(CutMarks { folder: &items.folder, names: &items.names, version: mark.version.get() })
     }
 
     fn tags_under(&self, folder: LocalPath) -> Vec<(LocalPath, ItemTags)> {

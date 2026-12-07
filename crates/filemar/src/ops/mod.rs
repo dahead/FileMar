@@ -14,6 +14,7 @@ pub(crate) mod clip;
 pub(crate) mod conflict;
 pub(crate) mod error_lines;
 mod handover;
+pub(crate) use handover::FinishSeq;
 use handover::Refusal;
 pub(crate) mod history;
 pub(crate) mod look;
@@ -32,11 +33,12 @@ mod trash_jobs;
 
 use crate::app_state::settings_store::SettingsStore;
 use filemar_core::session::WindowId;
+use filemar_fs::path::ItemPath;
 use filemar_fs::transfer::JobId;
 pub(crate) use operations::Operations;
 use poll::POLL_INTERVAL;
 pub(crate) use spec::{JobBody, JobSpec};
-pub(crate) use task::Task;
+pub(crate) use task::{Ending, Task, TaskPhase};
 use task_list::DONE_SHOWN;
 pub(crate) use task_list::TaskList;
 
@@ -94,38 +96,39 @@ pub(crate) fn expire(cx: &mut App) {
 
 /// Copies or moves (`mode`) `sources` into `target` for the window with session id `origin`; the user decides its
 /// conflicts.
-pub(crate) fn transfer(mode: TransferMode, sources: Vec<PathBuf>, target: PathBuf, origin: &WindowId, cx: &mut App) {
+pub(crate) fn transfer(mode: TransferMode, sources: Vec<ItemPath>, target: ItemPath, origin: &WindowId, cx: &mut App) {
     transfer_with(mode, sources, target, ConflictPolicy::Ask, origin, cx);
 }
 
 /// [`transfer`] with `conflict` answering its conflicts.
 pub(crate) fn transfer_with(
     mode: TransferMode,
-    sources: Vec<PathBuf>,
-    target: PathBuf,
+    sources: Vec<ItemPath>,
+    target: ItemPath,
     conflict: ConflictPolicy,
     origin: &WindowId,
     cx: &mut App,
 ) {
     if !sources.is_empty() {
-        start_op(JobSpec::transfer(mode, sources, target), conflict, origin, cx);
+        start_job(JobSpec::transfer(mode, sources, target), conflict, origin, cx);
     }
 }
 
 /// Trashes or deletes (`removal`) `sources` for window `origin`.
-pub(crate) fn remove(removal: Removal, sources: Vec<PathBuf>, origin: &WindowId, cx: &mut App) {
+pub(crate) fn remove(removal: Removal, sources: Vec<ItemPath>, origin: &WindowId, cx: &mut App) {
     if !sources.is_empty() {
-        start_op(JobSpec::remove(removal, sources), ConflictPolicy::Ask, origin, cx);
+        start_job(JobSpec::remove(removal, sources), ConflictPolicy::Ask, origin, cx);
     }
 }
 
-/// Starts a copy, move, trash or delete; `None` (a path neither on this computer nor on a server) is refused before
-/// anything happens, like a folder into itself.
-fn start_op(spec: Option<JobSpec>, conflict: ConflictPolicy, origin: &WindowId, cx: &mut App) {
-    match spec {
-        Some(spec) => start_job(spec, conflict, origin, cx),
-        None => cx.update_global::<Operations, _>(|ops, _| ops.refuse(origin, Refusal::NotHere)),
+/// `paths` (items of a list, the clipboard, a drag) as items on this computer or on a server; when one is neither,
+/// the operation is refused before anything happens and window `origin` says so.
+pub(crate) fn items_or_refuse(paths: &[PathBuf], origin: &WindowId, cx: &mut App) -> Option<Vec<ItemPath>> {
+    let items: Option<Vec<ItemPath>> = paths.iter().map(|p| crate::archive::item_path(p)).collect();
+    if items.is_none() {
+        cx.update_global::<Operations, _>(|ops, _| ops.refuse(origin, Refusal::NotHere));
     }
+    items
 }
 
 /// Starts `spec` on the undo stack of window `origin`; `conflict` answers its conflicts.

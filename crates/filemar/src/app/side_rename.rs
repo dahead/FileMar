@@ -10,6 +10,7 @@ use super::nav_pane;
 use super::nav_pane::NavPane;
 use super::part::{WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
+use crate::ops::rename::RenameKind;
 use crate::sidebar::{Row, RowTarget, Section};
 use crate::widgets::{self, InputEvent, TextInput};
 use filemar_core::tags::TagNameProblem;
@@ -25,7 +26,6 @@ use gpui::{
     AnyElement, App, AppContext as _, Entity, Focusable as _, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription, Window, deferred, div, px,
 };
-use std::ffi::OsString;
 use std::path::Path;
 
 /// What a rename in the pane changes.
@@ -337,10 +337,10 @@ fn rename_item(path: &Path, original: &str, text: &str, wcx: &mut WinCx<'_, '_>)
         return;
     }
     let Some(to) = FileName::new(&new) else { return };
-    let case_only = platform.path_case().eq(&new, original);
-    let (at, from, old) = (folder.clone(), path.to_path_buf(), OsString::from(original));
+    let kind = RenameKind::of(original, &to);
     // The navigation pane renames only items on this computer.
-    let work = move || crate::ops::rename::rename_item(&at, &from, &old, &to, case_only, false);
+    let Some(from) = crate::archive::local_path(path).map(ItemPath::Local) else { return };
+    let work = move || crate::ops::rename::rename_item(&from, &to, kind);
     let old = original.to_owned();
     filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "rename", work, |root, result, window, cx| match result {
         None => {}

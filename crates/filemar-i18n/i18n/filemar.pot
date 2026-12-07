@@ -1874,6 +1874,18 @@ msgid_plural "find.unreadable_folders"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "format.hours_minutes"
+msgstr ""
+
+msgid "format.minutes"
+msgstr ""
+
+msgid "format.percent"
+msgstr ""
+
+msgid "format.seconds"
+msgstr ""
+
 msgid "fps.accent_color"
 msgstr ""
 
@@ -2837,6 +2849,9 @@ msgid "ops.pause_all"
 msgstr ""
 
 msgid "ops.paused"
+msgstr ""
+
+msgid "ops.per_second"
 msgstr ""
 
 msgid "ops.permanently_delete"

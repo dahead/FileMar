@@ -4,6 +4,7 @@
 //! every finished file operation.
 
 use crate::app_state::session_store::SessionStore;
+use crate::ops::FinishSeq;
 use filemar_core::session::WindowId;
 use filemar_core::shelf::{Added, Shelf, ShelfItem};
 use filemar_fs::listing::{ItemKind, stat_std};
@@ -21,7 +22,7 @@ pub(crate) struct Status {
     running: bool,
     again: bool,
     /// `Operations::finished` when the last check started (`None`: never checked).
-    seen_finished: Option<u64>,
+    seen_finished: Option<FinishSeq>,
 }
 
 impl Global for Status {}
@@ -123,9 +124,8 @@ pub(crate) fn transfer(mode: TransferMode, target: &Place, origin: &WindowId, cx
         };
     }
     let (local, remote): (Vec<ItemPath>, Vec<ItemPath>) = plan.sources.into_iter().partition(ItemPath::is_local);
-    let paths = |items: Vec<ItemPath>| items.into_iter().map(ItemPath::into_path_buf).collect::<Vec<PathBuf>>();
-    for sources in [paths(local), paths(remote)].into_iter().filter(|s| !s.is_empty()) {
-        crate::ops::transfer(mode, sources, target.to_path_buf(), origin, cx);
+    for sources in [local, remote].into_iter().filter(|s| !s.is_empty()) {
+        crate::ops::transfer(mode, sources, target.clone(), origin, cx);
     }
     let keep = plan.refused;
     SessionStore::change(cx, |s| {
@@ -148,7 +148,7 @@ pub(crate) fn follow_operations(cx: &mut App) {
     if get(cx).is_empty() {
         return;
     }
-    let finished = cx.try_global::<crate::ops::Operations>().map_or(0, |o| o.handover().finished());
+    let finished = cx.try_global::<crate::ops::Operations>().map_or(FinishSeq::default(), |o| o.handover().finished());
     let seen = cx.try_global::<Status>().and_then(|s| s.seen_finished);
     if seen != Some(finished) {
         check(cx);
@@ -161,7 +161,7 @@ pub(crate) fn check(cx: &mut App) {
     if !cx.has_global::<Status>() {
         cx.set_global(Status::default());
     }
-    let finished = cx.try_global::<crate::ops::Operations>().map_or(0, |o| o.handover().finished());
+    let finished = cx.try_global::<crate::ops::Operations>().map_or(FinishSeq::default(), |o| o.handover().finished());
     let busy = cx.update_global::<Status, _>(|s, _| {
         s.seen_finished = Some(finished);
         if s.running {

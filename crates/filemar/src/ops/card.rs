@@ -7,12 +7,12 @@
 use super::error_lines::{self, MAX_ERROR_LINES};
 use super::look::{self, Icon};
 use super::queue::Waiting;
-use super::task::Task;
+use super::task::{Ending, Task, TaskPhase};
 use super::{Operations, TaskList, progress};
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::Tooltip;
 use crate::widgets::selectable::{self, Selectable};
-use filemar_fs::transfer::JobId;
+use filemar_fs::transfer::{JobId, JobKind};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::format;
@@ -24,6 +24,7 @@ use gpui::{
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 use std::rc::Rc;
+use std::time::Duration;
 
 /// Undoes an operation (the window's Undo).
 pub(crate) type Undo = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -44,49 +45,69 @@ pub(crate) struct CardCtx<'a> {
 
 /// The card of one operation.
 pub(crate) fn card(task: &Task, ctx: &CardCtx, cx: &App) -> AnyElement {
-    let (id, p) = (task.id(), ctx.p);
-    let (finished, errors, cancelled) = (task.is_finished(), task.error_count(), task.is_cancelled());
-    let (icon, icon_color) = if !finished || cancelled {
-        (task.text().icon, p.text_secondary)
-    } else if errors > 0 {
-        (Icon::Warning, Tone::Warning.color(p))
-    } else {
-        (Icon::Done, p.accent)
-    };
-    let title_text = if cancelled { &task.text().running } else { task.title() };
+    let (id, p, phase) = (task.id(), ctx.p, task.phase());
     let title = div()
         .id(("op-title", id.get()))
         .truncate()
-        .child(title_text.to_owned())
+        .child(task.title().to_owned())
         .when(!task.text().detail.is_empty(), |d| d.tooltip(Tooltip::text(task.text().detail.clone())));
-    let header =
-        look::header(look::icon_cell(icon, icon_color), title, sub_line(task, p, cx)).children(buttons(task, ctx));
+    let header = look::header(status_icon(task.text().kind, phase.ending(), p), title, sub_line(task, p, cx))
+        .children(buttons(task, &phase, ctx));
     let mut card = look::card(p).child(header);
-    if !finished && task.conflicts().pending().is_none() && !task.is_waiting() {
-        let fill = if task.is_paused() { p.text_tertiary } else { p.accent };
-        let progress = task.progress();
-        let bar = progress::bar_in(progress.glide(), progress.snapshot().indeterminate(), 4.0, fill, p, ctx.reduced);
+    if let Some(bar) = bar(task, &phase, p, ctx.reduced) {
         card = card.child(look::indented().child(bar));
-        if let Some(name) = progress.snapshot().current.file_name() {
+        if let Some(name) = task.progress().snapshot().current.file_name() {
             let current = div().truncate().text_size(px(m::FONT_SMALL)).text_color(p.text_tertiary);
             card = card.child(look::indented().child(current.child(name.to_string_lossy().into_owned())));
         }
     }
-    if let Some(pending) = task.conflicts().pending() {
-        card = card.child(look::indented().child(super::conflict::view(id, pending, p)));
+    card.children(below(task, &phase, p, ctx.selection, cx)).into_any_element()
+}
+
+/// The icon of a job of `kind`: a check when it is done, a warning when items failed.
+pub(crate) fn status_icon(kind: JobKind, ending: Option<Ending>, p: &Palette) -> gpui::Div {
+    let (icon, color) = match ending {
+        Some(Ending::Done) => (Icon::Done, p.accent),
+        Some(Ending::Failed(_)) => (Icon::Warning, Tone::Warning.color(p)),
+        Some(Ending::Cancelled) | None => (Icon::of_job(kind), p.text_secondary),
+    };
+    look::icon_cell(icon, color)
+}
+
+/// The progress bar while the job's worker runs and asks nothing.
+pub(crate) fn bar(task: &Task, phase: &TaskPhase, p: &Palette, reduced: bool) -> Option<gpui::Div> {
+    let fill = match phase {
+        TaskPhase::Running => p.accent,
+        TaskPhase::Paused => p.text_tertiary,
+        TaskPhase::Waiting { .. } | TaskPhase::Asking(_) | TaskPhase::Finished(_) => return None,
+    };
+    let progress = task.progress();
+    Some(progress::bar_in(progress.glide(), progress.snapshot().indeterminate(), 4.0, fill, p, reduced))
+}
+
+/// What goes under a job's header: the pending conflict, or the failed items when their list is open.
+pub(crate) fn below(
+    task: &Task,
+    phase: &TaskPhase,
+    p: &Palette,
+    selection: &Entity<Selectable<ErrorsOf>>,
+    cx: &App,
+) -> Option<gpui::Div> {
+    match phase {
+        TaskPhase::Asking(pending) => Some(look::indented().child(super::conflict::view(task.id(), pending, p))),
+        _ if task.error_count() > 0 && task.card().errors_open() => {
+            Some(look::indented().child(error_list(task, p, selection, cx)))
+        }
+        _ => None,
     }
-    if errors > 0 && task.card().errors_open() {
-        card = card.child(look::indented().child(error_list(task, p, ctx.selection, cx)));
-    }
-    card.into_any_element()
 }
 
 /// Pause / Resume, Cancel and ✕ while it runs; Undo and ✕ when it is done.
-fn buttons(task: &Task, ctx: &CardCtx) -> Vec<AnyElement> {
+fn buttons(task: &Task, phase: &TaskPhase, ctx: &CardCtx) -> Vec<AnyElement> {
     let (id, p) = (task.id(), ctx.p);
     let mut out = Vec::with_capacity(3);
-    if task.is_finished() {
-        let undo = ctx.undo.as_ref().filter(|(of, _)| *of == id && task.error_count() == 0 && !task.is_cancelled());
+    if let TaskPhase::Finished(ending) = phase {
+        let undo = ctx.undo.as_ref().filter(|(of, _)| *of == id && *ending == Ending::Done);
         if let Some((_, undo)) = undo {
             let undo = undo.clone();
             let button = look::button(("op-undo", id.get()), t("common.undo"), false, p)
@@ -100,27 +121,27 @@ fn buttons(task: &Task, ctx: &CardCtx) -> Vec<AnyElement> {
         out.push(remove.into_any_element());
         return out;
     }
-    if task.is_waiting() {
+    if let TaskPhase::Waiting { .. } = phase {
         let now = look::button(("op-start-now", id.get()), t("ops.start_now"), false, p)
             .tooltip(Tooltip::text(t("ops.start_now_tip")))
             .on_click(move |_, _, cx| cx.update_global::<Operations, _>(|ops, _| ops.start_now(id)));
         out.push(now.into_any_element());
     }
-    if task.conflicts().pending().is_none() {
-        let toggle = move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
-            cx.update_global::<Operations, _>(|ops, _| ops.toggle_pause(id));
-        };
-        let pause = if task.is_paused() {
-            look::button(("op-resume", id.get()), t("ops.resume"), false, p).on_click(toggle).into_any_element()
-        } else {
-            let tip = if task.is_waiting() { t("ops.hold_tip") } else { t("ops.pause") };
-            look::icon_button(("op-pause", id.get()), Icon::Pause, p)
-                .tooltip(Tooltip::text(tip))
-                .on_click(toggle)
-                .into_any_element()
-        };
-        out.push(pause);
-    }
+    let toggle = move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
+        cx.update_global::<Operations, _>(|ops, _| ops.toggle_pause(id));
+    };
+    let pause = match phase {
+        TaskPhase::Paused | TaskPhase::Waiting { held: true } => {
+            Some(look::button(("op-resume", id.get()), t("ops.resume"), false, p).on_click(toggle).into_any_element())
+        }
+        TaskPhase::Running | TaskPhase::Waiting { held: false } => {
+            let tip = if let TaskPhase::Waiting { .. } = phase { t("ops.hold_tip") } else { t("ops.pause") };
+            let button = look::icon_button(("op-pause", id.get()), Icon::Pause, p);
+            Some(button.tooltip(Tooltip::text(tip)).on_click(toggle).into_any_element())
+        }
+        TaskPhase::Asking(_) | TaskPhase::Finished(_) => None,
+    };
+    out.extend(pause);
     let cancel = look::button(("op-cancel", id.get()), t("common.cancel"), false, p)
         .tooltip(Tooltip::text(t("ops.stop_operation_what_done")))
         .on_click(move |_, _, cx| cx.update_global::<Operations, _>(|ops, _| ops.cancel(id)));
@@ -156,63 +177,59 @@ pub(crate) fn sub_line(task: &Task, p: &Palette, cx: &App) -> gpui::Div {
     if let Some(result) = task.compare_result() {
         return compare_line(task, result, line, p);
     }
-    if let Some(outcome) = task.ended().map(|e| &e.outcome) {
-        if outcome.cancelled {
+    match task.phase() {
+        TaskPhase::Finished(Ending::Cancelled) => {
             let counts = counts(task, false);
             let text = if counts.is_empty() {
                 t("common.cancelled").to_owned()
             } else {
                 format!("{} · {counts}", t("common.cancelled"))
             };
-            return line.child(text);
+            line.child(text)
         }
-        let errors = outcome.errors.len();
-        if errors == 0 {
-            let took = duration(task.progress().elapsed().as_secs_f64().max(1.0));
+        TaskPhase::Finished(Ending::Done) => {
+            let took = format::duration_text(task.progress().elapsed().max(Duration::from_secs(1)));
             let text =
                 if s.done_bytes > 0 { tf!("ops.in", size(s.done_bytes), took) } else { tf!("ops.done_in", took) };
-            return line.child(text);
+            line.child(text)
         }
-        let failed = filemar_i18n::tn!("ops.items_failed", errors);
-        let list = if task.card().errors_open() { t("ops.hide_list") } else { t("ops.show_list") };
-        let toggle = look::link(("op-errors", id.get()), list, p)
-            .on_click(move |_, _, cx| super::with_task(id, cx, |t| t.card_mut().toggle_errors()));
-        // The text is put together on the click, not copied into the link on every frame.
-        let copy = look::link(("op-copy", id.get()), t("common.copy"), p)
-            .tooltip(Tooltip::text(t("ops.copy_errors_clipboard")))
-            .on_click(move |_, _, cx| {
-                let text = Operations::get(cx)
-                    .tasks()
-                    .find(id)
-                    .and_then(|task| task.ended().map(|e| error_lines::copied(task.title(), &e.outcome.errors)));
-                if let Some(text) = text {
-                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+        TaskPhase::Finished(Ending::Failed(errors)) => {
+            let failed = filemar_i18n::tn!("ops.items_failed", errors);
+            let list = if task.card().errors_open() { t("ops.hide_list") } else { t("ops.show_list") };
+            let toggle = look::link(("op-errors", id.get()), list, p)
+                .on_click(move |_, _, cx| super::with_task(id, cx, |t| t.card_mut().toggle_errors()));
+            // The text is put together on the click, not copied into the link on every frame.
+            let copy = look::link(("op-copy", id.get()), t("common.copy"), p)
+                .tooltip(Tooltip::text(t("ops.copy_errors_clipboard")))
+                .on_click(move |_, _, cx| {
+                    let text = Operations::get(cx)
+                        .tasks()
+                        .find(id)
+                        .and_then(|task| task.ended().map(|e| error_lines::copied(task.title(), &e.outcome.errors)));
+                    if let Some(text) = text {
+                        cx.write_to_clipboard(ClipboardItem::new_string(text));
+                    }
+                });
+            line.child(failed).child("·").child(toggle).child("·").child(copy)
+        }
+        TaskPhase::Asking(_) => line.child(look::dot(Tone::Warning.color(p))).child(t("ops.waiting_decision")),
+        TaskPhase::Waiting { .. } => line.child(waiting_text(task, cx)),
+        TaskPhase::Running | TaskPhase::Paused if s.indeterminate() => line.child(t("ops.counting_items")),
+        TaskPhase::Paused => line.child(format!("{} · {}", t("ops.paused"), counts(task, true))),
+        TaskPhase::Running => {
+            let rate = task.progress().rate();
+            let mut text = counts(task, rate.is_none());
+            if let Some(rate) = rate {
+                text.push_str(" · ");
+                text.push_str(&rate.text());
+                if let Some(left) = time_left(task) {
+                    text.push_str(" · ");
+                    text.push_str(&tf!("ops.about_left", format::duration_text(left)));
                 }
-            });
-        return line.child(failed).child("·").child(toggle).child("·").child(copy);
-    }
-    if task.conflicts().pending().is_some() {
-        return line.child(look::dot(Tone::Warning.color(p))).child(t("ops.waiting_decision"));
-    }
-    if task.is_waiting() {
-        return line.child(waiting_text(task, cx));
-    }
-    if s.indeterminate() {
-        return line.child(t("ops.counting_items"));
-    }
-    if task.is_paused() {
-        return line.child(format!("{} · {}", t("ops.paused"), counts(task, true)));
-    }
-    let rate = task.progress().rate(task.is_paused());
-    let mut text = counts(task, rate.is_none());
-    if let Some(rate) = rate {
-        text.push_str(&format!(" · {}/s", size(rate as u64)));
-        if let Some(left) = time_left(task) {
-            text.push_str(" · ");
-            text.push_str(&tf!("ops.about_left", duration(left)));
+            }
+            line.child(text)
         }
     }
-    line.child(text)
 }
 
 /// A finished comparison: its answer and "Details…" (the result as a tab), then failed files like other jobs.
@@ -254,7 +271,7 @@ pub(crate) fn details_link(id: JobId, p: &Palette) -> gpui::Stateful<gpui::Div> 
 /// "Waiting for “Copying 3 items to …”", "Held".
 pub(crate) fn waiting_text(task: &Task, cx: &App) -> String {
     match task.waiting().and_then(Waiting::waits_for) {
-        _ if task.is_paused() => t("ops.held").to_owned(),
+        _ if task.phase().is_paused() => t("ops.held").to_owned(),
         Some(behind) => match Operations::get(cx).tasks().find(behind) {
             Some(other) => tf!("ops.waiting_for", other.title()),
             None => t("ops.waiting").to_owned(),
@@ -276,24 +293,26 @@ fn counts(task: &Task, bytes: bool) -> String {
     parts.join(" · ")
 }
 
-/// Seconds left at the current rate, once it is known and the totals are counted.
-pub(crate) fn time_left(task: &Task) -> Option<f64> {
+/// The time left at the current rate while it runs, once the rate is known and the totals are counted.
+pub(crate) fn time_left(task: &Task) -> Option<Duration> {
+    if !matches!(task.phase(), TaskPhase::Running) {
+        return None;
+    }
     let s = task.progress().snapshot();
-    let rate = task.progress().rate(task.is_paused())?;
-    let left = s.total_bytes.saturating_sub(s.done_bytes) as f64 / rate;
-    (left >= 1.0 && !s.counting).then_some(left)
+    let left = task.progress().rate()?.time_for(s.total_bytes.saturating_sub(s.done_bytes));
+    (left >= Duration::from_secs(1) && !s.counting).then_some(left)
 }
 
 /// The summary card's line: `41 % · 1 waits for a decision · about 1 min left`.
 pub(crate) fn summary_line(ops: &TaskList) -> String {
-    let mut parts = vec![format!("{} %", (ops.fraction() * 100.0).floor() as u32)];
+    let mut parts = vec![format::percent_text(ops.fraction())];
     match ops.iter().filter(|t| t.conflicts().pending().is_some()).count() {
         0 => {}
         n => parts.push(filemar_i18n::tn!("ops.wait_decision", n)),
     }
     // Operations run side by side: the slowest decides.
-    if let Some(left) = ops.running().filter_map(time_left).reduce(f64::max) {
-        parts.push(tf!("ops.about_left", duration(left)));
+    if let Some(left) = ops.running().filter_map(time_left).max() {
+        parts.push(tf!("ops.about_left", format::duration_text(left)));
     }
     if ops.running().next().is_none() {
         parts.clear();
@@ -337,14 +356,4 @@ fn number(n: u64) -> String {
     let mut out = String::new();
     format::thousands(n, &mut out);
     out
-}
-
-/// "20 s", "3 min", "1 h 5 min".
-pub(crate) fn duration(secs: f64) -> String {
-    let secs = secs.round() as u64;
-    match secs {
-        0..60 => format!("{secs} s"),
-        60..3600 => format!("{} min", secs.div_ceil(60)),
-        _ => format!("{} h {} min", secs / 3600, (secs % 3600) / 60),
-    }
 }

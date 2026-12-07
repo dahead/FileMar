@@ -13,7 +13,7 @@ use super::undo::UndoSteps;
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::list::FileList;
-use crate::ops::{self, Operations};
+use crate::ops::{self, FinishSeq, Operations};
 use crate::tag_index::TagIndexService;
 use filemar_core::undo::UndoEntry;
 use filemar_ui_base::notice::{Notice, Severity, Shown};
@@ -38,7 +38,7 @@ pub(super) struct Transfers {
     pub(super) dialogs: OpsDialogs,
     message: StatusMessage,
     /// `Operations::finished` last seen (lists showing changed folders reload).
-    finished_seen: u64,
+    finished_seen: FinishSeq,
     /// A paste is reading the clipboard (a second Ctrl+V meanwhile does nothing).
     clip_reading: bool,
     /// The file drag (its address) that was already handed to the system or refused there.
@@ -59,7 +59,7 @@ impl Transfers {
             cards: OpCards::new(cx),
             dialogs: OpsDialogs::new(cx),
             message: StatusMessage::default(),
-            finished_seen: 0,
+            finished_seen: FinishSeq::default(),
             clip_reading: false,
             drag_out_tried: 0,
         }
@@ -95,7 +95,7 @@ impl Transfers {
     }
 
     /// Notes `Operations::finished` as seen; returns the value seen before when it changed.
-    fn seen_finished(&mut self, finished: u64) -> Option<u64> {
+    fn seen_finished(&mut self, finished: FinishSeq) -> Option<FinishSeq> {
         (finished != self.finished_seen).then(|| std::mem::replace(&mut self.finished_seen, finished))
     }
 
@@ -168,13 +168,13 @@ impl Transfers {
             let moved = wcx.cx.update_global::<Operations, _>(|ops, _| ops.handover_mut().take_moved());
             SettingsStore::change_if(wcx.cx, |settings| {
                 let colored = !settings.list.folder_colors.is_empty();
-                for (from, to) in moved.iter().filter(|_| colored) {
-                    settings.list.folder_colors.move_path(from, to);
+                for m in moved.iter().filter(|_| colored) {
+                    settings.list.folder_colors.move_path(&m.from, &m.to);
                 }
                 colored
             });
-            for (from, to) in &moved {
-                tags_follow(from, to, wcx.cx);
+            for m in &moved {
+                tags_follow(&m.from, &m.to, wcx.cx);
             }
         }
         // A decision is waiting: folded single cards fold out, so its buttons are in reach.

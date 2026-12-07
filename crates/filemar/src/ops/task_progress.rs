@@ -13,17 +13,36 @@ pub(crate) struct TaskProgress {
     /// The job's counters (empty ones until the job runs).
     counters: Arc<Progress>,
     snapshot: ProgressSnapshot,
-    rate: Rate,
+    rate: Measure,
     /// The progress bar's shown value, gliding to the reported one.
     glide: Glide,
     started: Instant,
     finished_at: Option<Instant>,
 }
 
+/// The measured rate: the bytes done at the last measurement, and the smoothed rate.
 #[derive(Default)]
-struct Rate {
+struct Measure {
     at: Option<(Instant, u64)>,
     bytes_per_sec: f64,
+}
+
+/// A transfer rate, in bytes per second.
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+pub(crate) struct Rate(f64);
+
+impl Rate {
+    /// How long `bytes` take at this rate.
+    pub(crate) fn time_for(self, bytes: u64) -> Duration {
+        Duration::try_from_secs_f64(bytes as f64 / self.0).unwrap_or(Duration::MAX)
+    }
+
+    /// "182 MB/s".
+    pub(crate) fn text(self) -> String {
+        let mut size = String::new();
+        filemar_ui_base::format::size_human(self.0 as u64, &mut size);
+        filemar_i18n::tf!("ops.per_second", size)
+    }
 }
 
 impl TaskProgress {
@@ -33,7 +52,7 @@ impl TaskProgress {
         TaskProgress {
             snapshot: counters.snapshot(),
             counters,
-            rate: Rate::default(),
+            rate: Measure::default(),
             glide: Glide::default(),
             started: Instant::now(),
             finished_at: None,
@@ -45,7 +64,7 @@ impl TaskProgress {
         self.counters = counters.clone();
         self.snapshot = counters.snapshot();
         self.started = Instant::now();
-        self.rate = Rate::default();
+        self.rate = Measure::default();
     }
 
     /// Takes the counters, moves the bar and measures the rate.
@@ -93,10 +112,10 @@ impl TaskProgress {
         self.finished_at.unwrap_or_else(Instant::now).saturating_duration_since(self.started)
     }
 
-    /// Bytes per second while copying and not `paused`, once measured.
-    pub(crate) fn rate(&self, paused: bool) -> Option<f64> {
-        (self.rate.bytes_per_sec > 0.0 && self.snapshot.phase == Phase::Running && !paused)
-            .then_some(self.rate.bytes_per_sec)
+    /// The rate while copying, once measured (the caller asks only while the job is not paused).
+    pub(crate) fn rate(&self) -> Option<Rate> {
+        (self.rate.bytes_per_sec > 0.0 && self.snapshot.phase == Phase::Running)
+            .then_some(Rate(self.rate.bytes_per_sec))
     }
 
     fn measure_rate(&mut self, now: Instant) {

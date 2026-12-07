@@ -35,12 +35,11 @@ pub(crate) fn ask_upload(copy: crate::remote_files::RemoteCopy, cx: &mut App) {
     }
 }
 
-/// Every window hears that `folder` changed (`entries`: the changed names, `None`: anything may have changed), for
-/// what it keeps of folders besides its lists ([`crate::watch`]).
-pub(crate) fn folder_changed(folder: &std::path::Path, entries: Option<&[std::ffi::OsString]>, cx: &mut App) {
+/// Every window hears that `folder` changed, for what it keeps of folders besides its lists ([`crate::watch`]).
+pub(crate) fn folder_changed(folder: &std::path::Path, changed: &crate::watch::Changed, cx: &mut App) {
     let windows: Vec<_> = Windows::get(cx).list.iter().filter_map(|w| root(w.handle)).collect();
     for window in windows {
-        let _ = window.update(cx, |root, window, cx| root.folder_contents_changed(folder, entries, window, cx));
+        let _ = window.update(cx, |root, window, cx| root.folder_contents_changed(folder, changed, window, cx));
     }
 }
 

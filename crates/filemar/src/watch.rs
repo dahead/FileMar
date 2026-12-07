@@ -8,6 +8,7 @@
 //! the watcher lost events, or too much changed. Access events (opening and reading files – including filemar's own
 //! thumbnails) are ignored.
 
+use filemar_fs::path::LocalPath;
 use futures::StreamExt as _;
 use gpui::{AnyWeakEntity, App, BorrowAppContext as _, Context, Global, WeakEntity};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
@@ -53,14 +54,13 @@ impl Listener {
     }
 }
 
-/// How every window hears of a folder's change (`entries`: the changed names, `None`: anything may have changed);
-/// installed once by the window layer ([`on_every_change`]).
-struct EveryChange(fn(&Path, Option<&[OsString]>, &mut App));
+/// How every window hears of a folder's change; installed once by the window layer ([`on_every_change`]).
+struct EveryChange(fn(&Path, &Changed, &mut App));
 
 impl Global for EveryChange {}
 
 /// Installs how every window hears of a folder's change (once, at the start).
-pub(crate) fn on_every_change(tell: fn(&Path, Option<&[OsString]>, &mut App), cx: &mut App) {
+pub(crate) fn on_every_change(tell: fn(&Path, &Changed, &mut App), cx: &mut App) {
     cx.set_global(EveryChange(tell));
 }
 
@@ -70,14 +70,39 @@ enum Event {
     Rescan,
 }
 
+/// A folder with changes not delivered yet.
 struct Dirty {
     folder: PathBuf,
-    /// The changed names, each once: a file written continuously sends an event per write, and repeats must
-    /// neither allocate nor count towards [`MAX_ENTRIES`].
-    entries: HashSet<OsString>,
-    all: bool,
+    pending: Pending,
     first: Instant,
     last: Instant,
+}
+
+/// What changed in a folder so far.
+enum Pending {
+    /// The changed names, each once: a file written continuously sends an event per write, and repeats must
+    /// neither allocate nor count towards [`MAX_ENTRIES`].
+    Entries(HashSet<OsString>),
+    All,
+}
+
+/// A list and the folder it shows.
+struct ShownFolder {
+    listener: Listener,
+    folder: LocalPath,
+}
+
+/// A window and the folders expanded in its navigation pane.
+struct WindowFolders {
+    window: AnyWeakEntity,
+    folders: Vec<PathBuf>,
+}
+
+/// A settled change: the folder, the lists showing it and what changed.
+struct Settled {
+    folder: PathBuf,
+    listeners: Vec<Listener>,
+    changed: Changed,
 }
 
 /// The folders to watch, for the watcher thread; `of_lists` are those a list shows (a failure there is told).
@@ -92,16 +117,13 @@ pub(crate) struct FolderWatch {
     requests: Option<Sender<Wanted>>,
     rx: Receiver<Event>,
     /// The lists and the folder each shows (empty: nothing to watch).
-    lists: Vec<(Listener, PathBuf)>,
+    lists: Vec<ShownFolder>,
     /// The windows and the folders expanded in the navigation pane of each.
-    windows: Vec<(AnyWeakEntity, Vec<PathBuf>)>,
+    windows: Vec<WindowFolders>,
     /// Folders asked of the watcher thread (the events of others are ignored).
     watched: Vec<PathBuf>,
     dirty: Vec<Dirty>,
 }
-
-/// A settled change: the folder, the lists showing it and what changed.
-type Settled = (PathBuf, Vec<Listener>, Changed);
 
 impl Global for FolderWatch {}
 
@@ -162,13 +184,13 @@ impl FolderWatch {
     }
 
     /// The list of `list` now shows `folder` (`None`: nothing, or a folder that cannot be watched: ZIP, virtual).
-    pub(crate) fn show(list: Listener, folder: Option<&filemar_fs::path::LocalPath>, cx: &mut App) {
+    pub(crate) fn show(list: Listener, folder: Option<&LocalPath>, cx: &mut App) {
         FolderWatch::ensure(cx);
         cx.update_global::<FolderWatch, _>(|w, _| {
             let id = list.owner.entity_id();
-            w.lists.retain(|(l, _)| l.owner.entity_id() != id && l.owner.is_upgradable());
+            w.lists.retain(|l| l.listener.owner.entity_id() != id && l.listener.owner.is_upgradable());
             if let Some(folder) = folder {
-                w.lists.push((list, folder.to_path_buf()));
+                w.lists.push(ShownFolder { listener: list, folder: folder.clone() });
             }
             w.sync();
         });
@@ -178,9 +200,9 @@ impl FolderWatch {
     pub(crate) fn watch_for_window(window: AnyWeakEntity, folders: Vec<PathBuf>, cx: &mut App) {
         FolderWatch::ensure(cx);
         cx.update_global::<FolderWatch, _>(|w, _| {
-            w.windows.retain(|(other, _)| other.entity_id() != window.entity_id() && other.is_upgradable());
+            w.windows.retain(|o| o.window.entity_id() != window.entity_id() && o.window.is_upgradable());
             if !folders.is_empty() {
-                w.windows.push((window, folders));
+                w.windows.push(WindowFolders { window, folders });
             }
             w.sync();
         });
@@ -190,7 +212,7 @@ impl FolderWatch {
     pub(crate) fn forget(id: gpui::EntityId, cx: &mut App) {
         if cx.has_global::<FolderWatch>() {
             cx.update_global::<FolderWatch, _>(|w, _| {
-                w.lists.retain(|(l, _)| l.owner.entity_id() != id);
+                w.lists.retain(|l| l.listener.owner.entity_id() != id);
                 w.sync();
             });
         }
@@ -200,17 +222,17 @@ impl FolderWatch {
     /// and lists that went away are dropped here).
     fn sync(&mut self) {
         let Some(requests) = &self.requests else { return };
-        self.windows.retain(|(w, _)| w.is_upgradable());
+        self.windows.retain(|w| w.window.is_upgradable());
         let mut wanted: Vec<PathBuf> = Vec::with_capacity(self.lists.len());
-        let of_lists = self.lists.iter().map(|(_, folder)| folder);
-        for folder in of_lists.chain(self.windows.iter().flat_map(|(_, folders)| folders)) {
-            if !wanted.contains(folder) {
-                wanted.push(folder.clone());
+        let of_lists = self.lists.iter().map(|l| l.folder.as_path());
+        for folder in of_lists.chain(self.windows.iter().flat_map(|w| w.folders.iter().map(PathBuf::as_path))) {
+            if !wanted.iter().any(|w| w == folder) {
+                wanted.push(folder.to_path_buf());
             }
         }
         // Sent even when nothing changed: the thread tries the folders again that could not be watched before.
         self.watched = wanted.clone();
-        let of_lists = self.lists.iter().map(|(_, folder)| folder.clone()).collect();
+        let of_lists = self.lists.iter().map(|l| l.folder.to_path_buf()).collect();
         let _ = requests.send(Wanted { folders: wanted, of_lists });
     }
 
@@ -218,24 +240,20 @@ impl FolderWatch {
         let i = match self.dirty.iter().position(|d| d.folder == folder) {
             Some(i) => i,
             None => {
-                let entries = HashSet::new();
-                let d = Dirty { folder: folder.to_path_buf(), entries, all: false, first: now, last: now };
-                self.dirty.push(d);
+                let pending = Pending::Entries(HashSet::new());
+                self.dirty.push(Dirty { folder: folder.to_path_buf(), pending, first: now, last: now });
                 self.dirty.len() - 1
             }
         };
         let d = &mut self.dirty[i];
         d.last = now;
+        let Pending::Entries(entries) = &mut d.pending else { return };
         match entry {
-            _ if d.all => {}
-            Some(name) if d.entries.contains(name) => {}
-            Some(name) if d.entries.len() < MAX_ENTRIES => {
-                d.entries.insert(name.to_owned());
+            Some(name) if entries.contains(name) => {}
+            Some(name) if entries.len() < MAX_ENTRIES => {
+                entries.insert(name.to_owned());
             }
-            _ => {
-                d.all = true;
-                d.entries = HashSet::new();
-            }
+            _ => d.pending = Pending::All,
         }
     }
 
@@ -275,15 +293,17 @@ impl FolderWatch {
                 continue;
             }
             let d = self.dirty.swap_remove(i);
-            let changed = if d.all {
-                Changed::All
-            } else {
-                let mut entries: Vec<OsString> = d.entries.into_iter().collect();
-                entries.sort_unstable();
-                Changed::Entries(entries)
+            let changed = match d.pending {
+                Pending::All => Changed::All,
+                Pending::Entries(entries) => {
+                    let mut entries: Vec<OsString> = entries.into_iter().collect();
+                    entries.sort_unstable();
+                    Changed::Entries(entries)
+                }
             };
-            let lists = self.lists.iter().filter(|(_, f)| *f == d.folder).map(|(l, _)| l.clone()).collect();
-            out.push((d.folder, lists, changed));
+            let listeners =
+                self.lists.iter().filter(|l| l.folder.as_path() == d.folder).map(|l| l.listener.clone()).collect();
+            out.push(Settled { folder: d.folder, listeners, changed });
         }
         (out, wait)
     }
@@ -332,16 +352,12 @@ fn deliver(changed: Vec<Settled>, cx: &mut App) {
         return;
     }
     let every = cx.try_global::<EveryChange>().map(|e| e.0);
-    for (folder, lists, what) in changed {
-        for list in lists {
-            (list.hear)(&what, cx);
+    for Settled { folder, listeners, changed } in changed {
+        for listener in listeners {
+            (listener.hear)(&changed, cx);
         }
-        let entries = match &what {
-            Changed::Entries(names) => Some(names.as_slice()),
-            Changed::All => None,
-        };
         if let Some(tell) = every {
-            tell(&folder, entries, cx);
+            tell(&folder, &changed, cx);
         }
     }
 }

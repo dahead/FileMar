@@ -9,6 +9,7 @@ use super::part::{WinCx, WindowRequest};
 use crate::dialogs::confirm::Confirm;
 use crate::ops;
 use crate::remote_files::RemoteCopy;
+use filemar_fs::path::ItemPath;
 use filemar_fs::transfer::{ConflictPolicy, Resolution, TransferMode};
 use filemar_i18n::t;
 use gpui::{AppContext as _, Context, Window};
@@ -24,7 +25,7 @@ pub(super) fn ask(copy: RemoteCopy, wcx: &mut WinCx<'_, '_>) {
     let Some(folder) = copy.remote.parent() else { return };
     let title = filemar_i18n::tf!("remote.upload_changed", copy.remote.name());
     let text = filemar_i18n::tf!("remote.upload_changed_text", folder);
-    let (local, folder) = (copy.local.into_path_buf(), folder.to_path());
+    let (local, folder) = (ItemPath::Local(copy.local), ItemPath::Remote(folder));
     let buttons = vec![t("remote.upload").into(), t("remote.not_now").into()];
     let confirm = wcx.cx.new(|cx| Confirm::new(title, text, buttons, cx));
     let answer = move |_: &mut Transfers, chosen, wcx: &mut WinCx<'_, '_>| {

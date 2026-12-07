@@ -4,7 +4,7 @@
 
 use super::Scope;
 use super::search_worker::Msg;
-use crate::ops::clip::CutMark;
+use crate::ops::clip::CutItems;
 use filemar_fs::control::Control;
 use filemar_fs::listing::{ItemIx, ItemVec, Listing};
 use filemar_fs::path::Place;
@@ -261,7 +261,7 @@ impl Results {
     }
 
     /// The hit folder that is the cut items' folder.
-    pub(in crate::list) fn cut_dir(&self, cut: &CutMark) -> Option<HitDir> {
+    pub(in crate::list) fn cut_dir(&self, cut: &CutItems) -> Option<HitDir> {
         let case = filemar_platform::current().path_case();
         let (cut_key, folder_key) = (case.path_key(&cut.folder), case.path_key(&self.root_path));
         let rel = cut_key.as_path().strip_prefix(folder_key.as_path()).ok()?;

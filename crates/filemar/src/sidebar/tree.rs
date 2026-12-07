@@ -6,6 +6,7 @@
 //! or deleted subfolder shows without expanding again.
 
 use super::row::{Row, RowState, RowTarget};
+use crate::watch::Changed;
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_fs::listing::{Attr, DirReader, ItemMeta};
 use filemar_fs::path::{LocalPath, Place};
@@ -142,9 +143,9 @@ impl Tree {
         folders
     }
 
-    /// The watcher reports that `folder` changed (`entries`: these of it, else anything): its subfolders are
-    /// read again if they are shown. Returns whether there is something to read.
-    pub(crate) fn folder_changed(&mut self, folder: &Path, entries: Option<&[OsString]>) -> bool {
+    /// The watcher reports that `folder` changed: its subfolders are read again if they are shown. Returns whether
+    /// there is something to read.
+    pub(crate) fn folder_changed(&mut self, folder: &Path, what: &Changed) -> bool {
         if !self.expanded.iter().any(|(_, path)| path == folder) {
             // Not shown: forget what was read, so expanding it later starts from the folder itself.
             self.children.remove(folder);
@@ -153,9 +154,9 @@ impl Tree {
         }
         // While a read of it runs, the subfolders known here are about to be outdated: read the whole folder.
         let known = self.children.get(folder).and_then(|c| c.as_ref()).filter(|_| !self.reading.contains_key(folder));
-        let changed = match (entries, known) {
-            (Some(entries), Some(known)) => Some((entries.to_vec(), known.clone())),
-            _ => None,
+        let changed = match (what, known) {
+            (Changed::Entries(entries), Some(known)) => Some((entries.clone(), known.clone())),
+            (Changed::Entries(_), None) | (Changed::All, _) => None,
         };
         // A whole read is waiting already: it covers this change.
         if !self.wanted.iter().any(|w| w.folder == folder && w.changed.is_none()) {

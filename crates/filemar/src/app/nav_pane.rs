@@ -181,11 +181,11 @@ impl Root {
     pub(crate) fn folder_contents_changed(
         &mut self,
         folder: &std::path::Path,
-        entries: Option<&[std::ffi::OsString]>,
+        changed: &crate::watch::Changed,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.with_part(nav_pane::at, window, cx, |p, wcx| p.folder_contents_changed(folder, entries, wcx));
+        self.with_part(nav_pane::at, window, cx, |p, wcx| p.folder_contents_changed(folder, changed, wcx));
     }
 }
 

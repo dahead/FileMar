@@ -2,10 +2,10 @@
 //! [`MAX_HISTORY`]). A task becomes a record when it leaves the operation list (its card expired, was closed or
 //! "Remove finished" ran); its errors stay with it, so the jobs view can still show and copy them.
 
+use super::Ending;
 use super::Task;
-use super::look::Icon;
 use filemar_fs::time::Timestamp;
-use filemar_fs::transfer::{JobId, OpError};
+use filemar_fs::transfer::{JobId, JobKind, OpError};
 use filemar_i18n::t;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
@@ -17,19 +17,10 @@ pub(crate) const MAX_HISTORY: usize = 200;
 /// records keep only its summary.
 const KEPT_RESULTS: usize = 3;
 
-/// How a finished operation ended.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Ending {
-    Done,
-    /// With this many failed items.
-    Failed(usize),
-    Cancelled,
-}
-
 /// A finished operation as the jobs view lists it.
 pub(crate) struct JobRecord {
     pub(crate) id: JobId,
-    pub(crate) icon: Icon,
+    pub(crate) kind: JobKind,
     /// What it did ("Copied 3 items to “Backup”"; a cancelled one keeps its running title).
     pub(crate) title: String,
     /// Where it worked (the tooltip).
@@ -81,13 +72,9 @@ impl CompareOutcome {
 impl JobRecord {
     /// The record of the finished `task`.
     pub(crate) fn of(task: &Task, now: Instant) -> JobRecord {
-        let ending = match task.error_count() {
-            _ if task.is_cancelled() => Ending::Cancelled,
-            0 => Ending::Done,
-            n => Ending::Failed(n),
-        };
+        let ending = task.ended().map_or(Ending::Done, super::task::Ended::ending);
         let text = task.text();
-        let title = if task.is_cancelled() { &text.running } else { task.title() };
+        let title = task.title();
         let compare = task.compare_result().map(|r| {
             let summary = crate::compared::summary(r).into();
             match &text.compare {
@@ -98,7 +85,7 @@ impl JobRecord {
         let done_bytes = task.progress().snapshot().done_bytes;
         JobRecord {
             id: task.id(),
-            icon: text.icon,
+            kind: text.kind,
             title: title.to_owned(),
             detail: text.detail.clone(),
             ending,

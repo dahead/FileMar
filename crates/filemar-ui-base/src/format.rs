@@ -179,3 +179,18 @@ pub fn path_title(path: &Path) -> Cow<'_, str> {
         None => path.to_string_lossy(),
     }
 }
+
+/// A duration as the cards show it: "20 s", "3 min", "1 h 5 min" (minutes rounded up below an hour).
+pub fn duration_text(d: std::time::Duration) -> String {
+    let secs = d.as_secs_f64().round() as u64;
+    match secs {
+        0..60 => filemar_i18n::tf!("format.seconds", secs),
+        60..3600 => filemar_i18n::tf!("format.minutes", secs.div_ceil(60)),
+        _ => filemar_i18n::tf!("format.hours_minutes", secs / 3600, (secs % 3600) / 60),
+    }
+}
+
+/// A fraction (0..=1) as whole percent, rounded down: "41 %".
+pub fn percent_text(fraction: f32) -> String {
+    filemar_i18n::tf!("format.percent", (fraction.clamp(0.0, 1.0) * 100.0).floor() as u32)
+}

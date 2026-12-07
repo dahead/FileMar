@@ -46,10 +46,14 @@ pub enum JobKind {
     Compare,
     /// A sync pair (rsync).
     Sync,
-    /// Empty the trash.
+    /// Empty the trash (or delete some of its items for good).
     EmptyTrash,
-    /// Restore trash items, create links and other quick work.
-    Other,
+    /// Restore trash items.
+    Restore,
+    /// Create symbolic links.
+    Links,
+    /// Replace duplicates with hard links.
+    HardLinks,
 }
 
 impl JobKind {
@@ -65,7 +69,9 @@ impl JobKind {
             JobKind::Compare => "compare",
             JobKind::Sync => "sync",
             JobKind::EmptyTrash => "empty trash",
-            JobKind::Other => "job",
+            JobKind::Restore => "restore",
+            JobKind::Links => "links",
+            JobKind::HardLinks => "hard links",
         }
     }
 
@@ -80,8 +86,13 @@ impl JobKind {
             | JobKind::EmptyTrash => true,
             // Within one drive (or one server) a move is a rename.
             JobKind::Op(OpKind::Move) => drives.len() > 1,
-            JobKind::Op(OpKind::Trash) | JobKind::Other => false,
+            JobKind::Op(OpKind::Trash) | JobKind::Restore | JobKind::Links | JobKind::HardLinks => false,
         }
+    }
+
+    /// Whether a finished job's card stays until it is closed: it holds the answer (a comparison).
+    pub fn keeps_card(self) -> bool {
+        self == JobKind::Compare
     }
 }
 

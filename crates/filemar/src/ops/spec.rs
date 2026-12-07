@@ -1,13 +1,13 @@
 //! What a file operation does ([`JobSpec`]), how it starts as a core job, and the texts of its card: the
 //! title while it runs and when it is done, where it works, its icon, and which folders it changes.
 
-use super::look::Icon;
 use filemar_core::cloud::{SyncRemote, SyncRoute};
 use filemar_core::job::{self, Job, JobResult};
 use filemar_fs::archive::{self, ArchiveFile, CompressionLevel, FolderFormat};
 use filemar_fs::control::Control;
+use filemar_fs::listing::Hidden;
 use filemar_fs::path::PathCase;
-use filemar_fs::path::{ItemPath, LocalPath, Place, PlaceRules};
+use filemar_fs::path::{ItemPath, LocalPath, Place};
 use filemar_fs::transfer::JobKind;
 use filemar_fs::transfer::Progress;
 use filemar_fs::transfer::{self, NewLink, OpContext, OpKind, OpRequest, Removal, TransferMode, links_job};
@@ -22,11 +22,11 @@ pub(crate) enum JobSpec {
     /// Copy, move, trash or delete; made by [`JobSpec::transfer`] and [`JobSpec::remove`].
     Op(OpRequest),
     /// A new archive `target` of `format`, compressed as `level` says.
-    Compress { sources: Vec<PathBuf>, target: PathBuf, format: FolderFormat, level: CompressionLevel },
+    Compress { sources: Vec<LocalPath>, target: LocalPath, format: FolderFormat, level: CompressionLevel },
     /// The archives into `target`, or (`None`) each into a new folder next to it.
     Extract { archives: Vec<ArchiveFile>, target: Option<LocalPath> },
     /// Symbolic links in `target`.
-    Links { links: Vec<NewLink>, target: PathBuf },
+    Links { links: Vec<NewLink>, target: LocalPath },
     /// Restores the trash items with these ids.
     Restore { ids: Vec<std::ffi::OsString> },
     /// Deletes the trash items with `ids` for good (`names`: their original paths, for the card), or (`ids` `None`)
@@ -34,9 +34,9 @@ pub(crate) enum JobSpec {
     Purge { ids: Option<Vec<std::ffi::OsString>>, names: Vec<PathBuf> },
     /// Runs the rsync sync pair `pair`: `run` is the run itself (the sync module's).
     Rsync { pair: filemar_core::cloud::SyncPair, run: JobBody },
-    /// Compares `files` and the files below `folders` (fs's `compare`; hidden ones below the folders with
-    /// `hidden`); the result is set into `result` when it ends.
-    Compare { files: Vec<PathBuf>, folders: Vec<PathBuf>, hidden: bool, result: crate::compared::SharedResult },
+    /// Compares `files` and the files below `folders` (fs's `compare`; hidden ones below the folders as `hidden`
+    /// says); the result is set into `result` when it ends.
+    Compare { files: Vec<LocalPath>, folders: Vec<LocalPath>, hidden: Hidden, result: crate::compared::SharedResult },
     /// Replaces duplicates with hard links to the files kept from their groups (fs's `compare::link`).
     HardLinks { pairs: Vec<filemar_fs::compare::LinkPair> },
 }
@@ -65,7 +65,6 @@ pub(crate) struct TaskText {
     pub(crate) running: String,
     pub(crate) done: String,
     pub(crate) detail: String,
-    pub(crate) icon: Icon,
     pub(crate) kind: JobKind,
     /// Folders the operation changes: lists showing them reload when it ends.
     pub(crate) folders: Vec<PathBuf>,
@@ -73,33 +72,15 @@ pub(crate) struct TaskText {
     pub(crate) compare: Option<crate::compared::SharedResult>,
 }
 
-/// The place rules for an operation's items: a name like an archive is a real folder, as items leave an archive as
-/// extracted copies before an operation gets them, and a real folder no folder reader has seen (a search hit, a shelf
-/// item after a restart) is on this computer.
-struct ItemRules;
-
-impl PlaceRules for ItemRules {
-    fn is_real_folder(&self, _path: &Path) -> bool {
-        true
-    }
-
-    fn slash_share_lists(&self) -> bool {
-        filemar_platform::place_rules().slash_share_lists
-    }
-}
-
 impl JobSpec {
-    /// A copy or move of `sources` into `target`, their paths read here once; `None` when one is neither on this
-    /// computer nor on a server.
-    pub(crate) fn transfer(mode: TransferMode, sources: Vec<PathBuf>, target: PathBuf) -> Option<JobSpec> {
-        let target = ItemPath::of(&target, &ItemRules)?;
-        Some(JobSpec::Op(OpRequest::Transfer { mode, sources: items(&sources)?, target }))
+    /// A copy or move of `sources` into `target`.
+    pub(crate) fn transfer(mode: TransferMode, sources: Vec<ItemPath>, target: ItemPath) -> JobSpec {
+        JobSpec::Op(OpRequest::Transfer { mode, sources, target })
     }
 
-    /// A trash or delete of `sources`, their paths read here once; `None` when one is neither on this computer nor
-    /// on a server.
-    pub(crate) fn remove(removal: Removal, sources: Vec<PathBuf>) -> Option<JobSpec> {
-        Some(JobSpec::Op(OpRequest::remove(removal, items(&sources)?)))
+    /// A trash or delete of `sources`.
+    pub(crate) fn remove(removal: Removal, sources: Vec<ItemPath>) -> JobSpec {
+        JobSpec::Op(OpRequest::remove(removal, sources))
     }
 
     /// Nothing to do (no sources).
@@ -133,7 +114,9 @@ impl JobSpec {
             JobSpec::Purge { .. } => JobKind::EmptyTrash,
             JobSpec::Rsync { .. } => JobKind::Sync,
             JobSpec::Compare { .. } => JobKind::Compare,
-            JobSpec::Links { .. } | JobSpec::Restore { .. } | JobSpec::HardLinks { .. } => JobKind::Other,
+            JobSpec::Links { .. } => JobKind::Links,
+            JobSpec::Restore { .. } => JobKind::Restore,
+            JobSpec::HardLinks { .. } => JobKind::HardLinks,
         }
     }
 
@@ -141,10 +124,10 @@ impl JobSpec {
     pub(crate) fn drive_paths(&self) -> Vec<PathBuf> {
         let mut paths = match self {
             JobSpec::Op(request) => request.sources().iter().map(ItemPath::to_path_buf).collect(),
-            JobSpec::Compress { sources, .. } => sources.clone(),
+            JobSpec::Compress { sources, .. } => sources.iter().map(|p| p.to_path_buf()).collect(),
             JobSpec::Links { links, .. } => links.iter().map(|l| l.source.clone()).collect(),
             JobSpec::Extract { archives, .. } => archives.iter().map(|a| a.path.to_path_buf()).collect(),
-            JobSpec::Compare { files, folders, .. } => [&files[..], folders].concat(),
+            JobSpec::Compare { files, folders, .. } => files.iter().chain(folders).map(|p| p.to_path_buf()).collect(),
             // The trash of the home folder's drive (other drives keep their own, emptied in the same pass).
             JobSpec::Purge { .. } => std::env::home_dir().into_iter().collect(),
             JobSpec::Rsync { pair, .. } => {
@@ -160,7 +143,7 @@ impl JobSpec {
         match self {
             JobSpec::Op(OpRequest::Transfer { target, .. }) => paths.push(target.to_path_buf()),
             JobSpec::Extract { target: Some(target), .. } => paths.push(target.to_path_buf()),
-            JobSpec::Compress { target, .. } | JobSpec::Links { target, .. } => paths.push(target.clone()),
+            JobSpec::Compress { target, .. } | JobSpec::Links { target, .. } => paths.push(target.to_path_buf()),
             _ => {}
         }
         paths
@@ -171,9 +154,9 @@ impl JobSpec {
     pub(crate) fn counted_paths(&self) -> Option<Vec<LocalPath>> {
         let local: Option<Vec<LocalPath>> = match self {
             JobSpec::Op(request) => request.sources().iter().map(|s| s.local().cloned()).collect(),
-            JobSpec::Compress { sources, .. } => sources.iter().map(|p| local_path(p)).collect(),
+            JobSpec::Compress { sources, .. } => Some(sources.clone()),
             JobSpec::Extract { archives, .. } => Some(archives.iter().map(|a| a.path.clone()).collect()),
-            JobSpec::Compare { files, folders, .. } => files.iter().chain(folders).map(|p| local_path(p)).collect(),
+            JobSpec::Compare { files, folders, .. } => Some(files.iter().chain(folders).cloned().collect()),
             _ => return None,
         };
         local.filter(|l| !l.is_empty())
@@ -187,6 +170,7 @@ impl JobSpec {
             JobSpec::Op(request) => job::start(request, ctx),
             JobSpec::Compress { sources, target, format, level } => {
                 let files = ctx.files;
+                let sources: Vec<PathBuf> = sources.iter().map(|p| p.to_path_buf()).collect();
                 Job::spawn(kind, move |c, p| {
                     JobResult::created(archive::compress_job(&sources, &target, format, level, c, p, files.as_ref()))
                 })
@@ -220,11 +204,11 @@ impl JobSpec {
             JobSpec::Compare { files, folders, hidden, result } => {
                 let identity = ctx.files;
                 let reader = platform.dir_reader();
-                // Only folders on this computer are walked.
-                let folders: Vec<LocalPath> = folders.iter().filter_map(|f| local_path(f)).collect();
+                let files: Vec<PathBuf> = files.iter().map(|p| p.to_path_buf()).collect();
+                let include_hidden = hidden == Hidden::Show;
                 Job::spawn(kind, move |c, p| {
                     let search =
-                        filemar_fs::compare::CompareSearch { files: &files, folders: &folders, include_hidden: hidden };
+                        filemar_fs::compare::CompareSearch { files: &files, folders: &folders, include_hidden };
                     let compared =
                         filemar_fs::compare::compare_files(&search, reader.as_ref(), identity.as_ref(), c, p);
                     let outcome = transfer::OpOutcome {
@@ -241,8 +225,6 @@ impl JobSpec {
 
     /// The card's texts; `trash` is the platform's name of the trash.
     pub(crate) fn text(&self, trash: TrashName) -> TaskText {
-        // Duplicates to link lie on this computer.
-        let parent = |p: &PathBuf| Some(local_path(p)?.folder()?.into_path_buf());
         let (running, done, detail, folders) = match self {
             JobSpec::Op(request) => {
                 let (kind, sources) = (request.kind(), request.sources());
@@ -261,13 +243,14 @@ impl JobSpec {
                 (running, done, detail(&paths, target.as_deref()), folders)
             }
             JobSpec::Compress { sources, target, .. } => {
-                let (what, name) = (what(sources), file_name(target));
+                let sources: Vec<PathBuf> = sources.iter().map(|p| p.to_path_buf()).collect();
+                let (what, name) = (what(&sources), file_name(target));
                 let running = tf!("ops.compressing_into", what, name);
                 let done = tf!("ops.compressed_into", what, name);
                 (
                     running,
                     done,
-                    detail(sources, target.parent()),
+                    detail(&sources, target.parent()),
                     target.parent().map(Path::to_path_buf).into_iter().collect(),
                 )
             }
@@ -286,13 +269,13 @@ impl JobSpec {
                 let (what, to) = (what(&sources), file_name(target));
                 let running = tf!("ops.creating_links", what, to);
                 let done = tf!("ops.created_links", what, to);
-                (running, done, detail(&sources, Some(target)), vec![target.clone()])
+                (running, done, detail(&sources, Some(target)), vec![target.to_path_buf()])
             }
             JobSpec::HardLinks { pairs } => {
                 let duplicates: Vec<PathBuf> = pairs.iter().map(|p| p.duplicate.clone()).collect();
                 let what = what(&duplicates);
                 let (running, done) = (tf!("compare.linking", what), tf!("compare.linked", what));
-                let folders = duplicates.iter().filter_map(parent).collect();
+                let folders = duplicates.iter().filter_map(|d| d.parent().map(Path::to_path_buf)).collect();
                 (running, done, detail(&duplicates, None), folders)
             }
             JobSpec::Restore { ids } => {
@@ -326,7 +309,7 @@ impl JobSpec {
                 (tf!("cloud.syncing", title), tf!("cloud.synced", title), tf!("ops.from_to", from, to), folders)
             }
             JobSpec::Compare { files, folders, .. } if !folders.is_empty() => {
-                let all = [&folders[..], files].concat();
+                let all: Vec<PathBuf> = folders.iter().chain(files).map(|p| p.to_path_buf()).collect();
                 let what = what(&all);
                 let (running, done) = (tf!("compare.searching_in", what), tf!("compare.searched_in", what));
                 (running, done, detail(&all, None), Vec::new())
@@ -342,7 +325,8 @@ impl JobSpec {
                         (tf!("compare.comparing_files", n), tf!("compare.compared_files", n))
                     }
                 };
-                (running, done, detail(files, None), Vec::new())
+                let files: Vec<PathBuf> = files.iter().map(|p| p.to_path_buf()).collect();
+                (running, done, detail(&files, None), Vec::new())
             }
         };
         let mut unique: Vec<PathBuf> = Vec::with_capacity(folders.len());
@@ -351,34 +335,12 @@ impl JobSpec {
                 unique.push(folder);
             }
         }
-        let icon = match self {
-            JobSpec::Op(OpRequest::Transfer { mode: TransferMode::Copy, .. }) => Icon::Copy,
-            JobSpec::Op(OpRequest::Transfer { mode: TransferMode::Move, .. }) => Icon::Move,
-            JobSpec::Op(OpRequest::Delete { .. }) => Icon::Delete,
-            JobSpec::Op(OpRequest::Trash { .. }) | JobSpec::Restore { .. } | JobSpec::Purge { .. } => Icon::Trash,
-            JobSpec::Rsync { .. } => Icon::Sync,
-            JobSpec::Compress { .. } => Icon::Pack,
-            JobSpec::Extract { .. } => Icon::Unpack,
-            JobSpec::Links { .. } => Icon::Other,
-            JobSpec::HardLinks { .. } => Icon::Compare,
-            JobSpec::Compare { .. } => Icon::Compare,
-        };
         let compare = match self {
             JobSpec::Compare { result, .. } => Some(result.clone()),
             _ => None,
         };
-        TaskText { running, done, detail, icon, kind: self.kind(), folders: unique, compare }
+        TaskText { running, done, detail, kind: self.kind(), folders: unique, compare }
     }
-}
-
-/// `paths` on this computer or a server, read with the rules of an operation's items; `None` when one is neither.
-fn items(paths: &[PathBuf]) -> Option<Vec<ItemPath>> {
-    paths.iter().map(|p| ItemPath::of(p, &ItemRules)).collect()
-}
-
-/// `path` on this computer, read with the rules of an operation's items.
-fn local_path(path: &Path) -> Option<LocalPath> {
-    LocalPath::of(path, &ItemRules)
 }
 
 fn file_name(path: &Path) -> String {

@@ -11,7 +11,7 @@ use crate::list::{ListPane, ShownList};
 use crate::ops::{self, clip::CutMark};
 use crate::sidebar::Row;
 use filemar_core::session::WindowId;
-use filemar_fs::path::Place;
+use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::transfer::{LinkName, NewLink, TransferMode};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
@@ -99,7 +99,11 @@ fn paste_content(wcx: &mut WinCx<'_, '_>) -> bool {
 
 fn paste_files(files: ClipboardFiles, target: PathBuf, wcx: &mut WinCx<'_, '_>) {
     let mode = if files.cut { TransferMode::Move } else { TransferMode::Copy };
-    ops::transfer(mode, files.paths, target, wcx.read.id(), wcx.cx);
+    let id = *wcx.read.id();
+    let Some(mut items) = ops::items_or_refuse(&[target], &id, wcx.cx) else { return };
+    let Some(target) = items.pop() else { return };
+    let Some(sources) = ops::items_or_refuse(&files.paths, &id, wcx.cx) else { return };
+    ops::transfer(mode, sources, target, &id, wcx.cx);
     if files.cut {
         // Cut items can be pasted once (Explorer empties the clipboard after moving them).
         CutMark::set(None, wcx.cx);
@@ -125,7 +129,7 @@ pub(super) fn single_folder_of(list: &ShownList<'_>) -> Option<PathBuf> {
 
 /// Symbolic links to `sources` in `target` (a drop with Alt or Ctrl+Shift), as a job of the operations panel; the
 /// new links can be undone like a copy.
-pub(super) fn make_links(sources: Vec<PathBuf>, target: PathBuf, origin: &WindowId, cx: &mut App) {
+pub(super) fn make_links(sources: Vec<PathBuf>, target: LocalPath, origin: &WindowId, cx: &mut App) {
     let links = sources.into_iter().map(|source| NewLink { source, name: LinkName::SameAsSource }).collect();
     let spec = ops::JobSpec::Links { links, target };
     ops::start_job(spec, filemar_fs::transfer::ConflictPolicy::Ask, origin, cx);

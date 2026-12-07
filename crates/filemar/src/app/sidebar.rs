@@ -204,10 +204,10 @@ impl NavPane {
     pub(super) fn folder_contents_changed(
         &mut self,
         folder: &std::path::Path,
-        entries: Option<&[std::ffi::OsString]>,
+        changed: &crate::watch::Changed,
         wcx: &mut WinCx<'_, '_>,
     ) {
-        if self.sidebar.tree_mut().folder_changed(folder, entries) {
+        if self.sidebar.tree_mut().folder_changed(folder, changed) {
             wcx.request(WindowRequest::Notify);
         }
     }

@@ -51,15 +51,14 @@ impl DropHost for WindowDrops {
         let Some(root) = window.root::<Root>().flatten() else { return };
         let paths = drag.paths().to_vec();
         let origin = root.read(cx).id;
-        super::clipboard::make_links(paths, folder.into_path_buf(), &origin, cx);
+        super::clipboard::make_links(paths, folder, &origin, cx);
     }
 
     fn transfer(&self, mode: TransferMode, drag: &Drag, folder: ItemPath, window: &mut Window, cx: &mut App) {
         let Some(root) = window.root::<Root>().flatten() else { return };
         let origin = root.read(cx).id;
-        let folder = folder.into_path_buf();
         let Some(prepared) = drag.prepared().cloned() else {
-            crate::ops::transfer(mode, drag.paths().to_vec(), folder, &origin, cx);
+            crate::ops::transfer(mode, drag.sources().to_vec(), folder, &origin, cx);
             return;
         };
         prepared.keep();
@@ -71,8 +70,8 @@ impl DropHost for WindowDrops {
                 move |root, result, cx| match result {
                     None => {}
                     Some(Ok(paths)) => {
-                        let paths = paths.into_iter().map(LocalPath::into_path_buf).collect();
-                        crate::ops::transfer(TransferMode::Copy, paths, folder, &origin, cx);
+                        let items = paths.into_iter().map(ItemPath::Local).collect();
+                        crate::ops::transfer(TransferMode::Copy, items, folder, &origin, cx);
                     }
                     Some(Err(e)) => root.show_message(Notice::failure(Action::Extract.failed(e)), cx),
                 },

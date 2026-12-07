@@ -9,7 +9,6 @@ use filemar_fs::path::{ItemLocation, ItemPath, Place};
 use filemar_fs::transfer::TransferMode;
 use filemar_i18n::{t, tf};
 use filemar_ui_base::notice::Notice;
-use std::path::PathBuf;
 
 impl Transfers {
     /// Copies or moves `sources` into `target`; from a read-only folder (an archive) they are extracted first and
@@ -22,7 +21,7 @@ impl Transfers {
         target: Place,
         wcx: &mut WinCx<'_, '_>,
     ) {
-        let Some(target) = target.item_path().filter(|_| !sources.is_empty()).map(ItemPath::into_path_buf) else {
+        let Some(target) = target.item_path().filter(|_| !sources.is_empty()) else {
             return;
         };
         if read_only {
@@ -32,8 +31,8 @@ impl Transfers {
                 filemar_ui_base::worker::run(wcx.cx, "zip-copy", work, |root, result, cx| match result {
                     None => {}
                     Some(Ok(paths)) => {
-                        let paths = paths.into_iter().map(PathBuf::from).collect();
-                        ops::transfer(TransferMode::Copy, paths, target, &root.id, cx);
+                        let items = paths.into_iter().map(ItemPath::Local).collect();
+                        ops::transfer(TransferMode::Copy, items, target, &root.id, cx);
                     }
                     Some(Err(e)) => root.show_message(Notice::failure(Action::Extract.failed(e)), cx),
                 });
@@ -46,7 +45,8 @@ impl Transfers {
             }
             return;
         }
-        let paths = sources.iter().map(ItemLocation::to_path_buf).collect();
-        ops::transfer(mode, paths, target, wcx.read.id(), wcx.cx);
+        // Not read-only: every item is on this computer or on a server.
+        let items = sources.iter().filter_map(ItemLocation::item_path).collect();
+        ops::transfer(mode, items, target, wcx.read.id(), wcx.cx);
     }
 }

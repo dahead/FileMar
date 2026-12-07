@@ -8,10 +8,11 @@ use super::Task;
 use super::handover::Handover;
 use super::history::{JobRecord, OpHistory};
 use super::progress::Glide;
+use super::task::Polled;
 use filemar_core::session::WindowId;
 use filemar_core::step::Step;
+use filemar_fs::transfer;
 use filemar_fs::transfer::JobId;
-use filemar_fs::transfer::{self, JobKind};
 use filemar_i18n::{t, tf, tn};
 use std::time::{Duration, Instant};
 
@@ -103,7 +104,7 @@ impl TaskList {
         let mut ended = false;
         for task in &mut self.tasks {
             task.show_card_if_long(now);
-            if let Some(undo) = task.poll(now) {
+            if let Polled::Ended { undo } = task.poll(now) {
                 ended = true;
                 handover.record(task, undo);
             }
@@ -145,7 +146,6 @@ impl TaskList {
     pub(crate) fn summary(&self) -> String {
         let running = self.running().count();
         let waiting = self.tasks.iter().filter(|t| t.is_waiting() && !t.is_finished()).count();
-        let percent = (self.fraction() * 100.0).floor() as u32;
         if self.any_conflict() {
             return t("ops.waiting_decision").to_owned();
         }
@@ -158,9 +158,9 @@ impl TaskList {
             },
             1 => {
                 let task = self.running().next().map_or("", Task::title);
-                format!("{task} · {percent} %")
+                format!("{task} · {}", filemar_ui_base::format::percent_text(self.fraction()))
             }
-            n => tf!("ops.operations_percent", n, percent),
+            n => tf!("ops.operations_percent", n, (self.fraction() * 100.0).floor() as u32),
         };
         match waiting {
             0 => line,
@@ -268,7 +268,7 @@ impl TaskList {
     pub(super) fn expired(&self, auto_hide: bool, now: Instant, hover: Option<&WindowId>) -> Vec<JobId> {
         let expired = |t: &Task| {
             let done = t.progress().finished_at().is_some_and(|at| now.saturating_duration_since(at) >= DONE_SHOWN);
-            let kept = t.text().kind == JobKind::Compare && !t.is_cancelled();
+            let kept = t.text().kind.keeps_card() && !t.is_cancelled();
             let shown = t.card().window().is_some() && (!auto_hide || kept || t.card().window() == hover);
             done && t.error_count() == 0 && !shown
         };

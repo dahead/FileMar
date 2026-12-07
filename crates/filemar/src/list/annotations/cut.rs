@@ -3,11 +3,12 @@
 //! hits the cut folder is one of the hits' folders.
 
 use super::sync::SyncInputs;
+use crate::ops::clip::CutVersion;
 use filemar_fs::listing::ItemIx;
 use std::collections::HashSet;
 
 /// (cut version, load generation, index epoch, item count) a set of cut items is built for.
-type CutKey = (u64, u64, u64, usize);
+type CutKey = (CutVersion, u64, u64, usize);
 
 /// The cut items of the shown folder, by item index.
 #[derive(Default)]
@@ -38,10 +39,11 @@ impl CutMarks {
     pub(super) fn sync(&mut self, inputs: &SyncInputs<'_>) {
         let (core, cut) = (inputs.core, inputs.cut);
         let stamp = core.content().index_stamp();
-        if !self.start((cut.map_or(0, |c| c.version), stamp.load, stamp.epoch, core.listing().len())) {
+        let version = cut.map_or_else(CutVersion::default, |c| c.version);
+        if !self.start((version, stamp.load, stamp.epoch, core.listing().len())) {
             return;
         }
-        let Some(cut) = cut.filter(|c| !c.names.is_empty()) else { return };
+        let Some(cut) = cut.and_then(|c| c.items.as_ref()).filter(|c| !c.names.is_empty()) else { return };
         let listing = core.listing();
         if let Some(results) = inputs.results {
             let Some(dir) = results.cut_dir(cut) else { return };

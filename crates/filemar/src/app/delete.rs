@@ -10,13 +10,12 @@ use super::part::{WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::confirm::Confirm;
 use crate::ops;
-use filemar_fs::path::Place;
+use filemar_fs::path::{ItemPath, Place};
 use filemar_fs::transfer::Removal;
 use filemar_i18n::t;
 use filemar_view::item_targets::{DeleteMode, ItemOp};
 use gpui::AppContext as _;
 use std::cell::RefCell;
-use std::path::PathBuf;
 
 /// The selection, or the pane's row (a tag or saved search there is deleted as such, by the window).
 pub(super) fn delete(mode: DeleteMode, wcx: &mut WinCx<'_, '_>) {
@@ -38,10 +37,11 @@ pub(super) fn delete(mode: DeleteMode, wcx: &mut WinCx<'_, '_>) {
         return;
     }
     let remote = targets.folder.as_ref().is_some_and(Place::is_remote);
+    let Some(items) = ops::items_or_refuse(&paths, &wcx.read.id().to_owned(), wcx.cx) else { return };
     if mode == DeleteMode::Trash && !remote {
-        ops::remove(Removal::Trash, paths, wcx.read.id(), wcx.cx);
+        ops::remove(Removal::Trash, items, wcx.read.id(), wcx.cx);
     } else if !SettingsStore::read(wcx.cx).windows.confirm_delete_permanently && !remote {
-        ops::remove(Removal::Delete, paths, wcx.read.id(), wcx.cx);
+        ops::remove(Removal::Delete, items, wcx.read.id(), wcx.cx);
     } else {
         let question = match &paths[..] {
             [one] => {
@@ -57,7 +57,7 @@ pub(super) fn delete(mode: DeleteMode, wcx: &mut WinCx<'_, '_>) {
             filemar_i18n::tr_mark!("ops.cannot_undone")
         });
         let confirm = wcx.cx.new(|cx| Confirm::new(question, text, buttons, cx).dangerous());
-        confirm_then(confirm, Removal::Delete, paths, wcx);
+        confirm_then(confirm, Removal::Delete, items, wcx);
     }
 }
 
@@ -68,7 +68,7 @@ pub(super) fn trash_thrown(
     ask: Option<filemar_fs::transfer::Measured>,
     wcx: &mut WinCx<'_, '_>,
 ) {
-    let paths = paths.into_iter().map(PathBuf::from).collect();
+    let paths = paths.into_iter().map(ItemPath::Local).collect();
     let Some(m) = ask else { return ops::remove(Removal::Trash, paths, wcx.read.id(), wcx.cx) };
     let mut size = String::new();
     filemar_ui_base::format::size_human(m.bytes, &mut size);
@@ -83,7 +83,7 @@ pub(super) fn trash_thrown(
 }
 
 /// Asks `confirm`; its first button starts `removal` on `paths`.
-fn confirm_then(confirm: gpui::Entity<Confirm>, removal: Removal, paths: Vec<PathBuf>, wcx: &mut WinCx<'_, '_>) {
+fn confirm_then(confirm: gpui::Entity<Confirm>, removal: Removal, paths: Vec<ItemPath>, wcx: &mut WinCx<'_, '_>) {
     let paths = RefCell::new(paths);
     let answer = move |_: &mut Transfers, answer, wcx: &mut WinCx<'_, '_>| {
         if answer == 0 {

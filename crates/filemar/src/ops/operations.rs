@@ -6,6 +6,7 @@ use super::handover::{Handover, Refusal};
 use super::history::OpHistory;
 use super::poll::Wake;
 use super::queue::Waiting;
+use super::task::Start;
 use super::task_list::TaskList;
 use super::{JobSpec, Task};
 use filemar_core::session::WindowId;
@@ -109,17 +110,16 @@ impl Operations {
         let text = spec.text(filemar_platform::current().capabilities().trash_name);
         let paths = spec.drive_paths();
         let drives = transfer::queue_drives(paths.iter().map(PathBuf::as_path), mounts);
-        let mut task = Task::new(JobId::new(), origin.to_owned(), text, drives, receiver);
-        if task.text().kind.queues(task.drives()) {
-            *task.waiting_mut() = Some(Waiting::new(spec, ctx));
+        let start = if text.kind.queues(&drives) {
+            Start::Queued(Box::new(Waiting::new(spec, ctx)))
         } else {
             match spawn(&self.wake, spec, ctx) {
-                Ok(job) => task.launch(Ok(job)),
+                Ok(job) => Start::Now(job),
                 // Reported like a refused operation: in the window's status bar (a release build has no console).
                 Err(e) => return self.refuse(origin, Refusal::NotStarted(e)),
             }
-        }
-        self.tasks.push(task);
+        };
+        self.tasks.push(Task::new(JobId::new(), origin.to_owned(), text, drives, receiver, start));
         self.schedule();
         let _ = self.wake.unbounded_send(());
     }
@@ -156,7 +156,7 @@ impl Operations {
             let small = task.waiting().is_some_and(Waiting::starts_at_once);
             match verdict {
                 Verdict::Behind(behind) if !small => {
-                    if let Some(w) = task.waiting_mut().as_mut() {
+                    if let Some(w) = task.waiting_mut() {
                         w.wait_behind(behind, &self.wake);
                     }
                 }
@@ -168,9 +168,7 @@ impl Operations {
     /// Starts the job of the waiting task `id` now.
     fn launch(&mut self, id: JobId) {
         let Some(task) = self.tasks.iter_mut().find(|t| t.id() == id) else { return };
-        let Some(waiting) = task.waiting_mut().take() else { return };
-        let (spec, ctx) = waiting.into_job();
-        task.launch(spawn(&self.wake, spec, ctx));
+        task.start_waiting(|spec, ctx| spawn(&self.wake, spec, ctx));
     }
 
     /// Pause / Resume of task `id` (a waiting one is held or let go).

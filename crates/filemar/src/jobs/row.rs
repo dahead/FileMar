@@ -4,16 +4,16 @@
 
 use crate::ops::card::ErrorsOf;
 use crate::ops::card::{self, size};
-use crate::ops::history::{Ending, JobRecord};
+use crate::ops::history::JobRecord;
 use crate::ops::look::{self, Icon};
-use crate::ops::{Operations, Task, progress};
+use crate::ops::{Ending, TaskPhase};
+use crate::ops::{Operations, Task};
 use crate::widgets::Tooltip;
 use crate::widgets::selectable::Selectable;
 use filemar_core::step::Step;
 use filemar_fs::time::Timestamp;
 use filemar_fs::transfer::JobId;
 use filemar_i18n::t;
-use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, BorrowAppContext as _, ClipboardItem, Div, Entity, InteractiveElement as _, IntoElement,
@@ -102,37 +102,20 @@ fn title(id: JobId, text: &str, detail: &str, p: &Palette) -> Stateful<Div> {
 
 /// The row of an operation in the operation list (running, waiting or finished with its card still around).
 pub(super) fn task_row(task: &Task, ctx: &RowCtx, cx: &App) -> AnyElement {
-    let (id, p) = (task.id(), ctx.p);
-    let (finished, errors, cancelled) = (task.is_finished(), task.error_count(), task.is_cancelled());
-    let (icon, icon_color) = match () {
-        _ if !finished || cancelled => (task.text().icon, p.text_secondary),
-        _ if errors > 0 => (Icon::Warning, Tone::Warning.color(p)),
-        _ => (Icon::Done, p.accent),
-    };
-    let text = if cancelled { &task.text().running } else { task.title() };
+    let (id, p, phase) = (task.id(), ctx.p, task.phase());
     let header = look::header(
-        look::icon_cell(icon, icon_color),
-        title(id, text, &task.text().detail, p),
+        card::status_icon(task.text().kind, phase.ending(), p),
+        title(id, task.title(), &task.text().detail, p),
         card::sub_line(task, p, cx),
     )
-    .children(buttons(task, p, cx));
+    .children(buttons(task, &phase, p, cx));
     let mut row = frame(id, ctx).child(header);
-    if !finished && task.conflicts().pending().is_none() && !task.is_waiting() {
-        let fill = if task.is_paused() { p.text_tertiary } else { p.accent };
-        let progress = task.progress();
-        let bar = progress::bar_in(progress.glide(), progress.snapshot().indeterminate(), 4.0, fill, p, ctx.reduced);
+    if let Some(bar) = card::bar(task, &phase, p, ctx.reduced) {
         row = row.child(look::indented().child(bar));
     }
-    if let Some(pending) = task.conflicts().pending() {
-        row = row.child(look::indented().child(crate::ops::conflict::view(id, pending, p)));
-    }
-    if errors > 0 && task.card().errors_open() {
-        row = row.child(look::indented().child(card::error_list(task, p, ctx.selection, cx)));
-    }
-    row.into_any_element()
+    row.children(card::below(task, &phase, p, ctx.selection, cx)).into_any_element()
 }
 
-/// Move up / down and Start now while it waits, Pause / Resume and Cancel until it ends.
 /// A button of a job's row; with the job it makes the button's element id.
 #[derive(Clone, Copy)]
 enum JobButton {
@@ -158,18 +141,16 @@ impl JobButton {
     }
 }
 
-fn buttons(task: &Task, p: &Palette, cx: &App) -> Vec<AnyElement> {
+/// Move up / down and Start now while it waits, Pause / Resume and Cancel until it ends.
+fn buttons(task: &Task, phase: &TaskPhase, p: &Palette, cx: &App) -> Vec<AnyElement> {
     let id = task.id();
     let mut out = Vec::with_capacity(5);
-    if task.is_finished() {
-        return out;
-    }
     let act = move |f: fn(&mut Operations, JobId)| {
         move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut App| {
             cx.update_global::<Operations, _>(|ops, _| f(ops, id));
         }
     };
-    if task.is_waiting() {
+    if let TaskPhase::Waiting { .. } = phase {
         let ops = Operations::get(cx);
         let moves = [
             (Step::Previous, JobButton::MoveUp, Icon::FoldOut, t("jobs.move_up")),
@@ -193,20 +174,25 @@ fn buttons(task: &Task, p: &Palette, cx: &App) -> Vec<AnyElement> {
             .on_click(act(Operations::start_now));
         out.push(now.into_any_element());
     }
-    if task.conflicts().pending().is_none() {
-        let pause = if task.is_paused() {
+    let pause = match phase {
+        TaskPhase::Paused | TaskPhase::Waiting { held: true } => Some(
             look::button(JobButton::Resume.id(id), t("ops.resume"), false, p)
                 .on_click(act(Operations::toggle_pause))
-                .into_any_element()
-        } else {
-            let tip = if task.is_waiting() { t("ops.hold_tip") } else { t("ops.pause") };
-            look::icon_button(JobButton::Pause.id(id), Icon::Pause, p)
-                .tooltip(Tooltip::text(tip))
-                .on_click(act(Operations::toggle_pause))
-                .into_any_element()
-        };
-        out.push(pause);
-    }
+                .into_any_element(),
+        ),
+        TaskPhase::Running | TaskPhase::Waiting { held: false } => {
+            let tip = if let TaskPhase::Waiting { .. } = phase { t("ops.hold_tip") } else { t("ops.pause") };
+            Some(
+                look::icon_button(JobButton::Pause.id(id), Icon::Pause, p)
+                    .tooltip(Tooltip::text(tip))
+                    .on_click(act(Operations::toggle_pause))
+                    .into_any_element(),
+            )
+        }
+        TaskPhase::Asking(_) => None,
+        TaskPhase::Finished(_) => return out,
+    };
+    out.extend(pause);
     let cancel = look::button(JobButton::Cancel.id(id), t("common.cancel"), false, p)
         .tooltip(Tooltip::text(t("ops.stop_operation_what_done")))
         .on_click(act(Operations::cancel));
@@ -217,11 +203,6 @@ fn buttons(task: &Task, p: &Palette, cx: &App) -> Vec<AnyElement> {
 /// The row of a finished operation whose card is gone.
 pub(super) fn record_row(record: &JobRecord, ctx: &RowCtx) -> AnyElement {
     let (id, p) = (record.id, ctx.p);
-    let (icon, color) = match record.ending {
-        Ending::Done => (Icon::Done, p.accent),
-        Ending::Failed(_) => (Icon::Warning, Tone::Warning.color(p)),
-        Ending::Cancelled => (record.icon, p.text_secondary),
-    };
     let mut line = look::sub(p).child(record_line(record));
     if let Some(compare) = &record.compare {
         line = line.child("·").child(compare.summary().clone());
@@ -244,7 +225,8 @@ pub(super) fn record_row(record: &JobRecord, ctx: &RowCtx) -> AnyElement {
             });
         line = line.child("·").child(copy);
     }
-    let header = look::header(look::icon_cell(icon, color), title(id, &record.title, &record.detail, p), line);
+    let icon = card::status_icon(record.kind, Some(record.ending), p);
+    let header = look::header(icon, title(id, &record.title, &record.detail, p), line);
     frame(id, ctx).child(header).into_any_element()
 }
 
@@ -253,7 +235,7 @@ fn record_line(record: &JobRecord) -> String {
     let mut when = String::new();
     filemar_ui_base::format::date_format().write(Some(record.ended), Timestamp::now(), &mut when);
     let mut parts = vec![record.ending_text(), when];
-    let took = card::duration(record.took.as_secs_f64().max(1.0));
+    let took = filemar_ui_base::format::duration_text(record.took.max(std::time::Duration::from_secs(1)));
     if let Some(bytes) = record.bytes {
         parts.push(filemar_i18n::tf!("ops.in", size(bytes), took));
     } else if record.ending == Ending::Done {

@@ -150,7 +150,7 @@ pub(crate) enum Icon {
     Pack,
     /// Unpack archives: an arrow up out of a box.
     Unpack,
-    /// Any other job (links, new items, renames, attributes): a sheet.
+    /// Links and the window's small jobs: a sheet.
     Other,
     /// An rsync run: two arrows chasing each other.
     Sync,
@@ -171,6 +171,22 @@ pub(crate) enum Icon {
 }
 
 impl Icon {
+    /// The line icon of a job of `kind`.
+    pub(crate) fn of_job(kind: filemar_fs::transfer::JobKind) -> Icon {
+        use filemar_fs::transfer::{JobKind, OpKind};
+        match kind {
+            JobKind::Op(OpKind::Copy) => Icon::Copy,
+            JobKind::Op(OpKind::Move) => Icon::Move,
+            JobKind::Op(OpKind::Delete) => Icon::Delete,
+            JobKind::Op(OpKind::Trash) | JobKind::Restore | JobKind::EmptyTrash => Icon::Trash,
+            JobKind::Pack => Icon::Pack,
+            JobKind::Unpack => Icon::Unpack,
+            JobKind::Sync => Icon::Sync,
+            JobKind::Compare | JobKind::HardLinks => Icon::Compare,
+            JobKind::Links => Icon::Other,
+        }
+    }
+
     /// The line icon a place shows instead of a folder icon (tabs, the address bar): the jobs view, a saved search,
     /// a compare result; every other place has the system's icon.
     pub(crate) fn of_place(place: &filemar_fs::path::Place) -> Option<Icon> {

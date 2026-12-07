@@ -1874,6 +1874,18 @@ msgid_plural "find.unreadable_folders"
 msgstr[0] "{} folder could not be read"
 msgstr[1] "{} folders could not be read"
 
+msgid "format.hours_minutes"
+msgstr "{} h {} min"
+
+msgid "format.minutes"
+msgstr "{} min"
+
+msgid "format.percent"
+msgstr "{} %"
+
+msgid "format.seconds"
+msgstr "{} s"
+
 msgid "fps.accent_color"
 msgstr "Accent color"
 
@@ -2838,6 +2850,9 @@ msgstr "Pause all"
 
 msgid "ops.paused"
 msgstr "Paused"
+
+msgid "ops.per_second"
+msgstr "{}/s"
 
 msgid "ops.permanently_delete"
 msgstr "Permanently delete “{}”?"

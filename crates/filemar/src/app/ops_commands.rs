@@ -10,12 +10,13 @@ use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use crate::action_error::{Action, Cause};
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
-use crate::ops::{self, JobSpec, clip::CutMark};
+use crate::ops::clip::{CutItems, CutMark};
+use crate::ops::{self, JobSpec};
 use filemar_core::folder_colors::PaletteColor;
 use filemar_core::undo::HistoryStep;
 use filemar_fs::archive::{self, CompressionLevel, FolderFormat};
-use filemar_fs::path::ItemLocation;
 use filemar_fs::path::Place;
+use filemar_fs::path::{ItemLocation, LocalPath};
 use filemar_fs::transfer::{ConflictPolicy, TransferMode};
 use filemar_i18n::tf;
 use filemar_ui_base::notice::Notice;
@@ -42,8 +43,8 @@ impl Transfers {
         let count = paths.len();
         let names = paths.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).collect();
         let folder = paths[0].parent().map(PathBuf::from).or_else(|| targets.folder.map(|f| f.to_path()));
-        let folder = folder.unwrap_or_default();
-        CutMark::set((intent == ClipboardIntent::Cut).then_some((folder, names)), wcx.cx);
+        let cut = folder.filter(|_| intent == ClipboardIntent::Cut).map(|folder| CutItems { folder, names });
+        CutMark::set(cut, wcx.cx);
         let what = filemar_i18n::tn!("common.items", count);
         let message = match (intent, crate::commands::keymap::shortcut_label(Cmd::Paste, wcx.cx)) {
             (ClipboardIntent::Cut, Some(keys)) => tf!("clipboard.cut_paste", what, keys),
@@ -88,13 +89,16 @@ fn compress_selected(read: WinRead<'_>, cx: &mut Context<Root>) {
     if !list.place_is(Place::takes_items) {
         return;
     }
-    let sources = list.targets().paths();
-    let dir = list.folder().to_path_buf();
+    // Only items on this computer are compressed.
+    let local = |p: &PathBuf| crate::archive::local_path(p);
+    let Some(sources) = list.targets().paths().iter().map(local).collect::<Option<Vec<LocalPath>>>() else { return };
+    let Some(dir) = local(&list.folder().to_path_buf()) else { return };
     if sources.is_empty() {
         return;
     }
     let work = move || {
-        let target = archive::archive_name(&dir, &sources, FolderFormat::Zip);
+        let paths: Vec<PathBuf> = sources.iter().map(|p| p.to_path_buf()).collect();
+        let target = LocalPath::from_system(archive::archive_name(&dir, &paths, FolderFormat::Zip));
         (sources, target)
     };
     filemar_ui_base::worker::run(cx, "archive name", work, |root, result, cx| {
