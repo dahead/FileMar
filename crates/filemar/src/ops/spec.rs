@@ -2,7 +2,7 @@
 //! title while it runs and when it is done, where it works, its icon, and which folders it changes.
 
 use super::look::Icon;
-use filemar_core::cloud::SyncRemote;
+use filemar_core::cloud::{SyncRemote, SyncRoute};
 use filemar_core::job::{self, Job, JobResult};
 use filemar_fs::archive::{self, ArchiveFile, FolderFormat};
 use filemar_fs::control::Control;
@@ -317,7 +317,8 @@ impl JobSpec {
             }
             JobSpec::Rsync { pair, .. } => {
                 let title = pair.title();
-                let (from, to) = pair.route();
+                let route = pair.route();
+                let (from, to) = (SyncRoute::side(route.from.as_ref()), SyncRoute::side(route.to.as_ref()));
                 // A download changes the local folder, an upload to another local folder that one: lists showing it
                 // reload.
                 let folders = match (pair.direction, &pair.remote) {

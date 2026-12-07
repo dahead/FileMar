@@ -7,7 +7,7 @@ use super::state::{self, Runner};
 use crate::app::Root;
 use crate::app_state::discovery::Discovery;
 use crate::app_state::session_store::SessionStore;
-use crate::update::{InstallError, StartFailure, Updater};
+use crate::update::{InstallError, ReadyUpdate, StartFailure, Updater};
 use crate::window_list::Windows;
 use crate::windows;
 use filemar_fs::ids::Pid;
@@ -231,7 +231,7 @@ fn install_update_now(cx: &mut App) {
     if Runner::try_get(cx).is_some_and(Runner::installing) {
         return;
     }
-    let Some((exe, new_exe)) = Updater::get(cx).ready() else { return };
+    let Some(ReadyUpdate { program: exe, new_program: new_exe }) = Updater::get(cx).ready() else { return };
     // Until the new program runs or the installation failed: a second request is ignored.
     set_installing(true, cx);
     let handoff = Handoff::collect(cx);

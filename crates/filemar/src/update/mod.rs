@@ -13,4 +13,4 @@ mod updater;
 
 pub(crate) use failure::{InstallError, StartFailure, UpdateFailure};
 pub(crate) use state::Phase;
-pub(crate) use updater::Updater;
+pub(crate) use updater::{ReadyUpdate, Updater};

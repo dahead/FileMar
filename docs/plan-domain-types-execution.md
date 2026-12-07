@@ -179,7 +179,7 @@ Review item 6 is closed after D9e.
 | D13b **done** | MIME types and `Exec` lines (Linux), one owner per shared rule; K1 (MIME comment cache) | P10, P12 |
 | D13c **done** | the app's launches and shells; settings fields switch to `ProgramCall` | A48, A51, A65, TM1 |
 | D20a **done** | update types in core | C39, C40, C41 |
-| D20b | updater, rsync program, cloud rows | UP1, UP3, UP4, SY1, SB4 |
+| D20b **done** | updater, rsync program, cloud rows | UP1, UP3, UP4, SY1, SB4 |
 | D14a | operations in fs, rename options; K6 (`discard::measure` doc comment) | F28, F42, F43, F44, F46, F47 (rest), F48, F50, F51, F53, F68 (rename options) |
 | D14b | undo and jobs in core | C46, C47, C49, C50 |
 | D14c | the app's tasks, queue and jobs view | OP1, OP3, OP4, OP5, OP6, OP7, OP8, OP10, OP12, OP13, OP14, OP16, JB2, SV12 |

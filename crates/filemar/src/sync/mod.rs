@@ -9,7 +9,7 @@ use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
 use crate::network::NetworkMonitor;
 use filemar_core::cloud::SyncRun;
-use filemar_core::cloud::{PairProblem, RsyncPathFlavor, SyncPair, SyncPairId};
+use filemar_core::cloud::{PairProblem, RsyncPathFlavor, RsyncProgram, SyncPair, SyncPairId};
 use filemar_core::session::WindowId;
 use futures::StreamExt as _;
 use futures::channel::mpsc::UnboundedSender;
@@ -22,8 +22,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 /// The rsync program as last looked for.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Rsync {
-    /// The setting it was found for ("": looked up).
-    pub(crate) setting: String,
+    /// The setting it was found for.
+    pub(crate) setting: RsyncProgram,
     pub(crate) program: Option<PathBuf>,
     /// The first line of `rsync --version`.
     pub(crate) version: Option<String>,
@@ -34,7 +34,7 @@ pub(crate) struct Rsync {
 struct State {
     rsync: Option<Rsync>,
     /// A look for the program is under way for this setting.
-    looking: Option<String>,
+    looking: Option<RsyncProgram>,
     running: Vec<SyncPairId>,
 }
 
@@ -112,19 +112,19 @@ pub(crate) fn init(cx: &mut App) {
 
 /// The rsync program for the `setting`; `None` while it is being looked for (a worker looks, then repaints) and
 /// before [`init`] (the first window does it when it opens).
-pub(crate) fn rsync(setting: &str, repaint: &filemar_ui_base::worker::Repaint, cx: &App) -> Option<Rsync> {
+pub(crate) fn rsync(setting: &RsyncProgram, repaint: &filemar_ui_base::worker::Repaint, cx: &App) -> Option<Rsync> {
     let shared = cx.try_global::<Syncs>()?.shared.clone();
     let mut s = shared.lock();
-    if let Some(found) = s.rsync.as_ref().filter(|r| r.setting == setting) {
+    if let Some(found) = s.rsync.as_ref().filter(|r| r.setting == *setting) {
         return Some(found.clone());
     }
-    if s.looking.as_deref() != Some(setting) {
-        s.looking = Some(setting.to_owned());
-        let (setting, repaint, state) = (setting.to_owned(), repaint.clone(), shared.clone());
+    if s.looking.as_ref() != Some(setting) {
+        s.looking = Some(setting.clone());
+        let (setting, repaint, state) = (setting.clone(), repaint.clone(), shared.clone());
         filemar_ui_base::worker::detach("rsync-find", move || {
             let found = find(&setting);
             let mut s = state.lock();
-            if s.looking.as_deref() == Some(setting.as_str()) {
+            if s.looking.as_ref() == Some(&setting) {
                 s.looking = None;
                 s.rsync = Some(found);
             }
@@ -136,11 +136,11 @@ pub(crate) fn rsync(setting: &str, repaint: &filemar_ui_base::worker::Repaint, c
 }
 
 /// Looks for rsync (blocking) and asks it for its version.
-fn find(setting: &str) -> Rsync {
+fn find(setting: &RsyncProgram) -> Rsync {
     let platform = filemar_platform::current();
-    let program = match setting.trim() {
-        "" => platform.launcher().find_program("rsync"),
-        path => Some(PathBuf::from(path)).filter(|p| p.is_file()),
+    let program = match setting {
+        RsyncProgram::Lookup => platform.launcher().find_program("rsync"),
+        RsyncProgram::Path(path) => Some(path.to_path_buf()).filter(|p| p.is_file()),
     };
     let version = program.as_ref().and_then(|p| {
         let mut command = std::process::Command::new(p);
@@ -152,7 +152,7 @@ fn find(setting: &str) -> Rsync {
     // A program that does not answer `--version` like rsync is no rsync.
     let program = program.filter(|_| version.as_deref().is_some_and(|v| v.contains("rsync")));
     let flavor = program.as_deref().map_or(RsyncPathFlavor::Native, |p| platform.launcher().rsync_path_flavor(p));
-    Rsync { setting: setting.to_owned(), program, version, flavor }
+    Rsync { setting: setting.clone(), program, version, flavor }
 }
 
 /// The pairs running now (none before anything happened).

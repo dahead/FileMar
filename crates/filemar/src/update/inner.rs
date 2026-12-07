@@ -1,6 +1,7 @@
 //! What the updater's threads share: how filemar is installed, the state, the configuration with the trigger that
 //! wakes the checking loop, the windows' waker, the download files' lock and the probes in flight.
 
+use super::check::Source;
 use super::state::{Phase, State};
 use filemar_core::update::PackageKind;
 use filemar_platform::Installation;
@@ -13,7 +14,7 @@ pub(crate) type Waker = Box<dyn Fn() + Send + Sync>;
 /// The sources whose probe has not returned yet. A probe of a dead hard-mounted share may block its thread for good:
 /// such a source is not asked again (and counts as unreachable) until it returns, so checks do not pile up threads.
 /// Each probe thread keeps a clone to remove its source.
-pub(crate) type InFlight = Arc<Mutex<Vec<String>>>;
+pub(crate) type InFlight = Arc<Mutex<Vec<Source>>>;
 
 #[derive(Default)]
 pub(crate) struct Config {

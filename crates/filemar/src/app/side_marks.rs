@@ -50,7 +50,7 @@ pub(super) fn cloud_tip(tip: &mut String, tag: &CloudTag, dim: bool) {
     tip.push('\n');
     match &tag.pair {
         Some(state) => {
-            tip.push_str(&state.sides);
+            tip.push_str(&state.route.to_string());
             if dim {
                 tip.push('\n');
                 tip.push_str(t("cloud.local_folder_missing"));

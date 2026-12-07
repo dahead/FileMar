@@ -10,9 +10,11 @@ mod rsync;
 mod server;
 
 pub use clients::ClientConfig;
-pub use model::{CloudFolder, CloudId, CloudProvider, CloudSettings, DropboxAccount, RsyncSettings, merge};
+pub use model::{
+    CloudFolder, CloudId, CloudProvider, CloudSettings, DropboxAccount, RsyncProgram, RsyncSettings, merge,
+};
 pub use outcome::{PairProblem, SyncFailure, SyncOutcome, SyncRun};
 pub use rsync::{
-    Direction, DryRun, RsyncPathFlavor, RunMode, SyncPair, SyncPairId, SyncRemote, SyncRemoteError,
-    parse_dry_run as parse_rsync_dry_run, parse_progress as parse_rsync_progress,
+    Direction, DryRun, PairSide, RsyncPathFlavor, RunMode, SyncPair, SyncPairId, SyncRemote, SyncRemoteError,
+    SyncRoute, parse_dry_run as parse_rsync_dry_run, parse_progress as parse_rsync_progress,
 };

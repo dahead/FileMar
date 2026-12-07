@@ -237,6 +237,6 @@ pub(crate) struct PairState {
     pub(crate) id: SyncPairId,
     pub(crate) busy: bool,
     pub(crate) last: Option<filemar_core::cloud::SyncRun>,
-    /// Both sides, as the tooltip shows them (`/home/me/site → me@web:/srv/site`).
-    pub(crate) sides: String,
+    /// Both sides in the order the copies go.
+    pub(crate) route: filemar_core::cloud::SyncRoute,
 }

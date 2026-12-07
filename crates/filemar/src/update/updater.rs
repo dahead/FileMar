@@ -6,6 +6,7 @@ use super::state::{Phase, State};
 use super::{InstallError, UpdateFailure, check, download};
 use filemar_core::settings::Settings;
 use filemar_core::update;
+use filemar_fs::time::Timestamp;
 use filemar_platform::Installation;
 use gpui::{App, Global};
 use std::path::PathBuf;
@@ -14,6 +15,14 @@ use std::time::{Duration, Instant};
 
 pub(crate) struct Updater {
     inner: Arc<Inner>,
+}
+
+/// A downloaded and checked update, waiting to replace the program.
+pub(crate) struct ReadyUpdate {
+    /// The running program's file.
+    pub(crate) program: PathBuf,
+    /// The new program next to it.
+    pub(crate) new_program: PathBuf,
 }
 
 impl Global for Updater {}
@@ -119,11 +128,11 @@ impl Updater {
         }
     }
 
-    /// Program file and the downloaded new one, when an update is ready to be installed.
-    pub(crate) fn ready(&self) -> Option<(PathBuf, PathBuf)> {
-        let exe = self.inner.installation()?.exe.clone();
+    /// The update ready to be installed, if there is one.
+    pub(crate) fn ready(&self) -> Option<ReadyUpdate> {
+        let program = self.inner.installation()?.exe.clone();
         match self.state().phase() {
-            Phase::Ready { new_exe, .. } => Some((exe, new_exe.clone())),
+            Phase::Ready { new_exe, .. } => Some(ReadyUpdate { program, new_program: new_exe.clone() }),
             _ => None,
         }
     }
@@ -173,7 +182,7 @@ fn check_loop(inner: &Inner) {
             Err(e) => Phase::Failed { failure: Arc::new(UpdateFailure::Update(e)), release: None },
         };
         let mut state = inner.lock();
-        state.checked(chrono::Local::now().format("%H:%M").to_string(), phase);
+        state.checked(Timestamp::now(), phase);
         drop(state);
         inner.wake();
     }

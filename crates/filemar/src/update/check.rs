@@ -14,18 +14,17 @@ const SOURCE_TIMEOUT: Duration = Duration::from_secs(40);
 
 /// Marks a source as being probed (in the updater's probes in flight); the probe's thread drops it when the probe
 /// returns.
-struct Probe(String, InFlight);
+struct Probe(Source, InFlight);
 
 impl Probe {
     /// `None` while the previous probe of `source` still runs.
     fn start(source: &Source, in_flight: &InFlight) -> Option<Probe> {
         let mut busy = in_flight.lock().unwrap_or_else(|e| e.into_inner());
-        let label = source.label();
-        if busy.contains(&label) {
+        if busy.contains(source) {
             return None;
         }
-        busy.push(label.clone());
-        Some(Probe(label, in_flight.clone()))
+        busy.push(source.clone());
+        Some(Probe(source.clone(), in_flight.clone()))
     }
 }
 
@@ -35,14 +34,15 @@ impl Drop for Probe {
     }
 }
 
-#[derive(Clone)]
-enum Source {
+/// A place a release is looked for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Source {
     Codeberg,
     User(UpdateSource),
 }
 
 impl Source {
-    /// The source as the messages and the probes in flight name it.
+    /// The source as the messages name it.
     fn label(&self) -> String {
         match self {
             Source::Codeberg => "Codeberg".to_owned(),

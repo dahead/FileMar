@@ -2,7 +2,7 @@
 
 use super::rsync::{SyncPair, SyncPairId};
 use super::server;
-use filemar_fs::path::PathCase;
+use filemar_fs::path::{LocalPath, PathCase};
 use filemar_fs::server::{ServerAddress, UserName};
 use filemar_i18n::tr_mark;
 use serde::{Deserialize, Serialize};
@@ -38,6 +38,18 @@ impl CloudProvider {
         CloudProvider::Rsync,
         CloudProvider::Other,
     ];
+
+    /// Whether its entries come after every other provider's in the navigation pane (rsync pairs, which the user
+    /// made, below the sync clients' folders).
+    pub fn sorts_last(self) -> bool {
+        self == CloudProvider::Rsync
+    }
+
+    /// Whether the navigation pane groups an account's single folders below a row of their common folder. OneDrive
+    /// comes grouped from the platform; rsync pairs have no account.
+    pub fn groups_accounts(self) -> bool {
+        !matches!(self, CloudProvider::OneDrive | CloudProvider::Rsync)
+    }
 
     /// The provider's name (message id, translated with `t`; product names stay as they are in every language).
     pub fn title(self) -> &'static str {
@@ -211,9 +223,51 @@ pub struct CloudSettings {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RsyncSettings {
-    /// The rsync program; empty: looked up in `PATH` (and the usual places on Windows).
-    pub program: String,
+    pub program: RsyncProgram,
     pub pairs: Vec<SyncPair>,
+}
+
+/// Which rsync program the pairs run. Stored as its path, empty for the lookup.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
+pub enum RsyncProgram {
+    /// Looked up in `PATH` (and the usual places on Windows).
+    #[default]
+    Lookup,
+    /// The program at this path.
+    Path(LocalPath),
+}
+
+impl RsyncProgram {
+    /// The program a typed or stored text names (blanks around it ignored, empty for the lookup).
+    pub fn parse(text: &str) -> RsyncProgram {
+        match text.trim() {
+            "" => RsyncProgram::Lookup,
+            path => RsyncProgram::Path(LocalPath::stored(path)),
+        }
+    }
+}
+
+impl From<String> for RsyncProgram {
+    fn from(text: String) -> Self {
+        RsyncProgram::parse(&text)
+    }
+}
+
+impl From<RsyncProgram> for String {
+    fn from(program: RsyncProgram) -> Self {
+        program.to_string()
+    }
+}
+
+/// The path as typed; nothing for the lookup.
+impl fmt::Display for RsyncProgram {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            RsyncProgram::Lookup => Ok(()),
+            RsyncProgram::Path(path) => write!(f, "{}", path.display()),
+        }
+    }
 }
 
 impl CloudSettings {

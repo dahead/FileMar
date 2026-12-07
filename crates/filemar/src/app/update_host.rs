@@ -31,7 +31,7 @@ impl UpdateHost for SharedUpdates {
                 UpdatePhase::Failed { failure: failure.clone(), release: release.clone() }
             }
         };
-        UpdateState { phase, checked_at: state.checked_at().map(str::to_owned) }
+        UpdateState { phase, checked_at: state.checked_at() }
     }
 
     fn managed(&self, cx: &App) -> bool {

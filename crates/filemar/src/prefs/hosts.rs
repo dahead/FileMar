@@ -57,8 +57,8 @@ pub(crate) enum UpdatePhase {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct UpdateState {
     pub(crate) phase: UpdatePhase,
-    /// "14:05" of the last check.
-    pub(crate) checked_at: Option<String>,
+    /// When the last check finished.
+    pub(crate) checked_at: Option<filemar_fs::time::Timestamp>,
 }
 
 /// What the updates page needs from the self-update. The host refreshes the windows when its state changes

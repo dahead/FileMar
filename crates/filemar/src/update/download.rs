@@ -4,7 +4,7 @@
 use super::UpdateFailure;
 use super::fetch::Limited;
 use super::inner::Inner;
-use super::state::Phase;
+use super::state::{DownloadId, Phase};
 use filemar_core::update::{self, DownloadError, Release, UpdateError, UpdateFile, UpdateLocation};
 use filemar_fs::control::Control;
 use filemar_platform::Installation;
@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 /// The UI follows the progress at most this often.
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 
-pub(super) fn run(inner: &Inner, id: u64, release: Release, inst: Installation, control: Control) {
+pub(super) fn run(inner: &Inner, id: DownloadId, release: Release, inst: Installation, control: Control) {
     // A cancelled download may still be running: wait until it has stopped and cleaned up its files.
     let _files = inner.files();
     let pid = filemar_fs::ids::Pid::current();
@@ -37,7 +37,13 @@ pub(super) fn run(inner: &Inner, id: u64, release: Release, inst: Installation, 
     inner.wake();
 }
 
-fn fetch(inner: &Inner, id: u64, release: &Release, download: &Path, control: &Control) -> Result<(), UpdateError> {
+fn fetch(
+    inner: &Inner,
+    id: DownloadId,
+    release: &Release,
+    download: &Path,
+    control: &Control,
+) -> Result<(), UpdateError> {
     let file = File::create(download).map_err(|e| {
         if e.kind() == io::ErrorKind::PermissionDenied || e.kind() == io::ErrorKind::ReadOnlyFilesystem {
             UpdateError::NoWritePermission(download.parent().unwrap_or(download).to_path_buf())
@@ -81,7 +87,7 @@ fn copy_file(path: &Path, out: &mut dyn Write, control: &Control) -> io::Result<
 struct Progress<'a> {
     file: BufWriter<File>,
     inner: &'a Inner,
-    id: u64,
+    id: DownloadId,
     done: u64,
     shown: Instant,
 }

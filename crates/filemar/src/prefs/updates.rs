@@ -205,8 +205,8 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
         .gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
         .pt(px(m::SETTINGS_SPACE_S))
         .child(check);
-    if let Some(at) = checked_at {
-        row = row.child(help_text(tf!("prefs.last_checked", at), p));
+    if let Some(at) = checked_at.and_then(|at| at.local()) {
+        row = row.child(help_text(tf!("prefs.last_checked", at.format("%H:%M")), p));
     }
     out.child(row)
 }

@@ -8,6 +8,7 @@ use super::rows::Rows;
 use crate::network::NetworkMonitor;
 use crate::widgets::controls::{help_text, small_button};
 use crate::widgets::{InputEvent, TextInput, text_field};
+use filemar_core::cloud::RsyncProgram;
 use filemar_core::settings::Settings;
 use filemar_i18n::t;
 use filemar_ui_base::theme::Tone;
@@ -60,9 +61,7 @@ pub(crate) fn rows(
             .on_click(move |_, window, cx| edit_host.edit(Some(id), window, cx));
         let remove = small_button(("pair-remove", i), t("cloud.remove"), true, p)
             .on_click(move |_, window, cx| remove_host.remove(id, window, cx));
-        let (from, to) = pair.route();
-        let sides = format!("{from} → {to}");
-        r.setting(&pair.title(), &sides, div().flex().gap(px(8.0)).child(edit).child(remove));
+        r.setting(&pair.title(), &pair.route().to_string(), div().flex().gap(px(8.0)).child(edit).child(remove));
     }
     if s.tools.cloud.rsync.pairs.is_empty() {
         r.add(help_text(t("prefs.rsync_no_pairs"), p));
@@ -85,11 +84,11 @@ fn program_field(
         return field.clone();
     }
     let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("prefs.rsync_program_placeholder")));
-    field.update(cx, |f, cx| f.set_text(s.tools.cloud.rsync.program.clone(), cx));
+    field.update(cx, |f, cx| f.set_text(s.tools.cloud.rsync.program.to_string(), cx));
     let sub = cx.subscribe(&field, |d, field, e: &InputEvent, cx| match e {
         InputEvent::Changed => {
-            let text = field.read(cx).text().trim().to_owned();
-            d.change_typed(cx, |s| s.tools.cloud.rsync.program = text);
+            let program = RsyncProgram::parse(field.read(cx).text());
+            d.change_typed(cx, |s| s.tools.cloud.rsync.program = program);
         }
         InputEvent::Cancel => cx.emit(SettingsEvent::Close),
         _ => {}

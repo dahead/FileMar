@@ -105,6 +105,43 @@ impl RsyncPathFlavor {
     }
 }
 
+/// One side of a pair.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PairSide {
+    Local(LocalPath),
+    Remote(SyncRemote),
+}
+
+impl fmt::Display for PairSide {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            PairSide::Local(path) => write!(f, "{}", path.display()),
+            PairSide::Remote(remote) => remote.fmt(f),
+        }
+    }
+}
+
+/// A pair's sides in the order the copies go; `None`: not entered yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SyncRoute {
+    pub from: Option<PairSide>,
+    pub to: Option<PairSide>,
+}
+
+impl SyncRoute {
+    /// The side as shown; empty while it is missing.
+    pub fn side(side: Option<&PairSide>) -> String {
+        side.map(ToString::to_string).unwrap_or_default()
+    }
+}
+
+/// `from → to`, a missing side empty.
+impl fmt::Display for SyncRoute {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} → {}", SyncRoute::side(self.from.as_ref()), SyncRoute::side(self.to.as_ref()))
+    }
+}
+
 /// The other side of a pair: a folder on another computer (over ssh or from an rsync daemon) or another local
 /// folder. Stored as rsync writes it: `[user@]host:path`, `rsync://[user@]host[:port]/module/path` or the path.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -240,13 +277,13 @@ impl SyncPair {
         self.local.as_deref().map(|p| filemar_fs::path::name_of(p).into_owned()).unwrap_or_default()
     }
 
-    /// The two sides as they are shown, in the order the copies go (from, to); a missing side is empty.
-    pub fn route(&self) -> (String, String) {
-        let local = self.local.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
-        let remote = self.remote.as_ref().map(ToString::to_string).unwrap_or_default();
+    /// The two sides in the order the copies go.
+    pub fn route(&self) -> SyncRoute {
+        let local = self.local.clone().map(PairSide::Local);
+        let remote = self.remote.clone().map(PairSide::Remote);
         match self.direction {
-            Direction::Upload => (local, remote),
-            Direction::Download => (remote, local),
+            Direction::Upload => SyncRoute { from: local, to: remote },
+            Direction::Download => SyncRoute { from: remote, to: local },
         }
     }
 
