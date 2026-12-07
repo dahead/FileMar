@@ -21,9 +21,9 @@ use crate::prefs::SavedSearchHost;
 use crate::sidebar::Row;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::undo::UndoEntry;
-use filemar_fs::listing::{Age, ExtList, MinSize};
+use filemar_fs::listing::ExtList;
 use filemar_fs::path::{LocalPath, Place};
-use filemar_fs::search::{self, Modified, Period, SavedSearch, SavedSearchId, SizeLimit, SizeUnit};
+use filemar_fs::search::{self, SavedSearch, SavedSearchId};
 use filemar_i18n::t;
 use filemar_ui_base::notice::Notice;
 use gpui::{App, AppContext as _, Context, Entity, WeakEntity, Window};
@@ -33,7 +33,7 @@ use std::rc::Rc;
 pub(super) fn saved_search_enabled(cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
     match cmd {
         Cmd::NewSavedSearch => Some(true),
-        Cmd::EditSavedSearch | Cmd::DeleteSavedSearch => Some(shown_name(read, cx).is_some()),
+        Cmd::EditSavedSearch | Cmd::DeleteSavedSearch => Some(shown(read, cx).is_some()),
         _ => None,
     }
 }
@@ -45,22 +45,22 @@ pub(super) fn run_saved_search(cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
             search_dialog(draft, DialogMode::New, ReturnTo::Window, wcx);
         }
         Cmd::EditSavedSearch => {
-            if let Some(name) = shown_name(wcx.read, wcx.cx) {
-                edit_search(&name, wcx);
+            if let Some(id) = shown(wcx.read, wcx.cx) {
+                edit_search(id, wcx);
             }
         }
         Cmd::DeleteSavedSearch => {
-            if let Some(name) = shown_name(wcx.read, wcx.cx) {
-                delete_search(&name, wcx);
+            if let Some(id) = shown(wcx.read, wcx.cx) {
+                delete_search(id, wcx);
             }
         }
         _ => {}
     }
 }
 
-/// The dialog for the stored search `name`.
-pub(super) fn edit_search(name: &str, wcx: &mut WinCx<'_, '_>) {
-    let saved = search::saved_by_name(&SettingsStore::read(wcx.cx).search.saved_searches, name).cloned();
+/// The dialog for the stored search `id`.
+pub(super) fn edit_search(id: SavedSearchId, wcx: &mut WinCx<'_, '_>) {
+    let saved = search::saved_by_id(&SettingsStore::read(wcx.cx).search.saved_searches, id).cloned();
     if let Some(search) = saved {
         search_dialog(search, DialogMode::Edit, ReturnTo::Window, wcx);
     }
@@ -112,29 +112,30 @@ pub(super) fn store_search(search: SavedSearch, mode: DialogMode, wcx: &mut WinC
     }
 }
 
-/// Deletes the saved search `name` (undoable, the status bar says how).
-pub(super) fn delete_search(name: &str, wcx: &mut WinCx<'_, '_>) {
+/// Deletes the saved search `id` (undoable, the status bar says how).
+pub(super) fn delete_search(id: SavedSearchId, wcx: &mut WinCx<'_, '_>) {
     let mut removed = None;
     SettingsStore::change_if(wcx.cx, |s| {
         let list = &mut s.search.saved_searches;
-        let Some(i) = list.iter().position(|x| x.name == name) else { return false };
+        let Some(i) = list.iter().position(|x| x.id == id) else { return false };
         removed = Some((i, list.remove(i)));
         true
     });
     let Some((index, search)) = removed else { return };
+    let search_name = search.name.clone();
     wcx.later(file_ops::at, move |t, wcx| {
         t.record_undo(UndoEntry::SavedSearch { before: Some(Box::new(search)), after: None, index }, wcx)
     });
     wcx.cx.refresh_windows();
     let undo = crate::commands::keymap::shortcut_label(Cmd::Undo, wcx.cx)
         .unwrap_or_else(|| Command::get(Cmd::Undo).text().into());
+    let name = &search_name;
     wcx.request(WindowRequest::Message(Notice::info(filemar_i18n::tf!("saved_search.deleted", name, undo))));
 }
 
-/// The name of the saved search the active tab shows, while it exists.
-fn shown_name(read: WinRead<'_>, cx: &App) -> Option<String> {
-    let id = shown_id(read)?;
-    search::saved_by_id(&SettingsStore::read(cx).search.saved_searches, id).map(|s| s.name.clone())
+/// The saved search the active tab shows, while it exists.
+fn shown(read: WinRead<'_>, cx: &App) -> Option<SavedSearchId> {
+    shown_id(read).filter(|&id| search::saved_by_id(&SettingsStore::read(cx).search.saved_searches, id).is_some())
 }
 
 /// The saved search the active tab shows.
@@ -177,9 +178,9 @@ fn draft(list: Option<Entity<FileList>>, cx: &App) -> SavedSearch {
     let find = l.find();
     let text = find.text().trim().to_owned();
     match l.search_scope() {
-        Some(crate::list::Scope::Contents) => {
+        Some(crate::list::Scope::Contents { subfolders }) => {
             draft.content = text;
-            draft.subfolders = find.recursive();
+            draft.subfolders = subfolders;
         }
         Some(_) => draft.name_pattern = text,
         // A filter of this folder alone.
@@ -192,21 +193,8 @@ fn draft(list: Option<Entity<FileList>>, cx: &App) -> SavedSearch {
     let quick = find.quick();
     draft.kind = quick.kind;
     draft.extensions = quick.extension.clone().map(ExtList::one).unwrap_or_default();
-    let size = |value, unit| Some(SizeLimit { value, unit });
-    draft.min_size = match quick.min_size {
-        MinSize::Any => None,
-        MinSize::OneMb => size(1, SizeUnit::Mb),
-        MinSize::HundredMb => size(100, SizeUnit::Mb),
-        MinSize::OneGb => size(1, SizeUnit::Gb),
-    };
-    let within = |count, unit| Modified::Within { count, unit };
-    draft.modified = match quick.age {
-        Age::Any => Modified::Any,
-        Age::Today => within(1, Period::Days),
-        Age::ThisWeek => within(7, Period::Days),
-        Age::ThisMonth => within(1, Period::Months),
-        Age::ThisYear => within(1, Period::Years),
-    };
+    draft.min_size = quick.min_size.into();
+    draft.modified = quick.age.into();
     draft
 }
 
@@ -232,14 +220,13 @@ pub(super) fn go_menu(read: WinRead<'_>, cx: &mut Context<Root>) -> Vec<MenuEntr
     vec![MenuEntry::Separator, MenuEntry::submenu(t("common.saved_searches"), entries)]
 }
 
-/// The menu of a saved search's row: show it (here or in a new tab), rename it in place, edit, move (`moves`),
+/// The menu of the row of the saved search `id`: show it (here or in a new tab), rename it in place, edit, move (`moves`),
 /// delete.
-pub(super) fn row_menu(row: &Row, moves: Vec<MenuEntry>, cx: &mut Context<Root>) -> Vec<MenuEntry> {
-    let name = row.name.to_string();
+pub(super) fn row_menu(row: &Row, id: SavedSearchId, moves: Vec<MenuEntry>, cx: &mut Context<Root>) -> Vec<MenuEntry> {
     let entity = cx.entity();
-    let run = |f: fn(&mut Root, &str, &mut Window, &mut Context<Root>)| {
-        let (entity, name) = (entity.clone(), name.clone());
-        move |window: &mut Window, cx: &mut App| entity.update(cx, |root, cx| f(root, &name, window, cx))
+    let run = |f: fn(&mut Root, SavedSearchId, &mut Window, &mut Context<Root>)| {
+        let entity = entity.clone();
+        move |window: &mut Window, cx: &mut App| entity.update(cx, |root, cx| f(root, id, window, cx))
     };
     let Some(place) = row.place().cloned() else { return Vec::new() };
     let (here, tab) = (place.clone(), place);
@@ -263,8 +250,8 @@ pub(super) fn row_menu(row: &Row, moves: Vec<MenuEntry>, cx: &mut Context<Root>)
         .shortcut(crate::commands::keymap::applying(Cmd::Rename, cx)),
         MenuEntry::item(
             Command::get(Cmd::EditSavedSearch).text(),
-            run(|root, name, window, cx| {
-                root.with_part(item_actions::at, window, cx, |_, wcx| edit_search(name, wcx));
+            run(|root, id, window, cx| {
+                root.with_part(item_actions::at, window, cx, |_, wcx| edit_search(id, wcx));
             }),
         ),
     ];
@@ -273,8 +260,8 @@ pub(super) fn row_menu(row: &Row, moves: Vec<MenuEntry>, cx: &mut Context<Root>)
     entries.push(
         MenuEntry::item(
             Command::get(Cmd::DeleteSavedSearch).text(),
-            run(|root, name, window, cx| {
-                root.with_part(item_actions::at, window, cx, |_, wcx| delete_search(name, wcx));
+            run(|root, id, window, cx| {
+                root.with_part(item_actions::at, window, cx, |_, wcx| delete_search(id, wcx));
             }),
         )
         .shortcut(crate::commands::keymap::applying(Cmd::Delete, cx)),
@@ -291,13 +278,12 @@ pub(super) fn window_saved_searches(root: WeakEntity<Root>) -> Rc<dyn SavedSearc
 struct WindowSavedSearches(WeakEntity<Root>);
 
 impl SavedSearchHost for WindowSavedSearches {
-    fn edit(&self, name: Option<String>, window: &mut Window, cx: &mut App) {
+    fn edit(&self, id: Option<SavedSearchId>, window: &mut Window, cx: &mut App) {
         let _ = self.0.update(cx, |root, cx| {
-            let (search, mode) = match &name {
-                Some(name) => (
-                    search::saved_by_name(&SettingsStore::read(cx).search.saved_searches, name).cloned(),
-                    DialogMode::Edit,
-                ),
+            let (search, mode) = match id {
+                Some(id) => {
+                    (search::saved_by_id(&SettingsStore::read(cx).search.saved_searches, id).cloned(), DialogMode::Edit)
+                }
                 None => (Some(draft(root.win_read().active_list(), cx)), DialogMode::New),
             };
             let Some(search) = search else { return };

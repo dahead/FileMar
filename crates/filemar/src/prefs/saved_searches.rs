@@ -68,10 +68,10 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut 
                 Op::Move(id, to) => move_to::<SavedSearch>(id, to, cx),
                 Op::Remove(id) => remove::<SavedSearch>(d, id, cx),
                 Op::Edit(id) => {
-                    let name = SettingsStore::read(cx).search.saved_searches.by_id(id).map(|x| x.name.clone());
-                    if let (Some(host), Some(name)) = (host.clone(), name) {
+                    let known = SettingsStore::read(cx).search.saved_searches.by_id(id).is_some();
+                    if let Some(host) = host.clone().filter(|_| known) {
                         // The host closes the settings: after this update of theirs.
-                        window.defer(cx, move |window, cx| host.edit(Some(name), window, cx));
+                        window.defer(cx, move |window, cx| host.edit(Some(id), window, cx));
                     }
                 }
                 Op::Show(..) => {}

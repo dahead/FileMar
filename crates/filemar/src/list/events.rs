@@ -35,7 +35,7 @@ pub(crate) enum ListEvent {
     /// The local copy of an opened server file was saved with changes: offer to upload it.
     RemoteEdited(crate::remote_files::RemoteCopy),
     /// A search should show its results in a new tab of this folder (setting "Search results in a new tab").
-    SearchInNewTab { scope: Scope, recursive: bool, query: String },
+    SearchInNewTab { scope: Scope, query: String },
     /// Copy or move these files into `target` (the first-person view's inventory dropped); `read_only`: some come
     /// from a folder they cannot be moved out of (an archive).
     Transfer { kind: filemar_fs::transfer::OpKind, sources: Vec<ItemLocation>, read_only: bool, target: Place },

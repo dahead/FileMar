@@ -30,16 +30,11 @@ impl SearchUi {
         let pane = wcx.read.active_pane()?;
         let (window, cx) = (&mut *wcx.window, &mut *wcx.cx);
         let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
-        let (text, scope, recursive, running, saved) = {
+        let (text, scope, running, saved) = {
             let l = list.read(cx);
-            (
-                l.find().text().to_owned(),
-                l.find().scope(),
-                l.find().recursive(),
-                l.is_search_running(),
-                l.in_saved_search(),
-            )
+            (l.find().text().to_owned(), l.find().scope(), l.is_search_running(), l.in_saved_search())
         };
+        let subfolders_on = scope.subfolders();
         let input = self.search_box_input(&text, scope, saved, cx);
         let focused = input.read(cx).is_focused(window);
         let hover = mix(p.content, p.text, 0.07);
@@ -82,15 +77,15 @@ impl SearchUi {
             .size(px(24.0))
             .mr(px(2.0))
             .rounded(px(m::RADIUS_CONTROL as f32))
-            .when(recursive, |d| d.bg(mix(p.content, p.accent, 0.25)))
+            .when(subfolders_on, |d| d.bg(mix(p.content, p.accent, 0.25)))
             .hover(move |s| s.bg(hover))
             .active(move |s| s.bg(pressed))
-            .tooltip(Tooltip::text(if recursive { t("find.subfolders_on") } else { t("find.subfolders_off") }))
+            .tooltip(Tooltip::text(if subfolders_on { t("find.subfolders_on") } else { t("find.subfolders_off") }))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |_, _, _, cx| {
-                toggle_pane.update(cx, |p, cx| p.set_find_recursive(!recursive, cx));
+                toggle_pane.update(cx, |p, cx| p.set_find_subfolders(!subfolders_on, cx));
             }))
-            .child(find::subfolders(if recursive { p.accent } else { p.text_secondary }));
+            .child(find::subfolders(if subfolders_on { p.accent } else { p.text_secondary }));
         let clear = (!text.is_empty()).then(|| {
             div()
                 .id("find_clear")
@@ -138,7 +133,7 @@ impl SearchUi {
         let weak = cx.weak_entity();
         let command_bar = wcx.read.command_bar_shown(cx);
         let mut entries = vec![MenuEntry::note(t("find.search_in"))];
-        for s in [Scope::Folder, Scope::Subfolders, Scope::Contents] {
+        for s in Scope::CHOICES {
             let weak = weak.clone();
             entries.push(
                 MenuEntry::item(s.label(), move |window, cx| {
@@ -146,10 +141,10 @@ impl SearchUi {
                         root.with_part(search_ui::at, window, cx, |search, wcx| search.focus_search(s, wcx))
                     });
                 })
-                .checked(s == scope)
+                .checked(scope.is(s))
                 .shortcut(match s {
                     Scope::Folder => super::filter_field::folder_scope_shortcut(command_bar, cx),
-                    _ => crate::commands::keymap::applying(find::scope_command(s), cx),
+                    _ => crate::commands::keymap::applying(s.command(), cx),
                 }),
             );
         }

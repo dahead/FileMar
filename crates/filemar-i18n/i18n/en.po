@@ -1744,9 +1744,6 @@ msgstr "Any time"
 msgid "find.any_type"
 msgstr "Any type"
 
-msgid "find.at_least"
-msgstr "At least"
-
 msgid "find.at_least_100_mb"
 msgstr "At least 100 MB"
 
@@ -1839,6 +1836,9 @@ msgstr "Searching file contents … "
 msgid "find.shown_of_items"
 msgstr "{} of {} items"
 
+msgid "find.size_value"
+msgstr "≥ {}"
+
 msgid "find.stop"
 msgstr "Stop"
 
@@ -1868,6 +1868,11 @@ msgstr "This year"
 
 msgid "find.type_value"
 msgstr "Type: .{}"
+
+msgid "find.unreadable_folders"
+msgid_plural "find.unreadable_folders"
+msgstr[0] "{} folder could not be read"
+msgstr[1] "{} folders could not be read"
 
 msgid "fps.accent_color"
 msgstr "Accent color"

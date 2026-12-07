@@ -1,36 +1,60 @@
-//! What the search box does with its text ([`Scope`]), and the search results a list shows instead of the folder's
-//! items ([`Results`]): the hits stream in from a worker; every hit keeps its folder (the
-//! "Folder" column) and, for the full-text search, its first matching line (the "Match" column).
+//! The search results a list shows instead of the folder's items ([`Results`]): the hits stream in from a worker;
+//! every hit keeps its folder (the "Folder" column) and, for the full-text search, its first matching line (the
+//! "Match" column).
 
+use super::Scope;
 use super::search_worker::Msg;
 use crate::ops::clip::CutMark;
 use filemar_fs::control::Control;
 use filemar_fs::listing::{ItemIx, ItemVec, Listing};
 use filemar_fs::path::Place;
-use filemar_fs::search::SavedSearch;
+use filemar_fs::search::{LineMatch, SavedSearch, Unreadable};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
-/// What the search box does with its text.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub(crate) enum Scope {
-    /// Filter the shown folder (live, per keystroke).
-    #[default]
-    Folder,
-    /// Find items by name in all subfolders.
-    Subfolders,
-    /// Find files containing the text in all subfolders.
-    Contents,
+/// A hit folder's id: its place in the order the folders were first seen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::list) struct HitDir(u32);
+
+impl HitDir {
+    /// The id of the `n`th folder seen.
+    pub(super) fn nth(n: usize) -> HitDir {
+        HitDir(u32::try_from(n).unwrap_or(u32::MAX))
+    }
+
+    fn index(self) -> usize {
+        self.0 as usize
+    }
 }
 
-impl Scope {
-    pub(crate) fn label(self) -> &'static str {
-        match self {
-            Scope::Folder => filemar_i18n::t("common.this_folder"),
-            Scope::Subfolders => filemar_i18n::t("common.subfolders"),
-            Scope::Contents => filemar_i18n::t("list.file_contents"),
-        }
+/// The folder of hits, relative to the searched folder (empty: the searched folder itself).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(in crate::list) struct HitFolder(PathBuf);
+
+impl HitFolder {
+    /// The folder at `rel` below the searched one.
+    pub(super) fn new(rel: &Path) -> HitFolder {
+        HitFolder(rel.to_path_buf())
+    }
+
+    /// Whether this is the searched folder itself.
+    pub(in crate::list) fn is_root(&self) -> bool {
+        self.0.as_os_str().is_empty()
+    }
+
+    /// The folder relative to the searched one.
+    pub(in crate::list) fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+/// Per hit folder, whether a change touched it ([`Results::touched`]).
+pub(in crate::list) struct TouchedDirs(Vec<bool>);
+
+impl TouchedDirs {
+    pub(in crate::list) fn has(&self, dir: HitDir) -> bool {
+        self.0.get(dir.index()).copied().unwrap_or(false)
     }
 }
 
@@ -47,12 +71,14 @@ pub(in crate::list) struct Results {
     saved: Option<Box<SavedSearch>>,
     /// The folder the running search is in.
     current: Option<PathBuf>,
-    /// Folders of the hits, relative to the searched folder ("" = the folder itself).
-    dirs: Vec<String>,
-    /// Folder id per item.
-    item_dir: ItemVec<u32>,
-    /// First matching line per item ("12: text"); empty for a search by name.
-    matches: ItemVec<String>,
+    /// Folders of the hits, in [`HitDir`] order.
+    dirs: Vec<HitFolder>,
+    /// Folder per item.
+    item_dir: ItemVec<HitDir>,
+    /// First matching line per item; empty for a search by name.
+    matches: ItemVec<LineMatch>,
+    /// The folders the search could not read so far.
+    unreadable: Unreadable,
     rx: Option<Receiver<Msg>>,
     control: Control,
     started: Instant,
@@ -85,6 +111,7 @@ impl Results {
             dirs: Vec::new(),
             item_dir: ItemVec::new(),
             matches: ItemVec::new(),
+            unreadable: Unreadable::default(),
             rx: Some(rx),
             control,
             started: Instant::now(),
@@ -145,19 +172,29 @@ impl Results {
         Some(shown.into_owned())
     }
 
-    /// The folder of hit `i`, relative to the searched folder ("" = the folder itself).
-    pub(in crate::list) fn folder_of(&self, i: ItemIx) -> &str {
-        &self.dirs[self.item_dir[i] as usize]
+    /// The folder of hit `i`.
+    pub(in crate::list) fn folder_of(&self, i: ItemIx) -> &HitFolder {
+        &self.dirs[self.dir_of(i).index()]
     }
 
-    /// The first matching line of hit `i` ("" for a search by name).
-    pub(in crate::list) fn match_of(&self, i: ItemIx) -> &str {
-        self.matches.get(i).map_or("", String::as_str)
+    /// The id of hit `i`'s folder.
+    pub(in crate::list) fn dir_of(&self, i: ItemIx) -> HitDir {
+        self.item_dir[i]
+    }
+
+    /// The first matching line of hit `i` (`None` for a search by name).
+    pub(in crate::list) fn match_of(&self, i: ItemIx) -> Option<&LineMatch> {
+        self.matches.get(i)
+    }
+
+    /// The folders the search could not read (known when it ends).
+    pub(in crate::list) fn unreadable(&self) -> Unreadable {
+        self.unreadable
     }
 
     /// What the bars show of the results, for the list's chrome stamp.
-    pub(super) fn stamp(&self) -> (bool, Option<Duration>, usize, &Option<PathBuf>) {
-        (self.is_running(), self.elapsed, self.dirs.len(), &self.current)
+    pub(super) fn stamp(&self) -> (bool, Option<Duration>, usize, u64, &Option<PathBuf>) {
+        (self.is_running(), self.elapsed, self.dirs.len(), self.unreadable.folders, &self.current)
     }
 
     /// Takes the worker's messages since the last call, handing each batch's hits to `append` (which adds them to
@@ -179,10 +216,14 @@ impl Results {
                     self.current = Some(folder);
                     changed = true;
                 }
-                Ok(Msg::Done) | Err(TryRecvError::Disconnected) => {
-                    self.rx = None;
-                    self.current = None;
-                    self.elapsed = Some(self.started.elapsed());
+                Ok(Msg::Done(unreadable)) => {
+                    self.unreadable = unreadable;
+                    self.finish();
+                    changed = true;
+                    break;
+                }
+                Err(TryRecvError::Disconnected) => {
+                    self.finish();
                     changed = true;
                     break;
                 }
@@ -190,6 +231,13 @@ impl Results {
             }
         }
         changed
+    }
+
+    /// The search ended: no more messages.
+    fn finish(&mut self) {
+        self.rx = None;
+        self.current = None;
+        self.elapsed = Some(self.started.elapsed());
     }
 
     /// Hit `from` was renamed to the new item just added: the new one gets its folder and matching line.
@@ -202,34 +250,22 @@ impl Results {
     }
 
     /// Per hit folder, whether it is in or below one of the `changed` folders.
-    pub(in crate::list) fn touched(&self, changed: &[PathBuf]) -> Vec<bool> {
+    pub(in crate::list) fn touched(&self, changed: &[PathBuf]) -> TouchedDirs {
         let case = filemar_platform::current().path_case();
-        self.dirs
-            .iter()
-            .map(|d| {
-                // The searched folder is `root`, not the shown folder (a saved search's tab shows `::Search:<id>`).
-                let folder = if d.is_empty() { self.root_path.clone() } else { self.root_path.join(d) };
-                changed.iter().any(|c| case.is_under(&folder, c))
-            })
-            .collect()
-    }
-
-    /// Whether hit `i`'s folder is one of the [`Self::touched`] ones.
-    pub(in crate::list) fn in_touched(&self, touched: &[bool], i: ItemIx) -> bool {
-        touched.get(self.item_dir[i] as usize).copied().unwrap_or(false)
+        // The searched folder is `root`, not the shown folder (a saved search's tab shows `::Search:<id>`).
+        let touched = |d: &HitFolder| {
+            let folder = if d.is_root() { self.root_path.clone() } else { self.root_path.join(d.path()) };
+            changed.iter().any(|c| case.is_under(&folder, c))
+        };
+        TouchedDirs(self.dirs.iter().map(touched).collect())
     }
 
     /// The hit folder that is the cut items' folder.
-    pub(in crate::list) fn cut_dir(&self, cut: &CutMark) -> Option<usize> {
+    pub(in crate::list) fn cut_dir(&self, cut: &CutMark) -> Option<HitDir> {
         let case = filemar_platform::current().path_case();
         let (cut_key, folder_key) = (case.path_key(&cut.folder), case.path_key(&self.root_path));
-        let Ok(rel) = cut_key.as_path().strip_prefix(folder_key.as_path()) else { return None };
-        let rel = case.path_key(rel);
-        self.dirs.iter().position(|d| case.path_key(Path::new(d)) == rel)
-    }
-
-    /// Whether hit `i` lies in hit folder `dir`.
-    pub(in crate::list) fn in_dir(&self, i: ItemIx, dir: usize) -> bool {
-        self.item_dir[i] as usize == dir
+        let rel = cut_key.as_path().strip_prefix(folder_key.as_path()).ok()?;
+        let at = self.dirs.iter().position(|d| case.path_key(d.path()).as_path() == rel)?;
+        Some(HitDir::nth(at))
     }
 }

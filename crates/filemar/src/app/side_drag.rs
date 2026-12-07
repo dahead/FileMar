@@ -55,7 +55,7 @@ pub(super) fn reorder_index(row: &Row, cx: &App) -> Option<usize> {
             settings.navigation.favorites.position(&target, filemar_platform::current().path_case())
         }
         Section::Tags => settings.list.tags.as_ref()?.position(row.tag()?),
-        Section::SavedSearches if row.saved_search => {
+        Section::SavedSearches if row.saved_search().is_some() => {
             settings.search.saved_searches.iter().position(|s| s.name == *row.name)
         }
         _ => None,

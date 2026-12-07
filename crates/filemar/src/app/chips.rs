@@ -9,7 +9,7 @@ use super::part::{MenuRequest, WinCx, WindowRequest};
 use super::search_ui;
 use super::search_ui::SearchUi;
 use crate::app_state::settings_store::SettingsStore;
-use crate::find::chips::{AGES, CHIPS, Chip, KINDS, SIZES};
+use crate::find::chips::{CHIPS, Chip, ChipChoice};
 use crate::find::{self};
 use crate::list::{FileList, ListPane};
 use crate::widgets::Tooltip;
@@ -195,6 +195,13 @@ fn chip_element(
     frame.into_any_element()
 }
 
+/// A menu entry's label, check and change for each choice of a chip whose value is `now` (`set` puts a choice).
+type Choice = (String, bool, Box<dyn Fn(&mut QuickFilter)>);
+
+fn choices<T: ChipChoice>(now: T, set: fn(&mut QuickFilter, T)) -> impl Iterator<Item = Choice> {
+    T::ALL.iter().map(move |&v| (v.label().to_owned(), now == v, Box::new(move |q: &mut QuickFilter| set(q, v)) as _))
+}
+
 /// The choices of `chip`, checked where they apply.
 fn chip_menu(chip: Chip, list: &Entity<FileList>, e: &ClickEvent, wcx: &mut WinCx<'_, '_>) {
     let cx = &mut *wcx.cx;
@@ -211,16 +218,9 @@ fn chip_menu(chip: Chip, list: &Entity<FileList>, e: &ClickEvent, wcx: &mut WinC
         .checked(checked)
     };
     let entries: Vec<MenuEntry> = match chip {
-        Chip::Kind => {
-            KINDS.iter().map(|&(v, l)| choice(t(l).to_owned(), q.kind == v, Box::new(move |q| q.kind = v))).collect()
-        }
-        Chip::Size => SIZES
-            .iter()
-            .map(|&(v, l)| choice(t(l).to_owned(), q.min_size == v, Box::new(move |q| q.min_size = v)))
-            .collect(),
-        Chip::Age => {
-            AGES.iter().map(|&(v, l)| choice(t(l).to_owned(), q.age == v, Box::new(move |q| q.age = v))).collect()
-        }
+        Chip::Kind => choices(q.kind, |q, v| q.kind = v).map(|(l, c, f)| choice(l, c, f)).collect(),
+        Chip::Size => choices(q.min_size, |q, v| q.min_size = v).map(|(l, c, f)| choice(l, c, f)).collect(),
+        Chip::Age => choices(q.age, |q, v| q.age = v).map(|(l, c, f)| choice(l, c, f)).collect(),
         Chip::Type => {
             let top = list.read(cx).top_extensions();
             let mut entries =

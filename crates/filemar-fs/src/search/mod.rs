@@ -14,6 +14,6 @@ mod saved;
 
 pub use saved::{
     Hit as SavedHit, Modified, Period, SavedSearch, SavedSearchId, SizeLimit, SizeUnit, by_id as saved_by_id,
-    by_name as saved_by_name, date_text, name_taken as saved_name_taken, parse_date, run as run_saved_search,
-    suggest_name as suggest_saved_name, upsert as upsert_saved,
+    date_text, name_taken as saved_name_taken, parse_date, run as run_saved_search, suggest_name as suggest_saved_name,
+    upsert as upsert_saved,
 };

@@ -17,9 +17,10 @@ impl FileList {
         self.finding.find()
     }
 
-    /// Focuses the search box with `scope` (Ctrl+F, Ctrl+Shift+F, Ctrl+Shift+I).
+    /// Focuses the search box with the choice `scope` (Ctrl+F, Ctrl+Shift+F, Ctrl+Shift+I; see [`Scope::choose`]).
     pub(in crate::list) fn focus_find(&mut self, views: &mut ViewStates, scope: Scope, cx: &mut Context<Self>) {
         self.finding.request_focus();
+        let scope = self.finding.find().scope().choose(scope);
         if self.finding.find().scope() != scope {
             self.set_find_scope(views, scope, cx);
         }
@@ -75,19 +76,14 @@ impl FileList {
 
     /// The search box's subfolders button: names are searched in the subfolders or filtered in this folder; a
     /// content search runs again with or without the subfolders.
-    pub(in crate::list) fn set_find_recursive(
-        &mut self,
-        views: &mut ViewStates,
-        recursive: bool,
-        cx: &mut Context<Self>,
-    ) {
-        match self.finding.find().scope() {
-            Scope::Contents => {
-                self.finding.set_recursive(recursive);
-                let text = self.finding.find().text().to_owned();
-                self.start_search(views, Scope::Contents, &text, cx);
-            }
-            _ => self.set_find_scope(views, if recursive { Scope::Subfolders } else { Scope::Folder }, cx),
+    pub(in crate::list) fn set_find_subfolders(&mut self, views: &mut ViewStates, on: bool, cx: &mut Context<Self>) {
+        let scope = self.finding.find().scope().with_subfolders(on);
+        if scope.is_contents() {
+            self.finding.set_scope(scope);
+            let text = self.finding.find().text().to_owned();
+            self.start_search(views, scope, &text, cx);
+        } else {
+            self.set_find_scope(views, scope, cx);
         }
     }
 
@@ -96,11 +92,10 @@ impl FileList {
         &mut self,
         views: &mut ViewStates,
         scope: Scope,
-        recursive: bool,
         query: &str,
         cx: &mut Context<Self>,
     ) {
-        self.finding.set_query(scope, recursive, query);
+        self.finding.set_query(scope, query);
         self.start_search(views, scope, query, cx);
     }
 
@@ -131,10 +126,9 @@ impl FileList {
                 // The first search of a folder can go to a new tab; this tab keeps showing the folder.
                 let results_in = SettingsStore::read(cx).search.results_in;
                 if results_in == ResultsIn::NewTab && !self.finding.in_search() && !text.trim().is_empty() {
-                    let recursive = self.finding.find().recursive();
                     self.finding.set_text("");
                     self.rebuild_view();
-                    cx.emit(crate::list::ListEvent::SearchInNewTab { scope, recursive, query: text });
+                    cx.emit(crate::list::ListEvent::SearchInNewTab { scope, query: text });
                     cx.notify();
                     return;
                 }

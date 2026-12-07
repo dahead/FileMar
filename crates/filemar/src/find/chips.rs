@@ -2,27 +2,80 @@
 //! its name and opens its choices; an active one shows the choice and has its own remove button.
 
 use filemar_fs::listing::{Age, Kind, MinSize, QuickFilter};
-use filemar_i18n::t;
-use filemar_i18n::tr_mark;
+use filemar_fs::search::SizeLimit;
+use filemar_i18n::{t, tf, tr_mark};
 
-pub(crate) const KINDS: [(Kind, &str); 3] = [
-    (Kind::Any, tr_mark!("find.any")),
-    (Kind::Files, tr_mark!("find.files_only")),
-    (Kind::Folders, tr_mark!("find.folders_only")),
-];
-pub(crate) const SIZES: [(MinSize, &str); 4] = [
-    (MinSize::Any, tr_mark!("find.any_size")),
-    (MinSize::OneMb, tr_mark!("find.at_least_1_mb")),
-    (MinSize::HundredMb, tr_mark!("find.at_least_100_mb")),
-    (MinSize::OneGb, tr_mark!("find.at_least_1_gb")),
-];
-pub(crate) const AGES: [(Age, &str); 5] = [
-    (Age::Any, tr_mark!("find.any_time")),
-    (Age::Today, tr_mark!("common.today")),
-    (Age::ThisWeek, tr_mark!("find.this_week")),
-    (Age::ThisMonth, tr_mark!("find.this_month")),
-    (Age::ThisYear, tr_mark!("find.this_year")),
-];
+/// A value of a chip with a fixed set of choices: the choices in menu order, each worded for the menu and for the
+/// active chip.
+pub(crate) trait ChipChoice: Copy + PartialEq + 'static {
+    const ALL: &'static [Self];
+
+    /// The choice in the chip's menu.
+    fn label(self) -> &'static str;
+
+    /// The text of the active chip; nothing for the choice that leaves the chip inactive.
+    fn chip_label(self) -> String;
+}
+
+impl ChipChoice for Kind {
+    const ALL: &'static [Self] = &[Kind::Any, Kind::Files, Kind::Folders];
+
+    fn label(self) -> &'static str {
+        t(match self {
+            Kind::Any => tr_mark!("find.any"),
+            Kind::Files => tr_mark!("find.files_only"),
+            Kind::Folders => tr_mark!("find.folders_only"),
+        })
+    }
+
+    fn chip_label(self) -> String {
+        match self {
+            Kind::Any => String::new(),
+            Kind::Files | Kind::Folders => tf!("find.kind_value", self.label()),
+        }
+    }
+}
+
+impl ChipChoice for MinSize {
+    const ALL: &'static [Self] = &[MinSize::Any, MinSize::OneMb, MinSize::HundredMb, MinSize::OneGb];
+
+    fn label(self) -> &'static str {
+        t(match self {
+            MinSize::Any => tr_mark!("find.any_size"),
+            MinSize::OneMb => tr_mark!("find.at_least_1_mb"),
+            MinSize::HundredMb => tr_mark!("find.at_least_100_mb"),
+            MinSize::OneGb => tr_mark!("find.at_least_1_gb"),
+        })
+    }
+
+    fn chip_label(self) -> String {
+        Option::<SizeLimit>::from(self).map(|size| tf!("find.size_value", size)).unwrap_or_default()
+    }
+}
+
+impl ChipChoice for Age {
+    const ALL: &'static [Self] = &[Age::Any, Age::Today, Age::ThisWeek, Age::ThisMonth, Age::ThisYear];
+
+    fn label(self) -> &'static str {
+        t(match self {
+            Age::Any => tr_mark!("find.any_time"),
+            Age::Today => tr_mark!("common.today"),
+            Age::ThisWeek => tr_mark!("find.this_week"),
+            Age::ThisMonth => tr_mark!("find.this_month"),
+            Age::ThisYear => tr_mark!("find.this_year"),
+        })
+    }
+
+    fn chip_label(self) -> String {
+        match self {
+            Age::Any => String::new(),
+            Age::Today => t("find.modified_today").to_owned(),
+            Age::ThisWeek => t("find.modified_week").to_owned(),
+            Age::ThisMonth => t("find.modified_month").to_owned(),
+            Age::ThisYear => t("find.modified_year").to_owned(),
+        }
+    }
+}
 
 /// The five chips, left to right.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,11 +114,11 @@ impl Chip {
     /// Text of the active chip.
     pub(crate) fn value(self, q: &QuickFilter) -> String {
         match self {
-            Chip::Kind => filemar_i18n::tf!("find.kind_value", label_of(&KINDS, q.kind)),
-            Chip::Size => label_of(&SIZES, q.min_size).replace(t("find.at_least"), "≥"),
-            Chip::Age => age_chip(q.age).to_owned(),
-            Chip::Type => q.extension.as_ref().map(|e| filemar_i18n::tf!("find.type_value", e)).unwrap_or_default(),
-            Chip::Tag => q.tag.as_ref().map(|n| filemar_i18n::tf!("find.tag_value", n)).unwrap_or_default(),
+            Chip::Kind => q.kind.chip_label(),
+            Chip::Size => q.min_size.chip_label(),
+            Chip::Age => q.age.chip_label(),
+            Chip::Type => q.extension.as_ref().map(|e| tf!("find.type_value", e)).unwrap_or_default(),
+            Chip::Tag => q.tag.as_ref().map(|n| tf!("find.tag_value", n)).unwrap_or_default(),
         }
     }
 
@@ -89,20 +142,5 @@ impl Chip {
             Chip::Type => tr_mark!("find.remove_type_filter"),
             Chip::Tag => tr_mark!("find.remove_tag_filter"),
         })
-    }
-}
-
-pub(crate) fn label_of<T: PartialEq + Copy>(table: &[(T, &'static str)], value: T) -> &'static str {
-    table.iter().find(|(v, _)| *v == value).map_or("", |&(_, l)| t(l))
-}
-
-/// Text of the active date chip.
-fn age_chip(age: Age) -> &'static str {
-    match age {
-        Age::Any => "",
-        Age::Today => t("find.modified_today"),
-        Age::ThisWeek => t("find.modified_week"),
-        Age::ThisMonth => t("find.modified_month"),
-        Age::ThisYear => t("find.modified_year"),
     }
 }

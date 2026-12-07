@@ -5,6 +5,7 @@ use filemar_core::navigation::FavoriteTarget;
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::step::Step;
 use filemar_fs::path::{ItemPath, LocalPath, PathCase, Place};
+use filemar_fs::search::SavedSearchId;
 use filemar_fs::server::{ServerAddress, UserName};
 use filemar_fs::tags::TagId;
 use filemar_platform::{DevicePath, Location, NetworkSource, PlaceIcon};
@@ -73,8 +74,6 @@ pub(crate) struct Row {
     pub(crate) sub: bool,
     /// A tag of the Tags section (its place is the tag's): its color.
     pub(crate) tag_color: Option<filemar_core::folder_colors::Rgb>,
-    /// A saved search (its section): the row shows its results.
-    pub(crate) saved_search: bool,
     /// The kind of place, which picks the icon (`None`: a plain folder or a file).
     pub(crate) icon: Option<PlaceIcon>,
     /// A cloud folder or rsync pair: provider, account.
@@ -117,6 +116,14 @@ impl Row {
     pub(crate) fn tag(&self) -> Option<&TagId> {
         match (&self.target, self.tag_color) {
             (RowTarget::Place(Place::Tag(tag)), Some(_)) => Some(tag),
+            _ => None,
+        }
+    }
+
+    /// The saved search of a row of the Saved searches section; the row shows its results.
+    pub(crate) fn saved_search(&self) -> Option<SavedSearchId> {
+        match &self.target {
+            RowTarget::Place(Place::SavedSearch(id)) if self.section == Section::SavedSearches => Some(*id),
             _ => None,
         }
     }
@@ -209,7 +216,6 @@ pub(crate) fn plain_row(section: Section, name: SharedString, target: RowTarget)
         state: RowState::default(),
         sub: false,
         tag_color: None,
-        saved_search: false,
         icon: None,
         cloud: None,
     }

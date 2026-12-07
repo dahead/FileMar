@@ -5,6 +5,7 @@
 use super::super::core::ListCore;
 use super::super::view_host::ItemIcons;
 use filemar_fs::listing::{GroupLabel, ItemIx};
+use filemar_fs::search::LineMatch;
 use filemar_fs::tags::TagSet;
 use filemar_fs::usage::MediaInfo;
 
@@ -14,8 +15,8 @@ pub trait RowFacts {
     /// in the trash, the real folder in tag and compare views.
     fn result_folder(&self, core: &ListCore, i: ItemIx, out: &mut String);
 
-    /// Text of the "Match" column of item `i` (full-text search).
-    fn result_match(&self, i: ItemIx) -> &str;
+    /// The first matching line of item `i`, for the "Match" column (full-text search); `None` for a search by name.
+    fn result_match(&self, i: ItemIx) -> Option<&LineMatch>;
 
     /// What the header of item `i` said, once it is read (dimensions, duration).
     fn media(&self, i: ItemIx) -> Option<&MediaInfo>;

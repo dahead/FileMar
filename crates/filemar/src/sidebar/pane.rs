@@ -210,7 +210,7 @@ fn tag_rows(settings: &Settings) -> Vec<Row> {
 fn saved_search_rows(settings: &Settings) -> Vec<Row> {
     let row = |s: &filemar_fs::search::SavedSearch| {
         let place = RowTarget::Place(Place::SavedSearch(s.id));
-        Row { saved_search: true, ..plain_row(Section::SavedSearches, s.name.clone().into(), place) }
+        plain_row(Section::SavedSearches, s.name.clone().into(), place)
     };
     settings.search.saved_searches.iter().map(row).collect()
 }
@@ -273,7 +273,6 @@ fn location_rows(
             },
             sub: false,
             tag_color: None,
-            saved_search: false,
             // A remembered drive the monitor found connected shows as connected.
             icon: PlaceIcon::of(match l.kind {
                 LocationKind::NetworkDrive { .. } => LocationKind::NetworkDrive { connected },

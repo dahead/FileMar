@@ -11,8 +11,7 @@ use crate::list::{Cleared, FileList};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
-use filemar_fs::search::SavedSearch;
-use filemar_fs::search::SearchOptions;
+use filemar_fs::search::{SavedSearch, SearchOptions, Unreadable};
 use filemar_ui_base::notice::Notice;
 use gpui::Context;
 use std::path::PathBuf;
@@ -27,6 +26,11 @@ impl FileList {
     /// How long the finished search took.
     pub(crate) fn search_elapsed(&self) -> Option<Duration> {
         self.finding.results().and_then(Results::elapsed)
+    }
+
+    /// The folders the finished search could not read.
+    pub(crate) fn search_unreadable(&self) -> Unreadable {
+        self.finding.results().map(Results::unreadable).unwrap_or_default()
     }
 
     pub(crate) fn is_search_running(&self) -> bool {
@@ -69,20 +73,22 @@ impl FileList {
             self.stash();
             self.core.set_place(Some(root.clone()));
         }
-        // Names below the folder are always searched recursively (this folder alone is filtered instead).
-        let recursive = scope != Scope::Contents || self.finding.find().recursive();
+        let recursive = scope.subfolders();
         let options =
             SearchOptions { include_hidden: self.core.shown().show_hidden(), recursive, ..Default::default() };
         let job = match scope {
-            Scope::Contents => Job::Contents(query.to_owned()),
-            _ => Job::Names(query.to_owned()),
+            Scope::Contents { .. } => Job::Contents(query.to_owned()),
+            Scope::Folder | Scope::Names => Job::Names(query.to_owned()),
         };
         self.begin_results(scope, query, root, None, job, options);
     }
 
     /// Starts the search of the saved search `saved` below its folder `root` (the list shows its view).
     pub(in crate::list) fn run_saved(&mut self, saved: SavedSearch, root: Place) {
-        let scope = if saved.content.trim().is_empty() { Scope::Subfolders } else { Scope::Contents };
+        let scope = match saved.content.trim().is_empty() {
+            true => Scope::Names,
+            false => Scope::Contents { subfolders: saved.subfolders },
+        };
         let options = SearchOptions { include_hidden: saved.hidden, recursive: saved.subfolders, ..Default::default() };
         let saved = Box::new(saved);
         let job = Job::Saved(saved.clone());

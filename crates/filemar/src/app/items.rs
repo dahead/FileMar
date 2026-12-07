@@ -211,7 +211,7 @@ pub(super) fn row_rule(cmd: Cmd, row: &Row, cx: &App) -> Option<bool> {
     if cmd == Cmd::Open {
         return Some(true);
     }
-    if row.tag().is_some() || row.saved_search {
+    if row.tag().is_some() || row.saved_search().is_some() {
         return match cmd {
             Cmd::Rename => Some(super::side_rename::can_rename(row, cx)),
             Cmd::Delete => Some(true),

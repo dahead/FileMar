@@ -7,7 +7,6 @@
 pub(crate) mod chips;
 
 use crate::app_state::settings_store::SettingsStore;
-use crate::commands::Cmd;
 use crate::list::{FileList, Scope, ShownList};
 use crate::widgets::pen;
 use crate::widgets::{InputEvent, TextInput};
@@ -50,7 +49,7 @@ impl FindUi {
         on_filter: InputHandler<V>,
     ) -> Self {
         let input = cx.new(|cx| {
-            let mut input = TextInput::new(window, cx).with_placeholder(placeholder(Scope::Folder));
+            let mut input = TextInput::new(window, cx).with_placeholder(Scope::Folder.placeholder());
             input.options_mut().forward_keys = true;
             input
         });
@@ -138,7 +137,7 @@ impl FindUi {
                     i.set_text(text.to_owned(), cx);
                 }
                 // A saved search's view only filters its results.
-                i.set_placeholder(if saved { t("find.filter_results_placeholder") } else { placeholder(scope) });
+                i.set_placeholder(if saved { t("find.filter_results_placeholder") } else { scope.placeholder() });
             });
         }
         input
@@ -189,32 +188,6 @@ impl FindUi {
     }
 }
 
-pub(crate) fn placeholder(scope: Scope) -> &'static str {
-    match scope {
-        Scope::Folder => t("find.filter_placeholder"),
-        Scope::Subfolders => t("common.search_subfolders"),
-        Scope::Contents => t("common.search_file_contents"),
-    }
-}
-
-pub(crate) fn scope_command(scope: Scope) -> Cmd {
-    match scope {
-        Scope::Folder => Cmd::Filter,
-        Scope::Subfolders => Cmd::SearchSubfolders,
-        Scope::Contents => Cmd::SearchContents,
-    }
-}
-
-/// The scope a search command focuses (`None`: not a search command).
-pub(crate) fn command_scope(cmd: Cmd) -> Option<Scope> {
-    match cmd {
-        Cmd::Filter => Some(Scope::Folder),
-        Cmd::SearchSubfolders => Some(Scope::Subfolders),
-        Cmd::SearchContents => Some(Scope::Contents),
-        _ => None,
-    }
-}
-
 /// The magnifier of the scope button (14 × 14).
 pub(crate) fn magnifier(color: impl Into<Hsla>) -> impl IntoElement {
     pen::icon(14.0, color, |p| {
@@ -261,7 +234,7 @@ pub(crate) fn summary(list: &ShownList<'_>, out: &mut String) {
     match list.search_scope() {
         Some(scope) => {
             if list.is_search_running() {
-                out.push_str(t(if scope == Scope::Contents {
+                out.push_str(t(if scope.is_contents() {
                     tr_mark!("find.searching_file_contents")
                 } else {
                     tr_mark!("find.searching")
@@ -279,6 +252,14 @@ pub(crate) fn summary(list: &ShownList<'_>, out: &mut String) {
                 let mut secs = String::new();
                 decimal(elapsed.as_secs_f64(), 1, &mut secs);
                 out.push_str(&filemar_i18n::tf!("find.in_seconds", secs));
+            }
+            // Folders left out: the hits may be incomplete.
+            let unreadable = list.search_unreadable().folders;
+            if unreadable > 0 {
+                let mut number = String::new();
+                thousands(unreadable, &mut number);
+                out.push_str(" · ");
+                out.push_str(&filemar_i18n::tn!("find.unreadable_folders", unreadable, number));
             }
         }
         // A view that keeps every item counts the matches itself (FSN: in the whole scanned tree).

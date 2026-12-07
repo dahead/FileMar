@@ -139,19 +139,12 @@ impl Workspace {
     }
 
     /// A search typed in a list goes on in a new tab next to the active one (in its group), on the same folder.
-    pub(super) fn search_in_new_tab(
-        &mut self,
-        folder: Place,
-        scope: Scope,
-        recursive: bool,
-        query: &str,
-        wcx: &mut WinCx<'_, '_>,
-    ) {
+    pub(super) fn search_in_new_tab(&mut self, folder: Place, scope: Scope, query: &str, wcx: &mut WinCx<'_, '_>) {
         let group = self.tabs.strip().active_tab().group().cloned();
         let index = self.tabs.open(folder, None, group, true);
         self.activate(index, wcx);
         if let Some(pane) = self.active_pane() {
-            pane.update(wcx.cx, |p, cx| p.search_here(scope, recursive, query, cx));
+            pane.update(wcx.cx, |p, cx| p.search_here(scope, query, cx));
         }
     }
 

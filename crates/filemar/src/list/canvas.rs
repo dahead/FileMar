@@ -104,7 +104,7 @@ impl FileList {
                 let shown = rows::Shown {
                     cloud,
                     search: self.search_scope().is_some(),
-                    full_text: self.search_scope() == Some(super::Scope::Contents),
+                    full_text: self.search_scope().is_some_and(super::Scope::is_contents),
                     trash: self.in_trash(),
                     tagged: self.in_tag_view() || self.in_compare_view(),
                     checksums: self.has_checksums(),

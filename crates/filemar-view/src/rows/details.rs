@@ -11,6 +11,7 @@ use filemar_ui_base::format;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
+use std::fmt::Write as _;
 use std::ops::Range;
 
 /// Smallest zoomed icon of the details and list views that shows thumbnails.
@@ -153,7 +154,9 @@ fn cell_text(
         Column::Folder => facts.result_folder(core, item, buf),
         Column::Match => {
             buf.clear();
-            buf.push_str(facts.result_match(item));
+            if let Some(found) = facts.result_match(item) {
+                let _ = write!(buf, "{found}");
+            }
         }
         Column::Dimensions => {
             buf.clear();

@@ -40,18 +40,27 @@ impl TextFilter {
 
 /// Several name patterns separated by `;` (`*.jpg; *.png`), for "Select by pattern": an item matches if any of
 /// them does. Each one follows [`TextFilter`] (wildcards match the whole name, plain text is a substring).
-pub struct NamePatterns(Vec<TextFilter>);
+pub struct NamePatterns {
+    /// The text as typed, without surrounding spaces.
+    text: String,
+    parts: Vec<TextFilter>,
+}
 
 impl NamePatterns {
     /// `None` when `text` holds no pattern.
     pub fn new(text: &str) -> Option<Self> {
         let parts: Vec<TextFilter> = text.split(';').filter_map(TextFilter::new).collect();
-        (!parts.is_empty()).then_some(NamePatterns(parts))
+        (!parts.is_empty()).then(|| NamePatterns { text: text.trim().to_owned(), parts })
+    }
+
+    /// The patterns as typed (to offer them again).
+    pub fn text(&self) -> &str {
+        &self.text
     }
 
     /// `name_lower` must be lowercase (see [`Listing::lower`]).
     pub fn matches(&self, name_lower: &str) -> bool {
-        self.0.iter().any(|p| p.matches(name_lower))
+        self.parts.iter().any(|p| p.matches(name_lower))
     }
 }
 
@@ -202,13 +211,14 @@ enum ExtFilter {
 }
 
 impl Filter {
-    pub fn new(l: &Listing, text: &str, quick: &QuickFilter) -> Self {
+    /// The filter of `text` (none: the names are not filtered) and the `quick` filters over the items of `l`.
+    pub fn new(l: &Listing, text: Option<&str>, quick: &QuickFilter) -> Self {
         let ext = match &quick.extension {
             None => ExtFilter::Any,
             Some(ext) => l.extensions().find(ext).map_or(ExtFilter::NoneInListing, ExtFilter::Only),
         };
         Self {
-            text: TextFilter::new(text),
+            text: text.and_then(TextFilter::new),
             min_size: quick.min_size.bytes(),
             modified_since: quick.age.cutoff(Local::now().date_naive()),
             kind: quick.kind,

@@ -112,10 +112,10 @@ impl ListPane {
         });
         self.list.update(cx, |l, _| l.wait_for_search(timer));
     }
-    forward!(set_find_recursive(recursive: bool));
+    forward!(set_find_subfolders(on: bool));
     forward!(submit_find());
     forward!(clear_find());
-    forward!(search_here(scope: Scope, recursive: bool, query: &str));
+    forward!(search_here(scope: Scope, query: &str));
     forward!(toggle_column(c: Column));
 
     /// A shortcut to each target in the shown folder (`FileList::create_shortcuts`).

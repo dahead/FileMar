@@ -1744,9 +1744,6 @@ msgstr "Beliebiger Zeitpunkt"
 msgid "find.any_type"
 msgstr "Beliebiger Typ"
 
-msgid "find.at_least"
-msgstr "Mindestens"
-
 msgid "find.at_least_100_mb"
 msgstr "Mindestens 100 MB"
 
@@ -1839,6 +1836,9 @@ msgstr "Dateiinhalte werden durchsucht … "
 msgid "find.shown_of_items"
 msgstr "{} von {} Elementen"
 
+msgid "find.size_value"
+msgstr "≥ {}"
+
 msgid "find.stop"
 msgstr "Stopp"
 
@@ -1868,6 +1868,11 @@ msgstr "Dieses Jahr"
 
 msgid "find.type_value"
 msgstr "Typ: .{}"
+
+msgid "find.unreadable_folders"
+msgid_plural "find.unreadable_folders"
+msgstr[0] "{} Ordner konnte nicht gelesen werden"
+msgstr[1] "{} Ordner konnten nicht gelesen werden"
 
 msgid "fps.accent_color"
 msgstr "Akzentfarbe"

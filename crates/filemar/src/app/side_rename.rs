@@ -93,8 +93,8 @@ pub(super) fn side_item_movable(row: &Row) -> bool {
 
 /// What renaming `row` would change and its current name; `None` for rows that cannot be renamed.
 fn rename_target(row: &Row, cx: &App) -> Option<(Target, String)> {
-    if row.saved_search {
-        let search = search::saved_by_name(&SettingsStore::read(cx).search.saved_searches, &row.name)?;
+    if let Some(id) = row.saved_search() {
+        let search = search::saved_by_id(&SettingsStore::read(cx).search.saved_searches, id)?;
         return Some((Target::Search(search.id), search.name.clone()));
     }
     if let Some(tag) = row.tag() {
@@ -242,8 +242,8 @@ impl NavPane {
     /// Delete for a tag's or saved search's `row`: a saved search goes (undoable), a tag asks first. A folder or
     /// file goes like the list's items (`delete_selected`).
     pub(super) fn delete_row(&mut self, row: &Row, wcx: &mut WinCx<'_, '_>) {
-        if row.saved_search {
-            super::saved_searches::delete_search(&row.name, wcx);
+        if let Some(id) = row.saved_search() {
+            super::saved_searches::delete_search(id, wcx);
         } else if let Some(tag) = row.tag() {
             super::tagging::ask_delete_tag(tag, wcx);
         }

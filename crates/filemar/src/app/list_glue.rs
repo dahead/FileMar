@@ -44,13 +44,11 @@ impl Root {
                 entries.push(CommandStates::of(self, window, cx).entry(Cmd::SizeColumnsToFit, cx));
                 self.ask(WindowRequest::Menu(MenuRequest::Entries(entries, *at, None)), window, cx);
             }
-            ListEvent::SearchInNewTab { scope, recursive, query } => {
+            ListEvent::SearchInNewTab { scope, query } => {
                 let Some(folder) = self.workspace.tabs.strip().tabs().iter().find(|t| t.id() == tab_id) else { return };
                 let folder = folder.place().clone();
-                let (scope, recursive) = (*scope, *recursive);
-                self.with_part(workspace::at, window, cx, |w, wcx| {
-                    w.search_in_new_tab(folder, scope, recursive, query, wcx)
-                });
+                let scope = *scope;
+                self.with_part(workspace::at, window, cx, |w, wcx| w.search_in_new_tab(folder, scope, query, wcx));
                 // Typing goes on in the search box, now for the new tab.
                 self.with_part(search_ui::at, window, cx, |s, wcx| s.focus_search_box(wcx.window, wcx.cx));
             }

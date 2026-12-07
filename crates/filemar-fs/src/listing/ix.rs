@@ -29,8 +29,15 @@ impl ItemIx {
 
 /// A table with one entry per item of one [`super::Listing`], indexed by [`ItemIx`]: entry `i` belongs to item `i`.
 /// Like the index itself, it means nothing for another listing.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct ItemVec<T>(Vec<T>);
+
+/// By hand: an empty table for entries of any type.
+impl<T> Default for ItemVec<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 /// By hand: `clone_from` reuses the allocation (the selection copies its band start on every pointer move).
 impl<T: Clone> Clone for ItemVec<T> {

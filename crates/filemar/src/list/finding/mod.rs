@@ -7,12 +7,13 @@
 mod filtering;
 mod results;
 mod saved_view;
+mod scope;
 mod search;
 mod search_live;
 mod search_worker;
 mod state;
 
 pub(in crate::list) use results::Results;
-pub(crate) use results::Scope;
+pub(crate) use scope::Scope;
 pub(crate) use state::FindState;
 pub(in crate::list) use state::Finding;

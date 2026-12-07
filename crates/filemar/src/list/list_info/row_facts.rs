@@ -2,6 +2,7 @@
 
 use super::ListInfo;
 use filemar_fs::listing::{FileType, GroupLabel, ItemIx};
+use filemar_fs::search::LineMatch;
 use filemar_fs::tags::TagSet;
 use filemar_fs::usage::MediaInfo;
 use filemar_view::core::ListCore;
@@ -14,8 +15,8 @@ impl RowFacts for ListInfo<'_> {
         self.folder_label(i, out);
     }
 
-    fn result_match(&self, i: ItemIx) -> &str {
-        self.finding.results().map_or("", |r| r.match_of(i))
+    fn result_match(&self, i: ItemIx) -> Option<&LineMatch> {
+        self.finding.results()?.match_of(i)
     }
 
     fn media(&self, i: ItemIx) -> Option<&MediaInfo> {

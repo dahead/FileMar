@@ -1744,9 +1744,6 @@ msgstr ""
 msgid "find.any_type"
 msgstr ""
 
-msgid "find.at_least"
-msgstr ""
-
 msgid "find.at_least_100_mb"
 msgstr ""
 
@@ -1839,6 +1836,9 @@ msgstr ""
 msgid "find.shown_of_items"
 msgstr ""
 
+msgid "find.size_value"
+msgstr ""
+
 msgid "find.stop"
 msgstr ""
 
@@ -1868,6 +1868,11 @@ msgstr ""
 
 msgid "find.type_value"
 msgstr ""
+
+msgid "find.unreadable_folders"
+msgid_plural "find.unreadable_folders"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "fps.accent_color"
 msgstr ""

@@ -189,7 +189,6 @@ impl Tree {
             state,
             sub: true,
             tag_color: None,
-            saved_search: false,
             icon: None,
             cloud: None,
         };

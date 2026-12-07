@@ -1,6 +1,6 @@
 //! A saved search's definition: where, what (name, kinds, extensions, size, date) and how it is shown.
 
-use crate::listing::{ExtList, Kind};
+use crate::listing::{Age, ExtList, Kind, MinSize};
 use crate::path::LocalPath;
 use chrono::NaiveDate;
 use filemar_i18n::{Choice, tr_mark};
@@ -16,6 +16,26 @@ pub struct SizeLimit {
 impl SizeLimit {
     pub fn bytes(self) -> u64 {
         self.value.saturating_mul(self.unit.bytes())
+    }
+}
+
+impl From<MinSize> for Option<SizeLimit> {
+    /// The quick filter's size as a criterion (`None`: any size).
+    fn from(size: MinSize) -> Self {
+        let limit = |value, unit| Some(SizeLimit { value, unit });
+        match size {
+            MinSize::Any => None,
+            MinSize::OneMb => limit(1, SizeUnit::Mb),
+            MinSize::HundredMb => limit(100, SizeUnit::Mb),
+            MinSize::OneGb => limit(1, SizeUnit::Gb),
+        }
+    }
+}
+
+impl std::fmt::Display for SizeLimit {
+    /// `100 MB`.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} {}", self.value, self.unit.symbol())
     }
 }
 
@@ -87,6 +107,20 @@ pub enum Modified {
         #[serde(with = "date_text")]
         to: Option<NaiveDate>,
     },
+}
+
+impl From<Age> for Modified {
+    /// The quick filter's date as a criterion, counted back from when the search runs (this week: seven days).
+    fn from(age: Age) -> Self {
+        let within = |count, unit| Modified::Within { count, unit };
+        match age {
+            Age::Any => Modified::Any,
+            Age::Today => within(1, Period::Days),
+            Age::ThisWeek => within(7, Period::Days),
+            Age::ThisMonth => within(1, Period::Months),
+            Age::ThisYear => within(1, Period::Years),
+        }
+    }
 }
 
 /// A typed date: `YYYY-MM-DD` or `DD.MM.YYYY`.

@@ -140,7 +140,7 @@ impl<'a> ListInfo<'a> {
         let parent = match self.spot(i) {
             Spot::Trash(entry) => entry.real.parent(),
             Spot::Real(path) => path.as_path().parent(),
-            Spot::Hit(r) => return r.root_path().join(r.folder_of(i)),
+            Spot::Hit(r) => return r.root_path().join(r.folder_of(i).path()),
             Spot::InPlace => None,
         };
         parent.unwrap_or(core.folder()).to_path_buf()
@@ -156,7 +156,7 @@ impl<'a> ListInfo<'a> {
         match self.spot(i) {
             Spot::Trash(entry) => ItemAt::of(&entry.real),
             Spot::Real(path) => ItemAt::of(path),
-            Spot::Hit(r) => ItemAt::Below(r.root_path(), r.folder_of(i), name),
+            Spot::Hit(r) => ItemAt::Below(r.root_path(), r.folder_of(i).path(), name),
             Spot::InPlace => ItemAt::In(core.folder(), name),
         }
     }
@@ -172,7 +172,7 @@ impl<'a> ListInfo<'a> {
         match self.spot(i) {
             Spot::Trash(entry) => Some(LocalItem::At(&entry.real)),
             Spot::Real(path) => Some(LocalItem::At(path)),
-            Spot::Hit(r) => Some(LocalItem::Below(r.root().local_folder()?, r.folder_of(i), name)),
+            Spot::Hit(r) => Some(LocalItem::Below(r.root().local_folder()?, r.folder_of(i).path(), name)),
             Spot::InPlace => Some(LocalItem::In(core.local_folder()?, name)),
         }
     }
@@ -189,7 +189,7 @@ impl<'a> ListInfo<'a> {
         let place = match self.spot(i) {
             Spot::Trash(entry) => Place::Folder(entry.real.clone()),
             Spot::Real(path) => Place::Folder(path.clone()),
-            Spot::Hit(r) => Place::Folder(r.root().local_folder()?.join(r.folder_of(i)).join(name)),
+            Spot::Hit(r) => Place::Folder(r.root().local_folder()?.join(r.folder_of(i).path()).join(name)),
             Spot::InPlace => core.place()?.child(name)?,
         };
         Some(crate::archive::settle(place))
@@ -203,7 +203,7 @@ impl<'a> ListInfo<'a> {
         let place = match self.spot(i) {
             Spot::Trash(entry) => return Some(ItemLocation::Local(entry.real.clone())),
             Spot::Real(path) => return Some(ItemLocation::Local(path.clone())),
-            Spot::Hit(r) => r.root().below(std::path::Path::new(r.folder_of(i)))?.child(name)?,
+            Spot::Hit(r) => r.root().below(r.folder_of(i).path())?.child(name)?,
             Spot::InPlace => core.place()?.child(name)?,
         };
         place.into_item_location()
@@ -227,9 +227,9 @@ impl<'a> ListInfo<'a> {
             Spot::Hit(r) => {
                 out.push_str(&filemar_ui_base::format::path_title(r.root_path()));
                 let dir = r.folder_of(i);
-                if !dir.is_empty() {
+                if !dir.is_root() {
                     out.push(std::path::MAIN_SEPARATOR);
-                    out.push_str(dir);
+                    out.push_str(&dir.path().to_string_lossy());
                 }
             }
             Spot::InPlace => {}

@@ -1,13 +1,13 @@
 //! The search threads: they walk below the searched folder, collect the hits in batches with their folders
 //! interned, and report the folder they are in, so the window shows that the search is still running and where.
 
+use super::results::{HitDir, HitFolder};
 use crate::list::FileList;
 use filemar_fs::control::Control;
 use filemar_fs::listing::TextFilter;
 use filemar_fs::listing::{ItemVec, Listing};
 use filemar_fs::path::{LocalPath, Place};
-use filemar_fs::search::SavedSearch;
-use filemar_fs::search::{self, SearchOptions};
+use filemar_fs::search::{self, LineMatch, SavedSearch, SearchOptions, Unreadable};
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -25,17 +25,18 @@ const FOLDER_TIME: Duration = Duration::from_millis(120);
 #[derive(Default)]
 pub(super) struct Batch {
     pub(crate) listing: Listing,
-    /// Folders first seen in this batch (relative to the searched folder), in id order.
-    pub(crate) new_dirs: Vec<String>,
-    pub(crate) item_dir: ItemVec<u32>,
-    pub(crate) matches: ItemVec<String>,
+    /// Folders first seen in this batch, in id order.
+    pub(crate) new_dirs: Vec<HitFolder>,
+    pub(crate) item_dir: ItemVec<HitDir>,
+    pub(crate) matches: ItemVec<LineMatch>,
 }
 
 pub(super) enum Msg {
     Hits(Box<Batch>),
     /// The folder the walk entered.
     Folder(PathBuf),
-    Done,
+    /// The search ended (finished or stopped), with the folders it could not read.
+    Done(Unreadable),
 }
 
 /// What a search looks for.
@@ -51,7 +52,7 @@ pub(super) enum Job {
 /// Collects hits into batches and interns their folders; shared by the content search's worker threads.
 struct Collector {
     root: PathBuf,
-    dirs: HashMap<PathBuf, u32>,
+    dirs: HashMap<PathBuf, HitDir>,
     batch: Batch,
     last_send: Instant,
     last_folder: Option<Instant>,
@@ -61,14 +62,14 @@ struct Collector {
 
 impl Collector {
     /// Adds the hit `name` in folder `parent`.
-    fn add(&mut self, parent: &Path, name: &OsStr, meta: filemar_fs::listing::ItemMeta, matched: Option<String>) {
+    fn add(&mut self, parent: &Path, name: &OsStr, meta: filemar_fs::listing::ItemMeta, matched: Option<LineMatch>) {
         // Looked up by reference: most hits share a folder seen before, which costs no allocation.
         let dir = match self.dirs.get(parent) {
             Some(&dir) => dir,
             None => {
-                let next = self.dirs.len() as u32;
+                let next = HitDir::nth(self.dirs.len());
                 let rel = parent.strip_prefix(&self.root).unwrap_or(parent);
-                self.batch.new_dirs.push(rel.to_string_lossy().into_owned());
+                self.batch.new_dirs.push(HitFolder::new(rel));
                 self.dirs.insert(parent.to_path_buf(), next);
                 next
             }
@@ -145,9 +146,9 @@ pub(super) fn spawn(
         }));
         let lock = || collector.lock().unwrap_or_else(|e| e.into_inner());
         let mut entered = on_new_folder(|dir| lock().entered(dir));
-        match job {
-            Job::Names(query) => {
-                if let (Some(filter), Some(local)) = (TextFilter::new(&query), &local) {
+        let unreadable = match job {
+            Job::Names(query) => match (TextFilter::new(&query), &local) {
+                (Some(filter), Some(local)) => {
                     let (mut hits, mut lower) = (0, String::new());
                     search::walk(local, reader.as_ref(), &options, &control, &mut |dir, name, meta| {
                         entered(dir);
@@ -158,44 +159,41 @@ pub(super) fn spawn(
                             lock().add(dir, name, *meta, None);
                         }
                         hits < options.max_results
-                    });
+                    })
                 }
-            }
-            Job::Contents(query) => {
-                if let Some(local) = &local {
+                _ => Unreadable::default(),
+            },
+            Job::Contents(query) => match &local {
+                Some(local) => {
                     let mut accept = |dir: &LocalPath, _: &OsStr, _: &filemar_fs::listing::ItemMeta| {
                         entered(dir);
                         true
                     };
                     let add_hit = |hit: filemar_fs::search::ContentHit| {
                         let (Some(parent), Some(name)) = (hit.path.parent(), hit.path.file_name()) else { return };
-                        lock().add(parent, name, hit.meta, Some(hit.found.to_string()));
+                        lock().add(parent, name, hit.meta, Some(hit.found.clone()));
                     };
                     let reader = reader.as_ref();
-                    search::content_search_where(local, &query, reader, &options, &control, &mut accept, &add_hit);
+                    search::content_search_where(local, &query, reader, &options, &control, &mut accept, &add_hit)
+                        .unreadable
                 }
-            }
+                None => Unreadable::default(),
+            },
             Job::Saved(saved) => {
                 let mut progress = |dir: &LocalPath| lock().entered(dir);
-                filemar_fs::search::run_saved_search(
-                    &saved,
-                    reader.as_ref(),
-                    options.max_results,
-                    &control,
-                    &mut progress,
-                    &|hit| {
-                        let matched = hit.found.map(ToString::to_string);
-                        lock().add(hit.dir, hit.name, hit.meta, matched);
-                    },
-                );
+                let add_hit = |hit: filemar_fs::search::SavedHit<'_>| {
+                    lock().add(hit.dir, hit.name, hit.meta, hit.found.cloned());
+                };
+                let max = options.max_results;
+                search::run_saved_search(&saved, reader.as_ref(), max, &control, &mut progress, &add_hit).unreadable
             }
-        }
+        };
         lock().flush();
-        let _ = tx.send(Msg::Done);
+        let _ = tx.send(Msg::Done(unreadable));
         wake();
     });
     // Without its thread the search ends at once instead of running for ever.
-    if !started && failed.send(Msg::Done).is_ok() {
+    if !started && failed.send(Msg::Done(Unreadable::default())).is_ok() {
         wake_failed();
     }
 }

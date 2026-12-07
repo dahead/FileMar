@@ -11,11 +11,6 @@ use std::path::Path;
 pub use criteria::{Hit, run};
 pub use definition::{Modified, Period, SavedSearch, SavedSearchId, SizeLimit, SizeUnit, date_text, parse_date};
 
-/// The search called `name`.
-pub fn by_name<'a>(list: &'a [SavedSearch], name: &str) -> Option<&'a SavedSearch> {
-    list.iter().find(|s| s.name == name)
-}
-
 /// The search with the id `id`.
 pub fn by_id(list: &[SavedSearch], id: SavedSearchId) -> Option<&SavedSearch> {
     list.iter().find(|s| s.id == id)

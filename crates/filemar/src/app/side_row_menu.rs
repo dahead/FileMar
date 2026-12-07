@@ -187,8 +187,8 @@ pub(super) fn row_menu(pane: &NavPane, row: &Row, read: WinRead<'_>, cx: &mut Co
     if let Some(tag) = row.tag() {
         return tag_menu(row, tag, moves, cx);
     }
-    if row.saved_search {
-        return super::saved_searches::row_menu(row, moves, cx);
+    if let Some(id) = row.saved_search() {
+        return super::saved_searches::row_menu(row, id, moves, cx);
     }
     let mut m = Entries::new(cx.weak_entity(), Some(row.clone()));
     match &row.target {

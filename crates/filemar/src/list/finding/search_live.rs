@@ -56,7 +56,7 @@ impl FileList {
             .shown()
             .order()
             .iter()
-            .filter(|&&i| r.in_touched(&touched, i))
+            .filter(|&&i| touched.has(r.dir_of(i)))
             .map(|&i| (i, self.item_path(i)))
             .collect();
         if hits.is_empty() {

@@ -5,6 +5,7 @@
 use crate::window_ref::WindowRef;
 use filemar_core::cloud::SyncPairId;
 use filemar_core::update::Release;
+use filemar_fs::search::SavedSearchId;
 use filemar_fs::tags::TagId;
 use gpui::{App, Window};
 use std::rc::Rc;
@@ -87,8 +88,8 @@ pub(crate) trait TagHost {
 
 /// What the saved searches' list needs from the window.
 pub(crate) trait SavedSearchHost {
-    /// The dialog of the saved search `name`, or of a new one (`None`); the settings open again when it closes.
-    fn edit(&self, name: Option<String>, window: &mut Window, cx: &mut App);
+    /// The dialog of the saved search `id`, or of a new one (`None`); the settings open again when it closes.
+    fn edit(&self, id: Option<SavedSearchId>, window: &mut Window, cx: &mut App);
 }
 
 /// What the window does for the rsync part of the settings.

@@ -305,7 +305,9 @@ fn side_row(
             .justify_center()
             .child(div().size(px(10.0 * zoom)).rounded_full().when_some(row.tag_color, |d, c| d.bg(c.to_rgba())))
             .into_any_element(),
-        _ if row.saved_search => crate::ops::look::Icon::Search.element(icon_size, p.text_secondary).into_any_element(),
+        _ if row.saved_search().is_some() => {
+            crate::ops::look::Icon::Search.element(icon_size, p.text_secondary).into_any_element()
+        }
         Some(icon) => gpui::img(icon.image).size(px(icon_size)).opacity(opacity).into_any_element(),
         None if row.is_file() => div().size(px(icon_size)).into_any_element(),
         None if let Some(place) = place => {

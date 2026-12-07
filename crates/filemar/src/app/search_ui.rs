@@ -132,7 +132,7 @@ impl CommandTarget for SearchUi {
         match cmd {
             Cmd::Filter => self.focus_filter(wcx),
             _ => {
-                if let Some(scope) = crate::find::command_scope(cmd) {
+                if let Some(scope) = Scope::of(cmd) {
                     self.focus_search(scope, wcx);
                 }
             }

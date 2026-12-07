@@ -44,8 +44,8 @@ impl ThumbStamp {
 pub enum ItemAt<'a> {
     /// `name` in `folder`.
     In(&'a Path, &'a OsStr),
-    /// `name` in the folder `dir` below `root` (a search hit; `dir` "" is `root` itself).
-    Below(&'a Path, &'a str, &'a OsStr),
+    /// `name` in the folder `dir` below `root` (a search hit; `dir` is relative to `root`, empty for `root` itself).
+    Below(&'a Path, &'a Path, &'a OsStr),
 }
 
 impl<'a> ItemAt<'a> {
@@ -63,9 +63,9 @@ impl<'a> ItemAt<'a> {
         match *self {
             ItemAt::In(folder, name) => folder.join(name),
             ItemAt::Below(root, dir, name) => {
-                let mut path = PathBuf::with_capacity(root.as_os_str().len() + dir.len() + name.len() + 2);
+                let mut path = PathBuf::with_capacity(root.as_os_str().len() + dir.as_os_str().len() + name.len() + 2);
                 path.push(root);
-                if !dir.is_empty() {
+                if !dir.as_os_str().is_empty() {
                     path.push(dir);
                 }
                 path.push(name);
@@ -80,10 +80,10 @@ impl<'a> ItemAt<'a> {
 impl Hash for ItemAt<'_> {
     fn hash<H: Hasher>(&self, h: &mut H) {
         let (folder, dir, name) = match *self {
-            ItemAt::In(folder, name) => (folder, "", name),
+            ItemAt::In(folder, name) => (folder, Path::new(""), name),
             ItemAt::Below(root, dir, name) => (root, dir, name),
         };
-        for c in folder.components().chain(Path::new(dir).components()) {
+        for c in folder.components().chain(dir.components()) {
             c.as_os_str().hash(h);
         }
         name.hash(h);
@@ -98,8 +98,8 @@ pub enum LocalItem<'a> {
     At(&'a LocalPath),
     /// `name` in `folder`.
     In(&'a LocalPath, &'a OsStr),
-    /// `name` in the folder `dir` below `root` (a search hit; `dir` "" is `root` itself).
-    Below(&'a LocalPath, &'a str, &'a OsStr),
+    /// `name` in the folder `dir` below `root` (a search hit; `dir` is relative to `root`, empty for `root` itself).
+    Below(&'a LocalPath, &'a Path, &'a OsStr),
 }
 
 impl<'a> LocalItem<'a> {
@@ -117,8 +117,8 @@ impl<'a> LocalItem<'a> {
         match self {
             LocalItem::At(path) => path.clone(),
             LocalItem::In(folder, name) => folder.join(name),
-            LocalItem::Below(root, "", name) => root.join(name),
-            LocalItem::Below(root, dir, name) => root.join(Path::new(dir).join(name)),
+            LocalItem::Below(root, dir, name) if dir.as_os_str().is_empty() => root.join(name),
+            LocalItem::Below(root, dir, name) => root.join(dir.join(name)),
         }
     }
 }

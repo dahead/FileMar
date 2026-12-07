@@ -45,7 +45,8 @@ impl CutMarks {
         let listing = core.listing();
         if let Some(results) = inputs.results {
             let Some(dir) = results.cut_dir(cut) else { return };
-            self.items.extend(listing.ixs().filter(|&i| results.in_dir(i, dir) && cut.names.contains(listing.name(i))));
+            self.items
+                .extend(listing.ixs().filter(|&i| results.dir_of(i) == dir && cut.names.contains(listing.name(i))));
             return;
         }
         let case = filemar_platform::current().path_case();

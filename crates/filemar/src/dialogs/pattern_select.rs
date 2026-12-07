@@ -19,9 +19,9 @@ use gpui::{
 /// The dialog's answer.
 pub(crate) enum PatternEvent {
     Cancel,
-    /// Select or deselect the items matching `pattern`.
+    /// Select or deselect the items matching `patterns`.
     Apply {
-        pattern: String,
+        patterns: NamePatterns,
         action: PatternAction,
     },
 }
@@ -30,8 +30,8 @@ pub(crate) struct PatternSelect {
     list: Entity<FileList>,
     action: PatternAction,
     input: Entity<TextInput>,
-    /// Shown items matching the current text (`None`: no pattern typed).
-    matches: Option<usize>,
+    /// The patterns of the current text with the number of shown items matching them (`None`: no pattern typed).
+    matches: Option<(NamePatterns, usize)>,
 }
 
 impl EventEmitter<PatternEvent> for PatternSelect {}
@@ -65,19 +65,26 @@ impl PatternSelect {
     }
 
     fn count(&mut self, cx: &mut Context<Self>) {
-        self.matches = NamePatterns::new(self.input.read(cx).text()).map(|p| self.list.read(cx).count_pattern(&p));
+        self.matches = NamePatterns::new(self.input.read(cx).text()).map(|p| {
+            let n = self.list.read(cx).count_pattern(&p);
+            (p, n)
+        });
         cx.notify();
     }
 
+    /// The number of shown items the typed patterns match.
+    fn match_count(&self) -> Option<usize> {
+        self.matches.as_ref().map(|&(_, n)| n)
+    }
+
     fn apply(&mut self, cx: &mut Context<Self>) {
-        if self.matches.is_some_and(|n| n > 0) {
-            let pattern = self.input.read(cx).text().trim().to_owned();
-            cx.emit(PatternEvent::Apply { pattern, action: self.action });
+        if let Some((patterns, _)) = self.matches.take_if(|(_, n)| *n > 0) {
+            cx.emit(PatternEvent::Apply { patterns, action: self.action });
         }
     }
 
     fn status(&self) -> String {
-        match self.matches {
+        match self.match_count() {
             None => t("select.separate_several_patterns_stands").into(),
             Some(0) => t("select.no_item_folder_matches").into(),
             Some(n) => filemar_i18n::tn!("select.items_match", n),
@@ -89,11 +96,11 @@ impl Render for PatternSelect {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
         let action = t(self.action.label());
-        let label = match self.matches {
+        let label = match self.match_count() {
             Some(n) if n > 0 => format!("{action} ({n})"),
             _ => action.to_owned(),
         };
-        let ok = if self.matches.is_some_and(|n| n > 0) {
+        let ok = if self.match_count().is_some_and(|n| n > 0) {
             widgets::primary_button("pattern_ok", label, p).on_click(cx.listener(|this, _, _, cx| this.apply(cx)))
         } else {
             controls::disabled_button("pattern_ok", label, p)
@@ -107,7 +114,7 @@ impl Render for PatternSelect {
                 cx.notify();
             });
         });
-        let status_color = if self.matches == Some(0) { Tone::Error.color(p) } else { p.text_secondary };
+        let status_color = if self.match_count() == Some(0) { Tone::Error.color(p) } else { p.text_secondary };
         modal::dialog_frame(m::CONFIRM_WIDTH, p)
             .id("pattern_select")
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {

@@ -20,10 +20,8 @@ const CONTENT_SEARCH_DELAY: Duration = Duration::from_millis(450);
 #[derive(Default)]
 pub(crate) struct FindState {
     text: String,
+    /// What the box does, the subfolders button included.
     scope: Scope,
-    /// Subfolders are searched too (the box's subfolders button): names are searched below the folder instead of
-    /// filtering it, file contents in the subfolders as well.
-    recursive: bool,
     quick: QuickFilter,
     /// Give the search box the keyboard in the next frame.
     focus_request: bool,
@@ -34,9 +32,7 @@ pub(crate) struct FindState {
 impl FindState {
     /// Empty, searching the subfolders too or only this folder as the settings say.
     fn new(settings: &filemar_core::settings::Settings) -> Self {
-        let recursive = settings.search.search_recursive;
-        let scope = if recursive { Scope::Subfolders } else { Scope::Folder };
-        FindState { scope, recursive, ..Default::default() }
+        FindState { scope: Scope::initial(settings.search.search_recursive), ..Default::default() }
     }
 
     pub(crate) fn text(&self) -> &str {
@@ -45,11 +41,6 @@ impl FindState {
 
     pub(crate) fn scope(&self) -> Scope {
         self.scope
-    }
-
-    /// The subfolders button is on.
-    pub(crate) fn recursive(&self) -> bool {
-        self.recursive
     }
 
     pub(crate) fn quick(&self) -> &QuickFilter {
@@ -74,9 +65,9 @@ pub(in crate::list) struct Finding {
     timer: Option<Task<()>>,
     /// Search results shown instead of the folder's items.
     results: Option<Results>,
-    /// The search box's scope and subfolders button from before a saved search's view, which only filters (they
-    /// come back when the tab leaves the view).
-    saved_scope: Option<(Scope, bool)>,
+    /// The search box's scope from before a saved search's view, which only filters (it comes back when the tab
+    /// leaves the view).
+    saved_scope: Option<Scope>,
     /// What the shown view keeps among the shown items while the list filters (the landscape's subfolders with
     /// matches below them), as the view handed it over.
     kept: Option<KeptFolders>,
@@ -117,15 +108,9 @@ impl Finding {
         std::mem::take(&mut self.find.focus_request)
     }
 
-    /// Sets the scope; the subfolders button follows it (a content search keeps it), and a pending search stops
-    /// waiting.
+    /// Sets the scope, and a pending search stops waiting.
     pub(in crate::list) fn set_scope(&mut self, scope: Scope) {
         self.find.scope = scope;
-        match scope {
-            Scope::Folder => self.find.recursive = false,
-            Scope::Subfolders => self.find.recursive = true,
-            Scope::Contents => {}
-        }
         self.stop_waiting();
     }
 
@@ -140,14 +125,9 @@ impl Finding {
     }
 
     /// The box of a search started in another tab (setting "Search results in a new tab").
-    pub(in crate::list) fn set_query(&mut self, scope: Scope, recursive: bool, query: &str) {
+    pub(in crate::list) fn set_query(&mut self, scope: Scope, query: &str) {
         query.clone_into(&mut self.find.text);
         self.find.scope = scope;
-        self.find.recursive = recursive;
-    }
-
-    pub(in crate::list) fn set_recursive(&mut self, recursive: bool) {
-        self.find.recursive = recursive;
     }
 
     /// Sets the quick filters; answers whether they changed.
@@ -197,13 +177,13 @@ impl Finding {
 
     /// The text the compiled filter takes: the box's text while it filters this folder, except in the FSN view,
     /// which keeps every item in its place and fades what does not match instead.
-    pub(in crate::list) fn filter_text(&self, fsn: bool) -> &str {
-        if self.find.scope == Scope::Folder && !fsn { self.find.text.as_str() } else { "" }
+    pub(in crate::list) fn filter_text(&self, fsn: bool) -> Option<&str> {
+        (self.find.scope == Scope::Folder && !fsn).then_some(self.find.text.as_str())
     }
 
     /// How long a search waits after the last keystroke in the box's scope.
     pub(in crate::list) fn delay(&self) -> Duration {
-        if self.find.scope == Scope::Contents { CONTENT_SEARCH_DELAY } else { SEARCH_DELAY }
+        if self.find.scope.is_contents() { CONTENT_SEARCH_DELAY } else { SEARCH_DELAY }
     }
 
     /// The delay starts now; `timer` asks [`Self::due`] when it has passed.
@@ -231,18 +211,16 @@ impl Finding {
     /// The box only filters in a saved search's view: its scope is put aside until the view is left.
     pub(in crate::list) fn only_filter(&mut self) {
         if self.saved_scope.is_none() {
-            self.saved_scope = Some((self.find.scope, self.find.recursive));
+            self.saved_scope = Some(self.find.scope);
         }
         self.find.scope = Scope::Folder;
-        self.find.recursive = false;
         self.timer = None;
     }
 
     /// Leaving a saved search's view: the box's scope from before comes back.
     fn restore_scope(&mut self) {
-        if let Some((scope, recursive)) = self.saved_scope.take() {
+        if let Some(scope) = self.saved_scope.take() {
             self.find.scope = scope;
-            self.find.recursive = recursive;
         }
     }
 
