@@ -3,9 +3,10 @@
 //! reusable buffers of [`BarFrame`]; `TabBar::layout` runs it and animates towards it.
 
 use super::drag::Drag;
-use super::geometry::{BarItemKey, Item, Kind, Strip, Unit};
+use super::geometry::{BarItemKey, Item, Kind, Strip, Unit, UnitKind};
 use super::group::Group;
 use super::motion::Motion;
+use super::split::Half;
 use super::split::SplitViews;
 use super::strip::TabStrip;
 use super::tab::TabId;
@@ -50,8 +51,8 @@ pub(crate) fn tabs_width(strip: &TabStrip, pairs: &SplitViews, tab_w: f32, ids: 
     for &id in ids {
         let Some(i) = strip.position_of(id) else { continue };
         w += match pair_in(strip, pairs, i, ids) {
-            Some(true) => m::PAIR_HANDLE_WIDTH + half_width(tab_w),
-            Some(false) => half_width(tab_w),
+            Some(Half::Left) => m::PAIR_HANDLE_WIDTH + half_width(tab_w),
+            Some(Half::Right) => half_width(tab_w),
             None if strip.tabs()[i].pinned() => m::TAB_PINNED_WIDTH,
             None => tab_w,
         };
@@ -59,11 +60,11 @@ pub(crate) fn tabs_width(strip: &TabStrip, pairs: &SplitViews, tab_w: f32, ids: 
     w
 }
 
-/// Tab `i` is a half of a split view whose other half is among `ids` too: `Some(true)` for the left half.
-fn pair_in(strip: &TabStrip, pairs: &SplitViews, i: usize, ids: &[TabId]) -> Option<bool> {
+/// Which half tab `i` is of a split view whose other half is among `ids` too.
+fn pair_in(strip: &TabStrip, pairs: &SplitViews, i: usize, ids: &[TabId]) -> Option<Half> {
     let (l, r) = pairs.pair_of(strip.tabs(), i)?;
-    let other = if l == i { r } else { l };
-    ids.contains(&strip.tabs()[other].id()).then_some(l == i)
+    let (half, other) = if l == i { (Half::Left, r) } else { (Half::Right, l) };
+    ids.contains(&strip.tabs()[other].id()).then_some(half)
 }
 
 /// Computes the target position of every chip, handle and tab into `frame` (items, units, chip widths, tab width),
@@ -116,7 +117,7 @@ pub(super) fn place(
         let is_collapsed = gi.is_some_and(|g| groups[g].collapsed);
         if let (true, Some(g)) = (starts_group, gi) {
             let w = chip_widths[g];
-            units.push(Unit { first_tab: rest, group: Some(g), chip: true, tab: None, x0: x, x1: x + w });
+            units.push(Unit { first_tab: rest, kind: UnitKind::Chip(g), x0: x, x1: x + w });
             items.push(Item { kind: Kind::Chip(g), key: BarItemKey::Chip(groups[g].id), unit: units.len() - 1, x, w });
             x += w;
         }
@@ -137,7 +138,10 @@ pub(super) fn place(
             let hw = if is_collapsed { 0.0 } else { m::PAIR_HANDLE_WIDTH };
             match units.last_mut() {
                 Some(u) if joins_chip_unit => u.x1 = x + hw,
-                _ => units.push(Unit { first_tab: rest, group: gi, chip: false, tab: None, x0: x, x1: x + hw }),
+                _ => {
+                    let kind = gi.map_or(UnitKind::Fixed, UnitKind::Member);
+                    units.push(Unit { first_tab: rest, kind, x0: x, x1: x + hw });
+                }
             }
             let key = BarItemKey::Pair(tab.id());
             items.push(Item { kind: Kind::Pair(left), key, unit: units.len() - 1, x, w: hw });
@@ -149,8 +153,12 @@ pub(super) fn place(
             }
         } else {
             // Only a tab without a group takes dropped tabs (Firefox): over a member they move in between as usual.
-            let plain = (!tab.pinned() && gi.is_none()).then_some(tab.id());
-            units.push(Unit { first_tab: rest, group: gi, chip: false, tab: plain, x0: x, x1: x + w });
+            let kind = match gi {
+                Some(g) => UnitKind::Member(g),
+                None if tab.pinned() => UnitKind::Fixed,
+                None => UnitKind::Tab(tab.id()),
+            };
+            units.push(Unit { first_tab: rest, kind, x0: x, x1: x + w });
         }
         items.push(Item { kind: Kind::Tab(i), key: BarItemKey::Tab(tab.id()), unit: units.len() - 1, x, w });
         x += w;
@@ -222,7 +230,7 @@ pub(super) fn ghost(frame: &mut BarFrame, motion: &mut Motion, strip: &TabStrip,
         let Some(i) = strip.position_of(id) else { continue };
         // A split view dragged with both halves keeps its handle and half widths.
         let pair = pair_in(strip, pairs, i, drag.ids());
-        if pair == Some(true) {
+        if pair == Some(Half::Left) {
             let w = m::PAIR_HANDLE_WIDTH;
             ghost.push(GhostItem { kind: Kind::Pair(i), x, y, w });
             motion.snap(BarItemKey::Pair(id), x, None);

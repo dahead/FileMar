@@ -4,9 +4,10 @@
 //! bar, and taking and inserting a bundle of tabs. Everything else is the parts' own, reached through the accessors;
 //! the group use cases through [`Tabs::grouping`], where groups stand through [`Tabs::places`].
 
+use super::OpenTab;
 use super::bar::TabBar;
 use super::closed::{ClosedTab, ClosedTabs};
-use super::drag::{DragEnd, DragFinish, DropRequest};
+use super::drag::{DragEnd, DragFinish, DraggedHalf, DropRequest};
 use super::group::Group;
 use super::grouping::Grouping;
 use super::places::GroupPlaces;
@@ -121,16 +122,16 @@ impl Tabs {
         std::mem::take(&mut self.changed) | strip
     }
 
-    /// Opens a tab for `place` (`TabStrip::open`); returns its index.
-    pub(crate) fn open(&mut self, place: Place, at: Option<usize>, group: Option<GroupId>, activate: bool) -> usize {
-        self.strip.open(place, at, group, activate, &self.splits)
+    /// Opens the tab `open` asks for (`TabStrip::open`); returns its index.
+    pub(crate) fn open(&mut self, open: OpenTab) -> usize {
+        self.strip.open(open, &self.splits)
     }
 
     /// Closes tab `index` and remembers it for "Reopen closed tab"; returns false if it was the last tab (the window
     /// should close instead). Closing the focused half of a split view shows the other half.
     pub(crate) fn close(&mut self, index: usize) -> bool {
         let Some(tab) = self.strip.tabs().get(index).filter(|_| self.strip.tabs().len() > 1) else { return false };
-        let state = records::tab_state(tab);
+        let state = records::tab_state(tab, None);
         let group = self.strip.group_of(index).map(TabGroup::from);
         let show = self.splits.partner(self.strip.tabs(), index).filter(|_| index == self.strip.active());
         if self.strip.close(index, show, &self.splits).is_none() {
@@ -173,7 +174,7 @@ impl Tabs {
         self.strip.set_pin(index, PinState::Unpinned, &self.splits);
         let left = self.strip.position_of(id)?;
         let group = self.strip.tabs()[left].group().cloned();
-        let new = self.strip.open(place, Some(left + 1), group, false, &self.splits);
+        let new = self.strip.open(OpenTab::new(place).at(left + 1).in_group(group).behind(), &self.splits);
         let new_id = self.strip.tabs()[new].id();
         self.splits.link(id, new_id, SplitRatio::default());
         self.strip.normalize(&self.splits);
@@ -238,30 +239,39 @@ impl Tabs {
     /// A half dragged alone leaves its split view, unless it is dropped back where it was. Dropped onto a tab they
     /// form a new group with it (returned).
     fn drop_tabs(&mut self, request: DropRequest) -> Option<GroupId> {
-        let DropRequest { ids, to, onto, whole_group, group, half } = request;
-        let &first = ids.first()?;
         let active_id = self.strip.active_tab().id();
-        let ratio = self.splits.ratio_of(first).unwrap_or_default();
-        if half.is_some() {
-            self.splits.unlink(first);
+        match request {
+            DropRequest::Group { ids, to } => {
+                self.strip.move_tabs(&ids, to);
+                self.strip.normalize(&self.splits);
+                None
+            }
+            DropRequest::Onto { ids, target, half } => {
+                if half.is_some() {
+                    self.splits.unlink(*ids.first()?);
+                }
+                let new_group = self.grouping().group_onto(&ids, target);
+                self.show_dropped(&ids, active_id);
+                new_group
+            }
+            DropRequest::Between { ids, to, group, half } => {
+                let &first = ids.first()?;
+                let ratio = self.splits.ratio_of(first).unwrap_or_default();
+                if half.is_some() {
+                    self.splits.unlink(first);
+                }
+                self.strip.move_tabs(&ids, to);
+                if let Some(half) = half {
+                    self.rejoin_if_back(first, half, ratio);
+                }
+                if let Some(i) = self.strip.position_of(first) {
+                    self.strip.tab_mut(i).set_group(group);
+                }
+                self.strip.normalize(&self.splits);
+                self.show_dropped(&ids, active_id);
+                None
+            }
         }
-        if let Some(target) = onto {
-            let new_group = self.grouping().group_onto(&ids, target);
-            self.show_dropped(&ids, active_id);
-            return new_group;
-        }
-        self.strip.move_tabs(&ids, to);
-        if let Some((other, was)) = half {
-            self.rejoin_if_back(first, other, was, ratio);
-        }
-        if !whole_group && let Some(i) = self.strip.position_of(first) {
-            self.strip.tab_mut(i).set_group(group);
-        }
-        self.strip.normalize(&self.splits);
-        if !whole_group {
-            self.show_dropped(&ids, active_id);
-        }
-        None
     }
 
     /// The dragged tab is shown; of a dragged split view, the half that was focused (else its left half).
@@ -273,7 +283,8 @@ impl Tabs {
     }
 
     /// A half dropped back beside its other half, on the same side and in the same group: the split view stays.
-    fn rejoin_if_back(&mut self, id: TabId, other: TabId, was: Half, ratio: SplitRatio) {
+    fn rejoin_if_back(&mut self, id: TabId, half: DraggedHalf, ratio: SplitRatio) {
+        let DraggedHalf { other, was } = half;
         let (Some(i), Some(j)) = (self.strip.position_of(id), self.strip.position_of(other)) else { return };
         let (left, right) = was.sides(i, j);
         let back = right == left + 1;
@@ -296,7 +307,7 @@ impl Tabs {
         let groups: Vec<TabGroup> = strip.groups().all().iter().filter(moving).map(TabGroup::from).collect();
         self.strip.groups_mut().retain(|g| !groups.iter().any(|m| m.id == g.id));
         let taken = self.strip.take(ids, &self.splits);
-        let mut tabs = records::tab_states(&taken, &self.splits);
+        let mut tabs = records::tab_states(&taken, &self.splits, None);
         self.splits.prune(self.strip.tabs());
         for tab in &mut tabs {
             if tab.group_id.as_ref().is_some_and(|gid| !groups.iter().any(|g| &g.id == gid)) {

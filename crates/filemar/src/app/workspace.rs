@@ -6,7 +6,7 @@
 
 use super::Root;
 use super::compare;
-use super::part::{CommandTarget, MenuRequest, WinCx, WinRead, WindowRequest};
+use super::part::{CommandTarget, MenuRequest, OwnTabs, WinCx, WinRead, WindowRequest};
 use super::split::SplitUi;
 use super::tab_actions::CloseAnswer;
 use super::tab_views::TabViews;
@@ -17,9 +17,11 @@ use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::list::{FileList, ListEvent, ListPane};
+use crate::tabs::OpenTab;
 use crate::tabs::menu::{self, TabCmd};
 use crate::tabs::{Half, Tabs};
 use crate::tabs::{TabId, TabScope};
+use crate::window_list::GroupCmd;
 use filemar_core::session::GroupId;
 use filemar_fs::path::{ItemPath, LocalPath, Place};
 use filemar_fs::transfer::{JobId, Move};
@@ -40,7 +42,7 @@ impl Workspace {
     }
 
     /// The window starts: the tabs' shells from their saved state, the shown tabs' views.
-    pub(super) fn start(&mut self, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn start(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         self.shells().restore_terminals(TabScope::All, wcx);
         self.views.ensure(&mut self.tabs, wcx);
     }
@@ -75,7 +77,7 @@ impl Workspace {
 
     /// Bookkeeping before drawing: the tab settings, renamed saved searches, the shown tabs' views, closed tabs'
     /// subscriptions.
-    pub(super) fn before_frame(&mut self, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn before_frame(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let settings = SettingsStore::read(wcx.cx);
         self.tabs.set_confirm_close(settings.windows.confirm_close_tabs);
         self.tabs.strip_mut().set_new_tab_position(settings.windows.new_tab_position);
@@ -89,7 +91,7 @@ impl Workspace {
 
     /// The tabs showing a renamed or moved folder  or one below it show it under its new path, a tab
     /// not shown yet reads it there, and Back / Forward follow it.
-    pub(super) fn lists_follow(&mut self, moved: &[Move<LocalPath>], wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn lists_follow(&mut self, moved: &[Move<LocalPath>], wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let case = filemar_platform::current().path_case();
         let moved_items: Vec<(ItemPath, ItemPath)> =
             moved.iter().map(|m| (ItemPath::Local(m.from.clone()), ItemPath::Local(m.to.clone()))).collect();
@@ -126,27 +128,27 @@ impl Workspace {
     }
 
     /// Shows tab `index`, creating its view on first show; it takes the keyboard.
-    pub(super) fn activate(&mut self, index: usize, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn activate(&mut self, index: usize, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         filemar_ui_base::trace::begin("tab switch");
         self.views.activate(&mut self.tabs, index, wcx);
     }
 
     /// Shows the result of comparison `id`: the tab that shows it, else a new one next to the current tab.
-    pub(super) fn show_compare_result(&mut self, id: JobId, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn show_compare_result(&mut self, id: JobId, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let place = Place::Compare(id);
         let strip = self.tabs.strip();
         let index = match strip.tabs().iter().position(|t| *t.place() == place && !t.terms().shell_tab()) {
             Some(index) => index,
             None => {
                 let group = strip.active_tab().group().cloned();
-                self.tabs.open(place, None, group, true)
+                self.tabs.open(OpenTab::new(place).in_group(group))
             }
         };
         self.activate(index, wcx);
     }
 
     /// Applies a tab command like the tab bar's own (closing the last tab closes the window).
-    pub(super) fn tab_cmd(&mut self, cmd: TabCmd, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn tab_cmd(&mut self, cmd: TabCmd, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         if matches!(cmd, TabCmd::Activate(_)) {
             filemar_ui_base::trace::begin("tab switch");
         }
@@ -160,7 +162,7 @@ impl Workspace {
     }
 
     /// Closes the tabs `ids` (of group `group`) without asking (the answer to "Close 5 tabs?").
-    pub(super) fn close_now(&mut self, ids: &[TabId], group: Option<&GroupId>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn close_now(&mut self, ids: &[TabId], group: Option<&GroupId>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let mut out = Vec::new();
         menu::close_now(&mut self.tabs, ids, group, &mut out);
         wcx.request(WindowRequest::BarActions(out));
@@ -172,7 +174,7 @@ impl Workspace {
         ids: &[TabId],
         group: Option<&GroupId>,
         answer: CloseAnswer,
-        wcx: &mut WinCx<'_, '_>,
+        wcx: &mut WinCx<'_, '_, OwnTabs>,
     ) {
         if answer == CloseAnswer::Close {
             self.close_now(ids, group, wcx);
@@ -182,7 +184,7 @@ impl Workspace {
     }
 
     /// Shows the tab with this id (when it is still open).
-    pub(super) fn activate_id(&mut self, id: TabId, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn activate_id(&mut self, id: TabId, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         if let Some(index) = self.tabs.strip().position_of(id) {
             self.activate(index, wcx);
         }
@@ -200,7 +202,7 @@ impl Workspace {
 
     /// The tab's own bookkeeping for an event of its list: its history, path and look; a compared half's partner
     /// follows a navigation (the other events are the window's).
-    pub(super) fn list_event(&mut self, tab_id: TabId, event: &ListEvent, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn list_event(&mut self, tab_id: TabId, event: &ListEvent, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let half = self.half_of(tab_id);
         let Some(tab) = self.tabs.strip_mut().tabs_mut().find(|t| t.id() == tab_id) else { return };
         let Some(list) = tab.content().list().cloned() else { return };
@@ -217,9 +219,9 @@ impl Workspace {
             }
             ListEvent::Shown(place) => {
                 tab.set_place(place.clone());
-                tab.saved_mut().look = Some(list.read(wcx.cx).own_look());
+                tab.set_look(Some(list.read(wcx.cx).own_look()));
             }
-            ListEvent::LookChanged => tab.saved_mut().look = Some(list.read(wcx.cx).own_look()),
+            ListEvent::LookChanged => tab.set_look(Some(list.read(wcx.cx).own_look())),
             _ => return,
         }
         self.tabs.mark_changed();
@@ -227,7 +229,7 @@ impl Workspace {
 
     /// Ctrl+Shift+D: splits the active tab (the new half opens in the same folder and gets the focus) or ends its
     /// split view (both tabs stay, side by side).
-    pub(super) fn toggle_split(&mut self, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn toggle_split(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let active = self.tabs.strip().active();
         if self.tabs.splits().partner(self.tabs.strip().tabs(), active).is_some() {
             self.tabs.separate(active);
@@ -240,14 +242,14 @@ impl Workspace {
     }
 
     /// Focuses half `index` of the shown split view (a press in it, Tab, F6).
-    pub(super) fn focus_half(&mut self, index: usize, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn focus_half(&mut self, index: usize, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         if index != self.tabs.strip().active() {
             self.activate(index, wcx);
         }
     }
 
     /// List all tabs: every tab as a menu entry below the caption buttons' left end.
-    pub(super) fn tab_list(&mut self, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn tab_list(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let send = tab_sender(wcx.cx);
         let entries = crate::tabs::list_menu::entries(&self.tabs, &send, wcx.cx);
         let x = f32::from(wcx.window.viewport_size().width) - m::CAPTION_BUTTON_WIDTH * 3.0 - 320.0;
@@ -279,14 +281,16 @@ impl Workspace {
             Cmd::CloseTabsToRight => TabCmd::CloseRight(active_id),
             Cmd::AddTabToNewGroup => TabCmd::AddToNewGroup(active_id),
             Cmd::RemoveTabFromGroup => TabCmd::RemoveFromGroup(active_id),
-            Cmd::RenameTabGroup => TabCmd::StartRename(self.tabs.strip().active_tab().group().cloned()?),
+            Cmd::RenameTabGroup => {
+                TabCmd::Group(GroupCmd::StartRename(self.tabs.strip().active_tab().group().cloned()?))
+            }
             _ => return None,
         })
     }
 }
 
-impl CommandTarget for Workspace {
-    fn run(&mut self, cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
+impl CommandTarget<OwnTabs> for Workspace {
+    fn run(&mut self, cmd: Cmd, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         match cmd {
             Cmd::SplitView => self.toggle_split(wcx),
             Cmd::ShowJobs => self.show_jobs(wcx),
@@ -346,14 +350,9 @@ impl CommandTarget for Workspace {
     }
 }
 
-/// The tabs as saved (session, tab sessions): with their shells and their lists' current view and sort order
-/// (`tabs::session::bundle` has no access to the entities).
+/// The tabs as saved (session, tab sessions): with their live shells and their lists' current view and sort order.
 pub(super) fn live_bundle(tabs: &Tabs, cx: &App) -> crate::window_list::TabBundle {
-    let mut bundle = crate::tabs::session::bundle(tabs);
-    for (state, tab) in bundle.strip.tabs.iter_mut().zip(tabs.strip().tabs()) {
-        tab.terms().save(state, cx);
-    }
-    bundle
+    crate::tabs::session::bundle(tabs, Some(cx))
 }
 
 /// What the tab bar's menus call to run a tab command: it goes to the workspace like the bar's own.
@@ -365,7 +364,7 @@ pub(super) fn tab_sender(cx: &mut Context<Root>) -> menu::Send {
 }
 
 /// The workspace and what it may read of the rest of the window (its own tabs are not lent out again).
-pub(super) fn at(root: &mut Root) -> (&mut Workspace, WinRead<'_>) {
+pub(super) fn at(root: &mut Root) -> (&mut Workspace, WinRead<'_, OwnTabs>) {
     let facts = root.facts();
-    (&mut root.workspace, WinRead::new(None, &root.id, root.panes.pane().pane_target(), facts))
+    (&mut root.workspace, WinRead::new(&OwnTabs, &root.id, root.panes.pane().pane_target(), facts))
 }

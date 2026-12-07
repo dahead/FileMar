@@ -74,12 +74,38 @@ pub(crate) struct Item {
 pub(crate) struct Unit {
     /// Index of its first tab among the tabs that are not dragged.
     pub(crate) first_tab: usize,
-    /// Index into `TabGroups::all`.
-    pub(crate) group: Option<usize>,
-    /// A group chip (or a whole group).
-    pub(crate) chip: bool,
-    /// The one tab of a plain tab unit (not pinned, not a split view, no group): tabs can be dropped onto it.
-    pub(crate) tab: Option<TabId>,
+    pub(crate) kind: UnitKind,
     pub(crate) x0: f32,
     pub(crate) x1: f32,
+}
+
+/// What a [`Unit`] is; groups by their index into `TabGroups::all`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum UnitKind {
+    /// A group's chip, or the whole group (collapsed, or while a group is dragged).
+    Chip(usize),
+    /// A member of an open group: a tab or a split view.
+    Member(usize),
+    /// A plain tab (not pinned, not a split view, no group): tabs can be dropped onto it.
+    Tab(TabId),
+    /// A pinned tab or a split view without a group.
+    Fixed,
+}
+
+impl UnitKind {
+    /// The tab dropped tabs can land on ([`UnitKind::Tab`]).
+    pub(crate) fn takes_tabs(self) -> Option<TabId> {
+        match self {
+            UnitKind::Tab(id) => Some(id),
+            UnitKind::Chip(_) | UnitKind::Member(_) | UnitKind::Fixed => None,
+        }
+    }
+
+    /// The group of a member.
+    pub(crate) fn member_of(self) -> Option<usize> {
+        match self {
+            UnitKind::Member(g) => Some(g),
+            UnitKind::Chip(_) | UnitKind::Tab(_) | UnitKind::Fixed => None,
+        }
+    }
 }

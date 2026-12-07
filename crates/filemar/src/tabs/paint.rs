@@ -16,24 +16,63 @@ use gpui::{
 };
 
 pub(crate) struct TabLook {
+    /// The active tab: its title and icon stand out (also while another highlight fills it).
     pub(crate) active: bool,
-    pub(crate) hovered: bool,
-    /// Dragged tabs hover over it and would be dropped onto it.
-    pub(crate) drop_target: bool,
+    pub(crate) highlight: TabHighlight,
     /// Color of the tab's group.
     pub(crate) group: Option<Rgba>,
     /// Draw the separator at the right edge (between two inactive, unhovered tabs).
     pub(crate) separator: bool,
-    /// Its folder is being read.
-    pub(crate) loading: bool,
-    /// The folder icon from the icon cache (`None`: not ready, the drawn folder glyph stands in).
-    pub(crate) icon: Option<crate::icons::Icon>,
-    /// A shell tab (prompt icon).
-    pub(crate) shell: bool,
-    /// A line icon instead of a folder icon: the jobs view, a compare result.
-    pub(crate) glyph: Option<crate::ops::look::Icon>,
+    pub(crate) icon: TabIcon,
     /// [`Tab::title`].
     pub(crate) title: gpui::SharedString,
+}
+
+/// The fill behind a tab, the first that applies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TabHighlight {
+    /// Dragged tabs hover over it and would be dropped onto it.
+    DropTarget,
+    Active,
+    Hovered,
+    /// None: the tint of its group or folder, if any.
+    None,
+}
+
+impl TabHighlight {
+    /// The highlight of a tab with these facts, the first that is set.
+    pub(crate) fn of(drop_target: bool, active: bool, hovered: bool) -> TabHighlight {
+        match () {
+            _ if drop_target => TabHighlight::DropTarget,
+            _ if active => TabHighlight::Active,
+            _ if hovered => TabHighlight::Hovered,
+            _ => TabHighlight::None,
+        }
+    }
+}
+
+/// The icon before a tab's title.
+pub(crate) enum TabIcon {
+    /// Its folder is being read.
+    Loading,
+    /// A shell tab (prompt icon).
+    Shell,
+    /// A line icon instead of a folder icon: the jobs view, a saved search, a compare result.
+    Glyph(crate::ops::look::Icon),
+    /// The folder's icon from the icon cache (`None`: not ready, the drawn folder glyph stands in).
+    Folder(Option<crate::icons::Icon>),
+}
+
+impl TabIcon {
+    /// The icon `tab` shows: loading, shell and line icon go first; `folder` gives the cached folder icon.
+    pub(crate) fn of(tab: &Tab, loading: bool, folder: impl FnOnce() -> Option<crate::icons::Icon>) -> TabIcon {
+        match tab.glyph() {
+            _ if loading => TabIcon::Loading,
+            _ if tab.terms().shell_tab() => TabIcon::Shell,
+            Some(glyph) => TabIcon::Glyph(glyph),
+            None => TabIcon::Folder(folder()),
+        }
+    }
 }
 
 /// Folder color of a tab's folder (own or inherited).
@@ -69,30 +108,29 @@ pub(crate) fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settin
             .bg(fill)
     };
     let mut body = div().relative().flex_none().w(px(w)).h(px(h)).overflow_hidden();
-    if look.drop_target {
-        body = body.child(inner(mix(p.window, p.accent, 0.25)).border_1().border_color(p.accent));
-    } else if look.active {
+    match look.highlight {
+        TabHighlight::DropTarget => {
+            body = body.child(inner(mix(p.window, p.accent, 0.25)).border_1().border_color(p.accent));
+        }
         // A lighter rounded fill with a thin edge, like Firefox; group membership shows by the chip and the line.
-        body = body.child(inner(p.layer).border_1().border_color(p.divider).shadow_sm());
-    } else if look.hovered {
-        body = body.child(inner(mix(p.window, p.text, 0.07)));
-    } else if let Some(tint) = tint {
-        body = body.child(inner(tint));
+        TabHighlight::Active => body = body.child(inner(p.layer).border_1().border_color(p.divider).shadow_sm()),
+        TabHighlight::Hovered => body = body.child(inner(mix(p.window, p.text, 0.07))),
+        TabHighlight::None => body = body.children(tint.map(inner)),
     }
     if look.separator {
         body = body.child(div().absolute().right_0().top(px(h * 0.25)).bottom(px(h * 0.25)).w(px(1.0)).bg(p.divider));
     }
-    let icon = if look.loading {
-        glyphs::glyph(Glyph::Refresh, m::ICON_SMALL, p.text_secondary).into_any_element()
-    } else if look.shell {
-        prompt_icon(if look.active { p.text } else { p.text_secondary }).into_any_element()
-    } else if let Some(glyph) = look.glyph {
-        let color = if look.active { p.text } else { p.text_secondary };
-        glyph.element(m::ICON_SMALL, color).into_any_element()
-    } else if let Some(icon) = &look.icon {
-        gpui::img(icon.image.clone()).flex_none().size(px(m::ICON_SMALL)).into_any_element()
-    } else {
-        glyphs::folder(m::ICON_SMALL, folder.unwrap_or_else(glyphs::folder_color)).into_any_element()
+    let line_color = if look.active { p.text } else { p.text_secondary };
+    let icon = match &look.icon {
+        TabIcon::Loading => glyphs::glyph(Glyph::Refresh, m::ICON_SMALL, p.text_secondary).into_any_element(),
+        TabIcon::Shell => prompt_icon(line_color).into_any_element(),
+        TabIcon::Glyph(glyph) => glyph.element(m::ICON_SMALL, line_color).into_any_element(),
+        TabIcon::Folder(Some(icon)) => {
+            gpui::img(icon.image.clone()).flex_none().size(px(m::ICON_SMALL)).into_any_element()
+        }
+        TabIcon::Folder(None) => {
+            glyphs::folder(m::ICON_SMALL, folder.unwrap_or_else(glyphs::folder_color)).into_any_element()
+        }
     };
     let content =
         div().absolute().inset_0().flex().items_center().gap(px(m::ICON_GAP)).px(px(m::TAB_PAD)).child(icon).when(
@@ -158,21 +196,19 @@ pub(crate) fn pair_handle(w: f32, h: f32, focused: Option<Half>, hovered: bool, 
     div().flex().flex_none().items_center().justify_center().w(px(w)).h(px(h)).overflow_hidden().child(icon)
 }
 
-/// The label of a group chip: the name, the member count while collapsed, nothing for an unnamed open group.
-pub(crate) fn chip_label(group: &Group, count: usize) -> String {
+/// The label of a group chip: the name, the member count while collapsed; `None` for an unnamed open group (a dot).
+pub(crate) fn chip_label(group: &Group, count: usize) -> Option<String> {
     match (&group.name, group.collapsed) {
-        (None, false) => String::new(),
-        (None, true) => count.to_string(),
-        (Some(name), false) => name.to_string(),
-        (Some(name), true) => format!("{name}  {count}"),
+        (None, false) => None,
+        (None, true) => Some(count.to_string()),
+        (Some(name), false) => Some(name.to_string()),
+        (Some(name), true) => Some(format!("{name}  {count}")),
     }
 }
 
-/// Width of a chip (with its margins) whose label measures `label_width`.
-pub(crate) fn chip_width(label_empty: bool, label_width: f32) -> f32 {
-    if label_empty {
-        return m::GROUP_CHIP_DOT + 2.0 * m::GROUP_CHIP_MARGIN;
-    }
+/// Width of a chip (with its margins) whose label measures `label_width` (`None`: a chip without a label).
+pub(crate) fn chip_width(label_width: Option<f32>) -> f32 {
+    let Some(label_width) = label_width else { return m::GROUP_CHIP_DOT + 2.0 * m::GROUP_CHIP_MARGIN };
     label_width.max(m::GROUP_CHIP_DOT - 2.0 * m::GROUP_CHIP_PAD) + 2.0 * (m::GROUP_CHIP_PAD + m::GROUP_CHIP_MARGIN)
 }
 
@@ -196,7 +232,7 @@ pub(crate) fn chip(group: &Group, count: usize, hovered: bool, w: f32, h: f32) -
             .text_color(text)
             .whitespace_nowrap()
             .overflow_hidden()
-            .child(chip_label(group, count)),
+            .children(chip_label(group, count)),
     )
 }
 

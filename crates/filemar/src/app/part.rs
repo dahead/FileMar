@@ -42,16 +42,25 @@ pub(super) struct WinFacts {
 
 /// What a part may read of the window besides itself: the tabs (the active tab and its list), the window's session
 /// id, the navigation pane's row an item command acts on while it runs from the pane, and the [`WinFacts`]. A part
-/// that holds one of the borrowed fields itself reads its own instead (the workspace its tabs, the window link its
-/// id, the navigation pane its row).
-#[derive(Clone, Copy)]
-pub(super) struct WinRead<'a> {
-    /// `None` only in the workspace's own calls: it reads its own tabs.
-    tabs: Option<&'a Tabs>,
+/// that holds one of the borrowed fields itself reads its own instead (the window link its id, the navigation pane
+/// its row); the workspace holds the tabs, so its read is a `WinRead<OwnTabs>`, which has no tab accessors.
+pub(super) struct WinRead<'a, T = Tabs> {
+    tabs: &'a T,
     id: &'a WindowId,
     pane: Option<&'a Row>,
     facts: WinFacts,
 }
+
+/// The tabs of a read lent to the workspace: it reads its own.
+pub(super) struct OwnTabs;
+
+impl<T> Clone for WinRead<'_, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for WinRead<'_, T> {}
 
 /// A part's accessor for [`Root::with_part`] that lends `root.<field path>` beside the window's complete read:
 /// `part_at!(/// doc \n at: Part = bars.status);`.
@@ -67,25 +76,15 @@ macro_rules! part_at {
 }
 pub(super) use part_at;
 
-impl<'a> WinRead<'a> {
+impl<'a, T> WinRead<'a, T> {
     /// A read with the borrowed fields given one by one (for the parts that hold one of them).
-    pub(super) fn new(tabs: Option<&'a Tabs>, id: &'a WindowId, pane: Option<&'a Row>, facts: WinFacts) -> Self {
+    pub(super) fn new(tabs: &'a T, id: &'a WindowId, pane: Option<&'a Row>, facts: WinFacts) -> Self {
         Self { tabs, id, pane, facts }
-    }
-
-    /// What a part reads from the window's other parts (the fields its accessor does not lend out).
-    pub(super) fn of(workspace: &'a Workspace, id: &'a WindowId, pane: &'a NavPane, facts: WinFacts) -> Self {
-        Self::new(Some(&workspace.tabs), id, pane.pane_target(), facts)
     }
 
     /// The window's geometry and the navigation pane's width.
     pub(super) fn layout(&self) -> (WindowGeometry, f32) {
         self.facts.layout
-    }
-
-    /// The window's tabs as saved (session, tab sessions), with their shells.
-    pub(super) fn live_bundle(&self, cx: &App) -> TabBundle {
-        super::workspace::live_bundle(self.tabs(), cx)
     }
 
     /// Whether a popup menu is open.
@@ -96,6 +95,28 @@ impl<'a> WinRead<'a> {
     /// The navigation pane's row an item command acts on while it runs from the pane.
     pub(super) fn pane_row(&self) -> Option<&'a Row> {
         self.pane
+    }
+
+    /// The window's session id.
+    pub(super) fn id(&self) -> &'a WindowId {
+        self.id
+    }
+
+    /// Full screen with the current tab only: the bars are hidden.
+    pub(super) fn tab_only(&self) -> bool {
+        self.facts.tab_only
+    }
+}
+
+impl<'a> WinRead<'a> {
+    /// What a part reads from the window's other parts (the fields its accessor does not lend out).
+    pub(super) fn of(workspace: &'a Workspace, id: &'a WindowId, pane: &'a NavPane, facts: WinFacts) -> Self {
+        Self::new(&workspace.tabs, id, pane.pane_target(), facts)
+    }
+
+    /// The window's tabs as saved (session, tab sessions), with their shells.
+    pub(super) fn live_bundle(&self, cx: &App) -> TabBundle {
+        super::workspace::live_bundle(self.tabs, cx)
     }
 
     /// The folders that open in new tabs or windows: the row's folder, or the list's target folders.
@@ -111,7 +132,7 @@ impl<'a> WinRead<'a> {
 
     /// The other half's folder in a split view (when it can take items).
     pub(super) fn other_half_folder(&self) -> Option<PathBuf> {
-        let tabs = self.tabs?;
+        let tabs = self.tabs;
         let other = tabs.other_half()?;
         tabs.strip().tabs()[other].drop_folder().map(filemar_fs::path::Place::to_path)
     }
@@ -122,65 +143,48 @@ impl<'a> WinRead<'a> {
         super::items::targets(self.pane, self.active_pane(), cx)
     }
 
-    /// The window's session id.
-    pub(super) fn id(&self) -> &'a WindowId {
-        self.id
-    }
-
-    /// Full screen with the current tab only: the bars are hidden.
-    pub(super) fn tab_only(&self) -> bool {
-        self.facts.tab_only
-    }
-
     /// Whether the command bar is shown (not for a shell tab or the jobs view, nor without bars).
     pub(super) fn command_bar_shown(&self, cx: &App) -> bool {
-        let Some(tabs) = self.tabs else { return false };
-        let tab = tabs.strip().active_tab();
+        let tab = self.tabs.strip().active_tab();
         !self.facts.tab_only
             && !tab.terms().shell_tab()
             && !tab.is_jobs()
             && SettingsStore::read(cx).layout.show_command_bar
     }
 
-    /// The window's tabs; not for the workspace, which reads its own (a call from there is a bug).
+    /// The window's tabs.
     pub(super) fn tabs(&self) -> &'a Tabs {
-        self.tabs.expect("the workspace reads its own tabs")
+        self.tabs
     }
 
     /// Every list's pane in the window.
     pub(super) fn all_panes(&self) -> Vec<Entity<ListPane>> {
-        self.tabs
-            .into_iter()
-            .flat_map(|t| t.strip().tabs().iter().filter_map(|t| t.content().pane().cloned()))
-            .collect()
+        self.tabs.strip().tabs().iter().filter_map(|t| t.content().pane().cloned()).collect()
     }
 
     /// Every list of the window (each half of a split view is a tab).
     pub(super) fn all_lists(&self) -> Vec<Entity<FileList>> {
-        self.tabs
-            .into_iter()
-            .flat_map(|t| t.strip().tabs().iter().filter_map(|t| t.content().list().cloned()))
-            .collect()
+        self.tabs.strip().tabs().iter().filter_map(|t| t.content().list().cloned()).collect()
     }
 
     /// The lists shown: the active tab's and the other half's of a split view.
     pub(super) fn shown_lists(&self) -> impl Iterator<Item = Entity<FileList>> + 'a {
-        self.tabs.into_iter().flat_map(Tabs::shown_lists).cloned()
+        self.tabs.shown_lists().cloned()
     }
 
     /// The active tab's list's pane, the door for calls that may reach the views.
     pub(super) fn active_pane(&self) -> Option<Entity<ListPane>> {
-        self.tabs.and_then(|t| t.strip().active_tab().content().pane().cloned())
+        self.tabs.strip().active_tab().content().pane().cloned()
     }
 
     /// The active tab's file list (none for the jobs view or a shell tab).
     pub(super) fn active_list(&self) -> Option<Entity<FileList>> {
-        self.tabs.and_then(|t| t.strip().active_tab().content().list().cloned())
+        self.tabs.strip().active_tab().content().list().cloned()
     }
 }
 
 /// A part's accessor for [`Root::with_part`]: lends the part out beside what it may read of the rest of the window.
-pub(super) type PartAt<P> = for<'r> fn(&'r mut Root) -> (&'r mut P, WinRead<'r>);
+pub(super) type PartAt<P, T = Tabs> = for<'r> fn(&'r mut Root) -> (&'r mut P, WinRead<'r, T>);
 
 /// A call into a part made after the calling part returned ([`WinCx::later`], `WindowRequest::Call`).
 pub(super) type Deferred = Box<dyn FnOnce(&mut Root, &mut Window, &mut Context<Root>)>;
@@ -228,33 +232,33 @@ pub(super) enum WindowRequest {
 
 /// A part's context for one call: the window, the window's context, what the part may read besides itself, and the
 /// requests it makes.
-pub(super) struct WinCx<'a, 'w> {
-    pub(super) read: WinRead<'a>,
+pub(super) struct WinCx<'a, 'w, T = Tabs> {
+    pub(super) read: WinRead<'a, T>,
     pub(super) window: &'a mut Window,
     pub(super) cx: &'a mut Context<'w, Root>,
     requests: Vec<WindowRequest>,
 }
 
-impl WinCx<'_, '_> {
+impl<T> WinCx<'_, '_, T> {
     pub(super) fn request(&mut self, request: WindowRequest) {
         self.requests.push(request);
     }
 
     /// Calls `f` on the part `at` gives once the calling part returned, through [`Root::with_part`] (at the same
     /// point among the requests as a request asked here).
-    pub(super) fn later<P: ?Sized + 'static>(
+    pub(super) fn later<P: ?Sized + 'static, U: 'static>(
         &mut self,
-        at: PartAt<P>,
-        f: impl FnOnce(&mut P, &mut WinCx<'_, '_>) + 'static,
+        at: PartAt<P, U>,
+        f: impl FnOnce(&mut P, &mut WinCx<'_, '_, U>) + 'static,
     ) {
         self.request(WindowRequest::Call(Box::new(move |root, window, cx| root.with_part(at, window, cx, f))));
     }
 }
 
-/// A part that owns commands (the command table's owner column names it).
-pub(super) trait CommandTarget {
+/// A part that owns commands (the command table's owner column names it); `T`: the tabs its read lends.
+pub(super) trait CommandTarget<T = Tabs> {
     /// Runs `cmd`; only called for commands this part owns, once they are enabled.
-    fn run(&mut self, cmd: Cmd, wcx: &mut WinCx<'_, '_>);
+    fn run(&mut self, cmd: Cmd, wcx: &mut WinCx<'_, '_, T>);
     /// Whether `cmd` can run now; `None`: not decided here (the window's rules apply).
     fn enabled(&self, cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool>;
     /// Whether a toggle or choice is on (a check mark); `None`: none here.
@@ -278,12 +282,12 @@ impl Root {
     }
 
     /// Calls `f` on the part `at` gives (with what the part may read), then runs the requests it made, in order.
-    pub(super) fn with_part<P: ?Sized, R>(
+    pub(super) fn with_part<P: ?Sized, R, T>(
         &mut self,
-        at: PartAt<P>,
+        at: PartAt<P, T>,
         window: &mut Window,
         cx: &mut Context<Self>,
-        f: impl FnOnce(&mut P, &mut WinCx<'_, '_>) -> R,
+        f: impl FnOnce(&mut P, &mut WinCx<'_, '_, T>) -> R,
     ) -> R {
         let (part, read) = at(self);
         let mut wcx = WinCx { read, window, cx, requests: Vec::new() };

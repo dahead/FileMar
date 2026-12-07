@@ -1,14 +1,15 @@
-//! One tab: its folder, its back/forward history, its shells, the saved state this port does not model yet and what
-//! it shows once it was shown ([`TabContent`]). Its group and pin are the strip's order data: read here, written only
+//! One tab: its folder, its back/forward history, its look, its shells (with the terminal pane it was saved with)
+//! and what it shows once it was shown ([`TabContent`]). Its group and pin are the strip's order data: read here, written only
 //! inside `tabs`. Which split view a tab is in is not the tab's: `SplitViews` knows it by tab id.
 
 use super::content::TabContent;
 use crate::app_state::settings_store::SettingsStore;
 use crate::terminal::TermSessionId;
 use crate::terminal::tab::TabTerminals;
+use filemar_core::folder_view::Look;
 use filemar_core::navigation::History;
 use filemar_core::session::GroupId;
-use filemar_core::session::TabState;
+use filemar_core::session::{self, TerminalPane};
 use filemar_fs::path::Place;
 use filemar_ui_base::place_label::PlaceLabel as _;
 use gpui::App;
@@ -71,6 +72,14 @@ impl TabScope<'_> {
     }
 }
 
+/// What a tab keeps of its saved state besides its place, history, group and pin.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct SavedParts {
+    pub(crate) look: Option<Look>,
+    pub(crate) shows: session::TabContent,
+    pub(crate) pane: TerminalPane,
+}
+
 pub(crate) struct Tab {
     id: TabId,
     /// The shown place.
@@ -81,9 +90,13 @@ pub(crate) struct Tab {
     content: TabContent,
     /// Embedded shells of the tab (`terminal::tab`).
     terms: TabTerminals,
-    /// The rest of the saved state this port does not model yet (sort, terminals): kept as it was, so a session
-    /// survives a round trip unchanged.
-    saved: TabState,
+    /// How its list looks while it browses (`None`: the defaults); written by the list, read when the list is made.
+    look: Option<Look>,
+    /// What the session has the tab show: the shells-only mark and the `recursive` flag kept as the file has them.
+    shows: session::TabContent,
+    /// The terminal pane as last saved: the shells start from it when the window starts or the tab arrives, and it
+    /// is rewritten when the shells are parked; the live pane is `terms`.
+    pane: TerminalPane,
     /// Its running shells while it moves between windows, one id for each of the first saved terminals: parked by
     /// the window it leaves, taken over by the window that receives it.
     parked: Vec<TermSessionId>,
@@ -91,7 +104,7 @@ pub(crate) struct Tab {
 
 impl Tab {
     pub(crate) fn new(place: Place) -> Self {
-        Self::restored(place, History::default(), None, PinState::Unpinned, TabState::default())
+        Self::restored(place, History::default(), None, PinState::Unpinned, SavedParts::default())
     }
 
     /// A tab from saved parts (a new id; its folder is read when it is first shown).
@@ -100,8 +113,9 @@ impl Tab {
         history: History,
         group: Option<GroupId>,
         pin: PinState,
-        saved: TabState,
+        saved: SavedParts,
     ) -> Self {
+        let SavedParts { look, shows, pane } = saved;
         Self {
             id: TabId::new(),
             place,
@@ -110,7 +124,9 @@ impl Tab {
             pin,
             content: TabContent::default(),
             terms: TabTerminals::default(),
-            saved,
+            look,
+            shows,
+            pane,
             parked: Vec::new(),
         }
     }
@@ -174,19 +190,49 @@ impl Tab {
         &mut self.terms
     }
 
-    pub(crate) fn saved(&self) -> &TabState {
-        &self.saved
+    pub(crate) fn look(&self) -> Option<&Look> {
+        self.look.as_ref()
     }
 
-    pub(crate) fn saved_mut(&mut self) -> &mut TabState {
-        &mut self.saved
+    pub(crate) fn set_look(&mut self, look: Option<Look>) {
+        self.look = look;
+    }
+
+    /// What the tab shows as the session keeps it: its shells only when its live shells say so.
+    pub(crate) fn shows(&self) -> session::TabContent {
+        self.terms.shows(self.shows)
+    }
+
+    /// Whether the session had the tab show its shells only (before they started).
+    pub(crate) fn saved_shells_only(&self) -> bool {
+        self.shows.is_shells_only()
+    }
+
+    /// The terminal pane as last saved or parked (see [`Self::park_shells`]).
+    pub(crate) fn saved_pane(&self) -> &TerminalPane {
+        &self.pane
+    }
+
+    /// Its parts as the session keeps them: the terminal pane from the live shells when `cx` is given, else as last
+    /// saved or parked.
+    pub(crate) fn saved_parts(&self, cx: Option<&App>) -> SavedParts {
+        let pane = cx.map_or_else(|| self.pane.clone(), |cx| self.terms.pane(cx));
+        SavedParts { look: self.look.clone(), shows: self.shows(), pane }
+    }
+
+    /// Its running shells leave the tab and are parked, so the window receiving the tab takes them over; the pane
+    /// they were in is kept as the tab's saved pane.
+    pub(crate) fn park_shells(&mut self, cx: &mut App) {
+        self.shows = self.shows();
+        self.pane = self.terms.pane(cx);
+        self.parked = self.terms.park(cx);
     }
 
     pub(crate) fn parked(&self) -> &[TermSessionId] {
         &self.parked
     }
 
-    pub(crate) fn set_parked(&mut self, parked: Vec<TermSessionId>) {
+    pub(super) fn set_parked(&mut self, parked: Vec<TermSessionId>) {
         self.parked = parked;
     }
 

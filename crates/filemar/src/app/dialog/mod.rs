@@ -116,13 +116,13 @@ type ShowAsked = Box<dyn FnOnce(&mut Root, &mut Window, &mut Context<Root>)>;
 impl Ask {
     /// `dialog`, shown like [`Root::show_dialog`]'s; each answer (also the cancel answer when another dialog
     /// replaces it) calls `answer` on the part `at` gives, through [`Root::with_part`].
-    pub(in crate::app) fn new<V, E, P: 'static>(
+    pub(in crate::app) fn new<V, E, P: 'static, T: 'static>(
         dialog: Entity<V>,
         kind: Kind,
         closes_outside: bool,
         cancel: fn(&V) -> Option<E>,
-        at: PartAt<P>,
-        answer: impl Fn(&mut P, &E, &mut WinCx<'_, '_>) + 'static,
+        at: PartAt<P, T>,
+        answer: impl Fn(&mut P, &E, &mut WinCx<'_, '_, T>) + 'static,
     ) -> Self
     where
         V: Render + Focusable + EventEmitter<E>,
@@ -138,10 +138,10 @@ impl Ask {
 
     /// A question (`dialogs::confirm`); `answer` gets the chosen button's answer (the cancel button's also for Esc
     /// and the close button), and the dialog closes after it returned.
-    pub(in crate::app) fn confirm<P: 'static, A: Copy + 'static>(
+    pub(in crate::app) fn confirm<P: 'static, A: Copy + 'static, T: 'static>(
         confirm: Entity<Confirm<A>>,
-        at: PartAt<P>,
-        answer: impl Fn(&mut P, A, &mut WinCx<'_, '_>) + 'static,
+        at: PartAt<P, T>,
+        answer: impl Fn(&mut P, A, &mut WinCx<'_, '_, T>) + 'static,
     ) -> Self {
         let cancel = |c: &Confirm<A>| c.cancel_answer().map(Chosen);
         Self::new(confirm, Kind::Other, false, cancel, at, move |part, Chosen(a): &Chosen<A>, wcx| {

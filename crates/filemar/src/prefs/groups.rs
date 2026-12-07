@@ -12,11 +12,11 @@ use crate::widgets::controls::{palette_swatches, small_button};
 use crate::widgets::dropdown::{dropdown, menu_button, value_entries};
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, text_field};
+use crate::window_list::{self, OtherWindow};
 use crate::window_ref::WindowRef;
 use filemar_core::session::GroupId;
 use filemar_core::step::Step;
 use filemar_i18n::t;
-use filemar_i18n::tf;
 use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{
@@ -148,7 +148,7 @@ struct WindowChoice {
 /// The window whose groups the page shows: every open filemar window, also of other filemar processes.
 fn window_picker(r: &mut Rows, windows: &[WindowInfo], shown: usize, cx: &mut Context<SettingsDialog>) {
     let choices: Vec<WindowChoice> = (windows.iter().enumerate())
-        .map(|(n, w)| WindowChoice { id: w.id.clone(), label: window_label(n, w).into() })
+        .map(|(n, w)| WindowChoice { id: w.id.clone(), label: window_choice_label(n, w).into() })
         .collect();
     let (label, help) = (t("common.window_noun"), t("prefs.all_filemar_windows"));
     let mut texts: Vec<&str> = vec![label, help];
@@ -201,7 +201,7 @@ fn name_field(
     let (gid, wid) = (group.id, window_id.clone());
     let sub = cx.subscribe(&field, move |_, field, e: &InputEvent, cx| match e {
         InputEvent::Changed => {
-            let name = field.read(cx).text().to_owned();
+            let name = crate::tabs::GroupName::new(field.read(cx).text());
             host.apply(&wid, GroupCmd::Rename(gid, name), cx);
             cx.refresh_windows();
         }
@@ -223,12 +223,7 @@ fn move_menu(
 ) -> gpui::AnyElement {
     let gid = group.id;
     let (wid, can_new) = (w.id.clone(), group.tabs < w.tabs);
-    let others: Vec<(WindowRef, String, String)> = windows
-        .iter()
-        .enumerate()
-        .filter(|(_, o)| o.id != w.id)
-        .map(|(n, o)| (o.id.clone(), tf!("common.window", n + 1), o.title.clone()))
-        .collect();
+    let others = OtherWindow::list(windows.iter().map(|o| (o.id.clone(), o.title.clone())), &w.id);
     menu_button(
         r.menus(),
         SettingsMenu::MoveGroup(gid),
@@ -245,10 +240,10 @@ fn move_menu(
             };
             let mut entries =
                 vec![MenuEntry::item(t("common.new_window"), apply(GroupCmd::MoveToNewWindow(gid))).enabled(can_new)];
-            for (id, label, title) in &others {
+            for other in &others {
                 entries.push(
-                    MenuEntry::item(label.clone(), apply(GroupCmd::MoveToWindow(gid, id.clone())))
-                        .detail(title.clone()),
+                    MenuEntry::item(other.label.clone(), apply(GroupCmd::MoveToWindow(gid, other.window.clone())))
+                        .detail(other.title.clone()),
                 );
             }
             entries
@@ -258,8 +253,8 @@ fn move_menu(
 }
 
 /// "Window 2 · Downloads (this window)".
-fn window_label(n: usize, w: &WindowInfo) -> String {
-    let mut label = format!("{}  ·  {}", tf!("common.window", n + 1), w.title);
+fn window_choice_label(n: usize, w: &WindowInfo) -> String {
+    let mut label = format!("{}  ·  {}", window_list::window_label(n), w.title);
     if w.own {
         label.push_str(&format!("  ({})", t("prefs.this_window")));
     }

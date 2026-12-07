@@ -22,9 +22,8 @@ pub(crate) fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry
                 entries.push(MenuEntry::Separator);
             }
             if let Some(group) = group {
-                let name =
-                    group.name.as_ref().map_or_else(|| filemar_i18n::t("common.group").to_owned(), |n| n.to_string());
-                entries.push(MenuEntry::Header { label: name.into(), color: Some(group.color.to_rgba()) });
+                let label = group.label().into_owned().into();
+                entries.push(MenuEntry::Header { label, color: Some(group.color.to_rgba()) });
             }
             open_group = id_of_group;
         }

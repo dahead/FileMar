@@ -1,6 +1,7 @@
 //! Running a command (the registry in `crate::commands` only describes it): the window routes it to the part the
 //! owner column names (`crate::commands::owner`). [`target`] and [`target_mut`] are the only match over the owners:
-//! the part as a [`CommandTarget`], for reading its state and, through [`Root::with_part`], for running.
+//! the part as a [`CommandTarget`], for reading its state and, through [`Root::with_part`], for running. The
+//! workspace is a target of its own kind: it holds the tabs, so its read lends none.
 
 use super::Root;
 use super::active_list;
@@ -13,19 +14,50 @@ use super::menus;
 use super::nav_pane;
 use super::navigator;
 use super::palette;
-use super::part::{CommandTarget, PartAt, WinRead};
+use super::part::{CommandTarget, OwnTabs, PartAt, WinRead};
 use super::preview;
 use super::search_ui;
 use super::shelf;
 use super::status_bar;
 use super::window_link;
 use super::workspace;
+use super::workspace::Workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command, Kind, Owner};
-use gpui::{Context, Window};
+use gpui::{App, Context, Window};
+
+/// A part that owns commands, for reading its state.
+pub(super) enum Target<'a> {
+    Part(&'a dyn CommandTarget),
+    Workspace(&'a Workspace),
+}
+
+impl Target<'_> {
+    /// [`CommandTarget::enabled`] of the part.
+    pub(super) fn enabled(&self, cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
+        match self {
+            Target::Part(part) => part.enabled(cmd, read, cx),
+            Target::Workspace(w) => CommandTarget::<OwnTabs>::enabled(*w, cmd, read, cx),
+        }
+    }
+
+    /// [`CommandTarget::checked`] of the part.
+    pub(super) fn checked(&self, cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
+        match self {
+            Target::Part(part) => part.checked(cmd, read, cx),
+            Target::Workspace(w) => CommandTarget::<OwnTabs>::checked(*w, cmd, read, cx),
+        }
+    }
+}
+
+/// A part's accessor that runs commands ([`Root::with_part`]).
+pub(super) enum TargetAt {
+    Part(PartAt<dyn CommandTarget>),
+    Workspace,
+}
 
 /// The part that owns commands of `owner`, for reading its state, with what it may read of the window.
-pub(super) fn target(root: &Root, owner: Owner) -> (&dyn CommandTarget, WinRead<'_>) {
+pub(super) fn target(root: &Root, owner: Owner) -> (Target<'_>, WinRead<'_>) {
     let part: &dyn CommandTarget = match owner {
         Owner::Preview => root.panes.preview(),
         Owner::StatusBar => root.bars.status(),
@@ -39,16 +71,16 @@ pub(super) fn target(root: &Root, owner: Owner) -> (&dyn CommandTarget, WinRead<
         Owner::Link => &root.link,
         Owner::Navigator => &root.navigator,
         Owner::Transfers => &root.transfers,
-        Owner::Workspace => &root.workspace,
+        Owner::Workspace => return (Target::Workspace(&root.workspace), root.win_read()),
         Owner::Dialogs => &root.dialogs,
         Owner::List => root.actions.list(),
         Owner::Items => root.actions.items(),
     };
-    (part, root.win_read())
+    (Target::Part(part), root.win_read())
 }
 
 /// The accessor of the part that owns commands of `owner`, for [`Root::with_part`].
-pub(super) fn target_mut(owner: Owner) -> PartAt<dyn CommandTarget> {
+pub(super) fn target_mut(owner: Owner) -> TargetAt {
     /// The part's own accessor, its part seen as a command target.
     macro_rules! as_target {
         ($at:path) => {{
@@ -59,7 +91,7 @@ pub(super) fn target_mut(owner: Owner) -> PartAt<dyn CommandTarget> {
             at
         }};
     }
-    match owner {
+    TargetAt::Part(match owner {
         Owner::Preview => as_target!(preview::at),
         Owner::StatusBar => as_target!(status_bar::at),
         Owner::Shelf => as_target!(shelf::at),
@@ -72,11 +104,11 @@ pub(super) fn target_mut(owner: Owner) -> PartAt<dyn CommandTarget> {
         Owner::Link => as_target!(window_link::at),
         Owner::Navigator => as_target!(navigator::at),
         Owner::Transfers => as_target!(file_ops::at),
-        Owner::Workspace => as_target!(workspace::at),
+        Owner::Workspace => return TargetAt::Workspace,
         Owner::Dialogs => as_target!(dialog::at),
         Owner::List => as_target!(active_list::at),
         Owner::Items => as_target!(item_actions::at),
-    }
+    })
 }
 
 impl Root {
@@ -99,7 +131,10 @@ impl Root {
             SettingsStore::change(cx, toggle.flip);
         } else {
             let owner = crate::commands::owner(cmd);
-            self.with_part(target_mut(owner), window, cx, |part, wcx| part.run(cmd, wcx));
+            match target_mut(owner) {
+                TargetAt::Part(at) => self.with_part(at, window, cx, |part, wcx| part.run(cmd, wcx)),
+                TargetAt::Workspace => self.with_part(workspace::at, window, cx, |w, wcx| w.run(cmd, wcx)),
+            }
         }
         cx.notify();
     }

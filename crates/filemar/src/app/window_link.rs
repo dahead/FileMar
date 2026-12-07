@@ -175,5 +175,5 @@ impl Root {
 /// The window link part, for [`Root::with_part`].
 pub(super) fn at(root: &mut Root) -> (&mut WindowLink, WinRead<'_>) {
     let facts = root.facts();
-    (&mut root.link, WinRead::new(Some(&root.workspace.tabs), &root.id, root.panes.pane().pane_target(), facts))
+    (&mut root.link, WinRead::new(&root.workspace.tabs, &root.id, root.panes.pane().pane_target(), facts))
 }

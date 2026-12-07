@@ -67,7 +67,7 @@ pub(super) fn shelf_at(root: &mut Root) -> (&mut ShelfPart, WinRead<'_>) {
 /// The navigation pane part, for [`Root::with_part`]; it reads its own row instead of [`WinRead::picked`]'s.
 pub(super) fn pane_at(root: &mut Root) -> (&mut NavPane, WinRead<'_>) {
     let facts = root.facts();
-    (&mut root.panes.pane, WinRead::new(Some(&root.workspace.tabs), &root.id, None, facts))
+    (&mut root.panes.pane, WinRead::new(&root.workspace.tabs, &root.id, None, facts))
 }
 
 /// The right column's width and splitter drags, for [`Root::with_part`] (no commands of its own).

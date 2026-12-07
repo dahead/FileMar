@@ -14,7 +14,7 @@ use super::split::SplitViews;
 use super::strip::TabStrip;
 use super::tab::{PinState, TabId};
 use filemar_ui_base::theme::metrics as m;
-use gpui::Point;
+use gpui::{Point, Size};
 
 #[derive(Default)]
 pub(crate) struct TabBar {
@@ -28,14 +28,40 @@ pub(crate) struct TabBar {
     frozen_width: Option<f32>,
     pending: Option<Pending>,
     drag: Option<Drag>,
-    /// Tabs from another window hovering at this x, and how many (a gap opens there).
-    incoming: Option<(f32, usize)>,
+    /// Tabs from another window hovering over the bar (a gap opens there).
+    incoming: Option<Incoming>,
     /// The tab, chip or split handle under the pointer (its close button shows).
     hovered: Option<BarItemKey>,
     /// A drag just ended on a chip or handle: its click does nothing.
     suppress_click: bool,
-    /// The tab under a file drag and since when ([`filemar_ui_base::anim::now`]): it is shown after a moment.
-    spring: Option<(TabId, f64)>,
+    /// The tab under a file drag: it is shown after a moment.
+    spring: Option<Spring>,
+}
+
+/// Tabs from another window hovering over the bar.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Incoming {
+    /// Window x of the pointer.
+    pub(crate) x: f32,
+    /// How many tabs.
+    pub(crate) count: usize,
+}
+
+/// The tab a file drag hovers over, and since when ([`filemar_ui_base::anim::now`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Spring {
+    pub(crate) tab: TabId,
+    pub(crate) since: f64,
+}
+
+/// Where a single tab dragged in the bar would land, as its ghost shows it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Landing<'s> {
+    /// Out of any group.
+    Ungrouped,
+    /// In a new group with the tab it is dropped onto (which has no color yet).
+    NewGroup,
+    In(&'s Group),
 }
 
 impl TabBar {
@@ -67,7 +93,7 @@ impl TabBar {
         }
         self.frame.onto = onto;
         // The gap for tabs from another window hovering here.
-        if let Some((x, count)) = self.incoming {
+        if let Some(Incoming { x, count }) = self.incoming {
             let k = drag::insertion(&self.frame.units, x);
             bar_layout::open_gap(&mut self.frame.items, k, self.frame.tab_width * count.clamp(1, 3) as f32);
         }
@@ -143,7 +169,7 @@ impl TabBar {
 
     /// The pointer moved to `pos` in a window of size `window` (points): a press that travelled far enough becomes
     /// a drag, a drag follows. Returns whether a drag runs.
-    pub(crate) fn pointer_moved(&mut self, pos: Point<f32>, window: (f32, f32)) -> bool {
+    pub(crate) fn pointer_moved(&mut self, pos: Point<f32>, window: Size<f32>) -> bool {
         if let Some(pending) = &self.pending
             && (pos.x - pending.origin.x).hypot(pos.y - pending.origin.y) >= DRAG_THRESHOLD
             && let Some(pending) = self.pending.take()
@@ -188,15 +214,14 @@ impl TabBar {
         }))
     }
 
-    /// Tabs from another window hovering at window x `x` (`count` tabs; `None`: they left or landed). Returns
-    /// whether that changed.
-    pub(crate) fn set_incoming(&mut self, hover: Option<(f32, usize)>) -> bool {
+    /// Tabs from another window hovering over the bar (`None`: they left or landed). Returns whether that changed.
+    pub(crate) fn set_incoming(&mut self, hover: Option<Incoming>) -> bool {
         let changed = self.incoming != hover;
         self.incoming = hover;
         changed
     }
 
-    pub(crate) fn incoming(&self) -> Option<(f32, usize)> {
+    pub(crate) fn incoming(&self) -> Option<Incoming> {
         self.incoming
     }
 
@@ -209,11 +234,11 @@ impl TabBar {
         std::mem::take(&mut self.suppress_click)
     }
 
-    pub(crate) fn spring(&self) -> Option<(TabId, f64)> {
+    pub(crate) fn spring(&self) -> Option<Spring> {
         self.spring
     }
 
-    pub(crate) fn set_spring(&mut self, spring: Option<(TabId, f64)>) {
+    pub(crate) fn set_spring(&mut self, spring: Option<Spring>) {
         self.spring = spring;
     }
 
@@ -231,19 +256,18 @@ impl TabBar {
         Some(units.get(k).map_or(end, |u| u.x0))
     }
 
-    /// The group a single tab dragged in the bar would land in (its color is shown on the ghost before the drop):
-    /// `Some(None)` for no group or a new one (dropped onto a tab), `None` when no single tab is dragged in the bar.
-    pub(crate) fn ghost_target_group<'s>(&self, strip: &'s TabStrip) -> Option<Option<&'s Group>> {
+    /// Where a single tab dragged in the bar would land (its group's color is shown on the ghost before the drop);
+    /// `None` when no single tab is dragged in the bar.
+    pub(crate) fn landing<'s>(&self, strip: &'s TabStrip) -> Option<Landing<'s>> {
         let drag = self.drag.as_ref().filter(|d| d.group().is_none() && !d.detached())?;
-        // Onto a tab: a new group, which has no color yet.
         if self.frame.onto.is_some() {
-            return Some(None);
+            return Some(Landing::NewGroup);
         }
         let probe = drag.probe(self.frame.strip);
         let units = &self.frame.units;
         let k = drag::insertion(units, probe);
         let group = drag::target_group(strip, drag.ids()[0], drag.ids().len(), units, k, probe);
-        Some(group.and_then(|g| strip.groups().get(g)))
+        Some(group.and_then(|g| strip.groups().get(g)).map_or(Landing::Ungrouped, Landing::In))
     }
 
     /// The width of a group's tabs or a split view in the bar now (what a drag of them takes).

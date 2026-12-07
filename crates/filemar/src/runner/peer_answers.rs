@@ -4,6 +4,7 @@
 use super::peers::{PeerAnswer, PeerEvent, PeerRequest};
 use super::state::{self, Runner};
 use crate::tabs::TabId;
+use crate::tabs::bar::Incoming;
 use crate::window_list::PeerWindow;
 use crate::window_list::{TabBundle, Windows};
 use crate::window_ref::WindowRef;
@@ -119,7 +120,7 @@ fn set_hover(hover: Option<(gpui::WindowHandle<crate::app::Root>, f32, usize)>, 
         let _ = old.update(cx, |root, window, cx| root.tab_hover(None, window, cx));
     }
     if let Some((handle, x, count)) = hover {
-        let _ = handle.update(cx, |root, window, cx| root.tab_hover(Some((x, count)), window, cx));
+        let _ = handle.update(cx, |root, window, cx| root.tab_hover(Some(Incoming { x, count }), window, cx));
     }
 }
 

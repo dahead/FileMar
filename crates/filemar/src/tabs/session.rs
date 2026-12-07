@@ -14,10 +14,11 @@ pub(crate) fn tabs_from_bundle(bundle: TabBundle) -> Tabs {
     Tabs::new(restored.tabs, groups, restored.active, restored.splits)
 }
 
-/// All tabs as a bundle (session saving, a window merging into another one).
-pub(crate) fn bundle(tabs: &Tabs) -> TabBundle {
+/// All tabs as a bundle (session saving, a window merging into another one); their terminal panes from the live
+/// shells when `cx` is given, else as parked.
+pub(crate) fn bundle(tabs: &Tabs, cx: Option<&gpui::App>) -> TabBundle {
     let strip = tabs.strip();
-    let states = tab_states(strip.tabs(), tabs.splits());
+    let states = tab_states(strip.tabs(), tabs.splits(), cx);
     let groups = strip.groups().all().iter().map(TabGroup::from).collect();
     TabBundle {
         results: compare_results(&states),

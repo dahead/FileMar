@@ -185,7 +185,7 @@ Review item 6 is closed after D9e.
 | D14c **done** | the app's tasks, queue and jobs view | OP1, OP3, OP4, OP5, OP6, OP7, OP8, OP10, OP12, OP13, OP14, OP16, JB2, SV12 |
 | D14d **done** | undo wording, dialog answers, update phase | A28, A37, A68, A69, A72 |
 | D19a **done** | `TabStrip`, `TabState` parts, `SessionName` | C35, C36, C54 |
-| D19b | tabs carry their state; tab icon and highlight | A43, A47, A59, TB1, TB5, TB11, TB12, PF10 |
+| D19b **done** | tabs carry their state; tab icon and highlight | A43, A47, A59, TB1, TB5, TB11, TB12, PF10 |
 | D19c | terminal layout, peers, screen geometry | TM3, RN3 (rest), RN4, SV15, SV16 |
 | D21a | platform leftovers at the ports; K1 (tray tooltip), K4 (`Stream::finish`) | P5, P8, P15, P16, P19 |
 | D21b | the app's side of them | RN1, SV13, A62, SV14, UP2, DL3, PF11, A31, A50, A70 |

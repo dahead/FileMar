@@ -3,13 +3,14 @@
 //! become a split view with the dragged tab focused. Part of the tab moves, over the tabs and
 //! the splitter.
 
+use super::part::OwnTabs;
 use super::part::WinCx;
 use super::window_ops::TabMoves;
 use crate::tabs::Half;
 
 impl TabMoves<'_> {
     /// Follows a tab drag outside the bar: which edge of the list area it would pair on.
-    pub(super) fn edge_moved(&mut self, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn edge_moved(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let edge = self.edge_target();
         self.split.set_edge(edge, wcx.cx);
     }
@@ -25,7 +26,7 @@ impl TabMoves<'_> {
 
     /// Releases a tab drag over an edge of the list area: the dragged tab and the tab shown before become a split view,
     /// the dragged one in the half it was dropped on, focused. Returns whether it did.
-    pub(super) fn edge_release(&mut self, wcx: &mut WinCx<'_, '_>) -> bool {
+    pub(super) fn edge_release(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) -> bool {
         let Some(half) = self.split.take_edge() else { return false };
         let Some(drag) = self.tabs.bar_mut().take_drag() else { return false };
         let (Some(target), Some(&id)) = (drag.shown_before(), drag.ids().first()) else { return false };

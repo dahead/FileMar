@@ -2,12 +2,13 @@
 //! closing, moving and restarting shells, the arrangement, the area's context menus – and following the shells'
 //! exits. A part of the workspace, lent out by `Workspace::shells` over the tabs and their views.
 
-use super::part::{MenuRequest, WinCx, WindowRequest};
+use super::part::{MenuRequest, OwnTabs, WinCx, WindowRequest};
 use super::tab_views::TabViews;
 use super::workspace;
 use crate::app_state::discovery::Discovery;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
+use crate::tabs::OpenTab;
 use crate::tabs::Tabs;
 use crate::tabs::{TabId, TabScope};
 use crate::terminal::area::{AreaAction, MenuKind};
@@ -27,7 +28,7 @@ const COPY_KEY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::CTRL.plus(Mo
 const PASTE_KEY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::CTRL, Key::V);
 
 /// A shells operation a menu entry runs on shell `usize` of the active tab.
-type ShellOp = fn(&mut Shells<'_>, usize, &mut WinCx<'_, '_>);
+type ShellOp = fn(&mut Shells<'_>, usize, &mut WinCx<'_, '_, OwnTabs>);
 
 /// Where a new shell opens: in the active tab's terminals, or in a shell tab of its own.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -43,7 +44,7 @@ pub(super) struct Shells<'a> {
 }
 
 /// Gives `session` the keyboard.
-fn focus_session(session: Option<&Entity<TermSession>>, wcx: &mut WinCx<'_, '_>) {
+fn focus_session(session: Option<&Entity<TermSession>>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
     if let Some(s) = session {
         let focus = s.read(wcx.cx).focus_handle().clone();
         wcx.window.focus(&focus, wcx.cx);
@@ -51,7 +52,7 @@ fn focus_session(session: Option<&Entity<TermSession>>, wcx: &mut WinCx<'_, '_>)
 }
 
 /// Gives the active tab's shell the keyboard once the closing menu has handed it back to the list.
-fn refocus_terminal_later(wcx: &mut WinCx<'_, '_>) {
+fn refocus_terminal_later(wcx: &mut WinCx<'_, '_, OwnTabs>) {
     let root = wcx.cx.entity();
     wcx.window.defer(wcx.cx, move |window, cx| {
         root.update(cx, |root, cx| {
@@ -65,7 +66,7 @@ fn refocus_terminal_later(wcx: &mut WinCx<'_, '_>) {
 }
 
 /// Redraws the window when a shell's title changes or it exits; exited shells leave their tabs.
-fn watch_session(session: &Entity<TermSession>, wcx: &mut WinCx<'_, '_>) {
+fn watch_session(session: &Entity<TermSession>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
     // Detached: a shell moved to another window is watched there too; the handler is idempotent.
     wcx.cx
         .subscribe_in(session, wcx.window, |root, _, _: &TermEvent, window, cx| {
@@ -116,15 +117,15 @@ impl<'a> Shells<'a> {
     /// Terminals of the tabs in `scope`, from each tab's own saved state: restored from the session,
     /// or arrived from another window, which parked their running shells. Never by position: tabs that are not
     /// restored (compare views, empty paths) would shift the shells onto other tabs.
-    pub(super) fn restore_terminals(&mut self, scope: TabScope<'_>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn restore_terminals(&mut self, scope: TabScope<'_>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         for i in 0..self.tabs.strip().tabs().len() {
             let tab = &self.tabs.strip().tabs()[i];
-            if tab.saved().terminals.terminals.is_empty() || !scope.has(tab.id()) {
+            if tab.saved_pane().terminals.is_empty() || !scope.has(tab.id()) {
                 continue;
             }
             let tab = self.tabs.strip_mut().tab_mut(i);
             let parked = tab.take_parked();
-            let terms = TabTerminals::restore(tab.saved(), &parked, wcx.cx);
+            let terms = TabTerminals::restore(tab.saved_pane(), tab.saved_shells_only(), &parked, wcx.cx);
             for s in terms.sessions() {
                 watch_session(s, wcx);
             }
@@ -133,11 +134,11 @@ impl<'a> Shells<'a> {
     }
 
     /// Shows tab `index` (see [`TabViews::activate`]).
-    fn activate(&mut self, index: usize, wcx: &mut WinCx<'_, '_>) {
+    fn activate(&mut self, index: usize, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         self.views.activate(self.tabs, index, wcx);
     }
 
-    fn terminals_changed(&mut self, wcx: &mut WinCx<'_, '_>) {
+    fn terminals_changed(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let mut changed = false;
         for tab in self.tabs.strip_mut().tabs_mut() {
             changed |= tab.terms_mut().remove_exited(wcx.cx);
@@ -159,10 +160,10 @@ impl<'a> Shells<'a> {
 
     /// A new shell tab right of the active tab (in its group; behind its split view and the pinned tabs), showing
     /// `session`.
-    fn insert_shell_tab(&mut self, session: Entity<TermSession>, wcx: &mut WinCx<'_, '_>) {
+    fn insert_shell_tab(&mut self, session: Entity<TermSession>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let dir = session.read(wcx.cx).shell().folder().map_or(Place::ThisPc, Place::Folder);
         let group = self.tabs.strip().active_tab().group().cloned();
-        let at = self.tabs.open(dir, Some(self.tabs.strip().active() + 1), group, false);
+        let at = self.tabs.open(OpenTab::new(dir).at(self.tabs.strip().active() + 1).in_group(group).behind());
         let terms = self.tabs.strip_mut().tab_mut(at).terms_mut();
         terms.set_shell_tab(true);
         terms.add(session.clone());
@@ -171,7 +172,12 @@ impl<'a> Shells<'a> {
     }
 
     /// Opens a shell (`shell`: id, `None`: the default one) in the active tab's terminals, or in a new shell tab.
-    pub(super) fn open_shell(&mut self, shell: Option<&ShellId>, target: ShellTarget, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn open_shell(
+        &mut self,
+        shell: Option<&ShellId>,
+        target: ShellTarget,
+        wcx: &mut WinCx<'_, '_, OwnTabs>,
+    ) {
         let dir = self.shell_folder();
         let settings = SettingsStore::read(wcx.cx);
         let (default, placement) = (settings.terminal.default_shell.clone(), settings.terminal.placement);
@@ -192,7 +198,7 @@ impl<'a> Shells<'a> {
     }
 
     /// Ctrl+`: opens the default shell, shows hidden shells, focuses them, or hides them when they have the focus.
-    fn toggle_shell(&mut self, wcx: &mut WinCx<'_, '_>) {
+    fn toggle_shell(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let focused = Self::focused_terminal(self.tabs, wcx.window, wcx.cx).is_some();
         let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
         if terms.sessions().is_empty() {
@@ -211,7 +217,7 @@ impl<'a> Shells<'a> {
     }
 
     /// The command bar's shell button: hides visible shells of a folder tab, otherwise like Ctrl+`.
-    pub(super) fn shell_button(&mut self, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn shell_button(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
         if terms.visible() && !terms.shell_tab() {
             terms.set_hidden(true);
@@ -223,7 +229,7 @@ impl<'a> Shells<'a> {
         wcx.request(WindowRequest::Notify);
     }
 
-    pub(super) fn run_command(&mut self, cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn run_command(&mut self, cmd: Cmd, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let index = self.tabs.strip().active_tab().terms().active();
         match cmd {
             Cmd::ToggleShell => self.toggle_shell(wcx),
@@ -269,7 +275,7 @@ impl<'a> Shells<'a> {
         }
     }
 
-    pub(super) fn area_action(&mut self, action: AreaAction, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn area_action(&mut self, action: AreaAction, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
         match action {
             AreaAction::Activate(i) => {
@@ -324,16 +330,16 @@ impl<'a> Shells<'a> {
         }
     }
 
-    fn restart_shell(&mut self, index: usize, wcx: &mut WinCx<'_, '_>) {
+    fn restart_shell(&mut self, index: usize, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         self.with_session(index, wcx.cx, TermSession::restart);
     }
 
-    fn clear_scrollback(&mut self, index: usize, wcx: &mut WinCx<'_, '_>) {
+    fn clear_scrollback(&mut self, index: usize, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         self.with_session(index, wcx.cx, TermSession::clear_history);
     }
 
     /// Moves session `index` into a tab of its own.
-    fn shell_to_tab(&mut self, index: usize, wcx: &mut WinCx<'_, '_>) {
+    fn shell_to_tab(&mut self, index: usize, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let Some(session) = self.tabs.strip_mut().active_tab_mut().terms_mut().remove(index) else { return };
         self.insert_shell_tab(session, wcx);
         self.close_empty_shell_tabs();
@@ -341,7 +347,7 @@ impl<'a> Shells<'a> {
     }
 
     /// Moves session `index` of a shell tab back below the list of a folder tab.
-    fn shell_to_folder_tab(&mut self, index: usize, wcx: &mut WinCx<'_, '_>) {
+    fn shell_to_folder_tab(&mut self, index: usize, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let Some(session) = self.tabs.strip_mut().active_tab_mut().terms_mut().remove(index) else { return };
         let folder = session.read(wcx.cx).shell().folder();
         let target = self.folder_tab_for(folder.as_ref());
@@ -374,7 +380,8 @@ impl<'a> Shells<'a> {
         if let Some(i) = left.or_else(|| (active + 1..tabs.len()).find(|&i| is_folder_tab(i))) {
             return i;
         }
-        self.tabs.open(folder.cloned().map_or(Place::ThisPc, Place::Folder), Some(active + 1), None, false)
+        let place = folder.cloned().map_or(Place::ThisPc, Place::Folder);
+        self.tabs.open(OpenTab::new(place).at(active + 1).behind())
     }
 
     /// Shell tabs whose last shell is gone close (the window's last tab becomes a folder tab instead).
@@ -392,7 +399,7 @@ impl<'a> Shells<'a> {
     }
 
     /// The context menus of the terminal area.
-    fn area_menu(&mut self, kind: MenuKind, at: Point<Pixels>, wcx: &mut WinCx<'_, '_>) {
+    fn area_menu(&mut self, kind: MenuKind, at: Point<Pixels>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let entity = wcx.cx.entity();
         let run = move |f: ShellOp, index: usize| {
             let entity = entity.clone();

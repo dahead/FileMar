@@ -57,17 +57,7 @@ pub(crate) fn apply_local(window: &WindowId, cmd: GroupCmd, cx: &mut App) {
     // The settings run inside a window's update: the command runs right after it.
     cx.defer(move |cx| {
         let _ = handle.update(cx, |root: &mut Root, window, cx| {
-            let cmd = match cmd {
-                GroupCmd::Rename(g, name) => TabCmd::Rename(g, crate::tabs::GroupName::new(&name)),
-                GroupCmd::Recolor(g, color) => TabCmd::Recolor(g, color),
-                GroupCmd::Reorder(g, step) => TabCmd::ReorderGroup(g, step),
-                GroupCmd::MoveToNewWindow(g) => TabCmd::MoveGroupToNewWindow(g),
-                GroupCmd::MoveToWindow(g, target) => TabCmd::MoveGroupToWindow(g, target),
-                GroupCmd::Ungroup(g) => TabCmd::Ungroup(g),
-                GroupCmd::Close(g) => TabCmd::CloseGroup(g),
-                GroupCmd::NewGroup => TabCmd::NewGroup,
-            };
-            root.with_part(workspace::at, window, cx, |w, wcx| w.tab_cmd(cmd, wcx));
+            root.with_part(workspace::at, window, cx, |w, wcx| w.tab_cmd(TabCmd::Group(cmd), wcx));
             cx.notify();
         });
         cx.refresh_windows();

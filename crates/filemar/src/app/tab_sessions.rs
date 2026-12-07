@@ -3,7 +3,7 @@
 //! new window, added to this window's tabs, or replacing them.
 
 use super::dialog::{Ask, Kind};
-use super::part::{WinCx, WindowRequest};
+use super::part::{OwnTabs, WinCx, WindowRequest};
 use super::workspace;
 use super::workspace::Workspace;
 use crate::app_state::session_store::SessionStore;
@@ -17,20 +17,26 @@ use gpui::{AppContext as _, WeakEntity};
 
 impl Workspace {
     /// Tabs → Tab sessions.
-    pub(super) fn open_tab_sessions(&mut self, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn open_tab_sessions(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let tabs = self.tabs.strip().tabs().len();
         let window = &mut *wcx.window;
         let dialog = wcx.cx.new(|cx| TabSessions::new(tabs, window, cx));
         let weak = dialog.downgrade();
-        let answer =
-            move |w: &mut Workspace, e: &SessionAction, wcx: &mut WinCx<'_, '_>| w.session_answer(&weak, e, wcx);
+        let answer = move |w: &mut Workspace, e: &SessionAction, wcx: &mut WinCx<'_, '_, OwnTabs>| {
+            w.session_answer(&weak, e, wcx)
+        };
         let ask = Ask::new(dialog, Kind::Other, true, |_| Some(SessionAction::Close), workspace::at, answer);
         wcx.request(WindowRequest::Dialog(ask));
     }
 
     /// An answer of the tab sessions dialog `dialog`; a deleted session can be brought back from the dialog until it
     /// closes.
-    fn session_answer(&mut self, dialog: &WeakEntity<TabSessions>, action: &SessionAction, wcx: &mut WinCx<'_, '_>) {
+    fn session_answer(
+        &mut self,
+        dialog: &WeakEntity<TabSessions>,
+        action: &SessionAction,
+        wcx: &mut WinCx<'_, '_, OwnTabs>,
+    ) {
         if let SessionAction::Open(id, OpenMode::Replace) = action
             && let Some(question) = self.replace_question()
         {
@@ -56,7 +62,7 @@ impl Workspace {
     }
 
     /// Carries out `action`; returns true when the dialog should close.
-    fn session_action(&mut self, action: SessionAction, wcx: &mut WinCx<'_, '_>) -> bool {
+    fn session_action(&mut self, action: SessionAction, wcx: &mut WinCx<'_, '_, OwnTabs>) -> bool {
         let mut close = false;
         match action {
             SessionAction::Close => return true,

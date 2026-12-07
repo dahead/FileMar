@@ -4,13 +4,13 @@
 //! becomes a [`DropRequest`] that `Tabs` runs, and the tabs glide into their slots. Esc cancels. Coordinates are
 //! window points.
 
-use super::geometry::{Strip, Unit};
+use super::geometry::{Strip, Unit, UnitKind};
 use super::split::{Half, SplitViews};
 use super::strip::TabStrip;
 use super::tab::TabId;
 use filemar_core::session::GroupId;
 use filemar_ui_base::theme::metrics as m;
-use gpui::Point;
+use gpui::{Point, Size};
 
 /// Pointer travel (points) before a press on a tab becomes a drag.
 pub(crate) const DRAG_THRESHOLD: f32 = 5.0;
@@ -92,9 +92,9 @@ impl Drag {
     }
 
     /// Follows the pointer; `window` is the window's size (points). Detaches beyond the bar's reach.
-    pub(crate) fn moved(&mut self, pointer: Point<f32>, strip: Strip, window: (f32, f32)) {
+    pub(crate) fn moved(&mut self, pointer: Point<f32>, strip: Strip, window: Size<f32>) {
         self.pointer = pointer;
-        let inside = pointer.x >= 0.0 && pointer.y >= 0.0 && pointer.x < window.0 && pointer.y < window.1;
+        let inside = pointer.x >= 0.0 && pointer.y >= 0.0 && pointer.x < window.width && pointer.y < window.height;
         self.detached = pointer.y < strip.top - m::TAB_DETACH_DISTANCE
             || pointer.y > strip.bottom + m::TAB_DETACH_DISTANCE
             || !inside;
@@ -114,7 +114,7 @@ pub(crate) fn onto(units: &[Unit], probe: f32) -> Option<TabId> {
         let edge = (u.x1 - u.x0) / 4.0;
         probe >= u.x0 + edge && probe <= u.x1 - edge
     });
-    over.and_then(|u| u.tab)
+    over.and_then(|u| u.kind.takes_tabs())
 }
 
 /// How a released drag ends, for the window.
@@ -138,21 +138,25 @@ pub(crate) enum DragFinish {
     End(DragEnd),
 }
 
-/// Tabs dropped in the bar: what the strip and the split views do with them.
-pub(crate) struct DropRequest {
-    /// The dragged tabs still open, in order.
-    pub(crate) ids: Vec<TabId>,
-    /// Their slot among the tabs that were not dragged.
-    pub(crate) to: usize,
-    /// Dropped onto this tab: they form a new group with it (and `to` does not apply).
-    pub(crate) onto: Option<TabId>,
-    /// A group dragged by its chip: it keeps its members, and the shown tab stays.
-    pub(crate) whole_group: bool,
-    /// The group the first tab lands in ([`target_group`]; ignored for a whole group).
-    pub(crate) group: Option<GroupId>,
-    /// A half dragged alone: its other half and the half it was. It leaves its split view, unless it is dropped back
-    /// where it was.
-    pub(crate) half: Option<(TabId, Half)>,
+/// Tabs dropped in the bar: what the strip and the split views do with them. `ids` are the dragged tabs still open,
+/// in order (never empty).
+pub(crate) enum DropRequest {
+    /// A group dragged by its chip to slot `to` among the tabs that were not dragged: it keeps its members, and the
+    /// shown tab stays.
+    Group { ids: Vec<TabId>, to: usize },
+    /// Dropped onto tab `target`: they form a new group with it.
+    Onto { ids: Vec<TabId>, target: TabId, half: Option<DraggedHalf> },
+    /// Dropped into slot `to` among the tabs that were not dragged, the first tab in `group` ([`target_group`]).
+    Between { ids: Vec<TabId>, to: usize, group: Option<GroupId>, half: Option<DraggedHalf> },
+}
+
+/// A half of a split view dragged alone: it leaves its split view, unless it is dropped back where it was.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct DraggedHalf {
+    /// Its other half.
+    pub(crate) other: TabId,
+    /// The half it was.
+    pub(crate) was: Half,
 }
 
 /// The request for `drag` released in the bar laid out as `units` in `strip`; `None` when none of its tabs is still
@@ -166,21 +170,25 @@ pub(crate) fn drop_request(
 ) -> Option<DropRequest> {
     let ids: Vec<TabId> = drag.ids.iter().copied().filter(|&id| tabs.position_of(id).is_some()).collect();
     let &first = ids.first()?;
-    let whole_group = drag.group.is_some();
     let probe = drag.probe(strip);
-    let onto = if whole_group { None } else { onto(units, probe) };
     let k = insertion(units, probe);
     let remaining = tabs.tabs().len().saturating_sub(ids.len());
     let to = units.get(k).map_or(remaining, |u| u.first_tab);
-    let group = if whole_group { None } else { target_group(tabs, first, ids.len(), units, k, probe).cloned() };
+    if drag.group.is_some() {
+        return Some(DropRequest::Group { ids, to });
+    }
     let half = match ids.as_slice() {
-        [id] if !whole_group => tabs.position_of(*id).and_then(|i| {
+        [id] => tabs.position_of(*id).and_then(|i| {
             let other = pairs.partner(tabs.tabs(), i)?;
-            Some((tabs.tabs()[other].id(), pairs.half_of(tabs.tabs(), i)?))
+            Some(DraggedHalf { other: tabs.tabs()[other].id(), was: pairs.half_of(tabs.tabs(), i)? })
         }),
         _ => None,
     };
-    Some(DropRequest { ids, to, onto, whole_group, group, half })
+    if let Some(target) = onto(units, probe) {
+        return Some(DropRequest::Onto { ids, target, half });
+    }
+    let group = target_group(tabs, first, ids.len(), units, k, probe).cloned();
+    Some(DropRequest::Between { ids, to, group, half })
 }
 
 /// The group a single dragged tab `id` (or the split view it is the left half of: `count` 2) belongs to when dropped
@@ -201,14 +209,14 @@ pub(crate) fn target_group<'a>(
     let left = k.checked_sub(1).and_then(|i| units.get(i));
     let right = units.get(k);
     let groups = tabs.groups().all();
-    let id_of = |g: Option<usize>| g.and_then(|g| groups.get(g)).map(|g| &g.id);
-    let collapsed = |g: Option<usize>| g.and_then(|g| groups.get(g)).is_some_and(|g| g.collapsed);
-    if let Some(over) = units.iter().find(|u| !u.chip && u.group.is_some() && (u.x0..u.x1).contains(&probe)) {
-        return id_of(over.group);
+    let id_of = |g: usize| groups.get(g).map(|g| &g.id);
+    let open = |g: usize| groups.get(g).is_some_and(|g| !g.collapsed);
+    if let Some(g) = units.iter().find(|u| (u.x0..u.x1).contains(&probe)).and_then(|u| u.kind.member_of()) {
+        return id_of(g);
     }
-    match (left, right) {
-        (_, Some(r)) if !r.chip && r.group.is_some() => id_of(r.group),
-        (Some(l), _) if l.chip && l.group.is_some() && !collapsed(l.group) => id_of(l.group),
+    match (left.map(|u| u.kind), right.map(|u| u.kind)) {
+        (_, Some(UnitKind::Member(g))) => id_of(g),
+        (Some(UnitKind::Chip(g)), _) if open(g) => id_of(g),
         _ if alone => own,
         _ => None,
     }

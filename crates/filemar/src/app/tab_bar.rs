@@ -6,20 +6,21 @@
 //! `with_part(workspace::at, …)`; every listener goes back the same way.
 
 use super::Root;
-use super::part::{MenuRequest, WinCx, WindowRequest};
+use super::part::{MenuRequest, OwnTabs, WinCx, WindowRequest};
 use super::workspace;
 use super::workspace::Workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::glyphs::{self, Glyph};
 use crate::tabs::TabId;
+use crate::tabs::bar::Spring;
 use crate::tabs::drag::Pending;
 use crate::tabs::geometry::{BarItemKey, Item, Kind, Strip};
-use crate::tabs::menu::{OtherWindows, Send, TabCmd, group_label};
+use crate::tabs::menu::{Send, TabCmd};
 use crate::tabs::paint;
 use crate::tabs::{Half, Tabs};
 use crate::widgets::Tooltip;
 use crate::widgets::menu::MenuEntry;
-use crate::window_list::Windows;
+use crate::window_list::{GroupCmd, OtherWindow, Windows};
 use filemar_ui_base::anim;
 use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::place_label::PlaceLabel as _;
@@ -60,7 +61,7 @@ pub(super) fn render(
     area: Strip,
     font: Option<SharedString>,
     p: &'static Palette,
-    wcx: &mut WinCx<'_, '_>,
+    wcx: &mut WinCx<'_, '_, OwnTabs>,
 ) -> AnyElement {
     let popup_open = wcx.read.popup_open();
     let (window, cx) = (&mut *wcx.window, &mut *wcx.cx);
@@ -70,7 +71,7 @@ pub(super) fn render(
     let (bar, tabs, splits) = w.tabs.bar_with();
     bar.layout(tabs, splits, strip, anim::now(), dur, &mut |g, count| {
         let label = paint::chip_label(g, count);
-        paint::chip_width(label.is_empty(), text_width(window, font.as_ref(), &label, m::FONT_SMALL))
+        paint::chip_width(label.map(|label| text_width(window, font.as_ref(), &label, m::FONT_SMALL)))
     });
     // A drag moves with the pointer's events; only tabs sliding aside need frames of their own.
     if w.tabs.bar().animating() {
@@ -181,8 +182,8 @@ struct BarLook<'a> {
 fn open_menu(
     w: &Workspace,
     at: Point<Pixels>,
-    wcx: &mut WinCx<'_, '_>,
-    build: impl FnOnce(&Tabs, &OtherWindows, &Send, &App) -> Vec<MenuEntry>,
+    wcx: &mut WinCx<'_, '_, OwnTabs>,
+    build: impl FnOnce(&Tabs, &[OtherWindow], &Send, &App) -> Vec<MenuEntry>,
 ) {
     let others = Windows::others_with_peers(wcx.read.id(), wcx.cx);
     let send = super::workspace::tab_sender(wcx.cx);
@@ -273,13 +274,11 @@ fn tab_element(
     cx: &mut Context<Root>,
 ) -> AnyElement {
     let (height, p) = (look.height, look.p);
-    let folder = paint::folder_color(&tabs.strip().tabs()[i], SettingsStore::read(cx));
-    let place = tabs.strip().tabs()[i].place();
-    let icon = match tabs.strip().tabs()[i].glyph().is_some() {
-        true => None,
-        false => super::sidebar::cached_shown_icon(place, folder, m::ICON_SMALL, window, cx).1,
-    };
     let tab = &tabs.strip().tabs()[i];
+    let folder = paint::folder_color(tab, SettingsStore::read(cx));
+    let icon = paint::TabIcon::of(tab, tab.is_loading(cx), || {
+        super::sidebar::cached_shown_icon(tab.place(), folder, m::ICON_SMALL, window, cx).1
+    });
     let id = tab.id();
     let active = i == tabs.strip().active();
     let dragging = tabs.bar().drag().is_some();
@@ -297,14 +296,10 @@ fn tab_element(
     };
     let tab_look = paint::TabLook {
         active,
-        hovered,
-        drop_target: tabs.bar().frame().onto == Some(id),
+        highlight: paint::TabHighlight::of(tabs.bar().frame().onto == Some(id), active, hovered),
         group: tabs.strip().group_of(i).map(|g| g.color.to_rgba()),
         separator: !active && !hovered && next_plain,
-        loading: tab.is_loading(cx),
         icon,
-        shell: tab.terms().shell_tab(),
-        glyph: tab.glyph(),
         title: title.into_owned().into(),
     };
     let settings = SettingsStore::read(cx);
@@ -408,7 +403,7 @@ fn chip_element(
     let dragging = tabs.bar().drag().is_some();
     let key = item.key;
     let hovered = !dragging && tabs.bar().hovered() == Some(key);
-    let name = group_label(group.name.as_ref());
+    let name = group.label();
     let tip = filemar_i18n::tn!("tabs.group_tab_count", count, name, count);
     let width = item.w
         + if group.collapsed {
@@ -441,7 +436,7 @@ fn chip_element(
         .on_click(cx.listener(move |root, _, window, cx| {
             root.with_part(workspace::at, window, cx, |w, wcx| {
                 if !w.tabs.bar_mut().take_suppress_click() {
-                    w.tab_cmd(TabCmd::ToggleGroup(toggle_id), wcx);
+                    w.tab_cmd(TabCmd::Group(GroupCmd::Toggle(toggle_id)), wcx);
                 }
             });
         }))
@@ -460,9 +455,9 @@ fn chip_element(
 }
 
 /// A file drag moved; `inside`: over tab `id`. Hovering a tab [`SPRING_DELAY`] shows it ("spring-loaded").
-fn spring_over(w: &mut Workspace, id: TabId, inside: bool, wcx: &mut WinCx<'_, '_>) {
+fn spring_over(w: &mut Workspace, id: TabId, inside: bool, wcx: &mut WinCx<'_, '_, OwnTabs>) {
     let bar = w.tabs.bar_mut();
-    let over_it = bar.spring().is_some_and(|(t, _)| t == id);
+    let over_it = bar.spring().is_some_and(|s| s.tab == id);
     if !inside || over_it {
         if !inside && over_it {
             bar.set_spring(None);
@@ -470,14 +465,15 @@ fn spring_over(w: &mut Workspace, id: TabId, inside: bool, wcx: &mut WinCx<'_, '
         return;
     }
     let since = anim::now();
-    bar.set_spring(Some((id, since)));
+    let spring = Spring { tab: id, since };
+    bar.set_spring(Some(spring));
     wcx.cx
         .spawn_in(wcx.window, async move |root, cx| {
             cx.background_executor().timer(std::time::Duration::from_secs_f64(SPRING_DELAY)).await;
             let _ = root.update_in(cx, |root, window, cx| {
                 root.with_part(workspace::at, window, cx, |w, wcx| {
                     // Still over the same tab, and the drag still runs.
-                    if w.tabs.bar().spring() != Some((id, since)) || !wcx.cx.has_active_drag() {
+                    if w.tabs.bar().spring() != Some(spring) || !wcx.cx.has_active_drag() {
                         return;
                     }
                     w.tabs.bar_mut().set_spring(None);
@@ -492,7 +488,7 @@ fn spring_over(w: &mut Workspace, id: TabId, inside: bool, wcx: &mut WinCx<'_, '
 
 /// Closes tab `id` with the pointer (close button, middle click): the tabs keep their width while the pointer
 /// stays over the bar, so the next close button lands under it.
-fn close_by_pointer(w: &mut Workspace, id: TabId, wcx: &mut WinCx<'_, '_>) {
+fn close_by_pointer(w: &mut Workspace, id: TabId, wcx: &mut WinCx<'_, '_, OwnTabs>) {
     if w.tabs.strip().position_of(id).is_none() {
         return;
     }

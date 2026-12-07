@@ -3,7 +3,7 @@
 //! searches' renames that tabs not shown yet follow. A part of the workspace: it works on the tabs the workspace
 //! hands it.
 
-use super::part::{WinCx, WindowRequest};
+use super::part::{OwnTabs, WinCx, WindowRequest};
 use crate::list::{ListEvent, ListPane};
 use crate::tabs::TabId;
 use crate::tabs::Tabs;
@@ -20,7 +20,7 @@ pub(super) struct TabViews {
 
 impl TabViews {
     /// Shows tab `index`, creating its view on first show; it takes the keyboard.
-    pub(super) fn activate(&mut self, tabs: &mut Tabs, index: usize, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn activate(&mut self, tabs: &mut Tabs, index: usize, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         tabs.strip_mut().activate(index);
         self.ensure(tabs, wcx);
         wcx.request(WindowRequest::FocusList);
@@ -29,7 +29,7 @@ impl TabViews {
 
     /// Creates the views of the active tab and its other half when they are shown for the first time; the new one
     /// takes the keyboard when the active tab swapped its view.
-    pub(super) fn ensure(&mut self, tabs: &mut Tabs, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn ensure(&mut self, tabs: &mut Tabs, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         self.ensure_view(tabs, tabs.strip().active(), wcx);
         if let Some(other) = tabs.other_half() {
             self.ensure_view(tabs, other, wcx);
@@ -39,7 +39,7 @@ impl TabViews {
         }
     }
 
-    fn ensure_view(&mut self, tabs: &mut Tabs, index: usize, wcx: &mut WinCx<'_, '_>) {
+    fn ensure_view(&mut self, tabs: &mut Tabs, index: usize, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let tab = tabs.strip_mut().tab_mut(index);
         // Shell tabs have no file list; the jobs view has its own view.
         if tab.is_jobs() {
@@ -56,7 +56,7 @@ impl TabViews {
         // An item to select once the folder is read (a folder opened from outside with `/select,`).
         let select = tab.content_mut().take_pending_select();
         // The look the tab had (restored, duplicated); a new tab starts with the defaults.
-        let look = tab.saved().look.clone();
+        let look = tab.look().cloned();
         let pane = ListPane::make(&super::view_host::HOST, wcx.cx, |pane, cx| {
             if let Some(look) = look {
                 pane.set_tab_look(look, cx);
@@ -75,7 +75,7 @@ impl TabViews {
     }
 
     /// Before each frame: the shown tabs get their views, the subscriptions of closed tabs go.
-    pub(super) fn before_frame(&mut self, tabs: &mut Tabs, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn before_frame(&mut self, tabs: &mut Tabs, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         self.ensure(tabs, wcx);
         let open = tabs.strip().tabs();
         self.list_subs.retain(|(id, _)| open.iter().any(|t| t.id() == *id));

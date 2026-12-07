@@ -95,12 +95,14 @@ pub(crate) struct GroupInfo {
     pub(crate) tabs: usize,
 }
 
-/// A change of a group (also sent to another filemar process for one of its windows).
+/// A change of a tab group, from its chip's menu, the tab bar or the settings' tab groups page (those it sends to
+/// another filemar process for one of its windows, by variant name; the tab bar's own ones are never sent).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) enum GroupCmd {
-    Rename(GroupId, String),
+    /// Sent as the text, empty for no name.
+    Rename(GroupId, #[serde(with = "crate::tabs::group_name_text")] Option<crate::tabs::GroupName>),
     Recolor(GroupId, Rgb),
-    /// Move the group one place up (previous) or down (next) in its window; sent as the bool "up".
+    /// Move the group before the previous group or after the next one in its window; sent as the bool "up".
     Reorder(GroupId, #[serde(with = "up_flag")] Step),
     MoveToNewWindow(GroupId),
     /// Move the group to the window with this id.
@@ -109,8 +111,20 @@ pub(crate) enum GroupCmd {
     Ungroup(GroupId),
     /// Close the group with its tabs.
     Close(GroupId),
-    /// A new group without tabs, in the own window.
+    /// A new group without tabs at the end of the bar.
     NewGroup,
+    /// Collapse or expand the group.
+    #[serde(skip)]
+    Toggle(GroupId),
+    /// Ask for the group's new name.
+    #[serde(skip)]
+    StartRename(GroupId),
+    /// Move the group past its right (next) or left (previous) neighbor.
+    #[serde(skip)]
+    Move(GroupId, Step),
+    /// A new tab in the group, showing the active tab's folder.
+    #[serde(skip)]
+    NewTab(GroupId),
 }
 
 /// A window of another process.
@@ -137,8 +151,30 @@ impl PeerWindow {
     }
 }
 
-/// The other windows for "Move … to window" menus: label ("Window 2"), session id and title.
-pub(crate) type OtherWindows = Vec<(String, WindowRef, String)>;
+/// Another window in a "Move … to window" menu.
+#[derive(Clone, Debug)]
+pub(crate) struct OtherWindow {
+    /// "Window 2" ([`window_label`]).
+    pub(crate) label: String,
+    pub(crate) window: WindowRef,
+    pub(crate) title: String,
+}
+
+impl OtherWindow {
+    /// The windows of `all` (each with its title) other than `except`, labeled by their place in `all`: this
+    /// process' windows in the order they were opened, then the other processes' ones.
+    pub(crate) fn list(all: impl IntoIterator<Item = (WindowRef, String)>, except: &WindowRef) -> Vec<OtherWindow> {
+        (all.into_iter().enumerate())
+            .filter(|(_, (window, _))| window != except)
+            .map(|(n, (window, title))| OtherWindow { label: window_label(n), window, title })
+            .collect()
+    }
+}
+
+/// "Window n" for the window at place `n` (from 0) of all filemar windows.
+pub(crate) fn window_label(n: usize) -> String {
+    filemar_i18n::tf!("common.window", n + 1)
+}
 
 /// An open window as the other windows see it.
 #[derive(Clone, Debug)]
@@ -182,25 +218,12 @@ impl Windows {
         cx.global::<Windows>()
     }
 
-    /// The windows other than `own` for "Move … to window" menus: "Window n" with the active tab's title.
-    pub(crate) fn others(&self, own: &WindowId) -> OtherWindows {
-        let list = self.list.iter().enumerate().filter(|(_, w)| &w.id != own);
-        list.map(|(n, w)| (filemar_i18n::tf!("common.window", n + 1), WindowRef::own(w.id), w.title.clone())).collect()
-    }
-
-    /// [`Self::others`] followed by the windows of other filemar processes, numbered after this process' ones.
-    pub(crate) fn others_with_peers(own: &WindowId, cx: &App) -> OtherWindows {
-        let windows = Self::get(cx);
-        let mut others = windows.others(own);
-        let base = windows.list.len();
-        others.extend(
-            process(cx)
-                .peer_windows(cx)
-                .iter()
-                .enumerate()
-                .map(|(n, w)| (filemar_i18n::tf!("common.window", base + n + 1), w.id.clone(), w.title.clone())),
-        );
-        others
+    /// The windows other than `own` for "Move … to window" menus, this process' ones and then the windows of
+    /// other filemar processes.
+    pub(crate) fn others_with_peers(own: &WindowId, cx: &App) -> Vec<OtherWindow> {
+        let mine = Self::get(cx).list.iter().map(|w| (WindowRef::own(w.id), w.title.clone()));
+        let peers = process(cx).peer_windows(cx).into_iter().map(|w| (w.id, w.title));
+        OtherWindow::list(mine.chain(peers).collect::<Vec<_>>(), &WindowRef::own(*own))
     }
 
     /// The window focused last, or the one opened last.

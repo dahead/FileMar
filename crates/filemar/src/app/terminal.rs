@@ -2,7 +2,7 @@
 //! or a shell tab; the shells themselves are the workspace's.
 
 use super::Root;
-use super::part::{WinCx, WindowRequest};
+use super::part::{OwnTabs, WinCx, WindowRequest};
 use super::terminal_actions::Shells;
 use super::workspace;
 use crate::tabs::Tabs;
@@ -37,7 +37,7 @@ pub(super) fn tab_area(
     index: usize,
     list: AnyElement,
     p: &'static Palette,
-    wcx: &mut WinCx<'_, '_>,
+    wcx: &mut WinCx<'_, '_, OwnTabs>,
 ) -> AnyElement {
     let focused = index == tabs.strip().active() && Shells::focused_terminal(tabs, wcx.window, wcx.cx).is_some();
     let cx = &mut *wcx.cx;

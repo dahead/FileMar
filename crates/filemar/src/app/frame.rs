@@ -12,6 +12,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::glyphs::{self, Glyph};
 use crate::tabs::TabId;
+use crate::tabs::bar::Incoming;
 use crate::tabs::group_name::GroupNameDialog;
 use crate::widgets::Tooltip;
 use crate::window_list;
@@ -188,7 +189,8 @@ impl Frame {
         if let Some((handle, x, n)) = target {
             self.hover_target = Some(handle);
             cx.defer(move |cx| {
-                let _ = handle.update(cx, |root, window, cx| root.tab_hover(Some((x, n)), window, cx));
+                let _ =
+                    handle.update(cx, |root, window, cx| root.tab_hover(Some(Incoming { x, count: n }), window, cx));
             });
         }
     }

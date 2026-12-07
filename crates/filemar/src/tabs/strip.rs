@@ -5,6 +5,7 @@
 
 use super::group::Group;
 use super::groups::TabGroups;
+use super::open_tab::{Activation, OpenTab};
 use super::order;
 use super::places::GroupPlaces;
 use super::split::SplitViews;
@@ -114,16 +115,10 @@ impl TabStrip {
         self.new_tab_position = position;
     }
 
-    /// Opens a tab for `place` at `at` (default: where the new-tab position says), in `group`, and optionally shows
-    /// it; returns its index. At the left or right end the tab stays out of `group`: a group stays in one piece.
-    pub(crate) fn open(
-        &mut self,
-        place: Place,
-        at: Option<usize>,
-        mut group: Option<GroupId>,
-        activate: bool,
-        pairs: &SplitViews,
-    ) -> usize {
+    /// Opens the tab `open` asks for; returns its index. Opened at the left or right end by the new-tab position, the
+    /// tab stays out of its group: a group stays in one piece.
+    pub(crate) fn open(&mut self, open: OpenTab, pairs: &SplitViews) -> usize {
+        let OpenTab { place, at, mut group, activation, look } = open;
         let at = match (at, self.new_tab_position) {
             (Some(at), _) => at,
             (None, NewTabPosition::NextToCurrent) => self.active + 1,
@@ -139,13 +134,13 @@ impl TabStrip {
         .min(self.tabs.len());
         let mut tab = Tab::new(place);
         tab.set_group(group);
+        tab.set_look(look);
         let id = tab.id();
         self.tabs.insert(at, tab);
-        if at <= self.active && self.tabs.len() > 1 && !activate {
-            self.active += 1;
-        }
-        if activate {
-            self.activate(at);
+        match activation {
+            Activation::Front => self.activate(at),
+            Activation::Behind if at <= self.active && self.tabs.len() > 1 => self.active += 1,
+            Activation::Behind => {}
         }
         self.normalize(pairs);
         self.changed = true;

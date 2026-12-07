@@ -4,7 +4,7 @@
 //! that one first. F7 / F8 copy / move the selection to the other half's folder.
 
 use super::Root;
-use super::part::WinCx;
+use super::part::{OwnTabs, WinCx};
 use super::workspace;
 use crate::tabs::{Half, Tabs};
 use filemar_core::session::SplitRatio;
@@ -117,7 +117,7 @@ impl SplitUi {
     }
 
     /// The content of the list area: the active tab's list with its shells, or both halves of its split view.
-    pub(super) fn render(&self, tabs: &Tabs, p: &'static Palette, wcx: &mut WinCx<'_, '_>) -> AnyElement {
+    pub(super) fn render(&self, tabs: &Tabs, p: &'static Palette, wcx: &mut WinCx<'_, '_, OwnTabs>) -> AnyElement {
         let active = tabs.strip().active();
         // The focused half draws its selection in the accent color, the other half in gray.
         if let Some(list) = tabs.strip().active_tab().content().list() {
@@ -190,7 +190,7 @@ impl Root {
 
 /// Tab `index` as one half: in a split view its header line, then its list with its shells; a press in it focuses
 /// it, the focused half has the accent line at its top.
-fn half(tabs: &Tabs, index: usize, p: &'static Palette, wcx: &mut WinCx<'_, '_>) -> AnyElement {
+fn half(tabs: &Tabs, index: usize, p: &'static Palette, wcx: &mut WinCx<'_, '_, OwnTabs>) -> AnyElement {
     let tab = &tabs.strip().tabs()[index];
     let id = tab.id();
     let split = tabs.splits().partner(tabs.strip().tabs(), index).is_some();

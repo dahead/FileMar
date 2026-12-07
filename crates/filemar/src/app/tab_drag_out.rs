@@ -7,11 +7,12 @@
 //! windows. Elsewhere (Windows, X11) the window follows the drag itself and finds the target by its position.
 
 use super::Root;
-use super::part::{WinCx, WindowRequest};
+use super::part::{OwnTabs, WinCx, WindowRequest};
 use super::window_ops::TabMoves;
 use super::workspace;
 use crate::tabs::TabId;
 use crate::tabs::Tabs;
+use crate::tabs::bar::Incoming;
 use crate::tabs::drag::DragEnd;
 use crate::window_list::Windows;
 use crate::window_ref::WindowRef;
@@ -136,7 +137,7 @@ pub(super) fn carried_tracker(tabs: &Tabs, cx: &mut Context<Root>) -> Option<gpu
 
 impl TabMoves<'_> {
     /// Carried tabs were dropped on this window at x `x`: their window gives them here.
-    fn take_carried(&mut self, carried: Carried, x: f32, wcx: &mut WinCx<'_, '_>) {
+    fn take_carried(&mut self, carried: Carried, x: f32, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         self.tab_hover(None, wcx);
         let Carried { pid, window: from, ids } = carried;
         let to = *wcx.read.id();
@@ -156,15 +157,15 @@ impl TabMoves<'_> {
     }
 
     /// A drag from outside moved over this window: carried tabs show the gap where they would land.
-    pub(super) fn carried_moved(&mut self, e: &DragMoveEvent<ExternalPaths>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn carried_moved(&mut self, e: &DragMoveEvent<ExternalPaths>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         if let Some(carried) = Carried::from_paths(e.drag(wcx.cx)) {
-            self.tab_hover(Some((f32::from(e.event.position.x), carried.ids.len())), wcx);
+            self.tab_hover(Some(Incoming { x: f32::from(e.event.position.x), count: carried.ids.len() }), wcx);
         }
     }
 
     /// The system ended this window's tab drag outside it: a filemar window that took the tabs asked for them meanwhile
     /// (or does so shortly); the ones still here open in a new window.
-    pub(super) fn system_drag_ended(&mut self, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn system_drag_ended(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let Some(end) = self.tabs.release_drag() else { return };
         wcx.request(WindowRequest::ClearHoverTarget);
         wcx.cx.notify();

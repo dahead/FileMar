@@ -6,12 +6,14 @@
 //! through the `Root` entries at the end.
 
 use super::Root;
-use super::part::{WinCx, WindowRequest};
+use super::part::{OwnTabs, WinCx, WindowRequest};
 use super::split::SplitUi;
 use super::tab_views::TabViews;
 use super::terminal_actions::Shells;
 use super::workspace;
+use crate::tabs::OpenTab;
 use crate::tabs::Tabs;
+use crate::tabs::bar::Incoming;
 use crate::tabs::{TabId, TabScope};
 use crate::window_list::{self, TabBundle, Windows};
 use crate::window_ref::WindowRef;
@@ -33,18 +35,23 @@ impl<'a> TabMoves<'a> {
     }
 
     /// Shows tab `index` (see [`TabViews::activate`]).
-    pub(super) fn activate(&mut self, index: usize, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn activate(&mut self, index: usize, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         self.views.activate(self.tabs, index, wcx);
     }
 
     /// A folder opened from outside (command line, another instance): activates the tab showing it, or opens one
     /// at the end, and selects `select` once the folder is read (a filter in that tab is cleared, so it shows).
-    pub(super) fn show_from_outside(&mut self, folder: Place, select: Option<OsString>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn show_from_outside(
+        &mut self,
+        folder: Place,
+        select: Option<OsString>,
+        wcx: &mut WinCx<'_, '_, OwnTabs>,
+    ) {
         let case = filemar_platform::current().path_case();
         let showing = self.tabs.strip().tabs().iter().position(|t| t.shows_folder() && t.place().same(&folder, case));
         let Some(index) = showing else {
             let end = self.tabs.strip().tabs().len();
-            let index = self.tabs.open(folder, Some(end), None, true);
+            let index = self.tabs.open(OpenTab::new(folder).at(end));
             self.tabs.strip_mut().tab_mut(index).content_mut().set_pending_select(select);
             return self.activate(index, wcx);
         };
@@ -57,7 +64,7 @@ impl<'a> TabMoves<'a> {
     }
 
     /// Tabs dropped onto this window (from another window) at window x `x`, or added at the end.
-    pub(super) fn receive_tabs(&mut self, bundle: TabBundle, x: Option<f32>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn receive_tabs(&mut self, bundle: TabBundle, x: Option<f32>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         self.tabs.bar_mut().set_incoming(None);
         let len = self.tabs.strip().tabs().len();
         let at = x.map_or(len, |x| self.tabs.bar().tab_index_at(len, x));
@@ -67,8 +74,8 @@ impl<'a> TabMoves<'a> {
         self.activate(self.tabs.strip().active(), wcx);
     }
 
-    /// Tabs from another window hover over this window's bar at x `x` (`None`: they left or landed).
-    pub(super) fn tab_hover(&mut self, hover: Option<(f32, usize)>, wcx: &mut WinCx<'_, '_>) {
+    /// Tabs from another window hover over this window's bar (`None`: they left or landed).
+    pub(super) fn tab_hover(&mut self, hover: Option<Incoming>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         if self.tabs.bar_mut().set_incoming(hover) {
             wcx.request(WindowRequest::Notify);
         }
@@ -76,7 +83,7 @@ impl<'a> TabMoves<'a> {
 
     /// A tab drag outside the bar moved to `pointer`: the window under it shows where the tabs would land; outside
     /// this process' windows, the window of another filemar process under it does.
-    pub(super) fn detached_hover(&mut self, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn detached_hover(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let hover = self.tabs.bar().detached_drag();
         let target = hover.and_then(|(p, n)| {
             let (handle, x) = Windows::get(wcx.cx).window_at(to_screen(wcx.window, p), Some(wcx.read.id()))?;
@@ -90,7 +97,7 @@ impl<'a> TabMoves<'a> {
 
     /// Tabs `ids` were dragged out and released at `pointer`: they move to the window under the pointer, or to a
     /// new window there.
-    pub(super) fn detach_tabs(&mut self, ids: Vec<TabId>, pointer: Point<f32>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn detach_tabs(&mut self, ids: Vec<TabId>, pointer: Point<f32>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         wcx.request(WindowRequest::ForgetHoverTarget);
         let screen = to_screen(wcx.window, pointer);
         let known = positions_known(wcx.cx);
@@ -115,7 +122,7 @@ impl<'a> TabMoves<'a> {
 
     /// Every tab was dragged out and released at `pointer`: they join the window under the pointer and this window
     /// closes (nothing happens without a window there).
-    pub(super) fn merge_at(&mut self, pointer: Point<f32>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn merge_at(&mut self, pointer: Point<f32>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         wcx.request(WindowRequest::ForgetHoverTarget);
         let screen = to_screen(wcx.window, pointer);
         let target = Windows::get(wcx.cx).window_at(screen, Some(wcx.read.id()));
@@ -133,7 +140,7 @@ impl<'a> TabMoves<'a> {
     }
 
     /// Moves every tab to window `target` and closes this window (it does not go to the closed windows).
-    fn merge_into(&mut self, target: gpui::WindowHandle<Root>, x: Option<f32>, wcx: &mut WinCx<'_, '_>) {
+    fn merge_into(&mut self, target: gpui::WindowHandle<Root>, x: Option<f32>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let bundle = self.take_all_moving(wcx);
         window_list::process(wcx.cx).give_tabs(target.into(), bundle, x, wcx.cx);
         window_list::forget(wcx.read.id(), wcx.cx);
@@ -147,7 +154,7 @@ impl<'a> TabMoves<'a> {
         ids: Vec<TabId>,
         target: &WindowRef,
         x: Option<f32>,
-        wcx: &mut WinCx<'_, '_>,
+        wcx: &mut WinCx<'_, '_, OwnTabs>,
     ) {
         let ids: Vec<TabId> = ids.into_iter().filter(|&id| self.tabs.strip().position_of(id).is_some()).collect();
         if ids.is_empty() {
@@ -185,7 +192,7 @@ impl<'a> TabMoves<'a> {
     }
 
     /// Moves the tabs `ids` into a new window next to this one.
-    pub(super) fn move_to_new_window(&mut self, ids: Vec<TabId>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn move_to_new_window(&mut self, ids: Vec<TabId>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         if ids.len() >= self.tabs.strip().tabs().len() {
             return;
         }
@@ -196,29 +203,26 @@ impl<'a> TabMoves<'a> {
     }
 
     /// Parks the running shells of the tabs in `scope` with the tabs, so the bundle made of them carries the shells
-    /// to the window receiving it (a tab without shells gets its saved terminals cleared).
-    fn park_shells(&mut self, scope: TabScope<'_>, wcx: &mut WinCx<'_, '_>) {
+    /// to the window receiving it (a tab without shells gets its saved pane emptied).
+    fn park_shells(&mut self, scope: TabScope<'_>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         for tab in self.tabs.strip_mut().tabs_mut() {
             if !scope.has(tab.id()) {
                 continue;
             }
-            let mut saved = std::mem::take(tab.saved_mut());
-            let parked = tab.terms_mut().park(&mut saved, wcx.cx);
-            *tab.saved_mut() = saved;
-            tab.set_parked(parked);
+            tab.park_shells(wcx.cx);
         }
     }
 
     /// Removes the tabs `ids` as a bundle for another window, their shells parked.
-    fn take_moving(&mut self, ids: &[TabId], wcx: &mut WinCx<'_, '_>) -> TabBundle {
+    fn take_moving(&mut self, ids: &[TabId], wcx: &mut WinCx<'_, '_, OwnTabs>) -> TabBundle {
         self.park_shells(TabScope::Only(ids), wcx);
         self.tabs.take_bundle(ids)
     }
 
     /// Every tab as a bundle for another window (this window closes), their shells parked.
-    pub(super) fn take_all_moving(&mut self, wcx: &mut WinCx<'_, '_>) -> TabBundle {
+    pub(super) fn take_all_moving(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) -> TabBundle {
         self.park_shells(TabScope::All, wcx);
-        crate::tabs::session::bundle(self.tabs)
+        crate::tabs::session::bundle(self.tabs, None)
     }
 }
 
@@ -247,7 +251,7 @@ impl Root {
     }
 
     /// Tabs of another window hover over this window's bar (see [`TabMoves::tab_hover`]).
-    pub(crate) fn tab_hover(&mut self, hover: Option<(f32, usize)>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn tab_hover(&mut self, hover: Option<Incoming>, window: &mut Window, cx: &mut Context<Self>) {
         self.with_part(workspace::at, window, cx, |w, wcx| w.moves().tab_hover(hover, wcx));
     }
 

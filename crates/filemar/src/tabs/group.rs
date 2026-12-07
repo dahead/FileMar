@@ -24,6 +24,11 @@ impl Group {
     pub(crate) fn new(id: GroupId, name: Option<GroupName>, color: Rgb) -> Self {
         Self { id, name, color, collapsed: false, slot: None }
     }
+
+    /// How menus and tooltips name the group: "Work", or "Unnamed group" for a group without a name.
+    pub(crate) fn label(&self) -> std::borrow::Cow<'_, str> {
+        self.name.as_ref().map_or(filemar_i18n::t("tabs.unnamed_group").into(), |n| n.as_str().into())
+    }
 }
 
 /// Where a group's chip stands: before the tab at index `at`, behind the tab `after` (`None`: first after the pinned

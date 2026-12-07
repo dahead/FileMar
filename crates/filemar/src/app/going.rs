@@ -2,9 +2,10 @@
 //! folder in a new tab. The workspace owns it, since going changes the tabs; the other parts call it through
 //! `WinCx::later`; a removed volume's tabs go to This PC (`leave_volume`).
 
-use super::part::{WinCx, WindowRequest};
+use super::part::{OwnTabs, WinCx, WindowRequest};
 use super::workspace::Workspace;
 use crate::list::Scope;
+use crate::tabs::OpenTab;
 use filemar_core::folder_view::Look;
 use filemar_core::navigation::HistoryDirection;
 use filemar_fs::path::ItemLocation;
@@ -14,13 +15,13 @@ use std::path::Path;
 
 impl Workspace {
     /// Shows `place` in the active tab (recorded in its history).
-    pub(super) fn go(&mut self, place: Place, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn go(&mut self, place: Place, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         // A shell changes only into a folder on this computer: a virtual folder, a server's folder or one inside an
         // archive opens in a new tab, the shell stays as it is.
         let local = place.local_folder().cloned();
         if local.is_none() && self.tabs.strip().active_tab().terms().shell_tab() {
             let group = self.tabs.strip().active_tab().group().cloned();
-            self.tabs.open(place, None, group, true);
+            self.tabs.open(OpenTab::new(place).in_group(group));
             wcx.request(WindowRequest::Notify);
             return;
         }
@@ -47,14 +48,14 @@ impl Workspace {
     }
 
     /// Selects the items named `names` in the active list (once it shows them).
-    pub(super) fn select_names(&mut self, names: Vec<OsString>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn select_names(&mut self, names: Vec<OsString>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         if let Some(list) = self.active_list() {
             list.update(wcx.cx, |l, _| l.reselect_names(names));
         }
     }
 
     /// Opens `paths` in the active list as a double click would.
-    pub(super) fn open_files(&mut self, paths: Vec<ItemLocation>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn open_files(&mut self, paths: Vec<ItemLocation>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         if let Some(list) = self.active_list() {
             list.update(wcx.cx, |l, cx| {
                 if l.place_is(Place::takes_items) {
@@ -66,7 +67,7 @@ impl Workspace {
     }
 
     /// `steps` steps back or forward in the active tab's history.
-    pub(super) fn history_jump(&mut self, direction: HistoryDirection, steps: usize, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn history_jump(&mut self, direction: HistoryDirection, steps: usize, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let tab = self.tabs.strip_mut().active_tab_mut();
         let mut current = tab.place().clone();
         let mut target = None;
@@ -93,25 +94,25 @@ impl Workspace {
     }
 
     /// Shows the jobs view: the window's tab that shows it, else a new tab.
-    pub(super) fn show_jobs(&mut self, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn show_jobs(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let index = match self.tabs.strip().tabs().iter().position(|t| t.is_jobs()) {
             Some(index) => index,
-            None => self.tabs.open(Place::Jobs, None, None, true),
+            None => self.tabs.open(OpenTab::new(Place::Jobs)),
         };
         self.activate(index, wcx);
     }
 
     /// Opens `place` in a new tab where the setting `new_tab_position` says (right of the active one: in its group),
     /// in the background.
-    pub(super) fn open_in_new_tab(&mut self, place: Place, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn open_in_new_tab(&mut self, place: Place, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let group = self.tabs.strip().active_tab().group().cloned();
-        self.tabs.open(place, None, group, false);
+        self.tabs.open(OpenTab::new(place).in_group(group).behind());
         wcx.request(WindowRequest::Notify);
     }
 
     /// Every list of this window that showed the removed `volume` goes to This PC: the active tab, the tabs in the
     /// background and the other halves of split views.
-    pub(super) fn leave_volume(&mut self, volume: &Path, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn leave_volume(&mut self, volume: &Path, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let case = filemar_platform::current().path_case();
         let active = self.tabs.strip().active();
         let mut changed = false;
@@ -139,9 +140,15 @@ impl Workspace {
     }
 
     /// A search typed in a list goes on in a new tab next to the active one (in its group), on the same folder.
-    pub(super) fn search_in_new_tab(&mut self, folder: Place, scope: Scope, query: &str, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn search_in_new_tab(
+        &mut self,
+        folder: Place,
+        scope: Scope,
+        query: &str,
+        wcx: &mut WinCx<'_, '_, OwnTabs>,
+    ) {
         let group = self.tabs.strip().active_tab().group().cloned();
-        let index = self.tabs.open(folder, None, group, true);
+        let index = self.tabs.open(OpenTab::new(folder).in_group(group));
         self.activate(index, wcx);
         if let Some(pane) = self.active_pane() {
             pane.update(wcx.cx, |p, cx| p.search_here(scope, query, cx));
@@ -151,7 +158,6 @@ impl Workspace {
     /// Like a browser's middle click: `place` opens in a new tab behind the current one, browsing on in the look
     /// `look` of the list it came from.
     pub(super) fn open_behind(&mut self, place: Place, look: Look) {
-        let index = self.tabs.open(place, None, None, false);
-        self.tabs.strip_mut().tab_mut(index).saved_mut().look = Some(look);
+        self.tabs.open(OpenTab::new(place).behind().with_look(Some(look)));
     }
 }

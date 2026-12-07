@@ -21,6 +21,7 @@ mod groups;
 pub(crate) mod list_menu;
 pub(crate) mod menu;
 mod motion;
+mod open_tab;
 mod order;
 pub(crate) mod paint;
 mod places;
@@ -34,6 +35,7 @@ mod window_tabs;
 
 pub(crate) use group::{GroupName, name_text as group_name_text};
 pub(crate) use grouping::GroupTarget;
+pub(crate) use open_tab::OpenTab;
 pub(crate) use split::{Half, SplitPair};
 pub(crate) use tab::{Tab, TabId, TabScope};
 pub(crate) use window_tabs::Tabs;

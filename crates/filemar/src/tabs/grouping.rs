@@ -4,6 +4,7 @@
 //! view joins and leaves as a whole. A group outlives its tabs; only "Ungroup" (for a group without tabs: "Delete
 //! group") and "Close group" end it. Renaming and recoloring are `TabGroups`' own.
 
+use super::OpenTab;
 use super::places::GroupPlaces;
 use super::split::SplitViews;
 use super::strip::TabStrip;
@@ -146,7 +147,7 @@ impl<'a> Grouping<'a> {
         };
         for place in places {
             let at = self.group_end(&id);
-            self.strip.open(place.clone(), Some(at), Some(id), false, self.pairs);
+            self.strip.open(OpenTab::new(place.clone()).at(at).in_group(Some(id)).behind(), self.pairs);
         }
         Some(id)
     }
@@ -154,7 +155,7 @@ impl<'a> Grouping<'a> {
     /// Opens a new tab for `place` at the end of group `id` and shows it; returns its index.
     pub(crate) fn new_tab_in_group(&mut self, id: &GroupId, place: Place) -> usize {
         let at = self.group_end(id);
-        self.strip.open(place, Some(at), Some(*id), true, self.pairs)
+        self.strip.open(OpenTab::new(place).at(at).in_group(Some(*id)), self.pairs)
     }
 
     /// Where a new tab of group `id` opens: behind its last tab, or where a group without tabs stands.

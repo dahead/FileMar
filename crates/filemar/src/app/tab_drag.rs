@@ -4,10 +4,11 @@
 //! dragged through the same listeners.
 
 use super::Root;
-use super::part::{WinCx, WindowRequest};
+use super::part::{OwnTabs, WinCx, WindowRequest};
 use super::window_ops::TabMoves;
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
+use crate::tabs::bar::Landing;
 use crate::tabs::drag::DragEnd;
 use crate::tabs::geometry::Kind;
 use crate::tabs::menu::BarAction;
@@ -59,9 +60,9 @@ pub(super) fn pointer_tracker(follows: bool, cx: &mut Context<Root>) -> Option<A
 impl TabMoves<'_> {
     /// The pointer moved with the left button held at `pos` (window points): a pressed tab starts its drag, a dragged tab
     /// follows it.
-    pub(super) fn drag_moved(&mut self, pos: Point<f32>, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn drag_moved(&mut self, pos: Point<f32>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let size = wcx.window.viewport_size();
-        if self.tabs.bar_mut().pointer_moved(pos, (f32::from(size.width), f32::from(size.height))) {
+        if self.tabs.bar_mut().pointer_moved(pos, size.map(f32::from)) {
             self.detached_hover(wcx);
             self.edge_moved(wcx);
             wcx.cx.notify();
@@ -70,7 +71,7 @@ impl TabMoves<'_> {
 
     /// The left button was released: a pressed tab stays a click, a drag ends (in the bar, on an edge of the list area,
     /// onto another window, out into a new window, every tab merging into another window).
-    pub(super) fn drag_released(&mut self, wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn drag_released(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         self.tabs.bar_mut().clear_pending();
         if self.edge_release(wcx) {
             self.tabs.bar_mut().set_suppress_click(true);
@@ -101,7 +102,7 @@ impl TabMoves<'_> {
     }
 
     /// Esc during a drag: the tabs stay where they were. Returns whether a drag was cancelled.
-    pub(super) fn cancel_drag(&mut self, wcx: &mut WinCx<'_, '_>) -> bool {
+    pub(super) fn cancel_drag(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) -> bool {
         self.tabs.bar_mut().clear_pending();
         self.split.take_edge();
         if self.tabs.bar_mut().take_drag().is_none() {
@@ -129,7 +130,10 @@ pub(super) fn ghost(tabs: &Tabs, p: &'static Palette, window: &Window, cx: &App)
     let settings = SettingsStore::read(cx);
     // A single tab in the bar shows the group it would land in, so joining or leaving a group is visible before
     // the drop; group members and detached tabs keep their own group.
-    let target = bar.ghost_target_group(tabs.strip()).map(|g| g.map(|g| g.color.to_rgba()));
+    let target = bar.landing(tabs.strip()).map(|landing| match landing {
+        Landing::In(group) => Some(group.color.to_rgba()),
+        Landing::Ungrouped | Landing::NewGroup => None,
+    });
     let mut layer =
         div().absolute().inset_0().opacity(if drag.detached() || frame.onto.is_some() { 0.75 } else { 1.0 });
     let left = frame.ghost.first().map_or(0.0, |g| g.x);
@@ -161,19 +165,17 @@ pub(super) fn ghost(tabs: &Tabs, p: &'static Palette, window: &Window, cx: &App)
                 let color = paint::folder_color(tab, settings);
                 let place = super::sidebar::place_icon(tab.place(), color, cx);
                 let path = tab.place().to_path();
-                let icon = cx
-                    .try_global::<crate::icons::Icons>()
-                    .and_then(|icons| icons.ready_path_icon(place, &path, color, px));
+                let icon = paint::TabIcon::of(tab, false, || {
+                    cx.try_global::<crate::icons::Icons>()
+                        .and_then(|icons| icons.ready_path_icon(place, &path, color, px))
+                });
+                let active = i == tabs.strip().active();
                 let look = paint::TabLook {
-                    active: i == tabs.strip().active(),
-                    hovered: false,
-                    drop_target: false,
+                    active,
+                    highlight: paint::TabHighlight::of(false, active, false),
                     group,
                     separator: false,
-                    loading: false,
                     icon,
-                    shell: tab.terms().shell_tab(),
-                    glyph: tab.glyph(),
                     title: tab.title(cx).into_owned().into(),
                 };
                 paint::tab(&tabs.strip().tabs()[i], &look, g.w, height, p, settings)
