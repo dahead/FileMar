@@ -6,7 +6,7 @@ use super::dialog::Ask;
 use super::file_ops;
 use super::file_ops::Transfers;
 use super::part::{WinCx, WindowRequest};
-use crate::dialogs::confirm::Confirm;
+use crate::dialogs::confirm::{Confirm, Proceed};
 use crate::ops;
 use crate::remote_files::RemoteCopy;
 use filemar_fs::path::ItemPath;
@@ -26,10 +26,9 @@ pub(super) fn ask(copy: RemoteCopy, wcx: &mut WinCx<'_, '_>) {
     let title = filemar_i18n::tf!("remote.upload_changed", copy.remote.name());
     let text = filemar_i18n::tf!("remote.upload_changed_text", folder);
     let (local, folder) = (ItemPath::Local(copy.local), ItemPath::Remote(folder));
-    let buttons = vec![t("remote.upload").into(), t("remote.not_now").into()];
-    let confirm = wcx.cx.new(|cx| Confirm::new(title, text, buttons, cx));
+    let confirm = wcx.cx.new(|cx| Confirm::with_cancel(title, text, t("remote.upload"), t("remote.not_now"), cx));
     let answer = move |_: &mut Transfers, chosen, wcx: &mut WinCx<'_, '_>| {
-        if chosen == 0 {
+        if chosen == Proceed::Go {
             let (sources, target, replace) = (vec![local.clone()], folder.clone(), Resolution::Replace);
             let policy = ConflictPolicy::Fixed(replace);
             ops::transfer_with(TransferMode::Copy, sources, target, policy, wcx.read.id(), wcx.cx);

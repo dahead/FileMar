@@ -1,8 +1,7 @@
 //! The real [`UpdateHost`] of the settings' updates page: the process-wide self-update ([`Updater`]).
 
 use crate::app_state::settings_store::SettingsStore;
-use crate::prefs::{UpdateHost, UpdatePhase, UpdateState};
-use crate::update::Phase;
+use crate::prefs::{UpdateHost, UpdateState};
 use crate::update::Updater;
 use gpui::App;
 use std::rc::Rc;
@@ -18,20 +17,7 @@ impl SharedUpdates {
 impl UpdateHost for SharedUpdates {
     fn state(&self, cx: &App) -> UpdateState {
         let state = Updater::get(cx).state();
-        let phase = match state.phase() {
-            Phase::Idle => UpdatePhase::Idle,
-            Phase::Checking => UpdatePhase::Checking,
-            Phase::UpToDate => UpdatePhase::UpToDate,
-            Phase::Available(r) => UpdatePhase::Available(r.clone()),
-            Phase::Downloading { release, done, total } => {
-                UpdatePhase::Downloading { release: release.clone(), done: *done, total: *total }
-            }
-            Phase::Ready { release, .. } => UpdatePhase::Ready { release: release.clone() },
-            Phase::Failed { failure, release } => {
-                UpdatePhase::Failed { failure: failure.clone(), release: release.clone() }
-            }
-        };
-        UpdateState { phase, checked_at: state.checked_at() }
+        UpdateState { phase: state.phase().clone(), checked_at: state.checked_at() }
     }
 
     fn managed(&self, cx: &App) -> bool {

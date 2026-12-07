@@ -10,6 +10,7 @@ use super::window_link;
 use super::workspace;
 use crate::app_state::session_store::SessionStore;
 use crate::commands::Cmd;
+use crate::dialogs::confirm::{BusyExit, Confirm};
 use crate::window_list::{self, TabBundle, WindowInfo, Windows};
 use filemar_core::session::{WindowId, WindowSession};
 use filemar_fs::path::Place;
@@ -114,11 +115,11 @@ impl WindowLink {
             process.quit(wcx.cx);
             return;
         }
-        let confirm = wcx.cx.new(|cx| crate::dialogs::confirm::Confirm::exit_while_busy(running, cx));
+        let confirm = wcx.cx.new(|cx| Confirm::exit_while_busy(running, cx));
         let ask = Ask::confirm(confirm, window_link::at, move |_, answer, wcx| match answer {
-            0 => process.exit_when_done(wcx.cx),
-            1 => process.cancel_and_quit(wcx.cx),
-            _ => {}
+            BusyExit::WhenDone => process.exit_when_done(wcx.cx),
+            BusyExit::CancelAndQuit => process.cancel_and_quit(wcx.cx),
+            BusyExit::Stay => {}
         });
         wcx.request(WindowRequest::Dialog(ask));
     }

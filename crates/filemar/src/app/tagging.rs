@@ -12,6 +12,7 @@ use super::item_actions::ItemActions;
 use super::part::{WinCx, WinRead, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command, TagSlot};
+use crate::dialogs::confirm::{Confirm, Proceed};
 use crate::list::TagCheck;
 use crate::prefs::TagHost;
 use crate::tag_index::TagIndexService;
@@ -163,12 +164,11 @@ fn follow_tags(paths: &[PathBuf], wcx: &mut WinCx<'_, '_>) {
 /// "Delete tag…": asks first (the files lose the tag; that cannot be undone), then removes it everywhere.
 pub(super) fn ask_delete_tag(tag: &TagId, wcx: &mut WinCx<'_, '_>) {
     let title = filemar_i18n::tf!("tags.delete_tag_question", tag);
-    let buttons = vec![t("tags.delete_tag").into(), t("common.cancel").into()];
     let text = t("tags.delete_tag_explained");
-    let confirm = wcx.cx.new(|cx| crate::dialogs::confirm::Confirm::new(title, text, buttons, cx).dangerous());
+    let confirm = wcx.cx.new(|cx| Confirm::proceed(title, text, t("tags.delete_tag"), cx).dangerous());
     let tag = tag.clone();
     let answer = move |_: &mut ItemActions, answer, wcx: &mut WinCx<'_, '_>| {
-        if answer == 0 {
+        if answer == Proceed::Go {
             delete_tag(&tag, wcx);
         }
     };

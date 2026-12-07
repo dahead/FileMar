@@ -5,8 +5,7 @@ use super::FileList;
 use super::annotations::SourceItem;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
-use filemar_platform::TrashEntry;
-use std::ffi::OsString;
+use filemar_platform::{TrashEntry, TrashId};
 use std::path::PathBuf;
 
 impl FileList {
@@ -24,7 +23,7 @@ impl FileList {
     }
 
     /// The ids of the selected trash items.
-    pub(crate) fn selected_trash_ids(&self) -> Vec<OsString> {
+    pub(crate) fn selected_trash_ids(&self) -> Vec<TrashId> {
         self.core
             .sel()
             .in_order(self.core.shown().view())

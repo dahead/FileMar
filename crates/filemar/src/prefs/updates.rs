@@ -3,10 +3,11 @@
 //! [`UpdateHost`] and starts the next step.
 
 use super::dialog::{SettingsDialog, SettingsEvent};
-use super::hosts::{UpdateHost, UpdatePhase, UpdateState};
+use super::hosts::{UpdateHost, UpdateState};
 use super::rows::Rows;
 use super::setting_id::AppSetting;
 use crate::action_error::Action;
+use crate::update::Phase;
 use crate::widgets::controls::{busy_indicator, help_text, progress_bar};
 use crate::widgets::{InputEvent, TextInput, button, primary_button, text_field};
 use filemar_core::settings::Settings;
@@ -90,8 +91,8 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
     let mut out = div().flex().flex_col().gap(px(m::SETTINGS_SPACE_M));
     let mut can_check = true;
     let line: AnyElement = match &phase {
-        UpdatePhase::Idle => div().child(tf!("prefs.filemar_not_checked_updates", current)).into_any_element(),
-        UpdatePhase::Checking => {
+        Phase::Idle => div().child(tf!("prefs.filemar_not_checked_updates", current)).into_any_element(),
+        Phase::Checking => {
             can_check = false;
             div()
                 .flex()
@@ -101,8 +102,8 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
                 .child(t("prefs.looking_updates"))
                 .into_any_element()
         }
-        UpdatePhase::UpToDate => div().child(tf!("prefs.filemar_up_date", current)).into_any_element(),
-        UpdatePhase::Available(release) => {
+        Phase::UpToDate => div().child(tf!("prefs.filemar_up_date", current)).into_any_element(),
+        Phase::Available(release) => {
             let mut block = release_view(release, p);
             if managed {
                 let platform = filemar_platform::current();
@@ -130,7 +131,7 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
             }
             block.into_any_element()
         }
-        UpdatePhase::Downloading { release, done, total } => {
+        Phase::Downloading { release, done, total } => {
             can_check = false;
             let fraction = total.map_or(0.0, |total| (*done as f32 / total as f32).min(1.0));
             let progress = match total {
@@ -153,7 +154,7 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
                 )
                 .into_any_element()
         }
-        UpdatePhase::Ready { release } => {
+        Phase::Ready { release, .. } => {
             can_check = false;
             let busy = host.busy(cx);
             let restart = primary_button("restart", t("prefs.restart_filemar_now"), p);
@@ -178,7 +179,7 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
                 )
                 .into_any_element()
         }
-        UpdatePhase::Failed { failure, release } => {
+        Phase::Failed { failure, release } => {
             let mut block = div()
                 .flex()
                 .flex_col()

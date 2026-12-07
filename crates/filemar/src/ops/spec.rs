@@ -13,7 +13,7 @@ use filemar_fs::transfer::Progress;
 use filemar_fs::transfer::{self, NewLink, OpContext, OpKind, OpRequest, Removal, TransferMode, links_job};
 use filemar_i18n::t;
 use filemar_i18n::tf;
-use filemar_platform::TrashName;
+use filemar_platform::{PurgeScope, TrashId, TrashName};
 use std::path::{Path, PathBuf};
 
 /// One file operation.
@@ -28,10 +28,9 @@ pub(crate) enum JobSpec {
     /// Symbolic links in `target`.
     Links { links: Vec<NewLink>, target: LocalPath },
     /// Restores the trash items with these ids.
-    Restore { ids: Vec<std::ffi::OsString> },
-    /// Deletes the trash items with `ids` for good (`names`: their original paths, for the card), or (`ids` `None`)
-    /// everything in the trash.
-    Purge { ids: Option<Vec<std::ffi::OsString>>, names: Vec<PathBuf> },
+    Restore { ids: Vec<TrashId> },
+    /// Deletes the trash items `scope` names for good (`names`: their original paths, for the card).
+    Purge { scope: PurgeScope, names: Vec<PathBuf> },
     /// Runs the rsync sync pair `pair`: `run` is the run itself (the sync module's).
     Rsync { pair: filemar_core::cloud::SyncPair, run: JobBody },
     /// Compares `files` and the files below `folders` (fs's `compare`; hidden ones below the folders as `hidden`
@@ -91,9 +90,9 @@ impl JobSpec {
             JobSpec::Links { links, .. } => links.is_empty(),
             JobSpec::Extract { archives, .. } => archives.is_empty(),
             JobSpec::Compare { files, folders, .. } => files.is_empty() && folders.is_empty(),
-            JobSpec::Restore { ids } | JobSpec::Purge { ids: Some(ids), .. } => ids.is_empty(),
+            JobSpec::Restore { ids } | JobSpec::Purge { scope: PurgeScope::Items(ids), .. } => ids.is_empty(),
             JobSpec::HardLinks { pairs } => pairs.is_empty(),
-            JobSpec::Purge { ids: None, .. } | JobSpec::Rsync { .. } => false,
+            JobSpec::Purge { scope: PurgeScope::All, .. } | JobSpec::Rsync { .. } => false,
         }
     }
 
@@ -189,7 +188,7 @@ impl JobSpec {
                 JobResult::created(links_job(&links, &target, &symlink, p))
             }),
             JobSpec::Restore { ids } => Job::spawn(kind, move |c, p| super::trash_jobs::restore(&ids, c, p)),
-            JobSpec::Purge { ids, .. } => Job::spawn(kind, move |c, p| super::trash_jobs::purge(ids.as_deref(), c, p)),
+            JobSpec::Purge { scope, .. } => Job::spawn(kind, move |c, p| super::trash_jobs::purge(&scope, c, p)),
             JobSpec::Rsync { run, .. } => Job::spawn(kind, move |c, p| (run.0)(c, p)),
             JobSpec::HardLinks { pairs } => {
                 let (files, trash) = (ctx.files, ctx.trash);
@@ -283,10 +282,10 @@ impl JobSpec {
                 let (running, done) = (tf!("ops.restoring_items", n), tf!("ops.restored_items", n));
                 (running, done, String::new(), vec![Place::Trash.to_path()])
             }
-            JobSpec::Purge { ids, names } => {
-                let (running, done) = match ids {
-                    None => (tf!("ops.emptying", t(trash.label())), tf!("ops.emptied", t(trash.label()))),
-                    Some(_) => {
+            JobSpec::Purge { scope, names } => {
+                let (running, done) = match scope {
+                    PurgeScope::All => (tf!("ops.emptying", t(trash.label())), tf!("ops.emptied", t(trash.label()))),
+                    PurgeScope::Items(_) => {
                         let what = what(names);
                         (tf!("ops.deleting", what), tf!("ops.deleted", what))
                     }

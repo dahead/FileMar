@@ -6,6 +6,6 @@ mod entry;
 mod revert;
 mod stack;
 
-pub use entry::{SavedSearchChange, UndoEntry};
+pub use entry::{SavedSearchChange, UndoEntry, UndoKind};
 pub use revert::{Reverted, undo};
 pub use stack::{HistoryStep, UndoStack};

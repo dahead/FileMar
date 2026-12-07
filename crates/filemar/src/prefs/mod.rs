@@ -37,7 +37,5 @@ mod view;
 mod view_rows;
 
 pub(crate) use dialog::{SettingsDialog, SettingsEvent};
-pub(crate) use hosts::{
-    GroupCmd, GroupHost, SavedSearchHost, SyncHost, TagHost, UpdateHost, UpdatePhase, UpdateState, WindowInfo,
-};
+pub(crate) use hosts::{GroupCmd, GroupHost, SavedSearchHost, SyncHost, TagHost, UpdateHost, UpdateState, WindowInfo};
 pub(crate) use page::{Page, SettingsAt, SettingsSection};

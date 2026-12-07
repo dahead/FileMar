@@ -348,7 +348,7 @@ Two sub-steps at different places in the order:
 - Small fixes: K1 for the MIME comment cache (`unwrap_or_else(PoisonError::into_inner)`).
 - Findings: C9, C10, C11, C13, C14, C15, P10, P12, A48, A51, A65, TM1.
 
-#### D14 File operations, jobs and undo
+#### D14 File operations, jobs and undo **done**
 
 - `filemar-fs`: one `OpKind` shared by requests and the job queue (transfer kinds versus delete kinds), requests with
   the target only where it exists (`OpRequest::{Transfer { target }, Delete, Trash, …}`), named records instead of

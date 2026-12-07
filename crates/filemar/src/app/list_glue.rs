@@ -15,6 +15,7 @@ use super::search_ui;
 use super::workspace;
 use crate::app_state::session_store::SessionStore;
 use crate::commands::Cmd;
+use crate::dialogs::confirm::{Confirm, Proceed};
 use crate::list::{ListEvent, ListPane};
 use crate::tabs::TabId;
 use gpui::{AppContext as _, Context, Window};
@@ -80,9 +81,9 @@ impl Root {
             // "Open 42 files?": the first button opens them.
             ListEvent::ConfirmOpen(n) => {
                 let n = *n;
-                let confirm = cx.new(|cx| crate::dialogs::confirm::Confirm::open_files(n, cx));
+                let confirm = cx.new(|cx| Confirm::open_files(n, cx));
                 let ask = Ask::confirm(confirm, active_list::at, move |_, chosen, wcx| {
-                    if chosen == 0 {
+                    if chosen == Proceed::Go {
                         pane.update(wcx.cx, |p, cx| p.open_selected_confirmed(cx));
                     }
                 });

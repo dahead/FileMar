@@ -136,17 +136,17 @@ impl Ask {
         }))
     }
 
-    /// A question (`dialogs::confirm`); `answer` gets the chosen button (the last one = cancel, also Esc and a click
-    /// outside), and the dialog closes after it returned.
-    pub(in crate::app) fn confirm<P: 'static>(
-        confirm: Entity<Confirm>,
+    /// A question (`dialogs::confirm`); `answer` gets the chosen button's answer (the cancel button's also for Esc
+    /// and the close button), and the dialog closes after it returned.
+    pub(in crate::app) fn confirm<P: 'static, A: Copy + 'static>(
+        confirm: Entity<Confirm<A>>,
         at: PartAt<P>,
-        answer: impl Fn(&mut P, usize, &mut WinCx<'_, '_>) + 'static,
+        answer: impl Fn(&mut P, A, &mut WinCx<'_, '_>) + 'static,
     ) -> Self {
-        let cancel = |c: &Confirm| Some(Chosen(c.cancel_index()));
-        Self::new(confirm, Kind::Other, false, cancel, at, move |part, Chosen(i): &Chosen, wcx| {
+        let cancel = |c: &Confirm<A>| c.cancel_answer().map(Chosen);
+        Self::new(confirm, Kind::Other, false, cancel, at, move |part, Chosen(a): &Chosen<A>, wcx| {
             wcx.request(WindowRequest::CloseDialog);
-            answer(part, *i, wcx);
+            answer(part, *a, wcx);
         })
     }
 

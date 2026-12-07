@@ -2922,28 +2922,7 @@ msgstr ""
 msgid "ops.target_folder_not_found"
 msgstr ""
 
-msgid "ops.undo_copy"
-msgstr ""
-
-msgid "ops.undo_delete"
-msgstr ""
-
-msgid "ops.undo_hard_links"
-msgstr ""
-
-msgid "ops.undo_move"
-msgstr ""
-
 msgid "ops.undo_operation"
-msgstr ""
-
-msgid "ops.undo_rename"
-msgstr ""
-
-msgid "ops.undo_saved_search"
-msgstr ""
-
-msgid "ops.undo_tags"
 msgstr ""
 
 msgid "ops.undone"

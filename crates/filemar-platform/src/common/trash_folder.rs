@@ -4,7 +4,7 @@
 //! and copied out like any file.
 
 use super::trash::cause;
-use crate::types::{TrashEntry, TrashPurged, TrashRestored};
+use crate::types::{PurgeScope, TrashEntry, TrashId, TrashPurged, TrashRestored};
 use filemar_fs::time::Timestamp;
 use filemar_fs::transfer::{OpCause, OpError};
 use std::collections::{HashMap, HashSet};
@@ -12,33 +12,35 @@ use std::ffi::{OsStr, OsString};
 use std::io;
 
 /// Every item in the trash, newest first. Blocking: call it from a worker.
-pub(crate) fn list(content: &dyn Fn(&OsStr) -> std::path::PathBuf) -> io::Result<Vec<TrashEntry>> {
+pub(crate) fn list(content: &dyn Fn(&TrashId) -> std::path::PathBuf) -> io::Result<Vec<TrashEntry>> {
     let mut items = trash::os_limited::list().map_err(|e| io::Error::other(e.to_string()))?;
     items.sort_by_key(|i| std::cmp::Reverse(i.time_deleted));
     Ok(items
         .into_iter()
         .map(|item| {
+            let original = item.original_path();
+            let id = TrashId::new(item.id);
             // The system's own folder of trashed files.
-            let real = filemar_fs::path::LocalPath::from_system(content(&item.id));
+            let real = filemar_fs::path::LocalPath::from_system(content(&id));
             let meta = real.symlink_metadata().ok();
             let is_dir = meta.as_ref().is_some_and(std::fs::Metadata::is_dir);
             TrashEntry {
-                original: item.original_path(),
+                original,
                 size: meta.filter(|_| !is_dir).map_or(0, |m| m.len()),
                 is_dir,
                 real,
                 deleted: Timestamp::from_unix(item.time_deleted),
                 name: item.name,
-                id: item.id,
+                id,
             }
         })
         .collect())
 }
 
-/// Deletes the items `ids` for good one by one (`None`: every item), so the caller can show progress and stop
+/// Deletes the items `scope` names for good one by one, so the caller can show progress and stop
 /// between items (see [`crate::TrashBin::trash_purge_each`]).
-pub(crate) fn purge_each(ids: Option<&[OsString]>, each: &mut dyn FnMut(TrashPurged) -> bool) -> io::Result<()> {
-    let items = matching(ids)?;
+pub(crate) fn purge_each(scope: &PurgeScope, each: &mut dyn FnMut(TrashPurged) -> bool) -> io::Result<()> {
+    let items = matching(scope)?;
     if !each(TrashPurged::Count(items.len())) {
         return Ok(());
     }
@@ -60,11 +62,11 @@ pub(crate) fn purge_each(ids: Option<&[OsString]>, each: &mut dyn FnMut(TrashPur
 
 /// Puts the items `ids` back one by one, with one listing of the trash for all of them (see
 /// [`crate::TrashBin::trash_restore_each`]).
-pub(crate) fn restore_each(ids: &[OsString], each: &mut dyn FnMut(usize, TrashRestored) -> bool) {
+pub(crate) fn restore_each(ids: &[TrashId], each: &mut dyn FnMut(usize, TrashRestored) -> bool) {
     let mut items: HashMap<OsString, trash::TrashItem> = match trash::os_limited::list() {
         Ok(items) => {
-            let wanted: HashSet<&OsString> = ids.iter().collect();
-            items.into_iter().filter(|i| wanted.contains(&i.id)).map(|i| (i.id.clone(), i)).collect()
+            let wanted: HashSet<&OsStr> = ids.iter().map(TrashId::as_os_str).collect();
+            items.into_iter().filter(|i| wanted.contains(&i.id.as_os_str())).map(|i| (i.id.clone(), i)).collect()
         }
         Err(e) => {
             let cause = cause(&e);
@@ -77,7 +79,7 @@ pub(crate) fn restore_each(ids: &[OsString], each: &mut dyn FnMut(usize, TrashRe
         }
     };
     for (i, id) in ids.iter().enumerate() {
-        let what = match items.remove(id) {
+        let what = match items.remove(id.as_os_str()) {
             None => TrashRestored::NotFound,
             Some(item) => {
                 let original = item.original_path();
@@ -97,13 +99,13 @@ pub(crate) fn restore_each(ids: &[OsString], each: &mut dyn FnMut(usize, TrashRe
     }
 }
 
-fn matching(ids: Option<&[OsString]>) -> io::Result<Vec<trash::TrashItem>> {
+fn matching(scope: &PurgeScope) -> io::Result<Vec<trash::TrashItem>> {
     let items = trash::os_limited::list().map_err(|e| io::Error::other(cause(&e)))?;
-    Ok(match ids {
-        Some(ids) => {
-            let wanted: HashSet<&OsString> = ids.iter().collect();
-            items.into_iter().filter(|i| wanted.contains(&i.id)).collect()
+    Ok(match scope {
+        PurgeScope::Items(ids) => {
+            let wanted: HashSet<&OsStr> = ids.iter().map(TrashId::as_os_str).collect();
+            items.into_iter().filter(|i| wanted.contains(&i.id.as_os_str())).collect()
         }
-        None => items,
+        PurgeScope::All => items,
     })
 }

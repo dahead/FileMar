@@ -16,9 +16,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 impl TrashBin for WindowsPlatform {
-    fn trash_content(&self, id: &std::ffi::OsStr) -> PathBuf {
+    fn trash_content(&self, id: &crate::types::TrashId) -> PathBuf {
         // The id is the item's parsing name: its path inside `$Recycle.Bin`.
-        PathBuf::from(id)
+        PathBuf::from(id.as_os_str())
     }
 
     fn trash_room(&self, path: &LocalPath) -> TrashRoom {

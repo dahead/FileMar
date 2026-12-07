@@ -2922,29 +2922,8 @@ msgstr "Target folder (created if needed; existing files are kept):"
 msgid "ops.target_folder_not_found"
 msgstr "Target folder not found"
 
-msgid "ops.undo_copy"
-msgstr "Undo copy"
-
-msgid "ops.undo_delete"
-msgstr "Undo delete"
-
-msgid "ops.undo_hard_links"
-msgstr "Undo replace with hard links"
-
-msgid "ops.undo_move"
-msgstr "Undo move"
-
 msgid "ops.undo_operation"
 msgstr "Undo this operation"
-
-msgid "ops.undo_rename"
-msgstr "Undo rename"
-
-msgid "ops.undo_saved_search"
-msgstr "Undo saved search change"
-
-msgid "ops.undo_tags"
-msgstr "Undo tagging"
 
 msgid "ops.undone"
 msgstr "Undone: {}"

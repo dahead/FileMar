@@ -11,7 +11,7 @@ use super::item_actions::ItemActions;
 use super::part::{WinCx, WinRead, WindowRequest};
 use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
-use crate::dialogs::confirm::Confirm;
+use crate::dialogs::confirm::{Confirm, Proceed};
 use crate::dialogs::sync_pair::{SyncPairDialog, SyncPairEvent};
 use crate::network::NetworkMonitor;
 use crate::prefs::Page;
@@ -68,13 +68,13 @@ pub(super) fn edit_pair(id: Option<SyncPairId>, local: Option<PathBuf>, from_set
 pub(super) fn remove_pair(id: SyncPairId, from_settings: bool, wcx: &mut WinCx<'_, '_>) {
     let Some(pair) = SettingsStore::read(wcx.cx).tools.cloud.pair(id).cloned() else { return };
     let question = filemar_i18n::tf!("cloud.remove_pair_question", pair.title());
-    let buttons = vec![t("cloud.remove_pair_button").into(), t("common.cancel").into()];
-    let confirm = wcx.cx.new(|cx| Confirm::new(question, t("cloud.remove_pair_text"), buttons, cx));
+    let (text, go) = (t("cloud.remove_pair_text"), t("cloud.remove_pair_button"));
+    let confirm = wcx.cx.new(|cx| Confirm::proceed(question, text, go, cx));
     let answer = move |_: &mut ItemActions, answer, wcx: &mut WinCx<'_, '_>| {
         if from_settings {
             wcx.later(dialog::at, move |d, wcx| d.open_settings(Page::Cloud, wcx));
         }
-        if answer == 0 {
+        if answer == Proceed::Go {
             SettingsStore::change(wcx.cx, |s| s.tools.cloud.remove_pair(id));
             SessionStore::change(wcx.cx, |s| s.sync_runs.remove(&id));
             wcx.cx.refresh_windows();

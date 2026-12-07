@@ -183,7 +183,7 @@ Review item 6 is closed after D9e.
 | D14a **done** | operations in fs, rename options; K6 (`discard::measure` doc comment) | F28, F42, F43, F44, F46, F47 (rest), F48, F50, F51, F53, F68 (rename options) |
 | D14b **done** | undo and jobs in core | C46, C47, C49, C50 |
 | D14c **done** | the app's tasks, queue and jobs view | OP1, OP3, OP4, OP5, OP6, OP7, OP8, OP10, OP12, OP13, OP14, OP16, JB2, SV12 |
-| D14d | undo wording, dialog answers, update phase | A28, A37, A68, A69, A72 |
+| D14d **done** | undo wording, dialog answers, update phase | A28, A37, A68, A69, A72 |
 | D19a | `TabStrip`, `TabState` parts, `SessionName` | C35, C36, C54 |
 | D19b | tabs carry their state; tab icon and highlight | A43, A47, A59, TB1, TB5, TB11, TB12, PF10 |
 | D19c | terminal layout, peers, screen geometry | TM3, RN3 (rest), RN4, SV15, SV16 |

@@ -134,7 +134,9 @@ impl Entries {
         }
         if *place == Place::Trash {
             self.label(1, Command::get(Cmd::EmptyTrash).text(), |root, window, cx| {
-                root.with_part(file_ops::at, window, cx, |_, wcx| super::trash::confirm_purge(None, wcx))
+                root.with_part(file_ops::at, window, cx, |_, wcx| {
+                    super::trash::confirm_purge(filemar_platform::PurgeScope::All, Vec::new(), wcx)
+                })
             });
             return;
         }

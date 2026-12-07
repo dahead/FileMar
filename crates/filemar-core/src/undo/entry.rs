@@ -5,7 +5,7 @@ use filemar_fs::compare::LinkPair;
 use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::rename::Rename;
 use filemar_fs::search::SavedSearch;
-use filemar_fs::transfer::{Move, OpKind, OpOutcome};
+use filemar_fs::transfer::{Move, OpError, OpKind, OpOutcome};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UndoEntry {
@@ -27,6 +27,31 @@ pub enum UndoEntry {
     Unlinked { pairs: Vec<LinkPair> },
     /// A saved search changed at `index` of the list. No file changes: the window applies it to the settings.
     SavedSearch { change: SavedSearchChange, index: usize },
+}
+
+/// What kind of change an undo step reverts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UndoKind {
+    Rename,
+    Move,
+    /// Items made (copied, new, extracted, …).
+    Copy,
+    /// Items moved to the trash.
+    Delete,
+    Tags,
+    HardLinks,
+    SavedSearch,
+}
+
+impl UndoKind {
+    /// The change that reverting one of this kind makes: undoing a copy deletes, undoing a delete brings back.
+    pub fn inverse(self) -> UndoKind {
+        match self {
+            UndoKind::Copy => UndoKind::Delete,
+            UndoKind::Delete => UndoKind::Copy,
+            other => other,
+        }
+    }
 }
 
 /// How a saved search changed; undo puts the search as it was before back.
@@ -102,17 +127,78 @@ impl UndoEntry {
         }
     }
 
-    /// Short description for the Edit menu ("Undo rename", ...).
-    pub fn label(&self) -> &'static str {
+    /// What the change this step reverts was (a batch: its first step's; an empty one counts as renames).
+    pub fn kind(&self) -> UndoKind {
         match self {
-            UndoEntry::Rename { .. } => filemar_i18n::t("ops.undo_rename"),
-            UndoEntry::Move { .. } => filemar_i18n::t("ops.undo_move"),
-            UndoEntry::Created { .. } => filemar_i18n::t("ops.undo_copy"),
-            UndoEntry::Trashed { .. } => filemar_i18n::t("ops.undo_delete"),
-            UndoEntry::Batch(entries) => entries.first().map_or(filemar_i18n::t("ops.undo_rename"), UndoEntry::label),
-            UndoEntry::Tags { .. } => filemar_i18n::t("ops.undo_tags"),
-            UndoEntry::Linked { .. } | UndoEntry::Unlinked { .. } => filemar_i18n::t("ops.undo_hard_links"),
-            UndoEntry::SavedSearch { .. } => filemar_i18n::t("ops.undo_saved_search"),
+            UndoEntry::Rename { .. } => UndoKind::Rename,
+            UndoEntry::Move { .. } => UndoKind::Move,
+            UndoEntry::Created { .. } => UndoKind::Copy,
+            UndoEntry::Trashed { .. } => UndoKind::Delete,
+            UndoEntry::Batch(entries) => entries.first().map_or(UndoKind::Rename, UndoEntry::kind),
+            UndoEntry::Tags { .. } => UndoKind::Tags,
+            UndoEntry::Linked { .. } | UndoEntry::Unlinked { .. } => UndoKind::HardLinks,
+            UndoEntry::SavedSearch { .. } => UndoKind::SavedSearch,
+        }
+    }
+
+    /// The items the change renamed, each from its old to its new path (a batch: in every folder).
+    pub fn renamed(&self) -> Vec<Move<LocalPath>> {
+        let mut out = Vec::new();
+        self.each_renamed(&mut out);
+        out
+    }
+
+    fn each_renamed(&self, out: &mut Vec<Move<LocalPath>>) {
+        match self {
+            UndoEntry::Rename { folder, renames } => {
+                out.extend(renames.iter().map(|r| Move { from: folder.join(&r.old), to: folder.join(&r.new) }));
+            }
+            UndoEntry::Batch(entries) => entries.iter().for_each(|e| e.each_renamed(out)),
+            _ => {}
+        }
+    }
+
+    /// What a finished copy or move made: the new items (empty for every other step).
+    pub fn created(&self) -> Vec<&LocalPath> {
+        match self {
+            UndoEntry::Created { paths } => paths.iter().collect(),
+            UndoEntry::Move { moves } => moves.iter().map(|m| &m.to).collect(),
+            UndoEntry::Rename { .. }
+            | UndoEntry::Trashed { .. }
+            | UndoEntry::Batch(_)
+            | UndoEntry::Tags { .. }
+            | UndoEntry::Linked { .. }
+            | UndoEntry::Unlinked { .. }
+            | UndoEntry::SavedSearch { .. } => Vec::new(),
+        }
+    }
+
+    /// After this step was undone: the renamed or moved items that went back, each from where it was to where it
+    /// is again; those `errors` name stayed. A batch's last step was undone first.
+    pub fn moved_back(&self, errors: &[OpError]) -> Vec<Move<LocalPath>> {
+        let mut out = Vec::new();
+        self.each_moved_back(errors, &mut out);
+        out
+    }
+
+    fn each_moved_back(&self, errors: &[OpError], out: &mut Vec<Move<LocalPath>>) {
+        let stayed = |p: &LocalPath| errors.iter().any(|e| e.path.as_deref() == Some(p.as_path()));
+        match self {
+            UndoEntry::Rename { folder, renames } => {
+                let back = renames.iter().map(|r| Move { from: folder.join(&r.new), to: folder.join(&r.old) });
+                out.extend(back.filter(|m| !stayed(&m.from)));
+            }
+            UndoEntry::Move { moves } => {
+                let back = moves.iter().map(|m| Move { from: m.to.clone(), to: m.from.clone() });
+                out.extend(back.filter(|m| !stayed(&m.from)));
+            }
+            UndoEntry::Batch(entries) => entries.iter().rev().for_each(|e| e.each_moved_back(errors, out)),
+            UndoEntry::Created { .. }
+            | UndoEntry::Trashed { .. }
+            | UndoEntry::Tags { .. }
+            | UndoEntry::Linked { .. }
+            | UndoEntry::Unlinked { .. }
+            | UndoEntry::SavedSearch { .. } => {}
         }
     }
 

@@ -1,5 +1,5 @@
 use crate::common::trash_folder;
-use crate::types::{TrashEntry, TrashPurged, TrashRestored};
+use crate::types::{PurgeScope, TrashEntry, TrashId, TrashPurged, TrashRestored};
 use filemar_fs::path::LocalPath;
 use filemar_fs::transfer::{Trash, TrashRoom};
 use std::io;
@@ -13,7 +13,7 @@ pub trait TrashBin: Send + Sync {
     fn trash_room(&self, path: &LocalPath) -> TrashRoom;
     /// Where the content of the trash item `id` lies (Windows: the id is that path; Linux: `files/` next to the
     /// `info/*.trashinfo` the id names).
-    fn trash_content(&self, id: &std::ffi::OsStr) -> PathBuf;
+    fn trash_content(&self, id: &TrashId) -> PathBuf;
     /// The items of the trash, newest first. Blocking: call it from a worker.
     fn trash_items(&self) -> io::Result<Vec<TrashEntry>> {
         trash_folder::list(&|id| self.trash_content(id))
@@ -21,17 +21,13 @@ pub trait TrashBin: Send + Sync {
     /// Restores the trash items `ids` one by one with one listing of the trash: `each(i, what)` hears what became
     /// of `ids[i]` and returns false to stop there. An item whose original place is taken stays in the trash.
     /// Blocking.
-    fn trash_restore_each(&self, ids: &[std::ffi::OsString], each: &mut dyn FnMut(usize, TrashRestored) -> bool) {
+    fn trash_restore_each(&self, ids: &[TrashId], each: &mut dyn FnMut(usize, TrashRestored) -> bool) {
         trash_folder::restore_each(ids, each);
     }
-    /// Deletes the trash items `ids` for good one by one (`None`: every item, empties the trash) with one listing of
+    /// Deletes the trash items `scope` names for good one by one (all of them: empties the trash) with one listing of
     /// the trash: `each` hears how many there are, then of each item as it starts and ends, and returns false to
     /// stop. Ids no longer in the trash are skipped. Fails only when the trash cannot be listed. Blocking.
-    fn trash_purge_each(
-        &self,
-        ids: Option<&[std::ffi::OsString]>,
-        each: &mut dyn FnMut(TrashPurged) -> bool,
-    ) -> io::Result<()> {
-        trash_folder::purge_each(ids, each)
+    fn trash_purge_each(&self, scope: &PurgeScope, each: &mut dyn FnMut(TrashPurged) -> bool) -> io::Result<()> {
+        trash_folder::purge_each(scope, each)
     }
 }

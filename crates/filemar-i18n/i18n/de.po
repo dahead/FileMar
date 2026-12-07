@@ -2922,29 +2922,8 @@ msgstr "Zielordner (wird bei Bedarf erstellt; vorhandene Dateien bleiben erhalte
 msgid "ops.target_folder_not_found"
 msgstr "Zielordner nicht gefunden"
 
-msgid "ops.undo_copy"
-msgstr "Kopieren rückgängig machen"
-
-msgid "ops.undo_delete"
-msgstr "Löschen rückgängig machen"
-
-msgid "ops.undo_hard_links"
-msgstr "Ersetzen durch Hardlinks rückgängig machen"
-
-msgid "ops.undo_move"
-msgstr "Verschieben rückgängig machen"
-
 msgid "ops.undo_operation"
 msgstr "Diesen Vorgang rückgängig machen"
-
-msgid "ops.undo_rename"
-msgstr "Umbenennen rückgängig machen"
-
-msgid "ops.undo_saved_search"
-msgstr "Änderung der gespeicherten Suche rückgängig machen"
-
-msgid "ops.undo_tags"
-msgstr "Taggen rückgängig machen"
 
 msgid "ops.undone"
 msgstr "Rückgängig gemacht: {}"

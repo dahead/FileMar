@@ -7,10 +7,12 @@ use super::file_ops;
 use super::part::{WinCx, WinRead, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
-use crate::dialogs::confirm::Confirm;
+use crate::dialogs::confirm::{Confirm, Proceed};
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
+use filemar_platform::PurgeScope;
 use gpui::{App, AppContext as _};
+use std::path::PathBuf;
 
 /// Trash commands, and Delete while the trash is shown (the transfers part's); false for anything else.
 pub(super) fn run(cmd: Cmd, wcx: &mut WinCx<'_, '_>) -> bool {
@@ -30,12 +32,15 @@ pub(super) fn run(cmd: Cmd, wcx: &mut WinCx<'_, '_>) -> bool {
         }
         // Not while Delete acts on a row of the navigation pane.
         Cmd::Delete | Cmd::DeletePermanently if in_trash && wcx.read.pane_row().is_none() => {
-            let n = list.map_or(0, |l| l.read(cx).selected_count());
-            if n > 0 {
-                confirm_purge(Some(n), wcx);
+            let selected = list.map(|l| {
+                let l = l.read(cx);
+                (l.selected_trash_ids(), l.selected_trash_originals())
+            });
+            if let Some((ids, names)) = selected.filter(|(ids, _)| !ids.is_empty()) {
+                confirm_purge(PurgeScope::Items(ids), names, wcx);
             }
         }
-        Cmd::EmptyTrash => confirm_purge(None, wcx),
+        Cmd::EmptyTrash => confirm_purge(PurgeScope::All, Vec::new(), wcx),
         _ => return false,
     }
     true
@@ -56,42 +61,37 @@ pub(super) fn enabled(cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
     })
 }
 
-/// Deletes `n` selected trash items (`None`: empties the trash) for good, after asking unless the setting
+/// Deletes the trash items `scope` names (`names`: their original paths) for good, after asking unless the setting
 /// "Confirm before deleting permanently" is off.
-pub(super) fn confirm_purge(n: Option<usize>, wcx: &mut WinCx<'_, '_>) {
+pub(super) fn confirm_purge(scope: PurgeScope, names: Vec<PathBuf>, wcx: &mut WinCx<'_, '_>) {
+    let trash = t(filemar_platform::current().capabilities().trash_name.label());
+    let (title, button) = match &scope {
+        PurgeScope::Items(ids) if ids.len() == 1 => {
+            (t("ops.delete_item_permanently").to_owned(), t("common.delete").to_owned())
+        }
+        PurgeScope::Items(ids) => {
+            (tn!("ops.delete_these_items_permanently", ids.len()), tn!("ops.delete_items", ids.len()))
+        }
+        PurgeScope::All => (tf!("ops.empty_confirm", trash), tf!("ops.empty", trash)),
+    };
+    let spec = crate::ops::JobSpec::Purge { scope, names };
     if !SettingsStore::read(wcx.cx).windows.confirm_delete_permanently {
-        purge(n, wcx.read, wcx.cx);
+        purge(spec, wcx.read, wcx.cx);
         return;
     }
-    let trash = t(filemar_platform::current().capabilities().trash_name.label());
-    let (title, button) = match n {
-        Some(1) => (t("ops.delete_item_permanently").to_owned(), t("common.delete").to_owned()),
-        Some(n) => (tn!("ops.delete_these_items_permanently", n), tn!("ops.delete_items", n)),
-        None => (tf!("ops.empty_confirm", trash), tf!("ops.empty", trash)),
-    };
     let text = t("ops.cannot_undone");
-    let buttons = vec![button.into(), t("common.cancel").into()];
-    let confirm = wcx.cx.new(|cx| Confirm::new(title, text, buttons, cx).dangerous());
+    let confirm = wcx.cx.new(|cx| Confirm::proceed(title, text, button, cx).dangerous());
     let answer = move |_: &mut super::file_ops::Transfers, answer, wcx: &mut WinCx<'_, '_>| {
-        if answer == 0 {
-            purge(n, wcx.read, wcx.cx)
+        if answer == Proceed::Go {
+            purge(spec.clone(), wcx.read, wcx.cx)
         }
     };
     wcx.request(WindowRequest::Dialog(Ask::confirm(confirm, file_ops::at, answer)));
 }
 
-/// Deletes the selected trash items (`Some`) or everything in the trash for good, as a task of the operations
-/// panel (progress, Cancel); lists showing the trash read it again when it ends.
-fn purge(n: Option<usize>, read: WinRead<'_>, cx: &mut App) {
-    let spec = match n {
-        Some(_) => {
-            let Some(list) = read.active_list() else { return };
-            let list = list.read(cx);
-            let (ids, names) = (list.selected_trash_ids(), list.selected_trash_originals());
-            crate::ops::JobSpec::Purge { ids: Some(ids), names }
-        }
-        None => crate::ops::JobSpec::Purge { ids: None, names: Vec::new() },
-    };
+/// Starts deleting from the trash (`spec`) as a task of the operations panel (progress, Cancel); lists showing the
+/// trash read it again when it ends.
+fn purge(spec: crate::ops::JobSpec, read: WinRead<'_>, cx: &mut App) {
     let policy = filemar_fs::transfer::ConflictPolicy::Ask;
     crate::ops::start_job(spec, policy, read.id(), cx);
 }

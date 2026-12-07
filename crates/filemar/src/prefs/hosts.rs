@@ -4,7 +4,6 @@
 
 use crate::window_ref::WindowRef;
 use filemar_core::cloud::SyncPairId;
-use filemar_core::update::Release;
 use filemar_fs::search::SavedSearchId;
 use filemar_fs::tags::TagId;
 use gpui::{App, Window};
@@ -32,31 +31,10 @@ pub(crate) trait GroupHost {
     fn apply(&self, window: &WindowRef, cmd: GroupCmd, cx: &mut App);
 }
 
-/// Where the update stands.
 #[derive(Clone, Debug, Default)]
-pub(crate) enum UpdatePhase {
-    #[default]
-    Idle,
-    Checking,
-    UpToDate,
-    Available(Release),
-    Downloading {
-        release: Release,
-        done: u64,
-        total: Option<u64>,
-    },
-    Ready {
-        release: Release,
-    },
-    Failed {
-        failure: std::sync::Arc<crate::update::UpdateFailure>,
-        release: Option<Release>,
-    },
-}
-
-#[derive(Clone, Debug, Default)]
+/// Where the update stands, with the updater's own phase.
 pub(crate) struct UpdateState {
-    pub(crate) phase: UpdatePhase,
+    pub(crate) phase: crate::update::Phase,
     /// When the last check finished.
     pub(crate) checked_at: Option<filemar_fs::time::Timestamp>,
 }

@@ -56,7 +56,8 @@ impl ItemSource {
         match self {
             ItemSource::Place => 0,
             ItemSource::Trash(entries) => {
-                let texts = entries.iter().map(|e| e.id.len() + e.name.len() + e.original.as_os_str().len());
+                let texts =
+                    entries.iter().map(|e| e.id.as_os_str().len() + e.name.len() + e.original.as_os_str().len());
                 entries.capacity() * size_of::<TrashEntry>() + texts.sum::<usize>()
             }
             ItemSource::Drives(drives) => {

@@ -418,11 +418,33 @@ pub struct Installation {
     pub kind: filemar_core::update::PackageKind,
 }
 
+/// The trash's own id of one of its items (restore and delete it by this; Windows: its path inside
+/// `$Recycle.Bin`, Linux: its `.trashinfo` file).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TrashId(std::ffi::OsString);
+
+impl TrashId {
+    pub(crate) fn new(id: std::ffi::OsString) -> Self {
+        TrashId(id)
+    }
+
+    pub fn as_os_str(&self) -> &std::ffi::OsStr {
+        &self.0
+    }
+}
+
+/// Which trash items to delete for good.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PurgeScope {
+    /// Everything: the trash is emptied.
+    All,
+    Items(Vec<TrashId>),
+}
+
 /// One item of the recycle bin / trash.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TrashEntry {
-    /// The trash's own id of the item (restore and delete it by this).
-    pub id: std::ffi::OsString,
+    pub id: TrashId,
     /// Its name before it was deleted.
     pub name: std::ffi::OsString,
     /// Where it was (full path).

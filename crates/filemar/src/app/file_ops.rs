@@ -16,6 +16,8 @@ use crate::list::FileList;
 use crate::ops::{self, FinishSeq, Operations};
 use crate::tag_index::TagIndexService;
 use filemar_core::undo::UndoEntry;
+use filemar_fs::path::{ItemPath, LocalPath};
+use filemar_fs::transfer::Move;
 use filemar_ui_base::notice::{Notice, Severity, Shown};
 use filemar_ui_base::theme::Palette;
 use filemar_ui_base::theme::Tone;
@@ -196,7 +198,7 @@ impl Transfers {
         let case = filemar_platform::current().path_case();
         for list in wcx.read.all_lists() {
             let shown = list.read(wcx.cx).folder().to_path_buf();
-            if folders.iter().any(|f| case.path_key(f) == case.path_key(&shown)) {
+            if folders.iter().any(|f| case.same_path(f, &shown)) {
                 list.update(wcx.cx, |l, cx| l.refresh_selecting(None, cx));
             } else {
                 list.update(wcx.cx, |l, cx| l.recheck_compared(folders, cx));
@@ -209,31 +211,12 @@ impl Transfers {
     /// An undoable change made by this window (rename, new folder, extract, a finished operation). Folder colors,
     /// favorites and the window's tabs showing them follow renamed folders.
     pub(super) fn record_undo(&mut self, entry: UndoEntry, wcx: &mut WinCx<'_, '_>) {
-        fn renames(entry: &UndoEntry, out: &mut Vec<(PathBuf, PathBuf)>) {
-            match entry {
-                UndoEntry::Rename { folder, renames } => {
-                    out.extend(
-                        renames
-                            .iter()
-                            .map(|r| (folder.join(&r.old).into_path_buf(), folder.join(&r.new).into_path_buf())),
-                    );
-                }
-                UndoEntry::Batch(entries) => entries.iter().for_each(|e| renames(e, out)),
-                _ => {}
-            }
-        }
-        let mut renamed = Vec::new();
-        renames(&entry, &mut renamed);
+        let renamed = entry.renamed();
         if !renamed.is_empty() {
-            SettingsStore::change_if(wcx.cx, |settings| {
-                let colored = !settings.list.folder_colors.is_empty();
-                for (old, new) in renamed.iter().filter(|_| colored) {
-                    settings.list.folder_colors.move_path(old, new);
-                }
-                favorites_follow(settings, &renamed) || colored
-            });
-            for (old, new) in &renamed {
-                tags_follow(old, new, wcx.cx);
+            settings_follow(&renamed, wcx.cx);
+            let index = TagIndexService::get(wcx.cx);
+            for m in &renamed {
+                index.send(crate::tag_index::Msg::Move(m.from.clone(), m.to.clone()));
             }
             wcx.later(workspace::at, move |w, wcx| w.lists_follow(&renamed, wcx));
         }
@@ -244,17 +227,7 @@ impl Transfers {
 
 /// Selects what a finished copy or move (paste, drop) created, in the lists showing the target folder.
 fn select_results(entry: &UndoEntry, wcx: &mut WinCx<'_, '_>) -> Option<PathBuf> {
-    let targets: Vec<&Path> = match entry {
-        UndoEntry::Created { paths } => paths.iter().map(|p| p.as_path()).collect(),
-        UndoEntry::Move { moves } => moves.iter().map(|m| m.to.as_path()).collect(),
-        UndoEntry::Rename { .. }
-        | UndoEntry::Trashed { .. }
-        | UndoEntry::Batch(_)
-        | UndoEntry::Tags { .. }
-        | UndoEntry::Linked { .. }
-        | UndoEntry::Unlinked { .. }
-        | UndoEntry::SavedSearch { .. } => return None,
-    };
+    let targets: Vec<&Path> = entry.created().into_iter().map(LocalPath::as_path).collect();
     reload_selecting(&targets, &wcx.read.all_lists(), wcx.cx)
 }
 
@@ -266,7 +239,7 @@ pub(super) fn reload_selecting(created: &[&Path], lists: &[Entity<FileList>], cx
     let case = filemar_platform::current().path_case();
     let name = first.file_name().map(|n| n.to_os_string());
     for list in lists {
-        if case.path_key(list.read(cx).folder()) == case.path_key(folder) {
+        if case.same_path(list.read(cx).folder(), folder) {
             list.update(cx, |l, cx| l.refresh_selecting(name.clone(), cx));
         }
     }
@@ -286,15 +259,21 @@ impl Root {
     }
 }
 
-/// The favorites at or below the renamed or moved paths (`(from, to)`) follow them; returns whether any changed.
-pub(super) fn favorites_follow(settings: &mut filemar_core::settings::Settings, moved: &[(PathBuf, PathBuf)]) -> bool {
+/// Folder colors and favorites at or below the renamed or moved items follow them.
+pub(super) fn settings_follow(moved: &[Move<LocalPath>], cx: &mut App) {
     let case = filemar_platform::current().path_case();
-    let mut changed = false;
-    for (from, to) in moved {
-        let (Some(from), Some(to)) = (crate::archive::item_path(from), crate::archive::item_path(to)) else { continue };
-        changed |= settings.navigation.favorites.follow_move(&from, &to, case);
-    }
-    changed
+    SettingsStore::change_if(cx, |settings| {
+        let colored = !settings.list.folder_colors.is_empty();
+        let mut changed = colored;
+        for m in moved {
+            if colored {
+                settings.list.folder_colors.move_path(m.from.as_path(), m.to.as_path());
+            }
+            let (from, to) = (ItemPath::Local(m.from.clone()), ItemPath::Local(m.to.clone()));
+            changed |= settings.navigation.favorites.follow_move(&from, &to, case);
+        }
+        changed
+    });
 }
 
 super::part::part_at!(

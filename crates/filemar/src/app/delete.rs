@@ -8,7 +8,7 @@ use super::file_ops::Transfers;
 use super::nav_pane;
 use super::part::{WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
-use crate::dialogs::confirm::Confirm;
+use crate::dialogs::confirm::{Confirm, Proceed};
 use crate::ops;
 use filemar_fs::path::{ItemPath, Place};
 use filemar_fs::transfer::Removal;
@@ -50,13 +50,12 @@ pub(super) fn delete(mode: DeleteMode, wcx: &mut WinCx<'_, '_>) {
             }
             _ => filemar_i18n::tn!("ops.permanently_delete_items", paths.len()),
         };
-        let buttons = vec![t("common.delete").into(), t("common.cancel").into()];
         let text = t(if remote {
             filemar_i18n::tr_mark!("remote.delete_no_trash")
         } else {
             filemar_i18n::tr_mark!("ops.cannot_undone")
         });
-        let confirm = wcx.cx.new(|cx| Confirm::new(question, text, buttons, cx).dangerous());
+        let confirm = wcx.cx.new(|cx| Confirm::proceed(question, text, t("common.delete"), cx).dangerous());
         confirm_then(confirm, Removal::Delete, items, wcx);
     }
 }
@@ -77,16 +76,20 @@ pub(super) fn trash_thrown(
     } else {
         filemar_i18n::tn!("plat.trash_ask_more", m.files as usize, m.files, size)
     };
-    let buttons = vec![t("plat.throw_away").into(), t("common.cancel").into()];
-    let confirm = wcx.cx.new(|cx| Confirm::new(question, t("plat.trash_ask_text"), buttons, cx));
+    let confirm = wcx.cx.new(|cx| Confirm::proceed(question, t("plat.trash_ask_text"), t("plat.throw_away"), cx));
     confirm_then(confirm, Removal::Trash, paths, wcx);
 }
 
-/// Asks `confirm`; its first button starts `removal` on `paths`.
-fn confirm_then(confirm: gpui::Entity<Confirm>, removal: Removal, paths: Vec<ItemPath>, wcx: &mut WinCx<'_, '_>) {
+/// Asks `confirm`; going on starts `removal` on `paths`.
+fn confirm_then(
+    confirm: gpui::Entity<Confirm<Proceed>>,
+    removal: Removal,
+    paths: Vec<ItemPath>,
+    wcx: &mut WinCx<'_, '_>,
+) {
     let paths = RefCell::new(paths);
     let answer = move |_: &mut Transfers, answer, wcx: &mut WinCx<'_, '_>| {
-        if answer == 0 {
+        if answer == Proceed::Go {
             ops::remove(removal, paths.take(), wcx.read.id(), wcx.cx);
         }
     };

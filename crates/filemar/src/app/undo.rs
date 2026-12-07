@@ -1,22 +1,21 @@
 //! Undo (Ctrl+Z) and redo (Ctrl+Y, Ctrl+Shift+Z) with the window's undo stack ([`UndoSteps`], in the transfers
-//! part). Both revert a step on a worker (`filemar_core::undo::undo`): undoing hands back the step that redoes what was reverted, redoing hands back the
-//! step that undoes it again. Folder colors and favorites follow renamed and moved folders; lists showing the
+//! part). Both revert a step on a worker (`filemar_core::undo::undo`): undoing hands back the step that redoes what
+//! was reverted, redoing hands back the step that undoes it again. Folder colors and favorites follow renamed and moved folders; lists showing the
 //! changed folders reload.
 
 use super::file_ops;
 use super::file_ops::Transfers;
 use super::part::{WinCx, WindowRequest};
 use super::workspace;
-use crate::app_state::settings_store::SettingsStore;
 use crate::tag_index::TagIndexService;
-use filemar_core::undo::{self, HistoryStep, UndoEntry, UndoStack};
+use filemar_core::undo::{self, HistoryStep, UndoEntry, UndoKind, UndoStack};
 use filemar_fs::path::Place;
 use filemar_fs::transfer::JobId;
 use filemar_fs::transfer::OpError;
-use filemar_i18n::t;
+use filemar_i18n::{t, tr_mark};
 use filemar_i18n::{tf, tn};
 use filemar_ui_base::notice::{Notice, Severity};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// The window's undo stack: the steps to undo and to redo, whether one is being reverted, and which operation made
 /// the newest step (its done card offers Undo).
@@ -118,17 +117,10 @@ impl Transfers {
         if let Some(inverse) = reverted.redo {
             self.undo.push_inverse(inverse, step);
         }
-        // Folder colors and favorites go back with the renamed or moved folders that were reverted.
-        let mut back = Vec::new();
-        moved_back(&entry, &errors, &mut back);
+        // Folder colors, favorites and tabs go back with the renamed or moved folders that were reverted.
+        let back = entry.moved_back(&errors);
         if !back.is_empty() {
-            SettingsStore::change_if(wcx.cx, |settings| {
-                let colored = !settings.list.folder_colors.is_empty();
-                for (from, to) in back.iter().filter(|_| colored) {
-                    settings.list.folder_colors.move_path(from, to);
-                }
-                super::file_ops::favorites_follow(settings, &back) || colored
-            });
+            file_ops::settings_follow(&back, wcx.cx);
             wcx.later(workspace::at, move |w, wcx| w.lists_follow(&back, wcx));
         }
         if let UndoEntry::SavedSearch { change, index } = &entry {
@@ -145,73 +137,36 @@ impl Transfers {
         let folders: Vec<PathBuf> = entry.folders().iter().map(Place::to_path).collect();
         wcx.later(file_ops::at, move |t, wcx| t.refresh_folders(&folders, wcx));
         let severity = if errors.is_empty() { Severity::Info } else { Severity::Error };
+        // A redo step is the inverse of the undone one: redoing it does again what that one did.
+        let what = match step {
+            HistoryStep::Undo => kind_word(entry.kind()),
+            HistoryStep::Redo => kind_word(entry.kind().inverse()),
+        };
         let text = match (step, &errors[..]) {
-            (HistoryStep::Undo, []) => tf!("ops.undone", undo_what(&entry)),
+            (HistoryStep::Undo, []) => tf!("ops.undone", what),
             (HistoryStep::Undo, [OpError { path: Some(path), cause }]) => {
-                tf!("ops.could_not_undo", undo_what(&entry), path.display(), cause)
+                tf!("ops.could_not_undo", what, path.display(), cause)
             }
-            (HistoryStep::Undo, [e, ..]) => {
-                tn!("ops.could_not_undo_items", errors.len(), undo_what(&entry), errors.len(), e.cause)
-            }
-            (HistoryStep::Redo, []) => tf!("ops.redone", redo_what(&entry)),
+            (HistoryStep::Undo, [e, ..]) => tn!("ops.could_not_undo_items", errors.len(), what, errors.len(), e.cause),
+            (HistoryStep::Redo, []) => tf!("ops.redone", what),
             (HistoryStep::Redo, [OpError { path: Some(path), cause }]) => {
-                tf!("ops.could_not_redo", redo_what(&entry), path.display(), cause)
+                tf!("ops.could_not_redo", what, path.display(), cause)
             }
-            (HistoryStep::Redo, [e, ..]) => {
-                tn!("ops.could_not_redo_items", errors.len(), redo_what(&entry), errors.len(), e.cause)
-            }
+            (HistoryStep::Redo, [e, ..]) => tn!("ops.could_not_redo_items", errors.len(), what, errors.len(), e.cause),
         };
         self.show_message(Notice::new(severity, text), wcx.cx);
     }
 }
 
-/// The (from, to) moves of the items `entry` renamed or moved that were put back (not those in `errors`).
-fn moved_back(entry: &UndoEntry, errors: &[OpError], out: &mut Vec<(PathBuf, PathBuf)>) {
-    let failed = |p: &Path| errors.iter().any(|e| e.path.as_deref() == Some(p));
-    match entry {
-        UndoEntry::Rename { folder, renames } => {
-            let back =
-                renames.iter().map(|r| (folder.join(&r.new).into_path_buf(), folder.join(&r.old).into_path_buf()));
-            out.extend(back.filter(|(now, _)| !failed(now)));
-        }
-        UndoEntry::Move { moves } => {
-            out.extend(moves.iter().filter(|m| !failed(&m.to)).map(|m| (m.to.to_path_buf(), m.from.to_path_buf())));
-        }
-        UndoEntry::Batch(entries) => {
-            for e in entries.iter().rev() {
-                moved_back(e, errors, out);
-            }
-        }
-        UndoEntry::Created { .. }
-        | UndoEntry::Trashed { .. }
-        | UndoEntry::Tags { .. }
-        | UndoEntry::Linked { .. }
-        | UndoEntry::Unlinked { .. }
-        | UndoEntry::SavedSearch { .. } => {}
-    }
-}
-
-/// "rename", "move", … for the undo message: what the step `entry` reverts did.
-fn undo_what(entry: &UndoEntry) -> &'static str {
-    match entry {
-        UndoEntry::Rename { .. } => t("ops.kind_rename"),
-        UndoEntry::Move { .. } => t("ops.kind_move"),
-        UndoEntry::Created { .. } => t("ops.kind_copy"),
-        UndoEntry::Trashed { .. } => t("ops.kind_delete"),
-        UndoEntry::Batch(entries) => entries.first().map_or(t("ops.kind_rename"), undo_what),
-        UndoEntry::Tags { .. } => t("ops.kind_tags"),
-        UndoEntry::Linked { .. } | UndoEntry::Unlinked { .. } => t("ops.kind_hard_links"),
-        UndoEntry::SavedSearch { .. } => t("ops.kind_saved_search"),
-    }
-}
-
-/// The same for the redo message. A redo step is the inverse of the undone one: redoing `Trashed` brings back
-/// what an undone copy had created, redoing `Created` deletes again.
-fn redo_what(entry: &UndoEntry) -> &'static str {
-    match entry {
-        UndoEntry::Created { .. } => t("ops.kind_delete"),
-        UndoEntry::Trashed { .. } => t("ops.kind_copy"),
-        UndoEntry::Batch(entries) => entries.first().map_or(t("ops.kind_rename"), redo_what),
-        other => undo_what(other),
-    }
+/// "rename", "move", … for the undo and redo messages.
+fn kind_word(kind: UndoKind) -> &'static str {
+    t(match kind {
+        UndoKind::Rename => tr_mark!("ops.kind_rename"),
+        UndoKind::Move => tr_mark!("ops.kind_move"),
+        UndoKind::Copy => tr_mark!("ops.kind_copy"),
+        UndoKind::Delete => tr_mark!("ops.kind_delete"),
+        UndoKind::Tags => tr_mark!("ops.kind_tags"),
+        UndoKind::HardLinks => tr_mark!("ops.kind_hard_links"),
+        UndoKind::SavedSearch => tr_mark!("ops.kind_saved_search"),
+    })
 }

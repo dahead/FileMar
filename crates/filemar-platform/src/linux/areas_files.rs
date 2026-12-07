@@ -17,9 +17,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 impl TrashBin for LinuxPlatform {
-    fn trash_content(&self, id: &std::ffi::OsStr) -> PathBuf {
+    fn trash_content(&self, id: &crate::types::TrashId) -> PathBuf {
         // `<trash>/info/<name>.trashinfo` -> `<trash>/files/<name>`.
-        let info = Path::new(id);
+        let info = Path::new(id.as_os_str());
         let name = info.file_stem().unwrap_or_default();
         info.parent().and_then(Path::parent).map_or_else(|| info.to_path_buf(), |t| t.join("files").join(name))
     }

@@ -21,11 +21,10 @@ use crate::tabs::menu::{self, TabCmd};
 use crate::tabs::{Half, Tabs};
 use crate::tabs::{TabId, TabScope};
 use filemar_core::session::GroupId;
-use filemar_fs::path::{ItemPath, Place};
-use filemar_fs::transfer::JobId;
+use filemar_fs::path::{ItemPath, LocalPath, Place};
+use filemar_fs::transfer::{JobId, Move};
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, Context, Entity, Window};
-use std::path::PathBuf;
 
 pub(super) struct Workspace {
     pub(super) tabs: Tabs,
@@ -88,14 +87,12 @@ impl Workspace {
         self.views.show_in_tab(&mut self.tabs, index, place);
     }
 
-    /// The tabs showing a renamed or moved folder (`(from, to)`) or one below it show it under its new path, a tab
+    /// The tabs showing a renamed or moved folder  or one below it show it under its new path, a tab
     /// not shown yet reads it there, and Back / Forward follow it.
-    pub(super) fn lists_follow(&mut self, moved: &[(PathBuf, PathBuf)], wcx: &mut WinCx<'_, '_>) {
+    pub(super) fn lists_follow(&mut self, moved: &[Move<LocalPath>], wcx: &mut WinCx<'_, '_>) {
         let case = filemar_platform::current().path_case();
-        let moved_items: Vec<(ItemPath, ItemPath)> = moved
-            .iter()
-            .filter_map(|(from, to)| Some((crate::archive::item_path(from)?, crate::archive::item_path(to)?)))
-            .collect();
+        let moved_items: Vec<(ItemPath, ItemPath)> =
+            moved.iter().map(|m| (ItemPath::Local(m.from.clone()), ItemPath::Local(m.to.clone()))).collect();
         for tab in self.tabs.strip_mut().tabs_mut() {
             for (from, to) in &moved_items {
                 tab.history_mut().moved(from, to, case);
