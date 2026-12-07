@@ -32,11 +32,7 @@ pub(super) fn shells() -> Vec<ShellInfo> {
         if NOT_SHELLS.iter().any(|n| name.ends_with(n)) || shells.iter().any(|s| s.id == id) || !is_executable(&path) {
             continue;
         }
-        let family = match name.as_str() {
-            "fish" => ShellFamily::Fish,
-            "sh" | "bash" | "zsh" | "dash" | "ksh" | "mksh" | "oksh" | "yash" | "ash" | "busybox" => ShellFamily::Posix,
-            _ => ShellFamily::Other,
-        };
+        let family = ShellFamily::of_program(&path);
         shells.push(ShellInfo { id, name, program: path, args: Vec::new(), family });
     }
     shells

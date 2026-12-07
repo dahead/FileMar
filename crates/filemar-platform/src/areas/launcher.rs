@@ -1,4 +1,4 @@
-use crate::types::{AppInfo, AppsFor, FolderProgram, LaunchRequest, ParentWindow, Started};
+use crate::types::{AppInfo, AppsFor, LaunchRequest, ParentWindow, Started};
 use filemar_core::update::HttpsUrl;
 use filemar_fs::path::LocalPath;
 use std::io;
@@ -16,7 +16,7 @@ pub trait Launcher: Send + Sync {
     fn apps_for(&self, file: AppsFor<'_>) -> Vec<AppInfo>;
     /// File managers, terminals and editors found on this computer that can open a folder (blocking: call from a
     /// worker).
-    fn folder_programs(&self) -> Vec<FolderProgram>;
+    fn folder_programs(&self) -> Vec<filemar_core::folder_apps::FolderApp>;
     /// Opens `path` with `app`, or shows the system's "Open with" dialog (owned by `parent`) when `app` is `None`.
     fn open_with(&self, path: &LocalPath, app: Option<&AppInfo>, parent: Option<ParentWindow>) -> io::Result<()>;
     /// Starting programs and files with other rights (Windows: administrator, another user); `None` where the

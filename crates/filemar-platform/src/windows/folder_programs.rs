@@ -1,7 +1,9 @@
 //! Programs that can open a folder, offered in the settings for "Open with ▸" on folders: Explorer, the terminals
 //! and editors that are installed (found in the Windows folder or on the `PATH`).
 
-use crate::types::FolderProgram;
+use filemar_core::copy_path::PathStyle;
+use filemar_core::folder_apps::FolderApp;
+use filemar_core::program::{ArgTemplate, Program};
 use std::path::{Path, PathBuf};
 
 /// Name, program file, arguments (`{path}` is the folder; a shell starts in it by itself).
@@ -14,16 +16,12 @@ const KNOWN: [(&str, &str, &str); 6] = [
     ("Visual Studio Code", "code.cmd", "{path}"),
 ];
 
-pub(super) fn find() -> Vec<FolderProgram> {
+pub(super) fn find() -> Vec<FolderApp> {
     KNOWN
         .iter()
         .filter_map(|&(name, file, arguments)| {
-            let program = locate(file)?;
-            Some(FolderProgram {
-                name: name.to_owned(),
-                program: program.to_string_lossy().into_owned(),
-                arguments: arguments.to_owned(),
-            })
+            let program = Program::new(&locate(file)?.to_string_lossy())?;
+            Some(FolderApp::new(name.to_owned(), Some(program), ArgTemplate::parse(arguments, PathStyle::Windows)))
         })
         .collect()
 }

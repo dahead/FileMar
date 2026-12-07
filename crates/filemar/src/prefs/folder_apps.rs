@@ -8,9 +8,7 @@ use super::msg::Msg;
 use super::record_rows::{add, program_rows};
 use super::rows::Rows;
 use crate::widgets::controls::{help_text, small_button};
-use filemar_core::copy_path::PathStyle;
 use filemar_core::folder_apps::{FolderApp, FolderAppId};
-use filemar_core::program::{ArgTemplate, Program};
 use filemar_core::settings::Settings;
 use filemar_i18n::t;
 use filemar_ui_base::theme::metrics as m;
@@ -40,15 +38,13 @@ pub(crate) fn rows(
     let mut line =
         div().flex().flex_wrap().items_center().gap(px(m::SETTINGS_SPACE_M)).child(help_text(t("prefs.add_label"), p));
     let found = d.parts().folder_apps.programs();
-    for (k, program) in found.iter().enumerate() {
-        let found = Program::new(&program.program);
-        if found.is_some() && apps.iter().any(|a| a.call.program == found) {
+    for (k, app) in found.iter().enumerate() {
+        if app.call.program.is_some() && apps.iter().any(|a| a.call.program == app.call.program) {
             continue;
         }
-        let args = ArgTemplate::parse(&program.arguments, PathStyle::native());
-        let app = FolderApp::new(program.name.clone(), found, args);
+        let app = app.clone();
         line = line.child(
-            small_button(("folder-app-add", k), format!("+ {}", program.name), true, p)
+            small_button(("folder-app-add", k), format!("+ {}", app.name), true, p)
                 .on_click(move |_, _, cx| add(FolderApp { id: FolderAppId::new(), ..app.clone() }, cx)),
         );
     }

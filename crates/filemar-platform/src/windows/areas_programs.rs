@@ -24,7 +24,7 @@ impl Launcher for WindowsPlatform {
         Vec::new()
     }
 
-    fn folder_programs(&self) -> Vec<crate::types::FolderProgram> {
+    fn folder_programs(&self) -> Vec<filemar_core::folder_apps::FolderApp> {
         folder_programs::find()
     }
 

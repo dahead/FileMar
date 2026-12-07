@@ -61,44 +61,14 @@ pub(super) fn shells() -> Vec<ShellInfo> {
 }
 
 /// Command line: the program quoted, then the arguments, each quoted when it needs it (the user's own shells).
-fn command_line(shell: &ShellInfo) -> Vec<u16> {
+fn command_line(shell: &ShellInfo) -> io::Result<Vec<u16>> {
+    let args = filemar_core::command_line::windows_line(&shell.program, &shell.args)?;
     let mut line = format!("\"{}\"", shell.program.display());
-    for arg in &shell.args {
+    if !args.is_empty() {
         line.push(' ');
-        push_arg(&mut line, arg);
+        line.push_str(&args);
     }
-    wide(line)
-}
-
-/// `arg` as the C runtime reads it back: as it is without spaces or quotes, else in quotes, with the backslashes
-/// before a quote (and before the closing quote) doubled and the quote escaped.
-fn push_arg(line: &mut String, arg: &str) {
-    if !arg.is_empty() && !arg.contains([' ', '\t', '"']) {
-        line.push_str(arg);
-        return;
-    }
-    let backslashes = |line: &mut String, n: usize| line.extend(std::iter::repeat_n('\\', n));
-    line.push('"');
-    let mut run = 0;
-    for c in arg.chars() {
-        match c {
-            '\\' => {
-                run += 1;
-                continue;
-            }
-            '"' => {
-                backslashes(line, run * 2 + 1);
-                line.push('"');
-            }
-            _ => {
-                backslashes(line, run);
-                line.push(c);
-            }
-        }
-        run = 0;
-    }
-    backslashes(line, run * 2);
-    line.push('"');
+    Ok(wide(line))
 }
 
 fn coord(size: PtySize) -> COORD {
@@ -197,7 +167,7 @@ fn start_process(shell: &ShellInfo, dir: &Path, hpc: HPCON) -> io::Result<OwnedH
         info.StartupInfo.hStdOutput = INVALID_HANDLE_VALUE;
         info.StartupInfo.hStdError = INVALID_HANDLE_VALUE;
         info.lpAttributeList = list;
-        let mut cmd = command_line(shell);
+        let mut cmd = command_line(shell)?;
         let dir = dir.is_dir().then(|| wide(dir.as_os_str()));
         let mut pi = PROCESS_INFORMATION::default();
         // SAFETY: all pointers refer to live buffers; `cmd` is mutable as CreateProcessW requires.

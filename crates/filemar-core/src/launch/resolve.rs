@@ -6,8 +6,9 @@ use crate::copy_path::PathStyle;
 use filemar_fs::path::{FileName, LocalPath, Place, PlaceRules};
 use std::ffi::OsString;
 
-/// Explorer's name for "This PC".
-const THIS_PC_CLSID: &str = "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
+/// The class id of Explorer's "This PC"; `::` before it is the folder's parsing name, which Explorer passes to the
+/// program registered for it.
+pub const THIS_PC_CLSID: &str = "{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
 
 /// The markers of a [`Forwarded`] target: a folder or a file.
 const FORWARD_FOLDER: &str = "--open";
@@ -124,7 +125,8 @@ fn item_name(item: &Place) -> Option<FileName> {
 /// The place `input` names, a relative path in the working folder; `None` for a shell location that is no file system
 /// folder and for text that names no place.
 fn resolve_place(input: &str, lookup: &dyn LaunchLookup) -> Option<Place> {
-    if input.eq_ignore_ascii_case(THIS_PC_CLSID) || input.eq_ignore_ascii_case("shell:MyComputerFolder") {
+    let this_pc = input.strip_prefix("::").is_some_and(|clsid| clsid.eq_ignore_ascii_case(THIS_PC_CLSID));
+    if this_pc || input.eq_ignore_ascii_case("shell:MyComputerFolder") {
         return Some(Place::ThisPc);
     }
     if input.get(..6).is_some_and(|s| s.eq_ignore_ascii_case("shell:")) || input.starts_with("::") {

@@ -2,7 +2,7 @@
 
 use super::{
     LinuxPlatform, accent, autostart, default_fm, desktop_entry, folder_programs, fonts, pty, shell, terminal, tray,
-    update,
+    update, xdg,
 };
 use crate::areas::{Launcher, Shells, System};
 use crate::types::{AppInfo, AppsFor, LaunchRequest, ParentWindow, RunAs, Started, TrayCallback, TrayHandle, TraySpec};
@@ -28,7 +28,7 @@ impl Launcher for LinuxPlatform {
         }
     }
 
-    fn folder_programs(&self) -> Vec<crate::types::FolderProgram> {
+    fn folder_programs(&self) -> Vec<filemar_core::folder_apps::FolderApp> {
         folder_programs::find()
     }
 
@@ -119,7 +119,7 @@ impl System for LinuxPlatform {
     }
 
     fn ui_language(&self) -> String {
-        fonts::ui_language()
+        xdg::message_locale()
     }
 
     fn accent_colors(&self) -> Option<crate::types::AccentColors> {

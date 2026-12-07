@@ -2,22 +2,21 @@
 //! created with the desktop's thumbnailer and stored there ([`super::thumbnailers`]); the own image decoder is the
 //! last fallback (no thumbnailer installed for the type).
 
-use super::thumb_cache::{cache_name, mtime_secs, stored_mtime};
+use super::thumb_cache::{CacheSize, cache_name, mtime_secs, stored_mtime};
 use super::xdg;
 use crate::common::image_util::decode;
 use crate::types::Image;
 use std::path::{Path, PathBuf};
 
-/// Cache folders with their pixel size, smallest first.
-const SIZES: &[(&str, u32)] = &[("normal", 128), ("large", 256), ("x-large", 512), ("xx-large", 1024)];
-
 /// Cached thumbnail files for `path`. `big_enough`: the size folders that hold `size` px, the best fitting first;
 /// otherwise the smaller ones, the biggest first.
 fn candidates(root: &Path, path: &Path, size: u32, big_enough: bool) -> Vec<PathBuf> {
     let name = cache_name(path);
-    let first = SIZES.iter().position(|(_, px)| *px >= size).unwrap_or(SIZES.len() - 1);
-    let folders: Vec<usize> = if big_enough { (first..SIZES.len()).collect() } else { (0..first).rev().collect() };
-    folders.into_iter().map(|i| root.join(SIZES[i].0).join(&name)).collect()
+    let first = CacheSize::for_px(size) as usize;
+    let all = &CacheSize::ALL;
+    let folders: Vec<CacheSize> =
+        if big_enough { all[first..].to_vec() } else { all[..first].iter().rev().copied().collect() };
+    folders.into_iter().map(|s| root.join(s.folder()).join(&name)).collect()
 }
 
 /// The first cached thumbnail made for the file as it is now: its `Thumb::MTime` equals the file's time (a file

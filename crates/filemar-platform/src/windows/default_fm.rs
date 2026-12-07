@@ -10,12 +10,16 @@ use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify
 
 const VERB: &str = "filemar";
 const PREVIOUS: &str = "filemarPrevious";
-/// Registry classes and the argument filemar gets for each (`::{CLSID}`, see `filemar_core::launch`).
-const CLASSES: [(&str, &str); 3] = [
-    ("Directory", "\"%1\""),
-    ("Drive", "\"%1\""),
-    (r"CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}", "\"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\""),
-];
+/// Registry classes and the argument filemar gets for each (This PC's parsing name `::{CLSID}`, which
+/// `filemar_core::launch` resolves).
+fn classes() -> [(String, String); 3] {
+    let this_pc = filemar_core::launch::THIS_PC_CLSID;
+    [
+        ("Directory".to_owned(), "\"%1\"".to_owned()),
+        ("Drive".to_owned(), "\"%1\"".to_owned()),
+        (format!(r"CLSID\{this_pc}"), format!("\"::{this_pc}\"")),
+    ]
+}
 
 fn shell_key(class: &str) -> String {
     format!(r"Software\Classes\{class}\shell")
@@ -24,7 +28,7 @@ fn shell_key(class: &str) -> String {
 /// Enabled and pointing to `exe` (a moved program counts as off, so turning it on registers it again).
 pub(super) fn is_default(exe: &Path) -> bool {
     let exe = exe.to_string_lossy().to_lowercase();
-    CLASSES.iter().all(|(class, _)| {
+    classes().iter().all(|(class, _)| {
         let key = shell_key(class);
         let command = registry::user_string(&format!(r"{key}\{VERB}\command"), "");
         registry::user_string(&key, "").as_deref() == Some(VERB)
@@ -33,8 +37,8 @@ pub(super) fn is_default(exe: &Path) -> bool {
 }
 
 pub(super) fn set(exe: Option<&Path>) -> io::Result<()> {
-    for (class, arg) in CLASSES {
-        let key = shell_key(class);
+    for (class, arg) in classes() {
+        let key = shell_key(&class);
         let current = registry::user_string(&key, "");
         match exe {
             Some(exe) => {

@@ -2,15 +2,18 @@
 //! managers, terminals and editors, and every entry that handles folders (`inode/directory`).
 
 use super::desktop_entry::{self, DesktopEntry};
+use super::mime::DIRECTORY;
 use super::xdg;
-use crate::types::FolderProgram;
+use crate::common::{ExecLine, ExecPiece, FieldCode};
+use filemar_core::folder_apps::FolderApp;
+use filemar_core::program::{Arg, ArgTemplate, Piece, Placeholder, Program};
 use std::collections::HashSet;
 use std::path::Path;
 
 /// Categories of desktop entries that make sense for a folder.
 const CATEGORIES: [&str; 4] = ["FileManager", "TerminalEmulator", "TextEditor", "IDE"];
 
-pub(super) fn find() -> Vec<FolderProgram> {
+pub(super) fn find() -> Vec<FolderApp> {
     let mut scan = Scan { langs: xdg::languages(), seen: HashSet::new(), found: Vec::new() };
     // The user's own entries come first in the data folders and win over the system's of the same id.
     for dir in xdg::data_dirs().into_iter().map(|d| d.join("applications")) {
@@ -30,7 +33,7 @@ struct Scan {
     langs: Vec<String>,
     /// Desktop file IDs already taken (an earlier data folder wins).
     seen: HashSet<String>,
-    found: Vec<FolderProgram>,
+    found: Vec<FolderApp>,
 }
 
 impl Scan {
@@ -61,7 +64,7 @@ impl Scan {
 }
 
 /// The program of one desktop entry, when it is meant for folders.
-fn program(text: &str, langs: &[String]) -> Option<FolderProgram> {
+fn program(text: &str, langs: &[String]) -> Option<FolderApp> {
     let entry: DesktopEntry = desktop_entry::parse(text, langs);
     let (exec, mut categories, mut mime, mut no_display) = (entry.exec?, "", "", false);
     let mut in_group = false;
@@ -78,46 +81,37 @@ fn program(text: &str, langs: &[String]) -> Option<FolderProgram> {
         }
     }
     let wanted =
-        mime.split(';').any(|m| m == "inode/directory") || categories.split(';').any(|c| CATEGORIES.contains(&c));
+        mime.split(';').any(|m| m == DIRECTORY.as_str()) || categories.split(';').any(|c| CATEGORIES.contains(&c));
+    let is_filemar =
+        exec.args().iter().flat_map(|a| a.pieces()).any(|p| matches!(p, ExecPiece::Text(t) if t.contains("filemar")));
     // Programs inside a terminal (vim) and filemar itself are left out.
-    if !wanted || entry.hidden || no_display || entry.terminal || exec.contains("filemar") || entry.name.is_empty() {
+    if !wanted || entry.hidden || no_display || entry.terminal || is_filemar || entry.name.is_empty() {
         return None;
     }
     let terminal = categories.split(';').any(|c| c == "TerminalEmulator");
-    let (program, arguments) = arguments(&exec, terminal)?;
-    Some(FolderProgram { name: entry.name, program, arguments })
+    let (program, args) = call(&exec, terminal)?;
+    Some(FolderApp::new(entry.name, Some(program), args))
 }
 
-/// The program and the argument line of an `Exec` value: `%f %F %u %U` become `{path}` (a file manager or editor
-/// without one gets `{path}` added; a terminal opens in the folder by itself), other field codes are dropped.
-fn arguments(exec: &str, terminal: bool) -> Option<(String, String)> {
-    let mut parts = desktop_entry::split_exec(exec).into_iter();
-    let program = parts.next()?;
-    let mut args: Vec<String> = Vec::new();
-    let mut has_path = false;
-    for arg in parts {
-        let mut out = String::with_capacity(arg.len());
-        let mut chars = arg.chars();
-        while let Some(c) = chars.next() {
-            if c != '%' {
-                out.push(c);
-                continue;
-            }
-            match chars.next() {
-                Some('f' | 'F' | 'u' | 'U') => {
-                    out.push_str("{path}");
-                    has_path = true;
-                }
-                Some('%') => out.push('%'),
-                _ => {}
-            }
-        }
-        if !out.is_empty() {
-            args.push(if out.contains(char::is_whitespace) { format!("\"{out}\"") } else { out });
+/// The program and the arguments of an `Exec` value: the file codes become the folder ([`Placeholder::Path`]; a file
+/// manager or editor without one gets it added, a terminal opens in the folder by itself), the other codes are
+/// dropped.
+fn call(exec: &ExecLine<FieldCode>, terminal: bool) -> Option<(Program, ArgTemplate)> {
+    let program = Program::new(&exec.program()?)?;
+    let mut args: Vec<Arg> = Vec::new();
+    for arg in &exec.args()[1..] {
+        let pieces = arg.pieces().iter().filter_map(|piece| match piece {
+            ExecPiece::Text(text) => Some(Piece::Text(text.clone())),
+            ExecPiece::Code { code, .. } if code.is_file() => Some(Piece::Placeholder(Placeholder::Path)),
+            ExecPiece::Code { .. } => None,
+        });
+        let arg: Arg = pieces.collect();
+        if !arg.is_empty() {
+            args.push(arg);
         }
     }
-    if !has_path && !terminal {
-        args.push("{path}".to_owned());
+    if !exec.uses(FieldCode::is_file) && !terminal {
+        args.push(Placeholder::Path.into());
     }
-    Some((program, args.join(" ")))
+    Some((program, args.into_iter().collect()))
 }

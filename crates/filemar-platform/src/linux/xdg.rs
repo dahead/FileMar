@@ -91,15 +91,25 @@ pub(crate) fn uri_to_path(uri: &str) -> Option<PathBuf> {
     Some(PathBuf::from(OsStr::from_bytes(&bytes)))
 }
 
-/// The user's language for localized keys (`de_DE.UTF-8` -> `de_DE`, `de`).
+/// The message language from the environment (`LC_ALL`, `LC_MESSAGES`, `LANGUAGE`, `LANG`, the first one set and
+/// not `C` / `POSIX`), e.g. "de_DE.UTF-8"; empty when none is set.
+pub(super) fn message_locale() -> String {
+    ["LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"]
+        .iter()
+        .filter_map(|var| std::env::var(var).ok())
+        .map(|value| value.split(':').next().unwrap_or("").to_owned())
+        .find(|value| !value.is_empty() && value != "C" && value != "POSIX")
+        .unwrap_or_default()
+}
+
+/// The user's language for localized keys, from [`message_locale`] (`de_DE.UTF-8` -> `de_DE`, `de`).
 pub(super) fn languages() -> Vec<String> {
-    let raw = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|s| !s.is_empty()));
-    let Some(raw) = raw else { return Vec::new() };
+    let raw = message_locale();
     let base = raw.split(['.', '@']).next().unwrap_or("");
     let mut langs = vec![base.to_owned()];
     if let Some((lang, _)) = base.split_once('_') {
         langs.push(lang.to_owned());
     }
-    langs.retain(|l| !l.is_empty() && l != "C" && l != "POSIX");
+    langs.retain(|l| !l.is_empty());
     langs
 }

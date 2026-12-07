@@ -121,22 +121,36 @@ pub struct Volume {
     pub name: String,
 }
 
-/// A program that can open a folder (Settings → "Open with" for folders): `{path}` in the arguments is the folder.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FolderProgram {
-    pub name: String,
-    pub program: String,
-    pub arguments: String,
+/// A desktop file ID, e.g. `org.gnome.TextEditor.desktop` (a file in a subfolder of `applications` has the subfolder
+/// in it, `-` for `/`).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct DesktopId(String);
+
+impl DesktopId {
+    /// The ID written `text`; `None` for nothing written.
+    pub fn new(text: &str) -> Option<DesktopId> {
+        let text = text.trim();
+        (!text.is_empty()).then(|| DesktopId(text.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Display for DesktopId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
 }
 
 /// An application that can open a file (Linux desktop entry).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppInfo {
-    /// Desktop file id, e.g. `org.gnome.TextEditor.desktop`.
-    pub id: String,
+    pub id: DesktopId,
     pub name: String,
-    /// `Exec` line with field codes (`%f`, `%u`, ...).
-    pub exec: String,
+    /// The `Exec` value with its field codes.
+    pub exec: crate::common::ExecLine<crate::common::FieldCode>,
     pub icon: Option<String>,
     /// The default application for this file type.
     pub is_default: bool,

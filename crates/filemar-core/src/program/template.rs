@@ -180,9 +180,40 @@ impl fmt::Display for Arg {
     }
 }
 
+/// An argument made of `pieces`, adjacent text joined (as [`Arg::parse`] makes it).
+impl FromIterator<Piece> for Arg {
+    fn from_iter<I: IntoIterator<Item = Piece>>(pieces: I) -> Arg {
+        let mut out: Vec<Piece> = Vec::new();
+        for piece in pieces {
+            match piece {
+                Piece::Text(text) if text.is_empty() => {}
+                Piece::Text(text) => match out.last_mut() {
+                    Some(Piece::Text(last)) => last.push_str(&text),
+                    _ => out.push(Piece::Text(text)),
+                },
+                piece => out.push(piece),
+            }
+        }
+        Arg(out)
+    }
+}
+
+/// The argument that is just `placeholder`.
+impl From<Placeholder> for Arg {
+    fn from(placeholder: Placeholder) -> Arg {
+        Arg(vec![Piece::Placeholder(placeholder)])
+    }
+}
+
 /// A program's arguments.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ArgTemplate(Vec<Arg>);
+
+impl FromIterator<Arg> for ArgTemplate {
+    fn from_iter<I: IntoIterator<Item = Arg>>(args: I) -> ArgTemplate {
+        ArgTemplate(args.into_iter().collect())
+    }
+}
 
 impl ArgTemplate {
     /// The arguments of a typed line: white space separates, double quotes (and with [`PathStyle::Unix`] single
@@ -193,7 +224,7 @@ impl ArgTemplate {
 
     /// The one argument `placeholder`.
     pub fn of(placeholder: Placeholder) -> ArgTemplate {
-        ArgTemplate(vec![Arg(vec![Piece::Placeholder(placeholder)])])
+        ArgTemplate(vec![placeholder.into()])
     }
 
     pub fn args(&self) -> &[Arg] {

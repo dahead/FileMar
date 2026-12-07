@@ -16,7 +16,7 @@ mod shell;
 mod tokens;
 
 pub use args::{Args, ExplorerSwitch, Switch};
-pub use resolve::{Forwarded, LaunchLookup, Selection, Target, resolve};
+pub use resolve::{Forwarded, LaunchLookup, Selection, THIS_PC_CLSID, Target, resolve};
 pub use shell::{
     CustomShell, CustomShellId, ShellFamily, ShellId, ShellInfo, cd_command, find as find_shell, shell_choice,
     with_custom as with_custom_shells,

@@ -71,6 +71,20 @@ pub enum ShellFamily {
     Other,
 }
 
+impl ShellFamily {
+    /// How filemar talks to a shell, from its program's name (`/usr/bin/fish`, `pwsh.exe`); `Other` when unknown.
+    pub fn of_program(program: impl AsRef<Path>) -> ShellFamily {
+        let stem = program.as_ref().file_stem().and_then(|s| s.to_str()).unwrap_or_default().to_ascii_lowercase();
+        match stem.as_str() {
+            "fish" => ShellFamily::Fish,
+            "sh" | "bash" | "zsh" | "dash" | "ksh" | "mksh" | "oksh" | "yash" | "ash" | "busybox" => ShellFamily::Posix,
+            "pwsh" | "powershell" => ShellFamily::PowerShell,
+            "cmd" => ShellFamily::Cmd,
+            _ => ShellFamily::Other,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ShellInfo {
     /// Saved in settings and session.
@@ -120,7 +134,7 @@ impl CustomShell {
             name: name.to_owned(),
             program: PathBuf::from(program),
             args: self.call.args.written(),
-            family: family_of(program),
+            family: ShellFamily::of_program(program),
         })
     }
 }
@@ -151,18 +165,6 @@ impl From<StoredShell> for CustomShell {
 impl From<CustomShell> for StoredShell {
     fn from(c: CustomShell) -> Self {
         StoredShell { name: c.name, program: c.call.program, arguments: c.call.args }
-    }
-}
-
-/// How filemar talks to a shell, from its program's name (`/usr/bin/fish`, `pwsh.exe`); `Other` when unknown.
-pub(crate) fn family_of(program: &str) -> ShellFamily {
-    let stem = Path::new(program).file_stem().and_then(|s| s.to_str()).unwrap_or_default().to_ascii_lowercase();
-    match stem.as_str() {
-        "fish" => ShellFamily::Fish,
-        "sh" | "bash" | "zsh" | "dash" | "ksh" | "mksh" | "oksh" | "yash" | "ash" | "busybox" => ShellFamily::Posix,
-        "pwsh" | "powershell" => ShellFamily::PowerShell,
-        "cmd" => ShellFamily::Cmd,
-        _ => ShellFamily::Other,
     }
 }
 

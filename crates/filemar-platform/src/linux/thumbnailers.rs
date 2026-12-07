@@ -2,10 +2,12 @@
 //! gsf-office, …) and writing their results into the shared thumbnail cache, so filemar, Nautilus, Dolphin and
 //! the file pickers all use the same thumbnails (Thumbnail Managing Standard).
 
-use super::desktop_entry::{self, ExecArg};
-use super::mime::MimeDb;
+use super::desktop_entry;
+use super::mime::{MimeDb, MimeType};
 use super::thumbnailer_sandbox as sandbox;
 use super::xdg;
+use crate::common::{ExecCode, ExecLine};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
@@ -21,9 +23,34 @@ const TIMEOUT: Duration = Duration::from_secs(15);
 /// waiting worker at once.
 const FALLBACK_POLL: Duration = Duration::from_millis(15);
 
+/// The field codes of a thumbnailer's `Exec` value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ThumbCode {
+    /// `%i`: the file's path.
+    Input,
+    /// `%u`: the file's URI.
+    Uri,
+    /// `%o`: the image to write.
+    Output,
+    /// `%s`: the size in pixels.
+    Size,
+}
+
+impl ExecCode for ThumbCode {
+    fn of(letter: char) -> Option<ThumbCode> {
+        Some(match letter {
+            'i' => ThumbCode::Input,
+            'u' => ThumbCode::Uri,
+            'o' => ThumbCode::Output,
+            's' => ThumbCode::Size,
+            _ => return None,
+        })
+    }
+}
+
 /// Thumbnailer command lines (`Exec=`) per MIME type.
 struct Thumbnailers {
-    by_mime: HashMap<String, String>,
+    by_mime: HashMap<MimeType, ExecLine<ThumbCode>>,
 }
 
 fn thumbnailers() -> &'static Thumbnailers {
@@ -49,7 +76,7 @@ fn thumbnailers() -> &'static Thumbnailers {
 
 /// Adds the MIME types of one `.thumbnailer` file whose program is installed (types already known stay). Only the
 /// `[Thumbnailer Entry]` group counts; keys may have spaces around `=`, and values have their string escapes undone.
-fn add_entry(text: &str, by_mime: &mut HashMap<String, String>) {
+fn add_entry(text: &str, by_mime: &mut HashMap<MimeType, ExecLine<ThumbCode>>) {
     let (mut exec, mut try_exec, mut types) = (None, None, None);
     let mut in_group = false;
     for line in text.lines().map(str::trim) {
@@ -60,19 +87,19 @@ fn add_entry(text: &str, by_mime: &mut HashMap<String, String>) {
         let Some((key, value)) = line.split_once('=').filter(|_| in_group) else { continue };
         let value = value.trim();
         match key.trim() {
-            "Exec" => exec = Some(desktop_entry::unescape(value)),
+            "Exec" => exec = Some(ExecLine::parse(&desktop_entry::unescape(value))),
             "TryExec" => try_exec = Some(desktop_entry::unescape(value)),
             "MimeType" => types = Some(value),
             _ => {}
         }
     }
     let (Some(exec), Some(types)) = (exec, types) else { return };
-    let program = try_exec.or_else(|| desktop_entry::split_exec(&exec).into_iter().next()).unwrap_or_default();
+    let program = try_exec.or_else(|| exec.program().map(Cow::into_owned)).unwrap_or_default();
     if !installed(&program) {
         return;
     }
-    for mime in types.split(';').map(str::trim).filter(|m| !m.is_empty()) {
-        by_mime.entry(mime.to_owned()).or_insert_with(|| exec.clone());
+    for mime in types.split(';').filter_map(MimeType::new) {
+        by_mime.entry(mime).or_insert_with(|| exec.clone());
     }
 }
 
@@ -81,12 +108,6 @@ fn installed(program: &str) -> bool {
         return Path::new(program).is_file();
     }
     std::env::var_os("PATH").is_some_and(|paths| std::env::split_paths(&paths).any(|d| d.join(program).is_file()))
-}
-
-/// Cache folder for a request of `size` px: the smallest standard size that is big enough.
-fn cache_folder(size: u32) -> (&'static str, u32) {
-    const SIZES: [(&str, u32); 4] = [("normal", 128), ("large", 256), ("x-large", 512), ("xx-large", 1024)];
-    SIZES.into_iter().find(|&(_, px)| px >= size).unwrap_or(SIZES[3])
 }
 
 /// Creates the thumbnail of `path` with the desktop's thumbnailer for its type and stores it in the shared cache
@@ -111,8 +132,9 @@ pub(super) fn create(root: &Path, path: &Path, size: u32) -> Option<PathBuf> {
     if std::fs::read(&fail).ok().and_then(|data| super::thumb_cache::stored_mtime(&data)) == Some(mtime) {
         return None;
     }
-    let (folder, px) = cache_folder(size);
-    let dir = root.join(folder);
+    let cache_size = super::thumb_cache::CacheSize::for_px(size);
+    let px = cache_size.px();
+    let dir = root.join(cache_size.folder());
     create_private_dir(&dir).ok()?;
     let target = dir.join(&file_name);
     // The thumbnailer writes into a new folder of this run only (the only one it can write to in the sandbox);
@@ -148,10 +170,19 @@ fn run_dir() -> Option<PathBuf> {
     Some(dir)
 }
 
-/// Runs a thumbnailer command line (`%i` path, `%u` URI, `%o` output, `%s` size) with a time limit, in the
-/// sandbox when the system has one. The line is split like a desktop entry's `Exec` (double quotes keep spaces).
-fn run(exec: &str, path: &Path, uri: &str, out: &Path, size: u32) -> bool {
-    let mut parts = desktop_entry::split_marked(exec).into_iter().map(|arg| expand(&arg, path, uri, out, size));
+/// Runs a thumbnailer command line with a time limit, in the sandbox when the system has one. Its codes expand from
+/// bytes: paths go in whole, never split at spaces, and a name that is no UTF-8 stays as it is.
+fn run(exec: &ExecLine<ThumbCode>, path: &Path, uri: &str, out: &Path, size: u32) -> bool {
+    let size_text = size.to_string();
+    let value = |code| {
+        Some(Cow::Borrowed(match code {
+            ThumbCode::Input => path.as_os_str().as_bytes(),
+            ThumbCode::Uri => uri.as_bytes(),
+            ThumbCode::Output => out.as_os_str().as_bytes(),
+            ThumbCode::Size => size_text.as_bytes(),
+        }))
+    };
+    let mut parts = exec.args().iter().filter_map(|arg| arg.expand(value)).map(OsString::from_vec);
     let Some(program) = parts.next() else { return false };
     let mut command = match (sandbox::available(), out.parent()) {
         (true, Some(out_dir)) => sandbox::command(&program, path, out_dir),
@@ -205,42 +236,6 @@ fn exits_within(child: &mut Child, limit: Duration) -> bool {
             _ => return false,
         }
     }
-}
-
-/// One argument with its field codes replaced, built from bytes (paths go in whole, never split at spaces, and a
-/// name that is no UTF-8 stays as it is). A code inside a quoted command string (`sh -c "convert %i %o"`) expands
-/// shell-quoted, so a file name cannot add commands.
-fn expand(arg: &ExecArg, path: &Path, uri: &str, out: &Path, size: u32) -> OsString {
-    let mut bytes: Vec<u8> = Vec::with_capacity(arg.text.len());
-    let mut chars = arg.text.char_indices();
-    while let Some((at, c)) = chars.next() {
-        if c != '%' {
-            let mut buf = [0; 4];
-            bytes.extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
-            continue;
-        }
-        let size_text;
-        let value: &[u8] = match chars.next().map(|(_, code)| code) {
-            Some('i') => path.as_os_str().as_bytes(),
-            Some('u') => uri.as_bytes(),
-            Some('o') => out.as_os_str().as_bytes(),
-            Some('s') => {
-                size_text = size.to_string();
-                size_text.as_bytes()
-            }
-            Some('%') => {
-                bytes.push(b'%');
-                continue;
-            }
-            _ => continue,
-        };
-        if arg.quoted_codes.contains(&at) {
-            desktop_entry::shell_quote(&mut bytes, value);
-        } else {
-            bytes.extend_from_slice(value);
-        }
-    }
-    OsString::from_vec(bytes)
 }
 
 /// Reads the thumbnailer's output, scales it to the cache size and writes it with the standard's tags

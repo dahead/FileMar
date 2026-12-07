@@ -4,29 +4,111 @@
 
 use super::mime_magic::Magic;
 use super::xdg;
+use std::borrow::{Borrow, Cow};
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
+use std::fmt;
 use std::path::Path;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
-pub(crate) const DIRECTORY: &str = "inode/directory";
-pub(crate) const UNKNOWN: &str = "application/octet-stream";
+pub(crate) static DIRECTORY: MimeType = MimeType::fixed("inode/directory");
+pub(crate) static UNKNOWN: MimeType = MimeType::fixed("application/octet-stream");
+pub(crate) static PLAIN_TEXT: MimeType = MimeType::fixed("text/plain");
+static FIFO: MimeType = MimeType::fixed("inode/fifo");
+static SOCKET: MimeType = MimeType::fixed("inode/socket");
+static BLOCK_DEVICE: MimeType = MimeType::fixed("inode/blockdevice");
+static CHAR_DEVICE: MimeType = MimeType::fixed("inode/chardevice");
+
+/// A MIME type (`text/x-rust`), as the database writes it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct MimeType(Cow<'static, str>);
+
+impl MimeType {
+    const fn fixed(name: &'static str) -> MimeType {
+        MimeType(Cow::Borrowed(name))
+    }
+
+    /// The type written `text` (`media/subtype`); `None` without a `/`.
+    pub(crate) fn new(text: &str) -> Option<MimeType> {
+        let text = text.trim();
+        text.split_once('/').filter(|(m, s)| !m.is_empty() && !s.is_empty()).map(|_| MimeType(text.to_owned().into()))
+    }
+
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// The media part (`text` of `text/x-rust`).
+    pub(crate) fn media(&self) -> &str {
+        self.0.split('/').next().unwrap_or_default()
+    }
+
+    /// A text type: every one of them is also `text/plain`.
+    pub(crate) fn is_text(&self) -> bool {
+        self.media() == "text"
+    }
+
+    /// The icon theme name of the type itself (`text-x-rust`).
+    fn icon_name(&self) -> String {
+        self.0.replace('/', "-")
+    }
+}
+
+/// Looked up by its text in the database's maps.
+impl Borrow<str> for MimeType {
+    fn borrow(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for MimeType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// A type with the weight of the `globs2` line that gave it.
+#[derive(Clone, Debug)]
+struct Weighted {
+    weight: u32,
+    mime: MimeType,
+}
+
+/// Case of a file name pattern.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Case {
+    /// Matched against the lowercase name (the pattern is lowercase too).
+    Ignored,
+    /// `cs` flag: matched against the name as it is.
+    Sensitive,
+}
+
+/// A file name pattern with wild cards (`*.so.[0-9]*`, `README*`).
+#[derive(Clone, Debug)]
+struct Glob {
+    weight: u32,
+    mime: MimeType,
+    pattern: String,
+    case: Case,
+}
 
 #[derive(Default)]
 pub(crate) struct MimeDb {
-    /// Lowercase extension (may contain dots, e.g. "tar.gz") -> (weight, type).
-    by_ext: HashMap<String, (u32, String)>,
-    /// Whole names (`Makefile`, `meson.build`), lowercase -> (weight, type); `exact_names` for case-sensitive ones.
-    names: HashMap<String, (u32, String)>,
-    exact_names: HashMap<String, (u32, String)>,
-    /// The other patterns (`*.so.[0-9]*`, `README*`): weight, type, pattern (lowercase unless case-sensitive).
-    patterns: Vec<(u32, String, String, bool)>,
+    /// Lowercase extension (may contain dots, e.g. "tar.gz").
+    by_ext: HashMap<String, Weighted>,
+    /// Whole names (`Makefile`, `meson.build`), lowercase; `exact_names` for case-sensitive ones.
+    names: HashMap<String, Weighted>,
+    exact_names: HashMap<String, Weighted>,
+    /// The other patterns.
+    patterns: Vec<Glob>,
     /// Content rules, read on first use (only files whose name tells nothing need them).
     magic: OnceLock<Magic>,
-    icons: HashMap<String, String>,
-    generic_icons: HashMap<String, String>,
-    parents: HashMap<String, Vec<String>>,
+    /// Icon theme names: the type's own and its generic one.
+    icons: HashMap<MimeType, String>,
+    generic_icons: HashMap<MimeType, String>,
+    parents: HashMap<MimeType, Vec<MimeType>>,
     /// Descriptions already read from `mime/<type>.xml` (each file is read at most once).
-    comments: Mutex<HashMap<String, Option<String>>>,
+    comments: Mutex<HashMap<MimeType, Option<String>>>,
 }
 
 impl MimeDb {
@@ -43,7 +125,9 @@ impl MimeDb {
                 parse_pairs(&read("icons"), &mut db.icons);
                 parse_pairs(&read("generic-icons"), &mut db.generic_icons);
                 for (child, parent) in read("subclasses").lines().filter_map(|l| l.split_once(' ')) {
-                    db.parents.entry(child.to_owned()).or_default().push(parent.to_owned());
+                    if let (Some(child), Some(parent)) = (MimeType::new(child), MimeType::new(parent)) {
+                        db.parents.entry(child).or_default().push(parent);
+                    }
                 }
             }
             db
@@ -54,35 +138,46 @@ impl MimeDb {
     /// file the first of two lines with the same weight wins (shared-mime-info: `application/json` before
     /// `application/schema+json` for `*.json`); a later file, from a more important folder, overwrites on equal weight.
     pub(crate) fn add_globs(&mut self, text: &str) {
-        let mut file = [HashMap::new(), HashMap::new(), HashMap::new()];
+        let mut file: [HashMap<String, Weighted>; 3] = Default::default();
         for line in text.lines().filter(|l| !l.starts_with('#')) {
             let mut parts = line.split(':');
             let (Some(weight), Some(mime), Some(glob)) = (parts.next(), parts.next(), parts.next()) else { continue };
-            let case_sensitive = parts.next().is_some_and(|flags| flags.split(',').any(|f| f == "cs"));
+            let Some(mime) = MimeType::new(mime) else { continue };
+            let case = match parts.next().is_some_and(|flags| flags.split(',').any(|f| f == "cs")) {
+                true => Case::Sensitive,
+                false => Case::Ignored,
+            };
             let weight = weight.parse().unwrap_or(50);
             let wild = |s: &str| s.contains(['*', '?', '[']);
             let (map, key) = match glob.strip_prefix("*.") {
                 Some(ext) if !wild(ext) => (0, ext.to_lowercase()),
                 _ if wild(glob) => {
-                    let pattern = if case_sensitive { glob.to_owned() } else { glob.to_lowercase() };
-                    self.patterns.push((weight, mime.to_owned(), pattern, case_sensitive));
+                    let pattern = if case == Case::Sensitive { glob.to_owned() } else { glob.to_lowercase() };
+                    self.patterns.push(Glob { weight, mime, pattern, case });
                     continue;
                 }
-                _ if case_sensitive => (1, glob.to_owned()),
+                _ if case == Case::Sensitive => (1, glob.to_owned()),
                 _ => (2, glob.to_lowercase()),
             };
-            let entry = file[map].entry(key).or_insert((0, String::new()));
-            if weight > entry.0 || entry.1.is_empty() {
-                *entry = (weight, mime.to_owned());
+            // The first line of a weight wins within the file.
+            match file[map].entry(key) {
+                Entry::Occupied(mut e) if weight > e.get().weight => *e.get_mut() = Weighted { weight, mime },
+                Entry::Occupied(_) => {}
+                Entry::Vacant(e) => {
+                    e.insert(Weighted { weight, mime });
+                }
             }
         }
         let [by_ext, exact_names, names] = file;
         for (map, file) in [(&mut self.by_ext, by_ext), (&mut self.exact_names, exact_names), (&mut self.names, names)]
         {
-            for (key, (weight, mime)) in file {
-                let entry = map.entry(key).or_insert((0, String::new()));
-                if weight >= entry.0 {
-                    *entry = (weight, mime);
+            for (key, found) in file {
+                match map.entry(key) {
+                    Entry::Occupied(mut e) if found.weight >= e.get().weight => *e.get_mut() = found,
+                    Entry::Occupied(_) => {}
+                    Entry::Vacant(e) => {
+                        e.insert(found);
+                    }
                 }
             }
         }
@@ -90,45 +185,47 @@ impl MimeDb {
 
     /// Type of a file name, as the standard orders it: a whole name (`Makefile`), then the longest matching
     /// extension ("a.tar.gz" -> tar.gz), then the other patterns (the highest weight, then the longest pattern).
-    pub(crate) fn type_for_name(&self, name: &str) -> &str {
+    pub(crate) fn type_for_name(&self, name: &str) -> &MimeType {
         let lower = name.to_lowercase();
-        if let Some((_, mime)) = self.exact_names.get(name).or_else(|| self.names.get(&lower)) {
-            return mime;
+        if let Some(found) = self.exact_names.get(name).or_else(|| self.names.get(&lower)) {
+            return &found.mime;
         }
         let mut rest = lower.as_str();
         while let Some(dot) = rest.find('.') {
             rest = &rest[dot + 1..];
-            if let Some((_, mime)) = self.by_ext.get(rest) {
-                return mime;
+            if let Some(found) = self.by_ext.get(rest) {
+                return &found.mime;
             }
         }
-        let matching =
-            self.patterns.iter().filter(|(_, _, pattern, cs)| glob_match(pattern, if *cs { name } else { &lower }));
-        matching.max_by_key(|(weight, _, pattern, _)| (*weight, pattern.len())).map_or(UNKNOWN, |(_, mime, _, _)| mime)
+        let matching = self.patterns.iter().filter(|g| {
+            let name = if g.case == Case::Sensitive { name } else { &lower };
+            glob_match(&g.pattern, name)
+        });
+        matching.max_by_key(|g| (g.weight, g.pattern.len())).map_or(&UNKNOWN, |g| &g.mime)
     }
 
     /// Type of a file: by its name, else by its content (read only then; a file filemar cannot read stays
     /// unknown). For single files ("Open with"), not for whole folders.
-    pub(crate) fn type_for_path(&self, path: &Path) -> &str {
+    pub(crate) fn type_for_path(&self, path: &Path) -> &MimeType {
         use std::os::unix::fs::FileTypeExt as _;
         // Special files are never opened: reading a named pipe or a device blocks or has effects.
         if let Ok(kind) = std::fs::metadata(path).map(|m| m.file_type()) {
             let special = [
-                (kind.is_dir(), DIRECTORY),
-                (kind.is_fifo(), "inode/fifo"),
-                (kind.is_socket(), "inode/socket"),
-                (kind.is_block_device(), "inode/blockdevice"),
-                (kind.is_char_device(), "inode/chardevice"),
+                (kind.is_dir(), &DIRECTORY),
+                (kind.is_fifo(), &FIFO),
+                (kind.is_socket(), &SOCKET),
+                (kind.is_block_device(), &BLOCK_DEVICE),
+                (kind.is_char_device(), &CHAR_DEVICE),
             ];
             if let Some(&(_, mime)) = special.iter().find(|(is, _)| *is) {
                 return mime;
             }
         }
-        let by_name = path.file_name().map_or(UNKNOWN, |n| self.type_for_name(&n.to_string_lossy()));
-        if by_name != UNKNOWN {
+        let by_name = path.file_name().map_or(&UNKNOWN, |n| self.type_for_name(&n.to_string_lossy()));
+        if *by_name != UNKNOWN {
             return by_name;
         }
-        self.magic().type_of_file(path).unwrap_or(UNKNOWN)
+        self.magic().type_of_file(path).unwrap_or(&UNKNOWN)
     }
 
     fn magic(&self) -> &Magic {
@@ -138,42 +235,41 @@ impl MimeDb {
         })
     }
 
-    pub(crate) fn type_for_ext(&self, ext: &str) -> &str {
-        self.by_ext.get(ext).map_or(UNKNOWN, |(_, m)| m.as_str())
+    pub(crate) fn type_for_ext(&self, ext: &str) -> &MimeType {
+        self.by_ext.get(ext).map_or(&UNKNOWN, |found| &found.mime)
     }
 
-    /// Direct parent types (`text/x-rust` -> `text/plain`); every `text/*` is also `text/plain`.
-    pub(super) fn parents(&self, mime: &str) -> Vec<&str> {
-        let mut result: Vec<&str> =
-            self.parents.get(mime).map(|p| p.iter().map(String::as_str).collect()).unwrap_or_default();
-        if mime.starts_with("text/") && mime != "text/plain" && !result.contains(&"text/plain") {
-            result.push("text/plain");
+    /// Direct parent types (`text/x-rust` -> `text/plain`); every text type is also `text/plain`.
+    pub(super) fn parents<'a>(&'a self, mime: &MimeType) -> Vec<&'a MimeType> {
+        let mut result: Vec<&MimeType> = self.parents.get(mime).map(|p| p.iter().collect()).unwrap_or_default();
+        if mime.is_text() && *mime != PLAIN_TEXT && !result.contains(&&PLAIN_TEXT) {
+            result.push(&PLAIN_TEXT);
         }
         result
     }
 
     /// Icon names to try, best first: specific icon, `type-subtype`, generic icon, `media-x-generic`.
-    pub(crate) fn icon_names(&self, mime: &str) -> Vec<String> {
+    pub(crate) fn icon_names(&self, mime: &MimeType) -> Vec<String> {
         let mut names = Vec::new();
-        if mime == DIRECTORY {
+        if *mime == DIRECTORY {
             return vec!["folder".into(), "inode-directory".into()];
         }
         if let Some(icon) = self.icons.get(mime) {
             names.push(icon.clone());
         }
-        names.push(mime.replace('/', "-"));
+        names.push(mime.icon_name());
         if let Some(icon) = self.generic_icons.get(mime) {
             names.push(icon.clone());
         }
-        let media = mime.split('/').next().unwrap_or("application");
-        names.push(format!("{media}-x-generic"));
+        names.push(format!("{}-x-generic", mime.media()));
         names.extend(["text-x-generic".into(), "unknown".into()]);
         names
     }
 
     /// Description of a type in the user's language ("Rust source code", "Rust-Quelltext").
-    pub(super) fn comment(&self, mime: &str) -> Option<String> {
-        if let Some(known) = self.comments.lock().unwrap().get(mime) {
+    pub(super) fn comment(&self, mime: &MimeType) -> Option<String> {
+        let comments = || self.comments.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(known) = comments().get(mime) {
             return known.clone();
         }
         let langs = xdg::languages();
@@ -181,7 +277,7 @@ impl MimeDb {
             let xml = std::fs::read_to_string(dir.join("mime").join(format!("{mime}.xml"))).ok()?;
             comment_from_xml(&xml, &langs)
         });
-        self.comments.lock().unwrap().insert(mime.to_owned(), comment.clone());
+        comments().insert(mime.clone(), comment.clone());
         comment
     }
 }
@@ -242,9 +338,11 @@ fn class_match(p: &[char], c: char) -> Option<usize> {
     None
 }
 
-fn parse_pairs(text: &str, map: &mut HashMap<String, String>) {
+fn parse_pairs(text: &str, map: &mut HashMap<MimeType, String>) {
     for (key, value) in text.lines().filter_map(|l| l.split_once(':')) {
-        map.insert(key.to_owned(), value.to_owned());
+        if let Some(mime) = MimeType::new(key) {
+            map.insert(mime, value.to_owned());
+        }
     }
 }
 

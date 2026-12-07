@@ -3,6 +3,7 @@
 //! `MIME-Magic\0\n` header, then `[priority:type]` sections of rules `[indent]>offset=<u16 length><value>
 //! [&<mask>][~word-size][+range]\n`; a rule with a greater indent is only checked when the one above it matched.
 
+use super::mime::{MimeType, PLAIN_TEXT};
 use std::io::Read;
 use std::path::Path;
 
@@ -22,7 +23,7 @@ pub(crate) struct Magic {
 
 struct Section {
     priority: u32,
-    mime: String,
+    mime: MimeType,
     rules: Vec<Rule>,
 }
 
@@ -55,8 +56,9 @@ impl Magic {
                 let Some(end) = rest.iter().position(|&b| b == b'\n') else { return };
                 let header = String::from_utf8_lossy(&rest[1..end]);
                 let Some((priority, mime)) = header.trim_end_matches(']').split_once(':') else { return };
+                let Some(mime) = MimeType::new(mime) else { return };
                 let priority = priority.parse().unwrap_or(50);
-                self.sections.push(Section { priority, mime: mime.to_owned(), rules: Vec::new() });
+                self.sections.push(Section { priority, mime, rules: Vec::new() });
                 rest = &rest[end + 1..];
                 continue;
             }
@@ -69,13 +71,13 @@ impl Magic {
     }
 
     /// The type of `data` (the start of a file): the first matching section, else `None`.
-    pub(crate) fn type_of(&self, data: &[u8]) -> Option<&str> {
-        self.sections.iter().find(|s| any_match(&s.rules, data)).map(|s| s.mime.as_str())
+    pub(crate) fn type_of(&self, data: &[u8]) -> Option<&MimeType> {
+        self.sections.iter().find(|s| any_match(&s.rules, data)).map(|s| &s.mime)
     }
 
     /// The type of the file at `path` by its content; a file no rule knows is `text/plain` when its start reads
     /// as text (an empty file too: a new document), else `None`.
-    pub(crate) fn type_of_file(&self, path: &Path) -> Option<&str> {
+    pub(crate) fn type_of_file(&self, path: &Path) -> Option<&MimeType> {
         use std::os::unix::fs::OpenOptionsExt as _;
         // Without blocking, and regular files only: a named pipe put in the file's place since it was checked must
         // not stop the worker.
@@ -89,7 +91,7 @@ impl Magic {
         }
         let mut data = Vec::with_capacity(self.extent.max(TEXT_SAMPLE));
         file.take(self.extent.max(TEXT_SAMPLE) as u64).read_to_end(&mut data).ok()?;
-        self.type_of(&data).or_else(|| looks_like_text(&data[..data.len().min(TEXT_SAMPLE)]).then_some("text/plain"))
+        self.type_of(&data).or_else(|| looks_like_text(&data[..data.len().min(TEXT_SAMPLE)]).then_some(&PLAIN_TEXT))
     }
 }
 

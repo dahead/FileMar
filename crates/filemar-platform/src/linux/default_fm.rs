@@ -2,14 +2,14 @@
 //! `mimeapps.list`. A desktop entry is written to `~/.local/share/applications` when no installed one exists
 //! (AppImage, a build started from its folder).
 
-use super::desktop_entry::list_entries;
+use super::desktop_entry::{ListGroup, list_entries};
+use super::mime::{DIRECTORY, MimeType};
 use super::xdg;
 use std::io;
 use std::path::{Path, PathBuf};
 
 const DESKTOP_ID: &str = "filemar.desktop";
-const MIME: &str = "inode/directory";
-const GROUP: &str = "[Default Applications]";
+const GROUP: ListGroup = ListGroup::Default;
 
 fn mimeapps() -> PathBuf {
     xdg::config_home().join("mimeapps.list")
@@ -17,7 +17,7 @@ fn mimeapps() -> PathBuf {
 
 pub(super) fn is_default() -> bool {
     let text = std::fs::read_to_string(mimeapps()).unwrap_or_default();
-    list_entries(&text, GROUP, MIME).first().is_some_and(|id| id == DESKTOP_ID)
+    list_entries(&text, GROUP, &DIRECTORY).first().is_some_and(|id| id.as_str() == DESKTOP_ID)
 }
 
 pub(super) fn set(exe: Option<&Path>) -> io::Result<()> {
@@ -34,7 +34,7 @@ pub(super) fn set(exe: Option<&Path>) -> io::Result<()> {
     } else if !is_default() {
         return Ok(());
     }
-    let updated = with_default(&text, MIME, DESKTOP_ID, exe.is_some());
+    let updated = with_default(&text, &DIRECTORY, DESKTOP_ID, exe.is_some());
     // Complete or the old file (the desktop reads it any time); a link to it (dotfiles) stays a link.
     filemar_core::store::write_atomic(&path, updated.as_bytes())
 }
@@ -59,7 +59,7 @@ fn ensure_desktop_entry(exe: &Path) -> io::Result<()> {
 
 /// `text` (a `mimeapps.list`) with `id` first among the defaults of `mime` (`on`), or taken out of them; the
 /// other applications of the line stay (a line left empty goes).
-fn with_default(text: &str, mime: &str, id: &str, on: bool) -> String {
+fn with_default(text: &str, mime: &MimeType, id: &str, on: bool) -> String {
     let line = |others: &[&str]| -> Option<String> {
         let ids: Vec<&str> = on.then_some(id).into_iter().chain(others.iter().copied().filter(|o| *o != id)).collect();
         (!ids.is_empty()).then(|| format!("{mime}={};\n", ids.join(";")))
@@ -74,10 +74,10 @@ fn with_default(text: &str, mime: &str, id: &str, on: bool) -> String {
                 out.extend(line(&[]));
                 written = true;
             }
-            in_group = trimmed == GROUP;
+            in_group = trimmed == GROUP.header();
         } else if in_group
             && let Some((key, value)) = trimmed.split_once('=')
-            && key.trim() == mime
+            && key.trim() == mime.as_str()
         {
             if !written {
                 let others: Vec<&str> = value.split(';').map(str::trim).filter(|v| !v.is_empty()).collect();
@@ -94,7 +94,7 @@ fn with_default(text: &str, mime: &str, id: &str, on: bool) -> String {
             if !out.is_empty() && !out.ends_with("\n\n") {
                 out.push('\n');
             }
-            out.push_str(GROUP);
+            out.push_str(GROUP.header());
             out.push('\n');
         }
         out.push_str(&entry);

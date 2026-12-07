@@ -3,12 +3,11 @@
 
 use super::list_editor::ListEditor;
 use filemar_core::folder_apps::FolderApp;
-use filemar_platform::FolderProgram;
 
 #[derive(Default)]
 pub(crate) struct FolderAppsPage {
     /// The programs found on this computer (`None` until the worker answered).
-    found: Option<Vec<FolderProgram>>,
+    found: Option<Vec<FolderApp>>,
     looking: bool,
     editor: ListEditor<FolderApp>,
 }
@@ -33,7 +32,7 @@ impl FolderAppsPage {
     }
 
     /// The worker's answer.
-    pub(crate) fn found(&mut self, programs: Vec<FolderProgram>) {
+    pub(crate) fn found(&mut self, programs: Vec<FolderApp>) {
         self.found = Some(programs);
         self.looking = false;
     }
@@ -43,7 +42,7 @@ impl FolderAppsPage {
     }
 
     /// The programs found (empty until the worker answered).
-    pub(crate) fn programs(&self) -> &[FolderProgram] {
+    pub(crate) fn programs(&self) -> &[FolderApp] {
         self.found.as_deref().unwrap_or_default()
     }
 }

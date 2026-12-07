@@ -30,13 +30,3 @@ fn match_font(pattern: &str) -> Option<(FontFace, String)> {
     let family = parts.next().unwrap_or_default().to_owned();
     Some((FontFace { path: LocalPath::from_system(path), index, family: None }, family))
 }
-
-/// The message language from the environment (`LC_ALL`, `LC_MESSAGES`, `LANGUAGE`, `LANG`), e.g. "de_DE.UTF-8".
-pub(super) fn ui_language() -> String {
-    ["LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"]
-        .iter()
-        .filter_map(|var| std::env::var(var).ok())
-        .map(|value| value.split(':').next().unwrap_or("").to_owned())
-        .find(|value| !value.is_empty() && value != "C" && value != "POSIX")
-        .unwrap_or_default()
-}

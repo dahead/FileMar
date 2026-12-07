@@ -1,7 +1,7 @@
 //! Icons from the freedesktop icon theme (PNG or SVG), looked up by MIME type.
 
 use super::desktop_entry::DesktopEntry;
-use super::mime::{DIRECTORY, MimeDb, UNKNOWN};
+use super::mime::{DIRECTORY, MimeDb, MimeType, UNKNOWN};
 use super::read::read_regular;
 use crate::common::image_util::from_dynamic;
 use crate::types::{CloudProvider, Image, PlaceIcon};
@@ -109,11 +109,11 @@ fn first_icon<'a>(names: impl IntoIterator<Item = &'a str>, size: u32) -> Option
 }
 
 /// The MIME type of `ty`: a folder's, the one of an extension, the generic one for a file without one.
-fn mime_of<'a>(db: &'a MimeDb, ty: &FileType) -> &'a str {
+fn mime_of<'a>(db: &'a MimeDb, ty: &FileType) -> &'a MimeType {
     match ty {
-        FileType::Folder => DIRECTORY,
+        FileType::Folder => &DIRECTORY,
         FileType::File(Some(ext)) => db.type_for_ext(ext.as_str()),
-        FileType::File(None) => UNKNOWN,
+        FileType::File(None) => &UNKNOWN,
     }
 }
 

@@ -17,7 +17,7 @@ pub(crate) enum Msg {
     Backup(BackupDone),
     Favorites(FavoritesDone),
     /// The programs found for "Open with for folders".
-    FolderPrograms(Vec<filemar_platform::FolderProgram>),
+    FolderPrograms(Vec<filemar_core::folder_apps::FolderApp>),
 }
 
 /// The answer of the settings backup's file dialogs and workers.

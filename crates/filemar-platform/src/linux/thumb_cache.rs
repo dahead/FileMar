@@ -7,6 +7,44 @@ use md5::{Digest, Md5};
 use std::path::Path;
 use std::time::SystemTime;
 
+/// A size folder of the cache, smallest first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CacheSize {
+    Normal,
+    Large,
+    XLarge,
+    XxLarge,
+}
+
+impl CacheSize {
+    pub(crate) const ALL: [CacheSize; 4] = [CacheSize::Normal, CacheSize::Large, CacheSize::XLarge, CacheSize::XxLarge];
+
+    /// The folder below the cache root.
+    pub(crate) fn folder(self) -> &'static str {
+        match self {
+            CacheSize::Normal => "normal",
+            CacheSize::Large => "large",
+            CacheSize::XLarge => "x-large",
+            CacheSize::XxLarge => "xx-large",
+        }
+    }
+
+    /// The largest edge of a thumbnail in this folder.
+    pub(crate) fn px(self) -> u32 {
+        match self {
+            CacheSize::Normal => 128,
+            CacheSize::Large => 256,
+            CacheSize::XLarge => 512,
+            CacheSize::XxLarge => 1024,
+        }
+    }
+
+    /// The smallest folder whose thumbnails have `size` px, else the largest.
+    pub(crate) fn for_px(size: u32) -> CacheSize {
+        CacheSize::ALL.into_iter().find(|s| s.px() >= size).unwrap_or(CacheSize::XxLarge)
+    }
+}
+
 /// The cache file name of `path`'s thumbnail: the MD5 of its file URI.
 pub(crate) fn cache_name(path: &Path) -> String {
     let digest = Md5::digest(xdg::file_uri(path).as_bytes());
