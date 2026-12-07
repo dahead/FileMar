@@ -2,10 +2,9 @@
 //! in memory, no I/O).
 
 use filemar_fs::path::PathKey;
-use filemar_fs::rename::{self, FolderContext, RenameOptions, RenamePreview, RenameSource};
+use filemar_fs::rename::{self, FolderContext, Rename, RenameOptions, RenamePreview, RenameSource};
 use filemar_fs::time::Timestamp;
 use std::collections::HashSet;
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 pub(super) struct RenamePlan {
@@ -89,8 +88,9 @@ impl RenamePlan {
         self.previews.iter().filter(|r| r.problem.is_some()).count()
     }
 
-    /// The old and new names of every change, for the worker.
-    pub(super) fn pairs(&self) -> Vec<(OsString, OsString)> {
-        self.previews.iter().filter(|r| r.is_change()).map(|r| (r.old.as_str().into(), r.new.clone().into())).collect()
+    /// Every change, for the worker.
+    pub(super) fn renames(&self) -> Vec<Rename> {
+        let rename = |r: &RenamePreview| Rename { old: r.old.as_str().into(), new: r.new.clone().into() };
+        self.previews.iter().filter(|r| r.is_change()).map(rename).collect()
     }
 }

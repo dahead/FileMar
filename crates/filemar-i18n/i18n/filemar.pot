@@ -2815,9 +2815,6 @@ msgstr ""
 msgid "ops.no_file_operations"
 msgstr ""
 
-msgid "ops.no_target_folder"
-msgstr ""
-
 msgid "ops.not_trash"
 msgstr ""
 

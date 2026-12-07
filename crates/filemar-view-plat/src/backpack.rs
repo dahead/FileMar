@@ -88,7 +88,7 @@ impl Backpack {
         let count = sources.len();
         let mode = if moving { TransferMode::Move } else { TransferMode::Copy };
         let read_only = std::mem::take(&mut self.from_read_only);
-        vcx.emit(ViewEvent::Transfer { kind: mode.into(), sources, read_only, target });
+        vcx.emit(ViewEvent::Transfer { mode, sources, read_only, target });
         Ok(Dropped { count, into, mode })
     }
 

@@ -2,6 +2,7 @@
 //! zstd encoder only pulls its input from a reader, so for tar.zst the tar stream is written on a second thread into
 //! a pipe that the encoder reads.
 
+use super::compress::CompressionLevel;
 use super::source::{Shortfall, Source};
 use super::walk::{Item, Walk};
 use crate::path::TarCompression;
@@ -11,16 +12,22 @@ use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
 
 /// `input`: about how many bytes the tar stream has (the files' sizes plus the tar overhead).
-pub(super) fn write(compression: TarCompression, walk: &Walk, file: File, level: u32, input: u64) -> io::Result<()> {
+pub(super) fn write(
+    compression: TarCompression,
+    walk: &Walk,
+    file: File,
+    level: CompressionLevel,
+    input: u64,
+) -> io::Result<()> {
     let out = BufWriter::with_capacity(256 * 1024, file);
     match compression {
         TarCompression::Plain => tar_into(walk, out)?.flush(),
         TarCompression::Gz => {
-            let gz = flate2::write::GzEncoder::new(out, flate2::Compression::new(level));
+            let gz = flate2::write::GzEncoder::new(out, flate2::Compression::new(level.number()));
             tar_into(walk, gz)?.finish()?.flush()
         }
         TarCompression::Xz => {
-            let xz = lzma_rust2::XzWriter::new(out, xz_options(level, input))?;
+            let xz = lzma_rust2::XzWriter::new(out, xz_options(level.number(), input))?;
             tar_into(walk, xz)?.finish()?.flush()
         }
         TarCompression::Zst => zstd(walk, out, level),
@@ -79,12 +86,11 @@ fn tar_into<W: Write>(walk: &Walk, out: W) -> io::Result<W> {
     tar.into_inner()
 }
 
-/// tar.zst: level 0 stores, every other level is ruzstd's "fastest" (its only other implemented level).
-fn zstd(walk: &Walk, mut out: BufWriter<File>, level: u32) -> io::Result<()> {
-    let level = if level == 0 {
-        ruzstd::encoding::CompressionLevel::Uncompressed
-    } else {
-        ruzstd::encoding::CompressionLevel::Fastest
+/// tar.zst: "store" stores, every other level is ruzstd's "fastest" (its only other implemented level).
+fn zstd(walk: &Walk, mut out: BufWriter<File>, level: CompressionLevel) -> io::Result<()> {
+    let level = match level {
+        CompressionLevel::Store => ruzstd::encoding::CompressionLevel::Uncompressed,
+        CompressionLevel::Level(_) => ruzstd::encoding::CompressionLevel::Fastest,
     };
     let (reader, writer) = io::pipe()?;
     std::thread::scope(|scope| {

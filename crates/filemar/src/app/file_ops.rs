@@ -211,11 +211,11 @@ impl Transfers {
     pub(super) fn record_undo(&mut self, entry: UndoEntry, wcx: &mut WinCx<'_, '_>) {
         fn renames(entry: &UndoEntry, out: &mut Vec<(PathBuf, PathBuf)>) {
             match entry {
-                UndoEntry::Rename { folder, pairs } => {
+                UndoEntry::Rename { folder, renames } => {
                     out.extend(
-                        pairs
+                        renames
                             .iter()
-                            .map(|(old, new)| (folder.join(old).into_path_buf(), folder.join(new).into_path_buf())),
+                            .map(|r| (folder.join(&r.old).into_path_buf(), folder.join(&r.new).into_path_buf())),
                     );
                 }
                 UndoEntry::Batch(entries) => entries.iter().for_each(|e| renames(e, out)),
@@ -246,7 +246,7 @@ impl Transfers {
 fn select_results(entry: &UndoEntry, wcx: &mut WinCx<'_, '_>) -> Option<PathBuf> {
     let targets: Vec<&Path> = match entry {
         UndoEntry::Created { paths } => paths.iter().map(|p| p.as_path()).collect(),
-        UndoEntry::Move { pairs } => pairs.iter().map(|(_, to)| to.as_path()).collect(),
+        UndoEntry::Move { moves } => moves.iter().map(|m| m.to.as_path()).collect(),
         UndoEntry::Rename { .. }
         | UndoEntry::Trashed { .. }
         | UndoEntry::Batch(_)

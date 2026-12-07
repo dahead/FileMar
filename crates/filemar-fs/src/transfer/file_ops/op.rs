@@ -25,6 +25,26 @@ impl From<TransferMode> for OpKind {
     }
 }
 
+/// Whether items that go away go to the recycle bin / trash or are deleted for good.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Removal {
+    /// Move to the recycle bin / trash (through the platform layer).
+    Trash,
+    /// Permanent delete.
+    Delete,
+}
+
+impl From<Removal> for OpKind {
+    fn from(removal: Removal) -> OpKind {
+        match removal {
+            Removal::Trash => OpKind::Trash,
+            Removal::Delete => OpKind::Delete,
+        }
+    }
+}
+
+/// What a file operation does: the transfer kinds ([`TransferMode`]) and the removal kinds ([`Removal`]). The job
+/// queue's file jobs are of these kinds too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpKind {
     Copy,
@@ -35,18 +55,53 @@ pub enum OpKind {
     Trash,
 }
 
+/// One file operation: the target folder only where there is one.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct OpRequest {
-    pub kind: OpKind,
-    pub sources: Vec<ItemPath>,
-    /// Target folder for copy and move.
-    pub target: Option<ItemPath>,
+pub enum OpRequest {
+    /// Copy or move `sources` into the folder `target`.
+    Transfer { mode: TransferMode, sources: Vec<ItemPath>, target: ItemPath },
+    /// Delete `sources` for good.
+    Delete { sources: Vec<ItemPath> },
+    /// Move `sources` to the trash.
+    Trash { sources: Vec<ItemPath> },
 }
 
 impl OpRequest {
+    /// Trashes or deletes (`removal`) `sources`.
+    pub fn remove(removal: Removal, sources: Vec<ItemPath>) -> OpRequest {
+        match removal {
+            Removal::Trash => OpRequest::Trash { sources },
+            Removal::Delete => OpRequest::Delete { sources },
+        }
+    }
+
+    pub fn kind(&self) -> OpKind {
+        match self {
+            OpRequest::Transfer { mode, .. } => (*mode).into(),
+            OpRequest::Delete { .. } => OpKind::Delete,
+            OpRequest::Trash { .. } => OpKind::Trash,
+        }
+    }
+
+    pub fn sources(&self) -> &[ItemPath] {
+        match self {
+            OpRequest::Transfer { sources, .. } | OpRequest::Delete { sources } | OpRequest::Trash { sources } => {
+                sources
+            }
+        }
+    }
+
+    /// The folder a copy or move goes to.
+    pub fn target(&self) -> Option<&ItemPath> {
+        match self {
+            OpRequest::Transfer { target, .. } => Some(target),
+            OpRequest::Delete { .. } | OpRequest::Trash { .. } => None,
+        }
+    }
+
     /// A source or the target is on a server: the operation runs without trash and undo.
     pub fn involves_server(&self) -> bool {
-        self.target.iter().chain(&self.sources).any(|p| !p.is_local())
+        self.target().into_iter().chain(self.sources()).any(|p| !p.is_local())
     }
 }
 
@@ -106,13 +161,20 @@ impl std::fmt::Display for OpError {
 
 impl std::error::Error for OpError {}
 
+/// An item moved from one path to another.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Move<P> {
+    pub from: P,
+    pub to: P,
+}
+
 /// What actually happened; the basis for the undo entry.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OpOutcome {
     /// New items created by copying (top-most new paths).
     pub created: Vec<PathBuf>,
-    /// (from, to) of moved items.
-    pub moved: Vec<(PathBuf, PathBuf)>,
+    /// Moved items.
+    pub moved: Vec<Move<PathBuf>>,
     pub trashed: Vec<PathBuf>,
     pub deleted: Vec<PathBuf>,
     pub errors: Vec<OpError>,

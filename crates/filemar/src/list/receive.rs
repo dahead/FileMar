@@ -9,6 +9,7 @@ use filemar_core::undo::UndoEntry;
 use filemar_fs::listing::Change;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::{LocalPath, Place};
+use filemar_fs::rename::Rename;
 use filemar_ui_base::notice::Notice;
 use gpui::Context;
 use std::ffi::{OsStr, OsString};
@@ -99,7 +100,7 @@ impl FileList {
                 }
                 // Nothing on a server can be undone (the undo steps work on this computer's files).
                 if let Some(folder) = crate::archive::local_path(&folder) {
-                    cx.emit(ListEvent::Undo(UndoEntry::Rename { folder, pairs: vec![(old, new)] }));
+                    cx.emit(ListEvent::Undo(UndoEntry::Rename { folder, renames: vec![Rename { old, new }] }));
                 }
             }
             Async::RemoteEdited(copy) => cx.emit(ListEvent::RemoteEdited(copy)),

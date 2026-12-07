@@ -15,6 +15,7 @@ use crate::widgets::{self, InputEvent, TextInput};
 use filemar_core::tags::TagNameProblem;
 use filemar_core::undo::UndoEntry;
 use filemar_fs::path::{FileName, ItemPath, LocalPath, NameProblem, NameShape, Place};
+use filemar_fs::rename::Rename;
 use filemar_fs::search::{self, SavedSearch, SavedSearchId};
 use filemar_fs::tags::TagId;
 use filemar_i18n::t;
@@ -345,7 +346,8 @@ fn rename_item(path: &Path, original: &str, text: &str, wcx: &mut WinCx<'_, '_>)
         None => {}
         Some(Ok(())) => {
             if let Some(local) = crate::archive::local_path(&folder) {
-                let entry = UndoEntry::Rename { folder: local, pairs: vec![(old.into(), new.into())] };
+                let entry =
+                    UndoEntry::Rename { folder: local, renames: vec![Rename { old: old.into(), new: new.into() }] };
                 root.with_part(file_ops::at, window, cx, |t, wcx| t.record_undo(entry, wcx));
             }
             root.with_part(file_ops::at, window, cx, |t, wcx| t.refresh_folders(&[folder], wcx));

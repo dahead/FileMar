@@ -10,13 +10,15 @@
 //! - Which waiting jobs may start ([`plan`]): a job waits while an earlier running or waiting job shares one of its
 //!   drives (first come, first served per drive). A job paused by the user frees its drives; a held job neither
 //!   runs nor blocks; a finished one is ignored. "Start now" is the caller starting a job without asking.
-//! - A small job slips through ([`is_small`]): once its sources are counted and they are small, it starts at once.
+//! - A small job slips through ([`Totals::is_small`]): once its sources are counted and they are small, it starts at
+//!   once.
 
 use crate::control::{Cancelled, Control};
 use crate::path::LocalPath;
 use crate::path::Server;
 use crate::path::{MountPoints, PathKey};
 use crate::server::RemotePath;
+use crate::transfer::file_ops::OpKind;
 use crate::transfer::file_ops::scan::{Totals, add_totals};
 use std::path::{Component, Path, PathBuf};
 
@@ -34,12 +36,8 @@ crate::serial_type!(
 /// What a job does: its icon and whether it queues.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JobKind {
-    Copy,
-    Move,
-    /// Permanent delete.
-    Delete,
-    /// Move to the recycle bin / trash.
-    Trash,
+    /// Copy, move, delete or trash.
+    Op(OpKind),
     /// Pack items into an archive.
     Pack,
     /// Unpack archives.
@@ -58,30 +56,31 @@ impl JobKind {
     /// Whether a job of this kind on `drives` waits for other jobs on its drives (see the module rules).
     pub fn queues(self, drives: &[DriveKey]) -> bool {
         match self {
-            JobKind::Copy
-            | JobKind::Delete
+            JobKind::Op(OpKind::Copy | OpKind::Delete)
             | JobKind::Pack
             | JobKind::Unpack
             | JobKind::Compare
             | JobKind::Sync
             | JobKind::EmptyTrash => true,
             // Within one drive (or one server) a move is a rename.
-            JobKind::Move => drives.len() > 1,
-            JobKind::Trash | JobKind::Other => false,
+            JobKind::Op(OpKind::Move) => drives.len() > 1,
+            JobKind::Op(OpKind::Trash) | JobKind::Other => false,
         }
     }
 }
 
-/// Whether counted sources are small enough to start at once although their drive is busy.
-pub(crate) fn is_small(bytes: u64, items: u64) -> bool {
-    bytes <= SMALL_BYTES && items <= SMALL_ITEMS
+impl Totals {
+    /// Whether counted sources are small enough to start at once although their drive is busy.
+    pub fn is_small(&self) -> bool {
+        self.bytes <= SMALL_BYTES && self.items <= SMALL_ITEMS
+    }
 }
 
-/// Counts `paths` with everything below them, but only as far as it takes to know whether they are small: the
-/// (bytes, items) when they are, `None` when they are not; `Err` when `control` was cancelled.
-pub fn small_totals(paths: &[LocalPath], control: &Control) -> Result<Option<(u64, u64)>, Cancelled> {
+/// Counts `paths` with everything below them, but only as far as it takes to know whether they are small: their
+/// totals when they are, `None` when they are not; `Err` when `control` was cancelled.
+pub fn small_totals(paths: &[LocalPath], control: &Control) -> Result<Option<Totals>, Cancelled> {
     let mut t = Totals::default();
-    let over = |t: &Totals| !is_small(t.bytes, t.items);
+    let over = |t: &Totals| !t.is_small();
     for path in paths {
         let completion = add_totals(path, &mut t, control, &over);
         // Stopped by the limit or by a cancel; the limit is also reached by the last item counted.
@@ -89,7 +88,7 @@ pub fn small_totals(paths: &[LocalPath], control: &Control) -> Result<Option<(u6
             return if control.is_cancelled() { Err(Cancelled) } else { Ok(None) };
         }
     }
-    Ok(Some((t.bytes, t.items)))
+    Ok(Some(t))
 }
 
 /// A drive as the queue tells drives apart: jobs with an equal key use the same drive. Only [`drive_key`] makes one.

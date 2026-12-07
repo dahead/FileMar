@@ -4,14 +4,13 @@
 use super::look::Icon;
 use filemar_core::cloud::{SyncRemote, SyncRoute};
 use filemar_core::job::{self, Job, JobResult};
-use filemar_fs::archive::{self, ArchiveFile, FolderFormat};
+use filemar_fs::archive::{self, ArchiveFile, CompressionLevel, FolderFormat};
 use filemar_fs::control::Control;
 use filemar_fs::path::PathCase;
 use filemar_fs::path::{ItemPath, LocalPath, Place, PlaceRules};
 use filemar_fs::transfer::JobKind;
 use filemar_fs::transfer::Progress;
-use filemar_fs::transfer::links_job;
-use filemar_fs::transfer::{self, OpContext, OpKind, OpRequest};
+use filemar_fs::transfer::{self, NewLink, OpContext, OpKind, OpRequest, Removal, TransferMode, links_job};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_i18n::tr_mark;
@@ -21,14 +20,14 @@ use std::path::{Path, PathBuf};
 /// One file operation.
 #[derive(Clone, Debug)]
 pub(crate) enum JobSpec {
-    /// Copy, move, trash or delete (`target`: the folder copy and move go to); made by [`JobSpec::transfer`].
-    Transfer { kind: OpKind, sources: Vec<ItemPath>, target: Option<ItemPath> },
-    /// A new archive `target` of `format` (`level` 0–9, `None`: the default).
-    Compress { sources: Vec<PathBuf>, target: PathBuf, format: FolderFormat, level: Option<u32> },
+    /// Copy, move, trash or delete; made by [`JobSpec::transfer`] and [`JobSpec::remove`].
+    Op(OpRequest),
+    /// A new archive `target` of `format`, compressed as `level` says.
+    Compress { sources: Vec<PathBuf>, target: PathBuf, format: FolderFormat, level: CompressionLevel },
     /// The archives into `target`, or (`None`) each into a new folder next to it.
     Extract { archives: Vec<ArchiveFile>, target: Option<LocalPath> },
-    /// Symbolic links to `sources` in `target`, named `names[i]` (empty: the sources' names).
-    Links { sources: Vec<PathBuf>, target: PathBuf, names: Vec<String> },
+    /// Symbolic links in `target`.
+    Links { links: Vec<NewLink>, target: PathBuf },
     /// Restores the trash items with these ids.
     Restore { ids: Vec<std::ffi::OsString> },
     /// Deletes the trash items with `ids` for good (`names`: their original paths, for the card), or (`ids` `None`)
@@ -91,23 +90,25 @@ impl PlaceRules for ItemRules {
 }
 
 impl JobSpec {
-    /// A copy, move, trash or delete of `sources` (into `target`), their paths read here once; `None` when one is
-    /// neither on this computer nor on a server.
-    pub(crate) fn transfer(kind: OpKind, sources: Vec<PathBuf>, target: Option<PathBuf>) -> Option<JobSpec> {
-        let item = |p: &PathBuf| ItemPath::of(p, &ItemRules);
-        let target = match target {
-            Some(target) => Some(item(&target)?),
-            None => None,
-        };
-        let sources = sources.iter().map(item).collect::<Option<_>>()?;
-        Some(JobSpec::Transfer { kind, sources, target })
+    /// A copy or move of `sources` into `target`, their paths read here once; `None` when one is neither on this
+    /// computer nor on a server.
+    pub(crate) fn transfer(mode: TransferMode, sources: Vec<PathBuf>, target: PathBuf) -> Option<JobSpec> {
+        let target = ItemPath::of(&target, &ItemRules)?;
+        Some(JobSpec::Op(OpRequest::Transfer { mode, sources: items(&sources)?, target }))
+    }
+
+    /// A trash or delete of `sources`, their paths read here once; `None` when one is neither on this computer nor
+    /// on a server.
+    pub(crate) fn remove(removal: Removal, sources: Vec<PathBuf>) -> Option<JobSpec> {
+        Some(JobSpec::Op(OpRequest::remove(removal, items(&sources)?)))
     }
 
     /// Nothing to do (no sources).
     pub(crate) fn is_empty(&self) -> bool {
         match self {
-            JobSpec::Transfer { sources, .. } => sources.is_empty(),
-            JobSpec::Compress { sources, .. } | JobSpec::Links { sources, .. } => sources.is_empty(),
+            JobSpec::Op(request) => request.sources().is_empty(),
+            JobSpec::Compress { sources, .. } => sources.is_empty(),
+            JobSpec::Links { links, .. } => links.is_empty(),
             JobSpec::Extract { archives, .. } => archives.is_empty(),
             JobSpec::Compare { files, folders, .. } => files.is_empty() && folders.is_empty(),
             JobSpec::Restore { ids } | JobSpec::Purge { ids: Some(ids), .. } => ids.is_empty(),
@@ -119,9 +120,7 @@ impl JobSpec {
     /// A source that a copy or move would put into itself (found by the paths, before anything starts).
     pub(crate) fn folder_into_itself(&self, case: PathCase) -> Option<&ItemPath> {
         match self {
-            JobSpec::Transfer { kind: OpKind::Copy | OpKind::Move, sources, target: Some(target) } => {
-                transfer::into_itself(sources, target, case)
-            }
+            JobSpec::Op(OpRequest::Transfer { sources, target, .. }) => transfer::into_itself(sources, target, case),
             _ => None,
         }
     }
@@ -129,10 +128,7 @@ impl JobSpec {
     /// What the job does (its icon, whether it waits for other jobs on its drives).
     pub(crate) fn kind(&self) -> JobKind {
         match self {
-            JobSpec::Transfer { kind: OpKind::Copy, .. } => JobKind::Copy,
-            JobSpec::Transfer { kind: OpKind::Move, .. } => JobKind::Move,
-            JobSpec::Transfer { kind: OpKind::Delete, .. } => JobKind::Delete,
-            JobSpec::Transfer { kind: OpKind::Trash, .. } => JobKind::Trash,
+            JobSpec::Op(request) => JobKind::Op(request.kind()),
             JobSpec::Compress { .. } => JobKind::Pack,
             JobSpec::Extract { .. } => JobKind::Unpack,
             JobSpec::Purge { .. } => JobKind::EmptyTrash,
@@ -145,8 +141,9 @@ impl JobSpec {
     /// The paths whose drives the job reads or writes.
     pub(crate) fn drive_paths(&self) -> Vec<PathBuf> {
         let mut paths = match self {
-            JobSpec::Transfer { sources, .. } => sources.iter().map(ItemPath::to_path_buf).collect(),
-            JobSpec::Compress { sources, .. } | JobSpec::Links { sources, .. } => sources.clone(),
+            JobSpec::Op(request) => request.sources().iter().map(ItemPath::to_path_buf).collect(),
+            JobSpec::Compress { sources, .. } => sources.clone(),
+            JobSpec::Links { links, .. } => links.iter().map(|l| l.source.clone()).collect(),
             JobSpec::Extract { archives, .. } => archives.iter().map(|a| a.path.to_path_buf()).collect(),
             JobSpec::Compare { files, folders, .. } => [&files[..], folders].concat(),
             // The trash of the home folder's drive (other drives keep their own, emptied in the same pass).
@@ -162,7 +159,7 @@ impl JobSpec {
             JobSpec::HardLinks { pairs } => pairs.iter().map(|p| p.duplicate.clone()).collect(),
         };
         match self {
-            JobSpec::Transfer { target: Some(target), .. } => paths.push(target.to_path_buf()),
+            JobSpec::Op(OpRequest::Transfer { target, .. }) => paths.push(target.to_path_buf()),
             JobSpec::Extract { target: Some(target), .. } => paths.push(target.to_path_buf()),
             JobSpec::Compress { target, .. } | JobSpec::Links { target, .. } => paths.push(target.clone()),
             _ => {}
@@ -174,7 +171,7 @@ impl JobSpec {
     /// here, e.g. a server is involved or the job has no sources).
     pub(crate) fn counted_paths(&self) -> Option<Vec<LocalPath>> {
         let local: Option<Vec<LocalPath>> = match self {
-            JobSpec::Transfer { sources, .. } => sources.iter().map(|s| s.local().cloned()).collect(),
+            JobSpec::Op(request) => request.sources().iter().map(|s| s.local().cloned()).collect(),
             JobSpec::Compress { sources, .. } => sources.iter().map(|p| local_path(p)).collect(),
             JobSpec::Extract { archives, .. } => Some(archives.iter().map(|a| a.path.clone()).collect()),
             JobSpec::Compare { files, folders, .. } => files.iter().chain(folders).map(|p| local_path(p)).collect(),
@@ -187,7 +184,7 @@ impl JobSpec {
     pub(crate) fn start(self, ctx: OpContext) -> std::io::Result<Job> {
         let platform = filemar_platform::current();
         match self {
-            JobSpec::Transfer { kind, sources, target } => job::start(OpRequest { kind, sources, target }, ctx),
+            JobSpec::Op(request) => job::start(request, ctx),
             JobSpec::Compress { sources, target, format, level } => {
                 let files = ctx.files;
                 Job::spawn("Compress", move |c, p| {
@@ -201,11 +198,11 @@ impl JobSpec {
                     JobResult::created(archive::extract_job(&archives, target, c, p, files.as_ref()))
                 })
             }
-            JobSpec::Links { sources, target, names } => Job::spawn("Links", move |_, p| {
+            JobSpec::Links { links, target } => Job::spawn("Links", move |_, p| {
                 let symlink = |source: &Path, link: &Path| {
                     crate::archive::require_local(link).and_then(|link| platform.items().create_symlink(source, &link))
                 };
-                JobResult::created(links_job(&sources, &target, &names, &symlink, p))
+                JobResult::created(links_job(&links, &target, &symlink, p))
             }),
             JobSpec::Restore { ids } => {
                 Job::spawn(tr_mark!("common.restore"), move |c, p| super::trash_jobs::restore(&ids, c, p))
@@ -251,17 +248,18 @@ impl JobSpec {
         // Duplicates to link lie on this computer.
         let parent = |p: &PathBuf| Some(local_path(p)?.folder()?.into_path_buf());
         let (running, done, detail, folders) = match self {
-            JobSpec::Transfer { kind, sources, target } => {
+            JobSpec::Op(request) => {
+                let (kind, sources) = (request.kind(), request.sources());
                 let paths: Vec<PathBuf> = sources.iter().map(ItemPath::to_path_buf).collect();
-                let target = target.as_ref().map(ItemPath::to_path_buf);
-                let (running, done) = transfer_titles(*kind, &paths, target.as_deref(), trash);
+                let target = request.target().map(ItemPath::to_path_buf);
+                let (running, done) = transfer_titles(kind, &paths, target.as_deref(), trash);
                 let mut folders: Vec<PathBuf> = target.iter().cloned().collect();
                 // A copy leaves its sources' folders as they are.
-                if *kind != OpKind::Copy {
+                if kind != OpKind::Copy {
                     folders.extend(sources.iter().filter_map(ItemPath::parent).map(|p| p.to_path_buf()));
                 }
                 // The trash has no watcher: a list showing it reads it again.
-                if *kind == OpKind::Trash {
+                if kind == OpKind::Trash {
                     folders.push(Place::Trash.to_path());
                 }
                 (running, done, detail(&paths, target.as_deref()), folders)
@@ -287,11 +285,12 @@ impl JobSpec {
                 let detail = detail(&paths, target.as_ref().map(LocalPath::as_path));
                 (tf!("ops.extracting", what), tf!("ops.extracted", what), detail, folders)
             }
-            JobSpec::Links { sources, target, .. } => {
-                let (what, to) = (what(sources), file_name(target));
+            JobSpec::Links { links, target } => {
+                let sources: Vec<PathBuf> = links.iter().map(|l| l.source.clone()).collect();
+                let (what, to) = (what(&sources), file_name(target));
                 let running = tf!("ops.creating_links", what, to);
                 let done = tf!("ops.created_links", what, to);
-                (running, done, detail(sources, Some(target)), vec![target.clone()])
+                (running, done, detail(&sources, Some(target)), vec![target.clone()])
             }
             JobSpec::HardLinks { pairs } => {
                 let duplicates: Vec<PathBuf> = pairs.iter().map(|p| p.duplicate.clone()).collect();
@@ -357,12 +356,10 @@ impl JobSpec {
             }
         }
         let icon = match self {
-            JobSpec::Transfer { kind: OpKind::Copy, .. } => Icon::Copy,
-            JobSpec::Transfer { kind: OpKind::Move, .. } => Icon::Move,
-            JobSpec::Transfer { kind: OpKind::Delete, .. } => Icon::Delete,
-            JobSpec::Transfer { kind: OpKind::Trash, .. } | JobSpec::Restore { .. } | JobSpec::Purge { .. } => {
-                Icon::Trash
-            }
+            JobSpec::Op(OpRequest::Transfer { mode: TransferMode::Copy, .. }) => Icon::Copy,
+            JobSpec::Op(OpRequest::Transfer { mode: TransferMode::Move, .. }) => Icon::Move,
+            JobSpec::Op(OpRequest::Delete { .. }) => Icon::Delete,
+            JobSpec::Op(OpRequest::Trash { .. }) | JobSpec::Restore { .. } | JobSpec::Purge { .. } => Icon::Trash,
             JobSpec::Rsync { .. } => Icon::Sync,
             JobSpec::Compress { .. } => Icon::Pack,
             JobSpec::Extract { .. } => Icon::Unpack,
@@ -376,6 +373,11 @@ impl JobSpec {
         };
         TaskText { running, done, detail, icon, kind: self.kind(), folders: unique, compare }
     }
+}
+
+/// `paths` on this computer or a server, read with the rules of an operation's items; `None` when one is neither.
+fn items(paths: &[PathBuf]) -> Option<Vec<ItemPath>> {
+    paths.iter().map(|p| ItemPath::of(p, &ItemRules)).collect()
 }
 
 /// `path` on this computer, read with the rules of an operation's items.

@@ -8,7 +8,7 @@ use super::JobSpec;
 use super::poll::Wake;
 use filemar_fs::control::Control;
 use filemar_fs::transfer::JobId;
-use filemar_fs::transfer::{self, OpContext};
+use filemar_fs::transfer::{self, OpContext, Totals};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 pub(super) const SHOW_WAITING_AFTER: Duration = Duration::from_millis(400);
 
 /// The count of a waiting job's sources on a worker: its stop switch and its result (`None`: not small).
-type Count = (Control, Receiver<Option<(u64, u64)>>);
+type Count = (Control, Receiver<Option<Totals>>);
 
 /// What a waiting task needs to start, and what it waits for.
 pub(crate) struct Waiting {
@@ -27,7 +27,7 @@ pub(crate) struct Waiting {
     /// The job it waits for.
     behind: Option<JobId>,
     /// Bytes and items of its sources, when they are small (counted while it waits): it starts at once.
-    counted: Option<(u64, u64)>,
+    counted: Option<Totals>,
     /// The count running on a worker.
     count: Option<Count>,
     /// The count ended (small or not).

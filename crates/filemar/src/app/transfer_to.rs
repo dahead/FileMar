@@ -157,9 +157,7 @@ impl OpsDialogs {
                     (crate::archive::item_locations(&list.targets().items), !list.items_removable());
                 self.last_target = Some(target.clone());
                 self.close(wcx);
-                wcx.later(file_ops::at, move |t, wcx| {
-                    t.transfer_items_to(mode.into(), sources, read_only, target, wcx)
-                });
+                wcx.later(file_ops::at, move |t, wcx| t.transfer_items_to(mode, sources, read_only, target, wcx));
             }
             None => {}
         }

@@ -10,8 +10,9 @@ pub use discard::{Measured, TrashRoom, measure as measure_discard, room as disca
 pub(crate) use file_ops::scan::totals;
 pub use file_ops::{
     Conflict, ConflictHandler, ConflictPlace, ConflictPolicy, ConflictRequest, Decision, FixedDecision, IoFailure,
-    OpCause, OpContext, OpError, OpKind, OpOutcome, OpRequest, Phase, Progress, ProgressSnapshot, Resolution,
-    TransferMode, Trash, channel_handler, into_itself, links_job, move_as, run,
+    LinkName, Move, NewLink, OpCause, OpContext, OpError, OpKind, OpOutcome, OpRequest, Phase, Progress,
+    ProgressSnapshot, Removal, Resolution, Totals, TransferMode, Trash, channel_handler, into_itself, links_job,
+    move_as, run,
 };
 pub use job_queue::{
     DriveKey, JobId, JobKind, QueueEntry, QueueState, Verdict, drive_key, drives as queue_drives, plan as plan_queue,

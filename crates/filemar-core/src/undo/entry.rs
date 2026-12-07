@@ -3,16 +3,16 @@
 use crate::tags::ItemTags;
 use filemar_fs::compare::LinkPair;
 use filemar_fs::path::{LocalPath, Place};
+use filemar_fs::rename::Rename;
 use filemar_fs::search::SavedSearch;
-use filemar_fs::transfer::{OpKind, OpOutcome};
-use std::ffi::OsString;
+use filemar_fs::transfer::{Move, OpKind, OpOutcome};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UndoEntry {
-    /// Renames inside one folder (single or batch): (old name, new name).
-    Rename { folder: LocalPath, pairs: Vec<(OsString, OsString)> },
-    /// (from, to) of moved items.
-    Move { pairs: Vec<(LocalPath, LocalPath)> },
+    /// Renames inside one folder (single or batch).
+    Rename { folder: LocalPath, renames: Vec<Rename> },
+    /// Moved items.
+    Move { moves: Vec<Move<LocalPath>> },
     /// Items created by copy, new folder, links, extract or compress; undo moves them to the trash.
     Created { paths: Vec<LocalPath> },
     /// Items moved to the trash; undo restores them.
@@ -36,10 +36,10 @@ impl UndoEntry {
         let entry = match kind {
             OpKind::Copy => UndoEntry::Created { paths: local_paths(&outcome.created) },
             OpKind::Move => UndoEntry::Move {
-                pairs: outcome
+                moves: outcome
                     .moved
                     .iter()
-                    .map(|(from, to)| (LocalPath::from_system(from), LocalPath::from_system(to)))
+                    .map(|m| Move { from: LocalPath::from_system(&m.from), to: LocalPath::from_system(&m.to) })
                     .collect(),
             },
             OpKind::Trash => UndoEntry::Trashed { paths: local_paths(&outcome.trashed) },
@@ -51,8 +51,8 @@ impl UndoEntry {
     /// Whether the step changes nothing.
     pub fn is_empty(&self) -> bool {
         match self {
-            UndoEntry::Rename { pairs, .. } => pairs.is_empty(),
-            UndoEntry::Move { pairs } => pairs.is_empty(),
+            UndoEntry::Rename { renames, .. } => renames.is_empty(),
+            UndoEntry::Move { moves } => moves.is_empty(),
             UndoEntry::Created { paths } | UndoEntry::Trashed { paths } => paths.is_empty(),
             UndoEntry::Batch(entries) => entries.iter().all(UndoEntry::is_empty),
             UndoEntry::Tags { previous } => previous.is_empty(),
@@ -80,7 +80,9 @@ impl UndoEntry {
         let parent = |p: &LocalPath| p.folder().map(Place::Folder);
         match self {
             UndoEntry::Rename { folder, .. } => vec![Place::Folder(folder.clone())],
-            UndoEntry::Move { pairs } => pairs.iter().flat_map(|(a, b)| [parent(a), parent(b)]).flatten().collect(),
+            UndoEntry::Move { moves } => {
+                moves.iter().flat_map(|m| [parent(&m.from), parent(&m.to)]).flatten().collect()
+            }
             UndoEntry::Created { paths } => paths.iter().filter_map(parent).collect(),
             // Undo takes the items out of the trash, redo puts them back: a list showing the trash reads it again.
             UndoEntry::Trashed { paths } => paths.iter().filter_map(parent).chain([Place::Trash]).collect(),

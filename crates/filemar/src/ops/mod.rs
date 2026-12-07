@@ -1,6 +1,6 @@
 //! Background file operations of the whole process (copy, move, delete, move to trash, and the other jobs of
-//! [`JobSpec`]: archives, links, new items, renames), as a GPUI global: started by any window ([`start`],
-//! [`start_job`]), each shown as a card at the bottom of one window's file list ([`card`], [`Task::card`]) and
+//! [`JobSpec`]: archives, links, new items, renames), as a GPUI global: started by any window ([`transfer`],
+//! [`remove`], [`start_job`]), each shown as a card at the bottom of one window's file list ([`card`], [`Task::card`]) and
 //! summarized in every window's status bar. Each operation runs on its own thread (`filemar_fs::transfer`); one
 //! foreground task polls their progress while something runs and sleeps otherwise (workers wake it through
 //! `poll::Wake`, and every job when it ends, so a finished job is reported at once and not with the next poll). Windows
@@ -40,7 +40,7 @@ pub(crate) use task::Task;
 use task_list::DONE_SHOWN;
 pub(crate) use task_list::TaskList;
 
-use filemar_fs::transfer::{ConflictPolicy, OpKind};
+use filemar_fs::transfer::{ConflictPolicy, Removal, TransferMode};
 use futures::StreamExt as _;
 use gpui::{App, BorrowAppContext as _};
 use std::path::PathBuf;
@@ -92,25 +92,37 @@ pub(crate) fn expire(cx: &mut App) {
     }
 }
 
-/// Starts an operation for the window with session id `origin`; the user decides its conflicts.
-pub(crate) fn start(kind: OpKind, sources: Vec<PathBuf>, target: Option<PathBuf>, origin: &WindowId, cx: &mut App) {
-    start_transfer(kind, sources, target, ConflictPolicy::Ask, origin, cx);
+/// Copies or moves (`mode`) `sources` into `target` for the window with session id `origin`; the user decides its
+/// conflicts.
+pub(crate) fn transfer(mode: TransferMode, sources: Vec<PathBuf>, target: PathBuf, origin: &WindowId, cx: &mut App) {
+    transfer_with(mode, sources, target, ConflictPolicy::Ask, origin, cx);
 }
 
-/// Starts a copy, move, trash or delete for window `origin`; `conflict` answers its conflicts. A path neither on this
-/// computer nor on a server is refused before anything happens, like a folder into itself.
-pub(crate) fn start_transfer(
-    kind: OpKind,
+/// [`transfer`] with `conflict` answering its conflicts.
+pub(crate) fn transfer_with(
+    mode: TransferMode,
     sources: Vec<PathBuf>,
-    target: Option<PathBuf>,
+    target: PathBuf,
     conflict: ConflictPolicy,
     origin: &WindowId,
     cx: &mut App,
 ) {
-    if sources.is_empty() {
-        return;
+    if !sources.is_empty() {
+        start_op(JobSpec::transfer(mode, sources, target), conflict, origin, cx);
     }
-    match JobSpec::transfer(kind, sources, target) {
+}
+
+/// Trashes or deletes (`removal`) `sources` for window `origin`.
+pub(crate) fn remove(removal: Removal, sources: Vec<PathBuf>, origin: &WindowId, cx: &mut App) {
+    if !sources.is_empty() {
+        start_op(JobSpec::remove(removal, sources), ConflictPolicy::Ask, origin, cx);
+    }
+}
+
+/// Starts a copy, move, trash or delete; `None` (a path neither on this computer nor on a server) is refused before
+/// anything happens, like a folder into itself.
+fn start_op(spec: Option<JobSpec>, conflict: ConflictPolicy, origin: &WindowId, cx: &mut App) {
+    match spec {
         Some(spec) => start_job(spec, conflict, origin, cx),
         None => cx.update_global::<Operations, _>(|ops, _| ops.refuse(origin, Refusal::NotHere)),
     }

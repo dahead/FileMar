@@ -9,7 +9,7 @@ use super::part::{WinCx, WindowRequest};
 use crate::dialogs::confirm::Confirm;
 use crate::ops;
 use crate::remote_files::RemoteCopy;
-use filemar_fs::transfer::{ConflictPolicy, OpKind, Resolution};
+use filemar_fs::transfer::{ConflictPolicy, Resolution, TransferMode};
 use filemar_i18n::t;
 use gpui::{AppContext as _, Context, Window};
 
@@ -29,9 +29,9 @@ pub(super) fn ask(copy: RemoteCopy, wcx: &mut WinCx<'_, '_>) {
     let confirm = wcx.cx.new(|cx| Confirm::new(title, text, buttons, cx));
     let answer = move |_: &mut Transfers, chosen, wcx: &mut WinCx<'_, '_>| {
         if chosen == 0 {
-            let (sources, target, replace) = (vec![local.clone()], Some(folder.clone()), Resolution::Replace);
+            let (sources, target, replace) = (vec![local.clone()], folder.clone(), Resolution::Replace);
             let policy = ConflictPolicy::Fixed(replace);
-            ops::start_transfer(OpKind::Copy, sources, target, policy, wcx.read.id(), wcx.cx);
+            ops::transfer_with(TransferMode::Copy, sources, target, policy, wcx.read.id(), wcx.cx);
         }
     };
     wcx.request(WindowRequest::Dialog(Ask::confirm(confirm, file_ops::at, answer)));

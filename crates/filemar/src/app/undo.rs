@@ -169,15 +169,13 @@ impl Transfers {
 fn moved_back(entry: &UndoEntry, errors: &[OpError], out: &mut Vec<(PathBuf, PathBuf)>) {
     let failed = |p: &Path| errors.iter().any(|e| e.path.as_deref() == Some(p));
     match entry {
-        UndoEntry::Rename { folder, pairs } => {
+        UndoEntry::Rename { folder, renames } => {
             let back =
-                pairs.iter().map(|(old, new)| (folder.join(new).into_path_buf(), folder.join(old).into_path_buf()));
+                renames.iter().map(|r| (folder.join(&r.new).into_path_buf(), folder.join(&r.old).into_path_buf()));
             out.extend(back.filter(|(now, _)| !failed(now)));
         }
-        UndoEntry::Move { pairs } => {
-            out.extend(
-                pairs.iter().filter(|(_, to)| !failed(to)).map(|(from, to)| (to.to_path_buf(), from.to_path_buf())),
-            );
+        UndoEntry::Move { moves } => {
+            out.extend(moves.iter().filter(|m| !failed(&m.to)).map(|m| (m.to.to_path_buf(), m.from.to_path_buf())));
         }
         UndoEntry::Batch(entries) => {
             for e in entries.iter().rev() {

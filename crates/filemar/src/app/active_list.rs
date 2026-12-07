@@ -175,7 +175,7 @@ fn renamed(folder: &Path, result: &RenameResult, wcx: &mut WinCx<'_, '_>) {
     if !result.done.is_empty()
         && let Some(folder) = crate::archive::local_path(folder)
     {
-        let entry = filemar_core::undo::UndoEntry::Rename { folder, pairs: result.done.clone() };
+        let entry = filemar_core::undo::UndoEntry::Rename { folder, renames: result.done.clone() };
         wcx.later(file_ops::at, move |t, wcx| t.record_undo(entry, wcx));
     }
     let notice = match result.errors.first() {

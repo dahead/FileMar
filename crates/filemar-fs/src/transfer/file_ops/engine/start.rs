@@ -7,7 +7,7 @@ use super::transfer::Engine;
 use crate::control::Control;
 use crate::path::{ItemPath, LocalPath};
 use crate::transfer::file_ops::count::{Counting, counted};
-use crate::transfer::file_ops::op::{OpContext, OpError, OpOutcome, OpRequest, TransferMode};
+use crate::transfer::file_ops::op::{Move, OpContext, OpError, OpOutcome, TransferMode};
 use crate::transfer::file_ops::progress::{Phase, Progress};
 use crate::transfer::file_ops::sides::{Side, Sides};
 use crate::transfer::file_ops::totals::{Totals, totals};
@@ -74,10 +74,10 @@ impl OnRoute for TopLevel<'_, '_> {
     }
 }
 
-/// Copies or moves (`mode`) the sources of `request` into `target`. Every path on this computer: counted on a
-/// thread of its own while the copy runs; otherwise counted first.
+/// Copies or moves (`mode`) `sources` into `target`. Every path on this computer: counted on a thread of its own
+/// while the copy runs; otherwise counted first.
 pub(crate) fn run(
-    request: &OpRequest,
+    sources: &[ItemPath],
     mode: TransferMode,
     target: &ItemPath,
     ctx: &OpContext,
@@ -85,10 +85,11 @@ pub(crate) fn run(
     progress: &Progress,
     outcome: &mut OpOutcome,
 ) {
-    let counting = if request.involves_server() { Counting::First } else { Counting::Alongside };
+    let server = sources.iter().chain([target]).any(|p| !p.is_local());
+    let counting = if server { Counting::First } else { Counting::Alongside };
     let mut sides = sides(ctx, counting.folder_reads());
     let Some(dst) = resolve(&mut sides, target, outcome) else { return };
-    let sources: Vec<Option<Side>> = request.sources.iter().map(|s| resolve(&mut sides, s, outcome)).collect();
+    let sources: Vec<Option<Side>> = sources.iter().map(|s| resolve(&mut sides, s, outcome)).collect();
     let (sides, local) = (&sides, sides.local());
     progress.set_totals(0, 0);
     progress.set_phase(Phase::Running);
@@ -113,22 +114,22 @@ pub(crate) fn run(
     });
 }
 
-/// Moves every `(source, destination)` pair on this computer (undo's): the destination is the new full path
-/// (another name, also in the source's own folder). Conflicts, folder merging and the into-itself rule are as for a
-/// move. The destination's folder must exist.
-pub fn move_as(pairs: &[(LocalPath, LocalPath)], ctx: &OpContext, control: &Control, progress: &Progress) -> OpOutcome {
+/// Makes every move on this computer (undo's): `to` is the new full path (another name, also in the source's own
+/// folder). Conflicts, folder merging and the into-itself rule are as for a move. The destination's folder must
+/// exist.
+pub fn move_as(moves: &[Move<LocalPath>], ctx: &OpContext, control: &Control, progress: &Progress) -> OpOutcome {
     let mut outcome = OpOutcome::default();
     let fs = LocalFs::new(ctx.files.clone(), ctx.case);
     progress.set_totals(0, 0);
     progress.set_phase(Phase::Running);
-    let count = |i: usize, stop: &Control| totals(&fs, &pairs[i].0, stop);
-    counted(pairs.len(), &count, Counting::Alongside, control, progress, |counts| {
+    let count = |i: usize, stop: &Control| totals(&fs, &moves[i].from, stop);
+    counted(moves.len(), &count, Counting::Alongside, control, progress, |counts| {
         let mut engine = Engine::new(TransferMode::Move, ctx, control, progress, &mut outcome, counts);
-        for (i, (src, dest)) in pairs.iter().enumerate() {
+        for (i, Move { from, to }) in moves.iter().enumerate() {
             if control.checkpoint().is_err() {
                 break;
             }
-            engine.top_level_as(Local(&fs), src, dest, i);
+            engine.top_level_as(Local(&fs), from, to, i);
         }
     });
     outcome

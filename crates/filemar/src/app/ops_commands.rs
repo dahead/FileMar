@@ -13,10 +13,10 @@ use crate::commands::Cmd;
 use crate::ops::{self, JobSpec, clip::CutMark};
 use filemar_core::folder_colors::PaletteColor;
 use filemar_core::undo::HistoryStep;
-use filemar_fs::archive::{self, FolderFormat};
+use filemar_fs::archive::{self, CompressionLevel, FolderFormat};
 use filemar_fs::path::ItemLocation;
 use filemar_fs::path::Place;
-use filemar_fs::transfer::{ConflictPolicy, OpKind, TransferMode};
+use filemar_fs::transfer::{ConflictPolicy, TransferMode};
 use filemar_i18n::tf;
 use filemar_ui_base::notice::Notice;
 use filemar_view::item_targets::DeleteMode;
@@ -99,13 +99,13 @@ fn compress_selected(read: WinRead<'_>, cx: &mut Context<Root>) {
     };
     filemar_ui_base::worker::run(cx, "archive name", work, |root, result, cx| {
         let Some((sources, target)) = result else { return };
-        let spec = JobSpec::Compress { sources, target, format: FolderFormat::Zip, level: None };
+        let spec = JobSpec::Compress { sources, target, format: FolderFormat::Zip, level: CompressionLevel::default() };
         ops::start_job(spec, ConflictPolicy::Ask, &root.id, cx);
     });
 }
 
 /// Copies or moves the selection into the other half's folder. Items inside a ZIP file can only be copied.
-fn transfer_to_other_half(kind: OpKind, wcx: &mut WinCx<'_, '_>) {
+fn transfer_to_other_half(mode: TransferMode, wcx: &mut WinCx<'_, '_>) {
     let tabs = wcx.read.tabs();
     let Some(target) = tabs.other_half().and_then(|other| tabs.strip().tabs()[other].drop_folder().cloned()) else {
         return;
@@ -114,7 +114,7 @@ fn transfer_to_other_half(kind: OpKind, wcx: &mut WinCx<'_, '_>) {
     let list = pane.read(wcx.cx).shown(wcx.cx);
     // A compare view's items are real files: moved like any others.
     let (sources, read_only) = (crate::archive::item_locations(&list.targets().items), !list.items_removable());
-    wcx.later(file_ops::at, move |t, wcx| t.transfer_items_to(kind, sources, read_only, target, wcx));
+    wcx.later(file_ops::at, move |t, wcx| t.transfer_items_to(mode, sources, read_only, target, wcx));
 }
 
 /// Sets (or with `None` removes) the color of the folders an item command acts on.
@@ -139,8 +139,8 @@ impl CommandTarget for Transfers {
             Cmd::Copy => self.copy_to_clipboard(ClipboardIntent::Copy, wcx),
             Cmd::ExtractHere => extract_here(wcx.read, wcx.cx),
             Cmd::CompressToZip => compress_selected(wcx.read, wcx.cx),
-            Cmd::CopyToOtherHalf => transfer_to_other_half(OpKind::Copy, wcx),
-            Cmd::MoveToOtherHalf => transfer_to_other_half(OpKind::Move, wcx),
+            Cmd::CopyToOtherHalf => transfer_to_other_half(TransferMode::Copy, wcx),
+            Cmd::MoveToOtherHalf => transfer_to_other_half(TransferMode::Move, wcx),
             Cmd::FolderColor(color) => set_folder_color(wcx.read, color, wcx.cx),
             Cmd::Undo => self.undo_or_redo(HistoryStep::Undo, wcx),
             Cmd::Redo => self.undo_or_redo(HistoryStep::Redo, wcx),

@@ -61,7 +61,8 @@ impl TrashRoom {
 }
 
 /// Counts the files (a link as one, folders by their contents) and bytes of `paths`; stops early once they are
-/// more than the limits and more than `room` takes, as nothing more changes the answer then.
+/// more than the limits and more than `room` takes, as nothing more changes the answer then. What cannot be read (a
+/// folder, an entry of one, an item's metadata) is not counted: the numbers are an estimate and may be too low.
 pub fn measure(paths: &[LocalPath], room: TrashRoom, control: &Control) -> Measured {
     let mut m = Measured { complete: true, ..Default::default() };
     let enough = |m: &Measured| m.files > ASK_FILES && m.bytes > ASK_BYTES && !room.takes(m.bytes);

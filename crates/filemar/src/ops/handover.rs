@@ -37,7 +37,7 @@ impl Handover {
             self.changed.drain(..self.changed.len() - MAX_CHANGED);
         }
         if let Some(ended) = task.ended() {
-            self.moved.extend(ended.outcome.moved.iter().cloned());
+            self.moved.extend(ended.outcome.moved.iter().map(|m| (m.from.clone(), m.to.clone())));
         }
         // An operation whose window closed (no origin) keeps no undo entry: no window would take it.
         if let Some(entry) = undo

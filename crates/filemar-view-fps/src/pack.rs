@@ -5,7 +5,7 @@ use super::hud::FpsHud;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::ItemLocation;
 use filemar_fs::path::Place;
-use filemar_fs::transfer::{OpKind, TransferMode};
+use filemar_fs::transfer::TransferMode;
 use filemar_i18n::{t, tn};
 use filemar_view::view_cx::{ViewEvent, ViewMut};
 
@@ -74,8 +74,7 @@ impl Pack {
         let sources = std::mem::take(&mut self.inventory);
         let n = sources.len();
         let read_only = std::mem::take(&mut self.from_read_only);
-        let kind = OpKind::from(mode);
-        vcx.emit(ViewEvent::Transfer { kind, sources, read_only, target });
+        vcx.emit(ViewEvent::Transfer { mode, sources, read_only, target });
         hud.toast(
             vcx,
             match mode {

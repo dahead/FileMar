@@ -4,7 +4,9 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 
+/// Where an operation is; kept in [`Progress`] as its `u8`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
 pub enum Phase {
     Scanning,
     Running,
@@ -14,8 +16,20 @@ pub enum Phase {
     Cancelled,
 }
 
+impl TryFrom<u8> for Phase {
+    type Error = u8;
+
+    fn try_from(value: u8) -> Result<Phase, u8> {
+        [Phase::Scanning, Phase::Running, Phase::Conflict, Phase::Done, Phase::Cancelled]
+            .into_iter()
+            .find(|phase| *phase as u8 == value)
+            .ok_or(value)
+    }
+}
+
 #[derive(Default)]
 pub struct Progress {
+    /// A [`Phase`] as its `u8`.
     phase: AtomicU8,
     total_bytes: AtomicU64,
     done_bytes: AtomicU64,
@@ -69,24 +83,12 @@ impl Progress {
     }
 
     pub fn phase(&self) -> Phase {
-        match self.phase.load(Ordering::Relaxed) {
-            0 => Phase::Scanning,
-            1 => Phase::Running,
-            2 => Phase::Conflict,
-            3 => Phase::Done,
-            _ => Phase::Cancelled,
-        }
+        // Only `set_phase` stores, so every value is a phase.
+        Phase::try_from(self.phase.load(Ordering::Relaxed)).unwrap_or(Phase::Cancelled)
     }
 
     pub fn set_phase(&self, phase: Phase) {
-        let value = match phase {
-            Phase::Scanning => 0,
-            Phase::Running => 1,
-            Phase::Conflict => 2,
-            Phase::Done => 3,
-            Phase::Cancelled => 4,
-        };
-        self.phase.store(value, Ordering::Relaxed);
+        self.phase.store(phase as u8, Ordering::Relaxed);
     }
 
     pub fn set_totals(&self, bytes: u64, items: u64) {

@@ -38,7 +38,8 @@ pub use conflict::{
     channel_handler,
 };
 pub use engine::move_as;
-pub use links::links_job;
-pub use op::{OpContext, OpError, OpKind, OpOutcome, OpRequest, TransferMode, Trash, into_itself};
+pub use links::{LinkName, NewLink, links_job};
+pub use op::{Move, OpContext, OpError, OpKind, OpOutcome, OpRequest, Removal, TransferMode, Trash, into_itself};
 pub use progress::{Phase, Progress, ProgressSnapshot};
 pub use run::run;
+pub use totals::Totals;

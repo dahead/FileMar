@@ -3,8 +3,9 @@
 use crate::control::{Cancelled, Completion, Control};
 use crate::vfs::{Entry, Vfs};
 
+/// Bytes and items counted, a folder counting as one item besides what is in it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Totals {
+pub struct Totals {
     pub bytes: u64,
     pub items: u64,
 }

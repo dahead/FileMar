@@ -11,7 +11,7 @@ use filemar_fs::path::{ArchivePath, ItemLocation, ItemPath, LocalPath, Place};
 use filemar_fs::server::{RemoteHub as _, RemotePath};
 use filemar_fs::stamp::FileStamp;
 use filemar_fs::transfer::{
-    self, FixedDecision, IoFailure, OpContext, OpError, OpKind, OpRequest, Progress, Resolution,
+    self, FixedDecision, IoFailure, OpContext, OpError, OpRequest, Progress, Resolution, TransferMode,
 };
 use filemar_i18n::t;
 use std::collections::BTreeMap;
@@ -102,7 +102,8 @@ fn download(sources: Vec<RemotePath>, folder: &LocalPath) -> Result<(), Material
     std::fs::create_dir_all(folder)?;
     let platform = filemar_platform::current();
     let sources = sources.into_iter().map(ItemPath::Remote).collect();
-    let request = OpRequest { kind: OpKind::Copy, sources, target: Some(ItemPath::Local(folder.clone())) };
+    let target = ItemPath::Local(folder.clone());
+    let request = OpRequest::Transfer { mode: TransferMode::Copy, sources, target };
     let ctx = OpContext {
         case: platform.path_case(),
         trash: platform.trash_bin().trash(),

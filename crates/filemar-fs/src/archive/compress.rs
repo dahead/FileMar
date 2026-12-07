@@ -3,8 +3,8 @@
 //! them the way Info-ZIP does, with the target text as content). What cannot be read or stored – a file without
 //! read permission, a pipe – is left out and reported ([`Skipped`]); the archive is written all the same. A file
 //! that fails in the middle of reading is left out of a ZIP; in a tar, whose header announced its size already,
-//! the rest is filled with zeros – both are reported. Levels 0 (store) to 9; tar.zst knows
-//! only "store" (0) and "fastest" (every other level), because `ruzstd` implements no other encoder level.
+//! the rest is filled with zeros – both are reported. The level ([`CompressionLevel`]) is "store" or 1 to 9; tar.zst
+//! knows only "store" and "fastest" (every other level), because `ruzstd` implements no other encoder level.
 
 use super::meter::Meter;
 use super::source::{Shortfall, Source};
@@ -22,8 +22,44 @@ use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use zip::write::SimpleFileOptions;
 
-/// The level used when none is given.
-pub(crate) const DEFAULT_LEVEL: u32 = 6;
+/// How hard a new archive is compressed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CompressionLevel {
+    /// No compression (tar.xz has none: its fastest preset).
+    Store,
+    Level(Effort),
+}
+
+/// A compression level from 1 (fastest) to 9 (smallest).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Effort(u8);
+
+impl Effort {
+    /// `level` when it is 1 to 9.
+    pub fn new(level: u8) -> Option<Effort> {
+        (1..=9).contains(&level).then_some(Effort(level))
+    }
+
+    pub fn get(self) -> u8 {
+        self.0
+    }
+}
+
+impl Default for CompressionLevel {
+    fn default() -> Self {
+        CompressionLevel::Level(Effort(6))
+    }
+}
+
+impl CompressionLevel {
+    /// The level as the encoders number them: 0 stores (tar.xz: its fastest preset), then 1 to 9.
+    pub(super) fn number(self) -> u32 {
+        match self {
+            CompressionLevel::Store => 0,
+            CompressionLevel::Level(effort) => u32::from(effort.0),
+        }
+    }
+}
 
 /// Name for a new archive of `format` in `dir`: `folder.zip` for one folder, `stem.zip` for one file, otherwise
 /// `<current folder>.zip`; "Archive.zip" as fallback; then "name (2).zip", "name (2).tar.gz", ...
@@ -48,13 +84,13 @@ pub fn archive_name(dir: &Path, sources: &[PathBuf], format: FolderFormat) -> Pa
 /// Bytes a tar stream adds per item at most: its header block and the padding of its data to a whole block.
 const TAR_ITEM_OVERHEAD: u64 = 1024;
 
-/// Writes `sources` into the new archive `target` (`level` 0–9, `None`: [`DEFAULT_LEVEL`]), reporting bytes read to
+/// Writes `sources` into the new archive `target` compressed as `level` says, reporting bytes read to
 /// `progress`. Returns what had to be left out. A partial archive is deleted on error or cancellation.
 pub(crate) fn compress(
     sources: &[PathBuf],
     target: &Path,
     format: FolderFormat,
-    level: Option<u32>,
+    level: CompressionLevel,
     control: &Control,
     progress: &Progress,
     files: &dyn Files,
@@ -65,7 +101,6 @@ pub(crate) fn compress(
     progress.set_totals(bytes, items);
     progress.set_phase(Phase::Running);
     let file = File::options().write(true).create_new(true).open(target)?;
-    let level = level.unwrap_or(DEFAULT_LEVEL).min(9);
     let meter = Meter { control, progress, files };
     let walk = Walk::new(sources, target, meter);
     let result = match format {
@@ -86,7 +121,7 @@ pub fn compress_job(
     sources: &[PathBuf],
     target: &Path,
     format: FolderFormat,
-    level: Option<u32>,
+    level: CompressionLevel,
     control: &Control,
     progress: &Progress,
     files: &dyn Files,
@@ -103,13 +138,13 @@ pub fn compress_job(
     outcome
 }
 
-fn write_zip(walk: &Walk, file: File, level: u32) -> io::Result<()> {
+fn write_zip(walk: &Walk, file: File, level: CompressionLevel) -> io::Result<()> {
     let mut zip = zip::ZipWriter::new(BufWriter::new(file));
     let base = match level {
-        0 => SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored),
-        n => SimpleFileOptions::default()
+        CompressionLevel::Store => SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored),
+        CompressionLevel::Level(effort) => SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated)
-            .compression_level(Some(i64::from(n))),
+            .compression_level(Some(i64::from(effort.get()))),
     }
     .large_file(true);
     walk.each(|item| {

@@ -1,6 +1,6 @@
 //! The batch rename dialog's entity: its plan, its fields and the worker that renames.
 
-use super::inputs::{CounterDigits, CounterStart, Inputs};
+use super::inputs::{CounterStart, Inputs};
 use super::plan::RenamePlan;
 use crate::widgets::bounded::Bounded;
 use crate::widgets::number_field::{NumberEvent, NumberField};
@@ -101,10 +101,9 @@ impl BatchRename {
         let pattern = input(&options.pattern, "{name}_{n}", Field::Pattern, cx);
         let start = CounterStart::snapped(i64::from(options.start));
         let start = cx.new(|cx| NumberField::new(start, window, cx));
-        let digits = CounterDigits::snapped(i64::from(options.digits));
-        let digits = cx.new(|cx| NumberField::new(digits, window, cx));
+        let digits = cx.new(|cx| NumberField::new(options.digits, window, cx));
         subs.push(follow(&start, |o, v| o.start = v.0, cx));
-        subs.push(follow(&digits, |o, v| o.digits = v.0, cx));
+        subs.push(follow(&digits, |o, v| o.digits = v, cx));
         BatchRename {
             plan: RenamePlan::new(folder, sources, existing, options),
             running: false,
@@ -142,13 +141,13 @@ impl BatchRename {
         if self.running || self.plan.changes() == 0 {
             return;
         }
-        let pairs = self.plan.pairs();
+        let renames = self.plan.renames();
         let folder = self.plan.folder().to_owned();
         let case = filemar_platform::current().path_case();
         filemar_ui_base::worker::run(
             cx,
             "batch-rename",
-            move || rename::execute(&folder, &pairs, case),
+            move || rename::execute(&folder, &renames, case),
             |this, result, cx| {
                 let Some(result) = result else { return };
                 let (folder, options) = (this.plan.folder().to_owned(), this.plan.options().clone());

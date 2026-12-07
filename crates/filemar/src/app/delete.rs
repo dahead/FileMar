@@ -11,7 +11,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::confirm::Confirm;
 use crate::ops;
 use filemar_fs::path::Place;
-use filemar_fs::transfer::OpKind;
+use filemar_fs::transfer::Removal;
 use filemar_i18n::t;
 use filemar_view::item_targets::{DeleteMode, ItemOp};
 use gpui::AppContext as _;
@@ -39,9 +39,9 @@ pub(super) fn delete(mode: DeleteMode, wcx: &mut WinCx<'_, '_>) {
     }
     let remote = targets.folder.as_ref().is_some_and(Place::is_remote);
     if mode == DeleteMode::Trash && !remote {
-        ops::start(OpKind::Trash, paths, None, wcx.read.id(), wcx.cx);
+        ops::remove(Removal::Trash, paths, wcx.read.id(), wcx.cx);
     } else if !SettingsStore::read(wcx.cx).windows.confirm_delete_permanently && !remote {
-        ops::start(OpKind::Delete, paths, None, wcx.read.id(), wcx.cx);
+        ops::remove(Removal::Delete, paths, wcx.read.id(), wcx.cx);
     } else {
         let question = match &paths[..] {
             [one] => {
@@ -57,7 +57,7 @@ pub(super) fn delete(mode: DeleteMode, wcx: &mut WinCx<'_, '_>) {
             filemar_i18n::tr_mark!("ops.cannot_undone")
         });
         let confirm = wcx.cx.new(|cx| Confirm::new(question, text, buttons, cx).dangerous());
-        confirm_then(confirm, OpKind::Delete, paths, wcx);
+        confirm_then(confirm, Removal::Delete, paths, wcx);
     }
 }
 
@@ -69,7 +69,7 @@ pub(super) fn trash_thrown(
     wcx: &mut WinCx<'_, '_>,
 ) {
     let paths = paths.into_iter().map(PathBuf::from).collect();
-    let Some(m) = ask else { return ops::start(OpKind::Trash, paths, None, wcx.read.id(), wcx.cx) };
+    let Some(m) = ask else { return ops::remove(Removal::Trash, paths, wcx.read.id(), wcx.cx) };
     let mut size = String::new();
     filemar_ui_base::format::size_human(m.bytes, &mut size);
     let question = if m.complete {
@@ -79,15 +79,15 @@ pub(super) fn trash_thrown(
     };
     let buttons = vec![t("plat.throw_away").into(), t("common.cancel").into()];
     let confirm = wcx.cx.new(|cx| Confirm::new(question, t("plat.trash_ask_text"), buttons, cx));
-    confirm_then(confirm, OpKind::Trash, paths, wcx);
+    confirm_then(confirm, Removal::Trash, paths, wcx);
 }
 
-/// Asks `confirm`; its first button starts `kind` on `paths`.
-fn confirm_then(confirm: gpui::Entity<Confirm>, kind: OpKind, paths: Vec<PathBuf>, wcx: &mut WinCx<'_, '_>) {
+/// Asks `confirm`; its first button starts `removal` on `paths`.
+fn confirm_then(confirm: gpui::Entity<Confirm>, removal: Removal, paths: Vec<PathBuf>, wcx: &mut WinCx<'_, '_>) {
     let paths = RefCell::new(paths);
     let answer = move |_: &mut Transfers, answer, wcx: &mut WinCx<'_, '_>| {
         if answer == 0 {
-            ops::start(kind, paths.take(), None, wcx.read.id(), wcx.cx);
+            ops::remove(removal, paths.take(), wcx.read.id(), wcx.cx);
         }
     };
     wcx.request(WindowRequest::Dialog(Ask::confirm(confirm, file_ops::at, answer)));

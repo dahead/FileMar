@@ -67,10 +67,10 @@ impl Root {
             ListEvent::Undo(entry) => {
                 self.with_part(file_ops::at, window, cx, |t, wcx| t.record_undo(entry.clone(), wcx))
             }
-            ListEvent::Transfer { kind, sources, read_only, target } => {
-                let (kind, sources, read_only, target) = (*kind, sources.clone(), *read_only, target.clone());
+            ListEvent::Transfer { mode, sources, read_only, target } => {
+                let (mode, sources, read_only, target) = (*mode, sources.clone(), *read_only, target.clone());
                 self.with_part(file_ops::at, window, cx, |t, wcx| {
-                    t.transfer_items_to(kind, sources, read_only, target, wcx)
+                    t.transfer_items_to(mode, sources, read_only, target, wcx)
                 });
             }
             ListEvent::Trash { paths, ask } => {

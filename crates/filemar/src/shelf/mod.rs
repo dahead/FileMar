@@ -125,7 +125,7 @@ pub(crate) fn transfer(mode: TransferMode, target: &Place, origin: &WindowId, cx
     let (local, remote): (Vec<ItemPath>, Vec<ItemPath>) = plan.sources.into_iter().partition(ItemPath::is_local);
     let paths = |items: Vec<ItemPath>| items.into_iter().map(ItemPath::into_path_buf).collect::<Vec<PathBuf>>();
     for sources in [paths(local), paths(remote)].into_iter().filter(|s| !s.is_empty()) {
-        crate::ops::start(mode.into(), sources, Some(target.to_path_buf()), origin, cx);
+        crate::ops::transfer(mode, sources, target.to_path_buf(), origin, cx);
     }
     let keep = plan.refused;
     SessionStore::change(cx, |s| {

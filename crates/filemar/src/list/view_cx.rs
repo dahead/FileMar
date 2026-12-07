@@ -16,8 +16,8 @@ impl From<ViewEvent> for ListEvent {
             ViewEvent::ContextMenu(p) => Self::ContextMenu(p),
             ViewEvent::OpenInNewTab(place) => Self::OpenInNewTab(place),
             ViewEvent::Opened(paths) => Self::Opened(paths),
-            ViewEvent::Transfer { kind, sources, read_only, target } => {
-                Self::Transfer { kind, sources, read_only, target }
+            ViewEvent::Transfer { mode, sources, read_only, target } => {
+                Self::Transfer { mode, sources, read_only, target }
             }
             ViewEvent::Trash { paths, ask } => Self::Trash { paths, ask },
             ViewEvent::AltUsed => Self::AltUsed,

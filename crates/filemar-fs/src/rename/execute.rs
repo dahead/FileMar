@@ -7,46 +7,63 @@ use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::Path;
 
-/// Names are OS names: a name that is not valid Unicode (Linux) is renamed byte for byte, never by a lossy copy.
+/// One item of a folder from its old name to a new one. Names are OS names: a name that is not valid Unicode (Linux)
+/// is renamed byte for byte, never by a lossy copy.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Rename {
+    pub old: OsString,
+    pub new: OsString,
+}
+
+impl Rename {
+    /// The rename that undoes this one.
+    pub fn reversed(&self) -> Rename {
+        Rename { old: self.new.clone(), new: self.old.clone() }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RenameResult {
-    /// Renames that happened (old, new): the undo entry.
-    pub done: Vec<(OsString, OsString)>,
+    /// Renames that happened: the undo entry.
+    pub done: Vec<Rename>,
     /// One per failed rename, by the item's old path.
     pub errors: Vec<OpError>,
 }
 
-/// Renames `pairs` (old name, new name) inside `folder`. Never overwrites an existing file.
-pub fn execute(folder: &Path, pairs: &[(OsString, OsString)], case: PathCase) -> RenameResult {
+/// Makes `renames` inside `folder`. Never overwrites an existing file.
+pub fn execute(folder: &Path, renames: &[Rename], case: PathCase) -> RenameResult {
     let mut result = RenameResult::default();
-    let is_source = |name: &OsStr| pairs.iter().any(|(old, _)| case.os_eq(old, name));
+    let is_source = |name: &OsStr| renames.iter().any(|r| case.os_eq(&r.old, name));
     let failed = |old: &OsStr, cause: OpCause| OpError::new(folder.join(old), cause);
     let failed_io = |old: &OsStr, e: io::Error| failed(old, e.into());
-    let mut parked: Vec<(OsString, OsString, OsString)> = Vec::new(); // (old, temp, new)
-    for (old, new) in pairs.iter().filter(|(old, new)| old != new) {
+    // Under a temporary name until every other source has left its name.
+    let mut parked: Vec<(&Rename, OsString)> = Vec::new();
+    for r in renames.iter().filter(|r| r.old != r.new) {
+        let Rename { old, new } = r;
         if is_source(new) {
             let temp = OsString::from(format!("~filemar-rename-{}", crate::ids::new_id::<crate::ids::Uid>()));
             match rename(folder, old, &temp) {
-                Ok(()) => parked.push((old.clone(), temp, new.clone())),
+                Ok(()) => parked.push((r, temp)),
                 Err(e) => result.errors.push(failed_io(old, e)),
             }
         } else {
             match rename(folder, old, new) {
-                Ok(()) => result.done.push((old.clone(), new.clone())),
+                Ok(()) => result.done.push(r.clone()),
                 Err(e) => result.errors.push(failed_io(old, e)),
             }
         }
     }
-    for (old, temp, new) in parked {
-        match rename(folder, &temp, &new) {
-            Ok(()) => result.done.push((old, new)),
+    for (r, temp) in parked {
+        let Rename { old, new } = r;
+        match rename(folder, &temp, new) {
+            Ok(()) => result.done.push(r.clone()),
             Err(e) => {
                 // Put it back under its old name if that is still free.
-                if let Err(back) = rename(folder, &temp, &old) {
+                if let Err(back) = rename(folder, &temp, old) {
                     let cause = OpCause::LeftAs { error: e.into(), temp, back: back.into() };
-                    result.errors.push(failed(&old, cause));
+                    result.errors.push(failed(old, cause));
                 } else {
-                    result.errors.push(failed_io(&old, e));
+                    result.errors.push(failed_io(old, e));
                 }
             }
         }

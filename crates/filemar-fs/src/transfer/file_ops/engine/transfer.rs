@@ -16,7 +16,7 @@ use crate::path::{CopyMark, LocalPath, NameShape};
 use crate::transfer::file_ops::cause::OpCause;
 use crate::transfer::file_ops::conflict::{Conflict, Resolution};
 use crate::transfer::file_ops::count::Counts;
-use crate::transfer::file_ops::op::{OpContext, OpOutcome, TransferMode};
+use crate::transfer::file_ops::op::{Move, OpContext, OpOutcome, TransferMode};
 use crate::transfer::file_ops::progress::Progress;
 use crate::transfer::file_ops::totals::{Totals, totals};
 use crate::vfs::{Entry, EntryKind, FolderReads, Vfs, VfsPath};
@@ -203,7 +203,7 @@ impl<R: Route> Source<'_, '_, R> {
                 Ok(()) => {
                     let control = self.cx.control;
                     self.done_uncopied(top, || before.unwrap_or_else(|| totals(route.dst(), dest, control)));
-                    self.outcome.moved.push((shown(route.src(), src), shown(route.dst(), dest)));
+                    self.outcome.moved.push(Move { from: shown(route.src(), src), to: shown(route.dst(), dest) });
                     return;
                 }
                 Err(e) if e.kind() != io::ErrorKind::CrossesDevices => return self.src_error(src, e),
@@ -267,7 +267,7 @@ impl<R: Route> Source<'_, '_, R> {
             match moved {
                 Ok(()) => {
                     self.done(Totals::one(meta));
-                    self.outcome.moved.push((shown(route.src(), src), shown(route.dst(), dest)));
+                    self.outcome.moved.push(Move { from: shown(route.src(), src), to: shown(route.dst(), dest) });
                     return;
                 }
                 Err(e) if e.kind() != io::ErrorKind::CrossesDevices => return self.src_error(src, e),

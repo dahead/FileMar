@@ -7,9 +7,9 @@ use crate::tags::TagStore;
 use filemar_fs::control::Control;
 use filemar_fs::path::LocalPath;
 use filemar_fs::path::PathCase;
-use filemar_fs::transfer::{self, FixedDecision, OpCause, OpContext, OpError, Progress, Resolution, Trash};
+use filemar_fs::rename::Rename;
+use filemar_fs::transfer::{self, FixedDecision, Move, OpCause, OpContext, OpError, Progress, Resolution, Trash};
 use filemar_fs::vfs::Files;
-use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -49,8 +49,8 @@ pub fn undo(
 impl Env<'_> {
     fn revert(&mut self, entry: &UndoEntry) -> Option<UndoEntry> {
         match entry {
-            UndoEntry::Rename { folder, pairs } => Some(self.rename(folder, pairs)),
-            UndoEntry::Move { pairs } => Some(self.moves(pairs)),
+            UndoEntry::Rename { folder, renames } => Some(self.rename(folder, renames)),
+            UndoEntry::Move { moves } => Some(self.moves(moves)),
             UndoEntry::Created { paths } => {
                 let existing: Vec<LocalPath> = paths.iter().filter(|p| p.symlink_metadata().is_ok()).cloned().collect();
                 let failed = self.trash.trash(&system_paths(&existing));
@@ -104,33 +104,32 @@ impl Env<'_> {
         }
     }
 
-    fn rename(&mut self, folder: &LocalPath, pairs: &[(OsString, OsString)]) -> UndoEntry {
-        let reversed: Vec<(OsString, OsString)> =
-            pairs.iter().rev().map(|(old, new)| (new.clone(), old.clone())).collect();
+    fn rename(&mut self, folder: &LocalPath, renames: &[Rename]) -> UndoEntry {
+        let reversed: Vec<Rename> = renames.iter().rev().map(Rename::reversed).collect();
         let result = filemar_fs::rename::execute(folder, &reversed, self.case);
         self.errors.extend(result.errors);
         if let Some(colors) = self.colors.as_deref_mut() {
-            for (from, to) in &result.done {
-                colors.move_path(&folder.join(from), &folder.join(to));
+            for Rename { old, new } in &result.done {
+                colors.move_path(&folder.join(old), &folder.join(new));
             }
         }
-        UndoEntry::Rename { folder: folder.clone(), pairs: result.done }
+        UndoEntry::Rename { folder: folder.clone(), renames: result.done }
     }
 
-    fn moves(&mut self, pairs: &[(LocalPath, LocalPath)]) -> UndoEntry {
+    fn moves(&mut self, moves: &[Move<LocalPath>]) -> UndoEntry {
         let mut back = Vec::new();
-        for (from, to) in pairs.iter().rev() {
+        for Move { from, to } in moves.iter().rev() {
             match move_back(to, from, self.case, self.trash, self.files) {
                 Ok(()) => {
                     if let Some(c) = self.colors.as_deref_mut() {
                         c.move_path(to, from);
                     }
-                    back.push((to.clone(), from.clone()));
+                    back.push(Move { from: to.clone(), to: from.clone() });
                 }
                 Err(cause) => self.errors.push(OpError::new(to.to_path_buf(), cause)),
             }
         }
-        UndoEntry::Move { pairs: back }
+        UndoEntry::Move { moves: back }
     }
 }
 
@@ -172,13 +171,13 @@ fn move_back(
     // unrelated item of that name may meanwhile sit in the original folder).
     let conflicts = Arc::new(FixedDecision(Resolution::Skip));
     let ctx = OpContext { case, trash: trash.clone(), files: files.clone(), conflicts, hub: None };
-    let pair = [(current.clone(), original.clone())];
-    let outcome = transfer::move_as(&pair, &ctx, &Control::new(), &Progress::default());
+    let one = [Move { from: current.clone(), to: original.clone() }];
+    let outcome = transfer::move_as(&one, &ctx, &Control::new(), &Progress::default());
     if let Some(e) = outcome.errors.into_iter().next() {
         return Err(e.cause);
     }
     // Skipped: the original name was taken meanwhile.
-    if !outcome.moved.iter().any(|(src, _)| src == current.as_path()) {
+    if !outcome.moved.iter().any(|m| m.from == current.as_path()) {
         return Err(OpCause::OriginalNameTaken);
     }
     Ok(())

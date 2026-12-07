@@ -18,7 +18,7 @@ use filemar_fs::listing::{DuplicateGroup, ItemIx, ItemVec};
 use filemar_fs::path::{ItemLocation, ItemPath, LocalPath, Place};
 use filemar_fs::tags::TagSet;
 use filemar_fs::transfer::Measured;
-use filemar_fs::transfer::OpKind;
+use filemar_fs::transfer::TransferMode;
 use filemar_platform::DiskSpace;
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::text::Painter;
@@ -76,7 +76,7 @@ pub enum ViewEvent {
     Opened(Vec<ItemPath>),
     /// Copy or move these items into `target` (`read_only`: some lie where nothing can be removed from, they are
     /// only copied).
-    Transfer { kind: OpKind, sources: Vec<ItemLocation>, read_only: bool, target: Place },
+    Transfer { mode: TransferMode, sources: Vec<ItemLocation>, read_only: bool, target: Place },
     /// Move these files to the trash, first asking when `ask`.
     Trash { paths: Vec<LocalPath>, ask: Option<Measured> },
     /// Alt was held for something in the view (the window's menu bar does not open on its release).

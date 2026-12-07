@@ -16,7 +16,7 @@ use crate::tabs::{Half, SplitPair, TabId};
 use filemar_fs::compare::{CompareOptions, Comparison, ListsJob, PairCache, Progress, ProgressCount, ReadId, Sides};
 use filemar_fs::control::Control;
 use filemar_fs::path::Place;
-use filemar_fs::transfer::OpKind;
+use filemar_fs::transfer::TransferMode;
 use filemar_ui_base::theme::metrics as m;
 use futures::future::Either;
 use gpui::{App, Context, Entity, Task, Window};
@@ -238,7 +238,7 @@ impl CompareSession {
             let from = from.read(wcx.cx);
             (from.difference_items(), !from.place_is(Place::takes_items))
         };
-        wcx.later(file_ops::at, move |t, wcx| t.transfer_items_to(OpKind::Copy, sources, read_only, target, wcx));
+        wcx.later(file_ops::at, move |t, wcx| t.transfer_items_to(TransferMode::Copy, sources, read_only, target, wcx));
     }
 
     /// Navigate together: half `moved` went from `from` to `to`; while comparing, the other half opens its subfolder

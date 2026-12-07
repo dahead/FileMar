@@ -38,7 +38,7 @@ pub(crate) enum ListEvent {
     SearchInNewTab { scope: Scope, query: String },
     /// Copy or move these files into `target` (the first-person view's inventory dropped); `read_only`: some come
     /// from a folder they cannot be moved out of (an archive).
-    Transfer { kind: filemar_fs::transfer::OpKind, sources: Vec<ItemLocation>, read_only: bool, target: Place },
+    Transfer { mode: filemar_fs::transfer::TransferMode, sources: Vec<ItemLocation>, read_only: bool, target: Place },
     /// Move these files to the trash (the platformer view threw them away); `ask`: first ask, telling how many files
     /// and bytes they are.
     Trash { paths: Vec<LocalPath>, ask: Option<filemar_fs::transfer::Measured> },

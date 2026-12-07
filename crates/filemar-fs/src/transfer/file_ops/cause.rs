@@ -66,7 +66,6 @@ pub enum OpCause {
     /// A file and a folder of the same name meet.
     FileFolderClash,
     TargetFolderNotFound,
-    NoTargetFolder,
     /// A link the file system cannot copy (a symbolic link or junction) was left out.
     LinkSkipped,
     /// A link to a folder is not copied to or from a server.
@@ -150,7 +149,6 @@ impl fmt::Display for OpCause {
             OpCause::SameItem => t("ops.source_target_same_item"),
             OpCause::FileFolderClash => t("ops.file_folder_have_same"),
             OpCause::TargetFolderNotFound => t("ops.target_folder_not_found"),
-            OpCause::NoTargetFolder => t("ops.no_target_folder"),
             OpCause::LinkSkipped => t("ops.link_symlink_junction_skipped"),
             OpCause::FolderLinkSkipped => t("remote.folder_link_skipped"),
             OpCause::SpecialFile => t("ops.special_file_pipe_socket"),

@@ -7,6 +7,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{self, chip_group, label_column};
 use crate::widgets::{Tooltip, button, checkbox, modal, primary_button, text_field};
 use filemar_core::keys::Key;
+use filemar_fs::rename::SearchMode;
 use filemar_i18n::t;
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::Tone;
@@ -68,9 +69,10 @@ fn fields(dialog: &BatchRename, p: &Palette, window: &mut Window, cx: &mut Conte
             entity.update(cx, |d, cx| d.change(|o| f(o, value), cx));
         }
     };
-    let regex = checkbox("regex", o.use_regex, t("rename.regular_expression"), p)
+    let regex = o.mode == SearchMode::Regex;
+    let regex = checkbox("regex", regex, t("rename.regular_expression"), p)
         .tooltip(Tooltip::text(t("rename.replace_groups_hint")))
-        .on_click(set(|o, v| o.use_regex = v, !o.use_regex));
+        .on_click(set(|o, v| o.mode = if v { SearchMode::Regex } else { SearchMode::Text }, !regex));
     let case =
         checkbox("case", o.match_case, t("rename.match_case"), p).on_click(set(|o, v| o.match_case = v, !o.match_case));
     let all = checkbox("all", o.replace_all, t("rename.replace_all_matches"), p)

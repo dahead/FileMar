@@ -4,7 +4,7 @@
 use super::copier::Copied;
 use super::paths::{error_at, exists, shown};
 use crate::transfer::file_ops::cause::OpCause;
-use crate::transfer::file_ops::op::OpOutcome;
+use crate::transfer::file_ops::op::{Move, OpOutcome};
 use crate::vfs::Vfs;
 use std::path::PathBuf;
 
@@ -27,6 +27,6 @@ pub(super) fn remove_copied<F: Vfs>(
         outcome.errors.push(error_at(fs, src, OpCause::SourceKept(e.into())));
     }
     if !exists(fs, src) {
-        outcome.moved.push((shown(fs, src), dest));
+        outcome.moved.push(Move { from: shown(fs, src), to: dest });
     }
 }

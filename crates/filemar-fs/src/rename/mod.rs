@@ -4,7 +4,9 @@
 mod execute;
 mod pattern;
 
-pub use execute::{RenameError, RenameResult, execute, rename_one};
+pub use execute::{Rename, RenameError, RenameResult, execute, rename_one};
+
+use pattern::{Fill, Pattern};
 
 use crate::listing::ItemKind;
 use crate::path::PathCase;
@@ -56,12 +58,49 @@ impl Choice for CaseChange {
     }
 }
 
+/// How the search text is read.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SearchMode {
+    /// As it is.
+    #[default]
+    Text,
+    /// As a regular expression; the replacement may use `$1`, `${name}`.
+    Regex,
+}
+
+/// How many digits the counter `{n}` has at least (zero-padded): 1 to 10.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Digits(u8);
+
+impl Digits {
+    pub const MIN: u8 = 1;
+    pub const MAX: u8 = 10;
+
+    /// `digits` when it is 1 to 10.
+    pub fn new(digits: u8) -> Option<Digits> {
+        (Self::MIN..=Self::MAX).contains(&digits).then_some(Digits(digits))
+    }
+
+    pub fn get(self) -> u8 {
+        self.0
+    }
+
+    fn width(self) -> usize {
+        usize::from(self.0)
+    }
+}
+
+impl Default for Digits {
+    fn default() -> Self {
+        Digits(1)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RenameOptions {
     pub search: String,
     pub replace: String,
-    /// `search` is a regular expression; `replace` may use `$1`, `${name}`.
-    pub use_regex: bool,
+    pub mode: SearchMode,
     pub match_case: bool,
     /// Replace every match, not only the first.
     pub replace_all: bool,
@@ -69,8 +108,7 @@ pub struct RenameOptions {
     /// Tokens: `{name}` (stem after search/replace), `{n}` (counter), `{date}` (modified, local), `{today}`.
     pub pattern: String,
     pub start: u32,
-    /// Minimum digits of `{n}` (zero-padded), 1..=10.
-    pub digits: u8,
+    pub digits: Digits,
     pub case: CaseChange,
 }
 
@@ -79,13 +117,13 @@ impl Default for RenameOptions {
         Self {
             search: String::new(),
             replace: String::new(),
-            use_regex: false,
+            mode: SearchMode::Text,
             match_case: false,
             replace_all: true,
             scope: Scope::NameOnly,
             pattern: "{name}".into(),
             start: 1,
-            digits: 1,
+            digits: Digits::default(),
             case: CaseChange::Unchanged,
         }
     }
@@ -175,11 +213,12 @@ pub fn preview(sources: &[RenameSource], options: &RenameOptions, ctx: &FolderCo
                 .collect();
         }
     };
+    let pattern = Pattern::parse(&options.pattern);
     let mut previews: Vec<RenamePreview> = sources
         .iter()
         .enumerate()
         .map(|(index, src)| {
-            let new = new_name(src, index, options, search.as_ref(), ctx);
+            let new = new_name(src, index, options, &pattern, search.as_ref(), ctx);
             let problem = ctx.rules.problem(&new).map(|p| match p {
                 crate::path::NameProblem::Empty => RenameProblem::EmptyName,
                 crate::path::NameProblem::InvalidCharacters => RenameProblem::InvalidCharacters,
@@ -196,20 +235,29 @@ fn compile(options: &RenameOptions) -> Result<Option<Regex>, RegexError> {
     if options.search.is_empty() {
         return Ok(None);
     }
-    let source = if options.use_regex { options.search.clone() } else { regex::escape(&options.search) };
+    let source = match options.mode {
+        SearchMode::Text => regex::escape(&options.search),
+        SearchMode::Regex => options.search.clone(),
+    };
     RegexBuilder::new(&source).case_insensitive(!options.match_case).build().map(Some).map_err(RegexError)
 }
 
 fn replace(text: &str, re: &Regex, options: &RenameOptions) -> String {
     let limit = if options.replace_all { 0 } else { 1 };
-    if options.use_regex {
-        re.replacen(text, limit, options.replace.as_str()).into_owned()
-    } else {
-        re.replacen(text, limit, NoExpand(&options.replace)).into_owned()
+    match options.mode {
+        SearchMode::Regex => re.replacen(text, limit, options.replace.as_str()).into_owned(),
+        SearchMode::Text => re.replacen(text, limit, NoExpand(&options.replace)).into_owned(),
     }
 }
 
-fn new_name(src: &RenameSource, index: usize, o: &RenameOptions, re: Option<&Regex>, ctx: &FolderContext) -> String {
+fn new_name(
+    src: &RenameSource,
+    index: usize,
+    o: &RenameOptions,
+    pattern: &Pattern,
+    re: Option<&Regex>,
+    ctx: &FolderContext,
+) -> String {
     let shape = NameShape::of(src.kind);
     let NameParts { stem, ext } = shape.split(src.name.as_str());
     let ext = ext.strip_prefix('.').unwrap_or(ext);
@@ -225,10 +273,11 @@ fn new_name(src: &RenameSource, index: usize, o: &RenameOptions, re: Option<&Reg
             }
         }
     }
-    if o.scope != Scope::ExtensionOnly && !o.pattern.is_empty() && !o.pattern.eq_ignore_ascii_case("{name}") {
+    if o.scope != Scope::ExtensionOnly && !pattern.keeps_name() {
         let counter = o.start.saturating_add(index as u32);
         let date = src.modified.map(ctx.date).unwrap_or_default();
-        let expanded = pattern::expand(&o.pattern, &stem, counter, o.digits.clamp(1, 10), &date, &ctx.today);
+        let fill = Fill { name: &stem, counter, digits: o.digits, date: &date, today: &ctx.today };
+        let expanded = pattern.expand(&fill);
         // An empty token ({date} of an item without a date) must not leave "name .ext".
         stem = expanded.trim().to_owned();
     }

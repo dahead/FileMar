@@ -31,10 +31,10 @@ impl JobResult {
 /// when a server is involved (nothing on a server can be restored).
 pub fn start(request: OpRequest, ctx: OpContext) -> std::io::Result<Job> {
     let server = request.involves_server();
-    let name = if server { "Remote".to_owned() } else { format!("{:?}", request.kind) };
+    let name = if server { "Remote".to_owned() } else { format!("{:?}", request.kind()) };
     Job::spawn(&name, move |control, progress| {
         let outcome = transfer::run(&request, &ctx, control, progress);
-        let undo = if server { None } else { UndoEntry::from_outcome(request.kind, &outcome) };
+        let undo = if server { None } else { UndoEntry::from_outcome(request.kind(), &outcome) };
         JobResult { outcome, undo }
     })
 }

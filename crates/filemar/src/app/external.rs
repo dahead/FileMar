@@ -6,7 +6,7 @@ use super::part::WinCx;
 use crate::action_error::Action;
 use crate::ops;
 use filemar_fs::path::{ItemLocation, ItemPath, Place};
-use filemar_fs::transfer::OpKind;
+use filemar_fs::transfer::TransferMode;
 use filemar_i18n::{t, tf};
 use filemar_ui_base::notice::Notice;
 use std::path::PathBuf;
@@ -16,7 +16,7 @@ impl Transfers {
     /// only copied. Nothing happens for a target that cannot take items (a virtual folder, inside an archive).
     pub(super) fn transfer_items_to(
         &mut self,
-        kind: OpKind,
+        mode: TransferMode,
         sources: Vec<ItemLocation>,
         read_only: bool,
         target: Place,
@@ -26,14 +26,14 @@ impl Transfers {
             return;
         };
         if read_only {
-            if kind == OpKind::Copy {
+            if mode == TransferMode::Copy {
                 // Extracted first, then copied (like a drop of ZIP items).
                 let work = move || crate::remote_files::materialize(&sources);
                 filemar_ui_base::worker::run(wcx.cx, "zip-copy", work, |root, result, cx| match result {
                     None => {}
                     Some(Ok(paths)) => {
                         let paths = paths.into_iter().map(PathBuf::from).collect();
-                        ops::start(OpKind::Copy, paths, Some(target), &root.id, cx);
+                        ops::transfer(TransferMode::Copy, paths, target, &root.id, cx);
                     }
                     Some(Err(e)) => root.show_message(Notice::failure(Action::Extract.failed(e)), cx),
                 });
@@ -47,6 +47,6 @@ impl Transfers {
             return;
         }
         let paths = sources.iter().map(ItemLocation::to_path_buf).collect();
-        ops::start(kind, paths, Some(target), wcx.read.id(), wcx.cx);
+        ops::transfer(mode, paths, target, wcx.read.id(), wcx.cx);
     }
 }

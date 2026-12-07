@@ -19,7 +19,7 @@ mod write_tar;
 
 pub use crate::path::{ArchiveFile, ArchiveFormat, FolderFormat, TarCompression};
 pub use cache::open_cached;
-pub use compress::{archive_name, compress_job};
+pub use compress::{CompressionLevel, Effort, archive_name, compress_job};
 pub use entry::{ArchiveEntry, EntryIndex, EntryKind, Link};
 pub use extract::{extract, extract_here, extract_with};
 pub use extract_job::extract_job;
