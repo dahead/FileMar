@@ -350,7 +350,7 @@ impl CommandTarget for Workspace {
 /// (`tabs::session::bundle` has no access to the entities).
 pub(super) fn live_bundle(tabs: &Tabs, cx: &App) -> crate::window_list::TabBundle {
     let mut bundle = crate::tabs::session::bundle(tabs);
-    for (state, tab) in bundle.tabs.iter_mut().zip(tabs.strip().tabs()) {
+    for (state, tab) in bundle.strip.tabs.iter_mut().zip(tabs.strip().tabs()) {
         tab.terms().save(state, cx);
     }
     bundle

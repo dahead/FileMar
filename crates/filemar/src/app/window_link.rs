@@ -65,15 +65,7 @@ impl WindowLink {
     /// The window's state with the tabs of `bundle`.
     fn session_of(&self, bundle: TabBundle, read: WinRead<'_>) -> WindowSession {
         let (geometry, sidebar_width) = read.layout();
-        WindowSession {
-            id: Some(*read.id()),
-            tabs: bundle.tabs,
-            groups: bundle.groups,
-            active_tab: bundle.active,
-            geometry,
-            sidebar_width,
-            closed_at: None,
-        }
+        WindowSession { id: Some(*read.id()), strip: bundle.strip, geometry, sidebar_width, closed_at: None }
     }
 
     /// The window is asked to close (caption button, Alt+F4, the window manager): returns whether it may close now.

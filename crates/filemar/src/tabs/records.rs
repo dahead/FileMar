@@ -8,16 +8,15 @@ use crate::window_list::TabHere;
 use filemar_core::session::TabState;
 use filemar_fs::path::Place;
 
-/// The saved state of a tab (its split ratio from `splits`; a tab outside a split view has the default). Fields this
-/// port does not model yet (terminals) come from the restored state.
-pub(super) fn tab_state(tab: &Tab, splits: &SplitViews) -> TabState {
+/// The saved state of a tab on its own (not the left half of a split view). Fields this port does not model yet
+/// (terminals) come from the restored state.
+pub(super) fn tab_state(tab: &Tab) -> TabState {
     TabState {
         place: Some(tab.place().clone()),
         group_id: tab.group().cloned(),
         pinned: tab.pinned(),
         history: tab.history().clone(),
-        split: false,
-        split_ratio: splits.ratio_of(tab.id()).unwrap_or_default(),
+        split: None,
         ..tab.saved().clone()
     }
 }
@@ -27,12 +26,14 @@ pub(super) fn tab_here(tab: &Tab) -> TabHere {
     TabHere { compare_here: tab.compare_job().is_some(), parked: tab.parked().to_vec() }
 }
 
-/// The saved states of `tabs` in order; a split view is saved as its left half marked `split` (only when its
-/// right half is the next tab of `tabs`).
+/// The saved states of `tabs` in order; a split view is saved with its left half (only when its right half is the
+/// next tab of `tabs`).
 pub(super) fn tab_states(tabs: &[Tab], splits: &SplitViews) -> Vec<TabState> {
-    let mut states: Vec<TabState> = tabs.iter().map(|t| tab_state(t, splits)).collect();
+    let mut states: Vec<TabState> = tabs.iter().map(tab_state).collect();
     for (i, pair) in tabs.windows(2).enumerate() {
-        states[i].split = splits.partner_id(pair[0].id()) == Some(pair[1].id());
+        if splits.partner_id(pair[0].id()) == Some(pair[1].id()) {
+            states[i].split = Some(splits.ratio_of(pair[0].id()).unwrap_or_default());
+        }
     }
     states
 }
@@ -54,9 +55,9 @@ pub(super) fn tabs_from_states(states: Vec<TabState>, here: &[TabHere], active: 
     let mut links = Vec::new();
     for pair in slots.windows(2) {
         if let [Some(left), Some(right)] = pair
-            && left.saved().split
+            && let Some(ratio) = left.saved().split
         {
-            links.push(SplitLink { left: left.id(), right: right.id(), ratio: left.saved().split_ratio });
+            links.push(SplitLink { left: left.id(), right: right.id(), ratio });
         }
     }
     // A compare view is kept only on a move within this process while its result lives (in memory with its job, or
@@ -77,7 +78,7 @@ pub(super) fn tabs_from_states(states: Vec<TabState>, here: &[TabHere], active: 
     let kept_before = slots.iter().take(active).filter(|t| t.is_some()).count();
     let mut tabs: Vec<Tab> = slots.into_iter().flatten().collect();
     for tab in &mut tabs {
-        tab.saved_mut().split = false;
+        tab.saved_mut().split = None;
     }
     let kept = |id: TabId| tabs.iter().any(|t| t.id() == id);
     links.retain(|l| kept(l.left) && kept(l.right));

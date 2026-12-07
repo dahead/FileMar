@@ -28,14 +28,16 @@ pub(crate) fn start(windows: &[WindowSession], learned: LearnedFolders) {
     let platform = filemar_platform::current();
     let Ok(mut prefetched) = PREFETCHED.lock() else { return };
     for window in windows {
-        let active = window.active_tab.min(window.tabs.len().saturating_sub(1));
-        let partner = match window.tabs.get(active) {
-            Some(tab) if tab.split => Some(active + 1),
-            _ => active.checked_sub(1).filter(|&left| window.tabs[left].split),
+        let tabs = &window.strip.tabs;
+        let active = window.strip.active_index();
+        let partner = match tabs.get(active) {
+            Some(tab) if tab.split.is_some() => Some(active + 1),
+            _ => active.checked_sub(1).filter(|&left| tabs[left].split.is_some()),
         };
-        for tab in [Some(active), partner].into_iter().flatten().filter_map(|i| window.tabs.get(i)) {
+        for tab in [Some(active), partner].into_iter().flatten().filter_map(|i| tabs.get(i)) {
             let Some(Place::Folder(folder)) = &tab.place else { continue };
-            if tab.shell_tab || !worth_reading(folder) || prefetched.iter().any(|p| p.folder == *folder) {
+            if tab.content.is_shells_only() || !worth_reading(folder) || prefetched.iter().any(|p| p.folder == *folder)
+            {
                 continue;
             }
             let wake = WakeSlot::default();

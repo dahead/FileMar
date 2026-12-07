@@ -119,7 +119,7 @@ impl<'a> Shells<'a> {
     pub(super) fn restore_terminals(&mut self, scope: TabScope<'_>, wcx: &mut WinCx<'_, '_>) {
         for i in 0..self.tabs.strip().tabs().len() {
             let tab = &self.tabs.strip().tabs()[i];
-            if tab.saved().terminals.is_empty() || !scope.has(tab.id()) {
+            if tab.saved().terminals.terminals.is_empty() || !scope.has(tab.id()) {
                 continue;
             }
             let tab = self.tabs.strip_mut().tab_mut(i);

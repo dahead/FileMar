@@ -135,13 +135,7 @@ impl Root {
     ) -> Self {
         let frame = frame::Frame::new(&session, font, cx);
         let panes = side_panes::SidePanes::new(&session, window, cx);
-        let bundle = crate::window_list::TabBundle {
-            tabs: session.tabs,
-            groups: session.groups,
-            active: session.active_tab,
-            here,
-            ..Default::default()
-        };
+        let bundle = crate::window_list::TabBundle { here, ..crate::window_list::TabBundle::of(session.strip) };
         let mut root = Root {
             id: session.id.unwrap_or_else(WindowId::new),
             link: window_link::WindowLink::new(),

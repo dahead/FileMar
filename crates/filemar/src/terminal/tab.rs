@@ -5,7 +5,7 @@
 use super::parked;
 use super::session::{TermSession, TermSessionId};
 use super::shell::home_folder;
-use filemar_core::session::{TabState, TerminalState};
+use filemar_core::session::{TabContent, TabState, TerminalPane, TerminalState};
 use filemar_core::settings::TerminalPlacement;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, Bounds, Entity, Pixels, Point};
@@ -30,12 +30,12 @@ pub(crate) struct TabTerminals {
 
 impl Default for TabTerminals {
     fn default() -> Self {
-        let d = TabState::default();
+        let d = TerminalPane::default();
         TabTerminals {
             sessions: Vec::new(),
             active: 0,
-            placement: d.terminal_placement,
-            ratio: d.terminal_ratio,
+            placement: d.placement,
+            ratio: d.ratio,
             hidden: false,
             shell_tab: false,
             dragging: false,
@@ -159,19 +159,24 @@ impl TabTerminals {
 
     /// Writes the terminals into `state`.
     pub(crate) fn save(&self, state: &mut TabState, cx: &App) {
-        state.shell_tab = self.shell_tab;
-        state.active_terminal = self.active;
-        state.terminal_placement = self.placement;
-        state.terminal_ratio = self.ratio;
-        state.terminals_hidden = self.hidden;
-        state.terminals = self
-            .sessions
-            .iter()
+        state.content = match (self.shell_tab, state.content) {
+            (true, _) => TabContent::ShellsOnly,
+            (false, TabContent::ShellsOnly) => TabContent::default(),
+            (false, folder) => folder,
+        };
+        let terminals = (self.sessions.iter())
             .map(|s| {
                 let shell = s.read(cx).shell();
                 TerminalState { shell: shell.id().cloned(), directory: shell.folder() }
             })
             .collect();
+        state.terminals = TerminalPane {
+            terminals,
+            active: self.active,
+            placement: self.placement,
+            ratio: self.ratio,
+            hidden: self.hidden,
+        };
     }
 
     /// Like [`Self::save`], but the running shells leave the tab and are parked, so the window receiving the tab
@@ -184,9 +189,8 @@ impl TabTerminals {
     /// Terminals from a saved tab: the shells parked for it (`parked`, the first terminals of `state`, one id each)
     /// are taken over, the others start when first shown.
     pub(crate) fn restore(state: &TabState, parked: &[TermSessionId], cx: &mut App) -> TabTerminals {
-        let sessions: Vec<Entity<TermSession>> = state
-            .terminals
-            .iter()
+        let pane = &state.terminals;
+        let sessions: Vec<Entity<TermSession>> = (pane.terminals.iter())
             .enumerate()
             .map(|(i, t)| {
                 let live = parked.get(i).and_then(|&id| parked::unpark(id, cx));
@@ -197,12 +201,12 @@ impl TabTerminals {
             })
             .collect();
         TabTerminals {
-            active: state.active_terminal.min(sessions.len().saturating_sub(1)),
-            shell_tab: state.shell_tab && !sessions.is_empty(),
+            active: pane.active.min(sessions.len().saturating_sub(1)),
+            shell_tab: state.content.is_shells_only() && !sessions.is_empty(),
             sessions,
-            placement: state.terminal_placement,
-            ratio: state.terminal_ratio.clamp(0.1, 0.9),
-            hidden: state.terminals_hidden,
+            placement: pane.placement,
+            ratio: pane.ratio.clamp(0.1, 0.9),
+            hidden: pane.hidden,
             dragging: false,
             bounds: Rc::default(),
         }

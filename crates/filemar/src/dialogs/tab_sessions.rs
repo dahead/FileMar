@@ -10,7 +10,7 @@ use crate::widgets::dropdown::{DropdownSlot, menu_button};
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, modal, primary_button, text_field};
 use filemar_core::keys::Key;
-use filemar_core::session::{SavedTabSession, TabSessionId};
+use filemar_core::session::{SavedTabSession, SessionName, TabSessionId};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::keys::Pressed;
@@ -39,11 +39,11 @@ pub(crate) enum OpenMode {
 #[derive(Clone, Debug)]
 pub(crate) enum SessionAction {
     /// Save the window's tabs under this name (a session with the same name is replaced).
-    Save(String),
+    Save(SessionName),
     Open(TabSessionId, OpenMode),
     /// Save the window's tabs into this session.
     Update(TabSessionId),
-    Rename(TabSessionId, String),
+    Rename(TabSessionId, SessionName),
     Delete(TabSessionId),
     /// Put a deleted session back.
     Restore(SavedTabSession),
@@ -118,10 +118,7 @@ impl TabSessions {
     }
 
     fn save(&mut self, cx: &mut Context<Self>) {
-        let name = self.name.read(cx).text().trim().to_owned();
-        if name.is_empty() {
-            return;
-        }
+        let Some(name) = SessionName::parse(self.name.read(cx).text()) else { return };
         self.name.update(cx, |i, cx| i.set_text("", cx));
         cx.emit(SessionAction::Save(name));
         cx.notify();
@@ -137,8 +134,10 @@ impl TabSessions {
         window.focus(&focus, cx);
         let sub = cx.subscribe(&field, move |this, field, e: &InputEvent, cx| match e {
             InputEvent::Submit | InputEvent::Blur => {
-                let name = field.read(cx).text().trim().to_owned();
-                if this.renaming.take().is_some() && !name.is_empty() {
+                let name = SessionName::parse(field.read(cx).text());
+                if this.renaming.take().is_some()
+                    && let Some(name) = name
+                {
                     cx.emit(SessionAction::Rename(id, name));
                 }
                 cx.notify();
@@ -167,10 +166,10 @@ impl TabSessions {
         }
         let mut date = String::new();
         filemar_ui_base::format::date(session.saved, &mut date);
-        let n = session.tabs.len();
+        let n = session.strip.tabs.len();
         let tabs = filemar_i18n::tn!("common.x_tabs", n);
         let entity = cx.entity();
-        let name = session.name.clone();
+        let name = session.name.to_string();
         let more = menu_button(
             &self.menus.view(),
             SessionMenu::More(id),
@@ -212,7 +211,7 @@ impl TabSessions {
                     .flex()
                     .items_baseline()
                     .gap(px(10.0))
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child(session.name.clone()))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child(session.name.to_string()))
                     .child(div().text_size(px(m::FONT_SMALL)).text_color(p.text_secondary).child(tf!(
                         "sessions.saved",
                         tabs,
@@ -262,8 +261,8 @@ impl Render for TabSessions {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
         let sessions = SessionStore::read(cx).tab_sessions.clone();
-        let typed = self.name.read(cx).text().trim().to_lowercase();
-        let can_save = !typed.is_empty();
+        let typed = SessionName::parse(self.name.read(cx).text());
+        let can_save = typed.is_some();
         let save = if can_save {
             primary_button("save", t("common.save"), p).on_click(cx.listener(|this, _, _, cx| this.save(cx)))
         } else {
@@ -288,7 +287,7 @@ impl Render for TabSessions {
                     .child(text_field(&self.name, p, window, cx).flex_1())
                     .child(save),
             );
-        if can_save && sessions.iter().any(|s| s.name.to_lowercase() == typed) {
+        if typed.is_some_and(|t| sessions.iter().any(|s| s.name == t)) {
             frame = frame.child(
                 div()
                     .text_size(px(m::FONT_SMALL))

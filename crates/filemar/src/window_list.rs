@@ -8,7 +8,7 @@ use crate::tabs::TabId;
 use crate::window_ref::WindowRef;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::machine::FontFamily;
-use filemar_core::session::{GroupId, TabGroup, TabState, WindowId, WindowSession};
+use filemar_core::session::{GroupId, TabGroup, TabState, TabStrip, WindowId, WindowSession};
 use filemar_core::step::Step;
 use filemar_fs::ids::Pid;
 use gpui::{AnyWindowHandle, App, BorrowAppContext as _, Bounds, Global, Pixels, Point};
@@ -30,24 +30,47 @@ mod up_flag {
 
 /// Tabs on their way to another window (or a new one), with their groups.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(from = "BundleWire", into = "BundleWire")]
 pub(crate) struct TabBundle {
-    pub(crate) tabs: Vec<TabState>,
-    pub(crate) groups: Vec<TabGroup>,
-    pub(crate) active: usize,
+    pub(crate) strip: TabStrip,
     /// The results of its compare views, held on the way (never sent to another process: they stay there).
-    #[serde(skip)]
     pub(crate) results: Vec<crate::compared::SharedResult>,
-    /// What only this process has, one entry per tab of `tabs` (empty after a move to another process, and for
+    /// What only this process has, one entry per tab of `strip` (empty after a move to another process, and for
     /// tabs read from a file).
-    #[serde(skip)]
     pub(crate) here: Vec<TabHere>,
 }
 
 impl TabBundle {
-    /// One tab showing `path`.
+    /// One tab showing `place`.
     pub(crate) fn single(place: filemar_fs::path::Place) -> TabBundle {
-        let tab = TabState { place: Some(place), ..Default::default() };
-        TabBundle { tabs: vec![tab], ..Default::default() }
+        TabBundle::of(TabStrip::single(TabState::at(place)))
+    }
+
+    /// The tabs of `strip`, with nothing only this process has (read from a file, or a saved tab session).
+    pub(crate) fn of(strip: TabStrip) -> TabBundle {
+        TabBundle { strip, ..Default::default() }
+    }
+}
+
+/// A bundle as sent to another process: its tabs, groups and active tab, nothing of what only this process has.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct BundleWire {
+    #[serde(with = "filemar_core::session::tab_list")]
+    tabs: Vec<TabState>,
+    groups: Vec<TabGroup>,
+    active: usize,
+}
+
+impl From<BundleWire> for TabBundle {
+    fn from(wire: BundleWire) -> Self {
+        TabBundle::of(TabStrip { tabs: wire.tabs, groups: wire.groups, active: wire.active })
+    }
+}
+
+impl From<TabBundle> for BundleWire {
+    fn from(bundle: TabBundle) -> Self {
+        let TabStrip { tabs, groups, active } = bundle.strip;
+        BundleWire { tabs, groups, active }
     }
 }
 

@@ -2,7 +2,7 @@
 //! single instance (later instances hand their command line to the first one and quit) and the windows to open.
 
 use filemar_core::launch::{self, Forwarded, Switch, Target};
-use filemar_core::session::{Session, TabState, WindowSession};
+use filemar_core::session::{Session, TabState, TabStrip, WindowSession};
 use filemar_core::settings::Settings;
 use filemar_platform::instance::{self, Primary, Role};
 use std::path::{Path, PathBuf};
@@ -154,18 +154,17 @@ pub(crate) fn start_windows(
     folder: Option<PathBuf>,
     restart: bool,
 ) -> Vec<WindowSession> {
-    let tab = |path: PathBuf| TabState { place: crate::archive::place_of(&path), ..Default::default() };
+    let tab = |path: PathBuf| TabState { place: crate::archive::place_of(&path), ..TabState::default() };
     let mut windows = if settings.windows.restore_tabs || restart { session.windows.clone() } else { Vec::new() };
-    windows.retain(|w| !w.tabs.is_empty());
+    windows.retain(|w| !w.strip.tabs.is_empty());
     match (windows.last_mut(), folder) {
         (Some(last), Some(folder)) => {
-            last.tabs.push(tab(folder));
-            last.active_tab = last.tabs.len() - 1;
+            last.strip.push_active(tab(folder));
         }
         (Some(_), None) => {}
         (None, folder) => {
             let path = folder.or_else(std::env::home_dir).unwrap_or_else(|| PathBuf::from("/"));
-            windows.push(WindowSession { tabs: vec![tab(path)], ..Default::default() });
+            windows.push(WindowSession { strip: TabStrip::single(tab(path)), ..Default::default() });
         }
     }
     windows

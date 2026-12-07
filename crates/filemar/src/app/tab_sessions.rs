@@ -11,7 +11,7 @@ use crate::dialogs::tab_sessions::{OpenMode, SessionAction, TabSessions};
 use crate::tabs::{TabId, TabScope};
 use crate::window_list::{self, TabBundle};
 use filemar_core::session::GroupId;
-use filemar_core::session::{SavedTabSession, TabSessionId};
+use filemar_core::session::{SavedTabSession, SessionName, TabSessionId};
 use filemar_fs::time::Timestamp;
 use gpui::{AppContext as _, WeakEntity};
 
@@ -86,9 +86,8 @@ impl Workspace {
             SessionAction::Open(id, mode) => {
                 let saved = SessionStore::read(wcx.cx).tab_session(id).cloned();
                 let Some(saved) = saved else { return false };
-                let (tabs, groups, active) = saved.instantiate();
                 // A saved session's shells start anew: it has no parked ones.
-                let bundle = TabBundle { tabs, groups, active, ..Default::default() };
+                let bundle = TabBundle::of(saved.strip.instantiate());
                 match mode {
                     OpenMode::NewWindow => {
                         let id = wcx.read.id().to_owned();
@@ -103,7 +102,7 @@ impl Workspace {
                         let old: Vec<TabId> = self.tabs.strip().tabs().iter().map(|t| t.id()).collect();
                         let end = self.tabs.strip().tabs().len();
                         // The window's groups go with its tabs (groups without tabs too).
-                        let keep: Vec<GroupId> = bundle.groups.iter().map(|g| g.id).collect();
+                        let keep: Vec<GroupId> = bundle.strip.groups.iter().map(|g| g.id).collect();
                         let ids = self.tabs.insert_bundle(bundle, end);
                         self.shells().restore_terminals(TabScope::Only(&ids), wcx);
                         self.tabs.close_many(&old);
@@ -132,16 +131,8 @@ impl Workspace {
     }
 
     /// The window's tabs as a saved session named `name`.
-    fn saved_tabs(&self, name: String, cx: &gpui::App) -> SavedTabSession {
-        let bundle = super::workspace::live_bundle(&self.tabs, cx);
-        let saved = Some(Timestamp::now());
-        SavedTabSession {
-            id: TabSessionId::new(),
-            name,
-            tabs: bundle.tabs,
-            groups: bundle.groups,
-            active_tab: bundle.active,
-            saved,
-        }
+    fn saved_tabs(&self, name: SessionName, cx: &gpui::App) -> SavedTabSession {
+        let strip = super::workspace::live_bundle(&self.tabs, cx).strip;
+        SavedTabSession { id: TabSessionId::new(), name, strip, saved: Some(Timestamp::now()) }
     }
 }

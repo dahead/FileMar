@@ -90,13 +90,7 @@ pub(crate) fn near_session(
         geometry.x = Some(f32::from(at.x) as i32);
         geometry.y = Some(f32::from(at.y) as i32);
     }
-    WindowSession {
-        tabs: bundle.tabs,
-        groups: bundle.groups,
-        active_tab: bundle.active,
-        geometry,
-        ..Default::default()
-    }
+    WindowSession { strip: bundle.strip, geometry, ..Default::default() }
 }
 
 /// Opens the most recently closed window again.

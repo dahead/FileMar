@@ -15,7 +15,7 @@ use super::split::{Half, SplitViews};
 use super::strip::TabStrip;
 use super::tab::{PinState, Tab, TabId};
 use crate::window_list::TabBundle;
-use filemar_core::session::GroupId;
+use filemar_core::session::{self, GroupId};
 use filemar_core::session::{SplitRatio, TabGroup};
 use filemar_fs::path::Place;
 
@@ -130,7 +130,7 @@ impl Tabs {
     /// should close instead). Closing the focused half of a split view shows the other half.
     pub(crate) fn close(&mut self, index: usize) -> bool {
         let Some(tab) = self.strip.tabs().get(index).filter(|_| self.strip.tabs().len() > 1) else { return false };
-        let state = records::tab_state(tab, &self.splits);
+        let state = records::tab_state(tab);
         let group = self.strip.group_of(index).map(TabGroup::from);
         let show = self.splits.partner(self.strip.tabs(), index).filter(|_| index == self.strip.active());
         if self.strip.close(index, show, &self.splits).is_none() {
@@ -304,7 +304,11 @@ impl Tabs {
             }
         }
         let here = taken.iter().map(records::tab_here).collect();
-        TabBundle { results: records::compare_results(&tabs), tabs, groups, active: 0, here }
+        TabBundle {
+            results: records::compare_results(&tabs),
+            strip: session::TabStrip { tabs, groups, active: 0 },
+            here,
+        }
     }
 
     /// Inserts the tabs of `bundle` at `at` and shows the bundle's active one (a loaded tab session shows the tab
@@ -312,14 +316,15 @@ impl Tabs {
     /// the tabs join the existing group. Returns the new tabs' ids in the bundle's order.
     pub(crate) fn insert_bundle(&mut self, bundle: TabBundle, at: usize) -> Vec<TabId> {
         let at = at.min(self.strip.tabs().len());
-        for group in bundle.groups {
+        let TabBundle { strip: session::TabStrip { tabs, groups, active }, here, .. } = bundle;
+        for group in groups {
             let mut group = Group::from(group);
             // A group without tabs keeps its place among the inserted tabs.
-            let inserted = group.slot.map_or(bundle.tabs.len(), |s| s.at.min(bundle.tabs.len()));
+            let inserted = group.slot.map_or(tabs.len(), |s| s.at.min(tabs.len()));
             group.slot = Some(super::group::GroupSlot { at: inserted + at, after: None });
             self.strip.groups_mut().add(group);
         }
-        let restored = records::tabs_from_states(bundle.tabs, &bundle.here, bundle.active);
+        let restored = records::tabs_from_states(tabs, &here, active);
         let shown = restored.tabs.get(restored.active).map(Tab::id);
         let ids = restored.tabs.iter().map(Tab::id).collect();
         self.splits.extend(restored.splits);

@@ -5,12 +5,12 @@ use super::group::Group;
 use super::records::{compare_results, tab_here, tab_states, tabs_from_states};
 use super::window_tabs::Tabs;
 use crate::window_list::TabBundle;
-use filemar_core::session::TabGroup;
+use filemar_core::session::{TabGroup, TabStrip};
 
 /// Tabs from a saved window or a bundle moved from another window.
 pub(crate) fn tabs_from_bundle(bundle: TabBundle) -> Tabs {
-    let restored = tabs_from_states(bundle.tabs, &bundle.here, bundle.active);
-    let groups = bundle.groups.into_iter().map(Group::from).collect();
+    let restored = tabs_from_states(bundle.strip.tabs, &bundle.here, bundle.strip.active);
+    let groups = bundle.strip.groups.into_iter().map(Group::from).collect();
     Tabs::new(restored.tabs, groups, restored.active, restored.splits)
 }
 
@@ -18,11 +18,10 @@ pub(crate) fn tabs_from_bundle(bundle: TabBundle) -> Tabs {
 pub(crate) fn bundle(tabs: &Tabs) -> TabBundle {
     let strip = tabs.strip();
     let states = tab_states(strip.tabs(), tabs.splits());
+    let groups = strip.groups().all().iter().map(TabGroup::from).collect();
     TabBundle {
         results: compare_results(&states),
-        tabs: states,
-        groups: strip.groups().all().iter().map(TabGroup::from).collect(),
-        active: strip.active(),
+        strip: TabStrip { tabs: states, groups, active: strip.active() },
         here: strip.tabs().iter().map(tab_here).collect(),
     }
 }
