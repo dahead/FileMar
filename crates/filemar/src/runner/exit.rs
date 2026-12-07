@@ -261,7 +261,7 @@ fn set_installing(on: bool, cx: &mut App) {
 /// The session is written and the new program is in place: starts it and waits for it to run.
 fn start_update(exe: PathBuf, new_exe: PathBuf, cx: &mut App) {
     use filemar_core::update;
-    let marker = update::started_marker(&exe);
+    let marker = update::UpdateFile::Started.next_to(&exe);
     let _ = std::fs::remove_file(&marker);
     let spawned = std::process::Command::new(&exe).args(restart_args()).env(update::START_MARKER_ENV, &marker).spawn();
     match spawned {
@@ -286,7 +286,7 @@ fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, c
     use filemar_core::update;
     set_installing(true, cx);
     let work = move || -> Option<StartFailure> {
-        let (marker, old) = (update::started_marker(&exe), update::sibling(&exe, ".old"));
+        let (marker, old) = (update::UpdateFile::Started.next_to(&exe), update::UpdateFile::Old.next_to(&exe));
         let until = Instant::now() + START_WAIT;
         let failure = loop {
             // The marker, or a new program that already cleaned up after itself.

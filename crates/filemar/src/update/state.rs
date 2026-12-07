@@ -18,7 +18,8 @@ pub(crate) enum Phase {
     Downloading {
         release: Release,
         done: u64,
-        total: u64,
+        /// The package's size, if the manifest names it.
+        total: Option<u64>,
     },
     /// Downloaded and checked: the new program waits at `new_exe` for the restart.
     Ready {
@@ -63,7 +64,7 @@ impl State {
     }
 
     /// A download of `release` starts: its id and the control that stops it; the phase shows its progress.
-    pub(crate) fn start_download(&mut self, release: Release, total: u64) -> (u64, Control) {
+    pub(crate) fn start_download(&mut self, release: Release, total: Option<u64>) -> (u64, Control) {
         let control = Control::new();
         let id = self.next_download;
         self.next_download += 1;

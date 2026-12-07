@@ -5,7 +5,7 @@ use super::UpdateFailure;
 use super::fetch::Limited;
 use super::inner::Inner;
 use super::state::Phase;
-use filemar_core::update::{self, DownloadError, Release, UpdateError, UpdateLocation};
+use filemar_core::update::{self, DownloadError, Release, UpdateError, UpdateFile, UpdateLocation};
 use filemar_fs::control::Control;
 use filemar_platform::Installation;
 use std::fs::File;
@@ -21,9 +21,9 @@ pub(super) fn run(inner: &Inner, id: u64, release: Release, inst: Installation, 
     // A cancelled download may still be running: wait until it has stopped and cleaned up its files.
     let _files = inner.files();
     let pid = filemar_fs::ids::Pid::current();
-    let (download, new_exe) = (update::download_file(&inst.exe, pid), update::new_program(&inst.exe, pid));
+    let (download, new_exe) = (UpdateFile::Download(pid).next_to(&inst.exe), UpdateFile::New(pid).next_to(&inst.exe));
     let result = fetch(inner, id, &release, &download, &control)
-        .and_then(|()| update::prepare(&download, inst.kind, &release.package, &new_exe, &control));
+        .and_then(|()| update::prepare(&download, &release.package, &new_exe, &control));
     let _ = std::fs::remove_file(&download);
     let phase = match result {
         Ok(()) => Phase::Ready { release, new_exe: new_exe.clone() },
@@ -48,7 +48,7 @@ fn fetch(inner: &Inner, id: u64, release: &Release, download: &Path, control: &C
     let progress =
         Progress { file: BufWriter::with_capacity(1 << 16, file), inner, id, done: 0, shown: Instant::now() };
     // The manifest is signed and names the size: a server cannot send more than that.
-    let mut out = Limited::new(progress, update::size_limit(release.package.size));
+    let mut out = Limited::new(progress, release.package.download_limit());
     let result = match &release.location {
         UpdateLocation::Web(url) => filemar_platform::current().system().download(url, &mut out, control),
         UpdateLocation::File(path) => copy_file(path, &mut out, control).map_err(DownloadError::from),

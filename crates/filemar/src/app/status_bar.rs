@@ -172,7 +172,7 @@ impl StatusBar {
     fn update_entry(p: &Palette, wcx: &mut WinCx<'_, '_>) -> Option<AnyElement> {
         let text = match Updater::get(wcx.cx).state().phase() {
             Phase::Available(release) => tf!("update.update_available", release.version),
-            Phase::Downloading { done, total, .. } if *total > 0 => {
+            Phase::Downloading { done, total: Some(total), .. } => {
                 tf!("update.downloading_percent", (*done * 100 / *total).min(100))
             }
             Phase::Downloading { .. } => t("update.downloading").to_owned(),

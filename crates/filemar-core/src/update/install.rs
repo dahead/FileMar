@@ -3,63 +3,96 @@
 //! becomes `<program>.old` and the new one takes its place; the next start removes the leftovers.
 
 use super::UpdateError;
-use super::release::{Package, PackageKind};
+use super::release::{Package, PackageContent};
 use super::tar::TarError;
 use filemar_fs::control::Control;
 use filemar_fs::ids::Pid;
-use filemar_fs::usage::{Digest, HashAlgorithm, sha256_file};
+use filemar_fs::usage::sha256_file;
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
-/// `<target><suffix>` next to `target` (`filemar.exe.new`).
-pub fn sibling(target: &Path, suffix: &str) -> PathBuf {
-    let mut name = target.file_name().unwrap_or_default().to_os_string();
-    name.push(suffix);
-    target.with_file_name(name)
+/// The files an update puts next to the program, named `<program><suffix>` so that the final rename stays on one
+/// file system.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UpdateFile {
+    /// The replaced program (`.old`), removed by the next start.
+    Old,
+    /// Created by a new program when it runs ([`confirm_start`]); the old one quits only once it is there.
+    Started,
+    /// The package process `pid` downloads (`.download-<pid>`). Per process: filemar processes started from one
+    /// program never share one.
+    Download(Pid),
+    /// The new program process `pid` takes out of its download (`.new-<pid>`).
+    New(Pid),
+}
+
+const OLD: &str = ".old";
+const STARTED: &str = ".started";
+const DOWNLOAD: &str = ".download-";
+const NEW: &str = ".new-";
+
+impl UpdateFile {
+    /// This file next to `program`.
+    pub fn next_to(self, program: &Path) -> PathBuf {
+        let suffix = match self {
+            UpdateFile::Old => OLD.to_owned(),
+            UpdateFile::Started => STARTED.to_owned(),
+            UpdateFile::Download(pid) => format!("{DOWNLOAD}{pid}"),
+            UpdateFile::New(pid) => format!("{NEW}{pid}"),
+        };
+        let mut name = program.file_name().unwrap_or_default().to_os_string();
+        name.push(suffix);
+        program.with_file_name(name)
+    }
+
+    /// The update file `name` is, next to a program named `program`; `None` for any other file.
+    pub fn parse(program: &str, name: &str) -> Option<UpdateFile> {
+        let suffix = name.strip_prefix(program)?;
+        let pid = |rest: &str| rest.bytes().all(|b| b.is_ascii_digit()).then(|| rest.parse().ok()).flatten();
+        match suffix {
+            OLD => Some(UpdateFile::Old),
+            STARTED => Some(UpdateFile::Started),
+            _ => {
+                if let Some(rest) = suffix.strip_prefix(DOWNLOAD) {
+                    pid(rest).map(UpdateFile::Download)
+                } else {
+                    pid(suffix.strip_prefix(NEW)?).map(UpdateFile::New)
+                }
+            }
+        }
+    }
 }
 
 /// Checks the downloaded package against the manifest and writes the program from it to `new_exe`
 /// (an AppImage is the program: it is moved there). Removes `new_exe` again on any error.
-pub fn prepare(
-    download: &Path,
-    kind: PackageKind,
-    package: &Package,
-    new_exe: &Path,
-    control: &Control,
-) -> Result<(), UpdateError> {
-    let result = prepare_inner(download, kind, package, new_exe, control);
+pub fn prepare(download: &Path, package: &Package, new_exe: &Path, control: &Control) -> Result<(), UpdateError> {
+    let result = prepare_inner(download, package, new_exe, control);
     if result.is_err() {
         let _ = fs::remove_file(new_exe);
     }
     result
 }
 
-fn prepare_inner(
-    download: &Path,
-    kind: PackageKind,
-    package: &Package,
-    new_exe: &Path,
-    control: &Control,
-) -> Result<(), UpdateError> {
+fn prepare_inner(download: &Path, package: &Package, new_exe: &Path, control: &Control) -> Result<(), UpdateError> {
     // An error after a cancel is the cancel.
     let io = |e: io::Error| if control.is_cancelled() { UpdateError::Cancelled } else { UpdateError::from(e) };
     let hash = |path: &Path| sha256_file(path, control, &mut |_| {});
     let got = hash(download).map_err(io)?;
-    if Digest::from_hex(HashAlgorithm::Sha256, &package.sha256) != Some(got) {
+    if got != package.sha256 {
         return Err(UpdateError::PackageDamaged);
     }
     let _ = fs::remove_file(new_exe);
-    match kind {
-        PackageKind::AppImage => fs::rename(download, new_exe).map_err(UpdateError::Io)?,
-        PackageKind::Zip => extract_zip(download, &package.exe, new_exe)?,
-        PackageKind::Tarball => extract_tarball(download, &package.exe, new_exe)?,
+    match &package.content {
+        PackageContent::AppImage => fs::rename(download, new_exe).map_err(UpdateError::Io)?,
+        PackageContent::Zip { exe } => extract_zip(download, exe, new_exe)?,
+        PackageContent::Tarball { exe } => extract_tarball(download, exe, new_exe)?,
     }
     if control.is_cancelled() {
         return Err(UpdateError::Cancelled);
     }
     let got = hash(new_exe).map_err(io)?;
-    if Digest::from_hex(HashAlgorithm::Sha256, &package.exe_sha256) != Some(got) {
+    if got != package.exe_sha256 {
         return Err(UpdateError::ProgramMismatch);
     }
     Ok(())
@@ -101,7 +134,7 @@ fn write_new(path: &Path, fill: impl FnOnce(&mut dyn Write) -> Result<(), Update
 /// Puts `new_exe` in the place of `target`; the old program becomes `<target>.old`. The new file gets the
 /// permissions of the old one (executable bits). On failure the old program stays in place.
 pub fn swap(target: &Path, new_exe: &Path) -> io::Result<()> {
-    let old = sibling(target, ".old");
+    let old = UpdateFile::Old.next_to(target);
     let _ = fs::remove_file(&old);
     if let Ok(meta) = fs::metadata(target) {
         fs::set_permissions(new_exe, meta.permissions())?;
@@ -117,16 +150,11 @@ pub fn swap(target: &Path, new_exe: &Path) -> io::Result<()> {
 /// Undoes [`swap`] (the new program could not be started): the new one goes back to `new_exe`.
 pub fn rollback(target: &Path, new_exe: &Path) -> io::Result<()> {
     fs::rename(target, new_exe)?;
-    fs::rename(sibling(target, ".old"), target)
+    fs::rename(UpdateFile::Old.next_to(target), target)
 }
 
 /// Environment variable that tells a program started after an update where to confirm that it runs.
 pub const START_MARKER_ENV: &str = "FILEMAR_UPDATE_STARTED";
-
-/// The file a new program creates when it runs ([`confirm_start`]); the old one quits only once it is there.
-pub fn started_marker(target: &Path) -> PathBuf {
-    sibling(target, ".started")
-}
 
 /// Run first in `main`: a program started after an update confirms that it runs (it loaded and got as far as
 /// `main`), so the old one quits instead of rolling the update back. The variable is removed, so programs started
@@ -137,21 +165,6 @@ pub fn confirm_start() {
     unsafe { std::env::remove_var(START_MARKER_ENV) };
     let _ = File::create(marker);
 }
-
-/// The file process `pid` downloads an update into, next to `target` (`<target>.download-<pid>`, so the final rename
-/// stays on one file system). Per process: filemar processes started from one program never share one.
-pub fn download_file(target: &Path, pid: Pid) -> PathBuf {
-    sibling(target, &format!("{DOWNLOAD}{pid}"))
-}
-
-/// The new program process `pid` takes out of a downloaded update (`<target>.new-<pid>`); per process like
-/// [`download_file`].
-pub fn new_program(target: &Path, pid: Pid) -> PathBuf {
-    sibling(target, &format!("{NEW}{pid}"))
-}
-
-const DOWNLOAD: &str = ".download-";
-const NEW: &str = ".new-";
 
 /// Which leftovers of an update a starting process removes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -167,11 +180,11 @@ pub enum Leftovers {
 /// file only shortly after its process ended). The `.started` marker is not touched: the old process removes it
 /// once it has seen it.
 pub fn cleanup(target: &Path, which: Leftovers) -> bool {
-    let mut clean = remove(&sibling(target, ".old"));
+    let mut clean = remove(&UpdateFile::Old.next_to(target));
     match which {
         Leftovers::Of(pid) => {
-            clean &= remove(&download_file(target, pid));
-            clean &= remove(&new_program(target, pid));
+            clean &= remove(&UpdateFile::Download(pid).next_to(target));
+            clean &= remove(&UpdateFile::New(pid).next_to(target));
         }
         Leftovers::All => {
             let (Some(folder), Some(name)) = (target.parent(), target.file_name().and_then(|n| n.to_str())) else {
@@ -180,9 +193,8 @@ pub fn cleanup(target: &Path, which: Leftovers) -> bool {
             let Ok(entries) = fs::read_dir(folder) else { return clean };
             for entry in entries.flatten() {
                 let file = entry.file_name();
-                let Some(rest) = file.to_str().and_then(|f| f.strip_prefix(name)) else { continue };
-                let pid = rest.strip_prefix(DOWNLOAD).or_else(|| rest.strip_prefix(NEW));
-                if pid.is_some_and(|pid| !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit())) {
+                let update_file = file.to_str().and_then(|file| UpdateFile::parse(name, file));
+                if matches!(update_file, Some(UpdateFile::Download(_) | UpdateFile::New(_))) {
                     clean &= remove(&entry.path());
                 }
             }

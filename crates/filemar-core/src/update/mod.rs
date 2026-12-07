@@ -18,16 +18,14 @@ mod tar;
 
 pub use download::DownloadError;
 pub use error::UpdateError;
-pub use install::{
-    Leftovers, START_MARKER_ENV, cleanup, confirm_start, download_file, new_program, prepare, rollback, sibling,
-    started_marker, swap,
-};
+pub use install::{Leftovers, START_MARKER_ENV, UpdateFile, cleanup, confirm_start, prepare, rollback, swap};
 pub use location::{HttpsUrl, UpdateLocation, UpdateSource, WebAddress};
-pub use release::{NotAVersion, Package, PackageKind, Version};
+pub use release::{NotAVersion, Package, PackageContent, PackageKind, Target, Version};
 pub use tar::TarError;
 
 use chrono::NaiveDate;
-use serde::{Deserialize, Serialize};
+use release::PackageEntry;
+use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -39,22 +37,20 @@ const RELEASES_PAGE: &str = "https://codeberg.org/dahead/FileMar/releases";
 pub const FIRST_CHECK_DELAY: Duration = Duration::from_secs(20);
 pub const CHECK_INTERVAL: Duration = Duration::from_secs(4 * 60 * 60);
 /// Largest package that is downloaded when the update file names no size.
-pub(crate) const MAX_PACKAGE_BYTES: u64 = 1 << 30;
+const MAX_PACKAGE_BYTES: u64 = 1 << 30;
 
-/// Target key of this build: `windows-x86_64`, `linux-x86_64`, `linux-aarch64` …
-pub fn target() -> String {
-    format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH)
+impl Package {
+    /// The most bytes this package may have: its announced size, or a limit when it has none.
+    pub fn download_limit(&self) -> u64 {
+        self.size.unwrap_or(MAX_PACKAGE_BYTES)
+    }
 }
 
-/// File name of the manifest of `target`.
-pub fn manifest_name(target: &str) -> String {
-    format!("filemar-update-{target}.json")
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub(crate) struct Manifest {
+/// A manifest as written; [`parse_manifest`] checks it.
+#[derive(Clone, Debug, Default, Deserialize)]
+struct Manifest {
     pub version: String,
-    /// The target the packages are built for ([`target`]: `windows-x86_64`, `linux-aarch64` …).
+    /// The target the packages are built for ([`Target`]).
     #[serde(default)]
     pub target: String,
     /// The release day as `YYYY-MM-DD`.
@@ -63,7 +59,7 @@ pub(crate) struct Manifest {
     #[serde(default)]
     pub notes: String,
     #[serde(default)]
-    pub packages: BTreeMap<String, Package>,
+    pub packages: BTreeMap<String, PackageEntry>,
 }
 
 /// The web page of the releases (for installs a package manager updates).
@@ -93,7 +89,7 @@ pub struct Release {
 pub fn parse_manifest(
     text: &str,
     location: &UpdateLocation,
-    target: &str,
+    target: &Target,
     kind: PackageKind,
     current: Version,
 ) -> Result<Option<Release>, UpdateError> {
@@ -102,17 +98,13 @@ pub fn parse_manifest(
     if version <= current {
         return Ok(None);
     }
-    if manifest.target != target {
-        return Err(UpdateError::OtherTarget(manifest.target, target.to_owned()));
+    if Target::parse(&manifest.target).as_ref() != Some(target) {
+        return Err(UpdateError::OtherTarget(manifest.target, target.clone()));
     }
-    let package = manifest.packages.get(kind.key()).cloned().ok_or(UpdateError::NoPackage(version))?;
-    if package.url.trim().is_empty() || package.sha256.trim().is_empty() || package.exe_sha256.trim().is_empty() {
-        return Err(UpdateError::Incomplete);
-    }
-    if kind != PackageKind::AppImage && package.exe.trim().is_empty() {
-        return Err(UpdateError::NoProgramName);
-    }
-    let package_location = location.resolve(package.url.trim())?;
+    let mut packages = manifest.packages;
+    let entry = packages.remove(kind.key()).ok_or(UpdateError::NoPackage(version))?;
+    let (package, url) = entry.check(kind)?;
+    let package_location = location.resolve(&url)?;
     let date = NaiveDate::parse_from_str(manifest.date.trim(), "%Y-%m-%d").ok();
     Ok(Some(Release { version, date, notes: manifest.notes, package, location: package_location }))
 }
@@ -120,11 +112,6 @@ pub fn parse_manifest(
 /// The newest of several releases (`None` if there is none).
 pub fn newest(releases: impl IntoIterator<Item = Release>) -> Option<Release> {
     releases.into_iter().max_by_key(|r| r.version)
-}
-
-/// The most bytes a package of the announced `size` may have (0: not announced).
-pub fn size_limit(size: u64) -> u64 {
-    if size == 0 { MAX_PACKAGE_BYTES } else { size }
 }
 
 /// Download address of the asset `name` in a Forgejo/Gitea release (JSON of `releases/latest`).

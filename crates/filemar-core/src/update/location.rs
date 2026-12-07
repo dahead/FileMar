@@ -138,8 +138,8 @@ impl UpdateSource {
 
     /// Where the manifest of `target` is: a `.json` source itself, a folder's manifest by its name. A web source
     /// that is not `https://` is refused.
-    pub fn manifest(&self, target: &str) -> Result<UpdateLocation, UpdateError> {
-        let name = super::manifest_name(target);
+    pub fn manifest(&self, target: &super::Target) -> Result<UpdateLocation, UpdateError> {
+        let name = target.manifest_name();
         let is_manifest = |text: &str| text.to_ascii_lowercase().ends_with(".json");
         match self {
             UpdateSource::Web(WebAddress(text)) => {

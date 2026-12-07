@@ -1,7 +1,7 @@
 //! Why checking for, downloading or preparing an update failed.
 
 use super::download::DownloadError;
-use super::release::Version;
+use super::release::{Target, Version};
 use super::signature::SignatureError;
 use super::tar::TarError;
 use filemar_fs::control::Cancelled;
@@ -24,10 +24,10 @@ pub enum UpdateError {
     /// A text read from a source is not UTF-8.
     NotText(std::string::FromUtf8Error),
     BadVersion(String),
-    /// The update file is for another target (found, this build's).
-    OtherTarget(String, String),
+    /// The update file is for another target (found as written, this build's).
+    OtherTarget(String, Target),
     NoPackage(Version),
-    /// A package without address or checksums.
+    /// A package without address or valid checksums.
     Incomplete,
     /// A package without the name of the program inside it.
     NoProgramName,

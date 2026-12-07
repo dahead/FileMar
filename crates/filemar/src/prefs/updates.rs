@@ -132,7 +132,11 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
         }
         UpdatePhase::Downloading { release, done, total } => {
             can_check = false;
-            let fraction = if *total > 0 { (*done as f32 / *total as f32).min(1.0) } else { 0.0 };
+            let fraction = total.map_or(0.0, |total| (*done as f32 / total as f32).min(1.0));
+            let progress = match total {
+                Some(total) => tf!("prefs.download_progress_mb", mb(*done), mb(*total)),
+                None => tf!("prefs.download_progress_mb_open", mb(*done)),
+            };
             div()
                 .flex()
                 .flex_col()
@@ -144,7 +148,7 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
                         .items_center()
                         .gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
                         .child(progress_bar(fraction, m::SETTINGS_CHOICE_WIDTH * 1.5, p))
-                        .child(help_text(tf!("prefs.download_progress_mb", mb(*done), mb(*total)), p))
+                        .child(help_text(progress, p))
                         .child(button("cancel-download", t("common.cancel"), p).on_click(act(|h, cx| h.cancel(cx)))),
                 )
                 .into_any_element()

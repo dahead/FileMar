@@ -3615,6 +3615,9 @@ msgstr ""
 msgid "prefs.download_progress_mb"
 msgstr ""
 
+msgid "prefs.download_progress_mb_open"
+msgstr ""
+
 msgid "prefs.downloading_filemar"
 msgstr ""
 

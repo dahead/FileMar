@@ -43,7 +43,7 @@ pub(crate) enum UpdatePhase {
     Downloading {
         release: Release,
         done: u64,
-        total: u64,
+        total: Option<u64>,
     },
     Ready {
         release: Release,

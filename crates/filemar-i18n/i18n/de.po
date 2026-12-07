@@ -3615,6 +3615,9 @@ msgstr "Gruppe löschen"
 msgid "prefs.download_progress_mb"
 msgstr "{} von {} MB"
 
+msgid "prefs.download_progress_mb_open"
+msgstr "{} MB"
+
 msgid "prefs.downloading_filemar"
 msgstr "filemar {} wird heruntergeladen …"
 

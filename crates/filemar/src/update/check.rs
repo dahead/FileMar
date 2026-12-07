@@ -5,7 +5,7 @@
 use super::fetch::{self, MAX_TEXT};
 use super::inner::InFlight;
 use filemar_core::update::{self, DownloadError, PackageKind, PublicKey, Release, UpdateError, UpdateLocation};
-use filemar_core::update::{UpdateSource, Version};
+use filemar_core::update::{Target, UpdateSource, Version};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -60,6 +60,7 @@ pub(super) fn run(
     sources.extend(user_sources.iter().cloned().map(Source::User));
     let current = Version::current();
     let keys = update::release_keys();
+    let target = Target::current();
     let (tx, rx) = mpsc::channel();
     let (mut releases, mut errors, mut reached, mut asked) = (Vec::new(), Vec::new(), 0, 0);
     for source in &sources {
@@ -67,9 +68,9 @@ pub(super) fn run(
             errors.push(UpdateError::Source(source.label(), Box::new(UpdateError::StillProbing)));
             continue;
         };
-        let (tx, source, keys) = (tx.clone(), source.clone(), keys.clone());
+        let (tx, source, keys, target) = (tx.clone(), source.clone(), keys.clone(), target.clone());
         let spawned = filemar_ui_base::worker::start("update-source", move || {
-            let result = fetch(&source, &update::target(), kind, current, &keys)
+            let result = fetch(&source, &target, kind, current, &keys)
                 .map_err(|e| UpdateError::Source(source.label(), Box::new(e)));
             drop(probe);
             let _ = tx.send(result);
@@ -95,10 +96,10 @@ pub(super) fn run(
     Ok(update::newest(releases))
 }
 
-/// The newest release at `source` for `target` (this build's [`update::target`]).
+/// The newest release at `source` for `target` (this build's).
 fn fetch(
     source: &Source,
-    target: &str,
+    target: &Target,
     kind: PackageKind,
     current: Version,
     keys: &[PublicKey],
@@ -111,7 +112,7 @@ fn fetch(
                 Err(UpdateError::Download(DownloadError::NotFound)) => return Ok(None),
                 Err(e) => return Err(e),
             };
-            let name = update::manifest_name(target);
+            let name = target.manifest_name();
             match update::release_asset(&release, &name)? {
                 Some(url) => (url, update::release_asset(&release, &format!("{name}{}", update::SIGNATURE_SUFFIX))?),
                 // The latest release has no package for this platform (yet).
