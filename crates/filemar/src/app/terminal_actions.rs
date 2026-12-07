@@ -93,10 +93,10 @@ impl<'a> Shells<'a> {
     }
 
     /// Folder for a new shell: the tab's folder (for a folder inside an archive the one the archive lies in; home
-    /// for virtual folders and servers).
-    fn shell_folder(&self) -> LocalPath {
+    /// for virtual folders and servers; `None` without a home folder).
+    fn shell_folder(&self) -> Option<LocalPath> {
         let place = self.tabs.strip().active_tab().place();
-        place.shell_folder().unwrap_or_else(crate::terminal::home_folder)
+        place.shell_folder().or_else(crate::terminal::home_folder)
     }
 
     /// The shell of a shell tab changes folder (navigation bar, sidebar); false for folder tabs.
@@ -160,7 +160,7 @@ impl<'a> Shells<'a> {
     /// A new shell tab right of the active tab (in its group; behind its split view and the pinned tabs), showing
     /// `session`.
     fn insert_shell_tab(&mut self, session: Entity<TermSession>, wcx: &mut WinCx<'_, '_>) {
-        let dir = Place::Folder(session.read(wcx.cx).shell().folder());
+        let dir = session.read(wcx.cx).shell().folder().map_or(Place::ThisPc, Place::Folder);
         let group = self.tabs.strip().active_tab().group().cloned();
         let at = self.tabs.open(dir, Some(self.tabs.strip().active() + 1), group, false);
         let terms = self.tabs.strip_mut().tab_mut(at).terms_mut();
@@ -344,7 +344,7 @@ impl<'a> Shells<'a> {
     fn shell_to_folder_tab(&mut self, index: usize, wcx: &mut WinCx<'_, '_>) {
         let Some(session) = self.tabs.strip_mut().active_tab_mut().terms_mut().remove(index) else { return };
         let folder = session.read(wcx.cx).shell().folder();
-        let target = self.folder_tab_for(&folder);
+        let target = self.folder_tab_for(folder.as_ref());
         let target_id = self.tabs.strip().tabs()[target].id();
         let terms = self.tabs.strip_mut().tab_mut(target).terms_mut();
         terms.add(session.clone());
@@ -358,12 +358,14 @@ impl<'a> Shells<'a> {
     }
 
     /// The folder tab a shell from a shell tab moves to: the one showing `folder`, else the nearest folder tab to the
-    /// left (then right) of the active tab, else a new folder tab for `folder` next to it.
-    fn folder_tab_for(&mut self, folder: &LocalPath) -> usize {
+    /// left (then right) of the active tab, else a new folder tab for `folder` (This PC without one) next to it.
+    fn folder_tab_for(&mut self, folder: Option<&LocalPath>) -> usize {
         let case = filemar_platform::current().path_case();
         let tabs = self.tabs.strip().tabs();
         let is_folder_tab = |i: usize| !tabs[i].terms().shell_tab();
-        let shows = |i: usize| tabs[i].place().local_folder().is_some_and(|f| f.same(folder, case));
+        let shows = |i: usize| {
+            folder.is_some_and(|folder| tabs[i].place().local_folder().is_some_and(|f| f.same(folder, case)))
+        };
         if let Some(i) = (0..tabs.len()).find(|&i| is_folder_tab(i) && shows(i)) {
             return i;
         }
@@ -372,7 +374,7 @@ impl<'a> Shells<'a> {
         if let Some(i) = left.or_else(|| (active + 1..tabs.len()).find(|&i| is_folder_tab(i))) {
             return i;
         }
-        self.tabs.open(Place::Folder(folder.clone()), Some(active + 1), None, false)
+        self.tabs.open(folder.cloned().map_or(Place::ThisPc, Place::Folder), Some(active + 1), None, false)
     }
 
     /// Shell tabs whose last shell is gone close (the window's last tab becomes a folder tab instead).

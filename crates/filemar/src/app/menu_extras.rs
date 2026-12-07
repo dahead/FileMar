@@ -79,12 +79,13 @@ fn default_shell_menu(cx: &App) -> Vec<MenuEntry> {
 /// The custom commands at the end of the Tools menu (disabled where they do not apply to the selection).
 fn custom_entries(states: &CommandStates<'_>, cx: &App) -> Vec<MenuEntry> {
     let commands = SettingsStore::read(cx).tools.custom_commands.clone();
-    if commands.iter().all(|c| c.call.program.is_none()) {
+    let mut ready = filemar_core::custom_commands::ready(&commands).peekable();
+    if ready.peek().is_none() {
         return Vec::new();
     }
     let entity = states.entity();
     let mut out = vec![MenuEntry::Separator];
-    for command in commands.iter().filter(|c| c.call.program.is_some()) {
+    for command in ready {
         let enabled = super::item_actions::custom_applies(states.read(), command, cx);
         let (entity, id) = (entity.clone(), command.id);
         out.push(

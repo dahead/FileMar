@@ -38,7 +38,7 @@ pub(crate) struct TermSession {
 impl EventEmitter<TermEvent> for TermSession {}
 
 impl TermSession {
-    fn new(shell_id: Option<ShellId>, dir: LocalPath, cx: &mut Context<Self>) -> TermSession {
+    fn new(shell_id: Option<ShellId>, dir: Option<LocalPath>, cx: &mut Context<Self>) -> TermSession {
         use futures::StreamExt as _;
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
         let wake: Wake = Arc::new(move || {
@@ -63,8 +63,9 @@ impl TermSession {
         }
     }
 
-    /// A new session entity for `shell_id` (`None`: the default shell) in `dir`.
-    pub(crate) fn create(shell_id: Option<ShellId>, dir: LocalPath, cx: &mut App) -> Entity<TermSession> {
+    /// A new session entity for `shell_id` (`None`: the default shell) in `dir` (`None`: no folder known, the shell
+    /// reports that it cannot start).
+    pub(crate) fn create(shell_id: Option<ShellId>, dir: Option<LocalPath>, cx: &mut App) -> Entity<TermSession> {
         cx.new(|cx| TermSession::new(shell_id, dir, cx))
     }
 

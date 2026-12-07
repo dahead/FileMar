@@ -111,9 +111,8 @@ impl MenuBuilder<'_> {
     /// folder); left out while there is none.
     fn custom_submenu(&mut self, group: u8) {
         let commands = &SettingsStore::read(self.cx).tools.custom_commands;
-        let entries: Vec<MenuEntry> = commands
-            .iter()
-            .filter(|c| c.in_context_menu && c.call.program.is_some())
+        let entries: Vec<MenuEntry> = filemar_core::custom_commands::ready(commands)
+            .filter(|c| c.in_context_menu)
             .map(|command| {
                 let (entity, id) = (self.states.entity().clone(), command.id);
                 MenuEntry::item(command.name.clone(), move |window, cx| {

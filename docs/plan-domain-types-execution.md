@@ -177,7 +177,7 @@ Review item 6 is closed after D9e.
 | D17b **done** | saved searches by id in the app, `SearchScope`, chips; K6 (the count in the search status) | A39, A54, A55, A74, L6, L7, DL4, FN1, FN2 |
 | D13a **done** | `ProgramCall`, `ArgTemplate`, `Placeholder`, `ShellId`, switches | C9, C10, C11, C13, C14, C15 |
 | D13b **done** | MIME types and `Exec` lines (Linux), one owner per shared rule; K1 (MIME comment cache) | P10, P12 |
-| D13c | the app's launches and shells; settings fields switch to `ProgramCall` | A48, A51, A65, TM1 |
+| D13c **done** | the app's launches and shells; settings fields switch to `ProgramCall` | A48, A51, A65, TM1 |
 | D20a | update types in core | C39, C40, C41 |
 | D20b | updater, rsync program, cloud rows | UP1, UP3, UP4, SY1, SB4 |
 | D14a | operations in fs, rename options; K6 (`discard::measure` doc comment) | F28, F42, F43, F44, F46, F47 (rest), F48, F50, F51, F53, F68 (rename options) |

@@ -169,7 +169,7 @@ impl TabTerminals {
             .iter()
             .map(|s| {
                 let shell = s.read(cx).shell();
-                TerminalState { shell: shell.id().cloned(), directory: Some(shell.folder()) }
+                TerminalState { shell: shell.id().cloned(), directory: shell.folder() }
             })
             .collect();
     }
@@ -192,7 +192,7 @@ impl TabTerminals {
                 let live = parked.get(i).and_then(|&id| parked::unpark(id, cx));
                 // The folder its shell was in, as the shell reported it; read from the session file, which may be
                 // edited by hand, so checked: a path that is not on this computer starts the shell at home.
-                let dir = t.directory.as_deref().and_then(crate::archive::local_path).unwrap_or_else(home_folder);
+                let dir = t.directory.as_deref().and_then(crate::archive::local_path).or_else(home_folder);
                 live.unwrap_or_else(|| TermSession::create(t.shell.clone(), dir, cx))
             })
             .collect();

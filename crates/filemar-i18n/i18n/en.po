@@ -4968,6 +4968,9 @@ msgstr "New shell (right-click: choose)"
 msgid "terminal.no_shell_found"
 msgstr "No shell found."
 
+msgid "terminal.no_start_folder"
+msgstr "No folder to start the shell in: the home folder is not known."
+
 msgid "theme.cyberpunk_dark"
 msgstr "Cyberpunk (dark)"
 

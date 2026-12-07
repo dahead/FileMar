@@ -12,7 +12,7 @@ use crate::widgets::controls::{help_text, label_column, radio_group, small_butto
 use crate::widgets::{TextInput, Tooltip, checkbox, primary_button, text_field};
 use filemar_core::copy_path::PathStyle;
 use filemar_core::custom_commands::{CustomCommand, CustomCommandId};
-use filemar_core::program::{ArgTemplate, Placeholder, Program, WorkingDir};
+use filemar_core::program::{ArgTemplate, Placeholder, Program, RunAs, WorkingDir};
 use filemar_core::records::RecordList;
 use filemar_core::settings::Settings;
 use filemar_core::step::Step;
@@ -293,10 +293,10 @@ fn details(
                 .on_click(set(|c, v| c.per_item = v, !c.per_item)),
         );
     if run_as_admin {
-        out = out.child(
-            checkbox("admin", c.run_as_admin, t("common.run_administrator"), p)
-                .on_click(set(|c, v| c.run_as_admin = v, !c.run_as_admin)),
-        );
+        out = out.child(checkbox("admin", c.run_as == RunAs::Admin, t("common.run_administrator"), p).on_click(set(
+            |c, admin| c.run_as = if admin { RunAs::Admin } else { RunAs::Normal },
+            c.run_as != RunAs::Admin,
+        )));
     }
     out
 }

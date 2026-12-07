@@ -9,10 +9,10 @@ use filemar_term::{DEFAULT_SCROLLBACK, Modes, ScreenKind, Term};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-/// The system's home folder, where a shell starts that has no folder on this computer; empty when none is known
+/// The system's home folder, where a shell starts that has no folder on this computer; `None` when none is known
 /// (the shell cannot start then and says so).
-pub(crate) fn home_folder() -> LocalPath {
-    std::env::home_dir().map(LocalPath::from_system).unwrap_or_default()
+pub(crate) fn home_folder() -> Option<LocalPath> {
+    std::env::home_dir().filter(|home| !home.as_os_str().is_empty()).map(LocalPath::from_system)
 }
 
 /// A new emulator that takes a folder reported by the shell only from this computer (not from a server it went to).
@@ -28,8 +28,8 @@ pub(crate) struct Shell {
     id: Option<ShellId>,
     /// The detected shell it resolved to (once started).
     info: Option<ShellInfo>,
-    /// Folder the shell started in.
-    dir: LocalPath,
+    /// Folder the shell started in; `None`: no folder known (no home folder), the shell cannot start.
+    dir: Option<LocalPath>,
     term: Arc<Mutex<Term>>,
     shared: Arc<IoShared>,
     /// Input, resizes and the end for the shell's threads (while it runs).
@@ -39,7 +39,7 @@ pub(crate) struct Shell {
 }
 
 impl Shell {
-    pub(super) fn new(id: Option<ShellId>, dir: LocalPath, wake: Wake) -> Shell {
+    pub(super) fn new(id: Option<ShellId>, dir: Option<LocalPath>, wake: Wake) -> Shell {
         Shell {
             id,
             info: None,
@@ -65,9 +65,13 @@ impl Shell {
             io::fail(&self.term, &self.shared, filemar_i18n::t("terminal.no_shell_found"));
             return;
         };
+        let Some(dir) = self.dir.clone() else {
+            io::fail(&self.term, &self.shared, filemar_i18n::t("terminal.no_start_folder"));
+            return;
+        };
         self.id = Some(info.id.clone());
         io::lock(&self.term).resize(size.cols as usize, size.rows as usize);
-        let tx = io::start(info.clone(), self.dir.clone(), size, self.term.clone(), self.shared.clone());
+        let tx = io::start(info.clone(), dir, size, self.term.clone(), self.shared.clone());
         self.info = Some(info);
         self.tx = Some(tx);
     }
@@ -123,9 +127,9 @@ impl Shell {
     }
 
     /// The folder the shell is in, as far as known (reported by the shell, else where it started).
-    pub(crate) fn folder(&self) -> LocalPath {
+    pub(crate) fn folder(&self) -> Option<LocalPath> {
         // The shell reports its own folder.
-        self.term().cwd().map_or_else(|| self.dir.clone(), LocalPath::from_system)
+        self.term().cwd().map(LocalPath::from_system).or_else(|| self.dir.clone())
     }
 
     /// Changes the shell's folder (a shell tab navigated by the user). Skipped while a program runs in the shell (the
@@ -134,7 +138,7 @@ impl Shell {
     pub(crate) fn follow(&mut self, path: &LocalPath) {
         let family = self.info.as_ref().map_or(ShellFamily::Other, |s| s.family);
         if self.tx.is_none() || self.modes().screen == ScreenKind::Alternate {
-            self.dir = path.clone();
+            self.dir = Some(path.clone());
             return;
         }
         if let (Some(cmd), Some(tx)) = (launch::cd_command(family, path), &self.tx) {

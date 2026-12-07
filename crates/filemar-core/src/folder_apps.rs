@@ -39,6 +39,15 @@ impl FolderApp {
         FolderApp { id: FolderAppId::new(), name, call: ProgramCall { program, args, working_dir: WorkingDir::Folder } }
     }
 
+    /// The name in the "Open with ▸" menu: the name given, else the program; `None` without a program (not offered).
+    pub fn menu_name(&self) -> Option<&str> {
+        let program = self.call.program.as_ref()?;
+        Some(match self.name.trim() {
+            "" => program.as_str(),
+            name => name,
+        })
+    }
+
     /// The program start that opens `folder`; `None` without a program.
     pub fn launch(&self, folder: &LocalPath, style: PathStyle, env: &dyn Fn(&str) -> Option<String>) -> Option<Launch> {
         self.call.launches(&[], folder, Starts::Once, style, env).into_iter().next()

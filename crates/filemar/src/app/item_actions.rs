@@ -19,7 +19,7 @@ use crate::widgets::menu::MenuEntry;
 use filemar_core::copy_path::PathStyle;
 use filemar_core::custom_commands::CustomCommand;
 use filemar_core::custom_commands::CustomCommandId;
-use filemar_fs::listing::FileType;
+use filemar_fs::listing::{Ext, FileType};
 use filemar_fs::path::Place;
 use filemar_fs::path::{NameShape, unique_name};
 use filemar_i18n::{t, tf};
@@ -29,11 +29,11 @@ use gpui::{App, AppContext as _, Context, Window};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-/// The part: the applications for "Open with" by file extension (read on a worker the first time), the address
+/// The part: the applications for "Open with" by file type (read on a worker the first time), the address
 /// connected last.
 #[derive(Default)]
 pub(super) struct ItemActions {
-    open_with: HashMap<String, Vec<AppInfo>>,
+    open_with: HashMap<FileType, Vec<AppInfo>>,
     /// The address of the last "Connect to server" (per window).
     server: String,
 }
@@ -52,8 +52,8 @@ impl ItemActions {
     /// as a submenu next time.
     pub(super) fn prefetch(&self, read: WinRead<'_>, window: &Window, cx: &mut Context<Root>) {
         let Some(path) = single_selected_file(read, cx) else { return };
-        let ext = extension(&path);
-        if filemar_platform::current().capabilities().open_with_dialog || self.open_with.contains_key(&ext) {
+        let ty = file_type(&path);
+        if filemar_platform::current().capabilities().open_with_dialog || self.open_with.contains_key(&ty) {
             return;
         }
         filemar_ui_base::worker::run_in(
@@ -63,7 +63,7 @@ impl ItemActions {
             move || sorted_apps(&path),
             |root, apps, window, cx| {
                 if let Some(apps) = apps {
-                    root.with_part(at, window, cx, |items, _| items.open_with.insert(ext, apps));
+                    root.with_part(at, window, cx, |items, _| items.open_with.insert(ty, apps));
                 }
             },
         );
@@ -72,7 +72,7 @@ impl ItemActions {
     /// The "Open with" entries for the context menu when the applications are known: a submenu.
     pub(super) fn open_with_submenu(&self, read: WinRead<'_>, cx: &mut Context<Root>) -> Option<MenuEntry> {
         let path = single_selected_file(read, cx)?;
-        let apps = self.open_with.get(&extension(&path))?;
+        let apps = self.open_with.get(&file_type(&path))?;
         let entries = app_entries(&path, apps, edit_notify(read, cx), cx.entity());
         Some(MenuEntry::submenu(t("app.open_with"), entries))
     }
@@ -297,8 +297,9 @@ pub(super) fn launch_request(
     LaunchRequest { program: launch.program.into(), args, dir: Some(dir), run_as }
 }
 
-fn extension(path: &Path) -> String {
-    path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
+/// The type of the selected file `path`, the key of its applications.
+fn file_type(path: &Path) -> FileType {
+    FileType::File(Ext::of_path(path))
 }
 
 /// The one selected file (Open with, Run as administrator).
@@ -345,11 +346,10 @@ pub(super) fn folder_open_with_menu(folder: &Path, cx: &mut Context<Root>) -> Me
         .folder_apps
         .iter()
         .enumerate()
-        .filter_map(|(i, app)| Some((i, app, app.call.program.as_ref()?)))
-        .map(|(i, app, program)| {
+        .filter_map(|(i, app)| Some((i, app.menu_name()?)))
+        .map(|(i, name)| {
             let (entity, folder) = (entity.clone(), folder.to_path_buf());
-            let name = if app.name.trim().is_empty() { program.to_string() } else { app.name.clone() };
-            MenuEntry::item(name, move |_, cx| entity.update(cx, |_, cx| open_folder_with(i, &folder, cx)))
+            MenuEntry::item(name.to_owned(), move |_, cx| entity.update(cx, |_, cx| open_folder_with(i, &folder, cx)))
         })
         .collect();
     if !entries.is_empty() {
@@ -435,8 +435,7 @@ fn run_custom(read: WinRead<'_>, id: CustomCommandId, cx: &mut Context<Root>) ->
     let folder = crate::archive::local_path(&folder)?;
     let launches = command.launches(&items, &folder, PathStyle::native(), &env);
     let platform = filemar_platform::current();
-    let name = command.name.clone();
-    let run_as = if command.run_as_admin { RunAs::Admin } else { RunAs::Normal };
+    let (name, run_as) = (command.name.clone(), command.run_as);
     on_worker("custom-command", cx, move || {
         for launch in launches {
             let dir = launch.working_dir.clone();

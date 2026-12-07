@@ -1,6 +1,7 @@
 //! Data types exchanged between the platform layer and the app.
 
 pub use filemar_core::cloud::{CloudId, CloudProvider};
+pub use filemar_core::program::RunAs;
 use filemar_fs::listing::{Owner, UnixMode};
 use filemar_fs::path::{DriveLetter, LocalPath};
 pub use filemar_fs::server::NetworkSource;
@@ -50,19 +51,6 @@ pub struct LaunchRequest {
     /// The working folder; `None`: filemar's own.
     pub dir: Option<LocalPath>,
     pub run_as: RunAs,
-}
-
-/// With whose rights a [`LaunchRequest`] starts its program. Other than `Normal` only where
-/// [`crate::Launcher::elevation`] is `Some`; elsewhere starting fails with `Unsupported`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum RunAs {
-    /// With filemar's rights.
-    #[default]
-    Normal,
-    /// With administrator rights (Windows: the UAC prompt).
-    Admin,
-    /// As another user the system asks for (Windows "Run as different user"), not with filemar's rights.
-    Unelevated,
 }
 
 /// What became of a started program.

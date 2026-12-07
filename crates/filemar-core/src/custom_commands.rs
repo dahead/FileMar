@@ -3,7 +3,7 @@
 //! is offered.
 
 use crate::copy_path::PathStyle;
-use crate::program::{ArgTemplate, Launch, Placeholder, Program, ProgramCall, Starts, WorkingDir};
+use crate::program::{ArgTemplate, Launch, Placeholder, Program, ProgramCall, RunAs, Starts, WorkingDir};
 use filemar_fs::listing::{ExtList, FileType};
 use filemar_fs::path::{Item, LocalPath};
 use filemar_i18n::{Choice, tr_mark};
@@ -51,7 +51,8 @@ pub struct CustomCommand {
     pub in_context_menu: bool,
     /// Shown as a button in the command bar.
     pub on_toolbar: bool,
-    pub run_as_admin: bool,
+    /// [`RunAs::Normal`] or [`RunAs::Admin`] (stored as the bool `run_as_admin`).
+    pub run_as: RunAs,
     /// Start the program once per selected item instead of once for the whole selection.
     pub per_item: bool,
 }
@@ -67,10 +68,16 @@ impl Default for CustomCommand {
             extensions: ExtList::default(),
             in_context_menu: true,
             on_toolbar: false,
-            run_as_admin: false,
+            run_as: RunAs::Normal,
             per_item: false,
         }
     }
+}
+
+/// The commands with a program, in their order: the ones the menus, the command bar and the palette offer (a
+/// command is kept while its program is not written yet, so it can be finished in the settings).
+pub fn ready(commands: &[CustomCommand]) -> impl Iterator<Item = &CustomCommand> {
+    commands.iter().filter(|c| c.call.program.is_some())
 }
 
 impl CustomCommand {
@@ -137,7 +144,7 @@ impl From<StoredCommand> for CustomCommand {
             extensions: s.extensions,
             in_context_menu: s.in_context_menu,
             on_toolbar: s.on_toolbar,
-            run_as_admin: s.run_as_admin,
+            run_as: if s.run_as_admin { RunAs::Admin } else { RunAs::Normal },
             per_item: s.per_item,
         }
     }
@@ -154,7 +161,7 @@ impl From<CustomCommand> for StoredCommand {
             extensions: c.extensions,
             in_context_menu: c.in_context_menu,
             on_toolbar: c.on_toolbar,
-            run_as_admin: c.run_as_admin,
+            run_as_admin: c.run_as == RunAs::Admin,
             per_item: c.per_item,
         }
     }

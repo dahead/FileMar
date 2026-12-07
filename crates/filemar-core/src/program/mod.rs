@@ -98,6 +98,19 @@ impl<'de> serde::Deserialize<'de> for WorkingDir {
     }
 }
 
+/// With whose rights a program starts. Other than `Normal` only where the platform can elevate; elsewhere starting
+/// fails with `Unsupported`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RunAs {
+    /// With filemar's rights.
+    #[default]
+    Normal,
+    /// With administrator rights (Windows: the UAC prompt).
+    Admin,
+    /// As another user the system asks for (Windows "Run as different user"), not with filemar's rights.
+    Unelevated,
+}
+
 /// How often a program starts for the selected items.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Starts {

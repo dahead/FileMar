@@ -4968,6 +4968,9 @@ msgstr ""
 msgid "terminal.no_shell_found"
 msgstr ""
 
+msgid "terminal.no_start_folder"
+msgstr ""
+
 msgid "theme.cyberpunk_dark"
 msgstr ""
 
