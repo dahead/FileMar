@@ -54,7 +54,7 @@ impl Timeline {
     /// and the height scale). Returns whether something keeps moving (another frame is needed).
     pub(super) fn sync(&mut self, vcx: &mut ViewMut<'_>, mut frame: Frame, cx: &mut App) -> bool {
         // The orientation decides which offset is the one along the axis; a turned view keeps its place.
-        let turned = self.frame.vertical != frame.vertical && self.scale.scaled_for.is_some();
+        let turned = self.frame.orientation != frame.orientation && self.scale.scaled_for.is_some();
         let offset = self.offset(&vcx.read());
         self.frame = Frame { zero: self.frame.zero, unit: self.frame.unit, ..frame };
         if turned {
@@ -133,7 +133,8 @@ impl Timeline {
         }
         let content = self.sky.length() + 2.0 * tm::LANE_PAD;
         let area = frame.area;
-        let size = if frame.vertical { v2(area.width(), content) } else { v2(content, area.height()) };
+        let mut size = area.size();
+        frame.lane().set(&mut size, content);
         vcx.core.viewport_mut().scroll_mut().update(size, area.size());
         let lead = self.lead();
         self.frame = Frame { zero: frame.start() + lead - self.offset(&vcx.read()), ..frame };

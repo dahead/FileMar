@@ -4,6 +4,7 @@
 use super::Timeline;
 use crate::model::{Stretch, When};
 use crate::theme as tm;
+use filemar_ui_base::axis::{Axis, Orientation};
 use filemar_ui_base::geom::{Rect, V2, v2};
 
 /// What lies under the pointer.
@@ -34,7 +35,7 @@ impl Hit {
 #[derive(Clone, Copy, Default)]
 pub(super) struct Frame {
     pub(super) area: Rect,
-    pub(super) vertical: bool,
+    pub(super) orientation: Orientation,
     /// Screen coordinate across the axis where the axis lies.
     pub(super) axis: f32,
     /// Screen coordinate along the axis of lane position 0.
@@ -46,8 +47,19 @@ pub(super) struct Frame {
 }
 
 impl Frame {
+    /// The screen direction the time axis runs along.
+    pub(super) fn lane(&self) -> Axis {
+        match self.orientation {
+            Orientation::Horizontal => Axis::Horizontal,
+            Orientation::Vertical => Axis::Vertical,
+        }
+    }
+
     pub(super) fn point(&self, u: f32, v: f32) -> V2 {
-        if self.vertical { v2(self.axis + v, self.zero + u) } else { v2(self.zero + u, self.axis - v) }
+        match self.orientation {
+            Orientation::Horizontal => v2(self.zero + u, self.axis - v),
+            Orientation::Vertical => v2(self.axis + v, self.zero + u),
+        }
     }
 
     pub(super) fn rect(&self, u0: f32, u1: f32, v0: f32, v1: f32) -> Rect {
@@ -55,24 +67,59 @@ impl Frame {
     }
 
     pub(super) fn uv(&self, p: V2) -> (f32, f32) {
-        if self.vertical { (p.y - self.zero, p.x - self.axis) } else { (p.x - self.zero, self.axis - p.y) }
+        match self.orientation {
+            Orientation::Horizontal => (p.x - self.zero, self.axis - p.y),
+            Orientation::Vertical => (p.y - self.zero, p.x - self.axis),
+        }
     }
 
     /// Screen coordinate along the axis of a point, and the view's extent along it.
     pub(super) fn along(&self, p: V2) -> f32 {
-        if self.vertical { p.y } else { p.x }
+        self.lane().of(p)
     }
 
     pub(super) fn start(&self) -> f32 {
-        if self.vertical { self.area.top() } else { self.area.left() }
+        self.lane().start(self.area)
     }
 
     pub(super) fn end(&self) -> f32 {
-        if self.vertical { self.area.bottom() } else { self.area.right() }
+        self.start() + self.length()
     }
 
     pub(super) fn length(&self) -> f32 {
-        self.end() - self.start()
+        self.lane().len(self.area)
+    }
+
+    /// The move of `d` pixels along the axis.
+    pub(super) fn along_by(&self, d: f32) -> V2 {
+        let mut by = V2::ZERO;
+        self.lane().set(&mut by, d);
+        by
+    }
+
+    /// How far the sky reaches from the axis (pixels).
+    pub(super) fn sky_depth(&self) -> f32 {
+        match self.orientation {
+            Orientation::Horizontal => self.axis - self.area.top(),
+            Orientation::Vertical => self.area.right() - self.axis,
+        }
+    }
+
+    /// The angle of a gradient running from the sky's top down to the axis (towers grow to the right in the
+    /// vertical view: the sky's top is the right edge).
+    pub(super) fn sky_angle(&self) -> f32 {
+        match self.orientation {
+            Orientation::Horizontal => 180.0,
+            Orientation::Vertical => 270.0,
+        }
+    }
+
+    /// The angle of a gradient running along the axis from the oldest side to the newest.
+    pub(super) fn age_angle(&self) -> f32 {
+        match self.orientation {
+            Orientation::Horizontal => 90.0,
+            Orientation::Vertical => 180.0,
+        }
     }
 
     /// The lane positions in view.

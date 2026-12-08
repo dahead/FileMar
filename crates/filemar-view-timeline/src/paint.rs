@@ -41,18 +41,18 @@ impl Timeline {
         }
         let bar = filemar_view::scroll::BAR;
         // The labels keep their room; a view too small for it gives up some of it rather than all of the sky.
-        let frame = match super::PREFS.get(&vcx.host().settings(cx).views).orientation {
+        let orientation = super::PREFS.get(&vcx.host().settings(cx).views).orientation;
+        let (axis, sky) = match orientation {
             Orientation::Vertical => {
                 let axis = area.left() + tm::LABEL_ROOM_VERTICAL.min(area.width() * 0.5);
-                let sky = (area.right() - bar - tm::MARGIN - axis).max(1.0);
-                Frame { area, vertical: true, axis, zero: 0.0, sky, unit: 1.0 }
+                (axis, (area.right() - bar - tm::MARGIN - axis).max(1.0))
             }
             Orientation::Horizontal => {
                 let axis = area.bottom() - (tm::LABEL_ROOM + bar).min(area.height() * 0.5);
-                let sky = (axis - area.top() - tm::TOP_PAD).max(1.0);
-                Frame { area, vertical: false, axis, zero: 0.0, sky, unit: 1.0 }
+                (axis, (axis - area.top() - tm::TOP_PAD).max(1.0))
             }
         };
+        let frame = Frame { area, orientation, axis, zero: 0.0, sky, unit: 1.0 };
         let mut moving = self.sync(vcx, frame, cx);
         let pointer = V2::from_point(window.mouse_position());
         vcx.core.pointer_mut().pos = pointer;
@@ -227,8 +227,7 @@ impl Timeline {
                 // Taller than the view fits: the tower fades into the sky, as if it went on.
                 let fade = tm::CUT_FADE.min(h / 2.0);
                 let sky = self.sky_color(c, a + w / 2.0, h);
-                let angle = if f.vertical { 270.0 } else { 180.0 };
-                pt.gradient(f.rect(a, b, h - fade, h), angle, sky, faded(sky, 0.0));
+                pt.gradient(f.rect(a, b, h - fade, h), f.sky_angle(), sky, faded(sky, 0.0));
                 // A lit item the fade hides shows as a mark above the tower, a selected one too.
                 let hidden = self.first_hidden(i, st)..tower.positions().end;
                 if spot && hidden.clone().any(|pos| self.lit(pos)) {

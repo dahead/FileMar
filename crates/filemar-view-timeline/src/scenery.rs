@@ -43,7 +43,7 @@ impl Timeline {
         let f = &self.frame;
         let base = fx::sky_at(f, c, v);
         let night = mix(base, Rgba { a: 1.0, ..c.night }, c.night.a * (1.0 - self.newness(u)));
-        let reach = (fx::sky_depth(f) * tm::DAWN_REACH).max(1.0);
+        let reach = (f.sky_depth() * tm::DAWN_REACH).max(1.0);
         let dawn = c.dawn.a * self.dawn(u) * (1.0 - v / reach).max(0.0);
         mix(night, Rgba { a: 1.0, ..c.dawn }, dawn)
     }
@@ -89,10 +89,10 @@ impl Timeline {
         if self.sky.is_empty() {
             return;
         }
-        let depth = fx::sky_depth(&f);
+        let depth = f.sky_depth();
         let len = self.sky.length();
         // Along the axis, newer to the right (down in the vertical view); across, the sky's top is away from it.
-        let (along, across) = if f.vertical { (180.0, 270.0) } else { (90.0, 180.0) };
+        let (along, across) = (f.age_angle(), f.sky_angle());
         let night = c.night;
         pt.rect(f.rect(-1e5, 0.0, 0.0, depth).intersect(f.area), 0.0, night);
         pt.gradient(f.rect(0.0, len, 0.0, depth), along, night, faded(night, 0.0));

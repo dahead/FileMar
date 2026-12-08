@@ -8,6 +8,7 @@ use super::Timeline;
 use crate::AxisLabel;
 use crate::model::{self, AxisTime, LabelRow, Stretch, UnitSpan, When};
 use crate::theme::{self as tm, SkyColors};
+use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
 
@@ -49,7 +50,7 @@ impl Timeline {
             let color = if hovered(stretch) { c.accent } else { c.label };
             let line = pt.shape(buf, Size::Small, color);
             let lw = f32::from(line.width());
-            let (lo, hi, hot) = if f.vertical {
+            let (lo, hi, hot) = if f.orientation == Orientation::Vertical {
                 let x = f.axis - tm::LABEL_OFFSET;
                 let hot = Rect::from_min_max(v2(x - lw - 3.0, along - small / 2.0), v2(x + 3.0, along + small / 2.0));
                 (along - small / 2.0, along + small / 2.0, hot)
@@ -65,7 +66,7 @@ impl Timeline {
                 continue;
             }
             last_end = hi;
-            if f.vertical {
+            if f.orientation == Orientation::Vertical {
                 pt.line(&line, hot.right() - 3.0 - lw, along, Size::Small);
             } else {
                 pt.line(&line, along - lw / 2.0, hot.center().y, Size::Small);
@@ -98,7 +99,7 @@ impl Timeline {
                     let tick = f.rect(a - 4.0 - f.zero, a - 3.0 - f.zero, -6.0, 6.0);
                     pt.rect(tick, 0.0, faded(c.axis, 0.6));
                 }
-                let hot = if f.vertical {
+                let hot = if f.orientation == Orientation::Vertical {
                     let y = (a + body / 2.0).max(f.start() + body / 2.0 + 6.0).min(next - body / 2.0 - 4.0).max(a);
                     let x = f.area.left() + tm::MARGIN;
                     pt.line(&line, x, y, Size::Body);

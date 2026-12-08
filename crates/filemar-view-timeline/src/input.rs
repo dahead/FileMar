@@ -12,7 +12,8 @@ use crate::theme as tm;
 use filemar_core::keys::Key;
 use filemar_fs::listing::Row;
 use filemar_fs::listing::SelectMode;
-use filemar_ui_base::geom::{V2, v2};
+use filemar_ui_base::axis::Orientation;
+use filemar_ui_base::geom::V2;
 use filemar_ui_base::keys::Pressed;
 use filemar_view::core::ItemRef;
 use filemar_view::view_cx::ViewEvent;
@@ -21,6 +22,37 @@ use filemar_view::view_mouse::{PressTo, RowsMove, ViewMouse};
 use gpui::{
     App, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta, ScrollWheelEvent, Window,
 };
+
+/// Where a key moves the keyboard's item.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TowerMove {
+    /// That many towers along the axis (negative: towards the oldest), keeping the height in the tower.
+    Along(isize),
+    /// That many segments up its tower (negative: down).
+    Across(isize),
+    /// To the oldest tower.
+    First,
+    /// To the newest tower.
+    Last,
+}
+
+impl TowerMove {
+    /// The move of `key` in a view lying `orientation`, where a page is `page` towers.
+    fn of(key: Key, orientation: Orientation, page: usize) -> Option<TowerMove> {
+        use Orientation::{Horizontal, Vertical};
+        Some(match (key, orientation) {
+            (Key::ArrowLeft, Horizontal) | (Key::ArrowUp, Vertical) => TowerMove::Along(-1),
+            (Key::ArrowRight, Horizontal) | (Key::ArrowDown, Vertical) => TowerMove::Along(1),
+            (Key::ArrowDown, Horizontal) | (Key::ArrowLeft, Vertical) => TowerMove::Across(-1),
+            (Key::ArrowUp, Horizontal) | (Key::ArrowRight, Vertical) => TowerMove::Across(1),
+            (Key::PageUp, _) => TowerMove::Along(-(page as isize)),
+            (Key::PageDown, _) => TowerMove::Along(page as isize),
+            (Key::Home, _) => TowerMove::First,
+            (Key::End, _) => TowerMove::Last,
+            _ => return None,
+        })
+    }
+}
 
 /// GPUI reports a wheel notch as 3 lines.
 const LINES_PER_NOTCH: f32 = 3.0;
@@ -88,7 +120,7 @@ impl Timeline {
         };
         self.input.edge_tick = Some(now);
         let d = -dir * EDGE_SPEED * dt;
-        vcx.core.viewport_mut().scroll_mut().by(if f.vertical { v2(0.0, d) } else { v2(d, 0.0) });
+        vcx.core.viewport_mut().scroll_mut().by(f.along_by(d));
         self.update_range(vcx, vcx.core.pointer().pos);
         true
     }
@@ -156,40 +188,32 @@ impl Timeline {
         if m.alt {
             return false;
         }
-        let vertical = self.frame.vertical;
-        // Along the axis (towers) or across it (segments): -1 back, +1 on.
-        let (along, across) = match (Key::of(ks), vertical) {
-            (Some(Key::ArrowLeft), false) | (Some(Key::ArrowUp), true) => (-1, 0),
-            (Some(Key::ArrowRight), false) | (Some(Key::ArrowDown), true) => (1, 0),
-            (Some(Key::ArrowDown), false) | (Some(Key::ArrowLeft), true) => (0, -1),
-            (Some(Key::ArrowUp), false) | (Some(Key::ArrowRight), true) => (0, 1),
-            (Some(Key::PageUp), _) => (-(self.page() as i64), 0),
-            (Some(Key::PageDown), _) => (self.page() as i64, 0),
-            (Some(Key::Home), _) => (i64::MIN / 2, 0),
-            (Some(Key::End), _) => (i64::MAX / 2, 0),
-            _ => return false,
+        let Some(to) = Key::of(ks).and_then(|key| TowerMove::of(key, self.frame.orientation, self.page())) else {
+            return false;
         };
         let sky = &self.sky;
         let n = sky.towers().len();
         let Some(order) = self.order(&vcx.read()).filter(|_| n > 0) else { return true };
         vcx.request(ListRequest::EndTypeAhead);
         let current = vcx.core.sel().cursor().and_then(|c| order.pos_of(c));
-        let target = match current.and_then(|pos| Some((pos, sky.tower_of(pos)?))) {
-            None => {
-                if along < 0 {
-                    sky.towers()[n - 1].first as usize
-                } else {
-                    0
-                }
-            }
-            Some((pos, i)) if across != 0 => {
+        let last = n - 1;
+        let target = match (current.and_then(|pos| Some((pos, sky.tower_of(pos)?))), to) {
+            // Without an item to start from: going back starts at the newest tower, anything else at the oldest.
+            (None, TowerMove::Along(d)) if d < 0 => sky.towers()[last].first as usize,
+            (None, TowerMove::Last) => sky.towers()[last].first as usize,
+            (None, TowerMove::Along(_) | TowerMove::Across(_) | TowerMove::First) => 0,
+            (Some((pos, i)), TowerMove::Across(d)) => {
                 let r = sky.towers()[i].positions();
-                (pos as i64 + across).clamp(r.start as i64, r.end as i64 - 1) as usize
+                pos.saturating_add_signed(d).clamp(r.start, r.end - 1)
             }
-            Some((pos, i)) => {
-                let to = (i as i64 + along).clamp(0, n as i64 - 1) as usize;
+            (Some((pos, i)), TowerMove::Along(_) | TowerMove::First | TowerMove::Last) => {
+                let tower = match to {
+                    TowerMove::Along(d) => i.saturating_add_signed(d).min(last),
+                    TowerMove::First => 0,
+                    TowerMove::Last | TowerMove::Across(_) => last,
+                };
                 let level = pos - sky.towers()[i].first as usize;
-                let t = sky.towers()[to];
+                let t = sky.towers()[tower];
                 t.first as usize + level.min(t.count as usize - 1)
             }
         };
@@ -414,8 +438,7 @@ impl ViewMouse for Timeline {
         let (dx, dy) = (f32::from(d.x), f32::from(d.y));
         let along = if dx.abs() > dy.abs() { dx } else { dy };
         self.stop_glide();
-        let delta = if f.vertical { v2(0.0, along) } else { v2(along, 0.0) };
-        if vcx.core.viewport_mut().scroll_mut().by(delta) {
+        if vcx.core.viewport_mut().scroll_mut().by(f.along_by(along)) {
             vcx.notify();
         }
         false

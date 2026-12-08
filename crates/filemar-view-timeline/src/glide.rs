@@ -34,11 +34,7 @@ impl Timeline {
         } else {
             return false;
         };
-        let max = if self.frame.vertical {
-            vcx.core.viewport().scroll().max().y
-        } else {
-            vcx.core.viewport().scroll().max().x
-        };
+        let max = self.frame.lane().of(vcx.core.viewport().scroll().max());
         let to = to.clamp(0.0, max.max(0.0));
         let from = self.offset(&vcx.read());
         let settings = &vcx.host().settings(cx);

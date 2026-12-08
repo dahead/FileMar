@@ -6,6 +6,7 @@ use super::Hit;
 use super::Timeline;
 use crate::model::{self, LabelRow, Stretch, TimeUnit, UnitSpan};
 use crate::theme::{self as tm, SkyColors};
+use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::format;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Painter, Size};
@@ -86,7 +87,7 @@ impl Timeline {
                 let Some(i) = self.sky.tower_of(pos) else { return };
                 let tower = self.sky.towers()[i];
                 let along = f.zero + tower.u + self.bar() / 2.0;
-                let hot = if f.vertical {
+                let hot = if f.orientation == Orientation::Vertical {
                     let right = f.axis - tm::LABEL_OFFSET + 3.0;
                     Rect::from_min_max(v2(right - 1.0, along - small / 2.0), v2(right, along + small / 2.0))
                 } else {
@@ -113,7 +114,7 @@ impl Timeline {
         let dw = f32::from(date.width());
         let size = v2(dw + f32::from(rest.width()) + 2.0 * tm::PLAQUE_PAD_X, small + 2.0 * tm::PLAQUE_PAD_Y);
         let area = f.area;
-        let left = if !f.vertical {
+        let left = if f.orientation == Orientation::Horizontal {
             hot.center().x - size.x / 2.0
         } else if coarse {
             hot.left()

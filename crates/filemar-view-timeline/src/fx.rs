@@ -167,32 +167,25 @@ fn hash(i: u32, k: u32) -> f32 {
     (x >> 8) as f32 / (1u32 << 24) as f32
 }
 
-/// How far the sky reaches from the axis (pixels).
-pub(super) fn sky_depth(f: &Frame) -> f32 {
-    if f.vertical { f.area.right() - f.axis } else { f.axis - f.area.top() }
-}
-
 /// The sky's color at `v` pixels from the axis (where a cut tower fades into it).
 pub(super) fn sky_at(f: &Frame, c: &SkyColors, v: f32) -> Rgba {
-    mix(c.sky_horizon, c.sky_top, (v / sky_depth(f).max(1.0)).clamp(0.0, 1.0))
+    mix(c.sky_horizon, c.sky_top, (v / f.sky_depth().max(1.0)).clamp(0.0, 1.0))
 }
 
 /// The sky above the axis and the plain ground below it.
 pub(super) fn paint_sky(pt: &mut Painter, f: &Frame, c: &SkyColors) {
     let a = f.area;
-    let depth = sky_depth(f);
-    // Towers grow to the right in the vertical view: the sky's top is the right edge.
-    let angle = if f.vertical { 270.0 } else { 180.0 };
+    let depth = f.sky_depth();
     let sky = f.rect(-1e5, 1e5, 0.0, depth).intersect(a);
     let ground = f.rect(-1e5, 1e5, -1e5, 0.0).intersect(a);
-    pt.gradient(sky, angle, c.sky_top, c.sky_horizon);
+    pt.gradient(sky, f.sky_angle(), c.sky_top, c.sky_horizon);
     pt.rect(ground, 0.0, c.ground);
 }
 
 /// The stars. `offset` is the scroll offset along the axis (the stars follow it slowly); `age(u)` is how new the
 /// skyline is at lane position `u` (0 to 1), where the dawn makes them fade.
 pub(super) fn paint_stars(pt: &mut Painter, f: &Frame, c: &SkyColors, offset: f32, age: impl Fn(f32) -> f32) {
-    let depth = sky_depth(f);
+    let depth = f.sky_depth();
     let count = ((f.length() * depth * tm::STARS_PER_MPX / 1e6) as u32).min(900);
     let span = f.length() + 200.0;
     let base = c.stars;

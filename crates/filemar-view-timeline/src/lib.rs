@@ -285,15 +285,11 @@ pub(crate) struct Timeline {
 impl Timeline {
     /// The scroll offset along the axis, and setting it.
     fn offset(&self, vcx: &ViewRead<'_>) -> f32 {
-        if self.frame.vertical { vcx.core.viewport().scroll().offset.y } else { vcx.core.viewport().scroll().offset.x }
+        self.frame.lane().of(vcx.core.viewport().scroll().offset)
     }
 
     fn set_offset(&mut self, vcx: &mut ViewMut<'_>, offset: f32) {
-        if self.frame.vertical {
-            vcx.core.viewport_mut().scroll_mut().offset.y = offset;
-        } else {
-            vcx.core.viewport_mut().scroll_mut().offset.x = offset;
-        }
+        self.frame.lane().set(&mut vcx.core.viewport_mut().scroll_mut().offset, offset);
     }
 
     /// The items in the skyline's order, while the towers were built for the items shown now; `None` between a
