@@ -1,11 +1,11 @@
-//! One frame of the treemap (`TREEMAP`, layout in `model::treemap`): the focus folder fills the view,
+//! One frame of the treemap (layout in `model::treemap`): the focus folder fills the view,
 //! areas are sizes, folders nest with a name strip at their top, files are cushioned tiles in their class's color
 //! with the name in the middle where it fits. The layout is made once per tree, focus and view size; a frame only
 //! maps it to the screen. Browsing into a folder grows it out of its place until it fills the view, going up shrinks
 //! the old focus back into its place (a glide, left out with reduced motion).
 
 use super::Space;
-use super::{Hit, NONE};
+use super::{Hit, HitOn};
 use crate::model::{self, is_below};
 use crate::theme::{self as ts, SpaceColors};
 use filemar_fs::tree::FileClass;
@@ -50,7 +50,7 @@ impl Zoom {
         // The new focus, or its nearest folder above it that was drawn.
         let mut n = new;
         let from = loop {
-            if let Some(h) = hits.iter().find(|h| h.node == n) {
+            if let Some(h) = hits.iter().find(|h| h.node() == Some(n)) {
                 break h.rect;
             }
             match tree[n].parent {
@@ -70,12 +70,29 @@ fn lerp_rect(a: Rect, b: Rect, t: f32) -> Rect {
     )
 }
 
+/// A rectangle of the treemap on screen: the node, how many levels below the focus it lies, and whether it is a
+/// folder whose children are laid out inside it (it has a name strip at its top).
+#[derive(Clone, Copy)]
+pub(super) struct Tile {
+    pub(super) node: UsageId,
+    pub(super) depth: u16,
+    pub(super) opened: bool,
+}
+
+/// What the treemap's layout was made for: the tree (counted by arrival), the focus and the view's size.
+#[derive(Clone, Copy, PartialEq)]
+struct TilesKey {
+    tree: u64,
+    focus: UsageId,
+    size: V2,
+}
+
 /// The treemap's layout (in the area's own coordinates) and what it was made for, and its zoom into a folder or out
 /// of it.
 #[derive(Default)]
 pub(super) struct Tiles {
     cells: Vec<crate::model::TreemapCell>,
-    key: Option<(u64, UsageId, u32, u32)>,
+    key: Option<TilesKey>,
     zoom: Option<Zoom>,
 }
 
@@ -101,7 +118,7 @@ impl Space {
         self.map.clear_hits();
         let Some(tree) = self.slot.model().cloned() else { return false };
         let area = self.map.area();
-        let key = (self.slot.arrivals(), self.framing.focus(), area.width().to_bits(), area.height().to_bits());
+        let key = TilesKey { tree: self.slot.arrivals(), focus: self.framing.focus(), size: area.size() };
         if self.tiles.key != Some(key) {
             let frame = model::TreemapFrame {
                 levels: ts::TREEMAP_LEVELS,
@@ -161,8 +178,8 @@ impl Space {
             let usage::Rect { x, y, width: w, height: h } = c.rect;
             let rect = Rect::from_min_size(origin + v2(x * scale.x, y * scale.y), v2(w * scale.x, h * scale.y));
             if rect.intersects(area) && rect.width() >= 0.5 && rect.height() >= 0.5 {
-                let parent = tree[c.node].parent.unwrap_or(NONE);
-                self.map.push(Hit { rect, node: c.node, parent, level: c.depth, opened: c.opened, tail: 0, arc: None });
+                let tile = Tile { node: c.node, depth: c.depth, opened: c.opened };
+                self.map.push(Hit { rect, on: HitOn::Tile(tile) });
             }
         }
         self.tiles.zoom.is_some()
@@ -177,23 +194,21 @@ impl Space {
         let white = gpui::Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
         let mut size = String::new();
         for h in &hits {
-            if h.node == NONE {
-                continue;
-            }
-            let n = &tree[h.node];
+            let HitOn::Tile(Tile { node, depth, opened }) = h.on else { continue };
+            let n = &tree[node];
             let mut fill = match &n.kind {
-                NodeKind::File(_) => colors.file(crate::model::class(&tree, h.node).unwrap_or(FileClass::Other)),
-                NodeKind::Root | NodeKind::Folder(_) => colors.folder(h.level, self.color(h.node)),
+                NodeKind::File(_) => colors.file(crate::model::class(&tree, node).unwrap_or(FileClass::Other)),
+                NodeKind::Root | NodeKind::Folder(_) => colors.folder(depth, self.color(node)),
                 NodeKind::SmallerFiles => colors.smaller,
             };
-            let selected = self.selected(&vcx.read(), h.node);
+            let selected = self.selected(&vcx.read(), node);
             if selected {
                 fill = mix(fill, colors.selected, 0.6);
             }
             let head = Rect::from_min_size(h.rect.min, v2(h.rect.width(), strip.min(h.rect.height())));
             if n.kind.is_folder() {
                 pt.rect(h.rect, 0.0, fill);
-                if h.opened {
+                if opened {
                     pt.rect(head, 0.0, mix(fill, black, 0.12));
                 }
             } else {
@@ -201,22 +216,22 @@ impl Space {
                 pt.gradient(h.rect, 135.0, light, dark);
             }
             pt.stroke(h.rect, 0.0, ts::GAP, faded(colors.ground, 0.7));
-            if hovered == Some(h.node) {
+            if hovered == Some(node) {
                 pt.rect(h.rect, 0.0, colors.hover);
-            } else if h.opened && hovered.is_some_and(|o| is_below(&tree, o, h.node)) {
+            } else if opened && hovered.is_some_and(|o| is_below(&tree, o, node)) {
                 pt.rect(head, 0.0, colors.hover);
             }
-            if selected || self.drops.is_drop(h.node) {
+            if selected || self.drops.is_drop(node) {
                 pt.stroke(h.rect, 0.0, ts::OUTLINE, colors.selected);
             }
-            if vcx.core.viewport().keyboard_focus() && self.picks.is_cursor(h.node) {
+            if vcx.core.viewport().keyboard_focus() && self.picks.is_cursor(node) {
                 pt.stroke(h.rect.shrink2(v2(1.0, 1.0)), 0.0, 1.0, colors.focus_ring);
             }
-            let ink = (if h.opened { mix(fill, black, 0.12) } else { fill }).text_on();
-            let name = super::pick::node_name(&tree, h.node);
+            let ink = (if opened { mix(fill, black, 0.12) } else { fill }).text_on();
+            let name = super::pick::node_name(&tree, node);
             size.clear();
             size_human(n.size, &mut size);
-            if h.opened {
+            if opened {
                 self.treemap_strip_text(pt, head, &name, &size, ink);
             } else {
                 treemap_tile_text(pt, h.rect, &name, &size, ink);
@@ -227,7 +242,7 @@ impl Space {
 
     /// The vertical scale of the frame (zooming): the focus's drawn height over the view's.
     fn treemap_scale_y(&self, hits: &[Hit]) -> f32 {
-        let focus = hits.iter().find(|h| h.node == self.framing.focus());
+        let focus = hits.iter().find(|h| h.node() == Some(self.framing.focus()));
         focus.map_or(1.0, |h| h.rect.height() / self.map.area().height().max(1.0))
     }
 

@@ -6,10 +6,11 @@
 //! wheel scrolls it, and a click on an arc shows that folder there. The arrows walk the bars: ←/→ the neighbors in
 //! a row, ↑ the folder above (not above the top row), ↓ the largest child; Shift adds to the selection.
 
-use super::NONE;
-use super::Space;
+use super::{Space, SpaceLayout};
+use crate::model::{Piece, Span};
 use crate::theme as ts;
 use filemar_core::keys::Key;
+use filemar_fs::listing::SelectGesture;
 use filemar_fs::usage::{NodeKind, UsageId};
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::keys::Pressed;
@@ -45,7 +46,7 @@ impl Space {
         {
             return vcx.request(ListRequest::Navigate { place, reselect: None });
         }
-        self.select(vcx, node, false, false);
+        self.select(vcx, node, SelectGesture::Only);
         vcx.request(ListRequest::OpenSelected);
     }
 
@@ -83,9 +84,10 @@ impl Space {
             _ => return false,
         };
         if let Some(n) = next {
-            self.select(vcx, n, false, mods.shift);
-            if vcx.core.mode() == crate::SUNBURST {
-                self.sun_list_follow(n, tree[n].parent.unwrap_or(NONE));
+            self.select(vcx, n, if mods.shift { SelectGesture::Add } else { SelectGesture::Only });
+            match SpaceLayout::of(vcx.core.mode()) {
+                Some(SpaceLayout::Sunburst) => self.sun_list_follow(Piece::Node(n)),
+                Some(SpaceLayout::Icicle | SpaceLayout::Treemap) | None => {}
             }
             self.reveal(n);
             vcx.core.viewport_mut().set_keyboard_focus(true);
@@ -96,12 +98,9 @@ impl Space {
 
     /// Zooms out along the rows where `node` lies outside the zoomed part.
     fn reveal(&mut self, node: UsageId) {
-        let (a, b) = self.framing.window();
-        let (start, end) = crate::model::icicle_window_of(&self.spans, node);
-        if start < a || end > b {
-            let w = (b - a).max(end - start);
-            let mid = (start + end) / 2.0;
-            self.framing.clamp_window(&self.spans, mid - w / 2.0, mid + w / 2.0);
+        let (shown, of) = (self.framing.window(), self.spans.window(node));
+        if !shown.holds(of) {
+            self.framing.clamp_window(&self.spans, Span::around(of.mid(), shown.width().max(of.width())));
         }
     }
 }
@@ -116,10 +115,10 @@ impl ViewMouse for Space {
         let mods = e.modifiers;
         let command = mods.control || mods.platform;
         let hit = self.hit(p);
-        let node = hit.map(|h| h.node).filter(|&n| self.selectable(n));
+        let node = hit.and_then(|h| h.node()).filter(|&n| self.selectable(n));
         // A click on an arc of the sunburst shows that folder (or the clicked file's) in the side list.
-        if let Some(h) = hit.filter(|h| h.arc.is_some() && e.button == MouseButton::Left) {
-            self.sun_list_follow(h.node, h.parent);
+        if let Some(h) = hit.filter(|h| h.arc().is_some() && e.button == MouseButton::Left) {
+            self.sun_list_follow(h.piece());
         }
         match (e.button, node) {
             (MouseButton::Left, Some(n)) if e.click_count == 2 && !command && !mods.shift => {
@@ -127,7 +126,12 @@ impl ViewMouse for Space {
             }
             (MouseButton::Left, _) if e.click_count == 2 => {}
             (MouseButton::Left, Some(n)) => {
-                self.select(vcx, n, command, mods.shift);
+                let gesture = match (command, mods.shift) {
+                    (true, _) => SelectGesture::Toggle,
+                    (false, true) => SelectGesture::Add,
+                    (false, false) => SelectGesture::Only,
+                };
+                self.select(vcx, n, gesture);
                 vcx.core.pointer_mut().drag_armed = self.selected(&vcx.read(), n);
                 self.drops.set_press(Some(Press { clears: false }));
             }
@@ -139,7 +143,7 @@ impl ViewMouse for Space {
             }
             (MouseButton::Right, Some(n)) => {
                 if !self.selected(&vcx.read(), n) {
-                    self.select(vcx, n, false, false);
+                    self.select(vcx, n, SelectGesture::Only);
                 }
                 self.picks.set_cursor(Some(n));
                 vcx.emit(ViewEvent::ContextMenu(p.to_point()));
@@ -160,7 +164,7 @@ impl ViewMouse for Space {
             self.drops.set_press(None);
         }
         let hit = if over { self.hit(p) } else { None };
-        let hovered = hit.map(|h| h.node).filter(|&n| n != NONE);
+        let hovered = hit.and_then(|h| h.node());
         if hovered != self.hover.hovered() || hit.is_some() || self.hover.tip().is_some() {
             // A new bar lights up, or the tooltip (also a tail's) waits for the pointer to rest.
             vcx.notify();
@@ -182,20 +186,21 @@ impl ViewMouse for Space {
 
     fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollWheelEvent, cx: &mut App) -> bool {
         let p = V2::from_point(e.position);
-        if vcx.core.mode() == crate::SUNBURST {
-            // The user's lines per wheel notch, as rows of the side list.
-            let rows = vcx.host().settings(cx).list.scroll_lines.get() as f32;
-            let dy = match e.delta {
-                ScrollDelta::Lines(d) => d.y / LINES_PER_NOTCH * rows * ts::LIST_ROW,
-                ScrollDelta::Pixels(d) => f32::from(d.y),
-            };
-            if self.sun_list_wheel(p, dy) {
-                vcx.notify();
+        match SpaceLayout::of(vcx.core.mode()) {
+            Some(SpaceLayout::Icicle) => {}
+            Some(SpaceLayout::Sunburst) => {
+                // The user's lines per wheel notch, as rows of the side list.
+                let rows = vcx.host().settings(cx).list.scroll_lines.get() as f32;
+                let dy = match e.delta {
+                    ScrollDelta::Lines(d) => d.y / LINES_PER_NOTCH * rows * ts::LIST_ROW,
+                    ScrollDelta::Pixels(d) => f32::from(d.y),
+                };
+                if self.sun_list_wheel(p, dy) {
+                    vcx.notify();
+                }
+                return false;
             }
-            return false;
-        }
-        if vcx.core.mode() != crate::ICICLE {
-            return false;
+            Some(SpaceLayout::Treemap) | None => return false,
         }
         if e.modifiers.control || e.modifiers.platform {
             let notches = match e.delta {

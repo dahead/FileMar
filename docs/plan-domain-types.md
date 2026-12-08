@@ -514,7 +514,7 @@ Two sub-steps at different places in the order:
   (TI5) and the platformer (PL6) use it, and views may not depend on each other. Runs before D35 and D37.
 - Findings: CA1, CA2, CA6, CA7.
 
-#### D33 Space view
+#### D33 Space view **done**
 
 - Findings: SP1, SP2, SP3, SP4.
 

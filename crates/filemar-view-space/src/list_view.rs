@@ -56,7 +56,7 @@ impl ViewCommands for Space {
     }
 
     fn can_zoom(&self, vcx: &ViewRead<'_>, _: ZoomStep) -> Option<bool> {
-        Some(vcx.core.mode() == crate::ICICLE)
+        Some(crate::SpaceLayout::of(vcx.core.mode()).is_some_and(crate::SpaceLayout::zooms))
     }
 }
 
@@ -95,8 +95,9 @@ impl ViewQueries for Space {
     }
 
     fn tip(&self, vcx: &ViewRead<'_>) -> Option<ViewTip> {
-        let (rect, key) = self.tip_spot(vcx)?;
-        Some(ViewTip { rect, id: TipId::new(super::ID, key as u64), text: SharedString::from(self.tip_text()) })
+        let (rect, piece) = self.tip_spot(vcx)?;
+        let id = TipId::new(super::ID, super::tip_number(piece));
+        Some(ViewTip { rect, id, text: SharedString::from(self.tip_text()) })
     }
 
     fn status(&self, vcx: &ViewRead<'_>) -> Option<String> {

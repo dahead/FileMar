@@ -4,14 +4,14 @@
 //! refreshed, cancelled when another starts. A change the watcher saw in the tab's folder patches that level of the
 //! tree on a worker from the list's items instead (`model::patch`); deeper changes wait for a refresh. A folder that is
 //! not scanned (a server folder, search results, a virtual folder) gets a flat tree of the list's items once it is
-//! read, node `k` standing for the `k`-th of them by size.
+//! read, a node for each of them.
 
 use super::Space;
-use filemar_fs::listing::ItemIx;
+use crate::model::FlatItem;
+use crate::pick::{Flat, FlatItems};
 use filemar_fs::listing::{Attr, Attrs};
 use filemar_fs::path::Place;
 use filemar_fs::usage::{self, ScanProgress, UsageId, UsageTree};
-use filemar_view::core::IndexStamp;
 use filemar_view::scan_job::{Feed, OfRun, Source};
 use filemar_view::view_cx::ViewMut;
 use std::path::Path;
@@ -44,15 +44,16 @@ impl Space {
             order.sort_by_key(|&i| std::cmp::Reverse(vcx.core.listing().item(i).size));
             let items = order.iter().map(|&i| {
                 let it = vcx.core.listing().item(i);
-                (vcx.core.listing().os_name(i).to_owned(), it.size, it.is_dir())
+                (i, FlatItem { name: vcx.core.listing().os_name(i).to_owned(), size: it.size, kind: it.kind() })
             });
-            let tree = crate::model::flat(root, items);
-            return self.swap_tree(vcx, Arc::new(tree), Some((stamp.index, order)));
+            let (tree, nodes) = crate::model::flat(root, items);
+            let flat = Flat { taken: stamp.index, items: FlatItems::new(tree.nodes.len(), nodes) };
+            return self.swap_tree(vcx, Arc::new(tree), Some(flat));
         }
         let Some(root) = vcx.place_at(&root).and_then(Place::into_local_folder) else { return };
         sc.set_source(Some(Source::Disk { refreshes }));
         let (id, control) = sc.start();
-        let (send, reader) = (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
+        let (send, reader) = (vcx.core.view_sender(super::ID), vcx.host().dir_reader());
         let started = filemar_ui_base::worker::spawn("space-scan", move || {
             let mut progress = |p| send.send(OfRun { run: id, msg: SpaceMsg::Progress(p) });
             if let Ok(tree) = usage::scan_usage(&root, reader.as_ref(), &control, &mut progress) {
@@ -78,7 +79,7 @@ impl Space {
         };
         let (id, control) = self.slot.job_mut().start_patch();
         let (send, listing, reader) =
-            (vcx.core.view_sender(super::ID), vcx.core.content().shared(), filemar_platform::current().dir_reader());
+            (vcx.core.view_sender(super::ID), vcx.core.content().shared(), vcx.host().dir_reader());
         let started = filemar_ui_base::worker::spawn("space-patch", move || {
             let mut tree = UsageTree::clone(&tree);
             let volumes = reader.volumes(&root);
@@ -136,14 +137,13 @@ impl Space {
         self.map.clear_hits();
     }
 
-    /// Shows `tree` (`flat`: the list item of each node below the root of a flat tree and the items they were taken
-    /// from, `None` for a scanned one): the picked
-    /// nodes, the keyboard focus and the folder of the sunburst's side list are found again in it by their paths (a
+    /// Shows `tree` (`flat`: what a flat tree was made of, `None` for a scanned one): the picked nodes, the keyboard
+    /// focus and the folder of the sunburst's side list are found again in it by their paths (a
     /// new scan of the same root), the focus is the tab's folder, shown whole.
-    fn swap_tree(&mut self, vcx: &mut ViewMut<'_>, tree: Arc<UsageTree>, flat: Option<(IndexStamp, Vec<ItemIx>)>) {
+    fn swap_tree(&mut self, vcx: &mut ViewMut<'_>, tree: Arc<UsageTree>, flat: Option<Flat>) {
         let old = self.slot.model().cloned();
         self.slot.drop_model();
-        let path = |n: UsageId| old.as_deref().filter(|t| n != super::NONE && t.get(n).is_some()).map(|t| t.path(n));
+        let path = |n: UsageId| old.as_deref().filter(|t| t.get(n).is_some()).map(|t| t.path(n));
         let picked: Vec<_> = self.nodes.picked().iter().filter_map(|&n| path(n)).collect();
         let cursor = self.picks.cursor().and_then(path);
         let listed = path(self.side.listed());

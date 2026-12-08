@@ -4,10 +4,10 @@
 //! it. A pick replaces the list's selection and the other way round. Also the tooltip of a node, where the context
 //! menu opens from the keyboard, the rename field over a bar and the folder a drop goes into.
 
-use super::NONE;
 use super::Space;
+use crate::model::{Piece, Tail};
 use crate::theme as ts;
-use filemar_fs::listing::{ItemIx, ItemKind, ItemVec};
+use filemar_fs::listing::{ItemIx, ItemKind, ItemVec, SelectGesture};
 use filemar_fs::path::Item;
 use filemar_fs::path::ItemPath;
 use filemar_fs::path::Place;
@@ -23,14 +23,52 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ffi::OsStr;
 
-/// What the nodes stand for in the list: the list item of every node below the root of a flat tree (node `k`:
-/// `flat[k - 1]`) and the items it was taken from (not built for a scanned tree), the list item of every node
-/// (`None`: none) for the tree (counted by arrival), the focus and the list's items, and the picked nodes that are
-/// not the list's own items.
+/// The list item of every node below the root of a flat tree.
+#[derive(Default)]
+pub(super) struct FlatItems {
+    of_node: Vec<Option<ItemIx>>,
+}
+
+impl FlatItems {
+    /// For a tree of `nodes` nodes, of which `items` names those made from a list item.
+    pub(super) fn new(nodes: usize, items: impl IntoIterator<Item = (UsageId, ItemIx)>) -> FlatItems {
+        let mut of_node = vec![None; nodes];
+        for (node, item) in items {
+            of_node[node.index()] = Some(item);
+        }
+        FlatItems { of_node }
+    }
+
+    pub(super) fn item(&self, node: UsageId) -> Option<ItemIx> {
+        self.of_node.get(node.index()).copied().flatten()
+    }
+
+    /// Every node with its list item.
+    fn iter(&self) -> impl Iterator<Item = (UsageId, ItemIx)> + '_ {
+        self.of_node.iter().enumerate().filter_map(|(k, item)| Some((UsageId::from_usize(k), (*item)?)))
+    }
+}
+
+/// The items a flat tree was made of, and the list's items they were taken from.
+pub(super) struct Flat {
+    pub(super) taken: IndexStamp,
+    pub(super) items: FlatItems,
+}
+
+/// What the nodes' list items are found for: the tree (counted by arrival), the focus and the list's items.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct ItemsKey {
+    tree: u64,
+    focus: UsageId,
+    list: ViewStamp,
+}
+
+/// What the nodes stand for in the list: the list items a flat tree was made of (not built for a scanned tree), the
+/// list item of every node (`None`: none), and the picked nodes that are not the list's own items.
 #[derive(Default)]
 pub(super) struct NodeItems {
-    flat: Built<IndexStamp, Vec<ItemIx>>,
-    items: Built<(u64, UsageId, ViewStamp), Vec<Option<ItemIx>>>,
+    flat: Built<IndexStamp, FlatItems>,
+    items: Built<ItemsKey, Vec<Option<ItemIx>>>,
     picked: Vec<UsageId>,
 }
 
@@ -41,7 +79,7 @@ impl NodeItems {
     }
 
     /// The list item of each node below the root of a flat tree, while taken from the items as they are (`stamp`).
-    pub(super) fn flat(&self, stamp: IndexStamp) -> Option<&Vec<ItemIx>> {
+    pub(super) fn flat(&self, stamp: IndexStamp) -> Option<&FlatItems> {
         self.flat.get(stamp)
     }
 
@@ -65,12 +103,12 @@ impl NodeItems {
         self.picked.clear();
     }
 
-    /// A new tree: its nodes' items are found again (`flat`: those of a flat tree and the items they were taken
-    /// from).
-    pub(super) fn new_tree(&mut self, flat: Option<(IndexStamp, Vec<ItemIx>)>) {
+    /// A new tree: its nodes' items are found again (`flat`: what a flat tree was made of, `None` for a scanned
+    /// one).
+    pub(super) fn new_tree(&mut self, flat: Option<Flat>) {
         self.items.forget();
         match flat {
-            Some((stamp, flat)) => self.flat.set(stamp, flat),
+            Some(flat) => self.flat.set(flat.taken, flat.items),
             None => self.flat.forget(),
         }
     }
@@ -91,9 +129,9 @@ impl Space {
             for &i in vcx.core.shown().view() {
                 shown[i] = true;
             }
-            for (k, &i) in flat.iter().enumerate() {
-                if shown.get(i).copied().unwrap_or(false) && k + 1 < items.len() {
-                    items[k + 1] = Some(i);
+            for (node, i) in flat.iter() {
+                if shown.get(i).copied().unwrap_or(false) && node.index() < items.len() {
+                    items[node.index()] = Some(i);
                 }
             }
             return;
@@ -112,8 +150,8 @@ impl Space {
     }
 
     /// What the nodes' list items are found for: the tree, the focus and the list's items as they are now.
-    fn items_key(&self, vcx: &ViewRead<'_>) -> (u64, UsageId, ViewStamp) {
-        (self.slot.arrivals(), self.framing.focus(), vcx.core.view_stamp())
+    fn items_key(&self, vcx: &ViewRead<'_>) -> ItemsKey {
+        ItemsKey { tree: self.slot.arrivals(), focus: self.framing.focus(), list: vcx.core.view_stamp() }
     }
 
     /// The list item of every node (`None`: none), while they were found for the tree, focus and list as they are
@@ -142,10 +180,10 @@ impl Space {
         }
     }
 
-    /// Whether `node` can be selected (a folder or a file, not the summed-up smaller files or a tail).
+    /// Whether `node` can be selected (a folder or a file, not the summed-up smaller files).
     pub(super) fn selectable(&self, node: UsageId) -> bool {
         let tree = self.slot.get();
-        tree.is_some_and(|t| node != NONE && t.get(node).is_some_and(|n| !matches!(n.kind, NodeKind::SmallerFiles)))
+        tree.is_some_and(|t| t.get(node).is_some_and(|n| !matches!(n.kind, NodeKind::SmallerFiles)))
     }
 
     pub(super) fn is_folder(&self, node: UsageId) -> bool {
@@ -161,34 +199,26 @@ impl Space {
         }
     }
 
-    /// Selects `node` and puts the keyboard focus on it: alone, or (`toggle`, Ctrl) added or removed, or (`add`,
-    /// Shift) added.
-    pub(super) fn select(&mut self, vcx: &mut ViewMut<'_>, node: UsageId, toggle: bool, add: bool) {
+    /// Selects `node` by `gesture` and puts the keyboard focus on it.
+    pub(super) fn select(&mut self, vcx: &mut ViewMut<'_>, node: UsageId, gesture: SelectGesture) {
         let Some(items) = self.items_now(&vcx.read()) else { return };
         let item = items.get(node.index()).copied().flatten();
         self.picks.set_cursor(Some(node));
         if let Some(item) = item {
             self.nodes.picked.clear();
-            if toggle {
-                vcx.core.sel_mut().toggle(item);
-            } else if add {
-                vcx.core.sel_mut().set(item, true);
-                vcx.core.sel_mut().set_cursor(Some(item));
-            } else {
-                vcx.core.sel_mut().select_only(item);
-            }
+            vcx.core.sel_mut().pick(item, gesture);
             self.picks.mark_seen(vcx.core.sel().cursor());
             return;
         }
         vcx.core.sel_mut().clear();
         let picked = &mut self.nodes.picked;
-        match (toggle, add, picked.iter().position(|&n| n == node)) {
-            (true, _, Some(pos)) => {
+        match (gesture, picked.iter().position(|&n| n == node)) {
+            (SelectGesture::Toggle, Some(pos)) => {
                 picked.remove(pos);
             }
-            (true, _, None) | (false, true, None) => picked.push(node),
-            (false, true, Some(_)) => {}
-            (false, false, _) => {
+            (SelectGesture::Toggle | SelectGesture::Add, None) => picked.push(node),
+            (SelectGesture::Add, Some(_)) => {}
+            (SelectGesture::Only, _) => {
                 picked.clear();
                 picked.push(node);
             }
@@ -222,8 +252,10 @@ impl Space {
 
     /// Where the context menu opens from the keyboard: below the start of the focused (else a selected) node.
     pub(crate) fn menu_anchor(&self, vcx: &ViewRead<'_>) -> Option<gpui::Point<gpui::Pixels>> {
-        let node =
-            self.picks.cursor().or_else(|| self.map.hits().iter().map(|h| h.node).find(|&n| self.selected(vcx, n)))?;
+        let node = self
+            .picks
+            .cursor()
+            .or_else(|| self.map.hits().iter().filter_map(|h| h.node()).find(|&n| self.selected(vcx, n)))?;
         let r = self.rect_of(node)?.intersect(self.map.area());
         let at = v2(r.left() + ts::TEXT_PAD, r.bottom());
         self.map.area().contains(at).then(|| at.to_point())
@@ -240,10 +272,11 @@ impl Space {
     /// The tooltip of the hovered node: its name, size, share of its parent and of the focus, and a folder's file
     /// count; of a tail how many items it stands for and their size.
     pub(crate) fn tip_text(&self) -> String {
-        let Some((_, (node, parent, tail))) = self.hover.tip() else { return String::new() };
-        if node == NONE {
-            return self.tail_text(parent, tail);
-        }
+        let node = match self.hover.tip() {
+            Some((_, Piece::Node(node))) => node,
+            Some((_, Piece::Tail(tail))) => return self.tail_text(tail),
+            None => return String::new(),
+        };
         let Some(tree) = self.slot.get().filter(|t| t.get(node).is_some()) else {
             return String::new();
         };
@@ -275,13 +308,10 @@ impl Space {
         text
     }
 
-    /// The tooltip of the tail of `parent`'s children from the `tail`-th on: "37 more items  ·  1.2 MB" and their
-    /// files where they hold more.
-    fn tail_text(&self, parent: UsageId, tail: u32) -> String {
-        let Some(tree) = self.slot.get().filter(|t| t.get(parent).is_some()) else {
-            return String::new();
-        };
-        let rest = tree[parent].children.get(tail as usize..).unwrap_or_default();
+    /// The tooltip of `tail`: "37 more items  ·  1.2 MB" and their files where they hold more.
+    fn tail_text(&self, tail: Tail) -> String {
+        let Some(tree) = self.slot.get() else { return String::new() };
+        let rest = tail.children(tree);
         let (size, files) = rest.iter().fold((0, 0), |(s, f), &c| {
             let n = &tree[c];
             (s + n.size, f + n.files)
@@ -331,18 +361,16 @@ impl DropView for Space {
     /// The folder a drop at `p` goes into: a folder bar's folder (not one being dragged), else the folder holding
     /// the file or the smaller files under the pointer, else the tab's folder.
     fn drop_target(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath]) -> Option<Place> {
-        let hit = self.hit(p);
-        let node = match hit {
-            Some(h) if h.node != NONE && self.is_folder(h.node) => h.node,
-            Some(h) if h.node != NONE => self.slot.get().and_then(|t| t[h.node].parent).unwrap_or(NONE),
-            Some(h) => h.parent,
-            None => self.framing.focus(),
+        let node = match self.hit(p).map(|h| h.piece()) {
+            Some(Piece::Node(n)) if self.is_folder(n) => Some(n),
+            Some(piece) => self.slot.get().and_then(|tree| piece.folder(tree)),
+            None => Some(self.framing.focus()),
         };
-        let place = self.place(&vcx.read(), node).or_else(|| vcx.core.place().cloned())?;
+        let place = node.and_then(|n| self.place(&vcx.read(), n)).or_else(|| vcx.core.place().cloned())?;
         if filemar_view::view_parts::into_itself(&place, dragged, vcx.host().path_case()) {
             return None;
         }
-        self.drops.set_drop(Some(node));
+        self.drops.set_drop(node);
         Some(place)
     }
 

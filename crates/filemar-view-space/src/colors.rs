@@ -4,16 +4,23 @@ use crate::model;
 use filemar_core::folder_colors::{FolderColors, Rgb};
 use filemar_fs::usage::{UsageId, UsageTree};
 
+/// What the colors were found for: the tree (counted by arrival) and the version of the folder colors.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct ColorsKey {
+    tree: u64,
+    colors: u64,
+}
+
 #[derive(Default)]
 pub(super) struct NodeColors {
     colors: Vec<Option<Rgb>>,
-    key: Option<(u64, u64)>,
+    key: Option<ColorsKey>,
 }
 
 impl NodeColors {
     /// Finds the colors again for `tree` (arrival `tree_key`) where it or the colors changed.
     pub(super) fn sync(&mut self, tree: &UsageTree, tree_key: u64, colors: &FolderColors) {
-        let key = (tree_key, colors.version());
+        let key = ColorsKey { tree: tree_key, colors: colors.version() };
         if self.key != Some(key) {
             let below = colors.below(&tree.root);
             let below = below.iter().map(|f| (f.key.as_path(), f.color));

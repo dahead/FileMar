@@ -11,7 +11,9 @@ mod patch;
 mod tree;
 mod treemap;
 
-pub(crate) use icicle::{Bar, Frame as IcicleFrame, layout as icicle_layout, window_of as icicle_window_of};
+pub(crate) use icicle::{Bar, Frame as IcicleFrame, layout as icicle_layout};
 pub(crate) use patch::patch_level;
-pub(crate) use tree::{NONE, Spans, class, common_ancestor, flat, folder_colors, is_below, node_of, os_name};
+pub(crate) use tree::{
+    FlatItem, Piece, Span, Spans, Tail, class, common_ancestor, flat, folder_colors, is_below, node_of, os_name,
+};
 pub(crate) use treemap::{Cell as TreemapCell, Frame as TreemapFrame, layout as treemap_layout};

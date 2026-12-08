@@ -1,4 +1,4 @@
-//! One frame of the icicle (`ICICLE`): the focus folder as the full-width top row, its children below it,
+//! One frame of the icicle: the focus folder as the full-width top row, its children below it,
 //! each as wide as its size, and so on downward, as many rows as fit (`model::icicle`). Files take their class's
 //! color, folders the folder yellow or their folder color, lighter the deeper they lie, the smaller files and the
 //! tails of the narrowest children gray. Names stand inside the bars, the size right-aligned where it fits. The
@@ -6,7 +6,8 @@
 //! and back out glides.
 
 use super::Space;
-use super::{Hit, NONE};
+use super::{Hit, HitOn};
+use crate::framing::Framed;
 use crate::model::{self, IcicleFrame as Frame};
 use crate::theme::{self as ts, SpaceColors};
 use filemar_ui_base::color::RgbaExt as _;
@@ -21,8 +22,8 @@ impl Space {
         self.map.clear_hits();
         let Some(tree) = self.slot.model().cloned() else { return false };
         let area = self.map.area();
-        let (window, top, gliding) = self.current(now, duration);
-        let base = self.base(gliding);
+        let Framed { window, top, gliding } = self.current(now, duration);
+        let base = self.framing.base(gliding);
         let base_depth = f32::from(self.depth(base));
         let rows = ((area.height() / ts::ROW).floor() as u16).max(ts::LEVELS_MIN);
         let levels = (top - base_depth).ceil() as u16 + rows + 1;
@@ -35,15 +36,7 @@ impl Space {
             }
             let (x0, x1) = (area.left() + b.x0, area.left() + b.x1 - ts::GAP);
             let rect = Rect::from_min_max(v2(x0, y), v2(x1.max(x0 + 1.0), y + ts::ROW - ts::GAP));
-            self.map.push(Hit {
-                rect,
-                node: b.node,
-                parent: b.parent,
-                level: b.level,
-                opened: false,
-                tail: b.tail,
-                arc: None,
-            });
+            self.map.push(Hit { rect, on: HitOn::Bar(b.piece) });
         }
         gliding
     }
@@ -55,23 +48,19 @@ impl Space {
         let hovered = self.hover.hovered();
         let mut size = String::new();
         for h in &hits {
-            let node = (h.node != NONE).then(|| &tree[h.node]);
-            let (fill, selected) = self.fill(&vcx.read(), &tree, h.node, h.parent, colors);
+            let (fill, selected) = self.fill(&vcx.read(), &tree, h.piece(), colors);
             pt.rect(h.rect, ts::RADIUS, fill);
-            let lit = hovered.is_some_and(|n| h.node != NONE && crate::model::is_below(&tree, n, h.node));
-            if lit {
+            let Some(at) = h.node() else { continue };
+            let n = &tree[at];
+            if hovered.is_some_and(|o| crate::model::is_below(&tree, o, at)) {
                 pt.rect(h.rect, ts::RADIUS, colors.hover);
             }
-            if selected {
+            if selected || self.drops.is_drop(at) {
                 pt.stroke(h.rect, ts::RADIUS, ts::OUTLINE, colors.selected);
             }
-            if self.drops.is_drop(h.node) && h.node != NONE {
-                pt.stroke(h.rect, ts::RADIUS, ts::OUTLINE, colors.selected);
-            }
-            if vcx.core.viewport().keyboard_focus() && self.picks.is_cursor(h.node) {
+            if vcx.core.viewport().keyboard_focus() && self.picks.is_cursor(at) {
                 pt.stroke(h.rect, ts::RADIUS, 1.0, colors.focus_ring);
             }
-            let Some(n) = node else { continue };
             let left = h.rect.left().max(area.left()) + ts::TEXT_PAD;
             let right = h.rect.right().min(area.right()) - ts::TEXT_PAD;
             if right - left < ts::TEXT_MIN {
@@ -83,7 +72,7 @@ impl Space {
             size_human(n.size, &mut size);
             let size_line = pt.shape(&size, Size::Small, faded(ink, 0.75));
             let size_w = f32::from(size_line.width());
-            let name = super::pick::node_name(&tree, h.node);
+            let name = super::pick::node_name(&tree, at);
             let full = f32::from(pt.shape(&name, Size::Body, ink).width());
             let with_size = full + ts::SIZE_ROOM + size_w <= right - left;
             let room = if with_size { right - left - size_w - ts::SIZE_ROOM } else { right - left };

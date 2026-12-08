@@ -20,7 +20,7 @@ mod sunburst;
 mod theme;
 mod treemap;
 
-use crate::model::{NONE, Spans};
+use crate::model::{Piece, Spans};
 use crate::theme as ts;
 use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
@@ -28,7 +28,7 @@ use filemar_core::zoom::ZoomStep;
 use filemar_fs::path::Place;
 use filemar_fs::usage::{UsageId, UsageTree};
 use filemar_ui_base::color::RgbExt as _;
-use filemar_ui_base::geom::Rect;
+use filemar_ui_base::geom::{Rect, V2};
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::{Feed, ScanJob, Source};
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -40,35 +40,66 @@ pub(crate) use scan::SpaceMsg;
 /// The view's id, the address of its worker messages.
 pub(crate) const ID: ViewId = ViewId::new("space");
 
-/// The sizes as rows of bars, one row per level.
-pub(crate) const ICICLE: ModeId = ModeId::new("Icicle");
-/// The sizes as nested rectangles.
-pub(crate) const TREEMAP: ModeId = ModeId::new("Treemap");
-/// The sizes as rings, one per level.
-pub(crate) const SUNBURST: ModeId = ModeId::new("Sunburst");
+/// The three charts of the sizes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SpaceLayout {
+    /// Rows of bars, one row per level.
+    Icicle,
+    /// Nested rectangles.
+    Treemap,
+    /// Rings, one per level.
+    Sunburst,
+}
+
+impl SpaceLayout {
+    const ICICLE: ModeId = ModeId::new("Icicle");
+    const TREEMAP: ModeId = ModeId::new("Treemap");
+    const SUNBURST: ModeId = ModeId::new("Sunburst");
+
+    /// The view mode the chart is chosen as.
+    const fn mode(self) -> ModeId {
+        match self {
+            SpaceLayout::Icicle => Self::ICICLE,
+            SpaceLayout::Treemap => Self::TREEMAP,
+            SpaceLayout::Sunburst => Self::SUNBURST,
+        }
+    }
+
+    /// The chart of view mode `mode` (`None`: a mode of another view).
+    pub(crate) fn of(mode: ModeId) -> Option<SpaceLayout> {
+        match mode {
+            Self::ICICLE => Some(SpaceLayout::Icicle),
+            Self::TREEMAP => Some(SpaceLayout::Treemap),
+            Self::SUNBURST => Some(SpaceLayout::Sunburst),
+            _ => None,
+        }
+    }
+
+    /// Whether the chart zooms along its rows (the treemap and the sunburst always show the focus whole).
+    pub(crate) fn zooms(self) -> bool {
+        match self {
+            SpaceLayout::Icicle => true,
+            SpaceLayout::Treemap | SpaceLayout::Sunburst => false,
+        }
+    }
+
+    const fn spec(self, label: &'static str) -> ModeSpec {
+        ModeSpec {
+            mode: self.mode(),
+            label,
+            submenu: Some(filemar_view::view_submenu::ViewSubmenu::DataViews),
+            part: filemar_view::view_submenu::SubmenuPart::First,
+        }
+    }
+}
 
 /// The view's registration.
 pub const SPEC: ViewSpec = ViewSpec {
     id: ID,
     modes: &[
-        ModeSpec {
-            mode: ICICLE,
-            label: filemar_i18n::tr_mark!("cmd.icicle"),
-            submenu: Some(filemar_view::view_submenu::ViewSubmenu::DataViews),
-            part: filemar_view::view_submenu::SubmenuPart::First,
-        },
-        ModeSpec {
-            mode: TREEMAP,
-            label: filemar_i18n::tr_mark!("cmd.treemap"),
-            submenu: Some(filemar_view::view_submenu::ViewSubmenu::DataViews),
-            part: filemar_view::view_submenu::SubmenuPart::First,
-        },
-        ModeSpec {
-            mode: SUNBURST,
-            label: filemar_i18n::tr_mark!("cmd.sunburst"),
-            submenu: Some(filemar_view::view_submenu::ViewSubmenu::DataViews),
-            part: filemar_view::view_submenu::SubmenuPart::First,
-        },
+        SpaceLayout::Icicle.spec(filemar_i18n::tr_mark!("cmd.icicle")),
+        SpaceLayout::Treemap.spec(filemar_i18n::tr_mark!("cmd.treemap")),
+        SpaceLayout::Sunburst.spec(filemar_i18n::tr_mark!("cmd.sunburst")),
     ],
     commands: &[],
     make: make_of::<Space>,
@@ -81,23 +112,62 @@ pub const SPEC: ViewSpec = ViewSpec {
     settings: None,
 };
 
-/// A drawn node of the last frame: where it is on screen, the node ([`NONE`]: the tail of `parent`'s smallest
-/// children).
+/// Something the last frame drew: where it is on screen and what it is.
 #[derive(Clone, Copy)]
 struct Hit {
-    /// The node's rectangle, or (sunburst) the bounding box of its arc.
+    /// Its rectangle, or (an arc) the bounding box of the arc.
     rect: Rect,
-    node: UsageId,
-    /// The folder `node` is in ([`NONE`] for the root).
-    parent: UsageId,
-    /// Levels below the focus, and (treemap) whether its children are laid out inside it.
-    level: u16,
-    opened: bool,
-    /// For a tail: where its children start in `parent`'s children (they run to the end); else 0.
-    tail: u32,
-    /// The sunburst's arc of the node around [`Space::center`]: radii from the center and angles (radians clockwise
-    /// from 12 o'clock); the pointer is on the node where it lies inside the arc.
-    arc: Option<sunburst::Sector>,
+    on: HitOn,
+}
+
+/// What a [`Hit`] is, by the chart that drew it.
+#[derive(Clone, Copy)]
+enum HitOn {
+    /// A bar of the icicle.
+    Bar(Piece),
+    /// A rectangle of the treemap.
+    Tile(treemap::Tile),
+    /// An arc of the sunburst around its center; the pointer is on it where it lies inside the arc.
+    Arc { piece: Piece, arc: sunburst::Sector },
+    /// A row of the sunburst's side list.
+    Row(sun_list::SideRow),
+}
+
+impl Hit {
+    /// What it stands for.
+    fn piece(&self) -> Piece {
+        match self.on {
+            HitOn::Bar(piece) | HitOn::Arc { piece, .. } => piece,
+            HitOn::Tile(tile) => Piece::Node(tile.node),
+            HitOn::Row(row) => Piece::Node(row.node),
+        }
+    }
+
+    /// The node it stands for (`None` for a tail).
+    fn node(&self) -> Option<UsageId> {
+        self.piece().node()
+    }
+
+    fn arc(&self) -> Option<sunburst::Sector> {
+        match self.on {
+            HitOn::Arc { arc, .. } => Some(arc),
+            HitOn::Bar(_) | HitOn::Tile(_) | HitOn::Row(_) => None,
+        }
+    }
+
+    /// Whether the screen point `p`, which is `polar` around the sunburst's center, lies on it.
+    fn holds(&self, p: V2, polar: sunburst::Polar) -> bool {
+        self.rect.contains(p) && self.arc().is_none_or(|a| a.contains(polar))
+    }
+}
+
+/// A number of its own for the tooltip of every piece, which the window tells the view's tooltips apart by: even
+/// for a node, odd for a tail (its folder's).
+fn tip_number(piece: Piece) -> u64 {
+    match piece {
+        Piece::Node(node) => u64::from(node.as_u32()) << 1,
+        Piece::Tail(tail) => (u64::from(tail.parent.as_u32()) << 1) | 1,
+    }
 }
 
 #[derive(Default)]
@@ -108,8 +178,8 @@ pub(crate) struct Space {
     nodes: pick::NodeItems,
     colors: colors::NodeColors,
     framing: framing::Framing,
-    /// The hovered node, and its tooltip: its rectangle, the node and (for a tail) the parent and where it starts.
-    hover: Hover<UsageId, (UsageId, UsageId, u32)>,
+    /// The hovered node, and the tooltip: the rectangle of the piece under the pointer and the piece.
+    hover: Hover<UsageId, Piece>,
     /// The keyboard focus, and the list's cursor item it last followed.
     picks: Picks<UsageId>,
     /// The chart's area and what the last frame drew.
@@ -123,27 +193,22 @@ pub(crate) struct Space {
 
 impl Space {
     fn depth(&self, node: UsageId) -> u16 {
-        self.spans.depth.get(node.index()).copied().unwrap_or(0)
+        self.spans.depth(node)
     }
 
-    /// The window and the top row (a depth below the root) in this frame, and whether a glide still runs.
-    fn current(&self, now: f64, duration: f32) -> ((f64, f64), f32, bool) {
+    /// What this frame shows of the rows: the window, the top row and whether a glide still runs.
+    fn current(&self, now: f64, duration: f32) -> framing::Framed {
         self.framing.current(now, duration, f32::from(self.depth(self.framing.focus())))
     }
 
     /// Moves the focus to `node`, gliding from where the chart is now.
     fn set_focus(&mut self, node: UsageId, now: f64, duration: f32) {
         let Some(tree) = self.slot.model().cloned() else { return };
-        let (from, from_top, gliding) = self.current(now, duration);
-        let base = model::common_ancestor(&tree, &self.spans, self.framing.base(gliding), node);
+        let from = self.current(now, duration);
+        let base = model::common_ancestor(&tree, &self.spans, self.framing.base(from.gliding), node);
         self.tiles.begin_zoom(&tree, self.map.hits(), self.framing.focus(), node, now, duration);
-        self.framing.glide_to(node, (from, from_top), now, duration, base, &self.spans);
+        self.framing.glide_to(node, from, now, duration, base, &self.spans);
         self.side.show(node);
-    }
-
-    /// The node the rows are laid out from in this frame.
-    fn base(&self, gliding: bool) -> UsageId {
-        self.framing.base(gliding)
     }
 
     /// Zooms along the rows by `factor` around the screen x `x`.
@@ -155,32 +220,30 @@ impl Space {
 
     /// Pans the zoomed rows by `dx` pixels.
     fn pan(&mut self, dx: f32) {
-        let (a, b) = self.framing.window();
-        let d = (b - a) * f64::from(dx / self.map.area().width().max(1.0));
-        self.framing.clamp_window(&self.spans, a - d, b - d);
+        let window = self.framing.window();
+        let by = window.width() * f64::from(dx / self.map.area().width().max(1.0));
+        self.framing.clamp_window(&self.spans, window.shifted(-by));
     }
 
-    /// The node of the bar, tile, arc or side list row under screen point `p`.
-    fn hit(&self, p: filemar_ui_base::geom::V2) -> Option<Hit> {
-        let polar = sunburst::polar(self.rings.center(), p);
-        let on = |h: &&Hit| h.rect.contains(p) && h.arc.is_none_or(|a| a.contains(polar));
-        self.map.hits().iter().rev().find(on).copied()
+    /// The bar, tile, arc or side list row under screen point `p`.
+    fn hit(&self, p: V2) -> Option<Hit> {
+        let polar = sunburst::Polar::of(self.rings.center(), p);
+        self.map.hits().iter().rev().find(|h| h.holds(p, polar)).copied()
     }
 
     /// The bar of `node` drawn in the last frame (in the sunburst its side list row where it has one, else the
     /// bounding box of its arc).
     fn rect_of(&self, node: UsageId) -> Option<Rect> {
-        let row = self.map.hits().iter().find(|h| h.node == node && h.arc.is_none());
-        row.or_else(|| self.map.hits().iter().find(|h| h.node == node)).map(|h| h.rect)
+        let of_node = || self.map.hits().iter().filter(|h| h.node() == Some(node));
+        of_node().find(|h| h.arc().is_none()).or_else(|| of_node().next()).map(|h| h.rect)
     }
 }
 
 impl Space {
-    /// The tooltip to show: the hovered bar on screen and a key that tells it apart (a tail's from its parent).
-    pub(crate) fn tip_spot(&self, vcx: &ViewRead<'_>) -> Option<(Rect, usize)> {
-        let (rect, (node, parent, _)) =
-            self.hover.tip().filter(|_| matches!(vcx.core.mode(), crate::ICICLE | crate::TREEMAP | crate::SUNBURST))?;
-        Some((rect, if node == NONE { (1 << 32) | parent.index() } else { node.index() }))
+    /// The tooltip to show: the hovered bar on screen and the piece it tells of.
+    pub(crate) fn tip_spot(&self, vcx: &ViewRead<'_>) -> Option<(Rect, Piece)> {
+        SpaceLayout::of(vcx.core.mode())?;
+        self.hover.tip()
     }
 
     /// The watcher changed the shown folder: the space views patch its level once their scan is done.
@@ -191,7 +254,7 @@ impl Space {
     /// One zoom step along the icicle's rows around the middle (Ctrl+Plus, Ctrl+Minus; the other space views do not
     /// zoom).
     pub(crate) fn zoom_step(&mut self, vcx: &mut ViewMut<'_>, step: ZoomStep) {
-        if vcx.core.mode() != crate::ICICLE {
+        if !SpaceLayout::of(vcx.core.mode()).is_some_and(SpaceLayout::zooms) {
             return;
         }
         let factor = match step {
@@ -214,17 +277,15 @@ impl Space {
     /// The path of `node` (in a flat tree its list item's, which may lie in a subfolder of search results).
     fn path(&self, vcx: &ViewRead<'_>, node: UsageId) -> Option<PathBuf> {
         let tree = self.slot.get()?;
-        if node == NONE || tree.get(node).is_none() {
-            return None;
-        }
+        tree.get(node)?;
         if node == UsageId::ROOT || !self.nodes.is_flat() {
             return Some(tree.path(node));
         }
         // Taken from the list's items: an older list's items stand for nothing now.
         let flat = self.nodes.flat(vcx.core.content().index_stamp())?;
-        match flat.get(node.index() - 1) {
-            Some(&item) if vcx.core.listing().contains(item) => vcx.item_location(item).map(|f| f.to_path_buf()),
-            _ => Some(tree.path(node)),
+        match flat.item(node).filter(|&item| vcx.core.listing().contains(item)) {
+            Some(item) => vcx.item_location(item).map(|f| f.to_path_buf()),
+            None => Some(tree.path(node)),
         }
     }
 
@@ -273,9 +334,7 @@ impl Space {
     /// What the status bar says of a space view: the running scan's totals, else the focus's size and files.
     pub(crate) fn status_line(&self, vcx: &ViewRead<'_>) -> Option<String> {
         use filemar_ui_base::format::{size_human, thousands};
-        if !matches!(vcx.core.mode(), crate::ICICLE | crate::TREEMAP | crate::SUNBURST) {
-            return None;
-        }
+        SpaceLayout::of(vcx.core.mode())?;
         let (mut size, mut files) = (String::new(), String::new());
         if let Some(p) = self.slot.job().progress() {
             size_human(p.bytes, &mut size);

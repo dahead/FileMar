@@ -1,4 +1,4 @@
-//! One frame of the sunburst (`SUNBURST`): the focus folder as the center disc with its name and size, each
+//! One frame of the sunburst: the focus folder as the center disc with its name and size, each
 //! level below it a ring further out, every node an arc whose angle is its size, clockwise from 12 o'clock and largest
 //! first (`model::icicle` laid out over a full turn instead of a width, so the icicle's glide also zooms the
 //! sunburst: the arc of a folder browsed into opens to the full circle while the rings slide inward). Arcs under one
@@ -6,7 +6,8 @@
 //! list ([`super::sun_list`]) and the tooltip name the rest.
 
 use super::Space;
-use super::{Hit, NONE};
+use super::{Hit, HitOn};
+use crate::framing::Framed;
 use crate::model::{self, IcicleFrame as Frame};
 use crate::theme::{self as ts, SpaceColors};
 use filemar_ui_base::color::RgbaExt as _;
@@ -27,9 +28,9 @@ pub(super) struct Sector {
 }
 
 impl Sector {
-    /// Whether the point `(radius, angle)` (from [`polar`]) lies in the arc.
-    pub(super) fn contains(&self, (r, a): (f32, f32)) -> bool {
-        r >= self.r0 && r < self.r1 && a >= self.a0 && a < self.a1
+    /// Whether `p` lies in the arc.
+    pub(super) fn contains(&self, p: Polar) -> bool {
+        p.radius >= self.r0 && p.radius < self.r1 && p.angle >= self.a0 && p.angle < self.a1
     }
 
     fn span(&self) -> f32 {
@@ -60,11 +61,21 @@ impl Sector {
     }
 }
 
-/// Screen point `p` around `center`: its distance and its angle clockwise from 12 o'clock (0 to 2π).
-pub(super) fn polar(center: V2, p: V2) -> (f32, f32) {
-    let (dx, dy) = (p.x - center.x, p.y - center.y);
-    let a = dx.atan2(-dy);
-    (dx.hypot(dy), if a < 0.0 { a + TAU } else { a })
+/// A point around the chart's center: its distance from it and its angle in radians clockwise from 12 o'clock (0 to
+/// 2π).
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Polar {
+    radius: f32,
+    angle: f32,
+}
+
+impl Polar {
+    /// Screen point `p` around `center`.
+    pub(super) fn of(center: V2, p: V2) -> Polar {
+        let (dx, dy) = (p.x - center.x, p.y - center.y);
+        let a = dx.atan2(-dy);
+        Polar { radius: dx.hypot(dy), angle: if a < 0.0 { a + TAU } else { a } }
+    }
 }
 
 /// The screen point at distance `r` and angle `a` around `center`.
@@ -106,8 +117,8 @@ impl Space {
         let Some(tree) = self.slot.model().cloned() else { return false };
         // The sunburst does not zoom along its rings: it always shows the focus whole.
         self.framing.fit_window(&self.spans);
-        let (window, top, gliding) = self.current(now, duration);
-        let base = self.base(gliding);
+        let Framed { window, top, gliding } = self.current(now, duration);
+        let base = self.framing.base(gliding);
         let base_depth = f32::from(self.depth(base));
         let r_max = chart.width().min(chart.height()) / 2.0;
         let ring = r_max / f32::from(ts::RINGS + 1);
@@ -125,15 +136,7 @@ impl Space {
             }
             let arc = Sector { r0, r1, a0, a1 };
             let rect = arc.bounds(self.rings.center);
-            self.map.push(Hit {
-                rect,
-                node: b.node,
-                parent: b.parent,
-                level: b.level,
-                opened: false,
-                tail: b.tail,
-                arc: Some(arc),
-            });
+            self.map.push(Hit { rect, on: HitOn::Arc { piece: b.piece, arc } });
         }
         self.sun_list_layout();
         gliding
@@ -146,8 +149,8 @@ impl Space {
         let (center, hovered) = (self.rings.center, self.hover.hovered());
         let mut size = String::new();
         for h in &hits {
-            let Some(arc) = h.arc else { continue };
-            let (fill, selected) = self.fill(&vcx.read(), &tree, h.node, h.parent, colors);
+            let HitOn::Arc { piece, arc } = h.on else { continue };
+            let (fill, selected) = self.fill(&vcx.read(), &tree, piece, colors);
             // A gap between neighbors: off the outer edge, and at the end of an arc that is not a whole ring.
             let mut shape = Sector { r1: (arc.r1 - ts::GAP).max(arc.r0), ..arc };
             if !arc.whole() {
@@ -155,25 +158,22 @@ impl Space {
             }
             outline(center, shape, &mut ring);
             pt.polygon(&ring, fill);
-            let lit = hovered.is_some_and(|n| h.node != NONE && crate::model::is_below(&tree, n, h.node));
-            if lit {
+            let Some(node) = piece.node() else { continue };
+            if hovered.is_some_and(|o| crate::model::is_below(&tree, o, node)) {
                 pt.polygon(&ring, colors.hover);
             }
             let first = ring[0];
             ring.push(first);
-            if selected || (h.node != NONE && self.drops.is_drop(h.node)) {
+            if selected || self.drops.is_drop(node) {
                 pt.polyline(&ring, ts::OUTLINE, colors.selected);
-            } else if vcx.core.viewport().keyboard_focus() && self.picks.is_cursor(h.node) {
+            } else if vcx.core.viewport().keyboard_focus() && self.picks.is_cursor(node) {
                 pt.polyline(&ring, 1.0, colors.focus_ring);
             }
-            if h.node == NONE {
-                continue;
-            }
             let ink = fill.text_on();
-            let name = super::pick::node_name(&tree, h.node);
+            let name = super::pick::node_name(&tree, node);
             if arc.r0 <= 0.0 && arc.whole() {
                 size.clear();
-                size_human(tree[h.node].size, &mut size);
+                size_human(tree[node].size, &mut size);
                 center_label(pt, center, arc.r1, &name, &size, ink);
             } else {
                 arc_label(pt, center, shape, &name, ink);
