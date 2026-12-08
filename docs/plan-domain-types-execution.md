@@ -205,7 +205,7 @@ Review item 6 is closed after D9e.
 | D26d **done** | typed list events, requests and results | L18 |
 | D26e **done** | `ClipRead`, `Prepared`, `DragId` | A35, A36 |
 | D26f **done** | `BorderState`, `WinLayout`, `ShellIx`, `ShellMenuOp` | A46, A64 |
-| D26g | the trash's deletion date apart from the listing's modified date (open: how the trash sorts, groups and filters by date) | L12 |
+| D26g | the trash's deletion date as a column of its own (`Column::Deleted`, not sortable) beside the item's real modified date, which sorting, grouping and filtering use as everywhere (decided 2026-12-08) | L12 |
 | D27a | window parts and menus | A25, A30, A32, A38, A52, A60, A66, TL3, NV5 |
 | D27b | dialogs and drag source | A57, DL6 (dialog part), DL7, DL8, DR1, DR2, PV3 |
 | D28 | icons, runner, widgets, stored files and trace; K5 (watchdog exit code 3) | IC4, WG3, WG4, WG6 (roles), WG8, WG9, A1, A3, SV5, SV10, U6 |
