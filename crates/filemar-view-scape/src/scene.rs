@@ -1,8 +1,7 @@
 //! Bringing the 3D view's scene up to date before a frame: rebuilt when the shown items or the scan changed, its
 //! blocks indexed by item and by scan node ([`Stage`]), the camera placed for a new folder and sent to the cursor item.
 
-use super::camera::overview_pose;
-use super::{FSN, NO_BLOCK, Placed, Scape, SceneKey, Sight, Stage, picked::Picked};
+use super::{NO_BLOCK, Placed, PlacedFor, Scape, ScapeMode, SceneKey, Sight, Stage, picked::Picked};
 use crate::model;
 use crate::model::Projector;
 use crate::model::Vec3;
@@ -152,6 +151,11 @@ impl Stage {
 }
 
 impl Placed {
+    /// Whether the camera was placed for `folder` shown in `mode`.
+    pub(super) fn is_for(&self, folder: &std::path::Path, mode: ScapeMode) -> bool {
+        self.place.as_ref().is_some_and(|p| p.folder == folder && p.mode == mode)
+    }
+
     /// The camera counts the cursor item as followed (it flies there, or the user put it there).
     pub(super) fn follows_cursor(&mut self, core: &ListCore) {
         self.followed = core.sel().cursor().map(|c| core.content().named_ref(c));
@@ -179,11 +183,10 @@ impl Scape {
     /// Brings the scene and the camera up to date before a frame: rebuilds the scene when the shown items or the
     /// scan changed, places the camera for a new folder, and flies to the cursor item when it moved out of sight.
     pub(super) fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
-        let fsn = vcx.core.mode() == FSN;
-        let new_folder = self.placed.folder != vcx.core.folder() || self.placed.fsn != fsn;
+        let mode = ScapeMode::ruling(vcx.core.mode());
+        let new_folder = !self.placed.is_for(vcx.core.folder(), mode);
         if new_folder {
-            self.placed.folder = vcx.core.folder().to_path_buf();
-            self.placed.fsn = fsn;
+            self.placed.place = Some(PlacedFor { folder: vcx.core.folder().to_path_buf(), mode });
             self.fx.roads = Default::default();
             self.survey.forget_scan();
             self.picked.clear();
@@ -197,20 +200,18 @@ impl Scape {
         let rebuilt = !self.stage.is_current(key);
         if rebuilt {
             // Only a prune changed: the tree glides into its new layout.
-            let pruning = self
-                .stage
-                .built
-                .is_some_and(|k| k.5 != key.5 && (k.0, k.1, k.2, k.3, k.4) == (key.0, key.1, key.2, key.3, key.4));
+            let pruning = self.stage.built.is_some_and(|k| k.differs_only_in_prune(&key));
             self.rig.glide = None;
             let now = Timestamp::now();
-            let scene = if fsn {
-                self.fsn.build(&vcx.read(), self.survey.tree.as_deref(), now)
-            } else {
-                let mut scene = crate::model::build(&Shown { list: &vcx.read() }, self.survey.tree.as_deref(), now);
-                if let Some(h) = self.survey.behind.as_deref() {
-                    h.place(&mut scene, now);
+            let scene = match mode {
+                ScapeMode::Fsn => self.fsn.build(&vcx.read(), self.survey.tree.as_deref(), now),
+                ScapeMode::Landscape => {
+                    let mut scene = crate::model::build(&Shown { list: &vcx.read() }, self.survey.tree.as_deref(), now);
+                    if let Some(h) = self.survey.behind.as_deref() {
+                        h.place(&mut scene, now);
+                    }
+                    scene
                 }
-                scene
             };
             let old = self.stage.replace(key, scene, vcx.core.shown().view());
             if pruning {
@@ -223,17 +224,17 @@ impl Scape {
             self.fx.trail.rebuilt(&vcx.read(), Sight { stage: &self.stage, survey: &self.survey });
             self.fx.live.rebuilt(&vcx.read(), &self.stage, key, tree_version);
             // Unmoved, the camera keeps to the overview while items stream in (a flight heads for it).
-            self.rig.follow_overview(overview_pose(&self.stage.scene, self.paint.area, fsn));
+            self.rig.follow_overview(mode.overview(&self.stage.scene, self.paint.area));
         }
         if new_folder {
-            self.rig.place(overview_pose(&self.stage.scene, self.paint.area, fsn));
+            self.rig.place(mode.overview(&self.stage.scene, self.paint.area));
             self.placed.follows_cursor(vcx.core);
         }
         if rebuilt || new_folder {
             self.arrive(vcx, cx);
         }
         self.fx.beams.update(vcx, Sight { stage: &self.stage, survey: &self.survey }, key);
-        if fsn {
+        if mode.shows_states() {
             let (tree, version) = (self.survey.tree.as_deref(), self.survey.tree_version);
             self.fsn.states.sync(vcx, tree, version, cx);
         }
@@ -242,11 +243,7 @@ impl Scape {
             if let Some(b) = vcx.core.sel().cursor().and_then(|item| self.stage.block_of_item(key, item))
                 && !self.stage.shows(b, &pr, self.rig.camera.pos, self.paint.area)
             {
-                let to = if fsn {
-                    model::fsn_focus(&self.stage.scene, b, &self.rig.camera)
-                } else {
-                    model::focus_view(&self.stage.scene, b)
-                };
+                let to = mode.focus(&self.stage.scene, b, &self.rig.camera);
                 self.rig.fly(to, vcx.host().settings(cx));
             }
         }

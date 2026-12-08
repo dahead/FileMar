@@ -30,6 +30,7 @@ mod list_view;
 mod live;
 mod looks;
 mod map;
+mod mode;
 mod model;
 mod paint;
 mod picked;
@@ -45,6 +46,7 @@ mod trail;
 use filemar_core::settings::ViewId;
 pub(crate) use filemar_view::node_tags::NodeTags;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
+pub(crate) use mode::ScapeMode;
 use scene::Shown;
 use sight::Sight;
 
@@ -146,12 +148,18 @@ struct Rig {
     keys: input::KeysHeld,
 }
 
-/// The folder the camera was placed for and whether that was in the FSN view, and the cursor item it last followed.
+/// The folder and the view the camera was placed for (`None`: not placed yet), and the cursor item it last followed.
 #[derive(Default)]
 struct Placed {
-    folder: PathBuf,
-    fsn: bool,
+    place: Option<PlacedFor>,
     followed: Option<NamedRef>,
+}
+
+/// What the camera was placed for.
+#[derive(Clone, PartialEq, Eq)]
+struct PlacedFor {
+    folder: PathBuf,
+    mode: ScapeMode,
 }
 
 /// The subfolder scan of the shown folder, a counter of its changes (and of the hinterland's), the running scan,
@@ -173,8 +181,14 @@ struct ScapeCanvas {
     visible: Vec<(u32, f32)>,
     labels: Vec<(u32, f32)>,
     cones: Vec<(u32, f32)>,
-    /// The light of the hour and the minute since the epoch it was worked out for.
-    daylight: Option<(i64, crate::model::Daylight)>,
+    daylight: Option<Lit>,
+}
+
+/// The light of the hour, worked out for one minute (counted since the Unix epoch).
+#[derive(Clone, Copy)]
+struct Lit {
+    minute: i64,
+    day: crate::model::Daylight,
 }
 
 /// What lies on the scene: the chosen road and the one under the pointer, the search beams, the roads flown along,
@@ -218,25 +232,44 @@ pub(crate) struct Scape {
 /// No block (in [`Stage`]'s node index).
 const NO_BLOCK: u32 = u32::MAX;
 
-/// What a scene is built from: view version, what an item index means, scan version, calculated folder sizes, FSN
-/// view, prune version.
-type SceneKey = (u64, IndexStamp, u64, usize, bool, u64);
+/// What a scene is built from.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct SceneKey {
+    /// The version of the shown items.
+    view: u64,
+    /// What an item index means.
+    index: IndexStamp,
+    /// The version of the scan and the hinterland.
+    tree: u64,
+    /// How many folder sizes are calculated.
+    sized: usize,
+    mode: ScapeMode,
+    /// The version of the pruned folders.
+    prune: u64,
+}
+
+impl SceneKey {
+    /// Whether only the pruned folders changed from `self` to `new`.
+    fn differs_only_in_prune(&self, new: &SceneKey) -> bool {
+        self.prune != new.prune && SceneKey { prune: new.prune, ..*self } == *new
+    }
+}
 
 /// What the scene of the list as it is now is built from.
 fn key_of(vcx: &ViewRead<'_>, survey: &Survey, fsn: &FsnState) -> SceneKey {
-    (
-        vcx.core.shown().version(),
-        vcx.core.content().index_stamp(),
-        survey.tree_version,
-        vcx.sized_count(),
-        vcx.core.mode() == FSN,
-        fsn.prune_version,
-    )
+    SceneKey {
+        view: vcx.core.shown().version(),
+        index: vcx.core.content().index_stamp(),
+        tree: survey.tree_version,
+        sized: vcx.sized_count(),
+        mode: ScapeMode::ruling(vcx.core.mode()),
+        prune: fsn.prune_version,
+    }
 }
 
 /// Whether a 3D view shows the list: the landscape or the FSN view, which share this machinery.
 fn is_landscape(vcx: &ViewRead<'_>) -> bool {
-    matches!(vcx.core.mode(), LANDSCAPE | FSN)
+    ScapeMode::of(vcx.core.mode()).is_some()
 }
 
 impl ScapeCanvas {
@@ -251,10 +284,10 @@ impl ScapeCanvas {
         let now = Timestamp::now();
         let minute = now.unix() / 60;
         match self.daylight {
-            Some((at, day)) if at == minute => day,
-            _ => {
+            Some(lit) if lit.minute == minute => lit.day,
+            Some(_) | None => {
                 let day = model::daylight(model::local_hour(now));
-                self.daylight = Some((minute, day));
+                self.daylight = Some(Lit { minute, day });
                 day
             }
         }

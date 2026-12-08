@@ -1,10 +1,9 @@
 //! The landscape and FSN view behind [`ListView`]; when it is left, its scan keeps running and its scene stays, so
 //! switching back shows it at once. Each role forwards to the part that does the work.
 
-use super::camera::overview_pose;
 use super::fsn::can_prune;
 use super::picked::drop_target;
-use super::{FSN, Scape, Sight, is_landscape};
+use super::{Scape, ScapeMode, Sight, is_landscape};
 use filemar_core::keys::{Key, KeyboardShortcut as Ks, Modifiers};
 use filemar_core::step::Step;
 use filemar_core::zoom::ZoomStep;
@@ -95,14 +94,14 @@ impl ViewCommands for Scape {
             ViewCmd::Shared(SharedCmd::Prune) => self.fsn.prune(vcx, sight, &self.picked),
             ViewCmd::Shared(SharedCmd::Unprune) => self.fsn.unprune(vcx, sight, &self.picked),
             ViewCmd::Shared(SharedCmd::Match(step)) => {
-                let fsn = vcx.core.mode() == FSN;
-                self.jump(vcx, cx, |_, beams, current| fsn.then(|| beams.next_match(current, step)).flatten());
+                let steps = ScapeMode::ruling(vcx.core.mode()).navigates_tree();
+                self.jump(vcx, cx, |_, beams, current| steps.then(|| beams.next_match(current, step)).flatten());
             }
             ViewCmd::Own(_) => match ScapeCmd::of(cmd) {
                 // Flies to the bird's-eye view, or back to the overview when the camera is already there.
                 Some(ScapeCmd::BirdsEye) => {
-                    if is_landscape(&vcx.read()) {
-                        let overview = overview_pose(&self.stage.scene, self.paint.area, vcx.core.mode() == FSN);
+                    if let Some(mode) = ScapeMode::of(vcx.core.mode()) {
+                        let overview = mode.overview(&self.stage.scene, self.paint.area);
                         self.rig.toggle_birds_eye(&self.stage.scene, overview, vcx.host().settings(cx));
                         vcx.notify();
                     }
@@ -121,7 +120,7 @@ impl ViewCommands for Scape {
             ViewCmd::Shared(SharedCmd::Match(_)) => self.fx.beams.has_matches(vcx),
             ViewCmd::Own(_) => match ScapeCmd::of(cmd)? {
                 ScapeCmd::BirdsEye => true,
-                ScapeCmd::Map => vcx.core.mode() == FSN,
+                ScapeCmd::Map => ScapeMode::of(vcx.core.mode()) == Some(ScapeMode::Fsn),
             },
         })
     }

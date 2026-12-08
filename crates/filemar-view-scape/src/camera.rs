@@ -7,17 +7,6 @@ use crate::model;
 use crate::model::{Camera, Flight, Glide, Scene, Travel};
 use crate::theme as sm;
 use filemar_core::settings::Settings;
-use filemar_ui_base::geom::Rect;
-
-/// The overview of the shown folder's scene: the landscape's, or the FSN view's (`fsn`) fitted to the width of the
-/// view's `area`.
-pub(super) fn overview_pose(scene: &Scene, area: Rect, fsn: bool) -> Camera {
-    if !fsn {
-        return model::overview(scene);
-    }
-    let aspect = if area.height() > 0.0 { area.width() / area.height() } else { 1.6 };
-    model::fsn_overview(scene, aspect)
-}
 
 impl Rig {
     /// Starts a flight of the camera to `to`.

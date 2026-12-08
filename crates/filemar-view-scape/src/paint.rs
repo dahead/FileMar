@@ -16,7 +16,7 @@ use super::ground::{self, line_quad};
 use super::input::hover_lines;
 use super::live::LIVE_BASE;
 use super::looks::{self, Body, State};
-use super::{FSN, PREFS, Scape};
+use super::{PREFS, Scape, ScapeMode};
 use crate::model;
 use crate::model::Owner;
 use crate::model::vec3;
@@ -50,8 +50,8 @@ impl Scape {
         let now = filemar_ui_base::anim::now();
         self.fx.live.on = !filemar_ui_base::anim::transitions_off(vcx.host().settings(cx));
         let changing = self.fx.live.moving(now);
-        let fsn = vcx.core.mode() == FSN;
-        let map_on = fsn && PREFS.get(&vcx.host().settings(cx).views).map;
+        let mode = ScapeMode::ruling(vcx.core.mode());
+        let map_on = mode == ScapeMode::Fsn && PREFS.get(&vcx.host().settings(cx).views).map;
         self.fsn.map.layout(map_on, &self.stage.scene, area);
         let pointer = vcx.core.pointer().pos;
         let over = hitbox.is_hovered(window) && !self.fsn.map.contains(pointer);
@@ -63,7 +63,7 @@ impl Scape {
             self.hover.set_hovered(self.pick(pointer));
             let pr = self.paint.projector(&self.rig.camera);
             let free = self.hover.hovered().is_none();
-            (self.fx.roads.hovered, self.fx.roads.way) = hover_lines(&self.stage.scene, &pr, fsn, pointer, free);
+            (self.fx.roads.hovered, self.fx.roads.way) = hover_lines(&self.stage.scene, &pr, mode, pointer, free);
         }
         let colors = ScapeColors::new(vcx.core.palette(), self.paint.daylight());
         let pr = self.paint.projector(&self.rig.camera);
@@ -86,6 +86,7 @@ impl Scape {
             drops: &self.drops,
             picked: &self.picked,
             key,
+            mode,
         };
         let read = vcx.read();
         let mut painter = Painter::new(window, cx);
@@ -138,10 +139,10 @@ impl Frame<'_> {
         let mut poly = Poly::default();
         let focus = if vcx.core.viewport().keyboard_focus() { vcx.core.sel().cursor() } else { None };
         let now = filemar_ui_base::anim::now();
-        let fsn = vcx.core.mode() == crate::FSN;
+        let fsn = self.mode.shows_states();
         for &(b, dist) in visible {
             if b >= LIVE_BASE {
-                self.paint_live_block(vcx, window, pr, b - LIVE_BASE, dist, c, now, &mut poly);
+                self.paint_live_block(window, pr, b - LIVE_BASE, dist, c, now, &mut poly);
                 continue;
             }
             let block = &self.stage.scene.blocks()[b as usize];
@@ -155,7 +156,7 @@ impl Frame<'_> {
                 Owner::Node(n) => (self.picked.contains(&n), false, false),
                 Owner::Root | Owner::Behind(_) => (false, false, false),
             };
-            let mut base = state.material.unwrap_or_else(|| self.color(vcx, block.look, block.patina, c));
+            let mut base = state.material.unwrap_or_else(|| self.color(block.look, block.patina, c));
             let mut sides = state.sides;
             // Every change of the color below applies to a pedestal's colored sides alike.
             let mut tint = |to: Rgba, amount: f32, base: &mut Rgba| {
@@ -256,7 +257,6 @@ impl Frame<'_> {
     )]
     fn paint_live_block(
         &self,
-        vcx: &ViewRead<'_>,
         window: &mut Window,
         pr: &Projector,
         k: u32,
@@ -266,7 +266,7 @@ impl Frame<'_> {
         poly: &mut Poly,
     ) {
         let Some((aabb, look, patina, fade)) = self.fx.live.block(k, now) else { return };
-        let base = mix(self.color(vcx, look, patina, c), c.horizon, fade * 0.8);
+        let base = mix(self.color(look, patina, c), c.horizon, fade * 0.8);
         faces(&aabb, pr.eye(), |quad, side| {
             if pr.polygon(&quad, poly) {
                 fill(window, poly.points(), sm::fog(sm::shade(base, sm::side_light(side)), c.horizon, dist));

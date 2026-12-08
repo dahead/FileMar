@@ -72,9 +72,9 @@ impl Frame<'_> {
     /// The panel about the hovered item (else the focused one) at the bottom left, and the controls at the bottom
     /// right. The FSN view shows everything about its items by their shapes and colors and has no panel.
     pub(super) fn paint_info(&self, vcx: &ViewRead<'_>, pt: &mut Painter, area: Rect, c: &ScapeColors) {
-        let panel = if vcx.core.mode() == crate::FSN { None } else { self.paint_item_panel(vcx, pt, area, c) };
+        let panel = if self.mode.has_info_panel() { self.paint_item_panel(vcx, pt, area, c) } else { None };
         let panel_right = panel.unwrap_or(area.left() + 300.0);
-        let hint = if vcx.core.mode() == crate::FSN { t("scape.fsn_hint") } else { t("scape.hint") };
+        let hint = t(self.mode.hint());
         let line = pt.shape(hint, Size::Small, c.label_text);
         let (w, h) = (f32::from(line.width()), pt.line_height(Size::Small));
         let r = Rect::from_min_size(

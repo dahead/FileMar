@@ -7,7 +7,7 @@ use crate::looks::{Body, State};
 use crate::model::{Block, Look, Owner};
 use crate::picked::Picked;
 use crate::theme::{self as sm, ScapeColors};
-use crate::{Effects, FsnState, Rig, ScapeCanvas, SceneKey, Stage, Survey};
+use crate::{Effects, FsnState, Rig, ScapeCanvas, ScapeMode, SceneKey, Stage, Survey};
 use filemar_fs::tree::NodeFlag;
 use filemar_ui_base::color::RgbExt;
 use filemar_view::view_cx::ViewRead;
@@ -27,6 +27,8 @@ pub(crate) struct Frame<'a> {
     pub(crate) picked: &'a Picked,
     /// What the scene of the list as it is now is built from.
     pub(crate) key: SceneKey,
+    /// The view the frame is painted for.
+    pub(crate) mode: ScapeMode,
 }
 
 impl Frame<'_> {
@@ -88,9 +90,9 @@ impl Frame<'_> {
 
     /// The color of a block of `look` aged `patina`: in the FSN view a file's color is its age, as in the original;
     /// everything else takes on its patina.
-    pub(crate) fn color(&self, vcx: &ViewRead<'_>, look: Look, patina: f32, c: &ScapeColors) -> Rgba {
+    pub(crate) fn color(&self, look: Look, patina: f32, c: &ScapeColors) -> Rgba {
         let base = match look {
-            Look::File(_) if vcx.core.mode() == crate::FSN => return c.age(patina),
+            Look::File(_) if self.mode.colors_by_age() => return c.age(patina),
             Look::Platform { read: true } => c.platform,
             Look::Platform { read: false } => c.platform_unread,
             Look::File(class) => c.file(class),

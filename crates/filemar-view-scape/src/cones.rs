@@ -26,7 +26,7 @@ impl Frame<'_> {
         cones: &mut Vec<(u32, f32)>,
         c: &ScapeColors,
     ) {
-        if vcx.core.mode() != crate::FSN || (!vcx.core.has_selection() && self.picked.is_empty()) {
+        if !self.mode.shows_states() || (!vcx.core.has_selection() && self.picked.is_empty()) {
             return;
         }
         let current = self.current(vcx);

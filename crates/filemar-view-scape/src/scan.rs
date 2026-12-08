@@ -6,9 +6,9 @@
 //! archives and virtual folders are not scanned. The scan is the [`Survey`]'s.
 
 use super::beams::TreeKeep;
-use super::{LANDSCAPE, Scape, Sight, Survey};
+use super::{LANDSCAPE, Scape, ScapeMode, Sight, Survey};
 use crate::model::{self, Hinterland, MAX_ROOT_DIRS};
-use filemar_fs::tree::{Limits, Tree, scan};
+use filemar_fs::tree::{Tree, scan};
 use filemar_view::node_tags::{NodeTags, node_tags};
 use filemar_view::scan_job::{Feed, ScanJob};
 use filemar_view::view_cx::{KeptFolders, ListRequest, ViewMut};
@@ -29,11 +29,11 @@ pub(super) enum ScapeMsg {
     Behind(Arc<Hinterland>),
 }
 
-/// What a scan is for: a load generation, for the FSN view or the landscape.
+/// What a scan is for: a load generation and the view.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct ScanFor {
     load: u64,
-    fsn: bool,
+    mode: ScapeMode,
 }
 
 /// A running or finished scan.
@@ -47,17 +47,17 @@ pub(crate) struct ScanState {
 impl Survey {
     /// Starts the scan of the shown folder's subfolders when it is due.
     pub(super) fn scan(&mut self, vcx: &mut ViewMut<'_>) {
-        let (generation, fsn) = (vcx.core.content().load_generation(), vcx.core.mode() == crate::FSN);
-        if vcx.is_loading() || self.scan.job.fits(ScanFor { load: generation, fsn }) {
+        let (generation, mode) = (vcx.core.content().load_generation(), ScapeMode::ruling(vcx.core.mode()));
+        if vcx.is_loading() || self.scan.job.fits(ScanFor { load: generation, mode }) {
             return;
         }
         self.scan.job.restart();
-        self.scan.job.set_source(Some(ScanFor { load: generation, fsn }));
+        self.scan.job.set_source(Some(ScanFor { load: generation, mode }));
         if vcx.feed() == Feed::List {
             return;
         }
         // The FSN view enters no links (their pedestals stay empty).
-        let entered = |it: &filemar_fs::listing::FileItem| it.is_dir() && !(fsn && it.is_link());
+        let entered = |it: &filemar_fs::listing::FileItem| it.is_dir() && (mode.enters_links() || !it.is_link());
         let tops: Vec<std::ffi::OsString> = vcx
             .core
             .shown()
@@ -68,18 +68,16 @@ impl Survey {
             .map(|&i| vcx.core.listing().os_name(i).to_owned())
             .collect();
         // A rescan after an operation keeps the hinterland.
-        let parent = !std::mem::take(&mut self.scan.keep_behind) && vcx.core.folder().parent().is_some() && !fsn;
+        let parent = !std::mem::take(&mut self.scan.keep_behind)
+            && vcx.core.folder().parent().is_some()
+            && mode.has_hinterland();
         if tops.is_empty() && !parent {
             return;
         }
         let Some(root) = vcx.core.local_folder().cloned() else { return };
         let (_, control) = self.scan.job.start();
-        let limits = Limits {
-            show_hidden: vcx.core.shown().show_hidden(),
-            ..if fsn { model::LIMITS } else { Limits::default() }
-        };
-        let (send, reader, host) =
-            (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader(), vcx.host());
+        let limits = mode.limits(vcx.core.shown().show_hidden());
+        let (send, reader, host) = (vcx.core.view_sender(super::ID), vcx.host().dir_reader(), vcx.host());
         let started = filemar_ui_base::worker::spawn("scape-scan", move || {
             if parent && let Ok(Some(h)) = model::read_hinterland(&root, reader.as_ref(), limits.show_hidden, &control)
             {
@@ -88,7 +86,7 @@ impl Survey {
             if !tops.is_empty()
                 && let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control)
             {
-                let tags = if fsn { node_tags(host, &tree, &root) } else { Vec::new() };
+                let tags = if mode.shows_states() { node_tags(host, &tree, &root) } else { Vec::new() };
                 send.send(Scanned { load: generation, msg: ScapeMsg::Tree(Arc::new(tree), tags) });
             }
         });

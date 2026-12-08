@@ -7,11 +7,10 @@
 //! click on a wire rides along it and the arrow keys step through the tree (`super::fsn`); its overview map takes
 //! the presses on it (`super::map`). Other keys are the list's.
 
-use super::camera::overview_pose;
 use super::fsn::step_of;
 use super::map::MapUp;
 use super::road::{pick_road, pick_way};
-use super::{FSN, Scape};
+use super::{Scape, ScapeMode};
 use crate::model;
 use crate::model::{Camera, Owner, Projector, Scene};
 use crate::model::{Vec3, vec3};
@@ -88,19 +87,19 @@ pub(super) struct Press {
     scene: super::SceneKey,
 }
 
-/// The road (landscape) or the wire (FSN view, `fsn`) of `scene` under the window point `p` when `free` (a line lies
-/// on the ground: any block under the pointer stands in front of it).
+/// The road (landscape) or the wire (FSN view) of `scene` under the window point `p` when `free` (a line lies on
+/// the ground: any block under the pointer stands in front of it).
 pub(super) fn hover_lines(
     scene: &Scene,
     pr: &Projector,
-    fsn: bool,
+    mode: ScapeMode,
     p: V2,
     free: bool,
 ) -> (Option<u32>, Option<(u32, usize)>) {
-    match free {
-        false => (None, None),
-        true if fsn => (None, pick_way(scene, pr, p)),
-        true => (pick_road(scene, pr, p), None),
+    match (free, mode) {
+        (false, _) => (None, None),
+        (true, ScapeMode::Fsn) => (None, pick_way(scene, pr, p)),
+        (true, ScapeMode::Landscape) => (pick_road(scene, pr, p), None),
     }
 }
 
@@ -110,14 +109,14 @@ impl Scape {
     pub(crate) fn key_pressed(&mut self, vcx: &mut ViewMut<'_>, ks: &Keystroke, cx: &mut App) -> bool {
         let m = ks.modifiers;
         let plain = !(m.control || m.platform || m.alt || m.shift);
-        let fsn = vcx.core.mode() == FSN;
+        let mode = ScapeMode::ruling(vcx.core.mode());
         if Key::of(ks) == Some(Key::Home) && plain {
             // Flies back to the overview of the shown folder.
-            self.rig.fly(overview_pose(&self.stage.scene, self.paint.area, fsn), vcx.host().settings(cx));
+            self.rig.fly(mode.overview(&self.stage.scene, self.paint.area), vcx.host().settings(cx));
             vcx.notify();
             return true;
         }
-        if fsn
+        if mode.navigates_tree()
             && plain
             && let Some(step) = step_of(Key::of(ks))
         {
@@ -269,8 +268,8 @@ impl ViewMouse for Scape {
         }
         let hovered = if over { self.pick(p) } else { None };
         let pr = self.paint.projector(&self.rig.camera);
-        let fsn = vcx.core.mode() == FSN;
-        let (road, way) = hover_lines(&self.stage.scene, &pr, fsn, p, over && hovered.is_none());
+        let mode = ScapeMode::ruling(vcx.core.mode());
+        let (road, way) = hover_lines(&self.stage.scene, &pr, mode, p, over && hovered.is_none());
         let roads = &self.fx.roads;
         if (hovered, road, way) != (self.hover.hovered(), roads.hovered, roads.way) {
             self.hover.set_hovered(hovered);
@@ -310,9 +309,11 @@ impl ViewMouse for Scape {
         }
         let click = press.moved < sm::DRAG_THRESHOLD;
         let plain = !(press.command || press.shift);
-        let fsn = vcx.core.mode() == FSN;
+        let mode = ScapeMode::ruling(vcx.core.mode());
         match button {
-            MouseButton::Left if click && plain && fsn => self.click(vcx, press.owner, press.pending_single, p, cx),
+            MouseButton::Left if click && plain && mode.navigates_tree() => {
+                self.click(vcx, press.owner, press.pending_single, p, cx)
+            }
             MouseButton::Left if click => match press.owner {
                 Some(Owner::Row(_)) => {
                     if let Some(item) = press.pending_single.and_then(|r| vcx.core.content().resolve(r)) {
@@ -321,7 +322,10 @@ impl ViewMouse for Scape {
                 }
                 None if !press.command => {
                     let pr = self.paint.projector(&self.rig.camera);
-                    let road = if fsn { None } else { pick_road(&self.stage.scene, &pr, p) };
+                    let road = match mode {
+                        ScapeMode::Fsn => None,
+                        ScapeMode::Landscape => pick_road(&self.stage.scene, &pr, p),
+                    };
                     if road.is_none() {
                         vcx.core.sel_mut().clear();
                         self.picked.clear();

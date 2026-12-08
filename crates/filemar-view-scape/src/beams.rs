@@ -8,7 +8,7 @@
 
 use super::ground::{self, line_quad};
 use super::paint::Frame;
-use super::{SceneKey, Sight};
+use super::{ScapeMode, SceneKey, Sight};
 use crate::model::Found;
 use crate::model::Owner;
 use crate::model::Projector;
@@ -59,7 +59,7 @@ impl Beams {
             if let Some(query) = query {
                 self.scene = key;
                 self.find_beams(&vcx.read(), sight, query);
-                if vcx.core.mode() == crate::FSN {
+                if key.is_some_and(|k| k.mode.navigates_tree()) {
                     self.find_ways(&sight.stage.scene);
                 }
             }
@@ -75,7 +75,7 @@ impl Beams {
             Some(FindQuery::Filter(_)) => true,
             Some(FindQuery::TypeAhead(_)) | None => false,
         };
-        (vcx.core.mode() == crate::FSN && filtering).then_some(self.blocks.len())
+        (ScapeMode::ruling(vcx.core.mode()).navigates_tree() && filtering).then_some(self.blocks.len())
     }
 
     fn find_beams(&mut self, vcx: &ViewRead<'_>, sight: Sight<'_>, query: FindQuery<&str>) {
@@ -117,7 +117,7 @@ impl Beams {
 
     /// Whether the FSN view's search has a match to go to.
     pub(crate) fn has_matches(&self, vcx: &ViewRead<'_>) -> bool {
-        vcx.core.mode() == crate::FSN && !self.blocks.is_empty()
+        ScapeMode::ruling(vcx.core.mode()).navigates_tree() && !self.blocks.is_empty()
     }
 
     /// The match one `step` from block `current` in the scene's order (the tree, depth first), wrapping around.

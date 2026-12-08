@@ -5,9 +5,8 @@
 //! hinterland flies into its platform like into a subfolder's. Other moves place the camera at the overview at
 //! once, and with reduced motion every flight arrives at once. Every such move joins the lit trail.
 
-use super::camera::overview_pose;
 use super::sight::names;
-use super::{FSN, Scape, Sight, is_landscape};
+use super::{Scape, ScapeMode, Sight, is_landscape};
 use crate::model::Camera;
 use crate::model::Owner;
 use crate::model::Vec3;
@@ -41,7 +40,7 @@ impl Scape {
     pub(super) fn leaving(&mut self, vcx: &mut ViewMut<'_>, to: &Path) {
         self.rig.arrival = None;
         let key = self.key(&vcx.read());
-        let current = self.stage.is_current(key) && self.placed.folder == vcx.core.folder();
+        let current = self.stage.is_current(key) && self.placed.is_for(vcx.core.folder(), key.mode);
         // Search results come from many folders: their platforms are no subfolders of the shown one.
         if !is_landscape(&vcx.read()) || !current || vcx.in_search() || vcx.core.folder().as_os_str().is_empty() {
             return;
@@ -91,7 +90,7 @@ impl Scape {
                 }
             },
         };
-        let to = overview_pose(scene, self.paint.area, vcx.core.mode() == FSN);
+        let to = ScapeMode::ruling(vcx.core.mode()).overview(scene, self.paint.area);
         let duration = filemar_ui_base::anim::duration(sm::ARRIVAL, vcx.host().settings(cx));
         self.rig.arrive(start, to, duration);
     }

@@ -10,8 +10,7 @@ use super::live::find_node;
 use super::picked::Picked;
 use super::road::pick_way;
 use super::sight::names;
-use super::{FsnState, Scape, Sight, Stage, is_landscape};
-use crate::model;
+use super::{FsnState, Scape, ScapeMode, Sight, Stage, is_landscape};
 use crate::model::Step;
 use crate::model::Travel;
 use crate::model::length;
@@ -54,13 +53,14 @@ fn targets<'a>(stage: &'a Stage, picked: &'a Picked, vcx: &'a ViewRead<'_>) -> i
 
 /// Whether Prune can run in the FSN view: a selected or picked folder has subfolders shown.
 pub(super) fn can_prune(stage: &Stage, picked: &Picked, vcx: &ViewRead<'_>) -> bool {
-    vcx.core.mode() == crate::FSN && targets(stage, picked, vcx).any(|b| stage.scene.road_of(b).is_some())
+    ScapeMode::ruling(vcx.core.mode()).navigates_tree()
+        && targets(stage, picked, vcx).any(|b| stage.scene.road_of(b).is_some())
 }
 
 impl FsnState {
     /// Whether Unprune can run in the FSN view: some folder is pruned.
     pub(super) fn can_unprune(&self, vcx: &ViewRead<'_>) -> bool {
-        vcx.core.mode() == crate::FSN && !self.pruned.is_empty()
+        ScapeMode::ruling(vcx.core.mode()).navigates_tree() && !self.pruned.is_empty()
     }
 
     /// Prune in the FSN view: the selected (or picked) folders show none of their subfolders.
@@ -131,7 +131,7 @@ impl Scape {
         self.picked.select_block(vcx, &self.stage.scene, b);
         // The camera does not chase what it already flies to.
         self.placed.follows_cursor(vcx.core);
-        let to = model::fsn_focus(&self.stage.scene, b, &self.rig.camera);
+        let to = ScapeMode::Fsn.focus(&self.stage.scene, b, &self.rig.camera);
         self.rig.fly(to, vcx.host().settings(cx));
         vcx.notify();
     }
@@ -171,7 +171,7 @@ impl Scape {
         } else {
             m.block
         };
-        let to = model::fsn_focus(scene, target, &self.rig.camera);
+        let to = ScapeMode::Fsn.focus(scene, target, &self.rig.camera);
         let base = (sm::TRAVEL_BASE + sm::TRAVEL_PER_UNIT.mul_f32(length(&way))).min(sm::TRAVEL_MAX);
         let duration = filemar_ui_base::anim::duration(base, vcx.host().settings(cx));
         let sight = Sight { stage: &self.stage, survey: &self.survey };
