@@ -58,7 +58,28 @@ pub(crate) struct RowState {
     /// A network location that did not answer (red mark).
     pub(crate) unreachable: bool,
     /// Network locations: whether connected, and where they come from.
-    pub(crate) network: Option<(bool, Option<Box<NetworkSource>>)>,
+    pub(crate) network: Option<RowNetwork>,
+}
+
+/// A network location's row: its connection and the share or export behind it, where the system names one.
+#[derive(Clone, Debug)]
+pub(crate) struct RowNetwork {
+    pub(crate) link: NetLink,
+    pub(crate) source: Option<Box<NetworkSource>>,
+}
+
+/// Whether a network location is connected.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NetLink {
+    Connected,
+    /// A drive the system remembers without a connection.
+    Disconnected,
+}
+
+impl NetLink {
+    pub(crate) fn of(connected: bool) -> NetLink {
+        if connected { NetLink::Connected } else { NetLink::Disconnected }
+    }
 }
 
 #[derive(Clone, Debug)]

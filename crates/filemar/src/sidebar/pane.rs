@@ -2,7 +2,8 @@
 //! keyboard focus, the folder tree and the width being dragged.
 
 use super::cloud;
-use super::row::{CloudTag, Entry, Row, RowAction, RowState, RowTarget, Sources, action_row, plain_row};
+use super::row::{CloudTag, Entry, NetLink, Row, RowAction, RowNetwork, RowState, RowTarget, Sources};
+use super::row::{action_row, plain_row};
 use super::servers;
 use super::tree::Tree;
 use filemar_core::navigation::FavoriteTarget;
@@ -257,10 +258,10 @@ fn location_rows(
         _ => locations,
     };
     let rows = this_pc.into_iter().chain(trash).chain(source.iter().filter(|l| l.group == group).map(|l| {
-        let state = net.states.get(l.path.as_path());
+        let state = net.states.get(&l.path);
         let remembered = l.kind == LocationKind::NetworkDrive { connected: false };
-        let connected = state.map_or(!remembered, |s| s.connected);
-        let unreachable = state.is_some_and(|s| !s.reachable);
+        let connected = state.map_or(!remembered, |s| s.connected());
+        let unreachable = state.is_some_and(|s| !s.reachable());
         Row {
             section,
             name: l.label().into_owned().into(),
@@ -269,7 +270,8 @@ fn location_rows(
             state: RowState {
                 dim: !connected || unreachable,
                 unreachable,
-                network: (group == LocationGroup::Network).then(|| (connected, l.network.clone().map(Box::new))),
+                network: (group == LocationGroup::Network)
+                    .then(|| RowNetwork { link: NetLink::of(connected), source: l.network.clone().map(Box::new) }),
             },
             sub: false,
             tag_color: None,

@@ -11,6 +11,7 @@ use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::cloud::RsyncProgram;
 use filemar_core::settings::Settings;
 use filemar_i18n::t;
+use filemar_platform::Os;
 use filemar_ui_base::theme::Tone;
 use gpui::{
     AppContext as _, Context, Entity, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -27,7 +28,6 @@ pub(crate) fn rows(
     r.section(t("prefs.rsync"));
     let repaint = NetworkMonitor::get(cx).repaint();
     let found = crate::sync::rsync(&s.tools.cloud.rsync.program, &repaint, cx);
-    let windows = filemar_platform::current().network().free_drive_letters().is_some();
     let label = t("prefs.rsync_program");
     if r.visible(&[label, t("prefs.rsync_program_help"), "rsync"]) {
         let field = program_field(d, s, window, cx);
@@ -37,7 +37,10 @@ pub(crate) fn rows(
             Some(f) => match (&f.program, &f.version) {
                 (Some(program), Some(version)) => help_text(format!("{version}\n{}", program.display()), p),
                 _ => {
-                    let get = if windows { t("prefs.rsync_get_windows") } else { t("prefs.rsync_get_linux") };
+                    let get = match filemar_platform::current().capabilities().os {
+                        Os::Windows => t("prefs.rsync_get_windows"),
+                        Os::Linux => t("prefs.rsync_get_linux"),
+                    };
                     help_text(format!("{}\n{get}", t("cloud.rsync_missing")), p).text_color(Tone::Error.color(p))
                 }
             },

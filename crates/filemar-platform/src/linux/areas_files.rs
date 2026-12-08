@@ -136,7 +136,11 @@ impl Places for LinuxPlatform {
 }
 
 impl crate::areas::Volumes for LinuxPlatform {
-    fn unmount(&self, path: &Path) -> io::Result<()> {
+    fn can_unmount(&self, path: &LocalPath) -> bool {
+        path.as_path() != Path::new("/")
+    }
+
+    fn unmount(&self, path: &LocalPath) -> io::Result<()> {
         udisks::unmount(path, false)
     }
 
@@ -144,8 +148,8 @@ impl crate::areas::Volumes for LinuxPlatform {
         udisks::mountable()
     }
 
-    fn mount(&self, device: &crate::types::DevicePath) -> io::Result<PathBuf> {
-        udisks::mount(device)
+    fn mount(&self, device: &crate::types::DevicePath) -> io::Result<LocalPath> {
+        udisks::mount(device).map(LocalPath::from_system)
     }
 }
 

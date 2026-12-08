@@ -132,10 +132,13 @@ fn handle(message: Inbound, cx: &mut App) {
 
 /// A click on the tray icon brings the windows back; its menu opens a new window or quits.
 fn on_tray(event: TrayEvent, cx: &mut App) {
-    match event {
-        TrayEvent::Activate => tray::activate(cx),
-        TrayEvent::Menu(tray::NEW_WINDOW) => crate::windows::open_bundle(outside::home_bundle(), None, None, cx),
-        TrayEvent::Menu(tray::EXIT) => exit::try_exit(None, cx),
-        TrayEvent::Menu(_) => {}
+    let command = match event {
+        TrayEvent::Activate => return tray::activate(cx),
+        TrayEvent::Menu(id) => tray::TrayCommand::of(id),
+    };
+    match command {
+        Some(tray::TrayCommand::NewWindow) => crate::windows::open_bundle(outside::home_bundle(), None, None, cx),
+        Some(tray::TrayCommand::Exit) => exit::try_exit(None, cx),
+        None => {}
     }
 }

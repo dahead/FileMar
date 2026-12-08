@@ -38,10 +38,12 @@ pub trait Places: Send + Sync {
 
 /// Mounting and unmounting volumes by the user ([`crate::Platform::volumes`]; Linux UDisks2).
 pub trait Volumes: Send + Sync {
+    /// The volume mounted at `path` may be unmounted by the user (not the system's root).
+    fn can_unmount(&self, path: &LocalPath) -> bool;
     /// Unmounts the volume mounted at `path`. Blocking: workers only.
-    fn unmount(&self, path: &Path) -> io::Result<()>;
+    fn unmount(&self, path: &LocalPath) -> io::Result<()>;
     /// Volumes that are present but not mounted. Blocking: workers only.
     fn mountable_volumes(&self) -> Vec<Volume>;
     /// Mounts the volume `device` and returns where. Blocking: workers only.
-    fn mount(&self, device: &DevicePath) -> io::Result<PathBuf>;
+    fn mount(&self, device: &DevicePath) -> io::Result<LocalPath>;
 }

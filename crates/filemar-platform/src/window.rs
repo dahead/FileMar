@@ -9,6 +9,29 @@ pub struct NativeWindow {
     pub display: raw_window_handle::RawDisplayHandle,
 }
 
+/// The window system the toolkit draws on, read once from the name the toolkit gives it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowSystem {
+    Wayland,
+    /// X11, Windows' desktop, or a toolkit without a display.
+    Other,
+}
+
+impl WindowSystem {
+    /// The window system the toolkit names `compositor` (GPUI's compositor name; empty on Windows).
+    pub fn named(compositor: &str) -> WindowSystem {
+        if compositor == "Wayland" { WindowSystem::Wayland } else { WindowSystem::Other }
+    }
+
+    /// A window learns where on the screen it is and may be placed at a position; Wayland keeps both to itself.
+    pub fn tells_positions(self) -> bool {
+        match self {
+            WindowSystem::Wayland => false,
+            WindowSystem::Other => true,
+        }
+    }
+}
+
 /// What a pointer drag on filemar's own window frame does: move the window or resize it at an edge or corner.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WindowDrag {

@@ -135,8 +135,8 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
             can_check = false;
             let fraction = total.map_or(0.0, |total| (*done as f32 / total as f32).min(1.0));
             let progress = match total {
-                Some(total) => tf!("prefs.download_progress_mb", mb(*done), mb(*total)),
-                None => tf!("prefs.download_progress_mb_open", mb(*done)),
+                Some(total) => tf!("prefs.download_progress", size(*done), size(*total)),
+                None => size(*done),
             };
             div()
                 .flex()
@@ -230,6 +230,8 @@ fn release_view(release: &Release, p: &filemar_ui_base::theme::Palette) -> Div {
     block
 }
 
-fn mb(bytes: u64) -> String {
-    format!("{:.1}", bytes as f64 / (1024.0 * 1024.0))
+fn size(bytes: u64) -> String {
+    let mut text = String::new();
+    filemar_ui_base::format::size_human(bytes, &mut text);
+    text
 }

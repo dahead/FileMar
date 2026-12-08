@@ -388,10 +388,7 @@ fn native_menu_for(paths: &[PathBuf], window: &mut Window) -> Result<(), ActionE
     let scale = window.scale_factor();
     let at = window.bounds().origin + window.mouse_position();
     let at = PhysicalPoint { x: (f32::from(at.x) * scale).round() as i32, y: (f32::from(at.y) * scale).round() as i32 };
-    let parent = match super::frame::native_window(window).map(|native| native.window) {
-        Some(raw_window_handle::RawWindowHandle::Win32(handle)) => Some(ParentWindow(handle.hwnd)),
-        _ => None,
-    };
+    let parent = super::frame::native_window(window).as_ref().and_then(ParentWindow::of);
     let shown = match filemar_platform::ui_thread().native_menu() {
         Some(menu) => menu.show_native_menu(paths, parent, at),
         None => Err(filemar_platform::unsupported()),

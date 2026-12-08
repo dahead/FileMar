@@ -253,14 +253,27 @@ impl<'a> Rows<'a> {
         self.setting_notes(label, notes.into_iter().collect(), control);
     }
 
+    /// [`Rows::setting`] for a setting that belongs to the one above it (an account of a provider): indented.
+    pub(crate) fn setting_under(&mut self, label: &str, help: &str, control: impl IntoElement) {
+        let p = self.p;
+        let notes = (!help.is_empty()).then(|| help_text(help.to_owned(), p).into_any_element());
+        self.setting_row(label, notes.into_iter().collect(), control, m::SETTINGS_SPACE_L);
+    }
+
     /// [`Rows::setting`] with any elements below the title (help in several parts, an error).
     pub(crate) fn setting_notes(&mut self, label: &str, notes: Vec<AnyElement>, control: impl IntoElement) {
+        self.setting_row(label, notes, control, 0.0);
+    }
+
+    /// A setting row whose text starts `indent` pixels in.
+    fn setting_row(&mut self, label: &str, notes: Vec<AnyElement>, control: impl IntoElement, indent: f32) {
         self.end_row();
         let text = div()
             .flex()
             .flex_col()
             .flex_1()
             .min_w_0()
+            .pl(px(indent))
             .gap(px(m::SETTINGS_SPACE_S / 2.0))
             .child(label.to_owned())
             .children(notes);

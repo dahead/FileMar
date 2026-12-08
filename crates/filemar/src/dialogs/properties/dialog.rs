@@ -2,7 +2,7 @@
 //! hash, permissions).
 
 use super::hash::Hash;
-use super::items::Items;
+use super::items::{Items, PropertiesOf};
 use super::mode::ModeError;
 use super::msg::{Msg, PageMsg};
 use super::page::Page;
@@ -67,22 +67,19 @@ impl Drop for Properties {
 }
 
 impl Properties {
-    /// Properties of `items` (at least one); `volumes`: they are drives.
-    pub(crate) fn new(
-        items: Vec<ItemLocation>,
-        volumes: bool,
-        hash_algorithm: HashAlgorithm,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    /// Properties of `of` (at least one item; [`PropertiesOf::is_empty`] tells).
+    pub(crate) fn new(of: PropertiesOf, hash_algorithm: HashAlgorithm, cx: &mut Context<Self>) -> Self {
         let (tx, task) = pump(cx, Self::apply);
         let control = Control::new();
-        let (worker_tx, worker_items, worker_control) = (tx.clone(), items.clone(), control.clone());
+        let items = Items::new(of);
+        let (worker_tx, worker_items, worker_control) = (tx.clone(), items.all().to_vec(), control.clone());
+        let subject = items.subject();
         filemar_ui_base::worker::spawn("properties", move || {
-            read_all(worker_items, volumes, worker_control, worker_tx)
+            read_all(worker_items, subject, worker_control, worker_tx)
         });
         let single = items.len() == 1;
         let mut this = Properties {
-            items: Items::new(items, volumes),
+            items,
             page: None,
             generation: 0,
             control,
@@ -151,9 +148,9 @@ impl Properties {
         self.page = index.map(|index| {
             let control = Control::new();
             let (tx, item, worker_control) = (self.tx.clone(), self.items.item(index).clone(), control.clone());
-            let (generation, volume) = (self.generation, self.items.volumes());
+            let (generation, subject) = (self.generation, self.items.subject());
             filemar_ui_base::worker::spawn("properties-item", move || {
-                read_page(&item, volume, generation, &worker_control, &tx)
+                read_page(&item, subject, generation, &worker_control, &tx)
             });
             Page::new(index, control)
         });

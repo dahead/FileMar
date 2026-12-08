@@ -31,7 +31,17 @@ impl Image {}
 /// Native handle of the window that owns a dialog (Windows `HWND`, never null); where no window owns it, the ports
 /// take `None`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ParentWindow(pub std::num::NonZeroIsize);
+pub struct ParentWindow(pub(crate) std::num::NonZeroIsize);
+
+impl ParentWindow {
+    /// The handle of `window` where dialogs take an owner (a Windows `HWND`); `None` on other window systems.
+    pub fn of(window: &crate::NativeWindow) -> Option<ParentWindow> {
+        match window.window {
+            raw_window_handle::RawWindowHandle::Win32(handle) => Some(ParentWindow(handle.hwnd)),
+            _ => None,
+        }
+    }
+}
 
 /// The file [`crate::Launcher::apps_for`] finds applications for.
 #[derive(Clone, Copy, Debug)]
@@ -81,8 +91,37 @@ impl TrashName {
     }
 }
 
+/// The system filemar runs on, for what differs by it without being a function of its own: the examples shown for
+/// paths, the usual update package, where to get a missing program.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Os {
+    #[default]
+    Linux,
+    Windows,
+}
+
+impl Os {
+    /// How paths are written here.
+    pub fn path_style(self) -> filemar_core::copy_path::PathStyle {
+        match self {
+            Os::Linux => filemar_core::copy_path::PathStyle::Unix,
+            Os::Windows => filemar_core::copy_path::PathStyle::Windows,
+        }
+    }
+
+    /// The package a copy installed by a package manager would be offered: such a copy is only told about new
+    /// versions.
+    pub fn usual_package(self) -> filemar_core::update::PackageKind {
+        match self {
+            Os::Linux => filemar_core::update::PackageKind::Tarball,
+            Os::Windows => filemar_core::update::PackageKind::Zip,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Capabilities {
+    pub os: Os,
     /// The system has its own "Open with" dialog (Windows); otherwise the app lists [`AppInfo`]s.
     pub open_with_dialog: bool,
     /// What the user knows the trash as.
@@ -249,6 +288,13 @@ pub enum LocationKind {
     NetworkDrive {
         connected: bool,
     },
+}
+
+impl LocationKind {
+    /// A drive whose medium can be taken out: it offers "Eject".
+    pub fn ejectable(self) -> bool {
+        matches!(self, LocationKind::RemovableDrive | LocationKind::OpticalDrive)
+    }
 }
 
 /// The kind of a place, which picks its icon (navigation pane, This PC, tabs, address bar): Explorer's and the

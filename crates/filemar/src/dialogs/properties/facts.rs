@@ -2,6 +2,7 @@
 //! times, attributes and tags.
 
 use super::dialog::Properties;
+use super::items::Subject;
 use super::page::Page;
 use super::rows::{PropertyField, dates, row, size_text, space_rows, tag_line};
 use crate::widgets::selectable::{self, Selectable};
@@ -21,7 +22,7 @@ pub(super) fn summary(dialog: &Properties, p: &Palette, cx: &App) -> Div {
     let location = items.item(0).folder_path().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     let mut grid = div().flex().flex_col().gap(px(m::PROPERTIES_GAP));
     grid = grid.child(row(t("props.location"), sel(PropertyField::Location, location), p));
-    if items.volumes() {
+    if items.subject() == Subject::Volumes {
         return space_rows(grid, items.total_space(), selection, p, cx);
     }
     let Some(metas) = items.metas() else {
@@ -67,7 +68,7 @@ pub(super) fn item(dialog: &Properties, index: usize, p: &Palette, cx: &App) -> 
         return grid.child(row(t("common.size"), "…", p));
     };
     let dir = meta.kind.is_folder();
-    if items.volumes() {
+    if items.subject() == Subject::Volumes {
         grid = space_rows(grid, page.and_then(|p| p.space), selection, p, cx);
         return dates(grid, &meta, selection, p, cx);
     }

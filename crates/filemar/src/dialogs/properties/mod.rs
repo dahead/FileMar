@@ -17,3 +17,4 @@ mod rows;
 mod view;
 
 pub(crate) use dialog::Properties;
+pub(crate) use items::PropertiesOf;

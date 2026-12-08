@@ -3660,10 +3660,7 @@ msgstr ""
 msgid "prefs.delete_group"
 msgstr ""
 
-msgid "prefs.download_progress_mb"
-msgstr ""
-
-msgid "prefs.download_progress_mb_open"
+msgid "prefs.download_progress"
 msgstr ""
 
 msgid "prefs.downloading_filemar"

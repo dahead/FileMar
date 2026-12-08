@@ -46,7 +46,7 @@ pub(crate) enum Action {
     Disconnect(LocalPath),
     Mount(DevicePath),
     /// Unmounting or ejecting the volume at this path.
-    Remove(PathBuf),
+    Remove(LocalPath),
     /// Saving a compare result to a file.
     ExportCompare,
 }

@@ -14,7 +14,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::glyphs::{self, Glyph};
 use crate::network::NetworkMonitor;
-use crate::sidebar::{Entry, Row, RowTarget, Section, SideAction};
+use crate::sidebar::{Entry, NetLink, Row, RowTarget, Section, SideAction};
 use crate::widgets::Tooltip;
 use crate::widgets::cursor::Move;
 use filemar_core::keys::Key;
@@ -330,7 +330,7 @@ fn side_row(
         RowTarget::File(file) => file.to_string(),
         RowTarget::Place(_) | RowTarget::Action(_) => row.name.to_string(),
     };
-    if let Some((_, Some(source))) = &row.state.network {
+    if let Some(source) = row.state.network.as_ref().and_then(|network| network.source.as_ref()) {
         tip.push('\n');
         tip.push_str(&source.to_string());
     }
@@ -340,7 +340,7 @@ fn side_row(
     if row.state.unreachable {
         tip.push('\n');
         tip.push_str(t("sidebar.not_reachable"));
-    } else if row.state.network.as_ref().is_some_and(|(connected, _)| !connected) {
+    } else if row.state.network.as_ref().is_some_and(|network| network.link == NetLink::Disconnected) {
         tip.push('\n');
         tip.push_str(t("sidebar.disconnected"));
     }

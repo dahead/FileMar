@@ -11,10 +11,12 @@ use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use super::workspace;
 use crate::app::views::registry;
 use crate::app_state::settings_store::SettingsStore;
+use crate::archive::item_location;
 use crate::commands::Cmd;
 use crate::dialogs::batch_rename::{BatchRename, RenameOutcome};
 use crate::dialogs::disk_usage::{DiskUsage, UsageAction};
 use crate::dialogs::pattern_select::{PatternEvent, PatternSelect};
+use crate::dialogs::properties::PropertiesOf;
 use crate::dialogs::{DialogEvent, Properties};
 use crate::list::{FileList, FolderViewState, ListPane};
 use filemar_core::copy_path::{PathFormat, format_paths};
@@ -25,7 +27,7 @@ use filemar_fs::rename::{RenameOptions, RenameResult};
 use filemar_ui_base::notice::Notice;
 use filemar_view::view_cmd::CmdKind;
 use gpui::{App, AppContext as _, Context, Entity};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// The choices the item dialogs remember per window.
 #[derive(Default)]
@@ -37,16 +39,15 @@ pub(super) struct ActiveList {
 }
 
 impl ActiveList {
-    /// Properties of `paths` (the selected items, or the shown folder when nothing is selected); `volumes`: they are
-    /// drives (capacity and free space instead of counting their files).
-    fn open_properties(paths: Vec<PathBuf>, volumes: bool, wcx: &mut WinCx<'_, '_>) {
+    /// Properties of `of` (the selected items, or the shown folder when nothing is selected; drives show their
+    /// capacity and free space instead of counting their files).
+    fn open_properties(of: PropertiesOf, wcx: &mut WinCx<'_, '_>) {
         // A virtual place (This PC, the trash, a tag view) has no properties.
-        let items: Vec<_> = paths.iter().filter_map(|p| crate::archive::item_location(p)).collect();
-        if items.is_empty() {
+        if of.is_empty() {
             return;
         }
         let algorithm = SettingsStore::read(wcx.cx).tools.hash_algorithm;
-        let dialog = wcx.cx.new(|cx| Properties::new(items, volumes, algorithm, cx));
+        let dialog = wcx.cx.new(|cx| Properties::new(of, algorithm, cx));
         let close =
             |_: &mut ActiveList, _: &DialogEvent, wcx: &mut WinCx<'_, '_>| wcx.request(WindowRequest::CloseDialog);
         let ask = Ask::new(dialog, Kind::Other, true, |_| Some(DialogEvent::Close), active_list::at, close);
@@ -61,18 +62,24 @@ impl ActiveList {
             let volume = !row.sub
                 && row.place().is_some_and(|place| !place.is_remote())
                 && (row.section == crate::sidebar::Section::Drives || row.state.network.is_some() || root);
-            let paths = row.command_path().into_iter().collect();
-            return Self::open_properties(paths, volume, wcx);
+            let of = match row.local_folder().filter(|_| volume) {
+                Some(folder) => PropertiesOf::Volumes(vec![folder.clone()]),
+                None => PropertiesOf::Items(row.command_path().iter().filter_map(|p| item_location(p)).collect()),
+            };
+            return Self::open_properties(of, wcx);
         }
         let Some(pane) = wcx.read.active_pane() else { return };
         let list = pane.read(wcx.cx).shown(wcx.cx);
-        let mut paths = list.targets().paths();
-        // The items of This PC are drives.
-        let volumes = !paths.is_empty() && matches!(list.place(), Some(Place::ThisPc));
-        if paths.is_empty() {
-            paths.push(list.folder().to_path_buf());
-        }
-        Self::open_properties(paths, volumes, wcx);
+        let items: Vec<_> = list.targets().paths().iter().filter_map(|p| item_location(p)).collect();
+        let of = if items.is_empty() {
+            PropertiesOf::Items(item_location(list.folder()).into_iter().collect())
+        } else if matches!(list.place(), Some(Place::ThisPc)) {
+            // The items of This PC are drives.
+            PropertiesOf::Volumes(items.iter().filter_map(|item| item.local().cloned()).collect())
+        } else {
+            PropertiesOf::Items(items)
+        };
+        Self::open_properties(of, wcx);
     }
 
     /// F2 with several items, or Edit → Rename multiple: batch rename of the active list's selection.

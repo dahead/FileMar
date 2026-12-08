@@ -10,10 +10,37 @@ use filemar_platform::{TrayEntryId, TrayItem, TraySpec};
 use gpui::App;
 use std::sync::Arc;
 
-/// The menu's "New window".
-pub(super) const NEW_WINDOW: TrayEntryId = TrayEntryId(1);
-/// The menu's "Exit".
-pub(super) const EXIT: TrayEntryId = TrayEntryId(2);
+/// What the tray icon's menu offers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum TrayCommand {
+    NewWindow,
+    Exit,
+}
+
+impl TrayCommand {
+    const ALL: [TrayCommand; 2] = [TrayCommand::NewWindow, TrayCommand::Exit];
+
+    /// The name the platform's tray gives back when the entry is chosen.
+    fn id(self) -> TrayEntryId {
+        match self {
+            TrayCommand::NewWindow => TrayEntryId(1),
+            TrayCommand::Exit => TrayEntryId(2),
+        }
+    }
+
+    /// The command the tray names `id`; `None` for an id no entry of the menu carries.
+    pub(super) fn of(id: TrayEntryId) -> Option<TrayCommand> {
+        TrayCommand::ALL.into_iter().find(|command| command.id() == id)
+    }
+
+    fn entry(self) -> TrayItem {
+        let label = match self {
+            TrayCommand::NewWindow => filemar_i18n::t("common.new_window"),
+            TrayCommand::Exit => filemar_i18n::t("common.exit"),
+        };
+        TrayItem::Entry { id: self.id(), label: label.into() }
+    }
+}
 
 pub(super) fn create(cx: &mut App) {
     let Some(icon) = filemar_platform::decode_image(include_bytes!("../../../../assets/linux/filemar.png"), 64) else {
@@ -22,11 +49,7 @@ pub(super) fn create(cx: &mut App) {
     let spec = TraySpec {
         tooltip: filemar_core::APP_NAME.to_owned(),
         icon,
-        menu: vec![
-            TrayItem::Entry { id: NEW_WINDOW, label: filemar_i18n::t("common.new_window").into() },
-            TrayItem::Separator,
-            TrayItem::Entry { id: EXIT, label: filemar_i18n::t("common.exit").into() },
-        ],
+        menu: vec![TrayCommand::NewWindow.entry(), TrayItem::Separator, TrayCommand::Exit.entry()],
     };
     let inbox = cx.global::<Runner>().inbox().clone();
     let on_event = Arc::new(move |event| {

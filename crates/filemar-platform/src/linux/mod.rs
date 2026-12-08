@@ -56,6 +56,7 @@ impl Platform for LinuxPlatform {
 
     fn capabilities(&self) -> Capabilities {
         Capabilities {
+            os: crate::types::Os::Linux,
             open_with_dialog: false,
             trash_name: crate::types::TrashName::Trash,
             shell_links: false,

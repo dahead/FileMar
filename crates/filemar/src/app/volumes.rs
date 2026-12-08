@@ -12,55 +12,76 @@ use crate::action_error::Action;
 use crate::network::NetworkMonitor;
 use crate::tabs::TabId;
 use crate::widgets::menu::MenuEntry;
+use filemar_fs::path::LocalPath;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_i18n::tr_mark;
-use filemar_platform::{DevicePath, LocationKind};
+use filemar_platform::DevicePath;
 use filemar_ui_base::notice::Notice;
 use gpui::{App, WeakEntity};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 #[derive(Clone, Debug)]
 pub(super) enum VolumeOp {
     /// Mount the device and show it.
     Mount(DevicePath),
-    /// Unmount the volume at this folder.
-    Unmount(PathBuf),
-    /// Unmount and eject / power off the drive at this folder.
-    Eject(PathBuf),
+    /// Take the volume at this folder away.
+    Remove(Removal, LocalPath),
+}
+
+/// How a mounted volume is taken away.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Removal {
+    Unmount,
+    /// Unmount and eject or power off the drive.
+    Eject,
+}
+
+/// What became of a [`VolumeOp`].
+enum VolumeDone {
+    /// The device's volume, mounted at a folder.
+    Mounted(DevicePath, std::io::Result<LocalPath>),
+    Removed(Removal, LocalPath, std::io::Result<()>),
 }
 
 /// Mounts, unmounts or ejects on a worker; afterwards the window's lists and the status bar follow.
 pub(super) fn volume_op(op: VolumeOp, wcx: &mut WinCx<'_, '_>) {
     let platform = filemar_platform::current();
-    let job = op.clone();
-    let work = move || match &job {
-        VolumeOp::Mount(device) => volumes()?.mount(device).map(Some),
-        VolumeOp::Unmount(path) => volumes()?.unmount(path).map(|()| None),
-        VolumeOp::Eject(path) => platform.places().eject(path).map(|()| None),
+    let work = move || match op {
+        VolumeOp::Mount(device) => {
+            let mounted = volumes().and_then(|volumes| volumes.mount(&device));
+            VolumeDone::Mounted(device, mounted)
+        }
+        VolumeOp::Remove(removal, volume) => {
+            let removed = match removal {
+                Removal::Unmount => volumes().and_then(|volumes| volumes.unmount(&volume)),
+                Removal::Eject => platform.places().eject(&volume),
+            };
+            VolumeDone::Removed(removal, volume, removed)
+        }
     };
     let tab = wcx.read.tabs().strip().active_tab().id();
-    filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "volume", work, move |root, result, window, cx| {
-        let Some(result) = result else { return };
-        root.with_part(nav_pane::at, window, cx, |_, wcx| volume_done(op, tab, result, wcx));
+    filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "volume", work, move |root, done, window, cx| {
+        let Some(done) = done else { return };
+        root.with_part(nav_pane::at, window, cx, |_, wcx| volume_done(done, tab, wcx));
     });
 }
 
 /// `tab`: the tab that was active when the operation started.
-fn volume_done(op: VolumeOp, tab: TabId, result: std::io::Result<Option<PathBuf>>, wcx: &mut WinCx<'_, '_>) {
+fn volume_done(done: VolumeDone, tab: TabId, wcx: &mut WinCx<'_, '_>) {
     NetworkMonitor::get(wcx.cx).check_now();
-    let notice = match (&op, result) {
-        (VolumeOp::Mount(_), Ok(Some(folder))) => {
+    let notice = match done {
+        VolumeDone::Mounted(_, Ok(folder)) => {
             // The mounted volume is shown in the tab it was mounted from; when another tab is shown by now, it
             // stays where it is (the volume is in the navigation pane).
             if wcx.read.tabs().strip().active_tab().id() == tab {
-                let place = filemar_fs::path::Place::Folder(filemar_fs::path::LocalPath::from_system(folder));
+                let place = filemar_fs::path::Place::Folder(folder);
                 wcx.later(workspace::at, move |w, wcx| w.go(place, wcx));
             }
             return;
         }
-        (VolumeOp::Mount(device), Err(e)) => Notice::failure(Action::Mount(device.clone()).failed(e)),
-        (VolumeOp::Unmount(path) | VolumeOp::Eject(path), Ok(_)) => {
+        VolumeDone::Mounted(device, Err(e)) => Notice::failure(Action::Mount(device).failed(e)),
+        VolumeDone::Removed(removal, path, Ok(())) => {
             let volume = path.clone();
             wcx.later(workspace::at, move |w, wcx| w.leave_volume(&volume, wcx));
             // The other windows show it too. This window is left out: it is being updated already, and a second
@@ -79,15 +100,12 @@ fn volume_done(op: VolumeOp, tab: TabId, result: std::io::Result<Option<PathBuf>
                 });
             }
             let name = path.to_string_lossy().into_owned();
-            match op {
-                VolumeOp::Eject(_) => Notice::info(tf!("drive.can_removed_safely_now", name)),
-                _ => Notice::info(tf!("drive.was_unmounted", name)),
+            match removal {
+                Removal::Eject => Notice::info(tf!("drive.can_removed_safely_now", name)),
+                Removal::Unmount => Notice::info(tf!("drive.was_unmounted", name)),
             }
         }
-        (VolumeOp::Unmount(path) | VolumeOp::Eject(path), Err(e)) => {
-            Notice::failure(Action::Remove(path.clone()).failed(e))
-        }
-        (VolumeOp::Mount(_), Ok(None)) => return,
+        VolumeDone::Removed(_, path, Err(e)) => Notice::failure(Action::Remove(path).failed(e)),
     };
     wcx.request(WindowRequest::Message(notice));
 }
@@ -102,12 +120,12 @@ pub(super) fn volume_entries(path: &Path, root: &WeakEntity<Root>, cx: &App) -> 
     let snapshot = NetworkMonitor::get(cx).snapshot();
     let mut entries = Vec::new();
     let Some(loc) = snapshot.drives.iter().find(|l| *l.path == *path) else { return entries };
-    if matches!(loc.kind, LocationKind::RemovableDrive | LocationKind::OpticalDrive) {
-        entries.push(volume_entry(tr_mark!("drive.eject"), VolumeOp::Eject(path.to_path_buf()), root));
+    let remove = |removal| VolumeOp::Remove(removal, loc.path.clone());
+    if loc.kind.ejectable() {
+        entries.push(volume_entry(tr_mark!("drive.eject"), remove(Removal::Eject), root));
     }
-    // The system's root cannot be unmounted; other volumes can (Linux).
-    if filemar_platform::current().volumes().is_some() && path != Path::new("/") {
-        entries.push(volume_entry(tr_mark!("drive.unmount"), VolumeOp::Unmount(path.to_path_buf()), root));
+    if filemar_platform::current().volumes().is_some_and(|volumes| volumes.can_unmount(&loc.path)) {
+        entries.push(volume_entry(tr_mark!("drive.unmount"), remove(Removal::Unmount), root));
     }
     entries
 }

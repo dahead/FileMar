@@ -16,7 +16,7 @@ use super::volumes;
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
-use crate::sidebar::{Row, RowAction, RowTarget, SideAction};
+use crate::sidebar::{NetLink, Row, RowAction, RowNetwork, RowTarget, SideAction};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::PaletteColor;
 use filemar_fs::path::{ItemPath, Place};
@@ -203,10 +203,12 @@ pub(super) fn row_menu(pane: &NavPane, row: &Row, read: WinRead<'_>, cx: &mut Co
     }
     // Network locations: reconnect a remembered drive, or disconnect.
     match (&row.state.network, row.place()) {
-        (Some((false, Some(source))), Some(Place::Folder(path))) => {
+        (Some(RowNetwork { link: NetLink::Disconnected, source: Some(source) }), Some(Place::Folder(path))) => {
             m.action(6, t("common.reconnect"), SideAction::Reconnect(path.clone(), (**source).clone()))
         }
-        (Some((true, _)), Some(place)) => m.action(6, t("common.disconnect"), SideAction::Disconnect(place.clone())),
+        (Some(RowNetwork { link: NetLink::Connected, .. }), Some(place)) => {
+            m.action(6, t("common.disconnect"), SideAction::Disconnect(place.clone()))
+        }
         _ => {}
     }
     let volume = row.local_folder().map(|f| volumes::volume_entries(f, &cx.weak_entity(), cx)).unwrap_or_default();

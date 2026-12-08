@@ -8,6 +8,7 @@ use crate::dialogs::DialogMode;
 use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
+use filemar_core::copy_path::PathStyle;
 use filemar_fs::listing::ExtList;
 use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::search::{self, Modified, SavedSearch, SavedSearchId, SizeLimit, SizeUnit};
@@ -83,10 +84,9 @@ impl SavedSearchDialog {
             NumberEvent::Changed(_) => cx.notify(),
         })
         .detach();
-        let example_folder = if filemar_platform::current().network().free_drive_letters().is_some() {
-            r"C:\Users\me\Documents"
-        } else {
-            "/home/me"
+        let example_folder = match filemar_platform::current().capabilities().os.path_style() {
+            PathStyle::Windows => r"C:\Users\me\Documents",
+            PathStyle::Unix => "/home/me",
         };
         let folder_text = search.folder.as_ref().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
         let folder = field(&folder_text, example_folder, window, cx);

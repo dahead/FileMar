@@ -28,9 +28,9 @@ impl Places {
         let mut entries: Vec<PlaceEntry> = Vec::new();
         let mut add = |l: &Location| {
             let Some(icon) = PlaceIcon::of(l.kind) else { return };
-            let icon = match (icon, net.states.get(l.path.as_path())) {
+            let icon = match (icon, net.states.get(&l.path)) {
                 // A remembered drive the monitor found connected shows as connected (like the navigation pane).
-                (PlaceIcon::NetworkDriveOff, Some(s)) if s.connected => PlaceIcon::NetworkDrive,
+                (PlaceIcon::NetworkDriveOff, Some(s)) if s.connected() => PlaceIcon::NetworkDrive,
                 (icon, _) => icon,
             };
             if !entries.iter().any(|e| e.path.same(&l.path, case)) {

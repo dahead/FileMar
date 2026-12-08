@@ -418,7 +418,7 @@ Two sub-steps at different places in the order:
   with `SyncPairId`, `RsyncRemote`, `RsyncProgram::{Lookup, Path}` and typed runs.
 - Findings: C39, C40, C41, UP1, UP3, UP4, SY1, SB4.
 
-#### D21 Platform leftovers
+#### D21 Platform leftovers **done**
 
 - `Credentials::{Anonymous, Password { user, secret }}`, mount names as message ids or data (no English text), tray
   menu entries as `TrayItem::{Command(id, label), Separator}`, clipboard files with `ClipboardMode`, preview host

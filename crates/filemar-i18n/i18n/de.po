@@ -3660,11 +3660,8 @@ msgstr "Neue Tabs beginnen mit dieser Ansicht, Sortierung, Gruppierung und den S
 msgid "prefs.delete_group"
 msgstr "Gruppe löschen"
 
-msgid "prefs.download_progress_mb"
-msgstr "{} von {} MB"
-
-msgid "prefs.download_progress_mb_open"
-msgstr "{} MB"
+msgid "prefs.download_progress"
+msgstr "{} von {}"
 
 msgid "prefs.downloading_filemar"
 msgstr "filemar {} wird heruntergeladen …"

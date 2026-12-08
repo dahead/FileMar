@@ -11,7 +11,7 @@ use filemar_fs::path::LocalPath;
 use filemar_platform::{Interaction, Location, LocationGroup, LocationKind, NetworkSource};
 use gpui::{App, Global};
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -21,12 +21,47 @@ const INTERVAL: Duration = Duration::from_secs(90);
 /// Wait after a network change before checking (new addresses and routes need a moment).
 const SETTLE: Duration = Duration::from_secs(1);
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct NetState {
-    /// The share answered within the time limit.
-    pub(crate) reachable: bool,
-    /// Connected (a remembered drive may exist without a connection).
-    pub(crate) connected: bool,
+/// What the last check found of a network location; `reachable`: it answered within the time limit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NetState {
+    /// A connected drive or a mount.
+    Connected { reachable: bool },
+    /// A drive the system remembers without a connection: its share was asked.
+    Remembered { reachable: bool },
+}
+
+impl NetState {
+    /// The state of `location` before it answered.
+    fn unanswered(location: &Location) -> NetState {
+        match location.kind {
+            LocationKind::NetworkDrive { connected: false } => NetState::Remembered { reachable: false },
+            _ => NetState::Connected { reachable: false },
+        }
+    }
+
+    pub(crate) fn reachable(self) -> bool {
+        match self {
+            NetState::Connected { reachable } | NetState::Remembered { reachable } => reachable,
+        }
+    }
+
+    pub(crate) fn connected(self) -> bool {
+        matches!(self, NetState::Connected { .. })
+    }
+
+    /// The same state after the location answered or stayed silent.
+    fn answered(self, reachable: bool) -> NetState {
+        match self {
+            NetState::Connected { .. } => NetState::Connected { reachable },
+            NetState::Remembered { .. } => NetState::Remembered { reachable },
+        }
+    }
+}
+
+/// The answer of one probe.
+struct Probed {
+    location: LocalPath,
+    reachable: bool,
 }
 
 /// The network locations as last read, with their states.
@@ -35,7 +70,7 @@ pub(crate) struct NetSnapshot {
     /// The first check is done (until then the sidebar shows the locations read at start).
     pub(crate) ready: bool,
     pub(crate) locations: Vec<Location>,
-    pub(crate) states: HashMap<PathBuf, NetState>,
+    pub(crate) states: HashMap<LocalPath, NetState>,
     /// The local drives and volumes, as last read.
     pub(crate) drives: Vec<Location>,
     /// Volumes that are present but not mounted (Linux).
@@ -170,8 +205,8 @@ impl NetworkMonitor {
     }
 
     /// Known to be unreachable.
-    pub(crate) fn unreachable(&self, path: &Path) -> bool {
-        self.snapshot().states.get(path).is_some_and(|s| !s.reachable)
+    pub(crate) fn unreachable(&self, path: &LocalPath) -> bool {
+        self.snapshot().states.get(path).is_some_and(|s| !s.reachable())
     }
 }
 
@@ -197,7 +232,7 @@ fn run(
 ) {
     let platform = filemar_platform::current();
     // Probes that did not answer in time keep running; a location is not probed again until its probe returns.
-    let in_flight: Arc<Mutex<HashSet<PathBuf>>> = Arc::default();
+    let in_flight: Arc<Mutex<HashSet<LocalPath>>> = Arc::default();
     let mut cloud_stamp = None;
     loop {
         let stamp = platform.places().cloud_stamp();
@@ -251,32 +286,32 @@ fn run(
 }
 
 /// Checks all `locations` in parallel; remembered drives that answer are reconnected.
-fn probe_all(locations: &[Location], in_flight: &Arc<Mutex<HashSet<PathBuf>>>) -> HashMap<PathBuf, NetState> {
+fn probe_all(locations: &[Location], in_flight: &Arc<Mutex<HashSet<LocalPath>>>) -> HashMap<LocalPath, NetState> {
     let platform = filemar_platform::current();
-    let (tx, rx) = channel::<(PathBuf, bool)>();
+    let (tx, rx) = channel::<Probed>();
     let mut pending = 0;
     let mut states = HashMap::new();
     for loc in locations {
-        let connected = loc.kind != LocationKind::NetworkDrive { connected: false };
+        let state = NetState::unanswered(loc);
         // A remembered drive has no mount to look at: its share is checked instead.
-        let target = match (&loc.network, connected) {
-            (Some(source), false) => source.probe_path().unwrap_or_else(|| loc.path.clone()),
+        let target = match (&loc.network, state) {
+            (Some(source), NetState::Remembered { .. }) => source.probe_path().unwrap_or_else(|| loc.path.clone()),
             _ => loc.path.clone(),
         };
-        let key = loc.path.to_path_buf();
-        states.insert(key.clone(), NetState { reachable: false, connected });
-        if !lock(in_flight).insert(key.clone()) {
+        let location = loc.path.clone();
+        states.insert(location.clone(), state);
+        if !lock(in_flight).insert(location.clone()) {
             continue;
         }
         pending += 1;
         let (tx, flight) = (tx.clone(), in_flight.clone());
         let spawned = filemar_ui_base::worker::start("network-probe", move || {
-            let ok = std::fs::metadata(&target).is_ok();
-            lock(&flight).remove(&key);
-            let _ = tx.send((key, ok));
+            let reachable = std::fs::metadata(&target).is_ok();
+            lock(&flight).remove(&location);
+            let _ = tx.send(Probed { location, reachable });
         });
         if spawned.is_err() {
-            lock(in_flight).remove(loc.path.as_path());
+            lock(in_flight).remove(&loc.path);
             pending -= 1;
         }
     }
@@ -284,19 +319,19 @@ fn probe_all(locations: &[Location], in_flight: &Arc<Mutex<HashSet<PathBuf>>>) -
     let deadline = Instant::now() + PROBE_TIMEOUT;
     while pending > 0 {
         let Some(left) = deadline.checked_duration_since(Instant::now()) else { break };
-        let Ok((path, ok)) = rx.recv_timeout(left) else { break };
+        let Ok(probed) = rx.recv_timeout(left) else { break };
         pending -= 1;
-        if let Some(state) = states.get_mut(&path) {
-            state.reachable = ok;
+        if let Some(state) = states.get_mut(&probed.location) {
+            *state = state.answered(probed.reachable);
         }
     }
     for loc in locations {
-        let Some(state) = states.get_mut(loc.path.as_path()) else { continue };
-        if !state.connected
-            && state.reachable
+        let Some(state) = states.get_mut(&loc.path) else { continue };
+        if *state == (NetState::Remembered { reachable: true })
             && let Some(source) = &loc.network
+            && platform.network().reconnect_network(source, Interaction::Silent).is_ok()
         {
-            state.connected = platform.network().reconnect_network(source, Interaction::Silent).is_ok();
+            *state = NetState::Connected { reachable: true };
         }
     }
     states

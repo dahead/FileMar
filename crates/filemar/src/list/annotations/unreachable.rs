@@ -37,12 +37,12 @@ impl Unreachable {
         }
         self.key = key;
         self.items.clear();
-        if snapshot.states.values().all(|s| s.reachable) {
+        if snapshot.states.values().all(|s| s.reachable()) {
             return;
         }
         for i in core.listing().ixs() {
             if let Some(drive) = drives.get(i)
-                && snapshot.states.get(drive.root.as_path()).is_some_and(|s| !s.reachable)
+                && snapshot.states.get(&drive.root).is_some_and(|s| !s.reachable())
             {
                 self.items.push(i);
             }

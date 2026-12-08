@@ -1,5 +1,6 @@
 //! The properties dialog's workers: what they read about the items and send as messages.
 
+use super::items::Subject;
 use super::msg::{Msg, PageMsg};
 use filemar_fs::control::Control;
 use filemar_fs::listing::{Ext, FileType, ItemMeta};
@@ -30,7 +31,7 @@ fn stat_local(path: &LocalPath) -> Option<ItemMeta> {
 
 /// The first worker: metadata of every item; with several items the totals of the folders among them (of drives:
 /// their capacity and free space).
-pub(super) fn read_all(items: Vec<ItemLocation>, volumes: bool, control: Control, tx: UnboundedSender<Msg>) {
+pub(super) fn read_all(items: Vec<ItemLocation>, subject: Subject, control: Control, tx: UnboundedSender<Msg>) {
     let platform = filemar_platform::current();
     // One round trip per item on a server: a closed dialog stops it.
     let mut metas: Vec<Option<ItemMeta>> = Vec::with_capacity(items.len());
@@ -45,7 +46,7 @@ pub(super) fn read_all(items: Vec<ItemLocation>, volumes: bool, control: Control
         let _ = tx.unbounded_send(Msg::Meta(metas));
         return;
     }
-    if volumes {
+    if subject == Subject::Volumes {
         let _ = tx.unbounded_send(Msg::Meta(metas));
         if items.len() > 1 {
             let drives = items.iter().filter_map(ItemLocation::local);
@@ -80,7 +81,7 @@ pub(super) fn read_all(items: Vec<ItemLocation>, volumes: bool, control: Control
 /// The worker of one page: type name, link target, details, then the folder's contents.
 pub(super) fn read_page(
     item: &ItemLocation,
-    volume: bool,
+    subject: Subject,
     generation: u64,
     control: &Control,
     tx: &UnboundedSender<Msg>,
@@ -114,7 +115,7 @@ pub(super) fn read_page(
     {
         send(PageMsg::Tags(tags));
     }
-    if volume {
+    if subject == Subject::Volumes {
         // A drive is not counted file by file: its capacity and free space say how full it is.
         if let Some(space) = platform.places().disk_space(path) {
             send(PageMsg::Space(space));

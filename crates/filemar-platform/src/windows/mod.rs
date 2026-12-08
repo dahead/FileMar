@@ -66,6 +66,7 @@ impl Platform for WindowsPlatform {
 
     fn capabilities(&self) -> Capabilities {
         Capabilities {
+            os: crate::types::Os::Windows,
             open_with_dialog: true,
             trash_name: crate::types::TrashName::RecycleBin,
             shell_links: true,

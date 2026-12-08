@@ -1,14 +1,44 @@
 //! The items of a properties dialog and what the first worker read about them all.
 
 use filemar_fs::listing::ItemMeta;
-use filemar_fs::path::ItemLocation;
+use filemar_fs::path::{ItemLocation, LocalPath};
 use filemar_fs::usage::FolderSize;
 use filemar_platform::DiskSpace;
 
+/// What a properties dialog is about.
+pub(crate) enum PropertiesOf {
+    /// Files and folders: their sizes are counted.
+    Items(Vec<ItemLocation>),
+    /// Drives (This PC, the navigation pane's drives): capacity and free space instead of a count.
+    Volumes(Vec<LocalPath>),
+}
+
+impl PropertiesOf {
+    fn subject(&self) -> Subject {
+        match self {
+            PropertiesOf::Items(_) => Subject::Items,
+            PropertiesOf::Volumes(_) => Subject::Volumes,
+        }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        match self {
+            PropertiesOf::Items(items) => items.is_empty(),
+            PropertiesOf::Volumes(volumes) => volumes.is_empty(),
+        }
+    }
+}
+
+/// Whether the pages show files and folders or drives.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Subject {
+    Items,
+    Volumes,
+}
+
 pub(super) struct Items {
     items: Vec<ItemLocation>,
-    /// The items are drives (This PC, the navigation pane's drives): capacity and free space instead of a count.
-    volumes: bool,
+    subject: Subject,
     metas: Option<Vec<Option<ItemMeta>>>,
     /// Totals of the summary page (several items).
     total: Option<(FolderSize, bool)>,
@@ -16,9 +46,14 @@ pub(super) struct Items {
 }
 
 impl Items {
-    /// `items` (at least one); `volumes`: they are drives.
-    pub(super) fn new(items: Vec<ItemLocation>, volumes: bool) -> Self {
-        Items { items, volumes, metas: None, total: None, total_space: None }
+    /// The pages of `of` (at least one item).
+    pub(super) fn new(of: PropertiesOf) -> Self {
+        let subject = of.subject();
+        let items = match of {
+            PropertiesOf::Items(items) => items,
+            PropertiesOf::Volumes(volumes) => volumes.into_iter().map(ItemLocation::Local).collect(),
+        };
+        Items { items, subject, metas: None, total: None, total_space: None }
     }
 
     /// Every item's metadata (`None`: the item does not exist).
@@ -48,8 +83,8 @@ impl Items {
         self.items.len()
     }
 
-    pub(super) fn volumes(&self) -> bool {
-        self.volumes
+    pub(super) fn subject(&self) -> Subject {
+        self.subject
     }
 
     /// Several items: the summary and one page per item.

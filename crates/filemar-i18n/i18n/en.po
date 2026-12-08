@@ -3660,11 +3660,8 @@ msgstr "New tabs start with this view, sort order, grouping and the columns belo
 msgid "prefs.delete_group"
 msgstr "Delete group"
 
-msgid "prefs.download_progress_mb"
-msgstr "{} of {} MB"
-
-msgid "prefs.download_progress_mb_open"
-msgstr "{} MB"
+msgid "prefs.download_progress"
+msgstr "{} of {}"
 
 msgid "prefs.downloading_filemar"
 msgstr "Downloading filemar {} …"

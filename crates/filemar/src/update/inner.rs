@@ -109,8 +109,7 @@ impl Inner {
     pub(crate) fn package_kind(&self) -> PackageKind {
         match &self.installation {
             Some(inst) => inst.kind,
-            None if std::env::consts::OS == "windows" => PackageKind::Zip,
-            None => PackageKind::Tarball,
+            None => filemar_platform::current().capabilities().os.usual_package(),
         }
     }
 }

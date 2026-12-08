@@ -385,7 +385,7 @@ pub(crate) fn process(cx: &App) -> &'static dyn Process {
 
 /// Creates the registry (once, before the first window).
 pub(crate) fn init(font: Option<FontFamily>, cx: &mut App) {
-    let positions_known = cx.compositor_name() != "Wayland";
+    let positions_known = filemar_platform::WindowSystem::named(cx.compositor_name()).tells_positions();
     cx.set_global(Windows { font, positions_known, ..Default::default() });
 }
 

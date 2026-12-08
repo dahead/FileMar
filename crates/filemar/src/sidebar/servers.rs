@@ -2,7 +2,7 @@
 //! opens "Connect to server"), and the SFTP / FTP servers filemar connects itself – remembered ones dimmed until
 //! connected (a click connects them), connected ones as folders with "Disconnect".
 
-use super::row::{Row, RowAction, RowState, RowTarget, action_row, plain_row};
+use super::row::{NetLink, Row, RowAction, RowNetwork, RowState, RowTarget, action_row, plain_row};
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::settings::Settings;
 use filemar_fs::path::Place;
@@ -52,7 +52,7 @@ fn connected(title: String, mut remote: RemotePath) -> Row {
     }
     let row = plain_row(Section::Network, title.into(), RowTarget::Place(Place::Remote(remote)));
     Row {
-        state: RowState { network: Some((true, None)), ..RowState::default() },
+        state: RowState { network: Some(RowNetwork { link: NetLink::Connected, source: None }), ..RowState::default() },
         icon: Some(PlaceIcon::NetworkDrive),
         ..row
     }

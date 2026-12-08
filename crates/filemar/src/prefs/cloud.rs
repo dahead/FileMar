@@ -9,6 +9,7 @@ use crate::network::NetworkMonitor;
 use crate::widgets::controls::{help_text, switch};
 use filemar_core::cloud::{CloudId, CloudProvider};
 use filemar_core::settings::Settings;
+use filemar_fs::path::LocalPath;
 use filemar_i18n::t;
 use filemar_platform::{Location, LocationGroup, LocationKind};
 use gpui::{Context, ParentElement as _, SharedString, StatefulInteractiveElement as _, prelude::FluentBuilder as _};
@@ -17,7 +18,7 @@ use gpui::{Context, ParentElement as _, SharedString, StatefulInteractiveElement
 struct Account {
     id: CloudId,
     label: String,
-    folders: Vec<String>,
+    folders: Vec<LocalPath>,
 }
 
 pub(super) fn rows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
@@ -52,7 +53,8 @@ pub(super) fn rows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>)
             let control = switch(id, shown && provider_shown, provider_shown, r.p()).when(provider_shown, |d| {
                 d.on_click(move |_, _, cx| SettingsStore::update(cx, |s| s.tools.cloud.set_account_hidden(&key, shown)))
             });
-            r.setting(&format!("    {}", account.label), &account.folders.join("\n"), control);
+            let folders: Vec<String> = account.folders.iter().map(|f| f.to_string_lossy().into_owned()).collect();
+            r.setting_under(&account.label, &folders.join("\n"), control);
         }
     }
 }
@@ -75,7 +77,7 @@ fn found(cx: &Context<SettingsDialog>) -> Vec<(CloudProvider, Vec<Account>)> {
         for l in locations.iter().filter(|l| l.kind == LocationKind::Cloud(provider)) {
             let Some(entry) = &l.cloud else { continue };
             let id = &entry.id;
-            let folder = l.path.to_string_lossy().into_owned();
+            let folder = l.path.clone();
             match accounts.iter_mut().find(|a| a.id == *id) {
                 Some(account) => account.folders.push(folder),
                 None => {
