@@ -30,6 +30,14 @@ impl Hit {
     }
 }
 
+/// A stretch along one direction of the frame, from `lo` to `hi`: lane positions along the axis, or pixels away
+/// from it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Reach {
+    pub(super) lo: f32,
+    pub(super) hi: f32,
+}
+
 /// Where the skyline lies in the view: `u` runs along the axis (lane positions, 0 at the first tower), `v` away
 /// from it (positive: up into the sky, or right in the vertical view; negative: the ground with the labels).
 #[derive(Clone, Copy, Default)]
@@ -123,8 +131,8 @@ impl Frame {
     }
 
     /// The lane positions in view.
-    pub(super) fn lane_range(&self) -> (f32, f32) {
-        (self.start() - self.zero, self.end() - self.zero)
+    pub(super) fn lane_range(&self) -> Reach {
+        Reach { lo: self.start() - self.zero, hi: self.end() - self.zero }
     }
 }
 
@@ -149,9 +157,9 @@ impl Stand {
     }
 
     /// The mark above a cut tower that stands for its hidden segments (selected ones, the keyboard's item).
-    pub(super) fn mark(&self) -> (f32, f32) {
-        let v0 = self.h + tm::HIDDEN_GAP;
-        (v0, v0 + tm::HIDDEN_MARK)
+    pub(super) fn mark(&self) -> Reach {
+        let lo = self.h + tm::HIDDEN_GAP;
+        Reach { lo, hi: lo + tm::HIDDEN_MARK }
     }
 }
 
@@ -173,13 +181,13 @@ impl Timeline {
 
     /// Where the segment at position `pos` of a tower standing as `st` lies across the axis (at least a pixel); one
     /// the fade of a cut tower hides is the tower's mark above it.
-    pub(super) fn span(&self, pos: SkyPos, st: Stand) -> (f32, f32) {
+    pub(super) fn span(&self, pos: SkyPos, st: Stand) -> Reach {
         let v0 = self.sky.base(pos) * st.scale;
         if v0 >= st.hidden_from() {
             return st.mark();
         }
         let v1 = ((self.sky.base(pos) + self.sky.weight(pos)) * st.scale).min(st.h);
-        (v0, v1.max(v0 + 1.0))
+        Reach { lo: v0, hi: v1.max(v0 + 1.0) }
     }
 
     /// The first position of tower `i` the fade hides (the end of the tower's positions where it hides none).
@@ -190,7 +198,7 @@ impl Timeline {
     /// The segment at position `pos` on screen (at full height); a hidden one is its tower's mark.
     pub(super) fn segment_rect(&self, pos: SkyPos) -> Option<Rect> {
         let i = self.sky.tower_of(pos)?;
-        let (v0, v1) = self.span(pos, self.stand(i, 1.0));
+        let Reach { lo: v0, hi: v1 } = self.span(pos, self.stand(i, 1.0));
         let u = self.sky[i].u;
         Some(self.frame.rect(u, u + self.bar(), v0, v1))
     }
@@ -223,7 +231,7 @@ impl Timeline {
         let i = self.sky.tower_at(u)?;
         let du = u - self.sky[i].u;
         let st = self.stand(i, 1.0);
-        let top = if st.cut { st.mark().1 } else { st.h } + 1.0;
+        let top = if st.cut { st.mark().hi } else { st.h } + 1.0;
         if du > self.bar() + slack || v < 0.0 || v > top {
             return None;
         }

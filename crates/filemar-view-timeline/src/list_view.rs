@@ -85,8 +85,8 @@ impl ViewLife for Timeline {
 
     fn receive(&mut self, vcx: &mut ViewMut<'_>, msg: ViewMsg, _: &mut App) {
         if let Ok(scan) = msg.downcast::<super::scan::Scanned>() {
-            let super::scan::Scanned { load, refresh, counted } = *scan;
-            self.set_folders(vcx, (load, refresh), counted);
+            let super::scan::Scanned { key, counted } = *scan;
+            self.set_folders(vcx, key, counted);
         }
     }
 }
@@ -97,8 +97,9 @@ impl ViewQueries for Timeline {
     }
 
     fn tip(&self, vcx: &ViewRead<'_>) -> Option<ViewTip> {
-        let (rect, key) = self.mark_tip(vcx)?;
-        Some(ViewTip { rect, id: TipId::new(super::ID, key), text: SharedString::from(self.mark_tip_text()) })
+        let (rect, mark) = self.mark_tip(vcx)?;
+        let id = TipId::new(super::ID, mark.piece(self.towers.placed));
+        Some(ViewTip { rect, id, text: SharedString::from(self.mark_tip_text()) })
     }
 
     fn item_tip(&self, vcx: &ViewRead<'_>, item: ItemIx) -> SharedString {

@@ -3,7 +3,7 @@
 //! is and how many items the fade hides, "3.8× taller  ·  214 items hidden"); only as tooltips, never as lasting
 //! text in the view.
 
-use super::{Hit, Timeline};
+use super::{Hit, Timeline, TowersBuild};
 use crate::model::{self, Ix, TimeUnit, TowerIx};
 use crate::theme as tm;
 use filemar_fs::listing::ItemIx;
@@ -13,6 +13,25 @@ use filemar_ui_base::format;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_view::view_cx::ViewRead;
 use filemar_view::view_roles::TIP_SEPARATOR;
+
+/// A mark with a tooltip: the dots of the jump before a tower, or the fade of a cut tower.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MarkTip {
+    Gap(TowerIx),
+    Cut(TowerIx),
+}
+
+impl MarkTip {
+    /// The mark's number among the tooltips of the view, for the towers of `build`: another mark, or the same mark
+    /// of towers built anew, is another tooltip.
+    pub(crate) fn piece(self, build: TowersBuild) -> u64 {
+        let (kind, tower) = match self {
+            MarkTip::Gap(tower) => (1u64, tower),
+            MarkTip::Cut(tower) => (2, tower),
+        };
+        kind << 56 | (build.count() & 0xFF_FFFF) << 32 | tower.as_usize() as u64
+    }
+}
 
 impl Timeline {
     /// The dots of the jump before tower `i` on screen: the room between the two towers, a little to either side
@@ -26,7 +45,7 @@ impl Timeline {
     fn fade_rect(&self, i: TowerIx) -> Option<Rect> {
         let u = self.sky.tower(i)?.u;
         let st = self.stand(i, 1.0);
-        Some(self.frame.rect(u, u + self.bar(), st.h - st.fade(), st.mark().1))
+        Some(self.frame.rect(u, u + self.bar(), st.h - st.fade(), st.mark().hi))
     }
 }
 
@@ -69,17 +88,16 @@ impl Timeline {
         text
     }
 
-    /// The tooltip of a mark (the hovered jump's dots or cut tower's fade) on screen, and a key of what it shows.
-    pub(crate) fn mark_tip(&self, vcx: &ViewRead<'_>) -> Option<(Rect, u64)> {
+    /// The hovered mark with a tooltip (a jump's dots or a cut tower's fade) on screen.
+    pub(crate) fn mark_tip(&self, vcx: &ViewRead<'_>) -> Option<(Rect, MarkTip)> {
         if !(vcx.core.mode() == crate::MODE) || self.input.range.is_some() {
             return None;
         }
-        let (kind, i, rect) = match self.hover.hovered()? {
-            Hit::Gap(i) => (1u64, i, self.gap_rect(i)?),
-            Hit::Cut { tower, .. } => (2, tower, self.fade_rect(tower)?),
+        Some(match self.hover.hovered()? {
+            Hit::Gap(i) => (self.gap_rect(i)?, MarkTip::Gap(i)),
+            Hit::Cut { tower, .. } => (self.fade_rect(tower)?, MarkTip::Cut(tower)),
             Hit::Segment(_) | Hit::Label(..) => return None,
-        };
-        Some((rect, kind << 56 | (self.towers.placed & 0xFF_FFFF) << 32 | i.as_usize() as u64))
+        })
     }
 
     /// The text of the mark's tooltip: the empty span a jump skips, or how much taller a cut tower is and how many

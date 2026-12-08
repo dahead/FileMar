@@ -5,6 +5,7 @@
 
 use super::Hit;
 use super::Timeline;
+use super::frame::Reach;
 use crate::AxisLabel;
 use crate::model::{self, AxisTime, LabelRow, Stretch, UnitSpan, When};
 use crate::theme::{self as tm, SkyColors};
@@ -23,7 +24,7 @@ impl Timeline {
         }
         let format = filemar_ui_base::format::date_format();
         let (body, small) = (pt.line_height(Size::Body), pt.line_height(Size::Small));
-        let (u0, u1) = f.lane_range();
+        let Reach { lo: u0, hi: u1 } = f.lane_range();
         let w = self.bar();
         let unit = self.scale.unit;
         let visible = self.sky.visible(u0 - w, u1 + w);
@@ -120,9 +121,8 @@ impl Timeline {
 
     /// The range being dragged along the axis.
     pub(super) fn paint_range(&self, pt: &mut Painter, c: &SkyColors) {
-        let Some((a, b)) = self.input.range else { return };
+        let Some(Reach { lo, hi }) = self.input.range.map(|range| range.reach()) else { return };
         let f = self.frame;
-        let (lo, hi) = (a.min(b), a.max(b));
         pt.rect(f.rect(lo, hi, 0.0, f.sky), 0.0, faded(c.accent, 0.12));
         pt.rect(f.rect(lo, lo + 1.0, 0.0, f.sky), 0.0, c.accent);
         pt.rect(f.rect(hi - 1.0, hi, 0.0, f.sky), 0.0, c.accent);

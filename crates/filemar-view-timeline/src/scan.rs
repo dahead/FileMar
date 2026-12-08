@@ -11,30 +11,35 @@ use filemar_view::view_cx::{ViewMut, ViewRead};
 
 /// A folder scan of the timeline's worker.
 pub(super) struct Scanned {
-    /// The list's load generation it was for.
-    pub(super) load: u64,
-    /// The refresh it was for.
-    pub(super) refresh: u64,
+    pub(super) key: ScanKey,
     pub(super) counted: Counted,
 }
 
-/// A running or finished scan, for (load generation, refresh).
+/// What a scan was made for: the list's load generation and its refresh.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct ScanKey {
+    load: u64,
+    refresh: u64,
+}
+
+/// A running or finished scan, and what it is for.
 #[derive(Default)]
 pub(crate) struct ScanState {
-    job: ScanJob<(u64, u64)>,
+    job: ScanJob<ScanKey>,
 }
 
 impl Timeline {
     /// Starts the scan of the shown folder's subfolders when it is due.
     pub(super) fn scan(&mut self, vcx: &mut ViewMut<'_>) {
-        let key = (vcx.core.content().load_generation(), vcx.core.content().refresh_generation());
+        let key =
+            ScanKey { load: vcx.core.content().load_generation(), refresh: vcx.core.content().refresh_generation() };
         if self.weights.scan.job.fits(key) {
             return;
         }
         self.weights.scan.job.restart();
         // The counts of another load name other items: they go at once, not when the new folder is read. After a
         // refresh they stay (found by name) until the new ones come.
-        let same_load = self.weights.scan.job.source().is_some_and(|k| k.0 == key.0);
+        let same_load = self.weights.scan.job.source().is_some_and(|k| k.load == key.load);
         if !same_load && self.weights.counts.clear() {
             self.weights.scans += 1;
         }
@@ -53,7 +58,7 @@ impl Timeline {
         let send = vcx.core.view_sender(super::ID);
         let started = filemar_ui_base::worker::spawn("timeline-scan", move || {
             if let Some(counted) = request.read(&control) {
-                send.send(Scanned { load: key.0, refresh: key.1, counted });
+                send.send(Scanned { key, counted });
             }
         });
         if !started {
@@ -62,8 +67,8 @@ impl Timeline {
     }
 
     /// A scan arrived from the worker; one for an older load or refresh is dropped.
-    pub(super) fn set_folders(&mut self, vcx: &mut ViewMut<'_>, key: (u64, u64), counted: Counted) {
-        if !self.weights.scan.job.fits(key) || key.0 != vcx.core.content().load_generation() {
+    pub(super) fn set_folders(&mut self, vcx: &mut ViewMut<'_>, key: ScanKey, counted: Counted) {
+        if !self.weights.scan.job.fits(key) || key.load != vcx.core.content().load_generation() {
             return;
         }
         self.weights.scan.job.finish();

@@ -4,6 +4,7 @@
 //! ground under weekend days and night hours, and the warm lit windows of the files changed within the last day.
 //! Nothing of it moves on its own; what it shows is found once per build of the towers (the windows once a minute).
 
+use super::frame::Reach;
 use super::{Frame, Timeline, fx};
 use crate::model::{Ix, PosVec, SkyPos, TowerIx};
 use crate::theme::{self as tm, SkyColors};
@@ -15,12 +16,26 @@ use filemar_view::file_age::FileAge;
 use filemar_view::view_cx::ViewMut;
 use gpui::Rgba;
 
+/// What the lit windows were found for: the build of the towers and the minute since the epoch.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct RecentKey {
+    towers: super::TowersBuild,
+    minute: i64,
+}
+
+/// Where a lit window stands in its segment: in its middle, or in its far corner where the segment shows its
+/// content.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum WindowAt {
+    Middle,
+    Corner,
+}
+
 /// Which segments are lit windows, by position in the skyline's order and by tower, found for one build of the
 /// towers and one minute.
 #[derive(Default)]
 pub(super) struct Recent {
-    /// The build of the towers and the minute since the epoch they were found for.
-    key: Option<(u64, i64)>,
+    key: Option<RecentKey>,
     by_pos: PosVec<bool>,
     /// Whether each tower holds one, oldest tower first.
     towers: Vec<bool>,
@@ -66,7 +81,7 @@ impl Timeline {
     pub(super) fn recent(&mut self, vcx: &mut ViewMut<'_>) {
         // Without the time zone's work: only the distance to the files' times counts.
         let now = Timestamp::now();
-        let key = (self.towers.placed, now.unix().div_euclid(60));
+        let key = RecentKey { towers: self.towers.placed, minute: now.unix().div_euclid(60) };
         if self.scenery.recent.key == Some(key) {
             return;
         }
@@ -125,7 +140,7 @@ impl Timeline {
             return;
         }
         let f = self.frame;
-        let (u0, u1) = f.lane_range();
+        let Reach { lo: u0, hi: u1 } = f.lane_range();
         let w = self.bar();
         let side = (sky.pitch() - w).max(0.0) * tm::BACKDROP_SIDE;
         for g in sky.groups_of(sky.visible(u0 - w, u1)) {
@@ -142,7 +157,7 @@ impl Timeline {
     /// The darker ground under the towers of weekend days and night hours, one strip per run of such towers.
     pub(super) fn paint_ground_rest(&self, pt: &mut Painter, c: &SkyColors) {
         let f = self.frame;
-        let (u0, u1) = f.lane_range();
+        let Reach { lo: u0, hi: u1 } = f.lane_range();
         let (w, p) = (self.bar(), self.sky.pitch());
         let strip = |pt: &mut Painter, a: f32, b: f32| {
             pt.rect(f.rect(a - p / 2.0, b + p / 2.0, -1e5, 0.0).intersect(f.area), 0.0, c.ground_rest);
@@ -167,23 +182,23 @@ impl Timeline {
     }
 }
 
-/// The lit window of a recently changed file in its segment `a..b` × `v0..v1`: in its middle, or in its far corner
-/// where the segment shows its content (`corner`); `halo` adds a faint glow around it (dark themes).
+/// The lit window of a recently changed file in its segment `along` × `up`; `halo` adds a faint glow around it
+/// (dark themes).
 pub(super) fn paint_window(
     pt: &mut Painter,
     f: &Frame,
-    (a, b): (f32, f32),
-    (v0, v1): (f32, f32),
+    Reach { lo: a, hi: b }: Reach,
+    Reach { lo: v0, hi: v1 }: Reach,
     color: Rgba,
-    (halo, corner): (bool, bool),
+    at: WindowAt,
+    halo: bool,
 ) {
     let (w, h) = (b - a, v1 - v0);
     let ww = (w * tm::WINDOW_SHARE).clamp(tm::WINDOW_MIN, tm::WINDOW_MAX).min(w);
     let wh = (ww * 1.3).min(h * 0.6).max(tm::WINDOW_MIN.min(h));
-    let (wa, wv) = if corner {
-        (b - ww - tm::DETAIL_PAD, (v1 - wh - tm::DETAIL_PAD).max(v0))
-    } else {
-        (a + (w - ww) / 2.0, v0 + (h - wh) / 2.0)
+    let (wa, wv) = match at {
+        WindowAt::Corner => (b - ww - tm::DETAIL_PAD, (v1 - wh - tm::DETAIL_PAD).max(v0)),
+        WindowAt::Middle => (a + (w - ww) / 2.0, v0 + (h - wh) / 2.0),
     };
     let r = f.rect(wa, wa + ww, wv, wv + wh);
     if halo {

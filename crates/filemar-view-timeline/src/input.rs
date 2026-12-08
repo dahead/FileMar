@@ -6,8 +6,9 @@
 //! along the axis. The arrows along the axis go to the neighboring tower at the same height, the arrows across it
 //! up and down a tower; Home / End and Page Up / Page Down go by towers. Other keys are the list's.
 
-use super::Hit;
 use super::Timeline;
+use super::frame::Reach;
+use super::{Hit, TowersBuild};
 use crate::model::{Ix, SkyPos, TowerIx};
 use crate::theme as tm;
 use filemar_core::keys::Key;
@@ -16,6 +17,7 @@ use filemar_fs::listing::SelectMode;
 use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::keys::Pressed;
+use filemar_view::built::ViewStamp;
 use filemar_view::core::ItemRef;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut};
@@ -70,22 +72,55 @@ struct Press {
     last: V2,
     /// Pointer travel since the press (pixels).
     moved: f32,
-    hit: Option<Hit>,
+    on: PressOn,
     /// Ctrl (or Cmd) was held.
     command: bool,
     /// Pressed on an already selected item without modifiers: on release without dragging only it stays selected.
     pending_single: Option<ItemRef>,
-    /// The view and the build of the towers the press was made on.
-    view: u64,
-    placed: u64,
-    on_bar: bool,
+    /// The shown items and the build of the towers the press was made on.
+    view: ViewStamp,
+    towers: TowersBuild,
+}
+
+/// What a button went down on.
+#[derive(Clone, Copy, PartialEq)]
+enum PressOn {
+    /// The scroll bar: dragging moves it.
+    ScrollBar,
+    /// A segment, a label or a cut tower's fade.
+    Hit(Hit),
+    /// Empty sky (also the dots of a jump, which only have a tooltip): dragging selects a range.
+    Sky,
+}
+
+impl PressOn {
+    /// The segment the press takes.
+    fn segment(self) -> Option<SkyPos> {
+        match self {
+            PressOn::Hit(hit) => hit.segment(),
+            PressOn::ScrollBar | PressOn::Sky => None,
+        }
+    }
+}
+
+/// The range being dragged along the axis, in lane positions: from where the drag began to the pointer.
+#[derive(Clone, Copy)]
+pub(crate) struct DragRange {
+    from: f32,
+    to: f32,
+}
+
+impl DragRange {
+    /// The lane positions it covers.
+    pub(crate) fn reach(self) -> Reach {
+        Reach { lo: self.from.min(self.to), hi: self.from.max(self.to) }
+    }
 }
 
 #[derive(Default)]
 pub(super) struct InputState {
     press: Option<Press>,
-    /// The range being dragged along the axis (lane positions: start, end).
-    pub(crate) range: Option<(f32, f32)>,
+    pub(crate) range: Option<DragRange>,
     /// Time of the last edge-scroll step.
     edge_tick: Option<f64>,
 }
@@ -134,8 +169,8 @@ impl Timeline {
         let zero = f.start() + self.lead() - self.offset(&vcx.read());
         let u = (f.along(p) - zero).clamp(0.0, self.sky.length());
         let Some(range) = self.input.range.as_mut() else { return };
-        range.1 = u;
-        let (a, b) = (range.0.min(range.1), range.0.max(range.1));
+        range.to = u;
+        let Reach { lo: a, hi: b } = range.reach();
         let Some(order) = self.order(&vcx.read()) else { return };
         let towers = self.sky.visible(a, b);
         let items = towers.flat_map(|i| order.by_pos.of(self.sky[i].positions()).iter().copied());
@@ -152,13 +187,13 @@ impl Timeline {
 
     /// A left click (pressed and released without moving).
     fn click(&mut self, vcx: &mut ViewMut<'_>, press: Press, cx: &gpui::App) {
-        match press.hit {
-            Some(Hit::Segment(_) | Hit::Cut { .. }) => {
+        match press.on {
+            PressOn::Hit(Hit::Segment(_) | Hit::Cut { .. }) => {
                 if let Some(item) = press.pending_single.and_then(|r| vcx.core.content().resolve(r)) {
                     vcx.core.sel_mut().select_only(item);
                 }
             }
-            Some(Hit::Label(stretch)) => {
+            PressOn::Hit(Hit::Label(stretch)) => {
                 if !press.command {
                     vcx.core.sel_mut().clear();
                 }
@@ -178,8 +213,8 @@ impl Timeline {
                     }
                 }
             }
-            None | Some(Hit::Gap(_)) if !press.command => vcx.core.sel_mut().clear(),
-            None | Some(Hit::Gap(_)) => {}
+            PressOn::Sky | PressOn::Hit(Hit::Gap(_)) if !press.command => vcx.core.sel_mut().clear(),
+            PressOn::Sky | PressOn::Hit(Hit::Gap(_)) | PressOn::ScrollBar => {}
         }
     }
 
@@ -266,20 +301,23 @@ impl ViewMouse for Timeline {
         }
         // The dots of a jump are empty sky to a press (they only have a tooltip).
         let hit = if current && !on_bar { self.hit(p) } else { None };
-        let hit = hit.filter(|h| !matches!(h, Hit::Gap(_)));
+        let on = match hit {
+            _ if on_bar => PressOn::ScrollBar,
+            None | Some(Hit::Gap(_)) => PressOn::Sky,
+            Some(hit) => PressOn::Hit(hit),
+        };
         let mut press = Press {
             button: e.button,
             last: p,
             moved: 0.0,
-            hit,
+            on,
             command,
             pending_single: None,
-            view: vcx.core.shown().version(),
-            placed: self.towers.placed,
-            on_bar,
+            view: vcx.core.view_stamp(),
+            towers: self.towers.placed,
         };
         let order = self.order(&vcx.read());
-        let segment = hit.and_then(Hit::segment).zip(order).map(|(pos, o)| (pos, o.by_pos[pos]));
+        let segment = on.segment().zip(order).map(|(pos, o)| (pos, o.by_pos[pos]));
         match e.button {
             MouseButton::Left if on_bar => {}
             MouseButton::Left if e.click_count == 2 && !mods.shift && !command && !mods.alt => {
@@ -313,7 +351,7 @@ impl ViewMouse for Timeline {
                     // The view does not chase an item the user just clicked.
                     self.follows_cursor(vcx.core);
                 }
-                None if hit.is_none() => {
+                None if on == PressOn::Sky => {
                     vcx.core.sel_mut().begin_band(if command { SelectMode::Add } else { SelectMode::Replace })
                 }
                 None => {}
@@ -343,17 +381,17 @@ impl ViewMouse for Timeline {
                 press.last = p;
                 press.moved += d.x.abs() + d.y.abs();
                 let press = *press;
-                if press.on_bar {
+                if press.on == PressOn::ScrollBar {
                     if vcx.core.viewport_mut().scroll_mut().drag_to(p) {
                         vcx.notify();
                     }
                     return None;
                 }
-                if press.button == MouseButton::Left && press.hit.is_none() && press.moved >= tm::DRAG_THRESHOLD {
+                if press.button == MouseButton::Left && press.on == PressOn::Sky && press.moved >= tm::DRAG_THRESHOLD {
                     if self.input.range.is_none() {
                         let f = self.frame;
                         let start = (f.along(p - d) - f.zero).clamp(0.0, self.sky.length());
-                        self.input.range = Some((start, start));
+                        self.input.range = Some(DragRange { from: start, to: start });
                     }
                     self.update_range(vcx, p);
                     vcx.notify();
@@ -376,7 +414,8 @@ impl ViewMouse for Timeline {
         let Some(press) = self.input.press.filter(|pr| pr.button == button) else { return false };
         let ranged = self.input.range.is_some();
         self.end_press(vcx);
-        if press.on_bar || ranged || press.view != vcx.core.shown().version() || press.placed != self.towers.placed {
+        let stale = press.view != vcx.core.view_stamp() || press.towers != self.towers.placed;
+        if press.on == PressOn::ScrollBar || ranged || stale {
             // Also when the towers were built anew while the button was held: what was pressed is not there.
             {
                 vcx.notify();
@@ -387,7 +426,7 @@ impl ViewMouse for Timeline {
         match button {
             MouseButton::Left if click => self.click(vcx, press, cx),
             MouseButton::Right if click => {
-                match press.hit.and_then(Hit::segment) {
+                match press.on.segment() {
                     Some(pos) => {
                         let Some(item) = self.order(&vcx.read()).and_then(|o| o.by_pos.get(pos).copied()) else {
                             {

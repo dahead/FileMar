@@ -7,6 +7,8 @@
 
 use super::Frame;
 use super::Timeline;
+use super::frame::Reach;
+use super::fx::noise;
 use crate::model::{Skyline, StackClass, When};
 use crate::theme::{self as tm, SkyColors};
 use filemar_fs::listing::Applied;
@@ -24,7 +26,7 @@ use gpui::Rgba;
 struct Fall {
     start: f64,
     time: When,
-    v: (f32, f32),
+    v: Reach,
     color: Rgba,
     seed: u32,
 }
@@ -39,21 +41,33 @@ struct Flight {
     folder: ItemRef,
 }
 
+/// A new item growing into its tower, and when it came.
+#[derive(Clone, Copy)]
+struct Grow {
+    item: ItemRef,
+    start: f64,
+}
+
+/// The folder a drop went to last, and when.
+#[derive(Clone, Copy)]
+struct DropHint {
+    folder: ItemRef,
+    at: f64,
+}
+
 #[derive(Default)]
 pub(super) struct Live {
-    /// New items and when they came.
-    grows: Vec<(ItemRef, f64)>,
+    grows: Vec<Grow>,
     falls: Vec<Fall>,
     flights: Vec<Flight>,
-    /// The folder a drop went to last, and when.
-    drop_hint: Option<(ItemRef, f64)>,
+    drop_hint: Option<DropHint>,
 }
 
 impl Live {
     /// Whether something still moves (another frame is needed); what is over is dropped.
     pub(super) fn moving(&mut self, now: f64) -> bool {
         let age = |start: f64| (now - start) as f32;
-        self.grows.retain(|g| age(g.1) < tm::LIVE_GROW.max(tm::LIVE_SPARK));
+        self.grows.retain(|g| age(g.start) < tm::LIVE_GROW.max(tm::LIVE_SPARK));
         self.falls.retain(|f| age(f.start) < tm::LIVE_CRUMBLE);
         self.flights.retain(|f| age(f.start) < tm::LIVE_FLIGHT);
         !(self.grows.is_empty() && self.falls.is_empty() && self.flights.is_empty())
@@ -80,19 +94,12 @@ fn lane_u(sky: &Skyline, time: When) -> Option<f32> {
     })
 }
 
-/// A number in 0…1 from `i` and `k`.
-fn hash(i: u32, k: u32) -> f32 {
-    let x = i.wrapping_mul(0x9E37_79B1) ^ k.wrapping_mul(0x85EB_CA77);
-    let x = (x ^ (x >> 15)).wrapping_mul(0x2C1B_3C6D);
-    ((x ^ (x >> 13)) >> 8) as f32 / (1u32 << 24) as f32
-}
-
 impl Timeline {
     /// A drag is over the timeline: `row` is the folder a drop would go into (`None`: none).
     pub(crate) fn note_drop(&mut self, vcx: &mut ViewMut<'_>, row: Option<Row>) {
         let hint = row
             .and_then(|r| r.item(vcx.core.shown().view()))
-            .map(|item| (vcx.core.content().item_ref(item), filemar_ui_base::anim::now()));
+            .map(|item| DropHint { folder: vcx.core.content().item_ref(item), at: filemar_ui_base::anim::now() });
         self.scenery.live.drop_hint = hint;
     }
 
@@ -114,8 +121,8 @@ impl Timeline {
             .scenery
             .live
             .drop_hint
-            .filter(|h| now - h.1 < tm::LIVE_DROP_HINT)
-            .and_then(|h| vcx.core.content().resolve(h.0));
+            .filter(|h| now - h.at < tm::LIVE_DROP_HINT)
+            .and_then(|h| vcx.core.content().resolve(h.folder));
         let mut touched = applied.updated.iter().copied().filter(|&i| is_folder(i));
         let single = match (touched.next(), touched.next()) {
             (Some(one), None) => Some(one),
@@ -123,7 +130,7 @@ impl Timeline {
         };
         let target = hint.or(single).filter(|&i| is_folder(i) && self.pos_of(&vcx.read(), i).is_some());
         let colors = SkyColors::new(vcx.core.palette());
-        let (u0, u1) = self.frame.lane_range();
+        let Reach { lo: u0, hi: u1 } = self.frame.lane_range();
         let mut falls = Vec::new();
         let mut flights = Vec::new();
         for item in arrivals.removed() {
@@ -136,7 +143,7 @@ impl Timeline {
             if tower.u + self.bar() < u0 || tower.u > u1 {
                 continue;
             }
-            let (v0, v1) = self.span(pos, self.stand(i, 1.0));
+            let Reach { lo: v0, hi: v1 } = self.span(pos, self.stand(i, 1.0));
             let color = match self.sky.class(pos) {
                 StackClass::Folder => self.folder_color(&vcx.read(), item, &colors),
                 class @ StackClass::File(_) => colors.segment(class),
@@ -146,10 +153,16 @@ impl Timeline {
                     let folder = vcx.core.content().item_ref(folder);
                     flights.push(Flight { start: now, time: tower.when, v: (v0 + v1) / 2.0, color, folder })
                 }
-                None => falls.push(Fall { start: now, time: tower.when, v: (v0, v1), color, seed: item.as_u32() }),
+                None => falls.push(Fall {
+                    start: now,
+                    time: tower.when,
+                    v: Reach { lo: v0, hi: v1 },
+                    color,
+                    seed: item.as_u32(),
+                }),
             }
         }
-        let grows = arrivals.added().map(|item| (vcx.core.content().item_ref(item), now));
+        let grows = arrivals.added().map(|item| Grow { item: vcx.core.content().item_ref(item), start: now });
         let live = &mut self.scenery.live;
         live.falls.extend(falls);
         live.flights.extend(flights);
@@ -162,11 +175,11 @@ impl Timeline {
         let live = &self.scenery.live;
         let f = self.frame;
         let w = self.bar();
-        for &(r, start) in &live.grows {
+        for &Grow { item: r, start } in &live.grows {
             let Some(pos) = vcx.core.content().resolve(r).and_then(|item| self.pos_of(vcx, item)) else { continue };
             let Some(i) = self.sky.tower_of(pos) else { continue };
             let st = self.stand(i, 1.0);
-            let (v0, v1) = self.span(pos, st);
+            let Reach { lo: v0, hi: v1 } = self.span(pos, st);
             if v0 >= st.hidden_from() {
                 continue;
             }
@@ -251,7 +264,7 @@ impl Timeline {
 fn paint_fall(pt: &mut Painter, f: &Frame, tl: &super::Timeline, fall: &Fall, w: f32, now: f64) {
     let Some(u) = lane_u(&tl.sky, fall.time) else { return };
     let k = ((now - fall.start) as f32 / tm::LIVE_CRUMBLE).clamp(0.0, 1.0);
-    let (v0, v1) = fall.v;
+    let Reach { lo: v0, hi: v1 } = fall.v;
     let (cols, max_rows) = tm::LIVE_PIECES;
     let rows = (((v1 - v0) / 4.0).ceil() as u32).clamp(1, max_rows);
     let (pw, ph) = (w / cols as f32, (v1 - v0) / rows as f32);
@@ -259,10 +272,10 @@ fn paint_fall(pt: &mut Painter, f: &Frame, tl: &super::Timeline, fall: &Fall, w:
     for row in 0..rows {
         for col in 0..cols {
             let n = row * cols + col;
-            let speed = 0.7 + 0.6 * hash(fall.seed, n);
+            let speed = 0.7 + 0.6 * noise(fall.seed, n);
             let base = v0 + ph * row as f32;
             let v = (base - (base + ph) * (k * speed).min(1.0).powi(2)).max(0.0);
-            let drift = (hash(fall.seed, n + 97) - 0.5) * w * 0.9 * k;
+            let drift = (noise(fall.seed, n + 97) - 0.5) * w * 0.9 * k;
             let a = u + pw * col as f32 + drift;
             let shrink = 0.5 * k * pw.min(ph);
             let r = f.rect(a + shrink / 2.0, a + pw - shrink / 2.0, v, v + (ph - shrink).max(0.5));

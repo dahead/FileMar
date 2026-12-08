@@ -175,17 +175,41 @@ impl Order {
     }
 }
 
+/// One build of the towers, counted: what a press, a summary or a spotlight was made on is void once they were
+/// built anew.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(crate) struct TowersBuild(u64);
+
+impl TowersBuild {
+    /// The build after this one.
+    fn next(self) -> TowersBuild {
+        TowersBuild(self.0 + 1)
+    }
+
+    /// How many builds came before this one.
+    pub(crate) fn count(self) -> u64 {
+        self.0
+    }
+}
+
+/// The folder and the unit the view was set up for.
+#[derive(Clone, PartialEq, Eq)]
+struct ScaledFor {
+    folder: PathBuf,
+    unit: TimeUnit,
+}
+
 /// The items in the skyline's order with what they were built for, and the scratch they are built from.
 #[derive(Default)]
 struct Towers {
     /// The items in the skyline's order, for the towers (counted by `placed`) and the shown items they were built
     /// for.
-    order: Built<(u64, ViewStamp), Order>,
+    order: Built<(TowersBuild, ViewStamp), Order>,
     items_built: Option<ItemsKey>,
     /// The unit the towers were built for.
     built_unit: Option<TimeUnit>,
-    /// Counts the builds of the towers (a press on a segment is void once they were built anew).
-    placed: u64,
+    /// The build of the towers standing now.
+    placed: TowersBuild,
     /// Scratch: where each row stands on the axis and in its tower.
     times: Vec<When>,
     classes: Vec<StackClass>,
@@ -201,8 +225,7 @@ struct Scale {
     shapes: Vec<(TimeUnit, Shape)>,
     /// The unit that fits the items best.
     automatic: TimeUnit,
-    /// The folder and the unit the view was set up for.
-    scaled_for: Option<(PathBuf, TimeUnit)>,
+    scaled_for: Option<ScaledFor>,
     /// Where a new unit lands.
     pending_anchor: Option<Anchor>,
     pitch: f32,

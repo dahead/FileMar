@@ -6,6 +6,7 @@
 
 use super::Hit;
 use super::Timeline;
+use super::TowersBuild;
 use crate::model::{PosVec, SkyPos};
 use crate::theme::{self as tm, SkyColors};
 use filemar_fs::listing::FileType;
@@ -20,9 +21,9 @@ use gpui::Rgba;
 #[derive(Clone, PartialEq, Eq)]
 enum SpotKey {
     /// Items of one type: folders, or files with one extension (or none).
-    Kind { ty: FileType, placed: u64 },
+    Kind { ty: FileType, placed: TowersBuild },
     /// Names starting with the typed text (lowercase).
-    Typed { text: String, placed: u64 },
+    Typed { text: String, placed: TowersBuild },
 }
 
 #[derive(Default)]

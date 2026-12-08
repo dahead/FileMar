@@ -8,6 +8,8 @@
 //! runs of one class.
 
 use super::Timeline;
+use super::frame::Reach;
+use super::scenery::WindowAt;
 use super::spot::Light;
 use super::{Frame, Hit, Stand, fx, scenery};
 use crate::model::StackClass;
@@ -121,7 +123,7 @@ impl Timeline {
         light: Light,
     ) {
         let f = self.frame;
-        let (u0, u1) = f.lane_range();
+        let Reach { lo: u0, hi: u1 } = f.lane_range();
         let Some(order) = self.order(vcx) else { return };
         let w = self.bar();
         let detailed = f.unit >= tm::SEGMENT_MIN;
@@ -165,7 +167,9 @@ impl Timeline {
                     };
                     let color = light.tint(color, self.lit(pos), c, sky);
                     match class {
-                        StackClass::Folder => paint_folder(pt, &f, (a, b), (v0, v1 - gap), lit(color)),
+                        StackClass::Folder => {
+                            paint_folder(pt, &f, Reach { lo: a, hi: b }, Reach { lo: v0, hi: v1 - gap }, lit(color))
+                        }
                         StackClass::File(_) => pt.rect(f.rect(a, b, v0, v1 - gap), 0.0, lit(color)),
                     }
                     let shown = content && grow >= 1.0 && v1 <= st.hidden_from();
@@ -175,7 +179,9 @@ impl Timeline {
                     }
                     if windows && self.window_at(pos) {
                         let color = lit(window(self.lit(pos), sky));
-                        scenery::paint_window(pt, &f, (a, b), (v0, v1 - gap), color, (c.halo, shown));
+                        let at = if shown { WindowAt::Corner } else { WindowAt::Middle };
+                        let up = Reach { lo: v0, hi: v1 - gap };
+                        scenery::paint_window(pt, &f, Reach { lo: a, hi: b }, up, color, at, c.halo);
                     }
                 }
             } else {
@@ -194,7 +200,8 @@ impl Timeline {
                         let v1 = (v0 + (self.sky.weight(pos) * s).max(1.5)).min(h);
                         if v0 < h {
                             let color = lit(window(self.lit(pos), sky));
-                            scenery::paint_window(pt, &f, (a, b), (v0, v1), color, (false, false));
+                            let up = Reach { lo: v0, hi: v1 };
+                            scenery::paint_window(pt, &f, Reach { lo: a, hi: b }, up, color, WindowAt::Middle, false);
                         }
                     }
                 }
@@ -232,7 +239,7 @@ impl Timeline {
                 // A lit item the fade hides shows as a mark above the tower, a selected one too.
                 let mut hidden = tower.positions().from(self.first_hidden(i, st));
                 if spot && hidden.any(|pos| self.lit(pos)) {
-                    let (m0, m1) = st.mark();
+                    let Reach { lo: m0, hi: m1 } = st.mark();
                     pt.rect(f.rect(a, b, m0, m1), 1.0, faded(c.flash, light.0));
                 }
                 if any_selected
@@ -241,7 +248,7 @@ impl Timeline {
                         .from(self.first_hidden(i, st))
                         .any(|pos| vcx.core.sel().is_selected(order.by_pos[pos]))
                 {
-                    let (m0, m1) = st.mark();
+                    let Reach { lo: m0, hi: m1 } = st.mark();
                     pt.rect(f.rect(a, b, m0, m1), 1.0, selected);
                 }
             } else {
@@ -253,7 +260,7 @@ impl Timeline {
                 && tower.positions().contains(pos)
             {
                 // The hovered segment (its tooltip's), lit and outlined; a thin one at least two pixels.
-                let (v0, v1) = self.span(pos, st);
+                let Reach { lo: v0, hi: v1 } = self.span(pos, st);
                 let r = f.rect(a, b, v0, v1.max(v0 + 2.0));
                 pt.rect(r, 0.0, faded(c.flash, tm::HOVER_LIGHT * glow));
                 let line = v2(tm::HOVER_LINE, tm::HOVER_LINE);
@@ -276,7 +283,7 @@ impl Timeline {
     fn paint_marks(&self, vcx: &ViewRead<'_>, pt: &mut Painter, f: &Frame, i: TowerIx, st: Stand, c: &SkyColors) {
         let tower = self.sky[i];
         let ring = |pt: &mut Painter, pos: SkyPos, color: Rgba| {
-            let (v0, v1) = self.span(pos, st);
+            let Reach { lo: v0, hi: v1 } = self.span(pos, st);
             let r = f.rect(tower.u, tower.u + self.bar(), v0, v1.max(v0 + 2.0));
             pt.stroke(Rect::from_min_max(r.min - v2(2.0, 2.0), r.max + v2(2.0, 2.0)), 2.0, 1.5, color);
         };
@@ -298,7 +305,8 @@ impl Timeline {
 /// A folder segment from `v0` to `v1` up the tower spanning `a..b` along the axis, shaped like a folder seen from the
 /// side: its body, and its tab over the first part of its top with a notch beside it, so folders stand apart from
 /// the files' plain blocks. A segment too small for the shape is a plain block.
-fn paint_folder(pt: &mut Painter, f: &Frame, (a, b): (f32, f32), (v0, v1): (f32, f32), color: Rgba) {
+fn paint_folder(pt: &mut Painter, f: &Frame, along: Reach, up: Reach, color: Rgba) {
+    let (Reach { lo: a, hi: b }, Reach { lo: v0, hi: v1 }) = (along, up);
     let tab = ((v1 - v0) * tm::FOLDER_TAB_SHARE).min(tm::FOLDER_TAB);
     if tab < 1.0 || b - a < tm::FOLDER_MIN_WIDTH {
         pt.rect(f.rect(a, b, v0, v1), 0.0, color);

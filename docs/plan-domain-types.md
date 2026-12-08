@@ -522,7 +522,7 @@ Two sub-steps at different places in the order:
 
 - Findings: MT1, MT2, MT3, MT7, MT8.
 
-#### D35 Timeline view
+#### D35 Timeline view **done**
 
 - `StackClass::{Folder, File(FileClass)}`, `SkyPos`/`TowerIx`, `DateKind` as the date shown, `UnitSpan`, `TowerMove`,
   `PressOn`, `SpotKind`, `Orientation` from D3.

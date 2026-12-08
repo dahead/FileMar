@@ -4,6 +4,7 @@
 
 use super::Hit;
 use super::Timeline;
+use super::TowersBuild;
 use crate::model::{self, LabelRow, Stretch, TimeUnit, UnitSpan};
 use crate::theme::{self as tm, SkyColors};
 use filemar_ui_base::axis::Orientation;
@@ -17,7 +18,7 @@ use filemar_view::view_roles::TIP_SEPARATOR;
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct PlaqueKey {
     stretch: Stretch,
-    towers: u64,
+    towers: TowersBuild,
 }
 
 /// The summary last made: what it is for, its date and the rest (count, size).

@@ -158,7 +158,7 @@ impl Timeline {
 }
 
 /// A number in 0…1 from `i` and `k`, the same for every frame.
-fn hash(i: u32, k: u32) -> f32 {
+pub(super) fn noise(i: u32, k: u32) -> f32 {
     let mut x = i.wrapping_mul(0x9E37_79B1) ^ k.wrapping_mul(0x85EB_CA77);
     x ^= x >> 15;
     x = x.wrapping_mul(0x2C1B_3C6D);
@@ -191,11 +191,11 @@ pub(super) fn paint_stars(pt: &mut Painter, f: &Frame, c: &SkyColors, offset: f3
     let span = f.length() + 200.0;
     let base = c.stars;
     for i in 0..count {
-        let along = f.start() - 100.0 + (hash(i, 1) * span - offset * tm::STAR_PARALLAX).rem_euclid(span);
-        let v = 4.0 + hash(i, 2) * (depth - 4.0);
-        let size = hash(i, 3);
+        let along = f.start() - 100.0 + (noise(i, 1) * span - offset * tm::STAR_PARALLAX).rem_euclid(span);
+        let v = 4.0 + noise(i, 2) * (depth - 4.0);
+        let size = noise(i, 3);
         let radius = 0.45 + size * size * size * 1.15;
-        let alpha = (0.22 + hash(i, 4) * 0.7) * base * (1.0 - tm::STAR_DAWN_FADE * age(along - f.zero));
+        let alpha = (0.22 + noise(i, 4) * 0.7) * base * (1.0 - tm::STAR_DAWN_FADE * age(along - f.zero));
         pt.circle_filled(f.point(along - f.zero, v), radius, faded(c.star, alpha));
     }
 }
@@ -218,11 +218,11 @@ pub(super) fn paint_streaks(pt: &mut Painter, f: &Frame, c: &SkyColors, fx: &Eff
     let strength = s.strength;
     let color = c.streak;
     for j in 0..tm::STREAK_COUNT as u32 {
-        let v = hash(j, 6) * f.sky;
-        let speed = 0.5 + hash(j, 7);
-        let along = f.start() + hash(j, 8) * f.length() + s.toward.sign() * k * f.length() * 0.5 * speed;
-        let len = (1.0 - k) * (1.0 - k) * (60.0 + hash(j, 9) * 220.0) * strength;
-        let width = if hash(j, 10) < 0.3 { 1.5 } else { 1.0 };
+        let v = noise(j, 6) * f.sky;
+        let speed = 0.5 + noise(j, 7);
+        let along = f.start() + noise(j, 8) * f.length() + s.toward.sign() * k * f.length() * 0.5 * speed;
+        let len = (1.0 - k) * (1.0 - k) * (60.0 + noise(j, 9) * 220.0) * strength;
+        let width = if noise(j, 10) < 0.3 { 1.5 } else { 1.0 };
         let u = along - f.zero;
         // The tail trails behind the head.
         let (a, b) = match s.toward {

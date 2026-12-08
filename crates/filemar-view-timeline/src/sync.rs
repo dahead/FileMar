@@ -8,7 +8,7 @@ use super::Timeline;
 use super::fx::Travel;
 use crate::model::{self, StackClass, When};
 use crate::theme as tm;
-use crate::{Anchor, ItemsKey};
+use crate::{Anchor, ItemsKey, ScaledFor};
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::time::Timestamp;
 use filemar_fs::tree::FileClass;
@@ -94,7 +94,7 @@ impl Timeline {
         if self.towers.built_unit != Some(unit) {
             self.towers.built_unit = Some(unit);
             self.sky.build(&self.towers.times, &self.towers.classes, unit);
-            self.towers.placed += 1;
+            self.towers.placed = self.towers.placed.next();
             if let Some(order) = self.towers.order.rebuild((self.towers.placed, vcx.core.view_stamp())) {
                 order.by_pos.set(self.sky.rows().iter().map(|&row| vcx.core.shown().view()[row]));
                 order.item_pos.clear();
@@ -152,14 +152,14 @@ impl Timeline {
     /// Sets the view up for a new folder (or the view coming in) or a new unit. Returns the time travel to start.
     fn setup(&mut self, vcx: &mut ViewMut<'_>, unit: model::TimeUnit) -> Option<Travel> {
         match &self.scale.scaled_for {
-            Some((folder, u)) if *folder == vcx.core.folder() && *u == unit => None,
-            Some((folder, _)) if *folder == vcx.core.folder() && vcx.is_loading() => {
+            Some(s) if s.folder == vcx.core.folder() && s.unit == unit => None,
+            Some(s) if s.folder == vcx.core.folder() && vcx.is_loading() => {
                 // The unit that fits changes while the items stream in: nothing to travel to.
-                self.scale.scaled_for = Some((vcx.core.folder().to_path_buf(), unit));
+                self.scale.scaled_for = Some(ScaledFor { folder: vcx.core.folder().to_path_buf(), unit });
                 None
             }
-            Some((folder, _)) if *folder == vcx.core.folder() => {
-                self.scale.scaled_for = Some((vcx.core.folder().to_path_buf(), unit));
+            Some(s) if s.folder == vcx.core.folder() => {
+                self.scale.scaled_for = Some(ScaledFor { folder: vcx.core.folder().to_path_buf(), unit });
                 (self.motion.zoom, self.motion.glide) = (None, None);
                 // Reached by zooming: the skyline keeps its length; else it is spread over the view.
                 match self.scale.pending_pitch.take() {
@@ -171,7 +171,7 @@ impl Timeline {
                 std::mem::take(&mut self.scale.unit_requested).then_some(Travel::NewUnit)
             }
             _ => {
-                self.scale.scaled_for = Some((vcx.core.folder().to_path_buf(), unit));
+                self.scale.scaled_for = Some(ScaledFor { folder: vcx.core.folder().to_path_buf(), unit });
                 (self.motion.zoom, self.motion.glide) = (None, None);
                 (self.scale.fitted, self.scale.pending_pitch, self.scale.unit_requested) = (true, None, false);
                 self.scale.pending_anchor = None;
