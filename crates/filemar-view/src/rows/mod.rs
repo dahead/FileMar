@@ -1,8 +1,8 @@
 //! The rows component: what draws items as rows (details) or a grid of cells (list, tiles, icons) and the pieces
-//! around them – the column [`Header`] with its widths and auto widths, the group heads, the rubber band and the
-//! empty message. It knows no view and not the list: it works on a [`RowsCx`] (the list as the views see it, the
-//! [`RowFacts`] its cells need, the header it paints, the groups). The classic views paint with it, and metro's
-//! departures board.
+//! around them – the column [`Header`] with its widths and auto widths, what the list is ([`ListKind`], which adds
+//! columns of its own), the group heads, the rubber band and the empty message. It knows no view and not the list:
+//! it works on a [`RowsCx`] (the list as the views see it, the [`RowFacts`] its cells need, the header it paints,
+//! the groups). The classic views paint with it, and metro's departures board.
 
 mod auto;
 mod band;
@@ -12,14 +12,16 @@ mod grid;
 mod groups;
 mod header;
 mod header_input;
+mod list_kind;
 mod widths;
 
 pub use band::Band;
 pub use details::{THUMBNAIL_MIN, type_fallback};
 pub use facts::RowFacts;
-pub use header::Header;
-pub use header_input::{HeaderUse, reorder};
-pub use widths::{Shown, arrange};
+pub use header::{ColumnWidth, Header, ShownColumn};
+pub use header_input::{Click, HeaderUse, reorder};
+pub use list_kind::{ListColumns, ListKind};
+pub use widths::arrange;
 
 use super::layout::Layout;
 use super::paint::IconCtx;
@@ -89,8 +91,6 @@ pub struct RowsStyle {
     pub icon: f32,
     /// Every other row is shaded (the setting "alternating row colors", details).
     pub stripes: bool,
-    /// The shown folder syncs with a cloud (the status column).
-    pub cloud: bool,
 }
 
 impl<'v, 'a> RowsCx<'v, 'a> {

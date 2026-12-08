@@ -3,59 +3,57 @@
 //! column) or, by default, their auto width (the smallest that keeps their text readable). Dragging a
 //! border moves width between its two neighbors.
 
-use super::header::Header;
+use super::header::{ColumnWidth, Header, ShownColumn};
+use super::list_kind::ListColumns;
 use filemar_core::settings::{Column, ColumnWidths};
 use filemar_ui_base::theme::metrics as m;
 
-/// What decides which columns are shown besides the folder's look.
-pub struct Shown {
-    pub cloud: bool,
-    /// Search results are shown (the Folder column), of a full-text search (the Match column before it).
-    pub search: bool,
-    pub full_text: bool,
-    /// Comparing the two lists: the compare column right after the name.
-    pub compare: bool,
-    pub trash: bool,
-    /// A tag view or a compare result: its items lie in many folders (the Folder column).
-    pub tagged: bool,
-    /// Checksums were computed in a compare result (the Checksum column after the hash).
-    pub checksums: bool,
-}
-
-/// Lays out the visible columns into `avail` points (the status column only in cloud folders; search
-/// results get "Folder" and, for a full-text search, "Match" right after the name; the trash
-/// gets the original location; comparing the two lists the compare mark). While a border is dragged the list shows the dragged widths.
-pub fn arrange(h: &mut Header, columns: &[Column], widths: &ColumnWidths, shown: Shown, avail: f32) {
-    let Shown { cloud, search, full_text, trash, tagged, compare, checksums } = shown;
+/// Lays out the visible columns into `avail` points: the columns of the folder's look (the status column only in a
+/// cloud folder) and, where they belong, the columns that follow from what the list is (`list`). While a border is
+/// dragged the list shows the dragged widths.
+pub fn arrange(h: &mut Header, columns: &[Column], widths: &ColumnWidths, list: ListColumns, avail: f32) {
     h.cols.clear();
-    h.trash = trash;
+    h.kind = list.kind;
     h.avail = avail;
     let push = |c: Column, h: &mut Header| {
-        let live = h.live.iter().find(|e| e.0 == c).map(|e| e.1);
         let saved = || widths.get(c);
-        let w = live.or_else(saved).unwrap_or_else(|| h.auto.width(c).unwrap_or_else(|| default_width(c)));
-        h.cols.push((c, 0.0, w));
+        let width = h.live_width(c).or_else(saved).or_else(|| h.auto.width(c)).unwrap_or_else(|| default_width(c));
+        h.cols.push(ShownColumn { column: c, x: 0.0, width });
     };
     for &c in columns {
-        match c {
-            Column::Status if !cloud => continue,
-            Column::Folder | Column::Match | Column::Compare | Column::Checksum => continue,
-            _ => push(c, h),
+        let own = match c {
+            // Shown for what the list is, not for the folder's look.
+            Column::Folder | Column::Match | Column::Compare | Column::Checksum => false,
+            Column::Status => list.cloud,
+            Column::Name
+            | Column::Modified
+            | Column::Type
+            | Column::Size
+            | Column::Created
+            | Column::Accessed
+            | Column::Changed
+            | Column::Attributes
+            | Column::Dimensions
+            | Column::Duration
+            | Column::Tags
+            | Column::Hash => true,
+        };
+        if !own {
+            continue;
         }
-        if c == Column::Hash && checksums {
-            push(Column::Checksum, h);
-        }
-        if c == Column::Name && compare {
-            push(Column::Compare, h);
-        }
-        if c == Column::Name && (trash || tagged) {
-            push(Column::Folder, h);
-        }
-        if c == Column::Name && search {
-            if full_text {
-                push(Column::Match, h);
+        push(c, h);
+        if c == Column::Name {
+            if list.comparing {
+                push(Column::Compare, h);
             }
-            push(Column::Folder, h);
+            for &extra in list.kind.after_name() {
+                push(extra, h);
+            }
+        }
+        if c == Column::Hash
+            && let Some(extra) = list.kind.after_hash()
+        {
+            push(extra, h);
         }
     }
     fit(h);
@@ -67,21 +65,21 @@ pub fn arrange(h: &mut Header, columns: &[Column], widths: &ColumnWidths, shown:
 /// their smallest width; moved left, `c` shrinks down to its smallest width and its neighbor gets the room. The
 /// last column's border (the list's right edge, only a grip while the columns are wider than the list) changes that
 /// column alone. The name's width follows from the others when the list is laid out.
-pub(super) fn resize(start: &[(Column, f32)], c: Column, delta: f32, out: &mut Vec<(Column, f32)>) {
+pub(super) fn resize(start: &[ColumnWidth], c: Column, delta: f32, out: &mut Vec<ColumnWidth>) {
     out.clear();
     out.extend_from_slice(start);
-    let Some(i) = out.iter().position(|e| e.0 == c) else {
+    let Some(i) = out.iter().position(|e| e.column == c) else {
         return;
     };
-    let w0 = start[i].1;
+    let w0 = start[i].width;
     if i + 1 == out.len() {
-        out[i].1 = (w0 + delta).max(m::COLUMN_MIN_WIDTH.min(w0));
+        out[i].width = (w0 + delta).max(m::COLUMN_MIN_WIDTH.min(w0));
         return;
     }
     if delta <= 0.0 {
         let shrink = (-delta).min((w0 - m::COLUMN_MIN_WIDTH).max(0.0));
-        out[i].1 = w0 - shrink;
-        out[i + 1].1 += shrink;
+        out[i].width = w0 - shrink;
+        out[i + 1].width += shrink;
         return;
     }
     let mut wanted = delta;
@@ -90,12 +88,12 @@ pub(super) fn resize(start: &[(Column, f32)], c: Column, delta: f32, out: &mut V
         if wanted <= 0.0 {
             break;
         }
-        let take = (e.1 - m::COLUMN_MIN_WIDTH).clamp(0.0, wanted);
-        e.1 -= take;
+        let take = (e.width - m::COLUMN_MIN_WIDTH).clamp(0.0, wanted);
+        e.width -= take;
         wanted -= take;
         gained += take;
     }
-    out[i].1 = w0 + gained;
+    out[i].width = w0 + gained;
 }
 
 /// Width the fitting first shrinks a column to (names stay readable longest).
@@ -119,20 +117,20 @@ fn comfortable_width(c: Column) -> f32 {
 /// widths stay as they are: a wider list shows them again. Without a name column the columns keep their widths and
 /// only shrink to fit.
 fn fit(h: &mut Header) {
-    let fixed = h.resize.map(|r| r.0);
-    let name = h.cols.iter().position(|e| e.0 == Column::Name);
-    let others: f32 = h.cols.iter().filter(|e| e.0 != Column::Name).map(|e| e.2).sum();
+    let fixed = h.resizing();
+    let name = h.cols.iter().position(|e| e.column == Column::Name);
+    let others = |h: &Header| -> f32 { h.cols.iter().filter(|e| e.column != Column::Name).map(|e| e.width).sum() };
     let floor = if name.is_some() { comfortable_width(Column::Name) } else { 0.0 };
-    let mut over = others + floor - h.avail;
+    let mut over = others(h) + floor - h.avail;
     let stages: [fn(Column) -> f32; 2] = [comfortable_width, |_| m::COLUMN_MIN_WIDTH];
     for floor in stages {
         if over <= 0.0 {
             break;
         }
-        let spare = |&(c, _, w): &(Column, f32, f32)| match c {
+        let spare = |e: &ShownColumn| match e.column {
             Column::Name => 0.0,
-            _ if Some(c) == fixed => 0.0,
-            _ => (w - floor(c)).max(0.0),
+            c if Some(c) == fixed => 0.0,
+            c => (e.width - floor(c)).max(0.0),
         };
         let room: f32 = h.cols.iter().map(spare).sum();
         if room <= 0.0 {
@@ -140,18 +138,17 @@ fn fit(h: &mut Header) {
         }
         let share = (over / room).min(1.0);
         for e in &mut h.cols {
-            e.2 -= spare(e) * share;
+            e.width -= spare(e) * share;
         }
         over -= room * share;
     }
     if let Some(i) = name {
-        let others: f32 = h.cols.iter().filter(|e| e.0 != Column::Name).map(|e| e.2).sum();
-        h.cols[i].2 = (h.avail - others).max(m::COLUMN_MIN_WIDTH);
+        h.cols[i].width = (h.avail - others(h)).max(m::COLUMN_MIN_WIDTH);
     }
     let mut x = 0.0;
     for e in &mut h.cols {
-        e.1 = x;
-        x += e.2;
+        e.x = x;
+        x += e.width;
     }
 }
 

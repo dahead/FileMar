@@ -1,6 +1,6 @@
 //! Rows of the details view: icon and name, then one cell per shown column.
 
-use super::{Frame, RowFacts, RowsCx, RowsStyle};
+use super::{Frame, RowFacts, RowsCx, RowsStyle, ShownColumn};
 use crate::marks;
 use crate::paint::{self, IconCtx, ItemState};
 use crate::view_cx::ViewMut;
@@ -44,7 +44,7 @@ pub(super) fn paint(
         marks::bar(painter, rect, vcx.compare_marks().and_then(|m| m.get(item).copied()), p);
         let it = *vcx.core.listing().item(item);
         let fade = vcx.fade(item, &it);
-        for &(c, x, w) in &header.cols {
+        for &ShownColumn { column: c, x, width: w } in &header.cols {
             let cell = Rect::from_min_size(v2(rect.left() + x, rect.top()), v2(w, rect.height()));
             let clip = cell.shrink2(v2(1.0, 0.0)).intersect(frame.clip);
             if !clip.is_positive() {
@@ -91,11 +91,7 @@ pub(super) fn paint(
                         vcx.core.viewport_mut().put_scratch(text);
                     }
                 }
-                Column::Status => {
-                    if style.cloud {
-                        painter.clipped(clip, |pt| paint::cloud_status(pt, cell.center(), &it, p));
-                    }
-                }
+                Column::Status => painter.clipped(clip, |pt| paint::cloud_status(pt, cell.center(), &it, p)),
                 _ => {
                     let mut text = vcx.core.viewport_mut().take_scratch();
                     let right = cell_text(vcx, *facts, &mut *ic.icons, c, item, &it, &mut text);

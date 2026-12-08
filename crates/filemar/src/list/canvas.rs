@@ -99,29 +99,19 @@ impl FileList {
         let s = SettingsStore::read(cx);
         let (icon, thumbnails_on, stripes) = (self.icon_size(), s.list.show_thumbnails, s.list.alternating_rows);
         let area = Rect::from_bounds(bounds);
-        let mut cloud = false;
         let mode = self.classic_mode();
         let layout = match mode {
             ClassicMode::Details => {
-                cloud = self.annotations.places().is_cloud();
-                let shown = rows::Shown {
-                    cloud,
-                    search: self.search_scope().is_some(),
-                    full_text: self.search_scope().is_some_and(super::Scope::is_contents),
-                    trash: self.in_trash(),
-                    tagged: self.in_tag_view() || self.in_compare_view(),
-                    checksums: self.has_checksums(),
-                    compare: self.is_comparing(),
-                };
+                let list = self.list_columns();
                 let avail = area.width() - 2.0 * m::LIST_MARGIN - filemar_view::scroll::BAR;
-                if self.with_rows(views, |r| r.auto_widths_stale()) {
+                if self.with_rows(views, |r| r.auto_widths_stale(list.kind)) {
                     cx.update_global::<Icons, _>(|icons, cx| {
                         let mut painter = Painter::new(window, cx);
-                        self.with_rows(views, |r| r.measure_auto_widths(&mut painter, icons));
+                        self.with_rows(views, |r| r.measure_auto_widths(&mut painter, icons, list.kind));
                     });
                 }
                 let classic = filemar_core::folder_view::CLASSIC.get(&self.look.views);
-                rows::arrange(&mut views.classic.header, &classic.columns, &classic.widths, shown, avail);
+                rows::arrange(&mut views.classic.header, &classic.columns, &classic.widths, list, avail);
                 Layout::details(views.classic.header.total_width(), icon, self.grouping.rows())
             }
             ClassicMode::List => Layout::list(area.size(), icon),
@@ -166,7 +156,7 @@ impl FileList {
         self.core.pointer_mut().tip = None;
         let scale = window.scale_factor();
         let this = cx.entity().downgrade();
-        let style = RowsStyle { icon, stripes, cloud };
+        let style = RowsStyle { icon, stripes };
         let shown_rows = cx.update_global::<Icons, _>(|icons, cx| {
             self.core.content_mut().icon_generation(icons);
             icons.drop_evicted(window, cx);
@@ -197,7 +187,7 @@ impl FileList {
             shown_rows
         });
         // The media facts (dimensions, duration) of the rows the details view shows.
-        if header && shows_media(views.classic.header.cols.iter().map(|&(c, ..)| c)) {
+        if header && shows_media(views.classic.header.cols.iter().map(|c| c.column)) {
             self.request_media(shown_rows);
         }
         if self.core.pointer().tip.map(|t| t.1) != old_tip {

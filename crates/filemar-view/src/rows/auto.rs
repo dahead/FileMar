@@ -6,7 +6,8 @@
 
 use super::RowsCx;
 use super::details;
-use super::header::{header_label, sort_key};
+use super::header::{ColumnWidth, header_label, sort_key};
+use super::list_kind::ListKind;
 use crate::view_host::ItemIcons;
 use filemar_core::settings::Column;
 use filemar_fs::listing::FileType;
@@ -42,7 +43,7 @@ const STATUS_WIDTH: f32 = 44.0;
 
 #[derive(Default)]
 pub struct AutoWidths {
-    widths: Vec<(Column, f32)>,
+    widths: Vec<ColumnWidth>,
     key: u64,
     /// Some type names were not known yet when measured, and when.
     pending: Option<Instant>,
@@ -51,18 +52,18 @@ pub struct AutoWidths {
 impl AutoWidths {
     /// The auto width of `c` (`None`: not measured, or a column without one).
     pub fn width(&self, c: Column) -> Option<f32> {
-        self.widths.iter().find(|e| e.0 == c).map(|e| e.1)
+        ColumnWidth::of(&self.widths, c)
     }
 }
 
 impl RowsCx<'_, '_> {
-    /// Whether the auto widths must be measured again (cheap: no walk over the items).
-    pub fn auto_widths_stale(&self) -> bool {
+    /// Whether the auto widths must be measured again for a list of `kind` (cheap: no walk over the items).
+    pub fn auto_widths_stale(&self, kind: ListKind) -> bool {
         let auto = &self.header.auto;
-        auto.key != self.auto_widths_key() || auto.pending.is_some_and(|at| at.elapsed() >= PENDING_RETRY)
+        auto.key != self.auto_widths_key(kind) || auto.pending.is_some_and(|at| at.elapsed() >= PENDING_RETRY)
     }
 
-    fn auto_widths_key(&self) -> u64 {
+    fn auto_widths_key(&self, kind: ListKind) -> u64 {
         let core = &*self.vcx.core;
         let mut h = std::hash::DefaultHasher::new();
         (
@@ -72,22 +73,19 @@ impl RowsCx<'_, '_> {
             self.vcx.sized_count(),
         )
             .hash(&mut h);
-        let trash = self.in_trash();
-        trash.hash(&mut h);
-        // The date format and the language (a sample date and the headers in the current one).
+        // The date format and the language (a sample date and the headers in the current one, as `kind` names them).
         let mut sample = String::new();
         format::date(Some(Timestamp::now()), &mut sample);
         sample.hash(&mut h);
         for c in AUTO {
-            header_label(c, trash).hash(&mut h);
+            header_label(c, kind).hash(&mut h);
         }
         h.finish()
     }
 
-    /// Measures the auto widths of every column that has one.
-    pub fn measure_auto_widths(&mut self, painter: &mut Painter, icons: &mut dyn ItemIcons) {
-        let key = self.auto_widths_key();
-        let trash = self.in_trash();
+    /// Measures the auto widths of every column that has one, under the headers of a list of `kind`.
+    pub fn measure_auto_widths(&mut self, painter: &mut Painter, icons: &mut dyn ItemIcons, kind: ListKind) {
+        let key = self.auto_widths_key(kind);
         let color = self.vcx.core.palette().text;
         let mut text = String::new();
         let mut measure = |s: &str| f32::from(painter.shape(s, Size::Body, color).width());
@@ -126,9 +124,9 @@ impl RowsCx<'_, '_> {
             };
             // Sortable columns keep room for the sort chevron at the right edge, whichever column is sorted.
             let arrow = if sort_key(c).is_some() { 2.0 * m::SORT_ARROW_HALF + m::SORT_ARROW_GAP } else { 0.0 };
-            let header = measure(header_label(c, trash)) + arrow;
+            let header = measure(header_label(c, kind)) + arrow;
             let width = (content.max(header) + 2.0 * m::CELL_PAD + 2.0).ceil().max(m::COLUMN_MIN_WIDTH);
-            widths.push((c, width));
+            widths.push(ColumnWidth { column: c, width });
         }
         let auto = &mut self.header.auto;
         auto.widths = widths;
@@ -173,10 +171,5 @@ impl RowsCx<'_, '_> {
             widest = widest.max(measure(text));
         }
         (widest, missing)
-    }
-
-    /// The trash is shown (its columns say what they hold there).
-    fn in_trash(&self) -> bool {
-        matches!(self.vcx.core.place(), Some(filemar_fs::path::Place::Trash))
     }
 }

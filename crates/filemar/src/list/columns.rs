@@ -1,19 +1,33 @@
-//! The list's side of the column header ([`filemar_view::rows::Header`]): it runs what the header answers to the pointer
+//! The list's side of the column header ([`filemar_view::rows::Header`]): it says what the list is, as far as its
+//! columns follow from it ([`FileList::list_columns`]), runs what the header answers to the pointer
 //! (saves widths and the columns' order in the folder's look, sorts) and builds the column menu (right click on the
 //! header: [`ListEvent::ColumnMenu`] with [`FileList::column_menu_entries`]).
 
 use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
+use filemar_fs::path::Place;
 use filemar_ui_base::geom::V2;
-use filemar_view::rows::{self, Header, HeaderUse};
+use filemar_view::rows::{self, Click, ColumnWidth, Header, HeaderUse, ListColumns, ListKind};
 use gpui::Context;
 
 impl FileList {
-    /// Primary press on the header at window position `p` (`clicks`: 2 for a double click); returns whether the
-    /// header took it.
-    pub(super) fn header_down(&mut self, views: &mut ViewStates, p: V2, clicks: usize, cx: &mut Context<Self>) -> bool {
+    /// What decides the list's columns besides the folder's look: what its items are (a search's hits first, else
+    /// by the shown place), whether the folder syncs with a cloud and whether the two lists are compared.
+    pub(super) fn list_columns(&self) -> ListColumns {
+        let kind = match (self.search_scope(), self.core.place()) {
+            (Some(scope), _) => ListKind::Search { full_text: scope.is_contents() },
+            (None, Some(Place::Trash)) => ListKind::Trash,
+            (None, Some(Place::Tag(_))) => ListKind::Tagged,
+            (None, Some(Place::Compare(_))) => ListKind::Compare { checksums: self.has_checksums() },
+            (None, _) => ListKind::Folder,
+        };
+        ListColumns { kind, cloud: self.annotations.places().is_cloud(), comparing: self.is_comparing() }
+    }
+
+    /// Primary press on the header at window position `p`; returns whether the header took it.
+    pub(super) fn header_down(&mut self, views: &mut ViewStates, p: V2, click: Click, cx: &mut Context<Self>) -> bool {
         let Some(header) = self.header_shown(views) else { return false };
-        let used = header.press(p, clicks);
+        let used = header.press(p, click);
         self.header_used(views, used, cx)
     }
 
@@ -56,8 +70,8 @@ impl FileList {
                 cx.notify();
             }
             HeaderUse::SaveWidths(changed) => self.edit_classic_look(views, cx, |l| {
-                for (c, w) in changed {
-                    l.widths.set(c, w);
+                for ColumnWidth { column, width } in changed {
+                    l.widths.set(column, width);
                 }
             }),
             HeaderUse::Sort(key) => self.sort_by_user(views, self.core.shown().sort().clicked(key), cx),

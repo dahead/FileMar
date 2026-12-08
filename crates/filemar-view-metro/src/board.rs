@@ -20,7 +20,7 @@ use filemar_ui_base::theme::metrics as m;
 use filemar_view::core::ListCore;
 use filemar_view::layout::Layout;
 use filemar_view::paint::IconCtx;
-use filemar_view::rows::{Frame, Header, RowsCx, RowsStyle};
+use filemar_view::rows::{Frame, Header, RowsCx, RowsStyle, ShownColumn};
 use filemar_view::scroll;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::with_icons;
@@ -161,7 +161,10 @@ impl Board {
         let size = tm::BOARD_SIZE_COLUMN.min(width / 2.0);
         let cols = &mut self.header.cols;
         cols.clear();
-        cols.extend([(Column::Name, 0.0, width - size), (Column::Size, width - size, size)]);
+        cols.extend([
+            ShownColumn { column: Column::Name, x: 0.0, width: width - size },
+            ShownColumn { column: Column::Size, x: width - size, width: size },
+        ]);
         let layout = Layout::Details { row_h, top: tm::BOARD_TITLE, width, groups: Default::default() };
         let core = &mut *vcx.core;
         let n = core.shown().view().len();
@@ -188,7 +191,7 @@ impl Board {
         // The focus ring shows where the keyboard is: on the board or on the map.
         let keyboard = core.viewport().keyboard_focus();
         core.viewport_mut().set_keyboard_focus(keyboard && self.focus);
-        let style = RowsStyle { icon, stripes, cloud: false };
+        let style = RowsStyle { icon, stripes };
         let mut rows = RowsCx::of_view(vcx, &mut self.header);
         pt.clipped(body, |pt| rows.paint_items(pt, &frame, ic, style));
         rows.vcx.core.viewport_mut().set_keyboard_focus(keyboard);
@@ -335,7 +338,7 @@ impl Board {
         self.rect?;
         let row = row_of(vcx.core.shown().view(), item)?;
         let item = vcx.core.viewport().layout().item_rect(row).translate(vcx.core.viewport().origin());
-        let (_, x, w) = *self.header.cols.iter().find(|c| c.0 == Column::Name)?;
+        let ShownColumn { x, width: w, .. } = self.header.column(Column::Name)?;
         let left = item.left() + x + m::CELL_PAD + m::ICON_SMALL + m::ICON_GAP - 4.0;
         let (h, cy) = (m::LIST_ROW_HEIGHT - 4.0, item.center().y);
         Some(Rect::from_min_max(v2(left, cy - h / 2.0), v2(item.left() + x + w - 4.0, cy + h / 2.0)))

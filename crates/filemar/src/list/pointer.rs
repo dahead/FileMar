@@ -10,7 +10,7 @@ use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::SelectMode;
 use filemar_ui_base::geom::V2;
 use filemar_view::pointer::DRAG_THRESHOLD;
-use filemar_view::rows::Band;
+use filemar_view::rows::{Band, Click};
 use filemar_view::view_cx::ViewEvent;
 use gpui::{Context, Modifiers, MouseButton, MouseDownEvent, Window};
 use std::time::Instant;
@@ -43,7 +43,7 @@ impl FileList {
         let mode = if command { SelectMode::Add } else { SelectMode::Replace };
         match button {
             MouseButton::Left => {
-                if self.header_down(views, p, clicks, cx) || self.core.viewport_mut().scroll_mut().press(p) {
+                if self.header_down(views, p, Click::of(clicks), cx) || self.core.viewport_mut().scroll_mut().press(p) {
                     cx.notify();
                     return;
                 }
