@@ -2,7 +2,7 @@
 //! foreground/background from the app palette (so the terminal sits in the theme like the file list).
 
 use filemar_core::folder_colors::Rgb;
-use filemar_term::{Cell, Color};
+use filemar_term::{Attrs, Cell, Color};
 use filemar_ui_base::color::{RgbExt as _, hex as c};
 use filemar_ui_base::theme::{self, Palette};
 use gpui::Rgba;
@@ -90,7 +90,7 @@ impl Colors {
 
     /// Foreground and background of a cell after bold-as-bright, inverse, dim and hidden.
     pub(super) fn resolve(&self, cell: &Cell) -> (Rgba, Rgba) {
-        let bold = cell.attrs & Cell::BOLD != 0;
+        let bold = cell.attrs.contains(Attrs::BOLD);
         let mut fg = match cell.fg {
             Color::Default => self.fg,
             Color::Indexed(i) if bold && i < 8 => self.indexed(i + 8),
@@ -102,13 +102,13 @@ impl Colors {
             Color::Indexed(i) => self.indexed(i),
             Color::Rgb(r, g, b) => Rgb(r, g, b).to_rgba(),
         };
-        if cell.attrs & Cell::INVERSE != 0 {
+        if cell.attrs.contains(Attrs::INVERSE) {
             std::mem::swap(&mut fg, &mut bg);
         }
-        if cell.attrs & Cell::DIM != 0 {
+        if cell.attrs.contains(Attrs::DIM) {
             fg = theme::mix(fg, bg, 0.4);
         }
-        if cell.attrs & Cell::HIDDEN != 0 {
+        if cell.attrs.contains(Attrs::HIDDEN) {
             fg = bg;
         }
         (fg, bg)

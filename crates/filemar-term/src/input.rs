@@ -4,6 +4,7 @@
 //! without text of their own and Ctrl/Alt combinations.
 
 use super::modes::{Modes, MouseMode};
+use super::pos::CellPos;
 use std::io::Write;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,8 +25,23 @@ pub enum Key {
     PageDown,
     Insert,
     Delete,
-    /// F1 … F12.
-    F(u8),
+    F(FunctionKey),
+}
+
+/// One of the function keys F1 … F12.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FunctionKey(u8);
+
+impl FunctionKey {
+    /// The key F`number`; `None` unless `number` is 1 … 12.
+    pub fn new(number: u8) -> Option<FunctionKey> {
+        (1..=12).contains(&number).then_some(FunctionKey(number))
+    }
+
+    /// 1 for F1 … 12 for F12.
+    pub fn number(self) -> u8 {
+        self.0
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -95,16 +111,17 @@ pub fn encode_key(key: Key, mods: Mods, modes: &Modes, out: &mut Vec<u8>) -> boo
             };
             tilde(n, m, out);
         }
-        Key::F(n @ 1..=4) => {
-            let c = b"PQRS"[n as usize - 1] as char;
-            if m > 1 {
-                let _ = write!(out, "\x1b[1;{m}{c}");
-            } else {
-                let _ = write!(out, "\x1bO{c}");
+        Key::F(f) => match usize::from(f.number()) {
+            n @ 1..=4 => {
+                let c = b"PQRS"[n - 1] as char;
+                if m > 1 {
+                    let _ = write!(out, "\x1b[1;{m}{c}");
+                } else {
+                    let _ = write!(out, "\x1bO{c}");
+                }
             }
-        }
-        Key::F(n @ 5..=12) => tilde([15, 17, 18, 19, 20, 21, 23, 24][n as usize - 5], m, out),
-        Key::F(_) => return false,
+            n => tilde([15, 17, 18, 19, 20, 21, 23, 24][n - 5], m, out),
+        },
     }
     true
 }
@@ -165,8 +182,8 @@ pub enum MouseEvent {
     WheelDown,
 }
 
-/// Appends a mouse report for cell `col`, `row` (0-based) if the program asked for this kind of event.
-pub fn encode_mouse(event: MouseEvent, col: usize, row: usize, mods: Mods, modes: &Modes, out: &mut Vec<u8>) -> bool {
+/// Appends a mouse report for the cell `at` if the program asked for this kind of event.
+pub fn encode_mouse(event: MouseEvent, at: CellPos, mods: Mods, modes: &Modes, out: &mut Vec<u8>) -> bool {
     let wanted = match (event, modes.mouse) {
         (_, MouseMode::Off) => false,
         (MouseEvent::Motion(MouseButton::None), mode) => mode == MouseMode::Motion,
@@ -192,12 +209,12 @@ pub fn encode_mouse(event: MouseEvent, col: usize, row: usize, mods: Mods, modes
     code += 4 * mods.shift as u32 + 8 * mods.alt as u32 + 16 * mods.ctrl as u32;
     if modes.sgr_mouse {
         let end = if release { 'm' } else { 'M' };
-        let _ = write!(out, "\x1b[<{code};{};{}{end}", col + 1, row + 1);
+        let _ = write!(out, "\x1b[<{code};{};{}{end}", at.col + 1, at.row + 1);
     } else {
         // Classic encoding: release has no button, coordinates are limited to 223.
         let code = if release { 3 + (code & !3) } else { code };
         let pos = |v: usize| (v.min(222) + 33) as u8;
-        out.extend_from_slice(&[0x1b, b'[', b'M', (code + 32) as u8, pos(col), pos(row)]);
+        out.extend_from_slice(&[0x1b, b'[', b'M', (code + 32) as u8, pos(at.col), pos(at.row)]);
     }
     true
 }

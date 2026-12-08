@@ -1,9 +1,11 @@
 //! The cursor and what it writes with: position, pen, the saved cursors (DECSC), the character sets, and how
 //! printed characters land on the screen (wide characters, combining marks, emoji sequences, delayed wrap).
 
-use super::cell::Cell;
+use super::cell::{Cell, Width};
+use super::charset::{Charset, Charsets, Slot};
 use super::cursor::{Cursor, Pen, Saved};
 use super::modes::{CursorShape, ScreenKind};
+use super::pos::CellPos;
 use super::screen::Screen;
 use unicode_width::UnicodeWidthChar;
 
@@ -38,9 +40,7 @@ pub(crate) struct Writer {
     cursor: Cursor,
     /// DECSC's saved cursor, one per screen.
     saved: SavedPerScreen,
-    /// G0/G1 use the DEC line drawing set; `gl` is the active one (SI/SO).
-    charsets: [bool; 2],
-    gl: usize,
+    charsets: Charsets,
     last_char: char,
     /// A zero-width joiner was just added to a cell: the next character joins that cell too.
     joining: bool,
@@ -52,17 +52,16 @@ impl Writer {
         Writer {
             cursor: Cursor::default(),
             saved: Default::default(),
-            charsets: [false; 2],
-            gl: 0,
+            charsets: Charsets::default(),
             last_char: ' ',
             joining: false,
             shape: CursorShape::Block,
         }
     }
 
-    /// Cursor row and column.
-    pub(crate) fn position(&self) -> (usize, usize) {
-        (self.cursor.row, self.cursor.col)
+    /// The cell the cursor is on.
+    pub(crate) fn position(&self) -> CellPos {
+        self.cursor.pos
     }
 
     pub(crate) fn shape(&self) -> CursorShape {
@@ -93,86 +92,83 @@ impl Writer {
     }
 
     pub(crate) fn carriage_return(&mut self) {
-        self.cursor.col = 0;
+        self.cursor.pos.col = 0;
         self.cursor.pending_wrap = false;
     }
 
     pub(crate) fn backspace(&mut self) {
-        self.cursor.col = self.cursor.col.saturating_sub(1);
+        self.cursor.pos.col = self.cursor.pos.col.saturating_sub(1);
         self.cursor.pending_wrap = false;
     }
 
-    /// Selects G0 or G1 (SI/SO).
-    pub(crate) fn shift(&mut self, gl: usize) {
-        self.gl = gl;
+    /// Makes the set in `slot` the one printing uses (SI/SO).
+    pub(crate) fn shift(&mut self, slot: Slot) {
+        self.charsets.shift(slot);
     }
 
-    /// G0 or G1 uses the DEC line drawing set (`dec`) or ASCII.
-    pub(crate) fn designate(&mut self, set: usize, dec: bool) {
-        self.charsets[set] = dec;
+    /// Puts `charset` into `slot`.
+    pub(crate) fn designate(&mut self, slot: Slot, charset: Charset) {
+        self.charsets.designate(slot, charset);
     }
 
-    /// Moves the cursor to `row`, `col` (absolute, clamped).
-    pub(crate) fn goto(&mut self, screen: &Screen, row: usize, col: usize) {
-        self.cursor.row = row.min(screen.lines() - 1);
-        self.cursor.col = col.min(screen.cols() - 1);
+    /// Moves the cursor to the cell `to` (absolute, clamped).
+    pub(crate) fn goto(&mut self, screen: &Screen, to: CellPos) {
+        self.cursor.pos = CellPos { row: to.row.min(screen.lines() - 1), col: to.col.min(screen.cols() - 1) };
         self.cursor.pending_wrap = false;
     }
 
     /// Cursor addressing (CUP, VPA): rows count from the scroll region's top in origin mode.
-    pub(crate) fn goto_origin(&mut self, screen: &Screen, row: usize, col: usize) {
-        let (top, bottom) = screen.row_bounds();
-        self.goto(screen, (top + row).min(bottom - 1), col);
+    pub(crate) fn goto_origin(&mut self, screen: &Screen, to: CellPos) {
+        let bounds = screen.row_bounds();
+        self.goto(screen, to.with_row((bounds.top + to.row).min(bounds.bottom - 1)));
     }
 
     /// Line feed: down one row, scrolling the region at its bottom edge.
     pub(crate) fn linefeed(&mut self, screen: &mut Screen) {
         self.cursor.pending_wrap = false;
-        if self.cursor.row + 1 == screen.region().1 {
+        if self.cursor.pos.row + 1 == screen.region().bottom {
             screen.scroll_up(1, self.blank());
-        } else if self.cursor.row + 1 < screen.lines() {
-            self.cursor.row += 1;
+        } else if self.cursor.pos.row + 1 < screen.lines() {
+            self.cursor.pos.row += 1;
         }
     }
 
     /// Reverse index: up one row, scrolling the region down at its top edge.
     pub(crate) fn reverse_index(&mut self, screen: &mut Screen) {
         self.cursor.pending_wrap = false;
-        if self.cursor.row == screen.region().0 {
+        if self.cursor.pos.row == screen.region().top {
             screen.scroll_down(1, self.blank());
         } else {
-            self.cursor.row = self.cursor.row.saturating_sub(1);
+            self.cursor.pos.row = self.cursor.pos.row.saturating_sub(1);
         }
     }
 
     pub(crate) fn tab_forward(&mut self, screen: &Screen, n: usize) {
         for _ in 0..n {
-            self.cursor.col = screen.next_tab(self.cursor.col);
+            self.cursor.pos.col = screen.next_tab(self.cursor.pos.col);
         }
         self.cursor.pending_wrap = false;
     }
 
     pub(crate) fn tab_backward(&mut self, screen: &Screen, n: usize) {
         for _ in 0..n {
-            self.cursor.col = screen.prev_tab(self.cursor.col);
+            self.cursor.pos.col = screen.prev_tab(self.cursor.pos.col);
         }
         self.cursor.pending_wrap = false;
     }
 
     pub(crate) fn save(&mut self, screen: &Screen) {
         let modes = screen.modes();
-        *self.saved.of(modes.screen) =
-            Saved { cursor: self.cursor, origin: modes.origin, charsets: self.charsets, gl: self.gl };
+        *self.saved.of(modes.screen) = Saved { cursor: self.cursor, origin: modes.origin, charsets: self.charsets };
     }
 
     pub(crate) fn restore(&mut self, screen: &mut Screen) {
         let s = *self.saved.of(screen.modes().screen);
         self.cursor = s.cursor;
-        self.cursor.row = self.cursor.row.min(screen.lines() - 1);
-        self.cursor.col = self.cursor.col.min(screen.cols() - 1);
+        self.cursor.pos.row = self.cursor.pos.row.min(screen.lines() - 1);
+        self.cursor.pos.col = self.cursor.pos.col.min(screen.cols() - 1);
         screen.modes_mut().origin = s.origin;
         self.charsets = s.charsets;
-        self.gl = s.gl;
     }
 
     /// Shows screen `to` (the alternate one starts empty); with [`SaveCursor::Yes`] the cursor is saved on the way
@@ -194,8 +190,7 @@ impl Writer {
     pub(crate) fn soft_reset(&mut self) {
         self.cursor.pen = Pen::default();
         self.cursor.pending_wrap = false;
-        self.charsets = [false; 2];
-        self.gl = 0;
+        self.charsets = Charsets::default();
         self.saved = Default::default();
     }
 
@@ -208,27 +203,26 @@ impl Writer {
             ScreenKind::Primary => &mut self.cursor,
             ScreenKind::Alternate => &mut self.saved.of(ScreenKind::Primary).cursor,
         };
-        (primary.row, primary.col) = screen.reflow_primary(cols, lines, (primary.row, primary.col));
+        primary.pos = screen.reflow_primary(cols, lines, primary.pos);
         primary.pending_wrap = false;
-        let shift = screen.fit_alt(cols, lines, self.cursor.row);
+        let shift = screen.fit_alt(cols, lines, self.cursor.pos.row);
         match shown {
             ScreenKind::Primary => {}
             ScreenKind::Alternate => {
-                self.cursor.row = (self.cursor.row as isize + shift).clamp(0, lines as isize - 1) as usize;
+                self.cursor.pos.row = (self.cursor.pos.row as isize + shift).clamp(0, lines as isize - 1) as usize;
             }
         }
-        self.cursor.col = self.cursor.col.min(cols - 1);
+        self.cursor.pos.col = self.cursor.pos.col.min(cols - 1);
         self.cursor.pending_wrap = false;
         for saved in [&mut self.saved.primary, &mut self.saved.alternate] {
-            saved.cursor.row = saved.cursor.row.min(lines - 1);
-            saved.cursor.col = saved.cursor.col.min(cols - 1);
+            saved.cursor.pos.row = saved.cursor.pos.row.min(lines - 1);
+            saved.cursor.pos.col = saved.cursor.pos.col.min(cols - 1);
         }
     }
 
     /// Prints `c` in the current character set.
     pub(crate) fn print(&mut self, screen: &mut Screen, c: char) {
-        let c = if self.charsets[self.gl] { dec_graphics(c) } else { c };
-        self.put_char(screen, c);
+        self.put_char(screen, self.charsets.map(c));
     }
 
     fn put_char(&mut self, screen: &mut Screen, c: char) {
@@ -243,22 +237,22 @@ impl Writer {
         let cols = screen.cols();
         let modes = *screen.modes();
         if self.cursor.pending_wrap && modes.autowrap {
-            let row = self.cursor.row;
+            let row = self.cursor.pos.row;
             screen.grid_mut().row_mut(row).set_wrapped(true);
-            self.cursor.col = 0;
+            self.cursor.pos.col = 0;
             self.linefeed(screen);
         }
-        if width == 2 && self.cursor.col + 1 >= cols {
+        if width == 2 && self.cursor.pos.col + 1 >= cols {
             if !modes.autowrap {
                 return;
             }
-            let (row, col, blank) = (self.cursor.row, self.cursor.col, self.blank());
-            screen.grid_mut().erase(row, col, cols, blank);
+            let (CellPos { row, col }, blank) = (self.cursor.pos, self.blank());
+            screen.grid_mut().erase(row, col..cols, blank);
             screen.grid_mut().row_mut(row).set_wrapped(true);
-            self.cursor.col = 0;
+            self.cursor.pos.col = 0;
             self.linefeed(screen);
         }
-        let (row, col) = (self.cursor.row, self.cursor.col);
+        let CellPos { row, col } = self.cursor.pos;
         let pen = self.cursor.pen;
         if modes.insert {
             let blank = self.blank();
@@ -269,30 +263,32 @@ impl Writer {
         grid.split_wide(row, col + width);
         let r = grid.row_mut(row);
         r.touch();
-        let wide = if width == 2 { Cell::WIDE } else { 0 };
+        let styled = Cell { fg: pen.fg, bg: pen.bg, attrs: pen.attrs, ..Cell::BLANK };
         let cells = r.cells_mut();
-        cells[col] = Cell { ch: c, fg: pen.fg, bg: pen.bg, attrs: pen.attrs | wide, marks: 0 };
         if width == 2 {
-            cells[col + 1] = Cell { ch: ' ', fg: pen.fg, bg: pen.bg, attrs: pen.attrs | Cell::SPACER, marks: 0 };
+            cells[col] = Cell { ch: c, width: Width::WideHead, ..styled };
+            cells[col + 1] = Cell { width: Width::WideTail, ..styled };
+        } else {
+            cells[col] = Cell { ch: c, ..styled };
         }
         self.last_char = c;
         if col + width >= cols {
-            self.cursor.col = cols - 1;
+            self.cursor.pos.col = cols - 1;
             self.cursor.pending_wrap = modes.autowrap;
         } else {
-            self.cursor.col = col + width;
+            self.cursor.pos.col = col + width;
         }
     }
 
     /// The cell the character before the cursor stands in (the first half of a double-width one): with a wrap
     /// pending the cursor still stands on the last character written.
-    fn before_cursor(&self, screen: &Screen) -> Option<(usize, usize)> {
-        let (row, col) = (self.cursor.row, self.cursor.col);
+    fn before_cursor(&self, screen: &Screen) -> Option<CellPos> {
+        let CellPos { row, col } = self.cursor.pos;
         let mut at = if self.cursor.pending_wrap { col } else { col.checked_sub(1)? };
-        if at > 0 && screen.grid().row(row).cells()[at].attrs & Cell::SPACER != 0 {
+        if at > 0 && screen.grid().row(row).cells()[at].is_tail() {
             at -= 1;
         }
-        Some((row, at))
+        Some(CellPos { row, col: at })
     }
 
     /// A zero-width character joins the character before the cursor: a combining mark (an accent written after its
@@ -300,11 +296,11 @@ impl Writer {
     /// kept with the cell and drawn with it (marks without a precomposed form, joiners and variation selectors of
     /// emoji sequences). Nothing before the cursor: it is dropped.
     fn combine(&mut self, screen: &mut Screen, mark: char) {
-        let Some((row, at)) = self.before_cursor(screen) else { return };
+        let Some(CellPos { row, col: at }) = self.before_cursor(screen) else { return };
         let r = screen.grid_mut().row_mut(row);
         r.touch();
         let cell = r.cells()[at];
-        if cell.marks == 0
+        if cell.marks.is_none()
             && let Some(c) = unicode_normalization::char::compose(cell.ch, mark)
         {
             r.cells_mut()[at].ch = c;
@@ -322,45 +318,13 @@ impl Writer {
         if c.is_alphanumeric() {
             return false;
         }
-        let Some((row, at)) = self.before_cursor(screen) else { return false };
+        let Some(CellPos { row, col: at }) = self.before_cursor(screen) else { return false };
         let r = screen.grid_mut().row_mut(row);
-        if !r.marks(&r.cells()[at]).ends_with(ZWJ) {
+        if !r.marks(&r.cells()[at]).is_some_and(|marks| marks.ends_with(ZWJ)) {
             return false;
         }
         r.add_mark(at, c);
         r.touch();
         true
-    }
-}
-
-/// DEC special graphics (line drawing) for `ESC ( 0`.
-fn dec_graphics(c: char) -> char {
-    match c {
-        '`' => '◆',
-        'a' => '▒',
-        'f' => '°',
-        'g' => '±',
-        'j' => '┘',
-        'k' => '┐',
-        'l' => '┌',
-        'm' => '└',
-        'n' => '┼',
-        'o' => '⎺',
-        'p' => '⎻',
-        'q' => '─',
-        'r' => '⎼',
-        's' => '⎽',
-        't' => '├',
-        'u' => '┤',
-        'v' => '┴',
-        'w' => '┬',
-        'x' => '│',
-        'y' => '≤',
-        'z' => '≥',
-        '{' => 'π',
-        '|' => '≠',
-        '}' => '£',
-        '~' => '·',
-        _ => c,
     }
 }

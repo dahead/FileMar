@@ -4,15 +4,16 @@
 use super::cell::Cell;
 use super::grid::{Grid, Leaving};
 use super::modes::{Modes, ScreenKind};
+use super::pos::{CellPos, LineNo, RowRange};
 use super::row::Row;
+use std::ops::Range;
 
 pub(crate) struct Screen {
     primary: Grid,
     alt: Grid,
     modes: Modes,
-    /// Scroll region, rows `top..bottom`.
-    top: usize,
-    bottom: usize,
+    /// The scroll region.
+    region: RowRange,
     tabs: Vec<bool>,
     /// The stamp the next changed row gets ([`Screen::stamp_rows`]).
     next_stamp: u64,
@@ -24,8 +25,7 @@ impl Screen {
             primary: Grid::new(cols, lines, scrollback),
             alt: Grid::new(cols, lines, 0),
             modes: Modes::default(),
-            top: 0,
-            bottom: lines,
+            region: RowRange { top: 0, bottom: lines },
             tabs: default_tabs(cols),
             next_stamp: 1,
         }
@@ -63,33 +63,33 @@ impl Screen {
         &mut self.modes
     }
 
-    /// The scroll region, rows `top..bottom`.
-    pub(crate) fn region(&self) -> (usize, usize) {
-        (self.top, self.bottom)
+    /// The scroll region.
+    pub(crate) fn region(&self) -> RowRange {
+        self.region
     }
 
-    pub(crate) fn set_region(&mut self, top: usize, bottom: usize) {
-        (self.top, self.bottom) = (top, bottom);
+    pub(crate) fn set_region(&mut self, region: RowRange) {
+        self.region = region;
     }
 
-    /// First and last row (exclusive) the cursor may reach: the scroll region in origin mode, else the screen.
-    pub(crate) fn row_bounds(&self) -> (usize, usize) {
-        if self.modes.origin { (self.top, self.bottom) } else { (0, self.lines()) }
+    /// The rows the cursor may reach: the scroll region in origin mode, else the screen.
+    pub(crate) fn row_bounds(&self) -> RowRange {
+        if self.modes.origin { self.region } else { RowRange { top: 0, bottom: self.lines() } }
     }
 
     /// Scrolls the region up; lines leaving the top of a full-screen region go to the scrollback.
     pub(crate) fn scroll_up(&mut self, n: usize, blank: Cell) {
-        let (top, bottom) = (self.top, self.bottom);
+        let region = self.region;
         let leaving = match self.modes.screen {
-            ScreenKind::Primary if top == 0 => Leaving::ToHistory,
+            ScreenKind::Primary if region.top == 0 => Leaving::ToHistory,
             ScreenKind::Primary | ScreenKind::Alternate => Leaving::Discard,
         };
-        self.grid_mut().scroll_up(top, bottom, n, blank, leaving);
+        self.grid_mut().scroll_up(region, n, blank, leaving);
     }
 
     pub(crate) fn scroll_down(&mut self, n: usize, blank: Cell) {
-        let (top, bottom) = (self.top, self.bottom);
-        self.grid_mut().scroll_down(top, bottom, n, blank);
+        let region = self.region;
+        self.grid_mut().scroll_down(region, n, blank);
     }
 
     pub(crate) fn set_tab(&mut self, col: usize) {
@@ -123,7 +123,7 @@ impl Screen {
             ScreenKind::Alternate => {
                 let (lines, cols) = (self.lines(), self.cols());
                 for row in 0..lines {
-                    self.alt.erase(row, 0, cols, blank);
+                    self.alt.erase(row, 0..cols, blank);
                 }
             }
         }
@@ -133,8 +133,8 @@ impl Screen {
     }
 
     /// Rewraps the primary screen to the new size; `at` is its cursor. Returns the cursor's new position.
-    pub(crate) fn reflow_primary(&mut self, cols: usize, lines: usize, at: (usize, usize)) -> (usize, usize) {
-        let at = (at.0.min(self.primary.lines() - 1), at.1);
+    pub(crate) fn reflow_primary(&mut self, cols: usize, lines: usize, at: CellPos) -> CellPos {
+        let at = at.with_row(at.row.min(self.primary.lines() - 1));
         self.primary.reflow(cols, lines, at)
     }
 
@@ -143,7 +143,7 @@ impl Screen {
     pub(crate) fn fit_alt(&mut self, cols: usize, lines: usize, cursor_row: usize) -> isize {
         self.alt.set_cols(cols);
         let shift = self.alt.set_lines(lines, cursor_row);
-        (self.top, self.bottom) = (0, lines);
+        self.region = RowRange { top: 0, bottom: lines };
         self.tabs = default_tabs(cols);
         shift
     }
@@ -157,18 +157,18 @@ impl Screen {
         self.grid().view_row(scroll, row)
     }
 
-    pub(crate) fn view_line(&self, scroll: usize, row: usize) -> u64 {
+    pub(crate) fn view_line(&self, scroll: usize, row: usize) -> LineNo {
         self.grid().view_line(scroll, row)
     }
 
-    pub(crate) fn line(&self, abs: u64) -> Option<&Row> {
-        self.grid().line(abs)
+    pub(crate) fn line(&self, line: LineNo) -> Option<&Row> {
+        self.grid().line(line)
     }
 
-    /// Absolute line numbers that still exist: `first..end`.
-    pub(crate) fn line_range(&self) -> (u64, u64) {
+    /// The numbers of the lines that still exist (scrollback and screen).
+    pub(crate) fn line_range(&self) -> Range<LineNo> {
         let g = self.grid();
-        (g.first_line(), g.first_line() + (g.history_len() + g.lines()) as u64)
+        g.first_line()..g.first_line().plus(g.history_len() + g.lines())
     }
 
     /// Gives every dirty row among the visible ones a new stamp.
@@ -188,7 +188,7 @@ impl Screen {
         self.primary.reset_screen();
         self.alt = Grid::new(cols, lines, 0);
         self.modes = Modes::default();
-        (self.top, self.bottom) = (0, lines);
+        self.region = RowRange { top: 0, bottom: lines };
         self.tabs = default_tabs(cols);
     }
 }

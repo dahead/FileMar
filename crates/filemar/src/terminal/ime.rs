@@ -3,6 +3,7 @@
 //! text of its own, so ranges are always empty and the candidate window opens at the cursor.
 
 use super::session::TermSession;
+use filemar_term::CellPos;
 use gpui::{Bounds, Context, EntityInputHandler, Pixels, UTF16Selection, Window, point, size};
 use std::ops::Range;
 
@@ -56,7 +57,7 @@ impl EntityInputHandler for TermSession {
         _: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
-        let (row, col, _) = self.shell().term().cursor();
+        let CellPos { row, col } = self.shell().term().cursor().pos;
         let (origin, cell) = (self.view().origin(), self.view().cell());
         let at = point(origin.x + cell.width * col as f32, origin.y + cell.height * row as f32);
         Some(Bounds::new(at, size(cell.width, cell.height)))

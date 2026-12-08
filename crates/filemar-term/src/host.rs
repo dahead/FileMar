@@ -2,11 +2,12 @@
 //! folder (OSC 7) and the replies to queries (cursor position, device attributes).
 
 use std::io::Write;
+use std::path::{Path, PathBuf};
 
 #[derive(Default)]
 pub(crate) struct Host {
     title: String,
-    cwd: Option<String>,
+    cwd: Option<PathBuf>,
     /// This computer's host names: a folder report naming another host (a shell that went to a server by ssh) is
     /// not taken as a local folder.
     local_hosts: Vec<String>,
@@ -27,7 +28,7 @@ impl Host {
     }
 
     /// Working folder last reported for this computer.
-    pub(crate) fn cwd(&self) -> Option<&str> {
+    pub(crate) fn cwd(&self) -> Option<&Path> {
         self.cwd.as_deref()
     }
 
@@ -65,7 +66,7 @@ impl Host {
 
 /// The path of a `file://host/path` URL (OSC 7), percent-decoded; `None` unless the host is empty, `localhost` or
 /// one of `local_hosts` (compared ignoring case).
-fn file_url_path(url: &[u8], local_hosts: &[String]) -> Option<String> {
+fn file_url_path(url: &[u8], local_hosts: &[String]) -> Option<PathBuf> {
     let rest = url.strip_prefix(b"file://")?;
     let slash = rest.iter().position(|&b| b == b'/')?;
     let host = percent_decode(&rest[..slash]);
@@ -75,11 +76,17 @@ fn file_url_path(url: &[u8], local_hosts: &[String]) -> Option<String> {
     if !local {
         return None;
     }
-    let path = &rest[slash..];
-    let path = String::from_utf8(percent_decode(path)).ok()?;
-    // Windows shells report `/C:/Users/…`.
-    let windows = path.len() > 2 && path.as_bytes()[2] == b':';
-    Some(if windows { path[1..].replace('/', "\\") } else { path })
+    let path = String::from_utf8(percent_decode(&rest[slash..])).ok()?;
+    Some(drive_path(&path).unwrap_or(path).into())
+}
+
+/// The Windows path a URL path with a drive letter stands for: shells on Windows report `/C:/Users/…` for
+/// `C:\Users\…`. `None` for any other path.
+fn drive_path(url_path: &str) -> Option<String> {
+    let path = url_path.strip_prefix('/')?;
+    let has_drive =
+        matches!(path.as_bytes(), [letter, b':'] | [letter, b':', b'/', ..] if letter.is_ascii_alphabetic());
+    has_drive.then(|| path.replace('/', "\\"))
 }
 
 /// `%xx` escapes replaced by their bytes; anything else (also a malformed escape) stays as it is. The emulator's own

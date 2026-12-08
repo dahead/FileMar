@@ -6,7 +6,7 @@
 //! their own cell instead.
 
 use super::colors::Colors;
-use filemar_term::{Cell, Row};
+use filemar_term::{Attrs, Row};
 use filemar_ui_base::theme::metrics as m;
 use gpui::{
     Font, FontStyle, FontWeight, Pixels, Rgba, ShapedLine, SharedString, StrikethroughStyle, TextRun, UnderlineStyle,
@@ -126,11 +126,11 @@ fn build_row(row: &Row, colors: &Colors, font: &Font, cell_width: Pixels, cache:
     let mut col = 0;
     while col < cells.len() {
         let cell = &cells[col];
-        if cell.attrs & Cell::SPACER != 0 {
+        if cell.is_tail() {
             col += 1;
             continue;
         }
-        let width = if cell.attrs & Cell::WIDE != 0 { 2 } else { 1 };
+        let width = cell.width().cells();
         let (fg, bg) = colors.resolve(cell);
         if bg != colors.bg {
             match cache.bgs.last_mut() {
@@ -140,13 +140,13 @@ fn build_row(row: &Row, colors: &Colors, font: &Font, cell_width: Pixels, cache:
         }
         let style = RunStyle {
             fg,
-            bold: cell.attrs & Cell::BOLD != 0,
-            underline: cell.attrs & Cell::UNDERLINE != 0,
-            strike: cell.attrs & Cell::STRIKE != 0,
-            italic: cell.attrs & Cell::ITALIC != 0,
+            bold: cell.attrs.contains(Attrs::BOLD),
+            underline: cell.attrs.contains(Attrs::UNDERLINE),
+            strike: cell.attrs.contains(Attrs::STRIKE),
+            italic: cell.attrs.contains(Attrs::ITALIC),
         };
         let marks = row.marks(cell);
-        let marked = !marks.is_empty();
+        let marked = marks.is_some();
         let plain = width == 1 && !marked && grid_safe(cell.ch);
         let placing = if plain { Placing::Font } else { Placing::Cells(width) };
         if run_marked || marked || run_style != Some(style) || run_placing != placing {
@@ -157,7 +157,7 @@ fn build_row(row: &Row, colors: &Colors, font: &Font, cell_width: Pixels, cache:
         }
         run_marked = marked;
         run.push(cell.ch);
-        run.push_str(marks);
+        run.push_str(marks.unwrap_or_default());
         col += width;
     }
     flush(window, font, &mut run, run_col, run_style, force(run_placing), cache);

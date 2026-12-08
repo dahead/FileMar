@@ -5,7 +5,7 @@
 
 use super::view::PageDirection;
 use filemar_core::keys::Key;
-use filemar_term::{self as terminal, Modes, Mods, MouseButton};
+use filemar_term::{self as terminal, FunctionKey, Modes, Mods, MouseButton};
 use filemar_ui_base::keys::Pressed;
 use gpui::Keystroke;
 
@@ -89,7 +89,7 @@ fn map_key(ks: &Keystroke, m: gpui::Modifiers) -> Option<terminal::Key> {
         Some(Key::PageDown) => K::PageDown,
         Some(Key::Insert) => K::Insert,
         Some(Key::Delete) => K::Delete,
-        Some(f) if f.is_function_key() => K::F(f.function_number()?),
+        Some(f) if f.is_function_key() => K::F(FunctionKey::new(f.function_number()?)?),
         // Plain and Alt characters arrive as text; Ctrl+Alt is AltGr on Windows (text as well).
         _ if !m.control || m.alt => return None,
         Some(Key::Space) => K::Char(' '),

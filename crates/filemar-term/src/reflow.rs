@@ -2,7 +2,9 @@
 //! width, so a narrower window does not cut text off and a wider one undoes the wrapping. Full-screen programs run
 //! on the alternate screen and redraw themselves; that screen is only cut or padded.
 
-use super::cell::Cell;
+use super::cell::{Cell, Width};
+use super::marks::MarkRef;
+use super::pos::CellPos;
 use super::row::Row;
 
 /// The rows of a reflow: the ones above the screen (all of them; the grid keeps as many as its history holds), the
@@ -10,13 +12,13 @@ use super::row::Row;
 pub(crate) struct Rewrapped {
     pub(crate) above: Vec<Row>,
     pub(crate) screen: Vec<Row>,
-    pub(crate) cursor: (usize, usize),
+    pub(crate) cursor: CellPos,
 }
 
 /// Rewraps `old` (history and screen, oldest first) to `cols` columns; the last `lines` rows become the screen.
-/// `cursor` is (row in `old`, column).
-pub(crate) fn rewrap(mut old: Vec<Row>, cursor: (usize, usize), cols: usize, lines: usize) -> Rewrapped {
-    let cursor_abs = cursor.0;
+/// `cursor` is the cursor's cell, its row counted in `old`.
+pub(crate) fn rewrap(mut old: Vec<Row>, cursor: CellPos, cols: usize, lines: usize) -> Rewrapped {
+    let cursor_abs = cursor.row;
     // Screen rows below the cursor that hold nothing are not content: they would only push the text up.
     while old.len() > cursor_abs + 1 && old.last().is_some_and(|r| r.text_len() == 0 && !r.is_wrapped()) {
         old.pop();
@@ -25,7 +27,7 @@ pub(crate) fn rewrap(mut old: Vec<Row>, cursor: (usize, usize), cols: usize, lin
     let mut rows: Vec<Row> = Vec::with_capacity(old.len());
     let mut new_cursor = None;
     let mut line: Vec<Cell> = Vec::with_capacity(cols * 2);
-    // Zero-width characters of the line's cells, indexed by their `marks` (rewritten while the rows are joined).
+    // Zero-width characters of the line's cells, which refer to them here (rewritten while the rows are joined).
     let mut marks: Vec<Box<str>> = Vec::new();
     let mut line_cursor: Option<usize> = None;
     for (i, mut row) in old.into_iter().enumerate() {
@@ -42,13 +44,15 @@ pub(crate) fn rewrap(mut old: Vec<Row>, cursor: (usize, usize), cols: usize, lin
         }
         let keep = if continues { row.cells().len() } else { row.text_len() };
         if i == cursor_abs {
-            line_cursor = Some(line.len() + cursor.1);
+            line_cursor = Some(line.len() + cursor.col);
         }
         let from = line.len();
         line.extend_from_slice(&row.cells()[..keep.min(row.cells().len())]);
-        for cell in line[from..].iter_mut().filter(|c| c.marks != 0) {
-            marks.push(row.take_marks(cell));
-            cell.marks = u16::try_from(marks.len()).unwrap_or(0);
+        for cell in line[from..].iter_mut().filter(|c| c.marks.is_some()) {
+            cell.marks = row.take_marks(cell).and_then(|taken| {
+                marks.push(taken);
+                MarkRef::to(marks.len() - 1)
+            });
         }
         if !continues {
             wrap(&line, &mut marks, cols, line_cursor.take(), &mut rows, &mut new_cursor);
@@ -61,7 +65,7 @@ pub(crate) fn rewrap(mut old: Vec<Row>, cursor: (usize, usize), cols: usize, lin
     }
 
     // Always placed by `wrap`; should that ever fail, the cursor goes to the last row rather than to the oldest one.
-    let new_cursor = new_cursor.unwrap_or((rows.len().saturating_sub(1), 0));
+    let new_cursor = new_cursor.unwrap_or(CellPos { row: rows.len().saturating_sub(1), col: 0 });
     // The screen ends with the last row; no row is dropped, so a cursor above the screen goes to its first row.
     let start = rows.len().saturating_sub(lines);
     let mut screen: Vec<Row> = rows.split_off(start);
@@ -72,42 +76,43 @@ pub(crate) fn rewrap(mut old: Vec<Row>, cursor: (usize, usize), cols: usize, lin
             row.touch();
         }
     }
-    Rewrapped { above: rows, screen, cursor: (new_cursor.0.saturating_sub(start), new_cursor.1.min(cols - 1)) }
+    let cursor = CellPos { row: new_cursor.row.saturating_sub(start), col: new_cursor.col.min(cols - 1) };
+    Rewrapped { above: rows, screen, cursor }
 }
 
 /// Wraps one logical line into rows of `cols` cells; a double-width character never splits across rows. `marks`
-/// holds the zero-width characters of the line's cells (a cell's `marks` is its 1-based index).
+/// holds the zero-width characters of the line's cells (a cell's `marks` refers to its entry).
 fn wrap(
     line: &[Cell],
     marks: &mut [Box<str>],
     cols: usize,
     cursor: Option<usize>,
     rows: &mut Vec<Row>,
-    new_cursor: &mut Option<(usize, usize)>,
+    new_cursor: &mut Option<CellPos>,
 ) {
     let mut row = Row::new(cols, Cell::BLANK);
     let mut col = 0;
     let mut i = 0;
     while i < line.len() {
         let cell = line[i];
-        let width = if cell.attrs & Cell::WIDE != 0 { 2 } else { 1 };
+        let width = cell.width().cells();
         if col + width > cols {
             row.set_wrapped(true);
             rows.push(std::mem::replace(&mut row, Row::new(cols, Cell::BLANK)));
             col = 0;
         }
         if cursor == Some(i) {
-            *new_cursor = Some((rows.len(), col));
+            *new_cursor = Some(CellPos { row: rows.len(), col });
         } else if width == 2 && cursor == Some(i + 1) {
             // The cursor stands on the right half of a double-width character.
-            *new_cursor = Some((rows.len(), col + 1));
+            *new_cursor = Some(CellPos { row: rows.len(), col: col + 1 });
         }
-        row.cells_mut()[col] = Cell { marks: 0, ..cell };
-        if let Some(m) = (cell.marks != 0).then(|| marks.get_mut(usize::from(cell.marks) - 1)).flatten() {
+        row.cells_mut()[col] = Cell { marks: None, ..cell };
+        if let Some(m) = cell.marks.and_then(|m| marks.get_mut(m.index())) {
             row.set_marks(col, std::mem::take(m));
         }
         if width == 2 {
-            let spacer = Cell { attrs: Cell::SPACER, marks: 0, ..cell };
+            let spacer = Cell { ch: ' ', width: Width::WideTail, marks: None, ..cell };
             row.cells_mut()[col + 1] = line.get(i + 1).copied().unwrap_or(spacer);
             i += 1;
         }
@@ -120,9 +125,9 @@ fn wrap(
         if at >= cols && col > 0 {
             row.set_wrapped(true);
             rows.push(std::mem::replace(&mut row, Row::new(cols, Cell::BLANK)));
-            *new_cursor = Some((rows.len(), (at - col).min(cols - 1)));
+            *new_cursor = Some(CellPos { row: rows.len(), col: (at - col).min(cols - 1) });
         } else {
-            *new_cursor = Some((rows.len(), at.min(cols - 1)));
+            *new_cursor = Some(CellPos { row: rows.len(), col: at.min(cols - 1) });
         }
     }
     rows.push(row);

@@ -10,7 +10,7 @@ use super::view::{TermView, Unit};
 use crate::app_state::discovery::Discovery;
 use crate::app_state::settings_store::SettingsStore;
 use filemar_platform::pty::PtySize;
-use filemar_term::{Cell, CursorShape, Term};
+use filemar_term::{CellPos, CursorShape, CursorState, Term};
 use filemar_ui_base::theme::{Palette, metrics as m, mono::mono_font};
 use gpui::{
     App, Bounds, Context, CursorStyle, Element, ElementId, ElementInputHandler, Entity, Font, GlobalElementId,
@@ -267,9 +267,9 @@ fn read_frame(
         rows.copy_changed(i, t.view_row(scroll, i));
         selected.push(selection.and_then(|(a, b)| {
             let line = t.view_line(scroll, i);
-            (a.0..=b.0).contains(&line).then(|| {
-                let c0 = if line == a.0 { a.1 } else { 0 };
-                let c1 = if line == b.0 { (b.1 + 1).min(cols) } else { cols };
+            (a.line..=b.line).contains(&line).then(|| {
+                let c0 = if line == a.line { a.col } else { 0 };
+                let c1 = if line == b.line { (b.col + 1).min(cols) } else { cols };
                 (c0, c1)
             })
         }));
@@ -277,13 +277,13 @@ fn read_frame(
     if scroll != 0 || !t.modes().cursor_visible {
         return (selected, None);
     }
-    let (row, col, shape) = t.cursor();
+    let CursorState { pos: CellPos { row, col }, shape } = t.cursor();
     let line = t.view_row(0, row);
     let here = line.cells()[col];
-    let width = if here.attrs & Cell::WIDE != 0 { 2.0 } else { 1.0 };
+    let width = here.width().cells() as f32;
     let glyph = (focused && shape == CursorShape::Block && here.ch != ' ').then(|| {
         let (_, bg) = colors.resolve(&here);
-        (std::iter::once(here.ch).chain(line.marks(&here).chars()).collect(), bg)
+        (std::iter::once(here.ch).chain(line.marks(&here).unwrap_or_default().chars()).collect(), bg)
     });
     (selected, Some((row, col, width, shape, glyph)))
 }

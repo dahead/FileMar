@@ -1,9 +1,11 @@
 //! The cell grid of one screen with its scrollback: rows of [`Cell`]s, scrolling inside a region, resizing.
 
-use super::cell::Cell;
+use super::cell::{Cell, Width};
+use super::pos::{CellPos, LineNo, RowRange};
 use super::reflow;
 use super::row::Row;
 use std::collections::VecDeque;
+use std::ops::Range;
 
 /// Where the rows scrolled off the top of a region go.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,14 +23,15 @@ pub(crate) struct Grid {
     history: VecDeque<Row>,
     cols: usize,
     max_history: usize,
-    /// Lines dropped from the front of the history since the start: absolute line numbers stay stable.
-    dropped: u64,
+    /// Number of the oldest line kept: it grows with every line dropped from the front of the history, so the
+    /// numbers of the lines that stay do not change.
+    first: LineNo,
 }
 
 impl Grid {
     pub(crate) fn new(cols: usize, lines: usize, max_history: usize) -> Grid {
         let rows = (0..lines).map(|_| Row::new(cols, Cell::BLANK)).collect();
-        Grid { rows, history: VecDeque::new(), cols, max_history, dropped: 0 }
+        Grid { rows, history: VecDeque::new(), cols, max_history, first: LineNo::default() }
     }
 
     pub(crate) fn cols(&self) -> usize {
@@ -74,7 +77,7 @@ impl Grid {
     fn new_from_history(&mut self, blank: Cell) -> Row {
         match self.history.pop_front() {
             Some(mut row) => {
-                self.dropped += 1;
+                self.first = self.first.plus(1);
                 row.reset(self.cols, blank);
                 row
             }
@@ -89,16 +92,15 @@ impl Grid {
         row.trim();
         if self.history.len() >= self.max_history {
             self.history.pop_front();
-            self.dropped += 1;
+            self.first = self.first.plus(1);
         }
         self.history.push_back(row);
     }
 
-    /// Scrolls rows `top..bottom` up by `n`: the top rows leave as `leaving` says, blank rows enter at the bottom.
-    pub(crate) fn scroll_up(&mut self, top: usize, bottom: usize, n: usize, blank: Cell, leaving: Leaving) {
-        let n = n.min(bottom - top);
-        for _ in 0..n {
-            let mut gone = self.rows.remove(top);
+    /// Scrolls the rows of `region` up by `n`: the top rows leave as `leaving` says, blank rows enter at the bottom.
+    pub(crate) fn scroll_up(&mut self, region: RowRange, n: usize, blank: Cell, leaving: Leaving) {
+        for _ in 0..n.min(region.len()) {
+            let mut gone = self.rows.remove(region.top);
             let fresh = match leaving {
                 Leaving::ToHistory => {
                     let fresh = self.fresh_row(blank);
@@ -110,23 +112,22 @@ impl Grid {
                     gone
                 }
             };
-            self.rows.insert(bottom - 1, fresh);
+            self.rows.insert(region.bottom - 1, fresh);
         }
     }
 
-    /// Scrolls rows `top..bottom` down by `n`: the bottom rows leave, blank rows enter at the top.
-    pub(crate) fn scroll_down(&mut self, top: usize, bottom: usize, n: usize, blank: Cell) {
-        let n = n.min(bottom - top);
-        for _ in 0..n {
-            let mut gone = self.rows.remove(bottom - 1);
+    /// Scrolls the rows of `region` down by `n`: the bottom rows leave, blank rows enter at the top.
+    pub(crate) fn scroll_down(&mut self, region: RowRange, n: usize, blank: Cell) {
+        for _ in 0..n.min(region.len()) {
+            let mut gone = self.rows.remove(region.bottom - 1);
             gone.reset(self.cols, blank);
-            self.rows.insert(top, gone);
+            self.rows.insert(region.top, gone);
         }
     }
 
-    /// Fills columns `from..to` of `row` with `blank`, repairing double-width characters cut at the edges.
-    pub(crate) fn erase(&mut self, row: usize, from: usize, to: usize, blank: Cell) {
-        let to = to.min(self.cols);
+    /// Fills the columns `cols` of `row` with `blank`, repairing double-width characters cut at the edges.
+    pub(crate) fn erase(&mut self, row: usize, cols: Range<usize>, blank: Cell) {
+        let (from, to) = (cols.start, cols.end.min(self.cols));
         if from >= to {
             return;
         }
@@ -146,7 +147,7 @@ impl Grid {
         if col == 0 || col >= r.cells().len() {
             return;
         }
-        if r.cells()[col].attrs & Cell::SPACER != 0 {
+        if r.cells()[col].is_tail() {
             let cells = r.cells_mut();
             let bg = cells[col - 1].bg;
             cells[col - 1] = Cell::blank(bg);
@@ -191,7 +192,7 @@ impl Grid {
     /// A double-width character's first half alone in the last column becomes a blank.
     fn fix_edge(&mut self, row: usize) {
         if let Some(last) = self.rows[row].cells_mut().last_mut()
-            && last.attrs & Cell::WIDE != 0
+            && last.width() == Width::WideHead
         {
             *last = Cell::blank(last.bg);
         }
@@ -238,15 +239,15 @@ impl Grid {
         shift
     }
 
-    /// Rewraps history and screen to `cols` columns and `lines` rows ([`reflow::rewrap`]); `cursor` is (row, column)
-    /// on the screen. Returns the cursor's new position.
-    pub(crate) fn reflow(&mut self, cols: usize, lines: usize, cursor: (usize, usize)) -> (usize, usize) {
+    /// Rewraps history and screen to `cols` columns and `lines` rows ([`reflow::rewrap`]); `cursor` is the cursor's
+    /// cell on the screen. Returns the cursor's new cell.
+    pub(crate) fn reflow(&mut self, cols: usize, lines: usize, cursor: CellPos) -> CellPos {
         let history_len = self.history.len();
         let mut old: Vec<Row> = self.history.drain(..).collect();
         old.append(&mut self.rows);
-        let rewrapped = reflow::rewrap(old, (history_len + cursor.0, cursor.1), cols, lines);
+        let rewrapped = reflow::rewrap(old, cursor.with_row(history_len + cursor.row), cols, lines);
         let excess = rewrapped.above.len().saturating_sub(self.max_history);
-        self.dropped += excess as u64;
+        self.first = self.first.plus(excess);
         self.history = rewrapped
             .above
             .into_iter()
@@ -261,27 +262,27 @@ impl Grid {
         rewrapped.cursor
     }
 
-    /// Absolute number of the first history line (lines are numbered from the start of the session).
-    pub(crate) fn first_line(&self) -> u64 {
-        self.dropped
+    /// Number of the oldest line kept (lines are numbered from the start of the session).
+    pub(crate) fn first_line(&self) -> LineNo {
+        self.first
     }
 
-    /// The row with absolute line number `abs` (history first, then the visible rows).
-    pub(crate) fn line(&self, abs: u64) -> Option<&Row> {
-        let i = usize::try_from(abs.checked_sub(self.dropped)?).ok()?;
+    /// The row of line `line` (history first, then the visible rows).
+    pub(crate) fn line(&self, line: LineNo) -> Option<&Row> {
+        let i = line.below(self.first)?;
         let h = self.history.len();
         if i < h { self.history.get(i) } else { self.rows.get(i - h) }
     }
 
-    /// Absolute line number of visible row `row` when the view is scrolled back by `scroll` lines.
-    pub(crate) fn view_line(&self, scroll: usize, row: usize) -> u64 {
-        self.dropped + (self.history.len() - scroll.min(self.history.len()) + row) as u64
+    /// Number of the line in visible row `row` when the view is scrolled back by `scroll` lines.
+    pub(crate) fn view_line(&self, scroll: usize, row: usize) -> LineNo {
+        self.first.plus(self.history.len() - scroll.min(self.history.len()) + row)
     }
 
     /// Visible row `row` with the view scrolled back by `scroll` lines.
     pub(crate) fn view_row(&self, scroll: usize, row: usize) -> &Row {
-        let abs = self.view_line(scroll, row);
-        self.line(abs).unwrap_or(&self.rows[row.min(self.rows.len() - 1)])
+        let line = self.view_line(scroll, row);
+        self.line(line).unwrap_or(&self.rows[row.min(self.rows.len() - 1)])
     }
 
     /// Gives every dirty row among the visible ones (scrolled back by `scroll`) a new stamp, counting from `next`;
@@ -301,7 +302,7 @@ impl Grid {
 
     /// Drops the scrollback.
     pub(crate) fn clear_history(&mut self) {
-        self.dropped += self.history.len() as u64;
+        self.first = self.first.plus(self.history.len());
         self.history.clear();
     }
 }

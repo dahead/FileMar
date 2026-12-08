@@ -21,11 +21,11 @@ pub enum CursorShape {
 }
 
 impl CursorShape {
-    /// DECSCUSR parameter → shape (0–2 block, 3–4 underline, 5–6 bar).
-    pub(crate) fn from_param(p: u16) -> CursorShape {
-        match p {
-            3 | 4 => CursorShape::Underline,
-            5 | 6 => CursorShape::Bar,
+    /// DECSCUSR parameter → shape (omitted, 1 and 2 block, 3–4 underline, 5–6 bar).
+    pub(crate) fn from_param(param: Option<u16>) -> CursorShape {
+        match param {
+            Some(3 | 4) => CursorShape::Underline,
+            Some(5 | 6) => CursorShape::Bar,
             _ => CursorShape::Block,
         }
     }

@@ -18,7 +18,7 @@ pub struct Row {
     dirty: bool,
     /// Identity of the row's content, assigned when the UI draws it; equal stamps mean equal content.
     stamp: u64,
-    /// The zero-width characters of the row's cells, reached through [`Cell::marks`].
+    /// The zero-width characters of the row's cells ([`Row::marks`]).
     marks: Marks,
 }
 
@@ -62,9 +62,9 @@ impl Row {
         self.stamp
     }
 
-    /// The zero-width characters drawn with `cell` of this row ("" for none).
-    pub fn marks(&self, cell: &Cell) -> &str {
-        self.marks.get(cell.marks)
+    /// The zero-width characters drawn with `cell` of this row, if it has any.
+    pub fn marks(&self, cell: &Cell) -> Option<&str> {
+        self.marks.get(cell.marks?)
     }
 
     pub(crate) fn is_wrapped(&self) -> bool {
@@ -115,7 +115,7 @@ impl Row {
 
     /// The text of the row without trailing blanks.
     pub(crate) fn text_len(&self) -> usize {
-        self.cells.iter().rposition(|c| c.ch != ' ' || c.attrs & Cell::SPACER != 0 || c.marks != 0).map_or(0, |i| i + 1)
+        self.cells.iter().rposition(|c| c.ch != ' ' || c.is_tail() || c.marks.is_some()).map_or(0, |i| i + 1)
     }
 
     /// Appends `mark` to the zero-width characters of the cell at `col`.
@@ -128,9 +128,9 @@ impl Row {
         self.marks.set(&mut self.cells, col, marks);
     }
 
-    /// Takes the zero-width characters of `cell` out of the row (the cell keeps a stale index; for cells that move
-    /// to another row).
-    pub(crate) fn take_marks(&mut self, cell: &Cell) -> Box<str> {
-        self.marks.take(cell.marks)
+    /// Takes the zero-width characters of `cell` out of the row, if it has any (the cell keeps a stale reference;
+    /// for cells that move to another row).
+    pub(crate) fn take_marks(&mut self, cell: &Cell) -> Option<Box<str>> {
+        self.marks.take(cell.marks?)
     }
 }

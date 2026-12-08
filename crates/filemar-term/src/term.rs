@@ -4,10 +4,13 @@
 use super::cell::Cell;
 use super::emulator::Emulator;
 use super::host::Host;
-use super::modes::{CursorShape, Modes};
+use super::modes::Modes;
+use super::pos::{CellPos, ColRange, CursorState, LineNo, LinePos};
 use super::row::Row;
 use super::screen::Screen;
 use super::writer::Writer;
+use std::ops::Range;
+use std::path::Path;
 
 /// Lines kept in the scrollback of the primary screen.
 pub const DEFAULT_SCROLLBACK: usize = 10_000;
@@ -59,14 +62,14 @@ impl Term {
     }
 
     /// Working folder last reported by the shell (OSC 7) for this computer, if it does.
-    pub fn cwd(&self) -> Option<&str> {
+    pub fn cwd(&self) -> Option<&Path> {
         self.host.cwd()
     }
 
-    /// Cursor row, column and shape.
-    pub fn cursor(&self) -> (usize, usize, CursorShape) {
-        let (row, col) = self.writer.position();
-        (row, col.min(self.cols() - 1), self.writer.shape())
+    /// The cursor's cell and shape.
+    pub fn cursor(&self) -> CursorState {
+        let CellPos { row, col } = self.writer.position();
+        CursorState { pos: CellPos { row, col: col.min(self.cols() - 1) }, shape: self.writer.shape() }
     }
 
     /// Replies to send to the shell (empty most of the time).
@@ -84,18 +87,18 @@ impl Term {
         self.screen.view_row(scroll, row)
     }
 
-    /// Absolute line number of visible row `row` scrolled back by `scroll` (stable while output scrolls).
-    pub fn view_line(&self, scroll: usize, row: usize) -> u64 {
+    /// Number of the line in visible row `row` scrolled back by `scroll` (stable while output scrolls).
+    pub fn view_line(&self, scroll: usize, row: usize) -> LineNo {
         self.screen.view_line(scroll, row)
     }
 
-    /// The row with absolute line number `abs`.
-    pub fn line(&self, abs: u64) -> Option<&Row> {
-        self.screen.line(abs)
+    /// The row of line `line`, if it still exists.
+    pub fn line(&self, line: LineNo) -> Option<&Row> {
+        self.screen.line(line)
     }
 
-    /// Absolute line numbers that still exist: `first..end`.
-    pub fn line_range(&self) -> (u64, u64) {
+    /// The numbers of the lines that still exist (scrollback and screen).
+    pub fn line_range(&self) -> Range<LineNo> {
         self.screen.line_range()
     }
 
@@ -104,39 +107,37 @@ impl Term {
         self.screen.stamp_rows(scroll);
     }
 
-    /// Text between two cells (absolute line, column), both included; wrapped rows are joined without a break.
-    pub fn text(&self, from: (u64, usize), to: (u64, usize)) -> String {
+    /// Text between two cells, both included; wrapped rows are joined without a break.
+    pub fn text(&self, from: LinePos, to: LinePos) -> String {
         let (from, to) = if from <= to { (from, to) } else { (to, from) };
         let mut out = String::new();
-        for line in from.0..=to.0 {
+        for line in from.line.through(to.line) {
             let Some(row) = self.line(line) else { continue };
             let cells = row.cells();
-            let start = if line == from.0 { from.1 } else { 0 };
-            let end = if line == to.0 { (to.1 + 1).min(cells.len()) } else { cells.len() };
-            let end = if row.is_wrapped() && line != to.0 { end } else { end.min(row.text_len()) };
-            for cell in cells.get(start..end).unwrap_or(&[]) {
-                if cell.attrs & Cell::SPACER == 0 {
-                    out.push(cell.ch);
-                    out.push_str(row.marks(cell));
-                }
+            let start = if line == from.line { from.col } else { 0 };
+            let end = if line == to.line { (to.col + 1).min(cells.len()) } else { cells.len() };
+            let end = if row.is_wrapped() && line != to.line { end } else { end.min(row.text_len()) };
+            for cell in cells.get(start..end).unwrap_or(&[]).iter().filter(|cell| !cell.is_tail()) {
+                out.push(cell.ch);
+                out.push_str(row.marks(cell).unwrap_or_default());
             }
-            if line != to.0 && !row.is_wrapped() {
+            if line != to.line && !row.is_wrapped() {
                 out.push('\n');
             }
         }
         out
     }
 
-    /// The word around column `col` of line `line` (for double-click): start and end column, both included.
-    pub fn word_at(&self, line: u64, col: usize) -> Option<(usize, usize)> {
-        let cells = self.line(line)?.cells();
+    /// The columns of the word around the cell `at` (for double-click); `None` when no word is there.
+    pub fn word_at(&self, at: LinePos) -> Option<ColRange> {
+        let cells = self.line(at.line)?.cells();
         let is_word = |c: &Cell| !c.ch.is_whitespace() && !"\"'`()[]{}<>|;,".contains(c.ch);
-        if !is_word(cells.get(col)?) {
+        if !is_word(cells.get(at.col)?) {
             return None;
         }
-        let start = cells[..col].iter().rposition(|c| !is_word(c)).map_or(0, |i| i + 1);
-        let end = cells[col..].iter().position(|c| !is_word(c)).map_or(cells.len(), |i| col + i) - 1;
-        Some((start, end))
+        let first = cells[..at.col].iter().rposition(|c| !is_word(c)).map_or(0, |i| i + 1);
+        let last = cells[at.col..].iter().position(|c| !is_word(c)).map_or(cells.len(), |i| at.col + i) - 1;
+        Some(ColRange { first, last })
     }
 
     /// Changes the size. The shell's screen is reflowed, the alternate screen only cut or padded. The scroll region

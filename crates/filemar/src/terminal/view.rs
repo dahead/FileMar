@@ -7,11 +7,11 @@
 use super::input::{mods, mouse_button};
 use super::rows::RowCaches;
 use filemar_platform::pty::PtySize;
-use filemar_term::{self as terminal, Mods, MouseButton, MouseEvent, MouseMode, ScreenKind, Term};
+use filemar_term::{self as terminal, CellPos, LinePos, Mods, MouseButton, MouseEvent, MouseMode, ScreenKind, Term};
 use gpui::{MouseDownEvent, MouseMoveEvent, Pixels, Point, ScrollDelta, ScrollWheelEvent, Size};
 
-/// A cell, word or line: its first and last cell (absolute line, column).
-pub(super) type Unit = ((u64, usize), (u64, usize));
+/// A cell, word or line: its first and last cell.
+pub(super) type Unit = (LinePos, LinePos);
 
 /// A selected range: the unit under the anchor (cell, word or line) and the unit under the pointer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,7 +21,7 @@ struct Selection {
 }
 
 impl Selection {
-    /// First and last selected cell (absolute line, column).
+    /// First and last selected cell.
     fn range(&self) -> Unit {
         (self.anchor.0.min(self.head.0), self.anchor.1.max(self.head.1))
     }
@@ -181,10 +181,12 @@ impl TermView {
     /// Cell, word or line under (`row`, `col`) as a selection unit.
     fn unit_at(&self, term: &Term, row: usize, col: usize, by: u8) -> Unit {
         let line = term.view_line(self.scroll, row);
+        let at = LinePos { line, col };
+        let cols = |first, last| (LinePos { line, col: first }, LinePos { line, col: last });
         match by {
-            3 => ((line, 0), (line, term.cols() - 1)),
-            2 => term.word_at(line, col).map_or(((line, col), (line, col)), |(a, b)| ((line, a), (line, b))),
-            _ => ((line, col), (line, col)),
+            3 => cols(0, term.cols() - 1),
+            2 => term.word_at(at).map_or((at, at), |word| cols(word.first, word.last)),
+            _ => (at, at),
         }
     }
 
@@ -196,7 +198,7 @@ impl TermView {
         if modes.mouse != MouseMode::Off && !e.modifiers.shift {
             let Some(b) = mouse_button(e.button) else { return Press::Ignored };
             let mut out = Vec::new();
-            terminal::encode_mouse(MouseEvent::Press(b), col, row, mods(e.modifiers), modes, &mut out);
+            terminal::encode_mouse(MouseEvent::Press(b), CellPos { row, col }, mods(e.modifiers), modes, &mut out);
             self.gesture.held = Some(b);
             self.gesture.last_cell = (row, col);
             return Press::Report(out);
@@ -236,7 +238,13 @@ impl TermView {
         let mut out = Vec::new();
         if let Some(b) = self.gesture.held.take() {
             let (row, col) = self.gesture.last_cell;
-            terminal::encode_mouse(MouseEvent::Release(b), col, row, Mods::default(), term.modes(), &mut out);
+            terminal::encode_mouse(
+                MouseEvent::Release(b),
+                CellPos { row, col },
+                Mods::default(),
+                term.modes(),
+                &mut out,
+            );
         }
         out
     }
@@ -256,7 +264,7 @@ impl TermView {
             return out;
         }
         self.gesture.last_cell = (row, col);
-        terminal::encode_mouse(MouseEvent::Motion(held), col, row, m, term.modes(), &mut out);
+        terminal::encode_mouse(MouseEvent::Motion(held), CellPos { row, col }, m, term.modes(), &mut out);
         out
     }
 
@@ -281,7 +289,7 @@ impl TermView {
             let up = steps > 0;
             if modes.mouse != MouseMode::Off {
                 let ev = if up { MouseEvent::WheelUp } else { MouseEvent::WheelDown };
-                terminal::encode_mouse(ev, col, row, m, modes, &mut out);
+                terminal::encode_mouse(ev, CellPos { row, col }, m, modes, &mut out);
             } else if modes.screen == ScreenKind::Alternate {
                 let key = if up { terminal::Key::Up } else { terminal::Key::Down };
                 terminal::encode_key(key, Mods::default(), modes, &mut out);
