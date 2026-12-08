@@ -17,6 +17,14 @@ use filemar_view::view_cx::ViewRead;
 use std::borrow::Cow;
 
 const T: f32 = TILE_PX as f32;
+/// The signs of names starting with a digit and with anything but a letter or a digit.
+const DIGITS: &str = "0–9";
+const SYMBOLS: &str = "#";
+/// The arrows of the ways: up to the parent folder (also the Up key, which always enters), back to the part before
+/// and on to what comes next.
+pub(super) const ARROW_UP: &str = "↑";
+const ARROW_BACK: &str = "←";
+const ARROW_ON: &str = "→";
 
 /// The colors of labels on plates.
 pub(super) fn label_colors(settings: &filemar_core::settings::Settings) -> Plate {
@@ -29,8 +37,8 @@ pub(super) fn sign_text(vcx: &ViewRead<'_>, sign: Sign) -> Cow<'static, str> {
         Sign::None => Cow::Borrowed(""),
         Sign::Folders => Cow::Borrowed(t("common.folders")),
         Sign::Letter(c) => Cow::Owned(c.to_string()),
-        Sign::Digits => Cow::Borrowed("0–9"),
-        Sign::Symbols => Cow::Borrowed("#"),
+        Sign::Digits => Cow::Borrowed(DIGITS),
+        Sign::Symbols => Cow::Borrowed(SYMBOLS),
         Sign::Year(y) => Cow::Owned(y.to_string()),
         Sign::NoDate => Cow::Borrowed(t("plat.sign_no_date")),
         Sign::Ext(None) => Cow::Borrowed(t("plat.sign_no_extension")),
@@ -61,7 +69,7 @@ impl Stage<'_> {
     pub(super) fn paint_labels(&self, vcx: &ViewRead<'_>, pt: &mut Painter) {
         let Plate { fill, text, dim } = label_colors(vcx.host().settings(pt.cx));
         let a = self.paint.area;
-        let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.0), self.paint.canvas.w as f32);
+        let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.x), self.paint.canvas.w as f32);
         let visible = |x: f32| x + 4.0 * T >= cam_x && x - 4.0 * T <= cam_x + w;
         let slot = 3.0 * T * self.paint.px - 6.0;
         let ground = GROUND * T;
@@ -75,7 +83,7 @@ impl Stage<'_> {
             }
         };
         let at = self.screen_at(WAY_UP_X * T, ground - super::art::DOOR_H as f32 - 3.0);
-        let arrow = if course.part.prev().is_some() { "←" } else { "↑" };
+        let arrow = if course.part.prev().is_some() { ARROW_BACK } else { ARROW_UP };
         paint_plate(
             pt,
             at,
@@ -90,7 +98,7 @@ impl Stage<'_> {
             paint_plate(
                 pt,
                 at,
-                &[PlateLine::new(&format!("{on} →"), Size::Body, tp::WAY_ON)],
+                &[PlateLine::new(&format!("{on} {ARROW_ON}"), Size::Body, tp::WAY_ON)],
                 fill,
                 PlateSide::Above,
                 tp::LABEL_MAX,
@@ -132,7 +140,7 @@ impl Stage<'_> {
     /// info bubble instead.
     fn paint_house_labels(&self, vcx: &ViewRead<'_>, pt: &mut Painter) {
         let Plate { fill, text, dim } = label_colors(vcx.host().settings(pt.cx));
-        let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.0), self.paint.canvas.w as f32);
+        let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.x), self.paint.canvas.w as f32);
         let room = HOUSE_W * T * self.paint.px - 2.0;
         for (k, h) in self.course.level.houses_by_ix() {
             if h.x1 * T < cam_x || h.x0 * T > cam_x + w || self.course.house == Some(k) {

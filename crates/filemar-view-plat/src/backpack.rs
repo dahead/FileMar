@@ -51,7 +51,7 @@ impl Backpack {
         &mut self,
         vcx: &mut ViewMut<'_>,
         house: Option<(ItemIx, HouseKind)>,
-        moving: bool,
+        mode: TransferMode,
     ) -> Result<Dropped, DropRefusal> {
         if self.carried.is_empty() {
             return Err(DropRefusal::Empty);
@@ -67,7 +67,6 @@ impl Backpack {
             None => (vcx.core.place().cloned(), None),
         };
         let Some(target) = target else { return Err(DropRefusal::NotHere) };
-        let mode = if moving { TransferMode::Move } else { TransferMode::Copy };
         let count = self.carried.drop_into(vcx, mode, target);
         Ok(Dropped { count, into, mode })
     }

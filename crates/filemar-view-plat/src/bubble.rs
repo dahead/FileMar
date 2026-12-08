@@ -5,7 +5,7 @@
 
 use super::Stage;
 use super::hud::key_label;
-use super::labels::{label_colors, parent_name};
+use super::labels::{ARROW_UP as UP, label_colors, parent_name};
 use crate::model::{Action, Exhibit, FileProblem, HouseKind};
 use crate::model::{GROUND, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X};
 use crate::theme as tp;
@@ -16,10 +16,9 @@ use filemar_i18n::{tf, tn};
 use filemar_ui_base::text::{Painter, Size};
 use filemar_view::explore::plate::{Plate, PlateLine, PlateSide, paint_plate};
 use filemar_view::view_cx::ViewRead;
+use filemar_view::view_roles::TIP_SEPARATOR;
 
 const T: f32 = TILE_PX as f32;
-/// The Up arrow, which always enters (besides the bound key).
-const UP: &str = "↑";
 
 impl Stage<'_> {
     /// Type, size or entry count, and date of item `item`, joined by dots.
@@ -39,7 +38,7 @@ impl Stage<'_> {
         }
         for part in [more, date(it.modified)] {
             if !part.is_empty() {
-                detail.push_str("  ·  ");
+                detail.push_str(TIP_SEPARATOR);
                 detail.push_str(&part);
             }
         }

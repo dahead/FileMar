@@ -9,7 +9,7 @@ use super::backpack::Backpack;
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
-use filemar_fs::path::{ItemLocation, LocalPath};
+use filemar_fs::path::{ItemAccess, ItemLocation, LocalPath};
 use filemar_fs::transfer::{self, Measured, TrashRoom};
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -32,13 +32,22 @@ pub(crate) enum DiscardRefusal {
     Archive,
 }
 
+/// Where the files to throw away were taken from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DiscardFrom {
+    /// The backpack: the files leave it once they are thrown away.
+    Backpack,
+    /// The shown folder (the selection or the item stood at).
+    Folder,
+}
+
 /// What the worker found out about files to throw away.
 pub(crate) struct Checked {
     paths: Vec<LocalPath>,
     /// The least room the trash has for them.
     room: TrashRoom,
     measured: Measured,
-    from_backpack: bool,
+    from: DiscardFrom,
 }
 
 impl Backpack {
@@ -47,16 +56,15 @@ impl Backpack {
     pub(crate) fn discard(&mut self, vcx: &mut ViewMut<'_>, focus: Vec<ItemIx>) -> Option<DiscardRefusal> {
         if !self.carried.is_empty() {
             let paths = self.carried.files().to_vec();
-            let from_archive = self.carried.access() == filemar_fs::path::ItemAccess::ReadOnly;
-            return self.throw_away(vcx, paths, true, from_archive);
+            return self.throw_away(vcx, paths, DiscardFrom::Backpack, self.carried.access());
         }
         let mut items: Vec<ItemIx> = vcx.core.sel().in_order(vcx.core.shown().view()).collect();
         if items.is_empty() {
             items = focus;
         }
         let paths = items.iter().filter_map(|&i| vcx.item_location(i)).collect();
-        let from_archive = !vcx.core.place_is(Place::items_removable);
-        self.throw_away(vcx, paths, false, from_archive)
+        let access = ItemAccess::removable_if(vcx.core.place_is(Place::items_removable));
+        self.throw_away(vcx, paths, DiscardFrom::Folder, access)
     }
 
     /// Whether the view has something to throw away (`focus`: the character stands at an item).
@@ -64,21 +72,21 @@ impl Backpack {
         vcx.core.mode() == crate::MODE && (!self.carried.is_empty() || vcx.core.sel().count() > 0 || focus)
     }
 
-    /// Throws `files` away once a worker checked them (`from_archive`: some lie in a folder nothing can be removed
-    /// from); returns why nothing happens, if nothing does.
+    /// Throws `files` (taken from `from`, where `access` says whether anything can be removed) away once a worker
+    /// checked them; returns why nothing happens, if nothing does.
     fn throw_away(
         &mut self,
         vcx: &mut ViewMut<'_>,
         files: Vec<ItemLocation>,
-        from_backpack: bool,
-        from_archive: bool,
+        from: DiscardFrom,
+        access: ItemAccess,
     ) -> Option<DiscardRefusal> {
         if files.is_empty() {
             return Some(DiscardRefusal::Nothing);
         }
         // Only files on this computer go to its trash (not those on a server or inside an archive).
         let paths: Vec<LocalPath> = files.iter().filter_map(|f| f.local().cloned()).collect();
-        if from_archive || paths.len() < files.len() {
+        if access == ItemAccess::ReadOnly || paths.len() < files.len() {
             return Some(DiscardRefusal::Archive);
         }
         if let Some(old) = self.discarding.replace(Control::new()) {
@@ -93,7 +101,7 @@ impl Backpack {
                 room => transfer::measure_discard(&paths, room, &control),
             };
             if !control.is_cancelled() {
-                let checked = Box::new(Checked { paths, room, measured, from_backpack });
+                let checked = Box::new(Checked { paths, room, measured, from });
                 send.send(super::PlatMsg::Trash(checked));
             }
         });
@@ -112,8 +120,9 @@ impl Backpack {
         if !c.room.takes(c.measured.bytes) {
             return Err(DiscardRefusal::TooLarge);
         }
-        if c.from_backpack {
-            self.carried.let_go_of(|f| f.local().is_some_and(|p| c.paths.contains(p)));
+        match c.from {
+            DiscardFrom::Backpack => self.carried.let_go_of(|f| f.local().is_some_and(|p| c.paths.contains(p))),
+            DiscardFrom::Folder => {}
         }
         let count = c.paths.len();
         let ask = c.measured.ask().then_some(c.measured);

@@ -68,7 +68,7 @@ impl ViewCommands for Plat {
             PlatCmd::Travel => Act::Open(Overlay::List(Finder::new(Source::Places))),
             PlatCmd::Backpack => Act::Open(Overlay::Backpack),
             PlatCmd::PickUp => Act::Take,
-            PlatCmd::Drop(mode) => Act::Drop { moving: mode == TransferMode::Move },
+            PlatCmd::Drop(mode) => Act::Drop(mode),
             PlatCmd::EmptyBackpack => Act::LetGo,
             // Throws the selected or carried files into the trash.
             PlatCmd::ThrowAway => Act::Discard,

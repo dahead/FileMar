@@ -114,6 +114,15 @@ pub const SPEC: ViewSpec = ViewSpec {
     settings: Some(settings::SETTINGS),
 };
 
+/// An end of the level.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LevelEnd {
+    /// The left end, with the way up or back.
+    Start,
+    /// The right end, with the way on.
+    End,
+}
+
 /// What happens when a door's transition has closed.
 #[derive(Clone, Debug)]
 enum Then {
@@ -130,6 +139,19 @@ enum Overlay {
     Overview,
     Backpack,
     List(filemar_view::view_parts::Finder),
+}
+
+impl Overlay {
+    /// Whether opening `next` over this one closes it instead: the map, the overview and the backpack toggle; a list
+    /// always opens anew (with its own source).
+    fn closed_by(&self, next: &Overlay) -> bool {
+        match (self, next) {
+            (Overlay::Map, Overlay::Map)
+            | (Overlay::Overview, Overlay::Overview)
+            | (Overlay::Backpack, Overlay::Backpack) => true,
+            (Overlay::None | Overlay::Map | Overlay::Overview | Overlay::Backpack | Overlay::List(_), _) => false,
+        }
+    }
 }
 
 /// The parts a frame shows and the hit tests read (see [`stage!`]): the level, the folder's findings, the stacks and
@@ -221,11 +243,14 @@ impl Plat {
         self.sync(vcx, cx);
     }
 
-    /// Shows another part of the level with the character at its left end (`at_end`: its right end).
-    fn show_part(&mut self, vcx: &mut ViewMut<'_>, part: PartIx, at_end: bool, cx: &gpui::App) {
+    /// Shows another part of the level with the character at its end `at`.
+    fn show_part(&mut self, vcx: &mut ViewMut<'_>, part: PartIx, at: LevelEnd, cx: &gpui::App) {
         self.course.part = part;
         self.rebuild(vcx, cx);
-        let x = if at_end { self.course.level.width - 1.0 } else { 1.0 };
+        let x = match at {
+            LevelEnd::Start => 1.0,
+            LevelEnd::End => self.course.level.width - 1.0,
+        };
         self.player.body.place_on(&self.course.level, x);
         self.camera.cam = None;
     }

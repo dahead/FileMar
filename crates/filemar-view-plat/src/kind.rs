@@ -11,10 +11,17 @@ use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::App;
 use std::path::Path;
 
+/// What a theme was picked for: the load and the content's version.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct ThemeFor {
+    load: u64,
+    content: u64,
+}
+
 impl PlatCanvas {
     /// Picks the theme for the shown folder when its content changed since the last pick.
     pub(crate) fn pick_theme(&mut self, vcx: &mut ViewMut<'_>, seed: u32, cx: &mut App) {
-        let key = (vcx.core.content().load_generation(), vcx.core.content().version());
+        let key = ThemeFor { load: vcx.core.content().load_generation(), content: vcx.core.content().version() };
         if self.theme_for == Some(key) {
             return;
         }

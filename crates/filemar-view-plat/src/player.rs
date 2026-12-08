@@ -6,6 +6,7 @@ use crate::model::{Action, Body, Facing, Input, Level};
 use crate::theme as tp;
 use filemar_core::keys::Key;
 use filemar_fs::listing::ItemIx;
+use filemar_ui_base::geom::V2;
 use filemar_ui_base::keys::Pressed;
 use filemar_view::core::NamedRef;
 use filemar_view::explore::keys::{ActionSet, ExploreAction};
@@ -28,10 +29,16 @@ pub(crate) struct Pose {
     pub(crate) since: f64,
 }
 
+/// Type-ahead: the letters typed (lower case) and when the last one came.
+struct Typed {
+    text: String,
+    at: f64,
+}
+
 /// The character and how it is steered: its body, the held actions and the ones pressed since the
 /// last step (jump, drop), whether it runs, when the last frame moved something (`None`: standing still), the
 /// click-to-move goal and the item it reached that is to be opened or entered now, the pose struck last, and
-/// type-ahead (the letters typed and when the last came).
+/// type-ahead.
 #[derive(Default)]
 pub(crate) struct PlayerControl {
     pub(crate) body: Body,
@@ -42,7 +49,7 @@ pub(crate) struct PlayerControl {
     pub(crate) auto: Option<auto::Goal>,
     pub(crate) pending_use: Option<ItemIx>,
     pub(crate) pose: Option<Pose>,
-    typed: (String, f64),
+    typed: Option<Typed>,
 }
 
 impl PlayerControl {
@@ -97,15 +104,15 @@ impl PlayerControl {
         self.pose = Some(Pose { kind, since: filemar_ui_base::anim::now() });
     }
 
-    /// Runs to `x` (tiles), to item `item` (`then_use`: opens or enters it there).
-    pub(crate) fn run_to(&mut self, x: f32, item: Option<NamedRef>, then_use: bool) {
-        self.auto = Some(auto::Goal { x, item, then_use, started: filemar_ui_base::anim::now() });
+    /// Runs to `x` (tiles), to item `item`.
+    pub(crate) fn run_to(&mut self, x: f32, item: Option<NamedRef>, arrival: auto::Arrival) {
+        self.auto = Some(auto::Goal { x, item, arrival, started: filemar_ui_base::anim::now() });
         self.last = None;
     }
 
     /// Puts the character at `x` after the level was rebuilt (`None`: where it is), inside the level; the camera
     /// `cam` moves along.
-    pub(crate) fn keep_place(&mut self, level: &Level, x: Option<f32>, cam: &mut Option<(f32, f32)>) {
+    pub(crate) fn keep_place(&mut self, level: &Level, x: Option<f32>, cam: &mut Option<V2>) {
         let old = self.body.x();
         let x = x.unwrap_or(old).clamp(1.0, (level.width - 1.0).max(1.0));
         if self.body.grounded() {
@@ -114,25 +121,22 @@ impl PlayerControl {
             self.body.set_x(x);
         }
         if let Some(cam) = cam {
-            cam.0 += (x - old) * crate::model::TILE_PX as f32;
+            cam.x += (x - old) * crate::model::TILE_PX as f32;
         }
     }
 
     /// Whether letters typed now continue type-ahead.
     pub(crate) fn typing(&self, now: f64) -> bool {
-        !self.typed.0.is_empty() && now - self.typed.1 < tp::TYPE_AHEAD
+        self.typed.as_ref().is_some_and(|t| now - t.at < tp::TYPE_AHEAD)
     }
 
     /// Type-ahead: adds `text` to the typed name; returns the name and the first item starting with it (else
     /// containing it).
     pub(crate) fn type_ahead(&mut self, vcx: &ViewRead<'_>, text: &str) -> (String, Option<ItemIx>) {
         let now = filemar_ui_base::anim::now();
-        if now - self.typed.1 >= tp::TYPE_AHEAD {
-            self.typed.0.clear();
-        }
-        self.typed.0.push_str(&text.to_lowercase());
-        self.typed.1 = now;
-        let typed = self.typed.0.clone();
+        let mut typed = self.typed.take().filter(|t| now - t.at < tp::TYPE_AHEAD).map(|t| t.text).unwrap_or_default();
+        typed.push_str(&text.to_lowercase());
+        self.typed = Some(Typed { text: typed.clone(), at: now });
         let lower = |i: ItemIx| vcx.core.listing().lower(i);
         let hit = vcx.core.shown().view().iter().copied().find(|&i| lower(i).starts_with(&typed));
         let hit = hit.or_else(|| vcx.core.shown().view().iter().copied().find(|&i| lower(i).contains(&typed)));

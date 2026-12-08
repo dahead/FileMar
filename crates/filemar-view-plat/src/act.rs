@@ -6,13 +6,16 @@
 //! clicks, panels and commands all end in an [`Act`]. Entering closes a short circle around the character before
 //! the next level, skipped with reduced motion.
 
+use super::camera::Transition;
+use super::hud::Rang;
 use super::player::PoseKind;
-use super::{Overlay, Plat, Then};
+use super::{LevelEnd, Overlay, Plat, Then};
 use crate::model::{Action, Exhibit, Facing, HouseKind};
 use crate::model::{FILE_W, GROUND, WAY_REACH, WAY_UP_X};
 use crate::theme as tp;
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::path::Place;
+use filemar_fs::transfer::TransferMode;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use filemar_ui_base::geom::V2;
@@ -28,17 +31,13 @@ pub(crate) enum Act {
     Enter,
     /// Tags the highlighted item.
     Tag,
-    /// The pick-up key: the item stood at (all tagged ones when it is tagged); at no item the backpack is dropped
-    /// (moving: as a move).
-    PickUp {
-        moving: bool,
-    },
+    /// The pick-up key: the item stood at (all tagged ones when it is tagged); at no item the backpack is dropped,
+    /// as a copy or a move.
+    PickUp(TransferMode),
     /// Puts the selection (else the highlighted item) into the backpack.
     Take,
-    /// Empties the backpack here (moving: as a move).
-    Drop {
-        moving: bool,
-    },
+    /// Empties the backpack here, as a copy or a move.
+    Drop(TransferMode),
     /// Throws files away into the trash.
     Discard,
     /// Empties the backpack (nothing happens to the files).
@@ -76,7 +75,7 @@ impl Plat {
                 }
                 vcx.notify();
             }
-            Act::PickUp { moving } => {
+            Act::PickUp(mode) => {
                 let items = {
                     let r = vcx.read();
                     match self.course.at_item(&r) {
@@ -89,7 +88,7 @@ impl Plat {
                 };
                 match items {
                     Some(items) => self.take(vcx, items),
-                    None if !self.pack.carried.is_empty() => self.drop(vcx, moving, cx),
+                    None if !self.pack.carried.is_empty() => self.drop(vcx, mode, cx),
                     None => self.screen.toast(vcx, t("plat.nothing_to_pick_up").to_owned()),
                 }
                 vcx.notify();
@@ -106,7 +105,7 @@ impl Plat {
                 self.take(vcx, items);
                 vcx.notify();
             }
-            Act::Drop { moving } => self.drop(vcx, moving, cx),
+            Act::Drop(mode) => self.drop(vcx, mode, cx),
             Act::Discard => self.discard(vcx),
             Act::LetGo => {
                 self.pack.empty();
@@ -179,19 +178,19 @@ impl Plat {
         if let Some(k) = crate::model::bell_rung(&self.course.level, y_before, &self.player.body) {
             let item = self.course.level[k].item;
             self.exhibits.toggle(vcx, item);
-            self.screen.rang = Some((vcx.core.content().item_ref(item), now));
+            self.screen.rang = Some(Rang { item: vcx.core.content().item_ref(item), at: now });
         }
         if let Some(item) = self.player.pending_use.take() {
             self.use_aimed(vcx, item, cx);
         }
         let part = self.course.part;
         let beside = match ev.edge {
-            Some(Facing::Right) => part.next(vcx.core.shown().view().len()).map(|next| (next, false)),
-            Some(Facing::Left) => part.prev().map(|prev| (prev, true)),
+            Some(Facing::Right) => part.next(vcx.core.shown().view().len()).map(|next| (next, LevelEnd::Start)),
+            Some(Facing::Left) => part.prev().map(|prev| (prev, LevelEnd::End)),
             None => None,
         };
-        if let Some((part, at_end)) = beside {
-            self.show_part(vcx, part, at_end, cx);
+        if let Some((part, at)) = beside {
+            self.show_part(vcx, part, at, cx);
         }
         // The fanned stack gathers again once the character is a slot away from its files.
         if let Some(fanned) = self.course.fanned_range() {
@@ -210,7 +209,7 @@ impl Plat {
                 vcx.core.sel_mut().set_cursor(Some(item));
             }
         }
-        let ringing = self.screen.rang.is_some_and(|(_, t)| ((now - t) as f32) < tp::RING);
+        let ringing = self.screen.rang.is_some_and(|r| ((now - r.at) as f32) < tp::RING);
         let moving = !b.resting() || self.player.auto.is_some() || self.player.moves_by_key() || ringing;
         self.player.last = moving.then_some(now);
         moving
@@ -278,14 +277,14 @@ impl Plat {
         let part = self.course.part;
         if (b.x() - WAY_UP_X).abs() < WAY_REACH {
             match part.prev() {
-                Some(prev) => self.show_part(vcx, prev, true, cx),
+                Some(prev) => self.show_part(vcx, prev, LevelEnd::End, cx),
                 None => self.act(vcx, Act::Parent, cx),
             }
             return true;
         }
         if (b.x() - self.course.level.way_on_x()).abs() < WAY_REACH {
             if let Some(next) = part.next(vcx.core.shown().view().len()) {
-                self.show_part(vcx, next, false, cx);
+                self.show_part(vcx, next, LevelEnd::Start, cx);
             } else if let Some(next) = self.watch.next_folder() {
                 self.go(vcx, Then::Enter(next), cx);
             } else {
@@ -342,7 +341,7 @@ impl Plat {
         if filemar_ui_base::anim::transitions_off(vcx.host().settings(cx)) {
             return self.then(vcx, then);
         }
-        self.camera.transition = Some((filemar_ui_base::anim::now(), then));
+        self.camera.transition = Some(Transition { started: filemar_ui_base::anim::now(), then });
         vcx.notify();
     }
 
@@ -355,12 +354,12 @@ impl Plat {
 
     /// Empties the backpack into the house in front (its subfolder), else into the shown folder: copies its files,
     /// or moves them.
-    fn drop(&mut self, vcx: &mut ViewMut<'_>, moving: bool, cx: &mut App) {
+    fn drop(&mut self, vcx: &mut ViewMut<'_>, mode: TransferMode, cx: &mut App) {
         let house = {
             let r = vcx.read();
             self.course.house_item(&r).map(|h| (h, stage!(self).house_kind(&r, h)))
         };
-        match self.pack.drop(vcx, house, moving) {
+        match self.pack.drop(vcx, house, mode) {
             Ok(dropped) => {
                 self.player.pose(PoseKind::Interact);
                 self.screen.toast_undoable(vcx, &dropped, cx);

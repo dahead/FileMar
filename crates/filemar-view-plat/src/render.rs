@@ -8,6 +8,7 @@
 use super::art::{self, CRITTER_KEY, CharacterFrame, DOOR_H, DOOR_W, Theme, Tiles};
 use crate::model::{Exhibit, Facing, FileProblem, GROUND, Level, Span, TILE_PX, WAY_UP_X};
 use filemar_fs::listing::ItemIx;
+use filemar_ui_base::geom::{V2, v2};
 use filemar_view::art::{ACCENT_KEY, Tex, mix, noise, scale};
 use filemar_view::file_age::FileAge;
 
@@ -90,7 +91,7 @@ pub(super) struct Scene<'a> {
     pub(crate) theme: Theme,
     pub(crate) tiles: &'a Tiles,
     /// The level pixel at the image's top left.
-    pub(crate) cam: (f32, f32),
+    pub(crate) cam: V2,
     /// 1: the background layers move slower than the camera; 0: they stand still.
     pub(crate) parallax: f32,
     pub(crate) seed: u32,
@@ -101,7 +102,7 @@ pub(super) struct Scene<'a> {
     /// The paintings' pictures by item (`thumbs`).
     pub(crate) thumbs: &'a std::collections::HashMap<ItemIx, Vec<u32>>,
     /// The character: feet (level pixels), frame, the way it faces, carrying.
-    pub(crate) player: (f32, f32),
+    pub(crate) player: V2,
     pub(crate) frame: CharacterFrame,
     pub(crate) facing: Facing,
     pub(crate) carrying: bool,
@@ -133,8 +134,8 @@ impl Ink {
 
 pub(super) fn render(c: &mut Canvas, s: &Scene) {
     super::backdrop::paint(c, s);
-    let cam = (s.cam.0.round(), s.cam.1.round());
-    let (cx, cy) = cam;
+    let cam = v2(s.cam.x.round(), s.cam.y.round());
+    let (cx, cy) = (cam.x, cam.y);
     super::ground::terrace(c, s, cam);
     for h in s.houses {
         super::houses::paint(c, h, cam, s.accent);
@@ -164,7 +165,7 @@ pub(super) fn render(c: &mut Canvas, s: &Scene) {
     }
     player(c, s, cam);
     if let Some(k) = s.iris {
-        iris(c, (s.player.0 - cx, s.player.1 - cy - T / 2.0), k);
+        iris(c, v2(s.player.x - cx, s.player.y - cy - T / 2.0), k);
     }
 }
 
@@ -243,7 +244,8 @@ fn post(c: &mut Canvas, x: f32, ground: f32) {
     fill(c, x - 14, g - 35, x + 14, g - 21, |px, py| scale(0xFFD8A868, 0.92 + noise(px / 3, py, 51) * 0.12));
 }
 
-fn object(c: &mut Canvas, o: &ObjDraw, (cx, cy): (f32, f32), s: &Scene) {
+fn object(c: &mut Canvas, o: &ObjDraw, cam: V2, s: &Scene) {
+    let (cx, cy) = (cam.x, cam.y);
     let a = art::art();
     let (tex, scale_by) = match o.exhibit {
         Exhibit::File(class) => (super::sprites::sprites().of(class), 1.0),
@@ -255,7 +257,7 @@ fn object(c: &mut Canvas, o: &ObjDraw, (cx, cy): (f32, f32), s: &Scene) {
     if x + w < -8.0 || x > c.w as f32 + 8.0 {
         return;
     }
-    super::bells::paint(c, o, (cx, cy));
+    super::bells::paint(c, o, cam);
     let mut ink = Ink::new(s.accent);
     ink.alpha = o.alpha * if o.look.hidden { 0.6 } else { 1.0 };
     if let Exhibit::Problem(problem) = o.exhibit {
@@ -277,8 +279,9 @@ fn object(c: &mut Canvas, o: &ObjDraw, (cx, cy): (f32, f32), s: &Scene) {
     }
     blit(c, tex, x, y, scale_by, ink);
     if let Some(thumb) = s.thumbs.get(&o.item).filter(|_| matches!(o.exhibit, Exhibit::File(_))) {
-        let (l, t, w, _) = super::sprites::CANVAS;
-        paste(c, thumb, w, ((x + l as f32).round() as i32, (y + t as f32).round() as i32), ink.alpha);
+        let canvas = super::sprites::CANVAS;
+        let at = ((x + canvas.left as f32).round() as i32, (y + canvas.top as f32).round() as i32);
+        paste(c, thumb, canvas.w, at, ink.alpha);
     }
     if o.look.age == FileAge::Recent {
         for k in 0..3u32 {
@@ -325,10 +328,10 @@ fn flag(c: &mut Canvas, x: f32, floor: f32, height: f32, accent: u32, time: f32)
     }
 }
 
-fn player(c: &mut Canvas, s: &Scene, (cx, cy): (f32, f32)) {
+fn player(c: &mut Canvas, s: &Scene, cam: V2) {
     let a = art::art();
     let tex = a.frame(s.frame);
-    let (x, y) = ((s.player.0 - cx - 8.0).round(), (s.player.1 - cy - 16.0).round());
+    let (x, y) = ((s.player.x - cam.x - 8.0).round(), (s.player.y - cam.y - 16.0).round());
     let mut ink = Ink::new(s.accent);
     // The art faces right.
     ink.flip = s.facing == Facing::Left;
@@ -340,7 +343,7 @@ fn player(c: &mut Canvas, s: &Scene, (cx, cy): (f32, f32)) {
 }
 
 /// Darkens everything outside a circle around `(x, y)` that is `k` of the way open.
-fn iris(c: &mut Canvas, (x, y): (f32, f32), k: f32) {
+fn iris(c: &mut Canvas, V2 { x, y }: V2, k: f32) {
     let r = k.clamp(0.0, 1.0) * ((c.w * c.w + c.h * c.h) as f32).sqrt();
     let r2 = r * r;
     for py in 0..c.h {

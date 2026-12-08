@@ -6,6 +6,7 @@ use super::render::{Canvas, ObjDraw, put};
 use crate::model::TILE_PX;
 use crate::model::{BELL_RISE as RISE, BELL_SIZE as SIZE};
 use crate::theme as tp;
+use filemar_ui_base::geom::V2;
 use filemar_view::art::{mix, scale};
 
 const T: f32 = TILE_PX as f32;
@@ -15,8 +16,9 @@ const ARM_ABOVE: i32 = 3;
 const POST: u32 = 0xFF5A5650;
 const BRASS: u32 = 0xFFD8B040;
 
-/// Paints the post, arm and bell of object `o` with the camera at `(cx, cy)`.
-pub(super) fn paint(c: &mut Canvas, o: &ObjDraw, (cx, cy): (f32, f32)) {
+/// Paints the post, arm and bell of object `o` with the camera at `cam`.
+pub(super) fn paint(c: &mut Canvas, o: &ObjDraw, cam: V2) {
+    let (cx, cy) = (cam.x, cam.y);
     let (x, floor) = ((o.x - cx).round() as i32, (o.y - cy).round() as i32);
     let h = (SIZE * T).round() as i32;
     let bottom = (o.y - RISE * T - cy).round() as i32;

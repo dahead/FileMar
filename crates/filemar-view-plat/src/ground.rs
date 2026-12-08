@@ -7,6 +7,7 @@
 use super::render::{Canvas, Scene};
 use crate::model::FloorKind;
 use crate::model::{GROUND, TERRACE, TILE_PX};
+use filemar_ui_base::geom::V2;
 use filemar_view::art::{mix, noise, scale};
 
 const T: f32 = TILE_PX as f32;
@@ -18,7 +19,8 @@ const COURSE: i32 = 8;
 const BLOCK: i32 = 16;
 
 /// The ground, steps, gaps and pedestals in view.
-pub(super) fn terrain(c: &mut Canvas, s: &Scene, (cx, cy): (f32, f32)) {
+pub(super) fn terrain(c: &mut Canvas, s: &Scene, cam: V2) {
+    let (cx, cy) = (cam.x, cam.y);
     let base = (GROUND * T - cy).round() as i32;
     for x in 0..c.w {
         let wx = x as i32 + cx as i32;
@@ -80,7 +82,8 @@ fn zone_look(p: u32, zone: usize, wx: i32, wy: i32) -> u32 {
 }
 
 /// The terrace under each row of houses: from the baseline up to the houses' feet, with a lighter rim.
-pub(super) fn terrace(c: &mut Canvas, s: &Scene, (cx, cy): (f32, f32)) {
+pub(super) fn terrace(c: &mut Canvas, s: &Scene, cam: V2) {
+    let (cx, cy) = (cam.x, cam.y);
     let (top, base) = (((GROUND - TERRACE) * T - cy).round() as i32, (GROUND * T - cy).round() as i32);
     let houses = &s.level.houses;
     let mut k = 0;

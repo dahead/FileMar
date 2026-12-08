@@ -10,13 +10,22 @@ use crate::theme as tp;
 use filemar_view::core::NamedRef;
 use filemar_view::view_cx::ViewMut;
 
+/// What happens to the item the character runs to once it is there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Arrival {
+    /// It becomes the cursor.
+    Select,
+    /// It becomes the cursor and is opened or entered.
+    Use,
+}
+
 /// Where the character runs to.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Goal {
     pub(crate) x: f32,
-    /// The item there (it becomes the cursor), and whether to open or enter it on arrival.
+    /// The item there.
     pub(crate) item: Option<NamedRef>,
-    pub(crate) then_use: bool,
+    pub(crate) arrival: Arrival,
     pub(crate) started: f64,
 }
 
@@ -49,8 +58,9 @@ impl PlayerControl {
             self.body.halt();
             if let Some(item) = target.flatten() {
                 vcx.core.sel_mut().set_cursor(Some(item));
-                if g.then_use {
-                    self.pending_use = Some(item);
+                match g.arrival {
+                    Arrival::Select => {}
+                    Arrival::Use => self.pending_use = Some(item),
                 }
             }
             return None;

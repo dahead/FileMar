@@ -29,6 +29,7 @@ use filemar_view::explore::visited::Visited;
 use filemar_view::view_cmd::WindowCmd;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::ViewHost;
+use filemar_view::view_roles::TIP_SEPARATOR;
 use gpui::App;
 use std::fmt;
 
@@ -55,6 +56,13 @@ pub(super) struct Hits {
 pub(super) fn key_label(settings: &filemar_core::settings::Settings, a: Action) -> &'static str {
     super::PREFS.get(&settings.views).keys.get(a).label()
 }
+/// The bell rung last: its file and when.
+#[derive(Clone, Copy)]
+pub(crate) struct Rang {
+    pub(crate) item: ItemRef,
+    pub(crate) at: f64,
+}
+
 /// What lies over the level: the HUD's hit areas, the toast, the overlay, the folders walked through (for the world
 /// map), the bell rung last (its item) and when, and whether the character moved once (the controls hint is gone).
 #[derive(Default)]
@@ -63,7 +71,7 @@ pub(crate) struct PlatHud {
     toast: Toast,
     pub(crate) overlay: Overlay,
     pub(crate) visited: Visited,
-    pub(crate) rang: Option<(ItemRef, f64)>,
+    pub(crate) rang: Option<Rang>,
     pub(crate) moved_once: bool,
 }
 
@@ -76,7 +84,7 @@ impl PlatHud {
     /// Shows `done` as a short message, with the shortcut that undoes it.
     pub(crate) fn toast_undoable(&mut self, vcx: &mut ViewMut<'_>, done: &dyn std::fmt::Display, cx: &App) {
         let text = match vcx.host().shortcut_label(WindowCmd::Undo, cx) {
-            Some(keys) => format!("{done}  ·  {}", tf!("plat.undo_with", keys)),
+            Some(keys) => format!("{done}{TIP_SEPARATOR}{}", tf!("plat.undo_with", keys)),
             None => done.to_string(),
         };
         self.toast(vcx, text);
@@ -84,9 +92,7 @@ impl PlatHud {
 
     /// Opens a panel over the level; the same panel again closes it.
     pub(crate) fn open(&mut self, overlay: Overlay) {
-        let same = std::mem::discriminant(&overlay) == std::mem::discriminant(&self.overlay)
-            && !matches!(overlay, Overlay::List(_));
-        self.overlay = if same { Overlay::None } else { overlay };
+        self.overlay = if self.overlay.closed_by(&overlay) { Overlay::None } else { overlay };
     }
 
     /// The bars over the level of `stage` (`carried`: the files in the backpack), the last message and the controls

@@ -9,13 +9,19 @@ use super::act::Act;
 use super::{Overlay, Plat};
 use crate::model::Action;
 use filemar_core::keys::Key;
+use filemar_fs::transfer::TransferMode;
 use filemar_i18n::tf;
 use filemar_ui_base::keys::Pressed;
 use filemar_view::explore::keys::ExploreAction;
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_parts::{Finder, Source};
 use gpui::App;
-use gpui::KeyDownEvent;
+use gpui::{KeyDownEvent, Modifiers};
+
+/// How the backpack is emptied with modifiers `m` held: a copy, with Shift a move.
+pub(super) fn drop_mode(m: Modifiers) -> TransferMode {
+    if m.shift { TransferMode::Move } else { TransferMode::Copy }
+}
 
 impl Plat {
     /// A key went down; returns whether the view took it.
@@ -71,8 +77,8 @@ impl Plat {
             Action::Interact => Act::Interact,
             Action::Enter => Act::Enter,
             Action::Tag => Act::Tag,
-            Action::PickUp => Act::PickUp { moving: m.shift },
-            Action::Drop => Act::Drop { moving: m.shift },
+            Action::PickUp => Act::PickUp(drop_mode(m)),
+            Action::Drop => Act::Drop(drop_mode(m)),
             Action::Discard => Act::Discard,
             Action::Map => Act::Open(Overlay::Map),
             Action::Overview => Act::Open(Overlay::Overview),

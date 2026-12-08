@@ -10,6 +10,7 @@ use crate::model::{self, HOUSE_W, HouseKind};
 use crate::model::{GROUND, TERRACE, TILE_PX};
 use filemar_fs::time::Timestamp;
 use filemar_ui_base::color::RgbExt as _;
+use filemar_ui_base::geom::V2;
 use filemar_view::art::{mix, noise, scale};
 use filemar_view::view_cx::ViewRead;
 
@@ -77,8 +78,9 @@ impl Stage<'_> {
     }
 }
 
-/// Paints house `d` with the camera at `(cx, cy)`; `accent` outlines the highlighted one.
-pub(super) fn paint(c: &mut Canvas, d: &HouseDraw, (cx, cy): (f32, f32), accent: u32) {
+/// Paints house `d` with the camera at `cam`; `accent` outlines the highlighted one.
+pub(super) fn paint(c: &mut Canvas, d: &HouseDraw, cam: V2, accent: u32) {
+    let (cx, cy) = (cam.x, cam.y);
     let left = (d.x - cx).round() as i32;
     let ground = ((GROUND - TERRACE) * T - cy).round() as i32;
     let body = d.h.round() as i32;

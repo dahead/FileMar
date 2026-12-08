@@ -4,17 +4,33 @@
 use super::Then;
 use crate::model::{Body, TILE_PX};
 use crate::theme as tp;
+use filemar_ui_base::geom::{V2, v2};
 
 const T: f32 = TILE_PX as f32;
 
+/// A door's closing circle: when it started and what follows it.
+pub(crate) struct Transition {
+    pub(crate) started: f64,
+    pub(crate) then: Then,
+}
+
+/// The door transition's circle this frame.
+#[derive(Clone, Copy)]
+pub(crate) struct Iris {
+    /// How far the circle is open (1: fully, 0: closed; `None`: no transition).
+    pub(crate) opening: Option<f32>,
+    /// Whether it still moves.
+    pub(crate) moving: bool,
+}
+
 /// The camera: the level pixel at the image's top left (`None`: jump to the character), when it last moved (`None`:
 /// it has settled; its own clock, as the player's `last` is already this frame's time when the camera follows), a
-/// door's closing circle (start time, what follows) and the opening one after it (start time).
+/// door's closing circle and the opening one after it (start time).
 #[derive(Default)]
 pub(crate) struct PlatCamera {
-    pub(crate) cam: Option<(f32, f32)>,
+    pub(crate) cam: Option<V2>,
     cam_at: Option<f64>,
-    pub(crate) transition: Option<(f64, Then)>,
+    pub(crate) transition: Option<Transition>,
     pub(crate) opened: Option<f64>,
 }
 
@@ -33,54 +49,49 @@ impl PlatCamera {
         let head_room = b.y() * T - tp::HEAD_ROOM * T - tp::HUD_HEIGHT / px;
         let ty = resting.min(head_room);
         let dt = self.cam_at.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
-        let (cx, cy) = match self.cam {
-            Some((cx, cy)) if !reduce => {
+        let at = match self.cam {
+            Some(cam) if !reduce => {
                 let kx = 1.0 - (-tp::FOLLOW_X * dt).exp();
                 let ky = 1.0 - (-tp::FOLLOW_Y * dt).exp();
-                (cx + (tx - cx) * kx, cy + (ty - cy) * ky)
+                v2(cam.x + (tx - cam.x) * kx, cam.y + (ty - cam.y) * ky)
             }
-            _ => (tx, ty),
+            _ => v2(tx, ty),
         };
-        let settled = (cx - tx).abs() < 0.5 && (cy - ty).abs() < 0.5;
-        self.cam = Some(if settled { (tx, ty) } else { (cx, cy) });
+        let settled = (at.x - tx).abs() < 0.5 && (at.y - ty).abs() < 0.5;
+        self.cam = Some(if settled { v2(tx, ty) } else { at });
         self.cam_at = (!settled).then_some(now);
         !settled
     }
 
-    /// The door transition: the circle's opening (`None`: no transition) and whether it still moves (`loading`: the
-    /// next folder is still read).
-    pub(crate) fn iris(&mut self, loading: bool, now: f64, reduce: bool) -> (Option<f32>, bool) {
+    /// The door transition's circle at `now` (`loading`: the next folder is still read).
+    pub(crate) fn iris(&mut self, loading: bool, now: f64, reduce: bool) -> Iris {
         if reduce {
             self.opened = None;
-            return (None, self.transition.is_some());
+            return Iris { opening: None, moving: self.transition.is_some() };
         }
-        if let Some((t0, _)) = &self.transition {
-            let k = ((now - t0) as f32 / tp::IRIS).clamp(0.0, 1.0);
-            return (Some(1.0 - k), true);
+        if let Some(t) = &self.transition {
+            let k = ((now - t.started) as f32 / tp::IRIS).clamp(0.0, 1.0);
+            return Iris { opening: Some(1.0 - k), moving: true };
         }
         if let Some(t0) = self.opened {
             // A slow folder keeps a small circle around the character until it is read (no frames meanwhile).
             if loading {
                 self.opened = Some(now);
-                return (Some(tp::IRIS_WAITING), false);
+                return Iris { opening: Some(tp::IRIS_WAITING), moving: false };
             }
             let k = tp::IRIS_WAITING + ((now - t0) as f32 / tp::IRIS).clamp(0.0, 1.0) * (1.0 - tp::IRIS_WAITING);
             if k >= 1.0 {
                 self.opened = None;
             }
-            return (Some(k), true);
+            return Iris { opening: Some(k), moving: true };
         }
-        (None, false)
+        Iris { opening: None, moving: false }
     }
 
     /// The closed door's transition is over at `now`: what follows it (the circle opens from here).
     pub(crate) fn closed(&mut self, now: f64) -> Option<Then> {
-        let (t0, _) = self.transition.as_ref()?;
-        if ((now - t0) as f32) < tp::IRIS {
-            return None;
-        }
-        let (_, then) = self.transition.take()?;
+        let closing = self.transition.take_if(|t| ((now - t.started) as f32) >= tp::IRIS)?;
         self.opened = Some(now);
-        Some(then)
+        Some(closing.then)
     }
 }

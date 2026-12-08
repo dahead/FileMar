@@ -67,7 +67,7 @@ impl Exhibits {
 /// `icon` cut to the canvas's proportions around its middle and shrunk to its pixels (each the mean of the pixels
 /// it covers).
 fn shrink(icon: &Icon) -> Vec<u32> {
-    let (cw, ch) = (CANVAS.2, CANVAS.3);
+    let (cw, ch) = (CANVAS.w, CANVAS.h);
     let mut out = vec![0xFF808080; cw * ch];
     let Some(bytes) = icon.image.as_bytes(0) else { return out };
     let (w, h) = (icon.width as usize, icon.height as usize);

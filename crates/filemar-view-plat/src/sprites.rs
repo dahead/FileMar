@@ -10,8 +10,17 @@ use std::sync::OnceLock;
 
 /// A sprite's size (pixels).
 pub(super) const SIZE: usize = 32;
-/// Where a painting's canvas lies in its sprite: left, top, width, height.
-pub(super) const CANVAS: (usize, usize, usize, usize) = (7, 6, 18, 14);
+/// A part of a sprite (pixels).
+#[derive(Clone, Copy)]
+pub(super) struct SpriteArea {
+    pub(crate) left: usize,
+    pub(crate) top: usize,
+    pub(crate) w: usize,
+    pub(crate) h: usize,
+}
+
+/// Where a painting's canvas lies in its sprite.
+pub(super) const CANVAS: SpriteArea = SpriteArea { left: 7, top: 6, w: 18, h: 14 };
 
 const OUTLINE: u32 = 0xFF1B1E24;
 
@@ -137,7 +146,7 @@ fn painting() -> Tex {
     p.line((22, 31), (18, 20), leg);
     p.line((21, 31), (17, 20), leg);
     p.line((16, 22), (16, 31), scale(leg, 0.8));
-    let (cx, cy, cw, ch) = (CANVAS.0 as i32, CANVAS.1 as i32, CANVAS.2 as i32, CANVAS.3 as i32);
+    let (cx, cy, cw, ch) = (CANVAS.left as i32, CANVAS.top as i32, CANVAS.w as i32, CANVAS.h as i32);
     p.rect(cx - 3, cy - 3, cx + cw + 3, cy + ch + 3, |x, y| {
         let edge = x == cx - 3 || y == cy - 3 || x == cx + cw + 2 || y == cy + ch + 2;
         if edge { 0xFF8A6420 } else { scale(0xFFD8A83A, 0.9 + noise(x as usize, y as usize, 91) * 0.2) }

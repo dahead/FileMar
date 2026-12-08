@@ -25,8 +25,8 @@ struct Column {
 pub(super) fn paint(c: &mut Canvas, s: &Scene) {
     let t = &s.theme;
     let on = if s.parallax > 0.0 { 1.0 } else { 0.0 };
-    let (far_x, near_x) = (s.cam.0 * tp::PARALLAX_FAR * on, s.cam.0 * tp::PARALLAX_NEAR * on);
-    let ground = GROUND * T - s.cam.1;
+    let (far_x, near_x) = (s.cam.x * tp::PARALLAX_FAR * on, s.cam.x * tp::PARALLAX_NEAR * on);
+    let ground = GROUND * T - s.cam.y;
     let seed = (s.seed % 1000) as f32;
     for x in 0..c.w {
         let col = Column { fx: x as f32 + far_x, nx: x as f32 + near_x, ground, seed };

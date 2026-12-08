@@ -66,7 +66,7 @@ impl PlatHud {
                 }
                 Some(Action::PickUp | Action::Drop) => {
                     self.overlay = Overlay::None;
-                    Act::Drop { moving: m.shift }
+                    Act::Drop(super::keys::drop_mode(m))
                 }
                 Some(Action::Discard) => {
                     self.overlay = Overlay::None;
@@ -118,7 +118,7 @@ impl PlatHud {
                 self.overlay = Overlay::None;
                 Act::None
             }
-            (Some(PanelHit::Drop(mode)), _) => Act::Drop { moving: mode == TransferMode::Move },
+            (Some(PanelHit::Drop(mode)), _) => Act::Drop(mode),
             (Some(PanelHit::LetGo), _) => Act::LetGo,
             (Some(PanelHit::Own(OwnHit::ThrowAway)), _) => {
                 self.overlay = Overlay::None;

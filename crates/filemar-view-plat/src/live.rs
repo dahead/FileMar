@@ -29,10 +29,28 @@ struct Ghost {
     stamp: IndexStamp,
 }
 
+/// A new file dropping in: the listing's key of its name (its item index may change while it drops) and when it
+/// came.
+struct Spawned {
+    name: u64,
+    since: f64,
+}
+
+/// How a new file drops in this frame: how far above its place it still is (tiles) and how solid it is.
+#[derive(Clone, Copy)]
+pub(crate) struct DropIn {
+    pub(crate) above: f32,
+    pub(crate) alpha: f32,
+}
+
+impl DropIn {
+    /// A file standing in its place.
+    pub(crate) const LANDED: DropIn = DropIn { above: 0.0, alpha: 1.0 };
+}
+
 #[derive(Default)]
 pub(super) struct Live {
-    /// New files by a hash of their name, with the time they came.
-    spawned: Vec<(u64, f64)>,
+    spawned: Vec<Spawned>,
     ghosts: Vec<Ghost>,
 }
 
@@ -146,7 +164,7 @@ impl FolderWatch {
         let stamp = vcx.core.content().index_stamp();
         self.live.ghosts.extend(removed.into_iter().map(|draw| Ghost { draw, start: now, stamp }));
         for &i in &applied.added {
-            self.live.spawned.push((super::hash_of(vcx.core.listing().os_name(i)), now));
+            self.live.spawned.push(Spawned { name: vcx.core.content().name_key(i), since: now });
         }
     }
 
@@ -178,18 +196,18 @@ impl FolderWatch {
         }
     }
 
-    /// How far above its place a new file still is (tiles) and how solid it is.
-    pub(crate) fn drop_in(&self, vcx: &ViewRead<'_>, item: ItemIx, now: f64) -> (f32, f32) {
+    /// How item `item` drops in at `now`, if it is a new file.
+    pub(crate) fn drop_in(&self, vcx: &ViewRead<'_>, item: ItemIx, now: f64) -> DropIn {
         if self.live.spawned.is_empty() {
-            return (0.0, 1.0);
+            return DropIn::LANDED;
         }
-        let h = super::hash_of(vcx.core.listing().os_name(item));
-        match self.live.spawned.iter().rev().find(|s| s.0 == h) {
-            Some(&(_, t)) => {
-                let k = ((now - t) as f32 / tp::DROP_IN).clamp(0.0, 1.0);
-                ((1.0 - k) * (1.0 - k) * 5.0, (k * 2.0).min(1.0))
+        let name = vcx.core.content().name_key(item);
+        match self.live.spawned.iter().rev().find(|s| s.name == name) {
+            Some(s) => {
+                let k = ((now - s.since) as f32 / tp::DROP_IN).clamp(0.0, 1.0);
+                DropIn { above: (1.0 - k) * (1.0 - k) * 5.0, alpha: (k * 2.0).min(1.0) }
             }
-            None => (0.0, 1.0),
+            None => DropIn::LANDED,
         }
     }
 
@@ -200,7 +218,7 @@ impl FolderWatch {
         // items, so the stamp alone decides (`resolve` would let every one go).
         let fits = |g: &Ghost| core.content().accepts(g.stamp) && core.listing().contains(g.draw.item);
         live.ghosts.retain(|g| ((now - g.start) as f32) < tp::FADE && fits(g));
-        live.spawned.retain(|s| ((now - s.1) as f32) < tp::DROP_IN);
+        live.spawned.retain(|s| ((now - s.since) as f32) < tp::DROP_IN);
         for g in &live.ghosts {
             let k = ((now - g.start) as f32 / tp::FADE).clamp(0.0, 1.0);
             draws.push(ObjDraw { alpha: 1.0 - k, ..g.draw });

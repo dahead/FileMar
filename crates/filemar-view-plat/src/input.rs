@@ -5,6 +5,7 @@
 //! well; the wheel scrolls an open list.
 
 use super::act::Act;
+use super::auto::Arrival;
 use super::{Overlay, Plat, Stage};
 use crate::model::{GROUND, TERRACE, TILE_PX};
 use crate::theme as tp;
@@ -85,12 +86,13 @@ impl ViewMouse for Plat {
                         // Runs to the file (or stack) or house of the item (a double click opens or enters it there).
                         let Some(x) = self.course.item_x(&vcx.read(), item) else { return vcx.notify() };
                         vcx.core.sel_mut().set_cursor(Some(item));
-                        self.player.run_to(x, Some(vcx.core.content().named_ref(item)), e.click_count >= 2);
+                        let arrival = if e.click_count >= 2 { Arrival::Use } else { Arrival::Select };
+                        self.player.run_to(x, Some(vcx.core.content().named_ref(item)), arrival);
                     }
                     None => {
                         let q = stage!(self).level_point(p);
                         let x = (q.x / T).clamp(1.0, self.course.level.width - 1.0);
-                        self.player.run_to(x, None, false);
+                        self.player.run_to(x, None, Arrival::Select);
                     }
                 }
             }

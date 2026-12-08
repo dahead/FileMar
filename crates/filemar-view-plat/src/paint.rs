@@ -4,6 +4,7 @@
 //! open panels) is drawn on top at the screen's own resolution. Frames are asked for only while something moves.
 
 use super::art::{self, CharacterFrame, Theme};
+use super::live::DropIn;
 use super::player::PoseKind;
 use super::render::{self, ObjDraw, ObjLook, Scene, WayOn};
 use super::{Overlay, Plat, Stage};
@@ -13,7 +14,6 @@ use filemar_fs::time::Timestamp;
 use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
-use filemar_view::core::ItemRef;
 use filemar_view::file_age::FileAge;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::App;
@@ -34,7 +34,7 @@ pub(crate) struct PlatCanvas {
     pub(crate) draws: Vec<render::ObjDraw>,
     pub(crate) house_draws: Vec<super::houses::HouseDraw>,
     pub(crate) theme: ThemeId,
-    pub(crate) theme_for: Option<(u64, u64)>,
+    pub(crate) theme_for: Option<super::kind::ThemeFor>,
 }
 
 impl Plat {
@@ -88,8 +88,8 @@ impl Plat {
         draws.clear();
         moving |= stage!(self).build_draws(&vcx.read(), now, reduce, self.screen.rang, &mut draws);
         moving |= self.watch.ghosts(now, vcx.core, &mut draws);
-        let (iris, closing) = self.camera.iris(vcx.is_loading(), now, reduce);
-        moving |= closing;
+        let iris = self.camera.iris(vcx.is_loading(), now, reduce);
+        moving |= iris.moving;
         let pose = self.player.pose.filter(|p| now - p.since < tp::POSE as f64);
         moving |= pose.is_some();
         let b = self.player.body;
@@ -107,7 +107,7 @@ impl Plat {
         moving |= self.exhibits.thumbnails(vcx, &draws, cx);
         let thumbs = std::mem::take(&mut self.exhibits.thumbs);
         let mut houses = std::mem::take(&mut self.paint.house_draws);
-        stage!(self).house_draws(&vcx.read(), self.camera.cam.map_or(0.0, |c| c.0), w, &mut houses);
+        stage!(self).house_draws(&vcx.read(), self.camera.cam.map_or(0.0, |c| c.x), w, &mut houses);
         let scene = Scene {
             level: &self.course.level,
             theme,
@@ -119,12 +119,12 @@ impl Plat {
             houses: &houses,
             fanned: self.course.fanned_range(),
             thumbs: &thumbs,
-            player: (b.x() * T, b.y() * T),
+            player: v2(b.x() * T, b.y() * T),
             frame,
             facing: b.facing(),
             carrying: !self.pack.carried.is_empty(),
             way_on,
-            iris,
+            iris: iris.opening,
             accent: vcx.core.palette().accent.to_pixel(),
             time: now as f32,
         };
@@ -180,10 +180,10 @@ impl Stage<'_> {
         vcx: &ViewRead<'_>,
         now: f64,
         reduce: bool,
-        rang: Option<(ItemRef, f64)>,
+        rang: Option<super::hud::Rang>,
         draws: &mut Vec<ObjDraw>,
     ) -> bool {
-        let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.0), self.paint.canvas.w as f32);
+        let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.x), self.paint.canvas.w as f32);
         let today = Timestamp::now();
         let mut animating = false;
         for (k, o) in self.course.level.objects_by_ix() {
@@ -199,19 +199,19 @@ impl Stage<'_> {
                 stack: o.count > 1,
                 age: FileAge::of(it.modified, today),
             };
-            let (drop, alpha) = if reduce { (0.0, 1.0) } else { self.watch.drop_in(vcx, o.item, now) };
-            animating |= alpha < 1.0;
+            let drop = if reduce { DropIn::LANDED } else { self.watch.drop_in(vcx, o.item, now) };
+            animating |= drop.alpha < 1.0;
             let rung = rang
-                .filter(|&(r, _)| !reduce && vcx.core.content().resolve(r) == Some(o.item))
-                .map(|(_, t)| (now - t) as f32);
+                .filter(|r| !reduce && vcx.core.content().resolve(r.item) == Some(o.item))
+                .map(|r| (now - r.at) as f32);
             draws.push(ObjDraw {
                 rung,
                 item: o.item,
                 exhibit: self.exhibit(vcx, o.item),
                 x,
-                y: y - drop * T,
+                y: y - drop.above * T,
                 look,
-                alpha,
+                alpha: drop.alpha,
                 seed: o.item.as_u32().wrapping_mul(2_654_435_761),
             });
         }
@@ -226,16 +226,16 @@ impl Stage<'_> {
 
     /// Window position of level pixel `(x, y)`.
     pub(crate) fn screen_at(&self, x: f32, y: f32) -> V2 {
-        let (cx, cy) = self.camera.cam.unwrap_or_default();
+        let cam = self.camera.cam.unwrap_or_default();
         let a = self.paint.area;
-        v2(a.left() + (x - cx.round()) * self.paint.px, a.top() + (y - cy.round()) * self.paint.px)
+        v2(a.left() + (x - cam.x.round()) * self.paint.px, a.top() + (y - cam.y.round()) * self.paint.px)
     }
 
     /// Level pixel under window position `p`.
     pub(crate) fn level_point(&self, p: V2) -> V2 {
-        let (cx, cy) = self.camera.cam.unwrap_or_default();
+        let cam = self.camera.cam.unwrap_or_default();
         let a = self.paint.area;
         let k = self.paint.px.max(0.01);
-        v2((p.x - a.left()) / k + cx.round(), (p.y - a.top()) / k + cy.round())
+        v2((p.x - a.left()) / k + cam.x.round(), (p.y - a.top()) / k + cam.y.round())
     }
 }
