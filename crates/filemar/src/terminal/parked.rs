@@ -17,10 +17,10 @@ pub(super) fn park(session: Entity<TermSession>, cx: &mut App) -> TermSessionId 
     id
 }
 
-/// Ends the parked shells of `tabs`, which leave for another process: it cannot take a running shell over and
+/// Ends the parked shells `ids` of tabs that leave for another process: it cannot take a running shell over and
 /// starts its own (a parked id is never sent along), so these would run on unseen until exit.
-pub(crate) fn end_parked(tabs: &[crate::window_list::TabHere], cx: &mut App) {
-    for id in tabs.iter().flat_map(|t| &t.parked).copied() {
+pub(crate) fn end_parked(ids: Vec<TermSessionId>, cx: &mut App) {
+    for id in ids {
         drop(unpark(id, cx));
     }
 }

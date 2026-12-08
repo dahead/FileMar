@@ -219,7 +219,7 @@ pub(super) enum WindowRequest {
     CycleFocus(Step),
     /// The window under a tab drag outside the bar, which shows the gap where the tabs would land (with its x and the
     /// number of tabs; `None`: no window there).
-    HoverTarget(Option<(gpui::WindowHandle<Root>, f32, usize)>),
+    HoverTarget(Option<crate::windows::GapAt>),
     /// Forget the window under the tab drag without telling it (the tabs landed).
     ForgetHoverTarget,
     /// The tab drag ended: no window shows its gap any more.

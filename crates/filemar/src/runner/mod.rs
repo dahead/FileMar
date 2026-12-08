@@ -12,6 +12,7 @@ mod tray;
 
 use crate::app_state::discovery::Discovery;
 use crate::app_state::settings_store::SettingsStore;
+use crate::window_list::OpenWindow;
 use filemar_core::launch::Target;
 use filemar_core::session::WindowSession;
 use filemar_platform::TrayEvent;
@@ -58,7 +59,7 @@ pub(crate) fn start(startup: Startup, cx: &mut App) {
     let mut first_window = None;
     if startup.visible {
         for window in startup.windows {
-            let opened = crate::windows::open_window(window, Vec::new(), cx);
+            let opened = crate::windows::open_window(OpenWindow::saved(window), cx);
             first_window = first_window.or(opened);
         }
     } else {

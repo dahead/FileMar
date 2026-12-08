@@ -4,7 +4,7 @@
 
 use crate::app::Root;
 use crate::app_state::session_store::SessionStore;
-use crate::window_list::{TabBundle, TabHere, Windows};
+use crate::window_list::{OpenWindow, TabBundle, Windows};
 use filemar_core::session::WindowId;
 use filemar_core::session::{WindowGeometry, WindowSession};
 use gpui::{
@@ -17,12 +17,11 @@ const CASCADE: f32 = 32.0;
 const MIN_WIDTH: f32 = 480.0;
 const MIN_HEIGHT: f32 = 320.0;
 
-/// Opens a window with the tabs of `session` and what only this process has of them (`here`: the moving tabs'
-/// compare views and parked shells, one entry per tab; empty for a window read from a file).
-pub(crate) fn open_window(session: WindowSession, here: Vec<TabHere>, cx: &mut App) -> Option<WindowHandle<Root>> {
+/// Opens window `open` (its moving tabs keep their compare views and parked shells).
+pub(crate) fn open_window(open: OpenWindow, cx: &mut App) -> Option<WindowHandle<Root>> {
     let font = Windows::get(cx).font.clone();
     let options = WindowOptions {
-        window_bounds: Some(window_bounds(&session.geometry, cx)),
+        window_bounds: Some(window_bounds(&open.frame().geometry, cx)),
         titlebar: Some(TitlebarOptions {
             title: Some(filemar_core::APP_NAME.into()),
             appears_transparent: true,
@@ -34,7 +33,7 @@ pub(crate) fn open_window(session: WindowSession, here: Vec<TabHere>, cx: &mut A
         window_min_size: Some(size(px(MIN_WIDTH), px(MIN_HEIGHT))),
         ..Default::default()
     };
-    let opened = cx.open_window(options, |window, cx| cx.new(|cx| Root::new(session, here, font, window, cx)));
+    let opened = cx.open_window(options, |window, cx| cx.new(|cx| Root::new(open, font, window, cx)));
     match opened {
         Ok(handle) => {
             crate::window_list::schedule_save(cx);
@@ -59,24 +58,20 @@ fn window_bounds(g: &WindowGeometry, cx: &App) -> WindowBounds {
 
 /// Opens a window with `bundle`'s tabs, sized like window `near` and placed below-right of it, or at screen
 /// position `at`.
-pub(crate) fn open_bundle(mut bundle: TabBundle, near: Option<&WindowId>, at: Option<Point<Pixels>>, cx: &mut App) {
+pub(crate) fn open_bundle(bundle: TabBundle, near: Option<&WindowId>, at: Option<Point<Pixels>>, cx: &mut App) {
     let windows = Windows::get(cx);
     let near = near.and_then(|id| windows.list.iter().find(|w| &w.id == id).map(|w| w.bounds));
-    // The compare views' results stay held until the new window's tabs have taken them.
-    let results = std::mem::take(&mut bundle.results);
-    let here = std::mem::take(&mut bundle.here);
-    open_window(near_session(bundle, near, at, windows.positions_known), here, cx);
-    drop(results);
+    open_window(near_window(bundle, near, at, windows.positions_known), cx);
 }
 
-/// A new window's session with `bundle`'s tabs, sized like a window with bounds `near` and placed below-right of
+/// A new window with `bundle`'s tabs, sized like a window with bounds `near` and placed below-right of
 /// it (when `positions_known`), or at screen position `at`.
-pub(crate) fn near_session(
+pub(crate) fn near_window(
     bundle: TabBundle,
     near: Option<Bounds<Pixels>>,
     at: Option<Point<Pixels>>,
     positions_known: bool,
-) -> WindowSession {
+) -> OpenWindow {
     let mut geometry = WindowGeometry::default();
     if let Some(b) = near {
         geometry.width = f32::from(b.size.width) as u32;
@@ -90,7 +85,7 @@ pub(crate) fn near_session(
         geometry.x = Some(f32::from(at.x) as i32);
         geometry.y = Some(f32::from(at.y) as i32);
     }
-    WindowSession { strip: bundle.strip, geometry, ..Default::default() }
+    OpenWindow::new(WindowSession { geometry, ..Default::default() }, bundle)
 }
 
 /// Opens the most recently closed window again.
@@ -98,7 +93,7 @@ pub(crate) fn reopen_closed(cx: &mut App) {
     let session = SessionStore::change(cx, |s| s.closed_windows.pop());
     if let Some(mut session) = session {
         session.closed_at = None;
-        open_window(session, Vec::new(), cx);
+        open_window(OpenWindow::saved(session), cx);
     }
 }
 

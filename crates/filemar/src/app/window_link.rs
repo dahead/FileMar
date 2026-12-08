@@ -11,7 +11,7 @@ use super::workspace;
 use crate::app_state::session_store::SessionStore;
 use crate::commands::Cmd;
 use crate::dialogs::confirm::{BusyExit, Confirm};
-use crate::window_list::{self, TabBundle, WindowInfo, Windows};
+use crate::window_list::{self, OpenWindow, TabBundle, WindowInfo, Windows};
 use filemar_core::session::{WindowId, WindowSession};
 use filemar_fs::path::Place;
 use filemar_fs::time::Timestamp;
@@ -64,8 +64,13 @@ impl WindowLink {
 
     /// The window's state with the tabs of `bundle`.
     fn session_of(&self, bundle: TabBundle, read: WinRead<'_>) -> WindowSession {
+        WindowSession { strip: bundle.into_strip(), ..Self::frame(read) }
+    }
+
+    /// The window's state without its tabs.
+    fn frame(read: WinRead<'_>) -> WindowSession {
         let (geometry, sidebar_width) = read.layout();
-        WindowSession { id: Some(*read.id()), strip: bundle.strip, geometry, sidebar_width, closed_at: None }
+        WindowSession { id: Some(*read.id()), strip: Default::default(), geometry, sidebar_width, closed_at: None }
     }
 
     /// The window is asked to close (caption button, Alt+F4, the window manager): returns whether it may close now.
@@ -118,10 +123,9 @@ impl WindowLink {
 
     /// The window goes into the tray with `bundle`, its tabs with their shells parked: it closes with its state kept
     /// and opens again from there.
-    pub(super) fn hide_to_tray(&mut self, mut bundle: TabBundle, wcx: &mut WinCx<'_, '_>) {
-        let here = std::mem::take(&mut bundle.here);
-        let session = self.session_of(bundle, wcx.read);
-        window_list::process(wcx.cx).hide_window(session, here, wcx.read.id(), wcx.cx);
+    pub(super) fn hide_to_tray(&mut self, bundle: TabBundle, wcx: &mut WinCx<'_, '_>) {
+        let window = OpenWindow::new(Self::frame(wcx.read), bundle);
+        window_list::process(wcx.cx).hide_window(window, wcx.read.id(), wcx.cx);
         wcx.request(WindowRequest::RemoveWindow);
     }
 }

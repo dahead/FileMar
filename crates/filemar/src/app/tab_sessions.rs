@@ -108,7 +108,7 @@ impl Workspace {
                         let old: Vec<TabId> = self.tabs.strip().tabs().iter().map(|t| t.id()).collect();
                         let end = self.tabs.strip().tabs().len();
                         // The window's groups go with its tabs (groups without tabs too).
-                        let keep: Vec<GroupId> = bundle.strip.groups.iter().map(|g| g.id).collect();
+                        let keep: Vec<GroupId> = bundle.groups.iter().map(|g| g.id).collect();
                         let ids = self.tabs.insert_bundle(bundle, end);
                         self.shells().restore_terminals(TabScope::Only(&ids), wcx);
                         self.tabs.close_many(&old);
@@ -138,7 +138,7 @@ impl Workspace {
 
     /// The window's tabs as a saved session named `name`.
     fn saved_tabs(&self, name: SessionName, cx: &gpui::App) -> SavedTabSession {
-        let strip = super::workspace::live_bundle(&self.tabs, cx).strip;
+        let strip = super::workspace::live_bundle(&self.tabs, cx).into_strip();
         SavedTabSession { id: TabSessionId::new(), name, strip, saved: Some(Timestamp::now()) }
     }
 }

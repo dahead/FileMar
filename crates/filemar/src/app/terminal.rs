@@ -7,6 +7,7 @@ use super::terminal_actions::Shells;
 use super::workspace;
 use crate::tabs::Tabs;
 use crate::terminal::area;
+use crate::terminal::tab::TerminalLayout;
 use crate::widgets::drag;
 use filemar_core::settings::TerminalPlacement;
 use filemar_ui_base::theme::{Palette, metrics as m};
@@ -58,10 +59,11 @@ pub(super) fn tab_area(
         return list;
     }
     let area = area::show(terms, cx, p, focused, hide_tip.into(), on);
-    if terms.shell_tab() {
-        return area;
-    }
-    let (placement, ratio, dragging) = (terms.placement(), terms.ratio(), terms.dragging());
+    let dock = match terms.layout() {
+        TerminalLayout::ShellTab { .. } => return area,
+        TerminalLayout::Docked(dock) => dock,
+    };
+    let (placement, ratio, dragging) = (dock.placement, dock.share.get(), terms.dragging());
     let bounds = terms.bounds_cell();
     let min = px(m::TERMINAL_MIN_SIZE);
     let term_part = div().flex_none().overflow_hidden();

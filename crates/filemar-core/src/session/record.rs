@@ -3,7 +3,7 @@
 //! a whole ([`tab_list`]).
 
 use super::ids::GroupId;
-use super::tabs::{SplitRatio, TabContent, TabState, TerminalPane, TerminalState};
+use super::tabs::{PaneShare, SplitRatio, TabContent, TabState, TerminalDock, TerminalPane, TerminalState};
 use crate::kinds::TerminalPlacement;
 use crate::navigation::History;
 use filemar_fs::path::Place;
@@ -23,7 +23,7 @@ struct TabRecord {
     active_terminal: usize,
     #[serde(rename = "terminals_below", with = "crate::kinds::below_flag")]
     terminal_placement: TerminalPlacement,
-    terminal_ratio: f32,
+    terminal_ratio: PaneShare,
     terminals_hidden: bool,
     split: bool,
     split_ratio: SplitRatio,
@@ -44,7 +44,7 @@ impl TabRecord {
             TabContent::Folder { recursive } => (false, recursive),
             TabContent::ShellsOnly => (true, false),
         };
-        let TerminalPane { terminals, active, placement, ratio, hidden } = tab.terminals;
+        let TerminalPane { terminals, active, dock: TerminalDock { placement, share, hidden } } = tab.terminals;
         TabRecord {
             place: tab.place,
             group_id: tab.group_id,
@@ -55,7 +55,7 @@ impl TabRecord {
             terminals,
             active_terminal: active,
             terminal_placement: placement,
-            terminal_ratio: ratio,
+            terminal_ratio: share,
             terminals_hidden: hidden,
             split: tab.split.is_some(),
             split_ratio: tab.split.or(left).unwrap_or_default(),
@@ -77,9 +77,11 @@ impl TabRecord {
             terminals: TerminalPane {
                 terminals: self.terminals,
                 active: self.active_terminal,
-                placement: self.terminal_placement,
-                ratio: self.terminal_ratio,
-                hidden: self.terminals_hidden,
+                dock: TerminalDock {
+                    placement: self.terminal_placement,
+                    share: self.terminal_ratio,
+                    hidden: self.terminals_hidden,
+                },
             },
             split: self.split.then_some(self.split_ratio),
             look: self.look,

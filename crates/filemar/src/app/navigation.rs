@@ -6,6 +6,7 @@ use super::dialog;
 use super::item_actions::{self, ItemActions};
 use super::nav_pane::NavPane;
 use super::part::{WinCx, WindowRequest};
+use super::sync::OpenedFrom;
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::network::NetworkMonitor;
@@ -88,9 +89,13 @@ impl NavPane {
                 items(wcx, move |i, wcx| i.connect_remembered(address, user, wcx))
             }
             SideAction::SyncPair(id) => items(wcx, move |_, wcx| super::sync::sync_now(id, wcx)),
-            SideAction::EditPair(id) => items(wcx, move |_, wcx| super::sync::edit_pair(Some(id), None, false, wcx)),
-            SideAction::RemovePair(id) => items(wcx, move |_, wcx| super::sync::remove_pair(id, false, wcx)),
-            SideAction::NewPair => items(wcx, |_, wcx| super::sync::edit_pair(None, None, false, wcx)),
+            SideAction::EditPair(id) => {
+                items(wcx, move |_, wcx| super::sync::edit_pair(Some(id), None, OpenedFrom::Window, wcx))
+            }
+            SideAction::RemovePair(id) => {
+                items(wcx, move |_, wcx| super::sync::remove_pair(id, OpenedFrom::Window, wcx))
+            }
+            SideAction::NewPair => items(wcx, |_, wcx| super::sync::edit_pair(None, None, OpenedFrom::Window, wcx)),
         }
         wcx.request(WindowRequest::Notify);
     }

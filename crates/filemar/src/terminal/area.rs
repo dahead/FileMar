@@ -52,7 +52,7 @@ pub(crate) fn show(
     on: OnAction,
 ) -> AnyElement {
     // A shell tab with a single shell needs no strip: the tab itself names the shell (new shells: Shell menu).
-    let strip = !(terms.shell_tab() && terms.sessions().len() < 2);
+    let strip = terms.shows_strip();
     let view = terms.active_session().map(|s| {
         let index = terms.active();
         let on = on.clone();

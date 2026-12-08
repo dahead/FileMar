@@ -1,17 +1,18 @@
 //! The UI side of the tab exchange with other filemar processes: answering their requests (windows,
 //! hovering tabs, tabs given to this process) and handing tabs of this process to one of their windows.
 
-use super::peers::{PeerAnswer, PeerEvent, PeerRequest};
+use super::peers::{Gift, GiveTarget, PeerAnswer, PeerEvent, PeerRequest};
 use super::state::{self, Runner};
+use crate::screen::{ScreenPoint, ScreenRect};
 use crate::tabs::TabId;
 use crate::tabs::bar::Incoming;
 use crate::window_list::PeerWindow;
 use crate::window_list::{TabBundle, Windows};
 use crate::window_ref::WindowRef;
-use crate::windows;
+use crate::windows::{self, GapAt};
 use filemar_core::session::WindowId;
 use filemar_fs::ids::Pid;
-use gpui::{App, Pixels, point, px};
+use gpui::{App, Pixels};
 
 pub(super) fn on_peer(event: PeerEvent, cx: &mut App) {
     match event {
@@ -52,8 +53,10 @@ fn answer(request: PeerRequest, cx: &mut App) -> PeerAnswer {
             PeerAnswer::Done
         }
         PeerRequest::Hover { at, count } => {
-            let target = at.and_then(|(x, y)| Windows::get(cx).window_at(point(px(x), px(y)), None));
-            set_hover(target.and_then(|(handle, x)| Some((windows::root(handle)?, x, count))), cx);
+            let under = at.and_then(|p| Windows::get(cx).window_at(p.into(), None));
+            let gap = under
+                .and_then(|u| Some(GapAt { window: windows::root(u.window)?, incoming: Incoming { x: u.x, count } }));
+            set_hover(gap, cx);
             PeerAnswer::Done
         }
         PeerRequest::Take { window, ids, from, to, x } => {
@@ -69,16 +72,24 @@ fn answer(request: PeerRequest, cx: &mut App) -> PeerAnswer {
             crate::app::group_host::apply_local(&window, cmd, cx);
             PeerAnswer::Done
         }
-        PeerRequest::Give { bundle, window, at, x } => {
+        PeerRequest::Give(Gift { bundle, target }) => {
             set_hover(None, cx);
-            let under = at.and_then(|(x, y)| Windows::get(cx).window_at(point(px(x), px(y)), None));
-            let under = under.and_then(|(h, x)| Some((windows::root(h)?, x)));
-            let named = window.and_then(|w| Windows::get(cx).handle_of(w.id()).and_then(windows::root));
-            match (under, named) {
-                (Some((handle, x)), _) => windows::open::give_tabs(handle, bundle, Some(x), cx),
-                (None, Some(handle)) => windows::open::give_tabs(handle, bundle, x, cx),
-                (None, None) => {
-                    let at = at.map(|(x, y)| point(px(x - 80.0), px(y - 16.0)));
+            let windows = Windows::get(cx);
+            let (handle, x) = match &target {
+                GiveTarget::At(at) => {
+                    let under = windows.window_at((*at).into(), None);
+                    (under.and_then(|u| windows::root(u.window)), under.map(|u| u.x))
+                }
+                GiveTarget::Window { window, x } => (windows.handle_of(window.id()).and_then(windows::root), *x),
+                GiveTarget::NewWindow => (None, None),
+            };
+            match handle {
+                Some(handle) => windows::open::give_tabs(handle, bundle, x, cx),
+                None => {
+                    let at = match target {
+                        GiveTarget::At(at) => Some(at.offset(-80.0, -16.0).into()),
+                        _ => None,
+                    };
                     windows::open_bundle(bundle, None, at, cx);
                 }
             }
@@ -96,10 +107,7 @@ fn own_windows(cx: &App) -> Vec<PeerWindow> {
         let b = info.bounds;
         // Wayland does not tell window positions (the origin stays zero).
         let known = b.origin.x != Pixels::ZERO || b.origin.y != Pixels::ZERO;
-        let rect = known.then(|| {
-            let v = |p: Pixels| f32::from(p).round() as i32;
-            [v(b.origin.x), v(b.origin.y), v(b.size.width), v(b.size.height)]
-        });
+        let rect = known.then(|| ScreenRect::of(b));
         PeerWindow {
             pid,
             id: WindowRef::own(info.id),
@@ -112,26 +120,20 @@ fn own_windows(cx: &App) -> Vec<PeerWindow> {
     .collect()
 }
 
-/// Moves the gap for tabs dragged in from another process to `hover` (window, x, count).
-fn set_hover(hover: Option<(gpui::WindowHandle<crate::app::Root>, f32, usize)>, cx: &mut App) {
-    let new = hover.map(|(handle, ..)| handle);
-    let Some(old) = Runner::try_get_mut(cx).map(|r| r.swap_peer_hover(new)) else { return };
-    if let Some(old) = old.filter(|old| Some(*old) != new) {
-        let _ = old.update(cx, |root, window, cx| root.tab_hover(None, window, cx));
-    }
-    if let Some((handle, x, count)) = hover {
-        let _ = handle.update(cx, |root, window, cx| root.tab_hover(Some(Incoming { x, count }), window, cx));
-    }
+/// Moves the gap for tabs dragged in from another process to `gap`.
+fn set_hover(gap: Option<GapAt>, cx: &mut App) {
+    let Some(old) = Runner::try_get_mut(cx).map(|r| r.swap_peer_hover(gap.map(|g| g.window))) else { return };
+    windows::move_gap(old, gap, cx);
 }
 
-/// The other processes' window under screen point `p` (logical pixels; the most recently focused one first).
-pub(crate) fn peer_at(p: (f32, f32), cx: &App) -> Option<Pid> {
+/// The other processes' window under screen point `p` (the most recently focused one first).
+pub(crate) fn peer_at(p: ScreenPoint, cx: &App) -> Option<Pid> {
     state::peer_windows(cx).iter().rev().find(|w| w.contains(p)).map(|w| w.pid)
 }
 
 /// A tab drag of this process hovers at screen point `screen` outside its windows: the window of another process
 /// under it shows the gap (the previous one hides it).
-pub(crate) fn hover_peer(screen: Option<(f32, f32)>, count: usize, cx: &mut App) {
+pub(crate) fn hover_peer(screen: Option<ScreenPoint>, count: usize, cx: &mut App) {
     let target = screen.and_then(|p| peer_at(p, cx));
     let Some(peers) = Runner::try_get_mut(cx).and_then(Runner::peers_mut) else {
         return;
@@ -146,15 +148,15 @@ pub(crate) fn hover_peer(screen: Option<(f32, f32)>, count: usize, cx: &mut App)
 }
 
 /// Tabs dropped at screen point `p`: given to the other process' window there. Returns them when there is none.
-pub(crate) fn drop_on_peer(p: Option<(f32, f32)>, bundle: TabBundle, cx: &mut App) -> Option<TabBundle> {
+pub(crate) fn drop_on_peer(p: Option<ScreenPoint>, bundle: TabBundle, cx: &mut App) -> Option<TabBundle> {
     let Some((pid, p)) = p.and_then(|p| Some((peer_at(p, cx)?, p))) else { return Some(bundle) };
     if Runner::try_get(cx).and_then(Runner::peers).is_none() {
         return Some(bundle);
     }
-    crate::terminal::end_parked(&bundle.here, cx);
+    crate::terminal::end_parked(bundle.parked().collect(), cx);
     let Some(peers) = Runner::try_get_mut(cx).and_then(Runner::peers_mut) else { return Some(bundle) };
     peers.set_hover(None);
-    peers.give(pid, PeerRequest::Give { bundle, window: None, at: Some(p), x: None });
+    peers.give(pid, bundle, GiveTarget::At(p));
     None
 }
 
@@ -165,9 +167,9 @@ pub(crate) fn give_to_peer(window: &WindowRef, bundle: TabBundle, x: Option<f32>
     if Runner::try_get(cx).and_then(Runner::peers).is_none() {
         return Some(bundle);
     }
-    crate::terminal::end_parked(&bundle.here, cx);
+    crate::terminal::end_parked(bundle.parked().collect(), cx);
     let Some(peers) = Runner::try_get_mut(cx).and_then(Runner::peers_mut) else { return Some(bundle) };
-    peers.give(pid, PeerRequest::Give { bundle, window: Some(window.clone()), at: None, x });
+    peers.give(pid, bundle, GiveTarget::Window { window: window.clone(), x });
     None
 }
 

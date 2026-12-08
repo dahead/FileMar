@@ -33,12 +33,19 @@ pub(super) fn new_pair(wcx: &mut WinCx<'_, '_>) {
         };
         place?.local_folder().map(|f| f.to_path_buf())
     });
-    edit_pair(None, local, false, wcx);
+    edit_pair(None, local, OpenedFrom::Window, wcx);
 }
 
-/// The pair dialog: a new pair (with `local` filled in) or the stored pair `id`; `from_settings`: Settings →
-/// Cloud opens again when the dialog closes.
-pub(super) fn edit_pair(id: Option<SyncPairId>, local: Option<PathBuf>, from_settings: bool, wcx: &mut WinCx<'_, '_>) {
+/// Where a sync pair dialog was opened: from the settings, Settings → Cloud opens again when it closes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum OpenedFrom {
+    Window,
+    Settings,
+}
+
+/// The pair dialog: a new pair (with `local` filled in) or the stored pair `id`, opened `from` a window or the
+/// settings.
+pub(super) fn edit_pair(id: Option<SyncPairId>, local: Option<PathBuf>, from: OpenedFrom, wcx: &mut WinCx<'_, '_>) {
     let stored = id.and_then(|id| SettingsStore::read(wcx.cx).tools.cloud.pair(id).cloned());
     let editing = stored.is_some();
     let pair = stored.unwrap_or_else(|| SyncPair {
@@ -55,7 +62,7 @@ pub(super) fn edit_pair(id: Option<SyncPairId>, local: Option<PathBuf>, from_set
             NetworkMonitor::get(wcx.cx).check_now();
         }
         wcx.request(WindowRequest::CloseDialog);
-        if from_settings {
+        if from == OpenedFrom::Settings {
             wcx.later(dialog::at, move |d, wcx| d.open_settings(Page::Cloud, wcx));
         }
     };
@@ -63,15 +70,15 @@ pub(super) fn edit_pair(id: Option<SyncPairId>, local: Option<PathBuf>, from_set
     wcx.request(WindowRequest::Dialog(ask));
 }
 
-/// "Remove sync pair …": asks, then forgets the pair (its folders stay as they are); `from_settings`: Settings →
-/// Cloud opens again afterwards.
-pub(super) fn remove_pair(id: SyncPairId, from_settings: bool, wcx: &mut WinCx<'_, '_>) {
+/// "Remove sync pair …": asks, then forgets the pair (its folders stay as they are); asked `from` the settings,
+/// Settings → Cloud opens again afterwards.
+pub(super) fn remove_pair(id: SyncPairId, from: OpenedFrom, wcx: &mut WinCx<'_, '_>) {
     let Some(pair) = SettingsStore::read(wcx.cx).tools.cloud.pair(id).cloned() else { return };
     let question = filemar_i18n::tf!("cloud.remove_pair_question", pair.title());
     let (text, go) = (t("cloud.remove_pair_text"), t("cloud.remove_pair_button"));
     let confirm = wcx.cx.new(|cx| Confirm::proceed(question, text, go, cx));
     let answer = move |_: &mut ItemActions, answer, wcx: &mut WinCx<'_, '_>| {
-        if from_settings {
+        if from == OpenedFrom::Settings {
             wcx.later(dialog::at, move |d, wcx| d.open_settings(Page::Cloud, wcx));
         }
         if answer == Proceed::Go {
@@ -138,14 +145,14 @@ impl crate::prefs::SyncHost for WindowSync {
     fn edit(&self, id: Option<SyncPairId>, window: &mut Window, cx: &mut App) {
         let _ = self.0.update(cx, |root, cx| {
             root.ask(WindowRequest::CloseDialog, window, cx);
-            root.with_part(item_actions::at, window, cx, |_, wcx| edit_pair(id, None, true, wcx));
+            root.with_part(item_actions::at, window, cx, |_, wcx| edit_pair(id, None, OpenedFrom::Settings, wcx));
         });
     }
 
     fn remove(&self, id: SyncPairId, window: &mut Window, cx: &mut App) {
         let _ = self.0.update(cx, |root, cx| {
             root.ask(WindowRequest::CloseDialog, window, cx);
-            root.with_part(item_actions::at, window, cx, |_, wcx| remove_pair(id, true, wcx));
+            root.with_part(item_actions::at, window, cx, |_, wcx| remove_pair(id, OpenedFrom::Settings, wcx));
         });
     }
 }

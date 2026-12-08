@@ -4,9 +4,8 @@
 
 use super::state::{Inbound, Runner};
 use crate::app_state::settings_store::SettingsStore;
-use crate::window_list::{TabHere, Windows};
+use crate::window_list::{OpenWindow, Windows};
 use crate::windows;
-use filemar_core::session::WindowSession;
 use filemar_platform::TraySpec;
 use gpui::App;
 use std::sync::Arc;
@@ -69,8 +68,8 @@ pub(super) fn show_hidden(cx: &mut App) {
         Some(r) if r.has_hidden() => r.take_hidden(),
         _ => return,
     };
-    for (session, here) in hidden {
-        windows::open_window(session, here, cx);
+    for window in hidden {
+        windows::open_window(window, cx);
     }
 }
 
@@ -81,17 +80,12 @@ pub(super) fn runs_in_background(cx: &App) -> bool {
     tray && SettingsStore::read(cx).windows.run_in_background
 }
 
-/// Window `id` goes into the tray with its state `session` and its tabs' parked shells and compare views (`here`);
+/// Window `id` goes into the tray, to open again as `window` (its tabs keep their parked shells and compare views);
 /// the caller removes the window.
-pub(super) fn hide_window(
-    session: WindowSession,
-    here: Vec<TabHere>,
-    id: &filemar_core::session::WindowId,
-    cx: &mut App,
-) {
+pub(super) fn hide_window(window: OpenWindow, id: &filemar_core::session::WindowId, cx: &mut App) {
     crate::window_list::forget(id, cx);
     if let Some(runner) = Runner::try_get_mut(cx) {
-        runner.hide(session, here);
+        runner.hide(window);
     }
     crate::window_list::schedule_save(cx);
 }

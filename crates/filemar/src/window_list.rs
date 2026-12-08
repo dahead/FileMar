@@ -4,6 +4,7 @@
 //! process level implements and installs before the first window opens. Saving the session is scheduled here and
 //! done by the process (it adds the windows waiting in the tray).
 
+use crate::screen::{ScreenPoint, ScreenRect};
 use crate::tabs::TabId;
 use crate::window_ref::WindowRef;
 use filemar_core::folder_colors::Rgb;
@@ -32,12 +33,20 @@ mod up_flag {
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(from = "BundleWire", into = "BundleWire")]
 pub(crate) struct TabBundle {
-    pub(crate) strip: TabStrip,
+    pub(crate) tabs: Vec<MovingTab>,
+    pub(crate) groups: Vec<TabGroup>,
+    /// The active tab's index; clamped where it is used.
+    pub(crate) active: usize,
     /// The results of its compare views, held on the way (never sent to another process: they stay there).
     pub(crate) results: Vec<crate::compared::SharedResult>,
-    /// What only this process has, one entry per tab of `strip` (empty after a move to another process, and for
-    /// tabs read from a file).
-    pub(crate) here: Vec<TabHere>,
+}
+
+/// A tab on its way: its saved state and what only this process has of it (`None` after a move to another process,
+/// and for a tab read from a file).
+#[derive(Clone, Debug)]
+pub(crate) struct MovingTab {
+    pub(crate) state: TabState,
+    pub(crate) here: Option<TabHere>,
 }
 
 impl TabBundle {
@@ -48,7 +57,26 @@ impl TabBundle {
 
     /// The tabs of `strip`, with nothing only this process has (read from a file, or a saved tab session).
     pub(crate) fn of(strip: TabStrip) -> TabBundle {
-        TabBundle { strip, ..Default::default() }
+        let TabStrip { tabs, groups, active } = strip;
+        let tabs = tabs.into_iter().map(|state| MovingTab { state, here: None }).collect();
+        TabBundle { tabs, groups, active, results: Vec::new() }
+    }
+
+    /// The tabs as saved.
+    pub(crate) fn strip(&self) -> TabStrip {
+        let tabs = self.tabs.iter().map(|t| t.state.clone()).collect();
+        TabStrip { tabs, groups: self.groups.clone(), active: self.active }
+    }
+
+    /// The tabs as saved, dropping what only this process has of them.
+    pub(crate) fn into_strip(self) -> TabStrip {
+        let tabs = self.tabs.into_iter().map(|t| t.state).collect();
+        TabStrip { tabs, groups: self.groups, active: self.active }
+    }
+
+    /// The parked shells of the tabs.
+    pub(crate) fn parked(&self) -> impl Iterator<Item = crate::terminal::TermSessionId> + '_ {
+        self.tabs.iter().filter_map(|t| t.here.as_ref()).flat_map(|h| h.parked.iter().copied())
     }
 }
 
@@ -69,13 +97,13 @@ impl From<BundleWire> for TabBundle {
 
 impl From<TabBundle> for BundleWire {
     fn from(bundle: TabBundle) -> Self {
-        let TabStrip { tabs, groups, active } = bundle.strip;
+        let TabStrip { tabs, groups, active } = bundle.into_strip();
         BundleWire { tabs, groups, active }
     }
 }
 
 /// What a moving tab has only in this process: never saved nor sent to another process, where job ids start again
-/// and a parked shell does not exist. A tab without an entry has none of it.
+/// and a parked shell does not exist.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct TabHere {
     /// The tab is a compare view made in this process (its result may still be in memory); one without this is
@@ -83,6 +111,43 @@ pub(crate) struct TabHere {
     pub(crate) compare_here: bool,
     /// Its running shells, parked by the window it leaves, one id for each of the first terminals of its saved state.
     pub(crate) parked: Vec<crate::terminal::TermSessionId>,
+}
+
+/// A window of this process about to open: its saved state without its tabs (place, size, sidebar), and its tabs
+/// with what only this process has of them. A window waiting in the tray is kept as one.
+#[derive(Debug)]
+pub(crate) struct OpenWindow {
+    /// Its strip is empty: the tabs are in `tabs`.
+    frame: WindowSession,
+    tabs: TabBundle,
+}
+
+impl OpenWindow {
+    /// A window as saved in the session.
+    pub(crate) fn saved(mut session: WindowSession) -> OpenWindow {
+        let strip = std::mem::take(&mut session.strip);
+        OpenWindow { frame: session, tabs: TabBundle::of(strip) }
+    }
+
+    /// A window with the place and size of `session` (its own tabs are dropped) showing `tabs`.
+    pub(crate) fn new(mut session: WindowSession, tabs: TabBundle) -> OpenWindow {
+        session.strip = TabStrip::default();
+        OpenWindow { frame: session, tabs }
+    }
+
+    /// The window's state without its tabs.
+    pub(crate) fn frame(&self) -> &WindowSession {
+        &self.frame
+    }
+
+    /// The window's state as saved, with its tabs.
+    pub(crate) fn session(&self) -> WindowSession {
+        WindowSession { strip: self.tabs.strip(), ..self.frame.clone() }
+    }
+
+    pub(crate) fn into_tabs(self) -> TabBundle {
+        self.tabs
+    }
 }
 
 /// A group as other windows and processes see it (group menus, the settings page).
@@ -134,8 +199,8 @@ pub(crate) struct PeerWindow {
     /// The window (its own process sends it as its own).
     pub(crate) id: WindowRef,
     pub(crate) title: String,
-    /// The window on screen (logical pixels: x, y, width, height); `None` where the system does not tell.
-    pub(crate) rect: Option<[i32; 4]>,
+    /// The window on screen; `None` where the system does not tell.
+    pub(crate) rect: Option<ScreenRect>,
     /// Number of tabs.
     #[serde(default)]
     pub(crate) tabs: usize,
@@ -145,9 +210,8 @@ pub(crate) struct PeerWindow {
 }
 
 impl PeerWindow {
-    pub(crate) fn contains(&self, (px, py): (f32, f32)) -> bool {
-        self.rect
-            .is_some_and(|[x, y, w, h]| px >= x as f32 && py >= y as f32 && px < (x + w) as f32 && py < (y + h) as f32)
+    pub(crate) fn contains(&self, p: ScreenPoint) -> bool {
+        self.rect.is_some_and(|r| r.contains(p))
     }
 }
 
@@ -196,6 +260,13 @@ impl WindowInfo {
     }
 }
 
+/// The window under a screen point, with the point's x in the window.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct WindowUnder {
+    pub(crate) window: AnyWindowHandle,
+    pub(crate) x: f32,
+}
+
 #[derive(Default)]
 pub(crate) struct Windows {
     /// Open windows in the order they were opened ("Window 2").
@@ -238,10 +309,11 @@ impl Windows {
 
     /// The window (other than `except`) under screen point `p`, with `p`'s x in its coordinates. Most recently
     /// focused first: it is most likely on top. Nothing on Wayland, where window positions are unknown.
-    pub(crate) fn window_at(&self, p: Point<Pixels>, except: Option<&WindowId>) -> Option<(AnyWindowHandle, f32)> {
+    pub(crate) fn window_at(&self, p: Point<Pixels>, except: Option<&WindowId>) -> Option<WindowUnder> {
         self.focus_order.iter().rev().filter(|&id| Some(id) != except).find_map(|id| {
             let w = self.list.iter().find(|w| &w.id == id)?;
-            (self.positions_known && w.bounds.contains(&p)).then(|| (w.handle, f32::from(p.x - w.bounds.origin.x)))
+            (self.positions_known && w.bounds.contains(&p))
+                .then(|| WindowUnder { window: w.handle, x: f32::from(p.x - w.bounds.origin.x) })
         })
     }
 }
@@ -266,13 +338,13 @@ pub(crate) trait Process {
     fn give_tabs(&self, target: AnyWindowHandle, bundle: TabBundle, x: Option<f32>, cx: &mut App);
     /// Opens the most recently closed window again.
     fn reopen_closed(&self, cx: &mut App);
-    /// The other processes' window under screen point `p` (logical pixels): its process.
-    fn peer_at(&self, p: (f32, f32), cx: &App) -> Option<Pid>;
+    /// The other processes' window under screen point `p`: its process.
+    fn peer_at(&self, p: ScreenPoint, cx: &App) -> Option<Pid>;
     /// A tab drag of this process hovers at screen point `screen` outside its windows: the window of another process
     /// under it shows the gap for `count` tabs (the previous one hides it).
-    fn hover_peer(&self, screen: Option<(f32, f32)>, count: usize, cx: &mut App);
+    fn hover_peer(&self, screen: Option<ScreenPoint>, count: usize, cx: &mut App);
     /// Tabs dropped at screen point `p`: given to the other process' window there. Returns them when there is none.
-    fn drop_on_peer(&self, p: Option<(f32, f32)>, bundle: TabBundle, cx: &mut App) -> Option<TabBundle>;
+    fn drop_on_peer(&self, p: Option<ScreenPoint>, bundle: TabBundle, cx: &mut App) -> Option<TabBundle>;
     /// Tabs for window `window` of another process, dropped at its x `x`. Returns them when no process has it.
     fn give_to_peer(&self, window: &WindowRef, bundle: TabBundle, x: Option<f32>, cx: &mut App) -> Option<TabBundle>;
     /// The process of window `window`, when another process has it.
@@ -283,8 +355,8 @@ pub(crate) trait Process {
     fn take_from_peer(&self, pid: Pid, window: WindowId, ids: Vec<TabId>, to: WindowId, x: f32, cx: &App);
     /// Closed windows wait in the tray instead of ending the process.
     fn runs_in_background(&self, cx: &App) -> bool;
-    /// Window `id` goes into the tray with its state `session` and what only this process has of its tabs (`here`).
-    fn hide_window(&self, session: WindowSession, here: Vec<TabHere>, id: &WindowId, cx: &mut App);
+    /// Window `id` goes into the tray, to open again as `window`.
+    fn hide_window(&self, window: OpenWindow, id: &WindowId, cx: &mut App);
     /// Quits as soon as no file operation runs any more.
     fn exit_when_done(&self, cx: &mut App);
     /// Cancels every file operation and quits once they have stopped.

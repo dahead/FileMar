@@ -15,8 +15,8 @@ use super::records;
 use super::split::{Half, SplitViews};
 use super::strip::TabStrip;
 use super::tab::{PinState, Tab, TabId};
-use crate::window_list::TabBundle;
-use filemar_core::session::{self, GroupId};
+use crate::window_list::{MovingTab, TabBundle};
+use filemar_core::session::GroupId;
 use filemar_core::session::{SplitRatio, TabGroup};
 use filemar_fs::path::Place;
 
@@ -314,12 +314,11 @@ impl Tabs {
                 tab.group_id = None;
             }
         }
-        let here = taken.iter().map(records::tab_here).collect();
-        TabBundle {
-            results: records::compare_results(&tabs),
-            strip: session::TabStrip { tabs, groups, active: 0 },
-            here,
-        }
+        let results = records::compare_results(&tabs);
+        let tabs = (tabs.into_iter().zip(&taken))
+            .map(|(state, tab)| MovingTab { state, here: Some(records::tab_here(tab)) })
+            .collect();
+        TabBundle { tabs, groups, active: 0, results }
     }
 
     /// Inserts the tabs of `bundle` at `at` and shows the bundle's active one (a loaded tab session shows the tab
@@ -327,7 +326,8 @@ impl Tabs {
     /// the tabs join the existing group. Returns the new tabs' ids in the bundle's order.
     pub(crate) fn insert_bundle(&mut self, bundle: TabBundle, at: usize) -> Vec<TabId> {
         let at = at.min(self.strip.tabs().len());
-        let TabBundle { strip: session::TabStrip { tabs, groups, active }, here, .. } = bundle;
+        // The compare views' results stay held until the tabs have taken them.
+        let TabBundle { tabs, groups, active, results: _held } = bundle;
         for group in groups {
             let mut group = Group::from(group);
             // A group without tabs keeps its place among the inserted tabs.
@@ -335,7 +335,7 @@ impl Tabs {
             group.slot = Some(super::group::GroupSlot { at: inserted + at, after: None });
             self.strip.groups_mut().add(group);
         }
-        let restored = records::tabs_from_states(tabs, &here, active);
+        let restored = records::tabs_from_states(tabs, active);
         let shown = restored.tabs.get(restored.active).map(Tab::id);
         let ids = restored.tabs.iter().map(Tab::id).collect();
         self.splits.extend(restored.splits);

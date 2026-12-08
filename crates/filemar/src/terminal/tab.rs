@@ -5,7 +5,7 @@
 use super::parked;
 use super::session::{TermSession, TermSessionId};
 use super::shell::home_folder;
-use filemar_core::session::{TabContent, TerminalPane, TerminalState};
+use filemar_core::session::{PaneShare, TabContent, TerminalDock, TerminalPane, TerminalState};
 use filemar_core::settings::TerminalPlacement;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, Bounds, Entity, Pixels, Point};
@@ -15,29 +15,42 @@ use std::rc::Rc;
 pub(crate) struct TabTerminals {
     sessions: Vec<Entity<TermSession>>,
     active: usize,
-    placement: TerminalPlacement,
-    /// Share of the tab's area the terminals take.
-    ratio: f32,
-    /// Hidden (the shells keep running).
-    hidden: bool,
-    /// The tab shows terminals only.
-    shell_tab: bool,
+    layout: TerminalLayout,
     /// The divider between list and terminals is being dragged.
     dragging: bool,
     /// The tab's area at the last draw (the divider drag measures against it).
     bounds: Rc<Cell<Bounds<Pixels>>>,
 }
 
+/// How a tab shows its terminals.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum TerminalLayout {
+    /// The terminals are the whole tab; `dock` is kept for when it shows its folder again.
+    ShellTab { dock: TerminalDock },
+    /// Beside or below the file list.
+    Docked(TerminalDock),
+}
+
+impl TerminalLayout {
+    pub(crate) fn dock(&self) -> &TerminalDock {
+        match self {
+            TerminalLayout::ShellTab { dock } | TerminalLayout::Docked(dock) => dock,
+        }
+    }
+
+    fn dock_mut(&mut self) -> &mut TerminalDock {
+        match self {
+            TerminalLayout::ShellTab { dock } | TerminalLayout::Docked(dock) => dock,
+        }
+    }
+}
+
 impl Default for TabTerminals {
     fn default() -> Self {
-        let d = TerminalPane::default();
         TabTerminals {
             sessions: Vec::new(),
             active: 0,
-            placement: d.placement,
-            ratio: d.ratio,
-            hidden: false,
-            shell_tab: false,
+            layout: TerminalLayout::Docked(TerminalDock::default()),
             dragging: false,
             bounds: Rc::default(),
         }
@@ -47,7 +60,20 @@ impl Default for TabTerminals {
 impl TabTerminals {
     /// Terminals are on screen.
     pub(crate) fn visible(&self) -> bool {
-        !self.sessions.is_empty() && (self.shell_tab || !self.hidden)
+        !self.sessions.is_empty()
+            && match self.layout {
+                TerminalLayout::ShellTab { .. } => true,
+                TerminalLayout::Docked(dock) => !dock.hidden,
+            }
+    }
+
+    /// The strip of terminal tabs is shown: always beside the list, in a shell tab only for more than one shell.
+    pub(crate) fn shows_strip(&self) -> bool {
+        !(self.shell_tab() && self.sessions.len() < 2)
+    }
+
+    pub(crate) fn layout(&self) -> TerminalLayout {
+        self.layout
     }
 
     pub(crate) fn sessions(&self) -> &[Entity<TermSession>] {
@@ -68,27 +94,27 @@ impl TabTerminals {
     }
 
     pub(crate) fn placement(&self) -> TerminalPlacement {
-        self.placement
+        self.layout.dock().placement
     }
 
     pub(crate) fn set_placement(&mut self, placement: TerminalPlacement) {
-        self.placement = placement;
+        self.layout.dock_mut().placement = placement;
     }
 
+    /// Hides or shows the docked pane (a shell tab shows its terminals anyway).
     pub(crate) fn set_hidden(&mut self, hidden: bool) {
-        self.hidden = hidden;
+        self.layout.dock_mut().hidden = hidden;
     }
 
+    /// The tab shows terminals only.
     pub(crate) fn shell_tab(&self) -> bool {
-        self.shell_tab
+        matches!(self.layout, TerminalLayout::ShellTab { .. })
     }
 
+    /// The terminals become the whole tab, or go back beside its file list.
     pub(crate) fn set_shell_tab(&mut self, shell_tab: bool) {
-        self.shell_tab = shell_tab;
-    }
-
-    pub(crate) fn ratio(&self) -> f32 {
-        self.ratio
+        let dock = *self.layout.dock();
+        self.layout = if shell_tab { TerminalLayout::ShellTab { dock } } else { TerminalLayout::Docked(dock) };
     }
 
     /// The tab's area as drawn last: the canvas that fills it writes it here.
@@ -111,14 +137,15 @@ impl TabTerminals {
             return false;
         }
         let b = self.bounds.get();
-        let (avail, size) = match self.placement {
+        let dock = self.layout.dock_mut();
+        let (avail, size) = match dock.placement {
             TerminalPlacement::Below => (f32::from(b.size.height), f32::from(b.bottom() - at.y)),
             TerminalPlacement::Beside => (f32::from(b.size.width), f32::from(b.right() - at.x)),
         };
         let min = m::TERMINAL_MIN_SIZE.min(avail / 2.0);
-        let ratio = (size.clamp(min, (avail - min).max(min)) / avail.max(1.0)).clamp(0.05, 0.95);
-        if (ratio - self.ratio).abs() > f32::EPSILON {
-            self.ratio = ratio;
+        let share = PaneShare::new(size.clamp(min, (avail - min).max(min)) / avail.max(1.0));
+        if (share.get() - dock.share.get()).abs() > f32::EPSILON {
+            dock.share = share;
             return true;
         }
         false
@@ -132,7 +159,7 @@ impl TabTerminals {
     pub(crate) fn add(&mut self, session: Entity<TermSession>) {
         self.sessions.push(session);
         self.active = self.sessions.len() - 1;
-        self.hidden = false;
+        self.set_hidden(false);
     }
 
     /// Removes session `index` (its shell ends when the last handle is dropped).
@@ -160,7 +187,7 @@ impl TabTerminals {
     /// What a tab whose session record shows `kept` shows now: its shells only while it is a shell tab, else its
     /// folder (with the record's `recursive` flag).
     pub(crate) fn shows(&self, kept: TabContent) -> TabContent {
-        match (self.shell_tab, kept) {
+        match (self.shell_tab(), kept) {
             (true, _) => TabContent::ShellsOnly,
             (false, TabContent::ShellsOnly) => TabContent::default(),
             (false, folder) => folder,
@@ -175,13 +202,7 @@ impl TabTerminals {
                 TerminalState { shell: shell.id().cloned(), directory: shell.folder() }
             })
             .collect();
-        TerminalPane {
-            terminals,
-            active: self.active,
-            placement: self.placement,
-            ratio: self.ratio,
-            hidden: self.hidden,
-        }
+        TerminalPane { terminals, active: self.active, dock: *self.layout.dock() }
     }
 
     /// The running shells leave the tab and are parked, so the window receiving the tab takes them over
@@ -203,13 +224,16 @@ impl TabTerminals {
                 live.unwrap_or_else(|| TermSession::create(t.shell.clone(), dir, cx))
             })
             .collect();
+        let dock = pane.dock;
+        let layout = if shells_only && !sessions.is_empty() {
+            TerminalLayout::ShellTab { dock }
+        } else {
+            TerminalLayout::Docked(dock)
+        };
         TabTerminals {
             active: pane.active.min(sessions.len().saturating_sub(1)),
-            shell_tab: shells_only && !sessions.is_empty(),
             sessions,
-            placement: pane.placement,
-            ratio: pane.ratio.clamp(0.1, 0.9),
-            hidden: pane.hidden,
+            layout,
             dragging: false,
             bounds: Rc::default(),
         }

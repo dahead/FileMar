@@ -12,10 +12,10 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::glyphs::{self, Glyph};
 use crate::tabs::TabId;
-use crate::tabs::bar::Incoming;
 use crate::tabs::group_name::GroupNameDialog;
 use crate::widgets::Tooltip;
 use crate::window_list;
+use crate::windows::GapAt;
 use filemar_core::machine::FontFamily;
 use filemar_core::session::GroupId;
 use filemar_core::session::{WindowGeometry, WindowSession};
@@ -173,26 +173,11 @@ impl Frame {
         self.caption_hover = caption;
         changed
     }
-    /// The window under a detached tab drag is now `target` (with the drop x and the number of tabs): the one before
-    /// stops showing the gap, the new one shows it.
-    pub(super) fn set_hover_target(
-        &mut self,
-        target: Option<(WindowHandle<Root>, f32, usize)>,
-        cx: &mut Context<Root>,
-    ) {
-        let previous = self.hover_target.take();
-        if let Some(old) = previous.filter(|old| target.as_ref().is_none_or(|(h, _, _)| h != old)) {
-            cx.defer(move |cx| {
-                let _ = old.update(cx, |root, window, cx| root.tab_hover(None, window, cx));
-            });
-        }
-        if let Some((handle, x, n)) = target {
-            self.hover_target = Some(handle);
-            cx.defer(move |cx| {
-                let _ =
-                    handle.update(cx, |root, window, cx| root.tab_hover(Some(Incoming { x, count: n }), window, cx));
-            });
-        }
+    /// The window under a detached tab drag is now `target`: the one before stops showing the gap, the new one
+    /// shows it.
+    pub(super) fn set_hover_target(&mut self, target: Option<GapAt>, cx: &mut Context<Root>) {
+        let previous = std::mem::replace(&mut self.hover_target, target.map(|t| t.window));
+        crate::windows::move_gap(previous, target, cx);
     }
     /// The dragged tabs landed: the window under them took them (it shows no gap any more).
     pub(super) fn forget_hover_target(&mut self) {
@@ -202,11 +187,7 @@ impl Frame {
     /// process (a drop on that one already told it).
     pub(super) fn clear_hover_target(&mut self, cx: &mut Context<Root>) {
         crate::window_list::process(cx).hover_peer(None, 0, cx);
-        if let Some(old) = self.hover_target.take() {
-            cx.defer(move |cx| {
-                let _ = old.update(cx, |root, window, cx| root.tab_hover(None, window, cx));
-            });
-        }
+        crate::windows::move_gap(self.hover_target.take(), None, cx);
     }
     /// Gives the system the border color `wanted` (where it draws the border) when it changed.
     pub(super) fn send_border(&mut self, wanted: Option<[u8; 3]>, window: &Window) {

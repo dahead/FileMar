@@ -4,6 +4,7 @@
 //! of them shows the gap there and lands in it, like between windows of one process. Requests
 //! go out on one worker thread, so the UI never waits for another process.
 
+use crate::screen::ScreenPoint;
 use crate::tabs::TabId;
 use crate::window_list::{GroupCmd, PeerWindow, TabBundle};
 use crate::window_ref::WindowRef;
@@ -28,22 +29,66 @@ pub(crate) enum PeerRequest {
     Windows,
     /// The asking process started, quit, or opened or closed a window: ask for the windows again.
     Changed,
-    /// Dragged tabs (`count`) hover at screen point `at` (logical pixels); `None`: they left.
-    Hover { at: Option<(f32, f32)>, count: usize },
-    /// Tabs for the window under screen point `at`, or for window `window` (a menu, or a drop at its x `x`); a new
-    /// window if there is none.
-    Give {
-        bundle: TabBundle,
-        window: Option<WindowRef>,
-        at: Option<(f32, f32)>,
-        #[serde(default)]
-        x: Option<f32>,
-    },
+    /// Dragged tabs (`count`) hover at screen point `at`; `None`: they left.
+    Hover { at: Option<ScreenPoint>, count: usize },
+    /// Tabs for another process' window.
+    Give(Gift),
     /// Tabs `ids` of this process' window `window` were dropped on window `to` of process `from` at its x `x` (a
     /// drag the system carried, Wayland): they go there.
     Take { window: WindowId, ids: Vec<TabId>, from: Pid, to: WindowId, x: f32 },
     /// A change of a group of this process' window `window`, from the settings of another process.
     Group { window: WindowId, cmd: GroupCmd },
+}
+
+/// Tabs given to another process, and where they go there; sent with the fields `bundle`, `window`, `at` and `x`
+/// (of which a target uses `window` and `x`, or `at`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(from = "GiftWire", into = "GiftWire")]
+pub(crate) struct Gift {
+    pub(crate) bundle: TabBundle,
+    pub(crate) target: GiveTarget,
+}
+
+/// Where tabs given to another process go.
+#[derive(Clone, Debug)]
+pub(crate) enum GiveTarget {
+    /// To the window under this screen point (dropped there); a new window there if there is none.
+    At(ScreenPoint),
+    /// To this window (a menu, or a drop at its x `x`; `None`: at the end); a new window if it is gone.
+    Window { window: WindowRef, x: Option<f32> },
+    /// A new window (a sender naming neither).
+    NewWindow,
+}
+
+#[derive(Serialize, Deserialize)]
+struct GiftWire {
+    bundle: TabBundle,
+    window: Option<WindowRef>,
+    at: Option<ScreenPoint>,
+    #[serde(default)]
+    x: Option<f32>,
+}
+
+impl From<GiftWire> for Gift {
+    fn from(wire: GiftWire) -> Self {
+        let target = match (wire.at, wire.window) {
+            (Some(at), _) => GiveTarget::At(at),
+            (None, Some(window)) => GiveTarget::Window { window, x: wire.x },
+            (None, None) => GiveTarget::NewWindow,
+        };
+        Gift { bundle: wire.bundle, target }
+    }
+}
+
+impl From<Gift> for GiftWire {
+    fn from(gift: Gift) -> Self {
+        let (window, at, x) = match gift.target {
+            GiveTarget::At(at) => (None, Some(at), None),
+            GiveTarget::Window { window, x } => (Some(window), None, x),
+            GiveTarget::NewWindow => (None, None, None),
+        };
+        GiftWire { bundle: gift.bundle, window, at, x }
+    }
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -160,9 +205,10 @@ impl Peers {
         let _ = self.jobs.send(Job::Send { pid, request });
     }
 
-    /// Gives tabs to process `pid` (a [`PeerRequest::Give`]); the worker reports [`PeerEvent::Delivered`] or
+    /// Gives `bundle` to process `pid` for `target`; the worker reports [`PeerEvent::Delivered`] or
     /// [`PeerEvent::Undelivered`].
-    pub(crate) fn give(&mut self, pid: Pid, request: PeerRequest) {
+    pub(crate) fn give(&mut self, pid: Pid, bundle: TabBundle, target: GiveTarget) {
+        let request = PeerRequest::Give(Gift { bundle, target });
         if self.jobs.send(Job::Send { pid, request }).is_ok() {
             self.giving += 1;
         }
@@ -231,11 +277,11 @@ fn work(dir: PathBuf, rx: Receiver<Job>, sink: PeerSink) {
                         ask(pid, &PeerRequest::Changed);
                     }
                 }
-                Job::Send { pid, request: request @ PeerRequest::Give { .. } } => {
+                Job::Send { pid, request: request @ PeerRequest::Give(_) } => {
                     if ask(pid, &request).is_some() {
                         event(PeerEvent::Delivered);
-                    } else if let PeerRequest::Give { bundle, .. } = request {
-                        event(PeerEvent::Undelivered(bundle));
+                    } else if let PeerRequest::Give(gift) = request {
+                        event(PeerEvent::Undelivered(gift.bundle));
                     }
                 }
                 Job::Send { pid, request } => {

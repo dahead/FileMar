@@ -13,7 +13,9 @@ mod tabs;
 pub use ids::{GroupId, WindowId};
 pub use record::tab_list;
 pub use saved::{SavedTabSession, SessionName, TabSessionId};
-pub use tabs::{SplitRatio, TabContent, TabGroup, TabState, TabStrip, TerminalPane, TerminalState};
+pub use tabs::{
+    PaneShare, SplitRatio, TabContent, TabGroup, TabState, TabStrip, TerminalDock, TerminalPane, TerminalState,
+};
 
 /// At most this many recently closed windows are kept.
 pub const MAX_CLOSED_WINDOWS: usize = 10;

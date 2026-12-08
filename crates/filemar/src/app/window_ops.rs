@@ -17,6 +17,7 @@ use crate::tabs::bar::Incoming;
 use crate::tabs::{TabId, TabScope};
 use crate::window_list::{self, TabBundle, Windows};
 use crate::window_ref::WindowRef;
+use crate::windows::GapAt;
 use filemar_fs::path::Place;
 use gpui::{Context, Pixels, Point, Window, point, px};
 use std::ffi::OsString;
@@ -85,12 +86,12 @@ impl<'a> TabMoves<'a> {
     /// this process' windows, the window of another filemar process under it does.
     pub(super) fn detached_hover(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let hover = self.tabs.bar().detached_drag();
-        let target = hover.and_then(|(p, n)| {
-            let (handle, x) = Windows::get(wcx.cx).window_at(to_screen(wcx.window, p), Some(wcx.read.id()))?;
-            Some((handle.downcast::<Root>()?, x, n))
+        let target = hover.and_then(|(p, count)| {
+            let under = Windows::get(wcx.cx).window_at(to_screen(wcx.window, p), Some(wcx.read.id()))?;
+            Some(GapAt { window: under.window.downcast::<Root>()?, incoming: Incoming { x: under.x, count } })
         });
         let known = positions_known(wcx.cx);
-        let screen = hover.filter(|_| target.is_none() && known).map(|(p, _)| screen_xy(to_screen(wcx.window, p)));
+        let screen = hover.filter(|_| target.is_none() && known).map(|(p, _)| to_screen(wcx.window, p).into());
         window_list::process(wcx.cx).hover_peer(screen, hover.map_or(1, |(_, n)| n), wcx.cx);
         wcx.request(WindowRequest::HoverTarget(target));
     }
@@ -104,11 +105,11 @@ impl<'a> TabMoves<'a> {
         let target = Windows::get(wcx.cx).window_at(screen, Some(wcx.read.id()));
         let bundle = self.take_moving(&ids, wcx);
         match target {
-            Some((handle, x)) => window_list::process(wcx.cx).give_tabs(handle, bundle, Some(x), wcx.cx),
+            Some(under) => window_list::process(wcx.cx).give_tabs(under.window, bundle, Some(under.x), wcx.cx),
             None => {
                 // Over a window of another filemar process: it takes them.
                 let Some(bundle) =
-                    window_list::process(wcx.cx).drop_on_peer(known.then(|| screen_xy(screen)), bundle, wcx.cx)
+                    window_list::process(wcx.cx).drop_on_peer(known.then(|| screen.into()), bundle, wcx.cx)
                 else {
                     return self.activate(self.tabs.strip().active(), wcx);
                 };
@@ -126,12 +127,12 @@ impl<'a> TabMoves<'a> {
         wcx.request(WindowRequest::ForgetHoverTarget);
         let screen = to_screen(wcx.window, pointer);
         let target = Windows::get(wcx.cx).window_at(screen, Some(wcx.read.id()));
-        if let Some((handle, x)) = target.and_then(|(h, x)| Some((h.downcast::<Root>()?, x))) {
+        if let Some((handle, x)) = target.and_then(|t| Some((t.window.downcast::<Root>()?, t.x))) {
             self.merge_into(handle, Some(x), wcx);
-        } else if positions_known(wcx.cx) && window_list::process(wcx.cx).peer_at(screen_xy(screen), wcx.cx).is_some() {
+        } else if positions_known(wcx.cx) && window_list::process(wcx.cx).peer_at(screen.into(), wcx.cx).is_some() {
             // Every tab moves to another process' window: this window closes.
             let bundle = self.take_all_moving(wcx);
-            if let Some(bundle) = window_list::process(wcx.cx).drop_on_peer(Some(screen_xy(screen)), bundle, wcx.cx) {
+            if let Some(bundle) = window_list::process(wcx.cx).drop_on_peer(Some(screen.into()), bundle, wcx.cx) {
                 wcx.cx.defer(move |cx| window_list::process(cx).open_bundle(bundle, None, None, cx));
             }
             window_list::forget(wcx.read.id(), wcx.cx);
@@ -276,9 +277,4 @@ fn to_screen(window: &Window, p: Point<f32>) -> Point<Pixels> {
 /// Whether window positions are known (not on Wayland).
 fn positions_known(cx: &gpui::App) -> bool {
     Windows::get(cx).positions_known
-}
-
-/// A screen point as the coordinates other filemar processes understand (logical pixels).
-fn screen_xy(p: Point<Pixels>) -> (f32, f32) {
-    (f32::from(p.x), f32::from(p.y))
 }

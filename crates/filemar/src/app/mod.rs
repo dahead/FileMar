@@ -99,7 +99,7 @@ pub(crate) use remote_edit::ask_upload;
 use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
 use filemar_core::machine::FontFamily;
-use filemar_core::session::{WindowId, WindowSession};
+use filemar_core::session::WindowId;
 use gpui::{BorrowAppContext as _, Context, FocusHandle, Focusable as _, Window};
 
 pub(crate) struct Root {
@@ -125,21 +125,21 @@ pub(crate) struct Root {
 }
 
 impl Root {
-    /// A window with the tabs of `session` and what only this process has of them (`here`, see `TabBundle`).
+    /// Window `open`.
     pub(crate) fn new(
-        session: WindowSession,
-        here: Vec<crate::window_list::TabHere>,
+        open: crate::window_list::OpenWindow,
         font: Option<FontFamily>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let frame = frame::Frame::new(&session, font, cx);
-        let panes = side_panes::SidePanes::new(&session, window, cx);
-        let bundle = crate::window_list::TabBundle { here, ..crate::window_list::TabBundle::of(session.strip) };
+        let session = open.frame();
+        let frame = frame::Frame::new(session, font, cx);
+        let panes = side_panes::SidePanes::new(session, window, cx);
+        let id = session.id.unwrap_or_else(WindowId::new);
         let mut root = Root {
-            id: session.id.unwrap_or_else(WindowId::new),
+            id,
             link: window_link::WindowLink::new(),
-            workspace: workspace::Workspace::new(crate::tabs::session::tabs_from_bundle(bundle)),
+            workspace: workspace::Workspace::new(crate::tabs::session::tabs_from_bundle(open.into_tabs())),
             focus: cx.focus_handle(),
             bars: bars::Bars::new(frame),
             transfers: file_ops::Transfers::new(cx),

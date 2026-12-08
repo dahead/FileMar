@@ -18,6 +18,27 @@ pub(crate) fn root(handle: AnyWindowHandle) -> Option<WindowHandle<Root>> {
     handle.downcast::<Root>()
 }
 
+/// Tabs dragged from elsewhere hover over window `window`'s tab bar: it shows the gap where they would land.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct GapAt {
+    pub(crate) window: WindowHandle<Root>,
+    pub(crate) incoming: crate::tabs::bar::Incoming,
+}
+
+/// The gap for dragged tabs moves from window `old` to `new` (`None`: no window shows it now).
+pub(crate) fn move_gap(old: Option<WindowHandle<Root>>, new: Option<GapAt>, cx: &mut App) {
+    if let Some(old) = old.filter(|old| new.is_none_or(|n| n.window != *old)) {
+        cx.defer(move |cx| {
+            let _ = old.update(cx, |root, window, cx| root.tab_hover(None, window, cx));
+        });
+    }
+    if let Some(GapAt { window: handle, incoming }) = new {
+        cx.defer(move |cx| {
+            let _ = handle.update(cx, |root, window, cx| root.tab_hover(Some(incoming), window, cx));
+        });
+    }
+}
+
 /// Shows a message of [`filemar_ui_base::notice`] in the window used last; hands it back while there is no window to
 /// show it.
 pub(crate) fn show_notice(notice: Notice, cx: &mut App) -> Option<Notice> {

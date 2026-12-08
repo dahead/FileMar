@@ -4,7 +4,7 @@
 
 use super::split::{SplitLink, SplitViews};
 use super::tab::{PinState, SavedParts, Tab, TabId};
-use crate::window_list::TabHere;
+use crate::window_list::{MovingTab, TabHere};
 use filemar_core::session::{SplitRatio, TabState};
 use filemar_fs::path::Place;
 use gpui::App;
@@ -49,14 +49,21 @@ pub(super) struct RestoredTabs {
     pub(super) active: usize,
 }
 
-/// Tabs from saved states with what only this process has of them (`here`, by index; a missing entry counts as
-/// empty), `active` the active one among `states`. A state that names no place (empty, a saved search stored by its
+/// Tabs from saved states with what only this process has of them, `active` the active one among `moving`. A state that names no place (empty, a saved search stored by its
 /// name before searches had ids) makes no tab, nor does a compare view whose result is gone: a split view loses its
 /// pairing with such a half, and when the active tab is one of them, the next tab kept (else the one before) is
 /// active.
-pub(super) fn tabs_from_states(states: Vec<TabState>, here: &[TabHere], active: usize) -> RestoredTabs {
-    let ratios: Vec<Option<SplitRatio>> = states.iter().map(|s| s.split).collect();
-    let mut slots: Vec<Option<Tab>> = states.into_iter().map(tab_from_state).collect();
+pub(super) fn tabs_from_states(moving: Vec<MovingTab>, active: usize) -> RestoredTabs {
+    let ratios: Vec<Option<SplitRatio>> = moving.iter().map(|t| t.state.split).collect();
+    let mut slots: Vec<Option<Tab>> = (moving.into_iter())
+        .map(|MovingTab { state, here }| {
+            let mut tab = tab_from_state(state)?;
+            if let Some(here) = here {
+                take_here(&mut tab, here);
+            }
+            Some(tab)
+        })
+        .collect();
     let mut links = Vec::new();
     for (pair, ratio) in slots.windows(2).zip(&ratios) {
         if let [Some(left), Some(right)] = pair
@@ -64,15 +71,6 @@ pub(super) fn tabs_from_states(states: Vec<TabState>, here: &[TabHere], active: 
         {
             links.push(SplitLink { left: left.id(), right: right.id(), ratio });
         }
-    }
-    // A compare view is kept only on a move within this process while its result lives (in memory with its job, or
-    // held by the moving bundle); one read from disk or from another process is dropped.
-    for (slot, here) in slots.iter_mut().zip(here) {
-        let Some(tab) = slot else { continue };
-        if let Some(id) = tab.compare_job().filter(|_| here.compare_here) {
-            tab.content_mut().set_compared(crate::compared::get(id));
-        }
-        tab.set_parked(here.parked.clone());
     }
     for slot in &mut slots {
         if slot.as_ref().is_some_and(|t| t.compare_job().is_some() && t.content().compared().is_none()) {
@@ -86,6 +84,16 @@ pub(super) fn tabs_from_states(states: Vec<TabState>, here: &[TabHere], active: 
     links.retain(|l| kept(l.left) && kept(l.right));
     let active = kept_before.min(tabs.len().saturating_sub(1));
     RestoredTabs { splits: SplitViews::new(links), tabs, active }
+}
+
+/// `tab` takes what only this process had of it: its parked shells, and its compare view's result. A compare view
+/// is kept only on a move within this process while its result lives (in memory with its job, or held by the moving
+/// bundle); one read from disk or from another process is dropped.
+fn take_here(tab: &mut Tab, here: TabHere) {
+    if let Some(id) = tab.compare_job().filter(|_| here.compare_here) {
+        tab.content_mut().set_compared(crate::compared::get(id));
+    }
+    tab.set_parked(here.parked);
 }
 
 /// A tab from its saved state (none when it names no place); its folder is read when the tab is first shown.

@@ -403,7 +403,7 @@ Two sub-steps at different places in the order:
 - Small fixes: K6 for the disk usage (the count of unreadable folders in the scan and its dialog).
 - Findings: F58, F59, F60, F61, F62, DL9, DL10.
 
-#### D19 Sessions, tabs and windows
+#### D19 Sessions, tabs and windows **done**
 
 - `TabState` split into content, look and terminal parts; one tab-strip record shared by window and saved sessions;
   saved sessions by id, names compared by a `SessionName` type; tabs carry their state, not their stored record;

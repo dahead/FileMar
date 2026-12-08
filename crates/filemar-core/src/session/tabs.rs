@@ -108,27 +108,64 @@ impl TabContent {
 }
 
 /// A tab's terminals: their shells, the active one, and where and how large the pane is.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct TerminalPane {
     pub terminals: Vec<TerminalState>,
     /// The active terminal's index; clamped where it is used.
     pub active: usize,
+    pub dock: TerminalDock,
+}
+
+/// Where a tab's terminal pane stands beside its file list, how large it is and whether it is hidden; a shells-only
+/// tab keeps it for when it shows its folder again.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TerminalDock {
     pub placement: TerminalPlacement,
-    /// Share of the tab's area the terminals take.
-    pub ratio: f32,
+    pub share: PaneShare,
     /// Hidden (the shells keep running); a shells-only tab shows them anyway.
     pub hidden: bool,
 }
 
-impl Default for TerminalPane {
+impl Default for TerminalDock {
     fn default() -> Self {
-        TerminalPane {
-            terminals: Vec::new(),
-            active: 0,
-            placement: TerminalPlacement::Below,
-            ratio: 0.4,
-            hidden: false,
-        }
+        TerminalDock { placement: TerminalPlacement::Below, share: PaneShare::default(), hidden: false }
+    }
+}
+
+/// Share of a tab's area its docked terminal pane takes, between [`PaneShare::MIN`] and `1 - MIN`; the file holds
+/// the plain number. The default (also for a value that is no number) is 0.4.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(from = "f32", into = "f32")]
+pub struct PaneShare(f32);
+
+impl PaneShare {
+    /// The smallest share either the pane or the list gets.
+    pub const MIN: f32 = 0.1;
+
+    pub fn new(share: f32) -> Self {
+        if share.is_nan() { Self::default() } else { PaneShare(share.clamp(Self::MIN, 1.0 - Self::MIN)) }
+    }
+
+    pub fn get(self) -> f32 {
+        self.0
+    }
+}
+
+impl Default for PaneShare {
+    fn default() -> Self {
+        PaneShare(0.4)
+    }
+}
+
+impl From<f32> for PaneShare {
+    fn from(share: f32) -> Self {
+        Self::new(share)
+    }
+}
+
+impl From<PaneShare> for f32 {
+    fn from(share: PaneShare) -> Self {
+        share.0
     }
 }
 

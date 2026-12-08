@@ -2,10 +2,11 @@
 //! the process level (opening windows, the other processes, the tray, quitting).
 
 use crate::app_state::session_store::SessionStore;
+use crate::screen::ScreenPoint;
 use crate::tabs::TabId;
-use crate::window_list::{GroupCmd, PeerWindow, Process, TabBundle, TabHere};
+use crate::window_list::{GroupCmd, OpenWindow, PeerWindow, Process, TabBundle};
 use crate::window_ref::WindowRef;
-use filemar_core::session::{WindowId, WindowSession};
+use filemar_core::session::WindowId;
 use filemar_fs::ids::Pid;
 use gpui::{AnyWindowHandle, App, Pixels, Point};
 
@@ -44,15 +45,15 @@ impl Process for ThisProcess {
         crate::windows::reopen_closed(cx);
     }
 
-    fn peer_at(&self, p: (f32, f32), cx: &App) -> Option<Pid> {
+    fn peer_at(&self, p: ScreenPoint, cx: &App) -> Option<Pid> {
         super::peer_answers::peer_at(p, cx)
     }
 
-    fn hover_peer(&self, screen: Option<(f32, f32)>, count: usize, cx: &mut App) {
+    fn hover_peer(&self, screen: Option<ScreenPoint>, count: usize, cx: &mut App) {
         super::peer_answers::hover_peer(screen, count, cx);
     }
 
-    fn drop_on_peer(&self, p: Option<(f32, f32)>, bundle: TabBundle, cx: &mut App) -> Option<TabBundle> {
+    fn drop_on_peer(&self, p: Option<ScreenPoint>, bundle: TabBundle, cx: &mut App) -> Option<TabBundle> {
         super::peer_answers::drop_on_peer(p, bundle, cx)
     }
 
@@ -76,8 +77,8 @@ impl Process for ThisProcess {
         super::tray::runs_in_background(cx)
     }
 
-    fn hide_window(&self, session: WindowSession, here: Vec<TabHere>, id: &WindowId, cx: &mut App) {
-        super::tray::hide_window(session, here, id, cx);
+    fn hide_window(&self, window: OpenWindow, id: &WindowId, cx: &mut App) {
+        super::tray::hide_window(window, id, cx);
     }
 
     fn exit_when_done(&self, cx: &mut App) {

@@ -2,8 +2,7 @@
 //! the windows ask about the process.
 
 use super::peers::{PeerEvent, Peers};
-use crate::window_list::PeerWindow;
-use crate::window_list::TabHere;
+use crate::window_list::{OpenWindow, PeerWindow};
 use filemar_core::session::WindowSession;
 use filemar_platform::{TrayEvent, TrayHandle};
 use futures::channel::mpsc::UnboundedSender;
@@ -27,8 +26,7 @@ pub(super) struct Runner {
     /// Tab exchange with other filemar processes.
     peers: Option<Peers>,
     /// Windows waiting in the tray (GPUI cannot hide a window: it is closed, its shells parked, and opened again).
-    /// Each with what only this process has of its tabs (`TabHere`: parked shells, compare views).
-    hidden: Vec<(WindowSession, Vec<TabHere>)>,
+    hidden: Vec<OpenWindow>,
     /// Quit once no file operation runs (the user chose "Quit when finished").
     exit_when_done: bool,
     /// The tray setting the icon was last made for.
@@ -103,17 +101,17 @@ impl Runner {
 
     /// The windows that wait in the tray from the start.
     pub(super) fn set_hidden(&mut self, hidden: Vec<WindowSession>) {
-        self.hidden = hidden.into_iter().map(|s| (s, Vec::new())).collect();
+        self.hidden = hidden.into_iter().map(OpenWindow::saved).collect();
     }
 
     /// The windows waiting in the tray, which open again.
-    pub(super) fn take_hidden(&mut self) -> Vec<(WindowSession, Vec<TabHere>)> {
+    pub(super) fn take_hidden(&mut self) -> Vec<OpenWindow> {
         std::mem::take(&mut self.hidden)
     }
 
     /// A window goes into the tray with its state.
-    pub(super) fn hide(&mut self, session: WindowSession, here: Vec<TabHere>) {
-        self.hidden.push((session, here));
+    pub(super) fn hide(&mut self, window: OpenWindow) {
+        self.hidden.push(window);
     }
 
     /// The process quits once no file operation runs; true when it was already waiting for that.
@@ -162,7 +160,7 @@ pub(super) fn refresh_peers(cx: &App) {
 
 /// The sessions of the windows waiting in the tray (they are saved with the open ones).
 pub(super) fn hidden_sessions(cx: &App) -> Vec<WindowSession> {
-    Runner::try_get(cx).map(|r| r.hidden.iter().map(|(s, _)| s.clone()).collect()).unwrap_or_default()
+    Runner::try_get(cx).map(|r| r.hidden.iter().map(OpenWindow::session).collect()).unwrap_or_default()
 }
 
 /// The windows of other filemar processes ("Move to window" menus, tab drags).
